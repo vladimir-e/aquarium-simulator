@@ -461,7 +461,7 @@ describe('carbon mass', () => {
 
       expect(end.fish.map((f) => f.id)).not.toContain('fry');
       expect(end.plants.map((p) => p.id)).not.toContain('doomed');
-      expect(end.clutches.find((clutch) => clutch.id === 'laid')!.eggs).toBeLessThan(60);
+      expect(end.clutches.find((clutch) => clutch.id === 'laid')?.eggs ?? 0).toBeLessThan(60);
       expect(end.resources.food.grams).toBeLessThan(start.resources.food.grams);
       expect(end.equipment.substrate.organicReserve.grams).toBeGreaterThan(start.equipment.substrate.organicReserve.grams);
       expect(carbonIn(end) / carbonIn(start)).toBeCloseTo(1, 10);

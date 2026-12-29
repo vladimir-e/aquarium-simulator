@@ -298,7 +298,8 @@ only the keeper's hand.
 ### Clutches
 
 A clutch is a count of eggs, each holding `E_0` and weighing its hatchling.
-Every hour three competing first-order losses thin it and one rate develops it:
+Every hour three competing first-order losses thin it, killing whole eggs, and
+one rate develops it:
 
 | Rate | Per hour |
 |---|---|
@@ -307,8 +308,9 @@ Every hour three competing first-order losses thin it and one rate develops it:
 | Predation | `eggPredationRate × exposure × predator mass / water`, every fish by the grams it outweighs an egg; none on a carried brood |
 | Development | `σ / incubation`, the species' age at birth at 20 °C before cold slows it |
 
-At development 1 each whole egg left hatches; the part egg goes to waste. Eggs
-the water kills go to waste, at the fish's composition; eaten eggs go into the
+The hour's loss is drawn: a fraction of an egg due is that chance of losing a
+whole one, so a one-egg brood mostly survives entire or not at all. At
+development 1 every egg left hatches. Eggs the water kills go to waste, at the fish's composition; eaten eggs go into the
 eaters' guts by the grams each outweighs an egg, as room allows, the rest to
 waste.
 

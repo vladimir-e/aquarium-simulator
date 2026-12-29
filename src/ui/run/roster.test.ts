@@ -147,8 +147,8 @@ describe('rosterTables', () => {
     expect(inspection('fish_gone', input(state, DEFAULT_CONFIG))).toBeNull();
   });
 
-  it('reads a clutch as the whole eggs standing and how far it has developed', () => {
-    const clutch: Clutch = { id: 'clutch_x_7', species: 'angelfish', eggs: 24.7, development: 0.337 };
+  it('reads a clutch as the eggs standing and how far it has developed', () => {
+    const clutch: Clutch = { id: 'clutch_x_7', species: 'angelfish', eggs: 24, development: 0.337 };
     const [row] = tables(tank([], [clutch])).fish as ClutchRosterRow[];
 
     expect(row.kind).toBe('clutch');

@@ -1,6 +1,6 @@
 /**
- * Harm and predation are competing first-order losses on one stock of eggs,
- * so a bad hour thins a clutch and never empties it.
+ * Water harm, unmet upkeep and predation are competing first-order losses on
+ * one stock of eggs, which dies by whole eggs.
  */
 
 import type { Clutch, Fish, Resources } from '../state.js';
@@ -8,6 +8,7 @@ import type { FishSpecies } from '../livestock/species.js';
 import { FISH_SPECIES_DATA, incubation, speciesSupply, speciesTau } from '../livestock/species.js';
 import type { LivestockConfig, ToxinVector } from '../config/livestock.js';
 import { hourlyDraw } from '../core/kinetics.js';
+import { draw, type RngState } from '../core/rng.js';
 import { sum } from '../core/sum.js';
 import { waterStressors } from './fish-health.js';
 import { eggMass, eggOrganics } from './fish-body.js';
@@ -82,19 +83,30 @@ export function embryoShortfallRate(species: FishSpecies, temperature: number): 
 
 export interface ClutchHour {
   clutch: Clutch;
-  /** Eggs the fish ate. */
+  /** Eggs the fish ate: their rate's share of the whole eggs lost. */
   eaten: number;
-  /** Eggs the water killed, by its harm or its temperature. */
+  /** The rest of them, killed by the water's harm or its temperature. */
   spoiled: number;
 }
 
-/** One hour of a clutch: harm and predation compete for its eggs, and it develops. */
-export function settleClutch(clutch: Clutch, harm: number, predation: number, development: number): ClutchHour {
-  const rate = harm + predation;
-  const lost = Math.max(0, clutch.eggs) * hourlyDraw(rate);
+/**
+ * One hour of a clutch: `spoilage`, the rate of water harm and unmet upkeep
+ * together, competes with predation for its eggs, and it develops. The eggs
+ * lost are the rates' expected loss rounded to a whole count by one draw, up
+ * as often as its fraction, so the mean loss is the expected one.
+ */
+export function settleClutch(
+  clutch: Clutch,
+  spoilage: number,
+  predation: number,
+  development: number,
+  rng: RngState
+): ClutchHour {
+  const rate = spoilage + predation;
+  const lost = Math.floor(clutch.eggs * hourlyDraw(rate) + draw(rng));
   const eaten = rate > 0 ? (lost * predation) / rate : 0;
   return {
-    clutch: { ...clutch, eggs: Math.max(0, clutch.eggs - lost), development: clutch.development + development },
+    clutch: { ...clutch, eggs: clutch.eggs - lost, development: clutch.development + development },
     eaten,
     spoiled: lost - eaten,
   };

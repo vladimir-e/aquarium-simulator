@@ -89,7 +89,8 @@ function tendClutches(
       eggHarmRate(clutch, hardiness, toxins, resources, resources.water, config) +
         embryoShortfallRate(clutch.species, resources.temperature),
       eggPredationRate(clutch, sum(weights), resources.water, config),
-      developmentRate(clutch.species, resources.temperature)
+      developmentRate(clutch.species, resources.temperature),
+      draft.rng
     );
 
     const grams = eggOrganics(clutch.species);
@@ -98,6 +99,7 @@ function tendClutches(
       shares[i] += taken;
     });
     waste += hour.spoiled * grams + eaten.overflow;
+    if (hour.clutch.eggs === 0) continue;
     if (hour.clutch.development < 1) developing.push(hour.clutch);
     else developed.push([hour.clutch, toxins]);
   }
@@ -109,35 +111,26 @@ function tendClutches(
 
   draft.clutches = developing;
   for (const [clutch, toxins] of developed) {
-    const hatched = hatch(draft, clutch, toxins);
-    waste += hatched.waste;
-    burned += hatched.burned;
+    burned += hatch(draft, clutch, toxins);
   }
   return { waste, burned };
 }
 
 /**
- * Each whole egg becomes a hatchling carrying the `toxins` its clutch read, the
- * reserve its embryo spent getting there burned; the part-egg left over is
- * waste.
+ * Each egg becomes a hatchling carrying the `toxins` its clutch read; the grams
+ * of reserve their embryos burned getting there.
  */
-function hatch(draft: SimulationState, clutch: Clutch, toxins: ToxinVector): { waste: number; burned: number } {
-  const { species } = clutch;
+function hatch(draft: SimulationState, clutch: Clutch, toxins: ToxinVector): number {
+  const { species, eggs: count } = clutch;
   const { name } = FISH_SPECIES_DATA[species];
   const p = debParams(species);
-  const count = Math.floor(clutch.eggs);
   for (let i = 0; i < count; i++) draft.fish.push(hatchFish({ species, rng: draft.rng, load: toxins }));
-  if (count > 0) {
-    draft.logs.push(
-      clutch.motherId === undefined
-        ? createLog(draft.tick, 'simulation', 'info', `${count} ${name} eggs hatched`, 'eggs-hatched', count)
-        : createLog(draft.tick, 'simulation', 'info', `${name} gave birth to ${count} fry`, 'fry-born', count)
-    );
-  }
-  return {
-    waste: (clutch.eggs - count) * p.E0,
-    burned: count * (p.E0 - organics(hatchling(p), p)),
-  };
+  draft.logs.push(
+    clutch.motherId === undefined
+      ? createLog(draft.tick, 'simulation', 'info', `${count} ${name} eggs hatched`, 'eggs-hatched', count)
+      : createLog(draft.tick, 'simulation', 'info', `${name} gave birth to ${count} fry`, 'fry-born', count)
+  );
+  return count * (p.E0 - organics(hatchling(p), p));
 }
 
 /** The ready females of each species spawn together, fathered by the males of their species; the grams burned. */

@@ -310,7 +310,7 @@ const ClutchSchema = z
   .object({
     id: z.string(),
     species: z.enum(FISH_SPECIES),
-    eggs: z.number().min(0),
+    eggs: z.number().int().min(1),
     development: z.number().min(0),
     motherId: z.string().optional(),
   })

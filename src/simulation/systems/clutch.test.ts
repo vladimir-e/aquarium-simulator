@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { createSimulation, type Clutch, type Resources } from '../state.js';
+import { createRng } from '../core/rng.js';
+import { hourlyDraw } from '../core/kinetics.js';
 import { DEFAULT_CONFIG } from '../config/index.js';
 import { getMassFromPpm } from '../resources/index.js';
 import { FISH_SPECIES_DATA, incubation, midRangeTemperature, speciesSupply, type FishSpecies } from '../livestock/species.js';
@@ -106,20 +108,26 @@ describe('embryoShortfallRate', () => {
 describe('settleClutch', () => {
   const clutch: Clutch = { id: 'c', species: 'neon_tetra', eggs: 50, development: 0.2 };
 
-  it('thins the count first order, and a bad hour never empties it', () => {
-    const { clutch: after } = settleClutch(clutch, 5, 5, 0);
-    expect(after.eggs).toBeGreaterThan(0);
-    expect(after.eggs).toBeCloseTo(50 * Math.exp(-10), 12);
+  it('loses whole eggs, on average the first-order share of them', () => {
+    const rng = createRng(7);
+    const runs = 5000;
+    let lost = 0;
+    for (let i = 0; i < runs; i++) {
+      const { eggs } = settleClutch(clutch, 0.004, 0.003, 0, rng).clutch;
+      expect(Number.isInteger(eggs)).toBe(true);
+      lost += clutch.eggs - eggs;
+    }
+    expect(lost / runs / (clutch.eggs * hourlyDraw(0.007))).toBeCloseTo(1, 1);
   });
 
   it('splits the dead between the two rates in proportion, losing none', () => {
-    const hour = settleClutch(clutch, 0.1, 0.3, 0);
+    const hour = settleClutch(clutch, 0.1, 0.3, 0, createRng(1));
     expect(hour.eaten / hour.spoiled).toBeCloseTo(3, 10);
     expect(hour.clutch.eggs + hour.eaten + hour.spoiled).toBeCloseTo(clutch.eggs, 12);
   });
 
   it('keeps every egg at no harm and no predators, and develops', () => {
-    const hour = settleClutch(clutch, 0, 0, 0.05);
+    const hour = settleClutch(clutch, 0, 0, 0.05, createRng(1));
     expect(hour.clutch.eggs).toBe(50);
     expect(hour.eaten).toBe(0);
     expect(hour.spoiled).toBe(0);
@@ -127,8 +135,9 @@ describe('settleClutch', () => {
   });
 
   it('never goes negative or off the number line, at any rate', () => {
+    const rng = createRng(1);
     for (const rate of [0, 1e-9, 1, 1e3, 1e9]) {
-      const hour = settleClutch(clutch, rate, rate, 0);
+      const hour = settleClutch(clutch, rate, rate, 0, rng);
       expect(hour.clutch.eggs).toBeGreaterThanOrEqual(0);
       for (const n of [hour.clutch.eggs, hour.eaten, hour.spoiled]) expect(Number.isNaN(n)).toBe(false);
     }
