@@ -12,7 +12,7 @@ import { calculateTankHeight } from '../core/geometry.js';
 import { lightSaturationFactor } from '../core/kinetics.js';
 import { formHalfSaturations, type Feeder } from '../systems/nutrients.js';
 import { carbonCapacity, carbonGases, type CarbonFixer } from '../systems/photosynthesis.js';
-import { metabolicRateUnits, saturationIrradiance, TISSUE_PER_RATE_UNIT } from '../systems/flora.js';
+import { metabolicRateUnits, saturationIrradiance, TISSUE_PER_RATE_UNIT, type FloraPace } from '../systems/flora.js';
 import { floraNutrients, scaleFlora, type FloraParams, type FloraState } from '../systems/flora-budget.js';
 import { NO_STRESS, type DebStress } from '../systems/reserve.js';
 import { getPlantPower } from '../systems/plant-power.js';
@@ -52,7 +52,7 @@ export function bloomFeeder(traits: AlgaeTraits, config: NutrientsConfig): Feede
 export function bloomFixer(
   bloom: AlgaeState,
   light: BloomLight,
-  omega: number,
+  pace: Pick<FloraPace, 'supply' | 'omega'>,
   stress: Readonly<DebStress>,
   traits: AlgaeTraits,
   plantsConfig: PlantsConfig
@@ -61,7 +61,7 @@ export function bloomFixer(
     capacity: carbonCapacity(
       stress.assimilation * bloomRateUnits(bloom.budget.structure, traits),
       lightSaturationFactor(light.par, saturationIrradiance(traits, plantsConfig)),
-      omega,
+      pace,
       plantsConfig
     ),
     co2HalfSaturation: traits.co2HalfSaturation,

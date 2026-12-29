@@ -28,7 +28,7 @@ import { DEFAULT_CONFIG } from '../config/index.js';
 import { mapNutrients, NUTRIENTS, type NutrientVector } from '../config/nutrients.js';
 import { PLANT_SPECIES_DATA, growthFormOf, type PlantSpecies } from '../plants/species.js';
 import { getSubstrateNutrients } from '../equipment/substrate.js';
-import { plantRecord, withBudget } from '../tests/plant.js';
+import { plantRecord, withBudget, withStores } from '../tests/plant.js';
 import { nonFinitePaths } from '../tests/leaves.js';
 import { floraTank, hoursUntil, litDay, runFlora } from '../tests/flora.js';
 import { HOURS_PER_DAY } from '../core/clock.js';
@@ -97,6 +97,18 @@ describe('processFlora — the gases', () => {
     const hour = (oxygen: number): FloraFluxes => processFlora(floraTank({ plants: [sword()], ...LIT, oxygen }), config).fluxes[0];
     expect(hour(0.3).assimilated).toBeLessThan(hour(8).assimilated);
     expect(hour(0.3).owed).toBeCloseTo(hour(8).owed, 12);
+  });
+
+  it('fixes, owes and fills stores more slowly in cold water', () => {
+    const hungry = withBudget(withStores(plantRecord({ id: 'p', species: 'java_fern', size: 50 }), 0.2), { reserve: 0 });
+    const hour = (temperature: number): FloraProcessingResult => {
+      const tank = floraTank({ plants: [hungry], ...LIT });
+      return processFlora({ ...tank, resources: { ...tank.resources, temperature } }, config);
+    };
+    const [cold, warm] = [hour(16), hour(26)];
+    expect(cold.fluxes[0].assimilated).toBeLessThan(warm.fluxes[0].assimilated);
+    expect(cold.fluxes[0].owed).toBeLessThan(warm.fluxes[0].owed);
+    expect(cold.waterUptake.nitrate).toBeLessThan(warm.waterUptake.nitrate);
   });
 
   it('emits no gas into a tank with no water in it', () => {
@@ -323,6 +335,23 @@ describe('processFlora — plants', () => {
     expect(nonFinitePaths(state)).toEqual([]);
     expect(state.plants.every((p) => sizeOf(p) <= 100)).toBe(true);
     expect(state.plants.some((p) => p.parentId === 'sword')).toBe(true);
+  });
+});
+
+describe('processFlora — heat', () => {
+  it('starves a carpet past its band under a full day of light, while a fern on a wider one keeps its condition', () => {
+    const start = produce(
+      floraTank({ plants: (['monte_carlo', 'java_fern'] as const).map((species) => plantRecord({ id: species, species, size: 50 })) }),
+      (draft) => {
+        draft.resources.temperature = 31;
+      }
+    );
+    const { state } = runFlora(start, 21 * HOURS_PER_DAY, litDay(LIT_PAR), {
+      keep: (next) => produce(next, (draft) => { draft.algae = start.algae; }),
+    });
+    const condition = (species: PlantSpecies): number => state.plants.find((p) => p.species === species)?.condition ?? 0;
+    expect(condition('monte_carlo')).toBeLessThan(50);
+    expect(condition('java_fern')).toBe(100);
   });
 });
 

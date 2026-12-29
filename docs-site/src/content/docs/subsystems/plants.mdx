@@ -22,8 +22,8 @@ cut loose at its form's size. Low condition sheds tissue.
 |---|---|---|
 | Photosynthesis on PAR | <Badge text="settled" variant="success" /> | Jassby–Platt `tanh(PAR/Ik)`, per plant, on the light at its own mean leaf against its own saturating irradiance. |
 | Rated by leaf | <Badge text="settled" variant="success" /> | Photosynthesis, maintenance, plant power and tissue run on leaf area, in rate units of 500 cm², so a full sword counts for more than a full carpet patch. |
-| Metabolic pace | <Badge text="settled" variant="success" /> | Every flora fixes and burns at its growth rate against a leaf at 1, so a monte carlo's leaf runs 1.8×, an anubias's 0.3×, green water 10× and film 4×. Maintenance, mobilisation, uptake and repair run on one Q10. |
-| Temperature on photosynthesis | <Badge text="missing" variant="danger" /> | What a plant fixes carries no temperature pace, so a cold tank's flora fix at their 25 °C pace and burn at their Q10. |
+| Metabolic pace | <Badge text="settled" variant="success" /> | Every flora fixes and burns at its growth rate against a leaf at 1, so a monte carlo's leaf runs 1.8×, an anubias's 0.3×, green water 10× and film 4×. |
+| Temperature | <Badge text="settled" variant="success" /> | Warmth speeds what a plant owes without end, and what it takes in only as far as its band: past either edge it runs a deficit and starves. Every flora shares one steepness, about a doubling per 10 °C. |
 | Carbon–oxygen exchange | <Badge text="settled" variant="success" /> | One yield, run both ways: what the reserve takes in is fixed and everything burned releases it, oxygen derived at the molar ratio rather than from a second constant. |
 | Maintenance | <Badge text="settled" variant="success" /> | Owed around the clock and paid first. Oxygen paces only what a plant takes in and mobilises, never the upkeep it owes. |
 | The shortfall | <Badge text="settled" variant="success" /> | Maintenance the reserve cannot pay is a damage rate off the hour's own budget: a plant starves when its reserve runs out, not when a day runs dark. |
@@ -41,7 +41,7 @@ cut loose at its form's size. Low condition sheds tissue.
 | Nitrogen form | <Badge text="settled" variant="success" /> | Ammonia first, at a fraction of nitrate's half-saturation, and nitrate for what ammonia leaves. Each form is drawn on its own pooled Monod, so neither is overdrawn. |
 | Root feeding | <Badge text="settled" variant="success" /> | A fixed root share by growth form: a sword fills most of its stores from the bed, a carpet half, an epiphyte none. No species is refused a bed — a rooted plant in untabbed gravel runs its stores down until tabbed. |
 | Carbon limitation | <Badge text="settled" variant="success" /> | Monod on dissolved CO₂, half rate at the species' carbon-need half-saturation. It scales photosynthesis and the CO₂ income channel, and never damages: a carbon-short plant fixes and grows less. |
-| Tolerance bands | <Badge text="settled" variant="success" /> | Temperature and pH earn most at the band's centre and nothing at its edge, where damage starts from zero: net is continuous across every edge. |
+| Tolerance bands | <Badge text="settled" variant="success" /> | pH earns most at the band's centre and nothing at its edge, where damage starts from zero: net is continuous across every edge. GH is damage alone. The temperature band shapes the plant's budget instead. |
 | Shaded by the blooms | <Badge text="settled" variant="success" /> | Through light alone: green water in the column darkens a leaf by the depth above it, film coats every leaf at its coverage ([Light](/subsystems/light/#the-blooms)). A bloom costs a plant photosynthate — never a damage of its own. |
 | Composition | <Badge text="settled" variant="success" /> | Tissue and reserve are carbohydrate, CH₂O, and tissue carries Q_min of each nutrient, the culture floors of the macrophyte literature; its stores run to Q_max. Every species shares one composition, far under food's. |
 | Plant nutrient loop | <Badge text="settled" variant="success" /> | A plant holds what it took up, in tissue and stores; shed tissue returns as waste at Q_min, a dead plant's stores with it, and rots back to the water. Carbon, N, P, K and Fe are conserved by construction. |
@@ -82,11 +82,21 @@ to live on — in mol/m²/d. Both derive from the band's low end —
 |---|---|---|---|
 | Anubias | 18–30 °C | 5.0–8.0 | 1–20 dGH |
 | Java Fern | 18–30 °C | 5.0–8.0 | 1–20 dGH |
-| Amazon Sword | 20–28 °C | 5.5–7.8 | 2–20 dGH |
-| Dwarf Hairgrass | 20–28 °C | 5.0–7.8 | 1–18 dGH |
-| Monte Carlo | 20–28 °C | 5.0–7.8 | 1–15 dGH |
+| Amazon Sword | 20–30 °C | 5.5–7.8 | 2–20 dGH |
+| Dwarf Hairgrass | 15–28 °C | 5.0–7.8 | 1–18 dGH |
+| Monte Carlo | 20–26 °C | 5.0–7.8 | 1–15 dGH |
 
-pH and GH bands are the generous published ranges, wide enough for aqua soil under CO₂ and hard tap alike. Past an edge the damage grows linearly with the distance, per °C, pH unit or dGH (`temperatureStressSeverity`, `phStressSeverity`, `ghStressSeverity`). pH is already a log scale, so linear in pH is log in acidity. Temperature and pH also earn inside their bands; GH is damage alone.
+pH and GH bands are the generous published ranges, wide enough for aqua soil under CO₂ and hard tap alike. Past an edge the damage grows linearly with the distance, per pH unit or dGH (`phStressSeverity`, `ghStressSeverity`). pH is already a log scale, so linear in pH is log in acidity. pH also earns inside its band; GH is damage alone.
+
+### Temperature
+
+The temperature band is where a plant keeps up with itself. Photosynthesis,
+store filling and repair run at its supply pace; maintenance and mobilisation at
+its cost pace, which rises with warmth alone. Inside the band the two stay
+close, a tenth apart at either edge. Past the hot edge supply collapses while
+maintenance climbs, so the reserve drains and the plant starves — fast growers
+on narrow bands first, a carpet weeks before a fern. Past the cold edge both
+slow, so a plant grows little and lasts long.
 
 ### Growth forms
 
@@ -116,7 +126,7 @@ stands taller than the water.
 ### Photosynthesis
 
 Each plant's carbon capacity is its leaf in rate units at its growth rate, times
-the light response at its mean leaf and its oxygen pace. The planting, the
+the light response at its mean leaf and its supply and oxygen paces. The planting, the
 blooms and their spores draw on the dissolved CO₂ together, each on its own
 Monod read at the CO₂ the hour leaves, so a dense planting slows its own draw
 and never takes the water's last milligram. Species differ in how much carbon
@@ -175,7 +185,8 @@ store full, nothing toward a plantlet, at full condition.
 
 The plant's hour is a Dynamic Energy Budget (DEB, Kooijman) on Droop cell
 quotas, the same one [a fish's](/subsystems/livestock/#the-budget) is, with
-nutrient stores beside the carbon one, paced by the hour's Q10.
+nutrient stores beside the carbon one, paced by the water's
+[temperature](#temperature).
 
 | Step | What happens |
 |---|---|
@@ -185,7 +196,7 @@ nutrient stores beside the carbon one, paced by the hour's Q10.
 | Soma | `somaShare`, κ, of the release pays maintenance first, then builds tissue at its price, `1 / growthEfficiency` grams of reserve a gram — through the taper and at the Droop limit, taking its Q_min out of the stores |
 | Plantlet | The other share builds the next unit in the offshoot buffer, at the same price and Droop limit |
 | Shortfall | Maintenance the soma's share cannot pay is drawn from the plantlet's share, then its buffer, then tissue burned — and the share left unpaid is a damage rate |
-| Repair | The reserve pays for the hour's repair at the plant's pace ([Vitality](/concepts/vitality/#one-hour)) |
+| Repair | The reserve pays for the hour's repair at the plant's supply pace ([Vitality](/concepts/vitality/#one-hour)) |
 
 What growth and the plantlet can't use stays in the reserve, so a plant whose
 stores run low holds its photosynthate rather than spending it. The hour is
@@ -263,21 +274,20 @@ the config; each kind of bloom carries its own
 
 Every benefit channel is earned on the plant's reserve density times that share
 of its Droop limit: good water is worth nothing to a plant that has burned its
-reserve or run its stores dry. Three peaks of `0.125` %/h make a budget of
-`0.375` %/h on a full reserve, full stores and band centre. Light reaches income through
+reserve or run its stores dry. Two peaks of `0.125` %/h make a budget of
+`0.25` %/h on a full reserve, full stores and band centre. Light reaches income through
 the reserve it fills, so a fed plant earns through the night.
 
 | Channel | Earns when | At its best |
 |---|---|---|
 | CO₂ | scales with the species' carbon Monod | `co2BenefitPeak` |
-| Temperature | inside `tolerableTemp`, most at its centre, nothing at its edges | `temperatureBenefitPeak` |
 | pH | inside `tolerablePH`, most at its centre, nothing at its edges | `phBenefitPeak` |
 
 | Stressor | Charges | Per |
 |---|---|---|
 | Starvation | maintenance the hour left unpaid | share of the hour's upkeep |
 | Light high | PAR at the crown top over the band's high end, while the lamp is on | PAR |
-| Temperature · pH · GH | outside the species band | °C · pH unit · dGH |
+| pH · GH | outside the species band | pH unit · dGH |
 | Nutrient deficiency | the Droop limit short of `droopEdge` of its full stores' | share of the edge |
 | Nitrate | past the plant's own edge | e-fold over |
 
@@ -299,10 +309,10 @@ next, and low condition sheds.
 
 | Stocked, in total darkness | Reserve under a tenth | Condition starts to fall | Dead |
 |---|---|---|---|
-| Monte Carlo | 3.2 d | 4.2 d | 17 d |
+| Monte Carlo | 3.3 d | 4.2 d | 17 d |
 | Dwarf Hairgrass | 3.9 d | 5.0 d | 18 d |
 | Amazon Sword | 5.8 d | 7.5 d | 26 d |
-| Java Fern | 11.6 d | 15 d | 48 d |
+| Java Fern | 11.5 d | 15 d | 48 d |
 | Anubias | 19 d | 25 d | 68 d |
 
 Reserve turns over with growth rate and hardiness stretches the melt, so the
@@ -416,7 +426,7 @@ and the canopy's own constant, `leafAttenuationPerLai`, under
 | [Light](/subsystems/light/) | `light` and `lightByHour`, read at each plant's own height through the canopy: PAR at the mean leaf drives photosynthesis, and the day's light there reads against its rated day; PAR at the crown top charges the light-high stressor | Every unit's crown, which shades the plants below it |
 | [Water & gases](/subsystems/water-and-gases/) | `co2` for the carbon Monod, `oxygen` for the oxygen pace, pH and `gh` for the tolerance bands | `oxygen` and `co2`, both directions, on one carbon yield; `gh` drawn with the nutrients; `kh` by the form their nitrogen comes in |
 | [Nitrogen cycle](/subsystems/nitrogen-cycle/) | `ammonia` and `nitrate`, and the `phosphate`, `potassium` and `iron` rot releases beside the ammonia | `ammonia` first and `nitrate` for the rest, with the other three, into the stores — the ammonia from what the colony left; `waste` from shedding and death, a dead plant's stores with it |
-| [Environment](/subsystems/environment/) | `temperature` for the Q10 on every rate of the budget, `water` for every ppm, the box's depth and floor | — |
+| [Environment](/subsystems/environment/) | `temperature` for the supply and cost paces of the budget, `water` for every ppm, the box's depth and floor | — |
 | [Equipment](/subsystems/equipment/) | `substrate.nutrients` — the bed's store, for root feeders | The same store, drawn down as root feeders' stores fill |
 | [Algae](/subsystems/algae/) | The light the blooms take at each leaf, as the hour starts — green water by the depth above it, film as a coat; each bloom's share of the pooled uptake and of the CO₂ | Plant power per litre, whose exudates lower a bloom's assimilation ceiling; the canopy over the floor, film's light there |
 | [Livestock](/subsystems/livestock/) | — | Plant power, saturating the fish shelter benefit |

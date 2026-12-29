@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { produce } from 'immer';
 import {
+  ALGAE,
   ALGAE_KINDS,
   applyAction,
   bloomParams,
@@ -13,6 +14,7 @@ import {
   fullDroopFactor,
   getPresetById,
   NO_ORGANICS,
+  PLANT_SPECIES_DATA,
   plantLightTaken,
   plantParams,
   reserveYield,
@@ -214,6 +216,21 @@ describe('readLedger', () => {
       expect(line(fishLedger(at(outside)), 'temperature')).toMatchObject({ label: 'Held back by the temperature', status: 'warn' });
     }
     expect(line(fishLedger(at((low + high) / 2)), 'temperature')).toBeUndefined();
+  });
+
+  it('reads what the temperature holds back of a plant’s and a bloom’s intake, only outside its band', () => {
+    const planted = applyAction(tank([]), { type: 'addPlant', species: 'monte_carlo' }).state;
+    const at = (temperature: number): SimulationState => ({ ...planted, resources: { ...planted.resources, temperature } });
+    const flora: { band: readonly [number, number]; target: LedgerTarget }[] = [
+      { band: PLANT_SPECIES_DATA.monte_carlo.tolerableTemp, target: { kind: 'plant', id: planted.plants[0].id } },
+      { band: ALGAE.film.tolerableTemp, target: { kind: 'algae', bloom: 'film' } },
+    ];
+    for (const { band: [low, high], target } of flora) {
+      for (const outside of [low - 3, high + 3]) {
+        expect(line(ledgerOf(at(outside), target)!, 'temperature')).toMatchObject({ unit: '% of intake', status: 'warn' });
+      }
+      expect(line(ledgerOf(at((low + high) / 2), target)!, 'temperature')).toBeUndefined();
+    }
   });
 
   it('reads how much of the most a meal can build the food builds, and the element a lean food runs out of', () => {

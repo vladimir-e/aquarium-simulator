@@ -93,7 +93,7 @@ export interface PlantSpeciesData {
    * tiers are low 15-30, medium 30-50, high 50-80+.
    */
   tolerableLight: [number, number];
-  /** Tolerable temperature range in °C — outside is stress. */
+  /** Tolerable temperature range in °C: past it what the plant takes in falls away from what it owes. */
   tolerableTemp: [number, number];
   /** Tolerable pH range — outside is stress. */
   tolerablePH: [number, number];
@@ -144,7 +144,7 @@ export const PLANT_SPECIES_DATA: Record<PlantSpecies, PlantSpeciesData> = {
     // fills out toward the middle of the band, and 120 is past anything
     // a sword is asked to take.
     tolerableLight: [20, 120],
-    tolerableTemp: [20, 28],
+    tolerableTemp: [20, 30],
     tolerablePH: [5.5, 7.8],
     tolerableGH: [2, 20],
   },
@@ -158,7 +158,7 @@ export const PLANT_SPECIES_DATA: Record<PlantSpecies, PlantSpeciesData> = {
     // High-light carpet — it wants 25 PAR on its leaves, and tolerates the
     // 200 PAR a high-tech scape runs.
     tolerableLight: [25, 200],
-    tolerableTemp: [20, 28],
+    tolerableTemp: [15, 28],
     tolerablePH: [5.0, 7.8],
     tolerableGH: [1, 18],
   },
@@ -172,7 +172,7 @@ export const PLANT_SPECIES_DATA: Record<PlantSpecies, PlantSpeciesData> = {
     // Hungrier for light than hairgrass — 30 PAR on its leaves is the usual
     // advice for a carpet that actually carpets.
     tolerableLight: [30, 200],
-    tolerableTemp: [20, 28],
+    tolerableTemp: [20, 26],
     tolerablePH: [5.0, 7.8],
     tolerableGH: [1, 15],
   },

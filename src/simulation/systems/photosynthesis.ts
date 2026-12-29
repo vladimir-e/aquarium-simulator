@@ -15,7 +15,7 @@ import { CO2_TO_CH2O_MASS_RATIO, CO2_TO_O2_MASS_RATIO, MG_PER_G } from '../core/
 import { lightSaturationFactor, monodFactor, stockLeft } from '../core/kinetics.js';
 import { sum } from '../core/sum.js';
 import { getCo2HalfSaturation, plantTraits } from '../plants/species.js';
-import { floraPace, metabolicRateUnits, saturationIrradiance } from './flora.js';
+import { metabolicRateUnits, saturationIrradiance, type FloraPace } from './flora.js';
 import { rateUnits, sizeOf } from '../plants/canopy.js';
 
 /** One draw on the CO₂ stock over the hour: the mg it takes in water rich in carbon, and the dissolved CO₂ (mg/L) it takes half that on. */
@@ -24,29 +24,25 @@ export interface CarbonFixer {
   co2HalfSaturation: number;
 }
 
-/** °C carbon is fixed at the pace of, whatever the water's own temperature. */
-export const PHOTOSYNTHESIS_TEMPERATURE = 25;
-
 /**
  * mg of CO₂ metabolic rate units fix over the hour in water rich in carbon, at
- * their light response `tanh(PAR / Ik)` and their oxygen pace:
- * `m × lightResponse × ω × basePhotosynthesisRate × τ × co2PerRateUnit`.
+ * their light response `tanh(PAR / Ik)` and their supply and oxygen paces:
+ * `m × lightResponse × ω × basePhotosynthesisRate × supply × co2PerRateUnit`.
  */
 export function carbonCapacity(
   units: number,
   lightResponse: number,
-  omega: number,
+  { supply, omega }: Pick<FloraPace, 'supply' | 'omega'>,
   plantsConfig: PlantsConfig = plantsDefaults
 ): number {
-  const rate = plantsConfig.basePhotosynthesisRate * floraPace(PHOTOSYNTHESIS_TEMPERATURE, plantsConfig);
-  return units * lightResponse * omega * rate * plantsConfig.co2PerRateUnit;
+  return units * lightResponse * omega * plantsConfig.basePhotosynthesisRate * supply * plantsConfig.co2PerRateUnit;
 }
 
 /** A plant as photosynthesis reads it, at the PAR on its mean leaf: its vigour lifts the ceiling it fixes to. */
 export function plantFixer(
   plant: Pick<Plant, 'species' | 'budget' | 'vigour'>,
   par: number,
-  omega: number,
+  pace: Pick<FloraPace, 'supply' | 'omega'>,
   plantsConfig: PlantsConfig = plantsDefaults
 ): CarbonFixer {
   const traits = plantTraits(plant.species);
@@ -54,7 +50,7 @@ export function plantFixer(
     capacity: carbonCapacity(
       (1 + plant.vigour) * metabolicRateUnits(rateUnits({ species: plant.species, size: sizeOf(plant) }), traits),
       lightSaturationFactor(par, saturationIrradiance(traits, plantsConfig)),
-      omega,
+      pace,
       plantsConfig
     ),
     co2HalfSaturation: getCo2HalfSaturation(plant.species, plantsConfig),

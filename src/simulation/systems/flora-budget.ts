@@ -52,9 +52,10 @@ export interface FloraState extends ReserveState {
 }
 
 /**
- * An hour's inputs: photosynthate offered (g); `room`, the share of growth
- * crowding leaves it, 0–1; ω in [0, 1]; healing, grams of reserve asked for
- * repair at full oxygen.
+ * An hour's inputs: photosynthate offered (g); τ, the pace of what it
+ * mobilises and owes; `room`, the share of growth crowding leaves it, 0–1; ω in
+ * [0, 1]; healing, grams of reserve asked for repair at full oxygen. What it is
+ * offered and asks for repair come at its supply pace already.
  */
 export interface FloraBudgetHour {
   offered: number;
@@ -226,7 +227,7 @@ function sliceFlora(
 }
 
 /**
- * One hour of the budget: τ paces every rate; ω scales {p_Am}, v and healing,
+ * One hour of the budget: τ paces upkeep and v; ω scales v and healing,
  * and maintenance is owed regardless. Stress raises its maintenance and the
  * price of structure; its assimilation ceiling is the carbon fixer's to lower.
  */
@@ -249,12 +250,12 @@ export function stepFlora(state: FloraState, p: FloraParams, hour: FloraBudgetHo
 
 /**
  * mg of each nutrient the stores ask of saturating water this hour: what each
- * lacks of full, closing first order at its fill rate × τ. The pools deliver it
+ * lacks of full, closing first order at its fill rate × its supply pace. The pools deliver it
  * at their own Michaelis–Menten share.
  */
-export function storeRequest(state: FloraState, p: FloraParams, tau: number): NutrientVector {
+export function storeRequest(state: FloraState, p: FloraParams, supply: number): NutrientVector {
   const gap = storeGap(state, p);
-  return mapNutrients((n) => gap[n] * hourlyDraw(tau * p.storeFillRate[n]));
+  return mapNutrients((n) => gap[n] * hourlyDraw(supply * p.storeFillRate[n]));
 }
 
 export function takeUp(state: FloraState, delivered: Readonly<NutrientVector>): FloraState {

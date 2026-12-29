@@ -181,8 +181,9 @@ export const hourSlices = (p: ReserveParams, tau: number): number =>
   Math.max(1, Math.ceil((tau * turnover({ structure: 1, reserve: 0 }, p, 1)) / K_SLICE));
 
 /**
- * What flows through an hour, or a slice of it: grams into the reserve, grams
- * of it asked for repair, the pace, and ω, which scales {p_Am} and v.
+ * What flows through an hour, or a slice of it: grams into the reserve and
+ * grams of it asked for repair, both as its supply pace left them; τ, the pace
+ * it mobilises and owes at; and ω, which scales v.
  */
 export interface ReserveHour {
   inflow: number;
@@ -223,7 +224,7 @@ export function integrateHour<S extends ReserveState, F>(
   const slice = { inflow: hour.inflow / slices, healing: hour.healing / slices, tau: hour.tau / slices, omega };
   const full = maxReserveDensity(p);
   const fullTurnover = turnover({ structure: 1, reserve: full }, p, omega);
-  const fullGrowth = Math.max(0, (p.kappa * omega * p.pAm - p.pM) / (p.EG + p.kappa * full));
+  const fullGrowth = Math.max(0, (p.kappa * omega * p.v * full - p.pM) / (p.EG + p.kappa * full));
 
   const released = (at: S): number => {
     const rate = slice.tau * turnover(at, p, omega);

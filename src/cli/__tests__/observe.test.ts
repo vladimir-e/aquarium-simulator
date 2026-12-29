@@ -52,6 +52,7 @@ describe('renderObserve', () => {
     const failing = produce(stocked, (draft) => {
       draft.resources.ammonia = 20 * draft.resources.water;
       draft.resources.temperature = 38;
+      for (const plant of draft.plants) plant.budget.reserve = 0;
     });
     const ahead = readHourAhead(failing, DEFAULT_CONFIG);
     const fish = readFish(failing, DEFAULT_CONFIG, ahead).filter((read) => read.sick).length;

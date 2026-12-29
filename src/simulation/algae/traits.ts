@@ -1,5 +1,4 @@
 import type { NutrientVector } from '../config/nutrients.js';
-import { FLORA_AT_25 } from '../config/plants.js';
 import type { NutrientDemand } from '../plants/species.js';
 import type { FloraTraits } from '../systems/flora.js';
 
@@ -32,7 +31,7 @@ export interface AlgaeTraits extends FloraTraits {
   quotaMin: NutrientVector;
   /** Q_max: the same, with every store full. */
   quotaMax: NutrientVector;
-  /** Days an empty store takes to fill at saturating concentration, at its opening rate. */
+  /** Days an empty store takes to fill at saturating concentration, at its opening rate and 20 °C. */
   storeFillDays: number;
 }
 
@@ -111,7 +110,7 @@ export const ALGAE: Readonly<Record<AlgaeKind, AlgaeTraits>> = {
     sporeRate: 0.0002,
     quotaMin: { nitrate: 25, phosphate: 1.5, potassium: 4, iron: 0.03 },
     quotaMax: { nitrate: 100, phosphate: 15, potassium: 22, iron: 0.2 },
-    storeFillDays: FLORA_AT_25,
+    storeFillDays: 1.4,
   },
   film: {
     name: 'Film',
@@ -130,7 +129,7 @@ export const ALGAE: Readonly<Record<AlgaeKind, AlgaeTraits>> = {
     sporeRate: 0.002,
     quotaMin: { nitrate: 34, phosphate: 1.7, potassium: 4, iron: 0.03 },
     quotaMax: { nitrate: 80, phosphate: 10, potassium: 22, iron: 0.2 },
-    storeFillDays: 2 * FLORA_AT_25,
+    storeFillDays: 2.8,
   },
 };
 

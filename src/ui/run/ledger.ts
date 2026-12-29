@@ -14,13 +14,16 @@ import {
   debParams,
   droopLimits,
   FISH_COMPOSITION,
+  FISH_SPECIES_DATA,
   fillAtDroop,
+  floraPace,
   foodRecipe,
   fullDroopFactor,
   offshootShare,
   offshootStructure,
   PLANT_SPECIES_DATA,
   plantLightTaken,
+  plantTraits,
   unitParams,
   REMOVED_BY,
   reserveYield,
@@ -35,6 +38,7 @@ import {
   type FloraFluxes,
   type FloraParams,
   type FloraState,
+  type FloraTraits,
   type AlgaeHabitat,
   type AlgaeKind,
   type BloomRemoval,
@@ -76,7 +80,6 @@ import {
   vitalReading,
   type Status,
 } from './status.js';
-import { stockedBand, toleranceStatus } from './tolerance.js';
 import { TRACK_PAST_LINE, WATER_DECIMALS, type ReadingBand } from './water.js';
 
 /** What the ledger is open on. A bloom is a population, so it carries its kind rather than an id. */
@@ -228,6 +231,21 @@ const UNHELD = 0.99;
 function heldBack(assimilation: number, row: Pick<BudgetRow, 'key' | 'label' | 'unit' | 'status'>): BudgetRow[] {
   if (assimilation >= UNHELD) return [];
   return [{ ...row, text: String(100 - sharePercent(assimilation)), at: null, band: null, note: '' }];
+}
+
+/** What water outside an organism's band holds back of what it takes in, against what it owes at that warmth. */
+function heldByTemperature(
+  temperature: number,
+  [min, max]: readonly [number, number],
+  { supply, tau }: { supply: number; tau: number },
+  unit: string
+): BudgetRow[] {
+  if (temperature >= min && temperature <= max) return [];
+  return heldBack(supply / tau, { key: 'temperature', label: 'Held back by the temperature', unit, status: 'warn' });
+}
+
+function floraHeldByTemperature(traits: FloraTraits, temperature: number): BudgetRow[] {
+  return heldByTemperature(temperature, traits.tolerableTemp, floraPace(traits, temperature, 1), '% of intake');
 }
 
 /**
@@ -403,14 +421,12 @@ function fishLedger(
         unit: '% of appetite',
         status: 'warn',
       }),
-      ...(toleranceStatus(state.resources.temperature, stockedBand({ fish: [fish] }, (data) => data.temperatureRange)) === 'warn'
-        ? heldBack(hour.pace.supply / hour.pace.tau, {
-            key: 'temperature',
-            label: 'Held back by the temperature',
-            unit: '% of appetite',
-            status: 'warn',
-          })
-        : []),
+      ...heldByTemperature(
+        state.resources.temperature,
+        FISH_SPECIES_DATA[fish.species].temperatureRange,
+        hour.pace,
+        '% of appetite'
+      ),
       dietRow(fish, foodRecipe(config)),
     ],
     stores: [],
@@ -516,6 +532,7 @@ function plantLedger(
     net: breakdown.net * TICKS_PER_DAY,
     budget: [
       ...floraBudget(plant.budget, p, fluxes, breakdown, sick),
+      ...floraHeldByTemperature(plantTraits(plant.species), state.resources.temperature),
       {
         key: 'offshoot',
         label: 'Plantlet',
@@ -606,6 +623,7 @@ function algaeLedger(state: SimulationState, config: TunableConfig, ahead: HourA
     net: breakdown.net * TICKS_PER_DAY,
     budget: [
       ...floraBudget(budget, p, next.fluxes, breakdown, sick),
+      ...floraHeldByTemperature(traits, state.resources.temperature),
       ...heldBack(next.allelopathy, { key: 'allelopathy', label: 'Held back by exudates', unit: '%', status: 'neutral' }),
     ],
     stores: storeRows(budget, p, next.fluxes, config.plants.droopEdge),

@@ -21,7 +21,7 @@ import {
   type TunableConfig,
 } from '../config/index.js';
 import { getPpm } from '../resources/index.js';
-import { PLANT_SPECIES_DATA, growthFormOf } from '../plants/species.js';
+import { PLANT_SPECIES_DATA, growthFormOf, plantTraits } from '../plants/species.js';
 import type { PlantLight } from '../plants/canopy.js';
 import { sizeOf } from '../plants/canopy.js';
 import { readPlantLight } from '../plants/index.js';
@@ -118,26 +118,30 @@ export function processFlora(state: SimulationState, config: TunableConfig): Flo
 
   // 1. Light, the hour's pace, and where each one feeds.
   const light = readPlantLight(state, config);
-  const tau = floraPace(resources.temperature, plantsConfig);
   const saturation = calculateO2Saturation(resources.temperature, config.gasExchange);
   const omega = oxygenPace(resources.oxygen, saturation, plantsConfig.oxygenHalfSaturation);
   const pools = tankPools(state);
   const bloomStress = allelopathy(state.plants, waterVolume, config.algae);
-  const plants = state.plants.map((plant, i) => ({
-    budget: plant.budget,
-    condition: plant.condition,
-    p: unitParams(plant, plantsConfig),
-    draws: poolDraws(pools, plantFeeder(plant.species, nutrientsConfig)),
-    room: growthTaper(sizeOf(plant)),
-    fixer: plantFixer(plant, light[i].par, omega, plantsConfig),
-    stress: NO_STRESS,
-  }));
+  const plants = state.plants.map((plant, i) => {
+    const pace = floraPace(plantTraits(plant.species), resources.temperature, omega);
+    return {
+      budget: plant.budget,
+      condition: plant.condition,
+      p: unitParams(plant, plantsConfig),
+      draws: poolDraws(pools, plantFeeder(plant.species, nutrientsConfig)),
+      room: growthTaper(sizeOf(plant)),
+      pace,
+      fixer: plantFixer(plant, light[i].par, pace, plantsConfig),
+      stress: NO_STRESS,
+    };
+  });
   const blooms = ALGAE_KINDS.map((kind) => {
     const traits = ALGAE[kind];
     const { budget, condition } = state.algae[kind];
     const habitat = habitatSize(traits.habitat, state);
     const lit = bloomLight(resources, habitatGain(traits.habitat, state, config.optics), traits);
     const room = growthTaper(coverageOf(budget.structure, habitat, traits));
+    const pace = floraPace(traits, resources.temperature, omega);
     return {
       kind,
       traits,
@@ -149,7 +153,8 @@ export function processFlora(state: SimulationState, config: TunableConfig): Flo
       draws: poolDraws(pools, bloomFeeder(traits, nutrientsConfig)),
       room,
       spores: bloomTissue(traits.sporeRate * room, habitat, traits),
-      fixer: bloomFixer(state.algae[kind], lit, omega, bloomStress, traits, plantsConfig),
+      pace,
+      fixer: bloomFixer(state.algae[kind], lit, pace, bloomStress, traits, plantsConfig),
       stress: bloomStress,
     };
   });
@@ -168,7 +173,7 @@ export function processFlora(state: SimulationState, config: TunableConfig): Flo
   // 3. The water and the bed fill every store, and build the spores, at once.
   const delivery = drawNutrients(
     [
-      ...flora.map(({ budget, p, draws }) => ({ asked: storeRequest(budget, p, tau), draws })),
+      ...flora.map(({ budget, p, draws, pace }) => ({ asked: storeRequest(budget, p, pace.supply), draws })),
       ...blooms.map(({ p, draws, spores }) => ({ asked: mapNutrients((n) => p.qMin[n] * spores), draws })),
     ],
     pools
@@ -190,15 +195,15 @@ export function processFlora(state: SimulationState, config: TunableConfig): Flo
   pushDelta('kh', uptakeAlkalinity(uptake), 'uptake');
 
   // 4. Each budget's hour on what it is offered.
-  const steps = flora.map(({ budget, condition, p, room, stress }, i) => {
+  const steps = flora.map(({ budget, condition, p, room, pace, stress }, i) => {
     const fed = takeUp(budget, delivery.delivered[i]);
     return stepFlora(fed, p, {
       offered: offered[i],
-      tau,
+      tau: pace.tau,
       omega,
       room,
       stress,
-      healing: repairAsked(fed, p, condition, tau, plantsConfig),
+      healing: repairAsked(fed, p, condition, pace.supply, plantsConfig),
     });
   });
 

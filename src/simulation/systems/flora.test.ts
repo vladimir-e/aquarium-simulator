@@ -12,7 +12,7 @@ import {
   shedShare,
   type FloraVitalityInput,
 } from './flora.js';
-import { monodFactor, REFERENCE_TEMPERATURE } from '../core/kinetics.js';
+import { BAND_EDGE_LOSS, monodFactor, REFERENCE_TEMPERATURE } from '../core/kinetics.js';
 import { stocked } from './flora-budget.js';
 import { plantParams } from '../flora/params.js';
 import { addOrganics } from '../core/organics.js';
@@ -56,18 +56,31 @@ describe('dailyLightEdge', () => {
 });
 
 describe('floraPace', () => {
-  const { paceQ10: q10 } = config;
-  const ref = REFERENCE_TEMPERATURE;
+  const everyFlora = [...ROSTER.map(plantTraits), ...Object.values(ALGAE)];
 
-  it('is 1 at the reference temperature and q10 per 10 °C either way', () => {
-    expect(floraPace(ref, config)).toBeCloseTo(1, 10);
-    expect(floraPace(ref + 10, config)).toBeCloseTo(q10, 10);
-    expect(floraPace(ref - 30, config)).toBeCloseTo(q10 ** -3, 10);
+  it('owes at one pace for every flora, 1 at the reference temperature and rising without end', () => {
+    for (const traits of everyFlora) {
+      expect(floraPace(traits, REFERENCE_TEMPERATURE, 1).tau).toBe(1);
+      expect(floraPace(traits, 40, 1).tau).toBeGreaterThan(floraPace(traits, 30, 1).tau);
+      expect(floraPace(traits, 33, 1).tau).toBe(floraPace(everyFlora[0], 33, 1).tau);
+    }
   });
 
-  it('reads its q10 off the config', () => {
-    const custom = { ...config, paceQ10: 3 };
-    expect(floraPace(ref + 10, custom)).toBeCloseTo(3, 10);
+  it('takes in never faster than it owes, a tenth less at either edge of its band and falling away past it', () => {
+    for (const traits of everyFlora) {
+      const share = (temperature: number): number => {
+        const { supply, tau } = floraPace(traits, temperature, 1);
+        return supply / tau;
+      };
+      const [low, high] = traits.tolerableTemp;
+      expect(share(low)).toBeCloseTo(1 - BAND_EDGE_LOSS, 6);
+      expect(share(high)).toBeCloseTo(1 - BAND_EDGE_LOSS, 6);
+      expect(share((low + high) / 2)).toBeGreaterThan(1 - BAND_EDGE_LOSS);
+      expect(share((low + high) / 2)).toBeLessThan(1);
+      expect(share(low - 5)).toBeLessThan(share(low - 2));
+      expect(share(high + 5)).toBeLessThan(share(high + 2));
+      expect(floraPace(traits, high + 5, 1).supply).toBeLessThan(floraPace(traits, high, 1).supply);
+    }
   });
 });
 

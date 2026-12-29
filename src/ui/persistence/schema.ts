@@ -490,13 +490,11 @@ const PlantsConfigSchema = z
     highCo2HalfSaturation: z.number(),
     saturationIrradianceFactor: z.number(),
     baseRespirationRate: z.number(),
-    paceQ10: z.number(),
     oxygenHalfSaturation: z.number(),
     co2PerRateUnit: z.number(),
     // Vitality stressor severities
     starvationSeverity: z.number(),
     lightExcessiveSeverity: z.number(),
-    temperatureStressSeverity: z.number(),
     phStressSeverity: z.number(),
     ghStressSeverity: z.number(),
     nutrientDeficiencySeverity: z.number(),
@@ -505,7 +503,6 @@ const PlantsConfigSchema = z
     nitrateEdge: z.number(),
     // Vitality benefit peaks
     co2BenefitPeak: z.number(),
-    temperatureBenefitPeak: z.number(),
     phBenefitPeak: z.number(),
     maxSheddingRate: z.number(),
     somaShare: z.number().min(0).max(1),

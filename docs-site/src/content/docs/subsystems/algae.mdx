@@ -35,7 +35,7 @@ wear its coverage but are not habitat.
 | Mechanic | Status | Why |
 |---|---|---|
 | Condition and budget | <Badge text="settled" variant="success" /> | The shared vitality step on the plants' budget at κ = 1, repair paid from its reserve. |
-| Income | <Badge text="settled" variant="success" /> | The plants' three channels, full on a full reserve and full stores. |
+| Income | <Badge text="settled" variant="success" /> | The plants' two channels, full on a full reserve and full stores. |
 | Growth | <Badge text="settled" variant="success" /> | Maintenance first, then tissue at the Droop limit through the crowding taper — the share of its habitat still empty — day and night. |
 | Spores | <Badge text="settled" variant="success" /> | Immigration at a constant rate per kind, built of the water's CO₂ and nutrients, so an empty tank is never closed to either while its water holds carbon. |
 | Two kinds | <Badge text="settled" variant="success" /> | Two trait records on one path. Green water is the sprinter: a lit, fed day about doubles it, but it needs richer water. Film is the stayer: a third of the pace, so it takes a week or two to show, but efficient on lean water. |
@@ -57,7 +57,7 @@ wear its coverage but are not habitat.
 | Channel | Side | Reads |
 |---|---|---|
 | CO₂ | income | Monod on dissolved CO₂ at its `co2HalfSaturation` — far under any plant's, since algae take bicarbonate too |
-| Temperature · pH | income, then harm | The plants' band helpers on its own bands: comfort peaks mid-band, damage starts at the edge |
+| pH | income, then harm | The plants' band helper on its own band: comfort peaks mid-band, damage starts at the edge |
 | Starvation | harm | The share of the hour's upkeep its budget left unpaid: a bloom burns fast, so it starves fast |
 | Nutrient deficiency | harm | Its Droop limit under `droopEdge` of its full stores' |
 
@@ -70,7 +70,9 @@ A bloom runs the [plants' budget](/subsystems/plants/#the-budget): uptake fills
 its stores, photosynthesis its reserve, and the reserve pays maintenance first
 and builds tissue with the rest, at the Droop limit of its emptiest store. Its
 room to grow is the share of its habitat still empty, so growth slows as
-coverage nears 100 and stops there. A full reserve caps what it fixes, so a
+coverage nears 100 and stops there. It runs on the plants'
+[temperature paces](/subsystems/plants/#temperature) over a wider band, so a
+bloom grows faster in warm water than in cool. A full reserve caps what it fixes, so a
 bloom on spent stores fills with carbon it cannot use.
 
 It lives on its stores after the water runs lean, then fades: green water put
@@ -149,7 +151,7 @@ holds each kind's traits, defined beside the plant species.
 | `hardiness` | Scales every harm by `1 − hardiness` | `0.4` | `0.4` |
 | `lowLight` | PAR at the bottom of its band: its rated day over a care-sheet day, and `Ik` at `saturationIrradianceFactor ×` it | `6` PAR | `6` PAR |
 | `nutrientDemand` | Its demand tier for potassium and iron, as a plant's | low | low |
-| Temperature · pH bands | Where comfort peaks and harm starts, at least as wide as every plant's | `12–34` °C · `4.5–9.5` | `12–34` °C · `4.5–9.5` |
+| Temperature · pH bands | Where its intake keeps up with its upkeep, and where pH comfort peaks and harm starts; at least as wide as every plant's | `12–34` °C · `4.5–9.5` | `12–34` °C · `4.5–9.5` |
 | `co2HalfSaturation` | CO₂ it fixes at half rate on | `0.3` mg/L | `0.3` mg/L |
 | `ammoniaHalfSaturation` | Total ammonia, as NH₃, it meets half its nitrogen need on | `0.5` ppm | `0.02` ppm |
 | `nitrateHalfSaturation` | Nitrate it meets half its nitrogen need on | `25` ppm | `1` ppm |

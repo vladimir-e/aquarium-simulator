@@ -1,8 +1,8 @@
 /**
  * Plant vitality — runs each plant through the one vitality step.
  *
- * The channels a bloom has too — starvation, temperature, pH, nutrient
- * deficiency and the three income channels — are the flora law's (`flora.ts`),
+ * The channels a bloom has too — starvation, pH, nutrient deficiency
+ * and the two income channels — are the flora law's (`flora.ts`),
  * read off the plant's budget as the hour found it and the hour it ran. Beside
  * them sit the ones only a plant has: the burn at its crown top while the
  * lamps are on, GH out of band, and nitrate on log dose past an edge its

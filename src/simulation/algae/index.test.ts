@@ -153,7 +153,7 @@ describe.each(ALGAE_KINDS)('%s', (kind) => {
       const bloom = { budget: stocked(2, p), condition: 100 };
       const light = { par: 30, dailyLight: 1, needShare: 1 };
       const fixer = (assimilation: number): CarbonFixer =>
-        bloomFixer(bloom, light, 1, { ...NO_STRESS, assimilation }, traits, config.plants);
+        bloomFixer(bloom, light, { supply: 1, omega: 1 }, { ...NO_STRESS, assimilation }, traits, config.plants);
       expect(fixer(0.4).capacity / fixer(1).capacity).toBeCloseTo(0.4, 12);
       expect(fixer(0.4).co2HalfSaturation).toBe(fixer(1).co2HalfSaturation);
     });

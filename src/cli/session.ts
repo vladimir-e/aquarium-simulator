@@ -20,8 +20,10 @@ import type { HistorySnapshot } from './history.js';
  *
  * v24 quoted every rate at 20 °C. `DecompositionConfig` and
  *    `NitrogenCycleConfig` drop `referenceTemp`, `PlantsConfig` drops
- *    `paceReferenceTemp`. A v23 session parses and runs its 25 °C rates as
- *    20 °C ones, everything 40–60 % too fast.
+ *    `paceReferenceTemp`. Temperature harms a fish and a flora through its
+ *    budget: `LivestockConfig` drops `temperatureStressSeverity`, and
+ *    `PlantsConfig` that, `temperatureBenefitPeak` and `paceQ10`. A v23 session
+ *    parses and runs its 25 °C rates as 20 °C ones, everything 40–60 % too fast.
  * v23 gave organic matter its composition. `Organics` gains `carbon`;
  *    `Resources.food` and `Fish.gut` become organics; `TunableConfig` trades
  *    `decay` for `decomposition`, `NitrogenCycleConfig` drops
