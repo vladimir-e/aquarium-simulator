@@ -28,6 +28,11 @@ import type { TunableConfig } from '../../simulation/config/index.js';
  * v39: `EvaporationConfig` trades `baseRatePerDay` and `tempDoublingInterval`
  *      for `transferRate` and `roomHumidity`. A bloom's grams are the cells
  *      its optics read, so an older bloom would load at 15-18× its coverage.
+ *      Gas exchange is two-film transfer. `Resources.aeration` becomes the air
+ *      bubbled through the water in L/h. `GasExchangeConfig` trades
+ *      `atmosphericCo2` for `roomCo2`, and the exchange-rate, flow-factor and
+ *      aeration multipliers for `stillPistonVelocity`, `returnVelocity`,
+ *      `surfaceEnergyShare`, `bubbleTransferPerMetre` and `airSideVelocity`.
  * v38: Organic matter has a composition. `Organics` gains `carbon`, grams of
  *      it; `Resources.food` and `Fish.gut` become organics, food at the recipe
  *      it was fed at. `TunableConfig` trades `decay` for `decomposition`;

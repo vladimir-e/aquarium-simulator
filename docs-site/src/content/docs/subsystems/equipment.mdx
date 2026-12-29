@@ -1,6 +1,6 @@
 ---
 title: Equipment
-description: Twelve fittings, four passive resources recomputed every tick, and a handful of active emitters — flow as turnover, surface as a colony ceiling, and no wear anywhere.
+description: Twelve fittings, four passive resources recomputed every tick, and a handful of active emitters — flow as turnover, air as a rate, surface as a colony ceiling, and no wear anywhere.
 ---
 
 import { Badge } from '@astrojs/starlight/components';
@@ -25,9 +25,9 @@ instead: heat, water, CO₂, fertiliser, food, or the bed's own organics and nut
 | Tab placement | <Badge text="scaffolding" variant="caution" /> | The store is mixed through the whole bed: a tab feeds every root in the tank, not the plant it was pushed beside, so a big tank dilutes it. |
 | CO₂ as a metered mass | <Badge text="settled" variant="success" /> | Bubble rate buys milligrams, not ppm, so an evaporated tank reads higher off the same setting. |
 | Heater thermostat | <Badge text="scaffolding" variant="caution" /> | A switch: full wattage below setpoint, nothing at or above it. No hysteresis, no proportional band, and no failure state. |
-| Air pump sizing | <Badge text="scaffolding" variant="caution" /> | Four capacity bands, not a rate. A 151 L tank gets twice the air of a 150 L one on the far side of the same step. |
-| Aeration as a boolean | <Badge text="scaffolding" variant="caution" /> | On or off. A sponge filter in a nano and a full air stone in a 400 L deliver the identical multiplier and the identical direct O₂. |
-| Lid | <Badge text="scaffolding" variant="caution" /> | Four hardcoded multipliers outside `config/`, and they reach evaporation only. |
+| Air as a rate | <Badge text="settled" variant="success" /> | Aeration is the litres of air an hour bubbled through the water, from the pump and from an air-driven filter alike, and gas exchange reads that number. More air in less water aerates harder. |
+| Air pump sizing | <Badge text="scaffolding" variant="caution" /> | The pump is sized to its tank — a litre of air an hour per litre, up to one pump's ceiling — rather than chosen, so there is no small pump on a big tank. |
+| Lid | <Badge text="scaffolding" variant="caution" /> | Four hardcoded multipliers outside `config/`: the share of evaporation a lid lets through, and by the same share the air over the water that gas exchange meets. |
 | ATO trigger | <Badge text="scaffolding" variant="caution" /> | A switch at 99 % of capacity that refills to exactly 100 % in a single tick, however far it fell. |
 | The doser | <Badge text="settled" variant="success" /> | A set volume of one fertiliser formula, once a day. The plants fill their stores at their own composition rather than the bottle's ratio ([Plants](/subsystems/plants/#composition)), so the water drifts toward whatever the planting leaves behind. |
 | The feeder | <Badge text="settled" variant="success" /> | A set ration of food, once a day at its hour. What the fish don't eat rots and settles like any other feeding. |
@@ -35,7 +35,6 @@ instead: heat, water, CO₂, fertiliser, food, or the bed's own organics and nut
 | Filter class limits | <Badge text="scaffolding" variant="caution" /> | `maxCapacityLiters` is display only — the tick never reads it. A sponge on a 500 L tank is undersized in the readout and unpunished in the model. |
 | Wear, clogging, failure | <Badge text="missing" variant="danger" /> | No fitting ages, fouls or breaks. Media is never consumed and never cleaned; the only maintenance the engine models at all is swapping the bed. |
 | Cooling | <Badge text="missing" variant="danger" /> | There is no chiller. Heat has one direction. |
-| Lid as a gas boundary | <Badge text="missing" variant="danger" /> | Sealing a tank stops its evaporation and changes nothing about its gas exchange. |
 
 ## How it works
 
@@ -46,7 +45,7 @@ instead: heat, water, CO₂, fertiliser, food, or the bed's own organics and nut
 | `surface` | Tank glass, filter media, substrate, hardscape | cm² |
 | `flow` | Filter, powerhead, air-pump bubble uplift | L/h |
 | `light` | The light fixture, if enabled and inside its schedule, attenuated to the substrate | µmol/m²/s |
-| `aeration` | Air pump, or an air-driven filter | boolean |
+| `aeration` | Air pump, and an air-driven filter's lift | L/h of air |
 
 All four are overwritten every tick before anything reads them, so they describe
 the tank as it is right now rather than as it was assembled. Light is also
@@ -69,8 +68,9 @@ The ceiling bites at 75 L for a sponge, 208 L for a HOB and 562 L for a canister
 largest tank it is sold for is already delivering below its own target turnover.
 The two limits are independent numbers and were never reconciled.
 
-Only the sponge aerates, because only the sponge moves water with air. That one
-boolean is worth more to a tank's oxygen than the flow it comes with.
+Only the sponge aerates, because only the sponge moves water with air: its lift
+runs on half a litre of air per litre of water moved. That air is worth more to
+a tank's oxygen than the flow it comes with.
 
 ### Surface
 
@@ -112,7 +112,9 @@ so a tuned volume exponent moves drift but not heating.
 
 ### Lid and ATO
 
-The lid multiplies evaporation and does nothing else. The ATO watches the fill
+The lid multiplies evaporation, and leaves gas exchange that share of an open
+surface's air — next to nothing lost under a full lid, everything under a sealed
+one unless air is pumped in. The ATO watches the fill
 fraction, and the moment it drops below 99 % it adds enough water to reach
 capacity in one tick — blending temperature, O₂ and CO₂ toward the tap and
 adding the tap's KH and GH in the process. Nitrogen compounds are stored as mass, so
@@ -120,22 +122,20 @@ they need no blending; their ppm falls out of the new volume.
 
 ### Air pump
 
-| Capacity | Air output | Flow from bubble uplift |
-|---|---|---|
-| ≤ 40 L | `60` L/h | `6` L/h |
-| 41–150 L | `120` L/h | `12` L/h |
-| 151–400 L | `240` L/h | `24` L/h |
-| &gt; 400 L | `400` L/h | `40` L/h |
+Air output is `capacity × 1` L/h, capped at `400` L/h — the ceiling bites at
+400 L, past which the tank is under-aired and the readout says so. A tenth of
+the air becomes water flow from bubble uplift.
 
-Nothing downstream reads the air output. It sets the flow contribution and then
-stops mattering, because aeration itself is a boolean.
+The air is the aeration: its bubbles exchange gas over the depth they rise
+through and stir the surface as they break it, at rates on
+[Water & gases](/subsystems/water-and-gases/#gas-exchange).
 
 ### CO₂, the doser and the feeder
 
 The CO₂ generator meters `CO2_MASS_RATE` per bubble-per-second into the
 standing water, on its own schedule — a ~0.1 mL bubble of CO₂ at 1.8 mg/mL. One
-bubble a second holds a 20–40 gal tank with a canister's surface agitation near
-20–30 mg/L. The doser fires once at its hour and adds one dose of the
+to two bubbles a second hold a 40 gal tank with a canister's surface agitation
+near 15–30 mg/L. The doser fires once at its hour and adds one dose of the
 four-nutrient formula, then latches until midnight.
 The feeder drops its ration into `food` at its hour, every day it is on.
 All three land in the settle pass, so plants meet the day's carbon and
@@ -175,7 +175,9 @@ every other number on this page is a [module constant](/reference/tunables/).
 |---|---|---|
 | `CO2_MASS_RATE` | CO₂ metered per bubble per second, off a ~0.1 mL bubble | `648` mg/hr/bps |
 | `WATER_LEVEL_THRESHOLD` | Fill fraction below which the ATO refills to full | `0.99` |
-| `baseOutputLph` | Air output of the smallest pump band | `60` L/h |
+| `targetAirTurnover` | Air the pump is sized to deliver per litre of tank | `1` L/h per L |
+| `maxOutputLph` | The most air one pump and stone deliver | `400` L/h |
+| `FILTER_AIR_PER_FLOW` | Air a sponge filter's lift bubbles per litre of water it moves | `0.5` |
 | `flowPerAirLph` | Share of air output that becomes water movement | `0.1` |
 | `MAX_LIGHT_PAR` | Ceiling on a fixture rating — full noon sun at the surface | `2000` µmol/m²/s |
 
@@ -185,7 +187,7 @@ every other number on this page is a [module constant](/reference/tunables/).
 |---|---|---|
 | [Environment](/subsystems/environment/) | `water` and `temperature` size the heater's rate and the ATO's refill; capacity gives the box | `temperature`, `water` |
 | [Nitrogen cycle](/subsystems/nitrogen-cycle/) | — | `surface` is the colony ceiling; the bed holds the mulm food and waste settle into, rotting to ammonia where it lies; a bed swap scales both guilds by the surface fraction it kept |
-| [Water & gases](/subsystems/water-and-gases/) | — | `flow` and `aeration` set the exchange rate; CO₂ injection adds `co2`; hardscape and aqua soil move `kh` and `gh`; the ATO blends `oxygen` and `co2` toward tap values and adds tap `kh` and `gh` as it refills |
+| [Water & gases](/subsystems/water-and-gases/) | The lid's share of open air | `flow` and `aeration` set the exchange rate; CO₂ injection adds `co2`; hardscape and aqua soil move `kh` and `gh`; the ATO blends `oxygen` and `co2` toward tap values and adds tap `kh` and `gh` as it refills |
 | [Light](/subsystems/light/) | — | The fixture's rating and photoperiod are the whole of the light chain's input |
 | [Plants](/subsystems/plants/) | — | The doser writes `nitrate`, `phosphate`, `potassium` and `iron`; the bed's store feeds root feeders and leaks the same four into the water |
 | [Livestock](/subsystems/livestock/) | — | The feeder writes `food`. Otherwise fish meet equipment through the water it conditions |

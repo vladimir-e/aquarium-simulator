@@ -594,7 +594,7 @@ describe('getMassFromPpm', () => {
 
 describe('nitrogenCycleSystem', () => {
   const passive = (state: SimulationState): Effect[] =>
-    nitrogenCycleSystem.update(state, DEFAULT_CONFIG, tierOxygen(state, 'passive', DEFAULT_CONFIG));
+    nitrogenCycleSystem.update(state, DEFAULT_CONFIG, tierOxygen(state, 'passive', DEFAULT_CONFIG, state.resources));
 
   function createTestState(
     overrides: Partial<{

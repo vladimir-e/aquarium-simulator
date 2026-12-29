@@ -2,7 +2,7 @@ import { beforeAll, describe, it, expect } from 'vitest';
 import { produce } from 'immer';
 import { createSimulation, type Fish, type SimulationState } from '../state.js';
 import { settleEnvironment, tick } from '../tick.js';
-import { gasExchangeSystem } from '../systems/gas-exchange.js';
+import { calculateCo2Equilibrium, exchangeGases } from '../systems/gas-exchange.js';
 import { CO2_MASS_RATE } from '../equipment/co2-generator.js';
 import { deltaOf } from './effects.js';
 import { loseFlora } from '../systems/flora.js';
@@ -404,16 +404,17 @@ describe('carbon mass', () => {
   const dissolvedCarbon = ({ resources }: SimulationState): number => (resources.co2 * resources.water) / C_TO_CO2_MASS_RATIO / 1000;
   const carbonIn = (state: SimulationState): number => carbonInPools(state) + dissolvedCarbon(state);
 
-  /** No air over the water to trade CO2 with, and none for it to evaporate into. */
-  const SEALED: TunableConfig = { ...DEFAULT_CONFIG, gasExchange: { ...DEFAULT_CONFIG.gasExchange, baseExchangeRate: 0 } };
+  /** No air over the water to trade CO2 with, none bubbled through it, and none for it to evaporate into. */
   const sealed = (state: SimulationState): SimulationState =>
     produce(state, (draft) => {
       draft.equipment.lid.type = 'sealed';
+      draft.equipment.airPump.enabled = false;
+      draft.equipment.filter.type = 'canister';
     });
 
   function sealedHours(start: SimulationState, hours: number): SimulationState {
     let state = start;
-    for (let hour = 0; hour < hours; hour++) state = tick(state, SEALED);
+    for (let hour = 0; hour < hours; hour++) state = tick(state);
     return state;
   }
 
@@ -474,7 +475,7 @@ describe('carbon mass', () => {
   ])(
     'is conserved with nitrogen and every mineral as fish eat a recipe %s in nitrogen and phosphorus than their bodies',
     (_name, nitrogen, phosphate) => {
-      const config = withTunable(withTunable(SEALED, 'livestock.foodNitrogenFraction', nitrogen), 'nutrients.foodMineralContent.phosphate', phosphate);
+      const config = withTunable(withTunable(DEFAULT_CONFIG, 'livestock.foodNitrogenFraction', nitrogen), 'nutrients.foodMineralContent.phosphate', phosphate);
       const start = sealed(
         produce(cycledBareTank(), (draft) => {
           draft.fish = [tetra('a'), fishRecord({ id: 'angel', species: 'angelfish', size: 40 })];
@@ -535,15 +536,15 @@ describe('carbon mass', () => {
     });
 
     it('trades with the air exactly the CO2 gas exchange moves', () => {
-      const settled = settleEnvironment(inert);
-      const exchanged = gasExchangeSystem
-        .update(settled, DEFAULT_CONFIG, settled.resources.oxygen)
+      const open = produce(inert, (draft) => void (draft.equipment.airPump.enabled = true));
+      const settled = settleEnvironment(open);
+      const exchanged = exchangeGases(settled, DEFAULT_CONFIG, open.resources, [])
         .filter((effect) => effect.resource === 'co2')
         .map((effect) => deltaOf(effect));
       expect(exchanged).toHaveLength(1);
       expect(exchanged[0]).toBeLessThan(0);
-      expect(carbonIn(tick(inert)) - carbonIn(inert)).toBeCloseTo(
-        (exchanged[0] * inert.resources.water) / C_TO_CO2_MASS_RATIO / 1000,
+      expect(carbonIn(tick(open)) - carbonIn(open)).toBeCloseTo(
+        (exchanged[0] * open.resources.water) / C_TO_CO2_MASS_RATIO / 1000,
         12
       );
     });
@@ -558,7 +559,7 @@ describe('carbon mass', () => {
         };
       });
       const injected = (2 * CO2_MASS_RATE) / C_TO_CO2_MASS_RATIO / 1000;
-      expect(carbonIn(tick(injecting, SEALED)) - carbonIn(injecting)).toBeCloseTo(injected, 12);
+      expect(carbonIn(tick(injecting)) - carbonIn(injecting)).toBeCloseTo(injected, 12);
     });
 
     it('lets a water change carry out its share of the CO2 and the green water and bring in the tap’s, and the vacuum its share of the mulm', () => {
@@ -568,7 +569,7 @@ describe('carbon mass', () => {
       });
       const changed = applyAction(tank, { type: 'waterChange', amount: 0.3, vacuum: 0.5 }).state;
       const greenWater = CH2O_TO_C_MASS_RATIO * floraOrganics(tank.algae.greenWater.budget);
-      const tapIn = (DEFAULT_CONFIG.gasExchange.atmosphericCo2 * 0.3 * tank.resources.water) / C_TO_CO2_MASS_RATIO / 1000;
+      const tapIn = (calculateCo2Equilibrium(tank.environment.tapWaterTemperature) * 0.3 * tank.resources.water) / C_TO_CO2_MASS_RATIO / 1000;
       const out = 0.3 * (dissolvedCarbon(tank) + greenWater) + 0.5 * tank.equipment.substrate.organicReserve.carbon;
 
       expect(carbonIn(tank) - carbonIn(changed)).toBeCloseTo(out - tapIn, 12);

@@ -44,6 +44,32 @@ export function meanOfExp(x: number): number {
 }
 
 /**
+ * What a first-order exchange at `rate` per hour moves into a stock over the
+ * hour, relaxing it toward `equilibrium`: the exact integral of
+ * `dC/dt = rate × (equilibrium − C) + s` for a steady source `s`, less the
+ * source itself. `stock` is the level as the exchange meets it, which already
+ * holds `settled` — what the hour's earlier stages moved, at a steady pace —
+ * and beside which `concurrent` arrives over the same hour.
+ *
+ * Exact at any rate, so the stock approaches where exchange balances the
+ * sources and never crosses it. A source spread over the hour is exchanged
+ * for half of it on average, which is what the last two terms carry: a stock
+ * holding the whole of `settled` from the start overstates its exchange, one
+ * holding none of `concurrent` understates it.
+ */
+export function hourlyExchange(
+  stock: number,
+  equilibrium: number,
+  rate: number,
+  settled = 0,
+  concurrent = 0
+): number {
+  const closed = hourlyDraw(rate);
+  const kept = meanOfExp(-rate);
+  return closed * (equilibrium - stock) - (1 - closed - kept) * settled - (1 - kept) * concurrent;
+}
+
+/**
  * Substrate scaling for biological rates — `[S] / (K + [S])`, the Monod curve.
  *
  * Full rate while the substrate is plentiful, half rate at `K`, and nothing at

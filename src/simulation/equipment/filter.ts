@@ -72,22 +72,17 @@ export const FILTER_SPECS: Record<FilterType, FilterSpec> = {
 };
 
 /**
- * Whether a filter type is air-driven (provides aeration).
- * Sponge filters use air lift mechanism for flow, inherently aerating the water.
+ * Litres of air a filter bubbles through the water per litre it moves. Only
+ * the sponge moves water with air: an airlift at a tank's submergence lifts
+ * about two litres of water per litre of air, and that air aerates the tank
+ * on its way up like any other.
  */
-export const FILTER_AIR_DRIVEN: Record<FilterType, boolean> = {
-  sponge: true,
-  hob: false,
-  canister: false,
-  sump: false,
+export const FILTER_AIR_PER_FLOW: Record<FilterType, number> = {
+  sponge: 0.5,
+  hob: 0,
+  canister: 0,
+  sump: 0,
 };
-
-/**
- * Checks if a filter type is air-driven (provides aeration).
- */
-export function isFilterAirDriven(type: FilterType): boolean {
-  return FILTER_AIR_DRIVEN[type];
-}
 
 /**
  * Gets the bacteria surface area for a filter type (cm²).
@@ -104,4 +99,12 @@ export function getFilterFlow(type: FilterType, tankCapacityLiters: number): num
   const spec = FILTER_SPECS[type];
   const calculatedFlow = tankCapacityLiters * spec.targetTurnover;
   return Math.min(calculatedFlow, spec.maxFlowLph);
+}
+
+/**
+ * Gets the air a filter type bubbles through a tank of this capacity (L/h):
+ * what its airlift takes to move its flow, none for a pumped filter.
+ */
+export function getFilterAir(type: FilterType, tankCapacityLiters: number): number {
+  return getFilterFlow(type, tankCapacityLiters) * FILTER_AIR_PER_FLOW[type];
 }

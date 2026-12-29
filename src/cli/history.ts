@@ -19,7 +19,7 @@ export interface HistorySnapshot {
     surface: number;
     flow: number;
     light: number;
-    aeration: boolean;
+    aeration: number;
     food: number;
     waste: number;
     ammonia: number;

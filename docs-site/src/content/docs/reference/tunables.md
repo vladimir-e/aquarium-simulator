@@ -81,16 +81,18 @@ the one pinned to a real measurement.
 
 | Tunable | Meaning | Unit |
 |---|---|---|
-| `atmosphericCo2` | CO₂ concentration the water equilibrates toward | mg/L |
+| `roomCo2` | CO₂ in the room's air, which the water's CO₂ equilibrates against by Henry's law | ppm |
 | `o2SaturationBase` | O₂ saturation at the reference temperature | mg/L |
 | `o2SaturationSlope` | Change in O₂ saturation per °C — warmer water holds less | mg/L/°C |
 | `o2ReferenceTemp` | Temperature the saturation base is quoted at | °C |
-| `baseExchangeRate` | Share of the gap to equilibrium crossed per tick at optimal flow | /tick |
-| `optimalFlowTurnover` | Tank turnovers per hour at which exchange is maximal | ×/hr |
-| `minFlowFactor` | Floor on the flow factor, as a share of the optimal-flow rate — still-surface diffusion, so a filterless tank still breathes | × |
-| `aerationExchangeMultiplier` | Multiplier on the exchange rate while aeration runs | × |
-| `aerationDirectO2` | O₂ injected directly by bubble dissolution, only below saturation | mg/L/hr |
-| `aerationCo2OffgasMultiplier` | Extra CO₂ off-gassing while aerating | × |
+| `stillPistonVelocity` | Transfer velocity across an unstirred surface, at a Schmidt number of 600 — so a filterless tank still breathes | cm/h |
+| `returnVelocity` | Speed a filter's or powerhead's return enters the tank at: the kinetic energy each litre of flow brings | m/s |
+| `surfaceEnergyShare` | Share of the power flow and bubbles put into the water that is dissipated at the surface | — |
+| `bubbleTransferPerMetre` | Share of its oxygen gap a bubble closes per metre it rises — a diffuser's standard transfer efficiency | /m |
+| `airSideVelocity` | Transfer velocity on the air side of an open surface in still room air; a lid leaves its share | cm/h |
+
+The Schmidt numbers, CO₂'s Henry constant and the small-eddy coefficient are
+physical constants beside the system, not tunables.
 
 ## Temperature
 
@@ -237,7 +239,7 @@ can move them at runtime.
 | Fish species | Per species: its Add-my-Pet energy budget — or a relative's, rescaled by hobby length, weight, maturity age and lifespan — hardiness, temperature / pH / GH / flow tolerance bands, and a breeding block — mode, clutch exposure, the male's share of an egg's cost |
 | Plant species | Per species: growth rate, growth form, hardiness, CO₂ requirement, nutrient demand tier, and the PAR band it tolerates, whose low end sets its `Ik` and its rated day |
 | Growth forms | Per form: what one full unit is — its height and how height grows with size, its footprint, its leaf area index — the share of its food it draws through its roots, and its plantlet's size and name |
-| Filters | Per type: biological surface, target turnover, flow ceiling, tank-size ceiling, and whether it is air-driven |
+| Filters | Per type: biological surface, target turnover, flow ceiling, tank-size ceiling, and the air its lift bubbles per litre of flow |
 | Substrates | Per type: colony surface per litre, and the organic and KH reserves and the nutrient charge a fresh bed holds per litre; what a fresh bag's organics are made of, one composition for every type |
 | Fish composition | What a gram of every fish, egg and brood is made of: Add-my-Pet's reserve for carbon and nitrogen, phosphorus at N:P 15, the default flake's potassium and iron |
 | Hardscape | Per type: colony surface, and the tannins a fresh piece carries |

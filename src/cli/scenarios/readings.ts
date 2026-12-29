@@ -117,10 +117,13 @@ const DEFINITIONS = [
     unit: 'mg/L',
     digits: 1,
     read: (s): number => s.resources.co2,
+    // The low edge sits under the room's level: water level with a room's
+    // air holds ~1 mg/L, and a lit planting draws it lower. Re-based with the
+    // equilibrium the band's reason quotes, not tuned to a run.
     band: {
-      green: [1, HIGH_CO2_THRESHOLD],
+      green: [0.5, HIGH_CO2_THRESHOLD],
       amber: [0, HIGH_CO2_THRESHOLD],
-      why: `air-equilibrated ~3, injected tanks aim 20–30, keepers treat past ${HIGH_CO2_THRESHOLD} as too much`,
+      why: `level with a room's air ~1, injected tanks aim 20–30, keepers treat past ${HIGH_CO2_THRESHOLD} as too much`,
     },
   },
   {
@@ -129,7 +132,8 @@ const DEFINITIONS = [
     unit: '',
     digits: 2,
     read: (s): number => getPh(s.resources),
-    band: { green: [6, 8], amber: [5.5, 8.5], why: 'community fish are kept anywhere from 6 to 8' },
+    // The high edge is where 4–6 dKH water level with a room's air reads, re-based with the CO₂ band.
+    band: { green: [6, 8.3], amber: [5.5, 8.5], why: 'community fish are kept from 6 to 8; 4–6 dKH water level with a room’s air ~1 reads 8.0–8.3' },
   },
   {
     id: 'kh',

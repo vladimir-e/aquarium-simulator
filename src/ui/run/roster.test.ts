@@ -30,7 +30,7 @@ function makeFish(overrides: Partial<Fish> & { size?: number } = {}): Fish {
 }
 
 function tank(fish: Fish[], clutches: Clutch[] = []): SimulationState {
-  return { ...createSimulation({ tankCapacity: 200 }), fish, clutches };
+  return { ...createSimulation({ tankCapacity: 200, tapKh: 2 }), fish, clutches };
 }
 
 /** Repair that closes a fish's whole deficit in the hour, so only a fish at full health lets condition fall. */

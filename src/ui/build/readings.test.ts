@@ -6,6 +6,7 @@ import {
   FILTER_TYPES,
   FISH_SPECIES_DATA,
   getAirPumpFlow,
+  getAirPumpOutput,
   isAirPumpUndersized,
   tick,
   type SimulationState,
@@ -17,7 +18,7 @@ import { calculateParAtDepth } from '../../simulation/equipment/light.js';
 import { formatCo2Rate } from '../../simulation/equipment/co2-generator.js';
 import { calculateTankHeight } from '../../simulation/core/geometry.js';
 import { getPresetById } from '../../simulation/presets.js';
-import type { UnitSystem } from '../utils/units.js';
+import { formatFlowRate, type UnitSystem } from '../utils/units.js';
 import type { EquipmentId } from './devices';
 import {
   deviceHint,
@@ -497,13 +498,13 @@ describe('air pump readings', () => {
   it('reads the engine’s air output and the flow it adds, in the reader’s units', () => {
     expect(value(read('airPump', enabled('airPump')), 'Air output')).toEqual({
       label: 'Air output',
-      value: '60 L/h',
-      note: '+6 L/h of flow',
+      value: formatFlowRate(getAirPumpOutput(base.tank.capacity), 'metric'),
+      note: `+${formatFlowRate(getAirPumpFlow(base.tank.capacity), 'metric')} of flow`,
     });
     expect(value(read('airPump', enabled('airPump'), 'imperial'), 'Air output')).toEqual({
       label: 'Air output',
-      value: '16 GPH',
-      note: '+2 GPH of flow',
+      value: formatFlowRate(getAirPumpOutput(base.tank.capacity), 'imperial'),
+      note: `+${formatFlowRate(getAirPumpFlow(base.tank.capacity), 'imperial')} of flow`,
     });
   });
 
@@ -511,7 +512,243 @@ describe('air pump readings', () => {
     expect(value(read('airPump'), 'Air output')).toEqual({
       label: 'Air output',
       value: 'none',
-      note: 'would move 60 L/h',
+      note: `would move ${formatFlowRate(getAirPumpOutput(base.tank.capacity), 'metric')}`,
+    });
+  });
+
+  it('rounds the cap rather than printing its floating-point tail', () => {
+    const huge: SimulationState = {
+      ...enabled('airPump'),
+      tank: { ...base.tank, capacity: 1000 },
+    };
+    expect(value(read('airPump', huge), 'Air output').value).toBe('400 L/h');
+  });
+
+  it('warns once the tank outgrows what one air stone can aerate', () => {
+    const over = (capacity: number): SimulationState => ({
+      ...enabled('airPump'),
+      tank: { ...base.tank, capacity },
+    });
+
+    expect(isAirPumpUndersized(401)).toBe(true);
+    expect(hint('airPump', over(401))).toEqual({
+      text: 'Past what one air stone can aerate — this tank needs more.',
+      tone: 'warn',
+    });
+
+    expect(isAirPumpUndersized(400)).toBe(false);
+    expect(hint('airPump', over(400))?.tone).toBe('muted');
+    const off: SimulationState = { ...base, tank: { ...base.tank, capacity: 401 } };
+    expect(hint('airPump', off)?.tone).toBe('muted');
+  });
+
+  it('answers for the current it adds rather than leaving the filter to', () => {
+    const cube = getPresetById('betta')!;
+    const stocked = (tank: SimulationState, water: number): SimulationState => {
+      const { state } = applyAction(tank, { type: 'addFish', species: 'betta' });
+      return { ...state, resources: { ...state.resources, water } };
+    };
+    const withPump = createSimulation({ ...cube.config, airPump: { enabled: true } });
+    const alone = createSimulation(cube.config);
+    expect(withPump.resources.flow - alone.resources.flow).toBeCloseTo(getAirPumpFlow(cube.config.tankCapacity), 9);
+
+    // The same fittings are a stronger current in less water: between the
+    // volumes each flow turns over at the betta's limit, only the pump's is too much.
+    const { maxTurnover } = FISH_SPECIES_DATA.betta;
+    const between = (withPump.resources.flow + alone.resources.flow) / 2 / maxTurnover;
+    expect(withPump.resources.flow / between).toBeGreaterThan(maxTurnover);
+    expect(alone.resources.flow / between).toBeLessThan(maxTurnover);
+
+    const pumped = stocked(withPump, between);
+    expect(hint('airPump', pumped)?.tone).toBe('warn');
+    expect(hint('airPump', pumped)?.text).toContain('Too much current for Betta');
+    expect(hint('airPump', pumped)?.text).toContain(`against its ${maxTurnover} ×`);
+    expect(hint('filter', pumped)).toBeNull();
+
+    const sponge = stocked(alone, between);
+    expect(hint('filter', sponge)).toBeNull();
+    expect(hint('airPump', sponge)?.tone).toBe('muted');
+    expect(hint('airPump', stocked(withPump, cube.config.tankCapacity))?.tone).toBe('muted');
+  });
+
+  it('leaves the current warning to the powerhead once one is running', () => {
+    const brisk = createSimulation({
+      tankCapacity: 40,
+      filter: { enabled: true, type: 'canister' },
+      powerhead: { enabled: true, flowRateGPH: 240 },
+    });
+    const stocked = applyAction(brisk, { type: 'addFish', species: 'betta' }).state;
+
+    expect(hint('filter', stocked)).toBeNull();
+    expect(hint('powerhead', stocked)?.tone).toBe('warn');
+  });
+});
+
+describe('light readings', () => {
+  it('reports the fixture’s output for the current hour', () => {
+    let lit = base;
+    for (let i = 0; i < 9; i++) lit = tick(lit, DEFAULT_CONFIG);
+    expect(value(read('light', lit), 'Output now')).toEqual({
+      label: 'Output now',
+      value: '50 PAR',
+      note: 'lit until 18:00',
+    });
+    expect(value(read('light'), 'Output now')).toEqual({
+      label: 'Output now',
+      value: '0 PAR',
+      note: 'next on at 08:00',
+    });
+  });
+
+  it('reports what survives the water column, and how deep it had to go', () => {
+    let lit = base;
+    for (let i = 0; i < 9; i++) lit = tick(lit, DEFAULT_CONFIG);
+    const surface = Number(value(read('light', lit), 'Output now').value.split(' ')[0]);
+    const substrate = value(read('light', lit), 'At substrate');
+    const reading = Number(substrate.value.split(' ')[0]);
+    expect(reading).toBeLessThan(surface);
+    expect(reading).toBe(Math.round(lit.resources.light));
+    expect(substrate.note).toBe('through 27 cm of water');
+  });
+
+  it('offers what the fixture would land rather than reading it as current', () => {
+    let lit = base;
+    for (let i = 0; i < 9; i++) lit = tick(lit, DEFAULT_CONFIG);
+    const running = value(read('light', lit), 'At substrate').value;
+
+    const dark = value(read('light'), 'At substrate');
+    expect(dark.value).toBe('0 PAR');
+    expect(dark.note).toBe(`would land ${running} through 27 cm of water`);
+  });
+
+  it('lands the same fixture harder on a shallow tank than a deep one', () => {
+    const atSubstrate = (capacity: number): number => {
+      let state = createSimulation({ tankCapacity: capacity });
+      for (let i = 0; i < 9; i++) state = tick(state, DEFAULT_CONFIG);
+      return Number(value(read('light', state), 'At substrate').value.split(' ')[0]);
+    };
+
+    expect(atSubstrate(20)).toBeGreaterThan(atSubstrate(300));
+  });
+
+  it('says a round-the-clock photoperiod is on all day, not on until it started', () => {
+    const always: SimulationState = {
+      ...base,
+      equipment: {
+        ...base.equipment,
+        light: { ...base.equipment.light, schedule: { startHour: 8, duration: 24 } },
+      },
+    };
+    expect(value(read('light', always), 'Output now').note).toBe('lit all day');
+  });
+
+  it('does not read a lit fixture against a dark substrate before the first tick', () => {
+    const fresh = createSimulation({
+      tankCapacity: 40,
+      light: { enabled: true, par: 90, schedule: { startHour: 0, duration: 24 } },
+    });
+
+    expect(value(read('light', fresh), 'Output now').value).toBe('90 PAR');
+    const landed = calculateParAtDepth(90, calculateTankHeight(40), DEFAULT_CONFIG.optics.waterAttenuationPerCm);
+    expect(value(read('light', fresh), 'At substrate')).toEqual({
+      label: 'At substrate',
+      value: `${Math.round(landed)} PAR`,
+      note: 'through 27 cm of water',
+    });
+  });
+});
+
+describe('auto doser readings', () => {
+  const dosing: SimulationState = {
+    ...base,
+    equipment: {
+      ...base.equipment,
+      autoDoser: { ...base.equipment.autoDoser, enabled: true },
+    },
+  };
+
+  it('counts the hours to the next dose', () => {
+    expect(value(read('autoDoser', dosing), 'Next dose')).toEqual({
+      label: 'Next dose',
+      value: '08:00',
+      note: 'in 8 h',
+    });
+  });
+
+  it('says it has already run once the engine has dosed today', () => {
+    let dosed = dosing;
+    for (let i = 0; i < 10; i++) dosed = tick(dosed, DEFAULT_CONFIG);
+    expect(dosed.equipment.autoDoser.dosedToday).toBe(true);
+    expect(value(read('autoDoser', dosed), 'Next dose').note).toBe('dosed today');
+  });
+
+  it('counts a full day, not this hour, from a midnight dose at the first hour', () => {
+    const midnight = {
+      ...dosing,
+      equipment: { ...dosing.equipment, autoDoser: { ...dosing.equipment.autoDoser, startHour: 0 } },
+    };
+    expect(value(read('autoDoser', midnight), 'Next dose').note).toBe('in 24 h');
+  });
+
+  it('offers what it would do while off', () => {
+    expect(value(read('autoDoser'), 'Next dose')).toEqual({
+      label: 'Next dose',
+      value: 'off',
+      note: 'would dose at 08:00',
+    });
+  });
+});
+
+describe('auto feeder readings', () => {
+  const feeding = (startHour: number, ticks: number): SimulationState => {
+    let state: SimulationState = {
+      ...base,
+      equipment: { ...base.equipment, autoFeeder: { ...base.equipment.autoFeeder, enabled: true, startHour } },
+    };
+    for (let i = 0; i < ticks; i++) state = tick(state, DEFAULT_CONFIG);
+    return state;
+  };
+  const next = (state: SimulationState): string | undefined => value(read('autoFeeder', state), 'Next feeding').note;
+
+  it('counts the hours to the next tick that feeds', () => {
+    expect(next(feeding(9, 0))).toBe('in 9 h');
+    expect(next(feeding(9, 8))).toBe('in 1 h');
+  });
+
+  it('counts a full day once the feeding hour has run, and from midnight at the first hour', () => {
+    expect(next(feeding(9, 9))).toBe('in 24 h');
+    expect(next(feeding(0, 0))).toBe('in 24 h');
+  });
+});
+
+describe('air pump readings', () => {
+  it('credits an air-driven filter for the aeration the pump is not providing', () => {
+    expect(base.equipment.airPump.enabled).toBe(false);
+    expect(value(read('airPump'), 'Aeration')).toEqual({
+      label: 'Aeration',
+      value: 'active',
+      note: 'from the air-driven filter',
+    });
+  });
+
+  it('reads the engine’s air output and the flow it adds, in the reader’s units', () => {
+    expect(value(read('airPump', enabled('airPump')), 'Air output')).toEqual({
+      label: 'Air output',
+      value: formatFlowRate(getAirPumpOutput(base.tank.capacity), 'metric'),
+      note: `+${formatFlowRate(getAirPumpFlow(base.tank.capacity), 'metric')} of flow`,
+    });
+    expect(value(read('airPump', enabled('airPump'), 'imperial'), 'Air output')).toEqual({
+      label: 'Air output',
+      value: formatFlowRate(getAirPumpOutput(base.tank.capacity), 'imperial'),
+      note: `+${formatFlowRate(getAirPumpFlow(base.tank.capacity), 'imperial')} of flow`,
+    });
+  });
+
+  it('offers what it would move while off', () => {
+    expect(value(read('airPump'), 'Air output')).toEqual({
+      label: 'Air output',
+      value: 'none',
+      note: `would move ${formatFlowRate(getAirPumpOutput(base.tank.capacity), 'metric')}`,
     });
   });
 
@@ -545,7 +782,7 @@ describe('air pump readings', () => {
     const cube = getPresetById('betta')!;
     const evaporate = (tank: SimulationState): SimulationState => {
       const { state } = applyAction(tank, { type: 'addFish', species: 'betta' });
-      return { ...state, resources: { ...state.resources, water: 17 } };
+      return { ...state, resources: { ...state.resources, water: 16.2 } };
     };
 
     const pumped = evaporate(createSimulation({ ...cube.config, airPump: { enabled: true } }));
@@ -556,7 +793,7 @@ describe('air pump readings', () => {
     expect(hint('filter', pumped)).toBeNull();
 
     const sponge = evaporate(createSimulation(cube.config));
-    expect(pumped.resources.flow - sponge.resources.flow).toBe(getAirPumpFlow(20));
+    expect(pumped.resources.flow - sponge.resources.flow).toBeCloseTo(getAirPumpFlow(20), 9);
     expect(hint('filter', sponge)).toBeNull();
     expect(hint('airPump', sponge)?.tone).toBe('muted');
   });
