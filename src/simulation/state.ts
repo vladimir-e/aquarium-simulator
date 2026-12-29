@@ -184,7 +184,7 @@ export interface Resources {
   co2: number;
 
   // Water chemistry - alkalinity stored as mass (mg)
-  /** Alkalinity as mg of CaCO3 (derive dKH with `getDkh`); pH is read off it and CO2 */
+  /** Alkalinity as mg of CaCO3 (derive dKH with `getDkh`), negative where free acid outweighs it; pH is read off it and CO2 */
   kh: number;
   /** Calcium and magnesium as mg of CaCO3 (derive dGH with `getDgh`) */
   gh: number;

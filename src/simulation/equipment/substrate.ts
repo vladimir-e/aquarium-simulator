@@ -5,7 +5,7 @@
 
 import { produce } from 'immer';
 import type { Effect } from '../core/effects.js';
-import type { SimulationState } from '../state.js';
+import type { Resources, SimulationState } from '../state.js';
 import { type WaterChemistryConfig, waterChemistryDefaults } from '../config/water-chemistry.js';
 import {
   mapNutrients,
@@ -16,6 +16,7 @@ import {
   type NutrientVector,
 } from '../config/nutrients.js';
 import { MG_PER_G, N_TO_NO3_MASS_RATIO } from '../core/chemistry.js';
+import { getKhMass } from '../resources/helpers.js';
 import { NO_ORGANICS, portion, type Organics } from '../core/organics.js';
 
 export type SubstrateType = 'none' | 'sand' | 'gravel' | 'aqua_soil';
@@ -25,7 +26,7 @@ export interface Substrate {
   type: SubstrateType;
   /** The bed's mulm — filled by settling food and waste, drained by its rot */
   organicReserve: Organics;
-  /** Alkalinity the bed can still take up, mg of CaCO3 — spent as it buffers and never refills */
+  /** Hardness the bed can still take up, mg of CaCO3 — spent as it loads, regained as it gives some back */
   khReserve: number;
   /** mg of each nutrient the bed holds — filled by root tabs, drained by roots and the leak */
   nutrients: NutrientVector;
@@ -70,7 +71,7 @@ export const SUBSTRATE_ORGANIC_COMPOSITION: Organics = {
 };
 
 /**
- * Alkalinity a fresh bed can take up per liter of tank (mg CaCO3/L). Only
+ * Hardness a fresh bed can take up per liter of tank (mg CaCO3/L). Only
  * aqua soil buffers; inert beds leave KH alone.
  */
 export const SUBSTRATE_KH_RESERVE_PER_LITER: Record<SubstrateType, number> = {
@@ -107,7 +108,7 @@ export function getSubstrateOrganicReserve(type: SubstrateType, tankCapacity: nu
   return portion(SUBSTRATE_ORGANIC_COMPOSITION, SUBSTRATE_ORGANIC_PER_LITER[type] * tankCapacity);
 }
 
-/** Gets the alkalinity a fresh bed of this type can take up (mg CaCO3). */
+/** Gets the hardness a fresh bed of this type can take up (mg CaCO3). */
 export function getSubstrateKhReserve(type: SubstrateType, tankCapacity: number): number {
   return SUBSTRATE_KH_RESERVE_PER_LITER[type] * tankCapacity;
 }
@@ -154,20 +155,27 @@ export function calculateBedLeak(
 }
 
 /**
- * mg of CaCO3 the bed takes out of the water this tick: `aquaSoilKhUptake` of
- * the tank's KH while fresh, scaled by the share of its reserve still left, so
- * the bed's grip loosens as it is spent. Never more than it can still hold.
+ * mg of CaCO3 of hardness the bed takes out of the water this tick, below zero
+ * when it gives some back.
+ *
+ * Soil is a weak-acid cation exchanger: it swaps H⁺ for the Ca²⁺ and Mg²⁺ that
+ * stand with bicarbonate, so what it trades in is whichever of KH and GH runs
+ * short. Free sites take it up by what the water holds, filled ones give it
+ * back, and the two meet at an equilibrium that rises from nothing over a
+ * fresh bed, through `aquaSoilHalfLoadHardness` at half load, to past the tap.
  */
-export function calculateSubstrateKhUptake(
-  kh: number,
+export function calculateSoilExchange(
+  { kh, gh, water }: Pick<Resources, 'kh' | 'gh' | 'water'>,
   substrate: Substrate,
   tankCapacity: number,
   config: WaterChemistryConfig = waterChemistryDefaults
 ): number {
-  const fresh = getSubstrateKhReserve(substrate.type, tankCapacity);
-  if (fresh <= 0 || substrate.khReserve <= 0) return 0;
-  const uptake = kh * config.aquaSoilKhUptake * (substrate.khReserve / fresh);
-  return Math.min(substrate.khReserve, uptake);
+  const sites = getSubstrateKhReserve(substrate.type, tankCapacity);
+  if (sites <= 0) return 0;
+  const free = substrate.khReserve / sites;
+  const exchangeable = Math.max(0, Math.min(kh, gh));
+  const halfLoad = getKhMass(config.aquaSoilHalfLoadHardness, water);
+  return config.aquaSoilExchangeRate * (exchangeable * free - halfLoad * (1 - free));
 }
 
 export interface SubstrateUpdateResult {
@@ -176,10 +184,9 @@ export interface SubstrateUpdateResult {
 }
 
 /**
- * The bed buffers by cation exchange: it holds on to Ca²⁺ and Mg²⁺ and gives
- * back H⁺, which spends carbonate — so every mg it takes up leaves the water as
- * KH and as GH alike, and never more than the water has of either. Both come
- * out of the bed's reserves. Its nutrient store leaks into the water.
+ * The bed buffers by cation exchange: every mg of Ca²⁺ and Mg²⁺ it holds on to
+ * gives up the H⁺ that spends as much carbonate, so KH and GH move together,
+ * and back again. Its nutrient store leaks into the water.
  */
 export function substrateUpdate(
   state: SimulationState,
@@ -190,14 +197,11 @@ export function substrateUpdate(
   const leaked = calculateBedLeak(substrate.nutrients, nutrients);
   const uptake =
     state.resources.water > 0
-      ? Math.min(
-          calculateSubstrateKhUptake(state.resources.kh, substrate, state.tank.capacity, chemistry),
-          state.resources.gh
-        )
+      ? calculateSoilExchange(state.resources, substrate, state.tank.capacity, chemistry)
       : 0;
 
   const leaking = NUTRIENTS.filter((n) => leaked[n] > 0);
-  if (uptake <= 0 && leaking.length === 0) {
+  if (uptake === 0 && leaking.length === 0) {
     return { state, effects: [] };
   }
 
@@ -207,7 +211,7 @@ export function substrateUpdate(
     delta: leaked[n],
     source: 'substrate-leak',
   }));
-  if (uptake > 0) {
+  if (uptake !== 0) {
     effects.push(
       { tier: 'immediate', resource: 'kh', delta: -uptake, source: 'substrate-buffer' },
       { tier: 'immediate', resource: 'gh', delta: -uptake, source: 'substrate-buffer' }

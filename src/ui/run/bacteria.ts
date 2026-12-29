@@ -14,6 +14,7 @@ import {
   calculateSeeding,
   ammoniaIn,
   colonyRates,
+  freeAmmoniaPpm,
   nobCapacity,
 } from '../../simulation/systems/index.js';
 import {
@@ -26,11 +27,15 @@ import {
   type Resources,
   type SimulationState,
 } from '../../simulation/index.js';
-import { WATER_LEVEL_THRESHOLD } from '../../simulation/equipment/ato.js';
+import { calculateSoilExchange } from '../../simulation/equipment/substrate.js';
+import { scapeHour } from '../../simulation/equipment/hardscape.js';
+import { atoRefill } from '../../simulation/equipment/ato.js';
 import type { NitrogenCycleConfig, TunableConfig } from '../../simulation/config/index.js';
 import { getPpm } from '../../simulation/resources/index.js';
+import { getGhMass, getKhMass } from '../../simulation/resources/helpers.js';
 import { monodFactor } from '../../simulation/core/kinetics.js';
-import { NH3_TO_NO2_MASS_RATIO } from '../../simulation/core/chemistry.js';
+import { getPh } from '../../simulation/core/carbonate.js';
+import { alkalinityMoved, MW_NH3, NH3_TO_NO2_MASS_RATIO, PROTONS_PER_N } from '../../simulation/core/chemistry.js';
 import type { OrganicResourceKey } from '../../simulation/resources/index.js';
 import type { HourAhead } from './ahead.js';
 import { wasteInflow } from './waste.js';
@@ -54,6 +59,14 @@ const PROJECTION_HORIZON = 24 * 180;
 const TRACE_PPM = 0.1;
 
 /**
+ * The same trace as free NH₃, ppm: what `TRACE_PPM` of total ammonia holds at
+ * pH 7.75 and 25 °C. AOB feed on the free form alone, so a colony at rest
+ * leaves more total ammonia standing the more acid its water, on a free share
+ * that hardly moves.
+ */
+const TRACE_FREE_AMMONIA_PPM = 0.003;
+
+/**
  * The least throughput that still counts as a biofilter, ppm/h: one test-kit
  * trace cleared over a day. Below it the colonies are turning over less than
  * the keeper's kit could ever show, which is the state an unfed tank fades into
@@ -70,17 +83,17 @@ const MIN_CLEARANCE_PPM_PER_HOUR = TRACE_PPM / 24;
 /**
  * Whether a colony is big enough to matter at all rather than being a rounding
  * error, and can take what arrives at it each hour while holding its substrate
- * at the trace line.
+ * at `trace`.
  *
  * The second is read off the Monod curve at trace, not off the colony's
  * ceiling: uptake falls with the concentration, so a colony whose ceiling
  * covers its load can still only keep up by letting the toxin climb until the
  * curve pays for it.
  */
-function clearsAtTrace(throughput: number, halfSaturation: number, arriving: number): boolean {
+function clearsAtTrace(throughput: number, trace: number, halfSaturation: number, arriving: number): boolean {
   return (
     throughput >= MIN_CLEARANCE_PPM_PER_HOUR &&
-    throughput * monodFactor(TRACE_PPM, halfSaturation) >= arriving
+    throughput * monodFactor(trace, halfSaturation) >= arriving
   );
 }
 
@@ -145,16 +158,19 @@ export interface BacteriaReadout {
   /** Share of that biofilm both colonies together have taken, 0–100. */
   colonisation: number;
   /**
-   * Both toxins reading trace or under, which is as far as a keeper's kit can
-   * see. Half the cycle test, carried separately because the surfaces that
-   * explain the word have to know which half failed: uncycled while this holds
-   * is the colonies clearing less than the tank asks of them.
+   * Both toxins at trace or under: nitrite by a keeper's kit, ammonia by the
+   * free NH₃ in it, which is what harms fish and what AOB feed on. Acid water
+   * can hold total ammonia a kit still shows. Half the cycle test, carried
+   * separately because the surfaces that explain the word have to know which
+   * half failed: uncycled while this holds is the colonies clearing less than
+   * the tank asks of them.
    */
   atTrace: boolean;
   /**
-   * The keeper's own test: both toxins at trace, and colonies big enough to
-   * keep them there. A single tick cannot see the one thing a run can — that
-   * a nitrite peak was passed rather than never reached.
+   * The keeper's own test, with ammonia judged on free NH₃: both toxins at
+   * trace, and colonies big enough to keep them there. A single tick cannot
+   * see the one thing a run can — that a nitrite peak was passed rather than
+   * never reached.
    *
    * Nitrite standing at trace is what keeps this off a tank at its nitrite
    * peak, where "produced no longer exceeds consumed" first goes true and a
@@ -225,6 +241,7 @@ export function bacteriaReadout(
     r.aob,
     r.temperature,
     ahead.oxygen,
+    ahead.ph,
     nc
   );
   const { nitriteConsumed } = calculateNitriteToNitrate(
@@ -250,7 +267,7 @@ export function bacteriaReadout(
     nitriteToNitrate: getPpm(nitriteConsumed, water),
     netNitrite: getPpm(nitriteProduced - nitriteConsumed, water),
   };
-  const atTrace = getPpm(r.ammonia, water) < TRACE_PPM && getPpm(r.nitrite, water) < TRACE_PPM;
+  const atTrace = freeAmmoniaPpm(r) < TRACE_FREE_AMMONIA_PPM && getPpm(r.nitrite, water) < TRACE_PPM;
   const colonyLoad =
     rates.wasteToAmmonia +
     rates.gillsToAmmonia +
@@ -265,8 +282,8 @@ export function bacteriaReadout(
     atTrace,
     cycled:
       atTrace &&
-      clearsAtTrace(aobThroughput, nc.aobAmmoniaHalfSaturation, colonyLoad) &&
-      clearsAtTrace(nobThroughput, nc.nobNitriteHalfSaturation, colonyLoad * NH3_TO_NO2_MASS_RATIO),
+      clearsAtTrace(aobThroughput, TRACE_FREE_AMMONIA_PPM, nc.aobAmmoniaHalfSaturation, colonyLoad) &&
+      clearsAtTrace(nobThroughput, TRACE_PPM, nc.nobNitriteHalfSaturation, colonyLoad * NH3_TO_NO2_MASS_RATIO),
     rates,
   };
 }
@@ -290,31 +307,14 @@ function ammoniaFeeders(state: SimulationState): CycleProjection['feeders'] {
 }
 
 /**
- * The tank's volume an hour on: evaporation runs every tick, and an enabled
- * ATO refills the moment the level drops past its threshold.
- */
-function nextVolume(water: number, state: SimulationState, config: TunableConfig): number {
-  const level =
-    water -
-    calculateEvaporation(
-      water,
-      state.resources.temperature,
-      state.environment.roomTemperature,
-      state.equipment.lid.type,
-      config.evaporation
-    );
-  const { capacity } = state.tank;
-  return state.equipment.ato.enabled && level < capacity * WATER_LEVEL_THRESHOLD ? capacity : level;
-}
-
-/**
  * Run the engine's own nitrogen chain forward to find the nitrite peak.
  *
- * Waste inflow, rotting food, biofilm surface, temperature and dissolved
- * oxygen are held at today's values, so this answers "if nothing else changes"
+ * Waste inflow, rotting food, biofilm surface, temperature and the dissolved
+ * gases are held at today's values, so this answers "if nothing else changes"
  * — feeding more, adding fish or a water change all move it. Evaporation and
- * the pools' rot and settling are not choices: they run every tick whatever
- * the keeper does, so the projection carries them.
+ * its refill, the pools' rot and settling, and the KH the chain spends and the
+ * bed and the scape move are not choices: they run every tick whatever the
+ * keeper does, so the projection carries them.
  *
  * The chain runs alone. Plants and the blooms move the peak either way — growth
  * draws ammonia, shedding and die-back rot back into it — and which way turns
@@ -339,10 +339,15 @@ export function projectNitritePeak(
   const gills = ahead.gillAmmonia;
   const food = ahead.rot.food;
 
-  let reserve = state.equipment.substrate.organicReserve;
+  const { environment, equipment } = state;
+  const { capacity } = state.tank;
+  let bed = equipment.substrate;
+  let scape = equipment.hardscape.items;
+  let reserve = bed.organicReserve;
   let water = r.water;
   let waste = r.waste;
   let ammonia = r.ammonia;
+  let { kh, gh } = r;
   let nitrite = r.nitrite;
   let aob = r.aob;
   let nob = r.nob;
@@ -352,7 +357,22 @@ export function projectNitritePeak(
 
   for (let hour = 1; hour <= horizon; hour++) {
     const seeding = calculateSeeding(water, nc);
-    water = nextVolume(water, state, config);
+    water -= calculateEvaporation(
+      water,
+      r.temperature,
+      environment.roomTemperature,
+      equipment.lid.type,
+      config.evaporation
+    );
+    const taken = calculateSoilExchange({ kh, gh, water }, bed, capacity, config.waterChemistry);
+    const { dissolved, acid, leached } = scapeHour({ co2: r.co2, kh, gh, water }, scape, config.waterChemistry);
+    const refill = atoRefill(equipment.ato, water, capacity);
+    bed = { ...bed, khReserve: bed.khReserve - taken };
+    if (leached > 0) scape = scape.map((item) => ({ ...item, tannins: item.tannins * (1 - leached) }));
+    water += refill;
+    kh += dissolved - taken - acid + getKhMass(environment.tapKh, refill);
+    gh += dissolved - taken + getGhMass(environment.tapGh, refill);
+
     const tank = { ...state, resources: { ...r, water } };
     const shares = (pool: OrganicResourceKey): PoolShares =>
       poolShares(pool, { temperature: r.temperature, oxygen }, tank, config.decomposition);
@@ -364,8 +384,12 @@ export function projectNitritePeak(
     reserve = addOrganics(reserve, wasteHour.settled, food.settled, scaleOrganics(mulmHour.rotted, -1));
 
     const seen = ammonia + gills;
-    const oxidised = calculateAmmoniaToNitrite(seen, water, aob, r.temperature, oxygen, nc);
-    ammonia = seen + ammoniaIn(addOrganics(food.rotted, wasteHour.rotted, mulmHour.rotted)) - oxidised.ammoniaConsumed;
+    const rotted = ammoniaIn(addOrganics(food.rotted, wasteHour.rotted, mulmHour.rotted));
+    kh += alkalinityMoved(gills / MW_NH3, PROTONS_PER_N.mint);
+    const ph = getPh({ co2: r.co2, kh, water });
+    const oxidised = calculateAmmoniaToNitrite(seen, water, aob, r.temperature, oxygen, ph, nc);
+    ammonia = seen + rotted - oxidised.ammoniaConsumed;
+    kh += alkalinityMoved(rotted / MW_NH3, PROTONS_PER_N.mint) + oxidised.alkalinityMoved;
     nitrite += oxidised.nitriteProduced;
 
     const cleared = calculateNitriteToNitrate(nitrite, water, nob, r.temperature, oxygen, nc);
@@ -444,7 +468,7 @@ export function bacteriaSummary(
   }
 
   if (atTrace && !cycled) {
-    return `Both toxins read zero, on colonies too small to hold a feeding — ${Math.round(readout.colonisation)}\u00a0% of the biofilm this tank offers.`;
+    return `Both toxins are at trace, on colonies too small to hold a feeding — ${Math.round(readout.colonisation)}\u00a0% of the biofilm this tank offers.`;
   }
 
   if (rates.netNitrite <= 0) {

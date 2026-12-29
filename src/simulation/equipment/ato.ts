@@ -24,26 +24,20 @@ import { gasExchangeDefaults } from '../config/gas-exchange.js';
  */
 export const WATER_LEVEL_THRESHOLD = 0.99;
 
+/** Litres the ATO adds this tick: back to full once the level has dropped past its threshold. */
+export function atoRefill({ enabled }: SimulationState['equipment']['ato'], water: number, capacity: number): number {
+  return enabled && water < capacity * WATER_LEVEL_THRESHOLD ? capacity - water : 0;
+}
+
 /**
  * Process ATO: if water is below threshold, returns effects to top off to 100%
  * with temperature blending.
  */
 export function atoUpdate(state: SimulationState): Effect[] {
-  const { ato } = state.equipment;
-  const { capacity } = state.tank;
   const waterLevel = state.resources.water;
+  const waterToAdd = atoRefill(state.equipment.ato, waterLevel, state.tank.capacity);
+  if (waterToAdd <= 0) return [];
 
-  if (!ato.enabled) {
-    return [];
-  }
-
-  const thresholdLevel = capacity * WATER_LEVEL_THRESHOLD;
-
-  if (waterLevel >= thresholdLevel) {
-    return [];
-  }
-
-  const waterToAdd = capacity - waterLevel;
   const tapTemp = state.environment.tapWaterTemperature;
   const currentTemp = state.resources.temperature;
   const blendedTemp = blendTemperature(

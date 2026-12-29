@@ -4,7 +4,7 @@ import type { SubstrateType } from '../../simulation/equipment/substrate.js';
 import type { FilterType } from '../../simulation/equipment/filter.js';
 import type { HardscapeType } from '../../simulation/equipment/hardscape.js';
 import { FISH_SPECIES_DATA, type FishSpecies } from '../../simulation/livestock/species.js';
-import { DAILY, MONTHLY, TRIM_TARGET, WEEKLY, type Chore, type Schedule, type ScheduleEntry } from './keeper.js';
+import { DAILY, MONTHLY, TRIM_TARGET, WEEKLY, type Chore, type RescueChange, type Schedule, type ScheduleEntry } from './keeper.js';
 import type { Band, BandOverrides } from './readings.js';
 import { HIGH_CO2_THRESHOLD } from '../../simulation/alerts/high-co2.js';
 import { LITERS_PER_GALLON, toCelsius } from '../units.js';
@@ -39,6 +39,8 @@ export interface Setup {
   rescapeOn?: number;
   /** Day the heater fails, for good. */
   heaterFailsOn?: number;
+  /** One big water change with harder or softer water than the tap's, once. */
+  rescue?: RescueChange;
   bands?: BandOverrides;
 }
 
@@ -361,6 +363,47 @@ export const SETUPS: Setup[] = [
       plants: { green: [0.3, Infinity], amber: [0.1, Infinity], why: 'a carpet melts in hot water; a fern hangs on' },
       plant_size: { green: [0.3, Infinity], amber: [0.1, Infinity], why: 'the same, by tissue' },
       plant_cond: { green: [30, 100], amber: [0, 100], why: 'a melting carpet drags the mean down until it is gone' },
+    },
+  },
+  {
+    name: 'old-tank',
+    about: '40 gal on soft tap water, topped off daily and changed 10 % a month: the buffer runs out inside a year — run --days=300',
+    gallons: 40,
+    substrate: 'gravel',
+    hardscape: ['driftwood'],
+    tapKh: 1,
+    tapGh: 5,
+    heaterF: 77,
+    roomF: 72,
+    filter: 'hob',
+    light: { par: 40, hours: 8 },
+    co2: null,
+    doser: null,
+    ato: false,
+    plants: [
+      { species: 'java_fern', count: 2, size: PLANTING_SIZE },
+      { species: 'anubias', count: 2, size: PLANTING_SIZE },
+    ],
+    fish: [
+      { species: 'angelfish', count: 2, sex: 'female' },
+      { species: 'neon_tetra', count: 16, sex: 'female' },
+      { species: 'corydoras', count: 6, sex: 'female' },
+    ],
+    cycled: true,
+    schedule: [
+      { every: 4 * WEEKLY, action: { type: 'waterChange', amount: 0.1 } },
+      weekly({ type: 'scrubAlgae' }),
+      daily({ type: 'topOff' }),
+      daily({ type: 'feed', shareOfStock: FEED_SHARE_OF_STOCK }),
+      trim,
+    ],
+    bands: {
+      ph: { green: [4.8, 8], amber: [4.3, 8.5], why: 'with its KH spent the tank ends acid: the collapse is the point' },
+      kh: { green: [-0.3, 12], amber: [-1, 18], why: 'the buffer runs out inside the year, the acid past it all but nothing' },
+      tan: { green: [0, 10], amber: [0, 20], why: 'acid water starves the cycle, and what it leaves stands as harmless ammonium' },
+      no3: { green: [0, 150], amber: [0, 250], why: 'a tenth changed a month lets a year of nitrate stand' },
+      fish: { green: [0.6, 1], amber: [0.3, 1], why: 'an old tank loses the fish that cannot take acid and keeps the ones that can' },
+      fish_health: { green: [50, 100], amber: [30, 100], why: 'acid past their range wears on the fish that hold on' },
     },
   },
   breedingPair('guppy-pair', 'guppy', {

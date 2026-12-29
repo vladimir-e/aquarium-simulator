@@ -11,6 +11,7 @@ import {
   failHeater,
   isKeeperHourOf,
   rescapeTank,
+  rescueTank,
   thinToFloor,
 } from './keeper.js';
 import { READINGS, gradeReading, type Grade, type ReadingId } from './readings.js';
@@ -74,6 +75,11 @@ export function keepTank(setup: Setup, { config, untilTick, observe, onRefusal }
     }
     if (setup.heaterFailsOn !== undefined && isKeeperHourOf(setup.heaterFailsOn, state.tick)) {
       state = failHeater(state);
+    }
+    if (setup.rescue !== undefined && isKeeperHourOf(setup.rescue.day, state.tick)) {
+      const result = rescueTank(state, setup.rescue, config);
+      if (result.state === state) onRefusal?.('waterChange', result.message);
+      state = result.state;
     }
     for (const due of dueActions(setup.schedule, state)) {
       const action = due.type === 'waterChange' ? { ...due, vacuum: setup.vacuum ?? VACUUM_SHARE } : due;

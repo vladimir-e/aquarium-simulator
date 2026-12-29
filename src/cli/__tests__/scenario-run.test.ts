@@ -73,6 +73,13 @@ describe('keepTank', () => {
     keepTank(setup, { config: DEFAULT_CONFIG, untilTick: 24, onRefusal: (type) => refused.push(type) });
     expect(refused).toEqual(['dose']);
   });
+
+  it('reports a refused rescue change', () => {
+    const setup: Setup = { ...findSetup('nano'), schedule: [], rescue: { day: 1, share: 0, tapKh: 5 } };
+    const refused: string[] = [];
+    keepTank(setup, { config: DEFAULT_CONFIG, untilTick: 24, onRefusal: (type) => refused.push(type) });
+    expect(refused).toEqual(['waterChange']);
+  });
 });
 
 describe('the keeper’s rescape', () => {

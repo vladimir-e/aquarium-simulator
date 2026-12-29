@@ -61,7 +61,7 @@ Every rate that temperature paces is quoted at one reference temperature, 20 °C
 | `bacteriaDeathRate` | Maintenance loss — ln 2 over a starved colony's half-life at 20 °C — charged whether or not the colony is working | /tick |
 | `aobOxygenHalfSaturation` | Dissolved O₂ at which AOB oxidise and grow at half rate | mg/L |
 | `nobOxygenHalfSaturation` | Dissolved O₂ at which NOB oxidise and grow at half rate | mg/L |
-| `aobAmmoniaHalfSaturation` | Total ammonia, as NH₃, at which AOB oxidise at half rate | ppm |
+| `aobAmmoniaHalfSaturation` | Free NH₃ at which AOB oxidise at half rate | ppm |
 | `nobNitriteHalfSaturation` | Nitrite, as NO₂⁻, at which NOB oxidise at half rate | ppm |
 
 The four half-saturation constants are measured concentrations and carry a range.
@@ -137,9 +137,11 @@ for every kind.
 
 | Tunable | Meaning | Unit |
 |---|---|---|
-| `calciteDissolutionRate` | CaCO₃ one calcite rock dissolves per hour at pH 7, scaled by [H⁺] | mg/h |
-| `tanninLeachRate` | Share of a driftwood piece's remaining tannins leached per hour | /h |
-| `aquaSoilKhUptake` | Share of the tank's KH a fresh aqua soil bed takes up per hour, scaled by the buffer left — and as much GH with it | /h |
+| `calciteDissolutionRate` | CaCO₃ one calcite rock dissolves per hour at pH 7, scaled by [H⁺] and the distance from saturation | mg/h |
+| `tanninLeachRate` | Share of a driftwood piece's remaining tannins leached per hour where they dissociate fully | /h |
+| `tanninPka` | pH at which half the tannins' acid holds on to its protons | pH |
+| `aquaSoilExchangeRate` | Share of the water's exchangeable hardness a fresh aqua soil bed takes up per hour, KH and GH alike | /h |
+| `aquaSoilHalfLoadHardness` | Hardness the water settles at over a bed with half its sites filled | °d |
 
 ## Plants
 

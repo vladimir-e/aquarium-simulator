@@ -88,10 +88,8 @@ export {
   cycledBedNutrients,
   cycledColony,
   cycledHardness,
-  cycledKhReserve,
   cycledReserve,
   cycledWaterNutrients,
-  startingHardness,
 } from './seed.js';
 
 // Presets
@@ -121,6 +119,7 @@ export type { ResourceDefinition, ResourceKey } from './resources/index.js';
 export {
   getMassFromPpm,
   getDkh,
+  kitDkh,
   getKhMass,
   getDgh,
   getGhMass,
@@ -234,7 +233,7 @@ export {
   freshSubstrate,
   replaceSubstrate,
   calculateBedLeak,
-  calculateSubstrateKhUptake,
+  calculateSoilExchange,
   substrateUpdate,
   type SubstrateType,
   type Substrate,
@@ -282,8 +281,10 @@ export {
   getHardscapeHardnessEffect,
   checkHardscapeCapacity,
   createHardscapeItem,
-  calculateCalciteDissolution,
-  calculateTanninLeach,
+  calciteSaturation,
+  scapeHour,
+  type ScapeHour,
+  tanninDissociation,
   hardscapeUpdate,
   DEFAULT_HARDSCAPE,
   HARDSCAPE_SURFACE,

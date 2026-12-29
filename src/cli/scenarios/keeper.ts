@@ -6,6 +6,7 @@ import {
   resetHardscape,
   totalFishMass,
   type Action,
+  type ActionResult,
   type SimulationState,
 } from '../../simulation/index.js';
 import type { TunableConfig } from '../../simulation/config/index.js';
@@ -48,6 +49,21 @@ export function rescapeTank(state: SimulationState, config: TunableConfig): Simu
     if (i % 2 === 0) next = applyAction(next, { type: 'removePlant', plantId: plant.id }, config).state;
   });
   return next;
+}
+
+export interface RescueChange {
+  day: number;
+  share: number;
+  /** Carbonate hardness of the water it is made with, dKH. */
+  tapKh: number;
+}
+
+/** A keeper rescuing a neglected tank: one water change with water of another hardness than the tap's. */
+export function rescueTank(state: SimulationState, { share, tapKh }: RescueChange, config: TunableConfig): ActionResult {
+  const { environment } = state;
+  const carried = { ...state, environment: { ...environment, tapKh } };
+  const { state: changed, message } = applyAction(carried, { type: 'waterChange', amount: share }, config);
+  return { state: changed === carried ? state : { ...changed, environment }, message };
 }
 
 /** A heater that has failed: its water drifts to the room from here. */

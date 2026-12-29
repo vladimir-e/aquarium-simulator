@@ -90,7 +90,7 @@ const ResourcesSchema = z
     iron: z.number().min(0),
     oxygen: z.number().min(0),
     co2: z.number().min(0),
-    kh: z.number().min(0),
+    kh: z.number(),
     gh: z.number().min(0),
     aob: z.number().min(0),
     nob: z.number().min(0),
@@ -476,7 +476,9 @@ const WaterChemistryConfigSchema = z
   .object({
     calciteDissolutionRate: z.number().min(0),
     tanninLeachRate: z.number().min(0),
-    aquaSoilKhUptake: z.number().min(0),
+    tanninPka: z.number(),
+    aquaSoilExchangeRate: z.number().min(0),
+    aquaSoilHalfLoadHardness: z.number().min(0),
   })
   .strict();
 

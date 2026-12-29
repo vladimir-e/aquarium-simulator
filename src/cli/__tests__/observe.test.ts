@@ -39,6 +39,11 @@ describe('renderObserve', () => {
     }
   });
 
+  it('reads KH as a kit does, 0 once the water holds free acid', () => {
+    const acid = produce(createSimulation({ tankCapacity: 100 }), (draft) => void (draft.resources.kh = -500));
+    expect(line(observe(acid), 'Tank:')).toContain('KH 0 dKH');
+  });
+
   it('counts the sick flags the console reads, for fish and plants', () => {
     const stocking: Action[] = [
       { type: 'addFish', species: 'neon_tetra' },

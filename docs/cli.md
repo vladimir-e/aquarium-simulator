@@ -15,7 +15,7 @@ npm run scenarios -- --json=/tmp/before.json       # machine-readable results, `
 npm run scenarios -- --feed=1g --diff=/tmp/before.json  # only readings that moved against a saved run
 ```
 
-Setups: `nano`, `low-tech`, `high-tech`, `community`, `sword-gravel`, `low-flow`, `cold`, `hot`, `guppy-pair`, `neon-pair`.
+Setups: `nano`, `low-tech`, `high-tech`, `community`, `sword-gravel`, `low-flow`, `cold`, `hot`, `old-tank`, `guppy-pair`, `neon-pair`.
 
 Tweaks apply to every setup in the run:
 
@@ -39,6 +39,7 @@ Tweaks apply to every setup in the run:
 | `--room=60` | Room temperature, °F |
 | `--heater=90`, `--heater=off` | Heater target, °F, or no heater: the water starts at the room's temperature. The heater keeps its rated wattage, so drive a hot tank with `--room=95 --heater=off`, as the `hot` setup does at 90 °F |
 | `--heater-off=30` | On that day the heater fails for good: the water cools from its target toward the room |
+| `--rescue=300:50%:5` | On that day, one extra water change of that share, with water at that dKH in place of the tap's |
 | `--uncycled` | Start without a cycled biofilter |
 | `--rescape=30` | On that day, lift and reset every hardscape piece and uproot every other plant |
 | `--set=path.to.tunable=value` | Override a tunable |
@@ -72,6 +73,8 @@ npx tsx src/cli/sim.ts config set nitrogenCycle.bacteriaPerCm2 260
 
 npx tsx src/cli/sim.ts smoke   # end-to-end wiring check
 ```
+
+KH is stored signed, negative once acid has outrun the buffer: `observe` shows it as a test kit would, 0, while the `dkh` trace field and the scenario reading keep the sign as diagnostics.
 
 Durations accept `5d`, `48h`, or a bare integer (hours). `config set` holds a tunable to the range its `*ConfigMeta` declares. Where anything is planted, `observe` reads the planting's budget: its mean reserve on the Plants line, and on the Nutrients line the store running its Droop limit lowest, % full, with the console's nutrient alert.
 

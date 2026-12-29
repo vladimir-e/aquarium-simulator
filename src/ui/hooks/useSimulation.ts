@@ -22,9 +22,9 @@ import {
   type DailySchedule,
   createHardscapeItem,
   cycledColony,
-  startingHardness,
   type SimulationConfig,
 } from '../../simulation/index.js';
+import { fillFromTap, seedBed } from '../../simulation/seed.js';
 import { celsius, createLog, measured } from '../../simulation/core/logging.js';
 import type { OpticsConfig } from '../../simulation/config/index.js';
 import {
@@ -180,7 +180,7 @@ function retuneTap(
         )
       );
       draft.environment[key] = value;
-      if (draft.tick === 0) Object.assign(draft.resources, startingHardness(draft));
+      if (draft.tick === 0) fillFromTap(draft);
     });
 }
 
@@ -657,6 +657,7 @@ export function useSimulation(initialPreset: PresetId = DEFAULT_PRESET_ID): UseS
       const scaped = rescape(current, type);
       if (scaped === current) return current;
       return produce(scaped, (draft) => {
+        if (draft.tick === 0) seedBed(draft);
         draft.logs.push(createLog(draft.tick, 'equipment', 'info', `Substrate changed to ${type}`));
       });
     });

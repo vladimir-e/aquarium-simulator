@@ -26,25 +26,39 @@ describe('carbonatePh', () => {
     for (const [co2, dkh] of [[0, 0], [4, 0], [0, 4], [100, 0]]) {
       expect(Number.isFinite(carbonatePh(co2, dkh))).toBe(true);
     }
-    expect(carbonatePh(4, 0.001) - carbonatePh(4, 0)).toBeLessThan(0.01);
+    expect(carbonatePh(4, 0.001) - carbonatePh(4, 0)).toBeLessThan(0.02);
+    expect(carbonatePh(4, 0) - carbonatePh(4, -0.001)).toBeLessThan(0.02);
   });
 
-  it('crashes soft water toward acid, not past it', () => {
-    const soft = carbonatePh(4, 0);
-    expect(soft).toBeGreaterThan(5.5);
-    expect(soft).toBeLessThan(6.2);
+  it('settles unbuffered water where CO₂ alone holds it, half a unit per decade of the gas', () => {
+    expect(carbonatePh(3, 0) - carbonatePh(30, 0)).toBeCloseTo(0.5, 1);
+  });
+
+  it('reads free acid past the buffer as the protons it is, whatever the CO₂', () => {
+    expect(carbonatePh(4, -1) - carbonatePh(4, -10)).toBeCloseTo(1, 2);
+    expect(carbonatePh(4, -10)).toBeCloseTo(carbonatePh(30, -10), 2);
+  });
+
+  it('stays finite and keeps falling however much acid the water holds', () => {
+    let last = carbonatePh(4, 0);
+    for (let dkh = -1e-4; dkh >= -1e8; dkh *= 10) {
+      const ph = carbonatePh(4, dkh);
+      expect(Number.isFinite(ph)).toBe(true);
+      expect(ph).toBeLessThan(last);
+      last = ph;
+    }
   });
 });
 
 describe('carbonateKh', () => {
-  it('is the inverse of carbonatePh wherever the pH is reachable', () => {
-    for (const [co2, ph] of [[4, 7.5], [25, 6.5], [10, 7]]) {
+  it('is the inverse of carbonatePh, free acid included', () => {
+    for (const [co2, ph] of [[4, 7.5], [25, 6.5], [10, 7], [4, 4.5], [4, 3]]) {
       expect(carbonatePh(co2, carbonateKh(co2, ph))).toBeCloseTo(ph, 10);
     }
   });
 
-  it('answers zero for a pH no KH is low enough to reach', () => {
-    expect(carbonateKh(4, 4)).toBe(0);
+  it('goes negative for a pH only free acid reaches', () => {
+    expect(carbonateKh(4, 4)).toBeLessThan(0);
   });
 });
 

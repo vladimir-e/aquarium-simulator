@@ -31,6 +31,7 @@ export const TWEAK_FLAGS = [
   'uncycled',
   'rescape',
   'heater-off',
+  'rescue',
   'vac',
   ...SCHEDULE_FLAG_NAMES,
 ];
@@ -163,6 +164,17 @@ function tweakApply(flag: string, value: string | undefined): Tweak['apply'] {
       if (value === undefined) throw new Error('--heater-off takes the day the heater fails, e.g. --heater-off=30.');
       const heaterFailsOn = count(value, 'heater-off day');
       return onSetup((setup) => ({ ...setup, heaterFailsOn }));
+    }
+    case 'rescue': {
+      const [day, amount, tapKh, ...extra] = (value ?? '').split(':');
+      const changed = share(amount, 'rescue');
+      if (tapKh === undefined || changed <= 0 || extra.length > 0) throw new Error('--rescue takes <day>:<share>:<dKH>, e.g. --rescue=300:50%:5.');
+      const rescue = {
+        day: count(day, 'rescue day'),
+        share: changed,
+        tapKh: hardness(tapKh, 'rescue water', 'dKH'),
+      };
+      return onSetup((setup) => ({ ...setup, rescue }));
     }
     case 'vac': {
       const vacuum = value === 'off' ? 0 : share(value, 'vac');

@@ -1,5 +1,6 @@
-import { describe, it, expect } from 'vitest';
+import { afterAll, beforeAll, describe, it, expect } from 'vitest';
 import { ofFood } from '../../simulation/tests/organics.js';
+import { withPh } from '../../simulation/tests/resources.js';
 import { bloomAt } from '../../simulation/tests/blooms.js';
 import { bloomParams } from '../../simulation/flora/params.js';
 import { produce } from 'immer';
@@ -19,6 +20,7 @@ import {
   NO3_TO_NH3_MASS_RATIO,
 } from '../../simulation/core/chemistry.js';
 import {
+  ALGAE,
   ALGAE_KINDS,
   applyAction,
   mapKinds,
@@ -30,6 +32,8 @@ import {
 import { getMassFromPpm, getPpm } from '../../simulation/resources/index.js';
 import { aobCapacity } from '../../simulation/systems/index.js';
 import { monodFactor } from '../../simulation/core/kinetics.js';
+import type { SubstrateType } from '../../simulation/equipment/substrate.js';
+import type { HardscapeType } from '../../simulation/equipment/hardscape.js';
 import { readHourAhead } from './ahead.js';
 
 const config = DEFAULT_CONFIG;
@@ -53,9 +57,24 @@ function tank(): SimulationState {
   return createSimulation({ tankCapacity: 200 }, undefined, RNG_SEED);
 }
 
-function soilTank({ ato = false, lit = true } = {}): SimulationState {
+interface BedTank {
+  type?: SubstrateType;
+  ato?: boolean;
+  lit?: boolean;
+  scape?: HardscapeType[];
+  tapKh?: number;
+}
+
+function bedTank({ type = 'gravel', ato = false, lit = true, scape = [], tapKh }: BedTank = {}): SimulationState {
   return createSimulation(
-    { tankCapacity: 200, substrate: { type: 'aqua_soil' }, ato: { enabled: ato }, light: { enabled: lit } },
+    {
+      tankCapacity: 200,
+      tapKh,
+      substrate: { type },
+      hardscape: { items: scape.map((piece, i) => ({ id: `${piece}-${i}`, type: piece })) },
+      ato: { enabled: ato },
+      light: { enabled: lit },
+    },
     undefined,
     RNG_SEED
   );
@@ -82,7 +101,7 @@ function stocked(): SimulationState {
   return applyAction(state, { type: 'feed', amount: 0.5 }).state;
 }
 
-const TRACE_PPM = 0.1;
+const TRACE_FREE_AMMONIA_PPM = 0.003;
 
 /**
  * A stocked tank read at zero toxins, its AOB sized so that what they clear
@@ -95,7 +114,7 @@ function aobClearingAtTrace(share: number): SimulationState {
   const r = base.resources;
   const perUnit =
     getPpm(aobCapacity(1, r.temperature, r.oxygen), r.water) *
-    monodFactor(TRACE_PPM, nitrogenCycleDefaults.aobAmmoniaHalfSaturation);
+    monodFactor(TRACE_FREE_AMMONIA_PPM, nitrogenCycleDefaults.aobAmmoniaHalfSaturation);
   return produce(base, (draft) => {
     draft.resources.aob = (share * arriving) / perUnit;
   });
@@ -185,6 +204,18 @@ describe('bacteriaReadout', () => {
     expect(readBiofilter(peak).cycled).toBe(false);
   });
 
+  it('judges ammonia on its free share, so acid water is cycled on a total that alkaline water is not', () => {
+    const at = (ph: number): BacteriaReadout => {
+      const rested = colonised(tank(), { aob: 0.5, nob: 0.5, ammonia: 0.44 });
+      return readBiofilter({ ...rested, resources: withPh(rested.resources, { ph }) });
+    };
+
+    expect(at(6.5).atTrace).toBe(true);
+    expect(at(6.5).cycled).toBe(true);
+    expect(at(8).atTrace).toBe(false);
+    expect(at(8).cycled).toBe(false);
+  });
+
   it('withholds it from colonies too small to hold a feeding, and says so', () => {
     const faded = colonised(tank(), { aob: 1e-9, nob: 1e-9 });
     const readout = readBiofilter(faded);
@@ -192,7 +223,7 @@ describe('bacteriaReadout', () => {
     expect(readout.atTrace).toBe(true);
     expect(readout.cycled).toBe(false);
     expect(bacteriaSummary(readout, null)).toBe(
-      `Both toxins read zero, on colonies too small to hold a feeding — ${Math.round(readout.colonisation)}\u00a0% of the biofilm this tank offers.`
+      `Both toxins are at trace, on colonies too small to hold a feeding — ${Math.round(readout.colonisation)}\u00a0% of the biofilm this tank offers.`
     );
   });
 
@@ -212,7 +243,7 @@ describe('bacteriaReadout', () => {
 
   it('reads the colony’s load net of what the flora take, down to none where they take it all', () => {
     const state = produce(aobClearingAtTrace(0.5), (draft) => {
-      draft.resources.ammonia = getMassFromPpm(TRACE_PPM / 2, draft.resources.water);
+      draft.resources.ammonia = getMassFromPpm(0.05, draft.resources.water);
     });
     const ahead = readHourAhead(state, config);
     const { rates } = bacteriaReadout(state, config, ahead);
@@ -312,23 +343,49 @@ describe('bacteriaReadout', () => {
 });
 
 describe('projectNitritePeak', () => {
-  it('finds the peak the engine reaches on a fishless, unlit soil tank, where only spores feed beside the chain: a little sooner and higher, by what they draw', () => {
-    const state = soilTank({ lit: false });
-    const projection = projectPeak(state)!;
-    const engine = enginePeak(state);
+  describe('against the engine, with no spores to feed beside the chain', () => {
+    const rates = mapKinds((kind) => ALGAE[kind].sporeRate);
+    beforeAll(() => {
+      for (const kind of ALGAE_KINDS) ALGAE[kind].sporeRate = 0;
+    });
+    afterAll(() => {
+      for (const kind of ALGAE_KINDS) ALGAE[kind].sporeRate = rates[kind];
+    });
 
-    expect(projection.feeders).toEqual([]);
-    expect(projection.hours).toBeLessThanOrEqual(engine.hours);
-    expect((engine.hours - projection.hours) / engine.hours).toBeLessThan(0.02);
-    expect(projection.ppm).toBeGreaterThan(engine.ppm);
-    expect((projection.ppm - engine.ppm) / engine.ppm).toBeLessThan(0.06);
+    const tanks: [string, Parameters<typeof bedTank>[0]][] = [
+      ['a gravel bed', {}],
+      ['a soil bed', { type: 'aqua_soil' }],
+      ['soil under an ATO on the tap’s KH', { type: 'aqua_soil', ato: true }],
+      ['calcite in soft water', { scape: ['calcite_rock'], tapKh: 1 }],
+      ['driftwood in soft water', { scape: ['driftwood', 'driftwood'], tapKh: 1 }],
+    ];
+
+    it.each(tanks)('finds the peak the engine reaches over %s, its gases held where they stand', (_, options) => {
+      const state = bedTank({ ...options, lit: false });
+      const projection = projectPeak(state)!;
+      const engine = enginePeak(state);
+
+      expect(projection.feeders).toEqual([]);
+      expect(Math.abs(projection.hours - engine.hours) / engine.hours).toBeLessThan(0.05);
+      expect(Math.abs(projection.ppm - engine.ppm) / engine.ppm).toBeLessThan(0.02);
+    });
+  });
+
+  it('says when the peak comes', () => {
+    const state = bedTank({ lit: false });
+    const projection = projectPeak(state)!;
     expect(bacteriaSummary(readBiofilter(state), projection)).toContain(
       `The cycle alone peaks nitrite at ${projection.ppm.toFixed(2)} ppm in ${Math.round(projection.hours / 24)} d.`
     );
   });
 
+  it('puts the peak later over a soil that strips the KH the colony needs', () => {
+    const [soil, gravel] = (['aqua_soil', 'gravel'] as const).map((type) => projectPeak(bedTank({ type, lit: false })));
+    expect(soil?.hours ?? Infinity).toBeGreaterThan(gravel!.hours);
+  });
+
   it('names the flora that will shift the cycle’s peak wherever plants or a bloom can feed, without a direction', () => {
-    const lit = soilTank();
+    const lit = bedTank();
     const projection = projectPeak(lit)!;
 
     expect(projection.feeders).toEqual(['algae']);
@@ -336,7 +393,7 @@ describe('projectNitritePeak', () => {
       `The cycle alone peaks nitrite at ${projection.ppm.toFixed(2)} ppm in ${Math.round(projection.hours / 24)} d; the algae here will shift it.`
     );
 
-    const plantedDark = applyAction(soilTank({ lit: false }), { type: 'addPlant', species: 'anubias' }).state;
+    const plantedDark = applyAction(bedTank({ lit: false }), { type: 'addPlant', species: 'anubias' }).state;
     expect(projectPeak(plantedDark)!.feeders).toEqual(['plants']);
     const plantedLit = applyAction(lit, { type: 'addPlant', species: 'anubias' }).state;
     expect(bacteriaSummary(readBiofilter(plantedLit), projectPeak(plantedLit))).toContain(
@@ -346,7 +403,7 @@ describe('projectNitritePeak', () => {
 
   it('counts a bloom in the dark as a feeder while its reserve can grow it', () => {
     for (const kind of ALGAE_KINDS) {
-      const banked = produce(soilTank({ lit: false }), (draft) => {
+      const banked = produce(bedTank({ type: 'aqua_soil', lit: false }), (draft) => {
         draft.algae[kind] = bloomAt(draft, kind, 40);
         draft.resources.ammonia = getMassFromPpm(0.5, draft.resources.water);
       });
@@ -361,8 +418,8 @@ describe('projectNitritePeak', () => {
   });
 
   it('finds a lower peak once an ATO is holding the volume up', () => {
-    expect(projectPeak(soilTank({ ato: true }))!.ppm).toBeLessThan(
-      projectPeak(soilTank())!.ppm
+    expect(projectPeak(bedTank({ ato: true }))!.ppm).toBeLessThan(
+      projectPeak(bedTank())!.ppm
     );
   });
 
@@ -384,7 +441,7 @@ describe('projectNitritePeak', () => {
 
 describe('bacteriaSummary', () => {
   it('reads a fresh tank as uncycled while its ammonia climbs, seeded colony and all', () => {
-    let state = soilTank();
+    let state = bedTank();
     for (let hour = 0; hour < 24 * 5; hour++) state = tick(state, config);
     const readout = readBiofilter(state);
     const summary = bacteriaSummary(readout, projectPeak(state));
