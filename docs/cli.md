@@ -15,7 +15,7 @@ npm run scenarios -- --json=/tmp/before.json       # machine-readable results
 npm run scenarios -- --feed=1g --diff=/tmp/before.json  # only readings that moved against a saved run
 ```
 
-Setups: `nano`, `low-tech`, `high-tech`, `community`, `sword-gravel`, `low-flow`, `cold`, `guppy-pair`, `neon-pair`.
+Setups: `nano`, `low-tech`, `high-tech`, `community`, `sword-gravel`, `low-flow`, `cold`, `guppy-pair`, `neon-pair`. Each is kept under a full lid except `high-tech` and `sword-gravel`, which run open-topped; the header line names which.
 
 Tweaks apply to every setup in the run:
 

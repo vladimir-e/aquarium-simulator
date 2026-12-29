@@ -456,8 +456,8 @@ const TemperatureConfigSchema = z
 
 const EvaporationConfigSchema = z
   .object({
-    baseRatePerDay: z.number(),
-    tempDoublingInterval: z.number(),
+    transferRate: z.number(),
+    roomHumidity: z.number(),
   })
   .strict();
 

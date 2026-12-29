@@ -91,6 +91,7 @@ export function environmentNotes(
 ): EnvironmentNotes {
   const { environment, equipment, resources } = state;
   const evaporation = calculateEvaporationRatePerDay(
+    state.tank.capacity,
     resources.temperature,
     environment.roomTemperature,
     equipment.lid.type,

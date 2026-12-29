@@ -1,9 +1,10 @@
 /**
- * Evaporation system - water loss due to evaporation.
+ * Evaporation system - water loss across the open surface.
  *
- * Evaporation rate scales exponentially with temperature differential.
- * Higher temperature above room temp = faster evaporation.
- * Lid type affects evaporation rate via multiplier.
+ * Evaporation is a surface flux: the vapour-pressure deficit between the film
+ * of saturated air on the water and the room's air, times the surface, held
+ * back by the lid. A shallow tank therefore loses a larger share of itself
+ * than a deep one, and a tank cooler than its room's dew point loses nothing.
  */
 
 import type { Effect } from '../core/effects.js';
@@ -11,6 +12,7 @@ import type { SimulationState, LidType } from '../state.js';
 import type { System } from './types.js';
 import type { TunableConfig } from '../config/index.js';
 import { type EvaporationConfig, evaporationDefaults } from '../config/evaporation.js';
+import { calculateFloorArea } from '../core/geometry.js';
 
 /**
  * Evaporation multipliers based on lid type.
@@ -30,55 +32,71 @@ export function getLidMultiplier(lidType: LidType): number {
   return LID_MULTIPLIERS[lidType];
 }
 
-/**
- * Calculates the daily evaporation rate as a percentage.
- * Used for UI display purposes.
- */
-export function calculateEvaporationRatePerDay(
-  waterTemp: number,
-  roomTemp: number,
-  lidType: LidType = 'none',
-  config: EvaporationConfig = evaporationDefaults
-): number {
-  const lidMultiplier = getLidMultiplier(lidType);
-  if (lidMultiplier === 0) {
-    return 0;
-  }
+const CM2_PER_M2 = 10_000;
 
-  const tempDelta = Math.abs(waterTemp - roomTemp);
-  const tempMultiplier = Math.pow(2, tempDelta / config.tempDoublingInterval);
-  const dailyRate = config.baseRatePerDay * tempMultiplier * lidMultiplier;
-
-  return dailyRate * 100; // Return as percentage
+/** Saturation vapour pressure of water at `temperature` °C, kPa — the Magnus fit, within 0.5 % of the steam tables across the aquarium band. */
+export function saturationVapourPressure(temperature: number): number {
+  return 0.61094 * Math.exp((17.625 * temperature) / (temperature + 243.04));
 }
 
 /**
- * Calculates the water evaporation amount for one tick (1 hour).
- * @param lidType - Optional lid type to apply multiplier (defaults to 'none')
+ * kPa of vapour pressure driving water off the surface: saturated at the
+ * water's temperature against the room's air at its humidity. Zero once the
+ * water is at or under the room's dew point.
  */
-export function calculateEvaporation(
-  waterLevel: number,
+export function vapourDeficit(
+  waterTemp: number,
+  roomTemp: number,
+  config: EvaporationConfig = evaporationDefaults
+): number {
+  return Math.max(
+    0,
+    saturationVapourPressure(waterTemp) - config.roomHumidity * saturationVapourPressure(roomTemp)
+  );
+}
+
+/** Litres a day the tank's surface gives up under this lid, while it has water to give. */
+function dailyLoss(
+  capacity: number,
+  waterTemp: number,
+  roomTemp: number,
+  lidType: LidType,
+  config: EvaporationConfig
+): number {
+  const surface = calculateFloorArea(capacity) / CM2_PER_M2;
+  return config.transferRate * vapourDeficit(waterTemp, roomTemp, config) * surface * getLidMultiplier(lidType);
+}
+
+/**
+ * The share of a full tank lost per day, as a percentage.
+ * Used for UI display purposes.
+ */
+export function calculateEvaporationRatePerDay(
+  capacity: number,
   waterTemp: number,
   roomTemp: number,
   lidType: LidType = 'none',
   config: EvaporationConfig = evaporationDefaults
 ): number {
-  if (waterLevel <= 0) {
-    return 0;
-  }
+  if (capacity <= 0) return 0;
+  return (dailyLoss(capacity, waterTemp, roomTemp, lidType, config) / capacity) * 100;
+}
 
-  const lidMultiplier = getLidMultiplier(lidType);
-  if (lidMultiplier === 0) {
-    return 0;
-  }
-
-  const tempDelta = Math.abs(waterTemp - roomTemp);
-  const tempMultiplier = Math.pow(2, tempDelta / config.tempDoublingInterval);
-  const dailyRate = config.baseRatePerDay * tempMultiplier;
-  const hourlyRate = dailyRate / 24;
-  const evapAmount = waterLevel * hourlyRate * lidMultiplier;
-
-  return evapAmount;
+/**
+ * Litres evaporated in one tick (1 hour). The surface is the box's, whatever
+ * the level, so the loss does not shrink with the water — a tank's last
+ * litres leave in the hour that dries it.
+ */
+export function calculateEvaporation(
+  waterLevel: number,
+  capacity: number,
+  waterTemp: number,
+  roomTemp: number,
+  lidType: LidType = 'none',
+  config: EvaporationConfig = evaporationDefaults
+): number {
+  if (waterLevel <= 0) return 0;
+  return Math.min(waterLevel, dailyLoss(capacity, waterTemp, roomTemp, lidType, config) / 24);
 }
 
 export const evaporationSystem = {
@@ -93,6 +111,7 @@ export const evaporationSystem = {
 
     const evapAmount = calculateEvaporation(
       waterLevel,
+      state.tank.capacity,
       waterTemp,
       roomTemp,
       lidType,
