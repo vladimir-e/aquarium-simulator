@@ -17,7 +17,7 @@ import { carbonCapacity, carbonGases, type CarbonFixer } from '../systems/photos
 import { metabolicRateUnits, saturationIrradiance, TISSUE_PER_RATE_UNIT } from '../systems/flora.js';
 import { floraNutrients, scaleFlora, type FloraParams, type FloraState } from '../systems/flora-budget.js';
 import { NO_STRESS, type DebStress } from '../systems/reserve.js';
-import { settlingShare, type SettlingTank } from '../systems/decomposition.js';
+import { suspensionShare } from '../systems/decomposition.js';
 import { getPlantPower } from '../systems/plant-power.js';
 import { floorShade } from '../plants/canopy.js';
 import {
@@ -157,16 +157,17 @@ export function landSpores(bloom: AlgaeState | null, spores: FloraState): AlgaeS
 }
 
 /**
- * The rate, per hour, a bloom settles out of its habitat into the bed: its
- * sinking speed over the height it falls through, at the share of still-water
- * settling the tank's flow leaves.
+ * The rate, per hour, a bloom settles out of its habitat: its sinking speed
+ * over the height it falls through, at the share of still-water settling the
+ * tank's flow leaves. A cell on the bottom has left the lit column whatever
+ * it lands on, so no bed is asked for.
  */
 export function bloomSettlingRate(
   traits: AlgaeTraits,
-  tank: SettlingTank & Pick<SimulationState, 'tank'>,
+  tank: Pick<SimulationState, 'tank' | 'resources'>,
   config: DecompositionConfig
 ): number {
-  return (traits.sinkingSpeed / HOURS_PER_DAY / calculateTankHeight(tank.tank.capacity)) * settlingShare(tank, config);
+  return (traits.sinkingSpeed / HOURS_PER_DAY / calculateTankHeight(tank.tank.capacity)) * suspensionShare(tank, config);
 }
 
 /** Each kind's coverage at a place: its whole coverage times the share of its habitat that lies there. */

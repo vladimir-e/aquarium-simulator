@@ -38,15 +38,30 @@ export function rotRates(
 }
 
 /**
- * The share of its still-water settling a tank leaves whatever hangs in its
- * water. Flow keeps particles in suspension, so it halves at
- * `settlingHalfTurnover` tank turnovers an hour. Nothing settles without a
- * bed, or without water.
+ * The share of its still-water settling a tank's flow leaves whatever hangs in
+ * its water. Flow keeps particles in suspension, so it halves at
+ * `settlingHalfTurnover` tank turnovers an hour. Nothing hangs in a tank
+ * without water.
+ */
+export function suspensionShare(
+  { resources: { water, flow } }: Pick<SettlingTank, 'resources'>,
+  config: DecompositionConfig = decompositionDefaults
+): number {
+  return water > 0 ? 1 / (1 + flow / water / config.settlingHalfTurnover) : 0;
+}
+
+/** Whether the tank has a bed for what settles to lie in. */
+export function hasBed({ equipment }: Pick<SettlingTank, 'equipment'>): boolean {
+  return equipment.substrate.type !== 'none';
+}
+
+/**
+ * The share of still-water settling at which food and standing waste leave
+ * the water for the bed: the flow's, and none without a bed, where they lie
+ * on the glass as the standing pools they already are.
  */
 export function settlingShare(tank: SettlingTank, config: DecompositionConfig = decompositionDefaults): number {
-  const { water, flow } = tank.resources;
-  if (tank.equipment.substrate.type === 'none' || water <= 0) return 0;
-  return 1 / (1 + flow / water / config.settlingHalfTurnover);
+  return hasBed(tank) ? suspensionShare(tank, config) : 0;
 }
 
 /** The rate, per hour, food and standing waste settle into the bed. */

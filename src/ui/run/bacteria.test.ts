@@ -284,7 +284,9 @@ describe('bacteriaReadout', () => {
         const { budget } = state.algae[kind];
         return sum + bloomParams(kind, config.plants).qMin.nitrate * budget.structure + budget.stores.nitrate;
       }, 0);
-    const ammoniaTaken = (bloomNitrogen(next) - bloomNitrogen(blooming)) * NO3_TO_NH3_MASS_RATIO;
+    const ahead = readHourAhead(blooming, config);
+    const settled = ALGAE_KINDS.reduce((sum, kind) => sum + ahead.algae[kind].settled.nutrients.nitrate, 0);
+    const ammoniaTaken = (bloomNitrogen(next) - bloomNitrogen(blooming) + settled) * NO3_TO_NH3_MASS_RATIO;
     const moved = (next.resources.ammonia - blooming.resources.ammonia) / water;
 
     expect(rates.algaeAmmoniaUptake).toBeGreaterThan(0);

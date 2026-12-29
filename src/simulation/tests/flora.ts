@@ -68,7 +68,7 @@ const RICH = 1000;
 export type TankTerms = {
   plants?: Plant[];
   algae?: Partial<Record<AlgaeKind, number>>;
-} & Partial<Pick<Resources, 'light' | 'lightByHour' | 'co2' | 'nitrate' | 'phosphate' | 'oxygen' | 'water'>>;
+} & Partial<Pick<Resources, 'light' | 'lightByHour' | 'co2' | 'nitrate' | 'phosphate' | 'oxygen' | 'water' | 'flow'>>;
 
 /**
  * A mid-band 100 L tank on water rich in carbon and every nutrient, with this
@@ -91,6 +91,9 @@ export interface Lighting {
   par: (hour: number) => number;
   day: number[];
 }
+
+/** Tank turnovers an hour that hold whatever hangs in the water up: a flow nothing settles out of, per litre. */
+export const SUSPENDING_TURNOVER = 1e12;
 
 export const DARK: Lighting = { par: () => 0, day: new Array(24).fill(0) };
 

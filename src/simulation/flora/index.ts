@@ -63,6 +63,7 @@ import { buyOffshoot, remains, scaleFlora, stepFlora, storeRequest, takeUp, type
 import { floraPace, growthTaper, loseFlora } from '../systems/flora.js';
 import { NO_STRESS, oxygenPace, repairAsked, totalBurned } from '../systems/reserve.js';
 import { calculateO2Saturation } from '../systems/gas-exchange.js';
+import { hasBed } from '../systems/decomposition.js';
 import type { VitalityResult } from '../systems/vitality.js';
 import { sum } from '../core/sum.js';
 import { hourlyDraw } from '../core/kinetics.js';
@@ -79,7 +80,7 @@ export interface BloomHour {
   shedding: Organics;
   /** mg of each form its stores and its spores took up from the water. */
   waterUptake: FormVector;
-  /** What settled out of its habitat into the bed, stores and all. */
+  /** What settled out of its habitat, stores and all: into the bed, or as waste where there is none. */
   settled: Organics;
   /** g of structure its spores landed. */
   spores: number;
@@ -252,14 +253,16 @@ export function processFlora(state: SimulationState, config: TunableConfig): Flo
   pushWaste(addOrganics(...bloomLosses.map((loss) => loss.shed)), 'algae-shedding');
   pushWaste(addOrganics(...bloomLosses.map((loss) => loss.died)), 'algae-death');
 
-  // 7. What hangs in the column settles into the bed, whole.
+  // 7. What hangs in the column settles out of it whole: into the bed's mulm, or as waste on a bare bottom.
   const standing = bloomLosses.map(({ survivor }, k) => {
     if (survivor === null) return { survivor, settled: NO_ORGANICS };
     const share = hourlyDraw(bloomSettlingRate(blooms[k].traits, state, config.decomposition));
     return { survivor: scaleFlora(survivor, 1 - share), settled: remains(scaleFlora(survivor, share), blooms[k].p) };
   });
   const settled = addOrganics(...standing.map((bloom) => bloom.settled));
-  if (settled.grams !== 0) effects.push({ tier: 'active', resource: 'mulm', delta: settled, source: 'algae-settling' });
+  if (settled.grams !== 0) {
+    effects.push({ tier: 'active', resource: hasBed(state) ? 'mulm' : 'waste', delta: settled, source: 'algae-settling' });
+  }
 
   // 8. A buffer that holds a unit cuts it loose.
   const offshoots = state.plants.map((plant, i) => {

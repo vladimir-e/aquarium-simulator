@@ -215,9 +215,23 @@ describe('bloomSettlingRate', () => {
     expect(rate(stirred) / rate(graveled(100))).toBeCloseTo(settlingShare(stirred, config.decomposition), 12);
   });
 
-  it('is nothing over a bare bottom, and nothing for a kind that holds on to its surface', () => {
-    expect(rate(createSimulation({ tankCapacity: 100 }))).toBe(0);
+  it('asks for no bed: a bare bottom clears the column as fast as gravel does', () => {
+    const bare = produce(createSimulation({ tankCapacity: 100 }), (draft) => {
+      draft.resources.flow = 250;
+    });
+    expect(rate(bare)).toBeGreaterThan(0);
+    expect(rate(bare)).toBeCloseTo(rate(graveled(100, 250)), 12);
+  });
+
+  it('is nothing for a kind that holds on to its surface, and nothing in a tank without water', () => {
     expect(rate(graveled(100), 'film')).toBe(0);
+    expect(
+      rate(
+        produce(graveled(100), (draft) => {
+          draft.resources.water = 0;
+        })
+      )
+    ).toBe(0);
   });
 });
 

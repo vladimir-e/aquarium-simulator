@@ -21,7 +21,7 @@ preference.
 
 | Kind | Habitat | Size of it | Light it reads | Light taken from | Taken out by |
 |---|---|---|---|---|---|
-| Green water | The water column | The tank's litres | The column's mean | Everything below it — itself, the film, each plant by its depth | A water change, by the share changed; settling into the bed, hour by hour |
+| Green water | The water column | The tank's litres | The column's mean | Everything below it — itself, the film, each plant by its depth | A water change, by the share changed; settling, hour by hour |
 | Film | The lit surfaces that do not grow: the glass walls, the floor and the hardscape | cm² of them | The walls at the column's mean, the floor and hardscape at what the canopy leaves, weighted by area | Every leaf, at its coverage | A scrub, off the glass; a bed swap, off the floor |
 
 Coverage, 0–100, is the bloom's tissue over what its full habitat holds at the
@@ -41,7 +41,9 @@ wear its coverage but are not habitat.
 | Spores | <Badge text="settled" variant="success" /> | Immigration at a constant rate per kind, built of the water's CO₂ and nutrients, so an empty tank is never closed to either while its water holds carbon. |
 | Two kinds | <Badge text="settled" variant="success" /> | Two trait records on one path. Green water is the sprinter: a lit, fed day about doubles it, but it needs richer water. Film is the stayer: a third of the pace, so it takes a week or two to show, but efficient on lean water. |
 | Habitats | <Badge text="settled" variant="success" /> | A water change carries green water out with the water; a lifted piece of hardscape takes its share of the film, and a swapped bed the floor's, arriving bare. |
-| Settling | <Badge text="settled" variant="success" /> | Green water sinks out of the column into the bed at its sinking speed over the tank's height, held up by flow as food and waste are, so it stands only where its growth outruns that. Film holds on. Over a bare bottom nothing settles, and nothing but a water change checks it. |
+| Settling | <Badge text="scaffolding" variant="caution" /> | Green water sinks out of the column at its sinking speed over the tank's height, held up by flow as food and waste are, so it stands only where its growth outruns that; film holds on. The sinking speed is a lake model's, unverified, and its margin against growth is unfitted. |
+| Filter capture | <Badge text="missing" variant="danger" /> | A filter strains nothing out of the water, so more turnover only holds cells up, where a real filter also takes more of them. It needs a stock of organics held in the filter — a mechanic for food, waste and blooms together. |
+| Grazing | <Badge text="missing" variant="danger" /> | Nothing eats a bloom: no filter feeder thins green water and no snail or fish rasps film. |
 | Nutrients | <Badge text="settled" variant="success" /> | Its own Q_min and Q_max, filled from the water alone in one draw with every plant: no feeder is served before another. |
 | Nitrogen form | <Badge text="settled" variant="success" /> | Ammonia first and nitrate for the rest, on each kind's affinities: film takes nitrate about as readily as a plant. |
 | Carbon and oxygen | <Badge text="settled" variant="success" /> | The plants' photosynthesis and burn on one CO₂ stock, its tissue rated at the plants' relation and run at its growth rate; its spores draw the CO₂ they are built of beside every fixer. |
@@ -50,7 +52,7 @@ wear its coverage but are not habitat.
 | Scrubbing | <Badge text="scaffolding" variant="caution" /> | Coverage is one figure, so the scrubbed glass refills from the floor and the hardscape at once — see [Actions](/subsystems/actions/). |
 | Light taken | <Badge text="settled" variant="success" /> | Light, not damage — Beer–Lambert on its coverage. |
 | Film on the leaves | <Badge text="scaffolding" variant="caution" /> | One coverage over the habitat, worn by every leaf alike: a months-old leaf carries no more than last week's, so film costs a light-hungry plant more than a slow one. |
-| Calibration | <Badge text="scaffolding" variant="caution" /> | First-pass, not fitted. Film's affinities and quotas are culture and periphyton figures, its K and Fe borrowed from green water's; green water's 25 ppm nitrate half-saturation is fitted from whole-tank runs; no store's fill time is published. Which tanks go green is green water's growth, half a culture's, against a lake model's sinking speed and a flow law written for food and waste: the margin between them is unfitted. |
+| Calibration | <Badge text="scaffolding" variant="caution" /> | First-pass, not fitted. Film's affinities and quotas are culture and periphyton figures, its K and Fe borrowed from green water's; green water's 25 ppm nitrate half-saturation was fitted on whole-tank runs with no settling and eighteen times the mass, so its basis is gone and it is due for calibration against culture values of 0.05–2 ppm; no store's fill time is published. |
 
 ## How it works
 
@@ -104,19 +106,13 @@ bloom, died back or never stood, starts afresh from them at 100.
 Green water hangs in the column, and what hangs in the water settles. Its
 cells sink at the kind's `sinkingSpeed`, so the column loses them at that
 speed over the tank's height, times the share of still-water settling the
-flow leaves — the same share food and waste settle at
-([Nitrogen cycle](/subsystems/nitrogen-cycle/#stocks-and-rates)). They go into
-the bed's mulm whole, tissue, reserve and stores, and rot there. It stands
-for every way a suspended cell leaves the lit water for a surface.
+flow leaves ([Nitrogen cycle](/subsystems/nitrogen-cycle/#stocks-and-rates)).
+They leave whole — tissue, reserve and stores — into the bed's mulm, or as
+waste on a bare bottom, and rot there.
 
 So a bloom is a balance: green water stands where its growth outruns what
 settles and what the keeper changes out, and is washed out where it does not.
-A shallow or slow-turning tank clears fastest: 8 hours of light do not carry
-a bloom past its settling on a sponge filter, however rich the water. An
-unplanted tank on a strong filter does go green on them, and a planted one on
-a long photoperiod; the bloom then fills the column until its own crowding
-and shade stop it, with nitrate still standing in the water. Film holds on to
-its surface.
+A shallow or slow-turning tank clears fastest.
 
 ### Light
 
@@ -153,7 +149,7 @@ stores and all.
 
 A dark tank starves a bloom on its reserve, not on the day. From 10 % coverage
 film dies back in about two weeks, and the log says so; green water dies a day
-or two sooner, most of it settled by then and too thin to log over a bed.
+or two sooner, most of it settled by then and too thin to log.
 Spores keep landing, start the bloom afresh at 100 and starve in
 turn, so the dust dies back every two weeks while the dark lasts, too thin to
 show: the keeper sees clear water, a clean glass and no more die-backs.
@@ -190,7 +186,7 @@ holds each kind's traits, defined beside the plant species.
 |---|---|---|
 | [Plants](/subsystems/plants/) | Thriving leaf per litre, and the canopy over the floor, as the hour starts | The light each kind takes from every leaf; a share of every pooled uptake and of the CO₂ |
 | [Light](/subsystems/light/) | The mean PAR over each habitat, and the day of it | Green water's coverage, in the water's extinction; film's, the coat on every leaf |
-| [Nitrogen cycle](/subsystems/nitrogen-cycle/) | NH₃ and NO₃, PO₄, K and Fe, as the water holds them; the share of still-water settling the flow leaves | Stores and spores filled, the ammonia from what the colony left; shed, dead and scrubbed tissue in as waste, a die-back's and a scrub's stores with it; settled green water into the bed's mulm, whole |
+| [Nitrogen cycle](/subsystems/nitrogen-cycle/) | NH₃ and NO₃, PO₄, K and Fe, as the water holds them; the share of still-water settling the flow leaves | Stores and spores filled, the ammonia from what the colony left; shed, dead and scrubbed tissue in as waste, a die-back's and a scrub's stores with it; settled green water whole, into the bed's mulm or as waste on a bare bottom |
 | [Water & gases](/subsystems/water-and-gases/) | CO₂, O₂, temperature, pH | CO₂ fixed and O₂ released by day, its spores' too, burned day and night; KH moved by the form its nitrogen comes in |
 | [Equipment](/subsystems/equipment/) | The hardscape's surface, part of film's habitat | A swapped bed takes the floor's share of film; a piece set down thins its coverage, one lifted takes its share |
 | [Actions](/subsystems/actions/) | — | A water change takes its share of the green water out of the tank; a scrub takes the film on the glass, stores and all, into the waste |

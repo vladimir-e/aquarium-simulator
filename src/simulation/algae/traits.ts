@@ -50,7 +50,9 @@ export type AlgaeKind = 'greenWater' | 'film';
  * bicarbonate too: 93 % on the 4 mg/L an uninjected tank holds, 99 % at an
  * injected 25. In culture, microalgae half-saturate on 0.05–2 ppm of nitrate,
  * and film sits in that range. Green water's 25 ppm departs from it: a
- * stand-in fitted from whole-tank runs.
+ * stand-in fitted on whole-tank runs in which nothing settled and a bloom
+ * weighed eighteen times its cells. That basis is gone, and it is due for
+ * calibration against the culture range.
  *
  * Green water is the sprinter, but a tank is not a culture: lit and on full
  * stores it grows at half Chlorella's culture maximum, 0.78 of its 1.56 a day
@@ -78,13 +80,13 @@ export type AlgaeKind = 'greenWater' | 'film';
  * strip the nutrients and the CO₂ of a thick one.
  *
  * Green water hangs in the column, and what hangs in the water settles
- * (`settlingShare`): its cells sink 20 cm a day through still water, the
+ * (`suspensionShare`): its cells sink 20 cm a day through still water, the
  * settling velocity PCLake gives green algae (Janse 2005, 0.2 m/d) — over
  * Stokes's 6–12 cm for a lone 5 µm cell of 50–100 kg/m³ excess density, and
- * standing for every way a suspended cell leaves the lit column for a surface.
- * Still water 40 cm deep loses its cells at 0.5 a day, so a bloom stands only
- * where its growth outruns that. Film holds on to its surface and does not
- * sink.
+ * standing for the sinking alone: a filter's capture and grazing are not
+ * modelled. Still water 40 cm deep loses its cells at 0.5 a day, so a bloom
+ * stands only where its growth outruns that. Film holds on to its surface and
+ * does not sink.
  *
  * Spores are a source term, read in coverage like the bloom they land in:
  * 0.005 % of the column a day for green water, 0.05 % of the surfaces for
