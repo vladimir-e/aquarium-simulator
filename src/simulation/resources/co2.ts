@@ -1,9 +1,9 @@
 /**
  * CO2 resource - dissolved carbon dioxide stored as concentration (mg/L).
  *
- * Plants use CO2 for photosynthesis. Atmospheric equilibrium ~3-5 mg/L;
- * keepers treat past 40 mg/L as too much. Equilibrates toward atmospheric
- * levels via gas exchange (off-gassing).
+ * Plants use CO2 for photosynthesis. Level with a room's air at ~1 mg/L;
+ * keepers treat past 40 mg/L as too much. Equilibrates toward the room's
+ * level via gas exchange (off-gassing).
  */
 
 import type { ResourceDefinition } from './types.js';
