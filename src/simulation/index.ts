@@ -90,7 +90,6 @@ export {
   cycledHardness,
   cycledReserve,
   cycledWaterNutrients,
-  fillFromTap,
 } from './seed.js';
 
 // Presets

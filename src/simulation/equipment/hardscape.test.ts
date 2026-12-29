@@ -174,6 +174,29 @@ describe('tannic acid', () => {
   });
 });
 
+describe('rock and wood in the same water', () => {
+  const wood = pieces('driftwood', 2);
+  const scape = [...pieces('calcite_rock'), ...wood];
+  const tannins = wood.reduce((total, item) => total + item.tannins, 0);
+
+  it.each([
+    ['soft', soft(1)],
+    ['hard', soft(8, 8, 30)],
+    ['acid', soft(-1, 3)],
+  ])('ends the hour in %s water at the pH its acid was read at, the rock freeing more of it', (_, water) => {
+    const hour = scapeHour(water, scape);
+    const end = after(water, hour);
+
+    expect(hour.dissolved).toBeGreaterThan(0);
+    expect(hour.acid / tannins).toBeCloseTo(
+      waterChemistryDefaults.tanninLeachRate * tanninDissociation(getPh(end)),
+      10
+    );
+    expect(hour.acid).toBeGreaterThanOrEqual(scapeHour(water, wood).acid);
+    expect(calciteSaturation(end)).toBeLessThanOrEqual(1 + 1e-9);
+  });
+});
+
 describe('hardscapeUpdate', () => {
   const tank = (hardscape: HardscapeType[]): SimulationState =>
     createSimulation({

@@ -223,6 +223,7 @@ export function cycledWaterNutrients(type: SubstrateType, capacity: number): Nut
   return mapNutrients((n) => rot[n] + (fresh[n] - kept[n]) * CYCLED_WATER_RETAINED);
 }
 
+/** The month `CYCLED_WATER_RETAINED` stands for, on a weekly change just under the 30 % it was read at. */
 const CYCLED_HOURS = 30 * 24;
 const CYCLED_CHANGE_HOURS = 7 * 24;
 const CYCLED_CHANGE_SHARE = 0.25;
@@ -292,22 +293,30 @@ export function fillFromTap(state: SimulationState): void {
   state.resources.gh = seed?.resources?.gh ?? hardness.gh;
 }
 
-function seedTank(state: SimulationState, seed: TankSeed): void {
+/** Lays an hour-zero tank's bed as its seed records it, and fills the tank over it. */
+export function seedBed(state: SimulationState): void {
   const { capacity } = state.tank;
-  const { type } = state.equipment.substrate;
+  const { substrate } = state.equipment;
+  const { seed } = state;
+
+  if (seed?.bacteria === 'cycled') {
+    writeStocks(substrate, SEEDABLE_SUBSTRATE, {
+      organicReserve: cycledReserve(substrate.type, capacity),
+      nutrients: cycledBedNutrients(substrate.type, capacity),
+    });
+  }
+  writeStocks(substrate, SEEDABLE_SUBSTRATE, seed?.substrate);
+  fillFromTap(state);
+}
+
+function seedTank(state: SimulationState, seed: TankSeed): void {
   state.seed = seed;
 
   if (seed.bacteria === 'cycled') {
-    writeStocks(state.equipment.substrate, SEEDABLE_SUBSTRATE, {
-      organicReserve: cycledReserve(type, capacity),
-      nutrients: cycledBedNutrients(type, capacity),
-    });
-    Object.assign(state.resources, cycledWaterNutrients(type, capacity));
+    Object.assign(state.resources, cycledWaterNutrients(state.equipment.substrate.type, state.tank.capacity));
   }
-
-  writeStocks(state.equipment.substrate, SEEDABLE_SUBSTRATE, seed.substrate);
   writeStocks(state.resources, SEEDABLE_RESOURCES, seed.resources);
-  fillFromTap(state);
+  seedBed(state);
   writeStocks(
     state.resources,
     SEEDABLE_BACTERIA,

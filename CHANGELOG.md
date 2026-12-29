@@ -11,7 +11,7 @@ Format: - **Feature name** (#PR) - One short sentence (under ~150 chars)
 
 ## Unreleased
 
-- **Nothing spends buffer that isn't there** (#82) - nitrifiers feed on free NH₃, so a tank out of KH stalls; rock, wood and soil taper to rest; breaking (v40).
+- **Nothing spends buffer that isn't there** (#82) - nitrifiers feed on free NH₃ and stall as KH runs out; rock, wood and soil taper to rest; breaking (v40).
 - **One temperature curve** (#81) - warmth lifts intake to an optimum and upkeep without end, so past its band an organism starves; breaking (v39).
 - **Organic matter has a composition** (#79) - food, waste, mulm and bodies carry their carbon and nutrients and rot on one law; fish excrete their diet's excess; breaking (v38).
 - **Fish carry toxin loads** (#78) - a per-toxin load follows the water at its dominant rate; health and appetite read it, a hatchling carries its clutch's; breaking (v37).

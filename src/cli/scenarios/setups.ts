@@ -367,7 +367,7 @@ export const SETUPS: Setup[] = [
   },
   {
     name: 'old-tank',
-    about: '40 gal on soft tap water, topped off daily and changed 10 % a month: the buffer runs out',
+    about: '40 gal on soft tap water, topped off daily and changed 10 % a month: the buffer runs out inside a year — run --days=300',
     gallons: 40,
     substrate: 'gravel',
     hardscape: ['driftwood'],

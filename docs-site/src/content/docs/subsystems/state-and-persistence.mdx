@@ -92,8 +92,9 @@ its own — that belongs to whoever is holding more than one.
 A seed writes stocks onto a freshly built tank and stops. It declares no
 behaviour; the tick never reads it. The state keeps its stock half — `bacteria`,
 `substrate`, `resources` — as `seed`, so a tank still at hour zero can be filled
-again the way it first was: a retuned tap re-resolves KH, GH and the
-bed's KH reserve through it (`fillFromTap`), and a reset puts the water, bed and scape back on it.
+again the way it first was: a retuned tap re-resolves KH, GH and the bed's KH
+reserve through it, a swapped bed is laid as old as the tank, and a reset puts
+the water, bed and scape back on it.
 
 | Seedable | Accepts |
 |---|---|

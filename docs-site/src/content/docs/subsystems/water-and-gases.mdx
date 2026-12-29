@@ -35,7 +35,7 @@ not a stock at all: it is read off CO₂ against KH wherever something needs it.
 | Tap, top-off and evaporation | <Badge text="settled" variant="success" /> | KH and GH are masses, so evaporation concentrates them and every litre of tap water brings `tapKh` and `tapGh` with it. |
 | Calcite saturation | <Badge text="settled" variant="success" /> | Calcite dissolves in proportion to [H⁺] and to how far the water is from saturation, off the solubility product, so a rock stops at a single-digit KH under air and higher under injected CO₂. |
 | Tannins as a weak acid | <Badge text="settled" variant="success" /> | Driftwood gives up its acid only as far as the pH lets it dissociate, so the acid tapers as the water sours instead of piling on. |
-| Soil exchange | <Badge text="settled" variant="success" /> | A reversible weak-acid cation exchange: free sites take hardness up, filled ones give it back, and the balance rises toward the tap as the bed loads. |
+| Soil exchange | <Badge text="settled" variant="success" /> | A reversible weak-acid cation exchange: free sites take hardness up, filled ones give it back, and the balance rises toward the tap as the bed loads. The balance reads hardness, not pH. |
 | Scape and soil figures | <Badge text="scaffolding" variant="caution" /> | Dissolution, leach and exchange rates, and the tannin and soil reserves, are hand-set. Rock never wears away, all GH counts as calcium, and calcite never precipitates back out of oversaturated water. |
 | Calcite and soil move GH with KH | <Badge text="settled" variant="success" /> | Stoichiometric: CaCO₃ dissolves into equal CaCO₃-equivalents of Ca²⁺ and carbonate, and soil's cation exchange takes up Ca²⁺ and Mg²⁺ for the H⁺ that spends carbonate. |
 | Plant uptake of GH | <Badge text="scaffolding" variant="caution" /> | A fixed share of the macronutrients drawn, off leaf-tissue ratios — the figure is on [Plants](/subsystems/plants/). Calcium has no store and never limits growth. |
@@ -203,8 +203,8 @@ process takes from the water and loses one for each it releases.
 
 These processes move KH exactly with the charge on the inorganic nitrogen in the
 water and the bed, so organic nitrogen carried to nitrate nets one equivalent
-spent, whatever flora it passes through on the way. Every other flow here — and a fertiliser dose or a water change — moves
-KH and that charge independently.
+spent, whatever flora it passes through on the way. Every other flow here — and
+a fertiliser dose or a water change — moves KH and that charge independently.
 
 Rock and wood are both read at the water the hour ends on, so neither runs past
 where it would come to rest.
@@ -213,16 +213,16 @@ Aqua soil trades in the hardness KH and GH hold in common, the calcium and
 magnesium that stand with bicarbonate, so whichever runs short limits it. Free
 sites take that up and filled ones give it back. Over a fresh bed the balance
 sits near nothing, at half load at `aquaSoilHalfLoadHardness`, and it climbs
-past the tap as the bed fills. A bed that has loaded buffers the other way too: as a tank
-spends its KH, the soil returns some.
+past the tap as the bed fills. A bed that has loaded buffers the other way too:
+as a tank spends its KH, the soil returns some.
 
 Four hobby behaviours fall out. A heavily stocked tank left without water
-changes drains its KH, its pH sags and its
-[cycle stalls](/subsystems/nitrogen-cycle/#acid-water) — old tank syndrome. A
-lightly stocked one topped off with hard tap water creeps the other way. A calcite scape
-settles at saturation, giving back what the tank spends.
-And a fresh soil tank starts acidic and drifts toward tap chemistry over the
-months its buffer takes to run down — the reserves themselves are on
+changes drains its KH, its pH sags and its [cycle
+stalls](/subsystems/nitrogen-cycle/#acid-water) — old tank syndrome. A lightly
+stocked one topped off with hard tap water creeps the other way. A calcite scape
+settles at saturation, giving back what the tank spends. And a fresh soil tank
+starts acidic and drifts toward tap chemistry over the months its buffer takes
+to run down — the reserves themselves are on
 [Equipment](/subsystems/equipment/). Plants slow the first: a planting that
 keeps pace with its stocking holds its KH.
 
@@ -276,7 +276,7 @@ oxygen half-saturation under [Decomposition](/reference/tunables/#decomposition)
 
 ## Source
 
-`src/simulation/systems/` for gas exchange,
-`src/simulation/equipment/` for what the scape does to KH and GH,
-`src/simulation/core/` for the molecular weights, the carbonate relation and the Monod and temperature shapes,
+`src/simulation/systems/` for gas exchange, `src/simulation/equipment/` for what
+the scape does to KH and GH, `src/simulation/core/` for the molecular weights,
+the carbonate relation and the Monod and temperature shapes,
 `src/simulation/config/` for the tunables.

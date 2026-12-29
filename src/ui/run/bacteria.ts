@@ -160,15 +160,17 @@ export interface BacteriaReadout {
   /**
    * Both toxins at trace or under: nitrite by a keeper's kit, ammonia by the
    * free NH₃ in it, which is what harms fish and what AOB feed on. Acid water
-   * can hold total ammonia a kit still shows. Half the cycle test, carried separately because the surfaces that
-   * explain the word have to know which half failed: uncycled while this holds
-   * is the colonies clearing less than the tank asks of them.
+   * can hold total ammonia a kit still shows. Half the cycle test, carried
+   * separately because the surfaces that explain the word have to know which
+   * half failed: uncycled while this holds is the colonies clearing less than
+   * the tank asks of them.
    */
   atTrace: boolean;
   /**
    * The keeper's own test, with ammonia judged on free NH₃: both toxins at
-   * trace, and colonies big enough to keep them there. A single tick cannot see the one thing a run can — that
-   * a nitrite peak was passed rather than never reached.
+   * trace, and colonies big enough to keep them there. A single tick cannot
+   * see the one thing a run can — that a nitrite peak was passed rather than
+   * never reached.
    *
    * Nitrite standing at trace is what keeps this off a tank at its nitrite
    * peak, where "produced no longer exceeds consumed" first goes true and a

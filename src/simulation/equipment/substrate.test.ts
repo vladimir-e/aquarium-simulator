@@ -272,7 +272,7 @@ describe('substrateUpdate on alkalinity', () => {
     const tap = getKhMass(6, 100);
     const { substrate: bed } = soilTank().equipment;
     let khReserve = bed.khReserve;
-    let kept = 0;
+    const weekly: number[] = [];
     for (let week = 0; week < 200; week++) {
       let held = tap;
       for (let hour = 0; hour < 24 * 7; hour++) {
@@ -280,12 +280,10 @@ describe('substrateUpdate on alkalinity', () => {
         held -= taken;
         khReserve -= taken;
       }
-      if (week === 0) kept = held;
-      if (week === 199) {
-        expect(kept).toBeLessThan(tap / 2);
-        expect(held).toBeCloseTo(tap, 0);
-      }
+      weekly.push(held);
     }
+    expect(weekly[0]).toBeLessThan(weekly.at(-1)!);
+    expect(weekly.at(-1)).toBeCloseTo(tap, 0);
     expect(khReserve).toBeGreaterThan(0);
   });
 

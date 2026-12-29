@@ -23,7 +23,7 @@ import {
   tick,
   waterExtinction,
 } from '../../simulation/index.js';
-import { cycledColony, cycledHardness } from '../../simulation/seed.js';
+import { cycledBedNutrients, cycledColony, cycledHardness, cycledReserve } from '../../simulation/seed.js';
 import { DEFAULT_CONFIG } from '../../simulation/config/index.js';
 import {
   PERSISTENCE_VERSION,
@@ -216,10 +216,37 @@ describe('useSimulation', () => {
       result.current.updateTapKh(tapKh);
     });
 
-    const { resources } = result.current.state;
+    const { resources, equipment } = result.current.state;
     const cycled = cycledHardness('aqua_soil', tapKh, environment.tapGh, tank.capacity);
     expect(resources.kh).toBeCloseTo(cycled.kh, 10);
     expect(resources.gh).toBeCloseTo(cycled.gh, 10);
+    expect(equipment.substrate.khReserve).toBeCloseTo(cycled.khReserve, 10);
+  });
+
+  it('lays a bed swapped in before the tank has run as old as the tank, and a tap retune keeps it so', () => {
+    const { result } = renderHook(() => useSimulation('planted'), { wrapper });
+    const { capacity } = result.current.state.tank;
+
+    act(() => {
+      result.current.updateSubstrateType('gravel');
+      result.current.updateSubstrateType('aqua_soil');
+    });
+
+    const expectMonthOld = (): void => {
+      const { equipment, environment, resources } = result.current.state;
+      const { khReserve, kh, gh } = cycledHardness('aqua_soil', environment.tapKh, environment.tapGh, capacity);
+      expect(equipment.substrate).toEqual({
+        type: 'aqua_soil',
+        organicReserve: cycledReserve('aqua_soil', capacity),
+        nutrients: cycledBedNutrients('aqua_soil', capacity),
+        khReserve,
+      });
+      expect([resources.kh, resources.gh]).toEqual([kh, gh]);
+    };
+
+    expectMonthOld();
+    act(() => result.current.updateTapKh(9));
+    expectMonthOld();
   });
 
   it('swapping the substrate lays a fresh bed with a full organic reserve', () => {

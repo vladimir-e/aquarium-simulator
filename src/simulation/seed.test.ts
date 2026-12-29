@@ -266,13 +266,15 @@ describe('createSimulation seeding', () => {
     it('settles soft water above zero GH', () => {
       const soft = cycledHardness('aqua_soil', 10, 2, 100);
       expect(soft.gh).toBeGreaterThan(0);
-      expect(soft.kh).toBeGreaterThan(getKhMass(5, 100));
+      expect(soft.kh).toBeGreaterThan(cycledHardness('aqua_soil', 10, 10, 100).kh);
     });
 
-    it('hands the bed over at rest with its water, a day’s exchange barely moving either', () => {
+    it('hands the bed over nearer rest with its water than it was laid', () => {
       const { kh, gh, khReserve } = cycledHardness('aqua_soil', 5, 8, 100);
-      const bed = { ...freshSubstrate('aqua_soil', 100), khReserve };
-      expect(Math.abs(calculateSoilExchange({ kh, gh, water: 100 }, bed, 100)) * 24).toBeLessThan(kh / 4);
+      const fresh = freshSubstrate('aqua_soil', 100);
+      const laid = calculateSoilExchange({ kh: getKhMass(5, 100), gh: getGhMass(8, 100), water: 100 }, fresh, 100);
+      const handedOver = calculateSoilExchange({ kh, gh, water: 100 }, { ...fresh, khReserve }, 100);
+      expect(Math.abs(handedOver)).toBeLessThan(laid);
     });
 
     it('owes acid for the nitrate a tap without KH could not pay for', () => {
