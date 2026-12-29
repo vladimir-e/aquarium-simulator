@@ -1,4 +1,4 @@
-import type { SimulationConfig } from '../../simulation/state.js';
+import type { LidType, SimulationConfig } from '../../simulation/state.js';
 import type { PresetSeed, SeedFishGroup, SeedPlantGroup } from '../../simulation/seed.js';
 import type { SubstrateType } from '../../simulation/equipment/substrate.js';
 import type { FilterType } from '../../simulation/equipment/filter.js';
@@ -29,6 +29,7 @@ export interface Setup {
   /** Auto-doser ml a day. */
   doser: number | null;
   ato: boolean;
+  lid: LidType;
   plants: SeedPlantGroup[];
   fish: SeedFishGroup[];
   cycled: boolean;
@@ -67,6 +68,7 @@ export function toConfig(setup: Setup): SimulationConfig {
     substrate: { type: setup.substrate },
     hardscape: { items: setup.hardscape.map((type, i) => ({ id: `${type}-${i}`, type })) },
     ato: { enabled: setup.ato },
+    lid: { type: setup.lid },
     co2Generator:
       setup.co2 === null || light === null
         ? { enabled: false }
@@ -126,6 +128,7 @@ function breedingPair(name: string, species: FishSpecies, heads: Band): Setup {
     co2: null,
     doser: null,
     ato: false,
+    lid: 'full',
     plants: [
       { species: 'java_fern', count: 2, size: PLANTING_SIZE },
       { species: 'anubias', count: 2, size: PLANTING_SIZE },
@@ -156,6 +159,7 @@ export const SETUPS: Setup[] = [
     co2: null,
     doser: null,
     ato: false,
+    lid: 'full',
     plants: [
       { species: 'anubias', count: 2, size: PLANTING_SIZE },
       { species: 'java_fern', count: 2, size: PLANTING_SIZE },
@@ -179,6 +183,7 @@ export const SETUPS: Setup[] = [
     co2: null,
     doser: null,
     ato: false,
+    lid: 'full',
     plants: [
       { species: 'java_fern', count: 2, size: PLANTING_SIZE },
       { species: 'anubias', count: 2, size: PLANTING_SIZE },
@@ -206,6 +211,7 @@ export const SETUPS: Setup[] = [
     co2: 2,
     doser: 6,
     ato: true,
+    lid: 'none',
     plants: [
       { species: 'monte_carlo', count: 6, size: PLANTING_SIZE },
       { species: 'dwarf_hairgrass', count: 6, size: PLANTING_SIZE },
@@ -241,6 +247,7 @@ export const SETUPS: Setup[] = [
     co2: null,
     doser: null,
     ato: false,
+    lid: 'full',
     plants: [
       { species: 'java_fern', count: 4, size: PLANTING_SIZE },
       { species: 'anubias', count: 4, size: PLANTING_SIZE },
@@ -270,6 +277,7 @@ export const SETUPS: Setup[] = [
     co2: null,
     doser: null,
     ato: false,
+    lid: 'none',
     plants: [{ species: 'amazon_sword', count: 2, size: PLANTING_SIZE }],
     fish: [{ species: 'neon_tetra', count: 8, sex: 'female' }],
     cycled: true,
@@ -290,6 +298,7 @@ export const SETUPS: Setup[] = [
     co2: null,
     doser: null,
     ato: false,
+    lid: 'full',
     plants: [],
     fish: [
       { species: 'guppy', count: 10, sex: 'male' },
@@ -314,6 +323,7 @@ export const SETUPS: Setup[] = [
     co2: null,
     doser: null,
     ato: false,
+    lid: 'full',
     plants: [
       { species: 'java_fern', count: 2, size: PLANTING_SIZE },
       { species: 'anubias', count: 2, size: PLANTING_SIZE },
