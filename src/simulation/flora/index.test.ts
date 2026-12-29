@@ -18,6 +18,7 @@ import {
   ALGAE_KINDS,
   allelopathy,
   bloomCoverage,
+  bloomSettlingRate,
   bloomTissue,
   habitatGain,
   habitatSize,
@@ -32,6 +33,7 @@ import { plantRecord, withBudget } from '../tests/plant.js';
 import { nonFinitePaths } from '../tests/leaves.js';
 import { floraTank, hoursUntil, litDay, runFlora } from '../tests/flora.js';
 import { HOURS_PER_DAY } from '../core/clock.js';
+import { hourlyDraw } from '../core/kinetics.js';
 import type { Effect } from '../core/effects.js';
 import { C_TO_CO2_MASS_RATIO, CH2O_TO_C_MASS_RATIO, MG_PER_G } from '../core/chemistry.js';
 
@@ -409,6 +411,86 @@ describe.each(ALGAE_KINDS)('processFlora — %s', (kind) => {
     expect(ceiling(1)).toBeCloseTo(allelopathy(planting(1), floraTank().resources.water, config.algae).assimilation, 5);
     expect(ceiling(2)).toBeLessThan(ceiling(1));
     for (const count of [0, 1, 2]) expect(hour(count).allelopathy).toBeCloseTo(ceiling(count), 5);
+  });
+});
+
+describe('processFlora — settling', () => {
+  /** A bedded tank in the dark on water without CO2: nothing is fixed and no spores land, so the hour only takes. */
+  const bedded = (terms: Parameters<typeof floraTank>[0] = {}): SimulationState =>
+    produce(floraTank({ algae: { greenWater: 10, film: 10 }, ...UNLIT, co2: 0, ...terms }), (draft) => {
+      draft.equipment.substrate.type = 'gravel';
+    });
+  const mulm = (result: FloraProcessingResult): Effect[] => result.effects.filter((e) => e.resource === 'mulm');
+
+  it('takes its hour’s share of the green water into the bed whole: tissue, reserve and stores alike', () => {
+    const state = bedded();
+    const result = processFlora(state, config);
+    const p = bloomParams('greenWater', config.plants);
+    const share = hourlyDraw(bloomSettlingRate(ALGAE.greenWater, state, config.decomposition));
+    const { settled } = result.algae.greenWater;
+    const left = result.state.algae.greenWater.budget;
+    expect(share).toBeGreaterThan(0);
+    expect(settled.grams / (settled.grams + floraOrganics(left))).toBeCloseTo(share, 12);
+    expect(settled.carbon).toBeCloseTo(settled.grams * CH2O_TO_C_MASS_RATIO, 12);
+    for (const n of NUTRIENTS) {
+      expect(settled.nutrients[n] / (settled.nutrients[n] + floraNutrients(left, p)[n])).toBeCloseTo(share, 12);
+    }
+  });
+
+  it('lands in the bed exactly what the blooms report settled, and nowhere else', () => {
+    const result = processFlora(bedded(), config);
+    expect(mulm(result)).toHaveLength(1);
+    expect(mulm(result)[0].delta).toEqual(result.algae.greenWater.settled);
+    expect(total(result.effects, 'waste')).toBe(0);
+  });
+
+  it('closes every nutrient with a lit bloom growing, shedding, settling and seeding at once', () => {
+    const state = produce(bedded({ ...LIT, co2: 30 }), (draft) => {
+      for (const kind of ALGAE_KINDS) draft.algae[kind].condition = 60;
+    });
+    const result = processFlora(state, config);
+    const fromAmmonia = nutrientsIn({ ammonia: -total(result.effects, 'ammonia', 'uptake'), nitrate: 0, phosphate: 0, potassium: 0, iron: 0 }).nitrate;
+    for (const n of NUTRIENTS) {
+      const water = -total(result.effects, n, 'uptake') + (n === 'nitrate' ? fromAmmonia : 0);
+      const left = result.effects.reduce(
+        (sum, e) => (e.resource === 'waste' || e.resource === 'mulm' ? sum + e.delta.nutrients[n] : sum),
+        0
+      );
+      expect(result.algae.greenWater.settled.nutrients[n]).toBeGreaterThan(0);
+      expect(water).toBeCloseTo(floraHeld(result.state)[n] - floraHeld(state)[n] + left, 9);
+    }
+  });
+
+  it('leaves film on its surfaces', () => {
+    const state = bedded();
+    const result = processFlora(state, config);
+    expect(result.algae.film.settled.grams).toBe(0);
+    expect(result.state.algae.film.budget.structure).toBeGreaterThanOrEqual(state.algae.film.budget.structure);
+  });
+
+  it('settles nothing over a bare bottom', () => {
+    const result = processFlora(floraTank({ algae: { greenWater: 10 }, ...UNLIT, co2: 0 }), config);
+    expect(result.algae.greenWater.settled.grams).toBe(0);
+    expect(mulm(result)).toHaveLength(0);
+  });
+
+  it('washes out a bloom whose growth it outruns, and lets the same bloom stand where the flow holds it up', () => {
+    const afterMonth = (settlingHalfTurnover: number): number => {
+      const flowing = { ...config, decomposition: { ...config.decomposition, settlingHalfTurnover } };
+      let state = produce(bedded({ ...LIT, co2: 30 }), (draft) => {
+        draft.resources.flow = draft.resources.water;
+      });
+      for (let hour = 0; hour < 30 * HOURS_PER_DAY; hour++) {
+        state = produce(processFlora(state, flowing).state, (draft) => {
+          draft.resources.light = litDay(LIT_PAR).par(hour + 1);
+        });
+      }
+      return bloomCoverage(state, 'greenWater');
+    };
+    const settling = afterMonth(1e9);
+    const suspended = afterMonth(1e-9);
+    expect(settling).toBeLessThan(bloomCoverage(bedded(), 'greenWater'));
+    expect(suspended).toBeGreaterThan(bloomCoverage(bedded(), 'greenWater'));
   });
 });
 

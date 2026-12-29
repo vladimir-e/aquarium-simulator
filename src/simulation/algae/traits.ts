@@ -25,6 +25,8 @@ export interface AlgaeTraits extends FloraTraits {
   phosphateHalfSaturation: number;
   /** Organic matter a full habitat holds, g per unit of it: a litre of column, a cm² of surface. */
   tissueDensity: number;
+  /** cm a day its tissue sinks through still water; none for one that holds on to a surface. */
+  sinkingSpeed: number;
   /** Coverage that lands every hour through the crowding taper, whatever the bloom is doing, 0–100 scale. */
   sporeRate: number;
   /** Q_min: mg of each nutrient's element — N, P, K, Fe — in a gram of its structure. */
@@ -65,12 +67,24 @@ export type AlgaeKind = 'greenWater' | 'film';
  * ammonia meets 60 % of its nitrogen need, and 5 ppm of nitrate 83 %. A green
  * film on glass carries about 0.3 mg of organic matter a cm².
  *
- * A kind's growth rate sets its pace per gram and its tissue density the grams
- * a full habitat holds, so `growthRate × tissueDensity / TISSUE_PER_RATE_UNIT`
- * is the rate units a full litre or cm² of habitat fixes and burns at: 1.8 for
- * green water and 0.006 for film, the tank-level CO₂ and O₂ per % of coverage
- * the whole-tank runs are fitted on. Why a bloom's light reads its coverage
- * rather than its grams is written at `opticsDefaults`.
+ * A kind's tissue density is the grams its full habitat holds, and they are the
+ * cells its optics read (`opticsDefaults`): heavy green water's 30 mg of dry
+ * cells a litre, a full green film's 0.3 mg a cm². Light, gas and nutrients
+ * then describe one bloom. A full column holds 0.75–3 mg/L of nitrogen, Q_min
+ * to Q_max — the nitrogen of 3–13 ppm of nitrate — and at saturating light and
+ * carbon fixes what releases about 2 mg/L of oxygen an hour, a dense pond
+ * bloom's (`growthRate × tissueDensity / TISSUE_PER_RATE_UNIT` rate units a
+ * litre). A density above the optics' would have a bloom that reads thin
+ * strip the nutrients and the CO₂ of a thick one.
+ *
+ * Green water hangs in the column, and what hangs in the water settles
+ * (`settlingShare`): its cells sink 20 cm a day through still water, the
+ * settling velocity PCLake gives green algae (Janse 2005, 0.2 m/d) — over
+ * Stokes's 6–12 cm for a lone 5 µm cell of 50–100 kg/m³ excess density, and
+ * standing for every way a suspended cell leaves the lit column for a surface.
+ * Still water 40 cm deep loses its cells at 0.5 a day, so a bloom stands only
+ * where its growth outruns that. Film holds on to its surface and does not
+ * sink.
  *
  * Spores are a source term, read in coverage like the bloom they land in:
  * 0.005 % of the column a day for green water, 0.05 % of the surfaces for
@@ -106,7 +120,8 @@ export const ALGAE: Readonly<Record<AlgaeKind, AlgaeTraits>> = {
     ammoniaHalfSaturation: 0.5,
     nitrateHalfSaturation: 25,
     phosphateHalfSaturation: 0.2,
-    tissueDensity: 0.54,
+    tissueDensity: 0.03,
+    sinkingSpeed: 20,
     sporeRate: 0.0002,
     quotaMin: { nitrate: 25, phosphate: 1.5, potassium: 4, iron: 0.03 },
     quotaMax: { nitrate: 100, phosphate: 15, potassium: 22, iron: 0.2 },
@@ -125,7 +140,8 @@ export const ALGAE: Readonly<Record<AlgaeKind, AlgaeTraits>> = {
     ammoniaHalfSaturation: 0.02,
     nitrateHalfSaturation: 1,
     phosphateHalfSaturation: 0.02,
-    tissueDensity: 0.0045,
+    tissueDensity: 0.0003,
+    sinkingSpeed: 0,
     sporeRate: 0.002,
     quotaMin: { nitrate: 34, phosphate: 1.7, potassium: 4, iron: 0.03 },
     quotaMax: { nitrate: 80, phosphate: 10, potassium: 22, iron: 0.2 },

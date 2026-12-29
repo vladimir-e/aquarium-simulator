@@ -33,6 +33,7 @@ import {
   bloomFeeder,
   bloomFixer,
   bloomLight,
+  bloomSettlingRate,
   bloomTissue,
   habitatGain,
   habitatSize,
@@ -58,13 +59,14 @@ import {
   uptakeAlkalinity,
 } from '../systems/nutrients.js';
 import { computePlantVitality } from '../systems/plant-vitality.js';
-import { buyOffshoot, stepFlora, storeRequest, takeUp, type FloraFluxes } from '../systems/flora-budget.js';
+import { buyOffshoot, remains, scaleFlora, stepFlora, storeRequest, takeUp, type FloraFluxes } from '../systems/flora-budget.js';
 import { floraPace, growthTaper, loseFlora } from '../systems/flora.js';
 import { NO_STRESS, oxygenPace, repairAsked, totalBurned } from '../systems/reserve.js';
 import { calculateO2Saturation } from '../systems/gas-exchange.js';
 import type { VitalityResult } from '../systems/vitality.js';
 import { sum } from '../core/sum.js';
-import { addOrganics, type Organics } from '../core/organics.js';
+import { hourlyDraw } from '../core/kinetics.js';
+import { addOrganics, NO_ORGANICS, type Organics } from '../core/organics.js';
 import { bloomParams, unitParams } from './params.js';
 
 /** A bloom's hour in the pass. */
@@ -77,6 +79,8 @@ export interface BloomHour {
   shedding: Organics;
   /** mg of each form its stores and its spores took up from the water. */
   waterUptake: FormVector;
+  /** What settled out of its habitat into the bed, stores and all. */
+  settled: Organics;
   /** g of structure its spores landed. */
   spores: number;
   /** Share of its assimilation ceiling the planting's exudates left it, 0–1. */
@@ -248,14 +252,23 @@ export function processFlora(state: SimulationState, config: TunableConfig): Flo
   pushWaste(addOrganics(...bloomLosses.map((loss) => loss.shed)), 'algae-shedding');
   pushWaste(addOrganics(...bloomLosses.map((loss) => loss.died)), 'algae-death');
 
-  // 7. A buffer that holds a unit cuts it loose.
+  // 7. What hangs in the column settles into the bed, whole.
+  const standing = bloomLosses.map(({ survivor }, k) => {
+    if (survivor === null) return { survivor, settled: NO_ORGANICS };
+    const share = hourlyDraw(bloomSettlingRate(blooms[k].traits, state, config.decomposition));
+    return { survivor: scaleFlora(survivor, 1 - share), settled: remains(scaleFlora(survivor, share), blooms[k].p) };
+  });
+  const settled = addOrganics(...standing.map((bloom) => bloom.settled));
+  if (settled.grams !== 0) effects.push({ tier: 'active', resource: 'mulm', delta: settled, source: 'algae-settling' });
+
+  // 8. A buffer that holds a unit cuts it loose.
   const offshoots = state.plants.map((plant, i) => {
     const survivor = plantLosses[i].survivor;
     if (survivor === null) return null;
     return buyOffshoot(survivor, plants[i].p, offshootStructure(plant.species));
   });
 
-  // 8. Offshoots and spores join, the survivors age a tick. An offshoot's id and vigour come off the tank's stream.
+  // 9. Offshoots and spores join, the survivors age a tick. An offshoot's id and vigour come off the tank's stream.
   const newState = produce(state, (draft) => {
     for (const n of NUTRIENTS) draft.equipment.substrate.nutrients[n] -= fromBed[n];
     const log = (severity: LogSeverity, text: string | LogText, event: LogEvent): void => {
@@ -287,7 +300,7 @@ export function processFlora(state: SimulationState, config: TunableConfig): Flo
     draft.plants = [...survivors, ...born];
 
     blooms.forEach(({ kind, traits, habitat }, k) => {
-      const { survivor } = bloomLosses[k];
+      const { survivor } = standing[k];
       const condition = conditions[plantCount + k];
       const lost = coverageOf(steps[plantCount + k].state.structure, habitat, traits);
       if (survivor === null && bloomShows(lost)) {
@@ -310,6 +323,7 @@ export function processFlora(state: SimulationState, config: TunableConfig): Flo
       light: blooms[k].light,
       fluxes: steps[plantCount + k].fluxes,
       shedding: bloomLosses[k].shed,
+      settled: standing[k].settled,
       waterUptake: bloomUptakes[k],
       spores: spores[k].structure,
       allelopathy: bloomStress.assimilation,

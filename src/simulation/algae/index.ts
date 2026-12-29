@@ -6,8 +6,10 @@
 
 import type { AlgaeState, Blooms, Plant, SimulationState } from '../state.js';
 import type { AlgaeConfig, NutrientsConfig, PlantsConfig } from '../config/index.js';
+import type { DecompositionConfig } from '../config/decomposition.js';
 import type { OpticsConfig } from '../config/optics.js';
 import { mapForms, mapNutrients, NUTRIENT_OF, NUTRIENTS, type FormVector, type NutrientVector } from '../config/nutrients.js';
+import { HOURS_PER_DAY } from '../core/clock.js';
 import { calculateTankHeight } from '../core/geometry.js';
 import { lightSaturationFactor } from '../core/kinetics.js';
 import { formHalfSaturations, type Feeder } from '../systems/nutrients.js';
@@ -15,6 +17,7 @@ import { carbonCapacity, carbonGases, type CarbonFixer } from '../systems/photos
 import { metabolicRateUnits, saturationIrradiance, TISSUE_PER_RATE_UNIT } from '../systems/flora.js';
 import { floraNutrients, scaleFlora, type FloraParams, type FloraState } from '../systems/flora-budget.js';
 import { NO_STRESS, type DebStress } from '../systems/reserve.js';
+import { settlingShare, type SettlingTank } from '../systems/decomposition.js';
 import { getPlantPower } from '../systems/plant-power.js';
 import { floorShade } from '../plants/canopy.js';
 import {
@@ -151,6 +154,19 @@ export function landSpores(bloom: AlgaeState | null, spores: FloraState): AlgaeS
     },
     condition: budget.structure > 0 ? condition : 100,
   };
+}
+
+/**
+ * The rate, per hour, a bloom settles out of its habitat into the bed: its
+ * sinking speed over the height it falls through, at the share of still-water
+ * settling the tank's flow leaves.
+ */
+export function bloomSettlingRate(
+  traits: AlgaeTraits,
+  tank: SettlingTank & Pick<SimulationState, 'tank'>,
+  config: DecompositionConfig
+): number {
+  return (traits.sinkingSpeed / HOURS_PER_DAY / calculateTankHeight(tank.tank.capacity)) * settlingShare(tank, config);
 }
 
 /** Each kind's coverage at a place: its whole coverage times the share of its habitat that lies there. */

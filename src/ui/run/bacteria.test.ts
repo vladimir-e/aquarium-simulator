@@ -312,14 +312,13 @@ describe('bacteriaReadout', () => {
 });
 
 describe('projectNitritePeak', () => {
-  it('finds the peak the engine reaches on a fishless, unlit soil tank, where only spores feed beside the chain: a little sooner and higher, by what they draw', () => {
+  it('finds the peak the engine reaches on a fishless, unlit soil tank, where only spores feed beside the chain: within hours of it and a little higher, by what they draw', () => {
     const state = soilTank({ lit: false });
     const projection = projectPeak(state)!;
     const engine = enginePeak(state);
 
     expect(projection.feeders).toEqual([]);
-    expect(projection.hours).toBeLessThanOrEqual(engine.hours);
-    expect((engine.hours - projection.hours) / engine.hours).toBeLessThan(0.02);
+    expect(Math.abs(engine.hours - projection.hours) / engine.hours).toBeLessThan(0.02);
     expect(projection.ppm).toBeGreaterThan(engine.ppm);
     expect((projection.ppm - engine.ppm) / engine.ppm).toBeLessThan(0.06);
     expect(bacteriaSummary(readBiofilter(state), projection)).toContain(

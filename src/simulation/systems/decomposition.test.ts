@@ -17,6 +17,7 @@ import {
   rotPace,
   rotRates,
   settlingRate,
+  settlingShare,
 } from './decomposition.js';
 import { nitrogenCycleSystem } from './nitrogen-cycle.js';
 import { tierOxygen } from './index.js';
@@ -103,6 +104,17 @@ describe('settlingRate', () => {
         })
       )
     ).toBe(0);
+  });
+});
+
+describe('settlingShare', () => {
+  it('is the whole of still-water settling in still water, and what the rate is of its tunable in any flow', () => {
+    expect(settlingShare(graveled())).toBe(1);
+    const stirred = graveled((draft) => {
+      draft.resources.flow = 250;
+    });
+    expect(settlingShare(stirred)).toBeLessThan(1);
+    expect(settlingRate(stirred)).toBeCloseTo(config.settlingRate * settlingShare(stirred), 12);
   });
 });
 

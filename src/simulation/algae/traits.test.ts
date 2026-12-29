@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ALGAE_KINDS, bloomCoverage } from './index.js';
+import { ALGAE, ALGAE_KINDS, bloomCoverage } from './index.js';
 import { bloomParams } from '../flora/params.js';
 import { applyAction } from '../actions/index.js';
 import { BLOOM_VISIBLE_LINE } from '../alerts/bloom.js';
@@ -32,6 +32,18 @@ describe.each(ALGAE_KINDS)('%s on its energy budget', (kind) => {
     expect(dark.state.logs.filter((log) => log.event === 'algae-died')).toHaveLength(1);
     expect(bloomCoverage(dark.state, kind)).toBeLessThan(BLOOM_VISIBLE_LINE);
     expect(bloomCoverage(runFlora(dark.state, 30 * HOURS_PER_DAY, litDay(60)).state, kind)).toBeGreaterThan(BLOOM_VISIBLE_LINE);
+  });
+});
+
+describe('a full habitat', () => {
+  // cm² of light a gram of cells takes: 0.02 m² per mg of chlorophyll at about 1 % of the organic matter, give or take.
+  const CROSS_SECTION = [1500, 4000];
+  const perGram = { greenWater: config.optics.algaeAttenuationPerCm * 1000, film: config.optics.algaeCoatOpticalDepth };
+
+  it.each(ALGAE_KINDS)('holds the grams of %s its optics read: one mass for its light, its gases and its nutrients', (kind) => {
+    const crossSection = perGram[kind] / ALGAE[kind].tissueDensity;
+    expect(crossSection).toBeGreaterThan(CROSS_SECTION[0]);
+    expect(crossSection).toBeLessThan(CROSS_SECTION[1]);
   });
 });
 

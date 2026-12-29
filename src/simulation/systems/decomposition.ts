@@ -19,7 +19,7 @@ import { getPpm } from '../resources/helpers.js';
 import { ammoniaIn, mintAmmonia } from './nitrogen-cycle.js';
 
 type DecomposingTank = Pick<SimulationState, 'resources' | 'equipment'>;
-type SettlingTank = { resources: Pick<Resources, 'water' | 'flow'>; equipment: { substrate: Pick<Substrate, 'type'> } };
+export type SettlingTank = { resources: Pick<Resources, 'water' | 'flow'>; equipment: { substrate: Pick<Substrate, 'type'> } };
 
 /** How fast rot runs at this temperature, against the reference its rates are quoted at. */
 export function rotPace(temperature: number, config: DecompositionConfig = decompositionDefaults): number {
@@ -38,14 +38,20 @@ export function rotRates(
 }
 
 /**
- * The rate, per hour, what hangs in the water settles into the bed. Flow keeps
- * particles in suspension, so it halves at `settlingHalfTurnover` tank
- * turnovers an hour. Nothing settles without a bed, or without water.
+ * The share of its still-water settling a tank leaves whatever hangs in its
+ * water. Flow keeps particles in suspension, so it halves at
+ * `settlingHalfTurnover` tank turnovers an hour. Nothing settles without a
+ * bed, or without water.
  */
-export function settlingRate(tank: SettlingTank, config: DecompositionConfig = decompositionDefaults): number {
+export function settlingShare(tank: SettlingTank, config: DecompositionConfig = decompositionDefaults): number {
   const { water, flow } = tank.resources;
   if (tank.equipment.substrate.type === 'none' || water <= 0) return 0;
-  return config.settlingRate / (1 + flow / water / config.settlingHalfTurnover);
+  return 1 / (1 + flow / water / config.settlingHalfTurnover);
+}
+
+/** The rate, per hour, food and standing waste settle into the bed. */
+export function settlingRate(tank: SettlingTank, config: DecompositionConfig = decompositionDefaults): number {
+  return config.settlingRate * settlingShare(tank, config);
 }
 
 /** The shares of a pool the hour takes along each path — the aerobic rot, the anaerobic rot and settling — drawing on it together, each first order. */

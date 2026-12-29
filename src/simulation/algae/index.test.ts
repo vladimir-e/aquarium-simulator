@@ -7,6 +7,7 @@ import {
   bloomFixer,
   bloomLight,
   bloomRateUnits,
+  bloomSettlingRate,
   bloomTissue,
   EMPTY_BLOOM,
   landSpores,
@@ -27,7 +28,11 @@ import { PLANT_SPECIES_DATA, plantTraits, type PlantSpecies } from '../plants/sp
 import { getPlantPower } from '../systems/plant-power.js';
 import { NO_STRESS } from '../systems/reserve.js';
 import { plantRecord } from '../tests/plant.js';
-import type { Plant } from '../state.js';
+import { createSimulation, type Plant, type SimulationState } from '../state.js';
+import { produce } from 'immer';
+import { HOURS_PER_DAY } from '../core/clock.js';
+import { calculateTankHeight } from '../core/geometry.js';
+import { settlingShare } from '../systems/decomposition.js';
 
 const config = DEFAULT_CONFIG;
 
@@ -183,6 +188,36 @@ describe.each(ALGAE_KINDS)('%s', (kind) => {
       expect(landSpores(standing(0, 30), spores)).toEqual({ budget: spores, condition: 100 });
       expect(landSpores(null, EMPTY_BLOOM.budget)).toEqual(EMPTY_BLOOM);
     });
+  });
+});
+
+describe('bloomSettlingRate', () => {
+  const graveled = (tankCapacity: number, flow = 0): SimulationState =>
+    produce(createSimulation({ tankCapacity, substrate: { type: 'gravel' } }), (draft) => {
+      draft.resources.flow = flow;
+    });
+  const rate = (tank: SimulationState, kind: keyof typeof ALGAE = 'greenWater', sinkingSpeed = ALGAE[kind].sinkingSpeed): number =>
+    bloomSettlingRate({ ...ALGAE[kind], sinkingSpeed }, tank, config.decomposition);
+
+  it('is its sinking speed over the tank’s height in still water', () => {
+    const tank = graveled(100);
+    expect(rate(tank) * HOURS_PER_DAY * calculateTankHeight(100)).toBeCloseTo(ALGAE.greenWater.sinkingSpeed, 12);
+    expect(rate(tank, 'greenWater', 2 * ALGAE.greenWater.sinkingSpeed)).toBeCloseTo(2 * rate(tank), 12);
+  });
+
+  it('clears a shallow tank faster than a deep one, by their heights', () => {
+    expect(rate(graveled(20)) / rate(graveled(160))).toBeCloseTo(calculateTankHeight(160) / calculateTankHeight(20), 12);
+  });
+
+  it('is held in suspension by flow as food and waste are', () => {
+    const stirred = graveled(100, 100 * config.decomposition.settlingHalfTurnover);
+    expect(rate(stirred)).toBeCloseTo(rate(graveled(100)) / 2, 12);
+    expect(rate(stirred) / rate(graveled(100))).toBeCloseTo(settlingShare(stirred, config.decomposition), 12);
+  });
+
+  it('is nothing over a bare bottom, and nothing for a kind that holds on to its surface', () => {
+    expect(rate(createSimulation({ tankCapacity: 100 }))).toBe(0);
+    expect(rate(graveled(100), 'film')).toBe(0);
   });
 });
 
