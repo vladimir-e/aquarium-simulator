@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, it, expect } from 'vitest';
 import { ofFood } from '../../simulation/tests/organics.js';
+import { withPh } from '../../simulation/tests/resources.js';
 import { bloomAt } from '../../simulation/tests/blooms.js';
 import { bloomParams } from '../../simulation/flora/params.js';
 import { produce } from 'immer';
@@ -29,7 +30,7 @@ import {
   type SimulationState,
 } from '../../simulation/index.js';
 import { getMassFromPpm, getPpm } from '../../simulation/resources/index.js';
-import { aobCapacity, aobTotalAmmoniaHalfSaturation } from '../../simulation/systems/index.js';
+import { aobCapacity } from '../../simulation/systems/index.js';
 import { monodFactor } from '../../simulation/core/kinetics.js';
 import type { SubstrateType } from '../../simulation/equipment/substrate.js';
 import type { HardscapeType } from '../../simulation/equipment/hardscape.js';
@@ -100,7 +101,7 @@ function stocked(): SimulationState {
   return applyAction(state, { type: 'feed', amount: 0.5 }).state;
 }
 
-const TRACE_PPM = 0.1;
+const TRACE_FREE_AMMONIA_PPM = 0.003;
 
 /**
  * A stocked tank read at zero toxins, its AOB sized so that what they clear
@@ -113,7 +114,7 @@ function aobClearingAtTrace(share: number): SimulationState {
   const r = base.resources;
   const perUnit =
     getPpm(aobCapacity(1, r.temperature, r.oxygen), r.water) *
-    monodFactor(TRACE_PPM, aobTotalAmmoniaHalfSaturation(readHourAhead(base, config).ph, r.temperature));
+    monodFactor(TRACE_FREE_AMMONIA_PPM, nitrogenCycleDefaults.aobAmmoniaHalfSaturation);
   return produce(base, (draft) => {
     draft.resources.aob = (share * arriving) / perUnit;
   });
@@ -203,6 +204,18 @@ describe('bacteriaReadout', () => {
     expect(readBiofilter(peak).cycled).toBe(false);
   });
 
+  it('judges ammonia on its free share, so acid water is cycled on a total that alkaline water is not', () => {
+    const at = (ph: number): BacteriaReadout => {
+      const rested = colonised(tank(), { aob: 0.5, nob: 0.5, ammonia: 0.44 });
+      return readBiofilter({ ...rested, resources: withPh(rested.resources, { ph }) });
+    };
+
+    expect(at(6.5).atTrace).toBe(true);
+    expect(at(6.5).cycled).toBe(true);
+    expect(at(8).atTrace).toBe(false);
+    expect(at(8).cycled).toBe(false);
+  });
+
   it('withholds it from colonies too small to hold a feeding, and says so', () => {
     const faded = colonised(tank(), { aob: 1e-9, nob: 1e-9 });
     const readout = readBiofilter(faded);
@@ -210,7 +223,7 @@ describe('bacteriaReadout', () => {
     expect(readout.atTrace).toBe(true);
     expect(readout.cycled).toBe(false);
     expect(bacteriaSummary(readout, null)).toBe(
-      `Both toxins read zero, on colonies too small to hold a feeding — ${Math.round(readout.colonisation)}\u00a0% of the biofilm this tank offers.`
+      `Both toxins are at trace, on colonies too small to hold a feeding — ${Math.round(readout.colonisation)}\u00a0% of the biofilm this tank offers.`
     );
   });
 
@@ -230,7 +243,7 @@ describe('bacteriaReadout', () => {
 
   it('reads the colony’s load net of what the flora take, down to none where they take it all', () => {
     const state = produce(aobClearingAtTrace(0.5), (draft) => {
-      draft.resources.ammonia = getMassFromPpm(TRACE_PPM / 2, draft.resources.water);
+      draft.resources.ammonia = getMassFromPpm(0.05, draft.resources.water);
     });
     const ahead = readHourAhead(state, config);
     const { rates } = bacteriaReadout(state, config, ahead);

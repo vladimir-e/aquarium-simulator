@@ -74,7 +74,7 @@ describe('rescapeTank', () => {
 describe('rescueTank', () => {
   it('changes the water at the hardness it is given and leaves the tap as it was', () => {
     const before = stocked.resources;
-    const after = rescueTank(stocked, { day: 1, share: 0.5, tapKh: 20 }, DEFAULT_CONFIG);
+    const { state: after } = rescueTank(stocked, { day: 1, share: 0.5, tapKh: 20 }, DEFAULT_CONFIG);
 
     expect(after.resources.nitrate).toBeCloseTo(before.nitrate / 2, 10);
     expect(getDkh(after.resources.kh, after.resources.water)).toBeCloseTo(
@@ -82,6 +82,13 @@ describe('rescueTank', () => {
       10
     );
     expect(after.environment).toBe(stocked.environment);
+  });
+
+  it('hands back the tank untouched, with the reason, when the engine refuses', () => {
+    const refused = rescueTank(stocked, { day: 1, share: 0, tapKh: 20 }, DEFAULT_CONFIG);
+
+    expect(refused.state).toBe(stocked);
+    expect(refused.message).toMatch(/water change/);
   });
 });
 

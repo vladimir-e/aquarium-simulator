@@ -120,6 +120,7 @@ export type { ResourceDefinition, ResourceKey } from './resources/index.js';
 export {
   getMassFromPpm,
   getDkh,
+  kitDkh,
   getKhMass,
   getDgh,
   getGhMass,

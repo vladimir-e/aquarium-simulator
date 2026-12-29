@@ -10,7 +10,7 @@ export type { OrganicResourceKey, ResourceDefinition, ResourceKey, ScalarResourc
 export { isOrganicPool, mapPools, ORGANIC_POOLS } from './types.js';
 
 // Mass-stored solute helpers (mass <-> ppm, mass <-> dKH / dGH)
-export { getPpm, getMassFromPpm, getDkh, getKhMass, getDgh, getGhMass } from './helpers.js';
+export { getPpm, getMassFromPpm, getDkh, kitDkh, getKhMass, getDgh, getGhMass } from './helpers.js';
 
 // Individual resource exports
 export { TemperatureResource } from './temperature.js';

@@ -167,10 +167,11 @@ function tweakApply(flag: string, value: string | undefined): Tweak['apply'] {
     }
     case 'rescue': {
       const [day, amount, tapKh, ...extra] = (value ?? '').split(':');
-      if (tapKh === undefined || amount === '0%' || extra.length > 0) throw new Error('--rescue takes <day>:<share>:<dKH>, e.g. --rescue=300:50%:5.');
+      const changed = share(amount, 'rescue');
+      if (tapKh === undefined || changed <= 0 || extra.length > 0) throw new Error('--rescue takes <day>:<share>:<dKH>, e.g. --rescue=300:50%:5.');
       const rescue = {
         day: count(day, 'rescue day'),
-        share: share(amount, 'rescue'),
+        share: changed,
         tapKh: hardness(tapKh, 'rescue water', 'dKH'),
       };
       return onSetup((setup) => ({ ...setup, rescue }));

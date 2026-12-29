@@ -6,7 +6,6 @@
 
 import {
   aobCapacity,
-  aobTotalAmmoniaHalfSaturation,
   calculateAmmoniaToNitrite,
   calculateColonyFlows,
   calculateEvaporation,
@@ -15,6 +14,7 @@ import {
   calculateSeeding,
   ammoniaIn,
   colonyRates,
+  freeAmmoniaPpm,
   nobCapacity,
 } from '../../simulation/systems/index.js';
 import {
@@ -59,6 +59,14 @@ const PROJECTION_HORIZON = 24 * 180;
 const TRACE_PPM = 0.1;
 
 /**
+ * The same trace as free NH₃, ppm: what `TRACE_PPM` of total ammonia holds at
+ * pH 7.75 and 25 °C. AOB feed on the free form alone, so a colony at rest
+ * leaves more total ammonia standing the more acid its water, on a free share
+ * that hardly moves.
+ */
+const TRACE_FREE_AMMONIA_PPM = 0.003;
+
+/**
  * The least throughput that still counts as a biofilter, ppm/h: one test-kit
  * trace cleared over a day. Below it the colonies are turning over less than
  * the keeper's kit could ever show, which is the state an unfed tank fades into
@@ -75,17 +83,17 @@ const MIN_CLEARANCE_PPM_PER_HOUR = TRACE_PPM / 24;
 /**
  * Whether a colony is big enough to matter at all rather than being a rounding
  * error, and can take what arrives at it each hour while holding its substrate
- * at the trace line.
+ * at `trace`.
  *
  * The second is read off the Monod curve at trace, not off the colony's
  * ceiling: uptake falls with the concentration, so a colony whose ceiling
  * covers its load can still only keep up by letting the toxin climb until the
  * curve pays for it.
  */
-function clearsAtTrace(throughput: number, halfSaturation: number, arriving: number): boolean {
+function clearsAtTrace(throughput: number, trace: number, halfSaturation: number, arriving: number): boolean {
   return (
     throughput >= MIN_CLEARANCE_PPM_PER_HOUR &&
-    throughput * monodFactor(TRACE_PPM, halfSaturation) >= arriving
+    throughput * monodFactor(trace, halfSaturation) >= arriving
   );
 }
 
@@ -150,15 +158,16 @@ export interface BacteriaReadout {
   /** Share of that biofilm both colonies together have taken, 0–100. */
   colonisation: number;
   /**
-   * Both toxins reading trace or under, which is as far as a keeper's kit can
-   * see. Half the cycle test, carried separately because the surfaces that
+   * Both toxins at trace or under: nitrite by a keeper's kit, ammonia by the
+   * free NH₃ in it, which is what harms fish and what AOB feed on. Acid water
+   * can hold total ammonia a kit still shows. Half the cycle test, carried separately because the surfaces that
    * explain the word have to know which half failed: uncycled while this holds
    * is the colonies clearing less than the tank asks of them.
    */
   atTrace: boolean;
   /**
-   * The keeper's own test: both toxins at trace, and colonies big enough to
-   * keep them there. A single tick cannot see the one thing a run can — that
+   * The keeper's own test, with ammonia judged on free NH₃: both toxins at
+   * trace, and colonies big enough to keep them there. A single tick cannot see the one thing a run can — that
    * a nitrite peak was passed rather than never reached.
    *
    * Nitrite standing at trace is what keeps this off a tank at its nitrite
@@ -256,7 +265,7 @@ export function bacteriaReadout(
     nitriteToNitrate: getPpm(nitriteConsumed, water),
     netNitrite: getPpm(nitriteProduced - nitriteConsumed, water),
   };
-  const atTrace = getPpm(r.ammonia, water) < TRACE_PPM && getPpm(r.nitrite, water) < TRACE_PPM;
+  const atTrace = freeAmmoniaPpm(r) < TRACE_FREE_AMMONIA_PPM && getPpm(r.nitrite, water) < TRACE_PPM;
   const colonyLoad =
     rates.wasteToAmmonia +
     rates.gillsToAmmonia +
@@ -271,8 +280,8 @@ export function bacteriaReadout(
     atTrace,
     cycled:
       atTrace &&
-      clearsAtTrace(aobThroughput, aobTotalAmmoniaHalfSaturation(ahead.ph, r.temperature, nc), colonyLoad) &&
-      clearsAtTrace(nobThroughput, nc.nobNitriteHalfSaturation, colonyLoad * NH3_TO_NO2_MASS_RATIO),
+      clearsAtTrace(aobThroughput, TRACE_FREE_AMMONIA_PPM, nc.aobAmmoniaHalfSaturation, colonyLoad) &&
+      clearsAtTrace(nobThroughput, TRACE_PPM, nc.nobNitriteHalfSaturation, colonyLoad * NH3_TO_NO2_MASS_RATIO),
     rates,
   };
 }
@@ -457,7 +466,7 @@ export function bacteriaSummary(
   }
 
   if (atTrace && !cycled) {
-    return `Both toxins read zero, on colonies too small to hold a feeding — ${Math.round(readout.colonisation)}\u00a0% of the biofilm this tank offers.`;
+    return `Both toxins are at trace, on colonies too small to hold a feeding — ${Math.round(readout.colonisation)}\u00a0% of the biofilm this tank offers.`;
   }
 
   if (rates.netNitrite <= 0) {

@@ -772,11 +772,11 @@ describe('biofilter readings', () => {
     expect(value(read('biofilter', cycled), 'Cycle')).toEqual({
       label: 'Cycle',
       value: 'cycled',
-      note: 'NH₃ and NO₂ at trace, both stages keeping up',
+      note: 'free NH₃ and NO₂ at trace, both stages keeping up',
     });
   });
 
-  it('never says a gauge is reading when both of them are at zero', () => {
+  it('blames the colonies, not the toxins, when both toxins are at trace', () => {
     const starved = createSimulation(
       { tankCapacity: 40 },
       { bacteria: { aob: 1e-9, nob: 1e-9 } }

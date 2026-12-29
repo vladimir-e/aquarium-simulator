@@ -19,7 +19,9 @@ const RESIDUAL_CO2 = 0.1;
 
 export function carbonatePh(co2: number, dkh: number): number {
   const acid = (Math.max(0, co2) + RESIDUAL_CO2) / 3;
-  const protons = (2 * acid) / (dkh + Math.sqrt(dkh * dkh + 4 * NEUTRAL_PROTONS_DKH * acid));
+  // Both forms are the one positive root; each sign of KH takes the one that adds, not cancels.
+  const sum = Math.abs(dkh) + Math.sqrt(dkh * dkh + 4 * NEUTRAL_PROTONS_DKH * acid);
+  const protons = dkh < 0 ? sum / (2 * NEUTRAL_PROTONS_DKH) : (2 * acid) / sum;
   return 7 - Math.log10(protons);
 }
 
@@ -28,9 +30,9 @@ export function getPh(resources: Pick<Resources, 'co2' | 'kh' | 'water'>): numbe
   return carbonatePh(resources.co2, getDkh(resources.kh, resources.water));
 }
 
-/** The same relation read the other way: the dKH that holds `ph` at this CO₂, zero where no KH is low enough. */
+/** The same relation read the other way: the dKH that holds `ph` at this CO₂, negative where that takes free acid. */
 export function carbonateKh(co2: number, ph: number): number {
   const acid = (Math.max(0, co2) + RESIDUAL_CO2) / 3;
   const protons = Math.pow(10, 7 - ph);
-  return Math.max(0, acid / protons - NEUTRAL_PROTONS_DKH * protons);
+  return acid / protons - NEUTRAL_PROTONS_DKH * protons;
 }

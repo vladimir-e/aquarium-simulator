@@ -9,7 +9,7 @@ import type { SimulationState } from '../../simulation/index.js';
 import { ammoniaAlertLine, waterLevelAlertLine } from '../../simulation/alerts/index.js';
 import type { TunableConfig } from '../../simulation/config/index.js';
 import { NITRITE_EDGE } from '../../simulation/livestock/tolerance.js';
-import { getDgh, getDkh, getPpm } from '../../simulation/resources/index.js';
+import { getDgh, getPpm, kitDkh } from '../../simulation/resources/index.js';
 import { getPh } from '../../simulation/core/carbonate.js';
 import { getTemperatureUnit, toDisplayTemperature, type UnitSystem } from '../utils/units.js';
 import type { NutrientReading } from './flora.js';
@@ -85,7 +85,7 @@ export function waterValues(state: SimulationState): Record<WaterKey, number> {
   return {
     temperature: r.temperature,
     ph: getPh(r),
-    kh: Math.max(0, getDkh(r.kh, r.water)),
+    kh: kitDkh(r.kh, r.water),
     gh: getDgh(r.gh, r.water),
     water: capacity > 0 ? (r.water / capacity) * 100 : 0,
     ammonia: getPpm(r.ammonia, r.water),

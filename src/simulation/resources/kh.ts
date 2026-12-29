@@ -7,7 +7,7 @@
  */
 
 import type { ResourceDefinition } from './types.js';
-import { getDkh } from './helpers.js';
+import { kitDkh } from './helpers.js';
 
 export const KhResource: ResourceDefinition<'kh'> = {
   key: 'kh',
@@ -16,5 +16,5 @@ export const KhResource: ResourceDefinition<'kh'> = {
   defaultValue: 0,
   precision: 0,
   format: (massInMg: number, waterLiters?: number) =>
-    `${Math.max(0, getDkh(massInMg, waterLiters ?? 0)).toFixed(1)} dKH`,
+    `${kitDkh(massInMg, waterLiters ?? 0).toFixed(1)} dKH`,
 };

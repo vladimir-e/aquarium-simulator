@@ -38,17 +38,27 @@ describe('carbonatePh', () => {
     expect(carbonatePh(4, -1) - carbonatePh(4, -10)).toBeCloseTo(1, 2);
     expect(carbonatePh(4, -10)).toBeCloseTo(carbonatePh(30, -10), 2);
   });
+
+  it('stays finite and keeps falling however much acid the water holds', () => {
+    let last = carbonatePh(4, 0);
+    for (let dkh = -1e-4; dkh >= -1e8; dkh *= 10) {
+      const ph = carbonatePh(4, dkh);
+      expect(Number.isFinite(ph)).toBe(true);
+      expect(ph).toBeLessThan(last);
+      last = ph;
+    }
+  });
 });
 
 describe('carbonateKh', () => {
-  it('is the inverse of carbonatePh wherever the pH is reachable', () => {
-    for (const [co2, ph] of [[4, 7.5], [25, 6.5], [10, 7]]) {
+  it('is the inverse of carbonatePh, free acid included', () => {
+    for (const [co2, ph] of [[4, 7.5], [25, 6.5], [10, 7], [4, 4.5], [4, 3]]) {
       expect(carbonatePh(co2, carbonateKh(co2, ph))).toBeCloseTo(ph, 10);
     }
   });
 
-  it('answers zero for a pH no KH is low enough to reach', () => {
-    expect(carbonateKh(4, 4)).toBe(0);
+  it('goes negative for a pH only free acid reaches', () => {
+    expect(carbonateKh(4, 4)).toBeLessThan(0);
   });
 });
 

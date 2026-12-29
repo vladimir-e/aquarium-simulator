@@ -6,6 +6,7 @@ import {
   resetHardscape,
   totalFishMass,
   type Action,
+  type ActionResult,
   type SimulationState,
 } from '../../simulation/index.js';
 import type { TunableConfig } from '../../simulation/config/index.js';
@@ -58,10 +59,11 @@ export interface RescueChange {
 }
 
 /** A keeper rescuing a neglected tank: one water change with water of another hardness than the tap's. */
-export function rescueTank(state: SimulationState, { share, tapKh }: RescueChange, config: TunableConfig): SimulationState {
+export function rescueTank(state: SimulationState, { share, tapKh }: RescueChange, config: TunableConfig): ActionResult {
   const { environment } = state;
   const carried = { ...state, environment: { ...environment, tapKh } };
-  return { ...applyAction(carried, { type: 'waterChange', amount: share }, config).state, environment };
+  const { state: changed, message } = applyAction(carried, { type: 'waterChange', amount: share }, config);
+  return { state: changed === carried ? state : { ...changed, environment }, message };
 }
 
 /** A heater that has failed: its water drifts to the room from here. */

@@ -77,7 +77,9 @@ export function keepTank(setup: Setup, { config, untilTick, observe, onRefusal }
       state = failHeater(state);
     }
     if (setup.rescue !== undefined && isKeeperHourOf(setup.rescue.day, state.tick)) {
-      state = rescueTank(state, setup.rescue, config);
+      const result = rescueTank(state, setup.rescue, config);
+      if (result.state === state) onRefusal?.('waterChange', result.message);
+      state = result.state;
     }
     for (const due of dueActions(setup.schedule, state)) {
       const action = due.type === 'waterChange' ? { ...due, vacuum: setup.vacuum ?? VACUUM_SHARE } : due;

@@ -9,6 +9,7 @@ import {
   getDgh,
   getDkh,
   getPh,
+  kitDkh,
   unitParams,
   wellFed,
   type AlgaeKind,
@@ -114,7 +115,7 @@ export function renderObserve(session: Session): string {
     `Tank: ${state.tank.capacity}L @ ${round(r.temperature, 1)}°C · pH ${round(
       getPh(r),
       2
-    )} · KH ${round(getDkh(r.kh, r.water), 1)} dKH · GH ${round(getDgh(r.gh, r.water), 1)} dGH · water ${round(r.water, 1)}L (${waterPct}%)`,
+    )} · KH ${round(kitDkh(r.kh, r.water), 1)} dKH · GH ${round(getDgh(r.gh, r.water), 1)} dGH · water ${round(r.water, 1)}L (${waterPct}%)`,
     '',
     '**Nitrogen**',
     `- NH3: ${round(nh3, 3)} ppm${marker(classifyAmmonia(nh3, ammoniaAlertLine(r)))}`,

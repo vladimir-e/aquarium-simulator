@@ -205,7 +205,7 @@ describe('the rescue change', () => {
 
   it('refuses a missing or malformed part', () => {
     expect(() => parseTweak('rescue', undefined)).toThrow(/rescue/);
-    for (const raw of ['300', '300:50%', '300:50:5', '2.5:50%:5', '300:0%:5', '300:50%:5:1']) {
+    for (const raw of ['300', '300:50%', '300:50:5', '2.5:50%:5', '300:0%:5', '300:0.0%:5', '300:50%:5:1']) {
       expect(() => parseTweak('rescue', raw), raw).toThrow(/rescue/);
     }
   });
