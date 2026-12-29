@@ -250,8 +250,8 @@ export function stepFlora(state: FloraState, p: FloraParams, hour: FloraBudgetHo
 
 /**
  * mg of each nutrient the stores ask of saturating water this hour: what each
- * lacks of full, closing first order at its fill rate × its supply pace. The pools deliver it
- * at their own Michaelis–Menten share.
+ * lacks of full, closing first order at its fill rate × its supply pace. The
+ * pools deliver it at their own Michaelis–Menten share.
  */
 export function storeRequest(state: FloraState, p: FloraParams, supply: number): NutrientVector {
   const gap = storeGap(state, p);

@@ -171,6 +171,19 @@ describe('the room and its heater', () => {
   });
 });
 
+describe('the heater failing', () => {
+  const nano = findSetup('nano');
+
+  it('takes the day it fails on, the heater’s target kept', () => {
+    expect(tweaked(nano, '--heater-off=30')).toMatchObject({ heaterFailsOn: 30, heaterF: nano.heaterF });
+  });
+
+  it('refuses a bare flag or a day that is not a whole positive number', () => {
+    expect(() => parseTweak('heater-off', undefined)).toThrow(/day/);
+    expect(() => parseTweak('heater-off', '2.5')).toThrow(/heater-off day/);
+  });
+});
+
 describe('the rescape', () => {
   const nano = findSetup('nano');
 

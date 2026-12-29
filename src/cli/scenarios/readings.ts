@@ -4,6 +4,8 @@ import { floorCover, floorLight, floorShade, sizeOf } from '../../simulation/pla
 import { freeAmmoniaPpm } from '../../simulation/systems/nitrogen-cycle.js';
 import { FREE_AMMONIA_EDGE, NITRITE_EDGE } from '../../simulation/livestock/tolerance.js';
 import { HIGH_CO2_THRESHOLD } from '../../simulation/alerts/high-co2.js';
+import { fishMass, fishParams } from '../../simulation/systems/fish-body.js';
+import { wellFed } from '../../simulation/systems/reserve.js';
 import { BLOOM_COVERAGE_LINE } from '../../simulation/alerts/bloom.js';
 import { getDgh, getDkh, getPpm } from '../../simulation/resources/helpers.js';
 import { getPh } from '../../simulation/core/carbonate.js';
@@ -26,7 +28,8 @@ export interface Reading<Id extends string = string> {
   unit: string;
   digits: number;
   read: (state: SimulationState, config: TunableConfig) => number | null;
-  band: Band;
+  /** Left out where no size is right or wrong: the value prints ungraded. */
+  band?: Band;
   /** Unbanded on an uncycled start until the cycle has had its month. */
   cycle?: boolean;
   /** Banded as a share of the tank's starting value. */
@@ -86,6 +89,20 @@ const DEFINITIONS = [
       why: `a cycled tank tests 0; the engine alerts past ${NITRITE_EDGE} ppm, and fish are harmed a little further out`,
     },
     cycle: true,
+  },
+  {
+    id: 'aob',
+    label: 'AOB',
+    unit: 'units',
+    digits: 0,
+    read: (s): number => s.resources.aob,
+  },
+  {
+    id: 'nob',
+    label: 'NOB',
+    unit: 'units',
+    digits: 0,
+    read: (s): number => s.resources.nob,
   },
   {
     id: 'no3',
@@ -246,6 +263,21 @@ const DEFINITIONS = [
     read: (s): number | null => mean(s.fish.map((f) => f.health)),
     band: { green: [70, 100], amber: [40, 100], why: 'fish in a maintained tank look healthy' },
   },
+  {
+    id: 'fish_mass',
+    label: 'fish mass mean',
+    unit: 'g',
+    digits: 2,
+    read: (s): number | null => mean(s.fish.map(fishMass)),
+  },
+  {
+    id: 'fish_reserve',
+    label: 'fish reserve',
+    unit: '%',
+    digits: 0,
+    read: (s): number | null => mean(s.fish.map((f) => 100 * wellFed(f.budget, fishParams(f)))),
+    band: { green: [40, 100], amber: [15, 100], why: 'a fed fish carries reserve; it drains weeks before health shows a fish going short' },
+  },
   ...ALGAE_KINDS.map(
     (kind): Reading<SnakeCase<AlgaeKind>> => ({
       id: snakeCase(kind),
@@ -290,6 +322,7 @@ export function gradeReading(
   if (value === null) return null;
   if (reading.cycle && !cycled && day < UNCYCLED_GRACE_DAYS) return null;
   const band = overrides?.[reading.id] ?? reading.band;
+  if (band === undefined) return null;
   if (!reading.ofStart) return classify(value, band);
   return start === null || start <= 0 ? null : classify(value / start, band);
 }

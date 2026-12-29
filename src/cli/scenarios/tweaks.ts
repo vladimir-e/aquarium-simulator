@@ -30,6 +30,7 @@ export const TWEAK_FLAGS = [
   'set',
   'uncycled',
   'rescape',
+  'heater-off',
   'vac',
   ...SCHEDULE_FLAG_NAMES,
 ];
@@ -161,6 +162,14 @@ function tweakApply(flag: string, value: string | undefined): Tweak['apply'] {
           warn(`--rescape: ${setup.name} has no hardscape or plants to rescape.`);
         }
         return { ...setup, rescapeOn };
+      });
+    }
+    case 'heater-off': {
+      if (value === undefined) throw new Error('--heater-off takes the day the heater fails, e.g. --heater-off=30.');
+      const heaterFailsOn = count(value, 'heater-off day');
+      return onSetup((setup) => {
+        if (setup.heaterF === null) warn(`--heater-off: ${setup.name} has no heater to fail.`);
+        return { ...setup, heaterFailsOn };
       });
     }
     case 'vac': {

@@ -67,7 +67,7 @@ export function dailyLightEdge(traits: FloraTraits): number {
 const FLORA_ARRHENIUS_TEMP = 6160;
 
 /** Its thermal performance curve, on its tolerable band. */
-export const floraThermal = ({ tolerableTemp }: Pick<FloraTraits, 'tolerableTemp'>): ThermalParams =>
+const floraThermal = ({ tolerableTemp }: Pick<FloraTraits, 'tolerableTemp'>): ThermalParams =>
   bandThermal(FLORA_ARRHENIUS_TEMP, tolerableTemp);
 
 /** The pace a flora's budget runs at this hour. */

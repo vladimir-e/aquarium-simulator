@@ -17,13 +17,19 @@ describe('band classification', () => {
   });
 
   it('reads a two-sided band from below as well', () => {
-    const temp = reading('temp').band;
+    const temp = reading('temp').band!;
     expect(classify(72, temp)).toBe('A');
     expect(classify(60, temp)).toBe('R');
   });
 
   it('leaves a missing value unbanded', () => {
     expect(gradeReading(reading('fish_health'), null, { day: 7, cycled: true, start: null })).toBeNull();
+  });
+
+  it('leaves a reading with no band ungraded, unless its setup bands it', () => {
+    const context = { day: 7, cycled: true, start: 100 };
+    expect(gradeReading(reading('aob'), 5, context)).toBeNull();
+    expect(gradeReading(reading('aob'), 5, { ...context, overrides: { aob: band } })).toBe('G');
   });
 
   it('holds cycle readings of an uncycled start until its grace month is out', () => {

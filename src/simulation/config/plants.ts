@@ -42,7 +42,7 @@ export interface PlantsConfig {
   // Gas exchange
   /**
    * mg of CO2 carried by one rate unit — an hour of 500 cm² of leaf at growth
-   * rate 1 under saturating light and carbon. Photosynthesis fixes it into
+   * rate 1 under saturating light and carbon at 25 °C. Photosynthesis fixes it into
    * photosynthate and burning that releases it: one reaction run both ways, so
    * one yield. The oxygen partner is not a second knob — it derives at
    * `CO2_TO_O2_MASS_RATIO`.
@@ -57,7 +57,7 @@ export interface PlantsConfig {
   growthEfficiency: number;
   /** [E_m]: grams of reserve a gram of structure holds when full. */
   reserveCapacity: number;
-  /** Days an empty store takes to fill at saturating concentration, at its opening rate. */
+  /** Days an empty store takes to fill at saturating concentration, at its opening rate and 20 °C. */
   storeFillDays: number;
   /** Share of its condition deficit a flora repairs an hour, at the reference temperature. */
   healingRate: number;
@@ -110,8 +110,7 @@ export interface PlantsConfig {
 }
 
 export const plantsDefaults: PlantsConfig = {
-  // Tanks and cultures are read at 25 °C, where every flora rate here runs 1.42×
-  // its 20 °C figure: a rate unit fixes `co2PerRateUnit` an hour there.
+  // Quoted at 20 °C from 25 °C readings, 1.42× higher on the Arrhenius rise.
   basePhotosynthesisRate: 0.7,
   // Submerged plants that take only free CO2 half-saturate at roughly 2–9
   // mg/L. A low-need epiphyte runs at 73 % of its rate on the 4 mg/L an
@@ -143,7 +142,8 @@ export const plantsDefaults: PlantsConfig = {
   // swords, four monte carlo patches, two java ferns and an anubias, all full:
   // 13.4 rate units of leaf, 13.3 at their growth rates — which makes 0.5–1
   // mg/L/h of gross oxygen through the photoperiod. A rate unit is an hour of
-  // 500 cm² of leaf at growth rate 1, at full carbon *and* saturating light.
+  // 500 cm² of leaf at growth rate 1, at 25 °C, full carbon *and* saturating
+  // light.
   // Under the planted preset's 90 PAR and 0.5 bps that tank admits 14–32.
   co2PerRateUnit: 30.0,
 

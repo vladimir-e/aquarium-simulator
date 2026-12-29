@@ -55,7 +55,14 @@ export function renderTable(result: ScenarioResult, { color, label }: { color: b
     { text: r.unit },
     ...result.cells[r.id].map((cell) => cellText(cell, r.digits, color)),
   ]);
-  return [`${label} — ${result.setup.about}`, describe(result.setup), '', grid(header, rows, 2)].join('\n');
+  const alive = [...result.alive].map(([species, counts]) => `${species.replaceAll('_', ' ')} ${counts.join('/')}`);
+  return [
+    `${label} — ${result.setup.about}`,
+    describe(result.setup),
+    '',
+    grid(header, rows, 2),
+    ...(alive.length === 0 ? [] : [`alive ${result.days.map((d) => `d${d}`).join('/')}: ${alive.join(' · ')}`]),
+  ].join('\n');
 }
 
 export function renderHourly(trace: TraceRow[], day: number): string {

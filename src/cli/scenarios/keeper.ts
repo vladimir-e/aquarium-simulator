@@ -50,6 +50,12 @@ export function rescapeTank(state: SimulationState, config: TunableConfig): Simu
   return next;
 }
 
+/** A heater that has failed: its water drifts to the room from here. */
+export function failHeater(state: SimulationState): SimulationState {
+  const { equipment } = state;
+  return { ...state, equipment: { ...equipment, heater: { ...equipment.heater, enabled: false } } };
+}
+
 /**
  * A keeper thinning a planting that has outgrown its floor: the youngest
  * plants come out until what is left fits.

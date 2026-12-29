@@ -8,6 +8,7 @@ import {
   VACUUM_SHARE,
   dayOf,
   dueActions,
+  failHeater,
   isKeeperHourOf,
   rescapeTank,
   thinToFloor,
@@ -37,6 +38,8 @@ export interface ScenarioResult {
   setup: Setup;
   days: number[];
   cells: Record<ReadingId, Cell[]>;
+  /** Every species the tank held on a sample day, by how many on each. */
+  alive: Map<string, number[]>;
   trace: TraceRow[];
 }
 
@@ -69,6 +72,9 @@ export function keepTank(setup: Setup, { config, untilTick, observe, onRefusal }
     if (setup.rescapeOn !== undefined && isKeeperHourOf(setup.rescapeOn, state.tick)) {
       state = rescapeTank(state, config);
     }
+    if (setup.heaterFailsOn !== undefined && isKeeperHourOf(setup.heaterFailsOn, state.tick)) {
+      state = failHeater(state);
+    }
     for (const due of dueActions(setup.schedule, state)) {
       const action = due.type === 'waterChange' ? { ...due, vacuum: setup.vacuum ?? VACUUM_SHARE } : due;
       const result = applyAction(state, action, config);
@@ -100,6 +106,7 @@ export function runScenario(setup: Setup, { days, config, traceDay, onRefusal }:
   let start: Readout | undefined;
   const cells = Object.fromEntries(READINGS.map((r) => [r.id, [] as Cell[]])) as Record<ReadingId, Cell[]>;
   const trace: TraceRow[] = [];
+  const alive = new Map<string, number[]>();
 
   const observe = (state: SimulationState): void => {
     start ??= Object.fromEntries(READINGS.map((r) => [r.id, r.read(state, config)])) as Readout;
@@ -116,6 +123,10 @@ export function runScenario(setup: Setup, { days, config, traceDay, onRefusal }:
 
     const day = marks.find((d) => tickOfDay(d) === state.tick);
     if (day === undefined) return;
+    for (const { species } of [...state.fish, ...state.plants]) {
+      if (!alive.has(species)) alive.set(species, marks.map(() => 0));
+      alive.get(species)![marks.indexOf(day)]! += 1;
+    }
     for (const reading of READINGS) {
       const raw = reading.read(state, config);
       const value = raw === null ? null : round(raw, reading.digits);
@@ -131,5 +142,5 @@ export function runScenario(setup: Setup, { days, config, traceDay, onRefusal }:
 
   const untilTick = Math.max(tickOfDay(marks[marks.length - 1]!), (traceDay ?? 0) * 24 - 1);
   keepTank(setup, { config, untilTick, observe, onRefusal });
-  return { setup, days: marks, cells, trace };
+  return { setup, days: marks, cells, alive, trace };
 }

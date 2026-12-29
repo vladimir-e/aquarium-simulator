@@ -339,19 +339,30 @@ describe('processFlora — plants', () => {
 });
 
 describe('processFlora — heat', () => {
-  it('starves a carpet past its band under a full day of light, while a fern on a wider one keeps its condition', () => {
-    const start = produce(
-      floraTank({ plants: (['monte_carlo', 'java_fern'] as const).map((species) => plantRecord({ id: species, species, size: 50 })) }),
-      (draft) => {
-        draft.resources.temperature = 31;
-      }
-    );
-    const { state } = runFlora(start, 21 * HOURS_PER_DAY, litDay(LIT_PAR), {
+  const at = (temperature: number, plants: Plant[]): SimulationState =>
+    produce(floraTank({ plants, ...LIT }), (draft) => {
+      draft.resources.temperature = temperature;
+    });
+
+  it('starves a carpet past its band under a full day of light, and leaves a fern on a wider one better off', () => {
+    const start = at(31, (['monte_carlo', 'java_fern'] as const).map((species) => plantRecord({ id: species, species, size: 50 })));
+    const { state, hours } = runFlora(start, 21 * HOURS_PER_DAY, litDay(LIT_PAR), {
       keep: (next) => produce(next, (draft) => { draft.algae = start.algae; }),
     });
     const condition = (species: PlantSpecies): number => state.plants.find((p) => p.species === species)?.condition ?? 0;
-    expect(condition('monte_carlo')).toBeLessThan(50);
-    expect(condition('java_fern')).toBe(100);
+    expect(hours.some((hour) => hour.fluxes[0].shortfall > 0)).toBe(true);
+    expect(condition('monte_carlo')).toBeLessThan(condition('java_fern'));
+  });
+
+  it('takes up less and heals less past the hot edge than at it, and owes more', () => {
+    const edge = PLANT_SPECIES_DATA.java_fern.tolerableTemp[1];
+    const fern = withStores(plantRecord({ id: 'p', species: 'java_fern', size: 50, condition: 50 }), 0.2);
+    const sick = withBudget(fern, { reserve: fern.budget.reserve / 2 });
+    const [warm, hot] = [edge, edge + 5].map((temperature) => processFlora(at(temperature, [sick]), config));
+    expect(hot.waterUptake.nitrate).toBeLessThan(warm.waterUptake.nitrate);
+    expect(hot.fluxes[0].burned.healing).toBeLessThan(warm.fluxes[0].burned.healing);
+    expect(hot.fluxes[0].burned.healing).toBeGreaterThan(0);
+    expect(hot.fluxes[0].owed).toBeGreaterThan(warm.fluxes[0].owed);
   });
 });
 

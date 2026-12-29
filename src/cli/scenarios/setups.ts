@@ -37,6 +37,8 @@ export interface Setup {
   vacuum?: number;
   /** Day the keeper rearranges the scape, once. */
   rescapeOn?: number;
+  /** Day the heater fails, for good. */
+  heaterFailsOn?: number;
   bands?: BandOverrides;
 }
 
@@ -323,6 +325,42 @@ export const SETUPS: Setup[] = [
     schedule: [...maintained, dose(2), trim],
     bands: {
       temp: { green: [62, 76], amber: [56, 80], why: 'unheated: room temperature is the point' },
+    },
+  },
+  {
+    name: 'hot',
+    about: '20 gal planted community in a 90 °F room, no chiller',
+    gallons: 20,
+    substrate: 'sand',
+    hardscape: [],
+    tapKh: 5,
+    tapGh: 7,
+    heaterF: null,
+    roomF: 90,
+    filter: 'hob',
+    light: { par: 70, hours: 8 },
+    co2: 0.7,
+    doser: null,
+    ato: true,
+    plants: [
+      { species: 'monte_carlo', count: 5, size: PLANTING_SIZE },
+      { species: 'java_fern', count: 3, size: PLANTING_SIZE },
+    ],
+    fish: [
+      { species: 'neon_tetra', count: 8, sex: 'female' },
+      { species: 'corydoras', count: 4, sex: 'female' },
+      { species: 'guppy', count: 6, sex: 'male' },
+    ],
+    cycled: true,
+    schedule: [...maintained, dose(4), trim, rootTab(4)],
+    bands: {
+      temp: { green: [86, 94], amber: [82, 98], why: 'a hot room and no chiller: the heat is the point' },
+      fish: { green: [0.2, 1], amber: [0, 1], why: 'weeks at 90 °F take the cool-water fish and leave the hardiest' },
+      fish_health: { green: [40, 100], amber: [0, 100], why: 'cooked fish starve on full rations' },
+      fish_reserve: { green: [15, 100], amber: [0, 100], why: 'upkeep outruns what a cooked fish can eat' },
+      plants: { green: [0.3, Infinity], amber: [0.1, Infinity], why: 'a carpet melts in hot water; a fern hangs on' },
+      plant_size: { green: [0.3, Infinity], amber: [0.1, Infinity], why: 'the same, by tissue' },
+      plant_cond: { green: [30, 100], amber: [0, 100], why: 'a melting carpet drags the mean down until it is gone' },
     },
   },
   breedingPair('guppy-pair', 'guppy', {

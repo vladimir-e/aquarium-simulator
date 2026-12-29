@@ -121,7 +121,7 @@ const CYCLED_NOB_COVERAGE = 0.01;
  *
  * Mulm rots first order on what is left with no substrate term, so this is one
  * curve every bed follows: at 25 °C in aerated water gravel, aqua soil and sand
- * all sit near 0.12 there, and only the grams differ. Rounded down for the
+ * all sit near 0.13 there, and only the grams differ. Rounded down for the
  * reason the colony is rounded up — a scenario that says "cycled" should never
  * be handed a bed still rotting harder than one that waited.
  */
