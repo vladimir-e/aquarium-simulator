@@ -42,7 +42,7 @@ function tierEffects(tank: SimulationState, oxygen: number, airFirst = false): E
 describe('tierOxygen', () => {
   it('leaves the water where the hour’s exchange, less the share of rot’s and both guilds’ draws the air does not give back, meets the stock', () => {
     const tank = fouled(5, 4);
-    const oxygen = tierOxygen(tank, 'passive', config);
+    const oxygen = tierOxygen(tank, 'passive', config, tank.resources);
     const { rate, equilibrium } = gasRelaxation(tank, 'oxygen', config.gasExchange);
     const exchanged = tank.resources.oxygen + hourlyDraw(rate) * (equilibrium - tank.resources.oxygen);
     expect(oxygen).toBeLessThan(exchanged);
@@ -53,7 +53,7 @@ describe('tierOxygen', () => {
     for (const food of [1, 20, 500]) {
       for (const start of [0.05, 1, 8]) {
         const tank = fouled(food, start);
-        const oxygen = tierOxygen(tank, 'passive', config);
+        const oxygen = tierOxygen(tank, 'passive', config, tank.resources);
         const after = applyEffects(tank, tierEffects(tank, oxygen));
         expect(after.resources.oxygen).toBeCloseTo(oxygen, 6);
       }
@@ -68,7 +68,7 @@ describe('tierOxygen', () => {
         draft.resources.food = ofFood(100);
         draft.resources.oxygen = start;
       });
-      const oxygen = tierOxygen(tank, 'passive', config);
+      const oxygen = tierOxygen(tank, 'passive', config, tank.resources);
       expect(oxygen).toBeGreaterThan(0);
       for (const airFirst of [false, true]) {
         const after = applyEffects(tank, tierEffects(tank, oxygen, airFirst));
@@ -89,7 +89,7 @@ describe('tierOxygen', () => {
     }
     const steady = produce(tank, (draft) => void (draft.resources.oxygen = low));
     expect(low).toBeGreaterThan(0);
-    expect(tierOxygen(steady, 'passive', config)).toBeCloseTo(low, 9);
+    expect(tierOxygen(steady, 'passive', config, steady.resources)).toBeCloseTo(low, 9);
   });
 
   it('relaxes still water toward saturation at the air’s rate where nothing else draws', () => {
@@ -100,7 +100,7 @@ describe('tierOxygen', () => {
       draft.resources.oxygen = 5;
     });
     const { rate, equilibrium } = gasRelaxation(still, 'oxygen', config.gasExchange);
-    expect(tierOxygen(still, 'passive', config)).toBeCloseTo(equilibrium + (5 - equilibrium) * Math.exp(-rate), 9);
+    expect(tierOxygen(still, 'passive', config, still.resources)).toBeCloseTo(equilibrium + (5 - equilibrium) * Math.exp(-rate), 9);
   });
 
   it('counts what the hour’s earlier stages moved as arriving through the hour: oxygen just added has had less time to leave', () => {
@@ -109,7 +109,7 @@ describe('tierOxygen', () => {
       draft.resources.waste = NO_ORGANICS;
       draft.resources.oxygen = 14;
     });
-    const standing = tierOxygen(tank, 'passive', config);
+    const standing = tierOxygen(tank, 'passive', config, tank.resources);
     const added = tierOxygen(tank, 'passive', config, { ...tank.resources, oxygen: 10 });
     const drawn = tierOxygen(tank, 'passive', config, { ...tank.resources, oxygen: 16 });
     expect(added).toBeGreaterThan(standing);
@@ -118,7 +118,7 @@ describe('tierOxygen', () => {
 
   it('rots on what it could not get aerobically at the anaerobic share, more of it the harder the pools press on the oxygen', () => {
     const anaerobicPart = (tank: SimulationState): number => {
-      const water = { temperature: tank.resources.temperature, oxygen: tierOxygen(tank, 'passive', config) };
+      const water = { temperature: tank.resources.temperature, oxygen: tierOxygen(tank, 'passive', config, tank.resources) };
       const shares = poolShares('food', water, tank);
       return shares.anaerobic / (shares.aerobic + shares.anaerobic);
     };

@@ -298,6 +298,45 @@ describe('exchangeRate', () => {
     }
   });
 
+  it('balances the headspace under a sealed lid: the air pumped in carries out what the surface and the bubbles give it', () => {
+    const open = { ...config, airSideVelocity: 1e15 };
+    for (const gas of GASES) {
+      for (const air of [20, 150, 2000]) {
+        for (const share of [config.surfaceEnergyShare, 1]) {
+          const stirred = { ...config, surfaceEnergyShare: share };
+          const sealed = { ...SURFACE, lid: 0, air };
+          const solubility = gasSolubility(gas, sealed.temperature);
+          const surface = exchangeRate(gas, { ...sealed, lid: 1 }, { ...open, surfaceEnergyShare: share, bubbleTransferPerMetre: 1e-15 });
+          const bubbles = exchangeRate(gas, { ...sealed, lid: 1 }, { ...open, surfaceEnergyShare: share }) - surface;
+          const sweep = air / sealed.water;
+
+          // The headspace's excess over the room, in water's units, at a unit gap in the water:
+          // what the surface gives on the gap left, plus the bubbles', is what the sweep carries off.
+          let low = 0;
+          let high = 1;
+          for (let step = 0; step < 200; step++) {
+            const excess = (low + high) / 2;
+            if (surface * (1 - excess) + bubbles > (sweep * excess) / solubility) low = excess;
+            else high = excess;
+          }
+          const carried = (sweep * low) / solubility;
+          const rate = exchangeRate(gas, sealed, stirred);
+          expect(rate).toBeCloseTo(carried, 9);
+          expect(rate).toBeLessThanOrEqual(sweep / solubility);
+          expect(rate).toBeLessThan(surface + bubbles);
+        }
+      }
+    }
+  });
+
+  it('carries out all the pumped air can hold once the water gives it more than that', () => {
+    const eager = { ...config, surfaceEnergyShare: 1, returnVelocity: 3, bubbleTransferPerMetre: 0.1 };
+    const sealed = { ...SURFACE, lid: 0, air: 5, flow: 5000 };
+    const limit = sealed.air / (sealed.water * gasSolubility('co2', sealed.temperature));
+    expect(exchangeRate('co2', sealed, eager) / limit).toBeGreaterThan(0.95);
+    expect(exchangeRate('co2', sealed, eager)).toBeLessThanOrEqual(limit);
+  });
+
   it('is nothing for a tank with no water', () => {
     for (const gas of GASES) expect(exchangeRate(gas, { ...SURFACE, water: 0, depth: 0 }, config)).toBe(0);
   });

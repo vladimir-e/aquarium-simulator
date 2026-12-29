@@ -572,8 +572,7 @@ describe('carbon mass', () => {
       const tapIn = (calculateCo2Equilibrium(tank.environment.tapWaterTemperature) * 0.3 * tank.resources.water) / C_TO_CO2_MASS_RATIO / 1000;
       const out = 0.3 * (dissolvedCarbon(tank) + greenWater) + 0.5 * tank.equipment.substrate.organicReserve.carbon;
 
-      // The blend lands the gases on whole hundredths of a mg/L.
-      expect(carbonIn(tank) - carbonIn(changed)).toBeCloseTo(out - tapIn, 3);
+      expect(carbonIn(tank) - carbonIn(changed)).toBeCloseTo(out - tapIn, 12);
     });
 
     it('takes a removed fish, sold fry and a pulled plant out exactly, bodies, guts and broods', () => {

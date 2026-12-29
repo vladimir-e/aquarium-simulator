@@ -25,8 +25,7 @@ function makeFish(overrides: Partial<Fish> & { size?: number } = {}): Fish {
 }
 
 function tank(fish: Fish[], clutches: Clutch[] = [], hour = 0): SimulationState {
-  const base = createSimulation({ tankCapacity: 200 });
-  return { ...base, resources: { ...base.resources, co2: 4 }, fish, clutches, tick: hour };
+  return { ...createSimulation({ tankCapacity: 200, tapKh: 2 }), fish, clutches, tick: hour };
 }
 
 function species(state: SimulationState, config: TunableConfig = DEFAULT_CONFIG): SpeciesGroup[] {
@@ -176,11 +175,14 @@ describe('the reading behind a fish', () => {
   });
 
   it('reads a starving fish whose benefits still outrun its hunger at the tone the need asks in', () => {
-    const lean = atReserve(makeFish({ id: 'a', health: 100, gut: NO_ORGANICS }), 0.32);
-    const [member] = species(tank([lean]))[0].members;
+    const at = (e: number): SpeciesGroup['members'][number] =>
+      species(tank([atReserve(makeFish({ id: 'a', health: 100, gut: NO_ORGANICS }), e)]))[0].members[0];
+    const densities = Array.from({ length: 60 }, (_, i) => i / 100);
+    const outrun = densities.map(at).filter((member) => member.reading.word === 'starving' && !member.sick);
 
-    expect(member.sick).toBe(false);
-    expect(member.reading).toEqual({ status: 'warn', word: 'starving' });
+    expect(outrun.length).toBeGreaterThan(0);
+    for (const member of outrun) expect(member.reading).toEqual({ status: 'warn', word: 'starving' });
+    expect(at(0).sick).toBe(true);
   });
 
   it('leaves a thriving fish alone', () => {

@@ -205,7 +205,7 @@ describe('decompositionSystem', () => {
     draft.resources.waste = portion(LEAN, 3);
     draft.equipment.substrate.organicReserve = addOrganics(draft.equipment.substrate.organicReserve, portion(LEAN, 1));
   });
-  const effects = decompositionSystem.update(tank, DEFAULT_CONFIG, tierOxygen(tank, 'passive', DEFAULT_CONFIG));
+  const effects = decompositionSystem.update(tank, DEFAULT_CONFIG, tierOxygen(tank, 'passive', DEFAULT_CONFIG, tank.resources));
   const after = applyEffects(tank, effects);
   const pools = (state: SimulationState): Organics => addOrganics(...ORGANIC_POOLS.map((pool) => organicPool(state, pool)));
   const total = (resource: Effect['resource']): number =>
@@ -240,7 +240,7 @@ describe('decompositionSystem', () => {
       draft.resources.ammonia = 40;
       draft.resources.aob = 100;
     });
-    const nitrified = nitrogenCycleSystem.update(nitrifying, DEFAULT_CONFIG, tierOxygen(nitrifying, 'passive', DEFAULT_CONFIG));
+    const nitrified = nitrogenCycleSystem.update(nitrifying, DEFAULT_CONFIG, tierOxygen(nitrifying, 'passive', DEFAULT_CONFIG, nitrifying.resources));
     const perNitrogen = (from: readonly Effect[], source: string): number => {
       const delta = (resource: 'kh' | 'ammonia'): number =>
         sum(from.filter((e) => e.resource === resource && e.source === source).map((e) => e.delta as number));

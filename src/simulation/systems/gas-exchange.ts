@@ -257,6 +257,15 @@ export function bubbleTransferUnits(
  *   surface's air-side transfer and by the air bubbled in, in series with the
  *   water. Nearly free for oxygen; a film of its own for soluble CO2; and
  *   under a sealed lid with no air pumped in, the whole of it.
+ *
+ * The air side is the steady headspace: what the surface gives it and the
+ * bubbles carry into it leaves with the sweep, so with `Q` the sweep and
+ * `K_s`, `K_b` the surface's and the bubbles' conductances the tank trades
+ * `(K_s + K_b) × Q / (Q + K_s × solubility)`. Only the surface is in the
+ * denominator because only the surface exchanges with the headspace: the
+ * bubbles are made of the room's air, and their own limit — the air pumped,
+ * over the solubility — is already in `K_b`. Together they never trade more
+ * than the sweep can carry, `Q / solubility`.
  */
 export function exchangeRate(
   gas: Gas,

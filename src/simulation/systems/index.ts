@@ -121,7 +121,7 @@ export function tierOxygen(
   state: SimulationState,
   tier: EffectTier,
   config: TunableConfig,
-  began: GasLevels = state.resources
+  began: GasLevels
 ): number {
   const draws = coreSystems.flatMap((system) => (system.tier === tier && system.oxygenDraw ? [system.oxygenDraw] : []));
   const drawn = (oxygen: number): number => sum(draws.map((draw) => draw(state, oxygen, config)));
