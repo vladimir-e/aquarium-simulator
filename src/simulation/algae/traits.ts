@@ -1,6 +1,5 @@
 import type { NutrientVector } from '../config/nutrients.js';
-import { FLORA_ARRHENIUS_TEMP } from '../config/plants.js';
-import { bandThermal } from '../core/kinetics.js';
+import { floraThermal } from '../config/plants.js';
 import type { NutrientDemand } from '../plants/species.js';
 import type { FloraTraits } from '../systems/flora.js';
 
@@ -41,7 +40,7 @@ export type AlgaeKind = 'greenWater' | 'film';
 
 const bloom = (traits: Omit<AlgaeTraits, 'thermal'>): AlgaeTraits => ({
   ...traits,
-  thermal: bandThermal(FLORA_ARRHENIUS_TEMP, traits.tolerableTemp),
+  thermal: floraThermal(traits.tolerableTemp),
 });
 
 /**

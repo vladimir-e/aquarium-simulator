@@ -50,7 +50,14 @@ describe('renderDiff', () => {
   it('shows any change in a species’ count, one missing from a run counting 0', () => {
     const before: Snapshot = { nano: { 'alive.neon_tetra': { d1: 60, d90: 60 }, 'alive.anubias': { d1: 2, d90: 2 } } };
     const after: Snapshot = { nano: { 'alive.neon_tetra': { d1: 60, d90: 59 } } };
-    expect(renderDiff(before, after)).toBe('nano\n  alive neon tetra d90 60 → 59\n  alive anubias  d1 2 → 0   d90 2 → 0');
+    expect(renderDiff(before, after)).toBe('nano\n  alive neon tetra d90 60 → 59\n  alive anubias    d1 2 → 0   d90 2 → 0');
+  });
+
+  it('leaves counts out against a baseline that holds none, and reads an empty setup’s as 0 in one that does', () => {
+    const uncounted: Snapshot = { pair: { no3: { d90: 1 } } };
+    const stocked: Snapshot = { pair: { no3: { d90: 1 }, 'alive.guppy': { d90: 2 } } };
+    expect(renderDiff(uncounted, stocked)).toBe('no change');
+    expect(renderDiff({ ...uncounted, nano: { 'alive.betta': { d90: 1 } } }, stocked)).toBe('pair\n  alive guppy d90 0 → 2');
   });
 });
 

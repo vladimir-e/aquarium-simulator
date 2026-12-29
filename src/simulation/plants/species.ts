@@ -1,5 +1,4 @@
-import { FLORA_ARRHENIUS_TEMP, type PlantsConfig } from '../config/plants.js';
-import { bandThermal } from '../core/kinetics.js';
+import { floraThermal, type PlantsConfig } from '../config/plants.js';
 import type { FloraTraits } from '../systems/flora.js';
 
 /**
@@ -185,8 +184,7 @@ export function growthFormOf(species: PlantSpecies): GrowthFormData {
 
 function readTraits(species: PlantSpecies): FloraTraits {
   const { growthRate, tolerableLight, tolerableTemp, tolerablePH } = PLANT_SPECIES_DATA[species];
-  const thermal = bandThermal(FLORA_ARRHENIUS_TEMP, tolerableTemp);
-  return { growthRate, lowLight: tolerableLight[0], tolerableTemp, thermal, tolerablePH };
+  return { growthRate, lowLight: tolerableLight[0], tolerableTemp, thermal: floraThermal(tolerableTemp), tolerablePH };
 }
 
 const traits: Partial<Record<PlantSpecies, FloraTraits>> = {};

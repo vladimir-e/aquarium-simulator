@@ -8,10 +8,14 @@
  * - Nitrate consumption: ~5-10 mg/day
  */
 
+import { bandThermal, type ThermalParams } from '../core/kinetics.js';
 import type { Nutrient, NutrientVector, VectorMeta } from './nutrients.js';
 
 /** T_A of every flora, in kelvin: a doubling from 20 to 30 °C. */
-export const FLORA_ARRHENIUS_TEMP = 6160;
+const FLORA_ARRHENIUS_TEMP = 6160;
+
+/** The thermal performance curve of a flora that lives in `band` °C. */
+export const floraThermal = (band: readonly [number, number]): ThermalParams => bandThermal(FLORA_ARRHENIUS_TEMP, band);
 
 export interface PlantsConfig {
   // Photosynthesis constants

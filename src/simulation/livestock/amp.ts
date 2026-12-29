@@ -311,7 +311,6 @@ export function fromAmP(e: AmpReading): DebParams {
     EHp: e.E_Hp * gramsPerJoule,
     ha: e.h_a / HOURS_PER_DAY ** 2,
     sG: e.s_G,
-    TA: e.T_A,
     dV: e.d_V,
     E0: e.E_0 * gramsPerJoule,
     Lb: e.L_b,

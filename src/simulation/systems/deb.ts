@@ -36,8 +36,6 @@ export interface DebParams extends ReserveParams {
   /** 1/h² */
   ha: number;
   sG: number;
-  /** K */
-  TA: number;
   /** g/cm³: dry grams per wet cm³ of structure, which AmP assumes for reserve too */
   dV: number;
   /** g */
