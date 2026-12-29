@@ -39,6 +39,7 @@ Tweaks apply to every setup in the run:
 | `--room=60` | Room temperature, °F |
 | `--heater=90`, `--heater=off` | Heater target, °F, or no heater: the water starts at the room's temperature. The heater keeps its rated wattage, so drive a hot tank with `--room=95 --heater=off`, as the `hot` setup does at 90 °F |
 | `--heater-off=30` | On that day the heater fails for good: the water cools from its target toward the room |
+| `--rescue=300:50%:5` | On that day, one extra water change of that share, with water at that dKH in place of the tap's |
 | `--uncycled` | Start without a cycled biofilter |
 | `--rescape=30` | On that day, lift and reset every hardscape piece and uproot every other plant |
 | `--set=path.to.tunable=value` | Override a tunable |

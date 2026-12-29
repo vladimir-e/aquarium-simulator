@@ -13,7 +13,7 @@
  */
 
 import { bandThermal, monodFactor, type ThermalParams } from '../core/kinetics.js';
-import { MW_N, MW_NH3, MW_NO2 } from '../core/chemistry.js';
+import { MW_N, MW_NO2 } from '../core/chemistry.js';
 
 /**
  * Dissolved O2 in air-saturated freshwater at 25 °C, mg/L — the water the
@@ -57,7 +57,7 @@ export interface NitrogenCycleConfig {
   aobOxygenHalfSaturation: number;
   /** Dissolved O2 (mg/L) at which NOB oxidise and grow at half rate */
   nobOxygenHalfSaturation: number;
-  /** Total ammonia, ppm as NH₃, at which AOB oxidise at half rate */
+  /** Free NH₃, ppm, at which AOB oxidise at half rate */
   aobAmmoniaHalfSaturation: number;
   /** Nitrite, ppm as NO₂⁻, at which NOB oxidise at half rate */
   nobNitriteHalfSaturation: number;
@@ -128,14 +128,16 @@ export const nitrogenCycleDefaults: NitrogenCycleConfig = {
   nobOxygenHalfSaturation: NOB_OXYGEN_HALF_SATURATION,
   // Each guild also saturates on its own substrate, so a mature colony works in
   // proportion to what is in the water rather than at a fixed pace up to its
-  // capacity. AOB take 0.5 mg/L TAN-N, the low end of the 0.5–1 mg/L wastewater
-  // models carry for Nitrosomonas. NOB take 0.2 mg/L NO₂-N, the Nitrospira
+  // capacity. AOB feed on free NH₃ — the ammonium around it is no food to them —
+  // and take 0.019 ppm of it: the 0.5 mg/L TAN-N at the low end of what
+  // wastewater models carry for Nitrosomonas, at the pH 7.75 and 25 °C between
+  // those cultures and an aquarium. That is 1.1 µM, just under the 2–4 µM
+  // measured for the oligotropha lineage fresh water carries. NOB take 0.2 mg/L NO₂-N, the Nitrospira
   // figure (0.1–0.3) rather than Nitrobacter's 0.5–1.5, because Nitrospira are
-  // the nitrite oxidisers aquarium biofilters actually carry. Both are restated
-  // in the compound each stock holds. A colony at rest reads utilization
+  // the nitrite oxidisers aquarium biofilters actually carry. A colony at rest reads utilization
   // straight off this curve, so these set the hundredths of a ppm a cycled tank
   // holds and how tall a pulse stands before it clears.
-  aobAmmoniaHalfSaturation: (0.5 * MW_NH3) / MW_N,
+  aobAmmoniaHalfSaturation: 0.019,
   nobNitriteHalfSaturation: (0.2 * MW_NO2) / MW_N,
 };
 
@@ -161,6 +163,6 @@ export const nitrogenCycleConfigMeta: NitrogenCycleConfigMeta[] = [
   { key: 'bacteriaDeathRate', label: 'Bacteria Death Rate', unit: '/tick at 20 °C', step: 0.00001 },
   { key: 'aobOxygenHalfSaturation', label: 'AOB O2 Half-Saturation', unit: 'mg/L', min: 0.05, max: 3, step: 0.05 },
   { key: 'nobOxygenHalfSaturation', label: 'NOB O2 Half-Saturation', unit: 'mg/L', min: 0.05, max: 3, step: 0.05 },
-  { key: 'aobAmmoniaHalfSaturation', label: 'AOB NH₃ Half-Saturation', unit: 'ppm', min: 0.05, max: 3, step: 0.05 },
+  { key: 'aobAmmoniaHalfSaturation', label: 'AOB Free NH₃ Half-Saturation', unit: 'ppm', min: 0.001, max: 0.2, step: 0.001 },
   { key: 'nobNitriteHalfSaturation', label: 'NOB NO₂ Half-Saturation', unit: 'ppm', min: 0.05, max: 6, step: 0.05 },
 ];

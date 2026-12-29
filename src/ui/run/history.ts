@@ -43,7 +43,7 @@ export function snapshotFromState(state: SimulationState): RunSnapshot {
     nitrite: getPpm(r.nitrite, r.water),
     nitrate: getPpm(r.nitrate, r.water),
     ph: getPh(r),
-    kh: getDkh(r.kh, r.water),
+    kh: Math.max(0, getDkh(r.kh, r.water)),
     gh: getDgh(r.gh, r.water),
     oxygen: r.oxygen,
     co2: r.co2,

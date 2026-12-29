@@ -90,7 +90,7 @@ const ResourcesSchema = z
     iron: z.number().min(0),
     oxygen: z.number().min(0),
     co2: z.number().min(0),
-    kh: z.number().min(0),
+    kh: z.number(),
     gh: z.number().min(0),
     aob: z.number().min(0),
     nob: z.number().min(0),

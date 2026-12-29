@@ -196,6 +196,21 @@ describe('the heater failing', () => {
   });
 });
 
+describe('the rescue change', () => {
+  const nano = findSetup('nano');
+
+  it('takes its day, its share and the hardness of its water', () => {
+    expect(tweaked(nano, '--rescue=300:50%:5').rescue).toEqual({ day: 300, share: 0.5, tapKh: 5 });
+  });
+
+  it('refuses a missing or malformed part', () => {
+    expect(() => parseTweak('rescue', undefined)).toThrow(/rescue/);
+    for (const raw of ['300', '300:50%', '300:50:5', '2.5:50%:5', '300:0%:5', '300:50%:5:1']) {
+      expect(() => parseTweak('rescue', raw), raw).toThrow(/rescue/);
+    }
+  });
+});
+
 describe('the rescape', () => {
   const nano = findSetup('nano');
 

@@ -85,7 +85,7 @@ export function waterValues(state: SimulationState): Record<WaterKey, number> {
   return {
     temperature: r.temperature,
     ph: getPh(r),
-    kh: getDkh(r.kh, r.water),
+    kh: Math.max(0, getDkh(r.kh, r.water)),
     gh: getDgh(r.gh, r.water),
     water: capacity > 0 ? (r.water / capacity) * 100 : 0,
     ammonia: getPpm(r.ammonia, r.water),

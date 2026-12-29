@@ -21,7 +21,7 @@ to keep earning.
 | Three-stage chain | <Badge text="settled" variant="success" /> | Compound mass converts through the molecular weights in `src/simulation/core/`; no tunable restates one. |
 | Ammonia source | <Badge text="settled" variant="success" /> | Every organic pool rots — food and waste in the water, the bed's mulm where it lies — releasing what its composition holds. |
 | Processing capacity | <Badge text="settled" variant="success" /> | Population × per-cell throughput × supply × air, with no volume term — the same colony clears the same mass in a nano and a 300 L. |
-| Substrate limitation | <Badge text="settled" variant="success" /> | Monod on total ammonia for AOB and on nitrite for NOB, so a cycled tank holds hundredths of a ppm and a pulse stands until the colony works it down. |
+| Substrate limitation | <Badge text="settled" variant="success" /> | Monod on free NH₃ for AOB and on nitrite for NOB, so a cycled tank holds hundredths of a ppm in alkaline water and more as the pH falls, and a pulse stands until the colony works it down. |
 | Colony growth and decay | <Badge text="settled" variant="success" /> | Logistic growth scaled by utilization; unconditional maintenance decay on a half-life of five weeks at 20 °C, three at 25 °C. |
 | Oxygen limitation | <Badge text="settled" variant="success" /> | Monod on both guilds, NOB's half-saturation nearly 4× AOB's — which is where standing nitrite comes from. |
 | Temperature | <Badge text="settled" variant="success" /> | Oxidation and growth on one thermal performance curve, best just under 32 °C; decay on its Arrhenius rise alone. Heat past the optimum shrinks a colony. |
@@ -30,11 +30,11 @@ to keep earning.
 | Ammonia's other consumers | <Badge text="settled" variant="success" /> | Plants and the blooms take ammonia into their stores, from what the colony left; the colony works on what they leave and the hour's arrivals. |
 | N mass conservation | <Badge text="settled" variant="success" /> | Water, organics, the bed's store and every body — plant and bloom tissue and stores, fish, their guts and their clutches — conserve N per atom, whichever form it was taken in. It enters only as food, fertilizer, root tabs and stocked fish and plants, and leaves only with water changes, the gravel vac and the fish and plants taken out. |
 | Colony sizing on inert beds | <Badge text="settled" variant="success" /> | A colony grows to the load it is fed, not to the surface under it, so an inert bed's smaller surface lowers the ceiling without setting the cycling clock. |
-| Cycled seed | <Badge text="settled" variant="success" /> | A `'cycled'` colony is the one the tank's load sustains at rest — its fish eating the ration that pays their upkeep, and its bed's mulm rotting — floored at a fishless month's share of what the surface sustains at the tank's temperature. A seeded colony already clears its resting load at the trace line, so a stocked setup opens without a spike; food fed past upkeep is outside that load, so an overfed tank's colony grows on from the seed. |
+| Cycled seed | <Badge text="settled" variant="success" /> | A `'cycled'` colony is the one the tank's load sustains at rest — its fish eating the ration that pays their upkeep, and its bed's mulm rotting — floored at a fishless month's share of what the surface sustains at the tank's temperature. The pH sets what that colony holds, not its size: near pH 7.5 a stocked setup opens without a spike, and in acid water its ammonia settles higher, as ammonium; food fed past upkeep is outside that load, so an overfed tank's colony grows on from the seed. |
 | Nitrogen alerts | <Badge text="settled" variant="success" /> | Free NH₃, nitrite and nitrate alert at the shared `*_EDGE`s, the lines every fish's own edge is read off. |
 | Bed disturbance | <Badge text="scaffolding" variant="caution" /> | Lifting hardscape stirs one slot's share of the bed per piece, and uprooting a plant its own patch: that share of the mulm comes loose as waste and its biofilm is scraped off. The bed holds days to weeks of the tank's waste, so a rescape shows as a bump the colony works down. |
 | Denitrification | <Badge text="missing" variant="danger" /> | Nitrate has no biological sink. It leaves only through plant growth and water changes, so an unplanted tank accumulates it without bound. |
-| Nitrification acidity | <Badge text="settled" variant="success" /> | Stoichiometric: the 2 H⁺ each NH₄⁺ releases spend two equivalents of KH, 7.14 mg CaCO₃ per mg of nitrogen, against the one ammonia took up as it was minted — the account is on [Water & gases](/subsystems/water-and-gases/#kh-and-ph). A tank that nitrifies without water changes loses its buffer and its pH. |
+| Nitrification acidity | <Badge text="settled" variant="success" /> | Stoichiometric: the 2 H⁺ each NH₄⁺ releases spend two equivalents of KH, 7.14 mg CaCO₃ per mg of nitrogen, against the one ammonia took up as it was minted — the account is on [Water & gases](/subsystems/water-and-gases/#kh-and-ph). A tank that nitrifies without water changes loses its buffer and its pH, and the falling pH stalls the cycle. |
 
 ## How it works
 
@@ -104,8 +104,8 @@ consumed    = capacity × S / (K + S)         // S: concentration the tick ends 
 utilization = consumed / capacity            // 0..1, dimensionless
 ```
 
-Each guild saturates on its own substrate as well as on oxygen: AOB on total
-ammonia, NOB on nitrite. Capacity is the maximum a colony reaches in a glut; in
+Each guild saturates on its own substrate as well as on oxygen: AOB on free
+NH₃, NOB on nitrite. Capacity is the maximum a colony reaches in a glut; in
 ordinary water it runs at a Monod share of it, so a colony works in proportion
 to what is dissolved rather than at a fixed pace up to its limit.
 
@@ -118,7 +118,7 @@ where the continuous curve puts it.
 
 | Guild | Substrate | Half-saturation `K` | Source |
 |---|---|---|---|
-| AOB | NH₃ + NH₄⁺, as NH₃ | `0.61` ppm (0.5 mg/L N) | *Nitrosomonas*, low end of wastewater models' 0.5–1 mg/L N |
+| AOB | Free NH₃ | `0.019` ppm — `0.61` ppm total at pH 7.75 and 25 °C | *Nitrosomonas*, low end of wastewater models' 0.5–1 mg/L total N |
 | NOB | NO₂⁻ | `0.66` ppm (0.2 mg/L N) | *Nitrospira*, the guild that dominates aquarium biofilters, 0.1–0.3 mg/L N |
 
 Capacity carries no volume term. Throughput is a property of the cell, so the
@@ -165,11 +165,32 @@ temperature inside the band, where supply and rise go together; past either edge
 they part and it climbs.
 
 Utilization is the substrate curve, so the rest point fixes the concentration a
-cycled tank holds: `S = K × u / (1 − u)` — about 0.03 ppm ammonia and 0.05 ppm
-nitrite, almost whatever the load inside the band. A heavier load grows a bigger
+cycled tank holds: `S = K × u / (1 − u)` — about 0.0008 ppm free NH₃ and
+0.05 ppm nitrite, almost whatever the load inside the band. A heavier load grows a bigger
 colony, not a higher reading. A pulse lifts `S` and with it the colony's pace,
 so it clears in hours on a mature colony with headroom and in days on one still
 growing into its load.
+
+### Acid water
+
+AOB take up NH₃, not the ammonium it stands in balance with, and the free share
+falls about tenfold for each unit of pH — the same share the fish's
+[toxicity](/subsystems/livestock/) reads. The free NH₃ a rested colony holds
+stays put, so the total ammonia over it climbs as the pH falls:
+
+| pH, at 25 °C | 8.0 | 7.5 | 7.0 | 6.5 | 6.0 | 5.5 |
+|---|---|---|---|---|---|---|
+| Total ammonia a rested colony holds, ppm | `0.015` | `0.045` | `0.14` | `0.44` | `1.4` | `4.4` |
+
+Nitrification spends the KH that holds the pH up, so it throttles itself: as the
+buffer runs out the pH drops, the colony slows, and the ammonia it no longer
+reaches stands as ammonium, all but harmless. Raise the pH — a large change with
+harder tap water — and the same ammonia turns to NH₃ within the hour. The fish
+meet the spike until the colony, fed again, works it down.
+
+A young colony grows at the same discount: nitrite that peaks in five weeks near
+pH 7.5 takes eight or nine at 6.9, and a tank whose soil strips its KH to
+nothing stalls until a water change brings more.
 
 ### Oxygen: why nitrite stands
 

@@ -1,25 +1,26 @@
 /**
- * pH as the carbonate buffer sets it: the hobby CO₂/KH/pH relation,
- * `CO₂ = 3 × KH × 10^(7 − pH)` — Henderson–Hasselbalch on the bicarbonate
- * pair, read in hobby units.
+ * pH as the carbonate buffer sets it: CO₂ gives up a proton for every
+ * bicarbonate it leaves, so the bicarbonate in the water is the KH and the
+ * protons together, and Henderson–Hasselbalch on the pair, in hobby units, is
+ * `CO₂ = 3 × (KH + protons) × 10^(7 − pH)`. In buffered water the protons are
+ * nothing beside the KH and this is the hobby chart; as KH runs out they are
+ * all the acid has made, and pH settles where CO₂ alone holds it.
  */
 
 import type { Resources } from '../state.js';
+import { CACO3_PER_DEGREE, CACO3_PER_EQUIVALENT } from './chemistry.js';
 import { getDkh } from '../resources/helpers.js';
 
-/**
- * Buffering the water carries beyond its carbonate — phosphate, humics — as
- * dKH. What keeps soft water at pH ~5.9 rather than falling without limit.
- */
-const BACKGROUND_BUFFER_DKH = 0.1;
+/** The dKH a proton load of pH 7, 10⁻⁴ milliequivalents a litre, spends. */
+const NEUTRAL_PROTONS_DKH = (1e-4 * CACO3_PER_EQUIVALENT) / CACO3_PER_DEGREE;
 
 /** CO₂ the bicarbonate pool always holds, mg/L: caps pH near 9 when plants strip the free gas. */
 const RESIDUAL_CO2 = 0.1;
 
 export function carbonatePh(co2: number, dkh: number): number {
-  const acid = Math.max(0, co2) + RESIDUAL_CO2;
-  const base = 3 * (Math.max(0, dkh) + BACKGROUND_BUFFER_DKH);
-  return 7 - Math.log10(acid / base);
+  const acid = (Math.max(0, co2) + RESIDUAL_CO2) / 3;
+  const protons = (2 * acid) / (dkh + Math.sqrt(dkh * dkh + 4 * NEUTRAL_PROTONS_DKH * acid));
+  return 7 - Math.log10(protons);
 }
 
 /** The tank's pH, derived from the CO₂ and alkalinity it holds right now. */
@@ -29,6 +30,7 @@ export function getPh(resources: Pick<Resources, 'co2' | 'kh' | 'water'>): numbe
 
 /** The same relation read the other way: the dKH that holds `ph` at this CO₂, zero where no KH is low enough. */
 export function carbonateKh(co2: number, ph: number): number {
-  const acid = Math.max(0, co2) + RESIDUAL_CO2;
-  return Math.max(0, acid / (3 * Math.pow(10, 7 - ph)) - BACKGROUND_BUFFER_DKH);
+  const acid = (Math.max(0, co2) + RESIDUAL_CO2) / 3;
+  const protons = Math.pow(10, 7 - ph);
+  return Math.max(0, acid / protons - NEUTRAL_PROTONS_DKH * protons);
 }

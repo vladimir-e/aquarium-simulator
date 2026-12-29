@@ -198,6 +198,11 @@ describe('calculateSubstrateKhUptake', () => {
     expect(calculateSubstrateKhUptake(1e9, nearlySpent, 100, greedy)).toBe(0.001);
   });
 
+  it('takes nothing from water whose KH is spent', () => {
+    expect(calculateSubstrateKhUptake(0, fresh, 100)).toBe(0);
+    expect(calculateSubstrateKhUptake(-100, fresh, 100)).toBe(0);
+  });
+
   it('leaves KH alone over an inert bed', () => {
     for (const type of ['none', 'sand', 'gravel'] as const) {
       expect(calculateSubstrateKhUptake(2000, freshSubstrate(type, 100), 100)).toBe(0);

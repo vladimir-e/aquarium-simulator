@@ -33,6 +33,7 @@ import {
   type SimulationState,
   type VitalityResult,
 } from '../../simulation/index.js';
+import { getPh } from '../../simulation/core/carbonate.js';
 import { settleEnvironment } from '../../simulation/tick.js';
 import type { FormVector, TunableConfig } from '../../simulation/config/index.js';
 import type { OrganicResourceKey } from '../../simulation/resources/index.js';
@@ -85,6 +86,8 @@ export interface HourAhead {
   water: number;
   /** Dissolved O₂, mg/L, the hour's rot and nitrifiers run on. */
   oxygen: number;
+  /** pH the hour's nitrifiers feed at. */
+  ph: number;
   /** What the hour's decomposition does to each organic pool as it meets it, the fish fed and the hour's waste shed. */
   rot: Record<OrganicResourceKey, PoolHour>;
   /** mg of each form the plants' stores take up from the water. */
@@ -152,6 +155,7 @@ export function readHourAhead(state: SimulationState, config: TunableConfig): Ho
     ration: Number.isFinite(daily) ? daily : null,
     water: passive.resources.water,
     oxygen,
+    ph: getPh(passive.resources),
     rot: decomposePools(passive, oxygen, config.decomposition),
     waterUptake: flora.waterUptake,
   };

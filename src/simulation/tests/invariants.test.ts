@@ -810,7 +810,7 @@ describe('alkalinity around the nitrogen loop', () => {
     );
   });
 
-  it('moves KH exactly as far as the charge on the inorganic nitrogen moves while KH lasts, through gills, growth from the water and the bed, shedding and rot', () => {
+  it('moves KH exactly as far as the charge on the inorganic nitrogen moves, through gills, growth from the water and the bed, shedding and rot', () => {
     const leakedOnly =
       start.equipment.substrate.nutrients.nitrate * (1 - DEFAULT_CONFIG.nutrients.bedLeakRate) ** (LIT_DAYS * 24);
     expect(lit.equipment.substrate.nutrients.nitrate).toBeLessThan(leakedOnly);
@@ -820,6 +820,22 @@ describe('alkalinity around the nitrogen loop', () => {
       expect(Math.abs(state.resources.kh - start.resources.kh)).toBeGreaterThan(1);
       expect(alkalinityNetOfNitrogen(state) / alkalinityNetOfNitrogen(start)).toBeCloseTo(1, 10);
     }
+  });
+});
+
+describe('a tank whose KH has run out', () => {
+  it('moves KH with the charge on its nitrogen past zero, no acid lost to a floor', () => {
+    const start = produce(createSimulation({ tankCapacity: 100, tapKh: 0, substrate: { type: 'none' } }), (draft) => {
+      draft.resources.kh = 0;
+      draft.resources.ammonia = 5 * draft.resources.water;
+      draft.resources.aob = 50000;
+      draft.resources.nob = 50000;
+    });
+    const spent = run(start, 5 * 24);
+
+    expect(spent.resources.nitrate).toBeGreaterThan(start.resources.nitrate);
+    expect(spent.resources.kh).toBeLessThan(0);
+    expect(alkalinityNetOfNitrogen(spent)).toBeCloseTo(alkalinityNetOfNitrogen(start), 6);
   });
 });
 

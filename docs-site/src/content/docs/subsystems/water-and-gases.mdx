@@ -28,10 +28,11 @@ not a stock at all: it is read off CO₂ against KH wherever something needs it.
 | Carbon conservation | <Badge text="settled" variant="success" /> | Every organic pool, every body and the dissolved CO₂ close per atom: carbon enters as food, injected CO₂, the tap's and the air's, and stocked fish and plants, and leaves through the surface, water changes, the gravel vac and what is taken out. |
 | Still-water diffusion floor | <Badge text="settled" variant="success" /> | A filterless tank still exchanges across its surface, at 10 % of the full-flow rate. A rate that starts from a floor, not a switch. |
 | Aeration | <Badge text="scaffolding" variant="caution" /> | A boolean. Any aerating fitting multiplies exchange by exactly 3, off-gasses CO₂ 1.5× faster and injects the same `0.05` mg/L/hr, whatever the tank. |
-| pH from CO₂ and KH | <Badge text="settled" variant="success" /> | The hobby relation `CO₂ = 3 × KH × 10^(7 − pH)`, derived on read and never stored, so it cannot lag or drift. |
-| Soft-water floor | <Badge text="scaffolding" variant="caution" /> | A fixed `0.1` dKH of background buffer and `0.1` mg/L of residual CO₂ keep pH finite at KH 0 and CO₂ 0. Stand-ins for the phosphate and humic buffers a real tank carries. |
+| pH from CO₂ and KH | <Badge text="settled" variant="success" /> | The hobby relation `CO₂ = 3 × KH × 10^(7 − pH)`, with the water's own protons counted beside the KH, derived on read and never stored, so it cannot lag or drift. |
+| Unbuffered water | <Badge text="settled" variant="success" /> | At KH 0 pH settles where CO₂'s own dissociation holds it, near 5.2. The `0.1` mg/L of residual CO₂ is a numerical guard that caps pH near 9 when plants strip the gas; phosphate and humic buffers are not modelled. |
 | Nitrogen moves KH by its charge | <Badge text="settled" variant="success" /> | Stoichiometric: minting ammonia, nitrifying it, and the flora's uptake each move an equivalent per proton they take up or release — see [KH and pH](#kh-and-ph). |
-| Nitrification at KH 0 | <Badge text="scaffolding" variant="caution" /> | Nitrifiers never run short of carbonate: at KH 0 they keep making nitrate and the `kh` floor absorbs the acid, so a soft tank's nitrate outgrows its charge. A cycled seed does the same — aqua soil over 0.5 dKH tap seeds 0 dKH beside nitrate its KH never paid for. |
+| Acid past the buffer | <Badge text="settled" variant="success" /> | Nitrification slows as the pH it lowers starves it, so it stalls as KH runs out. KH has no floor to absorb the acid of what little goes on. |
+| Cycled seed in soft water | <Badge text="scaffolding" variant="caution" /> | A cycled seed opens at no less than 0 dKH, so aqua soil over 0.5 dKH tap seeds nitrate its KH never paid for. |
 | Tap, top-off and evaporation | <Badge text="settled" variant="success" /> | KH and GH are masses, so evaporation concentrates them and every litre of tap water brings `tapKh` and `tapGh` with it. |
 | Hardscape and substrate | <Badge text="scaffolding" variant="caution" /> | Hand-set rates and reserves. Calcite dissolves in proportion to [H⁺] and never runs out; driftwood's tannins and aqua soil's buffer are finite and taper as they are spent. |
 | Calcite and soil move GH with KH | <Badge text="settled" variant="success" /> | Stoichiometric: CaCO₃ dissolves into equal CaCO₃-equivalents of Ca²⁺ and carbonate, and soil's cation exchange takes up Ca²⁺ and Mg²⁺ for the H⁺ that spends carbonate. |
@@ -54,8 +55,9 @@ Alkalinity and general hardness are stored as **mass** too, both in mg of
 CaCO₃, and read as dKH and dGH: a German degree is `10` mg/L of CaO, so
 `10 × MW_CaCO₃ / MW_CaO` mg/L of CaCO₃ for either.
 
-Bounds clamp oxygen to `0`–`20` mg/L, CO₂ to `0`–`100` and KH and GH to no
-less than zero.
+Bounds clamp oxygen to `0`–`20` mg/L, CO₂ to `0`–`100` and GH to no less than
+zero. KH is signed: below zero it is the acid the water holds past its buffer,
+which a test kit reads as 0.
 
 ### Gas exchange
 
@@ -161,20 +163,20 @@ at the level all their draws and the air leave the water at as the hour ends.
 ### KH and pH
 
 ```
-dKH = kh / water / CACO3_PER_DEGREE
-pH  = 7 − log10((co2 + 0.1) / (3 × (dKH + 0.1)))
+dKH       = kh / water / CACO3_PER_DEGREE
+co2 + 0.1 = 3 × (dKH + protons) × 10^(7 − pH)
 ```
 
 pH follows CO₂ and KH the moment either moves: a unit per tenfold change in
 their ratio. KH is the buffer — the same CO₂ plume swings a soft tank much
-further than a hard one — and without it pH falls toward ~5.9 rather than
-without limit.
+further than a hard one — and without it pH settles near 5.2, where CO₂ alone
+holds it. Acid past that is free acid, and the pH reads it.
 
 | CO₂ | KH 0 | KH 1 | KH 4 | KH 8 |
 |---|---|---|---|---|
-| `4` mg/L — atmospheric | `5.86` | `6.91` | `7.48` | `7.77` |
-| `15` mg/L | `5.30` | `6.34` | `6.91` | `7.21` |
-| `30` mg/L — injected | `5.00` | `6.04` | `6.61` | `6.91` |
+| `4` mg/L — atmospheric | `5.16` | `6.86` | `7.47` | `7.77` |
+| `15` mg/L | `4.87` | `6.30` | `6.90` | `7.20` |
+| `30` mg/L — injected | `4.72` | `6.00` | `6.60` | `6.90` |
 
 What moves KH:
 
@@ -197,15 +199,15 @@ process takes from the water and loses one for each it releases.
 | Plants and the blooms taking ammonia | `−1` |
 | Plants and the blooms taking nitrate, from the water or the bed | `+1` |
 
-While KH lasts, these processes move it exactly with the charge on the
-inorganic nitrogen in the water and the bed, so organic nitrogen carried to
-nitrate nets one equivalent spent, whatever flora it passes through on the
-way. Every other flow here — and a fertiliser dose or a water change — moves
+These processes move KH exactly with the charge on the inorganic nitrogen in the
+water and the bed, so organic nitrogen carried to nitrate nets one equivalent
+spent, whatever flora it passes through on the way. Every other flow here — and a fertiliser dose or a water change — moves
 KH and that charge independently.
 
 Four hobby behaviours fall out. A heavily stocked tank left without water
-changes drains its KH and its pH sags — old tank syndrome. A lightly stocked
-one topped off with hard tap water creeps the other way. A calcite scape
+changes drains its KH, its pH sags and its
+[cycle stalls](/subsystems/nitrogen-cycle/#acid-water) — old tank syndrome. A
+lightly stocked one topped off with hard tap water creeps the other way. A calcite scape
 settles where dissolution, slowing as pH climbs, balances what the tank spends.
 And a fresh soil tank starts acidic and drifts toward tap chemistry over the
 months its buffer takes to run down — the reserves themselves are on

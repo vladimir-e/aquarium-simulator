@@ -166,7 +166,7 @@ export function calculateSubstrateKhUptake(
 ): number {
   const fresh = getSubstrateKhReserve(substrate.type, tankCapacity);
   if (fresh <= 0 || substrate.khReserve <= 0) return 0;
-  const uptake = kh * config.aquaSoilKhUptake * (substrate.khReserve / fresh);
+  const uptake = Math.max(0, kh) * config.aquaSoilKhUptake * (substrate.khReserve / fresh);
   return Math.min(substrate.khReserve, uptake);
 }
 

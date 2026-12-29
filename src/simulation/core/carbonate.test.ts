@@ -26,13 +26,17 @@ describe('carbonatePh', () => {
     for (const [co2, dkh] of [[0, 0], [4, 0], [0, 4], [100, 0]]) {
       expect(Number.isFinite(carbonatePh(co2, dkh))).toBe(true);
     }
-    expect(carbonatePh(4, 0.001) - carbonatePh(4, 0)).toBeLessThan(0.01);
+    expect(carbonatePh(4, 0.001) - carbonatePh(4, 0)).toBeLessThan(0.02);
+    expect(carbonatePh(4, 0) - carbonatePh(4, -0.001)).toBeLessThan(0.02);
   });
 
-  it('crashes soft water toward acid, not past it', () => {
-    const soft = carbonatePh(4, 0);
-    expect(soft).toBeGreaterThan(5.5);
-    expect(soft).toBeLessThan(6.2);
+  it('settles unbuffered water where CO₂ alone holds it, half a unit per decade of the gas', () => {
+    expect(carbonatePh(3, 0) - carbonatePh(30, 0)).toBeCloseTo(0.5, 1);
+  });
+
+  it('reads free acid past the buffer as the protons it is, whatever the CO₂', () => {
+    expect(carbonatePh(4, -1) - carbonatePh(4, -10)).toBeCloseTo(1, 2);
+    expect(carbonatePh(4, -10)).toBeCloseTo(carbonatePh(30, -10), 2);
   });
 });
 

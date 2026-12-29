@@ -6,6 +6,7 @@
 
 import {
   aobCapacity,
+  aobTotalAmmoniaHalfSaturation,
   calculateAmmoniaToNitrite,
   calculateColonyFlows,
   calculateEvaporation,
@@ -26,11 +27,13 @@ import {
   type Resources,
   type SimulationState,
 } from '../../simulation/index.js';
+import { calculateSubstrateKhUptake } from '../../simulation/equipment/substrate.js';
 import { WATER_LEVEL_THRESHOLD } from '../../simulation/equipment/ato.js';
 import type { NitrogenCycleConfig, TunableConfig } from '../../simulation/config/index.js';
 import { getPpm } from '../../simulation/resources/index.js';
 import { monodFactor } from '../../simulation/core/kinetics.js';
-import { NH3_TO_NO2_MASS_RATIO } from '../../simulation/core/chemistry.js';
+import { getPh } from '../../simulation/core/carbonate.js';
+import { alkalinityMoved, MW_NH3, NH3_TO_NO2_MASS_RATIO, PROTONS_PER_N } from '../../simulation/core/chemistry.js';
 import type { OrganicResourceKey } from '../../simulation/resources/index.js';
 import type { HourAhead } from './ahead.js';
 import { wasteInflow } from './waste.js';
@@ -225,6 +228,7 @@ export function bacteriaReadout(
     r.aob,
     r.temperature,
     ahead.oxygen,
+    ahead.ph,
     nc
   );
   const { nitriteConsumed } = calculateNitriteToNitrate(
@@ -265,7 +269,7 @@ export function bacteriaReadout(
     atTrace,
     cycled:
       atTrace &&
-      clearsAtTrace(aobThroughput, nc.aobAmmoniaHalfSaturation, colonyLoad) &&
+      clearsAtTrace(aobThroughput, aobTotalAmmoniaHalfSaturation(ahead.ph, r.temperature, nc), colonyLoad) &&
       clearsAtTrace(nobThroughput, nc.nobNitriteHalfSaturation, colonyLoad * NH3_TO_NO2_MASS_RATIO),
     rates,
   };
@@ -310,11 +314,11 @@ function nextVolume(water: number, state: SimulationState, config: TunableConfig
 /**
  * Run the engine's own nitrogen chain forward to find the nitrite peak.
  *
- * Waste inflow, rotting food, biofilm surface, temperature and dissolved
- * oxygen are held at today's values, so this answers "if nothing else changes"
+ * Waste inflow, rotting food, biofilm surface, temperature and the dissolved
+ * gases are held at today's values, so this answers "if nothing else changes"
  * — feeding more, adding fish or a water change all move it. Evaporation and
- * the pools' rot and settling are not choices: they run every tick whatever
- * the keeper does, so the projection carries them.
+ * the pools' rot and settling, and the KH the chain spends and the bed takes up,
+ * are not choices: they run every tick whatever the keeper does, so the projection carries them.
  *
  * The chain runs alone. Plants and the blooms move the peak either way — growth
  * draws ammonia, shedding and die-back rot back into it — and which way turns
@@ -339,10 +343,12 @@ export function projectNitritePeak(
   const gills = ahead.gillAmmonia;
   const food = ahead.rot.food;
 
-  let reserve = state.equipment.substrate.organicReserve;
+  let bed = state.equipment.substrate;
+  let reserve = bed.organicReserve;
   let water = r.water;
   let waste = r.waste;
   let ammonia = r.ammonia;
+  let { kh, gh } = r;
   let nitrite = r.nitrite;
   let aob = r.aob;
   let nob = r.nob;
@@ -364,8 +370,15 @@ export function projectNitritePeak(
     reserve = addOrganics(reserve, wasteHour.settled, food.settled, scaleOrganics(mulmHour.rotted, -1));
 
     const seen = ammonia + gills;
-    const oxidised = calculateAmmoniaToNitrite(seen, water, aob, r.temperature, oxygen, nc);
-    ammonia = seen + ammoniaIn(addOrganics(food.rotted, wasteHour.rotted, mulmHour.rotted)) - oxidised.ammoniaConsumed;
+    const rotted = ammoniaIn(addOrganics(food.rotted, wasteHour.rotted, mulmHour.rotted));
+    const uptake = Math.min(calculateSubstrateKhUptake(kh, bed, state.tank.capacity, config.waterChemistry), gh);
+    bed = { ...bed, khReserve: bed.khReserve - uptake };
+    gh -= uptake;
+    kh += alkalinityMoved(gills / MW_NH3, PROTONS_PER_N.mint) - uptake;
+    const ph = getPh({ co2: r.co2, kh, water });
+    const oxidised = calculateAmmoniaToNitrite(seen, water, aob, r.temperature, oxygen, ph, nc);
+    ammonia = seen + rotted - oxidised.ammoniaConsumed;
+    kh += alkalinityMoved(rotted / MW_NH3, PROTONS_PER_N.mint) + oxidised.alkalinityMoved;
     nitrite += oxidised.nitriteProduced;
 
     const cleared = calculateNitriteToNitrate(nitrite, water, nob, r.temperature, oxygen, nc);

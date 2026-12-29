@@ -401,7 +401,7 @@ describe('uptakeAlkalinity', () => {
   });
 
   it('moves as much on ammonia taken directly as on ammonia nitrified and taken as nitrate', () => {
-    const nitrified = calculateAmmoniaToNitrite(3, 100, 1e6, 25, 8);
+    const nitrified = calculateAmmoniaToNitrite(3, 100, 1e6, 25, 8, 7.6);
     const nitrate = nitrified.nitriteProduced * NO2_TO_NO3_MASS_RATIO;
 
     expect(nitrified.ammoniaConsumed).toBeGreaterThan(0);

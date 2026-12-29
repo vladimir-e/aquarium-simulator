@@ -18,6 +18,10 @@ import type { HistorySnapshot } from './history.js';
  * missing field. Parallel to the UI's `PERSISTENCE_VERSION`. Pre-launch
  * rule is reject, not migrate.
  *
+ * v25 fed the ammonia-oxidisers on free NH₃.
+ *    `NitrogenCycleConfig.aobAmmoniaHalfSaturation` is ppm of it rather than of
+ *    total ammonia, and `Resources.kh` is signed. A v24 session parses and its
+ *    colony all but stops, half-fed only at 0.6 ppm free NH₃.
  * v24 quoted every rate at 20 °C. `DecompositionConfig` and
  *    `NitrogenCycleConfig` drop `referenceTemp` and `q10`, `PlantsConfig` drops
  *    `paceReferenceTemp`. Temperature harms a fish and a flora through its
@@ -187,7 +191,7 @@ import type { HistorySnapshot } from './history.js';
  * v2 added `Fish.stage` + `state.clutches` (breeding) and the saturating
  *    surplus bank.
  */
-export const SESSION_VERSION = 24;
+export const SESSION_VERSION = 25;
 export const DEFAULT_SESSION_PATH = resolve(process.cwd(), '.simstate/current.json');
 
 export interface Session {

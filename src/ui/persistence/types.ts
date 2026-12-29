@@ -25,6 +25,9 @@ import type { TunableConfig } from '../../simulation/config/index.js';
  * Increment this when the structure changes in a breaking way.
  * On version mismatch, stored data is discarded.
  *
+ * v40: The ammonia-oxidisers feed on free NH₃:
+ *      `NitrogenCycleConfig.aobAmmoniaHalfSaturation` is ppm of it rather
+ *      than of total ammonia. `Resources.kh` is signed.
  * v39: Every rate is quoted at 20 °C. `DecompositionConfig` and
  *      `NitrogenCycleConfig` drop `referenceTemp`, `PlantsConfig` drops
  *      `paceReferenceTemp`, and the rates each paced are its 20 °C ones; the
@@ -307,7 +310,7 @@ import type { TunableConfig } from '../../simulation/config/index.js';
  *     nutrient sufficiency) but its persisted shape is identical, so
  *     the bump is purely the new Fish field.
  */
-export const PERSISTENCE_VERSION = 39;
+export const PERSISTENCE_VERSION = 40;
 
 /**
  * Storage key for the unified persisted state.

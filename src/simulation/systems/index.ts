@@ -50,6 +50,7 @@ export {
   calculateSeeding,
   calculateColonyFlows,
   ammoniaIn,
+  aobTotalAmmoniaHalfSaturation,
   calculateAmmoniaToNitrite,
   calculateNitriteToNitrate,
   aobCapacity,

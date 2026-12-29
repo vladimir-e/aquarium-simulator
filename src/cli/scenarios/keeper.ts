@@ -50,6 +50,20 @@ export function rescapeTank(state: SimulationState, config: TunableConfig): Simu
   return next;
 }
 
+export interface RescueChange {
+  day: number;
+  share: number;
+  /** Carbonate hardness of the water it is made with, dKH. */
+  tapKh: number;
+}
+
+/** A keeper rescuing a neglected tank: one water change with water of another hardness than the tap's. */
+export function rescueTank(state: SimulationState, { share, tapKh }: RescueChange, config: TunableConfig): SimulationState {
+  const { environment } = state;
+  const carried = { ...state, environment: { ...environment, tapKh } };
+  return { ...applyAction(carried, { type: 'waterChange', amount: share }, config).state, environment };
+}
+
 /** A heater that has failed: its water drifts to the room from here. */
 export function failHeater(state: SimulationState): SimulationState {
   const { equipment } = state;

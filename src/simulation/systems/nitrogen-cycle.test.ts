@@ -3,6 +3,9 @@ import { deltaOf } from '../tests/effects.js';
 import { atRecipe } from '../core/organics.js';
 import { produce } from 'immer';
 import {
+  aobTotalAmmoniaHalfSaturation,
+  freeAmmoniaPpm,
+  unionizedAmmoniaFraction,
   nitrogenCycleSystem,
   nitrifierPace,
   calculateMaxBacteria,
@@ -22,6 +25,7 @@ import {
 } from './nitrogen-cycle.js';
 import { REFERENCE_TEMPERATURE } from '../core/kinetics.js';
 import { tierOxygen } from './index.js';
+import { tick } from '../tick.js';
 import {
   CACO3_PER_EQUIVALENT,
   MW_N,
@@ -34,13 +38,14 @@ import {
 import { createSimulation, type SimulationState } from '../state.js';
 import { type SubstrateType } from '../equipment/substrate.js';
 import { type Effect } from '../core/effects.js';
-import { getPpm, getMassFromPpm } from '../resources/index.js';
+import { getKhMass, getPpm, getMassFromPpm } from '../resources/index.js';
 import { DEFAULT_CONFIG } from '../config/index.js';
 import { AIR_SATURATED_O2, nitrogenCycleDefaults } from '../config/nitrogen-cycle.js';
 
 const REF = REFERENCE_TEMPERATURE;
 const AMPLE_O2 = 8;
 const W = 100;
+const PH = 7.6;
 const SAT = { ...nitrogenCycleDefaults, aobAmmoniaHalfSaturation: 0, nobNitriteHalfSaturation: 0 };
 
 describe('calculateMaxBacteria', () => {
@@ -269,20 +274,20 @@ describe('ammoniaIn', () => {
 
 describe('calculateAmmoniaToNitrite', () => {
   it('returns zero consumption and production for no ammonia', () => {
-    const result = calculateAmmoniaToNitrite(0, W, 100, REF, AMPLE_O2);
+    const result = calculateAmmoniaToNitrite(0, W, 100, REF, AMPLE_O2, PH);
     expect(result.ammoniaConsumed).toBe(0);
     expect(result.nitriteProduced).toBe(0);
   });
 
   it('returns zero for no bacteria', () => {
-    const result = calculateAmmoniaToNitrite(1.0, W, 0, REF, AMPLE_O2);
+    const result = calculateAmmoniaToNitrite(1.0, W, 0, REF, AMPLE_O2, PH);
     expect(result.ammoniaConsumed).toBe(0);
     expect(result.nitriteProduced).toBe(0);
   });
 
   it('reports no utilization when a tuned-down rate leaves no capacity at all', () => {
     const noRate = { ...nitrogenCycleDefaults, bacteriaProcessingRate: 0 };
-    const result = calculateAmmoniaToNitrite(1.0, W, 100, REF, AMPLE_O2, noRate);
+    const result = calculateAmmoniaToNitrite(1.0, W, 100, REF, AMPLE_O2, PH, noRate);
 
     expect(result.ammoniaConsumed).toBe(0);
     expect(result.utilization).toBe(0);
@@ -290,8 +295,8 @@ describe('calculateAmmoniaToNitrite', () => {
 
   it('spends alkalinity in proportion to the nitrogen it oxidises — 7.14 mg CaCO3 per mg N', () => {
     const glut = 1e6;
-    const one = calculateAmmoniaToNitrite(glut, W, 100, REF, AMPLE_O2, SAT);
-    const two = calculateAmmoniaToNitrite(glut, W, 200, REF, AMPLE_O2, SAT);
+    const one = calculateAmmoniaToNitrite(glut, W, 100, REF, AMPLE_O2, PH, SAT);
+    const two = calculateAmmoniaToNitrite(glut, W, 200, REF, AMPLE_O2, PH, SAT);
     const nitrogen = one.ammoniaConsumed * (MW_N / MW_NH3);
 
     expect(one.alkalinityMoved / nitrogen).toBeCloseTo(-7.14, 2);
@@ -300,8 +305,8 @@ describe('calculateAmmoniaToNitrite', () => {
 
   it('doubles the mass it clears when the colony doubles', () => {
     const glut = 1e6;
-    const one = calculateAmmoniaToNitrite(glut, W, 100, REF, AMPLE_O2, SAT).ammoniaConsumed;
-    const two = calculateAmmoniaToNitrite(glut, W, 200, REF, AMPLE_O2, SAT).ammoniaConsumed;
+    const one = calculateAmmoniaToNitrite(glut, W, 100, REF, AMPLE_O2, PH, SAT).ammoniaConsumed;
+    const two = calculateAmmoniaToNitrite(glut, W, 200, REF, AMPLE_O2, PH, SAT).ammoniaConsumed;
 
     expect(one).toBeGreaterThan(0);
     expect(two).toBeCloseTo(one * 2, 10);
@@ -309,7 +314,7 @@ describe('calculateAmmoniaToNitrite', () => {
 
   it('clears mg per bacteria unit — the rate carries no litres', () => {
     const bacteria = 100;
-    const { ammoniaConsumed } = calculateAmmoniaToNitrite(1e6, W, bacteria, REF, AMPLE_O2, SAT);
+    const { ammoniaConsumed } = calculateAmmoniaToNitrite(1e6, W, bacteria, REF, AMPLE_O2, PH, SAT);
 
     expect(ammoniaConsumed).toBeCloseTo(
       bacteria *
@@ -323,13 +328,13 @@ describe('calculateAmmoniaToNitrite', () => {
   it('never takes more ammonia than the water holds, however large the colony', () => {
     const ammoniaMass = 0.001;
     for (const bacteria of [1e3, 1e6, 1e9]) {
-      const { ammoniaConsumed } = calculateAmmoniaToNitrite(ammoniaMass, W, bacteria, REF, AMPLE_O2);
+      const { ammoniaConsumed } = calculateAmmoniaToNitrite(ammoniaMass, W, bacteria, REF, AMPLE_O2, PH);
       expect(ammoniaConsumed).toBeLessThan(ammoniaMass);
     }
   });
 
   it('scales nitrite produced by MW_NO2 / MW_NH3 (N-mass conserved)', () => {
-    const { ammoniaConsumed, nitriteProduced } = calculateAmmoniaToNitrite(100, W, 100, REF, AMPLE_O2);
+    const { ammoniaConsumed, nitriteProduced } = calculateAmmoniaToNitrite(100, W, 100, REF, AMPLE_O2, PH);
 
     expect(ammoniaConsumed).toBeGreaterThan(0);
     expect(nitriteProduced).toBeCloseTo(ammoniaConsumed * NH3_TO_NO2_MASS_RATIO, 10);
@@ -337,15 +342,15 @@ describe('calculateAmmoniaToNitrite', () => {
   });
 
   it('pays for the ammonia it oxidises at the reaction rate, not at a rate of its own', () => {
-    const { ammoniaConsumed, oxygenConsumedMg } = calculateAmmoniaToNitrite(100, W, 100, REF, AMPLE_O2);
+    const { ammoniaConsumed, oxygenConsumedMg } = calculateAmmoniaToNitrite(100, W, 100, REF, AMPLE_O2, PH);
 
     expect(oxygenConsumedMg).toBeCloseTo(ammoniaConsumed * O2_PER_NH3_OXIDIZED, 12);
   });
 
   it('spends nothing on an hour it converts nothing in', () => {
-    expect(calculateAmmoniaToNitrite(0, W, 100, REF, AMPLE_O2).oxygenConsumedMg).toBe(0);
-    expect(calculateAmmoniaToNitrite(100, W, 0, REF, AMPLE_O2).oxygenConsumedMg).toBe(0);
-    expect(calculateAmmoniaToNitrite(100, W, 100, REF, 0).oxygenConsumedMg).toBe(0);
+    expect(calculateAmmoniaToNitrite(0, W, 100, REF, AMPLE_O2, PH).oxygenConsumedMg).toBe(0);
+    expect(calculateAmmoniaToNitrite(100, W, 0, REF, AMPLE_O2, PH).oxygenConsumedMg).toBe(0);
+    expect(calculateAmmoniaToNitrite(100, W, 100, REF, 0, PH).oxygenConsumedMg).toBe(0);
   });
 });
 
@@ -354,7 +359,7 @@ describe('aobCapacity / nobCapacity', () => {
     const glut = 1e6;
     const cold = 18;
 
-    expect(calculateAmmoniaToNitrite(glut, W, 250, cold, AMPLE_O2, SAT).ammoniaConsumed).toBe(aobCapacity(250, cold, AMPLE_O2));
+    expect(calculateAmmoniaToNitrite(glut, W, 250, cold, AMPLE_O2, PH, SAT).ammoniaConsumed).toBe(aobCapacity(250, cold, AMPLE_O2));
     expect(calculateNitriteToNitrate(glut, W, 250, cold, AMPLE_O2, SAT).nitriteConsumed).toBe(nobCapacity(250, cold, AMPLE_O2));
   });
 
@@ -436,7 +441,7 @@ describe('calculateNitriteToNitrate', () => {
   it('clears exactly what AOB produce at population parity, in the water both rates are quoted in', () => {
     const bacteria = 100;
     const saturated = AIR_SATURATED_O2;
-    const { ammoniaConsumed, nitriteProduced } = calculateAmmoniaToNitrite(1e6, W, bacteria, REF, saturated, SAT);
+    const { ammoniaConsumed, nitriteProduced } = calculateAmmoniaToNitrite(1e6, W, bacteria, REF, saturated, PH, SAT);
     const { nitriteConsumed } = calculateNitriteToNitrate(1e6, W, bacteria, REF, saturated, SAT);
 
     expect(nitriteConsumed).toBeCloseTo(nitriteProduced, 10);
@@ -450,7 +455,7 @@ describe('calculateNitriteToNitrate', () => {
     const bacteria = 100;
     const shortfall = (oxygen: number): number =>
       calculateNitriteToNitrate(1e6, W, bacteria, REF, oxygen, SAT).nitriteConsumed /
-      calculateAmmoniaToNitrite(1e6, W, bacteria, REF, oxygen, SAT).nitriteProduced;
+      calculateAmmoniaToNitrite(1e6, W, bacteria, REF, oxygen, PH, SAT).nitriteProduced;
 
     let previous = 1;
     for (const oxygen of [8, 4, 2, 1, 0.5, 0.25, 0.1]) {
@@ -465,10 +470,10 @@ describe('substrate saturation', () => {
   const stages = [
     {
       name: 'AOB on ammonia',
-      k: nitrogenCycleDefaults.aobAmmoniaHalfSaturation,
+      k: aobTotalAmmoniaHalfSaturation(PH, REF),
       capacity: (bacteria: number): number => aobCapacity(bacteria, REF, AMPLE_O2),
       consumed: (mass: number, bacteria: number): number =>
-        calculateAmmoniaToNitrite(mass, W, bacteria, REF, AMPLE_O2).ammoniaConsumed,
+        calculateAmmoniaToNitrite(mass, W, bacteria, REF, AMPLE_O2, PH).ammoniaConsumed,
     },
     {
       name: 'NOB on nitrite',
@@ -504,6 +509,59 @@ describe('substrate saturation', () => {
       });
     });
   }
+});
+
+describe('AOB on free ammonia', () => {
+  const AMMONIA = getMassFromPpm(1, W);
+  const oxidised = (ph: number, temperature = REF): number =>
+    calculateAmmoniaToNitrite(AMMONIA, W, 1000, temperature, AMPLE_O2, ph).ammoniaConsumed;
+
+  it('slows as the pH falls and quickens as it rises, on the same total ammonia', () => {
+    const rates = [4.5, 5, 6, 7, 8, 9].map((ph) => oxidised(ph));
+    expect(rates.every((rate, i) => i === 0 || rate > rates[i - 1])).toBe(true);
+    expect(rates[0]).toBeGreaterThan(0);
+  });
+
+  it('reads the free share and nothing else: the same free NH₃ feeds a colony alike at any pH', () => {
+    const { aobAmmoniaHalfSaturation } = nitrogenCycleDefaults;
+    for (const ph of [5, 6.5, 8]) {
+      const total = aobTotalAmmoniaHalfSaturation(ph, REF);
+      expect(total * unionizedAmmoniaFraction(ph, REF)).toBeCloseTo(aobAmmoniaHalfSaturation, 12);
+    }
+  });
+
+  it('falls in proportion to the free share where ammonia is scarce', () => {
+    expect(oxidised(5) / oxidised(6)).toBeCloseTo(unionizedAmmoniaFraction(5, REF) / unionizedAmmoniaFraction(6, REF), 2);
+  });
+
+  const soured = (kh: number): SimulationState =>
+    produce(createSimulation({ tankCapacity: 100, tapKh: 0, substrate: { type: 'none' } }), (draft) => {
+      draft.resources.kh = getKhMass(kh, draft.resources.water);
+      draft.resources.ammonia = getMassFromPpm(5, draft.resources.water);
+      draft.resources.aob = 20000;
+      draft.resources.nob = 20000;
+    });
+  const spentIn = (days: number, start: SimulationState): SimulationState => {
+    let state = start;
+    for (let hour = 0; hour < days * 24; hour++) state = tick(state);
+    return state;
+  };
+
+  it('stalls as the KH runs out, the ammonia left standing as ammonium, where a buffered tank clears it', () => {
+    const buffered = spentIn(20, soured(10)).resources;
+    const spent = spentIn(20, soured(0.5)).resources;
+
+    expect(getPpm(buffered.ammonia, buffered.water)).toBeLessThan(0.1);
+    expect(getPpm(spent.ammonia, spent.water)).toBeGreaterThan(1);
+    expect(freeAmmoniaPpm(spent)).toBeLessThan(0.01);
+  });
+
+  it('stays finite however little KH the water holds', () => {
+    for (const kh of [-1, -1e-9, 0, 1e-9, 0.01]) {
+      const { ammonia, nitrite, nitrate, aob, nob, kh: left } = spentIn(2, soured(kh)).resources;
+      expect([ammonia, nitrite, nitrate, aob, nob, left].every(Number.isFinite)).toBe(true);
+    }
+  });
 });
 
 describe('nitrifierOxygenFactor', () => {
@@ -563,7 +621,7 @@ describe('nobProcessingRateMultiplier', () => {
         aobOxygenHalfSaturation: aobK,
         nobOxygenHalfSaturation: nobK,
       };
-      const { nitriteProduced } = calculateAmmoniaToNitrite(1e6, W, 100, REF, AIR_SATURATED_O2, config);
+      const { nitriteProduced } = calculateAmmoniaToNitrite(1e6, W, 100, REF, AIR_SATURATED_O2, PH, config);
       const { nitriteConsumed } = calculateNitriteToNitrate(1e6, W, 100, REF, AIR_SATURATED_O2, config);
 
       expect(nitriteConsumed).toBeCloseTo(nitriteProduced, 10);

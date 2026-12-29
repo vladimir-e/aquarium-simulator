@@ -5,11 +5,12 @@ import {
   dueActions,
   isKeeperHourOf,
   rescapeTank,
+  rescueTank,
   thinToFloor,
   type Schedule,
 } from '../scenarios/keeper.js';
 import { DEFAULT_CONFIG } from '../../simulation/config/index.js';
-import { floorCover, isOvergrown, resetHardscape, totalFishMass } from '../../simulation/index.js';
+import { floorCover, getDkh, isOvergrown, resetHardscape, totalFishMass } from '../../simulation/index.js';
 import { findSetup, toConfig, toSeed } from '../scenarios/setups.js';
 
 const stocked = createSimulation(toConfig(findSetup('nano')), toSeed(findSetup('nano')), 1);
@@ -67,6 +68,20 @@ describe('rescapeTank', () => {
     expect(after.equipment.hardscape.items).toEqual(resetHardscape(scaped).equipment.hardscape.items);
     expect(after.plants).toHaveLength(Math.floor(scaped.plants.length / 2));
     expect(after.resources.aob).toBeLessThan(scaped.resources.aob);
+  });
+});
+
+describe('rescueTank', () => {
+  it('changes the water at the hardness it is given and leaves the tap as it was', () => {
+    const before = stocked.resources;
+    const after = rescueTank(stocked, { day: 1, share: 0.5, tapKh: 20 }, DEFAULT_CONFIG);
+
+    expect(after.resources.nitrate).toBeCloseTo(before.nitrate / 2, 10);
+    expect(getDkh(after.resources.kh, after.resources.water)).toBeCloseTo(
+      (getDkh(before.kh, before.water) + 20) / 2,
+      10
+    );
+    expect(after.environment).toBe(stocked.environment);
   });
 });
 

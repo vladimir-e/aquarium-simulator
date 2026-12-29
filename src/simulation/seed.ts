@@ -27,7 +27,6 @@ import { mapNutrients, type NutrientVector } from './config/nutrients.js';
 import { addOrganics, foodRecipe, portion, scaleOrganics, type Organics } from './core/organics.js';
 import { alkalinityMoved, MW_NO3, NH3_TO_NO2_MASS_RATIO, PROTONS_PER_N } from './core/chemistry.js';
 import { getGhMass, getKhMass } from './resources/helpers.js';
-import { KhResource } from './resources/kh.js';
 import { STOCKED_FISH_SIZE, stockFish } from './livestock/create-fish.js';
 import { createPlant } from './plants/create-plant.js';
 
@@ -257,7 +256,7 @@ export function cycledHardness(
   const rotNitrogen = cycledRot(type, capacity).nitrate / MW_NO3;
   const nitrified = alkalinityMoved(rotNitrogen, PROTONS_PER_N.mint + PROTONS_PER_N.nitrify);
   return {
-    kh: Math.max(KhResource.bounds.min, getKhMass(tapKh - taken, capacity) + nitrified),
+    kh: Math.max(0, getKhMass(tapKh - taken, capacity) + nitrified),
     gh: getGhMass(tapGh - taken, capacity),
   };
 }

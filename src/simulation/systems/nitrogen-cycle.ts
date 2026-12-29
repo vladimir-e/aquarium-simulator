@@ -261,12 +261,27 @@ export function nobCapacity(
 }
 
 /**
+ * Total ammonia, ppm, at which AOB run at half rate in water this acid and this
+ * warm. They take up the unionized form, so the less of the ammonia stands as
+ * NH₃ the more of it has to stand to feed them as well.
+ */
+export function aobTotalAmmoniaHalfSaturation(
+  ph: number,
+  temperature: number,
+  config: NitrogenCycleConfig = nitrogenCycleDefaults
+): number {
+  return config.aobAmmoniaHalfSaturation / unionizedAmmoniaFraction(ph, temperature);
+}
+
+/**
  * Calculate ammonia to nitrite conversion by AOB bacteria.
  *
- * The colony's capacity is a Monod maximum on total ammonia as well as on
- * oxygen: at `aobAmmoniaHalfSaturation` it runs at half of it, so a mature
- * colony holds a trace of ammonia rather than none, and a pulse stands until
- * the colony has worked it down. Nothing is oxidised in a tank with no water.
+ * The colony's capacity is a Monod maximum on free NH₃ as well as on oxygen:
+ * at `aobAmmoniaHalfSaturation` it runs at half of it, so a mature colony
+ * holds a trace of ammonia rather than none, and a pulse stands until the
+ * colony has worked it down. The ammonium around it refills the free form as
+ * fast as it is drawn, so the colony draws on the whole pool. Nothing is
+ * oxidised in a tank with no water.
  *
  * N-mass is conserved; compound mass scales with MW. NO2⁻ produced =
  * NH3 consumed × MW_NO2 / MW_NH3 ≈ 2.702.
@@ -280,6 +295,7 @@ export function calculateAmmoniaToNitrite(
   aobPopulation: number,
   temperature: number,
   oxygen: number,
+  ph: number,
   config: NitrogenCycleConfig = nitrogenCycleDefaults
 ): {
   ammoniaConsumed: number;
@@ -290,7 +306,9 @@ export function calculateAmmoniaToNitrite(
 } {
   const capacity = aobCapacity(aobPopulation, temperature, oxygen, config);
   const ammoniaConsumed =
-    water > 0 ? monodUptake(ammoniaMass, capacity, config.aobAmmoniaHalfSaturation * water) : 0;
+    water > 0
+      ? monodUptake(ammoniaMass, capacity, aobTotalAmmoniaHalfSaturation(ph, temperature, config) * water)
+      : 0;
   return {
     ammoniaConsumed,
     nitriteProduced: ammoniaConsumed * NH3_TO_NO2_MASS_RATIO,
@@ -377,6 +395,9 @@ export function sustainedColony(
  * that colony can use. The seeding trickle is left out — it is orders of
  * magnitude under either flow at any colony that is doing work.
  *
+ * The supply sets the colony and the pH what it holds: the ammonia climbs until
+ * its free share feeds this population, in acid water as in alkaline.
+ *
  * Oxygen and the supply pace scale growth and throughput alike, so they cancel
  * out of the balance and warmth moves it by the death rate alone. Both are read
  * in air-saturated water, and a colony sized for an anoxic tank is the one it
@@ -448,7 +469,7 @@ function nitrify(
   const ceiling = calculateMaxBacteria(resources.surface, config);
   const colonies = { aob: Math.min(resources.aob, ceiling), nob: Math.min(resources.nob, ceiling) };
   const { water, temperature } = resources;
-  const aob = calculateAmmoniaToNitrite(resources.ammonia, water, colonies.aob, temperature, oxygen, config);
+  const aob = calculateAmmoniaToNitrite(resources.ammonia, water, colonies.aob, temperature, oxygen, getPh(resources), config);
   const nob = calculateNitriteToNitrate(
     resources.nitrite + aob.nitriteProduced,
     water,

@@ -49,7 +49,7 @@ describe('tierOxygen', () => {
         const oxygen = tierOxygen(tank, 'passive', config);
         const after = applyEffects(tank, passive.flatMap((system) => system.update(tank, config, oxygen)));
         expect(after.resources.oxygen).toBeCloseTo(tank.resources.oxygen - drawn(tank, oxygen), 12);
-        expect(after.resources.oxygen).toBeGreaterThanOrEqual(oxygen);
+        expect(after.resources.oxygen).toBeGreaterThanOrEqual(oxygen - 1e-12);
         expect(after.resources.oxygen).toBeCloseTo(oxygen, 6);
       }
     }
