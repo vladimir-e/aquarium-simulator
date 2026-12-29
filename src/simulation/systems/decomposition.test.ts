@@ -17,6 +17,8 @@ import {
   rotPace,
   rotRates,
   settlingRate,
+  settlingShare,
+  suspensionShare,
 } from './decomposition.js';
 import { nitrogenCycleSystem } from './nitrogen-cycle.js';
 import { tierOxygen } from './index.js';
@@ -103,6 +105,30 @@ describe('settlingRate', () => {
         })
       )
     ).toBe(0);
+  });
+});
+
+describe('settlingShare', () => {
+  it('is the whole of still-water settling in still water, and what the rate is of its tunable in any flow', () => {
+    expect(settlingShare(graveled())).toBe(1);
+    const stirred = graveled((draft) => {
+      draft.resources.flow = 250;
+    });
+    expect(settlingShare(stirred)).toBeLessThan(1);
+    expect(settlingRate(stirred)).toBeCloseTo(config.settlingRate * settlingShare(stirred), 12);
+  });
+});
+
+describe('suspensionShare', () => {
+  it('is the flow’s alone: the bed’s share over a bed, and the same over a bare bottom, where food and waste settle nowhere', () => {
+    const flowing = (draft: SimulationState): void => {
+      draft.resources.flow = 250;
+    };
+    const bedded = graveled(flowing);
+    const bare = produce(createSimulation({ tankCapacity: 100 }), flowing);
+    expect(suspensionShare(bedded)).toBeCloseTo(settlingShare(bedded), 12);
+    expect(suspensionShare(bare)).toBeCloseTo(suspensionShare(bedded), 12);
+    expect(settlingShare(bare)).toBe(0);
   });
 });
 

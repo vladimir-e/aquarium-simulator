@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ALGAE_KINDS, bloomCoverage } from './index.js';
+import { ALGAE, ALGAE_KINDS, bloomCoverage } from './index.js';
 import { bloomParams } from '../flora/params.js';
 import { applyAction } from '../actions/index.js';
 import { BLOOM_VISIBLE_LINE } from '../alerts/bloom.js';
@@ -8,7 +8,7 @@ import { HOURS_PER_DAY } from '../core/clock.js';
 import { sum } from '../core/sum.js';
 import { stocked } from '../systems/flora-budget.js';
 import type { Plant, SimulationState } from '../state.js';
-import { DARK, floraTank, grow, litDay, runFlora } from '../tests/flora.js';
+import { DARK, floraTank, grow, litDay, runFlora, SUSPENDING_TURNOVER } from '../tests/flora.js';
 import { plantRecord } from '../tests/plant.js';
 
 const config = DEFAULT_CONFIG;
@@ -26,12 +26,27 @@ describe.each(ALGAE_KINDS)('%s on its energy budget', (kind) => {
   });
 
   it('dies back in the dark and logs it once — the spores that land after starve unseen — and regrows once relit', () => {
-    const dark = runFlora(floraTank({ algae: { [kind]: 10 } }), 60 * HOURS_PER_DAY, DARK);
+    // Held in suspension, so the dark alone takes it: settling has its own tests.
+    const dark = runFlora(floraTank({ algae: { [kind]: 10 }, flow: 100 * SUSPENDING_TURNOVER }), 60 * HOURS_PER_DAY, DARK);
     const dieBacks = dark.hours.filter((hour) => hour.algae[kind].vitality.newCondition <= 0);
     expect(dieBacks.length).toBeGreaterThan(1);
     expect(dark.state.logs.filter((log) => log.event === 'algae-died')).toHaveLength(1);
     expect(bloomCoverage(dark.state, kind)).toBeLessThan(BLOOM_VISIBLE_LINE);
     expect(bloomCoverage(runFlora(dark.state, 30 * HOURS_PER_DAY, litDay(60)).state, kind)).toBeGreaterThan(BLOOM_VISIBLE_LINE);
+  });
+});
+
+describe('a full habitat', () => {
+  // cm² of light a gram of cells takes. Chlorophyll's specific absorption over PAR is 0.015–0.02 m², 150–200 cm², a
+  // mg (Kirk 2011, Light and Photosynthesis in Aquatic Ecosystems), and a gram of algal organic matter carries 10–20 mg
+  // of it, 1–2 %: 150 × 10 to 200 × 20.
+  const CROSS_SECTION = [150 * 10, 200 * 20];
+  const perGram = { greenWater: config.optics.algaeAttenuationPerCm * 1000, film: config.optics.algaeCoatOpticalDepth };
+
+  it.each(ALGAE_KINDS)('holds the grams of %s its optics read: one mass for its light, its gases and its nutrients', (kind) => {
+    const crossSection = perGram[kind] / ALGAE[kind].tissueDensity;
+    expect(crossSection).toBeGreaterThan(CROSS_SECTION[0]);
+    expect(crossSection).toBeLessThan(CROSS_SECTION[1]);
   });
 });
 

@@ -27,6 +27,7 @@ to keep earning.
 | Temperature | <Badge text="settled" variant="success" /> | One Q10 factor across oxidation, growth and decay, because they are one metabolism. |
 | Guild seeding | <Badge text="settled" variant="success" /> | A trickle per litre of water that never stops, so a guild is always present and grows the moment it has feedstock — no concentration gate. |
 | Rot | <Badge text="settled" variant="success" /> | One first-order law for every pool, each at its own rate: Q10 on temperature, a Monod on the oxygen there is, and a slow anaerobic path that runs without it. |
+| Settling | <Badge text="scaffolding" variant="caution" /> | Food and waste leave the water for the bed at a fixed share an hour, whatever the depth; green water sinks at a speed over the tank's height ([Algae](/subsystems/algae/#settling)). They share only the flow that holds them up. |
 | Ammonia's other consumers | <Badge text="settled" variant="success" /> | Plants and the blooms take ammonia into their stores, from what the colony left; the colony works on what they leave and the hour's arrivals. |
 | N mass conservation | <Badge text="settled" variant="success" /> | Water, organics, the bed's store and every body — plant and bloom tissue and stores, fish, their guts and their clutches — conserve N per atom, whichever form it was taken in. It enters only as food, fertilizer, root tabs and stocked fish and plants, and leaves only with water changes, the gravel vac and the fish and plants taken out. |
 | Colony sizing on inert beds | <Badge text="settled" variant="success" /> | A colony grows to the load it is fed, not to the surface under it, so an inert bed's smaller surface lowers the ceiling without setting the cycling clock. |
@@ -68,8 +69,8 @@ separately. A tank that cannot run the reaction does not pay for it.
 | Stock | Fills it | Drains it | Unit |
 |---|---|---|---|
 | `food` | Feeding, at the food's composition | Fish eating; rot; settling into the bed | g |
-| `waste` | Fish feces, dead fish and eggs, plant and bloom shedding and die-back, scrubbed film, a disturbed bed | Rot; settling into the bed | g |
-| mulm | Food and waste settling; a fresh bed's own organics | Rot; a gravel vac; disturbance, back into `waste` | g |
+| `waste` | Fish feces, dead fish and eggs, plant and bloom shedding and die-back, scrubbed film, green water settled on a bare bottom, a disturbed bed | Rot; settling into the bed | g |
+| mulm | Food and waste settling; green water settling, whole; a fresh bed's own organics | Rot; a gravel vac; disturbance, back into `waste` | g |
 | `ammonia` | Rot; fish gill excretion — a meal's excess and every gram burned | Plant and bloom growth, from what the colony left; AOB oxidation; water change removes proportional mass | mg |
 | `phosphate` · `potassium` · `iron` | Rot, at what each pool holds; fish excretion; fertilizer dosing; the bed's leak | Plant and bloom growth; water change | mg |
 | `nitrite` | AOB oxidation, × 2.702 | NOB oxidation; water change | mg |

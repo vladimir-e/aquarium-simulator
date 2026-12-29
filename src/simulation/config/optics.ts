@@ -25,14 +25,13 @@ export interface OpticsConfig {
 export const opticsDefaults: OpticsConfig = {
   waterAttenuationPerCm: 0.010,
   leafAttenuationPerLai: 0.7,
-  // A bloom takes light by its coverage, the keeper's reading of it, as it
-  // fixes and burns by its coverage: light per % and gas flux per % are both
-  // anchored there, and grams are what the budget sees, so a kind's tissue
-  // density moves with its pace and its optics do not. Phytoplankton take
-  // about 0.02 m² per mg of chlorophyll, and chlorophyll is about 1 % of their
-  // organic matter, so 2,000–3,000 cm² a gram of what a reader sees: a full
-  // column is heavy green water's 30 mg/L of dry cells, 0.09 /cm, and a full
-  // coat a green film's 0.3 mg/cm², an optical depth of 0.9 that passes 41 %.
+  // A bloom takes light by its coverage, the keeper's reading of it, and its
+  // coverage is its grams over what a full habitat holds (`tissueDensity`), so
+  // these are the optics of that mass. Phytoplankton take about 0.02 m² per mg
+  // of chlorophyll, and chlorophyll is about 1 % of their organic matter, so
+  // 2,000–3,000 cm² a gram of what a reader sees: a full column is heavy green
+  // water's 30 mg/L of dry cells, 0.09 /cm, and a full coat a green film's
+  // 0.3 mg/cm², an optical depth of 0.9 that passes 41 %.
   algaeAttenuationPerCm: 0.09,
   algaeCoatOpticalDepth: 0.9,
 };

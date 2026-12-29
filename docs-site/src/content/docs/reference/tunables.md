@@ -47,7 +47,7 @@ off — which is the part that makes a number checkable.
 | `oxygenHalfSaturation` | Dissolved O₂ at which the aerobic path runs at half rate | mg/L |
 | `anaerobicShare` | The anaerobic path's pace in water with no oxygen, as a share of the aerobic | of aerobic |
 | `settlingRate` | First-order rate food and standing waste settle into the bed in still water | /hr |
-| `settlingHalfTurnover` | Tank turnovers per hour at which flow halves settling | turnovers/hr |
+| `settlingHalfTurnover` | Tank turnovers per hour at which flow halves settling — food's, waste's and green water's | turnovers/hr |
 
 ## Nitrogen cycle
 

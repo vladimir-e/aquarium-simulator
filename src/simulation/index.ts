@@ -408,6 +408,7 @@ export {
   REMOVED_BY,
   bloomTissue,
   bloomRateUnits,
+  bloomSettlingRate,
   bloomFeeder,
   bloomFixer,
   sporesBuilt,

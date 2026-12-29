@@ -284,7 +284,9 @@ describe('bacteriaReadout', () => {
         const { budget } = state.algae[kind];
         return sum + bloomParams(kind, config.plants).qMin.nitrate * budget.structure + budget.stores.nitrate;
       }, 0);
-    const ammoniaTaken = (bloomNitrogen(next) - bloomNitrogen(blooming)) * NO3_TO_NH3_MASS_RATIO;
+    const ahead = readHourAhead(blooming, config);
+    const settled = ALGAE_KINDS.reduce((sum, kind) => sum + ahead.algae[kind].settled.nutrients.nitrate, 0);
+    const ammoniaTaken = (bloomNitrogen(next) - bloomNitrogen(blooming) + settled) * NO3_TO_NH3_MASS_RATIO;
     const moved = (next.resources.ammonia - blooming.resources.ammonia) / water;
 
     expect(rates.algaeAmmoniaUptake).toBeGreaterThan(0);
@@ -312,14 +314,13 @@ describe('bacteriaReadout', () => {
 });
 
 describe('projectNitritePeak', () => {
-  it('finds the peak the engine reaches on a fishless, unlit soil tank, where only spores feed beside the chain: a little sooner and higher, by what they draw', () => {
+  it('finds the peak the engine reaches on a fishless, unlit soil tank, where only spores feed beside the chain: within hours of it and a little higher, by what they draw', () => {
     const state = soilTank({ lit: false });
     const projection = projectPeak(state)!;
     const engine = enginePeak(state);
 
     expect(projection.feeders).toEqual([]);
-    expect(projection.hours).toBeLessThanOrEqual(engine.hours);
-    expect((engine.hours - projection.hours) / engine.hours).toBeLessThan(0.02);
+    expect(Math.abs(engine.hours - projection.hours) / engine.hours).toBeLessThan(0.02);
     expect(projection.ppm).toBeGreaterThan(engine.ppm);
     expect((projection.ppm - engine.ppm) / engine.ppm).toBeLessThan(0.06);
     expect(bacteriaSummary(readBiofilter(state), projection)).toContain(

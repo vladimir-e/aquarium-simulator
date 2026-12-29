@@ -139,6 +139,7 @@ export function readHourAhead(state: SimulationState, config: TunableConfig): Ho
         light,
         fluxes,
         shedding,
+        settled: flora.algae[kind].settled,
         waterUptake,
         allelopathy,
         condition: planted.algae[kind].condition,

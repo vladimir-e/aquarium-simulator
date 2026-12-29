@@ -26,7 +26,8 @@ import type { TunableConfig } from '../../simulation/config/index.js';
  * On version mismatch, stored data is discarded.
  *
  * v39: `EvaporationConfig` trades `baseRatePerDay` and `tempDoublingInterval`
- *      for `transferRate` and `roomHumidity`.
+ *      for `transferRate` and `roomHumidity`. A bloom's grams are the cells
+ *      its optics read, so an older bloom would load at 15-18× its coverage.
  * v38: Organic matter has a composition. `Organics` gains `carbon`, grams of
  *      it; `Resources.food` and `Fish.gut` become organics, food at the recipe
  *      it was fed at. `TunableConfig` trades `decay` for `decomposition`;

@@ -717,12 +717,13 @@ describe('a bloom fed on ammonia', () => {
     fed = run(start, 3 * 24);
   });
 
-  it('builds the ammonia the water loses into its tissue, with no nitrate to take', () => {
-    const tissueNitrogen = (state: SimulationState): number => (floraContent(state).nitrate / MW_NO3) * MW_N;
-    const ammoniaNitrogen = (state: SimulationState): number => (state.resources.ammonia / MW_NH3) * MW_N;
+  it('builds the ammonia the water loses into its tissue, standing and settled, with no nitrate to take', () => {
+    const tissueNitrogen = (state: SimulationState): number =>
+      ((floraContent(state).nitrate + state.resources.waste.nutrients.nitrate) / MW_NO3) * MW_N;
 
     const gained = tissueNitrogen(fed) - tissueNitrogen(start);
-    const lost = ammoniaNitrogen(start) - ammoniaNitrogen(fed);
+    // The seeding colony oxidises a little of the ammonia beside it, so the water's loss is read over every dissolved form.
+    const lost = dissolvedNitrogen(start) - dissolvedNitrogen(fed);
 
     expect(start.resources.nitrate).toBe(0);
     expect(gained / lost).toBeCloseTo(1, 2);
