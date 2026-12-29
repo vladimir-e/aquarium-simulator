@@ -24,6 +24,7 @@ the room — and toward a lit fixture's warmth — and water leaves for the air.
 | Evaporation rate | <Badge text="settled" variant="success" /> | A flux across the surface, driven by the vapour pressure the water holds over the room's air — so a small tank loses the larger share of itself, and a tank cooler than its room loses less. |
 | Concentration by evaporation | <Badge text="settled" variant="success" /> | Free, and written nowhere: solutes are stored as mass, so less water is more ppm with no code. |
 | Surface agitation and room air | <Badge text="scaffolding" variant="caution" /> | One transfer rate for every tank and one humidity for every room, as tunables. A filter return or a fan does not raise the loss, and evaporation takes no heat from the water. |
+| Condensation | <Badge text="missing" variant="danger" /> | The vapour deficit stops at zero, so water under the room's dew point gains nothing from the air. |
 | Lid classes | <Badge text="scaffolding" variant="caution" /> | Four hardcoded multipliers outside `config/`, so no declared range guards them and no tuning session can move them. |
 | Geometry tracks standing water | <Badge text="missing" variant="danger" /> | Depth and glass area are both derived from *capacity*. A half-drained tank is lit and colonised as if it were full. |
 | Seasons and weather | <Badge text="missing" variant="danger" /> | The room's mean and the tap are constants the caller sets at construction. |
@@ -98,23 +99,14 @@ deficit = p_sat(water temperature) − roomHumidity × p_sat(room temperature)  
 loss    = transferRate × deficit × surface × lidMultiplier                       L/day
 ```
 
-Water leaves across the surface, so the loss follows the box's floor area and
-not its volume, and holds steady as the level falls. The deficit is the
-saturated film on the water against the room's air: it grows with the water's
-warmth, shrinks in a warm or humid room, and reaches zero for water under the
-room's dew point. An open tank at 25.5 °C in a 22 °C room at half humidity
-loses about 3 mm a day.
+Water leaves across the surface, so the loss follows the box's floor area, not
+its volume: about 3 mm a day off an open tank, whatever its size.
 
 | Open tank, 25.5 °C in a 22 °C room | Surface | Loss | Share of the tank |
 |---|---|---|---|
 | 19 L (5 gal) | 0.09 m² | 0.3 L/day | 1.5 %/day |
 | 114 L (30 gal) | 0.30 m² | 1.0 L/day | 0.9 %/day |
 | 284 L (75 gal) | 0.54 m² | 1.8 L/day | 0.6 %/day |
-
-A keeper who tops those litres off from the tap adds the tap's minerals with
-none leaving, so an open tank's KH and GH climb until the weekly water change
-takes out as much as the week's top-offs brought
-([Water & gases](/subsystems/water-and-gases/#kh-and-ph)).
 
 | Lid | Multiplier |
 |---|---|

@@ -33,5 +33,5 @@ export interface EvaporationConfigMeta {
 
 export const evaporationConfigMeta: EvaporationConfigMeta[] = [
   { key: 'transferRate', label: 'Transfer Rate', unit: 'mm/day/kPa', min: 0.5, max: 4, step: 0.1 },
-  { key: 'roomHumidity', label: 'Room Humidity', unit: '', min: 0.1, max: 0.9, step: 0.05 },
+  { key: 'roomHumidity', label: 'Room Humidity', unit: 'fraction', min: 0.1, max: 0.9, step: 0.05 },
 ];
