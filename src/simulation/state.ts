@@ -84,9 +84,9 @@ export interface AlgaeState {
 export type Blooms = Record<AlgaeKind, AlgaeState>;
 
 /**
- * A clutch: a stock of eggs, not individuals. Water harm and predators thin
- * `eggs` as rates; `development` fills toward 1 at its species' pace, and the
- * whole eggs left then hatch as fry. A livebearer's clutch is the brood its
+ * A clutch: a stock of eggs, not individuals. Water harm, unmet upkeep and
+ * predators thin `eggs`, a whole count; `development` fills toward 1 at its
+ * species' pace, and the eggs left then hatch as fry. A livebearer's clutch is the brood its
  * mother carries, and dies with her.
  */
 export interface Clutch {

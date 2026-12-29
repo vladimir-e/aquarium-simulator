@@ -19,10 +19,11 @@ import {
   settlingRate,
 } from './decomposition.js';
 import { nitrogenCycleSystem } from './nitrogen-cycle.js';
+import { REFERENCE_TEMPERATURE } from '../core/kinetics.js';
 import { tierOxygen } from './index.js';
 
 const config = decompositionDefaults;
-const REF = config.referenceTemp;
+const REF = REFERENCE_TEMPERATURE;
 
 function graveled(change: (draft: SimulationState) => void = () => {}): SimulationState {
   return produce(createSimulation({ tankCapacity: 100, substrate: { type: 'gravel' } }), (draft) => {
@@ -35,17 +36,17 @@ const water = (temperature: number, oxygen: number): Pick<Resources, 'temperatur
 const totalRate = (rates: { aerobic: number; anaerobic: number }): number => rates.aerobic + rates.anaerobic;
 
 describe('rotPace', () => {
-  it('is 1 at the reference temperature and q10 per 10 °C either way', () => {
-    expect(rotPace(config.referenceTemp)).toBeCloseTo(1, 12);
-    expect(rotPace(config.referenceTemp + 10)).toBeCloseTo(config.q10, 12);
-    expect(rotPace(config.referenceTemp - 10)).toBeCloseTo(1 / config.q10, 12);
+  it('is 1 at the reference temperature and climbs through tank range with no optimum', () => {
+    expect(rotPace(REF)).toBe(1);
+    const paces = [5, 15, 25, 35, 40].map(rotPace);
+    expect(paces.every((pace, i) => i === 0 || pace > paces[i - 1])).toBe(true);
   });
 });
 
 describe('rotRates', () => {
   it('scales every pool’s rate by the one pace', () => {
     for (const pool of ORGANIC_POOLS) {
-      expect(totalRate(rotRates(pool, water(REF + 10, 8)))).toBeCloseTo(totalRate(rotRates(pool, water(REF, 8))) * config.q10, 12);
+      expect(totalRate(rotRates(pool, water(REF + 10, 8)))).toBeCloseTo(totalRate(rotRates(pool, water(REF, 8))) * rotPace(REF + 10), 12);
     }
   });
 

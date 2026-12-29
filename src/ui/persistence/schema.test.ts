@@ -497,7 +497,7 @@ describe('PersistedSimulationSchema', () => {
   it('round-trips a fry fish alongside an unhatched clutch', () => {
     const withOffspring = {
       ...withFish(fishRecord({ id: 'fry1', species: 'guppy', size: 20, age: 12, health: 98 })),
-      clutches: [{ id: 'c1', species: 'neon_tetra', eggs: 24.3, development: 0.6 }],
+      clutches: [{ id: 'c1', species: 'neon_tetra', eggs: 24, development: 0.6 }],
     };
     expect(PersistedSimulationSchema.safeParse(withOffspring).success).toBe(true);
   });
@@ -507,6 +507,11 @@ describe('PersistedSimulationSchema', () => {
       ...validSimulation,
       clutches: [{ id: 'c1', species: 'not_a_fish', eggs: 10, development: 0 }],
     };
+    expect(PersistedSimulationSchema.safeParse(badClutch).success).toBe(false);
+  });
+
+  it.each([0, 24.3])('rejects a clutch of %s eggs', (eggs) => {
+    const badClutch = { ...validSimulation, clutches: [{ id: 'c1', species: 'neon_tetra', eggs, development: 0 }] };
     expect(PersistedSimulationSchema.safeParse(badClutch).success).toBe(false);
   });
 
@@ -649,6 +654,7 @@ describe('PersistedStateSchema', () => {
     [31, 'the size death threshold'],
     [33, 'satiation, before the gut'],
     [37, 'organics without their composition'],
+    [38, 'rates quoted at 25 °C'],
   ];
 
   it('rejects every prior version, so no save survives a breaking bump', () => {

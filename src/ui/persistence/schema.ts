@@ -310,7 +310,7 @@ const ClutchSchema = z
   .object({
     id: z.string(),
     species: z.enum(FISH_SPECIES),
-    eggs: z.number().min(0),
+    eggs: z.number().int().min(1),
     development: z.number().min(0),
     motherId: z.string().optional(),
   })
@@ -403,8 +403,6 @@ export const PersistedSimulationSchema = z
 const DecompositionConfigSchema = z
   .object({
     rate: numbersFor(ORGANIC_POOLS, z.number().min(0)),
-    q10: z.number(),
-    referenceTemp: z.number(),
     oxygenHalfSaturation: z.number(),
     anaerobicShare: z.number().min(0),
     settlingRate: z.number().min(0),
@@ -420,8 +418,6 @@ const NitrogenCycleConfigSchema = z
     nobGrowthRate: z.number(),
     bacteriaPerCm2: z.number(),
     bacteriaDeathRate: z.number(),
-    q10: z.number(),
-    referenceTemp: z.number(),
     aobOxygenHalfSaturation: z.number(),
     nobOxygenHalfSaturation: z.number(),
     aobAmmoniaHalfSaturation: z.number(),
@@ -492,14 +488,11 @@ const PlantsConfigSchema = z
     highCo2HalfSaturation: z.number(),
     saturationIrradianceFactor: z.number(),
     baseRespirationRate: z.number(),
-    paceQ10: z.number(),
-    paceReferenceTemp: z.number(),
     oxygenHalfSaturation: z.number(),
     co2PerRateUnit: z.number(),
     // Vitality stressor severities
     starvationSeverity: z.number(),
     lightExcessiveSeverity: z.number(),
-    temperatureStressSeverity: z.number(),
     phStressSeverity: z.number(),
     ghStressSeverity: z.number(),
     nutrientDeficiencySeverity: z.number(),
@@ -508,7 +501,6 @@ const PlantsConfigSchema = z
     nitrateEdge: z.number(),
     // Vitality benefit peaks
     co2BenefitPeak: z.number(),
-    temperatureBenefitPeak: z.number(),
     phBenefitPeak: z.number(),
     maxSheddingRate: z.number(),
     somaShare: z.number().min(0).max(1),
@@ -543,7 +535,6 @@ const LivestockConfigSchema = z
     oxygenHalfSaturation: z.number(),
     foodNitrogenFraction: z.number(),
     foodCarbonFraction: z.number(),
-    temperatureStressSeverity: z.number(),
     phStressSeverity: z.number(),
     ghStressSeverity: z.number(),
     ammoniaStressSeverity: z.number(),

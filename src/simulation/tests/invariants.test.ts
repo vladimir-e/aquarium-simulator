@@ -40,7 +40,8 @@ import { bloomAt, bloomsTissue } from './blooms.js';
 import { BREEDING_TANK_MS } from './breeding-tank.js';
 import { leaves, nonFinitePaths } from './leaves.js';
 // The scenario setups are the shared definition of a real tank, so the engine invariants run over them.
-import { SETUPS, type Setup } from '../../cli/scenarios/setups.js';
+import { findSetup, SETUPS, toConfig, toSeed, type Setup } from '../../cli/scenarios/setups.js';
+import { totalFishMass } from '../actions/fish-management.js';
 import { keepTank } from '../../cli/scenarios/run.js';
 import { fishRecord, holdingEggs } from './fish.js';
 
@@ -137,6 +138,20 @@ describe('nitrogen mass', () => {
 
     expect(end.resources.ammonia + end.resources.nitrite).toBeLessThan(1);
     expect(nitrogenInPools(end) / nitrogenInPools(start)).toBeCloseTo(1, 2);
+  });
+
+  it('is conserved as a colony dies back in 38 °C water, still oxidising', () => {
+    const start = produce(cycledBareTank(), (draft) => {
+      draft.resources.temperature = 38;
+      draft.environment.roomTemperature = 38;
+      draft.resources.ammonia = 500;
+    });
+    const end = run(start, 1000);
+
+    expect(end.resources.aob).toBeLessThan(start.resources.aob / 2);
+    expect(end.resources.nob).toBeLessThan(start.resources.nob / 2);
+    expect(end.resources.nitrate).toBeGreaterThan(start.resources.nitrate);
+    expect(nitrogenInPools(end) / nitrogenInPools(start)).toBeCloseTo(1, 10);
   });
 
   it('is conserved through waste rot and the chain', () => {
@@ -461,7 +476,7 @@ describe('carbon mass', () => {
 
       expect(end.fish.map((f) => f.id)).not.toContain('fry');
       expect(end.plants.map((p) => p.id)).not.toContain('doomed');
-      expect(end.clutches.find((clutch) => clutch.id === 'laid')!.eggs).toBeLessThan(60);
+      expect(end.clutches.find((clutch) => clutch.id === 'laid')?.eggs ?? 0).toBeLessThan(60);
       expect(end.resources.food.grams).toBeLessThan(start.resources.food.grams);
       expect(end.equipment.substrate.organicReserve.grams).toBeGreaterThan(start.equipment.substrate.organicReserve.grams);
       expect(carbonIn(end) / carbonIn(start)).toBeCloseTo(1, 10);
@@ -490,6 +505,36 @@ describe('carbon mass', () => {
       for (const n of WASTE_NUTRIENTS) expect(mineralsInPools(end, n) / mineralsInPools(start, n)).toBeCloseTo(1, 10);
     }
   );
+
+  it('closes with nitrogen and every mineral over the hot tank’s two months, net of its food, as heat starves its fish and melts its carpet', () => {
+    const hot = findSetup('hot');
+    const start = sealed(
+      produce(createSimulation({ ...toConfig(hot), co2Generator: { enabled: false } }, toSeed(hot), 1), (draft) => {
+        draft.equipment.ato.enabled = false;
+      })
+    );
+    let state = start;
+    let fed: Organics = ofFood(0);
+    for (let hour = 0; hour < 60 * 24; hour++) {
+      const meal = ofFood(hour % 24 === 0 ? 0.01 * totalFishMass(state.fish) : 0);
+      fed = addOrganics(fed, meal);
+      state = tick(
+        produce(state, (draft) => {
+          draft.resources.food = addOrganics(draft.resources.food, meal);
+          draft.resources.oxygen = 8;
+        }),
+        SEALED
+      );
+    }
+
+    expect(state.fish.length).toBeLessThan(start.fish.length);
+    expect(state.plants.filter((p) => p.species === 'monte_carlo')).toHaveLength(0);
+    expect((carbonIn(state) - fed.carbon) / carbonIn(start)).toBeCloseTo(1, 10);
+    expect((nitrogenInPools(state) - nitrogenOfNitrate(fed.nutrients.nitrate)) / nitrogenInPools(start)).toBeCloseTo(1, 10);
+    for (const n of WASTE_NUTRIENTS) {
+      expect((mineralsInPools(state, n) - fed.nutrients[n]) / mineralsInPools(start, n)).toBeCloseTo(1, 10);
+    }
+  });
 
   it('travels intact from the flora into what it sheds and what it leaves dead', () => {
     const sword = plantRecord({ id: 'sword', species: 'amazon_sword', size: 50 });

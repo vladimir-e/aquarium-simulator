@@ -339,7 +339,7 @@ function clutchRow(clutch: Clutch): ClutchRosterRow {
     key: clutch.id,
     species: clutch.species,
     name: `${data.name} ${carried ? 'brood' : 'clutch'}`,
-    figure: `${Math.floor(clutch.eggs)} ${carried ? 'fry' : 'eggs'}`,
+    figure: `${clutch.eggs} ${carried ? 'fry' : 'eggs'}`,
     progress: `${Math.floor(clutch.development * 100)} % developed`,
   };
 }

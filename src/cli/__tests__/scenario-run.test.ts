@@ -7,6 +7,7 @@ import { toJson } from '../scenarios/report.js';
 import { keepTank, runScenario, sampleDays } from '../scenarios/run.js';
 import { KEEPER_HOUR } from '../scenarios/keeper.js';
 import { findSetup, type Setup } from '../scenarios/setups.js';
+import { toCelsius } from '../units.js';
 
 describe('sampleDays', () => {
   it('keeps the standard days up to the run and appends a non-standard last day', () => {
@@ -30,9 +31,15 @@ describe('runScenario', () => {
     expect(result.trace.map((row) => row.hour)).toEqual(Array.from({ length: 24 }, (_, h) => h));
   });
 
-  it('writes JSON that parses, keyed by label then reading', () => {
+  it('counts every species alive on each sample day', () => {
+    expect(Object.fromEntries(result.alive)).toEqual({ betta: [1, 1], anubias: [2, 2], java_fern: [2, 2] });
+  });
+
+  it('writes JSON that parses, keyed by label then reading, each species’ count after them', () => {
     const parsed = JSON.parse(toJson([{ label: 'nano', result }])) as Record<string, Record<string, unknown>>;
-    expect(Object.keys(parsed.nano!)).toEqual(READINGS.map((r) => r.id));
+    const species = ['betta', 'anubias', 'java_fern'].map((name) => `alive.${name}`);
+    expect(new Set(Object.keys(parsed.nano!))).toEqual(new Set([...READINGS.map((r) => r.id), ...species]));
+    expect(Object.values(parsed.nano!['alive.anubias'] as object)).toEqual([2, 2]);
   });
 });
 
@@ -83,6 +90,17 @@ describe('the keeper’s rescape', () => {
       },
     });
     expect(reset).toEqual([24 + KEEPER_HOUR + 1]);
+  });
+});
+
+describe('a heater failing', () => {
+  it('holds the water at its target until its day, and lets it cool to the room from there', () => {
+    const setup: Setup = { ...findSetup('nano'), roomF: 60, heaterFailsOn: 2 };
+    const temperature = (untilTick: number): number =>
+      keepTank(setup, { config: DEFAULT_CONFIG, untilTick }).resources.temperature;
+    const target = toCelsius(setup.heaterF!);
+    expect(temperature(24 + KEEPER_HOUR)).toBeCloseTo(target, 0);
+    expect(temperature(6 * 24)).toBeLessThan(target - 5);
   });
 });
 

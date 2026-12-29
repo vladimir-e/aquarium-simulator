@@ -14,6 +14,7 @@ import {
   debParams,
   droopLimits,
   FISH_COMPOSITION,
+  FISH_SPECIES_DATA,
   fillAtDroop,
   foodRecipe,
   fullDroopFactor,
@@ -21,12 +22,14 @@ import {
   offshootStructure,
   PLANT_SPECIES_DATA,
   plantLightTaken,
+  plantTraits,
   unitParams,
   REMOVED_BY,
   reserveYield,
   scarcest,
   starvation,
   storeFill,
+  thermalPace,
   TOXINS,
   waterToxins,
   wellFed,
@@ -35,6 +38,7 @@ import {
   type FloraFluxes,
   type FloraParams,
   type FloraState,
+  type FloraTraits,
   type AlgaeHabitat,
   type AlgaeKind,
   type BloomRemoval,
@@ -43,6 +47,7 @@ import {
   type OrganicElement,
   type Organics,
   type SimulationState,
+  type ThermalPace,
   type ToxinVector,
   type VitalityBreakdown,
   type VitalityFactor,
@@ -229,6 +234,21 @@ function heldBack(assimilation: number, row: Pick<BudgetRow, 'key' | 'label' | '
   return [{ ...row, text: String(100 - sharePercent(assimilation)), at: null, band: null, note: '' }];
 }
 
+/** What water outside an organism's band holds back of what it takes in, against what it owes at that warmth. */
+function heldByTemperature(
+  temperature: number,
+  [min, max]: readonly [number, number],
+  { supply, tau }: ThermalPace,
+  unit: string
+): BudgetRow[] {
+  if (temperature >= min && temperature <= max) return [];
+  return heldBack(supply / tau, { key: 'temperature', label: 'Held back by the temperature', unit, status: 'warn' });
+}
+
+function floraHeldByTemperature(traits: FloraTraits, temperature: number): BudgetRow[] {
+  return heldByTemperature(temperature, traits.tolerableTemp, thermalPace(temperature, traits.thermal), '% of intake');
+}
+
 /**
  * A plant's or a bloom's reserve, then what draws on it past the hour's
  * upkeep: the share of upkeep it could not pay, and the repair it buys.
@@ -402,6 +422,12 @@ function fishLedger(
         unit: '% of appetite',
         status: 'warn',
       }),
+      ...heldByTemperature(
+        state.resources.temperature,
+        FISH_SPECIES_DATA[fish.species].temperatureRange,
+        hour.pace,
+        '% of appetite'
+      ),
       dietRow(fish, foodRecipe(config)),
     ],
     stores: [],
@@ -507,6 +533,7 @@ function plantLedger(
     net: breakdown.net * TICKS_PER_DAY,
     budget: [
       ...floraBudget(plant.budget, p, fluxes, breakdown, sick),
+      ...floraHeldByTemperature(plantTraits(plant.species), state.resources.temperature),
       {
         key: 'offshoot',
         label: 'Plantlet',
@@ -597,6 +624,7 @@ function algaeLedger(state: SimulationState, config: TunableConfig, ahead: HourA
     net: breakdown.net * TICKS_PER_DAY,
     budget: [
       ...floraBudget(budget, p, next.fluxes, breakdown, sick),
+      ...floraHeldByTemperature(traits, state.resources.temperature),
       ...heldBack(next.allelopathy, { key: 'allelopathy', label: 'Held back by exudates', unit: '%', status: 'neutral' }),
     ],
     stores: storeRows(budget, p, next.fluxes, config.plants.droopEdge),

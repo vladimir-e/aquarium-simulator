@@ -15,7 +15,7 @@ import type { Fish } from '../state.js';
 import { draw, drawId, type RngState } from '../core/rng.js';
 import { NO_ORGANICS } from '../core/organics.js';
 import type { FishSex, FishSpecies } from './species.js';
-import { debParams, FISH_SPECIES_DATA, midRangeTemperature, speciesTau } from './species.js';
+import { debParams, FISH_SPECIES_DATA, midRangeTemperature, speciesPace } from './species.js';
 import { hatchling, size, stepDeb, type DebState } from '../systems/deb.js';
 import { appetite } from '../systems/digestion.js';
 import { NO_STRESS } from '../systems/reserve.js';
@@ -49,12 +49,13 @@ export interface Upbringing {
 
 /**
  * A fish fed without limit on a food that builds all a meal can, at `temperatureC` from hatching until it reaches
- * `target` size, its buffer spent every hour.
+ * `target` size, its buffer spent every hour. Its supply keeps up with τ, as Add-my-Pet reads the ages it is raised to.
  */
 export function raise(species: FishSpecies, target: number, temperatureC: number): Upbringing {
   if (!isStockableSize(species, target)) throw new RangeError(unstockableSizeMessage(species));
   const p = debParams(species);
-  const pace = { tau: speciesTau(species, temperatureC), omega: 1, stress: NO_STRESS };
+  const { tau } = speciesPace(species, temperatureC);
+  const pace = { tau, supply: tau, omega: 1, stress: NO_STRESS };
   let [budget, survival, hours] = [hatchling(p), 1, 0];
   while (size(budget, p) < target) {
     const fromGut = appetite({ species, budget }, pace);

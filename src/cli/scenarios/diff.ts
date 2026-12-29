@@ -1,14 +1,17 @@
 import { READINGS, type Grade } from './readings.js';
+import { ALIVE } from './report.js';
 
 type Sample = number | null | [number, Grade];
 
-export type Snapshot = Record<string, Record<string, Record<string, Sample>>>;
+type Readings = Record<string, Record<string, Sample>>;
+
+export type Snapshot = Record<string, Readings>;
 
 const MEANINGFUL_SHARE = 0.05;
 
 const setupName = (label: string): string => label.split(' ')[0]!;
 
-const sampleDays = (readings: Record<string, Record<string, Sample>>): Set<string> =>
+const sampleDays = (readings: Readings): Set<string> =>
   new Set(Object.values(readings).flatMap((byDay) => Object.keys(byDay)));
 
 function split(sample: Sample | undefined): { value: number | null; grade: Grade | null } {
@@ -27,26 +30,58 @@ function show({ value, grade }: { value: number | null; grade: Grade | null }, d
   return grade === null ? value.toFixed(digits) : `${value.toFixed(digits)} ${grade}`;
 }
 
+interface Row {
+  label: string;
+  changes: string[];
+}
+
+function readingRows(before: Readings, after: Readings, days: readonly string[]): Row[] {
+  return READINGS.map(({ id, label, digits }) => ({
+    label,
+    changes: days.flatMap((day) => {
+      const [was, is] = [before[id]?.[day], after[id]?.[day]];
+      if (was === undefined || is === undefined) return [];
+      const [from, to] = [split(was), split(is)];
+      if (from.grade === to.grade && !moved(from.value, to.value, digits)) return [];
+      return [`${day} ${show(from, digits)} → ${show(to, digits)}`];
+    }),
+  }));
+}
+
+const aliveKeys = (readings: Readings): string[] => Object.keys(readings).filter((key) => key.startsWith(ALIVE));
+
+/** Every species either run held; one a run never held counts 0. */
+function aliveRows(before: Readings, after: Readings, days: readonly string[]): Row[] {
+  return [...new Set([...aliveKeys(before), ...aliveKeys(after)])].map((key) => ({
+    label: `alive ${key.slice(ALIVE.length).replaceAll('_', ' ')}`,
+    changes: days.flatMap((day) => {
+      const [from, to] = [before, after].map((readings) => split(readings[key]?.[day]).value ?? 0);
+      return from === to ? [] : [`${day} ${from} → ${to}`];
+    }),
+  }));
+}
+
+function renderRows(rows: Row[]): string[] {
+  const changed = rows.filter(({ changes }) => changes.length > 0);
+  const width = Math.max(...changed.map(({ label }) => label.length));
+  return changed.map(({ label, changes }) => `  ${label.padEnd(width)} ${changes.join('   ')}`);
+}
+
 export function renderDiff(before: Snapshot, after: Snapshot): string {
   const baseline = new Map(Object.entries(before).map(([label, readings]) => [setupName(label), readings]));
+  const baselineCounts = Object.values(before).some((readings) => aliveKeys(readings).length > 0);
   const groups = Object.entries(after).flatMap(([label, readings]) => {
     const old = baseline.get(setupName(label));
     if (old === undefined) return [`${label}\n  not in the baseline`];
-    const lines = READINGS.flatMap((reading) => {
-      const was = old[reading.id] ?? {};
-      const changes = Object.entries(readings[reading.id] ?? {}).flatMap(([day, sample]) => {
-        if (!Object.hasOwn(was, day)) return [];
-        const from = split(was[day]);
-        const to = split(sample);
-        if (from.grade === to.grade && !moved(from.value, to.value, reading.digits)) return [];
-        return [`${day} ${show(from, reading.digits)} → ${show(to, reading.digits)}`];
-      });
-      return changes.length === 0 ? [] : [`  ${reading.label.padEnd(14)} ${changes.join('   ')}`];
-    });
     const baselineDays = sampleDays(old);
     const runDays = sampleDays(readings);
+    const shared = [...runDays].filter((day) => baselineDays.has(day));
     const unseen = [...runDays].filter((day) => !baselineDays.has(day));
     const unrun = [...baselineDays].filter((day) => !runDays.has(day));
+    const lines = renderRows([
+      ...readingRows(old, readings, shared),
+      ...(baselineCounts ? aliveRows(old, readings, shared) : []),
+    ]);
     if (unseen.length > 0) lines.push(`  ${unseen.join(' ')}: not in the baseline`);
     if (unrun.length > 0) lines.push(`  ${unrun.join(' ')}: not in this run`);
     return lines.length === 0 ? [] : [[label, ...lines].join('\n')];

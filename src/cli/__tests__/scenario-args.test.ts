@@ -1,14 +1,13 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { DEFAULT_CONFIG } from '../../simulation/config/index.js';
 import { MAX_DOSE_ML, MAX_ROOT_TABS } from '../../simulation/index.js';
 import { parseScenarioArgs } from '../scenarios/command.js';
 import { parseScheduleFlag, type ScheduleEntry } from '../scenarios/keeper.js';
 import { findSetup, type Setup } from '../scenarios/setups.js';
-import { parseTweak } from '../scenarios/tweaks.js';
+import { applyTweaks, parseTweak } from '../scenarios/tweaks.js';
 
 const tweaked = (setup: Setup, ...args: string[]): Setup =>
-  parseScenarioArgs(args).tweaks.reduce((tank, tweak) => tweak.apply(tank), { setup, config: DEFAULT_CONFIG })
-    .setup;
+  applyTweaks({ setup, config: DEFAULT_CONFIG }, parseScenarioArgs(args).tweaks).setup;
 
 describe('schedule flags', () => {
   it('reads an amount with its unit and an optional period', () => {
@@ -158,6 +157,42 @@ describe('the gravel vac', () => {
   it('refuses a share without a percent sign or over 100 %', () => {
     expect(() => parseTweak('vac', '0.4')).toThrow(/share/);
     expect(() => parseTweak('vac', '120%')).toThrow(/share/);
+  });
+});
+
+describe('the room and its heater', () => {
+  const nano = findSetup('nano');
+
+  it('sets the room and the heater’s target, or takes the heater out', () => {
+    expect(tweaked(nano, '--room=60', '--heater=90')).toMatchObject({ roomF: 60, heaterF: 90 });
+    expect(tweaked(nano, '--heater=off').heaterF).toBeNull();
+    expect(() => parseTweak('heater', undefined)).toThrow(/heater/);
+  });
+});
+
+describe('the heater failing', () => {
+  const nano = findSetup('nano');
+
+  it('takes the day it fails on, the heater’s target kept', () => {
+    expect(tweaked(nano, '--heater-off=30')).toMatchObject({ heaterFailsOn: 30, heaterF: nano.heaterF });
+  });
+
+  it('warns there is no heater to fail, whichever flag comes first', () => {
+    const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+    try {
+      tweaked(nano, '--heater-off=30', '--heater=off');
+      tweaked(nano, '--heater=off', '--heater-off=30');
+      expect(stderr.mock.calls.map(([text]) => String(text))).toEqual(
+        Array(2).fill('warning: --heater-off: nano has no heater to fail.\n')
+      );
+    } finally {
+      stderr.mockRestore();
+    }
+  });
+
+  it('refuses a bare flag or a day that is not a whole positive number', () => {
+    expect(() => parseTweak('heater-off', undefined)).toThrow(/day/);
+    expect(() => parseTweak('heater-off', '2.5')).toThrow(/heater-off day/);
   });
 });
 

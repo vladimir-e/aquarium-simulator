@@ -1,8 +1,9 @@
 /**
  * The span every stocked species tolerates, for the readings the engine has no
- * threshold of its own on. Outside it `fish-health` charges a temperature or pH
- * stressor against the species named here, so this is the tank's own band and
- * not a comfort range invented for a panel. An unstocked tank has none.
+ * threshold of its own on. Outside it the engine harms the species named here
+ * — pH and GH by a stressor, temperature by what its thermal performance curve
+ * takes off its supply — so this is the tank's own band and not a comfort range
+ * invented for a panel. An unstocked tank has none.
  */
 
 import { FISH_SPECIES_DATA, type FishSpeciesData, type SimulationState } from '../../simulation/index.js';

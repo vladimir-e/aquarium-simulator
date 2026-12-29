@@ -8,7 +8,7 @@ that reads it. All of them live in `src/simulation/config/`, addressed as
 `section.key`.
 
 Every tunable declares its own metadata alongside its default — a label, a unit,
-a spinner step and, for everything but eight nitrogen-cycle leaves, a
+a spinner step and, for everything but six nitrogen-cycle leaves, a
 `min`/`max`. Two writers consult that range: the CLI refuses a `config set`
 outside it, and the tunables drawer holds its field to it. The save path does
 not — its bounds are hand-written per leaf and mostly assert shape rather than
@@ -37,13 +37,13 @@ The values themselves are not repeated here. They move when the model is
 recalibrated, and the file that holds each one carries the reference it was read
 off — which is the part that makes a number checkable.
 
+Every rate that temperature paces is quoted at one reference temperature, 20 °C.
+
 ## Decomposition
 
 | Tunable | Meaning | Unit |
 |---|---|---|
-| `rate.food` · `.waste` · `.mulm` | First-order rate each pool rots at, at the reference temperature in oxygenated water — the aerobic path's Monod maximum | /hr |
-| `q10` | Factor every rot rate multiplies by per 10 °C | — |
-| `referenceTemp` | Temperature the rot rates are quoted at | °C |
+| `rate.food` · `.waste` · `.mulm` | First-order rate each pool rots at, at 20 °C in oxygenated water — the aerobic path's Monod maximum | /hr |
 | `oxygenHalfSaturation` | Dissolved O₂ at which the aerobic path runs at half rate | mg/L |
 | `anaerobicShare` | The anaerobic path's pace in water with no oxygen, as a share of the aerobic | of aerobic |
 | `settlingRate` | First-order rate food and standing waste settle into the bed in still water | /hr |
@@ -53,21 +53,19 @@ off — which is the part that makes a number checkable.
 
 | Tunable | Meaning | Unit |
 |---|---|---|
-| `bacteriaProcessingRate` | Ammonia one bacteria unit oxidises per tick — the Monod maximum, at saturating ammonia and oxygen | mg/unit/tick |
+| `bacteriaProcessingRate` | Ammonia one bacteria unit oxidises per tick at 20 °C — the Monod maximum, at saturating ammonia and oxygen | mg/unit/tick |
 | `seedingRate` | Nitrifiers settling into the tank per litre of water per tick, each guild | units/L/tick |
-| `aobGrowthRate` | AOB per-capita growth at full utilization — ln 2 over the guild's doubling time | /tick |
-| `nobGrowthRate` | NOB per-capita growth at full utilization — ln 2 over the guild's doubling time | /tick |
+| `aobGrowthRate` | AOB per-capita growth at full utilization and 20 °C — ln 2 over the guild's doubling time | /tick |
+| `nobGrowthRate` | NOB per-capita growth at full utilization and 20 °C — ln 2 over the guild's doubling time | /tick |
 | `bacteriaPerCm2` | Biofilm carrying capacity — the colony's ceiling per cm² of surface | units/cm² |
-| `bacteriaDeathRate` | Maintenance loss — ln 2 over a starved colony's half-life — charged whether or not the colony is working | /tick |
-| `q10` | Factor every nitrifier rate multiplies by per 10 °C | — |
-| `referenceTemp` | Temperature the nitrifier rates are quoted at | °C |
+| `bacteriaDeathRate` | Maintenance loss — ln 2 over a starved colony's half-life at 20 °C — charged whether or not the colony is working | /tick |
 | `aobOxygenHalfSaturation` | Dissolved O₂ at which AOB oxidise and grow at half rate | mg/L |
 | `nobOxygenHalfSaturation` | Dissolved O₂ at which NOB oxidise and grow at half rate | mg/L |
 | `aobAmmoniaHalfSaturation` | Total ammonia, as NH₃, at which AOB oxidise at half rate | ppm |
 | `nobNitriteHalfSaturation` | Nitrite, as NO₂⁻, at which NOB oxidise at half rate | ppm |
 
 The four half-saturation constants are measured concentrations and carry a range.
-The eight leaves above them were never given bounds, so a writer that asks
+The six leaves above them were never given bounds, so a writer that asks
 gets nothing back. A test asserts exactly that split, so the gap is stated
 rather than discovered.
 
@@ -147,11 +145,10 @@ for every kind.
 
 | Tunable | Meaning | Unit |
 |---|---|---|
-| `basePhotosynthesisRate` | Rate one rate unit — 500 cm² of leaf at growth rate 1 — fixes carbon at, at full carbon and saturating light | /hr |
+| `basePhotosynthesisRate` | Rate one rate unit — 500 cm² of leaf at growth rate 1 — fixes carbon at, at full carbon, saturating light and 20 °C | /hr |
 | `lowCo2HalfSaturation` · `mediumCo2HalfSaturation` · `highCo2HalfSaturation` | CO₂ at which a species of each carbon need photosynthesises at half rate | mg/L |
 | `saturationIrradianceFactor` | Multiple of a species' band low at which its light response saturates — the `Ik` of the light curve | × band low |
-| `baseRespirationRate` | Maintenance per rate unit of leaf at growth rate 1, as a share of the saturated rate, owed around the clock | /hr |
-| `paceQ10` · `paceReferenceTemp` | Factor the pace every rate of a flora's budget runs at multiplies by per 10 °C, and the temperature it is 1 at | — · °C |
+| `baseRespirationRate` | Maintenance per rate unit of leaf at growth rate 1 and 20 °C, in the units photosynthesis is, owed around the clock | /hr |
 | `oxygenHalfSaturation` | Dissolved O₂ half-saturating a flora's oxygen pace, read against saturated water — its intake and mobilisation, never its upkeep | mg/L |
 | `co2PerRateUnit` | CO₂ carried by one rate unit, fixed and released alike; oxygen derives from it at the molar ratio | mg |
 
@@ -162,13 +159,13 @@ for every kind.
 | `somaShare` | κ: share of a plant's mobilised reserve that goes to its soma; the rest fills its offshoot buffer | — |
 | `growthEfficiency` | κ_G: share of new structure's cost that ends up in it; the rest is burned building it | — |
 | `reserveCapacity` | [E_m]: reserve a gram of structure holds when full | g/g |
-| `healingRate` · `healingCost` | First-order rate a flora repairs its condition deficit at, at the reference temperature, and the hours of its maintenance a point costs | /hr · h |
+| `healingRate` · `healingCost` | First-order rate a flora repairs its condition deficit at, at 20 °C, and the hours of its 20 °C maintenance a point costs | /hr · h |
 
 ### Nutrient stores
 
 | Tunable | Meaning | Unit |
 |---|---|---|
-| `storeFillDays` | Days an empty store fills 63 % of the way in, from a saturating pool | days |
+| `storeFillDays` | Days an empty store fills 63 % of the way in, from a saturating pool at 20 °C | days |
 | `droopEdge` · `nutrientDeficiencySeverity` | The share of the Droop limit its full stores reach that a flora counts as fed at, so the edge sits under full stores at any quotas, and the damage at a Droop limit of 0, falling linearly to nothing at the edge | × full · %/hr |
 | `quotaMin.nitrate` · `.phosphate` · `.potassium` · `.iron` | Q_min: each nutrient's element in a gram of plant structure | mg/g |
 | `quotaMax.nitrate` · `.phosphate` · `.potassium` · `.iron` | Q_max: the same, with every store full | mg/g |
@@ -179,9 +176,9 @@ for every kind.
 |---|---|---|
 | `starvationSeverity` | Damage at the hour's upkeep wholly unpaid, scaled by the share unpaid | %/hr |
 | `lightExcessiveSeverity` | Damage per PAR unit above the species' tolerable band | %/PAR/hr |
-| `temperatureStressSeverity` · `phStressSeverity` · `ghStressSeverity` | Damage per °C, pH unit or dGH outside the species' tolerable band | %/unit/hr |
+| `phStressSeverity` · `ghStressSeverity` | Damage per pH unit or dGH outside the species' tolerable band | %/unit/hr |
 | `nitrateStressSeverity` · `nitrateEdge` | Damage per e-fold of NO₃ past the plant's own edge, and where a hardiness-0 plant's edge sits | %/e-fold/hr · ppm |
-| `co2BenefitPeak` · `temperatureBenefitPeak` · `phBenefitPeak` | Recovery earned per factor at its best — temperature and pH at the band's centre; all three run on reserve density times the Droop limit's share of full stores' | %/hr |
+| `co2BenefitPeak` · `phBenefitPeak` | Recovery earned per factor at its best — pH at the band's centre; both run on reserve density times the Droop limit's share of full stores' | %/hr |
 | `maxSheddingRate` | Share of itself a plant sheds per hour at condition 0, falling with the square of the deficit | /hr |
 
 Every severity is pre-hardiness: a species' hardiness scales each by
@@ -204,11 +201,11 @@ A fish's energy budget — growth, reserve, maturity, brood buffer, ageing — c
 
 | Tunable | Meaning | Unit |
 |---|---|---|
-| `digestionRate` | First-order rate a gut digests at, at 20 °C; the species' Arrhenius factor paces it | /hr |
+| `digestionRate` | First-order rate a gut digests at, at 20 °C; the species' supply pace scales it | /hr |
 | `oxygenHalfSaturation` | Dissolved O₂ at which a fish's oxygen pace ω — its assimilation ceiling and energy conductance — is half what saturated water gives | mg/L |
 | `foodNitrogenFraction` | Nitrogen in a gram of food | g N/g food |
 | `foodCarbonFraction` | Carbon in a gram of food | g C/g food |
-| `temperatureStressSeverity` · `phStressSeverity` · `ghStressSeverity` | Damage per °C, pH unit or dGH outside the species' tolerable band | %/unit/hr |
+| `phStressSeverity` · `ghStressSeverity` | Damage per pH unit or dGH outside the species' tolerable band | %/unit/hr |
 | `ammoniaStressSeverity` · `nitriteStressSeverity` · `nitrateStressSeverity` · `oxygenStressSeverity` | Damage per e-fold past the fish's own tolerance edge, which hardiness moves out — the toxins on its load, free NH₃ not total ammonia; oxygen counts e-folds under | %/e-fold/hr |
 | `loadRate.ammonia` · `.nitrite` · `.nitrate` | Dominant rate a fish of 1 cm structural length loads and clears each toxin at, at 20 °C; its Arrhenius factor paces it and its length divides it | /hr |
 | `loadAssimilationSeverity` | How hard a fish's load, in e-folds past its own edges summed, lowers its assimilation ceiling | /e-fold |

@@ -8,7 +8,7 @@
 import type { Resources } from '../state.js';
 import type { PlantsConfig } from '../config/plants.js';
 import { getPh } from '../core/carbonate.js';
-import { monodFactor, q10Factor } from '../core/kinetics.js';
+import { monodFactor, thermalPace, type ThermalPace, type ThermalParams } from '../core/kinetics.js';
 import { parHoursToDli } from '../equipment/light.js';
 import { NO_ORGANICS, type Organics } from '../core/organics.js';
 import {
@@ -33,6 +33,8 @@ export interface FloraTraits {
   /** PAR at the low end of its band. */
   lowLight: number;
   tolerableTemp: readonly [number, number];
+  /** Its thermal performance curve, on its tolerable band. */
+  thermal: ThermalParams;
   tolerablePH: readonly [number, number];
 }
 
@@ -63,14 +65,16 @@ export function dailyLightEdge(traits: FloraTraits): number {
   return parHoursToDli(traits.lowLight, CARE_SHEET_PHOTOPERIOD);
 }
 
-/**
- * τ, the pace its tissue lives at: every rate of its budget — what it
- * assimilates, mobilises and owes, and what its stores take up — runs on this
- * Q10 off the reference temperature.
- */
-export function floraPace(temperature: number, plantsConfig: PlantsConfig): number {
-  return q10Factor(temperature, plantsConfig.paceQ10, plantsConfig.paceReferenceTemp);
+/** The pace a flora's budget runs at this hour. */
+export interface FloraPace extends ThermalPace {
+  /** ω, its oxygen pace, 0–1. */
+  omega: number;
 }
+
+export const floraPace = ({ thermal }: Pick<FloraTraits, 'thermal'>, temperature: number, omega: number): FloraPace => ({
+  ...thermalPace(temperature, thermal),
+  omega,
+});
 
 /** Share of its growth room left: 1 empty, none at a full 100 or past it. */
 export function growthTaper(fill: number): number {
@@ -143,11 +147,6 @@ export function floraStressors(input: FloraVitalityInput): VitalityFactor[] {
   return [
     { key: 'starvation', label: 'Starvation', amount: plantsConfig.starvationSeverity * starvation },
     {
-      key: 'temperature',
-      label: 'Temperature',
-      amount: plantsConfig.temperatureStressSeverity * outsideBand(resources.temperature, traits.tolerableTemp),
-    },
-    {
       key: 'ph',
       label: 'pH',
       amount: plantsConfig.phStressSeverity * outsideBand(getPh(resources), traits.tolerablePH),
@@ -169,11 +168,6 @@ export function floraBenefits(input: FloraVitalityInput): VitalityFactor[] {
       key: 'co2',
       label: 'CO₂',
       amount: earning * plantsConfig.co2BenefitPeak * monodFactor(resources.co2, co2HalfSaturation),
-    },
-    {
-      key: 'temperature',
-      label: 'Temperature',
-      amount: earning * plantsConfig.temperatureBenefitPeak * bandComfort(resources.temperature, traits.tolerableTemp),
     },
     {
       key: 'ph',

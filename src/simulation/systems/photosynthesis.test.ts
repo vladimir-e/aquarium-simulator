@@ -33,12 +33,13 @@ describe('offerCarbon', () => {
       co2 = INJECTED_CO2,
       volume = waterVolume,
       lightPar = light,
+      supply = 1,
       omega = 1,
       plantsConfig = plantsDefaults,
-    }: { co2?: number; volume?: number; lightPar?: number; omega?: number; plantsConfig?: PlantsConfig } = {}
+    }: { co2?: number; volume?: number; lightPar?: number; supply?: number; omega?: number; plantsConfig?: PlantsConfig } = {}
   ): number[] {
     return offerCarbon(
-      plants.map((p) => plantFixer(p, lightPar, omega, plantsConfig)),
+      plants.map((p) => plantFixer(p, lightPar, { supply, omega }, plantsConfig)),
       co2,
       volume
     );
@@ -105,9 +106,9 @@ describe('offerCarbon', () => {
     );
   });
 
-  it('scales with the oxygen pace', () => {
+  it.each(['supply', 'omega'])('scales with its %s pace', (pace) => {
     const plants = [plant(100)];
-    expect(total(offered(plants, { co2: PLENTIFUL_CO2, omega: 0.5 }))).toBeCloseTo(
+    expect(total(offered(plants, { co2: PLENTIFUL_CO2, [pace]: 0.5 }))).toBeCloseTo(
       0.5 * total(offered(plants, { co2: PLENTIFUL_CO2 })),
       9
     );
@@ -126,7 +127,7 @@ describe('offerCarbon', () => {
   it('scales with leaf area at the species’ growth rate while the carbon is plentiful', () => {
     const at = (size: number): number => total(offered([plant(size)], { co2: PLENTIFUL_CO2 }));
     expect(at(80)).toBeCloseTo(2 * at(40), 9);
-    const fixer: CarbonFixer = plantFixer(plant(100, 'monte_carlo'), light, 1);
+    const fixer: CarbonFixer = plantFixer(plant(100, 'monte_carlo'), light, { supply: 1, omega: 1 });
     expect(fixer.capacity).toBeCloseTo(expectedCapacity(plant(100, 'monte_carlo'), 100), 12);
   });
 });

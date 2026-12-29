@@ -46,7 +46,6 @@ import { liveHour, type FishHour } from './metabolism.js';
 import { fishRecord, saturated } from '../tests/fish.js';
 
 const STRESSORS = [
-  'temperature',
   'ph',
   'gh',
   'ammonia',
@@ -103,11 +102,11 @@ function makePlant(overrides: Partial<Omit<Plant, 'budget'>> & { size?: number }
 const AGELESS = { ...livestockDefaults, hazardSeverity: 0, healingRate: 0 };
 const HEALING = { ...AGELESS, healingRate: livestockDefaults.healingRate };
 
-const REFERENCE: Pace = { tau: 1, omega: 1, stress: NO_STRESS };
+const REFERENCE: Pace = { tau: 1, supply: 1, omega: 1, stress: NO_STRESS };
 
 /** Grams of reserve a fish asks to repair at this pace. */
 const asked = (fish: Fish, pace: Pace, config = livestockDefaults): number =>
-  repairAsked(fish.budget, fishParams(fish), fish.health, pace.tau, config);
+  repairAsked(fish.budget, fishParams(fish), fish.health, pace.supply, config);
 
 /** A fish's hour of budget on a full reserve and an empty gut, repairing what it asks. */
 const hourOf = (fish: Fish, config = AGELESS): FishHour =>
@@ -182,8 +181,6 @@ describe('stressors', () => {
   });
 
   it.each<[string, ResourceOverrides, Partial<Fish>]>([
-    ['temperature', { temperature: 18 }, {}],
-    ['temperature', { temperature: 32 }, {}],
     ['ph', { ph: 8.5 }, {}],
     ['gh', { gh: getGhMass(FISH_SPECIES_DATA.neon_tetra.ghRange[1] + 5, 100) }, {}],
     ['ammonia', { ammonia: 2000 }, {}],
@@ -205,14 +202,6 @@ describe('stressors', () => {
   it('charges water level on a low tank', () => {
     const v = vitality({}, { water: 30 });
     expect(stressorAmount(v, 'waterLevel')).toBeGreaterThan(0);
-  });
-
-  it('grows temperature stress linearly with distance past the range', () => {
-    const [minTemp] = FISH_SPECIES_DATA.neon_tetra.temperatureRange;
-    const two = stressorAmount(vitality({}, { temperature: minTemp - 2 }), 'temperature');
-    const four = stressorAmount(vitality({}, { temperature: minTemp - 4 }), 'temperature');
-    expect(two).toBeGreaterThan(0);
-    expect(four).toBeCloseTo(2 * two, 10);
   });
 
   it('charges free NH3, so the same TAN hurts far more at high pH', () => {
@@ -243,7 +232,6 @@ describe('stressors', () => {
     const v = vitality(
       { budget: { ...budget, reserve: 0, hazard: 1e-4 } },
       {
-        temperature: 18,
         ph: 8.5,
         gh: getGhMass(30, 30),
         ammonia: 2000,
@@ -368,26 +356,26 @@ describe('water quality', () => {
 });
 
 describe('hardiness', () => {
-  const cold = { temperature: 18 };
+  const alkaline = { ph: 9 };
 
   it('spares a hardier species', () => {
-    expect(totalStress(vitality({ species: 'guppy' }, cold))).toBeLessThan(
-      totalStress(vitality({ species: 'angelfish' }, cold))
+    expect(totalStress(vitality({ species: 'guppy' }, alkaline))).toBeLessThan(
+      totalStress(vitality({ species: 'angelfish' }, alkaline))
     );
   });
 
   it('moves stress against the per-fish offset', () => {
-    const base = totalStress(vitality({ hardinessOffset: 0 }, cold));
-    expect(totalStress(vitality({ hardinessOffset: -0.075 }, cold))).toBeGreaterThan(base);
-    expect(totalStress(vitality({ hardinessOffset: 0.075 }, cold))).toBeLessThan(base);
+    const base = totalStress(vitality({ hardinessOffset: 0 }, alkaline));
+    expect(totalStress(vitality({ hardinessOffset: -0.075 }, alkaline))).toBeGreaterThan(base);
+    expect(totalStress(vitality({ hardinessOffset: 0.075 }, alkaline))).toBeLessThan(base);
   });
 
   it('clamps an extreme offset so no fish is invincible or made of glass', () => {
-    const invincible = totalStress(vitality({ hardinessOffset: 5 }, cold));
-    const glass = totalStress(vitality({ hardinessOffset: -5 }, cold));
+    const invincible = totalStress(vitality({ hardinessOffset: 5 }, alkaline));
+    const glass = totalStress(vitality({ hardinessOffset: -5 }, alkaline));
     expect(invincible).toBeGreaterThan(0);
-    expect(invincible).toBe(totalStress(vitality({ hardinessOffset: 50 }, cold)));
-    expect(glass).toBe(totalStress(vitality({ hardinessOffset: -50 }, cold)));
+    expect(invincible).toBe(totalStress(vitality({ hardinessOffset: 50 }, alkaline)));
+    expect(glass).toBe(totalStress(vitality({ hardinessOffset: -50 }, alkaline)));
   });
 });
 
@@ -698,11 +686,11 @@ describe('starvation', () => {
 });
 
 describe('repair', () => {
-  it('asks its deficit closing first order at healingRate × τ, at healingCost hours of its upkeep a point', () => {
+  it('asks its deficit closing first order at healingRate × its supply pace, at healingCost hours of its upkeep a point', () => {
     const fish = fishRecord({ health: 60 });
     const price = repairPrice(fish.budget, fishParams(fish), livestockDefaults);
     expect(price).toBeCloseTo(livestockDefaults.healingCost * debParams('neon_tetra').pM * fish.budget.structure, 15);
-    expect(asked(fish, { ...REFERENCE, tau: 1.5 }, livestockDefaults)).toBeCloseTo(
+    expect(asked(fish, { ...REFERENCE, supply: 1.5 }, livestockDefaults)).toBeCloseTo(
       price * hourlyDraw(livestockDefaults.healingRate * 1.5) * 40,
       15
     );

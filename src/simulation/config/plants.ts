@@ -8,7 +8,14 @@
  * - Nitrate consumption: ~5-10 mg/day
  */
 
+import { bandThermal, type ThermalParams } from '../core/kinetics.js';
 import type { Nutrient, NutrientVector, VectorMeta } from './nutrients.js';
+
+/** T_A of every flora, in kelvin: a doubling from 20 to 30 °C. */
+const FLORA_ARRHENIUS_TEMP = 6160;
+
+/** The thermal performance curve of a flora that lives in `band` °C. */
+export const floraThermal = (band: readonly [number, number]): ThermalParams => bandThermal(FLORA_ARRHENIUS_TEMP, band);
 
 export interface PlantsConfig {
   // Photosynthesis constants
@@ -29,13 +36,9 @@ export interface PlantsConfig {
    */
   saturationIrradianceFactor: number;
 
-  // Respiration and pace
+  // Respiration and oxygen
   /** Respiration rate per rate unit of leaf at growth rate 1, per hour. */
   baseRespirationRate: number;
-  /** Q10 of the pace τ every rate of a flora's budget runs at (multiplier per 10 °C). */
-  paceQ10: number;
-  /** Temperature the pace τ is 1 at (°C). */
-  paceReferenceTemp: number;
   /**
    * Dissolved O2 (mg/L) half-saturating the oxygen pace ω, read against
    * saturated water: it scales what a flora assimilates and mobilises, never
@@ -46,7 +49,7 @@ export interface PlantsConfig {
   // Gas exchange
   /**
    * mg of CO2 carried by one rate unit — an hour of 500 cm² of leaf at growth
-   * rate 1 under saturating light and carbon. Photosynthesis fixes it into
+   * rate 1 under saturating light and carbon at 25 °C. Photosynthesis fixes it into
    * photosynthate and burning that releases it: one reaction run both ways, so
    * one yield. The oxygen partner is not a second knob — it derives at
    * `CO2_TO_O2_MASS_RATIO`.
@@ -61,7 +64,7 @@ export interface PlantsConfig {
   growthEfficiency: number;
   /** [E_m]: grams of reserve a gram of structure holds when full. */
   reserveCapacity: number;
-  /** Days an empty store takes to fill at saturating concentration, at its opening rate. */
+  /** Days an empty store takes to fill at saturating concentration, at its opening rate and 20 °C. */
   storeFillDays: number;
   /** Share of its condition deficit a flora repairs an hour, at the reference temperature. */
   healingRate: number;
@@ -79,8 +82,6 @@ export interface PlantsConfig {
   starvationSeverity: number;
   /** Damage per PAR unit above the species' tolerable upper bound. */
   lightExcessiveSeverity: number;
-  /** Damage per °C of temperature outside the species' tolerable range. */
-  temperatureStressSeverity: number;
   /** Damage per pH unit outside the species' tolerable range. */
   phStressSeverity: number;
   /** Damage per dGH outside the species' tolerable range. */
@@ -101,11 +102,9 @@ export interface PlantsConfig {
   // reserve density times the stores' share of the Droop limit full stores
   // reach: good water is worth nothing to a flora that has burned its reserve
   // or run its stores dry. Sum at a full reserve, full stores and band centre:
-  // 0.375 %/h.
+  // 0.25 %/h.
   /** CO2, earned in proportion to the species' carbon Monod. */
   co2BenefitPeak: number;
-  /** Temperature at the centre of the tolerable band, falling to 0 at its edges. */
-  temperatureBenefitPeak: number;
   /** pH at the centre of the tolerable band, falling to 0 at its edges. */
   phBenefitPeak: number;
 
@@ -118,7 +117,8 @@ export interface PlantsConfig {
 }
 
 export const plantsDefaults: PlantsConfig = {
-  basePhotosynthesisRate: 1.0,
+  // Quoted at 20 °C from 25 °C readings, 1.42× higher on the Arrhenius rise.
+  basePhotosynthesisRate: 0.7,
   // Submerged plants that take only free CO2 half-saturate at roughly 2–9
   // mg/L. A low-need epiphyte runs at 73 % of its rate on the 4 mg/L an
   // uninjected tank holds and a carpet at 33 %; at an injected 25 mg/L the
@@ -132,13 +132,11 @@ export const plantsDefaults: PlantsConfig = {
   saturationIrradianceFactor: 2.0,
 
   // Maintenance, owed 24/7 — a share of the rate at saturating light and
-  // carbon. On the 4 mg/L an uninjected tank holds, 0.03 is 4–9 % of what a
+  // carbon. On the 4 mg/L an uninjected tank holds, 3 % is 4–9 % of what a
   // plant actually fixes, low-need to high-need: at or just below the bottom
   // of the 5–15 % the macrophyte literature reports against light-saturated
-  // gross photosynthesis.
-  baseRespirationRate: 0.03,
-  paceQ10: 2.0, // Rate doubles per 10°C increase
-  paceReferenceTemp: 25.0, // °C
+  // gross photosynthesis at 25 °C.
+  baseRespirationRate: 0.021,
   // Submerged tissue takes its oxygen out of the water across a boundary layer
   // rather than out of air, so the limit a plant meets is diffusion into the
   // leaf and not the mitochondrion's own affinity — macrophyte tissue starts
@@ -151,7 +149,8 @@ export const plantsDefaults: PlantsConfig = {
   // swords, four monte carlo patches, two java ferns and an anubias, all full:
   // 13.4 rate units of leaf, 13.3 at their growth rates — which makes 0.5–1
   // mg/L/h of gross oxygen through the photoperiod. A rate unit is an hour of
-  // 500 cm² of leaf at growth rate 1, at full carbon *and* saturating light.
+  // 500 cm² of leaf at growth rate 1, at 25 °C, full carbon *and* saturating
+  // light.
   // Under the planted preset's 90 PAR and 0.5 bps that tank admits 14–32.
   co2PerRateUnit: 30.0,
 
@@ -162,11 +161,11 @@ export const plantsDefaults: PlantsConfig = {
   somaShare: 0.8,
   growthEfficiency: 0.8,
   reserveCapacity: 0.2,
-  storeFillDays: 3,
+  storeFillDays: 4.25,
   // A flora closes 5 % of its deficit an hour at 25 °C, a sick plant back to
-  // full in a few days, and a point costs it an hour of its upkeep.
-  healingRate: 0.05,
-  healingCost: 1,
+  // full in a few days, and a point costs it an hour of its upkeep there.
+  healingRate: 0.035,
+  healingCost: 1.4,
   // Plants share one composition, macrophyte dry-weight figures × 1.25 for ash.
   // N: PCLake submerged vegetation 1.0–3.5 % (Janse 2005); Gerloff 1975 culture
   // floors 0.4–1.1 %, maxima 3.3–4.3 %; critical 1.3 % (Gerloff & Krombholz
@@ -188,7 +187,6 @@ export const plantsDefaults: PlantsConfig = {
   // %/h per PAR unit over the species band: 10 PAR over costs 0.15 %/h
   // pre-hardiness.
   lightExcessiveSeverity: 0.015,
-  temperatureStressSeverity: 0.4,
   phStressSeverity: 3.0,
   ghStressSeverity: 0.1,
   nutrientDeficiencySeverity: 0.3,
@@ -204,7 +202,6 @@ export const plantsDefaults: PlantsConfig = {
   nitrateEdge: 100,
 
   co2BenefitPeak: 0.125,
-  temperatureBenefitPeak: 0.125,
   phBenefitPeak: 0.125,
 
   // 2 %/h is the melt of a plant at condition 0, an e-fold every two days.
@@ -227,7 +224,7 @@ export const plantsConfigMeta: PlantsConfigMeta[] = [
   {
     key: 'basePhotosynthesisRate',
     label: 'Base Photosynthesis Rate',
-    unit: '/hr',
+    unit: '/hr at 20 °C',
     min: 0.1,
     max: 5.0,
     step: 0.1,
@@ -244,23 +241,14 @@ export const plantsConfigMeta: PlantsConfigMeta[] = [
     step: 0.1,
   },
 
-  // Respiration and pace
+  // Respiration and oxygen
   {
     key: 'baseRespirationRate',
     label: 'Base Respiration Rate',
-    unit: '/hr',
+    unit: '/hr at 20 °C',
     min: 0.005,
     max: 0.2,
-    step: 0.005,
-  },
-  { key: 'paceQ10', label: 'Pace Q10', unit: '', min: 1.5, max: 3.0, step: 0.1 },
-  {
-    key: 'paceReferenceTemp',
-    label: 'Pace Ref Temp',
-    unit: '°C',
-    min: 20,
-    max: 30,
-    step: 1,
+    step: 0.001,
   },
   { key: 'oxygenHalfSaturation', label: 'O2 Pace Half-Saturation', unit: 'mg/L', min: 0.05, max: 3, step: 0.05 },
   // Gas exchange
@@ -270,14 +258,13 @@ export const plantsConfigMeta: PlantsConfigMeta[] = [
   { key: 'somaShare', label: 'Soma Share (κ)', unit: '', min: 0.1, max: 1, step: 0.05 },
   { key: 'growthEfficiency', label: 'Growth Efficiency (κ_G)', unit: '', min: 0.5, max: 0.95, step: 0.05 },
   { key: 'reserveCapacity', label: 'Full Reserve (E_m)', unit: 'g/g', min: 0.05, max: 0.6, step: 0.01 },
-  { key: 'storeFillDays', label: 'Store Fill Time', unit: 'days', min: 0.25, max: 14, step: 0.25 },
-  { key: 'healingRate', label: 'Healing Rate', unit: '/hr at ref temp', min: 0, max: 0.5, step: 0.005 },
-  { key: 'healingCost', label: 'Healing Cost', unit: 'h upkeep/pt', min: 0.05, max: 10, step: 0.05 },
+  { key: 'storeFillDays', label: 'Store Fill Time', unit: 'days at 20 °C', min: 0.25, max: 14, step: 0.25 },
+  { key: 'healingRate', label: 'Healing Rate', unit: '/hr at 20 °C', min: 0, max: 0.5, step: 0.005 },
+  { key: 'healingCost', label: 'Healing Cost', unit: 'h upkeep at 20 °C/pt', min: 0.05, max: 10, step: 0.05 },
 
   // Vitality stressor severities
   { key: 'starvationSeverity', label: 'Starvation Severity', unit: '%/hr unpaid', min: 0, max: 5, step: 0.05 },
   { key: 'lightExcessiveSeverity', label: 'Light Excess Severity', unit: '%/PAR/hr', min: 0.005, max: 0.1, step: 0.005 },
-  { key: 'temperatureStressSeverity', label: 'Plant Temp Severity', unit: '%/°C/hr', min: 0.1, max: 2.0, step: 0.1 },
   { key: 'phStressSeverity', label: 'Plant pH Severity', unit: '%/pH/hr', min: 0.5, max: 10, step: 0.5 },
   { key: 'ghStressSeverity', label: 'Plant GH Severity', unit: '%/dGH/hr', min: 0, max: 2, step: 0.05 },
   { key: 'nutrientDeficiencySeverity', label: 'Nutrient Defic. Severity', unit: '%/hr', min: 0.1, max: 2.0, step: 0.1 },
@@ -287,7 +274,6 @@ export const plantsConfigMeta: PlantsConfigMeta[] = [
 
   // Vitality benefit peaks
   { key: 'co2BenefitPeak', label: 'CO2 Benefit Peak', unit: '%/hr', min: 0.0, max: 0.5, step: 0.05 },
-  { key: 'temperatureBenefitPeak', label: 'Temp Benefit Peak', unit: '%/hr', min: 0.0, max: 0.5, step: 0.05 },
   { key: 'phBenefitPeak', label: 'pH Benefit Peak', unit: '%/hr', min: 0.0, max: 0.5, step: 0.05 },
 
   // Lifecycle (shedding + death)

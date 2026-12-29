@@ -24,7 +24,7 @@ import { LEAN, meal, ofFood, organicsCloseTo } from '../tests/organics.js';
 import { ELEMENTS, foodRecipe, NO_ORGANICS, portion, scaleOrganics } from '../core/organics.js';
 import type { Fish } from '../state.js';
 
-const REFERENCE: Pace = { tau: 1, omega: 1, stress: NO_STRESS };
+const REFERENCE: Pace = { tau: 1, supply: 1, omega: 1, stress: NO_STRESS };
 const guppy = (size: number, gut = 0): Fish => fishRecord({ species: 'guppy', size, gut: ofFood(gut) });
 
 describe('appetite', () => {
@@ -41,10 +41,10 @@ describe('appetite', () => {
     expect(appetite(fry, REFERENCE) / fry.budget.structure).toBeGreaterThan(appetite(adult, REFERENCE) / adult.budget.structure);
   });
 
-  it('runs at τ·ω and falls with assimilation stress', () => {
+  it('runs at its supply pace times ω and falls with assimilation stress', () => {
     const fish = guppy(50);
     const base = appetite(fish, REFERENCE);
-    expect(appetite(fish, { ...REFERENCE, tau: 1.5, omega: 0.5 })).toBeCloseTo(0.75 * base, 15);
+    expect(appetite(fish, { ...REFERENCE, supply: 1.5, omega: 0.5 })).toBeCloseTo(0.75 * base, 15);
     expect(appetite(fish, { ...REFERENCE, stress: { ...NO_STRESS, assimilation: 0.4 } })).toBeCloseTo(0.4 * base, 15);
   });
 });
@@ -121,11 +121,11 @@ describe('the gut', () => {
   });
 
   it('draws the full-pace line where a gut that full digests what the budget can take up in the hour', () => {
-    for (const tau of [1, 1.6]) {
+    for (const supply of [1, 1.6]) {
       const fish = guppy(50);
-      const pace = { ...REFERENCE, tau };
-      const line = fullPaceLine(tau, config) * gutCapacity(fish, pace);
-      expect(digest(ofFood(line), tau, config).grams).toBeCloseTo(appetite(fish, pace), 12);
+      const pace = { ...REFERENCE, supply };
+      const line = fullPaceLine(supply, config) * gutCapacity(fish, pace);
+      expect(digest(ofFood(line), supply, config).grams).toBeCloseTo(appetite(fish, pace), 12);
     }
     expect(fullPaceLine(0.5, config)).toBe(1);
     expect(fullPaceLine(0, config)).toBe(1);

@@ -14,7 +14,7 @@ import { ofFood } from '../tests/organics.js';
 import { carrying, fishRecord, saturated } from '../tests/fish.js';
 import { waterStressors } from '../systems/fish-health.js';
 import { fishHardiness } from './tolerance.js';
-import { speciesTau } from './species.js';
+import { speciesPace } from './species.js';
 import { loadFish, waterToxins } from '../systems/toxicokinetics.js';
 import { TOXINS, type Toxin } from '../config/livestock.js';
 import type { VitalityResult } from '../systems/vitality.js';
@@ -127,7 +127,7 @@ describe('toxin loads', () => {
   const stepped = (state: SimulationState): Fish[] => {
     const levels = waterToxins(state.resources);
     return state.fish.map((fish) =>
-      loadFish(fish, levels, speciesTau(fish.species, state.resources.temperature), livestock.loadRate)
+      loadFish(fish, levels, speciesPace(fish.species, state.resources.temperature).tau, livestock.loadRate)
     );
   };
 

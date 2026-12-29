@@ -7,11 +7,12 @@
 import type { OrganicResourceKey } from '../resources/types.js';
 import type { VectorMeta } from './nutrients.js';
 
+/** T_A of rot, in kelvin: twice as fast at 30 °C as at 20. A mixed microbial community has no optimum inside tank range. */
+export const ROT_ARRHENIUS_TEMP = 6160;
+
 export interface DecompositionConfig {
   /** First-order rate each pool rots at, per hour, at the reference temperature in oxygenated water. */
   rate: Record<OrganicResourceKey, number>;
-  q10: number;
-  referenceTemp: number;
   /** Dissolved O2 (mg/L) at which the aerobic path runs at half its rate. */
   oxygenHalfSaturation: number;
   /** The anaerobic path's pace as a share of the aerobic one, in water with no oxygen. */
@@ -24,16 +25,14 @@ export interface DecompositionConfig {
 
 export const decompositionDefaults: DecompositionConfig = {
   rate: {
-    // Uneaten flake fouls inside a day: half of it gone in about 14 h at 25 °C.
-    food: 0.05,
-    // Feces and soft shed tissue are labile: half gone in a day and a half.
-    waste: Math.LN2 / 36,
-    // Mulm is what the labile share leaves behind: a half-life near ten days,
-    // the pace a fresh bag of soil's organics run down at.
-    mulm: Math.LN2 / 240,
+    // Uneaten flake fouls inside a day: half of it gone in about 20 h, 14 at 25 °C.
+    food: 0.035,
+    // Feces and soft shed tissue are labile: half gone in two days, a day and a half at 25 °C.
+    waste: Math.LN2 / 51,
+    // Mulm is what the labile share leaves behind: a half-life of two weeks,
+    // ten days at 25 °C, the pace a fresh bag of soil's organics run down at.
+    mulm: Math.LN2 / 340,
   },
-  q10: 2.0,
-  referenceTemp: 25.0,
   // Aerobic heterotrophs are the least oxygen-fussy organisms in the tank —
   // ASM1 carries them at 0.2 mg/L, half the value it gives autotrophs.
   oxygenHalfSaturation: 0.2,
@@ -54,14 +53,12 @@ export interface DecompositionConfigMeta {
 }
 
 export const rotRateMeta: VectorMeta<OrganicResourceKey>[] = [
-  { key: 'food', label: 'Food rot rate', unit: '/hr at ref temp', min: 0.005, max: 0.5, step: 0.005 },
-  { key: 'waste', label: 'Waste rot rate', unit: '/hr at ref temp', min: 0.002, max: 0.2, step: 0.001 },
-  { key: 'mulm', label: 'Mulm rot rate', unit: '/hr at ref temp', min: 0.0002, max: 0.02, step: 0.0001 },
+  { key: 'food', label: 'Food rot rate', unit: '/hr at 20 °C', min: 0.005, max: 0.5, step: 0.005 },
+  { key: 'waste', label: 'Waste rot rate', unit: '/hr at 20 °C', min: 0.002, max: 0.2, step: 0.001 },
+  { key: 'mulm', label: 'Mulm rot rate', unit: '/hr at 20 °C', min: 0.0002, max: 0.02, step: 0.0001 },
 ];
 
 export const decompositionConfigMeta: DecompositionConfigMeta[] = [
-  { key: 'q10', label: 'Q10 Temperature Coefficient', unit: '', min: 1, max: 4, step: 0.1 },
-  { key: 'referenceTemp', label: 'Reference Temperature', unit: '°C', min: 15, max: 35, step: 1 },
   { key: 'oxygenHalfSaturation', label: 'Rot O2 Half-Saturation', unit: 'mg/L', min: 0.02, max: 2, step: 0.02 },
   { key: 'anaerobicShare', label: 'Anaerobic Share', unit: 'of aerobic', min: 0, max: 1, step: 0.05 },
   { key: 'settlingRate', label: 'Settling Rate', unit: '/hr', min: 0, max: 1, step: 0.01 },

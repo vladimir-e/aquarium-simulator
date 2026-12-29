@@ -11,6 +11,7 @@ Format: - **Feature name** (#PR) - One short sentence (under ~150 chars)
 
 ## Unreleased
 
+- **One temperature curve** (#81) - warmth lifts intake to an optimum and upkeep without end, so past its band an organism starves; breaking (v39).
 - **Organic matter has a composition** (#79) - food, waste, mulm and bodies carry their carbon and nutrients and rot on one law; fish excrete their diet's excess; breaking (v38).
 - **Fish carry toxin loads** (#78) - a per-toxin load follows the water at its dominant rate; health and appetite read it, a hatchling carries its clutch's; breaking (v37).
 - **Flora run on energy budgets** (#77) - plants and blooms grow on a reserve and Droop nutrient stores, starve on reserve in the dark; breaking (v36).

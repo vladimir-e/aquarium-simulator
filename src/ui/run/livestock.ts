@@ -74,7 +74,7 @@ export function fishGut(fish: Fish, hour: FishHour, sick: boolean, config: Lives
   const capacity = gutCapacity(fish, hour.pace);
   return {
     at: capacity > 0 ? Math.min(1, fish.gut.grams / capacity) : 0,
-    band: { from: fullPaceLine(hour.pace.tau, config), to: 1 },
+    band: { from: fullPaceLine(hour.pace.supply, config), to: 1 },
     status: gutStatus(word, sick),
     word,
   };

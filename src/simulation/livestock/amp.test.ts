@@ -72,7 +72,7 @@ const engine = (parameters: AmpParameters): DebParams => fromAmP(readEntry(param
 const figures = (parameters: AmpParameters, temperatureC: number): LifeHistory =>
   impliedFigures(readEntry(parameters), temperatureC);
 
-type Scalable = Omit<DebParams, 'TA' | 'dV' | 'kappaG'>;
+type Scalable = Omit<DebParams, 'dV' | 'kappaG'>;
 
 const inSourceUnits = (e: AmpReading): Scalable => ({
   pAm: e.p_Am,
@@ -307,7 +307,7 @@ describe('proxyEntry', () => {
     for (const { body, parameters } of proxies) {
       const p = engine(parameters);
       const lifespan = HOURS_PER_DAY * body.lifespanDays;
-      const life = feastFromHatching(p, 1.1 * lifespan, arrheniusFactor(body.temperatureC, p.TA));
+      const life = feastFromHatching(p, 1.1 * lifespan, arrheniusFactor(body.temperatureC, parameters.T_A));
       expectRelative(pubertyHour(life, p), HOURS_PER_DAY * body.maturityAgeDays, 0.02);
       expectRelative(medianDeathHour(life), lifespan, 0.02);
     }

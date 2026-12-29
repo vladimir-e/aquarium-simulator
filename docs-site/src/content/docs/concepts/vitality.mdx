@@ -25,8 +25,8 @@ its energy budget paid for — fish, plants and the blooms alike.
 |---|---|
 | Benefits | Income from favourable conditions, earned on how fed its reserve is — a plant's and a bloom's also on how full its stores run. Hardiness never scales them |
 | Stressors | Damage, hardened by each organism: `× (1 − hardiness)`, or by moving where harm starts. A fish's toxins charge on its load, not the water |
-| Starvation | One stressor among them: the share of the hour's upkeep its budget left unpaid |
-| Repair | A first-order share of the deficit at `healingRate` and the organism's pace, priced at `healingCost` hours of its own upkeep a point and paid from its reserve inside the budget's hour. An empty reserve repairs nothing |
+| Starvation | One stressor among them: the share of the hour's upkeep its budget left unpaid. Temperature harms an organism here and nowhere else, once intake falls below upkeep: past its band supply falls away from cost, and the nearer a fish is to grown, the sooner it runs short |
+| Repair | A first-order share of the deficit at `healingRate` and the organism's supply pace, priced at `healingCost` hours of its own upkeep a point and paid from its reserve inside the budget's hour. An empty reserve repairs nothing |
 
 Condition past 100 is lost. The reserve is the buffer — it pays
 maintenance first and repair after, so a fed organism repairs as it is harmed
@@ -40,8 +40,8 @@ sickness, and it ends when the rates turn round.
 
 | Organism | Repair | Shipped |
 |---|---|---|
-| Fish | At its Arrhenius pace | 0.005 /h at 20 °C, half an hour of upkeep a point |
-| Plant · bloom | At the flora's Q10 pace, on the plants' constants | 0.05 /h at 25 °C, an hour of upkeep a point |
+| Fish | At its supply pace, which falls off outside its temperature band | 0.005 /h at 20 °C, half an hour of upkeep a point |
+| Plant · bloom | At its supply pace too, on the plants' constants | 0.035 /h at 20 °C, 1.4 hours of upkeep a point |
 
 ## What the budget buys
 
@@ -57,7 +57,7 @@ sickness, and it ends when the rates turn round.
 |---|---|---|
 | The balance | <Badge text="settled" variant="success" /> | One step for every organism. Each hardens its own charges, so a channel can move its edge instead of scaling its charge |
 | Condition at 100 | <Badge text="settled" variant="success" /> | Condition past 100 is lost; the reserve is the only buffer, and maintenance comes before repair |
-| Repair from reserve | <Badge text="settled" variant="success" /> | First order on the deficit at the organism's pace, priced in its own upkeep, paid inside its budget's hour — no floor, switch or clamp |
+| Repair from reserve | <Badge text="settled" variant="success" /> | First order on the deficit at the organism's supply pace, priced in its own upkeep, paid inside its budget's hour — no floor, switch or clamp |
 | Sickness | <Badge text="settled" variant="success" /> | A reading of the rates, not a state: condition falling is the whole of it |
 | Tolerance-band benefits | <Badge text="settled" variant="success" /> | Graded to zero at each edge, and the matching damage starts from zero at or past it, so net never jumps as a reading leaves its band |
 | Offspring | <Badge text="settled" variant="success" /> | A buffer the reserve's other share fills — a fish's brood, a plant's plantlet — released once it holds one: filling it is the price and the cooldown |

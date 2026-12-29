@@ -15,7 +15,7 @@ describe('repair', () => {
     expect(repairPrice(stocked(4, p), p, terms)).toBeCloseTo(2 * repairPrice(budget, p, terms), 15);
   });
 
-  it('asks its deficit closing first order at healingRate × τ, and nothing at full condition', () => {
+  it('asks its deficit closing first order at healingRate × its pace, and nothing at full condition', () => {
     expect(repairAsked(budget, p, 100, 1, terms)).toBe(0);
     expect(repairAsked(budget, p, 60, 2, terms)).toBeCloseTo(
       repairPrice(budget, p, terms) * hourlyDraw(2 * terms.healingRate) * 40,

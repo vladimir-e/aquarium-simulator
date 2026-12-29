@@ -3,7 +3,7 @@ import { burn, excrete, fishPace, liveHour, loadStress, processMetabolism } from
 import { NO_STRESS, oxygenPace, totalBurned } from './reserve.js';
 import { appetite, gutCapacity, gutRoom, type Pace } from './digestion.js';
 import { livestockDefaults as config, TOXINS, ZERO_TOXINS, type ToxinVector } from '../config/livestock.js';
-import { speciesTau } from '../livestock/species.js';
+import { speciesPace } from '../livestock/species.js';
 import { fishHardiness, toxinEdges } from '../livestock/tolerance.js';
 import { waterStressors } from './fish-health.js';
 import { createSimulation, type Fish } from '../state.js';
@@ -18,7 +18,7 @@ import { fishRecord } from '../tests/fish.js';
 import { LEAN, meal, ofFood, organicsCloseTo } from '../tests/organics.js';
 
 const SATURATED = 8;
-const REFERENCE: Pace = { tau: 1, omega: 1, stress: NO_STRESS };
+const REFERENCE: Pace = { tau: 1, supply: 1, omega: 1, stress: NO_STRESS };
 const RICH = meal(2, 'carbon', 1.2);
 const POOR = meal(0.4);
 
@@ -94,10 +94,10 @@ describe('loadStress', () => {
 });
 
 describe('fishPace', () => {
-  it('runs on its species’ Arrhenius temperature, on oxygen alone for ω, and on its load for stress', () => {
+  it('owes at its species’ Arrhenius pace and takes in on its thermal curve, runs on oxygen alone for ω, and on its load for stress', () => {
     const fish = loadedWith({ nitrite: 4 });
     const pace = fishPace(fish, { temperature: 26, oxygen: 3 }, SATURATED, config);
-    expect(pace.tau).toBe(speciesTau('guppy', 26));
+    expect(pace).toMatchObject(speciesPace('guppy', 26));
     expect(pace.omega).toBe(oxygenPace(3, SATURATED, config.oxygenHalfSaturation));
     expect(pace.stress).toEqual(loadStress(fish, config));
   });
@@ -214,10 +214,10 @@ describe('liveHour', () => {
     }
   });
 
-  it('digests at τ and hands the gut back what the budget could not take up', () => {
+  it('digests at its supply pace and hands the gut back what the budget could not take up', () => {
     const hour = liveHour(fed, REFERENCE, 0, config);
     expect(hour.fish.gut.grams).toBeCloseTo(fed.gut.grams - hour.digested.grams + hour.fluxes.returned, 15);
-    expect(liveHour(fed, { ...REFERENCE, tau: 2 }, 0, config).digested.grams).toBeGreaterThan(hour.digested.grams);
+    expect(liveHour(fed, { ...REFERENCE, supply: 2 }, 0, config).digested.grams).toBeGreaterThan(hour.digested.grams);
   });
 
   it('ages an hour and keeps exp(−h) of its survival', () => {

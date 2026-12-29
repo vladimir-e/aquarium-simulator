@@ -69,7 +69,7 @@ describe('TunablesDrawer', () => {
     const headings = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
     expect(headings).toEqual(['Water optics']);
     expect(screen.getByLabelText(/Water Attenuation/)).toBeTruthy();
-    expect(screen.queryByLabelText(/Q10/)).toBeNull();
+    expect(screen.queryByLabelText(/Half-Saturation/)).toBeNull();
   });
 
   it('says so rather than emptying when nothing is called that', () => {
@@ -110,11 +110,11 @@ describe('TunablesDrawer', () => {
     openDrawer();
     const decomposition = expand('Decomposition');
 
-    fireEvent.change(within(decomposition).getByLabelText('Q10 Temperature Coefficient'), {
-      target: { value: '2.5' },
+    fireEvent.change(within(decomposition).getByLabelText('Rot O2 Half-Saturation'), {
+      target: { value: '0.4' },
     });
-    fireEvent.change(within(decomposition).getByLabelText('Reference Temperature'), {
-      target: { value: '24' },
+    fireEvent.change(within(decomposition).getByLabelText('Anaerobic Share'), {
+      target: { value: '0.3' },
     });
 
     expect(within(decomposition).getByRole('button', { name: /Decomposition/ }).textContent).toContain('2');
@@ -124,8 +124,8 @@ describe('TunablesDrawer', () => {
   it('resets one section without touching another, and all of them at once', () => {
     openDrawer();
     const decomposition = expand('Decomposition');
-    fireEvent.change(within(decomposition).getByLabelText('Q10 Temperature Coefficient'), {
-      target: { value: '2.5' },
+    fireEvent.change(within(decomposition).getByLabelText('Rot O2 Half-Saturation'), {
+      target: { value: '0.4' },
     });
     const plants = expand('Plants');
     fireEvent.change(within(plants).getAllByRole('spinbutton')[0], { target: { value: '0.2' } });
@@ -148,7 +148,7 @@ describe('TunablesDrawer', () => {
       </PersistenceProvider>
     );
 
-    expect(within(section('Decomposition')).getByLabelText('Q10 Temperature Coefficient')).toBeTruthy();
+    expect(within(section('Decomposition')).getByLabelText('Rot O2 Half-Saturation')).toBeTruthy();
     expect(within(section('Plants')).queryByRole('spinbutton')).toBeNull();
   });
 });
@@ -158,7 +158,7 @@ function Tuned(): React.JSX.Element | null {
   const [tuned, setTuned] = React.useState(false);
 
   React.useEffect(() => {
-    setTunable('decomposition.q10', 2.5);
+    setTunable('decomposition.oxygenHalfSaturation', 0.4);
     setTuned(true);
   }, [setTunable]);
 

@@ -1,4 +1,4 @@
-import type { PlantsConfig } from '../config/plants.js';
+import { floraThermal, type PlantsConfig } from '../config/plants.js';
 import type { FloraTraits } from '../systems/flora.js';
 
 /**
@@ -93,7 +93,7 @@ export interface PlantSpeciesData {
    * tiers are low 15-30, medium 30-50, high 50-80+.
    */
   tolerableLight: [number, number];
-  /** Tolerable temperature range in °C — outside is stress. */
+  /** Tolerable temperature range in °C: past it what the plant takes in falls away from what it owes. */
   tolerableTemp: [number, number];
   /** Tolerable pH range — outside is stress. */
   tolerablePH: [number, number];
@@ -144,7 +144,7 @@ export const PLANT_SPECIES_DATA: Record<PlantSpecies, PlantSpeciesData> = {
     // fills out toward the middle of the band, and 120 is past anything
     // a sword is asked to take.
     tolerableLight: [20, 120],
-    tolerableTemp: [20, 28],
+    tolerableTemp: [20, 30],
     tolerablePH: [5.5, 7.8],
     tolerableGH: [2, 20],
   },
@@ -158,7 +158,7 @@ export const PLANT_SPECIES_DATA: Record<PlantSpecies, PlantSpeciesData> = {
     // High-light carpet — it wants 25 PAR on its leaves, and tolerates the
     // 200 PAR a high-tech scape runs.
     tolerableLight: [25, 200],
-    tolerableTemp: [20, 28],
+    tolerableTemp: [15, 28],
     tolerablePH: [5.0, 7.8],
     tolerableGH: [1, 18],
   },
@@ -172,7 +172,7 @@ export const PLANT_SPECIES_DATA: Record<PlantSpecies, PlantSpeciesData> = {
     // Hungrier for light than hairgrass — 30 PAR on its leaves is the usual
     // advice for a carpet that actually carpets.
     tolerableLight: [30, 200],
-    tolerableTemp: [20, 28],
+    tolerableTemp: [20, 26],
     tolerablePH: [5.0, 7.8],
     tolerableGH: [1, 15],
   },
@@ -181,6 +181,13 @@ export const PLANT_SPECIES_DATA: Record<PlantSpecies, PlantSpeciesData> = {
 export function growthFormOf(species: PlantSpecies): GrowthFormData {
   return GROWTH_FORMS[PLANT_SPECIES_DATA[species].growthForm];
 }
+
+function readTraits(species: PlantSpecies): FloraTraits {
+  const { growthRate, tolerableLight, tolerableTemp, tolerablePH } = PLANT_SPECIES_DATA[species];
+  return { growthRate, lowLight: tolerableLight[0], tolerableTemp, thermal: floraThermal(tolerableTemp), tolerablePH };
+}
+
+const traits: Partial<Record<PlantSpecies, FloraTraits>> = {};
 
 /**
  * A species in the terms the flora law reads. The low end of its PAR band,
@@ -191,10 +198,7 @@ export function growthFormOf(species: PlantSpecies): GrowthFormData {
  * sun species at 50–150 — and at the shipped factor a plant at its lower bound
  * runs at 46 % of its rate.
  */
-export function plantTraits(species: PlantSpecies): FloraTraits {
-  const { growthRate, tolerableLight, tolerableTemp, tolerablePH } = PLANT_SPECIES_DATA[species];
-  return { growthRate, lowLight: tolerableLight[0], tolerableTemp, tolerablePH };
-}
+export const plantTraits = (species: PlantSpecies): Readonly<FloraTraits> => (traits[species] ??= readTraits(species));
 
 export function getCo2HalfSaturation(species: PlantSpecies, plantsConfig: PlantsConfig): number {
   switch (PLANT_SPECIES_DATA[species].co2Requirement) {

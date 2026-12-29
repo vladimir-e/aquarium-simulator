@@ -65,7 +65,7 @@ export function stockingSize(species: FishSpecies, size: number): number {
 
 export const PLANT_SPECIES: PlantSpecies[] = Object.keys(PLANT_SPECIES_DATA) as PlantSpecies[];
 
-/** Where the tank sits outside a band the species is stressed beyond, and by how many band-widths. */
+/** Where the tank sits outside a band the species is harmed beyond, and by how many band-widths. */
 interface Miss {
   text: string;
   by: number;
@@ -77,7 +77,7 @@ function outside(value: number, [low, high]: [number, number]): number {
 }
 
 /**
- * Every band the engine stresses this species past — temperature, pH, GH and
+ * Every band the engine harms this species past — temperature, pH, GH and
  * flow — read against the tank as it stands, the widest miss first.
  */
 function misses(state: SimulationState, data: FishSpeciesData, units: UnitSystem): Miss[] {

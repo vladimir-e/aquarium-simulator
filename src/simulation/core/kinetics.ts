@@ -1,24 +1,84 @@
 import { sum } from './sum.js';
 
-/**
- * Temperature scaling for biological rates.
- *
- * Q10 is the factor a rate multiplies by per 10 °C: 2 doubles every ten
- * degrees, 3 triples. Every process in the engine that runs on enzymes —
- * decomposition, plant respiration, nitrification — scales this way, and each
- * quotes its own coefficient and its own reference temperature against this
- * one function.
- */
-export function q10Factor(temperature: number, q10: number, referenceTemp: number): number {
-  return Math.pow(q10, (temperature - referenceTemp) / 10.0);
+export const KELVIN = 273.15;
+
+/** °C every temperature-paced rate in the engine is quoted at, Add-my-Pet's own. */
+export const REFERENCE_TEMPERATURE = 20;
+
+/** `exp(T_A/T₀ − T_A/T)` in kelvin, T₀ given in °C: 1 at T₀, and rising with T without end. */
+const rise = (temperature: number, arrheniusTemp: number, from: number): number =>
+  Math.exp(arrheniusTemp / (from + KELVIN) - arrheniusTemp / (temperature + KELVIN));
+
+/** The Arrhenius rise on a T_A in kelvin, the pace of what an organism owes: 1 at the reference temperature. */
+export function arrheniusFactor(temperature: number, arrheniusTemp: number): number {
+  return rise(temperature, arrheniusTemp, REFERENCE_TEMPERATURE);
 }
 
-export const KELVIN = 273.15;
-const ARRHENIUS_REFERENCE = 20;
+/** A thermal performance curve: Arrhenius temperatures in kelvin, the temperatures they turn at in °C. */
+export interface ThermalParams {
+  /** T_A: how steeply its rates rise with warmth. */
+  arrheniusTemp: number;
+  /** T_L: where cold alone inactivates half its supply. */
+  lowTemp: number;
+  /** T_H: where heat alone inactivates half its supply. */
+  highTemp: number;
+  /** T_AL */
+  lowArrheniusTemp: number;
+  /** T_AH */
+  highArrheniusTemp: number;
+}
 
-/** Temperature scaling on an Arrhenius temperature in kelvin, the form Add-my-Pet quotes: 1 at 20 °C. */
-export function arrheniusFactor(temperature: number, arrheniusTemp: number): number {
-  return Math.exp(arrheniusTemp / (ARRHENIUS_REFERENCE + KELVIN) - arrheniusTemp / (temperature + KELVIN));
+/** Share of its supply enzymes that cold and heat leave active, 0–1. */
+function activeShare(temperature: number, p: ThermalParams): number {
+  const cold = rise(p.lowTemp, p.lowArrheniusTemp, temperature);
+  const heat = rise(temperature, p.highArrheniusTemp, p.highTemp);
+  return 1 / (1 + cold + heat);
+}
+
+/**
+ * Sharpe–Schoolfield in DEB's form, the pace of what an organism takes in: the
+ * Arrhenius rise times the share of its enzymes still active, so it all but
+ * keeps up with upkeep inside its band and never outruns it.
+ */
+export function thermalPerformance(temperature: number, p: ThermalParams): number {
+  return arrheniusFactor(temperature, p.arrheniusTemp) * activeShare(temperature, p);
+}
+
+/** The paces an organism lives at in water this warm. */
+export interface ThermalPace {
+  /** τ: of what it mobilises and owes, 1 at the reference temperature. */
+  tau: number;
+  /** Of what it takes in, repairs and develops at: τ inside its band, less past either edge. */
+  supply: number;
+}
+
+export const thermalPace = (temperature: number, p: ThermalParams): ThermalPace => ({
+  tau: arrheniusFactor(temperature, p.arrheniusTemp),
+  supply: thermalPerformance(temperature, p),
+});
+
+/** Share of its supply an organism has lost at either edge of its band; past an edge supply falls away from cost. */
+export const BAND_EDGE_LOSS = 0.1;
+
+// The low end of what DEB fits carry: half of supply to a tenth of it within 4 °C of cold and 2 °C of heat.
+const LOW_ARRHENIUS = 50_000;
+const HIGH_ARRHENIUS = 100_000;
+
+/** The curve of an organism that lives in `[low, high]` °C: T_L and T_H stand outside its band, where cold and heat together have cost it `BAND_EDGE_LOSS` at each edge. */
+export function bandThermal(arrheniusTemp: number, [low, high]: readonly [number, number]): ThermalParams {
+  const lossOdds = BAND_EDGE_LOSS / (1 - BAND_EDGE_LOSS);
+  const coldAtHigh = rise(low, LOW_ARRHENIUS, high);
+  const heatAtLow = rise(low, HIGH_ARRHENIUS, high);
+  const both = 1 - coldAtHigh * heatAtLow;
+  const halfway = (edge: number, steepness: number, odds: number): number =>
+    1 / (1 / (edge + KELVIN) + Math.log(odds) / steepness) - KELVIN;
+  return {
+    arrheniusTemp,
+    lowTemp: halfway(low, -LOW_ARRHENIUS, (lossOdds * (1 - heatAtLow)) / both),
+    highTemp: halfway(high, HIGH_ARRHENIUS, (lossOdds * (1 - coldAtHigh)) / both),
+    lowArrheniusTemp: LOW_ARRHENIUS,
+    highArrheniusTemp: HIGH_ARRHENIUS,
+  };
 }
 
 /** Share of a stock a first-order draw at `rate` per hour takes over the hour: `1 − e^−rate`. */
@@ -47,8 +107,7 @@ export function meanOfExp(x: number): number {
  * Substrate scaling for biological rates — `[S] / (K + [S])`, the Monod curve.
  *
  * Full rate while the substrate is plentiful, half rate at `K`, and nothing at
- * all once it is gone. Every process quotes its own half-saturation constant,
- * the way each quotes its own Q10.
+ * all once it is gone. Every process quotes its own half-saturation constant.
  *
  * Read at the start of a tick the factor tapers a draw but does not bound it:
  * a stock that must never be overdrawn is drawn through `monodUptake`, which

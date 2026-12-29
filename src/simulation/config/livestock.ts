@@ -30,7 +30,7 @@ export const ZERO_TOXINS: Readonly<ToxinVector> = Object.freeze(mapToxins(() => 
 
 export interface LivestockConfig {
   // Feeding
-  /** First-order rate, per hour, a gut digests at 20 °C; the species' τ paces it. */
+  /** First-order rate, per hour, a gut digests at 20 °C; the species' supply pace scales it. */
   digestionRate: number;
 
   // Metabolism
@@ -42,8 +42,6 @@ export interface LivestockConfig {
   foodCarbonFraction: number;
 
   // Stressor severities (damage per hour per unit deviation)
-  /** Health damage per °C outside safe temperature range */
-  temperatureStressSeverity: number;
   /** Health damage per pH unit outside safe range */
   phStressSeverity: number;
   /** Health damage per dGH outside safe range */
@@ -134,10 +132,6 @@ export const livestockDefaults: LivestockConfig = {
   foodCarbonFraction: 0.45,
 
   // Stressor severities
-  // Per °C outside the species' temperatureRange, scaled by (1 − hardiness).
-  // A betta (hardiness 0.6) 1 °C under its range pays 0.34 %/h, inside what a
-  // fed fish earns; 4 °C under, 1.4 %/h, twice the whole benefit budget.
-  temperatureStressSeverity: 0.85, // %/°C/hr before hardiness scaling
   phStressSeverity: 3.0, // 3% damage per pH unit outside range per hour
   // Hardness out of range is a chronic harm, not an acute one: a guppy
   // (factor 0.2) five degrees under its range pays 0.1 %/h — felt, but
@@ -248,14 +242,6 @@ export const livestockConfigMeta: LivestockConfigMeta[] = [
     step: 0.01,
   },
   // Stressor severities
-  {
-    key: 'temperatureStressSeverity',
-    label: 'Temp Stress Severity',
-    unit: '%/°C/hr',
-    min: 0.5,
-    max: 10,
-    step: 0.5,
-  },
   { key: 'phStressSeverity', label: 'pH Stress Severity', unit: '%/pH/hr', min: 1, max: 10, step: 0.5 },
   { key: 'ghStressSeverity', label: 'GH Stress Severity', unit: '%/dGH/hr', min: 0, max: 2, step: 0.05 },
   { key: 'ammoniaStressSeverity', label: 'Free NH3 Stress Severity', unit: '%/e-fold/hr', min: 0.1, max: 10, step: 0.1 },

@@ -6,7 +6,7 @@ import { READINGS, type Band, type Reading } from './readings.js';
 import { renderHourly, renderTable, toJson } from './report.js';
 import { runScenario, type OnRefusal } from './run.js';
 import { SETUPS, findSetup, type Setup } from './setups.js';
-import { parseTweak, TWEAK_FLAGS, warn, type Tweak } from './tweaks.js';
+import { applyTweaks, parseTweak, TWEAK_FLAGS, warn, type Tweak } from './tweaks.js';
 
 export const SCENARIO_FLAGS = ['days', 'json', 'diff', 'trace', 'bands', ...TWEAK_FLAGS];
 
@@ -65,7 +65,7 @@ function renderBands(setups: Setup[]): string {
   const range = ([lo, hi]: readonly [number, number]): string => `${lo}–${hi === Infinity ? '∞' : hi}`;
   const line = (r: Reading, band: Band): string =>
     `${r.label.padEnd(14)} G ${range(band.green)}  A ${range(band.amber)}${r.ofStart ? ' (× start)' : ''}  — ${band.why}`;
-  const defaults = READINGS.map((r) => line(r, r.band));
+  const defaults = READINGS.flatMap((r) => (r.band === undefined ? [] : [line(r, r.band)]));
   const overrides = setups.flatMap((setup) => {
     const lines = READINGS.flatMap((r) => {
       const band = setup.bands?.[r.id];
@@ -95,11 +95,13 @@ export function scenariosCommand(argv: string[]): void {
 
   const tanks = (args.setups.length > 0 ? args.setups : SETUPS).map((base) => ({
     label: [base.name, ...args.tweaks.map((t) => t.text)].join(' '),
-    ...args.tweaks.reduce((tank, tweak) => tweak.apply(tank), { setup: base, config: DEFAULT_CONFIG }),
+    ...applyTweaks({ setup: base, config: DEFAULT_CONFIG }, args.tweaks),
   }));
-  const rescapeOn = tanks.find(({ setup }) => setup.rescapeOn !== undefined)?.setup.rescapeOn;
-  if (rescapeOn !== undefined && rescapeOn >= args.days) {
-    warn(`--rescape=${rescapeOn} falls after the last reading of a ${args.days}-day run.`);
+  for (const [flag, field] of [['rescape', 'rescapeOn'], ['heater-off', 'heaterFailsOn']] as const) {
+    const day = tanks[0]!.setup[field];
+    if (day !== undefined && day >= args.days) {
+      warn(`--${flag}=${day} falls after the last reading of a ${args.days}-day run.`);
+    }
   }
 
   const started = performance.now();

@@ -113,14 +113,13 @@ const PLANTS = grouped(plantsConfigMeta, [
     keys: [
       'starvationSeverity',
       'lightExcessiveSeverity',
-      'temperatureStressSeverity',
       'phStressSeverity',
       'ghStressSeverity',
       'nitrateStressSeverity',
       'nitrateEdge',
     ],
   },
-  { label: 'Income', keys: ['co2BenefitPeak', 'temperatureBenefitPeak', 'phBenefitPeak'] },
+  { label: 'Income', keys: ['co2BenefitPeak', 'phBenefitPeak'] },
   { label: 'Shedding', keys: ['maxSheddingRate'] },
 ]);
 

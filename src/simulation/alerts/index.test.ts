@@ -202,7 +202,7 @@ describe('waterLevelAlert', () => {
       for (const percent of [line - 5, line, line + 5]) {
         const state = tank(CASES[0]!, percent);
         const fish = fishRecord();
-        const hour = liveHour(fish, { tau: 1, omega: 1, stress: NO_STRESS }, 0, at.livestock);
+        const hour = liveHour(fish, { tau: 1, supply: 1, omega: 1, stress: NO_STRESS }, 0, at.livestock);
         const { stressors } = computeFishVitality(
           fish,
           hour,

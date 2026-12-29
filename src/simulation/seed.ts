@@ -14,12 +14,12 @@ import {
   type SubstrateType,
 } from './equipment/substrate.js';
 import { nitrogenCycleDefaults } from './config/nitrogen-cycle.js';
-import { ammoniaIn, calculateMaxBacteria, restingColony } from './systems/nitrogen-cycle.js';
+import { ammoniaIn, calculateMaxBacteria, restingColony, sustainedColony } from './systems/nitrogen-cycle.js';
 import { decompose, poolShares } from './systems/decomposition.js';
 import { stepDeb } from './systems/deb.js';
 import { ration } from './systems/digestion.js';
 import { fishParams } from './systems/fish-body.js';
-import { speciesTau } from './livestock/species.js';
+import { speciesPace } from './livestock/species.js';
 import { sum } from './core/sum.js';
 import { DEFAULT_CONFIG } from './config/index.js';
 import type { PlantsConfig } from './config/plants.js';
@@ -108,7 +108,7 @@ export interface PresetSeed extends TankSeed {
 }
 
 /**
- * The least share of its surface ceiling a cycled colony covers, read off
+ * The least share of what its surface sustains a cycled colony covers, read off
  * fishless soil tanks on day 30 and rounded up, so a scenario that says
  * "cycled" is never handed a weaker biofilter than one that waited for it.
  */
@@ -144,8 +144,8 @@ function restingAmmoniaSupply(state: StockedTank): number {
   const food = foodRecipe(DEFAULT_CONFIG);
   const eaten = sum(
     state.fish.map((fish) => {
-      const pace = { tau: speciesTau(fish.species, temperature), omega: 1 };
-      const { owed } = stepDeb(fish.budget, fishParams(fish), { fromGut: 0, reserveYield: 0, ...pace }).fluxes;
+      const { tau } = speciesPace(fish.species, temperature);
+      const { owed } = stepDeb(fish.budget, fishParams(fish), { fromGut: 0, reserveYield: 0, tau, supply: 0, omega: 1 }).fluxes;
       return ration(fish, owed, food);
     })
   );
@@ -156,17 +156,20 @@ function restingAmmoniaSupply(state: StockedTank): number {
 /**
  * The colony a cycled tank carries: grown into the load its stock and bed put
  * on it at rest, and never less than a month-old fishless colony's share of
- * the surface ceiling the filter and the bed give it.
+ * what the filter and the bed sustain in water this warm.
  */
 export function cycledColony(state: StockedTank): { aob: number; nob: number } {
   const { surface, temperature } = state.resources;
   const ceiling = calculateMaxBacteria(surface, nitrogenCycleDefaults);
   const ammonia = restingAmmoniaSupply(state);
-  const resting = (stage: 'aob' | 'nob', supply: number): number =>
-    restingColony(stage, supply, temperature, ceiling, nitrogenCycleDefaults);
+  const grown = (stage: 'aob' | 'nob', coverage: number, supply: number): number =>
+    Math.max(
+      coverage * sustainedColony(stage, temperature, ceiling, nitrogenCycleDefaults),
+      restingColony(stage, supply, temperature, ceiling, nitrogenCycleDefaults)
+    );
   return {
-    aob: Math.max(ceiling * CYCLED_AOB_COVERAGE, resting('aob', ammonia)),
-    nob: Math.max(ceiling * CYCLED_NOB_COVERAGE, resting('nob', ammonia * NH3_TO_NO2_MASS_RATIO)),
+    aob: grown('aob', CYCLED_AOB_COVERAGE, ammonia),
+    nob: grown('nob', CYCLED_NOB_COVERAGE, ammonia * NH3_TO_NO2_MASS_RATIO),
   };
 }
 

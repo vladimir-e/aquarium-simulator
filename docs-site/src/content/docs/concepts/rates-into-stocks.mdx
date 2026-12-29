@@ -50,7 +50,7 @@ relies on it to stay sane is a defect the bound is hiding.
 
 Consumption of a stock is `[S] / (K + [S])`: full rate while the substrate is
 plentiful, half rate at the half-saturation constant, nothing once it is gone.
-Each process quotes its own `K`, the way each quotes its own Q10.
+Each process quotes its own `K`.
 
 The property that earns it the default is that **a stock drawn through a Monod
 factor is never overdrawn.** Demand falls with supply, so the stock approaches
@@ -63,8 +63,8 @@ have been written to do.
 | Shape | Form | Reads |
 |---|---|---|
 | Monod | `[S] / (K + [S])` | A stock something consumes — dissolved oxygen, a nutrient, a store |
-| Q10 | `q10 ^ ((T − Tref) / 10)` | Temperature, on anything enzymatic |
-| Arrhenius | `exp(T_A / Tref − T_A / T)`, in kelvin | Temperature on a fish's energy budget, each species on its own `T_A`, 1 at 20 °C |
+| Arrhenius | `exp(T_A / Tref − T_A / T)`, in kelvin | Temperature on what an organism owes, on a colony's death and on rot, 1 at 20 °C: each fish species has its own `T_A`, every flora shares one, the nitrifiers and rot have one each |
+| Thermal performance | The Arrhenius rise × the share cold and heat leave active, Sharpe–Schoolfield | Temperature on what an organism takes in, and on what a nitrifier colony oxidises and grows at: beside the rise inside its band, falling away past either edge |
 | Jassby–Platt | `tanh(PAR / Ik)` | Light. Nothing can overdraw it, so the curve comes from the leaf rather than from the pool |
 | Beer–Lambert | `exp(−k × x)` | Light on its way down, `x` the water or the leaf area above — so depth and a canopy share one exponent |
 | First order | `1 − e^−k` of the stock over the hour | A stock or gap closing in proportion to itself — a gut digesting, a store filling |
