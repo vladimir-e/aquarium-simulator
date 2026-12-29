@@ -21,9 +21,9 @@ the room — and toward a lit fixture's warmth — and water leaves for the air.
 | The room's day | <Badge text="scaffolding" variant="caution" /> | A cosine around `roomTemperature`, warmest at 17:00, the same every day. No weather, no season. |
 | Light heats the water | <Badge text="scaffolding" variant="caution" /> | A lit fixture raises the temperature the water drifts toward in proportion to its surface PAR, whatever the tank. |
 | Tank geometry | <Badge text="settled" variant="success" /> | One 2:1:1 box derived from capacity. Depth, floor and glass area come off the same solid, so they can never disagree. |
-| Evaporation rate | <Badge text="settled" variant="success" /> | A continuous fraction of standing volume per hour, doubling every 5.56 °C of differential. |
+| Evaporation rate | <Badge text="settled" variant="success" /> | A flux across the surface, driven by the vapour pressure the water holds over the room's air — so a small tank loses the larger share of itself, and a tank cooler than its room loses less. |
 | Concentration by evaporation | <Badge text="settled" variant="success" /> | Free, and written nowhere: solutes are stored as mass, so less water is more ppm with no code. |
-| Evaporation direction | <Badge text="scaffolding" variant="caution" /> | The differential is read as an absolute value, so a tank 3 °C *below* the room evaporates exactly as fast as one 3 °C above it. |
+| Surface agitation and room air | <Badge text="scaffolding" variant="caution" /> | One transfer rate for every tank and one humidity for every room, as tunables. A filter return or a fan does not raise the loss, and evaporation takes no heat from the water. |
 | Lid classes | <Badge text="scaffolding" variant="caution" /> | Four hardcoded multipliers outside `config/`, so no declared range guards them and no tuning session can move them. |
 | Geometry tracks standing water | <Badge text="missing" variant="danger" /> | Depth and glass area are both derived from *capacity*. A half-drained tank is lit and colonised as if it were full. |
 | Seasons and weather | <Badge text="missing" variant="danger" /> | The room's mean and the tap are constants the caller sets at construction. |
@@ -94,14 +94,27 @@ evaporating tank grows twitchier as it empties.
 ### Evaporation
 
 ```
-tempFactor = 2 ^ (|ΔT| / tempDoublingInterval)
-loss       = water × (baseRatePerDay / 24) × tempFactor × lidMultiplier
+deficit = p_sat(water temperature) − roomHumidity × p_sat(room temperature)      kPa, never below zero
+loss    = transferRate × deficit × surface × lidMultiplier                       L/day
 ```
 
-At thermal equilibrium an open tank loses 1 % of its water a day. A 25 °C tank in
-a 22 °C room runs a 3 °C differential, which is 1.45 %/day — enough to trip a
-99 % ATO inside a day, and to leave an untended tank a fifth empty in about two
-weeks.
+Water leaves across the surface, so the loss follows the box's floor area and
+not its volume, and holds steady as the level falls. The deficit is the
+saturated film on the water against the room's air: it grows with the water's
+warmth, shrinks in a warm or humid room, and reaches zero for water under the
+room's dew point. An open tank at 25.5 °C in a 22 °C room at half humidity
+loses about 3 mm a day.
+
+| Open tank, 25.5 °C in a 22 °C room | Surface | Loss | Share of the tank |
+|---|---|---|---|
+| 19 L (5 gal) | 0.09 m² | 0.3 L/day | 1.5 %/day |
+| 114 L (30 gal) | 0.30 m² | 1.0 L/day | 0.9 %/day |
+| 284 L (75 gal) | 0.54 m² | 1.8 L/day | 0.6 %/day |
+
+A keeper who tops those litres off from the tap adds the tap's minerals with
+none leaving, so an open tank's KH and GH climb until the weekly water change
+takes out as much as the week's top-offs brought
+([Water & gases](/subsystems/water-and-gases/#kh-and-ph)).
 
 | Lid | Multiplier |
 |---|---|

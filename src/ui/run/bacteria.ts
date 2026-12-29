@@ -298,6 +298,7 @@ function nextVolume(water: number, state: SimulationState, config: TunableConfig
     water -
     calculateEvaporation(
       water,
+      state.tank.capacity,
       state.resources.temperature,
       state.environment.roomTemperature,
       state.equipment.lid.type,

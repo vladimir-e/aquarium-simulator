@@ -3,15 +3,23 @@
  */
 
 export interface EvaporationConfig {
-  /** Base evaporation rate: fraction of water volume per day at thermal equilibrium */
-  baseRatePerDay: number;
-  /** Temperature increase (°C) for evaporation rate to double */
-  tempDoublingInterval: number;
+  /**
+   * Water an open surface loses per kPa of vapour-pressure deficit, mm/day
+   * (= L per m² per day). Carrier's pool equation as ASHRAE carries it,
+   * `w = A × (0.089 + 0.0782 v) × Δp / Y` kg/s with Δp in kPa and Y the latent
+   * heat, 2440 kJ/kg at 25 °C: in indoor air at v ≈ 0.1 m/s that is
+   * 3.4 mm/day/kPa, and ASHRAE's activity factor for an undisturbed private
+   * pool halves it. A 25.5 °C tank in a 22 °C room at half humidity runs a
+   * ~1.9 kPa deficit, so ~3 mm a day: 1.5 % of a 5 gal, 0.6 % of a 75 gal.
+   */
+  transferRate: number;
+  /** Relative humidity of the room's air, 0..1 */
+  roomHumidity: number;
 }
 
 export const evaporationDefaults: EvaporationConfig = {
-  baseRatePerDay: 0.01,
-  tempDoublingInterval: 5.56,
+  transferRate: 1.7,
+  roomHumidity: 0.5,
 };
 
 export interface EvaporationConfigMeta {
@@ -24,6 +32,6 @@ export interface EvaporationConfigMeta {
 }
 
 export const evaporationConfigMeta: EvaporationConfigMeta[] = [
-  { key: 'baseRatePerDay', label: 'Base Rate per Day', unit: '/day', min: 0.005, max: 0.05, step: 0.005 },
-  { key: 'tempDoublingInterval', label: 'Temp Doubling Interval', unit: '°C', min: 3, max: 15, step: 0.5 },
+  { key: 'transferRate', label: 'Transfer Rate', unit: 'mm/day/kPa', min: 0.5, max: 4, step: 0.1 },
+  { key: 'roomHumidity', label: 'Room Humidity', unit: '', min: 0.1, max: 0.9, step: 0.05 },
 ];

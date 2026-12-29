@@ -299,7 +299,7 @@ import type { TunableConfig } from '../../simulation/config/index.js';
  *     nutrient sufficiency) but its persisted shape is identical, so
  *     the bump is purely the new Fish field.
  */
-export const PERSISTENCE_VERSION = 38;
+export const PERSISTENCE_VERSION = 39;
 
 /**
  * Storage key for the unified persisted state.

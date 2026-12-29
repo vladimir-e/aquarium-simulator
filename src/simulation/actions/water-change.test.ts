@@ -3,6 +3,7 @@ import { bloomCoverage } from '../algae/index.js';
 import { bloomAt } from '../tests/blooms.js';
 import { produce } from 'immer';
 import { waterChange } from './water-change.js';
+import { topOff } from './top-off.js';
 import { logText } from '../core/logging.js';
 import { createSimulation, type SimulationState } from '../state.js';
 import { getDgh, getDkh, getGhMass, getKhMass } from '../resources/helpers.js';
@@ -165,5 +166,78 @@ describe('waterChange', () => {
 
     expect(result.state).toBe(state);
     expect(result.message).toBe('Invalid water change amount');
+  });
+});
+
+describe('the hardness ledger across evaporation, top-off and a water change', () => {
+  const TAP = { kh: 5, gh: 7 };
+  const CAPACITY = 100;
+  const fresh = (): SimulationState => createSimulation({ tankCapacity: CAPACITY, tapKh: TAP.kh, tapGh: TAP.gh });
+  const evaporate = (state: SimulationState, liters: number): SimulationState =>
+    produce(state, (draft) => {
+      draft.resources.water -= liters;
+    });
+  const degrees = ({ resources }: SimulationState): { kh: number; gh: number } => ({
+    kh: getDkh(resources.kh, resources.water),
+    gh: getDgh(resources.gh, resources.water),
+  });
+
+  it('leaves a full tank of tap water exactly as it was', () => {
+    const before = fresh();
+    const after = waterChange(before, { type: 'waterChange', amount: 0.3 }).state;
+
+    expect(after.resources.kh).toBeCloseTo(before.resources.kh, 8);
+    expect(after.resources.gh).toBeCloseTo(before.resources.gh, 8);
+  });
+
+  it('balances: what the tank holds after is what it held, less the water out, plus the tap in', () => {
+    const low = evaporate(fresh(), 12);
+    const amount = 0.25;
+    const out = low.resources.water * amount;
+    const refill = CAPACITY - (low.resources.water - out);
+    const { resources } = waterChange(low, { type: 'waterChange', amount }).state;
+
+    expect(resources.kh).toBeCloseTo(
+      low.resources.kh - (low.resources.kh / low.resources.water) * out + getKhMass(TAP.kh, refill),
+      8
+    );
+    expect(resources.gh).toBeCloseTo(
+      low.resources.gh - (low.resources.gh / low.resources.water) * out + getGhMass(TAP.gh, refill),
+      8
+    );
+  });
+
+  it('gains exactly the tap’s minerals in the litres that evaporated, whoever refills them', () => {
+    const start = fresh();
+    const toppedOff = topOff(evaporate(start, 12)).state;
+
+    expect(toppedOff.resources.kh - start.resources.kh).toBeCloseTo(getKhMass(TAP.kh, 12), 8);
+    expect(toppedOff.resources.gh - start.resources.gh).toBeCloseTo(getGhMass(TAP.gh, 12), 8);
+  });
+
+  it('ends the same whether the keeper tops off first or lets the change do the refilling', () => {
+    const low = evaporate(fresh(), 12);
+    const change: WaterChangeAction = { type: 'waterChange', amount: 0.25 };
+    const direct = waterChange(low, change).state;
+    const viaTopOff = waterChange(topOff(low).state, change).state;
+
+    expect(degrees(direct).kh).toBeGreaterThan(TAP.kh);
+    expect(degrees(viaTopOff).kh).toBeGreaterThan(TAP.kh);
+    expect(direct.resources.kh).toBeCloseTo(viaTopOff.resources.kh, 8);
+    expect(direct.resources.gh).toBeCloseTo(viaTopOff.resources.gh, 8);
+  });
+
+  it('settles a topped-off tank where the tap’s creep meets the share each change takes out', () => {
+    const evaporated = 0.02;
+    const amount = 0.25;
+    let state = fresh();
+    for (let week = 0; week < 200; week++) {
+      state = topOff(evaporate(state, CAPACITY * evaporated)).state;
+      state = waterChange(state, { type: 'waterChange', amount }).state;
+    }
+    const excess = (evaporated * (1 - amount)) / amount;
+
+    expect(degrees(state).kh).toBeCloseTo(TAP.kh * (1 + excess), 8);
+    expect(degrees(state).gh).toBeCloseTo(TAP.gh * (1 + excess), 8);
   });
 });

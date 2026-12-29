@@ -25,7 +25,7 @@ and the config layer cannot reach it.
 | Nitrogen cycle | `nitrogenCycle.` | Ammonia to nitrite to nitrate, and the two nitrifier guilds |
 | Gas exchange | `gasExchange.` | O₂ and CO₂ across the surface, and what aeration does to both |
 | Temperature | `temperature.` | Drift toward the room, scaled by tank size |
-| Evaporation | `evaporation.` | Water lost per day, and how warmth accelerates it |
+| Evaporation | `evaporation.` | Water lost across the surface, and the room air it is lost to |
 | Algae | `algae.` | What thriving plants do to any bloom; a bloom's own kind is its traits, and the rest of it runs on `plants.` |
 | Optics | `optics.` | What the water column, the blooms and the leaves above take out of the light on the way down |
 | Water chemistry | `waterChemistry.` | What calcite, driftwood and aqua soil do to KH and GH |
@@ -106,8 +106,8 @@ the one pinned to a real measurement.
 
 | Tunable | Meaning | Unit |
 |---|---|---|
-| `baseRatePerDay` | Share of standing water lost per day at thermal equilibrium, before the lid | /day |
-| `tempDoublingInterval` | Water–room temperature difference, either way, that doubles the rate | °C |
+| `transferRate` | Water an open surface loses per day for each kPa of vapour-pressure deficit, before the lid | mm/day/kPa |
+| `roomHumidity` | Relative humidity of the room's air | 0–1 |
 
 ## Algae
 
