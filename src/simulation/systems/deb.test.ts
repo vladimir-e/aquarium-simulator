@@ -92,7 +92,8 @@ const regimes: { name: string; from: DebState; hour: DebHour }[] = [
     hour: {
       fromGut: 2e-5,
       reserveYield: WHOLE,
-      tau: 1.7, supply: 1.7,
+      tau: 1.7,
+      supply: 1.7,
       omega: 0.6,
       stress: { assimilation: 0.7, maintenance: 1.4, growthCost: 1.3, eggCost: 1 },
       healing: 1e-7,
@@ -213,7 +214,7 @@ describe('the hour', () => {
     expect(priced).toBe(true);
   });
 
-  it('paces every rate by τ', () => {
+  it('paces every cost by τ', () => {
     const s = fish(0.6, 0.8);
     const slow = stepDeb(s, animal, { fromGut: 0, reserveYield: WHOLE, tau: 1, supply: 1, omega: 0.5 }).fluxes;
     const fast = stepDeb(s, animal, { fromGut: 0, reserveYield: WHOLE, tau: 2, supply: 2, omega: 0.5 }).fluxes;
@@ -240,7 +241,8 @@ describe('the hour', () => {
       ([assimilation, maintenance, growthCost, eggCost, omega, healing, reserveYield]): DebHour => ({
         fromGut: FEAST,
         reserveYield,
-        tau: 1, supply: 1,
+        tau: 1,
+        supply: 1,
         omega,
         healing,
         stress: { assimilation, maintenance, growthCost, eggCost },

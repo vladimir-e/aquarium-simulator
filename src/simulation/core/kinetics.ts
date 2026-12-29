@@ -49,7 +49,7 @@ export function thermalPerformance(temperature: number, p: ThermalParams): numbe
   return arrheniusFactor(temperature, p.arrheniusTemp) * activeShare(temperature, p);
 }
 
-/** Share of its supply an organism has lost at either edge of its band, where the deficit begins. */
+/** Share of its supply an organism has lost at either edge of its band; past an edge supply falls away from cost. */
 export const BAND_EDGE_LOSS = 0.1;
 
 // The low end of what DEB fits carry: half of supply to a tenth of it within 4 °C of cold and 2 °C of heat.

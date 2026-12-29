@@ -37,7 +37,7 @@ Tweaks apply to every setup in the run:
 | `--light=1.5` | Scale fixture PAR |
 | `--gal=40` | Change tank volume |
 | `--room=60` | Room temperature, °F |
-| `--heater=90`, `--heater=off` | Heater target, °F, or no heater: the water starts at the room's temperature |
+| `--heater=90`, `--heater=off` | Heater target, °F, or no heater: the water starts at the room's temperature. The heater keeps its rated wattage, so drive a hot tank with `--room=95 --heater=off` |
 | `--uncycled` | Start without a cycled biofilter |
 | `--rescape=30` | On that day, lift and reset every hardscape piece and uproot every other plant |
 | `--set=path.to.tunable=value` | Override a tunable |

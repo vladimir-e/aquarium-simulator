@@ -87,7 +87,7 @@ describe('processBodies', () => {
   });
 
   it('hatches a clutch when its development completes, not before', () => {
-    const clutch = (development: number): Clutch => ({ id: 'c', species: 'neon_tetra', eggs: 12, development });
+    const clutch = (development: number): Clutch => ({ id: 'c', species: 'neon_tetra', eggs: 12.5, development });
 
     const before = breed(withTank([], [clutch(0.5)]));
     expect(before.state.clutches).toHaveLength(1);
@@ -102,7 +102,7 @@ describe('processBodies', () => {
 
   it('a livebearer gives birth to its carried clutch', () => {
     const mother = mkFish({ id: 'mother' });
-    const brood: Clutch = { id: 'c', species: 'guppy', eggs: 8, development: 0.9999, motherId: 'mother' };
+    const brood: Clutch = { id: 'c', species: 'guppy', eggs: 8.5, development: 0.9999, motherId: 'mother' };
     const out = breed(withTank([mother], [brood]));
     expect(born([mother], out.state.fish)).toHaveLength(8);
     expect(events(out.state, 'fry-born')[0].count).toBe(8);
@@ -210,7 +210,7 @@ describe('processBodies', () => {
   });
 
   it('hatches about half of each sex, each weighing its egg', () => {
-    const clutch: Clutch = { id: 'c', species: 'guppy', eggs: 3000, development: 0.9999 };
+    const clutch: Clutch = { id: 'c', species: 'guppy', eggs: 3000.5, development: 0.9999 };
     const hatched = breed(withTank([], [clutch])).state.fish;
 
     expect(hatched).toHaveLength(3000);

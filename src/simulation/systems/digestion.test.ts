@@ -41,7 +41,7 @@ describe('appetite', () => {
     expect(appetite(fry, REFERENCE) / fry.budget.structure).toBeGreaterThan(appetite(adult, REFERENCE) / adult.budget.structure);
   });
 
-  it('runs at τ·ω and falls with assimilation stress', () => {
+  it('runs at its supply pace times ω and falls with assimilation stress', () => {
     const fish = guppy(50);
     const base = appetite(fish, REFERENCE);
     expect(appetite(fish, { ...REFERENCE, supply: 1.5, omega: 0.5 })).toBeCloseTo(0.75 * base, 15);

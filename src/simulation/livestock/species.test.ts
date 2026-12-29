@@ -8,12 +8,13 @@ import {
   lifespan,
   maturityAge,
   midRangeTemperature,
+  speciesSupply,
   speciesTau,
   type FishSpecies,
   type SpeciesBudget,
 } from './species.js';
 import { entryFitsItsData, type LifeHistory } from './amp.js';
-import { hatchling, maxStructuralLength, wetMass } from '../systems/deb.js';
+import { hatchling, maxStructuralLength, stepDeb, wetMass } from '../systems/deb.js';
 import { HOURS_PER_DAY } from '../core/clock.js';
 import {
   expectRelative,
@@ -66,6 +67,28 @@ describe.each(roster)('%s on its energy budget', (species) => {
     expectRelative(maxStructuralLength(p) / p.delM, grownLength(species), 1e-12);
     expectRelative(pubertyHour(life, p), maturityAge(species), 0.02);
     expectRelative(medianDeathHour(life), lifespan(species), 0.02);
+  });
+
+  it('runs short near grown and fed without limit well past either edge of its band, and not mid-band', () => {
+    const shortAt = (temperature: number): boolean => {
+      const hour = {
+        fromGut: 1,
+        reserveYield: p.kappaX,
+        tau: speciesTau(species, temperature),
+        supply: speciesSupply(species, temperature),
+        omega: 1,
+      };
+      let { structure, reserve, ...rest } = grown(p);
+      let state = { ...rest, structure: 0.9 ** 3 * structure, reserve: 0.9 ** 3 * reserve };
+      for (let t = 0; t < 60 * HOURS_PER_DAY; t++) {
+        const step = stepDeb(state, p, hour);
+        if (step.fluxes.shortfall > 0) return true;
+        state = step.state;
+      }
+      return false;
+    };
+    const [low, high] = FISH_SPECIES_DATA[species].temperatureRange;
+    expect([low - 6, midRangeTemperature(species), high + 6].map(shortAt)).toEqual([true, false, true]);
   });
 });
 

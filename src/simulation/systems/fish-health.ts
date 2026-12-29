@@ -16,7 +16,8 @@
  *   The toxins read the load the hour carries the fish to, oxygen the water of
  *   this moment.
  * - Starvation is the hour's maintenance shortfall as a share of its upkeep,
- *   and how temperature harms: past its band a fish takes in less than it owes.
+ *   and how temperature harms: past its band a fish's supply falls away from
+ *   its cost, and the nearer it is to grown, the sooner it runs short.
  * - Age is the DEB hazard at `hazardSeverity`: intrinsic, no hardiness
  *   shields it.
  *

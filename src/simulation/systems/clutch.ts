@@ -5,7 +5,7 @@
 
 import type { Clutch, Fish, Resources } from '../state.js';
 import type { FishSpecies } from '../livestock/species.js';
-import { FISH_SPECIES_DATA, incubation, speciesSupply } from '../livestock/species.js';
+import { FISH_SPECIES_DATA, incubation, speciesSupply, speciesTau } from '../livestock/species.js';
 import type { LivestockConfig, ToxinVector } from '../config/livestock.js';
 import { hourlyDraw } from '../core/kinetics.js';
 import { sum } from '../core/sum.js';
@@ -72,11 +72,19 @@ export function developmentRate(species: FishSpecies, temperature: number): numb
   return speciesSupply(species, temperature) / incubation(species);
 }
 
+/**
+ * Share of a clutch lost an hour, as a first-order rate, to the upkeep its
+ * embryos owe at τ and cannot meet at the supply pace, laid or carried.
+ */
+export function embryoShortfallRate(species: FishSpecies, temperature: number): number {
+  return (speciesTau(species, temperature) - speciesSupply(species, temperature)) / incubation(species);
+}
+
 export interface ClutchHour {
   clutch: Clutch;
   /** Eggs the fish ate. */
   eaten: number;
-  /** Eggs the water killed. */
+  /** Eggs the water killed, by its harm or its temperature. */
   spoiled: number;
 }
 

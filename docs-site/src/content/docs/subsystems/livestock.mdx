@@ -38,7 +38,7 @@ young that hatch.
 | Old age | <Badge text="settled" variant="success" /> | The DEB hazard damages health and accumulates into survival against a per-fish threshold. |
 | Broods | <Badge text="settled" variant="success" /> | From the brood buffer, in bouts: an egg-layer spawns once her buffer holds a clutch, a livebearer carries one brood; males pay their share from their own buffers. |
 | Tolerance-band benefits | <Badge text="settled" variant="success" /> | Graded to zero at every edge; damage starts at the edge. |
-| Clutches | <Badge text="settled" variant="success" /> | A stock of eggs thinned by water harm and predation, developing at the species' age at birth under the supply pace. |
+| Clutches | <Badge text="settled" variant="success" /> | A stock of eggs thinned by water harm, predation and the upkeep its embryos cannot meet outside their band, developing at the species' age at birth under the supply pace. |
 | Predation | <Badge text="settled" variant="success" /> | A damage rate on any fish short of grown length from the larger fish per litre; kills are eaten. |
 | Colonies | <Badge text="missing" variant="danger" /> | Snails and shrimp do not exist; uneaten food only rots. |
 | General hardness | <Badge text="scaffolding" variant="caution" /> | A damage-only band per species, one pooled GH rather than calcium and magnesium. |
@@ -83,10 +83,11 @@ Each species' temperature band shapes one curve, and the curve sets two paces:
 | Supply, σ | The same rise, less what cold and heat take from it: a tenth at each edge of the band, most of it a few degrees past | Appetite and assimilation, digestion, repair, a clutch's development |
 
 Nothing charges a fish for temperature itself. Inside its band supply all but
-keeps up with cost. Past an edge a fish owes more than it can take in however
-well it is fed: its reserve runs down over days, then it starves. Heat kills
-faster than cold, since warmth speeds what it owes. The band is also the
-keeper's advice.
+keeps up with cost. Past an edge its supply falls away from its cost; the
+nearer a fish is to grown, the sooner it runs short, its reserve gone before it
+starves. A fry takes in more for its weight, so it outlasts its parents. Heat
+kills faster than cold: supply falls more steeply past the warm edge, and
+warmth speeds what a fish owes. The band is also the keeper's advice.
 
 ### The budget
 
@@ -164,7 +165,7 @@ The fish's own stocks; what it reads and writes in the tank is under [Seams](#se
 | `budget.wearLoad` · `budget.hazard` | Mobilisation | Dilution as the fish grows | 1/h² · 1/h |
 | `survival` | — | `× e^−hazard` each hour | share of a cohort alive |
 | `load` | The water's level above it, first order | The water's level below it, the same way | ppm, one per toxin |
-| clutch `eggs` | A brood | Water harm and predation, first order; hatching | eggs |
+| clutch `eggs` | A brood | Water harm, unmet upkeep and predation, first order; hatching | eggs |
 | clutch `development` | `σ / incubation` each hour | Hatching, at 1 | share of the way to hatching |
 | `age` | One tick per hour | — | ticks |
 
@@ -297,11 +298,12 @@ only the keeper's hand.
 ### Clutches
 
 A clutch is a count of eggs, each holding `E_0` and weighing its hatchling.
-Every hour two competing first-order losses thin it and one rate develops it:
+Every hour three competing first-order losses thin it and one rate develops it:
 
 | Rate | Per hour |
 |---|---|
 | Harm | `eggSensitivity × Σ water stressors / 100` at the species' hardiness, on the water's toxins; a carried brood's on its mother's hardiness and load, without `eggSensitivity` |
+| Unmet upkeep | `(τ − σ) / incubation`, laid or carried: next to nothing mid-band, most of a clutch a few degrees past either edge |
 | Predation | `eggPredationRate × exposure × predator mass / water`, every fish by the grams it outweighs an egg; none on a carried brood |
 | Development | `σ / incubation`, the species' age at birth at 20 °C before cold slows it |
 

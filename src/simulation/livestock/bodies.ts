@@ -25,7 +25,7 @@ import { shareOut, swallow, type Pace } from '../systems/digestion.js';
 import { eggMass, eggOrganics, FISH_COMPOSITION, fishMass } from '../systems/fish-body.js';
 import { predatorWeight } from '../systems/fish-health.js';
 import { fishHardiness, speciesHardiness } from './tolerance.js';
-import { developmentRate, eggHarmRate, eggPredationRate, settleClutch } from '../systems/clutch.js';
+import { developmentRate, eggHarmRate, eggPredationRate, embryoShortfallRate, settleClutch } from '../systems/clutch.js';
 import { waterToxins } from '../systems/toxicokinetics.js';
 import { hatchFish } from './create-fish.js';
 import { burnEffects, tankPaces } from './index.js';
@@ -86,7 +86,8 @@ function tendClutches(
     const toxins = mother ? mother.load : levels;
     const hour = settleClutch(
       clutch,
-      eggHarmRate(clutch, hardiness, toxins, resources, resources.water, config),
+      eggHarmRate(clutch, hardiness, toxins, resources, resources.water, config) +
+        embryoShortfallRate(clutch.species, resources.temperature),
       eggPredationRate(clutch, sum(weights), resources.water, config),
       developmentRate(clutch.species, resources.temperature)
     );

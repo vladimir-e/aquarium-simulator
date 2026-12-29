@@ -17,7 +17,7 @@ export interface StockedBand {
 }
 
 export function stockedBand(
-  state: Pick<SimulationState, 'fish'>,
+  state: SimulationState,
   range: (data: FishSpeciesData) => [number, number]
 ): StockedBand | null {
   let band: StockedBand | null = null;

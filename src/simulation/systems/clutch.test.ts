@@ -2,8 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { createSimulation, type Clutch, type Resources } from '../state.js';
 import { DEFAULT_CONFIG } from '../config/index.js';
 import { getMassFromPpm } from '../resources/index.js';
-import { FISH_SPECIES_DATA, incubation, speciesSupply, type FishSpecies } from '../livestock/species.js';
-import { developmentRate, eggHarmRate, eggPredationRate, settleClutch } from './clutch.js';
+import { FISH_SPECIES_DATA, incubation, midRangeTemperature, speciesSupply, type FishSpecies } from '../livestock/species.js';
+import { developmentRate, eggHarmRate, eggPredationRate, embryoShortfallRate, settleClutch } from './clutch.js';
 import { waterStressors } from './fish-health.js';
 import { speciesHardiness } from '../livestock/tolerance.js';
 import { waterToxins } from './toxicokinetics.js';
@@ -85,6 +85,21 @@ describe('developmentRate', () => {
     const [low, high] = FISH_SPECIES_DATA.corydoras.temperatureRange;
     expect(developmentRate('corydoras', high)).toBeGreaterThan(developmentRate('corydoras', low));
     expect(developmentRate('corydoras', high + 6)).toBeLessThan(developmentRate('corydoras', high));
+  });
+});
+
+describe('embryoShortfallRate', () => {
+  const hatching = (species: FishSpecies, t: number): number =>
+    Math.exp(-embryoShortfallRate(species, t) / developmentRate(species, t));
+
+  it.each(ROSTER)('all but spares a %s clutch mid-band, and thins it harder the further past either edge', (species) => {
+    const [low, high] = FISH_SPECIES_DATA[species].temperatureRange;
+    expect(hatching(species, midRangeTemperature(species))).toBeGreaterThan(0.9);
+    for (const past of [(d: number): number => low - d, (d: number): number => high + d]) {
+      const rates = [0, 2, 4, 6].map((d) => embryoShortfallRate(species, past(d)));
+      expect(rates.every((rate, i) => i === 0 || rate > rates[i - 1])).toBe(true);
+      expect(hatching(species, past(6))).toBeLessThan(0.1);
+    }
   });
 });
 
