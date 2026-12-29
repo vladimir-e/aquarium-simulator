@@ -8,7 +8,7 @@
 import type { Resources } from '../state.js';
 import type { PlantsConfig } from '../config/plants.js';
 import { getPh } from '../core/carbonate.js';
-import { arrheniusFactor, bandThermal, monodFactor, thermalPerformance, type ThermalParams } from '../core/kinetics.js';
+import { monodFactor, thermalPace, type ThermalPace, type ThermalParams } from '../core/kinetics.js';
 import { parHoursToDli } from '../equipment/light.js';
 import { NO_ORGANICS, type Organics } from '../core/organics.js';
 import {
@@ -33,6 +33,8 @@ export interface FloraTraits {
   /** PAR at the low end of its band. */
   lowLight: number;
   tolerableTemp: readonly [number, number];
+  /** Its thermal performance curve, on its tolerable band. */
+  thermal: ThermalParams;
   tolerablePH: readonly [number, number];
 }
 
@@ -63,26 +65,14 @@ export function dailyLightEdge(traits: FloraTraits): number {
   return parHoursToDli(traits.lowLight, CARE_SHEET_PHOTOPERIOD);
 }
 
-/** T_A of every flora, in kelvin: a doubling from 20 to 30 °C. */
-const FLORA_ARRHENIUS_TEMP = 6160;
-
-/** Its thermal performance curve, on its tolerable band. */
-const floraThermal = ({ tolerableTemp }: Pick<FloraTraits, 'tolerableTemp'>): ThermalParams =>
-  bandThermal(FLORA_ARRHENIUS_TEMP, tolerableTemp);
-
 /** The pace a flora's budget runs at this hour. */
-export interface FloraPace {
-  /** τ: of what it mobilises and owes. */
-  tau: number;
-  /** Of the carbon it fixes, the stores it fills and the repair it buys. */
-  supply: number;
+export interface FloraPace extends ThermalPace {
   /** ω, its oxygen pace, 0–1. */
   omega: number;
 }
 
-export const floraPace = (traits: Pick<FloraTraits, 'tolerableTemp'>, temperature: number, omega: number): FloraPace => ({
-  tau: arrheniusFactor(temperature, FLORA_ARRHENIUS_TEMP),
-  supply: thermalPerformance(temperature, floraThermal(traits)),
+export const floraPace = ({ thermal }: Pick<FloraTraits, 'thermal'>, temperature: number, omega: number): FloraPace => ({
+  ...thermalPace(temperature, thermal),
   omega,
 });
 

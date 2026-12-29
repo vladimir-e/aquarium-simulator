@@ -4,7 +4,7 @@ import { createRng } from '../core/rng.js';
 import { hourlyDraw } from '../core/kinetics.js';
 import { DEFAULT_CONFIG } from '../config/index.js';
 import { getMassFromPpm } from '../resources/index.js';
-import { FISH_SPECIES_DATA, incubation, midRangeTemperature, speciesSupply, type FishSpecies } from '../livestock/species.js';
+import { FISH_SPECIES_DATA, incubation, midRangeTemperature, speciesPace, type FishSpecies } from '../livestock/species.js';
 import { developmentRate, eggHarmRate, eggPredationRate, embryoShortfallRate, settleClutch } from './clutch.js';
 import { waterStressors } from './fish-health.js';
 import { speciesHardiness } from '../livestock/tolerance.js';
@@ -79,7 +79,7 @@ describe('eggPredationRate', () => {
 describe('developmentRate', () => {
   it.each(ROSTER)('completes a %s clutch in its incubation at the supply pace', (species) => {
     for (const t of [18, 25, 32]) {
-      expect(developmentRate(species, t) * incubation(species)).toBeCloseTo(speciesSupply(species, t), 12);
+      expect(developmentRate(species, t) * incubation(species)).toBeCloseTo(speciesPace(species, t).supply, 12);
     }
   });
 

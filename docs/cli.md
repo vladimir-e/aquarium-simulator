@@ -11,7 +11,7 @@ npm run scenarios                                  # every setup, 90 days
 npm run scenarios -- low-tech nano --days=300      # named setups, longer run
 npm run scenarios -- --bands                       # print the bands and why
 npm run scenarios -- low-tech --trace=30           # hourly PAR/temp/O2/CO2/pH for day 30
-npm run scenarios -- --json=/tmp/before.json       # machine-readable results
+npm run scenarios -- --json=/tmp/before.json       # machine-readable results, `alive.<species>` counts among them
 npm run scenarios -- --feed=1g --diff=/tmp/before.json  # only readings that moved against a saved run
 ```
 
@@ -45,7 +45,7 @@ Tweaks apply to every setup in the run:
 
 Periods are `<n>d` or `<n>w`; without one, feeding and top-off are daily, root tabs monthly and every other chore weekly.
 
-`--diff` prints, per setup, only the readings whose grade changed or whose value moved past display rounding and 5 %, or `no change`; sample days only one side has are named, so run as many `--days` as the baseline to compare its last column. Baselines match on setup name, so a tweaked run diffs against a plain one. A chore the engine refuses (a root tab over a bare bottom, say) warns once on stderr.
+`--diff` prints, per setup, only the readings whose grade changed or whose value moved past display rounding and 5 %, and any change in a species' count alive, or `no change`; sample days only one side has are named, so run as many `--days` as the baseline to compare its last column. Baselines match on setup name, so a tweaked run diffs against a plain one. A chore the engine refuses (a root tab over a bare bottom, say) warns once on stderr.
 
 ## Interactive session
 

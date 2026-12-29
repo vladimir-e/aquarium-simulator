@@ -12,7 +12,7 @@ import { C_TO_CO2_MASS_RATIO, C_TO_O2_MASS_RATIO, MG_PER_G, O2_PER_RESERVE_BURNE
 import { WASTE_NUTRIENTS, type MineralVector } from '../config/nutrients.js';
 import { addOrganics, portion, scaleOrganics, sumOrganics, type Organics } from '../core/organics.js';
 import { sum } from '../core/sum.js';
-import { speciesSupply, speciesTau } from '../livestock/species.js';
+import { speciesPace } from '../livestock/species.js';
 import { fishHardiness, toxinEFolds } from '../livestock/tolerance.js';
 import { stepDeb, type DebFluxes } from './deb.js';
 import { NO_STRESS, oxygenPace, totalBurned, type DebStress } from './reserve.js';
@@ -40,8 +40,7 @@ export function fishPace(
   config: LivestockConfig
 ): Pace {
   return {
-    tau: speciesTau(fish.species, water.temperature),
-    supply: speciesSupply(fish.species, water.temperature),
+    ...speciesPace(fish.species, water.temperature),
     omega: oxygenPace(water.oxygen, saturation, config.oxygenHalfSaturation),
     stress: loadStress(fish, config),
   };

@@ -32,7 +32,7 @@ import {
   type NitrogenCycleConfig,
   nitrogenCycleDefaults,
 } from '../config/nitrogen-cycle.js';
-import { arrheniusFactor, KELVIN, monodFactor, monodUptake, thermalPerformance } from '../core/kinetics.js';
+import { KELVIN, monodFactor, monodUptake, thermalPace, type ThermalPace } from '../core/kinetics.js';
 import {
   alkalinityMoved,
   MW_NH3,
@@ -83,12 +83,7 @@ export function freeAmmoniaPpm(
  * alone. Past the warm edge growth falls away while death climbs, so a colony
  * shrinks; the utilization it rests at rises as the two part.
  */
-export function nitrifierPace(temperature: number): { tau: number; supply: number } {
-  return {
-    tau: arrheniusFactor(temperature, NITRIFIER_THERMAL.arrheniusTemp),
-    supply: thermalPerformance(temperature, NITRIFIER_THERMAL),
-  };
-}
+export const nitrifierPace = (temperature: number): ThermalPace => thermalPace(temperature, NITRIFIER_THERMAL);
 
 /**
  * How fast a nitrifier colony works at this oxygen level, against the

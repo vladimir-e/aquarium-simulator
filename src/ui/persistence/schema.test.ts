@@ -510,6 +510,11 @@ describe('PersistedSimulationSchema', () => {
     expect(PersistedSimulationSchema.safeParse(badClutch).success).toBe(false);
   });
 
+  it.each([0, 24.3])('rejects a clutch of %s eggs', (eggs) => {
+    const badClutch = { ...validSimulation, clutches: [{ id: 'c1', species: 'neon_tetra', eggs, development: 0 }] };
+    expect(PersistedSimulationSchema.safeParse(badClutch).success).toBe(false);
+  });
+
   it('rejects a fish carrying a key it does not have (strict mode)', () => {
     expect(PersistedSimulationSchema.safeParse(withFish({ ...fishRecord(), mass: 0.5 })).success).toBe(false);
   });

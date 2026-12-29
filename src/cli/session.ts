@@ -22,8 +22,9 @@ import type { HistorySnapshot } from './history.js';
  *    `NitrogenCycleConfig` drop `referenceTemp` and `q10`, `PlantsConfig` drops
  *    `paceReferenceTemp`. Temperature harms a fish and a flora through its
  *    budget: `LivestockConfig` drops `temperatureStressSeverity`, and
- *    `PlantsConfig` that, `temperatureBenefitPeak` and `paceQ10`. A v23 session
- *    parses and runs its 25 °C rates as 20 °C ones, everything 40–60 % too fast.
+ *    `PlantsConfig` that, `temperatureBenefitPeak` and `paceQ10`.
+ *    `Clutch.eggs` is a whole count, at least 1. A v23 session parses and runs
+ *    its 25 °C rates as 20 °C ones, everything 40–60 % too fast.
  * v23 gave organic matter its composition. `Organics` gains `carbon`;
  *    `Resources.food` and `Fish.gut` become organics; `TunableConfig` trades
  *    `decay` for `decomposition`, `NitrogenCycleConfig` drops

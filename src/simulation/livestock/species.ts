@@ -1,6 +1,6 @@
 import type { DebParams } from '../systems/deb.js';
 import { HOURS_PER_DAY } from '../core/clock.js';
-import { arrheniusFactor, bandThermal, thermalPerformance, type ThermalParams } from '../core/kinetics.js';
+import { bandThermal, thermalPace, type ThermalPace, type ThermalParams } from '../core/kinetics.js';
 import {
   fromAmP,
   impliedFigures,
@@ -221,16 +221,9 @@ const readingOf = (species: FishSpecies): SpeciesReading => (readings[species] ?
 
 export const debParams = (species: FishSpecies): Readonly<DebParams> => readingOf(species).deb;
 
-/** τ: the pace water at `temperatureC` sets what the species owes at, 1 at 20 °C. */
-export const speciesTau = (species: FishSpecies, temperatureC: number): number =>
-  arrheniusFactor(temperatureC, debParams(species).TA);
-
-/** The species' thermal performance curve: its entry's T_A on its preferred range. */
-export const speciesThermal = (species: FishSpecies): Readonly<ThermalParams> => readingOf(species).thermal;
-
-/** The pace water at `temperatureC` sets what the species takes in, repairs and develops at: τ inside its band, less past it. */
-export const speciesSupply = (species: FishSpecies, temperatureC: number): number =>
-  thermalPerformance(temperatureC, speciesThermal(species));
+/** The paces water at `temperatureC` sets the species, on its entry's T_A and its preferred range. */
+export const speciesPace = (species: FishSpecies, temperatureC: number): ThermalPace =>
+  thermalPace(temperatureC, readingOf(species).thermal);
 
 /** Grams a female weighs grown on unlimited food. */
 export const grownMass = (species: FishSpecies): number => readingOf(species).female.adultMassGrams;

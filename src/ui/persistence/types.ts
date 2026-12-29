@@ -32,6 +32,7 @@ import type { TunableConfig } from '../../simulation/config/index.js';
  *      Temperature harms a fish and a flora through its budget:
  *      `LivestockConfig` drops `temperatureStressSeverity`, and `PlantsConfig`
  *      that, `temperatureBenefitPeak` and `paceQ10`.
+ *      `Clutch.eggs` is a whole count, at least 1.
  * v38: Organic matter has a composition. `Organics` gains `carbon`, grams of
  *      it; `Resources.food` and `Fish.gut` become organics, food at the recipe
  *      it was fed at. `TunableConfig` trades `decay` for `decomposition`;

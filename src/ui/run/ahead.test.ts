@@ -67,7 +67,7 @@ function recovering(): SimulationState {
 function hatching(): SimulationState {
   const stocked = createSimulation({ tankCapacity: 100 }, { fish: [{ species: 'neon_tetra', count: 2 }] });
   return produce(stocked, (draft) => {
-    draft.clutches = [{ id: 'scattered', species: 'neon_tetra', eggs: 40.5, development: 0.9999 }];
+    draft.clutches = [{ id: 'scattered', species: 'neon_tetra', eggs: 40, development: 0.9999 }];
   });
 }
 

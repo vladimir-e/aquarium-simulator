@@ -19,7 +19,7 @@ import { decompose, poolShares } from './systems/decomposition.js';
 import { stepDeb } from './systems/deb.js';
 import { ration } from './systems/digestion.js';
 import { fishParams } from './systems/fish-body.js';
-import { speciesTau } from './livestock/species.js';
+import { speciesPace } from './livestock/species.js';
 import { sum } from './core/sum.js';
 import { DEFAULT_CONFIG } from './config/index.js';
 import type { PlantsConfig } from './config/plants.js';
@@ -144,7 +144,7 @@ function restingAmmoniaSupply(state: StockedTank): number {
   const food = foodRecipe(DEFAULT_CONFIG);
   const eaten = sum(
     state.fish.map((fish) => {
-      const tau = speciesTau(fish.species, temperature);
+      const { tau } = speciesPace(fish.species, temperature);
       const { owed } = stepDeb(fish.budget, fishParams(fish), { fromGut: 0, reserveYield: 0, tau, supply: 0, omega: 1 }).fluxes;
       return ration(fish, owed, food);
     })

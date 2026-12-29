@@ -26,7 +26,7 @@ import { NO_ORGANICS, scaleOrganics, type Organics } from '../core/organics.js';
 import { clutchOrganics, clutchesWithMothers } from '../systems/clutch.js';
 import { loadFish, waterToxins } from '../systems/toxicokinetics.js';
 import { getPpm } from '../resources/index.js';
-import { speciesTau } from './species.js';
+import { speciesPace } from './species.js';
 
 export interface LivestockProcessingResult {
   state: SimulationState;
@@ -77,7 +77,7 @@ export function processLivestock(state: SimulationState, config: TunableConfig):
   const water = state.resources.water;
   const levels = waterToxins(state.resources);
   const fish = state.fish.map((f) =>
-    loadFish(f, levels, speciesTau(f.species, state.resources.temperature), livestock.loadRate)
+    loadFish(f, levels, speciesPace(f.species, state.resources.temperature).tau, livestock.loadRate)
   );
   const paces = tankPaces({ ...state, fish }, config);
   const healing = fish.map((f, i) => repairAsked(f.budget, fishParams(f), f.health, paces[i].supply, livestock));

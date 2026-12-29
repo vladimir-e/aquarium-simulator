@@ -1,14 +1,17 @@
 import { READINGS, type Grade } from './readings.js';
+import { ALIVE } from './report.js';
 
 type Sample = number | null | [number, Grade];
 
-export type Snapshot = Record<string, Record<string, Record<string, Sample>>>;
+type Readings = Record<string, Record<string, Sample>>;
+
+export type Snapshot = Record<string, Readings>;
 
 const MEANINGFUL_SHARE = 0.05;
 
 const setupName = (label: string): string => label.split(' ')[0]!;
 
-const sampleDays = (readings: Record<string, Record<string, Sample>>): Set<string> =>
+const sampleDays = (readings: Readings): Set<string> =>
   new Set(Object.values(readings).flatMap((byDay) => Object.keys(byDay)));
 
 function split(sample: Sample | undefined): { value: number | null; grade: Grade | null } {
@@ -27,6 +30,21 @@ function show({ value, grade }: { value: number | null; grade: Grade | null }, d
   return grade === null ? value.toFixed(digits) : `${value.toFixed(digits)} ${grade}`;
 }
 
+/** Every species whose count moved on a day both runs sampled; one a run never held counts 0. */
+function aliveLines(before: Readings, after: Readings): string[] {
+  const baselineDays = sampleDays(before);
+  const days = [...sampleDays(after)].filter((day) => baselineDays.has(day));
+  const keys = new Set([...Object.keys(before), ...Object.keys(after)].filter((key) => key.startsWith(ALIVE)));
+  return [...keys].flatMap((key) => {
+    const counted = (readings: Readings, day: string): number => split(readings[key]?.[day]).value ?? 0;
+    const changes = days
+      .filter((day) => counted(before, day) !== counted(after, day))
+      .map((day) => `${day} ${counted(before, day)} → ${counted(after, day)}`);
+    const label = `alive ${key.slice(ALIVE.length).replaceAll('_', ' ')}`;
+    return changes.length === 0 ? [] : [`  ${label.padEnd(14)} ${changes.join('   ')}`];
+  });
+}
+
 export function renderDiff(before: Snapshot, after: Snapshot): string {
   const baseline = new Map(Object.entries(before).map(([label, readings]) => [setupName(label), readings]));
   const groups = Object.entries(after).flatMap(([label, readings]) => {
@@ -43,6 +61,7 @@ export function renderDiff(before: Snapshot, after: Snapshot): string {
       });
       return changes.length === 0 ? [] : [`  ${reading.label.padEnd(14)} ${changes.join('   ')}`];
     });
+    lines.push(...aliveLines(old, readings));
     const baselineDays = sampleDays(old);
     const runDays = sampleDays(readings);
     const unseen = [...runDays].filter((day) => !baselineDays.has(day));

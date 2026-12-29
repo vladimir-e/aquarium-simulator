@@ -6,7 +6,7 @@ import { READINGS, type Band, type Reading } from './readings.js';
 import { renderHourly, renderTable, toJson } from './report.js';
 import { runScenario, type OnRefusal } from './run.js';
 import { SETUPS, findSetup, type Setup } from './setups.js';
-import { parseTweak, TWEAK_FLAGS, warn, type Tweak } from './tweaks.js';
+import { applyTweaks, parseTweak, TWEAK_FLAGS, warn, type Tweak } from './tweaks.js';
 
 export const SCENARIO_FLAGS = ['days', 'json', 'diff', 'trace', 'bands', ...TWEAK_FLAGS];
 
@@ -95,7 +95,7 @@ export function scenariosCommand(argv: string[]): void {
 
   const tanks = (args.setups.length > 0 ? args.setups : SETUPS).map((base) => ({
     label: [base.name, ...args.tweaks.map((t) => t.text)].join(' '),
-    ...args.tweaks.reduce((tank, tweak) => tweak.apply(tank), { setup: base, config: DEFAULT_CONFIG }),
+    ...applyTweaks({ setup: base, config: DEFAULT_CONFIG }, args.tweaks),
   }));
   for (const [flag, field] of [['rescape', 'rescapeOn'], ['heater-off', 'heaterFailsOn']] as const) {
     const day = tanks[0]!.setup[field];

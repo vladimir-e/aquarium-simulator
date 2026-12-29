@@ -44,6 +44,19 @@ export function thermalPerformance(temperature: number, p: ThermalParams): numbe
   return arrheniusFactor(temperature, p.arrheniusTemp) * activeShare(temperature, p);
 }
 
+/** The paces an organism lives at in water this warm. */
+export interface ThermalPace {
+  /** τ: of what it mobilises and owes, 1 at the reference temperature. */
+  tau: number;
+  /** Of what it takes in, repairs and develops at: τ inside its band, less past either edge. */
+  supply: number;
+}
+
+export const thermalPace = (temperature: number, p: ThermalParams): ThermalPace => ({
+  tau: arrheniusFactor(temperature, p.arrheniusTemp),
+  supply: thermalPerformance(temperature, p),
+});
+
 /** Share of its supply an organism has lost at either edge of its band; past an edge supply falls away from cost. */
 export const BAND_EDGE_LOSS = 0.1;
 

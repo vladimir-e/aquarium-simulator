@@ -46,6 +46,12 @@ describe('renderDiff', () => {
     const after: Snapshot = { pair: { fish: { d90: [57, 'G'], d300: [169, 'A'] } } };
     expect(renderDiff(before, after)).toContain('d300 186 A → 169 A');
   });
+
+  it('shows any change in a species’ count, one missing from a run counting 0', () => {
+    const before: Snapshot = { nano: { 'alive.neon_tetra': { d1: 60, d90: 60 }, 'alive.anubias': { d1: 2, d90: 2 } } };
+    const after: Snapshot = { nano: { 'alive.neon_tetra': { d1: 60, d90: 59 } } };
+    expect(renderDiff(before, after)).toBe('nano\n  alive neon tetra d90 60 → 59\n  alive anubias  d1 2 → 0   d90 2 → 0');
+  });
 });
 
 describe('--diff against the file --json overwrites', () => {

@@ -1,4 +1,5 @@
-import type { PlantsConfig } from '../config/plants.js';
+import { FLORA_ARRHENIUS_TEMP, type PlantsConfig } from '../config/plants.js';
+import { bandThermal } from '../core/kinetics.js';
 import type { FloraTraits } from '../systems/flora.js';
 
 /**
@@ -182,6 +183,14 @@ export function growthFormOf(species: PlantSpecies): GrowthFormData {
   return GROWTH_FORMS[PLANT_SPECIES_DATA[species].growthForm];
 }
 
+function readTraits(species: PlantSpecies): FloraTraits {
+  const { growthRate, tolerableLight, tolerableTemp, tolerablePH } = PLANT_SPECIES_DATA[species];
+  const thermal = bandThermal(FLORA_ARRHENIUS_TEMP, tolerableTemp);
+  return { growthRate, lowLight: tolerableLight[0], tolerableTemp, thermal, tolerablePH };
+}
+
+const traits: Partial<Record<PlantSpecies, FloraTraits>> = {};
+
 /**
  * A species in the terms the flora law reads. The low end of its PAR band,
  * held over a care-sheet day, is the day it is rated to live on, and at
@@ -191,10 +200,7 @@ export function growthFormOf(species: PlantSpecies): GrowthFormData {
  * sun species at 50–150 — and at the shipped factor a plant at its lower bound
  * runs at 46 % of its rate.
  */
-export function plantTraits(species: PlantSpecies): FloraTraits {
-  const { growthRate, tolerableLight, tolerableTemp, tolerablePH } = PLANT_SPECIES_DATA[species];
-  return { growthRate, lowLight: tolerableLight[0], tolerableTemp, tolerablePH };
-}
+export const plantTraits = (species: PlantSpecies): Readonly<FloraTraits> => (traits[species] ??= readTraits(species));
 
 export function getCo2HalfSaturation(species: PlantSpecies, plantsConfig: PlantsConfig): number {
   switch (PLANT_SPECIES_DATA[species].co2Requirement) {

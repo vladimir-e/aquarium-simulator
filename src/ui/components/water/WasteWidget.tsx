@@ -90,7 +90,7 @@ export function WasteWidget({
           {bed
             ? 'Food and waste rot in the water and settle into the bed as mulm'
             : 'Food and waste rot in the water, with no bed to settle into'}{' '}
-          · Temperature {waste.pace.toFixed(2)}×
+          · Rot pace {waste.pace.toFixed(2)}×
         </p>
       </div>
     </Widget>

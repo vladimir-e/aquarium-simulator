@@ -16,7 +16,6 @@ import {
   FISH_COMPOSITION,
   FISH_SPECIES_DATA,
   fillAtDroop,
-  floraPace,
   foodRecipe,
   fullDroopFactor,
   offshootShare,
@@ -30,6 +29,7 @@ import {
   scarcest,
   starvation,
   storeFill,
+  thermalPace,
   TOXINS,
   waterToxins,
   wellFed,
@@ -47,6 +47,7 @@ import {
   type OrganicElement,
   type Organics,
   type SimulationState,
+  type ThermalPace,
   type ToxinVector,
   type VitalityBreakdown,
   type VitalityFactor,
@@ -237,7 +238,7 @@ function heldBack(assimilation: number, row: Pick<BudgetRow, 'key' | 'label' | '
 function heldByTemperature(
   temperature: number,
   [min, max]: readonly [number, number],
-  { supply, tau }: { supply: number; tau: number },
+  { supply, tau }: ThermalPace,
   unit: string
 ): BudgetRow[] {
   if (temperature >= min && temperature <= max) return [];
@@ -245,7 +246,7 @@ function heldByTemperature(
 }
 
 function floraHeldByTemperature(traits: FloraTraits, temperature: number): BudgetRow[] {
-  return heldByTemperature(temperature, traits.tolerableTemp, floraPace(traits, temperature, 1), '% of intake');
+  return heldByTemperature(temperature, traits.tolerableTemp, thermalPace(temperature, traits.thermal), '% of intake');
 }
 
 /**

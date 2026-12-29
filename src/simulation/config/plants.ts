@@ -10,6 +10,9 @@
 
 import type { Nutrient, NutrientVector, VectorMeta } from './nutrients.js';
 
+/** T_A of every flora, in kelvin: a doubling from 20 to 30 °C. */
+export const FLORA_ARRHENIUS_TEMP = 6160;
+
 export interface PlantsConfig {
   // Photosynthesis constants
   /** Photosynthesis rate per rate unit of leaf at growth rate 1, per hour. */

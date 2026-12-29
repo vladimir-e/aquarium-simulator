@@ -3,7 +3,7 @@ import { burn, excrete, fishPace, liveHour, loadStress, processMetabolism } from
 import { NO_STRESS, oxygenPace, totalBurned } from './reserve.js';
 import { appetite, gutCapacity, gutRoom, type Pace } from './digestion.js';
 import { livestockDefaults as config, TOXINS, ZERO_TOXINS, type ToxinVector } from '../config/livestock.js';
-import { speciesSupply, speciesTau } from '../livestock/species.js';
+import { speciesPace } from '../livestock/species.js';
 import { fishHardiness, toxinEdges } from '../livestock/tolerance.js';
 import { waterStressors } from './fish-health.js';
 import { createSimulation, type Fish } from '../state.js';
@@ -97,8 +97,7 @@ describe('fishPace', () => {
   it('owes at its species’ Arrhenius pace and takes in on its thermal curve, runs on oxygen alone for ω, and on its load for stress', () => {
     const fish = loadedWith({ nitrite: 4 });
     const pace = fishPace(fish, { temperature: 26, oxygen: 3 }, SATURATED, config);
-    expect(pace.tau).toBe(speciesTau('guppy', 26));
-    expect(pace.supply).toBe(speciesSupply('guppy', 26));
+    expect(pace).toMatchObject(speciesPace('guppy', 26));
     expect(pace.omega).toBe(oxygenPace(3, SATURATED, config.oxygenHalfSaturation));
     expect(pace.stress).toEqual(loadStress(fish, config));
   });

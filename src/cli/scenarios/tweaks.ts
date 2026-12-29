@@ -157,20 +157,12 @@ function tweakApply(flag: string, value: string | undefined): Tweak['apply'] {
     case 'rescape': {
       if (value === undefined) throw new Error('--rescape takes the day to rescape on, e.g. --rescape=30.');
       const rescapeOn = count(value, 'rescape day');
-      return onSetup((setup) => {
-        if (setup.hardscape.length === 0 && setup.plants.length === 0) {
-          warn(`--rescape: ${setup.name} has no hardscape or plants to rescape.`);
-        }
-        return { ...setup, rescapeOn };
-      });
+      return onSetup((setup) => ({ ...setup, rescapeOn }));
     }
     case 'heater-off': {
       if (value === undefined) throw new Error('--heater-off takes the day the heater fails, e.g. --heater-off=30.');
       const heaterFailsOn = count(value, 'heater-off day');
-      return onSetup((setup) => {
-        if (setup.heaterF === null) warn(`--heater-off: ${setup.name} has no heater to fail.`);
-        return { ...setup, heaterFailsOn };
-      });
+      return onSetup((setup) => ({ ...setup, heaterFailsOn }));
     }
     case 'vac': {
       const vacuum = value === 'off' ? 0 : share(value, 'vac');
@@ -194,4 +186,15 @@ function tweakApply(flag: string, value: string | undefined): Tweak['apply'] {
 
 export function parseTweak(flag: string, value: string | undefined): Tweak {
   return { text: value === undefined ? `--${flag}` : `--${flag}=${value}`, apply: tweakApply(flag, value) };
+}
+
+/** The tank every tweak leaves, warned about once they have all landed, whatever order they came in. */
+export function applyTweaks(tank: Tank, tweaks: readonly Tweak[]): Tank {
+  const tweaked = tweaks.reduce((t, tweak) => tweak.apply(t), tank);
+  const { name, hardscape, plants, rescapeOn, heaterF, heaterFailsOn } = tweaked.setup;
+  if (rescapeOn !== undefined && hardscape.length === 0 && plants.length === 0) {
+    warn(`--rescape: ${name} has no hardscape or plants to rescape.`);
+  }
+  if (heaterFailsOn !== undefined && heaterF === null) warn(`--heater-off: ${name} has no heater to fail.`);
+  return tweaked;
 }

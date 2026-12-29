@@ -4,7 +4,7 @@ import { produce } from 'immer';
 import { processBodies } from './bodies.js';
 import { processLivestock, tankPaces } from './index.js';
 import { createSimulation, type SimulationState, type Fish, type Clutch } from '../state.js';
-import { debParams, FISH_SPECIES_DATA, speciesTau, type FishSpecies } from '../livestock/species.js';
+import { debParams, FISH_SPECIES_DATA, speciesPace, type FishSpecies } from '../livestock/species.js';
 import type { LogEntry } from '../core/logging.js';
 import { DEFAULT_CONFIG } from '../config/index.js';
 import { hourlyDraw } from '../core/kinetics.js';
@@ -330,7 +330,7 @@ describe('processBodies', () => {
     const she = holdingEggs(mkFish({ id: 'she' }), 0.5);
     const tank = withTank([he, she]);
     const out = breed(tank);
-    const tau = speciesTau('guppy', tank.resources.temperature);
+    const { tau } = speciesPace('guppy', tank.resources.temperature);
     const turned = he.budget.broodBuffer * hourlyDraw(DEFAULT_CONFIG.livestock.maleBufferTurnover * tau);
     expect(out.state.fish[0].budget.broodBuffer).toBeCloseTo(he.budget.broodBuffer - turned, 15);
     expect(out.state.fish[1].budget.broodBuffer).toBe(she.budget.broodBuffer);

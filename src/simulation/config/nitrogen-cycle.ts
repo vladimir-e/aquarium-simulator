@@ -66,7 +66,7 @@ export interface NitrogenCycleConfig {
 export const nitrogenCycleDefaults: NitrogenCycleConfig = {
   // mg NH₃ one bacteria unit (10⁶ cells) oxidises per tick, and a tick is an
   // hour: 1.25×10⁻¹³ g/cell/h in air-saturated water at 20 °C and 2×10⁻¹³ at
-  // 25, at the top of the 10⁻¹⁴–10⁻¹³ g/cell/h measured for Nitrosomonas. That
+  // 25, just above the 10⁻¹⁴–10⁻¹³ g/cell/h measured for Nitrosomonas. That
   // is the independent check on the gauge pinned at `bacteriaPerCm2` — the pair
   // lands on real biology, not only on the anchors.
   //

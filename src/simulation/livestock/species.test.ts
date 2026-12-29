@@ -8,8 +8,7 @@ import {
   lifespan,
   maturityAge,
   midRangeTemperature,
-  speciesSupply,
-  speciesTau,
+  speciesPace,
   type FishSpecies,
   type SpeciesBudget,
 } from './species.js';
@@ -62,7 +61,7 @@ describe.each(roster)('%s on its energy budget', (species) => {
   });
 
   it('grows to its grown size, breeds at its maturity age, dies around its lifespan, fed freely in mid-range water', () => {
-    const life = feastFromHatching(p, 1.1 * lifespan(species), speciesTau(species, midRangeTemperature(species)));
+    const life = feastFromHatching(p, 1.1 * lifespan(species), speciesPace(species, midRangeTemperature(species)).tau);
     expectRelative(wetMass(grown(p), p), grownMass(species), 1e-12);
     expectRelative(maxStructuralLength(p) / p.delM, grownLength(species), 1e-12);
     expectRelative(pubertyHour(life, p), maturityAge(species), 0.02);
@@ -74,8 +73,7 @@ describe.each(roster)('%s on its energy budget', (species) => {
       const hour = {
         fromGut: 1,
         reserveYield: p.kappaX,
-        tau: speciesTau(species, temperature),
-        supply: speciesSupply(species, temperature),
+        ...speciesPace(species, temperature),
         omega: 1,
       };
       let { structure, reserve, ...rest } = grown(p);
@@ -95,7 +93,7 @@ describe.each(roster)('%s on its energy budget', (species) => {
 describe.each(entrySpecies)('%s against its Add-my-Pet entry, fed freely at its typical temperature', (species) => {
   const { entry } = entryBudget(species)!;
   const p = debParams(species);
-  const tau = speciesTau(species, entry.typicalTemperatureC);
+  const { tau } = speciesPace(species, entry.typicalTemperatureC);
   const amp = { puberty: ampPubertyDays(entry), death: ampMeanLifespanDays(entry) };
   const life = feastFromHatching(p, 2.5 * HOURS_PER_DAY * amp.death, tau);
 

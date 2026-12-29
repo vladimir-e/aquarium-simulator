@@ -80,7 +80,10 @@ export function renderHourly(trace: TraceRow[], day: number): string {
   return [`hourly, day ${day}`, grid(header, rows, 1)].join('\n');
 }
 
-/** One line per reading, so a before/after diff reads reading by reading. */
+/** Leads the key a species' count alive sits under, beside the readings. */
+export const ALIVE = 'alive.';
+
+/** One line per reading and species, so a before/after diff reads reading by reading. */
 export function toJson(results: { label: string; result: ScenarioResult }[]): string {
   const setups = results.map(({ label, result }) => {
     const readings = READINGS.map((r) => {
@@ -92,7 +95,11 @@ export function toJson(results: { label: string; result: ScenarioResult }[]): st
       );
       return `    ${JSON.stringify(r.id)}: ${JSON.stringify(byDay)}`;
     });
-    return `  ${JSON.stringify(label)}: {\n${readings.join(',\n')}\n  }`;
+    const alive = [...result.alive].map(([species, counts]) => {
+      const byDay = Object.fromEntries(result.days.map((d, i) => [`d${d}`, counts[i]]));
+      return `    ${JSON.stringify(ALIVE + species)}: ${JSON.stringify(byDay)}`;
+    });
+    return `  ${JSON.stringify(label)}: {\n${[...readings, ...alive].join(',\n')}\n  }`;
   });
   return `{\n${setups.join(',\n')}\n}\n`;
 }

@@ -1,4 +1,6 @@
 import type { NutrientVector } from '../config/nutrients.js';
+import { FLORA_ARRHENIUS_TEMP } from '../config/plants.js';
+import { bandThermal } from '../core/kinetics.js';
 import type { NutrientDemand } from '../plants/species.js';
 import type { FloraTraits } from '../systems/flora.js';
 
@@ -36,6 +38,11 @@ export interface AlgaeTraits extends FloraTraits {
 }
 
 export type AlgaeKind = 'greenWater' | 'film';
+
+const bloom = (traits: Omit<AlgaeTraits, 'thermal'>): AlgaeTraits => ({
+  ...traits,
+  thermal: bandThermal(FLORA_ARRHENIUS_TEMP, traits.tolerableTemp),
+});
 
 /**
  * The kinds of bloom a tank holds, on one model. Green water and film share
@@ -93,7 +100,7 @@ export type AlgaeKind = 'greenWater' | 'film';
  * Nothing publishes a store's fill time; those are Tune's.
  */
 export const ALGAE: Readonly<Record<AlgaeKind, AlgaeTraits>> = {
-  greenWater: {
+  greenWater: bloom({
     name: 'Green water',
     habitat: 'column',
     growthRate: 10,
@@ -111,8 +118,8 @@ export const ALGAE: Readonly<Record<AlgaeKind, AlgaeTraits>> = {
     quotaMin: { nitrate: 25, phosphate: 1.5, potassium: 4, iron: 0.03 },
     quotaMax: { nitrate: 100, phosphate: 15, potassium: 22, iron: 0.2 },
     storeFillDays: 1.4,
-  },
-  film: {
+  }),
+  film: bloom({
     name: 'Film',
     habitat: 'surfaces',
     growthRate: 4,
@@ -130,7 +137,7 @@ export const ALGAE: Readonly<Record<AlgaeKind, AlgaeTraits>> = {
     quotaMin: { nitrate: 34, phosphate: 1.7, potassium: 4, iron: 0.03 },
     quotaMax: { nitrate: 80, phosphate: 10, potassium: 22, iron: 0.2 },
     storeFillDays: 2.8,
-  },
+  }),
 };
 
 export const ALGAE_KINDS = Object.keys(ALGAE) as readonly AlgaeKind[];

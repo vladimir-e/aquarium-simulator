@@ -37,6 +37,9 @@ export type { LogEntry, LogSeverity, LogEvent, LogQuantity, LogText, QuantityFor
 // Randomness — the stream is the state's to advance, so only its shape is public.
 export type { RngState } from './core/rng.js';
 
+// Temperature
+export { thermalPace, type ThermalPace, type ThermalParams } from './core/kinetics.js';
+
 // Species
 export type {
   PlantSpecies,

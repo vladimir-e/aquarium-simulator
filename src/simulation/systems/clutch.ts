@@ -5,7 +5,7 @@
 
 import type { Clutch, Fish, Resources } from '../state.js';
 import type { FishSpecies } from '../livestock/species.js';
-import { FISH_SPECIES_DATA, incubation, speciesSupply, speciesTau } from '../livestock/species.js';
+import { FISH_SPECIES_DATA, incubation, speciesPace } from '../livestock/species.js';
 import type { LivestockConfig, ToxinVector } from '../config/livestock.js';
 import { hourlyDraw } from '../core/kinetics.js';
 import { draw, type RngState } from '../core/rng.js';
@@ -70,7 +70,7 @@ export function eggPredationRate(
 
 /** Development a clutch gains an hour in water this warm: its species' incubation at the supply pace. */
 export function developmentRate(species: FishSpecies, temperature: number): number {
-  return speciesSupply(species, temperature) / incubation(species);
+  return speciesPace(species, temperature).supply / incubation(species);
 }
 
 /**
@@ -78,7 +78,8 @@ export function developmentRate(species: FishSpecies, temperature: number): numb
  * embryos owe at τ and cannot meet at the supply pace, laid or carried.
  */
 export function embryoShortfallRate(species: FishSpecies, temperature: number): number {
-  return (speciesTau(species, temperature) - speciesSupply(species, temperature)) / incubation(species);
+  const { tau, supply } = speciesPace(species, temperature);
+  return (tau - supply) / incubation(species);
 }
 
 export interface ClutchHour {

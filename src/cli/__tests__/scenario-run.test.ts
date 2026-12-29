@@ -35,9 +35,11 @@ describe('runScenario', () => {
     expect(Object.fromEntries(result.alive)).toEqual({ betta: [1, 1], anubias: [2, 2], java_fern: [2, 2] });
   });
 
-  it('writes JSON that parses, keyed by label then reading', () => {
+  it('writes JSON that parses, keyed by label then reading, each species’ count after them', () => {
     const parsed = JSON.parse(toJson([{ label: 'nano', result }])) as Record<string, Record<string, unknown>>;
-    expect(Object.keys(parsed.nano!)).toEqual(READINGS.map((r) => r.id));
+    const species = ['betta', 'anubias', 'java_fern'].map((name) => `alive.${name}`);
+    expect(new Set(Object.keys(parsed.nano!))).toEqual(new Set([...READINGS.map((r) => r.id), ...species]));
+    expect(Object.values(parsed.nano!['alive.anubias'] as object)).toEqual([2, 2]);
   });
 });
 

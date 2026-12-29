@@ -5,7 +5,7 @@ import { structuralLength } from './deb.js';
 import { livestockDefaults as config, TOXINS, ZERO_TOXINS, mapToxins, type ToxinVector } from '../config/livestock.js';
 import { createSimulation, type Fish } from '../state.js';
 import { getMassFromPpm, getPpm } from '../resources/index.js';
-import { speciesTau } from '../livestock/species.js';
+import { speciesPace } from '../livestock/species.js';
 import { fishRecord } from '../tests/fish.js';
 
 const clean = createSimulation({ tankCapacity: 100 }).resources;
@@ -71,7 +71,7 @@ describe('loadFish', () => {
   it('steps every load at its own toxin’s rate, at the fish’s length and pace', () => {
     const fish = fishRecord({ load: mapToxins((t) => 3 * levels[t]) });
     const length = structuralLength(fish.budget);
-    const tau = speciesTau(fish.species, 26);
+    const { tau } = speciesPace(fish.species, 26);
     expect(loadFish(fish, levels, tau, config.loadRate).load).toEqual(
       mapToxins((t) => stepLoad(fish.load[t], levels[t], fishLoadRate(config.loadRate[t], tau, length)))
     );
