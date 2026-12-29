@@ -404,7 +404,6 @@ const DecompositionConfigSchema = z
   .object({
     rate: numbersFor(ORGANIC_POOLS, z.number().min(0)),
     q10: z.number(),
-    referenceTemp: z.number(),
     oxygenHalfSaturation: z.number(),
     anaerobicShare: z.number().min(0),
     settlingRate: z.number().min(0),
@@ -421,7 +420,6 @@ const NitrogenCycleConfigSchema = z
     bacteriaPerCm2: z.number(),
     bacteriaDeathRate: z.number(),
     q10: z.number(),
-    referenceTemp: z.number(),
     aobOxygenHalfSaturation: z.number(),
     nobOxygenHalfSaturation: z.number(),
     aobAmmoniaHalfSaturation: z.number(),
@@ -493,7 +491,6 @@ const PlantsConfigSchema = z
     saturationIrradianceFactor: z.number(),
     baseRespirationRate: z.number(),
     paceQ10: z.number(),
-    paceReferenceTemp: z.number(),
     oxygenHalfSaturation: z.number(),
     co2PerRateUnit: z.number(),
     // Vitality stressor severities

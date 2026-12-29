@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
   arrheniusFactor,
+  BAND_EDGE_LOSS,
+  bandThermal,
   hourlyDraw,
   hourlyDraws,
   hourlyInflowDraw,
@@ -9,18 +11,21 @@ import {
   monodFactor,
   monodUptake,
   q10Factor,
+  REFERENCE_TEMPERATURE,
   stockLeft,
+  thermalPerformance,
+  type ThermalParams,
 } from './kinetics.js';
 
 describe('q10Factor', () => {
-  it('leaves a rate alone at the temperature it is quoted at', () => {
-    expect(q10Factor(25, 2, 25)).toBe(1);
+  it('leaves a rate alone at the reference temperature', () => {
+    expect(q10Factor(REFERENCE_TEMPERATURE, 2)).toBe(1);
   });
 
   it('multiplies by the coefficient per ten degrees, either way', () => {
-    expect(q10Factor(35, 2, 25)).toBeCloseTo(2, 12);
-    expect(q10Factor(15, 2, 25)).toBeCloseTo(0.5, 12);
-    expect(q10Factor(45, 3, 25)).toBeCloseTo(9, 12);
+    expect(q10Factor(REFERENCE_TEMPERATURE + 10, 2)).toBeCloseTo(2, 12);
+    expect(q10Factor(REFERENCE_TEMPERATURE - 10, 2)).toBeCloseTo(0.5, 12);
+    expect(q10Factor(REFERENCE_TEMPERATURE + 20, 3)).toBeCloseTo(9, 12);
   });
 });
 
@@ -39,6 +44,64 @@ describe('arrheniusFactor', () => {
     ]) {
       const rise = Math.log(arrheniusFactor(b, TA)) - Math.log(arrheniusFactor(a, TA));
       expect(rise / (reciprocal(b) - reciprocal(a))).toBeCloseTo(-TA, 6);
+    }
+  });
+});
+
+describe('thermalPerformance', () => {
+  const TA = 8000;
+  const BANDS = [[22, 28], [24, 30], [18, 30], [12, 34], [10, 32]] as const;
+  const curves = BANDS.map((band) => ({ band, p: bandThermal(TA, band) }));
+  const degrees = Array.from({ length: 501 }, (_, i) => i / 10);
+  const supply = (t: number, p: ThermalParams): number => thermalPerformance(t, p);
+  /** Supply against upkeep at `t`, read against the best it gets. */
+  const balance = (t: number, p: ThermalParams): number => supply(t, p) / arrheniusFactor(t, TA);
+
+  it('is 1 at the reference temperature', () => {
+    for (const { p } of curves) expect(supply(REFERENCE_TEMPERATURE, p)).toBeCloseTo(1, 12);
+  });
+
+  it('climbs to one peak between T_L and T_H and falls from it', () => {
+    for (const { p } of curves) {
+      const paces = degrees.map((t) => supply(t, p));
+      const peak = paces.indexOf(Math.max(...paces));
+      expect(degrees[peak]).toBeGreaterThan(p.lowTemp);
+      expect(degrees[peak]).toBeLessThan(p.highTemp);
+      expect(paces.every((pace, i) => i === 0 || (i <= peak ? pace > paces[i - 1] : pace < paces[i - 1]))).toBe(true);
+    }
+  });
+
+  it('falls away from upkeep below T_L and past T_H, further with every degree', () => {
+    for (const { band: [low, high], p } of curves) {
+      const best = balance((low + high) / 2, p);
+      expect(p.lowTemp).toBeLessThan(low);
+      expect(p.highTemp).toBeGreaterThan(high);
+      expect(balance(p.lowTemp, p) / best).toBeLessThan(0.6);
+      expect(balance(p.highTemp, p) / best).toBeLessThan(0.6);
+      for (const step of [1, 2, 4]) {
+        expect(balance(p.lowTemp - step, p)).toBeLessThan(balance(p.lowTemp - step + 1, p));
+        expect(balance(p.highTemp + step, p)).toBeLessThan(balance(p.highTemp + step - 1, p));
+      }
+    }
+  });
+
+  it('is the Arrhenius rise alone where neither end reaches', () => {
+    const p = { ...bandThermal(TA, [0, 60]), lowTemp: -100, highTemp: 200 };
+    for (const t of [5, 20, 35]) expect(supply(t, p)).toBeCloseTo(arrheniusFactor(t, TA), 9);
+  });
+});
+
+describe('bandThermal', () => {
+  it('has lost the edge’s share of its supply at each edge of the band', () => {
+    const TA = 8000;
+    for (const [low, high] of [[12, 34], [10, 32], [0, 45]] as const) {
+      const p = bandThermal(TA, [low, high]);
+      const unhindered = { ...p, lowTemp: -200, highTemp: 300 };
+      const atReference = thermalPerformance(25, p) / thermalPerformance(25, unhindered);
+      for (const edge of [low, high]) {
+        const kept = thermalPerformance(edge, p) / thermalPerformance(edge, unhindered) / atReference;
+        expect(kept).toBeCloseTo(1 - BAND_EDGE_LOSS, 1);
+      }
     }
   });
 });

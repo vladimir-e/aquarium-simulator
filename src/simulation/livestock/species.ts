@@ -1,6 +1,6 @@
 import type { DebParams } from '../systems/deb.js';
 import { HOURS_PER_DAY } from '../core/clock.js';
-import { arrheniusFactor } from '../core/kinetics.js';
+import { arrheniusFactor, bandThermal, type ThermalParams } from '../core/kinetics.js';
 import {
   fromAmP,
   impliedFigures,
@@ -218,6 +218,10 @@ export const debParams = (species: FishSpecies): Readonly<DebParams> => readingO
 /** τ: the pace water at `temperatureC` sets every rate of the species' budget at, 1 at 20 °C. */
 export const speciesTau = (species: FishSpecies, temperatureC: number): number =>
   arrheniusFactor(temperatureC, debParams(species).TA);
+
+/** The species' thermal performance curve: its entry's T_A on its preferred range. */
+export const speciesThermal = (species: FishSpecies): ThermalParams =>
+  bandThermal(debParams(species).TA, FISH_SPECIES_DATA[species].temperatureRange);
 
 /** Grams a female weighs grown on unlimited food. */
 export const grownMass = (species: FishSpecies): number => readingOf(species).female.adultMassGrams;

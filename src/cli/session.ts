@@ -18,6 +18,10 @@ import type { HistorySnapshot } from './history.js';
  * missing field. Parallel to the UI's `PERSISTENCE_VERSION`. Pre-launch
  * rule is reject, not migrate.
  *
+ * v24 quoted every rate at 20 °C. `DecompositionConfig` and
+ *    `NitrogenCycleConfig` drop `referenceTemp`, `PlantsConfig` drops
+ *    `paceReferenceTemp`. A v23 session parses and runs its 25 °C rates as
+ *    20 °C ones, everything 40–60 % too fast.
  * v23 gave organic matter its composition. `Organics` gains `carbon`;
  *    `Resources.food` and `Fish.gut` become organics; `TunableConfig` trades
  *    `decay` for `decomposition`, `NitrogenCycleConfig` drops
@@ -180,7 +184,7 @@ import type { HistorySnapshot } from './history.js';
  * v2 added `Fish.stage` + `state.clutches` (breeding) and the saturating
  *    surplus bank.
  */
-export const SESSION_VERSION = 23;
+export const SESSION_VERSION = 24;
 export const DEFAULT_SESSION_PATH = resolve(process.cwd(), '.simstate/current.json');
 
 export interface Session {

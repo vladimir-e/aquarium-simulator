@@ -15,7 +15,7 @@ import { CO2_TO_CH2O_MASS_RATIO, CO2_TO_O2_MASS_RATIO, MG_PER_G } from '../core/
 import { lightSaturationFactor, monodFactor, stockLeft } from '../core/kinetics.js';
 import { sum } from '../core/sum.js';
 import { getCo2HalfSaturation, plantTraits } from '../plants/species.js';
-import { metabolicRateUnits, saturationIrradiance } from './flora.js';
+import { floraPace, metabolicRateUnits, saturationIrradiance } from './flora.js';
 import { rateUnits, sizeOf } from '../plants/canopy.js';
 
 /** One draw on the CO₂ stock over the hour: the mg it takes in water rich in carbon, and the dissolved CO₂ (mg/L) it takes half that on. */
@@ -24,10 +24,13 @@ export interface CarbonFixer {
   co2HalfSaturation: number;
 }
 
+/** °C carbon is fixed at the pace of, whatever the water's own temperature. */
+export const PHOTOSYNTHESIS_TEMPERATURE = 25;
+
 /**
  * mg of CO₂ metabolic rate units fix over the hour in water rich in carbon, at
  * their light response `tanh(PAR / Ik)` and their oxygen pace:
- * `m × lightResponse × ω × basePhotosynthesisRate × co2PerRateUnit`.
+ * `m × lightResponse × ω × basePhotosynthesisRate × τ × co2PerRateUnit`.
  */
 export function carbonCapacity(
   units: number,
@@ -35,7 +38,8 @@ export function carbonCapacity(
   omega: number,
   plantsConfig: PlantsConfig = plantsDefaults
 ): number {
-  return units * lightResponse * omega * plantsConfig.basePhotosynthesisRate * plantsConfig.co2PerRateUnit;
+  const rate = plantsConfig.basePhotosynthesisRate * floraPace(PHOTOSYNTHESIS_TEMPERATURE, plantsConfig);
+  return units * lightResponse * omega * rate * plantsConfig.co2PerRateUnit;
 }
 
 /** A plant as photosynthesis reads it, at the PAR on its mean leaf: its vigour lifts the ceiling it fixes to. */

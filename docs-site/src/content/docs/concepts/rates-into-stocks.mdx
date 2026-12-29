@@ -63,7 +63,7 @@ have been written to do.
 | Shape | Form | Reads |
 |---|---|---|
 | Monod | `[S] / (K + [S])` | A stock something consumes — dissolved oxygen, a nutrient, a store |
-| Q10 | `q10 ^ ((T − Tref) / 10)` | Temperature, on anything enzymatic |
+| Q10 | `q10 ^ ((T − 20) / 10)` | Temperature in °C, on rot, the nitrifiers and the flora |
 | Arrhenius | `exp(T_A / Tref − T_A / T)`, in kelvin | Temperature on a fish's energy budget, each species on its own `T_A`, 1 at 20 °C |
 | Jassby–Platt | `tanh(PAR / Ik)` | Light. Nothing can overdraw it, so the curve comes from the leaf rather than from the pool |
 | Beer–Lambert | `exp(−k × x)` | Light on its way down, `x` the water or the leaf area above — so depth and a canopy share one exponent |

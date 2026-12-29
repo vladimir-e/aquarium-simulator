@@ -165,11 +165,8 @@ describe('configRange', () => {
 });
 
 describe('AIR_SATURATED_O2', () => {
-  it('calls air-saturated water what the gas model calls it at the same temperature', () => {
-    expect(AIR_SATURATED_O2).toBeCloseTo(
-      calculateO2Saturation(nitrogenCycleDefaults.referenceTemp),
-      6
-    );
+  it('calls air-saturated water what the gas model calls it at 25 °C', () => {
+    expect(AIR_SATURATED_O2).toBeCloseTo(calculateO2Saturation(25), 6);
   });
 });
 

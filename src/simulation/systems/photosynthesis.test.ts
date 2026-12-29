@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   carbonGases,
   offerCarbon,
+  PHOTOSYNTHESIS_TEMPERATURE,
   photosynthateOf,
   plantFixer,
   type CarbonFixer,
@@ -12,7 +13,7 @@ import type { PlantSpecies } from '../plants/species.js';
 import { CO2_TO_CH2O_MASS_RATIO, MW_CO2, MW_O2 } from '../core/chemistry.js';
 import { lightSaturationFactor, monodFactor, monodUptake } from '../core/kinetics.js';
 import { plantTraits } from '../plants/species.js';
-import { saturationIrradiance } from './flora.js';
+import { floraPace, saturationIrradiance } from './flora.js';
 import { rateUnits } from '../plants/canopy.js';
 import { plantRecord } from '../tests/plant.js';
 
@@ -52,6 +53,7 @@ describe('offerCarbon', () => {
       metabolic(p, size) *
       lightSaturationFactor(light, saturationIrradiance(plantTraits(p.species), plantsConfig)) *
       plantsConfig.basePhotosynthesisRate *
+      floraPace(PHOTOSYNTHESIS_TEMPERATURE, plantsConfig) *
       plantsConfig.co2PerRateUnit
     );
   }

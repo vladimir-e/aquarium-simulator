@@ -9,6 +9,12 @@
  */
 
 import type { Nutrient, NutrientVector, VectorMeta } from './nutrients.js';
+import { q10Factor } from '../core/kinetics.js';
+
+const PACE_Q10 = 2;
+
+/** A flora's pace at 25 °C, where its rates are read off tanks and cultures. */
+export const FLORA_AT_25 = q10Factor(25, PACE_Q10);
 
 export interface PlantsConfig {
   // Photosynthesis constants
@@ -34,8 +40,6 @@ export interface PlantsConfig {
   baseRespirationRate: number;
   /** Q10 of the pace τ every rate of a flora's budget runs at (multiplier per 10 °C). */
   paceQ10: number;
-  /** Temperature the pace τ is 1 at (°C). */
-  paceReferenceTemp: number;
   /**
    * Dissolved O2 (mg/L) half-saturating the oxygen pace ω, read against
    * saturated water: it scales what a flora assimilates and mobilises, never
@@ -118,7 +122,7 @@ export interface PlantsConfig {
 }
 
 export const plantsDefaults: PlantsConfig = {
-  basePhotosynthesisRate: 1.0,
+  basePhotosynthesisRate: 1 / FLORA_AT_25,
   // Submerged plants that take only free CO2 half-saturate at roughly 2–9
   // mg/L. A low-need epiphyte runs at 73 % of its rate on the 4 mg/L an
   // uninjected tank holds and a carpet at 33 %; at an injected 25 mg/L the
@@ -135,10 +139,9 @@ export const plantsDefaults: PlantsConfig = {
   // carbon. On the 4 mg/L an uninjected tank holds, 0.03 is 4–9 % of what a
   // plant actually fixes, low-need to high-need: at or just below the bottom
   // of the 5–15 % the macrophyte literature reports against light-saturated
-  // gross photosynthesis.
-  baseRespirationRate: 0.03,
-  paceQ10: 2.0, // Rate doubles per 10°C increase
-  paceReferenceTemp: 25.0, // °C
+  // gross photosynthesis at 25 °C.
+  baseRespirationRate: 0.03 / FLORA_AT_25,
+  paceQ10: PACE_Q10,
   // Submerged tissue takes its oxygen out of the water across a boundary layer
   // rather than out of air, so the limit a plant meets is diffusion into the
   // leaf and not the mitochondrion's own affinity — macrophyte tissue starts
@@ -162,11 +165,11 @@ export const plantsDefaults: PlantsConfig = {
   somaShare: 0.8,
   growthEfficiency: 0.8,
   reserveCapacity: 0.2,
-  storeFillDays: 3,
+  storeFillDays: 3 * FLORA_AT_25,
   // A flora closes 5 % of its deficit an hour at 25 °C, a sick plant back to
-  // full in a few days, and a point costs it an hour of its upkeep.
-  healingRate: 0.05,
-  healingCost: 1,
+  // full in a few days, and a point costs it an hour of its upkeep there.
+  healingRate: 0.05 / FLORA_AT_25,
+  healingCost: FLORA_AT_25,
   // Plants share one composition, macrophyte dry-weight figures × 1.25 for ash.
   // N: PCLake submerged vegetation 1.0–3.5 % (Janse 2005); Gerloff 1975 culture
   // floors 0.4–1.1 %, maxima 3.3–4.3 %; critical 1.3 % (Gerloff & Krombholz
@@ -227,7 +230,7 @@ export const plantsConfigMeta: PlantsConfigMeta[] = [
   {
     key: 'basePhotosynthesisRate',
     label: 'Base Photosynthesis Rate',
-    unit: '/hr',
+    unit: '/hr at 20 °C',
     min: 0.1,
     max: 5.0,
     step: 0.1,
@@ -248,20 +251,12 @@ export const plantsConfigMeta: PlantsConfigMeta[] = [
   {
     key: 'baseRespirationRate',
     label: 'Base Respiration Rate',
-    unit: '/hr',
+    unit: '/hr at 20 °C',
     min: 0.005,
     max: 0.2,
     step: 0.005,
   },
   { key: 'paceQ10', label: 'Pace Q10', unit: '', min: 1.5, max: 3.0, step: 0.1 },
-  {
-    key: 'paceReferenceTemp',
-    label: 'Pace Ref Temp',
-    unit: '°C',
-    min: 20,
-    max: 30,
-    step: 1,
-  },
   { key: 'oxygenHalfSaturation', label: 'O2 Pace Half-Saturation', unit: 'mg/L', min: 0.05, max: 3, step: 0.05 },
   // Gas exchange
   { key: 'co2PerRateUnit', label: 'CO2 per Rate Unit', unit: 'mg', min: 1, max: 200, step: 1 },
@@ -270,9 +265,9 @@ export const plantsConfigMeta: PlantsConfigMeta[] = [
   { key: 'somaShare', label: 'Soma Share (κ)', unit: '', min: 0.1, max: 1, step: 0.05 },
   { key: 'growthEfficiency', label: 'Growth Efficiency (κ_G)', unit: '', min: 0.5, max: 0.95, step: 0.05 },
   { key: 'reserveCapacity', label: 'Full Reserve (E_m)', unit: 'g/g', min: 0.05, max: 0.6, step: 0.01 },
-  { key: 'storeFillDays', label: 'Store Fill Time', unit: 'days', min: 0.25, max: 14, step: 0.25 },
-  { key: 'healingRate', label: 'Healing Rate', unit: '/hr at ref temp', min: 0, max: 0.5, step: 0.005 },
-  { key: 'healingCost', label: 'Healing Cost', unit: 'h upkeep/pt', min: 0.05, max: 10, step: 0.05 },
+  { key: 'storeFillDays', label: 'Store Fill Time', unit: 'days at 20 °C', min: 0.25, max: 14, step: 0.25 },
+  { key: 'healingRate', label: 'Healing Rate', unit: '/hr at 20 °C', min: 0, max: 0.5, step: 0.005 },
+  { key: 'healingCost', label: 'Healing Cost', unit: 'h upkeep at 20 °C/pt', min: 0.05, max: 10, step: 0.05 },
 
   // Vitality stressor severities
   { key: 'starvationSeverity', label: 'Starvation Severity', unit: '%/hr unpaid', min: 0, max: 5, step: 0.05 },

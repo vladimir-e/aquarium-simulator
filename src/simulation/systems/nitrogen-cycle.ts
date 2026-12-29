@@ -89,7 +89,7 @@ export function nitrificationFactor(
   temperature: number,
   config: NitrogenCycleConfig = nitrogenCycleDefaults
 ): number {
-  return q10Factor(temperature, config.q10, config.referenceTemp);
+  return q10Factor(temperature, config.q10);
 }
 
 /**

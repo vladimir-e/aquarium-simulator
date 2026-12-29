@@ -8,7 +8,7 @@
 import type { Resources } from '../state.js';
 import type { PlantsConfig } from '../config/plants.js';
 import { getPh } from '../core/carbonate.js';
-import { monodFactor, q10Factor } from '../core/kinetics.js';
+import { bandThermal, monodFactor, q10Factor, type ThermalParams } from '../core/kinetics.js';
 import { parHoursToDli } from '../equipment/light.js';
 import { NO_ORGANICS, type Organics } from '../core/organics.js';
 import {
@@ -69,8 +69,15 @@ export function dailyLightEdge(traits: FloraTraits): number {
  * Q10 off the reference temperature.
  */
 export function floraPace(temperature: number, plantsConfig: PlantsConfig): number {
-  return q10Factor(temperature, plantsConfig.paceQ10, plantsConfig.paceReferenceTemp);
+  return q10Factor(temperature, plantsConfig.paceQ10);
 }
+
+/** T_A of every flora, in kelvin: Q10 2 over 20–30 °C. */
+const FLORA_ARRHENIUS_TEMP = 6160;
+
+/** Its thermal performance curve, on its tolerable band. */
+export const floraThermal = ({ tolerableTemp }: Pick<FloraTraits, 'tolerableTemp'>): ThermalParams =>
+  bandThermal(FLORA_ARRHENIUS_TEMP, tolerableTemp);
 
 /** Share of its growth room left: 1 empty, none at a full 100 or past it. */
 export function growthTaper(fill: number): number {

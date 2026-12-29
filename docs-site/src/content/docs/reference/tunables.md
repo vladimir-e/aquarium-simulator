@@ -8,7 +8,7 @@ that reads it. All of them live in `src/simulation/config/`, addressed as
 `section.key`.
 
 Every tunable declares its own metadata alongside its default — a label, a unit,
-a spinner step and, for everything but eight nitrogen-cycle leaves, a
+a spinner step and, for everything but seven nitrogen-cycle leaves, a
 `min`/`max`. Two writers consult that range: the CLI refuses a `config set`
 outside it, and the tunables drawer holds its field to it. The save path does
 not — its bounds are hand-written per leaf and mostly assert shape rather than
@@ -37,13 +37,14 @@ The values themselves are not repeated here. They move when the model is
 recalibrated, and the file that holds each one carries the reference it was read
 off — which is the part that makes a number checkable.
 
+Every rate that temperature paces is quoted at one reference temperature, 20 °C.
+
 ## Decomposition
 
 | Tunable | Meaning | Unit |
 |---|---|---|
-| `rate.food` · `.waste` · `.mulm` | First-order rate each pool rots at, at the reference temperature in oxygenated water — the aerobic path's Monod maximum | /hr |
+| `rate.food` · `.waste` · `.mulm` | First-order rate each pool rots at, at 20 °C in oxygenated water — the aerobic path's Monod maximum | /hr |
 | `q10` | Factor every rot rate multiplies by per 10 °C | — |
-| `referenceTemp` | Temperature the rot rates are quoted at | °C |
 | `oxygenHalfSaturation` | Dissolved O₂ at which the aerobic path runs at half rate | mg/L |
 | `anaerobicShare` | The anaerobic path's pace in water with no oxygen, as a share of the aerobic | of aerobic |
 | `settlingRate` | First-order rate food and standing waste settle into the bed in still water | /hr |
@@ -60,14 +61,13 @@ off — which is the part that makes a number checkable.
 | `bacteriaPerCm2` | Biofilm carrying capacity — the colony's ceiling per cm² of surface | units/cm² |
 | `bacteriaDeathRate` | Maintenance loss — ln 2 over a starved colony's half-life — charged whether or not the colony is working | /tick |
 | `q10` | Factor every nitrifier rate multiplies by per 10 °C | — |
-| `referenceTemp` | Temperature the nitrifier rates are quoted at | °C |
 | `aobOxygenHalfSaturation` | Dissolved O₂ at which AOB oxidise and grow at half rate | mg/L |
 | `nobOxygenHalfSaturation` | Dissolved O₂ at which NOB oxidise and grow at half rate | mg/L |
 | `aobAmmoniaHalfSaturation` | Total ammonia, as NH₃, at which AOB oxidise at half rate | ppm |
 | `nobNitriteHalfSaturation` | Nitrite, as NO₂⁻, at which NOB oxidise at half rate | ppm |
 
 The four half-saturation constants are measured concentrations and carry a range.
-The eight leaves above them were never given bounds, so a writer that asks
+The seven leaves above them were never given bounds, so a writer that asks
 gets nothing back. A test asserts exactly that split, so the gap is stated
 rather than discovered.
 
@@ -151,7 +151,7 @@ for every kind.
 | `lowCo2HalfSaturation` · `mediumCo2HalfSaturation` · `highCo2HalfSaturation` | CO₂ at which a species of each carbon need photosynthesises at half rate | mg/L |
 | `saturationIrradianceFactor` | Multiple of a species' band low at which its light response saturates — the `Ik` of the light curve | × band low |
 | `baseRespirationRate` | Maintenance per rate unit of leaf at growth rate 1, as a share of the saturated rate, owed around the clock | /hr |
-| `paceQ10` · `paceReferenceTemp` | Factor the pace every rate of a flora's budget runs at multiplies by per 10 °C, and the temperature it is 1 at | — · °C |
+| `paceQ10` | Factor the pace every rate of a flora's budget runs at multiplies by per 10 °C | — |
 | `oxygenHalfSaturation` | Dissolved O₂ half-saturating a flora's oxygen pace, read against saturated water — its intake and mobilisation, never its upkeep | mg/L |
 | `co2PerRateUnit` | CO₂ carried by one rate unit, fixed and released alike; oxygen derives from it at the molar ratio | mg |
 
@@ -162,13 +162,13 @@ for every kind.
 | `somaShare` | κ: share of a plant's mobilised reserve that goes to its soma; the rest fills its offshoot buffer | — |
 | `growthEfficiency` | κ_G: share of new structure's cost that ends up in it; the rest is burned building it | — |
 | `reserveCapacity` | [E_m]: reserve a gram of structure holds when full | g/g |
-| `healingRate` · `healingCost` | First-order rate a flora repairs its condition deficit at, at the reference temperature, and the hours of its maintenance a point costs | /hr · h |
+| `healingRate` · `healingCost` | First-order rate a flora repairs its condition deficit at, at 20 °C, and the hours of its 20 °C maintenance a point costs | /hr · h |
 
 ### Nutrient stores
 
 | Tunable | Meaning | Unit |
 |---|---|---|
-| `storeFillDays` | Days an empty store fills 63 % of the way in, from a saturating pool | days |
+| `storeFillDays` | Days an empty store fills 63 % of the way in, from a saturating pool at 20 °C | days |
 | `droopEdge` · `nutrientDeficiencySeverity` | The share of the Droop limit its full stores reach that a flora counts as fed at, so the edge sits under full stores at any quotas, and the damage at a Droop limit of 0, falling linearly to nothing at the edge | × full · %/hr |
 | `quotaMin.nitrate` · `.phosphate` · `.potassium` · `.iron` | Q_min: each nutrient's element in a gram of plant structure | mg/g |
 | `quotaMax.nitrate` · `.phosphate` · `.potassium` · `.iron` | Q_max: the same, with every store full | mg/g |

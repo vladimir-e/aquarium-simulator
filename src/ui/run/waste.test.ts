@@ -13,6 +13,7 @@ import {
 } from './waste';
 import { readHourAhead } from './ahead.js';
 import { DEFAULT_CONFIG } from '../../simulation/config/index.js';
+import { REFERENCE_TEMPERATURE } from '../../simulation/core/kinetics.js';
 import {
   ALGAE_KINDS,
   applyAction,
@@ -149,7 +150,7 @@ describe('wasteReadout', () => {
 
   it('carries the Q10 factor the card names beside the rate', () => {
     const state = tank();
-    state.resources.temperature = config.decomposition.referenceTemp + 10;
+    state.resources.temperature = REFERENCE_TEMPERATURE + 10;
     expect(readoutOf(state).q10).toBeCloseTo(config.decomposition.q10, 10);
   });
 

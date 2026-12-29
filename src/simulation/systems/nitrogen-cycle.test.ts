@@ -19,6 +19,7 @@ import {
   nitrifierOxygenFactor,
   nobProcessingRateMultiplier,
 } from './nitrogen-cycle.js';
+import { REFERENCE_TEMPERATURE } from '../core/kinetics.js';
 import { tierOxygen } from './index.js';
 import {
   CACO3_PER_EQUIVALENT,
@@ -36,7 +37,7 @@ import { getPpm, getMassFromPpm } from '../resources/index.js';
 import { DEFAULT_CONFIG } from '../config/index.js';
 import { AIR_SATURATED_O2, nitrogenCycleDefaults } from '../config/nitrogen-cycle.js';
 
-const REF = nitrogenCycleDefaults.referenceTemp;
+const REF = REFERENCE_TEMPERATURE;
 const AMPLE_O2 = 8;
 const W = 100;
 const SAT = { ...nitrogenCycleDefaults, aobAmmoniaHalfSaturation: 0, nobNitriteHalfSaturation: 0 };
@@ -713,11 +714,12 @@ describe('nitrogenCycleSystem', () => {
     });
 
     it('still thins both colonies — a dry bed dies off rather than waiting', () => {
+      const { temperature, oxygen } = createTestState().resources;
       const death = (resource: 'aob' | 'nob'): number =>
         deltaOf(dry().find((e) => e.resource === resource && e.source === 'nitrogen-cycle-death')!);
 
-      expect(death('aob')).toBeCloseTo(-COLONY * nitrogenCycleDefaults.bacteriaDeathRate, 10);
-      expect(death('nob')).toBeCloseTo(-COLONY * nitrogenCycleDefaults.bacteriaDeathRate, 10);
+      expect(death('aob')).toBeCloseTo(-COLONY * colonyRates('aob', temperature, oxygen).deathRate, 10);
+      expect(death('nob')).toBeCloseTo(-COLONY * colonyRates('nob', temperature, oxygen).deathRate, 10);
     });
   });
 
@@ -833,6 +835,8 @@ describe('nitrogenCycleSystem', () => {
   });
 
   describe('Bacteria Death (unconditional maintenance)', () => {
+    const { temperature, oxygen } = createTestState().resources;
+
     function death(resource: 'aob' | 'nob', state: SimulationState): number | undefined {
       const effect = passive(state)
         .find((e) => e.resource === resource && e.source === 'nitrogen-cycle-death');
@@ -841,7 +845,7 @@ describe('nitrogenCycleSystem', () => {
 
     it('thins a fixed fraction of the colony every tick', () => {
       expect(death('aob', createTestState({ ammonia: 0, aob: 100 }))).toBeCloseTo(
-        -100 * nitrogenCycleDefaults.bacteriaDeathRate,
+        -100 * colonyRates('aob', temperature, oxygen).deathRate,
         10
       );
     });
@@ -857,7 +861,7 @@ describe('nitrogenCycleSystem', () => {
       const fed = death('nob', createTestState({ nitrite: ppmToMass(5), nob: 100 }));
       const starving = death('nob', createTestState({ nitrite: 0, nob: 100 }));
 
-      expect(fed).toBeCloseTo(-100 * nitrogenCycleDefaults.bacteriaDeathRate, 10);
+      expect(fed).toBeCloseTo(-100 * colonyRates('nob', temperature, oxygen).deathRate, 10);
       expect(fed).toBeCloseTo(starving!, 12);
     });
   });

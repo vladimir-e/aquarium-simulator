@@ -649,6 +649,7 @@ describe('PersistedStateSchema', () => {
     [31, 'the size death threshold'],
     [33, 'satiation, before the gut'],
     [37, 'organics without their composition'],
+    [38, 'rates quoted at 25 °C'],
   ];
 
   it('rejects every prior version, so no save survives a breaking bump', () => {

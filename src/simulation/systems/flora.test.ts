@@ -12,7 +12,7 @@ import {
   shedShare,
   type FloraVitalityInput,
 } from './flora.js';
-import { monodFactor } from '../core/kinetics.js';
+import { monodFactor, REFERENCE_TEMPERATURE } from '../core/kinetics.js';
 import { stocked } from './flora-budget.js';
 import { plantParams } from '../flora/params.js';
 import { addOrganics } from '../core/organics.js';
@@ -56,7 +56,8 @@ describe('dailyLightEdge', () => {
 });
 
 describe('floraPace', () => {
-  const { paceQ10: q10, paceReferenceTemp: ref } = config;
+  const { paceQ10: q10 } = config;
+  const ref = REFERENCE_TEMPERATURE;
 
   it('is 1 at the reference temperature and q10 per 10 °C either way', () => {
     expect(floraPace(ref, config)).toBeCloseTo(1, 10);
@@ -64,10 +65,9 @@ describe('floraPace', () => {
     expect(floraPace(ref - 30, config)).toBeCloseTo(q10 ** -3, 10);
   });
 
-  it('reads the reference and q10 off the config', () => {
-    const custom = { ...config, paceReferenceTemp: 20, paceQ10: 3 };
-    expect(floraPace(20, custom)).toBeCloseTo(1, 10);
-    expect(floraPace(30, custom)).toBeCloseTo(3, 10);
+  it('reads its q10 off the config', () => {
+    const custom = { ...config, paceQ10: 3 };
+    expect(floraPace(ref + 10, custom)).toBeCloseTo(3, 10);
   });
 });
 

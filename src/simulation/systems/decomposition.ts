@@ -23,7 +23,7 @@ type SettlingTank = { resources: Pick<Resources, 'water' | 'flow'>; equipment: {
 
 /** How fast rot runs at this temperature, against the reference its rates are quoted at. */
 export function rotPace(temperature: number, config: DecompositionConfig = decompositionDefaults): number {
-  return q10Factor(temperature, config.q10, config.referenceTemp);
+  return q10Factor(temperature, config.q10);
 }
 
 /** The rate, per hour, a pool rots at along each path: aerobic on the oxygen there is, anaerobic on the share it leaves. */

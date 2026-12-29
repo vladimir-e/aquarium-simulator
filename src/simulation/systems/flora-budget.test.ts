@@ -530,9 +530,10 @@ describe('uptake', () => {
   });
 
   it.each(KINDS)('fills an empty store of $name 1 − 1/e of the way over its fill time from a saturating pool', ({ p }) => {
-    const hours = Math.round(1 / p.storeFillRate.nitrate);
+    const fillTime = 1 / p.storeFillRate.nitrate;
+    const hours = Math.round(fillTime);
     let s = flora(p, 1, 0.5, 0);
-    for (let t = 0; t < hours; t++) s = takeUp(s, storeRequest(s, p, 1));
+    for (let t = 0; t < hours; t++) s = takeUp(s, storeRequest(s, p, fillTime / hours));
     expect(NUTRIENTS.every((n) => near(storeFill(s, p)[n], 1 - Math.exp(-1)))).toBe(true);
   });
 

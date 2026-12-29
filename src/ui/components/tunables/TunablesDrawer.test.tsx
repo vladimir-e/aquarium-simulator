@@ -113,8 +113,8 @@ describe('TunablesDrawer', () => {
     fireEvent.change(within(decomposition).getByLabelText('Q10 Temperature Coefficient'), {
       target: { value: '2.5' },
     });
-    fireEvent.change(within(decomposition).getByLabelText('Reference Temperature'), {
-      target: { value: '24' },
+    fireEvent.change(within(decomposition).getByLabelText('Anaerobic Share'), {
+      target: { value: '0.3' },
     });
 
     expect(within(decomposition).getByRole('button', { name: /Decomposition/ }).textContent).toContain('2');

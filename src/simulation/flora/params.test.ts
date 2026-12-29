@@ -4,8 +4,8 @@ import { plantsDefaults, quotaMaxMeta, quotaMinMeta, type PlantsConfig } from '.
 import { NUTRIENTS, type Nutrient, type VectorMeta } from '../config/nutrients.js';
 import { CO2_TO_CH2O_MASS_RATIO } from '../core/chemistry.js';
 import { maxReserveDensity, structureOrganics } from '../systems/reserve.js';
-import { carbonCapacity, offerCarbon, photosynthateOf, plantFixer } from '../systems/photosynthesis.js';
-import { floraStressors, metabolicRateUnits } from '../systems/flora.js';
+import { carbonCapacity, offerCarbon, PHOTOSYNTHESIS_TEMPERATURE, photosynthateOf, plantFixer } from '../systems/photosynthesis.js';
+import { floraPace, floraStressors, metabolicRateUnits } from '../systems/flora.js';
 import { rateUnits, tissueMass } from '../plants/canopy.js';
 import { PLANT_SPECIES_DATA, plantTraits, type PlantSpecies } from '../plants/species.js';
 import { ALGAE, ALGAE_KINDS, bloomRateUnits, bloomTissue } from '../algae/index.js';
@@ -32,12 +32,14 @@ const units = [
   })),
 ];
 
+const fixingPace = floraPace(PHOTOSYNTHESIS_TEMPERATURE, config);
+
 const close = (a: number, b: number): boolean => Math.abs(a - b) <= 1e-9 * Math.abs(b);
 
 describe.each(units)('$name', ({ p, grams, rated }) => {
   it('assimilates at saturation the photosynthate its rate units fix', () => {
     const [offered] = offerCarbon([{ capacity: carbonCapacity(rated, 1, 1, config), co2HalfSaturation: 0 }], 1e9, 100);
-    expect(close(p.pAm * grams, photosynthateOf(offered))).toBe(true);
+    expect(close(fixingPace * p.pAm * grams, photosynthateOf(offered))).toBe(true);
   });
 
   it('owes in maintenance the base respiration rate’s share of what its rate units fix', () => {
@@ -94,7 +96,7 @@ describe('vigour', () => {
   it('is offered at saturation the photosynthate its own ceiling holds', () => {
     const unit = plantRecord({ id: 'sword', species: 'amazon_sword', size: 60, vigour });
     const [offered] = offerCarbon([{ ...plantFixer(unit, 1e9, 1, config), co2HalfSaturation: 0 }], 1e9, 100);
-    expect(close(own.pAm * unit.budget.structure, photosynthateOf(offered))).toBe(true);
+    expect(close(fixingPace * own.pAm * unit.budget.structure, photosynthateOf(offered))).toBe(true);
   });
 });
 
