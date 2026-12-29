@@ -204,11 +204,11 @@ A fish's energy budget — growth, reserve, maturity, brood buffer, ageing — c
 
 | Tunable | Meaning | Unit |
 |---|---|---|
-| `digestionRate` | First-order rate a gut digests at, at 20 °C; the species' Arrhenius factor paces it | /hr |
+| `digestionRate` | First-order rate a gut digests at, at 20 °C; the species' supply pace scales it | /hr |
 | `oxygenHalfSaturation` | Dissolved O₂ at which a fish's oxygen pace ω — its assimilation ceiling and energy conductance — is half what saturated water gives | mg/L |
 | `foodNitrogenFraction` | Nitrogen in a gram of food | g N/g food |
 | `foodCarbonFraction` | Carbon in a gram of food | g C/g food |
-| `temperatureStressSeverity` · `phStressSeverity` · `ghStressSeverity` | Damage per °C, pH unit or dGH outside the species' tolerable band | %/unit/hr |
+| `phStressSeverity` · `ghStressSeverity` | Damage per pH unit or dGH outside the species' tolerable band | %/unit/hr |
 | `ammoniaStressSeverity` · `nitriteStressSeverity` · `nitrateStressSeverity` · `oxygenStressSeverity` | Damage per e-fold past the fish's own tolerance edge, which hardiness moves out — the toxins on its load, free NH₃ not total ammonia; oxygen counts e-folds under | %/e-fold/hr |
 | `loadRate.ammonia` · `.nitrite` · `.nitrate` | Dominant rate a fish of 1 cm structural length loads and clears each toxin at, at 20 °C; its Arrhenius factor paces it and its length divides it | /hr |
 | `loadAssimilationSeverity` | How hard a fish's load, in e-folds past its own edges summed, lowers its assimilation ceiling | /e-fold |

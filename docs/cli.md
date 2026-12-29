@@ -36,6 +36,8 @@ Tweaks apply to every setup in the run:
 | `--tap-gh=10` | Tap water general hardness, dGH |
 | `--light=1.5` | Scale fixture PAR |
 | `--gal=40` | Change tank volume |
+| `--room=60` | Room temperature, °F |
+| `--heater=90`, `--heater=off` | Heater target, °F, or no heater: the water starts at the room's temperature |
 | `--uncycled` | Start without a cycled biofilter |
 | `--rescape=30` | On that day, lift and reset every hardscape piece and uproot every other plant |
 | `--set=path.to.tunable=value` | Override a tunable |

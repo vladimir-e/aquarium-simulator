@@ -53,17 +53,22 @@ describe('thermalPerformance', () => {
   const BANDS = [[22, 28], [24, 30], [18, 30], [12, 34], [10, 32]] as const;
   const curves = BANDS.map((band) => ({ band, p: bandThermal(TA, band) }));
   const degrees = Array.from({ length: 501 }, (_, i) => i / 10);
-  const supply = (t: number, p: ThermalParams): number => thermalPerformance(t, p);
-  /** Supply against upkeep at `t`, read against the best it gets. */
-  const balance = (t: number, p: ThermalParams): number => supply(t, p) / arrheniusFactor(t, TA);
+  /** Supply against upkeep at `t`. */
+  const balance = (t: number, p: ThermalParams): number => thermalPerformance(t, p) / arrheniusFactor(t, TA);
 
-  it('is 1 at the reference temperature', () => {
-    for (const { p } of curves) expect(supply(REFERENCE_TEMPERATURE, p)).toBeCloseTo(1, 12);
+  it('never outruns upkeep, and comes closest to it inside the band', () => {
+    for (const { band: [low, high], p } of curves) {
+      const balances = degrees.map((t) => balance(t, p));
+      const best = Math.max(...balances);
+      expect(best).toBeLessThanOrEqual(1);
+      expect(degrees[balances.indexOf(best)]).toBeGreaterThan(low);
+      expect(degrees[balances.indexOf(best)]).toBeLessThan(high);
+    }
   });
 
   it('climbs to one peak between T_L and T_H and falls from it', () => {
     for (const { p } of curves) {
-      const paces = degrees.map((t) => supply(t, p));
+      const paces = degrees.map((t) => thermalPerformance(t, p));
       const peak = paces.indexOf(Math.max(...paces));
       expect(degrees[peak]).toBeGreaterThan(p.lowTemp);
       expect(degrees[peak]).toBeLessThan(p.highTemp);
@@ -87,20 +92,17 @@ describe('thermalPerformance', () => {
 
   it('is the Arrhenius rise alone where neither end reaches', () => {
     const p = { ...bandThermal(TA, [0, 60]), lowTemp: -100, highTemp: 200 };
-    for (const t of [5, 20, 35]) expect(supply(t, p)).toBeCloseTo(arrheniusFactor(t, TA), 9);
+    for (const t of [5, 20, 35]) expect(thermalPerformance(t, p)).toBeCloseTo(arrheniusFactor(t, TA), 9);
   });
 });
 
 describe('bandThermal', () => {
   it('has lost the edge’s share of its supply at each edge of the band', () => {
     const TA = 8000;
-    for (const [low, high] of [[12, 34], [10, 32], [0, 45]] as const) {
-      const p = bandThermal(TA, [low, high]);
-      const unhindered = { ...p, lowTemp: -200, highTemp: 300 };
-      const atReference = thermalPerformance(25, p) / thermalPerformance(25, unhindered);
-      for (const edge of [low, high]) {
-        const kept = thermalPerformance(edge, p) / thermalPerformance(edge, unhindered) / atReference;
-        expect(kept).toBeCloseTo(1 - BAND_EDGE_LOSS, 1);
+    for (const band of [[22, 26], [24, 30], [12, 34], [0, 45]] as const) {
+      const p = bandThermal(TA, band);
+      for (const edge of band) {
+        expect(thermalPerformance(edge, p) / arrheniusFactor(edge, TA)).toBeCloseTo(1 - BAND_EDGE_LOSS, 9);
       }
     }
   });

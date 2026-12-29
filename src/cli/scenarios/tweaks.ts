@@ -25,6 +25,8 @@ export const TWEAK_FLAGS = [
   'tap-gh',
   'light',
   'gal',
+  'room',
+  'heater',
   'set',
   'uncycled',
   'rescape',
@@ -133,6 +135,14 @@ function tweakApply(flag: string, value: string | undefined): Tweak['apply'] {
     case 'gal': {
       const gallons = positive(value, 'gal');
       return onSetup((setup) => ({ ...setup, gallons }));
+    }
+    case 'room': {
+      const roomF = positive(value, 'room °F');
+      return onSetup((setup) => ({ ...setup, roomF }));
+    }
+    case 'heater': {
+      const heaterF = value === 'off' ? null : positive(value, 'heater °F');
+      return onSetup((setup) => ({ ...setup, heaterF }));
     }
     case 'set': {
       const eq = (value ?? '').indexOf('=');

@@ -49,12 +49,13 @@ export interface Upbringing {
 
 /**
  * A fish fed without limit on a food that builds all a meal can, at `temperatureC` from hatching until it reaches
- * `target` size, its buffer spent every hour.
+ * `target` size, its buffer spent every hour. Its supply keeps up with τ, as Add-my-Pet reads the ages it is raised to.
  */
 export function raise(species: FishSpecies, target: number, temperatureC: number): Upbringing {
   if (!isStockableSize(species, target)) throw new RangeError(unstockableSizeMessage(species));
   const p = debParams(species);
-  const pace = { tau: speciesTau(species, temperatureC), omega: 1, stress: NO_STRESS };
+  const tau = speciesTau(species, temperatureC);
+  const pace = { tau, supply: tau, omega: 1, stress: NO_STRESS };
   let [budget, survival, hours] = [hatchling(p), 1, 0];
   while (size(budget, p) < target) {
     const fromGut = appetite({ species, budget }, pace);

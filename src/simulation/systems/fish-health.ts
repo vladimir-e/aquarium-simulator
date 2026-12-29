@@ -9,13 +9,14 @@
  * threshold it drew.
  *
  * Stressors:
- * - Temperature, pH, GH, water level, flow, predation and starvation are
+ * - pH, GH, water level, flow, predation and starvation are
  *   scaled by `1 − fishHardiness`.
  * - Free NH3, nitrite, nitrate and oxygen instead carry hardiness on the
  *   concentration axis: it moves where harm starts, not how steeply it grows.
  *   The toxins read the load the hour carries the fish to, oxygen the water of
  *   this moment.
- * - Starvation is the hour's maintenance shortfall as a share of its upkeep.
+ * - Starvation is the hour's maintenance shortfall as a share of its upkeep,
+ *   and how temperature harms: past its band a fish takes in less than it owes.
  * - Age is the DEB hazard at `hazardSeverity`: intrinsic, no hardiness
  *   shields it.
  *
@@ -124,8 +125,6 @@ export function waterStressors(
   const speciesData = FISH_SPECIES_DATA[species];
   const tolerance = toleranceFactor(hardiness);
 
-  const tempStress =
-    config.temperatureStressSeverity * outsideBand(resources.temperature, speciesData.temperatureRange);
   const phStress = config.phStressSeverity * outsideBand(getPh(resources), speciesData.phRange);
   const ghStress =
     config.ghStressSeverity * outsideBand(getDgh(resources.gh, waterVolume), speciesData.ghRange);
@@ -137,7 +136,6 @@ export function waterStressors(
   return [
     ...hardened(
       [
-        { key: 'temperature', label: 'Temperature', amount: tempStress },
         { key: 'ph', label: 'pH', amount: phStress },
         { key: 'gh', label: 'GH', amount: ghStress },
       ],

@@ -66,15 +66,15 @@ export function repairPrice(state: ReserveState, p: ReserveParams, { healingCost
   return healingCost * p.pM * state.structure;
 }
 
-/** Grams of reserve it asks to repair this hour: its deficit closing first order at `healingRate` × τ. */
+/** Grams of reserve it asks to repair this hour: its deficit closing first order at `healingRate` × `pace`. */
 export function repairAsked(
   state: ReserveState,
   p: ReserveParams,
   condition: number,
-  tau: number,
+  pace: number,
   terms: RepairTerms
 ): number {
-  return repairPrice(state, p, terms) * hourlyDraw(terms.healingRate * tau) * Math.max(0, 100 - condition);
+  return repairPrice(state, p, terms) * hourlyDraw(terms.healingRate * pace) * Math.max(0, 100 - condition);
 }
 
 /** Points of condition the grams its budget burned on repair bought. */

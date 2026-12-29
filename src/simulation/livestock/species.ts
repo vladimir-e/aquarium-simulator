@@ -1,6 +1,6 @@
 import type { DebParams } from '../systems/deb.js';
 import { HOURS_PER_DAY } from '../core/clock.js';
-import { arrheniusFactor, bandThermal, type ThermalParams } from '../core/kinetics.js';
+import { arrheniusFactor, bandThermal, thermalPerformance, type ThermalParams } from '../core/kinetics.js';
 import {
   fromAmP,
   impliedFigures,
@@ -77,7 +77,7 @@ export interface FishSpeciesData {
   name: string;
   /** Hardiness factor 0-1 (higher = more tolerant of stressors) */
   hardiness: number;
-  /** Preferred temperature range [min, max] in °C */
+  /** Preferred temperature range [min, max] in °C: what its thermal performance curve is drawn on */
   temperatureRange: [number, number];
   /** Preferred pH range [min, max] */
   phRange: [number, number];
@@ -97,7 +97,7 @@ export const FISH_SPECIES_DATA: Record<FishSpecies, FishSpeciesData> = {
   neon_tetra: {
     name: 'Neon Tetra',
     hardiness: 0.5,
-    temperatureRange: [22, 28],
+    temperatureRange: [21, 27],
     phRange: [5.0, 7.8],
     ghRange: [1, 12],
     maxTurnover: 10, // Slow tributaries, but fine on a community canister
@@ -136,7 +136,7 @@ export const FISH_SPECIES_DATA: Record<FishSpecies, FishSpeciesData> = {
   guppy: {
     name: 'Guppy',
     hardiness: 0.8,
-    temperatureRange: [22, 28],
+    temperatureRange: [18, 30],
     phRange: [6.5, 8.5],
     ghRange: [6, 25],
     maxTurnover: 13, // Hardy, tolerates a lot
@@ -193,6 +193,7 @@ function readBudget(budget: SpeciesBudget, temperatureC: number): AmpReading {
 
 interface SpeciesReading {
   deb: DebParams;
+  thermal: ThermalParams;
   female: LifeHistory;
   incubationDays: number;
 }
@@ -206,7 +207,12 @@ export function midRangeTemperature(species: FishSpecies): number {
 function readSpecies(species: FishSpecies): SpeciesReading {
   const midRange = midRangeTemperature(species);
   const reading = readBudget(FISH_SPECIES_DATA[species].budget, midRange);
-  return { deb: fromAmP(reading), female: impliedFigures(reading, midRange), incubationDays: incubationDays(reading) };
+  return {
+    deb: fromAmP(reading),
+    thermal: bandThermal(reading.T_A, FISH_SPECIES_DATA[species].temperatureRange),
+    female: impliedFigures(reading, midRange),
+    incubationDays: incubationDays(reading),
+  };
 }
 
 const readings: Partial<Record<FishSpecies, SpeciesReading>> = {};
@@ -215,13 +221,16 @@ const readingOf = (species: FishSpecies): SpeciesReading => (readings[species] ?
 
 export const debParams = (species: FishSpecies): Readonly<DebParams> => readingOf(species).deb;
 
-/** τ: the pace water at `temperatureC` sets every rate of the species' budget at, 1 at 20 °C. */
+/** τ: the pace water at `temperatureC` sets what the species owes at, 1 at 20 °C. */
 export const speciesTau = (species: FishSpecies, temperatureC: number): number =>
   arrheniusFactor(temperatureC, debParams(species).TA);
 
 /** The species' thermal performance curve: its entry's T_A on its preferred range. */
-export const speciesThermal = (species: FishSpecies): ThermalParams =>
-  bandThermal(debParams(species).TA, FISH_SPECIES_DATA[species].temperatureRange);
+export const speciesThermal = (species: FishSpecies): Readonly<ThermalParams> => readingOf(species).thermal;
+
+/** The pace water at `temperatureC` sets what the species takes in, repairs and develops at: τ inside its band, less past it. */
+export const speciesSupply = (species: FishSpecies, temperatureC: number): number =>
+  thermalPerformance(temperatureC, speciesThermal(species));
 
 /** Grams a female weighs grown on unlimited food. */
 export const grownMass = (species: FishSpecies): number => readingOf(species).female.adultMassGrams;
@@ -235,5 +244,5 @@ export const maturityAge = (species: FishSpecies): number => HOURS_PER_DAY * rea
 /** Ticks from hatching by which half a cohort fed without limit in mid-range water has died of wear. */
 export const lifespan = (species: FishSpecies): number => HOURS_PER_DAY * readingOf(species).female.lifespanDays;
 
-/** Ticks from laying to hatching at 20 °C, the temperature τ is 1 at. */
+/** Ticks from laying to hatching at a supply pace of 1. */
 export const incubation = (species: FishSpecies): number => HOURS_PER_DAY * readingOf(species).incubationDays;

@@ -76,6 +76,7 @@ import {
   vitalReading,
   type Status,
 } from './status.js';
+import { stockedBand, toleranceStatus } from './tolerance.js';
 import { TRACK_PAST_LINE, WATER_DECIMALS, type ReadingBand } from './water.js';
 
 /** What the ledger is open on. A bloom is a population, so it carries its kind rather than an id. */
@@ -402,6 +403,14 @@ function fishLedger(
         unit: '% of appetite',
         status: 'warn',
       }),
+      ...(toleranceStatus(state.resources.temperature, stockedBand({ fish: [fish] }, (data) => data.temperatureRange)) === 'warn'
+        ? heldBack(hour.pace.supply / hour.pace.tau, {
+            key: 'temperature',
+            label: 'Held back by the temperature',
+            unit: '% of appetite',
+            status: 'warn',
+          })
+        : []),
       dietRow(fish, foodRecipe(config)),
     ],
     stores: [],

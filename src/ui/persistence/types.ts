@@ -27,7 +27,9 @@ import type { TunableConfig } from '../../simulation/config/index.js';
  *
  * v39: Every rate is quoted at 20 °C. `DecompositionConfig` and
  *      `NitrogenCycleConfig` drop `referenceTemp`, `PlantsConfig` drops
- *      `paceReferenceTemp`, and the rates each paced are its 20 °C ones.
+ *      `paceReferenceTemp`, and the rates each paced are its 20 °C ones. A
+ *      fish's temperature harm is its budget's: `LivestockConfig` drops
+ *      `temperatureStressSeverity`.
  * v38: Organic matter has a composition. `Organics` gains `carbon`, grams of
  *      it; `Resources.food` and `Fish.gut` become organics, food at the recipe
  *      it was fed at. `TunableConfig` trades `decay` for `decomposition`;

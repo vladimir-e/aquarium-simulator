@@ -540,7 +540,6 @@ const LivestockConfigSchema = z
     oxygenHalfSaturation: z.number(),
     foodNitrogenFraction: z.number(),
     foodCarbonFraction: z.number(),
-    temperatureStressSeverity: z.number(),
     phStressSeverity: z.number(),
     ghStressSeverity: z.number(),
     ammoniaStressSeverity: z.number(),

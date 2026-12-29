@@ -73,11 +73,12 @@ export const organics = (state: DebState, p: DebParams): number =>
 export const wetMass = (state: DebState, p: DebParams): number =>
   state.structure + (state.reserve + state.broodBuffer) / p.dV;
 
-/** An hour's inputs: ω in [0, 1]; healing ≥ 0, grams of reserve to spend on repair at full oxygen. */
+/** An hour's inputs: τ the pace of what it owes and supply of what it takes in; ω in [0, 1]; healing ≥ 0, grams of reserve to spend on repair at full oxygen. */
 export interface DebHour {
   fromGut: number;
   reserveYield: number;
   tau: number;
+  supply: number;
   omega: number;
   stress?: Readonly<DebStress>;
   healing?: number;
@@ -115,13 +116,13 @@ export interface DebStep {
 export function assimilationCeiling(
   state: DebState,
   p: DebParams,
-  { tau, omega, stress = NO_STRESS }: Pick<DebHour, 'tau' | 'omega' | 'stress'>
+  { supply, omega, stress = NO_STRESS }: Pick<DebHour, 'supply' | 'omega' | 'stress'>
 ): number {
   const L = structuralLength(state);
-  return p.pAm * stress.assimilation * L * L * tau * omega;
+  return p.pAm * stress.assimilation * L * L * supply * omega;
 }
 
-/** One hour of the budget: τ paces every rate; ω scales {p_Am}, v and healing. */
+/** One hour of the budget: τ paces every rate but the assimilation ceiling, which runs at the supply pace; ω scales {p_Am}, v and healing. */
 export function stepDeb(state: DebState, p: DebParams, hour: DebHour): DebStep {
   const { fromGut, reserveYield, tau, omega, stress = NO_STRESS, healing = 0 } = hour;
   const { structure: V, reserve: E, maturity: EH, broodBuffer: ER, wearLoad: q, hazard: h } = state;

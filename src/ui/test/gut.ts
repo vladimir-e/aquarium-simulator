@@ -5,7 +5,7 @@ import { ofFood } from '../../simulation/tests/organics.js';
 
 /** The food in the gut of this fish, this full, at its pace in 20 °C water; a stocked neon when none is named. */
 export function gutAt(fullness: number, fish: Pick<Fish, 'species' | 'budget'> = fishRecord()): Organics {
-  return ofFood(fullness * gutCapacity(fish, { tau: 1, omega: 1, stress: NO_STRESS }));
+  return ofFood(fullness * gutCapacity(fish, { tau: 1, supply: 1, omega: 1, stress: NO_STRESS }));
 }
 
 export const FED = gutAt(1);

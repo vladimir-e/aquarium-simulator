@@ -2,13 +2,13 @@ import { describe, it, expect } from 'vitest';
 import { createSimulation, type Clutch, type Resources } from '../state.js';
 import { DEFAULT_CONFIG } from '../config/index.js';
 import { getMassFromPpm } from '../resources/index.js';
-import { debParams, FISH_SPECIES_DATA, incubation } from '../livestock/species.js';
-import { arrheniusFactor } from '../core/kinetics.js';
+import { FISH_SPECIES_DATA, incubation, speciesSupply, type FishSpecies } from '../livestock/species.js';
 import { developmentRate, eggHarmRate, eggPredationRate, settleClutch } from './clutch.js';
 import { waterStressors } from './fish-health.js';
 import { speciesHardiness } from '../livestock/tolerance.js';
 import { waterToxins } from './toxicokinetics.js';
 
+const ROSTER = Object.keys(FISH_SPECIES_DATA) as FishSpecies[];
 const config = DEFAULT_CONFIG.livestock;
 const clean = createSimulation({ tankCapacity: 100 }).resources;
 const volume = clean.water;
@@ -49,10 +49,6 @@ describe('eggHarmRate', () => {
     expect(b - a).toBeGreaterThan(0);
     expect(c - b).toBeCloseTo(b - a, 10);
   });
-
-  it('rises out of a species temperature band', () => {
-    expect(harmIn({ ...clean, temperature: FISH_SPECIES_DATA.neon_tetra.temperatureRange[0] - 3 })).toBeGreaterThan(0);
-  });
 });
 
 describe('eggPredationRate', () => {
@@ -79,19 +75,16 @@ describe('eggPredationRate', () => {
 });
 
 describe('developmentRate', () => {
-  it('paces its species’ incubation by the Arrhenius factor alone, faster warm', () => {
-    const { TA } = debParams('corydoras');
-    expect(developmentRate('corydoras', 28) / developmentRate('corydoras', 18)).toBeCloseTo(
-      arrheniusFactor(28, TA) / arrheniusFactor(18, TA),
-      12
-    );
-    expect(developmentRate('corydoras', 26)).toBeGreaterThan(developmentRate('corydoras', 22));
+  it.each(ROSTER)('completes a %s clutch in its incubation at the supply pace', (species) => {
+    for (const t of [18, 25, 32]) {
+      expect(developmentRate(species, t) * incubation(species)).toBeCloseTo(speciesSupply(species, t), 12);
+    }
   });
 
-  it('completes in its incubation at 20 °C', () => {
-    for (const species of Object.keys(FISH_SPECIES_DATA) as (keyof typeof FISH_SPECIES_DATA)[]) {
-      expect(developmentRate(species, 20) * incubation(species)).toBeCloseTo(1, 12);
-    }
+  it('runs faster warm inside the band, and slower again past it', () => {
+    const [low, high] = FISH_SPECIES_DATA.corydoras.temperatureRange;
+    expect(developmentRate('corydoras', high)).toBeGreaterThan(developmentRate('corydoras', low));
+    expect(developmentRate('corydoras', high + 6)).toBeLessThan(developmentRate('corydoras', high));
   });
 });
 

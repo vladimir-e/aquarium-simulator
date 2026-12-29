@@ -144,8 +144,8 @@ function restingAmmoniaSupply(state: StockedTank): number {
   const food = foodRecipe(DEFAULT_CONFIG);
   const eaten = sum(
     state.fish.map((fish) => {
-      const pace = { tau: speciesTau(fish.species, temperature), omega: 1 };
-      const { owed } = stepDeb(fish.budget, fishParams(fish), { fromGut: 0, reserveYield: 0, ...pace }).fluxes;
+      const tau = speciesTau(fish.species, temperature);
+      const { owed } = stepDeb(fish.budget, fishParams(fish), { fromGut: 0, reserveYield: 0, tau, supply: 0, omega: 1 }).fluxes;
       return ration(fish, owed, food);
     })
   );

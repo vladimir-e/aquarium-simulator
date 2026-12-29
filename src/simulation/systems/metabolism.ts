@@ -12,7 +12,7 @@ import { C_TO_CO2_MASS_RATIO, C_TO_O2_MASS_RATIO, MG_PER_G, O2_PER_RESERVE_BURNE
 import { WASTE_NUTRIENTS, type MineralVector } from '../config/nutrients.js';
 import { addOrganics, portion, scaleOrganics, sumOrganics, type Organics } from '../core/organics.js';
 import { sum } from '../core/sum.js';
-import { speciesTau } from '../livestock/species.js';
+import { speciesSupply, speciesTau } from '../livestock/species.js';
 import { fishHardiness, toxinEFolds } from '../livestock/tolerance.js';
 import { stepDeb, type DebFluxes } from './deb.js';
 import { NO_STRESS, oxygenPace, totalBurned, type DebStress } from './reserve.js';
@@ -41,6 +41,7 @@ export function fishPace(
 ): Pace {
   return {
     tau: speciesTau(fish.species, water.temperature),
+    supply: speciesSupply(fish.species, water.temperature),
     omega: oxygenPace(water.oxygen, saturation, config.oxygenHalfSaturation),
     stress: loadStress(fish, config),
   };
@@ -86,7 +87,7 @@ export interface FishHour {
 /** An hour of one fish's budget on what its gut digests, `healing` the grams of repair it asks of its reserve. */
 export function liveHour(fish: Fish, pace: Pace, healing: number, config: LivestockConfig): FishHour {
   const p = fishParams(fish);
-  const digested = digest(fish.gut, pace.tau, config);
+  const digested = digest(fish.gut, pace.supply, config);
   const { state, fluxes } = stepDeb(fish.budget, p, {
     fromGut: digested.grams,
     reserveYield: reserveYield(digested, FISH_COMPOSITION, p),

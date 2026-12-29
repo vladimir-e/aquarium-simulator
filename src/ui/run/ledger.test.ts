@@ -8,6 +8,7 @@ import {
   debParams,
   fillAtDroop,
   FISH_COMPOSITION,
+  FISH_SPECIES_DATA,
   foodRecipe,
   fullDroopFactor,
   getPresetById,
@@ -200,6 +201,19 @@ describe('readLedger', () => {
       status: 'warn',
     });
     expect(line(fishLedger(tank([makeFish({ id: 'fish_a_1' })])), 'load')).toBeUndefined();
+  });
+
+  it('reads what the temperature holds back, only outside the species’ band', () => {
+    const at = (temperature: number): SimulationState => {
+      const state = tank([makeFish({ id: 'fish_a_1' })]);
+      return { ...state, resources: { ...state.resources, temperature } };
+    };
+    const { species } = at(25).fish[0];
+    const [low, high] = FISH_SPECIES_DATA[species].temperatureRange;
+    for (const outside of [low - 3, high + 3]) {
+      expect(line(fishLedger(at(outside)), 'temperature')).toMatchObject({ label: 'Held back by the temperature', status: 'warn' });
+    }
+    expect(line(fishLedger(at((low + high) / 2)), 'temperature')).toBeUndefined();
   });
 
   it('reads how much of the most a meal can build the food builds, and the element a lean food runs out of', () => {

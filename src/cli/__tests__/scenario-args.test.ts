@@ -161,6 +161,16 @@ describe('the gravel vac', () => {
   });
 });
 
+describe('the room and its heater', () => {
+  const nano = findSetup('nano');
+
+  it('sets the room and the heater’s target, or takes the heater out', () => {
+    expect(tweaked(nano, '--room=60', '--heater=90')).toMatchObject({ roomF: 60, heaterF: 90 });
+    expect(tweaked(nano, '--heater=off').heaterF).toBeNull();
+    expect(() => parseTweak('heater', undefined)).toThrow(/heater/);
+  });
+});
+
 describe('the rescape', () => {
   const nano = findSetup('nano');
 

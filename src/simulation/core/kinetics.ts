@@ -42,13 +42,11 @@ function activeShare(temperature: number, p: ThermalParams): number {
 
 /**
  * Sharpe–Schoolfield in DEB's form, the pace of what an organism takes in: the
- * Arrhenius rise times the share of its enzymes still active, 1 at the
- * reference temperature.
+ * Arrhenius rise times the share of its enzymes still active, so it all but
+ * keeps up with upkeep inside its band and never outruns it.
  */
 export function thermalPerformance(temperature: number, p: ThermalParams): number {
-  return (
-    (arrheniusFactor(temperature, p.arrheniusTemp) * activeShare(temperature, p)) / activeShare(REFERENCE_TEMPERATURE, p)
-  );
+  return arrheniusFactor(temperature, p.arrheniusTemp) * activeShare(temperature, p);
 }
 
 /** Share of its supply an organism has lost at either edge of its band, where the deficit begins. */
@@ -58,14 +56,18 @@ export const BAND_EDGE_LOSS = 0.1;
 const LOW_ARRHENIUS = 50_000;
 const HIGH_ARRHENIUS = 100_000;
 
-/** The curve of an organism that lives in `[low, high]` °C: T_L and T_H stand outside its band, where each edge has cost it `BAND_EDGE_LOSS`. */
+/** The curve of an organism that lives in `[low, high]` °C: T_L and T_H stand outside its band, where cold and heat together have cost it `BAND_EDGE_LOSS` at each edge. */
 export function bandThermal(arrheniusTemp: number, [low, high]: readonly [number, number]): ThermalParams {
-  const lossOdds = Math.log(BAND_EDGE_LOSS / (1 - BAND_EDGE_LOSS));
-  const halfway = (edge: number, steepness: number): number => 1 / (1 / (edge + KELVIN) + lossOdds / steepness) - KELVIN;
+  const lossOdds = BAND_EDGE_LOSS / (1 - BAND_EDGE_LOSS);
+  const coldAtHigh = rise(low, LOW_ARRHENIUS, high);
+  const heatAtLow = rise(low, HIGH_ARRHENIUS, high);
+  const both = 1 - coldAtHigh * heatAtLow;
+  const halfway = (edge: number, steepness: number, odds: number): number =>
+    1 / (1 / (edge + KELVIN) + Math.log(odds) / steepness) - KELVIN;
   return {
     arrheniusTemp,
-    lowTemp: halfway(low, -LOW_ARRHENIUS),
-    highTemp: halfway(high, HIGH_ARRHENIUS),
+    lowTemp: halfway(low, -LOW_ARRHENIUS, (lossOdds * (1 - heatAtLow)) / both),
+    highTemp: halfway(high, HIGH_ARRHENIUS, (lossOdds * (1 - coldAtHigh)) / both),
     lowArrheniusTemp: LOW_ARRHENIUS,
     highArrheniusTemp: HIGH_ARRHENIUS,
   };

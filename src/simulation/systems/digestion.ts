@@ -1,6 +1,6 @@
 /**
  * The gut — a fish's one hunger stock. Food fills it, it digests first order
- * at its species' pace, and what it digests is offered to the energy budget,
+ * at its species' supply pace, and what it digests is offered to the energy budget,
  * which takes up to its assimilation ceiling and hands the rest back.
  *
  * Appetite is that ceiling in food: {p_Am}·L² over κ_X, a surface, so a fry
@@ -16,8 +16,8 @@ import { sum } from '../core/sum.js';
 import { assimilationCeiling, type DebHour, type DebParams } from './deb.js';
 import { FISH_COMPOSITION, fishParams } from './fish-body.js';
 
-/** The pace a fish's budget runs at this hour: τ, ω and its load's stress on it. */
-export type Pace = Required<Pick<DebHour, 'tau' | 'omega' | 'stress'>>;
+/** The pace a fish's budget runs at this hour: τ, its supply's, ω and its load's stress on it. */
+export type Pace = Required<Pick<DebHour, 'tau' | 'supply' | 'omega' | 'stress'>>;
 
 type Body = Pick<Fish, 'species' | 'budget'>;
 
@@ -85,13 +85,13 @@ export function swallow(
   );
 }
 
-/** Share of a full gut under which it digests less in an hour than its budget can take up, at pace τ. */
-export function fullPaceLine(tau: number, config: LivestockConfig): number {
-  const draw = hourlyDraw(config.digestionRate * tau);
+/** Share of a full gut under which it digests less in an hour than its budget can take up. */
+export function fullPaceLine(supply: number, config: LivestockConfig): number {
+  const draw = hourlyDraw(config.digestionRate * supply);
   return draw > 0 ? Math.min(1, 1 / (HOURS_PER_DAY * draw)) : 1;
 }
 
-/** What a gut digests over the hour at pace τ. */
-export function digest(gut: Organics, tau: number, config: LivestockConfig): Organics {
-  return scaleOrganics(gut, hourlyDraw(config.digestionRate * tau));
+/** What a gut digests over the hour at its supply pace. */
+export function digest(gut: Organics, supply: number, config: LivestockConfig): Organics {
+  return scaleOrganics(gut, hourlyDraw(config.digestionRate * supply));
 }

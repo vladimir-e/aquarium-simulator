@@ -80,7 +80,7 @@ export function processLivestock(state: SimulationState, config: TunableConfig):
     loadFish(f, levels, speciesTau(f.species, state.resources.temperature), livestock.loadRate)
   );
   const paces = tankPaces({ ...state, fish }, config);
-  const healing = fish.map((f, i) => repairAsked(f.budget, fishParams(f), f.health, paces[i].tau, livestock));
+  const healing = fish.map((f, i) => repairAsked(f.budget, fishParams(f), f.health, paces[i].supply, livestock));
   const metabolism = processMetabolism(fish, paces, healing, state.resources, livestock);
 
   const carried = new Map<string, number>();
