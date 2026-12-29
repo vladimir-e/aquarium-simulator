@@ -5,7 +5,7 @@
 import { produce } from 'immer';
 import type { SimulationState } from './state.js';
 import { applyEffects, type Effect, type EffectTier } from './core/effects.js';
-import { coreSystems, tierOxygen } from './systems/index.js';
+import { coreSystems, tierOxygen, exchangeGases, GAS_EXCHANGE_TIER, type GasLevels } from './systems/index.js';
 import { processEquipment, writePassiveResources } from './equipment/index.js';
 import { processFlora } from './flora/index.js';
 import { processLivestock } from './livestock/index.js';
@@ -14,15 +14,21 @@ import { checkAlerts } from './alerts/index.js';
 import { type TunableConfig, DEFAULT_CONFIG } from './config/index.js';
 
 /**
- * Collects effects from core systems for a given tier.
+ * Collects effects from core systems for a given tier, on the one oxygen
+ * level their draws leave. The air closes its tier: gas exchange runs on what
+ * the tier's systems move and on what the stages since the hour `began` did.
  */
 function collectSystemEffects(
   state: SimulationState,
   tier: EffectTier,
-  config: TunableConfig
+  config: TunableConfig,
+  began: GasLevels
 ): Effect[] {
-  const oxygen = tierOxygen(state, tier, config);
-  return coreSystems.filter((system) => system.tier === tier).flatMap((system) => system.update(state, config, oxygen));
+  const oxygen = tierOxygen(state, tier, config, began);
+  const effects = coreSystems
+    .filter((system) => system.tier === tier)
+    .flatMap((system) => system.update(state, config, oxygen));
+  return tier === GAS_EXCHANGE_TIER ? [...effects, ...exchangeGases(state, config, began, effects)] : effects;
 }
 
 /**
@@ -46,7 +52,7 @@ export function settleEnvironment(
     draft.resources.lightByHour[draft.tick % 24] = draft.resources.light;
   });
 
-  settled = applyEffects(settled, collectSystemEffects(settled, 'immediate', config), config);
+  settled = applyEffects(settled, collectSystemEffects(settled, 'immediate', config, state.resources), config);
 
   const equipmentResult = processEquipment(settled, config);
   return applyEffects(equipmentResult.state, equipmentResult.effects, config);
@@ -82,11 +88,11 @@ export function tick(
   newState = applyEffects(bodiesResult.state, bodiesResult.effects, config);
 
   // Then other active systems
-  const activeEffects = collectSystemEffects(newState, 'active', config);
+  const activeEffects = collectSystemEffects(newState, 'active', config, state.resources);
   newState = applyEffects(newState, activeEffects, config);
 
   // Tier 3: PASSIVE - Natural processes
-  const passiveEffects = collectSystemEffects(newState, 'passive', config);
+  const passiveEffects = collectSystemEffects(newState, 'passive', config, state.resources);
   newState = applyEffects(newState, passiveEffects, config);
 
   // Check alerts after all effects applied

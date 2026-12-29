@@ -18,8 +18,7 @@ import { createLog, liters, logText, measured, type LogText } from '../core/logg
 import { blendTemperature, blendConcentration } from '../core/blending.js';
 import { scaleOrganics } from '../core/organics.js';
 import { getGhMass, getKhMass } from '../resources/helpers.js';
-import { calculateO2Saturation } from '../systems/gas-exchange.js';
-import { gasExchangeDefaults } from '../config/gas-exchange.js';
+import { calculateCo2Equilibrium, calculateO2Saturation } from '../systems/gas-exchange.js';
 import type { ActionResult, WaterChangeAction } from './types.js';
 
 /**
@@ -101,9 +100,9 @@ export function waterChange(
     );
 
     // 3. Dissolved gas blending (O2 and CO2)
-    // Tap water comes saturated with O2 (at tap temp) and at atmospheric CO2
+    // Tap water comes saturated with O2 (at tap temp) and level with the room's CO2
     const tapO2Saturation = calculateO2Saturation(tapTemp);
-    const tapCo2 = gasExchangeDefaults.atmosphericCo2;
+    const tapCo2 = calculateCo2Equilibrium(tapTemp);
 
     // Blend O2: remaining tank water + fresh tap water at saturation
     draft.resources.oxygen = blendConcentration(

@@ -25,3 +25,11 @@ export function calculateTankGlassSurface(capacity: number): number {
 
   return Math.round(2 * (length * height) + 2 * (width * height) + length * width);
 }
+
+/**
+ * Depth in cm of the water standing in the box a capacity implies: the floor
+ * is the box's, so the depth falls with the water.
+ */
+export function calculateWaterDepth(capacity: number, water: number): number {
+  return capacity > 0 ? (calculateTankHeight(capacity) * water) / capacity : 0;
+}

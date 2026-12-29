@@ -30,7 +30,7 @@ function whale(mass: number): Fish {
 }
 
 function tank(capacity = 200): SimulationState {
-  return createSimulation({ tankCapacity: capacity });
+  return createSimulation({ tankCapacity: capacity, tapKh: 2 });
 }
 
 function planted(count: number, species: PlantSpecies, state = tank(19)): SimulationState {

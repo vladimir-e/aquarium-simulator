@@ -6,6 +6,7 @@ import {
   FILTER_TYPES,
   FISH_SPECIES_DATA,
   getAirPumpFlow,
+  getAirPumpOutput,
   isAirPumpUndersized,
   tick,
   type SimulationState,
@@ -17,7 +18,7 @@ import { calculateParAtDepth } from '../../simulation/equipment/light.js';
 import { formatCo2Rate } from '../../simulation/equipment/co2-generator.js';
 import { calculateTankHeight } from '../../simulation/core/geometry.js';
 import { getPresetById } from '../../simulation/presets.js';
-import type { UnitSystem } from '../utils/units.js';
+import { formatFlowRate, type UnitSystem } from '../utils/units.js';
 import type { EquipmentId } from './devices';
 import {
   deviceHint,
@@ -497,13 +498,13 @@ describe('air pump readings', () => {
   it('reads the engine’s air output and the flow it adds, in the reader’s units', () => {
     expect(value(read('airPump', enabled('airPump')), 'Air output')).toEqual({
       label: 'Air output',
-      value: '60 L/h',
-      note: '+6 L/h of flow',
+      value: formatFlowRate(getAirPumpOutput(base.tank.capacity), 'metric'),
+      note: `+${formatFlowRate(getAirPumpFlow(base.tank.capacity), 'metric')} of flow`,
     });
     expect(value(read('airPump', enabled('airPump'), 'imperial'), 'Air output')).toEqual({
       label: 'Air output',
-      value: '16 GPH',
-      note: '+2 GPH of flow',
+      value: formatFlowRate(getAirPumpOutput(base.tank.capacity), 'imperial'),
+      note: `+${formatFlowRate(getAirPumpFlow(base.tank.capacity), 'imperial')} of flow`,
     });
   });
 
@@ -511,7 +512,7 @@ describe('air pump readings', () => {
     expect(value(read('airPump'), 'Air output')).toEqual({
       label: 'Air output',
       value: 'none',
-      note: 'would move 60 L/h',
+      note: `would move ${formatFlowRate(getAirPumpOutput(base.tank.capacity), 'metric')}`,
     });
   });
 
@@ -545,7 +546,7 @@ describe('air pump readings', () => {
     const cube = getPresetById('betta')!;
     const evaporate = (tank: SimulationState): SimulationState => {
       const { state } = applyAction(tank, { type: 'addFish', species: 'betta' });
-      return { ...state, resources: { ...state.resources, water: 17 } };
+      return { ...state, resources: { ...state.resources, water: 16.2 } };
     };
 
     const pumped = evaporate(createSimulation({ ...cube.config, airPump: { enabled: true } }));
@@ -556,7 +557,7 @@ describe('air pump readings', () => {
     expect(hint('filter', pumped)).toBeNull();
 
     const sponge = evaporate(createSimulation(cube.config));
-    expect(pumped.resources.flow - sponge.resources.flow).toBe(getAirPumpFlow(20));
+    expect(pumped.resources.flow - sponge.resources.flow).toBeCloseTo(getAirPumpFlow(20), 9);
     expect(hint('filter', sponge)).toBeNull();
     expect(hint('airPump', sponge)?.tone).toBe('muted');
   });

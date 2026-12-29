@@ -25,6 +25,11 @@ import type { TunableConfig } from '../../simulation/config/index.js';
  * Increment this when the structure changes in a breaking way.
  * On version mismatch, stored data is discarded.
  *
+ * v39: Gas exchange is two-film transfer. `Resources.aeration` becomes the air
+ *      bubbled through the water in L/h. `GasExchangeConfig` trades
+ *      `atmosphericCo2` for `roomCo2`, and the exchange-rate, flow-factor and
+ *      aeration multipliers for `stillPistonVelocity`, `returnVelocity`,
+ *      `surfaceEnergyShare`, `bubbleTransferPerMetre` and `airSideVelocity`.
  * v38: Organic matter has a composition. `Organics` gains `carbon`, grams of
  *      it; `Resources.food` and `Fish.gut` become organics, food at the recipe
  *      it was fed at. `TunableConfig` trades `decay` for `decomposition`;
@@ -299,7 +304,7 @@ import type { TunableConfig } from '../../simulation/config/index.js';
  *     nutrient sufficiency) but its persisted shape is identical, so
  *     the bump is purely the new Fish field.
  */
-export const PERSISTENCE_VERSION = 38;
+export const PERSISTENCE_VERSION = 39;
 
 /**
  * Storage key for the unified persisted state.

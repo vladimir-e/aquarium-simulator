@@ -115,7 +115,7 @@ export function readHourAhead(state: SimulationState, config: TunableConfig): Ho
     planted.plants.filter((plant) => !standing.has(plant.id)).map((plant) => plant.parentId)
   );
   const passive = applyEffects(bodies.state, bodies.effects, config);
-  const oxygen = tierOxygen(passive, 'passive', config);
+  const oxygen = tierOxygen(passive, 'passive', config, state.resources);
   const food = foodRecipe(config);
   const daily = TICKS_PER_DAY * sum(livestock.hours.map((hour) => ration(hour.fish, hour.fluxes.owed, food)));
 

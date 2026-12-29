@@ -38,7 +38,7 @@ function makeResources(overrides: ResourceOverrides = {}): Resources {
     flow: 100,
     light: 40,
     lightByHour: litDay(40, 8),
-    aeration: true,
+    aeration: 100,
     food: NO_ORGANICS,
     waste: NO_ORGANICS,
     ammonia: 0,
