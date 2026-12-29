@@ -6,16 +6,16 @@ import {
   cycledBedNutrients,
   cycledColony,
   cycledHardness,
-  cycledKhReserve,
   cycledReserve,
   cycledWaterNutrients,
   type PresetSeed,
 } from './seed.js';
 import {
+  calculateSoilExchange,
+  freshSubstrate,
   getSubstrateKhReserve,
   getSubstrateNutrients,
   getSubstrateOrganicReserve,
-  type SubstrateType,
 } from './equipment/substrate.js';
 import { NUTRIENTS, ZERO_NUTRIENTS } from './config/nutrients.js';
 import { addOrganics, atRecipe, scaleOrganics } from './core/organics.js';
@@ -25,7 +25,7 @@ import { HARDSCAPE_TANNINS } from './equipment/hardscape.js';
 import { DEFAULT_PLANT_SIZE, MIN_PLANTABLE_SIZE } from './plants/create-plant.js';
 import { plantParams } from './flora/params.js';
 import { stocked as stockedFlora } from './systems/flora-budget.js';
-import { getDgh, getDkh, getKhMass } from './resources/helpers.js';
+import { getGhMass, getKhMass } from './resources/helpers.js';
 import { CACO3_PER_EQUIVALENT, MW_NO3 } from './core/chemistry.js';
 
 const TANK: SimulationConfig = { tankCapacity: 40, substrate: { type: 'aqua_soil' } };
@@ -256,44 +256,36 @@ describe('createSimulation seeding', () => {
       }
     });
 
-    it('keeps GH as far below the tap as the soil took KH, and KH lower by the nitrate its organics left', () => {
-      const seeded = createSimulation({ ...TANK, tapKh: 5, tapGh: 8 }, { bacteria: 'cycled' });
-      const { resources, environment } = seeded;
-      const { tankCapacity } = TANK;
-      const ghShort = environment.tapGh - getDgh(resources.gh, resources.water);
-      const khShort = environment.tapKh - getDkh(resources.kh, resources.water);
-      const rotted = (type: SubstrateType): number =>
-        getSubstrateOrganicReserve(type, tankCapacity).grams - cycledReserve(type, tankCapacity).grams;
-      const gravelSpent = 5 - getDkh(cycledHardness('gravel', 5, 8, tankCapacity).kh, tankCapacity);
-
-      expect(resources.gh).toBe(cycledHardness('aqua_soil', 5, 8, tankCapacity).gh);
-      expect(ghShort).toBeGreaterThan(0);
-      expect(khShort - ghShort).toBeCloseTo((gravelSpent * rotted('aqua_soil')) / rotted('gravel'), 10);
+    it('keeps GH as far below the tap as the bed took hardness from its changes', () => {
+      const { gh, khReserve } = cycledHardness('aqua_soil', 5, 8, 100);
+      expect(gh).toBeLessThan(getGhMass(8, 100));
+      expect(khReserve).toBeLessThan(getSubstrateKhReserve('aqua_soil', 100));
+      expect(getGhMass(8, 100) - gh).toBeLessThan(getSubstrateKhReserve('aqua_soil', 100) - khReserve);
     });
 
-    it('takes no more KH than the tap has GH to give up alongside it', () => {
-      const short = (tapKh: number, tapGh: number): { kh: number; gh: number } => {
-        const { kh, gh } = cycledHardness('aqua_soil', tapKh, tapGh, 100);
-        return { kh: tapKh - getDkh(kh, 100), gh: tapGh - getDgh(gh, 100) };
-      };
-      const capped = short(10, 2);
-      const ample = short(5, 8);
-
-      expect(capped.gh).toBeCloseTo(2, 10);
-      expect(capped.kh - capped.gh).toBeCloseTo(ample.kh - ample.gh, 10);
+    it('settles soft water above zero GH', () => {
+      const soft = cycledHardness('aqua_soil', 10, 2, 100);
+      expect(soft.gh).toBeGreaterThan(0);
+      expect(soft.kh).toBeGreaterThan(getKhMass(5, 100));
     });
 
-    it('spends no KH the tap never brought', () => {
-      expect(cycledHardness('aqua_soil', 0, 8, 100).kh).toBe(0);
+    it('hands the bed over at rest with its water, a day’s exchange barely moving either', () => {
+      const { kh, gh, khReserve } = cycledHardness('aqua_soil', 5, 8, 100);
+      const bed = { ...freshSubstrate('aqua_soil', 100), khReserve };
+      expect(Math.abs(calculateSoilExchange({ kh, gh, water: 100 }, bed, 100)) * 24).toBeLessThan(kh / 4);
+    });
+
+    it('owes acid for the nitrate a tap without KH could not pay for', () => {
+      expect(cycledHardness('gravel', 0, 8, 100).kh).toBeLessThan(0);
     });
 
     it('hands a soil bed part of its buffer, spent but not exhausted', () => {
-      const seeded = createSimulation(TANK, { bacteria: 'cycled' });
-      const fresh = getSubstrateKhReserve('aqua_soil', TANK.tankCapacity);
+      const { equipment, environment } = createSimulation(TANK, { bacteria: 'cycled' });
+      const { khReserve } = equipment.substrate;
 
-      expect(seeded.equipment.substrate.khReserve).toBe(cycledKhReserve('aqua_soil', TANK.tankCapacity));
-      expect(seeded.equipment.substrate.khReserve).toBeGreaterThan(0);
-      expect(seeded.equipment.substrate.khReserve).toBeLessThan(fresh);
+      expect(khReserve).toBe(cycledHardness('aqua_soil', environment.tapKh, environment.tapGh, TANK.tankCapacity).khReserve);
+      expect(khReserve).toBeGreaterThan(0);
+      expect(khReserve).toBeLessThan(getSubstrateKhReserve('aqua_soil', TANK.tankCapacity));
     });
 
     it('hands hardscape over as bought', () => {

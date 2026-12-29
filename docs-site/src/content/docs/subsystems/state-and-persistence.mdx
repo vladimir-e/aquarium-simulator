@@ -92,8 +92,8 @@ its own — that belongs to whoever is holding more than one.
 A seed writes stocks onto a freshly built tank and stops. It declares no
 behaviour; the tick never reads it. The state keeps its stock half — `bacteria`,
 `substrate`, `resources` — as `seed`, so a tank still at hour zero can be filled
-again the way it first was: a retuned tap re-resolves KH and GH through it
-(`startingHardness`), and a reset puts the water, bed and scape back on it.
+again the way it first was: a retuned tap re-resolves KH, GH and the
+bed's KH reserve through it (`fillFromTap`), and a reset puts the water, bed and scape back on it.
 
 | Seedable | Accepts |
 |---|---|
@@ -166,8 +166,7 @@ browser storage.
 | `CYCLED_NOB_COVERAGE` | NOB coverage, off the same measurement (0.7–0.9 %) and rounded the same way | `0.01` |
 | `CYCLED_RESERVE_FRACTION` | Share of a fresh bed's organics still in it on day 30 at 25 °C — one curve every bed type follows | `0.1` |
 | `CYCLED_BED_NUTRIENT_FRACTION` | Share of a fresh bed's nutrient store left on day 30 — a plantless month of the leak, rounded down | `0.85` |
-| `CYCLED_SOIL_KH_RESERVE_FRACTION` | Share of a fresh soil bed's KH reserve left on day 30 under weekly 25 % changes | `0.8` |
-| `CYCLED_SOIL_KH_RETAINED` | Share of the tap's KH an aqua soil bed leaves a tank a month in, under weekly 25 % changes; inert beds take none | `0.15` |
+| `CYCLED_HOURS` · `CYCLED_CHANGE_SHARE` | The month a cycled tank ran its soil's exchange for, and the share of its water changed each week of it | `720` h · `0.25` |
 | `CYCLED_WATER_RETAINED` | Share of what the bed's mulm rotted and its store leaked still in the water, rounded to the low side because the handed-over tank has just been changed | `0.25` |
 | `HARDINESS_OFFSET_SPAN` | Per-individual hardiness spread, as a fraction of the species baseline | `0.15` |
 | Tank capacity bounds | What the save schema will accept as a tank | `1`–`10000` L |

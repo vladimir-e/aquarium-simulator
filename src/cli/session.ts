@@ -22,6 +22,9 @@ import type { HistorySnapshot } from './history.js';
  *    `NitrogenCycleConfig.aobAmmoniaHalfSaturation` is ppm of it rather than of
  *    total ammonia, and `Resources.kh` is signed. A v24 session parses and its
  *    colony all but stops, half-fed only at 0.6 ppm free NH₃.
+ *    `WaterChemistryConfig` trades `aquaSoilKhUptake` for
+ *    `aquaSoilExchangeRate` and `aquaSoilHalfLoadHardness`, and gains
+ *    `tanninPka`: a soil or driftwood tank's KH is `NaN` without them.
  * v24 quoted every rate at 20 °C. `DecompositionConfig` and
  *    `NitrogenCycleConfig` drop `referenceTemp` and `q10`, `PlantsConfig` drops
  *    `paceReferenceTemp`. Temperature harms a fish and a flora through its

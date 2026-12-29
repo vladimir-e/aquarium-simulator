@@ -27,10 +27,12 @@ import {
   type Resources,
   type SimulationState,
 } from '../../simulation/index.js';
-import { calculateSubstrateKhUptake } from '../../simulation/equipment/substrate.js';
-import { WATER_LEVEL_THRESHOLD } from '../../simulation/equipment/ato.js';
+import { calculateSoilExchange } from '../../simulation/equipment/substrate.js';
+import { scapeHour } from '../../simulation/equipment/hardscape.js';
+import { atoRefill } from '../../simulation/equipment/ato.js';
 import type { NitrogenCycleConfig, TunableConfig } from '../../simulation/config/index.js';
 import { getPpm } from '../../simulation/resources/index.js';
+import { getGhMass, getKhMass } from '../../simulation/resources/helpers.js';
 import { monodFactor } from '../../simulation/core/kinetics.js';
 import { getPh } from '../../simulation/core/carbonate.js';
 import { alkalinityMoved, MW_NH3, NH3_TO_NO2_MASS_RATIO, PROTONS_PER_N } from '../../simulation/core/chemistry.js';
@@ -294,31 +296,14 @@ function ammoniaFeeders(state: SimulationState): CycleProjection['feeders'] {
 }
 
 /**
- * The tank's volume an hour on: evaporation runs every tick, and an enabled
- * ATO refills the moment the level drops past its threshold.
- */
-function nextVolume(water: number, state: SimulationState, config: TunableConfig): number {
-  const level =
-    water -
-    calculateEvaporation(
-      water,
-      state.resources.temperature,
-      state.environment.roomTemperature,
-      state.equipment.lid.type,
-      config.evaporation
-    );
-  const { capacity } = state.tank;
-  return state.equipment.ato.enabled && level < capacity * WATER_LEVEL_THRESHOLD ? capacity : level;
-}
-
-/**
  * Run the engine's own nitrogen chain forward to find the nitrite peak.
  *
  * Waste inflow, rotting food, biofilm surface, temperature and the dissolved
  * gases are held at today's values, so this answers "if nothing else changes"
  * — feeding more, adding fish or a water change all move it. Evaporation and
- * the pools' rot and settling, and the KH the chain spends and the bed takes up,
- * are not choices: they run every tick whatever the keeper does, so the projection carries them.
+ * its refill, the pools' rot and settling, and the KH the chain spends and the
+ * bed and the scape move are not choices: they run every tick whatever the
+ * keeper does, so the projection carries them.
  *
  * The chain runs alone. Plants and the blooms move the peak either way — growth
  * draws ammonia, shedding and die-back rot back into it — and which way turns
@@ -343,7 +328,10 @@ export function projectNitritePeak(
   const gills = ahead.gillAmmonia;
   const food = ahead.rot.food;
 
-  let bed = state.equipment.substrate;
+  const { environment, equipment } = state;
+  const { capacity } = state.tank;
+  let bed = equipment.substrate;
+  let scape = equipment.hardscape.items;
   let reserve = bed.organicReserve;
   let water = r.water;
   let waste = r.waste;
@@ -358,7 +346,22 @@ export function projectNitritePeak(
 
   for (let hour = 1; hour <= horizon; hour++) {
     const seeding = calculateSeeding(water, nc);
-    water = nextVolume(water, state, config);
+    water -= calculateEvaporation(
+      water,
+      r.temperature,
+      environment.roomTemperature,
+      equipment.lid.type,
+      config.evaporation
+    );
+    const taken = calculateSoilExchange({ kh, gh, water }, bed, capacity, config.waterChemistry);
+    const { dissolved, acid, leached } = scapeHour({ co2: r.co2, kh, gh, water }, scape, config.waterChemistry);
+    const refill = atoRefill(equipment.ato, water, capacity);
+    bed = { ...bed, khReserve: bed.khReserve - taken };
+    if (leached > 0) scape = scape.map((item) => ({ ...item, tannins: item.tannins * (1 - leached) }));
+    water += refill;
+    kh += dissolved - taken - acid + getKhMass(environment.tapKh, refill);
+    gh += dissolved - taken + getGhMass(environment.tapGh, refill);
+
     const tank = { ...state, resources: { ...r, water } };
     const shares = (pool: OrganicResourceKey): PoolShares =>
       poolShares(pool, { temperature: r.temperature, oxygen }, tank, config.decomposition);
@@ -371,10 +374,7 @@ export function projectNitritePeak(
 
     const seen = ammonia + gills;
     const rotted = ammoniaIn(addOrganics(food.rotted, wasteHour.rotted, mulmHour.rotted));
-    const uptake = Math.min(calculateSubstrateKhUptake(kh, bed, state.tank.capacity, config.waterChemistry), gh);
-    bed = { ...bed, khReserve: bed.khReserve - uptake };
-    gh -= uptake;
-    kh += alkalinityMoved(gills / MW_NH3, PROTONS_PER_N.mint) - uptake;
+    kh += alkalinityMoved(gills / MW_NH3, PROTONS_PER_N.mint);
     const ph = getPh({ co2: r.co2, kh, water });
     const oxidised = calculateAmmoniaToNitrite(seen, water, aob, r.temperature, oxygen, ph, nc);
     ammonia = seen + rotted - oxidised.ammoniaConsumed;

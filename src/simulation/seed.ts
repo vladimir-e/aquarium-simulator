@@ -7,6 +7,8 @@ import type { Resources, SimulationState } from './state.js';
 import type { FishSex, FishSpecies } from './livestock/species.js';
 import type { PlantSpecies } from './plants/species.js';
 import {
+  calculateSoilExchange,
+  freshSubstrate,
   getSubstrateKhReserve,
   getSubstrateNutrients,
   getSubstrateOrganicReserve,
@@ -191,17 +193,6 @@ export function cycledBedNutrients(type: SubstrateType, capacity: number): Nutri
 }
 
 /**
- * Share of a fresh aqua soil bed's KH reserve left on day 30 under weekly 25 %
- * changes — read off a fresh high-tech soil tank on that keeper, rounded.
- */
-const CYCLED_SOIL_KH_RESERVE_FRACTION = 0.8;
-
-/** mg of CaCO3 a bed of this type and capacity can still take up once cycled. */
-export function cycledKhReserve(type: SubstrateType, capacity: number): number {
-  return getSubstrateKhReserve(type, capacity) * CYCLED_SOIL_KH_RESERVE_FRACTION;
-}
-
-/**
  * Share of what a cycled bed released that is still in the water. Nothing in
  * a plantless, fishless tank consumes nitrate, phosphate, potassium or iron,
  * so a month of release left alone puts 17.5 ppm of nitrate in the water over
@@ -232,33 +223,41 @@ export function cycledWaterNutrients(type: SubstrateType, capacity: number): Nut
   return mapNutrients((n) => rot[n] + (fresh[n] - kept[n]) * CYCLED_WATER_RETAINED);
 }
 
-/**
- * Share of the tap's KH an aqua soil tank still holds after a month of weekly
- * 25 % changes: the bed strips each change back down before the next, and the
- * week averages out near 0.15 of the tap. Inert beds take none.
- */
-const CYCLED_SOIL_KH_RETAINED = 0.15;
+const CYCLED_HOURS = 30 * 24;
+const CYCLED_CHANGE_HOURS = 7 * 24;
+const CYCLED_CHANGE_SHARE = 0.25;
 
 /**
- * mg of CaCO3 of KH and GH a cycled tank of this bed, tap and capacity carries.
- * The bed takes both out in equal measure and stops when either runs dry, so
- * soft tap water caps what it takes at the tap's GH. KH alone also pays for
- * the nitrate the rotted organics left, minted and nitrified.
+ * mg of CaCO3 of KH and GH a cycled tank of this bed, tap and capacity
+ * carries, and what its bed can still take up: a month of the soil's own
+ * exchange on tap water under weekly changes, the nitrate its rotted organics
+ * left spending KH as it is made. KH goes below zero where the tap brought too
+ * little to pay for that nitrate.
  */
 export function cycledHardness(
   type: SubstrateType,
   tapKh: number,
   tapGh: number,
   capacity: number
-): { kh: number; gh: number } {
-  const taken =
-    type === 'aqua_soil' ? Math.min(tapKh * (1 - CYCLED_SOIL_KH_RETAINED), tapGh) : 0;
+): { kh: number; gh: number; khReserve: number } {
+  const tap = { kh: getKhMass(tapKh, capacity), gh: getGhMass(tapGh, capacity) };
   const rotNitrogen = cycledRot(type, capacity).nitrate / MW_NO3;
   const nitrified = alkalinityMoved(rotNitrogen, PROTONS_PER_N.mint + PROTONS_PER_N.nitrify);
-  return {
-    kh: Math.max(0, getKhMass(tapKh - taken, capacity) + nitrified),
-    gh: getGhMass(tapGh - taken, capacity),
-  };
+  const bed = freshSubstrate(type, capacity);
+  let { kh, gh } = tap;
+
+  for (let hour = 1; hour <= CYCLED_HOURS; hour++) {
+    const spent = nitrified * (hour / CYCLED_HOURS);
+    const taken = calculateSoilExchange({ kh: kh + spent, gh, water: capacity }, bed, capacity);
+    bed.khReserve -= taken;
+    kh -= taken;
+    gh -= taken;
+    if (hour % CYCLED_CHANGE_HOURS === 0) {
+      kh += CYCLED_CHANGE_SHARE * (tap.kh - kh);
+      gh += CYCLED_CHANGE_SHARE * (tap.gh - gh);
+    }
+  }
+  return { kh: kh + nitrified, gh, khReserve: bed.khReserve };
 }
 
 function writeStocks<T, K extends keyof T>(
@@ -273,21 +272,24 @@ function writeStocks<T, K extends keyof T>(
   }
 }
 
-/** The hardness an hour-zero tank carries, filled from its tap and seeded as the state records. */
-export function startingHardness(state: SimulationState): { kh: number; gh: number } {
+/** Fills an hour-zero tank from its tap: the water's hardness and what the bed has left to take, as its seed records. */
+export function fillFromTap(state: SimulationState): void {
   const { capacity } = state.tank;
-  const { type } = state.equipment.substrate;
+  const { substrate } = state.equipment;
   const { tapKh, tapGh } = state.environment;
   const { seed } = state;
-  const filled =
+  const { khReserve, ...hardness } =
     seed?.bacteria === 'cycled'
-      ? cycledHardness(type, tapKh, tapGh, capacity)
-      : { kh: getKhMass(tapKh, capacity), gh: getGhMass(tapGh, capacity) };
+      ? cycledHardness(substrate.type, tapKh, tapGh, capacity)
+      : {
+          kh: getKhMass(tapKh, capacity),
+          gh: getGhMass(tapGh, capacity),
+          khReserve: getSubstrateKhReserve(substrate.type, capacity),
+        };
 
-  return {
-    kh: seed?.resources?.kh ?? filled.kh,
-    gh: seed?.resources?.gh ?? filled.gh,
-  };
+  substrate.khReserve = seed?.substrate?.khReserve ?? khReserve;
+  state.resources.kh = seed?.resources?.kh ?? hardness.kh;
+  state.resources.gh = seed?.resources?.gh ?? hardness.gh;
 }
 
 function seedTank(state: SimulationState, seed: TankSeed): void {
@@ -298,7 +300,6 @@ function seedTank(state: SimulationState, seed: TankSeed): void {
   if (seed.bacteria === 'cycled') {
     writeStocks(state.equipment.substrate, SEEDABLE_SUBSTRATE, {
       organicReserve: cycledReserve(type, capacity),
-      khReserve: cycledKhReserve(type, capacity),
       nutrients: cycledBedNutrients(type, capacity),
     });
     Object.assign(state.resources, cycledWaterNutrients(type, capacity));
@@ -306,7 +307,7 @@ function seedTank(state: SimulationState, seed: TankSeed): void {
 
   writeStocks(state.equipment.substrate, SEEDABLE_SUBSTRATE, seed.substrate);
   writeStocks(state.resources, SEEDABLE_RESOURCES, seed.resources);
-  Object.assign(state.resources, startingHardness(state));
+  fillFromTap(state);
   writeStocks(
     state.resources,
     SEEDABLE_BACTERIA,

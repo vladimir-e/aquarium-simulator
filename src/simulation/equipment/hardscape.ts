@@ -1,15 +1,18 @@
 /**
  * Hardscape equipment: surface for the biofilm, and what each piece does to
  * the water's hardness. Calcite dissolves into Ca²⁺ and carbonate, adding GH
- * and KH alike, faster the more acidic the water. Driftwood leaches tannic
- * acid that spends KH, tapering as its tannins run out.
+ * and KH alike until the water is saturated with it. Driftwood leaches tannic
+ * acid, a weak one, that spends KH until its tannins run out or the water is
+ * as acid as they are.
  */
 
 import { produce } from 'immer';
 import type { Effect } from '../core/effects.js';
-import type { SimulationState } from '../state.js';
+import type { Resources, SimulationState } from '../state.js';
 import { type WaterChemistryConfig, waterChemistryDefaults } from '../config/water-chemistry.js';
 import { getPh } from '../core/carbonate.js';
+import { CACO3_PER_EQUIVALENT, MG_PER_G, MW_CACO3 } from '../core/chemistry.js';
+import { risingRoot } from '../core/kinetics.js';
 
 export type HardscapeType = 'neutral_rock' | 'calcite_rock' | 'driftwood' | 'plastic_decoration';
 
@@ -117,28 +120,82 @@ export function getHardscapeHardnessEffect(type: HardscapeType): string | null {
   return effects[type];
 }
 
+type ScapeWater = Pick<Resources, 'co2' | 'kh' | 'gh' | 'water'>;
+
+/** HCO₃⁻ ⇌ CO₃²⁻ + H⁺ and CaCO₃ ⇌ Ca²⁺ + CO₃²⁻ at 25 °C. */
+const PK_BICARBONATE = 10.33;
+const PK_CALCITE = 8.48;
+
+/** [H⁺] in units of pH 7's. */
+const acidity = (ph: number): number => Math.pow(10, 7 - ph);
+
 /**
- * mg of CaCO3 the calcite rocks dissolve this tick — proportional to [H⁺], one
- * at pH 7. Each mg lands twice: as GH from the calcium, as KH from the carbonate.
+ * How far the water's bicarbonate holds calcite back: the acidity, in units of
+ * pH 7's, that a mg of its calcium cancels. All GH is read as calcium.
  */
-export function calculateCalciteDissolution(
-  rocks: number,
-  ph: number,
-  config: WaterChemistryConfig = waterChemistryDefaults
-): number {
-  return rocks * config.calciteDissolutionRate * Math.pow(10, 7 - ph);
+function calciteBackPressure(kh: number, ph: number, water: number): number {
+  const protons = Math.pow(10, -ph);
+  const bicarbonate = kh / (water * CACO3_PER_EQUIVALENT * MG_PER_G) + protons;
+  const perCalcium = (Math.pow(10, PK_CALCITE - PK_BICARBONATE) * bicarbonate) / 1e-7;
+  return perCalcium / (water * MW_CACO3 * MG_PER_G);
+}
+
+/** The water's calcite saturation Ω, [Ca²⁺][CO₃²⁻] over the solubility product: a rock dissolves below 1. */
+export function calciteSaturation({ co2, kh, gh, water }: ScapeWater): number {
+  const ph = getPh({ co2, kh, water });
+  return (calciteBackPressure(kh, ph, water) * gh) / acidity(ph);
+}
+
+/** Share of the tannic acid that gives up its proton at this pH. */
+export function tanninDissociation(ph: number, config: WaterChemistryConfig = waterChemistryDefaults): number {
+  return 1 / (1 + Math.pow(10, config.tanninPka - ph));
+}
+
+export interface ScapeHour {
+  /** mg of CaCO3 the calcite rocks dissolve: each lands twice, as GH from the calcium and KH from the carbonate. */
+  dissolved: number;
+  /** mg of CaCO3 the tannins given up neutralise. */
+  acid: number;
+  /** Share of every piece's tannins given up. */
+  leached: number;
 }
 
 /**
- * mg of CaCO3 a piece's tannic acid neutralises this tick — a fixed fraction
- * of the tannins it has left, so the acid tapers as the wood is spent.
+ * What the scape does to the water over an hour. Calcite dissolves in
+ * proportion to [H⁺] and to how far the water is from saturation, 1 − Ω, and
+ * wood gives up its tannins as far as they dissociate. Both are read at the
+ * water the hour ends on, so neither runs past where it would come to rest.
+ *
+ * KH gained lowers [H⁺] and frees more acid, so the hour's gain is the one root
+ * of a rising function.
  */
-export function calculateTanninLeach(
-  tannins: number,
+export function scapeHour(
+  { co2, kh, gh, water }: ScapeWater,
+  items: readonly HardscapeItem[],
   config: WaterChemistryConfig = waterChemistryDefaults
-): number {
-  if (tannins <= 0) return 0;
-  return Math.min(tannins, tannins * config.tanninLeachRate);
+): ScapeHour {
+  const rocks = items.filter((item) => item.type === 'calcite_rock').length * config.calciteDissolutionRate;
+  const tannins = items.reduce((total, item) => total + item.tannins, 0);
+  if (water <= 0 || (rocks <= 0 && tannins <= 0)) return { dissolved: 0, acid: 0, leached: 0 };
+
+  const endingAt = (gained: number): ScapeHour => {
+    const ph = getPh({ co2, kh: kh + gained, water });
+    const back = calciteBackPressure(kh + gained, ph, water);
+    const leached = config.tanninLeachRate * tanninDissociation(ph, config);
+    return {
+      dissolved: (rocks * Math.max(0, acidity(ph) - back * gh)) / (1 + rocks * back),
+      acid: tannins * leached,
+      leached,
+    };
+  };
+
+  const least = -tannins * config.tanninLeachRate;
+  const gained = risingRoot(
+    (gain) => gain - endingAt(gain).dissolved + endingAt(gain).acid,
+    least,
+    endingAt(least).dissolved
+  );
+  return endingAt(gained);
 }
 
 export interface HardscapeUpdateResult {
@@ -150,13 +207,7 @@ export function hardscapeUpdate(
   state: SimulationState,
   config: WaterChemistryConfig = waterChemistryDefaults
 ): HardscapeUpdateResult {
-  const { items } = state.equipment.hardscape;
-  if (state.resources.water <= 0 || items.length === 0) return { state, effects: [] };
-
-  const rocks = items.filter((item) => item.type === 'calcite_rock').length;
-  const dissolved = calculateCalciteDissolution(rocks, getPh(state.resources), config);
-  const leached = items.map((item) => calculateTanninLeach(item.tannins, config));
-  const acid = leached.reduce((sum, mg) => sum + mg, 0);
+  const { dissolved, acid, leached } = scapeHour(state.resources, state.equipment.hardscape.items, config);
 
   const effects: Effect[] = [];
   if (dissolved > 0) {
@@ -173,9 +224,7 @@ export function hardscapeUpdate(
     state:
       acid > 0
         ? produce(state, (draft) => {
-            draft.equipment.hardscape.items.forEach((item, i) => {
-              item.tannins -= leached[i];
-            });
+            for (const item of draft.equipment.hardscape.items) item.tannins *= 1 - leached;
           })
         : state,
     effects,

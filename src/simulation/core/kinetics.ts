@@ -188,6 +188,16 @@ export function stockLeft(stock: number, draw: (left: number) => number): number
   return low;
 }
 
+/** Where an increasing `f` crosses zero between `lo` and `hi`, by halving. */
+export function risingRoot(f: (x: number) => number, lo: number, hi: number): number {
+  for (let step = 0; step < ROOT_STEPS && hi - lo > ROOT_TOLERANCE * Math.max(Math.abs(lo), Math.abs(hi)); step++) {
+    const mid = (lo + hi) / 2;
+    if (f(mid) < 0) lo = mid;
+    else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+
 /**
  * Irradiance scaling for photosynthesis — `tanh(I / Ik)`, the Jassby–Platt
  * photosynthesis–irradiance curve.

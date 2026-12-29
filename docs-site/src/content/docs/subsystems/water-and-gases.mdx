@@ -32,9 +32,11 @@ not a stock at all: it is read off CO₂ against KH wherever something needs it.
 | Unbuffered water | <Badge text="settled" variant="success" /> | At KH 0 pH settles where CO₂'s own dissociation holds it, near 5.2. The `0.1` mg/L of residual CO₂ is a numerical guard that caps pH near 9 when plants strip the gas; phosphate and humic buffers are not modelled. |
 | Nitrogen moves KH by its charge | <Badge text="settled" variant="success" /> | Stoichiometric: minting ammonia, nitrifying it, and the flora's uptake each move an equivalent per proton they take up or release — see [KH and pH](#kh-and-ph). |
 | Acid past the buffer | <Badge text="settled" variant="success" /> | Nitrification slows as the pH it lowers starves it, so it stalls as KH runs out. KH has no floor to absorb the acid of what little goes on. |
-| Cycled seed in soft water | <Badge text="scaffolding" variant="caution" /> | A cycled seed opens at no less than 0 dKH, so aqua soil over 0.5 dKH tap seeds nitrate its KH never paid for. |
 | Tap, top-off and evaporation | <Badge text="settled" variant="success" /> | KH and GH are masses, so evaporation concentrates them and every litre of tap water brings `tapKh` and `tapGh` with it. |
-| Hardscape and substrate | <Badge text="scaffolding" variant="caution" /> | Hand-set rates and reserves. Calcite dissolves in proportion to [H⁺] and never runs out; driftwood's tannins and aqua soil's buffer are finite and taper as they are spent. |
+| Calcite saturation | <Badge text="settled" variant="success" /> | Calcite dissolves in proportion to [H⁺] and to how far the water is from saturation, off the solubility product, so a rock stops at a single-digit KH under air and higher under injected CO₂. |
+| Tannins as a weak acid | <Badge text="settled" variant="success" /> | Driftwood gives up its acid only as far as the pH lets it dissociate, so the acid tapers as the water sours instead of piling on. |
+| Soil exchange | <Badge text="settled" variant="success" /> | A reversible weak-acid cation exchange: free sites take hardness up, filled ones give it back, and the balance rises toward the tap as the bed loads. |
+| Scape and soil figures | <Badge text="scaffolding" variant="caution" /> | Dissolution, leach and exchange rates, and the tannin and soil reserves, are hand-set. Rock never wears away, all GH counts as calcium, and calcite never precipitates back out of oversaturated water. |
 | Calcite and soil move GH with KH | <Badge text="settled" variant="success" /> | Stoichiometric: CaCO₃ dissolves into equal CaCO₃-equivalents of Ca²⁺ and carbonate, and soil's cation exchange takes up Ca²⁺ and Mg²⁺ for the H⁺ that spends carbonate. |
 | Plant uptake of GH | <Badge text="scaffolding" variant="caution" /> | A fixed share of the macronutrients drawn, off leaf-tissue ratios — the figure is on [Plants](/subsystems/plants/). Calcium has no store and never limits growth. |
 | Bicarbonate uptake by plants | <Badge text="missing" variant="danger" /> | Plants take only free CO₂, so a CO₂-starved planted tank never pulls its KH down or its pH up past the residual. |
@@ -185,9 +187,9 @@ What moves KH:
 | Tap water | + | `tapKh` per litre added — a fill, a water change, a top-off or the ATO |
 | Evaporation | concentrates | the mass stays, the water goes |
 | Nitrogen | − or + | an equivalent, `CACO3_PER_EQUIVALENT` = `MW_CaCO3 / 2`, per proton — below |
-| Calcite rock | + | `calciteDissolutionRate` per rock at pH 7, ×10 per pH unit lower |
-| Driftwood | − | `tanninLeachRate` of the piece's remaining tannins per hour |
-| Aqua soil | − | `aquaSoilKhUptake` of the tank's KH per hour, scaled by the share of the bed's buffer left |
+| Calcite rock | + | `calciteDissolutionRate` per rock at pH 7, ×10 per pH unit lower, falling to nothing at saturation |
+| Driftwood | − | `tanninLeachRate` of the piece's remaining tannins per hour, at the share the pH lets dissociate around `tanninPka` |
+| Aqua soil | − or + | `aquaSoilExchangeRate` of the hardness per hour, toward an equilibrium the bed's load sets — below |
 
 Nitrogen moves KH by its charge: KH gains an equivalent for each proton a
 process takes from the water and loses one for each it releases.
@@ -204,11 +206,21 @@ water and the bed, so organic nitrogen carried to nitrate nets one equivalent
 spent, whatever flora it passes through on the way. Every other flow here — and a fertiliser dose or a water change — moves
 KH and that charge independently.
 
+Rock and wood are both read at the water the hour ends on, so neither runs past
+where it would come to rest.
+
+Aqua soil trades in the hardness KH and GH hold in common, the calcium and
+magnesium that stand with bicarbonate, so whichever runs short limits it. Free
+sites take that up and filled ones give it back. Over a fresh bed the balance
+sits near nothing, at half load at `aquaSoilHalfLoadHardness`, and it climbs
+past the tap as the bed fills. A bed that has loaded buffers the other way too: as a tank
+spends its KH, the soil returns some.
+
 Four hobby behaviours fall out. A heavily stocked tank left without water
 changes drains its KH, its pH sags and its
 [cycle stalls](/subsystems/nitrogen-cycle/#acid-water) — old tank syndrome. A
 lightly stocked one topped off with hard tap water creeps the other way. A calcite scape
-settles where dissolution, slowing as pH climbs, balances what the tank spends.
+settles at saturation, giving back what the tank spends.
 And a fresh soil tank starts acidic and drifts toward tap chemistry over the
 months its buffer takes to run down — the reserves themselves are on
 [Equipment](/subsystems/equipment/). Plants slow the first: a planting that
@@ -225,12 +237,12 @@ plant uptake read it — and it moves with KH wherever the two share a cause:
 | Tap water | + | `tapGh` per litre added, wherever tap KH arrives |
 | Evaporation | concentrates | the mass stays, the water goes |
 | Calcite rock | + | the same mg as its KH — one flow, written to both |
-| Aqua soil | − | the same mg as its KH uptake, never more than the water holds of either |
+| Aqua soil | − or + | the same mg as its KH, one exchange |
 | Plants | − | a fixed share of the nutrients they draw, on [Plants](/subsystems/plants/) |
 
 Driftwood and nitrification spend carbonate, not calcium, so a tank that drains
-its KH keeps its GH. A cycled soil tank sits as far below the tap in GH as the
-soil took KH, and its KH lower still by the nitrate its month made.
+its KH keeps its GH. A cycled soil tank opens on a month of the soil's own
+exchange with its tap, its KH lower still by the nitrate its month made.
 
 ### Stocks and rates
 
@@ -238,8 +250,8 @@ soil took KH, and its KH lower still by the nitrate its month made.
 |---|---|---|---|
 | `oxygen` | Gas exchange toward saturation; aeration bubbles; photosynthesis and spores | Fish, flora respiration, aerobic rot, both nitrifier guilds | mg/L |
 | `co2` | Injection; fish, flora respiration, rot | Off-gassing toward atmospheric; photosynthesis and spores | mg/L |
-| `kh` | Tap water; calcite; ammonia minted from organic nitrogen; nitrate the flora take | Nitrification; ammonia the flora take; driftwood; aqua soil; the old water a change removes | mg CaCO₃ |
-| `gh` | Tap water; calcite | Aqua soil; plants; the old water a change removes | mg CaCO₃ |
+| `kh` | Tap water; calcite; a loaded soil bed; ammonia minted from organic nitrogen; nitrate the flora take | Nitrification; ammonia the flora take; driftwood; aqua soil; the old water a change removes | mg CaCO₃ |
+| `gh` | Tap water; calcite; a loaded soil bed | Aqua soil; plants; the old water a change removes | mg CaCO₃ |
 
 ## Key tunables
 

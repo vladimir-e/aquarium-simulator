@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { afterAll, beforeAll, describe, it, expect } from 'vitest';
 import { ofFood } from '../../simulation/tests/organics.js';
 import { bloomAt } from '../../simulation/tests/blooms.js';
 import { bloomParams } from '../../simulation/flora/params.js';
@@ -19,6 +19,7 @@ import {
   NO3_TO_NH3_MASS_RATIO,
 } from '../../simulation/core/chemistry.js';
 import {
+  ALGAE,
   ALGAE_KINDS,
   applyAction,
   mapKinds,
@@ -31,6 +32,7 @@ import { getMassFromPpm, getPpm } from '../../simulation/resources/index.js';
 import { aobCapacity, aobTotalAmmoniaHalfSaturation } from '../../simulation/systems/index.js';
 import { monodFactor } from '../../simulation/core/kinetics.js';
 import type { SubstrateType } from '../../simulation/equipment/substrate.js';
+import type { HardscapeType } from '../../simulation/equipment/hardscape.js';
 import { readHourAhead } from './ahead.js';
 
 const config = DEFAULT_CONFIG;
@@ -54,9 +56,24 @@ function tank(): SimulationState {
   return createSimulation({ tankCapacity: 200 }, undefined, RNG_SEED);
 }
 
-function bedTank({ type = 'gravel', ato = false, lit = true }: { type?: SubstrateType; ato?: boolean; lit?: boolean } = {}): SimulationState {
+interface BedTank {
+  type?: SubstrateType;
+  ato?: boolean;
+  lit?: boolean;
+  scape?: HardscapeType[];
+  tapKh?: number;
+}
+
+function bedTank({ type = 'gravel', ato = false, lit = true, scape = [], tapKh }: BedTank = {}): SimulationState {
   return createSimulation(
-    { tankCapacity: 200, substrate: { type }, ato: { enabled: ato }, light: { enabled: lit } },
+    {
+      tankCapacity: 200,
+      tapKh,
+      substrate: { type },
+      hardscape: { items: scape.map((piece, i) => ({ id: `${piece}-${i}`, type: piece })) },
+      ato: { enabled: ato },
+      light: { enabled: lit },
+    },
     undefined,
     RNG_SEED
   );
@@ -313,16 +330,37 @@ describe('bacteriaReadout', () => {
 });
 
 describe('projectNitritePeak', () => {
-  it('finds the peak the engine reaches on a fishless, unlit tank, where only spores feed beside the chain: a little sooner and higher, by what they draw', () => {
+  describe('against the engine, with no spores to feed beside the chain', () => {
+    const rates = mapKinds((kind) => ALGAE[kind].sporeRate);
+    beforeAll(() => {
+      for (const kind of ALGAE_KINDS) ALGAE[kind].sporeRate = 0;
+    });
+    afterAll(() => {
+      for (const kind of ALGAE_KINDS) ALGAE[kind].sporeRate = rates[kind];
+    });
+
+    const tanks: [string, Parameters<typeof bedTank>[0]][] = [
+      ['a gravel bed', {}],
+      ['a soil bed', { type: 'aqua_soil' }],
+      ['soil under an ATO on the tap’s KH', { type: 'aqua_soil', ato: true }],
+      ['calcite in soft water', { scape: ['calcite_rock'], tapKh: 1 }],
+      ['driftwood in soft water', { scape: ['driftwood', 'driftwood'], tapKh: 1 }],
+    ];
+
+    it.each(tanks)('finds the peak the engine reaches over %s, its gases held where they stand', (_, options) => {
+      const state = bedTank({ ...options, lit: false });
+      const projection = projectPeak(state)!;
+      const engine = enginePeak(state);
+
+      expect(projection.feeders).toEqual([]);
+      expect(Math.abs(projection.hours - engine.hours) / engine.hours).toBeLessThan(0.05);
+      expect(Math.abs(projection.ppm - engine.ppm) / engine.ppm).toBeLessThan(0.02);
+    });
+  });
+
+  it('says when the peak comes', () => {
     const state = bedTank({ lit: false });
     const projection = projectPeak(state)!;
-    const engine = enginePeak(state);
-
-    expect(projection.feeders).toEqual([]);
-    expect(projection.hours).toBeLessThanOrEqual(engine.hours);
-    expect((engine.hours - projection.hours) / engine.hours).toBeLessThan(0.1);
-    expect(projection.ppm).toBeGreaterThan(engine.ppm);
-    expect((projection.ppm - engine.ppm) / engine.ppm).toBeLessThan(0.25);
     expect(bacteriaSummary(readBiofilter(state), projection)).toContain(
       `The cycle alone peaks nitrite at ${projection.ppm.toFixed(2)} ppm in ${Math.round(projection.hours / 24)} d.`
     );

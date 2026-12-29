@@ -22,7 +22,7 @@ import {
   type DailySchedule,
   createHardscapeItem,
   cycledColony,
-  startingHardness,
+  fillFromTap,
   type SimulationConfig,
 } from '../../simulation/index.js';
 import { celsius, createLog, measured } from '../../simulation/core/logging.js';
@@ -180,7 +180,7 @@ function retuneTap(
         )
       );
       draft.environment[key] = value;
-      if (draft.tick === 0) Object.assign(draft.resources, startingHardness(draft));
+      if (draft.tick === 0) fillFromTap(draft);
     });
 }
 

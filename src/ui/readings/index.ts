@@ -666,7 +666,7 @@ export function readTank({ state, config, history, units }: TankInput): ReadingB
     kh: fromWater('kh', tape, {
       reading: read('kh'),
       sentence:
-        'The buffer that holds pH against CO₂. Tap water and calcite add it; driftwood and aqua soil spend it. Nitrogen moves it by its charge: ammonia arriving adds, nitrifying spends twice that, and plants and algae spend it taking ammonia and return it taking nitrate.',
+        'The buffer that holds pH against CO₂. Tap water and calcite add it; driftwood spends it, and aqua soil takes it up until the bed is loaded. Nitrogen moves it by its charge: ammonia arriving adds, nitrifying spends twice that, and plants and algae spend it taking ammonia and return it taking nitrate.',
     }),
     gh: fromWater('gh', tape, {
       reading: read('gh'),

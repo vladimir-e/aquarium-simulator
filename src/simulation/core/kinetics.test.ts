@@ -10,6 +10,7 @@ import {
   meanOfExp,
   monodFactor,
   monodUptake,
+  risingRoot,
   stockLeft,
   thermalPerformance,
   type ThermalParams,
@@ -315,5 +316,16 @@ describe('lightSaturationFactor', () => {
   it('never limits anything at a saturating irradiance of nothing', () => {
     expect(lightSaturationFactor(0.001, 0)).toBe(1);
     expect(lightSaturationFactor(200, -5)).toBe(1);
+  });
+});
+
+describe('risingRoot', () => {
+  it('finds where a rising function crosses zero, whatever the sign of its bracket', () => {
+    expect(risingRoot((x) => x ** 3 - 8, 0, 1e6)).toBeCloseTo(2, 6);
+    expect(risingRoot((x) => x + 3, -10, 0)).toBeCloseTo(-3, 9);
+  });
+
+  it('returns the edge of a bracket with no width', () => {
+    expect(risingRoot((x) => x, 0, 0)).toBe(0);
   });
 });

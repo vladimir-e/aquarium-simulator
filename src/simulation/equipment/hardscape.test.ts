@@ -2,9 +2,10 @@ import { describe, it, expect } from 'vitest';
 import { deltaOf } from '../tests/effects.js';
 import { produce } from 'immer';
 import {
-  calculateCalciteDissolution,
+  calciteSaturation,
   calculateHardscapeTotalSurface,
-  calculateTanninLeach,
+  scapeHour,
+  tanninDissociation,
   checkHardscapeCapacity,
   createHardscapeItem,
   hardscapeUpdate,
@@ -12,9 +13,12 @@ import {
   HARDSCAPE_TANNINS,
   type HardscapeItem,
   type HardscapeType,
+  type ScapeHour,
 } from './hardscape.js';
-import { calculateHardscapeSlots, createSimulation, type SimulationState } from '../state.js';
 import { waterChemistryDefaults } from '../config/water-chemistry.js';
+import { getPh } from '../core/carbonate.js';
+import { getGhMass, getKhMass } from '../resources/helpers.js';
+import { calculateHardscapeSlots, createSimulation, type SimulationState } from '../state.js';
 
 describe('calculateHardscapeTotalSurface', () => {
   it('sums each item’s surface', () => {
@@ -86,25 +90,87 @@ describe('createHardscapeItem', () => {
   });
 });
 
-describe('calculateCalciteDissolution', () => {
-  it('scales with the rocks', () => {
-    expect(calculateCalciteDissolution(3, 7)).toBeCloseTo(3 * calculateCalciteDissolution(1, 7), 10);
-    expect(calculateCalciteDissolution(0, 6)).toBe(0);
+const WATER = 100;
+const soft = (dkh: number, dgh = Math.max(0, dkh), co2 = 4): Parameters<typeof scapeHour>[0] => ({
+  co2,
+  kh: getKhMass(dkh, WATER),
+  gh: getGhMass(dgh, WATER),
+  water: WATER,
+});
+const pieces = (type: HardscapeType, count = 1): HardscapeItem[] =>
+  Array.from({ length: count }, (_, i) => createHardscapeItem(`${type}-${i}`, type));
+type Water = ReturnType<typeof soft>;
+const after = (water: Water, { dissolved, acid }: ScapeHour): Water => ({
+  ...water,
+  kh: water.kh + dissolved - acid,
+  gh: water.gh + dissolved,
+});
+function left(water: Water, items: HardscapeItem[], hours: number): Water {
+  let now = water;
+  for (let hour = 0; hour < hours; hour++) now = after(now, scapeHour(now, items));
+  return now;
+}
+
+describe('calcite', () => {
+  const rock = pieces('calcite_rock');
+
+  it('dissolves faster the more acid the water', () => {
+    const [mild, sour] = [5, 20].map((co2) => scapeHour(soft(4, 4, co2), rock).dissolved);
+    expect(sour).toBeGreaterThan(mild!);
+    expect(scapeHour(soft(0), rock).dissolved).toBeGreaterThan(sour!);
   });
 
-  it('runs ten times faster a pH unit lower', () => {
-    expect(calculateCalciteDissolution(1, 6.5)).toBeCloseTo(10 * calculateCalciteDissolution(1, 7.5), 10);
+  it('never lifts water past saturation, in an hour or in months, however acid or however many the rocks', () => {
+    for (const start of [soft(4), soft(0), soft(-2, 3), soft(-2, 0, 30)]) {
+      for (const count of [1, 20]) {
+        const scape = pieces('calcite_rock', count);
+        for (const hours of [1, 24 * 90]) {
+          expect(calciteSaturation(left(start, scape, hours))).toBeLessThanOrEqual(1 + 1e-9);
+        }
+      }
+    }
+  });
+
+  it('comes to rest saturated, at more hardness where CO₂ holds the water acid', () => {
+    const [air, injected] = [4, 30].map((co2) => left(soft(1, 1, co2), rock, 24 * 365));
+    expect(calciteSaturation(air!)).toBeCloseTo(1, 3);
+    expect(calciteSaturation(injected!)).toBeCloseTo(1, 3);
+    expect(injected!.kh).toBeGreaterThan(air!.kh);
+  });
+
+  it('dissolves nothing into water already past saturation', () => {
+    const hard = soft(15);
+    expect(calciteSaturation(hard)).toBeGreaterThan(1);
+    expect(scapeHour(hard, rock).dissolved).toBe(0);
   });
 });
 
-describe('calculateTanninLeach', () => {
-  it('takes a fixed fraction of what is left', () => {
-    expect(calculateTanninLeach(2000)).toBeCloseTo(2 * calculateTanninLeach(1000), 10);
-    expect(calculateTanninLeach(0)).toBe(0);
+describe('tannic acid', () => {
+  const wood = pieces('driftwood', 2);
+
+  it('gives up half its protons at its pKa and less in more acid water', () => {
+    const { tanninPka } = waterChemistryDefaults;
+    expect(tanninDissociation(tanninPka)).toBeCloseTo(0.5, 10);
+    expect(tanninDissociation(tanninPka - 1)).toBeLessThan(0.1);
+    expect(tanninDissociation(tanninPka + 3)).toBeGreaterThan(0.99);
   });
 
-  it('never releases more than the piece holds', () => {
-    expect(calculateTanninLeach(5, { ...waterChemistryDefaults, tanninLeachRate: 3 })).toBe(5);
+  it('leaches in proportion to the tannins left', () => {
+    const spent = wood.map((item) => ({ ...item, tannins: item.tannins / 4 }));
+    expect(scapeHour(soft(4), spent).acid).toBeCloseTo(scapeHour(soft(4), wood).acid / 4, 3);
+  });
+
+  it('acidifies unbuffered water as a weak acid does, by the square root of the acid added', () => {
+    const { tanninPka } = waterChemistryDefaults;
+    const [ph, quadrupled] = [2, 8].map((count) => getPh(left(soft(0), pieces('driftwood', count), 24 * 120)));
+    expect(ph).toBeGreaterThan(tanninPka - 1);
+    expect(ph! - quadrupled!).toBeGreaterThan(0.2);
+    expect(ph! - quadrupled!).toBeLessThan(0.4);
+  });
+
+  it('cannot overshoot in an hour, however much wood', () => {
+    const { acid } = scapeHour(soft(0), pieces('driftwood', 1000));
+    expect(getPh(after(soft(0), { dissolved: 0, acid, leached: 0 }))).toBeGreaterThan(3);
   });
 });
 
@@ -150,14 +216,6 @@ describe('hardscapeUpdate', () => {
     const next = hardscapeUpdate(state).state;
     const spent = HARDSCAPE_TANNINS.driftwood - next.equipment.hardscape.items[0]!.tannins;
     expect(spent).toBeCloseTo(-khDelta(state), 10);
-  });
-
-  it('spends less KH as the wood is spent', () => {
-    const fresh = tank(['driftwood']);
-    const aged = produce(fresh, (draft) => {
-      draft.equipment.hardscape.items[0]!.tannins /= 4;
-    });
-    expect(khDelta(aged)).toBeCloseTo(khDelta(fresh) / 4, 10);
   });
 
   it('does nothing in a drained tank', () => {

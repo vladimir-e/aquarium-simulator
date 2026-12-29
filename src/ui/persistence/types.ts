@@ -28,6 +28,9 @@ import type { TunableConfig } from '../../simulation/config/index.js';
  * v40: The ammonia-oxidisers feed on free NH₃:
  *      `NitrogenCycleConfig.aobAmmoniaHalfSaturation` is ppm of it rather
  *      than of total ammonia. `Resources.kh` is signed.
+ *      `WaterChemistryConfig` trades `aquaSoilKhUptake` for
+ *      `aquaSoilExchangeRate` and `aquaSoilHalfLoadHardness`, and gains
+ *      `tanninPka`.
  * v39: Every rate is quoted at 20 °C. `DecompositionConfig` and
  *      `NitrogenCycleConfig` drop `referenceTemp`, `PlantsConfig` drops
  *      `paceReferenceTemp`, and the rates each paced are its 20 °C ones; the
