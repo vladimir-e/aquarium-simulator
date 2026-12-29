@@ -20,17 +20,17 @@ to keep earning.
 |---|---|---|
 | Three-stage chain | <Badge text="settled" variant="success" /> | Compound mass converts through the molecular weights in `src/simulation/core/`; no tunable restates one. |
 | Ammonia source | <Badge text="settled" variant="success" /> | Every organic pool rots — food and waste in the water, the bed's mulm where it lies — releasing what its composition holds. |
-| Processing capacity | <Badge text="settled" variant="success" /> | Population × per-cell throughput × warmth × air, with no volume term — the same colony clears the same mass in a nano and a 300 L. |
+| Processing capacity | <Badge text="settled" variant="success" /> | Population × per-cell throughput × supply × air, with no volume term — the same colony clears the same mass in a nano and a 300 L. |
 | Substrate limitation | <Badge text="settled" variant="success" /> | Monod on total ammonia for AOB and on nitrite for NOB, so a cycled tank holds hundredths of a ppm and a pulse stands until the colony works it down. |
-| Colony growth and decay | <Badge text="settled" variant="success" /> | Logistic growth scaled by utilization; unconditional maintenance decay on a 21-day half-life. |
+| Colony growth and decay | <Badge text="settled" variant="success" /> | Logistic growth scaled by utilization; unconditional maintenance decay on a half-life of five weeks at 20 °C, three at 25 °C. |
 | Oxygen limitation | <Badge text="settled" variant="success" /> | Monod on both guilds, NOB's half-saturation nearly 4× AOB's — which is where standing nitrite comes from. |
-| Temperature | <Badge text="settled" variant="success" /> | One Q10 factor across oxidation, growth and decay, because they are one metabolism. |
+| Temperature | <Badge text="settled" variant="success" /> | Oxidation and growth on one thermal performance curve, best just under 32 °C; decay on its Arrhenius rise alone. Heat past the optimum shrinks a colony. |
 | Guild seeding | <Badge text="settled" variant="success" /> | A trickle per litre of water that never stops, so a guild is always present and grows the moment it has feedstock — no concentration gate. |
-| Rot | <Badge text="settled" variant="success" /> | One first-order law for every pool, each at its own rate: Q10 on temperature, a Monod on the oxygen there is, and a slow anaerobic path that runs without it. |
+| Rot | <Badge text="settled" variant="success" /> | One first-order law for every pool, each at its own rate: an Arrhenius rise with temperature, a Monod on the oxygen there is, and a slow anaerobic path that runs without it. |
 | Ammonia's other consumers | <Badge text="settled" variant="success" /> | Plants and the blooms take ammonia into their stores, from what the colony left; the colony works on what they leave and the hour's arrivals. |
 | N mass conservation | <Badge text="settled" variant="success" /> | Water, organics, the bed's store and every body — plant and bloom tissue and stores, fish, their guts and their clutches — conserve N per atom, whichever form it was taken in. It enters only as food, fertilizer, root tabs and stocked fish and plants, and leaves only with water changes, the gravel vac and the fish and plants taken out. |
 | Colony sizing on inert beds | <Badge text="settled" variant="success" /> | A colony grows to the load it is fed, not to the surface under it, so an inert bed's smaller surface lowers the ceiling without setting the cycling clock. |
-| Cycled seed | <Badge text="settled" variant="success" /> | A `'cycled'` colony is the one the tank's load sustains at rest — its fish eating the ration that pays their upkeep, and its bed's mulm rotting — floored at a fishless month's share of the surface ceiling. A seeded colony already clears its resting load at the trace line, so a stocked setup opens without a spike; food fed past upkeep is outside that load, so an overfed tank's colony grows on from the seed. |
+| Cycled seed | <Badge text="settled" variant="success" /> | A `'cycled'` colony is the one the tank's load sustains at rest — its fish eating the ration that pays their upkeep, and its bed's mulm rotting — floored at a fishless month's share of what the surface sustains at the tank's temperature. A seeded colony already clears its resting load at the trace line, so a stocked setup opens without a spike; food fed past upkeep is outside that load, so an overfed tank's colony grows on from the seed. |
 | Nitrogen alerts | <Badge text="settled" variant="success" /> | Free NH₃, nitrite and nitrate alert at the shared `*_EDGE`s, the lines every fish's own edge is read off. |
 | Bed disturbance | <Badge text="scaffolding" variant="caution" /> | Lifting hardscape stirs one slot's share of the bed per piece, and uprooting a plant its own patch: that share of the mulm comes loose as waste and its biofilm is scraped off. The bed holds days to weeks of the tank's waste, so a rescape shows as a bump the colony works down. |
 | Denitrification | <Badge text="missing" variant="danger" /> | Nitrate has no biological sink. It leaves only through plant growth and water changes, so an unplanted tank accumulates it without bound. |
@@ -99,7 +99,7 @@ than waiting.
 ### Processing capacity
 
 ```
-capacity    = population × processingRate × warmth × air
+capacity    = population × processingRate × supply × air
 consumed    = capacity × S / (K + S)         // S: concentration the tick ends on
 utilization = consumed / capacity            // 0..1, dimensionless
 ```
@@ -135,15 +135,15 @@ leave them 8.4 % under parity.
 | Flow | Form | Gated on |
 |---|---|---|
 | Seeding | `water × seedingRate`, both guilds | Standing water; held under the surface ceiling |
-| Growth | `pop × growthRate × warmth × air × utilization × (1 − pop/max)` | Utilization — nothing to oxidise means no growth |
-| Decay | `pop × deathRate × warmth` | Nothing. It is unconditional |
+| Growth | `pop × growthRate × supply × air × utilization × (1 − pop/max)` | Utilization — nothing to oxidise means no growth |
+| Decay | `pop × deathRate × rise` | Nothing. It is unconditional |
 | Surface cap | Population truncated to `surface × bacteriaPerCm2` | Surface leaving the tank — a rescape, a media change |
 | Disturbance | The disturbed share of the bed's colony scraped off; a lifted piece takes its own biofilm | A keeper digging into the bed |
 
 Seeding is how a colony starts: cells settle out of the fill water and the air
 every tick, so a guild is never absent and emerges on exponential growth the
 moment its feedstock appears. With nothing to eat, a guild idles at
-`seedingRate / deathRate` — about 73 cells/mL. The rate is the cycling clock,
+`seedingRate / deathRate` — about 73 cells/mL at 25 °C. The rate is the cycling clock,
 and logarithmic in it: each tenfold cut adds three to four days.
 
 `air` scales oxidation and growth alike, because a colony cannot divide on a
@@ -156,19 +156,20 @@ collapsing when the meal ends, which is why a tank survives a holiday.
 A colony under a steady load settles where the two flows cancel:
 
 ```
-utilization_rest = deathRate / (growthRate × air × (1 − pop/max))
+utilization_rest = deathRate × rise / (growthRate × supply × air × (1 − pop/max))
 ```
 
 In air-saturated water with the ceiling far off, that is **4.0 % for AOB** and
-**7.1 % for NOB**. The rest point moves with oxygen, and not with temperature —
-`warmth` cancels out of it, because a cell that oxidises half as fast also
-divides and starves half as fast.
+**7.1 % for NOB**. The rest point moves with oxygen, and barely with
+temperature inside the band, where supply and rise go together; past either edge
+they part and it climbs.
 
 Utilization is the substrate curve, so the rest point fixes the concentration a
 cycled tank holds: `S = K × u / (1 − u)` — about 0.03 ppm ammonia and 0.05 ppm
-nitrite, almost whatever the load. A heavier load grows a bigger colony, not a higher
-reading. A pulse lifts `S` and with it the colony's pace, so it clears in hours
-on a mature colony with headroom and in days on one still growing into its load.
+nitrite, almost whatever the load inside the band. A heavier load grows a bigger
+colony, not a higher reading. A pulse lifts `S` and with it the colony's pace,
+so it clears in hours on a mature colony with headroom and in days on one still
+growing into its load.
 
 ### Oxygen: why nitrite stands
 
@@ -179,8 +180,8 @@ on a mature colony with headroom and in days on one still growing into its load.
 
 Every base rate multiplied by that factor is a Monod **maximum**, reached only
 at infinite oxygen. The three nitrifier rates divide the shortfall back out, so
-what a tank at air saturation reproduces is the quoted 20 h doubling rather than
-the 20.7 h an uncorrected constant would give.
+what a tank at air saturation reproduces is the quoted doubling time — 32 h for
+AOB at 20 °C, 20 h at 25 °C — rather than one 3.6 % longer.
 
 Both guilds read their oxygen where the hour leaves it, once rot, both
 oxidations and the air have drawn on the one stock together
@@ -214,26 +215,29 @@ uncycled tank's rising ammonia feeds them fully.
 
 ### Temperature
 
-```
-warmth = q10 ^ ((temperature − 20) / 10)
-```
+| Pace | Follows | Sets |
+|---|---|---|
+| Supply | The thermal performance curve on a 10–32 °C band: best just under 32 °C, a quarter of the rise left at 35 °C, nearly nothing by 38 °C | Oxidation, growth |
+| Rise | The same curve's Arrhenius rise, without end | Maintenance decay |
 
-One metabolism, one factor: oxidation, growth and maintenance all carry it. A
-cold tank therefore needs a larger colony to clear the same load and takes
-longer to build it — an 18 °C cycle runs about twice the days a 25 °C one does —
-while the utilization the colony rests at does not move.
+Cold slows all three, so a cold tank needs a larger colony to clear the same
+load and takes about twice as long to build it at 15 °C as at 25 °C. Past the
+warm edge growth collapses while decay goes on climbing. At 35 °C a colony
+still holds, smaller and working harder, so ammonia and nitrite stand higher; by
+38 °C decay outruns growth on any supply, and the colony dies back while ammonia
+climbs.
 
 ### Where the ammonia comes from
 
 Rot and the fish. Every organic pool rots on one law: first order on what it
-holds, Q10 on temperature, aerobic on a Monod of the oxygen there is, and a
-slow anaerobic path, `anaerobicShare` of the pace, taking over as the oxygen
-runs out. What rots releases what the pool is made of — its nitrogen as
-ammonia, its phosphorus, potassium and iron to the water, its carbon as CO₂.
-Food and waste also settle into the bed as mulm, fastest in still water and
-halving at `settlingHalfTurnover` tank turnovers an hour; a bare bottom holds
-none. Every pool moves its content with its grams, so the nitrogen in the bed
-is the nitrogen that left the water.
+holds, faster with warmth and with no optimum inside tank range, aerobic on a
+Monod of the oxygen there is, and a slow anaerobic path, `anaerobicShare` of the
+pace, taking over as the oxygen runs out. What rots releases what the pool is
+made of — its nitrogen as ammonia, its phosphorus, potassium and iron to the
+water, its carbon as CO₂. Food and waste also settle into the bed as mulm,
+fastest in still water and halving at `settlingHalfTurnover` tank turnovers an
+hour; a bare bottom holds none. Every pool moves its content with its grams, so
+the nitrogen in the bed is the nitrogen that left the water.
 
 | Pool | Where | Half-life, 25 °C, oxygenated |
 |---|---|---|
@@ -272,13 +276,13 @@ as waste, and that share of the bed's biofilm is scraped off.
 A release lifts the concentration the colony works against, so it stands as a
 bump until worked down. An established bed holds days to weeks of the tank's
 waste as mulm, so rescaping a cycled tank shows as a bump, and digging up most
-of the bed at once as a larger one. An inert bed holds less mulm than soil
-does, so its colony grows to a smaller load, but it cycles on the same seeding
-clock. A `'cycled'` seed skips the clock: each guild opens at the population
-where growth on its resting load meets decay, never below a fishless month's
-share of the ceiling. That load counts the ration that pays the fish's upkeep,
-not food fed past it, so a tank whose keeper feeds more grows its colony on
-from the seed.
+of the bed at once as a larger one. An inert bed holds less mulm than soil does,
+so its colony grows to a smaller load, but it cycles on the same seeding clock.
+A `'cycled'` seed skips the clock: each guild opens at the population where
+growth on its resting load meets decay at the tank's temperature, never below a
+fishless month's share of what the surface sustains there. That load counts the
+ration that pays the fish's upkeep, not food fed past it, so a tank whose keeper
+feeds more grows its colony on from the seed.
 
 ## Key tunables
 
@@ -295,7 +299,7 @@ under [Decomposition](/reference/tunables/#decomposition).
 | Neighbour | Read | Written |
 |---|---|---|
 | [Water & gases](/subsystems/water-and-gases/) | `oxygen`, where the hour leaves it — rot's aerobic share and both guilds' oxidation and growth | `oxygen` — rot's draw and both oxidation steps'; `co2`, the carbon rot oxidises; `kh`, returned as rot mints ammonia and spent by ammonia oxidation |
-| [Environment](/subsystems/environment/) | `water` for ppm and the submerged gate, `temperature` for the Q10 factor | — |
+| [Environment](/subsystems/environment/) | `water` for ppm and the submerged gate, `temperature` for the colonies' paces and rot's | — |
 | [Equipment](/subsystems/equipment/) | `surface` — the colony ceiling, from filter media, substrate, hardscape and glass; the bed's mulm, rotting where it lies | Food and waste settle into the bed as mulm |
 | [Livestock](/subsystems/livestock/) | — | Fish eat `food`, write `ammonia` and the minerals through gill excretion, and `waste` as feces, dead bodies and dead eggs |
 | [Plants](/subsystems/plants/) | — | Plants draw `ammonia` first and `nitrate` for the rest, with `phosphate`, `potassium` and `iron`, into their stores — the ammonia from what the colony left — and hand tissue back as `waste` when it is shed or dies, a dead plant's stores with it |

@@ -147,6 +147,15 @@ describe('createSimulation seeding', () => {
     expect(packed.aob).toBeGreaterThan(ceiling * 0.9);
   });
 
+  it("seeds a 'cycled' colony the water sustains: none where heat outruns growth", () => {
+    const tank = createSimulation(TANK, { fish: [{ species: 'angelfish', count: 6 }] });
+    const colony = (temperature: number): { aob: number; nob: number } =>
+      cycledColony({ ...tank, resources: { ...tank.resources, temperature } });
+
+    expect(colony(25).aob).toBeGreaterThan(0);
+    expect(colony(40)).toEqual({ aob: 0, nob: 0 });
+  });
+
   it("sizes a 'cycled' colony on the upkeep its fish burn, owed in any oxygen", () => {
     const tank = createSimulation({ ...TANK, substrate: { type: 'none' } }, { fish: [{ species: 'angelfish', count: 6 }] });
     const colony = (oxygen: number): number => cycledColony({ ...tank, resources: { ...tank.resources, oxygen } }).aob;

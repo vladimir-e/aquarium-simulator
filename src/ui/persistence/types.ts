@@ -27,7 +27,8 @@ import type { TunableConfig } from '../../simulation/config/index.js';
  *
  * v39: Every rate is quoted at 20 °C. `DecompositionConfig` and
  *      `NitrogenCycleConfig` drop `referenceTemp`, `PlantsConfig` drops
- *      `paceReferenceTemp`, and the rates each paced are its 20 °C ones.
+ *      `paceReferenceTemp`, and the rates each paced are its 20 °C ones; the
+ *      first two drop `q10` as well.
  *      Temperature harms a fish and a flora through its budget:
  *      `LivestockConfig` drops `temperatureStressSeverity`, and `PlantsConfig`
  *      that, `temperatureBenefitPeak` and `paceQ10`.

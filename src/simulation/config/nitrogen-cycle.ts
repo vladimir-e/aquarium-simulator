@@ -12,13 +12,12 @@
  * carries the rule and which constants in the engine follow it.
  */
 
-import { bandThermal, monodFactor, q10Factor, type ThermalParams } from '../core/kinetics.js';
+import { bandThermal, monodFactor, type ThermalParams } from '../core/kinetics.js';
 import { MW_N, MW_NH3, MW_NO2 } from '../core/chemistry.js';
 
 /**
- * Dissolved O2 in air-saturated freshwater at 25 °C, mg/L — the water
- * every rate below is quoted in, being the water a stirred culture and a healthy
- * tank both sit in.
+ * Dissolved O2 in air-saturated freshwater at 25 °C, mg/L — the water the
+ * cultures below were measured in, and close to what a healthy tank holds.
  *
  * A literal rather than `calculateO2Saturation(25)`: that function
  * lives in `systems/`, and no other constant in `config/` reaches across that
@@ -34,29 +33,26 @@ const NOB_OXYGEN_HALF_SATURATION = 1.1;
 const AOB_AT_AIR_SATURATION = monodFactor(AIR_SATURATED_O2, AOB_OXYGEN_HALF_SATURATION);
 const NOB_AT_AIR_SATURATION = monodFactor(AIR_SATURATED_O2, NOB_OXYGEN_HALF_SATURATION);
 
-const NITRIFIER_Q10 = 2.5;
-
-/** The nitrifiers' pace at 25 °C, where the cultures below are measured. */
-const NITRIFIERS_AT_25 = q10Factor(25, NITRIFIER_Q10);
-
-/** Both guilds' curve: T_A is Q10 2.5 over 20–30 °C, the optimum just past 30 °C and nearly nothing left by 38. */
+/**
+ * Both guilds' curve. T_A is a rate 2.5 times as fast at 30 °C as at 20, the
+ * middle of the 2–3 measured for Nitrosomonas and Nitrospira; the optimum falls
+ * just under 32 °C and nearly nothing is left by 38.
+ */
 export const NITRIFIER_THERMAL: ThermalParams = bandThermal(8140, [10, 32]);
 
 export interface NitrogenCycleConfig {
-  /** mg NH₃ processed per bacteria unit per tick */
+  /** mg NH₃ processed per bacteria unit per tick at 20 °C */
   bacteriaProcessingRate: number;
   /** Bacteria units settling into the tank per litre of water per tick, each guild */
   seedingRate: number;
-  /** AOB growth rate per tick at full utilization */
+  /** AOB growth rate per tick at full utilization and 20 °C */
   aobGrowthRate: number;
-  /** NOB growth rate per tick at full utilization */
+  /** NOB growth rate per tick at full utilization and 20 °C */
   nobGrowthRate: number;
   /** Max bacteria units per cm² surface */
   bacteriaPerCm2: number;
-  /** Fraction of bacteria that die per tick */
+  /** Fraction of bacteria that die per tick at 20 °C */
   bacteriaDeathRate: number;
-  /** Factor every nitrifier rate multiplies by per 10 °C */
-  q10: number;
   /** Dissolved O2 (mg/L) at which AOB oxidise and grow at half rate */
   aobOxygenHalfSaturation: number;
   /** Dissolved O2 (mg/L) at which NOB oxidise and grow at half rate */
@@ -69,10 +65,10 @@ export interface NitrogenCycleConfig {
 
 export const nitrogenCycleDefaults: NitrogenCycleConfig = {
   // mg NH₃ one bacteria unit (10⁶ cells) oxidises per tick, and a tick is an
-  // hour: 2×10⁻¹³ g/cell/h in air-saturated water at 25 °C, inside the 10⁻¹⁴–10⁻¹³
-  // g/cell/h measured for Nitrosomonas. That is the independent check on the
-  // gauge pinned at `bacteriaPerCm2` — the pair lands on real biology, not only
-  // on the anchors.
+  // hour: 1.25×10⁻¹³ g/cell/h in air-saturated water at 20 °C and 2×10⁻¹³ at
+  // 25, at the top of the 10⁻¹⁴–10⁻¹³ g/cell/h measured for Nitrosomonas. That
+  // is the independent check on the gauge pinned at `bacteriaPerCm2` — the pair
+  // lands on real biology, not only on the anchors.
   //
   // NOB take the same per-cell throughput scaled by the N mass ratio, re-quoted
   // through their own oxygen term instead of inheriting AOB's — so the two
@@ -80,7 +76,7 @@ export const nitrogenCycleDefaults: NitrogenCycleConfig = {
   // part company in every thinner one. That parting is what makes nitrite the
   // species that stands: the gap between the two half-saturation constants runs
   // from 1.000 at saturation to 0.364 at 0.10 mg/L.
-  bacteriaProcessingRate: 0.0002 / AOB_AT_AIR_SATURATION / NITRIFIERS_AT_25,
+  bacteriaProcessingRate: 0.000125 / AOB_AT_AIR_SATURATION,
   // Nitrifiers settling out of the fill water and the air: 100 cells per litre
   // an hour. See `calculateSeeding` for why it is counted in litres.
   //
@@ -90,17 +86,18 @@ export const nitrogenCycleDefaults: NitrogenCycleConfig = {
   // three weeks and a fish-in cycle in about four.
   seedingRate: 0.0001,
   // Growth is per-capita at *full* utilization, so each rate is read straight
-  // off a saturated doubling time: rate = ln2 / hours. AOB double in 15–24 h
-  // under non-limiting ammonia, NOB in 24–48 h; the midpoints below keep the
-  // AOB-before-NOB succession (Hovanec & DeLong, 1996) that makes nitrite
-  // peak after ammonia rather than alongside it.
+  // off a saturated doubling time: rate = ln2 / hours. At 25 °C AOB double in
+  // 15–24 h under non-limiting ammonia, NOB in 24–48 h; the 32 h and 57 h below
+  // are 20 h and 36 h there, midpoints that keep the AOB-before-NOB succession
+  // (Hovanec & DeLong, 1996) that makes nitrite peak after ammonia rather than
+  // alongside it.
   //
-  // Those hours are what a culture in air-saturated water at 25 °C does, so each is the
+  // Those hours are what a culture in air-saturated water does, so each is the
   // doubling time the tank reproduces rather than the one the constant states:
-  // dividing by the oxygen term there puts 20 h and 36 h back in the water and
-  // stretches them as the water thins.
-  aobGrowthRate: Math.LN2 / 20 / AOB_AT_AIR_SATURATION / NITRIFIERS_AT_25,
-  nobGrowthRate: Math.LN2 / 36 / NOB_AT_AIR_SATURATION / NITRIFIERS_AT_25,
+  // dividing by the oxygen term there puts them back in the water and stretches
+  // them as the water thins.
+  aobGrowthRate: Math.LN2 / 32 / AOB_AT_AIR_SATURATION,
+  nobGrowthRate: Math.LN2 / 57 / NOB_AT_AIR_SATURATION,
   // Carrying capacity in 10⁶ cells per cm² of biofilm — 10⁷ cells/cm², mid-range
   // for mature nitrifying media.
   //
@@ -114,24 +111,14 @@ export const nitrogenCycleDefaults: NitrogenCycleConfig = {
   // check against.
   bacteriaPerCm2: 10,
   // Maintenance loss, not starvation: a colony cut off from ammonia fades over
-  // weeks, which is why a tank survives a holiday. ln2 / (3 weeks) — a 21-day
-  // half-life at 25 °C. A colony settles where g·a·u·(1 − p/K) = d, so utilization rests
-  // at deathRate / (growthRate × the oxygen factor) divided by the headroom
-  // 1 − p/K — 4 % AOB and 7 % NOB in air-saturated water, further up as the
-  // water thins. With the ceiling above, an ordinary load leaves that headroom
-  // near 1 and maintenance decay is what the colony balances against.
-  bacteriaDeathRate: Math.LN2 / (21 * 24) / NITRIFIERS_AT_25,
-  // Nitrification runs on enzymes, so every rate above is quoted at a
-  // temperature. 2.5 is the middle of the Q10 2–3 measured for Nitrosomonas
-  // and Nitrospira — the same slope wastewater models carry as θ ≈ 1.1 per °C
-  // — and it puts an 18 °C cycle at close to twice the days a 25 °C one takes,
-  // which is the cold-start figure a keeper plans around.
-  //
-  // Oxidation, growth and maintenance all scale by the one factor: they are
-  // one metabolism, and a cell that works half as fast also divides and starves
-  // half as fast. The colony a load needs therefore grows as the water cools,
-  // while the utilization it rests at — deathRate/growthRate — does not move.
-  q10: NITRIFIER_Q10,
+  // weeks, which is why a tank survives a holiday. A 33.5-day half-life, three
+  // weeks at 25 °C. A colony settles where g·a·u·(1 − p/K) = d, so utilization
+  // rests at the death rate over the growth rate the water allows, divided by
+  // the headroom 1 − p/K — 4 % AOB and 7 % NOB in air-saturated water inside
+  // the band, further up as the water thins or leaves the band. With the
+  // ceiling above, an ordinary load leaves that headroom near 1 and maintenance
+  // decay is what the colony balances against.
+  bacteriaDeathRate: Math.LN2 / (33.5 * 24),
   // Wiesmann's measured pair for the two guilds, and the gap between them is
   // the point: NOB are the fussier about oxygen by a factor of nearly four, so
   // a tank short of air oxidises its ammonia long after it has stopped clearing
@@ -166,13 +153,12 @@ export interface NitrogenCycleConfigMeta {
 // from doubling times, so no decimal grid contains them: each step is fine
 // enough that a click nudges its value instead of snapping it to a round one.
 export const nitrogenCycleConfigMeta: NitrogenCycleConfigMeta[] = [
-  { key: 'bacteriaProcessingRate', label: 'Bacteria Processing Rate', unit: 'mg/unit/tick', step: 0.00005 },
+  { key: 'bacteriaProcessingRate', label: 'Bacteria Processing Rate', unit: 'mg/unit/tick at 20 °C', step: 0.00005 },
   { key: 'seedingRate', label: 'Seeding Rate', unit: 'units/L/tick', step: 0.00001 },
-  { key: 'aobGrowthRate', label: 'AOB Growth Rate', unit: '/tick', step: 0.0001 },
-  { key: 'nobGrowthRate', label: 'NOB Growth Rate', unit: '/tick', step: 0.0001 },
+  { key: 'aobGrowthRate', label: 'AOB Growth Rate', unit: '/tick at 20 °C', step: 0.0001 },
+  { key: 'nobGrowthRate', label: 'NOB Growth Rate', unit: '/tick at 20 °C', step: 0.0001 },
   { key: 'bacteriaPerCm2', label: 'Max Bacteria per cm²', unit: 'units/cm²', step: 0.5 },
-  { key: 'bacteriaDeathRate', label: 'Bacteria Death Rate', unit: '/tick', step: 0.00001 },
-  { key: 'q10', label: 'Nitrification Q10', unit: '', step: 0.1 },
+  { key: 'bacteriaDeathRate', label: 'Bacteria Death Rate', unit: '/tick at 20 °C', step: 0.00001 },
   { key: 'aobOxygenHalfSaturation', label: 'AOB O2 Half-Saturation', unit: 'mg/L', min: 0.05, max: 3, step: 0.05 },
   { key: 'nobOxygenHalfSaturation', label: 'NOB O2 Half-Saturation', unit: 'mg/L', min: 0.05, max: 3, step: 0.05 },
   { key: 'aobAmmoniaHalfSaturation', label: 'AOB NH₃ Half-Saturation', unit: 'ppm', min: 0.05, max: 3, step: 0.05 },

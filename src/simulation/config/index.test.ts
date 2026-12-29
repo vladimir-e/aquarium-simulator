@@ -51,26 +51,26 @@ describe('cloneConfig', () => {
 
   it('changes to clone do not affect original', () => {
     const clone = cloneConfig(DEFAULT_CONFIG);
-    clone.decomposition.q10 = 999;
-    expect(DEFAULT_CONFIG.decomposition.q10).not.toBe(999);
+    clone.decomposition.oxygenHalfSaturation = 999;
+    expect(DEFAULT_CONFIG.decomposition.oxygenHalfSaturation).not.toBe(999);
   });
 });
 
 describe('isModified', () => {
   it('returns false for default values', () => {
-    expect(isModified(DEFAULT_CONFIG, 'decomposition', 'q10')).toBe(false);
+    expect(isModified(DEFAULT_CONFIG, 'decomposition', 'oxygenHalfSaturation')).toBe(false);
     expect(isModified(DEFAULT_CONFIG, 'temperature', 'coolingCoefficient')).toBe(false);
   });
 
   it('returns true for modified values', () => {
     const modified = cloneConfig(DEFAULT_CONFIG);
-    modified.decomposition.q10 = 3.0;
-    expect(isModified(modified, 'decomposition', 'q10')).toBe(true);
+    modified.decomposition.oxygenHalfSaturation = 3.0;
+    expect(isModified(modified, 'decomposition', 'oxygenHalfSaturation')).toBe(true);
   });
 
   it('returns false for other values when one is modified', () => {
     const modified = cloneConfig(DEFAULT_CONFIG);
-    modified.decomposition.q10 = 3.0;
+    modified.decomposition.oxygenHalfSaturation = 3.0;
     expect(isModified(modified, 'decomposition', 'anaerobicShare')).toBe(false);
   });
 });
@@ -83,13 +83,13 @@ describe('isSectionModified', () => {
 
   it('returns true when any value in section is modified', () => {
     const modified = cloneConfig(DEFAULT_CONFIG);
-    modified.decomposition.q10 = 3.0;
+    modified.decomposition.oxygenHalfSaturation = 3.0;
     expect(isSectionModified(modified, 'decomposition')).toBe(true);
   });
 
   it('returns false for other sections when one is modified', () => {
     const modified = cloneConfig(DEFAULT_CONFIG);
-    modified.decomposition.q10 = 3.0;
+    modified.decomposition.oxygenHalfSaturation = 3.0;
     expect(isSectionModified(modified, 'temperature')).toBe(false);
   });
 });
@@ -101,7 +101,7 @@ describe('countModified', () => {
 
   it('counts each touched value once, across sections', () => {
     const modified = cloneConfig(DEFAULT_CONFIG);
-    modified.decomposition.q10 = 3.0;
+    modified.decomposition.oxygenHalfSaturation = 3.0;
     modified.waterChemistry.calciteDissolutionRate = DEFAULT_CONFIG.waterChemistry.calciteDissolutionRate + 1;
     expect(countModified(modified)).toBe(2);
   });
@@ -121,7 +121,7 @@ describe('isConfigModified', () => {
 
   it('returns true when any value is modified', () => {
     const modified = cloneConfig(DEFAULT_CONFIG);
-    modified.decomposition.q10 = 3.0;
+    modified.decomposition.oxygenHalfSaturation = 3.0;
     expect(isConfigModified(modified)).toBe(true);
   });
 });

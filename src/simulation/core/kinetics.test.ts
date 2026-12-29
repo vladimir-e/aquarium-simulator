@@ -10,24 +10,10 @@ import {
   meanOfExp,
   monodFactor,
   monodUptake,
-  q10Factor,
-  REFERENCE_TEMPERATURE,
   stockLeft,
   thermalPerformance,
   type ThermalParams,
 } from './kinetics.js';
-
-describe('q10Factor', () => {
-  it('leaves a rate alone at the reference temperature', () => {
-    expect(q10Factor(REFERENCE_TEMPERATURE, 2)).toBe(1);
-  });
-
-  it('multiplies by the coefficient per ten degrees, either way', () => {
-    expect(q10Factor(REFERENCE_TEMPERATURE + 10, 2)).toBeCloseTo(2, 12);
-    expect(q10Factor(REFERENCE_TEMPERATURE - 10, 2)).toBeCloseTo(0.5, 12);
-    expect(q10Factor(REFERENCE_TEMPERATURE + 20, 3)).toBeCloseTo(9, 12);
-  });
-});
 
 describe('arrheniusFactor', () => {
   it('leaves a rate alone at 20 °C', () => {

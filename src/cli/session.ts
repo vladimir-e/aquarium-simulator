@@ -19,7 +19,7 @@ import type { HistorySnapshot } from './history.js';
  * rule is reject, not migrate.
  *
  * v24 quoted every rate at 20 °C. `DecompositionConfig` and
- *    `NitrogenCycleConfig` drop `referenceTemp`, `PlantsConfig` drops
+ *    `NitrogenCycleConfig` drop `referenceTemp` and `q10`, `PlantsConfig` drops
  *    `paceReferenceTemp`. Temperature harms a fish and a flora through its
  *    budget: `LivestockConfig` drops `temperatureStressSeverity`, and
  *    `PlantsConfig` that, `temperatureBenefitPeak` and `paceQ10`. A v23 session

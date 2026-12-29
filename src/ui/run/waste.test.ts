@@ -33,7 +33,7 @@ function inflowOf(state: SimulationState): WasteInflowReadout {
 }
 
 function readoutOf(state: SimulationState): WasteReadout {
-  return wasteReadout(state, config, readHourAhead(state, config));
+  return wasteReadout(state, readHourAhead(state, config));
 }
 
 function tank(): SimulationState {
@@ -148,10 +148,11 @@ describe('wasteReadout', () => {
     }
   });
 
-  it('carries the Q10 factor the card names beside the rate', () => {
-    const state = tank();
-    state.resources.temperature = REFERENCE_TEMPERATURE + 10;
-    expect(readoutOf(state).q10).toBeCloseTo(config.decomposition.q10, 10);
+  it('carries the pace the card names beside the rate, 1 at the reference and faster warm', () => {
+    const paceAt = (temperature: number): number =>
+      readoutOf(produce(tank(), (draft) => void (draft.resources.temperature = temperature))).pace;
+    expect(paceAt(REFERENCE_TEMPERATURE)).toBe(1);
+    expect(paceAt(REFERENCE_TEMPERATURE + 10)).toBeGreaterThan(1);
   });
 
   const pool = (readout: WasteReadout, key: PoolRot['key']): PoolRot | undefined =>
@@ -224,7 +225,7 @@ describe('wasteSummary', () => {
     const state = soilTank();
     state.resources.waste = rot(1);
     const ahead = readHourAhead(state, config);
-    const readout = wasteReadout(state, config, ahead);
+    const readout = wasteReadout(state, ahead);
     expect(readout.settled).toBeGreaterThan(0);
     expect(readout.settled).toBeCloseTo((readout.standing + readout.perHour) * ahead.rot.waste.shares.settling, 12);
     expect(readoutOf(tank()).settled).toBe(0);

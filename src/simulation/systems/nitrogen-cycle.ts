@@ -28,10 +28,11 @@ import type { System } from './types.js';
 import type { TunableConfig } from '../config/index.js';
 import {
   AIR_SATURATED_O2,
+  NITRIFIER_THERMAL,
   type NitrogenCycleConfig,
   nitrogenCycleDefaults,
 } from '../config/nitrogen-cycle.js';
-import { KELVIN, monodFactor, monodUptake, q10Factor } from '../core/kinetics.js';
+import { arrheniusFactor, KELVIN, monodFactor, monodUptake, thermalPerformance } from '../core/kinetics.js';
 import {
   alkalinityMoved,
   MW_NH3,
@@ -77,19 +78,16 @@ export function freeAmmoniaPpm(
 }
 
 /**
- * How fast nitrifiers live at this temperature, against the reference their
- * rates are quoted at.
- *
- * Applies to all three of a colony's rates — oxidation, growth and maintenance
- * — because they are one metabolism. The visible consequence is that a cold
- * tank needs a larger colony to clear the same load and takes longer to build
- * it, while the utilization the colony rests at does not move.
+ * The paces nitrifiers live at in water this warm: `supply`, what they oxidise
+ * and grow at, on their thermal curve, and `tau`, what they die at, on its rise
+ * alone. Past the warm edge growth falls away while death climbs, so a colony
+ * shrinks; the utilization it rests at rises as the two part.
  */
-export function nitrificationFactor(
-  temperature: number,
-  config: NitrogenCycleConfig = nitrogenCycleDefaults
-): number {
-  return q10Factor(temperature, config.q10);
+export function nitrifierPace(temperature: number): { tau: number; supply: number } {
+  return {
+    tau: arrheniusFactor(temperature, NITRIFIER_THERMAL.arrheniusTemp),
+    supply: thermalPerformance(temperature, NITRIFIER_THERMAL),
+  };
 }
 
 /**
@@ -236,7 +234,7 @@ export function aobCapacity(
   return (
     population *
     config.bacteriaProcessingRate *
-    nitrificationFactor(temperature, config) *
+    nitrifierPace(temperature).supply *
     nitrifierOxygenFactor('aob', oxygen, config)
   );
 }
@@ -262,7 +260,7 @@ export function nobCapacity(
     population *
     config.bacteriaProcessingRate *
     nobProcessingRateMultiplier(config) *
-    nitrificationFactor(temperature, config) *
+    nitrifierPace(temperature).supply *
     nitrifierOxygenFactor('nob', oxygen, config)
   );
 }
@@ -352,25 +350,42 @@ export function colonyRates(
   oxygen: number,
   config: NitrogenCycleConfig = nitrogenCycleDefaults
 ): { growthRate: number; deathRate: number } {
-  const temperatureFactor = nitrificationFactor(temperature, config);
+  const { tau, supply } = nitrifierPace(temperature);
   return {
     growthRate:
       (stage === 'aob' ? config.aobGrowthRate : config.nobGrowthRate) *
-      temperatureFactor *
+      supply *
       nitrifierOxygenFactor(stage, oxygen, config),
-    deathRate: config.bacteriaDeathRate * temperatureFactor,
+    deathRate: config.bacteriaDeathRate * tau,
   };
+}
+
+/**
+ * The most a colony holds in water this warm however much it is fed: where its
+ * growth at full utilization meets maintenance decay, and none where decay
+ * outruns it. Read in air-saturated water.
+ */
+export function sustainedColony(
+  stage: 'aob' | 'nob',
+  temperature: number,
+  maxPopulation: number,
+  config: NitrogenCycleConfig = nitrogenCycleDefaults
+): number {
+  const { growthRate, deathRate } = colonyRates(stage, temperature, AIR_SATURATED_O2, config);
+  return growthRate > deathRate ? maxPopulation * (1 - deathRate / growthRate) : 0;
 }
 
 /**
  * The population a colony settles at on a steady supply of its substrate, mg a
  * tick: where the logistic growth that supply's utilization drives meets
- * maintenance decay. The seeding trickle is left out — it is orders of
+ * maintenance decay, or all the water sustains where the supply is more than
+ * that colony can use. The seeding trickle is left out — it is orders of
  * magnitude under either flow at any colony that is doing work.
  *
- * Oxygen scales growth and throughput alike, so it cancels out of the balance:
- * both are read in air-saturated water, and a colony sized for an anoxic tank
- * is the one it would carry once aerated.
+ * Oxygen and the supply pace scale growth and throughput alike, so they cancel
+ * out of the balance and warmth moves it by the death rate alone. Both are read
+ * in air-saturated water, and a colony sized for an anoxic tank is the one it
+ * would carry once aerated.
  */
 export function restingColony(
   stage: 'aob' | 'nob',
@@ -384,7 +399,10 @@ export function restingColony(
   const capacityPerCell = capacity(1, temperature, AIR_SATURATED_O2, config);
   const { growthRate, deathRate } = colonyRates(stage, temperature, AIR_SATURATED_O2, config);
   const unbounded = (supply * growthRate) / (capacityPerCell * deathRate);
-  return unbounded / (1 + unbounded / maxPopulation);
+  return Math.min(
+    unbounded / (1 + unbounded / maxPopulation),
+    sustainedColony(stage, temperature, maxPopulation, config)
+  );
 }
 
 function colonyEffects(

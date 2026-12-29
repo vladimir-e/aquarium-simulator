@@ -5,11 +5,6 @@ export const KELVIN = 273.15;
 /** °C every temperature-paced rate in the engine is quoted at, Add-my-Pet's own. */
 export const REFERENCE_TEMPERATURE = 20;
 
-/** Q10 scaling: the rate multiplies by `q10` every 10 °C, 1 at the reference temperature. */
-export function q10Factor(temperature: number, q10: number): number {
-  return Math.pow(q10, (temperature - REFERENCE_TEMPERATURE) / 10);
-}
-
 /** `exp(T_A/T₀ − T_A/T)` in kelvin, T₀ given in °C: 1 at T₀, and rising with T without end. */
 const rise = (temperature: number, arrheniusTemp: number, from: number): number =>
   Math.exp(arrheniusTemp / (from + KELVIN) - arrheniusTemp / (temperature + KELVIN));
@@ -99,8 +94,7 @@ export function meanOfExp(x: number): number {
  * Substrate scaling for biological rates — `[S] / (K + [S])`, the Monod curve.
  *
  * Full rate while the substrate is plentiful, half rate at `K`, and nothing at
- * all once it is gone. Every process quotes its own half-saturation constant,
- * the way each quotes its own Q10.
+ * all once it is gone. Every process quotes its own half-saturation constant.
  *
  * Read at the start of a tick the factor tapers a draw but does not bound it:
  * a stock that must never be overdrawn is drawn through `monodUptake`, which

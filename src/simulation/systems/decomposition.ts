@@ -9,9 +9,9 @@ import type { Substrate } from '../equipment/substrate.js';
 import type { System } from './types.js';
 import type { TunableConfig } from '../config/index.js';
 import { mapPools, ORGANIC_POOLS, type OrganicResourceKey } from '../resources/types.js';
-import { decompositionDefaults, type DecompositionConfig } from '../config/decomposition.js';
+import { decompositionDefaults, ROT_ARRHENIUS_TEMP, type DecompositionConfig } from '../config/decomposition.js';
 import { WASTE_NUTRIENTS } from '../config/nutrients.js';
-import { hourlyDraws, monodFactor, q10Factor } from '../core/kinetics.js';
+import { arrheniusFactor, hourlyDraws, monodFactor } from '../core/kinetics.js';
 import { C_TO_CO2_MASS_RATIO, C_TO_O2_MASS_RATIO, MG_PER_G } from '../core/chemistry.js';
 import { scaleOrganics, sumOrganics, type Organics } from '../core/organics.js';
 import { sum } from '../core/sum.js';
@@ -22,8 +22,8 @@ type DecomposingTank = Pick<SimulationState, 'resources' | 'equipment'>;
 type SettlingTank = { resources: Pick<Resources, 'water' | 'flow'>; equipment: { substrate: Pick<Substrate, 'type'> } };
 
 /** How fast rot runs at this temperature, against the reference its rates are quoted at. */
-export function rotPace(temperature: number, config: DecompositionConfig = decompositionDefaults): number {
-  return q10Factor(temperature, config.q10);
+export function rotPace(temperature: number): number {
+  return arrheniusFactor(temperature, ROT_ARRHENIUS_TEMP);
 }
 
 /** The rate, per hour, a pool rots at along each path: aerobic on the oxygen there is, anaerobic on the share it leaves. */
@@ -32,7 +32,7 @@ export function rotRates(
   water: Pick<Resources, 'temperature' | 'oxygen'>,
   config: DecompositionConfig = decompositionDefaults
 ): { aerobic: number; anaerobic: number } {
-  const rate = config.rate[pool] * rotPace(water.temperature, config);
+  const rate = config.rate[pool] * rotPace(water.temperature);
   const oxic = monodFactor(water.oxygen, config.oxygenHalfSaturation);
   return { aerobic: rate * oxic, anaerobic: rate * config.anaerobicShare * (1 - oxic) };
 }

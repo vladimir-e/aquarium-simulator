@@ -403,7 +403,6 @@ export const PersistedSimulationSchema = z
 const DecompositionConfigSchema = z
   .object({
     rate: numbersFor(ORGANIC_POOLS, z.number().min(0)),
-    q10: z.number(),
     oxygenHalfSaturation: z.number(),
     anaerobicShare: z.number().min(0),
     settlingRate: z.number().min(0),
@@ -419,7 +418,6 @@ const NitrogenCycleConfigSchema = z
     nobGrowthRate: z.number(),
     bacteriaPerCm2: z.number(),
     bacteriaDeathRate: z.number(),
-    q10: z.number(),
     aobOxygenHalfSaturation: z.number(),
     nobOxygenHalfSaturation: z.number(),
     aobAmmoniaHalfSaturation: z.number(),

@@ -44,7 +44,7 @@ export {
 
 export {
   nitrogenCycleSystem,
-  nitrificationFactor,
+  nitrifierPace,
   nitrifierOxygenFactor,
   calculateMaxBacteria,
   calculateSeeding,

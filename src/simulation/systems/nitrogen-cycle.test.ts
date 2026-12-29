@@ -4,12 +4,13 @@ import { atRecipe } from '../core/organics.js';
 import { produce } from 'immer';
 import {
   nitrogenCycleSystem,
-  nitrificationFactor,
+  nitrifierPace,
   calculateMaxBacteria,
   calculateSeeding,
   calculateColonyFlows,
   colonyRates,
   restingColony,
+  sustainedColony,
   ammoniaIn,
   calculateAmmoniaToNitrite,
   mintAmmonia,
@@ -71,32 +72,38 @@ describe('calculateSeeding', () => {
   });
 });
 
-describe('nitrificationFactor', () => {
-  const { q10 } = nitrogenCycleDefaults;
+describe('nitrifierPace', () => {
+  const temperatures = [5, 10, 15, 20, 25, 30, 32, 34, 36, 38, 40];
 
-  it('leaves the rates alone at the temperature they are quoted at', () => {
-    expect(nitrificationFactor(REF)).toBe(1);
+  it('oxidises and grows on the thermal curve and dies on its rise, both guilds alike', () => {
+    for (const t of temperatures) {
+      const { tau, supply } = nitrifierPace(t);
+      for (const stage of ['aob', 'nob'] as const) {
+        const [here, reference] = [t, REF].map((at) => colonyRates(stage, at, AMPLE_O2));
+        const capacity = stage === 'aob' ? aobCapacity : nobCapacity;
+        const relativeSupply = supply / nitrifierPace(REF).supply;
+        expect(here.deathRate / reference.deathRate).toBeCloseTo(tau, 12);
+        expect(here.growthRate / reference.growthRate).toBeCloseTo(relativeSupply, 12);
+        expect(capacity(100, t, AMPLE_O2) / capacity(100, REF, AMPLE_O2)).toBeCloseTo(relativeSupply, 12);
+      }
+    }
   });
 
-  it('multiplies by q10 per 10 °C, either way', () => {
-    expect(nitrificationFactor(REF + 10)).toBeCloseTo(q10, 10);
-    expect(nitrificationFactor(REF - 10)).toBeCloseTo(1 / q10, 10);
-    expect(nitrificationFactor(REF + 20)).toBeCloseTo(q10 * q10, 10);
+  it('grows faster warm up to its optimum and collapses past it, while death only climbs', () => {
+    const paces = temperatures.map(nitrifierPace);
+    expect(paces.every(({ tau }, i) => i === 0 || tau > paces[i - 1].tau)).toBe(true);
+    expect(nitrifierPace(30).supply).toBeGreaterThan(nitrifierPace(20).supply);
+    expect(nitrifierPace(38).supply).toBeLessThan(nitrifierPace(10).supply);
   });
 
-  it('slows what a colony can oxidise in cold water, both stages alike', () => {
-    const cold = REF - 10;
-    const glut = 1e6;
-    const bacteria = 100;
-
-    expect(calculateAmmoniaToNitrite(glut, W, bacteria, cold, AMPLE_O2, SAT).ammoniaConsumed).toBeCloseTo(
-      calculateAmmoniaToNitrite(glut, W, bacteria, REF, AMPLE_O2, SAT).ammoniaConsumed / q10,
-      10
-    );
-    expect(calculateNitriteToNitrate(glut, W, bacteria, cold, AMPLE_O2, SAT).nitriteConsumed).toBeCloseTo(
-      calculateNitriteToNitrate(glut, W, bacteria, REF, AMPLE_O2, SAT).nitriteConsumed / q10,
-      10
-    );
+  it('lets a glutted colony outgrow its death inside the band, and none far past either edge', () => {
+    for (const stage of ['aob', 'nob'] as const) {
+      const outgrows = (t: number): boolean => {
+        const { growthRate, deathRate } = colonyRates(stage, t, AIR_SATURATED_O2);
+        return growthRate > deathRate;
+      };
+      expect([0, 10, 20, 32, 40].map(outgrows)).toEqual([false, true, true, true, false]);
+    }
   });
 });
 
@@ -224,6 +231,14 @@ describe('restingColony', () => {
     expect(rest(1e9)).toBeLessThan(maxPopulation);
   });
 
+  it('rests at what the water sustains on a supply past use, and at nothing where decay outruns growth', () => {
+    for (const stage of ['aob', 'nob'] as const) {
+      expect(restingColony(stage, 1e9, 35, maxPopulation)).toBe(sustainedColony(stage, 35, maxPopulation));
+      expect(sustainedColony(stage, 35, maxPopulation)).toBeLessThan(sustainedColony(stage, 25, maxPopulation));
+      expect(restingColony(stage, 1, 40, maxPopulation)).toBe(0);
+    }
+  });
+
   it('needs a larger colony in a cold tank for the same supply', () => {
     expect(restingColony('aob', 1, 18, maxPopulation)).toBeGreaterThan(
       restingColony('aob', 1, 28, maxPopulation)
@@ -299,6 +314,7 @@ describe('calculateAmmoniaToNitrite', () => {
     expect(ammoniaConsumed).toBeCloseTo(
       bacteria *
         nitrogenCycleDefaults.bacteriaProcessingRate *
+        nitrifierPace(REF).supply *
         nitrifierOxygenFactor('aob', AMPLE_O2),
       10
     );
@@ -383,6 +399,7 @@ describe('calculateNitriteToNitrate', () => {
       bacteria *
         nitrogenCycleDefaults.bacteriaProcessingRate *
         nobProcessingRateMultiplier() *
+        nitrifierPace(REF).supply *
         nitrifierOxygenFactor('nob', AMPLE_O2),
       10
     );

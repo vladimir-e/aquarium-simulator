@@ -44,7 +44,6 @@ Every rate that temperature paces is quoted at one reference temperature, 20 °C
 | Tunable | Meaning | Unit |
 |---|---|---|
 | `rate.food` · `.waste` · `.mulm` | First-order rate each pool rots at, at 20 °C in oxygenated water — the aerobic path's Monod maximum | /hr |
-| `q10` | Factor every rot rate multiplies by per 10 °C | — |
 | `oxygenHalfSaturation` | Dissolved O₂ at which the aerobic path runs at half rate | mg/L |
 | `anaerobicShare` | The anaerobic path's pace in water with no oxygen, as a share of the aerobic | of aerobic |
 | `settlingRate` | First-order rate food and standing waste settle into the bed in still water | /hr |
@@ -54,20 +53,19 @@ Every rate that temperature paces is quoted at one reference temperature, 20 °C
 
 | Tunable | Meaning | Unit |
 |---|---|---|
-| `bacteriaProcessingRate` | Ammonia one bacteria unit oxidises per tick — the Monod maximum, at saturating ammonia and oxygen | mg/unit/tick |
+| `bacteriaProcessingRate` | Ammonia one bacteria unit oxidises per tick at 20 °C — the Monod maximum, at saturating ammonia and oxygen | mg/unit/tick |
 | `seedingRate` | Nitrifiers settling into the tank per litre of water per tick, each guild | units/L/tick |
-| `aobGrowthRate` | AOB per-capita growth at full utilization — ln 2 over the guild's doubling time | /tick |
-| `nobGrowthRate` | NOB per-capita growth at full utilization — ln 2 over the guild's doubling time | /tick |
+| `aobGrowthRate` | AOB per-capita growth at full utilization and 20 °C — ln 2 over the guild's doubling time | /tick |
+| `nobGrowthRate` | NOB per-capita growth at full utilization and 20 °C — ln 2 over the guild's doubling time | /tick |
 | `bacteriaPerCm2` | Biofilm carrying capacity — the colony's ceiling per cm² of surface | units/cm² |
-| `bacteriaDeathRate` | Maintenance loss — ln 2 over a starved colony's half-life — charged whether or not the colony is working | /tick |
-| `q10` | Factor every nitrifier rate multiplies by per 10 °C | — |
+| `bacteriaDeathRate` | Maintenance loss — ln 2 over a starved colony's half-life at 20 °C — charged whether or not the colony is working | /tick |
 | `aobOxygenHalfSaturation` | Dissolved O₂ at which AOB oxidise and grow at half rate | mg/L |
 | `nobOxygenHalfSaturation` | Dissolved O₂ at which NOB oxidise and grow at half rate | mg/L |
 | `aobAmmoniaHalfSaturation` | Total ammonia, as NH₃, at which AOB oxidise at half rate | ppm |
 | `nobNitriteHalfSaturation` | Nitrite, as NO₂⁻, at which NOB oxidise at half rate | ppm |
 
 The four half-saturation constants are measured concentrations and carry a range.
-The seven leaves above them were never given bounds, so a writer that asks
+The six leaves above them were never given bounds, so a writer that asks
 gets nothing back. A test asserts exactly that split, so the gap is stated
 rather than discovered.
 

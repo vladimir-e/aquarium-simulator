@@ -14,7 +14,6 @@ import {
   type Organics,
   type SimulationState,
 } from '../../simulation/index.js';
-import type { TunableConfig } from '../../simulation/config/index.js';
 import { getPpm, ORGANIC_POOLS, type OrganicResourceKey } from '../../simulation/resources/index.js';
 import type { HourAhead } from './ahead.js';
 
@@ -56,8 +55,8 @@ export interface WasteReadout extends WasteInflowReadout {
   lost: number;
   /** Every pool the tank holds: food and waste in the water, and mulm while it has a bed. */
   pools: PoolRot[];
-  /** Q10 temperature multiplier on rot. */
-  q10: number;
+  /** How fast rot runs at the water's temperature, 1 at 20 °C. */
+  pace: number;
 }
 
 const POOL_LABEL: Record<OrganicResourceKey, string> = {
@@ -105,7 +104,6 @@ function poolRot(ahead: HourAhead, pool: OrganicResourceKey): PoolRot {
 
 export function wasteReadout(
   state: SimulationState,
-  config: TunableConfig,
   ahead: HourAhead
 ): WasteReadout {
   const r = state.resources;
@@ -118,7 +116,7 @@ export function wasteReadout(
     settled: waste.settled.grams,
     lost: rotShare(waste.shares) + waste.shares.settling,
     pools: ORGANIC_POOLS.filter((pool) => bed || pool !== 'mulm').map((pool) => poolRot(ahead, pool)),
-    q10: rotPace(r.temperature, config.decomposition),
+    pace: rotPace(r.temperature),
   };
 }
 

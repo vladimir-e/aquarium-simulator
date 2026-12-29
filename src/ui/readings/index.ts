@@ -558,7 +558,7 @@ export function readTank({ state, config, history, units }: TankInput): ReadingB
   const water = waterReadings(state, config, units, nitrate);
   const gases = gasReadings(state);
   const bacteria = bacteriaReadout(state, config, ahead);
-  const waste = wasteReadout(state, config, ahead);
+  const waste = wasteReadout(state, ahead);
   const projection = projectNitritePeak(state, config, ahead);
   const specimens = plantRows(state, ahead);
   const fish = readFish(state, config, ahead);
