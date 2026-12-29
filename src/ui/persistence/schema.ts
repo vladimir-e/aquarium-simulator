@@ -79,7 +79,7 @@ const ResourcesSchema = z
     flow: z.number().min(0),
     light: z.number().min(0),
     lightByHour: z.array(z.number().min(0)).length(24),
-    aeration: z.boolean(),
+    aeration: z.number().min(0),
     food: OrganicsSchema,
     waste: OrganicsSchema,
     ammonia: z.number().min(0),
@@ -431,16 +431,15 @@ const NitrogenCycleConfigSchema = z
 
 const GasExchangeConfigSchema = z
   .object({
-    atmosphericCo2: z.number(),
+    roomCo2: z.number(),
     o2SaturationBase: z.number(),
     o2SaturationSlope: z.number(),
     o2ReferenceTemp: z.number(),
-    baseExchangeRate: z.number(),
-    optimalFlowTurnover: z.number(),
-    minFlowFactor: z.number(),
-    aerationExchangeMultiplier: z.number(),
-    aerationDirectO2: z.number(),
-    aerationCo2OffgasMultiplier: z.number(),
+    stillPistonVelocity: z.number(),
+    returnVelocity: z.number(),
+    surfaceEnergyShare: z.number(),
+    bubbleTransferPerMetre: z.number(),
+    airSideVelocity: z.number(),
   })
   .strict();
 

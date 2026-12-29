@@ -1,13 +1,10 @@
 /**
  * Air pump equipment for aeration.
  *
- * Air pumps provide:
- * - Direct O2 injection from bubble dissolution
- * - Increased gas exchange rate via surface agitation
- * - Small additional water flow from bubble uplift
- *
- * Air pumps auto-scale to tank size with realistic caps based on
- * typical aquarium air pump capabilities.
+ * An air pump pushes room air through a stone on the floor of the tank. The
+ * air it moves is what the tank is aerated by: gas exchange reads the bubbles'
+ * own transfer and the surface they stir off the litres an hour, and the
+ * plume lifts a little water with it.
  */
 
 export interface AirPump {
@@ -24,46 +21,31 @@ export const DEFAULT_AIR_PUMP: AirPump = {
  * Based on typical aquarium air pumps (Tetra Whisper, Marina, etc.)
  */
 export interface AirPumpSpec {
-  /** Base air output in liters per hour */
-  baseOutputLph: number;
-  /** Maximum tank capacity this can effectively aerate (L) */
-  maxCapacityLiters: number;
+  /** Litres of air an hour per litre of tank the pump is sized to deliver */
+  targetAirTurnover: number;
+  /** The most air one pump and stone deliver (L/h) */
+  maxOutputLph: number;
   /** Flow contribution from bubble uplift (L/h per L/h of air) */
   flowPerAirLph: number;
 }
 
 /**
- * Air pump scales with tank size.
- * Assumes appropriately sized air pump for the tank.
- *
- * Small tanks (< 40L): ~60 L/h air output
- * Medium tanks (40-150L): ~120 L/h air output
- * Large tanks (150-400L): ~240 L/h air output
- * Very large tanks (> 400L): ~400 L/h air output (realistic cap)
+ * The pump is sized to its tank, like a filter: a litre of air an hour for
+ * each litre of water — 40 L/h on a nano, 150 on a 40 gal — up to what one
+ * pump and stone deliver.
  */
 export const AIR_PUMP_SPEC: AirPumpSpec = {
-  baseOutputLph: 60, // Base for small tanks
-  maxCapacityLiters: 400, // ~100 gallons, realistic max for single air stone
+  targetAirTurnover: 1,
+  maxOutputLph: 400,
   flowPerAirLph: 0.1, // 10% of air output converts to water flow
 };
 
 /**
- * Gets the air output for a tank of given capacity (L/h).
- * Scales with tank size up to a realistic maximum.
+ * Gets the air output for a tank of given capacity (L/h):
+ * capacity × target air turnover, capped at the pump's ceiling.
  */
 export function getAirPumpOutput(tankCapacityLiters: number): number {
-  // Scale air output with tank size
-  // Small: 60 L/h, Medium: 120 L/h, Large: 240 L/h, Cap: 400 L/h
-  if (tankCapacityLiters <= 40) {
-    return AIR_PUMP_SPEC.baseOutputLph;
-  } else if (tankCapacityLiters <= 150) {
-    return AIR_PUMP_SPEC.baseOutputLph * 2;
-  } else if (tankCapacityLiters <= AIR_PUMP_SPEC.maxCapacityLiters) {
-    return AIR_PUMP_SPEC.baseOutputLph * 4;
-  } else {
-    // Beyond max capacity, still provide max output but warn in UI
-    return AIR_PUMP_SPEC.baseOutputLph * 6.67; // ~400 L/h cap
-  }
+  return Math.min(tankCapacityLiters * AIR_PUMP_SPEC.targetAirTurnover, AIR_PUMP_SPEC.maxOutputLph);
 }
 
 /**
@@ -71,14 +53,13 @@ export function getAirPumpOutput(tankCapacityLiters: number): number {
  * This is a small fraction of the air output.
  */
 export function getAirPumpFlow(tankCapacityLiters: number): number {
-  const airOutput = getAirPumpOutput(tankCapacityLiters);
-  // Bubble uplift creates ~10% of air volume as water movement
-  return Math.round(airOutput * AIR_PUMP_SPEC.flowPerAirLph);
+  return getAirPumpOutput(tankCapacityLiters) * AIR_PUMP_SPEC.flowPerAirLph;
 }
 
 /**
- * Checks if an air pump is undersized for the given tank capacity.
+ * Checks if an air pump is undersized for the given tank capacity: the tank
+ * asks for more air than one pump delivers.
  */
 export function isAirPumpUndersized(tankCapacityLiters: number): boolean {
-  return tankCapacityLiters > AIR_PUMP_SPEC.maxCapacityLiters;
+  return tankCapacityLiters * AIR_PUMP_SPEC.targetAirTurnover > AIR_PUMP_SPEC.maxOutputLph;
 }

@@ -4,6 +4,7 @@ import {
   hourlyDraw,
   hourlyDraws,
   hourlyInflowDraw,
+  hourlyExchange,
   lightSaturationFactor,
   meanOfExp,
   monodFactor,
@@ -87,6 +88,58 @@ describe('hourlyInflowDraw', () => {
     expect([0.01, 1, 30].every((rate) => hourlyInflowDraw(rate) < hourlyDraw(rate))).toBe(true);
     expect(hourlyInflowDraw(0)).toBe(0);
     expect(hourlyInflowDraw(1e4)).toBeCloseTo(1, 3);
+  });
+});
+
+describe('hourlyExchange', () => {
+  /** The hour stepped finely: the stock the hour began on, both sources arriving steadily, the exchange relaxing it throughout. */
+  const finely = (began: number, equilibrium: number, rate: number, settled: number, concurrent: number, steps = 200_000): number => {
+    let held = began;
+    for (let i = 0; i < steps; i++) held += (rate * (equilibrium - held) + settled + concurrent) / steps;
+    return held;
+  };
+
+  it('lands the stock where the hour integrated finely lands it, on what came before it and what arrives beside it', () => {
+    for (const rate of [0.02, 0.3, 1.5, 8]) {
+      for (const [stock, settled, concurrent] of [[5, 0, 0], [20, 6, 0.5], [3, -2, -0.4], [9, 4, -1]] as const) {
+        const after = stock + concurrent + hourlyExchange(stock, 8, rate, settled, concurrent);
+        expect(after).toBeCloseTo(finely(stock - settled, 8, rate, settled, concurrent), 3);
+      }
+    }
+  });
+
+  it('closes 1 − e^−rate of the gap where nothing else moves the stock, so it never crosses the equilibrium at any rate', () => {
+    for (const rate of [1e-6, 0.1, 1, 10, 1e3, 1e6]) {
+      for (const stock of [0, 3, 8, 50]) {
+        const after = stock + hourlyExchange(stock, 8, rate);
+        expect(after - 8).toBeCloseTo((stock - 8) * Math.exp(-rate), 12);
+        expect((after - 8) * (stock - 8)).toBeGreaterThanOrEqual(0);
+      }
+    }
+  });
+
+  it('approaches the equilibrium monotonically hour after hour', () => {
+    for (const rate of [0.05, 0.9, 40]) {
+      let stock = 30;
+      for (let hour = 0; hour < 50; hour++) {
+        const next = stock + hourlyExchange(stock, 8, rate);
+        expect(next).toBeLessThanOrEqual(stock);
+        expect(next).toBeGreaterThanOrEqual(8);
+        stock = next;
+      }
+    }
+  });
+
+  it('holds a steadily fed stock at the equilibrium plus the source over the rate, whichever side of the exchange the source lands', () => {
+    for (const rate of [0.05, 0.3, 2, 20]) {
+      const steady = 8 + 4 / rate;
+      expect(steady + 4 + hourlyExchange(steady + 4, 8, rate, 4, 0)).toBeCloseTo(steady, 9);
+      expect(steady + 4 + hourlyExchange(steady, 8, rate, 0, 4)).toBeCloseTo(steady, 9);
+    }
+  });
+
+  it('moves nothing at no rate, whatever the sources', () => {
+    expect(hourlyExchange(5, 8, 0, 3, -2)).toBe(0);
   });
 });
 

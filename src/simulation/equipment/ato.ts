@@ -15,8 +15,7 @@ import type { Effect } from '../core/effects.js';
 import type { SimulationState } from '../state.js';
 import { blendTemperature, blendConcentration } from '../core/blending.js';
 import { getGhMass, getKhMass } from '../resources/helpers.js';
-import { calculateO2Saturation } from '../systems/gas-exchange.js';
-import { gasExchangeDefaults } from '../config/gas-exchange.js';
+import { calculateCo2Equilibrium, calculateO2Saturation } from '../systems/gas-exchange.js';
 
 /**
  * Water level threshold as fraction of capacity.
@@ -55,9 +54,9 @@ export function atoUpdate(state: SimulationState): Effect[] {
   const tempDelta = blendedTemp - currentTemp;
 
   // Calculate O2/CO2 blending
-  // Tap water comes saturated with O2 (at tap temp) and at atmospheric CO2
+  // Tap water comes saturated with O2 (at tap temp) and level with the room's CO2
   const tapO2Saturation = calculateO2Saturation(tapTemp);
-  const tapCo2 = gasExchangeDefaults.atmosphericCo2;
+  const tapCo2 = calculateCo2Equilibrium(tapTemp);
 
   const blendedO2 = blendConcentration(
     state.resources.oxygen,

@@ -17,8 +17,7 @@ import { DEFAULT_CONFIG } from '../../simulation/config/index.js';
 import { carbonateKh } from '../../simulation/core/carbonate.js';
 import { getGhMass, getKhMass, getPpm } from '../../simulation/resources/helpers.js';
 import { blendConcentration, blendTemperature } from '../../simulation/core/blending.js';
-import { calculateO2Saturation } from '../../simulation/systems/gas-exchange.js';
-import { gasExchangeDefaults } from '../../simulation/config/gas-exchange.js';
+import { calculateCo2Equilibrium, calculateO2Saturation } from '../../simulation/systems/gas-exchange.js';
 import { ammoniaAlertLine } from '../../simulation/alerts/index.js';
 import { NITRATE_EDGE, NITRITE_EDGE } from '../../simulation/livestock/tolerance.js';
 import { ammoniaScale, readHourAhead, trackAt } from '../run/index.js';
@@ -111,7 +110,7 @@ describe('preview readings', () => {
       blendConcentration(3.2, remaining, calculateO2Saturation(tapTemp), added).toFixed(1)
     );
     expect(row(rows, 'co2').after).toBe(
-      blendConcentration(28, remaining, gasExchangeDefaults.atmosphericCo2, added).toFixed(1)
+      blendConcentration(28, remaining, calculateCo2Equilibrium(tapTemp), added).toFixed(1)
     );
     expect(row(rows, 'oxygen').note).toBeNull();
     expect(row(rows, 'oxygen').status).toBe('ok');

@@ -34,6 +34,7 @@ import { getGhMass, getKhMass } from './resources/helpers.js';
 import type { PlantSpecies } from './plants/species.js';
 import type { FishSpecies, FishSex } from './livestock/species.js';
 import type { DebState } from './systems/deb.js';
+import { calculateCo2Equilibrium } from './systems/gas-exchange.js';
 import type { FloraState } from './systems/flora-budget.js';
 import type { ToxinVector } from './config/livestock.js';
 
@@ -150,8 +151,8 @@ export interface Resources {
    * `ResourceKey` — no effect moves it.
    */
   lightByHour: number[];
-  /** Whether aeration is active (air pump or air-driven filter) */
-  aeration: boolean;
+  /** Air bubbled through the water by the air pump and an air-driven filter (L/h) */
+  aeration: number;
 
   // Biological resources
   /** Food standing in the water, at the recipe it was fed at */
@@ -598,7 +599,7 @@ export function createSimulation(
       flow: 0,
       light: 0,
       lightByHour: [],
-      aeration: false,
+      aeration: 0,
       // Biological
       food: NO_ORGANICS,
       waste: NO_ORGANICS,
@@ -612,7 +613,7 @@ export function createSimulation(
       iron: 0,
       // Dissolved gases (concentration in mg/L)
       oxygen: 8.0, // Start at saturation for ~20°C
-      co2: 4.0, // Start at atmospheric equilibrium
+      co2: calculateCo2Equilibrium(effectiveTapWaterTemp), // The tap's, level with the air
       // The tank is filled from the tap
       kh: getKhMass(effectiveTapKh, tankCapacity),
       gh: getGhMass(effectiveTapGh, tankCapacity),

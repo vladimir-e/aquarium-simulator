@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getFilterFlow, isFilterAirDriven, FILTER_SPECS, type FilterType } from './filter.js';
+import { getFilterFlow, getFilterAir, FILTER_AIR_PER_FLOW, FILTER_SPECS, type FilterType } from './filter.js';
 
 const TYPES = Object.keys(FILTER_SPECS) as FilterType[];
 
@@ -20,8 +20,14 @@ describe('getFilterFlow', () => {
   });
 });
 
-describe('isFilterAirDriven', () => {
-  it('is true only for the sponge', () => {
-    expect(TYPES.filter(isFilterAirDriven)).toEqual(['sponge']);
+describe('getFilterAir', () => {
+  it('bubbles air through the tank only for the sponge, in proportion to the water its lift moves', () => {
+    expect(TYPES.filter((type) => getFilterAir(type, 40) > 0)).toEqual(['sponge']);
+    for (const capacity of [10, 40, 75, 300]) {
+      expect(getFilterAir('sponge', capacity)).toBeCloseTo(
+        getFilterFlow('sponge', capacity) * FILTER_AIR_PER_FLOW.sponge,
+        12
+      );
+    }
   });
 });

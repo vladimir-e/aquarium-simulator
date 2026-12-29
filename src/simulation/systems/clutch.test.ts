@@ -10,7 +10,7 @@ import { speciesHardiness } from '../livestock/tolerance.js';
 import { waterToxins } from './toxicokinetics.js';
 
 const config = DEFAULT_CONFIG.livestock;
-const clean = createSimulation({ tankCapacity: 100 }).resources;
+const clean = createSimulation({ tankCapacity: 100, tapKh: 2 }).resources;
 const volume = clean.water;
 
 const withNitrite = (ppm: number): Resources => ({ ...clean, nitrite: getMassFromPpm(ppm, volume) });

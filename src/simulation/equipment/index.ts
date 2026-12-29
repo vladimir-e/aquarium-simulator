@@ -16,7 +16,7 @@ import {
 } from './heater.js';
 import { clearPlace, waterExtinction } from '../algae/index.js';
 import { atoUpdate } from './ato.js';
-import { getFilterSurface, getFilterFlow, isFilterAirDriven, type FilterType, type Filter, type FilterSpec, DEFAULT_FILTER, FILTER_TYPES, FILTER_SURFACE, FILTER_SPECS, FILTER_AIR_DRIVEN } from './filter.js';
+import { getFilterSurface, getFilterFlow, getFilterAir, type FilterType, type Filter, type FilterSpec, DEFAULT_FILTER, FILTER_TYPES, FILTER_SURFACE, FILTER_SPECS, FILTER_AIR_PER_FLOW } from './filter.js';
 import { getPowerheadFlow, type PowerheadFlowRate, type Powerhead, DEFAULT_POWERHEAD, POWERHEAD_FLOW_LPH, POWERHEAD_FLOW_RATES } from './powerhead.js';
 import {
   getSubstrateSurface,
@@ -95,7 +95,7 @@ import {
 // Re-export equipment modules
 export { heaterUpdate, applyHeaterStateChange, calculateHeatingRate, HEATER_WATTAGE_OPTIONS };
 export { atoUpdate };
-export { getFilterSurface, getFilterFlow, isFilterAirDriven, type FilterType, type Filter, type FilterSpec, DEFAULT_FILTER, FILTER_TYPES, FILTER_SURFACE, FILTER_SPECS, FILTER_AIR_DRIVEN };
+export { getFilterSurface, getFilterFlow, getFilterAir, type FilterType, type Filter, type FilterSpec, DEFAULT_FILTER, FILTER_TYPES, FILTER_SURFACE, FILTER_SPECS, FILTER_AIR_PER_FLOW };
 export { getPowerheadFlow, type PowerheadFlowRate, type Powerhead, DEFAULT_POWERHEAD, POWERHEAD_FLOW_LPH, POWERHEAD_FLOW_RATES };
 export {
   getSubstrateSurface,
@@ -220,7 +220,7 @@ export interface PassiveResourceValues {
   surface: number;
   flow: number;
   light: number;
-  aeration: boolean;
+  aeration: number;
 }
 
 /**
@@ -257,9 +257,9 @@ export function calculateSurface(state: SimulationState): number {
  *   surface and attenuated down the column to the substrate by the water and
  *   the blooms suspended in it
  *
- * Aeration sources:
+ * Aeration, the air bubbled through the water in L/h:
  * - Air pump (when enabled)
- * - Air-driven filter (sponge filter)
+ * - Air-driven filter (sponge filter), the air its lift runs on
  */
 export function calculatePassiveResources(
   state: SimulationState,
@@ -289,9 +289,13 @@ export function calculatePassiveResources(
     waterExtinction(state, optics)
   );
 
-  // Aeration: active if air pump is on OR filter is air-driven (sponge)
-  const filterAerates = equipment.filter.enabled && isFilterAirDriven(equipment.filter.type);
-  const aeration = equipment.airPump.enabled || filterAerates;
+  let aeration = 0;
+  if (equipment.airPump.enabled) {
+    aeration += getAirPumpOutput(tank.capacity);
+  }
+  if (equipment.filter.enabled) {
+    aeration += getFilterAir(equipment.filter.type, tank.capacity);
+  }
 
   return { surface, flow, light, aeration };
 }

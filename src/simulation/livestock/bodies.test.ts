@@ -29,7 +29,7 @@ const fathering = (male: Fish, eggs: number): Fish =>
   holdingEggs(male, eggs * FISH_SPECIES_DATA[male.species].breeding.maleShare);
 
 function withTank(fish: Fish[], clutches: Clutch[] = []): SimulationState {
-  return produce(createSimulation({ tankCapacity: 100 }), (draft) => {
+  return produce(createSimulation({ tankCapacity: 100, tapKh: 2 }), (draft) => {
     draft.fish = fish;
     draft.clutches = clutches;
   });

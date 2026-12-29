@@ -25,8 +25,8 @@ the room — and toward a lit fixture's warmth — and water leaves for the air.
 | Concentration by evaporation | <Badge text="settled" variant="success" /> | Free, and written nowhere: solutes are stored as mass, so less water is more ppm with no code. |
 | Surface agitation and room air | <Badge text="scaffolding" variant="caution" /> | One transfer rate for every tank and one humidity for every room, as tunables. A filter return or a fan does not raise the loss, and evaporation takes no heat from the water. |
 | Condensation | <Badge text="missing" variant="danger" /> | The vapour deficit stops at zero, so water under the room's dew point gains nothing from the air. |
-| Lid classes | <Badge text="scaffolding" variant="caution" /> | Four hardcoded multipliers outside `config/`, so no declared range guards them and no tuning session can move them. |
-| Geometry tracks standing water | <Badge text="missing" variant="danger" /> | Depth and glass area are both derived from *capacity*. A half-drained tank is lit and colonised as if it were full. |
+| Lid classes | <Badge text="scaffolding" variant="caution" /> | Four hardcoded multipliers outside `config/`, so no declared range guards them and no tuning session can move them. Gas exchange reads the same four as the lid's share of open air. |
+| Geometry tracks standing water | <Badge text="missing" variant="danger" /> | Light's depth and the glass area are both derived from *capacity*: a half-drained tank is lit and colonised as if it were full. Only gas exchange reads the water as it stands. |
 | Seasons and weather | <Badge text="missing" variant="danger" /> | The room's mean and the tap are constants the caller sets at construction. |
 | Cooling | <Badge text="missing" variant="danger" /> | There is no chiller. A tank sits below the room only if the room is that cold, and a heatwave has no answer. |
 
@@ -115,8 +115,9 @@ its volume: about 3 mm a day off an open tank, whatever its size.
 | `full` | `0.25` |
 | `sealed` | `0.00` |
 
-The lid reaches evaporation and nothing else. A sealed tank exchanges gas with
-the atmosphere exactly as freely as an open one.
+The same multiplier is the share of an open surface's air a lid leaves over the
+water, which [gas exchange](/subsystems/water-and-gases/#gas-exchange) puts in
+series with the water: a sealed tank trades no gas unless air is pumped in.
 
 ### Stocks and rates
 
@@ -138,8 +139,8 @@ The tunables are listed in the reference under
 
 | Neighbour | Read | Written |
 |---|---|---|
-| [Equipment](/subsystems/equipment/) | The lid type, for the evaporation multiplier | `temperature` — the heater fights drift on the same volume scale; `water` — the ATO refills what evaporated, blending toward tap temperature and adding tap KH and GH as it does |
-| [Water & gases](/subsystems/water-and-gases/) | — | `temperature` sets O₂ saturation, and standing `water` is the divisor every gas mass passes through |
+| [Equipment](/subsystems/equipment/) | The lid type, for the evaporation multiplier and the air it leaves gas exchange | `temperature` — the heater fights drift on the same volume scale; `water` — the ATO refills what evaporated, blending toward tap temperature and adding tap KH and GH as it does |
+| [Water & gases](/subsystems/water-and-gases/) | — | `temperature` sets both gases' equilibria and transfer velocity; standing `water` is the divisor every gas mass passes through, and over the box's floor the surface and depth exchange happens across |
 | [Nitrogen cycle](/subsystems/nitrogen-cycle/) | — | `temperature` drives the nitrifier Q10; `water` turns stored mass into the ppm every threshold reads |
 | [Light](/subsystems/light/) | The fixture's surface PAR, while lit, as heat | Depth, from the same box capacity implies |
 | [Plants](/subsystems/plants/) · [Livestock](/subsystems/livestock/) | — | `temperature` is a two-sided stressor for both and a comfort benefit for plants alone; plants stand in the box's depth and fill its floor |
