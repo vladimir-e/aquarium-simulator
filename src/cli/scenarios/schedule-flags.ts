@@ -1,6 +1,6 @@
 import { isRinseWater, MAX_DOSE_ML, MAX_ROOT_TABS } from '../../simulation/index.js';
 import type { Chore, Schedule, ScheduleEntry } from '../../keeper/index.js';
-import { DAILY, MONTHLY, TRIM_TARGET, WEEKLY } from './setups.js';
+import { DAILY, MONTHLY, TRIM_TARGET, VACUUM_SHARE, WEEKLY } from '../../presets/authoring.js';
 
 type ScheduleFlag =
   | ({ every: number } & (
@@ -85,13 +85,6 @@ const SCHEDULE_FLAGS: Record<string, ScheduleFlag> = {
 
 export const SCHEDULE_FLAG_NAMES = Object.keys(SCHEDULE_FLAGS);
 
-/** The flag that schedules a chore of this type. */
-export const flagOf = (type: Chore['type']): string =>
-  SCHEDULE_FLAG_NAMES.find((flag) => {
-    const spec = SCHEDULE_FLAGS[flag]!;
-    return ('chore' in spec ? spec.chore.type : spec.type) === type;
-  }) ?? type;
-
 export interface ScheduleOverride {
   type: Chore['type'];
   entry: ScheduleEntry | null;
@@ -137,12 +130,54 @@ export function parseScheduleFlag(flag: string, value: string | undefined): Sche
   };
 }
 
-/** The schedule with every chore of a type replaced where the first of them stood, or dropped. A trim takes the thinning after it along. */
+/** What befalls a tank once, as against a chore its keeper does. */
+const isEvent = ({ action }: ScheduleEntry): boolean =>
+  action.type === 'switchOff' || action.type === 'rescape' || 'tapKh' in action;
+
+/** The flag that sets an entry. */
+export function flagOf({ action }: ScheduleEntry): string {
+  if (action.type === 'switchOff') return action.device === 'light' ? 'blackout' : `${action.device}-off`;
+  if ('tapKh' in action) return 'rescue';
+  return (
+    SCHEDULE_FLAG_NAMES.find((flag) => {
+      const spec = SCHEDULE_FLAGS[flag]!;
+      return ('chore' in spec ? spec.chore.type : spec.type) === action.type;
+    }) ?? action.type
+  );
+}
+
+/** Whether the days after an entry are worth reading: a chore done once, or an outage with an end. */
+export const isWatched = (entry: ScheduleEntry): entry is ScheduleEntry & { on: number } =>
+  'on' in entry && (!isEvent(entry) || (entry.action.type === 'switchOff' && entry.action.hours !== undefined));
+
+/** The schedule with an event in it, ahead of the chores of its evening and in place of one the same flag set before. */
+export function withEvent(schedule: Schedule, event: ScheduleEntry): Schedule {
+  const rest = schedule.filter((entry) => !isEvent(entry) || flagOf(entry) !== flagOf(event));
+  return [...rest.filter(isEvent), event, ...rest.filter((entry) => !isEvent(entry))];
+}
+
+/** The schedule with the same share of the bed vacuumed at every routine water change. */
+export const withVacuum = (schedule: Schedule, vacuum: number): Schedule =>
+  schedule.map((entry) =>
+    entry.action.type === 'waterChange' && !isEvent(entry) ? { ...entry, action: { ...entry.action, vacuum } } : entry
+  );
+
+/**
+ * The schedule with every chore of a type replaced where the first of them
+ * stood, or dropped. A trim takes the thinning after it along, and a water
+ * change keeps the vacuuming of the one it replaces.
+ */
 export function withOverride(schedule: Schedule, { type, entry }: ScheduleOverride): Schedule {
   const replaced: Chore['type'][] = type === 'trimPlants' ? [type, 'thinPlanting'] : [type];
-  const at = schedule.findIndex((e) => replaced.includes(e.action.type));
-  const rest = schedule.filter((e) => !replaced.includes(e.action.type));
+  const goes = (e: ScheduleEntry): boolean => !isEvent(e) && replaced.includes(e.action.type);
+  const at = schedule.findIndex(goes);
+  const rest = schedule.filter((e) => !goes(e));
   if (entry === null) return rest;
-  const added: Schedule = type === 'trimPlants' ? [entry, { ...entry, action: { type: 'thinPlanting' } }] : [entry];
+  let added: Schedule = [entry];
+  if (type === 'trimPlants') added = [entry, { ...entry, action: { type: 'thinPlanting' } }];
+  if (type === 'waterChange') {
+    const before = schedule[at]?.action;
+    added = withVacuum(added, before?.type === 'waterChange' ? (before.vacuum ?? 0) : VACUUM_SHARE);
+  }
   return at === -1 ? [...rest, ...added] : [...rest.slice(0, at), ...added, ...rest.slice(at)];
 }

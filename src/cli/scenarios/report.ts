@@ -1,26 +1,30 @@
 import { READINGS, type Grade } from './readings.js';
 import type { Cell, ScenarioResult, TraceRow } from './run.js';
-import type { Setup } from './setups.js';
+import { headCount, type SimulationState } from '../../simulation/index.js';
+import { LITERS_PER_GALLON, toFahrenheit } from '../units.js';
 
 const ANSI: Record<Grade, string> = { G: '\x1b[32m', A: '\x1b[33m', R: '\x1b[31m' };
 const RESET = '\x1b[0m';
 
-function describe(setup: Setup): string {
-  const parts = [
-    `${setup.gallons} gal`,
-    setup.heaterF === null ? `unheated (${setup.roomF}°F room)` : `${setup.heaterF}°F`,
-    setup.filter ?? 'no filter',
-    `tap ${setup.tapKh} dKH ${setup.tapGh} dGH`,
-    ...(setup.hardscape.length === 0 ? [] : [setup.hardscape.join(', ').replaceAll('_', ' ')]),
-    setup.light === null ? 'no light' : `${Math.round(setup.light.par)} PAR × ${setup.light.hours}h`,
-    ...(setup.co2 === null ? [] : [`CO₂ ${setup.co2} bps`]),
-    ...(setup.doser === null ? [] : [`doser ${setup.doser} ml/d`]),
-    `${setup.plants.reduce((n, p) => n + (p.count ?? 1), 0)} plants`,
-    `${setup.fish.reduce((n, f) => n + (f.count ?? 1), 0)} fish`,
-    ...(setup.colonies ?? []).map(({ species, count }) => `${count} ${species.replaceAll('_', ' ')}`),
-    setup.cycled ? 'cycled' : 'uncycled',
-  ];
-  return parts.join(' · ');
+function describe({ tick, tank, equipment, environment, plants, fish, colonies }: SimulationState): string {
+  const { heater, filter, hardscape, light, co2Generator, autoDoser } = equipment;
+  const age = Math.round(tick / 24);
+  return [
+    `${Math.round(tank.capacity / LITERS_PER_GALLON)} gal`,
+    heater.enabled
+      ? `${Math.round(toFahrenheit(heater.targetTemperature))}°F`
+      : `unheated (${Math.round(toFahrenheit(environment.roomTemperature))}°F room)`,
+    filter.enabled ? filter.type : 'no filter',
+    `tap ${environment.tapKh} dKH ${environment.tapGh} dGH`,
+    ...(hardscape.items.length === 0 ? [] : [hardscape.items.map(({ type }) => type.replaceAll('_', ' ')).join(', ')]),
+    light.enabled ? `${Math.round(light.par)} PAR × ${light.schedule.duration}h` : 'no light',
+    ...(co2Generator.enabled ? [`CO₂ ${co2Generator.bubbleRate} bps`] : []),
+    ...(autoDoser.enabled ? [`doser ${autoDoser.doseAmountMl} ml/d`] : []),
+    `${plants.length} plants`,
+    `${fish.length} fish`,
+    ...colonies.map((colony) => `${Math.round(headCount(colony))} ${colony.species.replaceAll('_', ' ')}`),
+    age === 0 ? 'brand new' : `${age} days old`,
+  ].join(' · ');
 }
 
 interface Text {
@@ -59,7 +63,7 @@ export function renderTable(result: ScenarioResult, { color, label }: { color: b
   const alive = [...result.alive].map(([species, counts]) => `${species.replaceAll('_', ' ')} ${counts.join('/')}`);
   return [
     `${label} — ${result.setup.about}`,
-    describe(result.setup),
+    describe(result.opened),
     '',
     grid(header, rows, 2),
     ...(alive.length === 0 ? [] : [`alive ${result.days.map((d) => `d${d}`).join('/')}: ${alive.join(' · ')}`]),

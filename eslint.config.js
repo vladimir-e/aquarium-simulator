@@ -60,7 +60,7 @@ export default [
     rules: {
       'no-restricted-imports': [
         'error',
-        { patterns: [{ regex: '/(keeper|cli|ui)/', message: 'The engine imports nothing built on it.' }] },
+        { patterns: [{ regex: '/(keeper|presets|cli|ui)/', message: 'The engine imports nothing built on it.' }] },
       ],
     },
   },
@@ -72,7 +72,29 @@ export default [
         {
           patterns: [
             { regex: '/simulation/(?!index\\.js$)', message: "Import the engine through its public entry, 'simulation/index.js'." },
-            { regex: '/(cli|ui)/', message: 'The keeper imports the engine and nothing else.' },
+            { regex: '/(presets|cli|ui)/', message: 'The keeper imports the engine and nothing else.' },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/presets/**/*.ts'],
+    languageOptions: {
+      globals: {
+        structuredClone: 'readonly',
+      },
+    },
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '/(simulation|keeper)/(?!index\\.js$)',
+              message: "Import the engine and the keeper through their public entries, 'simulation/index.js' and 'keeper/index.js'.",
+            },
+            { regex: '/(cli|ui)/', message: 'Presets import the engine and the keeper and nothing else.' },
           ],
         },
       ],

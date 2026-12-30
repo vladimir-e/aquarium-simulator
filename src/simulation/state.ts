@@ -334,6 +334,13 @@ export function quietAlerts(): AlertState {
   };
 }
 
+/**
+ * The version of what a tank is saved as. Bump it whenever the shape of
+ * `SimulationState` or `TunableConfig` changes: a state saved under another is
+ * refused, not migrated.
+ */
+export const STATE_VERSION = 29;
+
 export interface SimulationState {
   /** Current simulation tick (1 tick = 1 hour) */
   tick: number;

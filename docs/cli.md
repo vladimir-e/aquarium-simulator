@@ -1,10 +1,16 @@
 # Headless commands
 
-`src/cli/sim.ts` drives the engine headless (`npx tsx src/cli/sim.ts <command>`); `src/cli/amp/command.ts` transcribes Add-my-Pet entries (`npm run amp`).
+`src/cli/sim.ts` drives the engine headless (`npx tsx src/cli/sim.ts <command>`); `src/cli/amp/command.ts` transcribes Add-my-Pet entries (`npm run amp`), and `src/cli/presets/command.ts` grows the tanks saved ahead of time (`npm run presets`).
+
+## Presets
+
+`npm run presets` grows every recipe — the presets, and the scenarios' own tanks — from an empty tank to its age and saves it, in about half a minute. Each is stamped with its recipe, the default constants and the state version. `npm run presets:check` grows them all again and fails if one no longer matches; two builds of Node may differ in a float's last bits, so it lets a part in a billion go. Both take recipe ids: `npm run presets -- community hot`.
+
+Run it after a mechanics change, before the scenarios, and commit what it saves.
 
 ## Scenarios
 
-`npm run scenarios` runs every setup tank headless on a keeper's schedule and prints its readings at days 1, 7, 30, 90 and 300, each graded green/amber/red against a plausibility band. A run is 90 days by default and any length with `--days`; the final day is always sampled. Beside the water chemistry, `waste` reads the organic waste standing in the water and `mulm` what the bed holds, both in mg/L — mulm per litre of tank, `—` over a bare bottom. `AOB` and `NOB` are the nitrifying bacteria in bacteria units, `on media` the part of each on the filter media, and `fish mass mean` is grams a fish, all ungraded; `fish reserve` is how full the fish's reserves run, which drains weeks before `fish health` falls. Each species of snail or shrimp adds its mass in grams, 0 once it has died out, and its condition. A line under the table counts each species alive on every sample day, snails and shrimp by their head count.
+`npm run scenarios` runs every setup headless — a grown tank, and a keeper for it — and prints its readings at days 1, 7, 30, 90 and 300 after it is opened, each graded green/amber/red against a plausibility band. A run is 90 days by default and any length with `--days`; the final day is always sampled. Beside the water chemistry, `waste` reads the organic waste standing in the water and `mulm` what the bed holds, both in mg/L — mulm per litre of tank, `—` over a bare bottom. `AOB` and `NOB` are the nitrifying bacteria in bacteria units, `on media` the part of each on the filter media, and `fish mass mean` is grams a fish, all ungraded; `fish reserve` is how full the fish's reserves run, which drains weeks before `fish health` falls. Each species of snail or shrimp adds its mass in grams, 0 once it has died out, and its condition. A line under the table counts each species alive on every sample day, snails and shrimp by their head count.
 
 ```bash
 npm run scenarios                                  # every setup, 90 days
@@ -15,9 +21,17 @@ npm run scenarios -- --json=/tmp/before.json       # machine-readable results, `
 npm run scenarios -- --feed=1g --diff=/tmp/before.json  # only readings that moved against a saved run
 ```
 
-Setups: `nano`, `low-tech`, `high-tech`, `community`, `sword-gravel`, `low-flow`, `cold`, `hot`, `old-tank`, `guppy-pair`, `neon-pair`, `snail-boom`, `shrimp-tank`, `shrimp-fish`.
+Setups: `nano`, `low-tech`, `high-tech`, `community`, `sword-gravel`, `low-flow`, `cold`, `hot`, `old-tank`, `guppy-pair`, `neon-pair`, `snail-boom`, `shrimp-tank`, `shrimp-fish`. `low-tech`, `high-tech`, `community` and `shrimp-tank` are presets; the rest are grown for the table.
 
-Tweaks apply to every setup in the run:
+Tweaks apply to every setup in the run, and what one touches decides the tank it opens:
+
+- **The keeper** — chores, and what befalls the tank once: the saved tank is opened as it is, and the tweak begins with the run. Days count from the opening.
+- **How the tank came to be** — its size, kit, tap, room, planting, stock, or a tunable: no saved tank is that one, so it is grown again under the tweak, which takes seconds. A tank with `--light=1.5` has lived under that light since its first day.
+- **`--uncycled`** opens the tank at age 0 instead, everything its life ever puts in it there at once.
+
+A saved tank whose recipe or constants have moved on is grown again the same way. A changed mechanic shows in neither, so run `npm run presets` after one.
+
+**The keeper**
 
 | Flag | Effect |
 | --- | --- |
@@ -28,21 +42,7 @@ Tweaks apply to every setup in the run:
 | `--root-tab=4tab/30d` | Root tabs pushed into the bed — whole tabs, up to the engine's per-push cap — optional period; monthly by default |
 | `--trim[=2w]` | Cut every plant to 85 % and thin the youngest until the planting fits its floor; planted setups trim weekly |
 | `--scrub[=1w]`, `--top-off[=1d]` | Maintenance chores, optional period |
-| `--<chore>=off` | Drop that chore from the schedule |
-| `--plant=java_fern:3:40` | Add a plant group (species:count:size, size a % of one full unit, from `MIN_PLANTABLE_SIZE` (1) to 100) |
-| `--fish=neon_tetra:6:40`, `--fish=off` | Add a group of females (species:count:size, size a % of grown length from a hatchling's to 90, 80 when left out), or take every fish out |
-| `--colony=pest_snail:5`, `--colony=off` | Add a colony of snails or shrimp by head count (species:count; `pest_snail`, `nerite`, `cherry_shrimp`, `amano_shrimp`), in place of the setup's own of that species; `--colony=off` takes every one out |
-| `--rock=calcite_rock:2` | Add hardscape pieces (type:count) |
-| `--tap-kh=8` | Tap water carbonate hardness, dKH |
-| `--tap-gh=10` | Tap water general hardness, dGH |
-| `--light=1.5`, `--light=1.5:12` | Scale fixture PAR, and set the hours a day it burns |
-| `--co2=4`, `--co2=off` | CO₂ bubbles per second, on an hour before the lights, or none |
-| `--air-pump` | Run an air stone all day |
-| `--gal=40` | Change tank volume |
-| `--room=60` | Room temperature, °F |
-| `--room-co2=420` | CO₂ in the room's air, ppm: 800 by default, a lived-in room's; outdoors is about 420 |
-| `--room-humidity=70` | Relative humidity of the room's air, %: 50 by default |
-| `--heater=90`, `--heater=off` | Heater target, °F, or no heater: the water starts at the room's temperature. The heater keeps its rated wattage, so drive a hot tank with `--room=95 --heater=off`, as the `hot` setup does at 90 °F |
+| `--<chore>=off` | Drop that chore |
 | `--heater-off=30` | On that day the heater fails for good: the water cools from its target toward the room |
 | `--filter-off=30:12` | On that day the filter stops for that many hours, and the readings gain the days after it |
 | `--blackout=30:5` | On that day the light goes off for that many days, and the readings gain the days after it |
@@ -50,8 +50,27 @@ Tweaks apply to every setup in the run:
 | `--filter-clean=4w:tank`, `--filter-clean=30:tap` | Rinse the filter media in tank or tap water, every period or once on that day |
 | `--media-swap=30`, `--media-swap=30:50%` | On that day, replace the filter media, or that share of them, with fresh |
 | `--ammonia=1:2ppm` | On that day, one dose of bottled ammonia, by the rise in total ammonia. A fishless cycle: `low-flow --uncycled --fish=off --feed=off --ammonia=1:2ppm` |
-| `--uncycled` | Start without a cycled biofilter |
 | `--rescape=30` | On that day, lift and reset every hardscape piece and uproot every other plant |
+
+**How the tank came to be**
+
+| Flag | Effect |
+| --- | --- |
+| `--plant=java_fern:3:40` | Plant a group on day 1 (species:count:size, size a % of one full unit, from `MIN_PLANTABLE_SIZE` (1) to 100) |
+| `--fish=neon_tetra:6:40`, `--fish=off` | Add a group of females (species:count:size, size a % of grown length from a hatchling's to 90, 80 when left out) the day the last of its animals goes in, or take every fish out |
+| `--colony=pest_snail:5`, `--colony=off` | Add a colony of snails or shrimp by head count (species:count; `pest_snail`, `nerite`, `cherry_shrimp`, `amano_shrimp`), in place of the tank's own of that species; `--colony=off` takes every one out |
+| `--rock=calcite_rock:2` | Add hardscape pieces (type:count) |
+| `--tap-kh=8` | Tap water carbonate hardness, dKH |
+| `--tap-gh=10` | Tap water general hardness, dGH |
+| `--light=1.5`, `--light=1.5:12` | Scale fixture PAR, and set the hours a day it burns |
+| `--co2=4`, `--co2=off` | CO₂ bubbles per second, on an hour before the lights, or none |
+| `--air-pump` | Run an air stone all day |
+| `--gal=40` | Change tank volume, the heater's watts with it |
+| `--room=60` | Room temperature, °F |
+| `--room-co2=420` | CO₂ in the room's air, ppm: 800 by default, a lived-in room's; outdoors is about 420 |
+| `--room-humidity=70` | Relative humidity of the room's air, %: 50 by default |
+| `--heater=90`, `--heater=off` | Heater target, °F, or no heater. The heater keeps its rated wattage, so drive a hot tank with `--room=95 --heater=off`, as the `hot` setup does at 90 °F |
+| `--uncycled` | Open the tank new, with no biofilter, and everything its life puts in it there at once |
 | `--set=path.to.tunable=value` | Override a tunable |
 
 Periods are `<n>d` or `<n>w`; without one, feeding and top-off are daily, root tabs monthly and every other chore weekly. A chore set for one day adds the days after it to the readings.

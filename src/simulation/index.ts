@@ -12,6 +12,7 @@ export type {
   LidType,
   Lid,
   AutoTopOff,
+  Co2Generator,
   Equipment,
   AlertState,
   Plant,
@@ -22,6 +23,7 @@ export type {
   Blooms,
 } from './state.js';
 export {
+  STATE_VERSION,
   createSimulation,
   quietAlerts,
   calculateHardscapeSlots,

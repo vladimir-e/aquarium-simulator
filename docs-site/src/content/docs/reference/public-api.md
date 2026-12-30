@@ -3,15 +3,16 @@ title: "Public API"
 description: "What the npm package exposes: creating a tank, advancing it, acting on it, reading it, and the types that come with all of it."
 ---
 
-`aquarium-simulator` publishes two modules. The package root is the engine, and
+`aquarium-simulator` publishes three modules. The package root is the engine,
 `aquarium-simulator/keeper` is [the keeper](/concepts/the-keeper/), which carries
-a tank forward on the root's own exports. Nothing reaches past either barrel.
+a tank forward on the root's own exports, and `aquarium-simulator/presets` is
+[the presets](/reference/presets/), built on both. Nothing reaches past a barrel.
 
 | Property | Value |
 |---|---|
 | Package | `aquarium-simulator`, MIT |
 | Format | ESM only, types included |
-| Published | `dist/` — the engine and the keeper. The web UI is not part of the package |
+| Published | `dist/` — the engine, the keeper and the presets. The web UI is not part of the package |
 | Runtime dependency | `immer`, and nothing else |
 | Mutation | None. Every entry point returns a new state |
 
@@ -41,6 +42,14 @@ for (let hour = 0; hour < 24; hour++) {
 | Run it | `runForward`, `RunOptions`, `RunLength`, `Run`, `Refusal`, `History` | The tank some days on, a history of the way there, and every chore refused |
 | Do one chore | `doChore`, `ChoreResult` | A chore done now, answered as `applyAction` answers, with whether the tank refused it |
 | Read its clock | `KEEPER_HOUR`, `SAMPLE_HOUR`, `dayOf` | The hours chores fall at for a keeper who names none and samples always do, and the day a tick falls on, from 1 |
+
+## Opening a grown tank
+
+| Capability | Exports of `aquarium-simulator/presets` | What it gives you |
+|---|---|---|
+| Open a preset | `openPreset`, `OpenedPreset`, `PRESETS`, `Preset`, `PresetId` | A grown tank and its keeper, and the recipes to list them by |
+| Grow a recipe | `growPreset`, `emptyTank`, `Recipe`, `Grown` | The tank a recipe of your own grows into, and the chores of its life refused |
+| Write one | `fish`, `plant`, `colony`, `fishlessCycle`, `over`, and the kit and chore helpers beside them | A life and a tank in a few lines of plain data |
 
 ## Capabilities
 

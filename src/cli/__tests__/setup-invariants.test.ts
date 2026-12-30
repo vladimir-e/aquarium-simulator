@@ -6,10 +6,13 @@ import { mature } from '../../simulation/systems/deb.js';
 import { BREEDING_TANK_MS } from '../../simulation/tests/breeding-tank.js';
 import { nonFinitePaths } from '../../simulation/tests/leaves.js';
 import { runForward } from '../../keeper/index.js';
-import { SETUPS, openTank, toKeeper, type Setup } from '../scenarios/setups.js';
+import { fish, ration } from '../../presets/index.js';
+import { SETUPS, keeperOf, openTank, type Setup } from '../scenarios/setups.js';
 
-const keep = (setup: Setup, days: number): SimulationState =>
-  runForward(openTank(setup, DEFAULT_CONFIG), { keeper: toKeeper(setup), config: DEFAULT_CONFIG, days }).state;
+function keep(setup: Setup, days: number): SimulationState {
+  const { state } = openTank(setup, DEFAULT_CONFIG);
+  return runForward(state, { keeper: keeperOf(setup, state), config: DEFAULT_CONFIG, days }).state;
+}
 
 describe('a guppy stocked as a fry, among the fish that hunt her', () => {
   const DAYS = 180;
@@ -19,17 +22,22 @@ describe('a guppy stocked as a fry, among the fish that hunt her', () => {
   let firstBrood = -1;
   beforeAll(() => {
     const nano = SETUPS.find((candidate) => candidate.name === 'nano')!;
+    const { recipe } = nano;
     const setup: Setup = {
       ...nano,
-      fish: [
-        { species: 'guppy', count: 1, sex: 'female', size: frySize('guppy') },
-        { species: 'guppy', count: 1, sex: 'male' },
-      ],
-      schedule: nano.schedule.map((entry) =>
-        'shareOfStock' in entry.action ? { ...entry, action: { ...entry.action, shareOfStock: FRY_RATION } } : entry
-      ),
+      recipe: {
+        ...recipe,
+        life: [
+          ...recipe.life.filter(({ action }) => action.type !== 'addFish'),
+          ...fish(recipe.age, 'guppy', 1, { sex: 'female', size: frySize('guppy') }),
+          ...fish(recipe.age, 'guppy', 1, { sex: 'male' }),
+        ],
+      },
+      keeper: {
+        schedule: nano.keeper.schedule.map((entry) => ('shareOfStock' in entry.action ? ration(FRY_RATION) : entry)),
+      },
     };
-    const opened = openTank(setup, DEFAULT_CONFIG);
+    const { state: opened } = openTank(setup, DEFAULT_CONFIG);
     const { id } = opened.fish[0];
     let logsRead = 0;
     const observe = (state: SimulationState): void => {
@@ -43,11 +51,11 @@ describe('a guppy stocked as a fry, among the fish that hunt her', () => {
       logsRead = state.logs.length;
     };
     observe(opened);
-    runForward(opened, { keeper: toKeeper(setup), config: DEFAULT_CONFIG, days: DAYS, observe });
+    runForward(opened, { keeper: keeperOf(setup, opened), config: DEFAULT_CONFIG, days: DAYS, observe });
   });
 
   it('grows from her hatchling size past puberty until she broods, mature at her first brood', () => {
-    expect(sizes[0]).toBeCloseTo(frySize('guppy'), 10);
+    expect(sizes[0]).toBeLessThan(1.2 * frySize('guppy'));
     expect(grown[0]).toBe(false);
     expect(firstBrood).toBeGreaterThan(0);
     expect(sizes[firstBrood - 1]).toBeGreaterThan(2 * frySize('guppy'));

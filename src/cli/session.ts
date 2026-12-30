@@ -8,12 +8,12 @@
 
 import { mkdirSync, readFileSync, writeFileSync, existsSync, renameSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { clutchesWithMothers, type SimulationState } from '../simulation/index.js';
+import { clutchesWithMothers, STATE_VERSION, type SimulationState } from '../simulation/index.js';
 import { type TunableConfig, DEFAULT_CONFIG } from '../simulation/config/index.js';
 import type { HistorySnapshot } from './history.js';
 
 /**
- * Bump whenever the persisted `SimulationState` shape changes so stale
+ * A session is saved at the engine's `STATE_VERSION`, so stale
  * sessions are rejected by {@link loadSession} rather than crashing on a
  * missing field. Parallel to the UI's `PERSISTENCE_VERSION`. Pre-launch
  * rule is reject, not migrate.
@@ -218,7 +218,7 @@ import type { HistorySnapshot } from './history.js';
  * v2 added `Fish.stage` + `state.clutches` (breeding) and the saturating
  *    surplus bank.
  */
-export const SESSION_VERSION = 29;
+export const SESSION_VERSION = STATE_VERSION;
 export const DEFAULT_SESSION_PATH = resolve(process.cwd(), '.simstate/current.json');
 
 export interface Session {

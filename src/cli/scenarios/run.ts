@@ -1,12 +1,13 @@
 import type { SimulationState } from '../../simulation/index.js';
 import { getPh } from '../../simulation/core/carbonate.js';
 import type { TunableConfig } from '../../simulation/config/index.js';
-import { SAMPLE_HOUR, dayOf, runForward, type Refusal } from '../../keeper/index.js';
+import { SAMPLE_HOUR, runForward, type Refusal } from '../../keeper/index.js';
 import { toFahrenheit } from '../units.js';
 import { headCount } from '../../simulation/livestock/colonies/body.js';
 import { alertLines } from '../../simulation/livestock/tolerance.js';
 import { READINGS, gradeReading, type Grade, type ReadingId } from './readings.js';
-import { openTank, toKeeper, type Setup } from './setups.js';
+import { isWatched } from './schedule-flags.js';
+import { keeperOf, openTank, type Setup } from './setups.js';
 
 const STANDARD_DAYS = [1, 7, 30, 90, 300];
 
@@ -29,11 +30,14 @@ export interface TraceRow {
 
 export interface ScenarioResult {
   setup: Setup;
+  /** The tank as the run found it. */
+  opened: SimulationState;
   days: number[];
   cells: Record<ReadingId, Cell[]>;
   /** Every species the tank held on a sample day, by how many on each. */
   alive: Map<string, number[]>;
   trace: TraceRow[];
+  /** Every chore refused, in the tank's making and in the run. */
   refusals: Refusal[];
 }
 
@@ -54,8 +58,6 @@ const round = (value: number, digits: number): number => {
   return Math.round(value * factor) / factor;
 };
 
-const tickOfDay = (day: number): number => (day - 1) * 24 + SAMPLE_HOUR;
-
 const traceRow = ({ tick, resources }: SimulationState): TraceRow => ({
   hour: tick % 24,
   par: resources.light,
@@ -71,17 +73,16 @@ const headsOf = ({ fish, plants, colonies }: SimulationState): { species: string
 ];
 
 export function runScenario(setup: Setup, { days, config, traceDay }: RunOptions): ScenarioResult {
-  const oneOffs = setup.schedule.flatMap((entry) => ('on' in entry ? [entry.on] : []));
-  const outages = [setup.filterOff, setup.blackout].flatMap((outage) => (outage === undefined ? [] : [outage.day]));
-  const marks = sampleDays(days, [...outages, ...oneOffs]);
-  const traceHours = traceDay === undefined ? [] : Array.from({ length: 24 }, (_, hour) => (traceDay - 1) * 24 + hour);
+  const { state: opened, refusals: unmade } = openTank(setup, config);
+  const tickOf = (day: number, hour: number): number => opened.tick + (day - 1) * 24 + hour;
+  const marks = sampleDays(days, setup.keeper.schedule.filter(isWatched).map(({ on }) => on));
+  const traceHours = traceDay === undefined ? [] : Array.from({ length: 24 }, (_, hour) => tickOf(traceDay, hour));
 
-  const opened = openTank(setup, config);
   const start = Object.fromEntries(READINGS.map((r) => [r.id, r.read(opened, config)])) as Record<ReadingId, number | null>;
   const { history, refusals } = runForward(opened, {
-    keeper: toKeeper(setup),
+    keeper: keeperOf(setup, opened),
     config,
-    untilTick: Math.max(tickOfDay(marks[marks.length - 1]!), ...traceHours),
+    untilTick: Math.max(tickOf(marks[marks.length - 1]!, SAMPLE_HOUR), ...traceHours),
     sampleAt: traceHours,
   });
 
@@ -89,7 +90,7 @@ export function runScenario(setup: Setup, { days, config, traceDay }: RunOptions
   const alive = new Map<string, number[]>();
   const byTick = new Map(history.map((state) => [state.tick, state]));
   marks.forEach((day, column) => {
-    const state = byTick.get(tickOfDay(day))!;
+    const state = byTick.get(tickOf(day, SAMPLE_HOUR))!;
     for (const { species, count } of headsOf(state)) {
       if (!alive.has(species)) alive.set(species, marks.map(() => 0));
       alive.get(species)![column]! += count;
@@ -100,7 +101,7 @@ export function runScenario(setup: Setup, { days, config, traceDay }: RunOptions
       const value = raw === null ? null : round(raw, reading.digits);
       const grade = gradeReading(reading, value, {
         day,
-        cycled: setup.cycled,
+        cycled: !setup.uncycled,
         start: start[reading.id],
         lines,
         overrides: setup.bands,
@@ -109,6 +110,6 @@ export function runScenario(setup: Setup, { days, config, traceDay }: RunOptions
     }
   });
 
-  const trace = [opened, ...history].filter(({ tick }) => dayOf(tick) === traceDay).map(traceRow);
-  return { setup, days: marks, cells, alive, trace, refusals };
+  const trace = [opened, ...history].filter(({ tick }) => traceHours.includes(tick)).map(traceRow);
+  return { setup, opened, days: marks, cells, alive, trace, refusals: [...unmade, ...refusals] };
 }

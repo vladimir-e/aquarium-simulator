@@ -12,10 +12,10 @@ were tuned against.
 
 ## Whole tanks: the scenario runner
 
-Whole-tank behaviour is judged by running the preset tanks headless — nano,
-low-tech, high-tech, community, sword-gravel, low-flow, cold and hot, and a guppy
-and a neon pair left to breed, whose head count is the reading — under
-[a keeper](/concepts/the-keeper/), sampled at fixed days and always on the last one. Each reading but the
+Whole-tank behaviour is judged by running grown tanks headless — some of them
+[presets](/reference/presets/), the rest grown to press one mechanic: a cold room
+and a hot one, soft water left to run out, a pair left to breed, snails overfed —
+each under [a keeper](/concepts/the-keeper/), sampled at fixed days and always on the last one. Each reading but the
 sizes with no right value, a colony's and a fish's mean mass, is graded against a
 plausibility band:
 
@@ -44,7 +44,9 @@ The test suite pins what holds regardless of tuning:
 | Determinism | The same seed runs the same life |
 
 A test never pins a whole-tank outcome or a coefficient's value; those move
-every time a mechanic lands.
+every time a mechanic lands. The one place that states outcomes is the presets'
+own tests, and it states them as relations: the starter kit's fish live under its
+keeper and die without the water changes.
 
 ## Source
 

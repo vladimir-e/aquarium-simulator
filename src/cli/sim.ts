@@ -269,7 +269,7 @@ function printHelp(): void {
       '      [--ammonia=<day>:<n>ppm]',
       '      [--trim[=<period>]] [--scrub[=<period>]] [--top-off[=<period>]]',
       '                            (<period> is <n>d or <n>w; overrides the keeper; =off drops a chore)',
-      '                            (headless preset tanks, readings banded G/A/R; no session)',
+      '                            (grown tanks run headless, readings banded G/A/R; no session)',
       '',
       'Session persists at .simstate/current.json.',
     ].join('\n') + '\n'

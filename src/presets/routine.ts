@@ -1,0 +1,59 @@
+import type { AddColonyAction, AddFishAction, AddPlantAction } from '../simulation/index.js';
+import type { Chore, Schedule, ScheduleEntry } from '../keeper/index.js';
+
+export const DAILY = 1;
+export const WEEKLY = 7;
+export const MONTHLY = 30;
+
+/** Size a trim cuts plants back to, % of a full unit. */
+export const TRIM_TARGET = 85;
+
+/** Share of the bed's mulm a gravel vac pulls at a water change. */
+export const VACUUM_SHARE = 0.15;
+
+/** The day's food as a share of the stock's mass that keeps fish fed without fouling the water. */
+export const RATION = 0.01;
+
+/** The size a plant comes from the shop at, % of a full unit. */
+export const PLANTING_SIZE = 50;
+
+export const daily = (action: Chore): ScheduleEntry => ({ every: DAILY, action });
+export const weekly = (action: Chore): ScheduleEntry => ({ every: WEEKLY, action });
+export const monthly = (action: Chore): ScheduleEntry => ({ every: MONTHLY, action });
+
+/** A water change with the gravel vac run over the bed. */
+export const change = (amount: number, vacuum = VACUUM_SHARE): Chore => ({ type: 'waterChange', amount, vacuum });
+export const ration = (shareOfStock = RATION): ScheduleEntry => daily({ type: 'feed', shareOfStock });
+export const topOff = daily({ type: 'topOff' });
+export const scrub = weekly({ type: 'scrubAlgae' });
+export const trim: Schedule = [weekly({ type: 'trimPlants', targetSize: TRIM_TARGET }), weekly({ type: 'thinPlanting' })];
+export const dose = (amountMl: number): ScheduleEntry => weekly({ type: 'dose', amountMl });
+export const rootTabs = (count: number): ScheduleEntry => monthly({ type: 'rootTab', count });
+
+const times = (count: number, entry: ScheduleEntry): Schedule => Array.from({ length: count }, () => entry);
+
+export const fish = (
+  on: number,
+  species: AddFishAction['species'],
+  count: number,
+  bought: Pick<AddFishAction, 'sex' | 'size'> = {}
+): Schedule => times(count, { on, action: { type: 'addFish', species, ...bought } });
+
+export const plant = (on: number, species: AddPlantAction['species'], count: number, initialSize = PLANTING_SIZE): Schedule =>
+  times(count, { on, action: { type: 'addPlant', species, initialSize } });
+
+export const colony = (on: number, species: AddColonyAction['species'], count: number): ScheduleEntry => ({
+  on,
+  action: { type: 'addColony', species, count },
+});
+
+/** A routine kept over some days of a life: from one, and until another where it is given. */
+export const over = (from: number, until: number | undefined, routine: Schedule): Schedule =>
+  routine.map((entry) => ('on' in entry ? entry : { ...entry, from, ...(until === undefined ? {} : { until }) }));
+
+/** A fishless cycle: bottled ammonia every week, and most of the water changed on the last day for what it made. */
+export const fishlessCycle = (days: number, ppm = 1): Schedule => [
+  { on: 1, action: { type: 'doseAmmonia', ppm } },
+  ...over(1, days - WEEKLY, [weekly({ type: 'doseAmmonia', ppm })]),
+  { on: days, action: change(0.8) },
+];
