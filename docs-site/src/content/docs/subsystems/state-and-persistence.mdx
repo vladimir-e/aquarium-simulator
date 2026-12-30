@@ -42,7 +42,7 @@ it was handed, so the state a tick began with is still readable when it ends.
 | `environment` | Room temperature, tap temperature, tap KH and GH — what the tank sits in |
 | `equipment` | Eleven fixtures, each with its own settings and schedule |
 | `plants` · `fish` · `clutches` | The organisms, as arrays of individuals. A plant carries its lineage — `parentId`, `familyId` — its `age` and its `vigour` beside its condition and its `budget` — reserve, tissue, the plantlet's buffer and the stores, its size read off the tissue ([Plants](/subsystems/plants/#lineage-family-age-and-vigour)) |
-| `colonies` | One entry per species of snail present: its pooled `budget` — structure and reserve — `gut`, condition and toxin loads, its head count read off the structure ([Colonies](/subsystems/colonies/)) |
+| `colonies` | One entry per species of snail or shrimp present: its pooled `budget` — structure and reserve — `gut`, condition and toxin loads, its head count read off the structure ([Colonies](/subsystems/colonies/)) |
 | `algae` | One bloom per kind, keyed by kind — `greenWater`, `film` — each its condition and its `budget`, its coverage read off the tissue against its habitat: a population, not an array of individuals |
 | `rng` | The seed and the stream position every draw comes off |
 | `logs` | The event stream |

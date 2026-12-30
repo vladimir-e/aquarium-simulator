@@ -305,6 +305,30 @@ describe('nitrogen mass', () => {
     }
   });
 
+  it('is conserved with every mineral as fish hunt shrimp and snails that breed and age beside them, against the food alone', () => {
+    const { foodNitrogenFraction: n } = DEFAULT_CONFIG.livestock;
+    const minerals = DEFAULT_CONFIG.nutrients.foodMineralContent;
+    const start = produce(cycledBareTank(), (draft) => {
+      draft.fish = [tetra('a'), tetra('b'), fishRecord({ id: 'angel', species: 'angelfish', size: 60 })];
+      draft.colonies = [stockColony('cherry_shrimp', 400), stockColony('pest_snail', 40), stockColony('amano_shrimp', 5)];
+    });
+    let state = start;
+    let caught = 0;
+    for (let hour = 0; hour < 20 * 24; hour++) {
+      const fed = hour % 24 === 0 ? ofFood(0.2) : ofFood(0);
+      const { end, livestock } = runHour(produce(state, (draft) => void (draft.resources.food = addOrganics(draft.resources.food, fed))));
+      caught += sum(livestock.colonies.map(({ taken }) => taken.grams));
+      state = end;
+    }
+
+    expect(caught).toBeGreaterThan(0);
+    expect(state.colonies).toHaveLength(3);
+    expect((nitrogenInPools(state) - 20 * 0.2 * n) / nitrogenInPools(start)).toBeCloseTo(1, 10);
+    for (const m of WASTE_NUTRIENTS) {
+      expect((mineralsInPools(state, m) - 20 * 0.2 * minerals[m]) / mineralsInPools(start, m)).toBeCloseTo(1, 10);
+    }
+  });
+
   it('is conserved over a month of guppies breeding, hunting their fry, growing and wearing, against the food alone', () => {
     const { foodNitrogenFraction: n } = DEFAULT_CONFIG.livestock;
     const minerals = DEFAULT_CONFIG.nutrients.foodMineralContent;

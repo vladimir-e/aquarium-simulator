@@ -1,11 +1,13 @@
 /**
  * The colony roster: animals kept by the crowd, each species one pooled stock.
  * A colony is a fish without the individual, so a species is written in the
- * terms a fish is, and in three of its own: the size its animals stand at, the
- * surface it fills, and what it eats.
+ * terms a fish is, and in four of its own: the size its animals stand at, the
+ * surface it fills, what it eats, and how exposed it is to the fish.
  */
 
-import type { DebParams } from '../../systems/deb.js';
+import type { LivestockConfig } from '../../config/livestock.js';
+import { growthRate, hatchling, size, type DebParams } from '../../systems/deb.js';
+import { preyVulnerability } from '../../systems/fish-health.js';
 import { HOURS_PER_DAY } from '../../core/clock.js';
 import { thermalPace, type ThermalPace } from '../../core/kinetics.js';
 import type { OrganicResourceKey } from '../../resources/index.js';
@@ -29,12 +31,15 @@ export interface ColonySpeciesData extends AnimalTraits {
   habitatDensity: number;
   /** Grams of each food per cm² of habitat it would half-fill its gut at, were there no other. */
   diet: Record<ColonyFood, number>;
+  /** Share of the tank's hunting that reaches one of them in the open: 1 bare, less behind a shell. */
+  preyExposure: number;
 }
 
 /** Set by hand from what keepers hold shrimp under: a tank fish live in without a mark can be one shrimp die in. */
 const SHRIMP = {
   toxinEdges: { ammonia: 0.008, nitrite: 0.15, nitrate: 30 },
   softWaterSensitivity: 5,
+  preyExposure: 1,
 } satisfies Partial<ColonySpeciesData>;
 
 /**
@@ -66,6 +71,7 @@ export const COLONY_SPECIES_DATA: Record<ColonySpecies, ColonySpeciesData> = {
     recruitment: 1,
     habitatDensity: 0.1,
     diet: { food: 4e-4, film: 5e-4, waste: 1e-2, mulm: 2e-2 },
+    preyExposure: 0.05,
     budget: { kind: 'entry', entry: Physella_acuta },
   },
   nerite: {
@@ -80,6 +86,7 @@ export const COLONY_SPECIES_DATA: Record<ColonySpecies, ColonySpeciesData> = {
     recruitment: 0,
     habitatDensity: 0.01,
     diet: { food: 4e-3, film: 1e-4, waste: 4e-2, mulm: 4e-2 },
+    preyExposure: 0.02,
     budget: {
       kind: 'proxy',
       base: Theodoxus_fluviatilis,
@@ -145,4 +152,16 @@ export const colonyThermalPace = (species: ColonySpecies, temperatureC: number):
 export function ageingRate(species: ColonySpecies, tau: number): number {
   const midRange = colonyThermalPace(species, bandMiddle(COLONY_SPECIES_DATA[species])).tau;
   return (LIFESPAN_HAZARD * tau) / (HOURS_PER_DAY * readingOf(species).female.lifespanDays * midRange);
+}
+
+/**
+ * What the fish find of a young animal before it stands at the colony's mean
+ * size, in hours at no size at all and a pace of 1: its vulnerability summed
+ * over the growth between, fed without limit.
+ */
+export function youngExposure(species: ColonySpecies, config: LivestockConfig): number {
+  const p = colonyParams(species);
+  const outgrown =
+    preyVulnerability(size(hatchling(p), p), config) - preyVulnerability(COLONY_SPECIES_DATA[species].meanSize, config);
+  return outgrown / (config.preyVulnerabilityExponent * growthRate(p));
 }

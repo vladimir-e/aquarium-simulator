@@ -1,6 +1,6 @@
 ---
 title: Colonies
-description: Snails kept by the crowd — a fish without the individual, one pooled stock per species on the fish's energy budget, health and toxin loads, that grazes film, clears leftovers and booms on overfeeding.
+description: Snails and shrimp kept by the crowd — a fish without the individual, one pooled stock per species on the fish's energy budget, health and toxin loads, that grazes film, clears leftovers, breeds into the room it has and is hunted by the fish.
 ---
 
 import { Badge } from '@astrojs/starlight/components';
@@ -28,28 +28,33 @@ snails" is grams, read for the keeper.
 | Shell wear | <Badge text="scaffolding" variant="caution" /> | Harm on the water's calcite saturation; its edge and severity are set by hand. |
 | Die-back | <Badge text="settled" variant="success" /> | The plants' shedding shape; the bodies rot. |
 | Food | <Badge text="scaffolding" variant="caution" /> | Four sources in one draw with the fish. How thin each species finds a food is set by hand. |
-| Roster | <Badge text="scaffolding" variant="caution" /> | Budgets are Add-my-Pet's, the nerite's by proxy; bands, mean size and habitat density are set by hand. |
+| Roster | <Badge text="scaffolding" variant="caution" /> | Budgets are Add-my-Pet's, all but the pest snail's by proxy; bands, mean size and habitat density are set by hand. |
 | Film as a meal | <Badge text="scaffolding" variant="caution" /> | A full coat weighs many times a real glass film, so a grazer clears less of the glass than it would in life. |
 | Ageing | <Badge text="missing" variant="danger" /> | A colony keeps no ages, so an unharmed one that does not breed never dwindles. |
-| Predation | <Badge text="missing" variant="danger" /> | Fish leave snails alone. |
+| Moulting | <Badge text="scaffolding" variant="caution" /> | Soft water harms shrimp harder than it does fish, by a hand-set factor; GH is one pool, not calcium and magnesium. |
+| Shrimp's toxin edges | <Badge text="scaffolding" variant="caution" /> | Their own for ammonia, nitrite and nitrate, set by hand. Copper is not modelled. |
+| Old age | <Badge text="settled" variant="success" /> | A steady share a year off the species' lifespan: half a colony that raises no young is gone by it. |
+| Predation | <Badge text="scaffolding" variant="caution" /> | The fish's own hunting on a mean animal and its young. How far a habitat hides them, and how far a shell does, is set by hand. |
+| Dying out | <Badge text="missing" variant="danger" /> | A colony thins by shares, so one that dwindles stays in the tank as a fraction of an animal; only condition 0 ends it. |
 | Shrimp | <Badge text="missing" variant="danger" /> | Snails are the only colonies. |
 
 ## How it works
 
 ### The roster
 
-| | Pest snail | Nerite |
-|---|---|---|
-| Stands for | Bladder snails | Tropical nerites |
-| Budget | *Physella acuta*'s entry | *Theodoxus fluviatilis* rescaled to 2.5 cm and 2 g |
-| Animal counted | 0.6 cm · 0.04 g | 2 cm · 1 g |
-| Breeds in fresh water | freely | no: its eggs never hatch |
-| Habitat holds | 1 per 10 cm² | 1 per 100 cm² |
-| Eats | leftover food and film first, then droppings and mulm | film, almost alone |
-| Hardiness | 0.7 | 0.6 |
-| Temperature | 15–30 °C | 20–28 °C |
-| pH · GH | 6.5–9 · 4–30 dGH | 6.8–8.8 · 5–30 dGH |
-| Shell wears under a calcite saturation of | 0.2 | 0.3 |
+| | Pest snail | Nerite | Cherry shrimp | Amano shrimp |
+|---|---|---|---|---|
+| Stands for | Bladder snails | Tropical nerites | *Neocaridina davidi* | *Caridina multidentata* |
+| Budget | *Physella acuta*'s entry | *Theodoxus fluviatilis* rescaled to 2.5 cm and 2 g | *Palaemonetes varians* rescaled to 2.5 cm and 0.13 g | the same, to 5 cm and 1 g |
+| Animal counted | 0.6 cm · 0.04 g | 2 cm · 1 g | 1.1 cm · 0.01 g | 4 cm · 0.5 g |
+| Lifespan | 15 weeks | 3 years | 18 months | 3 years |
+| Breeds in fresh water | freely | no: its eggs never hatch | freely | no: its larvae need brackish water |
+| Habitat holds | 1 per 10 cm² | 1 per 100 cm² | 1 per 50 cm² | 1 per 330 cm² |
+| Eats | leftover food and film first, then droppings and mulm | film, almost alone | leftover food first, then film, droppings and mulm | the same, film harder |
+| Hardiness | 0.7 | 0.6 | 0.5 | 0.6 |
+| Temperature | 15–30 °C | 20–28 °C | 18–28 °C | 18–26 °C |
+| pH · GH | 6.5–9 · 4–30 dGH | 6.8–8.8 · 5–30 dGH | 6.5–8 · 6–15 dGH | 6.5–8 · 6–15 dGH |
+| Shell wears under a calcite saturation of | 0.2 | 0.3 | — | — |
 
 ### Growth
 
@@ -60,9 +65,9 @@ pest snails double in about nine days. The habitat is every surface: glass,
 hardscape, the floor or the bed's top, and the plants' leaves. Fewer young
 find room the fuller it stands, and none in a full one.
 
-Young that find no room, and the eggs a nerite scatters that never hatch, are
-waste. That is the only difference between a species that breeds and one that
-does not.
+Young that find no room, and the eggs of a nerite or an amano that never hatch,
+are waste. That is the only difference between a species that breeds and one
+that does not.
 
 ### Food
 
@@ -76,20 +81,28 @@ does not.
 A colony fills the room in its gut from all four at once, more from one the
 thicker it lies and the better the species finds it. Fish and colonies eat the
 leftover food in one draw, each as fast as it finds it. Fish find a meal at
-once and snails slowly, so a rationed tank's meal goes to the fish and what an overfed one leaves lying goes to the snails. Nothing codes
+once and a colony slowly, so a rationed tank's meal goes to the fish and what an overfed one leaves lying goes to the snails. Nothing codes
 a boom: overfeeding is income, and income is snails.
 
 What a colony eats leaves its pool with all it is made of, and comes back
 through the gut as a fish's meal does. Film short of nitrogen or phosphorus
-builds less snail a gram.
+builds less animal a gram.
 
 ### Condition and die-back
 
 Condition moves on the channels every animal shares, listed under
-[Livestock](/subsystems/livestock/#health), and one of a snail's own. A shell
-is calcite: soft, unbuffered or acid water dissolves it, and past the species'
-edge that is a harm. A CO₂-injected soft tank wears shells as an old tank with
-its KH spent does.
+[Livestock](/subsystems/livestock/#health), read on what snails and shrimp are.
+
+- **Shells.** A snail's shell is calcite: soft, unbuffered or acid water
+  dissolves it, and past the species' edge that is a harm. A CO₂-injected soft
+  tank wears shells as an old tank with its KH spent does.
+- **Moulting.** A shrimp casts its shell to grow and builds the next from the
+  water's calcium and magnesium. In water softer than its GH range moults fail,
+  a harm several times what it is to a fish. Harder water costs it what it costs
+  any animal. There is no moult to wait for: the harm is a rate.
+- **Toxins.** Shrimp carry the fish's toxin loads with edges of their own, well
+  under a fish's, so ammonia, nitrite and nitrate that a hardy fish swims in
+  unhurt thin a shrimp colony.
 
 Under 100 a colony loses a share of itself every hour, small near 100 and
 growing with the square of the deficit; at 0 all of it is dead and the log says
@@ -97,16 +110,42 @@ so. The bodies are waste, and rot into ammonia. A colony short of food burns
 its reserve, then its flesh, and its numbers fall as it does; the ammonia of a
 crash comes from both.
 
+### Old age
+
+A colony keeps no ages, so it loses its old at one steady rate, faster in warm
+water as a fish ages faster. Breeders outpace it. A colony that raises no young
+in fresh water, nerites or amanos, dwindles over years however well it is kept,
+and is topped up from the shop.
+
+### Hunted
+
+The [fish hunt](/subsystems/livestock/#predation) a colony as they hunt fry: by
+the grams each outweighs its mean animal, a litre, and harder the smaller the
+prey.
+
+| Who is caught | How |
+|---|---|
+| Young | Each has to outgrow the fish before it stands among the counted; the more fish, the fewer of the young raised do |
+| Grown | A share of the colony an hour, by how exposed an animal of its mean size still is: near none for an amano |
+| Behind a shell | A small part of either |
+
+An animal hides where its habitat has room, so a sparse colony is hard to find
+and a crowded one lies half in the open. Fish hold a breeding colony small
+rather than wipe it out, and one with no fish over it fills its habitat. What
+the fish catch goes into their guts as food; what they have no room for is
+waste.
+
 ## Key tunables
 
 Colonies run on the [Livestock](/reference/tunables/#livestock) tunables.
-`shellStressSeverity` and `maxSheddingRate` are theirs alone.
+`shellStressSeverity` and `maxSheddingRate` are theirs alone; `predationRate`
+and `preyVulnerabilityExponent` set their hunters as they do a fry's.
 
 ## Seams
 
 | Neighbour | Read | Written |
 |---|---|---|
-| [Livestock](/subsystems/livestock/) | The food the fish leave in the draw they share | — |
+| [Livestock](/subsystems/livestock/) | The food the fish leave in the draw they share; the fish's weights as hunters | What the fish catch, into their guts |
 | [Algae](/subsystems/algae/) | The film standing | The film grazed, its stores with it |
 | [Nitrogen cycle](/subsystems/nitrogen-cycle/) | Ammonia, nitrite and nitrate, which the loads follow | Gill ammonia and minerals; droppings, lost young and bodies as `waste`; `food`, `waste` and mulm eaten |
 | [Water & gases](/subsystems/water-and-gases/) | Oxygen, CO₂, pH, KH and GH | Oxygen drawn and CO₂ breathed out, in the hour's shared solve |

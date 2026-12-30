@@ -37,9 +37,11 @@ export function meanAnimal(colony: Body): DebState {
   };
 }
 
+/** Grams its mean animal weighs, its shell left out. */
+export const meanMass = (colony: Body): number => wetMass(meanAnimal(colony), colonyParams(colony.species));
+
 /** Grams a colony weighs, shells left out. */
-export const colonyMass = (colony: Body): number =>
-  headCount(colony) * wetMass(meanAnimal(colony), colonyParams(colony.species));
+export const colonyMass = (colony: Body): number => headCount(colony) * meanMass(colony);
 
 /** Everything a colony holds as organic matter: its bodies and what is in their guts. */
 export const colonyOrganics = (colony: Body & Pick<Colony, 'gut'>): Organics =>

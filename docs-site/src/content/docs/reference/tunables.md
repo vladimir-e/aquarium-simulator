@@ -227,7 +227,7 @@ A fish's energy budget — growth, reserve, maturity, brood buffer, ageing — c
 | `femaleBufferTurnover` | First-order rate a female resorbs and burns the eggs she has not laid, at 20 °C | /hr |
 | `eggSensitivity` | How many times harder the water harms a laid egg than a fish loaded to that water, as a share of the clutch an hour; a carried brood takes its mother's harm | × |
 | `eggPredationRate` | Share of a laid clutch an hour one gram of predator mass per litre — the grams each fish outweighs an egg — eats, before the clutch's exposure | L/g/hr |
-| `predationRate` | Damage an hour, before hardiness, one gram per litre of predator mass — the grams each larger fish outweighs the prey — does a fish at no size | %/hr per g/L |
+| `predationRate` | Damage an hour, before hardiness, one gram per litre of predator mass — the grams each larger fish outweighs the prey — does a fish at no size; as a share, what it takes of a colony's | %/hr per g/L |
 | `preyVulnerabilityExponent` | How steeply a growing fish outgrows its predators: exposure is `(1 − size / 100)` to this power, size its structural length against grown | — |
 | `maxSheddingRate` | Share of itself a colony loses an hour at condition 0, falling with the square of its deficit to nothing at 100 | /hr |
 
@@ -240,7 +240,7 @@ can move them at runtime.
 | Table | Holds |
 |---|---|
 | Fish species | Per species: its Add-my-Pet energy budget — or a relative's, rescaled by hobby length, weight, maturity age and lifespan — hardiness, temperature / pH / GH / flow tolerance bands, and a breeding block — mode, clutch exposure, the male's share of an egg's cost |
-| Colony species | Per species: its budget, hardiness and tolerance bands as a fish's, the calcite saturation its shell holds at, the size its animals are counted at, the share of its young that live, the heads a cm² holds, and how thin it finds each food |
+| Colony species | Per species: its budget, hardiness and tolerance bands as a fish's, the calcite saturation its shell holds at, the size its animals are counted at, the share of its young that live, the heads a cm² holds, how thin it finds each food and how exposed it is to the fish; a shrimp's own toxin edges and how much harder soft water harms it |
 | Plant species | Per species: growth rate, growth form, hardiness, CO₂ requirement, affinity for bicarbonate, nutrient demand tier, and the PAR band it tolerates, whose low end sets its `Ik` and its rated day |
 | Growth forms | Per form: what one full unit is — its height and how height grows with size, its footprint, its leaf area index — the share of its food it draws through its roots, and its plantlet's size and name |
 | Filters | Per type: biological surface, target turnover, flow ceiling, tank-size ceiling, and whether it is air-driven |

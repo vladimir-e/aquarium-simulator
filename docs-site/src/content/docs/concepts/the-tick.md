@@ -19,7 +19,7 @@ and a month of cycling are all read off the same integer.
 |---|---|---|
 | Environment | The clock advances, the passive readings are recomputed — light, through the green water the hour starts with, flow, surface, air flow — and the hour's light is written into the day's history; then room-driven drift and evaporation apply | The hour has to exist before anything can read it |
 | Equipment | Top-off, substrate, hardscape, heater, CO₂ and doser act on the water they have just met | Equipment answers conditions, so it cannot run ahead of them |
-| Biology | Plants and the blooms in one pass, then the fish, the snail colonies and the embryos developing in their clutches | Each reads the one before it; plants and the blooms draw on the water as one |
+| Biology | Plants and the blooms in one pass, then the fish, the snail and shrimp colonies and the embryos developing in their clutches | Each reads the one before it; plants and the blooms draw on the water as one |
 | Resources | Rot runs on the pools and nitrification on the ammonia the living just made; then everything the hour did to the gases lands, with the air's exchange over it, and what the living shed, which rots from the next hour | The chemistry closes the hour's books on everything emitted above |
 | Eggs and broods | Clutches lose their dead and hatch, and females with a bout ready spawn | Whole eggs come and go once, on the tank the hour left |
 | Alerts | Thresholds are compared against the settled hour, and each crossing is logged once | An alert on a mid-tick number describes a state the tank was never in |

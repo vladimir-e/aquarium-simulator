@@ -15,7 +15,7 @@ npm run scenarios -- --json=/tmp/before.json       # machine-readable results, `
 npm run scenarios -- --feed=1g --diff=/tmp/before.json  # only readings that moved against a saved run
 ```
 
-Setups: `nano`, `low-tech`, `high-tech`, `community`, `sword-gravel`, `low-flow`, `cold`, `hot`, `old-tank`, `guppy-pair`, `neon-pair`.
+Setups: `nano`, `low-tech`, `high-tech`, `community`, `sword-gravel`, `low-flow`, `cold`, `hot`, `old-tank`, `guppy-pair`, `neon-pair`, `snail-boom`, `shrimp-tank`, `shrimp-fish`.
 
 Tweaks apply to every setup in the run:
 
@@ -31,7 +31,7 @@ Tweaks apply to every setup in the run:
 | `--<chore>=off` | Drop that chore from the schedule |
 | `--plant=java_fern:3:40` | Add a plant group (species:count:size, size a % of one full unit, from `MIN_PLANTABLE_SIZE` (1) to 100) |
 | `--fish=neon_tetra:6:40`, `--fish=off` | Add a group of females (species:count:size, size a % of grown length from a hatchling's to 90, 80 when left out), or take every fish out |
-| `--colony=pest_snail:5` | Add a colony of snails by head count (species:count; `pest_snail`, `nerite`) |
+| `--colony=pest_snail:5` | Add a colony of snails or shrimp by head count (species:count; `pest_snail`, `nerite`, `cherry_shrimp`, `amano_shrimp`), in place of the setup's own of that species |
 | `--rock=calcite_rock:2` | Add hardscape pieces (type:count) |
 | `--tap-kh=8` | Tap water carbonate hardness, dKH |
 | `--tap-gh=10` | Tap water general hardness, dGH |

@@ -37,7 +37,7 @@ export interface Setup {
   ato: boolean;
   plants: SeedPlantGroup[];
   fish: SeedFishGroup[];
-  /** Snails kept by the crowd, none when left out. */
+  /** Snails and shrimp kept by the crowd, none when left out. */
   colonies?: SeedColonyGroup[];
   cycled: boolean;
   schedule: Schedule;
@@ -154,6 +154,42 @@ function breedingPair(name: string, species: FishSpecies, heads: Band): Setup {
     cycled: true,
     schedule: [...maintained, dose(2), trim],
     bands: { fish: heads },
+  };
+}
+
+function shrimpTank(name: string, about: string, fish: SeedFishGroup[], mass: Band): Setup {
+  return {
+    name,
+    about,
+    gallons: 10,
+    substrate: 'gravel',
+    hardscape: [],
+    tapKh: 3,
+    tapGh: 8,
+    heaterF: 76,
+    roomF: 72,
+    filter: 'sponge',
+    light: { par: 40, hours: 8 },
+    co2: 0.4,
+    doser: null,
+    ato: false,
+    plants: [
+      { species: 'monte_carlo', count: 4, size: PLANTING_SIZE },
+      { species: 'java_fern', count: 2, size: PLANTING_SIZE },
+      { species: 'anubias', count: 2, size: PLANTING_SIZE },
+    ],
+    fish,
+    colonies: [{ species: 'cherry_shrimp', count: 20 }],
+    cycled: true,
+    schedule: [
+      weekly({ type: 'waterChange', amount: 0.25 }),
+      weekly({ type: 'scrubAlgae' }),
+      daily({ type: 'topOff' }),
+      daily({ type: 'feed', amount: 0.03 }),
+      dose(1),
+      trim,
+    ],
+    bands: { cherry_shrimp_mass: mass },
   };
 }
 
@@ -274,7 +310,7 @@ export const SETUPS: Setup[] = [
   },
   {
     name: 'sword-gravel',
-    about: '20 gal gravel, swords that go untabbed a month and are tabbed monthly from then on',
+    about: '20 gal gravel, swords that go untabbed a month and are tabbed monthly from then on, nerites on the glass',
     gallons: 20,
     substrate: 'gravel',
     hardscape: [],
@@ -289,6 +325,7 @@ export const SETUPS: Setup[] = [
     ato: false,
     plants: [{ species: 'amazon_sword', count: 2, size: PLANTING_SIZE }],
     fish: [{ species: 'neon_tetra', count: 8, sex: 'female' }],
+    colonies: [{ species: 'nerite', count: 4 }],
     cycled: true,
     schedule: [...maintained, dose(2), trim, rootTab(4)],
   },
@@ -428,6 +465,55 @@ export const SETUPS: Setup[] = [
     green: [1, 20],
     amber: [0.5, 50],
     why: 'a neon pair left to breed scatters eggs the adults mostly eat, adding a few fry at most',
+  }),
+  {
+    name: 'snail-boom',
+    about: '20 gal of small fish fed three times their ration, ten bladder snails in with the plants — --feed=1% is the ration',
+    gallons: 20,
+    substrate: 'gravel',
+    hardscape: [],
+    tapKh: 4,
+    tapGh: 8,
+    heaterF: 78,
+    roomF: 72,
+    filter: 'hob',
+    light: { par: 40, hours: 8 },
+    co2: 0.8,
+    doser: null,
+    ato: false,
+    plants: [
+      { species: 'monte_carlo', count: 6, size: PLANTING_SIZE },
+      { species: 'java_fern', count: 2, size: PLANTING_SIZE },
+      { species: 'anubias', count: 2, size: PLANTING_SIZE },
+    ],
+    fish: [
+      { species: 'neon_tetra', count: 8, sex: 'female' },
+      { species: 'guppy', count: 4, sex: 'male' },
+      { species: 'corydoras', count: 4, sex: 'female' },
+    ],
+    colonies: [{ species: 'pest_snail', count: 10 }],
+    cycled: true,
+    schedule: [
+      weekly({ type: 'waterChange', amount: 0.4 }),
+      weekly({ type: 'scrubAlgae' }),
+      daily({ type: 'topOff' }),
+      daily({ type: 'feed', shareOfStock: 3 * FEED_SHARE_OF_STOCK }),
+      dose(2),
+      trim,
+    ],
+    bands: {
+      pest_snail_mass: { green: [0.2, 20], amber: [0.05, 50], why: 'overfeeding is what a snail boom is made of: tens within months, and hundreds past them' },
+    },
+  },
+  shrimpTank('shrimp-tank', '10 gal planted nano, twenty cherry shrimp and no fish', [], {
+    green: [0.15, 5],
+    amber: [0.05, 10],
+    why: 'cherry shrimp with nothing to eat them breed until the tank is full of them',
+  }),
+  shrimpTank('shrimp-fish', 'the shrimp tank with six neon tetras in it', [{ species: 'neon_tetra', count: 6, sex: 'female' }], {
+    green: [0.02, 0.5],
+    amber: [0, 1],
+    why: 'neons pick off most shrimplets, so the colony stays small',
   }),
 ];
 
