@@ -1,7 +1,7 @@
 import type { HardscapeType, SimulationState } from '../../simulation/index.js';
 import { OXYGEN_EDGE } from '../../simulation/livestock/tolerance.js';
 import type { Schedule } from '../../keeper/index.js';
-import { COMMUNITY, NANO_SHRIMP, OVERCROWDED, change, fish, ration, scape, scrub, topOff, weekly, type Recipe } from '../../presets/authoring.js';
+import { COMMUNITY, NANO_SHRIMP, OVERCROWDED, change, fish, ration, scape, scrub, topOff, trim, weekly, type Recipe } from '../../presets/authoring.js';
 import { BETTA_NANO, GUPPY_PAIR, HOT, LONG_DAYS_PLANTED, LONG_DAYS_SPARSE, LOW_FLOW, OLD_TANK, SNAIL_BOOM, cycled } from '../scenarios/recipes.js';
 import { overfed, setup, type Setup } from '../scenarios/setups.js';
 import type { Life } from './life.js';
@@ -56,7 +56,9 @@ const inCoolRoom = (tank: SimulationState): SimulationState => ({ ...tank, envir
 const jungle = uncut(setup('long-days-planted', 'a planted floor nobody cuts', LONG_DAYS_PLANTED));
 const cooked = setup('hot', 'a planted community in a 90 °F room', HOT);
 
-const RESCUE_DAY = 300;
+const neglected = setup('old-tank', 'soft tap, changed 10 % a month', OLD_TANK);
+/** When the first of its fish look ill. */
+const RESCUE_DAY = 50;
 const OUTAGE = { on: 10, days: 4 };
 const BACK_ON = OUTAGE.on + OUTAGE.days + 1;
 const SITS_IT_OUT = 'does a stopped filter kill its bacteria in days, as keepers say, or do they sit it out while the trapped debris goes septic, as the measurements say?';
@@ -263,28 +265,32 @@ export const STORIES: readonly Story[] = [
   story({
     id: 'old-tank-collapses',
     tells: 'An old tank’s pH collapses on soft water and a tenth changed a month, and a rescue change turns its ammonium toxic',
-    days: RESCUE_DAY + 3,
+    days: 80,
     tanks: {
-      tank: withDay(setup('old-tank', 'soft tap, changed 10 % a month', OLD_TANK), {
-        on: RESCUE_DAY,
-        action: { type: 'waterChange', amount: 0.5, tapKh: 5 },
-      }),
+      old: neglected,
+      tended: { ...neglected, keeper: { schedule: [weekly(change(0.25)), scrub, topOff, ration(), ...trim] } },
+      rescued: withDay(neglected, { on: RESCUE_DAY, action: { type: 'waterChange', amount: 0.5, tapKh: 5 } }),
     },
-    check: ({ tank }) => {
-      const spent = tank.at('kh', RESCUE_DAY);
-      const quiet = tank.peak('nh3', 90, RESCUE_DAY - 1);
-      const spike = tank.peak('nh3', RESCUE_DAY);
-      const [tan, line] = [tank.at('tan', RESCUE_DAY), tank.lines.ammonia];
+    check: ({ old, tended, rescued }) => {
+      const spent = old.low('kh', 1, RESCUE_DAY);
+      const [opened, settled] = [old.at('ph', 1), old.peak('ph', RESCUE_DAY - 10, RESCUE_DAY)];
+      const [tan, trace] = [old.at('tan', RESCUE_DAY), tended.peak('tan')];
+      const [no2, line] = [old.peak('no2'), old.lines.ammonia];
+      const [quiet, spike] = [rescued.peak('nh3', 1, RESCUE_DAY - 1), rescued.peak('nh3', RESCUE_DAY, RESCUE_DAY + 1)];
       return [
-        says('KH runs out', spent < 0.1, `${fixed(tank.at('kh', 1), 2)} → ${fixed(spent, 2)} dKH`),
-        says('pH drops under 6.5', tank.at('ph', RESCUE_DAY) < 6.5, `${tank.at('ph', 1).toFixed(2)} → ${tank.at('ph', RESCUE_DAY).toFixed(2)}`),
-        says('total ammonia stands high while the free form stays under its line', tan > 1 && quiet.value < line, `total ${tan.toFixed(1)} ppm, free to ${quiet.value.toFixed(3)} of ${line.toFixed(3)}`),
+        says('KH runs out', old.at('kh', 1) > 0.2 && spent.value < 0.2, `${fixed(old.at('kh', 1), 2)} → ${on(spent, 2, 'dKH')}`),
+        says('pH falls by more than half a unit and settles under 6.5', settled.value < Math.min(6.5, opened - 0.5), `${opened.toFixed(2)} → never over ${settled.value.toFixed(2)} in ten days`),
+        says('total ammonia climbs past 1 ppm and stands there, where on weekly changes it never does', tan > 1 && trace.value < 1, `${tan.toFixed(1)} ppm on day ${RESCUE_DAY} against ${trace.value.toFixed(2)} at most`),
         says(
-          'the acid takes the angelfish, whose range ends at pH 6, and leaves the neons, whose runs to 5',
-          tank.alive('angelfish', RESCUE_DAY) < tank.alive('angelfish', 1) / 2 && tank.alive('neon_tetra', RESCUE_DAY) > 0.9 * tank.alive('neon_tetra', 1),
-          `angelfish ${tank.alive('angelfish', 1)} → ${tank.alive('angelfish', RESCUE_DAY)}, neons ${tank.alive('neon_tetra', 1)} → ${tank.alive('neon_tetra', RESCUE_DAY)}`
+          'left alone its nitrite passes its line and its fish die, and on weekly changes all live',
+          no2.value > old.lines.nitrite && old.at('fish', 80) < old.at('fish', 1) / 2 && tended.at('fish', 80) === tended.at('fish', 1),
+          `NO₂ ${on(no2, 1, 'ppm')} of ${old.lines.nitrite.toFixed(2)}, ${old.at('fish', 1)} → ${old.at('fish', 80)} fish, against ${tended.at('fish', 80)}`
         ),
-        says('changing half for harder water spikes free ammonia past it', spike.value > line, `${on(spike, 3, 'ppm')}`),
+        says(
+          'half its water changed for harder, the ammonium turns toxic within the day',
+          quiet.value < line && spike.value > line,
+          `free NH₃ from under ${quiet.value.toFixed(3)} to ${on(spike, 3, 'ppm')}, the line ${line.toFixed(3)}`
+        ),
       ];
     },
   }),

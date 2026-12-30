@@ -366,7 +366,7 @@ describe('useSimulation', () => {
       });
 
       const { resources: before, tick: ran } = result.current.state;
-      expect(before.surfaceAob).toBeGreaterThan(0);
+      expect(before.surfaceComammox).toBeGreaterThan(0);
       expect(before.surfaceNob).toBeGreaterThan(0);
 
       act(() => {
@@ -376,28 +376,28 @@ describe('useSimulation', () => {
       const kept = 1 - calculateFloorArea(result.current.state.tank.capacity) / before.surface;
       expect(kept).toBeGreaterThan(0);
       expect(kept).toBeLessThan(1);
-      expect(result.current.state.resources).toMatchObject({ bedAob: 0, bedNob: 0 });
-      expect(result.current.state.resources.surfaceAob / before.surfaceAob).toBeCloseTo(kept, 10);
+      expect(result.current.state.resources).toMatchObject({ bedNitrosomonas: 0, bedComammox: 0, bedNob: 0 });
+      expect(result.current.state.resources.surfaceComammox / before.surfaceComammox).toBeCloseTo(kept, 10);
       expect(result.current.state.resources.surfaceNob / before.surfaceNob).toBeCloseTo(kept, 10);
       expect(result.current.state.tick).toBe(ran);
     });
 
     it('swapping the filter of a settled tank takes the colony on its media with it', () => {
       const { result } = renderHook(() => useTank('community'), { wrapper });
-      const { mediaAob, surfaceAob } = result.current.state.resources;
-      expect(mediaAob).toBeGreaterThan(0);
+      const { mediaComammox, surfaceComammox } = result.current.state.resources;
+      expect(mediaComammox).toBeGreaterThan(0);
 
       act(() => result.current.updateFilterType('sump'));
-      expect(result.current.state.resources).toMatchObject({ mediaAob: 0, mediaNob: 0, surfaceAob });
+      expect(result.current.state.resources).toMatchObject({ mediaNitrosomonas: 0, mediaComammox: 0, mediaNob: 0, surfaceComammox });
     });
 
     it('switching the filter off stops its flow at once and leaves its colony on the media', () => {
       const { result } = renderHook(() => useTank('community'), { wrapper });
-      const { mediaAob, flow } = result.current.state.resources;
+      const { mediaComammox, flow } = result.current.state.resources;
 
       act(() => result.current.updateFilterEnabled(false));
       expect(result.current.state.resources.flow).toBeLessThan(flow);
-      expect(result.current.state.resources.mediaAob).toBe(mediaAob);
+      expect(result.current.state.resources.mediaComammox).toBe(mediaComammox);
     });
 
     it('places and lifts hardscape through the engine', () => {
@@ -424,7 +424,7 @@ describe('useSimulation', () => {
       const lifted = result.current.state;
       expect(lifted.resources).toEqual(liftHardscape(placed, added.id).resources);
       expect(lifted.equipment.substrate).toEqual(liftHardscape(placed, added.id).equipment.substrate);
-      expect(lifted.resources.surfaceAob).toBeLessThan(placed.resources.surfaceAob);
+      expect(lifted.resources.surfaceComammox).toBeLessThan(placed.resources.surfaceComammox);
       expect(lifted.logs[lifted.logs.length - 1]?.message).toContain('Removed');
     });
 

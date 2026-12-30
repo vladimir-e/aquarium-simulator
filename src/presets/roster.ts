@@ -68,7 +68,7 @@ export const STARTER_KIT: Preset = {
     lid: { type: 'full' },
   },
   life: [...fish(2, 'guppy', 6, { sex: 'male', size: 50 }), ...starterRoutine],
-  age: 35,
+  age: 14,
   keeper: { schedule: starterRoutine },
   rngSeed: RNG_SEED,
 };

@@ -7,23 +7,30 @@
  */
 
 export type {
+  AmmoniaOxidiser,
   Colonies,
   ColonyKey,
   Guild,
   Habitat,
+  Nitrifier,
   OrganicResourceKey,
   ResourceDefinition,
   ResourceKey,
   ScalarResourceKey,
 } from './types.js';
 export {
+  AMMONIA_OXIDISERS,
   COLONY_KEYS,
+  guildIn,
   GUILDS,
   guildPopulation,
   HABITATS,
   isOrganicPool,
-  mapGuilds,
+  kindPopulation,
+  KINDS,
   mapHabitats,
+  mapNitrifiers,
+  NITRIFIERS,
   mapPools,
   ORGANIC_POOLS,
 } from './types.js';
@@ -49,7 +56,7 @@ export { OxygenResource } from './oxygen.js';
 export { Co2Resource } from './co2.js';
 export { KhResource } from './kh.js';
 export { GhResource } from './gh.js';
-export { SurfaceAobResource, SurfaceNobResource, BedAobResource, BedNobResource, MediaAobResource, MediaNobResource } from './colonies.js';
+export { COLONY_RESOURCES } from './colonies.js';
 
 // Import for registry
 import type { ResourceDefinition, ResourceKey, ScalarResourceKey } from './types.js';
@@ -68,7 +75,7 @@ import { OxygenResource } from './oxygen.js';
 import { Co2Resource } from './co2.js';
 import { KhResource } from './kh.js';
 import { GhResource } from './gh.js';
-import { SurfaceAobResource, SurfaceNobResource, BedAobResource, BedNobResource, MediaAobResource, MediaNobResource } from './colonies.js';
+import { COLONY_RESOURCES } from './colonies.js';
 
 /**
  * Registry of every scalar resource indexed by key.
@@ -90,12 +97,7 @@ export const ResourceRegistry: Record<ScalarResourceKey, ResourceDefinition<Reso
   co2: Co2Resource,
   kh: KhResource,
   gh: GhResource,
-  surfaceAob: SurfaceAobResource,
-  surfaceNob: SurfaceNobResource,
-  bedAob: BedAobResource,
-  bedNob: BedNobResource,
-  mediaAob: MediaAobResource,
-  mediaNob: MediaNobResource,
+  ...COLONY_RESOURCES,
 };
 
 /**

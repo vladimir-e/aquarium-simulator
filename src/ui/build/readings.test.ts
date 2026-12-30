@@ -142,7 +142,7 @@ describe('filter readings', () => {
   it('reads the media by the share of the tank’s bacteria they hold', () => {
     const housed: SimulationState = {
       ...base,
-      resources: { ...base.resources, surfaceAob: 20, bedNob: 20, mediaAob: 100, mediaNob: 60 },
+      resources: { ...base.resources, surfaceComammox: 20, bedNob: 20, mediaComammox: 100, mediaNob: 60 },
     };
     expect(value(read('filter', housed), 'Media surface').note).toBe('80 % of the tank’s bacteria live on it');
     expect(value(read('filter'), 'Media surface').note).toBe('no bacteria on it yet');
@@ -151,7 +151,7 @@ describe('filter readings', () => {
   it('stops claiming flow and says what becomes of the media once it is switched off', () => {
     const off: SimulationState = {
       ...base,
-      resources: { ...base.resources, mediaAob: 100, mediaNob: 50 },
+      resources: { ...base.resources, mediaComammox: 100, mediaNob: 50 },
       equipment: { ...base.equipment, filter: { ...base.equipment.filter, enabled: false } },
     };
     const readings = read('filter', off);

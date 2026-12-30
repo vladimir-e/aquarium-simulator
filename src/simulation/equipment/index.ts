@@ -9,6 +9,7 @@ import { calculateFloorArea, calculateTankHeight, calculateTankGlassSurface } fr
 import { boundCarbon } from '../core/carbonate.js';
 import { sum } from '../core/sum.js';
 import { getDkh } from '../resources/helpers.js';
+import { COLONY_KEYS, type Habitat } from '../resources/types.js';
 import { addOrganics, scaleOrganics } from '../core/organics.js';
 import { type OpticsConfig, type TunableConfig } from '../config/index.js';
 import {
@@ -332,14 +333,17 @@ export function settlePassiveResources(state: SimulationState, optics: OpticsCon
   return produce(state, (draft) => writePassiveResources(draft, optics));
 }
 
+/** Leave this share of every colony in a habitat. */
+function thin({ resources }: SimulationState, habitat: Habitat, kept: number): void {
+  for (const key of Object.values(COLONY_KEYS[habitat])) resources[key] *= kept;
+}
+
 /** Take a share of the bed's biofilm, 0–1: what lives among its grains and what coats its top. A bare floor gives up none. */
 function scrapeBed(draft: SimulationState, share: number): void {
   if (draft.equipment.substrate.type === 'none') return;
   const topKept = 1 - (share * calculateFloorArea(draft.tank.capacity)) / calculateSurface(draft);
-  draft.resources.surfaceAob *= topKept;
-  draft.resources.surfaceNob *= topKept;
-  draft.resources.bedAob *= 1 - share;
-  draft.resources.bedNob *= 1 - share;
+  thin(draft, 'surface', topKept);
+  thin(draft, 'bed', 1 - share);
 }
 
 /**
@@ -363,8 +367,7 @@ export function rescape(state: SimulationState, type: SubstrateType): Simulation
 
 /** Take a share of the media's biofilm, 0–1. */
 export function stripMedia(draft: SimulationState, share: number): void {
-  draft.resources.mediaAob *= 1 - share;
-  draft.resources.mediaNob *= 1 - share;
+  thin(draft, 'media', 1 - share);
 }
 
 /**
@@ -432,8 +435,7 @@ export function liftHardscape(state: SimulationState, ...ids: string[]): Simulat
 
   return produce(state, (draft) => {
     draft.algae = clearPlace(state, 'hardscape', hardscape > 0 ? liftedSurface / hardscape : 0);
-    draft.resources.surfaceAob *= kept;
-    draft.resources.surfaceNob *= kept;
+    thin(draft, 'surface', kept);
     draft.equipment.hardscape.items = draft.equipment.hardscape.items.filter(
       (i) => !ids.includes(i.id)
     );

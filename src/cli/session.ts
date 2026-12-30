@@ -15,7 +15,7 @@ import { historyOf, joinHistory, lastSamples, runForward, type History } from '.
 export const DEFAULT_SESSION_PATH = resolve(process.cwd(), '.simstate/current.json');
 
 /** Bumped when what a session keeps around its tank changes shape: its history's readings among it. */
-export const SESSION_VERSION = 1;
+export const SESSION_VERSION = 2;
 
 export interface Session {
   version: number;

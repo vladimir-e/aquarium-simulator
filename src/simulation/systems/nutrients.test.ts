@@ -56,11 +56,14 @@ function resourcesAt(ppm: Partial<FormVector>): Resources {
     co2: 5,
     kh: 0,
     gh: 0,
-    surfaceAob: 1,
+    surfaceNitrosomonas: 0,
+    surfaceComammox: 1,
     surfaceNob: 1,
-    bedAob: 0,
+    bedNitrosomonas: 0,
+    bedComammox: 0,
     bedNob: 0,
-    mediaAob: 0,
+    mediaNitrosomonas: 0,
+    mediaComammox: 0,
     mediaNob: 0,
     phosphate: (ppm.phosphate ?? 0) * WATER,
     potassium: (ppm.potassium ?? 0) * WATER,
@@ -407,7 +410,7 @@ describe('uptakeAlkalinity', () => {
   it('moves as much on ammonia taken directly as on ammonia nitrified and taken as nitrate', () => {
     const nitrified = nitrify(
       { ammonia: 3, nitrite: 0, water: 100, temperature: 25, ph: 7.6 },
-      { surfaceAob: 1e6, surfaceNob: 0, bedAob: 0, bedNob: 0, mediaAob: 0, mediaNob: 0 },
+      { surfaceNitrosomonas: 0, surfaceComammox: 1e6, surfaceNob: 0, bedNitrosomonas: 0, bedComammox: 0, bedNob: 0, mediaNitrosomonas: 0, mediaComammox: 0, mediaNob: 0 },
       { surface: { surface: 1e6, ceiling: 1e7, flow: 1e6 }, bed: { surface: 0, ceiling: 0, flow: 0 }, media: { surface: 0, ceiling: 0, flow: 0 } },
       8
     );

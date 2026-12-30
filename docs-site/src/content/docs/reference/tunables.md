@@ -54,9 +54,7 @@ Every rate that temperature paces is quoted at one reference temperature, 20 °C
 | Tunable | Meaning | Unit |
 |---|---|---|
 | `bacteriaProcessingRate` | Ammonia one bacteria unit oxidises per tick at 20 °C — the Monod maximum, at saturating ammonia and oxygen | mg/unit/tick |
-| `seedingRate` | Nitrifiers reaching the tank per litre of water per tick, each guild | units/L/tick |
-| `aobGrowthRate` | AOB per-capita growth at full utilization and 20 °C, before decay — ln 2 over the guild's doubling time, plus `bacteriaDeathRate` | /tick |
-| `nobGrowthRate` | NOB per-capita growth at full utilization and 20 °C, before decay — ln 2 over the guild's doubling time, plus `bacteriaDeathRate` | /tick |
+| `seedingRate` | Nitrifiers reaching the tank per litre of water per tick, each kind | units/L/tick |
 | `bacteriaPerCm2` | Biofilm carrying capacity — the colony's ceiling per cm² of surface | units/cm² |
 | `bacteriaDeathRate` | Maintenance loss at 20 °C, charged whether or not the colony is working | /tick |
 | `anoxicDeathRate` | What that loss slows to with no oxygen at all, at 20 °C | /tick |
@@ -67,22 +65,25 @@ Every rate that temperature paces is quoted at one reference temperature, 20 °C
 | `briskFilm` | Boundary layer over an open surface at `briskTurnover` | cm |
 | `briskTurnover` | Tank turnovers per hour that thin the boundary layer to `briskFilm` | turnovers/hr |
 | `porewaterExchange` | Water the bed trades with the tank through its top, per cm² of floor | cm/h |
-| `aobOxygenHalfSaturation` | Dissolved O₂ at which AOB oxidise and grow at half rate | mg/L |
-| `nobOxygenHalfSaturation` | Dissolved O₂ at which NOB oxidise and grow at half rate | mg/L |
-| `aobAmmoniaHalfSaturation` | Free NH₃ at which AOB oxidise at half rate | ppm |
-| `nobNitriteHalfSaturation` | Nitrite, as NO₂⁻, at which NOB oxidise at half rate | ppm |
-| `aobNitriteHalfSaturation` | Nitrite at which AOB carry their own on to nitrate at half rate | ppm |
-| `aobNitriteShare` | What AOB carry on themselves at full pace, per atom of the nitrogen they oxidise | — |
-| `aobAcidHalfPh` | pH at which AOB keep half the pace they hold in alkaline water | pH |
-| `nobAcidHalfPh` | pH at which NOB keep half the pace they hold in alkaline water | pH |
-| `nobAmmoniaInhibition` | Free NH₃ that halves what NOB oxidise and grow | ppm |
-| `aobNitrousAcidInhibition` | Nitrous acid, as HNO₂, that halves what AOB oxidise and grow | ppm |
-| `nobNitrousAcidInhibition` | Nitrous acid, as HNO₂, that halves what NOB oxidise and grow | ppm |
 
-The six half-saturation constants, the three inhibitions, the carried share,
-the two acid midpoints, the biomass's oxygen demand, the detachment rate and the
-four that set delivery carry a range.
-The other seven leaves were never given bounds, so a writer that asks
+Each kind of nitrifier keeps its own traits, under `nitrosomonas`, `comammox` and
+`nob`:
+
+| Tunable | Meaning | Unit |
+|---|---|---|
+| `growthRate` | Per-capita growth at full utilization and 20 °C, before decay — ln 2 over its doubling time, plus `bacteriaDeathRate` | /tick |
+| `halfSaturation` | Its substrate at which it oxidises at half rate: free NH₃, or nitrite for `nob` | ppm |
+| `oxygenHalfSaturation` | Dissolved O₂ at which it oxidises and grows at half rate | mg/L |
+| `acidHalfPh` | pH at which it keeps half the pace it holds in alkaline water | pH |
+| `nitrousAcidInhibition` | Nitrous acid, as HNO₂, that halves what it oxidises and grows | ppm |
+| `nitrosomonas.throughput` | What one of its cells oxidises at full pace, against a comammox cell | × |
+| `comammox.nitriteHalfSaturation` | Nitrite at which it carries its own on to nitrate at half rate | ppm |
+| `comammox.nitriteShare` | What it carries on itself at full pace, per atom of the nitrogen it oxidises | — |
+| `nob.ammoniaInhibition` | Free NH₃ that halves what it oxidises and grows | ppm |
+
+Every trait but the growth rates carries a range, and so do the survival
+half-saturation, the biomass's oxygen demand, the detachment rate and the four
+that set delivery. The other eight leaves were never given bounds, so a writer that asks
 gets nothing back. A test asserts exactly that split, so the gap is stated
 rather than discovered.
 

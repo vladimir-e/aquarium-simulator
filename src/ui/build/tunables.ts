@@ -22,6 +22,9 @@ import {
   livestockConfigMeta,
   loadRateMeta,
   nitrogenCycleConfigMeta,
+  nitrosomonasMeta,
+  comammoxMeta,
+  nobMeta,
   opticsConfigMeta,
   waterChemistryConfigMeta,
   plantsConfigMeta,
@@ -134,7 +137,16 @@ const OPTICS = grouped(opticsConfigMeta, [
 
 const SECTIONS: readonly SectionSpec[] = [
   { key: 'decomposition', label: 'Decomposition', ...DECOMPOSITION },
-  { key: 'nitrogenCycle', label: 'Nitrogen cycle', meta: nitrogenCycleConfigMeta },
+  {
+    key: 'nitrogenCycle',
+    label: 'Nitrogen cycle',
+    meta: nitrogenCycleConfigMeta,
+    groups: [
+      { path: 'nitrosomonas', label: 'Nitrosomonas', meta: nitrosomonasMeta },
+      { path: 'comammox', label: 'Comammox', meta: comammoxMeta },
+      { path: 'nob', label: 'NOB', meta: nobMeta },
+    ],
+  },
   { key: 'gasExchange', label: 'Gas exchange', meta: gasExchangeConfigMeta },
   { key: 'temperature', label: 'Temperature', meta: temperatureConfigMeta },
   { key: 'evaporation', label: 'Evaporation', meta: evaporationConfigMeta },

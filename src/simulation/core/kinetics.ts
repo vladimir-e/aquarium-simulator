@@ -147,6 +147,34 @@ const ROOT_TOLERANCE = 1e-12;
 const ROOT_STEPS = 100;
 
 /**
+ * What several Monod consumers draw from one stock over one tick, each on its
+ * own curve read at the level they leave together: `monodUptake` for more than
+ * one. The stock left plus what is drawn at it rises ever more slowly with the
+ * level, so Newton's steps climb to the root from below and never past it.
+ */
+export function monodUptakes(stock: number, capacities: readonly number[], halfSaturations: readonly number[]): number[] {
+  if (stock <= 0) return capacities.map(() => 0);
+  if (capacities.filter((capacity) => capacity > 0).length <= 1)
+    return capacities.map((capacity, i) => monodUptake(stock, capacity, halfSaturations[i]!));
+  let left = Math.max(0, stock - sum(capacities));
+  for (let step = 0; step < ROOT_STEPS; step++) {
+    let short = stock - left;
+    let slope = 1;
+    for (let i = 0; i < capacities.length; i++) {
+      const reach = halfSaturations[i]! + left;
+      if (reach <= 0) continue;
+      short -= (capacities[i]! * left) / reach;
+      slope += (capacities[i]! * halfSaturations[i]!) / (reach * reach);
+    }
+    const climb = short / slope;
+    if (climb <= 0) break;
+    left += climb;
+    if (climb <= stock * ROOT_TOLERANCE) break;
+  }
+  return capacities.map((capacity, i) => capacity * monodFactor(left, halfSaturations[i]!));
+}
+
+/**
  * The stock several consumers leave over one tick, each drawing on it with
  * its own curve read where the tick ends, the way `monodUptake` reads one:
  * the root of `left = stock − draw(left)`, `draw` their total at that level.

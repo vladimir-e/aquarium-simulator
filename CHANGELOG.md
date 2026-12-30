@@ -11,7 +11,7 @@ Format: - **Feature name** (#PR) - One short sentence (under ~150 chars)
 
 ## Unreleased
 
-- **The biofilter from the literature** (#90) - decay, affinity, acid response and the second oxidation of the nitrifiers aquarium filters carry; a colony holds beside plants; breaking.
+- **The biofilter from the literature** (#90) - Nitrosomonas start a tank and comammox take it over, each on measured growth, affinity, acid and oxygen; breaking.
 - **Whole tanks are validated** (#89) - `npm run validate` runs every preset and hobby story; runs return a `history`; `/readings` export; breaking.
 - **A keeper runs the tank, presets are grown** (#88) - `aquarium-simulator/keeper` and `/presets`; the engine ships no presets or cycled seed; breaking.
 - **Green water finds its level** (#86) - it sinks into the mulm, its light reads its mass, and hard water drops scale past saturation; breaking (v44).

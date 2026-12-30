@@ -18,26 +18,26 @@ to keep earning.
 
 | Mechanic | Status | Why |
 |---|---|---|
-| Who oxidises the ammonia | <Badge text="scaffolding" variant="caution" /> | AOB stand for every ammonia oxidiser, on the kinetics of comammox *Nitrospira*, which every freshwater aquarium filter sampled carries and most are led by (McKnight & Neufeld, 2024): a very high ammonia affinity, a slow doubling, and the second oxidation run in the same cell. The canonical *Nitrosomonas* that start a new tank — fast growers that hand every milligram of nitrite on — are not a stock of their own, so a cycling tank's nitrite peak is the comammox's leftover rather than a two-organism chain's, and stands about half as tall as a real one. |
+| Two kinds of ammonia oxidiser | <Badge text="settled" variant="success" /> | *Nitrosomonas* and comammox *Nitrospira*, two entries of one model on [their own measured traits](#two-kinds-of-ammonia-oxidiser). Which holds a filter is competition for the same ammonia, never a clock. Ammonia-oxidising archaea, the third kind filters carry, are not modelled. |
 | Three-stage chain | <Badge text="settled" variant="success" /> | Compound mass converts through the molecular weights in `src/simulation/core/`; no tunable restates one. |
 | Ammonia source | <Badge text="settled" variant="success" /> | Every organic pool rots — food and waste in the water, the bed's mulm where it lies — releasing what its composition holds. |
 | Processing capacity | <Badge text="settled" variant="success" /> | Population × per-cell throughput × supply × air, with no volume term — the same colony clears the same mass in a nano and a 300 L. |
-| Substrate limitation | <Badge text="settled" variant="success" /> | Monod on free NH₃ for AOB and on nitrite for NOB, so a cycled tank holds a trace in alkaline water and more as the pH falls, and a pulse stands until the colony works it down. |
+| Substrate limitation | <Badge text="settled" variant="success" /> | Monod on free NH₃ for AOB and on nitrite for NOB, so a cycled tank holds a trace in alkaline water and more as the pH falls, and a pulse stands until the colony works it down. *Nitrosomonas* run on the curve their growth was measured on; oxidation in the same lineage half-saturates anywhere from 0.5 to 4.4 µM, and at the top of that they would never start a tank. |
 | Colony growth and decay | <Badge text="settled" variant="success" /> | Growth scaled by utilization, tapering as a colony fills its surface; unconditional maintenance decay of 0.08 a day at 20 °C for both guilds, measured in an enriched nitrifying culture (Salem et al., 2006). The doublings are cultures' too, so growth is quoted with that decay added back. |
-| Three habitats | <Badge text="settled" variant="success" /> | Each guild is three populations on one kinetics: on the open surfaces, in the bed, and on the filter media. |
+| Three habitats | <Badge text="settled" variant="success" /> | Each kind is three populations on one kinetics: on the open surfaces, in the bed, and on the filter media. The kinds of one guild share its room. |
 | Delivery | <Badge text="settled" variant="success" /> | Every habitat has a finite one: ammonia, nitrite and oxygen inside it settle where what the water brings pays what the colony takes. Open surfaces are fed by diffusion over a film the current thins. |
 | Porewater exchange | <Badge text="scaffolding" variant="caution" /> | One hand-set pace for every bed: gravel passes no more water than sand or soil. Plant leaves carry no biofilm. |
 | Media surface | <Badge text="scaffolding" variant="caution" /> | One hand-set area per filter class, what a few litres of foam or ceramic rings offer at 300–1,000 m²/m³. Only a heavily stocked tank comes near filling it. |
 | A stopped filter | <Badge text="scaffolding" variant="caution" /> | Media whose flow stops breathe their water airless, and their colony stops working and decays at 0.06 a day at 20 °C, the enriched culture's pace without oxygen; the upkeep's oxygen cost is hand-set. Keepers give stopped media 4 to 24 hours, which no measured decay reaches: the debris that rots in a real filter and flushes out on restart is not modelled. |
-| Oxygen limitation | <Badge text="settled" variant="success" /> | Monod on both guilds, NOB's half-saturation five times AOB's — 0.54 mg/L for an enriched *Nitrospira* culture (Blackburne et al., 2007) against the comammox enrichments' 0.1 — which is where standing nitrite comes from. Death climbs only once the oxygen is all but gone. |
+| Oxygen limitation | <Badge text="settled" variant="success" /> | Monod on every kind, NOB's half-saturation the highest — 0.54 mg/L for an enriched *Nitrospira* culture (Blackburne et al., 2007) against 0.3 for *Nitrosomonas* and the comammox enrichments' 0.1 — which is where standing nitrite comes from. Death climbs only once the oxygen is all but gone. |
 | Ammonia overdose | <Badge text="settled" variant="success" /> | Free NH₃ slows NOB, smoothly and from the first trace, and leaves AOB alone — why an overdosed cycle sticks on nitrite. |
 | Nitrous acid | <Badge text="settled" variant="success" /> | The share of the nitrite standing as HNO₂ (Anthonisen et al., 1976) slows both guilds, NOB at about a seventeenth of what AOB take: half of NOB's pace at 0.03 mg/L HNO₂-N, the level Blackburne et al. (2007) found *Nitrospira* inhibited by, half of AOB's at 0.5 (Vadivelu et al., 2006, for *Nitrosomonas*; unmeasured for comammox). |
-| Acid on the cells themselves | <Badge text="scaffolding" variant="caution" /> | One smooth acid limb per guild, on oxidation and growth alike: half the pace at pH 6.5 for the ammonia oxidisers and at 6.0 for the nitrite oxidisers, a tenth of it a unit below each. The midpoints are read off growth against pH — two aquarium-filter comammox enrichments, which stop at pH 6 (Coon, 2024), *Nitrospira* sp. BO4, which barely notices 6.3 (Ghimire, 2023), *N. inopinata*, which oxidises at 6.5 and grows at three fifths of its pace (Liu et al., 2026), and *N. defluvii*, which oxidises at 6.5 at three quarters of its pace at 7.3 (Wegen et al., 2019) — and the ammonia oxidisers' sits at the tolerant end of what the aquarium strains show. The slope is hand-set to the fall those enrichments measure between pH 7 and 6. No alkaline limb: every one of them holds its pace to 8.5 and past it. |
-| The nitrite the same cell carries | <Badge text="settled" variant="success" /> | Comammox finish what they start, so the ammonia oxidisers run the second oxidation themselves, on their own measured nitrite curve — 12.5 µM and 0.71 of their ammonia throughput per atom of N ("Ca. N. kreftii", Sakoula et al., 2021). What escapes them is what their curve leaves, and it is the nitrite oxidisers' to clear. |
+| Acid on the cells themselves | <Badge text="scaffolding" variant="caution" /> | One smooth acid limb per kind, on oxidation and growth alike, a tenth of the pace left a unit below its midpoint. Comammox keep half at pH 6.5: two lake enrichments stop at pH 6 (Coon, 2024), *Nitrospira* sp. BO4 barely notices 6.3 (Ghimire, 2023), and *N. inopinata* oxidises at 6.5 and grows at three fifths of its pace (Liu et al., 2026). NOB keep half at 6.0, on *N. defluvii* (Wegen et al., 2019). *Nitrosomonas* keep half at 5.7, between a culture that grows at two thirds of its best at pH 6 (French et al., 2012) and the 5.4 where they stop (Fumasoli et al., 2015). The slope is hand-set. No alkaline limb, though that same culture grows at half its best at 8.5. |
+| The nitrite the same cell carries | <Badge text="settled" variant="success" /> | Comammox run the second oxidation themselves, on their own measured nitrite curve — 12.5 µM and 0.71 of their ammonia throughput per atom of N ("Ca. N. kreftii", Sakoula et al., 2021). What escapes them is what their curve leaves, and it is the nitrite oxidisers' to clear, with every milligram *Nitrosomonas* make. |
 | Filter clean and media swap | <Badge text="scaffolding" variant="caution" /> | Each takes its share of the media's colony at once, at hand-set shares. |
 | Shedding and resettling | <Badge text="scaffolding" variant="caution" /> | The water shears cells off every colony, harder the faster it passes, and they settle wherever there is room and flow, so fresh media are seeded by the rest of the tank. The rate is hand-set, and the flow that shears at half of it rides `briskFilm`, a tunable set for delivery. |
 | Temperature | <Badge text="settled" variant="success" /> | Oxidation and growth on one thermal performance curve, best just under 32 °C; decay on its Arrhenius rise alone. Heat past the optimum shrinks a colony. |
-| Guild seeding | <Badge text="settled" variant="success" /> | A trickle per litre of water that never stops, so a guild is always present and grows the moment it has feedstock — no concentration gate. |
+| Seeding | <Badge text="settled" variant="success" /> | A trickle of each kind per litre of water that never stops, so every kind is always present and grows the moment it has feedstock — no concentration gate. |
 | Rot | <Badge text="settled" variant="success" /> | One first-order law for every pool, each at its own rate: an Arrhenius rise with temperature, a Monod on the oxygen there is, and a slow anaerobic path that runs without it. |
 | Food and waste settling | <Badge text="scaffolding" variant="caution" /> | One hand-set rate, slowed by flow, into a bed alone: over a bare floor nothing settles. The tank's depth is not read, though green water's settling reads it. |
 | Ammonia's other consumers | <Badge text="settled" variant="success" /> | Plants and the blooms take ammonia into their stores, from what the colony left; the colony works on what they leave and the hour's arrivals. |
@@ -56,7 +56,7 @@ to keep earning.
 |---|---|---|
 | 1 · Rot | food, waste, mulm (g) → NH₃ + PO₄ + K + Fe (mg) + CO₂ | Decomposers, first order on each pool at what it holds — see [where the ammonia comes from](#where-the-ammonia-comes-from) |
 | 2 · Ammonia oxidation | NH₄⁺ + 1.5 O₂ → NO₂⁻ + 2 H⁺ + H₂O | AOB, saturating on what is dissolved |
-| 3 · Nitrite oxidation | NO₂⁻ + 0.5 O₂ → NO₃⁻ | NOB, and the AOB that made it, each saturating on what is dissolved |
+| 3 · Nitrite oxidation | NO₂⁻ + 0.5 O₂ → NO₃⁻ | NOB, and the comammox that made it, each saturating on what is dissolved |
 
 Nitrogen is conserved atom for atom across the chain. Compound mass is not — it
 grows with molecular weight, and every conversion reads its ratio from the
@@ -84,11 +84,11 @@ never quoted separately. A tank that cannot run the reaction does not pay for it
 | mulm | Food, waste and green water settling; a fresh bed's own organics | Rot; a gravel vac; disturbance, back into `waste` | g |
 | `ammonia` | Rot; fish gill excretion — a meal's excess and every gram burned | Plant and bloom growth, from what the colony left; AOB oxidation; water change removes proportional mass | mg |
 | `phosphate` · `potassium` · `iron` | Rot, at what each pool holds; fish excretion; fertilizer dosing; the bed's leak | Plant and bloom growth; water change | mg |
-| `nitrite` | AOB oxidation, × 2.702 | The AOB's own second step; NOB oxidation; water change | mg |
+| `nitrite` | AOB oxidation, × 2.702 | The comammox's own second step; NOB oxidation; water change | mg |
 | `nitrate` | NOB oxidation, × 1.348; fertilizer dosing; the bed's leak | Plant and bloom growth, for the nitrogen ammonia leaves; water change | mg |
-| `surfaceAob` · `surfaceNob` | Settling cells; growth on utilization, on the room left | Maintenance decay; shedding; suffocation; a disturbed or swapped bed, for what coats its top; a lifted piece | units of 10⁶ cells |
-| `bedAob` · `bedNob` | The same, among the bed's grains | Maintenance decay; shedding; suffocation; a disturbed or swapped bed | units of 10⁶ cells |
-| `mediaAob` · `mediaNob` | The same, on the filter media | Maintenance decay; shedding; suffocation, when the filter stops; a filter clean; swapped media or a swapped filter | units of 10⁶ cells |
+| `surfaceNitrosomonas` · `surfaceComammox` · `surfaceNob` | Settling cells; growth on utilization, on the room left | Maintenance decay; shedding; suffocation; a disturbed or swapped bed, for what coats its top; a lifted piece | units of 10⁶ cells |
+| `bedNitrosomonas` · `bedComammox` · `bedNob` | The same, among the bed's grains | Maintenance decay; shedding; suffocation; a disturbed or swapped bed | units of 10⁶ cells |
+| `mediaNitrosomonas` · `mediaComammox` · `mediaNob` | The same, on the filter media | Maintenance decay; shedding; suffocation, when the filter stops; a filter clean; swapped media or a swapped filter | units of 10⁶ cells |
 | `oxygen` | Gas exchange, elsewhere | Aerobic rot, 32/12 of the carbon it oxidises; 2.819 mg per mg NH₃ and 0.348 mg per mg NO₂⁻ oxidised; the colonies' upkeep | mg/L |
 
 A water change dilutes the three nitrogen compounds but leaves the food and
@@ -115,8 +115,8 @@ consumed    = capacity × S / (K + S)         // S: concentration inside, as the
 utilization = consumed / capacity            // 0..1, dimensionless
 ```
 
-Each guild saturates on its own substrate as well as on oxygen: AOB on free
-NH₃, NOB on nitrite. Capacity is the maximum a colony reaches in a glut; in
+Each kind saturates on its own substrate as well as on oxygen: both ammonia
+oxidisers on free NH₃, NOB on nitrite. Capacity is the maximum a colony reaches in a glut; in
 ordinary water it runs at a Monod share of it, so a colony works in proportion
 to what is dissolved rather than at a fixed pace up to its limit.
 
@@ -127,17 +127,34 @@ the pool every tick and a cycled tank would read exactly zero. Read at the end,
 uptake never exceeds either the stock or the capacity, and a steady state rests
 where the continuous curve puts it.
 
-| Guild | Substrate | Half-saturation `K` | Source |
-|---|---|---|---|
-| AOB | Free NH₃ | `0.00085` ppm (50 nM) — `0.027` ppm total at pH 7.75 and 25 °C | Comammox: *N. kreftii* 40 nM (Sakoula et al., 2021), *N. inopinata* 63 nM (Kits et al., 2017) |
-| AOB | NO₂⁻, their own second step | `0.58` ppm (12.5 µM), at `0.71` of their ammonia throughput per atom of N | "Ca. N. kreftii" (Sakoula et al., 2021), whose nitrite never stood over 5 µM in culture |
-| NOB | NO₂⁻ | `0.41` ppm (9 µM) | *Nitrospira moscoviensis* (Nowka et al., 2015), close kin of the nitrite oxidisers found in freshwater aquaria; the genus runs 9–27 µM |
+The two ammonia oxidisers draw on one ammonia, each on its own curve at the
+level they leave together.
 
-The ammonia oxidisers' second step is the same cells' and so runs at the same
-pace: the share of their nitrite they carry on themselves is what their own
-curve leaves at the nitrite where they sit. Beside a nitrite oxidiser's `K` of
-`0.41`, theirs is `0.58`, so the nitrite oxidisers take the larger share of a
-trace and the comammox the larger share of a pulse.
+### Two kinds of ammonia oxidiser
+
+| Trait | *Nitrosomonas* | Comammox | NOB |
+|---|---|---|---|
+| Doubles in, at 20 °C · 25 °C | 22 h · 14 h — the freshwater culture G5-7, *N. oligotropha* lineage (French et al., 2012) | 63 h · 39 h — three freshwater enrichments (Coon, 2024) | 57 h · 36 h |
+| Substrate `K` | `0.0058` ppm free NH₃ (0.34 µM) — G5-7's growth curve | `0.00085` ppm (50 nM) — *N. kreftii* (Sakoula et al., 2021), *N. inopinata* (Kits et al., 2017) | `0.41` ppm NO₂⁻ (9 µM) — *N. moscoviensis* (Nowka et al., 2015) |
+| O₂ `K` | `0.3` mg/L — *N. europaea*, *N. mobilis*, activated sludge | `0.1` mg/L — two enrichments | `0.54` mg/L — Blackburne et al., 2007 |
+| Throughput of a cell | `2.5` × a comammox cell, as many cells made of a milligram | `1` | `2.84` × in NO₂⁻ mass |
+| Nitrite carried on itself | none | `0.71` of its ammonia throughput per atom of N, half of it at `0.58` ppm — *N. kreftii* | — |
+| Half pace at pH | `5.7` | `6.5` | `6.0` |
+
+*Nitrosomonas* outgrow comammox while ammonia stands above some 0.003 ppm of free
+NH₃, so they start a tank and give it its nitrite peak. The trace they leave is
+under what they can live on beside comammox, which overtake them in the second
+month of a tank cycled on its fish and a few months into one cycled on bottled
+ammonia, and hold the filter from there.
+
+What tips it back is ammonia that stands: a crowded or newly fed tank keeps more
+of the fast kind, and so does acid water, below pH 6.6, where comammox stall first.
+
+Comammox's second step is the same cells' and so runs at the same pace: the share
+of their nitrite they carry on themselves is what their own curve leaves at the
+nitrite where they sit. Beside a nitrite oxidiser's `K` of `0.41`, theirs is
+`0.58`, so the nitrite oxidisers take the larger share of a trace and the
+comammox the larger share of a pulse.
 
 Free NH₃ also inhibits NOB. It is not what they feed on, so it lowers their
 maximum rather than bending their substrate curve, and their growth falls with
@@ -156,27 +173,26 @@ Capacity carries no volume term. Throughput is a property of the cell, so the
 same colony clears the same milligrams in a nano and in a 150 L — which is what
 makes a ppm reading fall with volume the way it does in a real tank.
 
-NOB take the same per-cell throughput scaled by ≈ `3.025`. That is the 2.702 mass ratio
-re-quoted through each guild's own oxygen factor at air saturation, rather than
-the bare ratio, which would hand NOB AOB's correction on top of their own and
-leave them 11 % under parity.
+NOB take a comammox cell's throughput scaled by ≈ `2.84`: the 2.702 mass ratio
+re-quoted through each kind's own oxygen factor at air saturation, so the two
+balance atom for atom there.
 
 ### Colony dynamics
 
 | Flow | Form | Gated on |
 |---|---|---|
-| Seeding | `water × seedingRate`, both guilds, settling with the shed cells | Standing water |
+| Seeding | `water × seedingRate`, each kind, settling with the shed cells | Standing water |
 | Shedding | `pop × detachmentRate × shear`, into the water | Flow past the surface: shear saturates with it, so media in a stopped filter shed nothing and a bed next to nothing |
 | Settling | Every cell adrift lands within the hour, split among the habitats by `free room × share of the water reaching it` | Room and flow; a cell that finds neither is lost |
-| Growth | `pop × growthRate × supply × air × inhibition × utilization × (1 − pop/max)` | Utilization — nothing to oxidise means no growth |
+| Growth | `pop × growthRate × supply × air × inhibition × utilization × (1 − guild/max)` | Utilization — nothing to oxidise means no growth |
 | Decay | `pop × deathRate × rise` | Nothing. It is unconditional |
 | Suffocation | Growth stops, and decay slides to its slower anoxic pace, as the oxygen where the colony sits runs out | Oxygen inside the habitat under a few hundredths of a mg/L |
-| Crowding | Cells past what their surface holds lie buried: they neither work, breathe nor shed, and die at that same anoxic pace | A colony standing over its ceiling |
+| Crowding | Cells past what their surface holds lie buried: they neither work, breathe nor shed, and die at that same anoxic pace | A guild standing over its ceiling |
 | Disturbance | The disturbed share of the bed's colony scraped off; a lifted piece takes its own biofilm | A keeper digging into the bed |
 
 Seeding is how a colony starts: cells settle out of the fill water and the air
-every tick, so a guild is never absent and emerges on exponential growth the
-moment its feedstock appears. With nothing to eat, a guild idles at
+every tick, so a kind is never absent and emerges on exponential growth the
+moment its feedstock appears. With nothing to eat, it idles at
 `seedingRate / deathRate` — about 19 cells/mL at 25 °C. The rate is the cycling clock,
 and logarithmic in it: each tenfold cut adds five or six days.
 
@@ -192,7 +208,7 @@ that loss is the cells burning themselves, so a colony breathes a little,
 
 ### Where the colony lives
 
-A guild's three populations run the same kinetics and share the same ammonia,
+A kind's three populations run the same kinetics and share the same ammonia,
 nitrite and oxygen. They differ in the room they have and in how the tank's
 water reaches them:
 
@@ -221,7 +237,7 @@ A rinse or a media swap takes its share at once. Rinsing in tank water keeps mos
 of the colony; the chlorine in tap water kills most of it; fresh media carry
 none, and fill over weeks with the cells the rest of the tank sheds.
 
-A resting colony works at a quarter to a third of its capacity, so the survivors
+A settled colony works at a quarter to a third of its capacity, so the survivors
 pick up a modest lost share by letting ammonia and nitrite stand higher, and are
 overrun by a large one until they grow into it.
 
@@ -235,7 +251,7 @@ utilization_rest = (deathRate × rise + shed) / (growthRate × supply × air × 
 ```
 
 In air-saturated water with the ceiling far off and nothing shed, that is **23 %
-for AOB** and **22 % for NOB**. The rest point moves with oxygen, and barely with
+for comammox** and **22 % for NOB**. The rest point moves with oxygen, and barely with
 temperature inside the band, where supply and rise go together; past either edge
 they part and it climbs.
 
@@ -253,53 +269,55 @@ Acid reaches the cycle three ways, and each stands for something different:
 | Effect | What it is | Falls on |
 |---|---|---|
 | Free NH₃ | The substrate: only the unionized share is food, and it falls tenfold a pH unit | AOB's substrate curve |
-| Nitrous acid | A toxin: the share of standing nitrite that takes its proton back | Both guilds' maximum |
-| The acid limb | The cells themselves, which hold their internal pH against the water | Both guilds' oxidation and growth |
+| Nitrous acid | A toxin: the share of standing nitrite that takes its proton back | Every kind's maximum |
+| The acid limb | The cells themselves, which hold their internal pH against the water | Every kind's oxidation and growth |
 
 | pH, at 25 °C | 8.0 | 7.5 | 7.0 | 6.5 | 6.0 | 5.5 |
 |---|---|---|---|---|---|---|
-| Pace left to AOB | `1.00` | `0.99` | `0.91` | `0.50` | `0.09` | `0.01` |
+| Pace left to comammox | `1.00` | `0.99` | `0.91` | `0.50` | `0.09` | `0.01` |
+| Pace left to *Nitrosomonas* | `1.00` | `1.00` | `1.00` | `0.98` | `0.80` | `0.28` |
 | Pace left to NOB | `1.00` | `1.00` | `0.99` | `0.91` | `0.50` | `0.09` |
 
 AOB take up NH₃, not the ammonium it stands in balance with, and the free share
 falls about tenfold for each unit of pH — the same share the fish's
-[toxicity](/subsystems/livestock/) reads. The free NH₃ a rested colony holds
-stays put, so the total ammonia over it climbs as the pH falls:
+[toxicity](/subsystems/livestock/) reads. So the total ammonia a rested
+colony holds climbs as the pH falls, by more once the acid limb bites:
 
 | pH, at 25 °C | 8.0 | 7.5 | 7.0 | 6.5 | 6.0 | 5.5 |
 |---|---|---|---|---|---|---|
-| Total ammonia a rested colony holds, ppm | `0.0048` | `0.015` | `0.046` | `0.14` | `0.46` | `1.4` |
+| Under comammox alone, ppm | `0.0048` | `0.015` | `0.052` | `0.41` | none holds | none holds |
+| Under *Nitrosomonas* alone, ppm | `0.011` | `0.035` | `0.11` | `0.35` | `1.4` | `16` |
 
 Nitrification spends the KH that holds the pH up, so it throttles itself: as the
 buffer runs out the pH drops, the colony slows on all three counts, and the
-ammonia it no longer reaches stands as ammonium, all but harmless. The limb is
-what stops the fall — an old tank on soft water settles in the low sixes, where
-the colony is working at a fraction of its pace and makes acid no faster than a
-water change brings buffer back. Raise the pH — a large change with
-harder tap water — and the same ammonia turns to NH₃ within the hour. The fish
-meet the spike until the colony, fed again, works it down.
+ammonia it no longer reaches stands as ammonium, all but harmless. An old tank on
+soft water goes through it in turn. Comammox stall in the low sixes;
+*Nitrosomonas* take the filter back and carry the pH into the fives; the nitrite
+oxidisers fall behind them, and it is the standing nitrite that takes the fish.
+Raise the pH — a large change with harder tap water — and the ammonium turns to
+NH₃ within the hour. The fish meet the spike until the colony, fed again, works it
+down.
 
 A young colony grows at the same discount, so a tank cycles later the lower its
 pH — a fresh soil bed's slower than gravel's.
 
 ### Oxygen: why nitrite stands
 
-| Guild | Half-saturation `K` | Rate left at 8.26 mg/L | Rate left at 0.10 mg/L |
+| Kind | Half-saturation `K` | Rate left at 8.26 mg/L | Rate left at 0.10 mg/L |
 |---|---|---|---|
-| AOB | `0.10` mg/L | 98.8 % | 50.0 % |
+| *Nitrosomonas* | `0.30` mg/L | 96.5 % | 25.0 % |
+| Comammox | `0.10` mg/L | 98.8 % | 50.0 % |
 | NOB | `0.54` mg/L | 93.9 % | 15.6 % |
 
 Every base rate multiplied by that factor is a Monod **maximum**, reached only
-at infinite oxygen. The three nitrifier rates divide the shortfall back out, so
-what a glutted tank at air saturation reproduces, decay paid, is the quoted
-doubling time: 63 h for AOB at 20 °C, 39 h at 25 °C, as three freshwater
-comammox enrichments grow (Coon, 2024).
+at infinite oxygen. The nitrifiers' rates divide the shortfall back out, so what a
+glutted tank at air saturation reproduces, decay paid, is the quoted doubling time.
 
 Both guilds read their oxygen where the hour leaves it, once rot, both
 oxidations and the air have drawn on the one stock together
 ([Water & gases](/subsystems/water-and-gases/#ordering-within-the-tick)).
-The ratio between the two guilds runs from `1.000` at air saturation to `0.312`
-at 0.10 mg/L. That gap is the whole story of standing nitrite: a tank short of
+The ratio of NOB's rate to comammox's runs from `1.000` at air saturation to
+`0.329` at 0.10 mg/L. That gap is the whole story of standing nitrite: a tank short of
 air goes on oxidising its ammonia long after it has stopped clearing the nitrite
 that ammonia becomes.
 

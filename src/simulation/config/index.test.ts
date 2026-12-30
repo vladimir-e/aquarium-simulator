@@ -149,7 +149,7 @@ describe('configRange', () => {
     expect(unbounded).toEqual([]);
   });
 
-  it('bounds the nitrogen cycle’s half-saturation, inhibition, biomass, detachment and delivery constants and nothing else', () => {
+  it('bounds the nitrogen cycle’s half-saturation, inhibition, acid, throughput, biomass, detachment and delivery constants and nothing else', () => {
     const bounded = paths.filter(
       (path) => path.startsWith('nitrogenCycle.') && configRange(path) !== undefined
     );
@@ -161,17 +161,22 @@ describe('configRange', () => {
       'nitrogenCycle.briskFilm',
       'nitrogenCycle.briskTurnover',
       'nitrogenCycle.porewaterExchange',
-      'nitrogenCycle.aobOxygenHalfSaturation',
-      'nitrogenCycle.nobOxygenHalfSaturation',
-      'nitrogenCycle.aobAmmoniaHalfSaturation',
-      'nitrogenCycle.nobNitriteHalfSaturation',
-      'nitrogenCycle.aobNitriteHalfSaturation',
-      'nitrogenCycle.aobNitriteShare',
-      'nitrogenCycle.aobAcidHalfPh',
-      'nitrogenCycle.nobAcidHalfPh',
-      'nitrogenCycle.nobAmmoniaInhibition',
-      'nitrogenCycle.aobNitrousAcidInhibition',
-      'nitrogenCycle.nobNitrousAcidInhibition',
+      'nitrogenCycle.nitrosomonas.halfSaturation',
+      'nitrogenCycle.nitrosomonas.throughput',
+      'nitrogenCycle.nitrosomonas.oxygenHalfSaturation',
+      'nitrogenCycle.nitrosomonas.acidHalfPh',
+      'nitrogenCycle.nitrosomonas.nitrousAcidInhibition',
+      'nitrogenCycle.comammox.halfSaturation',
+      'nitrogenCycle.comammox.oxygenHalfSaturation',
+      'nitrogenCycle.comammox.acidHalfPh',
+      'nitrogenCycle.comammox.nitrousAcidInhibition',
+      'nitrogenCycle.comammox.nitriteHalfSaturation',
+      'nitrogenCycle.comammox.nitriteShare',
+      'nitrogenCycle.nob.halfSaturation',
+      'nitrogenCycle.nob.oxygenHalfSaturation',
+      'nitrogenCycle.nob.acidHalfPh',
+      'nitrogenCycle.nob.nitrousAcidInhibition',
+      'nitrogenCycle.nob.ammoniaInhibition',
     ]);
   });
 });

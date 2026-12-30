@@ -159,8 +159,8 @@ describe('nitrogen mass', () => {
     const stopped = run(start, 48);
     const end = run(produce(stopped, (draft) => void (draft.equipment.filter.enabled = true)), 200);
 
-    expect(stopped.resources.mediaAob).toBeLessThan(start.resources.mediaAob);
-    expect(stopped.resources.surfaceAob).toBeGreaterThan(start.resources.surfaceAob / 2);
+    expect(stopped.resources.mediaComammox).toBeLessThan(start.resources.mediaComammox);
+    expect(stopped.resources.surfaceComammox).toBeGreaterThan(start.resources.surfaceComammox / 2);
     expect(nitrogenInPools(end) / nitrogenInPools(start)).toBeCloseTo(1, 10);
   });
 
@@ -743,7 +743,7 @@ describe('carbon mass', () => {
         }),
         (draft) => {
           draft.resources.ammonia = 200;
-          draft.resources.surfaceAob = 5000;
+          draft.resources.surfaceComammox = 5000;
           draft.resources.surfaceNob = 5000;
         }
       )
@@ -1016,7 +1016,7 @@ describe('a bloom fed on ammonia', () => {
       draft.resources.potassium = 10 * draft.resources.water;
       draft.resources.iron = 0.2 * draft.resources.water;
     });
-    fed = run(start, 3 * 24);
+    fed = run(start, 3 * 24, withTunable(DEFAULT_CONFIG, 'nitrogenCycle.seedingRate', 0));
   });
 
   it('builds the ammonia the water loses into its tissue and what sinks of it, with no nitrate to take', () => {
@@ -1105,7 +1105,7 @@ describe('a tank whose KH has run out', () => {
     const start = produce(createSimulation({ tankCapacity: 100, tapKh: 0, substrate: { type: 'none' } }), (draft) => {
       draft.resources.kh = 0;
       draft.resources.ammonia = 5 * draft.resources.water;
-      draft.resources.surfaceAob = 50000;
+      draft.resources.surfaceComammox = 50000;
       draft.resources.surfaceNob = 50000;
     });
     const spent = run(start, 5 * 24);

@@ -15,6 +15,9 @@ export {
   type NitrogenCycleConfig,
   nitrogenCycleDefaults,
   nitrogenCycleConfigMeta,
+  nitrosomonasMeta,
+  comammoxMeta,
+  nobMeta,
 } from './nitrogen-cycle.js';
 export {
   type GasExchangeConfig,
@@ -99,6 +102,9 @@ import {
   type NitrogenCycleConfig,
   nitrogenCycleDefaults,
   nitrogenCycleConfigMeta,
+  nitrosomonasMeta,
+  comammoxMeta,
+  nobMeta,
 } from './nitrogen-cycle.js';
 import {
   type GasExchangeConfig,
@@ -177,6 +183,9 @@ interface RangedMeta {
 
 type NestedPath =
   | 'decomposition.rate'
+  | 'nitrogenCycle.nitrosomonas'
+  | 'nitrogenCycle.comammox'
+  | 'nitrogenCycle.nob'
   | 'plants.quotaMin'
   | 'plants.quotaMax'
   | 'nutrients.fertilizerFormula'
@@ -191,6 +200,9 @@ const CONFIG_META: ReadonlyMap<string, readonly RangedMeta[]> = new Map(
     decomposition: decompositionConfigMeta,
     'decomposition.rate': rotRateMeta,
     nitrogenCycle: nitrogenCycleConfigMeta,
+    'nitrogenCycle.nitrosomonas': nitrosomonasMeta,
+    'nitrogenCycle.comammox': comammoxMeta,
+    'nitrogenCycle.nob': nobMeta,
     gasExchange: gasExchangeConfigMeta,
     temperature: temperatureConfigMeta,
     evaporation: evaporationConfigMeta,

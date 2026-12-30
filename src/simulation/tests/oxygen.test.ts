@@ -41,7 +41,7 @@ function crowded(oxygen: number, food = 5, fish = 20): SimulationState {
     draft.resources.waste = portion(LEAN, food);
     draft.resources.ammonia = 5 * draft.resources.water;
     draft.resources.nitrite = 2 * draft.resources.water;
-    draft.resources.surfaceAob = 5000;
+    draft.resources.surfaceComammox = 5000;
     draft.resources.surfaceNob = 5000;
     draft.resources.oxygen = oxygen;
   });

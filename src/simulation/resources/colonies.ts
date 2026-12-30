@@ -1,4 +1,4 @@
-/** Colony resources - the nitrifiers, each guild a population in each habitat. */
+/** Colony resources - the nitrifiers, each kind a population in each habitat. */
 
 import type { ColonyKey, ResourceDefinition } from './types.js';
 
@@ -11,9 +11,15 @@ const colony = <K extends ColonyKey>(key: K): ResourceDefinition<K> => ({
   format: (value: number) => `${Math.round(value)} units`,
 });
 
-export const SurfaceAobResource = colony('surfaceAob');
-export const SurfaceNobResource = colony('surfaceNob');
-export const BedAobResource = colony('bedAob');
-export const BedNobResource = colony('bedNob');
-export const MediaAobResource = colony('mediaAob');
-export const MediaNobResource = colony('mediaNob');
+/** Every nitrifier's stock in every habitat. */
+export const COLONY_RESOURCES = {
+  surfaceNitrosomonas: colony('surfaceNitrosomonas'),
+  surfaceComammox: colony('surfaceComammox'),
+  surfaceNob: colony('surfaceNob'),
+  bedNitrosomonas: colony('bedNitrosomonas'),
+  bedComammox: colony('bedComammox'),
+  bedNob: colony('bedNob'),
+  mediaNitrosomonas: colony('mediaNitrosomonas'),
+  mediaComammox: colony('mediaComammox'),
+  mediaNob: colony('mediaNob'),
+} as const satisfies { [K in ColonyKey]: ResourceDefinition<K> };

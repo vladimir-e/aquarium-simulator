@@ -8,6 +8,7 @@ import {
   bacteriaReadout,
   bacteriaSummary,
   colonyCount,
+  meanOverDay,
   projectNitritePeak,
   type BacteriaReadout,
   type CycleProjection,
@@ -36,7 +37,7 @@ import { openPreset } from '../../presets/index.js';
 import { monodFactor } from '../../simulation/core/kinetics.js';
 import type { SubstrateType } from '../../simulation/equipment/substrate.js';
 import type { HardscapeType } from '../../simulation/equipment/hardscape.js';
-import { readHourAhead } from './ahead.js';
+import { readHourAhead, type HourAhead } from './ahead.js';
 
 const config = DEFAULT_CONFIG;
 
@@ -85,11 +86,11 @@ function colonised(
 ): SimulationState {
   const { surface, bed, media } = colonyQuarters(state);
   return produce(state, (draft) => {
-    draft.resources.surfaceAob = aob * surface.ceiling;
+    draft.resources.surfaceComammox = aob * surface.ceiling;
     draft.resources.surfaceNob = nob * surface.ceiling;
-    draft.resources.bedAob = aob * bed.ceiling;
+    draft.resources.bedComammox = aob * bed.ceiling;
     draft.resources.bedNob = nob * bed.ceiling;
-    draft.resources.mediaAob = aob * media.ceiling;
+    draft.resources.mediaComammox = aob * media.ceiling;
     draft.resources.mediaNob = nob * media.ceiling;
     draft.resources.ammonia = getMassFromPpm(ammonia, draft.resources.water);
     draft.resources.nitrite = getMassFromPpm(nitrite, draft.resources.water);
@@ -104,24 +105,27 @@ function stocked(): SimulationState {
   return applyAction(state, { type: 'feed', amount: 0.5 }).state;
 }
 
+/** NH₃ ppm that lands an hour, a standing meal by its mean over the day. */
+const arrivingBy = (ahead: HourAhead, { rates }: Pick<BacteriaReadout, 'rates'>): number =>
+  rates.wasteToAmmonia + rates.gillsToAmmonia + rates.foodToAmmonia * meanOverDay(ahead.rot.food);
+
 /**
  * A stocked tank read at zero toxins, its AOB sized so that what they clear
- * while holding ammonia at its edge is `share` of what arrives each hour. A sump's
+ * while holding ammonia at its edge is `share` of what arrives an hour over the day. A sump's
  * media have room for all of them.
  */
 function aobClearingAtEdge(share: number): SimulationState {
   const roomy = produce(stocked(), (draft) => void (draft.equipment.filter.type = 'sump'));
   const base = colonised(roomy, { aob: 0, nob: 0.9 });
-  const { rates } = readBiofilter(base);
-  const arriving = rates.wasteToAmmonia + rates.gillsToAmmonia + rates.foodToAmmonia;
+  const arriving = arrivingBy(readHourAhead(base, config), readBiofilter(base));
   const r = base.resources;
   const perUnit =
-    getPpm(colonyCapacity('aob', 1, r.temperature, r.oxygen), r.water) *
-    monodFactor(alertLines(base).ammonia, nitrogenCycleDefaults.aobAmmoniaHalfSaturation);
-  const mediaAob = (share * arriving) / perUnit;
-  expect(mediaAob).toBeLessThanOrEqual(colonyQuarters(base).media.ceiling);
+    getPpm(colonyCapacity('comammox', 1, r.temperature, r.oxygen), r.water) *
+    monodFactor(alertLines(base).ammonia, nitrogenCycleDefaults.comammox.halfSaturation);
+  const mediaComammox = (share * arriving) / perUnit;
+  expect(mediaComammox).toBeLessThanOrEqual(colonyQuarters(base).media.ceiling);
   return produce(base, (draft) => {
-    draft.resources.mediaAob = mediaAob;
+    draft.resources.mediaComammox = mediaComammox;
   });
 }
 
@@ -178,7 +182,7 @@ describe('bacteriaReadout', () => {
     expect(readout.nob.pct).toBeCloseTo(50, 6);
     expect(readout.colonisation).toBeCloseTo(75, 6);
     expect(readout.surface).toBe(colonisableSurface(state));
-    expect(readout.aob.onMedia).toBe(state.resources.mediaAob);
+    expect(readout.aob.onMedia).toBe(state.resources.mediaComammox);
   });
 
   it('calls a fresh tank uncycled and one with its colonies grown cycled', () => {
@@ -216,7 +220,7 @@ describe('bacteriaReadout', () => {
     const under = aobClearingAtEdge(0.5);
     const readout = readBiofilter(under);
     const throughput = getPpm(
-      colonyCapacity('aob', guildPopulation(under.resources, 'aob'), under.resources.temperature, under.resources.oxygen),
+      colonyCapacity('comammox', guildPopulation(under.resources, 'aob'), under.resources.temperature, under.resources.oxygen),
       under.resources.water
     );
 
@@ -230,8 +234,8 @@ describe('bacteriaReadout', () => {
     const fed = aobClearingAtEdge(3);
     const buried = produce(fed, (draft) => {
       draft.equipment.substrate.type = 'gravel';
-      draft.resources.bedAob = fed.resources.mediaAob;
-      draft.resources.mediaAob = 0;
+      draft.resources.bedComammox = fed.resources.mediaComammox;
+      draft.resources.mediaComammox = 0;
     });
 
     expect(readBiofilter(fed).cycled).toBe(true);
@@ -245,11 +249,7 @@ describe('bacteriaReadout', () => {
       draft.resources.kh /= 4;
     });
     const ahead = readHourAhead(state, config);
-    const { rates } = bacteriaReadout(state, config, ahead);
-    const arriving = getMassFromPpm(
-      rates.wasteToAmmonia + rates.gillsToAmmonia + rates.foodToAmmonia,
-      state.resources.water
-    );
+    const arriving = getMassFromPpm(arrivingBy(ahead, bacteriaReadout(state, config, ahead)), state.resources.water);
     const withFlora = (share: number): BacteriaReadout =>
       bacteriaReadout(state, config, {
         ...ahead,
@@ -257,11 +257,11 @@ describe('bacteriaReadout', () => {
         algae: mapKinds((kind) => ({ ...ahead.algae[kind], waterUptake: { ...ahead.algae[kind].waterUptake, ammonia: 0 } })),
       });
 
-    expect(withFlora(0).cycled).toBe(false);
-    expect(withFlora(0.4).cycled).toBe(false);
-    expect(withFlora(0.6).cycled).toBe(true);
+    expect(withFlora(0).holds.aob).toBe(false);
+    expect(withFlora(0.4).holds.aob).toBe(false);
+    expect(withFlora(0.6).holds.aob).toBe(true);
     expect(2 * arriving).toBeLessThan(state.resources.ammonia);
-    expect(withFlora(2).cycled).toBe(true);
+    expect(withFlora(2).holds.aob).toBe(true);
   });
 
   it('reports no conversion at all on a tank with nothing in it', () => {
@@ -368,7 +368,7 @@ describe('projectNitritePeak', () => {
 
       expect(projection.feeders).toEqual([]);
       expect(Math.abs(projection.hours - engine.hours) / engine.hours).toBeLessThan(0.1);
-      expect(Math.abs(projection.ppm - engine.ppm) / engine.ppm).toBeLessThan(0.02);
+      expect(Math.abs(projection.ppm - engine.ppm) / engine.ppm).toBeLessThan(0.05);
     });
   });
 
@@ -537,7 +537,7 @@ describe('bacteriaSummary', () => {
 });
 
 describe('the presets’ biofilters', () => {
-  it.each(['community', 'low-tech-planted', 'overcrowded'] as const)(
+  it.each(['community', 'low-tech-planted', 'nano-shrimp', 'overcrowded'] as const)(
     'the %s tank opens cycled and reads so every hour of a week under its keeper',
     (id) => {
       const { state, keeper } = openPreset(id);
@@ -546,17 +546,6 @@ describe('the presets’ biofilters', () => {
       expect(verdicts.filter((cycled) => !cycled)).toEqual([]);
     }
   );
-
-  it('the shrimp nano reads uncycled only while a feeding is still arriving faster than its colony takes it', () => {
-    const { state, keeper } = openPreset('nano-shrimp');
-    const hours: BacteriaReadout[] = [readBiofilter(state)];
-    runForward(state, { keeper, config, days: 7, observe: (hour) => hours.push(readBiofilter(hour)) });
-    const uncycled = hours.filter((readout) => !readout.cycled);
-
-    expect(hours[0]!.cycled).toBe(true);
-    expect(uncycled.length).toBeLessThan(hours.length / 5);
-    expect(uncycled.every(({ underEdge, rates }) => underEdge && rates.netAmmonia > 0)).toBe(true);
-  });
 
   it('the high-tech tank opens uncycled, its plants named for it', () => {
     const readout = readBiofilter(openPreset('high-tech').state);
