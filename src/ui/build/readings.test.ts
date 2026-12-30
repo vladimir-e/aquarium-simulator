@@ -158,7 +158,7 @@ describe('filter readings', () => {
     expect(value(readings, 'Flow').value).toBe('none');
     expect(value(readings, 'Media surface').note).toBe('no water reaches it, and its bacteria are suffocating');
     expect(hint('filter', off)).toEqual({
-      text: 'While the filter is off its media runs out of oxygen, and the bacteria on it die off by the hour.',
+      text: 'While the filter is off its media runs out of oxygen: the bacteria on it stop working, and slowly die back.',
       tone: 'muted',
     });
   });

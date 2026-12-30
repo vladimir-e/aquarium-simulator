@@ -22,12 +22,12 @@ to keep earning.
 | Ammonia source | <Badge text="settled" variant="success" /> | Every organic pool rots — food and waste in the water, the bed's mulm where it lies — releasing what its composition holds. |
 | Processing capacity | <Badge text="settled" variant="success" /> | Population × per-cell throughput × supply × air, with no volume term — the same colony clears the same mass in a nano and a 300 L. |
 | Substrate limitation | <Badge text="settled" variant="success" /> | Monod on free NH₃ for AOB and on nitrite for NOB, so a cycled tank holds hundredths of a ppm in alkaline water and more as the pH falls, and a pulse stands until the colony works it down. |
-| Colony growth and decay | <Badge text="settled" variant="success" /> | Growth scaled by utilization, tapering as a colony fills its surface; unconditional maintenance decay on a half-life of four and a half weeks at 20 °C, under three at 25 °C. |
+| Colony growth and decay | <Badge text="settled" variant="success" /> | Growth scaled by utilization, tapering as a colony fills its surface; unconditional maintenance decay of 0.08 a day at 20 °C for both guilds, measured in an enriched nitrifying culture (Salem et al., 2006). The doublings are cultures' too, so growth is quoted with that decay added back. |
 | Three habitats | <Badge text="settled" variant="success" /> | Each guild is three populations on one kinetics: on the open surfaces, in the bed, and on the filter media. |
 | Delivery | <Badge text="settled" variant="success" /> | Every habitat has a finite one: ammonia, nitrite and oxygen inside it settle where what the water brings pays what the colony takes. Open surfaces are fed by diffusion over a film the current thins. |
 | Porewater exchange | <Badge text="scaffolding" variant="caution" /> | One hand-set pace for every bed: gravel passes no more water than sand or soil. Plant leaves carry no biofilm. |
-| Media surface | <Badge text="scaffolding" variant="caution" /> | One hand-set area per filter class, low beside real media, so the media crowd early and leave the open surfaces a large minority of the colony. |
-| A stopped filter | <Badge text="scaffolding" variant="caution" /> | Media whose flow stops breathe their water airless and their colony dies off by the hour, at a pace hand-set from what keepers report, on an upkeep whose oxygen cost is hand-set too. A resting colony has so much capacity spare that the survivors cover most of the loss, so an outage does not yet crash a tank. |
+| Media surface | <Badge text="scaffolding" variant="caution" /> | One hand-set area per filter class, what a few litres of foam or ceramic rings offer at 300–1,000 m²/m³. Only a heavily stocked tank comes near filling it. |
+| A stopped filter | <Badge text="scaffolding" variant="caution" /> | Media whose flow stops breathe their water airless, and their colony stops working and decays at 0.06 a day at 20 °C, the enriched culture's pace without oxygen; the upkeep's oxygen cost is hand-set. Keepers give stopped media 4 to 24 hours, which no measured decay reaches: the debris that rots in a real filter and flushes out on restart is not modelled. |
 | Oxygen limitation | <Badge text="settled" variant="success" /> | Monod on both guilds, NOB's half-saturation nearly 4× AOB's — which is where standing nitrite comes from. Death climbs only once the oxygen is all but gone. |
 | Ammonia overdose | <Badge text="settled" variant="success" /> | Free NH₃ slows NOB, smoothly and from the first trace, and leaves AOB alone — why an overdosed cycle sticks on nitrite. The free nitrous acid that slows both guilds in acid water is not modelled. |
 | Filter clean and media swap | <Badge text="scaffolding" variant="caution" /> | Each takes its share of the media's colony at once, at hand-set shares. |
@@ -153,22 +153,23 @@ leave them 8.4 % under parity.
 | Settling | Every cell adrift lands within the hour, split among the habitats by `free room × share of the water reaching it` | Room and flow; a cell that finds neither is lost |
 | Growth | `pop × growthRate × supply × air × utilization × (1 − pop/max)` | Utilization — nothing to oxidise means no growth |
 | Decay | `pop × deathRate × rise` | Nothing. It is unconditional |
-| Suffocation | Decay slides to its anoxic pace as the oxygen where the colony sits runs out | Oxygen inside the habitat under a few hundredths of a mg/L |
+| Suffocation | Growth stops, and decay slides to its slower anoxic pace, as the oxygen where the colony sits runs out | Oxygen inside the habitat under a few hundredths of a mg/L |
 | Crowding | Cells past what their surface holds lie buried: they neither work, breathe nor shed, and die at that same anoxic pace | A colony standing over its ceiling |
 | Disturbance | The disturbed share of the bed's colony scraped off; a lifted piece takes its own biofilm | A keeper digging into the bed |
 
 Seeding is how a colony starts: cells settle out of the fill water and the air
 every tick, so a guild is never absent and emerges on exponential growth the
 moment its feedstock appears. With nothing to eat, a guild idles at
-`seedingRate / deathRate` — about 69 cells/mL at 25 °C. The rate is the cycling clock,
+`seedingRate / deathRate` — about 19 cells/mL at 25 °C. The rate is the cycling clock,
 and logarithmic in it: each tenfold cut adds three to four days.
 
 `air` scales oxidation and growth alike, because a colony cannot divide on a
-reaction it cannot run. Decay runs on regardless and quickens once the oxygen is
-gone, so an anoxic tank loses its biofilter rather than merely pausing it.
+reaction it cannot run. Decay runs on regardless, a little slower once the oxygen
+is gone, so an anoxic tank's biofilter stops at once and fades over days.
 
-Decay is maintenance loss, not starvation. Bacteria fade over weeks rather than
-collapsing when the meal ends, which is why a tank survives a holiday. In oxygen
+Decay is maintenance loss, not starvation. An unfed colony halves in five or six
+days at 25 °C rather than collapsing when the meal ends, so a cycled tank has to be
+kept fed until its fish arrive. In oxygen
 that loss is the cells burning themselves, so a colony breathes a little,
 `bacteriaOxygenDemand` for each unit lost, whether or not it is fed.
 
@@ -195,16 +196,17 @@ the hardscape. A tank with no filter still cycles, on its surfaces alone: more
 slowly fed, it holds a smaller colony and a little more ammonia.
 
 Stop the filter and nothing reaches the media: the colony's own breathing takes
-the last of the oxygen inside, and its bacteria stop working and die off by the hour. The film on every open
+the last of the oxygen inside, and its bacteria stop working and slowly die back. The film on every open
 surface thickens at the same time, so the whole tank clears less. Restarted, the
-media grow back from what is left and from the cells the other habitats shed.
+media work again at once with what is left.
 
 A rinse or a media swap takes its share at once. Rinsing in tank water keeps most
 of the colony; the chlorine in tap water kills most of it; fresh media carry
 none, and fill over weeks with the cells the rest of the tank sheds.
 
-A resting colony works at a few percent of its capacity, so the survivors pick
-up a lost share by letting ammonia and nitrite stand a little higher.
+A resting colony works at a sixth to a quarter of its capacity, so the survivors
+pick up a modest lost share by letting ammonia and nitrite stand higher, and are
+overrun by a large one until they grow into it.
 
 A colony carries no nitrogen of its own: growth takes none from the water and
 death returns none.
@@ -212,17 +214,17 @@ death returns none.
 A colony under a steady load settles where the two flows cancel:
 
 ```
-utilization_rest = deathRate × rise / (growthRate × supply × air × (1 − pop/max))
+utilization_rest = (deathRate × rise + shed) / (growthRate × supply × air × (1 − pop/max))
 ```
 
-In air-saturated water with the ceiling far off, that is **4.2 % for AOB** and
-**7.5 % for NOB**. The rest point moves with oxygen, and barely with
+In air-saturated water with the ceiling far off and nothing shed, that is **13 %
+for AOB** and **22 % for NOB**. The rest point moves with oxygen, and barely with
 temperature inside the band, where supply and rise go together; past either edge
 they part and it climbs.
 
 Utilization is the substrate curve, so the rest point fixes the concentration a
-cycled tank holds: `S = K × u / (1 − u)` — about 0.0008 ppm free NH₃ and
-0.05 ppm nitrite, almost whatever the load inside the band. A heavier load grows a bigger
+cycled tank holds: `S = K × u / (1 − u)` — about 0.003 ppm free NH₃ and
+0.18 ppm nitrite, almost whatever the load inside the band. A heavier load grows a bigger
 colony, not a higher reading. A pulse lifts `S` and with it the colony's pace,
 so it clears in hours on a mature colony with headroom and in days on one still
 growing into its load.
@@ -236,7 +238,7 @@ stays put, so the total ammonia over it climbs as the pH falls:
 
 | pH, at 25 °C | 8.0 | 7.5 | 7.0 | 6.5 | 6.0 | 5.5 |
 |---|---|---|---|---|---|---|
-| Total ammonia a rested colony holds, ppm | `0.016` | `0.047` | `0.15` | `0.47` | `1.5` | `4.7` |
+| Total ammonia a rested colony holds, ppm | `0.054` | `0.17` | `0.52` | `1.6` | `5.2` | `16` |
 
 Nitrification spends the KH that holds the pH up, so it throttles itself: as the
 buffer runs out the pH drops, the colony slows, and the ammonia it no longer
@@ -256,8 +258,8 @@ pH — a fresh soil bed's slower than gravel's.
 
 Every base rate multiplied by that factor is a Monod **maximum**, reached only
 at infinite oxygen. The three nitrifier rates divide the shortfall back out, so
-what a tank at air saturation reproduces is the quoted doubling time — 32 h for
-AOB at 20 °C, 20 h at 25 °C — rather than one 3.6 % longer.
+what a glutted tank at air saturation reproduces, decay paid, is the quoted
+doubling time: 32 h for AOB at 20 °C, 20 h at 25 °C.
 
 Both guilds read their oxygen where the hour leaves it, once rot, both
 oxidations and the air have drawn on the one stock together
@@ -292,13 +294,13 @@ uncycled tank's rising ammonia feeds them fully.
 | Pace | Follows | Sets |
 |---|---|---|
 | Supply | The thermal performance curve on a 10–32 °C band: best just under 32 °C, a quarter of the rise left at 35 °C, nearly nothing by 38 °C | Oxidation, growth |
-| Rise | The same curve's Arrhenius rise, without end | Maintenance decay |
+| Rise | The same curve's Arrhenius rise, without end; decay's own is measured anywhere from 1.03 to 1.12 a degree, against 1.10 here | Maintenance decay |
 
 Cold slows all three, so a cold tank needs a larger colony to clear the same
-load and takes about twice as long to build it at 15 °C as at 25 °C. Past the
-warm edge growth collapses while decay goes on climbing. At 35 °C a colony
+load and takes two to three times as long to build it at 15 °C as at 25 °C. Past the
+warm edge growth collapses while decay goes on climbing. At 34 °C a colony
 still holds, smaller and working harder, so ammonia and nitrite stand higher; by
-38 °C decay outruns growth on any supply, and the colony dies back while ammonia
+36 °C decay outruns growth on any supply, and the colony dies back while ammonia
 climbs.
 
 ### Where the ammonia comes from

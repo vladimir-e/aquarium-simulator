@@ -26,6 +26,9 @@ export const AIR_SATURATED_O2 = calculateO2Saturation(25);
 const AOB_OXYGEN_HALF_SATURATION = 0.3;
 const NOB_OXYGEN_HALF_SATURATION = 1.1;
 
+/** Maintenance decay, per hour at 20 °C: see `bacteriaDeathRate`. */
+const AEROBIC_DECAY = 0.08 / 24;
+
 /** What the oxygen term leaves of each guild's maximum in that water. */
 const AOB_AT_AIR_SATURATION = monodFactor(AIR_SATURATED_O2, AOB_OXYGEN_HALF_SATURATION);
 const NOB_AT_AIR_SATURATION = monodFactor(AIR_SATURATED_O2, NOB_OXYGEN_HALF_SATURATION);
@@ -104,9 +107,10 @@ export const nitrogenCycleDefaults: NitrogenCycleConfig = {
   // Those hours are what a culture in air-saturated water does, so each is the
   // doubling time the tank reproduces rather than the one the constant states:
   // dividing by the oxygen term there puts them back in the water and stretches
-  // them as the water thins.
-  aobGrowthRate: Math.LN2 / 32 / AOB_AT_AIR_SATURATION,
-  nobGrowthRate: Math.LN2 / 57 / NOB_AT_AIR_SATURATION,
+  // them as the water thins. A culture doubles on its growth less its decay, so
+  // the decay goes back on.
+  aobGrowthRate: (Math.LN2 / 32 + AEROBIC_DECAY) / AOB_AT_AIR_SATURATION,
+  nobGrowthRate: (Math.LN2 / 57 + AEROBIC_DECAY) / NOB_AT_AIR_SATURATION,
   // Carrying capacity in 10⁶ cells per cm² of biofilm — 10⁷ cells/cm², mid-range
   // for mature nitrifying media.
   //
@@ -119,21 +123,17 @@ export const nitrogenCycleDefaults: NitrogenCycleConfig = {
   // one on meaning, and gives the literature cross-check on R something to
   // check against.
   bacteriaPerCm2: 10,
-  // Maintenance loss, not starvation: a colony cut off from ammonia fades over
-  // weeks, which is why a tank survives a holiday. A 33.5-day half-life, three
-  // weeks at 25 °C, before the sliver of the anoxic pace that even aerated water
-  // adds. A colony settles where g·a·u·(1 − p/K) = d, so utilization
-  // rests at the death rate over the growth rate the water allows, divided by
-  // the headroom 1 − p/K — 4 % AOB and 7.5 % NOB in air-saturated water inside
-  // the band, further up as the water thins or leaves the band. With the
-  // ceiling above, an ordinary load leaves that headroom near 1 and maintenance
-  // decay is what the colony balances against.
-  bacteriaDeathRate: Math.LN2 / (33.5 * 24),
-  // Hand-set: a 16 h half-life, 10 h at 25 °C, inside the 4 to 24 hours keepers
-  // give media in a stopped filter. It is not the nitrifiers' own anoxic decay —
-  // activated-sludge cultures lose 0.03–0.16 a day without oxygen, slower than
-  // with it — but stands for the foul, closed box they are shut in.
-  anoxicDeathRate: Math.LN2 / 16,
+  // Maintenance loss, charged fed or not: 0.08 a day, what Salem et al. (2006)
+  // measured in an enriched nitrifying culture, the same for both guilds. Mixed
+  // activated sludge loses 0.15–0.28, part of it to grazers, and grows faster to
+  // match, so a rate from there belongs with a growth rate from there. A colony
+  // settles where g·a·u·(1 − p/K) = d plus what it sheds, so utilization rests at
+  // the loss over the growth the water allows, divided by the room 1 − p/K.
+  bacteriaDeathRate: AEROBIC_DECAY,
+  // 0.06 a day, from the same culture without oxygen. Every measurement has
+  // nitrifiers decaying more slowly there than in air: sludge at half the pace or
+  // less, and Manser et al. (2006) too little to detect.
+  anoxicDeathRate: 0.06 / 24,
   // Hand-set at 3 % a day, the middle of the 0.01–0.1 /day biofilms are seen to
   // detach at, where the water passes fastest. The current shears cells off, so
   // it slackens with the flow, to none in still media, and warmth does not pace it.
@@ -146,7 +146,7 @@ export const nitrogenCycleDefaults: NitrogenCycleConfig = {
   // what their biomass takes to oxidise. Hand-set at 0.7 pg of O₂ a cell, half a
   // picogram of dry mass at 1.42 mg/mg; the growth yields of wastewater models,
   // 0.18 g COD per g of N for AOB and 0.06 for NOB, over the units each guild
-  // makes per mg of N here come to 0.85 and 0.51.
+  // makes per mg of N here come to 0.74 and 0.40.
   bacteriaOxygenDemand: 0.0007,
   // Film theory, k = D/δ: a millimetre of still water over a surface and a tenth
   // of it in a brisk current pass 0.7 to 7 cm/h.

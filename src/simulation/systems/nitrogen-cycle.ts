@@ -283,8 +283,8 @@ export interface ColonyRates {
  * how hard the colony is working rather than how big it or the tank is.
  *
  * Decay is unconditional. Bacteria do not starve to death the moment a meal
- * ends — they fade over weeks, which is why a tank survives a holiday. Buried
- * cells die at the anoxic pace.
+ * ends — they fade over days, halving in under a week at 25 °C. Buried cells die
+ * at the anoxic pace.
  */
 export function calculateColonyFlows(
   population: number,

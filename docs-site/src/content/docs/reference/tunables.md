@@ -55,11 +55,11 @@ Every rate that temperature paces is quoted at one reference temperature, 20 °C
 |---|---|---|
 | `bacteriaProcessingRate` | Ammonia one bacteria unit oxidises per tick at 20 °C — the Monod maximum, at saturating ammonia and oxygen | mg/unit/tick |
 | `seedingRate` | Nitrifiers reaching the tank per litre of water per tick, each guild | units/L/tick |
-| `aobGrowthRate` | AOB per-capita growth at full utilization and 20 °C — ln 2 over the guild's doubling time | /tick |
-| `nobGrowthRate` | NOB per-capita growth at full utilization and 20 °C — ln 2 over the guild's doubling time | /tick |
+| `aobGrowthRate` | AOB per-capita growth at full utilization and 20 °C, before decay — ln 2 over the guild's doubling time, plus `bacteriaDeathRate` | /tick |
+| `nobGrowthRate` | NOB per-capita growth at full utilization and 20 °C, before decay — ln 2 over the guild's doubling time, plus `bacteriaDeathRate` | /tick |
 | `bacteriaPerCm2` | Biofilm carrying capacity — the colony's ceiling per cm² of surface | units/cm² |
-| `bacteriaDeathRate` | Maintenance loss — ln 2 over a starved colony's half-life at 20 °C — charged whether or not the colony is working | /tick |
-| `anoxicDeathRate` | What that loss climbs to with no oxygen at all — ln 2 over the half-life of the media in a stopped filter at 20 °C | /tick |
+| `bacteriaDeathRate` | Maintenance loss at 20 °C, charged whether or not the colony is working | /tick |
+| `anoxicDeathRate` | What that loss slows to with no oxygen at all, at 20 °C | /tick |
 | `detachmentRate` | Share of a colony shed into the water where it passes fastest, less the slower it does, to settle wherever there is room | /tick |
 | `survivalOxygenHalfSaturation` | Dissolved O₂ at which death stands halfway to its anoxic rate | mg/L |
 | `bacteriaOxygenDemand` | O₂ that burning one bacteria unit's biomass takes: what maintenance loss breathes | mg O₂/unit |

@@ -221,11 +221,12 @@ describe('sustainedColony', () => {
 describe('colonyRates in thinning water', () => {
   const levels = [8.38, 2, 0.5, 0.1, 0.01, 0.001, 0];
 
-  it('dies faster and grows slower the less oxygen there is, from maintenance to the anoxic pace', () => {
+  it('grows slower the less oxygen there is, its death sliding from maintenance to the anoxic pace', () => {
     for (const guild of GUILDS) {
       const rates = levels.map((oxygen) => colonyRates(guild, 25, oxygen));
+      const short = rates.map(({ deathRate, anoxicDeathRate }) => Math.abs(deathRate - anoxicDeathRate));
       rates.slice(1).forEach((rate, i) => {
-        expect(rate.deathRate).toBeGreaterThan(rates[i]!.deathRate);
+        expect(short[i + 1]).toBeLessThan(short[i]!);
         expect(rate.growthRate).toBeLessThan(rates[i]!.growthRate);
       });
       expect(rates[rates.length - 1]).toMatchObject({ growthRate: 0, deathRate: rates[0]!.anoxicDeathRate });
@@ -274,10 +275,11 @@ describe('a habitat on a finite delivery', () => {
       const hours = Array.from({ length: 121 }, (_, i) => at(10 ** (-10 + i / 10)));
       expect(hours[0]!.oxygen).toBeLessThan(1e-5);
       expect(hours[0]!.death / still.death).toBeCloseTo(1, 3);
-      hours.slice(1).forEach(({ oxygen, death }, i) => {
+      const short = hours.map(({ death }) => Math.abs(death - still.death));
+      hours.slice(1).forEach(({ oxygen }, i) => {
         expect(oxygen).toBeGreaterThan(hours[i]!.oxygen);
-        expect(death).toBeLessThan(hours[i]!.death);
-        expect(hours[i]!.death - death).toBeLessThan(still.death / 5);
+        expect(short[i + 1]).toBeGreaterThan(short[i]!);
+        expect(short[i + 1]! - short[i]!).toBeLessThan(short[short.length - 1]! / 5);
       });
     }
   });
@@ -1243,14 +1245,12 @@ describe('nitrogenCycleSystem', () => {
       return seen;
     };
 
-    it('thins the media’s colony each hour by what dies without oxygen, sheds none into still water, and leaves the open surfaces standing', () => {
+    it('thins the media’s colony each hour by what dies without oxygen, and sheds none into still water', () => {
       const hours = run(switched(settled(), false), 24).map(({ resources }) => resources);
       hours.slice(1).forEach(({ mediaAob }, i) => {
         const { deathRate } = colonyRates('aob', hours[i]!.temperature, 0);
         expect(mediaAob / hours[i]!.mediaAob).toBeCloseTo(1 - deathRate, 12);
       });
-      const kept = (key: ColonyKey): number => hours[24]![key] / hours[0]![key];
-      expect(kept('surfaceAob')).toBeGreaterThan(kept('mediaAob'));
     });
 
     it('costs more of the media’s colony the longer it lasts', () => {

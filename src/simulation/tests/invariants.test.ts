@@ -159,7 +159,7 @@ describe('nitrogen mass', () => {
     const stopped = run(start, 48);
     const end = run(produce(stopped, (draft) => void (draft.equipment.filter.enabled = true)), 200);
 
-    expect(stopped.resources.mediaAob).toBeLessThan(start.resources.mediaAob / 10);
+    expect(stopped.resources.mediaAob).toBeLessThan(start.resources.mediaAob);
     expect(stopped.resources.surfaceAob).toBeGreaterThan(start.resources.surfaceAob / 2);
     expect(nitrogenInPools(end) / nitrogenInPools(start)).toBeCloseTo(1, 10);
   });

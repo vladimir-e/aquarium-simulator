@@ -11,6 +11,7 @@ Format: - **Feature name** (#PR) - One short sentence (under ~150 chars)
 
 ## Unreleased
 
+- **Biofilters rest nearer their limit** (#90) - nitrifiers decay at measured rates, slower without air; a fishless cycle is dosed daily to its end; tanks regrown.
 - **Whole tanks are validated** (#89) - `npm run validate` runs every preset and hobby story; runs return a `history`; `/readings` export; breaking.
 - **A keeper runs the tank, presets are grown** (#88) - `aquarium-simulator/keeper` and `/presets`; the engine ships no presets or cycled seed; breaking.
 - **Green water finds its level** (#86) - it sinks into the mulm, its light reads its mass, and hard water drops scale past saturation; breaking (v44).

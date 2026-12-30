@@ -150,7 +150,7 @@ export const HOT = testTank('hot', {
   },
   life: [
     ...plant(1, 'java_fern', 3),
-    ...cycled(42),
+    ...cycled(55),
     ...plant(55, 'monte_carlo', 5),
     ...fish(56, 'neon_tetra', 8),
     ...fish(56, 'corydoras', 4),
