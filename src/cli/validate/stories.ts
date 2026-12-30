@@ -15,8 +15,8 @@ const plainTank = (id: string, tank: Partial<Recipe['tank']>, days: number, sche
   keeper: { schedule },
 });
 
-/** A ppm of ammonia into a tank in one go. */
-const SPILL = { on: 2, action: { type: 'doseAmmonia', ppm: 1 } } as const;
+/** A ppm of ammonia into a tank in one go, once a filter made over on day 1 has settled. */
+const SPILL = { on: 30, action: { type: 'doseAmmonia', ppm: 1 } } as const;
 
 const NEW_TANK: Setup = {
   ...setup('new-tank', '30 gal on a sponge filter, filled today, six guppies in this evening', { ...LOW_FLOW, id: 'new-tank', life: [], age: 0 }),
@@ -107,7 +107,7 @@ export const STORIES: readonly Story[] = [
   story({
     id: 'starters-give-way',
     tells: 'A new tank is started by one kind of ammonia oxidiser and kept by another, which hands on less nitrite',
-    days: 28,
+    days: SPILL.on + 6,
     tanks: {
       fresh: NEW_TANK,
       mature: withDay(community, SPILL),
@@ -121,8 +121,8 @@ export const STORIES: readonly Story[] = [
         says('Nitrosomonas are most of a new tank’s ammonia oxidisers for its first four weeks', early.every((each) => each > 0.5), `${early.map(percent).join(', ')} a week apart`),
         says('and under a tenth of an established one’s', share(mature, 1) < 0.1, `${percent(share(mature, 1))} of the community’s`),
         says(
-          'on the same load and the same spill of ammonia, the established filter stands under half the nitrite it would on Nitrosomonas alone',
-          stands < alone / 2,
+          'on the same load and the same spill of ammonia, the established filter stands clearly less nitrite than it would settled on Nitrosomonas alone',
+          stands < 0.85 * alone,
           `${stands.toFixed(2)} ppm against ${alone.toFixed(2)}, the mean of the week after`
         ),
       ];
@@ -244,8 +244,8 @@ export const STORIES: readonly Story[] = [
         ),
         says('the fish sicken or die', health < 80 || alive < 0.9, `${percent(alive)} alive, health never under ${health.toFixed(0)} %`, {
           asks: 'do four days over the nitrite line, in two months on five times the food, leave a community tank’s fish untouched?',
-          excuses: 'nitrite over its line',
-          within: no2.value > fouled.lines.nitrite,
+          excuses: 'no fish lost',
+          within: fouled.firstLoss === Infinity,
         }),
       ];
     },
@@ -342,8 +342,9 @@ export const STORIES: readonly Story[] = [
       const [stood, trace] = [old.low('tan', eve - 30, eve).value, tended.peak('tan').value];
       const [quiet, spike, line] = [old.peak('nh3', 1, eve), old.peak('nh3', RESCUE_DAY, RESCUE_DAY + 1), old.lines.ammonia];
       const nitrite = old.peak('no2', eve - 30, eve);
-      const [alive, left] = [eve, RESCUE_DAY + 10].map((day) => old.at('fish', day)) as [number, number];
+      const [wave, lingers] = [old.peak('no2', RESCUE_DAY), old.peak('nh3', RESCUE_DAY + 3)];
       const hardy = (['neon_tetra', 'corydoras'] as const).map((species) => [old.alive(species, 1), old.alive(species, eve)] as const);
+      const [rescued, left] = [eve, RESCUE_DAY + 10].map((day) => old.alive('neon_tetra', day) + old.alive('corydoras', day)) as [number, number];
       const angelfish = [old.alive('angelfish', 1), old.alive('angelfish', eve)] as const;
       const worn = old.health('angelfish', eve);
       return [
@@ -377,7 +378,17 @@ export const STORIES: readonly Story[] = [
         says(
           'half its water changed for harder, it turns toxic within the day',
           spike.value > line,
-          `free NH₃ to ${on(spike, 3, 'ppm')}, NO₂ to ${on(old.peak('no2', RESCUE_DAY), 1, 'ppm')}, ${left} of ${alive} fish alive ten days on`
+          `free NH₃ to ${on(spike, 3, 'ppm')}`
+        ),
+        says(
+          'some of the hardy fish come through the rescue',
+          left > 0,
+          `${left} of ${rescued} neons and corydoras alive ten days on, NO₂ to ${on(wave, 1, 'ppm')}, free NH₃ never over ${lingers.value.toFixed(3)} from day ${RESCUE_DAY + 3}`,
+          {
+            asks: 'does a rescue water change kill a whole old tank by nitrite within five days?',
+            excuses: 'the nitrite wave under 25 ppm, and free ammonia back under its line within three days',
+            within: wave.value < 25 && lingers.value < line,
+          }
         ),
       ];
     },

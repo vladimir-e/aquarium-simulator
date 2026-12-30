@@ -11,6 +11,8 @@ import { DEFAULT_CONFIG, configRange, withTunable, type TunableConfig } from '..
 import { GUILDS, guildPopulation } from '../resources/index.js';
 import { getDkh } from '../resources/helpers.js';
 import { totalCarbon, getPh } from '../core/carbonate.js';
+import { NITRIFIER_THERMAL } from '../config/nitrogen-cycle.js';
+import { arrheniusFactor } from '../core/kinetics.js';
 import { mapNutrients, NUTRIENTS, WASTE_NUTRIENTS, type NutrientVector, type WasteNutrient } from '../config/nutrients.js';
 import {
   CACO3_PER_EQUIVALENT,
@@ -156,10 +158,12 @@ describe('nitrogen mass', () => {
       draft.resources.ammonia = 500;
       draft.equipment.filter.enabled = false;
     });
-    const stopped = run(start, 48);
+    const hours = 48;
+    const stopped = run(start, hours);
     const end = run(produce(stopped, (draft) => void (draft.equipment.filter.enabled = true)), 200);
 
-    expect(stopped.resources.mediaComammox).toBeLessThan(start.resources.mediaComammox);
+    const pace = DEFAULT_CONFIG.nitrogenCycle.anoxicDeathRate * arrheniusFactor(start.resources.temperature, NITRIFIER_THERMAL.arrheniusTemp);
+    expect(stopped.resources.mediaComammox / start.resources.mediaComammox).toBeCloseTo(Math.exp(-pace * hours), 2);
     expect(stopped.resources.surfaceComammox).toBeGreaterThan(start.resources.surfaceComammox / 2);
     expect(nitrogenInPools(end) / nitrogenInPools(start)).toBeCloseTo(1, 10);
   });

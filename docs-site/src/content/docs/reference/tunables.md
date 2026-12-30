@@ -78,7 +78,7 @@ Each kind of nitrifier keeps its own traits, under `nitrosomonas`, `comammox` an
 | `acidHalfPh` | pH at which it keeps half the pace it holds in alkaline water | pH |
 | `throughput` | What one of its cells puts through of its substrate at full pace, against `bacteriaProcessingRate` | × |
 | `nitrousAcidInhibition` | Nitrous acid, as HNO₂, that halves what it oxidises, and what `nob` grows | ppm |
-| `nitrousAcidGrowthInhibition` | Nitrous acid that halves what `nitrosomonas` and `comammox` grow | ppm |
+| `nitrousAcidGrowthInhibition` | Nitrous acid that halves the growth of `nitrosomonas` and `comammox` | ppm |
 | `comammox.nitriteHalfSaturation` | Nitrite at which it carries its own on to nitrate at half rate | ppm |
 | `comammox.nitriteShare` | What it carries on itself at full pace, per atom of the nitrogen it oxidises | — |
 | `nob.ammoniaInhibition` | Free NH₃ that halves what it oxidises and grows | ppm |

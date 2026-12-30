@@ -182,9 +182,9 @@ export function monodUptakes(stock: number, capacities: readonly number[], halfS
 /**
  * The level the consumers with a curve leave of a stock: the root of what is left
  * plus what is drawn at it. That rises ever more slowly with the level, so Newton's
- * steps climb to the root from below. They open where one
- * consumer of every capacity on the `sharpest` curve would leave the stock, which
- * is under it, and on it where the curves are alike or one kind draws next to nothing.
+ * steps climb to the root from below. They open where one consumer of every
+ * capacity on the `sharpest` curve would leave the stock, which is under it, and
+ * on it where the curves are alike or one kind draws next to nothing.
  */
 function levelLeft(
   stock: number,

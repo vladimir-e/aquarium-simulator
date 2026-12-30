@@ -209,7 +209,7 @@ export function nitrifierInhibition(
   return besideAcid(kind, inhibitors, config) * besideAmmonia(kind, inhibitors.freeAmmonia, config);
 }
 
-/** Share of its growth it keeps beside them, on the work it still does: nitrous acid stops cells dividing before it stops them oxidising. */
+/** Share of its growth it keeps beside them, in place of the share of its oxidising: nitrous acid stops cells dividing before it stops them oxidising. */
 export function nitrifierGrowthInhibition(
   kind: Nitrifier,
   { freeAmmonia, nitrousAcid, ph }: Inhibitors,

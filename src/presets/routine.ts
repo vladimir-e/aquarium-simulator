@@ -54,6 +54,7 @@ export const over = (from: number, until: number | undefined, routine: Schedule)
   );
 
 const FEEDING_UP = 14;
+const BOTTLED_AMMONIA: Chore = { type: 'doseAmmonia', ppm: 1 };
 
 /**
  * A fishless cycle: bottled ammonia every week, after half the water is changed
@@ -62,10 +63,10 @@ const FEEDING_UP = 14;
  * keep it fed until the fish come, and most of the water is changed on the last day
  * for what that made.
  */
-export const fishlessCycle = (days: number, ppm = 1): Schedule => [
-  { on: 1, action: { type: 'doseAmmonia', ppm } },
+export const fishlessCycle = (days: number): Schedule => [
+  { on: 1, action: BOTTLED_AMMONIA },
   ...over(1, days - 1, [weekly(change(0.5, 0))]),
-  ...over(1, days - FEEDING_UP, [weekly({ type: 'doseAmmonia', ppm })]),
-  ...over(days - FEEDING_UP + 1, days - 1, [daily({ type: 'doseAmmonia', ppm })]),
+  ...over(1, days - FEEDING_UP, [weekly(BOTTLED_AMMONIA)]),
+  ...over(days - FEEDING_UP + 1, days - 1, [daily(BOTTLED_AMMONIA)]),
   { on: days, action: change(0.8) },
 ];

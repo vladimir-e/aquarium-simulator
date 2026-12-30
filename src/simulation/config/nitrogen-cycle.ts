@@ -68,7 +68,7 @@ export interface NitrifierTraits {
   acidHalfPh: number;
   /** HNO₂, ppm, that halves what it oxidises */
   nitrousAcidInhibition: number;
-  /** HNO₂, ppm, that halves what it grows on that; the same where absent */
+  /** HNO₂, ppm, that halves its growth; the same where absent */
   nitrousAcidGrowthInhibition?: number;
   /** Free NH₃, ppm, that does; none where absent */
   ammoniaInhibition?: number;
@@ -114,9 +114,9 @@ export interface NitrogenCycleConfig extends Film {
 
 export const nitrogenCycleDefaults: NitrogenCycleConfig = {
   // mg NH₃ one bacteria unit (10⁶ cells) oxidises per tick at a `throughput` of 1,
-  // a comammox cell's: 1.25×10⁻¹³ g/cell/h in air-saturated water at 20 °C. The
-  // check on it is Nitrosomonas's, the kind measured per cell, at 10⁻¹⁴–10⁻¹³; no
-  // comammox figure stands behind it.
+  // a comammox cell's: 1.25×10⁻¹³ g/cell/h in air-saturated water at 20 °C. No
+  // comammox figure stands behind it. Nitrosomonas are the kind measured per cell,
+  // at 10⁻¹⁴–10⁻¹³, and theirs here works at 3×10⁻¹³, three times the top of that.
   bacteriaProcessingRate: 0.000125 / monodFactor(AIR_SATURATED_O2, COMAMMOX_OXYGEN_HALF_SATURATION),
   // Nitrifiers settling out of the fill water and the air: 100 cells per litre
   // an hour. See `calculateSeeding` for why it is counted in litres.
@@ -190,7 +190,7 @@ export const nitrogenCycleDefaults: NitrogenCycleConfig = {
     acidHalfPh: 5.7,
     // Vadivelu et al. (2006), in mg/L of HNO₂-N: oxidation runs at half pace at 0.5,
     // while growth slows from 0.1 and has stopped by 0.4. The curve has no stop in
-    // it, so growth's half pace is put midway between the two.
+    // it, so growth's half pace is hand-set midway between the two.
     nitrousAcidInhibition: (0.5 * MW_HNO2) / MW_N,
     nitrousAcidGrowthInhibition: (0.25 * MW_HNO2) / MW_N,
   },
@@ -199,7 +199,8 @@ export const nitrogenCycleDefaults: NitrogenCycleConfig = {
     halfSaturation: (0.05 * MW_NH3) / 1000,
     throughput: 1,
     oxygenHalfSaturation: COMAMMOX_OXYGEN_HALF_SATURATION,
-    // The four cultures the portal names put it between 6.2 and 7.1.
+    // The four cultures the portal names put it between 6.2 and 7.1. It sets how
+    // high an old acid tank's ammonium stands.
     acidHalfPh: 6.5,
     // Nobody has measured either for comammox: Nitrosomonas's own.
     nitrousAcidInhibition: (0.5 * MW_HNO2) / MW_N,
@@ -218,9 +219,12 @@ export const nitrogenCycleDefaults: NitrogenCycleConfig = {
     throughput: NOB_THROUGHPUT,
     // Mixed activated sludge gives 1.1.
     oxygenHalfSaturation: NOB_OXYGEN_HALF_SATURATION,
-    // Hand-set on the keepers' observation that an old acid tank stands ammonia and
-    // next to no nitrite. N. acidotolerans, two points on its curve, agrees; N.
-    // defluvii, out of sludge, is down to three quarters by 6.5 (Wegen et al., 2019).
+    // Hand-set, and what rests on it is a bound: no more acid-sensitive than
+    // Nitrosomonas. With no acid response at all the old-tank story runs the same,
+    // and at 5.7 it still stands ammonium; by 5.9 nitrite kills every fish within
+    // weeks, where keepers' old tanks hold theirs for months. N. acidotolerans, two
+    // points on its curve, is inside that. Open: N. defluvii, out of sludge, is not,
+    // at three quarters by 6.5 (Wegen et al., 2019), a midpoint near 6.26.
     acidHalfPh: 5.2,
     // A threshold in the source, 0.03 mg/L of HNO₂-N, taken as half pace.
     nitrousAcidInhibition: (0.03 * MW_HNO2) / MW_N,
