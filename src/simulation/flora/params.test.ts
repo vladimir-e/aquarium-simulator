@@ -26,7 +26,7 @@ const units = [
     p: plantParams(species, config),
     grams: tissueMass(species, 60),
     rated: metabolicRateUnits(rateUnits({ species, size: 60 }), plantTraits(species)),
-    owing: rateUnits({ species, size: 60 }) * plantTraits(species).upkeepRate,
+    owing: rateUnits({ species, size: 60 }) * plantTraits(species).growthRate ** config.upkeepExponent,
   })),
   ...ALGAE_KINDS.map((kind) => ({
     name: kind,
@@ -80,11 +80,11 @@ describe('pace', () => {
     expect(fast.pM / fast.pAm).toBeLessThan(slow.pM / slow.pAm);
   });
 
-  it('owes a quarter the upkeep at a twenty-fifth of the photosynthesis, as submerged leaves do', () => {
-    const upkeep = (species: PlantSpecies): number => Math.log(plantTraits(species).upkeepRate);
-    const growth = (species: PlantSpecies): number => Math.log(plantTraits(species).growthRate);
-    const slope = (upkeep('monte_carlo') - upkeep('anubias')) / (growth('monte_carlo') - growth('anubias'));
-    expect(25 ** slope).toBeCloseTo(4, 10);
+  it('owes upkeep by the exponent: in step with its growth rate at 1, the same as any other at 0', () => {
+    const owedAt = (upkeepExponent: number): number =>
+      plantParams('monte_carlo', { ...config, upkeepExponent }).pM / plantParams('anubias', { ...config, upkeepExponent }).pM;
+    expect(owedAt(1)).toBeCloseTo(ratio, 10);
+    expect(owedAt(0)).toBeCloseTo(1, 10);
   });
 
   it('fills every kind’s reserve to the plants’ E_m', () => {

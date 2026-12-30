@@ -39,6 +39,8 @@ export interface PlantsConfig {
   // Respiration and oxygen
   /** Respiration rate per rate unit of leaf at upkeep rate 1, per hour. */
   baseRespirationRate: number;
+  /** Power of its growth rate a plant's upkeep rate runs at: 1 owes in step with what it fixes, 0 the same whatever its pace. */
+  upkeepExponent: number;
   /**
    * Dissolved O2 (mg/L) half-saturating the oxygen pace ω, read against
    * saturated water: it scales what a flora mobilises and burns, never the
@@ -122,8 +124,12 @@ export const plantsDefaults: PlantsConfig = {
   // Submerged plants that take only free CO2 half-saturate at roughly 2–9
   // mg/L. A low-need epiphyte runs at 44 % of its rate on the 1.2 mg/L a
   // room's air alone holds and a carpet at 19 %; at an injected 25 mg/L the two
-  // read 94 % and 83 %. The carpet's is a fit to growers' figures for monte
-  // carlo: a floor closed in 4–8 weeks under CO2, and in 3–6 months without.
+  // read 94 % and 83 %. Each is set by hand, the epiphyte's a
+  // little under that range and the other two inside it. What moves with
+  // the carpet's is how far it gets without CO2: from 2 to 12 mg/L a carpet
+  // under injection closes inside growers' 4–8 weeks whichever it is, and one
+  // on a room's air alone covers from two thirds of its floor down to a quarter
+  // in ten months.
   lowCo2HalfSaturation: 1.5,
   mediumCo2HalfSaturation: 3,
   highCo2HalfSaturation: 5,
@@ -134,10 +140,19 @@ export const plantsDefaults: PlantsConfig = {
 
   // Maintenance, owed 24/7 — 3 % of the rate at saturating light and carbon
   // for a leaf at growth rate 1, from 2 % of a monte carlo's to 6 % of an
-  // anubias's by the pace each owes at (`upkeepRate`), the low end of the
+  // anubias's by the pace each owes at (`upkeepExponent`), the low end of the
   // 5–15 % the macrophyte literature reports. On the 1.2 mg/L a room's air
   // alone holds it is 10–13 % of what each actually fixes.
   baseRespirationRate: 0.021,
+  // From the slow isoetids to the fast elodeids of lakes, submerged leaves
+  // differ 25-fold in the most they photosynthesise and only fourfold in what
+  // they respire in the dark (Nielsen & Sand-Jensen 1989, in Pedersen, Colmer &
+  // Sand-Jensen 2013, Front. Plant Sci. 4:140): log 4 / log 25. Both spans are
+  // per dry mass, where the same leaves span only some eightfold in
+  // photosynthesis per surface area, and the engine rates a leaf by its area at
+  // one mass per area for every species. So this is a scaling borrowed from
+  // across lake plants, not a figure measured on the roster.
+  upkeepExponent: 0.43,
   // Submerged tissue takes its oxygen out of the water across a boundary layer
   // rather than out of air, so the limit a plant meets is diffusion into the
   // leaf and not the mitochondrion's own affinity — macrophyte tissue starts
@@ -251,6 +266,7 @@ export const plantsConfigMeta: PlantsConfigMeta[] = [
     max: 0.2,
     step: 0.001,
   },
+  { key: 'upkeepExponent', label: 'Upkeep Exponent', unit: '', min: 0, max: 1, step: 0.01 },
   { key: 'oxygenHalfSaturation', label: 'O2 Pace Half-Saturation', unit: 'mg/L', min: 0.05, max: 3, step: 0.05 },
   // Gas exchange
   { key: 'co2PerRateUnit', label: 'CO2 per Rate Unit', unit: 'mg', min: 1, max: 200, step: 1 },

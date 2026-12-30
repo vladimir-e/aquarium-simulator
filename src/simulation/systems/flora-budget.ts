@@ -11,7 +11,7 @@
 import { hourlyDraw, monodFactor, monodUptake } from '../core/kinetics.js';
 import { CH2O_TO_C_MASS_RATIO } from '../core/chemistry.js';
 import { addOrganics, portion, type Organics } from '../core/organics.js';
-import { mapNutrients, NUTRIENTS, ZERO_NUTRIENTS, type Nutrient, type NutrientVector } from '../config/nutrients.js';
+import { leastNutrient, mapNutrients, NUTRIENTS, ZERO_NUTRIENTS, type Nutrient, type NutrientVector } from '../config/nutrients.js';
 import {
   hourSlices,
   integrateHour,
@@ -106,19 +106,17 @@ export const storeFill = (state: FloraState, p: FloraParams): NutrientVector =>
 export const storeGap = (state: FloraState, p: FloraParams): NutrientVector =>
   mapNutrients((n) => Math.max(0, storeMax(p, n) * state.structure - state.stores[n]));
 
+const droopLimit = (state: FloraState, p: FloraParams, n: Nutrient): number => monodFactor(storeDensity(state, n), p.qMin[n]);
+
 /** Each store's own Droop limit: its density as a Monod against Q_min. */
-export const droopLimits = (state: FloraState, p: FloraParams): NutrientVector =>
-  mapNutrients((n) => monodFactor(storeDensity(state, n), p.qMin[n]));
+export const droopLimits = (state: FloraState, p: FloraParams): NutrientVector => mapNutrients((n) => droopLimit(state, p, n));
 
 /** Droop's growth limit, the least nutrient ruling. */
-export const droopFactor = (state: FloraState, p: FloraParams): number => {
-  const limits = droopLimits(state, p);
-  return Math.min(...NUTRIENTS.map((n) => limits[n]));
-};
+export const droopFactor = (state: FloraState, p: FloraParams): number => leastNutrient((n) => droopLimit(state, p, n));
 
 /** Droop's growth limit on full stores: ρ/(1 + ρ) of the least nutrient. */
 export const fullDroopFactor = (p: FloraParams): number =>
-  Math.min(...NUTRIENTS.map((n) => monodFactor(storeMax(p, n), p.qMin[n])));
+  leastNutrient((n) => monodFactor(storeMax(p, n), p.qMin[n]));
 
 /** The fill at which each store's Droop limit stands at `edge` of the one full stores reach. */
 export const fillAtDroop = (p: FloraParams, edge: number): NutrientVector => {
@@ -135,11 +133,7 @@ export const floraNutrients = (state: FloraState, p: FloraParams): NutrientVecto
 
 /** Structure `capacity` builds at the Droop limit of the stores it leaves, so no store is overdrawn at any pace. */
 function structureGrown(state: FloraState, p: FloraParams, capacity: number): number {
-  return Math.min(
-    ...NUTRIENTS.map(
-      (n) => monodUptake(state.stores[n], p.qMin[n] * capacity, p.qMin[n] * state.structure) / p.qMin[n]
-    )
-  );
+  return leastNutrient((n) => monodUptake(state.stores[n], p.qMin[n] * capacity, p.qMin[n] * state.structure) / p.qMin[n]);
 }
 
 const plus = <K extends string>(

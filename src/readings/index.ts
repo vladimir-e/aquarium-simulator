@@ -107,6 +107,12 @@ export const READINGS = {
       substrate.type === 'none' ? null : substrate.organicReserve.grams,
   },
   plants: { name: 'plants', unit: '#', read: (s: SimulationState): number => s.plants.length },
+  /** Units that died since the tank's log began: not those pulled, nor what a trim took. */
+  plants_died: {
+    name: 'plants died',
+    unit: '#',
+    read: (s: SimulationState): number => s.logs.filter(({ event }) => event === 'plant-died').length,
+  },
   plant_size: { name: 'plant size Σ', unit: '%', read: (s: SimulationState): number => s.plants.reduce((sum, p) => sum + sizeOf(p), 0) },
   cover: {
     name: 'floor cover',

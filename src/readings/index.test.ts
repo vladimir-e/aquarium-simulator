@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { DEFAULT_CONFIG, applyAction, createSimulation, freeAmmoniaPpm, getMassFromPpm } from '../simulation/index.js';
+import { DEFAULT_CONFIG, applyAction, createSimulation, freeAmmoniaPpm, getMassFromPpm, tick } from '../simulation/index.js';
 import { READINGS, READING_IDS } from './index.js';
 
 const config = DEFAULT_CONFIG;
@@ -13,6 +13,17 @@ describe('a reading', () => {
     expect(READINGS.tan.read(fouled)).toBeCloseTo(2, 10);
     expect(READINGS.nh3.read(fouled)).toBe(freeAmmoniaPpm(fouled.resources));
     expect(READINGS.nh3.read(fouled)).toBeLessThan(READINGS.tan.read(fouled)!);
+  });
+
+  it('counts the plants that died, and not those pulled or cut back', () => {
+    const planted = applyAction(applyAction(empty, { type: 'addPlant', species: 'anubias' }).state, { type: 'addPlant', species: 'java_fern' }).state;
+    const pulled = applyAction(planted, { type: 'removePlant', plantId: planted.plants[0]!.id }).state;
+    const cut = applyAction(pulled, { type: 'trimPlants', targetSize: 20 }).state;
+    expect([READINGS.plants.read(cut), READINGS.plants_died.read(cut)]).toEqual([1, 0]);
+
+    const dying = { ...cut, plants: cut.plants.map((plant) => ({ ...plant, condition: 0, budget: { ...plant.budget, reserve: 0 } })) };
+    const after = tick(dying);
+    expect([READINGS.plants.read(after), READINGS.plants_died.read(after)]).toEqual([0, 1]);
   });
 
   it('counts fry among the fish', () => {

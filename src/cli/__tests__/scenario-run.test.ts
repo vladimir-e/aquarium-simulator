@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { DEFAULT_CONFIG } from '../../simulation/config/index.js';
 import { scheduledLightHistory } from '../../simulation/equipment/index.js';
+import { createLog } from '../../simulation/index.js';
 import { TABLE } from '../scenarios/readings.js';
 import { toJson } from '../scenarios/report.js';
 import { keepTank, refusalsOf, runScenario, sampleDays } from '../scenarios/run.js';
@@ -88,6 +89,13 @@ describe('runScenario', () => {
     expect(days).toEqual([2, 3]);
     expect(cells.cherry_shrimp_mass).toEqual([{ value: 0, grade: 'R' }, { value: 0, grade: 'R' }]);
     expect(cells.cherry_shrimp_condition.map(({ value }) => value)).toEqual([null, null]);
+  });
+
+  it('counts the dead from the tank’s opening, whatever its log already held', () => {
+    const nano = findSetup('nano');
+    const bereaved: Setup = { ...nano, befalls: (tank) => ({ ...tank, logs: [createLog(tank.tick, 'simulation', 'warning', 'Anubias died', 'plant-died')] }) };
+    const { cells } = runScenario(bereaved, { checkIns: [2], config: DEFAULT_CONFIG });
+    expect(cells.plants_died).toEqual([{ value: 0, grade: 'G' }]);
   });
 
   it('traces every hour of the traced day, starting at hour 0', () => {

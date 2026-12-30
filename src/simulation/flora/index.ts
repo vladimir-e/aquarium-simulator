@@ -21,7 +21,7 @@ import {
   type TunableConfig,
 } from '../config/index.js';
 import { getPpm } from '../resources/index.js';
-import { PLANT_SPECIES_DATA, growthFormOf, plantTraits } from '../plants/species.js';
+import { PLANT_SPECIES_DATA, growthFormOf, plantTraits, type PlantSpecies } from '../plants/species.js';
 import type { PlantLight } from '../plants/canopy.js';
 import { sizeOf } from '../plants/canopy.js';
 import { readPlantLight } from '../plants/index.js';
@@ -141,6 +141,15 @@ export function processFlora(state: SimulationState, config: TunableConfig, { ox
   return openFlora(state, config, co2).breathe(oxygen).settle();
 }
 
+/** What every unit of a species shares this hour, worked out once for the species. */
+function perSpecies<T>(read: (species: PlantSpecies) => T): (species: PlantSpecies) => T {
+  const known = new Map<PlantSpecies, T>();
+  return (species) => {
+    if (!known.has(species)) known.set(species, read(species));
+    return known.get(species)!;
+  };
+}
+
 export function openFlora(state: SimulationState, config: TunableConfig, carbon: CarbonHour): FloraHour {
   const { plants: plantsConfig, nutrients: nutrientsConfig } = config;
   const { resources } = state;
@@ -151,13 +160,17 @@ export function openFlora(state: SimulationState, config: TunableConfig, carbon:
   const saturation = calculateO2Saturation(resources.temperature);
   const pools = tankPools(state);
   const bloomStress = allelopathy(state.plants, waterVolume, config.algae);
+  const speciesHour = perSpecies((species) => ({
+    pace: floraPace(plantTraits(species), resources.temperature),
+    draws: poolDraws(pools, plantFeeder(species, nutrientsConfig)),
+  }));
   const plants = state.plants.map((plant, i) => {
-    const pace = floraPace(plantTraits(plant.species), resources.temperature);
+    const { pace, draws } = speciesHour(plant.species);
     return {
       budget: plant.budget,
       condition: plant.condition,
       p: unitParams(plant, plantsConfig),
-      draws: poolDraws(pools, plantFeeder(plant.species, nutrientsConfig)),
+      draws,
       room: growthTaper(sizeOf(plant)),
       pace,
       fixer: plantFixer(plant, light[i].par, pace, plantsConfig),

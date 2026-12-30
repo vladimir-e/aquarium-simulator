@@ -4,7 +4,7 @@ import { DEFAULT_CONFIG } from '../../simulation/config/index.js';
 import { alertLines } from '../../simulation/livestock/tolerance.js';
 import { renderDiff, type Snapshot } from './diff.js';
 import { flagOf } from './schedule-flags.js';
-import { TABLE, bandOf, dayBands, labelOf, type DayBand, type TableReading } from './readings.js';
+import { TABLE, bandOf, dayBands, isShare, labelOf, type DayBand, type TableReading } from './readings.js';
 import { renderHourly, renderTable, toJson } from './report.js';
 import { refusalsOf, runScenario } from './run.js';
 import { SETUPS, findSetup, type Setup } from './setups.js';
@@ -66,7 +66,7 @@ export function parseScenarioArgs(argv: string[]): ScenarioArgs {
 function renderBands(setups: Setup[]): string {
   const range = ([lo, hi]: readonly [number, number]): string => `${lo}–${hi === Infinity ? '∞' : hi}`;
   const line = (r: TableReading, { green, amber, why, until }: DayBand): string =>
-    `${labelOf(r).padEnd(14)} G ${range(green)}  A ${range(amber)}${r.ofStart ? ' (× start)' : ''}${until === undefined ? '' : ` to day ${until}`}  — ${why}`;
+    `${labelOf(r).padEnd(14)} G ${range(green)}  A ${range(amber)}${isShare(r) ? ' (× start)' : ''}${until === undefined ? '' : ` to day ${until}`}  — ${why}`;
   const unstocked = alertLines({ fish: [], colonies: [] });
   const defaults = TABLE.flatMap((r) => {
     const band = bandOf(r, unstocked);

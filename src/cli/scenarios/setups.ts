@@ -119,7 +119,7 @@ export const SETUPS: Setup[] = [
     fish: { green: [0.2, 1], amber: [0.1, 1], why: 'weeks at 90 °F take the cool-water fish and leave the hardiest' },
     fish_health: { green: [40, 100], amber: [20, 100], why: 'cooked fish starve on full rations' },
     fish_reserve: { green: [15, 100], amber: [5, 100], why: 'upkeep outruns what a cooked fish can eat' },
-    plants: { green: [0.3, Infinity], amber: [0.1, Infinity], why: 'a carpet melts in hot water; a fern hangs on' },
+    plants_died: { green: [0.3, Infinity], amber: [0.1, Infinity], why: 'a carpet melts in hot water; a fern hangs on' },
     plant_size: { green: [0.3, Infinity], amber: [0.1, Infinity], why: 'the same, by tissue' },
     plant_cond: { green: [30, 100], amber: [15, 100], why: 'a melting carpet drags the mean down until it is gone' },
   }),

@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, describe, it, expect, vi } from 'vitest';
+import { READINGS } from '../../readings/index.js';
 import { PRESETS } from '../../presets/authoring.js';
 import { DEFAULT_CONFIG } from '../../simulation/config/index.js';
 import { createSimulation } from '../../simulation/index.js';
@@ -147,10 +148,17 @@ describe('a tank’s run graded', () => {
   });
 
   it('reads one banded as a share of its start as that share', () => {
-    const plants = { plants: { asks: 'lost?', answered: [0.6, Infinity], excused: [0.4, Infinity] } } as const;
-    expect(faults({ plants: [[4, 'G'], [2, 'A']] }, plants)).toEqual([]);
-    expect(faults({ plants: [[4, 'G'], [1, 'R']] }, plants)).toEqual([expect.stringMatching(/0.4 or more of the start \(d15 1.00, d30 0.25\)/)]);
-    expect(faults({ plants: [[4, 'G'], [3, 'A']] }, plants)).toEqual([expect.stringContaining('is answered')]);
+    const size = { plant_size: { asks: 'lost?', answered: [0.6, Infinity], excused: [0.4, Infinity] } } as const;
+    const start = READINGS.plant_size.read(opened);
+    expect(faults({ plant_size: [[start, 'G'], [start / 2, 'A']] }, size)).toEqual([]);
+    expect(faults({ plant_size: [[start, 'G'], [start / 4, 'R']] }, size)).toEqual([expect.stringMatching(/0.4 or more of the start \(d15 1.00, d30 0.25\)/)]);
+    expect(faults({ plant_size: [[start, 'G'], [0.75 * start, 'A']] }, size)).toEqual([expect.stringContaining('is answered')]);
+  });
+
+  it('reads the dead as the share of the start they leave', () => {
+    const died = { plants_died: { asks: 'lost?', answered: [0.6, Infinity], excused: [0.4, Infinity] } } as const;
+    expect(faults({ plants_died: [[0, 'G'], [2, 'A']] }, died)).toEqual([]);
+    expect(faults({ plants_died: [[0, 'G'], [3, 'R']] }, died)).toEqual([expect.stringMatching(/0.4 or more of the start \(d15 1.00, d30 0.25\)/)]);
   });
 
   it('fails on a chore the tank refused and a figure off the number line', () => {

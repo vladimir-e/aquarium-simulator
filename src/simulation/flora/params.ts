@@ -9,10 +9,10 @@ import type { PlantsConfig } from '../config/plants.js';
 import { mapNutrients, type NutrientVector } from '../config/nutrients.js';
 import { CO2_TO_CH2O_MASS_RATIO, MG_PER_G, N_TO_NO3_MASS_RATIO, P_TO_PO4_MASS_RATIO } from '../core/chemistry.js';
 import { HOURS_PER_DAY } from '../core/clock.js';
-import { TISSUE_PER_RATE_UNIT, type FloraTraits } from '../systems/flora.js';
+import { TISSUE_PER_RATE_UNIT } from '../systems/flora.js';
 import type { FloraParams } from '../systems/flora-budget.js';
 import { plantTraits, type PlantSpecies } from '../plants/species.js';
-import { ALGAE, type AlgaeKind } from '../algae/traits.js';
+import { ALGAE, type AlgaeKind, type AlgaeTraits } from '../algae/traits.js';
 
 type Quotas = Pick<PlantsConfig, 'quotaMin' | 'quotaMax' | 'storeFillDays'>;
 
@@ -27,7 +27,7 @@ const inEngineUnits = (quota: Readonly<NutrientVector>): NutrientVector =>
   mapNutrients((n) => quota[n] * NUTRIENT_PER_ELEMENT[n]);
 
 function floraParams(
-  { growthRate, upkeepRate }: Pick<FloraTraits, 'growthRate' | 'upkeepRate'>,
+  { growthRate, upkeepRate }: Pick<AlgaeTraits, 'growthRate' | 'upkeepRate'>,
   kappa: number,
   { quotaMin, quotaMax, storeFillDays }: Quotas,
   plantsConfig: PlantsConfig,
@@ -48,12 +48,15 @@ function floraParams(
   };
 }
 
-export const plantParams = (species: PlantSpecies, plantsConfig: PlantsConfig): FloraParams =>
-  floraParams(plantTraits(species), plantsConfig.somaShare, plantsConfig, plantsConfig);
-
 /** A unit's params: its species', its assimilation ceiling lifted by `1 + vigour`. */
-export const unitParams = ({ species, vigour }: Pick<Plant, 'species' | 'vigour'>, plantsConfig: PlantsConfig): FloraParams =>
-  floraParams(plantTraits(species), plantsConfig.somaShare, plantsConfig, plantsConfig, vigour);
+export const unitParams = ({ species, vigour }: Pick<Plant, 'species' | 'vigour'>, plantsConfig: PlantsConfig): FloraParams => {
+  const { growthRate } = plantTraits(species);
+  const upkeepRate = growthRate ** plantsConfig.upkeepExponent;
+  return floraParams({ growthRate, upkeepRate }, plantsConfig.somaShare, plantsConfig, plantsConfig, vigour);
+};
+
+export const plantParams = (species: PlantSpecies, plantsConfig: PlantsConfig): FloraParams =>
+  unitParams({ species, vigour: 0 }, plantsConfig);
 
 /** A bloom's growth is its reproduction: it keeps no offshoot buffer, so its whole mobilisation goes to the soma. */
 export const bloomParams = (kind: AlgaeKind, plantsConfig: PlantsConfig): FloraParams =>

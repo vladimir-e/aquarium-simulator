@@ -139,6 +139,17 @@ describe('canopyLight', () => {
     }
   });
 
+  it('shares one floor’s light among the patches of a stand: the more pile on, the less each gets, and never more in all than falls on it', () => {
+    const share = GROWTH_FORMS.carpet.footprintCm2 / calculateFloorArea(CAPACITY);
+    let previous = Infinity;
+    for (const patches of [10, 40, 80, 160, 320]) {
+      const [{ leaf }] = light(Array.from({ length: patches }, () => unit('monte_carlo')));
+      expect(leaf).toBeLessThan(previous);
+      expect(patches * share * leaf).toBeLessThan(1);
+      previous = leaf;
+    }
+  });
+
   it('takes at most its floor share from any leaf', () => {
     const floor = calculateFloorArea(CAPACITY);
     for (const species of SPECIES) {

@@ -167,16 +167,21 @@ export function canopyLight(
   const { extinction, leafPass } = loss;
   const crowns = plants.map((plant) => crownOf(plant, depth, capacity));
 
+  // Carpet patches all stand at one height, so each height's shade is read once.
+  const shadesAt = new Map<number, number[]>();
+  const shadeOver = (i: number, z: number): number => {
+    let shades = shadesAt.get(z);
+    if (shades === undefined) shadesAt.set(z, (shades = crowns.map((crown) => shadeAt(crown, z, k))));
+    let above = 0;
+    for (let j = 0; j < shades.length; j++) if (j !== i) above += shades[j];
+    return above;
+  };
+
   return plants.map((plant, i) => {
     const own = crowns[i];
     const meanLeaf = own.height / 2;
-    let aboveLeaf = 0;
-    let aboveTop = 0;
-    for (let j = 0; j < crowns.length; j++) {
-      if (j === i) continue;
-      aboveLeaf += shadeAt(crowns[j], meanLeaf, k);
-      aboveTop += shadeAt(crowns[j], own.height, k);
-    }
+    const aboveLeaf = shadeOver(i, meanLeaf);
+    const aboveTop = shadeOver(i, own.height);
     const selfShadeRelief = 0.5 * k * (growthFormOf(plant.species).leafAreaIndex - own.leafAreaIndex);
     return {
       leaf: leafPass * Math.exp(extinction * meanLeaf + selfShadeRelief - aboveLeaf),

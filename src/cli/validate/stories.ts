@@ -122,6 +122,9 @@ const freshCarpet = plainTank(
 
 const covers = (tank: Life, ...days: readonly number[]): string => days.map((day) => `${tank.at('cover', day).toFixed(2)} on day ${day}`).join(', ');
 
+/** One sword straight from the shop into bare gravel, and nothing given it but light and top-offs. */
+const unfedSword = plainTank('unfed-sword', { light: lit(60, 8) }, 0, [...plant(1, 'amazon_sword', 1), topOff]);
+
 const SLOW_GROWERS: Schedule = [...plant(1, 'java_fern', 2), ...plant(1, 'anubias', 2)];
 /** Ferns and anubias under an ordinary light and no fish, their leaves wiped each week or never. */
 const slowGrowers = (id: string, ...wiped: Schedule): Setup =>
@@ -369,6 +372,40 @@ export const STORIES: readonly Story[] = [
         within: tank.at('cover', 120) > 1.5 * tank.at('cover', 2),
       }),
     ],
+  }),
+  story({
+    id: 'untrimmed-carpet',
+    tells: 'A carpet nobody trims closes the floor and is done',
+    days: 150,
+    sampleEvery: 24,
+    tanks: { tank: freshCarpet },
+    check: ({ tank }) => [
+      says('an untrimmed carpet stops thickening once it has closed the floor', tank.at('cover', 150) < 1.2, covers(tank, 60, 90, 120, 150), {
+        asks: 'what stops a closed carpet laying mat on mat, before its own shade does at some four and a half floors deep: runners that root under it in the dark?',
+        excuses: 'under four floors deep at five months',
+        within: tank.at('cover', 150) < 4,
+      }),
+    ],
+  }),
+  story({
+    id: 'unfed-sword-runs-short',
+    tells: 'An amazon sword in bare gravel, with no fish, no doses and no water changed, runs short of food',
+    days: 300,
+    sampleEvery: 24,
+    tanks: { tank: unfedSword },
+    check: ({ tank }) => {
+      const told = (...days: number[]): string =>
+        days.map((day) => `day ${day}: size ${tank.at('plant_size', day).toFixed(0)}, condition ${tank.at('plant_cond', day).toFixed(0)} %`).join('; ');
+      const grew = (from: number, to: number): number => tank.at('plant_size', to) / tank.at('plant_size', from) - 1;
+      const stalled = grew(270, 300) < 0.02;
+      return [
+        says('it stops growing and pales within four months', grew(90, 120) < 0.02 && tank.at('plant_cond', 120) < 80, told(2, 90, 120, 270, 300), {
+          asks: 'does a shop sword carry food for seven months of growth, and stand green once it is spent, as ours does, or does it stall and yellow within a few?',
+          excuses: 'its growth stopped by ten months',
+          within: stalled,
+        }),
+      ];
+    },
   }),
   story({
     id: 'film-smothers-slow-growers',

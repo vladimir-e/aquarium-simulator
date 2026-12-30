@@ -29,6 +29,9 @@ right value, a colony's size and a fish's mean mass among them:
 | Amber | Unusual but possible — worth a look | Reported |
 | Red | Not something a real tank does | Fails the run |
 
+A planting is graded on the plants that died, as a share of those it started
+with. A keeper's thinning and trimming move its head count and never that.
+
 A preset's character sets bands of its own over the general ones, and a band can
 hold for only the days a tank is settling: nitrite may stand at a ppm or so in
 the starter kit's first month, and at no other time.
@@ -50,6 +53,12 @@ against the same tank kept well, and never a pinned number.
 | Overfeeding fouls an ordinary tank | Nitrate climbs to several times what the ration leaves, and nitrite passes its line | The fish sicken or die |
 | Plants and algae fight for the light | Under long bright days a sparse tank ends far more covered than a planted one, whose plants hold | |
 | Plants grow on what they are given | With CO₂ a planting outgrows itself without it, and in the dark it dies back | |
+| A carpet closes | Planted in tufts under CO₂, bare floor still shows at four weeks and none at eight | |
+| A carpet without CO₂ | Bare floor still shows at three months | None shows at six |
+| A carpet nobody trims | | It stops thickening once it has closed the floor |
+| A sword goes unfed | | In bare gravel, given only light and top-offs, it stops growing and pales within four months |
+| Film smothers slow growers | Left alone, film coats everything and the ferns and anubias under it lose ground month after month; wiped each week, they at least double | |
+| Plants sit out a blackout | A week costs none its life; in the dark for good none goes in ten days, all go inside ten weeks, the carpet first and the anubias last | |
 | Rock and wood change the water | In soft water limestone raises KH and GH, driftwood lowers pH and spends KH | |
 | Alkaline water wears on tetras | Past pH 8 most neons die and the guppies beside them do not | |
 | Hot water cooks a tank | At 90 °F the neons, corydoras and carpet die, the guppies and java fern live; in a cool room all do | |

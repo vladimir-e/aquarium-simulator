@@ -14,6 +14,8 @@ export type AlgaeHabitat = 'column' | 'surfaces';
 export interface AlgaeTraits extends FloraTraits {
   name: string;
   habitat: AlgaeHabitat;
+  /** The pace its tissue owes its upkeep at, against a leaf at 1. */
+  upkeepRate: number;
   hardiness: number;
   nutrientDemand: NutrientDemand;
   /** Dissolved CO₂ (mg/L) it photosynthesises at half rate on. */

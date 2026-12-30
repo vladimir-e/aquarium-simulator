@@ -1,6 +1,6 @@
 import type { TunableConfig } from '../../simulation/config/index.js';
 import { READINGS } from '../../readings/index.js';
-import { TABLE, labelOf, within, type Grade, type Range, type TableId } from '../scenarios/readings.js';
+import { TABLE, banded, isShare, labelOf, within, type Grade, type Range, type TableId } from '../scenarios/readings.js';
 import type { ScenarioResult } from '../scenarios/run.js';
 import { faultOf, type Check } from './check.js';
 import { faultsIn } from './life.js';
@@ -64,9 +64,9 @@ function openChecks({ opened, days, cells }: TankRun, open: OpenReadings, config
     const question = open[reading.id];
     if (question === undefined) return [];
     const { asks, answered, excused } = question;
-    const start = reading.ofStart ? READINGS[reading.id].read(opened, config) : 1;
-    const read = cells[reading.id].map(({ value }) => (value === null || start === null ? NaN : value / start));
-    const unit = reading.ofStart ? ' of the start' : '';
+    const start = READINGS[reading.diedOf ?? reading.id].read(opened, config);
+    const read = cells[reading.id].map(({ value }) => (value === null ? NaN : (banded(reading, value, start) ?? NaN)));
+    const unit = isShare(reading) ? ' of the start' : '';
     return [
       {
         says: `${labelOf(reading)} at ${rangeText(answered)}${unit}`,

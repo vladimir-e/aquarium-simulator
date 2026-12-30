@@ -32,8 +32,6 @@ export const CARE_SHEET_PHOTOPERIOD = 8;
 export interface FloraTraits {
   /** Relative growth rate: the pace its tissue fixes at, against a leaf at 1. */
   growthRate: number;
-  /** The pace its tissue owes its upkeep at, against a leaf at 1. */
-  upkeepRate: number;
   /** PAR at the low end of its band. */
   lowLight: number;
   tolerableTemp: readonly [number, number];
