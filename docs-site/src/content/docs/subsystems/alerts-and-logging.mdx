@@ -23,7 +23,6 @@ afterwards.
 | Water-quality thresholds | <Badge text="settled" variant="success" /> | Free NH₃, nitrite, nitrate and oxygen alert at their tolerance edge, and hardiness moves each fish's own harm edge out from it. Ammonia reads the free fraction, so the total it takes moves with pH and temperature. |
 | Water-level threshold | <Badge text="settled" variant="success" /> | Alerts where its harm starts, read off the tunable that starts it, so retuning the harm moves the alert with it. |
 | Bloom thresholds | <Badge text="settled" variant="success" /> | A bloom harms nothing; it takes light. Each kind alerts on its level ([The alerts](#the-alerts)), so the keeper is told which kind to answer and with which verb, and a bare tank alerts on coverage by the same rule. |
-| CO₂ threshold | <Badge text="scaffolding" variant="caution" /> | The line keepers treat as too much, with nothing behind it — no organism in the engine reads dissolved CO₂ as a stressor. |
 | Behaviour on a drained tank | <Badge text="scaffolding" variant="caution" /> | Concentrations read 0 when there is no water and the water-level check requires `water > 0`, so the alert layer goes silent exactly when the tank is empty. Fish loads follow the same zeroes, so a drained tank clears them as clean water would and charges no flow — its water-level stressor carries it. |
 | Clearing | <Badge text="missing" variant="danger" /> | A condition resolving writes nothing. The log records that a tank got into trouble and never that it got out. |
 | Retention | <Badge text="missing" variant="danger" /> | The array is appended to and never trimmed, so a long-running tank grows its log without bound. |
@@ -51,11 +50,11 @@ the transition into trouble.
 | High nitrite | above 0.5 ppm | the same |
 | High nitrate | above 80 ppm | the same |
 | Low oxygen | below 4 mg/L | the same, below the line |
-| High CO₂ | above 40 mg/L, the level keepers treat as too much | nowhere — nothing reads it |
+| High CO₂ | above 30 mg/L | past the line for every fish, further out the hardier it is |
 | Green water · Film | the kind's level passes 1: it covers more than 30 of its habitat, or takes more than 25 % of the plants' light — its share at each plant's mean leaf, weighted by leaf area | nowhere — a bloom takes light, and a plant starves only past its own edge |
 
-The four water-quality alerts fire before any fish takes damage; water level
-fires exactly where its damage starts; the blooms and CO₂ have no harm of their
+The five water-quality alerts fire before any fish takes damage; water level
+fires exactly where its damage starts; the blooms have no harm of their
 own behind them. Each bloom alert states the figure further past its line and
 names the action its habitat is taken out by: a water change for green water, a
 scrub for film.
@@ -132,7 +131,7 @@ how it got there.
 
 `waterLevelAlertLine` fires at a tunable, `waterLevelStressThreshold`, listed
 under [Livestock](/reference/tunables/#livestock). The rest are
-[module constants](/reference/tunables/); the four water-quality lines are the
+[module constants](/reference/tunables/); the five water-quality lines are the
 fish tolerance edges, defined with [Livestock](/subsystems/livestock/#water-quality).
 
 | Constant | Meaning | Value |
@@ -141,7 +140,7 @@ fish tolerance edges, defined with [Livestock](/subsystems/livestock/#water-qual
 | `NITRITE_EDGE` | Nitrite at which the alert fires | `0.5` ppm |
 | `NITRATE_EDGE` | Nitrate at which the alert fires | `80` ppm |
 | `OXYGEN_EDGE` | Dissolved oxygen below which the alert fires | `4` mg/L |
-| `HIGH_CO2_THRESHOLD` | Dissolved CO₂ above which the alert fires | `40` mg/L |
+| `CO2_EDGE` | Dissolved CO₂ at which the alert fires | `30` mg/L |
 | `PLANT_LIGHT_LINE` | Share of the plants' light a bloom alerts past | `25` % |
 | `BLOOM_COVERAGE_LINE` | Coverage a bloom alerts past | `30` |
 

@@ -212,7 +212,7 @@ describe('processBodies', () => {
       });
       return breed(state).state.clutches[0].eggs;
     };
-    expect(left({ ammonia: 1, nitrite: 20, nitrate: 2000 }, 0)).toBe(left(ZERO_TOXINS, 0));
+    expect(left({ ammonia: 1, nitrite: 20, nitrate: 2000, co2: 0 }, 0)).toBe(left(ZERO_TOXINS, 0));
     expect(left(ZERO_TOXINS, 5)).toBeLessThan(left(ZERO_TOXINS, 0));
   });
 

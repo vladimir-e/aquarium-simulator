@@ -17,7 +17,6 @@ import {
   waterLevelAlertLine,
   BLOOM_COVERAGE_LINE,
   PLANT_LIGHT_LINE,
-  HIGH_CO2_THRESHOLD,
   type Alert,
 } from './index.js';
 import { DEFAULT_CONFIG, configRange, type TunableConfig } from '../config/index.js';
@@ -27,7 +26,13 @@ import { liveHour } from '../systems/metabolism.js';
 import { NO_STRESS } from '../systems/reserve.js';
 import { plantLightTaken } from '../plants/canopy.js';
 import { plantRecord } from '../tests/plant.js';
-import { FREE_AMMONIA_EDGE, NITRATE_EDGE, NITRITE_EDGE, OXYGEN_EDGE } from '../livestock/tolerance.js';
+import {
+  CO2_EDGE,
+  FREE_AMMONIA_EDGE,
+  NITRATE_EDGE,
+  NITRITE_EDGE,
+  OXYGEN_EDGE,
+} from '../livestock/tolerance.js';
 import { createSimulation, type AlertState, type SimulationState } from '../state.js';
 import { getPh } from '../core/carbonate.js';
 import { ALGAE_KINDS, type AlgaeKind } from '../algae/index.js';
@@ -134,9 +139,9 @@ const CASES: Case[] = [
     set: (draft, co2): void => {
       draft.resources.co2 = co2;
     },
-    firing: HIGH_CO2_THRESHOLD + 5,
-    quiet: HIGH_CO2_THRESHOLD / 2,
-    edge: { value: HIGH_CO2_THRESHOLD, fires: false },
+    firing: CO2_EDGE + 5,
+    quiet: CO2_EDGE / 2,
+    edge: { value: CO2_EDGE, fires: false },
     decimals: 1,
   },
 ];
@@ -332,7 +337,7 @@ describe('checkAlerts', () => {
   it('collects the logs that fire and merges every flag', () => {
     const state = produce(createSimulation({ tankCapacity: CAPACITY }), (draft) => {
       draft.resources.water = 10;
-      draft.resources.co2 = HIGH_CO2_THRESHOLD + 5;
+      draft.resources.co2 = CO2_EDGE + 5;
       draft.alertState.highCo2 = true;
     });
     const result = checkAlerts(state, config);

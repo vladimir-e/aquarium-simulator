@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { HIGH_CO2_THRESHOLD } from '../../simulation/alerts/index.js';
+import { CO2_EDGE } from '../../simulation/livestock/tolerance.js';
 import { classifyAmmonia, classifyLevel, classifyVital } from './vitals';
 
 describe('classifyAmmonia', () => {
@@ -35,8 +35,8 @@ describe('classifyVital', () => {
   });
 
   it('alerts on CO₂ only past the line the engine alerts on, quiet otherwise', () => {
-    expect(classifyVital('co2', HIGH_CO2_THRESHOLD)).toBe('neutral');
-    expect(classifyVital('co2', HIGH_CO2_THRESHOLD + 0.1)).toBe('alert');
+    expect(classifyVital('co2', CO2_EDGE)).toBe('neutral');
+    expect(classifyVital('co2', CO2_EDGE + 0.1)).toBe('alert');
   });
 });
 

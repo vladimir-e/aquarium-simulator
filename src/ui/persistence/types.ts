@@ -29,6 +29,8 @@ import type { TunableConfig } from '../../simulation/config/index.js';
  *      `airFlow`, L/h, `Environment` gains `roomCo2`, and `GasExchangeConfig`
  *      trades its saturation line, flow clamps and aeration multipliers for
  *      `stillFilm`, `briskFilm`, `briskTurnover` and `bubbleTransfer`.
+ *      CO₂ is a toxin a fish loads: `Fish.load` and `LivestockConfig.loadRate`
+ *      gain `co2`, and `LivestockConfig` gains `co2StressSeverity`.
  * v41: The nitrifiers live where they sit. `Resources` trades `aob` and `nob`
  *      for a pair each on the open surfaces, in the bed and on the media —
  *      `surfaceAob`, `bedAob`, `mediaAob` and their `Nob` — and `surface`

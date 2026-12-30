@@ -6,7 +6,7 @@ import type { HardscapeType } from '../../simulation/equipment/hardscape.js';
 import { FISH_SPECIES_DATA, type FishSpecies } from '../../simulation/livestock/species.js';
 import { DAILY, MONTHLY, TRIM_TARGET, WEEKLY, type Chore, type FilterOutage, type RescueChange, type Schedule, type ScheduleEntry } from './keeper.js';
 import type { Band, BandOverrides } from './readings.js';
-import { HIGH_CO2_THRESHOLD } from '../../simulation/alerts/high-co2.js';
+import { CO2_EDGE } from '../../simulation/livestock/tolerance.js';
 import { LITERS_PER_GALLON, toCelsius } from '../units.js';
 
 export interface Setup {
@@ -231,8 +231,8 @@ export const SETUPS: Setup[] = [
     schedule: [...maintained, trim],
     bands: {
       co2: {
-        green: [15, 35],
-        amber: [8, HIGH_CO2_THRESHOLD],
+        green: [15, CO2_EDGE],
+        amber: [8, 40],
         why: 'injected tanks aim 20–30 mg/L while the lights are on',
       },
     },

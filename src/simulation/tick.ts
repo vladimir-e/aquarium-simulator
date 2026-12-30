@@ -7,7 +7,7 @@ import type { SimulationState } from './state.js';
 import { applyEffects, type Effect, type EffectTier } from './core/effects.js';
 import { consistentHour } from './core/kinetics.js';
 import { coreSystems } from './systems/index.js';
-import { gasHours, hourEnd, isGasEffect, netSource, surfaceExchange, withSource } from './systems/gas-exchange.js';
+import { gasHours, hourEnd, isGasEffect, netSource, surfaceExchange, withSource, type Gas } from './systems/gas-exchange.js';
 import { processEquipment, writePassiveResources } from './equipment/index.js';
 import { processFlora, type FloraProcessingResult } from './flora/index.js';
 import { processLivestock, type LivestockProcessingResult } from './livestock/index.js';
@@ -80,6 +80,8 @@ export interface Hour {
   bodies: BodiesProcessingResult;
   /** The tank rot and the nitrifiers meet. */
   living: SimulationState;
+  /** mg/L the hour put in each gas, net of what it took out, but for the air's exchange. */
+  source: Record<Gas, number>;
   /** The tank the hour leaves. */
   end: SimulationState;
 }
@@ -124,6 +126,7 @@ export function runHour(state: SimulationState, config: TunableConfig = DEFAULT_
         livestock,
         bodies,
         living: living.state,
+        source,
         end: applyEffects(rested.state, [...rested.gases, ...exchange], config),
       },
     };

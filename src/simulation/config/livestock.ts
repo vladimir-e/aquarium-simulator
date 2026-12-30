@@ -13,12 +13,17 @@
 import { N_TO_NO3_MASS_RATIO } from '../core/chemistry.js';
 import type { VectorMeta } from './nutrients.js';
 
-/** What a fish loads from the water: free NH₃, nitrite as NO₂⁻ and nitrate as NO₃⁻. */
-export const TOXINS = ['ammonia', 'nitrite', 'nitrate'] as const;
+/** What a fish loads from the water: free NH₃, nitrite as NO₂⁻, nitrate as NO₃⁻ and dissolved CO₂. */
+export const TOXINS = ['ammonia', 'nitrite', 'nitrate', 'co2'] as const;
 
 export type Toxin = (typeof TOXINS)[number];
 
-export const TOXIN_LABEL: Record<Toxin, string> = { ammonia: 'Free NH₃', nitrite: 'Nitrite', nitrate: 'Nitrate' };
+export const TOXIN_LABEL: Record<Toxin, string> = {
+  ammonia: 'Free NH₃',
+  nitrite: 'Nitrite',
+  nitrate: 'Nitrate',
+  co2: 'CO₂',
+};
 
 export type ToxinVector = Record<Toxin, number>;
 
@@ -34,7 +39,7 @@ export interface LivestockConfig {
   digestionRate: number;
 
   // Metabolism
-  /** Dissolved O2 (mg/L) at which a fish's oxygen pace ω is half what saturated water gives. */
+  /** Dissolved O2 (mg/L) at which a fish's oxygen pace ω, the share of its metabolism it runs, is half what saturated water gives. */
   oxygenHalfSaturation: number;
   /** Grams of nitrogen in a gram of food (g N / g food). */
   foodNitrogenFraction: number;
@@ -52,6 +57,8 @@ export interface LivestockConfig {
   nitriteStressSeverity: number;
   /** Damage per e-fold of nitrate past the fish's own edge. */
   nitrateStressSeverity: number;
+  /** Damage per e-fold of dissolved CO₂ past the fish's own edge. */
+  co2StressSeverity: number;
   /** Damage per e-fold of dissolved oxygen under the fish's own edge, both read `OXYGEN_LOG_OFFSET` higher. */
   oxygenStressSeverity: number;
   /** Health damage per % water below 50% capacity */
@@ -142,6 +149,7 @@ export const livestockDefaults: LivestockConfig = {
   ammoniaStressSeverity: 0.56, // LC50 ≈ 1 ppm free NH₃
   nitriteStressSeverity: 0.75, // LC50 ≈ 10 ppm NO₂
   nitrateStressSeverity: 1.0, // LC50 ≈ 800 ppm NO₃
+  co2StressSeverity: 2.7, // LC50 ≈ 90 mg/L CO₂
   oxygenStressSeverity: 2.7, // LC50 ≈ 1.5 mg/L O₂
   waterLevelStressSeverity: 0.2, // 0.2% per % below threshold
   // 0.3 %/h per turnover above species tolerance. A 150 L on a canister
@@ -163,6 +171,7 @@ export const livestockDefaults: LivestockConfig = {
     ammonia: 0.015, // half-time ~2 d at 1 cm: NH₃ crosses the gill in hours, repair sets it; 96 h LC50 well under the 24 h one
     nitrite: 0.03, // half-time ~1 d at 1 cm: methaemoglobin's turnover sets it; 96 h LC50 under 24 h
     nitrate: 0.004, // half-time ~1 wk at 1 cm: the gill barely passes it; acute LC50 thousands of ppm, chronic tens over weeks
+    co2: 0.25, // half-time ~3 h at 1 cm: the gas crosses the gill freely, and the blood's acid follows it within hours
   },
   // Tune's: at one e-fold past its edge a fish eats a third less.
   loadAssimilationSeverity: 0.5,
@@ -218,6 +227,7 @@ export const loadRateMeta: VectorMeta<Toxin>[] = [
   { key: 'ammonia', label: 'Free NH3 load rate', unit: '/hr at 1 cm, 20 °C', min: 0.0001, max: 1, step: 0.0001 },
   { key: 'nitrite', label: 'Nitrite load rate', unit: '/hr at 1 cm, 20 °C', min: 0.0001, max: 1, step: 0.0001 },
   { key: 'nitrate', label: 'Nitrate load rate', unit: '/hr at 1 cm, 20 °C', min: 0.0001, max: 1, step: 0.0001 },
+  { key: 'co2', label: 'CO2 load rate', unit: '/hr at 1 cm, 20 °C', min: 0.01, max: 10, step: 0.01 },
 ];
 
 export const livestockConfigMeta: LivestockConfigMeta[] = [
@@ -247,6 +257,7 @@ export const livestockConfigMeta: LivestockConfigMeta[] = [
   { key: 'ammoniaStressSeverity', label: 'Free NH3 Stress Severity', unit: '%/e-fold/hr', min: 0.1, max: 10, step: 0.1 },
   { key: 'nitriteStressSeverity', label: 'Nitrite Stress Severity', unit: '%/e-fold/hr', min: 0.1, max: 10, step: 0.1 },
   { key: 'nitrateStressSeverity', label: 'Nitrate Stress Severity', unit: '%/e-fold/hr', min: 0.1, max: 10, step: 0.1 },
+  { key: 'co2StressSeverity', label: 'CO2 Stress Severity', unit: '%/e-fold/hr', min: 0.1, max: 10, step: 0.1 },
   { key: 'oxygenStressSeverity', label: 'O2 Stress Severity', unit: '%/e-fold under/hr', min: 0.1, max: 10, step: 0.1 },
   {
     key: 'waterLevelStressSeverity',

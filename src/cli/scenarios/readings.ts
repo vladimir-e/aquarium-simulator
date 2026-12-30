@@ -3,7 +3,7 @@ import type { TunableConfig } from '../../simulation/config/index.js';
 import { floorCover, floorLight, floorShade, sizeOf } from '../../simulation/plants/canopy.js';
 import { freeAmmoniaPpm } from '../../simulation/systems/nitrogen-cycle.js';
 import { FREE_AMMONIA_EDGE, NITRITE_EDGE } from '../../simulation/livestock/tolerance.js';
-import { HIGH_CO2_THRESHOLD } from '../../simulation/alerts/high-co2.js';
+import { CO2_EDGE } from '../../simulation/livestock/tolerance.js';
 import { fishMass, fishParams } from '../../simulation/systems/fish-body.js';
 import { wellFed } from '../../simulation/systems/reserve.js';
 import { BLOOM_COVERAGE_LINE } from '../../simulation/alerts/bloom.js';
@@ -150,9 +150,9 @@ const DEFINITIONS = [
     digits: 1,
     read: (s): number => s.resources.co2,
     band: {
-      green: [0.3, HIGH_CO2_THRESHOLD],
-      amber: [0, HIGH_CO2_THRESHOLD],
-      why: `air alone holds 0.5–0.7 and what breathes a little more; under half of that a planting has stripped the water; injected tanks aim 20–30, keepers treat past ${HIGH_CO2_THRESHOLD} as too much`,
+      green: [0.3, CO2_EDGE],
+      amber: [0, CO2_EDGE],
+      why: `air alone holds 0.5–0.7 and what breathes a little more; under half of that a planting has stripped the water; injected tanks aim 20–30, and past ${CO2_EDGE} it harms fish`,
     },
   },
   {

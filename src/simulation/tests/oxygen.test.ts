@@ -10,7 +10,6 @@ import { sum } from '../core/sum.js';
 import { calculateO2Saturation } from '../core/gases.js';
 import { exchangeRates, gasHours, hourEnd } from '../systems/gas-exchange.js';
 import { decompositionSystem, poolShares } from '../systems/decomposition.js';
-import { nitrogenCycleSystem } from '../systems/nitrogen-cycle.js';
 import { ALGAE_KINDS } from '../algae/index.js';
 import { bloomAt } from './blooms.js';
 import { fishRecord, holdingEggs } from './fish.js';
@@ -47,12 +46,8 @@ function crowded(oxygen: number, food = 5, fish = 20): SimulationState {
 const oxygenOf = (effects: readonly Effect[]): number =>
   sum(effects.flatMap((effect) => (effect.resource === 'oxygen' ? [effect.delta] : [])));
 
-const passiveOxygen = ({ living, oxygen }: Hour, cfg = config): number =>
-  oxygenOf([...decompositionSystem.update(living, cfg, oxygen), ...nitrogenCycleSystem.update(living, cfg, oxygen)]);
-
 /** mg/L everything in the hour took from the water, net of what the flora made. */
-const drawn = (hour: Hour, cfg = config): number =>
-  -(oxygenOf([...hour.flora.effects, ...hour.livestock.effects, ...hour.bodies.effects]) + passiveOxygen(hour, cfg));
+const drawn = ({ source }: Hour): number => -source.oxygen;
 
 describe('the oxygen an hour breathes', () => {
   it.each([
@@ -63,7 +58,7 @@ describe('the oxygen an hour breathes', () => {
       for (const food of [1, 50, 500]) {
         const tank = crowded(start, food);
         const hour = runHour(tank, cfg);
-        const left = hourEnd(gasHours(hour.settled, cfg.gasExchange).oxygen, -drawn(hour, cfg));
+        const left = hourEnd(gasHours(hour.settled, cfg.gasExchange).oxygen, -drawn(hour));
         expect(left).toBeGreaterThanOrEqual(0);
         expect(hour.end.resources.oxygen).toBeCloseTo(left, 12);
       }
@@ -81,7 +76,7 @@ describe('the oxygen an hour breathes', () => {
   it('is all taken where the draws outrun what is offered, each keeping to its own response', () => {
     const tank = crowded(0.5, 500);
     const hour = runHour(tank, SEALED);
-    expect(drawn(hour, SEALED)).toBeGreaterThan(0.99 * tank.resources.oxygen);
+    expect(drawn(hour)).toBeGreaterThan(0.99 * tank.resources.oxygen);
 
     const rot = (oxygen: number): number => -oxygenOf(decompositionSystem.update(hour.living, SEALED, oxygen));
     const { oxygenHalfSaturation } = SEALED.decomposition;
@@ -93,7 +88,7 @@ describe('the oxygen an hour breathes', () => {
   it('burns nothing in anyone without any', () => {
     const hour = runHour(crowded(0), SEALED);
     expect(hour.oxygen).toBe(0);
-    expect(drawn(hour, SEALED)).toBeCloseTo(0, 15);
+    expect(drawn(hour)).toBeCloseTo(0, 15);
     expect(hour.livestock.burned + hour.bodies.burned).toBe(0);
     for (const { fluxes } of hour.livestock.hours) expect(fluxes.shortfall).toBeCloseTo(fluxes.owed, 15);
     for (const { newCondition } of hour.livestock.vitalities) expect(newCondition).toBeLessThan(100);

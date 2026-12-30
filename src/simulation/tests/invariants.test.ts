@@ -1,7 +1,7 @@
 import { beforeAll, describe, it, expect } from 'vitest';
 import { produce } from 'immer';
 import { createSimulation, type Fish, type SimulationState } from '../state.js';
-import { settleEnvironment, tick } from '../tick.js';
+import { runHour, settleEnvironment, tick } from '../tick.js';
 import { gasSaturation, netSource, surfaceExchange } from '../systems/gas-exchange.js';
 import { CO2_MASS_RATE } from '../equipment/co2-generator.js';
 import { loseFlora } from '../systems/flora.js';
@@ -509,6 +509,25 @@ describe('carbon mass', () => {
       expect(carbonIn(end) / carbonIn(start)).toBeCloseTo(1, 10);
     }
   );
+
+  it('closes in a sealed tank stocked past the oxygen it holds, which its breathing runs to nothing and never below', () => {
+    const start = produce(living(8), (draft) => {
+      draft.fish.push(...Array.from({ length: 40 }, (_, i) => tetra(`crowd-${i}`)));
+      draft.resources.food = ofFood(10);
+      draft.equipment.light.enabled = false;
+    });
+    let end = start;
+    for (let hour = 0; hour < 48; hour++) {
+      const { oxygen } = end.resources;
+      const next = runHour(end, SEALED);
+      end = next.end;
+      expect(oxygen + next.source.oxygen).toBeCloseTo(end.resources.oxygen, 12);
+      expect(oxygen + next.source.oxygen).toBeGreaterThanOrEqual(0);
+    }
+
+    expect(end.resources.oxygen).toBeLessThan(0.05);
+    expect(carbonIn(end) / carbonIn(start)).toBeCloseTo(1, 10);
+  });
 
   it.each([
     ['leaner', 0.03, 5],

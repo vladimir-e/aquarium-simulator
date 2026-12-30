@@ -14,7 +14,7 @@ import { getPpm } from '../resources/index.js';
 import { freeAmmoniaPpm } from './nitrogen-cycle.js';
 import { structuralLength } from './deb.js';
 
-/** What the water holds of each toxin, ppm: the unionized share of its ammonia, its nitrite and its nitrate. */
+/** What the water holds of each toxin, ppm: the unionized share of its ammonia, its nitrite, its nitrate and its CO₂. */
 export function waterToxins(
   resources: Pick<Resources, 'ammonia' | 'nitrite' | 'nitrate' | 'water' | 'temperature' | 'co2' | 'kh'>
 ): ToxinVector {
@@ -22,6 +22,7 @@ export function waterToxins(
     ammonia: freeAmmoniaPpm(resources),
     nitrite: getPpm(resources.nitrite, resources.water),
     nitrate: getPpm(resources.nitrate, resources.water),
+    co2: resources.co2,
   };
 }
 

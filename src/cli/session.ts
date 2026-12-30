@@ -18,6 +18,12 @@ import type { HistorySnapshot } from './history.js';
  * missing field. Parallel to the UI's `PERSISTENCE_VERSION`. Pre-launch
  * rule is reject, not migrate.
  *
+ * v27 made gas exchange one rate. `Resources` trades the `aeration` flag for
+ *    `airFlow`, `GasExchangeConfig` its knobs for the film's and
+ *    `bubbleTransfer`, `Environment` gains `roomCo2`, `Fish.load` and
+ *    `LivestockConfig.loadRate` a `co2`, and `LivestockConfig`
+ *    `co2StressSeverity`. A v26 session parses and its gases are `NaN` on the
+ *    first tick.
  * v26 put the nitrifiers where they sit. `Resources` trades `aob` and `nob`
  *    for a population of each on the tank's surfaces, in the bed and on the
  *    filter media, and `NitrogenCycleConfig` gains `anoxicDeathRate`,
@@ -200,7 +206,7 @@ import type { HistorySnapshot } from './history.js';
  * v2 added `Fish.stage` + `state.clutches` (breeding) and the saturating
  *    surplus bank.
  */
-export const SESSION_VERSION = 26;
+export const SESSION_VERSION = 27;
 export const DEFAULT_SESSION_PATH = resolve(process.cwd(), '.simstate/current.json');
 
 export interface Session {

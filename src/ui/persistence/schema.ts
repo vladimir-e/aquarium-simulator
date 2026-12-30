@@ -550,6 +550,7 @@ const LivestockConfigSchema = z
     ammoniaStressSeverity: z.number(),
     nitriteStressSeverity: z.number(),
     nitrateStressSeverity: z.number(),
+    co2StressSeverity: z.number(),
     oxygenStressSeverity: z.number(),
     waterLevelStressSeverity: z.number(),
     flowStressSeverity: z.number(),

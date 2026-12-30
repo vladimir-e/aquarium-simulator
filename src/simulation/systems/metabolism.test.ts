@@ -72,7 +72,7 @@ describe('loadStress', () => {
 
   it('reads the e-folds health charges, past the same edges hardiness moves', () => {
     const { resources } = createSimulation({ tankCapacity: 100 });
-    const load = { ammonia: 0.1, nitrite: 3, nitrate: 400 };
+    const load = { ammonia: 0.1, nitrite: 3, nitrate: 400, co2: 0 };
     const fishes = [
       loadedWith(load),
       loadedWith(load, fishRecord({ species: 'neon_tetra' })),
@@ -88,7 +88,7 @@ describe('loadStress', () => {
   });
 
   it('leaves maintenance, growth cost and egg cost whole', () => {
-    const stress = loadStress(loadedWith({ ammonia: 1, nitrite: 20, nitrate: 2000 }), config);
+    const stress = loadStress(loadedWith({ ammonia: 1, nitrite: 20, nitrate: 2000, co2: 0 }), config);
     expect({ ...stress, assimilation: 1 }).toEqual(NO_STRESS);
   });
 });

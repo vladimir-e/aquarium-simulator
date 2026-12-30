@@ -7,8 +7,8 @@ import { Badge } from '@astrojs/starlight/components';
 
 ## What it models
 
-The room is a mean temperature it swings around over the day, and the
-temperature and hardness of the tap. The tank is one number, capacity, from which a single box shape gives
+The room is a mean temperature it swings around over the day and the CO₂ in
+its air; the tap, a temperature and a hardness. The tank is one number, capacity, from which a single box shape gives
 both the depth light falls through and the glass a biofilm colonises. Between
 them run the two passive exchanges nothing has to switch on: heat leaks toward
 the room — and toward a lit fixture's warmth — and water leaves for the air.
@@ -26,6 +26,7 @@ the room — and toward a lit fixture's warmth — and water leaves for the air.
 | Evaporation direction | <Badge text="scaffolding" variant="caution" /> | The differential is read as an absolute value, so a tank 3 °C *below* the room evaporates exactly as fast as one 3 °C above it. |
 | Lid classes | <Badge text="scaffolding" variant="caution" /> | Four hardcoded multipliers outside `config/`, so no declared range guards them and no tuning session can move them. |
 | Geometry tracks standing water | <Badge text="missing" variant="danger" /> | Depth and glass area are both derived from *capacity*. A half-drained tank is lit and colonised as if it were full. |
+| The room's air | <Badge text="scaffolding" variant="caution" /> | One CO₂ level, held all day. Nobody comes home, opens a window or sleeps beside the tank, and the tank's own CO₂ never reaches the room. |
 | Seasons and weather | <Badge text="missing" variant="danger" /> | The room's mean and the tap are constants the caller sets at construction. |
 | Cooling | <Badge text="missing" variant="danger" /> | There is no chiller. A tank sits below the room only if the room is that cold, and a heatwave has no answer. |
 
@@ -36,12 +37,15 @@ the room — and toward a lit fixture's warmth — and water leaves for the air.
 | Field | What it sets | Unit |
 |---|---|---|
 | `roomTemperature` | The room's daily mean — drift pulls toward it, swung by the hour; evaporation reads its differential against the mean | °C |
+| `roomCo2` | CO₂ in the room's air, which the water settles in balance with — a fill, a water change and a top-off arrive in balance with it too | ppm |
 | `tapWaterTemperature` | Temperature of every litre added by a water change or the ATO | °C |
 | `tapKh` | Carbonate hardness of that same water — a fresh tank is filled with it, and every litre added brings it | dKH |
 | `tapGh` | General hardness of that same water, arriving wherever `tapKh` does | dGH |
 
-Defaults are 22 °C, 20 °C, 4 dKH and 6 dGH. None of the four is a stock; they are
-boundary conditions the tank runs against.
+Defaults are 22 °C, 800 ppm, 20 °C, 4 dKH and 6 dGH. Outdoor air carries about
+420 ppm; a lived-in room, breathed in with the windows shut, runs 600 to over
+1000. None of the five is a stock; they are boundary conditions the tank runs
+against.
 
 ### The box
 
@@ -134,7 +138,7 @@ The tunables are listed in the reference under
 | Neighbour | Read | Written |
 |---|---|---|
 | [Equipment](/subsystems/equipment/) | The lid type, for the evaporation multiplier | `temperature` — the heater fights drift on the same volume scale; `water` — the ATO refills what evaporated, blending toward tap temperature and adding tap KH and GH as it does |
-| [Water & gases](/subsystems/water-and-gases/) | — | `temperature` sets O₂ saturation, and standing `water` is the divisor every gas mass passes through |
+| [Water & gases](/subsystems/water-and-gases/) | — | `temperature` and `roomCo2` set what the water holds in balance with the air, and standing `water` is the divisor every gas mass passes through |
 | [Nitrogen cycle](/subsystems/nitrogen-cycle/) | — | `temperature` paces rot and what the colonies oxidise, grow and die at; `water` turns stored mass into the ppm every threshold reads |
 | [Light](/subsystems/light/) | The fixture's surface PAR, while lit, as heat | Depth, from the same box capacity implies |
 | [Plants](/subsystems/plants/) · [Livestock](/subsystems/livestock/) | — | `temperature` sets a fish's and a plant's cost and supply paces; plants stand in the box's depth and fill its floor |

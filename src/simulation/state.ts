@@ -295,7 +295,7 @@ export interface AlertState extends Record<AlgaeKind, boolean> {
   highNitrate: boolean;
   /** Oxygen is below `OXYGEN_EDGE` */
   lowOxygen: boolean;
-  /** CO₂ is above `HIGH_CO2_THRESHOLD` */
+  /** CO₂ is above `CO2_EDGE` */
   highCo2: boolean;
 }
 

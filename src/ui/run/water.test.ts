@@ -13,10 +13,9 @@ import {
 import {
   ammoniaAlertLine,
   checkAlerts,
-  HIGH_CO2_THRESHOLD,
 } from '../../simulation/alerts/index.js';
 import { DEFAULT_CONFIG, type TunableConfig } from '../../simulation/config/index.js';
-import {
+import { CO2_EDGE,
   NITRATE_EDGE,
   NITRITE_EDGE,
   OXYGEN_COMFORT,
@@ -203,7 +202,7 @@ describe('gasReadings', () => {
   });
 
   it('calls CO₂ high only past the threshold its alert fires on', () => {
-    expect(gas(7, HIGH_CO2_THRESHOLD * 1.01, 'co2')).toMatchObject({ status: 'alert' });
-    expect(gas(7, HIGH_CO2_THRESHOLD, 'co2')).toMatchObject({ status: 'neutral' });
+    expect(gas(7, CO2_EDGE * 1.01, 'co2')).toMatchObject({ status: 'alert' });
+    expect(gas(7, CO2_EDGE, 'co2')).toMatchObject({ status: 'neutral' });
   });
 });

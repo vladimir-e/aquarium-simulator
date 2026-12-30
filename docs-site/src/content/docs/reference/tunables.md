@@ -89,11 +89,10 @@ convention, and the ceiling density is the one pinned to a real measurement.
 
 | Tunable | Meaning | Unit |
 |---|---|---|
-| `airCo2` | CO₂ in the room's air: `420` outdoors, twice that in a closed room | ppm |
 | `stillFilm` | Film at the open surface of still water | cm |
 | `briskFilm` | The same at `briskTurnover` | cm |
 | `briskTurnover` | Tank turnovers per hour that thin the film to `briskFilm` | turnovers/hr |
-| `bubbleTransfer` | Water a litre of pumped air brings to saturation | L/L |
+| `bubbleTransfer` | Water a litre of pumped air brings to saturation, before the bubble fills — CO₂ fills it, oxygen barely | L/L |
 
 ## Temperature
 
@@ -156,7 +155,7 @@ for every kind.
 | `lowCo2HalfSaturation` · `mediumCo2HalfSaturation` · `highCo2HalfSaturation` | CO₂ at which a species of each carbon need photosynthesises at half rate | mg/L |
 | `saturationIrradianceFactor` | Multiple of a species' band low at which its light response saturates — the `Ik` of the light curve | × band low |
 | `baseRespirationRate` | Maintenance per rate unit of leaf at growth rate 1 and 20 °C, in the units photosynthesis is, owed around the clock | /hr |
-| `oxygenHalfSaturation` | Dissolved O₂ half-saturating a flora's oxygen pace, read against saturated water — its intake and mobilisation, never its upkeep | mg/L |
+| `oxygenHalfSaturation` | Dissolved O₂ half-saturating a flora's oxygen pace, read against saturated water — what it takes in, mobilises and burns, never the upkeep it owes | mg/L |
 | `co2PerRateUnit` | CO₂ carried by one rate unit, fixed and released alike; oxygen derives from it at the molar ratio | mg |
 
 ### Energy budget
@@ -209,12 +208,12 @@ A fish's energy budget — growth, reserve, maturity, brood buffer, ageing — c
 | Tunable | Meaning | Unit |
 |---|---|---|
 | `digestionRate` | First-order rate a gut digests at, at 20 °C; the species' supply pace scales it | /hr |
-| `oxygenHalfSaturation` | Dissolved O₂ at which a fish's oxygen pace ω — its assimilation ceiling and energy conductance — is half what saturated water gives | mg/L |
+| `oxygenHalfSaturation` | Dissolved O₂ at which a fish's oxygen pace ω — the share of its intake and metabolism it can run — is half what saturated water gives | mg/L |
 | `foodNitrogenFraction` | Nitrogen in a gram of food | g N/g food |
 | `foodCarbonFraction` | Carbon in a gram of food | g C/g food |
 | `phStressSeverity` · `ghStressSeverity` | Damage per pH unit or dGH outside the species' tolerable band | %/unit/hr |
-| `ammoniaStressSeverity` · `nitriteStressSeverity` · `nitrateStressSeverity` · `oxygenStressSeverity` | Damage per e-fold past the fish's own tolerance edge, which hardiness moves out — the toxins on its load, free NH₃ not total ammonia; oxygen counts e-folds under | %/e-fold/hr |
-| `loadRate.ammonia` · `.nitrite` · `.nitrate` | Dominant rate a fish of 1 cm structural length loads and clears each toxin at, at 20 °C; its Arrhenius factor paces it and its length divides it | /hr |
+| `ammoniaStressSeverity` · `nitriteStressSeverity` · `nitrateStressSeverity` · `co2StressSeverity` · `oxygenStressSeverity` | Damage per e-fold past the fish's own tolerance edge, which hardiness moves out — the toxins on its load, free NH₃ not total ammonia; oxygen counts e-folds under | %/e-fold/hr |
+| `loadRate.ammonia` · `.nitrite` · `.nitrate` · `.co2` | Dominant rate a fish of 1 cm structural length loads and clears each toxin at, at 20 °C; its Arrhenius factor paces it and its length divides it | /hr |
 | `loadAssimilationSeverity` | How hard a fish's load, in e-folds past its own edges summed, lowers its assimilation ceiling | /e-fold |
 | `waterLevelStressSeverity` · `flowStressSeverity` | Damage per % of capacity under the threshold, and per turnover above the species' tolerance | %/%/hr · %/turnover/hr |
 | `waterLevelStressThreshold` | Share of capacity the water-level stressor switches on under | % |

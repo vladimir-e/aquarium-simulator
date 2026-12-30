@@ -157,7 +157,7 @@ second knob. A carbon-starved tank stops producing oxygen because there was no
 carbon to pay for it.
 
 Maintenance is quoted against the rate at saturating light and carbon; that
-is under the 5–15 % the macrophyte literature reports, and on the 0.6 mg/L air
+is under the 5–15 % the macrophyte literature reports, and on the 1.2 mg/L air
 alone holds it grows to 10–40 % of what a plant actually fixes. A
 planting under a fixture too dim to clear that burns more than it fixes and
 draws oxygen with the lamps on.
@@ -192,7 +192,7 @@ nutrient stores beside the carbon one, paced by the water's
 |---|---|
 | Uptake | Each store asks what it lacks of full, closing first order at `storeFillDays` from saturating water; the pools deliver at their own Monod share ([Uptake](#uptake)) |
 | Photosynthesis | Fills the reserve, up to `reserveCapacity` grams a gram of tissue |
-| Mobilisation | The reserve releases at DEB's rate — a fuller reserve releases more — and the oxygen pace slows it in water short of air |
+| Mobilisation | The reserve releases at DEB's rate — a fuller reserve releases more — and the oxygen pace slows it in water short of air, to nothing without any: what upkeep it cannot burn goes unpaid |
 | Soma | `somaShare`, κ, of the release pays maintenance first, then builds tissue at its price, `1 / growthEfficiency` grams of reserve a gram — through the taper and at the Droop limit, taking its Q_min out of the stores |
 | Plantlet | The other share builds the next unit in the offshoot buffer, at the same price and Droop limit |
 | Shortfall | Maintenance the soma's share cannot pay is drawn from the plantlet's share, then its buffer, then tissue burned — and the share left unpaid is a damage rate |

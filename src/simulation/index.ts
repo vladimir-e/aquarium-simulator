@@ -67,6 +67,7 @@ export { FISH_SPECIES_DATA, debParams, grownLength, grownMass, incubation, lifes
 export {
   FREE_AMMONIA_EDGE,
   NITRITE_EDGE,
+  CO2_EDGE,
   NITRATE_EDGE,
   OXYGEN_EDGE,
   OXYGEN_COMFORT,

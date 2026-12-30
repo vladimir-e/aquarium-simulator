@@ -118,9 +118,10 @@ describe('toxin loads', () => {
   const livestock = DEFAULT_CONFIG.livestock;
   const spiked = (state: SimulationState): SimulationState =>
     produce(state, (draft) => {
-      draft.resources.ammonia = 20 * draft.resources.water;
+      draft.resources.ammonia = 2000 * draft.resources.water;
       draft.resources.nitrite = 20 * draft.resources.water;
       draft.resources.nitrate = 2000 * draft.resources.water;
+      draft.resources.co2 = 200;
     });
   const charge = (vitality: VitalityResult, toxin: Toxin): number =>
     vitality.breakdown.stressors.find((factor) => factor.key === toxin)!.amount;
@@ -152,6 +153,7 @@ describe('toxin loads', () => {
       ammonia: 0.5,
       nitrite: 10,
       nitrate: 500,
+      co2: 60,
     });
     const loaded = stepped(state);
     const paces = processLivestock(state, DEFAULT_CONFIG).hours.map((hour) => hour.pace);
@@ -168,7 +170,7 @@ describe('toxin loads', () => {
   });
 
   it('keeps harming once the water clears, less each hour as the load clears', () => {
-    const state = carrying(makeState([makeFish()]), { ammonia: 1, nitrite: 20, nitrate: 2000 });
+    const state = carrying(makeState([makeFish()]), { ammonia: 1, nitrite: 20, nitrate: 2000, co2: 200 });
     const first = processLivestock(state, DEFAULT_CONFIG);
     const second = processLivestock(first.state, DEFAULT_CONFIG);
     for (const toxin of TOXINS) {

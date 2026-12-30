@@ -24,10 +24,13 @@ import {
 import {
   ammoniaAlertLine,
   BLOOM_COVERAGE_LINE,
-  HIGH_CO2_THRESHOLD,
   waterLevelAlertLine,
 } from '../../simulation/alerts/index.js';
-import { NITRITE_EDGE, OXYGEN_EDGE } from '../../simulation/livestock/tolerance.js';
+import {
+  CO2_EDGE,
+  NITRITE_EDGE,
+  OXYGEN_EDGE,
+} from '../../simulation/livestock/tolerance.js';
 import type { Nutrient, TunableConfig } from '../../simulation/config/index.js';
 import {
   Co2Resource,
@@ -313,8 +316,8 @@ const READINGS: Reading[] = [
     decimals: WATER_DECIMALS.co2,
     status: (value) => classifyVital('co2', value),
     at: (value) => onScale(DISPLAY_CEILING.co2, value),
-    band: () => ({ from: 0, to: onScale(DISPLAY_CEILING.co2, HIGH_CO2_THRESHOLD) }),
-    note: (value, before) => overLine(value, before, WATER_DECIMALS.co2, HIGH_CO2_THRESHOLD),
+    band: () => ({ from: 0, to: onScale(DISPLAY_CEILING.co2, CO2_EDGE) }),
+    note: (value, before) => overLine(value, before, WATER_DECIMALS.co2, CO2_EDGE),
   },
   nutrient('phosphate', 'PO₄', PhosphateResource.precision),
   nutrient('potassium', 'K', PotassiumResource.precision),

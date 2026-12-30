@@ -22,11 +22,11 @@ import { habitatPlaces, namePlaces } from '../../simulation/algae/index.js';
 import {
   ammoniaAlertLine,
   BLOOM_COVERAGE_LINE,
-  HIGH_CO2_THRESHOLD,
   PLANT_LIGHT_LINE,
   waterLevelAlertLine,
 } from '../../simulation/alerts/index.js';
 import {
+  CO2_EDGE,
   FREE_AMMONIA_EDGE,
   NITRATE_EDGE,
   NITRITE_EDGE,
@@ -304,7 +304,7 @@ export const DISPLAY_CEILING = {
   waste: 2,
   food: 2,
   oxygen: 12,
-  co2: HIGH_CO2_THRESHOLD * 1.5,
+  co2: CO2_EDGE * 1.5,
   algae: 100,
   plantSize: 100,
   // The one nitrate track: the lab sheet and the preview read it at one scale.
@@ -705,10 +705,10 @@ export function readTank({ state, config, history, units }: TankInput): ReadingB
       value: gas('co2').text,
       unit: gas('co2').unit,
       at: co2At(gas('co2').value),
-      band: { from: 0, to: co2At(HIGH_CO2_THRESHOLD) },
+      band: { from: 0, to: co2At(CO2_EDGE) },
       tone: toneOf(gas('co2').status),
       trend: measuredTrend(tape, 'co2'),
-      sentence: `Over ${said('co2', HIGH_CO2_THRESHOLD)} mg/L — what keepers treat as too much — the engine alerts. Plants take it up, surface exchange drives it off.`,
+      sentence: `Over ${said('co2', CO2_EDGE)} mg/L it starts to harm fish and the engine alerts. Plants take it up, surface exchange drives it off.`,
       net: null,
       fills: [],
       drains: [],

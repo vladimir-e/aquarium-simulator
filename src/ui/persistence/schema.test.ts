@@ -536,7 +536,7 @@ describe('PersistedSimulationSchema', () => {
 
   it('refuses a fish without a load, or with a negative one', () => {
     expect(PersistedSimulationSchema.safeParse(withFish(without('load'))).success).toBe(false);
-    const negative = fishRecord({ load: { ammonia: 0, nitrite: -0.1, nitrate: 0 } });
+    const negative = fishRecord({ load: { ammonia: 0, nitrite: -0.1, nitrate: 0, co2: 0 } });
     expect(PersistedSimulationSchema.safeParse(withFish(negative)).success).toBe(false);
   });
 });
