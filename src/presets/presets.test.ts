@@ -59,6 +59,24 @@ describe('openPreset', () => {
     expect(run(state, keeper, 2).tick).toBe(state.tick + 48);
   });
 
+  it.each(PRESETS.map((preset) => [preset.id, preset] as const))('the %s keeper carries the routine of its life on', (_, { life, keeper }) => {
+    expect(life).toEqual(expect.arrayContaining(keeper.schedule));
+  });
+
+  it('the day after the community tank opens is an ordinary one, its water next changed a week after the last', () => {
+    const { state, keeper } = openPreset('community');
+    const changed = (days: number): boolean =>
+      run(state, keeper, days).logs.some(({ message }) => message.includes('ater change'));
+    expect([changed(1), changed(6), changed(7)]).toEqual([false, false, true]);
+  });
+
+  it('lives one life across the handover: kept on, it is the tank its recipe grows into a week later', () => {
+    const recipe = presetOf('starter-kit');
+    const { state, keeper } = openPreset('starter-kit');
+    const later = growPreset({ ...recipe, age: recipe.age + 7 }).state;
+    expect({ ...run(state, keeper, 7), logs: [] }).toEqual(later);
+  });
+
   it('opens a tank of its own every time', () => {
     const first = openPreset('community');
     first.state.fish.length = 0;

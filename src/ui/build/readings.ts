@@ -38,6 +38,7 @@ import {
   bacteriaReadout,
   colonyCount,
   cycleWord,
+  floraStarving,
   dailyLightReading,
   doseDeltas,
   formatDose,
@@ -334,9 +335,11 @@ function autoFeederReadings({ state }: DeviceReadingInput): DeviceReading[] {
 
 /** What the cycle reading rests on, in the terms a keeper tests for. */
 function cycleNote(readout: BacteriaReadout): string {
-  if (readout.cycled) return 'free NH₃ and NO₂ at trace, both stages keeping up';
-  if (readout.rates.netAmmonia > 0) return 'ammonia still climbing';
-  if (readout.atTrace) return 'colonies too small to hold a feeding';
+  if (readout.cycled) return 'free NH₃ and NO₂ held below harm, both stages keeping up';
+  const flora = floraStarving(readout);
+  if (flora !== null) return `the ${flora} take the ammonia first`;
+  if (!readout.holds.aob && readout.rates.netAmmonia > 0) return 'ammonia still climbing';
+  if (readout.underEdge) return 'colonies too small to hold a feeding';
   return readout.rates.netNitrite > 0 ? 'nitrite still climbing' : 'NH₃ or NO₂ still reading';
 }
 

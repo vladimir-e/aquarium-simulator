@@ -36,7 +36,7 @@ tap, and what it grows into is the preset.
 | Tank | Capacity, kit, bed, hardscape, tap and room — what `createSimulation` takes |
 | Life | A [schedule](/concepts/the-keeper/#a-schedule) from day 1: planting, the cycle, stocking in steps, and the routine kept up between, each chore first done when its own period is up |
 | Age | Days the life runs before the tank is handed over |
-| Keeper | The routine whoever opens the tank goes on with |
+| Keeper | The routine whoever opens the tank goes on with, on the days it already falls on |
 | Random seed | The tank's draws, so it grows the same way every time |
 
 A recipe is plain data and serializes. The life and the keeper are written apart

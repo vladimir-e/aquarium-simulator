@@ -1,6 +1,6 @@
 import { CO2_EDGE } from '../../simulation/livestock/tolerance.js';
 import type { SimulationState, TunableConfig } from '../../simulation/index.js';
-import { doChore, type Keeper } from '../../keeper/index.js';
+import { doChore, type Keeper, type Schedule } from '../../keeper/index.js';
 import {
   COMMUNITY,
   HIGH_TECH,
@@ -32,7 +32,7 @@ export interface Setup {
   name: string;
   about: string;
   recipe: Recipe;
-  /** Its days are the run's: day 1 is the first after the tank is opened. */
+  /** Its days are the run's: day 1 is the first after the tank is opened, and a routine kept up from before then starts on one gone by. */
   keeper: Keeper;
   /** Opened on day 1 of its life instead of its age, everything ever put in it there at once. */
   uncycled?: boolean;
@@ -55,23 +55,33 @@ export function openTank({ recipe, uncycled }: Setup, config: TunableConfig): Gr
   );
 }
 
-/** The setup's keeper with the days of the run counted on the clock of the tank it opens. */
-export function keeperOf({ keeper }: Setup, { tick }: SimulationState): Keeper {
-  const lived = tick / 24;
-  const schedule = keeper.schedule.map((entry) => {
-    if ('on' in entry) return { ...entry, on: entry.on + lived };
+const shifted = (schedule: Schedule, days: number): Schedule =>
+  schedule.map((entry) => {
+    if ('on' in entry) return { ...entry, on: entry.on + days };
     const { from = 1, until } = entry;
-    return { ...entry, from: from + lived, ...(until !== undefined && { until: until + lived }) };
+    return { ...entry, from: from + days, ...(until !== undefined && { until: until + days }) };
   });
-  return { ...keeper, schedule };
-}
+
+/** The setup's keeper with the days of the run counted on the clock of the tank it opens. */
+export const keeperOf = ({ keeper }: Setup, { tick }: SimulationState): Keeper => ({
+  ...keeper,
+  schedule: shifted(keeper.schedule, tick / 24),
+});
 
 const setup = (name: string, about: string, recipe: Recipe, bands?: BandOverrides): Setup => ({
   name,
   about,
   recipe,
-  keeper: recipe.keeper,
+  keeper: { ...recipe.keeper, schedule: shifted(recipe.keeper.schedule, -recipe.age) },
   bands,
+});
+
+const overfed = ({ keeper, ...rest }: Setup): Setup => ({
+  ...rest,
+  keeper: {
+    ...keeper,
+    schedule: keeper.schedule.map((entry) => ('shareOfStock' in entry.action ? ration(3 * RATION) : entry)),
+  },
 });
 
 export const SETUPS: Setup[] = [
@@ -130,8 +140,8 @@ export const SETUPS: Setup[] = [
       why: 'a neon pair left to breed scatters eggs the adults mostly eat, adding a few fry at most',
     },
   }),
-  {
-    ...setup(
+  overfed(
+    setup(
       'snail-boom',
       '20 gal of small fish fed three times their ration, ten bladder snails just in — --feed=1% is the ration',
       SNAIL_BOOM,
@@ -142,11 +152,8 @@ export const SETUPS: Setup[] = [
           why: 'overfeeding is what a snail boom is made of: tens within months, and hundreds past them',
         },
       }
-    ),
-    keeper: {
-      schedule: SNAIL_BOOM.keeper.schedule.map((entry) => ('shareOfStock' in entry.action ? ration(3 * RATION) : entry)),
-    },
-  },
+    )
+  ),
   setup('shrimp-tank', '10 gal nano on wood and epiphytes, cherry shrimp and no fish', NANO_SHRIMP, {
     cherry_shrimp_mass: {
       green: [0.15, 5],

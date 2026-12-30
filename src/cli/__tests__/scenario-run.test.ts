@@ -35,6 +35,17 @@ describe('keeperOf', () => {
   });
 });
 
+describe('a setup', () => {
+  it('goes on with its recipe’s routine, and starts a chore given to the run on day 1', () => {
+    const low = findSetup('low-tech');
+    const { state } = openTank(low, DEFAULT_CONFIG);
+    expect(keeperOf(low, state)).toEqual(low.recipe.keeper);
+
+    const fed: Setup = { ...low, keeper: { schedule: [{ every: 7, action: { type: 'topOff' } }] } };
+    expect(keeperOf(fed, state).schedule).toMatchObject([{ from: low.recipe.age + 1 }]);
+  });
+});
+
 describe('openTank', () => {
   it('opens on the day of light its tuned optics give, not the shipped ones', () => {
     const { optics } = DEFAULT_CONFIG;

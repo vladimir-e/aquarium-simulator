@@ -792,16 +792,16 @@ describe('biofilter readings', () => {
     expect(value(read('biofilter', cycled), 'Cycle')).toEqual({
       label: 'Cycle',
       value: 'cycled',
-      note: 'free NH₃ and NO₂ at trace, both stages keeping up',
+      note: 'free NH₃ and NO₂ held below harm, both stages keeping up',
     });
   });
 
-  it('blames the colonies, not the toxins, when both toxins are at trace', () => {
+  it('blames the colonies, not the toxins, when both toxins are below harm', () => {
     const starved = colonised(createSimulation({ tankCapacity: 40 }), 1e-15);
     const readout = bacteriaReadout(starved, DEFAULT_CONFIG, readHourAhead(starved, DEFAULT_CONFIG));
 
     expect(readout.cycled).toBe(false);
-    expect(readout.atTrace).toBe(true);
+    expect(readout.underEdge).toBe(true);
     expect(value(read('biofilter', starved), 'Cycle')).toEqual({
       label: 'Cycle',
       value: 'uncycled',

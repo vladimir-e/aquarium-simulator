@@ -63,6 +63,7 @@ export {
   bacteriaSummary,
   colonyCount,
   cycleWord,
+  floraStarving,
   projectNitritePeak,
   type BacteriaReadout,
   type Colony,

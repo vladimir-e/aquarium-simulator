@@ -481,9 +481,9 @@ function refuseNonFinite(value: unknown, path: string): void {
 
 /**
  * Creates a new tank: fitted out, filled from the tap and empty. Whatever lives
- * in it arrives by action. `rngSeed` opens the tank's draw stream — name one and the tank runs the
- * same life every time, organisms, ids and all; leave it out and it takes a
- * time-derived one.
+ * in it arrives by action. `rngSeed` opens the tank's draw stream — name one
+ * and the tank runs the same life every time, organisms, ids and all; leave it
+ * out and it takes a time-derived one.
  *
  * Throws on a number the tank could not survive: anything non-finite anywhere
  * in the config, a capacity that isn't positive, or a fixture rated past

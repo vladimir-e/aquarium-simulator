@@ -37,7 +37,7 @@ const testTank = (id: string, recipe: Omit<Recipe, 'id' | 'name' | 'blurb' | 'rn
   ...recipe,
 });
 
-const bettaKeeper: Schedule = [...kept, dose(1), ...trim];
+const bettaKeeper = over(43, undefined, [...kept, dose(1), ...trim]);
 
 export const BETTA_NANO = testTank('betta-nano', {
   tank: {
@@ -54,13 +54,13 @@ export const BETTA_NANO = testTank('betta-nano', {
     ...plant(1, 'java_fern', 2),
     ...cycled(42),
     ...fish(43, 'betta', 1, { sex: 'male' }),
-    ...over(43, undefined, bettaKeeper),
+    ...bettaKeeper,
   ],
   age: 90,
   keeper: { schedule: bettaKeeper },
 });
 
-const swordKeeper: Schedule = [...kept, dose(2), ...trim, rootTabs(4)];
+const swordRoutine = over(43, undefined, [...kept, dose(2), ...trim]);
 
 export const SWORD_GRAVEL = testTank('sword-gravel', {
   tank: {
@@ -77,11 +77,13 @@ export const SWORD_GRAVEL = testTank('sword-gravel', {
     ...cycled(42),
     ...fish(43, 'neon_tetra', 8),
     colony(50, 'nerite', 4),
-    ...over(43, undefined, [...kept, dose(2), ...trim]),
+    ...swordRoutine,
   ],
   age: 60,
-  keeper: { schedule: swordKeeper },
+  keeper: { schedule: [...swordRoutine, { ...rootTabs(4), from: 61 }] },
 });
+
+const lowFlowKeeper = over(43, undefined, kept);
 
 export const LOW_FLOW = testTank('low-flow', {
   tank: {
@@ -98,13 +100,13 @@ export const LOW_FLOW = testTank('low-flow', {
     ...fish(43, 'corydoras', 5),
     ...fish(50, 'guppy', 10, { sex: 'male' }),
     ...fish(64, 'neon_tetra', 10),
-    ...over(43, undefined, kept),
+    ...lowFlowKeeper,
   ],
   age: 90,
-  keeper: { schedule: kept },
+  keeper: { schedule: lowFlowKeeper },
 });
 
-const coldKeeper: Schedule = [...kept, dose(2), ...trim];
+const coldKeeper = over(64, undefined, [...kept, dose(2), ...trim]);
 
 export const COLD = testTank('cold', {
   tank: {
@@ -123,13 +125,13 @@ export const COLD = testTank('cold', {
     ...plant(1, 'anubias', 2),
     ...cycled(63),
     ...fish(64, 'guppy', 8, { sex: 'male' }),
-    ...over(64, undefined, coldKeeper),
+    ...coldKeeper,
   ],
   age: 90,
   keeper: { schedule: coldKeeper },
 });
 
-const hotKeeper: Schedule = [...kept, dose(4), ...trim, rootTabs(4)];
+const hotKeeper = over(43, undefined, [...kept, dose(4), ...trim, rootTabs(4)]);
 
 export const HOT = testTank('hot', {
   tank: {
@@ -152,13 +154,16 @@ export const HOT = testTank('hot', {
     ...fish(56, 'neon_tetra', 8),
     ...fish(56, 'corydoras', 4),
     ...fish(56, 'guppy', 6, { sex: 'male' }),
-    ...over(43, undefined, hotKeeper),
+    ...hotKeeper,
   ],
   age: 56,
   keeper: { schedule: hotKeeper },
 });
 
-const neglect: Schedule = [{ every: 28, action: change(0.1) }, scrub, topOff, ration(), ...trim];
+const neglect: Schedule = [
+  ...over(91, undefined, [{ every: 28, action: change(0.1) }]),
+  ...over(43, undefined, [scrub, topOff, ration(), ...trim]),
+];
 
 export const OLD_TANK = testTank('old-tank', {
   tank: {
@@ -184,7 +189,7 @@ export const OLD_TANK = testTank('old-tank', {
   keeper: { schedule: neglect },
 });
 
-const pairKeeper: Schedule = [...kept, dose(2), ...trim];
+const pairKeeper = over(43, undefined, [...kept, dose(2), ...trim]);
 
 const breedingPair = (id: string, species: FishSpecies): Recipe =>
   testTank(id, {
@@ -211,7 +216,7 @@ const breedingPair = (id: string, species: FishSpecies): Recipe =>
 export const GUPPY_PAIR = breedingPair('guppy-pair', 'guppy');
 export const NEON_PAIR = breedingPair('neon-pair', 'neon_tetra');
 
-const smallFishKeeper: Schedule = [weekly(change(0.4)), scrub, topOff, ration(), dose(2), ...trim];
+const smallFishKeeper = over(43, undefined, [weekly(change(0.4)), scrub, topOff, ration(), dose(2), ...trim]);
 
 export const SNAIL_BOOM = testTank('snail-boom', {
   tank: {
@@ -232,7 +237,7 @@ export const SNAIL_BOOM = testTank('snail-boom', {
     ...fish(43, 'neon_tetra', 8, { sex: 'female' }),
     ...fish(50, 'guppy', 4, { sex: 'male' }),
     ...fish(57, 'corydoras', 4, { sex: 'female' }),
-    ...over(43, undefined, smallFishKeeper),
+    ...smallFishKeeper,
     colony(70, 'pest_snail', 10),
   ],
   age: 70,

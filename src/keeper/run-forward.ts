@@ -57,7 +57,7 @@ export function runForward(start: SimulationState, options: RunOptions): Run {
   let state = start;
   while (state.tick < end) {
     for (const device of outages) {
-      if (!state.equipment[device].enabled && !isOut(keeper, device, state.tick, hour)) state = switchOn(state, device);
+      if (!state.equipment[device].enabled && !isOut(keeper, device, state.tick, hour)) state = switchOn(state, device, config);
     }
     for (const entry of keeper.schedule) {
       if (!isDue(entry, state.tick, hour)) continue;

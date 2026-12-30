@@ -3,6 +3,7 @@ import {
   isOvergrown,
   isPlantableSize,
   resetHardscape,
+  settlePassiveResources,
   totalFishMass,
   type ActionResult,
   type SimulationState,
@@ -16,19 +17,19 @@ export interface ChoreResult extends ActionResult {
   refused: boolean;
 }
 
-const switched = (state: SimulationState, device: Device, enabled: boolean): SimulationState => ({
-  ...state,
-  equipment: { ...state.equipment, [device]: { ...state.equipment[device], enabled } },
-});
-
-function switchOff(state: SimulationState, { device, hours }: SwitchOff): ActionResult {
-  if (!isOutage(hours)) return { state, message: `The ${device} goes off for whole hours, 1 or more` };
-  if (!state.equipment[device].enabled) return { state, message: `The ${device} is not running` };
-  return { state: switched(state, device, false), message: `Switched the ${device} off` };
+function switched(state: SimulationState, device: Device, enabled: boolean, { optics }: TunableConfig): SimulationState {
+  const equipment = { ...state.equipment, [device]: { ...state.equipment[device], enabled } };
+  return settlePassiveResources({ ...state, equipment }, optics);
 }
 
-export function switchOn(state: SimulationState, device: Device): SimulationState {
-  return switched(state, device, true);
+function switchOff(state: SimulationState, { device, hours }: SwitchOff, config: TunableConfig): ActionResult {
+  if (!isOutage(hours)) return { state, message: `The ${device} goes off for whole hours, 1 or more` };
+  if (!state.equipment[device].enabled) return { state, message: `The ${device} is not running` };
+  return { state: switched(state, device, false, config), message: `Switched the ${device} off` };
+}
+
+export function switchOn(state: SimulationState, device: Device, config: TunableConfig): SimulationState {
+  return switched(state, device, true, config);
 }
 
 function feedShare(state: SimulationState, shareOfStock: number, config: TunableConfig): ActionResult {
@@ -70,7 +71,7 @@ function thinPlanting(state: SimulationState, config: TunableConfig): ActionResu
 }
 
 function perform(state: SimulationState, chore: Chore, config: TunableConfig): ActionResult {
-  if (chore.type === 'switchOff') return switchOff(state, chore);
+  if (chore.type === 'switchOff') return switchOff(state, chore, config);
   if (chore.type === 'rescape') return rescape(state, config);
   if (chore.type === 'thinPlanting') return thinPlanting(state, config);
   if ('shareOfStock' in chore) return feedShare(state, chore.shareOfStock, config);

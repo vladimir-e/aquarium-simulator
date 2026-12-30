@@ -1,4 +1,3 @@
-import type { Schedule } from '../keeper/index.js';
 import { heated, injected, lit, scape } from './kit.js';
 import type { Recipe } from './recipe.js';
 import {
@@ -50,7 +49,7 @@ export const BARE: Preset = {
   rngSeed: RNG_SEED,
 };
 
-const starterRoutine: Schedule = [{ every: 2, action: change(0.3) }, scrub, topOff, ration(0.02)];
+const starterRoutine = over(1, undefined, [{ every: 2, action: change(0.3) }, scrub, topOff, ration(0.02)]);
 
 export const STARTER_KIT: Preset = {
   id: 'starter-kit',
@@ -67,13 +66,13 @@ export const STARTER_KIT: Preset = {
     substrate: { type: 'gravel' },
     lid: { type: 'full' },
   },
-  life: [...fish(2, 'guppy', 6, { sex: 'male', size: 50 }), ...over(1, undefined, starterRoutine)],
+  life: [...fish(2, 'guppy', 6, { sex: 'male', size: 50 }), ...starterRoutine],
   age: 35,
   keeper: { schedule: starterRoutine },
   rngSeed: RNG_SEED,
 };
 
-const scapeRoutine: Schedule = [{ every: 2, action: change(0.5, 0) }, scrub, ...trim];
+const scapeRoutine = over(1, undefined, [{ every: 2, action: change(0.5, 0) }, scrub, ...trim]);
 
 export const AQUASCAPE_START: Preset = {
   id: 'aquascape-start',
@@ -94,14 +93,14 @@ export const AQUASCAPE_START: Preset = {
     ...plant(1, 'monte_carlo', 6, 30),
     ...plant(1, 'dwarf_hairgrass', 4, 30),
     ...plant(1, 'java_fern', 2, 40),
-    ...over(1, undefined, scapeRoutine),
+    ...scapeRoutine,
   ],
   age: 21,
   keeper: { schedule: scapeRoutine },
   rngSeed: RNG_SEED,
 };
 
-const communityRoutine: Schedule = [weekly(change(0.3)), scrub, ...trim, topOff, ration(), dose(8), rootTabs(4)];
+const communityRoutine = over(43, undefined, [weekly(change(0.3)), scrub, ...trim, topOff, ration(), dose(8), rootTabs(4)]);
 
 export const COMMUNITY: Preset = {
   id: 'community',
@@ -127,14 +126,14 @@ export const COMMUNITY: Preset = {
     ...fish(57, 'neon_tetra', 20),
     ...fish(71, 'guppy', 6, { sex: 'male', size: 60 }),
     ...fish(92, 'angelfish', 4),
-    ...over(43, undefined, communityRoutine),
+    ...communityRoutine,
   ],
   age: 210,
   keeper: { schedule: communityRoutine },
   rngSeed: RNG_SEED,
 };
 
-const lowTechRoutine: Schedule = [weekly(change(0.25)), scrub, ...trim, topOff, ration(), dose(4)];
+const lowTechRoutine = over(43, undefined, [weekly(change(0.25)), scrub, ...trim, topOff, ration(), dose(4)]);
 
 export const LOW_TECH_PLANTED: Preset = {
   id: 'low-tech-planted',
@@ -156,21 +155,21 @@ export const LOW_TECH_PLANTED: Preset = {
     ...fishlessCycle(42),
     ...fish(43, 'neon_tetra', 10),
     ...fish(64, 'corydoras', 4),
-    ...over(43, undefined, lowTechRoutine),
+    ...lowTechRoutine,
   ],
   age: 180,
   keeper: { schedule: lowTechRoutine },
   rngSeed: RNG_SEED,
 };
 
-const shrimpRoutine: Schedule = [
+const shrimpRoutine = over(50, undefined, [
   weekly(change(0.2)),
   scrub,
   ...trim,
   topOff,
   daily({ type: 'feed', amount: 0.03 }),
   dose(1),
-];
+]);
 
 export const NANO_SHRIMP: Preset = {
   id: 'nano-shrimp',
@@ -192,14 +191,14 @@ export const NANO_SHRIMP: Preset = {
     ...over(1, 49, [topOff, scrub, dose(0.5)]),
     ...fishlessCycle(49),
     colony(50, 'cherry_shrimp', 20),
-    ...over(50, undefined, shrimpRoutine),
+    ...shrimpRoutine,
   ],
   age: 150,
   keeper: { schedule: shrimpRoutine },
   rngSeed: RNG_SEED,
 };
 
-const highTechRoutine: Schedule = [weekly(change(0.5)), scrub, ...trim, ration()];
+const highTechRoutine = over(42, undefined, [weekly(change(0.5)), scrub, ...trim, ration()]);
 
 export const HIGH_TECH: Preset = {
   id: 'high-tech',
@@ -224,14 +223,14 @@ export const HIGH_TECH: Preset = {
     ...over(1, 41, [{ every: 3, action: change(0.5, 0) }, scrub, ...trim]),
     ...fish(42, 'neon_tetra', 15),
     ...fish(56, 'corydoras', 6),
-    ...over(42, undefined, highTechRoutine),
+    ...highTechRoutine,
   ],
   age: 180,
   keeper: { schedule: highTechRoutine },
   rngSeed: RNG_SEED,
 };
 
-const crowdRoutine: Schedule = [{ every: 3, action: change(0.4) }, scrub, topOff, ration()];
+const crowdRoutine = over(43, undefined, [{ every: 3, action: change(0.4) }, scrub, topOff, ration()]);
 
 export const OVERCROWDED: Preset = {
   id: 'overcrowded',
@@ -252,19 +251,19 @@ export const OVERCROWDED: Preset = {
     ...fish(50, 'guppy', 12, { sex: 'male', size: 60 }),
     ...fish(64, 'neon_tetra', 25),
     ...fish(85, 'angelfish', 6),
-    ...over(43, undefined, crowdRoutine),
+    ...crowdRoutine,
   ],
   age: 180,
   keeper: { schedule: crowdRoutine },
   rngSeed: RNG_SEED,
 };
 
-const spotlessRoutine: Schedule = [
+const spotlessRoutine = over(1, undefined, [
   daily(change(0.5, 0.5)),
   weekly({ type: 'filterClean', water: 'tap' }),
   scrub,
   ration(),
-];
+]);
 
 export const DAILY_CHANGES: Preset = {
   id: 'daily-changes',
@@ -284,7 +283,7 @@ export const DAILY_CHANGES: Preset = {
     ...plant(1, 'anubias', 2),
     ...fish(2, 'neon_tetra', 10),
     ...fish(16, 'corydoras', 4),
-    ...over(1, undefined, spotlessRoutine),
+    ...spotlessRoutine,
   ],
   age: 180,
   keeper: { schedule: spotlessRoutine },

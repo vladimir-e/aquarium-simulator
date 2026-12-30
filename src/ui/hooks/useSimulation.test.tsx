@@ -295,7 +295,23 @@ describe('useSimulation', () => {
   });
 
   describe('presets', () => {
-    it('opens another preset whole, on a new run, and leaves nothing of the last tank', async () => {
+    it('says so in the log when a preset cannot be fetched, and keeps the tank it has', async () => {
+    vi.doMock('../../presets/index.js', () => {
+      throw new Error('no such chunk');
+    });
+    const { result } = renderHook(() => useTank('bare'), { wrapper });
+    const before = result.current.state;
+
+    await act(() => result.current.loadPreset('overcrowded'));
+    vi.doUnmock('../../presets/index.js');
+
+    const { logs, ...tank } = result.current.state;
+    expect({ ...tank, logs: before.logs }).toEqual(before);
+    expect(result.current.currentPreset).toBe('bare');
+    expect(logs[logs.length - 1]).toMatchObject({ severity: 'warning', message: expect.stringContaining('Could not open Overcrowded') });
+  });
+
+  it('opens another preset whole, on a new run, and leaves nothing of the last tank', async () => {
       seedSessionWithClutch('low-tech-planted');
       const { result } = renderHook(() => useTank(), { wrapper });
       expect(result.current.untouched).toBe(false);
@@ -671,6 +687,19 @@ describe('useSimulation', () => {
       expect(result.current.aggregates.waterChangedL).toBeGreaterThan(0);
     });
 
+    it('leaves a resized tank to itself: it is new and empty, and the old one’s keeper stays behind', () => {
+      const { result } = renderHook(() => useTank('community'), { wrapper });
+      act(() => result.current.changeTankCapacity(19));
+      expect(result.current.currentPreset).toBe('bare');
+      expect(result.current.untouched).toBe(false);
+
+      const start = result.current.state;
+      act(() => result.current.forward(7));
+      runOut();
+      const alone = runForward(start, { keeper: { schedule: [] }, config: DEFAULT_CONFIG, days: 7 });
+      expect(result.current.state).toEqual(alone.state);
+    });
+
     it('stops on the day it has reached when paused', () => {
       const { result } = renderHook(() => useTank('bare'), { wrapper });
       act(() => result.current.forward(30));
@@ -720,7 +749,7 @@ describe('useSimulation', () => {
       expect(aggregates.ticks).toBe(24);
     });
 
-    it('accumulates water changed at dispatch', () => {
+    it('counts the water changed off the log', () => {
       const { result } = renderHook(() => useTank('bare'), { wrapper });
 
       act(() => {

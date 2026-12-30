@@ -21,7 +21,7 @@ export interface Recipe {
   life: Schedule;
   /** Days the life runs before the tank is handed over. */
   age: number;
-  /** What keeping this tank means to whoever opens it. */
+  /** What keeping this tank means to whoever opens it, its days the tank's own like the life's. */
   keeper: Keeper;
   rngSeed: number;
 }

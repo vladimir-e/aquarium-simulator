@@ -11,7 +11,7 @@ import {
   type Action,
   type SimulationState,
 } from '../simulation/index.js';
-import { doChore, type Chore } from './index.js';
+import { doChore, type Chore, type Device } from './index.js';
 
 const act = (state: SimulationState, chore: Chore): SimulationState => doChore(state, chore, DEFAULT_CONFIG).state;
 
@@ -87,6 +87,24 @@ describe('a thinning', () => {
     const crowded = planted(40);
     const { id } = crowded.plants[0]!;
     expect(act(crowded, { type: 'trimPlants', targetSize: 30, plantId: id }).plants).toHaveLength(crowded.plants.length);
+  });
+});
+
+describe('a switch-off', () => {
+  it('leaves the readings of the device already those of one that is off', () => {
+    const lit = {
+      ...createSimulation({
+        tankCapacity: 75,
+        filter: { enabled: true, type: 'canister' },
+        light: { enabled: true, par: 60, schedule: { startHour: 0, duration: 24 } },
+      }),
+      tick: 36,
+    };
+    const readings: [Device, 'flow' | 'light'][] = [['filter', 'flow'], ['light', 'light']];
+    for (const [device, reading] of readings) {
+      expect(lit.resources[reading]).toBeGreaterThan(0);
+      expect(act(lit, { type: 'switchOff', device }).resources[reading]).toBe(0);
+    }
   });
 });
 

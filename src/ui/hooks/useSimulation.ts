@@ -413,9 +413,20 @@ export function useSimulation(opening: Opening): UseSimulationReturn {
   const loadPreset = useCallback(
     async (presetId: PresetId) => {
       stopClock();
-      const { optics } = configRef.current;
-      const tank = produceSettled(await openTank(presetId), optics, (draft) => {
-        draft.logs.push(createLog(draft.tick, 'user', 'info', `Opened preset: ${presetOf(presetId).name}`));
+      const { name } = presetOf(presetId);
+      const grown = await openTank(presetId).catch(() => null);
+      if (grown === null) {
+        setState((current) => ({
+          ...current,
+          logs: [
+            ...current.logs,
+            createLog(current.tick, 'simulation', 'warning', `Could not open ${name}. Reload the page and try again.`),
+          ],
+        }));
+        return;
+      }
+      const tank = produceSettled(grown, configRef.current.optics, (draft) => {
+        draft.logs.push(createLog(draft.tick, 'user', 'info', `Opened preset: ${name}`));
       });
 
       stopClock();
@@ -818,6 +829,7 @@ export function useSimulation(opening: Opening): UseSimulationReturn {
       stopClock();
       resetRun();
       replaceTank();
+      setCurrentPreset('bare');
 
       setState((current) =>
         settlePassiveResources(

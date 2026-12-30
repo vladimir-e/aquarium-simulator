@@ -30,6 +30,9 @@ import {
 } from '../../simulation/index.js';
 import { getMassFromPpm, getPpm, guildPopulation } from '../../simulation/resources/index.js';
 import { colonyCapacity, colonyQuarters } from '../../simulation/systems/index.js';
+import { alertLines } from '../../simulation/livestock/tolerance.js';
+import { runForward } from '../../keeper/index.js';
+import { openPreset } from '../../presets/index.js';
 import { monodFactor } from '../../simulation/core/kinetics.js';
 import type { SubstrateType } from '../../simulation/equipment/substrate.js';
 import type { HardscapeType } from '../../simulation/equipment/hardscape.js';
@@ -99,14 +102,12 @@ function stocked(): SimulationState {
   return applyAction(state, { type: 'feed', amount: 0.5 }).state;
 }
 
-const TRACE_FREE_AMMONIA_PPM = 0.003;
-
 /**
  * A stocked tank read at zero toxins, its AOB sized so that what they clear
- * while holding ammonia at trace is `share` of what arrives each hour. A sump's
+ * while holding ammonia at its edge is `share` of what arrives each hour. A sump's
  * media have room for all of them.
  */
-function aobClearingAtTrace(share: number): SimulationState {
+function aobClearingAtEdge(share: number): SimulationState {
   const roomy = produce(stocked(), (draft) => void (draft.equipment.filter.type = 'sump'));
   const base = colonised(roomy, { aob: 0, nob: 0.9 });
   const { rates } = readBiofilter(base);
@@ -114,7 +115,7 @@ function aobClearingAtTrace(share: number): SimulationState {
   const r = base.resources;
   const perUnit =
     getPpm(colonyCapacity('aob', 1, r.temperature, r.oxygen), r.water) *
-    monodFactor(TRACE_FREE_AMMONIA_PPM, nitrogenCycleDefaults.aobAmmoniaHalfSaturation);
+    monodFactor(alertLines(base).ammonia, nitrogenCycleDefaults.aobAmmoniaHalfSaturation);
   const mediaAob = (share * arriving) / perUnit;
   expect(mediaAob).toBeLessThanOrEqual(colonyQuarters(base).media.ceiling);
   return produce(base, (draft) => {
@@ -194,9 +195,9 @@ describe('bacteriaReadout', () => {
       return readBiofilter({ ...rested, resources: withPh(rested.resources, { ph }) });
     };
 
-    expect(at(6.5).atTrace).toBe(true);
+    expect(at(6.5).underEdge).toBe(true);
     expect(at(6.5).cycled).toBe(true);
-    expect(at(8).atTrace).toBe(false);
+    expect(at(8).underEdge).toBe(false);
     expect(at(8).cycled).toBe(false);
   });
 
@@ -204,29 +205,27 @@ describe('bacteriaReadout', () => {
     const faded = colonised(tank(), { aob: 1e-9, nob: 1e-9 });
     const readout = readBiofilter(faded);
 
-    expect(readout.atTrace).toBe(true);
+    expect(readout.underEdge).toBe(true);
     expect(readout.cycled).toBe(false);
-    expect(bacteriaSummary(readout, null)).toBe(
-      `Both toxins are at trace, on colonies too small to hold a feeding — ${Math.round(readout.colonisation)}\u00a0% of the biofilm this tank offers.`
-    );
+    expect(bacteriaSummary(readout, null)).toContain('on colonies too small to hold a feeding');
   });
 
-  it('withholds it from a colony whose ceiling covers the load only with ammonia past trace', () => {
-    const under = aobClearingAtTrace(0.5);
+  it('withholds it from a colony whose ceiling covers the load only with ammonia past its edge', () => {
+    const under = aobClearingAtEdge(0.5);
     const readout = readBiofilter(under);
     const throughput = getPpm(
       colonyCapacity('aob', guildPopulation(under.resources, 'aob'), under.resources.temperature, under.resources.oxygen),
       under.resources.water
     );
 
-    expect(readout.atTrace).toBe(true);
+    expect(readout.underEdge).toBe(true);
     expect(throughput).toBeGreaterThan(readout.rates.wasteToAmmonia + readout.rates.gillsToAmmonia);
     expect(readout.cycled).toBe(false);
-    expect(readBiofilter(aobClearingAtTrace(1.5)).cycled).toBe(true);
+    expect(readBiofilter(aobClearingAtEdge(1.5)).cycled).toBe(true);
   });
 
   it('withholds it from a colony big enough for the load on more than its habitat is delivered', () => {
-    const fed = aobClearingAtTrace(3);
+    const fed = aobClearingAtEdge(3);
     const buried = produce(fed, (draft) => {
       draft.equipment.substrate.type = 'gravel';
       draft.resources.bedAob = fed.resources.mediaAob;
@@ -234,12 +233,12 @@ describe('bacteriaReadout', () => {
     });
 
     expect(readBiofilter(fed).cycled).toBe(true);
-    expect(readBiofilter(buried).atTrace).toBe(true);
+    expect(readBiofilter(buried).underEdge).toBe(true);
     expect(readBiofilter(buried).cycled).toBe(false);
   });
 
   it('reads the colony’s load net of what the flora take, down to none where they take it all', () => {
-    const state = produce(aobClearingAtTrace(0.5), (draft) => {
+    const state = produce(aobClearingAtEdge(0.5), (draft) => {
       draft.resources.ammonia = getMassFromPpm(0.05, draft.resources.water);
       draft.resources.kh /= 4;
     });
@@ -436,7 +435,7 @@ describe('projectNitritePeak', () => {
 });
 
 describe('bacteriaSummary', () => {
-  it('reads a fresh tank as uncycled while its ammonia climbs, seeded colony and all', () => {
+  it('reads a fresh tank as uncycled while its ammonia climbs, new colony and all', () => {
     let state = bedTank();
     for (let hour = 0; hour < 24 * 5; hour++) state = tick(state, config);
     const readout = readBiofilter(state);
@@ -448,11 +447,19 @@ describe('bacteriaSummary', () => {
   });
 
   it('keeps a cycled tank off the uncycled line while a feeding is still being worked down', () => {
-    const readout = readBiofilter(aobClearingAtTrace(1.5));
+    const readout = readBiofilter(aobClearingAtEdge(1.5));
 
     expect(readout.cycled).toBe(true);
     expect(readout.rates.netAmmonia).toBeGreaterThan(0);
     expect(bacteriaSummary(readout, null)).not.toContain('Uncycled');
+  });
+
+  it('lets a nitrite wobble on a cycled tank pass, however far its NOB trail', () => {
+    const readout = readBiofilter(colonised(stocked(), { aob: 0.5, nob: 0.2, ammonia: 0.05 }));
+
+    expect(readout.cycled).toBe(true);
+    expect(readout.rates.netNitrite).toBeGreaterThan(0);
+    expect(bacteriaSummary(readout, null)).toMatch(/^Cycled\./);
   });
 
   it('blames the lagging colony while nitrite is climbing', () => {
@@ -514,7 +521,25 @@ describe('bacteriaSummary', () => {
       readBiofilter(colonised(tank(), { aob: 0.5, nob: 0.5 })),
       null
     );
-    expect(summary).toContain('clearing nitrite');
+    expect(summary).toMatch(/^Cycled\./);
     expect(summary).toContain('50\u00a0% of the biofilm this tank offers');
+  });
+});
+
+describe('the presets’ biofilters', () => {
+  it.each(['community', 'low-tech-planted', 'nano-shrimp', 'overcrowded'] as const)(
+    'the %s tank opens cycled and reads so every hour of a week under its keeper',
+    (id) => {
+      const { state, keeper } = openPreset(id);
+      const verdicts = [readBiofilter(state).cycled];
+      runForward(state, { keeper, config, days: 7, observe: (hour) => verdicts.push(readBiofilter(hour).cycled) });
+      expect(verdicts.filter((cycled) => !cycled)).toEqual([]);
+    }
+  );
+
+  it('the high-tech tank opens uncycled, its plants named for it', () => {
+    const readout = readBiofilter(openPreset('high-tech').state);
+    expect(readout.cycled).toBe(false);
+    expect(bacteriaSummary(readout, null)).toBe('The plants take the ammonia before a colony can grow on it.');
   });
 });

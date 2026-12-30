@@ -25,7 +25,7 @@ Setups: `nano`, `low-tech`, `high-tech`, `community`, `sword-gravel`, `low-flow`
 
 Tweaks apply to every setup in the run, and what one touches decides the tank it opens:
 
-- **The keeper** — chores, and what befalls the tank once: the saved tank is opened as it is, and the tweak begins with the run. Days count from the opening, and so do periods: a routine chore is done on day 1 and every period after, whatever the tank's age.
+- **The keeper** — chores, and what befalls the tank once: the saved tank is opened as it is, and the tweak begins with the run. Days count from the opening, and so do a tweak's periods: its chore is done on day 1 and every period after, whatever the tank's age. The routine the tank came with goes on, on the days it already falls on.
 - **How the tank came to be** — its size, kit, tap, room, planting, stock, or a tunable: no saved tank is that one, so it is grown again under the tweak, which takes seconds. A tank with `--light=1.5` has lived under that light since its first day.
 - **`--uncycled`** opens the tank at age 0 instead, everything its life ever puts in it there at once.
 

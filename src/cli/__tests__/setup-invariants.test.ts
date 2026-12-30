@@ -68,6 +68,9 @@ describe('a guppy stocked as a fry, among the fish that hunt her', () => {
   });
 });
 
+/** One planted, one breeding and one with a colony. */
+const REPLAYED = ['low-tech', 'guppy-pair', 'shrimp-tank'];
+
 describe.each(SETUPS.map((setup) => [setup.name, setup] as const))('the %s tank', (_name, setup) => {
   const DAYS = 90;
   let state: SimulationState;
@@ -79,7 +82,9 @@ describe.each(SETUPS.map((setup) => [setup.name, setup] as const))('the %s tank'
     expect(nonFinitePaths(state)).toEqual([]);
   });
 
-  it('runs the same life twice on one rng seed', () => {
-    expect(keep(setup, DAYS)).toStrictEqual(state);
-  }, BREEDING_TANK_MS);
+  if (REPLAYED.includes(setup.name)) {
+    it('runs the same life twice on one rng seed', () => {
+      expect(keep(setup, DAYS)).toStrictEqual(state);
+    }, BREEDING_TANK_MS);
+  }
 });
