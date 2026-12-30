@@ -21,8 +21,8 @@ import { oxygenPace } from '../systems/reserve.js';
 import { calculateO2Saturation } from '../core/gases.js';
 import { brood, paysTowardBrood, readyToBrood } from '../systems/brood.js';
 import { shareOut, swallow, type Pace } from '../systems/digestion.js';
-import { eggMass, eggOrganics, FISH_COMPOSITION, fishMass } from '../systems/fish-body.js';
-import { predatorWeight } from '../systems/fish-health.js';
+import { eggLength, eggOrganics, FISH_COMPOSITION } from '../systems/fish-body.js';
+import { clearance, hunterOf } from '../systems/predation.js';
 import { fishHardiness, speciesHardiness } from './tolerance.js';
 import { eggHarmRate, eggPredationRate, embryoShortfallRate, thinClutch } from '../systems/clutch.js';
 import { waterToxins } from '../systems/toxicokinetics.js';
@@ -70,7 +70,7 @@ function tendClutches(draft: SimulationState, config: LivestockConfig, paces: re
   const { oxygen, temperature, water } = resources;
   const omega = oxygenPace(oxygen, calculateO2Saturation(temperature), config.oxygenHalfSaturation);
   const mothers = new Map(draft.fish.map((fish) => [fish.id, fish]));
-  const masses = draft.fish.map(fishMass);
+  const hunters = draft.fish.map((fish, i) => hunterOf(fish, paces[i], config));
   const shares = draft.fish.map(() => 0);
   const levels = waterToxins(resources);
   let waste = 0;
@@ -78,8 +78,12 @@ function tendClutches(draft: SimulationState, config: LivestockConfig, paces: re
   const developing: Clutch[] = [];
   const developed: [Clutch, ToxinVector][] = [];
   for (const clutch of draft.clutches) {
-    const egg = eggMass(clutch.species);
-    const weights = clutch.motherId === undefined ? masses.map((mass) => predatorWeight(mass, egg)) : [];
+    const egg = eggLength(clutch.species);
+    const spared = new Set(clutch.guardIds);
+    const weights =
+      clutch.motherId === undefined
+        ? hunters.map((hunter, i) => (spared.has(draft.fish[i].id) ? 0 : clearance(egg, hunter)))
+        : [];
     const mother = clutch.motherId === undefined ? undefined : mothers.get(clutch.motherId);
     const hardiness = mother ? fishHardiness(mother) : speciesHardiness(clutch.species);
     // A laid clutch loads in the fast limit of the same law, a carried brood with its mother.
@@ -135,13 +139,14 @@ function layBroods(draft: SimulationState, bred: Set<string>): number {
     const males = draft.fish.filter((f) => f.species === species && f.sex === 'male');
     const result = brood(females, males);
     if (sum(result.offspring) === 0) continue;
-    for (const male of males.filter(paysTowardBrood)) bred.add(male.id);
+    const fathers = males.filter(paysTowardBrood);
+    for (const father of fathers) bred.add(father.id);
 
     females.forEach((female, i) => {
       female.budget = result.females[i];
       if (result.offspring[i] === 0) return;
       bred.add(female.id);
-      layClutch(draft, female, result.offspring[i]);
+      layClutch(draft, female, fathers, result.offspring[i]);
     });
     males.forEach((male, i) => {
       male.budget = result.males[i];
@@ -151,11 +156,14 @@ function layBroods(draft: SimulationState, bred: Set<string>): number {
   return milt;
 }
 
-function layClutch(draft: SimulationState, mother: Fish, eggs: number): void {
+function layClutch(draft: SimulationState, mother: Fish, fathers: readonly Fish[], eggs: number): void {
   const { species } = mother;
   const { name, breeding } = FISH_SPECIES_DATA[species];
   const laid: Clutch = { id: drawId(draft.rng, 'clutch'), species, eggs, development: 0 };
-  const clutch: Clutch = breeding.mode === 'livebearer' ? { ...laid, motherId: mother.id } : laid;
+  const guards = breeding.guards ?? [];
+  const guardIds = [mother, ...fathers].filter(({ sex }) => guards.includes(sex)).map(({ id }) => id);
+  const clutch: Clutch =
+    breeding.mode === 'livebearer' ? { ...laid, motherId: mother.id } : guardIds.length > 0 ? { ...laid, guardIds } : laid;
   draft.clutches.push(clutch);
   draft.logs.push(
     createLog(

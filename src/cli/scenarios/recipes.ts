@@ -192,7 +192,7 @@ export const OLD_TANK = testTank('old-tank', {
 
 const pairKeeper = over(43, undefined, [...kept, dose(2), ...trim]);
 
-const breedingPair = (id: string, species: FishSpecies): Recipe =>
+export const breedingPair = (id: string, species: FishSpecies): Recipe =>
   testTank(id, {
     tank: {
       tankCapacity: 114,

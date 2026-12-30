@@ -58,9 +58,9 @@ export interface Fish {
    */
   hardinessOffset: number;
   budget: DebState;
-  /** exp(−∫h dt): the share of its cohort its hazard so far would leave alive. */
+  /** exp(−∫h dt): the share of its cohort its ageing and its hunters so far would leave alive. */
   survival: number;
-  /** 0–1, drawn once at creation: the fish dies of old age when its survival falls below it. */
+  /** 0–1, drawn once at creation: the fish dies, of old age or eaten, when its survival falls below it. */
   survivalDraw: number;
   /** ppm of each toxin it carries, in the water's units: what its health and appetite read for each. */
   load: ToxinVector;
@@ -112,6 +112,8 @@ export interface Clutch {
   eggs: number;
   development: number;
   motherId?: string;
+  /** The parents that guard a laid clutch, who eat none of it; absent where its species leaves its eggs. */
+  guardIds?: string[];
 }
 
 /**
@@ -341,7 +343,7 @@ export function quietAlerts(): AlertState {
  * `SimulationState` or `TunableConfig`, or what a number stored in them means,
  * changes: a state saved under another is refused, not migrated.
  */
-export const STATE_VERSION = 33;
+export const STATE_VERSION = 34;
 
 export interface SimulationState {
   /** Current simulation tick (1 tick = 1 hour) */

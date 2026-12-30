@@ -301,9 +301,7 @@ describe('filter readings', () => {
         state.plants,
         water,
         state.tank.capacity,
-        DEFAULT_CONFIG.livestock,
-        0,
-        1
+        DEFAULT_CONFIG.livestock
       );
       const charged = breakdown.stressors.find((s) => s.key === 'flow')?.amount ?? 0;
       const warning = hint('filter', state);

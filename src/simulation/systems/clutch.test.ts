@@ -63,7 +63,7 @@ describe('eggHarmRate', () => {
 });
 
 describe('eggPredationRate', () => {
-  it('scales with the mass of fish per litre', () => {
+  it('scales with the water the fish clear, per litre of the tank', () => {
     const one = eggPredationRate(laid, 1, volume, config);
     expect(one).toBeGreaterThan(0);
     expect(eggPredationRate(laid, 3, volume, config)).toBeCloseTo(3 * one, 12);

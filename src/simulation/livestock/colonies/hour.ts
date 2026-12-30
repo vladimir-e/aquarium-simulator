@@ -17,7 +17,7 @@ import { growthTaper } from '../../systems/flora.js';
 import { budgetHour } from '../../systems/metabolism.js';
 import { repairAsked, structureOrganics, totalBurned } from '../../systems/reserve.js';
 import { headCount, meanAnimal } from './body.js';
-import { COLONY_SPECIES_DATA, colonyParams, youngExposure } from './species.js';
+import { COLONY_SPECIES_DATA, colonyParams, type Hunted } from './species.js';
 
 export interface ColonyBudgetHour {
   /** The colony as its budget leaves it, before it eats and before its condition moves. */
@@ -41,15 +41,14 @@ export interface ColonyBudgetHour {
 export interface Nursery {
   /** How full its habitat stands, 0–100. */
   fill: number;
-  /** The rate an hour the fish take its animals at, had they no size at all. */
-  hunting: number;
+  hunted: Hunted;
 }
 
 /** An hour of a colony's budget, its young raised into this nursery. */
 export function liveColonyHour(
   colony: Colony,
   pace: Pace,
-  { fill, hunting }: Nursery,
+  { fill, hunted }: Nursery,
   config: LivestockConfig
 ): ColonyBudgetHour {
   const { species, gut, condition } = colony;
@@ -61,7 +60,7 @@ export function liveColonyHour(
   const { budget, fluxes } = hour;
 
   const raised = COLONY_SPECIES_DATA[species].recruitment * growthTaper(fill);
-  const joined = raised * Math.exp((-hunting * youngExposure(species, config)) / pace.tau);
+  const joined = raised * Math.exp(-hunted.young / pace.tau);
   const young = hatchling(p);
   const hatched = (joined * budget.broodBuffer) / p.E0;
   const spawned = heads * (fluxes.toStructure + budget.broodBuffer);

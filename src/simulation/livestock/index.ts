@@ -15,9 +15,10 @@ import type { SimulationState } from '../state.js';
 import type { Effect } from '../core/effects.js';
 import type { TunableConfig } from '../config/index.js';
 import { fishPace, processMetabolism, type FishHour } from '../systems/metabolism.js';
-import { coverSurface, devour, predatorWeight, processHealth } from '../systems/fish-health.js';
+import { processHealth } from '../systems/fish-health.js';
+import { clearance, coverSurface, devour, hunterOf } from '../systems/predation.js';
 import { oxygenPace, repairAsked } from '../systems/reserve.js';
-import { fishMass, fishParams } from '../systems/fish-body.js';
+import { fishParams } from '../systems/fish-body.js';
 import type { VitalityResult } from '../systems/vitality.js';
 import { gutRoom, type Pace } from '../systems/digestion.js';
 import { serve } from '../systems/foraging.js';
@@ -39,6 +40,8 @@ export interface LivestockProcessingResult {
   hours: FishHour[];
   /** Each fish's vitality this tick, in `state.fish` order, the dead included */
   vitalities: VitalityResult[];
+  /** The rate an hour the larger fish take each fish at, in the same order. */
+  hunted: number[];
   /** Each colony's hour, in `state.colonies` order, the dead included */
   colonies: ColonyHour[];
   /** What the fish passed. */
@@ -90,7 +93,7 @@ export function openLivestock(
   );
   const opening = tankPaces({ ...state, fish }, config);
   const healing = fish.map((f, i) => repairAsked(f.budget, fishParams(f), f.health, opening[i].supply, livestock));
-  const colonies = openColonies(state, levels, config);
+  const colonies = openColonies(state, opening, levels, config);
 
   return (oxygen) => {
     const omega = oxygenPace(oxygen, saturation, livestock.oxygenHalfSaturation);
@@ -130,17 +133,17 @@ export function openLivestock(
         carried: state.fish.map((f) => carried.get(f.id) ?? 0),
       });
       const crowded = crowd.settle(planted, breathed, meals.slice(state.fish.length));
-      const hunterMasses = health.survivingFish.map(fishMass);
-      const catches = crowded.catches.map(({ preyMass, bodies }) => ({
+      const hunters = health.survivingFish.map((f, i) => hunterOf(f, health.survivorPaces[i], livestock));
+      const catches = crowded.catches.map(({ preyLength, bodies }) => ({
         bodies,
-        weights: hunterMasses.map((mass) => predatorWeight(mass, preyMass)),
+        weights: hunters.map((hunter) => clearance(preyLength, hunter)),
       }));
-      const { hunters, left } = devour(health.survivingFish, health.survivorPaces, [...health.kills, ...catches]);
+      const { hunters: fedHunters, left } = devour(health.survivingFish, health.survivorPaces, [...health.kills, ...catches]);
       const killsLeft = left.slice(0, health.kills.length);
       const catchesLeft = left.slice(health.kills.length);
       return {
         state: produce(crowded.state, (draft) => {
-          draft.fish = hunters;
+          draft.fish = fedHunters;
           draft.clutches = clutchesWithMothers(clutches, draft.fish);
           for (const fishName of health.deadFishNames) {
             draft.logs.push(createLog(draft.tick, 'simulation', 'warning', `${fishName} died`, 'fish-died'));
@@ -154,6 +157,7 @@ export function openLivestock(
         ],
         hours: metabolism.hours,
         vitalities: health.vitalities,
+        hunted: health.hunted,
         colonies: crowded.hours,
         feces: metabolism.feces,
         excreted: metabolism.excreted,

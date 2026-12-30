@@ -342,6 +342,7 @@ const ClutchSchema = z
     eggs: z.number().int().min(1),
     development: z.number().min(0),
     motherId: z.string().optional(),
+    guardIds: z.array(z.string()).optional(),
   })
   .strict();
 
@@ -562,8 +563,8 @@ const LivestockConfigSchema = z
     maleBufferTurnover: z.number().min(0),
     femaleBufferTurnover: z.number().min(0),
     eggSensitivity: z.number().min(0),
-    eggPredationRate: z.number().min(0),
-    predationRate: z.number().min(0),
+    eggFinding: z.number().min(0),
+    searchRate: z.number().min(0),
     preyVulnerabilityExponent: z.number().positive(),
     fryHiding: z.number().min(0),
     colonyHiding: z.number().min(0),

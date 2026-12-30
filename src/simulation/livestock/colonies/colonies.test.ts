@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { produce } from 'immer';
-import { createSimulation, type Colony, type SimulationState } from '../../state.js';
+import { createSimulation, type Colony, type Fish, type SimulationState } from '../../state.js';
 import { DEFAULT_CONFIG } from '../../config/index.js';
 import { ZERO_TOXINS } from '../../config/livestock.js';
 import { addOrganics, NO_ORGANICS, portion } from '../../core/organics.js';
@@ -18,11 +18,10 @@ import { fishRecord } from '../../tests/fish.js';
 import { colonised } from '../../tests/stocking.js';
 import { growthRate, hatchling, size, stepDeb } from '../../systems/deb.js';
 import { NO_STRESS, structureOrganics } from '../../systems/reserve.js';
-import { preyVulnerability } from '../../systems/fish-health.js';
-import { huntingRate } from './index.js';
+import { clearance, hunterOf, type Hunter } from '../../systems/predation.js';
 import { waterStressors } from '../../systems/animal-health.js';
 import { applyAction } from '../../actions/index.js';
-import { colonyHabitat, colonyMass, colonyOrganics, habitatFill, headCount, joinColonies, meanAnimal, meanMass, stockColony, wholeLoss } from './body.js';
+import { colonyHabitat, colonyMass, colonyOrganics, habitatFill, headCount, joinColonies, meanAnimal, stockColony, wholeLoss } from './body.js';
 import { FISH_SPECIES_DATA, readAnimal } from '../species.js';
 import { toxinEdges } from '../tolerance.js';
 import { gutCapacity } from '../../systems/digestion.js';
@@ -30,17 +29,18 @@ import { fishOrganics } from '../../systems/fish-body.js';
 import { liveColonyHour } from './hour.js';
 import {
   ageingRate,
+  animalLength,
   COLONY_SPECIES,
   COLONY_SPECIES_DATA,
   colonyParams,
   colonyThermalPace,
-  youngExposure,
+  huntedColony,
   type ColonySpecies,
 } from './species.js';
 
 const { livestock } = DEFAULT_CONFIG;
 const PACE = { tau: 1, supply: 1, omega: 1, stress: NO_STRESS };
-const OPEN = { fill: 0, hunting: 0 };
+const OPEN = { fill: 0, hunted: { grown: 0, young: 0 } };
 
 function tank(colonies: Colony[], recipe: (draft: SimulationState) => void = () => {}): SimulationState {
   return produce(colonised(createSimulation({ tankCapacity: 80, substrate: { type: 'gravel' } }, 1)), (draft) => {
@@ -136,9 +136,9 @@ describe('a colony in the tank', () => {
     const start = tank([stockColony('pest_snail', 300)], (draft) => void (draft.equipment.light.enabled = false));
     const empty = produce(start, (draft) => void (draft.colonies = []));
     const total = ({ resources: r }: SimulationState): number => r.ammonia + r.nitrite + r.nitrate;
-    const later = run(start, 5 * 24);
+    const later = run(start, 15 * 24);
     expect(heads(later)).toBeLessThan(300);
-    expect(total(later)).toBeGreaterThan(total(run(empty, 5 * 24)));
+    expect(total(later)).toBeGreaterThan(total(run(empty, 15 * 24)));
 
     let state = later;
     for (let day = 0; day < 120 && state.colonies.length > 0; day++) state = run(state, 24);
@@ -295,27 +295,35 @@ describe('animals dying whole', () => {
 });
 
 describe('fish hunting a colony', () => {
-  const masses = (count: number, grams = 1): number[] => Array.from({ length: count }, () => grams);
-  const rate = (species: ColonySpecies, fish: number[], fill = 50): number =>
-    huntingRate(stockColony(species, 10), fish, 80, fill, livestock);
+  const shoal = (count: number, size = 80, species: Fish['species'] = 'angelfish'): Hunter[] =>
+    Array.from({ length: count }, () => hunterOf(fishRecord({ species, size }), PACE, livestock));
+  const taken = (species: ColonySpecies, hunters: Hunter[], open = 0.5): ReturnType<typeof huntedColony> =>
+    huntedColony(species, hunters, open, 80);
 
-  it('presses harder the more the fish outweigh it and the fuller its habitat, and not at all where none do', () => {
-    expect(rate('cherry_shrimp', masses(10))).toBeCloseTo(2 * rate('cherry_shrimp', masses(5)), 12);
-    expect(rate('cherry_shrimp', masses(5, 2))).toBeGreaterThan(rate('cherry_shrimp', masses(5)));
-    expect(rate('cherry_shrimp', masses(5), 80)).toBeGreaterThan(rate('cherry_shrimp', masses(5), 20));
-    expect(rate('cherry_shrimp', masses(5), 0)).toBe(0);
-    expect(rate('amano_shrimp', masses(5, 0.3))).toBe(0);
-    expect(rate('pest_snail', masses(5))).toBeLessThan(rate('cherry_shrimp', masses(5)));
+  it('presses harder the more of them there are, the bigger they are and the more of it is in the open', () => {
+    const { grown, young } = taken('cherry_shrimp', shoal(5));
+    expect(grown).toBeGreaterThan(0);
+    expect(taken('cherry_shrimp', shoal(10)).young).toBeCloseTo(2 * young, 12);
+    expect(taken('cherry_shrimp', shoal(10)).grown).toBeCloseTo(2 * grown, 12);
+    expect(taken('cherry_shrimp', shoal(5, 90)).young).toBeGreaterThan(young);
+    expect(taken('cherry_shrimp', shoal(5), 1).young).toBeCloseTo(2 * young, 12);
+    expect(taken('cherry_shrimp', shoal(5), 0).young).toBe(0);
+    expect(taken('cherry_shrimp', []).young).toBe(0);
   });
 
-  it('is shielded by hardiness as a fish is, and less in the open the more its habitat hides', () => {
-    const bare = { ...livestock, colonyHiding: 0 };
-    const colony = stockColony('cherry_shrimp', 10);
-    const { hardiness } = COLONY_SPECIES_DATA.cherry_shrimp;
-    const [mass] = masses(1);
-    const expected = ((1 - hardiness) * livestock.predationRate * (mass - meanMass(colony))) / 80 / 100;
-    expect(huntingRate(colony, [mass], 80, 50, bare)).toBeCloseTo(expected, 12);
-    expect(huntingRate(colony, [mass], 80, 100, { ...livestock, colonyHiding: 1 })).toBeCloseTo(expected / 2, 12);
+  it('takes a shrimp’s young where a small fish’s mouth has no room for the grown', () => {
+    const { grown, young } = taken('cherry_shrimp', shoal(6, 80, 'neon_tetra'));
+    expect(young).toBeGreaterThan(0);
+    expect(grown).toBe(0);
+  });
+
+  it('is shielded by a shell: a snail its hunters could swallow is caught at its exposure', () => {
+    const [hunter] = shoal(1, 90);
+    const { meanSize, preyExposure } = COLONY_SPECIES_DATA.pest_snail;
+    expect(taken('pest_snail', [hunter], 1).grown).toBeCloseTo(
+      (preyExposure * clearance(animalLength('pest_snail', meanSize), hunter)) / 80,
+      12
+    );
   });
 
   it('counts every species at a size past its hatchlings’, so its young have growing to do', () => {
@@ -325,22 +333,25 @@ describe('fish hunting a colony', () => {
     }
   });
 
-  it('sums a young animal’s vulnerability over its growth, however finely it is stepped', () => {
+  it('sums what a young animal faces over its growth, however finely it is stepped', () => {
+    const [hunter] = shoal(1);
     for (const species of COLONY_SPECIES) {
       const p = colonyParams(species);
-      const to = COLONY_SPECIES_DATA[species].meanSize;
+      const { meanSize, preyExposure } = COLONY_SPECIES_DATA[species];
       const step = 0.1;
-      let summed = 0;
-      for (let at = size(hatchling(p), p); at < to; at += growthRate(p) * (100 - at) * step) {
-        summed += preyVulnerability(at, livestock) * step;
+      let faced = 0;
+      for (let at = size(hatchling(p), p); at < meanSize; at += growthRate(p) * (100 - at) * step) {
+        faced += ((preyExposure * clearance(animalLength(species, at), hunter)) / 80) * step;
       }
-      expect(summed / youngExposure(species, livestock)).toBeCloseTo(1, 3);
+      expect(taken(species, [hunter], 1).young / faced).toBeCloseTo(1, 2);
     }
   });
 
   it('takes the young first: fewer join the harder the hunt, those taken and lost and joined all the colony raised', () => {
     const colony = fed('cherry_shrimp', 50);
-    const [safe, hunted, hard] = [0, 1e-3, 1e-2].map((hunting) => liveColonyHour(colony, PACE, { fill: 50, hunting }, livestock));
+    const [safe, hunted, hard] = [0, 0.5, 3].map((young) =>
+      liveColonyHour(colony, PACE, { fill: 50, hunted: { grown: 0, young } }, livestock)
+    );
     const joined = (hour: typeof safe): number => headCount(hour.colony) - 50;
     expect(safe.taken.grams).toBe(0);
     expect(joined(hunted)).toBeLessThan(joined(safe));
@@ -375,7 +386,7 @@ describe('fish hunting a colony', () => {
         tank([stockColony('cherry_shrimp', 2000)], (draft) => {
           draft.fish = [
             { ...hunter, gut: ofFood(fullness * gutCapacity(hunter, PACE)) },
-            fishRecord({ id: 'fry', size: 15, health: 1e-6 }),
+            fishRecord({ id: 'fry', size: 15, survivalDraw: 1 }),
           ];
           draft.resources.food = NO_ORGANICS;
         }),
@@ -401,11 +412,11 @@ describe('fish hunting a colony', () => {
     const fryEaten = full.fry - full.fryLeft;
     const colonyEaten = caught - (full.colonyLeft - hungry.colonyLeft);
 
-    expect(hungry.fryLeft).toBeCloseTo(0, 12);
+    expect(hungry.fryLeft / hungry.fry).toBeLessThan(1e-6);
     expect(caught).toBeGreaterThan(0);
     expect(colonyEaten).toBeGreaterThan(0);
     expect(fryEaten / full.fry).toBeLessThan(1);
-    expect(fryEaten / full.fry).toBeCloseTo(colonyEaten / caught, 8);
+    expect(fryEaten / full.fry).toBeCloseTo(colonyEaten / caught, 6);
   });
 
   it('thins a colony against the same one without them', () => {

@@ -116,13 +116,13 @@ export interface LivestockConfig {
    * that water; an egg's harm is the share of the clutch lost an hour.
    */
   eggSensitivity: number;
-  /** Share of a clutch's eggs an hour one gram of fish per litre finds, before the clutch's exposure. */
-  eggPredationRate: number;
+  /** How many times as easily a hunter finds a laid egg as a fry its length in the open. */
+  eggFinding: number;
 
   // Predation
-  /** Damage an hour, before hardiness, that one gram per litre of predator mass does a fish at no size at all. */
-  predationRate: number;
-  /** How steeply a fish outgrows its predators: vulnerability is `(1 − size / 100)` to this power. */
+  /** Litres an hour a hunter searches at 20 °C for each cm² of its structural length squared: DEB's {F_m}. */
+  searchRate: number;
+  /** How steeply prey grows too quick to catch: vulnerability is `(1 − size / 100)` to this power. */
   preyVulnerabilityExponent: number;
   /** Newborn fry a cm² of hardscape and leaf hides; a bigger fish finds fewer places. */
   fryHiding: number;
@@ -217,15 +217,14 @@ export const livestockDefaults: LivestockConfig = {
   // Water at a fish's 96-hour LC50 costs a clutch about 5 %/h — most of a
   // neon clutch before it hatches — while the adults ride it out.
   eggSensitivity: 3,
-  // A grown neon pair in 30 gal finds an eighth of an open clutch an hour, so
-  // one egg in twenty-five hatches — three of an 80-egg spawn — and every fry
-  // already swimming finds more.
-  eggPredationRate: 15,
-  // The same pair costs a newborn neon 0.45 %/h and a grown guppy pair a
-  // newborn guppy 0.35 %/h, about half what a fed fry earns: a fed fry
-  // outlasts it, a hungry one does not, and every fry that grows joins the
-  // hunt.
-  predationRate: 100,
+  // Hand-set: an egg lies still where its parents left it. A grown neon pair
+  // in 30 gal leaves about one in twenty-five of an open clutch to hatch over
+  // its week, and every other fish in the tank leaves fewer.
+  eggFinding: 16,
+  // {F_m} is 6.5 L/d·cm², Add-my-Pet's default and the value of every entry on
+  // the roster.
+  searchRate: 6.5 / 24,
+  // Hand-set.
   preyVulnerabilityExponent: 4,
   // Both hand-set. A place for one newborn in every 100 cm² of rock and leaf: a
   // well-planted 30 gal hides tens, a bare one none.
@@ -323,9 +322,9 @@ export const livestockConfigMeta: LivestockConfigMeta[] = [
   { key: 'femaleBufferTurnover', label: 'Female Buffer Turnover', unit: '/hr at 20 °C', min: 0, max: 0.01, step: 0.0001 },
   // Clutches
   { key: 'eggSensitivity', label: 'Egg Sensitivity', unit: '× fish', min: 0, max: 10, step: 0.5 },
-  { key: 'eggPredationRate', label: 'Egg Predation Rate', unit: 'L/g/hr', min: 0, max: 50, step: 0.5 },
+  { key: 'eggFinding', label: 'Egg Finding', unit: '×', min: 0, max: 100, step: 1 },
   // Predation
-  { key: 'predationRate', label: 'Predation Rate', unit: '%/hr per g/L', min: 0, max: 500, step: 5 },
+  { key: 'searchRate', label: 'Search Rate', unit: 'L/cm²/hr at 20 °C', min: 0, max: 5, step: 0.01 },
   { key: 'preyVulnerabilityExponent', label: 'Prey Vulnerability Exponent', unit: '', min: 1, max: 10, step: 0.5 },
   { key: 'fryHiding', label: 'Fry Hiding Places', unit: '/cm² of cover', min: 0, max: 0.2, step: 0.005 },
   { key: 'colonyHiding', label: 'Colony Hiding Places', unit: 'per animal it holds', min: 0, max: 10, step: 0.1 },

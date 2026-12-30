@@ -251,7 +251,7 @@ export const OVERCROWDED: Preset = {
     ...fish(43, 'corydoras', 10),
     ...fish(50, 'guppy', 12, { sex: 'male', size: 60 }),
     ...fish(64, 'neon_tetra', 25),
-    ...fish(85, 'angelfish', 6),
+    ...fish(85, 'angelfish', 6, { size: 80 }),
     ...crowdRoutine,
   ],
   age: 180,

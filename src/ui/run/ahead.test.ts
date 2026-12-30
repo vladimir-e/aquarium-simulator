@@ -222,7 +222,7 @@ describe('readHourAhead', () => {
   });
 
   it('reads the eggs a clutch loses as waste the same hour', () => {
-    const state = hatching();
+    const state = produce(hatching(), (draft) => void (draft.resources.nitrite = 20 * draft.resources.water));
     const { bodies, delta } = bodiesOf(state);
 
     expect(delta('waste', 'dead-eggs')).toBeGreaterThan(0);

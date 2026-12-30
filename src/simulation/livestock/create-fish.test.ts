@@ -5,12 +5,15 @@ import {
   hatchFish,
   isStockableSize,
   MAX_STOCKED_SIZE,
+  SHOP_AGE_DAYS,
+  shopSize,
   raise,
   stockedBody,
   stockFish,
 } from './create-fish.js';
 import { createRng, draw } from '../core/rng.js';
-import { debParams, FISH_SPECIES_DATA, midRangeTemperature, type FishSpecies } from './species.js';
+import { HOURS_PER_DAY } from '../core/clock.js';
+import { debParams, FISH_SPECIES_DATA, lifespan, midRangeTemperature, type FishSpecies } from './species.js';
 import { hatchling, mature, size } from '../systems/deb.js';
 import { wellFed } from '../systems/reserve.js';
 import { frySize } from '../systems/fish-body.js';
@@ -56,9 +59,15 @@ describe('a fish raised in the shop', () => {
     expect(stockedBody('neon_tetra', 55)).toEqual({ budget: raised.budget, survival: raised.survival, age: raised.hours });
   });
 
-  it('is grown past puberty at the stocking size for a fast grower, short of it for a slow one', () => {
-    expect(mature(stockedBody('guppy', 80).budget, debParams('guppy'))).toBe(true);
-    expect(mature(stockedBody('angelfish', 80).budget, debParams('angelfish'))).toBe(false);
+  it.each(SPECIES)('is sold as a %s at the shop’s age, not at one size, with most of its life ahead of it', (species) => {
+    const { age } = stockedBody(species, shopSize(species));
+    expect(Math.abs(age / HOURS_PER_DAY - SHOP_AGE_DAYS)).toBeLessThan(10);
+    expect(age).toBeLessThan(lifespan(species) / 3);
+  });
+
+  it('is grown past puberty when the shop sells a fast grower, short of it for a slow one', () => {
+    expect(mature(stockedBody('guppy', shopSize('guppy')).budget, debParams('guppy'))).toBe(true);
+    expect(mature(stockedBody('angelfish', shopSize('angelfish')).budget, debParams('angelfish'))).toBe(false);
   });
 
   it('draws its survival threshold under the survival it arrives with, so the shop’s dead are never sold', () => {

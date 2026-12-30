@@ -1,15 +1,15 @@
 import type { Fish, SimulationState } from '../state.js';
-import { STOCKED_FISH_SIZE, stockedBody } from '../livestock/create-fish.js';
+import { stockedBody } from '../livestock/create-fish.js';
 import { debParams } from '../livestock/species.js';
 import { ZERO_TOXINS, type ToxinVector } from '../config/livestock.js';
 import { waterToxins } from '../systems/toxicokinetics.js';
 import { NO_ORGANICS } from '../core/organics.js';
 
 /**
- * A fish record as a test names it: a neon male from the shop at the stocking size, fasting at full health and never
+ * A fish record as a test names it: a neon male from the shop at 80 % of grown length, fasting at full health and never
  * dying of old age, unloaded, unless it says otherwise; `size` raises it to that % of grown length.
  */
-export function fishRecord({ size = STOCKED_FISH_SIZE, ...fields }: Partial<Fish> & { size?: number } = {}): Fish {
+export function fishRecord({ size = 80, ...fields }: Partial<Fish> & { size?: number } = {}): Fish {
   const species = fields.species ?? 'neon_tetra';
   return {
     id: 'fish_1',

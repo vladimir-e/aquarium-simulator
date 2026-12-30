@@ -260,14 +260,14 @@ describe('nitrogen mass', () => {
   it('is conserved through a clutch the fish eat in the hour it hatches, the hatchlings’ yolks out of their eggs', () => {
     const start = produce(cycledTank(), (draft) => {
       draft.fish = [tetra('a'), tetra('b'), tetra('c')];
-      draft.clutches = [{ id: 'c', species: 'corydoras', eggs: 30, development: 0.9999 }];
+      draft.clutches = [{ id: 'c', species: 'corydoras', eggs: 300, development: 0.9999 }];
     });
     const end = run(start, 1);
     const hatchlings = end.fish.filter((f) => !start.fish.some((s) => s.id === f.id));
 
     expect(end.clutches).toHaveLength(0);
     expect(hatchlings.length).toBeGreaterThan(0);
-    expect(hatchlings.length).toBeLessThan(30);
+    expect(hatchlings.length).toBeLessThan(300);
     expect(nitrogenInPools(end) / nitrogenInPools(start)).toBeCloseTo(1, 10);
   });
 

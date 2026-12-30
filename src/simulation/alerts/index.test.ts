@@ -216,9 +216,7 @@ describe('waterLevelAlert', () => {
           [],
           state.resources.water,
           CAPACITY,
-          at.livestock,
-          0,
-          1
+          at.livestock
         ).breakdown;
         const harmed = stressors.find((s) => s.key === 'waterLevel')!.amount > 0;
 

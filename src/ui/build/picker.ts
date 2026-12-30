@@ -14,7 +14,7 @@ import {
   grownMass,
   MAX_STOCKED_SIZE,
   PLANT_SPECIES_DATA,
-  STOCKED_FISH_SIZE,
+  shopSize,
   stockedMass,
   livestockMass,
   type FishSpeciesData,
@@ -36,7 +36,8 @@ export type PickerKind = 'fish' | 'plant';
 
 export interface FishOrder {
   count: number;
-  size: number;
+  /** % of grown length; null for each species' own shop size. */
+  size: number | null;
 }
 
 export interface PickerOption {
@@ -57,9 +58,9 @@ export interface PickerOption {
 
 export const FISH_SPECIES: FishSpecies[] = Object.keys(FISH_SPECIES_DATA) as FishSpecies[];
 
-/** The keeper's size for a species, held from its hatchling's, rounded up to a whole percent, to what a shop sells. */
-export function stockingSize(species: FishSpecies, size: number): number {
-  return Math.min(MAX_STOCKED_SIZE, Math.max(Math.ceil(frySize(species)), size));
+/** The keeper's size for a species, the shop's own where none is named, held from its hatchling's, rounded up to a whole percent, to the most a shop sells. */
+export function stockingSize(species: FishSpecies, size: number | null): number {
+  return Math.min(MAX_STOCKED_SIZE, Math.max(Math.ceil(frySize(species)), size ?? shopSize(species)));
 }
 
 export const PLANT_SPECIES: PlantSpecies[] = Object.keys(PLANT_SPECIES_DATA) as PlantSpecies[];
@@ -179,7 +180,7 @@ export function pickerOptions(
   state: SimulationState,
   units: UnitSystem,
   bed: BedReading,
-  order: FishOrder = { count: 1, size: STOCKED_FISH_SIZE }
+  order: FishOrder = { count: 1, size: null }
 ): PickerOption[] {
   return kind === 'fish'
     ? FISH_SPECIES.map((species) => fishOption(state, species, order, units))

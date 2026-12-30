@@ -9,7 +9,7 @@ import { FISH_SEXES, FISH_SPECIES_DATA } from '../livestock/species.js';
 import { createLog } from '../core/logging.js';
 import {
   isStockableSize,
-  STOCKED_FISH_SIZE,
+  shopSize,
   stockedBody,
   stockFish,
   unstockableSizeMessage,
@@ -86,11 +86,12 @@ export interface FishCapacityResult {
 export function checkFishCapacity(
   state: Pick<SimulationState, 'fish' | 'colonies' | 'tank'>,
   species: FishSpecies,
-  size: number = STOCKED_FISH_SIZE
+  asked?: number
 ): FishCapacityResult {
   if (!FISH_SPECIES_DATA[species]) {
     return { ok: false, message: `Unknown fish species: ${species}` };
   }
+  const size = asked ?? shopSize(species);
   if (!isStockableSize(species, size)) {
     return { ok: false, message: unstockableSizeMessage(species) };
   }
@@ -111,21 +112,22 @@ export function canAddFish(state: SimulationState, species: FishSpecies, size?: 
 }
 
 /**
- * Add a fish to the tank at a size — {@link STOCKED_FISH_SIZE} when none is
+ * Add a fish to the tank at a size — its species' {@link shopSize} when none is
  * named. The individual variation — sex unless one is named, hardiness offset,
  * health jitter, survival threshold — is sampled by the same factory hatching uses for fry.
  */
 export function addFish(state: SimulationState, action: AddFishAction): ActionResult {
-  const { species, size = STOCKED_FISH_SIZE, sex } = action;
+  const { species, sex } = action;
 
   if (sex !== undefined && !FISH_SEXES.includes(sex)) {
     return { state, message: `Unknown sex: ${sex} (must be ${FISH_SEXES.join(' or ')})` };
   }
 
-  const capacity = checkFishCapacity(state, species, size);
+  const capacity = checkFishCapacity(state, species, action.size);
   if (!capacity.ok) {
     return { state, message: capacity.message };
   }
+  const size = action.size ?? shopSize(species);
   const speciesData = FISH_SPECIES_DATA[species];
 
   const newState = produce(state, (draft) => {

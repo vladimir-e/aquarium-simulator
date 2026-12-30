@@ -8,7 +8,8 @@ import { debParams, FISH_SPECIES_DATA, type FishSpecies } from '../livestock/spe
 import type { LogEntry } from '../core/logging.js';
 import { DEFAULT_CONFIG } from '../config/index.js';
 import { hatchling, organics } from '../systems/deb.js';
-import { eggMass, eggOrganics, FISH_COMPOSITION, fishMass, fishOrganics } from '../systems/fish-body.js';
+import { eggLength, eggMass, eggOrganics, FISH_COMPOSITION, fishMass, fishOrganics } from '../systems/fish-body.js';
+import { clearance, hunterOf } from '../systems/predation.js';
 import { gutCapacity } from '../systems/digestion.js';
 import { spawnsAt } from '../systems/brood.js';
 import { clutchOrganics, developmentRate, developClutch, embryoShortfallRate } from '../systems/clutch.js';
@@ -310,7 +311,7 @@ describe('processBodies', () => {
     expect(wasteOf(out)).toBeCloseTo(eaten, 12);
   });
 
-  it('feeds the eggs the fish eat to their guts by the grams they outweigh an egg, and nothing is lost on the way', () => {
+  it('feeds the eggs the fish eat to their guts by the water each clears of them, and nothing is lost on the way', () => {
     const big = mkFish({ id: 'big', species: 'angelfish', sex: 'male' });
     const small = mkFish({ id: 'small', species: 'neon_tetra', sex: 'male' });
     const clutch: Clutch = { id: 'c', species: 'neon_tetra', eggs: 40, development: 0 };
@@ -320,8 +321,34 @@ describe('processBodies', () => {
     const eaten = (clutch.eggs - out.state.clutches[0].eggs) * egg('neon_tetra');
     expect(bigAfter.gut.grams + smallAfter.gut.grams + wasteOf(out)).toBeCloseTo(eaten, 12);
     expect(bigAfter.gut.carbon + smallAfter.gut.carbon + out.waste.carbon).toBeCloseTo(eaten * FISH_COMPOSITION.carbon, 12);
-    const outweighs = (fish: Fish): number => fishMass(fish) - eggMass('neon_tetra');
-    expect(bigAfter.gut.grams / smallAfter.gut.grams).toBeCloseTo(outweighs(big) / outweighs(small), 8);
+    const paces = tankPaces(withTank([big, small]), DEFAULT_CONFIG);
+    const [clears, clearsLess] = [big, small].map((fish, i) =>
+      clearance(eggLength('neon_tetra'), hunterOf(fish, paces[i], DEFAULT_CONFIG.livestock))
+    );
+    expect(bigAfter.gut.grams / smallAfter.gut.grams).toBeCloseTo(clears / clearsLess, 8);
+  });
+
+  it('leaves a guarded clutch to the parents that guard it: they eat none, and another of their kind does', () => {
+    const angel = (id: string, sex: Fish['sex']): Fish => mkFish({ id, species: 'angelfish', sex });
+    const [she, he] = [holdingEggs(angel('she', 'female'), 310), fathering(angel('he', 'male'), 310)];
+    const guarded = breed(withTank([she, he])).state;
+    const [clutch] = guarded.clutches;
+    expect(clutch.guardIds).toEqual(['she', 'he']);
+    expect(breed(guarded).state.clutches[0].eggs).toBe(clutch.eggs);
+    const visited = { ...guarded, fish: [...guarded.fish, angel('other', 'female')] };
+    expect(breed(visited).state.clutches[0].eggs).toBeLessThan(clutch.eggs);
+  });
+
+  it('names a guard only of the sex its species has stay, and none where it leaves its eggs', () => {
+    const guardsOf = (species: FishSpecies): string[] | undefined => {
+      const bout = spawnsAt(species);
+      const she = holdingEggs(mkFish({ id: 'she', species }), bout + 1);
+      const he = fathering(mkFish({ id: 'he', species, sex: 'male' }), bout + 1);
+      return breed(withTank([she, he])).state.clutches[0].guardIds;
+    };
+    expect(guardsOf('betta')).toEqual(['he']);
+    expect(guardsOf('corydoras')).toBeUndefined();
+    expect(guardsOf('guppy')).toBeUndefined();
   });
 
   it('shares the eggs of every clutch in the hour alike, whichever clutch comes first', () => {

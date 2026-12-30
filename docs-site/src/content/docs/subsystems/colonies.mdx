@@ -27,14 +27,13 @@ snails" is grams, read for the keeper.
 | Water harm, loads, repair | <Badge text="settled" variant="success" /> | The fish's channels on the species' own bands. |
 | Shell wear | <Badge text="scaffolding" variant="caution" /> | Harm on the water's calcite saturation; its edge and severity are set by hand. |
 | Die-back | <Badge text="settled" variant="success" /> | The plants' shedding shape; the bodies rot. |
-| Food | <Badge text="scaffolding" variant="caution" /> | Four sources in one draw with the fish. How thin each species finds a food is set by hand. |
+| Food | <Badge text="scaffolding" variant="caution" /> | Four sources in one draw with the fish. How thin each species finds a food is set by hand. Mulm stands for the microbes that coat it; no other biofilm but the algae film is eaten. |
 | Roster | <Badge text="scaffolding" variant="caution" /> | Budgets are Add-my-Pet's, all but the pest snail's by proxy; bands, mean size and habitat density are set by hand. |
 | Moulting | <Badge text="scaffolding" variant="caution" /> | Soft water harms shrimp harder than it does fish, by a hand-set factor; GH is one pool, not calcium and magnesium. |
 | Shrimp's toxin edges | <Badge text="scaffolding" variant="caution" /> | Their own for ammonia, nitrite and nitrate, set by hand. Copper is not modelled. |
 | Old age | <Badge text="settled" variant="success" /> | A steady share a year off the species' lifespan: half a colony that raises no young is gone by it. |
-| Predation | <Badge text="scaffolding" variant="caution" /> | The fish's own hunting, on hardiness as theirs is. How far a shell keeps it off is set by hand. |
+| Predation | <Badge text="scaffolding" variant="caution" /> | The fish's own hunting, over every size a young animal grows through. How far a shell keeps it off is set by hand. |
 | Hiding places | <Badge text="scaffolding" variant="caution" /> | One rule for fry and colonies, each in its own places: the fewer the prey, the fewer in the open. How many it hides is set by hand. |
-| Hunted young | <Badge text="scaffolding" variant="caution" /> | Hunters are weighed over the colony's mean animal, not its young, so small fish count a little short. |
 | Dying out | <Badge text="settled" variant="success" /> | Animals die whole, by a seeded draw whose mean is the share due, so a dwindling colony loses its last one and is gone. |
 
 ## How it works
@@ -49,7 +48,7 @@ snails" is grams, read for the keeper.
 | Lifespan | 15 weeks | 3 years | 18 months | 3 years |
 | Breeds in fresh water | freely | no: its eggs never hatch | freely | no: its larvae need brackish water |
 | Habitat holds | 1 per 10 cm² | 1 per 100 cm² | 1 per 50 cm² | 1 per 330 cm² |
-| Eats | leftover food and film first, then droppings and mulm | film, almost alone | leftover food first, then film, droppings and mulm | the same, film harder |
+| Eats | leftover food and film first, then mulm, droppings last | film, almost alone | leftover food first, then film, droppings and mulm | the same, film harder |
 | Hardiness | 0.7 | 0.6 | 0.5 | 0.6 |
 | Temperature | 15–30 °C | 20–28 °C | 18–28 °C | 18–26 °C |
 | pH · GH | 6.5–9 · 4–30 dGH | 6.8–8.8 · 5–30 dGH | 6.5–8 · 6–15 dGH | 6.5–8 · 6–15 dGH |
@@ -125,19 +124,19 @@ and is topped up from the shop.
 
 ### Hunted
 
-The [fish hunt](/subsystems/livestock/#predation) a colony as they hunt fry: by
-the grams each outweighs its mean animal, a litre, and harder the smaller the
-prey.
+The [fish hunt](/subsystems/livestock/#predation) a colony as they hunt fry, each
+taking what its mouth has room for. Snails and shrimp never grow too quick to
+catch, only too big to swallow.
 
 | Who is caught | How |
 |---|---|
 | Young | Each has to outgrow the fish before it stands among the counted; the more fish, the fewer of the young raised do |
-| Grown | A share of the colony an hour, by how exposed an animal of its mean size still is: near none for an amano |
+| Grown | A share of the colony an hour, by the fish with room for an animal of its mean size: an angelfish takes grown cherry shrimp, a neon none |
 | Behind a shell | A small part of either |
 
 An animal hides where its habitat has room, as [fry](/subsystems/livestock/#predation)
 do in rock and leaves: a sparse colony is hard to find and a crowded one lies
-half in the open. A hardier animal is taken less, as a hardier fish is. Fish hold a breeding colony small
+half in the open. Fish hold a breeding colony down
 rather than wipe it out, and one with no fish over it fills its habitat. What
 the fish catch goes into their guts as food; what they have no room for is
 waste.
@@ -145,14 +144,14 @@ waste.
 ## Key tunables
 
 Colonies run on the [Livestock](/reference/tunables/#livestock) tunables.
-`shellStressSeverity`, `maxSheddingRate` and `colonyHiding` are theirs alone; `predationRate`
-and `preyVulnerabilityExponent` set their hunters as they do a fry's.
+`shellStressSeverity`, `maxSheddingRate` and `colonyHiding` are theirs alone; `searchRate`
+sets their hunters as it does a fry's.
 
 ## Seams
 
 | Neighbour | Read | Written |
 |---|---|---|
-| [Livestock](/subsystems/livestock/) | The food the fish leave in the draw they share; the fish's weights as hunters | What the fish catch, into their guts |
+| [Livestock](/subsystems/livestock/) | The food the fish leave in the draw they share; the fish as hunters | What the fish catch, into their guts |
 | [Algae](/subsystems/algae/) | The film standing | The film grazed, its stores with it |
 | [Nitrogen cycle](/subsystems/nitrogen-cycle/) | Ammonia, nitrite and nitrate, which the loads follow | Gill ammonia and minerals; droppings, lost young and bodies as `waste`; `food`, `waste` and mulm eaten |
 | [Water & gases](/subsystems/water-and-gases/) | Oxygen, CO₂, pH, KH and GH | Oxygen drawn and CO₂ breathed out, in the hour's shared solve |

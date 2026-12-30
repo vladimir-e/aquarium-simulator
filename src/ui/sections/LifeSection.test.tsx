@@ -14,7 +14,7 @@ import {
   debParams,
   fishLifeStage,
   NO_ORGANICS,
-  STOCKED_FISH_SIZE,
+  shopSize,
   stockedMass,
   type Action,
   type Fish,
@@ -231,7 +231,7 @@ describe('LifeSection', () => {
 
     const row = speciesRow('Fish', 'Neon Tetra').parentElement!.textContent;
     expect(row).toContain('×2');
-    expect(row).toContain(`${stockedMass('neon_tetra', STOCKED_FISH_SIZE - 20).toFixed(2)} g each`);
+    expect(row).toContain(`${stockedMass('neon_tetra', shopSize('neon_tetra') - 20).toFixed(2)} g each`);
   });
 
   it('sells the whole tank’s fry from the one row they share', () => {

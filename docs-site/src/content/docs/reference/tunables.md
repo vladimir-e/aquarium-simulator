@@ -237,9 +237,9 @@ A fish's energy budget — growth, reserve, maturity, brood buffer, ageing — c
 | `maleBufferTurnover` | First-order rate a male burns the brood buffer he has not spent fathering, at 20 °C | /hr |
 | `femaleBufferTurnover` | First-order rate a female resorbs and burns the eggs she has not laid, at 20 °C | /hr |
 | `eggSensitivity` | How many times harder the water harms a laid egg than a fish loaded to that water, as a share of the clutch an hour; a carried brood takes its mother's harm | × |
-| `eggPredationRate` | Share of a laid clutch an hour one gram of predator mass per litre — the grams each fish outweighs an egg — eats, before the clutch's exposure | L/g/hr |
-| `predationRate` | Damage an hour, before hardiness, one gram per litre of predator mass — the grams each larger fish outweighs the prey — does a fish at no size, in the open; as a share, what it takes of a colony's | %/hr per g/L |
-| `preyVulnerabilityExponent` | How steeply a growing fish outgrows its predators: exposure is `(1 − size / 100)` to this power, size its structural length against grown | — |
+| `eggFinding` | How many times as easily a hunter finds a laid egg as a fry its length in the open, before the clutch's exposure | × |
+| `searchRate` | Water a hunting fish searches an hour at 20 °C for each cm² of its structural length squared: DEB's searching rate | L/cm²/hr |
+| `preyVulnerabilityExponent` | How steeply a growing fish gets too quick for its hunters: exposure is `(1 − size / 100)` to this power, size its structural length against grown | — |
 | `fryHiding` | Newborn fry a cm² of hardscape and leaf hides; the bigger a fish, the fewer places fit it | /cm² |
 | `colonyHiding` | Animals of a colony its habitat hides, for each it holds full | × |
 | `maxSheddingRate` | Share of itself a colony loses an hour at condition 0, falling with the square of its deficit to nothing at 100 | /hr |

@@ -115,6 +115,13 @@ describe('readLedger', () => {
     expect(ledger.stores).toEqual([]);
   });
 
+  it('says what share a day the bigger fish take of a fry, and nothing of a fish none of them can', () => {
+    const angel = makeFish({ id: 'angel', species: 'angelfish' });
+    const caught = (fry: Fish): BudgetRow | undefined => line(fishLedger(tank([{ ...fry, id: 'fish_a_1' }, angel])), 'caught');
+    expect(caught(fishRecord({ size: 15 }))).toMatchObject({ label: 'Eaten by the fish', unit: '% a day', status: 'warn' });
+    expect(caught(makeFish({ species: 'angelfish' }))).toBeUndefined();
+  });
+
   it('says what the reserve does over the hour: filling, drawing down, healing from reserve, or short of upkeep', () => {
     const lean = atReserve(makeFish({ id: 'fish_a_1' }), 0.9);
     expect(reserveOf(fishLedger(tank([lean]))).note).toBe('filling');

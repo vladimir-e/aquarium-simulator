@@ -2,18 +2,11 @@ import { describe, it, expect } from 'vitest';
 import { NO_ORGANICS, addOrganics, portion, scaleOrganics, type Organics } from '../core/organics.js';
 import {
   computeFishVitality,
-  coverSurface,
-  devour,
-  openFish,
-  openShare,
-  preyVulnerability,
-  predationStress,
-  predatorMasses,
-  predatorWeight,
   processHealth,
 } from './fish-health.js';
+import { clearance, clearances, devour, huntedRate, hunterOf, openShare, preyVulnerability } from './predation.js';
 import { NO_STRESS, repairAsked, repairPrice, starvation } from './reserve.js';
-import { FISH_COMPOSITION, fishMass, fishOrganics, fishParams, fishSize } from './fish-body.js';
+import { FISH_COMPOSITION, fishLength, fishOrganics, fishParams, fishSize } from './fish-body.js';
 import type { VitalityResult } from './vitality.js';
 import { livestockDefaults } from '../config/livestock.js';
 import { hourlyDraw } from '../core/kinetics.js';
@@ -29,7 +22,7 @@ import {
   type Alert,
 } from '../alerts/index.js';
 import { withPh, type ResourceOverrides } from '../tests/resources.js';
-import { LEAN, ofFood, organicsCloseTo } from '../tests/organics.js';
+import { ofFood, organicsCloseTo } from '../tests/organics.js';
 import { getGhMass } from '../resources/helpers.js';
 import {
   CO2_EDGE,
@@ -62,7 +55,6 @@ const STRESSORS = [
   'starvation',
   'waterLevel',
   'flow',
-  'hunted',
   'age',
 ];
 
@@ -135,13 +127,11 @@ function vitality(
     water = resources.water ?? 100,
     capacity = 100,
     config = AGELESS,
-    predatorMass = 0,
   } = {} as {
     plants?: Plant[];
     water?: number;
     capacity?: number;
     config?: typeof livestockDefaults;
-    predatorMass?: number;
   }
 ): VitalityResult {
   const tank = makeResources(resources);
@@ -153,9 +143,7 @@ function vitality(
     plants,
     water,
     capacity,
-    config,
-    predatorMass,
-    1
+    config
   );
 }
 
@@ -261,7 +249,7 @@ describe('stressors', () => {
         water: 30,
         flow: 600,
       },
-      { predatorMass: 1, config: livestockDefaults }
+      { config: livestockDefaults }
     );
     for (const key of STRESSORS) expect(stressorAmount(v, key)).toBeGreaterThan(0);
     const handSum = STRESSORS.reduce((sum, key) => sum + stressorAmount(v, key), 0);
@@ -570,174 +558,83 @@ describe('processHealth', () => {
   });
 });
 
-describe('predation', () => {
+describe('a hunted fish', () => {
   const fry = fishRecord({ id: 'fry', size: 15 });
-  const angel = (id: string, size: number, fields: Partial<Fish> = {}): Fish =>
-    fishRecord({ id, species: 'angelfish', size, ...fields });
+  const guppy = (id: string, size: number, fields: Partial<Fish> = {}): Fish =>
+    fishRecord({ id, species: 'guppy', size, ...fields });
+  const doomed = { ...fry, survivalDraw: 1 };
+  const remainsOf = (fish: Fish): Organics => {
+    const { fish: after } = hourOf(fish);
+    return addOrganics(portion(FISH_COMPOSITION, fishOrganics(after)), after.gut);
+  };
+  const gained = (result: ReturnType<typeof health>, before: Fish): Organics =>
+    addOrganics(result.survivingFish.find(({ id }) => id === before.id)!.gut, scaleOrganics(hourOf(before).fish.gut, -1));
 
-  it('grows with the grams of predators per litre', () => {
-    const prey = { traits: {}, hardiness: 0.5, size: 15, open: 1 };
-    const one = predationStress(prey, 1, 100, livestockDefaults);
-    expect(one).toBeGreaterThan(0);
-    expect(predationStress(prey, 2, 100, livestockDefaults)).toBeCloseTo(2 * one, 12);
-    expect(predationStress(prey, 2, 200, livestockDefaults)).toBeCloseTo(one, 12);
-    expect(predationStress(prey, 1, 0, livestockDefaults)).toBe(0);
+  it('loses survival at the rate its hunters take prey like it, and no health', () => {
+    const hunter = guppy('hunter', 80);
+    const { hunted, survivingFish, vitalities } = health([fry, hunter]);
+    const cleared = clearances([fishLength(fry)], [hunterOf(hunter, REFERENCE, livestockDefaults)])[0];
+    const young = preyVulnerability(fishSize(fry), livestockDefaults);
+    const crowd = young + preyVulnerability(fishSize(hunter), livestockDefaults);
+    expect(hunted[0]).toBeCloseTo(huntedRate({ catchable: young, open: openShare(crowd, 0) }, cleared, 100), 12);
+    expect(survivingFish[0].survival).toBeCloseTo(hourOf(fry).fish.survival * Math.exp(-hunted[0]), 12);
+    expect(totalStress(vitalities[0])).toBe(0);
+    expect(hunted[1]).toBe(0);
   });
 
-  it('reaches prey by its exposure, its share in the open and what its hardiness lets through', () => {
-    const bare = predationStress({ traits: {}, hardiness: 0, size: 15, open: 1 }, 1, 100, livestockDefaults);
-    const prey = { traits: { preyExposure: 0.2 }, hardiness: 0.6, size: 15, open: 0.5 };
-    expect(predationStress(prey, 1, 100, livestockDefaults)).toBeCloseTo(0.2 * 0.4 * 0.5 * bare, 12);
+  it('is lost at the same share an hour however well it is, so a few hunters thin a healthy brood too', () => {
+    const [well, ill] = [100, 40].map((condition) => health([{ ...fry, health: condition }, guppy('hunter', 80)]).hunted[0]);
+    expect(well).toBeGreaterThan(0);
+    expect(ill).toBe(well);
   });
 
-  it('finds a few prey nearly all hidden and a crowd nearly all in the open, and all of them where nothing hides them', () => {
-    expect(openShare(5, 5)).toBeCloseTo(0.5, 12);
-    expect(openShare(1, 100)).toBeLessThan(0.01);
-    expect(openShare(1e4, 100)).toBeGreaterThan(0.99);
-    expect(openShare(1, 0)).toBe(1);
-    expect(openShare(0, 0)).toBe(0);
-  });
-
-  it('hides a brood by the head in a tank’s rock and leaves, the smaller the better, and grown fish hardly at all', () => {
-    const shoal = (count: number, size: number): Fish[] =>
-      Array.from({ length: count }, (_, i) => fishRecord({ id: `f${i}`, size }));
-    const cover = 1000;
-    const spots = (size: number): number => livestockDefaults.fryHiding * cover * preyVulnerability(size, livestockDefaults);
-    for (const size of [15, 40, 80]) {
-      for (const count of [1, 10, 200]) {
-        const fish = shoal(count, size);
-        const places = spots(fishSize(fish[0]));
-        for (const share of openFish(fish, cover, livestockDefaults)) expect(share).toBeCloseTo(openShare(count, places), 10);
-        expect(openFish(fish, 0, livestockDefaults)[0]).toBe(1);
-      }
-    }
-    const [young, grown] = openFish([...shoal(1, 15), fishRecord({ id: 'grown', size: 90 })], cover, livestockDefaults);
-    expect(young).toBeLessThan(grown);
-    expect(grown).toBeGreaterThan(0.99);
-  });
-
-  it('counts rock and leaf as cover, and bare glass as none', () => {
-    const bare = createSimulation({ tankCapacity: 100 });
-    expect(coverSurface(bare)).toBe(0);
-    const planted = { ...bare, plants: [makePlant()] };
-    expect(coverSurface(planted)).toBeGreaterThan(0);
-    expect(coverSurface({ ...planted, plants: [makePlant(), makePlant({ id: 'plant_2' })] })).toBeCloseTo(2 * coverSurface(planted), 10);
-  });
-
-  it('falls smoothly with the prey’s size, from whole at none to nothing grown', () => {
-    const sizes = [0, 5, 20, 35, 50, 75, 99, 100];
-    const exposure = sizes.map((size) => preyVulnerability(size, livestockDefaults));
-    expect(exposure[0]).toBe(1);
-    expect(exposure.at(-1)).toBe(0);
-    for (let i = 1; i < exposure.length; i++) expect(exposure[i]).toBeLessThan(exposure[i - 1]);
-  });
-
-  it('weighs each fish in by the grams it outweighs the prey, nothing between equals', () => {
-    expect(predatorWeight(3, 0.1)).toBeCloseTo(2.9, 12);
-    expect(predatorWeight(0.1, 0.1)).toBe(0);
-    expect(predatorWeight(0.05, 0.1)).toBe(0);
-    const [onFry, onBig] = predatorMasses([0.1, 3, 0.1, 0.05]);
-    expect(onFry).toBeCloseTo(2.9, 12);
-    expect(onBig).toBe(0);
-  });
-
-  it('sums every predator weight on every fish, as a pairwise sum does', () => {
-    const roster = [0.3, 0.01, 2, 0.3, 0.05, 1.2, 0.01, 0.7];
-    const pairwise = roster.map((prey) => roster.reduce((sum, mass) => sum + predatorWeight(mass, prey), 0));
-    predatorMasses(roster).forEach((mass, i) => expect(mass).toBeCloseTo(pairwise[i], 12));
-  });
-
-  it('is a hunted stressor', () => {
-    const hunted = stressorAmount(vitality(fry, {}, { predatorMass: 1 }), 'hunted');
-    const prey = { traits: {}, hardiness: speciesHardiness('neon_tetra'), size: fishSize(fry), open: 1 };
-    const expected = predationStress(prey, 1, 100, livestockDefaults);
-    expect(hunted).toBeCloseTo(expected, 12);
-    expect(stressorAmount(vitality(fry), 'hunted')).toBe(0);
-  });
-
-  it('feeds what a fry it kills leaves to the larger fish by their weight on it, instead of the rot', () => {
-    const prey = { ...fry, health: 0.001, gut: ofFood(0.00002) };
-    const big = angel('big', 40);
-    const bigger = angel('bigger', 70);
-    const tiny = fishRecord({ id: 'tiny', size: 14 });
+  it('feeds what it leaves to its hunters by the water each clears of prey its length, instead of the rot', () => {
+    const prey = { ...doomed, gut: ofFood(0.00002) };
+    const [big, bigger, tiny] = [guppy('big', 50), guppy('bigger', 80), fishRecord({ id: 'tiny', size: 14 })];
     const result = health([prey, big, bigger, tiny]);
-    const hours = [prey, big, bigger, tiny].map((f) => hourOf(f));
-    const remains = addOrganics(portion(FISH_COMPOSITION, fishOrganics(hours[0].fish)), hours[0].fish.gut);
+    const caught = result.hunted[0] / (result.hunted[0] + prey.budget.hazard);
 
-    const guts = new Map(result.survivingFish.map((f) => [f.id, f.gut]));
-    const gained = (id: string, i: number): Organics => addOrganics(guts.get(id)!, scaleOrganics(hours[i].fish.gut, -1));
-    expect(guts.has('fry')).toBe(false);
-    expect(result.deathWaste.grams).toBeCloseTo(0, 15);
-    expect(addOrganics(gained('big', 1), gained('bigger', 2))).toEqual(organicsCloseTo(remains, 12));
-    const outweighs = (i: number): number => fishMass([prey, big, bigger][i]) - fishMass(prey);
-    expect(gained('bigger', 2).grams / gained('big', 1).grams).toBeCloseTo(outweighs(2) / outweighs(1), 10);
-    expect(guts.get('tiny')).toEqual(hours[3].fish.gut);
-    expect(result.deadFishNames[0]).toContain('eaten');
+    expect(result.deadFishNames).toEqual(['Neon Tetra (eaten)']);
+    expect(addOrganics(gained(result, big), gained(result, bigger))).toEqual(
+      organicsCloseTo(scaleOrganics(remainsOf(prey), caught), 12)
+    );
+    const clears = (hunter: Fish): number => clearance(fishLength(prey), hunterOf(hunter, REFERENCE, livestockDefaults));
+    expect(gained(result, bigger).grams / gained(result, big).grams).toBeCloseTo(clears(bigger) / clears(big), 8);
+    expect(gained(result, tiny).grams).toBe(0);
   });
 
-  it('feeds a predator only as far as its gut has room, the rest to waste', () => {
-    const prey = { ...fry, health: 0.001 };
-    const hungry = angel('hungry', 60);
+  it('feeds a hunter only as far as its gut has room, the rest to waste', () => {
+    const hungry = guppy('hungry', 80);
     const stuffed = { ...hungry, gut: ofFood(2 * gutCapacity(hungry, REFERENCE)) };
-    const remains = portion(FISH_COMPOSITION, fishOrganics(hourOf(prey).fish));
-
-    const empty = health([prey, hungry]);
-    expect(addOrganics(empty.survivingFish[0].gut, scaleOrganics(hourOf(hungry).fish.gut, -1))).toEqual(
-      organicsCloseTo(remains, 12)
-    );
-    const full = health([prey, stuffed]);
+    const full = health([doomed, stuffed]);
     expect(full.survivingFish[0].gut).toEqual(hourOf(stuffed).fish.gut);
-    expect(full.deathWaste).toEqual(organicsCloseTo(remains, 12));
+    expect(full.deathWaste).toEqual(organicsCloseTo(remainsOf(doomed), 12));
   });
 
-  it('shares the room in a nearly full gut over everything caught, whichever comes first', () => {
-    const hunter = angel('hunter', 60);
-    const rich = { bodies: ofFood(100), weights: [1] };
-    const lean = { bodies: portion(LEAN, 50), weights: [2] };
-    const one = devour([hunter], [REFERENCE], [rich, lean]);
-    const other = devour([hunter], [REFERENCE], [lean, rich]);
-    expect(one.hunters[0].gut).toEqual(organicsCloseTo(other.hunters[0].gut, 12));
-    expect(addOrganics(...one.left, one.hunters[0].gut)).toEqual(organicsCloseTo(addOrganics(rich.bodies, lean.bodies, hunter.gut), 9));
-    expect(one.hunters[0].gut.grams).toBeCloseTo(gutCapacity(hunter, REFERENCE), 12);
-  });
-
-  it('feeds the brood an eaten mother carried to her predators with her', () => {
-    const mother = { ...fry, health: 0.001 };
-    const predator = angel('big', 60);
+  it('feeds the brood an eaten mother carried to her hunters with her', () => {
+    const predator = guppy('big', 80);
     const brood = 1e-5;
-    const bare = health([mother, predator]);
-    const carrying = health([mother, predator], {}, [], [brood, 0]);
-
-    const gained = carrying.survivingFish[0].gut.grams - bare.survivingFish[0].gut.grams;
-    expect(gained + carrying.deathWaste.grams - bare.deathWaste.grams).toBeCloseTo(brood, 15);
-    expect(gained).toBeGreaterThan(0.9 * brood);
+    const bare = health([doomed, predator]);
+    const carrying = health([doomed, predator], {}, [], [brood, 0]);
+    const more = gained(carrying, predator).grams - gained(bare, predator).grams;
+    expect(more + carrying.deathWaste.grams - bare.deathWaste.grams).toBeCloseTo(brood, 15);
+    expect(more).toBeGreaterThan(0.9 * brood);
   });
 
-  it('lets the share a hunter that died this hour did rot, not pass to the hunters that survive it', () => {
-    const prey = { ...fry, health: 0.001 };
-    const dying = angel('dying', 40, { health: 0.001 });
-    const surviving = angel('surviving', 40);
-    const result = health([prey, dying, surviving], { oxygen: 1 });
-
-    expect(result.survivingFish.map((f) => f.id)).toEqual(['surviving']);
-    const hunted = stressorAmount(result.vitalities[0], 'hunted') / result.vitalities[0].breakdown.damageRate;
-    const [preyAfter, dyingAfter, survivorAfter] = [prey, dying, surviving].map((f) => hourOf(f).fish);
-    const remains = fishOrganics(preyAfter) + preyAfter.gut.grams;
-    const gained = result.survivingFish[0].gut.grams - survivorAfter.gut.grams;
-    expect(hunted).toBeGreaterThan(0);
-    expect(gained).toBeCloseTo((hunted / 2) * remains, 12);
-    expect(gained + result.deathWaste.grams).toBeCloseTo(remains + fishOrganics(dyingAfter) + dyingAfter.gut.grams, 12);
+  it('lets the share of a hunter that died this hour rot, not pass to the hunters that survive it', () => {
+    const [dying, surviving] = [guppy('dying', 60, { survivalDraw: 1 }), guppy('surviving', 60)];
+    const both = gained(health([doomed, { ...dying, survivalDraw: 0 }, surviving]), surviving).grams;
+    const result = health([doomed, dying, surviving]);
+    expect(result.survivingFish.map(({ id }) => id)).toEqual(['surviving']);
+    expect(gained(result, surviving).grams).toBeCloseTo(both, 12);
+    expect(gained(result, surviving).grams + result.deathWaste.grams).toBeCloseTo(remainsOf(doomed).grams + remainsOf(dying).grams, 12);
   });
 
-  it('leaves a fry to rot when nothing larger survives to eat it', () => {
-    const prey = { ...fry, health: 0.001 };
-    const predator = angel('big', 60, { health: 0.001 });
-    const result = health([prey, predator], { oxygen: 0 });
-    expect(result.survivingFish).toHaveLength(0);
-    const after = [prey, predator].map((f) => hourOf(f).fish);
-    expect(result.deathWaste).toEqual(
-      organicsCloseTo(addOrganics(...after.map((f) => addOrganics(portion(FISH_COMPOSITION, fishOrganics(f)), f.gut))), 12)
-    );
+  it('is left to rot whole when what kills it is not its hunters', () => {
+    const starved = { ...fry, health: 0.001, budget: { ...fry.budget, reserve: 0 } };
+    const result = health([starved, guppy('hunter', 80)]);
+    expect(result.deadFishNames).toEqual(['Neon Tetra (starved)']);
+    expect(result.deathWaste).toEqual(organicsCloseTo(remainsOf(starved), 12));
   });
 });
 
@@ -795,7 +692,7 @@ describe('repair', () => {
     expect(vitality({ ...fish, budget: { ...fish.budget, reserve: 0 } }, {}, { config: HEALING }).breakdown.healed).toBe(0);
     const record = fishRecord(fish);
     const breathless = liveHour(record, { ...REFERENCE, omega: 0 }, asked(record, REFERENCE, HEALING), HEALING);
-    const v = computeFishVitality(record, breathless, makeResources(), [], 100, 100, HEALING, 0, 1);
+    const v = computeFishVitality(record, breathless, makeResources(), [], 100, 100, HEALING);
     expect(v.breakdown.healed).toBe(0);
   });
 });

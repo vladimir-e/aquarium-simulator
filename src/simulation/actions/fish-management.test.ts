@@ -11,7 +11,7 @@ import {
   stockedMass,
   totalFishMass,
 } from './fish-management.js';
-import { MAX_STOCKED_SIZE, STOCKED_FISH_SIZE } from '../livestock/create-fish.js';
+import { MAX_STOCKED_SIZE, shopSize } from '../livestock/create-fish.js';
 import { fishMass, fishSize } from '../systems/fish-body.js';
 import { createSimulation, type SimulationState, type Fish } from '../state.js';
 import type { FishSpecies } from '../livestock/species.js';
@@ -44,7 +44,7 @@ describe('addFish', () => {
 
     expect(result.state.fish).toHaveLength(1);
     expect(result.state.fish[0].species).toBe('neon_tetra');
-    expect(fishMass(result.state.fish[0])).toBe(stockedMass('neon_tetra', STOCKED_FISH_SIZE));
+    expect(fishMass(result.state.fish[0])).toBe(stockedMass('neon_tetra', shopSize('neon_tetra')));
     expect(result.message).toContain('Neon Tetra');
   });
 
@@ -180,7 +180,7 @@ describe('addFish stocking cap', () => {
 
   it('counts every fish, fry included, against the ceiling', () => {
     const resident = fishRecord({ id: 'fry_1', species: 'angelfish', size: 20 });
-    const guppy = stockedMass('guppy', STOCKED_FISH_SIZE);
+    const guppy = stockedMass('guppy', shopSize('guppy'));
     const tank = (room: number): SimulationState =>
       produce(createSimulation({ tankCapacity: (fishMass(resident) + room) / getMaxFishMass(1) }), (draft) => {
         draft.fish.push(resident);
@@ -193,7 +193,7 @@ describe('addFish stocking cap', () => {
 
   it('weighs fish and colonies against one ceiling, whichever went in first', () => {
     const snails = stockColony('nerite', 100);
-    const guppy = stockedMass('guppy', STOCKED_FISH_SIZE);
+    const guppy = stockedMass('guppy', shopSize('guppy'));
     const room = (share: number): SimulationState =>
       createSimulation({ tankCapacity: (share * (colonyMass(snails) + guppy)) / getMaxFishMass(1) });
     const both = (state: SimulationState, fishFirst: boolean): boolean => {
@@ -222,7 +222,7 @@ describe('addFish stocking cap', () => {
   });
 
   it('rejects a fish that would exceed the physical ceiling', () => {
-    const state = createSimulation({ tankCapacity: 0.02 });
+    const state = createSimulation({ tankCapacity: 0.01 });
     const result = addFish(state, { type: 'addFish', species: 'angelfish' });
     expect(result.state.fish).toHaveLength(0);
     expect(result.message).toContain('capacity');

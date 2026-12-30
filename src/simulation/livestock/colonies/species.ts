@@ -5,9 +5,8 @@
  * many of its young live, the surface it fills and what it eats.
  */
 
-import type { LivestockConfig } from '../../config/livestock.js';
-import { growthRate, hatchling, size, type DebParams } from '../../systems/deb.js';
-import { preyVulnerability } from '../../systems/fish-health.js';
+import { growthRate, hatchling, maxStructuralLength, size, type DebParams } from '../../systems/deb.js';
+import { clearances, huntedRate, type Hunter } from '../../systems/predation.js';
 import { HOURS_PER_DAY } from '../../core/clock.js';
 import { thermalPace, type ThermalPace } from '../../core/kinetics.js';
 import type { OrganicResourceKey } from '../../resources/index.js';
@@ -29,6 +28,8 @@ export interface ColonySpeciesData extends AnimalTraits {
   recruitment: number;
   /** Animals a cm² of its habitat holds, full. */
   habitatDensity: number;
+  /** Share of those the fish reach that they catch: 1 for a shrimp, less behind a shell. */
+  preyExposure: number;
   /** Grams of each food per cm² of habitat it would half-fill its gut at, were there no other. */
   diet: Record<ColonyFood, number>;
 }
@@ -37,14 +38,17 @@ export interface ColonySpeciesData extends AnimalTraits {
 const SHRIMP = {
   toxinEdges: { ammonia: 0.008, nitrite: 0.15, nitrate: 30 },
   softWaterSensitivity: 5,
+  preyExposure: 1,
 } satisfies Partial<ColonySpeciesData>;
 
 /**
  * Budgets are Add-my-Pet's; everything else is set by hand.
  *
  * A bladder snail eats whatever lies about: leftover food and film first, then
- * the mulm and droppings that keep a rationed tank's handful alive. No grazer
- * by trade, it half-fills on half a full coat of film.
+ * the mulm, with the microbes that coat it, that keeps a rationed tank's
+ * handful alive. No grazer by trade, it half-fills on half a full coat of film,
+ * and on a milligram of mulm a cm², the thickness a crowd of Physa grazes a
+ * stream's coat of periphyton down to.
  *
  * A nerite is a grazer, and half-fills on a tenth of a coat. It lays the white
  * eggs every keeper scrapes at, and none hatches in fresh water: its
@@ -69,7 +73,7 @@ export const COLONY_SPECIES_DATA: Record<ColonySpecies, ColonySpeciesData> = {
     meanSize: 50,
     recruitment: 1,
     habitatDensity: 0.1,
-    diet: { food: 4e-4, film: 1.5e-4, waste: 1e-2, mulm: 2e-2 },
+    diet: { food: 4e-4, film: 1.5e-4, waste: 1e-2, mulm: 5e-4 },
     preyExposure: 0.05,
     budget: { kind: 'entry', entry: Physella_acuta },
   },
@@ -153,14 +157,40 @@ export function ageingRate(species: ColonySpecies, tau: number): number {
   return (LIFESPAN_HAZARD * tau) / (HOURS_PER_DAY * readingOf(species).female.lifespanDays * midRange);
 }
 
-/**
- * What the fish find of a young animal before it stands at the colony's mean
- * size, in hours at no size at all and a pace of 1: its vulnerability summed
- * over the growth between, fed without limit.
- */
-export function youngExposure(species: ColonySpecies, config: LivestockConfig): number {
+/** Physical length, cm, of one of its animals at `size` % of grown. */
+export function animalLength(species: ColonySpecies, size: number): number {
   const p = colonyParams(species);
-  const outgrown =
-    preyVulnerability(size(hatchling(p), p), config) - preyVulnerability(COLONY_SPECIES_DATA[species].meanSize, config);
-  return outgrown / (config.preyVulnerabilityExponent * growthRate(p));
+  return ((size / 100) * maxStructuralLength(p)) / p.delM;
+}
+
+/** What a colony's animals face of the fish. */
+export interface Hunted {
+  /** The rate an hour its grown are taken at. */
+  grown: number;
+  /** The same rate summed over the hours a young one takes to stand among them, at a pace of 1: e to its minus is the share that do. */
+  young: number;
+}
+
+/** Steps of size a young animal's growth is summed over. */
+const GROWTH_STEPS = 16;
+
+/** What these hunters take of a colony, `open` the share of it out of its hiding places: its young summed over the sizes they grow through, fed without limit. */
+export function huntedColony(
+  species: ColonySpecies,
+  hunters: readonly Hunter[],
+  open: number,
+  waterVolume: number
+): Hunted {
+  const p = colonyParams(species);
+  const { meanSize, preyExposure } = COLONY_SPECIES_DATA[species];
+  const hatched = size(hatchling(p), p);
+  const step = (meanSize - hatched) / GROWTH_STEPS;
+  const sizes = [...Array.from({ length: GROWTH_STEPS }, (_, i) => hatched + (i + 0.5) * step), meanSize];
+  const cleared = clearances(sizes.map((at) => animalLength(species, at)), hunters);
+  const rates = cleared.map((litres) => huntedRate({ catchable: preyExposure, open }, litres, waterVolume));
+  const hoursAt = (at: number): number => step / (growthRate(p) * (100 - at));
+  return {
+    grown: rates[GROWTH_STEPS],
+    young: rates.slice(0, GROWTH_STEPS).reduce((faced, rate, i) => faced + rate * hoursAt(sizes[i]), 0),
+  };
 }

@@ -5,7 +5,6 @@ import type { BedReading } from '../../run';
 import { useUnits } from '../../hooks/useUnits';
 import {
   MAX_STOCKED_SIZE,
-  STOCKED_FISH_SIZE,
   type FishSpecies,
   type PlantSpecies,
   type SimulationState,
@@ -70,7 +69,7 @@ export function AddDrawer({
 }): React.JSX.Element | null {
   const { unitSystem } = useUnits();
   const [count, setCount] = useState(1);
-  const [size, setSize] = useState(STOCKED_FISH_SIZE);
+  const [size, setSize] = useState<number | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
 
   if (kind === null) return null;
@@ -78,7 +77,7 @@ export function AddDrawer({
   const options = pickerOptions(kind, state, unitSystem, bed, { count, size });
   const option = options.find((o) => o.species === picked) ?? options[0];
   const fish = kind === 'fish' ? (option.species as FishSpecies) : null;
-  const orderSize = fish ? stockingSize(fish, size) : size;
+  const orderSize = fish ? stockingSize(fish, size) : 0;
   const refusal = count > option.headroom ? (option.refusal ?? `Only ${option.headroom} fit`) : null;
 
   return (

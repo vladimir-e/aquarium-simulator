@@ -12,6 +12,7 @@
  */
 
 import type { Fish } from '../state.js';
+import { HOURS_PER_DAY } from '../core/clock.js';
 import { draw, drawId, type RngState } from '../core/rng.js';
 import { NO_ORGANICS } from '../core/organics.js';
 import type { FishSex, FishSpecies } from './species.js';
@@ -26,8 +27,8 @@ import { ZERO_TOXINS, type ToxinVector } from '../config/livestock.js';
 export const HARDINESS_OFFSET_SPAN = 0.15;
 /** Initial health jitter span (± points around 100). */
 export const HEALTH_JITTER = 5;
-/** The size a fish is stocked at when none is named, in % of its grown length. */
-export const STOCKED_FISH_SIZE = 80;
+/** Days from hatching a shop sells a fish at: four to six months on the farm, and by hand another for the trade to bring it in. */
+export const SHOP_AGE_DAYS = 210;
 /** The largest a shop sells: grown length is an asymptote no fish reaches. */
 export const MAX_STOCKED_SIZE = 90;
 
@@ -48,22 +49,41 @@ export interface Upbringing {
 }
 
 /**
- * A fish fed without limit on a food that builds all a meal can, at `temperatureC` from hatching until it reaches
- * `target` size, its buffer spent every hour. Its supply keeps up with τ, as Add-my-Pet reads the ages it is raised to.
+ * A fish fed without limit on a food that builds all a meal can, at `temperatureC` from hatching until it is `ready`,
+ * its buffer spent every hour. Its supply keeps up with τ, as Add-my-Pet reads the ages it is raised to.
  */
-export function raise(species: FishSpecies, target: number, temperatureC: number): Upbringing {
-  if (!isStockableSize(species, target)) throw new RangeError(unstockableSizeMessage(species));
+function rear(species: FishSpecies, temperatureC: number, ready: (budget: DebState, hours: number) => boolean): Upbringing {
   const p = debParams(species);
   const { tau } = speciesPace(species, temperatureC);
   const pace = { tau, supply: tau, omega: 1, stress: NO_STRESS };
   let [budget, survival, hours] = [hatchling(p), 1, 0];
-  while (size(budget, p) < target) {
+  while (!ready(budget, hours)) {
     const fromGut = appetite({ species, budget }, pace);
     survival *= Math.exp(-budget.hazard);
     budget = { ...stepDeb(budget, p, { fromGut, reserveYield: p.kappaX, ...pace }).state, broodBuffer: 0 };
     hours++;
   }
   return { budget, survival, hours };
+}
+
+/** A fish reared at `temperatureC` to `target` size. */
+export function raise(species: FishSpecies, target: number, temperatureC: number): Upbringing {
+  if (!isStockableSize(species, target)) throw new RangeError(unstockableSizeMessage(species));
+  const p = debParams(species);
+  return rear(species, temperatureC, (budget) => size(budget, p) >= target);
+}
+
+const shopSizes = new Map<FishSpecies, number>();
+
+/** The size a species is stocked at when none is named, in whole % of its grown length: what it reaches by {@link SHOP_AGE_DAYS}. */
+export function shopSize(species: FishSpecies): number {
+  let reached = shopSizes.get(species);
+  if (reached === undefined) {
+    const { budget } = rear(species, midRangeTemperature(species), (_, hours) => hours >= SHOP_AGE_DAYS * HOURS_PER_DAY);
+    reached = Math.round(size(budget, debParams(species)));
+    shopSizes.set(species, reached);
+  }
+  return reached;
 }
 
 const shop = new Map<string, Upbringing>();

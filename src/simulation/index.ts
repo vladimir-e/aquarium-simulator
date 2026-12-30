@@ -503,17 +503,21 @@ export {
   headCount,
   stockColony,
 } from './livestock/colonies/body.js';
-export { isStockableSize, MAX_STOCKED_SIZE, STOCKED_FISH_SIZE } from './livestock/create-fish.js';
+export { isStockableSize, MAX_STOCKED_SIZE, SHOP_AGE_DAYS, shopSize } from './livestock/create-fish.js';
+export { computeFishVitality } from './systems/fish-health.js';
 export {
-  computeFishVitality,
+  clearance,
+  clearances,
   coverSurface,
+  gapeShare,
+  huntedRate,
+  hunterOf,
   openFish,
   openShare,
-  predationStress,
-  predatorWeight,
   preyVulnerability,
+  type Hunter,
   type Prey,
-} from './systems/fish-health.js';
+} from './systems/predation.js';
 export {
   fishMass,
   fishParams,
