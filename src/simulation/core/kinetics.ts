@@ -143,20 +143,6 @@ export function monodUptake(stock: number, capacity: number, halfSaturation: num
   return Math.min(stock, capacity, root);
 }
 
-/**
- * Fraction of what its consumers ask of one stock that it delivers, `asked`
- * each one's draw at saturation and `shares` the share of it its curve meets
- * as the tick starts: one consumer at the half-saturation that would ask, at
- * the tick's start, what they ask together, drawn through `monodUptake`. None
- * is served before another, and the stock is never overdrawn.
- */
-export function metFraction(asked: readonly number[], shares: readonly number[], stock: number): number {
-  const capacity = sum(asked);
-  const requested = sum(asked.map((a, i) => a * shares[i]));
-  if (requested <= 0) return 0;
-  return monodUptake(stock, capacity, stock * (capacity / requested - 1)) / requested;
-}
-
 const ROOT_TOLERANCE = 1e-12;
 const ROOT_STEPS = 100;
 

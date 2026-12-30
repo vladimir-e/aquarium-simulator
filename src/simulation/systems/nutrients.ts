@@ -35,7 +35,8 @@ import {
   NO3_TO_NH3_MASS_RATIO,
   PROTONS_PER_N,
 } from '../core/chemistry.js';
-import { metFraction, monodFactor, monodUptake } from '../core/kinetics.js';
+import { monodFactor, monodUptake } from '../core/kinetics.js';
+import { sum } from '../core/sum.js';
 import { getMassFromPpm, getPpm } from '../resources/index.js';
 
 /**
@@ -137,7 +138,7 @@ export function poolDraws([water, bed]: TankPools, feeder: Feeder): PerPool<Tank
 
 /** mg of each nutrient, as the recipe counts it, that these masses of its forms carry. */
 export function nutrientsIn(forms: FormVector): NutrientVector {
-  return mapNutrients((n) => FORMS_OF[n].reduce((sum, f) => sum + forms[f] / FORM_MASS[f], 0));
+  return mapNutrients((n) => FORMS_OF[n].reduce((total, f) => total + forms[f] / FORM_MASS[f], 0));
 }
 
 /** mg of each nutrient a feeder asks of saturating water, and where it feeds. */
@@ -171,7 +172,7 @@ export function drawNutrients<P extends readonly NutrientPool[]>(
     )
   );
   const delivered = requests.map(({ asked }, i) =>
-    mapNutrients((n) => asked[n] * reach.reduce((sum, pool) => sum + FORMS_OF[n].reduce((met, f) => met + pool[i][f], 0), 0))
+    mapNutrients((n) => asked[n] * reach.reduce((total, pool) => total + FORMS_OF[n].reduce((met, f) => met + pool[i][f], 0), 0))
   );
   const uptake = requests.map(({ asked }, i) =>
     pools.map((_, p) => mapForms((f) => asked[NUTRIENT_OF[f]] * reach[p][i][f] * FORM_MASS[f]))
@@ -197,6 +198,20 @@ export function uptakeAlkalinity(uptake: FormVector): number {
     alkalinityMoved(uptake.ammonia / MW_NH3, PROTONS_PER_N.ammoniumUptake) +
     alkalinityMoved(uptake.nitrate / MW_NO3, PROTONS_PER_N.nitrateUptake)
   );
+}
+
+/**
+ * Fraction of what its consumers ask of one stock that it delivers, `asked`
+ * each one's draw at saturation and `shares` the share of it its curve meets
+ * as the tick starts: one consumer at the half-saturation that would ask, at
+ * the tick's start, what they ask together, drawn through `monodUptake`. None
+ * is served before another, and the stock is never overdrawn.
+ */
+function metFraction(asked: readonly number[], shares: readonly number[], stock: number): number {
+  const capacity = sum(asked);
+  const requested = sum(asked.map((a, i) => a * shares[i]));
+  if (requested <= 0) return 0;
+  return monodUptake(stock, capacity, stock * (capacity / requested - 1)) / requested;
 }
 
 /**

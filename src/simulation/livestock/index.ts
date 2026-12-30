@@ -24,7 +24,7 @@ import { serve } from '../systems/foraging.js';
 import { calculateO2Saturation } from '../core/gases.js';
 import { createLog } from '../core/logging.js';
 import { sum } from '../core/sum.js';
-import { addOrganics, NO_ORGANICS, scaleOrganics, type Organics } from '../core/organics.js';
+import { addOrganics, scaleOrganics, type Organics } from '../core/organics.js';
 import { clutchOrganics, clutchesWithMothers, developClutch } from '../systems/clutch.js';
 import { loadFish, waterToxins } from '../systems/toxicokinetics.js';
 import { speciesPace } from './species.js';
@@ -130,14 +130,15 @@ export function openLivestock(
         carried: state.fish.map((f) => carried.get(f.id) ?? 0),
       });
       const crowded = crowd.settle(planted, breathed, meals.slice(state.fish.length));
-      let survivors = health.survivingFish;
-      let uneaten = NO_ORGANICS;
-      for (const { preyMass, bodies } of crowded.catches) {
-        const weights = survivors.map((hunter) => predatorWeight(fishMass(hunter), preyMass));
-        const { hunters, left } = devour(survivors, health.survivorPaces, weights, bodies);
-        survivors = hunters;
-        uneaten = addOrganics(uneaten, left);
-      }
+      const hunterMasses = health.survivingFish.map(fishMass);
+      const { hunters: survivors, left: uneaten } = devour(
+        health.survivingFish,
+        health.survivorPaces,
+        crowded.catches.map(({ preyMass, bodies }) => ({
+          bodies,
+          weights: hunterMasses.map((mass) => predatorWeight(mass, preyMass)),
+        }))
+      );
       return {
         state: produce(crowded.state, (draft) => {
           draft.fish = survivors;

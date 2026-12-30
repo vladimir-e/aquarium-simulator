@@ -134,21 +134,32 @@ export function predationStress(
   return ((config.predationRate * predatorMass) / waterVolume) * reached * (1 - hardiness);
 }
 
-/** Prey its hunters eat by their `weights` on it, as far as their guts have room: the hunters fed, and what they leave. */
+/** Bodies to eat, and each hunter's weight on them. */
+export interface Carcass {
+  bodies: Organics;
+  weights: readonly number[];
+}
+
+/**
+ * All the hour's prey its hunters eat, each body shared by their weights on it
+ * and each hunter fed as far as its gut has room, evenly off everything it was
+ * offered: the hunters fed, and what they leave.
+ */
 export function devour(
   hunters: readonly Fish[],
   paces: readonly Pace[],
-  weights: readonly number[],
-  prey: Organics
+  prey: readonly Carcass[]
 ): { hunters: Fish[]; left: Organics } {
-  const shared = shareOut(weights, prey.grams);
-  const swallowed = swallow(hunters, paces, shared.taken);
+  const offers = prey.map(({ bodies, weights }) => shareOut(weights, bodies.grams).taken);
+  const offered = hunters.map((_, i) => sum(offers.map((offer) => offer[i])));
+  const room = swallow(hunters, paces, offered).taken.map((taken, i) => (offered[i] > 0 ? taken / offered[i] : 0));
+  const eaten = offers.map((offer) => offer.map((grams, i) => room[i] * grams));
   return {
     hunters: hunters.map((hunter, i) => ({
       ...hunter,
-      gut: addOrganics(hunter.gut, portion(prey, swallowed.taken[i])),
+      gut: addOrganics(hunter.gut, ...prey.map(({ bodies }, k) => portion(bodies, eaten[k][i]))),
     })),
-    left: portion(prey, shared.overflow + swallowed.overflow),
+    left: addOrganics(NO_ORGANICS, ...prey.map(({ bodies }, k) => portion(bodies, Math.max(0, bodies.grams - sum(eaten[k]))))),
   };
 }
 
@@ -234,6 +245,7 @@ export function processHealth({
   carried,
 }: HealthInput): HealthResult {
   const deadFishNames: string[] = [];
+  const kills: Carcass[] = [];
   let deathWaste: Organics = NO_ORGANICS;
   const waterVolume = resources.water;
   const masses = fish.map(fishMass);
@@ -246,7 +258,7 @@ export function processHealth({
   const dies = vitalities.map((vitality, i) => vitality.newCondition <= 0 || oldAge[i]);
 
   const living = fed.map((_, i) => i).filter((i) => !dies[i]);
-  let survivingFish = living.map((i) => ({ ...fed[i], health: vitalities[i].newCondition }));
+  const survivors = living.map((i) => ({ ...fed[i], health: vitalities[i].newCondition }));
   const survivorPaces: Pace[] = living.map((i) => hours[i].pace);
 
   fed.forEach((f, i) => {
@@ -256,9 +268,8 @@ export function processHealth({
     const surviving = predatorMass[i] > 0 ? Math.min(1, sum(weights) / predatorMass[i]) : 0;
     const share = damageShare(vitalities[i], 'hunted') * surviving;
 
-    const { hunters, left } = devour(survivingFish, survivorPaces, weights, portion(remains, share * remains.grams));
-    survivingFish = hunters;
-    deathWaste = addOrganics(deathWaste, portion(remains, (1 - share) * remains.grams), left);
+    kills.push({ bodies: portion(remains, share * remains.grams), weights });
+    deathWaste = addOrganics(deathWaste, portion(remains, (1 - share) * remains.grams));
 
     const cause =
       oldAge[i] || damageShare(vitalities[i], 'age') > 0.5
@@ -271,5 +282,6 @@ export function processHealth({
     deadFishNames.push(`${FISH_SPECIES_DATA[f.species].name}${cause}`);
   });
 
-  return { survivingFish, deadFishNames, deathWaste, vitalities, survivorPaces };
+  const { hunters, left } = devour(survivors, survivorPaces, kills);
+  return { survivingFish: hunters, deadFishNames, deathWaste: addOrganics(deathWaste, left), vitalities, survivorPaces };
 }

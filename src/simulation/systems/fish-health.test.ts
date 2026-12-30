@@ -3,6 +3,7 @@ import { NO_ORGANICS, addOrganics, portion, scaleOrganics, type Organics } from 
 import {
   computeFishVitality,
   coverSurface,
+  devour,
   openFish,
   openShare,
   preyVulnerability,
@@ -28,7 +29,7 @@ import {
   type Alert,
 } from '../alerts/index.js';
 import { withPh, type ResourceOverrides } from '../tests/resources.js';
-import { ofFood, organicsCloseTo } from '../tests/organics.js';
+import { LEAN, ofFood, organicsCloseTo } from '../tests/organics.js';
 import { getGhMass } from '../resources/helpers.js';
 import {
   CO2_EDGE,
@@ -680,6 +681,17 @@ describe('predation', () => {
     const full = health([prey, stuffed]);
     expect(full.survivingFish[0].gut).toEqual(hourOf(stuffed).fish.gut);
     expect(full.deathWaste).toEqual(organicsCloseTo(remains, 12));
+  });
+
+  it('shares the room in a nearly full gut over everything caught, whichever comes first', () => {
+    const hunter = angel('hunter', 60);
+    const rich = { bodies: ofFood(100), weights: [1] };
+    const lean = { bodies: portion(LEAN, 50), weights: [2] };
+    const one = devour([hunter], [REFERENCE], [rich, lean]);
+    const other = devour([hunter], [REFERENCE], [lean, rich]);
+    expect(one.hunters[0].gut).toEqual(organicsCloseTo(other.hunters[0].gut, 12));
+    expect(addOrganics(one.left, one.hunters[0].gut)).toEqual(organicsCloseTo(addOrganics(rich.bodies, lean.bodies, hunter.gut), 9));
+    expect(one.hunters[0].gut.grams).toBeCloseTo(gutCapacity(hunter, REFERENCE), 12);
   });
 
   it('feeds the brood an eaten mother carried to her predators with her', () => {
