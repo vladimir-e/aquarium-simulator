@@ -6,9 +6,11 @@ import { COLONY_SPECIES, type ColonySpecies } from '../../simulation/livestock/c
 import { BLOOM_READING, READINGS, type ReadingId } from '../../readings/index.js';
 import { toFahrenheit } from '../units.js';
 
+export type Range = readonly [number, number];
+
 export interface Band {
-  green: readonly [number, number];
-  amber: readonly [number, number];
+  green: Range;
+  amber: Range;
   why: string;
 }
 
@@ -249,7 +251,7 @@ export const dayBands = (override: Band | readonly DayBand[] | undefined): reado
 
 const UNCYCLED_GRACE_DAYS = 30;
 
-const within = (value: number, [lo, hi]: readonly [number, number]): boolean =>
+export const within = (value: number, [lo, hi]: Range): boolean =>
   value >= lo && value <= hi;
 
 export function classify(value: number, band: Band): Grade {

@@ -24,6 +24,15 @@ describe('the nitrite peak ahead', () => {
     expect(peakOf(nextDay)).toEqual(fresh(nextDay));
   });
 
+  it('is projected again as soon as an animal dies', () => {
+    const stocked = applyAction(cycling, { type: 'addFish', species: 'neon_tetra' }).state;
+    const dying = { ...stocked, fish: stocked.fish.map((fish) => ({ ...fish, survivalDraw: 1 })) };
+    peakOf(dying);
+    const dead = after(dying, 1);
+    expect(dead.fish).toEqual([]);
+    expect(peakOf(dead)).toEqual(fresh(dead));
+  });
+
   it('is projected again as soon as the tank is changed', () => {
     const first = peakOf(cycling)!;
     const dosed = applyAction(after(cycling, 2), { type: 'doseAmmonia', ppm: 2 }).state;

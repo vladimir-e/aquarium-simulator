@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { DEFAULT_CONFIG, applyAction, createSimulation } from '../../simulation/index.js';
 import { historyOver } from '../test/history';
-import { RUN_HISTORY_CAP, carryRun, changeRun, openRun, recorded } from './history.js';
+import { RUN_HISTORY_CAP, carryRun, changeRun, openRun, recorded, retuneRun } from './history.js';
 
 const nobody = { schedule: [] };
 
@@ -16,6 +16,18 @@ describe('a run past its cap', () => {
     expect(run.history.ticks).toHaveLength(RUN_HISTORY_CAP);
     expect(run.history.ticks[RUN_HISTORY_CAP - 1]).toBe(hours);
     expect(run.history.tallies).toMatchObject({ hours, waterChangedL: 30 });
+  });
+});
+
+describe('a run retuned', () => {
+  it('reads its last hour again under the config it goes on with, no hour added', () => {
+    const { state } = applyAction(createSimulation({ tankCapacity: 60 }, 1), { type: 'addPlant', species: 'amazon_sword' }, DEFAULT_CONFIG);
+    const opened = openRun(state, DEFAULT_CONFIG);
+    const { optics } = DEFAULT_CONFIG;
+    const darker = { ...DEFAULT_CONFIG, optics: { ...optics, leafAttenuationPerLai: 2 * optics.leafAttenuationPerLai } };
+    const { ticks, readings } = retuneRun(opened, darker).history;
+    expect(ticks).toEqual(opened.history.ticks);
+    expect(readings.shade[0]!).toBeGreaterThan(opened.history.readings.shade[0]!);
   });
 });
 

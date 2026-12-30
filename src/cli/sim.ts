@@ -69,12 +69,10 @@ function applyAndRecord(session: Session, action: Action): { session: Session; m
   return { session: changeSession(session, state), message };
 }
 
-/** The session with one config leaf set, its passive readings settled under the config it will run on. */
+/** The session with one config leaf set, its passive readings settled and its last hour read again under the config it will run on. */
 export function configureSession(session: Session, path: string, rawValue: string): Session {
   const config = applyConfigSet(session.config, path, rawValue);
-  const configured = { ...session, config };
-  const settled = settlePassiveResources(session.state, config.optics);
-  return settled === session.state ? configured : changeSession(configured, settled);
+  return changeSession({ ...session, config }, settlePassiveResources(session.state, config.optics));
 }
 
 function getByPath(obj: unknown, path: string[]): unknown {

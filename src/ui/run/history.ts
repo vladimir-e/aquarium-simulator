@@ -3,7 +3,7 @@
  * through, moved together — a sample an hour, held to a trailing window.
  */
 
-import { createLog, kitDkh, type SimulationState, type TunableConfig } from '../../simulation/index.js';
+import { createLog, kitDkh, settlePassiveResources, type SimulationState, type TunableConfig } from '../../simulation/index.js';
 import { historyOf, joinHistory, lastSamples, runForward, type History, type Keeper, type Run } from '../../keeper/index.js';
 import { BLOOM_READING, READINGS, type Reading, type ReadingId } from '../../readings/index.js';
 
@@ -47,6 +47,12 @@ export function changeRun(run: Run, state: SimulationState, config: TunableConfi
   if (state === run.state) return run;
   const done = state.logs.slice(run.state.logs.length);
   return { state, history: joinHistory(run.history, historyOf(state, config, done)) };
+}
+
+/** The run after its tunables were changed: the passive readings settled, and its last hour read again under them. */
+export function retuneRun({ state, history }: Run, config: TunableConfig): Run {
+  const settled = settlePassiveResources(state, config.optics);
+  return { state: settled, history: joinHistory(history, historyOf(settled, config)) };
 }
 
 /** The run carried to `untilTick` under a keeper, with what the keeper was refused set into the log where it happened. */

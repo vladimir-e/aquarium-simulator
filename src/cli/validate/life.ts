@@ -1,3 +1,4 @@
+import type { ColonySpecies, FishSpecies, PlantSpecies } from '../../simulation/index.js';
 import type { ToxinVector, TunableConfig } from '../../simulation/config/index.js';
 import { alertLines } from '../../simulation/livestock/tolerance.js';
 import { dayOf, type History } from '../../keeper/index.js';
@@ -12,12 +13,20 @@ export interface Moment {
   day: number;
 }
 
-/** What a story's tank lived through, read by the days of the run. */
+/**
+ * What a story's tank lived through, read by the days of the run. A figure the
+ * tank had nothing to read off is NaN, and any span with one in it, so no
+ * comparison with it holds.
+ */
 export interface Life {
   /** ppm the toxins alert at in the tank as it was opened. */
   lines: ToxinVector;
   tallies: History['tallies'];
-  /** At 14:00 of a day; 0 where the tank had nothing left to read it off. */
+  /** The day the first fish was lost, Infinity where none was. */
+  firstLoss: number;
+  /** How many of a species live at 14:00 of a day, 0 of one the tank never held. */
+  alive: (species: FishSpecies | PlantSpecies | ColonySpecies, day: number) => number;
+  /** At 14:00 of a day. */
   at: (id: ReadingId, day: number) => number;
   /** The highest and the lowest it stood from one day through another, the whole run when left out. */
   peak: (id: ReadingId, from?: number, to?: number) => Moment;
@@ -41,27 +50,30 @@ export function faultsIn(name: string, kept: Pick<Kept, 'opened' | 'ended' | 're
 export function live(setup: Setup, days: number, sampleEvery: number, config: TunableConfig): Lived {
   const kept = keepTank(setup, config, () => ({ days, sampleEvery }));
   const { opened, history } = kept;
-  const { ticks, readings, tallies } = history;
+  const { ticks, readings, alive, tallies } = history;
   const dayAt = (tick: number): number => dayOf(tick - opened.tick);
 
   const moments = (id: ReadingId, from = 1, to = Infinity): Moment[] =>
-    readings[id].flatMap((value, i) => {
-      const day = dayAt(ticks[i]!);
-      return value === null || day < from || day > to ? [] : [{ value, day }];
-    });
-  const extreme = (beats: (a: number, b: number) => boolean) => (id: ReadingId, from?: number, to?: number): Moment =>
-    moments(id, from, to).reduce((best, moment) => (beats(moment.value, best.value) ? moment : best));
+    readings[id].map((value, i) => ({ value: value ?? NaN, day: dayAt(ticks[i]!) })).filter(({ day }) => day >= from && day <= to);
+  const extreme = (beats: (a: number, b: number) => boolean) => (id: ReadingId, from?: number, to?: number): Moment => {
+    const [first = { value: NaN, day: NaN }, ...rest] = moments(id, from, to);
+    return rest.reduce((best, moment) => (Number.isNaN(moment.value) || beats(moment.value, best.value) ? moment : best), first);
+  };
+  const at = (column: readonly (number | null)[] | undefined, day: number): number => column?.[ticks.indexOf(tickOf(opened, day))] ?? NaN;
+  const lost = ticks.findIndex((_, i) => i > 0 && readings.fish[i]! < readings.fish[i - 1]!);
 
   return {
     life: {
       lines: alertLines(opened),
       tallies,
-      at: (id, day) => readings[id][ticks.indexOf(tickOf(opened, day))] ?? 0,
+      firstLoss: lost < 0 ? Infinity : dayAt(ticks[lost]!),
+      alive: (species, day) => (alive[species] === undefined ? 0 : at(alive[species], day)),
+      at: (id, day) => at(readings[id], day),
       peak: extreme((a, b) => a > b),
       low: extreme((a, b) => a < b),
       mean: (id, from, to): number => {
         const read = moments(id, from, to);
-        return read.length === 0 ? 0 : read.reduce((sum, { value }) => sum + value, 0) / read.length;
+        return read.reduce((sum, { value }) => sum + value, 0) / read.length;
       },
     },
     faults: faultsIn(setup.name, kept),

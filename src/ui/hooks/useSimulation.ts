@@ -31,7 +31,7 @@ import { useConfig } from './useConfig.js';
 import { openTank, type Opening } from './useOpening.js';
 import { usePersistence, type PersistedSimulation } from '../persistence/index.js';
 import { type SpeedPreset, SPEED_TICKS_PER_SECOND, STEP_TICKS } from '../run/speed.js';
-import { carryRun, changeRun, openRun } from '../run/index.js';
+import { carryRun, changeRun, openRun, retuneRun } from '../run/index.js';
 
 export type { SpeedPreset };
 
@@ -236,12 +236,11 @@ export function useSimulation(opening: Opening): UseSimulationReturn {
     setRun((current) => carryRun(current, current.state.tick + hours, { schedule: [] }, configRef.current));
   }, []);
 
-  // Retuned optics move the light a paused tank shows and persists; the settle
-  // is inert when nothing moved. A new tank is not an optics change, so each one
-  // minted here is settled as it opens.
+  // A retuned config moves what a paused tank shows, records and persists. A new
+  // tank is no such change, so each one minted here is settled as it opens.
   useEffect(() => {
-    setState((current) => settlePassiveResources(current, config.optics));
-  }, [config.optics]);
+    setRun((current) => retuneRun(current, config));
+  }, [config]);
 
   useEffect(() => {
     onUIChange({ speed });

@@ -2,6 +2,16 @@ import { CO2_EDGE } from '../../simulation/livestock/tolerance.js';
 import type { PresetId } from '../../presets/authoring.js';
 import type { Band, BandOverrides } from './readings.js';
 
+const trace: Band = { green: [0, 0.1], amber: [0, 0.25], why: 'a settled filter leaves less than the first colour step of a test kit' };
+
+/** What a settled tank keeps to under a keeper who does the chores, tighter than what any tank may do. */
+const kept: BandOverrides = {
+  tan: trace,
+  no2: { ...trace, green: [0, 0.2] },
+  fish: [{ until: 90, green: [0.95, Infinity], amber: [0.9, Infinity], why: 'grown fish in a tank they are settled in: old age takes one in a season, no more' }],
+};
+
+
 const unheated: Band = { green: [66, 76], amber: [60, 80], why: 'no heater in a 72 °F room: it stands at the room, or a little under' };
 
 const injected: Band = { green: [15, CO2_EDGE], amber: [8, CO2_EDGE], why: 'injected tanks aim 20–30 mg/L while the lights are on' };
@@ -27,13 +37,21 @@ export const PRESET_BANDS: Record<PresetId, BandOverrides> = {
   },
   'starter-kit': {
     temp: unheated,
-    no2: [{ until: 30, green: [0, 3], amber: [0, 6], why: 'fish in from day 2 and five weeks old when it opens: a tank of that age is in its nitrite spike' }],
-    fish: { green: [0.6, Infinity], amber: [0.3, Infinity], why: 'cycling a tank on six fish usually costs one or two' },
+    no2: [
+      {
+        until: 30,
+        green: [0, 1.5],
+        amber: [0, 3],
+        why: 'five weeks old with fish in, it is in its nitrite spike: left alone it passes 5 ppm, and a third of the water new every other day holds it near one',
+      },
+    ],
+    fish: { green: [0.6, Infinity], amber: [0.5, Infinity], why: 'cycling a tank on six fish usually costs one or two' },
   },
   'aquascape-start': { co2: injected },
-  community: {},
-  'low-tech-planted': {},
+  community: kept,
+  'low-tech-planted': kept,
   'nano-shrimp': {
+    tan: trace,
     no3: { green: [0, 20], amber: [0, 40], why: 'shrimp keepers hold it under 20, and a colony that small makes little' },
     cherry_shrimp_mass: {
       green: [0.15, 5],
@@ -41,13 +59,17 @@ export const PRESET_BANDS: Record<PresetId, BandOverrides> = {
       why: 'cherry shrimp with nothing to eat them breed until the tank is full of them',
     },
   },
-  'high-tech': { co2: injected },
+  'high-tech': { ...kept, co2: injected },
   overcrowded: {
+    ...kept,
+    tan: { green: [0, 0.25], amber: [0, 0.5], why: 'three tanks of fish keep a trace of it in the water however big the filter' },
     no3: { green: [10, 80], amber: [5, 120], why: 'three tanks of fish: nitrate stands high between changes, however often they come' },
     kh: { green: [1.5, 5], amber: [0.5, 6], why: 'nitrifying for that many fish spends the tap’s 4 dKH faster than the changes bring it back' },
     o2: { green: [5, 9], amber: [4, 10], why: 'a gram of fish a litre breathes it well under saturation' },
   },
   'daily-changes': {
+    tan: trace,
+    fish: kept.fish,
     no3: { green: [0, 5], amber: [0, 15], why: 'half the water new every day: nothing gathers' },
     po4: { green: [0, 0.5], amber: [0, 1.5], why: 'the same' },
     kh: { green: [4, 6], amber: [3, 7], why: 'it is tap water, and the tap is 5' },

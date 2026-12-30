@@ -289,7 +289,8 @@ function ammoniaFeeders(state: SimulationState): CycleProjection['feeders'] {
 }
 
 /**
- * Run the engine's own nitrogen chain forward to find the nitrite peak.
+ * Run the engine's own nitrogen chain forward to find the nitrite peak; null
+ * where it is still climbing at the horizon, or never climbs.
  *
  * Waste inflow, rotting food, the share the colonies graze, biofilm surface, temperature and the dissolved
  * gases are held at today's values, so this answers "if nothing else changes"
@@ -389,7 +390,7 @@ export function projectNitritePeak(
     }
   }
 
-  if (peakAt === 0) return null;
+  if (peakAt === 0 || peakAt === horizon) return null;
   return { hours: peakAt, ppm: peakPpm, feeders: ammoniaFeeders(state) };
 }
 
@@ -399,7 +400,7 @@ function inDays(hours: number): string {
 }
 
 function peakClause(projection: CycleProjection | null): string {
-  if (!projection) return ` No nitrite peak within ${PROJECTION_HORIZON / 24} d at this production rate.`;
+  if (!projection) return ` Nitrite does not peak within ${PROJECTION_HORIZON / 24} d: at this rate the colony is not catching up.`;
   const peak = ` The cycle alone peaks nitrite at ${projection.ppm.toFixed(2)} ppm ${inDays(projection.hours)}`;
   return projection.feeders.length > 0 ? `${peak}; the ${projection.feeders.join(' and ')} here will shift it.` : `${peak}.`;
 }
@@ -426,8 +427,6 @@ export function bacteriaSummary(
   //
   // No projection either, and for the same reason: a peak is where a growing
   // colony overtakes its load, so a colony with no growth left in it has none.
-  // On a tank fed hard enough to reach this state the projector returns the
-  // 180-day horizon rather than a peak the tank passes through.
   if (aob.fullness >= SURFACE_BOUND_PCT && nob.fullness >= SURFACE_BOUND_PCT) {
     return 'Both colonies are as large as this tank’s surfaces will hold — until the tank offers more biofilm, more load has nowhere to go.';
   }

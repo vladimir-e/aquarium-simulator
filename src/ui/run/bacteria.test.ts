@@ -429,6 +429,13 @@ describe('projectNitritePeak', () => {
     expect(projectNitritePeak(bare, config, readHourAhead(bare, config), 24)).toBeNull();
   });
 
+  it('has no peak to give where nitrite is still climbing at the horizon, and the summary says the colony is not catching up', () => {
+    const state = bedTank({ lit: false });
+    expect(projectNitritePeak(state, config, readHourAhead(state, config), Math.floor(projectPeak(state)!.hours / 2))).toBeNull();
+    const behind = readBiofilter(colonised(stocked(), { aob: 0.5, nob: 0.001, ammonia: 1 }));
+    expect(bacteriaSummary(behind, () => null)).toContain('the colony is not catching up');
+  });
+
   it('cannot project a tank with no water', () => {
     const dry = tank();
     dry.resources.water = 0;

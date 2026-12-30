@@ -169,4 +169,14 @@ describe('configureSession', () => {
     const running = createSession(settled, DEFAULT_CONFIG, 'optics');
     expect(configureSession(running, 'nutrients.fertilizerFormula.nitrate', '10').state).toBe(settled);
   });
+
+  it('a leaf only the readings look at has the last hour read again under it', () => {
+    const planted = openPreset('low-tech-planted').state;
+    const running = createSession(planted, DEFAULT_CONFIG, 'optics');
+    const { config, history } = configureSession(running, 'optics.leafAttenuationPerLai', '1.2');
+
+    expect(history.ticks).toEqual(running.history.ticks);
+    expect(history.readings.shade).toEqual([READINGS.shade.read(planted, config)]);
+    expect(history.readings.shade).not.toEqual(running.history.readings.shade);
+  });
 });

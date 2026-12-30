@@ -95,13 +95,20 @@ export const overfed = (times: number, { keeper, ...rest }: Setup): Setup => ({
 
 export const SETUPS: Setup[] = [
   setup('nano', '5 gal nano, one betta over a few epiphytes', BETTA_NANO),
-  setup('low-tech', '20 gal low-tech planted, tetras and cories', LOW_TECH_PLANTED),
+  setup('low-tech', '20 gal low-tech planted, tetras and cories', LOW_TECH_PLANTED, PRESET_BANDS['low-tech-planted']),
   setup('high-tech', '40 gal high-tech planted, CO₂ and daily dosing', HIGH_TECH, PRESET_BANDS['high-tech']),
-  setup('community', '75 gal community, angelfish over schooling fish, a few easy plants', COMMUNITY),
+  setup('community', '75 gal community, angelfish over schooling fish, a few easy plants', COMMUNITY, PRESET_BANDS.community),
   setup(
     'sword-gravel',
     '20 gal gravel, swords that go untabbed for their first months and are tabbed monthly from here, nerites on the glass',
-    SWORD_GRAVEL
+    SWORD_GRAVEL,
+    {
+      nerite_mass: {
+        green: [1, 8],
+        amber: [0.4, 12],
+        why: 'four nerites live a year or two and none hatches in fresh water: they thin out one by one, and are not gone in months',
+      },
+    }
   ),
   setup('low-flow', '30 gal fish-only on a single sponge filter', LOW_FLOW),
   setup('cold', '20 gal unheated in a 68 °F room, guppies and easy plants', COLD, {
@@ -109,12 +116,12 @@ export const SETUPS: Setup[] = [
   }),
   setup('hot', '20 gal planted community in a 90 °F room, no chiller', HOT, {
     temp: { green: [86, 94], amber: [82, 98], why: 'a hot room and no chiller: the heat is the point' },
-    fish: { green: [0.2, 1], amber: [0, 1], why: 'weeks at 90 °F take the cool-water fish and leave the hardiest' },
-    fish_health: { green: [40, 100], amber: [0, 100], why: 'cooked fish starve on full rations' },
-    fish_reserve: { green: [15, 100], amber: [0, 100], why: 'upkeep outruns what a cooked fish can eat' },
+    fish: { green: [0.2, 1], amber: [0.1, 1], why: 'weeks at 90 °F take the cool-water fish and leave the hardiest' },
+    fish_health: { green: [40, 100], amber: [20, 100], why: 'cooked fish starve on full rations' },
+    fish_reserve: { green: [15, 100], amber: [5, 100], why: 'upkeep outruns what a cooked fish can eat' },
     plants: { green: [0.3, Infinity], amber: [0.1, Infinity], why: 'a carpet melts in hot water; a fern hangs on' },
     plant_size: { green: [0.3, Infinity], amber: [0.1, Infinity], why: 'the same, by tissue' },
-    plant_cond: { green: [30, 100], amber: [0, 100], why: 'a melting carpet drags the mean down until it is gone' },
+    plant_cond: { green: [30, 100], amber: [15, 100], why: 'a melting carpet drags the mean down until it is gone' },
   }),
   setup(
     'old-tank',
@@ -130,11 +137,14 @@ export const SETUPS: Setup[] = [
     }
   ),
   setup('guppy-pair', '30 gal, a guppy pair left to breed', GUPPY_PAIR, {
-    fish: {
-      green: [5, 75],
-      amber: [1, 150],
-      why: 'a guppy pair left to breed fills a 30 gal with tens of fish within months, the adults eating most fry',
-    },
+    fish: [
+      { until: 30, green: [1, 75], amber: [0.5, 150], why: 'she carries her first brood for a month' },
+      {
+        green: [5, 75],
+        amber: [2, 150],
+        why: 'a guppy pair left to breed fills a 30 gal with tens of fish within months, the adults eating most fry; one that has not doubled is not breeding',
+      },
+    ],
   }),
   setup('neon-pair', '30 gal, a neon tetra pair left to breed', NEON_PAIR, {
     fish: {

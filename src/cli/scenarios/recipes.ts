@@ -26,7 +26,8 @@ const RNG_SEED = 1234;
 
 const kept: Schedule = [weekly(change(0.25)), scrub, topOff, ration()];
 
-const cycled = (days: number): Schedule => [...over(1, days, [topOff, scrub]), ...fishlessCycle(days)];
+/** A tank cycled on bottled ammonia for so many days before any fish. */
+export const cycled = (days: number): Schedule => [...over(1, days, [topOff, scrub]), ...fishlessCycle(days)];
 
 /** A tank grown to test a mechanic: named and described by the setup that runs it. */
 const testTank = (id: string, recipe: Omit<Recipe, 'id' | 'name' | 'blurb' | 'rngSeed'>): Recipe => ({

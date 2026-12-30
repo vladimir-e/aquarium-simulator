@@ -1,4 +1,4 @@
-import { CHECK_INS, faultsOf, type Finding, type Outcome, type StoryOutcome, type TankOutcome } from './cases.js';
+import { CHECK_INS, checksOf, faultsOf, type Finding, type Outcome, type StoryOutcome, type TankOutcome } from './cases.js';
 
 const isStory = (outcome: Outcome): outcome is StoryOutcome => outcome.kind === 'story';
 
@@ -6,7 +6,7 @@ const isStory = (outcome: Outcome): outcome is StoryOutcome => outcome.kind === 
 function findingLines(findings: readonly Finding[]): string[] {
   return [...new Set(findings.map(({ reading }) => reading))].map((reading) => {
     const own = findings.filter((finding) => finding.reading === reading);
-    return `    ${reading.padEnd(14)} ${own.map(({ day, shown, grade }) => `d${day} ${shown} ${grade}`).join('   ')}${own.some(({ open }) => open) ? '   (open)' : ''}`;
+    return `    ${reading.padEnd(14)} ${own.map(({ day, shown, grade }) => `d${day} ${shown} ${grade}`).join('   ')}${own.some(({ open }) => open === true) ? '   (open)' : ''}`;
   });
 }
 
@@ -23,25 +23,22 @@ function renderTanks(title: string, kind: TankOutcome['kind'], outcomes: readonl
 }
 
 function renderStories(outcomes: readonly StoryOutcome[]): string {
-  const rows = outcomes.flatMap(({ tells, checks, open }) => [
-    `  ${checks.every(({ holds }) => holds) ? 'TRUE ' : 'FALSE'}  ${tells}${open === undefined ? '' : ' (open)'}`,
-    ...checks.map(({ says, holds, seen }) => `         ${holds ? 'yes' : 'NO '} ${says}: ${seen}`),
+  const rows = outcomes.flatMap(({ tells, checks }) => [
+    `  ${checks.every(({ holds }) => holds) ? 'TRUE ' : 'FALSE'}  ${tells}`,
+    ...checks.map(({ says, holds, seen, open }) => `         ${holds ? 'yes' : 'NO '} ${says}: ${seen}${open === undefined ? '' : '   (open)'}`),
   ]);
   return ['Stories', ...rows].join('\n');
 }
 
-/** Every question left standing, and every one that has answered itself. */
-function openLines(outcomes: readonly Outcome[]): string[] {
-  return outcomes.flatMap((outcome) => {
-    if (isStory(outcome)) {
-      if (outcome.open === undefined) return [];
-      const told = outcome.checks.every(({ holds }) => holds);
-      return [`  ${outcome.id}: ${told ? 'reads true now, so it can be held to it' : outcome.open}`];
-    }
-    const open = new Map(outcome.findings.flatMap(({ reading, open: question }) => (question === undefined ? [] : [[reading, question]])));
-    return [...open].map(([reading, question]) => `  ${outcome.id}, ${reading}: ${question}`);
-  });
-}
+/** Every question left standing, and how far what raised it is excused. */
+const openLines = (outcomes: readonly Outcome[]): string[] =>
+  outcomes.flatMap((outcome) =>
+    checksOf(outcome).flatMap(({ says, holds, seen, open }) =>
+      open === undefined || holds || !open.within
+        ? []
+        : [`  ${outcome.id}: ${open.asks}`, `      not yet: ${says} (${seen})`, `      excused: ${open.excuses}`]
+    )
+  );
 
 const section = (title: string, lines: readonly string[]): string[] => (lines.length === 0 ? [] : [[title, ...lines].join('\n')]);
 

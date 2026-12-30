@@ -4,6 +4,7 @@ export {
   carryRun,
   changeRun,
   openRun,
+  retuneRun,
   readNow,
   recorded,
 } from './history.js';

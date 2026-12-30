@@ -3,7 +3,7 @@ import { DEFAULT_CONFIG } from '../../simulation/config/index.js';
 import { scheduledLightHistory } from '../../simulation/equipment/index.js';
 import { TABLE } from '../scenarios/readings.js';
 import { toJson } from '../scenarios/report.js';
-import { refusalsOf, runScenario, sampleDays } from '../scenarios/run.js';
+import { keepTank, refusalsOf, runScenario, sampleDays } from '../scenarios/run.js';
 import { findSetup, keeperOf, openTank, type Setup } from '../scenarios/setups.js';
 
 describe('sampleDays', () => {
@@ -60,6 +60,16 @@ describe('openTank', () => {
     expect([state.tick, state.resources.mediaAob]).toEqual([0, 0]);
     expect([state.fish.length, state.plants.length, state.colonies.length]).toEqual([6, 6, 1]);
     expect(refusals).toEqual([]);
+  });
+});
+
+describe('keepTank', () => {
+  it('lives a month of fish hunting a breeding colony the same way twice', () => {
+    const month = (): ReturnType<typeof keepTank> => keepTank(findSetup('shrimp-fish'), DEFAULT_CONFIG, () => ({ days: 30 }));
+    const first = month();
+    expect(first.ended.colonies).toHaveLength(1);
+    expect(first.ended.colonies).not.toEqual(first.opened.colonies);
+    expect(month()).toStrictEqual(first);
   });
 });
 
