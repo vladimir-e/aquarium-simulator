@@ -135,7 +135,7 @@ describe('calcite', () => {
   });
 
   it('comes to rest saturated, at more hardness where CO₂ holds the water acid', () => {
-    const [air, injected] = [4, 30].map((co2) => left(soft(1, 1, co2), rock, 24 * 365));
+    const [air, injected] = [4, 30].map((co2) => left(soft(1, 1, co2), rock, 24 * 365 * 4));
     expect(calciteSaturation(air!)).toBeCloseTo(1, 3);
     expect(calciteSaturation(injected!)).toBeCloseTo(1, 3);
     expect(injected!.kh).toBeGreaterThan(air!.kh);
@@ -147,6 +147,8 @@ describe('calcite', () => {
     expect(at(1)).toBeCloseTo(0, 15);
     expect(at(1 + 1e-9)).toBeCloseTo(at(1 - 1e-9), 6);
     expect(at(2)).toBeLessThan(0);
+    expect(at(4)).toBeCloseTo(calciteDissolved(1, 0, 0.1, 4) + at(4, 0), 12);
+    expect(calciteDissolved(1, 0, 0.1, 4)).toBeCloseTo(-calciteDissolved(1, 0, 0.1, 0), 12);
     expect(at(11, 0) / at(6, 0)).toBeCloseTo(4, 10);
     expect(at(0.5, 0)).toBeCloseTo(0, 15);
   });

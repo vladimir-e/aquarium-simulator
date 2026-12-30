@@ -214,11 +214,15 @@ describe('a tank under the air', () => {
     }
   });
 
+  const BRISK: SimulationConfig = {
+    tankCapacity: 100,
+    filter: { enabled: true, type: 'canister' },
+    powerhead: { enabled: true, flowRateGPH: 850 },
+    light: { enabled: false },
+  };
   const injected = (bubbleRate: number, extra: Partial<SimulationConfig> = {}): number => {
     const state = createSimulation({
-      tankCapacity: 100,
-      filter: { enabled: true, type: 'canister' },
-      light: { enabled: false },
+      ...BRISK,
       co2Generator: { enabled: true, bubbleRate, schedule: { startHour: 0, duration: 24 } },
       ...extra,
     });
@@ -227,16 +231,16 @@ describe('a tank under the air', () => {
 
   it('holds injected CO₂ where it escapes as fast as it goes in, in proportion to the injection, with no ceiling', () => {
     const [one, two, forty] = [1, 2, 40].map((rate) => injected(rate) - injected(0)) as [number, number, number];
-    expect(two / (2 * one)).toBeCloseTo(1, 1);
-    expect(forty / (40 * one)).toBeCloseTo(1, 1);
+    expect(two / (2 * one)).toBeCloseTo(1, 3);
+    expect(forty / (40 * one)).toBeCloseTo(1, 3);
     expect(forty).toBeGreaterThan(100);
   });
 
   it('escapes at the plateau what the injector meters', () => {
-    const state = createSimulation({ tankCapacity: 100, filter: { enabled: true, type: 'canister' }, light: { enabled: false } });
+    const state = createSimulation(BRISK);
     const k = exchangeRates(state, gasExchangeDefaults).co2;
     const expected = CO2_MASS_RATE / 100 / k;
-    expect((injected(1) - injected(0)) / expected).toBeCloseTo(1, 1);
+    expect((injected(1) - injected(0)) / expected).toBeCloseTo(1, 2);
   });
 
   it('loses injected CO₂ to an air stone', () => {

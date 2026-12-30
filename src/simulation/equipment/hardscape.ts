@@ -145,10 +145,10 @@ const PH_RANGE = [0, 14] as const;
 /**
  * mg of CaCO3 the hour dissolves at this acidity and saturation Ω, one law
  * through Ω = 1. A rock trades with the water in proportion to [H⁺] and to
- * 1 − Ω, either way. Past saturation the water also drops its own, on the
- * surfaces and specks it finds to start on: at the square of Ω − 1, the
- * second-order growth crystals follow, so it creeps where water stands a
- * little past and runs where a bloom has lifted it far.
+ * 1 − √Ω, either way (Sjöberg 1976, Geochim. Cosmochim. Acta 40:441). Past
+ * saturation the water also drops its own, on what crystals it has started: at
+ * the square of Ω − 1, so it creeps where water stands a few times past and
+ * runs where a bloom has lifted it far.
  */
 export function calciteDissolved(
   rocks: number,
@@ -158,7 +158,7 @@ export function calciteDissolved(
   config: WaterChemistryConfig = waterChemistryDefaults
 ): number {
   const past = Math.max(0, saturation - 1);
-  return rocks * config.calciteDissolutionRate * protons * (1 - saturation) - water * config.calcitePrecipitationRate * past * past;
+  return rocks * config.calciteDissolutionRate * protons * (1 - Math.sqrt(saturation)) - water * config.calcitePrecipitationRate * past * past;
 }
 
 /**
@@ -190,7 +190,8 @@ export function scapeHour(
     const taken =
       (degree * (uncarbonated + perCarbon * carbon) - kh + acid) / (1 - CACO3_PER_DEGREE * perCarbon * CO2_PER_CALCITE);
     const { carbonate } = carbonAt(Math.max(0, carbon + getPpm(taken * CO2_PER_CALCITE, water)), ph);
-    const saturation = saturationOf(carbonate, Math.max(0, getPpm(gh + taken, water)));
+    const hardness = Math.max(0, getPpm(gh + taken, water));
+    const saturation = saturationOf(carbonate, hardness, getPpm(kh + taken - acid, water));
     return { dissolved: calciteDissolved(rocks, water, acidity(ph), saturation, config), acid, leached, taken };
   };
 

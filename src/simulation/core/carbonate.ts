@@ -111,15 +111,37 @@ export const acidity = (ph: number): number => Math.pow(10, 7 - ph);
 /** Calcite's solubility product at 25 °C, CaCO₃ ⇌ Ca²⁺ + CO₃²⁻. */
 const CALCITE_SOLUBILITY = 10 ** -8.48;
 
+/** Calcium's share of the hardness, set by hand at fresh water's usual 3 : 1 over magnesium by equivalents. */
+const CALCIUM_SHARE = 0.75;
+
+/** Debye–Hückel's A, water's at 25 °C. */
+const DEBYE_HUCKEL = 0.509;
+
+/** An ion's activity over its concentration at this ionic strength, mol/L: the Davies equation. */
+export function activityCoefficient(charge: number, ionicStrength: number): number {
+  const root = Math.sqrt(ionicStrength);
+  return 10 ** (-DEBYE_HUCKEL * charge * charge * (root / (1 + root) - 0.3 * ionicStrength));
+}
+
 /**
- * Calcite's saturation Ω, [Ca²⁺][CO₃²⁻] over the solubility product, where
- * water holds `carbonate` mg/L of it as CO₂ and `hardness` mg/L as CaCO₃, all
- * of it read as calcium.
+ * Ionic strength, mol/L, of water of this hardness and alkalinity, mg/L as
+ * CaCO₃, its charges balanced: divalent hardness against bicarbonate, and
+ * whichever runs over against a monovalent ion, chloride or sodium.
  */
-export const saturationOf = (carbonate: number, hardness: number): number =>
-  ((carbonate / MW_CO2 / MG_PER_G) * (hardness / MW_CACO3 / MG_PER_G)) / CALCITE_SOLUBILITY;
+export function ionicStrength(hardness: number, alkalinity: number): number {
+  return (hardness + 2 * Math.max(hardness, alkalinity)) / MW_CACO3 / MG_PER_G;
+}
+
+/** Calcite's saturation Ω, {Ca²⁺}{CO₃²⁻} over the solubility product, where water holds `carbonate` mg/L of it as CO₂ and this hardness and alkalinity, mg/L as CaCO₃. */
+export function saturationOf(carbonate: number, hardness: number, alkalinity: number): number {
+  const strength = ionicStrength(hardness, alkalinity);
+  const calcium = activityCoefficient(2, strength) * ((CALCIUM_SHARE * hardness) / MW_CACO3 / MG_PER_G);
+  // The carbonate is read off the bicarbonate's concentration at the zero-strength pKa, so the coefficient it lacks is the bicarbonate's.
+  const carbonateActivity = activityCoefficient(1, strength) * (carbonate / MW_CO2 / MG_PER_G);
+  return (calcium * carbonateActivity) / CALCITE_SOLUBILITY;
+}
 
 /** The water's calcite saturation Ω: calcite, a rock's or a shell's, dissolves below 1 and grows above it. */
 export function calciteSaturation({ co2, kh, gh, water }: Pick<Resources, 'co2' | 'kh' | 'gh' | 'water'>): number {
-  return saturationOf(inorganicCarbon(co2, getDkh(kh, water)).carbonate, getPpm(gh, water));
+  return saturationOf(inorganicCarbon(co2, getDkh(kh, water)).carbonate, getPpm(gh, water), getPpm(kh, water));
 }

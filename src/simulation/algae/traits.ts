@@ -54,9 +54,9 @@ const bloom = (traits: Omit<AlgaeTraits, 'thermal'>): AlgaeTraits => ({
  * grow from about pH 4 to past 9. Free CO₂ half-saturation for microalgae with
  * carbon-concentrating mechanisms runs well under 1 mg/L, and most take
  * bicarbonate too: at the affinity here, set by hand, on half a rate at 15 mg/L
- * of CO₂ bound in it, about 1 dKH. In culture, microalgae half-saturate on 0.05–2 ppm of nitrate,
- * and film sits in that range. Green water's 25 ppm departs from it: a
- * stand-in fitted from whole-tank runs.
+ * of CO₂ bound in it, about 1 dKH. In culture, microalgae half-saturate on
+ * 0.05–2 ppm of nitrate: green water sits at the top of that range and film
+ * in the middle.
  *
  * Green water is the sprinter, but a tank is not a culture: lit and on full
  * stores it grows at half Chlorella's culture maximum, 0.78 of its 1.56 a day
@@ -65,7 +65,7 @@ const bloom = (traits: Omit<AlgaeTraits, 'thermal'>): AlgaeTraits => ({
  * effluent and the 0.95 on rich centrate (Wang et al. 2010, Appl. Biochem.
  * Biotechnol. 162:1174). It needs richer water than film. A cycled tank's
  * trace of ammonia meets 6 % of its nitrogen need, a 2 ppm spike 80 %, and
- * 10 ppm of nitrate 29 %. Phosphate at 0.1 ppm meets a third of its need, a
+ * 10 ppm of nitrate 83 %. Phosphate at 0.1 ppm meets a third of its need, a
  * fed tank's 2 ppm 91 %.
  *
  * Film is the stayer: a third of a doubling a day, so it takes a week or two
@@ -73,7 +73,7 @@ const bloom = (traits: Omit<AlgaeTraits, 'thermal'>): AlgaeTraits => ({
  * ammonia meets 60 % of its nitrogen need, and 5 ppm of nitrate 83 %.
  *
  * A full habitat is as thick as a bloom gets to the eye: heavy green water's
- * 30 mg of dry cells a litre, about 300 µg of chlorophyll, and a green film's
+ * 30 mg of dry cells a litre, about 450 µg of chlorophyll at 1.5 %, and a green film's
  * 0.3 mg a cm² of glass. Those grams are the bloom's whole measure: what it
  * fixes and burns, holds of the nutrients and takes from the light all read them.
  *
@@ -115,7 +115,7 @@ export const ALGAE: Readonly<Record<AlgaeKind, AlgaeTraits>> = {
     co2HalfSaturation: 0.3,
     bicarbonateAffinity: 0.02,
     ammoniaHalfSaturation: 0.5,
-    nitrateHalfSaturation: 25,
+    nitrateHalfSaturation: 2,
     phosphateHalfSaturation: 0.2,
     tissueDensity: 0.03,
     sinkingSpeed: 0.1,

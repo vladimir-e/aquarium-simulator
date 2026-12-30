@@ -31,7 +31,7 @@ import { mapNutrients, NUTRIENTS } from '../../simulation/config/index.js';
 import { DEFAULT_CONFIG, withTunable, type TunableConfig } from '../../simulation/config/index.js';
 import { readHourAhead } from './ahead.js';
 import { bloomAt } from '../../simulation/tests/blooms.js';
-import { bloomCoverage } from '../../simulation/algae/index.js';
+import { bloomCoverage, sunkShare } from '../../simulation/algae/index.js';
 import { offshootStructure } from '../../simulation/plants/create-plant.js';
 import { atSize, withBudget } from '../../simulation/tests/plant.js';
 import { LEDGER_DECIMALS, readLedger, type BudgetRow, type Ledger, type LedgerTarget } from './ledger.js';
@@ -462,6 +462,16 @@ describe('readLedger', () => {
       expect(ledger.helps - ledger.hurts).toBeCloseTo(ledger.net, 10);
       state = next;
     }
+  });
+
+  it('reads what sinks of green water, a bloom at full condition too, and never of film', () => {
+    const state = produce(tank([]), (draft) => {
+      for (const kind of ALGAE_KINDS) draft.algae[kind] = bloomAt(draft, kind, 20);
+    });
+    const [green, film] = (['greenWater', 'film'] as const).map((bloom) => line(ledgerOf(state, { kind: 'algae', bloom })!, 'settling'));
+    const share = 24 * 100 * sunkShare(ALGAE.greenWater, state);
+    expect(Math.abs(Number(green!.text) - share)).toBeLessThan(0.05 * share);
+    expect(film).toBeUndefined();
   });
 
   it('reads the share of the plants’ light a bloom takes, and none with nothing planted', () => {

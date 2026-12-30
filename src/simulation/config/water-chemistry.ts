@@ -18,11 +18,15 @@ export interface WaterChemistryConfig {
 }
 
 export const waterChemistryDefaults: WaterChemistryConfig = {
+  // Bare calcite at pH 7 dissolves some 0.045 mg/cm² an hour far from saturation
+  // (Plummer et al. 1978, Am. J. Sci. 278:179), 18 mg off a rock's 400 cm².
   calciteDissolutionRate: 20,
-  // Clean calcite grows some 0.14 g/m² an hour per unit of Ω past 1 (Inskeep &
-  // Bloom 1985, Geochim. Cosmochim. Acta 49:2165), so 1 % of a tank's glass and
-  // leaves carrying any gives 0.25 mg/L/h at Ω 10. The engine's Ω, all GH read as
-  // calcium and no activity correction, stands at about three times the real one there.
+  // Clean calcite grows in proportion to Ω − 1, some 0.14 g/m² an hour per unit
+  // (Inskeep & Bloom 1985, Geochim. Cosmochim. Acta 49:2165). A tank has little of
+  // it to grow on, the more the further past saturation it stands, so the square
+  // is a smooth shape chosen for both. It meets that law at Ω 10, on 0.1 % of the
+  // glass and leaves: a share set by hand, the phosphate and organics of tank
+  // water poisoning most of what starts.
   calcitePrecipitationRate: 0.0003,
   tanninLeachRate: 0.0003,
   tanninPka: 4.5,

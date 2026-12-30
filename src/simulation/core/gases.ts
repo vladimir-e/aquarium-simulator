@@ -68,8 +68,9 @@ const K_BICARBONATE = 10 ** -10.33;
  * How many times faster CO₂ crosses the surface film, moving at `velocity`
  * cm/h, for reacting on its way over: Hoover & Berkshire (1969), J. Geophys.
  * Res. 74:456. The hydroxide of water past pH 9 takes it inside the film,
- * which holds the gradient steep; in water a fish lives in, stirred at all, it
- * is all but 1.
+ * which holds the gradient steep. In water a fish lives in it is a few percent
+ * under a filter's flow, a fifth where the water barely stirs, and doubles the
+ * crossing where it stands still.
  */
 export function co2Enhancement(ph: number, velocity: number): number {
   const protons = 10 ** -ph;
