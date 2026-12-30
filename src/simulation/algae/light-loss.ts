@@ -1,14 +1,15 @@
 /**
- * What the blooms take from the light, by Beer–Lambert on their coverage; a
- * kind's habitat decides how the light crosses it. Suspended in the column it
- * is spread over the depth, so it joins the water's extinction in proportion
- * to its coverage. On the lit surfaces it is a coat, and the share of a
- * surface it covers passes `e^(−D)` of the light, D a full coat's optical
- * depth. A leaf is a lit surface, coated at the kind's coverage.
+ * What the blooms take from the light, by Beer–Lambert on their tissue at
+ * `algaeAbsorption`; a kind's habitat decides how the light crosses it.
+ * Suspended in the column it is spread over the depth, so its grams a cm³ join
+ * the water's extinction. On the lit surfaces it is a coat, and the share of a
+ * surface it covers passes `e^(−D)` of the light, D the optical depth of a full
+ * coat's grams a cm². A leaf is a lit surface, coated at the kind's coverage.
  */
 
 import type { SimulationState } from '../state.js';
 import type { OpticsConfig } from '../config/optics.js';
+import { CM3_PER_LITER } from '../core/film.js';
 import { ALGAE, ALGAE_KINDS, type AlgaeHabitat, type AlgaeKind } from './traits.js';
 import { mapKinds } from './blooms.js';
 import { bloomCoverage } from './habitat.js';
@@ -23,9 +24,10 @@ export interface BloomLightLoss {
   coat: number;
 }
 
-const LOSS: Record<AlgaeHabitat, (fill: number, optics: OpticsConfig) => BloomLightLoss> = {
-  column: (fill, optics) => ({ extinction: fill * optics.algaeAttenuationPerCm, coat: 0 }),
-  surfaces: (fill, optics) => ({ extinction: 0, coat: fill * -Math.expm1(-optics.algaeCoatOpticalDepth) }),
+/** What a habitat's bloom takes at this fill, 0–1, `absorbed` the light-blocking cm² a full unit of the habitat holds. */
+const LOSS: Record<AlgaeHabitat, (fill: number, absorbed: number) => BloomLightLoss> = {
+  column: (fill, absorbed) => ({ extinction: (fill * absorbed) / CM3_PER_LITER, coat: 0 }),
+  surfaces: (fill, absorbed) => ({ extinction: 0, coat: fill * -Math.expm1(-absorbed) }),
 };
 
 /** What the tank's water and its blooms take from the light, as they stand. */
@@ -38,7 +40,10 @@ export interface LightLoss {
 }
 
 export function lightLoss(tank: BloomTank, optics: OpticsConfig): LightLoss {
-  const loss = mapKinds((kind) => LOSS[ALGAE[kind].habitat](bloomCoverage(tank, kind) / 100, optics));
+  const loss = mapKinds((kind) => {
+    const { habitat, tissueDensity } = ALGAE[kind];
+    return LOSS[habitat](bloomCoverage(tank, kind) / 100, tissueDensity * optics.algaeAbsorption);
+  });
   return {
     extinction: ALGAE_KINDS.reduce((k, kind) => k + loss[kind].extinction, optics.waterAttenuationPerCm),
     leafPass: ALGAE_KINDS.reduce((passed, kind) => passed * (1 - loss[kind].coat), 1),

@@ -389,7 +389,7 @@ export function projectNitritePeak(
     const wasteHour = decompose(waste, shares('waste'));
     const mulmHour = decompose(reserve, shares('mulm'));
     waste = addOrganics(waste, scaleOrganics(wasteHour.rotted, -1), scaleOrganics(wasteHour.settled, -1), steadyInflow);
-    reserve = addOrganics(reserve, wasteHour.settled, food.settled, scaleOrganics(mulmHour.rotted, -1));
+    reserve = addOrganics(reserve, wasteHour.settled, food.settled, ahead.bloomMulm, scaleOrganics(mulmHour.rotted, -1));
 
     const seen = ammonia + gills;
     const rotted = ammoniaIn(addOrganics(food.rotted, wasteHour.rotted, mulmHour.rotted));

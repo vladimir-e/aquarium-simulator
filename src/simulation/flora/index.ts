@@ -42,6 +42,7 @@ import {
   sporeFixer,
   sporesBuilt,
   sporesUptake,
+  sunkShare,
   type AlgaeKind,
   type BloomLight,
 } from '../algae/index.js';
@@ -76,6 +77,8 @@ export interface BloomHour {
   fluxes: FloraFluxes;
   /** Waste shed, apart from a die-back's one-off lump. */
   shedding: Organics;
+  /** What sank out of the water, into the bed's mulm or, over a bare floor, the waste. */
+  settled: Organics;
   /** mg of each form its stores and its spores took up from the water. */
   waterUptake: FormVector;
   /** g of structure its spores landed. */
@@ -107,8 +110,8 @@ const sumForms = (vectors: readonly FormVector[]): FormVector =>
 const moved = (resource: NutrientForm | 'oxygen' | 'co2' | 'gh' | 'kh', delta: number, source: string): Effect[] =>
   delta !== 0 ? [{ tier: 'active', resource, delta, source }] : [];
 
-const wasted = (waste: Organics, source: string): Effect[] =>
-  waste.grams !== 0 ? [{ tier: 'active', resource: 'waste', delta: waste, source }] : [];
+const wasted = (waste: Organics, source: string, resource: 'waste' | 'mulm' = 'waste'): Effect[] =>
+  waste.grams !== 0 ? [{ tier: 'active', resource, delta: waste, source }] : [];
 
 /** The gases the flora's hour runs on. */
 export interface FloraGases {
@@ -280,10 +283,11 @@ export function openFlora(state: SimulationState, config: TunableConfig, carbon:
     );
     const conditions = [...vitalities, ...bloomVitalities].map((vitality) => vitality.newCondition);
 
-    // 6. Losses: low condition sheds, condition 0 kills.
-    const losses = flora.map(({ p }, i) => loseFlora(steps[i].state, p, conditions[i], plantsConfig));
-    const plantLosses = losses.slice(0, plantCount);
-    const bloomLosses = losses.slice(plantCount);
+    // 6. Losses: low condition sheds, suspended cells sink, condition 0 kills.
+    const plantLosses = plants.map(({ p }, i) => loseFlora(steps[i].state, p, conditions[i], plantsConfig));
+    const bloomLosses = blooms.map(({ p, traits }, k) =>
+      loseFlora(steps[plantCount + k].state, p, conditions[plantCount + k], plantsConfig, sunkShare(traits, state))
+    );
     const plantShedding = addOrganics(...plantLosses.map((loss) => loss.shed));
     const effects = [
       ...uptakeEffects,
@@ -292,6 +296,11 @@ export function openFlora(state: SimulationState, config: TunableConfig, carbon:
       ...wasted(addOrganics(...plantLosses.map((loss) => loss.died)), 'plant-death'),
       ...wasted(addOrganics(...bloomLosses.map((loss) => loss.shed)), 'algae-shedding'),
       ...wasted(addOrganics(...bloomLosses.map((loss) => loss.died)), 'algae-death'),
+      ...wasted(
+        addOrganics(...bloomLosses.map((loss) => loss.settled)),
+        'algae-settling',
+        state.equipment.substrate.type === 'none' ? 'waste' : 'mulm'
+      ),
     ];
 
     // 7. A buffer that holds a unit cuts it loose.
@@ -356,6 +365,7 @@ export function openFlora(state: SimulationState, config: TunableConfig, carbon:
         light: blooms[k].light,
         fluxes: steps[plantCount + k].fluxes,
         shedding: bloomLosses[k].shed,
+        settled: bloomLosses[k].settled,
         waterUptake: bloomUptakes[k],
         spores: spores[k].structure,
         allelopathy: bloomStress.assimilation,

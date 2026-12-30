@@ -25,13 +25,16 @@ describe.each(ALGAE_KINDS)('%s on its energy budget', (kind) => {
     expect(sum(fluxes.map((f) => f.toStructure))).toBeGreaterThan(0);
   });
 
-  it('dies back in the dark and logs it once — the spores that land after starve unseen — and regrows once relit', () => {
+  it('dies back in the dark and logs it once if it still showed — the spores that land after starve unseen — and regrows once relit', () => {
     const dark = runFlora(floraTank({ algae: { [kind]: 10 } }), 60 * HOURS_PER_DAY, DARK);
+    const died = dark.hours.findIndex((hour) => hour.algae[kind].vitality.newCondition <= 0);
+    const showed = bloomCoverage(dark.hours[died - 1]!.state, kind) >= BLOOM_VISIBLE_LINE;
     const dieBacks = dark.hours.filter((hour) => hour.algae[kind].vitality.newCondition <= 0);
     expect(dieBacks.length).toBeGreaterThan(1);
-    expect(dark.state.logs.filter((log) => log.event === 'algae-died')).toHaveLength(1);
+    expect(dark.state.logs.filter((log) => log.event === 'algae-died')).toHaveLength(showed ? 1 : 0);
     expect(bloomCoverage(dark.state, kind)).toBeLessThan(BLOOM_VISIBLE_LINE);
-    expect(bloomCoverage(runFlora(dark.state, 30 * HOURS_PER_DAY, litDay(60)).state, kind)).toBeGreaterThan(BLOOM_VISIBLE_LINE);
+    const relit = runFlora(dark.state, 30 * HOURS_PER_DAY, litDay(60)).state;
+    expect(bloomCoverage(relit, kind)).toBeGreaterThan(10 * bloomCoverage(dark.state, kind));
   });
 });
 

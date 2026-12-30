@@ -35,7 +35,7 @@ Tweaks apply to every setup in the run:
 | `--rock=calcite_rock:2` | Add hardscape pieces (type:count) |
 | `--tap-kh=8` | Tap water carbonate hardness, dKH |
 | `--tap-gh=10` | Tap water general hardness, dGH |
-| `--light=1.5` | Scale fixture PAR |
+| `--light=1.5`, `--light=1.5:12` | Scale fixture PAR, and set the hours a day it burns |
 | `--co2=4`, `--co2=off` | CO₂ bubbles per second, on an hour before the lights, or none |
 | `--air-pump` | Run an air stone all day |
 | `--gal=40` | Change tank volume |
@@ -45,6 +45,7 @@ Tweaks apply to every setup in the run:
 | `--heater=90`, `--heater=off` | Heater target, °F, or no heater: the water starts at the room's temperature. The heater keeps its rated wattage, so drive a hot tank with `--room=95 --heater=off`, as the `hot` setup does at 90 °F |
 | `--heater-off=30` | On that day the heater fails for good: the water cools from its target toward the room |
 | `--filter-off=30:12` | On that day the filter stops for that many hours, and the readings gain the days after it |
+| `--blackout=30:5` | On that day the light goes off for that many days, and the readings gain the days after it |
 | `--rescue=300:50%:5` | On that day, one extra water change of that share, with water at that dKH in place of the tap's |
 | `--filter-clean=4w:tank`, `--filter-clean=30:tap` | Rinse the filter media in tank or tap water, every period or once on that day |
 | `--media-swap=30`, `--media-swap=30:50%` | On that day, replace the filter media, or that share of them, with fresh |

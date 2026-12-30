@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calculateCo2Saturation, calculateO2Saturation, co2PerLitreOfAir, o2PerLitreOfAir, saturationVapourPressure, vapourDensity } from './gases.js';
+import { calculateCo2Saturation, calculateO2Saturation, co2Enhancement, co2PerLitreOfAir, o2PerLitreOfAir, saturationVapourPressure, vapourDensity } from './gases.js';
 
 describe('gas saturation', () => {
   it.each([
@@ -43,5 +43,20 @@ describe('water vapour', () => {
 
   it('weighs what saturated air holds at 20 °C, 17.3 g a cubic metre', () => {
     expect(vapourDensity(saturationVapourPressure(20), 20)).toBeCloseTo(17.3, 1);
+  });
+});
+
+describe('co2Enhancement', () => {
+  it('is all but 1 in the stirred water fish live in, and climbs with the hydroxide past pH 9', () => {
+    for (const ph of [6, 7, 8]) expect(co2Enhancement(ph, 14)).toBeCloseTo(1, 1);
+    const high = [8.5, 9, 9.5, 10, 10.5].map((ph) => co2Enhancement(ph, 14));
+    high.slice(1).forEach((enhancement, i) => expect(enhancement).toBeGreaterThan(high[i]!));
+    expect(high.at(-1)).toBeGreaterThan(1.5);
+  });
+
+  it('counts for less the thinner the film the CO₂ has to react in, and for nothing in none', () => {
+    const [still, brisk] = [1.4, 14].map((velocity) => co2Enhancement(10, velocity)) as [number, number];
+    expect(still).toBeGreaterThan(brisk);
+    expect(co2Enhancement(10, 1e4)).toBeCloseTo(1, 3);
   });
 });

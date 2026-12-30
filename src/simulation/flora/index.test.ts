@@ -387,7 +387,7 @@ describe.each(ALGAE_KINDS)('processFlora — %s', (kind) => {
     expect(result.algae[kind].waterUptake.phosphate).toBeGreaterThan(0);
   });
 
-  it('closes its organics from what the pass reports: fixed less burned and shed, and the spores that landed', () => {
+  it('closes its organics from what the pass reports: fixed less burned, shed and settled, and the spores that landed', () => {
     const hurt = produce(floraTank({ algae: { [kind]: 10 }, ...LIT }), (draft) => {
       draft.algae[kind].condition = 60;
     });
@@ -396,7 +396,7 @@ describe.each(ALGAE_KINDS)('processFlora — %s', (kind) => {
     expect(hour.shedding.grams).toBeGreaterThan(0);
     expect(hour.spores).toBeGreaterThan(0);
     expect(floraOrganics(result.state.algae[kind].budget)).toBeCloseTo(
-      floraOrganics(hurt.algae[kind].budget) + hour.fluxes.assimilated - totalBurned(hour.fluxes) - hour.shedding.grams + hour.spores,
+      floraOrganics(hurt.algae[kind].budget) + hour.fluxes.assimilated - totalBurned(hour.fluxes) - hour.shedding.grams - hour.settled.grams + hour.spores,
       10
     );
   });

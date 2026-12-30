@@ -1,19 +1,20 @@
 /**
  * Hardscape equipment: surface for the biofilm, and what each piece does to
  * the water's hardness. Calcite dissolves into Ca²⁺ and carbonate, adding GH
- * and KH alike until the water is saturated with it. Driftwood leaches tannic
- * acid, a weak one, that spends KH until its tannins run out or the water is
- * as acid as they are.
+ * and KH alike until the water is saturated with it, and past that comes back
+ * out as scale, rock in the tank or not. Driftwood leaches tannic acid, a weak
+ * one, that spends KH until its tannins run out or the water is as acid as
+ * they are.
  */
 
 import { produce } from 'immer';
 import type { Effect } from '../core/effects.js';
 import type { Resources, SimulationState } from '../state.js';
 import { type WaterChemistryConfig, waterChemistryDefaults } from '../config/water-chemistry.js';
-import { acidity, calciteBackPressure, getPh } from '../core/carbonate.js';
-import { MW_CACO3, MW_CO2 } from '../core/chemistry.js';
+import { acidity, carbonAt, carbonateKh, saturationOf, totalCarbon } from '../core/carbonate.js';
+import { CACO3_PER_DEGREE, MW_CACO3, MW_CO2 } from '../core/chemistry.js';
 import { risingRoot } from '../core/kinetics.js';
-import { getPpm } from '../resources/helpers.js';
+import { getDkh, getPpm } from '../resources/helpers.js';
 
 export type HardscapeType = 'neutral_rock' | 'calcite_rock' | 'driftwood' | 'plastic_decoration';
 
@@ -129,7 +130,7 @@ export function tanninDissociation(ph: number, config: WaterChemistryConfig = wa
 }
 
 export interface ScapeHour {
-  /** mg of CaCO3 the calcite rocks dissolve: each lands twice, as GH from the calcium and KH from the carbonate. */
+  /** mg of CaCO3 dissolved, net of what precipitates: each lands twice, as GH from the calcium and KH from the carbonate. */
   dissolved: number;
   /** mg of CaCO3 the tannins given up neutralise. */
   acid: number;
@@ -137,42 +138,68 @@ export interface ScapeHour {
   leached: number;
 }
 
+const CO2_PER_CALCITE = MW_CO2 / MW_CACO3;
+
+const PH_RANGE = [0, 14] as const;
+
 /**
- * What the scape does to the water over an hour. Calcite dissolves in
- * proportion to [H⁺] and to how far the water is from saturation, 1 − Ω, and
- * wood gives up its tannins as far as they dissociate. Both are read at the
- * water the hour ends on, so neither runs past where it would come to rest.
+ * mg of CaCO3 the hour dissolves at this acidity and saturation Ω, one law
+ * through Ω = 1. A rock trades with the water in proportion to [H⁺] and to
+ * 1 − Ω, either way. Past saturation the water also drops its own, on the
+ * surfaces and specks it finds to start on: at the square of Ω − 1, the
+ * second-order growth crystals follow, so it creeps where water stands a
+ * little past and runs where a bloom has lifted it far.
+ */
+export function calciteDissolved(
+  rocks: number,
+  water: number,
+  protons: number,
+  saturation: number,
+  config: WaterChemistryConfig = waterChemistryDefaults
+): number {
+  const past = Math.max(0, saturation - 1);
+  return rocks * config.calciteDissolutionRate * protons * (1 - saturation) - water * config.calcitePrecipitationRate * past * past;
+}
+
+/**
+ * What calcite and the scape do to the water over an hour. Calcite dissolves or
+ * precipitates and wood gives up its tannins as far as they dissociate, all
+ * read at the water the hour ends on, so none runs past where it would come to
+ * rest. The carbon stays in the water: calcite brings a carbonate for the two
+ * equivalents of KH it moves, and acid brings none.
  *
- * KH gained lowers [H⁺] and frees more acid, so the hour's gain is the one root
- * of a rising function.
+ * So each pH the hour could end at takes one amount of calcite to get there,
+ * more of it the higher the pH, while less dissolves: the two meet once.
  */
 export function scapeHour(
   { co2, kh, gh, water }: ScapeWater,
   items: readonly HardscapeItem[],
   config: WaterChemistryConfig = waterChemistryDefaults
 ): ScapeHour {
-  const rocks = items.filter((item) => item.type === 'calcite_rock').length * config.calciteDissolutionRate;
+  if (water <= 0) return { dissolved: 0, acid: 0, leached: 0 };
+  const rocks = items.filter((item) => item.type === 'calcite_rock').length;
   const tannins = items.reduce((total, item) => total + item.tannins, 0);
-  if (water <= 0 || (rocks <= 0 && tannins <= 0)) return { dissolved: 0, acid: 0, leached: 0 };
+  const carbon = totalCarbon(co2, getDkh(kh, water));
+  const degree = water * CACO3_PER_DEGREE;
 
-  const endingAt = (gained: number): ScapeHour => {
-    const ph = getPh({ co2, kh: kh + gained, water });
-    const back = calciteBackPressure(kh + gained, ph, water);
+  const endingAt = (ph: number): ScapeHour & { taken: number } => {
     const leached = config.tanninLeachRate * tanninDissociation(ph, config);
-    return {
-      dissolved: (rocks * Math.max(0, acidity(ph) - back * gh)) / (1 + rocks * back),
-      acid: tannins * leached,
-      leached,
-    };
+    const acid = tannins * leached;
+    const uncarbonated = carbonateKh(0, ph);
+    const perCarbon = carbonateKh(carbonAt(1, ph).co2, ph) - uncarbonated;
+    const taken =
+      (degree * (uncarbonated + perCarbon * carbon) - kh + acid) / (1 - CACO3_PER_DEGREE * perCarbon * CO2_PER_CALCITE);
+    const { carbonate } = carbonAt(Math.max(0, carbon + getPpm(taken * CO2_PER_CALCITE, water)), ph);
+    const saturation = saturationOf(carbonate, Math.max(0, getPpm(gh + taken, water)));
+    return { dissolved: calciteDissolved(rocks, water, acidity(ph), saturation, config), acid, leached, taken };
   };
 
-  const least = -tannins * config.tanninLeachRate;
-  const gained = risingRoot(
-    (gain) => gain - endingAt(gain).dissolved + endingAt(gain).acid,
-    least,
-    endingAt(least).dissolved
-  );
-  return endingAt(gained);
+  const end = risingRoot((ph) => {
+    const { taken, dissolved } = endingAt(ph);
+    return taken - dissolved;
+  }, ...PH_RANGE);
+  const { dissolved, acid, leached } = endingAt(end);
+  return { dissolved, acid, leached };
 }
 
 export interface HardscapeUpdateResult {
@@ -187,15 +214,15 @@ export function hardscapeUpdate(
   const { dissolved, acid, leached } = scapeHour(state.resources, state.equipment.hardscape.items, config);
 
   const effects: Effect[] = [];
-  if (dissolved > 0) {
+  if (dissolved !== 0) {
     effects.push(
-      { tier: 'immediate', resource: 'kh', delta: dissolved, source: 'calcite-dissolution' },
-      { tier: 'immediate', resource: 'gh', delta: dissolved, source: 'calcite-dissolution' },
+      { tier: 'immediate', resource: 'kh', delta: dissolved, source: 'calcite' },
+      { tier: 'immediate', resource: 'gh', delta: dissolved, source: 'calcite' },
       {
         tier: 'active',
         resource: 'co2',
-        delta: getPpm((dissolved * MW_CO2) / MW_CACO3, state.resources.water),
-        source: 'calcite-dissolution',
+        delta: getPpm(dissolved * CO2_PER_CALCITE, state.resources.water),
+        source: 'calcite',
       }
     );
   }

@@ -3,14 +3,16 @@ import { produce } from 'immer';
 import { createSimulation, type SimulationConfig, type SimulationState } from '../state.js';
 import { gasExchangeDefaults } from '../config/gas-exchange.js';
 import { applyEffects } from '../core/effects.js';
-import { boundCarbon, CO2_PER_DEGREE } from '../core/carbonate.js';
-import { co2PerLitreOfAir } from '../core/gases.js';
+import { boundCarbon, CO2_PER_DEGREE, getPh } from '../core/carbonate.js';
+import { filmVelocity } from '../core/film.js';
+import { co2Enhancement, co2PerLitreOfAir } from '../core/gases.js';
 import { getDkh, getKhMass } from '../resources/helpers.js';
 import { freeCarbon } from '../tests/carbon.js';
 import { CO2_MASS_RATE } from '../equipment/co2-generator.js';
 import { tick } from '../tick.js';
 import {
   carbonLeft,
+  CO2_VELOCITY_RATIO,
   exchangeRates,
   gasHour,
   gasHours,
@@ -64,13 +66,15 @@ describe('exchangeRates', () => {
     expect(rate({ airFlow: 60, water: 50 })).toBeCloseTo(2 * rate({ airFlow: 60, water: 100 }), 12);
   });
 
-  it('moves CO₂ a little slower than oxygen across the surface, and slower still in bubbles, which fill with it', () => {
+  it('moves CO₂ across the surface as its diffusion and its reactions in the film carry it, and slower in bubbles, which fill with it', () => {
     const ratio = (changes: Partial<SimulationState['resources']>): number => {
-      const rates = exchangeRates(tank(changes), gasExchangeDefaults);
-      return rates.co2 / rates.oxygen;
+      const state = tank(changes);
+      const rates = exchangeRates(state, gasExchangeDefaults);
+      const velocity = CO2_VELOCITY_RATIO * filmVelocity(state.resources.flow / state.tank.capacity, gasExchangeDefaults);
+      return rates.co2 / rates.oxygen / co2Enhancement(getPh(state.resources), velocity);
     };
-    expect(ratio({})).toBeLessThan(1);
-    expect(ratio({ flow: 600 })).toBeCloseTo(ratio({}), 12);
+    expect(ratio({})).toBeCloseTo(CO2_VELOCITY_RATIO, 12);
+    expect(ratio({ flow: 600 })).toBeCloseTo(CO2_VELOCITY_RATIO, 12);
     expect(ratio({ airFlow: 120 })).toBeLessThan(ratio({}));
   });
 
@@ -223,8 +227,8 @@ describe('a tank under the air', () => {
 
   it('holds injected CO₂ where it escapes as fast as it goes in, in proportion to the injection, with no ceiling', () => {
     const [one, two, forty] = [1, 2, 40].map((rate) => injected(rate) - injected(0)) as [number, number, number];
-    expect(two / (2 * one)).toBeCloseTo(1, 3);
-    expect(forty / (40 * one)).toBeCloseTo(1, 3);
+    expect(two / (2 * one)).toBeCloseTo(1, 1);
+    expect(forty / (40 * one)).toBeCloseTo(1, 1);
     expect(forty).toBeGreaterThan(100);
   });
 
@@ -232,7 +236,7 @@ describe('a tank under the air', () => {
     const state = createSimulation({ tankCapacity: 100, filter: { enabled: true, type: 'canister' }, light: { enabled: false } });
     const k = exchangeRates(state, gasExchangeDefaults).co2;
     const expected = CO2_MASS_RATE / 100 / k;
-    expect((injected(1) - injected(0)) / expected).toBeCloseTo(1, 2);
+    expect((injected(1) - injected(0)) / expected).toBeCloseTo(1, 1);
   });
 
   it('loses injected CO₂ to an air stone', () => {

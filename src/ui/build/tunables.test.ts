@@ -71,7 +71,7 @@ describe('tunableSections', () => {
 
     expect(optics.fields.map((field) => field.path)).toEqual(['optics.waterAttenuationPerCm', 'optics.leafAttenuationPerLai']);
     expect(optics.groups).toEqual([
-      { label: 'Blooms', fields: [expect.objectContaining({ path: 'optics.algaeAttenuationPerCm' }), expect.objectContaining({ path: 'optics.algaeCoatOpticalDepth' })] },
+      { label: 'Blooms', fields: [expect.objectContaining({ path: 'optics.algaeAbsorption' })] },
     ]);
   });
 

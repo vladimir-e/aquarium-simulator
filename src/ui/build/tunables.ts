@@ -129,7 +129,7 @@ const DECOMPOSITION = grouped(decompositionConfigMeta, [
 ]);
 
 const OPTICS = grouped(opticsConfigMeta, [
-  { label: 'Blooms', keys: ['algaeAttenuationPerCm', 'algaeCoatOpticalDepth'] },
+  { label: 'Blooms', keys: ['algaeAbsorption'] },
 ]);
 
 const SECTIONS: readonly SectionSpec[] = [

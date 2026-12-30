@@ -32,6 +32,14 @@ describe('a filter left off', () => {
   });
 });
 
+describe('a blackout', () => {
+  it('leaves the light off from the keeper’s hour for its days', () => {
+    const lit = (hours: number): boolean =>
+      keepTank({ ...findSetup('nano'), blackout: { day: 1, days: 2 } }, { config: DEFAULT_CONFIG, untilTick: hours }).equipment.light.enabled;
+    expect([19, 20, 67, 68].map(lit)).toEqual([true, false, false, true]);
+  });
+});
+
 describe('a chore set for one day', () => {
   it('is done once, at the keeper’s hour of it, and watched from there', () => {
     const setup: Setup = {

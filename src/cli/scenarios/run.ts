@@ -12,6 +12,7 @@ import {
   isKeeperHourOf,
   rescapeTank,
   rescueTank,
+  runBlackout,
   runOutage,
   thinToFloor,
 } from './keeper.js';
@@ -83,6 +84,7 @@ export function keepTank(setup: Setup, { config, untilTick, observe, onRefusal }
       state = failHeater(state);
     }
     if (setup.filterOff !== undefined && setup.filter !== null) state = runOutage(state, setup.filterOff);
+    if (setup.blackout !== undefined && setup.light !== null) state = runBlackout(state, setup.blackout);
     if (setup.rescue !== undefined && isKeeperHourOf(setup.rescue.day, state.tick)) {
       const result = rescueTank(state, setup.rescue, config);
       if (result.state === state) onRefusal?.('waterChange', result.message);
@@ -117,7 +119,8 @@ type Readout = Record<ReadingId, number | null>;
 
 export function runScenario(setup: Setup, { days, config, traceDay, onRefusal }: RunOptions): ScenarioResult {
   const oneOffs = setup.schedule.flatMap((entry) => ('on' in entry ? [entry.on] : []));
-  const marks = sampleDays(days, setup.filterOff === undefined ? oneOffs : [setup.filterOff.day, ...oneOffs]);
+  const outages = [setup.filterOff, setup.blackout].flatMap((outage) => (outage === undefined ? [] : [outage.day]));
+  const marks = sampleDays(days, [...outages, ...oneOffs]);
   let start: Readout | undefined;
   const cells = Object.fromEntries(READINGS.map((r) => [r.id, [] as Cell[]])) as Record<ReadingId, Cell[]>;
   const trace: TraceRow[] = [];

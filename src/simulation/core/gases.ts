@@ -1,5 +1,6 @@
 import { MG_PER_G, MW_CO2, MW_H2O, MW_O2 } from './chemistry.js';
 import { KELVIN } from './kinetics.js';
+import { SOLUTE_DIFFUSIVITY } from './film.js';
 
 /** CO₂'s Henry constant at 25 °C, mol/L per atmosphere, and the van 't Hoff temperature it falls with warmth on, K (Sander 2015). */
 const CO2_HENRY = 0.034;
@@ -50,4 +51,31 @@ export function saturationVapourPressure(temperature: number): number {
 /** Grams of water a cubic metre of air carries at `pressure` Pa of vapour. */
 export function vapourDensity(pressure: number, temperature: number): number {
   return ((pressure / PASCALS_PER_ATMOSPHERE) * MW_H2O * LITRES_PER_M3) / molarVolume(temperature);
+}
+
+const SECONDS_PER_HOUR = 3600;
+
+/** CO₂ + H₂O → HCO₃⁻ + H⁺, /s, and CO₂ + OH⁻ → HCO₃⁻, L/(mol·s), at 25 °C (Johnson 1982). */
+const CO2_HYDRATION = 0.037;
+const CO2_HYDROXYLATION = 8500;
+
+/** H₂O ⇌ H⁺ + OH⁻, and carbonic acid's two dissociations. */
+const WATER_ION_PRODUCT = 1e-14;
+const K_CARBONIC = 10 ** -6.35;
+const K_BICARBONATE = 10 ** -10.33;
+
+/**
+ * How many times faster CO₂ crosses the surface film, moving at `velocity`
+ * cm/h, for reacting on its way over: Hoover & Berkshire (1969), J. Geophys.
+ * Res. 74:456. The hydroxide of water past pH 9 takes it inside the film,
+ * which holds the gradient steep; in water a fish lives in, stirred at all, it
+ * is all but 1.
+ */
+export function co2Enhancement(ph: number, velocity: number): number {
+  const protons = 10 ** -ph;
+  const reaction = SECONDS_PER_HOUR * (CO2_HYDRATION + (CO2_HYDROXYLATION * WATER_ION_PRODUCT) / protons);
+  const tau = 1 + protons ** 2 / (K_CARBONIC * (K_BICARBONATE + protons));
+  const film = SOLUTE_DIFFUSIVITY / velocity;
+  const reach = film * Math.sqrt((reaction * tau) / SOLUTE_DIFFUSIVITY);
+  return tau / (tau - 1 + Math.tanh(reach) / reach);
 }

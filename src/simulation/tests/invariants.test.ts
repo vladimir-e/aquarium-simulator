@@ -57,6 +57,9 @@ function run(state: SimulationState, hours: number, config = DEFAULT_CONFIG): Si
   return running;
 }
 
+/** Water that drops no scale, for the ledgers of all that moves KH and carbon beside it. */
+const UNSCALED = withTunable(DEFAULT_CONFIG, 'waterChemistry.calcitePrecipitationRate', 0);
+
 /** The organic matter the livestock hold: the fish's budgets and every clutch, laid or carried, at their composition, their guts, and the colonies. */
 function livestockOrganics({ fish, clutches, colonies = [] }: Pick<SimulationState, 'fish' | 'clutches'> & Partial<Pick<SimulationState, 'colonies'>>): Organics {
   const bodies = sum(fish.map(fishOrganics)) + sum(clutches.map(clutchOrganics));
@@ -278,7 +281,7 @@ describe('nitrogen mass', () => {
     expect(nitrogenInPools(end) / nitrogenInPools(start)).toBeCloseTo(1, 10);
   });
 
-  it('is conserved with every mineral as snails boom on food left lying and film, then starve, against the food alone', () => {
+  it('is conserved with every mineral as snails boom on food left lying and film, then starve in the dark, against the food alone', () => {
     const { foodNitrogenFraction: n } = DEFAULT_CONFIG.livestock;
     const minerals = DEFAULT_CONFIG.nutrients.foodMineralContent;
     const start = produce(cycledBareTank(), (draft) => {
@@ -293,7 +296,13 @@ describe('nitrogen mass', () => {
     for (let day = 0; day < 50; day++) {
       const meal = day < 20 ? 0.3 : 0;
       fed += meal;
-      state = run(produce(state, (draft) => void (draft.resources.food = addOrganics(draft.resources.food, ofFood(meal)))), 24);
+      state = run(
+        produce(state, (draft) => {
+          draft.resources.food = addOrganics(draft.resources.food, ofFood(meal));
+          draft.equipment.light.enabled = meal > 0;
+        }),
+        24
+      );
       most = Math.max(most, heads(state));
     }
 
@@ -531,7 +540,7 @@ describe('carbon mass', () => {
 
   /** No gas crosses the surface; the lid is what keeps the water in. */
   const SEALED: TunableConfig = {
-    ...DEFAULT_CONFIG,
+    ...UNSCALED,
     gasExchange: { ...DEFAULT_CONFIG.gasExchange, stillFilm: Number.MAX_VALUE, briskFilm: Number.MAX_VALUE, bubbleTransfer: 0 },
   };
   const sealed = (state: SimulationState): SimulationState =>
@@ -750,6 +759,23 @@ describe('carbon mass', () => {
     expect((carbonIn(dissolved) - carbonIn(rocky)) / (((rock / MW_CACO3) * MW_C) / 1000)).toBeCloseTo(1, 9);
   });
 
+  it('leaves with the scale a sealed tank of hard water stripped of its CO₂ drops, a carbonate for each calcium', () => {
+    const scaling = { ...SEALED, waterChemistry: DEFAULT_CONFIG.waterChemistry };
+    const start = sealed(
+      produce(createSimulation({ tankCapacity: 100, tapKh: 10, tapGh: 12, substrate: { type: 'none' } }), (draft) => {
+        draft.resources.co2 = 0.01;
+      })
+    );
+    const end = run(start, 48, scaling);
+    const scale = start.resources.gh - end.resources.gh;
+
+    expect(scale).toBeGreaterThan(0);
+    expect((alkalinityNetOfNitrogen(start) - alkalinityNetOfNitrogen(end)) / scale).toBeCloseTo(1, 6);
+    expect((carbonIn(start) - carbonIn(end)) / (((scale / MW_CACO3) * MW_C) / 1000)).toBeCloseTo(1, 6);
+    expect(end.resources.co2).toBeGreaterThan(start.resources.co2);
+    expect(getPh(end.resources)).toBeLessThan(getPh(start.resources));
+  });
+
   it('is taken past the free CO₂ by a sealed bicarbonate user, its KH standing and its pH climbing', () => {
     const start = sealed(
       produce(createSimulation({ tankCapacity: 100, tapKh: 6, substrate: { type: 'none' }, light: { enabled: true, par: 200, schedule: { startHour: 0, duration: 24 } } }), (draft) => {
@@ -945,13 +971,13 @@ describe('blooms and their crash', () => {
       draft.resources.potassium = 10 * draft.resources.water;
       draft.resources.iron = 0.2 * draft.resources.water;
     });
-    bloomed = run(start, LIT_DAYS * 24);
+    bloomed = run(start, LIT_DAYS * 24, UNSCALED);
     crashed = produce(bloomed, (draft) => {
       draft.equipment.light.enabled = false;
     });
     for (let hour = 0; hour < BLACKOUT_DAYS * 24; hour++) {
       const before = crashed;
-      crashed = tick(crashed);
+      crashed = tick(crashed, UNSCALED);
       peakAmmonia = Math.max(peakAmmonia, crashed.resources.ammonia);
       dieBacks += ALGAE_KINDS.filter((kind) => before.algae[kind].condition < 100 && crashed.algae[kind].condition === 100).length;
     }
@@ -990,8 +1016,9 @@ describe('a bloom fed on ammonia', () => {
     fed = run(start, 3 * 24);
   });
 
-  it('builds the ammonia the water loses into its tissue, with no nitrate to take', () => {
-    const tissueNitrogen = (state: SimulationState): number => (floraContent(state).nitrate / MW_NO3) * MW_N;
+  it('builds the ammonia the water loses into its tissue and what sinks of it, with no nitrate to take', () => {
+    const tissueNitrogen = (state: SimulationState): number =>
+      ((floraContent(state).nitrate + pooled(state).nutrients.nitrate) / MW_NO3) * MW_N;
     const ammoniaNitrogen = (state: SimulationState): number => (state.resources.ammonia / MW_NH3) * MW_N;
 
     const gained = tissueNitrogen(fed) - tissueNitrogen(start);
@@ -1003,6 +1030,24 @@ describe('a bloom fed on ammonia', () => {
 
   it('conserves nitrogen through the ammonia it builds into tissue', () => {
     expect(nitrogenInPools(fed) / nitrogenInPools(start)).toBeCloseTo(1, 10);
+  });
+
+  it('lands what sinks of it in the bed as mulm, and over a bare floor in the waste', () => {
+    for (const type of ['gravel', 'none'] as const) {
+      const over = produce(start, (draft) => {
+        draft.equipment.substrate = freshSubstrate(type, draft.tank.capacity);
+      });
+      const { settled } = runHour(over).flora.algae.greenWater;
+      const still = runHour(produce(over, (draft) => void (draft.algae.greenWater = bloomAt(draft, 'greenWater', 0)))).end;
+      const end = tick(over);
+      const gained = (pool: (state: SimulationState) => Organics): number => pool(end).grams - pool(still).grams;
+      const mulm = gained(({ equipment }) => equipment.substrate.organicReserve);
+      const waste = gained(({ resources }) => resources.waste);
+
+      expect(settled.grams).toBeGreaterThan(0);
+      expect((type === 'none' ? waste : mulm) / settled.grams).toBeCloseTo(1, 2);
+      expect((type === 'none' ? mulm : waste) / settled.grams).toBeCloseTo(0, 2);
+    }
   });
 });
 
@@ -1029,12 +1074,13 @@ describe('alkalinity around the nitrogen loop', () => {
       draft.resources.potassium = 10 * draft.resources.water;
       draft.resources.iron = 0.2 * draft.resources.water;
     });
-    lit = run(start, LIT_DAYS * 24);
+    lit = run(start, LIT_DAYS * 24, UNSCALED);
     dark = run(
       produce(lit, (draft) => {
         draft.equipment.light.enabled = false;
       }),
-      BLACKOUT_DAYS * 24
+      BLACKOUT_DAYS * 24,
+      UNSCALED
     );
   });
 
@@ -1156,7 +1202,7 @@ describe('a plant dying in the dark', () => {
     draft.equipment.light.enabled = false;
     draft.resources.nitrate = 20 * draft.resources.water;
   });
-  const end = tick(start);
+  const end = tick(start, UNSCALED);
 
   it('leaves its stores in the waste with its tissue, nitrogen and KH net of it conserved', () => {
     expect(end.plants).toHaveLength(0);

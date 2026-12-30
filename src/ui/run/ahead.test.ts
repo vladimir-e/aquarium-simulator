@@ -183,12 +183,15 @@ describe('readHourAhead', () => {
     const readsTheRot = (state: SimulationState, next: SimulationState): void => {
       const { rot } = readHourAhead(state, config);
       const { flora, livestock, bodies } = runHour(state, config);
-      const landed = [flora, livestock, bodies].flatMap(({ effects }) => effects.filter((effect) => effect.resource === 'waste'));
+      const landed = (pool: 'waste' | 'mulm'): number =>
+        [flora, livestock, bodies]
+          .flatMap(({ effects }) => effects.filter((effect) => effect.resource === pool))
+          .reduce((sum, effect) => sum + deltaOf(effect), 0);
       const left = mapPools((pool) => rot[pool].met.grams - rot[pool].rotted.grams - rot[pool].settled.grams);
       expect(next.resources.food.grams).toBeCloseTo(left.food, 12);
-      expect(next.resources.waste.grams).toBeCloseTo(left.waste + landed.reduce((sum, effect) => sum + deltaOf(effect), 0), 12);
+      expect(next.resources.waste.grams).toBeCloseTo(left.waste + landed('waste'), 12);
       expect(next.equipment.substrate.organicReserve.grams).toBeCloseTo(
-        left.mulm + rot.food.settled.grams + rot.waste.settled.grams,
+        left.mulm + rot.food.settled.grams + rot.waste.settled.grams + landed('mulm'),
         12
       );
     };

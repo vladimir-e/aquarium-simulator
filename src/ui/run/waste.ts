@@ -7,8 +7,6 @@
  */
 
 import {
-  ALGAE_KINDS,
-  addOrganics,
   rotPace,
   rotShare,
   type Organics,
@@ -77,7 +75,7 @@ export function wasteInflow(ahead: HourAhead): WasteInflowReadout {
   const inflow: Record<WasteSourceKey, Organics> = {
     livestock: ahead.livestockWaste,
     plants: ahead.shedding,
-    algae: addOrganics(...ALGAE_KINDS.map((kind) => ahead.algae[kind].shedding)),
+    algae: ahead.bloomWaste,
   };
 
   const perHour = Object.values(inflow).reduce((sum, organics) => sum + organics.grams, 0);

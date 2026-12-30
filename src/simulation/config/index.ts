@@ -38,8 +38,7 @@ export {
   opticsConfigMeta,
   MAX_WATER_ATTENUATION_PER_CM,
   MAX_LEAF_ATTENUATION_PER_LAI,
-  MAX_ALGAE_ATTENUATION_PER_CM,
-  MAX_ALGAE_COAT_OPTICAL_DEPTH,
+  MAX_ALGAE_ABSORPTION,
 } from './optics.js';
 export {
   type WaterChemistryConfig,

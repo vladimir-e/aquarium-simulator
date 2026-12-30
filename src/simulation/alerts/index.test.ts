@@ -249,8 +249,7 @@ describe('bloomAlert', () => {
     ...config,
     optics: {
       ...config.optics,
-      algaeAttenuationPerCm: configRange('optics.algaeAttenuationPerCm')![end],
-      algaeCoatOpticalDepth: configRange('optics.algaeCoatOpticalDepth')![end],
+      algaeAbsorption: configRange('optics.algaeAbsorption')![end],
     },
   });
   const fires = (kind: AlgaeKind, state: SimulationState, at = config): boolean => bloomAlert(kind).check(state, at).log !== null;

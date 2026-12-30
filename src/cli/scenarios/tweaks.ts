@@ -38,6 +38,7 @@ export const TWEAK_FLAGS = [
   'rescape',
   'heater-off',
   'filter-off',
+  'blackout',
   'rescue',
   'vac',
   ...SCHEDULE_FLAG_NAMES,
@@ -144,13 +145,16 @@ function tweakApply(flag: string, value: string | undefined): Tweak['apply'] {
       return onSetup((setup) => ({ ...setup, tapGh }));
     }
     case 'light': {
-      const factor = positive(value, 'light factor');
+      const [scale, photoperiod, ...extra] = (value ?? '').split(':');
+      const factor = positive(scale, 'light factor');
+      const hours = photoperiod === undefined ? undefined : positive(photoperiod, 'light hours');
+      if (extra.length > 0 || (hours ?? 0) > 24) throw new Error(`--light takes <factor>[:<hours>], up to 24, got "${value}".`);
       return onSetup((setup) => {
         if (setup.light === null) {
           warn(`--light has no light to scale on ${setup.name}.`);
           return setup;
         }
-        return { ...setup, light: { ...setup.light, par: setup.light.par * factor } };
+        return { ...setup, light: { par: setup.light.par * factor, hours: hours ?? setup.light.hours } };
       });
     }
     case 'co2': {
@@ -210,6 +214,12 @@ function tweakApply(flag: string, value: string | undefined): Tweak['apply'] {
       const filterOff = { day: count(day, 'filter-off day'), hours: count(hours, 'filter-off hours') };
       return onSetup((setup) => ({ ...setup, filterOff }));
     }
+    case 'blackout': {
+      const [day, days, ...extra] = (value ?? '').split(':');
+      if (days === undefined || extra.length > 0) throw new Error('--blackout takes <day>:<days>, e.g. --blackout=30:5.');
+      const blackout = { day: count(day, 'blackout day'), days: count(days, 'blackout days') };
+      return onSetup((setup) => ({ ...setup, blackout }));
+    }
     case 'rescue': {
       const [day, amount, tapKh, ...extra] = (value ?? '').split(':');
       const changed = share(amount, 'rescue');
@@ -248,12 +258,13 @@ export function parseTweak(flag: string, value: string | undefined): Tweak {
 /** The tank every tweak leaves, warned about once they have all landed, whatever order they came in. */
 export function applyTweaks(tank: Tank, tweaks: readonly Tweak[]): Tank {
   const tweaked = tweaks.reduce((t, tweak) => tweak.apply(t), tank);
-  const { name, hardscape, plants, rescapeOn, heaterF, heaterFailsOn, filter, filterOff, schedule } = tweaked.setup;
+  const { name, hardscape, plants, rescapeOn, heaterF, heaterFailsOn, filter, filterOff, light, blackout, schedule } = tweaked.setup;
   if (rescapeOn !== undefined && hardscape.length === 0 && plants.length === 0) {
     warn(`--rescape: ${name} has no hardscape or plants to rescape.`);
   }
   if (heaterFailsOn !== undefined && heaterF === null) warn(`--heater-off: ${name} has no heater to fail.`);
   if (filterOff !== undefined && filter === null) warn(`--filter-off: ${name} has no filter to stop.`);
+  if (blackout !== undefined && light === null) warn(`--blackout: ${name} has no light to leave off.`);
   if (filter === null && schedule.some(({ action }) => action.type === 'filterClean' || action.type === 'mediaSwap')) {
     warn(`--filter-clean, --media-swap: ${name} has no filter media.`);
   }

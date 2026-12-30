@@ -8,8 +8,7 @@ import {
 import { PERSISTENCE_VERSION } from './types.js';
 import {
   DEFAULT_CONFIG,
-  MAX_ALGAE_ATTENUATION_PER_CM,
-  MAX_ALGAE_COAT_OPTICAL_DEPTH,
+  MAX_ALGAE_ABSORPTION,
   MAX_LEAF_ATTENUATION_PER_LAI,
   MAX_WATER_ATTENUATION_PER_CM,
 } from '../../simulation/config/index.js';
@@ -173,20 +172,15 @@ describe('TunableConfigSchema', () => {
   });
 
   it('takes blooms that shade nothing, and refuses blooms that make light or take past the ceiling', () => {
-    const blooms = (key: 'algaeAttenuationPerCm' | 'algaeCoatOpticalDepth', value: number): boolean =>
+    const blooms = (algaeAbsorption: number): boolean =>
       TunableConfigSchema.safeParse({
         ...DEFAULT_CONFIG,
-        optics: { ...DEFAULT_CONFIG.optics, [key]: value },
+        optics: { ...DEFAULT_CONFIG.optics, algaeAbsorption },
       }).success;
-    for (const [key, max] of [
-      ['algaeAttenuationPerCm', MAX_ALGAE_ATTENUATION_PER_CM],
-      ['algaeCoatOpticalDepth', MAX_ALGAE_COAT_OPTICAL_DEPTH],
-    ] as const) {
-      expect(blooms(key, 0)).toBe(true);
-      expect(blooms(key, max)).toBe(true);
-      expect(blooms(key, -0.1)).toBe(false);
-      expect(blooms(key, max + 1)).toBe(false);
-    }
+    expect(blooms(0)).toBe(true);
+    expect(blooms(MAX_ALGAE_ABSORPTION)).toBe(true);
+    expect(blooms(-0.1)).toBe(false);
+    expect(blooms(MAX_ALGAE_ABSORPTION + 1)).toBe(false);
   });
 
   it('takes a Droop edge as a share of the limit full stores reach, and refuses one past them', () => {

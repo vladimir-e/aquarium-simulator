@@ -206,6 +206,24 @@ describe('the filter outage', () => {
   });
 });
 
+describe('the blackout', () => {
+  it('takes its day and how many it lasts, and refuses either missing or broken', () => {
+    expect(tweaked(findSetup('nano'), '--blackout=30:5')).toMatchObject({ blackout: { day: 30, days: 5 } });
+    for (const raw of [undefined, '30', '30:5:1']) expect(() => parseTweak('blackout', raw)).toThrow(/<day>:<days>/);
+    expect(() => parseTweak('blackout', '30:0')).toThrow(/blackout days/);
+  });
+});
+
+describe('the light', () => {
+  it('is scaled, and run for other hours where they are given', () => {
+    const nano = findSetup('nano');
+    const { par, hours } = nano.light!;
+    expect(tweaked(nano, '--light=2').light).toEqual({ par: 2 * par, hours });
+    expect(tweaked(nano, '--light=2:12').light).toEqual({ par: 2 * par, hours: 12 });
+    for (const raw of ['2:25', '2:0', '2:12:1']) expect(() => parseTweak('light', raw)).toThrow(/hours/);
+  });
+});
+
 describe('the filter media', () => {
   it('are rinsed in tank or tap water, every period or once on a day', () => {
     expect(parseScheduleFlag('filter-clean', '4w:tank')?.entry).toEqual({ every: 28, action: { type: 'filterClean', water: 'tank' } });

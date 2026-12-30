@@ -83,11 +83,12 @@ function renderBands(setups: Setup[]): string {
 }
 
 /** Everything a setup's keeper does or meets once, by the flag that sets it. */
-function onceOnly({ rescapeOn, heaterFailsOn, filterOff, rescue, schedule }: Setup): { flag: string; day: number | undefined }[] {
+function onceOnly({ rescapeOn, heaterFailsOn, filterOff, blackout, rescue, schedule }: Setup): { flag: string; day: number | undefined }[] {
   return [
     { flag: 'rescape', day: rescapeOn },
     { flag: 'heater-off', day: heaterFailsOn },
     { flag: 'filter-off', day: filterOff?.day },
+    { flag: 'blackout', day: blackout?.day },
     { flag: 'rescue', day: rescue?.day },
     ...schedule.flatMap((entry) => ('on' in entry ? [{ flag: flagOf(entry.action.type), day: entry.on }] : [])),
   ];

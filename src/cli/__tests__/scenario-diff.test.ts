@@ -95,6 +95,7 @@ describe('a one-off set past the last reading', () => {
       ['filter-clean', '95:tap'],
       ['ammonia', '95:2ppm'],
       ['filter-off', '95:12'],
+      ['blackout', '95:5'],
       ['rescue', '95:50%:5'],
       ['rescape', '95'],
       ['heater-off', '95'],

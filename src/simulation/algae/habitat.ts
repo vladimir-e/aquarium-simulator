@@ -1,6 +1,7 @@
 import type { Resources, SimulationState } from '../state.js';
-import { calculateFloorArea, calculateTankGlassSurface } from '../core/geometry.js';
-import { meanOfExp } from '../core/kinetics.js';
+import { HOURS_PER_DAY } from '../core/clock.js';
+import { calculateFloorArea, calculateTankGlassSurface, calculateTankHeight } from '../core/geometry.js';
+import { hourlyDraw, meanOfExp } from '../core/kinetics.js';
 import type { ActionType } from '../actions/types.js';
 import { calculateHardscapeTotalSurface } from '../equipment/hardscape.js';
 import { dailyLightIntegral } from '../equipment/light.js';
@@ -95,6 +96,13 @@ export function coverageOf(structure: number, habitat: number, traits: AlgaeTrai
 export function bloomCoverage(tank: HabitatTank & Pick<SimulationState, 'algae'>, kind: AlgaeKind): number {
   const traits = ALGAE[kind];
   return coverageOf(tank.algae[kind].budget.structure, habitatSize(traits.habitat, tank), traits);
+}
+
+const CM_PER_M = 100;
+
+/** Share of a bloom that sinks out of a mixed column over an hour: its cells' speed over the depth they fall through, first order. */
+export function sunkShare({ sinkingSpeed }: Pick<AlgaeTraits, 'sinkingSpeed'>, { tank }: Pick<HabitatTank, 'tank'>): number {
+  return hourlyDraw((sinkingSpeed * CM_PER_M) / HOURS_PER_DAY / calculateTankHeight(tank.capacity));
 }
 
 /** The share of a habitat that lies at this place, 0–1: none where the habitat has no piece there. */

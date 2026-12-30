@@ -40,7 +40,9 @@ export interface Settled {
  * they eat of it is gone before the hour's rot meets it.
  */
 const landsLast = (effect: Effect): boolean =>
-  isGasEffect(effect) ? effect.tier !== 'immediate' : effect.resource === 'waste' && effect.tier === 'active' && effect.delta.grams > 0;
+  isGasEffect(effect)
+    ? effect.tier !== 'immediate'
+    : (effect.resource === 'waste' || effect.resource === 'mulm') && effect.tier === 'active' && effect.delta.grams > 0;
 
 /** `effects` applied to the tank, but for those that land last, which it holds. */
 function applyHeld(tank: Settled, effects: Effect[], config: TunableConfig): Settled {
