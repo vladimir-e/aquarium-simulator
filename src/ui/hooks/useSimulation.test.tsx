@@ -22,8 +22,10 @@ import {
   liftHardscape,
   placeHardscape,
   scheduledLightHistory,
+  settlePassiveResources,
   tick,
   waterExtinction,
+  type SimulationState,
 } from '../../simulation/index.js';
 import { DEFAULT_CONFIG } from '../../simulation/config/index.js';
 import { runForward } from '../../keeper/index.js';
@@ -64,6 +66,9 @@ function useTank(preset: PresetId = 'community'): ReturnType<typeof useSimulatio
   return useSimulation(opening);
 }
 
+/** A preset's tank with its passive readings settled where the test runs, as the hook settles the one it opens. */
+const openedTank = (id: PresetId): SimulationState => settlePassiveResources(presetTank(id), DEFAULT_CONFIG.optics);
+
 const HOURS_OF_A_DAY = Array.from({ length: 24 }, (_, i) => i + 1);
 
 describe('useSimulation', () => {
@@ -80,7 +85,7 @@ describe('useSimulation', () => {
   it('opens on the tank it is handed, untouched until something happens to it', () => {
     const { result } = renderHook(() => useTank('community'), { wrapper });
 
-    expect(result.current.state).toEqual(presetTank('community'));
+    expect(result.current.state).toEqual(openedTank('community'));
     expect(result.current.currentPreset).toBe('community');
     expect(result.current.untouched).toBe(true);
 
@@ -323,7 +328,7 @@ describe('useSimulation', () => {
       await act(() => result.current.loadPreset('overcrowded'));
 
       const { state } = result.current;
-      expect({ ...state, logs: [] }).toEqual(presetTank('overcrowded'));
+      expect({ ...state, logs: [] }).toEqual(openedTank('overcrowded'));
       expect(state.logs.map(({ message }) => message)).toEqual([`Opened preset: ${presetOf('overcrowded').name}`]);
       expect(result.current).toMatchObject({ currentPreset: 'overcrowded', untouched: true, isPlaying: false });
       expect(result.current.tankId).not.toBe(tankId);
@@ -344,7 +349,7 @@ describe('useSimulation', () => {
       });
 
       await act(() => result.current.loadPreset('community'));
-      expect({ ...result.current.state, logs: [] }).toEqual(presetTank('community'));
+      expect({ ...result.current.state, logs: [] }).toEqual(openedTank('community'));
     });
 
     it('takes a new tank identity on a resize', () => {

@@ -44,6 +44,12 @@ describe('a recipe', () => {
     expect(grown.state.logs).toEqual([]);
   });
 
+  it('lives one life across the handover: kept on, it is the tank it grows into a week later', () => {
+    const recipe = presetOf('starter-kit');
+    const keptOn = run(growPreset(recipe).state, recipe.keeper, 7);
+    expect({ ...keptOn, logs: [] }).toEqual(growPreset({ ...recipe, age: recipe.age + 7 }).state);
+  });
+
   it('answers the chores of its life the tank would not take', () => {
     const { refusals } = growPreset({ ...presetOf('bare'), age: 2, life: [{ on: 2, action: { type: 'waterChange', amount: 2 } }] });
     expect(refusals).toMatchObject([{ type: 'waterChange' }]);
@@ -68,13 +74,6 @@ describe('openPreset', () => {
     const changed = (days: number): boolean =>
       run(state, keeper, days).logs.some(({ message }) => message.includes('ater change'));
     expect([changed(1), changed(6), changed(7)]).toEqual([false, false, true]);
-  });
-
-  it('lives one life across the handover: kept on, it is the tank its recipe grows into a week later', () => {
-    const recipe = presetOf('starter-kit');
-    const { state, keeper } = openPreset('starter-kit');
-    const later = growPreset({ ...recipe, age: recipe.age + 7 }).state;
-    expect({ ...run(state, keeper, 7), logs: [] }).toEqual(later);
   });
 
   it('opens a tank of its own every time', () => {
