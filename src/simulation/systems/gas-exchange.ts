@@ -11,7 +11,7 @@ import type { Effect } from '../core/effects.js';
 import type { SimulationState } from '../state.js';
 import type { GasExchangeConfig } from '../config/gas-exchange.js';
 import { CM3_PER_LITER, filmVelocity } from '../core/film.js';
-import { calculateCo2Saturation, calculateO2Saturation } from '../core/gases.js';
+import { calculateCo2Saturation, calculateO2Saturation, co2PerLitreOfAir, o2PerLitreOfAir } from '../core/gases.js';
 import { calculateWaterSurface } from '../core/geometry.js';
 import { hourlyDraw, meanOfExp } from '../core/kinetics.js';
 import { sum } from '../core/sum.js';
@@ -25,6 +25,15 @@ export const CO2_VELOCITY_RATIO = Math.sqrt(1.92 / 2.1);
 
 const SOURCE: Record<Gas, string> = { oxygen: 'gas-exchange-o2', co2: 'gas-exchange-co2' };
 
+/**
+ * Litres of water a litre of air brings to balance on its way up, `transfer`
+ * the litres it would if it never filled: a bubble closes on the most it can
+ * hold, `perLitreOfAir`, which CO₂ all but reaches and oxygen barely starts on.
+ */
+function bubbleExchange(transfer: number, perLitreOfAir: number): number {
+  return perLitreOfAir * hourlyDraw(transfer / perLitreOfAir);
+}
+
 /** Share of its gap to saturation each gas closes per hour, first-order: across the surface, and through an air pump's bubbles. */
 export function exchangeRates(
   { resources, tank }: Pick<SimulationState, 'resources' | 'tank'>,
@@ -33,9 +42,13 @@ export function exchangeRates(
   if (resources.water <= 0) return { oxygen: 0, co2: 0 };
   const velocity = filmVelocity(resources.flow / tank.capacity, config);
   const surface = (velocity * calculateWaterSurface(tank.capacity)) / CM3_PER_LITER;
-  const bubbles = config.bubbleTransfer * resources.airFlow;
-  const oxygen = (surface + bubbles) / resources.water;
-  return { oxygen, co2: oxygen * CO2_VELOCITY_RATIO };
+  const rate = (velocityRatio: number, perLitreOfAir: number): number =>
+    (velocityRatio * surface + resources.airFlow * bubbleExchange(velocityRatio * config.bubbleTransfer, perLitreOfAir)) /
+    resources.water;
+  return {
+    oxygen: rate(1, o2PerLitreOfAir(resources.temperature)),
+    co2: rate(CO2_VELOCITY_RATIO, co2PerLitreOfAir(resources.temperature)),
+  };
 }
 
 /** mg/L of each gas water this warm holds in balance with the room's air. */

@@ -35,7 +35,7 @@ function fixture(species: FishSpecies[] = ['neon_tetra', 'corydoras', 'betta']):
   let state = createSimulation({
     tankCapacity: 200,
     tapWaterTemperature: 18,
-    tapKh: 4,
+    tapKh: 8,
   });
   state.equipment.substrate.type = 'aqua_soil';
   state.resources.surface = calculateSurface(state);

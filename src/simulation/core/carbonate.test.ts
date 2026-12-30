@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { carbonateKh, carbonatePh, getPh } from './carbonate.js';
+import { CACO3_PER_DEGREE, CACO3_PER_EQUIVALENT } from './chemistry.js';
 import { getKhMass } from '../resources/helpers.js';
 
 describe('carbonatePh', () => {
@@ -20,6 +21,13 @@ describe('carbonatePh', () => {
 
   it('reads the hobby chart: 3 × KH ppm of CO₂ is neutral', () => {
     expect(carbonatePh(3 * 5, 5)).toBeCloseTo(7, 1);
+  });
+
+  it('reads pure water as neutral, and buffered water stripped of CO₂ as its KH in hydroxide', () => {
+    expect(carbonatePh(0, 0)).toBeCloseTo(7, 12);
+    const dkh = 4;
+    const milliequivalents = (dkh * CACO3_PER_DEGREE) / CACO3_PER_EQUIVALENT;
+    expect(carbonatePh(0, dkh)).toBeCloseTo(14 + Math.log10(milliequivalents / 1000), 2);
   });
 
   it('stays finite and continuous at the edges', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calculateCo2Saturation, calculateO2Saturation } from './gases.js';
+import { calculateCo2Saturation, calculateO2Saturation, co2PerLitreOfAir, o2PerLitreOfAir } from './gases.js';
 
 describe('gas saturation', () => {
   it.each([
@@ -23,5 +23,11 @@ describe('gas saturation', () => {
 
   it('holds CO₂ in proportion to what the air carries', () => {
     expect(calculateCo2Saturation(25, 840)).toBeCloseTo(2 * calculateCo2Saturation(25, 420), 12);
+  });
+
+  it('balances a litre of air with about a litre of water’s CO₂ and thirty of its oxygen', () => {
+    expect(co2PerLitreOfAir(25)).toBeCloseTo(1.2, 1);
+    expect(o2PerLitreOfAir(25)).toBeGreaterThan(25);
+    expect(o2PerLitreOfAir(25)).toBeLessThan(40);
   });
 });

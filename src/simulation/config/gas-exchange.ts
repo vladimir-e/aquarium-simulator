@@ -8,7 +8,7 @@ import { OUTDOOR_CO2_PPM } from '../core/gases.js';
 export interface GasExchangeConfig extends Film {
   /** CO2 in the room's air, ppm */
   airCo2: number;
-  /** Litres of water a litre of pumped air brings to equilibrium */
+  /** Litres of water a litre of pumped air brings to equilibrium, before the bubble fills */
   bubbleTransfer: number;
 }
 

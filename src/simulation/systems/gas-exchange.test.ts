@@ -3,6 +3,7 @@ import { produce } from 'immer';
 import { createSimulation, type SimulationConfig, type SimulationState } from '../state.js';
 import { gasExchangeDefaults } from '../config/gas-exchange.js';
 import { applyEffects } from '../core/effects.js';
+import { co2PerLitreOfAir } from '../core/gases.js';
 import { CO2_MASS_RATE } from '../equipment/co2-generator.js';
 import { tick } from '../tick.js';
 import {
@@ -58,13 +59,25 @@ describe('exchangeRates', () => {
     expect(rate({ airFlow: 60, water: 50 })).toBeCloseTo(2 * rate({ airFlow: 60, water: 100 }), 12);
   });
 
-  it('moves CO₂ a little slower than oxygen, at one ratio whatever drives them', () => {
-    const [still, stirred] = [{}, { flow: 600, airFlow: 120 }].map((changes) => {
+  it('moves CO₂ a little slower than oxygen across the surface, and slower still in bubbles, which fill with it', () => {
+    const ratio = (changes: Partial<SimulationState['resources']>): number => {
       const rates = exchangeRates(tank(changes), gasExchangeDefaults);
       return rates.co2 / rates.oxygen;
-    });
-    expect(still).toBeLessThan(1);
-    expect(still).toBeCloseTo(stirred!, 12);
+    };
+    expect(ratio({})).toBeLessThan(1);
+    expect(ratio({ flow: 600 })).toBeCloseTo(ratio({}), 12);
+    expect(ratio({ airFlow: 120 })).toBeLessThan(ratio({}));
+  });
+
+  it('never carries out more CO₂ than the air it bubbles holds in balance', () => {
+    const aired = tank({ airFlow: 60 });
+    const carried = (bubbleTransfer: number): number =>
+      (exchangeRates(aired, { ...gasExchangeDefaults, bubbleTransfer }).co2 -
+        exchangeRates(aired, { ...gasExchangeDefaults, bubbleTransfer: 0 }).co2) *
+      aired.resources.water;
+    const most = 60 * co2PerLitreOfAir(aired.resources.temperature);
+    expect(carried(1)).toBeLessThan(most);
+    expect(carried(1000) / most).toBeCloseTo(1, 9);
   });
 });
 
