@@ -28,7 +28,8 @@ instead: heat, water, CO₂, fertiliser, food, or the bed's own organics and nut
 | Heater thermostat | <Badge text="scaffolding" variant="caution" /> | A switch: full wattage below setpoint, nothing at or above it. No hysteresis, no proportional band, and no failure state. |
 | Air pump sizing | <Badge text="scaffolding" variant="caution" /> | Four capacity bands, not a rate. A 151 L tank gets twice the air of a 150 L one on the far side of the same step. |
 | Air as a flow | <Badge text="settled" variant="success" /> | Every pump running adds its litres an hour, so the same air is worth more in a small tank than in a large one. |
-| Lid | <Badge text="scaffolding" variant="caution" /> | Four hardcoded multipliers outside `config/`, and they reach evaporation only. |
+| Water moved by air | <Badge text="scaffolding" variant="caution" /> | Two hand-set ratios. A sponge's tube lifts several times its air's volume, all of it through the filter; an open stone's plume mostly rolls the water beside it, and a tenth of its air counts as circulation. |
+| Lid | <Badge text="scaffolding" variant="caution" /> | Four hand-set shares of the vapour it passes, outside `config/`, and they reach evaporation only. |
 | ATO trigger | <Badge text="scaffolding" variant="caution" /> | A switch at 99 % of capacity that refills to exactly 100 % in a single tick, however far it fell. |
 | The doser | <Badge text="settled" variant="success" /> | A set volume of one fertiliser formula, once a day. The plants fill their stores at their own composition rather than the bottle's ratio ([Plants](/subsystems/plants/#composition)), so the water drifts toward whatever the planting leaves behind. |
 | The feeder | <Badge text="settled" variant="success" /> | A set ration of food, once a day at its hour. What the fish don't eat rots and settles like any other feeding. |
@@ -121,10 +122,11 @@ so a tuned volume exponent moves drift but not heating.
 
 ### Lid and ATO
 
-The lid multiplies evaporation and does nothing else. The ATO watches the fill
+The lid passes a share of the water's vapour and does nothing else. The ATO watches the fill
 fraction, and the moment it drops below 99 % it adds enough water to reach
 capacity in one tick — blending temperature, O₂ and CO₂ toward the tap and
-adding the tap's KH and GH in the process. Nitrogen compounds are stored as mass, so
+adding the tap's KH and GH in the process, before anything else meters into
+the water. Nitrogen compounds are stored as mass, so
 they need no blending; their ppm falls out of the new volume.
 
 ### Air pump
@@ -143,9 +145,8 @@ and never past it. In an injected tank that strips the CO₂ the injector pays f
 ### CO₂, the doser and the feeder
 
 The CO₂ generator meters `CO2_MASS_RATE` per bubble-per-second into the
-standing water, on its own schedule — a ~0.1 mL bubble of CO₂ at 1.8 mg/mL. Two
-bubbles a second hold a 40 gal tank with a canister's surface agitation near
-20–25 mg/L; there is no ceiling past which more stops counting. The doser fires once at its hour and adds one dose of the
+standing water, on its own schedule — a ~0.1 mL bubble of CO₂ at 1.8 mg/mL.
+There is no ceiling past which more stops counting. The doser fires once at its hour and adds one dose of the
 four-nutrient formula, then latches until midnight.
 The feeder drops its ration into `food` at its hour, every day it is on.
 All three land in the settle pass, so plants meet the day's carbon and
@@ -195,7 +196,7 @@ every other number on this page is a [module constant](/reference/tunables/).
 |---|---|---|
 | [Environment](/subsystems/environment/) | `water` and `temperature` size the heater's rate and the ATO's refill; capacity gives the box | `temperature`, `water` |
 | [Nitrogen cycle](/subsystems/nitrogen-cycle/) | — | `surface` is the ceiling of the colony on the glass and hardscape, and `flow` thins the film that feeds it; the filter's media and flow are the terms of the one it carries, the bed's grains of a third; the bed holds the mulm food and waste settle into, rotting to ammonia where it lies; a bed swap takes both guilds in the bed and on its top, a filter swap the ones on its media |
-| [Water & gases](/subsystems/water-and-gases/) | — | `flow` and `airFlow` set the exchange rate; CO₂ injection adds `co2`; hardscape and aqua soil move `kh` and `gh`; the ATO blends `oxygen` and `co2` toward tap values and adds tap `kh` and `gh` as it refills |
+| [Water & gases](/subsystems/water-and-gases/) | — | `flow` and `airFlow` set the exchange rate; CO₂ injection adds `co2`; hardscape and aqua soil move `kh` and `gh`, and `co2` with them as acid frees it and rock takes it up; the ATO blends `oxygen` and `co2` with the tap's and adds tap `kh` and `gh` as it refills |
 | [Light](/subsystems/light/) | — | The fixture's rating and photoperiod are the whole of the light chain's input |
 | [Plants](/subsystems/plants/) | — | The doser writes `nitrate`, `phosphate`, `potassium` and `iron`; the bed's store feeds root feeders and leaks the same four into the water |
 | [Livestock](/subsystems/livestock/) | — | The feeder writes `food`. Otherwise fish meet equipment through the water it conditions |

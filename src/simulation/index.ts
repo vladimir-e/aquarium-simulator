@@ -194,6 +194,8 @@ export {
   decomposePools,
   type PoolShares,
   type PoolHour,
+  type CarbonHour,
+  type GasHour,
   LID_TRANSMISSION,
 } from './systems/index.js';
 

@@ -22,7 +22,7 @@ unchanged, with the message explaining why.
 | Feed · dose · root tab · stocking | <Badge text="settled" variant="success" /> | Bounded writes to a single stock, with the consequences left to the tick. |
 | Filter clean · media swap | <Badge text="scaffolding" variant="caution" /> | Each takes a share of the media's colony at once. The share a rinse keeps is hand-set for each water, and with no debris modelled in the filter a clean has no upside yet. |
 | Scrub | <Badge text="scaffolding" variant="caution" /> | Clears the walls' share of every bloom's habitat, read off the tank's geometry and hardscape. Coverage is one figure over the habitat, so what the floor and hardscape held spreads back over the glass at once, and a second scrub takes the walls' share of it again. |
-| Top-off | <Badge text="scaffolding" variant="caution" /> | Fills to capacity and adds the tap's KH and GH, nothing else. The tap water it adds carries no temperature, no oxygen and no CO₂ — while the auto top-off doing the same job blends all three. |
+| Top-off | <Badge text="settled" variant="success" /> | Fills to capacity with tap water, which brings its temperature, gases, KH and GH as a water change's does. |
 | Trim | <Badge text="settled" variant="success" /> | An absolute size inside a unit's own range — one plant, one family or the whole planting — and the cut leaves the tank. |
 | Planting by floor | <Badge text="settled" variant="success" /> | A unit goes in when its form's full footprint, whatever its size, fits the floor the planting leaves free. |
 | Water-change shock | <Badge text="missing" variant="danger" /> | A 90 % change costs a fish nothing beyond the temperature, hardness and gases the blend leaves behind. |
@@ -158,7 +158,7 @@ the ceiling and simply lock further stocking out.
 
 | Neighbour | Read | Written |
 |---|---|---|
-| [Water & gases](/subsystems/water-and-gases/) | `oxygen`, `co2`, `kh` and `gh` for the blend | All four on a water change; `kh` and `gh` alone on a top-off; `kh` on a scrub |
+| [Water & gases](/subsystems/water-and-gases/) | `oxygen`, `co2`, `kh` and `gh` for the blend | All four on a water change and a top-off; `kh` on a scrub |
 | [Nitrogen cycle](/subsystems/nitrogen-cycle/) | — | `ammonia`, `nitrite` and `nitrate` diluted proportionally; `nitrate` raised by a dose, `ammonia` by an ammonia dose; `mediaAob` and `mediaNob` cut by a filter clean or a media swap |
 | [Environment](/subsystems/environment/) | `tapWaterTemperature` and `tapKh` as the thing being blended toward; `water` and `tank.capacity` for every refill | `water` and `temperature` |
 | [Plants](/subsystems/plants/) | `plants` for the floor budget, and the trim target and family | The array, and each budget directly |

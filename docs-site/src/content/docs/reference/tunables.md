@@ -25,7 +25,7 @@ and the config layer cannot reach it.
 | Nitrogen cycle | `nitrogenCycle.` | Ammonia to nitrite to nitrate, and the two nitrifier guilds |
 | Gas exchange | `gasExchange.` | O₂ and CO₂ across the surface and through an air pump's bubbles |
 | Temperature | `temperature.` | Drift toward the room, scaled by tank size |
-| Evaporation | `evaporation.` | Water lost per day, and how warmth accelerates it |
+| Evaporation | `evaporation.` | How readily the open surface gives its vapour to the room |
 | Algae | `algae.` | What thriving plants do to any bloom; a bloom's own kind is its traits, and the rest of it runs on `plants.` |
 | Optics | `optics.` | What the water column, the blooms and the leaves above take out of the light on the way down |
 | Water chemistry | `waterChemistry.` | What calcite, driftwood and aqua soil do to KH and GH |
@@ -108,8 +108,7 @@ convention, and the ceiling density is the one pinned to a real measurement.
 
 | Tunable | Meaning | Unit |
 |---|---|---|
-| `baseRatePerDay` | Share of standing water lost per day at thermal equilibrium, before the lid | /day |
-| `tempDoublingInterval` | Water–room temperature difference, either way, that doubles the rate | °C |
+| `airTransfer` | Transfer velocity on the air side of the open surface, before the lid | m/h |
 
 ## Algae
 
@@ -238,12 +237,12 @@ can move them at runtime.
 | Table | Holds |
 |---|---|
 | Fish species | Per species: its Add-my-Pet energy budget — or a relative's, rescaled by hobby length, weight, maturity age and lifespan — hardiness, temperature / pH / GH / flow tolerance bands, and a breeding block — mode, clutch exposure, the male's share of an egg's cost |
-| Plant species | Per species: growth rate, growth form, hardiness, CO₂ requirement, nutrient demand tier, and the PAR band it tolerates, whose low end sets its `Ik` and its rated day |
+| Plant species | Per species: growth rate, growth form, hardiness, CO₂ requirement, affinity for bicarbonate, nutrient demand tier, and the PAR band it tolerates, whose low end sets its `Ik` and its rated day |
 | Growth forms | Per form: what one full unit is — its height and how height grows with size, its footprint, its leaf area index — the share of its food it draws through its roots, and its plantlet's size and name |
 | Filters | Per type: biological surface, target turnover, flow ceiling, tank-size ceiling, and whether it is air-driven |
 | Substrates | Per type: colony surface per litre, and the organic and KH reserves and the nutrient charge a fresh bed holds per litre; what a fresh bag's organics are made of, one composition for every type |
 | Fish composition | What a gram of every fish, egg and brood is made of: Add-my-Pet's reserve for carbon and nitrogen, phosphorus at N:P 15, the default flake's potassium and iron |
 | Hardscape | Per type: colony surface, and the tannins a fresh piece carries |
-| Lids | Per type: the multiplier applied to evaporation |
+| Lids | Per type: the share of the open surface's vapour it passes |
 | Fixtures and pumps | The catalog of ratings a device can be built with — heater wattages, light PAR ratings, powerhead flow rates, CO₂ bubble rates, doser amounts |
 | Chemistry | Molecular weights and the mass ratios derived from them, the degree-to-CaCO₃ conversion shared by dKH and dGH, and the CaCO₃ in an equivalent with the protons each nitrogen process moves. Derived, never quoted twice |
