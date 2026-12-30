@@ -21,6 +21,7 @@ import {
   type AlgaeKind,
   type Colony,
   type ColonySpecies,
+  type Resources,
   type SimulationState,
   type TunableConfig,
 } from '../simulation/index.js';
@@ -34,6 +35,12 @@ export interface Reading {
 
 const mean = (values: number[]): number | null =>
   values.length === 0 ? null : values.reduce((sum, v) => sum + v, 0) / values.length;
+
+/** Of the water itself, so null where the tank has dried out. */
+const inWater =
+  (read: (resources: Resources) => number) =>
+  ({ resources }: SimulationState): number | null =>
+    resources.water > 0 ? read(resources) : null;
 
 type ColonyReadingId = `${ColonySpecies}_mass` | `${ColonySpecies}_condition`;
 
@@ -67,25 +74,25 @@ const bloom = (kind: AlgaeKind): { name: string; unit: string; read: (state: Sim
 /** Everything read off a tank over time, by id. */
 export const READINGS = {
   temp: { name: 'temp', unit: '°C', read: (s: SimulationState): number => s.resources.temperature },
-  nh3: { name: 'NH₃ free', unit: 'ppm', read: (s: SimulationState): number => freeAmmoniaPpm(s.resources) },
-  tan: { name: 'NH₃+NH₄ total', unit: 'ppm', read: (s: SimulationState): number => getPpm(s.resources.ammonia, s.resources.water) },
-  no2: { name: 'NO₂', unit: 'ppm', read: (s: SimulationState): number => getPpm(s.resources.nitrite, s.resources.water) },
+  nh3: { name: 'NH₃ free', unit: 'ppm', read: inWater(freeAmmoniaPpm) },
+  tan: { name: 'NH₃+NH₄ total', unit: 'ppm', read: inWater((r) => getPpm(r.ammonia, r.water)) },
+  no2: { name: 'NO₂', unit: 'ppm', read: inWater((r) => getPpm(r.nitrite, r.water)) },
   aob: { name: 'AOB', unit: 'units', read: (s: SimulationState): number => guildPopulation(s.resources, 'aob') },
   media_aob: { name: 'AOB on media', unit: 'units', read: (s: SimulationState): number => s.resources.mediaAob },
   nob: { name: 'NOB', unit: 'units', read: (s: SimulationState): number => guildPopulation(s.resources, 'nob') },
   media_nob: { name: 'NOB on media', unit: 'units', read: (s: SimulationState): number => s.resources.mediaNob },
-  no3: { name: 'NO₃', unit: 'ppm', read: (s: SimulationState): number => getPpm(s.resources.nitrate, s.resources.water) },
-  po4: { name: 'PO₄', unit: 'ppm', read: (s: SimulationState): number => getPpm(s.resources.phosphate, s.resources.water) },
-  k: { name: 'K', unit: 'ppm', read: (s: SimulationState): number => getPpm(s.resources.potassium, s.resources.water) },
-  fe: { name: 'Fe', unit: 'ppm', read: (s: SimulationState): number => getPpm(s.resources.iron, s.resources.water) },
-  o2: { name: 'O₂', unit: 'mg/L', read: (s: SimulationState): number => s.resources.oxygen },
-  co2: { name: 'CO₂', unit: 'mg/L', read: (s: SimulationState): number => s.resources.co2 },
-  ph: { name: 'pH', unit: '', read: (s: SimulationState): number => getPh(s.resources) },
+  no3: { name: 'NO₃', unit: 'ppm', read: inWater((r) => getPpm(r.nitrate, r.water)) },
+  po4: { name: 'PO₄', unit: 'ppm', read: inWater((r) => getPpm(r.phosphate, r.water)) },
+  k: { name: 'K', unit: 'ppm', read: inWater((r) => getPpm(r.potassium, r.water)) },
+  fe: { name: 'Fe', unit: 'ppm', read: inWater((r) => getPpm(r.iron, r.water)) },
+  o2: { name: 'O₂', unit: 'mg/L', read: inWater((r) => r.oxygen) },
+  co2: { name: 'CO₂', unit: 'mg/L', read: inWater((r) => r.co2) },
+  ph: { name: 'pH', unit: '', read: inWater(getPh) },
   /** Below 0 where free acid has outrun the buffer. */
-  kh: { name: 'KH', unit: 'dKH', read: (s: SimulationState): number => getDkh(s.resources.kh, s.resources.water) },
-  gh: { name: 'GH', unit: 'dGH', read: (s: SimulationState): number => getDgh(s.resources.gh, s.resources.water) },
+  kh: { name: 'KH', unit: 'dKH', read: inWater((r) => getDkh(r.kh, r.water)) },
+  gh: { name: 'GH', unit: 'dGH', read: inWater((r) => getDgh(r.gh, r.water)) },
   level: { name: 'water level', unit: '%', read: (s: SimulationState): number => (100 * s.resources.water) / s.tank.capacity },
-  light: { name: 'surface PAR', unit: 'PAR', read: (s: SimulationState): number => s.resources.light },
+  light: { name: 'PAR at bed', unit: 'PAR', read: (s: SimulationState): number => s.resources.light },
   food: { name: 'food', unit: 'g', read: (s: SimulationState): number => s.resources.food.grams },
   waste: { name: 'waste', unit: 'g', read: (s: SimulationState): number => s.resources.waste.grams },
   mulm: {

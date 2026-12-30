@@ -1,10 +1,10 @@
 export {
+  RECORDED,
   RUN_HISTORY_CAP,
-  type RecordedId,
-  type Run,
   carryRun,
   changeRun,
   openRun,
+  readNow,
   recorded,
 } from './history.js';
 export {
@@ -23,6 +23,7 @@ export {
   conditionStatus,
   conditionWord,
   dayTrend,
+  figure,
   printsAsZero,
   projectedDrift,
   worstReading,

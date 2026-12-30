@@ -1,5 +1,5 @@
 import React from 'react';
-import { ratePerHour, type ReadingBook, type ReadingId, type StoresGauge } from '../../readings';
+import { ratePerHour, type ReadingBook, type ReadingViewId, type StoresGauge } from '../../readings';
 import { colonyCount, type BacteriaReadout, type Colony } from '../../run';
 import { RangeStrip, TONE_TEXT } from '../ui/RangeStrip';
 import { ReadingRow } from '../ui/ReadingRow';
@@ -15,8 +15,8 @@ export function ReadingRows({
   onOpen,
 }: {
   book: ReadingBook;
-  ids: readonly ReadingId[];
-  onOpen: (id: ReadingId) => void;
+  ids: readonly ReadingViewId[];
+  onOpen: (id: ReadingViewId) => void;
 }): React.JSX.Element {
   return (
     <>
@@ -69,7 +69,7 @@ export function NutrientRows({
   onOpen,
 }: {
   book: ReadingBook;
-  onOpen: (id: ReadingId) => void;
+  onOpen: (id: ReadingViewId) => void;
 }): React.JSX.Element {
   const { bare, asked } = book.bed;
   const rows = bare && !asked ? book.demand : [...book.demand, book.byId.bed];

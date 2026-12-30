@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { isColonySpecies, type SimulationState } from '../../../simulation/index.js';
 import type { VerbId } from '../../actions';
-import type { ReadingBook, ReadingId } from '../../readings';
+import type { ReadingBook, ReadingViewId } from '../../readings';
 import { rosterTables } from '../../run';
 import { AddMenu } from '../life/AddMenu';
 import { Roster, type RosterHandlers } from '../life/roster';
@@ -12,7 +12,7 @@ import { Widget } from '../ui/Widget';
 interface LifeWidgetProps {
   book: ReadingBook;
   state: SimulationState;
-  onOpenReading: (id: ReadingId) => void;
+  onOpenReading: (id: ReadingViewId) => void;
   onAct: (verb: VerbId) => void;
   actLabel: (verb: VerbId) => string;
   className?: string;

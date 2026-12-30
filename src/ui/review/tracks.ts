@@ -9,13 +9,13 @@
 import { ALGAE, ALGAE_KINDS } from '../../simulation/index.js';
 import { DECIMALS } from '../readings/index.js';
 import type { History } from '../../keeper/index.js';
-import { BLOOM_READING } from '../../readings/index.js';
-import { recorded, type RecordedId } from '../run/index.js';
+import { BLOOM_READING, type ReadingId } from '../../readings/index.js';
+import { recorded } from '../run/index.js';
 import type { AlertKind } from './category.js';
 
 export interface TrackSeries {
   /** The history's reading it draws. */
-  reading: RecordedId;
+  reading: ReadingId;
   label: string;
   /** Precision the caption reads this line to — a reading's own, where it has one. */
   decimals: number;
@@ -116,15 +116,14 @@ export interface Extent {
   max: number;
 }
 
-export function seriesExtent(values: number[]): Extent {
-  if (values.length === 0) return { min: 0, max: 0 };
-  let min = values[0];
-  let max = values[0];
+/** What a series spans, null where it holds no value. */
+export function seriesExtent(values: readonly (number | null)[]): Extent | null {
+  let extent: Extent | null = null;
   for (const v of values) {
-    if (v < min) min = v;
-    if (v > max) max = v;
+    if (v === null) continue;
+    extent = extent === null ? { min: v, max: v } : { min: Math.min(extent.min, v), max: Math.max(extent.max, v) };
   }
-  return { min, max };
+  return extent;
 }
 
 /** Steps of a line's printed precision a track spans at the least. */
@@ -148,8 +147,9 @@ export interface TrackLine {
   label: string;
   decimals: number;
   color: string;
-  values: number[];
-  extent: Extent;
+  /** A sample each, null where the tank had nothing to read. */
+  values: (number | null)[];
+  extent: Extent | null;
 }
 
 /** The track's lines over a window of history, in the order they are drawn. */

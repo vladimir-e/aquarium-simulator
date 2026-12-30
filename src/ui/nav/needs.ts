@@ -8,7 +8,7 @@
 
 import { ALGAE, ALGAE_KINDS, type AlertState, type SimulationState } from '../../simulation/index.js';
 import { verbName, type VerbId } from '../actions';
-import type { ReadingBook, ReadingId } from '../readings';
+import type { ReadingBook, ReadingViewId } from '../readings';
 import { bloomVerb, STATUS_SEVERITY, worstStatus, type FishRead, type Status } from '../run';
 import type { SectionId } from './sections.js';
 
@@ -41,7 +41,7 @@ type AlertSpec = {
   id: keyof AlertState;
   section: SectionId;
   text: string;
-  reading: ReadingId;
+  reading: ReadingViewId;
   to: string;
 } & ({ act: VerbId; verb?: never } | { act?: never; verb: string });
 

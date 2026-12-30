@@ -5,7 +5,7 @@ import { OverviewSection } from './OverviewSection';
 import { activeNeeds } from '../nav';
 import { readTank } from '../readings';
 import { bare, stocked } from '../test/run';
-import type { Run } from '../run';
+import type { Run } from '../../keeper/index.js';
 import { query, renderStage } from '../test/stage';
 import { stubSim } from '../test/stubSim';
 import { DEFAULT_CONFIG } from '../../simulation/config/index.js';

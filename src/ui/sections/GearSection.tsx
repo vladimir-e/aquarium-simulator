@@ -1,6 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { colonisableSurface } from '../../simulation/index.js';
+import { READINGS } from '../../readings/index.js';
 import { SurfaceResource } from '../../simulation/resources/index.js';
 import type { TunableConfig } from '../../simulation/config/index.js';
 import { DeviceDrawer } from '../components/gear/DeviceDrawer';
@@ -63,6 +64,7 @@ export function GearSection({
   if (deviceId !== undefined && selected === null) return <Navigate to="/gear" replace />;
 
   const { resources } = state;
+  const par = READINGS.light.read(state);
   const { dailyLight } = book.byId;
   const slots = state.equipment.hardscape.items.length;
 
@@ -108,9 +110,9 @@ export function GearSection({
             />
             <ReadingRow
               name="PAR at substrate"
-              value={Math.round(resources.light).toString()}
+              value={Math.round(par).toString()}
               unit="PAR"
-              note={resources.light > 0 ? 'through the water column' : 'lights out'}
+              note={par > 0 ? 'through the water column' : 'lights out'}
             />
             <ReadingRow
               name={dailyLight.name}

@@ -19,8 +19,8 @@ function clamp(value: number): number {
 }
 
 interface RangeStripProps {
-  /** The value's position along the track, 0–1. */
-  at: number;
+  /** The value's position along the track, 0–1; null leaves it unmarked. */
+  at: number | null;
   /** Where the value stands now, when the live marker is where it would go. */
   ghost?: number | null;
   /** The reference band; null leaves the track unlit and the reading quiet. */
@@ -60,10 +60,12 @@ export function RangeStrip({
           style={{ left: `calc(${clamp(ghost) * 100}% - 1px)` }}
         />
       )}
-      <span
-        className={`absolute -top-[3px] h-2.5 w-0.5 ${MARKER[tone]}`}
-        style={{ left: `calc(${clamp(at) * 100}% - 1px)` }}
-      />
+      {at !== null && (
+        <span
+          className={`absolute -top-[3px] h-2.5 w-0.5 ${MARKER[tone]}`}
+          style={{ left: `calc(${clamp(at) * 100}% - 1px)` }}
+        />
+      )}
     </span>
   );
 }

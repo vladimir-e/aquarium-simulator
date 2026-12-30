@@ -10,6 +10,7 @@ import {
   type TrackDef,
   type TrackLine,
 } from '../../review';
+import { figure } from '../../run';
 import type { Timeline } from '../../hooks/useTimeline';
 import { INSET_FOCUS } from '../ui/focus';
 
@@ -19,9 +20,16 @@ const VIEW_H = 100;
 /** Head- and footroom, so a peak or a trough is not clipped by the band edge. */
 const PAD = 6;
 
-/** A series value at the precision its reading is read to everywhere else. */
-export function formatTrackValue(value: number, decimals: number): string {
-  return value.toFixed(decimals);
+/** The runs of samples a line has a value at: it breaks over the hours it has none. */
+function strokes({ values, extent, decimals }: TrackLine): { i: number; at: number }[][] {
+  const runs: { i: number; at: number }[][] = [];
+  if (extent === null) return runs;
+  values.forEach((value, i) => {
+    if (value === null) return;
+    if (i === 0 || values[i - 1] === null) runs.push([]);
+    runs[runs.length - 1].push({ i, at: normalize(value, extent, decimals) });
+  });
+  return runs;
 }
 
 interface TrackProps {
@@ -77,24 +85,21 @@ export const Track = React.memo(function Track({
         />
       ))}
 
-      {lines.map((line) => (
-        <polyline
-          key={line.key}
-          data-line={line.key}
-          points={ticks
-            .map(
-              (tick, i) =>
-                `${x(tick)},${y(normalize(line.values[i], line.extent, line.decimals))}`
-            )
-            .join(' ')}
-          fill="none"
-          stroke={line.color}
-          strokeWidth={1.5}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          vectorEffect="non-scaling-stroke"
-        />
-      ))}
+      {lines.map((line) =>
+        strokes(line).map((stroke) => (
+          <polyline
+            key={`${line.key}-${stroke[0].i}`}
+            data-line={line.key}
+            points={stroke.map(({ i, at }) => `${x(ticks[i])},${y(at)}`).join(' ')}
+            fill="none"
+            stroke={line.color}
+            strokeWidth={1.5}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            vectorEffect="non-scaling-stroke"
+          />
+        ))
+      )}
 
       {at !== null && (
         <line
@@ -136,11 +141,8 @@ export function TrackCaption({
   extents = false,
   className = '',
 }: TrackCaptionProps): React.JSX.Element {
-  const text = (line: TrackLine, value: number): string =>
-    formatTrackValue(
-      line.key === 'temp' ? displayTemp(value) : value,
-      line.decimals
-    );
+  const text = (line: TrackLine, value: number | null): string =>
+    figure(value !== null && line.key === 'temp' ? displayTemp(value) : value, line.decimals);
 
   return (
     <div className={`flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 ${className}`}>
@@ -158,7 +160,7 @@ export function TrackCaption({
               {text(line, line.values[sample])}
             </span>
           )}
-          {extents && (
+          {extents && line.extent !== null && (
             <span className="tabular-nums text-ink-3">
               {text(line, line.extent.min)}–{text(line, line.extent.max)}
             </span>

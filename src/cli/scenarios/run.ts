@@ -23,9 +23,10 @@ export interface TraceRow {
   hour: number;
   par: number;
   tempF: number;
-  o2: number;
-  co2: number;
-  ph: number;
+  /** Null in a dry tank, as the two after it. */
+  o2: number | null;
+  co2: number | null;
+  ph: number | null;
 }
 
 export interface Kept {
@@ -141,8 +142,14 @@ export function runScenario(setup: Setup, options: ScenarioOptions): ScenarioRes
     alive: new Map(alive),
     trace: traceTicksOf(opened).map((tick) => {
       const at = ticks.indexOf(tick);
-      const read = (id: 'light' | 'temp' | 'o2' | 'co2' | 'ph'): number => readings[id][at]!;
-      return { hour: tick % HOURS, par: read('light'), tempF: toFahrenheit(read('temp')), o2: read('o2'), co2: read('co2'), ph: read('ph') };
+      return {
+        hour: tick % HOURS,
+        par: readings.light[at]!,
+        tempF: toFahrenheit(readings.temp[at]!),
+        o2: readings.o2[at]!,
+        co2: readings.co2[at]!,
+        ph: readings.ph[at]!,
+      };
     }),
     refusals,
   };

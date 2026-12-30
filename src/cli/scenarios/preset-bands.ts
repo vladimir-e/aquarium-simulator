@@ -6,7 +6,7 @@ const unheated: Band = { green: [66, 76], amber: [60, 80], why: 'no heater in a 
 
 const injected: Band = { green: [15, CO2_EDGE], amber: [8, CO2_EDGE], why: 'injected tanks aim 20–30 mg/L while the lights are on' };
 
-const dried = 'nobody tops it up: by now a few hard inches, or a dry tank, which reads 0';
+const dried = 'nobody tops it up: by now a few hard inches, if any';
 const drying = 'nobody tops it up, so what the tap brought gathers in less and less water';
 
 /** What each preset's character asks of a reading, over what the table asks of any tank. */
@@ -14,7 +14,7 @@ export const PRESET_BANDS: Record<PresetId, BandOverrides> = {
   bare: {
     temp: unheated,
     no3: { green: [0, 0.5], amber: [0, 2], why: 'nothing lives in it to make any' },
-    ph: { green: [5, 8.8], amber: [4.5, 9.2], why: 'it hardens as it dries, and a dry tank reads as water with nothing but the air in it' },
+    ph: { green: [5, 8.8], amber: [4.5, 9.2], why: 'it hardens as it dries' },
     kh: [
       { until: 90, green: [4, 20], amber: [3, 30], why: drying },
       { green: [0, 40], amber: [0, 100], why: dried },

@@ -8,7 +8,6 @@ import {
   ammoniaIn,
   colonyHour,
   colonyQuarters,
-  freeAmmoniaPpm,
   nitrify,
   shear,
   sustainedColony,
@@ -33,7 +32,6 @@ import type { NitrogenCycleConfig, TunableConfig } from '../../simulation/config
 import {
   COLONY_KEYS,
   getPpm,
-  guildPopulation,
   HABITATS,
   type Colonies,
   type Guild,
@@ -45,6 +43,7 @@ import { getGhMass, getKhMass } from '../../simulation/resources/helpers.js';
 import { getPh } from '../../simulation/core/carbonate.js';
 import { alkalinityMoved, MW_NH3, NH3_TO_NO2_MASS_RATIO, PROTONS_PER_N } from '../../simulation/core/chemistry.js';
 import type { OrganicResourceKey } from '../../simulation/resources/index.js';
+import { READINGS } from '../../readings/index.js';
 import type { HourAhead } from './ahead.js';
 import { grazedShare, wasteInflow } from './waste.js';
 
@@ -157,27 +156,27 @@ export interface BacteriaReadout {
 }
 
 function readColony(
-  colonies: Colonies,
+  state: SimulationState,
   guild: Guild,
   quarters: Record<Habitat, Quarters>,
   { oxygen, freeAmmonia }: Pick<Nitrified, 'oxygen' | 'freeAmmonia'>,
-  temperature: number,
   config: NitrogenCycleConfig
 ): Colony {
-  const count = guildPopulation(colonies, guild);
+  const { resources: colonies } = state;
+  const count = READINGS[guild].read(state);
   const ceiling = sum(HABITATS.map((habitat) => quarters[habitat].ceiling));
   const flow = sum(HABITATS.map((habitat) => quarters[habitat].flow));
   const filled = sum(
     HABITATS.map((habitat) => {
       const { ceiling, flow } = quarters[habitat];
       const shedRate = config.detachmentRate * shear(quarters[habitat], config);
-      const held = sustainedColony(guild, temperature, oxygen[habitat], ceiling, freeAmmonia[habitat], shedRate, config);
+      const held = sustainedColony(guild, colonies.temperature, oxygen[habitat], ceiling, freeAmmonia[habitat], shedRate, config);
       return held > 0 ? flow * Math.min(1, colonies[COLONY_KEYS[habitat][guild]] / held) : 0;
     })
   );
   return {
     count,
-    onMedia: colonies[COLONY_KEYS.media[guild]],
+    onMedia: READINGS[`media_${guild}`].read(state),
     ceiling,
     pct: ceiling > 0 ? Math.min(100, (count / ceiling) * 100) : 0,
     fullness: flow > 0 ? (filled / flow) * 100 : 0,
@@ -244,7 +243,7 @@ export function bacteriaReadout(
     netNitrite: getPpm(nitriteProduced - nitriteConsumed, water),
   };
   const edge = alertLines(state);
-  const underEdge = freeAmmoniaPpm(r) < edge.ammonia && getPpm(r.nitrite, water) < edge.nitrite;
+  const underEdge = (READINGS.nh3.read(state) ?? 0) < edge.ammonia && (READINGS.no2.read(state) ?? 0) < edge.nitrite;
   const ammoniaLoad = Math.max(0, ammoniaProduced + food + gills - flora);
   const nitriteLoad = ammoniaLoad * NH3_TO_NO2_MASS_RATIO;
   const ammoniaEdge = (edge.ammonia / unionizedAmmoniaFraction(ahead.ph, r.temperature)) * water;
@@ -256,8 +255,8 @@ export function bacteriaReadout(
     aob: throughput('aob') >= MIN_CLEARANCE_PPM_PER_HOUR,
     nob: throughput('nob') >= MIN_CLEARANCE_PPM_PER_HOUR,
   };
-  const aob = readColony(r, 'aob', quarters, { oxygen, freeAmmonia }, r.temperature, nc);
-  const nob = readColony(r, 'nob', quarters, { oxygen, freeAmmonia }, r.temperature, nc);
+  const aob = readColony(state, 'aob', quarters, { oxygen, freeAmmonia }, nc);
+  const nob = readColony(state, 'nob', quarters, { oxygen, freeAmmonia }, nc);
   return {
     aob,
     nob,

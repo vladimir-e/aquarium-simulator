@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { DEFAULT_CONFIG, applyAction, createSimulation, freeAmmoniaPpm, getMassFromPpm } from '../simulation/index.js';
-import { READINGS } from './index.js';
+import { READINGS, READING_IDS } from './index.js';
 
 const config = DEFAULT_CONFIG;
 const empty = createSimulation({ tankCapacity: 60 }, 1);
@@ -12,7 +12,7 @@ describe('a reading', () => {
     const fouled = { ...empty, resources: { ...empty.resources, ammonia: getMassFromPpm(2, water) } };
     expect(READINGS.tan.read(fouled)).toBeCloseTo(2, 10);
     expect(READINGS.nh3.read(fouled)).toBe(freeAmmoniaPpm(fouled.resources));
-    expect(READINGS.nh3.read(fouled)).toBeLessThan(READINGS.tan.read(fouled));
+    expect(READINGS.nh3.read(fouled)).toBeLessThan(READINGS.tan.read(fouled)!);
   });
 
   it('counts fry among the fish', () => {
@@ -26,5 +26,11 @@ describe('a reading', () => {
     for (const id of ['plant_cond', 'cover', 'fish_health', 'cherry_shrimp_mass'] as const) {
       expect(READINGS[id].read(empty, config)).toBeNull();
     }
+  });
+
+  it('is null for everything of the water in a dry tank, and for nothing else it read when wet', () => {
+    const dry = { ...empty, resources: { ...empty.resources, water: 0 } };
+    const lost = READING_IDS.filter((id) => READINGS[id].read(empty, config) !== null && READINGS[id].read(dry, config) === null);
+    expect(lost).toEqual(['nh3', 'tan', 'no2', 'no3', 'po4', 'k', 'fe', 'o2', 'co2', 'ph', 'kh', 'gh']);
   });
 });

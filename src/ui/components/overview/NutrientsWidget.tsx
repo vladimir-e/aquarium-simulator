@@ -1,7 +1,7 @@
 import React from 'react';
 import type { SimulationState } from '../../../simulation/index.js';
 import { advisedAmount, type VerbId } from '../../actions';
-import type { ReadingBook, ReadingId } from '../../readings';
+import type { ReadingBook, ReadingViewId } from '../../readings';
 import { nutrientAlert } from '../../run';
 import { NutrientRows } from '../water/rows';
 import { VerbButton } from '../ui/VerbButton';
@@ -10,7 +10,7 @@ import { Widget } from '../ui/Widget';
 interface NutrientsWidgetProps {
   book: ReadingBook;
   state: SimulationState;
-  onOpenReading: (id: ReadingId) => void;
+  onOpenReading: (id: ReadingViewId) => void;
   onAct: (verb: VerbId, at?: number) => void;
   /** The dose the plants are short of is a label the widget can ask for. */
   actLabel: (verb: VerbId, at?: number) => string;

@@ -3,29 +3,42 @@
  * through, moved together — a sample an hour, held to a trailing window.
  */
 
-import { createLog, type SimulationState, type TunableConfig } from '../../simulation/index.js';
-import { historyOf, joinHistory, lastSamples, runForward, type History, type Keeper } from '../../keeper/index.js';
-import type { ReadingId } from '../../readings/index.js';
+import { createLog, kitDkh, type SimulationState, type TunableConfig } from '../../simulation/index.js';
+import { historyOf, joinHistory, lastSamples, runForward, type History, type Keeper, type Run } from '../../keeper/index.js';
+import { BLOOM_READING, READINGS, type Reading, type ReadingId } from '../../readings/index.js';
 
 export const RUN_HISTORY_CAP = 720; // 30 days of hourly samples
 
-export interface Run {
-  state: SimulationState;
-  history: History;
+/** The reading behind each figure the console names in its own words. */
+export const RECORDED = {
+  temperature: 'temp',
+  ph: 'ph',
+  kh: 'kh',
+  gh: 'gh',
+  level: 'level',
+  ammonia: 'tan',
+  nitrite: 'no2',
+  nitrate: 'no3',
+  phosphate: 'po4',
+  potassium: 'k',
+  iron: 'fe',
+  oxygen: 'o2',
+  co2: 'co2',
+  food: 'food',
+  waste: 'waste',
+  ...BLOOM_READING,
+} as const satisfies Record<string, ReadingId>;
+
+const shown = (id: ReadingId, value: number | null): number | null => (id === 'kh' && value !== null ? kitDkh(value) : value);
+
+/** A reading as the console shows it, in the engine's units: KH as a test kit has it, null where the tank has nothing to read it off. */
+export function readNow(id: ReadingId, state: SimulationState, config: TunableConfig): number | null {
+  const { read }: Reading = READINGS[id];
+  return shown(id, read(state, config));
 }
 
-/** The readings a tank always has a figure for. */
-export type RecordedId = {
-  [Id in ReadingId]: History['readings'][Id] extends number[] ? Id : never;
-}[ReadingId];
-
-/** KH as a test kit shows it: free acid past the buffer reads 0. */
-export const kitKh = (dkh: number): number => Math.max(0, dkh);
-
-/** A reading's column as the console shows it, in the engine's units. */
-export function recorded({ readings }: History, id: RecordedId): number[] {
-  return id === 'kh' ? readings.kh.map(kitKh) : readings[id];
-}
+/** The same over a history: the reading's column. */
+export const recorded = ({ readings }: History, id: ReadingId): (number | null)[] => readings[id].map((value) => shown(id, value));
 
 export const openRun = (state: SimulationState, config: TunableConfig): Run => ({ state, history: historyOf(state, config) });
 

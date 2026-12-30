@@ -34,7 +34,7 @@ export function stockedBand(
   return band;
 }
 
-export function toleranceStatus(value: number, band: StockedBand | null): Status {
-  if (band === null) return 'neutral';
+export function toleranceStatus(value: number | null, band: StockedBand | null): Status {
+  if (value === null || band === null) return 'neutral';
   return value < band.min || value > band.max ? 'warn' : 'neutral';
 }

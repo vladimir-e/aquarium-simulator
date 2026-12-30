@@ -13,9 +13,6 @@
 import {
   ALGAE,
   ALGAE_KINDS,
-  bloomCoverage,
-  floorLight,
-  floorShade,
   plantLightTaken,
   sizeOf,
   type FishSpeciesData,
@@ -30,6 +27,7 @@ import {
   alertLines,
   OXYGEN_EDGE,
 } from '../../simulation/livestock/tolerance.js';
+import { BLOOM_READING, READINGS } from '../../readings/index.js';
 import type { Nutrient, TunableConfig } from '../../simulation/config/index.js';
 import type { ToxinVector } from '../../simulation/config/livestock.js';
 import {
@@ -47,6 +45,7 @@ import {
   algaeReading,
   bedReading,
   classifyVital,
+  figure,
   nutrientReadings,
   plantingStores,
   readingAt,
@@ -77,10 +76,10 @@ export interface PreviewRow {
   after: string;
   unit: string;
   status: Status;
-  /** Where the standing value sits on the track, 0–1. */
-  from: number;
+  /** Where the standing value sits on the track, 0–1; null where there is none. */
+  from: number | null;
   /** Where the commit would leave it. */
-  to: number;
+  to: number | null;
   band: StripBand | null;
   /** The engine fact that qualifies the new value, when there is one. */
   note: string | null;
@@ -120,7 +119,7 @@ function sheetOf(
   return { state, config, units, water, nutrients, bed: bedReading(state, config, stores, bedOn), lines: alertLines(state) };
 }
 
-function temperatureNote(value: number, _before: number, { state, units }: Sheet): string | null {
+function temperatureNote(value: number, _before: number | null, { state, units }: Sheet): string | null {
   const band = stockedBand(state, (data) => data.temperatureRange);
   if (band === null) return null;
   const { heater } = state.equipment;
@@ -148,20 +147,21 @@ function speciesEdgeNote(value: number, { state }: Sheet, range: SpeciesRange): 
 /** "still above" once the reading was already over the line the tank stood on before the action. */
 function overLine(
   value: number,
-  before: number,
+  before: number | null,
   decimals: number,
   limit: number,
   limitBefore = limit
 ): string | null {
   if (value <= limit) return null;
-  return `${before > limitBefore ? 'still ' : ''}above ${limit.toFixed(decimals)}`;
+  return `${before !== null && before > limitBefore ? 'still ' : ''}above ${limit.toFixed(decimals)}`;
 }
 
-interface Reading {
+/** How one reading prints, grades and stands on its strip. The last three are asked only of a value there is. */
+interface PreviewSpec {
   key: string;
   label: string;
-  /** Canonical value, in the engine's own units. */
-  read: (sheet: Sheet) => number;
+  /** Canonical value, in the engine's own units; null where the tank has nothing to read it off. */
+  read: (sheet: Sheet) => number | null;
   unit: (units: UnitSystem) => string;
   display: (value: number, units: UnitSystem) => number;
   decimals: number;
@@ -169,7 +169,7 @@ interface Reading {
   /** Position on the same display scale the reading book puts it on. */
   at: (value: number, sheet: Sheet) => number;
   band: (sheet: Sheet) => StripBand | null;
-  note: (value: number, before: number, sheet: Sheet, standing: Sheet) => string | null;
+  note: (value: number, before: number | null, sheet: Sheet, standing: Sheet) => string | null;
 }
 
 const PPM = (): string => 'ppm';
@@ -182,13 +182,13 @@ const none = (): null => null;
 /** A reading the water sheet already read, band, precision and all. */
 function fromWater(
   key: WaterKey,
-  rest: Pick<Reading, 'label' | 'unit' | 'display' | 'note'> &
-    Partial<Pick<Reading, 'key' | 'status' | 'band'>>
-): Reading {
+  rest: Pick<PreviewSpec, 'label' | 'unit' | 'display' | 'note'> &
+    Partial<Pick<PreviewSpec, 'status' | 'band'>>
+): PreviewSpec {
   return {
     key,
     decimals: WATER_DECIMALS[key],
-    read: (sheet): number => sheet.water[key].value,
+    read: (sheet): number | null => sheet.water[key].value,
     status: (_value, sheet): Status => sheet.water[key].status,
     at: (value, sheet): number => trackAt(sheet.water[key].scale, value),
     band: (sheet): StripBand | null => sheet.water[key].band,
@@ -200,7 +200,7 @@ function fromWater(
 function tolerated(
   key: Extract<WaterKey, 'temperature' | 'ph' | 'gh'>,
   range: SpeciesRange
-): Pick<Reading, 'status' | 'band'> {
+): Pick<PreviewSpec, 'status' | 'band'> {
   return {
     status: (value, { state }): Status => toleranceStatus(value, stockedBand(state, range)),
     band: ({ state }): StripBand | null => {
@@ -211,11 +211,11 @@ function tolerated(
 }
 
 /** A plant food with no line of its own: an unlit track, quiet. */
-function nutrient(key: Exclude<Nutrient, 'nitrate'>, label: string, decimals: number): Reading {
+function nutrient(key: Exclude<Nutrient, 'nitrate'>, label: string, decimals: number): PreviewSpec {
   return {
     key,
     label,
-    read: (sheet): number => sheet.nutrients[key].ppm,
+    read: (sheet): number | null => sheet.nutrients[key].ppm,
     unit: PPM,
     display: same,
     decimals,
@@ -232,7 +232,7 @@ function nutrient(key: Exclude<Nutrient, 'nitrate'>, label: string, decimals: nu
  * then the planting's shade and its largest unit. A verb's rows come out in
  * this order however many of them move.
  */
-const READINGS: Reading[] = [
+const PREVIEW_ROWS: PreviewSpec[] = [
   fromWater('ammonia', {
     label: 'NH₃',
     unit: PPM,
@@ -286,8 +286,7 @@ const READINGS: Reading[] = [
     ...tolerated('gh', (data) => data.ghRange),
     note: (value, _before, sheet) => speciesEdgeNote(value, sheet, (data) => data.ghRange),
   }),
-  fromWater('water', {
-    key: 'level',
+  fromWater('level', {
     label: 'Level',
     unit: PERCENT,
     display: same,
@@ -299,7 +298,7 @@ const READINGS: Reading[] = [
   {
     key: 'oxygen',
     label: 'O₂',
-    read: ({ state }) => state.resources.oxygen,
+    read: ({ state }) => READINGS.o2.read(state),
     unit: () => OxygenResource.unit,
     display: same,
     decimals: WATER_DECIMALS.oxygen,
@@ -312,7 +311,7 @@ const READINGS: Reading[] = [
   {
     key: 'co2',
     label: 'CO₂',
-    read: ({ state }) => state.resources.co2,
+    read: ({ state }) => READINGS.co2.read(state),
     unit: () => Co2Resource.unit,
     display: same,
     decimals: WATER_DECIMALS.co2,
@@ -339,7 +338,7 @@ const READINGS: Reading[] = [
   {
     key: 'food',
     label: 'Food',
-    read: ({ state }) => state.resources.food.grams,
+    read: ({ state }) => READINGS.food.read(state),
     unit: () => 'g',
     display: same,
     decimals: FoodResource.precision,
@@ -351,7 +350,7 @@ const READINGS: Reading[] = [
   {
     key: 'waste',
     label: 'Waste',
-    read: ({ state }) => state.resources.waste.grams,
+    read: ({ state }) => READINGS.waste.read(state),
     unit: () => 'g',
     display: same,
     decimals: WasteResource.precision,
@@ -361,10 +360,10 @@ const READINGS: Reading[] = [
     note: none,
   },
   ...ALGAE_KINDS.map(
-    (kind): Reading => ({
+    (kind): PreviewSpec => ({
       key: kind,
       label: ALGAE[kind].name,
-      read: ({ state }) => bloomCoverage(state, kind),
+      read: ({ state }) => READINGS[BLOOM_READING[kind]].read(state),
       unit: PERCENT,
       display: same,
       decimals: COVERAGE_DECIMALS,
@@ -378,8 +377,7 @@ const READINGS: Reading[] = [
   {
     key: 'floorShade',
     label: 'Floor shade',
-    read: ({ state, config }) =>
-      floorShade(state.plants, state.tank.capacity, config.optics) * 100,
+    read: ({ state, config }) => (READINGS.shade.read(state, config) ?? 0) * 100,
     unit: PERCENT,
     display: same,
     decimals: 1,
@@ -391,7 +389,7 @@ const READINGS: Reading[] = [
   {
     key: 'floorLight',
     label: 'Floor light',
-    read: ({ state, config }) => floorLight(state, config.optics),
+    read: ({ state, config }) => READINGS.floor_par.read(state, config),
     unit: () => 'PAR',
     display: same,
     decimals: 0,
@@ -428,9 +426,10 @@ export function previewRows({ before, after, config, units }: PreviewInput): Pre
   const sheet = sheetOf(after, config, units, standing.bed.nutrient);
   const rows: PreviewRow[] = [];
 
-  for (const reading of READINGS) {
-    const format = (value: number): string =>
-      reading.display(value, units).toFixed(reading.decimals);
+  for (const reading of PREVIEW_ROWS) {
+    const format = (value: number | null): string =>
+      figure(value === null ? null : reading.display(value, units), reading.decimals);
+    const place = (value: number | null): number | null => (value === null ? null : reading.at(value, sheet));
     const from = reading.read(standing);
     const value = reading.read(sheet);
     if (format(value) === format(from)) continue;
@@ -441,11 +440,11 @@ export function previewRows({ before, after, config, units }: PreviewInput): Pre
       before: format(from),
       after: format(value),
       unit: reading.unit(units),
-      status: reading.status(value, sheet),
-      from: reading.at(from, sheet),
-      to: reading.at(value, sheet),
+      status: value === null ? 'neutral' : reading.status(value, sheet),
+      from: place(from),
+      to: place(value),
       band: reading.band(sheet),
-      note: reading.note(value, from, sheet, standing),
+      note: value === null ? null : reading.note(value, from, sheet, standing),
     });
   }
 

@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { LifeSection } from './LifeSection';
 import { stocked } from '../test/run';
-import type { Run } from '../run';
+import type { Run } from '../../keeper/index.js';
 import { group, renderStage } from '../test/stage';
 import { stubMatchMedia, viewport, type MatchMediaStub } from '../test/matchMedia';
 import { stubSim } from '../test/stubSim';

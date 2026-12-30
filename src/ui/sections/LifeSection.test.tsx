@@ -4,7 +4,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { LifeSection } from './LifeSection';
 import { bare, stocked } from '../test/run';
-import type { Run } from '../run';
+import type { Run } from '../../keeper/index.js';
 import { group, query, renderStage } from '../test/stage';
 import { stubSim } from '../test/stubSim';
 import { DEFAULT_CONFIG } from '../../simulation/config/index.js';

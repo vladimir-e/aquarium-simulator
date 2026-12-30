@@ -77,9 +77,9 @@ export function renderHourly(trace: TraceRow[], day: number): string {
       String(t.hour).padStart(2, '0'),
       t.par.toFixed(0),
       t.tempF.toFixed(1),
-      t.o2.toFixed(2),
-      t.co2.toFixed(2),
-      t.ph.toFixed(2),
+      t.o2?.toFixed(2) ?? '—',
+      t.co2?.toFixed(2) ?? '—',
+      t.ph?.toFixed(2) ?? '—',
     ].map((text) => ({ text }))
   );
   return [`hourly, day ${day}`, grid(header, rows, 1)].join('\n');

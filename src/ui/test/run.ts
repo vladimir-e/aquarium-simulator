@@ -1,6 +1,7 @@
 import { DEFAULT_CONFIG } from '../../simulation/config/index.js';
 import { applyAction, createSimulation, type SimulationState } from '../../simulation/index.js';
-import { carryRun, changeRun, openRun, type Run } from '../run/index.js';
+import type { Run } from '../../keeper/index.js';
+import { carryRun, changeRun, openRun } from '../run/index.js';
 
 export function bare(state: SimulationState = createSimulation({ tankCapacity: 200 })): Run {
   return openRun(state, DEFAULT_CONFIG);

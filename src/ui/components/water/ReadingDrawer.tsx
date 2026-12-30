@@ -1,8 +1,9 @@
 import React from 'react';
-import { DECIMALS, type ReadingBook, type ReadingFlow, type ReadingId } from '../../readings';
+import { DECIMALS, type ReadingBook, type ReadingFlow, type ReadingViewId } from '../../readings';
+import { figure } from '../../run';
 import { seriesExtent, TRACK_COLORS } from '../../review';
 import { lastSamples, type History } from '../../../keeper/index.js';
-import { Track, formatTrackValue } from '../review/Track';
+import { Track } from '../review/Track';
 import { Drawer } from '../ui/Drawer';
 import { RangeStrip, TONE_TEXT } from '../ui/RangeStrip';
 import { ReadingRow } from '../ui/ReadingRow';
@@ -17,7 +18,7 @@ function Week({
   decimals,
 }: {
   history: History;
-  read: (history: History) => number[];
+  read: (history: History) => (number | null)[];
   decimals: number;
 }): React.JSX.Element {
   const window = lastSamples(history, WINDOW_HOURS);
@@ -54,7 +55,7 @@ function Week({
             : `${Math.max(1, Math.round(ticks.length / 24))} d so far`}
         </span>
         <span className="tabular-nums">
-          {formatTrackValue(extent.min, decimals)} – {formatTrackValue(extent.max, decimals)}
+          {extent === null ? '—' : `${figure(extent.min, decimals)} – ${figure(extent.max, decimals)}`}
         </span>
       </div>
     </div>
@@ -77,7 +78,7 @@ function Flows({ title, flows }: { title: string; flows: ReadingFlow[] }): React
 
 interface ReadingDrawerProps {
   /** Which reading is open; null closes the drawer. */
-  id: ReadingId | null;
+  id: ReadingViewId | null;
   book: ReadingBook;
   history: History;
   onClose: () => void;

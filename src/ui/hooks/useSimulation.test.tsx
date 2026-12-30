@@ -776,7 +776,7 @@ describe('useSimulation', () => {
       expect(ticks).toHaveLength(lenBefore);
       expect(ticks[lenBefore - 1]).toBe(tickBefore);
       expect(readings).toEqual(historyOf(result.current.state, DEFAULT_CONFIG).readings);
-      expect(readings.tan[lenBefore - 1]).toBeLessThan(stale);
+      expect(readings.tan[lenBefore - 1]).toBeLessThan(stale!);
     });
 
     it('records every intra-step tick of a day step', () => {

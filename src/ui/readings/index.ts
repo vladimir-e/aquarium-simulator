@@ -7,7 +7,6 @@
  */
 
 import {
-  bloomCoverage,
   ALGAE,
   ALGAE_KINDS,
   mapKinds,
@@ -76,8 +75,8 @@ import {
   type SpeciesGroup,
   type NutrientReading,
   type PopulationRosterRow,
+  RECORDED,
   recorded,
-  type RecordedId,
   type Status,
   type StoresFigure,
   type StockedBand,
@@ -92,7 +91,7 @@ import {
   printsAsZero,
 } from '../run';
 import type { History } from '../../keeper/index.js';
-import { BLOOM_READING } from '../../readings/index.js';
+import { BLOOM_READING, READINGS, type ReadingId } from '../../readings/index.js';
 import { categorizeLog } from '../review/category.js';
 import {
   COVERAGE_DECIMALS,
@@ -101,7 +100,7 @@ import {
   type UnitSystem,
 } from '../utils/units.js';
 
-export type ReadingId =
+export type ReadingViewId =
   | 'waste'
   | 'ammonia'
   | 'nitrite'
@@ -128,13 +127,13 @@ export interface ReadingFlow {
 }
 
 export interface ReadingView {
-  id: ReadingId;
+  id: ReadingViewId;
   name: string;
   /** Formatted in the reader's units, at this reading's fixed precision. */
   value: string;
   unit: string;
-  /** Position on the display scale, 0–1. */
-  at: number;
+  /** Position on the display scale, 0–1; null where a dry tank leaves nothing to place. */
+  at: number | null;
   band: StripBand | null;
   tone: StripTone;
   /** Direction and rate per day; empty while it holds, null until there is a clean day to measure it over. */
@@ -154,7 +153,7 @@ export interface ReadingView {
  * NO₃ has two readings: the toxin the engine alerts on, and the plants'
  * nitrogen.
  */
-type DemandId = Extract<ReadingId, 'nitrateDemand' | 'phosphate' | 'potassium' | 'iron'>;
+type DemandId = Extract<ReadingViewId, 'nitrateDemand' | 'phosphate' | 'potassium' | 'iron'>;
 
 /** What a pool holds for the plants: the four foods in the water, and the bed. */
 type FoodId = DemandId | 'bed';
@@ -186,7 +185,7 @@ export interface FoodView extends ReadingView {
 }
 
 export type ReadingsById = {
-  [K in ReadingId]: K extends FoodId ? FoodView : K extends 'dailyLight' ? NeedView : ReadingView;
+  [K in ReadingViewId]: K extends FoodId ? FoodView : K extends 'dailyLight' ? NeedView : ReadingView;
 };
 
 /** Who lives here, folded the way every roster reads them. */
@@ -238,26 +237,9 @@ export interface TankInput {
   units: UnitSystem;
 }
 
-type Series = (history: History) => number[];
+type Series = (history: History) => (number | null)[];
 
-const RECORDED: Partial<Record<ReadingId, RecordedId>> = {
-  waste: 'waste',
-  ammonia: 'tan',
-  nitrite: 'no2',
-  nitrate: 'no3',
-  nitrateDemand: 'no3',
-  phosphate: 'po4',
-  potassium: 'k',
-  iron: 'fe',
-  temperature: 'temp',
-  ph: 'ph',
-  kh: 'kh',
-  gh: 'gh',
-  level: 'level',
-  oxygen: 'o2',
-  co2: 'co2',
-  ...BLOOM_READING,
-};
+const READING_OF: Partial<Record<ReadingViewId, ReadingId>> = { ...RECORDED, nitrateDemand: RECORDED.nitrate };
 
 /**
  * The buffer and the readings taken off it, in the units the reader is on — so
@@ -268,7 +250,7 @@ interface Tape {
   history: History;
   /** The tick the keeper last acted on: the buffer before it is another tank's. */
   since: number;
-  seriesOf: (id: ReadingId) => Series | null;
+  seriesOf: (id: ReadingViewId) => Series | null;
 }
 
 function tapeOf(state: SimulationState, history: History, units: UnitSystem): Tape {
@@ -277,16 +259,16 @@ function tapeOf(state: SimulationState, history: History, units: UnitSystem): Ta
     history,
     since: acted.length > 0 ? acted[acted.length - 1].tick : -Infinity,
     seriesOf: (id): Series | null => {
-      const reading = RECORDED[id];
+      const reading = READING_OF[id];
       if (reading === undefined) return null;
       if (reading !== 'temp') return (run) => recorded(run, reading);
-      return (run) => recorded(run, reading).map((celsius) => toDisplayTemperature(celsius, units));
+      return (run) => recorded(run, reading).map((celsius) => celsius === null ? null : toDisplayTemperature(celsius, units));
     },
   };
 }
 
 /** Fixed precision per reading — the one place a reading's decimals are set. */
-export const DECIMALS: Record<ReadingId, number> = {
+export const DECIMALS: Record<ReadingViewId, number> = {
   waste: 3,
   ammonia: WATER_DECIMALS.ammonia,
   nitrite: WATER_DECIMALS.nitrite,
@@ -296,7 +278,7 @@ export const DECIMALS: Record<ReadingId, number> = {
   ph: WATER_DECIMALS.ph,
   kh: WATER_DECIMALS.kh,
   gh: WATER_DECIMALS.gh,
-  level: WATER_DECIMALS.water,
+  level: WATER_DECIMALS.level,
   oxygen: WATER_DECIMALS.oxygen,
   co2: WATER_DECIMALS.co2,
   phosphate: 2,
@@ -336,7 +318,7 @@ export function onScale(ceiling: number, value: number): number {
 }
 
 /** A figure in a band's sentence, at the precision its reading is read to. */
-function said(id: ReadingId, value: number): string {
+function said(id: ReadingViewId, value: number): string {
   return value.toFixed(DECIMALS[id]);
 }
 
@@ -353,6 +335,9 @@ function scale(max: number): (value: number) => number {
   return (value) => onScale(max, value);
 }
 
+/** Where a value sits, nowhere for one there isn't. */
+const placed = (value: number | null, at: (value: number) => number): number | null => (value === null ? null : at(value));
+
 const DAY = 24;
 
 /**
@@ -361,7 +346,7 @@ const DAY = 24;
  * is a slice of the tank's daily swing, and an action is a step the tank did
  * not take.
  */
-function measuredTrend(tape: Tape, id: ReadingId): string | null {
+function measuredTrend(tape: Tape, id: ReadingViewId): string | null {
   const read = tape.seriesOf(id);
   if (!read) return '';
   const { ticks } = tape.history;
@@ -369,7 +354,8 @@ function measuredTrend(tape: Tape, id: ReadingId): string | null {
   const first = last - DAY;
   if (first < 0 || ticks[first] !== ticks[last] - DAY || ticks[first] < tape.since) return null;
   const values = read(tape.history);
-  return dayTrend(values[last] - values[first], DECIMALS[id]);
+  const [now, before] = [values[last], values[first]];
+  return now === null || before === null ? null : dayTrend(now - before, DECIMALS[id]);
 }
 
 function toleranceSentence(
@@ -392,7 +378,7 @@ interface WaterSource {
   drains?: ReadingFlow[];
 }
 
-function fromWater(id: ReadingId, tape: Tape, source: WaterSource): ReadingView {
+function fromWater(id: ReadingViewId, tape: Tape, source: WaterSource): ReadingView {
   const { reading } = source;
   return {
     id,
@@ -433,7 +419,7 @@ export function netPerHour(value: number, unit: RateUnit): string {
  * What a nutrient's ceiling is, in words: nitrate's is the engine's alert
  * `line` unless the least hardy plant's own edge comes first.
  */
-function harmClause(id: ReadingId, ceiling: number | null, line: number): string {
+function harmClause(id: ReadingViewId, ceiling: number | null, line: number): string {
   if (ceiling === null) return '';
   return ceiling < line
     ? `past ${said(id, ceiling)} the least hardy plant here takes harm, and the engine alerts over ${said(id, line)}`
@@ -474,7 +460,7 @@ function nutrientView(id: DemandId, reading: NutrientReading, line: number, tape
     name: reading.label,
     value: reading.text,
     unit: 'ppm',
-    at: at(reading.ppm),
+    at: placed(reading.ppm, at),
     band: reading.ceiling === null ? null : { from: 0, to: at(reading.ceiling) },
     tone: toneOf(reading.status),
     trend: measuredTrend(tape, id),
@@ -534,8 +520,7 @@ function lightTakenSentence(kind: AlgaeKind, state: SimulationState, taken: numb
 }
 
 /** A bloom's coverage, on its kind's ladder, in the tone of its `bloomLevel`. */
-function bloomView(kind: AlgaeKind, state: SimulationState, ahead: HourAhead, taken: number, tape: Tape): ReadingView {
-  const coverage = bloomCoverage(state, kind);
+function bloomView(kind: AlgaeKind, coverage: number, state: SimulationState, ahead: HourAhead, taken: number, tape: Tape): ReadingView {
   const { habitat } = ALGAE[kind];
   const at = scale(DISPLAY_CEILING.algae);
   return {
@@ -572,7 +557,7 @@ export function readTank({ state, config, history, units }: TankInput): ReadingB
   const bed = bedReading(state, config, stores);
   const nitrate = nutrients.find((n) => n.key === 'nitrate')!;
   const water = waterReadings(state, config, units, nitrate);
-  const gases = gasReadings(state);
+  const gases = gasReadings(state, config);
   const bacteria = bacteriaReadout(state, config, ahead);
   const waste = wasteReadout(state, ahead);
   const projection = projectNitritePeak(state, config, ahead);
@@ -591,6 +576,7 @@ export function readTank({ state, config, history, units }: TankInput): ReadingB
   const ghBand = stockedBand(state, (data) => data.ghRange);
   const shares = plantLightTaken(state, config.optics);
   const taken = mapKinds((kind) => shares[kind] * 100);
+  const coverage = mapKinds((kind) => READINGS[BLOOM_READING[kind]].read(state));
   const lines = alertLines(state);
   const levelLine = waterLevelAlertLine(config);
   const wasteAt = scale(DISPLAY_CEILING.waste);
@@ -699,7 +685,7 @@ export function readTank({ state, config, history, units }: TankInput): ReadingB
       ),
     }),
     level: fromWater('level', tape, {
-      reading: read('water'),
+      reading: read('level'),
       sentence: `Under ${said('level', levelLine)} % of capacity the water starts to harm livestock, and the engine alerts.`,
     }),
     oxygen: {
@@ -707,7 +693,7 @@ export function readTank({ state, config, history, units }: TankInput): ReadingB
       name: gas('oxygen').name,
       value: gas('oxygen').text,
       unit: gas('oxygen').unit,
-      at: oxygenAt(gas('oxygen').value),
+      at: placed(gas('oxygen').value, oxygenAt),
       band: { from: oxygenAt(OXYGEN_EDGE), to: 1 },
       tone: toneOf(gas('oxygen').status),
       trend: measuredTrend(tape, 'oxygen'),
@@ -722,7 +708,7 @@ export function readTank({ state, config, history, units }: TankInput): ReadingB
       name: gas('co2').name,
       value: gas('co2').text,
       unit: gas('co2').unit,
-      at: co2At(gas('co2').value),
+      at: placed(gas('co2').value, co2At),
       band: { from: 0, to: co2At(lines.co2) },
       tone: toneOf(gas('co2').status),
       trend: measuredTrend(tape, 'co2'),
@@ -737,7 +723,7 @@ export function readTank({ state, config, history, units }: TankInput): ReadingB
     potassium: nutrientView('potassium', nutrient('potassium'), lines.nitrate, tape),
     iron: nutrientView('iron', nutrient('iron'), lines.nitrate, tape),
     bed: bedView(bed),
-    ...mapKinds((kind) => bloomView(kind, state, ahead, taken[kind], tape)),
+    ...mapKinds((kind) => bloomView(kind, coverage[kind], state, ahead, taken[kind], tape)),
     dailyLight: {
       id: 'dailyLight',
       name: 'Daily light',
@@ -785,10 +771,10 @@ export function readTank({ state, config, history, units }: TankInput): ReadingB
         name: byId[kind].name,
         figure: `${byId[kind].value} %`,
         caption: 'coverage',
-        trend: projectedDrift(ahead.algae[kind].coverage - bloomCoverage(state, kind)),
-        at: byId[kind].at,
+        trend: projectedDrift(ahead.algae[kind].coverage - coverage[kind]),
+        at: onScale(DISPLAY_CEILING.algae, coverage[kind]),
         band: byId[kind].band,
-        ...algaeReading(kind, bloomCoverage(state, kind), taken[kind]),
+        ...algaeReading(kind, coverage[kind], taken[kind]),
       })),
     },
     rack: {

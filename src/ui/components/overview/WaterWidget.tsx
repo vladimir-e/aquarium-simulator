@@ -1,12 +1,12 @@
 import React from 'react';
 import type { VerbId } from '../../actions';
-import type { ReadingBook, ReadingId } from '../../readings';
+import type { ReadingBook, ReadingViewId } from '../../readings';
 import { ReadingRows } from '../water/rows';
 import { VerbButton } from '../ui/VerbButton';
 import { Widget } from '../ui/Widget';
 
 /** The physical readings, then the dissolved gases. */
-const ROWS: ReadingId[] = ['temperature', 'ph', 'kh', 'gh', 'level', 'oxygen', 'co2'];
+const ROWS: ReadingViewId[] = ['temperature', 'ph', 'kh', 'gh', 'level', 'oxygen', 'co2'];
 
 export function WaterWidget({
   book,
@@ -16,7 +16,7 @@ export function WaterWidget({
   className,
 }: {
   book: ReadingBook;
-  onOpenReading: (id: ReadingId) => void;
+  onOpenReading: (id: ReadingViewId) => void;
   onAct: (verb: VerbId) => void;
   actLabel: (verb: VerbId) => string;
   className?: string;

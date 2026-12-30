@@ -4,7 +4,8 @@ import { turnoverShort } from '../../build';
 import type { useSimulation } from '../../hooks/useSimulation';
 import { useUnits } from '../../hooks/useUnits';
 import { formatFlowRate } from '../../utils/units';
-import type { ReadingBook, ReadingId } from '../../readings';
+import { READINGS } from '../../../readings/index.js';
+import type { ReadingBook, ReadingViewId } from '../../readings';
 import { DeviceLine, OthersLine, powerSwitch, rackEntries, shownInPlace } from '../gear/rack';
 import { CONTROL_FOCUS } from '../ui/focus';
 import { TONE_TEXT } from '../ui/RangeStrip';
@@ -51,7 +52,7 @@ export function GearWidget({
 }: {
   book: ReadingBook;
   sim: ReturnType<typeof useSimulation>;
-  onOpenReading: (id: ReadingId) => void;
+  onOpenReading: (id: ReadingViewId) => void;
   className?: string;
 }): React.JSX.Element {
   const { state } = sim;
@@ -75,7 +76,7 @@ export function GearWidget({
             value={`${Math.round(colonisableSurface(state)).toLocaleString()} cm²`}
           />
           <Passive label="turnover" value={turnoverShort(state.resources.flow, state.resources.water)} />
-          <Passive label="PAR at bed" value={Math.round(state.resources.light).toString()} />
+          <Passive label="PAR at bed" value={Math.round(READINGS.light.read(state)).toString()} />
           <Passive
             label="daily light"
             value={`${dailyLight.value} ${dailyLight.unit}`}

@@ -22,7 +22,7 @@ import {
   createHardscapeItem,
   type SimulationConfig,
 } from '../../simulation/index.js';
-import type { History } from '../../keeper/index.js';
+import type { History, Run } from '../../keeper/index.js';
 import { presetOf, type PresetId } from '../../presets/authoring.js';
 import { celsius, createLog, measured } from '../../simulation/core/logging.js';
 import type { OpticsConfig } from '../../simulation/config/index.js';
@@ -31,7 +31,7 @@ import { useConfig } from './useConfig.js';
 import { openTank, type Opening } from './useOpening.js';
 import { usePersistence, type PersistedSimulation } from '../persistence/index.js';
 import { type SpeedPreset, SPEED_TICKS_PER_SECOND, STEP_TICKS } from '../run/speed.js';
-import { carryRun, changeRun, openRun, type Run } from '../run/index.js';
+import { carryRun, changeRun, openRun } from '../run/index.js';
 
 export type { SpeedPreset };
 

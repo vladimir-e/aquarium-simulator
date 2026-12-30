@@ -14,8 +14,7 @@ import {
 import { withStores } from '../../simulation/tests/plant.js';
 import { ammoniaAlertLine } from '../../simulation/alerts/index.js';
 import { FREE_AMMONIA_EDGE, NITRITE_EDGE } from '../../simulation/livestock/tolerance.js';
-import { historyOf, joinHistory } from '../../keeper/index.js';
-import type { Run } from '../run/index.js';
+import { historyOf, joinHistory, type Run } from '../../keeper/index.js';
 import { historyOver, hours as ticksOf } from '../test/history';
 import { bare, fed } from '../test/run';
 import { logQuantityIn } from '../utils/units.js';
@@ -182,7 +181,7 @@ describe('readTank', () => {
     const quiet = read(settled).byId.waste;
     const fouled = read({ state: dirty, history: settled.history }).byId.waste;
 
-    expect(fouled.at).toBeGreaterThan(quiet.at);
+    expect(fouled.at).toBeGreaterThan(quiet.at!);
     expect(fouled.band).toBeNull();
   });
 
@@ -204,7 +203,7 @@ describe('readTank', () => {
     const before = read(settled).byId.nitrateDemand;
     const after = read({ state: dosed, history: settled.history }).byId.nitrateDemand;
 
-    expect(after.at).toBeGreaterThan(before.at);
+    expect(after.at).toBeGreaterThan(before.at!);
     expect(after.band).toEqual(before.band);
   });
 

@@ -10,7 +10,7 @@ import { WaterWidget } from '../components/overview/WaterWidget';
 import { ReadingDrawer } from '../components/water/ReadingDrawer';
 import type { useSimulation } from '../hooks/useSimulation';
 import { useReadingBook } from '../hooks/useReadingBook';
-import {type ReadingId} from '../readings';
+import {type ReadingViewId} from '../readings';
 
 /**
  * The bird's-eye: what needs the keeper above windows onto the five things a
@@ -29,7 +29,7 @@ export function OverviewSection({
 }): React.JSX.Element {
   const { needs, onAct, actLabel } = useStage();
   const { state, history } = sim;
-  const [reading, setReading] = useState<ReadingId | null>(null);
+  const [reading, setReading] = useState<ReadingViewId | null>(null);
 
   const book = useReadingBook(sim, config);
 

@@ -10,11 +10,11 @@ import { VerbButton } from '../components/ui/VerbButton';
 import type { useSimulation } from '../hooks/useSimulation';
 import { useInspector } from '../hooks/useInspector';
 import { useReadingBook } from '../hooks/useReadingBook';
-import {type ReadingId} from '../readings';
+import {type ReadingViewId} from '../readings';
 
-const WATER: ReadingId[] = ['temperature', 'ph', 'kh', 'gh', 'level'];
-const GASES: ReadingId[] = ['oxygen', 'co2'];
-const NITROGEN: ReadingId[] = ['ammonia', 'nitrite', 'nitrate'];
+const WATER: ReadingViewId[] = ['temperature', 'ph', 'kh', 'gh', 'level'];
+const GASES: ReadingViewId[] = ['oxygen', 'co2'];
+const NITROGEN: ReadingViewId[] = ['ammonia', 'nitrite', 'nitrate'];
 
 /**
  * The lab sheet: every reading the tank takes, in two columns that read top to
@@ -31,7 +31,7 @@ export function WaterSection({
 }): React.JSX.Element {
   const { onAct, actLabel } = useStage();
   const { history } = sim;
-  const [reading, setReading] = useState<ReadingId | null>(null);
+  const [reading, setReading] = useState<ReadingViewId | null>(null);
   const close = useCallback(() => setReading(null), []);
   useInspector(reading !== null, close);
 
