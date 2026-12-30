@@ -180,7 +180,6 @@ export {
   ambientTemperature,
   calculateEvaporation,
   calculateEvaporationRatePerDay,
-  tierOxygen,
   exchangeRates,
   gasSaturation,
   gasHours,

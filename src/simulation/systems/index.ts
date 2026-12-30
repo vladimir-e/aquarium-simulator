@@ -86,12 +86,6 @@ export {
 } from './vitality.js';
 
 import type { System } from './types.js';
-import type { EffectTier } from '../core/effects.js';
-import type { SimulationState } from '../state.js';
-import type { TunableConfig } from '../config/index.js';
-import { stockLeft } from '../core/kinetics.js';
-import { sum } from '../core/sum.js';
-import type { GasHour } from './gas-exchange.js';
 import { temperatureDriftSystem } from './temperature-drift.js';
 import { evaporationSystem } from './evaporation.js';
 import { decompositionSystem } from './decomposition.js';
@@ -104,19 +98,3 @@ export const coreSystems: System[] = [
   decompositionSystem,
   nitrogenCycleSystem,
 ];
-
-/**
- * The oxygen, mg/L, a tier's systems run on: the level all their draws leave
- * the hour at together, so they never take more than it offers.
- */
-export function tierOxygen(
-  state: SimulationState,
-  tier: EffectTier,
-  config: TunableConfig,
-  hour: GasHour = { untouched: state.resources.oxygen, kept: 1 }
-): number {
-  const draws = coreSystems.flatMap((system) =>
-    system.tier === tier && system.oxygenDraw ? [system.oxygenDraw(state, config)] : []
-  );
-  return stockLeft(Math.max(0, hour.untouched), (oxygen) => hour.kept * sum(draws.map((draw) => draw(oxygen))));
-}

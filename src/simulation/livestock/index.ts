@@ -42,10 +42,15 @@ export interface LivestockProcessingResult {
   burned: number;
 }
 
-/** The pace every fish in the tank runs at this hour, in `fish` order. */
-export function tankPaces(state: Pick<SimulationState, 'fish' | 'resources'>, config: TunableConfig): Pace[] {
+/** The pace every fish in the tank runs at on this `oxygen`, mg/L, in `fish` order. */
+export function tankPaces(
+  state: Pick<SimulationState, 'fish' | 'resources'>,
+  config: TunableConfig,
+  oxygen = state.resources.oxygen
+): Pace[] {
   const saturation = calculateO2Saturation(state.resources.temperature);
-  return state.fish.map((fish) => fishPace(fish, state.resources, saturation, config.livestock));
+  const water = { temperature: state.resources.temperature, oxygen };
+  return state.fish.map((fish) => fishPace(fish, water, saturation, config.livestock));
 }
 
 /** What a fish's burn or excretion does to the water: gill NH3 and minerals in, O2 out, CO2 in. */
@@ -68,7 +73,12 @@ export function excretionEffects(excess: Organics, water: number, source: string
   return releaseEffects(excrete(excess), water, source);
 }
 
-export function processLivestock(state: SimulationState, config: TunableConfig): LivestockProcessingResult {
+/** The livestock's hour, breathing on `oxygen` mg/L. */
+export function processLivestock(
+  state: SimulationState,
+  config: TunableConfig,
+  oxygen = state.resources.oxygen
+): LivestockProcessingResult {
   if (state.fish.length === 0) {
     return { state, effects: [], hours: [], vitalities: [], feces: NO_ORGANICS, excreted: NO_ORGANICS, burned: 0 };
   }
@@ -79,7 +89,7 @@ export function processLivestock(state: SimulationState, config: TunableConfig):
   const fish = state.fish.map((f) =>
     loadFish(f, levels, speciesPace(f.species, state.resources.temperature).tau, livestock.loadRate)
   );
-  const paces = tankPaces({ ...state, fish }, config);
+  const paces = tankPaces({ ...state, fish }, config, oxygen);
   const healing = fish.map((f, i) => repairAsked(f.budget, fishParams(f), f.health, paces[i].supply, livestock));
   const metabolism = processMetabolism(fish, paces, healing, state.resources, livestock);
 

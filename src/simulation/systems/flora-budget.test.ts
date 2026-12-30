@@ -718,6 +718,10 @@ describe('oxygen', () => {
     const none = stepFlora(s, sword, { ...hour, omega: 0 });
     expect(half.fluxes.mobilised).toBeLessThan(full.fluxes.mobilised);
     expect(none.fluxes.toStructure).toBe(0);
+    expect(totalBurned(none.fluxes)).toBe(0);
+    expect(none.fluxes.shortfall).toBeCloseTo(none.fluxes.owed, 15);
+    const spent = stepFlora(flora(sword, 2, 0, 0.8), sword, { ...hour, omega: 0.5 }).fluxes;
+    expect(spent.fromStructure).toBeCloseTo(spent.owed / 2, 15);
     for (const step of [full, half, none]) expect(step.fluxes.owed).toBeCloseTo(sword.pM * s.structure, 15);
   });
 

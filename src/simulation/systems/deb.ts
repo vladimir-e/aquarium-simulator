@@ -2,7 +2,6 @@
  * A fish's Dynamic Energy Budget in engine units: grams of organics for every
  * energy-like quantity, cm³ for structure, hours for time.
  * The hourly step assumes L ≫ v·τ·ω.
- * Reserve density can exceed 1 while structure burns at ω < 1; readouts use wellFed.
  */
 
 import {
@@ -120,7 +119,8 @@ export function assimilationCeiling(
   return p.pAm * stress.assimilation * L * L * supply * omega;
 }
 
-/** One hour of the budget: τ paces every rate but the assimilation ceiling, which runs at the supply pace; ω scales {p_Am}, v and healing. */
+/** One hour of the budget: τ paces every rate but the assimilation ceiling, which runs at the supply pace; ω scales
+ * everything it takes in, mobilises and burns, and nothing it owes. */
 export function stepDeb(state: DebState, p: DebParams, hour: DebHour): DebStep {
   const { fromGut, reserveYield, tau, omega, stress = NO_STRESS, healing = 0 } = hour;
   const { structure: V, reserve: E, maturity: EH, broodBuffer: ER, wearLoad: q, hazard: h } = state;
@@ -133,12 +133,11 @@ export function stepDeb(state: DebState, p: DebParams, hour: DebHour): DebStep {
   const intake = Math.min(fromGut, assimilationCeiling(state, p, hour) / p.kappaX);
   const assimilated = reserveYield * intake;
   const feces = p.kappaP * intake;
-  const conductance = omega * p.v;
   const mobilised =
     V > 0
       ? Math.min(
           E,
-          (tau * E * (conductance * EGStressed * L * L + pMStressed * V)) / (EGStressed * V + p.kappa * E)
+          (omega * tau * E * (p.v * EGStressed * L * L + pMStressed * V)) / (EGStressed * V + p.kappa * E)
         )
       : 0;
 
@@ -163,11 +162,12 @@ export function stepDeb(state: DebState, p: DebParams, hour: DebHour): DebStep {
     {
       invest: (surplus) => ({ invested: surplus }),
       deposit: (rest) => (adult ? rest : Math.max(0, EH + rest - p.EHp)),
-    }
+    },
+    omega
   );
   const grown = invested / EGStressed;
   const toStructure = gramsPerCm3 * grown;
-  const maturityFromBuffer = Math.min(buffer - somaFromBuffer, maturityDue);
+  const maturityFromBuffer = Math.min(buffer - somaFromBuffer, Math.max(0, omega * upkeep.branch - upkept));
   const healed = Math.min(omega * healing, E + assimilated - mobilised);
 
   const nextV = V + grown - fromStructure / gramsPerCm3;
@@ -206,8 +206,9 @@ export function stepDeb(state: DebState, p: DebParams, hour: DebHour): DebStep {
   };
 }
 
-export function eggsReady(state: DebState, p: DebParams, stress: Readonly<DebStress> = NO_STRESS): number {
-  return Math.floor((p.kappaR * state.broodBuffer) / (p.E0 * stress.eggCost));
+/** Whole eggs its buffer readies, fewer at an oxygen pace ω short of 1. */
+export function eggsReady(state: DebState, p: DebParams, stress: Readonly<DebStress> = NO_STRESS, omega = 1): number {
+  return Math.floor((omega * p.kappaR * state.broodBuffer) / (p.E0 * stress.eggCost));
 }
 
 export interface Spawn {

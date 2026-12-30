@@ -5,8 +5,9 @@
 import { produce } from 'immer';
 import type { SimulationState } from './state.js';
 import { applyEffects, type Effect, type EffectTier } from './core/effects.js';
-import { coreSystems, tierOxygen } from './systems/index.js';
-import { gasHours, isGasEffect, netSource, surfaceExchange, withSource } from './systems/gas-exchange.js';
+import { consistentHour } from './core/kinetics.js';
+import { coreSystems } from './systems/index.js';
+import { gasHours, hourEnd, isGasEffect, netSource, surfaceExchange, withSource } from './systems/gas-exchange.js';
 import { processEquipment, writePassiveResources } from './equipment/index.js';
 import { processFlora, type FloraProcessingResult } from './flora/index.js';
 import { processLivestock, type LivestockProcessingResult } from './livestock/index.js';
@@ -70,6 +71,8 @@ export function settleEnvironment(state: SimulationState, config: TunableConfig 
 /** Every step of an hour, in the order it ran, for whatever reads what it did. */
 export interface Hour {
   settled: SimulationState;
+  /** Dissolved O₂, mg/L, everything in it breathed on. */
+  oxygen: number;
   flora: FloraProcessingResult;
   /** The tank the flora left. */
   planted: SimulationState;
@@ -77,8 +80,6 @@ export interface Hour {
   bodies: BodiesProcessingResult;
   /** The tank rot and the nitrifiers meet. */
   living: SimulationState;
-  /** Dissolved O₂, mg/L, they run on. */
-  oxygen: number;
   /** The tank the hour leaves. */
   end: SimulationState;
 }
@@ -87,37 +88,47 @@ export interface Hour {
  * One hour, run without its alerts, in three tiers: the environment and the
  * equipment; plants and the blooms in one pass, then livestock, which read the
  * planting as the flora leave it, then the clutches and broods on the buffers
- * the hour's budgets just filled; then rot and the nitrifiers. Every step meets
- * the gases as the hour found them, and what they all did to them lands at its
- * end, with the air's exchange over it.
+ * the hour's budgets just filled; then rot and the nitrifiers.
+ *
+ * What they do to the gases lands at the hour's end, with the air's exchange
+ * over it. Everything that breathes does it on the one level of oxygen they all
+ * leave the hour at together, each on its own response to it, so they take no
+ * more than the water and the air offer.
  */
 export function runHour(state: SimulationState, config: TunableConfig = DEFAULT_CONFIG): Hour {
   const settled = settleEnvironment(state, config);
   const air = gasHours(settled.state, config.gasExchange);
+  const co2 = withSource(air.co2, netSource(settled.gases).co2);
 
-  const flora = processFlora(settled.state, config, withSource(air.co2, netSource(settled.gases).co2));
-  const planted = applyHeld({ ...settled, state: flora.state }, flora.effects, config);
+  const breathing = (oxygen: number): { hour: Hour; left: number } => {
+    const flora = processFlora(settled.state, config, { oxygen, co2 });
+    const planted = applyHeld({ ...settled, state: flora.state }, flora.effects, config);
 
-  const livestock = processLivestock(planted.state, config);
-  const kept = applyHeld({ ...planted, state: livestock.state }, livestock.effects, config);
+    const livestock = processLivestock(planted.state, config, oxygen);
+    const kept = applyHeld({ ...planted, state: livestock.state }, livestock.effects, config);
 
-  const bodies = processBodies(kept.state, config);
-  const living = applyHeld({ ...kept, state: bodies.state }, bodies.effects, config);
+    const bodies = processBodies(kept.state, config, oxygen);
+    const living = applyHeld({ ...kept, state: bodies.state }, bodies.effects, config);
 
-  const oxygen = tierOxygen(living.state, 'passive', config, withSource(air.oxygen, netSource(living.gases).oxygen));
-  const rested = applyHeld(living, collectSystemEffects(living.state, 'passive', config, oxygen), config);
-  const exchange = surfaceExchange(rested.state, netSource(rested.gases), config.gasExchange);
+    const rested = applyHeld(living, collectSystemEffects(living.state, 'passive', config, oxygen), config);
+    const source = netSource(rested.gases);
+    const exchange = surfaceExchange(rested.state, source, config.gasExchange);
 
-  return {
-    settled: settled.state,
-    flora,
-    planted: planted.state,
-    livestock,
-    bodies,
-    living: living.state,
-    oxygen,
-    end: applyEffects(rested.state, [...rested.gases, ...exchange], config),
+    return {
+      left: hourEnd(air.oxygen, source.oxygen),
+      hour: {
+        settled: settled.state,
+        oxygen,
+        flora,
+        planted: planted.state,
+        livestock,
+        bodies,
+        living: living.state,
+        end: applyEffects(rested.state, [...rested.gases, ...exchange], config),
+      },
+    };
   };
+  return consistentHour(settled.state.resources.oxygen, breathing, ({ left }) => left).hour;
 }
 
 /**

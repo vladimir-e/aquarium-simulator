@@ -104,11 +104,18 @@ export interface FloraProcessingResult {
 const sumForms = (vectors: readonly FormVector[]): FormVector =>
   mapForms((f) => sum(vectors.map((vector) => vector[f])));
 
-/** The flora's hour, fixing carbon out of what `carbon`, the CO₂'s hour, offers. */
+/** The gases the flora's hour runs on. */
+export interface FloraGases {
+  /** Dissolved O₂ it breathes on, mg/L. */
+  oxygen: number;
+  /** The CO₂'s hour, which its carbon comes out of. */
+  co2: GasHour;
+}
+
 export function processFlora(
   state: SimulationState,
   config: TunableConfig,
-  carbon: GasHour = gasHours(state, config.gasExchange).co2
+  gases: FloraGases = { oxygen: state.resources.oxygen, co2: gasHours(state, config.gasExchange).co2 }
 ): FloraProcessingResult {
   const effects: Effect[] = [];
   const { plants: plantsConfig, nutrients: nutrientsConfig } = config;
@@ -125,7 +132,7 @@ export function processFlora(
   // 1. Light, the hour's pace, and where each one feeds.
   const light = readPlantLight(state, config);
   const saturation = calculateO2Saturation(resources.temperature);
-  const omega = oxygenPace(resources.oxygen, saturation, plantsConfig.oxygenHalfSaturation);
+  const omega = oxygenPace(gases.oxygen, saturation, plantsConfig.oxygenHalfSaturation);
   const pools = tankPools(state);
   const bloomStress = allelopathy(state.plants, waterVolume, config.algae);
   const plants = state.plants.map((plant, i) => {
@@ -172,7 +179,7 @@ export function processFlora(
   // drawn on the one CO₂ stock.
   const offered = offerCarbon(
     [...flora.map(({ fixer }) => fixer), ...blooms.map(({ spores, traits }) => sporeFixer(spores, traits))],
-    carbon,
+    gases.co2,
     waterVolume
   ).map(photosynthateOf);
 

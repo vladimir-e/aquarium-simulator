@@ -41,8 +41,8 @@ export interface PlantsConfig {
   baseRespirationRate: number;
   /**
    * Dissolved O2 (mg/L) half-saturating the oxygen pace ω, read against
-   * saturated water: it scales what a flora assimilates and mobilises, never
-   * the upkeep it owes.
+   * saturated water: it scales what a flora assimilates, mobilises and burns,
+   * never the upkeep it owes.
    */
   oxygenHalfSaturation: number;
 

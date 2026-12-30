@@ -13,9 +13,7 @@ import {
   decomposePools,
   foodRecipe,
   mapKinds,
-  paysTowardBrood,
   ration,
-  readyToBrood,
   type AlgaeKind,
   type BloomHour,
   type Effect,
@@ -79,7 +77,7 @@ export interface HourAhead {
   ration: number | null;
   /** Litres of water the hour's rot and nitrifiers meet. */
   water: number;
-  /** Dissolved O₂, mg/L, the hour's rot and nitrifiers run on. */
+  /** Dissolved O₂, mg/L, everything in the hour breathes on. */
   oxygen: number;
   /** pH the hour's nitrifiers feed at. */
   ph: number;
@@ -98,12 +96,6 @@ const gillAmmonia = (effects: readonly Effect[]): number =>
 
 export function readHourAhead(state: SimulationState, config: TunableConfig): HourAhead {
   const { settled, flora, planted, livestock, bodies, living, oxygen } = runHour(state, config);
-  const standingClutches = new Set(livestock.state.clutches.map((clutch) => clutch.id));
-  const tended = bodies.state.clutches.filter((clutch) => standingClutches.has(clutch.id));
-  const layers = livestock.state.fish.filter((fish) => readyToBrood(fish, tended));
-  const brooding = new Set(layers.map((fish) => fish.species));
-  const fathers = livestock.state.fish.filter((fish) => brooding.has(fish.species) && paysTowardBrood(fish));
-  const broods = new Set([...layers, ...fathers].map((fish) => fish.id));
   const standing = new Set(state.plants.map((plant) => plant.id));
   const budded = new Set(
     planted.plants.filter((plant) => !standing.has(plant.id)).map((plant) => plant.parentId)
@@ -122,7 +114,7 @@ export function readHourAhead(state: SimulationState, config: TunableConfig): Ho
     fish: state.fish.map((fish, i) => ({
       vitality: livestock.vitalities[i],
       hour: livestock.hours[i],
-      broods: broods.has(fish.id),
+      broods: bodies.bred.has(fish.id),
     })),
     algae: mapKinds((kind) => {
       const { vitality, light, fluxes, shedding, waterUptake, allelopathy } = flora.algae[kind];

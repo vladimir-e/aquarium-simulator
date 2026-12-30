@@ -11,6 +11,7 @@ import type { Clutch, Fish } from '../state.js';
 import { FISH_SPECIES_DATA, type FishSpecies } from '../livestock/species.js';
 import { sum } from '../core/sum.js';
 import { drawBroodBuffer, eggsReady, layEggs, type DebState } from './deb.js';
+import { NO_STRESS } from './reserve.js';
 import { fishParams } from './fish-body.js';
 
 type Parent = Pick<Fish, 'id' | 'species' | 'sex' | 'budget'>;
@@ -21,11 +22,11 @@ export function spawnsAt(species: FishSpecies): number {
   return breeding.mode === 'livebearer' ? 1 : breeding.clutchSize;
 }
 
-/** Whether a female spawns this hour: her bout ready, and no brood of hers carried. */
-export function readyToBrood(fish: Parent, clutches: readonly Pick<Clutch, 'motherId'>[]): boolean {
+/** Whether a female spawns this hour: her bout ready at the oxygen pace ω, and no brood of hers carried. */
+export function readyToBrood(fish: Parent, clutches: readonly Pick<Clutch, 'motherId'>[], omega = 1): boolean {
   return (
     fish.sex === 'female' &&
-    eggsReady(fish.budget, fishParams(fish)) >= spawnsAt(fish.species) &&
+    eggsReady(fish.budget, fishParams(fish), NO_STRESS, omega) >= spawnsAt(fish.species) &&
     !clutches.some((clutch) => clutch.motherId === fish.id)
   );
 }
@@ -73,14 +74,14 @@ function apportion(females: readonly Parent[], eggs: readonly number[], fathered
 
 /**
  * The ready females of one species spawn together. Each draws every egg her
- * buffer readies; the males father as many as their buffers pay for between
+ * buffer readies at the oxygen pace ω; the males father as many as their buffers pay for between
  * them, shared back to each female in proportion to her eggs, each male paying
  * the same share of what his could.
  */
-export function brood(females: readonly Parent[], males: readonly Parent[]): Brood {
+export function brood(females: readonly Parent[], males: readonly Parent[], omega = 1): Brood {
   const spawns = females.map((female) => {
     const p = fishParams(female);
-    return layEggs(female.budget, p, eggsReady(female.budget, p));
+    return layEggs(female.budget, p, eggsReady(female.budget, p, NO_STRESS, omega));
   });
   const eggs = spawns.map((spawn) => spawn.eggs);
   const fathering = sum(males.map(offspringFathered));

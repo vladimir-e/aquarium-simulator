@@ -278,14 +278,14 @@ describe('oxygen', () => {
     expect(most(densities)).toBeLessThanOrEqual(1 + 1e-9);
   });
 
-  it('scales {p_Am} and v by ω and leaves maintenance owed at τ', () => {
+  it('scales all it takes in and mobilises by ω and leaves maintenance owed at τ', () => {
     const s = fish(0.8, 0.8);
     const tau = 1.5;
     const [none, thin, full] = [0, 0.5, 1].map((omega) => stepDeb(s, animal, { fromGut: FEAST, reserveYield: WHOLE, tau, supply: tau, omega }).fluxes);
     expect(none.assimilated).toBe(0);
     expectNear(thin.assimilated, full.assimilated / 2);
-    expect(none.mobilised).toBeGreaterThan(0);
-    expectNear(thin.mobilised - none.mobilised, (full.mobilised - none.mobilised) / 2);
+    expect(none.mobilised).toBe(0);
+    expectNear(thin.mobilised, full.mobilised / 2);
     const owed = (animal.pM * s.structure + animal.kJ * animal.EHp) * tau;
     const paidOrShort = [none, thin, full].map(
       ({ burned, shortfall }) => burned.maintenance + burned.development + shortfall
@@ -293,9 +293,8 @@ describe('oxygen', () => {
     expect(paidOrShort.every((total) => near(total, owed))).toBe(true);
   });
 
-  it('holds at L_m on a full reserve only at full oxygen, short [p_M]·V·τ·(1 − ω)·g/(1 + g) below it', () => {
+  it('holds at L_m on a full reserve only at full oxygen, short of the share of its upkeep its oxygen cannot burn below it', () => {
     const grown = fish(Lm, 1);
-    const g = animal.EG / (animal.kappa * maxReserveDensity(animal));
     const owed = (tau: number): number => animal.pM * grown.structure * tau;
     const at = (tau: number, omega: number): DebFluxes =>
       stepDeb(grown, animal, { fromGut: FEAST, reserveYield: WHOLE, tau, supply: tau, omega }).fluxes;
@@ -308,9 +307,34 @@ describe('oxygen', () => {
     expect(holds).toBe(true);
 
     const short = taus.every((tau) =>
-      [0.8, 0.5, 0.2].every((omega) => near(at(tau, omega).shortfall, (owed(tau) * (1 - omega) * g) / (1 + g)))
+      [0.8, 0.5, 0.2].every((omega) => near(at(tau, omega).shortfall, owed(tau) * (1 - omega)))
     );
     expect(short).toBe(true);
+  });
+
+  it('burns none of itself without oxygen, its upkeep unpaid whole, however starved', () => {
+    for (const s of [fish(0.8 * Lm, 1), fish(0.8 * Lm, 0, { broodBuffer: 1e-3 }), starvingJuvenile]) {
+      const { state, fluxes } = stepDeb(s, animal, { fromGut: FEAST, reserveYield: WHOLE, tau: 1, supply: 1, omega: 0, healing: 1e-6 });
+      expect(totalBurned(fluxes)).toBe(0);
+      expect(fluxes.shortfall).toBe(fluxes.owed);
+      expect(state.structure).toBe(s.structure);
+    }
+  });
+
+  it('burns more the more oxygen there is, out of reserve, buffer or structure', () => {
+    for (const s of [fish(0.8 * Lm, 1), fish(0.8 * Lm, 0.001, { broodBuffer: 1e-5 }), fish(0.8 * Lm, 0), starvingJuvenile]) {
+      const burned = [0, 0.1, 0.3, 0.6, 1].map((omega) =>
+        totalBurned(stepDeb(s, animal, { fromGut: 0, reserveYield: WHOLE, tau: 1, supply: 1, omega }).fluxes)
+      );
+      expect(rising(burned)).toBe(true);
+    }
+  });
+
+  it('pays an upkeep its reserve covers out of nothing else, however short its oxygen leaves it', () => {
+    const { state, fluxes } = stepDeb(fish(Lm, 1, { broodBuffer: 1e-3 }), animal, { fromGut: 0, reserveYield: WHOLE, tau: 1, supply: 1, omega: 0.4 });
+    expect(fluxes.shortfall).toBeGreaterThan(0);
+    expect(fluxes.fromStructure).toBe(0);
+    expect(state.broodBuffer).toBeGreaterThanOrEqual(1e-3);
   });
 
   it('runs short every hour of a fed season at ω = 0.4 near L_m', () => {
@@ -525,11 +549,8 @@ describe('readings', () => {
     expect(wetMass(fish(0.7, 0, { broodBuffer: 0.001 }), animal)).toBeGreaterThan(wetMass(bare, animal));
   });
 
-  it('reads well-fed as reserve density on a feast, capped at 1 where hypoxic structure burns', () => {
+  it('reads well-fed as reserve density on a feast', () => {
     expect(lifeOnFeast.every(({ state }) => near(wellFed(state, animal), reserveDensity(state, animal)))).toBe(true);
-    const { state } = last(live(fish(Lm, 1), SEASON, { fromGut: FEAST, reserveYield: WHOLE, tau: 1, supply: 1, omega: 0 }));
-    expect(reserveDensity(state, animal)).toBeGreaterThan(1);
-    expect(wellFed(state, animal)).toBe(1);
   });
 
   it('reads size 0–100 against L_m, rising as the fish grows', () => {

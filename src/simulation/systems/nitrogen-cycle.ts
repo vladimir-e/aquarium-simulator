@@ -762,16 +762,6 @@ export const nitrogenCycleSystem = {
   id: 'nitrogen-cycle',
   tier: 'passive',
 
-  oxygenDraw(state: SimulationState, config: TunableConfig): (oxygen: number) => number {
-    const { resources } = state;
-    const quarters = colonyQuarters(state, config.nitrogenCycle);
-    const hourOn = nitrifying(nitrifierWater(resources), resources, quarters, config.nitrogenCycle);
-    return (oxygen) => {
-      const { oxygenConsumed } = hourOn(oxygen);
-      return getPpm(oxygenConsumed.aob + oxygenConsumed.nob, resources.water);
-    };
-  },
-
   update(state: SimulationState, config: TunableConfig, oxygen: number): Effect[] {
     const { resources } = state;
     const quarters = colonyQuarters(state, config.nitrogenCycle);

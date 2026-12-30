@@ -20,7 +20,9 @@ import { hourlyDraw } from '../core/kinetics.js';
 import { drawId } from '../core/rng.js';
 import { sum } from '../core/sum.js';
 import { hatchling, organics } from '../systems/deb.js';
-import { brood, readyToBrood } from '../systems/brood.js';
+import { oxygenPace } from '../systems/reserve.js';
+import { calculateO2Saturation } from '../core/gases.js';
+import { brood, paysTowardBrood, readyToBrood } from '../systems/brood.js';
 import { shareOut, swallow, type Pace } from '../systems/digestion.js';
 import { eggMass, eggOrganics, FISH_COMPOSITION, fishMass } from '../systems/fish-body.js';
 import { predatorWeight } from '../systems/fish-health.js';
@@ -37,33 +39,44 @@ export interface BodiesProcessingResult {
   burned: number;
   /** The egg the hour left as waste. */
   waste: Organics;
+  /** Ids of the females that spawned and the males that fathered. */
+  bred: ReadonlySet<string>;
 }
 
-/** One hour of clutches, broods and the males' buffers. */
-export function processBodies(state: SimulationState, config: TunableConfig): BodiesProcessingResult {
-  if (state.fish.length === 0 && state.clutches.length === 0) return { state, effects: [], burned: 0, waste: NO_ORGANICS };
+/** One hour of clutches, broods and the males' buffers, breathing on `oxygen` mg/L. */
+export function processBodies(
+  state: SimulationState,
+  config: TunableConfig,
+  oxygen = state.resources.oxygen
+): BodiesProcessingResult {
+  const bred = new Set<string>();
+  if (state.fish.length === 0 && state.clutches.length === 0) {
+    return { state, effects: [], burned: 0, waste: NO_ORGANICS, bred };
+  }
 
   const livestock = config.livestock;
+  const omega = oxygenPace(oxygen, calculateO2Saturation(state.resources.temperature), livestock.oxygenHalfSaturation);
   let waste = 0;
   let burned = 0;
   const newState = produce(state, (draft) => {
-    const paces = tankPaces(draft, config);
-    const clutches = tendClutches(draft, livestock, paces);
+    const paces = tankPaces(draft, config, oxygen);
+    const clutches = tendClutches(draft, livestock, paces, omega);
     waste = clutches.waste;
-    burned = clutches.burned + layBroods(draft) + turnOverMaleBuffers(draft.fish, paces, livestock);
+    burned = clutches.burned + layBroods(draft, omega, bred) + turnOverMaleBuffers(draft.fish, paces, livestock);
   });
 
   const effects: Effect[] = burnEffects(burned, newState.resources.water, 'fish-broods');
   const eggs = portion(FISH_COMPOSITION, waste);
   if (waste > 0) effects.push({ tier: 'active', resource: 'waste', delta: eggs, source: 'dead-eggs' });
-  return { state: newState, effects, burned, waste: eggs };
+  return { state: newState, effects, burned, waste: eggs, bred };
 }
 
 /** One hour of every clutch, hatching those developed: the grams of egg left as waste, and burned hatching. */
 function tendClutches(
   draft: SimulationState,
   config: LivestockConfig,
-  paces: readonly Pace[]
+  paces: readonly Pace[],
+  omega: number
 ): { waste: number; burned: number } {
   if (draft.clutches.length === 0) return { waste: 0, burned: 0 };
 
@@ -87,9 +100,9 @@ function tendClutches(
     const hour = settleClutch(
       clutch,
       eggHarmRate(clutch, hardiness, toxins, resources, resources.water, config) +
-        embryoShortfallRate(clutch.species, resources.temperature),
+        embryoShortfallRate(clutch.species, resources.temperature, omega),
       eggPredationRate(clutch, sum(weights), resources.water, config),
-      developmentRate(clutch.species, resources.temperature),
+      developmentRate(clutch.species, resources.temperature, omega),
       draft.rng
     );
 
@@ -133,15 +146,16 @@ function hatch(draft: SimulationState, clutch: Clutch, toxins: ToxinVector): num
   return count * (p.E0 - organics(hatchling(p), p));
 }
 
-/** The ready females of each species spawn together, fathered by the males of their species; the grams burned. */
-function layBroods(draft: SimulationState): number {
-  const ready = draft.fish.filter((f) => readyToBrood(f, draft.clutches));
+/** The ready females of each species spawn together, fathered by the males of their species; those that bred join `bred`. The grams burned. */
+function layBroods(draft: SimulationState, omega: number, bred: Set<string>): number {
+  const ready = draft.fish.filter((f) => readyToBrood(f, draft.clutches, omega));
   let burned = 0;
 
   for (const species of new Set(ready.map((f) => f.species))) {
     const females = ready.filter((f) => f.species === species);
     const males = draft.fish.filter((f) => f.species === species && f.sex === 'male');
-    const result = brood(females, males);
+    const result = brood(females, males, omega);
+    for (const parent of [...females, ...males.filter(paysTowardBrood)]) bred.add(parent.id);
 
     females.forEach((female, i) => {
       female.budget = result.females[i];
@@ -160,7 +174,7 @@ function layBroods(draft: SimulationState): number {
 
 /**
  * Every male the hour's paces were read for burns a share of his buffer at
- * `maleBufferTurnover` × τ; a male hatched this hour has neither pace nor
+ * `maleBufferTurnover` × τ × ω; a male hatched this hour has neither pace nor
  * buffer. The grams burned.
  */
 function turnOverMaleBuffers(fish: Fish[], paces: readonly Pace[], config: LivestockConfig): number {
@@ -168,7 +182,7 @@ function turnOverMaleBuffers(fish: Fish[], paces: readonly Pace[], config: Lives
   paces.forEach((pace, i) => {
     const male = fish[i];
     if (male.sex !== 'male') return;
-    const turned = male.budget.broodBuffer * hourlyDraw(config.maleBufferTurnover * pace.tau);
+    const turned = male.budget.broodBuffer * hourlyDraw(config.maleBufferTurnover * pace.tau * pace.omega);
     male.budget.broodBuffer -= turned;
     burned += turned;
   });

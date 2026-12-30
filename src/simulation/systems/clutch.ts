@@ -68,18 +68,18 @@ export function eggPredationRate(
   return (config.eggPredationRate * clutchExposure * predatorMass) / waterVolume;
 }
 
-/** Development a clutch gains an hour in water this warm: its species' incubation at the supply pace. */
-export function developmentRate(species: FishSpecies, temperature: number): number {
-  return speciesPace(species, temperature).supply / incubation(species);
+/** Development a clutch gains an hour in water this warm: its species' incubation at the supply pace and ω, the oxygen's. */
+export function developmentRate(species: FishSpecies, temperature: number, omega = 1): number {
+  return (omega * speciesPace(species, temperature).supply) / incubation(species);
 }
 
 /**
  * Share of a clutch lost an hour, as a first-order rate, to the upkeep its
- * embryos owe at τ and cannot meet at the supply pace, laid or carried.
+ * embryos owe at τ and cannot meet at the supply pace and ω, laid or carried.
  */
-export function embryoShortfallRate(species: FishSpecies, temperature: number): number {
+export function embryoShortfallRate(species: FishSpecies, temperature: number, omega = 1): number {
   const { tau, supply } = speciesPace(species, temperature);
-  return (tau - supply) / incubation(species);
+  return (tau - omega * supply) / incubation(species);
 }
 
 export interface ClutchHour {

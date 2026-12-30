@@ -33,7 +33,6 @@ import {
 import { monodFactor, REFERENCE_TEMPERATURE } from '../core/kinetics.js';
 import { getPh } from '../core/carbonate.js';
 import { sum } from '../core/sum.js';
-import { tierOxygen } from './index.js';
 import { tick } from '../tick.js';
 import {
   CACO3_PER_EQUIVALENT,
@@ -1087,7 +1086,7 @@ describe('getMassFromPpm', () => {
 
 describe('nitrogenCycleSystem', () => {
   const passive = (state: SimulationState): Effect[] =>
-    nitrogenCycleSystem.update(state, DEFAULT_CONFIG, tierOxygen(state, 'passive', DEFAULT_CONFIG));
+    nitrogenCycleSystem.update(state, DEFAULT_CONFIG, state.resources.oxygen);
 
   function createTestState(
     overrides: Partial<{
@@ -1336,7 +1335,7 @@ describe('nitrogenCycleSystem', () => {
           { ammonia, nitrite: 0, water, temperature, ph: getPh(state.resources) },
           state.resources,
           colonyQuarters(state),
-          tierOxygen(state, 'passive', DEFAULT_CONFIG)
+          state.resources.oxygen
         );
         expect(thinned(state)).toBeCloseTo(-100 * colonyRates('aob', temperature, oxygen.surface).deathRate, 12);
       }
