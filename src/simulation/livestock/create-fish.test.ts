@@ -5,7 +5,6 @@ import {
   hatchFish,
   isStockableSize,
   MAX_STOCKED_SIZE,
-  SHOP_AGE_DAYS,
   shopSize,
   raise,
   stockedBody,
@@ -17,7 +16,7 @@ import { debParams, FISH_SPECIES_DATA, lifespan, midRangeTemperature, type FishS
 import { hatchling, mature, size } from '../systems/deb.js';
 import { wellFed } from '../systems/reserve.js';
 import { frySize } from '../systems/fish-body.js';
-import { ZERO_TOXINS } from '../config/livestock.js';
+import { livestockDefaults, ZERO_TOXINS } from '../config/livestock.js';
 import { NO_ORGANICS } from '../core/organics.js';
 
 const SPECIES = Object.keys(FISH_SPECIES_DATA) as FishSpecies[];
@@ -60,9 +59,11 @@ describe('a fish raised in the shop', () => {
   });
 
   it.each(SPECIES)('is sold as a %s at the shop’s age, not at one size, with most of its life ahead of it', (species) => {
-    const { age } = stockedBody(species, shopSize(species));
-    expect(Math.abs(age / HOURS_PER_DAY - SHOP_AGE_DAYS)).toBeLessThan(10);
-    expect(age).toBeLessThan(lifespan(species) / 3);
+    for (const shopAgeDays of [120, livestockDefaults.shopAgeDays]) {
+      const { age } = stockedBody(species, shopSize(species, { shopAgeDays }));
+      expect(Math.abs(age / HOURS_PER_DAY - shopAgeDays)).toBeLessThan(10);
+      expect(age).toBeLessThan(lifespan(species) / 3);
+    }
   });
 
   it('is grown past puberty when the shop sells a fast grower, short of it for a slow one', () => {

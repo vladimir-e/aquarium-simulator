@@ -34,6 +34,10 @@ export function mapToxins(value: (t: Toxin) => number): ToxinVector {
 export const ZERO_TOXINS: Readonly<ToxinVector> = Object.freeze(mapToxins(() => 0));
 
 export interface LivestockConfig {
+  // Stocking
+  /** Days from hatching the shop sells a fish at. */
+  shopAgeDays: number;
+
   // Feeding
   /** First-order rate, per hour, a gut digests at 20 °C; the species' supply pace scales it. */
   digestionRate: number;
@@ -135,6 +139,11 @@ export interface LivestockConfig {
 }
 
 export const livestockDefaults: LivestockConfig = {
+  // Farms begin to harvest livebearers at four to six months and egg-layers at
+  // three to four (Leingang, "An introduction to ornamental aquaculture: part
+  // II", The Fish Site). The rest is hand-set, one age for every species.
+  shopAgeDays: 210,
+
   // Half a gut digests in about 7 h at 25 °C and 95 % in 30 h; ten degrees
   // colder roughly halves the pace.
   digestionRate: 0.07,
@@ -259,6 +268,8 @@ export const loadRateMeta: VectorMeta<Toxin>[] = [
 ];
 
 export const livestockConfigMeta: LivestockConfigMeta[] = [
+  // Stocking
+  { key: 'shopAgeDays', label: 'Shop Age', unit: 'days', min: 120, max: 240, step: 10 },
   // Feeding
   { key: 'digestionRate', label: 'Digestion Rate', unit: '/hr at 20 °C', min: 0.01, max: 1, step: 0.01 },
   // Metabolism

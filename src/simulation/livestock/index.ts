@@ -16,7 +16,7 @@ import type { Effect } from '../core/effects.js';
 import type { TunableConfig } from '../config/index.js';
 import { fishPace, processMetabolism, type FishHour } from '../systems/metabolism.js';
 import { processHealth } from '../systems/fish-health.js';
-import { clearance, coverSurface, devour, hunterOf } from '../systems/predation.js';
+import { coverSurface, devour } from '../systems/predation.js';
 import { oxygenPace, repairAsked } from '../systems/reserve.js';
 import { fishParams } from '../systems/fish-body.js';
 import type { VitalityResult } from '../systems/vitality.js';
@@ -133,12 +133,12 @@ export function openLivestock(
         carried: state.fish.map((f) => carried.get(f.id) ?? 0),
       });
       const crowded = crowd.settle(planted, breathed, meals.slice(state.fish.length));
-      const hunters = health.survivingFish.map((f, i) => hunterOf(f, health.survivorPaces[i], livestock));
-      const catches = crowded.catches.map(({ preyLength, bodies }) => ({
-        bodies,
-        weights: hunters.map((hunter) => clearance(preyLength, hunter)),
-      }));
-      const { hunters: fedHunters, left } = devour(health.survivingFish, health.survivorPaces, [...health.kills, ...catches]);
+      const catches = crowded.catches.map(({ bodies, weights }) => ({ bodies, weights: health.living.map((i) => weights[i]) }));
+      const { hunters: fedHunters, left } = devour(
+        health.survivingFish,
+        health.living.map((i) => paces[i]),
+        [...health.kills, ...catches]
+      );
       const killsLeft = left.slice(0, health.kills.length);
       const catchesLeft = left.slice(health.kills.length);
       return {

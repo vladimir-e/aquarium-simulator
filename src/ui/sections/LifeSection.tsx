@@ -195,6 +195,7 @@ export function LifeSection({
         kind={adding}
         state={state}
         bed={book.bed}
+        shopAgeDays={config.livestock.shopAgeDays}
         onClose={closePicker}
         onAdd={add}
       />

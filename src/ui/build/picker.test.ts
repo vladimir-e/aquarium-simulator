@@ -45,12 +45,14 @@ function option(options: PickerOption[], species: string): PickerOption {
 }
 
 function fish(state: SimulationState, count = 1, size: number | null = null): PickerOption[] {
-  return pickerOptions('fish', state, 'metric', bedReading(state, DEFAULT_CONFIG), { count, size });
+  return pickerOptions('fish', state, 'metric', bedReading(state, DEFAULT_CONFIG), { count, size, shopAgeDays });
 }
 
 function plants(state: SimulationState, bed: BedReading = bedReading(state, DEFAULT_CONFIG)): PickerOption[] {
   return pickerOptions('plant', state, 'metric', bed);
 }
+
+const { shopAgeDays } = DEFAULT_CONFIG.livestock;
 
 describe('fish options', () => {
   it('counts headroom in whole fish of the species, off the physical ceiling', () => {
@@ -74,7 +76,7 @@ describe('fish options', () => {
     const state = tank(1);
     for (const species of FISH_SPECIES) {
       const smallest = Math.ceil(frySize(species));
-      expect([0, smallest - 1, smallest, 55, 120].map((size) => stockingSize(species, size))).toEqual([
+      expect([0, smallest - 1, smallest, 55, 120].map((size) => stockingSize(species, size, shopAgeDays))).toEqual([
         smallest,
         smallest,
         smallest,

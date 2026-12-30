@@ -30,7 +30,7 @@ export const OPEN_READINGS: Record<string, OpenReadings> = {
   },
   'shrimp-fish': {
     cherry_shrimp_mass: {
-      asks: 'do six neon tetras eat a standing shrimp colony down, or only its young, leaving the grown to live out their lives?',
+      asks: 'do six neon tetras hold a cherry shrimp colony down by eating its young, and how far: ours leave it, ten months on, some two fifths of what it grows to without them?',
       answered: [0.01, 1],
       excused: [0.01, 1.1],
     },

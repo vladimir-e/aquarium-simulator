@@ -27,9 +27,12 @@ import { toxinEdges } from '../tolerance.js';
 import { gutCapacity } from '../../systems/digestion.js';
 import { fishOrganics } from '../../systems/fish-body.js';
 import { liveColonyHour } from './hour.js';
+import { openColonies } from './index.js';
+import { processLivestock } from '../index.js';
 import {
   ageingRate,
   animalLength,
+  colonyClearance,
   COLONY_SPECIES,
   COLONY_SPECIES_DATA,
   colonyParams,
@@ -298,7 +301,7 @@ describe('fish hunting a colony', () => {
   const shoal = (count: number, size = 80, species: Fish['species'] = 'angelfish'): Hunter[] =>
     Array.from({ length: count }, () => hunterOf(fishRecord({ species, size }), PACE, livestock));
   const taken = (species: ColonySpecies, hunters: Hunter[], open = 0.5): ReturnType<typeof huntedColony> =>
-    huntedColony(species, hunters, open, 80);
+    huntedColony(species, hunters.map((hunter) => colonyClearance(species, hunter)), open, 80);
 
   it('presses harder the more of them there are, the bigger they are and the more of it is in the open', () => {
     const { grown, young } = taken('cherry_shrimp', shoal(5));
@@ -376,6 +379,53 @@ describe('fish hunting a colony', () => {
     const full = at(1);
     expect(full.end.fish[0].gut.grams).toBeLessThan(1);
     expect(full.end.resources.waste.grams).toBeGreaterThan(hungry.end.resources.waste.grams);
+  });
+
+  it('feeds a small fish the young it takes, where the mean animal is too long for its mouth', () => {
+    const neon = fishRecord({ id: 'neon', size: 80 });
+    const { end, livestock: hour } = runHour(
+      tank([fed('cherry_shrimp', 60)], (draft) => {
+        draft.fish = [neon];
+        draft.resources.food = NO_ORGANICS;
+      })
+    );
+    const { taken, losses } = hour.colonies[0];
+    expect(losses.caught).toBe(0);
+    expect(taken.grams).toBeGreaterThan(0);
+    expect(end.fish[0].gut.grams).toBeCloseTo(taken.grams, 12);
+  });
+
+  it('feeds each catch to the fish that cleared it: the grown to the angelfish, the young to the neon beside it too', () => {
+    const [angel, neon] = [fishRecord({ id: 'angel', species: 'angelfish' }), fishRecord({ id: 'neon' })];
+    const { catches } = openColonies(
+      tank([fed('cherry_shrimp', 60)], (draft) => void (draft.fish = [angel, neon])),
+      [PACE, PACE],
+      ZERO_TOXINS,
+      DEFAULT_CONFIG
+    )(1).settle(tank([]), tank([]).resources, [NO_ORGANICS]);
+    const [young, grown] = catches;
+    expect(young.weights.every((weight) => weight > 0)).toBe(true);
+    expect(grown.weights[0]).toBeGreaterThan(0);
+    expect(grown.weights[1]).toBe(0);
+  });
+
+  it('is hunted on the oxygen of the hour, not the level it opened at', () => {
+    const at = (opening: number, breathed: number): ReturnType<typeof processLivestock>['colonies'][0] =>
+      processLivestock(
+        tank([fed('cherry_shrimp', 60)], (draft) => {
+          draft.fish = [fishRecord({ id: 'angel', species: 'angelfish' })];
+          draft.resources.oxygen = opening;
+        }),
+        DEFAULT_CONFIG,
+        breathed
+      ).colonies[0];
+    const [woken, aired, stifled] = [at(0, 8), at(8, 8), at(8, 0)];
+    expect(aired.losses.caught).toBeGreaterThan(0);
+    expect(aired.taken.grams).toBeGreaterThan(0);
+    expect(woken.losses.caught).toBeCloseTo(aired.losses.caught, 12);
+    expect(woken.taken.grams).toBeCloseTo(aired.taken.grams, 12);
+    expect(stifled.losses.caught).toBe(0);
+    expect(stifled.taken.grams).toBe(0);
   });
 
   it('feeds a nearly full hunter evenly off a fry it killed and what it caught of the colony in the same hour', () => {

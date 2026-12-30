@@ -6,8 +6,9 @@
  */
 
 import { growthRate, hatchling, maxStructuralLength, size, type DebParams } from '../../systems/deb.js';
-import { clearances, huntedRate, type Hunter } from '../../systems/predation.js';
+import { clearance, huntedRate, type Hunter } from '../../systems/predation.js';
 import { HOURS_PER_DAY } from '../../core/clock.js';
+import { sum } from '../../core/sum.js';
 import { thermalPace, type ThermalPace } from '../../core/kinetics.js';
 import type { OrganicResourceKey } from '../../resources/index.js';
 import { LIFESPAN_HAZARD } from '../amp.js';
@@ -47,7 +48,7 @@ const SHRIMP = {
  * A bladder snail eats whatever lies about: leftover food and film first, then
  * the mulm, with the microbes that coat it, that keeps a rationed tank's
  * handful alive. No grazer by trade, it half-fills on half a full coat of film,
- * and on a milligram of mulm a cm², the thickness a crowd of Physa grazes a
+ * and on half a milligram of mulm a cm², the thickness a crowd of Physa grazes a
  * stream's coat of periphyton down to.
  *
  * A nerite is a grazer, and half-fills on a tenth of a coat. It lays the white
@@ -163,34 +164,42 @@ export function animalLength(species: ColonySpecies, size: number): number {
   return ((size / 100) * maxStructuralLength(p)) / p.delM;
 }
 
-/** What a colony's animals face of the fish. */
+/** A figure of the fish's hunting, on each of the two a colony is hunted as. */
 export interface Hunted {
-  /** The rate an hour its grown are taken at. */
+  /** An hour's, on its grown. */
   grown: number;
-  /** The same rate summed over the hours a young one takes to stand among them, at a pace of 1: e to its minus is the share that do. */
+  /** Summed over the hours a young one takes to stand among them, at a pace of 1. */
   young: number;
 }
 
 /** Steps of size a young animal's growth is summed over. */
 const GROWTH_STEPS = 16;
 
-/** What these hunters take of a colony, `open` the share of it out of its hiding places: its young summed over the sizes they grow through, fed without limit. */
-export function huntedColony(
-  species: ColonySpecies,
-  hunters: readonly Hunter[],
-  open: number,
-  waterVolume: number
-): Hunted {
-  const p = colonyParams(species);
-  const { meanSize, preyExposure } = COLONY_SPECIES_DATA[species];
-  const hatched = size(hatchling(p), p);
-  const step = (meanSize - hatched) / GROWTH_STEPS;
-  const sizes = [...Array.from({ length: GROWTH_STEPS }, (_, i) => hatched + (i + 0.5) * step), meanSize];
-  const cleared = clearances(sizes.map((at) => animalLength(species, at)), hunters);
-  const rates = cleared.map((litres) => huntedRate({ catchable: preyExposure, open }, litres, waterVolume));
-  const hoursAt = (at: number): number => step / (growthRate(p) * (100 - at));
+const growthOf: Partial<Record<ColonySpecies, readonly { length: number; hours: number }[]>> = {};
+
+/** The lengths, cm, a young animal grows through to its colony's mean size, fed without limit, and the hours it is each of them. */
+const growthSteps = (species: ColonySpecies): readonly { length: number; hours: number }[] =>
+  (growthOf[species] ??= ((): { length: number; hours: number }[] => {
+    const p = colonyParams(species);
+    const hatched = size(hatchling(p), p);
+    const step = (COLONY_SPECIES_DATA[species].meanSize - hatched) / GROWTH_STEPS;
+    return Array.from({ length: GROWTH_STEPS }, (_, i) => {
+      const at = hatched + (i + 0.5) * step;
+      return { length: animalLength(species, at), hours: step / (growthRate(p) * (100 - at)) };
+    });
+  })());
+
+/** Litres one hunter clears of a colony's animals: its weight on the grown and on the young. */
+export const colonyClearance = (species: ColonySpecies, hunter: Hunter): Hunted => ({
+  grown: clearance(animalLength(species, COLONY_SPECIES_DATA[species].meanSize), hunter),
+  young: sum(growthSteps(species).map(({ length, hours }) => hours * clearance(length, hunter))),
+});
+
+/** The rates a colony is taken at, its hunters clearing `cleared` between them and `open` the share of it out of its hiding places: e to minus the young's is the share of them that grow up. */
+export function huntedColony(species: ColonySpecies, cleared: readonly Hunted[], open: number, waterVolume: number): Hunted {
+  const prey = { catchable: COLONY_SPECIES_DATA[species].preyExposure, open };
   return {
-    grown: rates[GROWTH_STEPS],
-    young: rates.slice(0, GROWTH_STEPS).reduce((faced, rate, i) => faced + rate * hoursAt(sizes[i]), 0),
+    grown: huntedRate(prey, sum(cleared.map(({ grown }) => grown)), waterVolume),
+    young: huntedRate(prey, sum(cleared.map(({ young }) => young)), waterVolume),
   };
 }

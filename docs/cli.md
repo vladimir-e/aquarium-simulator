@@ -75,7 +75,7 @@ A saved tank whose recipe or constants have moved on is grown again the same way
 | Flag | Effect |
 | --- | --- |
 | `--plant=java_fern:3:40` | Plant a group on day 1 (species:count:size, size a % of one full unit, from `MIN_PLANTABLE_SIZE` (1) to 100) |
-| `--fish=neon_tetra:6:40`, `--fish=off` | Add a group of females (species:count:size, size a % of grown length from a hatchling's to 90, 80 when left out) the day the last of its animals goes in, or take every fish out |
+| `--fish=neon_tetra:6:40`, `--fish=off` | Add a group of females (species:count:size, size a % of grown length from a hatchling's to 90, its species' at the shop's age when left out) the day the last of its animals goes in, or take every fish out |
 | `--colony=pest_snail:5`, `--colony=off` | Add a colony of snails or shrimp by head count (species:count; `pest_snail`, `nerite`, `cherry_shrimp`, `amano_shrimp`), in place of the tank's own of that species; `--colony=off` takes every one out |
 | `--rock=calcite_rock:2` | Add hardscape pieces (type:count) |
 | `--tap-kh=8` | Tap water carbonate hardness, dKH |

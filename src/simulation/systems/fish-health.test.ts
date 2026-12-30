@@ -167,7 +167,7 @@ function health(
     config,
     carried,
   });
-  const { hunters, left } = devour(result.survivingFish, result.survivorPaces, result.kills);
+  const { hunters, left } = devour(result.survivingFish, result.living.map((i) => hours[i].pace), result.kills);
   return { ...result, survivingFish: hunters, deathWaste: addOrganics(result.deathWaste, ...left) };
 }
 

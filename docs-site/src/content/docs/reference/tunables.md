@@ -217,6 +217,7 @@ A fish's energy budget — growth, reserve, maturity, brood buffer, ageing — c
 
 | Tunable | Meaning | Unit |
 |---|---|---|
+| `shopAgeDays` | Age the shop sells a fish at, which sets the size it is stocked at where none is named | days |
 | `digestionRate` | First-order rate a gut digests at, at 20 °C; the species' supply pace scales it | /hr |
 | `oxygenHalfSaturation` | Dissolved O₂ at which a fish's oxygen pace ω — the share of its intake and metabolism it can run — is half what saturated water gives | mg/L |
 | `foodNitrogenFraction` | Nitrogen in a gram of food | g N/g food |

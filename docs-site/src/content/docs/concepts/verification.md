@@ -42,7 +42,7 @@ against the same tank kept well, and never a pinned number.
 
 | Story | What must happen | Open: not so yet |
 |---|---|---|
-| A new tank cycles | Ammonia peaks and falls, nitrite after it, nitrate rises, and both toxins end under their alert lines | |
+| A new tank cycles | Ammonia peaks and falls, nitrite after it, and both toxins end under their alert lines | Nitrate rises by over 1 ppm |
 | One kind starts a tank and another keeps it | *Nitrosomonas* are most of a new tank's ammonia oxidisers for four weeks and under a tenth of an established one's, which stands clearly less nitrite after a spill of ammonia than it would settled on *Nitrosomonas* alone | |
 | An overdosed fishless cycle sticks | In soft water the buffer is spent and nitrite piles up and stays; on the same doses hard water, or half of it changed a week, sees the cycle through | |
 | An uncycled tank poisons its fish | Nitrite stands past its line for ten days and more and the fish sicken; the same fish in a cycled tank stay well | Free ammonia passes its line, and most of the fish die |

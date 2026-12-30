@@ -17,7 +17,6 @@
 import type { Fish, Plant, Resources } from '../state.js';
 import { FISH_SPECIES_DATA } from '../livestock/species.js';
 import type { LivestockConfig } from '../config/livestock.js';
-import type { Pace } from './digestion.js';
 import { sum } from '../core/sum.js';
 import { addOrganics, NO_ORGANICS, portion, type Organics } from '../core/organics.js';
 import { pointsHealed, starvation, wellFed } from './reserve.js';
@@ -52,8 +51,8 @@ export interface HealthResult {
   vitalities: VitalityResult[];
   /** The rate an hour the larger fish take each at, in the same order. */
   hunted: number[];
-  /** Each survivor's pace, in `survivingFish` order. */
-  survivorPaces: Pace[];
+  /** Where each survivor stands in the order handed in, in `survivingFish` order. */
+  living: number[];
 }
 
 interface FishFactorContext {
@@ -158,7 +157,6 @@ export function processHealth({
 
   const living = fed.map((_, i) => i).filter((i) => !dies[i]);
   const survivors = living.map((i) => ({ ...fed[i], health: vitalities[i].newCondition, survival: survival[i] }));
-  const survivorPaces: Pace[] = living.map((i) => hours[i].pace);
 
   fed.forEach((f, i) => {
     if (!dies[i]) return;
@@ -182,5 +180,5 @@ export function processHealth({
     deadFishNames.push(`${FISH_SPECIES_DATA[f.species].name}${cause}`);
   });
 
-  return { survivingFish: survivors, deadFishNames, kills, deathWaste, vitalities, hunted, survivorPaces };
+  return { survivingFish: survivors, deadFishNames, kills, deathWaste, vitalities, hunted, living };
 }

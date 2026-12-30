@@ -22,6 +22,7 @@ import {
   type PlantSpecies,
   type SimulationState,
 } from '../../simulation/index.js';
+import { livestockDefaults } from '../../simulation/config/index.js';
 import { READINGS } from '../../readings/index.js';
 import { feedsFromBed, figure, printsAsZero, TAB_DECIMALS, type BedReading, type Status } from '../run';
 import { bioload } from './stocking.js';
@@ -36,6 +37,8 @@ export type PickerKind = 'fish' | 'plant';
 
 export interface FishOrder {
   count: number;
+  /** Days old the shop sells at. */
+  shopAgeDays: number;
   /** % of grown length; null for each species' own shop size. */
   size: number | null;
 }
@@ -59,8 +62,8 @@ export interface PickerOption {
 export const FISH_SPECIES: FishSpecies[] = Object.keys(FISH_SPECIES_DATA) as FishSpecies[];
 
 /** The keeper's size for a species, the shop's own where none is named, held from its hatchling's, rounded up to a whole percent, to the most a shop sells. */
-export function stockingSize(species: FishSpecies, size: number | null): number {
-  return Math.min(MAX_STOCKED_SIZE, Math.max(Math.ceil(frySize(species)), size ?? shopSize(species)));
+export function stockingSize(species: FishSpecies, size: number | null, shopAgeDays: number): number {
+  return Math.min(MAX_STOCKED_SIZE, Math.max(Math.ceil(frySize(species)), size ?? shopSize(species, { shopAgeDays })));
 }
 
 export const PLANT_SPECIES: PlantSpecies[] = Object.keys(PLANT_SPECIES_DATA) as PlantSpecies[];
@@ -115,10 +118,10 @@ function misses(state: SimulationState, data: FishSpeciesData, units: UnitSystem
 function fishOption(
   state: SimulationState,
   species: FishSpecies,
-  { count, size: asked }: FishOrder,
+  { count, size: asked, shopAgeDays }: FishOrder,
   units: UnitSystem
 ): PickerOption {
-  const size = stockingSize(species, asked);
+  const size = stockingSize(species, asked, shopAgeDays);
   const data = FISH_SPECIES_DATA[species];
   const [phLow, phHigh] = data.phRange;
   const [ghLow, ghHigh] = data.ghRange;
@@ -180,7 +183,7 @@ export function pickerOptions(
   state: SimulationState,
   units: UnitSystem,
   bed: BedReading,
-  order: FishOrder = { count: 1, size: null }
+  order: FishOrder = { count: 1, size: null, shopAgeDays: livestockDefaults.shopAgeDays }
 ): PickerOption[] {
   return kind === 'fish'
     ? FISH_SPECIES.map((species) => fishOption(state, species, order, units))

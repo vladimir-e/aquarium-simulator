@@ -535,6 +535,7 @@ const NutrientsConfigSchema = z
 
 const LivestockConfigSchema = z
   .object({
+    shopAgeDays: z.number().positive(),
     digestionRate: z.number(),
     oxygenHalfSaturation: z.number(),
     foodNitrogenFraction: z.number(),

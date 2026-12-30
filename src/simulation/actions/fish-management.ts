@@ -4,6 +4,7 @@
 
 import { produce } from 'immer';
 import type { SimulationState, Fish } from '../state.js';
+import { livestockDefaults, type LivestockConfig } from '../config/livestock.js';
 import type { FishSpecies } from '../livestock/species.js';
 import { FISH_SEXES, FISH_SPECIES_DATA } from '../livestock/species.js';
 import { createLog } from '../core/logging.js';
@@ -86,12 +87,13 @@ export interface FishCapacityResult {
 export function checkFishCapacity(
   state: Pick<SimulationState, 'fish' | 'colonies' | 'tank'>,
   species: FishSpecies,
-  asked?: number
+  asked?: number,
+  config: Pick<LivestockConfig, 'shopAgeDays'> = livestockDefaults
 ): FishCapacityResult {
   if (!FISH_SPECIES_DATA[species]) {
     return { ok: false, message: `Unknown fish species: ${species}` };
   }
-  const size = asked ?? shopSize(species);
+  const size = asked ?? shopSize(species, config);
   if (!isStockableSize(species, size)) {
     return { ok: false, message: unstockableSizeMessage(species) };
   }
@@ -107,8 +109,13 @@ export function checkFishCapacity(
  * Whether one more fish of `species` fits under the physical stocking
  * ceiling. Thin state-based wrapper over {@link checkFishCapacity}.
  */
-export function canAddFish(state: SimulationState, species: FishSpecies, size?: number): boolean {
-  return checkFishCapacity(state, species, size).ok;
+export function canAddFish(
+  state: SimulationState,
+  species: FishSpecies,
+  size?: number,
+  config: Pick<LivestockConfig, 'shopAgeDays'> = livestockDefaults
+): boolean {
+  return checkFishCapacity(state, species, size, config).ok;
 }
 
 /**
@@ -116,18 +123,22 @@ export function canAddFish(state: SimulationState, species: FishSpecies, size?: 
  * named. The individual variation — sex unless one is named, hardiness offset,
  * health jitter, survival threshold — is sampled by the same factory hatching uses for fry.
  */
-export function addFish(state: SimulationState, action: AddFishAction): ActionResult {
+export function addFish(
+  state: SimulationState,
+  action: AddFishAction,
+  config: Pick<LivestockConfig, 'shopAgeDays'> = livestockDefaults
+): ActionResult {
   const { species, sex } = action;
 
   if (sex !== undefined && !FISH_SEXES.includes(sex)) {
     return { state, message: `Unknown sex: ${sex} (must be ${FISH_SEXES.join(' or ')})` };
   }
 
-  const capacity = checkFishCapacity(state, species, action.size);
+  const capacity = checkFishCapacity(state, species, action.size, config);
   if (!capacity.ok) {
     return { state, message: capacity.message };
   }
-  const size = action.size ?? shopSize(species);
+  const size = action.size ?? shopSize(species, config);
   const speciesData = FISH_SPECIES_DATA[species];
 
   const newState = produce(state, (draft) => {

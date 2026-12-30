@@ -20,7 +20,7 @@ const SPILL = { on: 30, action: { type: 'doseAmmonia', ppm: 1 } } as const;
 
 const NEW_TANK: Setup = {
   ...setup('new-tank', '30 gal on a sponge filter, filled today, six guppies in this evening', { ...LOW_FLOW, id: 'new-tank', life: [], age: 0 }),
-  keeper: { schedule: [...fish(1, 'guppy', 6, { sex: 'male', size: 80 }), weekly(change(0.25)), scrub, topOff, ration()] },
+  keeper: { schedule: [...fish(1, 'guppy', 6, { sex: 'male' }), weekly(change(0.25)), scrub, topOff, ration()] },
 };
 
 const TETRAS = 10;
@@ -101,7 +101,11 @@ export const STORIES: readonly Story[] = [
       return [
         says('ammonia peaks, then falls', hasFallen(ammonia, tank.at('tan', 90)), `total ${on(ammonia, 2, 'ppm')}, ${tank.at('tan', 90).toFixed(2)} on day 90`),
         says('nitrite peaks after it, then falls', nitrite.day > ammonia.day && hasFallen(nitrite, tank.at('no2', 90)), `${on(nitrite, 2, 'ppm')}, ${tank.at('no2', 90).toFixed(2)} on day 90`),
-        says('nitrate rises', after > before + 1, `${before.toFixed(1)} → ${after.toFixed(1)} ppm`),
+        says('nitrate rises', after > before + 1, `${before.toFixed(1)} → ${after.toFixed(1)} ppm`, {
+          asks: 'does a new tank on shop-size guppies show nitrate within the story’s days?',
+          excuses: 'nitrate up by over 0.5 ppm',
+          within: after > before + 0.5,
+        }),
         says(
           'both toxins end under their alert lines',
           nh3.value < tank.lines.ammonia && no2.value < tank.lines.nitrite,

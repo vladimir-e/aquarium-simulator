@@ -21,14 +21,12 @@ import { hatchling, size, stepDeb, type DebState } from '../systems/deb.js';
 import { appetite } from '../systems/digestion.js';
 import { NO_STRESS } from '../systems/reserve.js';
 import { frySize } from '../systems/fish-body.js';
-import { ZERO_TOXINS, type ToxinVector } from '../config/livestock.js';
+import { livestockDefaults, ZERO_TOXINS, type LivestockConfig, type ToxinVector } from '../config/livestock.js';
 
 /** Per-fish hardiness offset span as a fraction of species baseline. */
 export const HARDINESS_OFFSET_SPAN = 0.15;
 /** Initial health jitter span (± points around 100). */
 export const HEALTH_JITTER = 5;
-/** Days from hatching a shop sells a fish at: four to six months on the farm, and by hand another for the trade to bring it in. */
-export const SHOP_AGE_DAYS = 210;
 /** The largest a shop sells: grown length is an asymptote no fish reaches. */
 export const MAX_STOCKED_SIZE = 90;
 
@@ -73,15 +71,16 @@ export function raise(species: FishSpecies, target: number, temperatureC: number
   return rear(species, temperatureC, (budget) => size(budget, p) >= target);
 }
 
-const shopSizes = new Map<FishSpecies, number>();
+const shopSizes = new Map<string, number>();
 
-/** The size a species is stocked at when none is named, in whole % of its grown length: what it reaches by {@link SHOP_AGE_DAYS}. */
-export function shopSize(species: FishSpecies): number {
-  let reached = shopSizes.get(species);
+/** The size a species is stocked at when none is named, in whole % of its grown length: what it reaches by `shopAgeDays`. */
+export function shopSize(species: FishSpecies, { shopAgeDays }: Pick<LivestockConfig, 'shopAgeDays'> = livestockDefaults): number {
+  const key = `${species}:${shopAgeDays}`;
+  let reached = shopSizes.get(key);
   if (reached === undefined) {
-    const { budget } = rear(species, midRangeTemperature(species), (_, hours) => hours >= SHOP_AGE_DAYS * HOURS_PER_DAY);
+    const { budget } = rear(species, midRangeTemperature(species), (_, hours) => hours >= shopAgeDays * HOURS_PER_DAY);
     reached = Math.round(size(budget, debParams(species)));
-    shopSizes.set(species, reached);
+    shopSizes.set(key, reached);
   }
   return reached;
 }

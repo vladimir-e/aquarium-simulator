@@ -146,6 +146,7 @@ export const FISH_SPECIES_DATA: Record<FishSpecies, FishSpeciesData> = {
     // pays most of the brood and few are eaten.
     breeding: {
       mode: 'bubble-nester',
+      // Hand-set, for every fish but him: eggs in foam at the surface, behind a guard, are found less often.
       clutchExposure: 0.3,
       guards: ['male'],
       maleShare: 0.6,
@@ -203,10 +204,10 @@ export const FISH_SPECIES_DATA: Record<FishSpecies, FishSpeciesData> = {
     ghRange: [2, 15],
     maxTurnover: 15, // Bottom dweller, appreciates current
     gape: 0.2,
-    // Egg-depositor: presses eggs high onto the glass, off the floor its kind
-    // forages, and leaves them.
+    // Egg-depositor: presses eggs high onto the glass, and leaves them.
     breeding: {
       mode: 'egg-depositor',
+      // Hand-set: eggs stuck on glass and leaves are found less often by any fish.
       clutchExposure: 0.3,
       maleShare: 0.2,
       clutchSize: 20,
