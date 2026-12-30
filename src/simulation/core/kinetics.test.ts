@@ -255,6 +255,29 @@ describe('monodUptakes', () => {
     expect(monodUptakes(2, [0, 1], [0.1, 0.5])).toEqual([0, alone]);
   });
 
+  it('never draws past the stock, whatever mix of curves and none its consumers have', () => {
+    for (const stock of [1e-6, 1, 100]) {
+      for (const halves of [[0, 0], [0, 0.5], [0.003, 0], [0, 0, 0.5], [0, 0.003, 0.5], [0.003, 0.5, 2]]) {
+        for (const each of [1e-3, 1, 1e6]) {
+          const capacities = halves.map((_, i) => each * (i + 1));
+          const uptakes = monodUptakes(stock, capacities, halves);
+          expect(total(uptakes)).toBeLessThanOrEqual(stock * (1 + 1e-12));
+          expect(uptakes.every((uptake, i) => uptake >= 0 && uptake <= capacities[i]!)).toBe(true);
+        }
+      }
+    }
+    expect(monodUptakes(1, [1, 1], [0, 0])).toEqual([0.5, 0.5]);
+    expect(monodUptakes(3, [1, 1], [0, 0])).toEqual([1, 1]);
+  });
+
+  it('serves one with no half-saturation as one with next to none', () => {
+    for (const stock of [0.5, 5]) {
+      const [none, trace] = [0, 1e-9].map((half) => monodUptakes(stock, [1, 2], [half, 0.5]));
+      expect(none![0]).toBeCloseTo(trace![0]!, 6);
+      expect(none![1]).toBeCloseTo(trace![1]!, 6);
+    }
+  });
+
   it('draws nothing from an empty stock', () => {
     expect(monodUptakes(0, [1, 2], [0.5, 0.1])).toEqual([0, 0]);
   });

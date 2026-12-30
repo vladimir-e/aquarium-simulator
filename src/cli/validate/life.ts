@@ -26,6 +26,8 @@ export interface Life {
   firstLoss: number;
   /** How many of a species live at 14:00 of a day, 0 of one the tank never held. */
   alive: (species: FishSpecies | PlantSpecies | ColonySpecies, day: number) => number;
+  /** Mean health of a species' fish at 14:00 of a day, %; NaN where none lived. */
+  health: (species: FishSpecies, day: number) => number;
   /** At 14:00 of a day. */
   at: (id: ReadingId, day: number) => number;
   /** The highest and the lowest it stood from one day through another, the whole run when left out. */
@@ -46,8 +48,11 @@ export function faultsIn(name: string, kept: Pick<Kept, 'opened' | 'ended' | 're
   return [...refusalsOf(name, kept), ...(broken.length === 0 ? [] : [`${name}: no finite number at ${broken.slice(0, 3).join(', ')}`])];
 }
 
-/** A run's history from where it `opened`, its toxins alerting at `lines`, as a story reads it. */
-export function lifeOf(opened: Pick<SimulationState, 'tick'>, lines: ToxinVector, history: History): Life {
+/** The fish of a tank at 14:00 of each day, by the tick. */
+type Shoals = ReadonlyMap<number, SimulationState['fish']>;
+
+/** A run's history from where it `opened`, its toxins alerting at `lines` and its fish as `shoals` has them, as a story reads it. */
+export function lifeOf(opened: Pick<SimulationState, 'tick'>, lines: ToxinVector, history: History, shoals: Shoals = new Map()): Life {
   const { ticks, readings, alive, tallies } = history;
   const dayAt = (tick: number): number => dayOf(tick - opened.tick);
 
@@ -65,6 +70,10 @@ export function lifeOf(opened: Pick<SimulationState, 'tick'>, lines: ToxinVector
     tallies,
     firstLoss: lost < 0 ? Infinity : dayAt(ticks[lost]!),
     alive: (species, day) => (alive[species] === undefined ? 0 : at(alive[species], day)),
+    health: (species, day): number => {
+      const fish = (shoals.get(tickOf(opened, day)) ?? []).filter((each) => each.species === species);
+      return fish.reduce((sum, { health }) => sum + health, 0) / fish.length;
+    },
     at: (id, day) => at(readings[id], day),
     peak: extreme((a, b) => a > b),
     low: extreme((a, b) => a < b),
@@ -77,6 +86,13 @@ export function lifeOf(opened: Pick<SimulationState, 'tick'>, lines: ToxinVector
 
 /** Keeps a tank for so many days, read every `sampleEvery` hours. */
 export function live(setup: Setup, days: number, sampleEvery: number, config: TunableConfig): Lived {
-  const kept = keepTank(setup, config, () => ({ days, sampleEvery }));
-  return { life: lifeOf(kept.opened, alertLines(kept.opened), kept.history), faults: faultsIn(setup.name, kept) };
+  const shoals = new Map<number, SimulationState['fish']>();
+  const kept = keepTank(setup, config, (opened) => ({
+    days,
+    sampleEvery,
+    observe: ({ tick, fish }): void => {
+      if (tick === tickOf(opened, dayOf(tick - opened.tick))) shoals.set(tick, fish);
+    },
+  }));
+  return { life: lifeOf(kept.opened, alertLines(kept.opened), kept.history, shoals), faults: faultsIn(setup.name, kept) };
 }

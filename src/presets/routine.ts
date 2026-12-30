@@ -57,9 +57,10 @@ const FEEDING_UP = 14;
 
 /**
  * A fishless cycle: bottled ammonia every week, after half the water is changed
- * to thin the nitrite and bring back the KH the cycle spends. The last week it
- * is dosed daily, to keep the colony fed until the fish come, and most of the
- * water changed on the last day for what that made.
+ * to thin the nitrite and bring back the KH the cycle spends. The last two weeks
+ * it is dosed daily, to grow the colony on something like a stocked tank's load and
+ * keep it fed until the fish come, and most of the water is changed on the last day
+ * for what that made.
  */
 export const fishlessCycle = (days: number, ppm = 1): Schedule => [
   { on: 1, action: { type: 'doseAmmonia', ppm } },

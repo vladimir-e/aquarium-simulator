@@ -101,7 +101,7 @@ export const AQUASCAPE_START: Preset = {
   rngSeed: RNG_SEED,
 };
 
-const communityRoutine = over(57, undefined, [weekly(change(0.3)), scrub, ...trim, topOff, ration(), dose(8), rootTabs(4)]);
+const communityRoutine = over(43, undefined, [weekly(change(0.3)), scrub, ...trim, topOff, ration(), dose(8), rootTabs(4)]);
 
 export const COMMUNITY: Preset = {
   id: 'community',
@@ -121,12 +121,12 @@ export const COMMUNITY: Preset = {
     ...plant(1, 'java_fern', 4),
     ...plant(1, 'anubias', 4),
     ...plant(1, 'amazon_sword', 2),
-    ...over(1, 56, [topOff, dose(4), scrub]),
-    ...fishlessCycle(56),
-    ...fish(57, 'corydoras', 8),
-    ...fish(71, 'neon_tetra', 20),
-    ...fish(85, 'guppy', 6, { sex: 'male', size: 60 }),
-    ...fish(106, 'angelfish', 4),
+    ...over(1, 42, [topOff, dose(4), scrub]),
+    ...fishlessCycle(42),
+    ...fish(43, 'corydoras', 8),
+    ...fish(57, 'neon_tetra', 20),
+    ...fish(71, 'guppy', 6, { sex: 'male', size: 60 }),
+    ...fish(92, 'angelfish', 4),
     ...communityRoutine,
   ],
   age: 210,
@@ -134,7 +134,7 @@ export const COMMUNITY: Preset = {
   rngSeed: RNG_SEED,
 };
 
-const lowTechRoutine = over(57, undefined, [weekly(change(0.25)), scrub, ...trim, topOff, ration(), dose(4)]);
+const lowTechRoutine = over(43, undefined, [weekly(change(0.25)), scrub, ...trim, topOff, ration(), dose(4)]);
 
 export const LOW_TECH_PLANTED: Preset = {
   id: 'low-tech-planted',
@@ -152,10 +152,10 @@ export const LOW_TECH_PLANTED: Preset = {
     ...plant(1, 'java_fern', 2),
     ...plant(1, 'anubias', 2),
     ...plant(1, 'amazon_sword', 2),
-    ...over(1, 56, [topOff, scrub, dose(1)]),
-    ...fishlessCycle(56),
-    ...fish(57, 'neon_tetra', 10),
-    ...fish(78, 'corydoras', 4),
+    ...over(1, 42, [topOff, scrub, dose(1)]),
+    ...fishlessCycle(42),
+    ...fish(43, 'neon_tetra', 10),
+    ...fish(64, 'corydoras', 4),
     ...lowTechRoutine,
   ],
   age: 180,
@@ -163,7 +163,7 @@ export const LOW_TECH_PLANTED: Preset = {
   rngSeed: RNG_SEED,
 };
 
-const shrimpRoutine = over(57, undefined, [
+const shrimpRoutine = over(43, undefined, [
   weekly(change(0.2)),
   scrub,
   ...trim,
@@ -189,9 +189,9 @@ export const NANO_SHRIMP: Preset = {
   life: [
     ...plant(1, 'java_fern', 3),
     ...plant(1, 'anubias', 3),
-    ...over(1, 56, [topOff, scrub, dose(0.5)]),
-    ...fishlessCycle(56),
-    colony(57, 'cherry_shrimp', 20),
+    ...over(1, 42, [topOff, scrub, dose(0.5)]),
+    ...fishlessCycle(42),
+    colony(43, 'cherry_shrimp', 20),
     ...shrimpRoutine,
   ],
   age: 150,
@@ -231,7 +231,7 @@ export const HIGH_TECH: Preset = {
   rngSeed: RNG_SEED,
 };
 
-const crowdRoutine = over(57, undefined, [{ every: 3, action: change(0.4) }, scrub, topOff, ration()]);
+const crowdRoutine = over(43, undefined, [{ every: 3, action: change(0.4) }, scrub, topOff, ration()]);
 
 export const OVERCROWDED: Preset = {
   id: 'overcrowded',
@@ -246,12 +246,12 @@ export const OVERCROWDED: Preset = {
     hardscape: scape('neutral_rock'),
   },
   life: [
-    ...over(1, 56, [topOff, scrub]),
-    ...fishlessCycle(56),
-    ...fish(57, 'corydoras', 10),
-    ...fish(64, 'guppy', 12, { sex: 'male', size: 60 }),
-    ...fish(78, 'neon_tetra', 25),
-    ...fish(99, 'angelfish', 6),
+    ...over(1, 42, [topOff, scrub]),
+    ...fishlessCycle(42),
+    ...fish(43, 'corydoras', 10),
+    ...fish(50, 'guppy', 12, { sex: 'male', size: 60 }),
+    ...fish(64, 'neon_tetra', 25),
+    ...fish(85, 'angelfish', 6),
     ...crowdRoutine,
   ],
   age: 180,
@@ -270,7 +270,7 @@ const spotlessRoutine = over(1, undefined, [
 export const DAILY_CHANGES: Preset = {
   id: 'daily-changes',
   name: 'Too Clean',
-  blurb: 'Half the water changed every day for six months and the filter rinsed under the tap each week. Spotless, and it has never settled.',
+  blurb: 'Half the water changed every day for six months and the filter rinsed under the tap each week, its media thrown out each month. Spotless, and it has never settled.',
   tank: {
     tankCapacity: 110,
     tapKh: 5,

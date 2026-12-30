@@ -57,6 +57,7 @@ export {
   colonyHour,
   colonyRates,
   nitrify,
+  secondStep,
   shear,
   sustainedColony,
   type ColonyRates,

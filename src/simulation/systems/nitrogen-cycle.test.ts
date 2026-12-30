@@ -3,6 +3,7 @@ import { deltaOf } from '../tests/effects.js';
 import { atRecipe } from '../core/organics.js';
 import { produce } from 'immer';
 import {
+  nitrifierGrowthInhibition,
   nitrifierInhibition,
   nitrousAcidFraction,
   nitrousAcidPpm,
@@ -30,7 +31,6 @@ import {
   type Quarters,
   nitrifierOxygenFactor,
   nitrifierAcidFactor,
-  nobProcessingRateMultiplier,
 } from './nitrogen-cycle.js';
 import { monodFactor, REFERENCE_TEMPERATURE } from '../core/kinetics.js';
 import { getPh } from '../core/carbonate.js';
@@ -111,8 +111,8 @@ const nitriteHour = (
  */
 const UNSOURED = {
   ...nitrogenCycleDefaults,
-  nitrosomonas: { ...nitrogenCycleDefaults.nitrosomonas, nitrousAcidInhibition: Infinity, acidHalfPh: 0 },
-  comammox: { ...nitrogenCycleDefaults.comammox, nitrousAcidInhibition: Infinity, acidHalfPh: 0 },
+  nitrosomonas: { ...nitrogenCycleDefaults.nitrosomonas, nitrousAcidInhibition: Infinity, nitrousAcidGrowthInhibition: Infinity, acidHalfPh: 0 },
+  comammox: { ...nitrogenCycleDefaults.comammox, nitrousAcidInhibition: Infinity, nitrousAcidGrowthInhibition: Infinity, acidHalfPh: 0 },
   nob: { ...nitrogenCycleDefaults.nob, nitrousAcidInhibition: Infinity, acidHalfPh: 0 },
 };
 const SAT = {
@@ -739,7 +739,7 @@ describe('colonyCapacity', () => {
     expect(colonyCapacity('comammox', 100, 18, AMPLE_O2)).toBeLessThan(colonyCapacity('comammox', 100, REF, AMPLE_O2));
     expect(colonyCapacity('comammox', 100, REF, 1)).toBeLessThan(colonyCapacity('comammox', 100, REF, AMPLE_O2));
     expect(colonyCapacity('nob', 100, REF, AMPLE_O2) / colonyCapacity('comammox', 100, REF, AMPLE_O2)).toBeCloseTo(
-      (nobProcessingRateMultiplier() * nitrifierOxygenFactor('nob', AMPLE_O2)) /
+      (nitrogenCycleDefaults.nob.throughput * nitrifierOxygenFactor('nob', AMPLE_O2)) /
         nitrifierOxygenFactor('comammox', AMPLE_O2),
       12
     );
@@ -767,14 +767,14 @@ describe('nitrify, nitrite to nitrate', () => {
     expect(result.utilization.nob.surface).toBe(0);
   });
 
-  it('runs at the AOB rate times the NOB multiplier, per bacteria unit', () => {
+  it('runs at the processing rate times a cell’s own throughput, per bacteria unit', () => {
     const bacteria = 100;
     const { nitriteConsumed } = nitriteHour(1e6, bacteria, { config: SAT });
 
     expect(nitriteConsumed).toBeCloseTo(
       bacteria *
         nitrogenCycleDefaults.bacteriaProcessingRate *
-        nobProcessingRateMultiplier() *
+        nitrogenCycleDefaults.nob.throughput *
         nitrifierPace(REF).supply *
         nitrifierOxygenFactor('nob', AMPLE_O2),
       10
@@ -980,7 +980,7 @@ describe('nitrifierAcidFactor', () => {
       const halfPh = nitrogenCycleDefaults[kind].acidHalfPh;
       expect(nitrifierAcidFactor(kind, 9)).toBeCloseTo(1, 4);
       expect(nitrifierAcidFactor(kind, halfPh)).toBeCloseTo(0.5, 12);
-      expect(nitrifierAcidFactor(kind, halfPh - 1)).toBeCloseTo(1 / 101, 12);
+      expect(nitrifierAcidFactor(kind, halfPh - 1)).toBeCloseTo(1 / (1 + 10 ** nitrogenCycleDefaults.acidSlope), 12);
     }
   });
 
@@ -1084,7 +1084,19 @@ describe('nitrifierInhibition', () => {
     expect(nitrifierInhibition('nob', acid(0.1))).toBeLessThan(nitrifierInhibition('comammox', acid(0.1)));
   });
 
-  it('slows what a guild oxidises and what it grows by one factor, and its death not at all', () => {
+  it('stops the ammonia oxidisers growing at less nitrous acid than it stops them oxidising, and NOB at the same', () => {
+    for (const kind of ['nitrosomonas', 'comammox'] as const) {
+      const { nitrousAcidInhibition, nitrousAcidGrowthInhibition } = nitrogenCycleDefaults[kind];
+      expect(nitrousAcidGrowthInhibition).toBeLessThan(nitrousAcidInhibition);
+      expect(nitrifierGrowthInhibition(kind, acid(nitrousAcidGrowthInhibition))).toBe(0.5);
+      const [clear, soured] = [0, 0.5].map((level) => colonyRates(kind, 25, AMPLE_O2, acid(level)).growthRate);
+      expect(soured! / clear!).toBeCloseTo(nitrifierGrowthInhibition(kind, acid(0.5)), 12);
+      expect(soured! / clear!).toBeLessThan(nitrifierInhibition(kind, acid(0.5)));
+    }
+    expect(nitrifierGrowthInhibition('nob', acid(0.1))).toBe(nitrifierInhibition('nob', acid(0.1)));
+  });
+
+  it('slows what a guild oxidises and what it grows by one factor beside free NH₃, and its death not at all', () => {
     const clear = colonyRates('nob', 25, AMPLE_O2);
     const beside = colonyRates('nob', 25, AMPLE_O2, ammonia(0.3));
     const hour = nitriteHour(200, 100, { ammonia: 1000 });
@@ -1121,38 +1133,13 @@ describe('nitrifierInhibition', () => {
   });
 });
 
-describe('nobProcessingRateMultiplier', () => {
-  const breathing = (config: NitrogenCycleConfig, comammoxK: number, nobK: number): NitrogenCycleConfig => ({
-    ...config,
-    comammox: { ...config.comammox, oxygenHalfSaturation: comammoxK },
-    nob: { ...config.nob, oxygenHalfSaturation: nobK },
-  });
-  const airless = breathing(nitrogenCycleDefaults, 0, 0);
-
-  it('is the mass a milligram of NH3 gains on its way to NO2, once the air is out of it', () => {
-    expect(nobProcessingRateMultiplier(airless)).toBeCloseTo(46.01 / 17.03, 10);
-  });
-
-  it('is that mass as `chemistry.ts` states it, so the two cannot drift apart', () => {
-    expect(nobProcessingRateMultiplier(airless)).toBeCloseTo(NH3_TO_NO2_MASS_RATIO, 12);
-  });
-
-  it('lifts NOB above it in real water, because their own costs them more', () => {
-    expect(nobProcessingRateMultiplier()).toBeGreaterThan(NH3_TO_NO2_MASS_RATIO);
-  });
-
-  it('balances the chain at air saturation whatever the two constants are', () => {
-    for (const [comammoxK, nobK] of [
-      [0.3, 1.1],
-      [0.6, 0.6],
-      [1.5, 0.2],
-    ] as const) {
-      const config = breathing(SAT, comammoxK, nobK);
-      const { nitriteProduced } = ammoniaHour(1e6, 100, { oxygen: AIR_SATURATED_O2, config });
-      const { nitriteConsumed } = nitriteHour(1e6, 100, { oxygen: AIR_SATURATED_O2, config });
-
-      expect(nitriteConsumed).toBeCloseTo(nitriteProduced, 10);
-    }
+describe('a NOB cell beside a comammox one', () => {
+  it('puts through an atom of nitrogen for an atom in air-saturated water, and less in any thinner', () => {
+    const balance = (oxygen: number): number =>
+      nitriteHour(1e6, 100, { oxygen, config: SAT }).nitriteConsumed / ammoniaHour(1e6, 100, { oxygen, config: SAT }).nitriteProduced;
+    expect(balance(AIR_SATURATED_O2)).toBeCloseTo(1, 10);
+    expect(balance(1)).toBeLessThan(balance(4));
+    expect(balance(4)).toBeLessThan(1);
   });
 });
 

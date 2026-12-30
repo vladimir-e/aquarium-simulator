@@ -6,14 +6,14 @@
  * what makes `bacteriaPerCm2` a biofilm density you can look up rather than
  * an arbitrary score. See `bacteriaPerCm2` below for the pin.
  *
- * Three of the rates below are Monod maxima read at {@link AIR_SATURATED_O2}
- * rather than figures a culture would hand you, and each says so where it is
- * defined. The docs portal, Water & gases § The tick's carbon–oxygen budget
+ * Four of the rates below, the throughput and each kind's growth, are Monod
+ * maxima read at {@link AIR_SATURATED_O2} rather than figures a culture would hand
+ * you. The docs portal, Water & gases § The tick's carbon–oxygen budget
  * carries the rule and which constants in the engine follow it.
  */
 
 import { bandThermal, monodFactor, type ThermalParams } from '../core/kinetics.js';
-import { MW_HNO2, MW_N, MW_NH3, MW_NO2 } from '../core/chemistry.js';
+import { MW_HNO2, MW_N, MW_NH3, MW_NO2, NH3_TO_NO2_MASS_RATIO } from '../core/chemistry.js';
 import type { Film } from '../core/film.js';
 import { calculateO2Saturation } from '../core/gases.js';
 
@@ -42,6 +42,14 @@ const NITROSOMONAS_GROWTH = growthDoublingIn(22, NITROSOMONAS_OXYGEN_HALF_SATURA
 const COMAMMOX_GROWTH = growthDoublingIn(63, COMAMMOX_OXYGEN_HALF_SATURATION);
 
 /**
+ * An atom of nitrogen for an atom with a comammox cell, in the air-saturated water
+ * both are quoted in: the mass NH₃ gains on its way to NO₂⁻, their own oxygen terms out.
+ */
+const NOB_THROUGHPUT =
+  (NH3_TO_NO2_MASS_RATIO * monodFactor(AIR_SATURATED_O2, COMAMMOX_OXYGEN_HALF_SATURATION)) /
+  monodFactor(AIR_SATURATED_O2, NOB_OXYGEN_HALF_SATURATION);
+
+/**
  * Every nitrifier's curve. T_A is a rate 2.5 times as fast at 30 °C as at 20, the
  * middle of the 2–3 measured for Nitrosomonas and Nitrospira; the optimum falls
  * just under 32 °C and nearly nothing is left by 38.
@@ -58,12 +66,14 @@ export interface NitrifierTraits {
   oxygenHalfSaturation: number;
   /** pH at which it keeps half its pace */
   acidHalfPh: number;
-  /** HNO₂, ppm, that halves what it oxidises and grows */
+  /** HNO₂, ppm, that halves what it oxidises */
   nitrousAcidInhibition: number;
+  /** HNO₂, ppm, that halves what it grows on that; the same where absent */
+  nitrousAcidGrowthInhibition?: number;
   /** Free NH₃, ppm, that does; none where absent */
   ammoniaInhibition?: number;
-  /** What one of its cells oxidises at full pace, against `bacteriaProcessingRate`; the same where absent */
-  throughput?: number;
+  /** mg of its substrate one of its cells puts through at full pace, on `bacteriaProcessingRate` */
+  throughput: number;
   /** What it carries on to nitrate itself, as a share of the nitrogen it oxidises at full pace; none where absent */
   nitriteShare?: number;
   /** Nitrite, ppm as NO₂⁻, at which it carries that on at half rate */
@@ -92,28 +102,21 @@ export interface NitrogenCycleConfig extends Film {
   bacteriaOxygenDemand: number;
   /** Water the bed trades with the tank through its top, cm/h of floor */
   porewaterExchange: number;
+  /** How steeply a nitrifier loses its pace under its half-pace pH: powers of ten a pH unit */
+  acidSlope: number;
   /** The ammonia oxidisers that hand every milligram of nitrite on */
-  nitrosomonas: Having<'throughput'>;
+  nitrosomonas: Having<'nitrousAcidGrowthInhibition'>;
   /** The ammonia oxidisers that finish most of their own */
-  comammox: Having<'nitriteShare' | 'nitriteHalfSaturation'>;
+  comammox: Having<'nitrousAcidGrowthInhibition' | 'nitriteShare' | 'nitriteHalfSaturation'>;
   /** The nitrite oxidisers */
   nob: Having<'ammoniaInhibition'>;
 }
 
 export const nitrogenCycleDefaults: NitrogenCycleConfig = {
-  // mg NH₃ one bacteria unit (10⁶ cells) oxidises per tick, and a tick is an
-  // hour: 1.25×10⁻¹³ g/cell/h in air-saturated water at 20 °C and 2×10⁻¹³ at
-  // 25, just above the 10⁻¹⁴–10⁻¹³ g/cell/h measured for Nitrosomonas, and
-  // it is a comammox cell's; theirs is `throughput` times it. That is the
-  // independent check on the gauge pinned at `bacteriaPerCm2` — the pair lands on
-  // real biology, not only on the anchors.
-  //
-  // NOB take the same per-cell throughput scaled by the N mass ratio, re-quoted
-  // through their own oxygen term instead of inheriting comammox's — so the two
-  // guilds balance per N atom in the water both figures were measured in, and
-  // part company in every thinner one. That parting is what makes nitrite the
-  // species that stands: the gap between the two half-saturation constants runs
-  // from 1.000 at saturation to 0.187 at 0.10 mg/L.
+  // mg NH₃ one bacteria unit (10⁶ cells) oxidises per tick at a `throughput` of 1,
+  // a comammox cell's: 1.25×10⁻¹³ g/cell/h in air-saturated water at 20 °C. The
+  // check on it is Nitrosomonas's, the kind measured per cell, at 10⁻¹⁴–10⁻¹³; no
+  // comammox figure stands behind it.
   bacteriaProcessingRate: 0.000125 / monodFactor(AIR_SATURATED_O2, COMAMMOX_OXYGEN_HALF_SATURATION),
   // Nitrifiers settling out of the fill water and the air: 100 cells per litre
   // an hour. See `calculateSeeding` for why it is counted in litres.
@@ -135,11 +138,10 @@ export const nitrogenCycleDefaults: NitrogenCycleConfig = {
   // check against.
   bacteriaPerCm2: 10,
   // Maintenance loss, charged fed or not: 0.08 a day, what Salem et al. (2006)
-  // measured in an enriched nitrifying culture, the same for ammonia oxidisers and
-  // nitrite oxidisers. Mixed activated sludge loses 0.15–0.28, part of it to
-  // grazers, and grows faster to match, so a rate from there belongs with a growth
-  // rate from there. A colony settles where g·a·u·(1 − p/K) = d plus what it sheds, so utilization rests at
-  // the loss over the growth the water allows, divided by the room 1 − p/K.
+  // measured in an enriched nitrifying culture. Every kind takes it; we have no
+  // measurement of the ammonia oxidisers' own. Mixed activated sludge loses
+  // 0.15–0.28, part of it to grazers, and grows faster to match, so a rate from
+  // there belongs with a growth rate from there.
   bacteriaDeathRate: AEROBIC_DECAY,
   // 0.06 a day, from the same culture without oxygen. Every measurement has
   // nitrifiers decaying more slowly there than in air: sludge at half the pace or
@@ -166,84 +168,61 @@ export const nitrogenCycleDefaults: NitrogenCycleConfig = {
   briskTurnover: 10,
   // Hand-set, the middle of 0.1–0.3 cm/h for a shallow bed.
   porewaterExchange: 0.2,
-  // Growth is per-capita at *full* utilization, so each kind's is read straight
-  // off a saturated doubling time. A kind saturates on its own substrate, so a
-  // mature colony works in proportion to what is in the water. The ammonia
-  // oxidisers feed on free NH₃, the ammonium around it no food to them. Who holds
-  // the filter follows from those two alone: the fast kind while ammonia is
-  // plentiful, the one that lives on less once it stands at a trace.
-  //
-  // The acid limb is the cells' own answer, beside what acid does to their
-  // substrate and to the nitrous acid around them: half the pace at this pH, a
-  // tenth of it a unit below. No alkaline limb.
+  // Hand-set: a tenth of the pace left half a unit under the half-pace pH, about how
+  // fast the growth of two comammox enrichments falls between pH 7 and 6.
+  acidSlope: 2,
+  // The portal's kinds table names each trait's source; what is said here is how
+  // far it stands from one. Growth is per capita at full utilization, off a
+  // saturated doubling time.
   nitrosomonas: {
-    // The N. oligotropha lineage, the one named from a new aquarium's filter
-    // (McKnight et al., 2025), on the growth curve of the freshwater culture G5-7
-    // (French et al., 2012; replotted in Ghimire, 2023): 0.061 /h at 27 °C, 22 h
-    // at 20, and half of it at 0.34 µM of NH₃. Oxidation in the lineage
-    // half-saturates between 0.5 µM and 4.4; growth is what decides a contest,
-    // and this is the curve it was measured on.
     growthRate: NITROSOMONAS_GROWTH,
+    // Our fit to points read off a replotted figure of G5-7's growth. Oxidation in
+    // the lineage half-saturates between 0.5 µM and 4.4; growth decides a contest.
     halfSaturation: (0.34 * MW_NH3) / 1000,
     // As many cells to a milligram of nitrogen as comammox make, so a cell that
     // grows faster oxidises as much faster.
     throughput: NITROSOMONAS_GROWTH / COMAMMOX_GROWTH,
-    // N. europaea 0.25 mg/L, N. mobilis 0.28, activated sludge 0.30; one
-    // N. oligotropha isolate took 1.2 (Park & Noguera, 2007).
+    // One N. oligotropha isolate took 1.2 (Park & Noguera, 2007).
     oxygenHalfSaturation: NITROSOMONAS_OXYGEN_HALF_SATURATION,
     // Hand-set between two cultures. G5-7 keeps two thirds of its best at pH 6,
     // no more lost than its thinner NH₃ accounts for, which puts this under 5.8;
     // N. eutropha stops at 5.4 with NH₃ in plenty (Fumasoli et al., 2015), near 5.9.
     acidHalfPh: 5.7,
-    // 0.5 mg/L of HNO₂-N halves what they oxidise (Vadivelu et al., 2006).
+    // Vadivelu et al. (2006), in mg/L of HNO₂-N: oxidation runs at half pace at 0.5,
+    // while growth slows from 0.1 and has stopped by 0.4. The curve has no stop in
+    // it, so growth's half pace is put midway between the two.
     nitrousAcidInhibition: (0.5 * MW_HNO2) / MW_N,
+    nitrousAcidGrowthInhibition: (0.25 * MW_HNO2) / MW_N,
   },
   comammox: {
-    // The Nitrospira found in all 38 freshwater aquarium filters McKnight &
-    // Neufeld (2024) sampled and leading in 30: slow growers, 0.014–0.018 /h at
-    // 24 °C in three freshwater enrichments (Coon, 2024), so 63 h at 20 °C, 39 h
-    // at 25.
     growthRate: COMAMMOX_GROWTH,
-    // 50 nM of NH₃, between the 40 measured for N. kreftii at 25 °C (Sakoula et
-    // al., 2021) and the 63 for N. inopinata at 37 (Kits et al., 2017).
     halfSaturation: (0.05 * MW_NH3) / 1000,
-    // The 2.6–4 µM two enrichments measured.
+    throughput: 1,
     oxygenHalfSaturation: COMAMMOX_OXYGEN_HALF_SATURATION,
-    // Two lake enrichments grow at two thirds and a quarter of their best at pH 7
-    // and not at all at 6 (Coon, 2024); Nitrospira sp. BO4 holds five sixths of
-    // its best at 6.3 (Ghimire, 2023) and N. inopinata oxidises at 6.5 nearly as
-    // fast as at 7.5 while growing at 0.12 a day against 0.20 (Liu et al., 2026).
-    // Those put the half-pace pH between 6.2 and 7.1.
+    // The four cultures the portal names put it between 6.2 and 7.1.
     acidHalfPh: 6.5,
-    // Nobody has measured it for comammox: Nitrosomonas' own.
+    // Nobody has measured either for comammox: Nitrosomonas's own.
     nitrousAcidInhibition: (0.5 * MW_HNO2) / MW_N,
-    // They finish what they start: the same cell oxidises the nitrite it makes,
-    // on its own curve. N. kreftii takes 12.5 µM of it (Sakoula et al., 2021), a
-    // thirtieth of what N. inopinata needs, and the reason that enrichment never
-    // stood any. Per atom of N the cell puts 59 µmol of nitrite through where it
-    // puts 83 of ammonium, the same paper's pair of maxima.
+    nitrousAcidGrowthInhibition: (0.25 * MW_HNO2) / MW_N,
     nitriteHalfSaturation: 0.0125 * MW_NO2,
+    // Per atom of N the cell puts 59 µmol of nitrite through where it puts 83 of
+    // ammonium, one paper's pair of maxima (Sakoula et al., 2021).
     nitriteShare: 59 / 83,
   },
+  // Two organisms in one entry: the affinity of N. moscoviensis, which itself grows
+  // at pH 7.6–8.0, and the acid curve of a pond strain. No aquarium strain is measured.
   nob: {
-    // They double in 24–48 h at 25 °C, and 57 h at 20 is 36 h there.
     growthRate: growthDoublingIn(57, NOB_OXYGEN_HALF_SATURATION),
-    // 9 µM of nitrite, measured for Nitrospira moscoviensis (Nowka et al., 2015):
-    // the nitrite oxidisers of freshwater aquaria are its close kin (Hovanec et
-    // al., 1998). Nitrospira run from 9 to 27, Nitrobacter from 49 to 544.
+    // Nitrospira run from 9 µM to 27, Nitrobacter from 49 to 544.
     halfSaturation: 0.009 * MW_NO2,
-    // An enriched Nitrospira culture's (Blackburne et al., 2007), in place of the
-    // 1.1 mixed activated sludge gives. The gap to the ammonia oxidisers is why a
-    // tank short of air goes on oxidising its ammonia long after it has stopped
-    // clearing the nitrite that becomes.
+    throughput: NOB_THROUGHPUT,
+    // Mixed activated sludge gives 1.1.
     oxygenHalfSaturation: NOB_OXYGEN_HALF_SATURATION,
-    // Set by the keepers' observation that an old acid tank stands ammonia and
-    // next to no nitrite, among strains that leave it open. Nitrospira acidotolerans,
-    // out of a freshwater pond, is at its best at pH 6 and oxidises at a quarter
-    // of that at 5, this curve; N. defluvii, out of sludge, is down to three
-    // quarters by 6.5 (Wegen et al., 2019). No aquarium strain has been measured.
+    // Hand-set on the keepers' observation that an old acid tank stands ammonia and
+    // next to no nitrite. N. acidotolerans, two points on its curve, agrees; N.
+    // defluvii, out of sludge, is down to three quarters by 6.5 (Wegen et al., 2019).
     acidHalfPh: 5.2,
-    // Half their pace gone at 0.03 mg/L of HNO₂-N (Blackburne et al., 2007).
+    // A threshold in the source, 0.03 mg/L of HNO₂-N, taken as half pace.
     nitrousAcidInhibition: (0.03 * MW_HNO2) / MW_N,
     // 0.1 mg/L NH₃-N, the low end of the 0.1–1 Anthonisen et al. (1976) saw
     // nitrite oxidation inhibited from: Nitrospira are the more sensitive.
@@ -280,6 +259,7 @@ export const nitrogenCycleConfigMeta: NitrogenCycleConfigMeta[] = [
   { key: 'briskFilm', label: 'Brisk Boundary Layer', unit: 'cm', min: 0.002, max: 0.02, step: 0.001 },
   { key: 'briskTurnover', label: 'Brisk Turnover', unit: 'x/hr', min: 2, max: 20, step: 1 },
   { key: 'porewaterExchange', label: 'Bed Porewater Exchange', unit: 'cm/h', min: 0.01, max: 1, step: 0.01 },
+  { key: 'acidSlope', label: 'Acid Slope', unit: 'decades/pH', min: 0.5, max: 5, step: 0.1 },
 ];
 
 const GROWTH: NitrifierMeta = { key: 'growthRate', label: 'Growth Rate', unit: '/tick at 20 °C', step: 0.0001 };
@@ -287,6 +267,8 @@ const OXYGEN: NitrifierMeta = { key: 'oxygenHalfSaturation', label: 'O2 Half-Sat
 const FREE_AMMONIA: NitrifierMeta = { key: 'halfSaturation', label: 'Free NH₃ Half-Saturation', unit: 'ppm', min: 0.0001, max: 0.2, step: 0.0001 };
 const ACID: NitrifierMeta = { key: 'acidHalfPh', label: 'Half-Pace pH', unit: 'pH', min: 3, max: 7.5, step: 0.1 };
 const NITROUS_ACID: NitrifierMeta = { key: 'nitrousAcidInhibition', label: 'HNO₂ Inhibition', unit: 'ppm', min: 0.01, max: 10, step: 0.01 };
+const NITROUS_ACID_GROWTH: NitrifierMeta = { key: 'nitrousAcidGrowthInhibition', label: 'HNO₂ Growth Inhibition', unit: 'ppm', min: 0.01, max: 10, step: 0.01 };
+const THROUGHPUT: NitrifierMeta = { key: 'throughput', label: 'Cell Throughput', unit: '× processing rate', min: 0.2, max: 10, step: 0.1 };
 
 export const nitrosomonasMeta: NitrifierMeta[] = [
   GROWTH,
@@ -294,7 +276,8 @@ export const nitrosomonasMeta: NitrifierMeta[] = [
   OXYGEN,
   ACID,
   NITROUS_ACID,
-  { key: 'throughput', label: 'Cell Throughput', unit: '× comammox', min: 0.2, max: 10, step: 0.1 },
+  NITROUS_ACID_GROWTH,
+  THROUGHPUT,
 ];
 
 export const comammoxMeta: NitrifierMeta[] = [
@@ -303,6 +286,8 @@ export const comammoxMeta: NitrifierMeta[] = [
   OXYGEN,
   ACID,
   NITROUS_ACID,
+  NITROUS_ACID_GROWTH,
+  THROUGHPUT,
   { key: 'nitriteHalfSaturation', label: 'NO₂ Half-Saturation', unit: 'ppm', min: 0.05, max: 25, step: 0.05 },
   { key: 'nitriteShare', label: 'NO₂ Carried On', unit: 'of its N', min: 0, max: 1, step: 0.05 },
 ];
@@ -313,5 +298,6 @@ export const nobMeta: NitrifierMeta[] = [
   OXYGEN,
   ACID,
   NITROUS_ACID,
+  THROUGHPUT,
   { key: 'ammoniaInhibition', label: 'Free NH₃ Inhibition', unit: 'ppm', min: 0.01, max: 3, step: 0.01 },
 ];

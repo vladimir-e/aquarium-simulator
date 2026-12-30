@@ -53,7 +53,7 @@ Every rate that temperature paces is quoted at one reference temperature, 20 °C
 
 | Tunable | Meaning | Unit |
 |---|---|---|
-| `bacteriaProcessingRate` | Ammonia one bacteria unit oxidises per tick at 20 °C — the Monod maximum, at saturating ammonia and oxygen | mg/unit/tick |
+| `bacteriaProcessingRate` | Ammonia one bacteria unit of `throughput` 1 oxidises per tick at 20 °C — the Monod maximum, at saturating ammonia and oxygen | mg/unit/tick |
 | `seedingRate` | Nitrifiers reaching the tank per litre of water per tick, each kind | units/L/tick |
 | `bacteriaPerCm2` | Biofilm carrying capacity — the colony's ceiling per cm² of surface | units/cm² |
 | `bacteriaDeathRate` | Maintenance loss at 20 °C, charged whether or not the colony is working | /tick |
@@ -65,6 +65,7 @@ Every rate that temperature paces is quoted at one reference temperature, 20 °C
 | `briskFilm` | Boundary layer over an open surface at `briskTurnover` | cm |
 | `briskTurnover` | Tank turnovers per hour that thin the boundary layer to `briskFilm` | turnovers/hr |
 | `porewaterExchange` | Water the bed trades with the tank through its top, per cm² of floor | cm/h |
+| `acidSlope` | How steeply every kind loses its pace under its half-pace pH, in powers of ten; hand-set | per pH unit |
 
 Each kind of nitrifier keeps its own traits, under `nitrosomonas`, `comammox` and
 `nob`:
@@ -75,15 +76,16 @@ Each kind of nitrifier keeps its own traits, under `nitrosomonas`, `comammox` an
 | `halfSaturation` | Its substrate at which it oxidises at half rate: free NH₃, or nitrite for `nob` | ppm |
 | `oxygenHalfSaturation` | Dissolved O₂ at which it oxidises and grows at half rate | mg/L |
 | `acidHalfPh` | pH at which it keeps half the pace it holds in alkaline water | pH |
-| `nitrousAcidInhibition` | Nitrous acid, as HNO₂, that halves what it oxidises and grows | ppm |
-| `nitrosomonas.throughput` | What one of its cells oxidises at full pace, against a comammox cell | × |
+| `throughput` | What one of its cells puts through of its substrate at full pace, against `bacteriaProcessingRate` | × |
+| `nitrousAcidInhibition` | Nitrous acid, as HNO₂, that halves what it oxidises, and what `nob` grows | ppm |
+| `nitrousAcidGrowthInhibition` | Nitrous acid that halves what `nitrosomonas` and `comammox` grow | ppm |
 | `comammox.nitriteHalfSaturation` | Nitrite at which it carries its own on to nitrate at half rate | ppm |
 | `comammox.nitriteShare` | What it carries on itself at full pace, per atom of the nitrogen it oxidises | — |
 | `nob.ammoniaInhibition` | Free NH₃ that halves what it oxidises and grows | ppm |
 
 Every trait but the growth rates carries a range, and so do the survival
-half-saturation, the biomass's oxygen demand, the detachment rate and the four
-that set delivery. The other eight leaves were never given bounds, so a writer that asks
+half-saturation, the biomass's oxygen demand, the detachment rate, the acid slope
+and the four that set delivery. The other eight leaves were never given bounds, so a writer that asks
 gets nothing back. A test asserts exactly that split, so the gap is stated
 rather than discovered.
 
