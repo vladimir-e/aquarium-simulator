@@ -412,10 +412,10 @@ export function floraStarving({ rates, underEdge, turnsOver }: BacteriaReadout):
   return plants >= algae ? 'plants' : 'algae';
 }
 
-/** What the two colonies mean together — the sentence the numbers add up to. */
+/** What the two colonies mean together — the sentence the numbers add up to. `peak` is asked only where the sentence names it. */
 export function bacteriaSummary(
   readout: BacteriaReadout,
-  projection: CycleProjection | null
+  peak: () => CycleProjection | null
 ): string {
   const { aob, nob, rates, underEdge, holds, cycled } = readout;
   const occupied = `${Math.round(readout.colonisation)}\u00a0% of the biofilm this tank offers`;
@@ -440,12 +440,12 @@ export function bacteriaSummary(
   if (flora !== null) return `The ${flora} take the ammonia before a colony can grow on it.`;
 
   if (!holds.aob && rates.netAmmonia > 0) {
-    return `Uncycled. Ammonia arrives faster than the young AOB colony can oxidise it, and climbs until the colony grows into it.${peakClause(projection)}`;
+    return `Uncycled. Ammonia arrives faster than the young AOB colony can oxidise it, and climbs until the colony grows into it.${peakClause(peak())}`;
   }
 
   if (!holds.nob && nob.count < aob.count && rates.netNitrite > 0) {
     const behind = Math.round((1 - nob.count / aob.count) * 100);
-    return `NOB trail AOB by ${behind}\u00a0% — nitrite accumulates until the colony catches up.${peakClause(projection)}`;
+    return `NOB trail AOB by ${behind}\u00a0% — nitrite accumulates until the colony catches up.${peakClause(peak())}`;
   }
 
   if (underEdge) {
@@ -456,5 +456,5 @@ export function bacteriaSummary(
     return `The biofilter is clearing nitrite at least as fast as it appears, on ${occupied}.`;
   }
 
-  return `Nitrite rising at ${rates.netNitrite.toFixed(4)} ppm/h.${peakClause(projection)}`;
+  return `Nitrite rising at ${rates.netNitrite.toFixed(4)} ppm/h.${peakClause(peak())}`;
 }

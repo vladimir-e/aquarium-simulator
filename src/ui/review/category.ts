@@ -27,6 +27,9 @@ export const CATEGORY_LABEL: Record<LogCategory, string> = {
 const CHEMISTRY_SOURCES = new Set(['nitrogen-cycle', 'gas-exchange', 'algae', 'evaporation']);
 const USER_SOURCES = new Set(['user', 'equipment', 'scrub']);
 
+/** Whether a line is the keeper's hand on the tank or its gear. */
+export const isByHand = ({ source }: LogEntry): boolean => USER_SOURCES.has(source);
+
 /** The events that are something the keeper did, not a moment in a life. */
 const CHORE_EVENTS = new Set<LogEntry['event']>(['water-changed', 'fed']);
 
@@ -39,7 +42,7 @@ const CHORE_EVENTS = new Set<LogEntry['event']>(['water-changed', 'fed']);
 export function categorizeLog(log: LogEntry): LogCategory {
   if (log.event && !CHORE_EVENTS.has(log.event)) return 'life';
   if (CHEMISTRY_SOURCES.has(log.source)) return 'cycle';
-  if (USER_SOURCES.has(log.source)) return 'user';
+  if (isByHand(log)) return 'user';
   return 'sim';
 }
 

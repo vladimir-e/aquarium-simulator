@@ -56,7 +56,6 @@ import {
   plantRows,
   colonyRow,
   projectedDrift,
-  projectNitritePeak,
   readFish,
   sharePercent,
   readHourAhead,
@@ -92,6 +91,7 @@ import {
 } from '../run';
 import type { History } from '../../keeper/index.js';
 import { BLOOM_READING, READINGS, type ReadingId } from '../../readings/index.js';
+import { nitritePeak } from './peak.js';
 import { categorizeLog } from '../review/category.js';
 import {
   COVERAGE_DECIMALS,
@@ -224,7 +224,8 @@ export interface ReadingBook {
   bed: BedReading;
   bacteria: BacteriaReadout;
   waste: WasteReadout;
-  projection: CycleProjection | null;
+  /** Where nitrite is headed, projected only when asked for. */
+  nitritePeak: () => CycleProjection | null;
   roster: Roster;
   rack: Rack;
   dose: Dosing;
@@ -546,8 +547,7 @@ function bloomView(kind: AlgaeKind, coverage: number, state: SimulationState, ah
 
 /**
  * Read the whole tank once. Everything the console draws comes out of this
- * call, so the expensive derivations — the hour the next tick settles, the
- * nitrite projection — happen once per tick.
+ * call, so the hour the next tick settles is derived once per tick.
  */
 export function readTank({ state, config, history, units }: TankInput): ReadingBook {
   const tape = tapeOf(state, history, units);
@@ -560,7 +560,6 @@ export function readTank({ state, config, history, units }: TankInput): ReadingB
   const gases = gasReadings(state, config);
   const bacteria = bacteriaReadout(state, config, ahead);
   const waste = wasteReadout(state, ahead);
-  const projection = projectNitritePeak(state, config, ahead);
   const specimens = plantRows(state, ahead);
   const fish = readFish(state, config, ahead);
   const light = dailyLightReading(ahead);
@@ -759,7 +758,7 @@ export function readTank({ state, config, history, units }: TankInput): ReadingB
     bed,
     bacteria,
     waste,
-    projection,
+    nitritePeak: () => nitritePeak(state, config, ahead),
     roster: {
       fish: groupBySpecies(fish),
       fry: groupFry(fish),

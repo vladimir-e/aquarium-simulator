@@ -44,6 +44,8 @@ function readBiofilter(state: SimulationState): BacteriaReadout {
   return bacteriaReadout(state, config, readHourAhead(state, config));
 }
 
+const noPeak = (): null => null;
+
 function projectPeak(state: SimulationState): CycleProjection | null {
   return projectNitritePeak(state, config, readHourAhead(state, config));
 }
@@ -207,7 +209,7 @@ describe('bacteriaReadout', () => {
 
     expect(readout.underEdge).toBe(true);
     expect(readout.cycled).toBe(false);
-    expect(bacteriaSummary(readout, null)).toContain('on colonies too small to hold a feeding');
+    expect(bacteriaSummary(readout, noPeak)).toContain('on colonies too small to hold a feeding');
   });
 
   it('withholds it from a colony whose ceiling covers the load only with ammonia past its edge', () => {
@@ -373,7 +375,7 @@ describe('projectNitritePeak', () => {
   it('says when the peak comes', () => {
     const state = bedTank({ lit: false });
     const projection = projectPeak(state)!;
-    expect(bacteriaSummary(readBiofilter(state), projection)).toContain(
+    expect(bacteriaSummary(readBiofilter(state), () => projection)).toContain(
       `The cycle alone peaks nitrite at ${projection.ppm.toFixed(2)} ppm in ${Math.round(projection.hours / 24)} d.`
     );
   });
@@ -388,14 +390,14 @@ describe('projectNitritePeak', () => {
     const projection = projectPeak(lit)!;
 
     expect(projection.feeders).toEqual(['algae']);
-    expect(bacteriaSummary(readBiofilter(lit), projection)).toContain(
+    expect(bacteriaSummary(readBiofilter(lit), () => projection)).toContain(
       `The cycle alone peaks nitrite at ${projection.ppm.toFixed(2)} ppm in ${Math.round(projection.hours / 24)} d; the algae here will shift it.`
     );
 
     const plantedDark = applyAction(bedTank({ lit: false }), { type: 'addPlant', species: 'anubias' }).state;
     expect(projectPeak(plantedDark)!.feeders).toEqual(['plants']);
     const plantedLit = applyAction(lit, { type: 'addPlant', species: 'anubias' }).state;
-    expect(bacteriaSummary(readBiofilter(plantedLit), projectPeak(plantedLit))).toContain(
+    expect(bacteriaSummary(readBiofilter(plantedLit), () => projectPeak(plantedLit))).toContain(
       'the plants and algae here will shift it.'
     );
   });
@@ -439,7 +441,7 @@ describe('bacteriaSummary', () => {
     let state = bedTank();
     for (let hour = 0; hour < 24 * 5; hour++) state = tick(state, config);
     const readout = readBiofilter(state);
-    const summary = bacteriaSummary(readout, projectPeak(state));
+    const summary = bacteriaSummary(readout, () => projectPeak(state));
 
     expect(readout.aob.count).toBeGreaterThan(0);
     expect(summary).toContain('Uncycled');
@@ -451,7 +453,7 @@ describe('bacteriaSummary', () => {
 
     expect(readout.cycled).toBe(true);
     expect(readout.rates.netAmmonia).toBeGreaterThan(0);
-    expect(bacteriaSummary(readout, null)).not.toContain('Uncycled');
+    expect(bacteriaSummary(readout, noPeak)).not.toContain('Uncycled');
   });
 
   it('lets a nitrite wobble on a cycled tank pass, however far its NOB trail', () => {
@@ -459,12 +461,12 @@ describe('bacteriaSummary', () => {
 
     expect(readout.cycled).toBe(true);
     expect(readout.rates.netNitrite).toBeGreaterThan(0);
-    expect(bacteriaSummary(readout, null)).toMatch(/^Cycled\./);
+    expect(bacteriaSummary(readout, noPeak)).toMatch(/^Cycled\./);
   });
 
   it('blames the lagging colony while nitrite is climbing', () => {
     const readout = readBiofilter(colonised(stocked(), { aob: 0.5, nob: 0.001, ammonia: 1 }));
-    const summary = bacteriaSummary(readout, { hours: 30, ppm: 2, feeders: [] });
+    const summary = bacteriaSummary(readout, () => ({ hours: 30, ppm: 2, feeders: [] }));
 
     expect(summary).toContain('NOB trail AOB by');
     expect(summary).toContain('The cycle alone peaks nitrite at');
@@ -495,7 +497,7 @@ describe('bacteriaSummary', () => {
     ])('says so of glutted colonies at rest in %s water, over bare glass and a bed alike', (_, ph) => {
       for (const start of [tank(), bedTank()]) {
         const readout = heldAt(half(start), 90, { ammonia: 5, ph });
-        expect(bacteriaSummary(readout, null)).toContain(FULL);
+        expect(bacteriaSummary(readout, noPeak)).toContain(FULL);
       }
     });
 
@@ -504,22 +506,22 @@ describe('bacteriaSummary', () => {
       expect(bed.ceiling).toBeGreaterThan(surface.ceiling + media.ceiling);
       const readout = heldAt(half(bedTank()), 90, { ammonia: 5, ph: 7 });
       expect(readout.aob.pct).toBeLessThan(50);
-      expect(bacteriaSummary(readout, null)).toContain(FULL);
+      expect(bacteriaSummary(readout, noPeak)).toContain(FULL);
     });
 
     it('does not of a colony still growing into a glut', () => {
-      expect(bacteriaSummary(heldAt(tank(), 40, { ammonia: 5, ph: 7 }), null)).not.toContain(FULL);
+      expect(bacteriaSummary(heldAt(tank(), 40, { ammonia: 5, ph: 7 }), noPeak)).not.toContain(FULL);
     });
 
     it('does not of one at rest on too little free NH₃ to fill them', () => {
-      expect(bacteriaSummary(heldAt(half(tank()), 90, { ammonia: 1, ph: 7 }), null)).not.toContain(FULL);
+      expect(bacteriaSummary(heldAt(half(tank()), 90, { ammonia: 1, ph: 7 }), noPeak)).not.toContain(FULL);
     });
   });
 
   it('reads a colony below its ceiling as room left rather than as a shortfall', () => {
     const summary = bacteriaSummary(
       readBiofilter(colonised(tank(), { aob: 0.5, nob: 0.5 })),
-      null
+      noPeak
     );
     expect(summary).toMatch(/^Cycled\./);
     expect(summary).toContain('50\u00a0% of the biofilm this tank offers');
@@ -540,6 +542,6 @@ describe('the presets’ biofilters', () => {
   it('the high-tech tank opens uncycled, its plants named for it', () => {
     const readout = readBiofilter(openPreset('high-tech').state);
     expect(readout.cycled).toBe(false);
-    expect(bacteriaSummary(readout, null)).toBe('The plants take the ammonia before a colony can grow on it.');
+    expect(bacteriaSummary(readout, noPeak)).toBe('The plants take the ammonia before a colony can grow on it.');
   });
 });
