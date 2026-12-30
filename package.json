@@ -4,12 +4,23 @@
   "description": "Pure-TypeScript aquarium ecosystem simulation engine — water chemistry, nitrogen cycle, livestock, plants, algae, and equipment.",
   "type": "module",
   "packageManager": "npm@11.4.2",
+  "engines": {
+    "node": "^18.20.0 || >=20.10.0"
+  },
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./keeper": {
+      "types": "./dist/keeper/index.d.ts",
+      "import": "./dist/keeper/index.js"
+    },
+    "./presets": {
+      "types": "./dist/presets/index.d.ts",
+      "import": "./dist/presets/index.js"
     }
   },
   "sideEffects": false,
@@ -23,6 +34,8 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "scenarios": "tsx src/cli/sim.ts scenarios",
+    "presets": "tsx src/cli/presets/command.ts",
+    "presets:check": "tsx src/cli/presets/command.ts --check",
     "amp": "tsx src/cli/amp/command.ts",
     "lint": "eslint 'src/**/*.{ts,tsx}'",
     "lint:fresh": "eslint --no-cache 'src/**/*.{ts,tsx}'",

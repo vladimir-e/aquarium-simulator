@@ -6,11 +6,9 @@ import { ThemeProvider } from '../hooks/useTheme';
 import { UnitsProvider, useUnits } from '../hooks/useUnits';
 import { PresetLoadProvider } from '../hooks/usePresetLoad';
 import { PersistenceProvider } from '../persistence/index.js';
-import { RESET_CONFIRM_TICKS } from '../build';
 import { DEFAULT_CONFIG } from '../../simulation/config/index.js';
-import type { SimulationState } from '../../simulation/index.js';
 import type { useSimulation } from '../hooks/useSimulation';
-import { type PresetId } from '../../simulation/presets.js';
+import { PRESETS, presetOf, type PresetId } from '../../presets/authoring.js';
 import { stubSim } from '../test/stubSim';
 import { presetTank } from '../test/presetTank';
 
@@ -19,13 +17,8 @@ afterEach(() => {
   cleanup();
 });
 
-const planted = presetTank('planted');
-const progressed = presetTank('planted', { days: 5 });
-
-const heated: SimulationState = {
-  ...planted,
-  equipment: { ...planted.equipment, heater: { ...planted.equipment.heater, enabled: true } },
-};
+const bare = presetTank('bare');
+const planted = presetTank('low-tech-planted');
 
 // Runs on mount only, so a test that flips the units toggle isn't undone by it.
 function ForceUnits(): null {
@@ -36,14 +29,14 @@ function ForceUnits(): null {
 
 function renderSection(
   sim: ReturnType<typeof useSimulation>,
-  onLoad: (id: PresetId) => void = vi.fn()
+  { onLoad = vi.fn(), current = 'low-tech-planted' }: { onLoad?: (id: PresetId) => void; current?: PresetId } = {}
 ): void {
   render(
     <ThemeProvider>
       <PersistenceProvider>
         <UnitsProvider>
           <ForceUnits />
-          <PresetLoadProvider current="planted" state={sim.state} onLoad={onLoad}>
+          <PresetLoadProvider current={current} state={sim.state} untouched={sim.untouched} onLoad={onLoad}>
             <SetupSection sim={sim} config={DEFAULT_CONFIG} />
           </PresetLoadProvider>
         </UnitsProvider>
@@ -57,45 +50,64 @@ function group(title: string): HTMLElement {
 }
 
 describe('SetupSection', () => {
-  it('names the preset the tank came from in the page header', () => {
+  it('names the preset the tank came from, and says when its kit has moved from it', () => {
+    const { name } = presetOf('low-tech-planted');
+    const header = (): HTMLElement => screen.getByRole('heading', { level: 1, name: 'Setup' }).parentElement!;
     renderSection(stubSim(planted));
+    expect(within(header()).getByText(name)).toBeTruthy();
+    cleanup();
 
-    const header = screen.getByRole('heading', { level: 1, name: 'Setup' }).parentElement!;
-    expect(within(header).getByText('Planted Tank')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Restore defaults' })).toBeNull();
+    renderSection(stubSim({ ...planted, equipment: { ...planted.equipment, lid: { type: 'sealed' } } }));
+    expect(within(header()).getByText(`${name} · modified`)).toBeTruthy();
   });
 
-  it('flags the drift and offers the restore once the tank has moved', () => {
-    const onLoad = vi.fn();
-    renderSection(stubSim({ ...heated, tick: 5 * 24 }), onLoad);
+  it('lists every preset with what it is, the one that is open to be reset', () => {
+    renderSection(stubSim(planted));
+    const presets = within(group('Presets'));
 
-    const header = screen.getByRole('heading', { level: 1, name: 'Setup' }).parentElement!;
-    expect(within(header).getByText('Planted Tank · modified')).toBeTruthy();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Restore defaults' }));
-    expect(onLoad).not.toHaveBeenCalled();
-    expect(screen.getByText(/Starts “Planted Tank” as a new tank at hour zero\./)).toBeTruthy();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
-    expect(onLoad).toHaveBeenCalledWith('planted');
+    for (const { name, blurb } of PRESETS) {
+      expect(presets.getByText(name)).toBeTruthy();
+      expect(presets.getByText(blurb)).toBeTruthy();
+    }
+    expect(presets.getAllByRole('button', { name: 'Open' })).toHaveLength(PRESETS.length - 1);
+    expect(presets.getAllByRole('button', { name: 'Reset' })).toHaveLength(1);
   });
 
-  it('sends a preset pick through the confirmation rather than loading it', () => {
+  it('sends a preset pick through the confirmation once the tank has been touched', () => {
     const onLoad = vi.fn();
-    renderSection(stubSim(progressed), onLoad);
+    renderSection(stubSim(planted, [], { untouched: false }), { onLoad });
 
-    fireEvent.change(screen.getByRole('combobox', { name: 'Tank preset' }), {
-      target: { value: 'bare' },
-    });
+    fireEvent.click(within(group('Presets')).getByRole('button', { name: 'Reset' }));
     expect(onLoad).not.toHaveBeenCalled();
-    expect(screen.getByText('Start a new tank?')).toBeTruthy();
+    expect(screen.getByText('Open a preset?')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    const dialog = screen.getByText('Open a preset?').parentElement as HTMLElement;
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Open' }));
+    expect(onLoad).toHaveBeenCalledWith('low-tech-planted');
+  });
+
+  it('opens a pick at once from a tank that stands as it was opened', () => {
+    const onLoad = vi.fn();
+    renderSection(stubSim(planted, [], { untouched: true }), { onLoad });
+
+    fireEvent.click(within(group('Presets')).getAllByRole('button', { name: 'Open' })[0]);
     expect(onLoad).toHaveBeenCalledWith('bare');
   });
 
-  it('drives the tank and environment fields through the sim', () => {
+  it('runs the tank forward, and says who keeps it meanwhile', () => {
     const sim = stubSim(planted);
+    renderSection(sim);
+    fireEvent.click(within(group('Run')).getByRole('button', { name: '+30 d' }));
+    expect(sim.forward).toHaveBeenCalledWith(30);
+    expect(within(group('Run')).getByText(`kept as the ${presetOf('low-tech-planted').name} is`)).toBeTruthy();
+    cleanup();
+
+    renderSection(stubSim(bare), { current: 'bare' });
+    expect(within(group('Run')).getByText('nobody tends or feeds it')).toBeTruthy();
+  });
+
+  it('drives the tank and environment fields through the sim', () => {
+    const sim = stubSim(bare);
     renderSection(sim);
 
     fireEvent.change(screen.getByRole('combobox', { name: 'Tank size' }), {
@@ -110,15 +122,15 @@ describe('SetupSection', () => {
 
     const room = screen.getByRole('group', { name: 'Room temperature' });
     fireEvent.click(within(room).getByRole('button', { name: 'increase' }));
-    expect(sim.updateRoomTemperature).toHaveBeenCalledWith(planted.environment.roomTemperature + 1);
+    expect(sim.updateRoomTemperature).toHaveBeenCalledWith(bare.environment.roomTemperature + 1);
 
     const kh = screen.getByRole('group', { name: 'Tap water KH' });
     fireEvent.click(within(kh).getByRole('button', { name: 'decrease' }));
-    expect(sim.updateTapKh).toHaveBeenCalledWith(planted.environment.tapKh - 0.5);
+    expect(sim.updateTapKh).toHaveBeenCalledWith(bare.environment.tapKh - 0.5);
 
     const gh = screen.getByRole('group', { name: 'Tap water GH' });
     fireEvent.click(within(gh).getByRole('button', { name: 'increase' }));
-    expect(sim.updateTapGh).toHaveBeenCalledWith(planted.environment.tapGh + 0.5);
+    expect(sim.updateTapGh).toHaveBeenCalledWith(bare.environment.tapGh + 0.5);
   });
 
   it('offers the lids in the one wording the rest of the app uses', () => {
@@ -144,7 +156,7 @@ describe('SetupSection', () => {
   });
 
   it('offers the round sizes to resize to, and stands on the one the tank is', () => {
-    renderSection(stubSim(planted));
+    renderSection(stubSim(bare));
     const picker = (): HTMLSelectElement =>
       screen.getByRole('combobox', { name: 'Tank size' }) as HTMLSelectElement;
     const sizes = (): (string | null)[] =>
@@ -152,17 +164,17 @@ describe('SetupSection', () => {
 
     expect(sizes()).toContain('40 L');
     expect(sizes().every((size) => size?.endsWith(' L'))).toBe(true);
-    expect(picker().value).toBe(String(planted.tank.capacity));
+    expect(picker().value).toBe(String(bare.tank.capacity));
 
     fireEvent.click(screen.getByRole('button', { name: 'gal/°F' }));
 
     expect(sizes()).toContain('10 gal');
     expect(sizes()).toContain('10.6 gal');
-    expect(picker().value).toBe(String(planted.tank.capacity));
+    expect(picker().value).toBe(String(bare.tank.capacity));
   });
 
-  it('stops to confirm a resize on the same threshold a reset stops on', () => {
-    const sim = stubSim({ ...planted, tick: RESET_CONFIRM_TICKS + 1 });
+  it('stops to confirm a resize of a tank with anything to lose', () => {
+    const sim = stubSim(planted);
     renderSection(sim);
 
     fireEvent.change(screen.getByRole('combobox', { name: 'Tank size' }), {
@@ -171,7 +183,7 @@ describe('SetupSection', () => {
     expect(sim.changeTankCapacity).not.toHaveBeenCalled();
 
     const dialog = screen.getByText('Resize tank?').parentElement as HTMLElement;
-    expect(within(dialog).getByText(/Rebuilding at 20 L starts the tank over/)).toBeTruthy();
+    expect(within(dialog).getByText(/Rebuilding at 20 L sets up a new, empty tank/)).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(sim.changeTankCapacity).not.toHaveBeenCalled();
@@ -189,35 +201,6 @@ describe('SetupSection', () => {
 
     expect(within(tank).getByText(/%\/d evaporates/)).toBeTruthy();
     expect(within(group('Room')).getByText(/the water (drifts|is already there)/)).toBeTruthy();
-  });
-
-  it('resets without interrupting inside the confirmation threshold', () => {
-    const sim = stubSim({ ...planted, tick: RESET_CONFIRM_TICKS });
-    renderSection(sim);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Reset run' }));
-
-    expect(screen.queryByText('Reset run?')).toBeNull();
-    expect(sim.reset).toHaveBeenCalledTimes(1);
-  });
-
-  it('stops to confirm once the run is worth losing, and only resets on Reset', () => {
-    const sim = stubSim({ ...planted, tick: RESET_CONFIRM_TICKS + 1 });
-    renderSection(sim);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Reset run' }));
-    expect(sim.reset).not.toHaveBeenCalled();
-
-    const dialog = screen.getByText('Reset run?').parentElement as HTMLElement;
-    expect(within(dialog).getByText(/30 days/)).toBeTruthy();
-    expect(within(dialog).getByText(/Equipment, scape, plants and fish stay/)).toBeTruthy();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(sim.reset).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Reset run' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
-    expect(sim.reset).toHaveBeenCalledTimes(1);
   });
 
   it('counts the run in days and in ticks', () => {

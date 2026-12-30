@@ -1,7 +1,6 @@
 /**
  * Run aggregates for the History tallies. Counts are folded from log
- * entries as they're appended (deaths/births/alerts) plus water changed,
- * accumulated at action dispatch. Session-scoped; reset with the run.
+ * entries as they're appended, whoever did them. Session-scoped; reset with the run.
  */
 
 import type { LogEntry } from '../../simulation/index.js';
@@ -31,7 +30,7 @@ function entryCount(log: LogEntry): number {
  * warning-severity entry (a chemistry threshold crossing) counts as an alert.
  */
 export function accrueLogs(aggregates: RunAggregates, logs: LogEntry[]): RunAggregates {
-  let { deaths, births, alerts } = aggregates;
+  let { deaths, births, alerts, waterChangedL } = aggregates;
   for (const log of logs) {
     if (log.event === 'fish-died' || log.event === 'plant-died' || log.event === 'algae-died' || log.event === 'colony-died') {
       deaths += entryCount(log);
@@ -41,21 +40,18 @@ export function accrueLogs(aggregates: RunAggregates, logs: LogEntry[]): RunAggr
       log.event === 'plant-propagated'
     ) {
       births += entryCount(log);
+    } else if (log.event === 'water-changed') {
+      const removed = log.quantities?.[0];
+      if (removed?.kind === 'volume') waterChangedL += removed.liters;
     } else if (log.event === undefined && log.severity === 'warning') {
       alerts += 1;
     }
   }
-  return { ...aggregates, deaths, births, alerts };
+  return { ...aggregates, deaths, births, alerts, waterChangedL };
 }
 
 /** Advance the run length by the given number of ticks. */
 export function accrueTicks(aggregates: RunAggregates, ticks: number): RunAggregates {
   if (ticks <= 0) return aggregates;
   return { ...aggregates, ticks: aggregates.ticks + ticks };
-}
-
-/** Record water replaced by a dispatched water-change action, in liters. */
-export function accrueWaterChanged(aggregates: RunAggregates, liters: number): RunAggregates {
-  if (liters <= 0) return aggregates;
-  return { ...aggregates, waterChangedL: aggregates.waterChangedL + liters };
 }

@@ -1,6 +1,6 @@
 /**
  * Plant construction — the mirror of `livestock/create-fish.ts`, and the single
- * factory for every plant record: planted, seeded, or bought out of a parent's
+ * factory for every plant record: planted, or bought out of a parent's
  * offshoot buffer. Every record draws its own vigour; a planted one founds a
  * family, an offshoot joins its parent's.
  */
@@ -16,7 +16,7 @@ import { growthFormOf, type PlantSpecies } from './species.js';
 /** Size a plant goes in at when the caller doesn't say — a young specimen. */
 export const DEFAULT_PLANT_SIZE = 50;
 
-/** The least a plant is planted, seeded or trimmed to, % of one full unit. */
+/** The least a plant is planted or trimmed to, % of one full unit. */
 export const MIN_PLANTABLE_SIZE = 1;
 
 export function isPlantableSize(size: number): boolean {
@@ -48,16 +48,14 @@ export interface CreatePlantParams {
   species: PlantSpecies;
   /** % of one full unit, as `sizeOf` reads it. */
   size?: number;
-  /** Ticks it has already stood in the tank — a seeded, established plant. Defaults to 0. */
-  age?: number;
   /** The tank's draw stream — the vigour and the id come off it. */
   rng: RngState;
   plantsConfig: PlantsConfig;
 }
 
-/** A planted or seeded plant, fed and stocked as a shop sells it: the founder of its own family. */
+/** A planted plant, fed and stocked as a shop sells it: the founder of its own family. */
 export function createPlant(params: CreatePlantParams): Plant {
-  const { species, size = DEFAULT_PLANT_SIZE, age = 0, rng, plantsConfig } = params;
+  const { species, size = DEFAULT_PLANT_SIZE, rng, plantsConfig } = params;
   const vigour = drawVigour(rng);
   const id = drawId(rng, 'plant');
 
@@ -68,7 +66,7 @@ export function createPlant(params: CreatePlantParams): Plant {
     condition: 100,
     parentId: null,
     familyId: id,
-    age,
+    age: 0,
     vigour,
   };
 }

@@ -18,19 +18,15 @@ import { DEFAULT_HARDSCAPE, createHardscapeItem } from './equipment/hardscape.js
 import type { Light } from './equipment/light.js';
 import { DEFAULT_LIGHT, MAX_LIGHT_PAR } from './equipment/light.js';
 import { opticsDefaults, type OpticsConfig } from './config/optics.js';
-import { plantsDefaults, type PlantsConfig } from './config/plants.js';
 import type { AirPump } from './equipment/air-pump.js';
 import { DEFAULT_AIR_PUMP } from './equipment/air-pump.js';
 import type { AutoDoser } from './equipment/auto-doser.js';
 import { DEFAULT_AUTO_DOSER } from './equipment/auto-doser.js';
 import type { AutoFeeder } from './equipment/auto-feeder.js';
 import { DEFAULT_AUTO_FEEDER } from './equipment/auto-feeder.js';
-import { applySeed, type PresetSeed, type TankSeed } from './seed.js';
 import { writePassiveResources } from './equipment/index.js';
 import type { AlgaeKind } from './algae/traits.js';
 import { emptyBlooms, mapKinds } from './algae/blooms.js';
-import { isPlantableSize, MIN_PLANTABLE_SIZE } from './plants/create-plant.js';
-import { isStockableSize, unstockableSizeMessage } from './livestock/create-fish.js';
 import { getGhMass, getKhMass } from './resources/helpers.js';
 import type { PlantSpecies } from './plants/species.js';
 import type { FishSpecies, FishSex } from './livestock/species.js';
@@ -134,7 +130,7 @@ export interface Plant {
   budget: FloraState;
   /** Condition/health percentage (0-100, plant dies at 0) */
   condition: number;
-  /** The plant whose offshoot this is; null for anything planted or seeded. */
+  /** The plant whose offshoot this is; null for anything planted. */
   parentId: string | null;
   /** The founder's id, inherited by every offshoot, so a family outlives its founder. */
   familyId: string;
@@ -334,6 +330,13 @@ export function quietAlerts(): AlertState {
   };
 }
 
+/**
+ * The version of what a tank is saved as. Bump it whenever the shape of
+ * `SimulationState` or `TunableConfig`, or what a number stored in them means,
+ * changes: a state saved under another is refused, not migrated.
+ */
+export const STATE_VERSION = 30;
+
 export interface SimulationState {
   /** Current simulation tick (1 tick = 1 hour) */
   tick: number;
@@ -361,8 +364,6 @@ export interface SimulationState {
   logs: LogEntry[];
   /** Tracks active alert conditions for threshold-crossing detection */
   alertState: AlertState;
-  /** How the tank was seeded at hour zero; absent or empty when it was filled from the tap. */
-  seed?: TankSeed;
 }
 
 export interface SimulationConfig {
@@ -408,8 +409,6 @@ export interface SimulationConfig {
   autoFeeder?: Partial<AutoFeeder>;
   /** Optics the tank will run on, which its first day of light is read through (defaults to the shipped optics) */
   optics?: OpticsConfig;
-  /** Plants config the tank will run on, which its seeded plants are stocked on (defaults to the shipped config) */
-  plants?: PlantsConfig;
 }
 
 const DEFAULT_TEMPERATURE = 25;
@@ -481,23 +480,17 @@ function refuseNonFinite(value: unknown, path: string): void {
 }
 
 /**
- * Creates a new simulation state with the given configuration, optionally
- * started at the state a {@link PresetSeed} describes rather than empty.
- * `rngSeed` opens the tank's draw stream — name one and the tank runs the
- * same life every time, organisms, ids and all; leave it out and it takes a
- * time-derived one.
+ * Creates a new tank: fitted out, filled from the tap and empty. Whatever lives
+ * in it arrives by action. `rngSeed` opens the tank's draw stream — name one
+ * and the tank runs the same life every time, organisms, ids and all; leave it
+ * out and it takes a time-derived one.
  *
  * Throws on a number the tank could not survive: anything non-finite anywhere
- * in the config or seed, a capacity that isn't positive, a fixture rated
- * past {@link MAX_LIGHT_PAR}, or a seeded fish or plant at a size it could not be stocked or planted at.
+ * in the config, a capacity that isn't positive, or a fixture rated past
+ * {@link MAX_LIGHT_PAR}.
  */
-export function createSimulation(
-  config: SimulationConfig,
-  seed?: PresetSeed,
-  rngSeed?: number
-): SimulationState {
+export function createSimulation(config: SimulationConfig, rngSeed?: number): SimulationState {
   refuseNonFinite(config, 'config');
-  refuseNonFinite(seed, 'seed');
   if (config.tankCapacity <= 0) {
     throw new Error(`createSimulation: tankCapacity must be positive, got ${config.tankCapacity}`);
   }
@@ -505,16 +498,6 @@ export function createSimulation(
   if (par !== undefined && (par < 0 || par > MAX_LIGHT_PAR)) {
     throw new Error(`createSimulation: light.par must be within 0–${MAX_LIGHT_PAR}, got ${par}`);
   }
-  seed?.fish?.forEach(({ species, size }, i) => {
-    if (size !== undefined && !isStockableSize(species, size)) {
-      throw new Error(`createSimulation: seed.fish[${i}].size — ${unstockableSizeMessage(species)}, got ${size}`);
-    }
-  });
-  seed?.plants?.forEach(({ size }, i) => {
-    if (size !== undefined && !isPlantableSize(size)) {
-      throw new Error(`createSimulation: seed.plants[${i}].size must be within ${MIN_PLANTABLE_SIZE}–100, got ${size}`);
-    }
-  });
 
   const {
     tankCapacity,
@@ -538,7 +521,6 @@ export function createSimulation(
     autoDoser,
     autoFeeder,
     optics,
-    plants,
   } = config;
 
   const heaterConfig: Heater = {
@@ -688,6 +670,5 @@ export function createSimulation(
   };
 
   writePassiveResources(state, optics ?? opticsDefaults);
-  if (seed !== undefined) applySeed(state, seed, plants ?? plantsDefaults);
   return state;
 }

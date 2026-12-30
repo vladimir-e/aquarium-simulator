@@ -27,7 +27,7 @@ const SEALED: TunableConfig = {
 
 /** A dark, crowded, unfiltered tank with food rotting in it: fish, plants, blooms, rot and both guilds all breathing. */
 function crowded(oxygen: number, food = 5, fish = 20): SimulationState {
-  return produce(createSimulation({ tankCapacity: 40, light: { enabled: false }, substrate: { type: 'gravel' }, filter: { enabled: false } }, undefined, 1), (draft) => {
+  return produce(createSimulation({ tankCapacity: 40, light: { enabled: false }, substrate: { type: 'gravel' }, filter: { enabled: false } }, 1), (draft) => {
     draft.equipment.lid.type = 'sealed';
     draft.fish = Array.from({ length: fish }, (_, i) =>
       fishRecord({ id: `f${i}`, species: 'guppy', sex: i % 2 ? 'male' : 'female', gut: ofFood(0.01) })
@@ -132,7 +132,7 @@ describe('the oxygen an hour breathes', () => {
 
   it('lets a ready bout spawn the hour it is ready, in an airy tank, and moves no gas doing it', () => {
     const pair = (eggs: number): SimulationState =>
-      produce(createSimulation({ tankCapacity: 40 }, undefined, 1), (draft) => {
+      produce(createSimulation({ tankCapacity: 40 }, 1), (draft) => {
         const female = fishRecord({ id: 'she', sex: 'female' });
         draft.fish = [holdingEggs(female, eggs), holdingEggs(fishRecord({ id: 'he' }), 60)];
         draft.resources.oxygen = 8;
@@ -147,7 +147,7 @@ describe('the oxygen an hour breathes', () => {
   });
 
   it('is drawn by a clutch evenly over its incubation, none of it left for the hatch', () => {
-    let state = produce(createSimulation({ tankCapacity: 40 }, undefined, 1), (draft) => {
+    let state = produce(createSimulation({ tankCapacity: 40 }, 1), (draft) => {
       draft.clutches = [{ id: 'c', species: 'corydoras', eggs: 10_000, development: 0 }];
     });
     const drawnPerEgg: number[] = [];

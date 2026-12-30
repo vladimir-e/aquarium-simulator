@@ -2,7 +2,7 @@
  * What Setup states: whether the tank still matches the preset it came from,
  * what the environment fields imply, and what the destructive actions cost.
  * Drift is measured against the state the engine itself creates from the
- * preset, so the tank is never compared to a second description of it.
+ * preset's kit, so the tank is never compared to a second description of it.
  */
 
 import {
@@ -13,8 +13,8 @@ import {
   type SimulationState,
 } from '../../simulation/index.js';
 import type { TunableConfig } from '../../simulation/config/index.js';
-import { PRESETS, createPresetSimulation, type PresetId } from '../../simulation/presets.js';
-import { TICKS_PER_DAY, formatElapsed } from '../utils/clock.js';
+import { PRESETS, emptyTank, type Preset, type PresetId } from '../../presets/authoring.js';
+import { formatElapsed } from '../utils/clock.js';
 import { formatTemperatureDelta, formatVolume, type UnitSystem } from '../utils/units.js';
 
 /** Lids in the order the picker offers them. */
@@ -27,11 +27,6 @@ export const LID_LABEL: Record<LidType, string> = {
   full: 'full lid',
   sealed: 'sealed lid',
 };
-
-/** The tank each preset builds, built once — every figure below reads off these. */
-const PRESET_TANKS = PRESETS.map(
-  (preset) => [preset, createPresetSimulation(preset)] as const
-);
 
 /**
  * The tank, environment and equipment a preset configures, flattened to
@@ -64,7 +59,7 @@ function presetSettings(state: SimulationState): string {
 }
 
 const PRESET_SETTINGS = new Map<PresetId, string>(
-  PRESET_TANKS.map(([preset, built]) => [preset.id, presetSettings(built)])
+  PRESETS.map((preset) => [preset.id, presetSettings(emptyTank(preset))])
 );
 
 /**
@@ -108,26 +103,14 @@ export function environmentNotes(
 }
 
 /**
- * Below this a reset costs little enough that interrupting to ask costs more
- * than the reset does.
- */
-export const RESET_CONFIRM_TICKS = 30 * TICKS_PER_DAY;
-
-export function resetConsequence(state: SimulationState): string {
-  const days = Math.floor(state.tick / TICKS_PER_DAY);
-  const elapsed = days > 0 ? ` — ${days} day${days === 1 ? '' : 's'}` : '';
-  return `Reset clears the clock, water chemistry, alerts and this run's charts${elapsed}. Equipment, scape, plants and fish stay.`;
-}
-
-/**
  * A resize does not stretch the tank — it builds a new one and moves the
- * fittings across, so it costs everything a reset costs and the stock besides.
+ * fittings across, so it costs everything that lives in it.
  */
 export function resizeConsequence(capacity: number, units: UnitSystem): string {
-  return `Rebuilding at ${formatVolume(capacity, units, 0)} starts the tank over at hour zero — the clock, the water, the biofilter, the fish and plants, and this run's charts.`;
+  return `Rebuilding at ${formatVolume(capacity, units, 0)} sets up a new, empty tank with these fittings — the clock, the water, the biofilter, the fish and plants, and this run's charts all go.`;
 }
 
-/** What the tank holds that a preset load takes with it. */
+/** What the tank holds that another in its place takes with it. */
 function atStake(state: SimulationState): string[] {
   const stake: string[] = [];
   if (state.tick > 0) stake.push(formatElapsed(state.tick));
@@ -135,37 +118,24 @@ function atStake(state: SimulationState): string[] {
   if (state.plants.length > 0) {
     stake.push(`${state.plants.length} plant${state.plants.length === 1 ? '' : 's'}`);
   }
+  if (state.colonies.length > 0) {
+    stake.push(`${state.colonies.length} ${state.colonies.length === 1 ? 'colony' : 'colonies'}`);
+  }
   return stake;
 }
 
-/** The stock a preset puts in the tank, so a load can tell it from the player's. */
-const PRESET_STOCK = new Map<PresetId, { fish: number; plants: number }>(
-  PRESET_TANKS.map(([preset, built]) => [
-    preset.id,
-    { fish: built.fish.length, plants: built.plants.length },
-  ])
-);
-
-/**
- * Whether loading a preset would cost anything. A tank still at hour zero and
- * holding exactly what `presetId` stocked it with is already what a load
- * builds, so asking would cost more than the load does.
- */
-export function presetLoadDestroys(state: SimulationState, presetId: PresetId): boolean {
-  const shipped = PRESET_STOCK.get(presetId);
-  return (
-    state.tick > 0 ||
-    state.fish.length !== shipped?.fish ||
-    state.plants.length !== shipped?.plants
-  );
+/** Whether a rebuild has anything to take: a new tank with nothing in it is what a rebuild builds. */
+export function resizeDestroys(state: SimulationState): boolean {
+  return atStake(state).length > 0;
 }
 
-export function presetLoadMessage(name: string, state: SimulationState): string {
+export function presetLoadMessage({ name, age }: Preset, state: SimulationState): string {
+  const standing = age === 0 ? 'new' : `${age} days in`;
   const stake = atStake(state);
   const loss =
     stake.length === 0
       ? ''
       : ` This one — ${stake.join(' · ')} — goes, water chemistry and biofilter with it.`;
 
-  return `Starts “${name}” as a new tank at hour zero.${loss}`;
+  return `Opens “${name}” as it was grown, ${standing}.${loss}`;
 }

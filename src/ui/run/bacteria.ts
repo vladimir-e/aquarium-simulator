@@ -39,6 +39,7 @@ import {
   type Guild,
   type Habitat,
 } from '../../simulation/resources/index.js';
+import { alertLines } from '../../simulation/livestock/tolerance.js';
 import { sum } from '../../simulation/core/sum.js';
 import { getGhMass, getKhMass } from '../../simulation/resources/helpers.js';
 import { getPh } from '../../simulation/core/carbonate.js';
@@ -53,20 +54,9 @@ const SURFACE_BOUND_PCT = 90;
 /** How far ahead the cycle projection will look before giving up, in ticks. */
 const PROJECTION_HORIZON = 24 * 180;
 
-/** What a hobby test kit reads as zero, ppm. */
-const TRACE_PPM = 0.1;
-
 /**
- * The same trace as free NH₃, ppm: what `TRACE_PPM` of total ammonia holds at
- * pH 7.75 and 25 °C. AOB feed on the free form alone, so a colony at rest
- * leaves more total ammonia standing the more acid its water, on a free share
- * that hardly moves.
- */
-const TRACE_FREE_AMMONIA_PPM = 0.003;
-
-/**
- * The least throughput that still counts as a biofilter, ppm/h: one test-kit
- * trace cleared over a day. Below it the colonies are turning over less than
+ * The least throughput that still counts as a biofilter, ppm/h: the 0.1 ppm a
+ * hobby test kit reads as zero, cleared over a day. Below it the colonies are turning over less than
  * the keeper's kit could ever show, which is the state an unfed tank fades into
  * — bed spent, both toxins at zero, and nothing left that a feeding would not
  * spike. An unfed tank falls under it as its bed's mulm rots down; a fed one
@@ -76,21 +66,7 @@ const TRACE_FREE_AMMONIA_PPM = 0.003;
  * with volume, which the bed's rot does. A fixed ration does not: the pinch of
  * food that holds a nano over this floor leaves a stock tank under it.
  */
-const MIN_CLEARANCE_PPM_PER_HOUR = TRACE_PPM / 24;
-
-/**
- * Whether a colony is big enough to matter at all rather than being a rounding
- * error, and can take what arrives at it each hour while holding its substrate
- * at `trace`.
- *
- * The second is an hour of the engine's own chain on water at trace, not the
- * colony's ceiling: uptake and the delivery to it both fall with the
- * concentration, so a colony whose ceiling covers its load can still only keep
- * up by letting the toxin climb until the curve pays for it.
- */
-function clearsAtTrace(throughput: number, clearedAtTrace: number, arriving: number): boolean {
-  return throughput >= MIN_CLEARANCE_PPM_PER_HOUR && clearedAtTrace >= arriving;
-}
+const MIN_CLEARANCE_PPM_PER_HOUR = 0.1 / 24;
 
 /**
  * The word every surface uses for the state of a biofilter — list row, section
@@ -152,34 +128,29 @@ export interface BacteriaReadout {
    * at a couple of percent and the rest is the room it has left.
    */
   colonisation: number;
+  /** Both toxins under the level the alerts fire at, where the tank's most sensitive animal starts to be harmed. */
+  underEdge: boolean;
   /**
-   * Both toxins at trace or under: nitrite by a keeper's kit, ammonia by the
-   * free NH₃ in it, which is what harms fish and what AOB feed on. Acid water
-   * can hold total ammonia a kit still shows. Half the cycle test, carried
-   * separately because the surfaces that explain the word have to know which
-   * half failed: uncycled while this holds is the colonies clearing less than
-   * the tank asks of them.
+   * Whether each colony clears what arrives at it with its toxin standing at
+   * that level. Uptake and delivery both rise with the concentration, so one
+   * that does settles below it, and one that does not climbs past it.
    */
-  atTrace: boolean;
+  holds: Record<Guild, boolean>;
+  /** Whether each colony could turn over enough to count as a biofilter at all. */
+  turnsOver: Record<Guild, boolean>;
   /**
-   * The keeper's own test, with ammonia judged on free NH₃: both toxins at
-   * trace, and colonies big enough to keep them there. A single tick cannot
-   * see the one thing a run can — that a nitrite peak was passed rather than
-   * never reached.
+   * Both toxins under the edge, on colonies that hold them there and turn over
+   * enough to count as a biofilter.
    *
-   * Nitrite standing at trace is what keeps this off a tank at its nitrite
-   * peak, where "produced no longer exceeds consumed" first goes true and a
-   * keeper stocking on it would lose the fish. The throughput each stage has to
-   * show is what keeps it off the other end: a tank left unfed until its bed is
-   * spent holds both readings at zero on colonies that have faded to nothing,
-   * and a single feeding would spike it.
+   * The toxins keep this off a tank at its nitrite peak, where a colony at last
+   * clears as much as it is brought and a keeper stocking on it would lose the
+   * fish. The turnover keeps it off a tank left unfed until its bed is spent,
+   * which reads zero on colonies that have faded to nothing.
    *
-   * Nothing has to be arriving, though. A mature colony with an empty tank in
-   * front of it reads cycled, because it will take the next feeding — so this
-   * is not a claim that nitrate is climbing, and no surface may say it is.
-   *
-   * Deliberately not a share of the surface ceiling: surface is a cap for the
-   * overstocked, and an ordinary stocked tank settles at a few percent of it.
+   * Nothing has to be arriving: a mature colony with an empty tank in front of
+   * it reads cycled, because it will take the next feeding, so no surface may
+   * say from this that nitrate is climbing. Nor is it a share of the surface
+   * ceiling: an ordinary stocked tank settles at a few percent of that.
    */
   cycled: boolean;
   rates: ConversionRates;
@@ -213,14 +184,14 @@ function readColony(
   };
 }
 
-/** One bacteria unit, in cells — the gauge `bacteriaPerCm2` and the seed are quoted in. */
+/** One bacteria unit, in cells — the gauge `bacteriaPerCm2` and the seeding rate are quoted in. */
 const CELLS_PER_UNIT = 1e6;
 
 const SI_PREFIXES = ['', 'k', 'M', 'G', 'T'];
 
 /**
- * A population in cells. Colonies span six orders of magnitude between a fresh
- * seed and a canister at its ceiling, so the digits go to an SI prefix rather
+ * A population in cells. Colonies span six orders of magnitude between a new
+ * colony and a canister at its ceiling, so the digits go to an SI prefix rather
  * than to a comma-grouped wall of them.
  */
 export function colonyCount(units: number): string {
@@ -272,13 +243,19 @@ export function bacteriaReadout(
     nitriteToNitrate: getPpm(nitriteConsumed, water),
     netNitrite: getPpm(nitriteProduced - nitriteConsumed, water),
   };
-  const atTrace = freeAmmoniaPpm(r) < TRACE_FREE_AMMONIA_PPM && getPpm(r.nitrite, water) < TRACE_PPM;
+  const edge = alertLines(state);
+  const underEdge = freeAmmoniaPpm(r) < edge.ammonia && getPpm(r.nitrite, water) < edge.nitrite;
   const ammoniaLoad = Math.max(0, ammoniaProduced + food + gills - flora);
   const nitriteLoad = ammoniaLoad * NH3_TO_NO2_MASS_RATIO;
-  const ammoniaTrace = (TRACE_FREE_AMMONIA_PPM / unionizedAmmoniaFraction(ahead.ph, r.temperature)) * water;
-  const ammoniaCleared = chainOn({ ...met, ammonia: ammoniaTrace + ammoniaLoad }).ammoniaConsumed;
+  const ammoniaEdge = (edge.ammonia / unionizedAmmoniaFraction(ahead.ph, r.temperature)) * water;
+  const ammoniaCleared = chainOn({ ...met, ammonia: ammoniaEdge + ammoniaLoad }).ammoniaConsumed;
   const nitriteToCome = Math.max(0, nitriteLoad - nitriteProduced);
-  const nitriteCleared = chainOn({ ...met, nitrite: TRACE_PPM * water + nitriteToCome }).nitriteConsumed;
+  const nitriteCleared = chainOn({ ...met, nitrite: edge.nitrite * water + nitriteToCome }).nitriteConsumed;
+  const holds = { aob: ammoniaCleared >= ammoniaLoad, nob: nitriteCleared >= nitriteLoad };
+  const turnsOver = {
+    aob: throughput('aob') >= MIN_CLEARANCE_PPM_PER_HOUR,
+    nob: throughput('nob') >= MIN_CLEARANCE_PPM_PER_HOUR,
+  };
   const aob = readColony(r, 'aob', quarters, { oxygen, freeAmmonia }, r.temperature, nc);
   const nob = readColony(r, 'nob', quarters, { oxygen, freeAmmonia }, r.temperature, nc);
   return {
@@ -286,11 +263,10 @@ export function bacteriaReadout(
     nob,
     surface: colonisableSurface(state),
     colonisation: (aob.pct + nob.pct) / 2,
-    atTrace,
-    cycled:
-      atTrace &&
-      clearsAtTrace(throughput('aob'), ammoniaCleared, ammoniaLoad) &&
-      clearsAtTrace(throughput('nob'), nitriteCleared, nitriteLoad),
+    underEdge,
+    holds,
+    turnsOver,
+    cycled: underEdge && holds.aob && holds.nob && turnsOver.aob && turnsOver.nob,
     rates,
   };
 }
@@ -429,12 +405,21 @@ function peakClause(projection: CycleProjection | null): string {
   return projection.feeders.length > 0 ? `${peak}; the ${projection.feeders.join(' and ')} here will shift it.` : `${peak}.`;
 }
 
+/** The flora that take most of the ammonia, and so keep an AOB colony from ever amounting to a biofilter; null where none do. */
+export function floraStarving({ rates, underEdge, turnsOver }: BacteriaReadout): 'plants' | 'algae' | null {
+  const { plantAmmoniaUptake: plants, algaeAmmoniaUptake: algae } = rates;
+  const untaken = rates.ammoniaOxidised + Math.max(0, rates.netAmmonia);
+  if (!underEdge || turnsOver.aob || plants + algae <= untaken) return null;
+  return plants >= algae ? 'plants' : 'algae';
+}
+
 /** What the two colonies mean together — the sentence the numbers add up to. */
 export function bacteriaSummary(
   readout: BacteriaReadout,
   projection: CycleProjection | null
 ): string {
-  const { aob, nob, rates, atTrace, cycled } = readout;
+  const { aob, nob, rates, underEdge, holds, cycled } = readout;
+  const occupied = `${Math.round(readout.colonisation)}\u00a0% of the biofilm this tank offers`;
 
   // Ahead of the growing-colony lines, which promise a colony that catches up:
   // one already on its surface has nowhere left to do it, and under a load big
@@ -448,21 +433,28 @@ export function bacteriaSummary(
     return 'Both colonies are as large as this tank’s surfaces will hold — until the tank offers more biofilm, more load has nowhere to go.';
   }
 
-  if (!cycled && rates.netAmmonia > 0) {
+  if (cycled) {
+    return `Cycled. Each colony holds its toxin below the level that harms, on ${occupied}.`;
+  }
+
+  const flora = floraStarving(readout);
+  if (flora !== null) return `The ${flora} take the ammonia before a colony can grow on it.`;
+
+  if (!holds.aob && rates.netAmmonia > 0) {
     return `Uncycled. Ammonia arrives faster than the young AOB colony can oxidise it, and climbs until the colony grows into it.${peakClause(projection)}`;
   }
 
-  if (nob.count < aob.count && rates.netNitrite > 0) {
+  if (!holds.nob && nob.count < aob.count && rates.netNitrite > 0) {
     const behind = Math.round((1 - nob.count / aob.count) * 100);
     return `NOB trail AOB by ${behind}\u00a0% — nitrite accumulates until the colony catches up.${peakClause(projection)}`;
   }
 
-  if (atTrace && !cycled) {
-    return `Both toxins are at trace, on colonies too small to hold a feeding — ${Math.round(readout.colonisation)}\u00a0% of the biofilm this tank offers.`;
+  if (underEdge) {
+    return `Neither toxin is at a level that harms, on colonies too small to hold a feeding — ${occupied}.`;
   }
 
   if (rates.netNitrite <= 0) {
-    return `The biofilter is clearing nitrite at least as fast as it appears, on ${Math.round(readout.colonisation)}\u00a0% of the biofilm this tank offers.`;
+    return `The biofilter is clearing nitrite at least as fast as it appears, on ${occupied}.`;
   }
 
   return `Nitrite rising at ${rates.netNitrite.toFixed(4)} ppm/h.${peakClause(projection)}`;

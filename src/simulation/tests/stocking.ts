@@ -1,0 +1,23 @@
+import { produce } from 'immer';
+import { applyAction, type Action } from '../actions/index.js';
+import { DEFAULT_CONFIG } from '../config/index.js';
+import { COLONY_KEYS, GUILDS, HABITATS } from '../resources/index.js';
+import type { SimulationState } from '../state.js';
+import { colonyQuarters } from '../systems/nitrogen-cycle.js';
+
+export const times = (count: number, action: Action): Action[] => Array.from({ length: count }, () => action);
+
+/** The tank with these done to it, one after another. */
+export function stock(tank: SimulationState, ...actions: Action[]): SimulationState {
+  return actions.reduce((state, action) => applyAction(state, action, DEFAULT_CONFIG).state, tank);
+}
+
+/** The tank with both guilds of nitrifiers at a share of what each habitat has room for. */
+export function colonised(tank: SimulationState, share = 0.1): SimulationState {
+  const quarters = colonyQuarters(tank);
+  return produce(tank, ({ resources }) => {
+    for (const habitat of HABITATS) {
+      for (const guild of GUILDS) resources[COLONY_KEYS[habitat][guild]] = share * quarters[habitat].ceiling;
+    }
+  });
+}

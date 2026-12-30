@@ -3,16 +3,18 @@ title: "Public API"
 description: "What the npm package exposes: creating a tank, advancing it, acting on it, reading it, and the types that come with all of it."
 ---
 
-`aquarium-simulator` publishes one module. Everything below is imported from the
-package root — there are no subpath entry points, and nothing reaches past the
-barrel.
+`aquarium-simulator` publishes three modules. The package root is the engine,
+`aquarium-simulator/keeper` is [the keeper](/concepts/the-keeper/), which carries
+a tank forward on the root's own exports, and `aquarium-simulator/presets` is
+[the presets](/reference/presets/), built on both. Nothing reaches past a barrel.
 
 | Property | Value |
 |---|---|
 | Package | `aquarium-simulator`, MIT |
 | Format | ESM only, types included |
-| Published | `dist/` — the engine. The web UI is not part of the package |
+| Published | `dist/` — the engine, the keeper and the presets. The web UI is not part of the package |
 | Runtime dependency | `immer`, and nothing else |
+| Node | `^18.20` or `≥ 20.10`, for the JSON the presets import |
 | Mutation | None. Every entry point returns a new state |
 
 ## The shape of a session
@@ -33,13 +35,29 @@ for (let hour = 0; hour < 24; hour++) {
 }
 ```
 
+## Carrying a tank forward
+
+| Capability | Exports of `aquarium-simulator/keeper` | What it gives you |
+|---|---|---|
+| Describe a keeper | `Keeper`, `Schedule`, `ScheduleEntry`, `Chore`, `Device`, `SwitchOff` | A schedule of recurring and one-off chores as plain data, and the hour they are done at |
+| Run it | `runForward`, `RunOptions`, `RunLength`, `Run`, `Refusal`, `History` | The tank some days on, a history of the way there, and every chore refused |
+| Do one chore | `doChore`, `ChoreResult` | A chore done now, answered as `applyAction` answers, with whether the tank refused it |
+| Read its clock | `KEEPER_HOUR`, `SAMPLE_HOUR`, `dayOf` | The hours chores fall at for a keeper who names none and samples always do, and the day a tick falls on, from 1 |
+
+## Opening a grown tank
+
+| Capability | Exports of `aquarium-simulator/presets` | What it gives you |
+|---|---|---|
+| Open a preset | `openPreset`, `OpenedPreset`, `PRESETS`, `Preset`, `PresetId` | A grown tank and its keeper, and the recipes to list them by |
+| Grow a recipe | `growPreset`, `emptyTank`, `Recipe`, `Grown` | The tank a recipe of your own grows into, and the chores of its life refused |
+
 ## Capabilities
+
+Everything from here on is on the package root.
 
 | Capability | Key exports | What it gives you |
 |---|---|---|
-| Create a tank | `createSimulation`, `SimulationConfig`, `settlePassiveResources`, `DEFAULT_HEATER`, `DEFAULT_LID`, `DEFAULT_ATO`, `DEFAULT_LIGHT` | A tank from a capacity and whatever devices you name. Everything else falls back to a default, and a non-finite or impossible input throws rather than settling. Its `optics` and `plants` should be the ones you tick with: the first day's light is read through them and seeded plants stocked on them, the shipped ones by default. `settlePassiveResources` settles the passive readings after writing equipment or optics |
-| Start from a preset | `PRESETS`, `DEFAULT_PRESET_ID`, `getPresetById`, `createPresetSimulation`, `presetName`, `PresetId`, `PresetDefinition` | The five shipped tanks; `createPresetSimulation(preset, tunables, rngSeed)` builds one on the tunables you will tick with |
-| Seed a starting state | `PresetSeed`, `TankSeed`, `SeedBacteria`, `SeedColony`, `SeedResources`, `SeedFishGroup`, `SeedColonyGroup`, `SeedPlantGroup`, `cycledBedNutrients`, `cycledColony`, `cycledHardness`, `cycledReserve`, `cycledWaterNutrients` | Open a tank part-way through its life — a colony, a bed, a roster. The `cycled*` helpers answer what a month-old tank of a given build carries |
+| Create a tank | `createSimulation`, `SimulationConfig`, `STATE_VERSION`, `settlePassiveResources`, `DEFAULT_HEATER`, `DEFAULT_LID`, `DEFAULT_ATO`, `DEFAULT_LIGHT` | A new, empty tank from a capacity and whatever devices you name; `createSimulation(config, rngSeed)` names its draw stream. Everything else falls back to a default, and a non-finite or impossible input throws rather than settling. Its `optics` should be the ones you tick with: the first day's light is read through them, the shipped ones by default. `STATE_VERSION` moves whenever a saved state would no longer read true. `settlePassiveResources` settles the passive readings after writing equipment or optics |
 | Advance time | `tick`, `getHourOfDay`, `getDayNumber` | One tick is one hour. `tick` is pure: same state and config in, same state out |
 | Act on the tank | `applyAction`, `Action` and the per-verb action types, `ActionResult` | The seventeen husbandry verbs — feed, water change, top-off, dose, ammonia dose, root tab, filter clean, media swap, trim, scrub, add and remove plants, fish and colonies, sell fry — dispatched through one call; alone, `scrubAlgae(state, plantsConfig)` and `addPlant(state, action, plantsConfig)` take the plants config |
 | Ask before acting | `canDose`, `canRootTab`, `canAddPlant`, `canAddFish`, `canTrimPlants`, `onTheGlass`, `checkPlantFootprint`, `checkFishCapacity`, `livestockMass`, `stockedMass`, `getDosePreview`, `getPlantsToTrimCount`, `getMaxFishMass` | Whether the tank can be dosed, tabbed, stocked or trimmed — and what a scrub would take off the glass — asked before the verb runs, so a control greys rather than fails. `canAddPlant(state, species)` asks whether its footprint fits the floor left, `canTrimPlants(state, { targetSize, plantId?, familyId? })` whether the trim names a plantable target and a plant over it; `checkPlantFootprint` answers with the floor free, the floor needed and `addPlant`'s refusal. `getDosePreview` meters by the `FertilizerFormula` handed it — pass the config's, the one `dose` mixes to. The other refusals — a water change out of range, a top-off on a full tank, a non-positive feed, an id that names nothing, selling with no fry — carry no preflight; the action's message reports them |
@@ -89,4 +107,4 @@ model can be written against them rather than beside them.
 | CommonJS | The `exports` map offers `import` only |
 | Persistence | The engine has no storage opinion. State is plain serializable data — the host decides where it goes |
 | A mass-to-ppm helper | `getMassFromPpm` turns a test-kit reading into stored mass. The inverse is not on the barrel, so a host displaying a concentration divides by `resources.water` itself |
-| A clock | Nothing schedules a tick. Autoplay, stepping and speed belong to the host |
+| A clock | Nothing schedules a tick. `runForward` takes as many as it is asked for; autoplay, stepping and speed belong to the host |

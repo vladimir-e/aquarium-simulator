@@ -8,6 +8,7 @@ import {
   Plug,
   Settings,
   SkipForward,
+  FastForward,
   SlidersHorizontal,
   MoreHorizontal,
 } from 'lucide-react';
@@ -19,6 +20,7 @@ import { DRAWER_TOGGLE } from '../ui/Drawer';
 import { INSET_FOCUS } from '../ui/focus';
 import { Segmented } from '../ui/Segmented';
 import { useThemeCycle } from '../ui/ThemeToggle';
+import { ForwardButtons } from './ForwardButtons';
 import { SPEED_OPTIONS } from './TopBar';
 
 const ICON: Record<SectionId, typeof Fish> = {
@@ -131,7 +133,7 @@ export function TabBar({
 }
 
 /**
- * What did not fit the phone's bars: the run's speed and its step, the two
+ * What did not fit the phone's bars: the run's speed, its step and its run forward, the two
  * sections behind More, and the tunables and the theme.
  */
 export function MoreSections({
@@ -140,6 +142,7 @@ export function MoreSections({
   speed,
   onSpeedChange,
   onStep,
+  onForward,
   tunablesModified,
   onTunables,
 }: NavProps & {
@@ -148,6 +151,8 @@ export function MoreSections({
   onSpeedChange: (speed: SpeedPreset) => void;
   /** Steps a day and closes the sheet, so the day it stepped is what shows. */
   onStep: () => void;
+  /** Runs the tank forward under its keeper, the sheet out of the way likewise. */
+  onForward: (days: number) => void;
   tunablesModified: number;
   onTunables: () => void;
 }): React.JSX.Element {
@@ -169,6 +174,11 @@ export function MoreSections({
         Step a day
         <span className="ml-auto text-[13px] text-ink-3">+1 d</span>
       </button>
+      <div className={`${MORE_ITEM} text-ink`}>
+        <FastForward className="h-5 w-5 text-ink-2" />
+        Run forward
+        <ForwardButtons onForward={onForward} className="ml-auto" />
+      </div>
       <div aria-hidden className="mx-3 my-1 border-t border-hairline" />
 
       {SECTIONS.filter((s) => MORE_IDS.includes(s.id)).map((section) => {

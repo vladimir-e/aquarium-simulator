@@ -1,6 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { bloomAt } from '../../simulation/tests/blooms.js';
-import { sizeOf } from '../../simulation/plants/canopy.js';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,12 +10,14 @@ import {
   createSimulation,
   scheduledLightHistory,
   settlePassiveResources,
+  STATE_VERSION,
   tick,
 } from '../../simulation/index.js';
-import { DEFAULT_CONFIG, type TunableConfig } from '../../simulation/config/index.js';
-import { getPresetById } from '../../simulation/presets.js';
+import { DEFAULT_CONFIG } from '../../simulation/config/index.js';
+import { stock } from '../../simulation/tests/stocking.js';
+import { openPreset } from '../../presets/index.js';
 import { createHash } from 'node:crypto';
-import { createSession, loadSession, saveSession, hasSession, SESSION_VERSION } from '../session.js';
+import { createSession, loadSession, saveSession, hasSession } from '../session.js';
 import { appendSnapshot, HISTORY_CAP, snapshot } from '../history.js';
 import { configureSession } from '../sim.js';
 import { renderObserve } from '../format.js';
@@ -35,9 +36,7 @@ afterEach(() => {
 
 describe('session roundtrip', () => {
   it('creates, saves, and reloads a session', () => {
-    const preset = getPresetById('bare');
-    expect(preset).toBeDefined();
-    const state = createSimulation(preset!.config);
+    const { state } = openPreset('bare');
     const session = createSession(state, DEFAULT_CONFIG, 'roundtrip');
     saveSession(session, { path });
 
@@ -49,38 +48,34 @@ describe('session roundtrip', () => {
     expect(loaded.config.nitrogenCycle).toEqual(DEFAULT_CONFIG.nitrogenCycle);
   });
 
-  it('reloads a seeded tank whole — colony, roster and scape', () => {
-    const community = getPresetById('community')!;
-    const state = createSimulation(community.config, {
-      ...community.seed,
-      fish: [{ species: 'neon_tetra', count: 3, sex: 'female', size: 50 }],
-      plants: [{ species: 'java_fern', count: 2, size: 80 }],
-    });
-    saveSession(createSession(state, DEFAULT_CONFIG, 'seeded'), { path });
+  it('reloads an established tank whole', () => {
+    const { state } = openPreset('community');
+    saveSession(createSession(state, DEFAULT_CONFIG, 'established'), { path });
 
-    const loaded = loadSession({ path }).state;
-    expect(state.resources.surfaceAob).toBeGreaterThan(0);
-    expect(loaded.resources.surfaceAob).toBe(state.resources.surfaceAob);
-    expect(loaded.resources.surfaceNob).toBe(state.resources.surfaceNob);
-    expect(loaded.fish).toEqual(state.fish);
-    expect(loaded.fish.map((f) => f.sex)).toEqual(['female', 'female', 'female']);
-    expect(loaded.plants.map((p) => sizeOf(p))).toEqual([80, 80].map((size) => expect.closeTo(size, 9)));
+    expect(loadSession({ path }).state).toEqual(state);
   });
 
-  it('refuses a session saved at an older version', () => {
+  it('refuses a session saved at any other version', () => {
     const session = createSession(createSimulation({ tankCapacity: 40 }), DEFAULT_CONFIG);
-    saveSession({ ...session, version: SESSION_VERSION - 1 }, { path });
-
-    expect(() => loadSession({ path })).toThrow(/Unsupported session version/);
+    for (const version of [STATE_VERSION - 1, STATE_VERSION + 1]) {
+      saveSession({ ...session, version }, { path });
+      expect(() => loadSession({ path })).toThrow(/Unsupported session version/);
+    }
   });
 
   it('moves its version whenever the shape it saves moves', () => {
-    const state = createSimulation(
-      { tankCapacity: 40, substrate: { type: 'aqua_soil' }, hardscape: { items: [{ id: 'rock', type: 'calcite_rock' }] } },
-      { fish: [{ species: 'guppy', count: 1 }], colonies: [{ species: 'nerite', count: 1 }], plants: [{ species: 'java_fern', count: 1 }] },
-      1
+    const state = produce(
+      stock(
+        createSimulation(
+          { tankCapacity: 40, substrate: { type: 'aqua_soil' }, hardscape: { items: [{ id: 'rock', type: 'calcite_rock' }] } },
+          1
+        ),
+        { type: 'addFish', species: 'guppy' },
+        { type: 'addColony', species: 'nerite', count: 1 },
+        { type: 'addPlant', species: 'java_fern' }
+      ),
+      (draft) => void draft.clutches.push({ id: 'clutch', species: 'guppy', eggs: 1, development: 0 })
     );
-    state.clutches.push({ id: 'clutch', species: 'guppy', eggs: 1, development: 0 });
     const saved = { ...createSession(state), history: [snapshot(state, DEFAULT_CONFIG)] };
     const paths = (value: unknown, at: string): string[] => {
       if (Array.isArray(value)) return value.flatMap((entry) => paths(entry, `${at}[]`));
@@ -89,74 +84,18 @@ describe('session roundtrip', () => {
     };
     const shape = createHash('sha256').update([...new Set(paths(saved, ''))].sort().join('\n')).digest('hex').slice(0, 12);
 
-    // A new shape here takes a bump of SESSION_VERSION with it, and then both are recorded.
-    expect({ version: SESSION_VERSION, shape }).toEqual({ version: 29, shape: '9f810c4e8c39' });
+    // A new shape here takes a bump of STATE_VERSION with it, and then both are recorded.
+    expect({ version: STATE_VERSION, shape }).toEqual({ version: 30, shape: '9f810c4e8c39' });
   });
 
   it('refuses to load a missing session', () => {
     expect(() => loadSession({ path })).toThrow(/No session found/);
   });
-
-  it('rejects mismatched version', () => {
-    const preset = getPresetById('bare')!;
-    const state = createSimulation(preset.config);
-    const session = createSession(state, DEFAULT_CONFIG);
-    saveSession({ ...session, version: 99 }, { path });
-    expect(() => loadSession({ path })).toThrow(/Unsupported session version/);
-  });
-
-  it('rejects a stale v1 session (pre-breeding shape) instead of crashing', () => {
-    // A session written from `main` is version 1 but lacks `Fish.stage` /
-    // `state.clutches` and the saturating surplus bank. The version gate
-    // must reject it cleanly rather than let it load and crash downstream.
-    const preset = getPresetById('bare')!;
-    const state = createSimulation(preset.config);
-    const session = createSession(state, DEFAULT_CONFIG);
-    saveSession({ ...session, version: 1 }, { path });
-    expect(() => loadSession({ path })).toThrow(/Unsupported session version/);
-  });
-
-  it('rejects a stale v2 session, whose flow severity is denominated in L/h', () => {
-    // v2 parses cleanly under v3 — the shape did not move, the unit did.
-    // A v2 config states `flowStressSeverity` in %/h per L/h, so a session
-    // that loaded would charge a thirtieth of every flow stressor. The
-    // version gate is the only thing that can notice.
-    const staleSeverity = 0.01;
-    expect(DEFAULT_CONFIG.livestock.flowStressSeverity).not.toBe(staleSeverity);
-
-    const preset = getPresetById('bare')!;
-    const state = createSimulation(preset.config);
-    const session = createSession(state, {
-      ...DEFAULT_CONFIG,
-      livestock: { ...DEFAULT_CONFIG.livestock, flowStressSeverity: staleSeverity },
-    });
-    saveSession({ ...session, version: 2 }, { path });
-
-    expect(() => loadSession({ path })).toThrow(/Unsupported session version/);
-  });
-
-  it('rejects a stale v4 session, written before light became PAR', () => {
-    // A v4 session parses, and carries no `config.optics`: its first tick dies
-    // reading the water's extinction.
-    const preParConfig: Record<string, unknown> = { ...DEFAULT_CONFIG };
-    delete preParConfig.optics;
-    const config = preParConfig as unknown as TunableConfig;
-
-    const lit = createSimulation({
-      tankCapacity: 40,
-      light: { enabled: true, par: 50, schedule: { startHour: 0, duration: 24 } },
-    });
-    expect(() => tick(lit, config)).toThrow(/algaeAbsorption/);
-
-    saveSession({ ...createSession(lit, config), version: 4 }, { path });
-    expect(() => loadSession({ path })).toThrow(/Unsupported session version/);
-  });
 });
 
 describe('history cap', () => {
   it('drops the oldest entries beyond the cap', () => {
-    const preset = getPresetById('bare')!;
-    const state = createSimulation(preset.config);
+    const { state } = openPreset('bare');
     let history: ReturnType<typeof snapshot>[] = [];
     for (let t = 0; t < HISTORY_CAP + 50; t++) {
       history = appendSnapshot(history, { ...snapshot(state, DEFAULT_CONFIG), tick: t });

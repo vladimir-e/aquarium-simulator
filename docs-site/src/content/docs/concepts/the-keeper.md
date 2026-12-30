@@ -1,0 +1,75 @@
+---
+title: The keeper
+description: A schedule of maintenance as plain data, and the runner that carries a tank forward under it and hands back what happened.
+---
+
+## A tank does not keep itself
+
+The engine knows an hour and an action. Whoever feeds the fish on Tuesday, changes
+the water on Sunday and forgets the filter in March stands outside it, and that is
+the keeper: a schedule of chores, written as plain data, that serializes with the
+tank it belongs to. The keeper is built on the engine's public surface alone.
+
+## A schedule
+
+Each entry is a chore and when it is done — once, on one day, or every so many
+whole days, counted from the day `from` and stopping at `until` where it names
+them. A tank's first day is day 1, so a chore done every seven days is done on
+days 1, 8, 15, and one from day 211 on 211, 218, 225. Chores are
+done at the keeper's `hour`, 19:00 for one who names none, in the order they are
+listed, before that hour is simulated.
+
+| Chore | What it does |
+|---|---|
+| Any engine [action](/subsystems/actions/) | What the action does |
+| A feed by share of stock | Weighs the fish and feeds that share of their mass, so the ration follows the stock as it grows, breeds and dies |
+| A water change with a hardness | Changes the water with water of that carbonate hardness, 0 dKH or more, and leaves the tap as it was |
+| A thinning | Pulls the youngest plants until the planting fits its floor. A trim cuts and pulls nothing |
+| A rescape | Lifts every piece of hardscape and sets it back fresh, and uproots every other plant |
+| A switch-off | Turns a device off and back on when its hours, whole and 1 or more, are up — a filter outage, a blackout — or for good, as a heater that fails |
+
+A device stays off while any of its switch-offs lasts, so overlapping outages end
+with the last of them and nothing brings back one that failed. Switching off a
+device the tank does not run is refused, and does not bring it on. A run knows
+such a device by finding it off at the start with no outage in the schedule to
+account for it, so one must not begin inside the hours of an outage the tank
+never had.
+
+## Running forward
+
+`runForward` takes a tank, a keeper, a config and a length — some days, or until a
+tick — and returns three things.
+
+| Returned | What it is |
+|---|---|
+| `state` | The tank at the end |
+| `history` | The tank as it stood once a day at 14:00, lights on, and at any other tick asked for. The tank it starts from is not among them |
+| `refusals` | Each chore the tank would not take, when, and the reason. A chore with nothing to do — a scrub of clean glass, a feed with no fish, a sale with no fry — is not a refusal; one that asks for what cannot be done always is. An hour no day has, or a period under a day, throws instead: no tank could run it |
+
+```ts
+import { createSimulation, DEFAULT_CONFIG } from 'aquarium-simulator';
+import { runForward, type Keeper } from 'aquarium-simulator/keeper';
+
+const keeper: Keeper = {
+  schedule: [
+    { every: 1, action: { type: 'feed', shareOfStock: 0.01 } },
+    { every: 7, action: { type: 'waterChange', amount: 0.25 } },
+    { on: 30, action: { type: 'switchOff', device: 'filter', hours: 12 } },
+  ],
+};
+
+const { state, history, refusals } = runForward(createSimulation({ tankCapacity: 60 }), {
+  keeper,
+  config: DEFAULT_CONFIG,
+  days: 90,
+});
+```
+
+A run adds nothing of its own: it is the engine ticked by hand with the same
+actions. Chores are timed off the tank's own clock, so the same tank and keeper
+live the same life every time, and two runs end to end live what one straight
+through does. An empty schedule is a tank left alone.
+
+## Source
+
+`src/keeper/`.

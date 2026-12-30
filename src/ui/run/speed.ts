@@ -25,3 +25,6 @@ export const SPEED_LABELS: Record<SpeedPreset, string> = {
 
 /** Ticks the Step button advances, independent of the autoplay speed. */
 export const STEP_TICKS = 24;
+
+/** How far the run-forward control carries a tank under its keeper, days. */
+export const FORWARD_DAYS: readonly number[] = [7, 30, 90];

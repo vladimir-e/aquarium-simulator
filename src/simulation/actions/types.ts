@@ -1,6 +1,6 @@
 import type { SimulationState } from '../state.js';
 import type { PlantSpecies } from '../plants/species.js';
-import type { FishSpecies } from '../livestock/species.js';
+import type { FishSex, FishSpecies } from '../livestock/species.js';
 import type { ColonySpecies } from '../livestock/colonies/species.js';
 import type { WaterChangeAmount } from './water-change.js';
 
@@ -113,8 +113,10 @@ export interface AddFishAction extends BaseAction {
   type: 'addFish';
   /** Species of fish to add */
   species: FishSpecies;
-  /** Size, % of adult mass, from a fry's up to 100 (default 100) */
+  /** Size, % of grown length, from a hatchling's up to `MAX_STOCKED_SIZE` (default `STOCKED_FISH_SIZE`) */
   size?: number;
+  /** Drawn evenly when left out */
+  sex?: FishSex;
 }
 
 export interface RemoveFishAction extends BaseAction {

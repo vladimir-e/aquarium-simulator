@@ -94,7 +94,7 @@ describe('createSimulation - the light a tank opens on', () => {
     expect(tick(state, DEFAULT_CONFIG).resources.light).toBeCloseTo(state.resources.light, 10);
   });
 
-  it('opens on a full day of the schedule, seeded or not', () => {
+  it('opens on a full day of the schedule', () => {
     const config = {
       tankCapacity: 40,
       light: { enabled: true, par: 90, schedule: { startHour: 8, duration: 12 } },
@@ -106,7 +106,6 @@ describe('createSimulation - the light a tank opens on', () => {
     );
 
     expect(createSimulation(config).resources.lightByHour).toEqual(expected);
-    expect(createSimulation(config, { bacteria: 'cycled' }).resources.lightByHour).toEqual(expected);
     expect(dailyLightIntegral(expected)).toBeGreaterThan(0);
   });
 
@@ -137,12 +136,6 @@ describe('createSimulation - numbers a tank could not survive', () => {
     expect(() =>
       createSimulation({ tankCapacity: 40, light: { schedule: { startHour: NaN, duration: 10 } } })
     ).toThrow(/light.schedule.startHour is NaN/);
-  });
-
-  it('refuses a non-finite number in the seed too', () => {
-    expect(() =>
-      createSimulation({ tankCapacity: 40 }, { plants: [{ species: 'anubias', count: 1, size: NaN }] })
-    ).toThrow(/seed\.plants\[0\]\.size is NaN/);
   });
 
   it('refuses a tank with no volume to be a tank', () => {

@@ -1,12 +1,13 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { performance } from 'node:perf_hooks';
+import { dayOf } from '../../keeper/index.js';
 import { DEFAULT_CONFIG } from '../../simulation/config/index.js';
 import { alertLines } from '../../simulation/livestock/tolerance.js';
 import { renderDiff, type Snapshot } from './diff.js';
-import { flagOf } from './keeper.js';
+import { flagOf } from './schedule-flags.js';
 import { READINGS, bandOf, type Band, type Reading } from './readings.js';
 import { renderHourly, renderTable, toJson } from './report.js';
-import { runScenario, type OnRefusal } from './run.js';
+import { runScenario, type ScenarioResult } from './run.js';
 import { SETUPS, findSetup, type Setup } from './setups.js';
 import { applyTweaks, parseTweak, TWEAK_FLAGS, warn, type Tweak } from './tweaks.js';
 
@@ -82,16 +83,13 @@ function renderBands(setups: Setup[]): string {
   return [defaults.join('\n'), ...overrides].join('\n\n');
 }
 
-/** Everything a setup's keeper does or meets once, by the flag that sets it. */
-function onceOnly({ rescapeOn, heaterFailsOn, filterOff, blackout, rescue, schedule }: Setup): { flag: string; day: number | undefined }[] {
-  return [
-    { flag: 'rescape', day: rescapeOn },
-    { flag: 'heater-off', day: heaterFailsOn },
-    { flag: 'filter-off', day: filterOff?.day },
-    { flag: 'blackout', day: blackout?.day },
-    { flag: 'rescue', day: rescue?.day },
-    ...schedule.flatMap((entry) => ('on' in entry ? [{ flag: flagOf(entry.action.type), day: entry.on }] : [])),
-  ];
+/** A line a chore the tank refused, by the first day it did, on the run's days or the life's where it was still being grown. */
+export function refusalsOf(label: string, { opened, refusals }: Pick<ScenarioResult, 'opened' | 'refusals'>): string[] {
+  const first = refusals.filter(({ type }, i) => refusals.findIndex((other) => other.type === type) === i);
+  return first.map(({ tick, type, message }) => {
+    const when = tick < opened.tick ? `day ${dayOf(tick)} of its life` : `day ${dayOf(tick - opened.tick)}`;
+    return `${label}, ${when}: ${type} refused: ${message}`;
+  });
 }
 
 export function scenariosCommand(argv: string[]): void {
@@ -104,21 +102,14 @@ export function scenariosCommand(argv: string[]): void {
     return;
   }
 
-  const refused = new Set<string>();
-  const onRefusal: OnRefusal = (type, message) => {
-    if (refused.has(type)) return;
-    refused.add(type);
-    warn(`${type} refused: ${message}`);
-  };
-
   const tanks = (args.setups.length > 0 ? args.setups : SETUPS).map((base) => ({
     label: [base.name, ...args.tweaks.map((t) => t.text)].join(' '),
     ...applyTweaks({ setup: base, config: DEFAULT_CONFIG }, args.tweaks),
   }));
   const missed = new Set(
     tanks
-      .flatMap(({ setup }) => onceOnly(setup))
-      .filter(({ day }) => day !== undefined && day >= args.days)
+      .flatMap(({ setup }) => setup.keeper.schedule)
+      .flatMap((entry) => ('on' in entry && entry.on >= args.days ? [{ flag: flagOf(entry), day: entry.on }] : []))
       .map(({ flag, day }) => `--${flag} on day ${day} falls after the last reading of a ${args.days}-day run.`)
   );
   missed.forEach((text) => warn(text));
@@ -126,9 +117,11 @@ export function scenariosCommand(argv: string[]): void {
   const started = performance.now();
   const results = tanks.map(({ label, setup, config }) => ({
     label,
-    result: runScenario(setup, { days: args.days, config, traceDay: args.traceDay, onRefusal }),
+    result: runScenario(setup, { days: args.days, config, traceDay: args.traceDay }),
   }));
   const seconds = (performance.now() - started) / 1000;
+
+  for (const { label, result } of results) refusalsOf(label, result).forEach((text) => warn(text));
 
   if (args.json === true) {
     out(toJson(results));

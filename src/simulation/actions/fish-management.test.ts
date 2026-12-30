@@ -19,7 +19,7 @@ import { produce } from 'immer';
 import { fishRecord } from '../tests/fish.js';
 
 function makeState(rngSeed = 31337): SimulationState {
-  return createSimulation({ tankCapacity: 100 }, undefined, rngSeed);
+  return createSimulation({ tankCapacity: 100 }, rngSeed);
 }
 
 function stockedRoster(species: FishSpecies, count: number, rngSeed?: number): Fish[] {
@@ -54,6 +54,20 @@ describe('addFish', () => {
     expect(fishSize(fish)).toBeGreaterThanOrEqual(40);
     expect(fishSize(fish)).toBeLessThan(40.1);
     expect(fishMass(fish)).toBe(stockedMass('guppy', 40));
+  });
+
+  it('stocks the sex it names, whatever the draw', () => {
+    for (const sex of ['female', 'male'] as const) {
+      const sexes = Array.from({ length: 8 }, (_, seed) => addFish(makeState(seed), { type: 'addFish', species: 'guppy', sex }).state.fish[0].sex);
+      expect(new Set(sexes)).toEqual(new Set([sex]));
+    }
+  });
+
+  it('refuses a sex no fish has', () => {
+    const state = makeState();
+    const result = addFish(state, { type: 'addFish', species: 'guppy', sex: 'femal' as never });
+    expect(result.state).toBe(state);
+    expect(result.message).toContain('femal');
   });
 
   it('refuses a size smaller than a fry or bigger than a shop sells', () => {

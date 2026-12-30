@@ -4,7 +4,7 @@ import { tick, settleEnvironment } from './tick.js';
 import { createSimulation, type SimulationConfig, type SimulationState } from './state.js';
 import { applyAction } from './actions/index.js';
 import { DEFAULT_CONFIG, type TunableConfig } from './config/index.js';
-import type { PresetSeed } from './seed.js';
+import { colonised, stock, times } from './tests/stocking.js';
 import { getSubstrateSurface } from './equipment/substrate.js';
 import { POWERHEAD_FLOW_LPH } from './equipment/powerhead.js';
 import type { HardscapeType } from './equipment/hardscape.js';
@@ -205,14 +205,11 @@ describe('tick determinism', () => {
     ato: { enabled: true },
   };
 
-  const ROSTER: PresetSeed = {
-    bacteria: 'cycled',
-    fish: [
-      { species: 'neon_tetra', count: 3, sex: 'female' },
-      { species: 'neon_tetra', count: 2, sex: 'male' },
-    ],
-    plants: [{ species: 'java_fern', count: 2, size: 90 }],
-  };
+  const ROSTER = [
+    ...times(3, { type: 'addFish', species: 'neon_tetra', sex: 'female' }),
+    ...times(2, { type: 'addFish', species: 'neon_tetra', sex: 'male' }),
+    ...times(2, { type: 'addPlant', species: 'java_fern', initialSize: 90 }),
+  ];
 
   const UNEATEN_EGGS: TunableConfig = {
     ...DEFAULT_CONFIG,
@@ -220,7 +217,7 @@ describe('tick determinism', () => {
   };
 
   function fortnight(rngSeed: number): SimulationState {
-    const stocked = createSimulation(TANK, ROSTER, rngSeed);
+    const stocked = stock(colonised(createSimulation(TANK, rngSeed)), ...ROSTER);
     let state: SimulationState = {
       ...stocked,
       fish: stocked.fish.map((fish) => holdingEggs(fish, fish.sex === 'female' ? spawnsAt(fish.species) - 1 : 20)),

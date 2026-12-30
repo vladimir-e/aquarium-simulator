@@ -96,7 +96,7 @@ export function waterChange(
     draft.equipment.substrate.organicReserve = scaleOrganics(draft.equipment.substrate.organicReserve, 1 - vacuum);
 
     // 4. Log the action
-    draft.logs.push(createLog(draft.tick, 'user', 'info', line(`Water change: ${percent}`)));
+    draft.logs.push(createLog(draft.tick, 'user', 'info', line(`Water change: ${percent}`), 'water-changed'));
   });
 
   return { state: newState, message: logText(line(`Changed ${percent} water`)) };

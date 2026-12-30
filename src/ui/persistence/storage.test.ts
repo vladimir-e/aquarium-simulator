@@ -1,5 +1,5 @@
 /* eslint-disable no-undef */
-import { emptyBlooms } from '../../simulation/index.js';
+import { emptyBlooms, STATE_VERSION } from '../../simulation/index.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
   loadPersistedState,
@@ -69,6 +69,7 @@ describe('loadPersistedState', () => {
   it('discards prior payloads after a version bump (no silent upgrade)', () => {
     const olderState = {
       version: PERSISTENCE_VERSION - 1,
+      stateVersion: STATE_VERSION,
       simulation: createValidSimulation(),
       tunableConfig: DEFAULT_CONFIG,
       ui: { units: 'metric', tunablesOpen: false, spineOpen: false, acts: { settings: DEFAULT_SETTINGS, promoted: null }, speed: '1h' },
@@ -80,10 +81,20 @@ describe('loadPersistedState', () => {
     expect(result.errors.some((e) => e.includes('Version mismatch'))).toBe(true);
   });
 
+  it('drops a tank and tunables saved at another version of the engine’s state, and keeps the preferences', () => {
+    const { ui, ...saved } = createValidPersistedState();
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...saved, stateVersion: STATE_VERSION - 1, ui: { ...ui, units: 'imperial' } }));
+    const result = loadPersistedState();
+    expect([result.simulation, result.tunableConfig]).toEqual([null, null]);
+    expect(result.ui?.units).toBe('imperial');
+    expect(result.errors).toEqual([expect.stringContaining('State version mismatch')]);
+  });
+
   it('loads valid complete state', () => {
     const validSimulation = createValidSimulation();
     const validState = {
       version: PERSISTENCE_VERSION,
+      stateVersion: STATE_VERSION,
       simulation: validSimulation,
       tunableConfig: DEFAULT_CONFIG,
       ui: { units: 'metric', tunablesOpen: false, spineOpen: false, acts: { settings: DEFAULT_SETTINGS, promoted: null }, speed: '1h' },
@@ -101,6 +112,7 @@ describe('loadPersistedState', () => {
   it('gracefully handles invalid simulation', () => {
     const state = {
       version: PERSISTENCE_VERSION,
+      stateVersion: STATE_VERSION,
       simulation: { invalid: 'data' },
       tunableConfig: DEFAULT_CONFIG,
       ui: { units: 'imperial', tunablesOpen: true, spineOpen: true, acts: { settings: DEFAULT_SETTINGS, promoted: null }, speed: '1h' },
@@ -117,6 +129,7 @@ describe('loadPersistedState', () => {
     const validSimulation = createValidSimulation();
     const state = {
       version: PERSISTENCE_VERSION,
+      stateVersion: STATE_VERSION,
       simulation: validSimulation,
       tunableConfig: DEFAULT_CONFIG,
       ui: { invalid: 'data' },
@@ -409,18 +422,20 @@ function createValidSimulation(): PersistedSimulation {
       lowOxygen: false,
       highCo2: false,
     },
-    currentPreset: 'planted',
+    currentPreset: 'low-tech-planted',
   };
 }
 
 function createValidPersistedState(): {
   version: number;
+  stateVersion: number;
   simulation: PersistedSimulation;
   tunableConfig: typeof DEFAULT_CONFIG;
   ui: PersistedUI;
 } {
   return {
     version: PERSISTENCE_VERSION,
+    stateVersion: STATE_VERSION,
     simulation: createValidSimulation(),
     tunableConfig: DEFAULT_CONFIG,
     ui: { units: 'metric' as const, tunablesOpen: false, spineOpen: false, acts: { settings: DEFAULT_SETTINGS, promoted: null }, speed: '1h' },

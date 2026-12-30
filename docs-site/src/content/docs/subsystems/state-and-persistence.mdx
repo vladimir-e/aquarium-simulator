@@ -20,12 +20,11 @@ it was handed, so the state a tick began with is still readable when it ends.
 | Serializability | <Badge text="settled" variant="success" /> | Numbers, strings, booleans and arrays all the way down. A host persists a tank with nothing but a stringify. |
 | The random seam | <Badge text="settled" variant="success" /> | Seed and counter as a pair rather than a generator, because a pair serializes. `Math.random` appears nowhere in the source. |
 | Tank-unique ids | <Badge text="settled" variant="success" /> | Cut from a stream position that is never revisited, so an id is unique within its tank by construction. |
-| `PresetSeed` | <Badge text="settled" variant="success" /> | A seed sets starting stocks and nothing else — no new dynamics, no gates, no catch-up. Whatever it writes, the tick loop takes from there. |
-| Construction refusal | <Badge text="settled" variant="success" /> | A non-finite number anywhere in the config or the seed throws. Every threshold in the engine is a comparison and `NaN` fails all of them, so one that gets in is never noticed and never leaves. |
+| A new tank | <Badge text="settled" variant="success" /> | Construction makes one thing: a tank fitted out, filled at the tap and empty. Life goes in by action, and an established tank is one that has been run. |
+| Construction refusal | <Badge text="settled" variant="success" /> | A non-finite number anywhere in the config throws. Every threshold in the engine is a comparison and `NaN` fails all of them, so one that gets in is never noticed and never leaves. |
 | Declared ranges | <Badge text="settled" variant="success" /> | Every tunable declares its bounds beside its label and unit, and a test walks every leaf — a new tunable without a range is a caught defect, not a silent one. |
-| Versioned saves | <Badge text="settled" variant="success" /> | One integer, no migration shims. A mismatch discards the stored tank rather than reading old numbers under new meanings. |
+| Versioned saves | <Badge text="settled" variant="success" /> | One integer for a stored tank, no migration shims. A mismatch discards the stored tank rather than reading old numbers under new meanings. |
 | Nitrogen-cycle bounds | <Badge text="scaffolding" variant="caution" /> | The one section with unbounded leaves: only its half-saturation constants, NOB's ammonia inhibition and the delivery, shedding and upkeep-oxygen constants declare a range, so a writer asking for any of the others gets nothing to hold them to. |
-| `'cycled'` seeding | <Badge text="settled" variant="success" /> | Resolved against the tank: the colony sized to its stock and bed at rest, floored at a share of what the open surfaces and the running media sustain, the bed left out; the bed, the water's nutrients and hardness off its capacity and tap. |
 | Unnamed streams | <Badge text="scaffolding" variant="caution" /> | A tank with no named seed takes one off the clock plus a count of streams opened in this process. Two tanks in separate processes have only the millisecond between them. |
 | Section recovery on load | <Badge text="scaffolding" variant="caution" /> | Sections validate independently, but a refused config section is replaced wholesale rather than leaf by leaf — so one bad number costs every tuned constant in the file. |
 | Log persistence | <Badge text="missing" variant="danger" /> | Logs are outside the persisted shape. A reload returns the tank's whole biology and none of its history. |
@@ -88,37 +87,21 @@ which means host state keyed by organism id has to be reset when the tank is
 replaced rather than trusted to differ. The engine gives a tank no identity of
 its own — that belongs to whoever is holding more than one.
 
-### Starting state
+### A new tank
 
-A seed writes stocks onto a freshly built tank and stops. It declares no
-behaviour; the tick never reads it. The state keeps its stock half — `bacteria`,
-`substrate`, `resources` — as `seed`, so a tank still at hour zero can be filled
-again the way it first was: a retuned tap re-resolves KH, GH and the bed's KH
-reserve through it, a swapped bed is laid as old as the tank, and a reset puts
-the water, bed and scape back on it.
+A tank is built from its kit, its bed and hardscape, its tap and its room. It
+opens full of tap water in balance with the room's air, on a fresh bed, at hour
+zero, with nothing alive in it.
 
-| Seedable | Accepts |
+| Wanted | How it comes about |
 |---|---|
-| `bacteria` | Absolute AOB and NOB counts, spread over the open surfaces, the bed and the media as a settled colony stands, or the literal `'cycled'` |
-| `substrate` | The bed's remaining organic and KH reserves, and its nutrient store |
-| `resources` | The three nitrogen compounds, the four nutrients, KH, GH, and both dissolved gases |
-| `fish` | Groups of species, count, size and sex; the shop that raised them sets their age |
-| `plants` | Groups of species, count, size and age |
+| Fish, plants, a colony of snails or shrimp | [Actions](/subsystems/actions/), at any hour |
+| A biofilter | The nitrifiers arrive on their own and grow into what they are fed |
+| A tank months old | A [preset](/reference/presets/): a recipe lived out from an empty tank, hour by hour |
 
-Nothing here is validated or clamped beyond the non-finite refusal. A seed can
-say anything the state shape can hold.
-
-`'cycled'` is the exception that resolves against the tank rather than being
-copied into it. It is a claim about a month of running, not only about the
-filter, so it carries every figure that month moved: the colony it grew, the
-bed reserves it spent, the nitrate it made net of the water changes a keeper
-would have done, and the KH and GH the bed and that nitrate let it keep. A preset resized or
-rebuilt at the door still gets all of them sized to fit. Hardscape starts as
-bought.
-
-Rosters go through the same factories stocking uses, so a seeded fish and a
-bought one are identical in shape and both cost the stream the same draws. The
-shipped tanks are on the [presets](/reference/presets/) page.
+Changing the kit is the same act at any age. A new bed is a fresh one, a new
+filter brings clean media, and a retuned tap changes the next water to go in,
+not the water already there.
 
 ### Config validation
 
@@ -144,11 +127,12 @@ tick after it infinite.
 
 The persisted shape is a subset of the tree with the logs dropped and the
 current preset id added, wrapped alongside the tunable config and the host's UI
-preferences under one version integer.
+preferences. Two integers version it: the engine's, for the tank and its
+tunables, and the host's own, for what it wraps around them.
 
 | Step | Behaviour |
 |---|---|
-| Version check | A mismatch discards everything. There are no migration shims — a save format change is breaking on purpose |
+| Version check | A mismatch of the host's version discards everything; of the engine's, the tank and its tunables, and the preferences stay. There are no migration shims — a save format change is breaking on purpose |
 | Full validation | A strict schema that rejects unknown keys as well as bad values |
 | Section recovery | If the whole fails, simulation, config and preferences are each retried alone |
 | Config merge | A config that validates is overlaid on the defaults. The schema requires every leaf, though, so a save written before a tunable was added fails it outright and the whole config reloads as defaults rather than the one new leaf filling in |
@@ -162,14 +146,9 @@ browser storage.
 
 | Constant | Meaning | Value |
 |---|---|---|
-| `PERSISTENCE_VERSION` | The one integer a stored tank is checked against | integer |
+| `STATE_VERSION` | The one integer a stored tank is checked against, moved whenever its shape or what a number in it means does | integer |
+| `PERSISTENCE_VERSION` | The dashboard's own, for its envelope and preferences | integer |
 | Save debounce | Delay before a state change reaches storage | `2000` ms |
-| `CYCLED_AOB_COVERAGE` | Least share of what the open surfaces and the media sustain at the tank's temperature that a `'cycled'` AOB colony covers — scaffolding, to be read off month-old fishless tanks at calibration | `0.02` |
-| `CYCLED_NOB_COVERAGE` | The same for NOB, scaffolding likewise | `0.01` |
-| `CYCLED_RESERVE_FRACTION` | Share of a fresh bed's organics still in it on day 30 at 25 °C — one curve every bed type follows | `0.1` |
-| `CYCLED_BED_NUTRIENT_FRACTION` | Share of a fresh bed's nutrient store left on day 30 — a plantless month of the leak, rounded down | `0.85` |
-| `CYCLED_HOURS` · `CYCLED_CHANGE_SHARE` | The month a cycled tank ran its soil's exchange for, and the share of its water changed each week of it | `720` h · `0.25` |
-| `CYCLED_WATER_RETAINED` | Share of what the bed's mulm rotted and its store leaked still in the water, rounded to the low side because the handed-over tank has just been changed | `0.25` |
 | `HARDINESS_OFFSET_SPAN` | Per-individual hardiness spread, as a fraction of the species baseline | `0.15` |
 | Tank capacity bounds | What the save schema will accept as a tank | `1`–`10000` L |
 
@@ -177,17 +156,15 @@ browser storage.
 
 | Neighbour | Read | Written |
 |---|---|---|
-| [Nitrogen cycle](/subsystems/nitrogen-cycle/) | — | A seed writes both colonies, and `'cycled'` writes the nitrate a month of the bed's rot and leak left behind |
-| [Equipment](/subsystems/equipment/) | `substrate.type`, which decides what a `'cycled'` bed resolves to | The bed's remaining reserves |
-| [Livestock](/subsystems/livestock/) | — | Seeded rosters, built through the same factory stocking uses and drawing on the same stream |
-| [Plants](/subsystems/plants/) | — | Seeded plantings, at a named plantable size and age, stocked on the plants config, each founding its own family at full condition; the draw stream for every unit's vigour and id, plantlets included |
-| [Water & gases](/subsystems/water-and-gases/) | `tapKh` and `tapGh`, which a `'cycled'` KH and GH resolve against | Both dissolved gases, KH and GH, where a seed names them |
-| [Environment](/subsystems/environment/) | `tank.capacity` — every per-litre seed figure resolves against it | — |
+| [Livestock](/subsystems/livestock/) | — | The draw stream for every fish's variation and id, bought or hatched |
+| [Plants](/subsystems/plants/) | — | The draw stream for every unit's vigour and id, plantlets included |
+| [Water & gases](/subsystems/water-and-gases/) | `tapKh`, `tapGh` and the room's CO₂ | The hardness a new tank is filled at, and its gases in balance with the air |
+| [Environment](/subsystems/environment/) | — | The room and the tap, as the tank was built in them |
 | [Actions](/subsystems/actions/) | — | Supplies the draw stream for ids, and takes back the advanced position |
 | [Alerts & logging](/subsystems/alerts-and-logging/) | — | `alertState` crosses a save; `logs` do not |
 
 ## Source
 
-`src/simulation/` — the state shape, the seed and the draw stream;
+`src/simulation/` — the state shape, construction and the draw stream;
 `src/simulation/config/` — declared ranges and the lookup all three writers
 share; `src/ui/persistence/` — the versioned save format and its schema.

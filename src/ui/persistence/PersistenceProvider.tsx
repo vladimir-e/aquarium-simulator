@@ -16,10 +16,8 @@ import React, {
   type ReactNode,
 } from 'react';
 import {
-  type PersistedState,
   type PersistedSimulation,
   type PersistedUI,
-  PERSISTENCE_VERSION,
 } from './types.js';
 import { type TunableConfig, DEFAULT_CONFIG, cloneConfig } from '../../simulation/config/index.js';
 import {
@@ -28,6 +26,7 @@ import {
   cancelPendingSave,
   flushPendingSave,
   getDefaultUI,
+  createPersistedState,
 } from './storage.js';
 
 /**
@@ -107,14 +106,7 @@ export function PersistenceProvider({ children }: PersistenceProviderProps): Rea
       return;
     }
 
-    const state: PersistedState = {
-      version: PERSISTENCE_VERSION,
-      simulation: simulationRef.current,
-      tunableConfig: tunableConfigRef.current,
-      ui: uiRef.current,
-    };
-
-    savePersistedState(state);
+    savePersistedState(createPersistedState(simulationRef.current, tunableConfigRef.current, uiRef.current));
   }, []);
 
   /**

@@ -11,12 +11,12 @@ import {
   readHourAhead,
 } from '../../ui/run/index.js';
 import { renderObserve } from '../format.js';
-import { SESSION_VERSION } from '../session.js';
+import { STATE_VERSION } from '../../simulation/index.js';
 import { withStores } from '../../simulation/tests/plant.js';
 
 function observe(state: SimulationState): string {
   return renderObserve({
-    version: SESSION_VERSION,
+    version: STATE_VERSION,
     createdAt: '',
     config: DEFAULT_CONFIG,
     state,

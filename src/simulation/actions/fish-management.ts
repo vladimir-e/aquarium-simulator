@@ -5,7 +5,7 @@
 import { produce } from 'immer';
 import type { SimulationState, Fish } from '../state.js';
 import type { FishSpecies } from '../livestock/species.js';
-import { FISH_SPECIES_DATA } from '../livestock/species.js';
+import { FISH_SEXES, FISH_SPECIES_DATA } from '../livestock/species.js';
 import { createLog } from '../core/logging.js';
 import {
   isStockableSize,
@@ -112,11 +112,15 @@ export function canAddFish(state: SimulationState, species: FishSpecies, size?: 
 
 /**
  * Add a fish to the tank at a size — {@link STOCKED_FISH_SIZE} when none is
- * named. The individual variation — sex, hardiness offset, health jitter,
- * survival threshold — is sampled by the same factory hatching uses for fry.
+ * named. The individual variation — sex unless one is named, hardiness offset,
+ * health jitter, survival threshold — is sampled by the same factory hatching uses for fry.
  */
 export function addFish(state: SimulationState, action: AddFishAction): ActionResult {
-  const { species, size = STOCKED_FISH_SIZE } = action;
+  const { species, size = STOCKED_FISH_SIZE, sex } = action;
+
+  if (sex !== undefined && !FISH_SEXES.includes(sex)) {
+    return { state, message: `Unknown sex: ${sex} (must be ${FISH_SEXES.join(' or ')})` };
+  }
 
   const capacity = checkFishCapacity(state, species, size);
   if (!capacity.ok) {
@@ -125,7 +129,7 @@ export function addFish(state: SimulationState, action: AddFishAction): ActionRe
   const speciesData = FISH_SPECIES_DATA[species];
 
   const newState = produce(state, (draft) => {
-    const fish = stockFish({ species, size, rng: draft.rng });
+    const fish = stockFish({ species, size, sex, rng: draft.rng });
     draft.fish.push(fish);
 
     draft.logs.push(

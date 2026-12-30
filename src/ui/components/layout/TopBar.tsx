@@ -1,7 +1,7 @@
 import React from 'react';
 import { BookOpen, Github, Pause, Play, SkipForward, SlidersHorizontal, TriangleAlert } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { PRESETS, type PresetId } from '../../../simulation/presets.js';
+import { PRESETS, type PresetId } from '../../../presets/authoring.js';
 import { DOCS_URL, REPO_URL, type Need } from '../../nav';
 import { usePresetLoad } from '../../hooks/usePresetLoad';
 import { SPEED_LABELS, SPEED_PRESETS, type SpeedPreset } from '../../run';
@@ -12,6 +12,7 @@ import { Segmented } from '../ui/Segmented';
 import { Select } from '../ui/Select';
 import { ThemeToggle } from '../ui/ThemeToggle';
 import { CONTROL_FOCUS } from '../ui/focus';
+import { ForwardButtons } from './ForwardButtons';
 
 export const SPEED_OPTIONS = SPEED_PRESETS.map((preset) => ({
   value: preset,
@@ -28,6 +29,7 @@ interface TopBarProps {
   speed: SpeedPreset;
   onPlayPause: () => void;
   onStep: () => void;
+  onForward: (days: number) => void;
   onSpeedChange: (speed: SpeedPreset) => void;
   /** Worst first, as the engine latched them. */
   needs: Need[];
@@ -45,7 +47,8 @@ interface TopBarProps {
  * is touched every session and should be where the thumb left it; nothing here
  * carries a live figure except the clock and the count of what needs the
  * keeper. A tablet keeps the step as its glyph; a phone keeps play and the
- * clock, and finds the speed and the step in the More sheet. The right side
+ * clock, and finds the speed, the step and the run forward in the More sheet;
+ * short of a wide screen the run forward is on Setup. The right side
  * gives way by the room it has, least needed first — the needs word, the ⌘K
  * hint, the links and the theme Setup also carries — so Act keeps its label.
  */
@@ -55,6 +58,7 @@ export function TopBar({
   speed,
   onPlayPause,
   onStep,
+  onForward,
   onSpeedChange,
   needs,
   actOpen,
@@ -96,6 +100,7 @@ export function TopBar({
           <SkipForward className="h-3.5 w-3.5 text-ink-2" />
           <span className="max-lg:hidden">+1 d</span>
         </button>
+        <ForwardButtons onForward={onForward} className="max-xl:hidden" />
 
         <p className="whitespace-nowrap px-1.5 text-[15px] tabular-nums max-md:px-0">
           {formatDayClock(tick)}

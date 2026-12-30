@@ -1,47 +1,79 @@
 ---
 title: "Presets"
-description: "The five tanks the engine ships: what each one is built from, and what it puts on show."
+description: "Nine tanks to open: each one a recipe the engine grew from an empty tank, handed over with the keeper that looks after it."
 ---
 
-A preset is a tank configuration paired with an optional seed, so loading one
-opens on a tank that is already somewhere in its life rather than on hour zero
-of an empty box. Five ship with the engine, and `planted` is the default.
+A preset is a recipe: a tank as it was bought, and everything done to it since.
+Nothing in it says how much ammonia is in the water or how big the colony is.
+The engine lives the recipe out hour by hour, from an empty tank filled at the
+tap, and what it grows into is the preset.
 
-## The five tanks
+## The tanks
 
-| Preset | The tank it represents | What it demonstrates |
+| Preset | Age | What it is |
 |---|---|---|
-| Bare Tank | 40 L with nothing in it: no heater, no filter, no light, no substrate, bare glass | The uncycled floor. No colony, no bed to rot, and no surface beyond the glass — so the tank drifts to room temperature and stays chemically inert until something is added to it |
-| Betta Cube | 20 L nano, sponge filter, gravel, mesh lid, a low fixture on an 8 h day, heated to 26 °C in a 22 °C room off 18 °C tap | A small heated tank against a cold room. Low volume is the point: the same milligram reads several times higher here, and a water change swings the temperature the heater then has to pay back |
-| Planted Tank | 40 L, canister, aqua soil, no lid, no heater, a bright fixture on a 12 h day, CO₂ injected on a 10 h schedule to near 18 mg/L, auto top-off on | The high-tech planted case, and an unheated one. CO₂ on a schedule swings pH across the day; an open top evaporates and the ATO answers it |
-| Balanced Community | 150 L, canister, aqua soil, heated to 27 °C, moderate light on a 10 h day, seven hardscape items | A large, well-equipped tank at rest. Volume and biofilter surface both scale up, so the same husbandry mistake reads far smaller here than in the cube |
-| Big Angelfish Tank | 300 L, canister, sand, heated to 26 °C on 200 W, moderate light on a 12 h day | Scale, on a lean bed. Sand carries a third of aqua soil's colony surface and a fraction of its organic reserve, and the 200 W heater is the same element the 150 L community runs |
+| `bare` | new | 40 L of tap water, and no kit at all |
+| `starter-kit` | 5 weeks | 20 L on a sponge filter with no heater, six guppies in from the second day. Ammonia is past its worst and nitrite is not. The guppies live through the cycle on a water change every other day, and die of nitrite within weeks of the changes stopping |
+| `aquascape-start` | 3 weeks | 60 L on aqua soil under bright light and CO₂, two carpets and a fern just rooting. No fish, and hardly a nitrifier |
+| `community` | 7 months | 285 L on a canister: angelfish, neons, guppies and corydoras over easy plants |
+| `low-tech-planted` | 6 months | 75 L on aqua soil, swords and epiphytes under a modest light, neons and corydoras |
+| `nano-shrimp` | 5 months | 38 L on a sponge filter, a cherry shrimp colony breeding among ferns and anubias |
+| `high-tech` | 6 months | 150 L of bright light, CO₂ and daily dosing. Its plants take the ammonia, so the filter holds almost no colony |
+| `overcrowded` | 6 months | 110 L holding over a gram of fish a litre. A change every third day keeps the hardness its nitrifiers spend; fed and otherwise left, the KH runs out, the pH falls, and the fish are dead in six weeks |
+| `daily-changes` | 6 months | 110 L with half its water changed every day, its bed vacuumed and its filter rinsed under the tap each week: tap water, a bare bed, and a colony far smaller than its fish would feed |
 
-## What a preset carries
+## Status
 
-| Half | Contents |
+| Tank | Status | Why |
+|---|---|---|
+| `starter-kit` | scaffolding | It rests on young guppies, bought at half their length. At the size a shop sells by default they are over a year old, and on several seeds the tank loses its fish within a month |
+| The rest | settled | Each grows into what its line promises, and the tests hold it to that |
+
+## What a recipe holds
+
+| Part | Contents |
 |---|---|
-| Configuration | Capacity, room and tap water conditions, and every device the tank is built with — heater, filter, powerhead, lid, substrate, hardscape, light, CO₂, ATO, doser |
-| Seed | The state it opens at. Four of the five seed `'cycled'`; the bare tank seeds nothing |
+| Tank | Capacity, kit, bed, hardscape, tap and room — what `createSimulation` takes |
+| Life | A [schedule](/concepts/the-keeper/#a-schedule) from day 1: planting, the cycle, stocking in steps, and the routine kept up between, each chore first done when its own period is up |
+| Age | Days the life runs before the tank is handed over |
+| Keeper | The routine whoever opens the tank goes on with, on the days it already falls on |
+| Random seed | The tank's draws, so it grows the same way every time |
 
-No shipped preset stocks fish or plants. The tanks are hardware and water; the
-livestock is the consumer's to add.
+A recipe is plain data and serializes. The life and the keeper are written apart
+because they need not agree: a tank grown well can be handed to a keeper who
+neglects it.
 
-## What `'cycled'` means
+## Opening one
 
-`'cycled'` is a claim about a tank that has been running a month, not only about
-its biofilter. It resolves against the tank at the moment the seed is applied,
-so a preset resized or rebuilt at the door still gets a colony, a bed and
-readings that fit it. Hardscape starts as bought.
+```ts
+import { DEFAULT_CONFIG } from 'aquarium-simulator';
+import { openPreset } from 'aquarium-simulator/presets';
+import { runForward } from 'aquarium-simulator/keeper';
 
-| Stock | Seeded to |
+const { state, keeper } = openPreset('community');
+const later = runForward(state, { keeper, config: DEFAULT_CONFIG, days: 30 });
+```
+
+Opening one reads a tank grown ahead of time and simulates nothing. It opens at
+midnight on the day after its last, its clock at its age and its log empty.
+`growPreset` grows a recipe on the spot, your own among them, and answers with
+the chores of its life the tank refused.
+
+## Keeping them grown
+
+| Command | What it does |
 |---|---|
-| AOB and NOB | The colony the seeded fish and the bed sustain at rest, never less than a set share of what the open surfaces and the media sustain at the tank's temperature — so a preset, which stocks nothing, opens on that share |
-| Substrate organic reserve | The share of a fresh bed's mulm still unrotted on day 30 |
-| Substrate KH reserve | What a month of the soil's exchange with the tap leaves of a fresh bed's |
-| KH | The tap's, as that exchange leaves it, less an equivalent per mole of the nitrate the bed's rotted organics left |
-| GH | The tap's, as that exchange leaves it — the bed takes both alike |
-| Nitrate, phosphate, potassium, iron | What a month of the bed's rot and leak leaves behind, discounted for the water changes a keeper would have done |
+| `npm run presets` | Grows every recipe and saves its tank. Name some to grow only those |
+| `npm run presets:check` | Grows every recipe again and compares it with the tank saved |
 
-A tank seeded this way is handed the outcome, not a shortcut through the
-mechanism: the tick loop takes it from there, and nothing catches up afterward.
+A saved tank is stamped with its recipe, the engine's constants and the version
+of its state, and the test suite fails when a stamp no longer matches. A stamp
+cannot see a change to a mechanic, so the check that can grows the tank again.
+Both commands fail on a life that asks for a chore its tank refuses.
+
+The [scenario tanks](/concepts/verification/#whole-tanks-the-scenario-runner) are
+recipes too, grown and saved the same way.
+
+## Source
+
+`src/presets/`, and the commands in `src/cli/presets/`.

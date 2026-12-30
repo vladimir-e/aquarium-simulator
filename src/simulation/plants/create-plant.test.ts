@@ -47,12 +47,11 @@ describe('createPlant', () => {
     expect(ids.size).toBe(1000);
   });
 
-  it('founds its own family, with no parent, at the age it is given', () => {
+  it('founds its own family, with no parent, new to the tank', () => {
     const plant = createPlant({ species: 'amazon_sword', rng: createRng(1), plantsConfig });
     expect(plant.parentId).toBeNull();
     expect(plant.familyId).toBe(plant.id);
     expect(plant.age).toBe(0);
-    expect(createPlant({ species: 'amazon_sword', age: 720, rng: createRng(1), plantsConfig }).age).toBe(720);
   });
 
   it('draws every vigour inside the span, and spreads them across it', () => {
@@ -74,7 +73,7 @@ describe('createPlant', () => {
 
 describe('createOffshoot', () => {
   const rng = createRng(5);
-  const founder = createPlant({ species: 'amazon_sword', size: 90, age: 1000, rng, plantsConfig });
+  const founder = createPlant({ species: 'amazon_sword', size: 90, rng, plantsConfig });
   const budget = { structure: 0.1, reserve: 0.02, offshootBuffer: 0, stores: founder.budget.stores };
   const child = createOffshoot(founder, budget, rng);
   const grandchild = createOffshoot(child, budget, rng);

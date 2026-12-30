@@ -8,8 +8,7 @@
     "moduleResolution": "bundler",
     "skipLibCheck": true,
     "noEmit": true,
-    "isolatedModules": true,
-    "resolveJsonModule": true
+    "isolatedModules": true
   },
   "include": ["src/ui/**/*"],
   "exclude": ["node_modules", "dist", "dist-ui"]

@@ -8,6 +8,7 @@ import {
   getAirPumpFlow,
   isAirPumpUndersized,
   tick,
+  type SimulationConfig,
   type SimulationState,
 } from '../../simulation/index.js';
 import { applyAction } from '../../simulation/actions/index.js';
@@ -16,7 +17,7 @@ import { bacteriaReadout, colonyCount, readHourAhead } from '../run/index.js';
 import { calculateParAtDepth } from '../../simulation/equipment/light.js';
 import { formatCo2Rate } from '../../simulation/equipment/co2-generator.js';
 import { calculateTankHeight } from '../../simulation/core/geometry.js';
-import { getPresetById } from '../../simulation/presets.js';
+import { colonised } from '../../simulation/tests/stocking.js';
 import type { UnitSystem } from '../utils/units.js';
 import type { EquipmentId } from './devices';
 import {
@@ -561,20 +562,20 @@ describe('air pump readings', () => {
   });
 
   it('answers for the current it adds rather than leaving the filter to', () => {
-    const cube = getPresetById('betta')!;
+    const cube: SimulationConfig = { tankCapacity: 20, filter: { enabled: true, type: 'sponge' } };
     const evaporate = (tank: SimulationState): SimulationState => {
       const { state } = applyAction(tank, { type: 'addFish', species: 'betta' });
       return { ...state, resources: { ...state.resources, water: 17 } };
     };
 
-    const pumped = evaporate(createSimulation({ ...cube.config, airPump: { enabled: true } }));
+    const pumped = evaporate(createSimulation({ ...cube, airPump: { enabled: true } }));
     expect(hint('airPump', pumped)).toEqual({
       text: 'Too much current for Betta — 5.1 × tank volume/h against its 5 ×.',
       tone: 'warn',
     });
     expect(hint('filter', pumped)).toBeNull();
 
-    const sponge = evaporate(createSimulation(cube.config));
+    const sponge = evaporate(createSimulation(cube));
     expect(pumped.resources.flow - sponge.resources.flow).toBe(getAirPumpFlow(20));
     expect(hint('filter', sponge)).toBeNull();
     expect(hint('airPump', sponge)?.tone).toBe('muted');
@@ -766,7 +767,7 @@ describe('powerhead readings', () => {
 });
 
 describe('biofilter readings', () => {
-  const cycled: SimulationState = createSimulation({ tankCapacity: 40 }, { bacteria: 'cycled' });
+  const cycled: SimulationState = colonised(createSimulation({ tankCapacity: 40 }));
 
   it('reads the same colonies the Water section’s Bacteria card does', () => {
     const readout = bacteriaReadout(cycled, DEFAULT_CONFIG, readHourAhead(cycled, DEFAULT_CONFIG));
@@ -791,19 +792,16 @@ describe('biofilter readings', () => {
     expect(value(read('biofilter', cycled), 'Cycle')).toEqual({
       label: 'Cycle',
       value: 'cycled',
-      note: 'free NH₃ and NO₂ at trace, both stages keeping up',
+      note: 'free NH₃ and NO₂ held below harm, both stages keeping up',
     });
   });
 
-  it('blames the colonies, not the toxins, when both toxins are at trace', () => {
-    const starved = createSimulation(
-      { tankCapacity: 40 },
-      { bacteria: { aob: 1e-9, nob: 1e-9 } }
-    );
+  it('blames the colonies, not the toxins, when both toxins are below harm', () => {
+    const starved = colonised(createSimulation({ tankCapacity: 40 }), 1e-15);
     const readout = bacteriaReadout(starved, DEFAULT_CONFIG, readHourAhead(starved, DEFAULT_CONFIG));
 
     expect(readout.cycled).toBe(false);
-    expect(readout.atTrace).toBe(true);
+    expect(readout.underEdge).toBe(true);
     expect(value(read('biofilter', starved), 'Cycle')).toEqual({
       label: 'Cycle',
       value: 'uncycled',

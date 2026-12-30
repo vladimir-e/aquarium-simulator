@@ -12,6 +12,7 @@ export type {
   LidType,
   Lid,
   AutoTopOff,
+  Co2Generator,
   Equipment,
   AlertState,
   Plant,
@@ -22,6 +23,7 @@ export type {
   Blooms,
 } from './state.js';
 export {
+  STATE_VERSION,
   createSimulation,
   quietAlerts,
   calculateHardscapeSlots,
@@ -75,36 +77,6 @@ export {
   OXYGEN_COMFORT,
   toleranceFactor,
 } from './livestock/tolerance.js';
-
-// Seeding — starting a tank at a state
-export type {
-  PresetSeed,
-  TankSeed,
-  SeedBacteria,
-  SeedColony,
-  SeedSubstrate,
-  SeedResources,
-  SeedFishGroup,
-  SeedColonyGroup,
-  SeedPlantGroup,
-} from './seed.js';
-export {
-  cycledBedNutrients,
-  cycledColony,
-  cycledHardness,
-  cycledReserve,
-  cycledWaterNutrients,
-} from './seed.js';
-
-// Presets
-export type { PresetId, PresetDefinition } from './presets.js';
-export {
-  PRESETS,
-  DEFAULT_PRESET_ID,
-  createPresetSimulation,
-  getPresetById,
-  presetName,
-} from './presets.js';
 
 // Configuration
 export type {

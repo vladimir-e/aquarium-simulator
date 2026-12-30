@@ -7,11 +7,12 @@ import { GearSection } from './sections/GearSection';
 import { LifeSection } from './sections/LifeSection';
 import { HistorySection } from './sections/HistorySection';
 import { SetupSection } from './sections/SetupSection';
+import { useOpening, type Opening } from './hooks/useOpening';
 import { useSimulation } from './hooks/useSimulation';
 import { useConfig } from './hooks/useConfig';
 
-function App(): React.JSX.Element {
-  const sim = useSimulation();
+function Console({ opening }: { opening: Opening }): React.JSX.Element {
+  const sim = useSimulation(opening);
   const { config } = useConfig();
 
   return (
@@ -27,6 +28,11 @@ function App(): React.JSX.Element {
       </Route>
     </Routes>
   );
+}
+
+function App(): React.JSX.Element | null {
+  const opening = useOpening();
+  return opening && <Console opening={opening} />;
 }
 
 export default App;

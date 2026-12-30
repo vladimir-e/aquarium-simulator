@@ -3,9 +3,8 @@ import {
   emptyAggregates,
   accrueLogs,
   accrueTicks,
-  accrueWaterChanged,
 } from './aggregates';
-import { coverage, createLog, measured, type LogEntry } from '../../simulation/index.js';
+import { coverage, createLog, liters, measured, type LogEntry } from '../../simulation/index.js';
 
 describe('emptyAggregates', () => {
   it('starts every counter at zero', () => {
@@ -117,16 +116,11 @@ describe('accrueTicks', () => {
   });
 });
 
-describe('accrueWaterChanged', () => {
-  it('accumulates liters changed', () => {
-    const once = accrueWaterChanged(emptyAggregates(), 10);
-    expect(once.waterChangedL).toBe(10);
-    expect(accrueWaterChanged(once, 2.5).waterChangedL).toBe(12.5);
-  });
-
-  it('ignores non-positive volumes', () => {
-    const start = accrueWaterChanged(emptyAggregates(), 4);
-    expect(accrueWaterChanged(start, 0)).toBe(start);
-    expect(accrueWaterChanged(start, -1)).toBe(start);
+describe('water changed', () => {
+  it('adds up the volume every change took out, whoever did it', () => {
+    const change = (volume: number): LogEntry =>
+      createLog(1, 'user', 'info', measured`Water change (removed ${liters(volume)}, added ${liters(99)})`, 'water-changed');
+    const first = accrueLogs(emptyAggregates(), [change(10)]);
+    expect(accrueLogs(first, [change(2.5)]).waterChangedL).toBe(12.5);
   });
 });

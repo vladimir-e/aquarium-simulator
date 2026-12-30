@@ -24,9 +24,11 @@ import {
   TOXINS,
   WASTE_NUTRIENTS,
 } from '../../simulation/config/index.js';
-import { GUILDS, ORGANIC_POOLS } from '../../simulation/resources/index.js';
+import { ORGANIC_POOLS } from '../../simulation/resources/index.js';
 import { VERB_IDS, type VerbId } from '../actions/verbs.js';
+import { STATE_VERSION } from '../../simulation/index.js';
 import { PERSISTENCE_VERSION } from './types.js';
+import { PRESETS } from '../../presets/authoring.js';
 import { SPEED_PRESETS, type SpeedPreset } from '../run/speed.js';
 
 const numbersFor = <K extends string>(
@@ -371,36 +373,6 @@ const AlertStateSchema = z
 // Simulation Schema
 // ============================================================================
 
-const TankSeedSchema = z
-  .object({
-    bacteria: z
-      .union([
-        z.literal('cycled'),
-        numbersFor(GUILDS, z.number().min(0)).partial().strict(),
-      ])
-      .optional(),
-    substrate: SubstrateSchema.pick({ organicReserve: true, khReserve: true, nutrients: true })
-      .partial()
-      .strict()
-      .optional(),
-    resources: ResourcesSchema.pick({
-      ammonia: true,
-      nitrite: true,
-      nitrate: true,
-      phosphate: true,
-      potassium: true,
-      iron: true,
-      oxygen: true,
-      co2: true,
-      kh: true,
-      gh: true,
-    })
-      .partial()
-      .strict()
-      .optional(),
-  })
-  .strict();
-
 export const PersistedSimulationSchema = z
   .object({
     tick: z.number().int().min(0),
@@ -415,8 +387,7 @@ export const PersistedSimulationSchema = z
     algae: BloomsSchema,
     rng: RngStateSchema,
     alertState: AlertStateSchema,
-    seed: TankSeedSchema.optional(),
-    currentPreset: z.string(),
+    currentPreset: z.enum(PRESETS.map(({ id }) => id)),
   })
   .strict()
   .transform((simulation) => ({ ...simulation, clutches: clutchesWithMothers(simulation.clutches, simulation.fish) }));
@@ -652,6 +623,7 @@ export const PersistedUISchema = z
 export const PersistedStateSchema = z
   .object({
     version: z.literal(PERSISTENCE_VERSION),
+    stateVersion: z.literal(STATE_VERSION),
     simulation: PersistedSimulationSchema,
     tunableConfig: TunableConfigSchema,
     ui: PersistedUISchema,
