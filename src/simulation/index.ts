@@ -95,7 +95,9 @@ export type { ResourceDefinition, ResourceKey } from './resources/index.js';
 export {
   getPpm,
   getMassFromPpm,
+  guildIn,
   guildPopulation,
+  kindPopulation,
   getDkh,
   kitDkh,
   getKhMass,

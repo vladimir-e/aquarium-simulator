@@ -111,8 +111,8 @@ describe('WaterSection', () => {
     expect(within(biofilter).getByText('uncycled')).toBeTruthy();
     expect(within(biofilter).getByText('AOB')).toBeTruthy();
     expect(within(biofilter).getByText('NOB')).toBeTruthy();
-    expect(within(biofilter).getByText(/Uncycled\./)).toBeTruthy();
-    expect(within(biofilter).getByText(/The cycle alone peaks nitrite at|No nitrite peak within/)).toBeTruthy();
+    expect(within(biofilter).getByText(/^Nitrite rising at/)).toBeTruthy();
+    expect(within(biofilter).getByText(/The cycle alone peaks nitrite at/)).toBeTruthy();
   });
 
   it('names every waste source, and every pool that rots, on an unstocked soil tank', () => {

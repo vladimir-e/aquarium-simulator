@@ -9,6 +9,7 @@ import {
   colonyHour,
   colonyQuarters,
   nitrify,
+  secondStep,
   shear,
   sustainedColony,
   unionizedAmmoniaFraction,
@@ -20,7 +21,9 @@ import {
   addOrganics,
   decompose,
   poolShares,
+  rotShare,
   scaleOrganics,
+  type PoolHour,
   type PoolShares,
   type SimulationState,
 } from '../../simulation/index.js';
@@ -33,19 +36,24 @@ import {
   COLONY_KEYS,
   getPpm,
   HABITATS,
+  KINDS,
+  NITRIFIERS,
   type Colonies,
   type Guild,
   type Habitat,
+  type Nitrifier,
 } from '../../simulation/resources/index.js';
 import { alertLines } from '../../simulation/livestock/tolerance.js';
+import { consistentHour } from '../../simulation/core/kinetics.js';
 import { sum } from '../../simulation/core/sum.js';
 import { getGhMass, getKhMass } from '../../simulation/resources/helpers.js';
 import { getPh } from '../../simulation/core/carbonate.js';
-import { alkalinityMoved, MW_NH3, NH3_TO_NO2_MASS_RATIO, PROTONS_PER_N } from '../../simulation/core/chemistry.js';
+import { alkalinityMoved, MW_NH3, PROTONS_PER_N } from '../../simulation/core/chemistry.js';
 import type { OrganicResourceKey } from '../../simulation/resources/index.js';
 import { READINGS } from '../../readings/index.js';
 import type { HourAhead } from './ahead.js';
 import { grazedShare, wasteInflow } from './waste.js';
+import { TICKS_PER_DAY } from '../utils/clock.js';
 
 /** Within a tenth of the most the surfaces will hold, %, a colony counts as having no room left. */
 const SURFACE_BOUND_PCT = 90;
@@ -130,9 +138,10 @@ export interface BacteriaReadout {
   /** Both toxins under the level the alerts fire at, where the tank's most sensitive animal starts to be harmed. */
   underEdge: boolean;
   /**
-   * Whether each colony clears what arrives at it with its toxin standing at
-   * that level. Uptake and delivery both rise with the concentration, so one
-   * that does settles below it, and one that does not climbs past it.
+   * Whether each colony clears what arrives at it, a standing meal counted by its
+   * mean over the day ahead, with its toxin standing at that level. Uptake and
+   * delivery both rise with the concentration, so one that does settles below it,
+   * and one that does not climbs past it.
    */
   holds: Record<Guild, boolean>;
   /** Whether each colony could turn over enough to count as a biofilter at all. */
@@ -159,7 +168,7 @@ function readColony(
   state: SimulationState,
   guild: Guild,
   quarters: Record<Habitat, Quarters>,
-  { oxygen, freeAmmonia }: Pick<Nitrified, 'oxygen' | 'freeAmmonia'>,
+  { oxygen, inhibitors }: Pick<Nitrified, 'oxygen' | 'inhibitors'>,
   config: NitrogenCycleConfig
 ): Colony {
   const { resources: colonies } = state;
@@ -170,8 +179,13 @@ function readColony(
     HABITATS.map((habitat) => {
       const { ceiling, flow } = quarters[habitat];
       const shedRate = config.detachmentRate * shear(quarters[habitat], config);
-      const held = sustainedColony(guild, colonies.temperature, oxygen[habitat], ceiling, freeAmmonia[habitat], shedRate, config);
-      return held > 0 ? flow * Math.min(1, colonies[COLONY_KEYS[habitat][guild]] / held) : 0;
+      const taken = sum(
+        KINDS[guild].map((kind) => {
+          const held = sustainedColony(kind, colonies.temperature, oxygen[habitat], ceiling, inhibitors[habitat], shedRate, config);
+          return held > 0 ? colonies[COLONY_KEYS[habitat][kind]] / held : 0;
+        })
+      );
+      return flow * Math.min(1, taken);
     })
   );
   return {
@@ -205,6 +219,16 @@ export function colonyCount(units: number): string {
   return step === 0 ? Math.round(cells).toString() : `${cells.toFixed(1)} ${SI_PREFIXES[step]}`;
 }
 
+/**
+ * What a pool releases an hour over the day ahead, against what it releases this
+ * hour, as it runs down with nothing added: a meal left standing gives up most of
+ * itself in its first hours, and a colony has the day to work it down.
+ */
+export function meanOverDay({ shares }: PoolHour): number {
+  const lost = rotShare(shares) + shares.settling;
+  return lost > 0 ? (1 - (1 - lost) ** TICKS_PER_DAY) / (lost * TICKS_PER_DAY) : 1;
+}
+
 export function bacteriaReadout(
   state: SimulationState,
   config: TunableConfig,
@@ -227,8 +251,8 @@ export function bacteriaReadout(
   const met = { ammonia: r.ammonia - flora + gills, nitrite: r.nitrite };
   const chainOn = (stocks: typeof met): Nitrified =>
     nitrify({ ...stocks, water, temperature: r.temperature, ph: ahead.ph }, r, quarters, ahead.oxygen, nc);
-  const { ammoniaConsumed, nitriteProduced, nitriteConsumed, capacity, oxygen, freeAmmonia } = chainOn(met);
-  const throughput = (guild: Guild): number => getPpm(sum(Object.values(capacity[guild])), water);
+  const { ammoniaConsumed, nitriteProduced, nitriteConsumed, capacity, oxygen, inhibitors } = chainOn(met);
+  const throughput = (kind: Nitrifier): number => getPpm(sum(Object.values(capacity[kind])), water);
 
   const rates: ConversionRates = {
     wasteToAmmonia: getPpm(ammoniaProduced, water),
@@ -244,19 +268,27 @@ export function bacteriaReadout(
   };
   const edge = alertLines(state);
   const underEdge = (READINGS.nh3.read(state) ?? 0) < edge.ammonia && (READINGS.no2.read(state) ?? 0) < edge.nitrite;
-  const ammoniaLoad = Math.max(0, ammoniaProduced + food + gills - flora);
-  const nitriteLoad = ammoniaLoad * NH3_TO_NO2_MASS_RATIO;
+  const ammoniaLoad = Math.max(0, ammoniaProduced + food * meanOverDay(ahead.rot.food) + gills - flora);
+  const arriving = (ammonia: number): Nitrified => chainOn({ ammonia: ammonia + ammoniaLoad, nitrite: edge.nitrite * water });
   const ammoniaEdge = (edge.ammonia / unionizedAmmoniaFraction(ahead.ph, r.temperature)) * water;
-  const ammoniaCleared = chainOn({ ...met, ammonia: ammoniaEdge + ammoniaLoad }).ammoniaConsumed;
-  const nitriteToCome = Math.max(0, nitriteLoad - nitriteProduced);
-  const nitriteCleared = chainOn({ ...met, nitrite: edge.nitrite * water + nitriteToCome }).nitriteConsumed;
-  const holds = { aob: ammoniaCleared >= ammoniaLoad, nob: nitriteCleared >= nitriteLoad };
-  const turnsOver = {
-    aob: throughput('aob') >= MIN_CLEARANCE_PPM_PER_HOUR,
-    nob: throughput('nob') >= MIN_CLEARANCE_PPM_PER_HOUR,
+  const atEdge = arriving(ammoniaEdge);
+  const ammoniaHeld = atEdge.ammoniaConsumed >= ammoniaLoad;
+  // The nitrite is asked of a tank whose ammonia stands where the load is worked
+  // and no more: a stock over that feeds the nitrite oxidisers more than ever arrives.
+  const workedFrom = (ammonia: number): { hour: Nitrified; left: number } => {
+    const hour = arriving(ammonia);
+    return { hour, left: ammonia + ammoniaLoad - hour.ammoniaConsumed };
   };
-  const aob = readColony(state, 'aob', quarters, { oxygen, freeAmmonia }, nc);
-  const nob = readColony(state, 'nob', quarters, { oxygen, freeAmmonia }, nc);
+  const atRest = ammoniaHeld
+    ? consistentHour(Math.min(r.ammonia, ammoniaEdge), workedFrom, ({ left }) => left).hour
+    : atEdge;
+  const holds = { aob: ammoniaHeld, nob: atRest.nitriteConsumed >= atRest.nitriteProduced };
+  const turnsOver = {
+    aob: sum(KINDS.aob.map(throughput)) >= MIN_CLEARANCE_PPM_PER_HOUR,
+    nob: sum(NITRIFIERS.map((kind) => throughput(kind) * (kind === 'nob' ? 1 : secondStep(kind, nc)))) >= MIN_CLEARANCE_PPM_PER_HOUR,
+  };
+  const aob = readColony(state, 'aob', quarters, { oxygen, inhibitors }, nc);
+  const nob = readColony(state, 'nob', quarters, { oxygen, inhibitors }, nc);
   return {
     aob,
     nob,
@@ -331,14 +363,9 @@ export function projectNitritePeak(
   let ammonia = r.ammonia;
   let { kh, gh } = r;
   let nitrite = r.nitrite;
-  const colonies: Colonies = {
-    surfaceAob: r.surfaceAob,
-    surfaceNob: r.surfaceNob,
-    bedAob: r.bedAob,
-    bedNob: r.bedNob,
-    mediaAob: r.mediaAob,
-    mediaNob: r.mediaNob,
-  };
+  const colonies = Object.fromEntries(
+    HABITATS.flatMap((habitat) => Object.values(COLONY_KEYS[habitat]).map((key) => [key, r[key]]))
+  ) as Colonies;
 
   let peakPpm = getPpm(nitrite, water);
   let peakAt = 0;
@@ -440,11 +467,6 @@ export function bacteriaSummary(
 
   if (!holds.aob && rates.netAmmonia > 0) {
     return `Uncycled. Ammonia arrives faster than the young AOB colony can oxidise it, and climbs until the colony grows into it.${peakClause(peak())}`;
-  }
-
-  if (!holds.nob && nob.count < aob.count && rates.netNitrite > 0) {
-    const behind = Math.round((1 - nob.count / aob.count) * 100);
-    return `NOB trail AOB by ${behind}\u00a0% — nitrite accumulates until the colony catches up.${peakClause(peak())}`;
   }
 
   if (underEdge) {

@@ -57,7 +57,7 @@ describe('openTank', () => {
 
   it('opens an uncycled tank new, with everything its life puts in it there at once', () => {
     const { state, refusals } = openTank({ ...findSetup('shrimp-fish'), uncycled: true }, DEFAULT_CONFIG);
-    expect([state.tick, state.resources.mediaAob]).toEqual([0, 0]);
+    expect([state.tick, state.resources.mediaComammox]).toEqual([0, 0]);
     expect([state.fish.length, state.plants.length, state.colonies.length]).toEqual([6, 6, 1]);
     expect(refusals).toEqual([]);
   });

@@ -147,6 +147,71 @@ const ROOT_TOLERANCE = 1e-12;
 const ROOT_STEPS = 100;
 
 /**
+ * What several Monod consumers draw from one stock over one tick, each on its
+ * own curve read at the level they leave together: `monodUptake` for more than
+ * one, and exactly it where one draws alone. One that saturates on a trace, its
+ * half-saturation 0, is served first and in full, as `monodUptake` has it, and
+ * where several such ask more than the stock holds they share it by capacity.
+ */
+export function monodUptakes(stock: number, capacities: readonly number[], halfSaturations: readonly number[]): number[] {
+  let sated = 0;
+  let curved = 0;
+  let total = 0;
+  let sharpest = Infinity;
+  for (let i = 0; i < capacities.length; i++) {
+    const capacity = capacities[i]!;
+    if (capacity <= 0) continue;
+    if (halfSaturations[i]! <= 0) sated += capacity;
+    else {
+      curved++;
+      total += capacity;
+      sharpest = Math.min(sharpest, halfSaturations[i]!);
+    }
+  }
+  const served = stock <= 0 || sated <= 0 ? 0 : Math.min(1, stock / sated);
+  const rest = Math.max(0, stock - served * sated);
+  const left = curved > 1 ? levelLeft(rest, total, sharpest, capacities, halfSaturations) : 0;
+  return capacities.map((capacity, i) => {
+    const half = halfSaturations[i]!;
+    if (capacity <= 0) return 0;
+    if (half <= 0) return capacity * served;
+    return curved > 1 ? capacity * monodFactor(left, half) : monodUptake(rest, capacity, half);
+  });
+}
+
+/**
+ * The level the consumers with a curve leave of a stock: the root of what is left
+ * plus what is drawn at it. That rises ever more slowly with the level, so Newton's
+ * steps climb to the root from below. They open where one consumer of every
+ * capacity on the `sharpest` curve would leave the stock, which is under it, and
+ * on it where the curves are alike or one kind draws next to nothing.
+ */
+function levelLeft(
+  stock: number,
+  total: number,
+  sharpest: number,
+  capacities: readonly number[],
+  halfSaturations: readonly number[]
+): number {
+  let left = stock - monodUptake(stock, total, sharpest);
+  for (let step = 0; step < ROOT_STEPS; step++) {
+    let short = stock - left;
+    let slope = 1;
+    for (let i = 0; i < capacities.length; i++) {
+      const capacity = capacities[i]!;
+      const half = halfSaturations[i]!;
+      if (capacity <= 0 || half <= 0) continue;
+      const reach = half + left;
+      short -= (capacity * left) / reach;
+      slope += (capacity * half) / (reach * reach);
+    }
+    if (Math.abs(short) <= stock * ROOT_TOLERANCE) break;
+    left = Math.max(0, left + short / slope);
+  }
+  return left;
+}
+
+/**
  * The stock several consumers leave over one tick, each drawing on it with
  * its own curve read where the tick ends, the way `monodUptake` reads one:
  * the root of `left = stock − draw(left)`, `draw` their total at that level.
@@ -237,8 +302,8 @@ export function consistentHour<T>(from: number, run: (level: number) => T, left:
  * within: where what the flow brings, less what it carries back out, pays the
  * draw. Water that never moves runs out.
  */
-export function levelInside(level: number, flow: number, draw: (inside: number) => number): number {
-  return flow > 0 ? stockLeft(level, (inside) => draw(inside) / flow) : 0;
+export function levelInside(level: number, flow: number, draw: (inside: number) => number, from = level): number {
+  return flow > 0 ? stockLeft(level, (inside) => draw(inside) / flow, from) : 0;
 }
 
 /** Where an increasing `f` crosses zero between `lo` and `hi`, by halving. */

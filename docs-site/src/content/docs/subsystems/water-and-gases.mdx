@@ -150,23 +150,24 @@ rather than two coefficients.
 | Fish metabolism | − `1.456` mg per mg of reserve burned; − `2.664` per mg of carbon in a meal's excess | + `3.664` per mg of carbon either releases | `1.00`, on all it takes in and burns ([Livestock](/subsystems/livestock/#the-ledger)) |
 | Aerobic rot | − `2.664` per mg of carbon oxidised | + `3.664` per mg of carbon | `0.20` |
 | Anaerobic rot | — | + `3.664` per mg of carbon | slides in as the aerobic path runs short |
-| Ammonia oxidation | − `2.819` mg per mg NH₃ | — | `0.30` |
-| Nitrite oxidation | − `0.348` mg per mg NO₂⁻ | — | `1.10` |
+| Ammonia oxidation | − `2.819` mg per mg NH₃ | — | `0.10` comammox, `0.30` *Nitrosomonas* |
+| Nitrite oxidation | − `0.348` mg per mg NO₂⁻ | — | `0.54` |
 | Gas exchange | ± toward saturation | ± toward saturation | — |
 
 | `K` | Rate left at 8.26 mg/L | Rate left at 2.0 mg/L |
 |---|---|---|
+| `0.10` — comammox | 98.8 % | 95.2 % |
 | `0.20` — rot | 97.6 % | 90.9 % |
-| `0.30` — AOB | 96.5 % | 87.0 % |
-| `1.10` — NOB | 88.2 % | 64.5 % |
+| `0.30` — *Nitrosomonas* | 96.5 % | 87.0 % |
+| `0.54` — NOB | 93.9 % | 78.7 % |
 
 Three consequences, and all three are the point. **Demand falls with supply** —
 a tank cannot draw oxygen it does not have, because the draw shrinks as the
 stock does. **Rot slows rather than stops** — as the
 oxygen runs out it slides to its anaerobic pace, a fifth of the aerobic by
 default, drawing none and still breathing its carbon out as CO₂. **The guild
-that needs the most air suffers first** — NOB carry nearly four times AOB's
-constant, which is where standing nitrite in an under-aerated tank comes from.
+that needs the most air suffers first** — NOB carry two to five times the
+ammonia oxidisers' constant, which is where standing nitrite in an under-aerated tank comes from.
 A fish or a flora short of air gives up growth first and upkeep after, burning
 only what it can.
 

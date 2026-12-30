@@ -40,22 +40,24 @@ at days 15, 30 and 90 on the same bands.
 it, and a check of what must happen. A check is a relation over the run, often
 against the same tank kept well, and never a pinned number.
 
-| Story | What must happen |
-|---|---|
-| A new tank cycles | Ammonia peaks and falls, nitrite after it, nitrate rises, and both toxins end under their alert lines |
-| An uncycled tank poisons its fish | Ammonia and nitrite pass their lines, the fish sicken and die after the peak; the same fish in a cycled tank stay well |
-| Overfeeding crashes a full tank | Waste piles up, free ammonia passes its line, oxygen sags and the fish suffocate; on the ration, or under an air pump, they live |
-| Overfeeding fouls an ordinary tank | Nitrate climbs, ammonia passes its line and the fish sicken |
-| Plants and algae fight for the light | Under long bright days a sparse tank ends far more covered than a planted one, whose plants hold |
-| Plants grow on what they are given | With CO₂ a planting outgrows itself without it, and in the dark it dies back |
-| Rock and wood change the water | In soft water limestone raises KH and GH, driftwood lowers pH |
-| Alkaline water wears on tetras | Past pH 8 most neons die and the guppies beside them do not |
-| Hot water cooks a tank | At 90 °F the neons, corydoras and carpet die, the guppies and java fern live; in a cool room all do |
-| An old tank's pH collapses | KH runs out, pH falls and takes the angelfish but not the neons, ammonium stands harmless until a big change with harder water makes it toxic |
-| A filter left off crashes the colony | The bacteria on the media die, ammonia and nitrite rise, and the colony is weeks growing back |
-| A dead fish fouls the water | In a small tank its body raises ammonia, and lies long enough to be taken out |
-| A stocked tank finds its population | A guppy pair, and a shrimp colony, multiply and then level off |
-| A snail boom follows the food | An overfed colony ends several times a rationed one, of which a handful live on |
+| Story | What must happen | Open: not so yet |
+|---|---|---|
+| A new tank cycles | Ammonia peaks and falls, nitrite after it, nitrate rises, and both toxins end under their alert lines | |
+| One kind starts a tank and another keeps it | *Nitrosomonas* are most of a new tank's ammonia oxidisers for four weeks and under a tenth of an established one's, which stands clearly less nitrite after a spill of ammonia than it would settled on *Nitrosomonas* alone | |
+| An overdosed fishless cycle sticks | In soft water the buffer is spent and nitrite piles up and stays; on the same doses hard water, or half of it changed a week, sees the cycle through | |
+| An uncycled tank poisons its fish | Nitrite stands past its line for ten days and more and the fish sicken; the same fish in a cycled tank stay well | Free ammonia passes its line, and most of the fish die |
+| Overfeeding crashes a full tank | Waste piles up, nitrite and free ammonia pass their lines, oxygen sags and the fish suffocate; on the ration none of it happens, and under an air pump they live | |
+| Overfeeding fouls an ordinary tank | Nitrate climbs to several times what the ration leaves, and nitrite passes its line | The fish sicken or die |
+| Plants and algae fight for the light | Under long bright days a sparse tank ends far more covered than a planted one, whose plants hold | |
+| Plants grow on what they are given | With CO₂ a planting outgrows itself without it, and in the dark it dies back | |
+| Rock and wood change the water | In soft water limestone raises KH and GH, driftwood lowers pH and spends KH | |
+| Alkaline water wears on tetras | Past pH 8 most neons die and the guppies beside them do not | |
+| Hot water cooks a tank | At 90 °F the neons, corydoras and carpet die, the guppies and java fern live; in a cool room all do | |
+| An old tank's pH collapses | KH runs out, pH falls and the cycle stalls on ammonium, not nitrite; it stands harmless to the neons and corydoras until a big change with harder water makes it toxic within the day | The acid takes the angelfish, and some of the hardy fish come through the rescue |
+| A filter left off crashes the colony | Ammonia and nitrite rise past anything the tank stood at before | The bacteria on the media collapse, and are weeks growing back |
+| A dead fish fouls the water | In a small tank its body raises ammonia | It lies whole for a day, to be taken out |
+| A stocked tank finds its population | A guppy pair multiplies; a shrimp colony grows and levels off | The guppies level off |
+| A snail boom follows the food | An overfed colony booms and ends several times a rationed one | A handful live on on the ration |
 
 A check or a reading the engine does not get right yet is marked open, with the
 question it leaves and how far off it is excused. It fails nothing while it stays

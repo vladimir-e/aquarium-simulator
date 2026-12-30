@@ -207,16 +207,22 @@ export interface Resources {
   gh: number;
 
   // Bacteria populations (nitrogen cycle)
-  /** Ammonia-oxidizing bacteria on the glass and hardscape, 10⁶ cells */
-  surfaceAob: number;
+  /** Nitrosomonas on the glass and hardscape, 10⁶ cells: ammonia to nitrite */
+  surfaceNitrosomonas: number;
+  /** Comammox Nitrospira on the glass and hardscape, 10⁶ cells: ammonia to nitrate */
+  surfaceComammox: number;
   /** Nitrite-oxidizing bacteria on the glass and hardscape, 10⁶ cells */
   surfaceNob: number;
-  /** Ammonia-oxidizing bacteria in the bed, 10⁶ cells */
-  bedAob: number;
+  /** Nitrosomonas in the bed, 10⁶ cells */
+  bedNitrosomonas: number;
+  /** Comammox Nitrospira in the bed, 10⁶ cells */
+  bedComammox: number;
   /** Nitrite-oxidizing bacteria in the bed, 10⁶ cells */
   bedNob: number;
-  /** Ammonia-oxidizing bacteria on the filter media, 10⁶ cells */
-  mediaAob: number;
+  /** Nitrosomonas on the filter media, 10⁶ cells */
+  mediaNitrosomonas: number;
+  /** Comammox Nitrospira on the filter media, 10⁶ cells */
+  mediaComammox: number;
   /** Nitrite-oxidizing bacteria on the filter media, 10⁶ cells */
   mediaNob: number;
 }
@@ -335,7 +341,7 @@ export function quietAlerts(): AlertState {
  * `SimulationState` or `TunableConfig`, or what a number stored in them means,
  * changes: a state saved under another is refused, not migrated.
  */
-export const STATE_VERSION = 30;
+export const STATE_VERSION = 33;
 
 export interface SimulationState {
   /** Current simulation tick (1 tick = 1 hour) */
@@ -643,11 +649,14 @@ export function createSimulation(config: SimulationConfig, rngSeed?: number): Si
       kh: getKhMass(effectiveTapKh, tankCapacity),
       gh: getGhMass(effectiveTapGh, tankCapacity),
       // Bacteria (nitrogen cycle)
-      surfaceAob: 0,
+      surfaceNitrosomonas: 0,
+      surfaceComammox: 0,
       surfaceNob: 0,
-      bedAob: 0,
+      bedNitrosomonas: 0,
+      bedComammox: 0,
       bedNob: 0,
-      mediaAob: 0,
+      mediaNitrosomonas: 0,
+      mediaComammox: 0,
       mediaNob: 0,
     },
     environment: {

@@ -187,8 +187,8 @@ describe('rescape', () => {
         hardscape: { items: [createHardscapeItem('rock', 'neutral_rock')] },
       }),
       (draft) => {
-        draft.resources.surfaceAob = 1000;
-        draft.resources.bedAob = 400;
+        draft.resources.surfaceComammox = 1000;
+        draft.resources.bedComammox = 400;
         for (const kind of ALGAE_KINDS) draft.algae[kind] = bloomAt(draft, kind, 40, 80);
       }
     );
@@ -198,8 +198,8 @@ describe('rescape', () => {
     const swapped = rescape(state, 'sand');
 
     expect(swapped.equipment.substrate.type).toBe('sand');
-    expect(swapped.resources.bedAob).toBe(0);
-    expect(swapped.resources.surfaceAob).toBeCloseTo(1000 * (1 - calculateFloorArea(100) / calculateSurface(state)), 9);
+    expect(swapped.resources.bedComammox).toBe(0);
+    expect(swapped.resources.surfaceComammox).toBeCloseTo(1000 * (1 - calculateFloorArea(100) / calculateSurface(state)), 9);
   });
 
   it('takes the floor’s share of every bloom out with the bed, keeping what the rest of its habitat holds', () => {
@@ -223,13 +223,13 @@ describe('rescape', () => {
 describe('swapFilter', () => {
   const running = (): SimulationState =>
     produce(createSimulation({ tankCapacity: 100, filter: { enabled: true, type: 'hob' } }), (draft) => {
-      Object.assign(draft.resources, { surfaceAob: 1000, surfaceNob: 500, mediaAob: 800, mediaNob: 400 });
+      Object.assign(draft.resources, { surfaceComammox: 1000, surfaceNob: 500, mediaComammox: 800, mediaNob: 400 });
     });
 
   it('takes the media’s colony out with the old filter and leaves the tank’s own', () => {
     const { equipment, resources } = swapFilter(running(), 'canister');
     expect(equipment.filter.type).toBe('canister');
-    expect(resources).toMatchObject({ surfaceAob: 1000, surfaceNob: 500, mediaAob: 0, mediaNob: 0 });
+    expect(resources).toMatchObject({ surfaceComammox: 1000, surfaceNob: 500, mediaNitrosomonas: 0, mediaComammox: 0, mediaNob: 0 });
   });
 
   it('settles the flow and air the new filter drives', () => {
@@ -251,9 +251,9 @@ describe('swapFilter', () => {
 describe('disturbBed', () => {
   const settled = (): SimulationState =>
     produce(createSimulation({ tankCapacity: 100, substrate: { type: 'aqua_soil' } }), (draft) => {
-      draft.resources.surfaceAob = 1000;
+      draft.resources.surfaceComammox = 1000;
       draft.resources.surfaceNob = 500;
-      draft.resources.bedAob = 400;
+      draft.resources.bedComammox = 400;
       draft.resources.bedNob = 200;
       draft.resources.waste = NO_ORGANICS;
       draft.equipment.substrate.organicReserve = portion(LEAN, 2);
@@ -275,16 +275,16 @@ describe('disturbBed', () => {
     const floor = calculateFloorArea(100) / calculateSurface(state);
     const after = disturbed(state, 0.25).resources;
 
-    expect(after.bedAob).toBeCloseTo(300, 9);
+    expect(after.bedComammox).toBeCloseTo(300, 9);
     expect(after.bedNob).toBeCloseTo(150, 9);
-    expect(after.surfaceAob).toBeCloseTo(1000 * (1 - 0.25 * floor), 9);
+    expect(after.surfaceComammox).toBeCloseTo(1000 * (1 - 0.25 * floor), 9);
     expect(after.surfaceNob).toBeCloseTo(500 * (1 - 0.25 * floor), 9);
-    expect(disturbed(state, 1).resources.bedAob).toBe(0);
+    expect(disturbed(state, 1).resources.bedComammox).toBe(0);
   });
 
   it('scrapes nothing off a bare floor', () => {
-    const bare = produce(createSimulation({ tankCapacity: 100 }), (draft) => void (draft.resources.surfaceAob = 1000));
-    expect(disturbed(bare, 1).resources.surfaceAob).toBe(1000);
+    const bare = produce(createSimulation({ tankCapacity: 100 }), (draft) => void (draft.resources.surfaceComammox = 1000));
+    expect(disturbed(bare, 1).resources.surfaceComammox).toBe(1000);
   });
 
   it('leaves the tank as it was for a share of nothing', () => {
@@ -308,7 +308,7 @@ describe('hardscape moves', () => {
         hardscape: { items: [createHardscapeItem('rock', 'neutral_rock')] },
       }),
       (draft) => {
-        draft.resources.surfaceAob = 1000;
+        draft.resources.surfaceComammox = 1000;
       }
     );
 
@@ -316,7 +316,7 @@ describe('hardscape moves', () => {
     const state = scaped();
     const placed = placeHardscape(state, createHardscapeItem('wood', 'driftwood'));
 
-    expect(placed.resources.surfaceAob).toBe(1000);
+    expect(placed.resources.surfaceComammox).toBe(1000);
     expect(placed.resources.surface).toBe(calculateSurface(placed));
     expect(placed.resources.surface).toBeGreaterThan(calculateSurface(state));
   });
@@ -333,7 +333,7 @@ describe('hardscape moves', () => {
 
     expect(lifted.equipment.hardscape.items).toEqual([]);
     expect(lifted.resources.surface).toBe(calculateSurface(lifted));
-    expect(lifted.resources.surfaceAob).toBeCloseTo(
+    expect(lifted.resources.surfaceComammox).toBeCloseTo(
       1000 * (lifted.resources.surface / calculateSurface(state)) * (1 - stirred),
       9
     );
@@ -344,7 +344,7 @@ describe('hardscape moves', () => {
     const state = produce(scaped(), (draft) => void (draft.tank.hardscapeSlots = 0));
     const lifted = liftHardscape(state, 'rock');
 
-    expect(Number.isFinite(lifted.resources.surfaceAob)).toBe(true);
+    expect(Number.isFinite(lifted.resources.surfaceComammox)).toBe(true);
     expect(lifted.equipment.substrate.organicReserve).toBe(state.equipment.substrate.organicReserve);
   });
 
@@ -382,7 +382,7 @@ describe('hardscape moves', () => {
     expect(reset.equipment.hardscape.items[0]!.tannins).toBeGreaterThan(0);
     expect(reset.equipment.substrate.organicReserve).toEqual(NO_ORGANICS);
     expect(reset.resources.surface).toBe(calculateSurface(reset));
-    expect(reset.resources.surfaceAob).toBeLessThan(state.resources.surfaceAob);
+    expect(reset.resources.surfaceComammox).toBeLessThan(state.resources.surfaceComammox);
   });
 
   it('takes the lifted pieces’ share of every bloom out and sets them back bare', () => {

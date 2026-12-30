@@ -24,7 +24,7 @@ npm run validate -- community filter-off           # named cases
 npm run validate -- --json=/tmp/validate.json      # the same, machine-readable; bare --json prints it
 ```
 
-The presets go by their ids, the scenario tanks by their names in the table and the stories by theirs: `new-tank-cycles`, `uncycled-water-poisons`, `overfeeding-crashes`, `ordinary-tank-overfed`, `plants-against-algae`, `plants-grow-on-light-and-co2`, `rock-and-wood-change-the-water`, `alkaline-water-wears-on-tetras`, `hot-water-cooks`, `old-tank-collapses`, `filter-off`, `dead-fish-fouls`, `guppies-find-their-population`, `shrimp-find-their-population`, `snails-follow-the-food`. To look closer at a preset that went off, open it in the scenarios below: `npm run scenarios -- overcrowded --days=300`.
+The presets go by their ids, the scenario tanks by their names in the table and the stories by theirs: `new-tank-cycles`, `starters-give-way`, `overdosed-cycle-sticks`, `uncycled-water-poisons`, `overfeeding-crashes`, `ordinary-tank-overfed`, `plants-against-algae`, `plants-grow-on-light-and-co2`, `rock-and-wood-change-the-water`, `alkaline-water-wears-on-tetras`, `hot-water-cooks`, `old-tank-collapses`, `filter-off`, `dead-fish-fouls`, `guppies-find-their-population`, `shrimp-find-their-population`, `snails-follow-the-food`. To look closer at a preset that went off, open it in the scenarios below: `npm run scenarios -- overcrowded --days=300`.
 
 ## Scenarios
 

@@ -151,13 +151,13 @@ export const HOT = testTank('hot', {
   life: [
     ...plant(1, 'java_fern', 3),
     ...cycled(42),
-    ...plant(55, 'monte_carlo', 5),
-    ...fish(56, 'neon_tetra', 8),
-    ...fish(56, 'corydoras', 4),
-    ...fish(56, 'guppy', 6, { sex: 'male' }),
+    ...plant(42, 'monte_carlo', 5),
+    ...fish(43, 'neon_tetra', 8),
+    ...fish(43, 'corydoras', 4),
+    ...fish(43, 'guppy', 6, { sex: 'male' }),
     ...hotKeeper,
   ],
-  age: 56,
+  age: 43,
   keeper: { schedule: hotKeeper },
 });
 

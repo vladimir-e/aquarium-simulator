@@ -20,6 +20,8 @@ export const MW_N = 14.01;
 export const MW_NH3 = 17.03;
 /** Nitrite, NO2⁻ (g/mol). */
 export const MW_NO2 = 46.01;
+/** Nitrous acid, HNO2 (g/mol). */
+export const MW_HNO2 = 47.01;
 /** Nitrate, NO3⁻ (g/mol). */
 export const MW_NO3 = 62.0;
 /** Molecular oxygen (g/mol). */

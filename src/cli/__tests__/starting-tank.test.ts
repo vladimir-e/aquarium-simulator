@@ -14,7 +14,7 @@ describe('the tank a session starts on', () => {
       [startingTank('community', { empty: true }), tank.tankCapacity],
       [startingTank('community', { capacity: 120 }), 120],
     ] as const) {
-      expect([start.tick, start.fish, start.plants, start.resources.surfaceAob]).toEqual([0, [], [], 0]);
+      expect([start.tick, start.fish, start.plants, start.resources.surfaceComammox]).toEqual([0, [], [], 0]);
       expect(start.tank.capacity).toBe(capacity);
       expect(start.equipment.filter.type).toBe(tank.filter!.type);
       expect(start.equipment.substrate.type).toBe(tank.substrate!.type);

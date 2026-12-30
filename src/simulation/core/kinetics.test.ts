@@ -11,6 +11,7 @@ import {
   meanOfExp,
   monodFactor,
   monodUptake,
+  monodUptakes,
   risingRoot,
   stockLeft,
   thermalPerformance,
@@ -227,6 +228,58 @@ describe('monodUptake', () => {
   it('draws nothing from an empty stock or with no capacity', () => {
     expect(monodUptake(0, 1, 0.5)).toBe(0);
     expect(monodUptake(1, 0, 0.5)).toBe(0);
+  });
+});
+
+describe('monodUptakes', () => {
+  const total = (uptakes: readonly number[]): number => uptakes.reduce((all, uptake) => all + uptake, 0);
+
+  it('draws each curve at the level they leave together, never more than the stock', () => {
+    for (const stock of [1e-6, 0.01, 1, 100]) {
+      for (const capacities of [[0.2, 3], [50, 1e-3], [1e6, 1e6, 0]]) {
+        const halves = [0.003, 0.5, 0];
+        const uptakes = monodUptakes(stock, capacities, halves);
+        expect(total(uptakes)).toBeLessThanOrEqual(stock * (1 + 1e-12));
+        const [first, second] = capacities.map((capacity, i) => (halves[i]! * uptakes[i]!) / (capacity - uptakes[i]!));
+        expect(first! / second!).toBeCloseTo(1, 6);
+        expect((stock - total(uptakes)) / stock).toBeCloseTo(first! / stock, 9);
+      }
+    }
+  });
+
+  it('is one consumer’s uptake shared out, where they are alike or all but one draws nothing', () => {
+    const alone = monodUptake(2, 1, 0.5);
+    const shared = monodUptakes(2, [0.3, 0.7], [0.5, 0.5]);
+    expect(total(shared)).toBeCloseTo(alone, 12);
+    expect(shared[0]! / shared[1]!).toBeCloseTo(3 / 7, 12);
+    expect(monodUptakes(2, [0, 1], [0.1, 0.5])).toEqual([0, alone]);
+  });
+
+  it('never draws past the stock, whatever mix of curves and none its consumers have', () => {
+    for (const stock of [1e-6, 1, 100]) {
+      for (const halves of [[0, 0], [0, 0.5], [0.003, 0], [0, 0, 0.5], [0, 0.003, 0.5], [0.003, 0.5, 2]]) {
+        for (const each of [1e-3, 1, 1e6]) {
+          const capacities = halves.map((_, i) => each * (i + 1));
+          const uptakes = monodUptakes(stock, capacities, halves);
+          expect(total(uptakes)).toBeLessThanOrEqual(stock * (1 + 1e-12));
+          expect(uptakes.every((uptake, i) => uptake >= 0 && uptake <= capacities[i]!)).toBe(true);
+        }
+      }
+    }
+    expect(monodUptakes(1, [1, 1], [0, 0])).toEqual([0.5, 0.5]);
+    expect(monodUptakes(3, [1, 1], [0, 0])).toEqual([1, 1]);
+  });
+
+  it('serves one with no half-saturation as one with next to none', () => {
+    for (const stock of [0.5, 5]) {
+      const [none, trace] = [0, 1e-9].map((half) => monodUptakes(stock, [1, 2], [half, 0.5]));
+      expect(none![0]).toBeCloseTo(trace![0]!, 6);
+      expect(none![1]).toBeCloseTo(trace![1]!, 6);
+    }
+  });
+
+  it('draws nothing from an empty stock', () => {
+    expect(monodUptakes(0, [1, 2], [0.5, 0.1])).toEqual([0, 0]);
   });
 });
 

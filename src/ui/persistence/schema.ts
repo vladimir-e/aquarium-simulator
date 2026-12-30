@@ -94,11 +94,14 @@ const ResourcesSchema = z
     co2: z.number().min(0),
     kh: z.number(),
     gh: z.number().min(0),
-    surfaceAob: z.number().min(0),
+    surfaceNitrosomonas: z.number().min(0),
+    surfaceComammox: z.number().min(0),
     surfaceNob: z.number().min(0),
-    bedAob: z.number().min(0),
+    bedNitrosomonas: z.number().min(0),
+    bedComammox: z.number().min(0),
     bedNob: z.number().min(0),
-    mediaAob: z.number().min(0),
+    mediaNitrosomonas: z.number().min(0),
+    mediaComammox: z.number().min(0),
     mediaNob: z.number().min(0),
   })
   .strict();
@@ -406,12 +409,12 @@ const DecompositionConfigSchema = z
   })
   .strict();
 
+const NITRIFIER_TRAITS = ['growthRate', 'halfSaturation', 'throughput', 'oxygenHalfSaturation', 'acidHalfPh', 'nitrousAcidInhibition'] as const;
+
 const NitrogenCycleConfigSchema = z
   .object({
     bacteriaProcessingRate: z.number(),
     seedingRate: z.number(),
-    aobGrowthRate: z.number(),
-    nobGrowthRate: z.number(),
     bacteriaPerCm2: z.number(),
     bacteriaDeathRate: z.number(),
     anoxicDeathRate: z.number(),
@@ -422,11 +425,10 @@ const NitrogenCycleConfigSchema = z
     porewaterExchange: z.number(),
     survivalOxygenHalfSaturation: z.number(),
     bacteriaOxygenDemand: z.number(),
-    aobOxygenHalfSaturation: z.number(),
-    nobOxygenHalfSaturation: z.number(),
-    aobAmmoniaHalfSaturation: z.number(),
-    nobNitriteHalfSaturation: z.number(),
-    nobAmmoniaInhibition: z.number(),
+    acidSlope: z.number(),
+    nitrosomonas: numbersFor([...NITRIFIER_TRAITS, 'nitrousAcidGrowthInhibition']),
+    comammox: numbersFor([...NITRIFIER_TRAITS, 'nitrousAcidGrowthInhibition', 'nitriteHalfSaturation', 'nitriteShare']),
+    nob: numbersFor([...NITRIFIER_TRAITS, 'ammoniaInhibition']),
   })
   .strict();
 

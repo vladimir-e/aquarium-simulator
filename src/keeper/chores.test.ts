@@ -22,13 +22,13 @@ describe('a rescape', () => {
   it('sets every piece back fresh and uproots every other plant', () => {
     const items = [createHardscapeItem('rock', 'neutral_rock'), createHardscapeItem('wood', 'driftwood')];
     const tank = createSimulation({ tankCapacity: 75, hardscape: { items } }, 1);
-    const filmed = { ...tank, resources: { ...tank.resources, surfaceAob: 1000 } };
+    const filmed = { ...tank, resources: { ...tank.resources, surfaceComammox: 1000 } };
     const scaped = adding(filmed, 5, { type: 'addPlant', species: 'java_fern' });
     const after = act(scaped, { type: 'rescape' });
 
     expect(after.equipment.hardscape.items).toEqual(resetHardscape(scaped).equipment.hardscape.items);
     expect(after.plants.map(({ id }) => id)).toEqual([scaped.plants[1]!.id, scaped.plants[3]!.id]);
-    expect(after.resources.surfaceAob).toBeLessThan(scaped.resources.surfaceAob);
+    expect(after.resources.surfaceComammox).toBeLessThan(scaped.resources.surfaceComammox);
   });
 });
 

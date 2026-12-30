@@ -447,7 +447,7 @@ export function deviceHint(
     case 'filter': {
       if (!equipment.filter.enabled) {
         return mediaColony(state) > 0
-          ? muted('While the filter is off its media runs out of oxygen, and the bacteria on it die off by the hour.')
+          ? muted('While the filter is off its media runs out of oxygen: the bacteria on it stop working, and slowly die back.')
           : null;
       }
       const current = tooMuchCurrent('filter', state);

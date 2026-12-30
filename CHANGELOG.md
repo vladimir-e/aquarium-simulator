@@ -11,6 +11,7 @@ Format: - **Feature name** (#PR) - One short sentence (under ~150 chars)
 
 ## Unreleased
 
+- **The biofilter from the literature** (#90) - Nitrosomonas can start a tank and comammox take it over; acid water stalls the cycle; breaking.
 - **Whole tanks are validated** (#89) - `npm run validate` runs every preset and hobby story; runs return a `history`; `/readings` export; breaking.
 - **A keeper runs the tank, presets are grown** (#88) - `aquarium-simulator/keeper` and `/presets`; the engine ships no presets or cycled seed; breaking.
 - **Green water finds its level** (#86) - it sinks into the mulm, its light reads its mass, and hard water drops scale past saturation; breaking (v44).

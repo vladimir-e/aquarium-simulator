@@ -3,6 +3,7 @@ import {
   DEFAULT_CONFIG,
   getDkh,
   getMassFromPpm,
+  guildPopulation,
   headCount,
   sizeOf,
   totalFishMass,
@@ -23,8 +24,8 @@ const feedingOnly = ({ schedule }: Keeper): Keeper => ({ schedule: schedule.filt
 
 const stocked = ({ life }: Recipe): number => life.filter(({ action }) => action.type === 'addFish').length;
 
-const nitrifiers = ({ resources: r }: SimulationState): number =>
-  r.surfaceAob + r.surfaceNob + r.bedAob + r.bedNob + r.mediaAob + r.mediaNob;
+const nitrifiers = ({ resources }: SimulationState): number =>
+  guildPopulation(resources, 'aob') + guildPopulation(resources, 'nob');
 
 describe('a recipe', () => {
   it('is plain data, the same after a trip through JSON', () => {

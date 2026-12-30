@@ -7,10 +7,10 @@ import { createSimulation, type SimulationState } from '../state.js';
 
 const running = (): SimulationState =>
   produce(createSimulation({ tankCapacity: 100, filter: { enabled: true, type: 'hob' } }), (draft) => {
-    Object.assign(draft.resources, { surfaceAob: 1000, surfaceNob: 500, bedAob: 100, bedNob: 50, mediaAob: 800, mediaNob: 400 });
+    Object.assign(draft.resources, { surfaceComammox: 1000, surfaceNob: 500, bedComammox: 100, bedNob: 50, mediaComammox: 800, mediaNob: 400 });
   });
 
-const kept = (state: SimulationState): number => state.resources.mediaAob / 800;
+const kept = (state: SimulationState): number => state.resources.mediaComammox / 800;
 
 describe('filterClean', () => {
   it('leaves some of the media’s colony in either water, and less of it in tap', () => {
@@ -52,8 +52,8 @@ describe('both', () => {
     ] as const) {
       const after = applyAction(state, action).state;
       expect(after.resources.mediaNob / 400).toBeCloseTo(kept(after), 12);
-      const { mediaAob, mediaNob } = state.resources;
-      expect({ ...after, logs: state.logs, resources: { ...after.resources, mediaAob, mediaNob } }).toEqual(state);
+      const { mediaComammox, mediaNob } = state.resources;
+      expect({ ...after, logs: state.logs, resources: { ...after.resources, mediaComammox, mediaNob } }).toEqual(state);
     }
   });
 });

@@ -7,6 +7,7 @@ import {
   dose,
   fish,
   fishlessCycle,
+  monthly,
   over,
   plant,
   ration,
@@ -67,7 +68,7 @@ export const STARTER_KIT: Preset = {
     lid: { type: 'full' },
   },
   life: [...fish(2, 'guppy', 6, { sex: 'male', size: 50 }), ...starterRoutine],
-  age: 35,
+  age: 14,
   keeper: { schedule: starterRoutine },
   rngSeed: RNG_SEED,
 };
@@ -162,7 +163,7 @@ export const LOW_TECH_PLANTED: Preset = {
   rngSeed: RNG_SEED,
 };
 
-const shrimpRoutine = over(50, undefined, [
+const shrimpRoutine = over(43, undefined, [
   weekly(change(0.2)),
   scrub,
   ...trim,
@@ -188,9 +189,9 @@ export const NANO_SHRIMP: Preset = {
   life: [
     ...plant(1, 'java_fern', 3),
     ...plant(1, 'anubias', 3),
-    ...over(1, 49, [topOff, scrub, dose(0.5)]),
-    ...fishlessCycle(49),
-    colony(50, 'cherry_shrimp', 20),
+    ...over(1, 42, [topOff, scrub, dose(0.5)]),
+    ...fishlessCycle(42),
+    colony(43, 'cherry_shrimp', 20),
     ...shrimpRoutine,
   ],
   age: 150,
@@ -261,6 +262,7 @@ export const OVERCROWDED: Preset = {
 const spotlessRoutine = over(1, undefined, [
   daily(change(0.5, 0.5)),
   weekly({ type: 'filterClean', water: 'tap' }),
+  monthly({ type: 'mediaSwap' }),
   scrub,
   ration(),
 ]);
@@ -268,7 +270,7 @@ const spotlessRoutine = over(1, undefined, [
 export const DAILY_CHANGES: Preset = {
   id: 'daily-changes',
   name: 'Too Clean',
-  blurb: 'Half the water changed every day for six months and the filter rinsed under the tap each week. Spotless, and it has never settled.',
+  blurb: 'Half the water changed every day for six months and the filter rinsed under the tap each week, its media thrown out each month. Spotless, and it has never settled.',
   tank: {
     tankCapacity: 110,
     tapKh: 5,
