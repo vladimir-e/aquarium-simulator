@@ -1,9 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { forageShares, serve } from './foraging.js';
-import { NO_ORGANICS } from '../core/organics.js';
 import { sum } from '../core/sum.js';
 import { LEAN, ofFood, organicsCloseTo } from '../tests/organics.js';
-import { portion, sumOrganics } from '../core/organics.js';
+import { NO_ORGANICS, portion, sumOrganics } from '../core/organics.js';
 
 describe('serve', () => {
   it('fills every eater that finds all it has room for while the food lasts', () => {
@@ -13,14 +12,28 @@ describe('serve', () => {
     ]);
   });
 
-  it('serves short food in proportion to what each asks, at the pool’s composition, and never more than the pool', () => {
+  it('shares food the quick outrun by their room, at the pool’s composition, and leaves the slow none', () => {
     const pool = portion(LEAN, 0.01);
-    const [fish, snails, late] = serve([{ room: 1, share: 1 }, { room: 1, share: 0.25 }, { room: 0, share: 1 }], pool);
-    expect(fish.grams / snails.grams).toBeCloseTo(4, 12);
-    expect(late.grams).toBe(0);
-    const eaten = sumOrganics(fish, snails, late);
-    expect(eaten.grams).toBeLessThanOrEqual(pool.grams);
-    expect(eaten).toEqual(organicsCloseTo(portion(pool, eaten.grams), 15));
+    const [big, small, slow] = serve([{ room: 1, share: 1 }, { room: 0.25, share: 1 }, { room: 1, share: 0.25 }], pool);
+    expect(big.grams / small.grams).toBeCloseTo(4, 12);
+    expect(slow.grams).toBe(0);
+    expect(sumOrganics(big, small)).toEqual(organicsCloseTo(pool, 15));
+  });
+
+  it('never cuts a quick eater’s meal for a slow crowd’s while food is left, nor hands out more than there is', () => {
+    for (const food of [1.01, 1.5, 3, 100]) {
+      for (const room of [0.1, 10, 1e4]) {
+        const [fish, ...snails] = serve([{ room: 1, share: 1 }, { room, share: 0.3 }, { room, share: 0.05 }], ofFood(food));
+        expect(fish.grams).toBeCloseTo(1, 12);
+        expect(snails[0].grams).toBeGreaterThan(snails[1].grams);
+        expect(fish.grams + sum(snails.map(({ grams }) => grams))).toBeLessThanOrEqual(food);
+      }
+    }
+  });
+
+  it('runs smooth as the quick close in on all of it', () => {
+    const slow = (room: number): number => serve([{ room, share: 1 }, { room: 5, share: 0.3 }], ofFood(1))[1].grams;
+    expect(slow(1 - 1e-9)).toBeCloseTo(slow(1), 8);
   });
 
   it('serves the same whoever is named first', () => {

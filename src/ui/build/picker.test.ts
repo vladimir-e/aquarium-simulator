@@ -93,7 +93,7 @@ describe('fish options', () => {
     const neon = option(fish(state), 'neon_tetra');
 
     expect(neon.headroom).toBe(0);
-    expect(neon.refusal).toBe('Tank at fish capacity (~500g of fish max)');
+    expect(neon.refusal).toBe('Tank at livestock capacity (~500g max)');
   });
 
   it('says nothing while one more fits, and leaves the shortfall to the count', () => {

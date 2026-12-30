@@ -3,10 +3,9 @@
 import { produce } from 'immer';
 import type { Colony, SimulationState } from '../state.js';
 import { createLog } from '../core/logging.js';
-import { sum } from '../core/sum.js';
 import { COLONY_SPECIES_DATA } from '../livestock/colonies/species.js';
 import { colonyMass, headCount, joinColonies, scaleColony, stockColony } from '../livestock/colonies/body.js';
-import { getMaxFishMass, totalFishMass } from './fish-management.js';
+import { getMaxFishMass, livestockMass } from './fish-management.js';
 import type { ActionResult, AddColonyAction, RemoveColonyAction } from './types.js';
 
 export function addColony(state: SimulationState, { species, count }: AddColonyAction): ActionResult {
@@ -16,7 +15,7 @@ export function addColony(state: SimulationState, { species, count }: AddColonyA
 
   const added = stockColony(species, count);
   const ceiling = getMaxFishMass(state.tank.capacity);
-  if (totalFishMass(state.fish) + sum([...state.colonies, added].map(colonyMass)) > ceiling) {
+  if (livestockMass(state) + colonyMass(added) > ceiling) {
     return { state, message: `Tank at livestock capacity (~${Math.floor(ceiling)}g max)` };
   }
 

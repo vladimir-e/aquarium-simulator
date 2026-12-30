@@ -57,7 +57,7 @@ export interface FishAhead {
 export interface BloomAhead extends Omit<BloomHour, 'spores'> {
   /** Condition as the tick leaves the bloom, its spores landed. */
   condition: number;
-  /** Coverage as the tick leaves the bloom. */
+  /** Coverage as the tick leaves the bloom, the colonies' grazing with it. */
   coverage: number;
 }
 
@@ -74,7 +74,7 @@ export interface HourAhead {
   /** Waste the plants shed — their steady rate, apart from a death's one-off lump. */
   shedding: Organics;
   /** Waste the fish and the colonies pass, and their clutches and young leave. */
-  fishWaste: Organics;
+  livestockWaste: Organics;
   /** mg of NH₃ the livestock excrete through their gills. */
   gillAmmonia: number;
   /** Grams of food a day that would pay the fish's upkeep at the hour's pace; null when no amount of it would. */
@@ -131,12 +131,12 @@ export function readHourAhead(state: SimulationState, config: TunableConfig): Ho
         waterUptake,
         allelopathy,
         condition: planted.algae[kind].condition,
-        coverage: bloomCoverage(planted, kind),
+        coverage: bloomCoverage(living, kind),
       };
     }),
     dailyLight: dailyLightIntegral(settled.resources.lightByHour),
     shedding: flora.shedding,
-    fishWaste: addOrganics(
+    livestockWaste: addOrganics(
       livestock.feces,
       bodies.waste,
       ...livestock.colonies.flatMap(({ feces, lost }) => [feces, lost])

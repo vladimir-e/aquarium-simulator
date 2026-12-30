@@ -116,17 +116,18 @@ export function openLivestock(
         const mother = clutch.motherId;
         if (mother !== undefined) carried.set(mother, (carried.get(mother) ?? 0) + clutchOrganics(clutch));
       }
+      const breathed = { ...planted.resources, oxygen };
       const health = processHealth({
         fish: state.fish,
         hours: metabolism.hours,
         fed: metabolism.hours.map((hour, i) => ({ ...hour.fish, gut: addOrganics(hour.fish.gut, meals[i]) })),
-        resources: { ...planted.resources, oxygen },
+        resources: breathed,
         plants: planted.plants,
         tankCapacity: planted.tank.capacity,
         config: livestock,
         carried: state.fish.map((f) => carried.get(f.id) ?? 0),
       });
-      const crowded = crowd.settle(planted, meals.slice(state.fish.length));
+      const crowded = crowd.settle(planted, breathed, meals.slice(state.fish.length));
       return {
         state: produce(crowded.state, (draft) => {
           draft.fish = health.survivingFish;

@@ -141,6 +141,17 @@ describe('a colony in the tank', () => {
     expect(dead.end.resources.waste.grams).toBeGreaterThan(0.99 * colonyOrganics(dead.livestock.colonies[0].colony).grams);
   });
 
+  it('is charged for the oxygen its hour breathes, not the hour’s opening', () => {
+    const start = tank([stockColony('pest_snail', 2e5)], (draft) => void (draft.equipment.light.enabled = false));
+    const { oxygen, planted, livestock: hour } = runHour(start);
+    expect(oxygen).toBeLessThan(start.resources.oxygen / 2);
+    const charged = hour.colonies[0].vitality.breakdown.stressors.find(({ key }) => key === 'oxygen')!.amount;
+    const { hardiness } = COLONY_SPECIES_DATA.pest_snail;
+    const inWater = waterStressors(COLONY_SPECIES_DATA.pest_snail, hardiness, ZERO_TOXINS, { ...planted.resources, oxygen }, 80, livestock);
+    expect(charged).toBeGreaterThan(0);
+    expect(charged).toBeCloseTo(inWater.find(({ key }) => key === 'oxygen')!.amount, 12);
+  });
+
   it('lives the same life off the same seed, and never reads NaN, in any amount and any water', () => {
     for (const count of [1e-6, 1, 1e5]) {
       for (const oxygen of [0, 8]) {
@@ -173,6 +184,7 @@ describe('a shell', () => {
       expect(wear(water(0.5, 2), species)).toBeGreaterThan(worn);
       expect(wear(water(1, 2, 20), species)).toBeGreaterThan(worn);
       expect(wear(water(-0.1, 2), species)).toBeLessThan(Infinity);
+      expect(wear({ ...water(1, 2), water: 0 }, species)).toBe(0);
     }
   });
 });

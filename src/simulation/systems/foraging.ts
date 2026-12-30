@@ -1,9 +1,9 @@
 /**
- * Eating from a pool — every animal that eats from one asks at once, and what
- * the pool has goes round by what each asks, so none eats before another.
+ * Eating from a pool — every animal that eats from one asks at once, each
+ * finding the food on its own curve.
  */
 
-import { metFraction } from '../core/kinetics.js';
+import { monodFactor, stockLeft } from '../core/kinetics.js';
 import { portion, type Organics } from '../core/organics.js';
 import { sum } from '../core/sum.js';
 
@@ -15,10 +15,23 @@ export interface Ask {
   share: number;
 }
 
-/** What each ask gets of the pool, in the order handed in. */
+/**
+ * What each ask gets of the pool, in the order handed in: every eater on its
+ * own Monod curve, read at the level the pool ends on, so a slow forager never
+ * slows a quick one. Those that find all they ask fill up while the pool
+ * lasts, and share it by their room where it doesn't.
+ */
 export function serve(asks: readonly Ask[], pool: Organics): Organics[] {
-  const met = metFraction(asks.map(({ room }) => room), asks.map(({ share }) => share), pool.grams);
-  return asks.map(({ room, share }) => portion(pool, room * share * met));
+  if (pool.grams <= 0) return asks.map(() => portion(pool, 0));
+  const certain = sum(asks.map(({ room, share }) => (share < 1 ? 0 : room)));
+  if (certain >= pool.grams) {
+    return asks.map(({ room, share }) => portion(pool, share < 1 ? 0 : (pool.grams * room) / certain));
+  }
+  const drawn = ({ room, share }: Ask, left: number): number =>
+    share < 1 ? room * monodFactor(left, pool.grams * (1 / share - 1)) : room;
+  const foragers = asks.filter(({ share }) => share < 1);
+  const left = stockLeft(pool.grams - certain, (level) => sum(foragers.map((ask) => drawn(ask, level))));
+  return asks.map((ask) => portion(pool, drawn(ask, left)));
 }
 
 /**

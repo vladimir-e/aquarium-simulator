@@ -26,8 +26,8 @@ export function waterToxins(
   };
 }
 
-/** Per hour, the rate a fish `length` cm long at pace τ follows the water at, `rateAt1cm` the toxin's at 1 cm, τ 1. */
-export function fishLoadRate(rateAt1cm: number, tau: number, length: number): number {
+/** Per hour, the rate an animal `length` cm long at pace τ follows the water at, `rateAt1cm` the toxin's at 1 cm, τ 1. */
+export function loadRate(rateAt1cm: number, tau: number, length: number): number {
   return (rateAt1cm * tau) / length;
 }
 
@@ -38,7 +38,7 @@ export function stepLoad(load: number, level: number, rate: number): number {
 
 /** The loads of an animal `length` cm long an hour on in water holding `levels`, at pace τ, `rates` each toxin's at 1 cm. */
 export function stepLoads(load: ToxinVector, levels: ToxinVector, tau: number, length: number, rates: ToxinVector): ToxinVector {
-  return mapToxins((t) => stepLoad(load[t], levels[t], fishLoadRate(rates[t], tau, length)));
+  return mapToxins((t) => stepLoad(load[t], levels[t], loadRate(rates[t], tau, length)));
 }
 
 /** A fish an hour on in water holding `levels`: every load stepped. */

@@ -382,6 +382,7 @@ export {
   canAddFish,
   checkFishCapacity,
   getMaxFishMass,
+  livestockMass,
   totalFishMass,
   stockedMass,
 } from './actions/index.js';
@@ -512,7 +513,6 @@ export { offshootShare, offshootStructure } from './plants/create-plant.js';
 // Livestock
 export { processLivestock, tankPaces } from './livestock/index.js';
 export { processBodies } from './livestock/bodies.js';
-export { computeColonyVitality } from './livestock/colonies/index.js';
 export type { ColonyHour } from './livestock/colonies/index.js';
 export { COLONY_SPECIES, COLONY_SPECIES_DATA, colonyParams, isColonySpecies } from './livestock/colonies/species.js';
 export type { ColonyFood, ColonySpecies, ColonySpeciesData } from './livestock/colonies/species.js';
@@ -522,8 +522,6 @@ export {
   colonyOrganics,
   habitatFill,
   headCount,
-  joinColonies,
-  scaleColony,
   stockColony,
 } from './livestock/colonies/body.js';
 export { isStockableSize, MAX_STOCKED_SIZE, STOCKED_FISH_SIZE } from './livestock/create-fish.js';

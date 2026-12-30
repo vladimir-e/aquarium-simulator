@@ -7,7 +7,7 @@
 
 import type { DebParams } from '../../systems/deb.js';
 import { thermalPace, type ThermalPace } from '../../core/kinetics.js';
-import { ORGANIC_POOLS, type OrganicResourceKey } from '../../resources/index.js';
+import type { OrganicResourceKey } from '../../resources/index.js';
 import { readAnimal, type AnimalReading, type AnimalTraits } from '../species.js';
 import { Physella_acuta } from '../amp/entries/Physella_acuta.js';
 import { Theodoxus_fluviatilis } from '../amp/entries/Theodoxus_fluviatilis.js';
@@ -16,8 +16,6 @@ export type ColonySpecies = 'pest_snail' | 'nerite';
 
 /** What a colony feeds on: every organic pool, and the film. */
 export type ColonyFood = OrganicResourceKey | 'film';
-
-export const COLONY_FOODS: readonly ColonyFood[] = [...ORGANIC_POOLS, 'film'];
 
 export interface ColonySpeciesData extends AnimalTraits {
   /** Size of the colony's mean animal, % of its species' grown length: every animal in it is counted at this size. */

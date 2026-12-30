@@ -73,7 +73,7 @@ const LABEL: Record<WasteSourceKey, string> = {
 
 export function wasteInflow(ahead: HourAhead): WasteInflowReadout {
   const inflow: Record<WasteSourceKey, Organics> = {
-    fish: ahead.fishWaste,
+    fish: ahead.livestockWaste,
     plants: ahead.shedding,
     algae: addOrganics(...ALGAE_KINDS.map((kind) => ahead.algae[kind].shedding)),
   };

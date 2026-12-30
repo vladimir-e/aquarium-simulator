@@ -18,7 +18,7 @@ import {
   PLANT_SPECIES_DATA,
   STOCKED_FISH_SIZE,
   stockedMass,
-  totalFishMass,
+  livestockMass,
   type FishSpeciesData,
   type FishSpecies,
   type PlantSpecies,
@@ -123,10 +123,10 @@ function fishOption(
   const [ghLow, ghHigh] = data.ghRange;
   const [worst] = misses(state, data, units);
 
-  const capacity = checkFishCapacity(state.fish, state.tank.capacity, species, size);
+  const capacity = checkFishCapacity(state, species, size);
   const headroom = Math.max(
     0,
-    Math.floor((getMaxFishMass(state.tank.capacity) - totalFishMass(state.fish)) / stockedMass(species, size))
+    Math.floor((getMaxFishMass(state.tank.capacity) - livestockMass(state)) / stockedMass(species, size))
   );
 
   const load = bioload(state.fish, state.tank.capacity, { species, count });

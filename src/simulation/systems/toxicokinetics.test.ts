@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { fishLoadRate, loadFish, stepLoad, waterToxins } from './toxicokinetics.js';
+import { loadRate, loadFish, stepLoad, waterToxins } from './toxicokinetics.js';
 import { freeAmmoniaPpm } from './nitrogen-cycle.js';
 import { structuralLength } from './deb.js';
 import { livestockDefaults as config, TOXINS, mapToxins, type Toxin, type ToxinVector } from '../config/livestock.js';
@@ -57,11 +57,11 @@ describe('stepLoad', () => {
   });
 });
 
-describe('fishLoadRate', () => {
+describe('loadRate', () => {
   it('runs at the toxin’s rate at 1 cm and τ 1, with τ, over the structural length', () => {
-    expect(fishLoadRate(0.3, 1, 1)).toBe(0.3);
-    expect(fishLoadRate(0.3, 2, 1)).toBeCloseTo(2 * fishLoadRate(0.3, 1, 1), 15);
-    expect(fishLoadRate(0.3, 1, 2)).toBeCloseTo(fishLoadRate(0.3, 1, 1) / 2, 15);
+    expect(loadRate(0.3, 1, 1)).toBe(0.3);
+    expect(loadRate(0.3, 2, 1)).toBeCloseTo(2 * loadRate(0.3, 1, 1), 15);
+    expect(loadRate(0.3, 1, 2)).toBeCloseTo(loadRate(0.3, 1, 1) / 2, 15);
   });
 });
 
@@ -74,7 +74,7 @@ describe('loadFish', () => {
     const length = structuralLength(fish.budget);
     const { tau } = speciesPace(fish.species, 26);
     expect(loadFish(fish, levels, tau, config.loadRate).load).toEqual(
-      mapToxins((t) => stepLoad(fish.load[t], levels[t], fishLoadRate(config.loadRate[t], tau, length)))
+      mapToxins((t) => stepLoad(fish.load[t], levels[t], loadRate(config.loadRate[t], tau, length)))
     );
   });
 
@@ -89,7 +89,7 @@ describe('loadFish', () => {
   });
 
   it('loads CO₂ within hours where the others take days', () => {
-    const hours = (t: Toxin): number => Math.LN2 / fishLoadRate(config.loadRate[t], 1, structuralLength(fishRecord().budget));
+    const hours = (t: Toxin): number => Math.LN2 / loadRate(config.loadRate[t], 1, structuralLength(fishRecord().budget));
     expect(hours('co2')).toBeLessThan(6);
     for (const t of TOXINS) if (t !== 'co2') expect(hours(t)).toBeGreaterThan(2 * hours('co2'));
   });

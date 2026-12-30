@@ -5,6 +5,7 @@
 
 import { z } from 'zod';
 import {
+  COLONY_SPECIES,
   MAX_DOSE_ML,
   MAX_FEED_G,
   MAX_LIGHT_PAR,
@@ -314,7 +315,7 @@ const FishSchema = z
 
 const ColonySchema = z
   .object({
-    species: z.enum(['pest_snail', 'nerite']),
+    species: z.enum(COLONY_SPECIES),
     budget: z.object({ structure: z.number().positive(), reserve: z.number().min(0) }).strict(),
     gut: OrganicsSchema,
     condition: z.number().min(0).max(100),

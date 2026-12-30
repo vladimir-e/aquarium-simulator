@@ -64,21 +64,14 @@ export function shareOut(weights: readonly number[], amount: number): Shared {
   return { taken: weights.map((w) => (w > 0 ? (amount * w) / total : 0)), overflow: 0 };
 }
 
-function capped(shares: readonly number[], caps: readonly number[]): Shared {
-  const taken = shares.map((share, i) => Math.min(caps[i], share));
-  return { taken, overflow: sum(shares.map((share, i) => share - taken[i])) };
-}
-
 /** What each gut swallows of its share of prey, up to the room left in it, and the grams that overflow. */
 export function swallow(
   eaters: readonly (Body & Pick<Fish, 'gut'>)[],
   paces: readonly Pace[],
   shares: readonly number[]
 ): Shared {
-  return capped(
-    shares,
-    eaters.map((eater, i) => gutRoom(eater, paces[i]))
-  );
+  const taken = shares.map((share, i) => Math.min(gutRoom(eaters[i], paces[i]), share));
+  return { taken, overflow: sum(shares.map((share, i) => share - taken[i])) };
 }
 
 /** Share of a full gut under which it digests less in an hour than its budget can take up. */

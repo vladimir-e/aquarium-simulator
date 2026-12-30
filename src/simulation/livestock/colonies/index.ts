@@ -6,7 +6,7 @@
  */
 
 import { produce } from 'immer';
-import type { Colony, SimulationState } from '../../state.js';
+import type { Colony, Resources, SimulationState } from '../../state.js';
 import type { TunableConfig } from '../../config/index.js';
 import type { LivestockConfig, ToxinVector } from '../../config/livestock.js';
 import { organicPool, type Effect } from '../../core/effects.js';
@@ -52,8 +52,8 @@ export interface ColoniesBreath {
   foodAsks: Ask[];
   /** What they pass, excrete and burn, and the mulm and waste they eat. */
   effects: Effect[];
-  /** The hour lived out in the tank as the flora left it, each colony having eaten its share of `food`. */
-  settle: (planted: SimulationState, food: readonly Organics[]) => ColoniesResult;
+  /** The hour lived out in the tank as the flora left it and in the water it `breathed`, each colony having eaten its share of `food`. */
+  settle: (planted: SimulationState, breathed: Resources, food: readonly Organics[]) => ColoniesResult;
 }
 
 type LivingTank = Pick<SimulationState, 'colonies' | 'resources' | 'equipment' | 'plants' | 'algae'>;
@@ -70,7 +70,7 @@ const exposure = (colony: Colony, hour: ColonyBudgetHour): AnimalExposure => ({
 });
 
 /** A colony's condition over the hour its budget ran, as the hour found it. */
-export function computeColonyVitality(
+function computeColonyVitality(
   colony: Colony,
   hour: ColonyBudgetHour,
   { resources, plants, tank }: Pick<SimulationState, 'resources' | 'plants' | 'tank'>,
@@ -133,7 +133,7 @@ export function openColonies(
       ]),
     ];
 
-    const settle = (planted: SimulationState, food: readonly Organics[]): ColoniesResult => {
+    const settle = (planted: SimulationState, breathed: Resources, food: readonly Organics[]): ColoniesResult => {
       if (tank.colonies.length === 0) return { state: planted, effects: [], hours: [] };
       // The film grew over the hour the colonies asked in, so each takes its share of what stands now.
       const standing = filmOrganics(planted, config);
@@ -141,7 +141,7 @@ export function openColonies(
       const settled = hours.map((hour, i): ColonyHour & { bodies: Organics } => {
         const eaten = { food: food[i], waste: waste[i], mulm: mulm[i], film: scaleOrganics(standing, grazed[i]) };
         const fed = { ...hour.colony, gut: addOrganics(hour.colony.gut, ...Object.values(eaten)) };
-        const vitality = computeColonyVitality(tank.colonies[i], hour, planted, livestock);
+        const vitality = computeColonyVitality(tank.colonies[i], hour, { ...planted, resources: breathed }, livestock);
         const condition = vitality.newCondition;
         const kept = condition > 0 && headCount(fed) > 0 ? 1 - shedShare(condition, livestock) : 0;
         const held = colonyOrganics(fed);

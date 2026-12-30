@@ -97,7 +97,9 @@ export function waterStressors(
             key: 'shell',
             label: 'Shell wear',
             amount:
-              config.shellStressSeverity * eFoldsUnder(calciteSaturation(resources), shellEdge, SATURATION_LOG_OFFSET),
+              resources.water > 0
+                ? config.shellStressSeverity * eFoldsUnder(calciteSaturation(resources), shellEdge, SATURATION_LOG_OFFSET)
+                : 0,
           },
         ];
 
