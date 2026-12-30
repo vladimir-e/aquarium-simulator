@@ -1,9 +1,6 @@
 import { MG_PER_G, MW_CO2, MW_O2 } from './chemistry.js';
 import { KELVIN } from './kinetics.js';
 
-/** CO₂ outdoors, ppm of an atmosphere. */
-export const OUTDOOR_CO2_PPM = 420;
-
 /** CO₂'s Henry constant at 25 °C, mol/L per atmosphere, and the van 't Hoff temperature it falls with warmth on, K (Sander 2015). */
 const CO2_HENRY = 0.034;
 const CO2_HENRY_TEMPERATURE = 2400;
@@ -28,7 +25,7 @@ export function calculateO2Saturation(temperature: number): number {
 }
 
 /** mg/L of CO₂ water holds under air carrying `ppm` of it, by Henry's law. */
-export function calculateCo2Saturation(temperature: number, ppm = OUTDOOR_CO2_PPM): number {
+export function calculateCo2Saturation(temperature: number, ppm: number): number {
   return co2Henry(temperature) * ppm * 1e-6 * MW_CO2 * MG_PER_G;
 }
 

@@ -3,7 +3,6 @@ import { bloomCoverage } from '../algae/index.js';
 import { bloomAt } from '../tests/blooms.js';
 import { produce } from 'immer';
 import { waterChange } from './water-change.js';
-import { gasExchangeDefaults } from '../config/gas-exchange.js';
 import { logText } from '../core/logging.js';
 import { createSimulation, type SimulationState } from '../state.js';
 import { getDgh, getDkh, getGhMass, getKhMass } from '../resources/helpers.js';
@@ -30,7 +29,7 @@ function tank({
 }
 
 const change = (state: SimulationState, amount: number): ActionResult =>
-  waterChange(state, { type: 'waterChange', amount } as WaterChangeAction, gasExchangeDefaults);
+  waterChange(state, { type: 'waterChange', amount } as WaterChangeAction);
 
 describe('waterChange', () => {
   it.each([0.1, 0.25, 0.4, 0.9, 1])('removes %d of every dissolved mass', (amount) => {
@@ -116,7 +115,7 @@ describe('waterChange', () => {
     });
     expect(change(before, 0.25).state.equipment.substrate.organicReserve).toEqual(mulm);
 
-    const vacuumed = waterChange(before, { type: 'waterChange', amount: 0.25, vacuum: 0.3 }, gasExchangeDefaults);
+    const vacuumed = waterChange(before, { type: 'waterChange', amount: 0.25, vacuum: 0.3 });
     expect(vacuumed.state.equipment.substrate.organicReserve).toEqual(organicsCloseTo(scaleOrganics(mulm, 0.7)));
     expect(vacuumed.message).toContain('vacuumed 30%');
   });
@@ -127,7 +126,7 @@ describe('waterChange', () => {
       draft.equipment.substrate.nutrients = { nitrate: 400, phosphate: 60, potassium: 200, iron: 10 };
     });
     for (const vacuum of [undefined, 0.3]) {
-      const result = waterChange(before, { type: 'waterChange', amount: 0.5, vacuum }, gasExchangeDefaults);
+      const result = waterChange(before, { type: 'waterChange', amount: 0.5, vacuum });
       expect(result.state.equipment.substrate.nutrients).toEqual(before.equipment.substrate.nutrients);
     }
   });
@@ -141,7 +140,7 @@ describe('waterChange', () => {
     expect(bare.equipment.substrate.type).toBe('none');
 
     for (const before of [bare, spent]) {
-      const result = waterChange(before, { type: 'waterChange', amount: 0.25, vacuum: 0.3 }, gasExchangeDefaults);
+      const result = waterChange(before, { type: 'waterChange', amount: 0.25, vacuum: 0.3 });
       expect(result.message).not.toContain('vacuumed');
       expect(result.state.equipment.substrate.organicReserve).toEqual(before.equipment.substrate.organicReserve);
     }
@@ -149,7 +148,7 @@ describe('waterChange', () => {
 
   it.each([-0.1, 1.5, Number.NaN])('refuses a vacuum share of %d', (vacuum) => {
     const before = tank();
-    expect(waterChange(before, { type: 'waterChange', amount: 0.25, vacuum }, gasExchangeDefaults).state).toBe(before);
+    expect(waterChange(before, { type: 'waterChange', amount: 0.25, vacuum }).state).toBe(before);
   });
 
   it('leaves an empty tank alone', () => {

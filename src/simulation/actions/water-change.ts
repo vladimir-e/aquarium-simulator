@@ -19,7 +19,6 @@ import { blendTemperature, blendConcentration } from '../core/blending.js';
 import { scaleOrganics } from '../core/organics.js';
 import { getGhMass, getKhMass } from '../resources/helpers.js';
 import { gasSaturation } from '../systems/gas-exchange.js';
-import type { GasExchangeConfig } from '../config/gas-exchange.js';
 import type { ActionResult, WaterChangeAction } from './types.js';
 
 /**
@@ -41,8 +40,7 @@ export const WATER_CHANGE_AMOUNTS: readonly number[] = [0.1, 0.25, 0.5, 0.9];
  */
 export function waterChange(
   state: SimulationState,
-  action: WaterChangeAction,
-  gasExchange: GasExchangeConfig
+  action: WaterChangeAction
 ): ActionResult {
   const { amount, vacuum = 0 } = action;
 
@@ -103,7 +101,7 @@ export function waterChange(
 
     // 3. Dissolved gas blending (O2 and CO2)
     // Tap water comes in balance with the air at its own temperature
-    const tap = gasSaturation(tapTemp, gasExchange);
+    const tap = gasSaturation(tapTemp, draft.environment.roomCo2);
 
     draft.resources.oxygen = blendConcentration(
       draft.resources.oxygen,

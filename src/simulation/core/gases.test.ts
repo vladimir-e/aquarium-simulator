@@ -4,7 +4,7 @@ import { calculateCo2Saturation, calculateO2Saturation, co2PerLitreOfAir, o2PerL
 describe('gas saturation', () => {
   it.each([
     ['oxygen', calculateO2Saturation],
-    ['CO₂', calculateCo2Saturation],
+    ['CO₂', (t: number): number => calculateCo2Saturation(t, 800)],
   ])('holds less %s the warmer the water', (_gas, saturation) => {
     const held = [0, 10, 20, 30, 40, 50].map((t) => saturation(t));
     held.slice(1).forEach((level, i) => expect(level).toBeLessThan(held[i]!));

@@ -102,7 +102,7 @@ describe('activeNeeds', () => {
 
   it('sends a hungry fish sick of ammonia to its ledger, not to the food', () => {
     const fed = stocked(1);
-    const state = poisoned({ ...fed, fish: [atReserve(fed.fish[0], HUNGRY), ...fed.fish.slice(1)] }, 10);
+    const state = poisoned({ ...fed, fish: [atReserve(fed.fish[0], HUNGRY), ...fed.fish.slice(1)] }, 20);
     const [sick] = needs(state);
     const [hungry] = book(state).roster.fish[0].members;
 
@@ -114,7 +114,7 @@ describe('activeNeeds', () => {
 
   it('does not let a starving fish hide the others sick of something a feeding will not answer', () => {
     const fed = stocked(1);
-    const state = poisoned({ ...fed, fish: [atReserve(fed.fish[0], 0), ...fed.fish.slice(1)] }, 10);
+    const state = poisoned({ ...fed, fish: [atReserve(fed.fish[0], 0), ...fed.fish.slice(1)] }, 20);
 
     expect(needs(state)).toMatchObject([
       { id: 'fishStarving', tone: 'alert', act: 'feed', figure: '1 of 3' },

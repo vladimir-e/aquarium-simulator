@@ -51,9 +51,9 @@ export function exchangeRates(
   };
 }
 
-/** mg/L of each gas water this warm holds in balance with the room's air. */
-export function gasSaturation(temperature: number, config: GasExchangeConfig): Record<Gas, number> {
-  return { oxygen: calculateO2Saturation(temperature), co2: calculateCo2Saturation(temperature, config.airCo2) };
+/** mg/L of each gas water this warm holds in balance with air carrying `roomCo2` ppm of CO₂. */
+export function gasSaturation(temperature: number, roomCo2: number): Record<Gas, number> {
+  return { oxygen: calculateO2Saturation(temperature), co2: calculateCo2Saturation(temperature, roomCo2) };
 }
 
 /** One gas's hour under the air, mg/L. */
@@ -78,11 +78,11 @@ export const gasHour = (rate: number, level: number, saturation: number): GasHou
 
 /** The hour a tank's gases start on. */
 export function gasHours(
-  { resources, tank }: Pick<SimulationState, 'resources' | 'tank'>,
+  { resources, tank, environment }: Pick<SimulationState, 'resources' | 'tank' | 'environment'>,
   config: GasExchangeConfig
 ): Record<Gas, GasHour> {
   const rates = exchangeRates({ resources, tank }, config);
-  const saturation = gasSaturation(resources.temperature, config);
+  const saturation = gasSaturation(resources.temperature, environment.roomCo2);
   const hour = (gas: Gas): GasHour => gasHour(rates[gas], resources[gas], saturation[gas]);
   return { oxygen: hour('oxygen'), co2: hour('co2') };
 }
@@ -101,7 +101,7 @@ export const netSource = (effects: readonly Effect[]): Record<Gas, number> => {
 
 /** What crosses the surface over an hour whose other processes move `source` of each gas. */
 export function surfaceExchange(
-  state: Pick<SimulationState, 'resources' | 'tank'>,
+  state: Pick<SimulationState, 'resources' | 'tank' | 'environment'>,
   source: Record<Gas, number>,
   config: GasExchangeConfig
 ): Effect[] {

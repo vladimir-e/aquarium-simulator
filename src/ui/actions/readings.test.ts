@@ -111,7 +111,7 @@ describe('preview readings', () => {
       blendConcentration(3.2, remaining, calculateO2Saturation(tapTemp), added).toFixed(1)
     );
     expect(row(rows, 'co2').after).toBe(
-      blendConcentration(28, remaining, calculateCo2Saturation(tapTemp), added).toFixed(1)
+      blendConcentration(28, remaining, calculateCo2Saturation(tapTemp, state.environment.roomCo2), added).toFixed(1)
     );
     expect(row(rows, 'oxygen').note).toBeNull();
     expect(row(rows, 'oxygen').status).toBe('ok');

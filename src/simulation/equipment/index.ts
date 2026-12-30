@@ -199,7 +199,7 @@ export function processEquipment(
   updatedState = applyHeaterStateChange(updatedState, heaterResult.isOn);
 
   // Process ATO
-  const atoEffects = atoUpdate(updatedState, config.gasExchange);
+  const atoEffects = atoUpdate(updatedState);
   effects.push(...atoEffects);
 
   // Process CO2 generator

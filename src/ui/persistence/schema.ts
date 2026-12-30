@@ -130,6 +130,7 @@ const BloomsSchema = z.object(mapKinds(() => AlgaeStateSchema)).strict();
 const EnvironmentSchema = z
   .object({
     roomTemperature: z.number().min(0).max(50),
+    roomCo2: z.number().min(0).max(10000),
     tapWaterTemperature: z.number().min(0).max(50),
     tapKh: z.number().min(0).max(30),
     tapGh: z.number().min(0).max(30),
@@ -440,7 +441,6 @@ const NitrogenCycleConfigSchema = z
 
 const GasExchangeConfigSchema = z
   .object({
-    airCo2: z.number(),
     stillFilm: z.number(),
     briskFilm: z.number(),
     briskTurnover: z.number(),

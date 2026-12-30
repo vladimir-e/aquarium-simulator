@@ -21,6 +21,8 @@ export interface Setup {
   tapGh: number;
   heaterF: number | null;
   roomF: number;
+  /** CO₂ in the room's air, ppm, the engine's own when left out. */
+  roomCo2?: number;
   filter: FilterType | null;
   /** Fixture PAR at the surface and hours a day. */
   light: { par: number; hours: number } | null;
@@ -57,6 +59,7 @@ export function toConfig(setup: Setup): SimulationConfig {
     tankCapacity: setup.gallons * LITERS_PER_GALLON,
     initialTemperature: toCelsius(setup.heaterF ?? setup.roomF),
     roomTemperature: toCelsius(setup.roomF),
+    roomCo2: setup.roomCo2,
     tapKh: setup.tapKh,
     tapGh: setup.tapGh,
     heater:

@@ -215,7 +215,7 @@ describe('the reading behind a fish', () => {
 
   it('is not sick while the repair its reserve pays for outruns the harm', () => {
     const config = { ...DEFAULT_CONFIG, livestock: { ...livestockDefaults, healingRate: 1 } };
-    const harmed = poisoned(tank([makeFish({ id: 'a', health: 95, gut: FED })]), 10);
+    const harmed = poisoned(tank([makeFish({ id: 'a', health: 95, gut: FED })]), 20);
 
     expect(species(harmed, config)[0].members[0].reading.word).not.toBe('sick');
     expect(species(harmed)[0].members[0].reading.word).toBe('sick');

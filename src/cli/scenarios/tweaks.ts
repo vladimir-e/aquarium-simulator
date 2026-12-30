@@ -28,6 +28,7 @@ export const TWEAK_FLAGS = [
   'air-pump',
   'gal',
   'room',
+  'room-co2',
   'heater',
   'set',
   'uncycled',
@@ -156,6 +157,10 @@ function tweakApply(flag: string, value: string | undefined): Tweak['apply'] {
     case 'room': {
       const roomF = positive(value, 'room °F');
       return onSetup((setup) => ({ ...setup, roomF }));
+    }
+    case 'room-co2': {
+      const roomCo2 = positive(value, 'room CO₂ ppm');
+      return onSetup((setup) => ({ ...setup, roomCo2 }));
     }
     case 'heater': {
       const heaterF = value === 'off' ? null : positive(value, 'heater °F');

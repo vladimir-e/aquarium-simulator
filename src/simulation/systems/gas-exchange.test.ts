@@ -23,8 +23,8 @@ const tank = (changes: Partial<SimulationState['resources']> = {}, config: Parti
     Object.assign(draft.resources, changes);
   });
 
-const saturationIn = ({ resources }: SimulationState): Record<Gas, number> =>
-  gasSaturation(resources.temperature, gasExchangeDefaults);
+const saturationIn = ({ resources, environment }: SimulationState): Record<Gas, number> =>
+  gasSaturation(resources.temperature, environment.roomCo2);
 
 const rate = (changes: Partial<SimulationState['resources']>): number =>
   exchangeRates(tank(changes), gasExchangeDefaults).oxygen;
@@ -149,6 +149,16 @@ describe('a tank under the air', () => {
     }
     const saturation = saturationIn(state);
     for (const gas of GASES) expect(state.resources[gas] / saturation[gas]).toBeCloseTo(1, 2);
+  });
+
+  it('fills, and settles with nothing living in it, at the CO₂ of its own room', () => {
+    for (const roomCo2 of [420, 1600]) {
+      const filled = createSimulation({ tankCapacity: 100, roomCo2, initialTemperature: 22 });
+      expect(filled.resources.co2).toBeCloseTo(gasSaturation(22, roomCo2).co2, 12);
+      const flat = produce(filled, (draft) => void (draft.resources.co2 = 0));
+      const settled = run(flat, 24 * 14);
+      expect(settled.resources.co2 / saturationIn(settled).co2).toBeCloseTo(1, 1);
+    }
   });
 
   const injected = (bubbleRate: number, extra: Partial<SimulationConfig> = {}): number => {

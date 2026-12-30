@@ -26,9 +26,9 @@ import type { TunableConfig } from '../../simulation/config/index.js';
  * On version mismatch, stored data is discarded.
  *
  * v42: Gas exchange is one rate. `Resources` trades the `aeration` flag for
- *      `airFlow`, L/h, and `GasExchangeConfig` its saturation line, flow clamps
- *      and aeration multipliers for `airCo2`, `stillFilm`, `briskFilm`,
- *      `briskTurnover` and `bubbleTransfer`.
+ *      `airFlow`, L/h, `Environment` gains `roomCo2`, and `GasExchangeConfig`
+ *      trades its saturation line, flow clamps and aeration multipliers for
+ *      `stillFilm`, `briskFilm`, `briskTurnover` and `bubbleTransfer`.
  * v41: The nitrifiers live where they sit. `Resources` trades `aob` and `nob`
  *      for a pair each on the open surfaces, in the bed and on the media —
  *      `surfaceAob`, `bedAob`, `mediaAob` and their `Nob` — and `surface`

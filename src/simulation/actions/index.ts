@@ -55,7 +55,7 @@ function dispatch(state: SimulationState, action: Action, config: TunableConfig)
     case 'scrubAlgae':
       return scrubAlgae(state, config.plants);
     case 'waterChange':
-      return waterChange(state, action, config.gasExchange);
+      return waterChange(state, action);
     case 'trimPlants':
       return trimPlants(state, action);
     case 'addPlant':

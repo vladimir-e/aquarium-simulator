@@ -663,7 +663,7 @@ describe('carbon mass', () => {
       });
       const changed = applyAction(tank, { type: 'waterChange', amount: 0.3, vacuum: 0.5 }).state;
       const greenWater = CH2O_TO_C_MASS_RATIO * floraOrganics(tank.algae.greenWater.budget);
-      const tapIn = (gasSaturation(tank.environment.tapWaterTemperature, DEFAULT_CONFIG.gasExchange).co2 * 0.3 * tank.resources.water) / C_TO_CO2_MASS_RATIO / 1000;
+      const tapIn = (gasSaturation(tank.environment.tapWaterTemperature, tank.environment.roomCo2).co2 * 0.3 * tank.resources.water) / C_TO_CO2_MASS_RATIO / 1000;
       const out = 0.3 * (dissolvedCarbon(tank) + greenWater) + 0.5 * tank.equipment.substrate.organicReserve.carbon;
 
       expect(carbonIn(tank) - carbonIn(changed)).toBeCloseTo(out - tapIn, 12);

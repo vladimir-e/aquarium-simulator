@@ -275,6 +275,7 @@ describe('PersistedSimulationSchema', () => {
     },
     environment: {
       roomTemperature: 22,
+      roomCo2: 800,
       tapWaterTemperature: 18,
       tapKh: 4,
       tapGh: 6,
@@ -573,6 +574,7 @@ describe('PersistedStateSchema', () => {
     },
     environment: {
       roomTemperature: 22,
+      roomCo2: 800,
       tapWaterTemperature: 18,
       tapKh: 4,
       tapGh: 6,

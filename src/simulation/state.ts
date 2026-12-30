@@ -208,6 +208,8 @@ export interface Resources {
 export interface Environment {
   /** Room/ambient temperature in °C */
   roomTemperature: number;
+  /** CO₂ in the room's air, ppm */
+  roomCo2: number;
   /** Tap water temperature in °C (for water changes and ATO) */
   tapWaterTemperature: number;
   /** Tap water carbonate hardness in dKH, for fills, water changes and top-offs */
@@ -346,6 +348,8 @@ export interface SimulationConfig {
   initialTemperature?: number;
   /** Room temperature in °C (defaults to 22) */
   roomTemperature?: number;
+  /** CO₂ in the room's air, ppm (defaults to 800, a lived-in room's) */
+  roomCo2?: number;
   /** Tap water temperature in °C (defaults to 20) */
   tapWaterTemperature?: number;
   /** Tap water carbonate hardness in dKH (defaults to 4) */
@@ -384,6 +388,8 @@ export interface SimulationConfig {
 
 const DEFAULT_TEMPERATURE = 25;
 const DEFAULT_ROOM_TEMPERATURE = 22;
+/** Twice the outdoor air's: people breathing with the windows shut. */
+const DEFAULT_ROOM_CO2 = 800;
 const DEFAULT_TAP_WATER_TEMPERATURE = 20;
 const DEFAULT_TAP_KH = 4;
 const DEFAULT_TAP_GH = 6;
@@ -487,6 +493,7 @@ export function createSimulation(
     tankCapacity,
     initialTemperature: startingTemperature = DEFAULT_TEMPERATURE,
     roomTemperature,
+    roomCo2 = DEFAULT_ROOM_CO2,
     tapWaterTemperature,
     tapKh,
     tapGh,
@@ -621,7 +628,7 @@ export function createSimulation(
       iron: 0,
       // Dissolved gases (concentration in mg/L), in balance with the air
       oxygen: calculateO2Saturation(startingTemperature),
-      co2: calculateCo2Saturation(startingTemperature),
+      co2: calculateCo2Saturation(startingTemperature, roomCo2),
       // The tank is filled from the tap
       kh: getKhMass(effectiveTapKh, tankCapacity),
       gh: getGhMass(effectiveTapGh, tankCapacity),
@@ -635,6 +642,7 @@ export function createSimulation(
     },
     environment: {
       roomTemperature: effectiveRoomTemp,
+      roomCo2,
       tapWaterTemperature: effectiveTapWaterTemp,
       tapKh: effectiveTapKh,
       tapGh: effectiveTapGh,
