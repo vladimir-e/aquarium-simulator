@@ -49,14 +49,11 @@ import { wasteInflow } from './waste.js';
  * How full, %, the surfaces a colony lives on have to be for it to count as
  * having filled them.
  *
- * Not 100: what a colony loses to decay and shedding puts the arithmetic limit
- * near 86 for NOB at 25 °C, and oxygen stops them short of even that.
- *
- * Only a tank held under a heavy load gets near it at all: an ordinary
- * stocked tank rests at a couple of percent, because a colony grows to its load
- * and not to its surface.
+ * Not 100: decay and shedding hold a colony short of its ceiling however much it
+ * is fed. Glutted, in water at 20 to 28 °C, AOB rest in the low to mid 90s and
+ * NOB between 80 and the mid 80s, so the bar sits just under the lower.
  */
-const SURFACE_BOUND_PCT = 80;
+const SURFACE_BOUND_PCT = 75;
 
 /** How far ahead the cycle projection will look before giving up, in ticks. */
 const PROJECTION_HORIZON = 24 * 180;

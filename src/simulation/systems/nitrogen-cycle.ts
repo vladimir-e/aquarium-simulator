@@ -17,10 +17,11 @@
  *
  * Both oxidations are aerobic, and pay for themselves in oxygen: 4.57 mg of
  * O2 per mg of nitrogen carried the whole way, three quarters of it spent on
- * the first step. The cells breathe a little more to stay alive, fed or not. The colonies are as oxygen-limited as they are
- * temperature-limited, NOB the more sensitive of the two, which is why a tank
- * short of oxygen stands nitrite while its ammonia still falls. Free NH₃ holds
- * NOB back as well, which is why an overdosed cycle sticks on nitrite.
+ * the first step. The cells breathe a little more to stay alive, fed or not.
+ * The colonies are as oxygen-limited as they are temperature-limited, NOB the
+ * more sensitive of the two, which is why a tank short of oxygen stands nitrite
+ * while its ammonia still falls. Free NH₃ holds NOB back as well, which is why
+ * an overdosed cycle sticks on nitrite.
  *
  * Each guild is three populations of one model — on the open surfaces, in the
  * bed and on the filter media — each living on what the tank's water delivers
@@ -253,6 +254,22 @@ export function colonyQuarters(
   };
 }
 
+/**
+ * The part of a colony the water reaches: what its surface has room for. Cells
+ * past that lie buried under the rest, where they neither work nor breathe.
+ */
+const accessibleCells = (population: number, ceiling: number): number => Math.min(population, ceiling);
+
+/**
+ * How hard the water shears a habitat's cells loose, 0 to 1: by how fast it
+ * passes each cm² of surface, half at the pace a brisk current feeds glass at.
+ */
+export function shear({ ceiling, flow }: Quarters, config: NitrogenCycleConfig = nitrogenCycleDefaults): number {
+  if (ceiling <= 0) return 0;
+  const velocity = (flow * CM3_PER_LITER * config.bacteriaPerCm2) / ceiling;
+  return monodFactor(velocity, filmVelocity(config.briskTurnover, config));
+}
+
 /** What a colony lives and dies at per cell per tick. */
 export interface ColonyRates {
   growthRate: number;
@@ -271,8 +288,8 @@ export interface ColonyRates {
  * how hard the colony is working rather than how big it or the tank is.
  *
  * Decay is unconditional. Bacteria do not starve to death the moment a meal
- * ends — they fade over weeks, which is why a tank survives a holiday. Cells
- * the surface has no room for lie buried under the rest, out of oxygen's reach.
+ * ends — they fade over weeks, which is why a tank survives a holiday. Buried
+ * cells die at the anoxic pace.
  */
 export function calculateColonyFlows(
   population: number,
@@ -280,11 +297,11 @@ export function calculateColonyFlows(
   { growthRate, deathRate, anoxicDeathRate }: ColonyRates,
   maxPopulation: number
 ): { growth: number; death: number } {
-  const buried = Math.max(0, population - maxPopulation);
-  const room = maxPopulation > 0 ? Math.max(0, 1 - population / maxPopulation) : 0;
+  const accessible = accessibleCells(population, maxPopulation);
+  const room = maxPopulation > 0 ? 1 - accessible / maxPopulation : 0;
   return {
-    growth: population * growthRate * utilization * room,
-    death: (population - buried) * deathRate + buried * anoxicDeathRate,
+    growth: accessible * growthRate * utilization * room,
+    death: accessible * deathRate + (population - accessible) * anoxicDeathRate,
   };
 }
 
@@ -536,7 +553,7 @@ function nitrifying(
   };
   const vigour = mapHabitats((habitat): Vigour => {
     const scaled = (rate: Record<Guild, number>): Record<Guild, number> =>
-      mapGuilds((guild) => rate[guild] * colonies[COLONY_KEYS[habitat][guild]]);
+      mapGuilds((guild) => rate[guild] * accessibleCells(colonies[COLONY_KEYS[habitat][guild]], quarters[habitat].ceiling));
     return { maximum: scaled(perCell.maximum), upkeep: scaled(perCell.upkeep) };
   });
   return (oxygen) => {
@@ -704,8 +721,8 @@ export interface ColonyHour {
 
 /**
  * What every colony gains and loses over an hour that nitrified this much. Each
- * sheds a share of its cells into the water, where they join the ones seeding
- * it and settle wherever in the tank there is room.
+ * sheds what the current shears off it into the water, where the cells join the
+ * ones seeding it and settle wherever in the tank there is room.
  */
 export function colonyHour(
   { oxygen, freeAmmonia, utilization }: Pick<Nitrified, 'oxygen' | 'freeAmmonia' | 'utilization'>,
@@ -717,8 +734,9 @@ export function colonyHour(
   const seeding = calculateSeeding(water, config);
   return GUILDS.flatMap((guild) => {
     const population = mapHabitats((habitat) => colonies[COLONY_KEYS[habitat][guild]]);
-    const shed = mapHabitats((habitat) => population[habitat] * config.detachmentRate);
-    const room = mapHabitats((habitat) => Math.max(0, quarters[habitat].ceiling - population[habitat]));
+    const accessible = mapHabitats((habitat) => accessibleCells(population[habitat], quarters[habitat].ceiling));
+    const shed = mapHabitats((habitat) => accessible[habitat] * config.detachmentRate * shear(quarters[habitat], config));
+    const room = mapHabitats((habitat) => quarters[habitat].ceiling - accessible[habitat]);
     const settled = settleCells(seeding + sum(Object.values(shed)), room, quarters, water);
     return HABITATS.map((habitat) => ({
       key: COLONY_KEYS[habitat][guild],

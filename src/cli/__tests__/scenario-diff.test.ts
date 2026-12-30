@@ -75,3 +75,37 @@ describe('--diff against the file --json overwrites', () => {
     expect((JSON.parse(readFileSync(file, 'utf8')) as Snapshot).nano!.temp!.d1).not.toEqual([0, 'R']);
   });
 });
+
+describe('a one-off set past the last reading', () => {
+  const warned = (...argv: string[]): string[] => {
+    const stdout = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+    const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+    try {
+      scenariosCommand(argv);
+      return stderr.mock.calls.map(([text]) => String(text));
+    } finally {
+      stdout.mockRestore();
+      stderr.mockRestore();
+    }
+  };
+
+  it('warns once however many setups it misses, whatever the chore', () => {
+    for (const [flag, value] of [
+      ['media-swap', '95'],
+      ['filter-clean', '95:tap'],
+      ['ammonia', '95:2ppm'],
+      ['filter-off', '95:12'],
+      ['rescue', '95:50%:5'],
+      ['rescape', '95'],
+      ['heater-off', '95'],
+    ]) {
+      expect(warned('nano', 'low-tech', '--days=1', `--${flag}=${value}`)).toEqual([
+        `warning: --${flag} on day 95 falls after the last reading of a 1-day run.\n`,
+      ]);
+    }
+  });
+
+  it('says nothing of one the run reaches, nor of a chore on a period', () => {
+    expect(warned('nano', '--days=2', '--media-swap=1', '--filter-clean=4w:tank')).toEqual([]);
+  });
+});

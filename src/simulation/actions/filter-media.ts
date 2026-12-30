@@ -26,6 +26,7 @@ function handleMedia(state: SimulationState, lost: number, message: string): Act
 }
 
 export function filterClean(state: SimulationState, { water }: FilterCleanAction): ActionResult {
+  if (!isRinseWater(water)) return { state, message: 'Media are rinsed in tank or tap water' };
   return handleMedia(state, 1 - RINSE_KEEPS[water], `Rinsed the filter media in ${water} water`);
 }
 

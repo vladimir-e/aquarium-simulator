@@ -31,7 +31,7 @@ to keep earning.
 | Oxygen limitation | <Badge text="settled" variant="success" /> | Monod on both guilds, NOB's half-saturation nearly 4× AOB's — which is where standing nitrite comes from. Death climbs only once the oxygen is all but gone. |
 | Ammonia overdose | <Badge text="settled" variant="success" /> | Free NH₃ slows NOB, smoothly and from the first trace, and leaves AOB alone — why an overdosed cycle sticks on nitrite. The free nitrous acid that slows both guilds in acid water is not modelled. |
 | Filter clean and media swap | <Badge text="scaffolding" variant="caution" /> | Each takes its share of the media's colony at once, at hand-set shares. |
-| Shedding and resettling | <Badge text="scaffolding" variant="caution" /> | Every colony sheds cells that settle wherever there is room and flow, so fresh media are seeded by the rest of the tank. The rate is hand-set. |
+| Shedding and resettling | <Badge text="scaffolding" variant="caution" /> | The water shears cells off every colony, harder the faster it passes, and they settle wherever there is room and flow, so fresh media are seeded by the rest of the tank. The rate is hand-set. |
 | Temperature | <Badge text="settled" variant="success" /> | Oxidation and growth on one thermal performance curve, best just under 32 °C; decay on its Arrhenius rise alone. Heat past the optimum shrinks a colony. |
 | Guild seeding | <Badge text="settled" variant="success" /> | A trickle per litre of water that never stops, so a guild is always present and grows the moment it has feedstock — no concentration gate. |
 | Rot | <Badge text="settled" variant="success" /> | One first-order law for every pool, each at its own rate: an Arrhenius rise with temperature, a Monod on the oxygen there is, and a slow anaerobic path that runs without it. |
@@ -149,12 +149,12 @@ leave them 8.4 % under parity.
 | Flow | Form | Gated on |
 |---|---|---|
 | Seeding | `water × seedingRate`, both guilds, settling with the shed cells | Standing water |
-| Shedding | `pop × detachmentRate`, into the water | Nothing |
+| Shedding | `pop × detachmentRate × shear`, into the water | Flow past the surface: shear saturates with it, so media in a stopped filter shed nothing and a bed next to nothing |
 | Settling | Every cell adrift lands within the hour, split among the habitats by `free room × share of the water reaching it` | Room and flow; a cell that finds neither is lost |
 | Growth | `pop × growthRate × supply × air × utilization × (1 − pop/max)` | Utilization — nothing to oxidise means no growth |
 | Decay | `pop × deathRate × rise` | Nothing. It is unconditional |
 | Suffocation | Decay slides to its anoxic pace as the oxygen where the colony sits runs out | Oxygen inside the habitat under a few hundredths of a mg/L |
-| Crowding | Cells past what their surface holds die at that same anoxic pace | A colony standing over its ceiling |
+| Crowding | Cells past what their surface holds lie buried: they neither work, breathe nor shed, and die at that same anoxic pace | A colony standing over its ceiling |
 | Disturbance | The disturbed share of the bed's colony scraped off; a lifted piece takes its own biofilm | A keeper digging into the bed |
 
 Seeding is how a colony starts: cells settle out of the fill water and the air

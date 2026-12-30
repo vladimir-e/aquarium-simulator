@@ -104,10 +104,12 @@ const TRACE_FREE_AMMONIA_PPM = 0.003;
 
 /**
  * A stocked tank read at zero toxins, its AOB sized so that what they clear
- * while holding ammonia at trace is `share` of what arrives each hour.
+ * while holding ammonia at trace is `share` of what arrives each hour. A sump's
+ * media have room for all of them.
  */
 function aobClearingAtTrace(share: number): SimulationState {
-  const base = colonised(stocked(), { aob: 0, nob: 0.9 });
+  const roomy = produce(stocked(), (draft) => void (draft.equipment.filter.type = 'sump'));
+  const base = colonised(roomy, { aob: 0, nob: 0.9 });
   const { rates } = readBiofilter(base);
   const arriving = rates.wasteToAmmonia + rates.gillsToAmmonia + rates.foodToAmmonia;
   const r = base.resources;

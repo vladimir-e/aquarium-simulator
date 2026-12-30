@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { performance } from 'node:perf_hooks';
 import { DEFAULT_CONFIG } from '../../simulation/config/index.js';
 import { renderDiff, type Snapshot } from './diff.js';
+import { flagOf } from './keeper.js';
 import { READINGS, type Band, type Reading } from './readings.js';
 import { renderHourly, renderTable, toJson } from './report.js';
 import { runScenario, type OnRefusal } from './run.js';
@@ -76,6 +77,17 @@ function renderBands(setups: Setup[]): string {
   return [defaults.join('\n'), ...overrides].join('\n\n');
 }
 
+/** Everything a setup's keeper does or meets once, by the flag that sets it. */
+function onceOnly({ rescapeOn, heaterFailsOn, filterOff, rescue, schedule }: Setup): { flag: string; day: number | undefined }[] {
+  return [
+    { flag: 'rescape', day: rescapeOn },
+    { flag: 'heater-off', day: heaterFailsOn },
+    { flag: 'filter-off', day: filterOff?.day },
+    { flag: 'rescue', day: rescue?.day },
+    ...schedule.flatMap((entry) => ('on' in entry ? [{ flag: flagOf(entry.action.type), day: entry.on }] : [])),
+  ];
+}
+
 export function scenariosCommand(argv: string[]): void {
   const out = (text: string): void => {
     process.stdout.write(text);
@@ -97,12 +109,13 @@ export function scenariosCommand(argv: string[]): void {
     label: [base.name, ...args.tweaks.map((t) => t.text)].join(' '),
     ...applyTweaks({ setup: base, config: DEFAULT_CONFIG }, args.tweaks),
   }));
-  for (const [flag, field] of [['rescape', 'rescapeOn'], ['heater-off', 'heaterFailsOn']] as const) {
-    const day = tanks[0]!.setup[field];
-    if (day !== undefined && day >= args.days) {
-      warn(`--${flag}=${day} falls after the last reading of a ${args.days}-day run.`);
-    }
-  }
+  const missed = new Set(
+    tanks
+      .flatMap(({ setup }) => onceOnly(setup))
+      .filter(({ day }) => day !== undefined && day >= args.days)
+      .map(({ flag, day }) => `--${flag} on day ${day} falls after the last reading of a ${args.days}-day run.`)
+  );
+  missed.forEach((text) => warn(text));
 
   const started = performance.now();
   const results = tanks.map(({ label, setup, config }) => ({

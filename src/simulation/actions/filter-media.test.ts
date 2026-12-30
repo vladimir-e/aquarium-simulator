@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { produce } from 'immer';
 import { applyAction } from './index.js';
 import { filterClean, mediaSwap } from './filter-media.js';
+import type { RinseWater } from './types.js';
 import { createSimulation, type SimulationState } from '../state.js';
 
 const running = (): SimulationState =>
@@ -18,6 +19,13 @@ describe('filterClean', () => {
     expect(tap).toBeGreaterThan(0);
     expect(tap).toBeLessThan(tank);
     expect(tank).toBeLessThan(1);
+  });
+
+  it('refuses any other water, or none named', () => {
+    const state = running();
+    for (const water of ['bleach', undefined]) {
+      expect(filterClean(state, { type: 'filterClean', water: water as RinseWater }).state).toBe(state);
+    }
   });
 });
 

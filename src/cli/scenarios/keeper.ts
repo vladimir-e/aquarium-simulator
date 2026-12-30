@@ -189,6 +189,13 @@ const SCHEDULE_FLAGS: Record<string, ScheduleFlag> = {
 
 export const SCHEDULE_FLAG_NAMES = Object.keys(SCHEDULE_FLAGS);
 
+/** The flag that schedules a chore of this type. */
+export const flagOf = (type: Chore['type']): string =>
+  SCHEDULE_FLAG_NAMES.find((flag) => {
+    const spec = SCHEDULE_FLAGS[flag]!;
+    return ('chore' in spec ? spec.chore.type : spec.type) === type;
+  }) ?? type;
+
 export interface ScheduleOverride {
   type: Chore['type'];
   entry: ScheduleEntry | null;
