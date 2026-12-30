@@ -56,6 +56,13 @@ describe('addFish', () => {
     expect(fishMass(fish)).toBe(stockedMass('guppy', 40));
   });
 
+  it('stocks the sex it names, whatever the draw', () => {
+    for (const sex of ['female', 'male'] as const) {
+      const sexes = Array.from({ length: 8 }, (_, seed) => addFish(makeState(seed), { type: 'addFish', species: 'guppy', sex }).state.fish[0].sex);
+      expect(new Set(sexes)).toEqual(new Set([sex]));
+    }
+  });
+
   it('refuses a size smaller than a fry or bigger than a shop sells', () => {
     for (const size of [0.1, MAX_STOCKED_SIZE + 1, 101, Number.NaN]) {
       const result = addFish(makeState(), { type: 'addFish', species: 'guppy', size });
