@@ -12,6 +12,7 @@ import {
   nitrify,
   unionizedAmmoniaFraction,
   type Nitrified,
+  type Quarters,
 } from '../../simulation/systems/index.js';
 import {
   ALGAE_KINDS,
@@ -31,8 +32,10 @@ import {
   COLONY_KEYS,
   getPpm,
   guildPopulation,
+  HABITATS,
   type Colonies,
   type Guild,
+  type Habitat,
 } from '../../simulation/resources/index.js';
 import { sum } from '../../simulation/core/sum.js';
 import { getGhMass, getKhMass } from '../../simulation/resources/helpers.js';
@@ -43,16 +46,17 @@ import type { HourAhead } from './ahead.js';
 import { wasteInflow } from './waste.js';
 
 /**
- * The share of its own ceiling at which a colony counts as having filled it.
+ * How full, %, the surfaces a colony lives on have to be for it to count as
+ * having filled them.
  *
- * Not 100: unconditional decay puts the arithmetic limit at
- * `1 − deathRate/growthRate`, and oxygen stops NOB short of even that.
+ * Not 100: what a colony loses to decay and shedding puts the arithmetic limit
+ * near 86 for NOB at 25 °C, and oxygen stops them short of even that.
  *
  * Only a tank held under a heavy load gets near it at all: an ordinary
  * stocked tank rests at a couple of percent, because a colony grows to its load
  * and not to its surface.
  */
-const SURFACE_BOUND_PCT = 85;
+const SURFACE_BOUND_PCT = 80;
 
 /** How far ahead the cycle projection will look before giving up, in ticks. */
 const PROJECTION_HORIZON = 24 * 180;
@@ -112,6 +116,13 @@ export interface Colony {
   ceiling: number;
   /** Share of this colony's own ceiling, 0–100. */
   pct: number;
+  /**
+   * How full the surfaces that feed it are, 0–100, each counted by the water
+   * reaching it. A bed's grains are most of a tank's ceiling and too poorly fed
+   * to fill, so a colony packed onto the glass and the media has no room left
+   * well short of `pct` 100.
+   */
+  fullness: number;
 }
 
 export interface ConversionRates {
@@ -181,13 +192,22 @@ export interface BacteriaReadout {
   rates: ConversionRates;
 }
 
-function readColony(colonies: Colonies, guild: Guild, ceiling: number): Colony {
+function readColony(colonies: Colonies, guild: Guild, quarters: Record<Habitat, Quarters>): Colony {
   const count = guildPopulation(colonies, guild);
+  const ceiling = sum(HABITATS.map((habitat) => quarters[habitat].ceiling));
+  const flow = sum(HABITATS.map((habitat) => quarters[habitat].flow));
+  const filled = sum(
+    HABITATS.map((habitat) => {
+      const { ceiling, flow } = quarters[habitat];
+      return ceiling > 0 ? flow * Math.min(1, colonies[COLONY_KEYS[habitat][guild]] / ceiling) : 0;
+    })
+  );
   return {
     count,
     onMedia: colonies[COLONY_KEYS.media[guild]],
     ceiling,
     pct: ceiling > 0 ? Math.min(100, (count / ceiling) * 100) : 0,
+    fullness: flow > 0 ? (filled / flow) * 100 : 0,
   };
 }
 
@@ -221,7 +241,6 @@ export function bacteriaReadout(
   const r = state.resources;
   const nc = config.nitrogenCycle;
   const quarters = colonyQuarters(state, nc);
-  const ceiling = sum(Object.values(quarters).map((habitat) => habitat.ceiling));
   const water = r.water;
 
   // The AOB stage sees the ammonia the flora left and gill excretion landing
@@ -258,8 +277,8 @@ export function bacteriaReadout(
   const ammoniaCleared = chainOn({ ...met, ammonia: ammoniaTrace + ammoniaLoad }).ammoniaConsumed;
   const nitriteToCome = Math.max(0, nitriteLoad - nitriteProduced);
   const nitriteCleared = chainOn({ ...met, nitrite: TRACE_PPM * water + nitriteToCome }).nitriteConsumed;
-  const aob = readColony(r, 'aob', ceiling);
-  const nob = readColony(r, 'nob', ceiling);
+  const aob = readColony(r, 'aob', quarters);
+  const nob = readColony(r, 'nob', quarters);
   return {
     aob,
     nob,
@@ -425,7 +444,7 @@ export function bacteriaSummary(
   // colony overtakes its load, so a colony with no growth left in it has none.
   // On a tank fed hard enough to reach this state the projector returns the
   // 180-day horizon rather than a peak the tank passes through.
-  if (aob.pct >= SURFACE_BOUND_PCT && nob.pct >= SURFACE_BOUND_PCT) {
+  if (aob.fullness >= SURFACE_BOUND_PCT && nob.fullness >= SURFACE_BOUND_PCT) {
     return 'Both colonies have filled the surface they live on — until the tank offers more biofilm, more load has nowhere to go.';
   }
 

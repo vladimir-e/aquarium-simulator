@@ -291,7 +291,7 @@ describe('bacteriaReadout', () => {
       overfed.resources.water;
 
     expect(rates.foodToAmmonia).toBeGreaterThan(0);
-    expect(rates.netAmmonia).toBeCloseTo(moved, 3);
+    expect(rates.netAmmonia / moved).toBeCloseTo(1, 2);
   });
 
   it('nets ammonia and reads the blooms’ uptake the way the next tick moves them while they feed', () => {
@@ -329,9 +329,9 @@ describe('bacteriaReadout', () => {
       const moved =
         (tick(state, config).resources.nitrite - state.resources.nitrite) / state.resources.water;
 
-      expect(rates.ammoniaToNitrite).toBeCloseTo(engine.produced, 3);
-      expect(rates.nitriteToNitrate).toBeCloseTo(engine.cleared, 3);
-      expect(rates.netNitrite).toBeCloseTo(moved, 3);
+      expect(rates.ammoniaToNitrite / engine.produced).toBeCloseTo(1, 2);
+      expect(rates.nitriteToNitrate / engine.cleared).toBeCloseTo(1, 2);
+      expect(rates.netNitrite / moved).toBeCloseTo(1, 2);
     }
     expect(readBiofilter(climbing).rates.netNitrite).toBeGreaterThan(0);
     expect(readBiofilter(falling).rates.netNitrite).toBeLessThan(0);
@@ -461,6 +461,18 @@ describe('bacteriaSummary', () => {
 
   it('calls out the surface as the limit once both colonies have filled it', () => {
     const readout = readBiofilter(colonised(stocked(), { aob: 0.95, nob: 0.9, ammonia: 1 }));
+    expect(bacteriaSummary(readout, null)).toContain('more load has nowhere to go');
+  });
+
+  it('calls it over a bed too, whose grains are too poorly fed to fill', () => {
+    const { surface, bed, media } = colonyQuarters(bedTank());
+    const packed = produce(colonised(bedTank(), { aob: 0.95, nob: 0.95, ammonia: 1 }), (draft) => {
+      draft.resources.bedAob = draft.resources.bedNob = 0.03 * bed.ceiling;
+    });
+    const readout = readBiofilter(packed);
+
+    expect(bed.ceiling).toBeGreaterThan(surface.ceiling + media.ceiling);
+    expect(readout.aob.pct).toBeLessThan(50);
     expect(bacteriaSummary(readout, null)).toContain('more load has nowhere to go');
   });
 

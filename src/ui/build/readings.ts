@@ -11,7 +11,6 @@ import {
   calculateHeatingRate,
   calculateParAtDepth,
   calculateTankHeight,
-  colonisableSurface,
   columnPass,
   getFilterFlow,
   getAirPumpFlow,
@@ -31,7 +30,8 @@ import {
 } from '../../simulation/index.js';
 import { WATER_LEVEL_THRESHOLD } from '../../simulation/equipment/ato.js';
 import { formatCo2Rate } from '../../simulation/equipment/co2-generator.js';
-import { Co2Resource, SurfaceResource } from '../../simulation/resources/index.js';
+import { sum } from '../../simulation/core/sum.js';
+import { Co2Resource, GUILDS, guildPopulation, SurfaceResource } from '../../simulation/resources/index.js';
 import type { TunableConfig } from '../../simulation/config/index.js';
 import {
   bacteriaReadout,
@@ -143,13 +143,22 @@ function heaterReadings({ state, units }: DeviceReadingInput): DeviceReading[] {
   ];
 }
 
-const hasMediaColony = ({ resources }: SimulationState): boolean => resources.mediaAob + resources.mediaNob > 0;
+const mediaColony = ({ resources }: SimulationState): number => resources.mediaAob + resources.mediaNob;
+
+function mediaNote(state: SimulationState): string {
+  const onMedia = mediaColony(state);
+  if (!state.equipment.filter.enabled) {
+    return onMedia > 0 ? 'no water reaches it, and its bacteria are suffocating' : 'no water reaches it';
+  }
+  if (onMedia === 0) return 'no bacteria on it yet';
+  const everywhere = sum(GUILDS.map((guild) => guildPopulation(state.resources, guild)));
+  return `${Math.round((onMedia / everywhere) * 100)} % of the tank’s bacteria live on it`;
+}
 
 function filterReadings({ state, units }: DeviceReadingInput): DeviceReading[] {
   const { filter } = state.equipment;
   const lph = getFilterFlow(filter.type, state.tank.capacity);
   const media = FILTER_SURFACE[filter.type];
-  const share = (media / colonisableSurface(state)) * 100;
 
   return [
     {
@@ -160,11 +169,7 @@ function filterReadings({ state, units }: DeviceReadingInput): DeviceReading[] {
     {
       label: 'Media surface',
       value: SurfaceResource.format(media),
-      note: filter.enabled
-        ? `${Math.round(share)} % of the tank’s surface`
-        : hasMediaColony(state)
-          ? 'no water reaches it, and its bacteria are suffocating'
-          : 'no water reaches it',
+      note: mediaNote(state),
     },
     {
       label: 'Rated to',
@@ -432,7 +437,7 @@ export function deviceHint(
   switch (id) {
     case 'filter': {
       if (!equipment.filter.enabled) {
-        return hasMediaColony(state)
+        return mediaColony(state) > 0
           ? muted('While the filter is off its media runs out of oxygen, and the bacteria on it die off by the hour.')
           : null;
       }

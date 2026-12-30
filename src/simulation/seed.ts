@@ -110,9 +110,10 @@ export interface PresetSeed extends TankSeed {
 }
 
 /**
- * The least share of what its surface sustains a cycled colony covers, read off
- * fishless soil tanks on day 30 and rounded up, so a scenario that says
- * "cycled" is never handed a weaker biofilter than one that waited for it.
+ * The least share of what the open surfaces and the media sustain a cycled
+ * colony covers, so a scenario that says "cycled" is never handed a weaker
+ * biofilter than one that waited for it. Scaffolding, to be read off month-old
+ * fishless tanks at calibration.
  */
 const CYCLED_AOB_COVERAGE = 0.02;
 const CYCLED_NOB_COVERAGE = 0.01;
@@ -203,13 +204,16 @@ const spreadColony = (state: StockedTank, seed: SeedColony): Colonies =>
 /**
  * The colony a cycled tank carries: grown into the load its stock and bed put
  * on it at rest, and never less than a month-old fishless colony's share of
- * what the surfaces its water reaches sustain at this warmth.
+ * what the open surfaces and running media sustain at this warmth. The bed
+ * stands out of that floor: its grains have most of the tank's room and almost
+ * none of its delivery, so their area says nothing about the colony it feeds.
  */
 export function cycledColony(state: StockedTank): Colonies {
   const ammonia = restingAmmoniaSupply(state);
   const load = { aob: ammonia, nob: ammonia * NH3_TO_NO2_MASS_RATIO };
   const coverage = { aob: CYCLED_AOB_COVERAGE, nob: CYCLED_NOB_COVERAGE };
-  const reached = sum(Object.values(colonyQuarters(state)).map(({ ceiling, flow }) => (flow > 0 ? ceiling : 0)));
+  const { surface, media } = colonyQuarters(state);
+  const reached = surface.ceiling + (media.flow > 0 ? media.ceiling : 0);
 
   return settleGuilds(state, (guild, settle) => {
     const fed = settle({ load: load[guild] });

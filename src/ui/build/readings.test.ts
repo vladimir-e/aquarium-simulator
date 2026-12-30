@@ -128,15 +128,23 @@ describe('filter readings', () => {
     40, 75, 75.13, 76, 100, 208, 208.2, 208.4, 209, 300, 400, 562, 562.55, 563, 568, 600, 1000,
   ];
 
-  it('reads flow as turnover and media as a share of the tank’s surface', () => {
+  it('reads flow as turnover', () => {
     const readings = read('filter');
     expect(value(readings, 'Flow')).toEqual({
       label: 'Flow',
       value: '160 L/h',
       note: '4.0 × tank volume/h',
     });
-    expect(value(readings, 'Media surface').note).toBe('58 % of the tank’s surface');
     expect(value(read('filter', base, 'imperial'), 'Flow').value).toBe('42 GPH');
+  });
+
+  it('reads the media by the share of the tank’s bacteria they hold', () => {
+    const housed: SimulationState = {
+      ...base,
+      resources: { ...base.resources, surfaceAob: 20, bedNob: 20, mediaAob: 100, mediaNob: 60 },
+    };
+    expect(value(read('filter', housed), 'Media surface').note).toBe('80 % of the tank’s bacteria live on it');
+    expect(value(read('filter'), 'Media surface').note).toBe('no bacteria on it yet');
   });
 
   it('stops claiming flow and says what becomes of the media once it is switched off', () => {

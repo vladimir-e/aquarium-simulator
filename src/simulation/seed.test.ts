@@ -105,13 +105,12 @@ describe('createSimulation seeding', () => {
   const cycledTank = (config: Omit<SimulationConfig, 'tankCapacity'>, fish = 0, tankCapacity = 100): SimulationState =>
     createSimulation({ tankCapacity, ...config }, { bacteria: 'cycled', fish: [{ species: 'angelfish', count: fish }] });
 
-  it("gives a bigger filter and a bigger bed a bigger fishless 'cycled' colony", () => {
+  it("gives a bigger filter a bigger fishless 'cycled' colony, and a bed's grains none on their area alone", () => {
     const aob = (config: Omit<SimulationConfig, 'tankCapacity'>): number =>
       guildPopulation(cycledTank(config).resources, 'aob');
 
     expect(aob({ filter: { type: 'canister' } })).toBeGreaterThan(aob({ filter: { type: 'sponge' } }));
-    expect(aob({ substrate: { type: 'aqua_soil' } })).toBeGreaterThan(aob({ substrate: { type: 'gravel' } }));
-    expect(aob({ substrate: { type: 'gravel' } })).toBeGreaterThan(aob({ substrate: { type: 'sand' } }));
+    expect(aob({ substrate: { type: 'gravel' } })).toBeCloseTo(aob({ substrate: { type: 'sand' } }), 6);
   });
 
   it("grows a 'cycled' colony into the stock it carries, under the ceiling its surfaces give it", () => {
