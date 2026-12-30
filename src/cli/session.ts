@@ -21,7 +21,7 @@ import type { HistorySnapshot } from './history.js';
  * v29 put a bloom's light on its tissue. `OpticsConfig` trades
  *    `algaeAttenuationPerCm` and `algaeCoatOpticalDepth` for
  *    `algaeAbsorption`, `WaterChemistryConfig` gains
- *    `calcitePrecipitationRate`, and full habitats hold 15–18 times less. A v28
+ *    `calcitePrecipitationRate` and `calciteGrowthShare`, and full habitats hold 15–18 times less. A v28
  *    session parses and its light and hardness are `NaN` on the first tick.
  * v28 added colonies. State gains `colonies`, and `LivestockConfig`
  *    `shellStressSeverity`, `maxSheddingRate`, `fryHiding` and

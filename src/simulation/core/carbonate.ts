@@ -117,10 +117,14 @@ const CALCIUM_SHARE = 0.75;
 /** Debye–Hückel's A, water's at 25 °C. */
 const DEBYE_HUCKEL = 0.509;
 
-/** An ion's activity over its concentration at this ionic strength, mol/L: the Davies equation. */
+/** The ionic strength the Davies equation holds to, mol/L: past it its linear term runs away. */
+const DAVIES_LIMIT = 0.5;
+
+/** An ion's activity over its concentration at this ionic strength, mol/L: the Davies equation, held at its limit. */
 export function activityCoefficient(charge: number, ionicStrength: number): number {
-  const root = Math.sqrt(ionicStrength);
-  return 10 ** (-DEBYE_HUCKEL * charge * charge * (root / (1 + root) - 0.3 * ionicStrength));
+  const strength = Math.min(ionicStrength, DAVIES_LIMIT);
+  const root = Math.sqrt(strength);
+  return 10 ** (-DEBYE_HUCKEL * charge * charge * (root / (1 + root) - 0.3 * strength));
 }
 
 /**

@@ -135,22 +135,44 @@ describe('calcite', () => {
   });
 
   it('comes to rest saturated, at more hardness where CO₂ holds the water acid', () => {
-    const [air, injected] = [4, 30].map((co2) => left(soft(1, 1, co2), rock, 24 * 365 * 4));
+    const [air, injected] = [4, 30].map((co2) => left(soft(1, 1, co2), rock, 24 * 365));
     expect(calciteSaturation(air!)).toBeCloseTo(1, 3);
     expect(calciteSaturation(injected!)).toBeCloseTo(1, 3);
     expect(injected!.kh).toBeGreaterThan(air!.kh);
   });
 
-  it('runs one law through saturation: dissolving under it, still at it, precipitating faster the further past, and no jump between', () => {
-    const at = (saturation: number, rocks = 1): number => calciteDissolved(rocks, WATER, 0.1, saturation);
+  it('dissolves under saturation, rests at it and grows past it, faster the further past, with no jump between', () => {
+    const at = (saturation: number, rocks = 1): number => calciteDissolved(rocks, WATER, 8, saturation);
     expect(at(0.5)).toBeGreaterThan(0);
     expect(at(1)).toBeCloseTo(0, 15);
     expect(at(1 + 1e-9)).toBeCloseTo(at(1 - 1e-9), 6);
     expect(at(2)).toBeLessThan(0);
-    expect(at(4)).toBeCloseTo(calciteDissolved(1, 0, 0.1, 4) + at(4, 0), 12);
-    expect(calciteDissolved(1, 0, 0.1, 4)).toBeCloseTo(-calciteDissolved(1, 0, 0.1, 0), 12);
+    expect(at(4)).toBeLessThan(at(2));
     expect(at(11, 0) / at(6, 0)).toBeCloseTo(4, 10);
     expect(at(0.5, 0)).toBeCloseTo(0, 15);
+  });
+
+  it('dissolves at much one rate in any water a fish lives in, and faster in acid', () => {
+    const at = (ph: number): number => calciteDissolved(1, WATER, ph, 0);
+    expect(at(6) / at(9)).toBeLessThan(1.5);
+    expect(at(4) / at(7)).toBeGreaterThan(10);
+  });
+
+  it('grows no slower as pH rises over the same KH and GH', () => {
+    const clearOfScale = { ...waterChemistryDefaults, calcitePrecipitationRate: 0 };
+    const grown = [1.2, 0.3, 0.05, 0.005].map((co2) => {
+      const water = soft(8, 10, co2);
+      return -calciteDissolved(1, WATER, getPh(water), calciteSaturation(water), clearOfScale);
+    });
+    expect(grown[0]).toBeGreaterThan(0);
+    grown.slice(1).forEach((rate, i) => expect(rate).toBeGreaterThanOrEqual(grown[i]!));
+  });
+
+  it('poisons rock and scale alike', () => {
+    const at = (rocks: number, water: number, calciteGrowthShare: number): number =>
+      calciteDissolved(rocks, water, 8, 5, { ...waterChemistryDefaults, calciteGrowthShare });
+    expect(at(1, 0, 0.2) / at(1, 0, 0.1)).toBeCloseTo(2, 12);
+    expect(at(0, WATER, 0.2) / at(0, WATER, 0.1)).toBeCloseTo(2, 12);
   });
 
   it('comes out of water past saturation with no rock in it, the faster the higher its pH, never past Ω = 1 in an hour', () => {
@@ -160,7 +182,7 @@ describe('calcite', () => {
     expect(rates[1]).toBeGreaterThan(rates[0]!);
     expect(rates[2]).toBeGreaterThan(rates[1]!);
 
-    const eager = { ...waterChemistryDefaults, calcitePrecipitationRate: 1000 };
+    const eager = { ...waterChemistryDefaults, calcitePrecipitationRate: 1000, calciteGrowthShare: 1 };
     const end = after(bare, scapeHour(bare, [], eager));
     expect(calciteSaturation(end)).toBeGreaterThanOrEqual(1);
     expect(calciteSaturation(end)).toBeLessThan(1.5);

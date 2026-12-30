@@ -123,6 +123,11 @@ describe('calciteSaturation', () => {
     expect(Math.log(activityCoefficient(2, 0.01))).toBeCloseTo(4 * Math.log(activityCoefficient(1, 0.01)), 12);
   });
 
+  it('stays finite and weak in brine', () => {
+    expect(activityCoefficient(2, 5)).toBe(activityCoefficient(2, 0.5));
+    expect(activityCoefficient(2, 5)).toBeLessThan(1);
+  });
+
   it('counts the ionic strength of a pure calcium bicarbonate water as its ions', () => {
     const moles = 1e-3;
     const caco3 = moles * MW_CACO3 * 1000;
@@ -137,7 +142,7 @@ describe('calciteSaturation', () => {
     expect(omega(4, 0)).toBe(0);
   });
 
-  it('stands near 1 in water at rest on calcite under outdoor air: a milliequivalent of alkalinity on half a millimole of calcium', () => {
+  it('stands near 1 in water at rest on calcite under outdoor air: a milliequivalent of alkalinity on half a millimole of calcium, a fifth low for the hobby chart’s pK₁ of 6.28', () => {
     const dkh = CACO3_PER_EQUIVALENT / CACO3_PER_DEGREE;
     const co2 = 0.034 * 10 ** -3.4 * 44010;
     const outdoors = omega(dkh, dkh / 0.75, co2);

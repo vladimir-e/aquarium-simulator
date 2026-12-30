@@ -90,7 +90,7 @@ describe('session roundtrip', () => {
     const shape = createHash('sha256').update([...new Set(paths(saved, ''))].sort().join('\n')).digest('hex').slice(0, 12);
 
     // A new shape here takes a bump of SESSION_VERSION with it, and then both are recorded.
-    expect({ version: SESSION_VERSION, shape }).toEqual({ version: 29, shape: '646b780269cf' });
+    expect({ version: SESSION_VERSION, shape }).toEqual({ version: 29, shape: '9f810c4e8c39' });
   });
 
   it('refuses to load a missing session', () => {

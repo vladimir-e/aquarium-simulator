@@ -29,7 +29,7 @@ import type { TunableConfig } from '../../simulation/config/index.js';
  * v44: A bloom's tissue is the mass its light reads. `OpticsConfig` trades
  *      `algaeAttenuationPerCm` and `algaeCoatOpticalDepth` for
  *      `algaeAbsorption`, and `WaterChemistryConfig` gains
- *      `calcitePrecipitationRate`. A v43 bloom's grams read 15–18 times the
+ *      `calcitePrecipitationRate` and `calciteGrowthShare`. A v43 bloom's grams read 15–18 times the
  *      coverage they were saved at.
  * v43: Snails and shrimp are colonies. State gains `colonies`, each a species'
  *      pooled budget, gut, condition and toxin loads, and `LivestockConfig`

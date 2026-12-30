@@ -46,7 +46,7 @@ const SHRIMP = {
  * the mulm and droppings that keep a rationed tank's handful alive. No grazer
  * by trade, it half-fills on half a full coat of film.
  *
- * A nerite is one, and half-fills on a tenth of a coat. It lays the white
+ * A nerite is a grazer, and half-fills on a tenth of a coat. It lays the white
  * eggs every keeper scrapes at, and none hatches in fresh water: its
  * `recruitment` is 0. No tropical nerite is in the collection, so it is its
  * European relative rescaled to the keeper's figures.

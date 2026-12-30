@@ -502,6 +502,7 @@ const WaterChemistryConfigSchema = z
   .object({
     calciteDissolutionRate: z.number().min(0),
     calcitePrecipitationRate: z.number().min(0),
+    calciteGrowthShare: z.number().min(0),
     tanninLeachRate: z.number().min(0),
     tanninPka: z.number(),
     aquaSoilExchangeRate: z.number().min(0),

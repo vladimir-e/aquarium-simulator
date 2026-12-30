@@ -11,7 +11,7 @@ import { produce } from 'immer';
 import type { Effect } from '../core/effects.js';
 import type { Resources, SimulationState } from '../state.js';
 import { type WaterChemistryConfig, waterChemistryDefaults } from '../config/water-chemistry.js';
-import { acidity, carbonAt, carbonateKh, saturationOf, totalCarbon } from '../core/carbonate.js';
+import { carbonAt, carbonateKh, saturationOf, totalCarbon } from '../core/carbonate.js';
 import { CACO3_PER_DEGREE, MW_CACO3, MW_CO2 } from '../core/chemistry.js';
 import { risingRoot } from '../core/kinetics.js';
 import { getDkh, getPpm } from '../resources/helpers.js';
@@ -115,7 +115,7 @@ export function getHardscapeName(type: HardscapeType): string {
 export function getHardscapeHardnessEffect(type: HardscapeType): string | null {
   const effects: Record<HardscapeType, string | null> = {
     neutral_rock: null,
-    calcite_rock: 'Adds KH and GH',
+    calcite_rock: 'Adds KH and GH to soft water, takes a little from hard',
     driftwood: 'Spends KH',
     plastic_decoration: null,
   };
@@ -142,23 +142,31 @@ const CO2_PER_CALCITE = MW_CO2 / MW_CACO3;
 
 const PH_RANGE = [0, 14] as const;
 
+/** Plummer et al.'s (1978) forward rate constants at 25 °C, for the protons and for the water alone: cm/s, and mmol/cm²/s. */
+const PROTON_ATTACK = 0.0513;
+const WATER_ATTACK = 1.19e-7;
+
+const calciteAttack = (ph: number): number => PROTON_ATTACK * 10 ** -ph + WATER_ATTACK;
+
 /**
- * mg of CaCO3 the hour dissolves at this acidity and saturation Ω, one law
- * through Ω = 1. A rock trades with the water in proportion to [H⁺] and to
- * 1 − √Ω, either way (Sjöberg 1976, Geochim. Cosmochim. Acta 40:441). Past
- * saturation the water also drops its own, on what crystals it has started: at
- * the square of Ω − 1, so it creeps where water stands a few times past and
- * runs where a bloom has lifted it far.
+ * mg of CaCO3 the hour dissolves at this pH and saturation Ω, falling through
+ * nothing at Ω = 1. A rock trades with the water in proportion to 1 − √Ω
+ * (Sjöberg 1976, Geochim. Cosmochim. Acta 40:441): short of saturation faster
+ * in acid, though all but flat above pH 6; past it at its growth share. The
+ * water also drops its own, on what crystals it has started: at the square of
+ * Ω − 1, so it creeps where water stands a few times past and runs where a
+ * bloom has lifted it far.
  */
 export function calciteDissolved(
   rocks: number,
   water: number,
-  protons: number,
+  ph: number,
   saturation: number,
   config: WaterChemistryConfig = waterChemistryDefaults
 ): number {
-  const past = Math.max(0, saturation - 1);
-  return rocks * config.calciteDissolutionRate * protons * (1 - Math.sqrt(saturation)) - water * config.calcitePrecipitationRate * past * past;
+  const rock = rocks * config.calciteDissolutionRate * (1 - Math.sqrt(saturation));
+  if (saturation <= 1) return (rock * calciteAttack(ph)) / calciteAttack(7);
+  return config.calciteGrowthShare * (rock - water * config.calcitePrecipitationRate * (saturation - 1) ** 2);
 }
 
 /**
@@ -168,8 +176,9 @@ export function calciteDissolved(
  * rest. The carbon stays in the water: calcite brings a carbonate for the two
  * equivalents of KH it moves, and acid brings none.
  *
- * So each pH the hour could end at takes one amount of calcite to get there,
- * more of it the higher the pH, while less dissolves: the two meet once.
+ * So each pH the hour could end at takes one amount of calcite to get there.
+ * The more calcite the water has taken the higher its saturation, its calcium
+ * and carbonate both up, and the less dissolves: the two meet once.
  */
 export function scapeHour(
   { co2, kh, gh, water }: ScapeWater,
@@ -192,7 +201,7 @@ export function scapeHour(
     const { carbonate } = carbonAt(Math.max(0, carbon + getPpm(taken * CO2_PER_CALCITE, water)), ph);
     const hardness = Math.max(0, getPpm(gh + taken, water));
     const saturation = saturationOf(carbonate, hardness, getPpm(kh + taken - acid, water));
-    return { dissolved: calciteDissolved(rocks, water, acidity(ph), saturation, config), acid, leached, taken };
+    return { dissolved: calciteDissolved(rocks, water, ph, saturation, config), acid, leached, taken };
   };
 
   const end = risingRoot((ph) => {
