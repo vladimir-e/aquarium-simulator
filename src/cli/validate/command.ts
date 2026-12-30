@@ -1,7 +1,8 @@
 import { writeFileSync } from 'node:fs';
 import { performance } from 'node:perf_hooks';
 import { invokedDirectly } from '../entry.js';
-import { CASE_IDS, faultsOf } from './cases.js';
+import { CASE_IDS } from './cases.js';
+import { faultsOf, type Outcome } from './outcome.js';
 import { runCases } from './pool.js';
 import { renderReport } from './report.js';
 
@@ -24,11 +25,14 @@ export function parseValidateArgs(argv: readonly string[]): ValidateArgs {
 }
 
 /** Runs the cases and prints what came of them; answers whether all that should hold did. */
-export async function validateCommand(argv: readonly string[]): Promise<boolean> {
+export async function validateCommand(
+  argv: readonly string[],
+  run: (ids: readonly string[]) => Promise<Outcome[]> = runCases
+): Promise<boolean> {
   const out = (text: string): void => void process.stdout.write(`${text}\n`);
   const { ids, json } = parseValidateArgs(argv);
   const started = performance.now();
-  const outcomes = await runCases(ids);
+  const outcomes = await run(ids);
   const failed = outcomes.flatMap(faultsOf);
 
   const data = JSON.stringify({ failed, outcomes }, null, 2);

@@ -81,6 +81,15 @@ describe('runScenario', () => {
     for (const reading of TABLE) expect(result.cells[reading.id]).toHaveLength(2);
   });
 
+  it('reads the days it is asked for and no other, a colony gone by then as none', () => {
+    const shrimp = findSetup('shrimp-tank');
+    const poisoned: Setup = { ...shrimp, befalls: (tank) => ({ ...tank, colonies: tank.colonies.map((colony) => ({ ...colony, condition: 1e-9 })), resources: { ...tank.resources, oxygen: 0, gh: 0, ammonia: 1e6 } }) };
+    const { days, cells } = runScenario(poisoned, { checkIns: [2, 3], config: DEFAULT_CONFIG });
+    expect(days).toEqual([2, 3]);
+    expect(cells.cherry_shrimp_mass).toEqual([{ value: 0, grade: 'R' }, { value: 0, grade: 'R' }]);
+    expect(cells.cherry_shrimp_condition.map(({ value }) => value)).toEqual([null, null]);
+  });
+
   it('traces every hour of the traced day, starting at hour 0', () => {
     expect(result.trace.map((row) => row.hour)).toEqual(Array.from({ length: 24 }, (_, h) => h));
   });

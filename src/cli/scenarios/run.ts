@@ -87,7 +87,7 @@ export function refusalsOf(label: string, { opened, refusals }: Pick<Kept, 'open
 }
 
 /** The tick a run's day is read at, or any other hour of it. */
-export const tickOf = ({ tick }: SimulationState, day: number, hour = SAMPLE_HOUR): number => tick + (day - 1) * HOURS + hour;
+export const tickOf = ({ tick }: Pick<SimulationState, 'tick'>, day: number, hour = SAMPLE_HOUR): number => tick + (day - 1) * HOURS + hour;
 
 export function runScenario(setup: Setup, options: ScenarioOptions): ScenarioResult {
   const { config, traceDay } = options;

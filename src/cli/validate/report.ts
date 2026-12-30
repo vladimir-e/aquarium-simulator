@@ -1,4 +1,5 @@
-import { CHECK_INS, checksOf, faultsOf, type Finding, type Outcome, type StoryOutcome, type TankOutcome } from './cases.js';
+import { CHECK_INS } from './cases.js';
+import { checksOf, faultsOf, type Finding, type Outcome, type StoryOutcome, type TankOutcome } from './outcome.js';
 
 const isStory = (outcome: Outcome): outcome is StoryOutcome => outcome.kind === 'story';
 

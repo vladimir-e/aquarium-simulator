@@ -3,7 +3,7 @@ import { availableParallelism } from 'node:os';
 import { dirname, join } from 'node:path';
 import { clearTimeout, setTimeout } from 'node:timers';
 import { fileURLToPath } from 'node:url';
-import type { Outcome } from './cases.js';
+import type { Outcome } from './outcome.js';
 
 const WORKER = join(dirname(fileURLToPath(import.meta.url)), 'worker.ts');
 

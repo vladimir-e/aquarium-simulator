@@ -1,56 +1,11 @@
-import type { HardscapeType, SimulationState, TunableConfig } from '../../simulation/index.js';
+import type { HardscapeType, SimulationState } from '../../simulation/index.js';
 import { OXYGEN_EDGE } from '../../simulation/livestock/tolerance.js';
-import type { Device, Schedule, ScheduleEntry } from '../../keeper/index.js';
+import type { Schedule } from '../../keeper/index.js';
 import { COMMUNITY, NANO_SHRIMP, OVERCROWDED, change, fish, ration, scape, scrub, topOff, weekly, type Recipe } from '../../presets/authoring.js';
 import { BETTA_NANO, GUPPY_PAIR, HOT, LONG_DAYS_PLANTED, LONG_DAYS_SPARSE, LOW_FLOW, OLD_TANK, SNAIL_BOOM, cycled } from '../scenarios/recipes.js';
-import { withEvent } from '../scenarios/schedule-flags.js';
 import { overfed, setup, type Setup } from '../scenarios/setups.js';
-import type { Check, Open } from './check.js';
-import { live, type Life, type Moment } from './life.js';
-
-export interface Told {
-  checks: Check[];
-  faults: string[];
-}
-
-export interface Story {
-  id: string;
-  tells: string;
-  tell: (config: TunableConfig) => Told;
-}
-
-interface Telling<Tank extends string> extends Omit<Story, 'tell'> {
-  days: number;
-  /** Hours between readings: 1 when left out, for what is over within a day. */
-  sampleEvery?: number;
-  /** The tanks it is told by, each kept from its opening. */
-  tanks: Record<Tank, Setup>;
-  /** What must happen, as relations over what they lived through. */
-  check: (lives: Record<Tank, Life>) => Check[];
-}
-
-function story<Tank extends string>({ days, sampleEvery = 1, tanks, check, ...rest }: Telling<Tank>): Story {
-  return {
-    ...rest,
-    tell: (config): Told => {
-      const lived = (Object.entries(tanks) as [Tank, Setup][]).map(([tank, kept]) => [tank, live(kept, days, sampleEvery, config)] as const);
-      const lives = Object.fromEntries(lived.map(([tank, { life }]) => [tank, life])) as Record<Tank, Life>;
-      return { checks: check(lives), faults: lived.flatMap(([, { faults }]) => faults) };
-    },
-  };
-}
-
-const says = (what: string, holds: boolean, seen: string, open?: Open): Check => ({ says: what, holds, seen, ...(open && { open }) });
-/** A figure to so many places, never a minus before nothing; a dash where there was none to read. */
-const fixed = (value: number, digits: number): string => (Number.isNaN(value) ? '—' : value.toFixed(digits).replace(/^-(0\.?0*)$/, '$1'));
-const first = (day: number): string => (day === Infinity ? 'none died' : `the first on day ${day}`);
-const on = ({ value, day }: Moment, digits: number, unit: string): string => `${fixed(value, digits)} ${unit} on day ${day}`;
-const percent = (share: number): string => `${fixed(100 * share, 0)} %`;
-
-const withDay = (kept: Setup, entry: ScheduleEntry): Setup => ({
-  ...kept,
-  keeper: { ...kept.keeper, schedule: withEvent(kept.keeper.schedule, entry) },
-});
+import type { Life } from './life.js';
+import { first, fixed, hasFallen, lastMonth, levelsOff, on, percent, says, story, uncut, withDay, without, type Story } from './telling.js';
 
 /** A 20 gal like the low-flow tank with a tap or a scape of its own, `life` days in and kept by `schedule` from there. */
 const plainTank = (id: string, tank: Partial<Recipe['tank']>, days: number, schedule: Schedule): Setup => ({
@@ -83,13 +38,6 @@ const mixedOn = (tapKh: number): Setup =>
 const scapedWith = (...pieces: HardscapeType[]): Setup =>
   plainTank(`scaped-${pieces[0] ?? 'bare'}`, { tapKh: 1, tapGh: 2, hardscape: scape(...pieces) }, 0, [weekly(change(0.25)), topOff]);
 
-const uncut = (kept: Setup): Setup => ({
-  ...kept,
-  keeper: { ...kept.keeper, schedule: kept.keeper.schedule.filter(({ action: { type } }) => type !== 'trimPlants' && type !== 'thinPlanting') },
-});
-
-const without = (device: Device, kept: Setup): Setup => withDay(kept, { on: 1, action: { type: 'switchOff', device } });
-
 const crowd = setup('overcrowded', 'the overcrowded preset', OVERCROWDED);
 const community = setup('community', 'the community preset', COMMUNITY);
 const betta = setup('betta-nano', '5 gal nano, one betta', BETTA_NANO);
@@ -112,13 +60,6 @@ const RESCUE_DAY = 300;
 const OUTAGE = { on: 10, days: 4 };
 const BACK_ON = OUTAGE.on + OUTAGE.days + 1;
 
-/** Growth of a population over the last 60 days of a run, a month on the month before it. */
-const lastMonth = (life: Life, id: 'fish' | 'cherry_shrimp_mass', days: number): number =>
-  life.mean(id, days - 29, days) / life.mean(id, days - 59, days - 30) - 1;
-
-/** A month's growth under this is a population that has stopped growing, its broods coming and going. */
-const LEVEL = 0.1;
-
 export const STORIES: readonly Story[] = [
   story({
     id: 'new-tank-cycles',
@@ -130,8 +71,8 @@ export const STORIES: readonly Story[] = [
       const [nh3, no2] = [tank.peak('nh3', 80), tank.peak('no2', 80)];
       const [before, after] = [tank.at('no3', ammonia.day), tank.at('no3', 90)];
       return [
-        says('ammonia peaks, then falls', tank.at('tan', 90) < ammonia.value / 4, `total ${on(ammonia, 2, 'ppm')}, ${tank.at('tan', 90).toFixed(2)} on day 90`),
-        says('nitrite peaks after it, then falls', nitrite.day > ammonia.day && tank.at('no2', 90) < nitrite.value / 4, `${on(nitrite, 2, 'ppm')}, ${tank.at('no2', 90).toFixed(2)} on day 90`),
+        says('ammonia peaks, then falls', hasFallen(ammonia, tank.at('tan', 90)), `total ${on(ammonia, 2, 'ppm')}, ${tank.at('tan', 90).toFixed(2)} on day 90`),
+        says('nitrite peaks after it, then falls', nitrite.day > ammonia.day && hasFallen(nitrite, tank.at('no2', 90)), `${on(nitrite, 2, 'ppm')}, ${tank.at('no2', 90).toFixed(2)} on day 90`),
         says('nitrate rises', after > before + 1, `${before.toFixed(1)} → ${after.toFixed(1)} ppm`),
         says(
           'both toxins end under their alert lines',
@@ -378,7 +319,7 @@ export const STORIES: readonly Story[] = [
       const growth = lastMonth(tank, 'fish', 300);
       return [
         says('the pair multiplies', tank.at('fish', 300) > 5, `${tank.at('fish', 1)} → ${tank.at('fish', 150)} by day 150 → ${tank.at('fish', 300)}`),
-        says('and levels off', Math.abs(growth) < LEVEL, `${percent(growth)} over the last month`, {
+        says('and levels off', levelsOff(growth), `${percent(growth)} over the last month`, {
           asks: 'does crowding have to hold a livebearer’s numbers: fewer or no broods, or fry the adults eat?',
           excuses: 'growing by under half a month',
           within: growth > 0 && growth < 0.5,
@@ -397,7 +338,7 @@ export const STORIES: readonly Story[] = [
       const [early, late] = [grams(61) / grams(1) - 1, lastMonth(tank, 'cherry_shrimp_mass', 400)];
       return [
         says('the colony grows', early > 0.2, `${percent(early)} in its first two months`),
-        says('and levels off', Math.abs(late) < LEVEL && grams(400) > grams(1), `${percent(late)} over the last month, ${grams(1).toFixed(2)} → ${grams(400).toFixed(2)} g`),
+        says('and levels off', levelsOff(late) && grams(400) > grams(1), `${percent(late)} over the last month, ${grams(1).toFixed(2)} → ${grams(400).toFixed(2)} g`),
       ];
     },
   }),

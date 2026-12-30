@@ -1,4 +1,4 @@
-import type { ColonySpecies, FishSpecies, PlantSpecies } from '../../simulation/index.js';
+import type { ColonySpecies, FishSpecies, PlantSpecies, SimulationState } from '../../simulation/index.js';
 import type { ToxinVector, TunableConfig } from '../../simulation/config/index.js';
 import { alertLines } from '../../simulation/livestock/tolerance.js';
 import { dayOf, type History } from '../../keeper/index.js';
@@ -46,10 +46,8 @@ export function faultsIn(name: string, kept: Pick<Kept, 'opened' | 'ended' | 're
   return [...refusalsOf(name, kept), ...(broken.length === 0 ? [] : [`${name}: no finite number at ${broken.slice(0, 3).join(', ')}`])];
 }
 
-/** Keeps a tank for so many days, read every `sampleEvery` hours. */
-export function live(setup: Setup, days: number, sampleEvery: number, config: TunableConfig): Lived {
-  const kept = keepTank(setup, config, () => ({ days, sampleEvery }));
-  const { opened, history } = kept;
+/** A run's history from where it `opened`, its toxins alerting at `lines`, as a story reads it. */
+export function lifeOf(opened: Pick<SimulationState, 'tick'>, lines: ToxinVector, history: History): Life {
   const { ticks, readings, alive, tallies } = history;
   const dayAt = (tick: number): number => dayOf(tick - opened.tick);
 
@@ -63,19 +61,22 @@ export function live(setup: Setup, days: number, sampleEvery: number, config: Tu
   const lost = ticks.findIndex((_, i) => i > 0 && readings.fish[i]! < readings.fish[i - 1]!);
 
   return {
-    life: {
-      lines: alertLines(opened),
-      tallies,
-      firstLoss: lost < 0 ? Infinity : dayAt(ticks[lost]!),
-      alive: (species, day) => (alive[species] === undefined ? 0 : at(alive[species], day)),
-      at: (id, day) => at(readings[id], day),
-      peak: extreme((a, b) => a > b),
-      low: extreme((a, b) => a < b),
-      mean: (id, from, to): number => {
-        const read = moments(id, from, to);
-        return read.reduce((sum, { value }) => sum + value, 0) / read.length;
-      },
+    lines,
+    tallies,
+    firstLoss: lost < 0 ? Infinity : dayAt(ticks[lost]!),
+    alive: (species, day) => (alive[species] === undefined ? 0 : at(alive[species], day)),
+    at: (id, day) => at(readings[id], day),
+    peak: extreme((a, b) => a > b),
+    low: extreme((a, b) => a < b),
+    mean: (id, from, to): number => {
+      const read = moments(id, from, to);
+      return read.reduce((sum, { value }) => sum + value, 0) / read.length;
     },
-    faults: faultsIn(setup.name, kept),
   };
+}
+
+/** Keeps a tank for so many days, read every `sampleEvery` hours. */
+export function live(setup: Setup, days: number, sampleEvery: number, config: TunableConfig): Lived {
+  const kept = keepTank(setup, config, () => ({ days, sampleEvery }));
+  return { life: lifeOf(kept.opened, alertLines(kept.opened), kept.history), faults: faultsIn(setup.name, kept) };
 }

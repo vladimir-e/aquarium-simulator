@@ -1,7 +1,7 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { DEFAULT_CONFIG } from '../../simulation/config/index.js';
 import { MAX_DOSE_ML, MAX_ROOT_TABS } from '../../simulation/index.js';
-import { parseScenarioArgs } from '../scenarios/command.js';
+import { parseScenarioArgs, scenariosCommand } from '../scenarios/command.js';
 import type { Chore, Schedule, ScheduleEntry } from '../../keeper/index.js';
 import { emptyTank } from '../../presets/index.js';
 import { stampOf } from '../presets/cache.js';
@@ -315,5 +315,19 @@ describe('a setup without its colonies', () => {
     expect(put(tweaked(boom, '--colony=off', '--colony=nerite:3'), 'addColony')).toEqual([
       { type: 'addColony', species: 'nerite', count: 3 },
     ]);
+  });
+});
+
+describe('--bands', () => {
+  it('prints the table’s bands and a setup’s own over them, each with its days', () => {
+    const write = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+    scenariosCommand(['guppy-pair', '--bands']);
+    const text = write.mock.calls.map(([chunk]) => String(chunk)).join('');
+    write.mockRestore();
+
+    const [table, own] = text.split('guppy-pair overrides\n') as [string, string];
+    expect(table).toMatch(/^fish .*\(× start\)/m);
+    expect(own).toMatch(/^fish .*\(× start\) to day 30/m);
+    expect(own.match(/^fish /gm)).toHaveLength(2);
   });
 });
