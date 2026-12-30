@@ -19,8 +19,9 @@ import type { HistorySnapshot } from './history.js';
  * rule is reject, not migrate.
  *
  * v28 added colonies. State gains `colonies`, and `LivestockConfig`
- *    `shellStressSeverity` and `maxSheddingRate`. A v27 session parses and the
- *    first tick reads a list it does not have.
+ *    `shellStressSeverity`, `maxSheddingRate`, `fryHiding` and
+ *    `colonyHiding`. A v27 session parses and the first tick reads a list it
+ *    does not have.
  * v27 made gas exchange one rate. `Resources` trades the `aeration` flag for
  *    `airFlow`, `GasExchangeConfig` its knobs for the film's and
  *    `bubbleTransfer`, `Environment` gains `roomCo2`, `Fish.load` and

@@ -15,7 +15,7 @@ import type { SimulationState } from '../state.js';
 import type { Effect } from '../core/effects.js';
 import type { TunableConfig } from '../config/index.js';
 import { fishPace, processMetabolism, type FishHour } from '../systems/metabolism.js';
-import { devour, predatorWeight, processHealth } from '../systems/fish-health.js';
+import { coverSurface, devour, predatorWeight, processHealth } from '../systems/fish-health.js';
 import { oxygenPace, repairAsked } from '../systems/reserve.js';
 import { fishMass, fishParams } from '../systems/fish-body.js';
 import type { VitalityResult } from '../systems/vitality.js';
@@ -125,6 +125,7 @@ export function openLivestock(
         resources: breathed,
         plants: planted.plants,
         tankCapacity: planted.tank.capacity,
+        cover: coverSurface(planted),
         config: livestock,
         carried: state.fish.map((f) => carried.get(f.id) ?? 0),
       });

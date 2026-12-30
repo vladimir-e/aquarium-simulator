@@ -7,9 +7,8 @@
 
 import type { Colony, SimulationState } from '../../state.js';
 import { addOrganics, NO_ORGANICS, portion, scaleOrganics, type Organics } from '../../core/organics.js';
-import { sum } from '../../core/sum.js';
 import { ZERO_TOXINS, mapToxins } from '../../config/livestock.js';
-import { leafArea, unitOf } from '../../plants/canopy.js';
+import { leafSurface } from '../../plants/canopy.js';
 import { maxStructuralLength, organics, wetMass, type DebState } from '../../systems/deb.js';
 import { FISH_COMPOSITION } from '../../systems/fish-body.js';
 import { maxReserveDensity } from '../../systems/reserve.js';
@@ -85,7 +84,7 @@ export function joinColonies(a: Colony, b: Colony): Colony {
 
 /** cm² a colony lives on: the glass, the hardscape, the floor or the bed's top, and the plants' leaves. */
 export const colonyHabitat = ({ resources, plants }: Pick<SimulationState, 'resources' | 'plants'>): number =>
-  resources.surface + sum(plants.map((plant) => leafArea(unitOf(plant))));
+  resources.surface + leafSurface(plants);
 
 /** How full of its species a habitat of this many cm² stands, 0–100 and past it where more were stocked. */
 export const habitatFill = (colony: Body, habitat: number): number =>

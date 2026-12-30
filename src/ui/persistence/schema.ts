@@ -592,6 +592,8 @@ const LivestockConfigSchema = z
     eggPredationRate: z.number().min(0),
     predationRate: z.number().min(0),
     preyVulnerabilityExponent: z.number().positive(),
+    fryHiding: z.number().min(0),
+    colonyHiding: z.number().min(0),
     maxSheddingRate: z.number(),
   })
   .strict();

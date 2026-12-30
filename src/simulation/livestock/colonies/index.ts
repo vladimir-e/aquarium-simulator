@@ -13,14 +13,14 @@ import type { LivestockConfig, ToxinVector } from '../../config/livestock.js';
 import { organicPool, type Effect } from '../../core/effects.js';
 import { createLog } from '../../core/logging.js';
 import { addOrganics, NO_ORGANICS, portion, scaleOrganics, type Organics } from '../../core/organics.js';
-import { hourlyDraws, monodFactor } from '../../core/kinetics.js';
+import { hourlyDraws } from '../../core/kinetics.js';
 import { sum } from '../../core/sum.js';
 import { bloomParams } from '../../flora/params.js';
 import { mapPools } from '../../resources/index.js';
 import { animalBenefits, animalStressors, type AnimalExposure } from '../../systems/animal-health.js';
 import type { Pace } from '../../systems/digestion.js';
 import { fishMass } from '../../systems/fish-body.js';
-import { predationStress, predatorWeight, preyVulnerability } from '../../systems/fish-health.js';
+import { openShare, predationStress, predatorWeight, preyVulnerability } from '../../systems/fish-health.js';
 import { shedShare } from '../../systems/flora.js';
 import { remains, scaleFlora } from '../../systems/flora-budget.js';
 import { forageShares, serve, type Ask } from '../../systems/foraging.js';
@@ -93,9 +93,7 @@ const exposure = (colony: Colony, hour: ColonyBudgetHour): AnimalExposure => ({
 /**
  * The rate an hour the fish take a colony's animals at, had they no size at
  * all: what a fish of no size is harmed at, by the grams its hunters outweigh
- * the colony's mean animal, as a share. They reach what lies open, and an
- * animal hides where its habitat has room: half of a full one's are out, and
- * next to none of a sparse one's.
+ * the colony's mean animal, as a share. Its habitat, `fill` full, is its cover.
  */
 export function huntingRate(
   colony: Pick<Colony, 'species' | 'budget'>,
@@ -106,8 +104,9 @@ export function huntingRate(
 ): number {
   const prey = meanMass(colony);
   const predatorMass = sum(fishMasses.map((mass) => predatorWeight(mass, prey)));
-  const open = COLONY_SPECIES_DATA[colony.species].preyExposure * monodFactor(fill, 100);
-  return (open * predationStress(0, predatorMass, waterVolume, config)) / 100;
+  const traits = COLONY_SPECIES_DATA[colony.species];
+  const open = openShare(fill / 100, config.colonyHiding);
+  return predationStress({ traits, hardiness: traits.hardiness, size: 0, open }, predatorMass, waterVolume, config) / 100;
 }
 
 /** A colony's condition over the hour its budget ran, as the hour found it. */

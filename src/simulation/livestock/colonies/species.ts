@@ -1,8 +1,8 @@
 /**
  * The colony roster: animals kept by the crowd, each species one pooled stock.
  * A colony is a fish without the individual, so a species is written in the
- * terms a fish is, and in four of its own: the size its animals stand at, the
- * surface it fills, what it eats, and how exposed it is to the fish.
+ * terms a fish is, and in four of its own: the size its animals stand at, how
+ * many of its young live, the surface it fills and what it eats.
  */
 
 import type { LivestockConfig } from '../../config/livestock.js';
@@ -31,15 +31,12 @@ export interface ColonySpeciesData extends AnimalTraits {
   habitatDensity: number;
   /** Grams of each food per cm² of habitat it would half-fill its gut at, were there no other. */
   diet: Record<ColonyFood, number>;
-  /** Share of the tank's hunting that reaches one of them in the open: 1 bare, less behind a shell. */
-  preyExposure: number;
 }
 
 /** Set by hand from what keepers hold shrimp under: a tank fish live in without a mark can be one shrimp die in. */
 const SHRIMP = {
   toxinEdges: { ammonia: 0.008, nitrite: 0.15, nitrate: 30 },
   softWaterSensitivity: 5,
-  preyExposure: 1,
 } satisfies Partial<ColonySpeciesData>;
 
 /**

@@ -90,6 +90,8 @@ export interface AnimalTraits {
   toxinEdges?: Partial<ToxinVector>;
   /** How many times as hard as a fish it takes water softer than its GH range; 1 where left out. */
   softWaterSensitivity?: number;
+  /** Share of the tank's hunting that reaches one in the open: 1 where left out, less behind a shell. */
+  preyExposure?: number;
   budget: SpeciesBudget;
 }
 

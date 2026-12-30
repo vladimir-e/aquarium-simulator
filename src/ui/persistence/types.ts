@@ -28,7 +28,8 @@ import type { TunableConfig } from '../../simulation/config/index.js';
  *
  * v43: Snails and shrimp are colonies. State gains `colonies`, each a species'
  *      pooled budget, gut, condition and toxin loads, and `LivestockConfig`
- *      gains `shellStressSeverity` and `maxSheddingRate`.
+ *      gains `shellStressSeverity`, `maxSheddingRate`, `fryHiding` and
+ *      `colonyHiding`.
  * v42: Gas exchange is one rate. `Resources` trades the `aeration` flag for
  *      `airFlow`, L/h, `Environment` gains `roomCo2`, and `GasExchangeConfig`
  *      trades its saturation line, flow clamps and aeration multipliers for
