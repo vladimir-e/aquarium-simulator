@@ -33,7 +33,7 @@ instead: heat, water, CO₂, fertiliser, food, or the bed's own organics and nut
 | ATO trigger | <Badge text="scaffolding" variant="caution" /> | A switch at 99 % of capacity that refills to exactly 100 % in a single tick, however far it fell. |
 | The doser | <Badge text="settled" variant="success" /> | A set volume of one fertiliser formula, once a day. The plants fill their stores at their own composition rather than the bottle's ratio ([Plants](/subsystems/plants/#composition)), so the water drifts toward whatever the planting leaves behind. |
 | The feeder | <Badge text="settled" variant="success" /> | A set ration of food, once a day at its hour. What the fish don't eat rots and settles like any other feeding. |
-| Hardscape and bed chemistry | <Badge text="scaffolding" variant="caution" /> | Calcite adds KH and GH up to saturation, driftwood spends KH as a weak acid, aqua soil exchanges both with the water. The shapes are chemistry; the rates and the reserves are hand-set. |
+| Hardscape and bed chemistry | <Badge text="scaffolding" variant="caution" /> | Calcite adds KH and GH up to saturation and scales out past it, driftwood spends KH as a weak acid, aqua soil exchanges both with the water. The shapes are chemistry; the rates and the reserves are hand-set. |
 | Filter class limits | <Badge text="scaffolding" variant="caution" /> | `maxCapacityLiters` is display only — the tick never reads it. A sponge on a 500 L tank is undersized in the readout and unpunished in the model. |
 | Wear, clogging, failure | <Badge text="missing" variant="danger" /> | No fitting ages, fouls or breaks. Media trap no debris and never clog, so nothing asks for a clean. |
 | Cooling | <Badge text="missing" variant="danger" /> | There is no chiller. Heat has one direction. |
@@ -106,7 +106,8 @@ see [Nitrogen cycle](/subsystems/nitrogen-cycle/) and
 [Algae](/subsystems/algae/).
 
 Hardscape and bed also move the water's hardness: calcite rock dissolves, adding
-KH and GH alike until the water is saturated; driftwood's tannic acid spends KH;
+KH and GH alike until the water is saturated, and slowly grows out of water
+past it, taking both; driftwood's tannic acid spends KH;
 and aqua soil takes up both alike toward an equilibrium of its own. Sand and
 gravel are inert. Wood and soil draw on finite reserves, so both fade over
 months — a fresh soil tank starts acidic and drifts toward the tap.

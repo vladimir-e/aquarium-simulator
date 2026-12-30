@@ -1,6 +1,16 @@
 import { describe, it, expect } from 'vitest';
-import { boundCarbon, carbonateKh, carbonatePh, CO2_PER_DEGREE, getPh, inorganicCarbon } from './carbonate.js';
-import { CACO3_PER_DEGREE, CACO3_PER_EQUIVALENT } from './chemistry.js';
+import {
+  activityCoefficient,
+  boundCarbon,
+  calciteSaturation,
+  carbonateKh,
+  carbonatePh,
+  CO2_PER_DEGREE,
+  getPh,
+  inorganicCarbon,
+  ionicStrength,
+} from './carbonate.js';
+import { CACO3_PER_DEGREE, CACO3_PER_EQUIVALENT, MW_CACO3 } from './chemistry.js';
 import { getKhMass } from '../resources/helpers.js';
 
 describe('carbonatePh', () => {
@@ -100,5 +110,43 @@ describe('getPh', () => {
 
   it('survives an empty tank', () => {
     expect(Number.isFinite(getPh({ co2: 10, kh: 500, water: 0 }))).toBe(true);
+  });
+});
+
+describe('calciteSaturation', () => {
+  const omega = (dkh: number, dgh: number, co2 = 1.2): number =>
+    calciteSaturation({ co2, kh: getKhMass(dkh, 100), gh: getKhMass(dgh, 100), water: 100 });
+
+  it('weakens an ion the more salt the water holds and the more charge it carries, and leaves pure water’s alone', () => {
+    expect(activityCoefficient(2, 0)).toBe(1);
+    expect(activityCoefficient(1, 0.01)).toBeLessThan(activityCoefficient(1, 0.001));
+    expect(Math.log(activityCoefficient(2, 0.01))).toBeCloseTo(4 * Math.log(activityCoefficient(1, 0.01)), 12);
+  });
+
+  it('stays finite and weak in brine', () => {
+    expect(activityCoefficient(2, 5)).toBe(activityCoefficient(2, 0.5));
+    expect(activityCoefficient(2, 5)).toBeLessThan(1);
+  });
+
+  it('counts the ionic strength of a pure calcium bicarbonate water as its ions', () => {
+    const moles = 1e-3;
+    const caco3 = moles * MW_CACO3 * 1000;
+    expect(ionicStrength(caco3, caco3)).toBeCloseTo((4 * moles + 2 * moles) / 2, 12);
+  });
+
+  it('rises with hardness, alkalinity and lost CO₂, by less than the hardness does', () => {
+    expect(omega(4, 12)).toBeGreaterThan(omega(4, 6));
+    expect(omega(4, 12)).toBeLessThan(2 * omega(4, 6));
+    expect(omega(8, 6)).toBeGreaterThan(omega(4, 6));
+    expect(omega(4, 6, 0.3)).toBeGreaterThan(omega(4, 6));
+    expect(omega(4, 0)).toBe(0);
+  });
+
+  it('stands near 1 in water at rest on calcite under outdoor air: a milliequivalent of alkalinity on half a millimole of calcium, a fifth low for the hobby chart’s pK₁ of 6.28', () => {
+    const dkh = CACO3_PER_EQUIVALENT / CACO3_PER_DEGREE;
+    const co2 = 0.034 * 10 ** -3.4 * 44010;
+    const outdoors = omega(dkh, dkh / 0.75, co2);
+    expect(outdoors).toBeGreaterThan(0.7);
+    expect(outdoors).toBeLessThan(1.3);
   });
 });

@@ -133,14 +133,15 @@ for every kind.
 
 | Tunable | Meaning | Unit |
 |---|---|---|
-| `algaeAttenuationPerCm` | Beer–Lambert extinction a bloom suspended in the column adds at full coverage, per cm of depth; at 0 it shades nothing | /cm |
-| `algaeCoatOpticalDepth` | Beer–Lambert optical depth of a full coat of bloom on a lit surface, every leaf included; at 0 it shades nothing | – |
+| `algaeAbsorption` | Light a gram of a bloom's tissue takes, suspended or coating a surface, as an area; at 0 a bloom shades nothing | cm²/g |
 
 ## Water chemistry
 
 | Tunable | Meaning | Unit |
 |---|---|---|
-| `calciteDissolutionRate` | CaCO₃ one calcite rock dissolves per hour at pH 7, scaled by [H⁺] and the distance from saturation | mg/h |
+| `calciteDissolutionRate` | CaCO₃ one calcite rock dissolves per hour at pH 7, all but level above pH 6 and faster in acid, slowing to nothing at saturation | mg/h |
+| `calcitePrecipitationRate` | CaCO₃ a litre of water drops as scale per hour at twice saturation, were its crystals clean, by the square of how far past it stands | mg/L/h |
+| `calciteGrowthShare` | Share of a clean crystal's growth that a rock or scale reaches in tank water, poisoned by phosphate, magnesium and organics | 0–1 |
 | `tanninLeachRate` | Share of a driftwood piece's remaining tannins leached per hour where they dissociate fully | /h |
 | `tanninPka` | pH at which half the tannins' acid holds on to its protons | pH |
 | `aquaSoilExchangeRate` | Share of the water's exchangeable hardness a fresh aqua soil bed takes up per hour, KH and GH alike | /h |

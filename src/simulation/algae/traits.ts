@@ -26,6 +26,8 @@ export interface AlgaeTraits extends FloraTraits {
   phosphateHalfSaturation: number;
   /** Organic matter a full habitat holds, g per unit of it: a litre of column, a cm² of surface. */
   tissueDensity: number;
+  /** How fast its cells sink through the water, m/day: a coat, being attached, sinks at none. */
+  sinkingSpeed: number;
   /** Coverage that lands every hour through the crowding taper, whatever the bloom is doing, 0–100 scale. */
   sporeRate: number;
   /** Q_min: mg of each nutrient's element — N, P, K, Fe — in a gram of its structure. */
@@ -52,9 +54,9 @@ const bloom = (traits: Omit<AlgaeTraits, 'thermal'>): AlgaeTraits => ({
  * grow from about pH 4 to past 9. Free CO₂ half-saturation for microalgae with
  * carbon-concentrating mechanisms runs well under 1 mg/L, and most take
  * bicarbonate too: at the affinity here, set by hand, on half a rate at 15 mg/L
- * of CO₂ bound in it, about 1 dKH. In culture, microalgae half-saturate on 0.05–2 ppm of nitrate,
- * and film sits in that range. Green water's 25 ppm departs from it: a
- * stand-in fitted from whole-tank runs.
+ * of CO₂ bound in it, about 1 dKH. In culture, microalgae half-saturate on
+ * 0.05–2 ppm of nitrate: green water sits at the top of that range and film
+ * in the middle.
  *
  * Green water is the sprinter, but a tank is not a culture: lit and on full
  * stores it grows at half Chlorella's culture maximum, 0.78 of its 1.56 a day
@@ -63,20 +65,22 @@ const bloom = (traits: Omit<AlgaeTraits, 'thermal'>): AlgaeTraits => ({
  * effluent and the 0.95 on rich centrate (Wang et al. 2010, Appl. Biochem.
  * Biotechnol. 162:1174). It needs richer water than film. A cycled tank's
  * trace of ammonia meets 6 % of its nitrogen need, a 2 ppm spike 80 %, and
- * 10 ppm of nitrate 29 %. Phosphate at 0.1 ppm meets a third of its need, a
+ * 10 ppm of nitrate 83 %. Phosphate at 0.1 ppm meets a third of its need, a
  * fed tank's 2 ppm 91 %.
  *
  * Film is the stayer: a third of a doubling a day, so it takes a week or two
  * to show on the glass, but efficient on lean water — a cycled tank's trace of
- * ammonia meets 60 % of its nitrogen need, and 5 ppm of nitrate 83 %. A green
- * film on glass carries about 0.3 mg of organic matter a cm².
+ * ammonia meets 60 % of its nitrogen need, and 5 ppm of nitrate 83 %.
  *
- * A kind's growth rate sets its pace per gram and its tissue density the grams
- * a full habitat holds, so `growthRate × tissueDensity / TISSUE_PER_RATE_UNIT`
- * is the rate units a full litre or cm² of habitat fixes and burns at: 1.8 for
- * green water and 0.006 for film, the tank-level CO₂ and O₂ per % of coverage
- * the whole-tank runs are fitted on. Why a bloom's light reads its coverage
- * rather than its grams is written at `opticsDefaults`.
+ * A full habitat is as thick as a bloom gets to the eye: heavy green water's
+ * 30 mg of dry cells a litre, about 450 µg of chlorophyll at 1.5 %, and a green film's
+ * 0.3 mg a cm² of glass. Those grams are the bloom's whole measure: what it
+ * fixes and burns, holds of the nutrients and takes from the light all read them.
+ *
+ * Green water sinks as Stokes has a Chlorella cell sink, 5 µm across and some
+ * 70 kg/m³ denser than water: 0.1 m a day, the low end of the 0.1–1 small green
+ * algae are measured at. Stirred water keeps the cells mixed, not up, so the
+ * column loses speed over depth of them all the same.
  *
  * Spores are a source term, read in coverage like the bloom they land in:
  * 0.005 % of the column a day for green water, 0.05 % of the surfaces for
@@ -111,9 +115,10 @@ export const ALGAE: Readonly<Record<AlgaeKind, AlgaeTraits>> = {
     co2HalfSaturation: 0.3,
     bicarbonateAffinity: 0.02,
     ammoniaHalfSaturation: 0.5,
-    nitrateHalfSaturation: 25,
+    nitrateHalfSaturation: 2,
     phosphateHalfSaturation: 0.2,
-    tissueDensity: 0.54,
+    tissueDensity: 0.03,
+    sinkingSpeed: 0.1,
     sporeRate: 0.0002,
     quotaMin: { nitrate: 25, phosphate: 1.5, potassium: 4, iron: 0.03 },
     quotaMax: { nitrate: 100, phosphate: 15, potassium: 22, iron: 0.2 },
@@ -133,7 +138,8 @@ export const ALGAE: Readonly<Record<AlgaeKind, AlgaeTraits>> = {
     ammoniaHalfSaturation: 0.02,
     nitrateHalfSaturation: 1,
     phosphateHalfSaturation: 0.02,
-    tissueDensity: 0.0045,
+    tissueDensity: 0.0003,
+    sinkingSpeed: 0,
     sporeRate: 0.002,
     quotaMin: { nitrate: 34, phosphate: 1.7, potassium: 4, iron: 0.03 },
     quotaMax: { nitrate: 80, phosphate: 10, potassium: 22, iron: 0.2 },

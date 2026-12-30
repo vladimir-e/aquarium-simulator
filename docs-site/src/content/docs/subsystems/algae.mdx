@@ -44,11 +44,13 @@ wear its coverage but are not habitat.
 | Nitrogen form | <Badge text="settled" variant="success" /> | Ammonia first and nitrate for the rest, on each kind's affinities: film takes nitrate about as readily as a plant. |
 | Carbon and oxygen | <Badge text="settled" variant="success" /> | The plants' photosynthesis and burn on one stock of carbon, its tissue rated at the plants' relation and run at its growth rate; its spores draw the CO₂ they are built of beside every fixer. |
 | Allelopathy | <Badge text="settled" variant="success" /> | Thriving plant leaf per litre lowers every kind's assimilation ceiling, with no threshold — a stress on its budget, not a harm, standing for every way a planting suppresses algae that the model doesn't resolve. |
+| Settling | <Badge text="scaffolding" variant="caution" /> | Green water sinks out of the column at its cells' speed over the tank's depth, whole cells into the bed's mulm. Flow is not read, though waste settles slower in it. Film is attached and never settles. |
+| Mechanical filtration | <Badge text="missing" variant="danger" /> | No filter strips cells out of the water it passes. |
 | Shedding and death | <Badge text="settled" variant="success" /> | The plants' shape; condition 0 kills what is left. Tissue returns as waste at Q_min, a die-back's stores with it; a die-back that showed is logged. |
 | Scrubbing | <Badge text="scaffolding" variant="caution" /> | Coverage is one figure, so the scrubbed glass refills from the floor and the hardscape at once — see [Actions](/subsystems/actions/). |
-| Light taken | <Badge text="settled" variant="success" /> | Light, not damage — Beer–Lambert on its coverage. |
+| Light taken | <Badge text="settled" variant="success" /> | Light, not damage — Beer–Lambert on its tissue, one cross-section a gram for both kinds. |
 | Film on the leaves | <Badge text="scaffolding" variant="caution" /> | One coverage over the habitat, worn by every leaf alike: a months-old leaf carries no more than last week's, so film costs a light-hungry plant more than a slow one. |
-| Calibration | <Badge text="scaffolding" variant="caution" /> | First-pass, not fitted. Film's affinities and quotas are culture and periphyton figures, its K and Fe borrowed from green water's; green water's 25 ppm nitrate half-saturation is fitted from whole-tank runs; no store's fill time is published. |
+| Calibration | <Badge text="scaffolding" variant="caution" /> | First-pass, not fitted. Film's affinities and quotas are culture and periphyton figures, its K and Fe borrowed from green water's; no store's fill time is published. Green water's sinking speed is one small cell's, and tanks at the edge turn on it: the unplanted and thinly planted stay clear on it and go green at three quarters of it. |
 
 ## How it works
 
@@ -76,9 +78,19 @@ bloom grows faster in warm water than in cool. A full reserve caps what it fixes
 bloom on spent stores fills with carbon it cannot use.
 
 It lives on its stores after the water runs lean, then fades: green water put
-at 30 % into an unplanted tank with no nitrogen or phosphorus, the fish unfed
-and a quarter of the water changed weekly, stands at 36 % after a week, 18 %
-after a month and 5 % after three.
+at 30 % into an unplanted tank with no nitrogen or phosphorus, a quarter of the
+water changed weekly, stands at 23 % after a week and 10 % after a month, and is
+gone after three.
+
+### Settling
+
+Green water's cells are heavier than water and sink. A current mixes them back
+through the column but does not hold them up, so the tank loses a steady share a
+day, `sinkingSpeed` over its depth: about a fifth of the bloom in a 150 L tank,
+more in a shallow one. A bloom stands only where it grows faster than that, which
+takes long days, rich water and few plants; past the light it saturates on, a
+brighter lamp adds nothing. What settles goes whole, stores with it, into the
+bed's mulm, or over a bare floor into the waste, and rots there into ammonia.
 
 ### Allelopathy
 
@@ -101,7 +113,7 @@ bloom, died back or never stood, starts afresh from them at 100.
 ### Light
 
 Each kind reads the mean PAR over its habitat, and takes light by Beer–Lambert
-on its coverage ([Light](/subsystems/light/#the-blooms)). Green water joins the water's
+on its tissue ([Light](/subsystems/light/#the-blooms)). Green water joins the water's
 extinction in proportion to its coverage, so the column it reads darkens as it
 thickens — a bloom self-limits — and so does every surface under it: the film
 on the walls and the floor, and every leaf by the depth above it. Film coats
@@ -132,12 +144,13 @@ stores and all.
 
 ### Blackouts
 
-A dark tank starves a bloom on its reserve, not on the day. From 10 % coverage
-green water dies back in about two weeks and film a day or two later, and the
-log says so. Spores keep landing, start the bloom afresh at 100 and starve in
+A dark tank starves a bloom on its reserve, not on the day, but green water
+stops outgrowing its settling at once: from 10 % it is under 3 % in five days,
+the bed's mulm the richer for it, and too thin to see before it dies back at two
+weeks. Film dies back a day or two later, and the log says so. Spores keep landing, start the bloom afresh at 100 and starve in
 turn, so the dust dies back every two weeks while the dark lasts, too thin to
 show: the keeper sees clear water, a clean glass and no more die-backs.
-Relit, film is back past 20 % within a month.
+Relit, film is back at 20 % within a month.
 
 ## Key tunables and traits
 
@@ -156,9 +169,10 @@ holds each kind's traits, defined beside the plant species.
 | `co2HalfSaturation` | Free CO₂ it fixes at half rate on | `0.3` mg/L | `0.3` mg/L |
 | `bicarbonateAffinity` | What a bicarbonate is worth to it beside a free CO₂, set by hand | `0.02` | `0.02` |
 | `ammoniaHalfSaturation` | Total ammonia, as NH₃, it meets half its nitrogen need on | `0.5` ppm | `0.02` ppm |
-| `nitrateHalfSaturation` | Nitrate it meets half its nitrogen need on | `25` ppm | `1` ppm |
+| `nitrateHalfSaturation` | Nitrate it meets half its nitrogen need on | `2` ppm | `1` ppm |
 | `phosphateHalfSaturation` | Phosphate it meets half its phosphorus need on | `0.2` ppm | `0.02` ppm |
-| `tissueDensity` | Organic matter a full habitat holds | `0.54` g/L | `0.0045` g/cm² |
+| `tissueDensity` | Organic matter a full habitat holds | `0.03` g/L | `0.0003` g/cm² |
+| `sinkingSpeed` | How fast its cells sink | `0.1` m/day | `0` |
 | `sporeRate` | Coverage that lands an hour, through the taper | `0.0002` | `0.002` |
 | `quotaMin` | Q_min of N · P · K · Fe | `25 · 1.5 · 4 · 0.03` mg/g | `34 · 1.7 · 4 · 0.03` mg/g |
 | `quotaMax` | Q_max of the same | `100 · 15 · 22 · 0.2` mg/g | `80 · 10 · 22 · 0.2` mg/g |
@@ -172,7 +186,7 @@ holds each kind's traits, defined beside the plant species.
 | [Light](/subsystems/light/) | The mean PAR over each habitat, and the day of it | Green water's coverage, in the water's extinction; film's, the coat on every leaf |
 | [Nitrogen cycle](/subsystems/nitrogen-cycle/) | NH₃ and NO₃, PO₄, K and Fe, as the water holds them | Stores and spores filled, the ammonia from what the colony left; shed, dead and scrubbed tissue in as waste, a die-back's and a scrub's stores with it |
 | [Water & gases](/subsystems/water-and-gases/) | CO₂ and bicarbonate, O₂, temperature, pH | CO₂ fixed and O₂ released by day, its spores' too, burned day and night; KH moved by the form its nitrogen comes in |
-| [Equipment](/subsystems/equipment/) | The hardscape's surface, part of film's habitat | A swapped bed takes the floor's share of film; a piece set down thins its coverage, one lifted takes its share |
+| [Equipment](/subsystems/equipment/) | The hardscape's surface, part of film's habitat | Settled green water, into the bed's mulm. A swapped bed takes the floor's share of film; a piece set down thins its coverage, one lifted takes its share |
 | [Actions](/subsystems/actions/) | — | A water change takes its share of the green water out of the tank; a scrub takes the film on the glass, stores and all, into the waste |
 | [Colonies](/subsystems/colonies/) | — | Film, grazed |
 | [Alerts & logging](/subsystems/alerts-and-logging/) | — | Each kind raises its own alert once per crossing of its level; an `algae-died` entry per die-back of a bloom that showed, naming the kind and stating the coverage it took |

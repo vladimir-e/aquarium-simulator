@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { produce } from 'immer';
-import { bloomCoverage, columnGain, habitatPlaces, habitatSize, coverageOf, namePlaces, placeShare, type HabitatPlace } from './habitat.js';
+import { bloomCoverage, columnGain, habitatPlaces, habitatSize, coverageOf, namePlaces, placeShare, sunkShare, type HabitatPlace } from './habitat.js';
 import { ALGAE, ALGAE_KINDS, clearPlace, coverageAt, EMPTY_BLOOM, habitatGain, waterExtinction } from './index.js';
 import { createSimulation } from '../state.js';
 import { calculateFloorArea, calculateTankGlassSurface, calculateTankHeight } from '../core/geometry.js';
@@ -196,5 +196,20 @@ describe('clearPlace', () => {
   it('takes a part of a place, in proportion', () => {
     const half = { ...coated, algae: clearPlace(coated, 'column', 0.5) };
     expect(kindTissue(half, 'greenWater')).toBeCloseTo(kindTissue(coated, 'greenWater') / 2, 12);
+  });
+});
+
+describe('sunkShare', () => {
+  const rate = (litres: number, sinkingSpeed: number): number =>
+    -Math.log1p(-sunkShare({ sinkingSpeed }, createSimulation({ tankCapacity: litres })));
+
+  it('is a rate of speed over depth: twice as fast in cells that sink twice as fast, half in a column twice as deep', () => {
+    expect(rate(100, 0.2) / rate(100, 0.1)).toBeCloseTo(2, 10);
+    expect(rate(100, 0.1) / rate(800, 0.1)).toBeCloseTo(2, 10);
+  });
+
+  it('takes nothing of a film', () => {
+    expect(sunkShare(ALGAE.film, tank)).toBe(0);
+    expect(sunkShare(ALGAE.greenWater, tank)).toBeGreaterThan(0);
   });
 });

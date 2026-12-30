@@ -26,6 +26,11 @@ import type { TunableConfig } from '../../simulation/config/index.js';
  * Increment this when the structure changes in a breaking way.
  * On version mismatch, stored data is discarded.
  *
+ * v44: A bloom's tissue is the mass its light reads. `OpticsConfig` trades
+ *      `algaeAttenuationPerCm` and `algaeCoatOpticalDepth` for
+ *      `algaeAbsorption`, and `WaterChemistryConfig` gains
+ *      `calcitePrecipitationRate` and `calciteGrowthShare`. A v43 bloom's grams read 15–18 times the
+ *      coverage they were saved at.
  * v43: Snails and shrimp are colonies. State gains `colonies`, each a species'
  *      pooled budget, gut, condition and toxin loads, and `LivestockConfig`
  *      gains `shellStressSeverity`, `maxSheddingRate`, `fryHiding` and
@@ -336,7 +341,7 @@ import type { TunableConfig } from '../../simulation/config/index.js';
  *     nutrient sufficiency) but its persisted shape is identical, so
  *     the bump is purely the new Fish field.
  */
-export const PERSISTENCE_VERSION = 43;
+export const PERSISTENCE_VERSION = 44;
 
 /**
  * Storage key for the unified persisted state.

@@ -18,6 +18,11 @@ import type { HistorySnapshot } from './history.js';
  * missing field. Parallel to the UI's `PERSISTENCE_VERSION`. Pre-launch
  * rule is reject, not migrate.
  *
+ * v29 put a bloom's light on its tissue. `OpticsConfig` trades
+ *    `algaeAttenuationPerCm` and `algaeCoatOpticalDepth` for
+ *    `algaeAbsorption`, `WaterChemistryConfig` gains
+ *    `calcitePrecipitationRate` and `calciteGrowthShare`, and full habitats hold 15–18 times less. A v28
+ *    session parses and its light and hardness are `NaN` on the first tick.
  * v28 added colonies. State gains `colonies`, and `LivestockConfig`
  *    `shellStressSeverity`, `maxSheddingRate`, `fryHiding` and
  *    `colonyHiding`. A v27 session parses and the first tick reads a list it
@@ -213,7 +218,7 @@ import type { HistorySnapshot } from './history.js';
  * v2 added `Fish.stage` + `state.clutches` (breeding) and the saturating
  *    surplus bank.
  */
-export const SESSION_VERSION = 28;
+export const SESSION_VERSION = 29;
 export const DEFAULT_SESSION_PATH = resolve(process.cwd(), '.simstate/current.json');
 
 export interface Session {

@@ -24,7 +24,7 @@ each plant's day against.
 | Light reaches income through the reserve | <Badge text="settled" variant="success" /> | Every benefit a plant earns is earned on the reserve its photosynthesis fills, so light reaches income through the reserve, and a fed plant earns through the night. |
 | `Ik` derived from the species band | <Badge text="settled" variant="success" /> | A fixed multiple of the band's lower bound, so one number carries both the saturation curve and the daily light edge and they cannot drift apart. |
 | The canopy | <Badge text="settled" variant="success" /> | Leaf attenuates like water — Beer–Lambert per unit of leaf area index — so a planting shades what grows beneath it and each plant reads its own height. |
-| The blooms | <Badge text="settled" variant="success" /> | Beer–Lambert on a bloom's coverage, one coefficient per habitat. Green water joins the water's extinction by its coverage, so it shades itself, the film below it and each plant by its depth; film coats every leaf at its coverage. |
+| The blooms | <Badge text="settled" variant="success" /> | Beer–Lambert on a bloom's tissue, one cross-section a gram. Green water joins the water's extinction by its grams a litre, so it shades itself, the film below it and each plant by its depth; film coats every leaf at its coverage. |
 | The day's light | <Badge text="settled" variant="success" /> | A 24-slot history, one slot rewritten each tick. Each plant's day is read against the day its species is rated to live on — the day, not the hour — and nothing starves on it. |
 | The day at height | <Badge text="scaffolding" variant="caution" /> | A plant's day is the substrate's day read through the canopy and the film as they stand now, so after a trim, a removal, a plantlet or a scrub the whole window is re-read at once rather than an hour at a time. |
 | Light taken, by the hour | <Badge text="scaffolding" variant="caution" /> | Light settles before the biology, off the blooms the hour starts with, so the light a bloom takes lags its growth by an hour, and each past slot of the day keeps the green water of its own hour. |
@@ -40,7 +40,7 @@ each plant's day against.
 ```
 depth      = ∛(capacity / 2) × 10                cm
 surfacePar = schedule active ? fixture.par : 0   µmol/m²/s
-k          = waterAttenuationPerCm + algaeAttenuationPerCm × green water's coverage / 100
+k          = waterAttenuationPerCm + algaeAbsorption × green water's g/cm³
 light      = surfacePar × exp(−k × depth)
 ```
 
@@ -63,15 +63,15 @@ taken its share.
 
 ### The blooms
 
-A bloom takes light by Beer–Lambert on its coverage, as it fixes and burns by
-it. A kind's habitat decides how the light crosses it.
+A bloom takes light by Beer–Lambert on its tissue, the grams it fixes and burns
+by. A kind's habitat decides how the light crosses it.
 
 | Kind | Crossed as | Takes |
 |---|---|---|
-| Green water | Spread through the column | `algaeAttenuationPerCm` at full coverage, in proportion to it, added to `k`: from the substrate, and from every leaf by the depth above it |
-| Film | A coat on every lit surface, leaves included, at its coverage | `coverage × (1 − e^(−algaeCoatOpticalDepth))` of a leaf's light |
+| Green water | Spread through the column | `algaeAbsorption` by its grams a cm³, added to `k`: from the substrate, and from every leaf by the depth above it |
+| Film | A coat on every lit surface, leaves included, at its coverage | `coverage × (1 − e^(−algaeAbsorption × a full coat's g/cm²))` of a leaf's light |
 
-At the shipped coefficients a full bloom of green water adds 0.09 per cm to
+At the shipped cross-section a full bloom of green water adds 0.09 per cm to
 the water's 0.01, and a full coat of film passes 41 % of a
 leaf's light. Through the 42 cm of a 150 L tank green water takes from the
 substrate:

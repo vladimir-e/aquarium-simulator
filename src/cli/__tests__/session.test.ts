@@ -90,7 +90,7 @@ describe('session roundtrip', () => {
     const shape = createHash('sha256').update([...new Set(paths(saved, ''))].sort().join('\n')).digest('hex').slice(0, 12);
 
     // A new shape here takes a bump of SESSION_VERSION with it, and then both are recorded.
-    expect({ version: SESSION_VERSION, shape }).toEqual({ version: 28, shape: '34422f8eb515' });
+    expect({ version: SESSION_VERSION, shape }).toEqual({ version: 29, shape: '9f810c4e8c39' });
   });
 
   it('refuses to load a missing session', () => {
@@ -146,7 +146,7 @@ describe('session roundtrip', () => {
       tankCapacity: 40,
       light: { enabled: true, par: 50, schedule: { startHour: 0, duration: 24 } },
     });
-    expect(() => tick(lit, config)).toThrow(/algaeAttenuationPerCm/);
+    expect(() => tick(lit, config)).toThrow(/algaeAbsorption/);
 
     saveSession({ ...createSession(lit, config), version: 4 }, { path });
     expect(() => loadSession({ path })).toThrow(/Unsupported session version/);

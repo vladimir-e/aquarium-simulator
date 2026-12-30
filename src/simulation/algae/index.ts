@@ -195,6 +195,7 @@ export {
   placesKept,
   placeShare,
   REMOVED_BY,
+  sunkShare,
 } from './habitat.js';
 export type { BloomLight, BloomRemoval, HabitatPlace, HabitatTank } from './habitat.js';
 export { bloomPass, columnPass, lightLoss, waterExtinction } from './light-loss.js';

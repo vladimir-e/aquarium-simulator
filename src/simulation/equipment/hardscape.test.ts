@@ -1,8 +1,8 @@
-import { calciteSaturation } from '../core/carbonate.js';
 import { describe, it, expect } from 'vitest';
 import { deltaOf } from '../tests/effects.js';
 import { produce } from 'immer';
 import {
+  calciteDissolved,
   calculateHardscapeTotalSurface,
   scapeHour,
   tanninDissociation,
@@ -16,8 +16,9 @@ import {
   type ScapeHour,
 } from './hardscape.js';
 import { waterChemistryDefaults } from '../config/water-chemistry.js';
-import { getPh } from '../core/carbonate.js';
-import { getGhMass, getKhMass } from '../resources/helpers.js';
+import { calciteSaturation, freeCo2, getPh, totalCarbon } from '../core/carbonate.js';
+import { MW_CACO3, MW_CO2 } from '../core/chemistry.js';
+import { getDkh, getGhMass, getKhMass, getPpm } from '../resources/helpers.js';
 import { calculateHardscapeSlots, createSimulation, type SimulationState } from '../state.js';
 
 describe('calculateHardscapeTotalSurface', () => {
@@ -100,14 +101,16 @@ const soft = (dkh: number, dgh = Math.max(0, dkh), co2 = 4): Parameters<typeof s
 const pieces = (type: HardscapeType, count = 1): HardscapeItem[] =>
   Array.from({ length: count }, (_, i) => createHardscapeItem(`${type}-${i}`, type));
 type Water = ReturnType<typeof soft>;
-const after = (water: Water, { dissolved, acid }: ScapeHour): Water => ({
-  ...water,
-  kh: water.kh + dissolved - acid,
-  gh: water.gh + dissolved,
-});
+/** The water the hour leaves, its carbon all still in it. */
+const after = (water: Water, { dissolved, acid }: ScapeHour): Water => {
+  const kh = water.kh + dissolved - acid;
+  const carbon = totalCarbon(water.co2, getDkh(water.kh, WATER)) + getPpm((dissolved * MW_CO2) / MW_CACO3, WATER);
+  return { ...water, kh, gh: water.gh + dissolved, co2: freeCo2(carbon, getDkh(kh, WATER)) };
+};
+/** Months under air that holds the CO₂ where it stands. */
 function left(water: Water, items: HardscapeItem[], hours: number): Water {
   let now = water;
-  for (let hour = 0; hour < hours; hour++) now = after(now, scapeHour(now, items));
+  for (let hour = 0; hour < hours; hour++) now = { ...after(now, scapeHour(now, items)), co2: water.co2 };
   return now;
 }
 
@@ -138,10 +141,56 @@ describe('calcite', () => {
     expect(injected!.kh).toBeGreaterThan(air!.kh);
   });
 
-  it('dissolves nothing into water already past saturation', () => {
-    const hard = soft(15);
-    expect(calciteSaturation(hard)).toBeGreaterThan(1);
-    expect(scapeHour(hard, rock).dissolved).toBe(0);
+  it('dissolves under saturation, rests at it and grows past it, faster the further past, with no jump between', () => {
+    const at = (saturation: number, rocks = 1): number => calciteDissolved(rocks, WATER, 8, saturation);
+    expect(at(0.5)).toBeGreaterThan(0);
+    expect(at(1)).toBeCloseTo(0, 15);
+    expect(at(1 + 1e-9)).toBeCloseTo(at(1 - 1e-9), 6);
+    expect(at(2)).toBeLessThan(0);
+    expect(at(4)).toBeLessThan(at(2));
+    expect(at(11, 0) / at(6, 0)).toBeCloseTo(4, 10);
+    expect(at(0.5, 0)).toBeCloseTo(0, 15);
+  });
+
+  it('dissolves at much one rate in any water a fish lives in, and faster in acid', () => {
+    const at = (ph: number): number => calciteDissolved(1, WATER, ph, 0);
+    expect(at(6) / at(9)).toBeLessThan(1.5);
+    expect(at(4) / at(7)).toBeGreaterThan(10);
+  });
+
+  it('grows no slower as pH rises over the same KH and GH', () => {
+    const clearOfScale = { ...waterChemistryDefaults, calcitePrecipitationRate: 0 };
+    const grown = [1.2, 0.3, 0.05, 0.005].map((co2) => {
+      const water = soft(8, 10, co2);
+      return -calciteDissolved(1, WATER, getPh(water), calciteSaturation(water), clearOfScale);
+    });
+    expect(grown[0]).toBeGreaterThan(0);
+    grown.slice(1).forEach((rate, i) => expect(rate).toBeGreaterThanOrEqual(grown[i]!));
+  });
+
+  it('poisons rock and scale alike', () => {
+    const at = (rocks: number, water: number, calciteGrowthShare: number): number =>
+      calciteDissolved(rocks, water, 8, 5, { ...waterChemistryDefaults, calciteGrowthShare });
+    expect(at(1, 0, 0.2) / at(1, 0, 0.1)).toBeCloseTo(2, 12);
+    expect(at(0, WATER, 0.2) / at(0, WATER, 0.1)).toBeCloseTo(2, 12);
+  });
+
+  it('comes out of water past saturation with no rock in it, the faster the higher its pH, never past Ω = 1 in an hour', () => {
+    const [air, stripped, bare] = [1.2, 0.1, 0.001].map((co2) => soft(12, 14, co2)) as [Water, Water, Water];
+    const rates = [air, stripped, bare].map((water) => -scapeHour(water, []).dissolved);
+    expect(rates[0]).toBeGreaterThan(0);
+    expect(rates[1]).toBeGreaterThan(rates[0]!);
+    expect(rates[2]).toBeGreaterThan(rates[1]!);
+
+    const eager = { ...waterChemistryDefaults, calcitePrecipitationRate: 1000, calciteGrowthShare: 1 };
+    const end = after(bare, scapeHour(bare, [], eager));
+    expect(calciteSaturation(end)).toBeGreaterThanOrEqual(1);
+    expect(calciteSaturation(end)).toBeLessThan(1.5);
+    expect(getPh(end)).toBeLessThan(getPh(bare));
+  });
+
+  it('leaves water short of saturation alone where there is no rock', () => {
+    expect(scapeHour(soft(4, 4, 20), []).dissolved).toBeCloseTo(0, 15);
   });
 });
 

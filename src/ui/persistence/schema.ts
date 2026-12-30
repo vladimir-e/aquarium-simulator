@@ -16,8 +16,7 @@ import {
   mapKinds,
 } from '../../simulation/index.js';
 import {
-  MAX_ALGAE_ATTENUATION_PER_CM,
-  MAX_ALGAE_COAT_OPTICAL_DEPTH,
+  MAX_ALGAE_ABSORPTION,
   MAX_LEAF_ATTENUATION_PER_LAI,
   MAX_WATER_ATTENUATION_PER_CM,
   NUTRIENT_FORMS,
@@ -495,14 +494,15 @@ const OpticsConfigSchema = z
   .object({
     waterAttenuationPerCm: z.number().min(0).max(MAX_WATER_ATTENUATION_PER_CM),
     leafAttenuationPerLai: z.number().min(0).max(MAX_LEAF_ATTENUATION_PER_LAI),
-    algaeAttenuationPerCm: z.number().min(0).max(MAX_ALGAE_ATTENUATION_PER_CM),
-    algaeCoatOpticalDepth: z.number().min(0).max(MAX_ALGAE_COAT_OPTICAL_DEPTH),
+    algaeAbsorption: z.number().min(0).max(MAX_ALGAE_ABSORPTION),
   })
   .strict();
 
 const WaterChemistryConfigSchema = z
   .object({
     calciteDissolutionRate: z.number().min(0),
+    calcitePrecipitationRate: z.number().min(0),
+    calciteGrowthShare: z.number().min(0),
     tanninLeachRate: z.number().min(0),
     tanninPka: z.number(),
     aquaSoilExchangeRate: z.number().min(0),

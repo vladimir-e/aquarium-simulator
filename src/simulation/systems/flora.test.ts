@@ -13,7 +13,7 @@ import {
   type FloraVitalityInput,
 } from './flora.js';
 import { BAND_EDGE_LOSS, monodFactor, REFERENCE_TEMPERATURE } from '../core/kinetics.js';
-import { stocked } from './flora-budget.js';
+import { floraNutrients, floraOrganics, stocked } from './flora-budget.js';
 import { plantParams } from '../flora/params.js';
 import { addOrganics } from '../core/organics.js';
 import { parHoursToDli } from '../equipment/light.js';
@@ -136,6 +136,14 @@ describe('loseFlora', () => {
     expect(loseFlora(budget, p, 100, config).shed.grams).toBe(0);
     const loss = loseFlora(budget, p, 50, config);
     expect(loss.survivor!.structure).toBeCloseTo(2 * (1 - shedShare(50, config)), 15);
+  });
+
+  it('sinks whole cells: their share of every pool, stores with it', () => {
+    const { survivor, settled, shed } = loseFlora(budget, p, 100, config, 0.25);
+    expect(shed.grams).toBe(0);
+    expect(settled.grams).toBeCloseTo(0.25 * floraOrganics(budget), 12);
+    expect(settled.nutrients.nitrate).toBeCloseTo(0.25 * floraNutrients(budget, p).nitrate, 12);
+    expect(survivor!.stores.nitrate).toBeCloseTo(0.75 * budget.stores.nitrate, 12);
   });
 
   it('kills at condition 0, leaving every gram and every store as waste', () => {

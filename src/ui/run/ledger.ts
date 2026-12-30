@@ -64,6 +64,7 @@ import {
 import { fishHardiness, toxinEdges } from '../../simulation/livestock/tolerance.js';
 import { NUTRIENTS, TOXIN_LABEL } from '../../simulation/config/index.js';
 import { habitatPlaces, namePlaces } from '../../simulation/algae/index.js';
+import { remains } from '../../simulation/systems/flora-budget.js';
 import { BLOOM_COVERAGE_LINE, PLANT_LIGHT_LINE } from '../../simulation/alerts/index.js';
 import type { TunableConfig } from '../../simulation/config/index.js';
 import type { VerbId, VerbScope } from '../actions/verbs.js';
@@ -566,6 +567,24 @@ const LOSS_LABEL: Record<keyof ColonyLosses, string> = {
 
 const LOSS_DECIMALS = 2;
 
+/** What sinks out of the water, at its share of the bloom's grams a day. */
+function settlingRow(settled: number, standing: number): BudgetRow[] {
+  const perDay = standing > 0 ? (settled / standing) * TICKS_PER_DAY * 100 : 0;
+  if (printsAsZero(perDay, LEDGER_DECIMALS)) return [];
+  return [
+    {
+      key: 'settling',
+      label: 'Sinking out of the water',
+      text: perDay.toFixed(LEDGER_DECIMALS),
+      unit: '% a day',
+      at: null,
+      band: null,
+      status: 'neutral',
+      note: '',
+    },
+  ];
+}
+
 /** What takes a colony's animals, each at its share of the colony a day. */
 function lossRows(losses: ColonyLosses): BudgetRow[] {
   return (Object.keys(LOSS_LABEL) as (keyof ColonyLosses)[]).flatMap((key) => {
@@ -732,6 +751,7 @@ function algaeLedger(state: SimulationState, config: TunableConfig, ahead: HourA
       ...floraBudget(budget, p, next.fluxes, breakdown, sick),
       ...floraHeldByTemperature(traits, state.resources.temperature),
       ...heldBack(next.allelopathy, { key: 'allelopathy', label: 'Held back by exudates', unit: '%', status: 'neutral' }),
+      ...settlingRow(next.settled.grams, remains(budget, p).grams),
     ],
     stores: storeRows(budget, p, next.fluxes, config.plants.droopEdge),
     load: [],

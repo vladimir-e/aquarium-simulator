@@ -16,10 +16,10 @@ import type { Effect } from '../core/effects.js';
 import type { Resources, SimulationState } from '../state.js';
 import type { GasExchangeConfig } from '../config/gas-exchange.js';
 import { CM3_PER_LITER, filmVelocity } from '../core/film.js';
-import { calculateCo2Saturation, calculateO2Saturation, co2PerLitreOfAir, o2PerLitreOfAir } from '../core/gases.js';
+import { calculateCo2Saturation, calculateO2Saturation, co2Enhancement, co2PerLitreOfAir, o2PerLitreOfAir } from '../core/gases.js';
 import { calculateWaterSurface } from '../core/geometry.js';
 import { hourlyDraw, meanOfExp, risingRoot } from '../core/kinetics.js';
-import { boundCarbon } from '../core/carbonate.js';
+import { boundCarbon, getPh } from '../core/carbonate.js';
 import { getDkh } from '../resources/helpers.js';
 import { sum } from '../core/sum.js';
 
@@ -39,7 +39,11 @@ function bubbleExchange(transfer: number, perLitreOfAir: number): number {
   return perLitreOfAir * hourlyDraw(transfer / perLitreOfAir);
 }
 
-/** Share of its gap to saturation each gas closes per hour, first-order: across the surface, and through an air pump's bubbles. */
+/**
+ * Share of its gap to saturation each gas closes per hour, first-order: across
+ * the surface, where CO₂ reacts on its way over, and through an air pump's
+ * bubbles, gone before it can.
+ */
 export function exchangeRates(
   { resources, tank }: Pick<SimulationState, 'resources' | 'tank'>,
   config: GasExchangeConfig
@@ -47,12 +51,16 @@ export function exchangeRates(
   if (resources.water <= 0) return { oxygen: 0, co2: 0 };
   const velocity = filmVelocity(resources.flow / tank.capacity, config);
   const surface = (velocity * calculateWaterSurface(tank.capacity)) / CM3_PER_LITER;
-  const rate = (velocityRatio: number, perLitreOfAir: number): number =>
-    (velocityRatio * surface + resources.airFlow * bubbleExchange(velocityRatio * config.bubbleTransfer, perLitreOfAir)) /
+  const rate = (velocityRatio: number, perLitreOfAir: number, enhancement = 1): number =>
+    (enhancement * velocityRatio * surface + resources.airFlow * bubbleExchange(velocityRatio * config.bubbleTransfer, perLitreOfAir)) /
     resources.water;
   return {
     oxygen: rate(1, o2PerLitreOfAir(resources.temperature)),
-    co2: rate(CO2_VELOCITY_RATIO, co2PerLitreOfAir(resources.temperature)),
+    co2: rate(
+      CO2_VELOCITY_RATIO,
+      co2PerLitreOfAir(resources.temperature),
+      co2Enhancement(getPh(resources), CO2_VELOCITY_RATIO * velocity)
+    ),
   };
 }
 

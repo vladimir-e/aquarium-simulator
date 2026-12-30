@@ -16,6 +16,7 @@ import {
   droopFactor,
   fullDroopFactor,
   remains,
+  scaleFlora,
   shed,
   type FloraFluxes,
   type FloraParams,
@@ -93,15 +94,28 @@ export interface FloraLoss {
   /** Its budget, null where condition 0 killed it. */
   survivor: FloraState | null;
   shed: Organics;
+  /** What sank out of the water, whole cells with their stores. */
+  settled: Organics;
   /** Its remains, where it died. */
   died: Organics;
 }
 
-/** Low condition sheds its `shedShare` of the structure, and condition 0 kills what is left. */
-export function loseFlora(state: FloraState, p: FloraParams, condition: number, plantsConfig: PlantsConfig): FloraLoss {
+/**
+ * Low condition sheds its `shedShare` of the structure, `sunk` is the share of
+ * what is left that sinks out of the water, 0–1, and condition 0 kills the rest.
+ */
+export function loseFlora(
+  state: FloraState,
+  p: FloraParams,
+  condition: number,
+  plantsConfig: PlantsConfig,
+  sunk = 0
+): FloraLoss {
   const shedding = shed(state, p, shedShare(condition, plantsConfig) * state.structure);
-  if (condition > 0) return { survivor: shedding.state, shed: shedding.waste, died: NO_ORGANICS };
-  return { survivor: null, shed: shedding.waste, died: remains(shedding.state, p) };
+  const settled = remains(scaleFlora(shedding.state, sunk), p);
+  const left = scaleFlora(shedding.state, 1 - sunk);
+  if (condition > 0) return { survivor: left, shed: shedding.waste, settled, died: NO_ORGANICS };
+  return { survivor: null, shed: shedding.waste, settled, died: remains(left, p) };
 }
 
 /** One feeder's hour, as the channels a plant and a bloom share read it. */

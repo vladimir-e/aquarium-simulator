@@ -15,7 +15,7 @@
 import type { Resources } from '../state.js';
 import { CACO3_PER_DEGREE, CACO3_PER_EQUIVALENT, MG_PER_G, MW_CACO3, MW_CO2 } from './chemistry.js';
 import { risingRoot } from './kinetics.js';
-import { getDkh } from '../resources/helpers.js';
+import { getDkh, getPpm } from '../resources/helpers.js';
 
 /** The dKH a proton load of pH 7, 10⁻⁴ milliequivalents a litre, spends. */
 const NEUTRAL_PROTONS_DKH = (1e-4 * CACO3_PER_EQUIVALENT) / CACO3_PER_DEGREE;
@@ -96,26 +96,56 @@ export const freeCo2 = (carbon: number, dkh: number): number =>
 export const usableCarbon = ({ co2, bicarbonate }: InorganicCarbon, bicarbonateAffinity: number): number =>
   co2 + bicarbonateAffinity * bicarbonate;
 
-/** HCO₃⁻ ⇌ CO₃²⁻ + H⁺ and CaCO₃ ⇌ Ca²⁺ + CO₃²⁻ at 25 °C. */
-const PK_BICARBONATE = 10.33;
-const PK_CALCITE = 8.48;
+/** The forms `carbon` mg/L of CO₂ stands in at this pH. */
+export function carbonAt(carbon: number, ph: number): InorganicCarbon {
+  const protons = acidity(ph);
+  const bicarbonate = CO2_PER_DEGREE / 3 / protons;
+  const carbonate = (bicarbonate * NEUTRAL_CARBONATE) / protons;
+  const co2 = carbon / (1 + bicarbonate + carbonate);
+  return { co2, bicarbonate: co2 * bicarbonate, carbonate: co2 * carbonate };
+}
 
 /** [H⁺] in units of pH 7's. */
 export const acidity = (ph: number): number => Math.pow(10, 7 - ph);
 
-/**
- * How far the water's bicarbonate holds calcite back: the acidity, in units of
- * pH 7's, that a mg of its calcium cancels. All GH is read as calcium.
- */
-export function calciteBackPressure(kh: number, ph: number, water: number): number {
-  const protons = Math.pow(10, -ph);
-  const bicarbonate = kh / (water * CACO3_PER_EQUIVALENT * MG_PER_G) + protons;
-  const perCalcium = (Math.pow(10, PK_CALCITE - PK_BICARBONATE) * bicarbonate) / 1e-7;
-  return perCalcium / (water * MW_CACO3 * MG_PER_G);
+/** Calcite's solubility product at 25 °C, CaCO₃ ⇌ Ca²⁺ + CO₃²⁻. */
+const CALCITE_SOLUBILITY = 10 ** -8.48;
+
+/** Calcium's share of the hardness, set by hand at fresh water's usual 3 : 1 over magnesium by equivalents. */
+const CALCIUM_SHARE = 0.75;
+
+/** Debye–Hückel's A, water's at 25 °C. */
+const DEBYE_HUCKEL = 0.509;
+
+/** The ionic strength the Davies equation holds to, mol/L: past it its linear term runs away. */
+const DAVIES_LIMIT = 0.5;
+
+/** An ion's activity over its concentration at this ionic strength, mol/L: the Davies equation, held at its limit. */
+export function activityCoefficient(charge: number, ionicStrength: number): number {
+  const strength = Math.min(ionicStrength, DAVIES_LIMIT);
+  const root = Math.sqrt(strength);
+  return 10 ** (-DEBYE_HUCKEL * charge * charge * (root / (1 + root) - 0.3 * strength));
 }
 
-/** The water's calcite saturation Ω, [Ca²⁺][CO₃²⁻] over the solubility product: calcite, a rock's or a shell's, dissolves below 1. */
+/**
+ * Ionic strength, mol/L, of water of this hardness and alkalinity, mg/L as
+ * CaCO₃, its charges balanced: divalent hardness against bicarbonate, and
+ * whichever runs over against a monovalent ion, chloride or sodium.
+ */
+export function ionicStrength(hardness: number, alkalinity: number): number {
+  return (hardness + 2 * Math.max(hardness, alkalinity)) / MW_CACO3 / MG_PER_G;
+}
+
+/** Calcite's saturation Ω, {Ca²⁺}{CO₃²⁻} over the solubility product, where water holds `carbonate` mg/L of it as CO₂ and this hardness and alkalinity, mg/L as CaCO₃. */
+export function saturationOf(carbonate: number, hardness: number, alkalinity: number): number {
+  const strength = ionicStrength(hardness, alkalinity);
+  const calcium = activityCoefficient(2, strength) * ((CALCIUM_SHARE * hardness) / MW_CACO3 / MG_PER_G);
+  // The carbonate is read off the bicarbonate's concentration at the zero-strength pKa, so the coefficient it lacks is the bicarbonate's.
+  const carbonateActivity = activityCoefficient(1, strength) * (carbonate / MW_CO2 / MG_PER_G);
+  return (calcium * carbonateActivity) / CALCITE_SOLUBILITY;
+}
+
+/** The water's calcite saturation Ω: calcite, a rock's or a shell's, dissolves below 1 and grows above it. */
 export function calciteSaturation({ co2, kh, gh, water }: Pick<Resources, 'co2' | 'kh' | 'gh' | 'water'>): number {
-  const ph = getPh({ co2, kh, water });
-  return (calciteBackPressure(kh, ph, water) * gh) / acidity(ph);
+  return saturationOf(inorganicCarbon(co2, getDkh(kh, water)).carbonate, getPpm(gh, water), getPpm(kh, water));
 }

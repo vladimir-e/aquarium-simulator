@@ -8,6 +8,7 @@
 
 import {
   addOrganics,
+  ALGAE_KINDS,
   bloomCoverage,
   dailyLightIntegral,
   debParams,
@@ -33,6 +34,7 @@ import { GILL_EXCRETION } from '../../simulation/livestock/release.js';
 import { runHour } from '../../simulation/tick.js';
 import type { FormVector, TunableConfig } from '../../simulation/config/index.js';
 import { mapPools, type OrganicResourceKey } from '../../simulation/resources/index.js';
+import { NO_ORGANICS } from '../../simulation/core/organics.js';
 import { sum } from '../../simulation/core/sum.js';
 import { TICKS_PER_DAY } from '../utils/clock.js';
 
@@ -74,6 +76,10 @@ export interface HourAhead {
   dailyLight: number;
   /** Waste the plants shed — their steady rate, apart from a death's one-off lump. */
   shedding: Organics;
+  /** Waste the blooms shed, and over a bare floor what sinks of them — apart from a die-back's one-off lump. */
+  bloomWaste: Organics;
+  /** What sinks of the blooms into the bed. */
+  bloomMulm: Organics;
   /** Waste the fish and the colonies pass, their clutches and young leave, and the colonies shed — apart from a death's one-off lump. */
   livestockWaste: Organics;
   /** Grams of each organic pool the colonies eat, before the hour's rot meets it. */
@@ -102,12 +108,14 @@ const gillAmmonia = (effects: readonly Effect[]): number =>
   );
 
 export function readHourAhead(state: SimulationState, config: TunableConfig): HourAhead {
-  const { settled, flora, planted, livestock, bodies, living, oxygen } = runHour(state, config);
+  const { settled: opened, flora, planted, livestock, bodies, living, oxygen } = runHour(state, config);
   const standing = new Set(state.plants.map((plant) => plant.id));
   const budded = new Set(
     planted.plants.filter((plant) => !standing.has(plant.id)).map((plant) => plant.parentId)
   );
   const food = foodRecipe(config);
+  const sunk = addOrganics(...ALGAE_KINDS.map((kind) => flora.algae[kind].settled));
+  const bare = state.equipment.substrate.type === 'none';
   const daily = TICKS_PER_DAY * sum(livestock.hours.map((hour) => ration(debParams(hour.fish.species), hour.fluxes.owed, food)));
 
   return {
@@ -125,20 +133,23 @@ export function readHourAhead(state: SimulationState, config: TunableConfig): Ho
     })),
     colonies: livestock.colonies,
     algae: mapKinds((kind) => {
-      const { vitality, light, fluxes, shedding, waterUptake, allelopathy } = flora.algae[kind];
+      const { vitality, light, fluxes, shedding, settled, waterUptake, allelopathy } = flora.algae[kind];
       return {
         vitality,
         light,
         fluxes,
         shedding,
+        settled,
         waterUptake,
         allelopathy,
         condition: planted.algae[kind].condition,
         coverage: bloomCoverage(living, kind),
       };
     }),
-    dailyLight: dailyLightIntegral(settled.resources.lightByHour),
+    dailyLight: dailyLightIntegral(opened.resources.lightByHour),
     shedding: flora.shedding,
+    bloomWaste: addOrganics(...ALGAE_KINDS.map((kind) => flora.algae[kind].shedding), ...(bare ? [sunk] : [])),
+    bloomMulm: bare ? NO_ORGANICS : sunk,
     livestockWaste: addOrganics(
       livestock.feces,
       bodies.waste,

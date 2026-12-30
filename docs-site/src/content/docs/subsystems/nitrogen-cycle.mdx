@@ -35,6 +35,7 @@ to keep earning.
 | Temperature | <Badge text="settled" variant="success" /> | Oxidation and growth on one thermal performance curve, best just under 32 °C; decay on its Arrhenius rise alone. Heat past the optimum shrinks a colony. |
 | Guild seeding | <Badge text="settled" variant="success" /> | A trickle per litre of water that never stops, so a guild is always present and grows the moment it has feedstock — no concentration gate. |
 | Rot | <Badge text="settled" variant="success" /> | One first-order law for every pool, each at its own rate: an Arrhenius rise with temperature, a Monod on the oxygen there is, and a slow anaerobic path that runs without it. |
+| Food and waste settling | <Badge text="scaffolding" variant="caution" /> | One hand-set rate, slowed by flow, into a bed alone: over a bare floor nothing settles. The tank's depth is not read, though green water's settling reads it. |
 | Ammonia's other consumers | <Badge text="settled" variant="success" /> | Plants and the blooms take ammonia into their stores, from what the colony left; the colony works on what they leave and the hour's arrivals. |
 | N mass conservation | <Badge text="settled" variant="success" /> | Water, organics, the bed's store and every body — plant and bloom tissue and stores, fish, colonies, their guts and their clutches — conserve N per atom, whichever form it was taken in. It enters only as food, fertilizer, root tabs and stocked fish, colonies and plants, and leaves only with water changes, the gravel vac and the fish, colonies and plants taken out. |
 | Colony sizing on inert beds | <Badge text="settled" variant="success" /> | A colony grows to the load it is fed, not to the surface under it, so an inert bed's smaller surface lowers the ceiling without setting the cycling clock. |
@@ -77,7 +78,7 @@ never quoted separately. A tank that cannot run the reaction does not pay for it
 |---|---|---|---|
 | `food` | Feeding, at the food's composition | Fish eating; rot; settling into the bed | g |
 | `waste` | Fish feces, dead fish and eggs, plant and bloom shedding and die-back, scrubbed film, a disturbed bed | Rot; settling into the bed | g |
-| mulm | Food and waste settling; a fresh bed's own organics | Rot; a gravel vac; disturbance, back into `waste` | g |
+| mulm | Food, waste and green water settling; a fresh bed's own organics | Rot; a gravel vac; disturbance, back into `waste` | g |
 | `ammonia` | Rot; fish gill excretion — a meal's excess and every gram burned | Plant and bloom growth, from what the colony left; AOB oxidation; water change removes proportional mass | mg |
 | `phosphate` · `potassium` · `iron` | Rot, at what each pool holds; fish excretion; fertilizer dosing; the bed's leak | Plant and bloom growth; water change | mg |
 | `nitrite` | AOB oxidation, × 2.702 | NOB oxidation; water change | mg |
@@ -377,7 +378,7 @@ under [Decomposition](/reference/tunables/#decomposition).
 | [Equipment](/subsystems/equipment/) | `surface` — the ceiling of the colony on the glass and hardscape; the bed's and the media's own surfaces; the circulation, which feeds the open surfaces, and the filter's flow, which feeds the media; the bed's mulm, rotting where it lies | Food and waste settle into the bed as mulm |
 | [Livestock](/subsystems/livestock/) | — | Fish eat `food`, write `ammonia` and the minerals through gill excretion, and `waste` as feces, dead bodies, dead eggs and milt |
 | [Plants](/subsystems/plants/) | — | Plants draw `ammonia` first and `nitrate` for the rest, with `phosphate`, `potassium` and `iron`, into their stores — the ammonia from what the colony left — and hand tissue back as `waste` when it is shed or dies, a dead plant's stores with it |
-| [Algae](/subsystems/algae/) | — | Each bloom draws the same forms from the water as plants do, ammonia first, and its shed, dead and scrubbed tissue comes back as `waste`, a die-back's and a scrub's stores with it; green water a water change takes leaves the tank |
+| [Algae](/subsystems/algae/) | — | Each bloom draws the same forms from the water as plants do, ammonia first, and its shed, dead and scrubbed tissue comes back as `waste`, what settles of green water as mulm, a die-back's and a scrub's stores with it; green water a water change takes leaves the tank |
 | [Actions](/subsystems/actions/) | — | Feeding adds `food`; a water change removes `ammonia`, `nitrite` and `nitrate` mass proportionally, and a gravel vac a share of the bed's mulm; dosing adds `nitrate`, and an ammonia dose `ammonia`; a filter clean and a media swap take from the media's colony; uprooting a plant disturbs the bed |
 | [Alerts & logging](/subsystems/alerts-and-logging/) | — | Free NH₃ > 0.02 ppm, nitrite > 0.5 ppm and nitrate > 80 ppm each raise an alert once per crossing |
 

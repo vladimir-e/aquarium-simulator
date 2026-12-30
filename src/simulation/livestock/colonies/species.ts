@@ -42,18 +42,20 @@ const SHRIMP = {
 /**
  * Budgets are Add-my-Pet's; everything else is set by hand.
  *
- * A bladder snail eats whatever lies about: leftover food first, then film,
- * then the mulm and droppings that keep a rationed tank's handful alive.
+ * A bladder snail eats whatever lies about: leftover food and film first, then
+ * the mulm and droppings that keep a rationed tank's handful alive. No grazer
+ * by trade, it half-fills on half a full coat of film.
  *
- * A nerite is a grazer and finds film thinner than a bladder snail does. It
- * lays the white eggs every keeper scrapes at, and none hatches in fresh
- * water: its `recruitment` is 0. No tropical nerite is in the collection, so
- * it is its European relative rescaled to the keeper's figures.
+ * A nerite is a grazer, and half-fills on a tenth of a coat. It lays the white
+ * eggs every keeper scrapes at, and none hatches in fresh water: its
+ * `recruitment` is 0. No tropical nerite is in the collection, so it is its
+ * European relative rescaled to the keeper's figures.
  *
- * A cherry shrimp picks film and scraps all day and breeds as it goes. An
- * amano works film harder, and its larvae need brackish water, so its
- * `recruitment` is 0 too. The collection holds neither, nor any relative of
- * theirs but the grass shrimp both are rescaled from.
+ * A cherry shrimp picks film and scraps all day, on a third of a coat, and
+ * breeds as it goes. An amano works film harder, on a fifth, and its larvae
+ * need brackish water, so its `recruitment` is 0 too. The collection holds
+ * neither, nor any relative of theirs but the grass shrimp both are rescaled
+ * from.
  */
 export const COLONY_SPECIES_DATA: Record<ColonySpecies, ColonySpeciesData> = {
   pest_snail: {
@@ -63,11 +65,11 @@ export const COLONY_SPECIES_DATA: Record<ColonySpecies, ColonySpeciesData> = {
     phRange: [6.5, 9],
     ghRange: [4, 30],
     maxTurnover: 20,
-    shellEdge: 0.2,
+    shellEdge: 0.12,
     meanSize: 50,
     recruitment: 1,
     habitatDensity: 0.1,
-    diet: { food: 4e-4, film: 5e-4, waste: 1e-2, mulm: 2e-2 },
+    diet: { food: 4e-4, film: 1.5e-4, waste: 1e-2, mulm: 2e-2 },
     preyExposure: 0.05,
     budget: { kind: 'entry', entry: Physella_acuta },
   },
@@ -78,11 +80,11 @@ export const COLONY_SPECIES_DATA: Record<ColonySpecies, ColonySpeciesData> = {
     phRange: [6.8, 8.8],
     ghRange: [5, 30],
     maxTurnover: 30,
-    shellEdge: 0.3,
+    shellEdge: 0.18,
     meanSize: 80,
     recruitment: 0,
     habitatDensity: 0.01,
-    diet: { food: 4e-3, film: 1e-4, waste: 4e-2, mulm: 4e-2 },
+    diet: { food: 4e-3, film: 3e-5, waste: 4e-2, mulm: 4e-2 },
     preyExposure: 0.02,
     budget: {
       kind: 'proxy',
@@ -101,7 +103,7 @@ export const COLONY_SPECIES_DATA: Record<ColonySpecies, ColonySpeciesData> = {
     meanSize: 45,
     recruitment: 1,
     habitatDensity: 0.02,
-    diet: { food: 5e-5, film: 2e-4, waste: 5e-4, mulm: 5e-4 },
+    diet: { food: 5e-5, film: 1e-4, waste: 5e-4, mulm: 5e-4 },
     budget: {
       kind: 'proxy',
       base: Palaemonetes_varians,
@@ -119,7 +121,7 @@ export const COLONY_SPECIES_DATA: Record<ColonySpecies, ColonySpeciesData> = {
     meanSize: 80,
     recruitment: 0,
     habitatDensity: 0.003,
-    diet: { food: 5e-5, film: 1e-4, waste: 5e-4, mulm: 5e-4 },
+    diet: { food: 5e-5, film: 6e-5, waste: 5e-4, mulm: 5e-4 },
     budget: {
       kind: 'proxy',
       base: Palaemonetes_varians,
