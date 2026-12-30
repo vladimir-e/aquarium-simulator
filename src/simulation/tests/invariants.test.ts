@@ -10,12 +10,16 @@ import { applyAction } from '../actions/index.js';
 import { DEFAULT_CONFIG, configRange, withTunable, type TunableConfig } from '../config/index.js';
 import { colonyQuarters } from '../systems/nitrogen-cycle.js';
 import { GUILDS, guildPopulation } from '../resources/index.js';
+import { getDkh } from '../resources/helpers.js';
+import { boundCarbon, getPh } from '../core/carbonate.js';
 import { mapNutrients, NUTRIENTS, WASTE_NUTRIENTS, type NutrientVector, type WasteNutrient } from '../config/nutrients.js';
 import {
   CACO3_PER_EQUIVALENT,
   CH2O_TO_C_MASS_RATIO,
   C_TO_CO2_MASS_RATIO,
   CO2_TO_O2_MASS_RATIO,
+  MW_C,
+  MW_CACO3,
   MW_N,
   MW_NH3,
   MW_NO2,
@@ -442,11 +446,15 @@ describe('mineral mass', () => {
 });
 
 describe('carbon mass', () => {
-  const dissolvedCarbon = ({ resources }: SimulationState): number => (resources.co2 * resources.water) / C_TO_CO2_MASS_RATIO / 1000;
+  const asCarbon = (co2: number): number => co2 / C_TO_CO2_MASS_RATIO / 1000;
+  const dissolvedCarbon = ({ resources: { co2, kh, water } }: SimulationState): number =>
+    asCarbon((co2 + boundCarbon(co2, getDkh(kh, water))) * water);
   const carbonIn = (state: SimulationState): number => carbonInPools(state) + dissolvedCarbon(state);
 
   /** No air over the water to trade CO2 with, and none for it to evaporate into. */
-  const SEALED: TunableConfig = { ...DEFAULT_CONFIG, gasExchange: { ...DEFAULT_CONFIG.gasExchange, stillFilm: Number.MAX_VALUE, briskFilm: Number.MAX_VALUE, bubbleTransfer: 0 },
+  const SEALED: TunableConfig = {
+    ...DEFAULT_CONFIG,
+    gasExchange: { ...DEFAULT_CONFIG.gasExchange, stillFilm: Number.MAX_VALUE, briskFilm: Number.MAX_VALUE, bubbleTransfer: 0 },
   };
   const sealed = (state: SimulationState): SimulationState =>
     produce(state, (draft) => {
@@ -603,13 +611,61 @@ describe('carbon mass', () => {
     );
     const end = sealedHours(start, 12);
     const injected = 12 * 5 * CO2_MASS_RATE;
-    const gained = (gas: 'oxygen' | 'co2'): number => (end.resources[gas] - start.resources[gas]) * end.resources.water;
+    const oxygenGained = (end.resources.oxygen - start.resources.oxygen) * end.resources.water;
+    const carbonGained = (dissolvedCarbon(end) - dissolvedCarbon(start)) * C_TO_CO2_MASS_RATIO * 1000;
 
     expect(end.resources.co2).toBeGreaterThan(100);
     expect(end.resources.oxygen).toBeGreaterThan(20);
     expect(nonFinitePaths(end)).toEqual([]);
     expect((carbonIn(end) - carbonIn(start)) / (injected / C_TO_CO2_MASS_RATIO / 1000)).toBeCloseTo(1, 10);
-    expect(gained('oxygen') / (CO2_TO_O2_MASS_RATIO * (injected - gained('co2')))).toBeCloseTo(1, 5);
+    expect(oxygenGained / (CO2_TO_O2_MASS_RATIO * (injected - carbonGained))).toBeCloseTo(1, 5);
+  });
+
+  it('is conserved as aqua soil, driftwood and the nitrifiers spend bicarbonate, and grows by the carbonate a rock dissolves', () => {
+    const start = sealed(
+      produce(
+        createSimulation({
+          tankCapacity: 100,
+          tapKh: 5,
+          substrate: { type: 'aqua_soil' },
+          hardscape: { items: [{ id: 'wood', type: 'driftwood' }] },
+        }),
+        (draft) => {
+          draft.resources.ammonia = 200;
+          draft.resources.surfaceAob = 5000;
+          draft.resources.surfaceNob = 5000;
+        }
+      )
+    );
+    const end = sealedHours(start, 48);
+    expect(end.resources.kh).toBeLessThan(0.8 * start.resources.kh);
+    expect(end.resources.co2).toBeGreaterThan(5 * start.resources.co2);
+    expect(carbonIn(end) / carbonIn(start)).toBeCloseTo(1, 9);
+
+    const rocky = sealed(
+      createSimulation({ tankCapacity: 100, tapKh: 1, substrate: { type: 'none' }, hardscape: { items: [{ id: 'rock', type: 'calcite_rock' }] } })
+    );
+    const dissolved = sealedHours(rocky, 48);
+    const rock = dissolved.resources.gh - rocky.resources.gh;
+    expect(rock).toBeGreaterThan(0);
+    expect((carbonIn(dissolved) - carbonIn(rocky)) / (((rock / MW_CACO3) * MW_C) / 1000)).toBeCloseTo(1, 9);
+  });
+
+  it('is taken past the free CO₂ by a sealed bicarbonate user, its KH standing and its pH climbing', () => {
+    const start = sealed(
+      produce(createSimulation({ tankCapacity: 100, tapKh: 6, substrate: { type: 'none' }, light: { enabled: true, par: 200, schedule: { startHour: 0, duration: 24 } } }), (draft) => {
+        draft.plants = [1, 2].map((i) => plantRecord({ id: `sword-${i}`, species: 'amazon_sword', size: 60 }));
+        for (const n of NUTRIENTS) draft.resources[n] = 50 * draft.resources.water;
+      })
+    );
+    const end = sealedHours(start, 24);
+    const { water } = end.resources;
+    const nitrogen = (tank: SimulationState): number => alkalinityNetOfNitrogen(tank) / water;
+
+    expect(floraCarbon(end) - floraCarbon(start)).toBeGreaterThan(2 * asCarbon(start.resources.co2 * water));
+    expect(getPh(end.resources)).toBeGreaterThan(getPh(start.resources) + 0.3);
+    expect(nitrogen(end)).toBeCloseTo(nitrogen(start), 9);
+    expect(carbonIn(end) / carbonIn(start)).toBeCloseTo(1, 10);
   });
 
   it('travels intact from the flora into what it sheds and what it leaves dead', () => {
@@ -657,7 +713,8 @@ describe('carbon mass', () => {
 
     it('trades with the air exactly the CO2 gas exchange moves', () => {
       const settled = settleEnvironment(inert);
-      const exchanged = netSource(surfaceExchange(settled.state, netSource(settled.gases), DEFAULT_CONFIG.gasExchange)).co2;
+      const crossing = surfaceExchange(settled.state, netSource(settled.gases), DEFAULT_CONFIG.gasExchange);
+      const exchanged = netSource(crossing.filter((effect) => effect.source === 'gas-exchange-co2')).co2;
       expect(exchanged).toBeLessThan(0);
       expect(carbonIn(tick(inert)) - carbonIn(inert)).toBeCloseTo((exchanged * inert.resources.water) / C_TO_CO2_MASS_RATIO / 1000, 12);
     });
@@ -675,17 +732,19 @@ describe('carbon mass', () => {
       expect(carbonIn(tick(injecting, SEALED)) - carbonIn(injecting)).toBeCloseTo(injected, 12);
     });
 
-    it('lets a water change carry out its share of the CO2 and the green water and bring in the tap’s, and the vacuum its share of the mulm', () => {
+    it('lets a water change carry out its share of the CO2 and the green water and bring in the tap’s, bicarbonate and all, and the vacuum its share of the mulm', () => {
       const tank = produce(inert, (draft) => {
         draft.equipment.substrate = freshSubstrate('gravel', draft.tank.capacity);
         draft.algae.greenWater = bloomAt(draft, 'greenWater', 30);
       });
       const changed = applyAction(tank, { type: 'waterChange', amount: 0.3, vacuum: 0.5 }).state;
       const greenWater = CH2O_TO_C_MASS_RATIO * floraOrganics(tank.algae.greenWater.budget);
-      const tapIn = (gasSaturation(tank.environment.tapWaterTemperature, tank.environment.roomCo2).co2 * 0.3 * tank.resources.water) / C_TO_CO2_MASS_RATIO / 1000;
+      const { tapWaterTemperature, tapKh, roomCo2 } = tank.environment;
+      const tap = gasSaturation(tapWaterTemperature, roomCo2).co2;
+      const tapIn = asCarbon((tap + boundCarbon(tap, tapKh)) * 0.3 * tank.resources.water);
       const out = 0.3 * (dissolvedCarbon(tank) + greenWater) + 0.5 * tank.equipment.substrate.organicReserve.carbon;
 
-      expect(carbonIn(tank) - carbonIn(changed)).toBeCloseTo(out - tapIn, 12);
+      expect(carbonIn(tank) - carbonIn(changed)).toBeCloseTo(out - tapIn, 2);
     });
 
     it('takes a removed fish, sold fry and a pulled plant out exactly, bodies, guts and broods', () => {

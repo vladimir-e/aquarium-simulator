@@ -12,7 +12,7 @@ export const OxygenResource: ResourceDefinition<'oxygen'> = {
   key: 'oxygen',
   unit: 'mg/L',
   bounds: { min: 0, max: Infinity },
-  defaultValue: 0, // Filled from the tap
+  defaultValue: 0, // Filled in balance with the air at its starting temperature
   precision: 1,
   format: (value: number) => `${value.toFixed(1)} mg/L`,
   // Safe range: healthy oxygen levels

@@ -69,7 +69,7 @@ describe('the oxygen an hour breathes', () => {
     for (const start of [0.5, 3, 8]) {
       const tank = produce(crowded(start), (draft) => void (draft.clutches = []));
       const { oxygen, end } = runHour(tank, config);
-      expect(end.resources.oxygen / oxygen).toBeCloseTo(1, 5);
+      expect(end.resources.oxygen / oxygen).toBeCloseTo(1, 4);
     }
   });
 

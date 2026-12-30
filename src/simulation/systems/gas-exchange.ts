@@ -5,6 +5,11 @@
  * Everything else the hour does to a gas lands on it as one steady net source,
  * and the exchange answers that in closed form, so a level closes on
  * `saturation + source / K` at any rate and never passes it.
+ *
+ * CO₂ is a small part of the carbon the water holds: as its level moves, the
+ * bicarbonate gives it up or takes it back at the alkalinity the water has. So
+ * the CO₂ level closes on the same plateau, slowed by all that has to move
+ * with it, and it is the whole of the carbon that adds up.
  */
 
 import type { Effect } from '../core/effects.js';
@@ -13,7 +18,9 @@ import type { GasExchangeConfig } from '../config/gas-exchange.js';
 import { CM3_PER_LITER, filmVelocity } from '../core/film.js';
 import { calculateCo2Saturation, calculateO2Saturation, co2PerLitreOfAir, o2PerLitreOfAir } from '../core/gases.js';
 import { calculateWaterSurface } from '../core/geometry.js';
-import { hourlyDraw, meanOfExp } from '../core/kinetics.js';
+import { hourlyDraw, meanOfExp, risingRoot } from '../core/kinetics.js';
+import { boundCarbon } from '../core/carbonate.js';
+import { getDkh } from '../resources/helpers.js';
 import { sum } from '../core/sum.js';
 
 export const GASES = ['oxygen', 'co2'] as const;
@@ -22,8 +29,6 @@ export type Gas = (typeof GASES)[number];
 
 /** CO₂'s transfer velocity over oxygen's: surface renewal goes by the root of diffusivity, 1.92 against 2.10×10⁻⁵ cm²/s at 25 °C. */
 export const CO2_VELOCITY_RATIO = Math.sqrt(1.92 / 2.1);
-
-const SOURCE: Record<Gas, string> = { oxygen: 'gas-exchange-o2', co2: 'gas-exchange-co2' };
 
 /**
  * Litres of water a litre of air brings to balance on its way up, `transfer`
@@ -67,24 +72,57 @@ export interface GasHour {
 /** The level the hour ends at on a steady `source`, mg/L over the hour, net of what draws on it. */
 export const hourEnd = ({ untouched, kept }: GasHour, source: number): number => untouched + kept * source;
 
-/** The hour with a steady `source` of the gas already in it. */
-export const withSource = (hour: GasHour, source: number): GasHour => ({ ...hour, untouched: hourEnd(hour, source) });
-
 /** An hour under air that closes a gap to `saturation` at `rate`, per hour, on water starting at `level`. */
 export const gasHour = (rate: number, level: number, saturation: number): GasHour => ({
   untouched: level * Math.exp(-rate) + saturation * hourlyDraw(rate),
   kept: meanOfExp(-rate),
 });
 
+/** CO₂'s hour under the air, in water of an alkalinity: `source` is what it already has coming, mg/L over the hour. */
+export interface CarbonHour {
+  rate: number;
+  level: number;
+  saturation: number;
+  dkh: number;
+  source: number;
+}
+
+/**
+ * The steady source, mg/L of carbon over the hour, that ends it at `end`: what
+ * the air took at the start's gap, and what the water gained, less what the
+ * air took of that — on the share of the gain that shows as CO₂, mean over the
+ * hour. It rises with `end`.
+ */
+function sourceTo({ rate, level, saturation, dkh }: CarbonHour, end: number): number {
+  const risen = end - level;
+  const gained = risen + boundCarbon(end, dkh) - boundCarbon(level, dkh);
+  const free = gained === 0 ? 0 : risen / gained;
+  return rate * (level - saturation) + gained / meanOfExp(-rate * free);
+}
+
+/** The CO₂ the hour ends at, mg/L, with `draw` taking its mg/L of carbon at that level. */
+export function carbonLeft(hour: CarbonHour, draw: (level: number) => number = () => 0): number {
+  const most = hour.level + hour.saturation + Math.max(0, hour.source);
+  return risingRoot((level) => sourceTo(hour, level) + draw(level) - hour.source, 0, most);
+}
+
 /** The hour a tank's gases start on. */
 export function gasHours(
   { resources, tank, environment }: Pick<SimulationState, 'resources' | 'tank' | 'environment'>,
   config: GasExchangeConfig
-): Record<Gas, GasHour> {
+): { oxygen: GasHour; co2: CarbonHour } {
   const rates = exchangeRates({ resources, tank }, config);
   const saturation = gasSaturation(resources.temperature, environment.roomCo2);
-  const hour = (gas: Gas): GasHour => gasHour(rates[gas], resources[gas], saturation[gas]);
-  return { oxygen: hour('oxygen'), co2: hour('co2') };
+  return {
+    oxygen: gasHour(rates.oxygen, resources.oxygen, saturation.oxygen),
+    co2: {
+      rate: rates.co2,
+      level: resources.co2,
+      saturation: saturation.co2,
+      dkh: getDkh(resources.kh, resources.water),
+      source: 0,
+    },
+  };
 }
 
 type GasEffect = Extract<Effect, { delta: number }> & { resource: Gas };
@@ -99,15 +137,32 @@ export const netSource = (effects: readonly Effect[]): Record<Gas, number> => {
   return { oxygen: net('oxygen'), co2: net('co2') };
 };
 
-/** What crosses the surface over an hour whose other processes move `source` of each gas. */
+const landed = (resource: Gas, delta: number, source: string): Effect[] =>
+  delta === 0 ? [] : [{ tier: 'passive', resource, delta, source }];
+
+/**
+ * What crosses the surface over an hour whose other processes move `source` of
+ * each gas, and the CO₂ the water's own bicarbonate gives up or takes back
+ * over it. `openingKh` is the KH the hour opened on, in mg: whatever has moved
+ * it since moved protons and no carbon, so acid turns bicarbonate into CO₂.
+ */
 export function surfaceExchange(
   state: Pick<SimulationState, 'resources' | 'tank' | 'environment'>,
   source: Record<Gas, number>,
-  config: GasExchangeConfig
+  config: GasExchangeConfig,
+  openingKh = state.resources.kh
 ): Effect[] {
+  const { water, oxygen, co2 } = state.resources;
+  if (water <= 0) return [];
   const hours = gasHours(state, config);
-  return GASES.flatMap((gas) => {
-    const delta = hourEnd(hours[gas], source[gas]) - (state.resources[gas] + source[gas]);
-    return delta === 0 ? [] : [{ tier: 'passive', resource: gas, delta, source: SOURCE[gas] }];
-  });
+  const { dkh } = hours.co2;
+  const opening = boundCarbon(co2, getDkh(openingKh, water));
+  const freed = opening - boundCarbon(co2, dkh);
+  const end = carbonLeft({ ...hours.co2, source: source.co2 + freed });
+  const released = opening - boundCarbon(end, dkh);
+  return [
+    ...landed('oxygen', hourEnd(hours.oxygen, source.oxygen) - (oxygen + source.oxygen), 'gas-exchange-o2'),
+    ...landed('co2', end - (co2 + source.co2 + released), 'gas-exchange-co2'),
+    ...landed('co2', released, 'bicarbonate'),
+  ];
 }

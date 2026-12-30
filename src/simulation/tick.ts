@@ -7,7 +7,7 @@ import type { SimulationState } from './state.js';
 import { applyEffects, type Effect, type EffectTier } from './core/effects.js';
 import { consistentHour } from './core/kinetics.js';
 import { coreSystems } from './systems/index.js';
-import { gasHours, hourEnd, isGasEffect, netSource, surfaceExchange, withSource, type Gas } from './systems/gas-exchange.js';
+import { gasHours, hourEnd, isGasEffect, netSource, surfaceExchange, type Gas } from './systems/gas-exchange.js';
 import { processEquipment, writePassiveResources } from './equipment/index.js';
 import { processFlora, type FloraProcessingResult } from './flora/index.js';
 import { processLivestock, type LivestockProcessingResult } from './livestock/index.js';
@@ -100,7 +100,7 @@ export interface Hour {
 export function runHour(state: SimulationState, config: TunableConfig = DEFAULT_CONFIG): Hour {
   const settled = settleEnvironment(state, config);
   const air = gasHours(settled.state, config.gasExchange);
-  const co2 = withSource(air.co2, netSource(settled.gases).co2);
+  const co2 = { ...air.co2, source: netSource(settled.gases).co2 };
 
   const breathing = (oxygen: number): { hour: Hour; left: number } => {
     const flora = processFlora(settled.state, config, { oxygen, co2 });
@@ -114,7 +114,7 @@ export function runHour(state: SimulationState, config: TunableConfig = DEFAULT_
 
     const rested = applyHeld(living, collectSystemEffects(living.state, 'passive', config, oxygen), config);
     const source = netSource(rested.gases);
-    const exchange = surfaceExchange(rested.state, source, config.gasExchange);
+    const exchange = surfaceExchange(rested.state, source, config.gasExchange, settled.state.resources.kh);
 
     return {
       left: hourEnd(air.oxygen, source.oxygen),

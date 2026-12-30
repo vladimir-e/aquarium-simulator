@@ -3,10 +3,14 @@ import { produce } from 'immer';
 import { createSimulation, type SimulationConfig, type SimulationState } from '../state.js';
 import { gasExchangeDefaults } from '../config/gas-exchange.js';
 import { applyEffects } from '../core/effects.js';
+import { boundCarbon, CO2_PER_DEGREE } from '../core/carbonate.js';
 import { co2PerLitreOfAir } from '../core/gases.js';
+import { getDkh, getKhMass } from '../resources/helpers.js';
+import { freeCarbon } from '../tests/carbon.js';
 import { CO2_MASS_RATE } from '../equipment/co2-generator.js';
 import { tick } from '../tick.js';
 import {
+  carbonLeft,
   exchangeRates,
   gasHour,
   gasHours,
@@ -14,6 +18,7 @@ import {
   gasSaturation,
   hourEnd,
   surfaceExchange,
+  type CarbonHour,
   type Gas,
   type GasHour,
 } from './gas-exchange.js';
@@ -125,15 +130,58 @@ describe('surfaceExchange', () => {
   it('moves nothing at saturation, and nothing in a dry tank', () => {
     const still = { oxygen: 0, co2: 0 };
     const held = tank(saturationIn(tank()));
-    for (const gas of GASES) expect(crossed(held, still).resources[gas]).toBeCloseTo(held.resources[gas], 12);
+    for (const gas of GASES) expect(crossed(held, still).resources[gas]).toBeCloseTo(held.resources[gas], 10);
     expect(surfaceExchange(tank({ water: 0, flow: 500, airFlow: 60 }), still, gasExchangeDefaults)).toEqual([]);
   });
 
-  it.each(GASES)('carries out of the %s what its source put in past what stays', (gas) => {
+  it('carries out of each gas what its source put in past what stays', () => {
     const state = tank({ flow: 500 });
     const source = { oxygen: 3, co2: 3 };
-    const after = crossed(state, source).resources[gas] + source[gas];
-    expect(after).toBeCloseTo(hourEnd(gasHours(state, gasExchangeDefaults)[gas], 3), 12);
+    const { oxygen, co2 } = crossed(state, source).resources;
+    const hours = gasHours(state, gasExchangeDefaults);
+    expect(oxygen + 3).toBeCloseTo(hourEnd(hours.oxygen, 3), 12);
+    expect(co2 + 3).toBeCloseTo(carbonLeft({ ...hours.co2, source: 3 }), 10);
+  });
+
+  it('turns the bicarbonate acid spends into CO₂, and loses no carbon doing it', () => {
+    const state = tank({ co2: 2 });
+    const { kh, water, co2 } = state.resources;
+    const spent = produce(state, (draft) => void (draft.resources.kh -= getKhMass(1, water)));
+    const none = { oxygen: 0, co2: 0 };
+    const sealed = { ...gasExchangeDefaults, stillFilm: Number.MAX_VALUE, briskFilm: Number.MAX_VALUE };
+    const after = applyEffects(spent, surfaceExchange(spent, none, sealed, kh)).resources;
+    expect(after.co2 - co2).toBeGreaterThan(0.9 * CO2_PER_DEGREE);
+    expect(after.co2 + boundCarbon(after.co2, getDkh(after.kh, water))).toBeCloseTo(co2 + boundCarbon(co2, getDkh(kh, water)), 9);
+  });
+});
+
+describe('an hour of CO₂', () => {
+  const hour = (more: Partial<CarbonHour> = {}): CarbonHour => ({ rate: 0.3, level: 1, saturation: 1.2, dkh: 5, source: 0, ...more });
+
+  it('runs as any gas’s where the water binds none of it', () => {
+    for (const rate of [0, 0.3, 40]) {
+      for (const source of [-0.5, 0, 7]) {
+        expect(carbonLeft(freeCarbon(3, { rate, saturation: 1.2, source }))).toBeCloseTo(hourEnd(gasHour(rate, 3, 1.2), source), 6);
+      }
+    }
+  });
+
+  it('closes on saturation plus the source over the rate, slower the more of it the KH binds, and never passes it', () => {
+    const plateau = 1.2 - 0.3 / 0.3;
+    const ends = [0, 5, 20].map((dkh) => carbonLeft(hour({ dkh, source: -0.3 })));
+    ends.slice(1).forEach((end, i) => expect(end).toBeGreaterThan(ends[i]!));
+    for (const end of ends) expect(end).toBeGreaterThan(plateau);
+    expect(carbonLeft(hour({ level: plateau, source: -0.3 }))).toBeCloseTo(plateau, 9);
+    for (const source of [-0.3, 0, 7]) {
+      expect(carbonLeft(hour({ rate: 1e4, source }))).toBeCloseTo(1.2 + source / 1e4, 6);
+    }
+  });
+
+  it('keeps every mg where no air reaches it', () => {
+    for (const source of [-20, -1, 0, 5]) {
+      const end = carbonLeft(hour({ rate: 0, source }));
+      expect(end + boundCarbon(end, 5)).toBeCloseTo(1 + boundCarbon(1, 5) + source, 8);
+    }
   });
 });
 

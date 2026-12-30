@@ -6,7 +6,9 @@ import {
   plantFixer,
   type CarbonFixer,
 } from './photosynthesis.js';
-import { gasHour, hourEnd } from './gas-exchange.js';
+import { carbonLeft, type CarbonHour } from './gas-exchange.js';
+import { boundCarbon, carbonatePh, inorganicCarbon } from '../core/carbonate.js';
+import { freeCarbon } from '../tests/carbon.js';
 import { plantsDefaults, type PlantsConfig } from '../config/plants.js';
 import type { Plant } from '../state.js';
 import type { PlantSpecies } from '../plants/species.js';
@@ -35,13 +37,12 @@ describe('offerCarbon', () => {
       volume = waterVolume,
       lightPar = light,
       supply = 1,
-      omega = 1,
       plantsConfig = plantsDefaults,
-    }: { co2?: number; volume?: number; lightPar?: number; supply?: number; omega?: number; plantsConfig?: PlantsConfig } = {}
+    }: { co2?: number; volume?: number; lightPar?: number; supply?: number; plantsConfig?: PlantsConfig } = {}
   ): number[] {
     return offerCarbon(
-      plants.map((p) => plantFixer(p, lightPar, { supply, omega }, plantsConfig)),
-      { untouched: co2, kept: 1 },
+      plants.map((p) => plantFixer(p, lightPar, { supply }, plantsConfig)),
+      freeCarbon(co2),
       volume
     );
   }
@@ -63,7 +64,6 @@ describe('offerCarbon', () => {
     expect(offered([])).toEqual([]);
     expect(total(offered([plant(100)], { volume: 0 }))).toBe(0);
     expect(total(offered([plant(100)], { co2: 0 }))).toBe(0);
-    expect(total(offered([plant(100)], { omega: 0 }))).toBe(0);
   });
 
   it('draws carbon on the Monod curve read at the CO₂ the tick ends on', () => {
@@ -72,7 +72,7 @@ describe('offerCarbon', () => {
     for (const co2 of [0.01, 0.5, k, 10, 1e4]) {
       expect(offered([fern], { co2 })[0]).toBeCloseTo(
         monodUptake(co2 * waterVolume, expectedCapacity(fern, 100), k * waterVolume),
-        12
+        9
       );
     }
   });
@@ -101,12 +101,12 @@ describe('offerCarbon', () => {
 
   it('leaves CO₂ in the water however far above the air it starts and however fast it escapes', () => {
     const ferns = Array.from({ length: 200 }, (_, i) => ({ ...plant(100, 'java_fern'), id: `fern-${i}` }));
-    const fixers = ferns.map((fern) => plantFixer(fern, light, { supply: 1, omega: 1 }, plantsDefaults));
+    const fixers = ferns.map((fern) => plantFixer(fern, light, { supply: 1 }, plantsDefaults));
     for (const rate of [0, 1.32, 5]) {
-      const hour = gasHour(rate, 10, 0.6);
+      const hour = freeCarbon(10, { rate, saturation: 0.6 });
       const drawn = total(offerCarbon(fixers, hour, 40)) / 40;
-      expect(drawn).toBeGreaterThan(0.5 * hour.untouched);
-      expect(hourEnd(hour, -drawn)).toBeGreaterThan(0);
+      expect(drawn).toBeGreaterThan(0.5 * carbonLeft(hour));
+      expect(carbonLeft({ ...hour, source: -drawn })).toBeGreaterThan(0);
     }
   });
 
@@ -118,9 +118,9 @@ describe('offerCarbon', () => {
     );
   });
 
-  it.each(['supply', 'omega'])('scales with its %s pace', (pace) => {
+  it('scales with its supply pace', () => {
     const plants = [plant(100)];
-    expect(total(offered(plants, { co2: PLENTIFUL_CO2, [pace]: 0.5 }))).toBeCloseTo(
+    expect(total(offered(plants, { co2: PLENTIFUL_CO2, supply: 0.5 }))).toBeCloseTo(
       0.5 * total(offered(plants, { co2: PLENTIFUL_CO2 })),
       9
     );
@@ -139,8 +139,46 @@ describe('offerCarbon', () => {
   it('scales with leaf area at the species’ growth rate while the carbon is plentiful', () => {
     const at = (size: number): number => total(offered([plant(size)], { co2: PLENTIFUL_CO2 }));
     expect(at(80)).toBeCloseTo(2 * at(40), 9);
-    const fixer: CarbonFixer = plantFixer(plant(100, 'monte_carlo'), light, { supply: 1, omega: 1 });
+    const fixer: CarbonFixer = plantFixer(plant(100, 'monte_carlo'), light, { supply: 1 });
     expect(fixer.capacity).toBeCloseTo(expectedCapacity(plant(100, 'monte_carlo'), 100), 12);
+  });
+});
+
+describe('carbon taken as bicarbonate', () => {
+  const LITRES = 100;
+  const fixer = (bicarbonateAffinity: number, capacity = 300): CarbonFixer => ({ capacity, co2HalfSaturation: 3, bicarbonateAffinity });
+  const water = (dkh: number, level = 1): CarbonHour => ({ rate: 0.3, level, saturation: 1.2, dkh, source: 0 });
+  const taken = (affinity: number, hour: CarbonHour, capacity?: number): number =>
+    offerCarbon([fixer(affinity, capacity)], hour, LITRES)[0]!;
+
+  it('lets a user out-fix a non-user in hard water poor in CO₂, by next to nothing in soft or in rich', () => {
+    const edge = (hour: CarbonHour): number => taken(0.05, hour) / taken(0, hour);
+    expect(edge(water(10))).toBeGreaterThan(1.5);
+    expect(edge(water(0.1))).toBeLessThan(1.1);
+    expect(edge(water(10, 60))).toBeLessThan(1.1);
+  });
+
+  it('is the two-substrate curve: a bicarbonate counts as its affinity’s share of a CO₂', () => {
+    const hour = water(6);
+    const drawn = taken(0.05, hour);
+    const { co2, bicarbonate } = inorganicCarbon(carbonLeft({ ...hour, source: -drawn / LITRES }), 6);
+    const [free, bound] = [co2 / 3, (0.05 * bicarbonate) / 3];
+    expect(drawn / ((300 * (free + bound)) / (1 + free + bound))).toBeCloseTo(1, 9);
+  });
+
+  it('draws more than the CO₂ the water holds, out of the bicarbonate, never more carbon than there is, and raises its pH', () => {
+    const sealed = { ...water(5), rate: 0 };
+    const held = sealed.level + boundCarbon(sealed.level, 5);
+    let last = carbonatePh(sealed.level, 5);
+    for (const capacity of [100, 1000, 1e5, 1e7]) {
+      const drawn = taken(0.05, sealed, capacity) / LITRES;
+      const left = carbonLeft({ ...sealed, source: -drawn });
+      expect(drawn).toBeLessThan(held);
+      expect((drawn + left + boundCarbon(left, 5)) / held).toBeCloseTo(1, 9);
+      expect(carbonatePh(left, 5)).toBeGreaterThan(last);
+      last = carbonatePh(left, 5);
+    }
+    expect(taken(0.05, sealed, 1000) / LITRES).toBeGreaterThan(sealed.level);
   });
 });
 

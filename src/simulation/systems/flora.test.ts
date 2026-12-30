@@ -20,6 +20,7 @@ import { parHoursToDli } from '../equipment/light.js';
 import { plantsDefaults } from '../config/plants.js';
 import { PLANT_SPECIES_DATA, plantTraits, type PlantSpecies } from '../plants/species.js';
 import { ALGAE } from '../algae/traits.js';
+import { getKhMass } from '../resources/helpers.js';
 import { createSimulation } from '../state.js';
 
 const config = plantsDefaults;
@@ -180,7 +181,9 @@ describe('the channels a plant and a bloom share', () => {
   });
 
   it('earns on reserve density and the share of its full stores’ Droop limit, and CO₂ on the feeder’s own half-saturation', () => {
-    const earned = (overrides: Partial<FloraVitalityInput>): number => amount(floraBenefits(input(overrides)), 'co2');
+    const acid = { ...resources, kh: -1e15 };
+    const earned = (overrides: Partial<FloraVitalityInput>): number =>
+      amount(floraBenefits(input({ resources: acid, ...overrides })), 'co2');
     expect(earned({})).toBeCloseTo(config.co2BenefitPeak * monodFactor(4, 3), 12);
     expect(earned({ wellFed: 0.5, droop: 0.6 })).toBeCloseTo(earned({}) * 0.5 * 0.6, 12);
     for (const full of [0.57, 0.73]) {
@@ -189,5 +192,18 @@ describe('the channels a plant and a bloom share', () => {
     }
     expect(earned({ co2HalfSaturation: 0.3 })).toBeCloseTo((earned({}) * monodFactor(4, 0.3)) / monodFactor(4, 3), 12);
     expect(earned({ wellFed: 0 })).toBe(0);
+  });
+
+  it('earns on bicarbonate at the feeder’s affinity for it, and a feeder without one on free CO₂ alone', () => {
+    const earned = (bicarbonateAffinity: number, dkh: number): number =>
+      amount(
+        floraBenefits(
+          input({ traits: { ...plantTraits('amazon_sword'), bicarbonateAffinity }, resources: { ...resources, kh: getKhMass(dkh, resources.water) } })
+        ),
+        'co2'
+      );
+    expect(earned(0, 10)).toBeCloseTo(earned(0, 0), 12);
+    expect(earned(0.05, 10)).toBeGreaterThan(earned(0.05, 2));
+    expect(earned(0.05, 2)).toBeGreaterThan(earned(0, 2));
   });
 });

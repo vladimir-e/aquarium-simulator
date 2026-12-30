@@ -71,8 +71,9 @@ export {
   gasSaturation,
   hourEnd,
   surfaceExchange,
-  withSource,
+  carbonLeft,
   type Gas,
+  type CarbonHour,
   type GasHour,
 } from './gas-exchange.js';
 

@@ -71,6 +71,12 @@ export interface PlantSpeciesData {
   name: string;
   /** Carbon need: picks the half-saturation its photosynthesis runs on */
   co2Requirement: Co2Requirement;
+  /**
+   * What a bicarbonate is worth to its photosynthesis beside a free CO₂, mole
+   * for mole; 0 takes free CO₂ alone, as ferns, aroids and most carpets do.
+   * Elodea and vallisneria, strong users, run about 0.05–0.1. Set by hand.
+   */
+  bicarbonateAffinity: number;
   /** Relative growth rate: its growth, its healing and the pace its leaf metabolises at */
   growthRate: number;
   /** Nutrient demand tier */
@@ -109,6 +115,7 @@ export const PLANT_SPECIES_DATA: Record<PlantSpecies, PlantSpeciesData> = {
     name: 'Java Fern',
     growthForm: 'attached',
     co2Requirement: 'low',
+    bicarbonateAffinity: 0,
     growthRate: 0.5,
     nutrientDemand: 'low', // Can survive on fish waste alone
     hardiness: 0.7, // Forgiving — survives most beginner setups
@@ -123,6 +130,7 @@ export const PLANT_SPECIES_DATA: Record<PlantSpecies, PlantSpeciesData> = {
     name: 'Anubias',
     growthForm: 'attached',
     co2Requirement: 'low',
+    bicarbonateAffinity: 0,
     growthRate: 0.3,
     nutrientDemand: 'low', // Can survive on fish waste alone
     hardiness: 0.75, // Hardiest of the bunch — bombproof
@@ -137,6 +145,7 @@ export const PLANT_SPECIES_DATA: Record<PlantSpecies, PlantSpeciesData> = {
     name: 'Amazon Sword',
     growthForm: 'rosette',
     co2Requirement: 'medium',
+    bicarbonateAffinity: 0.03,
     growthRate: 1.0,
     nutrientDemand: 'medium', // Benefits from dosing
     hardiness: 0.5,
@@ -152,6 +161,7 @@ export const PLANT_SPECIES_DATA: Record<PlantSpecies, PlantSpeciesData> = {
     name: 'Dwarf Hairgrass',
     growthForm: 'carpet',
     co2Requirement: 'high',
+    bicarbonateAffinity: 0,
     growthRate: 1.5,
     nutrientDemand: 'high', // Requires regular dosing
     hardiness: 0.3, // Fussy — needs everything dialled in
@@ -166,6 +176,7 @@ export const PLANT_SPECIES_DATA: Record<PlantSpecies, PlantSpeciesData> = {
     name: 'Monte Carlo',
     growthForm: 'carpet',
     co2Requirement: 'high',
+    bicarbonateAffinity: 0,
     growthRate: 1.8,
     nutrientDemand: 'high', // Requires regular dosing
     hardiness: 0.3, // Fussy — same band as hairgrass
@@ -183,8 +194,15 @@ export function growthFormOf(species: PlantSpecies): GrowthFormData {
 }
 
 function readTraits(species: PlantSpecies): FloraTraits {
-  const { growthRate, tolerableLight, tolerableTemp, tolerablePH } = PLANT_SPECIES_DATA[species];
-  return { growthRate, lowLight: tolerableLight[0], tolerableTemp, thermal: floraThermal(tolerableTemp), tolerablePH };
+  const { growthRate, tolerableLight, tolerableTemp, tolerablePH, bicarbonateAffinity } = PLANT_SPECIES_DATA[species];
+  return {
+    growthRate,
+    lowLight: tolerableLight[0],
+    tolerableTemp,
+    thermal: floraThermal(tolerableTemp),
+    tolerablePH,
+    bicarbonateAffinity,
+  };
 }
 
 const traits: Partial<Record<PlantSpecies, FloraTraits>> = {};

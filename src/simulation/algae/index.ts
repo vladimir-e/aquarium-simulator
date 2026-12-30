@@ -48,11 +48,11 @@ export function bloomFeeder(traits: AlgaeTraits, config: NutrientsConfig): Feede
   };
 }
 
-/** A bloom as photosynthesis reads it: its stress lowers the ceiling it fixes to, and so its draw on the CO₂. */
+/** A bloom as photosynthesis reads it: its stress lowers the ceiling it fixes to, and so its draw on the carbon. */
 export function bloomFixer(
   bloom: AlgaeState,
   light: BloomLight,
-  pace: Pick<FloraPace, 'supply' | 'omega'>,
+  pace: Pick<FloraPace, 'supply'>,
   stress: Readonly<DebStress>,
   traits: AlgaeTraits,
   plantsConfig: PlantsConfig
@@ -65,12 +65,14 @@ export function bloomFixer(
       plantsConfig
     ),
     co2HalfSaturation: traits.co2HalfSaturation,
+    bicarbonateAffinity: traits.bicarbonateAffinity,
   };
 }
 
 /** A bloom's spores as photosynthesis reads them: as much CO₂ as `structure` grams of them are built of, on the bloom's own curve. */
 export function sporeFixer(structure: number, traits: AlgaeTraits): CarbonFixer {
-  return { capacity: carbonGases(structure).co2, co2HalfSaturation: traits.co2HalfSaturation };
+  const { co2HalfSaturation, bicarbonateAffinity } = traits;
+  return { capacity: carbonGases(structure).co2, co2HalfSaturation, bicarbonateAffinity };
 }
 
 /** Rate units of thriving plant per litre of water: the dose of their exudates. */

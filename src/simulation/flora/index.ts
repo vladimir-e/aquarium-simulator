@@ -1,6 +1,6 @@
 /**
  * The flora pass — every plant and every kind of bloom through one hour of its
- * budget, on one law, so they fix carbon from one CO₂ stock and fill their
+ * budget, on one law, so they fix carbon from one stock and fill their
  * stores from the pools in one call, none served before another.
  *
  * Plants read the blooms and the blooms read the planting as the hour starts,
@@ -65,7 +65,7 @@ import { calculateO2Saturation } from '../core/gases.js';
 import type { VitalityResult } from '../systems/vitality.js';
 import { sum } from '../core/sum.js';
 import { addOrganics, type Organics } from '../core/organics.js';
-import { gasHours, type GasHour } from '../systems/gas-exchange.js';
+import type { CarbonHour } from '../systems/gas-exchange.js';
 import { bloomParams, unitParams } from './params.js';
 
 /** A bloom's hour in the pass. */
@@ -109,13 +109,13 @@ export interface FloraGases {
   /** Dissolved O₂ it breathes on, mg/L. */
   oxygen: number;
   /** The CO₂'s hour, which its carbon comes out of. */
-  co2: GasHour;
+  co2: CarbonHour;
 }
 
 export function processFlora(
   state: SimulationState,
   config: TunableConfig,
-  gases: FloraGases = { oxygen: state.resources.oxygen, co2: gasHours(state, config.gasExchange).co2 }
+  gases: FloraGases
 ): FloraProcessingResult {
   const effects: Effect[] = [];
   const { plants: plantsConfig, nutrients: nutrientsConfig } = config;
@@ -176,7 +176,7 @@ export function processFlora(
   const kinds = blooms.length;
 
   // 2. What light and carbon offer every fixer, and every kind's spores, all
-  // drawn on the one CO₂ stock.
+  // drawn on the one stock of carbon.
   const offered = offerCarbon(
     [...flora.map(({ fixer }) => fixer), ...blooms.map(({ spores, traits }) => sporeFixer(spores, traits))],
     gases.co2,

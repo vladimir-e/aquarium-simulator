@@ -11,8 +11,9 @@ import type { Effect } from '../core/effects.js';
 import type { Resources, SimulationState } from '../state.js';
 import { type WaterChemistryConfig, waterChemistryDefaults } from '../config/water-chemistry.js';
 import { getPh } from '../core/carbonate.js';
-import { CACO3_PER_EQUIVALENT, MG_PER_G, MW_CACO3 } from '../core/chemistry.js';
+import { CACO3_PER_EQUIVALENT, MG_PER_G, MW_CACO3, MW_CO2 } from '../core/chemistry.js';
 import { risingRoot } from '../core/kinetics.js';
+import { getPpm } from '../resources/helpers.js';
 
 export type HardscapeType = 'neutral_rock' | 'calcite_rock' | 'driftwood' | 'plastic_decoration';
 
@@ -213,7 +214,13 @@ export function hardscapeUpdate(
   if (dissolved > 0) {
     effects.push(
       { tier: 'immediate', resource: 'kh', delta: dissolved, source: 'calcite-dissolution' },
-      { tier: 'immediate', resource: 'gh', delta: dissolved, source: 'calcite-dissolution' }
+      { tier: 'immediate', resource: 'gh', delta: dissolved, source: 'calcite-dissolution' },
+      {
+        tier: 'active',
+        resource: 'co2',
+        delta: getPpm((dissolved * MW_CO2) / MW_CACO3, state.resources.water),
+        source: 'calcite-dissolution',
+      }
     );
   }
   if (acid > 0) {

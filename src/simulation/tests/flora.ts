@@ -1,9 +1,10 @@
 import { produce } from 'immer';
 import { createSimulation, type Plant, type Resources, type SimulationState } from '../state.js';
-import { DEFAULT_CONFIG } from '../config/index.js';
+import { DEFAULT_CONFIG, type TunableConfig } from '../config/index.js';
 import { NUTRIENTS, nutrientsDefaults } from '../config/nutrients.js';
-import { processFlora, type FloraProcessingResult } from '../flora/index.js';
+import { processFlora, type FloraGases, type FloraProcessingResult } from '../flora/index.js';
 import { ALGAE_KINDS, type AlgaeKind } from '../algae/index.js';
+import { gasHours } from '../systems/gas-exchange.js';
 import { CARE_SHEET_PHOTOPERIOD } from '../systems/flora.js';
 import {
   buyOffshoot,
@@ -110,6 +111,15 @@ export interface RunTerms {
   until?: (run: FloraRun) => boolean;
 }
 
+/** The flora pass on the gases the tank's own water and air offer, or on the ones handed it. */
+export function floraHour(
+  state: SimulationState,
+  config: TunableConfig,
+  gases: FloraGases = { oxygen: state.resources.oxygen, co2: gasHours(state, config.gasExchange).co2 }
+): FloraProcessingResult {
+  return processFlora(state, config, gases);
+}
+
 /**
  * The flora pass hour by hour on water held as it stands, each hour's state
  * handed to `keep` before the next, for `hours` or until it passes.
@@ -122,7 +132,7 @@ export function runFlora(start: SimulationState, hours: number, lighting: Lighti
       draft.resources.light = lighting.par(hour);
       draft.resources.lightByHour = lighting.day;
     });
-    const result = processFlora(lit, DEFAULT_CONFIG);
+    const result = floraHour(lit, DEFAULT_CONFIG);
     run.hours.push(result);
     run.state = keep(result.state, hour);
     if (until(run)) break;

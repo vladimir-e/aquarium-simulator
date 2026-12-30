@@ -6,6 +6,9 @@ import { produce } from 'immer';
 import type { Effect } from '../core/effects.js';
 import type { SimulationState } from '../state.js';
 import { calculateFloorArea, calculateTankHeight, calculateTankGlassSurface } from '../core/geometry.js';
+import { boundCarbon } from '../core/carbonate.js';
+import { sum } from '../core/sum.js';
+import { getDkh } from '../resources/helpers.js';
 import { addOrganics, scaleOrganics } from '../core/organics.js';
 import { type OpticsConfig, type TunableConfig } from '../config/index.js';
 import {
@@ -172,6 +175,18 @@ export {
 };
 
 /**
+ * The CO₂ the bicarbonate gives up to the acid of the bed and the wood, less
+ * what it takes to dissolve the rock: the KH these moved is protons', so the
+ * carbon it stood for stays in the water.
+ */
+function bicarbonateFreed({ resources: { co2, kh, water } }: SimulationState, effects: readonly Effect[]): Effect[] {
+  const moved = sum(effects.flatMap((effect) => (effect.resource === 'kh' ? [effect.delta] : [])));
+  if (moved === 0) return [];
+  const delta = boundCarbon(co2, getDkh(kh, water)) - boundCarbon(co2, getDkh(kh + moved, water));
+  return [{ tier: 'active', resource: 'co2', delta, source: 'bicarbonate' }];
+}
+
+/**
  * Collects effects from all equipment and applies equipment state changes.
  * Returns the updated state and collected effects.
  */
@@ -192,6 +207,7 @@ export function processEquipment(
   const hardscapeResult = hardscapeUpdate(updatedState, config.waterChemistry);
   effects.push(...hardscapeResult.effects);
   updatedState = hardscapeResult.state;
+  effects.push(...bicarbonateFreed(updatedState, effects));
 
   // Process heater
   const heaterResult = heaterUpdate(updatedState);
