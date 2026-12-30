@@ -1,63 +1,34 @@
 /**
  * Fish health — the damage axis of a fish whose body is its energy budget.
  *
- * Each hour a fish's environment is decomposed into damage and benefit
- * factors. Benefits raise health and damage lowers it; on top, the fish
+ * Benefits raise health and damage lowers it; on top, the fish
  * repairs a share of its deficit at `healingRate`, paying `healingCost` hours
  * of upkeep a point from its reserve inside the budget step. Health above 100
  * is lost. A fish dies at 0, or of old age when its survival falls below the
  * threshold it drew.
  *
- * Stressors:
- * - pH, GH, water level, flow, predation and starvation are
- *   scaled by `1 − fishHardiness`.
- * - Free NH3, nitrite, nitrate, CO2 and oxygen instead carry hardiness on the
- *   concentration axis: it moves where harm starts, not how steeply it grows.
- *   The toxins read the load the hour carries the fish to, oxygen the water of
- *   this moment.
- * - Starvation is the hour's maintenance shortfall as a share of its upkeep,
- *   and how temperature harms: past its band a fish's supply falls away from
- *   its cost, and the nearer it is to grown, the sooner it runs short.
+ * A fish is charged and benefits as every animal is (`animal-health.ts`), and
+ * two harms are its own:
+ * - Larger fish hunt it as they do a colony, as far as cover doesn't hide it.
  * - Age is the DEB hazard at `hazardSeverity`: intrinsic, no hardiness
  *   shields it.
- *
- * Benefit factors, every one earned on reserve density — a fish well fed
- * earns them in full:
- * - pH, full at the band centre and zero at its edges
- * - Oxygen, rising from `OXYGEN_EDGE` to full at `OXYGEN_COMFORT`
- * - Plant presence (saturating at `plantBenefitSaturationPoint`)
  */
 
-import type { Fish, Plant, Resources } from '../state.js';
-import { getPh } from '../core/carbonate.js';
-import { FISH_SPECIES_DATA, type FishSpecies } from '../livestock/species.js';
-import { getDgh } from '../resources/index.js';
-import { TOXIN_LABEL, TOXINS, type LivestockConfig, type ToxinVector } from '../config/livestock.js';
+import type { Fish, Plant, Resources, SimulationState } from '../state.js';
+import { FISH_SPECIES_DATA, type AnimalTraits } from '../livestock/species.js';
+import type { LivestockConfig } from '../config/livestock.js';
 import { shareOut, swallow, type Pace } from './digestion.js';
-import { getPlantPower } from './plant-power.js';
+import { monodFactor } from '../core/kinetics.js';
 import { sum } from '../core/sum.js';
+import { calculateHardscapeTotalSurface } from '../equipment/hardscape.js';
+import { leafSurface } from '../plants/canopy.js';
 import { addOrganics, NO_ORGANICS, portion, type Organics } from '../core/organics.js';
 import { pointsHealed, starvation, wellFed } from './reserve.js';
 import { FISH_COMPOSITION, fishMass, fishOrganics, fishParams, fishSize } from './fish-body.js';
 import type { FishHour } from './metabolism.js';
-import {
-  fishHardiness,
-  OXYGEN_COMFORT,
-  OXYGEN_EDGE,
-  OXYGEN_LOG_OFFSET,
-  toleranceFactor,
-  toxinEFolds,
-} from '../livestock/tolerance.js';
-import {
-  bandComfort,
-  computeVitality,
-  eFoldsPast,
-  eFoldsUnder,
-  hardened,
-  outsideBand,
-  type VitalityFactor,
-  type VitalityResult,
-} from './vitality.js';
+import { fishHardiness } from '../livestock/tolerance.js';
+import { animalBenefits, animalStressors, type AnimalExposure, type AnimalTank } from './animal-health.js';
+import { computeVitality, type VitalityFactor, type VitalityResult } from './vitality.js';
 
 export interface HealthInput {
   fish: readonly Fish[];
@@ -66,6 +37,8 @@ export interface HealthInput {
   resources: Resources;
   plants: Plant[];
   tankCapacity: number;
+  /** cm² of `coverSurface` the fish hide in. */
+  cover: number;
   config: LivestockConfig;
   carried: readonly number[];
 }
@@ -73,78 +46,27 @@ export interface HealthInput {
 export interface HealthResult {
   survivingFish: Fish[];
   deadFishNames: string[];
-  /** Waste the dead leave: their bodies, their guts and the broods they carried, less what the survivors ate */
+  /** What the survivors killed: bodies, guts and broods, weighted in `survivingFish` order. */
+  kills: Carcass[];
+  /** Waste the dead leave: what of their bodies, guts and broods no survivor killed */
   deathWaste: Organics;
   /** Each fish's vitality this tick, in the order handed in, the dead included */
   vitalities: VitalityResult[];
+  /** Each survivor's pace, in `survivingFish` order. */
+  survivorPaces: Pace[];
 }
 
 interface FishFactorContext {
   /** The fish as the hour found it. */
   fish: Fish;
   hour: FishHour;
-  resources: Resources;
-  plants: Plant[];
-  waterVolume: number;
-  tankCapacity: number;
+  tank: AnimalTank;
   config: LivestockConfig;
   hardiness: number;
   /** Grams by which the tank's larger fish outweigh it, summed. */
   predatorMass: number;
-}
-
-/**
- * Aggregate plant-presence contribution → saturated benefit (linear ramp).
- *
- * Plant power is each plant's rate units × `condition / 100`, summed (see
- * `getPlantPower`). The sum runs through `min(1, power / SAT)` so the
- * benefit tops out at `peak` regardless of overplanting — see
- * `plantBenefitSaturationPoint` in `LivestockConfig` for the calibration
- * choice. The blooms' allelopathy reads the same primitive through
- * `thrivingPlantDensity`, so the two consumers stay consistent.
- */
-function plantBenefitAmount(plants: Plant[], config: LivestockConfig): number {
-  const power = getPlantPower(plants);
-  if (power <= 0) return 0;
-  const saturation = Math.min(1, power / config.plantBenefitSaturationPoint);
-  return config.plantBenefitPeak * saturation;
-}
-
-/**
- * What the water charges an organism of this species and hardiness, in %/h:
- * the tolerance bands scaled by `1 − hardiness`, the toxins and oxygen with
- * hardiness moving their edge instead; `toxins`: the levels it is exposed to.
- */
-export function waterStressors(
-  species: FishSpecies,
-  hardiness: number,
-  toxins: ToxinVector,
-  resources: Resources,
-  waterVolume: number,
-  config: LivestockConfig
-): VitalityFactor[] {
-  const speciesData = FISH_SPECIES_DATA[species];
-  const tolerance = toleranceFactor(hardiness);
-
-  const phStress = config.phStressSeverity * outsideBand(getPh(resources), speciesData.phRange);
-  const ghStress =
-    config.ghStressSeverity * outsideBand(getDgh(resources.gh, waterVolume), speciesData.ghRange);
-
-  const folds = toxinEFolds(toxins, hardiness);
-  const oxygenStress =
-    config.oxygenStressSeverity * eFoldsUnder(resources.oxygen, OXYGEN_EDGE / tolerance, OXYGEN_LOG_OFFSET);
-
-  return [
-    ...hardened(
-      [
-        { key: 'ph', label: 'pH', amount: phStress },
-        { key: 'gh', label: 'GH', amount: ghStress },
-      ],
-      hardiness
-    ),
-    ...TOXINS.map((t) => ({ key: t, label: TOXIN_LABEL[t], amount: config[`${t}StressSeverity`] * folds[t] })),
-    { key: 'oxygen', label: 'Oxygen', amount: oxygenStress },
-  ];
+  /** Share of the fish like it that cover leaves in the open. */
+  open: number;
 }
 
 /** How hard a fish hunts a prey, by their weights: the grams by which it outweighs it, none between equals. */
@@ -170,96 +92,102 @@ export function preyVulnerability(size: number, config: LivestockConfig): number
   return Math.max(0, 1 - size / 100) ** config.preyVulnerabilityExponent;
 }
 
-/** Damage, before hardiness, that its predator mass per litre does a fish of this size an hour. */
+/** cm² the small hide in: the hardscape and the leaves. */
+export const coverSurface = ({ equipment, plants }: Pick<SimulationState, 'equipment' | 'plants'>): number =>
+  calculateHardscapeTotalSurface(equipment.hardscape.items) + leafSurface(plants);
+
+/**
+ * Share of a prey population in the open, where cover hides `spots` of them:
+ * a few are nearly all hidden, and the more there are the fewer find a place.
+ */
+export const openShare = (prey: number, spots: number): number => monodFactor(prey, spots);
+
+/**
+ * Each fish's `openShare` of its tank's `cover`. Its vulnerability is squared
+ * so that N equal fish read `openShare(N, places × share)`.
+ */
+export function openFish(fish: readonly Fish[], cover: number, config: LivestockConfig): number[] {
+  const vulnerable = fish.map((f) => preyVulnerability(fishSize(f), config));
+  const prey = sum(vulnerable);
+  return vulnerable.map((share) => openShare(prey, config.fryHiding * cover * share ** 2));
+}
+
+/** What the tank's hunters find of an animal, a fish or one of a colony. */
+export interface Prey {
+  traits: Pick<AnimalTraits, 'preyExposure'>;
+  hardiness: number;
+  /** % of its species' grown length. */
+  size: number;
+  /** Share of its population in the open. */
+  open: number;
+}
+
+/** Damage an hour its predator mass per litre does an animal. */
 export function predationStress(
-  preySize: number,
+  { traits, hardiness, size, open }: Prey,
   predatorMass: number,
   waterVolume: number,
   config: LivestockConfig
 ): number {
   if (waterVolume <= 0) return 0;
-  return ((config.predationRate * predatorMass) / waterVolume) * preyVulnerability(preySize, config);
+  const reached = (traits.preyExposure ?? 1) * open * preyVulnerability(size, config);
+  return ((config.predationRate * predatorMass) / waterVolume) * reached * (1 - hardiness);
+}
+
+/** Bodies to eat, and each hunter's weight on them. */
+export interface Carcass {
+  bodies: Organics;
+  weights: readonly number[];
 }
 
 /**
- * Build the hardened stressor list for a fish: the water's, then its own
- * body's, scaled by hardiness, then its age. Inactive stressors are emitted
- * with `amount: 0` so the breakdown shape stays stable for downstream UI /
- * tests that look up by name.
+ * All the hour's prey its hunters eat, each body shared by their weights on it
+ * and each hunter fed as far as its gut has room, evenly off everything it was
+ * offered: the hunters fed, and what they leave of each prey.
  */
+export function devour(
+  hunters: readonly Fish[],
+  paces: readonly Pace[],
+  prey: readonly Carcass[]
+): { hunters: Fish[]; left: Organics[] } {
+  const offers = prey.map(({ bodies, weights }) => shareOut(weights, bodies.grams).taken);
+  const offered = hunters.map((_, i) => sum(offers.map((offer) => offer[i])));
+  const room = swallow(hunters, paces, offered).taken.map((taken, i) => (offered[i] > 0 ? taken / offered[i] : 0));
+  const eaten = offers.map((offer) => offer.map((grams, i) => room[i] * grams));
+  return {
+    hunters: hunters.map((hunter, i) => ({
+      ...hunter,
+      gut: addOrganics(hunter.gut, ...prey.map(({ bodies }, k) => portion(bodies, eaten[k][i]))),
+    })),
+    left: prey.map(({ bodies }, k) => portion(bodies, Math.max(0, bodies.grams - sum(eaten[k])))),
+  };
+}
+
+/** What only a fish is charged beside what every animal is: its hunters and its age. */
 function buildStressors(ctx: FishFactorContext): VitalityFactor[] {
-  const { fish, hour, waterVolume, tankCapacity, config, resources } = ctx;
-  const speciesData = FISH_SPECIES_DATA[fish.species];
-
-  // Water level stress (below the configured threshold of capacity)
-  let waterLevelStress = 0;
-  const waterPercent = tankCapacity > 0 ? (waterVolume / tankCapacity) * 100 : 100;
-  if (waterPercent < config.waterLevelStressThreshold) {
-    waterLevelStress = config.waterLevelStressSeverity * (config.waterLevelStressThreshold - waterPercent);
-  }
-
-  // A drained tank has no circulation to feel — the water-level
-  // stressor owns that one.
-  let flowStress = 0;
-  const turnover = waterVolume > 0 ? resources.flow / waterVolume : 0;
-  if (turnover > speciesData.maxTurnover) {
-    flowStress = config.flowStressSeverity * (turnover - speciesData.maxTurnover);
-  }
-
-  const huntedStress = predationStress(fishSize(fish), ctx.predatorMass, waterVolume, config);
-
+  const { fish, config, hardiness, open } = ctx;
+  const prey = { traits: FISH_SPECIES_DATA[fish.species], hardiness, size: fishSize(fish), open };
+  const hunted = predationStress(prey, ctx.predatorMass, ctx.tank.waterVolume, config);
   return [
-    ...waterStressors(fish.species, ctx.hardiness, hour.fish.load, resources, waterVolume, config),
-    ...hardened(
-      [
-        { key: 'starvation', label: 'Starvation', amount: config.starvationSeverity * starvation(hour) },
-        { key: 'waterLevel', label: 'Water level', amount: waterLevelStress },
-        { key: 'flow', label: 'Flow', amount: flowStress },
-        { key: 'hunted', label: 'Hunted', amount: huntedStress },
-      ],
-      ctx.hardiness
-    ),
+    ...animalStressors(exposure(ctx), ctx.tank, config),
+    { key: 'hunted', label: 'Hunted', amount: hunted },
     { key: 'age', label: 'Age', amount: config.hazardSeverity * fish.budget.hazard },
   ];
 }
 
-/**
- * Build the benefit list for a fish, every channel earned on its reserve
- * density. All three are emitted every tick, even at zero — UI filters; the
- * simulation doesn't have to.
- */
-function buildBenefits(ctx: FishFactorContext): VitalityFactor[] {
-  const { fish, resources, plants, config } = ctx;
-  const speciesData = FISH_SPECIES_DATA[fish.species];
-  const earning = wellFed(fish.budget, fishParams(fish));
-
-  return [
-    {
-      key: 'ph',
-      label: 'pH',
-      amount: earning * config.phBenefitPeak * bandComfort(getPh(resources), speciesData.phRange),
-    },
-    {
-      key: 'oxygen',
-      label: 'Oxygen',
-      amount:
-        earning *
-        config.oxygenBenefitPeak *
-        Math.min(1, eFoldsPast(resources.oxygen, OXYGEN_EDGE) / Math.log(OXYGEN_COMFORT / OXYGEN_EDGE)),
-    },
-    {
-      key: 'plants',
-      label: 'Plants',
-      amount: earning * plantBenefitAmount(plants, config),
-    },
-  ];
-}
+const exposure = ({ fish, hour, hardiness }: FishFactorContext): AnimalExposure => ({
+  traits: FISH_SPECIES_DATA[fish.species],
+  hardiness,
+  load: hour.fish.load,
+  starvation: starvation(hour),
+  wellFed: wellFed(fish.budget, fishParams(fish)),
+});
 
 /**
  * A fish's health over the hour its budget ran, without applying it —
  * `processHealth` applies it. A caller wanting the next tick's numbers reads it
  * on the hour that tick settles, with the fish as the hour found it, the hour
- * its budget ran, and its predator mass.
+ * its budget ran, its predator mass and the share of its kind in the open.
  */
 export function computeFishVitality(
   fish: Fish,
@@ -269,22 +197,21 @@ export function computeFishVitality(
   waterVolume: number,
   tankCapacity: number,
   config: LivestockConfig,
-  predatorMass: number
+  predatorMass: number,
+  open: number
 ): VitalityResult {
   const ctx: FishFactorContext = {
     fish,
     hour,
-    resources,
-    plants,
-    waterVolume,
-    tankCapacity,
+    tank: { resources, plants, waterVolume, tankCapacity },
     config,
     hardiness: fishHardiness(fish),
     predatorMass,
+    open,
   };
   return computeVitality({
     stressors: buildStressors(ctx),
-    benefits: buildBenefits(ctx),
+    benefits: animalBenefits(exposure(ctx), ctx.tank, config),
     condition: fish.health,
     healed: pointsHealed(hour.fluxes.burned.healing, fish.budget, fishParams(fish), config),
   });
@@ -301,10 +228,9 @@ function damageShare(vitality: VitalityResult, key: string): number {
  * One hour of health for every fish its budget ran for: `fish` as the hour
  * found them, `hours` their budgets' hours and `fed` them fed after. A fish
  * dies when its health reaches 0 or its survival falls below its draw. What it
- * leaves — its body and the brood it carried, and its gut —
- * its predators eat in the share of its damage they did, by their weight on
- * it and as far as their guts have room; the rest is waste. `carried` is the
- * grams of brood each carries.
+ * leaves — its body and the brood it carried, and its gut — is its surviving
+ * predators' kill in the share of its damage they did, theirs to `devour`; the
+ * rest is waste. `carried` is the grams of brood each carries.
  */
 export function processHealth({
   fish,
@@ -313,22 +239,25 @@ export function processHealth({
   resources,
   plants,
   tankCapacity,
+  cover,
   config,
   carried,
 }: HealthInput): HealthResult {
   const deadFishNames: string[] = [];
+  const kills: Carcass[] = [];
   let deathWaste: Organics = NO_ORGANICS;
   const waterVolume = resources.water;
   const masses = fish.map(fishMass);
   const predatorMass = predatorMasses(masses);
+  const open = openFish(fish, cover, config);
   const vitalities = fish.map((f, i) =>
-    computeFishVitality(f, hours[i], resources, plants, waterVolume, tankCapacity, config, predatorMass[i])
+    computeFishVitality(f, hours[i], resources, plants, waterVolume, tankCapacity, config, predatorMass[i], open[i])
   );
   const oldAge = fed.map((f) => f.survival < f.survivalDraw);
   const dies = vitalities.map((vitality, i) => vitality.newCondition <= 0 || oldAge[i]);
 
   const living = fed.map((_, i) => i).filter((i) => !dies[i]);
-  const survivingFish = living.map((i) => ({ ...fed[i], health: vitalities[i].newCondition }));
+  const survivors = living.map((i) => ({ ...fed[i], health: vitalities[i].newCondition }));
   const survivorPaces: Pace[] = living.map((i) => hours[i].pace);
 
   fed.forEach((f, i) => {
@@ -338,15 +267,8 @@ export function processHealth({
     const surviving = predatorMass[i] > 0 ? Math.min(1, sum(weights) / predatorMass[i]) : 0;
     const share = damageShare(vitalities[i], 'hunted') * surviving;
 
-    const eaten = shareOut(weights, share * remains.grams);
-    const swallowed = swallow(survivingFish, survivorPaces, eaten.taken);
-    survivingFish.forEach((survivor, j) => {
-      survivor.gut = addOrganics(survivor.gut, portion(remains, swallowed.taken[j]));
-    });
-    deathWaste = addOrganics(
-      deathWaste,
-      portion(remains, (1 - share) * remains.grams + eaten.overflow + swallowed.overflow)
-    );
+    kills.push({ bodies: portion(remains, share * remains.grams), weights });
+    deathWaste = addOrganics(deathWaste, portion(remains, (1 - share) * remains.grams));
 
     const cause =
       oldAge[i] || damageShare(vitalities[i], 'age') > 0.5
@@ -359,5 +281,5 @@ export function processHealth({
     deadFishNames.push(`${FISH_SPECIES_DATA[f.species].name}${cause}`);
   });
 
-  return { survivingFish, deadFishNames, deathWaste, vitalities };
+  return { survivingFish: survivors, deadFishNames, kills, deathWaste, vitalities, survivorPaces };
 }

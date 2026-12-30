@@ -1,5 +1,5 @@
 /**
- * High ammonia alert — fires once when free NH₃ crosses `FREE_AMMONIA_EDGE`,
+ * High ammonia alert — fires once when free NH₃ crosses the tank's alert line,
  * resets below it.
  *
  * Free and not total: only the unionized fraction crosses gills, and it moves
@@ -8,17 +8,18 @@
  */
 
 import type { Alert, AlertResult } from './types.js';
-import type { Resources, SimulationState } from '../state.js';
+import type { SimulationState } from '../state.js';
 import { getPh } from '../core/carbonate.js';
 import { freeAmmoniaPpm, unionizedAmmoniaFraction } from '../systems/nitrogen-cycle.js';
-import { FREE_AMMONIA_EDGE } from '../livestock/tolerance.js';
+import { alertLines } from '../livestock/tolerance.js';
 import { ceiled, latch } from './latch.js';
 
 /** The total ammonia (ppm) at which free NH₃ reaches the alert line, at this pH and temperature. */
 export function ammoniaAlertLine(
-  resources: Pick<Resources, 'temperature' | 'co2' | 'kh' | 'water'>
+  tank: Pick<SimulationState, 'fish' | 'colonies' | 'resources'>
 ): number {
-  return FREE_AMMONIA_EDGE / unionizedAmmoniaFraction(getPh(resources), resources.temperature);
+  const { resources } = tank;
+  return alertLines(tank).ammonia / unionizedAmmoniaFraction(getPh(resources), resources.temperature);
 }
 
 export const highAmmoniaAlert: Alert = {
@@ -29,9 +30,9 @@ export const highAmmoniaAlert: Alert = {
     return latch(
       state,
       'highAmmonia',
-      free > FREE_AMMONIA_EDGE,
+      free > alertLines(state).ammonia,
       'nitrogen-cycle',
-      `High ammonia: ${ceiled(free, 3)} ppm free NH₃ - toxic to fish`
+      `High ammonia: ${ceiled(free, 3)} ppm free NH₃ - toxic to livestock`
     );
   },
 };

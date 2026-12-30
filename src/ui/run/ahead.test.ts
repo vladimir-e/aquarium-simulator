@@ -8,6 +8,7 @@ import {
   dailyLightIntegral,
   getPresetById,
   processBodies,
+  stockColony,
   tick,
   type Fish,
   type SimulationState,
@@ -177,7 +178,7 @@ describe('readHourAhead', () => {
 
   it('reads the waste the fish pass, the ammonia they breathe out and the pools they leave to rot off the hour the plants and bloom leave them', () => {
     const fed = hours.map(({ state }) => readHourAhead(state, config));
-    expect(fed.some((ahead) => ahead.fishWaste.grams > 0 && ahead.gillAmmonia > 0 && ahead.rot.food.rotted.grams > 0)).toBe(true);
+    expect(fed.some((ahead) => ahead.livestockWaste.grams > 0 && ahead.gillAmmonia > 0 && ahead.rot.food.rotted.grams > 0)).toBe(true);
 
     const readsTheRot = (state: SimulationState, next: SimulationState): void => {
       const { rot } = readHourAhead(state, config);
@@ -196,11 +197,11 @@ describe('readHourAhead', () => {
       const ahead = readHourAhead(state, config);
       const { bodies, delta } = bodiesOf(state);
 
-      expect(ahead.fishWaste.grams).toBeCloseTo(
+      expect(ahead.livestockWaste.grams).toBeCloseTo(
         delta('waste', 'fish-metabolism') + delta('waste', 'dead-eggs') + delta('waste', 'fish-milt'),
         12
       );
-      expect(ahead.gillAmmonia).toBeCloseTo(delta('ammonia', 'fish-gill-excretion'), 12);
+      expect(ahead.gillAmmonia).toBeCloseTo(delta('ammonia', 'gill-excretion'), 12);
       expect(bodies.state.fish.length).toBeGreaterThan(0);
       readsTheRot(state, next);
     }
@@ -218,10 +219,17 @@ describe('readHourAhead', () => {
 
     expect(delta('waste', 'dead-eggs')).toBeGreaterThan(0);
     expect(bodies.waste.grams).toBeCloseTo(delta('waste', 'dead-eggs'), 15);
-    expect(readHourAhead(state, config).fishWaste.grams).toBeCloseTo(
+    expect(readHourAhead(state, config).livestockWaste.grams).toBeCloseTo(
       delta('waste', 'fish-metabolism') + delta('waste', 'dead-eggs'),
       12
     );
+  });
+
+  it('reads the film as the colonies leave it', () => {
+    const state = produce(recovering(), (draft) => void (draft.colonies = [stockColony('nerite', 30)]));
+    const next = tick(state, config);
+    expect(bloomCoverage(next, 'film')).toBeLessThan(bloomCoverage(runHour(state, config).planted, 'film'));
+    expect(readHourAhead(state, config).algae.film.coverage).toBe(bloomCoverage(next, 'film'));
   });
 
   it('reads every bloom exactly as the next tick runs it, at every hour of the day', () => {

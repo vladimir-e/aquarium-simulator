@@ -21,6 +21,7 @@ import {
 } from './index.js';
 import { DEFAULT_CONFIG, configRange, type TunableConfig } from '../config/index.js';
 import { computeFishVitality } from '../systems/fish-health.js';
+import { stockColony } from '../livestock/colonies/body.js';
 import { fishRecord } from '../tests/fish.js';
 import { liveHour } from '../systems/metabolism.js';
 import { NO_STRESS } from '../systems/reserve.js';
@@ -93,7 +94,7 @@ const CASES: Case[] = [
     source: 'nitrogen-cycle',
     set: (draft, free): void => {
       draft.resources.ammonia =
-        (free / FREE_AMMONIA_EDGE) * ammoniaAlertLine(draft.resources) * draft.resources.water;
+        (free / FREE_AMMONIA_EDGE) * ammoniaAlertLine(draft) * draft.resources.water;
     },
     firing: FREE_AMMONIA_EDGE * 2,
     quiet: FREE_AMMONIA_EDGE / 2,
@@ -201,7 +202,7 @@ describe('waterLevelAlert', () => {
     expect(message).toContain('15.0%');
   });
 
-  it('fires exactly where the water starts to harm fish, wherever that is tuned', () => {
+  it('fires exactly where the water starts to harm livestock, wherever that is tuned', () => {
     for (const line of [30, 50, 70]) {
       const at = tuned(line);
       for (const percent of [line - 5, line, line + 5]) {
@@ -216,7 +217,8 @@ describe('waterLevelAlert', () => {
           state.resources.water,
           CAPACITY,
           at.livestock,
-          0
+          0,
+          1
         ).breakdown;
         const harmed = stressors.find((s) => s.key === 'waterLevel')!.amount > 0;
 
@@ -316,8 +318,16 @@ describe('highAmmoniaAlert', () => {
     expect(highAmmoniaAlert.check(soft, config).log).toBeNull();
   });
 
+  it('fires at the first edge of a shrimp in the tank, short of the fish’s line', () => {
+    const shrimp = { ...at(0, 5), colonies: [stockColony('cherry_shrimp', 10)] };
+    const between = (ammoniaAlertLine(shrimp) + ammoniaAlertLine({ ...shrimp, colonies: [] })) / 2;
+    const poisoned = produce(shrimp, (draft) => void (draft.resources.ammonia = between * draft.resources.water));
+    expect(highAmmoniaAlert.check(poisoned, config).log).not.toBeNull();
+    expect(highAmmoniaAlert.check({ ...poisoned, colonies: [] }, config).log).toBeNull();
+  });
+
   it('draws its total-ammonia line lower as pH climbs', () => {
-    expect(ammoniaAlertLine(at(0, 12).resources)).toBeLessThan(ammoniaAlertLine(at(0, 1).resources));
+    expect(ammoniaAlertLine(at(0, 12))).toBeLessThan(ammoniaAlertLine(at(0, 1)));
   });
 });
 

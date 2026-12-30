@@ -1,6 +1,6 @@
 /**
  * Low water alert — fires once when water drops below the level where it
- * starts to harm fish, resets at or above it.
+ * starts to harm livestock, resets at or above it.
  */
 
 import type { Alert, AlertResult } from './types.js';
@@ -8,7 +8,7 @@ import type { SimulationState } from '../state.js';
 import type { TunableConfig } from '../config/index.js';
 import { floored, latch } from './latch.js';
 
-/** % of capacity the level alerts under: where the fish's water-level stressor starts. */
+/** % of capacity the level alerts under: where the livestock's water-level stressor starts. */
 export function waterLevelAlertLine(config: TunableConfig): number {
   return config.livestock.waterLevelStressThreshold;
 }
@@ -25,7 +25,7 @@ export const waterLevelAlert: Alert = {
       'waterLevelCritical',
       water > 0 && percent < line,
       'evaporation',
-      `Water level low: ${floored(water, 1)}L (${floored(percent, 1)}% of capacity) - fish take harm under ${line}%`
+      `Water level low: ${floored(water, 1)}L (${floored(percent, 1)}% of capacity) - livestock take harm under ${line}%`
     );
   },
 };

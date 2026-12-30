@@ -48,6 +48,11 @@ export function draw(rng: RngState): number {
   return splitmix32(rng.seed, rng.counter++);
 }
 
+/** A whole count for an `expected` one: rounded by one draw, up as often as its fraction, so the mean count is the expected one. */
+export function drawWhole(expected: number, rng: RngState): number {
+  return Math.floor(expected + draw(rng));
+}
+
 /**
  * A name under `prefix`, unique in this tank because the position it is cut
  * from is never revisited.

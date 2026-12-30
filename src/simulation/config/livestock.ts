@@ -51,6 +51,8 @@ export interface LivestockConfig {
   phStressSeverity: number;
   /** Health damage per dGH outside safe range */
   ghStressSeverity: number;
+  /** Damage per e-fold the water's calcite saturation stands under the edge a species' shell holds at. */
+  shellStressSeverity: number;
   /** Damage per e-fold of free (unionized) NH₃ past the fish's own edge. */
   ammoniaStressSeverity: number;
   /** Damage per e-fold of nitrite past the fish's own edge. */
@@ -122,6 +124,14 @@ export interface LivestockConfig {
   predationRate: number;
   /** How steeply a fish outgrows its predators: vulnerability is `(1 − size / 100)` to this power. */
   preyVulnerabilityExponent: number;
+  /** Newborn fry a cm² of hardscape and leaf hides; a bigger fish finds fewer places. */
+  fryHiding: number;
+  /** Animals of a colony its habitat hides, for each it holds full. */
+  colonyHiding: number;
+
+  // Colonies
+  /** Share of itself a colony loses per hour at condition 0, falling with the square of the condition deficit to nothing at 100. */
+  maxSheddingRate: number;
 }
 
 export const livestockDefaults: LivestockConfig = {
@@ -146,6 +156,10 @@ export const livestockDefaults: LivestockConfig = {
   // (factor 0.2) five degrees under its range pays 0.1 %/h — felt, but
   // inside what a fed, oxygenated tank gives back, even a cold one.
   ghStressSeverity: 0.1,
+  // Hand-set: tap at KH 1 and GH 2 stands an e-fold and a half under a bladder
+  // snail's edge and costs it 0.3 %/h, about what a half-fed one earns back;
+  // it goes under as the KH does. Hard water costs it nothing.
+  shellStressSeverity: 0.7,
   // Each puts a mid-hardiness fish at its 96-hour LC50 one %/h past what a
   // clean tank gives back, so it dies in about four days.
   ammoniaStressSeverity: 0.56, // LC50 ≈ 1 ppm free NH₃
@@ -213,6 +227,15 @@ export const livestockDefaults: LivestockConfig = {
   // hunt.
   predationRate: 100,
   preyVulnerabilityExponent: 4,
+  // Both hand-set. A place for one newborn in every 100 cm² of rock and leaf: a
+  // well-planted 30 gal hides tens, a bare one none.
+  fryHiding: 0.01,
+  // Half of a full habitat's animals are out, and next to none of a sparse one's.
+  colonyHiding: 1,
+
+  // The plants' and blooms' own rate: an e-fold every two days as condition
+  // runs out, 0.5 %/h at 50.
+  maxSheddingRate: 0.02,
 };
 
 /** mg of NO₃ a gram of food's nitrogen makes once it is nitrate. */
@@ -260,6 +283,7 @@ export const livestockConfigMeta: LivestockConfigMeta[] = [
   // Stressor severities
   { key: 'phStressSeverity', label: 'pH Stress Severity', unit: '%/pH/hr', min: 1, max: 10, step: 0.5 },
   { key: 'ghStressSeverity', label: 'GH Stress Severity', unit: '%/dGH/hr', min: 0, max: 2, step: 0.05 },
+  { key: 'shellStressSeverity', label: 'Shell Wear Severity', unit: '%/e-fold under/hr', min: 0, max: 5, step: 0.05 },
   { key: 'ammoniaStressSeverity', label: 'Free NH3 Stress Severity', unit: '%/e-fold/hr', min: 0.1, max: 10, step: 0.1 },
   { key: 'nitriteStressSeverity', label: 'Nitrite Stress Severity', unit: '%/e-fold/hr', min: 0.1, max: 10, step: 0.1 },
   { key: 'nitrateStressSeverity', label: 'Nitrate Stress Severity', unit: '%/e-fold/hr', min: 0.1, max: 10, step: 0.1 },
@@ -303,4 +327,8 @@ export const livestockConfigMeta: LivestockConfigMeta[] = [
   // Predation
   { key: 'predationRate', label: 'Predation Rate', unit: '%/hr per g/L', min: 0, max: 500, step: 5 },
   { key: 'preyVulnerabilityExponent', label: 'Prey Vulnerability Exponent', unit: '', min: 1, max: 10, step: 0.5 },
+  { key: 'fryHiding', label: 'Fry Hiding Places', unit: '/cm² of cover', min: 0, max: 0.2, step: 0.005 },
+  { key: 'colonyHiding', label: 'Colony Hiding Places', unit: 'per animal it holds', min: 0, max: 10, step: 0.1 },
+  // Colonies
+  { key: 'maxSheddingRate', label: 'Colony Die-Back Rate', unit: '/hr', min: 0.005, max: 0.1, step: 0.005 },
 ];

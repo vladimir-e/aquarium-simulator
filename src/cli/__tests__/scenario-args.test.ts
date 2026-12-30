@@ -231,6 +231,14 @@ describe('a fishless cycle', () => {
   });
 });
 
+describe('a setup without its colonies', () => {
+  it('takes them out, and adds after it only what is asked', () => {
+    const boom = findSetup('snail-boom');
+    expect(tweaked(boom, '--colony=off').colonies).toEqual([]);
+    expect(tweaked(boom, '--colony=off', '--colony=nerite:3').colonies).toEqual([{ species: 'nerite', count: 3 }]);
+  });
+});
+
 describe('the rescue change', () => {
   const nano = findSetup('nano');
 

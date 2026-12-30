@@ -15,6 +15,7 @@ import { spawnsAt } from '../systems/brood.js';
 import { OXYGEN_EDGE } from '../livestock/tolerance.js';
 import { bloomAt } from './blooms.js';
 import { fishRecord, holdingEggs } from './fish.js';
+import { stockColony } from '../livestock/colonies/body.js';
 import { plantRecord } from './plant.js';
 import { LEAN, ofFood } from './organics.js';
 
@@ -32,6 +33,7 @@ function crowded(oxygen: number, food = 5, fish = 20): SimulationState {
       fishRecord({ id: `f${i}`, species: 'guppy', sex: i % 2 ? 'male' : 'female', gut: ofFood(0.01) })
     );
     draft.fish = draft.fish.map((f) => holdingEggs(f, 3));
+    draft.colonies = [stockColony('pest_snail', 400), stockColony('nerite', 10)];
     draft.clutches = [{ id: 'due', species: 'neon_tetra', eggs: 80, development: 1 }];
     draft.plants = ['a', 'b', 'c'].map((id) => plantRecord({ id, species: 'amazon_sword', size: 80 }));
     for (const kind of ALGAE_KINDS) draft.algae[kind] = bloomAt(draft, kind, 40);

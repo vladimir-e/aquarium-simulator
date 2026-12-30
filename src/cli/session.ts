@@ -18,6 +18,10 @@ import type { HistorySnapshot } from './history.js';
  * missing field. Parallel to the UI's `PERSISTENCE_VERSION`. Pre-launch
  * rule is reject, not migrate.
  *
+ * v28 added colonies. State gains `colonies`, and `LivestockConfig`
+ *    `shellStressSeverity`, `maxSheddingRate`, `fryHiding` and
+ *    `colonyHiding`. A v27 session parses and the first tick reads a list it
+ *    does not have.
  * v27 made gas exchange one rate. `Resources` trades the `aeration` flag for
  *    `airFlow`, `GasExchangeConfig` its knobs for the film's and
  *    `bubbleTransfer`, `Environment` gains `roomCo2`, `Fish.load` and
@@ -209,7 +213,7 @@ import type { HistorySnapshot } from './history.js';
  * v2 added `Fish.stage` + `state.clutches` (breeding) and the saturating
  *    surplus bank.
  */
-export const SESSION_VERSION = 27;
+export const SESSION_VERSION = 28;
 export const DEFAULT_SESSION_PATH = resolve(process.cwd(), '.simstate/current.json');
 
 export interface Session {

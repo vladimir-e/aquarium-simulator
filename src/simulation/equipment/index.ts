@@ -44,7 +44,6 @@ import {
   checkHardscapeCapacity,
   getHardscapeSurface,
   type HardscapeItem,
-  calciteSaturation,
   scapeHour,
   type ScapeHour,
   tanninDissociation,
@@ -121,7 +120,6 @@ export {
   SUBSTRATE_NUTRIENTS_PER_LITER,
 };
 export {
-  calciteSaturation,
   scapeHour,
   type ScapeHour,
   tanninDissociation,

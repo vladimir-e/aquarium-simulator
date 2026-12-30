@@ -11,6 +11,7 @@ Format: - **Feature name** (#PR) - One short sentence (under ~150 chars)
 
 ## Unreleased
 
+- **Snails and shrimp** (#85) - colonies run the fish's budget pooled: they graze film, clear leftovers, breed into their room and are hunted; breaking (v43).
 - **Gas exchange is one smooth rate** (#84) - O₂ and CO₂ cross by film and bubbles; plants use bicarbonate; water leaves as vapour; breaking (v42).
 - **The colony can be hurt** (#83) - bacteria live on the media, the glass and the bed, each on what flow delivers; filter clean and media swap; breaking (v41).
 - **Nothing spends buffer that isn't there** (#82) - nitrifiers feed on free NH₃ and stall as KH runs out; rock, wood and soil taper to rest; breaking (v40).

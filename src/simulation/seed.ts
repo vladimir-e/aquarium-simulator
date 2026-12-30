@@ -5,6 +5,8 @@
 
 import type { Resources, SimulationState } from './state.js';
 import type { FishSex, FishSpecies } from './livestock/species.js';
+import { colonyParams, colonyThermalPace, type ColonySpecies } from './livestock/colonies/species.js';
+import { headCount, meanAnimal, stockColony } from './livestock/colonies/body.js';
 import type { PlantSpecies } from './plants/species.js';
 import {
   calculateSoilExchange,
@@ -18,7 +20,7 @@ import {
 import { AIR_SATURATED_O2 } from './config/nitrogen-cycle.js';
 import { ammoniaIn, colonyQuarters, restingColony, sustainedColony, type SettledColony } from './systems/nitrogen-cycle.js';
 import { decompose, poolShares } from './systems/decomposition.js';
-import { stepDeb } from './systems/deb.js';
+import { stepDeb, type DebParams, type DebState } from './systems/deb.js';
 import { ration } from './systems/digestion.js';
 import { fishParams } from './systems/fish-body.js';
 import { speciesPace } from './livestock/species.js';
@@ -83,6 +85,12 @@ export interface SeedFishGroup {
   sex?: FishSex;
 }
 
+/** A colony by its head count; one group a species. */
+export interface SeedColonyGroup {
+  species: ColonySpecies;
+  count: number;
+}
+
 export interface SeedPlantGroup {
   species: PlantSpecies;
   /** Defaults to 1. */
@@ -106,6 +114,7 @@ export interface TankSeed {
 /** Nothing here is validated or clamped — see the docs portal, State & persistence § Starting state. */
 export interface PresetSeed extends TankSeed {
   fish?: SeedFishGroup[];
+  colonies?: SeedColonyGroup[];
   plants?: SeedPlantGroup[];
 }
 
@@ -130,12 +139,18 @@ const CYCLED_NOB_COVERAGE = 0.01;
  */
 const CYCLED_RESERVE_FRACTION = 0.1;
 
-type StockedTank = Pick<SimulationState, 'tank' | 'fish' | 'resources' | 'equipment'>;
+type StockedTank = Pick<SimulationState, 'tank' | 'fish' | 'colonies' | 'resources' | 'equipment'>;
+
+/** Grams of `food` an hour that pays an animal's upkeep at the pace τ. */
+function restingRation(budget: DebState, p: DebParams, tau: number, food: Organics): number {
+  const { owed } = stepDeb(budget, p, { fromGut: 0, reserveYield: 0, tau, supply: 0, omega: 1 }).fluxes;
+  return ration(p, owed, food);
+}
 
 /**
  * mg of ammonia a tick the tank's stock and bed put into the water at rest:
- * every fish eating just the ration that pays its upkeep in the water it is
- * in, and the bed's mulm rotting. A resting fish burns all it keeps, excretes
+ * every fish and colony eating just the ration that pays its upkeep in the
+ * water it is in, and the bed's mulm rotting. A resting animal burns all it keeps, excretes
  * its meals' excess and passes the rest, so the nitrogen of all it eats reaches
  * the water, and all the waste it makes rots in the end, whether or not it
  * settles on the way. Food fed past upkeep is left out — the seed names no
@@ -145,13 +160,15 @@ type StockedTank = Pick<SimulationState, 'tank' | 'fish' | 'resources' | 'equipm
 function restingAmmoniaSupply(state: StockedTank): number {
   const { temperature } = state.resources;
   const food = foodRecipe(DEFAULT_CONFIG);
-  const eaten = sum(
-    state.fish.map((fish) => {
-      const { tau } = speciesPace(fish.species, temperature);
-      const { owed } = stepDeb(fish.budget, fishParams(fish), { fromGut: 0, reserveYield: 0, tau, supply: 0, omega: 1 }).fluxes;
-      return ration(fish, owed, food);
-    })
-  );
+  const eaten = sum([
+    ...state.fish.map((fish) =>
+      restingRation(fish.budget, fishParams(fish), speciesPace(fish.species, temperature).tau, food)
+    ),
+    ...state.colonies.map((colony) => {
+      const { tau } = colonyThermalPace(colony.species, temperature);
+      return headCount(colony) * restingRation(meanAnimal(colony), colonyParams(colony.species), tau, food);
+    }),
+  ]);
   const { rotted } = decompose(state.equipment.substrate.organicReserve, poolShares('mulm', state.resources, state));
   return ammoniaIn(addOrganics(portion(food, eaten), rotted));
 }
@@ -376,7 +393,7 @@ export function seedColony(state: SimulationState): void {
 }
 
 export function applySeed(state: SimulationState, seed: PresetSeed, plantsConfig: PlantsConfig): void {
-  const { fish, plants, ...tank } = seed;
+  const { fish, colonies, plants, ...tank } = seed;
 
   for (const group of fish ?? []) {
     for (let i = 0; i < (group.count ?? 1); i++) {
@@ -390,6 +407,8 @@ export function applySeed(state: SimulationState, seed: PresetSeed, plantsConfig
       );
     }
   }
+
+  state.colonies = (colonies ?? []).map(({ species, count }) => stockColony(species, count));
 
   for (const group of plants ?? []) {
     for (let i = 0; i < (group.count ?? 1); i++) {

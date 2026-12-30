@@ -67,6 +67,8 @@ describe('accrueLogs', () => {
 
   it('counts a plant death as a death, as it counts an offshoot a birth', () => {
     const logs = [createLog(1, 'simulation', 'warning', 'Java Fern died', 'plant-died')];
+    const colony = [createLog(1, 'simulation', 'warning', 'Nerite colony died out', 'colony-died')];
+    expect(accrueLogs(emptyAggregates(), colony)).toMatchObject({ deaths: 1, alerts: 0 });
     const result = accrueLogs(emptyAggregates(), logs);
     expect(result.alerts).toBe(0);
     expect(result.deaths).toBe(1);

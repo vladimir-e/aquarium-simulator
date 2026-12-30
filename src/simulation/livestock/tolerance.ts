@@ -1,14 +1,17 @@
 /**
  * The water-quality edges the alerts fire at, and how far hardiness carries an
- * organism's own edge past one. A fish's edge sits past its alert's by
- * `toleranceFactor(hardiness)`, so the alert leads every fish; a plant's
- * nitrate edge moves out from `nitrateEdge` the same way.
+ * organism's own edge past one. An animal's edge sits past the table's, or past
+ * its species' own where it stands less, by `toleranceFactor(hardiness)`; a
+ * plant's nitrate edge moves out from `nitrateEdge` the same way. An alert
+ * fires at the table's edge or the most sensitive animal's in the tank,
+ * whichever comes first, so it leads them all.
  */
 
-import type { Fish } from '../state.js';
+import type { Fish, SimulationState } from '../state.js';
 import { mapToxins, type ToxinVector } from '../config/livestock.js';
 import { eFoldsPast } from '../systems/vitality.js';
-import { FISH_SPECIES_DATA, type FishSpecies } from './species.js';
+import { COLONY_SPECIES_DATA } from './colonies/species.js';
+import { FISH_SPECIES_DATA, type AnimalTraits, type FishSpecies } from './species.js';
 
 /** Free (unionized) NH₃, ppm. */
 export const FREE_AMMONIA_EDGE = 0.02;
@@ -58,12 +61,24 @@ const TOXIN_EDGES: Readonly<ToxinVector> = {
   co2: CO2_EDGE,
 };
 
-export function toxinEdges(hardiness: number): ToxinVector {
+/** Where each toxin starts to harm an animal of this hardiness, `own` its species' edges in place of the table's. */
+export function toxinEdges(hardiness: number, own: Partial<ToxinVector> = {}): ToxinVector {
   const tolerance = toleranceFactor(hardiness);
-  return mapToxins((t) => TOXIN_EDGES[t] * tolerance);
+  return mapToxins((t) => (own[t] ?? TOXIN_EDGES[t]) * tolerance);
 }
 
-export function toxinEFolds(levels: ToxinVector, hardiness: number): ToxinVector {
-  const edges = toxinEdges(hardiness);
+/** ppm at which each toxin alerts in this tank: the table's edge, or the most sensitive animal's here where that is lower. */
+export function alertLines({ fish, colonies }: Pick<SimulationState, 'fish' | 'colonies'>): ToxinVector {
+  const edgesOf = (traits: AnimalTraits, hardiness: number): ToxinVector => toxinEdges(hardiness, traits.toxinEdges);
+  const edges = [
+    TOXIN_EDGES,
+    ...fish.map((f) => edgesOf(FISH_SPECIES_DATA[f.species], fishHardiness(f))),
+    ...colonies.map(({ species }) => edgesOf(COLONY_SPECIES_DATA[species], COLONY_SPECIES_DATA[species].hardiness)),
+  ];
+  return mapToxins((t) => Math.min(...edges.map((edge) => edge[t])));
+}
+
+export function toxinEFolds(levels: ToxinVector, hardiness: number, own?: Partial<ToxinVector>): ToxinVector {
+  const edges = toxinEdges(hardiness, own);
   return mapToxins((t) => eFoldsPast(levels[t], edges[t]));
 }

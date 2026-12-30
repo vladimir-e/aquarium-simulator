@@ -4,12 +4,12 @@
  * section renders these and wires the actions.
  */
 
-import { grownMass, type Fish, type FishSpecies } from '../../simulation/index.js';
+import { grownMass, livestockMass, type FishSpecies, type SimulationState } from '../../simulation/index.js';
 import type { Status } from '../run';
 import { getVolumeUnit, toInternalVolume, type UnitSystem } from '../utils/units.js';
 
 /**
- * Grams of projected adult fish per litre a well-run planted community tank
+ * Grams of projected adult livestock per litre a well-run planted community tank
  * carries comfortably. This is a husbandry *guideline*, not a physical limit
  * (the tank can hold far more solid fish than water) — the point is to warn at
  * stocking time, before the nitrogen cycle reacts hours later.
@@ -21,12 +21,15 @@ import { getVolumeUnit, toInternalVolume, type UnitSystem } from '../utils/units
  */
 export const GUIDELINE_G_PER_L = 0.6;
 
+type Stocked = Pick<SimulationState, 'fish' | 'colonies'>;
+
 /**
  * Projected adult mass (g): every stocked fish counted at its species' adult
- * mass, fry included — fry grow up, so they count toward the eventual bioload.
+ * mass, fry included — fry grow up, so they count toward the eventual bioload —
+ * and every colony at what it weighs, its animals already at their mean size.
  */
-export function projectedAdultMass(fish: Fish[]): number {
-  return fish.reduce((sum, f) => sum + grownMass(f.species), 0);
+export function projectedAdultMass({ fish, colonies }: Stocked): number {
+  return fish.reduce((sum, f) => sum + grownMass(f.species), 0) + livestockMass({ fish: [], colonies });
 }
 
 export interface Bioload {
@@ -54,9 +57,9 @@ export interface Stocking {
  * water params); at/over 1.0× alerts (past the guideline — expect
  * ammonia/nitrate pressure).
  */
-export function bioload(fish: Fish[], tankLiters: number, stocking?: Stocking): Bioload {
+export function bioload(stocked: Stocked, tankLiters: number, stocking?: Stocking): Bioload {
   const adding = stocking ? stocking.count * grownMass(stocking.species) : 0;
-  const massG = projectedAdultMass(fish) + adding;
+  const massG = projectedAdultMass(stocked) + adding;
   const guidelineG = tankLiters * GUIDELINE_G_PER_L;
   const ratio = guidelineG > 0 ? massG / guidelineG : 0;
   const status: Status = ratio >= 1 ? 'alert' : ratio >= 0.7 ? 'warn' : 'ok';

@@ -34,7 +34,9 @@ import { isStockableSize, unstockableSizeMessage } from './livestock/create-fish
 import { getGhMass, getKhMass } from './resources/helpers.js';
 import type { PlantSpecies } from './plants/species.js';
 import type { FishSpecies, FishSex } from './livestock/species.js';
+import type { ColonySpecies } from './livestock/colonies/species.js';
 import type { DebState } from './systems/deb.js';
+import type { ReserveState } from './systems/reserve.js';
 import type { FloraState } from './systems/flora-budget.js';
 import type { ToxinVector } from './config/livestock.js';
 
@@ -65,6 +67,24 @@ export interface Fish {
   /** 0–1, drawn once at creation: the fish dies of old age when its survival falls below it. */
   survivalDraw: number;
   /** ppm of each toxin it carries, in the water's units: what its health and appetite read for each. */
+  load: ToxinVector;
+}
+
+/**
+ * A species kept by the crowd, snails or shrimp: a population run on the fish's
+ * model, without its individuals. Its budget is the colony's as a whole, and
+ * how many it is — its head count — is its structure over one animal's
+ * (`headCount`).
+ */
+export interface Colony {
+  species: ColonySpecies;
+  /** Structure in cm³, reserve in grams. */
+  budget: ReserveState;
+  /** What it has eaten and not yet digested. */
+  gut: Organics;
+  /** 0–100; it thins under 100 and the colony dies out at 0. */
+  condition: number;
+  /** ppm of each toxin its animals carry. */
   load: ToxinVector;
 }
 
@@ -289,15 +309,15 @@ export interface Equipment {
 export interface AlertState extends Record<AlgaeKind, boolean> {
   /** Water is below `waterLevelAlertLine` % of capacity */
   waterLevelCritical: boolean;
-  /** Free NH₃ is above `FREE_AMMONIA_EDGE` */
+  /** Free NH₃ is above the tank's `alertLines` */
   highAmmonia: boolean;
-  /** Nitrite is above `NITRITE_EDGE` */
+  /** Nitrite is above the tank's `alertLines` */
   highNitrite: boolean;
-  /** Nitrate is above `NITRATE_EDGE` */
+  /** Nitrate is above the tank's `alertLines` */
   highNitrate: boolean;
   /** Oxygen is below `OXYGEN_EDGE` */
   lowOxygen: boolean;
-  /** CO₂ is above `CO2_EDGE` */
+  /** CO₂ is above the tank's `alertLines` */
   highCo2: boolean;
 }
 
@@ -329,6 +349,8 @@ export interface SimulationState {
   plants: Plant[];
   /** Fish in the tank */
   fish: Fish[];
+  /** Colonies in the tank, one a species at most */
+  colonies: Colony[];
   /** Clutches developing: eggs laid in the tank and broods their mothers carry */
   clutches: Clutch[];
   /** The tank's blooms, one of each kind */
@@ -657,6 +679,7 @@ export function createSimulation(
     equipment,
     plants: [],
     fish: [],
+    colonies: [],
     clutches: [],
     algae: emptyBlooms(),
     rng: createRng(rngSeed),

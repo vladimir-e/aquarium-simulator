@@ -6,6 +6,9 @@ import {
   ALGAE,
   ALGAE_KINDS,
   bloomCoverage,
+  COLONY_SPECIES_DATA,
+  colonyMass,
+  headCount,
   getDgh,
   getDkh,
   getPh,
@@ -17,6 +20,7 @@ import {
 } from '../simulation/index.js';
 import { NUTRIENTS, type TunableConfig } from '../simulation/config/index.js';
 import { ammoniaAlertLine } from '../simulation/alerts/index.js';
+import { alertLines } from '../simulation/livestock/tolerance.js';
 import {
   bacteriaReadout,
   classifyAmmonia,
@@ -109,6 +113,7 @@ export function renderObserve(session: Session): string {
   const colony = (of: Colony): string =>
     `${colonyCount(of.count)} (${of.ceiling > 0 ? `${round(of.pct, 1)}% of ceiling` : 'no biofilm'}, ${colonyCount(of.onMedia)} on media)`;
 
+  const alerting = alertLines(state);
   const lines: string[] = [
     `# Session: ${name} · Day ${day} · Tick ${state.tick}`,
     '',
@@ -118,14 +123,14 @@ export function renderObserve(session: Session): string {
     )} · KH ${round(kitDkh(r.kh, r.water), 1)} dKH · GH ${round(getDgh(r.gh, r.water), 1)} dGH · water ${round(r.water, 1)}L (${waterPct}%)`,
     '',
     '**Nitrogen**',
-    `- NH3: ${round(nh3, 3)} ppm${marker(classifyAmmonia(nh3, ammoniaAlertLine(r)))}`,
-    `- NO2: ${round(no2, 3)} ppm${marker(classifyVital('nitrite', no2))}`,
-    `- NO3: ${round(no3, 2)} ppm${marker(classifyVital('nitrate', no3))}`,
+    `- NH3: ${round(nh3, 3)} ppm${marker(classifyAmmonia(nh3, ammoniaAlertLine(state)))}`,
+    `- NO2: ${round(no2, 3)} ppm${marker(classifyVital('nitrite', no2, alerting))}`,
+    `- NO3: ${round(no3, 2)} ppm${marker(classifyVital('nitrate', no3, alerting))}`,
     `- Biofilter: ${cycleWord(bacteria.cycled)} · AOB ${colony(bacteria.aob)} · NOB ${colony(bacteria.nob)}`,
     '',
     `**Gases** O2 ${round(r.oxygen, 2)} · CO2 ${round(r.co2, 2)} mg/L${marker(
-      classifyVital('oxygen', r.oxygen),
-      classifyVital('co2', r.co2)
+      classifyVital('oxygen', r.oxygen, alerting),
+      classifyVital('co2', r.co2, alerting)
     )}`,
     `**Light** ${Math.round(r.light)} PAR · daily ${daily.text} ${DAILY_LIGHT_UNIT}${
       daily.need ? ` (${daily.need})` : ''
@@ -142,6 +147,10 @@ export function renderObserve(session: Session): string {
     `**Fish (${state.fish.length})** ${
       state.fish.length ? `avg health ${avgFishHealth}%` : '—'
     }${sick(readFish(state, session.config, ahead))}`,
+    ...state.colonies.map(
+      (colony) =>
+        `**${COLONY_SPECIES_DATA[colony.species].name} (~${Math.round(headCount(colony))})** ${round(colonyMass(colony), 2)}g · condition ${round(colony.condition, 0)}%`
+    ),
     `**Plants (${state.plants.length})** ${
       state.plants.length
         ? `avg condition ${avgPlantCondition}% · reserve ${sharePercent(meanReserve(state, session.config))}%`

@@ -10,8 +10,8 @@ import { produce } from 'immer';
 import type { Effect } from '../core/effects.js';
 import type { Resources, SimulationState } from '../state.js';
 import { type WaterChemistryConfig, waterChemistryDefaults } from '../config/water-chemistry.js';
-import { getPh } from '../core/carbonate.js';
-import { CACO3_PER_EQUIVALENT, MG_PER_G, MW_CACO3, MW_CO2 } from '../core/chemistry.js';
+import { acidity, calciteBackPressure, getPh } from '../core/carbonate.js';
+import { MW_CACO3, MW_CO2 } from '../core/chemistry.js';
 import { risingRoot } from '../core/kinetics.js';
 import { getPpm } from '../resources/helpers.js';
 
@@ -122,30 +122,6 @@ export function getHardscapeHardnessEffect(type: HardscapeType): string | null {
 }
 
 type ScapeWater = Pick<Resources, 'co2' | 'kh' | 'gh' | 'water'>;
-
-/** HCO₃⁻ ⇌ CO₃²⁻ + H⁺ and CaCO₃ ⇌ Ca²⁺ + CO₃²⁻ at 25 °C. */
-const PK_BICARBONATE = 10.33;
-const PK_CALCITE = 8.48;
-
-/** [H⁺] in units of pH 7's. */
-const acidity = (ph: number): number => Math.pow(10, 7 - ph);
-
-/**
- * How far the water's bicarbonate holds calcite back: the acidity, in units of
- * pH 7's, that a mg of its calcium cancels. All GH is read as calcium.
- */
-function calciteBackPressure(kh: number, ph: number, water: number): number {
-  const protons = Math.pow(10, -ph);
-  const bicarbonate = kh / (water * CACO3_PER_EQUIVALENT * MG_PER_G) + protons;
-  const perCalcium = (Math.pow(10, PK_CALCITE - PK_BICARBONATE) * bicarbonate) / 1e-7;
-  return perCalcium / (water * MW_CACO3 * MG_PER_G);
-}
-
-/** The water's calcite saturation Ω, [Ca²⁺][CO₃²⁻] over the solubility product: a rock dissolves below 1. */
-export function calciteSaturation({ co2, kh, gh, water }: ScapeWater): number {
-  const ph = getPh({ co2, kh, water });
-  return (calciteBackPressure(kh, ph, water) * gh) / acidity(ph);
-}
 
 /** Share of the tannic acid that gives up its proton at this pH. */
 export function tanninDissociation(ph: number, config: WaterChemistryConfig = waterChemistryDefaults): number {

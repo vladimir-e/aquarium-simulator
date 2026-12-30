@@ -20,7 +20,7 @@ afterwards.
 |---|---|---|
 | The latch | <Badge text="settled" variant="success" /> | One line per crossing, a flag that lives in state, and no repetition while the condition holds. It does exactly what it says. |
 | Log entry shape | <Badge text="settled" variant="success" /> | Free text for humans with its volumes, temperatures and coverages kept as quantities, a typed `event` discriminator for code, and a `count` wherever an entry accounts for more than one organism. |
-| Water-quality thresholds | <Badge text="settled" variant="success" /> | Free NH₃, nitrite, nitrate, CO₂ and oxygen alert at their tolerance edge, and hardiness moves each fish's own harm edge out from it. Ammonia reads the free fraction, so the total it takes moves with pH and temperature. |
+| Water-quality thresholds | <Badge text="settled" variant="success" /> | Free NH₃, nitrite, nitrate, CO₂ and oxygen alert at their tolerance edge, or at the first toxin edge of an animal in the tank that stands less; hardiness moves each fish's own harm edge out from it. Ammonia reads the free fraction, so the total it takes moves with pH and temperature. |
 | Water-level threshold | <Badge text="settled" variant="success" /> | Alerts where its harm starts, read off the tunable that starts it, so retuning the harm moves the alert with it. |
 | Bloom thresholds | <Badge text="settled" variant="success" /> | A bloom harms nothing; it takes light. Each kind alerts on its level ([The alerts](#the-alerts)), so the keeper is told which kind to answer and with which verb, and a bare tank alerts on coverage by the same rule. |
 | Behaviour on a drained tank | <Badge text="scaffolding" variant="caution" /> | Concentrations read 0 when there is no water and the water-level check requires `water > 0`, so the alert layer goes silent exactly when the tank is empty. Fish loads follow the same zeroes, so a drained tank clears them as clean water would and charges no flow — its water-level stressor carries it. |
@@ -46,14 +46,14 @@ the transition into trouble.
 | Alert | Fires when | Where damage actually starts |
 |---|---|---|
 | Water level low | below `waterLevelStressThreshold` of capacity, and only while some water remains | at the line: fish take water-level damage below it |
-| High ammonia | free NH₃ above 0.02 ppm | past the line for every fish, further out the hardier it is |
-| High nitrite | above 0.5 ppm | the same |
-| High nitrate | above 80 ppm | the same |
-| Low oxygen | below 4 mg/L | the same, below the line |
-| High CO₂ | above 30 mg/L | past the line for every fish, further out the hardier it is |
+| High ammonia | free NH₃ above 0.02 ppm, or the most sensitive animal's edge where lower: 0.011 over cherry shrimp | at the line for that animal, past it for every other, further out the hardier it is |
+| High nitrite | above 0.5 ppm, or the same: 0.21 over cherry shrimp | the same |
+| High nitrate | above 80 ppm, or the same: 42 over cherry shrimp | the same |
+| Low oxygen | below 4 mg/L | below the line for every animal, further the hardier it is |
+| High CO₂ | above 30 mg/L | past the line for every animal, further out the hardier it is |
 | Green water · Film | the kind's level passes 1: it covers more than 30 of its habitat, or takes more than 25 % of the plants' light — its share at each plant's mean leaf, weighted by leaf area | nowhere — a bloom takes light, and a plant starves only past its own edge |
 
-The five water-quality alerts fire before any fish takes damage; water level
+The five water-quality alerts fire before anything in the tank takes damage; water level
 fires exactly where its damage starts; the blooms have no harm of their
 own behind them. Each bloom alert states the figure further past its line and
 names the action its habitat is taken out by: a water change for green water, a
@@ -61,7 +61,7 @@ scrub for film.
 Ammonia reads the unionized fraction of the total, so the same test-kit reading
 crosses it sooner the higher the pH and the warmer the water:
 
-| pH at 25 °C | Total ammonia at the line |
+| pH at 25 °C | Total ammonia at 0.02 ppm free |
 |---|---|
 | 6.5 | ≈ 11 ppm |
 | 7.0 | ≈ 3.6 ppm |
@@ -103,11 +103,12 @@ a run was created with, a heater's target — stays a quantity rather than text,
 each reader renders the line in its own units: `logText(entry, format)`, metric
 unless handed a format.
 
-Eight typed events exist: `eggs-laid`, `eggs-hatched`, `fry-born`,
-`fish-died`, `plant-died`, `plant-propagated`, `algae-died` and `fry-sold`.
+Nine typed events exist: `eggs-laid`, `eggs-hatched`, `fry-born`,
+`fish-died`, `colony-died`, `plant-died`, `plant-propagated`, `algae-died` and
+`fry-sold`.
 Four of them carry a count — a laying, a hatch, a live birth and a fry sale —
-because the number is the point. Deaths, offshoots and a bloom's die-back are one entry per
-organism, so they need none; a die-back states the coverage it took instead, so
+because the number is the point. Deaths, offshoots and a bloom's or a colony's dying out are one entry per
+organism, so they need none; a bloom's states the coverage it took instead, so
 a reader can weigh a crash against a thin bloom fading. Only a bloom there was
 any of to see logs one: spores starving in a dark tank die back as dust,
 unlogged.

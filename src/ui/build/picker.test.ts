@@ -93,7 +93,7 @@ describe('fish options', () => {
     const neon = option(fish(state), 'neon_tetra');
 
     expect(neon.headroom).toBe(0);
-    expect(neon.refusal).toBe('Tank at fish capacity (~500g of fish max)');
+    expect(neon.refusal).toBe('Tank at livestock capacity (~500g max)');
   });
 
   it('says nothing while one more fits, and leaves the shortfall to the count', () => {
@@ -138,7 +138,7 @@ describe('fish options', () => {
       fish: Array.from({ length: 30 }, (_, i) => fishRecord({ id: `c${i}`, species: 'corydoras' })),
     };
     const cory = option(fish(state, 3), 'corydoras');
-    const after = bioload(state.fish, 150, { species: 'corydoras', count: 3 });
+    const after = bioload(state, 150, { species: 'corydoras', count: 3 });
 
     expect(cory.fit).toContain(`bioload ${after.ratio.toFixed(1)}× after`);
     expect(after.status).toBe('alert');

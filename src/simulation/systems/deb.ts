@@ -59,6 +59,12 @@ export const structuralLength = (state: DebState): number => Math.cbrt(state.str
 
 export const maxStructuralLength = (p: DebParams): number => (p.kappa * p.pAm) / p.pM;
 
+/** von Bertalanffy's ṙ_B, 1/h at τ 1: the share of what is left to its full length that an animal fed without limit grows an hour. */
+export function growthRate(p: DebParams): number {
+  const investmentRatio = (p.EG * p.v) / (p.kappa * p.pAm);
+  return p.pM / (3 * p.EG * (1 + 1 / investmentRatio));
+}
+
 export const size = (state: DebState, p: DebParams): number =>
   (100 * structuralLength(state)) / maxStructuralLength(p);
 

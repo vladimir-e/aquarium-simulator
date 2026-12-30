@@ -36,6 +36,7 @@ import {
   PROTONS_PER_N,
 } from '../core/chemistry.js';
 import { monodFactor, monodUptake } from '../core/kinetics.js';
+import { sum } from '../core/sum.js';
 import { getMassFromPpm, getPpm } from '../resources/index.js';
 
 /**
@@ -137,7 +138,7 @@ export function poolDraws([water, bed]: TankPools, feeder: Feeder): PerPool<Tank
 
 /** mg of each nutrient, as the recipe counts it, that these masses of its forms carry. */
 export function nutrientsIn(forms: FormVector): NutrientVector {
-  return mapNutrients((n) => FORMS_OF[n].reduce((sum, f) => sum + forms[f] / FORM_MASS[f], 0));
+  return mapNutrients((n) => FORMS_OF[n].reduce((total, f) => total + forms[f] / FORM_MASS[f], 0));
 }
 
 /** mg of each nutrient a feeder asks of saturating water, and where it feeds. */
@@ -171,7 +172,7 @@ export function drawNutrients<P extends readonly NutrientPool[]>(
     )
   );
   const delivered = requests.map(({ asked }, i) =>
-    mapNutrients((n) => asked[n] * reach.reduce((sum, pool) => sum + FORMS_OF[n].reduce((met, f) => met + pool[i][f], 0), 0))
+    mapNutrients((n) => asked[n] * reach.reduce((total, pool) => total + FORMS_OF[n].reduce((met, f) => met + pool[i][f], 0), 0))
   );
   const uptake = requests.map(({ asked }, i) =>
     pools.map((_, p) => mapForms((f) => asked[NUTRIENT_OF[f]] * reach[p][i][f] * FORM_MASS[f]))
@@ -200,6 +201,20 @@ export function uptakeAlkalinity(uptake: FormVector): number {
 }
 
 /**
+ * Fraction of what its consumers ask of one stock that it delivers, `asked`
+ * each one's draw at saturation and `shares` the share of it its curve meets
+ * as the tick starts: one consumer at the half-saturation that would ask, at
+ * the tick's start, what they ask together, drawn through `monodUptake`. None
+ * is served before another, and the stock is never overdrawn.
+ */
+function metFraction(asked: readonly number[], shares: readonly number[], stock: number): number {
+  const capacity = sum(asked);
+  const requested = sum(asked.map((a, i) => a * shares[i]));
+  if (requested <= 0) return 0;
+  return monodUptake(stock, capacity, stock * (capacity / requested - 1)) / requested;
+}
+
+/**
  * Share of each request's ask, per form, that one pool delivers this tick:
  * its weight there, times the share the form meets, times the fraction the
  * pool can deliver. A nutrient's forms are asked in turn, each for what those
@@ -220,16 +235,4 @@ function poolReach(requests: readonly (PoolDraw & { asked: NutrientVector })[], 
     }
   }
   return reach;
-}
-
-/**
- * Fraction of what its requests ask of one form, mg each, that the stock
- * delivers: one consumer at the half-saturation that would ask, at the tick's
- * start, what they ask together, drawn through `monodUptake`.
- */
-function metFraction(asked: readonly number[], shares: readonly number[], stock: number): number {
-  const capacity = asked.reduce((sum, a) => sum + a, 0);
-  const requested = asked.reduce((sum, a, i) => sum + a * shares[i], 0);
-  if (requested <= 0) return 0;
-  return monodUptake(stock, capacity, stock * (capacity / requested - 1)) / requested;
 }

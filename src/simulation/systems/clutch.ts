@@ -8,9 +8,9 @@ import type { FishSpecies } from '../livestock/species.js';
 import { FISH_SPECIES_DATA, incubation, speciesPace } from '../livestock/species.js';
 import type { LivestockConfig, ToxinVector } from '../config/livestock.js';
 import { hourlyDraw } from '../core/kinetics.js';
-import { draw, type RngState } from '../core/rng.js';
+import { drawWhole, type RngState } from '../core/rng.js';
 import { sum } from '../core/sum.js';
-import { waterStressors } from './fish-health.js';
+import { waterStressors } from './animal-health.js';
 import { eggMass, eggOrganics } from './fish-body.js';
 
 /** Every laid clutch, and each brood whose mother is among `fish`. */
@@ -46,7 +46,7 @@ export function eggHarmRate(
   waterVolume: number,
   config: LivestockConfig
 ): number {
-  const stressors = waterStressors(clutch.species, hardiness, toxins, resources, waterVolume, config);
+  const stressors = waterStressors(FISH_SPECIES_DATA[clutch.species], hardiness, toxins, resources, waterVolume, config);
   const damage = sum(stressors.map((f) => f.amount));
   const sensitivity = clutch.motherId === undefined ? config.eggSensitivity : 1;
   return (sensitivity * damage) / 100;
@@ -103,12 +103,11 @@ export interface ClutchLosses {
 /**
  * What an hour takes of a clutch's eggs: `spoilage`, the rate of water harm
  * and unmet upkeep together, competes with predation for them. The eggs lost
- * are the rates' expected loss rounded to a whole count by one draw, up as
- * often as its fraction, so the mean loss is the expected one.
+ * are the rates' expected loss, drawn whole.
  */
 export function thinClutch(eggs: number, spoilage: number, predation: number, rng: RngState): ClutchLosses {
   const rate = spoilage + predation;
-  const lost = Math.floor(eggs * hourlyDraw(rate) + draw(rng));
+  const lost = drawWhole(eggs * hourlyDraw(rate), rng);
   const eaten = rate > 0 ? (lost * predation) / rate : 0;
   return { eggs: eggs - lost, eaten, spoiled: lost - eaten };
 }

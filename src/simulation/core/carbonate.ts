@@ -13,7 +13,7 @@
  */
 
 import type { Resources } from '../state.js';
-import { CACO3_PER_DEGREE, CACO3_PER_EQUIVALENT, MW_CO2 } from './chemistry.js';
+import { CACO3_PER_DEGREE, CACO3_PER_EQUIVALENT, MG_PER_G, MW_CACO3, MW_CO2 } from './chemistry.js';
 import { risingRoot } from './kinetics.js';
 import { getDkh } from '../resources/helpers.js';
 
@@ -95,3 +95,27 @@ export const freeCo2 = (carbon: number, dkh: number): number =>
 /** The free CO₂ water is worth to a leaf: what it holds, and its bicarbonate at the leaf's affinity for it. */
 export const usableCarbon = ({ co2, bicarbonate }: InorganicCarbon, bicarbonateAffinity: number): number =>
   co2 + bicarbonateAffinity * bicarbonate;
+
+/** HCO₃⁻ ⇌ CO₃²⁻ + H⁺ and CaCO₃ ⇌ Ca²⁺ + CO₃²⁻ at 25 °C. */
+const PK_BICARBONATE = 10.33;
+const PK_CALCITE = 8.48;
+
+/** [H⁺] in units of pH 7's. */
+export const acidity = (ph: number): number => Math.pow(10, 7 - ph);
+
+/**
+ * How far the water's bicarbonate holds calcite back: the acidity, in units of
+ * pH 7's, that a mg of its calcium cancels. All GH is read as calcium.
+ */
+export function calciteBackPressure(kh: number, ph: number, water: number): number {
+  const protons = Math.pow(10, -ph);
+  const bicarbonate = kh / (water * CACO3_PER_EQUIVALENT * MG_PER_G) + protons;
+  const perCalcium = (Math.pow(10, PK_CALCITE - PK_BICARBONATE) * bicarbonate) / 1e-7;
+  return perCalcium / (water * MW_CACO3 * MG_PER_G);
+}
+
+/** The water's calcite saturation Ω, [Ca²⁺][CO₃²⁻] over the solubility product: calcite, a rock's or a shell's, dissolves below 1. */
+export function calciteSaturation({ co2, kh, gh, water }: Pick<Resources, 'co2' | 'kh' | 'gh' | 'water'>): number {
+  const ph = getPh({ co2, kh, water });
+  return (calciteBackPressure(kh, ph, water) * gh) / acidity(ph);
+}

@@ -2,10 +2,11 @@
  * Water-reading classification. Each reading maps its live value
  * to a status — which drives its marker, number and trend colour — using the
  * engine's own alert thresholds, so no surface invents a band. Past a line the
- * engine alerts on for the fish's sake, a reading is an alert.
+ * engine alerts on for the livestock's sake, a reading is an alert.
  */
 
-import { CO2_EDGE, NITRATE_EDGE, NITRITE_EDGE, OXYGEN_COMFORT, OXYGEN_EDGE } from '../../simulation/livestock/tolerance.js';
+import type { ToxinVector } from '../../simulation/config/livestock.js';
+import { OXYGEN_COMFORT, OXYGEN_EDGE } from '../../simulation/livestock/tolerance.js';
 import type { Status } from './status.js';
 
 export type VitalKey =
@@ -34,22 +35,22 @@ export function classifyLevel(percent: number, line: number): Status {
 }
 
 /**
- * Classify a vital by its canonical value: nitrite and nitrate alert over their
- * lines and read ok otherwise — what the plants make of nitrate is the nutrient
+ * Classify a vital by its canonical value: nitrite and nitrate alert over the
+ * tank's `alertLines` and read ok otherwise — what the plants make of nitrate is the nutrient
  * reading's to say; the physical readouts (pH, KH, GH, temp) stay quiet, and
  * oxygen and CO₂ colour only at their extremes.
  */
-export function classifyVital(key: Exclude<VitalKey, 'ammonia' | 'water'>, value: number): Status {
+export function classifyVital(key: Exclude<VitalKey, 'ammonia' | 'water'>, value: number, lines: Readonly<ToxinVector>): Status {
   switch (key) {
     case 'nitrite':
-      return value > NITRITE_EDGE ? 'alert' : 'ok';
+      return value > lines.nitrite ? 'alert' : 'ok';
     case 'nitrate':
-      return value > NITRATE_EDGE ? 'alert' : 'ok';
+      return value > lines.nitrate ? 'alert' : 'ok';
     case 'oxygen':
       if (value < OXYGEN_EDGE) return 'alert';
       return value >= OXYGEN_COMFORT ? 'ok' : 'neutral';
     case 'co2':
-      return value > CO2_EDGE ? 'alert' : 'neutral';
+      return value > lines.co2 ? 'alert' : 'neutral';
     case 'ph':
     case 'kh':
     case 'gh':

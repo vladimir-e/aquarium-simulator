@@ -11,6 +11,7 @@ import type {
   Plant,
   Fish,
   Clutch,
+  Colony,
   Blooms,
   AlertState,
 } from '../../simulation/state.js';
@@ -25,6 +26,10 @@ import type { TunableConfig } from '../../simulation/config/index.js';
  * Increment this when the structure changes in a breaking way.
  * On version mismatch, stored data is discarded.
  *
+ * v43: Snails and shrimp are colonies. State gains `colonies`, each a species'
+ *      pooled budget, gut, condition and toxin loads, and `LivestockConfig`
+ *      gains `shellStressSeverity`, `maxSheddingRate`, `fryHiding` and
+ *      `colonyHiding`.
  * v42: Gas exchange is one rate. `Resources` trades the `aeration` flag for
  *      `airFlow`, L/h, `Environment` gains `roomCo2`, and `GasExchangeConfig`
  *      trades its saturation line, flow clamps and aeration multipliers for
@@ -331,7 +336,7 @@ import type { TunableConfig } from '../../simulation/config/index.js';
  *     nutrient sufficiency) but its persisted shape is identical, so
  *     the bump is purely the new Fish field.
  */
-export const PERSISTENCE_VERSION = 42;
+export const PERSISTENCE_VERSION = 43;
 
 /**
  * Storage key for the unified persisted state.
@@ -350,6 +355,7 @@ export interface PersistedSimulation {
   equipment: Equipment;
   plants: Plant[];
   fish: Fish[];
+  colonies: Colony[];
   clutches: Clutch[];
   algae: Blooms;
   rng: RngState;

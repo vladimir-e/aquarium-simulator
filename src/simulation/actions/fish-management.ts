@@ -14,6 +14,7 @@ import {
   stockFish,
   unstockableSizeMessage,
 } from '../livestock/create-fish.js';
+import { colonyMass } from '../livestock/colonies/body.js';
 import { countFry, fishLifeStage, fishMass } from '../systems/fish-body.js';
 import { sum } from '../core/sum.js';
 import { clutchesWithMothers } from '../systems/clutch.js';
@@ -26,7 +27,7 @@ import type { ActionResult, AddFishAction, RemoveFishAction } from './types.js';
 const FISH_GRAMS_PER_ML = 1.0;
 
 /**
- * Physical plausibility ceiling for {@link addFish}: stocked fish may
+ * Physical plausibility ceiling for stocking: fish and colonies together may
  * occupy at most this fraction of the tank's water volume.
  *
  * This is deliberately *not* a husbandry cap. Overstocking is a valid
@@ -45,7 +46,7 @@ const MAX_FISH_VOLUME_FRACTION = 0.5;
 const ML_PER_LITER = 1000;
 
 /**
- * Maximum total fish body mass (grams) a tank of the given capacity can
+ * Maximum total livestock body mass (grams) a tank of the given capacity can
  * physically hold, derived from {@link MAX_FISH_VOLUME_FRACTION} and
  * fish-vs-water density.
  */
@@ -57,6 +58,11 @@ export function getMaxFishMass(tankCapacity: number): number {
 /** Current total body mass (grams) of a set of fish, fry included. */
 export function totalFishMass(fish: readonly Pick<Fish, 'species' | 'budget'>[]): number {
   return sum(fish.map(fishMass));
+}
+
+/** Grams every fish and colony in the tank weighs. */
+export function livestockMass({ fish, colonies }: Pick<SimulationState, 'fish' | 'colonies'>): number {
+  return totalFishMass(fish) + sum(colonies.map(colonyMass));
 }
 
 /** Grams a fish of this species weighs bought at this size; a size it is never stocked at throws a `RangeError`. */
@@ -78,8 +84,7 @@ export interface FishCapacityResult {
  * this, so the math and the message can't drift apart. Mirrors {@link checkPlantFootprint}'s floor budget.
  */
 export function checkFishCapacity(
-  fish: Fish[],
-  tankCapacity: number,
+  state: Pick<SimulationState, 'fish' | 'colonies' | 'tank'>,
   species: FishSpecies,
   size: number = STOCKED_FISH_SIZE
 ): FishCapacityResult {
@@ -89,11 +94,11 @@ export function checkFishCapacity(
   if (!isStockableSize(species, size)) {
     return { ok: false, message: unstockableSizeMessage(species) };
   }
-  const maxMass = getMaxFishMass(tankCapacity);
-  const ok = totalFishMass(fish) + stockedMass(species, size) <= maxMass;
+  const maxMass = getMaxFishMass(state.tank.capacity);
+  const ok = livestockMass(state) + stockedMass(species, size) <= maxMass;
   return {
     ok,
-    message: ok ? '' : `Tank at fish capacity (~${Math.floor(maxMass)}g of fish max)`,
+    message: ok ? '' : `Tank at livestock capacity (~${Math.floor(maxMass)}g max)`,
   };
 }
 
@@ -102,7 +107,7 @@ export function checkFishCapacity(
  * ceiling. Thin state-based wrapper over {@link checkFishCapacity}.
  */
 export function canAddFish(state: SimulationState, species: FishSpecies, size?: number): boolean {
-  return checkFishCapacity(state.fish, state.tank.capacity, species, size).ok;
+  return checkFishCapacity(state, species, size).ok;
 }
 
 /**
@@ -113,7 +118,7 @@ export function canAddFish(state: SimulationState, species: FishSpecies, size?: 
 export function addFish(state: SimulationState, action: AddFishAction): ActionResult {
   const { species, size = STOCKED_FISH_SIZE } = action;
 
-  const capacity = checkFishCapacity(state.fish, state.tank.capacity, species, size);
+  const capacity = checkFishCapacity(state, species, size);
   if (!capacity.ok) {
     return { state, message: capacity.message };
   }

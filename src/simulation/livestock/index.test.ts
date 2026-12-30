@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { deltaOf } from '../tests/effects.js';
-import { burnEffects, excretionEffects, processLivestock, tankPaces } from './index.js';
+import { processLivestock, tankPaces } from './index.js';
+import { burnEffects, excretionEffects } from './release.js';
 import { createSimulation, type SimulationState } from '../state.js';
 import { DEFAULT_CONFIG } from '../config/index.js';
 import { produce } from 'immer';
@@ -12,9 +13,9 @@ import { getPpm } from '../resources/index.js';
 import { FISH_COMPOSITION } from '../systems/fish-body.js';
 import { ofFood } from '../tests/organics.js';
 import { carrying, fishRecord, saturated } from '../tests/fish.js';
-import { waterStressors } from '../systems/fish-health.js';
+import { waterStressors } from '../systems/animal-health.js';
 import { fishHardiness } from './tolerance.js';
-import { speciesPace } from './species.js';
+import { FISH_SPECIES_DATA, speciesPace } from './species.js';
 import { loadFish, waterToxins } from '../systems/toxicokinetics.js';
 import { TOXINS, type Toxin } from '../config/livestock.js';
 import type { VitalityResult } from '../systems/vitality.js';
@@ -67,7 +68,7 @@ describe('processLivestock', () => {
     expect(effectOf(result, 'oxygen')).toBeCloseTo(-getPpm(burnt.oxygen + excreted.oxygen, water), 15);
     expect(effectOf(result, 'co2')).toBeCloseTo(getPpm(burnt.co2 + excreted.co2, water), 15);
     expect(effectOf(result, 'ammonia')).toBeCloseTo(burnt.ammonia + excreted.ammonia, 15);
-    expect(effectOf(result, 'ammonia', 'fish-gill-excretion')).toBeCloseTo(burnt.ammonia + excreted.ammonia, 15);
+    expect(effectOf(result, 'ammonia', 'gill-excretion')).toBeCloseTo(burnt.ammonia + excreted.ammonia, 15);
   });
 
   it('turns a burn or a meal’s excess into gill ammonia, minerals, an oxygen draw and CO2', () => {
@@ -141,7 +142,7 @@ describe('toxin loads', () => {
     expect(result.state.fish.map((fish) => fish.load)).toEqual(loaded.map((fish) => fish.load));
     const { resources } = state;
     loaded.forEach((fish, i) => {
-      const read = waterStressors(fish.species, fishHardiness(fish), fish.load, resources, resources.water, livestock);
+      const read = waterStressors(FISH_SPECIES_DATA[fish.species], fishHardiness(fish), fish.load, resources, resources.water, livestock);
       for (const toxin of TOXINS) {
         expect(charge(result.vitalities[i], toxin)).toBe(read.find((factor) => factor.key === toxin)!.amount);
       }

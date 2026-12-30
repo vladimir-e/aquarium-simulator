@@ -10,8 +10,11 @@ import {
   tick,
   applyAction,
   isRinseWater,
+  COLONY_SPECIES,
+  isColonySpecies,
   settlePassiveResources,
   type Action,
+  type ColonySpecies,
   type SimulationState,
 } from '../simulation/index.js';
 import { DEFAULT_CONFIG } from '../simulation/config/index.js';
@@ -195,6 +198,7 @@ const COMMAND_FLAGS: Record<string, readonly string[]> = {
   new: ['preset', 'tank-gal', 'tank-liters', 'name', 'no-seed'],
   'add fish': ['species', 'count', 'size'],
   'add plant': ['species', 'size'],
+  'add colony': ['species', 'count'],
   remove: [],
   tick: [],
   observe: [],
@@ -240,7 +244,9 @@ function printHelp(): void {
       '                             its life; --no-seed starts it brand new)',
       '  add fish --species=<id> --count=<n> [--size=<%>]',
       '  add plant --species=<id> [--size=<%>]',
+      '  add colony --species=<id> --count=<n>',
       '  remove fish <id>',
+      '  remove colony <species> [<share>]  (all of it by default)',
       '  tick <duration>           (e.g. 5d, 48h, 1)',
       '  observe',
       '  trace --fields=<csv> [--last=<duration>] [--every=<duration>]',
@@ -251,7 +257,7 @@ function printHelp(): void {
       '                             topOff, scrubAlgae, trimPlants 85, sellFry)',
       '  smoke',
       '  scenarios [<setup>...] [--days=<n>] [--json[=<file>]] [--diff=<file>] [--trace=<day>] [--bands]',
-      '      [--plant=<species>:<n>[:<size>]] [--fish=<species>:<n>|off] [--light=<factor>]',
+      '      [--plant=<species>:<n>[:<size>]] [--fish=<species>:<n>|off] [--colony=<species>:<n>] [--light=<factor>]',
       '      [--gal=<n>] [--set=<dotted.path>=<value>] [--uncycled]',
       '      [--feed=<n>g|<n>%[/<period>]] [--water-change=<n>%[/<period>]] [--dose=<n>ml[/<period>]]',
       '      [--root-tab=<n>tab[/<period>]]',
@@ -340,10 +346,18 @@ function cmdAdd(sub: string, flags: Record<string, string>): void {
     process.stdout.write(`${res.message}\n`);
     return;
   }
-  throw new Error(`Unknown add target "${sub}". Expected "fish" or "plant".`);
+  if (sub === 'colony') {
+    const { species, count } = flags;
+    if (!isColonySpecies(species ?? '')) throw new Error(`add colony requires --species=<${COLONY_SPECIES.join('|')}>.`);
+    const res = applyAndRecord(session, { type: 'addColony', species: species as ColonySpecies, count: Number(count ?? '1') });
+    saveSession(res.session);
+    process.stdout.write(`${res.message}\n`);
+    return;
+  }
+  throw new Error(`Unknown add target "${sub}". Expected "fish", "plant" or "colony".`);
 }
 
-function cmdRemove(sub: string, id: string | undefined): void {
+function cmdRemove(sub: string, id: string | undefined, share?: string): void {
   if (!id) throw new Error(`remove ${sub} requires an id.`);
   const session = loadSession();
   if (sub === 'fish') {
@@ -358,7 +372,14 @@ function cmdRemove(sub: string, id: string | undefined): void {
     process.stdout.write(`${res.message}\n`);
     return;
   }
-  throw new Error(`Unknown remove target "${sub}". Expected "fish" or "plant".`);
+  if (sub === 'colony') {
+    if (!isColonySpecies(id)) throw new Error(`remove colony requires a species: ${COLONY_SPECIES.join(', ')}.`);
+    const res = applyAndRecord(session, { type: 'removeColony', species: id, share: Number(share ?? '1') });
+    saveSession(res.session);
+    process.stdout.write(`${res.message}\n`);
+    return;
+  }
+  throw new Error(`Unknown remove target "${sub}". Expected "fish", "plant" or "colony".`);
 }
 
 function cmdTick(duration: string | undefined): void {
@@ -438,7 +459,7 @@ export function main(argv: string[]): void {
       cmdAdd(positional[0] ?? '', flags);
       return;
     case 'remove':
-      cmdRemove(positional[0] ?? '', positional[1]);
+      cmdRemove(positional[0] ?? '', positional[1], positional[2]);
       return;
     case 'tick':
       cmdTick(positional[0]);

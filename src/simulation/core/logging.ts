@@ -16,6 +16,7 @@ export type LogEvent =
   | 'eggs-laid' // a brood — a clutch was laid or conceived
   | 'eggs-hatched' // a laid clutch finished developing — fry added
   | 'fish-died' // a fish died (any cause)
+  | 'colony-died' // a colony's condition reached 0 — every animal in it dead
   | 'plant-died' // a plant died from poor conditions
   | 'plant-propagated' // its offshoot buffer bought a new unit — a runner, plantlet or rhizome branch
   | 'algae-died' // a bloom there was any of to see died back at condition 0, stating the coverage it took

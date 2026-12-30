@@ -1,3 +1,4 @@
+import { alertLines } from '../../simulation/livestock/tolerance.js';
 import { describe, it, expect } from 'vitest';
 import { produce } from 'immer';
 import { applyAction, createSimulation, type Action, type SimulationState } from '../../simulation/index.js';
@@ -34,7 +35,7 @@ describe('renderObserve', () => {
 
     for (const nitrate of [0, 20, 200]) {
       const text = observe(produce(tank, (draft) => void (draft.resources.nitrate = ppm(nitrate))));
-      const tinted = classifyVital('nitrate', nitrate) !== 'ok';
+      const tinted = classifyVital('nitrate', nitrate, alertLines(tank)) !== 'ok';
       expect(line(text, '- NO3:').endsWith(' !')).toBe(tinted);
     }
   });

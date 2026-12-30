@@ -13,7 +13,7 @@ import { HOURS_PER_DAY } from '../core/clock.js';
 import { hourlyDraw } from '../core/kinetics.js';
 import { buildable, portion, scaleOrganics, type Organics } from '../core/organics.js';
 import { sum } from '../core/sum.js';
-import { assimilationCeiling, type DebHour, type DebParams } from './deb.js';
+import { assimilationCeiling, type DebHour, type DebParams, type DebState } from './deb.js';
 import { FISH_COMPOSITION, fishParams } from './fish-body.js';
 
 /** The pace a fish's budget runs at this hour: τ, its supply's, ω and its load's stress on it. */
@@ -21,20 +21,20 @@ export type Pace = Required<Pick<DebHour, 'tau' | 'supply' | 'omega' | 'stress'>
 
 type Body = Pick<Fish, 'species' | 'budget'>;
 
+/** Grams of food an hour a budget can take up. */
+const intakeCeiling = (budget: DebState, p: DebParams, pace: Pace): number => assimilationCeiling(budget, p, pace) / p.kappaX;
+
 /** Grams of food an hour its budget can take up. */
-export function appetite(fish: Body, pace: Pace): number {
-  const p = fishParams(fish);
-  return assimilationCeiling(fish.budget, p, pace) / p.kappaX;
-}
+export const appetite = (fish: Body, pace: Pace): number => intakeCeiling(fish.budget, fishParams(fish), pace);
 
 /** Grams of reserve at `body`'s composition a gram of `food` builds. */
 export function reserveYield(food: Organics, body: Organics, p: Pick<DebParams, 'kappaX' | 'kappaP'>): number {
   return Math.min(p.kappaX, (1 - p.kappaP) * buildable(portion(food, 1), body));
 }
 
-/** Grams of `food` an hour whose assimilation pays `owed` grams of its upkeep. */
-export function ration(fish: Pick<Fish, 'species'>, owed: number, food: Organics): number {
-  return owed / reserveYield(food, FISH_COMPOSITION, fishParams(fish));
+/** Grams of `food` an hour whose assimilation pays `owed` grams of an animal's upkeep. */
+export function ration(p: Pick<DebParams, 'kappaX' | 'kappaP'>, owed: number, food: Organics): number {
+  return owed / reserveYield(food, FISH_COMPOSITION, p);
 }
 
 /** Grams of food a full gut holds: a day of its appetite. */
@@ -42,10 +42,13 @@ export function gutCapacity(fish: Body, pace: Pace): number {
   return HOURS_PER_DAY * appetite(fish, pace);
 }
 
+/** Grams the gut of an animal on this budget has room for, holding `grams`. */
+export const roomPast = (grams: number, budget: DebState, p: DebParams, pace: Pace): number =>
+  Math.max(0, HOURS_PER_DAY * intakeCeiling(budget, p, pace) - grams);
+
 /** Grams it would eat this hour: the room left in its gut. */
-export function gutRoom(fish: Body & Pick<Fish, 'gut'>, pace: Pace): number {
-  return Math.max(0, gutCapacity(fish, pace) - fish.gut.grams);
-}
+export const gutRoom = (fish: Body & Pick<Fish, 'gut'>, pace: Pace): number =>
+  roomPast(fish.gut.grams, fish.budget, fishParams(fish), pace);
 
 export interface Shared {
   /** Grams each takes. */
@@ -61,28 +64,14 @@ export function shareOut(weights: readonly number[], amount: number): Shared {
   return { taken: weights.map((w) => (w > 0 ? (amount * w) / total : 0)), overflow: 0 };
 }
 
-function capped(shares: readonly number[], caps: readonly number[]): Shared {
-  const taken = shares.map((share, i) => Math.min(caps[i], share));
-  return { taken, overflow: sum(shares.map((share, i) => share - taken[i])) };
-}
-
-/** `amount` shared by weight, each share capped by its pair in `caps`. */
-export function shareCapped(weights: readonly number[], caps: readonly number[], amount: number): Shared {
-  const shared = shareOut(weights, amount);
-  const { taken, overflow } = capped(shared.taken, caps);
-  return { taken, overflow: shared.overflow + overflow };
-}
-
 /** What each gut swallows of its share of prey, up to the room left in it, and the grams that overflow. */
 export function swallow(
   eaters: readonly (Body & Pick<Fish, 'gut'>)[],
   paces: readonly Pace[],
   shares: readonly number[]
 ): Shared {
-  return capped(
-    shares,
-    eaters.map((eater, i) => gutRoom(eater, paces[i]))
-  );
+  const taken = shares.map((share, i) => Math.min(gutRoom(eaters[i], paces[i]), share));
+  return { taken, overflow: sum(shares.map((share, i) => share - taken[i])) };
 }
 
 /** Share of a full gut under which it digests less in an hour than its budget can take up. */

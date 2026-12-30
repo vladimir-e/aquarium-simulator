@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest';
+import { addColony } from './colony-management.js';
+import { colonyMass, stockColony } from '../livestock/colonies/body.js';
 import {
   addFish,
   removeFish,
@@ -175,14 +177,34 @@ describe('addFish stocking cap', () => {
     expect(canAddFish(tank(guppy * 0.999), 'guppy')).toBe(false);
   });
 
+  it('weighs fish and colonies against one ceiling, whichever went in first', () => {
+    const snails = stockColony('nerite', 100);
+    const guppy = stockedMass('guppy', STOCKED_FISH_SIZE);
+    const room = (share: number): SimulationState =>
+      createSimulation({ tankCapacity: (share * (colonyMass(snails) + guppy)) / getMaxFishMass(1) });
+    const both = (state: SimulationState, fishFirst: boolean): boolean => {
+      const fish = { type: 'addFish', species: 'guppy' } as const;
+      const colony = { type: 'addColony', species: 'nerite', count: 100 } as const;
+      const end = fishFirst ? addColony(addFish(state, fish).state, colony).state : addFish(addColony(state, colony).state, fish).state;
+      return end.fish.length === 1 && end.colonies.length === 1;
+    };
+    for (const fishFirst of [true, false]) {
+      expect(both(room(1.01), fishFirst)).toBe(true);
+      expect(both(room(0.99), fishFirst)).toBe(false);
+    }
+  });
+
   it('weighs a small fish at its stocked size', () => {
     const resident = fishRecord({ id: 'resident', species: 'angelfish', size: 20 });
-    const capacityFor = (room: number): number => (fishMass(resident) + room) / getMaxFishMass(1);
+    const tankWith = (room: number): SimulationState => ({
+      ...createSimulation({ tankCapacity: (fishMass(resident) + room) / getMaxFishMass(1) }),
+      fish: [resident],
+    });
     const half = stockedMass('guppy', 50);
 
-    expect(checkFishCapacity([resident], capacityFor(1.01 * half), 'guppy').ok).toBe(false);
-    expect(checkFishCapacity([resident], capacityFor(1.01 * half), 'guppy', 50).ok).toBe(true);
-    expect(checkFishCapacity([resident], capacityFor(0.99 * half), 'guppy', 50).ok).toBe(false);
+    expect(checkFishCapacity(tankWith(1.01 * half), 'guppy').ok).toBe(false);
+    expect(checkFishCapacity(tankWith(1.01 * half), 'guppy', 50).ok).toBe(true);
+    expect(checkFishCapacity(tankWith(0.99 * half), 'guppy', 50).ok).toBe(false);
   });
 
   it('rejects a fish that would exceed the physical ceiling', () => {
@@ -195,7 +217,7 @@ describe('addFish stocking cap', () => {
   it('refuses an unstockable size before weighing it, as addFish does', () => {
     const state = makeState();
     for (const size of [-50, 0.1, MAX_STOCKED_SIZE + 1, Number.NaN]) {
-      const check = checkFishCapacity(state.fish, state.tank.capacity, 'guppy', size);
+      const check = checkFishCapacity(state, 'guppy', size);
       const added = addFish(state, { type: 'addFish', species: 'guppy', size });
 
       expect(canAddFish(state, 'guppy', size)).toBe(false);

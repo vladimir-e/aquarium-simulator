@@ -1,12 +1,12 @@
 /**
- * High nitrite alert — fires once when nitrite crosses `NITRITE_EDGE`, resets
+ * High nitrite alert — fires once when nitrite crosses the tank's alert line, resets
  * below it.
  */
 
 import type { Alert, AlertResult } from './types.js';
 import type { SimulationState } from '../state.js';
 import { getPpm } from '../resources/index.js';
-import { NITRITE_EDGE } from '../livestock/tolerance.js';
+import { alertLines } from '../livestock/tolerance.js';
 import { ceiled, latch } from './latch.js';
 
 export const highNitriteAlert: Alert = {
@@ -17,9 +17,9 @@ export const highNitriteAlert: Alert = {
     return latch(
       state,
       'highNitrite',
-      ppm > NITRITE_EDGE,
+      ppm > alertLines(state).nitrite,
       'nitrogen-cycle',
-      `High nitrite level: ${ceiled(ppm, 3)} ppm - toxic to fish`
+      `High nitrite level: ${ceiled(ppm, 3)} ppm - toxic to livestock`
     );
   },
 };

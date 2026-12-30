@@ -1,8 +1,9 @@
-import type { SimulationState } from '../../simulation/state.js';
+import type { Colony, SimulationState } from '../../simulation/state.js';
 import type { TunableConfig } from '../../simulation/config/index.js';
 import { floorCover, floorLight, floorShade, sizeOf } from '../../simulation/plants/canopy.js';
 import { freeAmmoniaPpm } from '../../simulation/systems/nitrogen-cycle.js';
-import { CO2_EDGE, FREE_AMMONIA_EDGE, NITRITE_EDGE } from '../../simulation/livestock/tolerance.js';
+import { CO2_EDGE } from '../../simulation/livestock/tolerance.js';
+import type { ToxinVector } from '../../simulation/config/livestock.js';
 import { fishMass, fishParams } from '../../simulation/systems/fish-body.js';
 import { wellFed } from '../../simulation/systems/reserve.js';
 import { BLOOM_COVERAGE_LINE } from '../../simulation/alerts/bloom.js';
@@ -11,6 +12,8 @@ import { getDgh, getDkh, getPpm } from '../../simulation/resources/helpers.js';
 import { getPh } from '../../simulation/core/carbonate.js';
 import { MG_PER_G } from '../../simulation/core/chemistry.js';
 import { ALGAE, ALGAE_KINDS, bloomCoverage, type AlgaeKind } from '../../simulation/algae/index.js';
+import { COLONY_SPECIES, COLONY_SPECIES_DATA, type ColonySpecies } from '../../simulation/livestock/colonies/species.js';
+import { colonyMass } from '../../simulation/livestock/colonies/body.js';
 import { toFahrenheit } from '../units.js';
 import { snakeCase, type SnakeCase } from '../names.js';
 
@@ -28,12 +31,16 @@ export interface Reading<Id extends string = string> {
   unit: string;
   digits: number;
   read: (state: SimulationState, config: TunableConfig) => number | null;
-  /** Left out where no size is right or wrong: the value prints ungraded. */
-  band?: Band;
+  /** Left out where no size is right or wrong: the value prints ungraded. A toxin's is read off the tank's `alertLines`. */
+  band?: Band | ((lines: ToxinVector) => Band);
   /** Unbanded on an uncycled start until the cycle has had its month. */
   cycle?: boolean;
   /** Banded as a share of the tank's starting value. */
   ofStart?: boolean;
+  /** Left out of the table where the run never has it. */
+  sparse?: boolean;
+  /** Reads 0 where the tank started with some and has none left. */
+  extinct?: boolean;
 }
 
 const mean = (values: number[]): number | null =>
@@ -61,11 +68,11 @@ const DEFINITIONS = [
     unit: 'ppm',
     digits: 3,
     read: (s): number => freeAmmoniaPpm(s.resources),
-    band: {
-      green: [0, FREE_AMMONIA_EDGE],
-      amber: [0, 0.15],
-      why: `the engine alerts at ${FREE_AMMONIA_EDGE} ppm free NH₃; a mid-hardiness fish is harmed from ~0.03 and loses health past ~0.15`,
-    },
+    band: ({ ammonia }): Band => ({
+      green: [0, ammonia],
+      amber: [0, 7.5 * ammonia],
+      why: 'the engine alerts past green, sooner over more sensitive livestock; several times past it animals lose health faster than they earn it',
+    }),
     cycle: true,
   },
   {
@@ -83,11 +90,11 @@ const DEFINITIONS = [
     unit: 'ppm',
     digits: 2,
     read: (s): number => getPpm(s.resources.nitrite, s.resources.water),
-    band: {
-      green: [0, 0.25],
-      amber: [0, NITRITE_EDGE],
-      why: `a cycled tank tests 0; the engine alerts past ${NITRITE_EDGE} ppm, and fish are harmed a little further out`,
-    },
+    band: ({ nitrite }): Band => ({
+      green: [0, nitrite / 2],
+      amber: [0, nitrite],
+      why: 'a cycled tank tests 0; the engine alerts past amber, sooner over more sensitive livestock',
+    }),
     cycle: true,
   },
   {
@@ -292,6 +299,33 @@ const DEFINITIONS = [
     read: (s): number | null => mean(s.fish.map((f) => 100 * wellFed(f.budget, fishParams(f)))),
     band: { green: [40, 100], amber: [15, 100], why: 'a fed fish carries reserve; it drains weeks before health shows a fish going short' },
   },
+  ...COLONY_SPECIES.flatMap((species): Reading<`${ColonySpecies}_mass` | `${ColonySpecies}_condition`>[] => {
+    const name = COLONY_SPECIES_DATA[species].name.toLowerCase();
+    const colony = (s: SimulationState): Colony | undefined => s.colonies.find((c) => c.species === species);
+    return [
+      {
+        id: `${species}_mass`,
+        label: `${name} mass`,
+        unit: 'g',
+        digits: 2,
+        read: (s): number | null => {
+          const held = colony(s);
+          return held === undefined ? null : colonyMass(held);
+        },
+        sparse: true,
+        extinct: true,
+      },
+      {
+        id: `${species}_condition`,
+        label: `${name} cond`,
+        unit: '%',
+        digits: 0,
+        read: (s): number | null => colony(s)?.condition ?? null,
+        band: { green: [70, 100], amber: [40, 100], why: 'a colony under 100 thins, faster the lower it stands' },
+        sparse: true,
+      },
+    ];
+  }),
   ...ALGAE_KINDS.map(
     (kind): Reading<SnakeCase<AlgaeKind>> => ({
       id: snakeCase(kind),
@@ -321,21 +355,27 @@ export function classify(value: number, band: Band): Grade {
   return 'R';
 }
 
+export function bandOf({ band }: Pick<Reading, 'band'>, lines: ToxinVector): Band | undefined {
+  return typeof band === 'function' ? band(lines) : band;
+}
+
 interface GradeContext {
   day: number;
   cycled: boolean;
   start: number | null;
+  /** The tank's `alertLines`. */
+  lines: ToxinVector;
   overrides?: BandOverrides;
 }
 
 export function gradeReading(
   reading: Reading<ReadingId>,
   value: number | null,
-  { day, cycled, start, overrides }: GradeContext
+  { day, cycled, start, lines, overrides }: GradeContext
 ): Grade | null {
   if (value === null) return null;
   if (reading.cycle && !cycled && day < UNCYCLED_GRACE_DAYS) return null;
-  const band = overrides?.[reading.id] ?? reading.band;
+  const band = overrides?.[reading.id] ?? bandOf(reading, lines);
   if (band === undefined) return null;
   if (!reading.ofStart) return classify(value, band);
   return start === null || start <= 0 ? null : classify(value / start, band);

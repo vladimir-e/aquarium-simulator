@@ -1,19 +1,18 @@
 import { describe, it, expect } from 'vitest';
 import { burn, excrete, fishPace, liveHour, loadStress, processMetabolism } from './metabolism.js';
 import { hourlyDraw } from '../core/kinetics.js';
-import { NO_STRESS, oxygenPace } from './reserve.js';
-import { appetite, gutCapacity, gutRoom, type Pace } from './digestion.js';
+import { NO_STRESS, oxygenPace, type DebStress } from './reserve.js';
+import { appetite, gutCapacity, type Pace } from './digestion.js';
 import { livestockDefaults as config, TOXINS, ZERO_TOXINS, type ToxinVector } from '../config/livestock.js';
-import { speciesPace } from '../livestock/species.js';
 import { fishHardiness, toxinEdges } from '../livestock/tolerance.js';
-import { waterStressors } from './fish-health.js';
+import { waterStressors } from './animal-health.js';
 import { createSimulation, type Fish } from '../state.js';
 import { WASTE_NUTRIENTS } from '../config/nutrients.js';
 import { DEFAULT_CONFIG, configRange, withTunable } from '../config/index.js';
 import { MW_C, MW_CO2, MW_NH3, MW_NO3, MW_O2, O2_PER_RESERVE_BURNED } from '../core/chemistry.js';
 import { ELEMENTS, NO_ORGANICS, addOrganics, atRecipe, elements, portion, type Organics } from '../core/organics.js';
 import { sum } from '../core/sum.js';
-import { FISH_SPECIES_DATA, type FishSpecies } from '../livestock/species.js';
+import { FISH_SPECIES_DATA, speciesPace, type FishSpecies } from '../livestock/species.js';
 import { FISH_COMPOSITION, fishOrganics, fishParams } from './fish-body.js';
 import { fishRecord, holdingEggs } from '../tests/fish.js';
 import { LEAN, meal, ofFood, organicsCloseTo } from '../tests/organics.js';
@@ -41,14 +40,17 @@ const loadedWith = (load: Partial<ToxinVector>, fish: Fish = guppy): Fish => ({ 
 const edges = toxinEdges(fishHardiness(guppy));
 const WATER = { temperature: 26, oxygen: SATURATED };
 
+const stressOf = (fish: Pick<Fish, 'species' | 'hardinessOffset' | 'load'>): DebStress =>
+  loadStress(fish.load, fishHardiness(fish), config);
+
 describe('loadStress', () => {
   it('is no stress at all on a fish carrying nothing', () => {
-    expect(loadStress(guppy, config)).toEqual(NO_STRESS);
+    expect(stressOf(guppy)).toEqual(NO_STRESS);
   });
 
   it('holds the ceiling whole up to the fish’s own edge, and lowers it hyperbolically on the e-folds past it', () => {
-    expect(loadStress(loadedWith({ nitrite: edges.nitrite }), config).assimilation).toBe(1);
-    expect(loadStress(loadedWith({ nitrite: edges.nitrite * Math.E }), config).assimilation).toBeCloseTo(
+    expect(stressOf(loadedWith({ nitrite: edges.nitrite })).assimilation).toBe(1);
+    expect(stressOf(loadedWith({ nitrite: edges.nitrite * Math.E })).assimilation).toBeCloseTo(
       1 / (1 + config.loadAssimilationSeverity),
       12
     );
@@ -56,7 +58,7 @@ describe('loadStress', () => {
 
   it('falls as the load rises past the edge, and stays in (0, 1]', () => {
     const shares = [1, 2, 10, 1e3, 1e12].map(
-      (times) => loadStress(loadedWith({ ammonia: edges.ammonia * times }), config).assimilation
+      (times) => stressOf(loadedWith({ ammonia: edges.ammonia * times })).assimilation
     );
     shares.slice(1).forEach((share, i) => expect(share).toBeLessThan(shares[i]));
     for (const share of shares) {
@@ -66,8 +68,8 @@ describe('loadStress', () => {
   });
 
   it('weighs an e-fold of one toxin as an e-fold of another', () => {
-    const one = loadStress(loadedWith({ ammonia: edges.ammonia * Math.E ** 2 }), config);
-    const both = loadStress(loadedWith({ ammonia: edges.ammonia * Math.E, nitrate: edges.nitrate * Math.E }), config);
+    const one = stressOf(loadedWith({ ammonia: edges.ammonia * Math.E ** 2 }));
+    const both = stressOf(loadedWith({ ammonia: edges.ammonia * Math.E, nitrate: edges.nitrate * Math.E }));
     expect(both.assimilation).toBeCloseTo(one.assimilation, 12);
   });
 
@@ -80,16 +82,16 @@ describe('loadStress', () => {
       loadedWith(load, fishRecord({ species: 'angelfish', hardinessOffset: 0.1 })),
     ];
     for (const fish of fishes) {
-      const charged = waterStressors(fish.species, fishHardiness(fish), fish.load, resources, resources.water, config);
+      const charged = waterStressors(FISH_SPECIES_DATA[fish.species], fishHardiness(fish), fish.load, resources, resources.water, config);
       const folds = sum(
         TOXINS.map((t) => charged.find((factor) => factor.key === t)!.amount / config[`${t}StressSeverity`])
       );
-      expect(1 / loadStress(fish, config).assimilation - 1).toBeCloseTo(config.loadAssimilationSeverity * folds, 12);
+      expect(1 / stressOf(fish).assimilation - 1).toBeCloseTo(config.loadAssimilationSeverity * folds, 12);
     }
   });
 
   it('leaves maintenance, growth cost and egg cost whole', () => {
-    const stress = loadStress(loadedWith({ ammonia: 1, nitrite: 20, nitrate: 2000, co2: 0 }), config);
+    const stress = stressOf(loadedWith({ ammonia: 1, nitrite: 20, nitrate: 2000, co2: 0 }));
     expect({ ...stress, assimilation: 1 }).toEqual(NO_STRESS);
   });
 });
@@ -100,7 +102,7 @@ describe('fishPace', () => {
     const pace = fishPace(fish, { temperature: 26, oxygen: 3 }, SATURATED, config);
     expect(pace).toMatchObject(speciesPace('guppy', 26));
     expect(pace.omega).toBe(oxygenPace(3, SATURATED, config.oxygenHalfSaturation));
-    expect(pace.stress).toEqual(loadStress(fish, config));
+    expect(pace.stress).toEqual(stressOf(fish));
   });
 
   it('lowers a loaded fish’s hourly appetite below an unloaded one’s, and a full gut still bites', () => {
@@ -259,51 +261,20 @@ describe('liveHour', () => {
 
 describe('processMetabolism', () => {
   const school = [
-    fishRecord({ id: 'a', species: 'guppy', size: 30 }),
-    fishRecord({ id: 'b', species: 'guppy', size: 70 }),
+    fishRecord({ id: 'a', species: 'guppy', size: 30, gut: ofFood(0.01) }),
+    fishRecord({ id: 'b', species: 'guppy', size: 70, gut: ofFood(0.01) }),
   ];
-  const paces = [REFERENCE, REFERENCE];
 
   it('returns nothing for no fish', () => {
-    expect(processMetabolism([], [], [], { food: ofFood(1) }, config)).toEqual({
-      hours: [],
-      updatedFish: [],
-      foodConsumed: NO_ORGANICS,
-      feces: NO_ORGANICS,
-      excreted: NO_ORGANICS,
-      burned: 0,
-    });
-  });
-
-  it('fills every gut while the food lasts', () => {
-    const result = processMetabolism(school, paces, [0, 0], { food: ofFood(10) }, config);
-    result.updatedFish.forEach((f) => expect(f.gut.grams).toBeCloseTo(gutCapacity(f, REFERENCE), 15));
-  });
-
-  it('serves short food in proportion to the room in each gut, so every fish fills the same share of it', () => {
-    const food = 1e-4;
-    const result = processMetabolism(school, paces, [0, 0], { food: ofFood(food) }, config);
-    const rooms = result.hours.map((hour) => gutRoom(hour.fish, REFERENCE));
-    expect(result.foodConsumed).toEqual(organicsCloseTo(ofFood(food), 15));
-    expect(result.updatedFish[1].gut.grams / rooms[1]).toBeCloseTo(result.updatedFish[0].gut.grams / rooms[0], 9);
-  });
-
-  it('eats nothing with nothing in the water', () => {
-    expect(processMetabolism(school, paces, [0, 0], { food: NO_ORGANICS }, config).foodConsumed).toEqual(NO_ORGANICS);
+    expect(processMetabolism([], [], [], config)).toEqual({ hours: [], feces: NO_ORGANICS, excreted: NO_ORGANICS, burned: 0 });
   });
 
   it('passes the hours’ feces, excretion and burn', () => {
-    const fed = school.map((f) => ({ ...f, gut: ofFood(0.01) }));
-    const result = processMetabolism(fed, paces, [0, 0], { food: NO_ORGANICS }, config);
+    const result = processMetabolism(school, [REFERENCE, REFERENCE], [0, 0], config);
     expect(result.feces).toEqual(organicsCloseTo(addOrganics(...result.hours.map((hour) => hour.feces)), 15));
     expect(result.feces.grams).toBeCloseTo(sum(result.hours.map((hour) => hour.fluxes.feces)), 15);
     expect(result.excreted).toEqual(organicsCloseTo(addOrganics(...result.hours.map((hour) => hour.excreted)), 15));
     expect(result.burned).toBe(sum(result.hours.map((hour) => hour.burned)));
     expect(result.feces.grams).toBeGreaterThan(0);
-  });
-
-  it('passes nothing the hour a meal is eaten: its waste comes out as it digests', () => {
-    const result = processMetabolism(school, paces, [0, 0], { food: ofFood(10) }, config);
-    expect(result.feces).toEqual(NO_ORGANICS);
   });
 });

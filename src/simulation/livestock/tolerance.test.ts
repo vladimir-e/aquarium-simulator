@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  alertLines,
   FREE_AMMONIA_EDGE,
   HARDY_TOLERANCE,
   NITRATE_EDGE,
@@ -8,6 +9,9 @@ import {
   toxinEdges,
   toxinEFolds,
 } from './tolerance.js';
+import { stockColony } from './colonies/body.js';
+import { COLONY_SPECIES_DATA } from './colonies/species.js';
+import { fishRecord } from '../tests/fish.js';
 import { mapToxins, TOXINS, ZERO_TOXINS } from '../config/livestock.js';
 
 describe('toleranceFactor', () => {
@@ -15,6 +19,26 @@ describe('toleranceFactor', () => {
     expect(toleranceFactor(0)).toBe(1);
     expect(toleranceFactor(1)).toBe(HARDY_TOLERANCE);
     expect(toleranceFactor(0.8)).toBeGreaterThan(toleranceFactor(0.5));
+  });
+});
+
+describe('alertLines', () => {
+  const table = alertLines({ fish: [], colonies: [] });
+
+  it('stays at the table’s edges over fish, whose own sit past them', () => {
+    expect(table).toMatchObject({ ammonia: FREE_AMMONIA_EDGE, nitrite: NITRITE_EDGE, nitrate: NITRATE_EDGE });
+    expect(alertLines({ fish: [fishRecord()], colonies: [stockColony('pest_snail', 5)] })).toEqual(table);
+  });
+
+  it('comes down to the first edge of any animal in the tank', () => {
+    const lines = alertLines({ fish: [fishRecord()], colonies: [stockColony('amano_shrimp', 5), stockColony('cherry_shrimp', 5)] });
+    const { hardiness, toxinEdges: own } = COLONY_SPECIES_DATA.cherry_shrimp;
+    const cherry = toxinEdges(hardiness, own);
+    for (const t of ['ammonia', 'nitrite', 'nitrate'] as const) {
+      expect(lines[t]).toBe(cherry[t]);
+      expect(lines[t]).toBeLessThan(table[t]);
+    }
+    expect(lines.co2).toBe(table.co2);
   });
 });
 

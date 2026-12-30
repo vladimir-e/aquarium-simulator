@@ -24,6 +24,7 @@
 
 import type { Plant, Resources, SimulationState } from '../state.js';
 import { calculateFloorArea, calculateTankHeight } from '../core/geometry.js';
+import { sum } from '../core/sum.js';
 import type { OpticsConfig } from '../config/optics.js';
 import { calculateParAtDepth, dailyLightIntegral } from '../equipment/light.js';
 import { growthFormOf, plantTraits, type PlantSpecies } from './species.js';
@@ -58,6 +59,9 @@ export function leafArea(plant: Unit): number {
   const form = growthFormOf(plant.species);
   return form.leafAreaIndex * form.footprintCm2 * (plant.size / 100);
 }
+
+/** cm² of leaf a planting holds. */
+export const leafSurface = (plants: readonly Planted[]): number => sum(plants.map((plant) => leafArea(unitOf(plant))));
 
 export function rateUnits(plant: Unit): number {
   return leafArea(plant) / LEAF_AREA_PER_RATE_UNIT;

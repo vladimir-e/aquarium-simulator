@@ -1,11 +1,11 @@
 /**
- * High CO₂ alert — fires once when CO₂ crosses `CO2_EDGE`, resets
+ * High CO₂ alert — fires once when CO₂ crosses the tank's alert line, resets
  * below it.
  */
 
 import type { Alert, AlertResult } from './types.js';
 import type { SimulationState } from '../state.js';
-import { CO2_EDGE } from '../livestock/tolerance.js';
+import { alertLines } from '../livestock/tolerance.js';
 import { ceiled, latch } from './latch.js';
 
 export const highCo2Alert: Alert = {
@@ -16,9 +16,9 @@ export const highCo2Alert: Alert = {
     return latch(
       state,
       'highCo2',
-      co2 > CO2_EDGE,
+      co2 > alertLines(state).co2,
       'gas-exchange',
-      `High CO₂ level: ${ceiled(co2, 1)} mg/L - toxic to fish`
+      `High CO₂ level: ${ceiled(co2, 1)} mg/L - toxic to livestock`
     );
   },
 };
