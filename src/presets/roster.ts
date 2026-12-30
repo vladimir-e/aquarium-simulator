@@ -7,6 +7,7 @@ import {
   dose,
   fish,
   fishlessCycle,
+  monthly,
   over,
   plant,
   ration,
@@ -261,6 +262,7 @@ export const OVERCROWDED: Preset = {
 const spotlessRoutine = over(1, undefined, [
   daily(change(0.5, 0.5)),
   weekly({ type: 'filterClean', water: 'tap' }),
+  monthly({ type: 'mediaSwap' }),
   scrub,
   ration(),
 ]);

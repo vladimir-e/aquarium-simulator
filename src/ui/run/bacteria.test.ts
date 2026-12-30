@@ -325,7 +325,7 @@ describe('bacteriaReadout', () => {
   });
 
   it('nets nitrite the way the next tick moves it, climbing and falling', () => {
-    const climbing = colonised(stocked(), { aob: 0.5, nob: 0.001, ammonia: 1 });
+    const climbing = colonised(stocked(), { aob: 20, nob: 0.001, ammonia: 1 });
     const falling = colonised(stocked(), { aob: 0.001, nob: 0.5, nitrite: 1 });
 
     for (const state of [climbing, falling]) {
@@ -432,7 +432,7 @@ describe('projectNitritePeak', () => {
   it('has no peak to give where nitrite is still climbing at the horizon, and the summary says the colony is not catching up', () => {
     const state = bedTank({ lit: false });
     expect(projectNitritePeak(state, config, readHourAhead(state, config), Math.floor(projectPeak(state)!.hours / 2))).toBeNull();
-    const behind = readBiofilter(colonised(stocked(), { aob: 0.5, nob: 0.001, ammonia: 1 }));
+    const behind = readBiofilter(colonised(stocked(), { aob: 20, nob: 0.001, ammonia: 1 }));
     expect(bacteriaSummary(behind, () => null)).toContain('the colony is not catching up');
   });
 
@@ -471,11 +471,12 @@ describe('bacteriaSummary', () => {
     expect(bacteriaSummary(readout, noPeak)).toMatch(/^Cycled\./);
   });
 
-  it('blames the lagging colony while nitrite is climbing', () => {
-    const readout = readBiofilter(colonised(stocked(), { aob: 0.5, nob: 0.001, ammonia: 1 }));
+  it('reports the rise rather than blaming the nitrite oxidisers, who are no longer the only ones clearing it', () => {
+    const readout = readBiofilter(colonised(stocked(), { aob: 2, nob: 0.001, ammonia: 1 }));
     const summary = bacteriaSummary(readout, () => ({ hours: 30, ppm: 2, feeders: [] }));
 
-    expect(summary).toContain('NOB trail AOB by');
+    expect(readout.rates.netNitrite).toBeGreaterThan(0);
+    expect(summary).toContain('Nitrite rising at');
     expect(summary).toContain('The cycle alone peaks nitrite at');
   });
 
@@ -536,7 +537,7 @@ describe('bacteriaSummary', () => {
 });
 
 describe('the presets’ biofilters', () => {
-  it.each(['community', 'low-tech-planted', 'nano-shrimp', 'overcrowded'] as const)(
+  it.each(['community', 'low-tech-planted', 'overcrowded'] as const)(
     'the %s tank opens cycled and reads so every hour of a week under its keeper',
     (id) => {
       const { state, keeper } = openPreset(id);
@@ -545,6 +546,17 @@ describe('the presets’ biofilters', () => {
       expect(verdicts.filter((cycled) => !cycled)).toEqual([]);
     }
   );
+
+  it('the shrimp nano reads uncycled only while a feeding is still arriving faster than its colony takes it', () => {
+    const { state, keeper } = openPreset('nano-shrimp');
+    const hours: BacteriaReadout[] = [readBiofilter(state)];
+    runForward(state, { keeper, config, days: 7, observe: (hour) => hours.push(readBiofilter(hour)) });
+    const uncycled = hours.filter((readout) => !readout.cycled);
+
+    expect(hours[0]!.cycled).toBe(true);
+    expect(uncycled.length).toBeLessThan(hours.length / 5);
+    expect(uncycled.every(({ underEdge, rates }) => underEdge && rates.netAmmonia > 0)).toBe(true);
+  });
 
   it('the high-tech tank opens uncycled, its plants named for it', () => {
     const readout = readBiofilter(openPreset('high-tech').state);

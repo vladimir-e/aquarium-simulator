@@ -71,12 +71,17 @@ Every rate that temperature paces is quoted at one reference temperature, 20 °C
 | `nobOxygenHalfSaturation` | Dissolved O₂ at which NOB oxidise and grow at half rate | mg/L |
 | `aobAmmoniaHalfSaturation` | Free NH₃ at which AOB oxidise at half rate | ppm |
 | `nobNitriteHalfSaturation` | Nitrite, as NO₂⁻, at which NOB oxidise at half rate | ppm |
+| `aobNitriteHalfSaturation` | Nitrite at which AOB carry their own on to nitrate at half rate | ppm |
+| `aobNitriteShare` | What AOB carry on themselves at full pace, per atom of the nitrogen they oxidise | — |
+| `aobAcidHalfPh` | pH at which AOB keep half the pace they hold in alkaline water | pH |
+| `nobAcidHalfPh` | pH at which NOB keep half the pace they hold in alkaline water | pH |
 | `nobAmmoniaInhibition` | Free NH₃ that halves what NOB oxidise and grow | ppm |
 | `aobNitrousAcidInhibition` | Nitrous acid, as HNO₂, that halves what AOB oxidise and grow | ppm |
 | `nobNitrousAcidInhibition` | Nitrous acid, as HNO₂, that halves what NOB oxidise and grow | ppm |
 
-The five half-saturation constants, the three inhibitions, the biomass's
-oxygen demand, the detachment rate and the four that set delivery carry a range.
+The six half-saturation constants, the three inhibitions, the carried share,
+the two acid midpoints, the biomass's oxygen demand, the detachment rate and the
+four that set delivery carry a range.
 The other seven leaves were never given bounds, so a writer that asks
 gets nothing back. A test asserts exactly that split, so the gap is stated
 rather than discovered.

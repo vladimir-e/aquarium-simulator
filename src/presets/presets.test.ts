@@ -3,6 +3,8 @@ import {
   DEFAULT_CONFIG,
   getDkh,
   getMassFromPpm,
+  getPpm,
+  NITRATE_EDGE,
   headCount,
   sizeOf,
   totalFishMass,
@@ -114,10 +116,15 @@ describe('what each preset promises', () => {
     expect([tick, fish, plants, colonies]).toEqual([0, [], [], []]);
   });
 
-  it('the starter kit’s fish live under its keeper, and are dead within a month of the water changes stopping', () => {
+  it('the starter kit’s fish live under its keeper, and its water goes bad without the changes', () => {
     const { state, keeper } = openPreset('starter-kit');
-    expect(run(state, keeper, 30).fish.length).toBeGreaterThan(state.fish.length / 2);
-    expect(run(state, stopping(keeper, 'waterChange'), 30).fish).toEqual([]);
+    const kept = run(state, keeper, 150);
+    const left = run(state, stopping(keeper, 'waterChange'), 150);
+    const nitrate = (tank: SimulationState): number => getPpm(tank.resources.nitrate, tank.resources.water);
+
+    expect(kept.fish.length).toBeGreaterThan(state.fish.length / 2);
+    expect(nitrate(kept)).toBeLessThan(NITRATE_EDGE / 4);
+    expect(nitrate(left)).toBeGreaterThan(5 * nitrate(kept));
   });
 
   it('the new aquascape has grown in since it was planted, with no fish and hardly a nitrifier', () => {
@@ -136,10 +143,10 @@ describe('what each preset promises', () => {
     expect(headCount(colonies[0]!)).toBeGreaterThan(3 * 20);
   });
 
-  it('the overcrowded tank lives on its keeper: fed and otherwise left, it is dead in six weeks', () => {
+  it('the overcrowded tank lives on its keeper: fed and otherwise left, it is dead in two months', () => {
     const { state, keeper } = openPreset('overcrowded');
     expect(run(state, keeper, 42).fish.length).toBeGreaterThanOrEqual(0.9 * state.fish.length);
-    expect(run(state, feedingOnly(keeper), 42).fish.length).toBeLessThan(0.1 * state.fish.length);
+    expect(run(state, feedingOnly(keeper), 56).fish.length).toBeLessThan(0.1 * state.fish.length);
   });
 
   it('the too-clean tank keeps a far smaller colony to its fish than the community, a bare bed and tap water', () => {

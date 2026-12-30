@@ -119,13 +119,24 @@ export const STORIES: readonly Story[] = [
     check: ({ rationed, overfed: fouled, aired }) => {
       const [waste, least] = [fouled.peak('waste'), fouled.low('o2')];
       const [nh3, held] = [fouled.peak('nh3'), rationed.peak('nh3')];
+      const [no2, stood] = [fouled.peak('no2'), rationed.peak('no2')];
       const [left, kept] = [fouled.at('fish', 21) / fouled.at('fish', 1), rationed.at('fish', 21) / rationed.at('fish', 1)];
       return [
         says('waste piles up', waste.value > 5 * rationed.peak('waste').value, `${on(waste, 1, 'g')} against ${rationed.peak('waste').value.toFixed(1)}`),
         says(
+          'nitrite passes its alert line, and on the ration never does',
+          no2.value > fouled.lines.nitrite && stood.value < rationed.lines.nitrite,
+          `${on(no2, 2, 'ppm')} against ${stood.value.toFixed(2)}, the line ${fouled.lines.nitrite.toFixed(2)}`
+        ),
+        says(
           'free ammonia passes its alert line, and on the ration never does',
           nh3.value > fouled.lines.ammonia && held.value < rationed.lines.ammonia,
-          `${on(nh3, 3, 'ppm')} against ${held.value.toFixed(3)}, the line ${fouled.lines.ammonia.toFixed(3)}`
+          `${on(nh3, 3, 'ppm')} against ${held.value.toFixed(3)}, the line ${fouled.lines.ammonia.toFixed(3)}`,
+          {
+            asks: 'at five times the ration, is the ammonia what passes its line first, or is the poison the nitrite and the airless water?',
+            excuses: 'free ammonia within a fifth of its line',
+            within: nh3.value > 0.8 * fouled.lines.ammonia,
+          }
         ),
         says(
           'oxygen sags under what fish need, and on the ration never does',
@@ -149,17 +160,23 @@ export const STORIES: readonly Story[] = [
     tanks: { rationed: community, overfed: overfed(5, community) },
     check: ({ rationed, overfed: fouled }) => {
       const [nitrate, usual, nh3, line] = [fouled.peak('no3').value, rationed.peak('no3').value, fouled.peak('nh3'), fouled.lines.ammonia];
+      const [no2, stood] = [fouled.peak('no2'), rationed.peak('no2')];
       const [alive, health] = [fouled.at('fish', 60) / fouled.at('fish', 1), fouled.low('fish_health').value];
       return [
         says('nitrate climbs to several times what the ration leaves', nitrate > 3 * usual, `${nitrate.toFixed(0)} ppm against ${usual.toFixed(0)}`),
+        says(
+          'nitrite passes its line, and on the ration never does',
+          no2.value > fouled.lines.nitrite && stood.value < rationed.lines.nitrite,
+          `${on(no2, 2, 'ppm')} against ${stood.value.toFixed(2)}, the line ${fouled.lines.nitrite.toFixed(2)}`
+        ),
         says(
           'free ammonia passes its line and the fish sicken or die',
           nh3.value > line && (health < 80 || alive < 0.9),
           `${on(nh3, 3, 'ppm')} of ${line.toFixed(3)}, ${percent(alive)} alive, health never under ${health.toFixed(0)} %`,
           {
-            asks: 'does an ordinary tank shrug off five times its food for two months?',
-            excuses: 'free ammonia at a third of its line or more',
-            within: nh3.value > line / 3,
+            asks: 'five times the food for two months leaves the ammonia a third of its line and the nitrite past its own: does a tank fed that hard poison its fish with ammonia at all?',
+            excuses: 'free ammonia at a quarter of its line or more',
+            within: nh3.value > line / 4,
           }
         ),
       ];

@@ -13,20 +13,20 @@ tap, and what it grows into is the preset.
 | Preset | Age | What it is |
 |---|---|---|
 | `bare` | new | 40 L of tap water, and no kit at all |
-| `starter-kit` | 5 weeks | 20 L on a sponge filter with no heater, six guppies in from the second day. Ammonia is past its worst and nitrite is not. The guppies live through the cycle on a water change every other day, and die of nitrite within weeks of the changes stopping |
+| `starter-kit` | 5 weeks | 20 L on a sponge filter with no heater, six guppies in from the second day. Ammonia is past its worst and nitrite is not. The guppies live through the cycle on a water change every other day; stop the changes and they live on while the nitrate climbs, several times what the changes hold it to |
 | `aquascape-start` | 3 weeks | 60 L on aqua soil under bright light and CO₂, two carpets and a fern just rooting. No fish, and hardly a nitrifier |
 | `community` | 7 months | 285 L on a canister: angelfish, neons, guppies and corydoras over easy plants |
 | `low-tech-planted` | 6 months | 75 L on aqua soil, swords and epiphytes under a modest light, neons and corydoras |
 | `nano-shrimp` | 5 months | 38 L on a sponge filter, a cherry shrimp colony breeding among ferns and anubias |
 | `high-tech` | 6 months | 150 L of bright light, CO₂ and daily dosing. Its plants take the ammonia, so the filter holds almost no colony |
-| `overcrowded` | 6 months | 110 L holding over a gram of fish a litre. A change every third day keeps the hardness its nitrifiers spend; fed and otherwise left, the KH runs out, the pH falls, and the fish are dead in six weeks |
-| `daily-changes` | 6 months | 110 L with half its water changed every day, its bed vacuumed and its filter rinsed under the tap each week: tap water, a bare bed, and a colony far smaller than its fish would feed |
+| `overcrowded` | 6 months | 110 L holding over a gram of fish a litre. A change every third day keeps the hardness its nitrifiers spend; fed and otherwise left, the KH runs out, the pH falls until the colony stalls on the acid, ammonia climbs past what the fish stand, and they are dead inside two months |
+| `daily-changes` | 6 months | 110 L with half its water changed every day, its bed vacuumed, its filter rinsed under the tap each week and its media replaced every month: tap water, a bare bed, and a colony half the size its fish would feed |
 
 ## Status
 
 | Tank | Status | Why |
 |---|---|---|
-| `starter-kit` | scaffolding | It rests on young guppies, bought at half their length. At the size a shop sells by default they are over a year old, and on several seeds the tank loses its fish within a month |
+| `starter-kit` | scaffolding | It rests on young guppies, bought at half their length. At the size a shop sells by default they are over a year old. Its blurb still says the water changes are all that keeps them alive, which the biofilter the engine now grows no longer bears out: what the changes hold back is the nitrate |
 | The rest | settled | Each grows into what its line promises, and the tests hold it to that |
 
 ## What a recipe holds

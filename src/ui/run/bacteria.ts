@@ -247,9 +247,13 @@ export function bacteriaReadout(
   const ammoniaLoad = Math.max(0, ammoniaProduced + food + gills - flora);
   const nitriteLoad = ammoniaLoad * NH3_TO_NO2_MASS_RATIO;
   const ammoniaEdge = (edge.ammonia / unionizedAmmoniaFraction(ahead.ph, r.temperature)) * water;
-  const ammoniaCleared = chainOn({ ...met, ammonia: ammoniaEdge + ammoniaLoad }).ammoniaConsumed;
+  const loaded = { ...met, ammonia: ammoniaEdge + ammoniaLoad };
+  const ammoniaCleared = chainOn(loaded).ammoniaConsumed;
   const nitriteToCome = Math.max(0, nitriteLoad - nitriteProduced);
-  const nitriteCleared = chainOn({ ...met, nitrite: edge.nitrite * water + nitriteToCome }).nitriteConsumed;
+  // The ammonia oxidisers carry much of their own nitrite on, so the nitrite
+  // question is asked of a tank that is working the load as well as holding the
+  // nitrite: otherwise the load is counted against the colonies twice over.
+  const nitriteCleared = chainOn({ ...loaded, nitrite: edge.nitrite * water + nitriteToCome }).nitriteConsumed;
   const holds = { aob: ammoniaCleared >= ammoniaLoad, nob: nitriteCleared >= nitriteLoad };
   const turnsOver = {
     aob: throughput('aob') >= MIN_CLEARANCE_PPM_PER_HOUR,
@@ -440,11 +444,6 @@ export function bacteriaSummary(
 
   if (!holds.aob && rates.netAmmonia > 0) {
     return `Uncycled. Ammonia arrives faster than the young AOB colony can oxidise it, and climbs until the colony grows into it.${peakClause(peak())}`;
-  }
-
-  if (!holds.nob && nob.count < aob.count && rates.netNitrite > 0) {
-    const behind = Math.round((1 - nob.count / aob.count) * 100);
-    return `NOB trail AOB by ${behind}\u00a0% — nitrite accumulates until the colony catches up.${peakClause(peak())}`;
   }
 
   if (underEdge) {

@@ -6,6 +6,10 @@
  * 1. Ammonia → Nitrite (AOB bacteria) - processes mass in mg
  * 2. Nitrite → Nitrate (NOB bacteria) - processes mass in mg
  *
+ * The ammonia oxidisers are comammox, so they run the second stage on their own
+ * cells as well, on their own nitrite curve: most of what they make they finish
+ * themselves and never hand over, and what escapes is what their curve leaves.
+ *
  * Storage model: Nitrogen compounds stored as mass (mg).
  * Concentration (ppm) derived as mass/water where a reading needs one.
  *
@@ -149,30 +153,56 @@ export function nitrifierOxygenFactor(
   );
 }
 
-/** What slows a colony that has food and air, ppm where it sits. */
-export interface Inhibitors {
-  /** Free NH₃. */
-  freeAmmonia: number;
-  /** HNO₂. */
-  nitrousAcid: number;
-}
-
-const UNINHIBITED: Inhibitors = { freeAmmonia: 0, nitrousAcid: 0 };
+/**
+ * How steeply a guild loses its pace below its half-pace pH: a tenth of it left
+ * a unit under, which is how fast the measured growth of both aquarium comammox
+ * enrichments falls away between pH 7 and 6.
+ */
+const ACID_SLOPE = 2;
 
 /**
- * Share of its pace a guild keeps beside these. Each works non-competitively,
- * lowering the maximum and leaving the half-saturation where it was: free NH₃
- * on NOB alone, nitrous acid on both, NOB at far less of it.
+ * Share of its pace a guild keeps in water this acid — what the acid does to the
+ * cells, apart from what it does to their substrate and to the nitrous acid
+ * around them. A one-sided limb: neither guild loses anything at the alkaline
+ * end of what a tank reaches.
+ */
+export function nitrifierAcidFactor(
+  guild: Guild,
+  ph: number,
+  config: NitrogenCycleConfig = nitrogenCycleDefaults
+): number {
+  const halfPh = guild === 'aob' ? config.aobAcidHalfPh : config.nobAcidHalfPh;
+  return 1 / (1 + Math.pow(10, ACID_SLOPE * (halfPh - ph)));
+}
+
+/** What slows a colony that has food and air, where it sits. */
+export interface Inhibitors {
+  /** Free NH₃, ppm. */
+  freeAmmonia: number;
+  /** HNO₂, ppm. */
+  nitrousAcid: number;
+  /** The pH the cells answer to; `Infinity` is water no acid reaches. */
+  ph: number;
+}
+
+const UNINHIBITED: Inhibitors = { freeAmmonia: 0, nitrousAcid: 0, ph: Infinity };
+
+/**
+ * Share of its pace a guild keeps beside these. The two toxins work
+ * non-competitively, lowering the maximum and leaving the half-saturation where
+ * it was: free NH₃ on NOB alone, nitrous acid on both, NOB at far less of it.
+ * The acid works on the cells themselves and so on both.
  */
 export function nitrifierInhibition(
   guild: Guild,
-  { freeAmmonia, nitrousAcid }: Inhibitors,
+  { freeAmmonia, nitrousAcid, ph }: Inhibitors,
   config: NitrogenCycleConfig = nitrogenCycleDefaults
 ): number {
   const kept = (level: number, halving: number): number => 1 / (1 + level / halving);
+  const acid = nitrifierAcidFactor(guild, ph, config);
   return guild === 'aob'
-    ? kept(nitrousAcid, config.aobNitrousAcidInhibition)
-    : kept(freeAmmonia, config.nobAmmoniaInhibition) * kept(nitrousAcid, config.nobNitrousAcidInhibition);
+    ? acid * kept(nitrousAcid, config.aobNitrousAcidInhibition)
+    : acid * kept(freeAmmonia, config.nobAmmoniaInhibition) * kept(nitrousAcid, config.nobNitrousAcidInhibition);
 }
 
 /**
@@ -425,11 +455,16 @@ interface HabitatHour {
   inhibitors: Inhibitors;
   /** mg each guild could put through on that oxygen, beside those inhibitors. */
   capacity: Record<Guild, number>;
-  /** mg each guild oxidises. */
+  /** mg each guild oxidises of what it starts on: ammonia, and nitrite. */
   drawn: Record<Guild, number>;
+  /** mg of NO₂⁻ the ammonia oxidisers carry on to nitrate themselves. */
+  carried: number;
   /** mg of O₂ each guild breathes, its upkeep and its oxidation together. */
   breathed: Record<Guild, number>;
 }
+
+/** mg of NO₂⁻ a habitat's hour clears, both the cells that finish their own and the ones that live on it. */
+const nitriteCleared = ({ drawn, carried }: HabitatHour): number => drawn.nob + carried;
 
 const IDLE: Record<Guild, number> = { aob: 0, nob: 0 };
 
@@ -452,24 +487,34 @@ function habitatHour(
   halfSaturation: Substrates,
   freeShare: number,
   nitrousAcid: number,
+  ph: number,
   config: NitrogenCycleConfig
 ): HabitatHour {
-  if (flow <= 0) return { oxygen: 0, inhibitors: { freeAmmonia: 0, nitrousAcid }, capacity: IDLE, drawn: IDLE, breathed: IDLE };
+  if (flow <= 0)
+    return { oxygen: 0, inhibitors: { freeAmmonia: 0, nitrousAcid, ph }, capacity: IDLE, drawn: IDLE, carried: 0, breathed: IDLE };
   const breathing = (inside: number): HabitatHour => {
     const capacityBeside = (guild: Guild, inhibitors: Inhibitors): number =>
       maximum[guild] * nitrifierOxygenFactor(guild, inside, config) * nitrifierInhibition(guild, inhibitors, config);
-    const aobCapacity = capacityBeside('aob', { freeAmmonia: 0, nitrousAcid });
+    const aobCapacity = capacityBeside('aob', { freeAmmonia: 0, nitrousAcid, ph });
     const aob = flow * monodUptake(tank.aob, aobCapacity / flow, halfSaturation.aob);
-    const inhibitors = { freeAmmonia: (tank.aob - aob / flow) * freeShare, nitrousAcid };
+    const inhibitors = { freeAmmonia: (tank.aob - aob / flow) * freeShare, nitrousAcid, ph };
     const capacity = { aob: aobCapacity, nob: capacityBeside('nob', inhibitors) };
+    // The ammonia oxidisers' own second step, on the same cells and so at the
+    // same pace, in the nitrite mass their first step is quoted in.
+    const finishing = (aobCapacity * NH3_TO_NO2_MASS_RATIO * config.aobNitriteShare) / flow;
     const nitrite = tank.nob + (aob * NH3_TO_NO2_MASS_RATIO) / flow;
-    const nob = flow * monodUptake(nitrite, capacity.nob / flow, halfSaturation.nob);
+    const paces: [number, number][] = [
+      [capacity.nob / flow, halfSaturation.nob],
+      [finishing, config.aobNitriteHalfSaturation],
+    ];
+    const standing = stockLeft(nitrite, (left) => sum(paces.map(([pace, half]) => pace * monodFactor(left, half))));
+    const [nob, carried] = paces.map(([pace, half]) => flow * pace * monodFactor(standing, half)) as [number, number];
     const alive = survivalOxygenFactor(inside, config);
     const breathed = {
-      aob: aob * O2_PER_NH3_OXIDIZED + upkeep.aob * alive,
+      aob: aob * O2_PER_NH3_OXIDIZED + carried * O2_PER_NO2_OXIDIZED + upkeep.aob * alive,
       nob: nob * O2_PER_NO2_OXIDIZED + upkeep.nob * alive,
     };
-    return { oxygen: inside, inhibitors, capacity, drawn: { aob, nob }, breathed };
+    return { oxygen: inside, inhibitors, capacity, drawn: { aob, nob }, carried, breathed };
   };
   return breathing(
     levelInside(oxygen, flow, (inside) => {
@@ -500,8 +545,10 @@ export interface Nitrified {
   ammoniaConsumed: number;
   /** mg NO₂⁻ */
   nitriteProduced: number;
-  /** mg NO₂⁻ */
+  /** mg NO₂⁻, what both the ammonia oxidisers and the nitrite oxidisers took */
   nitriteConsumed: number;
+  /** mg NO₂⁻ the ammonia oxidisers carried on themselves, where they sit */
+  carried: Record<Habitat, number>;
   /** mg NO₃⁻ */
   nitrateProduced: number;
   /** mg of O₂ each guild breathed, its upkeep and its oxidation together. */
@@ -520,6 +567,10 @@ export interface Nitrified {
 
 const total = (of: 'drawn' | 'breathed', guild: Guild, { surface, bed, media }: Record<Habitat, HabitatHour>): number =>
   surface[of][guild] + bed[of][guild] + media[of][guild];
+
+/** mg of NO₂⁻ the whole tank's hour clears. */
+const totalNitriteCleared = (hour: Record<Habitat, HabitatHour>): number =>
+  sum(HABITATS.map((habitat) => nitriteCleared(hour[habitat])));
 
 /**
  * The habitats' hour at the ammonia and the nitrite it leaves in the tank, so
@@ -541,7 +592,7 @@ function settledHour(
   const everyAtom = ammonia * NH3_TO_NO2_MASS_RATIO;
   const nitriteLeft = stockLeft(nitrite + everyAtom, (left) => {
     const hour = atNitrite(left / water);
-    return everyAtom - total('drawn', 'aob', hour) * NH3_TO_NO2_MASS_RATIO + total('drawn', 'nob', hour);
+    return everyAtom - total('drawn', 'aob', hour) * NH3_TO_NO2_MASS_RATIO + totalNitriteCleared(hour);
   });
   return atNitrite(nitriteLeft / water);
 }
@@ -588,18 +639,19 @@ function nitrifying(
   return (oxygen) => {
     const hourAt = (tank: Substrates): Record<Habitat, HabitatHour> =>
       mapHabitats((habitat) =>
-        habitatHour(vigour[habitat], quarters[habitat].flow, tank, oxygen, halfSaturation, freeShare, nitrousAcid, config)
+        habitatHour(vigour[habitat], quarters[habitat].flow, tank, oxygen, halfSaturation, freeShare, nitrousAcid, ph, config)
       );
     const hour = water > 0 ? settledHour(ammonia, nitrite, water, hourAt) : hourAt({ aob: 0, nob: 0 });
 
     const ammoniaConsumed = total('drawn', 'aob', hour);
     const nitriteProduced = ammoniaConsumed * NH3_TO_NO2_MASS_RATIO;
-    const nitriteConsumed = total('drawn', 'nob', hour);
+    const nitriteConsumed = totalNitriteCleared(hour);
 
     return {
       ammoniaConsumed,
       nitriteProduced,
       nitriteConsumed,
+      carried: mapHabitats((habitat) => hour[habitat].carried),
       nitrateProduced: nitriteConsumed * NO2_TO_NO3_MASS_RATIO,
       oxygenConsumed: mapGuilds((guild) => total('breathed', guild, hour)),
       alkalinityMoved: alkalinityMoved(ammoniaConsumed / MW_NH3, PROTONS_PER_N.nitrify),

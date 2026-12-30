@@ -24,7 +24,7 @@ import { calculateO2Saturation } from '../core/gases.js';
 export const AIR_SATURATED_O2 = calculateO2Saturation(25);
 
 const AOB_OXYGEN_HALF_SATURATION = 0.1;
-const NOB_OXYGEN_HALF_SATURATION = 1.1;
+const NOB_OXYGEN_HALF_SATURATION = 0.54;
 
 /** Maintenance decay, per hour at 20 °C: see `bacteriaDeathRate`. */
 const AEROBIC_DECAY = 0.08 / 24;
@@ -72,6 +72,14 @@ export interface NitrogenCycleConfig extends Film {
   aobAmmoniaHalfSaturation: number;
   /** Nitrite, ppm as NO₂⁻, at which NOB oxidise at half rate */
   nobNitriteHalfSaturation: number;
+  /** Nitrite, ppm as NO₂⁻, at which AOB carry on their own at half rate */
+  aobNitriteHalfSaturation: number;
+  /** What AOB carry on to nitrate themselves, as a share of the nitrogen they oxidise at full pace */
+  aobNitriteShare: number;
+  /** pH at which AOB keep half their pace */
+  aobAcidHalfPh: number;
+  /** pH at which NOB keep half their pace */
+  nobAcidHalfPh: number;
   /** Free NH₃, ppm, that halves what NOB oxidise and grow */
   nobAmmoniaInhibition: number;
   /** HNO₂, ppm, that halves what AOB oxidise and grow */
@@ -160,10 +168,13 @@ export const nitrogenCycleDefaults: NitrogenCycleConfig = {
   briskTurnover: 10,
   // Hand-set, the middle of 0.1–0.3 cm/h for a shallow bed.
   porewaterExchange: 0.2,
-  // AOB at the 2.6–4 µM two comammox enrichments measured, NOB at Wiesmann's
-  // figure for sludge, and the gap between them is the point: a tank short of air oxidises its ammonia long after it has stopped clearing
-  // the nitrite that ammonia becomes. Standing nitrite in a poorly aerated tank
-  // is a thing keepers see, and this is where it comes from.
+  // AOB at the 2.6–4 µM two comammox enrichments measured, NOB at the 0.54 mg/L
+  // Blackburne et al. (2007) measured on an enriched Nitrospira culture — the
+  // guild's own kind, in place of the 1.1 mixed activated sludge gives. The gap
+  // between them is still the point: a tank short of air oxidises its ammonia
+  // long after it has stopped clearing the nitrite that ammonia becomes.
+  // Standing nitrite in a poorly aerated tank is a thing keepers see, and this
+  // is where it comes from.
   aobOxygenHalfSaturation: AOB_OXYGEN_HALF_SATURATION,
   nobOxygenHalfSaturation: NOB_OXYGEN_HALF_SATURATION,
   // Each guild also saturates on its own substrate, so a mature colony works in
@@ -179,6 +190,30 @@ export const nitrogenCycleDefaults: NitrogenCycleConfig = {
   // before it clears.
   aobAmmoniaHalfSaturation: (0.05 * MW_NH3) / 1000,
   nobNitriteHalfSaturation: 0.009 * MW_NO2,
+  // Comammox finish what they start: the same cell oxidises the nitrite it
+  // makes, on its own curve. "Ca. N. kreftii" takes 12.5 µM of it (Sakoula et
+  // al., 2021) — thirty times the affinity N. inopinata has for nitrite, and
+  // the reason that enrichment never stood any. Per atom of N the cell puts
+  // 59 µmol of nitrite through where it puts 83 of ammonium (the same paper's
+  // pair of maxima), so its second step runs at 0.71 of its first.
+  aobNitriteHalfSaturation: 0.0125 * MW_NO2,
+  aobNitriteShare: 59 / 83,
+  // The cells' own answer to acid, beside what it does to their substrate and
+  // to the nitrous acid around them: a one-sided limb, half the pace at this pH
+  // and a tenth of it a unit below. The two comammox enrichments from aquarium
+  // filters grow at two thirds and a quarter of their best at pH 7 and not at
+  // all at 6 (Coon, 2024); Nitrospira sp. BO4 holds five sixths of its best at
+  // 6.3 (Ghimire, 2023) and N. inopinata oxidises at 6.5 nearly as fast as at
+  // 7.5 while growing at 0.12 a day against 0.20 (Liu et al., 2026). Those put
+  // the half-pace pH between 6.2 and 7.1; 6.5 is the tolerant end of the
+  // aquarium strains. NOB sit lower: Nitrospira defluvii oxidises at 6.5 at
+  // three quarters of its pace at 7.3 (Wegen et al., 2019), which this curve
+  // reproduces, and Blackburne et al. (2007) put the genus's optimum at 8.0–8.3.
+  //
+  // No alkaline limb: both guilds hold their pace to 8.5 and past it, over
+  // anything a tank's water reaches.
+  aobAcidHalfPh: 6.5,
+  nobAcidHalfPh: 6,
   // 0.1 mg/L NH₃-N, the low end of the 0.1–1 Anthonisen et al. (1976) saw nitrite
   // oxidation inhibited from: Nitrospira are the more sensitive of the NOB.
   nobAmmoniaInhibition: (0.1 * MW_NH3) / MW_N,
@@ -221,6 +256,10 @@ export const nitrogenCycleConfigMeta: NitrogenCycleConfigMeta[] = [
   { key: 'nobOxygenHalfSaturation', label: 'NOB O2 Half-Saturation', unit: 'mg/L', min: 0.05, max: 3, step: 0.05 },
   { key: 'aobAmmoniaHalfSaturation', label: 'AOB Free NH₃ Half-Saturation', unit: 'ppm', min: 0.0001, max: 0.2, step: 0.0001 },
   { key: 'nobNitriteHalfSaturation', label: 'NOB NO₂ Half-Saturation', unit: 'ppm', min: 0.05, max: 6, step: 0.05 },
+  { key: 'aobNitriteHalfSaturation', label: 'AOB NO₂ Half-Saturation', unit: 'ppm', min: 0.05, max: 25, step: 0.05 },
+  { key: 'aobNitriteShare', label: 'AOB NO₂ Carried On', unit: 'of its N', min: 0, max: 1, step: 0.05 },
+  { key: 'aobAcidHalfPh', label: 'AOB Half-Pace pH', unit: 'pH', min: 3, max: 7.5, step: 0.1 },
+  { key: 'nobAcidHalfPh', label: 'NOB Half-Pace pH', unit: 'pH', min: 3, max: 7.5, step: 0.1 },
   { key: 'nobAmmoniaInhibition', label: 'NOB Free NH₃ Inhibition', unit: 'ppm', min: 0.01, max: 3, step: 0.01 },
   { key: 'aobNitrousAcidInhibition', label: 'AOB HNO₂ Inhibition', unit: 'ppm', min: 0.1, max: 10, step: 0.1 },
   { key: 'nobNitrousAcidInhibition', label: 'NOB HNO₂ Inhibition', unit: 'ppm', min: 0.01, max: 3, step: 0.01 },
