@@ -103,6 +103,7 @@ export default defineConfig({
             { label: 'Plants', link: '/subsystems/plants/' },
             { label: 'Algae', link: '/subsystems/algae/' },
             { label: 'Livestock', link: '/subsystems/livestock/' },
+            { label: 'Colonies', link: '/subsystems/colonies/' },
             { label: 'Actions', link: '/subsystems/actions/' },
             { label: 'Alerts & logging', link: '/subsystems/alerts-and-logging/' },
             { label: 'State & persistence', link: '/subsystems/state-and-persistence/' },

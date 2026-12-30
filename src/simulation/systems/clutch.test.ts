@@ -15,7 +15,7 @@ import {
   thinClutch,
 } from './clutch.js';
 import { hatchling, organics } from './deb.js';
-import { waterStressors } from './fish-health.js';
+import { waterStressors } from './animal-health.js';
 import { speciesHardiness } from '../livestock/tolerance.js';
 import { waterToxins } from './toxicokinetics.js';
 
@@ -38,7 +38,7 @@ describe('eggHarmRate', () => {
 
   it('is the fish water channel at the species hardiness, eggSensitivity times as hard, as a share an hour', () => {
     const water = withNitrite(8);
-    const damage = waterStressors('neon_tetra', neon, waterToxins(water), water, volume, config).reduce(
+    const damage = waterStressors(FISH_SPECIES_DATA.neon_tetra, neon, waterToxins(water), water, volume, config).reduce(
       (sum, f) => sum + f.amount,
       0
     );
@@ -48,7 +48,7 @@ describe('eggHarmRate', () => {
 
   it('harms a brood its mother carries as hard as her, at her hardiness', () => {
     const water = withNitrite(8);
-    const damage = waterStressors('guppy', speciesHardiness('guppy'), waterToxins(water), water, volume, config).reduce(
+    const damage = waterStressors(FISH_SPECIES_DATA.guppy, speciesHardiness('guppy'), waterToxins(water), water, volume, config).reduce(
       (sum, f) => sum + f.amount,
       0
     );

@@ -8,7 +8,9 @@
 
 import {
   isAlgaeKind,
+  isColonySpecies,
   type AlgaeKind,
+  type ColonySpecies,
   type Clutch,
   type FishSex,
   type FishSpecies,
@@ -135,14 +137,14 @@ export interface FryRosterRow extends Vital {
 }
 
 /**
- * A bloom: a population, not a roster of individuals — coverage in place of a
- * count, and no dots, because there is nobody in there to count.
+ * A bloom or a colony: a population, not a roster of individuals — a figure
+ * read off its budget, and no dots, because it keeps no individuals.
  */
 export interface PopulationRosterRow extends Vital {
   kind: 'population';
-  key: AlgaeKind;
+  key: AlgaeKind | ColonySpecies;
   name: string;
-  /** Coverage, as the reading book states it. */
+  /** A bloom's coverage, or a colony's head count. */
   figure: string;
   /** What the figure counts, where there is room to say it. */
   caption: string;
@@ -387,6 +389,7 @@ export function inspection(
   roster: Pick<RosterInput, 'fish' | 'plants'>
 ): Inspection | null {
   if (isAlgaeKind(key)) return { target: { kind: 'algae', bloom: key }, subtitle: '' };
+  if (isColonySpecies(key)) return { target: { kind: 'colony', species: key }, subtitle: '' };
   for (const group of roster.fish) {
     if (speciesKey(group.species) === key) {
       return {

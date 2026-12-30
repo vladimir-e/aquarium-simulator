@@ -13,6 +13,7 @@ import { doseAmmonia } from './dose-ammonia.js';
 import { filterClean, mediaSwap } from './filter-media.js';
 import { rootTab } from './root-tab.js';
 import { addFish, removeFish, sellFry } from './fish-management.js';
+import { addColony, removeColony } from './colony-management.js';
 
 export * from './types.js';
 export * from './top-off.js';
@@ -26,6 +27,7 @@ export * from './dose-ammonia.js';
 export * from './root-tab.js';
 export * from './filter-media.js';
 export * from './fish-management.js';
+export * from './colony-management.js';
 
 /**
  * Apply a user action to the simulation state.
@@ -78,5 +80,9 @@ function dispatch(state: SimulationState, action: Action, config: TunableConfig)
       return removeFish(state, action);
     case 'sellFry':
       return sellFry(state);
+    case 'addColony':
+      return addColony(state, action);
+    case 'removeColony':
+      return removeColony(state, action);
   }
 }

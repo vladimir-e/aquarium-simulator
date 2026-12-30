@@ -4,7 +4,7 @@
 
 ## Scenarios
 
-`npm run scenarios` runs every setup tank headless on a keeper's schedule and prints its readings at days 1, 7, 30, 90 and 300, each graded green/amber/red against a plausibility band. A run is 90 days by default and any length with `--days`; the final day is always sampled. Beside the water chemistry, `waste` reads the organic waste standing in the water and `mulm` what the bed holds, both in mg/L — mulm per litre of tank, `—` over a bare bottom. `AOB` and `NOB` are the colonies in bacteria units, `on media` the part of each on the filter media, and `fish mass mean` is grams a fish, all ungraded; `fish reserve` is how full the fish's reserves run, which drains weeks before `fish health` falls. A line under the table counts each species alive on every sample day.
+`npm run scenarios` runs every setup tank headless on a keeper's schedule and prints its readings at days 1, 7, 30, 90 and 300, each graded green/amber/red against a plausibility band. A run is 90 days by default and any length with `--days`; the final day is always sampled. Beside the water chemistry, `waste` reads the organic waste standing in the water and `mulm` what the bed holds, both in mg/L — mulm per litre of tank, `—` over a bare bottom. `AOB` and `NOB` are the colonies in bacteria units, `on media` the part of each on the filter media, and `fish mass mean` is grams a fish, all ungraded; `fish reserve` is how full the fish's reserves run, which drains weeks before `fish health` falls. A colony adds its mass in grams and its condition. A line under the table counts each species alive on every sample day, a colony by its head count.
 
 ```bash
 npm run scenarios                                  # every setup, 90 days
@@ -31,6 +31,7 @@ Tweaks apply to every setup in the run:
 | `--<chore>=off` | Drop that chore from the schedule |
 | `--plant=java_fern:3:40` | Add a plant group (species:count:size, size a % of one full unit, from `MIN_PLANTABLE_SIZE` (1) to 100) |
 | `--fish=neon_tetra:6:40`, `--fish=off` | Add a group of females (species:count:size, size a % of grown length from a hatchling's to 90, 80 when left out), or take every fish out |
+| `--colony=pest_snail:5` | Add a colony of snails by head count (species:count; `pest_snail`, `nerite`) |
 | `--rock=calcite_rock:2` | Add hardscape pieces (type:count) |
 | `--tap-kh=8` | Tap water carbonate hardness, dKH |
 | `--tap-gh=10` | Tap water general hardness, dGH |
@@ -66,6 +67,8 @@ npx tsx src/cli/sim.ts new --preset=planted --tank-gal=10 --name=my-run [--no-se
 
 npx tsx src/cli/sim.ts add plant --species=amazon_sword --size=50
 npx tsx src/cli/sim.ts add fish --species=neon_tetra --count=6 --size=40
+npx tsx src/cli/sim.ts add colony --species=pest_snail --count=5
+npx tsx src/cli/sim.ts remove colony pest_snail 0.5   # a share of it, all by default
 npx tsx src/cli/sim.ts tick 5d
 
 npx tsx src/cli/sim.ts observe

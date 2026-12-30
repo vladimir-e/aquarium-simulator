@@ -7,7 +7,6 @@ import {
   gutRoom,
   ration,
   reserveYield,
-  shareCapped,
   swallow,
   type Pace,
 } from './digestion.js';
@@ -129,50 +128,6 @@ describe('the gut', () => {
     }
     expect(fullPaceLine(0.5, config)).toBe(1);
     expect(fullPaceLine(0, config)).toBe(1);
-  });
-});
-
-describe('shareCapped', () => {
-  it('gives every weight its share in full while the caps have room', () => {
-    const { taken, overflow } = shareCapped([1, 2], [1, 1], 0.3);
-    expect(taken[0]).toBeCloseTo(0.1, 12);
-    expect(taken[1]).toBeCloseTo(0.2, 12);
-    expect(overflow).toBe(0);
-  });
-
-  it('splits by weight, a zero weight taking nothing', () => {
-    const { taken } = shareCapped([1, 3, 0], [1, 1, 1], 0.2);
-    expect(taken[1] / taken[0]).toBeCloseTo(3, 12);
-    expect(taken[2]).toBe(0);
-  });
-
-  it('returns one share per weight, each capped by its pair', () => {
-    const { taken } = shareCapped([1, 1, 1], [0.1, 0, 5], 3);
-    expect(taken).toHaveLength(3);
-    expect(taken).toEqual([0.1, 0, 1]);
-  });
-
-  it('overflows everything when every cap is zero', () => {
-    const { taken, overflow } = shareCapped([1, 2], [0, 0], 0.5);
-    expect(taken).toEqual([0, 0]);
-    expect(overflow).toBeCloseTo(0.5, 12);
-  });
-
-  it('overflows everything when nobody weighs in, and nothing of nothing', () => {
-    expect(shareCapped([0, 0], [1, 1], 0.2)).toEqual({ taken: [0, 0], overflow: 0.2 });
-    expect(shareCapped([1, 1], [1, 1], 0)).toEqual({ taken: [0, 0], overflow: 0 });
-  });
-
-  it('takes no NaN from an endless amount: a zero weight takes nothing, the rest their caps', () => {
-    const { taken, overflow } = shareCapped([0, 1], [1, 0.5], Infinity);
-    expect(taken).toEqual([0, 0.5]);
-    expect(overflow).toBe(Infinity);
-  });
-
-  it('accounts for every gram', () => {
-    const amount = 2;
-    const { taken, overflow } = shareCapped([3, 1, 2, 0], [0.4, 1, 0.2, 1], amount);
-    expect(taken.reduce((sum, g) => sum + g, 0) + overflow).toBeCloseTo(amount, 12);
   });
 });
 

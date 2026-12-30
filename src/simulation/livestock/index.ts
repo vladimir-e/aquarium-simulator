@@ -1,7 +1,8 @@
 /**
  * Livestock processing — every fish's hour: its loads follow the water, its
  * budget runs on what its gut digests, it eats, and its health moves; the
- * dead leave the tank. Every clutch develops an hour, laid or carried.
+ * dead leave the tank. Every clutch develops an hour, laid or carried. The
+ * colonies live theirs beside them, all of them eating from the food at once.
  *
  * Called during ACTIVE tier processing in tick.ts (after plants). Returns the
  * updated state, the effects of what the fish ate, passed, burned and left,
@@ -12,22 +13,22 @@ import { produce } from 'immer';
 import type { SimulationState } from '../state.js';
 import type { Effect } from '../core/effects.js';
 import type { TunableConfig } from '../config/index.js';
-import { WASTE_NUTRIENTS } from '../config/nutrients.js';
-import { burn, excrete, fishPace, processMetabolism, type FishHour, type Release } from '../systems/metabolism.js';
+import { fishPace, processMetabolism, type FishHour } from '../systems/metabolism.js';
 import { processHealth } from '../systems/fish-health.js';
 import { oxygenPace, repairAsked } from '../systems/reserve.js';
-import { FISH_COMPOSITION, fishParams } from '../systems/fish-body.js';
+import { fishParams } from '../systems/fish-body.js';
 import type { VitalityResult } from '../systems/vitality.js';
-import type { Pace } from '../systems/digestion.js';
+import { gutRoom, type Pace } from '../systems/digestion.js';
+import { serve } from '../systems/foraging.js';
 import { calculateO2Saturation } from '../core/gases.js';
-import { mintAmmonia } from '../systems/nitrogen-cycle.js';
 import { createLog } from '../core/logging.js';
 import { sum } from '../core/sum.js';
-import { scaleOrganics, type Organics } from '../core/organics.js';
+import { addOrganics, scaleOrganics, type Organics } from '../core/organics.js';
 import { clutchOrganics, clutchesWithMothers, developClutch } from '../systems/clutch.js';
 import { loadFish, waterToxins } from '../systems/toxicokinetics.js';
-import { getPpm } from '../resources/index.js';
 import { speciesPace } from './species.js';
+import { openColonies, type ColonyHour } from './colonies/index.js';
+import { burnEffects, excretionEffects, poolEffect } from './release.js';
 
 export interface LivestockProcessingResult {
   state: SimulationState;
@@ -37,6 +38,9 @@ export interface LivestockProcessingResult {
   hours: FishHour[];
   /** Each fish's vitality this tick, in `state.fish` order, the dead included */
   vitalities: VitalityResult[];
+  /** Each colony's hour, in `state.colonies` order, the dead included */
+  colonies: ColonyHour[];
+  /** What the fish passed. */
   feces: Organics;
   excreted: Organics;
   /** Grams of organics the fish and their embryos burned. */
@@ -54,33 +58,9 @@ export function tankPaces(
   return state.fish.map((fish) => fishPace(fish, water, saturation, config.livestock));
 }
 
-/** What a fish's burn or excretion does to the water: gill NH3 and minerals in, O2 out, CO2 in. */
-function releaseEffects(released: Release, water: number, source: string): Effect[] {
-  const effects: Effect[] = [
-    ...mintAmmonia(released.ammonia, 'active', 'fish-gill-excretion'),
-    ...WASTE_NUTRIENTS.map(
-      (nutrient): Effect => ({ tier: 'active', resource: nutrient, delta: released.minerals[nutrient], source: 'fish-gill-excretion' })
-    ),
-    { tier: 'active', resource: 'oxygen', delta: -getPpm(released.oxygen, water), source },
-    { tier: 'active', resource: 'co2', delta: getPpm(released.co2, water), source },
-  ];
-  return effects.filter(({ delta }) => delta !== 0);
-}
-
-export function burnEffects(grams: number, water: number, source: string): Effect[] {
-  return releaseEffects(burn(grams, FISH_COMPOSITION), water, source);
-}
-
-export function excretionEffects(excess: Organics, water: number, source: string): Effect[] {
-  return releaseEffects(excrete(excess), water, source);
-}
-
-const organic = (resource: 'food' | 'waste', organics: Organics, source: string): Effect[] =>
-  organics.grams !== 0 ? [{ tier: 'active', resource, delta: organics, source }] : [];
-
 /** The livestock's hour on one level of oxygen. */
 export interface LivestockBreath {
-  /** What the fish eat, pass, excrete and burn, and what their embryos burn. */
+  /** What the livestock eat, pass, excrete and burn, and what the embryos burn. */
   effects: Effect[];
   /** The hour lived out in the tank as the flora left it: health moved, the dead gone. */
   settle: (planted: SimulationState) => LivestockProcessingResult;
@@ -97,7 +77,7 @@ export function processLivestock(
 
 /** The livestock's hour up to where it breathes, on the water the flora fed from: its loads stepped. */
 export function openLivestock(
-  state: Pick<SimulationState, 'fish' | 'clutches' | 'resources'>,
+  state: SimulationState,
   config: TunableConfig
 ): (oxygen: number) => LivestockBreath {
   const livestock = config.livestock;
@@ -109,19 +89,24 @@ export function openLivestock(
   );
   const opening = tankPaces({ ...state, fish }, config);
   const healing = fish.map((f, i) => repairAsked(f.budget, fishParams(f), f.health, opening[i].supply, livestock));
+  const colonies = openColonies(state, levels, config);
 
   return (oxygen) => {
     const omega = oxygenPace(oxygen, saturation, livestock.oxygenHalfSaturation);
     const paces = opening.map((pace) => ({ ...pace, omega }));
-    const metabolism = processMetabolism(fish, paces, healing, state.resources, livestock);
+    const metabolism = processMetabolism(fish, paces, healing, livestock);
+    const crowd = colonies(omega);
+    const fishAsks = metabolism.hours.map((hour) => ({ room: gutRoom(hour.fish, hour.pace), share: 1 }));
+    const meals = serve([...fishAsks, ...crowd.foodAsks], state.resources.food);
     const embryos = state.clutches.map((clutch) => developClutch(clutch, temperature, omega));
     const developed = sum(embryos.map(({ burned }) => burned));
     const effects: Effect[] = [
-      ...organic('food', scaleOrganics(metabolism.foodConsumed, -1), 'fish-metabolism'),
-      ...organic('waste', metabolism.feces, 'fish-metabolism'),
+      ...poolEffect('food', scaleOrganics(addOrganics(...meals), -1), 'feeding'),
+      ...poolEffect('waste', metabolism.feces, 'fish-metabolism'),
       ...excretionEffects(metabolism.excreted, water, 'fish-digestion'),
       ...burnEffects(metabolism.burned, water, 'fish-respiration'),
       ...burnEffects(developed, water, 'fish-broods'),
+      ...crowd.effects,
     ];
 
     const settle = (planted: SimulationState): LivestockProcessingResult => {
@@ -134,24 +119,26 @@ export function openLivestock(
       const health = processHealth({
         fish: state.fish,
         hours: metabolism.hours,
-        fed: metabolism.updatedFish,
+        fed: metabolism.hours.map((hour, i) => ({ ...hour.fish, gut: addOrganics(hour.fish.gut, meals[i]) })),
         resources: { ...planted.resources, oxygen },
         plants: planted.plants,
         tankCapacity: planted.tank.capacity,
         config: livestock,
         carried: state.fish.map((f) => carried.get(f.id) ?? 0),
       });
+      const crowded = crowd.settle(planted, meals.slice(state.fish.length));
       return {
-        state: produce(planted, (draft) => {
+        state: produce(crowded.state, (draft) => {
           draft.fish = health.survivingFish;
           draft.clutches = clutchesWithMothers(clutches, draft.fish);
           for (const fishName of health.deadFishNames) {
             draft.logs.push(createLog(draft.tick, 'simulation', 'warning', `${fishName} died`, 'fish-died'));
           }
         }),
-        effects: [...effects, ...organic('waste', health.deathWaste, 'fish-death')],
+        effects: [...effects, ...poolEffect('waste', health.deathWaste, 'fish-death'), ...crowded.effects],
         hours: metabolism.hours,
         vitalities: health.vitalities,
+        colonies: crowded.hours,
         feces: metabolism.feces,
         excreted: metabolism.excreted,
         burned: metabolism.burned + developed,

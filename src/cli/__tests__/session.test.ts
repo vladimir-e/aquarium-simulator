@@ -77,7 +77,7 @@ describe('session roundtrip', () => {
   it('moves its version whenever the shape it saves moves', () => {
     const state = createSimulation(
       { tankCapacity: 40, substrate: { type: 'aqua_soil' }, hardscape: { items: [{ id: 'rock', type: 'calcite_rock' }] } },
-      { fish: [{ species: 'guppy', count: 1 }], plants: [{ species: 'java_fern', count: 1 }] },
+      { fish: [{ species: 'guppy', count: 1 }], colonies: [{ species: 'nerite', count: 1 }], plants: [{ species: 'java_fern', count: 1 }] },
       1
     );
     state.clutches.push({ id: 'clutch', species: 'guppy', eggs: 1, development: 0 });
@@ -90,7 +90,7 @@ describe('session roundtrip', () => {
     const shape = createHash('sha256').update([...new Set(paths(saved, ''))].sort().join('\n')).digest('hex').slice(0, 12);
 
     // A new shape here takes a bump of SESSION_VERSION with it, and then both are recorded.
-    expect({ version: SESSION_VERSION, shape }).toEqual({ version: 27, shape: '0c9b6dea1cf6' });
+    expect({ version: SESSION_VERSION, shape }).toEqual({ version: 28, shape: '84e7d84d4247' });
   });
 
   it('refuses to load a missing session', () => {

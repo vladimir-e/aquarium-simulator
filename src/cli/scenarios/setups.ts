@@ -1,5 +1,5 @@
 import type { SimulationConfig } from '../../simulation/state.js';
-import type { PresetSeed, SeedFishGroup, SeedPlantGroup } from '../../simulation/seed.js';
+import type { PresetSeed, SeedColonyGroup, SeedFishGroup, SeedPlantGroup } from '../../simulation/seed.js';
 import type { SubstrateType } from '../../simulation/equipment/substrate.js';
 import type { FilterType } from '../../simulation/equipment/filter.js';
 import type { HardscapeType } from '../../simulation/equipment/hardscape.js';
@@ -37,6 +37,8 @@ export interface Setup {
   ato: boolean;
   plants: SeedPlantGroup[];
   fish: SeedFishGroup[];
+  /** Snails kept by the crowd, none when left out. */
+  colonies?: SeedColonyGroup[];
   cycled: boolean;
   schedule: Schedule;
   /** Share of the bed's mulm the gravel vac pulls out at every water change. */
@@ -103,6 +105,7 @@ export function toSeed(setup: Setup): PresetSeed {
     bacteria: setup.cycled ? 'cycled' : undefined,
     plants: setup.plants,
     fish: setup.fish,
+    colonies: setup.colonies,
   };
 }
 

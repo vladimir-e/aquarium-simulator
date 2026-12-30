@@ -17,6 +17,7 @@ function describe(setup: Setup): string {
     ...(setup.doser === null ? [] : [`doser ${setup.doser} ml/d`]),
     `${setup.plants.reduce((n, p) => n + (p.count ?? 1), 0)} plants`,
     `${setup.fish.reduce((n, f) => n + (f.count ?? 1), 0)} fish`,
+    ...(setup.colonies ?? []).map(({ species, count }) => `${count} ${species.replaceAll('_', ' ')}`),
     setup.cycled ? 'cycled' : 'uncycled',
   ];
   return parts.join(' · ');
@@ -50,7 +51,7 @@ function grid(header: string[], rows: Text[][], leftAligned: number): string {
 
 export function renderTable(result: ScenarioResult, { color, label }: { color: boolean; label: string }): string {
   const header = ['reading', 'unit', ...result.days.map((d) => `d${d}`)];
-  const rows = READINGS.map((r) => [
+  const rows = READINGS.filter((r) => !r.sparse || result.cells[r.id].some(({ value }) => value !== null)).map((r) => [
     { text: r.label },
     { text: r.unit },
     ...result.cells[r.id].map((cell) => cellText(cell, r.digits, color)),

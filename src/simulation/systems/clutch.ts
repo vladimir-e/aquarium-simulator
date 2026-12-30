@@ -10,7 +10,7 @@ import type { LivestockConfig, ToxinVector } from '../config/livestock.js';
 import { hourlyDraw } from '../core/kinetics.js';
 import { draw, type RngState } from '../core/rng.js';
 import { sum } from '../core/sum.js';
-import { waterStressors } from './fish-health.js';
+import { waterStressors } from './animal-health.js';
 import { eggMass, eggOrganics } from './fish-body.js';
 
 /** Every laid clutch, and each brood whose mother is among `fish`. */
@@ -46,7 +46,7 @@ export function eggHarmRate(
   waterVolume: number,
   config: LivestockConfig
 ): number {
-  const stressors = waterStressors(clutch.species, hardiness, toxins, resources, waterVolume, config);
+  const stressors = waterStressors(FISH_SPECIES_DATA[clutch.species], hardiness, toxins, resources, waterVolume, config);
   const damage = sum(stressors.map((f) => f.amount));
   const sensitivity = clutch.motherId === undefined ? config.eggSensitivity : 1;
   return (sensitivity * damage) / 100;

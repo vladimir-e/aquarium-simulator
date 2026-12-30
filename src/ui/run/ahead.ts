@@ -16,6 +16,7 @@ import {
   ration,
   type AlgaeKind,
   type BloomHour,
+  type ColonyHour,
   type Effect,
   type FishHour,
   type FloraFluxes,
@@ -27,6 +28,7 @@ import {
   type VitalityResult,
 } from '../../simulation/index.js';
 import { getPh } from '../../simulation/core/carbonate.js';
+import { GILL_EXCRETION } from '../../simulation/livestock/release.js';
 import { runHour } from '../../simulation/tick.js';
 import type { FormVector, TunableConfig } from '../../simulation/config/index.js';
 import type { OrganicResourceKey } from '../../simulation/resources/index.js';
@@ -64,14 +66,16 @@ export interface HourAhead {
   plants: PlantAhead[];
   /** In `state.fish` order. */
   fish: FishAhead[];
+  /** In `state.colonies` order. */
+  colonies: ColonyHour[];
   algae: Record<AlgaeKind, BloomAhead>;
   /** The substrate's day of light the tick reads, mol/m²/d. */
   dailyLight: number;
   /** Waste the plants shed — their steady rate, apart from a death's one-off lump. */
   shedding: Organics;
-  /** Waste the fish pass and their clutches leave. */
+  /** Waste the fish and the colonies pass, and their clutches and young leave. */
   fishWaste: Organics;
-  /** mg of NH₃ the fish excrete through their gills. */
+  /** mg of NH₃ the livestock excrete through their gills. */
   gillAmmonia: number;
   /** Grams of food a day that would pay the fish's upkeep at the hour's pace; null when no amount of it would. */
   ration: number | null;
@@ -90,7 +94,7 @@ export interface HourAhead {
 const gillAmmonia = (effects: readonly Effect[]): number =>
   sum(
     effects.flatMap((effect) =>
-      effect.resource === 'ammonia' && effect.source === 'fish-gill-excretion' ? [effect.delta] : []
+      effect.resource === 'ammonia' && effect.source === GILL_EXCRETION ? [effect.delta] : []
     )
   );
 
@@ -116,6 +120,7 @@ export function readHourAhead(state: SimulationState, config: TunableConfig): Ho
       hour: livestock.hours[i],
       broods: bodies.bred.has(fish.id),
     })),
+    colonies: livestock.colonies,
     algae: mapKinds((kind) => {
       const { vitality, light, fluxes, shedding, waterUptake, allelopathy } = flora.algae[kind];
       return {
@@ -131,7 +136,11 @@ export function readHourAhead(state: SimulationState, config: TunableConfig): Ho
     }),
     dailyLight: dailyLightIntegral(settled.resources.lightByHour),
     shedding: flora.shedding,
-    fishWaste: addOrganics(livestock.feces, bodies.waste),
+    fishWaste: addOrganics(
+      livestock.feces,
+      bodies.waste,
+      ...livestock.colonies.flatMap(({ feces, lost }) => [feces, lost])
+    ),
     gillAmmonia: gillAmmonia(livestock.effects),
     ration: Number.isFinite(daily) ? daily : null,
     water: living.resources.water,

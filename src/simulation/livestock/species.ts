@@ -69,10 +69,8 @@ export type SpeciesBudget =
   | { kind: 'entry'; entry: AmpEntry; shape?: Pick<HobbyFigures, 'adultLengthCm'> }
   | { kind: 'proxy'; base: AmpEntry; figures: Omit<HobbyFigures, 'temperatureC'> };
 
-/**
- * Fish species characteristics.
- */
-export interface FishSpeciesData {
+/** What an animal is, a fish or a colony: the water it is kept in and the budget it runs on. */
+export interface AnimalTraits {
   /** Display name */
   name: string;
   /** Hardiness factor 0-1 (higher = more tolerant of stressors) */
@@ -85,9 +83,17 @@ export interface FishSpeciesData {
   ghRange: [number, number];
   /** Maximum tolerable circulation in tank volumes per hour */
   maxTurnover: number;
+  /** Calcite saturation under which its shell wears; absent where it has none. */
+  shellEdge?: number;
+  budget: SpeciesBudget;
+}
+
+/**
+ * Fish species characteristics.
+ */
+export interface FishSpeciesData extends AnimalTraits {
   /** Reproduction parameters */
   breeding: FishBreedingData;
-  budget: SpeciesBudget;
 }
 
 /**
@@ -191,7 +197,8 @@ function readBudget(budget: SpeciesBudget, temperatureC: number): AmpReading {
   return readEntry(proxyEntry(budget.base.parameters, { ...budget.figures, temperatureC }));
 }
 
-interface SpeciesReading {
+/** A species' budget and thermal curve as the engine runs them, and what they imply. */
+export interface AnimalReading {
   deb: DebParams;
   thermal: ThermalParams;
   female: LifeHistory;
@@ -199,25 +206,24 @@ interface SpeciesReading {
 }
 
 /** °C at the middle of the species' preferred range: where its hobby figures are read and its shop raises it. */
-export function midRangeTemperature(species: FishSpecies): number {
-  const [low, high] = FISH_SPECIES_DATA[species].temperatureRange;
-  return (low + high) / 2;
-}
+export const midRangeTemperature = (species: FishSpecies): number => bandMiddle(FISH_SPECIES_DATA[species]);
 
-function readSpecies(species: FishSpecies): SpeciesReading {
-  const midRange = midRangeTemperature(species);
-  const reading = readBudget(FISH_SPECIES_DATA[species].budget, midRange);
+const bandMiddle = ({ temperatureRange: [low, high] }: Pick<AnimalTraits, 'temperatureRange'>): number => (low + high) / 2;
+
+export function readAnimal(traits: Pick<AnimalTraits, 'temperatureRange' | 'budget'>): AnimalReading {
+  const midRange = bandMiddle(traits);
+  const reading = readBudget(traits.budget, midRange);
   return {
     deb: fromAmP(reading),
-    thermal: bandThermal(reading.T_A, FISH_SPECIES_DATA[species].temperatureRange),
+    thermal: bandThermal(reading.T_A, traits.temperatureRange),
     female: impliedFigures(reading, midRange),
     incubationDays: incubationDays(reading),
   };
 }
 
-const readings: Partial<Record<FishSpecies, SpeciesReading>> = {};
+const readings: Partial<Record<FishSpecies, AnimalReading>> = {};
 
-const readingOf = (species: FishSpecies): SpeciesReading => (readings[species] ??= readSpecies(species));
+const readingOf = (species: FishSpecies): AnimalReading => (readings[species] ??= readAnimal(FISH_SPECIES_DATA[species]));
 
 export const debParams = (species: FishSpecies): Readonly<DebParams> => readingOf(species).deb;
 

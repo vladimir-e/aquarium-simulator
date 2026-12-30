@@ -395,6 +395,7 @@ function createValidSimulation(): PersistedSimulation {
     },
     plants: [],
     fish: [],
+    colonies: [],
     clutches: [],
     algae: emptyBlooms(),
     rng: { seed: 1, counter: 0 },

@@ -5,6 +5,8 @@
 
 import type { Resources, SimulationState } from './state.js';
 import type { FishSex, FishSpecies } from './livestock/species.js';
+import type { ColonySpecies } from './livestock/colonies/species.js';
+import { stockColony } from './livestock/colonies/body.js';
 import type { PlantSpecies } from './plants/species.js';
 import {
   calculateSoilExchange,
@@ -83,6 +85,12 @@ export interface SeedFishGroup {
   sex?: FishSex;
 }
 
+/** A colony by its head count; one group a species. */
+export interface SeedColonyGroup {
+  species: ColonySpecies;
+  count: number;
+}
+
 export interface SeedPlantGroup {
   species: PlantSpecies;
   /** Defaults to 1. */
@@ -106,6 +114,7 @@ export interface TankSeed {
 /** Nothing here is validated or clamped — see the docs portal, State & persistence § Starting state. */
 export interface PresetSeed extends TankSeed {
   fish?: SeedFishGroup[];
+  colonies?: SeedColonyGroup[];
   plants?: SeedPlantGroup[];
 }
 
@@ -376,7 +385,7 @@ export function seedColony(state: SimulationState): void {
 }
 
 export function applySeed(state: SimulationState, seed: PresetSeed, plantsConfig: PlantsConfig): void {
-  const { fish, plants, ...tank } = seed;
+  const { fish, colonies, plants, ...tank } = seed;
 
   for (const group of fish ?? []) {
     for (let i = 0; i < (group.count ?? 1); i++) {
@@ -390,6 +399,8 @@ export function applySeed(state: SimulationState, seed: PresetSeed, plantsConfig
       );
     }
   }
+
+  state.colonies = (colonies ?? []).map(({ species, count }) => stockColony(species, count));
 
   for (const group of plants ?? []) {
     for (let i = 0; i < (group.count ?? 1); i++) {

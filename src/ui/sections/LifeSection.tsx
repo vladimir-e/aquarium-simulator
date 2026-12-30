@@ -116,6 +116,11 @@ export function LifeSection({
 
   const remove = (): void => {
     if (!inspecting || inspecting.target.kind === 'algae') return;
+    if (inspecting.target.kind === 'colony') {
+      sim.executeAction({ type: 'removeColony', species: inspecting.target.species });
+      setInspect(null);
+      return;
+    }
     const { kind, id } = inspecting.target;
     sim.executeAction(
       kind === 'fish' ? { type: 'removeFish', fishId: id } : { type: 'removePlant', plantId: id }
@@ -143,7 +148,7 @@ export function LifeSection({
       >
         <div className="flex flex-col gap-1">
           <ModuleGroup title="Fish" meta={rosterSummary(state)}>
-            <Roster layout="fish" rows={tables.fish} handlers={handlers('fish')} />
+            <Roster layout="fish" rows={[...tables.fish, ...book.roster.colonies]} handlers={handlers('fish')} />
             {tables.fish.length === 0 && (
               <RosterEmpty
                 species="neon_tetra"

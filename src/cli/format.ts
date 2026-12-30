@@ -6,6 +6,9 @@ import {
   ALGAE,
   ALGAE_KINDS,
   bloomCoverage,
+  COLONY_SPECIES_DATA,
+  colonyMass,
+  headCount,
   getDgh,
   getDkh,
   getPh,
@@ -142,6 +145,10 @@ export function renderObserve(session: Session): string {
     `**Fish (${state.fish.length})** ${
       state.fish.length ? `avg health ${avgFishHealth}%` : '—'
     }${sick(readFish(state, session.config, ahead))}`,
+    ...state.colonies.map(
+      (colony) =>
+        `**${COLONY_SPECIES_DATA[colony.species].name} (~${Math.round(headCount(colony))})** ${round(colonyMass(colony), 2)}g · condition ${round(colony.condition, 0)}%`
+    ),
     `**Plants (${state.plants.length})** ${
       state.plants.length
         ? `avg condition ${avgPlantCondition}% · reserve ${sharePercent(meanReserve(state, session.config))}%`

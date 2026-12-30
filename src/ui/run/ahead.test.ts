@@ -200,7 +200,7 @@ describe('readHourAhead', () => {
         delta('waste', 'fish-metabolism') + delta('waste', 'dead-eggs') + delta('waste', 'fish-milt'),
         12
       );
-      expect(ahead.gillAmmonia).toBeCloseTo(delta('ammonia', 'fish-gill-excretion'), 12);
+      expect(ahead.gillAmmonia).toBeCloseTo(delta('ammonia', 'gill-excretion'), 12);
       expect(bodies.state.fish.length).toBeGreaterThan(0);
       readsTheRot(state, next);
     }

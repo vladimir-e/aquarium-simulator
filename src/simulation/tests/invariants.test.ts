@@ -49,6 +49,7 @@ import { findSetup, SETUPS, toConfig, toSeed, type Setup } from '../../cli/scena
 import { totalFishMass } from '../actions/fish-management.js';
 import { keepTank } from '../../cli/scenarios/run.js';
 import { fishRecord, holdingEggs } from './fish.js';
+import { colonyOrganics, headCount, stockColony } from '../livestock/colonies/body.js';
 
 function run(state: SimulationState, hours: number, config = DEFAULT_CONFIG): SimulationState {
   let running = state;
@@ -56,10 +57,10 @@ function run(state: SimulationState, hours: number, config = DEFAULT_CONFIG): Si
   return running;
 }
 
-/** The organic matter the fish hold: their budgets and every clutch, laid or carried, at their composition, and their guts. */
-function livestockOrganics({ fish, clutches }: Pick<SimulationState, 'fish' | 'clutches'>): Organics {
+/** The organic matter the livestock hold: the fish's budgets and every clutch, laid or carried, at their composition, their guts, and the colonies. */
+function livestockOrganics({ fish, clutches, colonies = [] }: Pick<SimulationState, 'fish' | 'clutches'> & Partial<Pick<SimulationState, 'colonies'>>): Organics {
   const bodies = sum(fish.map(fishOrganics)) + sum(clutches.map(clutchOrganics));
-  return addOrganics(portion(FISH_COMPOSITION, bodies), ...fish.map((f) => f.gut));
+  return addOrganics(portion(FISH_COMPOSITION, bodies), ...fish.map((f) => f.gut), ...colonies.map(colonyOrganics));
 }
 
 /** Every organic pool, whatever it was made of: food, the livestock's, the standing waste and the bed's mulm. */
@@ -275,6 +276,33 @@ describe('nitrogen mass', () => {
     expect(hatchlings.length).toBeGreaterThan(0);
     expect(hatchlings.length).toBeLessThan(30);
     expect(nitrogenInPools(end) / nitrogenInPools(start)).toBeCloseTo(1, 10);
+  });
+
+  it('is conserved with every mineral as snails boom on food left lying and film, then starve, against the food alone', () => {
+    const { foodNitrogenFraction: n } = DEFAULT_CONFIG.livestock;
+    const minerals = DEFAULT_CONFIG.nutrients.foodMineralContent;
+    const start = produce(cycledBareTank(), (draft) => {
+      draft.equipment.substrate.type = 'gravel';
+      draft.colonies = [stockColony('pest_snail', 60), stockColony('nerite', 4)];
+      draft.algae.film = bloomAt(draft, 'film', 20);
+    });
+    let state = start;
+    let fed = 0;
+    let most = 0;
+    const heads = ({ colonies }: SimulationState): number => sum(colonies.map(headCount));
+    for (let day = 0; day < 50; day++) {
+      const meal = day < 20 ? 0.3 : 0;
+      fed += meal;
+      state = run(produce(state, (draft) => void (draft.resources.food = addOrganics(draft.resources.food, ofFood(meal)))), 24);
+      most = Math.max(most, heads(state));
+    }
+
+    expect(most).toBeGreaterThan(heads(start));
+    expect(heads(state)).toBeLessThan(most / 2);
+    expect((nitrogenInPools(state) - fed * n) / nitrogenInPools(start)).toBeCloseTo(1, 10);
+    for (const m of WASTE_NUTRIENTS) {
+      expect((mineralsInPools(state, m) - fed * minerals[m]) / mineralsInPools(start, m)).toBeCloseTo(1, 10);
+    }
   });
 
   it('is conserved over a month of guppies breeding, hunting their fry, growing and wearing, against the food alone', () => {
@@ -515,6 +543,10 @@ describe('carbon mass', () => {
         const doomed = plantRecord({ id: 'doomed', species: 'amazon_sword', size: 50, condition: 0.01 });
         doomed.budget.reserve = 0;
         draft.plants = [plantRecord({ id: 'fern', species: 'java_fern', size: 60 }), doomed];
+        draft.colonies = [
+          { ...stockColony('pest_snail', 200), condition: 40 },
+          { ...stockColony('nerite', 3), condition: 0.001, load: { ammonia: 1, nitrite: 20, nitrate: 0, co2: 0 } },
+        ];
         for (const kind of ALGAE_KINDS) draft.algae[kind] = bloomAt(draft, kind, 20);
         draft.resources.food = ofFood(0.5);
         draft.resources.waste = portion(LEAN, 2);
@@ -530,13 +562,14 @@ describe('carbon mass', () => {
     ['aerated', 8],
     ['anoxic', 0],
   ])(
-    'is conserved across whole ticks in a sealed %s tank — fish eating, burning, breeding and dying, the flora fixing, respiring, shedding and dying, spores landing, every pool rotting and settling',
+    'is conserved across whole ticks in a sealed %s tank — livestock eating, burning, breeding and dying, the flora fixing, respiring, shedding and dying, spores landing, every pool rotting and settling',
     (_name, oxygen) => {
       const start = living(oxygen);
       const end = sealedHours(start, 48);
 
       expect(end.fish.map((f) => f.id)).not.toContain('fry');
       expect(end.plants.map((p) => p.id)).not.toContain('doomed');
+      expect(end.colonies.map((c) => c.species)).not.toContain('nerite');
       expect(end.clutches.find((clutch) => clutch.id === 'laid')?.eggs ?? 0).toBeLessThan(60);
       expect(end.resources.food.grams).toBeLessThan(start.resources.food.grams);
       expect(end.equipment.substrate.organicReserve.grams).toBeGreaterThan(start.equipment.substrate.organicReserve.grams);

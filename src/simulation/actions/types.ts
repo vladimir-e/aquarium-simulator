@@ -1,6 +1,7 @@
 import type { SimulationState } from '../state.js';
 import type { PlantSpecies } from '../plants/species.js';
 import type { FishSpecies } from '../livestock/species.js';
+import type { ColonySpecies } from '../livestock/colonies/species.js';
 import type { WaterChangeAmount } from './water-change.js';
 
 /** Target size for trimming, % of a full unit, from `MIN_PLANTABLE_SIZE` to 100. */
@@ -21,7 +22,9 @@ export type ActionType =
   | 'mediaSwap'
   | 'addFish'
   | 'removeFish'
-  | 'sellFry';
+  | 'sellFry'
+  | 'addColony'
+  | 'removeColony';
 
 export interface BaseAction {
   type: ActionType;
@@ -125,6 +128,20 @@ export interface SellFryAction extends BaseAction {
   // No parameters - removes every fry in the tank
 }
 
+export interface AddColonyAction extends BaseAction {
+  type: 'addColony';
+  species: ColonySpecies;
+  /** How many animals go in, a whole number: joining those already there */
+  count: number;
+}
+
+export interface RemoveColonyAction extends BaseAction {
+  type: 'removeColony';
+  species: ColonySpecies;
+  /** Share of the colony picked out, in (0, 1] (default 1) */
+  share?: number;
+}
+
 export type Action =
   | TopOffAction
   | FeedAction
@@ -140,7 +157,9 @@ export type Action =
   | MediaSwapAction
   | AddFishAction
   | RemoveFishAction
-  | SellFryAction;
+  | SellFryAction
+  | AddColonyAction
+  | RemoveColonyAction;
 
 /**
  * Result of applying an action to simulation state.

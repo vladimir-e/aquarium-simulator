@@ -1,4 +1,4 @@
-import type { SimulationState } from '../../simulation/state.js';
+import type { Colony, SimulationState } from '../../simulation/state.js';
 import type { TunableConfig } from '../../simulation/config/index.js';
 import { floorCover, floorLight, floorShade, sizeOf } from '../../simulation/plants/canopy.js';
 import { freeAmmoniaPpm } from '../../simulation/systems/nitrogen-cycle.js';
@@ -11,6 +11,8 @@ import { getDgh, getDkh, getPpm } from '../../simulation/resources/helpers.js';
 import { getPh } from '../../simulation/core/carbonate.js';
 import { MG_PER_G } from '../../simulation/core/chemistry.js';
 import { ALGAE, ALGAE_KINDS, bloomCoverage, type AlgaeKind } from '../../simulation/algae/index.js';
+import { COLONY_SPECIES, COLONY_SPECIES_DATA, type ColonySpecies } from '../../simulation/livestock/colonies/species.js';
+import { colonyMass } from '../../simulation/livestock/colonies/body.js';
 import { toFahrenheit } from '../units.js';
 import { snakeCase, type SnakeCase } from '../names.js';
 
@@ -34,6 +36,8 @@ export interface Reading<Id extends string = string> {
   cycle?: boolean;
   /** Banded as a share of the tank's starting value. */
   ofStart?: boolean;
+  /** Left out of the table where the run never has it. */
+  sparse?: boolean;
 }
 
 const mean = (values: number[]): number | null =>
@@ -292,6 +296,32 @@ const DEFINITIONS = [
     read: (s): number | null => mean(s.fish.map((f) => 100 * wellFed(f.budget, fishParams(f)))),
     band: { green: [40, 100], amber: [15, 100], why: 'a fed fish carries reserve; it drains weeks before health shows a fish going short' },
   },
+  ...COLONY_SPECIES.flatMap((species): Reading<`${ColonySpecies}_mass` | `${ColonySpecies}_condition`>[] => {
+    const name = COLONY_SPECIES_DATA[species].name.toLowerCase();
+    const colony = (s: SimulationState): Colony | undefined => s.colonies.find((c) => c.species === species);
+    return [
+      {
+        id: `${species}_mass`,
+        label: `${name} mass`,
+        unit: 'g',
+        digits: 2,
+        read: (s): number | null => {
+          const held = colony(s);
+          return held === undefined ? null : colonyMass(held);
+        },
+        sparse: true,
+      },
+      {
+        id: `${species}_condition`,
+        label: `${name} cond`,
+        unit: '%',
+        digits: 0,
+        read: (s): number | null => colony(s)?.condition ?? null,
+        band: { green: [70, 100], amber: [40, 100], why: 'a colony under 100 thins, faster the lower it stands' },
+        sparse: true,
+      },
+    ];
+  }),
   ...ALGAE_KINDS.map(
     (kind): Reading<SnakeCase<AlgaeKind>> => ({
       id: snakeCase(kind),

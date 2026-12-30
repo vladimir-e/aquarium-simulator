@@ -16,6 +16,7 @@ export type {
   AlertState,
   Plant,
   Fish,
+  Colony,
   Clutch,
   AlgaeState,
   Blooms,
@@ -83,6 +84,7 @@ export type {
   SeedSubstrate,
   SeedResources,
   SeedFishGroup,
+  SeedColonyGroup,
   SeedPlantGroup,
 } from './seed.js';
 export {
@@ -151,7 +153,7 @@ export { celsius, coverage, createLog, liters, logText, measured, metricQuantity
 export { addTapWater, blend } from './core/blending.js';
 
 // Carbonate chemistry
-export { carbonatePh, getPh } from './core/carbonate.js';
+export { calciteSaturation, carbonatePh, getPh } from './core/carbonate.js';
 
 export type { Effect, EffectTier } from './core/effects.js';
 export { applyEffects } from './core/effects.js';
@@ -290,7 +292,6 @@ export {
   getHardscapeHardnessEffect,
   checkHardscapeCapacity,
   createHardscapeItem,
-  calciteSaturation,
   scapeHour,
   type ScapeHour,
   tanninDissociation,
@@ -341,6 +342,8 @@ export type {
   AddFishAction,
   RemoveFishAction,
   SellFryAction,
+  AddColonyAction,
+  RemoveColonyAction,
   ActionResult,
 } from './actions/index.js';
 export {
@@ -374,6 +377,8 @@ export {
   addFish,
   removeFish,
   sellFry,
+  addColony,
+  removeColony,
   canAddFish,
   checkFishCapacity,
   getMaxFishMass,
@@ -507,6 +512,20 @@ export { offshootShare, offshootStructure } from './plants/create-plant.js';
 // Livestock
 export { processLivestock, tankPaces } from './livestock/index.js';
 export { processBodies } from './livestock/bodies.js';
+export { computeColonyVitality } from './livestock/colonies/index.js';
+export type { ColonyHour } from './livestock/colonies/index.js';
+export { COLONY_SPECIES, COLONY_SPECIES_DATA, colonyParams, isColonySpecies } from './livestock/colonies/species.js';
+export type { ColonyFood, ColonySpecies, ColonySpeciesData } from './livestock/colonies/species.js';
+export {
+  colonyHabitat,
+  colonyMass,
+  colonyOrganics,
+  habitatFill,
+  headCount,
+  joinColonies,
+  scaleColony,
+  stockColony,
+} from './livestock/colonies/body.js';
 export { isStockableSize, MAX_STOCKED_SIZE, STOCKED_FISH_SIZE } from './livestock/create-fish.js';
 export {
   computeFishVitality,

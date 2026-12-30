@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { SimulationState } from '../../../simulation/index.js';
+import { isColonySpecies, type SimulationState } from '../../../simulation/index.js';
 import type { VerbId } from '../../actions';
 import type { ReadingBook, ReadingId } from '../../readings';
 import { rosterTables } from '../../run';
@@ -45,7 +45,7 @@ export function LifeWidget({
   const handlers: RosterHandlers = {
     onToggle: () => navigate('/life'),
     onInspect: (row) =>
-      row.kind === 'population'
+      row.kind === 'population' && !isColonySpecies(row.key)
         ? onOpenReading(row.key)
         : navigate({ pathname: '/life', search: `?${new globalThis.URLSearchParams({ inspect: row.key })}` }),
     onRemove: () => navigate('/life'),
@@ -79,7 +79,7 @@ export function LifeWidget({
       )}
       <Roster
         layout="widget"
-        rows={[...rows.fish, ...book.roster.algae, ...rows.plants]}
+        rows={[...rows.fish, ...book.roster.colonies, ...book.roster.algae, ...rows.plants]}
         handlers={handlers}
       />
     </Widget>

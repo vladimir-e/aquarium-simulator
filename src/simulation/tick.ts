@@ -36,10 +36,11 @@ export interface Settled {
 /**
  * Whether an effect waits for the end of the hour: what moves the gases, but
  * for the immediate tier's, which blend in with the water they came in, and
- * what the living leave as waste, which starts to rot the hour after.
+ * what the living leave as waste, which starts to rot the hour after. What
+ * they eat of it is gone before the hour's rot meets it.
  */
 const landsLast = (effect: Effect): boolean =>
-  isGasEffect(effect) ? effect.tier !== 'immediate' : effect.resource === 'waste' && effect.tier === 'active';
+  isGasEffect(effect) ? effect.tier !== 'immediate' : effect.resource === 'waste' && effect.tier === 'active' && effect.delta.grams > 0;
 
 /** `effects` applied to the tank, but for those that land last, which it holds. */
 function applyHeld(tank: Settled, effects: Effect[], config: TunableConfig): Settled {

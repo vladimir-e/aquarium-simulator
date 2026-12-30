@@ -11,10 +11,15 @@ import {
   ALGAE_KINDS,
   bloomCoverage,
   bloomParams,
+  COLONY_SPECIES_DATA,
+  colonyHabitat,
+  colonyParams,
   debParams,
   droopLimits,
   FISH_COMPOSITION,
   FISH_SPECIES_DATA,
+  habitatFill,
+  headCount,
   fillAtDroop,
   foodRecipe,
   fullDroopFactor,
@@ -41,6 +46,9 @@ import {
   type FloraTraits,
   type AlgaeHabitat,
   type AlgaeKind,
+  type Colony,
+  type ColonyHour,
+  type ColonySpecies,
   type BloomRemoval,
   type Light,
   type LightPath,
@@ -87,7 +95,8 @@ import { TRACK_PAST_LINE, WATER_DECIMALS, type ReadingBand } from './water.js';
 export type LedgerTarget =
   | { kind: 'fish'; id: string }
   | { kind: 'plant'; id: string }
-  | { kind: 'algae'; bloom: AlgaeKind };
+  | { kind: 'algae'; bloom: AlgaeKind }
+  | { kind: 'colony'; species: ColonySpecies };
 
 /** One line of the ledger: a factor, at the rate the reader's day is measured in. */
 export interface LedgerFactor {
@@ -137,7 +146,7 @@ export interface LedgerRow {
 
 export interface Ledger {
   target: LedgerTarget;
-  species: SpeciesId | AlgaeKind;
+  species: SpeciesId | AlgaeKind | ColonySpecies;
   title: string;
   /** Which individual this is, when the group chose it. */
   subtitle: string;
@@ -171,7 +180,7 @@ export interface Ledger {
   budget: BudgetRow[];
   /** A plant's or a bloom's nutrient stores, one row each. */
   stores: BudgetRow[];
-  /** A fish's toxin loads, one row each. */
+  /** A fish's or a colony's toxin loads, one row each. */
   load: BudgetRow[];
   /** What the species asks of the tank; plants and blooms. */
   demand: string | null;
@@ -431,25 +440,25 @@ function fishLedger(
       dietRow(fish, foodRecipe(config)),
     ],
     stores: [],
-    load: loadRows(hour.fish, waterToxins(state.resources)),
+    load: loadRows(hour.fish.load, fishHardiness(fish), waterToxins(state.resources)),
     demand: null,
     verb: 'feed',
     scope: null,
   };
 }
 
-function loadRows(fish: Fish, water: ToxinVector): BudgetRow[] {
-  const edges = toxinEdges(fishHardiness(fish));
+function loadRows(load: ToxinVector, hardiness: number, water: ToxinVector): BudgetRow[] {
+  const edges = toxinEdges(hardiness);
   return TOXINS.filter(
-    (t) => !printsAsZero(fish.load[t], WATER_DECIMALS[t]) || !printsAsZero(water[t], WATER_DECIMALS[t])
+    (t) => !printsAsZero(load[t], WATER_DECIMALS[t]) || !printsAsZero(water[t], WATER_DECIMALS[t])
   ).map((t) => ({
     key: t,
     label: TOXIN_LABEL[t],
-    text: fish.load[t].toFixed(WATER_DECIMALS[t]),
+    text: load[t].toFixed(WATER_DECIMALS[t]),
     unit: 'ppm',
-    at: Math.min(1, fish.load[t] / (TRACK_PAST_LINE * edges[t])),
+    at: Math.min(1, load[t] / (TRACK_PAST_LINE * edges[t])),
     band: { from: 0, to: 1 / TRACK_PAST_LINE },
-    status: fish.load[t] > edges[t] ? 'alert' : 'ok',
+    status: load[t] > edges[t] ? 'alert' : 'ok',
     note: `water ${water[t].toFixed(WATER_DECIMALS[t])}`,
   }));
 }
@@ -478,6 +487,70 @@ function reserveNote(fish: Fish, hour: FishHour, healed: number, broods: boolean
   if (healed > 0) return 'healing from reserve';
   if (broods) return 'spawning';
   return hour.fish.budget.reserve >= fish.budget.reserve ? 'filling' : 'drawing down';
+}
+
+/** A colony as the animal it is: what helps and hurts it, its reserve, how full its habitat stands and the loads it carries. */
+function colonyLedger(state: SimulationState, ahead: HourAhead, species: ColonySpecies): Ledger | null {
+  const index = state.colonies.findIndex((c) => c.species === species);
+  if (index < 0) return null;
+
+  const colony: Colony = state.colonies[index];
+  const hour: ColonyHour = ahead.colonies[index];
+  const { breakdown, newCondition } = hour.vitality;
+  const data = COLONY_SPECIES_DATA[species];
+  const vital = vitalReading(colony.condition, newCondition);
+  const p = colonyParams(species);
+  const fill = habitatFill(colony, colonyHabitat(state)) / 100;
+
+  return {
+    target: { kind: 'colony', species },
+    species,
+    title: data.name,
+    subtitle: `~${Math.round(headCount(colony))} of them`,
+    status: vital.reading.status,
+    word: vital.reading.word,
+    value: vital.value,
+    valueStatus: conditionStatus(colony.condition),
+    unit: '% condition',
+    at: colony.condition / 100,
+    band: CONDITION_BAND,
+    trend: vital.trend,
+    gut: null,
+    light: null,
+    lightPath: null,
+    coverage: null,
+    lightTaken: null,
+    helping: factors(breakdown.benefits),
+    hurting: factors(breakdown.stressors),
+    helps: total(breakdown.benefits),
+    hurts: total(breakdown.stressors),
+    net: breakdown.net * TICKS_PER_DAY,
+    budget: [
+      reserveRow(
+        wellFed(colony.budget, p),
+        starvation(hour) > 0
+          ? 'short of upkeep'
+          : wellFed(hour.colony.budget, p) >= wellFed(colony.budget, p)
+            ? 'filling'
+            : 'drawing down'
+      ),
+      {
+        key: 'habitat',
+        label: 'Habitat',
+        text: String(sharePercent(Math.min(1, fill))),
+        unit: '% full',
+        at: Math.min(1, fill),
+        band: FULL_TRACK,
+        status: 'neutral',
+        note: '',
+      },
+    ],
+    stores: [],
+    load: loadRows(hour.colony.load, data.hardiness, waterToxins(state.resources)),
+    demand: null,
+    verb: 'feed',
+    scope: null,
+  };
 }
 
 function plantLedger(
@@ -654,5 +727,7 @@ export function readLedger(
       return plantLedger(state, config, ahead, target.id, subtitle);
     case 'algae':
       return algaeLedger(state, config, ahead, target.bloom);
+    case 'colony':
+      return colonyLedger(state, ahead, target.species);
   }
 }

@@ -83,9 +83,9 @@ export function metabolicRateUnits(tissueRateUnits: number, traits: FloraTraits)
 }
 
 /** Share of itself it sheds in an hour at this condition: the square of its deficit, at `maxSheddingRate`. */
-export function shedShare(condition: number, plantsConfig: PlantsConfig): number {
+export function shedShare(condition: number, { maxSheddingRate }: Pick<PlantsConfig, 'maxSheddingRate'>): number {
   const deficit = Math.max(0, Math.min(1, 1 - condition / 100));
-  return plantsConfig.maxSheddingRate * deficit * deficit;
+  return maxSheddingRate * deficit * deficit;
 }
 
 /** A flora after the hour's losses, and what each loss left. */

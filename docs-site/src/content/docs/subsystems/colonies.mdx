@@ -1,0 +1,120 @@
+---
+title: Colonies
+description: Snails kept by the crowd — a fish without the individual, one pooled stock per species on the fish's energy budget, health and toxin loads, that grazes film, clears leftovers and booms on overfeeding.
+---
+
+import { Badge } from '@astrojs/starlight/components';
+
+## What it models
+
+A colony is to a fish what a bloom is to a plant: the same organism, pooled
+instead of tracked one by one. Each species in the tank is one stock — a
+structure, a reserve, a gut, a condition and the toxins it carries — with no
+individuals, no sex, no clutches and no ages. Its body, metabolism, gut, loads
+and temperature curve are a [fish's](/subsystems/livestock/).
+
+How many there are is a readout: every animal is counted at its species' mean
+size, so the head count is the colony's structure over one animal's. "About 40
+snails" is grams, read for the keeper.
+
+## Status
+
+| Mechanic | Status | Why |
+|---|---|---|
+| Budget | <Badge text="settled" variant="success" /> | The fish's kernel on the colony's mean animal, counted once a head. |
+| Recruitment | <Badge text="settled" variant="success" /> | What a fish would grow by and set aside for eggs raises the colony's young, tapering as its habitat fills. |
+| Water harm, loads, repair | <Badge text="settled" variant="success" /> | The fish's channels on the species' own bands. |
+| Shell wear | <Badge text="scaffolding" variant="caution" /> | Harm on the water's calcite saturation; its edge and severity are set by hand. |
+| Die-back | <Badge text="settled" variant="success" /> | The plants' shedding shape; the bodies rot. |
+| Food | <Badge text="scaffolding" variant="caution" /> | Four sources in one draw with the fish. How thin each species finds a food is set by hand. |
+| Roster | <Badge text="scaffolding" variant="caution" /> | Budgets are Add-my-Pet's, the nerite's by proxy; bands, mean size and habitat density are set by hand. |
+| Film as a meal | <Badge text="scaffolding" variant="caution" /> | A full coat weighs many times a real glass film, so a grazer clears less of the glass than it would in life. |
+| Ageing | <Badge text="missing" variant="danger" /> | A colony keeps no ages, so an unharmed one that does not breed never dwindles. |
+| Predation | <Badge text="missing" variant="danger" /> | Fish leave snails alone. |
+| Shrimp | <Badge text="missing" variant="danger" /> | Snails are the only colonies. |
+
+## How it works
+
+### The roster
+
+| | Pest snail | Nerite |
+|---|---|---|
+| Stands for | Bladder snails | Tropical nerites |
+| Budget | *Physella acuta*'s entry | *Theodoxus fluviatilis* rescaled to 2.5 cm and 2 g |
+| Animal counted | 0.6 cm · 0.04 g | 2 cm · 1 g |
+| Breeds in fresh water | freely | no: its eggs never hatch |
+| Habitat holds | 1 per 10 cm² | 1 per 100 cm² |
+| Eats | leftover food and film first, then droppings and mulm | film, almost alone |
+| Hardiness | 0.7 | 0.6 |
+| Temperature | 15–30 °C | 20–28 °C |
+| pH · GH | 6.5–9 · 4–30 dGH | 6.8–8.8 · 5–30 dGH |
+| Shell wears under a calcite saturation of | 0.2 | 0.3 |
+
+### Growth
+
+An animal counted at one size has nowhere to grow, so everything a fish would
+spend on growth and on eggs goes to the young the colony raises. With room in
+the habitat and food to raise them on they join it; fed without limit at 25 °C
+pest snails double in about nine days. The habitat is every surface: glass,
+hardscape, the floor or the bed's top, and the plants' leaves. Fewer young
+find room the fuller it stands, and none in a full one.
+
+Young that find no room, and the eggs a nerite scatters that never hatch, are
+waste. That is the only difference between a species that breeds and one that
+does not.
+
+### Food
+
+| Food | Where it is |
+|---|---|
+| Leftover food | What the fish have not eaten |
+| Film | The [film bloom](/subsystems/algae/), its stores eaten with it |
+| Droppings | The waste hanging in the water |
+| Mulm | The bed's organic matter |
+
+A colony fills the room in its gut from all four at once, more from one the
+thicker it lies and the better the species finds it. Fish and colonies eat the
+leftover food in one draw, each by what it asks, so none is served first. Fish
+find a meal at once; snails find it slowly, so a rationed tank's meal goes to
+the fish and what an overfed one leaves lying goes to the snails. Nothing codes
+a boom: overfeeding is income, and income is snails.
+
+What a colony eats leaves its pool with all it is made of, and comes back
+through the gut as a fish's meal does. Film short of nitrogen or phosphorus
+builds less snail a gram.
+
+### Condition and die-back
+
+Condition moves on the channels every animal shares, listed under
+[Livestock](/subsystems/livestock/#health), and one of a snail's own. A shell
+is calcite: soft, unbuffered or acid water dissolves it, and past the species'
+edge that is a harm. A CO₂-injected soft tank wears shells as an old tank with
+its KH spent does.
+
+Under 100 a colony loses a share of itself every hour, small near 100 and
+growing with the square of the deficit; at 0 all of it is dead and the log says
+so. The bodies are waste, and rot into ammonia. A colony short of food burns
+its reserve, then its flesh, and its numbers fall as it does; the ammonia of a
+crash comes from both.
+
+## Key tunables
+
+Colonies run on the [Livestock](/reference/tunables/#livestock) tunables.
+`shellStressSeverity` and `maxSheddingRate` are theirs alone.
+
+## Seams
+
+| Neighbour | Read | Written |
+|---|---|---|
+| [Livestock](/subsystems/livestock/) | The food the fish leave in the draw they share | — |
+| [Algae](/subsystems/algae/) | The film standing | The film grazed, its stores with it |
+| [Nitrogen cycle](/subsystems/nitrogen-cycle/) | Ammonia, nitrite and nitrate, which the loads follow | Gill ammonia and minerals; droppings, lost young and bodies as `waste`; `food`, `waste` and mulm eaten |
+| [Water & gases](/subsystems/water-and-gases/) | Oxygen, CO₂, pH, KH and GH | Oxygen drawn and CO₂ breathed out, in the hour's shared solve |
+| [Plants](/subsystems/plants/) | Leaf area as habitat; plant power as shelter | — |
+| [Actions](/subsystems/actions/) | — | Adding by the head and picking out a share write the stock directly |
+| [Alerts & logging](/subsystems/alerts-and-logging/) | — | `colony-died` when one dies out |
+
+## Source
+
+`src/simulation/livestock/colonies/` — the roster, the pooled body and the
+hour; the kernel it shares with the fish is in `src/simulation/systems/`.

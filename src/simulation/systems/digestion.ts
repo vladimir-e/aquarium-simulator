@@ -13,7 +13,7 @@ import { HOURS_PER_DAY } from '../core/clock.js';
 import { hourlyDraw } from '../core/kinetics.js';
 import { buildable, portion, scaleOrganics, type Organics } from '../core/organics.js';
 import { sum } from '../core/sum.js';
-import { assimilationCeiling, type DebHour, type DebParams } from './deb.js';
+import { assimilationCeiling, type DebHour, type DebParams, type DebState } from './deb.js';
 import { FISH_COMPOSITION, fishParams } from './fish-body.js';
 
 /** The pace a fish's budget runs at this hour: τ, its supply's, ω and its load's stress on it. */
@@ -21,11 +21,11 @@ export type Pace = Required<Pick<DebHour, 'tau' | 'supply' | 'omega' | 'stress'>
 
 type Body = Pick<Fish, 'species' | 'budget'>;
 
+/** Grams of food an hour a budget can take up. */
+const intakeCeiling = (budget: DebState, p: DebParams, pace: Pace): number => assimilationCeiling(budget, p, pace) / p.kappaX;
+
 /** Grams of food an hour its budget can take up. */
-export function appetite(fish: Body, pace: Pace): number {
-  const p = fishParams(fish);
-  return assimilationCeiling(fish.budget, p, pace) / p.kappaX;
-}
+export const appetite = (fish: Body, pace: Pace): number => intakeCeiling(fish.budget, fishParams(fish), pace);
 
 /** Grams of reserve at `body`'s composition a gram of `food` builds. */
 export function reserveYield(food: Organics, body: Organics, p: Pick<DebParams, 'kappaX' | 'kappaP'>): number {
@@ -42,10 +42,13 @@ export function gutCapacity(fish: Body, pace: Pace): number {
   return HOURS_PER_DAY * appetite(fish, pace);
 }
 
+/** Grams the gut of an animal on this budget has room for, holding `grams`. */
+export const roomPast = (grams: number, budget: DebState, p: DebParams, pace: Pace): number =>
+  Math.max(0, HOURS_PER_DAY * intakeCeiling(budget, p, pace) - grams);
+
 /** Grams it would eat this hour: the room left in its gut. */
-export function gutRoom(fish: Body & Pick<Fish, 'gut'>, pace: Pace): number {
-  return Math.max(0, gutCapacity(fish, pace) - fish.gut.grams);
-}
+export const gutRoom = (fish: Body & Pick<Fish, 'gut'>, pace: Pace): number =>
+  roomPast(fish.gut.grams, fish.budget, fishParams(fish), pace);
 
 export interface Shared {
   /** Grams each takes. */
@@ -64,13 +67,6 @@ export function shareOut(weights: readonly number[], amount: number): Shared {
 function capped(shares: readonly number[], caps: readonly number[]): Shared {
   const taken = shares.map((share, i) => Math.min(caps[i], share));
   return { taken, overflow: sum(shares.map((share, i) => share - taken[i])) };
-}
-
-/** `amount` shared by weight, each share capped by its pair in `caps`. */
-export function shareCapped(weights: readonly number[], caps: readonly number[], amount: number): Shared {
-  const shared = shareOut(weights, amount);
-  const { taken, overflow } = capped(shared.taken, caps);
-  return { taken, overflow: shared.overflow + overflow };
 }
 
 /** What each gut swallows of its share of prey, up to the room left in it, and the grams that overflow. */

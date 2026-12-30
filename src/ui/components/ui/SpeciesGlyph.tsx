@@ -4,12 +4,13 @@ import {
   FISH_SPECIES_DATA,
   PLANT_SPECIES_DATA,
   type AlgaeKind,
+  type ColonySpecies,
   type FishSpecies,
   type PlantSpecies,
 } from '../../../simulation/index.js';
 
 /** Everything the roster draws a silhouette for: a species, or a kind of bloom. */
-export type SpeciesKey = FishSpecies | PlantSpecies | AlgaeKind;
+export type SpeciesKey = FishSpecies | ColonySpecies | PlantSpecies | AlgaeKind;
 
 /**
  * One 16 px monoline silhouette per species in the engine's tables, plus each
@@ -53,6 +54,20 @@ const PATHS: Record<SpeciesKey, React.ReactNode> = {
       <path d="M1.8 11.4h9.4c1.8 0 3-1 3.4-2.2-1.2-2.2-3.4-3.4-6-3.4-2.8 0-5.2 2-6.8 5.6z" />
       <path d="M8.4 5.8 7.6 2.8l3 3.4" />
       <path d="M2.4 10.2 1 9.2M2.6 11 1.2 11.6" />
+    </>
+  ),
+  pest_snail: (
+    <>
+      <path d="M3 12.6c-.4-4 1.4-8.4 4.6-10 2.4 2.6 4 6 3.6 10z" />
+      <path d="M4.2 8.6c2 .8 4.4.8 6.4 0" />
+      <path d="M2 12.6h11.4l1-1.6" />
+    </>
+  ),
+  nerite: (
+    <>
+      <path d="M2.8 12.4c-.6-4.4 1.8-7.8 5-7.8s5.6 3.4 5 7.8z" />
+      <path d="M7.8 4.6C6.2 6.8 5.6 9.4 5.8 12.4M7.8 4.6c1.6 2.2 2.2 4.8 2 7.8" />
+      <path d="M1.6 12.4h12.8" />
     </>
   ),
   java_fern: (

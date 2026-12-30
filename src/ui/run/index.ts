@@ -108,6 +108,7 @@ export {
   inspection,
   rosterTables,
 } from './roster.js';
+export { colonyRow } from './colonies.js';
 export {
   type Ledger,
   type LedgerFactor,

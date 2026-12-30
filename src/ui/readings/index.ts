@@ -57,6 +57,7 @@ import {
   NUTRIENT_LABEL,
   plantingStores,
   plantRows,
+  colonyRow,
   projectedDrift,
   projectNitritePeak,
   readFish,
@@ -192,6 +193,8 @@ export interface Roster {
   fish: SpeciesGroup[];
   fry: FryBatch | null;
   plants: PlantSpeciesGroup[];
+  /** The colonies, a population row a species. */
+  colonies: PopulationRosterRow[];
   /** The blooms, a population row per kind, as both rosters carry them. */
   algae: PopulationRosterRow[];
 }
@@ -760,6 +763,7 @@ export function readTank({ state, config, history, units }: TankInput): ReadingB
       fish: groupBySpecies(fish),
       fry: groupFry(fish),
       plants: groupPlantsBySpecies(specimens),
+      colonies: state.colonies.map((colony, i) => colonyRow(colony, ahead.colonies[i])),
       algae: ALGAE_KINDS.map((kind) => ({
         kind: 'population',
         key: kind,

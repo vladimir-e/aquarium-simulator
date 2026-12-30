@@ -635,10 +635,10 @@ describe('cells drifting between habitats', () => {
 
 describe('mintAmmonia', () => {
   it('pairs the ammonia with an equivalent of KH per mole, on the tier and source it was minted at', () => {
-    const [ammonia, kh] = mintAmmonia(2 * MW_NH3, 'active', 'fish-gill-excretion');
+    const [ammonia, kh] = mintAmmonia(2 * MW_NH3, 'active', 'gill-excretion');
 
-    expect(ammonia).toEqual({ tier: 'active', resource: 'ammonia', delta: 2 * MW_NH3, source: 'fish-gill-excretion' });
-    expect(kh).toEqual({ tier: 'active', resource: 'kh', delta: 2 * CACO3_PER_EQUIVALENT, source: 'fish-gill-excretion' });
+    expect(ammonia).toEqual({ tier: 'active', resource: 'ammonia', delta: 2 * MW_NH3, source: 'gill-excretion' });
+    expect(kh).toEqual({ tier: 'active', resource: 'kh', delta: 2 * CACO3_PER_EQUIVALENT, source: 'gill-excretion' });
   });
 });
 

@@ -48,6 +48,7 @@ function seedSession(
       equipment: state.equipment,
       plants: state.plants,
       fish: state.fish,
+      colonies: state.colonies,
       clutches: state.clutches,
       algae: state.algae,
       rng: state.rng,

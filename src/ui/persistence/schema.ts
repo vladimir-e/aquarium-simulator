@@ -309,6 +309,24 @@ const FishSchema = z
   .strict();
 
 // ============================================================================
+// Colony Schema
+// ============================================================================
+
+const ColonySchema = z
+  .object({
+    species: z.enum(['pest_snail', 'nerite']),
+    budget: z.object({ structure: z.number().positive(), reserve: z.number().min(0) }).strict(),
+    gut: OrganicsSchema,
+    condition: z.number().min(0).max(100),
+    load: numbersFor(TOXINS, z.number().min(0)),
+  })
+  .strict();
+
+const ColoniesSchema = z
+  .array(ColonySchema)
+  .refine((colonies) => new Set(colonies.map(({ species }) => species)).size === colonies.length);
+
+// ============================================================================
 // Clutch Schema
 // ============================================================================
 
@@ -392,6 +410,7 @@ export const PersistedSimulationSchema = z
     equipment: EquipmentSchema,
     plants: z.array(PlantSchema),
     fish: z.array(FishSchema),
+    colonies: ColoniesSchema,
     clutches: z.array(ClutchSchema),
     algae: BloomsSchema,
     rng: RngStateSchema,
@@ -547,6 +566,7 @@ const LivestockConfigSchema = z
     foodCarbonFraction: z.number(),
     phStressSeverity: z.number(),
     ghStressSeverity: z.number(),
+    shellStressSeverity: z.number(),
     ammoniaStressSeverity: z.number(),
     nitriteStressSeverity: z.number(),
     nitrateStressSeverity: z.number(),
@@ -571,6 +591,7 @@ const LivestockConfigSchema = z
     eggPredationRate: z.number().min(0),
     predationRate: z.number().min(0),
     preyVulnerabilityExponent: z.number().positive(),
+    maxSheddingRate: z.number(),
   })
   .strict();
 

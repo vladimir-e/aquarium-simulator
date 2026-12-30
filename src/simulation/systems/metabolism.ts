@@ -1,9 +1,9 @@
 /**
- * Fish metabolism: each hour every gut digests, every fish's energy budget
- * runs on what it digested at its species' pace, and every fish eats. Of what
- * the budget takes, feces leave at the meal's composition, reserve builds at
- * the fish's, and the rest is the meal's excess; the excess and every gram
- * burned leave through the gills and the breath (`excrete`, `burn`).
+ * Metabolism: each hour every gut digests and every energy budget runs on
+ * what it digested at its species' pace. Of what the budget takes, feces leave
+ * at the meal's composition, reserve builds at the fish's, and the rest is the
+ * meal's excess; the excess and every gram burned leave through the gills and
+ * the breath (`excrete`, `burn`).
  */
 
 import type { Fish, Resources } from '../state.js';
@@ -15,21 +15,22 @@ import { addOrganics, portion, scaleOrganics, sumOrganics, type Organics } from 
 import { sum } from '../core/sum.js';
 import { speciesPace } from '../livestock/species.js';
 import { fishHardiness, toxinEFolds } from '../livestock/tolerance.js';
-import { drawBroodBuffer, stepDeb, type DebFluxes } from './deb.js';
+import type { ToxinVector } from '../config/livestock.js';
+import { drawBroodBuffer, stepDeb, type DebFluxes, type DebParams, type DebState } from './deb.js';
 import { NO_STRESS, oxygenPace, totalBurned, type DebStress } from './reserve.js';
 import { FISH_COMPOSITION, fishParams } from './fish-body.js';
-import { digest, gutRoom, reserveYield, shareCapped, type Pace } from './digestion.js';
+import { digest, reserveYield, type Pace } from './digestion.js';
 import { ammoniaIn } from './nitrogen-cycle.js';
 
 type Loaded = Pick<Fish, 'species' | 'hardinessOffset' | 'load'>;
 
 /**
- * DEBtox's assimilation mode for a fish carrying its load: every toxin's
- * e-folds past the fish's own edge, summed, lower its assimilation ceiling by
+ * DEBtox's assimilation mode for an animal carrying `load`: every toxin's
+ * e-folds past its own edge, summed, lower its assimilation ceiling by
  * hyperbolic inhibition at `loadAssimilationSeverity`.
  */
-export function loadStress(fish: Loaded, config: LivestockConfig): DebStress {
-  const folds = sum(Object.values(toxinEFolds(fish.load, fishHardiness(fish))));
+export function loadStress(load: ToxinVector, hardiness: number, config: LivestockConfig): DebStress {
+  const folds = sum(Object.values(toxinEFolds(load, hardiness)));
   return { ...NO_STRESS, assimilation: 1 / (1 + config.loadAssimilationSeverity * folds) };
 }
 
@@ -43,11 +44,11 @@ export function fishPace(
   return {
     ...speciesPace(fish.species, water.temperature),
     omega: oxygenPace(water.oxygen, saturation, config.oxygenHalfSaturation),
-    stress: loadStress(fish, config),
+    stress: loadStress(fish.load, fishHardiness(fish), config),
   };
 }
 
-/** What a fish's burn or excretion leaves in and takes from the water, all in mg. */
+/** What an animal's burn or excretion leaves in and takes from the water, all in mg. */
 export interface Release {
   ammonia: number;
   minerals: MineralVector;
@@ -73,41 +74,38 @@ export function excrete(excess: Organics): Release {
   return release(excess, excess.carbon * MG_PER_G * C_TO_O2_MASS_RATIO);
 }
 
-/** One fish's hour of budget, before it eats and before its health moves. */
-export interface FishHour {
-  /** Its gut digested and handed back what the budget left, its budget stepped, its age and survival moved on. */
-  fish: Fish;
-  pace: Pace;
+/** One animal's hour of budget on what its gut digests, before it eats. */
+export interface BudgetHour {
+  /** Its gut digested and handed back what the budget left. */
+  gut: Organics;
+  budget: DebState;
   digested: Organics;
   feces: Organics;
   excreted: Organics;
   fluxes: DebFluxes;
-  /** Grams burned: its budget's, and what its brood buffer turned over. */
-  burned: number;
 }
 
-/** An hour of one fish's budget on what its gut digests, `healing` the grams of repair it asks of its reserve. */
-export function liveHour(fish: Fish, pace: Pace, healing: number, config: LivestockConfig): FishHour {
-  const p = fishParams(fish);
-  const digested = digest(fish.gut, pace.supply, config);
-  const { state, fluxes } = stepDeb(fish.budget, p, {
+/** An hour of an animal's budget, fish or colony, `healing` the grams of repair it asks of its reserve. */
+export function budgetHour(
+  gut: Organics,
+  budget: DebState,
+  p: DebParams,
+  pace: Pace,
+  healing: number,
+  config: LivestockConfig
+): BudgetHour {
+  const digested = digest(gut, pace.supply, config);
+  const { state, fluxes } = stepDeb(budget, p, {
     fromGut: digested.grams,
     reserveYield: reserveYield(digested, FISH_COMPOSITION, p),
     ...pace,
     healing,
   });
-  const turned = state.broodBuffer * hourlyDraw(config[`${fish.sex}BufferTurnover`] * pace.tau * pace.omega);
   const taken = portion(digested, digested.grams - fluxes.returned);
   const feces = portion(digested, fluxes.feces);
   return {
-    fish: {
-      ...fish,
-      gut: addOrganics(fish.gut, scaleOrganics(taken, -1)),
-      budget: drawBroodBuffer(state, turned).state,
-      age: fish.age + 1,
-      survival: fish.survival * Math.exp(-fish.budget.hazard),
-    },
-    pace,
+    gut: addOrganics(gut, scaleOrganics(taken, -1)),
+    budget: state,
     digested,
     feces,
     excreted: sumOrganics(
@@ -116,42 +114,54 @@ export function liveHour(fish: Fish, pace: Pace, healing: number, config: Livest
       scaleOrganics(portion(FISH_COMPOSITION, fluxes.assimilated), -1)
     ),
     fluxes,
-    burned: totalBurned(fluxes) + turned,
+  };
+}
+
+/** One fish's hour of budget, before it eats and before its health moves. */
+export interface FishHour extends Pick<BudgetHour, 'digested' | 'feces' | 'excreted' | 'fluxes'> {
+  /** Its gut digested and handed back what the budget left, its budget stepped, its age and survival moved on. */
+  fish: Fish;
+  pace: Pace;
+  /** Grams burned: its budget's, and what its brood buffer turned over. */
+  burned: number;
+}
+
+/** An hour of one fish's budget on what its gut digests, `healing` the grams of repair it asks of its reserve. */
+export function liveHour(fish: Fish, pace: Pace, healing: number, config: LivestockConfig): FishHour {
+  const { gut, budget, ...hour } = budgetHour(fish.gut, fish.budget, fishParams(fish), pace, healing, config);
+  const turned = budget.broodBuffer * hourlyDraw(config[`${fish.sex}BufferTurnover`] * pace.tau * pace.omega);
+  return {
+    ...hour,
+    fish: {
+      ...fish,
+      gut,
+      budget: drawBroodBuffer(budget, turned).state,
+      age: fish.age + 1,
+      survival: fish.survival * Math.exp(-fish.budget.hazard),
+    },
+    pace,
+    burned: totalBurned(hour.fluxes) + turned,
   };
 }
 
 export interface MetabolismResult {
   hours: FishHour[];
-  /** Every fish fed, in the order handed in. */
-  updatedFish: Fish[];
-  /** The food eaten from the tank. */
-  foodConsumed: Organics;
   feces: Organics;
   excreted: Organics;
   /** Grams of organics burned. */
   burned: number;
 }
 
-/**
- * One hour of metabolism. Each gut digests what it held coming into the hour
- * and each budget runs on it; then every fish eats at once, each filling its
- * gut, or the same share of its room as every other fish when there is not
- * enough food to go round.
- */
+/** One hour of every fish's budget, each on what its gut held coming into the hour. */
 export function processMetabolism(
   fish: readonly Fish[],
   paces: readonly Pace[],
   healing: readonly number[],
-  water: Pick<Resources, 'food'>,
   config: LivestockConfig
 ): MetabolismResult {
   const hours = fish.map((f, i) => liveHour(f, paces[i], healing[i], config));
-  const rooms = hours.map((hour) => gutRoom(hour.fish, hour.pace));
-  const eaten = shareCapped(rooms, rooms, water.food.grams).taken.map((grams) => portion(water.food, grams));
   return {
     hours,
-    updatedFish: hours.map((hour, i) => ({ ...hour.fish, gut: addOrganics(hour.fish.gut, eaten[i]) })),
-    foodConsumed: addOrganics(...eaten),
     feces: sumOrganics(...hours.map((hour) => hour.feces)),
     excreted: sumOrganics(...hours.map((hour) => hour.excreted)),
     burned: sum(hours.map((hour) => hour.burned)),

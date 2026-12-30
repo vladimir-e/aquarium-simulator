@@ -1,4 +1,5 @@
 import { FISH_SPECIES_DATA, type FishSpecies } from '../../simulation/livestock/species.js';
+import { COLONY_SPECIES_DATA } from '../../simulation/livestock/colonies/species.js';
 import { isStockableSize, unstockableSizeMessage } from '../../simulation/livestock/create-fish.js';
 import { PLANT_SPECIES_DATA } from '../../simulation/plants/species.js';
 import { HARDSCAPE_SURFACE } from '../../simulation/equipment/hardscape.js';
@@ -20,6 +21,7 @@ export interface Tweak {
 export const TWEAK_FLAGS = [
   'plant',
   'fish',
+  'colony',
   'rock',
   'tap-kh',
   'tap-gh',
@@ -115,6 +117,16 @@ function tweakApply(flag: string, value: string | undefined): Tweak['apply'] {
         ...(size === undefined ? {} : { size: stockable(species, size) }),
       };
       return onSetup((setup) => ({ ...setup, fish: [...setup.fish, group] }));
+    }
+    case 'colony': {
+      const [name = '', n, ...extra] = (value ?? '').split(':');
+      if (extra.length > 0) throw new Error(`--colony takes <species>:<count>, got "${value}".`);
+      const species = oneOf(name, COLONY_SPECIES_DATA, 'colony species');
+      const group = { species, count: count(n, 'colony count') };
+      return onSetup((setup) => ({
+        ...setup,
+        colonies: [...(setup.colonies ?? []).filter((held) => held.species !== species), group],
+      }));
     }
     case 'rock': {
       const [name = '', n] = (value ?? '').split(':');
