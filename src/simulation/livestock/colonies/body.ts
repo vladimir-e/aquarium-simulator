@@ -7,6 +7,7 @@
 
 import type { Colony, SimulationState } from '../../state.js';
 import { addOrganics, NO_ORGANICS, portion, scaleOrganics, type Organics } from '../../core/organics.js';
+import { drawWhole, type RngState } from '../../core/rng.js';
 import { ZERO_TOXINS, mapToxins } from '../../config/livestock.js';
 import { leafSurface } from '../../plants/canopy.js';
 import { maxStructuralLength, organics, wetMass, type DebState } from '../../systems/deb.js';
@@ -20,7 +21,7 @@ type Body = Pick<Colony, 'species' | 'budget'>;
 export const meanLength = (species: ColonySpecies): number =>
   (COLONY_SPECIES_DATA[species].meanSize / 100) * maxStructuralLength(colonyParams(species));
 
-/** How many animals a colony is, a fraction of one with it: a readout of its structure, never a stock. */
+/** How many animals a colony is, its young counted in as they grow: a readout of its structure, never a stock. */
 export const headCount = ({ species, budget }: Body): number => budget.structure / meanLength(species) ** 3;
 
 /** A colony's mean animal: grown past puberty, and unworn, since a colony keeps no ages. */
@@ -55,6 +56,16 @@ export const scaleColony = (colony: Colony, share: number): Colony => ({
   budget: { structure: colony.budget.structure * share, reserve: colony.budget.reserve * share },
   gut: scaleOrganics(colony.gut, share),
 });
+
+/**
+ * Share of a colony an hour that costs it `share` of itself on average takes:
+ * its animals die whole, so it stands as the nearest whole number of even ones
+ * and loses some count of them, the last of it as likely as `share`.
+ */
+export function wholeLoss(heads: number, share: number, rng: RngState): number {
+  const animals = Math.max(1, Math.round(heads));
+  return drawWhole(animals * share, rng) / animals;
+}
 
 /** `heads` animals from the shop: fed, unhurt, unloaded and their guts empty. */
 export function stockColony(species: ColonySpecies, heads: number): Colony {

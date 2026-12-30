@@ -4,6 +4,7 @@
  * Low condition thins it at the rate a plant sheds at and old age at a steady
  * one, and condition 0 is the whole colony dead; the bodies are waste. The fish
  * that outweigh its mean animal hunt it, and what they catch is theirs to eat.
+ * Animals die whole, by the tank's draw.
  */
 
 import { produce } from 'immer';
@@ -38,6 +39,7 @@ import {
   meanLength,
   meanMass,
   scaleColony,
+  wholeLoss,
 } from './body.js';
 import { liveColonyHour, type ColonyBudgetHour } from './hour.js';
 import { ageingRate, COLONY_SPECIES_DATA, colonyParams, colonyThermalPace, type ColonyFood } from './species.js';
@@ -47,8 +49,22 @@ export interface ColonyHour extends ColonyBudgetHour {
   vitality: VitalityResult;
   /** What it ate of each food. */
   eaten: Record<ColonyFood, Organics>;
+  /** What the hour costs it on average. */
+  losses: ColonyLosses;
+  /** What low condition and old age leave of it as waste, on average. */
+  shedding: Organics;
   /** The colony the hour leaves, null where it died. */
   next: Colony | null;
+}
+
+/** Shares of a colony an hour takes, by what takes them. */
+export interface ColonyLosses {
+  /** By low condition. */
+  shed: number;
+  /** By old age. */
+  aged: number;
+  /** By the fish. */
+  caught: number;
 }
 
 export interface ColoniesResult {
@@ -183,6 +199,7 @@ export function openColonies(
       // The film grew over the hour the colonies asked in, so each takes its share of what stands now.
       const standing = filmOrganics(planted, config);
       const grazed = film.map(({ grams }) => (pools.film.grams > 0 ? grams / pools.film.grams : 0));
+      const rng = { ...planted.rng };
       const settled = hours.map((hour, i): ColonyHour & Catch & { remains: Organics } => {
         const eaten = { food: food[i], waste: waste[i], mulm: mulm[i], film: scaleOrganics(standing, grazed[i]) };
         const fed = { ...hour.colony, gut: addOrganics(hour.colony.gut, ...Object.values(eaten)) };
@@ -194,20 +211,26 @@ export function openColonies(
           ageingRate(species, hour.pace.tau),
           opened[i].nursery.hunting * preyVulnerability(COLONY_SPECIES_DATA[species].meanSize, livestock),
         ]);
-        const kept = condition > 0 && headCount(fed) > 0 ? 1 - shed - aged - caught : 0;
+        const due = shed + aged + caught;
+        const lost = wholeLoss(headCount(fed), due, rng);
+        const taken = due > 0 ? (lost * caught) / due : 0;
+        const kept = condition > 0 && headCount(fed) > 0 ? 1 - lost : 0;
         const held = colonyOrganics(fed);
         return {
           ...hour,
           vitality,
           eaten,
+          losses: { shed, aged, caught },
+          shedding: portion(held, (shed + aged) * held.grams),
           next: kept > 0 ? { ...scaleColony(fed, kept), condition } : null,
-          remains: portion(held, (1 - kept - caught) * held.grams),
+          remains: portion(held, (1 - kept - taken) * held.grams),
           preyMass: meanMass(fed),
-          bodies: addOrganics(hour.taken, portion(held, caught * held.grams)),
+          bodies: addOrganics(hour.taken, portion(held, taken * held.grams)),
         };
       });
       return {
         state: produce(planted, (draft) => {
+          draft.rng = rng;
           draft.algae.film.budget = scaleFlora(planted.algae.film.budget, 1 - sum(grazed));
           draft.colonies = settled.flatMap(({ next }) => next ?? []);
           for (const { next, colony } of settled) {
