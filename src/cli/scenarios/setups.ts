@@ -171,6 +171,9 @@ export const SETUPS: Setup[] = [
 /** Every preset under the keeper it is handed over with: what `npm run validate` holds to its bands. */
 export const PRESET_SETUPS: Setup[] = PRESETS.map((preset) => setup(preset.id, preset.blurb, preset, PRESET_BANDS[preset.id]));
 
+/** The table's setups that open no preset. */
+export const SCENARIO_SETUPS: Setup[] = SETUPS.filter(({ recipe }) => !PRESETS.some((preset) => preset === recipe));
+
 /** A setup of the table's own, or a preset by its id. */
 export function findSetup(name: string): Setup {
   const known = [...SETUPS, ...PRESET_SETUPS];

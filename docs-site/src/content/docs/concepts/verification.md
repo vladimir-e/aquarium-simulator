@@ -33,6 +33,9 @@ A preset's character sets bands of its own over the general ones, and a band can
 hold for only the days a tank is settling: nitrite may stand at 3 ppm in the
 starter kit's first month, and at no other time.
 
+**Every tank grown for the scenario table** below that is no preset runs too, read
+at days 15, 30 and 90 on the same bands.
+
 **Every story the hobby tells** is a tank, a keeper whose care or neglect makes
 it, and a check of what must happen. A check is a relation over the run, often
 against the same tank kept well, and never a pinned number.

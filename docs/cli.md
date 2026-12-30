@@ -13,6 +13,7 @@ Run it after a mechanics change, before the scenarios, and commit what it saves.
 `npm run validate` runs a fixed list of cases across the machine's cores in about a minute, and exits non-zero naming whatever should hold and does not.
 
 - **Presets** — each opened and kept by its own keeper, read at days 15, 30, 90, 180 and 300, and graded on the scenario table's bands with the preset's own over them. Red fails; amber is printed.
+- **Scenario tanks** — the tanks grown for the table below that are no preset, the same way at days 15, 30 and 90, on the bands the table holds them to.
 - **Stories** — a tank, a keeper, and what must happen to it, each check printed true or false with what was seen. False fails.
 
 A red or a story marked open, with the question it leaves, fails nothing and is listed at the end; one that comes to read true says so. A chore the tank refuses, or a figure that isn't finite, fails whatever the case.
@@ -23,7 +24,7 @@ npm run validate -- community filter-off           # named cases
 npm run validate -- --json=/tmp/validate.json      # the same, machine-readable; bare --json prints it
 ```
 
-The presets go by their ids and the stories by theirs: `new-tank-cycles`, `overfeeding-crashes`, `plants-against-algae`, `old-tank-collapses`, `filter-off`, `dead-fish-fouls`, `guppies-find-their-population`, `shrimp-find-their-population`, `snails-follow-the-food`. To look closer at a preset that went off, open it in the scenarios below: `npm run scenarios -- overcrowded --days=300`.
+The presets go by their ids, the scenario tanks by their names in the table and the stories by theirs: `new-tank-cycles`, `overfeeding-crashes`, `plants-against-algae`, `old-tank-collapses`, `filter-off`, `dead-fish-fouls`, `guppies-find-their-population`, `shrimp-find-their-population`, `snails-follow-the-food`. To look closer at a preset that went off, open it in the scenarios below: `npm run scenarios -- overcrowded --days=300`.
 
 ## Scenarios
 

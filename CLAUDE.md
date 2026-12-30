@@ -54,7 +54,7 @@ Designing a mechanic is choosing rates of benefit and harm. A new stock, clock o
 
 Build out mechanics first; tune last. The bar for a mechanic is that it works and moves the right stock in the right direction.
 
-Whole-tank behaviour is checked headless, two ways on one set of readings and bands. `npm run validate` is the gate, and CI's: every preset at its check-ins and the hobby stories as cases, failing on a red or a story that no longer holds.
+Whole-tank behaviour is checked headless, two ways on one set of readings and bands. `npm run validate` is the gate, and CI's: every preset at its check-ins, the scenarios' own tanks and the hobby stories as cases, failing on a red or a story that no longer holds.
 `npm run scenarios` is for exploring: more tanks, any length, replayed under a different keeper and diffed against a baseline; its flags live in `docs/cli.md`.
 Amber or red is a question to reason about; one left standing is marked open, with its question, in `src/cli/validate`. Never tune a constant during build-out just to turn a cell green, and never add complexity to hit a number.
 

@@ -1,16 +1,17 @@
 import { describe, it, expect } from 'vitest';
 import { PRESETS } from '../../presets/authoring.js';
-import { CASE_IDS, CHECK_INS, faultsOf, type Finding, type PresetOutcome, type StoryOutcome } from '../validate/cases.js';
+import { SETUPS } from '../scenarios/setups.js';
+import { CASE_IDS, CHECK_INS, faultsOf, type Finding, type StoryOutcome, type TankOutcome } from '../validate/cases.js';
 import { parseValidateArgs } from '../validate/command.js';
 import { renderReport } from '../validate/report.js';
 import { STORIES } from '../validate/stories.js';
 
 const finding = (fields: Partial<Finding>): Finding => ({ reading: 'NO₃', day: 30, shown: '90.0', grade: 'R', ...fields });
 
-const preset = (...findings: Finding[]): PresetOutcome => ({
+const preset = (...findings: Finding[]): TankOutcome => ({
   kind: 'preset',
   id: 'community',
-  counts: CHECK_INS.map(() => ({ G: 20, A: 0, R: 0 })),
+  counts: CHECK_INS.preset.map(() => ({ G: 20, A: 0, R: 0 })),
   findings,
   faults: [],
 });
@@ -28,8 +29,10 @@ const told = (holds: boolean, open?: string): StoryOutcome => ({
 });
 
 describe('the case list', () => {
-  it('is every preset and every story, each under a name of its own', () => {
-    expect(CASE_IDS).toEqual([...PRESETS.map(({ id }) => id), ...STORIES.map(({ id }) => id)]);
+  it('is every preset, every story and every scenario tank that is no preset, each once', () => {
+    const presets = PRESETS.map(({ id }) => id);
+    const others = SETUPS.filter(({ recipe }) => !(presets as string[]).includes(recipe.id)).map(({ name }) => name);
+    expect(CASE_IDS).toEqual([...presets, ...STORIES.map(({ id }) => id), ...others]);
   });
 
   it('runs whole, or the cases named in its own order, and refuses what it does not know', () => {
