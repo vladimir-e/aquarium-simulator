@@ -2,7 +2,8 @@ import { describe, it, expect, vi } from 'vitest';
 import { DEFAULT_CONFIG } from '../../simulation/config/index.js';
 import { MAX_DOSE_ML, MAX_ROOT_TABS } from '../../simulation/index.js';
 import { parseScenarioArgs } from '../scenarios/command.js';
-import { parseScheduleFlag, type ScheduleEntry } from '../scenarios/keeper.js';
+import type { ScheduleEntry } from '../../keeper/index.js';
+import { parseScheduleFlag } from '../scenarios/schedule-flags.js';
 import { findSetup, type Setup } from '../scenarios/setups.js';
 import { applyTweaks, parseTweak } from '../scenarios/tweaks.js';
 

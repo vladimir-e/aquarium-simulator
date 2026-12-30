@@ -5,7 +5,7 @@ import { PLANT_SPECIES_DATA } from '../../simulation/plants/species.js';
 import { HARDSCAPE_SURFACE } from '../../simulation/equipment/hardscape.js';
 import type { TunableConfig } from '../../simulation/config/index.js';
 import { applyConfigSet } from '../config-set.js';
-import { parseScheduleFlag, SCHEDULE_FLAG_NAMES, withOverride } from './keeper.js';
+import { parseScheduleFlag, SCHEDULE_FLAG_NAMES, withOverride } from './schedule-flags.js';
 import { PLANTING_SIZE, type Setup } from './setups.js';
 
 export interface Tank {

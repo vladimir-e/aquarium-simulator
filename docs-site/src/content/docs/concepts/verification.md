@@ -14,8 +14,8 @@ were tuned against.
 
 Whole-tank behaviour is judged by running the preset tanks headless — nano,
 low-tech, high-tech, community, sword-gravel, low-flow, cold and hot, and a guppy
-and a neon pair left to breed, whose head count is the reading — on a keeper's
-schedule, sampled at fixed days and always on the last one. Each reading but the
+and a neon pair left to breed, whose head count is the reading — under
+[a keeper](/concepts/the-keeper/), sampled at fixed days and always on the last one. Each reading but the
 sizes with no right value, a colony's and a fish's mean mass, is graded against a
 plausibility band:
 
@@ -49,5 +49,6 @@ every time a mechanic lands.
 ## Source
 
 The scenario runner and its bands live under `src/cli/scenarios/`, the invariant
-tests under `src/simulation/tests/`, and the constants under
+tests under `src/simulation/tests/` — those that run over the scenario tanks
+under `src/cli/__tests__/` — and the constants under
 `src/simulation/config/`.

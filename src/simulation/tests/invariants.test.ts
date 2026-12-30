@@ -31,9 +31,8 @@ import { bloomParams, plantParams } from '../flora/params.js';
 import { floraNutrients, floraOrganics, type FloraState } from '../systems/flora-budget.js';
 import { offshootStructure } from '../plants/create-plant.js';
 import { sizeOf } from '../plants/canopy.js';
-import { FISH_COMPOSITION, fishOrganics, fishParams, fishSize, frySize } from '../systems/fish-body.js';
+import { FISH_COMPOSITION, fishOrganics, frySize } from '../systems/fish-body.js';
 import { stockedBody } from '../livestock/create-fish.js';
-import { mature } from '../systems/deb.js';
 import { spawnsAt } from '../systems/brood.js';
 import { clutchOrganics } from '../systems/clutch.js';
 import { addOrganics, atRecipe, portion, type Organics } from '../core/organics.js';
@@ -42,12 +41,8 @@ import { LEAN, ofFood } from './organics.js';
 import { freshSubstrate } from '../equipment/substrate.js';
 import { plantRecord } from './plant.js';
 import { bloomAt, bloomsTissue } from './blooms.js';
-import { BREEDING_TANK_MS } from './breeding-tank.js';
 import { leaves, nonFinitePaths } from './leaves.js';
-// The scenario setups are the shared definition of a real tank, so the engine invariants run over them.
-import { findSetup, SETUPS, toConfig, toSeed, type Setup } from '../../cli/scenarios/setups.js';
 import { totalFishMass } from '../actions/fish-management.js';
-import { keepTank } from '../../cli/scenarios/run.js';
 import { fishRecord, holdingEggs } from './fish.js';
 import { colonyOrganics, headCount, stockColony } from '../livestock/colonies/body.js';
 
@@ -135,9 +130,6 @@ function cycledBareTank(tankCapacity = 150): SimulationState {
     draft.resources.mediaAob = draft.resources.mediaNob = media.ceiling;
   });
 }
-
-const keep = (setup: Setup, days: number): SimulationState =>
-  keepTank(setup, { config: DEFAULT_CONFIG, untilTick: days * 24 });
 
 describe('nitrogen mass', () => {
   it('is conserved through NH3 → NO2 → NO3', () => {
@@ -668,12 +660,32 @@ describe('carbon mass', () => {
     }
   );
 
-  it('closes with nitrogen and every mineral over the hot tank’s two months, net of its food, as heat starves its fish and melts its carpet', () => {
-    const hot = findSetup('hot');
+  it('closes with nitrogen and every mineral over a hot tank’s two months, net of its food, as heat starves its fish and melts its carpet', () => {
     const start = sealed(
-      produce(createSimulation({ ...toConfig(hot), co2Generator: { enabled: false } }, toSeed(hot), 1), (draft) => {
-        draft.equipment.ato.enabled = false;
-      })
+      createSimulation(
+        {
+          tankCapacity: 75,
+          initialTemperature: 32,
+          roomTemperature: 32,
+          heater: { enabled: false },
+          filter: { enabled: true, type: 'hob' },
+          light: { enabled: true, par: 70, schedule: { startHour: 10, duration: 8 } },
+          substrate: { type: 'sand' },
+        },
+        {
+          bacteria: 'cycled',
+          plants: [
+            { species: 'monte_carlo', count: 5, size: 50 },
+            { species: 'java_fern', count: 3, size: 50 },
+          ],
+          fish: [
+            { species: 'neon_tetra', count: 8, sex: 'female' },
+            { species: 'corydoras', count: 4, sex: 'female' },
+            { species: 'guppy', count: 6, sex: 'male' },
+          ],
+        },
+        1
+      )
     );
     let state = start;
     let fed: Organics = ofFood(0);
@@ -1261,71 +1273,4 @@ describe('an offshoot bought out of the buffer and the stores', () => {
     expect(nitrogenInPools(budded) / nitrogenInPools(start)).toBeCloseTo(1, 10);
     for (const n of WASTE_NUTRIENTS) expect(mineralsInPools(budded, n) / mineralsInPools(start, n)).toBeCloseTo(1, 10);
   });
-});
-
-describe('a guppy stocked as a fry, among the fish that hunt her', () => {
-  const DAYS = 180;
-  const FRY_RATION = 0.1;
-  const sizes: number[] = [];
-  const grown: boolean[] = [];
-  let firstBrood = -1;
-  beforeAll(() => {
-    const nano = SETUPS.find((candidate) => candidate.name === 'nano')!;
-    const setup: Setup = {
-      ...nano,
-      fish: [
-        { species: 'guppy', count: 1, sex: 'female', size: frySize('guppy') },
-        { species: 'guppy', count: 1, sex: 'male' },
-      ],
-      schedule: nano.schedule.map((entry) =>
-        'shareOfStock' in entry.action ? { ...entry, action: { ...entry.action, shareOfStock: FRY_RATION } } : entry
-      ),
-    };
-    let id: string | undefined;
-    let logsRead = 0;
-    keepTank(setup, {
-      config: DEFAULT_CONFIG,
-      untilTick: DAYS * 24,
-      observe: (state) => {
-        id ??= state.fish[0].id;
-        const she = state.fish.find((f) => f.id === id);
-        if (she) {
-          sizes.push(fishSize(she));
-          grown.push(mature(she.budget, fishParams(she)));
-        }
-        const laid = state.logs.slice(logsRead).some((log) => log.event === 'eggs-laid');
-        if (firstBrood < 0 && laid) firstBrood = sizes.length - 1;
-        logsRead = state.logs.length;
-      },
-    });
-  });
-
-  it('grows from her hatchling size past puberty until she broods, mature at her first brood', () => {
-    expect(sizes[0]).toBeCloseTo(frySize('guppy'), 10);
-    expect(grown[0]).toBe(false);
-    expect(firstBrood).toBeGreaterThan(0);
-    expect(sizes[firstBrood - 1]).toBeGreaterThan(2 * frySize('guppy'));
-    expect(grown[firstBrood - 1]).toBe(true);
-  });
-
-  it('fed, never shrinks, her broods made of her buffer and not her body, and never reaches grown', () => {
-    expect(Math.max(...sizes)).toBeLessThan(100);
-    for (let i = 1; i < sizes.length; i++) expect(sizes[i]).toBeGreaterThanOrEqual(sizes[i - 1]);
-  });
-});
-
-describe.each(SETUPS.map((setup) => [setup.name, setup] as const))('the %s tank', (_name, setup) => {
-  const DAYS = 90;
-  let state: SimulationState;
-  beforeAll(() => {
-    state = keep(setup, DAYS);
-  }, BREEDING_TANK_MS);
-
-  it('never holds a non-finite number', () => {
-    expect(nonFinitePaths(state)).toEqual([]);
-  });
-
-  it('runs the same life twice on one rng seed', () => {
-    expect(keep(setup, DAYS)).toStrictEqual(state);
-  }, BREEDING_TANK_MS);
 });

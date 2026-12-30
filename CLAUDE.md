@@ -15,6 +15,10 @@ This project follows documentation-driven development:
 2. **Check what to trust:** Each subsystem page carries a Status table — settled vs scaffolding vs missing. Read it before building on, defending, or "fixing" that system
 3. **Check progress:** Read `CHANGELOG.md` to see what's implemented
 
+### Modules
+
+`src/simulation` is the engine: state, a tick, actions. `src/keeper` carries a tank forward on it, through its public entry (`simulation/index.js`) alone. `src/cli` and `src/ui` are built on both. Imports point only that way — the engine imports none of the others, the keeper only the engine — and ESLint enforces it for both.
+
 ## Principles
 
 **Project priorities:**
@@ -92,5 +96,5 @@ Task briefs are provided by the maintainer or orchestrator per task — there's 
 - **Ids are tank-unique, not process-unique** — two tanks emit the same id sequence, so UI state keyed by organism id must reset when the tank is replaced (`useExpandedRows` is the pattern). A tank's UI identity is `tankId`; seeds are nameable and two tanks can share one.
 - **Config bounds live in the `*ConfigMeta`, not the save schema** — CLI `applyConfigSet` and the tunables drawer both validate against `configRange(path)`; the persistence schema bounds only a handful of leaves, each equal to or looser than meta, so there is no second set to keep in step.
 - **A range is enforced only where it's declared** — every tunable declares a min/max except the nitrogen cycle's, where only some do — the half-saturation constants, NOB's ammonia inhibition, the delivery, shedding and upkeep-oxygen constants; the rest come off doubling times and were never bounded, so `config set` and the drawer have nothing to hold them to. A test walks every leaf and pins exactly that split — deriving a bound turns it red on purpose.
-- **Releasing is automated** — bump version + GitHub Release → Actions publishes with provenance. `aquarium-simulator@0.1.x`, MIT, engine-only dist, sole runtime dep immer.
+- **Releasing is automated** — bump version + GitHub Release → Actions publishes with provenance. `aquarium-simulator@0.1.x`, MIT, dist is the engine and the keeper (`aquarium-simulator/keeper`), sole runtime dep immer.
 - **Two Vercel projects deploy this repo** — the engine UI off the root `vercel.json`, the docs off `docs-site/vercel.json`. Without its own file the docs project inherits the root one and runs the UI build; both stay.

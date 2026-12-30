@@ -7,7 +7,6 @@
  */
 
 import {
-  tick,
   applyAction,
   isRinseWater,
   COLONY_SPECIES,
@@ -17,6 +16,7 @@ import {
   type ColonySpecies,
   type SimulationState,
 } from '../simulation/index.js';
+import { runForward } from '../keeper/index.js';
 import { DEFAULT_CONFIG } from '../simulation/config/index.js';
 import { guildPopulation } from '../simulation/resources/index.js';
 import {
@@ -76,16 +76,20 @@ export function resolvePreset(
 }
 
 function advanceTicks(session: Session, count: number): Session {
-  let state: SimulationState = session.state;
+  const { config } = session;
   let history = session.history;
   // Always record the starting snapshot if history is empty.
   if (history.length === 0) {
-    history = appendSnapshot(history, snapshot(state, session.config));
+    history = appendSnapshot(history, snapshot(session.state, config));
   }
-  for (let i = 0; i < count; i++) {
-    state = tick(state, session.config);
-    history = appendSnapshot(history, snapshot(state, session.config));
-  }
+  const { state } = runForward(session.state, {
+    keeper: { schedule: [] },
+    config,
+    untilTick: session.state.tick + count,
+    observe: (next) => {
+      history = appendSnapshot(history, snapshot(next, config));
+    },
+  });
   return { ...session, state, history };
 }
 

@@ -1,0 +1,80 @@
+import { describe, it, expect } from 'vitest';
+import {
+  DEFAULT_CONFIG,
+  createHardscapeItem,
+  createSimulation,
+  floorCover,
+  getDkh,
+  isOvergrown,
+  resetHardscape,
+  type SimulationState,
+} from '../simulation/index.js';
+import { doChore, type Chore } from './index.js';
+
+const act = (state: SimulationState, chore: Chore): SimulationState => doChore(state, chore, DEFAULT_CONFIG).state;
+
+describe('a rescape', () => {
+  it('sets every piece back fresh and uproots every other plant', () => {
+    const items = [createHardscapeItem('rock', 'neutral_rock'), createHardscapeItem('wood', 'driftwood')];
+    const scaped = createSimulation(
+      { tankCapacity: 75, hardscape: { items } },
+      { bacteria: 'cycled', plants: [{ species: 'java_fern', count: 5, size: 50 }] },
+      1
+    );
+    const after = act(scaped, { type: 'rescape' });
+
+    expect(after.equipment.hardscape.items).toEqual(resetHardscape(scaped).equipment.hardscape.items);
+    expect(after.plants.map(({ id }) => id)).toEqual([scaped.plants[1]!.id, scaped.plants[3]!.id]);
+    expect(after.resources.surfaceAob).toBeLessThan(scaped.resources.surfaceAob);
+  });
+});
+
+describe('a water change with water of another hardness', () => {
+  const tank = createSimulation({ tankCapacity: 75, tapKh: 4 }, {}, 1);
+
+  it('mixes in the hardness it is given and leaves the tap as it was', () => {
+    const { kh, water } = tank.resources;
+    const after = act(tank, { type: 'waterChange', amount: 0.5, tapKh: 20 });
+
+    expect(getDkh(after.resources.kh, after.resources.water)).toBeCloseTo((getDkh(kh, water) + 20) / 2, 10);
+    expect(after.environment).toBe(tank.environment);
+  });
+
+  it('hands back the tank untouched, with the reason, when the engine refuses', () => {
+    const refused = doChore(tank, { type: 'waterChange', amount: 0, tapKh: 20 }, DEFAULT_CONFIG);
+    expect(refused.state).toBe(tank);
+    expect(refused.message).toMatch(/water change/i);
+  });
+});
+
+describe('a trim', () => {
+  const planted = (young: number): SimulationState =>
+    createSimulation(
+      { tankCapacity: 75 },
+      {
+        plants: [
+          { species: 'anubias', count: young, size: 50 },
+          { species: 'amazon_sword', count: 2, size: 50, age: 2000 },
+        ],
+      },
+      1
+    );
+  const trim: Chore = { type: 'trimPlants', targetSize: 85 };
+
+  it('pulls the youngest plants, wherever they stand in the list, until the planting fits its floor', () => {
+    const crowded = planted(40);
+    expect(isOvergrown(crowded)).toBe(true);
+
+    const after = act(crowded, trim);
+    const kept = new Set(after.plants.map(({ id }) => id));
+    const pulled = crowded.plants.filter(({ id }) => !kept.has(id));
+    expect(floorCover(after.plants, after.tank.capacity)).toBeLessThanOrEqual(1);
+    expect(pulled.every(({ age }) => age === 0)).toBe(true);
+    expect(isOvergrown({ ...after, plants: [...after.plants, pulled[0]!] })).toBe(true);
+  });
+
+  it('leaves a planting that fits alone', () => {
+    const roomy = planted(1);
+    expect(act(roomy, trim)).toBe(roomy);
+  });
+});

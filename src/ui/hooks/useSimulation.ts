@@ -3,7 +3,6 @@ import { produce } from 'immer';
 import {
   createSimulation,
   quietAlerts,
-  tick as simulationTick,
   applyAction,
   settlePassiveResources,
   calculateHardscapeSlots,
@@ -24,6 +23,7 @@ import {
   createHardscapeItem,
   type SimulationConfig,
 } from '../../simulation/index.js';
+import { runForward } from '../../keeper/index.js';
 import { writePassiveResources } from '../../simulation/equipment/index.js';
 import { fillFromTap, seedBed, seedColony } from '../../simulation/seed.js';
 import { celsius, createLog, measured } from '../../simulation/core/logging.js';
@@ -302,14 +302,13 @@ export function useSimulation(initialPreset: PresetId = DEFAULT_PRESET_ID): UseS
 
   // Advance the sim by `count` ticks, queuing a snapshot for each one.
   const advanceTicks = useCallback(
-    (current: SimulationState, count: number): SimulationState => {
-      let next = current;
-      for (let i = 0; i < count; i++) {
-        next = simulationTick(next, configRef.current);
-        queueSnapshot(next);
-      }
-      return next;
-    },
+    (current: SimulationState, count: number): SimulationState =>
+      runForward(current, {
+        keeper: { schedule: [] },
+        config: configRef.current,
+        untilTick: current.tick + count,
+        observe: queueSnapshot,
+      }).state,
     [queueSnapshot]
   );
 

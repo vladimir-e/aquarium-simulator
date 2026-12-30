@@ -10,6 +10,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./keeper": {
+      "types": "./dist/keeper/index.d.ts",
+      "import": "./dist/keeper/index.js"
     }
   },
   "sideEffects": false,

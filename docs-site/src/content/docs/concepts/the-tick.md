@@ -62,7 +62,8 @@ state handed in is still valid and still readable after the call.
 Keeper actions apply immediately rather than waiting for the hour to turn:
 feeding, water changes, dosing, planting, trimming, scrubbing algae, and adding
 or removing stock. They are the one path by which anything outside the engine
-changes a tank, and the next tick meets the tank they left behind.
+changes a tank, and the next tick meets the tank they left behind. Doing them on
+a schedule, day after day, is [the keeper's](/concepts/the-keeper/) job.
 
 ## Source
 

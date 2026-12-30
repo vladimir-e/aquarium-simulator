@@ -1,0 +1,143 @@
+import { describe, it, expect } from 'vitest';
+import {
+  DEFAULT_CONFIG,
+  applyAction,
+  createSimulation,
+  tick,
+  totalFishMass,
+  type SimulationConfig,
+  type SimulationState,
+} from '../simulation/index.js';
+import { KEEPER_HOUR, SAMPLE_HOUR, dayOf, runForward, type Run, type RunLength, type Schedule } from './index.js';
+
+const config = DEFAULT_CONFIG;
+
+const tank = (kit: Partial<SimulationConfig> = {}): SimulationState =>
+  createSimulation({ tankCapacity: 60, ...kit }, {}, 1);
+
+const stocked = createSimulation({ tankCapacity: 60 }, { fish: [{ species: 'neon_tetra', count: 6 }] }, 1);
+
+const run = (state: SimulationState, schedule: Schedule, length: RunLength): Run =>
+  runForward(state, { keeper: { schedule }, config, ...length });
+
+/** The state every tick of a run leaves, by its tick. */
+function hourly(state: SimulationState, schedule: Schedule, days: number): Map<number, SimulationState> {
+  const hours = new Map<number, SimulationState>();
+  runForward(state, { keeper: { schedule }, config, days, observe: (next) => hours.set(next.tick, next) });
+  return hours;
+}
+
+/** The tick a keeper's chores of a day are done at. */
+const eveningOf = (day: number): number => (day - 1) * 24 + KEEPER_HOUR;
+
+describe('a schedule', () => {
+  const doses = (schedule: Schedule, days: number): number[] =>
+    run(tank(), schedule, { days })
+      .state.logs.filter(({ message }) => /dosed/i.test(String(message)))
+      .map(({ tick: at }) => at);
+
+  it('does a recurring chore every so many days, at the keeper’s hour', () => {
+    expect(doses([{ every: 3, action: { type: 'dose', amountMl: 1 } }], 9)).toEqual([3, 6, 9].map(eveningOf));
+  });
+
+  it('does a one-off on its day and no other', () => {
+    expect(doses([{ on: 2, action: { type: 'dose', amountMl: 1 } }], 5)).toEqual([eveningOf(2)]);
+  });
+
+  it('feeds the share of the stock the fish weigh that day, and nothing to an empty tank', () => {
+    const share = 0.02;
+    const schedule: Schedule = [{ every: 1, action: { type: 'feed', shareOfStock: share } }];
+    const evening = run(stocked, [], { untilTick: eveningOf(1) }).state;
+    const byHand = tick(
+      applyAction(evening, { type: 'feed', amount: share * totalFishMass(evening.fish) }, config).state,
+      config
+    );
+
+    expect(run(evening, schedule, { untilTick: evening.tick + 1 }).state).toStrictEqual(byHand);
+    expect(run(tank(), schedule, { days: 2 })).toMatchObject({ refusals: [], state: { resources: { food: { grams: 0 } } } });
+  });
+});
+
+describe('a device switched off', () => {
+  const lit = tank({ light: { enabled: true, par: 40, schedule: { startHour: 10, duration: 8 } } });
+
+  it('comes back on when its hours are up, whatever hour that is', () => {
+    const hours = hourly(lit, [{ on: 2, action: { type: 'switchOff', device: 'light', hours: 30 } }], 4);
+    const dark = [...hours.values()].filter(({ equipment }) => !equipment.light.enabled).map((state) => state.tick);
+    expect(dark).toEqual(Array.from({ length: 30 }, (_, hour) => eveningOf(2) + 1 + hour));
+  });
+
+  it('stays off without them', () => {
+    const { state } = run(lit, [{ on: 1, action: { type: 'switchOff', device: 'light' } }], { days: 4 });
+    expect(state.equipment.light.enabled).toBe(false);
+  });
+});
+
+describe('runForward', () => {
+  const schedule: Schedule = [
+    { every: 1, action: { type: 'feed', shareOfStock: 0.01 } },
+    { every: 2, action: { type: 'waterChange', amount: 0.25 } },
+    { on: 3, action: { type: 'switchOff', device: 'filter', hours: 12 } },
+  ];
+
+  it('lives the same life twice from the same tank under the same keeper', () => {
+    expect(run(stocked, schedule, { days: 5 })).toStrictEqual(run(stocked, schedule, { days: 5 }));
+  });
+
+  it('is the engine ticked by hand with the same actions', () => {
+    let state = stocked;
+    for (let hour = 0; hour < 4 * 24; hour++) {
+      if (hour % 24 === KEEPER_HOUR) {
+        state = applyAction(state, { type: 'feed', amount: 0.05 }, config).state;
+        if (dayOf(hour) === 3) state = applyAction(state, { type: 'waterChange', amount: 0.3 }, config).state;
+      }
+      state = tick(state, config);
+    }
+    const kept = run(
+      stocked,
+      [
+        { every: 1, action: { type: 'feed', amount: 0.05 } },
+        { on: 3, action: { type: 'waterChange', amount: 0.3 } },
+      ],
+      { days: 4 }
+    );
+    expect(kept.state).toStrictEqual(state);
+  });
+
+  it('lives in two halves what it lives straight through, an outage across the join included', () => {
+    const whole = run(stocked, schedule, { days: 5 });
+    const first = run(stocked, schedule, { untilTick: eveningOf(3) + 4 });
+    const second = run(first.state, schedule, { untilTick: 5 * 24 });
+
+    expect(first.state.equipment.filter.enabled).toBe(false);
+    expect(second.state).toStrictEqual(whole.state);
+    expect([...first.history, ...second.history]).toStrictEqual(whole.history);
+  });
+
+  it('samples the tank once a day, and at any tick asked for', () => {
+    const { history } = runForward(stocked, { keeper: { schedule: [] }, config, days: 3, sampleAt: [30, 38] });
+    expect(history.map((state) => state.tick)).toEqual([SAMPLE_HOUR, 30, 24 + SAMPLE_HOUR, 48 + SAMPLE_HOUR]);
+  });
+
+  it('reports what the engine refused and when, and not a routine chore with nothing to do', () => {
+    const { refusals } = run(
+      tank(),
+      [
+        { every: 2, action: { type: 'dose', amountMl: 1000 } },
+        { every: 1, action: { type: 'scrubAlgae' } },
+        { every: 1, action: { type: 'trimPlants', targetSize: 100 } },
+        { every: 1, action: { type: 'rescape' } },
+        { on: 1, action: { type: 'waterChange', amount: 0, tapKh: 5 } },
+        { on: 1, action: { type: 'switchOff', device: 'co2Generator' } },
+      ],
+      { days: 4 }
+    );
+    expect(refusals.map(({ tick: at, type }) => [at, type])).toEqual([
+      [eveningOf(1), 'waterChange'],
+      [eveningOf(1), 'switchOff'],
+      [eveningOf(2), 'dose'],
+      [eveningOf(4), 'dose'],
+    ]);
+    expect(refusals.every(({ message }) => message.length > 0)).toBe(true);
+  });
+});

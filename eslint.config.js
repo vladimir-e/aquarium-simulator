@@ -55,4 +55,27 @@ export default [
       },
     },
   },
+  {
+    files: ['src/simulation/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { patterns: [{ regex: '/(keeper|cli|ui)/', message: 'The engine imports nothing built on it.' }] },
+      ],
+    },
+  },
+  {
+    files: ['src/keeper/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            { regex: '/simulation/(?!index\\.js$)', message: "Import the engine through its public entry, 'simulation/index.js'." },
+            { regex: '/(cli|ui)/', message: 'The keeper imports the engine and nothing else.' },
+          ],
+        },
+      ],
+    },
+  },
 ];

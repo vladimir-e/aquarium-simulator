@@ -3,10 +3,10 @@ import { performance } from 'node:perf_hooks';
 import { DEFAULT_CONFIG } from '../../simulation/config/index.js';
 import { alertLines } from '../../simulation/livestock/tolerance.js';
 import { renderDiff, type Snapshot } from './diff.js';
-import { flagOf } from './keeper.js';
+import { flagOf } from './schedule-flags.js';
 import { READINGS, bandOf, type Band, type Reading } from './readings.js';
 import { renderHourly, renderTable, toJson } from './report.js';
-import { runScenario, type OnRefusal } from './run.js';
+import { runScenario } from './run.js';
 import { SETUPS, findSetup, type Setup } from './setups.js';
 import { applyTweaks, parseTweak, TWEAK_FLAGS, warn, type Tweak } from './tweaks.js';
 
@@ -104,13 +104,6 @@ export function scenariosCommand(argv: string[]): void {
     return;
   }
 
-  const refused = new Set<string>();
-  const onRefusal: OnRefusal = (type, message) => {
-    if (refused.has(type)) return;
-    refused.add(type);
-    warn(`${type} refused: ${message}`);
-  };
-
   const tanks = (args.setups.length > 0 ? args.setups : SETUPS).map((base) => ({
     label: [base.name, ...args.tweaks.map((t) => t.text)].join(' '),
     ...applyTweaks({ setup: base, config: DEFAULT_CONFIG }, args.tweaks),
@@ -126,9 +119,15 @@ export function scenariosCommand(argv: string[]): void {
   const started = performance.now();
   const results = tanks.map(({ label, setup, config }) => ({
     label,
-    result: runScenario(setup, { days: args.days, config, traceDay: args.traceDay, onRefusal }),
+    result: runScenario(setup, { days: args.days, config, traceDay: args.traceDay }),
   }));
   const seconds = (performance.now() - started) / 1000;
+
+  const refused = new Set<string>();
+  for (const { type, message } of results.flatMap(({ result }) => result.refusals)) {
+    if (!refused.has(type)) warn(`${type} refused: ${message}`);
+    refused.add(type);
+  }
 
   if (args.json === true) {
     out(toJson(results));

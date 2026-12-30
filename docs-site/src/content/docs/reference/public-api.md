@@ -3,15 +3,15 @@ title: "Public API"
 description: "What the npm package exposes: creating a tank, advancing it, acting on it, reading it, and the types that come with all of it."
 ---
 
-`aquarium-simulator` publishes one module. Everything below is imported from the
-package root — there are no subpath entry points, and nothing reaches past the
-barrel.
+`aquarium-simulator` publishes two modules. The package root is the engine, and
+`aquarium-simulator/keeper` is [the keeper](/concepts/the-keeper/), which carries
+a tank forward on the root's own exports. Nothing reaches past either barrel.
 
 | Property | Value |
 |---|---|
 | Package | `aquarium-simulator`, MIT |
 | Format | ESM only, types included |
-| Published | `dist/` — the engine. The web UI is not part of the package |
+| Published | `dist/` — the engine and the keeper. The web UI is not part of the package |
 | Runtime dependency | `immer`, and nothing else |
 | Mutation | None. Every entry point returns a new state |
 
@@ -33,7 +33,18 @@ for (let hour = 0; hour < 24; hour++) {
 }
 ```
 
+## Carrying a tank forward
+
+| Capability | Exports of `aquarium-simulator/keeper` | What it gives you |
+|---|---|---|
+| Describe a keeper | `Keeper`, `Schedule`, `ScheduleEntry`, `Chore`, `Device`, `DAILY`, `WEEKLY`, `MONTHLY`, `TRIM_TARGET`, `VACUUM_SHARE` | A schedule of recurring and one-off chores as plain data, with the usual periods and amounts |
+| Run it | `runForward`, `RunOptions`, `RunLength`, `Run`, `Refusal`, `History` | The tank some days on, a history of the way there, and every chore refused |
+| Do one chore | `doChore` | A chore done now, answered as `applyAction` answers |
+| Read its clock | `KEEPER_HOUR`, `SAMPLE_HOUR`, `dayOf` | The hours chores and samples fall at, and the day a tick falls on, from 1 |
+
 ## Capabilities
+
+Everything from here on is on the package root.
 
 | Capability | Key exports | What it gives you |
 |---|---|---|
@@ -89,4 +100,4 @@ model can be written against them rather than beside them.
 | CommonJS | The `exports` map offers `import` only |
 | Persistence | The engine has no storage opinion. State is plain serializable data — the host decides where it goes |
 | A mass-to-ppm helper | `getMassFromPpm` turns a test-kit reading into stored mass. The inverse is not on the barrel, so a host displaying a concentration divides by `resources.water` itself |
-| A clock | Nothing schedules a tick. Autoplay, stepping and speed belong to the host |
+| A clock | Nothing schedules a tick. `runForward` takes as many as it is asked for; autoplay, stepping and speed belong to the host |

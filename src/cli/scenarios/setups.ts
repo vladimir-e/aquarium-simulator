@@ -1,10 +1,21 @@
-import type { SimulationConfig } from '../../simulation/state.js';
+import { createSimulation, type SimulationConfig, type SimulationState } from '../../simulation/state.js';
+import type { TunableConfig } from '../../simulation/config/index.js';
 import type { PresetSeed, SeedColonyGroup, SeedFishGroup, SeedPlantGroup } from '../../simulation/seed.js';
 import type { SubstrateType } from '../../simulation/equipment/substrate.js';
 import type { FilterType } from '../../simulation/equipment/filter.js';
 import type { HardscapeType } from '../../simulation/equipment/hardscape.js';
 import { FISH_SPECIES_DATA, type FishSpecies } from '../../simulation/livestock/species.js';
-import { DAILY, MONTHLY, TRIM_TARGET, WEEKLY, type Blackout, type Chore, type FilterOutage, type RescueChange, type Schedule, type ScheduleEntry } from './keeper.js';
+import {
+  DAILY,
+  MONTHLY,
+  TRIM_TARGET,
+  VACUUM_SHARE,
+  WEEKLY,
+  type Chore,
+  type Keeper,
+  type Schedule,
+  type ScheduleEntry,
+} from '../../keeper/index.js';
 import type { Band, BandOverrides } from './readings.js';
 import { CO2_EDGE } from '../../simulation/livestock/tolerance.js';
 import { LITERS_PER_GALLON, toCelsius } from '../units.js';
@@ -48,11 +59,11 @@ export interface Setup {
   /** Day the heater fails, for good. */
   heaterFailsOn?: number;
   /** The filter left off once, for some hours. */
-  filterOff?: FilterOutage;
+  filterOff?: { day: number; hours: number };
   /** The light left off once, for some days. */
-  blackout?: Blackout;
-  /** One big water change with harder or softer water than the tap's, once. */
-  rescue?: RescueChange;
+  blackout?: { day: number; days: number };
+  /** One big water change with harder or softer water than the tap's, once: its share, and its dKH. */
+  rescue?: { day: number; share: number; tapKh: number };
   bands?: BandOverrides;
 }
 
@@ -109,6 +120,35 @@ export function toSeed(setup: Setup): PresetSeed {
     fish: setup.fish,
     colonies: setup.colonies,
   };
+}
+
+const RNG_SEED = 1234;
+
+export function openTank(setup: Setup, config: TunableConfig): SimulationState {
+  return createSimulation({ ...toConfig(setup), optics: config.optics, plants: config.plants }, toSeed(setup), RNG_SEED);
+}
+
+/** The setup's one-off events ahead of its chores, those that need a device it lacks left out. */
+export function toKeeper(setup: Setup): Keeper {
+  const { rescapeOn, heaterFailsOn, heaterF, filterOff, filter, blackout, light, rescue, vacuum = VACUUM_SHARE } = setup;
+  const events: Schedule = [];
+  if (rescapeOn !== undefined) events.push({ on: rescapeOn, action: { type: 'rescape' } });
+  if (heaterFailsOn !== undefined && heaterF !== null) {
+    events.push({ on: heaterFailsOn, action: { type: 'switchOff', device: 'heater' } });
+  }
+  if (filterOff !== undefined && filter !== null) {
+    events.push({ on: filterOff.day, action: { type: 'switchOff', device: 'filter', hours: filterOff.hours } });
+  }
+  if (blackout !== undefined && light !== null) {
+    events.push({ on: blackout.day, action: { type: 'switchOff', device: 'light', hours: blackout.days * 24 } });
+  }
+  if (rescue !== undefined) {
+    events.push({ on: rescue.day, action: { type: 'waterChange', amount: rescue.share, tapKh: rescue.tapKh } });
+  }
+  const chores = setup.schedule.map((entry) =>
+    entry.action.type === 'waterChange' ? { ...entry, action: { ...entry.action, vacuum } } : entry
+  );
+  return { schedule: [...events, ...chores] };
 }
 
 const FEED_SHARE_OF_STOCK = 0.01;
