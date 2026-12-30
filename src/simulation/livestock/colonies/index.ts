@@ -155,7 +155,7 @@ export function openColonies(
   });
 
   return (omega) => {
-    const hunts = opened.map(({ hunted }) => ({ grown: omega * hunted.grown, young: omega * hunted.young }));
+    const hunts = opened.map(({ hunted }) => ({ ...hunted, grown: omega * hunted.grown }));
     const hours = opened.map(({ colony, pace, fill }, i) =>
       liveColonyHour(colony, { ...pace, omega }, { fill, hunted: hunts[i] }, livestock)
     );

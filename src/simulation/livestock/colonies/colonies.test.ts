@@ -428,6 +428,49 @@ describe('fish hunting a colony', () => {
     expect(stifled.taken.grams).toBe(0);
   });
 
+  it('loses no smaller a share of its young in stale water, where they are longer growing up', () => {
+    const [stale, thin, aired] = [2, 4, 8].map((oxygen) => {
+      const { taken, lost } = processLivestock(
+        tank([fed('cherry_shrimp', 60)], (draft) => void (draft.fish = [fishRecord({ id: 'neon' })])),
+        DEFAULT_CONFIG,
+        oxygen
+      ).colonies[0];
+      return { taken: taken.grams, perCrowdedOut: taken.grams / lost.grams };
+    });
+    expect(stale.taken).toBeGreaterThan(0);
+    expect(thin.taken).toBeLessThan(aired.taken);
+    for (const { perCrowdedOut } of [stale, thin]) {
+      expect(perCrowdedOut / aired.perCrowdedOut).toBeGreaterThanOrEqual(1 - 1e-9);
+    }
+  });
+
+  it('leaves what a hunter caught in the hour it dies as waste, and feeds the survivor its own catch alone', () => {
+    const config = { ...DEFAULT_CONFIG, livestock: { ...livestock, searchRate: 100 * livestock.searchRate } };
+    const fish = [fishRecord({ id: 'angel', species: 'angelfish', survival: 0, survivalDraw: 0.5 }), fishRecord({ id: 'neon' })];
+    const { livestock: hour, end } = runHour(
+      tank([fed('cherry_shrimp', 60)], (draft) => {
+        draft.fish = fish;
+        draft.resources.food = NO_ORGANICS;
+      }),
+      config
+    );
+    expect(end.fish.map(({ id }) => id)).toEqual(['neon']);
+
+    const [{ colony, eaten, taken, next }] = hour.colonies;
+    const cleared = hour.hours.map(({ pace }, i) => colonyClearance('cherry_shrimp', hunterOf(fish[i], pace, config.livestock)).young);
+    const swallowed = end.fish[0].gut.grams - hour.hours[1].fish.gut.grams;
+    expect(swallowed).toBeGreaterThan(0);
+    expect(swallowed).toBeCloseTo((taken.grams * cleared[1]) / sum(cleared), 12);
+
+    const left = sum(
+      hour.effects.flatMap((e) => (e.resource === 'waste' && ['fish-death', 'colony-death'].includes(e.source) ? [e.delta.grams] : []))
+    );
+    const body = fishOrganics(hour.hours[0].fish) + hour.hours[0].fish.gut.grams;
+    const colonyLost = addOrganics(colonyOrganics(colony), taken, ...Object.values(eaten)).grams - colonyOrganics(next!).grams;
+    expect(colonyLost).toBeGreaterThan(taken.grams);
+    expect(swallowed + left).toBeCloseTo(body + colonyLost, 12);
+  });
+
   it('feeds a nearly full hunter evenly off a fry it killed and what it caught of the colony in the same hour', () => {
     const config = { ...DEFAULT_CONFIG, livestock: { ...livestock, hazardSeverity: 0 } };
     const hunter = fishRecord({ id: 'angel', species: 'angelfish', size: 60 });

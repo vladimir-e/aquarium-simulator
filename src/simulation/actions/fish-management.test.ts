@@ -11,6 +11,8 @@ import {
   stockedMass,
   totalFishMass,
 } from './fish-management.js';
+import { applyAction } from './index.js';
+import { DEFAULT_CONFIG } from '../config/index.js';
 import { MAX_STOCKED_SIZE, shopSize } from '../livestock/create-fish.js';
 import { fishMass, fishSize } from '../systems/fish-body.js';
 import { createSimulation, type SimulationState, type Fish } from '../state.js';
@@ -46,6 +48,15 @@ describe('addFish', () => {
     expect(result.state.fish[0].species).toBe('neon_tetra');
     expect(fishMass(result.state.fish[0])).toBe(stockedMass('neon_tetra', shopSize('neon_tetra')));
     expect(result.message).toContain('Neon Tetra');
+  });
+
+  it('stocks a fish named no size at the age the tank’s config has the shop sell at', () => {
+    const shopAgeDays = 120;
+    const config = { ...DEFAULT_CONFIG, livestock: { ...DEFAULT_CONFIG.livestock, shopAgeDays } };
+    const [fish] = applyAction(makeState(), { type: 'addFish', species: 'neon_tetra' }, config).state.fish;
+
+    expect(shopSize('neon_tetra', { shopAgeDays })).toBeLessThan(shopSize('neon_tetra'));
+    expect(fishMass(fish)).toBe(stockedMass('neon_tetra', shopSize('neon_tetra', { shopAgeDays })));
   });
 
   it('stocks a fish at the size it names, as that share of grown length', () => {

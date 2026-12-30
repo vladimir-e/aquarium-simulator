@@ -173,7 +173,7 @@ export const SETUPS: Setup[] = [
     cherry_shrimp_mass: {
       green: [0.02, 0.5],
       amber: [0.01, 1],
-      why: 'neons pick off most shrimplets, so the colony stays small',
+      why: 'neons eat the young and never the grown, and hold the colony to some two fifths of what it reaches without fish',
     },
   }),
 ];

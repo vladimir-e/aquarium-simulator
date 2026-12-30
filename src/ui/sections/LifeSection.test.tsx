@@ -7,7 +7,7 @@ import { bare, stocked } from '../test/run';
 import type { Run } from '../../keeper/index.js';
 import { group, query, renderStage } from '../test/stage';
 import { stubSim } from '../test/stubSim';
-import { DEFAULT_CONFIG } from '../../simulation/config/index.js';
+import { DEFAULT_CONFIG, type TunableConfig } from '../../simulation/config/index.js';
 import { LEDGER_DECIMALS, readHourAhead } from '../run';
 import {
   applyAction,
@@ -26,13 +26,13 @@ import { starving } from '../test/gut';
 
 afterEach(cleanup);
 
-function Live({ run }: { run: Run }): React.JSX.Element {
+function Live({ run, config = DEFAULT_CONFIG }: { run: Run; config?: TunableConfig }): React.JSX.Element {
   const [state, setState] = useState(run.state);
   const sim = stubSim(state, run.history);
   sim.executeAction = (action: Action): void => {
-    setState((current) => applyAction(current, action, DEFAULT_CONFIG).state);
+    setState((current) => applyAction(current, action, config).state);
   };
-  return <LifeSection sim={sim} config={DEFAULT_CONFIG} />;
+  return <LifeSection sim={sim} config={config} />;
 }
 
 function renderLife(run: Run = stocked()): { onAct: ReturnType<typeof vi.fn> } {
@@ -232,6 +232,16 @@ describe('LifeSection', () => {
     const row = speciesRow('Fish', 'Neon Tetra').parentElement!.textContent;
     expect(row).toContain('×2');
     expect(row).toContain(`${stockedMass('neon_tetra', shopSize('neon_tetra') - 20).toFixed(2)} g each`);
+  });
+
+  it('opens the picker on the size the tunables have the shop sell at', () => {
+    const shopAgeDays = 120;
+    const config = { ...DEFAULT_CONFIG, livestock: { ...DEFAULT_CONFIG.livestock, shopAgeDays } };
+    renderStage(<Live run={bare()} config={config} />, { path: '/life?add=fish' });
+
+    const size = within(within(screen.getByRole('dialog')).getByRole('group', { name: 'Size' }));
+    expect(shopSize('neon_tetra', { shopAgeDays })).not.toBe(shopSize('neon_tetra'));
+    expect(size.getByText(`${shopSize('neon_tetra', { shopAgeDays })}%`)).toBeTruthy();
   });
 
   it('sells the whole tank’s fry from the one row they share', () => {

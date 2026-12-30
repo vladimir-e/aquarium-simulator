@@ -11,7 +11,7 @@ import type { Fish, SimulationState } from '../state.js';
 import { FISH_SPECIES_DATA } from '../livestock/species.js';
 import type { LivestockConfig } from '../config/livestock.js';
 import { monodFactor } from '../core/kinetics.js';
-import { addOrganics, portion, type Organics } from '../core/organics.js';
+import { addOrganics, portion, scaleOrganics, type Organics } from '../core/organics.js';
 import { sum } from '../core/sum.js';
 import { calculateHardscapeTotalSurface } from '../equipment/hardscape.js';
 import { leafSurface } from '../plants/canopy.js';
@@ -106,6 +106,13 @@ export function openFish(fish: readonly Fish[], cover: number, config: Livestock
 export interface Carcass {
   bodies: Organics;
   weights: readonly number[];
+}
+
+/** A catch once some of its hunters have died: what the `living` took of it, weighted in their order, and what the dead did, which nobody eats. */
+export function survivorsCatch({ bodies, weights }: Carcass, living: readonly number[]): { caught: Carcass; forfeited: Organics } {
+  const left = living.map((i) => weights[i]);
+  const share = sum(weights) > 0 ? sum(left) / sum(weights) : 0;
+  return { caught: { bodies: scaleOrganics(bodies, share), weights: left }, forfeited: scaleOrganics(bodies, 1 - share) };
 }
 
 /**

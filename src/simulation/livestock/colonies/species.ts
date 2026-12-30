@@ -168,7 +168,11 @@ export function animalLength(species: ColonySpecies, size: number): number {
 export interface Hunted {
   /** An hour's, on its grown. */
   grown: number;
-  /** Summed over the hours a young one takes to stand among them, at a pace of 1. */
+  /**
+   * Summed over the hours a young one takes to stand among them, at a pace of 1
+   * and on any oxygen: short of it the fish search slower and the young grow
+   * slower, which cancel to first order.
+   */
   young: number;
 }
 
