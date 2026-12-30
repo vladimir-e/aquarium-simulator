@@ -91,7 +91,8 @@ import {
   dayTrend,
   printsAsZero,
 } from '../run';
-import { BLOOM_READING, type History } from '../../keeper/index.js';
+import type { History } from '../../keeper/index.js';
+import { BLOOM_READING } from '../../readings/index.js';
 import { categorizeLog } from '../review/category.js';
 import {
   COVERAGE_DECIMALS,

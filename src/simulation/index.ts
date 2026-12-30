@@ -129,7 +129,6 @@ export { addTapWater, blend } from './core/blending.js';
 
 // Carbonate chemistry
 export { calciteSaturation, carbonatePh, getPh } from './core/carbonate.js';
-export { MG_PER_G } from './core/chemistry.js';
 
 export type { Effect, EffectTier } from './core/effects.js';
 export { applyEffects } from './core/effects.js';

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { createSimulation } from '../../simulation/index.js';
 import { DEFAULT_CONFIG } from '../../simulation/config/index.js';
-import { READING_IDS } from '../../keeper/index.js';
+import { READING_IDS } from '../../readings/index.js';
 import { renderTrace, TRACE_FIELDS } from '../format.js';
 import { carrySession, createSession } from '../session.js';
 

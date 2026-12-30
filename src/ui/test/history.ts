@@ -1,5 +1,6 @@
 import { DEFAULT_CONFIG, createSimulation } from '../../simulation/index.js';
-import { READING_IDS, historyOf, type History, type ReadingId } from '../../keeper/index.js';
+import { historyOf, type History } from '../../keeper/index.js';
+import { READING_IDS, type ReadingId } from '../../readings/index.js';
 
 /** A quiet tank's history over `ticks`, with the readings named reading as told at each. */
 export function historyOver(ticks: number[], reads: Partial<Record<ReadingId, (tick: number) => number>> = {}): History {

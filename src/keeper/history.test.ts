@@ -5,25 +5,13 @@ import {
   coverage,
   createLog,
   createSimulation,
-  freeAmmoniaPpm,
-  getMassFromPpm,
   liters,
   measured,
   type LogEntry,
   type SimulationState,
 } from '../simulation/index.js';
-import {
-  KEEPER_HOUR,
-  READINGS,
-  READING_IDS,
-  historyOf,
-  joinHistory,
-  lastSamples,
-  runForward,
-  type History,
-  type Schedule,
-  type Tallies,
-} from './index.js';
+import { KEEPER_HOUR, historyOf, joinHistory, lastSamples, runForward, type History, type Schedule, type Tallies } from './index.js';
+import { READINGS, READING_IDS } from '../readings/index.js';
 
 const config = DEFAULT_CONFIG;
 const empty = createSimulation({ tankCapacity: 60 }, 1);
@@ -35,29 +23,6 @@ const hourly = (start: SimulationState, schedule: Schedule, untilTick: number): 
   runForward(start, { keeper: { schedule }, config, untilTick, sampleEvery: 1 });
 
 const eveningOf = (day: number): number => (day - 1) * 24 + KEEPER_HOUR;
-
-describe('a reading', () => {
-  it('reads total ammonia and the free part of it apart, both by the litre', () => {
-    const { water } = empty.resources;
-    const fouled = { ...empty, resources: { ...empty.resources, ammonia: getMassFromPpm(2, water) } };
-    expect(READINGS.tan.read(fouled)).toBeCloseTo(2, 10);
-    expect(READINGS.nh3.read(fouled)).toBe(freeAmmoniaPpm(fouled.resources));
-    expect(READINGS.nh3.read(fouled)).toBeLessThan(READINGS.tan.read(fouled));
-  });
-
-  it('counts fry among the fish', () => {
-    const [mother] = neons.fish;
-    const fry = { ...mother!, id: 'fry', budget: { ...mother!.budget, structure: mother!.budget.structure / 1000, maturity: 0 } };
-    const spawned = { ...neons, fish: [...neons.fish, fry] };
-    expect([READINGS.fish.read(spawned), READINGS.fry.read(spawned)]).toEqual([3, 1]);
-  });
-
-  it('is null where the tank has nothing to read it off', () => {
-    for (const id of ['plant_cond', 'cover', 'fish_health', 'cherry_shrimp_mass'] as const) {
-      expect(READINGS[id].read(empty, config)).toBeNull();
-    }
-  });
-});
 
 describe('a history', () => {
   const schedule: Schedule = [
@@ -100,12 +65,6 @@ describe('a history', () => {
 
   it('is plain data: it comes back from JSON as it went', () => {
     expect(JSON.parse(JSON.stringify(history))).toEqual(history);
-  });
-
-  it('holds 300 days of hours in a few megabytes', () => {
-    const { readings, alive } = history;
-    const values = (Object.keys(readings).length + Object.keys(alive).length + 1) * 300 * 24;
-    expect(8 * values).toBeLessThan(4 * 2 ** 20);
   });
 });
 

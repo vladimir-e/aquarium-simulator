@@ -27,7 +27,7 @@ import {
   saveSession,
   SESSION_VERSION,
 } from '../session.js';
-import { READINGS } from '../../keeper/index.js';
+import { READINGS } from '../../readings/index.js';
 import { configureSession } from '../sim.js';
 import { renderObserve } from '../format.js';
 

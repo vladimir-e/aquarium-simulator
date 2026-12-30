@@ -9,7 +9,7 @@ import type { SimulationState } from '../../simulation/index.js';
 import { ammoniaAlertLine, waterLevelAlertLine } from '../../simulation/alerts/index.js';
 import type { TunableConfig } from '../../simulation/config/index.js';
 import { alertLines } from '../../simulation/livestock/tolerance.js';
-import { READINGS } from '../../keeper/index.js';
+import { READINGS } from '../../readings/index.js';
 import { getTemperatureUnit, toDisplayTemperature, type UnitSystem } from '../utils/units.js';
 import type { NutrientReading } from './flora.js';
 import { kitKh } from './history.js';

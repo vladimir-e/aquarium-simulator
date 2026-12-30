@@ -87,8 +87,8 @@ A history is a table of plain data: a row a sample, a column a reading.
 | `refusals` | Each chore the tank would not take, when, and the reason |
 | `tallies` | What the run added up to: its hours, deaths, births, alerts, litres of water changed, and grams of food put in by hand |
 
-A reading is defined once — a name, a unit and how it is read off a tank — and
-its value is kept in the engine's units, unrounded. °F, a kit's floor under KH and
+[A reading](/reference/public-api/#reading-a-tank) is defined once — a name, a unit
+and how it is read off a tank — and its value is kept in the engine's units, unrounded. °F, a kit's floor under KH and
 decimal places belong to whoever prints it.
 
 Samples fall once a day at 14:00, lights on, unless `sampleEvery` asks for them

@@ -1,5 +1,5 @@
 import { headCount, type LogEntry, type SimulationState, type TunableConfig } from '../simulation/index.js';
-import { READINGS, READING_IDS, type ReadingId } from './readings.js';
+import { READINGS, READING_IDS, type ReadingId } from '../readings/index.js';
 import type { Chore } from './schedule.js';
 import { addTallies, tally, type Tallies } from './tallies.js';
 

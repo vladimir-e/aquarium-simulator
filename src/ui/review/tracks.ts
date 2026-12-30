@@ -8,7 +8,8 @@
 
 import { ALGAE, ALGAE_KINDS } from '../../simulation/index.js';
 import { DECIMALS } from '../readings/index.js';
-import { BLOOM_READING, type History } from '../../keeper/index.js';
+import type { History } from '../../keeper/index.js';
+import { BLOOM_READING } from '../../readings/index.js';
 import { recorded, type RecordedId } from '../run/index.js';
 import type { AlertKind } from './category.js';
 

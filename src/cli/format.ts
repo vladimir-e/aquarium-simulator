@@ -39,7 +39,8 @@ import {
   type Status,
 } from '../ui/run/index.js';
 import type { Session } from './session.js';
-import { READINGS, READING_IDS, type History, type ReadingId } from '../keeper/index.js';
+import type { History } from '../keeper/index.js';
+import { READINGS, READING_IDS, type ReadingId } from '../readings/index.js';
 
 /** Convert a mass (mg) to concentration (ppm) given water volume (L). */
 function toPpm(massMg: number, waterL: number): number {

@@ -1,6 +1,7 @@
 import type { ToxinVector, TunableConfig } from '../../simulation/config/index.js';
 import { alertLines } from '../../simulation/livestock/tolerance.js';
-import { dayOf, type History, type ReadingId } from '../../keeper/index.js';
+import { dayOf, type History } from '../../keeper/index.js';
+import type { ReadingId } from '../../readings/index.js';
 import { nonFinitePaths } from '../../simulation/tests/leaves.js';
 import { keepTank, refusalsOf, tickOf, type Kept } from '../scenarios/run.js';
 import type { Setup } from '../scenarios/setups.js';

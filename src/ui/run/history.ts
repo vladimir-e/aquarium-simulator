@@ -4,7 +4,8 @@
  */
 
 import { createLog, type SimulationState, type TunableConfig } from '../../simulation/index.js';
-import { historyOf, joinHistory, lastSamples, runForward, type History, type Keeper, type ReadingId } from '../../keeper/index.js';
+import { historyOf, joinHistory, lastSamples, runForward, type History, type Keeper } from '../../keeper/index.js';
+import type { ReadingId } from '../../readings/index.js';
 
 export const RUN_HISTORY_CAP = 720; // 30 days of hourly samples
 

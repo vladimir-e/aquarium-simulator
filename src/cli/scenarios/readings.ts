@@ -1,10 +1,9 @@
-import { MG_PER_G } from '../../simulation/index.js';
 import { CO2_EDGE } from '../../simulation/livestock/tolerance.js';
 import type { ToxinVector } from '../../simulation/config/livestock.js';
 import { BLOOM_COVERAGE_LINE } from '../../simulation/alerts/bloom.js';
 import { ALGAE_KINDS, type AlgaeKind } from '../../simulation/algae/index.js';
 import { COLONY_SPECIES, type ColonySpecies } from '../../simulation/livestock/colonies/species.js';
-import { BLOOM_READING, READINGS, type ReadingId } from '../../keeper/index.js';
+import { BLOOM_READING, READINGS, type ReadingId } from '../../readings/index.js';
 import { toFahrenheit } from '../units.js';
 
 export interface Band {
@@ -35,6 +34,8 @@ export interface TableReading<Id extends ReadingId = ReadingId> {
 }
 
 const ANY = Infinity;
+
+const MG_PER_G = 1000;
 
 const mgPerLitre = (grams: number, litres: number): number => (grams * MG_PER_G) / litres;
 

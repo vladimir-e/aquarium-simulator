@@ -60,7 +60,21 @@ export default [
     rules: {
       'no-restricted-imports': [
         'error',
-        { patterns: [{ regex: '/(keeper|presets|cli|ui)/', message: 'The engine imports nothing built on it.' }] },
+        { patterns: [{ regex: '/(readings|keeper|presets|cli|ui)/', message: 'The engine imports nothing built on it.' }] },
+      ],
+    },
+  },
+  {
+    files: ['src/readings/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            { regex: '/simulation/(?!index\\.js$)', message: "Import the engine through its public entry, 'simulation/index.js'." },
+            { regex: '/(keeper|presets|cli|ui)/', message: 'The readings import the engine and nothing else.' },
+          ],
+        },
       ],
     },
   },
@@ -71,8 +85,11 @@ export default [
         'error',
         {
           patterns: [
-            { regex: '/simulation/(?!index\\.js$)', message: "Import the engine through its public entry, 'simulation/index.js'." },
-            { regex: '/(presets|cli|ui)/', message: 'The keeper imports the engine and nothing else.' },
+            {
+              regex: '/(simulation|readings)/(?!index\\.js$)',
+              message: "Import the engine and the readings through their public entries, 'simulation/index.js' and 'readings/index.js'.",
+            },
+            { regex: '/(presets|cli|ui)/', message: 'The keeper imports the engine and the readings and nothing else.' },
           ],
         },
       ],
@@ -91,10 +108,10 @@ export default [
         {
           patterns: [
             {
-              regex: '/(simulation|keeper)/(?!index\\.js$)',
-              message: "Import the engine and the keeper through their public entries, 'simulation/index.js' and 'keeper/index.js'.",
+              regex: '/(simulation|readings|keeper)/(?!index\\.js$)',
+              message: "Import the engine, the readings and the keeper through their public entries, each one's 'index.js'.",
             },
-            { regex: '/(cli|ui)/', message: 'Presets import the engine and the keeper and nothing else.' },
+            { regex: '/(cli|ui)/', message: 'Presets import the engine, the readings and the keeper and nothing else.' },
           ],
         },
       ],
