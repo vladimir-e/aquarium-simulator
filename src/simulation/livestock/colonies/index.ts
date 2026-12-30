@@ -1,8 +1,8 @@
 /**
  * The colonies' hour — each species' pooled stock through the fish's: its
  * loads follow the water, its budget runs, it eats, and its condition moves.
- * Low condition thins it by the share a plant sheds at, and condition 0 is the
- * whole colony dead; the bodies are waste.
+ * Low condition thins it at the rate a plant sheds at and old age at a steady
+ * one, and condition 0 is the whole colony dead; the bodies are waste.
  */
 
 import { produce } from 'immer';
@@ -12,6 +12,7 @@ import type { LivestockConfig, ToxinVector } from '../../config/livestock.js';
 import { organicPool, type Effect } from '../../core/effects.js';
 import { createLog } from '../../core/logging.js';
 import { addOrganics, NO_ORGANICS, portion, scaleOrganics, type Organics } from '../../core/organics.js';
+import { hourlyDraw } from '../../core/kinetics.js';
 import { sum } from '../../core/sum.js';
 import { bloomParams } from '../../flora/params.js';
 import { mapPools } from '../../resources/index.js';
@@ -27,7 +28,7 @@ import { computeVitality, type VitalityResult } from '../../systems/vitality.js'
 import { burnEffects, excretionEffects, poolEffect } from '../release.js';
 import { colonyHabitat, colonyOrganics, habitatFill, headCount, meanAnimal, meanLength, scaleColony } from './body.js';
 import { liveColonyHour, type ColonyBudgetHour } from './hour.js';
-import { COLONY_SPECIES_DATA, colonyParams, colonyThermalPace, type ColonyFood } from './species.js';
+import { ageingRate, COLONY_SPECIES_DATA, colonyParams, colonyThermalPace, type ColonyFood } from './species.js';
 
 /** A colony's hour, for whatever reads what it did. */
 export interface ColonyHour extends ColonyBudgetHour {
@@ -105,12 +106,12 @@ export function openColonies(
   const densities = { ...mapPools(density), film: density('film') };
 
   const opened = tank.colonies.map((found) => {
-    const { hardiness, diet } = COLONY_SPECIES_DATA[found.species];
+    const { hardiness, diet, toxinEdges } = COLONY_SPECIES_DATA[found.species];
     const { tau, supply } = colonyThermalPace(found.species, temperature);
     const load = stepLoads(found.load, levels, tau, meanLength(found.species), livestock.loadRate);
     return {
       colony: { ...found, load },
-      pace: { tau, supply, stress: loadStress(load, hardiness, livestock) } satisfies Omit<Pace, 'omega'>,
+      pace: { tau, supply, stress: loadStress(load, hardiness, livestock, toxinEdges) } satisfies Omit<Pace, 'omega'>,
       fill: habitatFill(found, habitat),
       shares: forageShares(densities, diet),
     };
@@ -143,7 +144,8 @@ export function openColonies(
         const fed = { ...hour.colony, gut: addOrganics(hour.colony.gut, ...Object.values(eaten)) };
         const vitality = computeColonyVitality(tank.colonies[i], hour, { ...planted, resources: breathed }, livestock);
         const condition = vitality.newCondition;
-        const kept = condition > 0 && headCount(fed) > 0 ? 1 - shedShare(condition, livestock) : 0;
+        const lost = shedShare(condition, livestock) + ageingRate(fed.species, hour.pace.tau);
+        const kept = condition > 0 && headCount(fed) > 0 ? 1 - hourlyDraw(lost) : 0;
         const held = colonyOrganics(fed);
         return {
           ...hour,

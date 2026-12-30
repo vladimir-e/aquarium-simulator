@@ -3,7 +3,7 @@ import { produce } from 'immer';
 import { createSimulation, type Colony, type SimulationState } from '../../state.js';
 import { DEFAULT_CONFIG } from '../../config/index.js';
 import { ZERO_TOXINS } from '../../config/livestock.js';
-import { NO_ORGANICS, portion } from '../../core/organics.js';
+import { NO_ORGANICS, portion, type Organics } from '../../core/organics.js';
 import { calciteSaturation } from '../../core/carbonate.js';
 import { getGhMass, getKhMass } from '../../resources/helpers.js';
 import { runHour, tick } from '../../tick.js';
@@ -17,8 +17,10 @@ import { NO_STRESS } from '../../systems/reserve.js';
 import { waterStressors } from '../../systems/animal-health.js';
 import { applyAction } from '../../actions/index.js';
 import { colonyHabitat, colonyMass, colonyOrganics, habitatFill, headCount, joinColonies, meanAnimal, stockColony } from './body.js';
+import { FISH_SPECIES_DATA } from '../species.js';
+import { toxinEdges } from '../tolerance.js';
 import { liveColonyHour } from './hour.js';
-import { COLONY_SPECIES, COLONY_SPECIES_DATA, colonyParams, type ColonySpecies } from './species.js';
+import { ageingRate, COLONY_SPECIES, COLONY_SPECIES_DATA, colonyParams, colonyThermalPace, type ColonySpecies } from './species.js';
 
 const { livestock } = DEFAULT_CONFIG;
 const PACE = { tau: 1, supply: 1, omega: 1, stress: NO_STRESS };
@@ -176,7 +178,7 @@ describe('a shell', () => {
 
   it('holds in hard buffered water and wears faster the softer, the less buffered and the more acid the water', () => {
     expect(calciteSaturation(water(5, 7))).toBeGreaterThan(1);
-    for (const species of COLONY_SPECIES) {
+    for (const species of COLONY_SPECIES.filter((s) => COLONY_SPECIES_DATA[s].shellEdge !== undefined)) {
       expect(wear(water(5, 7), species)).toBe(0);
       const worn = wear(water(1, 2), species);
       expect(worn).toBeGreaterThan(0);
@@ -185,6 +187,56 @@ describe('a shell', () => {
       expect(wear(water(1, 2, 20), species)).toBeGreaterThan(worn);
       expect(wear(water(-0.1, 2), species)).toBeLessThan(Infinity);
       expect(wear({ ...water(1, 2), water: 0 }, species)).toBe(0);
+    }
+  });
+});
+
+describe('old age', () => {
+  it('has taken half a colony that raises no young by its species’ lifespan at mid-range, sooner in warmer water', () => {
+    const { tau } = colonyThermalPace('nerite', 24);
+    expect(1095 * 24 * ageingRate('nerite', tau)).toBeCloseTo(Math.LN2, 4);
+    expect(ageingRate('nerite', 2 * tau)).toBeCloseTo(2 * ageingRate('nerite', tau), 15);
+  });
+
+  it('takes the same share of a colony of any size, the bodies waste', () => {
+    for (const count of [10, 1000]) {
+      const start = tank([stockColony('amano_shrimp', count)]);
+      const { livestock: hour, end } = runHour(start);
+      const share = 1 - Math.exp(-ageingRate('amano_shrimp', hour.colonies[0].pace.tau));
+      expect(1 - heads(end) / count).toBeCloseTo(share, 10);
+      const bodies = hour.effects.find(({ source }) => source === 'colony-death')!.delta as Organics;
+      expect(bodies.grams / colonyOrganics(hour.colonies[0].colony).grams).toBeCloseTo(share, 3);
+    }
+  });
+});
+
+describe('a shrimp in the water', () => {
+  const charge = (species: ColonySpecies, key: string, resources: SimulationState['resources'], load = ZERO_TOXINS): number => {
+    const traits = COLONY_SPECIES_DATA[species];
+    return waterStressors(traits, traits.hardiness, load, resources, 80, livestock).find((f) => f.key === key)!.amount;
+  };
+  const atGh = (gh: number): SimulationState['resources'] => ({ ...tank([]).resources, gh: getGhMass(gh, 80) });
+
+  it('is harmed by soft water harder than a snail, and harder than by water as far too hard', () => {
+    const past = (species: ColonySpecies, dgh: number): number => {
+      const [low, high] = COLONY_SPECIES_DATA[species].ghRange;
+      return charge(species, 'gh', atGh(dgh < 0 ? low + dgh : high + dgh));
+    };
+    for (const shrimp of ['cherry_shrimp', 'amano_shrimp'] as const) {
+      expect(past(shrimp, -3)).toBeGreaterThan(past('pest_snail', -3));
+      expect(past(shrimp, -3)).toBeGreaterThan(past(shrimp, 3));
+      expect(past(shrimp, 3)).toBeGreaterThan(0);
+      expect(past(shrimp, 0)).toBeCloseTo(0, 10);
+    }
+  });
+
+  it('is harmed by loads of ammonia, nitrite and nitrate a hardy fish and a snail carry unhurt', () => {
+    const { hardiness } = FISH_SPECIES_DATA.guppy;
+    const guppy = toxinEdges(hardiness);
+    for (const toxin of ['ammonia', 'nitrite', 'nitrate'] as const) {
+      const load = { ...ZERO_TOXINS, [toxin]: 0.9 * guppy[toxin] };
+      expect(charge('cherry_shrimp', toxin, tank([]).resources, load)).toBeGreaterThan(0);
+      expect(charge('pest_snail', toxin, tank([]).resources, load)).toBe(0);
     }
   });
 });

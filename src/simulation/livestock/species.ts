@@ -1,4 +1,5 @@
 import type { DebParams } from '../systems/deb.js';
+import type { ToxinVector } from '../config/livestock.js';
 import { HOURS_PER_DAY } from '../core/clock.js';
 import { bandThermal, thermalPace, type ThermalPace, type ThermalParams } from '../core/kinetics.js';
 import {
@@ -85,6 +86,10 @@ export interface AnimalTraits {
   maxTurnover: number;
   /** Calcite saturation under which its shell wears; absent where it has none. */
   shellEdge?: number;
+  /** Where a toxin starts to harm it, ppm before hardiness, for each it stands less of than fish do. */
+  toxinEdges?: Partial<ToxinVector>;
+  /** How many times as hard as a fish it takes water softer than its GH range; 1 where left out. */
+  softWaterSensitivity?: number;
   budget: SpeciesBudget;
 }
 
@@ -208,7 +213,7 @@ export interface AnimalReading {
 /** °C at the middle of the species' preferred range: where its hobby figures are read and its shop raises it. */
 export const midRangeTemperature = (species: FishSpecies): number => bandMiddle(FISH_SPECIES_DATA[species]);
 
-const bandMiddle = ({ temperatureRange: [low, high] }: Pick<AnimalTraits, 'temperatureRange'>): number => (low + high) / 2;
+export const bandMiddle = ({ temperatureRange: [low, high] }: Pick<AnimalTraits, 'temperatureRange'>): number => (low + high) / 2;
 
 export function readAnimal(traits: Pick<AnimalTraits, 'temperatureRange' | 'budget'>): AnimalReading {
   const midRange = bandMiddle(traits);

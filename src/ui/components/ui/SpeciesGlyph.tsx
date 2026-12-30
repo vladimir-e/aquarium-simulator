@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   ALGAE_KINDS,
+  COLONY_SPECIES,
   FISH_SPECIES_DATA,
   PLANT_SPECIES_DATA,
   type AlgaeKind,
@@ -70,6 +71,23 @@ const PATHS: Record<SpeciesKey, React.ReactNode> = {
       <path d="M1.6 12.4h12.8" />
     </>
   ),
+  cherry_shrimp: (
+    <>
+      <path d="M12.6 5.4C8.6 3.6 4.4 5.4 3.4 10.6l-1.6 1.6" />
+      <path d="M12.6 5.4c-.2 2-2 3.2-4.4 3.4-2.2.2-3.8.8-4.8 1.8" />
+      <path d="M12.6 5.4 14.6 3M12.6 5.4h2" />
+      <path d="M9.8 8.6v2.6M7.8 8.9v2.6M5.8 9.4v2.2" />
+    </>
+  ),
+  amano_shrimp: (
+    <>
+      <path d="M13 7.4C9.4 5 4.6 5.6 2.6 10.2L1.2 9.4M2.6 10.2l-1 1.8" />
+      <path d="M13 7.4c-1 1.6-3 2.2-5.2 2.2-2 0-3.8.2-5.2.6" />
+      <path d="M13 7.4C13.2 5 12.4 3 10.6 1.8M13 7.4l2-2.4" />
+      <path d="M10.6 9.2l.6 3.2M8.4 9.6l.2 3M6.2 9.6 6 12.4" />
+      <path d="M5.4 7.6h4.8" />
+    </>
+  ),
   java_fern: (
     <>
       <path d="M8 14.6c-1.4-4.4-3.2-7.4-5.4-9.2" />
@@ -134,6 +152,7 @@ const FALLBACK = <circle cx="8" cy="8" r="5.4" />;
  */
 export const GLYPH_KEYS: SpeciesKey[] = [
   ...(Object.keys(FISH_SPECIES_DATA) as FishSpecies[]),
+  ...COLONY_SPECIES,
   ...(Object.keys(PLANT_SPECIES_DATA) as PlantSpecies[]),
   ...ALGAE_KINDS,
 ];

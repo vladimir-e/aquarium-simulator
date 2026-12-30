@@ -440,15 +440,18 @@ function fishLedger(
       dietRow(fish, foodRecipe(config)),
     ],
     stores: [],
-    load: loadRows(hour.fish.load, fishHardiness(fish), waterToxins(state.resources)),
+    load: loadRows(
+      hour.fish.load,
+      toxinEdges(fishHardiness(fish), FISH_SPECIES_DATA[fish.species].toxinEdges),
+      waterToxins(state.resources)
+    ),
     demand: null,
     verb: 'feed',
     scope: null,
   };
 }
 
-function loadRows(load: ToxinVector, hardiness: number, water: ToxinVector): BudgetRow[] {
-  const edges = toxinEdges(hardiness);
+function loadRows(load: ToxinVector, edges: ToxinVector, water: ToxinVector): BudgetRow[] {
   return TOXINS.filter(
     (t) => !printsAsZero(load[t], WATER_DECIMALS[t]) || !printsAsZero(water[t], WATER_DECIMALS[t])
   ).map((t) => ({
@@ -546,7 +549,7 @@ function colonyLedger(state: SimulationState, ahead: HourAhead, species: ColonyS
       },
     ],
     stores: [],
-    load: loadRows(hour.colony.load, data.hardiness, waterToxins(state.resources)),
+    load: loadRows(hour.colony.load, toxinEdges(data.hardiness, data.toxinEdges), waterToxins(state.resources)),
     demand: null,
     verb: 'feed',
     scope: null,

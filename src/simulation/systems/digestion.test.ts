@@ -17,7 +17,7 @@ import { assimilationCeiling, stepDeb } from './deb.js';
 import { NO_STRESS } from './reserve.js';
 import { debParams, FISH_SPECIES_DATA, type FishSpecies } from '../livestock/species.js';
 import { DEFAULT_CONFIG, withTunable } from '../config/index.js';
-import { FISH_COMPOSITION } from './fish-body.js';
+import { FISH_COMPOSITION, fishParams } from './fish-body.js';
 import { fishRecord } from '../tests/fish.js';
 import { LEAN, meal, ofFood, organicsCloseTo } from '../tests/organics.js';
 import { ELEMENTS, foodRecipe, NO_ORGANICS, portion, scaleOrganics } from '../core/organics.js';
@@ -87,7 +87,7 @@ describe('ration', () => {
 
   it('is the food whose assimilation pays the upkeep it owes, gram for gram, on any recipe', () => {
     for (const food of [flake, lean]) {
-      const fromGut = ration(fish, owed, food);
+      const fromGut = ration(fishParams(fish), owed, food);
       const fed = stepDeb(fish.budget, p, { fromGut, reserveYield: reserveYield(food, FISH_COMPOSITION, p), ...REFERENCE });
       expect(fed.fluxes.assimilated).toBeCloseTo(owed, 15);
       expect(fed.fluxes.returned).toBe(0);
@@ -95,9 +95,9 @@ describe('ration', () => {
   });
 
   it('takes more of a leaner recipe, and no amount of one that builds nothing', () => {
-    expect(ration(fish, owed, lean)).toBeGreaterThan(ration(fish, owed, flake));
+    expect(ration(fishParams(fish), owed, lean)).toBeGreaterThan(ration(fishParams(fish), owed, flake));
     const unbuildable = foodRecipe(withTunable(DEFAULT_CONFIG, 'nutrients.foodMineralContent.phosphate', 0));
-    expect(ration(fish, owed, unbuildable)).toBe(Infinity);
+    expect(ration(fishParams(fish), owed, unbuildable)).toBe(Infinity);
   });
 });
 

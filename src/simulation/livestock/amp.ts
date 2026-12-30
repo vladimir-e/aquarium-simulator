@@ -369,7 +369,8 @@ function unitAgeing(e: AmpReading): Slope {
   };
 }
 
-const LIFESPAN_HAZARD = -Math.log(LIFESPAN_SURVIVAL);
+/** The hazard a cohort has met by its species' lifespan. */
+export const LIFESPAN_HAZARD = -Math.log(LIFESPAN_SURVIVAL);
 
 /** The h_a that leaves LIFESPAN_SURVIVAL of a cohort alive at the lifespan, hatched and fed without limit at T_ref. */
 function ageingAcceleration(e: AmpReading, lifespanDays: number): number {

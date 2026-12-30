@@ -10,6 +10,7 @@ import {
   addOrganics,
   bloomCoverage,
   dailyLightIntegral,
+  debParams,
   decomposePools,
   foodRecipe,
   mapKinds,
@@ -105,7 +106,7 @@ export function readHourAhead(state: SimulationState, config: TunableConfig): Ho
     planted.plants.filter((plant) => !standing.has(plant.id)).map((plant) => plant.parentId)
   );
   const food = foodRecipe(config);
-  const daily = TICKS_PER_DAY * sum(livestock.hours.map((hour) => ration(hour.fish, hour.fluxes.owed, food)));
+  const daily = TICKS_PER_DAY * sum(livestock.hours.map((hour) => ration(debParams(hour.fish.species), hour.fluxes.owed, food)));
 
   return {
     plants: state.plants.map((plant, i) => ({

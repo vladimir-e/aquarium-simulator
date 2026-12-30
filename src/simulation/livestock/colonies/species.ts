@@ -6,13 +6,16 @@
  */
 
 import type { DebParams } from '../../systems/deb.js';
+import { HOURS_PER_DAY } from '../../core/clock.js';
 import { thermalPace, type ThermalPace } from '../../core/kinetics.js';
 import type { OrganicResourceKey } from '../../resources/index.js';
-import { readAnimal, type AnimalReading, type AnimalTraits } from '../species.js';
+import { LIFESPAN_HAZARD } from '../amp.js';
+import { bandMiddle, readAnimal, type AnimalReading, type AnimalTraits } from '../species.js';
+import { Palaemonetes_varians } from '../amp/entries/Palaemonetes_varians.js';
 import { Physella_acuta } from '../amp/entries/Physella_acuta.js';
 import { Theodoxus_fluviatilis } from '../amp/entries/Theodoxus_fluviatilis.js';
 
-export type ColonySpecies = 'pest_snail' | 'nerite';
+export type ColonySpecies = 'pest_snail' | 'nerite' | 'cherry_shrimp' | 'amano_shrimp';
 
 /** What a colony feeds on: every organic pool, and the film. */
 export type ColonyFood = OrganicResourceKey | 'film';
@@ -28,6 +31,12 @@ export interface ColonySpeciesData extends AnimalTraits {
   diet: Record<ColonyFood, number>;
 }
 
+/** Set by hand from what keepers hold shrimp under: a tank fish live in without a mark can be one shrimp die in. */
+const SHRIMP = {
+  toxinEdges: { ammonia: 0.008, nitrite: 0.15, nitrate: 30 },
+  softWaterSensitivity: 5,
+} satisfies Partial<ColonySpeciesData>;
+
 /**
  * Budgets are Add-my-Pet's; everything else is set by hand.
  *
@@ -38,6 +47,11 @@ export interface ColonySpeciesData extends AnimalTraits {
  * lays the white eggs every keeper scrapes at, and none hatches in fresh
  * water: its `recruitment` is 0. No tropical nerite is in the collection, so
  * it is its European relative rescaled to the keeper's figures.
+ *
+ * A cherry shrimp picks film and scraps all day and breeds as it goes. An
+ * amano works film harder, and its larvae need brackish water, so its
+ * `recruitment` is 0 too. The collection holds neither, nor any relative of
+ * theirs but the grass shrimp both are rescaled from.
  */
 export const COLONY_SPECIES_DATA: Record<ColonySpecies, ColonySpeciesData> = {
   pest_snail: {
@@ -72,6 +86,42 @@ export const COLONY_SPECIES_DATA: Record<ColonySpecies, ColonySpeciesData> = {
       figures: { adultLengthCm: 2.5, adultMassGrams: 2, maturityAgeDays: 270, lifespanDays: 1095 },
     },
   },
+  cherry_shrimp: {
+    ...SHRIMP,
+    name: 'Cherry Shrimp',
+    hardiness: 0.5,
+    temperatureRange: [18, 28],
+    phRange: [6.5, 8],
+    ghRange: [6, 15],
+    maxTurnover: 15,
+    meanSize: 45,
+    recruitment: 1,
+    habitatDensity: 0.02,
+    diet: { food: 5e-5, film: 2e-4, waste: 5e-4, mulm: 5e-4 },
+    budget: {
+      kind: 'proxy',
+      base: Palaemonetes_varians,
+      figures: { adultLengthCm: 2.5, adultMassGrams: 0.13, maturityAgeDays: 75, lifespanDays: 550 },
+    },
+  },
+  amano_shrimp: {
+    ...SHRIMP,
+    name: 'Amano Shrimp',
+    hardiness: 0.6,
+    temperatureRange: [18, 26],
+    phRange: [6.5, 8],
+    ghRange: [6, 15],
+    maxTurnover: 20,
+    meanSize: 80,
+    recruitment: 0,
+    habitatDensity: 0.003,
+    diet: { food: 5e-5, film: 1e-4, waste: 5e-4, mulm: 5e-4 },
+    budget: {
+      kind: 'proxy',
+      base: Palaemonetes_varians,
+      figures: { adultLengthCm: 5, adultMassGrams: 1, maturityAgeDays: 150, lifespanDays: 1095 },
+    },
+  },
 };
 
 export const COLONY_SPECIES = Object.keys(COLONY_SPECIES_DATA) as readonly ColonySpecies[];
@@ -86,3 +136,13 @@ export const colonyParams = (species: ColonySpecies): Readonly<DebParams> => rea
 
 export const colonyThermalPace = (species: ColonySpecies, temperatureC: number): ThermalPace =>
   thermalPace(temperatureC, readingOf(species).thermal);
+
+/**
+ * The rate an hour a colony dies of old age at, at the pace τ. Animals of every
+ * age lose their old steadily: here at the one rate that by the species'
+ * lifespan has taken the share of them wear takes of a cohort of fish.
+ */
+export function ageingRate(species: ColonySpecies, tau: number): number {
+  const midRange = colonyThermalPace(species, bandMiddle(COLONY_SPECIES_DATA[species])).tau;
+  return (LIFESPAN_HAZARD * tau) / (HOURS_PER_DAY * readingOf(species).female.lifespanDays * midRange);
+}

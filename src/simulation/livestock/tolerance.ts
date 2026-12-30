@@ -58,12 +58,13 @@ const TOXIN_EDGES: Readonly<ToxinVector> = {
   co2: CO2_EDGE,
 };
 
-export function toxinEdges(hardiness: number): ToxinVector {
+/** Where each toxin starts to harm an animal of this hardiness, `own` its species' edges in place of the table's. */
+export function toxinEdges(hardiness: number, own: Partial<ToxinVector> = {}): ToxinVector {
   const tolerance = toleranceFactor(hardiness);
-  return mapToxins((t) => TOXIN_EDGES[t] * tolerance);
+  return mapToxins((t) => (own[t] ?? TOXIN_EDGES[t]) * tolerance);
 }
 
-export function toxinEFolds(levels: ToxinVector, hardiness: number): ToxinVector {
-  const edges = toxinEdges(hardiness);
+export function toxinEFolds(levels: ToxinVector, hardiness: number, own?: Partial<ToxinVector>): ToxinVector {
+  const edges = toxinEdges(hardiness, own);
   return mapToxins((t) => eFoldsPast(levels[t], edges[t]));
 }

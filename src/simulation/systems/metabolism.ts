@@ -13,7 +13,7 @@ import { WASTE_NUTRIENTS, type MineralVector } from '../config/nutrients.js';
 import { hourlyDraw } from '../core/kinetics.js';
 import { addOrganics, portion, scaleOrganics, sumOrganics, type Organics } from '../core/organics.js';
 import { sum } from '../core/sum.js';
-import { speciesPace } from '../livestock/species.js';
+import { FISH_SPECIES_DATA, speciesPace } from '../livestock/species.js';
 import { fishHardiness, toxinEFolds } from '../livestock/tolerance.js';
 import { drawBroodBuffer, stepDeb, type DebFluxes, type DebParams, type DebState } from './deb.js';
 import { NO_STRESS, oxygenPace, totalBurned, type DebStress } from './reserve.js';
@@ -28,8 +28,13 @@ type Loaded = Pick<Fish, 'species' | 'hardinessOffset' | 'load'>;
  * e-folds past its own edge, summed, lower its assimilation ceiling by
  * hyperbolic inhibition at `loadAssimilationSeverity`.
  */
-export function loadStress(load: ToxinVector, hardiness: number, config: LivestockConfig): DebStress {
-  const folds = sum(Object.values(toxinEFolds(load, hardiness)));
+export function loadStress(
+  load: ToxinVector,
+  hardiness: number,
+  config: LivestockConfig,
+  ownEdges?: Partial<ToxinVector>
+): DebStress {
+  const folds = sum(Object.values(toxinEFolds(load, hardiness, ownEdges)));
   return { ...NO_STRESS, assimilation: 1 / (1 + config.loadAssimilationSeverity * folds) };
 }
 
@@ -43,7 +48,7 @@ export function fishPace(
   return {
     ...speciesPace(fish.species, water.temperature),
     omega: oxygenPace(water.oxygen, saturation, config.oxygenHalfSaturation),
-    stress: loadStress(fish.load, fishHardiness(fish), config),
+    stress: loadStress(fish.load, fishHardiness(fish), config, FISH_SPECIES_DATA[fish.species].toxinEdges),
   };
 }
 

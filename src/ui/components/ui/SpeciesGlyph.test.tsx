@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
-import { ALGAE_KINDS, FISH_SPECIES_DATA, PLANT_SPECIES_DATA } from '../../../simulation/index.js';
+import { ALGAE_KINDS, COLONY_SPECIES, FISH_SPECIES_DATA, PLANT_SPECIES_DATA } from '../../../simulation/index.js';
 import { GLYPH_KEYS, SpeciesGlyph, type SpeciesKey } from './SpeciesGlyph';
 
 afterEach(cleanup);
@@ -13,7 +13,7 @@ function paths(species: SpeciesKey): number {
 describe('SpeciesGlyph', () => {
   it('draws every species the engine can stock, and every kind of bloom', () => {
     expect(new Set(GLYPH_KEYS)).toEqual(
-      new Set([...Object.keys(FISH_SPECIES_DATA), ...Object.keys(PLANT_SPECIES_DATA), ...ALGAE_KINDS])
+      new Set([...Object.keys(FISH_SPECIES_DATA), ...COLONY_SPECIES, ...Object.keys(PLANT_SPECIES_DATA), ...ALGAE_KINDS])
     );
   });
 
@@ -46,6 +46,6 @@ describe('SpeciesGlyph', () => {
   });
 
   it('falls back to an outline rather than an empty cell', () => {
-    expect(paths('shrimp' as SpeciesKey)).toBe(1);
+    expect(paths('unknown' as SpeciesKey)).toBe(1);
   });
 });

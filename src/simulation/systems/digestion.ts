@@ -32,9 +32,9 @@ export function reserveYield(food: Organics, body: Organics, p: Pick<DebParams, 
   return Math.min(p.kappaX, (1 - p.kappaP) * buildable(portion(food, 1), body));
 }
 
-/** Grams of `food` an hour whose assimilation pays `owed` grams of its upkeep. */
-export function ration(fish: Pick<Fish, 'species'>, owed: number, food: Organics): number {
-  return owed / reserveYield(food, FISH_COMPOSITION, fishParams(fish));
+/** Grams of `food` an hour whose assimilation pays `owed` grams of an animal's upkeep. */
+export function ration(p: Pick<DebParams, 'kappaX' | 'kappaP'>, owed: number, food: Organics): number {
+  return owed / reserveYield(food, FISH_COMPOSITION, p);
 }
 
 /** Grams of food a full gut holds: a day of its appetite. */

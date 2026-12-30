@@ -167,6 +167,12 @@ describe('createSimulation seeding', () => {
     expect(colony(1)).toBe(colony(tank.resources.oxygen));
   });
 
+  it("sizes a 'cycled' colony on what its snails and shrimp burn too", () => {
+    const aob = (colonies: PresetSeed['colonies']): number =>
+      createSimulation({ ...TANK, substrate: { type: 'none' } }, { bacteria: 'cycled', colonies }).resources.surfaceAob;
+    expect(aob([{ species: 'cherry_shrimp', count: 20_000 }])).toBeGreaterThan(aob([]));
+  });
+
   describe('the bed', () => {
     it("ages a 'cycled' bed against the type and capacity the tank was built with", () => {
       for (const type of ['gravel', 'aqua_soil', 'sand'] as const) {

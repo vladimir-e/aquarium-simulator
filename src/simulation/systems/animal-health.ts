@@ -10,6 +10,8 @@
  *   concentration axis: it moves where harm starts, not how steeply it grows.
  *   The toxins read the load the hour carries the animal to, oxygen the water
  *   of this moment.
+ * - A shrimp builds each new shell from the water's calcium and magnesium, so
+ *   water softer than its range harms it `softWaterSensitivity` times as hard.
  * - A shell is calcite, and wears by the log of how far under its species'
  *   edge the water's saturation with calcite stands: acid, soft and unbuffered
  *   water all lower it.
@@ -78,7 +80,13 @@ const SATURATION_LOG_OFFSET = 1e-4;
  * hardiness moving their edge instead; `toxins`: the levels it is exposed to.
  */
 export function waterStressors(
-  { phRange, ghRange, shellEdge }: Pick<AnimalTraits, 'phRange' | 'ghRange' | 'shellEdge'>,
+  {
+    phRange,
+    ghRange,
+    shellEdge,
+    toxinEdges,
+    softWaterSensitivity = 1,
+  }: Pick<AnimalTraits, 'phRange' | 'ghRange' | 'shellEdge' | 'toxinEdges' | 'softWaterSensitivity'>,
   hardiness: number,
   toxins: ToxinVector,
   resources: Resources,
@@ -88,7 +96,8 @@ export function waterStressors(
   const tolerance = toleranceFactor(hardiness);
 
   const phStress = config.phStressSeverity * outsideBand(getPh(resources), phRange);
-  const ghStress = config.ghStressSeverity * outsideBand(getDgh(resources.gh, waterVolume), ghRange);
+  const dgh = getDgh(resources.gh, waterVolume);
+  const ghStress = config.ghStressSeverity * outsideBand(dgh, ghRange) * (dgh < ghRange[0] ? softWaterSensitivity : 1);
   const shell =
     shellEdge === undefined
       ? []
@@ -103,7 +112,7 @@ export function waterStressors(
           },
         ];
 
-  const folds = toxinEFolds(toxins, hardiness);
+  const folds = toxinEFolds(toxins, hardiness, toxinEdges);
   const oxygenStress =
     config.oxygenStressSeverity * eFoldsUnder(resources.oxygen, OXYGEN_EDGE / tolerance, OXYGEN_LOG_OFFSET);
 
