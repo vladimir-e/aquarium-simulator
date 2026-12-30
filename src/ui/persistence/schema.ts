@@ -131,6 +131,7 @@ const EnvironmentSchema = z
   .object({
     roomTemperature: z.number().min(0).max(50),
     roomCo2: z.number().min(0).max(10000),
+    roomHumidity: z.number().min(0).max(100),
     tapWaterTemperature: z.number().min(0).max(50),
     tapKh: z.number().min(0).max(30),
     tapGh: z.number().min(0).max(30),
@@ -460,8 +461,7 @@ const TemperatureConfigSchema = z
 
 const EvaporationConfigSchema = z
   .object({
-    baseRatePerDay: z.number(),
-    tempDoublingInterval: z.number(),
+    airTransfer: z.number(),
   })
   .strict();
 

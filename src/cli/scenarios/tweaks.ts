@@ -29,6 +29,7 @@ export const TWEAK_FLAGS = [
   'gal',
   'room',
   'room-co2',
+  'room-humidity',
   'heater',
   'set',
   'uncycled',
@@ -161,6 +162,11 @@ function tweakApply(flag: string, value: string | undefined): Tweak['apply'] {
     case 'room-co2': {
       const roomCo2 = positive(value, 'room CO₂ ppm');
       return onSetup((setup) => ({ ...setup, roomCo2 }));
+    }
+    case 'room-humidity': {
+      const roomHumidity = positive(value, 'room humidity %');
+      if (roomHumidity > 100) throw new Error(`room humidity is a percentage, got "${value}".`);
+      return onSetup((setup) => ({ ...setup, roomHumidity }));
     }
     case 'heater': {
       const heaterF = value === 'off' ? null : positive(value, 'heater °F');

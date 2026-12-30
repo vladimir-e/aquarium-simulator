@@ -367,13 +367,7 @@ export function projectNitritePeak(
   let peakAt = 0;
 
   for (let hour = 1; hour <= horizon; hour++) {
-    water -= calculateEvaporation(
-      water,
-      r.temperature,
-      environment.roomTemperature,
-      equipment.lid.type,
-      config.evaporation
-    );
+    water -= calculateEvaporation({ ...state, resources: { ...r, water } }, config.evaporation);
     const refill = atoRefill(equipment.ato, water, capacity);
     water += refill;
     kh += getKhMass(environment.tapKh, refill);

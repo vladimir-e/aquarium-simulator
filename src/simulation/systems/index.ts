@@ -14,8 +14,7 @@ export {
   evaporationSystem,
   calculateEvaporation,
   calculateEvaporationRatePerDay,
-  LID_MULTIPLIERS,
-  getLidMultiplier,
+  LID_TRANSMISSION,
 } from './evaporation.js';
 
 export {

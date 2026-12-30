@@ -192,6 +192,7 @@ function rebuildConfig(state: SimulationState, capacity: number): SimulationConf
     tankCapacity: capacity,
     roomTemperature: environment.roomTemperature,
     roomCo2: environment.roomCo2,
+    roomHumidity: environment.roomHumidity,
     tapWaterTemperature: environment.tapWaterTemperature,
     tapKh: environment.tapKh,
     tapGh: environment.tapGh,

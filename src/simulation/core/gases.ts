@@ -1,4 +1,4 @@
-import { MG_PER_G, MW_CO2, MW_O2 } from './chemistry.js';
+import { MG_PER_G, MW_CO2, MW_H2O, MW_O2 } from './chemistry.js';
 import { KELVIN } from './kinetics.js';
 
 /** CO₂'s Henry constant at 25 °C, mol/L per atmosphere, and the van 't Hoff temperature it falls with warmth on, K (Sander 2015). */
@@ -37,4 +37,17 @@ export function o2PerLitreOfAir(temperature: number): number {
 /** The same for CO₂, whatever the air carries of it: far less, for how much more of it water holds. */
 export function co2PerLitreOfAir(temperature: number): number {
   return 1 / (co2Henry(temperature) * molarVolume(temperature));
+}
+
+const PASCALS_PER_ATMOSPHERE = 101325;
+const LITRES_PER_M3 = 1000;
+
+/** Pa of water vapour in balance with water this warm: Magnus's form, on Alduchov & Eskridge's (1996) fit. */
+export function saturationVapourPressure(temperature: number): number {
+  return 610.94 * Math.exp((17.625 * temperature) / (temperature + 243.04));
+}
+
+/** Grams of water a cubic metre of air carries at `pressure` Pa of vapour. */
+export function vapourDensity(pressure: number, temperature: number): number {
+  return ((pressure / PASCALS_PER_ATMOSPHERE) * MW_H2O * LITRES_PER_M3) / molarVolume(temperature);
 }

@@ -1,83 +1,74 @@
 import { describe, it, expect } from 'vitest';
-import { calculateEvaporation, evaporationSystem, LID_MULTIPLIERS } from './evaporation.js';
-import { createSimulation, type LidType, type SimulationState } from '../state.js';
+import { produce } from 'immer';
+import { calculateEvaporation, evaporationSystem, LID_TRANSMISSION } from './evaporation.js';
+import { createSimulation, type LidType, type SimulationConfig, type SimulationState } from '../state.js';
 import { DEFAULT_CONFIG } from '../config/index.js';
-import { evaporationDefaults } from '../config/evaporation.js';
 import { applyEffects } from '../core/effects.js';
+import { calculateWaterSurface } from '../core/geometry.js';
 import { getDgh, getDkh } from '../resources/helpers.js';
 
 const LIDS: LidType[] = ['none', 'mesh', 'full', 'sealed'];
 
+const tank = (config: Partial<SimulationConfig> = {}): SimulationState =>
+  createSimulation({ tankCapacity: 100, initialTemperature: 25, roomTemperature: 22, ...config });
+
 describe('calculateEvaporation', () => {
-  it('loses the base daily fraction when water and room agree', () => {
-    expect(calculateEvaporation(100, 22, 22) * 24).toBeCloseTo(
-      100 * evaporationDefaults.baseRatePerDay,
-      10
-    );
+  it('goes by the open surface, not the water under it', () => {
+    const big = calculateEvaporation(tank({ tankCapacity: 800 }));
+    expect(big / calculateEvaporation(tank())).toBeCloseTo(calculateWaterSurface(800) / calculateWaterSurface(100), 12);
+    const half = produce(tank(), (draft) => void (draft.resources.water = 50));
+    expect(calculateEvaporation(half)).toBe(calculateEvaporation(tank()));
   });
 
-  it('doubles per doubling interval of temperature gap, either side of the room', () => {
-    const { tempDoublingInterval } = evaporationDefaults;
-    const base = calculateEvaporation(100, 22, 22);
-
-    expect(calculateEvaporation(100, 22 + tempDoublingInterval, 22)).toBeCloseTo(2 * base, 10);
-    expect(calculateEvaporation(100, 22 + 2 * tempDoublingInterval, 22)).toBeCloseTo(4 * base, 10);
-    expect(calculateEvaporation(100, 22 - tempDoublingInterval, 22)).toBeCloseTo(2 * base, 10);
+  it('rises with the water’s warmth and falls with the room’s warmth and damp, to nothing in air as wet as the water', () => {
+    const base = calculateEvaporation(tank());
+    expect(calculateEvaporation(tank({ initialTemperature: 28 }))).toBeGreaterThan(base);
+    expect(calculateEvaporation(tank({ roomTemperature: 25 }))).toBeLessThan(base);
+    expect(calculateEvaporation(tank({ roomTemperature: 25, roomHumidity: 100 }))).toBe(0);
+    expect(calculateEvaporation(tank({ roomTemperature: 30, roomHumidity: 100 }))).toBe(0);
+    const [dry, middling, damp] = [0, 30, 60].map((roomHumidity) => calculateEvaporation(tank({ roomHumidity }))) as [number, number, number];
+    expect(dry - middling).toBeCloseTo(middling - damp, 12);
+    expect(damp).toBeGreaterThan(0);
   });
 
-  it('scales with the water there is, and takes nothing from an empty tank', () => {
-    expect(calculateEvaporation(100, 25, 22)).toBeCloseTo(2 * calculateEvaporation(50, 25, 22), 10);
-    expect(calculateEvaporation(0, 25, 22)).toBe(0);
-    expect(calculateEvaporation(-10, 25, 22)).toBe(0);
+  it('dries water in balance with a dry room, warmer or colder than it', () => {
+    for (const roomTemperature of [20, 25, 27]) expect(calculateEvaporation(tank({ roomTemperature }))).toBeGreaterThan(0);
   });
 
-  it('scales by the lid, which only ever holds water back', () => {
-    const open = calculateEvaporation(100, 25, 22);
+  it('passes the lid’s share, less the closer it fits', () => {
+    const rates = LIDS.map((type) => calculateEvaporation(tank({ lid: { type } })));
+    rates.forEach((rate, i) => expect(rate).toBeCloseTo(rates[0]! * LID_TRANSMISSION[LIDS[i]!], 12));
+    rates.slice(1).forEach((rate, i) => expect(rate).toBeLessThan(rates[i]!));
+    expect(rates.at(-1)).toBe(0);
+  });
 
-    expect(calculateEvaporation(100, 25, 22, 'none')).toBe(open);
-    for (const lid of LIDS) {
-      expect(calculateEvaporation(100, 25, 22, lid)).toBeCloseTo(open * LID_MULTIPLIERS[lid], 10);
-      expect(LID_MULTIPLIERS[lid]).toBeLessThanOrEqual(1);
+  it('never takes more than the water there is', () => {
+    for (const water of [0, 1e-6]) {
+      expect(calculateEvaporation(produce(tank(), (draft) => void (draft.resources.water = water)))).toBe(water);
     }
-    expect(calculateEvaporation(100, 25, 22, 'sealed')).toBe(0);
-  });
-
-  it('ranks the lids from open to sealed', () => {
-    const rates = LIDS.map((lid) => LID_MULTIPLIERS[lid]);
-    expect([...rates].sort((a, b) => b - a)).toEqual(rates);
   });
 });
 
 describe('evaporationSystem', () => {
-  const tank = (lid: LidType = 'none'): SimulationState =>
-    createSimulation({ tankCapacity: 100, initialTemperature: 25, roomTemperature: 22, lid: { type: lid } });
-
-  it('takes water as one immediate effect', () => {
-    const effects = evaporationSystem.update(tank(), DEFAULT_CONFIG);
-
-    expect(effects).toHaveLength(1);
-    expect(effects[0]).toMatchObject({ tier: 'immediate', resource: 'water', source: 'evaporation' });
-    expect(effects[0].delta).toBeLessThan(0);
-  });
-
-  it('concentrates both hardnesses: the water leaves, the minerals stay', () => {
+  it('takes pure water: every solute and gas stays, and concentrates', () => {
     const before = tank();
-    const after = applyEffects(before, evaporationSystem.update(before, DEFAULT_CONFIG));
-    const shrink = before.resources.water / after.resources.water;
     const { resources: b } = before;
-    const { resources: a } = after;
+    const { resources: a } = applyEffects(before, evaporationSystem.update(before, DEFAULT_CONFIG));
+    const shrink = b.water / a.water;
 
-    expect(a.gh).toBe(b.gh);
-    expect(a.kh).toBe(b.kh);
+    expect(shrink).toBeGreaterThan(1);
     expect(getDgh(a.gh, a.water)).toBeCloseTo(getDgh(b.gh, b.water) * shrink, 10);
     expect(getDkh(a.kh, a.water)).toBeCloseTo(getDkh(b.kh, b.water) * shrink, 10);
+    expect(a.oxygen * a.water).toBeCloseTo(b.oxygen * b.water, 10);
+    expect(a.co2 * a.water).toBeCloseTo(b.co2 * b.water, 10);
   });
 
-  it('emits nothing from an empty or sealed tank', () => {
-    const empty = tank();
-    expect(
-      evaporationSystem.update({ ...empty, resources: { ...empty.resources, water: 0 } }, DEFAULT_CONFIG)
-    ).toHaveLength(0);
-    expect(evaporationSystem.update(tank('sealed'), DEFAULT_CONFIG)).toHaveLength(0);
+  it('emits nothing from an empty or sealed tank, and dries a last drop without blowing its gases up', () => {
+    const holding = (water: number): SimulationState => produce(tank(), (draft) => void (draft.resources.water = water));
+    expect(evaporationSystem.update(holding(0), DEFAULT_CONFIG)).toHaveLength(0);
+    expect(evaporationSystem.update(tank({ lid: { type: 'sealed' } }), DEFAULT_CONFIG)).toHaveLength(0);
+    const { resources } = applyEffects(holding(1e-6), evaporationSystem.update(holding(1e-6), DEFAULT_CONFIG));
+    expect(resources.water).toBe(0);
+    expect(Number.isFinite(resources.oxygen + resources.co2)).toBe(true);
   });
 });

@@ -17,7 +17,7 @@ import { DEFAULT_CONFIG } from '../../simulation/config/index.js';
 import { carbonateKh } from '../../simulation/core/carbonate.js';
 import { getGhMass, getKhMass, getPpm } from '../../simulation/resources/helpers.js';
 import { addTapWater, blend } from '../../simulation/core/blending.js';
-import { calculateCo2Saturation, calculateO2Saturation } from '../../simulation/core/gases.js';
+import { calculateO2Saturation } from '../../simulation/core/gases.js';
 import { ammoniaAlertLine } from '../../simulation/alerts/index.js';
 import { NITRATE_EDGE, NITRITE_EDGE } from '../../simulation/livestock/tolerance.js';
 import { ammoniaScale, readHourAhead, trackAt } from '../run/index.js';

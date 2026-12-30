@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calculateCo2Saturation, calculateO2Saturation, co2PerLitreOfAir, o2PerLitreOfAir } from './gases.js';
+import { calculateCo2Saturation, calculateO2Saturation, co2PerLitreOfAir, o2PerLitreOfAir, saturationVapourPressure, vapourDensity } from './gases.js';
 
 describe('gas saturation', () => {
   it.each([
@@ -29,5 +29,19 @@ describe('gas saturation', () => {
     expect(co2PerLitreOfAir(25)).toBeCloseTo(1.2, 1);
     expect(o2PerLitreOfAir(25)).toBeGreaterThan(25);
     expect(o2PerLitreOfAir(25)).toBeLessThan(40);
+  });
+});
+
+describe('water vapour', () => {
+  it.each([
+    [0, 611],
+    [20, 2339],
+    [30, 4246],
+  ])('reads the published vapour pressure at %d °C', (temperature, table) => {
+    expect(saturationVapourPressure(temperature) / table).toBeCloseTo(1, 2);
+  });
+
+  it('weighs what saturated air holds at 20 °C, 17.3 g a cubic metre', () => {
+    expect(vapourDensity(saturationVapourPressure(20), 20)).toBeCloseTo(17.3, 1);
   });
 });

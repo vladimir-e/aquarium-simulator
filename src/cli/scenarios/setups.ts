@@ -23,6 +23,8 @@ export interface Setup {
   roomF: number;
   /** CO₂ in the room's air, ppm, the engine's own when left out. */
   roomCo2?: number;
+  /** Relative humidity of the room's air, %, the engine's own when left out. */
+  roomHumidity?: number;
   filter: FilterType | null;
   /** Fixture PAR at the surface and hours a day. */
   light: { par: number; hours: number } | null;
@@ -60,6 +62,7 @@ export function toConfig(setup: Setup): SimulationConfig {
     initialTemperature: toCelsius(setup.heaterF ?? setup.roomF),
     roomTemperature: toCelsius(setup.roomF),
     roomCo2: setup.roomCo2,
+    roomHumidity: setup.roomHumidity,
     tapKh: setup.tapKh,
     tapGh: setup.tapGh,
     heater:

@@ -166,6 +166,7 @@ describe('the room and its heater', () => {
   it('sets the room and the heater’s target, or takes the heater out', () => {
     expect(tweaked(nano, '--room=60', '--heater=90')).toMatchObject({ roomF: 60, heaterF: 90 });
     expect(tweaked(nano, '--room-co2=420')).toMatchObject({ roomCo2: 420 });
+    expect(tweaked(nano, '--room-humidity=70')).toMatchObject({ roomHumidity: 70 });
     expect(tweaked(nano, '--heater=off').heaterF).toBeNull();
     expect(() => parseTweak('heater', undefined)).toThrow(/heater/);
   });

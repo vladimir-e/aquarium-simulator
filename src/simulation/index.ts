@@ -194,8 +194,7 @@ export {
   decomposePools,
   type PoolShares,
   type PoolHour,
-  LID_MULTIPLIERS,
-  getLidMultiplier,
+  LID_TRANSMISSION,
 } from './systems/index.js';
 
 // Equipment

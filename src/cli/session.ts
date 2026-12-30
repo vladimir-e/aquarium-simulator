@@ -22,7 +22,8 @@ import type { HistorySnapshot } from './history.js';
  *    `airFlow`, `GasExchangeConfig` its knobs for the film's and
  *    `bubbleTransfer`, `Environment` gains `roomCo2`, `Fish.load` and
  *    `LivestockConfig.loadRate` a `co2`, and `LivestockConfig`
- *    `co2StressSeverity`. A v26 session parses and its gases are `NaN` on the
+ *    `co2StressSeverity`. Evaporation crosses the surface: `Environment` gains
+ *    `roomHumidity`, and `EvaporationConfig` is `airTransfer`. A v26 session parses and its gases are `NaN` on the
  *    first tick.
  * v26 put the nitrifiers where they sit. `Resources` trades `aob` and `nob`
  *    for a population of each on the tank's surfaces, in the bed and on the
