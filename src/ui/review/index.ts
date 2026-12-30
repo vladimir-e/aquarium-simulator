@@ -7,7 +7,6 @@ export {
   filterLogs,
   type AlertKind,
   ALERT_LABEL,
-  isAlertLog,
   classifyAlert,
   type AlertMark,
 } from './category.js';
@@ -55,7 +54,6 @@ export {
   trackLines,
   seriesExtent,
   normalize,
-  snapshotAtTick,
 } from './tracks.js';
 export { type TickSpan, photoperiodSpans } from './photoperiod.js';
 export { LOG_EXPORT_FILENAME, formatLogExport } from './export.js';

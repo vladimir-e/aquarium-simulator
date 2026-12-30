@@ -1,4 +1,4 @@
-import { READINGS, type Grade } from './readings.js';
+import { TABLE, labelOf, type Grade } from './readings.js';
 import { ALIVE } from './report.js';
 
 type Sample = number | null | [number, Grade];
@@ -36,8 +36,8 @@ interface Row {
 }
 
 function readingRows(before: Readings, after: Readings, days: readonly string[]): Row[] {
-  return READINGS.map(({ id, label, digits }) => ({
-    label,
+  return TABLE.map(({ id, digits }) => ({
+    label: labelOf({ id }),
     changes: days.flatMap((day) => {
       const [was, is] = [before[id]?.[day], after[id]?.[day]];
       if (was === undefined || is === undefined) return [];

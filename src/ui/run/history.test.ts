@@ -1,161 +1,40 @@
 import { describe, it, expect } from 'vitest';
-import { ofFood } from '../../simulation/tests/organics.js';
-import { bloomAt } from '../../simulation/tests/blooms.js';
-import { produce } from 'immer';
-import {
-  snapshotFromState,
-  appendRunSnapshot,
-  RUN_HISTORY_CAP,
-  type RunSnapshot,
-} from './history';
-import { createSimulation, type SimulationState } from '../../simulation/index.js';
-import { getPpm } from '../../simulation/resources/index.js';
-import type { Plant } from '../../simulation/state.js';
-import { plantRecord } from '../../simulation/tests/plant.js';
-import { snapshot } from '../test/snapshot';
-import { fishRecord } from '../../simulation/tests/fish.js';
+import { DEFAULT_CONFIG, applyAction, createSimulation } from '../../simulation/index.js';
+import { historyOver } from '../test/history';
+import { RUN_HISTORY_CAP, carryRun, changeRun, openRun, recorded, retuneRun } from './history.js';
 
-function makeState(mutate: (draft: SimulationState) => void): SimulationState {
-  return produce(createSimulation({ tankCapacity: 100 }), mutate);
-}
+const nobody = { schedule: [] };
 
-function makePlant(size: number): Plant {
-  return plantRecord({ id: `p-${size}`, species: 'java_fern', size, condition: 80 });
-}
+describe('a run past its cap', () => {
+  it('keeps the last month of hours, and tallies the whole run', () => {
+    const opened = openRun(createSimulation({ tankCapacity: 60 }, 1), DEFAULT_CONFIG);
+    const { state } = applyAction(opened.state, { type: 'waterChange', amount: 0.5 }, DEFAULT_CONFIG);
+    const hours = RUN_HISTORY_CAP + 24;
+    let run = changeRun(opened, state, DEFAULT_CONFIG);
+    for (const until of [RUN_HISTORY_CAP - 24, hours]) run = carryRun(run, until, nobody, DEFAULT_CONFIG);
 
-describe('snapshotFromState', () => {
-  it('captures the tank vitals from resources', () => {
-    const state = makeState((d) => {
-      d.tick = 12;
-      d.resources.ammonia = 0.5;
-      d.resources.nitrite = 0.2;
-      d.resources.nitrate = 10;
-      d.resources.oxygen = 7.5;
-      d.resources.co2 = 18;
-      d.resources.temperature = 24.5;
-      d.resources.food = ofFood(0.3);
-      d.algae.greenWater = bloomAt(d, 'greenWater', 4);
-      d.algae.film = bloomAt(d, 'film', 9);
-    });
-
-    const snap = snapshotFromState(state);
-    const { water } = state.resources;
-    expect(snap).toMatchObject({
-      tick: 12,
-      ammonia: getPpm(0.5, water),
-      nitrite: getPpm(0.2, water),
-      nitrate: getPpm(10, water),
-      oxygen: 7.5,
-      co2: 18,
-      temperature: 24.5,
-      food: 0.3,
-      algae: { greenWater: 4, film: 9 },
-    });
-  });
-
-  it('stores nitrogen as ppm on the same basis the vitals tile renders', () => {
-    const state = makeState((d) => {
-      d.tank.capacity = 200;
-      d.resources.water = 120;
-      d.resources.ammonia = 0.6;
-      d.resources.nitrite = 0.3;
-      d.resources.nitrate = 24;
-    });
-
-    const snap = snapshotFromState(state);
-    const r = state.resources;
-    expect(snap.ammonia).toBe(getPpm(r.ammonia, r.water));
-    expect(snap.nitrite).toBe(getPpm(r.nitrite, r.water));
-    expect(snap.nitrate).toBe(getPpm(r.nitrate, r.water));
-    expect(snap.ammonia).not.toBe(r.ammonia);
-  });
-
-  it('records whether the fixture was running that hour', () => {
-    const lit = (tick: number, schedule = { startHour: 8, duration: 6 }): boolean =>
-      snapshotFromState(
-        makeState((d) => {
-          d.tick = tick;
-          d.equipment.light.enabled = true;
-          d.equipment.light.schedule = schedule;
-        })
-      ).lightOn;
-
-    expect(lit(9)).toBe(true);
-    expect(lit(15)).toBe(false);
-    expect(lit(8)).toBe(true);
-    expect(lit(14)).toBe(false);
-    expect(lit(2, { startHour: 20, duration: 8 })).toBe(true);
-    expect(lit(5, { startHour: 20, duration: 8 })).toBe(false);
-    expect(
-      snapshotFromState(
-        makeState((d) => {
-          d.tick = 9;
-          d.equipment.light.enabled = false;
-        })
-      ).lightOn
-    ).toBe(false);
-  });
-
-  it('computes water as a percentage of capacity', () => {
-    const state = makeState((d) => {
-      d.tank.capacity = 200;
-      d.resources.water = 150;
-    });
-    expect(snapshotFromState(state).waterPct).toBe(75);
-  });
-
-  it('reports zero water percentage when capacity is zero', () => {
-    const state = makeState((d) => {
-      d.tank.capacity = 0;
-      d.resources.water = 0;
-    });
-    expect(snapshotFromState(state).waterPct).toBe(0);
-  });
-
-  it('counts adults apart from fry, and the plants standing', () => {
-    const state = makeState((d) => {
-      d.plants = [makePlant(40), makePlant(60), makePlant(80)];
-      d.fish = [fishRecord({ id: 'a' }), fishRecord({ id: 'b' }), fishRecord({ id: 'c', size: 20 })];
-    });
-    const snap = snapshotFromState(state);
-    expect(snap.fishCount).toBe(2);
-    expect(snap.fryCount).toBe(1);
-    expect(snap.plantCount).toBe(3);
+    expect(run.history.ticks).toHaveLength(RUN_HISTORY_CAP);
+    expect(run.history.ticks[RUN_HISTORY_CAP - 1]).toBe(hours);
+    expect(run.history.tallies).toMatchObject({ hours, waterChangedL: 30 });
   });
 });
 
-describe('appendRunSnapshot', () => {
-  it('appends below the cap and preserves order', () => {
-    let history: RunSnapshot[] = [];
-    history = appendRunSnapshot(history, snapshot(0));
-    history = appendRunSnapshot(history, snapshot(1));
-    history = appendRunSnapshot(history, snapshot(2));
-    expect(history.map((s) => s.tick)).toEqual([0, 1, 2]);
+describe('a run retuned', () => {
+  it('reads its last hour again under the config it goes on with, no hour added', () => {
+    const { state } = applyAction(createSimulation({ tankCapacity: 60 }, 1), { type: 'addPlant', species: 'amazon_sword' }, DEFAULT_CONFIG);
+    const opened = openRun(state, DEFAULT_CONFIG);
+    const { optics } = DEFAULT_CONFIG;
+    const darker = { ...DEFAULT_CONFIG, optics: { ...optics, leafAttenuationPerLai: 2 * optics.leafAttenuationPerLai } };
+    const { ticks, readings } = retuneRun(opened, darker).history;
+    expect(ticks).toEqual(opened.history.ticks);
+    expect(readings.shade[0]!).toBeGreaterThan(opened.history.readings.shade[0]!);
   });
+});
 
-  it('does not mutate the input array', () => {
-    const history: RunSnapshot[] = [snapshot(0)];
-    const next = appendRunSnapshot(history, snapshot(1));
-    expect(history).toHaveLength(1);
-    expect(next).toHaveLength(2);
-  });
-
-  it('drops the oldest entries once past the cap', () => {
-    let history: RunSnapshot[] = [];
-    for (let tick = 0; tick < RUN_HISTORY_CAP + 5; tick++) {
-      history = appendRunSnapshot(history, snapshot(tick));
-    }
-    expect(history).toHaveLength(RUN_HISTORY_CAP);
-    expect(history[0].tick).toBe(5);
-    expect(history[history.length - 1].tick).toBe(RUN_HISTORY_CAP + 4);
-  });
-
-  it('keeps exactly the cap on the boundary', () => {
-    let history: RunSnapshot[] = [];
-    for (let tick = 0; tick < RUN_HISTORY_CAP; tick++) {
-      history = appendRunSnapshot(history, snapshot(tick));
-    }
-    expect(history).toHaveLength(RUN_HISTORY_CAP);
-    expect(history[0].tick).toBe(0);
+describe('a recorded reading', () => {
+  it('shows KH as a kit does, 0 once acid has outrun the buffer, and a gap where the tank was dry', () => {
+    const history = historyOver([0, 1, 2]);
+    history.readings.kh = [1.5, -0.4, null];
+    expect(recorded(history, 'kh')).toEqual([1.5, 0, null]);
   });
 });

@@ -5,7 +5,7 @@ import {
   type SimulationState,
   type TunableConfig,
 } from '../simulation/index.js';
-import { runForward, type Keeper, type Refusal, type Schedule } from '../keeper/index.js';
+import { runForward, type Keeper, type Mark, type Schedule } from '../keeper/index.js';
 
 /**
  * How a tank came to be, as plain data: what it was bought as, everything done
@@ -29,7 +29,7 @@ export interface Recipe {
 export interface Grown {
   state: SimulationState;
   /** The chores of its life the tank would not take. */
-  refusals: Refusal[];
+  refusals: Mark[];
 }
 
 /** The recipe's tank, brand new and empty. */
@@ -38,10 +38,10 @@ export const emptyTank = ({ tank, rngSeed }: Recipe, { optics }: TunableConfig =
 
 /** The tank a recipe grows into, lived hour by hour from an empty one. It is handed over on a clean log. */
 export function growPreset(recipe: Recipe, config: TunableConfig = DEFAULT_CONFIG): Grown {
-  const { state, refusals } = runForward(emptyTank(recipe, config), {
+  const { state, history } = runForward(emptyTank(recipe, config), {
     keeper: { schedule: recipe.life },
     config,
     days: recipe.age,
   });
-  return { state: { ...state, logs: [] }, refusals };
+  return { state: { ...state, logs: [] }, refusals: history.refusals };
 }

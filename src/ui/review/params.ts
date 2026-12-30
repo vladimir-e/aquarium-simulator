@@ -1,9 +1,9 @@
 /**
  * The time view lives in the query string. A default is absent rather than
  * spelled out, so a running sim never rewrites the URL — following has no
- * param. Nothing but the spine and the tracks honours `?tick=`: `RunSnapshot`
- * carries no AOB/NOB, waste, nutrients or roster for another module to draw at
- * a historical cursor.
+ * param. Nothing but the spine and the tracks honours `?tick=`: the history
+ * carries no roster, ledger or rates for another module to draw at a historical
+ * cursor.
  */
 
 import { type LogFilter, LOG_FILTERS } from './category.js';
@@ -39,7 +39,7 @@ export function readFilter(raw: string | null): LogFilter {
 /**
  * The cursor a `?tick=` names inside the window it lands in. Anything at or
  * past the live edge follows it instead of pinning to a tick that is about to
- * move; anything before the window clamps to its oldest snapshot, which is the
+ * move; anything before the window clamps to its oldest sample, which is the
  * earliest state the tracks can actually draw.
  */
 export function readTick(raw: string | null, range: TickRange | null): number | null {

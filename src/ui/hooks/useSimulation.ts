@@ -22,7 +22,7 @@ import {
   createHardscapeItem,
   type SimulationConfig,
 } from '../../simulation/index.js';
-import { runForward, type Run } from '../../keeper/index.js';
+import type { History, Run } from '../../keeper/index.js';
 import { presetOf, type PresetId } from '../../presets/authoring.js';
 import { celsius, createLog, measured } from '../../simulation/core/logging.js';
 import type { OpticsConfig } from '../../simulation/config/index.js';
@@ -31,15 +31,7 @@ import { useConfig } from './useConfig.js';
 import { openTank, type Opening } from './useOpening.js';
 import { usePersistence, type PersistedSimulation } from '../persistence/index.js';
 import { type SpeedPreset, SPEED_TICKS_PER_SECOND, STEP_TICKS } from '../run/speed.js';
-import {
-  type RunSnapshot,
-  type RunAggregates,
-  snapshotFromState,
-  appendRunSnapshot,
-  emptyAggregates,
-  accrueLogs,
-  accrueTicks,
-} from '../run/index.js';
+import { carryRun, changeRun, openRun, retuneRun } from '../run/index.js';
 
 export type { SpeedPreset };
 
@@ -75,10 +67,8 @@ interface UseSimulationReturn {
   isPlaying: boolean;
   speed: SpeedPreset;
   currentPreset: PresetId;
-  /** Per-tick vitals snapshots for this run (ring buffer, session-scoped). */
-  history: RunSnapshot[];
-  /** Rolling run tallies (deaths, births, alerts, water changed…). */
-  aggregates: RunAggregates;
+  /** What this run was carried through, hour by hour, and what it added up to. Session-scoped. */
+  history: History;
   /** Advance one simulated day, whatever the autoplay speed. */
   step: () => void;
   /** Carry the tank so many days forward under its preset's keeper, a day at a time. Pausing stops it on the day it has reached. */
@@ -216,20 +206,20 @@ function rebuildConfig(state: SimulationState, capacity: number): SimulationConf
   };
 }
 
-/** The run's tank, with what the keeper was refused set into its log where it happened. */
-function withRefusals(start: SimulationState, { state, refusals }: Run): SimulationState {
-  if (refusals.length === 0) return state;
-  const refused = refusals.map(({ tick, message }) => createLog(tick, 'user', 'info', `Keeper could not: ${message}`));
-  const added = [...state.logs.slice(start.logs.length), ...refused].sort((a, b) => a.tick - b.tick);
-  return { ...state, logs: [...start.logs, ...added] };
-}
-
 export function useSimulation(opening: Opening): UseSimulationReturn {
   const { config } = useConfig();
   const { initialUI, onSimulationChange, onUIChange } = usePersistence();
 
   const [currentPreset, setCurrentPreset] = useState<PresetId>(opening.preset);
-  const [state, setState] = useState<SimulationState>(() => settlePassiveResources(opening.state, config.optics));
+  // Always the latest, for the one interval and every updater.
+  const configRef = useRef(config);
+  configRef.current = config;
+  const [run, setRun] = useState<Run>(() => openRun(settlePassiveResources(opening.state, config.optics), config));
+  const { state, history } = run;
+  /** Changes the tank by hand. */
+  const setState = useCallback((change: (current: SimulationState) => SimulationState) => {
+    setRun((current) => changeRun(current, change(current.state), configRef.current));
+  }, []);
   const [opened, setOpened] = useState<SimulationState | null>(opening.resumed ? null : state);
 
   const [tankId, setTankId] = useState(0);
@@ -238,57 +228,19 @@ export function useSimulation(opening: Opening): UseSimulationReturn {
   const [isPlaying, setIsPlaying] = useState(false);
   const [speed, setSpeed] = useState<SpeedPreset>(initialUI.speed);
   const intervalRef = useRef<number | null>(null);
-  // Store config/speed refs so the single interval always reads the latest.
-  const configRef = useRef(config);
-  configRef.current = config;
   const speedRef = useRef(speed);
   speedRef.current = speed;
 
-  // Run history + aggregates (session-scoped, reset with the run).
-  const [history, setHistory] = useState<RunSnapshot[]>([]);
-  const [aggregates, setAggregates] = useState<RunAggregates>(emptyAggregates);
-  const stateRef = useRef(state);
-  // Baseline for deriving per-commit deltas; null re-seeds the recorder.
-  const recorderRef = useRef<{ tick: number; logCount: number } | null>(null);
-  // Snapshots captured per tick during an advance, drained on the next commit.
-  const pendingSnapshotsRef = useRef<RunSnapshot[]>([]);
-  // Highest tick already snapshotted — makes queueing idempotent under the
-  // StrictMode double-invocation of setState updaters.
-  const recordedThroughRef = useRef(-1);
-
-  const queueSnapshot = useCallback((next: SimulationState) => {
-    if (next.tick <= recordedThroughRef.current) return;
-    recordedThroughRef.current = next.tick;
-    pendingSnapshotsRef.current.push(snapshotFromState(next));
+  /** Carries the tank so many hours on with nobody at work on it. */
+  const advance = useCallback((hours: number) => {
+    setRun((current) => carryRun(current, current.state.tick + hours, { schedule: [] }, configRef.current));
   }, []);
 
-  // Advance the sim by `count` ticks, queuing a snapshot for each one.
-  const advanceTicks = useCallback(
-    (current: SimulationState, count: number): SimulationState =>
-      runForward(current, {
-        keeper: { schedule: [] },
-        config: configRef.current,
-        untilTick: current.tick + count,
-        observe: queueSnapshot,
-      }).state,
-    [queueSnapshot]
-  );
-
-  /** Start a new run: history and tallies rebaseline on the next commit. */
-  const resetRun = useCallback(() => {
-    recorderRef.current = null;
-    recordedThroughRef.current = -1;
-    pendingSnapshotsRef.current = [];
-    setHistory([]);
-    setAggregates(emptyAggregates());
-  }, []);
-
-  // Retuned optics move the light a paused tank shows and persists; the settle
-  // is inert when nothing moved. A new tank is not an optics change, so each one
-  // minted here is settled as it opens.
+  // A retuned config moves what a paused tank shows, records and persists. A new
+  // tank is no such change, so each one minted here is settled as it opens.
   useEffect(() => {
-    setState((current) => settlePassiveResources(current, config.optics));
-  }, [config.optics]);
+    setRun((current) => retuneRun(current, config));
+  }, [config]);
 
   useEffect(() => {
     onUIChange({ speed });
@@ -299,45 +251,14 @@ export function useSimulation(opening: Opening): UseSimulationReturn {
     onSimulationChange(stateToPersistedSimulation(state, currentPreset));
   }, [state, currentPreset, onSimulationChange]);
 
-  // Record run history + aggregates from each committed state transition.
-  // History drains the per-tick queue (so a multi-tick Step keeps every hour);
-  // aggregates fold all new logs, catching action-emitted events too.
-  useEffect(() => {
-    stateRef.current = state;
-    const prev = recorderRef.current;
-    if (prev === null) {
-      recorderRef.current = { tick: state.tick, logCount: state.logs.length };
-      recordedThroughRef.current = state.tick;
-      pendingSnapshotsRef.current = [];
-      setHistory([snapshotFromState(state)]);
-      return;
-    }
-    const queued = pendingSnapshotsRef.current;
-    if (queued.length > 0) {
-      pendingSnapshotsRef.current = [];
-      setHistory((h) => queued.reduce(appendRunSnapshot, h));
-    } else if (state.tick === recordedThroughRef.current) {
-      // A paused action mutated state without advancing the tick, so nothing was
-      // queued. Refresh this tick's snapshot in place so Review reflects the
-      // post-action world. Idempotent — re-running replaces with an equal value.
-      setHistory((h) => (h.length > 0 ? [...h.slice(0, -1), snapshotFromState(state)] : h));
-    }
-
-    if (state.tick === prev.tick && state.logs.length === prev.logCount) return;
-
-    const newLogs = state.logs.slice(prev.logCount);
-    setAggregates((a) => accrueLogs(accrueTicks(a, state.tick - prev.tick), newLogs));
-    recorderRef.current = { tick: state.tick, logCount: state.logs.length };
-  }, [state]);
-
   const startAutoPlay = useCallback(() => {
     if (intervalRef.current) return;
 
     const intervalMs = 1000 / SPEED_TICKS_PER_SECOND[speedRef.current];
     intervalRef.current = window.setInterval(() => {
-      setState((current) => advanceTicks(current, 1));
+      advance(1);
     }, intervalMs);
-  }, [advanceTicks]);
+  }, [advance]);
 
   const stopAutoPlay = useCallback(() => {
     if (intervalRef.current) {
@@ -369,15 +290,15 @@ export function useSimulation(opening: Opening): UseSimulationReturn {
   // would carry you straight past the day you asked to look at.
   const step = useCallback(() => {
     stopClock();
-    setState((current) => advanceTicks(current, STEP_TICKS));
-  }, [stopClock, advanceTicks]);
+    advance(STEP_TICKS);
+  }, [stopClock, advance]);
 
   const forward = useCallback(
     (days: number) => {
       stopClock();
-      setForwardUntil(stateRef.current.tick + days * TICKS_PER_DAY);
+      setForwardUntil(state.tick + days * TICKS_PER_DAY);
     },
-    [stopClock]
+    [stopClock, state.tick]
   );
 
   useEffect(() => {
@@ -387,16 +308,11 @@ export function useSimulation(opening: Opening): UseSimulationReturn {
       return;
     }
     const day = window.setTimeout(() => {
-      const run = runForward(state, {
-        keeper: presetOf(currentPreset).keeper,
-        config: configRef.current,
-        untilTick: Math.min(state.tick + TICKS_PER_DAY, forwardUntil),
-        observe: queueSnapshot,
-      });
-      setState(withRefusals(state, run));
+      const until = Math.min(state.tick + TICKS_PER_DAY, forwardUntil);
+      setRun(carryRun(run, until, presetOf(currentPreset).keeper, configRef.current));
     });
     return (): void => window.clearTimeout(day);
-  }, [forwardUntil, state, currentPreset, queueSnapshot]);
+  }, [forwardUntil, run, state.tick, currentPreset]);
 
   const changeSpeed = useCallback(
     (newSpeed: SpeedPreset) => {
@@ -431,12 +347,11 @@ export function useSimulation(opening: Opening): UseSimulationReturn {
 
       stopClock();
       setCurrentPreset(presetId);
-      resetRun();
       replaceTank();
       setOpened(tank);
-      setState(tank);
+      setRun(openRun(tank, configRef.current));
     },
-    [stopClock, resetRun, replaceTank]
+    [stopClock, setState, replaceTank]
   );
 
   const updateHeaterEnabled = useCallback((enabled: boolean) => {
@@ -827,18 +742,20 @@ export function useSimulation(opening: Opening): UseSimulationReturn {
   const changeTankCapacity = useCallback(
     (capacity: number) => {
       stopClock();
-      resetRun();
       replaceTank();
       setCurrentPreset('bare');
 
-      setState((current) =>
-        settlePassiveResources(
-          createSimulation(rebuildConfig(current, capacity)),
-          configRef.current.optics
+      setRun(({ state: current }) =>
+        openRun(
+          settlePassiveResources(
+            createSimulation(rebuildConfig(current, capacity)),
+            configRef.current.optics
+          ),
+          configRef.current
         )
       );
     },
-    [stopClock, resetRun, replaceTank]
+    [stopClock, replaceTank]
   );
 
   /**
@@ -859,7 +776,6 @@ export function useSimulation(opening: Opening): UseSimulationReturn {
     speed,
     currentPreset,
     history,
-    aggregates,
     step,
     forward,
     togglePlayPause,

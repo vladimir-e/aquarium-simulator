@@ -20,11 +20,12 @@ This project follows documentation-driven development:
 | Module | What it is | Imports |
 |---|---|---|
 | `src/simulation` | The engine: state, a tick, actions. `createSimulation` makes one thing, a new empty tank; life goes in by action | nothing of the others |
-| `src/keeper` | Carries a tank forward under a schedule | the engine, through its `index.js` |
+| `src/readings` | Every figure read off a tank, each defined once: a name, a unit, a function of state and config | the engine, through its `index.js` |
+| `src/keeper` | Carries a tank forward under a schedule, and records the history of its run | the engine and the readings, through theirs |
 | `src/presets` | The tanks to open: recipes the engine grows by running forward, and the grown states saved beside them | the engine and the keeper, through theirs |
-| `src/cli`, `src/ui` | Built on all three | anything below them, internals included |
+| `src/cli`, `src/ui` | Built on all four | anything below them, internals included |
 
-ESLint holds the first three to it; nothing lints how deep the CLI and the UI reach. **The engine knows nothing about presets**, and no table of numbers stands in for a tank's past: an established tank is a preset, or in an engine test a state the test writes (`colonised`, `stock` in `src/simulation/tests/stocking.ts`).
+ESLint holds the first four to it; nothing lints how deep the CLI and the UI reach. **The engine knows nothing about presets**, and no table of numbers stands in for a tank's past: an established tank is a preset, or in an engine test a state the test writes (`colonised`, `stock` in `src/simulation/tests/stocking.ts`).
 
 **After a mechanics change run `npm run presets`** and commit the grown tanks with it.
 
@@ -53,7 +54,11 @@ Designing a mechanic is choosing rates of benefit and harm. A new stock, clock o
 
 Build out mechanics first; tune last. The bar for a mechanic is that it works and moves the right stock in the right direction.
 
-Whole-tank behaviour is checked with `npm run scenarios` — every setup tank headless, each reading banded green/amber/red, replayable under a different keeper; flags and defaults live in `docs/cli.md`. Amber or red is a question to reason about. Never tune a constant during build-out just to turn a cell green, and never add complexity to hit a number.
+Whole-tank behaviour is checked headless, two ways on one set of readings and bands (`docs/cli.md`):
+- `npm run validate` is the gate, and CI's: a fixed list of tanks and hobby stories, failing on a red or a check that does not hold.
+- `npm run scenarios` is for looking closer: the same tanks for any length, under another keeper, diffed against a baseline.
+
+Amber or red is a question to reason about. One left standing is marked open in `src/cli/validate`, on its one check, with its question and how far it is excused; answered, it fails until the marker is taken off. Never tune a constant during build-out just to turn a cell green, and never add complexity to hit a number.
 
 **Fix the middle, not the ends.** When a number is off, or a mechanic seems to need bolting on downstream — a special rate, a patch, a cliff at a set age — look first at the transformation in between: how inputs become outputs. A downstream patch usually means that logic is missing a term or has the wrong shape, and the established science for that transformation usually has it. Fix the model; the patch dissolves.
 
@@ -61,7 +66,7 @@ A preset is a recipe, never a table of numbers. When one doesn't grow into the t
 
 Tests pin formulas and invariants, never whole-tank outcomes or coefficient values — what a preset promises is the exception, stated as a relation in `src/presets`. `expect(flow).toBe(160)` is a tripwire; "doubling capacity doubles flow" is a statement about the model. When a change breaks a test that pins a number rather than a behaviour, delete or rewrite it without ceremony.
 
-Verify your own mechanic change headless. Save a baseline first (`npm run scenarios -- --json=/tmp/before.json`); after the change, run `npm run presets` — the scenarios open tanks grown ahead of time, and those must be grown by the new mechanic — then `npm run scenarios -- --diff=/tmp/before.json`, plus one ad-hoc run built to push the mechanic hard at its favourable extreme — many plants and no CO₂ for a CO₂ mechanic. If the mechanic doesn't visibly fire there, it isn't done. Hand-back reports carry the diff and the targeted run's relevant lines, never full tables. Runs take seconds; don't build elaborate verification.
+Verify your own mechanic change headless. Save a baseline first (`npm run scenarios -- --json=/tmp/before.json`); after the change, run `npm run presets` — the scenarios open tanks grown ahead of time, and those must be grown by the new mechanic — then `npm run scenarios -- --diff=/tmp/before.json` and `npm run validate`, plus one ad-hoc run built to push the mechanic hard at its favourable extreme — many plants and no CO₂ for a CO₂ mechanic. If the mechanic doesn't visibly fire there, it isn't done. Hand-back reports carry the diff and the targeted run's relevant lines, never full tables. Runs take seconds; don't build elaborate verification.
 
 ## Quick Start for AI Agents
 
@@ -76,7 +81,7 @@ Task briefs are provided by the maintainer or orchestrator per task — there's 
 2. Implement the task
 3. Write tests for new formulas and invariants — no coverage target
 4. Run `npm run lint` and fix any issues
-5. Run all unit tests and build to validate your work; after a mechanics change, `npm run presets` first, and commit the grown tanks with it
+5. Run all unit tests and build to validate your work; after a mechanics change, `npm run presets` first and `npm run validate` after, and commit the grown tanks with it
 6. Update the docs pages your change touched (`docs-site/`); quirks go in code comments
 7. Commit with a short message and raise a PR
 8. Add its entry to `CHANGELOG.md`, tagged with the PR number
@@ -103,12 +108,13 @@ Task briefs are provided by the maintainer or orchestrator per task — there's 
 - **Health and appetite read a fish's load, not the water** — the toxin stressors charge `fish.load`, which lags the water, so a test that poisons the water and expects a sick fish, or expects her carried brood thinned, has to saturate the fish too (`saturated`, or `poisoned` for ammonia, in `src/simulation/tests/fish.ts`).
 - **A colony's head count is a readout** — `headCount` divides the pooled structure by an animal of the species' `meanSize`, so moving `meanSize` changes every colony's count, appetite and vulnerability at once, and nothing holds a count to write to: add and remove go through `stockColony`, `joinColonies` and `scaleColony`.
 - **Fish and colonies are served food in one `serve` call** — each on its own curve at the level the food ends the hour on; feed either apart and it eats before the other. What the fish catch of a colony reaches their guts after, in `openLivestock`'s `settle`, once deaths have left the hunters that eat.
+- **A reading is defined once, in `src/readings`** — in the engine's units, unrounded; add it there and every history carries it, the CLI session's among them, so bump `SESSION_VERSION`. The scenario table (`TABLE`) and the UI's `TRACKS` pick readings by id and add only what is theirs: bands, decimals, °F, waste in mg/L, KH floored at 0. A live figure is the same reading: `RECORDED` maps the UI's name for one to its id and `readNow` reads it, so never compute one off the state again in the CLI or the UI. What is dissolved in the water is null in a dry tank, and prints as a dash.
 - **`npx tsc --noEmit` alone skips `src/ui`** — the root `tsconfig.json` excludes it; `npm run typecheck` checks the engine and the UI projects both.
-- **Two versions guard a save** — bump the engine's `STATE_VERSION` when the shape of the state or the config, or what a number in them means, changes; the UI's `PERSISTENCE_VERSION` only for its own envelope and preferences. Presets and CLI sessions check the first.
+- **Two versions guard a save** — bump the engine's `STATE_VERSION` when the shape of the state or the config, or what a number in them means, changes; the UI's `PERSISTENCE_VERSION` only for its own envelope and preferences. Presets and CLI sessions check the first, and a session its own `SESSION_VERSION` beside it.
 - **Ids are tank-unique, not process-unique** — two tanks emit the same id sequence, so UI state keyed by organism id must reset when the tank is replaced (`useExpandedRows` is the pattern). A tank's UI identity is `tankId`; seeds are nameable and two tanks can share one.
 - **Config bounds live in the `*ConfigMeta`, not the save schema** — CLI `applyConfigSet` and the tunables drawer both validate against `configRange(path)`; the persistence schema bounds only a handful of leaves, each equal to or looser than meta, so there is no second set to keep in step.
 - **A range is enforced only where it's declared** — every tunable declares a min/max except the nitrogen cycle's, where only some do — the half-saturation constants, NOB's ammonia inhibition, the delivery, shedding and upkeep-oxygen constants; the rest come off doubling times and were never bounded, so `config set` and the drawer have nothing to hold them to. A test walks every leaf and pins exactly that split — deriving a bound turns it red on purpose.
 - **A saved tank goes stale silently when code changes** — its stamp covers the recipe, `DEFAULT_CONFIG` and `STATE_VERSION`, so the unit tests catch those; a changed formula moves none of them, and only `npm run presets:check` (its own CI job) regrows and sees it. Run `npm run presets` after any mechanics change.
 - **`presets/authoring.js` loads no grown tank, `presets/index.js` loads them all** — the script that grows them imports the first, or a preset not grown yet stops it from starting. The UI imports the first too and fetches the second when a preset is opened; one static import of it from `src/ui` puts every grown tank in the main bundle.
-- **Releasing is automated** — bump version + GitHub Release → Actions publishes with provenance. `aquarium-simulator@0.1.x`, MIT, dist is the engine, the keeper (`aquarium-simulator/keeper`) and the presets (`aquarium-simulator/presets`), sole runtime dep immer.
+- **Releasing is automated** — bump version + GitHub Release → Actions publishes with provenance. `aquarium-simulator@0.1.x`, MIT, dist is the engine, the readings (`aquarium-simulator/readings`), the keeper (`aquarium-simulator/keeper`) and the presets (`aquarium-simulator/presets`), sole runtime dep immer.
 - **Two Vercel projects deploy this repo** — the engine UI off the root `vercel.json`, the docs off `docs-site/vercel.json`. Without its own file the docs project inherits the root one and runs the UI build; both stay.

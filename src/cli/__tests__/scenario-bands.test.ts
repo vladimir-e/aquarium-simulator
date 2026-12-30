@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { alertLines } from '../../simulation/livestock/tolerance.js';
 import { stockColony } from '../../simulation/livestock/colonies/body.js';
-import { READINGS, bandOf, classify, gradeReading, type Band, type Reading, type ReadingId } from '../scenarios/readings.js';
+import { TABLE, bandOf, classify, gradeReading, type Band, type TableId, type TableReading } from '../scenarios/readings.js';
 
 const band: Band = { green: [0, 40], amber: [0, 80], why: '' };
 const LINES = alertLines({ fish: [], colonies: [] });
-const reading = (id: ReadingId): Reading<ReadingId> => READINGS.find((r) => r.id === id)!;
+const reading = (id: TableId): TableReading<TableId> => TABLE.find((r) => r.id === id)!;
 
 describe('band classification', () => {
   it('grades inside green, inside amber only, and outside both', () => {
@@ -55,6 +55,13 @@ describe('band classification', () => {
     const overrides = { temp: { green: [62, 76], amber: [56, 80], why: '' } } as const;
     expect(gradeReading(reading('temp'), 68, { day: 1, cycled: true, start: 68, lines: LINES })).toBe('R');
     expect(gradeReading(reading('temp'), 68, { day: 1, cycled: true, start: 68, lines: LINES, overrides })).toBe('G');
+  });
+
+  it('reads a list of bands by the days each holds to, and the table’s own past the last', () => {
+    const wide: Band = { green: [0, 3], amber: [0, 6], why: '' };
+    const overrides = { no2: [{ ...wide, until: 15 }, { ...wide, green: [0, 1], until: 30 }] } as const;
+    const on = (day: number): unknown => gradeReading(reading('no2'), 2, { day, cycled: true, start: 0, lines: LINES, overrides });
+    expect([on(15), on(16), on(30), on(31)]).toEqual(['G', 'A', 'A', 'R']);
   });
 
   it('grades ammonia and nitrite against the alert lines of the tank they stand in', () => {

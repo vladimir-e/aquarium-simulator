@@ -1,12 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { sliceHistory, windowRange, sliceLogs, WINDOW_TICKS } from './window';
-import type { RunSnapshot } from '../run/index.js';
-import { snapshot } from '../test/snapshot';
+import type { History } from '../../keeper/index.js';
+import { historyOver, hours } from '../test/history';
 import { createLog, type LogEntry } from '../../simulation/index.js';
 
-function history(last: number): RunSnapshot[] {
-  return Array.from({ length: last + 1 }, (_, i) => snapshot(i));
-}
+const history = (last: number): History => historyOver(hours(0, last));
 
 describe('sliceHistory', () => {
   it('returns the whole buffer for the run window', () => {
@@ -17,19 +15,19 @@ describe('sliceHistory', () => {
   it('keeps the trailing span for bounded windows', () => {
     const h = history(200);
     const day = sliceHistory(h, '24h');
-    expect(day).toHaveLength(WINDOW_TICKS['24h']);
-    expect(day[0].tick).toBe(177);
-    expect(day[day.length - 1].tick).toBe(200);
+    expect(day.ticks).toHaveLength(WINDOW_TICKS['24h']);
+    expect(day.ticks[0]).toBe(177);
+    expect(day.ticks[day.ticks.length - 1]).toBe(200);
 
     const week = sliceHistory(h, '7d');
-    expect(week).toHaveLength(WINDOW_TICKS['7d']);
-    expect(week[0].tick).toBe(33);
+    expect(week.ticks).toHaveLength(WINDOW_TICKS['7d']);
+    expect(week.ticks[0]).toBe(33);
   });
 
   it('degrades to the whole buffer when it is shorter than the window', () => {
     const h = history(5);
-    expect(sliceHistory(h, '24h')).toHaveLength(6);
-    expect(sliceHistory(h, '7d')).toHaveLength(6);
+    expect(sliceHistory(h, '24h').ticks).toHaveLength(6);
+    expect(sliceHistory(h, '7d').ticks).toHaveLength(6);
   });
 });
 
@@ -43,12 +41,12 @@ describe('windowRange', () => {
   });
 
   it('is null for empty history', () => {
-    expect(windowRange([], 'run')).toBeNull();
-    expect(windowRange([], '24h')).toBeNull();
+    expect(windowRange(historyOver([]), 'run')).toBeNull();
+    expect(windowRange(historyOver([]), '24h')).toBeNull();
   });
 
   it('collapses to one tick for a single-entry buffer', () => {
-    expect(windowRange([snapshot(0)], 'run')).toEqual({ minTick: 0, maxTick: 0 });
+    expect(windowRange(history(0), 'run')).toEqual({ minTick: 0, maxTick: 0 });
   });
 });
 

@@ -1,60 +1,29 @@
 import { describe, it, expect } from 'vitest';
-import { bloomAt } from '../../simulation/tests/blooms.js';
-import { ALGAE_KINDS, createSimulation } from '../../simulation/index.js';
-import { renderTrace, TRACE_FIELDS } from '../format.js';
-import { snapshot } from '../history.js';
-import { snakeCase } from '../names.js';
+import { createSimulation } from '../../simulation/index.js';
 import { DEFAULT_CONFIG } from '../../simulation/config/index.js';
+import { READING_IDS } from '../../readings/index.js';
+import { renderTrace, TRACE_FIELDS } from '../format.js';
+import { carrySession, createSession } from '../session.js';
 
-const state = createSimulation({ tankCapacity: 40 });
-const history = [snapshot(state, DEFAULT_CONFIG)];
+const { history } = carrySession(createSession(createSimulation({ tankCapacity: 40 }), DEFAULT_CONFIG), 48);
 
-describe('trace fields', () => {
-  it('renders every field it publishes', () => {
-    const csv = renderTrace(history, { fields: [...TRACE_FIELDS] });
-    const [header, row] = csv.split('\n');
-    expect(header?.split(',')).toEqual(TRACE_FIELDS);
-    expect(row?.split(',').every((cell) => cell !== '')).toBe(true);
+describe('a trace', () => {
+  it('offers the tick and every reading the history records', () => {
+    expect(TRACE_FIELDS).toEqual(['tick', ...READING_IDS]);
+    const [header, row] = renderTrace(history, { fields: [...TRACE_FIELDS] }).split('\n');
+    expect(header!.split(',')).toEqual(TRACE_FIELDS);
+    expect(row!.split(',')).toHaveLength(TRACE_FIELDS.length);
   });
 
-  it('publishes every field the snapshot carries', () => {
-    const entry = history[0]!;
-    const groups = [
-      [entry.resources, ''],
-      [entry.fish, 'fish_'],
-      [entry.plants, 'plant_'],
-      ...ALGAE_KINDS.map((kind) => [entry.algae[kind], `${snakeCase(kind)}_`] as const),
-    ] as const;
-    for (const [group, prefix] of groups) {
-      for (const key of Object.keys(group)) {
-        expect(TRACE_FIELDS).toContain(`${prefix}${snakeCase(key)}`);
-      }
+  it('reads the hours asked for, a reading the tank has nothing to give left blank', () => {
+    expect(renderTrace(history, { fields: ['fish', 'fish_health'], every: 24 })).toBe('tick,fish,fish_health\n0,0,\n24,0,\n48,0,');
+    expect(renderTrace(history, { fields: ['fish'], every: 24, last: 24 })).toBe('tick,fish\n48,0');
+  });
+
+  it('refuses a field it does not have and names those it does, on an empty history too', () => {
+    const empty = { ...history, ticks: [] };
+    for (const run of [history, empty]) {
+      expect(() => renderTrace(run, { fields: ['ph', 'nonsense'] })).toThrow(/Unknown trace field "nonsense".*no3/);
     }
-  });
-
-  it('refuses a field it does not have, rather than a column of blanks', () => {
-    expect(() => renderTrace(history, { fields: ['ph', 'nonsense'] })).toThrow(
-      /Unknown trace field "nonsense"/
-    );
-  });
-
-  it('names the valid fields when it refuses one', () => {
-    expect(() => renderTrace(history, { fields: ['no3'] })).toThrow(/no3_ppm/);
-  });
-
-  it('refuses on an empty history, where no row would catch it', () => {
-    expect(() => renderTrace([], { fields: ['nonsense'] })).toThrow(/Unknown trace field/);
-  });
-
-  it('traces each kind of bloom the snapshot records, a column per figure, its reserve as a density', () => {
-    const bloom = snapshot(
-      {
-        ...state,
-        algae: { greenWater: bloomAt(state, 'greenWater', 12.5, 90), film: bloomAt(state, 'film', 40) },
-      },
-      DEFAULT_CONFIG
-    );
-    const fields = ['green_water_coverage', 'green_water_condition', 'green_water_reserve', 'film_coverage'];
-    expect(renderTrace([bloom], { fields })).toBe(`tick,${fields.join(',')}\n${bloom.tick},12.5,90,1,40`);
   });
 });

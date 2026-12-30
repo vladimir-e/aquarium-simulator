@@ -12,7 +12,6 @@ import {
   ALGAE,
   ALGAE_KINDS,
   applyAction,
-  bloomCoverage,
   bloomShows,
   canDose,
   canRootTab,
@@ -29,7 +28,8 @@ import {
   type SimulationState,
 } from '../../simulation/index.js';
 import { namePlaces, placesKept } from '../../simulation/algae/index.js';
-import { FoodResource, getPpm, NitrateResource } from '../../simulation/resources/index.js';
+import { BLOOM_READING, READINGS } from '../../readings/index.js';
+import { FoodResource, NitrateResource } from '../../simulation/resources/index.js';
 import type { Nutrient, TunableConfig } from '../../simulation/config/index.js';
 import {
   bedReading,
@@ -222,7 +222,7 @@ function blockedReason(
         ? null
         : `nothing above ${settings.trimPlants} %`;
     case 'scrubAlgae':
-      return glassKinds(state).some((kind) => bloomShows(bloomCoverage(state, kind)))
+      return glassKinds(state).some((kind) => bloomShows(READINGS[BLOOM_READING[kind]].read(state)))
         ? null
         : 'the glass is clean';
   }
@@ -236,7 +236,7 @@ function glassKinds(state: SimulationState): AlgaeKind[] {
 /** Each kind a scrub reaches, named, with its coverage. */
 function onSurfaces(state: SimulationState, units: UnitSystem): string {
   return glassKinds(state)
-    .map((kind) => `${ALGAE[kind].name.toLowerCase()} ${logQuantityIn(units)(coverage(bloomCoverage(state, kind)))}`)
+    .map((kind) => `${ALGAE[kind].name.toLowerCase()} ${logQuantityIn(units)(coverage(READINGS[BLOOM_READING[kind]].read(state)))}`)
     .join(' · ');
 }
 
@@ -262,7 +262,7 @@ function rowValue(
       return `to ${settings.trimPlants} %`;
     case 'scrubAlgae':
       return glassKinds(state)
-        .map((kind) => logQuantityIn(units)(coverage(bloomCoverage(state, kind))))
+        .map((kind) => logQuantityIn(units)(coverage(READINGS[BLOOM_READING[kind]].read(state))))
         .join(' · ');
   }
 }
@@ -445,10 +445,7 @@ function bedAfter(state: SimulationState, count: number, config: TunableConfig, 
 
 function nitrateRise(state: SimulationState, ml: number, config: TunableConfig): number {
   const after = applyAction(state, { type: 'dose', amountMl: ml }, config).state;
-  return (
-    getPpm(after.resources.nitrate, after.resources.water) -
-    getPpm(state.resources.nitrate, state.resources.water)
-  );
+  return (READINGS.no3.read(after) ?? 0) - (READINGS.no3.read(state) ?? 0);
 }
 
 /** The sentence beside the title: what this commit is about to move. */

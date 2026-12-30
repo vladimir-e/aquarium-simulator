@@ -1,10 +1,10 @@
 import React from 'react';
-import type { ReadingBook, ReadingId } from '../../readings';
+import type { ReadingBook, ReadingViewId } from '../../readings';
 import { wasteSummary, type PoolRot } from '../../run';
 import { Widget } from '../ui/Widget';
 import { ReadingRows } from './rows';
 
-const STANDING: ReadingId[] = ['waste'];
+const STANDING: ReadingViewId[] = ['waste'];
 
 const HEAD = 'pb-0.5 text-right font-normal';
 const CELL = 'py-0.5 text-right font-medium text-ink';
@@ -35,7 +35,7 @@ export function WasteWidget({
   onOpen,
 }: {
   book: ReadingBook;
-  onOpen: (id: ReadingId) => void;
+  onOpen: (id: ReadingViewId) => void;
 }): React.JSX.Element {
   const { waste } = book;
   const bed = waste.pools.some((pool) => pool.key === 'mulm');

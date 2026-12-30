@@ -26,7 +26,8 @@ const RNG_SEED = 1234;
 
 const kept: Schedule = [weekly(change(0.25)), scrub, topOff, ration()];
 
-const cycled = (days: number): Schedule => [...over(1, days, [topOff, scrub]), ...fishlessCycle(days)];
+/** A tank cycled on bottled ammonia for so many days before any fish. */
+export const cycled = (days: number): Schedule => [...over(1, days, [topOff, scrub]), ...fishlessCycle(days)];
 
 /** A tank grown to test a mechanic: named and described by the setup that runs it. */
 const testTank = (id: string, recipe: Omit<Recipe, 'id' | 'name' | 'blurb' | 'rngSeed'>): Recipe => ({
@@ -251,6 +252,33 @@ export const SHRIMP_FISH = testTank('shrimp-fish', {
   keeper: NANO_SHRIMP.keeper,
 });
 
+/** Twelve hours of bright light over soil and CO₂, the glass left alone once it is handed over. */
+const longDays = (id: string, plants: Schedule): Recipe => {
+  const routine: Schedule = [weekly(change(0.25)), topOff, ration(), dose(2), ...trim];
+  return testTank(id, {
+    tank: {
+      tankCapacity: 75,
+      tapKh: 5,
+      tapGh: 7,
+      heater: heated(25, 100),
+      filter: { enabled: true, type: 'hob' },
+      light: lit(100, 12),
+      co2Generator: injected(1, 12),
+      substrate: { type: 'aqua_soil' },
+    },
+    life: [...plants, ...cycled(42), ...fish(43, 'neon_tetra', 8), ...over(43, undefined, [scrub, ...routine])],
+    age: 60,
+    keeper: { schedule: over(43, undefined, routine) },
+  });
+};
+
+export const LONG_DAYS_SPARSE = longDays('long-days-sparse', plant(1, 'java_fern', 1));
+export const LONG_DAYS_PLANTED = longDays('long-days-planted', [
+  ...plant(1, 'amazon_sword', 2),
+  ...plant(1, 'java_fern', 2),
+  ...plant(1, 'dwarf_hairgrass', 1),
+]);
+
 export const SCENARIO_RECIPES: readonly Recipe[] = [
   BETTA_NANO,
   SWORD_GRAVEL,
@@ -262,4 +290,6 @@ export const SCENARIO_RECIPES: readonly Recipe[] = [
   NEON_PAIR,
   SNAIL_BOOM,
   SHRIMP_FISH,
+  LONG_DAYS_SPARSE,
+  LONG_DAYS_PLANTED,
 ];

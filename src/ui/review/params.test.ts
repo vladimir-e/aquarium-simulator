@@ -31,7 +31,7 @@ describe('readTick', () => {
     expect(readTick('9999', RANGE)).toBeNull();
   });
 
-  it('clamps a tick from before the window to its oldest snapshot', () => {
+  it('clamps a tick from before the window to its oldest sample', () => {
     expect(readTick('4', RANGE)).toBe(100);
     expect(readTick('-30', RANGE)).toBe(100);
   });
@@ -44,7 +44,7 @@ describe('readTick', () => {
     expect(readTick('150.5', RANGE)).toBeNull();
   });
 
-  it('has nothing to park on before the run records a snapshot', () => {
+  it('has nothing to park on before the run records a sample', () => {
     expect(readTick('150', null)).toBeNull();
   });
 });

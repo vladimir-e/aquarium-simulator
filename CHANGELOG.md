@@ -11,6 +11,7 @@ Format: - **Feature name** (#PR) - One short sentence (under ~150 chars)
 
 ## Unreleased
 
+- **Whole tanks are validated** (#89) - `npm run validate` runs every preset and hobby story; runs return a `history`; `/readings` export; breaking.
 - **A keeper runs the tank, presets are grown** (#88) - `aquarium-simulator/keeper` and `/presets`; the engine ships no presets or cycled seed; breaking.
 - **Green water finds its level** (#86) - it sinks into the mulm, its light reads its mass, and hard water drops scale past saturation; breaking (v44).
 - **Snails and shrimp** (#85) - colonies run the fish's budget pooled: they graze film, clear leftovers, breed into their room and are hunted; breaking (v43).

@@ -6,6 +6,7 @@
  */
 
 import type { LogEntry } from '../../simulation/index.js';
+import { isAlert } from '../../keeper/index.js';
 
 /** Bucket a log line belongs to; `sim` is the catch-all for engine chatter. */
 export type LogCategory = 'cycle' | 'user' | 'life' | 'sim';
@@ -26,16 +27,22 @@ export const CATEGORY_LABEL: Record<LogCategory, string> = {
 const CHEMISTRY_SOURCES = new Set(['nitrogen-cycle', 'gas-exchange', 'algae', 'evaporation']);
 const USER_SOURCES = new Set(['user', 'equipment', 'scrub']);
 
+/** Whether a line is the keeper's hand on the tank or its gear. */
+export const isByHand = ({ source }: LogEntry): boolean => USER_SOURCES.has(source);
+
+/** The events that are something the keeper did, not a moment in a life. */
+const CHORE_EVENTS = new Set<LogEntry['event']>(['water-changed', 'fed']);
+
 /**
- * A lifecycle discriminator wins over source: every `event` entry but a water
- * change is a life moment (birth, hatch, offshoot, death, sale). Otherwise chemistry sources are
+ * A lifecycle discriminator wins over source: every `event` entry but a chore's
+ * is a life moment (birth, hatch, offshoot, death, sale). Otherwise chemistry sources are
  * the cycle, user/equipment/scrub are player actions, and the rest is engine
  * `sim` chatter.
  */
 export function categorizeLog(log: LogEntry): LogCategory {
-  if (log.event && log.event !== 'water-changed') return 'life';
+  if (log.event && !CHORE_EVENTS.has(log.event)) return 'life';
   if (CHEMISTRY_SOURCES.has(log.source)) return 'cycle';
-  if (USER_SOURCES.has(log.source)) return 'user';
+  if (isByHand(log)) return 'user';
   return 'sim';
 }
 
@@ -64,17 +71,9 @@ export const ALERT_LABEL: Record<AlertKind, string> = {
   water: 'water',
 };
 
-/**
- * A warning that counts as an alert — the mirror of the run aggregates: a
- * death is a life event, not an alert, so only a warning without one counts.
- */
-export function isAlertLog(log: LogEntry): boolean {
-  return log.severity === 'warning' && log.event === undefined;
-}
-
 /** Which vital an alert warning is about, keyed on its event then source. */
 export function classifyAlert(log: LogEntry): AlertKind | null {
-  if (!isAlertLog(log)) return null;
+  if (!isAlert(log)) return null;
   const msg = log.message.toLowerCase();
   switch (log.source) {
     case 'nitrogen-cycle':

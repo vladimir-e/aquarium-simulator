@@ -1,10 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { DEFAULT_CONFIG } from '../../simulation/config/index.js';
 import { scheduledLightHistory } from '../../simulation/equipment/index.js';
-import { refusalsOf } from '../scenarios/command.js';
-import { READINGS } from '../scenarios/readings.js';
+import { TABLE } from '../scenarios/readings.js';
 import { toJson } from '../scenarios/report.js';
-import { runScenario, sampleDays } from '../scenarios/run.js';
+import { keepTank, refusalsOf, runScenario, sampleDays } from '../scenarios/run.js';
 import { findSetup, keeperOf, openTank, type Setup } from '../scenarios/setups.js';
 
 describe('sampleDays', () => {
@@ -64,12 +63,31 @@ describe('openTank', () => {
   });
 });
 
+describe('keepTank', () => {
+  it('lives a month of fish hunting a breeding colony the same way twice', () => {
+    const month = (): ReturnType<typeof keepTank> => keepTank(findSetup('shrimp-fish'), DEFAULT_CONFIG, () => ({ days: 30 }));
+    const first = month();
+    expect(first.ended.colonies).toHaveLength(1);
+    expect(first.ended.colonies).not.toEqual(first.opened.colonies);
+    expect(month()).toStrictEqual(first);
+  });
+});
+
 describe('runScenario', () => {
   const result = runScenario(findSetup('nano'), { days: 2, config: DEFAULT_CONFIG, traceDay: 1 });
 
   it('samples each reading once per sample day', () => {
     expect(result.days).toEqual([1, 2]);
-    for (const reading of READINGS) expect(result.cells[reading.id]).toHaveLength(2);
+    for (const reading of TABLE) expect(result.cells[reading.id]).toHaveLength(2);
+  });
+
+  it('reads the days it is asked for and no other, a colony gone by then as none', () => {
+    const shrimp = findSetup('shrimp-tank');
+    const poisoned: Setup = { ...shrimp, befalls: (tank) => ({ ...tank, colonies: tank.colonies.map((colony) => ({ ...colony, condition: 1e-9 })), resources: { ...tank.resources, oxygen: 0, gh: 0, ammonia: 1e6 } }) };
+    const { days, cells } = runScenario(poisoned, { checkIns: [2, 3], config: DEFAULT_CONFIG });
+    expect(days).toEqual([2, 3]);
+    expect(cells.cherry_shrimp_mass).toEqual([{ value: 0, grade: 'R' }, { value: 0, grade: 'R' }]);
+    expect(cells.cherry_shrimp_condition.map(({ value }) => value)).toEqual([null, null]);
   });
 
   it('traces every hour of the traced day, starting at hour 0', () => {
@@ -100,7 +118,7 @@ describe('runScenario', () => {
   it('writes JSON that parses, keyed by label then reading, each species’ count after them', () => {
     const parsed = JSON.parse(toJson([{ label: 'nano', result }])) as Record<string, Record<string, unknown>>;
     const species = ['betta', 'anubias', 'java_fern'].map((name) => `alive.${name}`);
-    expect(new Set(Object.keys(parsed.nano!))).toEqual(new Set([...READINGS.map((r) => r.id), ...species]));
+    expect(new Set(Object.keys(parsed.nano!))).toEqual(new Set([...TABLE.map((r) => r.id), ...species]));
     expect(Object.values(parsed.nano!['alive.anubias'] as object)).toEqual([2, 2]);
   });
 });

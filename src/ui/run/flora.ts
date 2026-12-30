@@ -14,7 +14,6 @@ import {
   canRootTab,
   droopLimits,
   fillAtDroop,
-  floorCover,
   getDosePreview,
   getSubstrateNutrients,
   growthFormOf,
@@ -37,7 +36,6 @@ import {
   type SimulationState,
 } from '../../simulation/index.js';
 import {
-  getPpm,
   IronResource,
   NitrateResource,
   PhosphateResource,
@@ -56,10 +54,13 @@ import {
 } from '../../simulation/config/index.js';
 import { alertLines } from '../../simulation/livestock/tolerance.js';
 import { BLOOM_COVERAGE_LINE, bloomLevel, bloomShows, PLANT_LIGHT_LINE } from '../../simulation/alerts/index.js';
+import { READINGS } from '../../readings/index.js';
 import type { HourAhead } from './ahead.js';
 import { groupBy, mean, numbered } from './fold.js';
+import { RECORDED, readNow } from './history.js';
 import { plantLightStatus } from './light.js';
 import {
+  figure,
   groupMember,
   groupReading,
   printsAsZero,
@@ -301,7 +302,7 @@ export function groupPlantsBySpecies(rows: PlantRow[]): PlantSpeciesGroup[] {
  * reached: rounded down while it fits, and up once the planting has outgrown it.
  */
 export function floorPlanted(state: SimulationState): string {
-  const cover = floorCover(state.plants, state.tank.capacity);
+  const cover = READINGS.cover.read(state) ?? 0;
   return isOvergrown(state)
     ? `floor outgrown · ${Math.ceil(cover * 100)} % claimed`
     : `floor ${sharePercent(cover)} % planted`;
@@ -414,7 +415,8 @@ export function plantingStores(state: SimulationState, config: TunableConfig): P
 export interface NutrientReading {
   key: Nutrient;
   label: string;
-  ppm: number;
+  /** Null in a dry tank. */
+  ppm: number | null;
   text: string;
   /** Some plant feeds on it from the water. */
   asked: boolean;
@@ -462,24 +464,23 @@ export function nutrientReadings(
   config: TunableConfig,
   stores: PlantingStores = plantingStores(state, config)
 ): NutrientReading[] {
-  const water = state.resources.water;
   const { asked, unmet, short } = stores.water;
 
   return NUTRIENTS.map((key) => {
     const resource = NUTRIENT_RESOURCE[key];
-    const ppm = getPpm(state.resources[key], water);
+    const ppm = readNow(RECORDED[key], state, config);
     const ceiling = ceilingPpm(state, key, config.plants);
-    const excess = ceiling !== null && ppm > ceiling;
+    const excess = ceiling !== null && ppm !== null && ppm > ceiling;
 
     return {
       key,
       label: NUTRIENT_LABEL[key],
       ppm,
-      text: ppm.toFixed(resource.precision),
+      text: figure(ppm, resource.precision),
       asked,
       stores: stores.water.stores[key],
       short: short.includes(key),
-      depleted: FORMS_OF[key].every((form) => getPpm(state.resources[form], water) <= DEPLETED_PPM),
+      depleted: FORMS_OF[key].every((form) => (readNow(RECORDED[form], state, config) ?? 0) <= DEPLETED_PPM),
       unmet: unmet[key],
       ceiling,
       excess,

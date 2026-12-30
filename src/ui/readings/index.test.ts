@@ -10,34 +10,14 @@ import {
   fillAtDroop,
   plantParams,
   tick,
-  type SimulationState,
 } from '../../simulation/index.js';
 import { withStores } from '../../simulation/tests/plant.js';
 import { ammoniaAlertLine } from '../../simulation/alerts/index.js';
 import { FREE_AMMONIA_EDGE, NITRITE_EDGE } from '../../simulation/livestock/tolerance.js';
-import { snapshotFromState, type RunSnapshot } from '../run/index.js';
+import { historyOf, joinHistory, type Run } from '../../keeper/index.js';
+import { historyOver, hours as ticksOf } from '../test/history';
+import { bare, fed } from '../test/run';
 import { logQuantityIn } from '../utils/units.js';
-
-interface Run {
-  state: SimulationState;
-  history: RunSnapshot[];
-}
-
-function run(state: SimulationState, hours: number): Run {
-  const history = [snapshotFromState(state)];
-  let current = state;
-  for (let hour = 0; hour < hours; hour++) {
-    if (hour % 24 === 0) current = applyAction(current, { type: 'feed', amount: 0.5 }).state;
-    current = tick(current, DEFAULT_CONFIG);
-    history.push(snapshotFromState(current));
-  }
-  return { state: current, history };
-}
-
-function bare(): Run {
-  const state = createSimulation({ tankCapacity: 200 });
-  return { state, history: [snapshotFromState(state)] };
-}
 
 function stocked(hours = 24): Run {
   let state = createSimulation({ tankCapacity: 200 });
@@ -45,7 +25,7 @@ function stocked(hours = 24): Run {
     state = applyAction(state, { type: 'addFish', species: 'neon_tetra' }).state;
   }
   state = applyAction(state, { type: 'addPlant', species: 'anubias' }).state;
-  return run(state, hours);
+  return fed(state, hours);
 }
 
 function read({ state, history }: Run, units: 'metric' | 'imperial' = 'metric'): ReadingBook {
@@ -117,10 +97,9 @@ describe('readTank', () => {
     const run = stocked();
     const book = read(run);
     const asFood = book.byId.nitrateDemand;
-    const latest = run.history[run.history.length - 1];
 
     expect(asFood.fills).toEqual(book.byId.nitrate.fills);
-    expect(asFood.series!(latest)).toBe(book.byId.nitrate.series!(latest));
+    expect(asFood.series!(run.history)).toEqual(book.byId.nitrate.series!(run.history));
   });
 
   it('bands no plant food but nitrate, on its alert line, and reads no stores beside them with nothing planted', () => {
@@ -134,7 +113,7 @@ describe('readTank', () => {
   it('reads the feeders’ stores on a strip of their own — the lowest store banded from its Droop edge, coral under it — and leaves what the pool holds ink', () => {
     const sword = applyAction(createSimulation({ tankCapacity: 200, substrate: { type: 'gravel' } }), { type: 'addPlant', species: 'amazon_sword' }).state;
     const starved = { ...sword, plants: sword.plants.map((plant) => withStores(plant, 0.02)) };
-    const book = read({ state: starved, history: [snapshotFromState(starved)] });
+    const book = read({ state: starved, history: historyOf(starved, DEFAULT_CONFIG) });
     const edge = fillAtDroop(plantParams('amazon_sword', DEFAULT_CONFIG.plants), DEFAULT_CONFIG.plants.droopEdge);
 
     for (const [id, n] of [['nitrateDemand', 'nitrate'], ['phosphate', 'phosphate'], ['potassium', 'potassium'], ['iron', 'iron']] as const) {
@@ -146,15 +125,15 @@ describe('readTank', () => {
     }
     expect(book.byId.bed).toMatchObject({ band: null, tone: 'ink', stores: { value: '2', tone: 'alert' } });
 
-    const fed = { ...sword, plants: sword.plants.map((plant) => withStores(plant, 0.5)) };
-    expect(read({ state: fed, history: [snapshotFromState(fed)] }).byId.iron.stores).toMatchObject({ value: '50', tone: 'ink' });
+    const filled = { ...sword, plants: sword.plants.map((plant) => withStores(plant, 0.5)) };
+    expect(read({ state: filled, history: historyOf(filled, DEFAULT_CONFIG) }).byId.iron.stores).toMatchObject({ value: '50', tone: 'ink' });
   });
 
   it('prints a store’s edge on the side of it the store is on', () => {
     const fern = applyAction(createSimulation({ tankCapacity: 200 }), { type: 'addPlant', species: 'java_fern' }).state;
     const ironAt = (fill: number): string => {
       const state = { ...fern, plants: fern.plants.map((plant) => withStores(plant, { iron: fill })) };
-      return readTank({ state, config: DEFAULT_CONFIG, history: [snapshotFromState(state)], units: 'metric' }).byId.iron.sentence;
+      return readTank({ state, config: DEFAULT_CONFIG, history: historyOf(state, DEFAULT_CONFIG), units: 'metric' }).byId.iron.sentence;
     };
     const p = plantParams('java_fern', DEFAULT_CONFIG.plants);
     const edge = fillAtDroop(p, DEFAULT_CONFIG.plants.droopEdge).iron * 100;
@@ -166,7 +145,7 @@ describe('readTank', () => {
   it('names the nutrient of the root feeders’ store running lowest in the bed’s words', () => {
     const sword = applyAction(createSimulation({ tankCapacity: 200, substrate: { type: 'gravel' } }), { type: 'addPlant', species: 'amazon_sword' }).state;
     const lean = { ...sword, plants: sword.plants.map((plant) => withStores(plant, { nitrate: 0.6, phosphate: 0.04, potassium: 0.6, iron: 0.6 })) };
-    const { bed } = read({ state: lean, history: [snapshotFromState(lean)] }).byId;
+    const { bed } = read({ state: lean, history: historyOf(lean, DEFAULT_CONFIG) }).byId;
 
     expect(bed.sentence).toContain('the store running lowest, its PO₄, 4 % full.');
   });
@@ -192,7 +171,6 @@ describe('readTank', () => {
     const producing = book.waste.sources.filter((source) => source.gramsPerHour > 0);
 
     expect(book.byId.waste.fills).toHaveLength(producing.length);
-    expect(book.byId.waste.series).toBeNull();
   });
 
   it('leaves the waste marker where the pool stands, on a scale that does not follow it', () => {
@@ -203,7 +181,7 @@ describe('readTank', () => {
     const quiet = read(settled).byId.waste;
     const fouled = read({ state: dirty, history: settled.history }).byId.waste;
 
-    expect(fouled.at).toBeGreaterThan(quiet.at);
+    expect(fouled.at).toBeGreaterThan(quiet.at!);
     expect(fouled.band).toBeNull();
   });
 
@@ -225,7 +203,7 @@ describe('readTank', () => {
     const before = read(settled).byId.nitrateDemand;
     const after = read({ state: dosed, history: settled.history }).byId.nitrateDemand;
 
-    expect(after.at).toBeGreaterThan(before.at);
+    expect(after.at).toBeGreaterThan(before.at!);
     expect(after.band).toEqual(before.band);
   });
 
@@ -243,7 +221,7 @@ describe('readTank', () => {
   it('measures no trend across the keeper’s own hand', () => {
     const { state, history } = stocked(48);
     const changed = applyAction(state, { type: 'waterChange', amount: 0.5 }).state;
-    const after = [...history.slice(0, -1), snapshotFromState(changed)];
+    const after = joinHistory(history, historyOf(changed, DEFAULT_CONFIG));
 
     expect(read({ state: changed, history: after }).byId.nitrate.trend).toBeNull();
   });
@@ -268,12 +246,8 @@ describe('readTank', () => {
 
   it('takes the trend off the same scale as the number above it', () => {
     const state = { ...stocked(1).state, logs: [] };
-    const base = snapshotFromState(state);
-    const history = Array.from({ length: 25 }, (_, hour) => ({
-      ...base,
-      tick: state.tick - 24 + hour,
-      temperature: 20 + hour / 6,
-    }));
+    const from = state.tick - 24;
+    const history = historyOver(ticksOf(from, state.tick), { temp: (at) => 20 + (at - from) / 6 });
 
     const trend = (units: 'metric' | 'imperial'): string | null =>
       readTank({ state, config: DEFAULT_CONFIG, history, units }).byId.temperature.trend;
@@ -282,10 +256,10 @@ describe('readTank', () => {
     expect(trend('imperial')).toBe('↗ 7.2/d');
   });
 
-  it('gives every reading a home in the buffer, or admits it has none', () => {
+  it('gives every reading a home in the history, or admits it has none', () => {
     const { byId } = read(stocked(1));
     expect(byId.oxygen.series).not.toBeNull();
-    expect(byId.potassium.series).toBeNull();
+    expect(byId.bed.series).toBeNull();
   });
 });
 

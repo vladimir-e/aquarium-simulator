@@ -51,10 +51,12 @@ npm install
 npm run ui
 ```
 
-## Scenarios
+## Validation and scenarios
 
-`npm run scenarios` runs its setup tanks headless on a keeper's schedule and
-grades each reading green, amber or red against what a real tank shows.
+`npm run validate` runs every preset for 300 days and the classic hobby stories,
+and fails when a tank does what a real one would not. `npm run scenarios` runs
+tanks headless to explore, under any keeper, on the same green, amber and red
+bands.
 
 ```bash
 npm run scenarios                                           # every tank

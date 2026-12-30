@@ -10,9 +10,7 @@ import {
   checkPlantFootprint,
   FISH_SPECIES_DATA,
   frySize,
-  getDgh,
   getMaxFishMass,
-  getPh,
   grownMass,
   MAX_STOCKED_SIZE,
   PLANT_SPECIES_DATA,
@@ -24,7 +22,8 @@ import {
   type PlantSpecies,
   type SimulationState,
 } from '../../simulation/index.js';
-import { feedsFromBed, printsAsZero, TAB_DECIMALS, type BedReading, type Status } from '../run';
+import { READINGS } from '../../readings/index.js';
+import { feedsFromBed, figure, printsAsZero, TAB_DECIMALS, type BedReading, type Status } from '../run';
 import { bioload } from './stocking.js';
 import { lightTier } from './scape.js';
 import {
@@ -71,7 +70,8 @@ interface Miss {
   by: number;
 }
 
-function outside(value: number, [low, high]: [number, number]): number {
+function outside(value: number | null, [low, high]: [number, number]): number {
+  if (value === null) return 0;
   const span = high - low || 1;
   return value < low ? (low - value) / span : value > high ? (value - high) / span : 0;
 }
@@ -83,8 +83,8 @@ function outside(value: number, [low, high]: [number, number]): number {
 function misses(state: SimulationState, data: FishSpeciesData, units: UnitSystem): Miss[] {
   const r = state.resources;
   const temperature = r.temperature;
-  const ph = getPh(r);
-  const gh = getDgh(r.gh, r.water);
+  const ph = READINGS.ph.read(state);
+  const gh = READINGS.gh.read(state);
   const turnover = r.water > 0 ? r.flow / r.water : 0;
   const [phLow, phHigh] = data.phRange;
   const [ghLow, ghHigh] = data.ghRange;
@@ -95,11 +95,11 @@ function misses(state: SimulationState, data: FishSpeciesData, units: UnitSystem
       by: outside(temperature, data.temperatureRange),
     },
     {
-      text: `wants pH ${phLow.toFixed(1)}–${phHigh.toFixed(1)} — tank holds ${ph.toFixed(2)}`,
+      text: `wants pH ${phLow.toFixed(1)}–${phHigh.toFixed(1)} — tank holds ${figure(ph, 2)}`,
       by: outside(ph, data.phRange),
     },
     {
-      text: `wants GH ${ghLow}–${ghHigh} — tank holds ${gh.toFixed(1)}`,
+      text: `wants GH ${ghLow}–${ghHigh} — tank holds ${figure(gh, 1)}`,
       by: outside(gh, data.ghRange),
     },
     {

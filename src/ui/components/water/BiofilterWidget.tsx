@@ -34,7 +34,7 @@ export function BiofilterWidget({
       className={className}
       footer={
         <p className="text-[12px] leading-4 text-ink-3">
-          {bacteriaSummary(book.bacteria, book.projection)}
+          {bacteriaSummary(book.bacteria, book.nitritePeak)}
         </p>
       }
     >

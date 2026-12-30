@@ -1,16 +1,18 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, cleanup } from '@testing-library/react';
 import { Track } from './Track';
-import { TRACKS, TRACK_COLORS, seriesExtent, type TrackLine } from '../../review';
+import { TRACK_COLORS, seriesExtent, type TrackLine } from '../../review';
 
 afterEach(cleanup);
 
 const range = { minTick: 0, maxTick: 10 };
 const ticks = Array.from({ length: 11 }, (_, i) => i);
 
-function line(values: number[]): TrackLine {
+function line(values: (number | null)[]): TrackLine {
   return {
-    series: TRACKS[0].series[0],
+    key: 'tan',
+    label: 'NH₃',
+    decimals: 3,
     color: TRACK_COLORS[0],
     values,
     extent: seriesExtent(values),
@@ -30,6 +32,13 @@ describe('Track', () => {
 
     expect(drawn).toHaveLength(1);
     expect(drawn[0].getAttribute('points')!.split(' ')).toHaveLength(ticks.length);
+  });
+
+  it('breaks a line over the hours there was nothing to read', () => {
+    const { container } = render(<Track lines={[line([1, 2, null, null, 3])]} ticks={ticks.slice(0, 5)} range={range} label="Nitrogen" />);
+    const drawn = [...band(container).querySelectorAll('[data-line]')];
+
+    expect(drawn.map((stroke) => stroke.getAttribute('points')!.split(' ').length)).toEqual([2, 1]);
   });
 
   it('lights the hours the fixture ran, behind the lines', () => {

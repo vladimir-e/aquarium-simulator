@@ -53,12 +53,12 @@ export function HistorySection({
   const timeline = useTimeline(sim.history, sim.state.logs, reviewWindow);
   const { range, actions, alerts, logs, scrub } = timeline;
 
-  const tallies = runTallies(sim.aggregates, unitSystem);
+  const tallies = runTallies(sim.history.tallies, unitSystem);
 
   /**
    * Resolve the cursor against the window it is about to land in, so the URL
    * and the playhead agree in the same render — a tick that predates a
-   * narrower window clamps to its oldest snapshot rather than lingering.
+   * narrower window clamps to its oldest sample rather than lingering.
    */
   const changeWindow = (next: ReviewWindow): void => {
     const landing =
@@ -77,7 +77,7 @@ export function HistorySection({
   return (
     <ModulePage
       title="History"
-      meta={runLength(sim.aggregates)}
+      meta={runLength(sim.history.tallies)}
       fills={!isMobile}
       actions={
         <Segmented

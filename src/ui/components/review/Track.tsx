@@ -10,7 +10,7 @@ import {
   type TrackDef,
   type TrackLine,
 } from '../../review';
-import type { RunSnapshot } from '../../run';
+import { figure } from '../../run';
 import type { Timeline } from '../../hooks/useTimeline';
 import { INSET_FOCUS } from '../ui/focus';
 
@@ -20,9 +20,16 @@ const VIEW_H = 100;
 /** Head- and footroom, so a peak or a trough is not clipped by the band edge. */
 const PAD = 6;
 
-/** A series value at the precision its reading is read to everywhere else. */
-export function formatTrackValue(value: number, decimals: number): string {
-  return value.toFixed(decimals);
+/** The runs of samples a line has a value at: it breaks over the hours it has none. */
+function strokes({ values, extent, decimals }: TrackLine): { i: number; at: number }[][] {
+  const runs: { i: number; at: number }[][] = [];
+  if (extent === null) return runs;
+  values.forEach((value, i) => {
+    if (value === null) return;
+    if (i === 0 || values[i - 1] === null) runs.push([]);
+    runs[runs.length - 1].push({ i, at: normalize(value, extent, decimals) });
+  });
+  return runs;
 }
 
 interface TrackProps {
@@ -78,24 +85,21 @@ export const Track = React.memo(function Track({
         />
       ))}
 
-      {lines.map((line) => (
-        <polyline
-          key={line.series.key}
-          data-line={line.series.key}
-          points={ticks
-            .map(
-              (tick, i) =>
-                `${x(tick)},${y(normalize(line.values[i], line.extent, line.series.decimals))}`
-            )
-            .join(' ')}
-          fill="none"
-          stroke={line.color}
-          strokeWidth={1.5}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          vectorEffect="non-scaling-stroke"
-        />
-      ))}
+      {lines.map((line) =>
+        strokes(line).map((stroke) => (
+          <polyline
+            key={`${line.key}-${stroke[0].i}`}
+            data-line={line.key}
+            points={stroke.map(({ i, at }) => `${x(ticks[i])},${y(at)}`).join(' ')}
+            fill="none"
+            stroke={line.color}
+            strokeWidth={1.5}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            vectorEffect="non-scaling-stroke"
+          />
+        ))
+      )}
 
       {at !== null && (
         <line
@@ -116,8 +120,8 @@ export const Track = React.memo(function Track({
 interface TrackCaptionProps {
   def: TrackDef;
   lines: TrackLine[];
-  /** The snapshot the playhead is on, where the window holds one. */
-  snapshot: RunSnapshot | null;
+  /** Which of the lines' samples the playhead is on, where the window holds one. */
+  sample: number | null;
   /** Canonical °C → the reader's unit, so a caption matches the readings. */
   displayTemp: (celsius: number) => number;
   /** State each line's extent too — the scale it was normalised against. */
@@ -132,34 +136,31 @@ interface TrackCaptionProps {
 export function TrackCaption({
   def,
   lines,
-  snapshot,
+  sample,
   displayTemp,
   extents = false,
   className = '',
 }: TrackCaptionProps): React.JSX.Element {
-  const text = (line: TrackLine, value: number): string =>
-    formatTrackValue(
-      line.series.key === 'temperature' ? displayTemp(value) : value,
-      line.series.decimals
-    );
+  const text = (line: TrackLine, value: number | null): string =>
+    figure(value !== null && line.key === 'temp' ? displayTemp(value) : value, line.decimals);
 
   return (
     <div className={`flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 ${className}`}>
       <span className="text-[11px] leading-[14px] text-ink-2">{def.title}</span>
       {lines.map((line) => (
-        <span key={line.series.key} className="inline-flex items-baseline gap-1 text-[11px] leading-[14px]">
+        <span key={line.key} className="inline-flex items-baseline gap-1 text-[11px] leading-[14px]">
           <span
             aria-hidden
             className="h-1.5 w-1.5 shrink-0 rounded-full"
             style={{ backgroundColor: line.color }}
           />
-          <span className="text-ink-3">{line.series.label}</span>
-          {snapshot && (
+          <span className="text-ink-3">{line.label}</span>
+          {sample !== null && (
             <span className="tabular-nums text-ink">
-              {text(line, line.series.accessor(snapshot))}
+              {text(line, line.values[sample])}
             </span>
           )}
-          {extents && (
+          {extents && line.extent !== null && (
             <span className="tabular-nums text-ink-3">
               {text(line, line.extent.min)}–{text(line, line.extent.max)}
             </span>
@@ -280,7 +281,7 @@ export function TrackStack({
   extents = false,
   layout,
 }: TrackStackProps): React.JSX.Element {
-  const { ticks, range, lit, snapshot, scrub } = timeline;
+  const { ticks, range, lit, sample, scrub } = timeline;
   const lines = timeline.lines(defs);
 
   return (
@@ -293,7 +294,7 @@ export function TrackStack({
           <TrackCaption
             def={def}
             lines={lines[def.id]}
-            snapshot={snapshot}
+            sample={sample}
             displayTemp={displayTemp}
             extents={extents}
             className="shrink-0"

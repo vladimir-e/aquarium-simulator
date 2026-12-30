@@ -1,15 +1,13 @@
 export {
+  RECORDED,
   RUN_HISTORY_CAP,
-  type RunSnapshot,
-  snapshotFromState,
-  appendRunSnapshot,
+  carryRun,
+  changeRun,
+  openRun,
+  retuneRun,
+  readNow,
+  recorded,
 } from './history.js';
-export {
-  type RunAggregates,
-  emptyAggregates,
-  accrueLogs,
-  accrueTicks,
-} from './aggregates.js';
 export {
   type SpeedPreset,
   SPEED_PRESETS,
@@ -26,6 +24,7 @@ export {
   conditionStatus,
   conditionWord,
   dayTrend,
+  figure,
   printsAsZero,
   projectedDrift,
   worstReading,

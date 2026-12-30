@@ -7,8 +7,8 @@ import { createLog, STATE_VERSION, type LogEntry } from '../../../simulation/ind
 import { PersistenceProvider } from '../../persistence/index.js';
 import { UnitsProvider } from '../../hooks/useUnits';
 import { TRACKS, TRACK_PAIRS } from '../../review';
-import type { RunSnapshot } from '../../run';
-import { snapshot } from '../../test/snapshot';
+import { lastSamples, type History } from '../../../keeper/index.js';
+import { historyOver, hours } from '../../test/history';
 import { stubMatchMedia, viewport, type MatchMediaStub } from '../../test/matchMedia';
 import { DEFAULT_SETTINGS } from '../../actions';
 import { DEFAULT_CONFIG } from '../../../simulation/config/index.js';
@@ -16,20 +16,12 @@ import { PERSISTENCE_VERSION, STORAGE_KEY } from '../../persistence/types.js';
 
 const TICKS = 72;
 
-const history: RunSnapshot[] = Array.from({ length: TICKS + 1 }, (_, tick) =>
-  snapshot(tick, {
-    ammonia: tick / 1000,
-    nitrite: tick / 500,
-    nitrate: tick,
-    ph: 6.8,
-    co2: 7,
-    waterPct: 99,
-    fishCount: 4,
-    plantCount: 3,
-    algae: { greenWater: 12, film: 20 },
-    lightOn: tick % 24 >= 8 && tick % 24 < 16,
-  })
-);
+const history = historyOver(hours(0, TICKS), {
+  tan: (tick) => tick / 1000,
+  no2: (tick) => tick / 500,
+  no3: (tick) => tick,
+  light: (tick) => (tick % 24 >= 8 && tick % 24 < 16 ? 40 : 0),
+});
 
 const logs: LogEntry[] = [
   createLog(12, 'user', 'info', 'Fed 0.5 g'),
@@ -60,7 +52,7 @@ function Address(): React.JSX.Element {
   );
 }
 
-function mount(path = '/', buffer: RunSnapshot[] = history): void {
+function mount(path = '/', buffer: History = history): void {
   render(
     <PersistenceProvider>
       <UnitsProvider>
@@ -120,6 +112,12 @@ describe('the axis', () => {
     expect(marks('action')[0].style.left).toBe(`${(12 / TICKS) * 100}%`);
   });
 
+  it('marks a chore the log says nothing of', () => {
+    mount('/', { ...history, chores: [{ tick: 19, type: 'switchOff', message: 'Switched the filter off' }] });
+
+    expect(marks('action').map((m) => m.dataset.tick)).toEqual(['12', '19']);
+  });
+
   it('parks the tick under a drag, and leaves one entry behind it', () => {
     mount();
 
@@ -144,7 +142,7 @@ describe('the axis', () => {
   });
 
   it('clamps a tick the buffer has already dropped, and says so in the address', () => {
-    mount('/?tick=10', history.slice(30));
+    mount('/?tick=10', lastSamples(history, TICKS + 1 - 30));
 
     expect(search()).toBe('?tick=30');
     expect(slider().getAttribute('aria-valuenow')).toBe('30');

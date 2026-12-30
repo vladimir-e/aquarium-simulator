@@ -4,7 +4,8 @@ import { screen, cleanup, fireEvent, within } from '@testing-library/react';
 import { OverviewSection } from './OverviewSection';
 import { activeNeeds } from '../nav';
 import { readTank } from '../readings';
-import { bare, stocked, type Run } from '../test/run';
+import { bare, stocked } from '../test/run';
+import type { Run } from '../../keeper/index.js';
 import { query, renderStage } from '../test/stage';
 import { stubSim } from '../test/stubSim';
 import { DEFAULT_CONFIG } from '../../simulation/config/index.js';
@@ -165,14 +166,14 @@ describe('OverviewSection', () => {
     expect(screen.queryByRole('dialog', { name: 'NO₂' })).toBeNull();
   });
 
-  it('draws no chart for a reading the buffer never recorded', () => {
+  it('draws a chart behind every link of the nitrogen chain, the waste pool among them', () => {
     renderOverview(stocked());
 
     fireEvent.click(within(widget('Nitrogen')).getByRole('button', { name: /Waste/ }));
     const waste = within(screen.getByRole('dialog', { name: 'Waste' }));
     expect(waste.getByText(/A pool with no safe line/)).toBeTruthy();
     expect(waste.getByText('What fills it')).toBeTruthy();
-    expect(waste.queryByText(/days|d so far/)).toBeNull();
+    expect(waste.getByText(/days|d so far/)).toBeTruthy();
 
     fireEvent.click(waste.getByRole('button', { name: 'Close Waste' }));
     fireEvent.click(within(widget('Nitrogen')).getByRole('button', { name: /NO₂/ }));

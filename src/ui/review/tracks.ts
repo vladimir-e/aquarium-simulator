@@ -8,15 +8,17 @@
 
 import { ALGAE, ALGAE_KINDS } from '../../simulation/index.js';
 import { DECIMALS } from '../readings/index.js';
-import type { RunSnapshot } from '../run/index.js';
+import type { History } from '../../keeper/index.js';
+import { BLOOM_READING, type ReadingId } from '../../readings/index.js';
+import { recorded } from '../run/index.js';
 import type { AlertKind } from './category.js';
 
 export interface TrackSeries {
-  key: string;
+  /** The history's reading it draws. */
+  reading: ReadingId;
   label: string;
   /** Precision the caption reads this line to — a reading's own, where it has one. */
   decimals: number;
-  accessor: (snapshot: RunSnapshot) => number;
 }
 
 export interface TrackDef {
@@ -36,9 +38,9 @@ export const TRACKS: TrackDef[] = [
     shortLabel: 'cycle',
     alertKinds: ['ammonia', 'nitrite', 'nitrate'],
     series: [
-      { key: 'ammonia', label: 'NH₃', decimals: DECIMALS.ammonia, accessor: (s) => s.ammonia },
-      { key: 'nitrite', label: 'NO₂', decimals: DECIMALS.nitrite, accessor: (s) => s.nitrite },
-      { key: 'nitrate', label: 'NO₃', decimals: DECIMALS.nitrate, accessor: (s) => s.nitrate },
+      { reading: 'tan', label: 'NH₃', decimals: DECIMALS.ammonia },
+      { reading: 'no2', label: 'NO₂', decimals: DECIMALS.nitrite },
+      { reading: 'no3', label: 'NO₃', decimals: DECIMALS.nitrate },
     ],
   },
   {
@@ -47,10 +49,10 @@ export const TRACKS: TrackDef[] = [
     shortLabel: 'pH·CO₂',
     alertKinds: ['co2'],
     series: [
-      { key: 'ph', label: 'pH', decimals: DECIMALS.ph, accessor: (s) => s.ph },
-      { key: 'kh', label: 'KH', decimals: DECIMALS.kh, accessor: (s) => s.kh },
-      { key: 'gh', label: 'GH', decimals: DECIMALS.gh, accessor: (s) => s.gh },
-      { key: 'co2', label: 'CO₂', decimals: DECIMALS.co2, accessor: (s) => s.co2 },
+      { reading: 'ph', label: 'pH', decimals: DECIMALS.ph },
+      { reading: 'kh', label: 'KH', decimals: DECIMALS.kh },
+      { reading: 'gh', label: 'GH', decimals: DECIMALS.gh },
+      { reading: 'co2', label: 'CO₂', decimals: DECIMALS.co2 },
     ],
   },
   {
@@ -59,9 +61,9 @@ export const TRACKS: TrackDef[] = [
     shortLabel: 'O₂·temp',
     alertKinds: ['oxygen', 'water'],
     series: [
-      { key: 'oxygen', label: 'O₂', decimals: DECIMALS.oxygen, accessor: (s) => s.oxygen },
-      { key: 'temperature', label: 'temp', decimals: DECIMALS.temperature, accessor: (s) => s.temperature },
-      { key: 'waterPct', label: 'level', decimals: DECIMALS.level, accessor: (s) => s.waterPct },
+      { reading: 'o2', label: 'O₂', decimals: DECIMALS.oxygen },
+      { reading: 'temp', label: 'temp', decimals: DECIMALS.temperature },
+      { reading: 'level', label: 'level', decimals: DECIMALS.level },
     ],
   },
   {
@@ -70,15 +72,14 @@ export const TRACKS: TrackDef[] = [
     shortLabel: 'pop.',
     alertKinds: ['algae'],
     series: [
-      { key: 'fishCount', label: 'fish', decimals: 0, accessor: (s) => s.fishCount },
-      { key: 'fryCount', label: 'fry', decimals: 0, accessor: (s) => s.fryCount },
-      { key: 'plantCount', label: 'plants', decimals: 0, accessor: (s) => s.plantCount },
+      { reading: 'fish', label: 'all fish', decimals: 0 },
+      { reading: 'fry', label: 'fry', decimals: 0 },
+      { reading: 'plants', label: 'plants', decimals: 0 },
       ...ALGAE_KINDS.map(
         (kind): TrackSeries => ({
-          key: kind,
+          reading: BLOOM_READING[kind],
           label: ALGAE[kind].name.toLowerCase(),
           decimals: DECIMALS[kind],
-          accessor: (s) => s.algae[kind],
         })
       ),
     ],
@@ -115,15 +116,14 @@ export interface Extent {
   max: number;
 }
 
-export function seriesExtent(values: number[]): Extent {
-  if (values.length === 0) return { min: 0, max: 0 };
-  let min = values[0];
-  let max = values[0];
+/** What a series spans, null where it holds no value. */
+export function seriesExtent(values: readonly (number | null)[]): Extent | null {
+  let extent: Extent | null = null;
   for (const v of values) {
-    if (v < min) min = v;
-    if (v > max) max = v;
+    if (v === null) continue;
+    extent = extent === null ? { min: v, max: v } : { min: Math.min(extent.min, v), max: Math.max(extent.max, v) };
   }
-  return { min, max };
+  return extent;
 }
 
 /** Steps of a line's printed precision a track spans at the least. */
@@ -143,26 +143,26 @@ export function normalize(value: number, extent: Extent, decimals: number): numb
 
 /** One line of a track: its colour, its samples, and the extent it is drawn to. */
 export interface TrackLine {
-  series: TrackSeries;
+  key: string;
+  label: string;
+  decimals: number;
   color: string;
-  values: number[];
-  extent: Extent;
+  /** A sample each, null where the tank had nothing to read. */
+  values: (number | null)[];
+  extent: Extent | null;
 }
 
 /** The track's lines over a window of history, in the order they are drawn. */
-export function trackLines(history: RunSnapshot[], def: TrackDef): TrackLine[] {
-  return def.series.map((series, i) => {
-    const values = history.map(series.accessor);
+export function trackLines(history: History, def: TrackDef): TrackLine[] {
+  return def.series.map(({ reading, label, decimals }, i) => {
+    const values = recorded(history, reading);
     return {
-      series,
+      key: reading,
+      label,
+      decimals,
       color: TRACK_COLORS[i % TRACK_COLORS.length],
       values,
       extent: seriesExtent(values),
     };
   });
-}
-
-/** Snapshot at an exact tick — what the captions read their values off. */
-export function snapshotAtTick(history: RunSnapshot[], tick: number): RunSnapshot | null {
-  return history.find((s) => s.tick === tick) ?? null;
 }

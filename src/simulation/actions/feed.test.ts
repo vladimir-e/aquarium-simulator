@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { feed } from './feed.js';
 import { createSimulation } from '../state.js';
 import { DEFAULT_CONFIG, withTunable } from '../config/index.js';
+import { grams, logText } from '../core/logging.js';
 import { atRecipe } from '../core/organics.js';
 import { tick } from '../tick.js';
 import { organicsCloseTo } from '../tests/organics.js';
@@ -47,8 +48,8 @@ describe('feed action', () => {
       (log) => log.source === 'user' && log.message.includes('Fed')
     );
     expect(feedLog).toBeDefined();
-    expect(feedLog!.message).toContain('0.50g');
-    expect(feedLog!.severity).toBe('info');
+    expect(logText(feedLog!)).toBe('Fed 0.50 g of food');
+    expect(feedLog).toMatchObject({ severity: 'info', event: 'fed', quantities: [grams(0.5)] });
   });
 
   it('rejects zero amount', () => {

@@ -15,18 +15,18 @@ integrates those rates into stocks.** A subsystem answers a biological question 
 how much of a compound this biomass moves in one hour — and returns a mass. It
 never writes a stock of its own.
 
-## Four first-class parts
+## Five first-class parts
 
-The repository holds the engine, the keeper that carries a tank forward on it,
-the presets grown by the two, and the dashboard that drives a tank by hand. All
-four are maintained here; all but the dashboard are published.
+The repository holds the engine, the readings taken off a tank, the keeper that
+carries one forward, the presets grown by it, and the dashboard that drives a
+tank by hand. All five are maintained here; all but the dashboard are published.
 
-| | Engine | Keeper | Presets | Dashboard |
-|---|---|---|---|---|
-| What it is | The simulation itself — pure TypeScript, no framework, no rendering | A schedule of maintenance and the runner that lives it | Recipes, and the tanks the engine grew from them | A React app that runs one tank and exposes every number in it |
-| Lives in | `src/simulation/` | `src/keeper/` | `src/presets/` | `src/ui/` |
-| Ships as | `aquarium-simulator` on npm, MIT | `aquarium-simulator/keeper`, in the same package | `aquarium-simulator/presets`, likewise | Deployed to [engine.fishroom.app](https://engine.fishroom.app) |
-| Reads as | A library any host advances one hour at a time | [A tank some days on](/concepts/the-keeper/), and how it got there | [A tank with a life behind it](/reference/presets/), and who keeps it | A dashboard — step, inspect, act, and edit the tunables live |
+| | Engine | Readings | Keeper | Presets | Dashboard |
+|---|---|---|---|---|---|
+| What it is | The simulation itself — pure TypeScript, no framework, no rendering | Every figure read off a tank, defined once: a name, a unit and how it is read | A schedule of maintenance and the runner that lives it | Recipes, and the tanks the engine grew from them | A React app that runs one tank and exposes every number in it |
+| Lives in | `src/simulation/` | `src/readings/` | `src/keeper/` | `src/presets/` | `src/ui/` |
+| Ships as | `aquarium-simulator` on npm, MIT | `aquarium-simulator/readings`, in the same package | `aquarium-simulator/keeper`, likewise | `aquarium-simulator/presets`, likewise | Deployed to [engine.fishroom.app](https://engine.fishroom.app) |
+| Reads as | A library any host advances one hour at a time | A test kit, a thermometer and a head count, in one table | [A tank some days on](/concepts/the-keeper/), and how it got there | [A tank with a life behind it](/reference/presets/), and who keeps it | A dashboard — step, inspect, act, and edit the tunables live |
 
 A tank from the engine is always new: filled at the tap and empty.
 

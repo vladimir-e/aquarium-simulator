@@ -1,12 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { photoperiodSpans } from './photoperiod';
-import type { RunSnapshot } from '../run/index.js';
-import { snapshot } from '../test/snapshot';
+import type { History } from '../../keeper/index.js';
+import { historyOver, hours } from '../test/history';
 
-function buffer(from: number, count: number, lit: (tick: number) => boolean): RunSnapshot[] {
-  return Array.from({ length: count }, (_, i) =>
-    snapshot(from + i, { lightOn: lit(from + i) })
-  );
+function buffer(from: number, count: number, lit: (tick: number) => boolean): History {
+  return historyOver(hours(from, from + count - 1), { light: (tick) => (lit(tick) ? 40 : 0) });
 }
 
 const eightToTwo = (tick: number): boolean => tick % 24 >= 8 && tick % 24 < 14;
@@ -31,7 +29,7 @@ describe('photoperiodSpans', () => {
   });
 
   it('lights nothing on an empty buffer, or one that never saw the fixture on', () => {
-    expect(photoperiodSpans([])).toEqual([]);
+    expect(photoperiodSpans(buffer(0, 0, eightToTwo))).toEqual([]);
     expect(photoperiodSpans(buffer(0, 49, () => false))).toEqual([]);
   });
 
@@ -41,10 +39,8 @@ describe('photoperiodSpans', () => {
   });
 
   it('leaves the hours already run where they were when the fixture is retimed', () => {
-    const retimed = [
-      ...buffer(0, 24, eightToTwo),
-      ...buffer(24, 25, (tick) => tick % 24 >= 18 && tick % 24 < 22),
-    ];
+    const later = (tick: number): boolean => tick % 24 >= 18 && tick % 24 < 22;
+    const retimed = buffer(0, 49, (tick) => (tick < 24 ? eightToTwo(tick) : later(tick)));
 
     expect(photoperiodSpans(retimed)).toEqual([
       { from: 8, to: 14 },

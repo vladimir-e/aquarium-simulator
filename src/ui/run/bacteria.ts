@@ -8,7 +8,6 @@ import {
   ammoniaIn,
   colonyHour,
   colonyQuarters,
-  freeAmmoniaPpm,
   nitrify,
   shear,
   sustainedColony,
@@ -33,7 +32,6 @@ import type { NitrogenCycleConfig, TunableConfig } from '../../simulation/config
 import {
   COLONY_KEYS,
   getPpm,
-  guildPopulation,
   HABITATS,
   type Colonies,
   type Guild,
@@ -45,6 +43,7 @@ import { getGhMass, getKhMass } from '../../simulation/resources/helpers.js';
 import { getPh } from '../../simulation/core/carbonate.js';
 import { alkalinityMoved, MW_NH3, NH3_TO_NO2_MASS_RATIO, PROTONS_PER_N } from '../../simulation/core/chemistry.js';
 import type { OrganicResourceKey } from '../../simulation/resources/index.js';
+import { READINGS } from '../../readings/index.js';
 import type { HourAhead } from './ahead.js';
 import { grazedShare, wasteInflow } from './waste.js';
 
@@ -157,27 +156,27 @@ export interface BacteriaReadout {
 }
 
 function readColony(
-  colonies: Colonies,
+  state: SimulationState,
   guild: Guild,
   quarters: Record<Habitat, Quarters>,
   { oxygen, freeAmmonia }: Pick<Nitrified, 'oxygen' | 'freeAmmonia'>,
-  temperature: number,
   config: NitrogenCycleConfig
 ): Colony {
-  const count = guildPopulation(colonies, guild);
+  const { resources: colonies } = state;
+  const count = READINGS[guild].read(state);
   const ceiling = sum(HABITATS.map((habitat) => quarters[habitat].ceiling));
   const flow = sum(HABITATS.map((habitat) => quarters[habitat].flow));
   const filled = sum(
     HABITATS.map((habitat) => {
       const { ceiling, flow } = quarters[habitat];
       const shedRate = config.detachmentRate * shear(quarters[habitat], config);
-      const held = sustainedColony(guild, temperature, oxygen[habitat], ceiling, freeAmmonia[habitat], shedRate, config);
+      const held = sustainedColony(guild, colonies.temperature, oxygen[habitat], ceiling, freeAmmonia[habitat], shedRate, config);
       return held > 0 ? flow * Math.min(1, colonies[COLONY_KEYS[habitat][guild]] / held) : 0;
     })
   );
   return {
     count,
-    onMedia: colonies[COLONY_KEYS.media[guild]],
+    onMedia: READINGS[`media_${guild}`].read(state),
     ceiling,
     pct: ceiling > 0 ? Math.min(100, (count / ceiling) * 100) : 0,
     fullness: flow > 0 ? (filled / flow) * 100 : 0,
@@ -244,7 +243,7 @@ export function bacteriaReadout(
     netNitrite: getPpm(nitriteProduced - nitriteConsumed, water),
   };
   const edge = alertLines(state);
-  const underEdge = freeAmmoniaPpm(r) < edge.ammonia && getPpm(r.nitrite, water) < edge.nitrite;
+  const underEdge = (READINGS.nh3.read(state) ?? 0) < edge.ammonia && (READINGS.no2.read(state) ?? 0) < edge.nitrite;
   const ammoniaLoad = Math.max(0, ammoniaProduced + food + gills - flora);
   const nitriteLoad = ammoniaLoad * NH3_TO_NO2_MASS_RATIO;
   const ammoniaEdge = (edge.ammonia / unionizedAmmoniaFraction(ahead.ph, r.temperature)) * water;
@@ -256,8 +255,8 @@ export function bacteriaReadout(
     aob: throughput('aob') >= MIN_CLEARANCE_PPM_PER_HOUR,
     nob: throughput('nob') >= MIN_CLEARANCE_PPM_PER_HOUR,
   };
-  const aob = readColony(r, 'aob', quarters, { oxygen, freeAmmonia }, r.temperature, nc);
-  const nob = readColony(r, 'nob', quarters, { oxygen, freeAmmonia }, r.temperature, nc);
+  const aob = readColony(state, 'aob', quarters, { oxygen, freeAmmonia }, nc);
+  const nob = readColony(state, 'nob', quarters, { oxygen, freeAmmonia }, nc);
   return {
     aob,
     nob,
@@ -290,7 +289,8 @@ function ammoniaFeeders(state: SimulationState): CycleProjection['feeders'] {
 }
 
 /**
- * Run the engine's own nitrogen chain forward to find the nitrite peak.
+ * Run the engine's own nitrogen chain forward to find the nitrite peak; null
+ * where it is still climbing at the horizon, or never climbs.
  *
  * Waste inflow, rotting food, the share the colonies graze, biofilm surface, temperature and the dissolved
  * gases are held at today's values, so this answers "if nothing else changes"
@@ -390,7 +390,7 @@ export function projectNitritePeak(
     }
   }
 
-  if (peakAt === 0) return null;
+  if (peakAt === 0 || peakAt === horizon) return null;
   return { hours: peakAt, ppm: peakPpm, feeders: ammoniaFeeders(state) };
 }
 
@@ -400,7 +400,7 @@ function inDays(hours: number): string {
 }
 
 function peakClause(projection: CycleProjection | null): string {
-  if (!projection) return ` No nitrite peak within ${PROJECTION_HORIZON / 24} d at this production rate.`;
+  if (!projection) return ` Nitrite does not peak within ${PROJECTION_HORIZON / 24} d: at this rate the colony is not catching up.`;
   const peak = ` The cycle alone peaks nitrite at ${projection.ppm.toFixed(2)} ppm ${inDays(projection.hours)}`;
   return projection.feeders.length > 0 ? `${peak}; the ${projection.feeders.join(' and ')} here will shift it.` : `${peak}.`;
 }
@@ -413,10 +413,10 @@ export function floraStarving({ rates, underEdge, turnsOver }: BacteriaReadout):
   return plants >= algae ? 'plants' : 'algae';
 }
 
-/** What the two colonies mean together — the sentence the numbers add up to. */
+/** What the two colonies mean together — the sentence the numbers add up to. `peak` is asked only where the sentence names it. */
 export function bacteriaSummary(
   readout: BacteriaReadout,
-  projection: CycleProjection | null
+  peak: () => CycleProjection | null
 ): string {
   const { aob, nob, rates, underEdge, holds, cycled } = readout;
   const occupied = `${Math.round(readout.colonisation)}\u00a0% of the biofilm this tank offers`;
@@ -427,8 +427,6 @@ export function bacteriaSummary(
   //
   // No projection either, and for the same reason: a peak is where a growing
   // colony overtakes its load, so a colony with no growth left in it has none.
-  // On a tank fed hard enough to reach this state the projector returns the
-  // 180-day horizon rather than a peak the tank passes through.
   if (aob.fullness >= SURFACE_BOUND_PCT && nob.fullness >= SURFACE_BOUND_PCT) {
     return 'Both colonies are as large as this tank’s surfaces will hold — until the tank offers more biofilm, more load has nowhere to go.';
   }
@@ -441,12 +439,12 @@ export function bacteriaSummary(
   if (flora !== null) return `The ${flora} take the ammonia before a colony can grow on it.`;
 
   if (!holds.aob && rates.netAmmonia > 0) {
-    return `Uncycled. Ammonia arrives faster than the young AOB colony can oxidise it, and climbs until the colony grows into it.${peakClause(projection)}`;
+    return `Uncycled. Ammonia arrives faster than the young AOB colony can oxidise it, and climbs until the colony grows into it.${peakClause(peak())}`;
   }
 
   if (!holds.nob && nob.count < aob.count && rates.netNitrite > 0) {
     const behind = Math.round((1 - nob.count / aob.count) * 100);
-    return `NOB trail AOB by ${behind}\u00a0% — nitrite accumulates until the colony catches up.${peakClause(projection)}`;
+    return `NOB trail AOB by ${behind}\u00a0% — nitrite accumulates until the colony catches up.${peakClause(peak())}`;
   }
 
   if (underEdge) {
@@ -457,5 +455,5 @@ export function bacteriaSummary(
     return `The biofilter is clearing nitrite at least as fast as it appears, on ${occupied}.`;
   }
 
-  return `Nitrite rising at ${rates.netNitrite.toFixed(4)} ppm/h.${peakClause(projection)}`;
+  return `Nitrite rising at ${rates.netNitrite.toFixed(4)} ppm/h.${peakClause(peak())}`;
 }

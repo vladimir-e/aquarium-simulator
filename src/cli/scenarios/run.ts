@@ -1,13 +1,13 @@
 import type { SimulationState } from '../../simulation/index.js';
-import { getPh } from '../../simulation/core/carbonate.js';
-import type { TunableConfig } from '../../simulation/config/index.js';
-import { SAMPLE_HOUR, runForward, type Refusal } from '../../keeper/index.js';
-import { toFahrenheit } from '../units.js';
-import { headCount } from '../../simulation/livestock/colonies/body.js';
+import type { ToxinVector, TunableConfig } from '../../simulation/config/index.js';
 import { alertLines } from '../../simulation/livestock/tolerance.js';
-import { READINGS, gradeReading, type Grade, type ReadingId } from './readings.js';
+import { SAMPLE_HOUR, dayOf, historyOf, joinHistory, runForward, type History, type Mark, type RunLength, type RunOptions } from '../../keeper/index.js';
+import { toFahrenheit } from '../units.js';
+import { TABLE, gradeReading, type Grade, type TableId, type TableReading } from './readings.js';
 import { isWatched } from './schedule-flags.js';
 import { keeperOf, openTank, type Setup } from './setups.js';
+
+const HOURS = 24;
 
 const STANDARD_DAYS = [1, 7, 30, 90, 300];
 
@@ -23,29 +23,37 @@ export interface TraceRow {
   hour: number;
   par: number;
   tempF: number;
-  o2: number;
-  co2: number;
-  ph: number;
+  /** Null in a dry tank, as the two after it. */
+  o2: number | null;
+  co2: number | null;
+  ph: number | null;
 }
 
-export interface ScenarioResult {
-  setup: Setup;
+export interface Kept {
   /** The tank as the run found it. */
   opened: SimulationState;
+  /** The tank as it left it. */
+  ended: SimulationState;
+  /** The run's, the tank as it was opened its first sample. */
+  history: History;
+  /** Every chore refused, in the tank's making and in the run. */
+  refusals: Mark[];
+}
+
+export interface ScenarioResult extends Omit<Kept, 'history'> {
+  setup: Setup;
   days: number[];
-  cells: Record<ReadingId, Cell[]>;
+  cells: Record<TableId, Cell[]>;
   /** Every species the tank held on a sample day, by how many on each. */
   alive: Map<string, number[]>;
   trace: TraceRow[];
-  /** Every chore refused, in the tank's making and in the run. */
-  refusals: Refusal[];
 }
 
-interface RunOptions {
-  days: number;
-  config: TunableConfig;
-  traceDay?: number;
-}
+/** A run of so many days read on the standard ones, or one read on the days named. */
+type ScenarioOptions = { config: TunableConfig; traceDay?: number } & (
+  | { days: number; checkIns?: never }
+  | { checkIns: readonly number[]; days?: never }
+);
 
 export function sampleDays(days: number, events: readonly number[] = []): number[] {
   const watched = events.flatMap((event) => EVENT_DAYS.map((d) => event + d));
@@ -58,58 +66,91 @@ const round = (value: number, digits: number): number => {
   return Math.round(value * factor) / factor;
 };
 
-const traceRow = ({ tick, resources }: SimulationState): TraceRow => ({
-  hour: tick % 24,
-  par: resources.light,
-  tempF: toFahrenheit(resources.temperature),
-  o2: resources.oxygen,
-  co2: resources.co2,
-  ph: getPh(resources),
-});
+/** Opens a setup's tank and carries it forward under its keeper, for as long and as closely read as `options` say of the tank it opens. */
+export function keepTank(
+  setup: Setup,
+  config: TunableConfig,
+  options: (opened: SimulationState) => RunLength & Pick<RunOptions, 'observe' | 'sampleEvery' | 'sampleAt'>
+): Kept {
+  const { state: opened, refusals } = openTank(setup, config);
+  const { state: ended, history } = runForward(opened, { ...options(opened), keeper: keeperOf(setup, opened), config });
+  return { opened, ended, history: joinHistory(historyOf(opened, config), history), refusals: [...refusals, ...history.refusals] };
+}
 
-const headsOf = ({ fish, plants, colonies }: SimulationState): { species: string; count: number }[] => [
-  ...[...fish, ...plants].map(({ species }) => ({ species, count: 1 })),
-  ...colonies.map((colony) => ({ species: colony.species, count: Math.round(headCount(colony)) })),
-];
-
-export function runScenario(setup: Setup, { days, config, traceDay }: RunOptions): ScenarioResult {
-  const { state: opened, refusals: unmade } = openTank(setup, config);
-  const tickOf = (day: number, hour: number): number => opened.tick + (day - 1) * 24 + hour;
-  const marks = sampleDays(days, setup.keeper.schedule.filter(isWatched).map(({ on }) => on));
-  const traceHours = traceDay === undefined ? [] : Array.from({ length: 24 }, (_, hour) => tickOf(traceDay, hour));
-
-  const start = Object.fromEntries(READINGS.map((r) => [r.id, r.read(opened, config)])) as Record<ReadingId, number | null>;
-  const { history, refusals } = runForward(opened, {
-    keeper: keeperOf(setup, opened),
-    config,
-    untilTick: Math.max(tickOf(marks[marks.length - 1]!, SAMPLE_HOUR), ...traceHours),
-    sampleAt: traceHours,
+/** A line a chore the tank refused, by the first day it did, on the run's days or the life's where it was still being grown. */
+export function refusalsOf(label: string, { opened, refusals }: Pick<Kept, 'opened' | 'refusals'>): string[] {
+  const first = refusals.filter(({ type }, i) => refusals.findIndex((other) => other.type === type) === i);
+  return first.map(({ tick, type, message }) => {
+    const when = tick < opened.tick ? `day ${dayOf(tick)} of its life` : `day ${dayOf(tick - opened.tick)}`;
+    return `${label}, ${when}: ${type} refused: ${message}`;
   });
+}
 
-  const cells = Object.fromEntries(READINGS.map((r) => [r.id, [] as Cell[]])) as Record<ReadingId, Cell[]>;
-  const alive = new Map<string, number[]>();
-  const byTick = new Map(history.map((state) => [state.tick, state]));
-  marks.forEach((day, column) => {
-    const state = byTick.get(tickOf(day, SAMPLE_HOUR))!;
-    for (const { species, count } of headsOf(state)) {
-      if (!alive.has(species)) alive.set(species, marks.map(() => 0));
-      alive.get(species)![column]! += count;
-    }
-    const lines = alertLines(state);
-    for (const reading of READINGS) {
-      const raw = reading.read(state, config) ?? (reading.extinct && start[reading.id] !== null ? 0 : null);
-      const value = raw === null ? null : round(raw, reading.digits);
+/** The tick a run's day is read at, or any other hour of it. */
+export const tickOf = ({ tick }: Pick<SimulationState, 'tick'>, day: number, hour = SAMPLE_HOUR): number => tick + (day - 1) * HOURS + hour;
+
+export function runScenario(setup: Setup, options: ScenarioOptions): ScenarioResult {
+  const { config, traceDay } = options;
+  const marks = options.days === undefined ? [...options.checkIns] : sampleDays(options.days, setup.keeper.schedule.filter(isWatched).map(({ on }) => on));
+  const traceTicksOf = (opened: SimulationState): number[] =>
+    traceDay === undefined ? [] : Array.from({ length: HOURS }, (_, hour) => tickOf(opened, traceDay, hour));
+
+  const lines = new Map<number, ToxinVector>();
+  const { opened, ended, history, refusals } = keepTank(setup, config, (tank) => {
+    const readTicks = marks.map((day) => tickOf(tank, day));
+    const traceTicks = traceTicksOf(tank);
+    return {
+      untilTick: Math.max(...readTicks, ...traceTicks),
+      sampleAt: traceTicks,
+      observe: (state): void => {
+        if (readTicks.includes(state.tick)) lines.set(state.tick, alertLines(state));
+      },
+    };
+  });
+  const { ticks, readings } = history;
+  const readTicks = marks.map((day) => tickOf(opened, day));
+  const columns = readTicks.map((tick) => ticks.indexOf(tick));
+
+  const cellsOf = (reading: TableReading<TableId>): Cell[] => {
+    const { id, digits } = reading;
+    const shown = (value: number): number => reading.shown?.(value, opened.tank.capacity) ?? value;
+    const start = readings[id][0]!;
+    return marks.map((day, i) => {
+      const recorded = readings[id][columns[i]!] ?? (reading.extinct && start !== null ? 0 : null);
+      const value = recorded === null ? null : round(shown(recorded), digits);
       const grade = gradeReading(reading, value, {
         day,
         cycled: !setup.uncycled,
-        start: start[reading.id],
-        lines,
+        start: start === null ? null : shown(start),
+        lines: lines.get(readTicks[i]!)!,
         overrides: setup.bands,
       });
-      cells[reading.id].push({ value, grade });
-    }
-  });
+      return { value, grade };
+    });
+  };
 
-  const trace = [opened, ...history].filter(({ tick }) => traceHours.includes(tick)).map(traceRow);
-  return { setup, opened, days: marks, cells, alive, trace, refusals: [...unmade, ...refusals] };
+  const alive = Object.entries(history.alive)
+    .map(([species, counts]) => [species, columns.map((column) => counts[column]!)] as const)
+    .filter(([, counts]) => counts.some((count) => count > 0));
+
+  return {
+    setup,
+    opened,
+    ended,
+    days: marks,
+    cells: Object.fromEntries(TABLE.map((reading) => [reading.id, cellsOf(reading)])) as Record<TableId, Cell[]>,
+    alive: new Map(alive),
+    trace: traceTicksOf(opened).map((tick) => {
+      const at = ticks.indexOf(tick);
+      return {
+        hour: tick % HOURS,
+        par: readings.light[at]!,
+        tempF: toFahrenheit(readings.temp[at]!),
+        o2: readings.o2[at]!,
+        co2: readings.co2[at]!,
+        ph: readings.ph[at]!,
+      };
+    }),
+    refusals,
+  };
 }

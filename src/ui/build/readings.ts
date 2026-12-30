@@ -32,7 +32,8 @@ import {
 import { WATER_LEVEL_THRESHOLD } from '../../simulation/equipment/ato.js';
 import { formatCo2Rate } from '../../simulation/equipment/co2-generator.js';
 import { sum } from '../../simulation/core/sum.js';
-import { Co2Resource, GUILDS, guildPopulation, SurfaceResource } from '../../simulation/resources/index.js';
+import { Co2Resource, SurfaceResource } from '../../simulation/resources/index.js';
+import { READINGS } from '../../readings/index.js';
 import type { TunableConfig } from '../../simulation/config/index.js';
 import {
   bacteriaReadout,
@@ -42,6 +43,7 @@ import {
   dailyLightReading,
   doseDeltas,
   formatDose,
+  figure,
   DAILY_LIGHT_UNIT,
   printsAsZero,
   type BacteriaReadout,
@@ -145,7 +147,7 @@ function heaterReadings({ state, units }: DeviceReadingInput): DeviceReading[] {
   ];
 }
 
-const mediaColony = ({ resources }: SimulationState): number => resources.mediaAob + resources.mediaNob;
+const mediaColony = (state: SimulationState): number => READINGS.media_aob.read(state) + READINGS.media_nob.read(state);
 
 function mediaNote(state: SimulationState): string {
   const onMedia = mediaColony(state);
@@ -153,7 +155,7 @@ function mediaNote(state: SimulationState): string {
     return onMedia > 0 ? 'no water reaches it, and its bacteria are suffocating' : 'no water reaches it';
   }
   if (onMedia === 0) return 'no bacteria on it yet';
-  const everywhere = sum(GUILDS.map((guild) => guildPopulation(state.resources, guild)));
+  const everywhere = READINGS.aob.read(state) + READINGS.nob.read(state);
   return `${Math.round((onMedia / everywhere) * 100)} % of the tank’s bacteria live on it`;
 }
 
@@ -207,7 +209,7 @@ function lightReadings({ state, config, ahead }: DeviceReadingInput): DeviceRead
     },
     {
       label: 'At substrate',
-      value: `${Math.round(state.resources.light)} PAR`,
+      value: `${Math.round(READINGS.light.read(state))} PAR`,
       note: lit ? `through ${column}` : `would land ${wouldLand} PAR through ${column}`,
     },
     {
@@ -265,7 +267,7 @@ function co2Readings({ state }: DeviceReadingInput): DeviceReading[] {
   const injecting = co2Generator.enabled && isScheduleActive(hour, co2Generator.schedule);
 
   return [
-    { label: 'CO₂ now', value: Co2Resource.format(state.resources.co2) },
+    { label: 'CO₂ now', value: `${figure(READINGS.co2.read(state), Co2Resource.precision)} ${Co2Resource.unit}` },
     {
       label: 'Injecting',
       value: !co2Generator.enabled ? 'off' : injecting ? 'yes' : 'no',
@@ -369,7 +371,7 @@ function biofilterReadings({ state, config, ahead }: DeviceReadingInput): Device
   ];
 }
 
-const READINGS: Record<EquipmentId, (input: DeviceReadingInput) => DeviceReading[]> = {
+const DEVICE_READINGS: Record<EquipmentId, (input: DeviceReadingInput) => DeviceReading[]> = {
   filter: filterReadings,
   heater: heaterReadings,
   light: lightReadings,
@@ -383,7 +385,7 @@ const READINGS: Record<EquipmentId, (input: DeviceReadingInput) => DeviceReading
 };
 
 export function deviceReadings(id: EquipmentId, input: DeviceReadingInput): DeviceReading[] {
-  return READINGS[id](input);
+  return DEVICE_READINGS[id](input);
 }
 
 /** Share of their pace under which the feeder's card speaks of the fish's oxygen before their ration. */

@@ -45,6 +45,9 @@ function conditionReading(condition: number): Reading {
   return { status: conditionStatus(condition), word: conditionWord(condition) };
 }
 
+/** A figure at its fixed precision, or a dash where there is nothing to read. */
+export const figure = (value: number | null, decimals: number): string => value?.toFixed(decimals) ?? '—';
+
 /** Whether a figure prints as nothing at this many decimals — the one test every surface rounds by. */
 export function printsAsZero(value: number, decimals: number): boolean {
   return Math.abs(value) < 0.5 / 10 ** decimals;

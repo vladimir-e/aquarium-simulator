@@ -19,7 +19,7 @@ export type VitalKey =
   | 'oxygen'
   | 'co2'
   | 'temperature'
-  | 'water';
+  | 'level';
 
 /**
  * Total ammonia against the line its free NH₃ alerts at — a line that moves
@@ -40,7 +40,7 @@ export function classifyLevel(percent: number, line: number): Status {
  * reading's to say; the physical readouts (pH, KH, GH, temp) stay quiet, and
  * oxygen and CO₂ colour only at their extremes.
  */
-export function classifyVital(key: Exclude<VitalKey, 'ammonia' | 'water'>, value: number, lines: Readonly<ToxinVector>): Status {
+export function classifyVital(key: Exclude<VitalKey, 'ammonia' | 'level'>, value: number, lines: Readonly<ToxinVector>): Status {
   switch (key) {
     case 'nitrite':
       return value > lines.nitrite ? 'alert' : 'ok';

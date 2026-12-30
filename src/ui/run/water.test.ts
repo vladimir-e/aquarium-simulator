@@ -5,7 +5,6 @@ import {
   ammoniaScale,
   readingAt,
   trackAt,
-  waterValues,
   waterReadings,
   type GasReading,
   type WaterReading,
@@ -47,7 +46,7 @@ function byKey(state: SimulationState, key: string): WaterReading {
 describe('readingAt', () => {
   it('places a value along its own scale', () => {
     expect(readingAt('temperature', 25)).toBeCloseTo(0.5, 5);
-    expect(readingAt('water', 100)).toBe(1);
+    expect(readingAt('level', 100)).toBe(1);
     expect(readingAt('nitrate', 50)).toBeCloseTo(0.5, 5);
   });
 
@@ -83,30 +82,32 @@ describe('display scales', () => {
   });
 });
 
-describe('waterValues', () => {
+describe('waterReadings', () => {
   it('reads level as a percentage of capacity and the toxins as ppm', () => {
     const state = tank();
     state.resources.water = 150;
     state.resources.ammonia = 150 * 0.4;
-    expect(waterValues(state).water).toBeCloseTo(75, 5);
-    expect(waterValues(state).ammonia).toBeCloseTo(0.4, 5);
+    expect(byKey(state, 'level').value).toBeCloseTo(75, 5);
+    expect(byKey(state, 'ammonia').value).toBeCloseTo(0.4, 5);
   });
 
-  it('reads zero level rather than dividing by a capacity of nothing', () => {
-    const state = tank();
-    state.tank.capacity = 0;
-    expect(waterValues(state).water).toBe(0);
+  it('prints a dash, unplaced and quiet, for what a dry tank has no water to hold', () => {
+    const dry = tank();
+    dry.resources.water = 0;
+    for (const { key, text, fill, status } of readings(dry)) {
+      if (key === 'temperature' || key === 'level') continue;
+      expect([key, text, fill, status]).toEqual([key, '—', null, 'neutral']);
+    }
+    expect(gasReadings(dry, DEFAULT_CONFIG).map(({ text, status }) => [text, status])).toEqual([['—', 'neutral'], ['—', 'neutral']]);
   });
-});
 
-describe('waterReadings', () => {
   it('returns the eight readings in reading order', () => {
     expect(readings(tank()).map((r) => r.key)).toEqual([
       'temperature',
       'ph',
       'kh',
       'gh',
-      'water',
+      'level',
       'ammonia',
       'nitrite',
       'nitrate',
@@ -159,7 +160,7 @@ describe('waterReadings', () => {
       for (const percent of [line - 1, line, line + 1]) {
         const state = tank();
         state.resources.water = (percent / 100) * state.tank.capacity;
-        const level = readings(state, config).find((r) => r.key === 'water')!;
+        const level = readings(state, config).find((r) => r.key === 'level')!;
 
         expect(level.status === 'alert').toBe(checkAlerts(state, config).alertState.waterLevelCritical);
       }
@@ -173,13 +174,13 @@ describe('waterReadings', () => {
     const imperial = waterReadings(state, DEFAULT_CONFIG, 'imperial', nitrateOf(state))[0];
     expect(metric.text).toBe('25.0');
     expect(imperial.text).toBe('77.0');
-    expect(imperial.fill).toBeCloseTo(metric.fill, 10);
+    expect(imperial.fill).toBeCloseTo(metric.fill!, 10);
   });
 });
 
 describe('gasReadings', () => {
   const gases = (oxygen: number, co2: number): GasReading[] =>
-    gasReadings({ ...tank(), resources: { ...tank().resources, oxygen, co2 } });
+    gasReadings({ ...tank(), resources: { ...tank().resources, oxygen, co2 } }, DEFAULT_CONFIG);
 
   const gas = (oxygen: number, co2: number, key: 'oxygen' | 'co2'): GasReading => {
     const found = gases(oxygen, co2).find((g) => g.key === key);

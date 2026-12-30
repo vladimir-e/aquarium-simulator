@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { logText, type LogEntry, type QuantityFormat } from '../../../simulation/index.js';
+import { isAlert } from '../../../keeper/index.js';
 import {
   categorizeLog,
   filterLogs,
-  isAlertLog,
   nearestLogIndexAtOrBefore,
   formatLogExport,
   LOG_EXPORT_FILENAME,
@@ -89,7 +89,7 @@ export function LogLane({
             .reverse()
             .map(({ log, index }) => {
               const active = index === activeIndex;
-              const tone = isAlertLog(log)
+              const tone = isAlert(log)
                 ? 'text-alert'
                 : categorizeLog(log) === 'user'
                   ? 'text-accent'

@@ -9,16 +9,15 @@ import type { SimulationState } from '../../simulation/index.js';
 import { ammoniaAlertLine, waterLevelAlertLine } from '../../simulation/alerts/index.js';
 import type { TunableConfig } from '../../simulation/config/index.js';
 import { alertLines } from '../../simulation/livestock/tolerance.js';
-import { getDgh, getPpm, kitDkh } from '../../simulation/resources/index.js';
-import { getPh } from '../../simulation/core/carbonate.js';
 import { getTemperatureUnit, toDisplayTemperature, type UnitSystem } from '../utils/units.js';
 import type { NutrientReading } from './flora.js';
-import type { Status } from './status.js';
+import { RECORDED, readNow } from './history.js';
+import { figure, type Status } from './status.js';
 import { classifyAmmonia, classifyLevel, classifyVital, type VitalKey } from './vitals.js';
 
 export type WaterKey = Extract<
   VitalKey,
-  'temperature' | 'ph' | 'kh' | 'gh' | 'water' | 'ammonia' | 'nitrite' | 'nitrate'
+  'temperature' | 'ph' | 'kh' | 'gh' | 'level' | 'ammonia' | 'nitrite' | 'nitrate'
 >;
 
 export const WATER_KEYS: WaterKey[] = [
@@ -26,7 +25,7 @@ export const WATER_KEYS: WaterKey[] = [
   'ph',
   'kh',
   'gh',
-  'water',
+  'level',
   'ammonia',
   'nitrite',
   'nitrate',
@@ -53,7 +52,7 @@ export const WATER_SCALE: Record<FixedWaterKey, Scale> = {
   ph: [5.5, 8.5],
   kh: [0, 15],
   gh: [0, 25],
-  water: [0, 100],
+  level: [0, 100],
   nitrite: [0, 5],
   nitrate: [0, 100],
 };
@@ -78,22 +77,6 @@ export function readingAt(key: FixedWaterKey, value: number): number {
   return trackAt(WATER_SCALE[key], value);
 }
 
-/** The canonical readings, in reading order: °C, pH, dKH, dGH, % of capacity, ppm. */
-export function waterValues(state: SimulationState): Record<WaterKey, number> {
-  const r = state.resources;
-  const capacity = state.tank.capacity;
-  return {
-    temperature: r.temperature,
-    ph: getPh(r),
-    kh: kitDkh(r.kh, r.water),
-    gh: getDgh(r.gh, r.water),
-    water: capacity > 0 ? (r.water / capacity) * 100 : 0,
-    ammonia: getPpm(r.ammonia, r.water),
-    nitrite: getPpm(r.nitrite, r.water),
-    nitrate: getPpm(r.nitrate, r.water),
-  };
-}
-
 /** A shaded region, in track fractions. */
 export interface ReadingBand {
   from: number;
@@ -104,14 +87,14 @@ export interface WaterReading {
   key: WaterKey;
   name: string;
   unit: string;
-  /** Canonical value — °C even when the reader is on Fahrenheit. */
-  value: number;
+  /** Canonical value — °C even when the reader is on Fahrenheit; null in a dry tank. */
+  value: number | null;
   /** Value in the reader's units, formatted to the reading's precision. */
   text: string;
   status: Status;
   scale: Scale;
-  /** Position on the display scale, 0–1. */
-  fill: number;
+  /** Position on the display scale, 0–1; null where there is no value to place. */
+  fill: number | null;
   /** The span the engine does not alert on; null where it has no thresholds. */
   band: ReadingBand | null;
 }
@@ -121,7 +104,7 @@ const NAME: Record<VitalKey, string> = {
   ph: 'pH',
   kh: 'KH',
   gh: 'GH',
-  water: 'Level',
+  level: 'Level',
   ammonia: 'NH₃',
   nitrite: 'NO₂',
   nitrate: 'NO₃',
@@ -135,7 +118,7 @@ export const WATER_DECIMALS: Record<WaterKey | GasKey, number> = {
   ph: 2,
   kh: 1,
   gh: 1,
-  water: 0,
+  level: 0,
   ammonia: 3,
   nitrite: 3,
   nitrate: 1,
@@ -144,8 +127,8 @@ export const WATER_DECIMALS: Record<WaterKey | GasKey, number> = {
 };
 
 /** Temperature is the one reading whose value changes with the reader's units. */
-function display(key: WaterKey, value: number, units: UnitSystem): number {
-  return key === 'temperature' ? toDisplayTemperature(value, units) : value;
+function display(key: WaterKey, value: number | null, units: UnitSystem): number | null {
+  return key === 'temperature' && value !== null ? toDisplayTemperature(value, units) : value;
 }
 
 function band(scale: Scale, from: number, to: number): ReadingBand {
@@ -163,7 +146,6 @@ export function waterReadings(
   units: UnitSystem,
   nitrate: NutrientReading
 ): WaterReading[] {
-  const values = waterValues(state);
   const lines = alertLines(state);
   const levelLimit = waterLevelAlertLine(config);
   const ammoniaLine = ammoniaAlertLine(state);
@@ -174,29 +156,35 @@ export function waterReadings(
     ph: { unit: '', band: null },
     kh: { unit: 'dKH', band: null },
     gh: { unit: 'dGH', band: null },
-    water: { unit: '%', band: band(scales.water, levelLimit, 100) },
+    level: { unit: '%', band: band(scales.level, levelLimit, 100) },
     ammonia: { unit: 'ppm', band: band(scales.ammonia, 0, ammoniaLine) },
     nitrite: { unit: 'ppm', band: band(scales.nitrite, 0, lines.nitrite) },
     nitrate: { unit: 'ppm', band: band(scales.nitrate, 0, nitrate.ceiling!) },
   };
 
+  const statusOf = (key: WaterKey, value: number): Status => {
+    switch (key) {
+      case 'ammonia':
+        return classifyAmmonia(value, ammoniaLine);
+      case 'level':
+        return classifyLevel(value, levelLimit);
+      case 'nitrate':
+        return nitrate.status;
+      default:
+        return classifyVital(key, value, lines);
+    }
+  };
+
   return WATER_KEYS.map((key): WaterReading => {
-    const value = values[key];
+    const value = readNow(RECORDED[key], state, config);
     return {
       key,
       name: NAME[key],
       value,
-      text: display(key, value, units).toFixed(WATER_DECIMALS[key]),
-      status:
-        key === 'ammonia'
-          ? classifyAmmonia(value, ammoniaLine)
-          : key === 'water'
-            ? classifyLevel(value, levelLimit)
-            : key === 'nitrate'
-              ? nitrate.status
-              : classifyVital(key, value, lines),
+      text: figure(display(key, value, units), WATER_DECIMALS[key]),
+      status: value === null ? 'neutral' : statusOf(key, value),
       scale: scales[key],
-      fill: trackAt(scales[key], value),
+      fill: value === null ? null : trackAt(scales[key], value),
       ...spec[key],
     };
   });
@@ -205,8 +193,8 @@ export function waterReadings(
 export interface GasReading {
   key: GasKey;
   name: string;
-  /** Concentration in mg/L, which is the engine's own unit for both gases. */
-  value: number;
+  /** Concentration in mg/L, which is the engine's own unit for both gases; null in a dry tank. */
+  value: number | null;
   text: string;
   unit: string;
   status: Status;
@@ -216,22 +204,18 @@ export interface GasReading {
  * The dissolved gases, classified against the same engine thresholds the alerts
  * fire on.
  */
-export function gasReadings(state: SimulationState): GasReading[] {
+export function gasReadings(state: SimulationState, config: TunableConfig): GasReading[] {
   const lines = alertLines(state);
-  const values: Record<GasKey, number> = {
-    oxygen: state.resources.oxygen,
-    co2: state.resources.co2,
-  };
 
   return GAS_KEYS.map((key) => {
-    const value = values[key];
+    const value = readNow(RECORDED[key], state, config);
     return {
       key,
       name: NAME[key],
       value,
-      text: value.toFixed(WATER_DECIMALS[key]),
+      text: figure(value, WATER_DECIMALS[key]),
       unit: 'mg/L',
-      status: classifyVital(key, value, lines),
+      status: value === null ? 'neutral' : classifyVital(key, value, lines),
     };
   });
 }

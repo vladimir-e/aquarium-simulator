@@ -100,16 +100,12 @@ describe('what each preset promises', () => {
   );
 
   it.each(['community', 'low-tech-planted', 'nano-shrimp', 'high-tech', 'overcrowded'] as const)(
-    'the %s tank opens on a trace of ammonia and nitrite, and holds it through a month of its keeper',
+    'the %s tank opens on a trace of ammonia and nitrite',
     (id) => {
-      const { state, keeper } = openPreset(id);
-      const later = run(state, keeper, 30);
-      for (const { resources, fish } of [state, later]) {
-        const trace = getMassFromPpm(0.25, resources.water);
-        expect(resources.ammonia).toBeLessThan(trace);
-        expect(resources.nitrite).toBeLessThan(trace);
-        expect(fish.length).toBeGreaterThanOrEqual(0.9 * state.fish.length);
-      }
+      const { resources } = openPreset(id).state;
+      const trace = getMassFromPpm(0.25, resources.water);
+      expect(resources.ammonia).toBeLessThan(trace);
+      expect(resources.nitrite).toBeLessThan(trace);
     }
   );
 

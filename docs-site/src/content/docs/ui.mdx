@@ -15,7 +15,7 @@ month-long run becomes something you can watch, scrub back through, and explain.
 | Source | `src/ui/` |
 | Stack | React, Vite, Tailwind, client-side routing |
 | Relationship to the engine | A host with reach past the barrel. It calls `tick`, dispatches actions and reads state, and imports internals besides |
-| Shipped in the package | No. The npm package is the engine, the keeper and the presets; the dashboard deploys as a static site |
+| Shipped in the package | No. The npm package is the engine, the readings, the keeper and the presets; the dashboard deploys as a static site |
 | Session state | The browser's local storage. There is no server and no account |
 | Scope | One tank at a time |
 
@@ -27,7 +27,7 @@ month-long run becomes something you can watch, scrub back through, and explain.
 | Water | `/water` | The tank as a lab sheet, two columns of headed reading rows. Left: water (temperature, pH, KH, GH, level), the dissolved gases, and the four nutrients and the bed beside the plants' stores of them. Right: the nitrogen compounds on their alert lines, then the biofilter — each guild against its ceiling, what it converts an hour, whether the tank reads as cycled and where the nitrite peak falls — and the waste pool feeding it, over what rots: food and waste in the water and mulm in the bed, each at its hour's pace, the share that settles and the oxygen it takes. Any row opens its reading in the drawer |
 | Life | `/life` | Two tables on one row shape: the fish, and the plants with the two blooms — green water and film — riding along at their top as population rows — the roster, below. Bioload sits under the fish against the stocking guideline, and the plants' header reads how much of the floor the planting claims, saying so once it has outgrown it. Under the fish rows sit the clutches, each with its eggs and how far it has developed, one row for every fry in the tank, which is the unit the sell-all-fry verb takes, and one a colony of snails or shrimp, its head count and grams for figures. Any row opens the vitality ledger in the drawer, addressed by the URL (`/life?inspect=…`) so the Overview opens one too — helping against hurting, each factor at its rate per day, and the budget between them — a fish's reserve read as filling, drawing down, healing, spawning or short of upkeep, the share of intake a fish, a plant or a bloom outside its band has "Held back by the temperature", the share of appetite its load holds back, how much of what a meal can build the food builds — and the element a lean food runs short of — and under them its load, each toxin it carries beside the water's level, coral past its own edge — and the module's "+" stocks a species through the same drawer, a fish at the size the keeper names, from its hatchling's rounded up to a whole percent to the 90 % a shop sells |
 | Gear | `/gear` | A rack of nine device rows: a power switch, a silhouette, the name, and what it is set to — or, for the four that keep a clock, that day as a 24 h ribbon against the hour the tank is on. A row opens the device's inspector in the drawer, addressed by the URL, so each inspector is a link and back walks between devices; closing one lands on the rack. Under the rack the scape — the substrate, and each piece of hardscape with the surface it adds — and under that what the fittings add up to, which is what the tick reads. The day's light sits among them against the worst-lit plant's rated day at its own height, and opens its reading |
-| History | `/history` | The spine at full height: the four tracks stacked over one axis on the left, and on the right what the run cost — deaths, births, alerts, water changed — over the event log. A window switch scopes both. Dragging a track or the axis, or tapping a log line, parks the same playhead the spine writes |
+| History | `/history` | The spine at full height: the four tracks stacked over one axis on the left, and on the right what the run cost — deaths, births, alerts, water changed, food fed by hand — over the event log. A window switch scopes both. Dragging a track or the axis, or tapping a log line, parks the same playhead the spine writes |
 | Setup | `/setup` | What the tank *is*, rather than how it is doing: the [presets](/reference/presets/), each with its line and the way to open it, the one the tank came from and whether its kit still matches; the capacity, the lid, the room and the tap water, each row carrying what it does to the tank. Beside them the display choices — units and theme — the run so far and the way to carry it forward, and what this simulation claims to be. Capacity is read-only — resizing is a separate row, because a new size builds a new, empty tank with the same fittings; it confirms first where there is a tank to lose |
 
 ### The Life roster
@@ -169,16 +169,16 @@ one band and one tone wherever it shows — in the cycle and among the plant
 foods. The band closes at the engine's alert line, or where the least hardy
 plant starts to take harm if that comes first, and past it the reading is red.
 
-A trend is what the reading did over the last whole day of the snapshot buffer
+A trend is what the reading did over the last whole day of the history
 the keeper left alone — a part-day is a slice of the tank's daily swing, and an
 action is a step the tank did not take — so a reading shows none until the
-buffer holds such a day. A bloom's trend, and a vitality trend, is what the
+history holds such a day. A bloom's trend, and a vitality trend, is what the
 next tick does instead, per day.
 
 Tapping a reading anywhere — the Overview, the Water module, the day's light on
 Gear — opens the same inspector in the drawer: the number at hero size, the band
-stated in the engine's words, the last seven days for a reading the snapshot
-buffer records, and — for the stocks of the nitrogen cycle — what fills them and
+stated in the engine's words, the last seven days for a reading the history
+records, and — for the stocks of the nitrogen cycle — what fills them and
 what drains them, at the rate the next tick will use. A flow arm moving less
 than the precision its unit is read to prints as `none`, and only a stock's net
 — its fills against its drains — ever prints as `steady`; neither prints a
@@ -205,18 +205,20 @@ The dashboard owns the clock; the engine only knows how to advance an hour.
 | ⌘, | Opens the tunables drawer |
 | Ctrl | Stands in for ⌘ on a keyboard without one; on a Mac it is left to the system and the text fields |
 
-Every tick is recorded as a compact vitals snapshot in a rolling buffer of the
-last thirty days. That buffer is what the tracks read, so scrubbing never
-touches the simulation — the tank can keep running while you look at last
-Tuesday. The buffer belongs to the session: a reloaded tank opens with nothing
-to draw, however old it is.
+Play, step and a run forward all carry the tank through
+[the keeper's runner](/concepts/the-keeper/), and its
+[history](/concepts/the-keeper/#history), a sample an hour, is what the tracks
+draw — the series the scenario runner's table prints. The last thirty days are
+kept, 720 samples, so scrubbing never touches the simulation: the tank can keep
+running while you look at last Tuesday. A change made by hand between ticks reads
+the hour again. The history belongs to the session: a reloaded tank opens with
+nothing behind it, however old it is.
 
-Nothing but the timeline honours the tick cursor: a snapshot carries the vitals
-the tracks draw, and none of the bacteria, waste, nutrients or roster a module
-would need to redraw itself at a historical cursor — the reading rows go on
-showing the tank as it is now.
+Nothing but the timeline honours the tick cursor: the history carries no roster,
+balance or rate a module would need to redraw itself at a historical cursor —
+the reading rows go on showing the tank as it is now.
 
-The spine is that buffer along the bottom of every screen. Collapsed it is the
+The spine is that history along the bottom of every screen. Collapsed it is the
 axis alone; the handle expands it onto four tracks sharing that axis.
 
 | Track | Lines |
@@ -224,7 +226,7 @@ axis alone; the handle expands it onto four tracks sharing that axis.
 | Nitrogen | NH₃, NO₂, NO₃ |
 | pH, KH, GH & CO₂ | pH, KH, GH, CO₂ |
 | O₂, temp & level | oxygen, temperature, water level |
-| Populations | fish, fry, plants, green water, film |
+| Populations | every fish, the fry among them, plants, green water, film |
 
 Each line is normalised to its own extent, so a compound at 0.1 ppm and one at
 40 ppm share a band without sharing a scale. That extent is never narrower than
@@ -286,7 +288,8 @@ anywhere and the rest of the query stays where it is.
 
 Nothing the dashboard displays is stored twice. Every reading, breakdown and
 projection is derived from the state the last tick returned, so a reading
-and the tank can never disagree. The Overview widgets and the Water module draw
+and the tank can never disagree. One is held longer: the nitrite peak is projected
+where it is shown, once a day or when the tank is changed. The Overview widgets and the Water module draw
 their rows from one reading set, so the same reading cannot carry a different
 band or a different word depending on which surface is showing it.
 
@@ -298,11 +301,12 @@ band or a different word depending on which surface is showing it.
 | The waste pool | The engine's own decomposition of the hour ahead: what the fish, plants and blooms put in, what rots and settles out, each pool's pace and the oxygen its rot takes, and the level the pool holds at |
 | The nitrite peak | The engine's own chain run forward from the hour ahead, without the flora, so it reads as the cycle's alone. Where plants stand, the lamp lights a bloom or a bloom's reserve can grow it in the dark, it names them as what will shift it — either way, since they draw ammonia and shed tissue that rots back into it |
 | Vitality breakdowns | The engine's own per-factor stressor and benefit lists, per organism, read on the hour the next tick settles — plants and the blooms in their one pass, then fish — so a trend is the change that tick makes, a bloom's coverage alike on its row, its reading and its ledger. An organism reads sick while that change shows as a fall at the trend's precision |
-| Tracks | The snapshot buffer, each series normalised to its own extent |
-| Trends | The snapshot buffer's last whole day since the keeper last acted; a bloom's and a vitality trend off the hour ahead |
+| Tracks | The run's history, each series normalised to its own extent |
+| Trends | The history's last whole day since the keeper last acted; a bloom's and a vitality trend off the hour ahead |
 | Event log | The log entries the tick appends, filtered by category, exportable as text |
 | Alert markers | Log entries of alert severity, placed on the timeline axis at the tick they fired |
-| Run tallies | Folded from the event log's lines — deaths and births, fish and plant units and blooms alike, alerts, water changed, whoever changed it |
+| Action marks | Log entries of the reader's own doing and the history's chores, at their ticks |
+| Run tallies | The history's own, off the log's lines — deaths and births, fish and plant units and blooms alike, alerts, water changed, whoever changed it |
 
 ## The tunables
 

@@ -56,6 +56,8 @@ export function logQuantityIn(system: UnitSystem): QuantityFormat {
         return formatVolume(quantity.liters, system);
       case 'temperature':
         return formatTemperature(quantity.celsius, system);
+      case 'mass':
+        return `${quantity.grams.toFixed(2)} g`;
       case 'coverage':
         return `${quantity.percent.toFixed(COVERAGE_DECIMALS)} %`;
     }

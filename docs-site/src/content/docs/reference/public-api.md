@@ -3,16 +3,17 @@ title: "Public API"
 description: "What the npm package exposes: creating a tank, advancing it, acting on it, reading it, and the types that come with all of it."
 ---
 
-`aquarium-simulator` publishes three modules. The package root is the engine,
-`aquarium-simulator/keeper` is [the keeper](/concepts/the-keeper/), which carries
-a tank forward on the root's own exports, and `aquarium-simulator/presets` is
-[the presets](/reference/presets/), built on both. Nothing reaches past a barrel.
+`aquarium-simulator` publishes four modules. The package root is the engine, and
+`aquarium-simulator/readings` is every figure read off a tank, on the root's own
+exports. `aquarium-simulator/keeper` is [the keeper](/concepts/the-keeper/), which
+carries a tank forward and records those readings, and `aquarium-simulator/presets`
+is [the presets](/reference/presets/), grown by it. Nothing reaches past a barrel.
 
 | Property | Value |
 |---|---|
 | Package | `aquarium-simulator`, MIT |
 | Format | ESM only, types included |
-| Published | `dist/` — the engine, the keeper and the presets. The web UI is not part of the package |
+| Published | `dist/` — the engine, the readings, the keeper and the presets. The web UI is not part of the package |
 | Runtime dependency | `immer`, and nothing else |
 | Node | `^18.20` or `≥ 20.10`, for the JSON the presets import |
 | Mutation | None. Every entry point returns a new state |
@@ -35,12 +36,20 @@ for (let hour = 0; hour < 24; hour++) {
 }
 ```
 
+## Reading a tank
+
+| Capability | Exports of `aquarium-simulator/readings` | What it gives you |
+|---|---|---|
+| Read any figure | `READINGS`, `READING_IDS`, `Reading`, `ReadingId` | Each reading's name, unit and how it is read off a state and its config: in the engine's units, unrounded, null where the tank has nothing to read it off — no fish, no plants, no water |
+| Find a bloom's | `BLOOM_READING` | The reading each kind of bloom goes by |
+
 ## Carrying a tank forward
 
 | Capability | Exports of `aquarium-simulator/keeper` | What it gives you |
 |---|---|---|
 | Describe a keeper | `Keeper`, `Schedule`, `ScheduleEntry`, `Chore`, `Device`, `SwitchOff` | A schedule of recurring and one-off chores as plain data, and the hour they are done at |
-| Run it | `runForward`, `RunOptions`, `RunLength`, `Run`, `Refusal`, `History` | The tank some days on, a history of the way there, and every chore refused |
+| Run it | `runForward`, `RunOptions`, `RunLength`, `Run` | The tank some days on and the history of the way there |
+| Read a run back | `History`, `Mark`, `Tallies`, `historyOf`, `joinHistory`, `lastSamples`, `isAlert` | Every reading over time as columns of plain numbers, the chores done and refused on the timeline, and what the run added up to; histories opened, joined and cut |
 | Do one chore | `doChore`, `ChoreResult` | A chore done now, answered as `applyAction` answers, with whether the tank refused it |
 | Read its clock | `KEEPER_HOUR`, `SAMPLE_HOUR`, `dayOf` | The hours chores fall at for a keeper who names none and samples always do, and the day a tick falls on, from 1 |
 
@@ -63,13 +72,13 @@ Everything from here on is on the package root.
 | Ask before acting | `canDose`, `canRootTab`, `canAddPlant`, `canAddFish`, `canTrimPlants`, `onTheGlass`, `checkPlantFootprint`, `checkFishCapacity`, `livestockMass`, `stockedMass`, `getDosePreview`, `getPlantsToTrimCount`, `getMaxFishMass` | Whether the tank can be dosed, tabbed, stocked or trimmed — and what a scrub would take off the glass — asked before the verb runs, so a control greys rather than fails. `canAddPlant(state, species)` asks whether its footprint fits the floor left, `canTrimPlants(state, { targetSize, plantId?, familyId? })` whether the trim names a plantable target and a plant over it; `checkPlantFootprint` answers with the floor free, the floor needed and `addPlant`'s refusal. `getDosePreview` meters by the `FertilizerFormula` handed it — pass the config's, the one `dose` mixes to. The other refusals — a water change out of range, a top-off on a full tank, a non-positive feed, an id that names nothing, selling with no fry — carry no preflight; the action's message reports them |
 | Use the engine's own option sets | `WATER_CHANGE_AMOUNTS`, `RINSE_KEEPS`, `isRinseWater`, `MAX_DOSE_ML`, `MAX_ROOT_TABS`, `MIN_PLANTABLE_SIZE`, `isPlantableSize`, `STOCKED_FISH_SIZE`, `MAX_STOCKED_SIZE`, `isStockableSize` | The values an action legitimately takes, so a caller offers choices the engine will accept |
 | Read the state | `SimulationState`, `Tank`, `Resources`, `Environment`, `Equipment`, `Plant`, `Fish`, `Colony`, `Clutch`, `AlgaeState`, `Blooms`, `AlertState`, `quietAlerts` | The whole tank as plain data. Nitrogen compounds and nutrients are stored as mass in mg, KH and GH as mg of CaCO₃; dissolved gases as mg/L. A plant's and a bloom's `budget` is a `FloraState`, a fish's a `DebState`, and a fish's `load` a `ToxinVector` in ppm; food, waste, a fish's `gut` and the bed's mulm are `Organics` |
-| Read it in display terms | `ResourceRegistry`, `AllResources`, `ResourceDefinition`, `ResourceKey`, `FoodResource`, `WasteResource`, `getMassFromPpm`, `getDkh`, `kitDkh`, `getKhMass`, `getDgh`, `getGhMass` | Per-resource metadata — bounds, unit, display precision — so a host formats a reading the way the engine means it. `getDkh` is signed; `kitDkh` is a kit's reading, 0 past the buffer. The registry holds every scalar stock; the organic pools — `food`, `waste` and `mulm` among the `ResourceKey`s — move as `Organics`, and `FoodResource` and `WasteResource` carry only a unit and a precision |
+| Read it in display terms | `ResourceRegistry`, `AllResources`, `ResourceDefinition`, `ResourceKey`, `FoodResource`, `WasteResource`, `getPpm`, `freeAmmoniaPpm`, `guildPopulation`, `getMassFromPpm`, `getDkh`, `kitDkh`, `getKhMass`, `getDgh`, `getGhMass` | Per-resource metadata — bounds, unit, display precision — so a host formats a reading the way the engine means it. `getDkh` is signed; `kitDkh` floors it at 0, as a kit reads past the buffer. The registry holds every scalar stock; the organic pools — `food`, `waste` and `mulm` among the `ResourceKey`s — move as `Organics`, and `FoodResource` and `WasteResource` carry only a unit and a precision |
 | Read pH | `getPh`, `carbonatePh` | pH is not stored: it is derived from CO₂ and KH, and these read it off a tank or off any pair of values |
 | Understand a number | `computeVitality`, `computeFishVitality`, `computePlantVitality`, `computeAlgaeVitality`, `buildPlantStressors`, `buildPlantBenefits`, `buildAlgaeStressors`, `buildAlgaeBenefits`, `plantNitrateEdge`, `VitalityResult`, `VitalityBreakdown`, `AlgaeVitalityContext` | The per-factor breakdown behind a condition score — which stressors charge, which benefits pay, how much, and what the reserve repaired — off the hour the organism's budget ran, a fish's `FishHour` or a flora's `FloraFluxes`; `plantNitrateEdge` is the nitrate a species takes harm past |
 | Read a planting | `readPlantLight`, `PlantLight`, `canopyLight`, `CanopyLight`, `LightPath`, `sizeOf`, `unitOf`, `Planted`, `Unit`, `plantHeight`, `leafArea`, `rateUnits`, `LEAF_AREA_PER_RATE_UNIT`, `floorCover`, `floorShade`, `floorLight`, `plantLightTaken`, `isOvergrown` | What each plant stands in — its size, height and leaf in cm² and rate units, read off a `Unit` (`unitOf`), PAR at its mean leaf and crown top, the day there against its rated day, and what took the lamp's light on the way — and the planting's floor cover, shade and light, and the share of its light each bloom takes. `readPlantLight` builds the canopy once for the whole planting |
 | Follow a flora's budget | `plantParams`, `unitParams`, `bloomParams`, `FloraState`, `FloraParams`, `FloraFluxes`, `storeFill`, `storeGap`, `droopLimits`, `droopFactor`, `fullDroopFactor`, `fillAtDroop`, `floraOrganics`, `stocked`, `scaleFlora`, `offshootReady`, `offshootShare`, `offshootStructure`, `VIGOUR_SPAN` | Each kind's parameters, and a unit's at its vigour; each store's fill, gap and Droop limit, the ruling one, its ceiling on full stores, and the fill an edge sits at; the organics a flora holds; a flora stocked, or a share of one; a plant's offshoot — ready, how far built, its size — and the span its vigour is drawn within |
 | Read any budget's reserve | `reserveDensity`, `wellFed`, `starvation`, `oxygenPace`, `NO_STRESS`, `DebStress` | How full an organism's reserve stands and how well fed that leaves it, the share of its upkeep an hour left unpaid, and the oxygen pace and stress multipliers every budget takes |
-| Follow a fish's budget | `fishMass`, `fishSize`, `fishOrganics`, `FISH_COMPOSITION`, `frySize`, `eggMass`, `fishLifeStage`, `countFry`, `mature`, `debParams`, `incubation`, `DebState`, `DebParams`, `readyToBrood`, `paysTowardBrood`, `FishHour` | What a fish's budget reads as — its weight, its size against grown length, the organics it holds and what a gram of them, an egg or a brood is made of, its maturity and life stage — its species' parameters and incubation, and whether it spawns or pays toward a brood this hour |
+| Follow a fish's budget | `fishMass`, `fishSize`, `fishOrganics`, `FISH_COMPOSITION`, `frySize`, `eggMass`, `fishLifeStage`, `countFry`, `mature`, `debParams`, `fishParams`, `incubation`, `DebState`, `DebParams`, `readyToBrood`, `paysTowardBrood`, `FishHour` | What a fish's budget reads as — its weight, its size against grown length, the organics it holds and what a gram of them, an egg or a brood is made of, its maturity and life stage — its species' parameters and incubation, and whether it spawns or pays toward a brood this hour |
 | Read a colony | `headCount`, `colonyMass`, `colonyOrganics`, `colonyHabitat`, `habitatFill`, `colonyParams`, `stockColony`, `COLONY_SPECIES`, `COLONY_SPECIES_DATA`, `isColonySpecies`, `ColonyHour`, `ColonyLosses` | How many animals a colony is, what it weighs and holds, the surface it lives on and how full of it that stands; its species' budget, a colony as the shop sells it, what an hour did to one, and the shares low condition, old age and the fish took |
 | Follow a clutch | `clutchMass`, `clutchesWithMothers` | What a clutch's eggs weigh, and which clutches still have a mother to carry them |
 | Follow a hunted fish | `predationStress`, `Prey`, `predatorWeight`, `preyVulnerability`, `coverSurface`, `openShare`, `openFish` | The damage its predators do an animal an hour, each predator's weight on it, how its exposure falls as it grows, the cover the tank hides fry in, and the share of a population, or of each fish, that stands in the open |
@@ -86,7 +95,7 @@ Everything from here on is on the package root.
 | Size a tank | `calculateTankHeight`, `calculateFloorArea`, `calculateTankGlassSurface`, `calculateHardscapeSlots` | The geometry a capacity implies — depth for the light calculation, floor for the planting, glass area for the colony, slots for the scape |
 | Run schedules | `DailySchedule`, `isScheduleActive`, `isValidSchedule`, `formatSchedule` | The start-hour-plus-duration shape every scheduled device uses, and the check for whether it is on |
 | Watch for trouble | `checkAlerts`, `alerts`, `Alert`, `AlertResult`, `bloomAlert`, `bloomAlerts`, `bloomLevel`, `BloomLevel`, `waterLevelAlertLine`, `PLANT_LIGHT_LINE`, `BLOOM_COVERAGE_LINE`, `BLOOM_VISIBLE_LINE`, `bloomShows`, `alertLines`, `FREE_AMMONIA_EDGE`, `NITRITE_EDGE`, `NITRATE_EDGE`, `CO2_EDGE`, `OXYGEN_EDGE`, `OXYGEN_COMFORT`, `toleranceFactor` | The alerts a tick raises, one per kind of bloom among them; the lines the water level, each bloom — by the plants' light it takes and its coverage, read as a `BloomLevel` — free ammonia, nitrite, nitrate, CO₂ and oxygen alert at, and the coverage a bloom shows from, and whether one does; where each toxin alerts over the livestock in this tank; how far hardiness carries a fish's own edge past them; and where the O₂ benefit is full |
-| Read the log | `LogEntry`, `LogSeverity`, `LogEvent`, `LogQuantity`, `LogText`, `QuantityFormat`, `createLog`, `measured`, `liters`, `celsius`, `coverage`, `logText`, `metricQuantity` | The event stream a tick appends to, and the constructor for a host's own entries. A line's volumes, temperatures and a die-back's coverage stay quantities — built with `` measured`…${liters(x)}…` `` — and `logText(entry, format)` reads it in the host's units, metric by default |
+| Read the log | `LogEntry`, `LogSeverity`, `LogEvent`, `LogQuantity`, `LogText`, `QuantityFormat`, `createLog`, `measured`, `liters`, `celsius`, `grams`, `coverage`, `logText`, `metricQuantity` | The event stream a tick appends to, and the constructor for a host's own entries. A line's volumes, temperatures, weights and a die-back's coverage stay quantities — built with `` measured`…${liters(x)}…` `` — and `logText(entry, format)` reads it in the host's units, metric by default |
 | Weigh organic matter | `Organics`, `NO_ORGANICS`, `OrganicElement`, `addOrganics`, `scaleOrganics`, `atRecipe`, `foodRecipe`, `RecipeConfig`, `scarcest` | Organic matter as food, a gut, waste and mulm hold it — grams, the carbon in them and the N, P, K and Fe — pooled or scaled; food at its recipe; and the element one composition runs out of first building another |
 | Follow the rot | `decompositionSystem`, `rotPace`, `poolShares`, `rotShare`, `decompose`, `decomposePools`, `PoolShares`, `PoolHour` | How fast rot runs at a temperature, 1 at 20 °C, the shares of a pool an hour takes — aerobic, anaerobic and settling — and what that hour does to the pool it meets: the matter rotted and settled, and the O₂ and CO₂ it trades |
 | Reproduce a run | `RngState` | The seed and stream position every draw comes off. Serialize it and the tank replays exactly |

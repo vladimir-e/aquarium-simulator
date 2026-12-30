@@ -13,8 +13,8 @@ export interface ReadingRowProps {
   name: string;
   value: string;
   unit?: string;
-  /** Position on the strip, 0–1. Omitted, the row carries no strip. */
-  at?: number;
+  /** Position on the strip, 0–1, null for a value there isn't. Omitted, the row carries no strip. */
+  at?: number | null;
   band?: StripBand | null;
   tone?: StripTone;
   /** Direction and rate, e.g. `↘ 0.2/d`. */

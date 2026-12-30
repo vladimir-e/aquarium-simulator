@@ -40,9 +40,9 @@ export function getDkh(massInMg: number, waterLiters: number): number {
   return getPpm(massInMg, waterLiters) / CACO3_PER_DEGREE;
 }
 
-/** KH as a test kit shows it, dKH: free acid past the buffer reads 0. */
-export function kitDkh(massInMg: number, waterLiters: number): number {
-  return Math.max(0, getDkh(massInMg, waterLiters));
+/** A KH as a test kit shows it: free acid past the buffer reads 0. */
+export function kitDkh(dkh: number): number {
+  return Math.max(0, dkh);
 }
 
 /** mg of CaCO3 that holds `dkh` in `waterLiters`. */

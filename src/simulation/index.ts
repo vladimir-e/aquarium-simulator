@@ -93,7 +93,9 @@ export { DEFAULT_CONFIG, TOXINS } from './config/index.js';
 // Resources
 export type { ResourceDefinition, ResourceKey } from './resources/index.js';
 export {
+  getPpm,
   getMassFromPpm,
+  guildPopulation,
   getDkh,
   kitDkh,
   getKhMass,
@@ -120,7 +122,7 @@ export type { DailySchedule } from './core/schedule.js';
 export { isScheduleActive, isValidSchedule, formatSchedule } from './core/schedule.js';
 
 // Logging
-export { celsius, coverage, createLog, liters, logText, measured, metricQuantity } from './core/logging.js';
+export { celsius, coverage, createLog, grams, liters, logText, measured, metricQuantity } from './core/logging.js';
 
 // Blending
 export { addTapWater, blend } from './core/blending.js';
@@ -174,6 +176,8 @@ export {
   type GasHours,
   LID_TRANSMISSION,
 } from './systems/index.js';
+
+export { freeAmmoniaPpm } from './systems/nitrogen-cycle.js';
 
 // Equipment
 export {
@@ -510,6 +514,7 @@ export {
 } from './systems/fish-health.js';
 export {
   fishMass,
+  fishParams,
   fishSize,
   fishOrganics,
   FISH_COMPOSITION,

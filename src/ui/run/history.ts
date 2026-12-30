@@ -1,69 +1,67 @@
 /**
- * Per-tick history ring buffer for the timeline tracks. Records a compact
- * snapshot of the tank's vitals after each tick and keeps a bounded rolling
- * window; oldest entries drop past the cap. Session-scoped — not persisted.
+ * The run on the console: the tank as it stands and the history it was carried
+ * through, moved together — a sample an hour, held to a trailing window.
  */
 
-import { bloomCoverage, countFry, getLightOutput, mapKinds, type AlgaeKind, type SimulationState } from '../../simulation/index.js';
-import { getDgh, getPpm, kitDkh } from '../../simulation/resources/index.js';
-import { getPh } from '../../simulation/core/carbonate.js';
+import { createLog, kitDkh, settlePassiveResources, type SimulationState, type TunableConfig } from '../../simulation/index.js';
+import { historyOf, joinHistory, lastSamples, runForward, type History, type Keeper, type Run } from '../../keeper/index.js';
+import { BLOOM_READING, READINGS, type Reading, type ReadingId } from '../../readings/index.js';
 
-export const RUN_HISTORY_CAP = 720; // 30 days of hourly ticks
+export const RUN_HISTORY_CAP = 720; // 30 days of hourly samples
 
-export interface RunSnapshot {
-  tick: number;
-  ammonia: number;
-  nitrite: number;
-  nitrate: number;
-  ph: number;
-  kh: number;
-  gh: number;
-  oxygen: number;
-  co2: number;
-  temperature: number;
-  /** Water level as a percentage of tank capacity. */
-  waterPct: number;
-  /** Every fish grown past fry; fry are counted apart, as the roster counts them. */
-  fishCount: number;
-  fryCount: number;
-  plantCount: number;
-  /** Each kind's coverage, 0–100. */
-  algae: Record<AlgaeKind, number>;
-  food: number;
-  lightOn: boolean;
+/** The reading behind each figure the console names in its own words. */
+export const RECORDED = {
+  temperature: 'temp',
+  ph: 'ph',
+  kh: 'kh',
+  gh: 'gh',
+  level: 'level',
+  ammonia: 'tan',
+  nitrite: 'no2',
+  nitrate: 'no3',
+  phosphate: 'po4',
+  potassium: 'k',
+  iron: 'fe',
+  oxygen: 'o2',
+  co2: 'co2',
+  food: 'food',
+  waste: 'waste',
+  ...BLOOM_READING,
+} as const satisfies Record<string, ReadingId>;
+
+const shown = (id: ReadingId, value: number | null): number | null => (id === 'kh' && value !== null ? kitDkh(value) : value);
+
+/** A reading as the console shows it, in the engine's units: KH as a test kit has it, null where the tank has nothing to read it off. */
+export function readNow(id: ReadingId, state: SimulationState, config: TunableConfig): number | null {
+  const { read }: Reading = READINGS[id];
+  return shown(id, read(state, config));
 }
 
-export function snapshotFromState(state: SimulationState): RunSnapshot {
-  const r = state.resources;
-  const capacity = state.tank.capacity;
-  const fryCount = countFry(state.fish);
+/** The same over a history: the reading's column. */
+export const recorded = ({ readings }: History, id: ReadingId): (number | null)[] => readings[id].map((value) => shown(id, value));
+
+export const openRun = (state: SimulationState, config: TunableConfig): Run => ({ state, history: historyOf(state, config) });
+
+/** The run after its tank was changed by hand, its last hour read again. */
+export function changeRun(run: Run, state: SimulationState, config: TunableConfig): Run {
+  if (state === run.state) return run;
+  const done = state.logs.slice(run.state.logs.length);
+  return { state, history: joinHistory(run.history, historyOf(state, config, done)) };
+}
+
+/** The run after its tunables were changed: the passive readings settled, and its last hour read again under them. */
+export function retuneRun({ state, history }: Run, config: TunableConfig): Run {
+  const settled = settlePassiveResources(state, config.optics);
+  return { state: settled, history: joinHistory(history, historyOf(settled, config)) };
+}
+
+/** The run carried to `untilTick` under a keeper, with what the keeper was refused set into the log where it happened. */
+export function carryRun({ state: start, history }: Run, untilTick: number, keeper: Keeper, config: TunableConfig): Run {
+  const run = runForward(start, { keeper, config, untilTick, sampleEvery: 1 });
+  const refused = run.history.refusals.map(({ tick, message }) => createLog(tick, 'user', 'info', `Keeper could not: ${message}`));
+  const added = [...run.state.logs.slice(start.logs.length), ...refused].sort((a, b) => a.tick - b.tick);
   return {
-    tick: state.tick,
-    ammonia: getPpm(r.ammonia, r.water),
-    nitrite: getPpm(r.nitrite, r.water),
-    nitrate: getPpm(r.nitrate, r.water),
-    ph: getPh(r),
-    kh: kitDkh(r.kh, r.water),
-    gh: getDgh(r.gh, r.water),
-    oxygen: r.oxygen,
-    co2: r.co2,
-    temperature: r.temperature,
-    waterPct: capacity > 0 ? (r.water / capacity) * 100 : 0,
-    fishCount: state.fish.length - fryCount,
-    fryCount,
-    plantCount: state.plants.length,
-    algae: mapKinds((kind) => bloomCoverage(state, kind)),
-    food: r.food.grams,
-    lightOn: getLightOutput(state.equipment.light, state.tick % 24) > 0,
+    state: refused.length === 0 ? run.state : { ...run.state, logs: [...start.logs, ...added] },
+    history: lastSamples(joinHistory(history, run.history), RUN_HISTORY_CAP),
   };
-}
-
-/** Append a snapshot, dropping the oldest entries once past the cap. */
-export function appendRunSnapshot(
-  history: RunSnapshot[],
-  snapshot: RunSnapshot
-): RunSnapshot[] {
-  const next = history.concat(snapshot);
-  if (next.length <= RUN_HISTORY_CAP) return next;
-  return next.slice(next.length - RUN_HISTORY_CAP);
 }

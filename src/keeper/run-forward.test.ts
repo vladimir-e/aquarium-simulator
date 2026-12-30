@@ -8,7 +8,7 @@ import {
   type SimulationConfig,
   type SimulationState,
 } from '../simulation/index.js';
-import { KEEPER_HOUR, SAMPLE_HOUR, dayOf, runForward, type Run, type RunLength, type Schedule } from './index.js';
+import { KEEPER_HOUR, SAMPLE_HOUR, dayOf, joinHistory, runForward, type Run, type RunLength, type Schedule } from './index.js';
 
 const config = DEFAULT_CONFIG;
 
@@ -77,7 +77,7 @@ describe('a schedule', () => {
     );
 
     expect(run(evening, schedule, { untilTick: evening.tick + 1 }).state).toStrictEqual(byHand);
-    expect(run(tank(), schedule, { days: 2 })).toMatchObject({ refusals: [], state: { resources: { food: { grams: 0 } } } });
+    expect(run(tank(), schedule, { days: 2 })).toMatchObject({ history: { refusals: [], chores: [] }, state: { resources: { food: { grams: 0 } } } });
   });
 });
 
@@ -102,7 +102,7 @@ describe('a device switched off', () => {
   it('stays off until the last of its outages is over, whichever is listed first', () => {
     for (const schedule of [[off(1, 48), off(2, 6)], [off(2, 6), off(1, 48)]]) expect(darkHours(schedule, 6)).toBe(48);
     expect(darkHours([off(1, 30), off(2, 30)], 6)).toBe(24 + 30);
-    expect(run(lit, [off(1, 30), off(2, 30)], { days: 6 }).refusals).toEqual([]);
+    expect(run(lit, [off(1, 30), off(2, 30)], { days: 6 }).history.refusals).toEqual([]);
   });
 
   it('stays off for good once it has failed, whatever outage comes after', () => {
@@ -111,13 +111,13 @@ describe('a device switched off', () => {
 
   it('is refused where the tank does not run it, and never comes on', () => {
     const unlit = tank({ light: { enabled: false } });
-    const { state, refusals } = run(unlit, [off(1, 6), off(3)], { days: 5 });
+    const { state, history: { refusals } } = run(unlit, [off(1, 6), off(3)], { days: 5 });
     expect(state.equipment.light.enabled).toBe(false);
     expect(refusals.map(({ tick: at }) => at)).toEqual([eveningOf(1), eveningOf(3)]);
   });
 
   it('is refused, and stays on, for hours that are not whole and 1 or more', () => {
-    const { state, refusals } = run(lit, [off(1, 0), off(2, 2.5)], { days: 4 });
+    const { state, history: { refusals } } = run(lit, [off(1, 0), off(2, 2.5)], { days: 4 });
     expect(state.equipment.light.enabled).toBe(true);
     expect(refusals).toHaveLength(2);
   });
@@ -168,16 +168,25 @@ describe('runForward', () => {
 
     expect(first.state.equipment.filter.enabled).toBe(false);
     expect(second.state).toStrictEqual(whole.state);
-    expect([...first.history, ...second.history]).toStrictEqual(whole.history);
+    expect(joinHistory(first.history, second.history)).toStrictEqual(whole.history);
   });
 
   it('samples the tank once a day, and at any tick asked for but the first', () => {
     const { history } = runForward(stocked, { keeper: { schedule: [] }, config, days: 3, sampleAt: [0, 30, 38] });
-    expect(history.map((state) => state.tick)).toEqual([SAMPLE_HOUR, 30, 24 + SAMPLE_HOUR, 48 + SAMPLE_HOUR]);
+    expect(history.ticks).toEqual([SAMPLE_HOUR, 30, 24 + SAMPLE_HOUR, 48 + SAMPLE_HOUR]);
+  });
+
+  it('samples as often as it is asked, the daily sample always among them, and refuses a rate no clock keeps', () => {
+    const at = (sampleEvery?: number): number[] =>
+      runForward(stocked, { keeper: { schedule: [] }, config, days: 2, sampleEvery }).history.ticks;
+    expect(at(1)).toEqual(Array.from({ length: 48 }, (_, hour) => hour + 1));
+    expect(at(6)).toEqual([2, 8, 14, 20, 26, 32, 38, 44]);
+    expect(at()).toEqual([SAMPLE_HOUR, 24 + SAMPLE_HOUR]);
+    for (const every of [0, -1, 1.5, NaN]) expect(() => at(every)).toThrow(RangeError);
   });
 
   it('reports what the engine refused and when, and not a routine chore with nothing to do', () => {
-    const { refusals } = run(
+    const { history: { refusals } } = run(
       tank(),
       [
         { every: 2, action: { type: 'dose', amountMl: 1000 } },

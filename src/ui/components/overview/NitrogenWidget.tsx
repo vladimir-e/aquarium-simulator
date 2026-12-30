@@ -1,10 +1,10 @@
 import React from 'react';
-import type { ReadingBook, ReadingId, ReadingView } from '../../readings';
+import type { ReadingBook, ReadingViewId, ReadingView } from '../../readings';
 import { TONE_TEXT } from '../ui/RangeStrip';
 import { BiofilterWidget } from '../water/BiofilterWidget';
 import { INSET_FOCUS } from '../ui/focus';
 
-type ChainId = Extract<ReadingId, 'waste' | 'ammonia' | 'nitrite' | 'nitrate'>;
+type ChainId = Extract<ReadingViewId, 'waste' | 'ammonia' | 'nitrite' | 'nitrate'>;
 
 /** The four stocks of the cycle, in the order nitrogen moves through them. */
 const CHAIN: ChainId[] = ['waste', 'ammonia', 'nitrite', 'nitrate'];
@@ -36,7 +36,7 @@ function Stock({
 
 interface NitrogenWidgetProps {
   book: ReadingBook;
-  onOpenReading: (id: ReadingId) => void;
+  onOpenReading: (id: ReadingViewId) => void;
   className?: string;
 }
 
