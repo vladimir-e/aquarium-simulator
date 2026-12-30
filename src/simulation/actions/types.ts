@@ -113,7 +113,7 @@ export interface AddFishAction extends BaseAction {
   type: 'addFish';
   /** Species of fish to add */
   species: FishSpecies;
-  /** Size, % of grown length, from a hatchling's up to `MAX_STOCKED_SIZE` (default `STOCKED_FISH_SIZE`) */
+  /** Size, % of grown length, from a hatchling's up to `MAX_STOCKED_SIZE` (default its species' `shopSize`) */
   size?: number;
   /** Drawn evenly when left out */
   sex?: FishSex;

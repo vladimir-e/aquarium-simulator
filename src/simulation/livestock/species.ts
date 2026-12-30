@@ -49,8 +49,10 @@ export type BreedingMode =
 
 /** How a species breeds; what an egg costs and how long it takes come from its energy budget. */
 export type FishBreedingData = {
-  /** Share of the tank's egg predation that reaches its clutch: 1 left in the open, 0 carried. */
+  /** Share of the tank's egg predation that reaches its clutch: 1 scattered in the open, less out of reach or behind a guard, 0 carried. */
   clutchExposure: number;
+  /** Which parents stay to guard a laid clutch; absent where they leave it, and eat it with the rest. */
+  guards?: readonly FishSex[];
   /** The male's share of an egg's cost, paid from his own brood buffer for every egg he fathers. */
   maleShare: number;
 } & (
@@ -91,8 +93,6 @@ export interface AnimalTraits {
   toxinEdges?: Partial<ToxinVector>;
   /** How many times as hard as a fish it takes water softer than its GH range; 1 where left out. */
   softWaterSensitivity?: number;
-  /** Share of the tank's hunting that reaches one in the open: 1 where left out, less behind a shell. */
-  preyExposure?: number;
   budget: SpeciesBudget;
 }
 
@@ -100,12 +100,21 @@ export interface AnimalTraits {
  * Fish species characteristics.
  */
 export interface FishSpeciesData extends AnimalTraits {
+  /** The longest prey its mouth has room for, as a share of its own length. */
+  gape: number;
   /** Reproduction parameters */
   breeding: FishBreedingData;
 }
 
 /**
  * Species catalog with characteristics for each fish type.
+ *
+ * Piscivores swallow prey up to 32–46 % of their length. At 45 % a 30 mm guppy
+ * takes a 7 mm fry some twenty times as easily as a 12 mm one, near the halving
+ * for every millimetre Barlow (1992) read guppies by, and what no better figure
+ * is known for stands there. An angelfish's mouth is small for its tall body and
+ * a corydoras's for its long one: both are set by hand, the first where a grown
+ * one takes a small neon and leaves a grown guppy.
  */
 export const FISH_SPECIES_DATA: Record<FishSpecies, FishSpeciesData> = {
   neon_tetra: {
@@ -115,6 +124,7 @@ export const FISH_SPECIES_DATA: Record<FishSpecies, FishSpeciesData> = {
     phRange: [5.0, 8.0],
     ghRange: [1, 12],
     maxTurnover: 10, // Slow tributaries, but fine on a community canister
+    gape: 0.45,
     // Egg-scatterer: sheds adhesive eggs over plants and leaves them to be eaten.
     breeding: {
       mode: 'egg-scatterer',
@@ -131,11 +141,14 @@ export const FISH_SPECIES_DATA: Record<FishSpecies, FishSpeciesData> = {
     phRange: [6.0, 8.0],
     ghRange: [3, 15],
     maxTurnover: 5, // Still blackwater, long fins - a sponge filter and no more
+    gape: 0.45,
     // Bubble-nester: the male builds the nest and guards the eggs, so he
     // pays most of the brood and few are eaten.
     breeding: {
       mode: 'bubble-nester',
+      // Hand-set, for every fish but him: eggs in foam at the surface, behind a guard, are found less often.
       clutchExposure: 0.3,
+      guards: ['male'],
       maleShare: 0.6,
       clutchSize: 150,
     },
@@ -154,6 +167,7 @@ export const FISH_SPECIES_DATA: Record<FishSpecies, FishSpeciesData> = {
     phRange: [6.8, 8.5],
     ghRange: [6, 25],
     maxTurnover: 13, // Hardy, tolerates a lot
+    gape: 0.45,
     // Livebearer: the female carries the clutch through its gestation, out
     // of reach, and drops free-swimming fry.
     breeding: {
@@ -170,10 +184,12 @@ export const FISH_SPECIES_DATA: Record<FishSpecies, FishSpeciesData> = {
     phRange: [6.0, 8.0],
     ghRange: [3, 15],
     maxTurnover: 10, // Tall body catches current, but its canonical home is a big canister tank
+    gape: 0.25,
     // Substrate-spawner: a pair cleans a leaf and fans and guards the eggs together.
     breeding: {
       mode: 'substrate-spawner',
       clutchExposure: 0.5,
+      guards: ['male', 'female'],
       maleShare: 0.5,
       clutchSize: 300,
     },
@@ -187,10 +203,12 @@ export const FISH_SPECIES_DATA: Record<FishSpecies, FishSpeciesData> = {
     phRange: [6.0, 8.0],
     ghRange: [2, 15],
     maxTurnover: 15, // Bottom dweller, appreciates current
-    // Egg-depositor: presses eggs onto glass and leaves them.
+    gape: 0.2,
+    // Egg-depositor: presses eggs high onto the glass, and leaves them.
     breeding: {
       mode: 'egg-depositor',
-      clutchExposure: 1,
+      // Hand-set: eggs stuck on glass and leaves are found less often by any fish.
+      clutchExposure: 0.3,
       maleShare: 0.2,
       clutchSize: 20,
     },

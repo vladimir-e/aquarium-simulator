@@ -67,7 +67,7 @@ export const STARTER_KIT: Preset = {
     substrate: { type: 'gravel' },
     lid: { type: 'full' },
   },
-  life: [...fish(2, 'guppy', 6, { sex: 'male', size: 50 }), ...starterRoutine],
+  life: [...fish(2, 'guppy', 6, { sex: 'male' }), ...starterRoutine],
   age: 14,
   keeper: { schedule: starterRoutine },
   rngSeed: RNG_SEED,
@@ -236,7 +236,7 @@ const crowdRoutine = over(43, undefined, [{ every: 3, action: change(0.4) }, scr
 export const OVERCROWDED: Preset = {
   id: 'overcrowded',
   name: 'Overcrowded',
-  blurb: 'Three tanks of fish in one, held up by a big filter and a water change every third day. Miss a few weeks and it goes.',
+  blurb: 'Three tanks of fish in one, grown angelfish among them, held up by a big filter and a water change every third day. Miss a few weeks and it goes.',
   tank: {
     tankCapacity: 110,
     heater: heated(25.5, 150),
@@ -251,7 +251,7 @@ export const OVERCROWDED: Preset = {
     ...fish(43, 'corydoras', 10),
     ...fish(50, 'guppy', 12, { sex: 'male', size: 60 }),
     ...fish(64, 'neon_tetra', 25),
-    ...fish(85, 'angelfish', 6),
+    ...fish(85, 'angelfish', 6, { size: 80 }),
     ...crowdRoutine,
   ],
   age: 180,

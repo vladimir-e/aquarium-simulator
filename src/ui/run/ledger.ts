@@ -392,7 +392,7 @@ function fishLedger(
   if (index < 0) return null;
 
   const fish = state.fish[index];
-  const { vitality, hour, broods } = ahead.fish[index];
+  const { vitality, hour, hunted, broods } = ahead.fish[index];
   const { breakdown } = vitality;
 
   const helping = factors(breakdown.benefits);
@@ -440,6 +440,7 @@ function fishLedger(
         '% of appetite'
       ),
       dietRow(fish, foodRecipe(config)),
+      ...lossRow('caught', hunted),
     ],
     stores: [],
     load: loadRows(
@@ -587,22 +588,25 @@ function settlingRow(settled: number, standing: number): BudgetRow[] {
 
 /** What takes a colony's animals, each at its share of the colony a day. */
 function lossRows(losses: ColonyLosses): BudgetRow[] {
-  return (Object.keys(LOSS_LABEL) as (keyof ColonyLosses)[]).flatMap((key) => {
-    const perDay = losses[key] * TICKS_PER_DAY * 100;
-    if (printsAsZero(perDay, LOSS_DECIMALS)) return [];
-    return [
-      {
-        key,
-        label: LOSS_LABEL[key],
-        text: perDay.toFixed(LOSS_DECIMALS),
-        unit: '% a day',
-        at: null,
-        band: null,
-        status: key === 'aged' ? 'neutral' : 'warn',
-        note: '',
-      },
-    ];
-  });
+  return (Object.keys(LOSS_LABEL) as (keyof ColonyLosses)[]).flatMap((key) => lossRow(key, losses[key]));
+}
+
+/** One loss at its rate an hour, as the share a day it takes of animals like these. */
+function lossRow(key: keyof ColonyLosses, hourly: number): BudgetRow[] {
+  const perDay = hourly * TICKS_PER_DAY * 100;
+  if (printsAsZero(perDay, LOSS_DECIMALS)) return [];
+  return [
+    {
+      key,
+      label: LOSS_LABEL[key],
+      text: perDay.toFixed(LOSS_DECIMALS),
+      unit: '% a day',
+      at: null,
+      band: null,
+      status: key === 'aged' ? 'neutral' : 'warn',
+      note: '',
+    },
+  ];
 }
 
 function plantLedger(

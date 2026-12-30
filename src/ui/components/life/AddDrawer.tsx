@@ -5,7 +5,6 @@ import type { BedReading } from '../../run';
 import { useUnits } from '../../hooks/useUnits';
 import {
   MAX_STOCKED_SIZE,
-  STOCKED_FISH_SIZE,
   type FishSpecies,
   type PlantSpecies,
   type SimulationState,
@@ -59,26 +58,28 @@ export function AddDrawer({
   kind,
   state,
   bed,
+  shopAgeDays,
   onClose,
   onAdd,
 }: {
   kind: PickerKind | null;
   state: SimulationState;
   bed: BedReading;
+  shopAgeDays: number;
   onClose: () => void;
   onAdd: (species: FishSpecies | PlantSpecies, count: number, size: number) => void;
 }): React.JSX.Element | null {
   const { unitSystem } = useUnits();
   const [count, setCount] = useState(1);
-  const [size, setSize] = useState(STOCKED_FISH_SIZE);
+  const [size, setSize] = useState<number | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
 
   if (kind === null) return null;
 
-  const options = pickerOptions(kind, state, unitSystem, bed, { count, size });
+  const options = pickerOptions(kind, state, unitSystem, bed, { count, size, shopAgeDays });
   const option = options.find((o) => o.species === picked) ?? options[0];
   const fish = kind === 'fish' ? (option.species as FishSpecies) : null;
-  const orderSize = fish ? stockingSize(fish, size) : size;
+  const orderSize = fish ? stockingSize(fish, size, shopAgeDays) : 0;
   const refusal = count > option.headroom ? (option.refusal ?? `Only ${option.headroom} fit`) : null;
 
   return (
@@ -112,8 +113,8 @@ export function AddDrawer({
               <span className="text-[13px] text-ink-2">Size</span>
               <Stepper
                 value={orderSize}
-                onChange={(next) => setSize(stockingSize(fish, next))}
-                min={stockingSize(fish, 0)}
+                onChange={(next) => setSize(stockingSize(fish, next, shopAgeDays))}
+                min={stockingSize(fish, 0, shopAgeDays)}
                 max={MAX_STOCKED_SIZE}
                 step={FISH_SIZE_STEP}
                 display={`${orderSize}%`}

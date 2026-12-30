@@ -12,7 +12,7 @@ import {
   calculateFloorArea,
   checkPlantFootprint,
   GROWTH_FORMS,
-  STOCKED_FISH_SIZE,
+  shopSize,
   type Fish,
   type PlantSpecies,
   type SimulationState,
@@ -44,13 +44,15 @@ function option(options: PickerOption[], species: string): PickerOption {
   return options.find((candidate) => candidate.species === species)!;
 }
 
-function fish(state: SimulationState, count = 1, size = STOCKED_FISH_SIZE): PickerOption[] {
-  return pickerOptions('fish', state, 'metric', bedReading(state, DEFAULT_CONFIG), { count, size });
+function fish(state: SimulationState, count = 1, size: number | null = null): PickerOption[] {
+  return pickerOptions('fish', state, 'metric', bedReading(state, DEFAULT_CONFIG), { count, size, shopAgeDays });
 }
 
 function plants(state: SimulationState, bed: BedReading = bedReading(state, DEFAULT_CONFIG)): PickerOption[] {
   return pickerOptions('plant', state, 'metric', bed);
 }
+
+const { shopAgeDays } = DEFAULT_CONFIG.livestock;
 
 describe('fish options', () => {
   it('counts headroom in whole fish of the species, off the physical ceiling', () => {
@@ -58,7 +60,7 @@ describe('fish options', () => {
     const neon = option(fish(state), 'neon_tetra');
 
     expect(getMaxFishMass(1)).toBe(500);
-    expect(neon.headroom).toBe(Math.floor(500 / stockedMass('neon_tetra', STOCKED_FISH_SIZE)));
+    expect(neon.headroom).toBe(Math.floor(500 / stockedMass('neon_tetra', shopSize('neon_tetra'))));
   });
 
   it('counts headroom at the stocked size, so more small fish fit than adults', () => {
@@ -74,7 +76,7 @@ describe('fish options', () => {
     const state = tank(1);
     for (const species of FISH_SPECIES) {
       const smallest = Math.ceil(frySize(species));
-      expect([0, smallest - 1, smallest, 55, 120].map((size) => stockingSize(species, size))).toEqual([
+      expect([0, smallest - 1, smallest, 55, 120].map((size) => stockingSize(species, size, shopAgeDays))).toEqual([
         smallest,
         smallest,
         smallest,
@@ -88,7 +90,7 @@ describe('fish options', () => {
   it('refuses in the action’s own words once nothing more fits', () => {
     const state: SimulationState = {
       ...tank(1),
-      fish: [whale(500 - stockedMass('neon_tetra', STOCKED_FISH_SIZE) / 2)],
+      fish: [whale(500 - stockedMass('neon_tetra', shopSize('neon_tetra')) / 2)],
     };
     const neon = option(fish(state), 'neon_tetra');
 
@@ -103,7 +105,7 @@ describe('fish options', () => {
     };
     const neon = option(fish(state, 5), 'neon_tetra');
 
-    expect(neon.headroom).toBe(Math.floor(0.3 / stockedMass('neon_tetra', STOCKED_FISH_SIZE)));
+    expect(neon.headroom).toBe(Math.floor(0.3 / stockedMass('neon_tetra', shopSize('neon_tetra'))));
     expect(neon.headroom).toBeLessThan(5);
     expect(neon.refusal).toBeNull();
   });

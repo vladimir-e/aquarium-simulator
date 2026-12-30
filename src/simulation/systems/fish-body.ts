@@ -16,7 +16,7 @@ import {
   RESERVE_TO_P_MASS_RATIO,
 } from '../core/chemistry.js';
 import type { Organics } from '../core/organics.js';
-import { hatchling, mature, organics, size, wetMass, type DebParams } from './deb.js';
+import { hatchling, mature, organics, size, structuralLength, wetMass, type DebParams, type DebState } from './deb.js';
 
 type Body = Pick<Fish, 'species' | 'budget'>;
 
@@ -26,6 +26,11 @@ export const fishMass = (fish: Body): number => wetMass(fish.budget, fishParams(
 
 /** Structural length in % of what its species reaches grown. */
 export const fishSize = (fish: Body): number => size(fish.budget, fishParams(fish));
+
+/** Physical length, cm, of a body on this budget. */
+export const bodyLength = (budget: DebState, p: DebParams): number => structuralLength(budget) / p.delM;
+
+export const fishLength = (fish: Body): number => bodyLength(fish.budget, fishParams(fish));
 
 /** Grams of organic matter its body holds: structure, reserve and brood buffer. */
 export const fishOrganics = (fish: Body): number => organics(fish.budget, fishParams(fish));
@@ -57,6 +62,12 @@ export function eggOrganics(species: FishSpecies, development = 0): number {
 export function eggMass(species: FishSpecies): number {
   const p = debParams(species);
   return wetMass(hatchling(p), p);
+}
+
+/** An egg's length, cm: its hatchling's, curled up in it. */
+export function eggLength(species: FishSpecies): number {
+  const p = debParams(species);
+  return bodyLength(hatchling(p), p);
 }
 
 /** The size a fry hatches at. */

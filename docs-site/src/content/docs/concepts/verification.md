@@ -42,7 +42,7 @@ against the same tank kept well, and never a pinned number.
 
 | Story | What must happen | Open: not so yet |
 |---|---|---|
-| A new tank cycles | Ammonia peaks and falls, nitrite after it, nitrate rises, and both toxins end under their alert lines | |
+| A new tank cycles | Ammonia peaks and falls, nitrite after it, and both toxins end under their alert lines | Nitrate rises by over 1 ppm |
 | One kind starts a tank and another keeps it | *Nitrosomonas* are most of a new tank's ammonia oxidisers for four weeks and under a tenth of an established one's, which stands clearly less nitrite after a spill of ammonia than it would settled on *Nitrosomonas* alone | |
 | An overdosed fishless cycle sticks | In soft water the buffer is spent and nitrite piles up and stays; on the same doses hard water, or half of it changed a week, sees the cycle through | |
 | An uncycled tank poisons its fish | Nitrite stands past its line for ten days and more and the fish sicken; the same fish in a cycled tank stay well | Free ammonia passes its line, and most of the fish die |
@@ -56,8 +56,10 @@ against the same tank kept well, and never a pinned number.
 | An old tank's pH collapses | KH runs out, pH falls and the cycle stalls on ammonium, not nitrite; it stands harmless to the neons and corydoras until a big change with harder water makes it toxic within the day | The acid takes the angelfish, and some of the hardy fish come through the rescue |
 | A filter left off crashes the colony | Ammonia and nitrite rise past anything the tank stood at before | The bacteria on the media collapse, and are weeks growing back |
 | A dead fish fouls the water | In a small tank its body raises ammonia | It lies whole for a day, to be taken out |
-| A stocked tank finds its population | A guppy pair multiplies; a shrimp colony grows and levels off | The guppies level off |
-| A snail boom follows the food | An overfed colony booms and ends several times a rationed one | A handful live on on the ration |
+| A stocked tank finds its population | A guppy pair multiplies; a shrimp colony grows and levels off | The guppies level off inside ten months |
+| A guppy colony eats its young | Past its first year its numbers hold, though several times as many young are born as it has fish | |
+| Egg-layers raise a few | A pair of neons in soft water and one of corydoras, left with their eggs, raise a few fry and never fill the tank | |
+| A snail boom follows the food | An overfed colony booms and ends several times a rationed one, where a handful live on | |
 
 A check or a reading the engine does not get right yet is marked open, with the
 question it leaves and how far off it is excused. It fails nothing while it stays

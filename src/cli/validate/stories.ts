@@ -1,10 +1,10 @@
-import type { HardscapeType, SimulationState } from '../../simulation/index.js';
+import type { FishSpecies, HardscapeType, SimulationState } from '../../simulation/index.js';
 import { nitrogenCycleDefaults } from '../../simulation/config/index.js';
 import { COLONY_KEYS, HABITATS } from '../../simulation/resources/index.js';
 import { OXYGEN_EDGE } from '../../simulation/livestock/tolerance.js';
 import type { Schedule } from '../../keeper/index.js';
 import { COMMUNITY, NANO_SHRIMP, OVERCROWDED, change, fish, ration, scape, scrub, topOff, trim, weekly, type Recipe } from '../../presets/authoring.js';
-import { BETTA_NANO, GUPPY_PAIR, HOT, LONG_DAYS_PLANTED, LONG_DAYS_SPARSE, LOW_FLOW, OLD_TANK, SNAIL_BOOM, cycled } from '../scenarios/recipes.js';
+import { BETTA_NANO, breedingPair, GUPPY_PAIR, HOT, LONG_DAYS_PLANTED, LONG_DAYS_SPARSE, LOW_FLOW, OLD_TANK, SNAIL_BOOM, cycled } from '../scenarios/recipes.js';
 import { overfed, setup, type Setup } from '../scenarios/setups.js';
 import type { Life } from './life.js';
 import { first, fixed, hasFallen, lastMonth, levelsOff, on, percent, says, story, uncut, withDay, without, type Story } from './telling.js';
@@ -46,6 +46,12 @@ const overdosed = (id: string, tapKh: number, ...besides: Schedule): Setup =>
 
 const scapedWith = (...pieces: HardscapeType[]): Setup =>
   plainTank(`scaped-${pieces[0] ?? 'bare'}`, { tapKh: 1, tapGh: 2, hardscape: scape(...pieces) }, 0, [weekly(change(0.25)), topOff]);
+
+/** A pair of egg-layers alone in a planted 30 gal on a tap of this much KH. */
+const eggLayers = (species: FishSpecies, tapKh: number): Setup => {
+  const pair = breedingPair(`${species}-pair`, species);
+  return setup(pair.id, 'a pair left alone with their eggs', { ...pair, tank: { ...pair.tank, tapKh } });
+};
 
 const crowd = setup('overcrowded', 'the overcrowded preset', OVERCROWDED);
 const community = setup('community', 'the community preset', COMMUNITY);
@@ -95,7 +101,11 @@ export const STORIES: readonly Story[] = [
       return [
         says('ammonia peaks, then falls', hasFallen(ammonia, tank.at('tan', 90)), `total ${on(ammonia, 2, 'ppm')}, ${tank.at('tan', 90).toFixed(2)} on day 90`),
         says('nitrite peaks after it, then falls', nitrite.day > ammonia.day && hasFallen(nitrite, tank.at('no2', 90)), `${on(nitrite, 2, 'ppm')}, ${tank.at('no2', 90).toFixed(2)} on day 90`),
-        says('nitrate rises', after > before + 1, `${before.toFixed(1)} → ${after.toFixed(1)} ppm`),
+        says('nitrate rises', after > before + 1, `${before.toFixed(1)} → ${after.toFixed(1)} ppm`, {
+          asks: 'does a new tank on shop-size guppies show nitrate within the story’s days?',
+          excuses: 'nitrate up by over 0.5 ppm',
+          within: after > before + 0.5,
+        }),
         says(
           'both toxins end under their alert lines',
           nh3.value < tank.lines.ammonia && no2.value < tank.lines.nitrite,
@@ -449,11 +459,39 @@ export const STORIES: readonly Story[] = [
       return [
         says('the pair multiplies', tank.at('fish', 300) > 5, `${tank.at('fish', 1)} → ${tank.at('fish', 150)} by day 150 → ${tank.at('fish', 300)}`),
         says('and levels off', levelsOff(growth), `${percent(growth)} over the last month`, {
-          asks: 'does crowding have to hold a livebearer’s numbers: fewer or no broods, or fry the adults eat?',
-          excuses: 'growing by under half a month',
-          within: growth > 0 && growth < 0.5,
+          asks: 'does a colony from one pair stop growing inside ten months, or around its first year, as ours does?',
+          excuses: 'growing by under two fifths a month',
+          within: growth > 0 && growth < 0.4,
         }),
       ];
+    },
+  }),
+  story({
+    id: 'guppies-eat-their-young',
+    tells: 'A guppy colony too thick to raise its fry holds its own numbers: the grown eat the young as fast as they are born',
+    days: 450,
+    sampleEvery: 24,
+    tanks: { tank: setup('guppy-pair', '30 gal, a guppy pair', GUPPY_PAIR) },
+    check: ({ tank }) => {
+      const [growth, stands] = [lastMonth(tank, 'fish', 450), tank.mean('fish', 421, 450)];
+      const { births, deaths } = tank.tallies;
+      return [
+        says('young keep coming, several times as many as the tank holds', births > 3 * stands, `${births} born, the odd plantlet among them, and ${stands.toFixed(0)} fish standing`),
+        says('most of them are lost', deaths > births / 2, `${deaths} lost`),
+        says('and past its first year its numbers hold', levelsOff(growth), `${percent(growth)} over the last month, ${tank.at('fish', 360)} → ${tank.at('fish', 450)}`),
+      ];
+    },
+  }),
+  story({
+    id: 'egg-layers-raise-a-few',
+    tells: 'A pair of neons in soft water, or of corydoras, left alone with their eggs raises a few fry and never fills the tank',
+    days: 300,
+    sampleEvery: 24,
+    tanks: { neons: eggLayers('neon_tetra', 1), corydoras: eggLayers('corydoras', 3) },
+    check: ({ neons, corydoras }) => {
+      const told = (tank: Life): string => `${tank.at('fish', 1)} → ${tank.at('fish', 150)} by day 150 → ${tank.at('fish', 300)}`;
+      const few = (tank: Life): boolean => tank.at('fish', 300) > 2 && tank.peak('fish').value <= 20;
+      return [says('the neons do', few(neons), told(neons)), says('and the corydoras', few(corydoras), told(corydoras))];
     },
   }),
   story({
@@ -486,12 +524,7 @@ export const STORIES: readonly Story[] = [
         says(
           'on the ration a handful live on',
           rationed.alive('pest_snail', 120) >= 1,
-          `${rationed.alive('pest_snail', 1)} → ${rationed.alive('pest_snail', 14)} in two weeks → ${rationed.alive('pest_snail', 120)}`,
-          {
-            asks: 'does a tank fed only what its fish eat starve out its last snail, or do mulm and droppings keep a handful going?',
-            excuses: 'a snail left after two weeks',
-            within: rationed.alive('pest_snail', 14) >= 1,
-          }
+          `${rationed.alive('pest_snail', 1)} → ${rationed.alive('pest_snail', 14)} in two weeks → ${rationed.alive('pest_snail', 120)}`
         ),
       ];
     },

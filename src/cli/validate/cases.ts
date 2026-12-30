@@ -28,6 +28,13 @@ export const OPEN_READINGS: Record<string, OpenReadings> = {
       excused: [0.3, 2.5],
     },
   },
+  'shrimp-fish': {
+    cherry_shrimp_mass: {
+      asks: 'do six neon tetras hold a cherry shrimp colony down by eating its young, and how far: ours leave it, ten months on, some two fifths of what it grows to without them?',
+      answered: [0.01, 1],
+      excused: [0.01, 1.1],
+    },
+  },
   'old-tank': {
     po4: {
       asks: 'does phosphate climb past 6 ppm in three months on a tenth changed a month, or does a real bed bind what ours leaves in the water?',

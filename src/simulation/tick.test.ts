@@ -212,7 +212,7 @@ describe('tick determinism', () => {
 
   const UNEATEN_EGGS: TunableConfig = {
     ...DEFAULT_CONFIG,
-    livestock: { ...DEFAULT_CONFIG.livestock, eggPredationRate: 0 },
+    livestock: { ...DEFAULT_CONFIG.livestock, eggFinding: 0 },
   };
 
   function fortnight(rngSeed: number): SimulationState {

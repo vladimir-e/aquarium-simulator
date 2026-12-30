@@ -53,6 +53,8 @@ export interface FishAhead {
   vitality: VitalityResult;
   /** Its budget's hour: its pace, what it digested, what the budget did. */
   hour: FishHour;
+  /** The rate an hour the larger fish take it at. */
+  hunted: number;
   /** Whether it spawns or fathers a brood over the hour. */
   broods: boolean;
 }
@@ -129,6 +131,7 @@ export function readHourAhead(state: SimulationState, config: TunableConfig): Ho
     fish: state.fish.map((fish, i) => ({
       vitality: livestock.vitalities[i],
       hour: livestock.hours[i],
+      hunted: livestock.hunted[i],
       broods: bodies.bred.has(fish.id),
     })),
     colonies: livestock.colonies,

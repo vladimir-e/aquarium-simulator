@@ -53,19 +53,20 @@ export function eggHarmRate(
 }
 
 /**
- * Share of a laid clutch the tank's fish eat an hour, as a first-order rate,
- * `predatorMass` the grams by which they outweigh an egg; a carried brood is
+ * Share of a laid clutch the tank's fish eat an hour, as a first-order rate:
+ * what they clear of prey an egg's length, `cleared` litres an hour, and
+ * `eggFinding` times over, since it lies where it was laid. A carried brood is
  * out of their reach.
  */
 export function eggPredationRate(
   clutch: Pick<Clutch, 'species' | 'motherId'>,
-  predatorMass: number,
+  cleared: number,
   waterVolume: number,
   config: LivestockConfig
 ): number {
   if (clutch.motherId !== undefined || waterVolume <= 0) return 0;
   const { clutchExposure } = FISH_SPECIES_DATA[clutch.species].breeding;
-  return (config.eggPredationRate * clutchExposure * predatorMass) / waterVolume;
+  return (config.eggFinding * clutchExposure * cleared) / waterVolume;
 }
 
 /** Development a clutch gains an hour in water this warm: its species' incubation at the supply pace and ω, the oxygen's. */
