@@ -1,5 +1,6 @@
 import { isRinseWater, MAX_DOSE_ML, MAX_ROOT_TABS } from '../../simulation/index.js';
-import { DAILY, MONTHLY, TRIM_TARGET, WEEKLY, type Chore, type Schedule, type ScheduleEntry } from '../../keeper/index.js';
+import type { Chore, Schedule, ScheduleEntry } from '../../keeper/index.js';
+import { DAILY, MONTHLY, TRIM_TARGET, WEEKLY } from './setups.js';
 
 type ScheduleFlag =
   | ({ every: number } & (
@@ -136,9 +137,12 @@ export function parseScheduleFlag(flag: string, value: string | undefined): Sche
   };
 }
 
+/** The schedule with every chore of a type replaced where the first of them stood, or dropped. A trim takes the thinning after it along. */
 export function withOverride(schedule: Schedule, { type, entry }: ScheduleOverride): Schedule {
-  const at = schedule.findIndex((e) => e.action.type === type);
-  const rest = schedule.filter((e) => e.action.type !== type);
+  const replaced: Chore['type'][] = type === 'trimPlants' ? [type, 'thinPlanting'] : [type];
+  const at = schedule.findIndex((e) => replaced.includes(e.action.type));
+  const rest = schedule.filter((e) => !replaced.includes(e.action.type));
   if (entry === null) return rest;
-  return at === -1 ? [...rest, entry] : [...rest.slice(0, at), entry, ...rest.slice(at)];
+  const added: Schedule = type === 'trimPlants' ? [entry, { ...entry, action: { type: 'thinPlanting' } }] : [entry];
+  return at === -1 ? [...rest, ...added] : [...rest.slice(0, at), ...added, ...rest.slice(at)];
 }

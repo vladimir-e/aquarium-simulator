@@ -37,10 +37,10 @@ for (let hour = 0; hour < 24; hour++) {
 
 | Capability | Exports of `aquarium-simulator/keeper` | What it gives you |
 |---|---|---|
-| Describe a keeper | `Keeper`, `Schedule`, `ScheduleEntry`, `Chore`, `Device`, `DAILY`, `WEEKLY`, `MONTHLY`, `TRIM_TARGET`, `VACUUM_SHARE` | A schedule of recurring and one-off chores as plain data, with the usual periods and amounts |
+| Describe a keeper | `Keeper`, `Schedule`, `ScheduleEntry`, `Chore`, `Device`, `SwitchOff` | A schedule of recurring and one-off chores as plain data, and the hour they are done at |
 | Run it | `runForward`, `RunOptions`, `RunLength`, `Run`, `Refusal`, `History` | The tank some days on, a history of the way there, and every chore refused |
-| Do one chore | `doChore` | A chore done now, answered as `applyAction` answers |
-| Read its clock | `KEEPER_HOUR`, `SAMPLE_HOUR`, `dayOf` | The hours chores and samples fall at, and the day a tick falls on, from 1 |
+| Do one chore | `doChore`, `ChoreResult` | A chore done now, answered as `applyAction` answers, with whether the tank refused it |
+| Read its clock | `KEEPER_HOUR`, `SAMPLE_HOUR`, `dayOf` | The hours chores fall at for a keeper who names none and samples always do, and the day a tick falls on, from 1 |
 
 ## Capabilities
 

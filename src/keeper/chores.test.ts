@@ -45,9 +45,16 @@ describe('a water change with water of another hardness', () => {
     expect(refused.state).toBe(tank);
     expect(refused.message).toMatch(/water change/i);
   });
+
+  it('refuses a hardness no water has', () => {
+    for (const tapKh of [-5, NaN, Infinity]) {
+      const { state, refused } = doChore(tank, { type: 'waterChange', amount: 0.5, tapKh }, DEFAULT_CONFIG);
+      expect([state, refused]).toEqual([tank, true]);
+    }
+  });
 });
 
-describe('a trim', () => {
+describe('a thinning', () => {
   const planted = (young: number): SimulationState =>
     createSimulation(
       { tankCapacity: 75 },
@@ -59,22 +66,59 @@ describe('a trim', () => {
       },
       1
     );
-  const trim: Chore = { type: 'trimPlants', targetSize: 85 };
 
   it('pulls the youngest plants, wherever they stand in the list, until the planting fits its floor', () => {
     const crowded = planted(40);
     expect(isOvergrown(crowded)).toBe(true);
 
-    const after = act(crowded, trim);
+    const { state: after, message } = doChore(crowded, { type: 'thinPlanting' }, DEFAULT_CONFIG);
     const kept = new Set(after.plants.map(({ id }) => id));
     const pulled = crowded.plants.filter(({ id }) => !kept.has(id));
     expect(floorCover(after.plants, after.tank.capacity)).toBeLessThanOrEqual(1);
     expect(pulled.every(({ age }) => age === 0)).toBe(true);
+    expect(message).toContain(`${pulled.length} plant`);
     expect(isOvergrown({ ...after, plants: [...after.plants, pulled[0]!] })).toBe(true);
   });
 
   it('leaves a planting that fits alone', () => {
     const roomy = planted(1);
-    expect(act(roomy, trim)).toBe(roomy);
+    expect(act(roomy, { type: 'thinPlanting' })).toBe(roomy);
+  });
+
+  it('is left to its own chore by a trim of one plant in a crowded tank', () => {
+    const crowded = planted(40);
+    const { id } = crowded.plants[0]!;
+    expect(act(crowded, { type: 'trimPlants', targetSize: 30, plantId: id }).plants).toHaveLength(crowded.plants.length);
+  });
+});
+
+describe('a chore that changes nothing', () => {
+  const stocked = createSimulation({ tankCapacity: 75 }, { fish: [{ species: 'neon_tetra', count: 4 }] }, 1);
+  const empty = createSimulation({ tankCapacity: 75 }, {}, 1);
+  const refused = (state: SimulationState, chore: Chore): boolean => {
+    const result = doChore(state, chore, DEFAULT_CONFIG);
+    expect(result.state).toBe(state);
+    expect(result.message.length).toBeGreaterThan(0);
+    return result.refused;
+  };
+
+  it('is refused for what it asks, whatever its type', () => {
+    for (const shareOfStock of [-1, 0, NaN]) expect(refused(stocked, { type: 'feed', shareOfStock })).toBe(true);
+    expect(refused(empty, { type: 'trimPlants', targetSize: 0 })).toBe(true);
+    expect(refused(empty, { type: 'trimPlants', targetSize: 50, plantId: 'gone' })).toBe(true);
+    for (const hours of [0, -1, 2.5, NaN]) expect(refused(empty, { type: 'switchOff', device: 'filter', hours })).toBe(true);
+  });
+
+  it('is not refused for finding nothing to do', () => {
+    const idle: Chore[] = [
+      { type: 'feed', shareOfStock: 0.01 },
+      { type: 'trimPlants', targetSize: 85 },
+      { type: 'thinPlanting' },
+      { type: 'scrubAlgae' },
+      { type: 'topOff' },
+      { type: 'sellFry' },
+      { type: 'rescape' },
+    ];
+    expect(idle.filter((chore) => refused(empty, chore))).toEqual([]);
   });
 });

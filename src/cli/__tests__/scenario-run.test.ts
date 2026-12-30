@@ -1,11 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { DEFAULT_CONFIG } from '../../simulation/config/index.js';
 import { scheduledLightHistory } from '../../simulation/equipment/index.js';
-import { VACUUM_SHARE } from '../../keeper/index.js';
 import { READINGS } from '../scenarios/readings.js';
 import { toJson } from '../scenarios/report.js';
 import { runScenario, sampleDays } from '../scenarios/run.js';
-import { findSetup, openTank, toKeeper, type Setup } from '../scenarios/setups.js';
+import { VACUUM_SHARE, findSetup, openTank, toKeeper, type Setup } from '../scenarios/setups.js';
 
 describe('sampleDays', () => {
   it('keeps the standard days up to the run and appends a non-standard last day', () => {

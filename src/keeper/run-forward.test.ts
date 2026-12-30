@@ -44,6 +44,19 @@ describe('a schedule', () => {
     expect(doses([{ on: 2, action: { type: 'dose', amountMl: 1 } }], 5)).toEqual([eveningOf(2)]);
   });
 
+  it('keeps a recurring chore to the days from one until another, both among them', () => {
+    const action = { type: 'dose', amountMl: 1 } as const;
+    expect(doses([{ every: 2, from: 4, until: 8, action }], 12)).toEqual([4, 6, 8].map(eveningOf));
+    expect(doses([{ every: 5, from: 6, action }], 12)).toEqual([eveningOf(10)]);
+  });
+
+  it('is done at the hour its keeper names, and refuses one no day has', () => {
+    const at = (hour: number): Run =>
+      runForward(tank(), { keeper: { schedule: [{ on: 2, action: { type: 'dose', amountMl: 1 } }], hour }, config, days: 3 });
+    expect(at(7).state.logs.filter(({ message }) => /dosed/i.test(String(message))).map(({ tick: when }) => when)).toEqual([24 + 7]);
+    for (const hour of [-1, 24, 7.5, NaN]) expect(() => at(hour)).toThrow(RangeError);
+  });
+
   it('feeds the share of the stock the fish weigh that day, and nothing to an empty tank', () => {
     const share = 0.02;
     const schedule: Schedule = [{ every: 1, action: { type: 'feed', shareOfStock: share } }];
@@ -70,6 +83,40 @@ describe('a device switched off', () => {
   it('stays off without them', () => {
     const { state } = run(lit, [{ on: 1, action: { type: 'switchOff', device: 'light' } }], { days: 4 });
     expect(state.equipment.light.enabled).toBe(false);
+  });
+
+  const off = (on: number, hours?: number): Schedule[number] => ({ on, action: { type: 'switchOff', device: 'light', hours } });
+  const darkHours = (schedule: Schedule, days: number): number =>
+    [...hourly(lit, schedule, days).values()].filter(({ equipment }) => !equipment.light.enabled).length;
+
+  it('stays off until the last of its outages is over, whichever is listed first', () => {
+    for (const schedule of [[off(1, 48), off(2, 6)], [off(2, 6), off(1, 48)]]) expect(darkHours(schedule, 6)).toBe(48);
+    expect(darkHours([off(1, 30), off(2, 30)], 6)).toBe(24 + 30);
+    expect(run(lit, [off(1, 30), off(2, 30)], { days: 6 }).refusals).toEqual([]);
+  });
+
+  it('stays off for good once it has failed, whatever outage comes after', () => {
+    expect(run(lit, [off(1), off(2, 6)], { days: 5 }).state.equipment.light.enabled).toBe(false);
+  });
+
+  it('is refused where the tank does not run it, and never comes on', () => {
+    const unlit = tank({ light: { enabled: false } });
+    const { state, refusals } = run(unlit, [off(1, 6), off(3)], { days: 5 });
+    expect(state.equipment.light.enabled).toBe(false);
+    expect(refusals.map(({ tick: at }) => at)).toEqual([eveningOf(1), eveningOf(3)]);
+  });
+
+  it('is refused, and stays on, for hours that are not whole and 1 or more', () => {
+    const { state, refusals } = run(lit, [off(1, 0), off(2, 2.5)], { days: 4 });
+    expect(state.equipment.light.enabled).toBe(true);
+    expect(refusals).toHaveLength(2);
+  });
+
+  it('comes back at the join of two runs where its hours end there', () => {
+    const schedule = [off(1, 6)];
+    const first = run(lit, schedule, { untilTick: eveningOf(1) + 6 });
+    expect(first.state.equipment.light.enabled).toBe(false);
+    expect(run(first.state, schedule, { days: 2 }).state).toStrictEqual(run(lit, schedule, { untilTick: eveningOf(3) + 6 }).state);
   });
 });
 
@@ -114,8 +161,8 @@ describe('runForward', () => {
     expect([...first.history, ...second.history]).toStrictEqual(whole.history);
   });
 
-  it('samples the tank once a day, and at any tick asked for', () => {
-    const { history } = runForward(stocked, { keeper: { schedule: [] }, config, days: 3, sampleAt: [30, 38] });
+  it('samples the tank once a day, and at any tick asked for but the first', () => {
+    const { history } = runForward(stocked, { keeper: { schedule: [] }, config, days: 3, sampleAt: [0, 30, 38] });
     expect(history.map((state) => state.tick)).toEqual([SAMPLE_HOUR, 30, 24 + SAMPLE_HOUR, 48 + SAMPLE_HOUR]);
   });
 

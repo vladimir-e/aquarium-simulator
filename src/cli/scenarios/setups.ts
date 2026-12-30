@@ -6,11 +6,6 @@ import type { FilterType } from '../../simulation/equipment/filter.js';
 import type { HardscapeType } from '../../simulation/equipment/hardscape.js';
 import { FISH_SPECIES_DATA, type FishSpecies } from '../../simulation/livestock/species.js';
 import {
-  DAILY,
-  MONTHLY,
-  TRIM_TARGET,
-  VACUUM_SHARE,
-  WEEKLY,
   type Chore,
   type Keeper,
   type Schedule,
@@ -66,6 +61,13 @@ export interface Setup {
   rescue?: { day: number; share: number; tapKh: number };
   bands?: BandOverrides;
 }
+
+export const DAILY = 1;
+export const WEEKLY = 7;
+export const MONTHLY = 30;
+
+export const TRIM_TARGET = 85;
+export const VACUUM_SHARE = 0.15;
 
 const LIGHTS_ON = 10;
 const HEATER_WATTS_PER_GALLON = 5;
@@ -158,7 +160,7 @@ const weekly = (action: Chore): ScheduleEntry => ({ every: WEEKLY, action });
 
 const dose = (amountMl: number): ScheduleEntry => weekly({ type: 'dose', amountMl });
 const rootTab = (count: number): ScheduleEntry => ({ every: MONTHLY, action: { type: 'rootTab', count } });
-const trim = weekly({ type: 'trimPlants', targetSize: TRIM_TARGET });
+const trim: Schedule = [weekly({ type: 'trimPlants', targetSize: TRIM_TARGET }), weekly({ type: 'thinPlanting' })];
 
 const maintained: Schedule = [
   weekly({ type: 'waterChange', amount: 0.25 }),
@@ -194,7 +196,7 @@ function breedingPair(name: string, species: FishSpecies, heads: Band): Setup {
       { species, count: 1, sex: 'male' },
     ],
     cycled: true,
-    schedule: [...maintained, dose(2), trim],
+    schedule: [...maintained, dose(2), ...trim],
     bands: { fish: heads },
   };
 }
@@ -229,7 +231,7 @@ function shrimpTank(name: string, about: string, fish: SeedFishGroup[], mass: Ba
       daily({ type: 'topOff' }),
       daily({ type: 'feed', amount: 0.03 }),
       dose(1),
-      trim,
+      ...trim,
     ],
     bands: { cherry_shrimp_mass: mass },
   };
@@ -257,7 +259,7 @@ export const SETUPS: Setup[] = [
     ],
     fish: [{ species: 'betta', count: 1, sex: 'male' }],
     cycled: true,
-    schedule: [...maintained, dose(1), trim],
+    schedule: [...maintained, dose(1), ...trim],
   },
   {
     name: 'low-tech',
@@ -284,7 +286,7 @@ export const SETUPS: Setup[] = [
       { species: 'corydoras', count: 4, sex: 'female' },
     ],
     cycled: true,
-    schedule: [...maintained, dose(4), trim],
+    schedule: [...maintained, dose(4), ...trim],
   },
   {
     name: 'high-tech',
@@ -312,7 +314,7 @@ export const SETUPS: Setup[] = [
       { species: 'corydoras', count: 6, sex: 'female' },
     ],
     cycled: true,
-    schedule: [...maintained, trim],
+    schedule: [...maintained, ...trim],
     bands: {
       co2: {
         green: [15, CO2_EDGE],
@@ -348,7 +350,7 @@ export const SETUPS: Setup[] = [
       { species: 'guppy', count: 6, sex: 'male' },
     ],
     cycled: true,
-    schedule: [...maintained, dose(8), trim, rootTab(4)],
+    schedule: [...maintained, dose(8), ...trim, rootTab(4)],
   },
   {
     name: 'sword-gravel',
@@ -369,7 +371,7 @@ export const SETUPS: Setup[] = [
     fish: [{ species: 'neon_tetra', count: 8, sex: 'female' }],
     colonies: [{ species: 'nerite', count: 4 }],
     cycled: true,
-    schedule: [...maintained, dose(2), trim, rootTab(4)],
+    schedule: [...maintained, dose(2), ...trim, rootTab(4)],
   },
   {
     name: 'low-flow',
@@ -416,7 +418,7 @@ export const SETUPS: Setup[] = [
     ],
     fish: [{ species: 'guppy', count: 8, sex: 'male' }],
     cycled: true,
-    schedule: [...maintained, dose(2), trim],
+    schedule: [...maintained, dose(2), ...trim],
     bands: {
       temp: { green: [62, 76], amber: [56, 80], why: 'unheated: room temperature is the point' },
     },
@@ -446,7 +448,7 @@ export const SETUPS: Setup[] = [
       { species: 'guppy', count: 6, sex: 'male' },
     ],
     cycled: true,
-    schedule: [...maintained, dose(4), trim, rootTab(4)],
+    schedule: [...maintained, dose(4), ...trim, rootTab(4)],
     bands: {
       temp: { green: [86, 94], amber: [82, 98], why: 'a hot room and no chiller: the heat is the point' },
       fish: { green: [0.2, 1], amber: [0, 1], why: 'weeks at 90 °F take the cool-water fish and leave the hardiest' },
@@ -487,7 +489,7 @@ export const SETUPS: Setup[] = [
       weekly({ type: 'scrubAlgae' }),
       daily({ type: 'topOff' }),
       daily({ type: 'feed', shareOfStock: FEED_SHARE_OF_STOCK }),
-      trim,
+      ...trim,
     ],
     bands: {
       ph: { green: [4.8, 8], amber: [4.3, 8.5], why: 'with its KH spent the tank ends acid: the collapse is the point' },
@@ -541,7 +543,7 @@ export const SETUPS: Setup[] = [
       daily({ type: 'topOff' }),
       daily({ type: 'feed', shareOfStock: 3 * FEED_SHARE_OF_STOCK }),
       dose(2),
-      trim,
+      ...trim,
     ],
     bands: {
       pest_snail_mass: { green: [0.2, 20], amber: [0.05, 50], why: 'overfeeding is what a snail boom is made of: tens within months, and hundreds past them' },
