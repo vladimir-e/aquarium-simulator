@@ -58,10 +58,21 @@ export function historyOf(state: SimulationState, config: TunableConfig, logs: r
   return history;
 }
 
-/** Two histories of one tank, back to back, as the history of the one run. A tick both sampled reads as the later has it. */
+/** The species there was one of at any sample. */
+const everAlive = (alive: History['alive']): History['alive'] =>
+  Object.fromEntries(Object.entries(alive).filter(([, counts]) => counts.some((count) => count > 0)));
+
+/**
+ * Two histories of one tank, back to back, as the history of the one run. The
+ * tick they meet at, where both sampled it, reads as the later has it. Throws
+ * where the later starts before the earlier ends.
+ */
 export function joinHistory(earlier: History, later: History): History {
-  const from = later.ticks[0] ?? Infinity;
-  const kept = earlier.ticks.filter((tick) => tick < from).length;
+  const [end, start] = [earlier.ticks[earlier.ticks.length - 1], later.ticks[0]];
+  if (end !== undefined && start !== undefined && end > start) {
+    throw new RangeError(`joinHistory: histories join back to back, got one that ends at tick ${end} and one that starts at ${start}`);
+  }
+  const kept = earlier.ticks.length - (end !== undefined && end === start ? 1 : 0);
   const species = new Set([...Object.keys(earlier.alive), ...Object.keys(later.alive)]);
   const none = (length: number): number[] => Array.from({ length }, () => 0);
   return {
@@ -69,11 +80,13 @@ export function joinHistory(earlier: History, later: History): History {
     readings: Object.fromEntries(
       READING_IDS.map((id) => [id, [...earlier.readings[id].slice(0, kept), ...later.readings[id]]])
     ) as History['readings'],
-    alive: Object.fromEntries(
-      [...species].map((name) => [
-        name,
-        [...(earlier.alive[name]?.slice(0, kept) ?? none(kept)), ...(later.alive[name] ?? none(later.ticks.length))],
-      ])
+    alive: everAlive(
+      Object.fromEntries(
+        [...species].map((name) => [
+          name,
+          [...(earlier.alive[name]?.slice(0, kept) ?? none(kept)), ...(later.alive[name] ?? none(later.ticks.length))],
+        ])
+      )
     ),
     chores: [...earlier.chores, ...later.chores],
     refusals: [...earlier.refusals, ...later.refusals],
@@ -92,7 +105,7 @@ export function lastSamples(history: History, samples: number): History {
     ...history,
     ticks: history.ticks.slice(start),
     readings: cut(history.readings) as History['readings'],
-    alive: cut(history.alive) as History['alive'],
+    alive: everAlive(cut(history.alive) as History['alive']),
     chores: since(history.chores),
     refusals: since(history.refusals),
   };

@@ -85,6 +85,21 @@ describe('joining histories', () => {
     expect(changed.tallies).toMatchObject({ hours: 3 });
     expect(changed.tallies.waterChangedL).toBeGreaterThan(0);
   });
+
+  it('refuses a later one that starts before the earlier ends', () => {
+    const first = hourly(neons, [], 5).history;
+    const rerun = hourly(hourly(neons, [], 2).state, [], 5).history;
+    expect(() => joinHistory(first, rerun)).toThrow(RangeError);
+  });
+
+  it('forgets a species that came and went between samples', () => {
+    const { state: stood, history } = hourly(empty, [], 1);
+    const added = add(stood, 'neon_tetra');
+    const removed = applyAction(added, { type: 'removeFish', fishId: added.fish[0]!.id }).state;
+    const during = joinHistory(history, historyOf(added, config));
+    expect(during.alive).toEqual({ neon_tetra: [1] });
+    expect(joinHistory(during, historyOf(removed, config)).alive).toEqual({});
+  });
 });
 
 describe('the last samples of a history', () => {
@@ -98,6 +113,12 @@ describe('the last samples of a history', () => {
     expect(last.chores.map(({ tick }) => tick)).toEqual([eveningOf(3)]);
     expect(last.tallies).toEqual(history.tallies);
     expect(lastSamples(history, 1000)).toBe(history);
+  });
+
+  it('forgets a species none of them holds', () => {
+    const { state, history } = hourly(add(empty, 'guppy'), [], 2);
+    const later = hourly({ ...state, fish: neons.fish }, [], 4).history;
+    expect(Object.keys(lastSamples(joinHistory(history, later), 2).alive)).toEqual(['neon_tetra']);
   });
 });
 

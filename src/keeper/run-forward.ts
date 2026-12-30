@@ -14,7 +14,7 @@ export type RunOptions = RunLength & {
   config: TunableConfig;
   /** Called with the tank every hour of the run leaves, the one it starts from left out. */
   observe?: (state: SimulationState) => void;
-  /** Hours between the samples the history takes, whole and 1 or more, counted so they fall on `SAMPLE_HOUR`; once a day when left out. */
+  /** Hours between the samples the history takes, whole and 1 or more; once a day when left out. `SAMPLE_HOUR` is always among them where the day divides evenly. */
   sampleEvery?: number;
   /** Ticks to sample beside those, the one the run starts from left out. */
   sampleAt?: Iterable<number>;
