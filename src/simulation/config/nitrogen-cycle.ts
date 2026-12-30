@@ -60,6 +60,8 @@ export interface NitrogenCycleConfig {
   anoxicDeathRate: number;
   /** Dissolved O2 (mg/L) at which death stands halfway between the two */
   survivalOxygenHalfSaturation: number;
+  /** mg of O2 that burning one bacteria unit's biomass takes */
+  bacteriaOxygenDemand: number;
   /** Boundary layer over an open surface in still water, cm */
   stillFilm: number;
   /** The same at `briskTurnover`, cm */
@@ -120,10 +122,10 @@ export const nitrogenCycleDefaults: NitrogenCycleConfig = {
   //
   // This constant is the units convention rather than a fitted value. The three
   // constants above and here — throughput R, ceiling density K, seeding rate s —
-  // carry an exact gauge symmetry: (R → αR, K → K/α, s → s/α)
-  // produces bit-identical trajectories, because a population only ever enters
-  // the model multiplied by R or divided by K. Three numbers, two physical
-  // degrees of freedom. Pinning K to a real biofilm density spends the spare
+  // carry an exact gauge symmetry with the biomass demand D: (R → αR, K → K/α,
+  // s → s/α, D → αD) produces identical trajectories, because a population only
+  // ever enters the model multiplied by R or D or divided by K. Four numbers,
+  // three physical degrees of freedom. Pinning K to a real biofilm density spends the spare
   // one on meaning, and gives the literature cross-check on R something to
   // check against.
   bacteriaPerCm2: 10,
@@ -146,6 +148,12 @@ export const nitrogenCycleDefaults: NitrogenCycleConfig = {
   // a terminal oxidase's affinity, thirty times under the AOB growth constant. A tank
   // short of air slows its colony long before it kills any of it.
   survivalOxygenHalfSaturation: 0.01,
+  // Maintenance decay in oxygen is the cells burning themselves, so it breathes
+  // what their biomass takes to oxidise. Hand-set at 0.7 pg of O₂ a cell, half a
+  // picogram of dry mass at 1.42 mg/mg; the growth yields of wastewater models,
+  // 0.18 g COD per g of N for AOB and 0.06 for NOB, over the units each guild
+  // makes per mg of N here come to 0.85 and 0.51.
+  bacteriaOxygenDemand: 0.0007,
   // Film theory, k = D/δ: a millimetre of still water over a surface and a tenth of it in a brisk current pass 0.7 to 7 cm/h.
   stillFilm: 0.1,
   briskFilm: 0.01,
@@ -200,6 +208,7 @@ export const nitrogenCycleConfigMeta: NitrogenCycleConfigMeta[] = [
   { key: 'bacteriaDeathRate', label: 'Bacteria Death Rate', unit: '/tick at 20 °C', step: 0.00001 },
   { key: 'anoxicDeathRate', label: 'Anoxic Death Rate', unit: '/tick at 20 °C', step: 0.001 },
   { key: 'survivalOxygenHalfSaturation', label: 'Survival O2 Half-Saturation', unit: 'mg/L', min: 0.001, max: 0.1, step: 0.001 },
+  { key: 'bacteriaOxygenDemand', label: 'Biomass O2 Demand', unit: 'mg O₂/unit', min: 0.0001, max: 0.003, step: 0.0001 },
   { key: 'stillFilm', label: 'Still Boundary Layer', unit: 'cm', min: 0.02, max: 0.5, step: 0.01 },
   { key: 'briskFilm', label: 'Brisk Boundary Layer', unit: 'cm', min: 0.002, max: 0.02, step: 0.001 },
   { key: 'briskTurnover', label: 'Brisk Turnover', unit: 'x/hr', min: 2, max: 20, step: 1 },

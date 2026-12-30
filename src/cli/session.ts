@@ -21,9 +21,9 @@ import type { HistorySnapshot } from './history.js';
  * v26 put the nitrifiers where they sit. `Resources` trades `aob` and `nob`
  *    for a population of each on the tank's surfaces, in the bed and on the
  *    filter media, and `NitrogenCycleConfig` gains `anoxicDeathRate`,
- *    `survivalOxygenHalfSaturation`, `nobAmmoniaInhibition` and the four that
- *    set delivery. A v25 session parses and its colony is
- *    `NaN` on the first tick.
+ *    `survivalOxygenHalfSaturation`, `bacteriaOxygenDemand`,
+ *    `nobAmmoniaInhibition` and the four that set delivery. A v25 session
+ *    parses and its colony is `NaN` on the first tick.
  * v25 fed the ammonia-oxidisers on free NH₃.
  *    `NitrogenCycleConfig.aobAmmoniaHalfSaturation` is ppm of it rather than of
  *    total ammonia, and `Resources.kh` is signed. A v24 session parses and its

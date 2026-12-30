@@ -27,7 +27,7 @@ to keep earning.
 | Delivery | <Badge text="settled" variant="success" /> | Every habitat has a finite one: ammonia, nitrite and oxygen inside it settle where what the water brings pays what the colony takes. Open surfaces are fed by diffusion over a film the current thins. |
 | Porewater exchange | <Badge text="scaffolding" variant="caution" /> | One hand-set pace for every bed: gravel passes no more water than sand or soil. Plant leaves carry no biofilm. |
 | Media surface | <Badge text="scaffolding" variant="caution" /> | One hand-set area per filter class, low beside real media, so the media crowd early and leave the open surfaces a large minority of the colony. |
-| A stopped filter | <Badge text="scaffolding" variant="caution" /> | Media with no flow run out of oxygen and their colony dies off by the hour, at a pace hand-set from what keepers report. A resting colony has so much capacity spare that the survivors cover most of the loss, so an outage does not yet crash a tank. |
+| A stopped filter | <Badge text="scaffolding" variant="caution" /> | Media whose flow stops breathe their water airless and their colony dies off by the hour, at a pace hand-set from what keepers report, on an upkeep whose oxygen cost is hand-set too. A resting colony has so much capacity spare that the survivors cover most of the loss, so an outage does not yet crash a tank. |
 | Oxygen limitation | <Badge text="settled" variant="success" /> | Monod on both guilds, NOB's half-saturation nearly 4× AOB's — which is where standing nitrite comes from. Death climbs only once the oxygen is all but gone. |
 | Ammonia overdose | <Badge text="settled" variant="success" /> | Free NH₃ slows NOB, smoothly and from the first trace, and leaves AOB alone — why an overdosed cycle sticks on nitrite. The free nitrous acid that slows both guilds in acid water is not modelled. |
 | Filter clean and media swap | <Badge text="scaffolding" variant="caution" /> | Each takes its share of the media's colony at once, at hand-set shares. Cells never move from one habitat to another, so fresh media recolonise only from the settling trickle and stay all but bare while the rest of the tank carries the load. |
@@ -67,8 +67,8 @@ arithmetic.
 | KH per mg NH₃ minted, as CaCO₃ | `+2.939` | `+1 × CACO3_PER_EQUIVALENT / MW_NH3` |
 | KH per mg NH₃ oxidised, as CaCO₃ | `−5.877` | `−2 × CACO3_PER_EQUIVALENT / MW_NH3` |
 
-The oxygen draw is derived from the nitrogen actually oxidised, never quoted
-separately. A tank that cannot run the reaction does not pay for it.
+The oxygen draw of each step is derived from the nitrogen actually oxidised,
+never quoted separately. A tank that cannot run the reaction does not pay for it.
 
 ### Stocks and rates
 
@@ -84,7 +84,7 @@ separately. A tank that cannot run the reaction does not pay for it.
 | `surfaceAob` · `surfaceNob` | Settling cells; growth on utilization, on the room left | Maintenance decay; suffocation; a disturbed or swapped bed, for what coats its top; a lifted piece | units of 10⁶ cells |
 | `bedAob` · `bedNob` | The same, among the bed's grains | Maintenance decay; suffocation; a disturbed or swapped bed | units of 10⁶ cells |
 | `mediaAob` · `mediaNob` | The same, on the filter media | Maintenance decay; suffocation, when the filter stops; a filter clean; swapped media or a swapped filter | units of 10⁶ cells |
-| `oxygen` | Gas exchange, elsewhere | Aerobic rot, 32/12 of the carbon it oxidises; 2.819 mg per mg NH₃ and 0.348 mg per mg NO₂⁻ oxidised | mg/L |
+| `oxygen` | Gas exchange, elsewhere | Aerobic rot, 32/12 of the carbon it oxidises; 2.819 mg per mg NH₃ and 0.348 mg per mg NO₂⁻ oxidised; the colonies' upkeep | mg/L |
 
 A water change dilutes the three nitrogen compounds but leaves the food and
 waste standing in the water; only a gravel vac takes organic matter out, and
@@ -165,7 +165,9 @@ reaction it cannot run. Decay runs on regardless and quickens once the oxygen is
 gone, so an anoxic tank loses its biofilter rather than merely pausing it.
 
 Decay is maintenance loss, not starvation. Bacteria fade over weeks rather than
-collapsing when the meal ends, which is why a tank survives a holiday.
+collapsing when the meal ends, which is why a tank survives a holiday. In oxygen
+that loss is the cells burning themselves, so a colony breathes a little,
+`bacteriaOxygenDemand` for each unit lost, whether or not it is fed.
 
 ### Where the colony lives
 
@@ -189,8 +191,8 @@ the flow and hold most of it, until they crowd and leave more to the glass and
 the hardscape. A tank with no filter still cycles, on its surfaces alone: more
 slowly fed, it holds a smaller colony and a little more ammonia.
 
-Stop the filter and nothing reaches the media: the water inside goes airless,
-its bacteria stop working and die off by the hour. The film on every open
+Stop the filter and nothing reaches the media: the colony's own breathing takes
+the last of the oxygen inside, and its bacteria stop working and die off by the hour. The film on every open
 surface thickens at the same time, so the whole tank clears less. Restarted, the
 media grow back from what is left, only as fast as the load asks for more
 bacteria than the other habitats still carry.
@@ -367,7 +369,7 @@ under [Decomposition](/reference/tunables/#decomposition).
 
 | Neighbour | Read | Written |
 |---|---|---|
-| [Water & gases](/subsystems/water-and-gases/) | `oxygen`, where the hour leaves it — rot's aerobic share and both guilds' oxidation and growth | `oxygen` — rot's draw and both oxidation steps'; `co2`, the carbon rot oxidises; `kh`, returned as rot mints ammonia and spent by ammonia oxidation |
+| [Water & gases](/subsystems/water-and-gases/) | `oxygen`, where the hour leaves it — rot's aerobic share and both guilds' oxidation and growth | `oxygen` — rot's draw, both oxidation steps' and the colonies' upkeep; `co2`, the carbon rot oxidises; `kh`, returned as rot mints ammonia and spent by ammonia oxidation |
 | [Environment](/subsystems/environment/) | `water` for ppm, `temperature` for the colonies' paces and rot's | — |
 | [Equipment](/subsystems/equipment/) | `surface` — the ceiling of the colony on the glass and hardscape; the bed's and the media's own surfaces; the circulation, which feeds the open surfaces, and the filter's flow, which feeds the media; the bed's mulm, rotting where it lies | Food and waste settle into the bed as mulm |
 | [Livestock](/subsystems/livestock/) | — | Fish eat `food`, write `ammonia` and the minerals through gill excretion, and `waste` as feces, dead bodies and dead eggs |

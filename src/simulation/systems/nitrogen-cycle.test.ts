@@ -29,7 +29,7 @@ import {
   nitrifierOxygenFactor,
   nobProcessingRateMultiplier,
 } from './nitrogen-cycle.js';
-import { REFERENCE_TEMPERATURE } from '../core/kinetics.js';
+import { monodFactor, REFERENCE_TEMPERATURE } from '../core/kinetics.js';
 import { sum } from '../core/sum.js';
 import { tierOxygen } from './index.js';
 import { tick } from '../tick.js';
@@ -223,6 +223,11 @@ describe('colonyRates in thinning water', () => {
 });
 
 const MEDIA = 1e5;
+/** mg of O₂ `population` units breathe in an hour at 20 °C to stay alive on this much oxygen. */
+const upkeep = (population: number, oxygen: number): number => {
+  const { bacteriaDeathRate, bacteriaOxygenDemand, survivalOxygenHalfSaturation } = nitrogenCycleDefaults;
+  return population * bacteriaDeathRate * bacteriaOxygenDemand * monodFactor(oxygen, survivalOxygenHalfSaturation);
+};
 const OXYGEN_PER: Record<Guild, number> = { aob: O2_PER_NH3_OXIDIZED, nob: O2_PER_NO2_OXIDIZED };
 
 describe('a habitat on a finite delivery', () => {
@@ -237,16 +242,41 @@ describe('a habitat on a finite delivery', () => {
     for (const mass of [0.5, 50, 500]) {
       for (const flow of FLOWS) {
         const hour = on(flow, { ammonia: mass, nitrite: mass });
-        const spent = sum(GUILDS.map((guild) => drawn(hour, guild, 'media') * OXYGEN_PER[guild]));
+        const spent =
+          sum(GUILDS.map((guild) => drawn(hour, guild, 'media') * OXYGEN_PER[guild])) +
+          upkeep(colonies.mediaAob + colonies.mediaNob, hour.oxygen.media);
         expect(spent).toBeGreaterThan(0);
         expect((flow * (AMPLE_O2 - hour.oxygen.media)) / spent).toBeCloseTo(1, 4);
       }
     }
   });
 
-  it('leaves an idle colony the tank’s own oxygen at any flow, and a still one none', () => {
-    for (const flow of FLOWS) expect(on(flow, {}).oxygen.media).toBe(AMPLE_O2);
-    expect(on(0, {}).oxygen.media).toBe(0);
+  it('smothers a colony without a step as its flow runs down to none, fed or idle', () => {
+    for (const ammonia of [0, 50]) {
+      const at = (flow: number): { oxygen: number; death: number } => {
+        const oxygen = on(flow, { ammonia }).oxygen.media;
+        return { oxygen, death: colonyRates('aob', REF, oxygen).deathRate };
+      };
+      const still = at(0);
+      expect(still).toEqual({ oxygen: 0, death: colonyRates('aob', REF, 0).deathRate });
+
+      const hours = Array.from({ length: 121 }, (_, i) => at(10 ** (-10 + i / 10)));
+      expect(hours[0]!.oxygen).toBeLessThan(1e-5);
+      expect(hours[0]!.death / still.death).toBeCloseTo(1, 3);
+      hours.slice(1).forEach(({ oxygen, death }, i) => {
+        expect(oxygen).toBeGreaterThan(hours[i]!.oxygen);
+        expect(death).toBeLessThan(hours[i]!.death);
+        expect(hours[i]!.death - death).toBeLessThan(still.death / 5);
+      });
+    }
+  });
+
+  it('breathes for its upkeep in proportion to its size, whatever it is fed', () => {
+    const idle = on(50, {});
+    for (const guild of GUILDS) {
+      const held = colonies[COLONY_KEYS.media[guild]] + colonies[COLONY_KEYS.surface[guild]];
+      expect(idle.oxygenConsumed[guild] / upkeep(held, AMPLE_O2)).toBeCloseTo(1, 4);
+    }
   });
 
   it('holds less oxygen inside than the tank, climbing toward it with the flow', () => {
@@ -516,14 +546,14 @@ describe('nitrify, ammonia to nitrite', () => {
     expect(nitriteProduced * (14.01 / 46.01)).toBeCloseTo(ammoniaConsumed * (14.01 / 17.03), 10);
   });
 
-  it('pays for the ammonia it oxidises at the reaction rate, not at a rate of its own', () => {
+  it('pays for the ammonia it oxidises at the reaction rate, on top of its upkeep', () => {
     const { ammoniaConsumed, oxygenConsumed } = ammoniaHour(100, 100);
 
-    expect(oxygenConsumed.aob).toBeCloseTo(ammoniaConsumed * O2_PER_NH3_OXIDIZED, 12);
+    expect(oxygenConsumed.aob - upkeep(100, AMPLE_O2)).toBeCloseTo(ammoniaConsumed * O2_PER_NH3_OXIDIZED, 12);
   });
 
-  it('spends nothing on an hour it converts nothing in', () => {
-    expect(ammoniaHour(0, 100).oxygenConsumed.aob).toBe(0);
+  it('breathes nothing with no colony or no oxygen, and its upkeep alone with nothing to eat', () => {
+    expect(ammoniaHour(0, 100).oxygenConsumed.aob).toBeCloseTo(upkeep(100, AMPLE_O2), 12);
     expect(ammoniaHour(100, 0).oxygenConsumed.aob).toBe(0);
     expect(ammoniaHour(100, 100, { oxygen: 0 }).oxygenConsumed.aob).toBe(0);
   });
@@ -601,14 +631,14 @@ describe('nitrify, nitrite to nitrate', () => {
     expect(nitrateProduced * (14.01 / 62.0)).toBeCloseTo(nitriteConsumed * (14.01 / 46.01), 10);
   });
 
-  it('pays for the nitrite it oxidises at the reaction rate, not at a rate of its own', () => {
+  it('pays for the nitrite it oxidises at the reaction rate, on top of its upkeep', () => {
     const { nitriteConsumed, oxygenConsumed } = nitriteHour(1000, 100);
 
-    expect(oxygenConsumed.nob).toBeCloseTo(nitriteConsumed * O2_PER_NO2_OXIDIZED, 12);
+    expect(oxygenConsumed.nob - upkeep(100, AMPLE_O2)).toBeCloseTo(nitriteConsumed * O2_PER_NO2_OXIDIZED, 12);
   });
 
-  it('spends nothing on an hour it converts nothing in', () => {
-    expect(nitriteHour(0, 100).oxygenConsumed.nob).toBe(0);
+  it('breathes nothing with no colony or no oxygen, and its upkeep alone with nothing to eat', () => {
+    expect(nitriteHour(0, 100).oxygenConsumed.nob).toBeCloseTo(upkeep(100, AMPLE_O2), 12);
     expect(nitriteHour(1000, 0).oxygenConsumed.nob).toBe(0);
     expect(nitriteHour(1000, 100, { oxygen: 0 }).oxygenConsumed.nob).toBe(0);
   });

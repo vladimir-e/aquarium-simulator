@@ -29,9 +29,9 @@ import type { TunableConfig } from '../../simulation/config/index.js';
  *      for a pair each on the open surfaces, in the bed and on the media —
  *      `surfaceAob`, `bedAob`, `mediaAob` and their `Nob` — and `surface`
  *      counts glass and hardscape alone. `NitrogenCycleConfig` gains
- *      `anoxicDeathRate`, `survivalOxygenHalfSaturation`, `stillFilm`,
- *      `briskFilm`, `briskTurnover`, `porewaterExchange` and
- *      `nobAmmoniaInhibition`.
+ *      `anoxicDeathRate`, `survivalOxygenHalfSaturation`,
+ *      `bacteriaOxygenDemand`, `stillFilm`, `briskFilm`, `briskTurnover`,
+ *      `porewaterExchange` and `nobAmmoniaInhibition`.
  * v40: The ammonia-oxidisers feed on free NH₃:
  *      `NitrogenCycleConfig.aobAmmoniaHalfSaturation` is ppm of it rather
  *      than of total ammonia. `Resources.kh` is signed.

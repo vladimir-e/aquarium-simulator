@@ -428,6 +428,7 @@ const NitrogenCycleConfigSchema = z
     briskTurnover: z.number(),
     porewaterExchange: z.number(),
     survivalOxygenHalfSaturation: z.number(),
+    bacteriaOxygenDemand: z.number(),
     aobOxygenHalfSaturation: z.number(),
     nobOxygenHalfSaturation: z.number(),
     aobAmmoniaHalfSaturation: z.number(),
