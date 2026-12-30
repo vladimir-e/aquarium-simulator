@@ -18,6 +18,11 @@ import type { HistorySnapshot } from './history.js';
  * missing field. Parallel to the UI's `PERSISTENCE_VERSION`. Pre-launch
  * rule is reject, not migrate.
  *
+ * v26 put the nitrifiers where they sit. `Resources` trades `aob` and `nob`
+ *    for a population of each on the tank's surfaces and on the filter media,
+ *    and `NitrogenCycleConfig` gains `anoxicDeathRate` and
+ *    `survivalOxygenHalfSaturation`. A v25 session parses and its colony is
+ *    `NaN` on the first tick.
  * v25 fed the ammonia-oxidisers on free NH₃.
  *    `NitrogenCycleConfig.aobAmmoniaHalfSaturation` is ppm of it rather than of
  *    total ammonia, and `Resources.kh` is signed. A v24 session parses and its
@@ -194,7 +199,7 @@ import type { HistorySnapshot } from './history.js';
  * v2 added `Fish.stage` + `state.clutches` (breeding) and the saturating
  *    surplus bank.
  */
-export const SESSION_VERSION = 25;
+export const SESSION_VERSION = 26;
 export const DEFAULT_SESSION_PATH = resolve(process.cwd(), '.simstate/current.json');
 
 export interface Session {

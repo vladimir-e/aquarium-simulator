@@ -15,8 +15,8 @@ import {
   type Substrate,
   type SubstrateType,
 } from './equipment/substrate.js';
-import { nitrogenCycleDefaults } from './config/nitrogen-cycle.js';
-import { ammoniaIn, calculateMaxBacteria, restingColony, sustainedColony } from './systems/nitrogen-cycle.js';
+import { AIR_SATURATED_O2 } from './config/nitrogen-cycle.js';
+import { ammoniaIn, colonyQuarters, oxygenInside, restingColony, sustainedColony } from './systems/nitrogen-cycle.js';
 import { decompose, poolShares } from './systems/decomposition.js';
 import { stepDeb } from './systems/deb.js';
 import { ration } from './systems/digestion.js';
@@ -29,10 +29,9 @@ import { mapNutrients, type NutrientVector } from './config/nutrients.js';
 import { addOrganics, foodRecipe, portion, scaleOrganics, type Organics } from './core/organics.js';
 import { alkalinityMoved, MW_NO3, NH3_TO_NO2_MASS_RATIO, PROTONS_PER_N } from './core/chemistry.js';
 import { getGhMass, getKhMass } from './resources/helpers.js';
+import { COLONY_KEYS, GUILDS, HABITATS, mapGuilds, mapHabitats, type Colonies, type Guild, type Habitat } from './resources/index.js';
 import { STOCKED_FISH_SIZE, stockFish } from './livestock/create-fish.js';
 import { createPlant } from './plants/create-plant.js';
-
-const SEEDABLE_BACTERIA = ['aob', 'nob'] as const;
 
 const SEEDABLE_SUBSTRATE = ['organicReserve', 'khReserve', 'nutrients'] as const;
 
@@ -49,7 +48,8 @@ const SEEDABLE_RESOURCES = [
   'gh',
 ] as const;
 
-export type SeedColony = Partial<Pick<Resources, (typeof SEEDABLE_BACTERIA)[number]>>;
+/** Each guild's whole population, spread over the media and the tank's surfaces as a settled one stands. */
+export type SeedColony = Partial<Record<Guild, number>>;
 
 /**
  * A colony as absolute stock, or `'cycled'` — a tank that has been running a
@@ -128,7 +128,7 @@ const CYCLED_NOB_COVERAGE = 0.01;
  */
 const CYCLED_RESERVE_FRACTION = 0.1;
 
-type StockedTank = Pick<SimulationState, 'fish' | 'resources' | 'equipment'>;
+type StockedTank = Pick<SimulationState, 'tank' | 'fish' | 'resources' | 'equipment'>;
 
 /**
  * mg of ammonia a tick the tank's stock and bed put into the water at rest:
@@ -154,24 +154,58 @@ function restingAmmoniaSupply(state: StockedTank): number {
   return ammoniaIn(addOrganics(portion(food, eaten), rotted));
 }
 
+/** The most each guild sustains in each habitat of this tank, its media full, under air-saturated water. */
+function sustainedIn(state: StockedTank): Record<Habitat, Record<Guild, number>> {
+  const { temperature } = state.resources;
+  const quarters = colonyQuarters(state);
+  return mapHabitats((habitat) => {
+    const { ceiling, flow } = quarters[habitat];
+    const oxygen = oxygenInside({ aob: ceiling, nob: ceiling }, flow, temperature, AIR_SATURATED_O2);
+    return mapGuilds((guild) => sustainedColony(guild, temperature, oxygen, ceiling));
+  });
+}
+
+/**
+ * Each guild's population spread as the live tank settles it: both habitats
+ * meet the same water, so a colony stands in each in proportion to what that
+ * habitat sustains, and none on media no water runs through.
+ */
+function spreadColony(state: StockedTank, seed: SeedColony): Colonies {
+  const sustained = sustainedIn(state);
+  const colonies: Colonies = { surfaceAob: 0, surfaceNob: 0, mediaAob: 0, mediaNob: 0 };
+  for (const guild of GUILDS) {
+    const count = seed[guild] ?? 0;
+    const media = sustained.media[guild];
+    const onMedia = media > 0 ? count * (media / (media + sustained.surface[guild])) : 0;
+    colonies[COLONY_KEYS.media[guild]] = onMedia;
+    colonies[COLONY_KEYS.surface[guild]] = count - onMedia;
+  }
+  return colonies;
+}
+
 /**
  * The colony a cycled tank carries: grown into the load its stock and bed put
  * on it at rest, and never less than a month-old fishless colony's share of
  * what the filter and the bed sustain in water this warm.
  */
-export function cycledColony(state: StockedTank): { aob: number; nob: number } {
-  const { surface, temperature } = state.resources;
-  const ceiling = calculateMaxBacteria(surface, nitrogenCycleDefaults);
+export function cycledColony(state: StockedTank): Colonies {
+  const sustained = sustainedIn(state);
   const ammonia = restingAmmoniaSupply(state);
-  const grown = (stage: 'aob' | 'nob', coverage: number, supply: number): number =>
-    Math.max(
-      coverage * sustainedColony(stage, temperature, ceiling, nitrogenCycleDefaults),
-      restingColony(stage, supply, temperature, ceiling, nitrogenCycleDefaults)
-    );
-  return {
-    aob: grown('aob', CYCLED_AOB_COVERAGE, ammonia),
-    nob: grown('nob', CYCLED_NOB_COVERAGE, ammonia * NH3_TO_NO2_MASS_RATIO),
-  };
+  const load = { aob: ammonia, nob: ammonia * NH3_TO_NO2_MASS_RATIO };
+  const coverage = { aob: CYCLED_AOB_COVERAGE, nob: CYCLED_NOB_COVERAGE };
+  const { temperature } = state.resources;
+  const quarters = colonyQuarters(state);
+
+  return spreadColony(
+    state,
+    mapGuilds((guild) => {
+      const room = sum(HABITATS.map((habitat) => (sustained[habitat][guild] > 0 ? quarters[habitat].ceiling : 0)));
+      return Math.max(
+        coverage[guild] * sum(HABITATS.map((habitat) => sustained[habitat][guild])),
+        restingColony(guild, load[guild], temperature, AIR_SATURATED_O2, room)
+      );
+    })
+  );
 }
 
 /** The organics a bed of this type and capacity still holds once cycled. */
@@ -317,11 +351,14 @@ function seedTank(state: SimulationState, seed: TankSeed): void {
   }
   writeStocks(state.resources, SEEDABLE_RESOURCES, seed.resources);
   seedBed(state);
-  writeStocks(
-    state.resources,
-    SEEDABLE_BACTERIA,
-    seed.bacteria === 'cycled' ? cycledColony(state) : seed.bacteria
-  );
+  seedColony(state);
+}
+
+/** Settles an hour-zero tank's colony as its seed records it. */
+export function seedColony(state: SimulationState): void {
+  const bacteria = state.seed?.bacteria;
+  if (bacteria === undefined) return;
+  Object.assign(state.resources, bacteria === 'cycled' ? cycledColony(state) : spreadColony(state, bacteria));
 }
 
 export function applySeed(state: SimulationState, seed: PresetSeed, plantsConfig: PlantsConfig): void {

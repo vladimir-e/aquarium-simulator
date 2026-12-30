@@ -359,8 +359,10 @@ function createValidSimulation(): PersistedSimulation {
       co2: 5,
       kh: 3000,
       gh: 4000,
-      aob: 0,
-      nob: 0,
+      surfaceAob: 0,
+      surfaceNob: 0,
+      mediaAob: 0,
+      mediaNob: 0,
     },
     environment: {
       roomTemperature: 22,

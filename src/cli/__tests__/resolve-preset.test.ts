@@ -12,8 +12,8 @@ describe('resolvePreset', () => {
     const { substrate: cycledBed, ...cycledHardware } = cycled.equipment;
 
     expect(getPresetById('planted')?.seed).toBeDefined();
-    expect(cycled.resources.aob).toBeGreaterThan(0);
-    expect(fresh.resources.aob).toBe(0);
+    expect(cycled.resources.surfaceAob).toBeGreaterThan(0);
+    expect(fresh.resources.surfaceAob).toBe(0);
     expect(freshHardware).toEqual(cycledHardware);
     expect(freshBed.type).toBe(cycledBed.type);
     expect(freshBed.organicReserve.grams).toBeGreaterThan(cycledBed.organicReserve.grams);
@@ -26,10 +26,10 @@ describe('resolvePreset', () => {
     const shipped = createPresetSimulation(resolvePreset('planted', { seeded: true }));
 
     expect(built.tank.capacity).toBe(200);
-    expect(built.resources.aob / built.resources.surface).toBeCloseTo(
-      shipped.resources.aob / shipped.resources.surface
+    expect(built.resources.surfaceAob / built.resources.surface).toBeCloseTo(
+      shipped.resources.surfaceAob / shipped.resources.surface
     );
-    expect(built.resources.aob).toBeGreaterThan(shipped.resources.aob);
+    expect(built.resources.surfaceAob).toBeGreaterThan(shipped.resources.surfaceAob);
   });
 
   it('leaves the shipped preset untouched', () => {

@@ -139,16 +139,16 @@ describe('filter readings', () => {
     expect(value(read('filter', base, 'imperial'), 'Flow').value).toBe('42 GPH');
   });
 
-  it('stops claiming flow or colonisation once it is switched off', () => {
+  it('stops claiming flow and says what becomes of the media once it is switched off', () => {
     const off: SimulationState = {
       ...base,
       equipment: { ...base.equipment, filter: { ...base.equipment.filter, enabled: false } },
     };
     const readings = read('filter', off);
     expect(value(readings, 'Flow').value).toBe('none');
-    expect(value(readings, 'Media surface').note).toBe('not colonised while off');
+    expect(value(readings, 'Media surface').note).toBe('no water reaches it, and its bacteria are suffocating');
     expect(hint('filter', off)).toEqual({
-      text: 'No biological filtration while the filter is off.',
+      text: 'While the filter is off its media runs out of oxygen, and the bacteria on it die off by the hour.',
       tone: 'muted',
     });
   });
@@ -797,10 +797,10 @@ describe('biofilter readings', () => {
     const readout = bacteriaReadout(cycled, DEFAULT_CONFIG, readHourAhead(cycled, DEFAULT_CONFIG));
 
     expect(value(readings, 'AOB · ammonia → nitrite').note).toBe(
-      `${Math.round(readout.aob.pct)} % of ceiling`
+      `${Math.round(readout.aob.pct)} % of ceiling · ${Math.round((readout.aob.onMedia / readout.aob.count) * 100)} % on the media`
     );
     expect(value(readings, 'NOB · nitrite → nitrate').note).toBe(
-      `${Math.round(readout.nob.pct)} % of ceiling`
+      `${Math.round(readout.nob.pct)} % of ceiling · ${Math.round((readout.nob.onMedia / readout.nob.count) * 100)} % on the media`
     );
   });
 

@@ -32,8 +32,10 @@ export interface HistorySnapshot {
     co2: number;
     kh: number;
     gh: number;
-    aob: number;
-    nob: number;
+    surfaceAob: number;
+    surfaceNob: number;
+    mediaAob: number;
+    mediaNob: number;
   };
   fish: { count: number; avgHealth: number };
   plants: { count: number; avgCondition: number };
@@ -75,8 +77,10 @@ export function snapshot(state: SimulationState, config: TunableConfig): History
       co2: r.co2,
       kh: r.kh,
       gh: r.gh,
-      aob: r.aob,
-      nob: r.nob,
+      surfaceAob: r.surfaceAob,
+      surfaceNob: r.surfaceNob,
+      mediaAob: r.mediaAob,
+      mediaNob: r.mediaNob,
     },
     fish: {
       count: state.fish.length,

@@ -6,6 +6,8 @@ import { produce } from 'immer';
 import {
   biofilmKept,
   calculateSurface,
+  colonisableSurface,
+  swapFilter,
   disturbBed,
   liftHardscape,
   placeHardscape,
@@ -49,7 +51,7 @@ describe('calculatePassiveResources', () => {
       expect(Number.isInteger(surface)).toBe(true);
     });
 
-    it('adds the filter, substrate and hardscape on top of the glass', () => {
+    it('adds the substrate and hardscape on top of the glass, and leaves the filter media apart', () => {
       const items: HardscapeItem[] = [
         createHardscapeItem('1', 'neutral_rock'),
         createHardscapeItem('2', 'driftwood'),
@@ -62,16 +64,16 @@ describe('calculatePassiveResources', () => {
 
       expect(passive(full).surface).toBe(
         passive(tank()).surface +
-          FILTER_SURFACE.hob +
           getSubstrateSurface('sand', 100) +
           calculateHardscapeTotalSurface(items)
       );
     });
 
-    it('counts no surface for a disabled filter', () => {
-      expect(passive(tank({ filter: { enabled: false, type: 'canister' } })).surface).toBe(
-        passive(tank()).surface
-      );
+    it('counts the media with the tank’s own, filter running or not', () => {
+      for (const enabled of [true, false]) {
+        const state = tank({ filter: { enabled, type: 'canister' } });
+        expect(colonisableSurface(state)).toBe(passive(state).surface + FILTER_SURFACE.canister);
+      }
     });
   });
 
@@ -203,7 +205,7 @@ describe('rescape', () => {
         hardscape: { items: [createHardscapeItem('rock', 'neutral_rock')] },
       }),
       (draft) => {
-        draft.resources.aob = 1000;
+        draft.resources.surfaceAob = 1000;
         for (const kind of ALGAE_KINDS) draft.algae[kind] = bloomAt(draft, kind, 40, 80);
       }
     );
@@ -213,7 +215,7 @@ describe('rescape', () => {
     const swapped = rescape(state, 'sand');
 
     expect(swapped.equipment.substrate.type).toBe('sand');
-    expect(swapped.resources.aob).toBeCloseTo(1000 * biofilmKept(state), 9);
+    expect(swapped.resources.surfaceAob).toBeCloseTo(1000 * biofilmKept(state), 9);
   });
 
   it('takes the floor’s share of every bloom out with the bed, keeping what the rest of its habitat holds', () => {
@@ -234,11 +236,29 @@ describe('rescape', () => {
   });
 });
 
+describe('swapFilter', () => {
+  const running = (): SimulationState =>
+    produce(createSimulation({ tankCapacity: 100, filter: { enabled: true, type: 'hob' } }), (draft) => {
+      Object.assign(draft.resources, { surfaceAob: 1000, surfaceNob: 500, mediaAob: 800, mediaNob: 400 });
+    });
+
+  it('takes the media’s colony out with the old filter and leaves the tank’s own', () => {
+    const { equipment, resources } = swapFilter(running(), 'canister');
+    expect(equipment.filter.type).toBe('canister');
+    expect(resources).toMatchObject({ surfaceAob: 1000, surfaceNob: 500, mediaAob: 0, mediaNob: 0 });
+  });
+
+  it('leaves a filter of the same type where it is', () => {
+    const state = running();
+    expect(swapFilter(state, 'hob')).toBe(state);
+  });
+});
+
 describe('disturbBed', () => {
   const settled = (): SimulationState =>
     produce(createSimulation({ tankCapacity: 100, substrate: { type: 'aqua_soil' } }), (draft) => {
-      draft.resources.aob = 1000;
-      draft.resources.nob = 500;
+      draft.resources.surfaceAob = 1000;
+      draft.resources.surfaceNob = 500;
       draft.resources.waste = NO_ORGANICS;
       draft.equipment.substrate.organicReserve = portion(LEAN, 2);
     });
@@ -259,9 +279,9 @@ describe('disturbBed', () => {
     const lost = 0.25 * (1 - biofilmKept(state));
     const after = disturbed(state, 0.25);
 
-    expect(after.resources.aob).toBeCloseTo(1000 * (1 - lost), 9);
-    expect(after.resources.nob).toBeCloseTo(500 * (1 - lost), 9);
-    expect(disturbed(state, 1).resources.aob).toBeCloseTo(1000 * biofilmKept(state), 9);
+    expect(after.resources.surfaceAob).toBeCloseTo(1000 * (1 - lost), 9);
+    expect(after.resources.surfaceNob).toBeCloseTo(500 * (1 - lost), 9);
+    expect(disturbed(state, 1).resources.surfaceAob).toBeCloseTo(1000 * biofilmKept(state), 9);
   });
 
   it('leaves the tank as it was for a share of nothing', () => {
@@ -285,7 +305,7 @@ describe('hardscape moves', () => {
         hardscape: { items: [createHardscapeItem('rock', 'neutral_rock')] },
       }),
       (draft) => {
-        draft.resources.aob = 1000;
+        draft.resources.surfaceAob = 1000;
       }
     );
 
@@ -293,7 +313,7 @@ describe('hardscape moves', () => {
     const state = scaped();
     const placed = placeHardscape(state, createHardscapeItem('wood', 'driftwood'));
 
-    expect(placed.resources.aob).toBe(1000);
+    expect(placed.resources.surfaceAob).toBe(1000);
     expect(placed.resources.surface).toBe(calculateSurface(placed));
     expect(placed.resources.surface).toBeGreaterThan(calculateSurface(state));
   });
@@ -305,13 +325,13 @@ describe('hardscape moves', () => {
 
   it('lifts a piece with its biofilm and stirs one slot of the bed', () => {
     const state = scaped();
-    const density = state.resources.aob / calculateSurface(state);
+    const density = state.resources.surfaceAob / calculateSurface(state);
     const stirred = getSubstrateSurface('gravel', 100) / state.tank.hardscapeSlots;
     const lifted = liftHardscape(state, 'rock');
 
     expect(lifted.equipment.hardscape.items).toEqual([]);
     expect(lifted.resources.surface).toBe(calculateSurface(lifted));
-    expect(lifted.resources.aob).toBeCloseTo(density * (lifted.resources.surface - stirred), 9);
+    expect(lifted.resources.surfaceAob).toBeCloseTo(density * (lifted.resources.surface - stirred), 9);
     expect(lifted.resources.waste.grams).toBeGreaterThan(state.resources.waste.grams);
   });
 
@@ -319,7 +339,7 @@ describe('hardscape moves', () => {
     const state = produce(scaped(), (draft) => void (draft.tank.hardscapeSlots = 0));
     const lifted = liftHardscape(state, 'rock');
 
-    expect(Number.isFinite(lifted.resources.aob)).toBe(true);
+    expect(Number.isFinite(lifted.resources.surfaceAob)).toBe(true);
     expect(lifted.equipment.substrate.organicReserve).toBe(state.equipment.substrate.organicReserve);
   });
 
@@ -357,7 +377,7 @@ describe('hardscape moves', () => {
     expect(reset.equipment.hardscape.items[0]!.tannins).toBeGreaterThan(0);
     expect(reset.equipment.substrate.organicReserve).toEqual(NO_ORGANICS);
     expect(reset.resources.surface).toBe(calculateSurface(reset));
-    expect(reset.resources.aob).toBeLessThan(state.resources.aob);
+    expect(reset.resources.surfaceAob).toBeLessThan(state.resources.surfaceAob);
   });
 
   it('takes the lifted pieces’ share of every bloom out and sets them back bare', () => {

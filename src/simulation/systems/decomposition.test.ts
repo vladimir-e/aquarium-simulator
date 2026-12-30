@@ -213,7 +213,7 @@ describe('decompositionSystem', () => {
   it('returns KH on the ammonia it mints, so rot carried on to nitrate nets the 3.57 mg CaCO3 per mg N the wastewater texts quote', () => {
     const nitrifying = produce(tank, (draft) => {
       draft.resources.ammonia = 40;
-      draft.resources.aob = 100;
+      draft.resources.surfaceAob = 100;
     });
     const nitrified = nitrogenCycleSystem.update(nitrifying, DEFAULT_CONFIG, tierOxygen(nitrifying, 'passive', DEFAULT_CONFIG));
     const perNitrogen = (from: readonly Effect[], source: string): number => {

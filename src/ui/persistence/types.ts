@@ -25,6 +25,10 @@ import type { TunableConfig } from '../../simulation/config/index.js';
  * Increment this when the structure changes in a breaking way.
  * On version mismatch, stored data is discarded.
  *
+ * v41: The nitrifiers live where they sit. `Resources` trades `aob` and `nob`
+ *      for `surfaceAob`, `surfaceNob`, `mediaAob` and `mediaNob`, and
+ *      `surface` no longer counts the filter media. `NitrogenCycleConfig`
+ *      gains `anoxicDeathRate` and `survivalOxygenHalfSaturation`.
  * v40: The ammonia-oxidisers feed on free NH₃:
  *      `NitrogenCycleConfig.aobAmmoniaHalfSaturation` is ppm of it rather
  *      than of total ammonia. `Resources.kh` is signed.
@@ -313,7 +317,7 @@ import type { TunableConfig } from '../../simulation/config/index.js';
  *     nutrient sufficiency) but its persisted shape is identical, so
  *     the bump is purely the new Fish field.
  */
-export const PERSISTENCE_VERSION = 40;
+export const PERSISTENCE_VERSION = 41;
 
 /**
  * Storage key for the unified persisted state.

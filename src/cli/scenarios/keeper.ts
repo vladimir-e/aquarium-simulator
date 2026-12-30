@@ -72,6 +72,19 @@ export function failHeater(state: SimulationState): SimulationState {
   return { ...state, equipment: { ...equipment, heater: { ...equipment.heater, enabled: false } } };
 }
 
+export interface FilterOutage {
+  day: number;
+  hours: number;
+}
+
+/** A filter left off from the keeper's hour of its day, and switched back on when its hours are up. */
+export function runOutage(state: SimulationState, { day, hours }: FilterOutage): SimulationState {
+  const { equipment } = state;
+  const off = (day - 1) * 24 + KEEPER_HOUR;
+  if (state.tick !== off && state.tick !== off + hours) return state;
+  return { ...state, equipment: { ...equipment, filter: { ...equipment.filter, enabled: state.tick !== off } } };
+}
+
 /**
  * A keeper thinning a planting that has outgrown its floor: the youngest
  * plants come out until what is left fits.

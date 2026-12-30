@@ -4,7 +4,7 @@
 
 ## Scenarios
 
-`npm run scenarios` runs every setup tank headless on a keeper's schedule and prints its readings at days 1, 7, 30, 90 and 300, each graded green/amber/red against a plausibility band. A run is 90 days by default and any length with `--days`; the final day is always sampled. Beside the water chemistry, `waste` reads the organic waste standing in the water and `mulm` what the bed holds, both in mg/L — mulm per litre of tank, `—` over a bare bottom. `AOB` and `NOB` are the colonies in bacteria units and `fish mass mean` is grams a fish, all three ungraded; `fish reserve` is how full the fish's reserves run, which drains weeks before `fish health` falls. A line under the table counts each species alive on every sample day.
+`npm run scenarios` runs every setup tank headless on a keeper's schedule and prints its readings at days 1, 7, 30, 90 and 300, each graded green/amber/red against a plausibility band. A run is 90 days by default and any length with `--days`; the final day is always sampled. Beside the water chemistry, `waste` reads the organic waste standing in the water and `mulm` what the bed holds, both in mg/L — mulm per litre of tank, `—` over a bare bottom. `AOB` and `NOB` are the colonies in bacteria units, `on media` the part of each on the filter media, and `fish mass mean` is grams a fish, all ungraded; `fish reserve` is how full the fish's reserves run, which drains weeks before `fish health` falls. A line under the table counts each species alive on every sample day.
 
 ```bash
 npm run scenarios                                  # every setup, 90 days
@@ -39,6 +39,7 @@ Tweaks apply to every setup in the run:
 | `--room=60` | Room temperature, °F |
 | `--heater=90`, `--heater=off` | Heater target, °F, or no heater: the water starts at the room's temperature. The heater keeps its rated wattage, so drive a hot tank with `--room=95 --heater=off`, as the `hot` setup does at 90 °F |
 | `--heater-off=30` | On that day the heater fails for good: the water cools from its target toward the room |
+| `--filter-off=30:12` | On that day the filter stops for that many hours, and the readings gain the days around it |
 | `--rescue=300:50%:5` | On that day, one extra water change of that share, with water at that dKH in place of the tap's |
 | `--uncycled` | Start without a cycled biofilter |
 | `--rescape=30` | On that day, lift and reset every hardscape piece and uproot every other plant |

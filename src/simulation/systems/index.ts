@@ -51,11 +51,16 @@ export {
   calculateColonyFlows,
   ammoniaIn,
   freeAmmoniaPpm,
-  calculateAmmoniaToNitrite,
-  calculateNitriteToNitrate,
-  aobCapacity,
-  nobCapacity,
+  colonyQuarters,
+  colonyCapacity,
+  colonyHour,
   colonyRates,
+  nitrify,
+  oxygenInside,
+  type ColonyRates,
+  type Nitrified,
+  type NitrifierWater,
+  type Quarters,
 } from './nitrogen-cycle.js';
 
 export {

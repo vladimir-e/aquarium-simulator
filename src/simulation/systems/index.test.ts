@@ -22,8 +22,8 @@ function fouled(food: number, oxygen: number): SimulationState {
     draft.resources.waste = portion(LEAN, food);
     draft.resources.ammonia = 20 * draft.resources.water;
     draft.resources.nitrite = 5 * draft.resources.water;
-    draft.resources.aob = 5000;
-    draft.resources.nob = 5000;
+    draft.resources.surfaceAob = 5000;
+    draft.resources.surfaceNob = 5000;
     draft.resources.oxygen = oxygen;
   });
 }

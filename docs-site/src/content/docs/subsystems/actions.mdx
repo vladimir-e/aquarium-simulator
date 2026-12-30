@@ -89,7 +89,7 @@ what a trim does to a plant.
 | Water | refilled to capacity, so a change is also a top-off |
 | Bed | with a vacuum share, the bed's mulm scaled by `1 − vacuum`; off by default |
 
-What it does **not** touch: standing `food` and `waste`, the two bacterial colonies, the
+What it does **not** touch: standing `food` and `waste`, the bacterial colonies, the
 bed's nutrient store, the film on the surfaces, and the other organisms.
 Without the vac, a change dilutes the products of the nitrogen chain while
 leaving every gram of the material still feeding it.
@@ -111,12 +111,13 @@ rating, the filter and powerhead, the doser's amount and schedule — are ordina
 fields on `state.equipment` that the host writes directly. They are not actions:
 no dispatch, no message, no refusal.
 
-The engine ships two helpers for the changes with a consequence behind them.
-Swapping the bed scales both colonies by the share of colonisable surface that
-went out with it, and takes the floor's share of the film. Writing doser
+The engine ships three helpers for the changes with a consequence behind them.
+Swapping the bed scales the colonies outside the filter by the share of the
+tank's own surface that went out with it, and takes the floor's share of the
+film. Swapping the filter takes the colonies on its media. Writing doser
 settings clamps the amount into the doser's own range. Every other setting is a
-plain assignment, and the colony feels it only when the next tick truncates it
-to whatever surface is left. A light change reaches the substrate on the next
+plain assignment — the filter's switch too, which stops the flow and leaves the
+media's colonies to die off by the hour. A light change reaches the substrate on the next
 tick, and the day's light catches up as
 [Light](/subsystems/light/#the-days-light) describes.
 

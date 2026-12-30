@@ -51,8 +51,12 @@ export interface NitrogenCycleConfig {
   nobGrowthRate: number;
   /** Max bacteria units per cm² surface */
   bacteriaPerCm2: number;
-  /** Fraction of bacteria that die per tick at 20 °C */
+  /** Fraction of bacteria that die per tick at 20 °C, with oxygen to breathe */
   bacteriaDeathRate: number;
+  /** Fraction of bacteria that die per tick at 20 °C with none */
+  anoxicDeathRate: number;
+  /** Dissolved O2 (mg/L) at which death stands halfway between the two */
+  survivalOxygenHalfSaturation: number;
   /** Dissolved O2 (mg/L) at which AOB oxidise and grow at half rate */
   aobOxygenHalfSaturation: number;
   /** Dissolved O2 (mg/L) at which NOB oxidise and grow at half rate */
@@ -114,11 +118,20 @@ export const nitrogenCycleDefaults: NitrogenCycleConfig = {
   // weeks, which is why a tank survives a holiday. A 33.5-day half-life, three
   // weeks at 25 °C. A colony settles where g·a·u·(1 − p/K) = d, so utilization
   // rests at the death rate over the growth rate the water allows, divided by
-  // the headroom 1 − p/K — 4 % AOB and 7 % NOB in air-saturated water inside
+  // the headroom 1 − p/K — 4 % AOB and 7.5 % NOB in air-saturated water inside
   // the band, further up as the water thins or leaves the band. With the
   // ceiling above, an ordinary load leaves that headroom near 1 and maintenance
   // decay is what the colony balances against.
   bacteriaDeathRate: Math.LN2 / (33.5 * 24),
+  // Hand-set: a 16 h half-life, 10 h at 25 °C, inside the 4 to 24 hours keepers
+  // give media in a stopped filter. It is not the nitrifiers' own anoxic decay —
+  // activated-sludge cultures lose 0.03–0.16 a day without oxygen, slower than
+  // with it — but stands for the foul, closed box they are shut in.
+  anoxicDeathRate: Math.LN2 / 16,
+  // Staying alive takes far less oxygen than growing does: 0.3 µM, the order of
+  // a terminal oxidase's affinity, thirty times under the AOB growth constant. A tank
+  // short of air slows its colony long before it kills any of it.
+  survivalOxygenHalfSaturation: 0.01,
   // Wiesmann's measured pair for the two guilds, and the gap between them is
   // the point: NOB are the fussier about oxygen by a factor of nearly four, so
   // a tank short of air oxidises its ammonia long after it has stopped clearing
@@ -162,6 +175,8 @@ export const nitrogenCycleConfigMeta: NitrogenCycleConfigMeta[] = [
   { key: 'nobGrowthRate', label: 'NOB Growth Rate', unit: '/tick at 20 °C', step: 0.0001 },
   { key: 'bacteriaPerCm2', label: 'Max Bacteria per cm²', unit: 'units/cm²', step: 0.5 },
   { key: 'bacteriaDeathRate', label: 'Bacteria Death Rate', unit: '/tick at 20 °C', step: 0.00001 },
+  { key: 'anoxicDeathRate', label: 'Anoxic Death Rate', unit: '/tick at 20 °C', step: 0.001 },
+  { key: 'survivalOxygenHalfSaturation', label: 'Survival O2 Half-Saturation', unit: 'mg/L', min: 0.001, max: 0.1, step: 0.001 },
   { key: 'aobOxygenHalfSaturation', label: 'AOB O2 Half-Saturation', unit: 'mg/L', min: 0.05, max: 3, step: 0.05 },
   { key: 'nobOxygenHalfSaturation', label: 'NOB O2 Half-Saturation', unit: 'mg/L', min: 0.05, max: 3, step: 0.05 },
   { key: 'aobAmmoniaHalfSaturation', label: 'AOB Free NH₃ Half-Saturation', unit: 'ppm', min: 0.001, max: 0.2, step: 0.001 },

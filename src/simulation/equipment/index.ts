@@ -228,9 +228,8 @@ export interface PassiveResourceValues {
 }
 
 /**
- * Every cm² in the tank a biofilm can colonise:
+ * Every cm² of the tank's own a biofilm can colonise, the filter media aside:
  * - Tank glass walls (calculated from capacity)
- * - Filter media (when enabled)
  * - Substrate (based on type and tank capacity)
  * - Hardscape items (rocks, driftwood, decorations)
  */
@@ -238,14 +237,15 @@ export function calculateSurface(state: SimulationState): number {
   const { tank, equipment } = state;
 
   let surface = calculateTankGlassSurface(tank.capacity);
-  if (equipment.filter.enabled) {
-    surface += getFilterSurface(equipment.filter.type);
-  }
   surface += getSubstrateSurface(equipment.substrate.type, tank.capacity);
   surface += calculateHardscapeTotalSurface(equipment.hardscape.items);
 
   return surface;
 }
+
+/** Every colonisable cm², the filter media's with the tank's own. */
+export const colonisableSurface = (state: SimulationState): number =>
+  calculateSurface(state) + getFilterSurface(state.equipment.filter.type);
 
 /**
  * Calculates passive resources from all equipment.
@@ -335,12 +335,13 @@ export function settlePassiveResources(state: SimulationState, optics: OpticsCon
 }
 
 /**
- * The share of the biofilm a tank keeps when the bed currently in it comes out.
+ * The share of the biofilm on its own surfaces a tank keeps when the bed
+ * currently in it comes out.
  *
- * A colony is a stock spread over every colonisable cm² the tank has, so a bed
- * that carries most of that surface carries most of the nitrifiers away in the
- * bucket, and whatever is laid in its place arrives sterile — which is why a
- * rescape blips even though the glass and the filter media never left the tank.
+ * That colony is a stock spread over the glass, the bed and the scape, so a bed
+ * that carries most of that surface carries most of it away in the bucket, and
+ * whatever is laid in its place arrives sterile. The media's colony sits in the
+ * filter and never notices.
  *
  * A bed that stays put costs nothing, but that is not a question about types:
  * a fresh bag of the same soil is still a new bed. The callers that can leave
@@ -369,10 +370,25 @@ export function rescape(state: SimulationState, type: SubstrateType): Simulation
 
   return produce(state, (draft) => {
     draft.equipment.substrate = laid;
-    draft.resources.aob *= kept;
-    draft.resources.nob *= kept;
+    draft.resources.surfaceAob *= kept;
+    draft.resources.surfaceNob *= kept;
     draft.resources.surface = calculateSurface(draft);
     draft.algae = clearPlace(state, 'floor');
+  });
+}
+
+/**
+ * Take the filter off and fit another: the media leave with everything living
+ * on them, and the new one's arrive sterile.
+ *
+ * Returns the same state when the filter is already of that type.
+ */
+export function swapFilter(state: SimulationState, type: FilterType): SimulationState {
+  if (state.equipment.filter.type === type) return state;
+  return produce(state, (draft) => {
+    draft.equipment.filter.type = type;
+    draft.resources.mediaAob = 0;
+    draft.resources.mediaNob = 0;
   });
 }
 
@@ -391,8 +407,8 @@ export function disturbBed(draft: SimulationState, share: number): void {
   draft.resources.waste = addOrganics(draft.resources.waste, released);
 
   const kept = 1 - stirred * (1 - biofilmKept(draft));
-  draft.resources.aob *= kept;
-  draft.resources.nob *= kept;
+  draft.resources.surfaceAob *= kept;
+  draft.resources.surfaceNob *= kept;
 }
 
 /**
@@ -427,8 +443,8 @@ export function liftHardscape(state: SimulationState, ...ids: string[]): Simulat
 
   return produce(state, (draft) => {
     draft.algae = clearPlace(state, 'hardscape', hardscape > 0 ? liftedSurface / hardscape : 0);
-    draft.resources.aob *= kept;
-    draft.resources.nob *= kept;
+    draft.resources.surfaceAob *= kept;
+    draft.resources.surfaceNob *= kept;
     draft.equipment.hardscape.items = draft.equipment.hardscape.items.filter(
       (i) => !ids.includes(i.id)
     );

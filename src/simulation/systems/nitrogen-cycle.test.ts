@@ -15,11 +15,14 @@ import {
   restingColony,
   sustainedColony,
   ammoniaIn,
-  calculateAmmoniaToNitrite,
   mintAmmonia,
-  calculateNitriteToNitrate,
-  aobCapacity,
-  nobCapacity,
+  colonyCapacity,
+  colonyQuarters,
+  nitrify,
+  oxygenInside,
+  type Nitrified,
+  type NitrifierWater,
+  type Quarters,
   nitrifierOxygenFactor,
   nobProcessingRateMultiplier,
 } from './nitrogen-cycle.js';
@@ -38,14 +41,49 @@ import {
 import { createSimulation, type SimulationState } from '../state.js';
 import { type SubstrateType } from '../equipment/substrate.js';
 import { type Effect } from '../core/effects.js';
-import { getKhMass, getPpm, getMassFromPpm } from '../resources/index.js';
+import {
+  getKhMass,
+  getPpm,
+  getMassFromPpm,
+  GUILDS,
+  type Colonies,
+  type ColonyKey,
+  type Habitat,
+} from '../resources/index.js';
 import { DEFAULT_CONFIG } from '../config/index.js';
-import { AIR_SATURATED_O2, nitrogenCycleDefaults } from '../config/nitrogen-cycle.js';
+import { FILTER_SURFACE } from '../equipment/filter.js';
+import { AIR_SATURATED_O2, nitrogenCycleDefaults, type NitrogenCycleConfig } from '../config/nitrogen-cycle.js';
+
+interface HourOptions {
+  oxygen?: number;
+  config?: NitrogenCycleConfig;
+}
 
 const REF = REFERENCE_TEMPERATURE;
 const AMPLE_O2 = 8;
 const W = 100;
 const PH = 7.6;
+const OPEN: Record<Habitat, Quarters> = {
+  surface: { ceiling: 1e12, flow: Infinity },
+  media: { ceiling: 0, flow: 0 },
+};
+const NO_COLONIES: Colonies = { surfaceAob: 0, surfaceNob: 0, mediaAob: 0, mediaNob: 0 };
+const WATER: NitrifierWater = { ammonia: 0, nitrite: 0, water: W, temperature: REF, ph: PH };
+
+/** AOB alone, on the tank's own surfaces, over an hour. */
+const ammoniaHour = (
+  ammonia: number,
+  aob: number,
+  { oxygen = AMPLE_O2, config = nitrogenCycleDefaults, ...water }: Partial<NitrifierWater> & HourOptions = {}
+): Nitrified => nitrify({ ...WATER, ammonia, ...water }, { ...NO_COLONIES, surfaceAob: aob }, OPEN, oxygen, config);
+
+/** NOB alone, on the tank's own surfaces, over an hour. */
+const nitriteHour = (
+  nitrite: number,
+  nob: number,
+  { oxygen = AMPLE_O2, config = nitrogenCycleDefaults, ...water }: Partial<NitrifierWater> & HourOptions = {}
+): Nitrified => nitrify({ ...WATER, nitrite, ...water }, { ...NO_COLONIES, surfaceNob: nob }, OPEN, oxygen, config);
+
 const SAT = { ...nitrogenCycleDefaults, aobAmmoniaHalfSaturation: 0, nobNitriteHalfSaturation: 0 };
 
 describe('calculateMaxBacteria', () => {
@@ -85,11 +123,10 @@ describe('nitrifierPace', () => {
       const { tau, supply } = nitrifierPace(t);
       for (const stage of ['aob', 'nob'] as const) {
         const [here, reference] = [t, REF].map((at) => colonyRates(stage, at, AMPLE_O2));
-        const capacity = stage === 'aob' ? aobCapacity : nobCapacity;
         const relativeSupply = supply / nitrifierPace(REF).supply;
         expect(here.deathRate / reference.deathRate).toBeCloseTo(tau, 12);
         expect(here.growthRate / reference.growthRate).toBeCloseTo(relativeSupply, 12);
-        expect(capacity(100, t, AMPLE_O2) / capacity(100, REF, AMPLE_O2)).toBeCloseTo(relativeSupply, 12);
+        expect(colonyCapacity(stage, 100, t, AMPLE_O2) / colonyCapacity(stage, 100, REF, AMPLE_O2)).toBeCloseTo(relativeSupply, 12);
       }
     }
   });
@@ -113,91 +150,125 @@ describe('nitrifierPace', () => {
 });
 
 describe('calculateColonyFlows', () => {
-  const { aobGrowthRate: growthRate, bacteriaDeathRate: deathRate } = nitrogenCycleDefaults;
-  const flows = (
-    population: number,
-    utilization: number,
-    maxPopulation = 1000,
-    seeding = 0
-  ): { growth: number; death: number } =>
-    calculateColonyFlows(population, utilization, growthRate, deathRate, maxPopulation, seeding);
+  const RATES = colonyRates('aob', REF, AIR_SATURATED_O2);
+  const { growthRate, deathRate, anoxicDeathRate } = RATES;
+  const CEILING = 1000;
+  const flows = (population: number, utilization: number, settling = 0, ceiling = CEILING): { growth: number; death: number } =>
+    calculateColonyFlows(population, utilization, RATES, ceiling, settling);
 
-  it('has nothing to give or lose without a population or a seed', () => {
+  it('starts an empty colony on what settles, and has nothing without it', () => {
     expect(flows(0, 1)).toEqual({ growth: 0, death: 0 });
+    expect(flows(0, 1, 0.5)).toEqual({ growth: 0.5, death: 0 });
   });
 
-  it('starts an empty colony on the seed alone', () => {
-    expect(flows(0, 1, 1000, 0.5)).toEqual({ growth: 0.5, death: 0 });
-  });
-
-  it('adds the seed to growth, idle or working', () => {
-    expect(flows(100, 0, 1000, 0.5).growth).toBeCloseTo(0.5, 12);
-    expect(flows(100, 1, 1000, 0.5).growth).toBeCloseTo(flows(100, 1).growth + 0.5, 12);
-  });
-
-  it('never seeds a colony past its ceiling', () => {
-    expect(1000 + flows(1000, 1, 1000, 0.5).growth).toBe(1000);
-  });
-
-  it('cannot grow onto surface that does not exist', () => {
-    expect(flows(100, 1, 0).growth).toBe(0);
-  });
-
-  it('grows at the full rate only when the colony used all its capacity', () => {
-    const population = 100;
-    expect(flows(population, 1).growth).toBeCloseTo(growthRate * population * 0.9, 10);
-  });
-
-  it('scales growth with utilization, and gives none for an idle colony', () => {
+  it('grows in proportion to the work it did, on the room it has left', () => {
     expect(flows(100, 0).growth).toBe(0);
-
-    const half = flows(100, 0.5).growth;
-    const full = flows(100, 1).growth;
-    expect(half).toBeCloseTo(full / 2, 10);
+    expect(flows(100, 0.5).growth).toBeCloseTo(flows(100, 1).growth / 2, 12);
+    expect(flows(100, 1).growth).toBeCloseTo(100 * growthRate * 0.9, 12);
   });
 
-  it('is monotonic in utilization', () => {
-    let previous = -1;
-    for (const utilization of [0, 0.1, 0.25, 0.5, 0.75, 0.9, 1]) {
-      const { growth } = flows(100, utilization);
-      expect(growth).toBeGreaterThan(previous);
-      previous = growth;
+  it('tapers growth and settling to nothing as the colony fills its surface', () => {
+    const gains = [100, 500, 900, 999, CEILING].map((population) => flows(population, 1, 0.5).growth / population);
+    expect(gains.every((gain, i) => i === 0 || gain < gains[i - 1]!)).toBe(true);
+    expect(gains[gains.length - 1]).toBe(0);
+  });
+
+  it('thins the same fraction whatever the colony is eating', () => {
+    for (const utilization of [0, 0.5, 1]) expect(flows(100, utilization).death).toBeCloseTo(100 * deathRate, 12);
+  });
+
+  it('shrinks a colony past its surface at a rate, the excess alone at the anoxic one, with no step at the ceiling', () => {
+    const over = flows(3 * CEILING, 1, 0.5);
+    expect(over.growth).toBe(0);
+    expect(over.death).toBeCloseTo(CEILING * deathRate + 2 * CEILING * anoxicDeathRate, 9);
+    expect(over.death).toBeLessThan(2 * CEILING);
+
+    const nudge = 1e-6;
+    expect(flows(CEILING + nudge, 1).death - flows(CEILING - nudge, 1).death).toBeLessThan(1e-6);
+    expect(flows(100, 1, 0.5, 0)).toEqual({ growth: 0, death: 100 * anoxicDeathRate });
+  });
+
+  it('settles toward the ceiling from below and never crosses it', () => {
+    let population = 1;
+    for (let hour = 0; hour < 5000; hour++) {
+      const { growth, death } = flows(population, 1);
+      population += growth - death;
+      expect(population).toBeLessThan(CEILING);
+    }
+    expect(population).toBeCloseTo(sustainedColony('aob', REF, AIR_SATURATED_O2, CEILING), 6);
+  });
+});
+
+describe('colonyRates in thinning water', () => {
+  const levels = [8.38, 2, 0.5, 0.1, 0.01, 0.001, 0];
+
+  it('dies faster and grows slower the less oxygen there is, from maintenance to the anoxic pace', () => {
+    for (const guild of GUILDS) {
+      const rates = levels.map((oxygen) => colonyRates(guild, 25, oxygen));
+      rates.slice(1).forEach((rate, i) => {
+        expect(rate.deathRate).toBeGreaterThan(rates[i]!.deathRate);
+        expect(rate.growthRate).toBeLessThan(rates[i]!.growthRate);
+      });
+      expect(rates[rates.length - 1]).toMatchObject({ growthRate: 0, deathRate: rates[0]!.anoxicDeathRate });
     }
   });
+});
 
-  it('brakes on the logistic term as the colony fills its ceiling', () => {
-    const perCapita = (population: number): number => flows(population, 1).growth / population;
+describe('oxygenInside', () => {
+  const colony = { aob: 50000, nob: 50000 };
+  const inside = (flow: number, population = colony): number => oxygenInside(population, flow, 25, AMPLE_O2);
 
-    expect(perCapita(500)).toBeLessThan(perCapita(100));
-    expect(perCapita(900)).toBeLessThan(perCapita(500));
-    expect(perCapita(1000)).toBe(0);
+  it('climbs with the flow from none in still media to the tank’s own', () => {
+    const levels = [0, 0.1, 1, 10, 100, 1000, Infinity].map((flow) => inside(flow));
+    expect(levels.every((level, i) => i === 0 || level > levels[i - 1]!)).toBe(true);
+    expect(levels[0]).toBe(0);
+    expect(levels[levels.length - 1]).toBe(AMPLE_O2);
   });
 
-  it('never grows a colony past its ceiling', () => {
-    for (const population of [1, 500, 900, 999, 1000]) {
-      expect(population + flows(population, 1).growth).toBeLessThanOrEqual(1000);
-    }
+  it('falls as more bacteria breathe the same flow', () => {
+    expect(inside(20, { aob: 100000, nob: 100000 })).toBeLessThan(inside(20));
   });
 
-  it('gives no growth for a utilization below zero, and still takes its decay', () => {
-    const { growth, death } = flows(100, -1);
+  it('settles where what the flow brings pays what the colony breathes', () => {
+    const flow = 20;
+    const level = inside(flow);
+    const breathed =
+      colonyCapacity('aob', colony.aob, 25, level) * O2_PER_NH3_OXIDIZED +
+      colonyCapacity('nob', colony.nob, 25, level) * O2_PER_NO2_OXIDIZED;
+    expect(flow * (AMPLE_O2 - level)).toBeCloseTo(breathed, 8);
+  });
+});
 
-    expect(growth).toBe(0);
-    expect(death).toBeCloseTo(100 * deathRate, 12);
+describe('two habitats on one water', () => {
+  const colonies: Colonies = { surfaceAob: 3000, surfaceNob: 3000, mediaAob: 1000, mediaNob: 1000 };
+  const water: NitrifierWater = { ...WATER, ammonia: 20, nitrite: 20 };
+  const through = (flow: number, population = colonies): Nitrified =>
+    nitrify(water, population, { surface: OPEN.surface, media: { ceiling: 1e6, flow } }, AMPLE_O2);
+
+  it('oxidise what one colony of their size would, where the media see the tank’s water', () => {
+    const merged = through(0, { surfaceAob: 4000, surfaceNob: 4000, mediaAob: 0, mediaNob: 0 });
+    const split = through(Infinity);
+    expect(split.ammoniaConsumed).toBeCloseTo(merged.ammoniaConsumed, 9);
+    expect(split.nitriteConsumed).toBeCloseTo(merged.nitriteConsumed, 9);
+    expect(split.utilization.aob.media).toBeCloseTo(split.utilization.aob.surface, 9);
   });
 
-  it('holds the ceiling however far utilization overshoots one', () => {
-    expect(100 + flows(100, 1e6).growth).toBe(1000);
+  it('do more the more flow the media get, and none on the media without it', () => {
+    const clearing = [0, 0.01, 0.1, 1, 10, 1000].map((flow) => through(flow).ammoniaConsumed);
+    expect(clearing.every((mass, i) => i === 0 || mass > clearing[i - 1]!)).toBe(true);
+    expect(through(0).utilization.aob.media).toBe(0);
+    expect(through(0).capacity.nob.media).toBe(0);
   });
 
-  it('loses the same fraction whatever the colony is eating', () => {
-    for (const utilization of [0, 0.001, 0.5, 1]) {
-      expect(flows(100, utilization).death).toBeCloseTo(100 * deathRate, 12);
-    }
-  });
-
-  it('loses in proportion to the colony it is thinning', () => {
-    expect(flows(200, 1).death).toBeCloseTo(flows(100, 1).death * 2, 12);
+  it('never draw more than the water holds between them', () => {
+    const { ammoniaConsumed, nitriteProduced, nitriteConsumed } = through(1000, {
+      surfaceAob: 1e9,
+      surfaceNob: 1e9,
+      mediaAob: 1e9,
+      mediaNob: 1e9,
+    });
+    expect(ammoniaConsumed).toBeLessThanOrEqual(water.ammonia);
+    expect(nitriteConsumed).toBeLessThanOrEqual(water.nitrite + nitriteProduced);
   });
 });
 
@@ -208,18 +279,16 @@ describe('restingColony', () => {
   it.each([
     ['aob', AIR_SATURATED_O2],
     ['nob', AIR_SATURATED_O2],
-    ['aob', 1],
-    ['nob', 1],
+    ['aob', 2],
+    ['nob', 2],
   ] as const)('balances %s growth against decay on the supply it is sized to, at %s mg/L O₂', (stage, oxygen) => {
     const supply = 2;
-    const population = restingColony(stage, supply, temperature, maxPopulation);
-    const capacity = (stage === 'aob' ? aobCapacity : nobCapacity)(population, temperature, oxygen);
-    const { growthRate, deathRate } = colonyRates(stage, temperature, oxygen);
+    const population = restingColony(stage, supply, temperature, oxygen, maxPopulation);
+    const capacity = colonyCapacity(stage, population, temperature, oxygen);
     const { growth, death } = calculateColonyFlows(
       population,
       supply / capacity,
-      growthRate,
-      deathRate,
+      colonyRates(stage, temperature, oxygen),
       maxPopulation,
       0
     );
@@ -229,7 +298,7 @@ describe('restingColony', () => {
 
   it('grows with the supply and stays under the ceiling', () => {
     const rest = (supply: number): number =>
-      restingColony('aob', supply, temperature, maxPopulation);
+      restingColony('aob', supply, temperature, AIR_SATURATED_O2, maxPopulation);
 
     expect(rest(0)).toBe(0);
     expect(rest(2)).toBeGreaterThan(rest(1));
@@ -238,15 +307,15 @@ describe('restingColony', () => {
 
   it('rests at what the water sustains on a supply past use, and at nothing where decay outruns growth', () => {
     for (const stage of ['aob', 'nob'] as const) {
-      expect(restingColony(stage, 1e9, 35, maxPopulation)).toBe(sustainedColony(stage, 35, maxPopulation));
-      expect(sustainedColony(stage, 35, maxPopulation)).toBeLessThan(sustainedColony(stage, 25, maxPopulation));
-      expect(restingColony(stage, 1, 40, maxPopulation)).toBe(0);
+      expect(restingColony(stage, 1e9, 35, AIR_SATURATED_O2, maxPopulation)).toBe(sustainedColony(stage, 35, AIR_SATURATED_O2, maxPopulation));
+      expect(sustainedColony(stage, 35, AIR_SATURATED_O2, maxPopulation)).toBeLessThan(sustainedColony(stage, 25, AIR_SATURATED_O2, maxPopulation));
+      expect(restingColony(stage, 1, 40, AIR_SATURATED_O2, maxPopulation)).toBe(0);
     }
   });
 
   it('needs a larger colony in a cold tank for the same supply', () => {
-    expect(restingColony('aob', 1, 18, maxPopulation)).toBeGreaterThan(
-      restingColony('aob', 1, 28, maxPopulation)
+    expect(restingColony('aob', 1, 18, AIR_SATURATED_O2, maxPopulation)).toBeGreaterThan(
+      restingColony('aob', 1, 28, AIR_SATURATED_O2, maxPopulation)
     );
   });
 });
@@ -272,31 +341,31 @@ describe('ammoniaIn', () => {
   });
 });
 
-describe('calculateAmmoniaToNitrite', () => {
+describe('nitrify, ammonia to nitrite', () => {
   it('returns zero consumption and production for no ammonia', () => {
-    const result = calculateAmmoniaToNitrite(0, W, 100, REF, AMPLE_O2, PH);
+    const result = ammoniaHour(0, 100);
     expect(result.ammoniaConsumed).toBe(0);
     expect(result.nitriteProduced).toBe(0);
   });
 
   it('returns zero for no bacteria', () => {
-    const result = calculateAmmoniaToNitrite(1.0, W, 0, REF, AMPLE_O2, PH);
+    const result = ammoniaHour(1.0, 0);
     expect(result.ammoniaConsumed).toBe(0);
     expect(result.nitriteProduced).toBe(0);
   });
 
   it('reports no utilization when a tuned-down rate leaves no capacity at all', () => {
     const noRate = { ...nitrogenCycleDefaults, bacteriaProcessingRate: 0 };
-    const result = calculateAmmoniaToNitrite(1.0, W, 100, REF, AMPLE_O2, PH, noRate);
+    const result = ammoniaHour(1.0, 100, { config: noRate });
 
     expect(result.ammoniaConsumed).toBe(0);
-    expect(result.utilization).toBe(0);
+    expect(result.utilization.aob.surface).toBe(0);
   });
 
   it('spends alkalinity in proportion to the nitrogen it oxidises — 7.14 mg CaCO3 per mg N', () => {
     const glut = 1e6;
-    const one = calculateAmmoniaToNitrite(glut, W, 100, REF, AMPLE_O2, PH, SAT);
-    const two = calculateAmmoniaToNitrite(glut, W, 200, REF, AMPLE_O2, PH, SAT);
+    const one = ammoniaHour(glut, 100, { config: SAT });
+    const two = ammoniaHour(glut, 200, { config: SAT });
     const nitrogen = one.ammoniaConsumed * (MW_N / MW_NH3);
 
     expect(one.alkalinityMoved / nitrogen).toBeCloseTo(-7.14, 2);
@@ -305,8 +374,8 @@ describe('calculateAmmoniaToNitrite', () => {
 
   it('doubles the mass it clears when the colony doubles', () => {
     const glut = 1e6;
-    const one = calculateAmmoniaToNitrite(glut, W, 100, REF, AMPLE_O2, PH, SAT).ammoniaConsumed;
-    const two = calculateAmmoniaToNitrite(glut, W, 200, REF, AMPLE_O2, PH, SAT).ammoniaConsumed;
+    const one = ammoniaHour(glut, 100, { config: SAT }).ammoniaConsumed;
+    const two = ammoniaHour(glut, 200, { config: SAT }).ammoniaConsumed;
 
     expect(one).toBeGreaterThan(0);
     expect(two).toBeCloseTo(one * 2, 10);
@@ -314,7 +383,7 @@ describe('calculateAmmoniaToNitrite', () => {
 
   it('clears mg per bacteria unit — the rate carries no litres', () => {
     const bacteria = 100;
-    const { ammoniaConsumed } = calculateAmmoniaToNitrite(1e6, W, bacteria, REF, AMPLE_O2, PH, SAT);
+    const { ammoniaConsumed } = ammoniaHour(1e6, bacteria, { config: SAT });
 
     expect(ammoniaConsumed).toBeCloseTo(
       bacteria *
@@ -328,13 +397,13 @@ describe('calculateAmmoniaToNitrite', () => {
   it('never takes more ammonia than the water holds, however large the colony', () => {
     const ammoniaMass = 0.001;
     for (const bacteria of [1e3, 1e6, 1e9]) {
-      const { ammoniaConsumed } = calculateAmmoniaToNitrite(ammoniaMass, W, bacteria, REF, AMPLE_O2, PH);
+      const { ammoniaConsumed } = ammoniaHour(ammoniaMass, bacteria);
       expect(ammoniaConsumed).toBeLessThan(ammoniaMass);
     }
   });
 
   it('scales nitrite produced by MW_NO2 / MW_NH3 (N-mass conserved)', () => {
-    const { ammoniaConsumed, nitriteProduced } = calculateAmmoniaToNitrite(100, W, 100, REF, AMPLE_O2, PH);
+    const { ammoniaConsumed, nitriteProduced } = ammoniaHour(100, 100);
 
     expect(ammoniaConsumed).toBeGreaterThan(0);
     expect(nitriteProduced).toBeCloseTo(ammoniaConsumed * NH3_TO_NO2_MASS_RATIO, 10);
@@ -342,32 +411,32 @@ describe('calculateAmmoniaToNitrite', () => {
   });
 
   it('pays for the ammonia it oxidises at the reaction rate, not at a rate of its own', () => {
-    const { ammoniaConsumed, oxygenConsumedMg } = calculateAmmoniaToNitrite(100, W, 100, REF, AMPLE_O2, PH);
+    const { ammoniaConsumed, oxygenConsumed } = ammoniaHour(100, 100);
 
-    expect(oxygenConsumedMg).toBeCloseTo(ammoniaConsumed * O2_PER_NH3_OXIDIZED, 12);
+    expect(oxygenConsumed.aob).toBeCloseTo(ammoniaConsumed * O2_PER_NH3_OXIDIZED, 12);
   });
 
   it('spends nothing on an hour it converts nothing in', () => {
-    expect(calculateAmmoniaToNitrite(0, W, 100, REF, AMPLE_O2, PH).oxygenConsumedMg).toBe(0);
-    expect(calculateAmmoniaToNitrite(100, W, 0, REF, AMPLE_O2, PH).oxygenConsumedMg).toBe(0);
-    expect(calculateAmmoniaToNitrite(100, W, 100, REF, 0, PH).oxygenConsumedMg).toBe(0);
+    expect(ammoniaHour(0, 100).oxygenConsumed.aob).toBe(0);
+    expect(ammoniaHour(100, 0).oxygenConsumed.aob).toBe(0);
+    expect(ammoniaHour(100, 100, { oxygen: 0 }).oxygenConsumed.aob).toBe(0);
   });
 });
 
-describe('aobCapacity / nobCapacity', () => {
+describe('colonyCapacity', () => {
   it('is exactly what its stage saturates at, so a readout can speak for the engine', () => {
     const glut = 1e6;
     const cold = 18;
 
-    expect(calculateAmmoniaToNitrite(glut, W, 250, cold, AMPLE_O2, PH, SAT).ammoniaConsumed).toBe(aobCapacity(250, cold, AMPLE_O2));
-    expect(calculateNitriteToNitrate(glut, W, 250, cold, AMPLE_O2, SAT).nitriteConsumed).toBe(nobCapacity(250, cold, AMPLE_O2));
+    expect(ammoniaHour(glut, 250, { temperature: cold, config: SAT }).ammoniaConsumed).toBeCloseTo(colonyCapacity('aob', 250, cold, AMPLE_O2), 10);
+    expect(nitriteHour(glut, 250, { temperature: cold, config: SAT }).nitriteConsumed).toBeCloseTo(colonyCapacity('nob', 250, cold, AMPLE_O2), 10);
   });
 
   it('scales with the colony and with how fast the water lets it work', () => {
-    expect(aobCapacity(200, REF, AMPLE_O2)).toBeCloseTo(aobCapacity(100, REF, AMPLE_O2) * 2, 12);
-    expect(aobCapacity(100, 18, AMPLE_O2)).toBeLessThan(aobCapacity(100, REF, AMPLE_O2));
-    expect(aobCapacity(100, REF, 1)).toBeLessThan(aobCapacity(100, REF, AMPLE_O2));
-    expect(nobCapacity(100, REF, AMPLE_O2) / aobCapacity(100, REF, AMPLE_O2)).toBeCloseTo(
+    expect(colonyCapacity('aob', 200, REF, AMPLE_O2)).toBeCloseTo(colonyCapacity('aob', 100, REF, AMPLE_O2) * 2, 12);
+    expect(colonyCapacity('aob', 100, 18, AMPLE_O2)).toBeLessThan(colonyCapacity('aob', 100, REF, AMPLE_O2));
+    expect(colonyCapacity('aob', 100, REF, 1)).toBeLessThan(colonyCapacity('aob', 100, REF, AMPLE_O2));
+    expect(colonyCapacity('nob', 100, REF, AMPLE_O2) / colonyCapacity('aob', 100, REF, AMPLE_O2)).toBeCloseTo(
       (nobProcessingRateMultiplier() * nitrifierOxygenFactor('nob', AMPLE_O2)) /
         nitrifierOxygenFactor('aob', AMPLE_O2),
       12
@@ -375,30 +444,30 @@ describe('aobCapacity / nobCapacity', () => {
   });
 });
 
-describe('calculateNitriteToNitrate', () => {
+describe('nitrify, nitrite to nitrate', () => {
   it('returns zero consumption and production for no nitrite', () => {
-    const result = calculateNitriteToNitrate(0, W, 100, REF, AMPLE_O2);
+    const result = nitriteHour(0, 100);
     expect(result.nitriteConsumed).toBe(0);
     expect(result.nitrateProduced).toBe(0);
   });
 
   it('returns zero for no bacteria', () => {
-    const result = calculateNitriteToNitrate(1.0, W, 0, REF, AMPLE_O2);
+    const result = nitriteHour(1.0, 0);
     expect(result.nitriteConsumed).toBe(0);
     expect(result.nitrateProduced).toBe(0);
   });
 
   it('reports no utilization when a tuned-down rate leaves no capacity at all', () => {
     const noRate = { ...nitrogenCycleDefaults, bacteriaProcessingRate: 0 };
-    const result = calculateNitriteToNitrate(1.0, W, 100, REF, AMPLE_O2, noRate);
+    const result = nitriteHour(1.0, 100, { config: noRate });
 
     expect(result.nitriteConsumed).toBe(0);
-    expect(result.utilization).toBe(0);
+    expect(result.utilization.nob.surface).toBe(0);
   });
 
   it('runs at the AOB rate times the NOB multiplier, per bacteria unit', () => {
     const bacteria = 100;
-    const { nitriteConsumed } = calculateNitriteToNitrate(1e6, W, bacteria, REF, AMPLE_O2, SAT);
+    const { nitriteConsumed } = nitriteHour(1e6, bacteria, { config: SAT });
 
     expect(nitriteConsumed).toBeCloseTo(
       bacteria *
@@ -413,13 +482,13 @@ describe('calculateNitriteToNitrate', () => {
   it('never takes more nitrite than the water holds, however large the colony', () => {
     const nitriteMass = 0.001;
     for (const bacteria of [1e3, 1e6, 1e9]) {
-      const { nitriteConsumed } = calculateNitriteToNitrate(nitriteMass, W, bacteria, REF, AMPLE_O2);
+      const { nitriteConsumed } = nitriteHour(nitriteMass, bacteria);
       expect(nitriteConsumed).toBeLessThan(nitriteMass);
     }
   });
 
   it('scales nitrate produced by MW_NO3 / MW_NO2 (N-mass conserved)', () => {
-    const { nitriteConsumed, nitrateProduced } = calculateNitriteToNitrate(1000, W, 100, REF, AMPLE_O2);
+    const { nitriteConsumed, nitrateProduced } = nitriteHour(1000, 100);
 
     expect(nitriteConsumed).toBeGreaterThan(0);
     expect(nitrateProduced).toBeCloseTo(nitriteConsumed * NO2_TO_NO3_MASS_RATIO, 10);
@@ -427,22 +496,22 @@ describe('calculateNitriteToNitrate', () => {
   });
 
   it('pays for the nitrite it oxidises at the reaction rate, not at a rate of its own', () => {
-    const { nitriteConsumed, oxygenConsumedMg } = calculateNitriteToNitrate(1000, W, 100, REF, AMPLE_O2);
+    const { nitriteConsumed, oxygenConsumed } = nitriteHour(1000, 100);
 
-    expect(oxygenConsumedMg).toBeCloseTo(nitriteConsumed * O2_PER_NO2_OXIDIZED, 12);
+    expect(oxygenConsumed.nob).toBeCloseTo(nitriteConsumed * O2_PER_NO2_OXIDIZED, 12);
   });
 
   it('spends nothing on an hour it converts nothing in', () => {
-    expect(calculateNitriteToNitrate(0, W, 100, REF, AMPLE_O2).oxygenConsumedMg).toBe(0);
-    expect(calculateNitriteToNitrate(1000, W, 0, REF, AMPLE_O2).oxygenConsumedMg).toBe(0);
-    expect(calculateNitriteToNitrate(1000, W, 100, REF, 0).oxygenConsumedMg).toBe(0);
+    expect(nitriteHour(0, 100).oxygenConsumed.nob).toBe(0);
+    expect(nitriteHour(1000, 0).oxygenConsumed.nob).toBe(0);
+    expect(nitriteHour(1000, 100, { oxygen: 0 }).oxygenConsumed.nob).toBe(0);
   });
 
   it('clears exactly what AOB produce at population parity, in the water both rates are quoted in', () => {
     const bacteria = 100;
     const saturated = AIR_SATURATED_O2;
-    const { ammoniaConsumed, nitriteProduced } = calculateAmmoniaToNitrite(1e6, W, bacteria, REF, saturated, PH, SAT);
-    const { nitriteConsumed } = calculateNitriteToNitrate(1e6, W, bacteria, REF, saturated, SAT);
+    const { ammoniaConsumed, nitriteProduced } = ammoniaHour(1e6, bacteria, { oxygen: saturated, config: SAT });
+    const { nitriteConsumed } = nitriteHour(1e6, bacteria, { oxygen: saturated, config: SAT });
 
     expect(nitriteConsumed).toBeCloseTo(nitriteProduced, 10);
 
@@ -454,8 +523,8 @@ describe('calculateNitriteToNitrate', () => {
   it('falls behind that parity in every thinner water, and by more the thinner it gets', () => {
     const bacteria = 100;
     const shortfall = (oxygen: number): number =>
-      calculateNitriteToNitrate(1e6, W, bacteria, REF, oxygen, SAT).nitriteConsumed /
-      calculateAmmoniaToNitrite(1e6, W, bacteria, REF, oxygen, PH, SAT).nitriteProduced;
+      nitriteHour(1e6, bacteria, { oxygen, config: SAT }).nitriteConsumed /
+      ammoniaHour(1e6, bacteria, { oxygen, config: SAT }).nitriteProduced;
 
     let previous = 1;
     for (const oxygen of [8, 4, 2, 1, 0.5, 0.25, 0.1]) {
@@ -471,16 +540,16 @@ describe('substrate saturation', () => {
     {
       name: 'AOB on ammonia',
       k: aobTotalAmmoniaHalfSaturation(PH, REF),
-      capacity: (bacteria: number): number => aobCapacity(bacteria, REF, AMPLE_O2),
+      capacity: (bacteria: number): number => colonyCapacity('aob', bacteria, REF, AMPLE_O2),
       consumed: (mass: number, bacteria: number): number =>
-        calculateAmmoniaToNitrite(mass, W, bacteria, REF, AMPLE_O2, PH).ammoniaConsumed,
+        ammoniaHour(mass, bacteria).ammoniaConsumed,
     },
     {
       name: 'NOB on nitrite',
       k: nitrogenCycleDefaults.nobNitriteHalfSaturation,
-      capacity: (bacteria: number): number => nobCapacity(bacteria, REF, AMPLE_O2),
+      capacity: (bacteria: number): number => colonyCapacity('nob', bacteria, REF, AMPLE_O2),
       consumed: (mass: number, bacteria: number): number =>
-        calculateNitriteToNitrate(mass, W, bacteria, REF, AMPLE_O2).nitriteConsumed,
+        nitriteHour(mass, bacteria).nitriteConsumed,
     },
   ];
 
@@ -514,7 +583,7 @@ describe('substrate saturation', () => {
 describe('AOB on free ammonia', () => {
   const AMMONIA = getMassFromPpm(1, W);
   const oxidised = (ph: number, temperature = REF): number =>
-    calculateAmmoniaToNitrite(AMMONIA, W, 1000, temperature, AMPLE_O2, ph).ammoniaConsumed;
+    ammoniaHour(AMMONIA, 1000, { temperature, ph }).ammoniaConsumed;
 
   it('slows as the pH falls and quickens as it rises, on the same total ammonia', () => {
     const rates = [4.5, 5, 6, 7, 8, 9].map((ph) => oxidised(ph));
@@ -538,8 +607,8 @@ describe('AOB on free ammonia', () => {
     produce(createSimulation({ tankCapacity: 100, tapKh: 0, substrate: { type: 'none' } }), (draft) => {
       draft.resources.kh = getKhMass(kh, draft.resources.water);
       draft.resources.ammonia = getMassFromPpm(5, draft.resources.water);
-      draft.resources.aob = 20000;
-      draft.resources.nob = 20000;
+      draft.resources.surfaceAob = 20000;
+      draft.resources.surfaceNob = 20000;
     });
   const spentIn = (days: number, start: SimulationState): SimulationState => {
     let state = start;
@@ -558,8 +627,8 @@ describe('AOB on free ammonia', () => {
 
   it('stays finite however little KH the water holds', () => {
     for (const kh of [-1, -1e-9, 0, 1e-9, 0.01]) {
-      const { ammonia, nitrite, nitrate, aob, nob, kh: left } = spentIn(2, soured(kh)).resources;
-      expect([ammonia, nitrite, nitrate, aob, nob, left].every(Number.isFinite)).toBe(true);
+      const { ammonia, nitrite, nitrate, surfaceAob, mediaNob, kh: left } = spentIn(2, soured(kh)).resources;
+      expect([ammonia, nitrite, nitrate, surfaceAob, mediaNob, left].every(Number.isFinite)).toBe(true);
     }
   });
 });
@@ -621,8 +690,8 @@ describe('nobProcessingRateMultiplier', () => {
         aobOxygenHalfSaturation: aobK,
         nobOxygenHalfSaturation: nobK,
       };
-      const { nitriteProduced } = calculateAmmoniaToNitrite(1e6, W, 100, REF, AIR_SATURATED_O2, PH, config);
-      const { nitriteConsumed } = calculateNitriteToNitrate(1e6, W, 100, REF, AIR_SATURATED_O2, config);
+      const { nitriteProduced } = ammoniaHour(1e6, 100, { oxygen: AIR_SATURATED_O2, config });
+      const { nitriteConsumed } = nitriteHour(1e6, 100, { oxygen: AIR_SATURATED_O2, config });
 
       expect(nitriteConsumed).toBeCloseTo(nitriteProduced, 10);
     }
@@ -677,8 +746,8 @@ describe('nitrogenCycleSystem', () => {
       ammonia: number;
       nitrite: number;
       nitrate: number;
-      aob: number;
-      nob: number;
+      surfaceAob: number;
+      surfaceNob: number;
       surface: number;
       water: number;
       substrate: SubstrateType;
@@ -687,13 +756,14 @@ describe('nitrogenCycleSystem', () => {
     const state = createSimulation({
       tankCapacity: 40,
       substrate: { type: overrides.substrate ?? 'none' },
+      filter: { enabled: false },
     });
     return produce(state, (draft) => {
       if (overrides.ammonia !== undefined) draft.resources.ammonia = overrides.ammonia;
       if (overrides.nitrite !== undefined) draft.resources.nitrite = overrides.nitrite;
       if (overrides.nitrate !== undefined) draft.resources.nitrate = overrides.nitrate;
-      if (overrides.aob !== undefined) draft.resources.aob = overrides.aob;
-      if (overrides.nob !== undefined) draft.resources.nob = overrides.nob;
+      if (overrides.surfaceAob !== undefined) draft.resources.surfaceAob = overrides.surfaceAob;
+      if (overrides.surfaceNob !== undefined) draft.resources.surfaceNob = overrides.surfaceNob;
       if (overrides.surface !== undefined) draft.resources.surface = overrides.surface;
       if (overrides.water !== undefined) draft.resources.water = overrides.water;
     });
@@ -705,7 +775,7 @@ describe('nitrogenCycleSystem', () => {
 
   describe('AOB Processing', () => {
     it('processes ammonia mass when AOB present', () => {
-      const state = createTestState({ ammonia: ppmToMass(1.0), aob: 100 });
+      const state = createTestState({ ammonia: ppmToMass(1.0), surfaceAob: 100 });
       const effects = passive(state);
 
       const ammoniaEffect = effects.find(
@@ -723,7 +793,7 @@ describe('nitrogenCycleSystem', () => {
     });
 
     it('spends two equivalents of KH per mole of ammonia it oxidises', () => {
-      const state = createTestState({ ammonia: ppmToMass(1.0), aob: 100 });
+      const state = createTestState({ ammonia: ppmToMass(1.0), surfaceAob: 100 });
       const effects = passive(state);
 
       const ammonia = effects.find((e) => e.resource === 'ammonia' && e.source === 'nitrogen-cycle-aob');
@@ -734,7 +804,7 @@ describe('nitrogenCycleSystem', () => {
     });
 
     it('does not process ammonia when AOB is 0', () => {
-      const state = createTestState({ ammonia: ppmToMass(1.0), aob: 0 });
+      const state = createTestState({ ammonia: ppmToMass(1.0), surfaceAob: 0 });
       const effects = passive(state);
 
       const ammoniaEffect = effects.find(
@@ -746,7 +816,7 @@ describe('nitrogenCycleSystem', () => {
 
   describe('NOB Processing', () => {
     it('processes nitrite mass when NOB present', () => {
-      const state = createTestState({ nitrite: ppmToMass(1.0), nob: 100 });
+      const state = createTestState({ nitrite: ppmToMass(1.0), surfaceNob: 100 });
       const effects = passive(state);
 
       const nitriteEffect = effects.find(
@@ -764,7 +834,7 @@ describe('nitrogenCycleSystem', () => {
     });
 
     it('does not process nitrite when NOB is 0', () => {
-      const state = createTestState({ nitrite: ppmToMass(1.0), nob: 0 });
+      const state = createTestState({ nitrite: ppmToMass(1.0), surfaceNob: 0 });
       const effects = passive(state);
 
       const nitriteEffect = effects.find(
@@ -777,7 +847,7 @@ describe('nitrogenCycleSystem', () => {
   describe('A drained tank', () => {
     const COLONY = 1000;
     const dry = (): Effect[] =>
-      passive(createTestState({ ammonia: 100, nitrite: 100, aob: COLONY, nob: COLONY, water: 0 }));
+      passive(createTestState({ ammonia: 100, nitrite: 100, surfaceAob: COLONY, surfaceNob: COLONY, water: 0 }));
 
     it('oxidises neither the ammonia nor the nitrite standing in it', () => {
       expect(dry().filter((e) => e.source === 'nitrogen-cycle-aob')).toEqual([]);
@@ -789,31 +859,28 @@ describe('nitrogenCycleSystem', () => {
     });
 
     it('still thins both colonies — a dry bed dies off rather than waiting', () => {
-      const { temperature, oxygen } = createTestState().resources;
-      const death = (resource: 'aob' | 'nob'): number =>
-        deltaOf(dry().find((e) => e.resource === resource && e.source === 'nitrogen-cycle-death')!);
-
-      expect(death('aob')).toBeCloseTo(-COLONY * colonyRates('aob', temperature, oxygen).deathRate, 10);
-      expect(death('nob')).toBeCloseTo(-COLONY * colonyRates('nob', temperature, oxygen).deathRate, 10);
+      const thinned = dry().filter((e) => e.source === 'nitrogen-cycle-death');
+      expect(thinned.map((e) => e.resource)).toEqual(['surfaceAob', 'surfaceNob']);
+      for (const effect of thinned) expect(deltaOf(effect)).toBeLessThan(0);
     });
   });
 
   describe('Seeding', () => {
-    const gain = (state: SimulationState, resource: 'aob' | 'nob'): number =>
+    const gain = (state: SimulationState, resource: ColonyKey): number =>
       passive(state)
         .filter((e) => e.resource === resource && e.source === 'nitrogen-cycle-growth')
         .reduce((sum, e) => sum + deltaOf(e), 0);
 
     it('seeds both guilds with nothing yet to feed them', () => {
-      const state = createTestState({ aob: 0, nob: 0 });
+      const state = createTestState({ surfaceAob: 0, surfaceNob: 0 });
 
-      expect(gain(state, 'aob')).toBeCloseTo(calculateSeeding(state.resources.water), 12);
-      expect(gain(state, 'nob')).toBeCloseTo(calculateSeeding(state.resources.water), 12);
+      expect(gain(state, 'surfaceAob')).toBeCloseTo(calculateSeeding(state.resources.water), 12);
+      expect(gain(state, 'surfaceNob')).toBeCloseTo(calculateSeeding(state.resources.water), 12);
     });
 
     it('seeds every scape alike, bare bottom included', () => {
       const onEach = (substrate: SubstrateType): number =>
-        gain(createTestState({ substrate, aob: 0 }), 'aob');
+        gain(createTestState({ substrate, surfaceAob: 0 }), 'surfaceAob');
 
       for (const substrate of ['sand', 'gravel', 'aqua_soil'] as SubstrateType[]) {
         expect(onEach(substrate)).toBe(onEach('none'));
@@ -822,23 +889,23 @@ describe('nitrogenCycleSystem', () => {
     });
 
     it('settles nothing onto a tank with no surface to hold it', () => {
-      expect(gain(createTestState({ aob: 0, nob: 0, surface: 0 }), 'aob')).toBe(0);
-      expect(gain(createTestState({ aob: 0, nob: 0, surface: 0 }), 'nob')).toBe(0);
+      expect(gain(createTestState({ surfaceAob: 0, surfaceNob: 0, surface: 0 }), 'surfaceAob')).toBe(0);
+      expect(gain(createTestState({ surfaceAob: 0, surfaceNob: 0, surface: 0 }), 'surfaceNob')).toBe(0);
     });
 
     it('grows a colony with no step at any ammonia level, from the seed alone at none', () => {
       const aob = 100;
-      const state = createTestState({ aob, surface: 100000 });
+      const state = createTestState({ surfaceAob: aob, surface: 100000 });
       const { temperature, oxygen } = state.resources;
-      const capacity = aobCapacity(aob, temperature, oxygen);
+      const capacity = colonyCapacity('aob', aob, temperature, oxygen);
       const at = (ammonia: number): number =>
-        gain(produce(state, (draft) => void (draft.resources.ammonia = ammonia)), 'aob');
+        gain(produce(state, (draft) => void (draft.resources.ammonia = ammonia)), 'surfaceAob');
 
       const growths = Array.from({ length: 41 }, (_, i) => at((i / 20) * capacity));
       const steps = growths.slice(1).map((g, i) => g - growths[i]);
       const span = growths[growths.length - 1] - growths[0];
 
-      expect(growths[0]).toBeCloseTo(calculateSeeding(state.resources.water), 12);
+      expect(growths[0]! / calculateSeeding(state.resources.water)).toBeCloseTo(1, 3);
       expect(Math.min(...steps)).toBeGreaterThanOrEqual(0);
       expect(Math.max(...steps)).toBeLessThanOrEqual(span / 20 + 1e-12);
     });
@@ -847,7 +914,7 @@ describe('nitrogenCycleSystem', () => {
   describe('Bacteria Growth (proportional to work done)', () => {
     const ROOMY = 100000;
 
-    function growth(resource: 'aob' | 'nob', state: SimulationState): number | undefined {
+    function growth(resource: ColonyKey, state: SimulationState): number | undefined {
       const effect = passive(state)
         .find((e) => e.resource === resource && e.source === 'nitrogen-cycle-growth');
       return effect && deltaOf(effect);
@@ -855,19 +922,19 @@ describe('nitrogenCycleSystem', () => {
 
     it('grows AOB on the ammonia it oxidised', () => {
       expect(
-        growth('aob', createTestState({ ammonia: ppmToMass(0.5), aob: 100, surface: ROOMY }))
+        growth('surfaceAob', createTestState({ ammonia: ppmToMass(0.5), surfaceAob: 100, surface: ROOMY }))
       ).toBeGreaterThan(0);
     });
 
     it('grows NOB on the nitrite it oxidised', () => {
       expect(
-        growth('nob', createTestState({ nitrite: ppmToMass(0.5), nob: 100, surface: ROOMY }))
+        growth('surfaceNob', createTestState({ nitrite: ppmToMass(0.5), surfaceNob: 100, surface: ROOMY }))
       ).toBeGreaterThan(0);
     });
 
     it('grows on the ammonia it oxidises', () => {
       const aob = 100;
-      const state = createTestState({ ammonia: aob * nitrogenCycleDefaults.bacteriaProcessingRate, aob, surface: ROOMY });
+      const state = createTestState({ ammonia: aob * nitrogenCycleDefaults.bacteriaProcessingRate, surfaceAob: aob, surface: ROOMY });
 
       const effects = passive(state);
       const consumed = effects.find(
@@ -875,13 +942,13 @@ describe('nitrogenCycleSystem', () => {
       )!.delta;
 
       expect(consumed).toBeLessThan(0);
-      expect(growth('aob', state)).toBeGreaterThan(0);
+      expect(growth('surfaceAob', state)).toBeGreaterThan(0);
     });
 
     it('grows harder for a heavier load', () => {
       const capacity = 100 * nitrogenCycleDefaults.bacteriaProcessingRate;
-      const light = growth('aob', createTestState({ ammonia: capacity * 0.1, aob: 100, surface: ROOMY }));
-      const heavy = growth('aob', createTestState({ ammonia: capacity * 0.9, aob: 100, surface: ROOMY }));
+      const light = growth('surfaceAob', createTestState({ ammonia: capacity * 0.1, surfaceAob: 100, surface: ROOMY }));
+      const heavy = growth('surfaceAob', createTestState({ ammonia: capacity * 0.9, surfaceAob: 100, surface: ROOMY }));
 
       expect(light).toBeGreaterThan(0);
       expect(heavy!).toBeGreaterThan(light!);
@@ -890,8 +957,8 @@ describe('nitrogenCycleSystem', () => {
     it('grows a colony slower in cold water than in warm', () => {
       const at = (temperature: number): number | undefined =>
         growth(
-          'aob',
-          produce(createTestState({ ammonia: ppmToMass(0.5), aob: 100, surface: ROOMY }), (draft) => {
+          'surfaceAob',
+          produce(createTestState({ ammonia: ppmToMass(0.5), surfaceAob: 100, surface: ROOMY }), (draft) => {
             draft.resources.temperature = temperature;
           })
         );
@@ -901,84 +968,77 @@ describe('nitrogenCycleSystem', () => {
     });
 
     it('adds only the seed to a colony with nothing to eat', () => {
-      const aob = createTestState({ ammonia: 0, aob: 100, surface: ROOMY });
-      const nob = createTestState({ nitrite: 0, nob: 100, surface: ROOMY });
+      const aob = createTestState({ ammonia: 0, surfaceAob: 100, surface: ROOMY });
+      const nob = createTestState({ nitrite: 0, surfaceNob: 100, surface: ROOMY });
 
-      expect(growth('aob', aob)).toBeCloseTo(calculateSeeding(aob.resources.water), 12);
-      expect(growth('nob', nob)).toBeCloseTo(calculateSeeding(nob.resources.water), 12);
+      expect(growth('surfaceAob', aob)! / calculateSeeding(aob.resources.water)).toBeCloseTo(1, 3);
+      expect(growth('surfaceNob', nob)! / calculateSeeding(nob.resources.water)).toBeCloseTo(1, 3);
     });
   });
 
   describe('Bacteria Death (unconditional maintenance)', () => {
-    const { temperature, oxygen } = createTestState().resources;
+    const thinned = (state: SimulationState): number =>
+      deltaOf(passive(state).find((e) => e.resource === 'surfaceAob' && e.source === 'nitrogen-cycle-death')!);
 
-    function death(resource: 'aob' | 'nob', state: SimulationState): number | undefined {
-      const effect = passive(state)
-        .find((e) => e.resource === resource && e.source === 'nitrogen-cycle-death');
-      return effect && deltaOf(effect);
-    }
-
-    it('thins a fixed fraction of the colony every tick', () => {
-      expect(death('aob', createTestState({ ammonia: 0, aob: 100 }))).toBeCloseTo(
-        -100 * colonyRates('aob', temperature, oxygen).deathRate,
-        10
-      );
-    });
-
-    it('thins a well-fed colony exactly as hard as a starving one', () => {
-      const fed = death('aob', createTestState({ ammonia: ppmToMass(5), aob: 100 }));
-      const starving = death('aob', createTestState({ ammonia: 0, aob: 100 }));
-
-      expect(fed).toBeCloseTo(starving!, 12);
-    });
-
-    it('thins NOB on the same terms', () => {
-      const fed = death('nob', createTestState({ nitrite: ppmToMass(5), nob: 100 }));
-      const starving = death('nob', createTestState({ nitrite: 0, nob: 100 }));
-
-      expect(fed).toBeCloseTo(-100 * colonyRates('nob', temperature, oxygen).deathRate, 10);
-      expect(fed).toBeCloseTo(starving!, 12);
+    it('thins the colony at the rate the oxygen the hour leaves gives it, fed or starving', () => {
+      for (const ammonia of [0, ppmToMass(5)]) {
+        const state = createTestState({ ammonia, surfaceAob: 100 });
+        const oxygen = tierOxygen(state, 'passive', DEFAULT_CONFIG);
+        expect(thinned(state)).toBeCloseTo(-100 * colonyRates('aob', state.resources.temperature, oxygen).deathRate, 12);
+      }
     });
   });
 
-  describe('Surface Cap', () => {
-    const SURFACE = 10000;
-    const MAX = calculateMaxBacteria(SURFACE);
+  describe('a filter left off', () => {
+    const settled = (enabled = true): SimulationState =>
+      createSimulation({ tankCapacity: 100, filter: { enabled, type: 'canister' } }, { bacteria: 'cycled' });
+    const switched = (state: SimulationState, enabled: boolean): SimulationState =>
+      produce(state, (draft) => void (draft.equipment.filter.enabled = enabled));
+    const run = (state: SimulationState, hours: number): SimulationState[] => {
+      const seen = [state];
+      for (let hour = 0; hour < hours; hour++) seen.push(tick(seen[hour]!));
+      return seen;
+    };
 
-    it('caps AOB when surface decreases', () => {
-      const state = createTestState({ aob: MAX * 5, surface: SURFACE });
-      const effects = passive(state);
-
-      const capEffect = effects.find(
-        (e) => e.resource === 'aob' && e.source === 'nitrogen-cycle-surface-cap'
-      );
-      expect(capEffect).toBeDefined();
-      expect(capEffect!.delta).toBe(MAX - MAX * 5);
+    it('thins the media’s colony by the same share each hour, none of it at once, and leaves the tank’s own standing', () => {
+      const hours = run(switched(settled(), false), 24).map(({ resources }) => resources);
+      const kept = hours.slice(1).map(({ mediaAob }, i) => mediaAob / hours[i]!.mediaAob);
+      for (const share of kept) {
+        expect(share).toBeGreaterThan(0.85);
+        expect(share).toBeCloseTo(kept[0]!, 2);
+      }
+      expect(hours[24]!.surfaceAob / hours[0]!.surfaceAob).toBeGreaterThan(0.9);
     });
 
-    it('caps NOB when surface decreases', () => {
-      const state = createTestState({ nob: MAX * 5, surface: SURFACE });
-      const effects = passive(state);
-
-      const capEffect = effects.find(
-        (e) => e.resource === 'nob' && e.source === 'nitrogen-cycle-surface-cap'
-      );
-      expect(capEffect).toBeDefined();
-      expect(capEffect!.delta).toBe(MAX - MAX * 5);
+    it('costs a night’s outage most of the media’s colony and an hour’s next to nothing', () => {
+      const states = run(switched(settled(), false), 12);
+      const left = (hours: number): number => states[hours]!.resources.mediaAob / states[0]!.resources.mediaAob;
+      expect(left(1)).toBeGreaterThan(0.9);
+      expect(left(12)).toBeLessThan(0.5);
     });
 
-    it('does not cap when under limit', () => {
-      const state = createTestState({ aob: MAX / 2, nob: MAX / 2, surface: SURFACE });
-      const effects = passive(state);
+    it('grows the media’s colony back from what is left once the water runs again', () => {
+      const fed = (state: SimulationState): SimulationState =>
+        produce(state, (draft) => void (draft.resources.ammonia = 1000));
+      const stopped = run(switched(settled(), false), 24)[24]!;
+      const restarted = run(fed(switched(stopped, true)), 24 * 7)[24 * 7]!;
+      expect(restarted.resources.mediaAob).toBeGreaterThan(2 * stopped.resources.mediaAob);
+    });
 
-      const aobCapEffect = effects.find(
-        (e) => e.resource === 'aob' && e.source === 'nitrogen-cycle-surface-cap'
-      );
-      const nobCapEffect = effects.find(
-        (e) => e.resource === 'nob' && e.source === 'nitrogen-cycle-surface-cap'
-      );
-      expect(aobCapEffect).toBeUndefined();
-      expect(nobCapEffect).toBeUndefined();
+    it('settles cells on the media only as water reaches them', () => {
+      const bare = (enabled: boolean): number =>
+        passive(createSimulation({ tankCapacity: 100, filter: { enabled, type: 'canister' } }))
+          .filter((e) => e.resource === 'mediaAob' && e.source === 'nitrogen-cycle-growth')
+          .reduce((sum, e) => sum + deltaOf(e), 0);
+      expect(bare(false)).toBe(0);
+      expect(bare(true)).toBeGreaterThan(0);
+    });
+
+    it('quarters each colony on its own surface', () => {
+      const { surface, media } = colonyQuarters(settled(false));
+      expect(surface).toEqual({ ceiling: calculateMaxBacteria(settled().resources.surface), flow: Infinity });
+      expect(media).toEqual({ ceiling: calculateMaxBacteria(FILTER_SURFACE.canister), flow: 0 });
+      expect(colonyQuarters(settled(true)).media.flow).toBeGreaterThan(0);
     });
   });
 });

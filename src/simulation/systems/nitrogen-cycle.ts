@@ -20,6 +20,10 @@
  * the first step. The colonies are as oxygen-limited as they are
  * temperature-limited, NOB the more sensitive of the two, which is why a tank
  * short of oxygen stands nitrite while its ammonia still falls.
+ *
+ * Each guild is two populations of one model: on the tank's own surfaces, which
+ * stand in its water, and on the filter media, which live on what the flow
+ * through them brings.
  */
 
 import type { Effect, EffectTier } from '../core/effects.js';
@@ -32,7 +36,16 @@ import {
   type NitrogenCycleConfig,
   nitrogenCycleDefaults,
 } from '../config/nitrogen-cycle.js';
-import { KELVIN, monodFactor, monodUptake, thermalPace, type ThermalPace } from '../core/kinetics.js';
+import {
+  hourlyDraw,
+  KELVIN,
+  levelInside,
+  monodFactor,
+  stockLeft,
+  thermalPace,
+  type ThermalPace,
+} from '../core/kinetics.js';
+import { sum } from '../core/sum.js';
 import {
   alkalinityMoved,
   MW_NH3,
@@ -44,7 +57,20 @@ import {
   PROTONS_PER_N,
 } from '../core/chemistry.js';
 import type { Organics } from '../core/organics.js';
-import { getPpm } from '../resources/index.js';
+import {
+  COLONY_KEYS,
+  getPpm,
+  GUILDS,
+  HABITATS,
+  mapGuilds,
+  mapHabitats,
+  type Colonies,
+  type ColonyKey,
+  type Guild,
+  type Habitat,
+  type ScalarResourceKey,
+} from '../resources/index.js';
+import { getFilterFlow, getFilterSurface } from '../equipment/filter.js';
 import { getPh } from '../core/carbonate.js';
 
 /**
@@ -90,17 +116,16 @@ export const nitrifierPace = (temperature: number): ThermalPace => thermalPace(t
  * saturating water its rates are quoted in.
  *
  * Scales oxidation and growth alike — a colony cannot divide on a reaction it
- * cannot run — but not maintenance decay, which is what makes an anoxic tank
- * lose its biofilter rather than merely pause it.
+ * cannot run. What it does to death is `colonyRates`' to say.
  */
 export function nitrifierOxygenFactor(
-  stage: 'aob' | 'nob',
+  guild: Guild,
   oxygen: number,
   config: NitrogenCycleConfig = nitrogenCycleDefaults
 ): number {
   return monodFactor(
     oxygen,
-    stage === 'aob' ? config.aobOxygenHalfSaturation : config.nobOxygenHalfSaturation
+    guild === 'aob' ? config.aobOxygenHalfSaturation : config.nobOxygenHalfSaturation
   );
 }
 
@@ -163,34 +188,63 @@ export function calculateSeeding(
   return Math.max(0, water) * config.seedingRate;
 }
 
+/** The room one habitat gives its nitrifiers, and the water it gives them. */
+export interface Quarters {
+  /** Bacteria units each guild can hold on its surface. */
+  ceiling: number;
+  /** L/h of the tank's water running past it. */
+  flow: number;
+}
+
+/** The tank's own surfaces stand in its water; the media meet what the filter runs through them. */
+export function colonyQuarters(
+  { resources, equipment, tank }: Pick<SimulationState, 'resources' | 'equipment' | 'tank'>,
+  config: NitrogenCycleConfig = nitrogenCycleDefaults
+): Record<Habitat, Quarters> {
+  const { filter } = equipment;
+  return {
+    surface: { ceiling: calculateMaxBacteria(resources.surface, config), flow: Infinity },
+    media: {
+      ceiling: calculateMaxBacteria(getFilterSurface(filter.type), config),
+      flow: filter.enabled ? getFilterFlow(filter.type, tank.capacity) : 0,
+    },
+  };
+}
+
+/** What a colony lives and dies at per cell per tick. */
+export interface ColonyRates {
+  growthRate: number;
+  deathRate: number;
+  /** What it would die at with no oxygen at all. */
+  anoxicDeathRate: number;
+}
+
 /**
- * A colony's two flows for one tick: gain and maintenance decay.
+ * A colony's two flows for one tick.
  *
- * Gain is the seeding trickle plus logistic growth scaled by `utilization` —
- * the share of its processing capacity the colony actually used this tick —
- * and never carries the colony past its surface ceiling.
+ * Gain is the settling trickle plus growth scaled by `utilization` — the share
+ * of its processing capacity the colony actually used this tick — both tapering
+ * to nothing as it fills its surface.
  *
  * Utilization is dimensionless (consumed / capacity), so per-capita growth reads
  * how hard the colony is working rather than how big it or the tank is.
  *
  * Decay is unconditional. Bacteria do not starve to death the moment a meal
- * ends — they fade over weeks, which is why a tank survives a holiday.
+ * ends — they fade over weeks, which is why a tank survives a holiday. Cells
+ * the surface has no room for lie buried under the rest, out of oxygen's reach.
  */
 export function calculateColonyFlows(
   population: number,
   utilization: number,
-  growthRate: number,
-  deathRate: number,
+  { growthRate, deathRate, anoxicDeathRate }: ColonyRates,
   maxPopulation: number,
-  seeding: number
+  settling: number
 ): { growth: number; death: number } {
-  const death = population * deathRate;
-  if (maxPopulation <= 0) return { growth: 0, death };
-
-  const logistic = population * growthRate * utilization * (1 - population / maxPopulation);
+  const buried = Math.max(0, population - maxPopulation);
+  const room = maxPopulation > 0 ? Math.max(0, 1 - population / maxPopulation) : 0;
   return {
-    growth: Math.max(0, Math.min(population + seeding + logistic, maxPopulation) - population),
-    death,
+    growth: (settling + population * growthRate * utilization) * room,
+    death: (population - buried) * deathRate + buried * anoxicDeathRate,
   };
 }
 
@@ -211,16 +265,19 @@ export function ammoniaIn(organics: Organics): number {
 }
 
 /**
- * The most NH₃, in mg, an AOB colony can put through in one tick — population ×
+ * The most substrate, in mg, a colony can put through in one tick — population ×
  * the throughput of a bacterium × how fast this temperature and this oxygen let
- * it work. What it actually oxidises is a Monod share of this, set by how much
- * ammonia the water holds.
+ * it work. NOB's is scaled by `nobProcessingRateMultiplier`, which keeps the two
+ * stages in stoichiometric balance at population parity in air-saturated water.
+ * What a colony actually oxidises is a Monod share of this, set by how much
+ * substrate the water holds.
  *
  * A property of the cells and the water they sit in, not of the tank's size:
  * the same colony clears the same mass in 10 L as in 1000 L, which is what
  * makes a ppm reading fall with volume the way it does in a real tank.
  */
-export function aobCapacity(
+export function colonyCapacity(
+  guild: Guild,
   population: number,
   temperature: number,
   oxygen: number,
@@ -229,34 +286,9 @@ export function aobCapacity(
   return (
     population *
     config.bacteriaProcessingRate *
+    (guild === 'aob' ? 1 : nobProcessingRateMultiplier(config)) *
     nitrifierPace(temperature).supply *
-    nitrifierOxygenFactor('aob', oxygen, config)
-  );
-}
-
-/**
- * The most NO₂⁻, in mg, a NOB colony can put through in one tick — the same gauge
- * scaled by `nobProcessingRateMultiplier`, which is what keeps the two stages
- * in stoichiometric balance at population parity in air-saturated water.
- * Thinner water is where they part, NOB first.
- *
- * Spelled out rather than composed as `aobCapacity(…) × multiplier`: that
- * reassociates the product and lands on a different float for roughly a third
- * of the (population, temperature) pairs, and the cycling anchors are pinned to
- * this order of operations.
- */
-export function nobCapacity(
-  population: number,
-  temperature: number,
-  oxygen: number,
-  config: NitrogenCycleConfig = nitrogenCycleDefaults
-): number {
-  return (
-    population *
-    config.bacteriaProcessingRate *
-    nobProcessingRateMultiplier(config) *
-    nitrifierPace(temperature).supply *
-    nitrifierOxygenFactor('nob', oxygen, config)
+    nitrifierOxygenFactor(guild, oxygen, config)
   );
 }
 
@@ -273,82 +305,142 @@ export function aobTotalAmmoniaHalfSaturation(
   return config.aobAmmoniaHalfSaturation / unionizedAmmoniaFraction(ph, temperature);
 }
 
+const O2_PER_OXIDIZED: Record<Guild, number> = { aob: O2_PER_NH3_OXIDIZED, nob: O2_PER_NO2_OXIDIZED };
+
 /**
- * Calculate ammonia to nitrite conversion by AOB bacteria.
- *
- * The colony's capacity is a Monod maximum on free NH₃ as well as on oxygen:
- * at `aobAmmoniaHalfSaturation` it runs at half of it, so a mature colony
- * holds a trace of ammonia rather than none, and a pulse stands until the
- * colony has worked it down. The ammonium around it refills the free form as
- * fast as it is drawn, so the colony draws on the whole pool. Nothing is
- * oxidised in a tank with no water.
- *
- * N-mass is conserved; compound mass scales with MW. NO2⁻ produced =
- * NH3 consumed × MW_NO2 / MW_NH3 ≈ 2.702.
- *
- * @returns mg consumed, mg of nitrite produced, mg of O2 spent, mg of KH (as
- *          CaCO3) moved, and the fraction of capacity used
+ * The oxygen, mg/L, a habitat's colony breathes: the tank's, less what the
+ * colony takes out of the water running past it when both guilds work flat out.
  */
-export function calculateAmmoniaToNitrite(
-  ammoniaMass: number,
-  water: number,
-  aobPopulation: number,
+export function oxygenInside(
+  colony: Record<Guild, number>,
+  flow: number,
   temperature: number,
   oxygen: number,
-  ph: number,
   config: NitrogenCycleConfig = nitrogenCycleDefaults
-): {
-  ammoniaConsumed: number;
-  nitriteProduced: number;
-  oxygenConsumedMg: number;
-  alkalinityMoved: number;
-  utilization: number;
-} {
-  const capacity = aobCapacity(aobPopulation, temperature, oxygen, config);
-  const ammoniaConsumed =
-    water > 0
-      ? monodUptake(ammoniaMass, capacity, aobTotalAmmoniaHalfSaturation(ph, temperature, config) * water)
-      : 0;
-  return {
-    ammoniaConsumed,
-    nitriteProduced: ammoniaConsumed * NH3_TO_NO2_MASS_RATIO,
-    oxygenConsumedMg: ammoniaConsumed * O2_PER_NH3_OXIDIZED,
-    alkalinityMoved: alkalinityMoved(ammoniaConsumed / MW_NH3, PROTONS_PER_N.nitrify),
-    utilization: capacity > 0 ? ammoniaConsumed / capacity : 0,
-  };
+): number {
+  const saturated = mapGuilds(
+    (guild) =>
+      (colonyCapacity(guild, colony[guild], temperature, AIR_SATURATED_O2, config) * O2_PER_OXIDIZED[guild]) /
+      nitrifierOxygenFactor(guild, AIR_SATURATED_O2, config)
+  );
+  return levelInside(oxygen, flow, (inside) =>
+    sum(GUILDS.map((guild) => saturated[guild] * nitrifierOxygenFactor(guild, inside, config)))
+  );
 }
 
 /**
- * Calculate nitrite to nitrate conversion by NOB bacteria — the same Monod
- * uptake on nitrite at `nobNitriteHalfSaturation`.
- *
- * N-mass is conserved; compound mass scales with MW. NO3⁻ produced =
- * NO2⁻ consumed × MW_NO3 / MW_NO2 ≈ 1.348.
- *
- * @returns mg consumed, mg of nitrate produced, mg of O2 spent, and the
- *          fraction of capacity used
+ * mg one guild's colonies draw from a stock over one tick, each a Monod share
+ * of its capacity at the concentration the tick leaves where it sits, so
+ * together they never take more than the water holds.
  */
-export function calculateNitriteToNitrate(
-  nitriteMass: number,
+function oxidise(
+  stock: number,
   water: number,
-  nobPopulation: number,
-  temperature: number,
+  halfSaturation: number,
+  capacity: Record<Habitat, number>,
+  quarters: Record<Habitat, Quarters>
+): Record<Habitat, number> {
+  if (water <= 0) return mapHabitats(() => 0);
+  const drawn = (left: number): Record<Habitat, number> =>
+    mapHabitats((habitat) => {
+      const draw = (ppm: number): number => capacity[habitat] * monodFactor(ppm, halfSaturation);
+      return draw(levelInside(left / water, quarters[habitat].flow, draw));
+    });
+  return drawn(stockLeft(stock, (left) => sum(Object.values(drawn(left)))));
+}
+
+export interface NitrifierWater {
+  /** mg */
+  ammonia: number;
+  /** mg */
+  nitrite: number;
+  /** L */
+  water: number;
+  temperature: number;
+  ph: number;
+}
+
+export interface Nitrified {
+  /** mg NH₃ */
+  ammoniaConsumed: number;
+  /** mg NO₂⁻ */
+  nitriteProduced: number;
+  /** mg NO₂⁻ */
+  nitriteConsumed: number;
+  /** mg NO₃⁻ */
+  nitrateProduced: number;
+  /** mg of O₂ each guild spent. */
+  oxygenConsumed: Record<Guild, number>;
+  /** mg of KH, as CaCO₃ */
+  alkalinityMoved: number;
+  /** mg/L of O₂ where each colony sits. */
+  oxygen: Record<Habitat, number>;
+  /** mg each colony could have put through on the oxygen it had. */
+  capacity: Record<Guild, Record<Habitat, number>>;
+  /** Share of that capacity each colony used. */
+  utilization: Record<Guild, Record<Habitat, number>>;
+}
+
+/**
+ * The hour's two oxidations on water the hour leaves at `oxygen` mg/L: AOB on
+ * the ammonia there is, NOB on the nitrite there is and what AOB make of it.
+ *
+ * Capacity is a Monod maximum on substrate as well as on oxygen, so a mature
+ * colony holds a trace rather than none, and a pulse stands until the colony
+ * has worked it down. AOB take free NH₃, but the ammonium around it refills it
+ * as fast as it is drawn, so they draw on the whole pool. Nothing is oxidised
+ * in a tank with no water.
+ */
+export function nitrify(
+  { ammonia, nitrite, water, temperature, ph }: NitrifierWater,
+  colonies: Colonies,
+  quarters: Record<Habitat, Quarters>,
   oxygen: number,
   config: NitrogenCycleConfig = nitrogenCycleDefaults
-): {
-  nitriteConsumed: number;
-  nitrateProduced: number;
-  oxygenConsumedMg: number;
-  utilization: number;
-} {
-  const capacity = nobCapacity(nobPopulation, temperature, oxygen, config);
-  const nitriteConsumed =
-    water > 0 ? monodUptake(nitriteMass, capacity, config.nobNitriteHalfSaturation * water) : 0;
+): Nitrified {
+  const breathed = mapHabitats((habitat) =>
+    oxygenInside(
+      mapGuilds((guild) => colonies[COLONY_KEYS[habitat][guild]]),
+      quarters[habitat].flow,
+      temperature,
+      oxygen,
+      config
+    )
+  );
+  const capacity = mapGuilds((guild) =>
+    mapHabitats((habitat) =>
+      colonyCapacity(guild, colonies[COLONY_KEYS[habitat][guild]], temperature, breathed[habitat], config)
+    )
+  );
+  const halfSaturation = {
+    aob: aobTotalAmmoniaHalfSaturation(ph, temperature, config),
+    nob: config.nobNitriteHalfSaturation,
+  };
+  const run = (guild: Guild, stock: number): Record<Habitat, number> =>
+    oxidise(stock, water, halfSaturation[guild], capacity[guild], quarters);
+
+  const aob = run('aob', ammonia);
+  const ammoniaConsumed = aob.surface + aob.media;
+  const nitriteProduced = ammoniaConsumed * NH3_TO_NO2_MASS_RATIO;
+  const nob = run('nob', nitrite + nitriteProduced);
+  const nitriteConsumed = nob.surface + nob.media;
+  const drawn = { aob, nob };
+
   return {
+    ammoniaConsumed,
+    nitriteProduced,
     nitriteConsumed,
     nitrateProduced: nitriteConsumed * NO2_TO_NO3_MASS_RATIO,
-    oxygenConsumedMg: nitriteConsumed * O2_PER_NO2_OXIDIZED,
-    utilization: capacity > 0 ? nitriteConsumed / capacity : 0,
+    oxygenConsumed: {
+      aob: ammoniaConsumed * O2_PER_NH3_OXIDIZED,
+      nob: nitriteConsumed * O2_PER_NO2_OXIDIZED,
+    },
+    alkalinityMoved: alkalinityMoved(ammoniaConsumed / MW_NH3, PROTONS_PER_N.nitrify),
+    oxygen: breathed,
+    capacity,
+    utilization: mapGuilds((guild) =>
+      mapHabitats((habitat) => (capacity[guild][habitat] > 0 ? drawn[guild][habitat] / capacity[guild][habitat] : 0))
+    ),
   };
 }
 
@@ -356,235 +448,150 @@ export function calculateNitriteToNitrate(
 // System Implementation
 // ============================================================================
 
-/** A colony's per-cell growth and maintenance-decay rates at this temperature and oxygen. */
+/**
+ * A colony's per-cell rates at this temperature and oxygen. Death slides from
+ * maintenance decay to its anoxic pace as the oxygen goes, the two-process form
+ * activated-sludge models give decay.
+ */
 export function colonyRates(
-  stage: 'aob' | 'nob',
+  guild: Guild,
   temperature: number,
   oxygen: number,
   config: NitrogenCycleConfig = nitrogenCycleDefaults
-): { growthRate: number; deathRate: number } {
+): ColonyRates {
   const { tau, supply } = nitrifierPace(temperature);
+  const breathing = monodFactor(oxygen, config.survivalOxygenHalfSaturation);
   return {
     growthRate:
-      (stage === 'aob' ? config.aobGrowthRate : config.nobGrowthRate) *
+      (guild === 'aob' ? config.aobGrowthRate : config.nobGrowthRate) *
       supply *
-      nitrifierOxygenFactor(stage, oxygen, config),
-    deathRate: config.bacteriaDeathRate * tau,
+      nitrifierOxygenFactor(guild, oxygen, config),
+    deathRate: (config.bacteriaDeathRate * breathing + config.anoxicDeathRate * (1 - breathing)) * tau,
+    anoxicDeathRate: config.anoxicDeathRate * tau,
   };
 }
 
 /**
- * The most a colony holds in water this warm however much it is fed: where its
- * growth at full utilization meets maintenance decay, and none where decay
- * outruns it. Read in air-saturated water.
+ * The most a colony holds in water this warm and this airy however much it is
+ * fed: where its growth at full utilization meets its death, and none where
+ * death outruns it.
  */
 export function sustainedColony(
-  stage: 'aob' | 'nob',
+  guild: Guild,
   temperature: number,
+  oxygen: number,
   maxPopulation: number,
   config: NitrogenCycleConfig = nitrogenCycleDefaults
 ): number {
-  const { growthRate, deathRate } = colonyRates(stage, temperature, AIR_SATURATED_O2, config);
+  const { growthRate, deathRate } = colonyRates(guild, temperature, oxygen, config);
   return growthRate > deathRate ? maxPopulation * (1 - deathRate / growthRate) : 0;
 }
 
 /**
  * The population a colony settles at on a steady supply of its substrate, mg a
- * tick: where the logistic growth that supply's utilization drives meets
- * maintenance decay, or all the water sustains where the supply is more than
- * that colony can use. The seeding trickle is left out — it is orders of
- * magnitude under either flow at any colony that is doing work.
+ * tick: where the logistic growth that supply's utilization drives meets its
+ * death, or all the water sustains where the supply is more than that colony
+ * can use. The settling trickle is left out — it is orders of magnitude under
+ * either flow at any colony that is doing work.
  *
  * The supply sets the colony and the pH what it holds: the ammonia climbs until
- * its free share feeds this population, in acid water as in alkaline.
- *
- * Oxygen and the supply pace scale growth and throughput alike, so they cancel
- * out of the balance and warmth moves it by the death rate alone. Both are read
- * in air-saturated water, and a colony sized for an anoxic tank is the one it
- * would carry once aerated.
+ * its free share feeds this population, in acid water as in alkaline. Oxygen
+ * and the supply pace scale growth and throughput alike, so they cancel out of
+ * the balance and move it by the death rate alone.
  */
 export function restingColony(
-  stage: 'aob' | 'nob',
+  guild: Guild,
   supply: number,
   temperature: number,
+  oxygen: number,
   maxPopulation: number,
   config: NitrogenCycleConfig = nitrogenCycleDefaults
 ): number {
   if (supply <= 0 || maxPopulation <= 0) return 0;
-  const capacity = stage === 'aob' ? aobCapacity : nobCapacity;
-  const capacityPerCell = capacity(1, temperature, AIR_SATURATED_O2, config);
-  const { growthRate, deathRate } = colonyRates(stage, temperature, AIR_SATURATED_O2, config);
+  const capacityPerCell = colonyCapacity(guild, 1, temperature, oxygen, config);
+  const { growthRate, deathRate } = colonyRates(guild, temperature, oxygen, config);
   const unbounded = (supply * growthRate) / (capacityPerCell * deathRate);
   return Math.min(
     unbounded / (1 + unbounded / maxPopulation),
-    sustainedColony(stage, temperature, maxPopulation, config)
+    sustainedColony(guild, temperature, oxygen, maxPopulation, config)
   );
 }
 
-function colonyEffects(
-  resource: 'aob' | 'nob',
-  population: number,
-  utilization: number,
-  temperature: number,
-  oxygen: number,
-  maxPopulation: number,
-  seeding: number,
-  config: NitrogenCycleConfig
-): Effect[] {
-  const { growthRate, deathRate } = colonyRates(resource, temperature, oxygen, config);
-  const { growth, death } = calculateColonyFlows(
-    population,
-    utilization,
-    growthRate,
-    deathRate,
-    maxPopulation,
-    seeding
+/** Each habitat's share of the cells settling out of the water: by its surface, and by how much of the water reaches it in the hour. */
+function settlingShares(quarters: Record<Habitat, Quarters>, water: number): Record<Habitat, number> {
+  const met = mapHabitats((habitat) =>
+    water > 0 ? quarters[habitat].ceiling * hourlyDraw(quarters[habitat].flow / water) : 0
   );
-
-  const effects: Effect[] = [];
-  if (growth > 0) {
-    effects.push({ tier: 'passive', resource, delta: growth, source: 'nitrogen-cycle-growth' });
-  }
-  if (death > 0) {
-    effects.push({ tier: 'passive', resource, delta: -death, source: 'nitrogen-cycle-death' });
-  }
-  return effects;
+  const total = sum(Object.values(met));
+  return mapHabitats((habitat) => (total > 0 ? met[habitat] / total : 0));
 }
 
-/**
- * The hour's two oxidations on water the hour leaves at `oxygen` mg/L: AOB on
- * the ammonia there is, NOB on the nitrite there is and what AOB make of it,
- * each colony held to its surface.
- */
-function nitrify(
-  resources: Resources,
-  oxygen: number,
-  config: NitrogenCycleConfig
-): {
-  ceiling: number;
-  colonies: Record<'aob' | 'nob', number>;
-  aob: ReturnType<typeof calculateAmmoniaToNitrite>;
-  nob: ReturnType<typeof calculateNitriteToNitrate>;
-} {
-  const ceiling = calculateMaxBacteria(resources.surface, config);
-  const colonies = { aob: Math.min(resources.aob, ceiling), nob: Math.min(resources.nob, ceiling) };
-  const { water, temperature } = resources;
-  const aob = calculateAmmoniaToNitrite(resources.ammonia, water, colonies.aob, temperature, oxygen, getPh(resources), config);
-  const nob = calculateNitriteToNitrate(
-    resources.nitrite + aob.nitriteProduced,
-    water,
-    colonies.nob,
-    temperature,
-    oxygen,
-    config
+/** What every colony gains and loses over an hour that nitrified this much. */
+export function colonyHour(
+  { oxygen, utilization }: Pick<Nitrified, 'oxygen' | 'utilization'>,
+  colonies: Colonies,
+  quarters: Record<Habitat, Quarters>,
+  { water, temperature }: Pick<NitrifierWater, 'water' | 'temperature'>,
+  config: NitrogenCycleConfig = nitrogenCycleDefaults
+): { key: ColonyKey; growth: number; death: number }[] {
+  const seeding = calculateSeeding(water, config);
+  const shares = settlingShares(quarters, water);
+  return HABITATS.flatMap((habitat) =>
+    GUILDS.map((guild) => {
+      const key = COLONY_KEYS[habitat][guild];
+      const flows = calculateColonyFlows(
+        colonies[key],
+        utilization[guild][habitat],
+        colonyRates(guild, temperature, oxygen[habitat], config),
+        quarters[habitat].ceiling,
+        seeding * shares[habitat]
+      );
+      return { key, ...flows };
+    })
   );
-  return { ceiling, colonies, aob, nob };
 }
+
+const nitrifierWater = (resources: Resources): NitrifierWater => ({
+  ammonia: resources.ammonia,
+  nitrite: resources.nitrite,
+  water: resources.water,
+  temperature: resources.temperature,
+  ph: getPh(resources),
+});
 
 export const nitrogenCycleSystem = {
   id: 'nitrogen-cycle',
   tier: 'passive',
 
   oxygenDraw(state: SimulationState, oxygen: number, config: TunableConfig): number {
-    const { aob, nob } = nitrify(state.resources, oxygen, config.nitrogenCycle);
-    return getPpm(aob.oxygenConsumedMg + nob.oxygenConsumedMg, state.resources.water);
+    const { resources } = state;
+    const quarters = colonyQuarters(state, config.nitrogenCycle);
+    const { oxygenConsumed } = nitrify(nitrifierWater(resources), resources, quarters, oxygen, config.nitrogenCycle);
+    return getPpm(oxygenConsumed.aob + oxygenConsumed.nob, resources.water);
   },
 
   update(state: SimulationState, config: TunableConfig, oxygen: number): Effect[] {
-    const effects: Effect[] = [];
     const { resources } = state;
-    const ncConfig = config.nitrogenCycle;
-    const waterVolume = resources.water;
-    const temperature = resources.temperature;
-    const { ceiling, colonies, aob: aobStage, nob: nobStage } = nitrify(resources, oxygen, ncConfig);
+    const quarters = colonyQuarters(state, config.nitrogenCycle);
+    const water = nitrifierWater(resources);
+    const hour = nitrify(water, resources, quarters, oxygen, config.nitrogenCycle);
+    const effects: Effect[] = [];
+    const push = (source: string, resource: ScalarResourceKey, delta: number): void => {
+      if (delta !== 0) effects.push({ tier: 'passive', resource, delta, source });
+    };
 
-    // ========================================================================
-    // Step 0: Cap bacteria to current surface area (handle surface reduction)
-    // ========================================================================
-    for (const stage of ['aob', 'nob'] as const) {
-      if (colonies[stage] < resources[stage]) {
-        effects.push({
-          tier: 'passive',
-          resource: stage,
-          delta: colonies[stage] - resources[stage],
-          source: 'nitrogen-cycle-surface-cap',
-        });
-      }
+    push('nitrogen-cycle-aob', 'ammonia', -hour.ammoniaConsumed);
+    push('nitrogen-cycle-aob', 'nitrite', hour.nitriteProduced);
+    push('nitrogen-cycle-aob', 'oxygen', -getPpm(hour.oxygenConsumed.aob, resources.water));
+    push('nitrogen-cycle-aob', 'kh', hour.alkalinityMoved);
+    push('nitrogen-cycle-nob', 'nitrite', -hour.nitriteConsumed);
+    push('nitrogen-cycle-nob', 'nitrate', hour.nitrateProduced);
+    push('nitrogen-cycle-nob', 'oxygen', -getPpm(hour.oxygenConsumed.nob, resources.water));
+
+    for (const { key, growth, death } of colonyHour(hour, resources, quarters, water, config.nitrogenCycle)) {
+      push('nitrogen-cycle-growth', key, growth);
+      push('nitrogen-cycle-death', key, -death);
     }
-
-    // ========================================================================
-    // Stage 1: Ammonia → Nitrite (AOB Bacteria)
-    // Processes ammonia mass (mg), produces nitrite mass (mg).
-    // N-mass is conserved; compound mass grows by MW_NO2 / MW_NH3 ≈ 2.702.
-    // ========================================================================
-    if (aobStage.ammoniaConsumed > 0) {
-      effects.push({
-        tier: 'passive',
-        resource: 'ammonia',
-        delta: -aobStage.ammoniaConsumed, // mg
-        source: 'nitrogen-cycle-aob',
-      });
-
-      effects.push({
-        tier: 'passive',
-        resource: 'nitrite',
-        delta: aobStage.nitriteProduced, // mg, scaled by MW ratio
-        source: 'nitrogen-cycle-aob',
-      });
-
-      // Oxygen is the one resource here stored as a concentration.
-      effects.push({
-        tier: 'passive',
-        resource: 'oxygen',
-        delta: -getPpm(aobStage.oxygenConsumedMg, waterVolume),
-        source: 'nitrogen-cycle-aob',
-      });
-
-      effects.push({
-        tier: 'passive',
-        resource: 'kh',
-        delta: aobStage.alkalinityMoved,
-        source: 'nitrogen-cycle-aob',
-      });
-    }
-
-    // ========================================================================
-    // Stage 2: Nitrite → Nitrate (NOB Bacteria)
-    // Processes nitrite mass (mg), produces nitrate mass (mg).
-    // N-mass is conserved; compound mass grows by MW_NO3 / MW_NO2 ≈ 1.348.
-    // ========================================================================
-    if (nobStage.nitriteConsumed > 0) {
-      effects.push({
-        tier: 'passive',
-        resource: 'nitrite',
-        delta: -nobStage.nitriteConsumed, // mg
-        source: 'nitrogen-cycle-nob',
-      });
-
-      effects.push({
-        tier: 'passive',
-        resource: 'nitrate',
-        delta: nobStage.nitrateProduced, // mg, scaled by MW ratio
-        source: 'nitrogen-cycle-nob',
-      });
-
-      effects.push({
-        tier: 'passive',
-        resource: 'oxygen',
-        delta: -getPpm(nobStage.oxygenConsumedMg, waterVolume),
-        source: 'nitrogen-cycle-nob',
-      });
-    }
-
-    // ========================================================================
-    // Bacterial Dynamics: Seeding, growth and maintenance decay
-    // ========================================================================
-    const seeding = calculateSeeding(waterVolume, ncConfig);
-    effects.push(
-      ...colonyEffects('aob', colonies.aob, aobStage.utilization, temperature, oxygen, ceiling, seeding, ncConfig),
-      ...colonyEffects('nob', colonies.nob, nobStage.utilization, temperature, oxygen, ceiling, seeding, ncConfig)
-    );
-
     return effects;
   },
 } satisfies System;

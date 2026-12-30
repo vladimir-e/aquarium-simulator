@@ -6,6 +6,7 @@ import {
   presetName,
   type PresetDefinition,
 } from './presets.js';
+import { guildPopulation } from './resources/index.js';
 import { cycledColony } from './seed.js';
 import { DEFAULT_CONFIG, withTunable } from './config/index.js';
 import { plantParams } from './flora/params.js';
@@ -43,13 +44,14 @@ describe('presets', () => {
       const state = createPresetSimulation(getPresetById(id)!);
       const cycled = cycledColony(state);
 
-      expect(state.resources.aob).toBe(cycled.aob);
-      expect(state.resources.nob).toBe(cycled.nob);
+      expect(state.resources).toMatchObject(cycled);
+      expect(cycled.surfaceAob).toBeGreaterThan(0);
+      expect(cycled.mediaAob).toBeGreaterThan(0);
     }
 
     const bare = createPresetSimulation(getPresetById('bare')!);
-    expect(bare.resources.aob).toBe(0);
-    expect(bare.resources.nob).toBe(0);
+    expect(guildPopulation(bare.resources, 'aob')).toBe(0);
+    expect(guildPopulation(bare.resources, 'nob')).toBe(0);
   });
 
   const seeded: PresetDefinition = {
@@ -62,7 +64,7 @@ describe('presets', () => {
   it('honours a seed when the preset carries one', () => {
     const state = createPresetSimulation(seeded);
 
-    expect(state.resources.aob).toBe(1500);
+    expect(guildPopulation(state.resources, 'aob')).toBeCloseTo(1500, 9);
     expect(state.fish).toHaveLength(4);
     expect(state.fish.every((f) => f.sex === 'female')).toBe(true);
   });

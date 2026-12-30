@@ -188,6 +188,16 @@ export function stockLeft(stock: number, draw: (left: number) => number): number
   return low;
 }
 
+/**
+ * The level a solute settles at inside a place the tank's water passes through
+ * at `flow` L/h, standing at `level` outside and drawn on at `draw` mg/h
+ * within: where what the flow brings, less what it carries back out, pays the
+ * draw. Water that never moves runs out.
+ */
+export function levelInside(level: number, flow: number, draw: (inside: number) => number): number {
+  return flow > 0 ? stockLeft(level, (inside) => draw(inside) / flow) : 0;
+}
+
 /** Where an increasing `f` crosses zero between `lo` and `hi`, by halving. */
 export function risingRoot(f: (x: number) => number, lo: number, hi: number): number {
   for (let step = 0; step < ROOT_STEPS && hi - lo > ROOT_TOLERANCE * Math.max(Math.abs(lo), Math.abs(hi)); step++) {

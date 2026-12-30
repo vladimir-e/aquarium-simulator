@@ -14,6 +14,7 @@ import {
   type SimulationState,
 } from '../simulation/index.js';
 import { DEFAULT_CONFIG } from '../simulation/config/index.js';
+import { guildPopulation } from '../simulation/resources/index.js';
 import {
   createPresetSimulation,
   PRESETS,
@@ -258,7 +259,7 @@ function cmdNew(flags: Record<string, string>): void {
   const session = createSession(state, DEFAULT_CONFIG, flags.name ?? preset.name);
   const recorded: Session = { ...session, history: appendSnapshot(session.history, snapshot(state, session.config)) };
   saveSession(recorded);
-  const biofilter = state.resources.aob > 0 ? 'cycled' : 'uncycled';
+  const biofilter = guildPopulation(state.resources, 'aob') > 0 ? 'cycled' : 'uncycled';
   process.stdout.write(
     `Created session "${recorded.name}" (preset: ${presetId}, ${state.tank.capacity}L, ${biofilter}).\n`
   );

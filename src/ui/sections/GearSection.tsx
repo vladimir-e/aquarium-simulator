@@ -1,5 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
+import { colonisableSurface } from '../../simulation/index.js';
 import { SurfaceResource } from '../../simulation/resources/index.js';
 import type { TunableConfig } from '../../simulation/config/index.js';
 import { DeviceDrawer } from '../components/gear/DeviceDrawer';
@@ -92,7 +93,7 @@ export function GearSection({
           <ModuleGroup title="What the tank gets" meta="summed from the fittings">
             <ReadingRow
               name="Bacteria surface"
-              value={Math.round(resources.surface).toLocaleString()}
+              value={Math.round(colonisableSurface(state)).toLocaleString()}
               unit={SurfaceResource.unit}
               note="glass, substrate, hardscape and media"
             />

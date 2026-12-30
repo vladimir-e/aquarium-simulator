@@ -196,6 +196,14 @@ describe('the heater failing', () => {
   });
 });
 
+describe('the filter outage', () => {
+  it('takes its day and its hours, and refuses either missing or broken', () => {
+    expect(tweaked(findSetup('nano'), '--filter-off=30:12')).toMatchObject({ filterOff: { day: 30, hours: 12 } });
+    for (const raw of [undefined, '30', '30:12:1']) expect(() => parseTweak('filter-off', raw)).toThrow(/<day>:<hours>/);
+    expect(() => parseTweak('filter-off', '30:0')).toThrow(/filter-off hours/);
+  });
+});
+
 describe('the rescue change', () => {
   const nano = findSetup('nano');
 

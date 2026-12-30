@@ -18,7 +18,7 @@ instead: heat, water, CO₂, fertiliser, food, or the bed's own organics and nut
 | Mechanic | Status | Why |
 |---|---|---|
 | Flow as turnover | <Badge text="settled" variant="success" /> | Flow is capacity × target turnover, capped at a class ceiling. The same filter is worth less in a bigger tank, which is the physical claim. |
-| Surface as colony ceiling | <Badge text="settled" variant="success" /> | Every colonisable cm² in one number, and the biofilm is a stock spread over it. Surface leaving the tank takes its share of the colony. |
+| Surface as colony ceiling | <Badge text="settled" variant="success" /> | Two ceilings for two colonies: the tank's own glass, bed and hardscape, and the filter media. Surface leaving the tank takes its share of the colony on it. |
 | Passive resources hold no state | <Badge text="settled" variant="success" /> | Rebuilt each tick from the fittings that are there. Nothing accumulates, so nothing can go stale. |
 | The bed as an ammonia source | <Badge text="settled" variant="success" /> | A per-litre reserve of mulm at the bed's own composition, rotting where it lies on the law every organic pool follows, refilled by food and waste settling in. |
 | The bed as a nutrient store | <Badge text="settled" variant="success" /> | N, P, K and Fe the bed holds for root feeders: aqua soil comes charged, root tabs refill any bed, and a share leaks into the water each tick. |
@@ -43,7 +43,7 @@ instead: heat, water, CO₂, fertiliser, food, or the bed's own organics and nut
 
 | Resource | Contributed by | Unit |
 |---|---|---|
-| `surface` | Tank glass, filter media, substrate, hardscape | cm² |
+| `surface` | Tank glass, substrate, hardscape — the filter media are counted apart | cm² |
 | `flow` | Filter, powerhead, air-pump bubble uplift | L/h |
 | `light` | The light fixture, if enabled and inside its schedule, attenuated to the substrate | µmol/m²/s |
 | `aeration` | Air pump, or an air-driven filter | boolean |
@@ -77,15 +77,20 @@ boolean is worth more to a tank's oxygen than the flow it comes with.
 | Source | Contribution |
 |---|---|
 | Tank glass | Four walls plus the bottom of the box capacity implies |
-| Filter media | `8,000`–`40,000` cm² by class, only while the filter is enabled |
+| Filter media | `8,000`–`40,000` cm² by class, a colony of its own that lives on the filter's flow |
 | Substrate | `0`/`400`/`800`/`1,200` cm² per litre for none / sand / gravel / aqua soil |
 | Hardscape | `400` cm² a rock, `650` driftwood, `100` a plastic decoration |
 
 In any tank with a bed, the bed dominates. That is why pulling the substrate is
-the most expensive thing that can be done to a biofilter: the colony is a stock
-spread over total surface, so a swap removes the share that was living there and
-lays sterile material in its place. The film of algae on the floor goes out with
+the most expensive thing that can be done to a biofilter: the colony on the
+tank's own surfaces is spread evenly over them, so a swap removes the share that
+was living there and lays sterile material in its place. The film of algae on the floor goes out with
 the old bed, and the new one arrives bare.
+
+The media's colony goes where the filter goes. Stopping the filter starves it of
+oxygen, and it dies off over hours; fitting another type takes it out whole and
+brings sterile media — see
+[Nitrogen cycle](/subsystems/nitrogen-cycle/#media-and-the-tanks-own-surfaces).
 
 Slots cap hardscape at two per gallon of capacity, to a hard maximum of eight.
 A piece lifted out takes its biofilm and its film of algae with it and stirs one
@@ -185,13 +190,13 @@ every other number on this page is a [module constant](/reference/tunables/).
 | Neighbour | Read | Written |
 |---|---|---|
 | [Environment](/subsystems/environment/) | `water` and `temperature` size the heater's rate and the ATO's refill; capacity gives the box | `temperature`, `water` |
-| [Nitrogen cycle](/subsystems/nitrogen-cycle/) | — | `surface` is the colony ceiling; the bed holds the mulm food and waste settle into, rotting to ammonia where it lies; a bed swap scales both guilds by the surface fraction it kept |
+| [Nitrogen cycle](/subsystems/nitrogen-cycle/) | — | `surface` is the ceiling of the colony on the tank's own surfaces, the filter's media and flow the terms of the one it carries; the bed holds the mulm food and waste settle into, rotting to ammonia where it lies; a bed swap scales both guilds outside the filter by the surface fraction it kept, a filter swap takes the ones inside it |
 | [Water & gases](/subsystems/water-and-gases/) | — | `flow` and `aeration` set the exchange rate; CO₂ injection adds `co2`; hardscape and aqua soil move `kh` and `gh`; the ATO blends `oxygen` and `co2` toward tap values and adds tap `kh` and `gh` as it refills |
 | [Light](/subsystems/light/) | — | The fixture's rating and photoperiod are the whole of the light chain's input |
 | [Plants](/subsystems/plants/) | — | The doser writes `nitrate`, `phosphate`, `potassium` and `iron`; the bed's store feeds root feeders and leaks the same four into the water |
 | [Livestock](/subsystems/livestock/) | — | The feeder writes `food`. Otherwise fish meet equipment through the water it conditions |
 | [Algae](/subsystems/algae/) | — | The glass, the floor and the hardscape are film's habitat; a piece set down thins its coverage, a piece lifted takes its share, and a swapped bed takes the floor's |
-| [Actions](/subsystems/actions/) | — | A root tab fills the bed's store. No other verb reaches a fitting: settings are plain fields the host writes, and a bed swap is an equipment helper of its own — the one such call that costs an organism stock, since both colonies and the floor's film leave with the substrate |
+| [Actions](/subsystems/actions/) | — | A root tab fills the bed's store. No other verb reaches a fitting: settings are plain fields the host writes, and a bed swap and a filter swap are equipment helpers of their own, since what lives on the substrate or the media leaves with it |
 | [State & persistence](/subsystems/state-and-persistence/) | — | Every fitting's settings serialise; the passive four are recomputed rather than stored |
 
 ## Source

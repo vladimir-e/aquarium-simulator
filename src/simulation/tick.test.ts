@@ -5,7 +5,7 @@ import { createSimulation, type SimulationConfig, type SimulationState } from '.
 import { applyAction } from './actions/index.js';
 import { DEFAULT_CONFIG, type TunableConfig } from './config/index.js';
 import type { PresetSeed } from './seed.js';
-import { FILTER_SURFACE } from './equipment/filter.js';
+import { getSubstrateSurface } from './equipment/substrate.js';
 import { POWERHEAD_FLOW_LPH } from './equipment/powerhead.js';
 import type { HardscapeType } from './equipment/hardscape.js';
 import { dailyLightIntegral } from './equipment/light.js';
@@ -78,13 +78,14 @@ describe('tick', () => {
     });
     const changed = produce(state, (draft) => {
       draft.equipment.filter.enabled = false;
+      draft.equipment.substrate.type = 'none';
       draft.equipment.powerhead.flowRateGPH = 850;
     });
     const next = tick(changed);
 
     expect(tick(state).resources.surface).toBe(state.resources.surface);
     expect(next.resources.flow).toBe(POWERHEAD_FLOW_LPH[850]);
-    expect(next.resources.surface).toBe(state.resources.surface - FILTER_SURFACE.canister);
+    expect(next.resources.surface).toBe(state.resources.surface - getSubstrateSurface(state.equipment.substrate.type, 100));
   });
 
   it('lights the substrate through the water column the config describes', () => {

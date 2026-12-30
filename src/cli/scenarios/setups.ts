@@ -4,7 +4,7 @@ import type { SubstrateType } from '../../simulation/equipment/substrate.js';
 import type { FilterType } from '../../simulation/equipment/filter.js';
 import type { HardscapeType } from '../../simulation/equipment/hardscape.js';
 import { FISH_SPECIES_DATA, type FishSpecies } from '../../simulation/livestock/species.js';
-import { DAILY, MONTHLY, TRIM_TARGET, WEEKLY, type Chore, type RescueChange, type Schedule, type ScheduleEntry } from './keeper.js';
+import { DAILY, MONTHLY, TRIM_TARGET, WEEKLY, type Chore, type FilterOutage, type RescueChange, type Schedule, type ScheduleEntry } from './keeper.js';
 import type { Band, BandOverrides } from './readings.js';
 import { HIGH_CO2_THRESHOLD } from '../../simulation/alerts/high-co2.js';
 import { LITERS_PER_GALLON, toCelsius } from '../units.js';
@@ -39,6 +39,8 @@ export interface Setup {
   rescapeOn?: number;
   /** Day the heater fails, for good. */
   heaterFailsOn?: number;
+  /** The filter left off once, for some hours. */
+  filterOff?: FilterOutage;
   /** One big water change with harder or softer water than the tap's, once. */
   rescue?: RescueChange;
   bands?: BandOverrides;

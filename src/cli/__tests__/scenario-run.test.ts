@@ -17,6 +17,19 @@ describe('sampleDays', () => {
     expect(sampleDays(300)).toEqual([1, 7, 30, 90, 300]);
     expect(sampleDays(365)).toEqual([1, 7, 30, 90, 300, 365]);
   });
+
+  it('watches the days an outage shows in, as far as the run goes', () => {
+    expect(sampleDays(40, { day: 30, hours: 12 })).toEqual([1, 7, 30, 31, 32, 33, 35, 37, 40]);
+  });
+});
+
+describe('a filter left off', () => {
+  const running = (hours: number, filterOff = { day: 1, hours: 3 }): boolean =>
+    keepTank({ ...findSetup('nano'), filterOff }, { config: DEFAULT_CONFIG, untilTick: hours }).equipment.filter.enabled;
+
+  it('stops at the keeper’s hour and starts again when its hours are up', () => {
+    expect([19, 20, 22, 23].map((hour) => running(hour))).toEqual([true, false, false, true]);
+  });
 });
 
 describe('runScenario', () => {

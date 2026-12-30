@@ -156,6 +156,7 @@ describe('configRange', () => {
       (path) => path.startsWith('nitrogenCycle.') && configRange(path) !== undefined
     );
     expect(bounded).toEqual([
+      'nitrogenCycle.survivalOxygenHalfSaturation',
       'nitrogenCycle.aobOxygenHalfSaturation',
       'nitrogenCycle.nobOxygenHalfSaturation',
       'nitrogenCycle.aobAmmoniaHalfSaturation',

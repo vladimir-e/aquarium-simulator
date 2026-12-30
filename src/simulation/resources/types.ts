@@ -48,8 +48,34 @@ export type ResourceKey =
   | 'co2'
   | 'kh'
   | 'gh'
-  | 'aob'
-  | 'nob';
+  | ColonyKey;
+
+/** The nitrifiers: ammonia-oxidisers and nitrite-oxidisers. */
+export const GUILDS = ['aob', 'nob'] as const;
+export type Guild = (typeof GUILDS)[number];
+
+/** Where nitrifiers live: on the tank's own surfaces, and on the filter media. */
+export const HABITATS = ['surface', 'media'] as const;
+export type Habitat = (typeof HABITATS)[number];
+
+/** The stock each guild keeps in each habitat, in units of 10⁶ cells. */
+export const COLONY_KEYS = {
+  surface: { aob: 'surfaceAob', nob: 'surfaceNob' },
+  media: { aob: 'mediaAob', nob: 'mediaNob' },
+} as const satisfies Record<Habitat, Record<Guild, string>>;
+export type ColonyKey = (typeof COLONY_KEYS)[Habitat][Guild];
+export type Colonies = Record<ColonyKey, number>;
+
+export const mapHabitats = <T>(value: (habitat: Habitat) => T): Record<Habitat, T> => ({
+  surface: value('surface'),
+  media: value('media'),
+});
+
+export const mapGuilds = <T>(value: (guild: Guild) => T): Record<Guild, T> => ({ aob: value('aob'), nob: value('nob') });
+
+/** A guild's whole population, both habitats together. */
+export const guildPopulation = (colonies: Colonies, guild: Guild): number =>
+  colonies[COLONY_KEYS.surface[guild]] + colonies[COLONY_KEYS.media[guild]];
 
 export const ORGANIC_POOLS = ['food', 'waste', 'mulm'] as const;
 
