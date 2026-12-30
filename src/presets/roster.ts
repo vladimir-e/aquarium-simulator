@@ -67,10 +67,10 @@ export const STARTER_KIT: Preset = {
     substrate: { type: 'gravel' },
     lid: { type: 'full' },
   },
-  life: [...fish(2, 'guppy', 6, { sex: 'male', size: 50 }), ...starterRoutine],
+  life: [...fish(2, 'guppy', 6, { sex: 'male', size: 50 }), ...over(1, undefined, starterRoutine)],
   age: 35,
   keeper: { schedule: starterRoutine },
-  rngSeed: 1,
+  rngSeed: RNG_SEED,
 };
 
 const scapeRoutine: Schedule = [{ every: 2, action: change(0.5, 0) }, scrub, ...trim];
@@ -94,7 +94,7 @@ export const AQUASCAPE_START: Preset = {
     ...plant(1, 'monte_carlo', 6, 30),
     ...plant(1, 'dwarf_hairgrass', 4, 30),
     ...plant(1, 'java_fern', 2, 40),
-    ...scapeRoutine,
+    ...over(1, undefined, scapeRoutine),
   ],
   age: 21,
   keeper: { schedule: scapeRoutine },
@@ -284,7 +284,7 @@ export const DAILY_CHANGES: Preset = {
     ...plant(1, 'anubias', 2),
     ...fish(2, 'neon_tetra', 10),
     ...fish(16, 'corydoras', 4),
-    ...spotlessRoutine,
+    ...over(1, undefined, spotlessRoutine),
   ],
   age: 180,
   keeper: { schedule: spotlessRoutine },

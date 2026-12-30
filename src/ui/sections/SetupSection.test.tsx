@@ -8,7 +8,7 @@ import { PresetLoadProvider } from '../hooks/usePresetLoad';
 import { PersistenceProvider } from '../persistence/index.js';
 import { DEFAULT_CONFIG } from '../../simulation/config/index.js';
 import type { useSimulation } from '../hooks/useSimulation';
-import { PRESETS, presetOf, type PresetId } from '../../presets/index.js';
+import { PRESETS, presetOf, type PresetId } from '../../presets/authoring.js';
 import { stubSim } from '../test/stubSim';
 import { presetTank } from '../test/presetTank';
 

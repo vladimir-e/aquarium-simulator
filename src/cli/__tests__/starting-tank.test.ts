@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { startingTank } from '../sim.js';
-import { openPreset, presetOf } from '../../presets/index.js';
+import { presetOf } from '../../presets/authoring.js';
+import { openPreset } from '../../presets/index.js';
 
 describe('the tank a session starts on', () => {
   it('is the preset as it was grown', () => {

@@ -1,4 +1,4 @@
-import type { FishSpecies } from '../../simulation/livestock/species.js';
+import type { FishSpecies } from '../../simulation/index.js';
 import type { Schedule } from '../../keeper/index.js';
 import {
   NANO_SHRIMP,
@@ -239,11 +239,12 @@ export const SNAIL_BOOM = testTank('snail-boom', {
   keeper: { schedule: smallFishKeeper },
 });
 
-export const SHRIMP_FISH: Recipe = {
-  ...NANO_SHRIMP,
-  id: 'shrimp-fish',
+export const SHRIMP_FISH = testTank('shrimp-fish', {
+  tank: NANO_SHRIMP.tank,
   life: [...NANO_SHRIMP.life, ...fish(NANO_SHRIMP.age, 'neon_tetra', 6, { sex: 'female' })],
-};
+  age: NANO_SHRIMP.age,
+  keeper: NANO_SHRIMP.keeper,
+});
 
 export const SCENARIO_RECIPES: readonly Recipe[] = [
   BETTA_NANO,

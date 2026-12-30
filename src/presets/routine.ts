@@ -47,9 +47,11 @@ export const colony = (on: number, species: AddColonyAction['species'], count: n
   action: { type: 'addColony', species, count },
 });
 
-/** A routine kept over some days of a life: from one, and until another where it is given. */
+/** A routine taken up on one day of a life and kept until another where it is given, each chore first done when its own period is up. */
 export const over = (from: number, until: number | undefined, routine: Schedule): Schedule =>
-  routine.map((entry) => ('on' in entry ? entry : { ...entry, from, ...(until === undefined ? {} : { until }) }));
+  routine.map((entry) =>
+    'on' in entry ? entry : { ...entry, from: from + entry.every - 1, ...(until === undefined ? {} : { until }) }
+  );
 
 /** A fishless cycle: bottled ammonia every week, and most of the water changed on the last day for what it made. */
 export const fishlessCycle = (days: number, ppm = 1): Schedule => [

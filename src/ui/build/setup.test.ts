@@ -8,7 +8,7 @@ import {
   resizeConsequence,
   resizeDestroys,
 } from './setup.js';
-import { PRESETS, presetOf } from '../../presets/index.js';
+import { PRESETS, presetOf } from '../../presets/authoring.js';
 import { presetTank } from '../test/presetTank';
 import { TICKS_PER_DAY } from '../utils/clock.js';
 import { DEFAULT_CONFIG } from '../../simulation/config/index.js';

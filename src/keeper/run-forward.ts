@@ -40,6 +40,11 @@ export function runForward(start: SimulationState, options: RunOptions): Run {
   if (!Number.isInteger(hour) || hour < 0 || hour >= HOURS_PER_DAY) {
     throw new RangeError(`runForward: a keeper's hour is a whole one from 0 to 23, got ${hour}`);
   }
+  for (const entry of keeper.schedule) {
+    if ('every' in entry && (!Number.isInteger(entry.every) || entry.every < 1)) {
+      throw new RangeError(`runForward: a ${entry.action.type} comes round every so many whole days, 1 or more, got ${entry.every}`);
+    }
+  }
   const end = options.days === undefined ? options.untilTick : start.tick + options.days * HOURS_PER_DAY;
   const sample = sampler(options.sampleAt);
   const history: History = [];

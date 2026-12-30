@@ -1,13 +1,8 @@
 import type { SimulationState } from '../../simulation/index.js';
 import { DEFAULT_CONFIG } from '../../simulation/config/index.js';
 import type { PresetId } from '../../presets/index.js';
-import { DEFAULT_SETTINGS } from '../actions/verbs.js';
-import {
-  PERSISTENCE_VERSION,
-  STORAGE_KEY,
-  type PersistedSimulation,
-  type PersistedState,
-} from '../persistence/types.js';
+import { createPersistedState, getDefaultUI } from '../persistence/storage.js';
+import { STORAGE_KEY, type PersistedSimulation } from '../persistence/types.js';
 
 /** Leaves a tank in storage as a visit would, for the next render to resume. */
 export function seedSession(
@@ -15,11 +10,6 @@ export function seedSession(
   presetId: PresetId,
   overrides: Partial<PersistedSimulation> = {}
 ): void {
-  const persisted: PersistedState = {
-    version: PERSISTENCE_VERSION,
-    simulation: { ...state, currentPreset: presetId, ...overrides },
-    tunableConfig: DEFAULT_CONFIG,
-    ui: { units: 'metric', tunablesOpen: false, spineOpen: false, acts: { settings: DEFAULT_SETTINGS, promoted: null }, speed: '1h' },
-  };
+  const persisted = createPersistedState({ ...state, currentPreset: presetId, ...overrides }, DEFAULT_CONFIG, { ...getDefaultUI(), units: 'metric' });
   globalThis.localStorage.setItem(STORAGE_KEY, JSON.stringify(persisted));
 }

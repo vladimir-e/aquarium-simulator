@@ -4,6 +4,9 @@
   "description": "Pure-TypeScript aquarium ecosystem simulation engine — water chemistry, nitrogen cycle, livestock, plants, algae, and equipment.",
   "type": "module",
   "packageManager": "npm@11.4.2",
+  "engines": {
+    "node": "^18.20.0 || >=20.10.0"
+  },
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "exports": {

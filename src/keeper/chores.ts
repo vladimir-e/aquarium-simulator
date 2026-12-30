@@ -90,7 +90,7 @@ function foundNothing(state: SimulationState, chore: Chore): boolean {
     case 'trimPlants':
       return isPlantableSize(chore.targetSize) && (chore.plantId === undefined || state.plants.some(({ id }) => id === chore.plantId));
     case 'feed':
-      return 'shareOfStock' in chore && totalFishMass(state.fish) === 0;
+      return 'shareOfStock' in chore && chore.shareOfStock > 0 && totalFishMass(state.fish) === 0;
     default:
       return false;
   }

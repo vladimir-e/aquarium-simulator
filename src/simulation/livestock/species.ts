@@ -33,7 +33,8 @@ export type FishSpecies =
 /**
  * Fish sex for reproduction.
  */
-export type FishSex = 'male' | 'female';
+export const FISH_SEXES = ['male', 'female'] as const;
+export type FishSex = (typeof FISH_SEXES)[number];
 
 /** How far a fish has grown, as the keeper words it: fry while small, juvenile until puberty, adult from it. */
 export type FishLifeStage = 'fry' | 'juvenile' | 'adult';

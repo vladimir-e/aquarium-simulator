@@ -26,6 +26,7 @@ import {
 } from '../../simulation/config/index.js';
 import { ORGANIC_POOLS } from '../../simulation/resources/index.js';
 import { VERB_IDS, type VerbId } from '../actions/verbs.js';
+import { STATE_VERSION } from '../../simulation/index.js';
 import { PERSISTENCE_VERSION } from './types.js';
 import { PRESETS } from '../../presets/authoring.js';
 import { SPEED_PRESETS, type SpeedPreset } from '../run/speed.js';
@@ -622,6 +623,7 @@ export const PersistedUISchema = z
 export const PersistedStateSchema = z
   .object({
     version: z.literal(PERSISTENCE_VERSION),
+    stateVersion: z.literal(STATE_VERSION),
     simulation: PersistedSimulationSchema,
     tunableConfig: TunableConfigSchema,
     ui: PersistedUISchema,

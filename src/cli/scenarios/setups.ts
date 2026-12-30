@@ -32,7 +32,7 @@ export interface Setup {
   name: string;
   about: string;
   recipe: Recipe;
-  /** Its one-off chores are dated by the run: day 1 is the first after the tank is opened. */
+  /** Its days are the run's: day 1 is the first after the tank is opened. */
   keeper: Keeper;
   /** Opened on day 1 of its life instead of its age, everything ever put in it there at once. */
   uncycled?: boolean;
@@ -60,8 +60,8 @@ export function keeperOf({ keeper }: Setup, { tick }: SimulationState): Keeper {
   const lived = tick / 24;
   const schedule = keeper.schedule.map((entry) => {
     if ('on' in entry) return { ...entry, on: entry.on + lived };
-    const { from, until } = entry;
-    return { ...entry, ...(from !== undefined && { from: from + lived }), ...(until !== undefined && { until: until + lived }) };
+    const { from = 1, until } = entry;
+    return { ...entry, from: from + lived, ...(until !== undefined && { until: until + lived }) };
   });
   return { ...keeper, schedule };
 }
@@ -108,32 +108,40 @@ export const SETUPS: Setup[] = [
     '40 gal on soft tap water, topped off daily and changed 10 % a month from here: the buffer runs out inside a year — run --days=300',
     OLD_TANK,
     {
-    ph: { green: [4.8, 8], amber: [4.3, 8.5], why: 'with its KH spent the tank ends acid: the collapse is the point' },
-    kh: { green: [-0.3, 12], amber: [-1, 18], why: 'the buffer runs out inside the year, the acid past it all but nothing' },
-    tan: { green: [0, 10], amber: [0, 20], why: 'acid water starves the cycle, and what it leaves stands as harmless ammonium' },
-    no3: { green: [0, 150], amber: [0, 250], why: 'a tenth changed a month lets a year of nitrate stand' },
-    fish: { green: [0.6, 1], amber: [0.3, 1], why: 'an old tank loses the fish that cannot take acid and keeps the ones that can' },
-    fish_health: { green: [50, 100], amber: [30, 100], why: 'acid past their range wears on the fish that hold on' },
-  }
+      ph: { green: [4.8, 8], amber: [4.3, 8.5], why: 'with its KH spent the tank ends acid: the collapse is the point' },
+      kh: { green: [-0.3, 12], amber: [-1, 18], why: 'the buffer runs out inside the year, the acid past it all but nothing' },
+      tan: { green: [0, 10], amber: [0, 20], why: 'acid water starves the cycle, and what it leaves stands as harmless ammonium' },
+      no3: { green: [0, 150], amber: [0, 250], why: 'a tenth changed a month lets a year of nitrate stand' },
+      fish: { green: [0.6, 1], amber: [0.3, 1], why: 'an old tank loses the fish that cannot take acid and keeps the ones that can' },
+      fish_health: { green: [50, 100], amber: [30, 100], why: 'acid past their range wears on the fish that hold on' },
+    }
   ),
-  setup('guppy-pair', '30 gal, a guppy pair left to breed', GUPPY_PAIR, { fish: {
-    green: [5, 75],
-    amber: [1, 150],
-    why: 'a guppy pair left to breed fills a 30 gal with tens of fish within months, the adults eating most fry',
-  } }),
-  setup('neon-pair', '30 gal, a neon tetra pair left to breed', NEON_PAIR, { fish: {
-    green: [1, 20],
-    amber: [0.5, 50],
-    why: 'a neon pair left to breed scatters eggs the adults mostly eat, adding a few fry at most',
-  } }),
+  setup('guppy-pair', '30 gal, a guppy pair left to breed', GUPPY_PAIR, {
+    fish: {
+      green: [5, 75],
+      amber: [1, 150],
+      why: 'a guppy pair left to breed fills a 30 gal with tens of fish within months, the adults eating most fry',
+    },
+  }),
+  setup('neon-pair', '30 gal, a neon tetra pair left to breed', NEON_PAIR, {
+    fish: {
+      green: [1, 20],
+      amber: [0.5, 50],
+      why: 'a neon pair left to breed scatters eggs the adults mostly eat, adding a few fry at most',
+    },
+  }),
   {
     ...setup(
       'snail-boom',
       '20 gal of small fish fed three times their ration, ten bladder snails just in — --feed=1% is the ration',
       SNAIL_BOOM,
       {
-    pest_snail_mass: { green: [0.2, 20], amber: [0.05, 50], why: 'overfeeding is what a snail boom is made of: tens within months, and hundreds past them' },
-  }
+        pest_snail_mass: {
+          green: [0.2, 20],
+          amber: [0.05, 50],
+          why: 'overfeeding is what a snail boom is made of: tens within months, and hundreds past them',
+        },
+      }
     ),
     keeper: {
       schedule: SNAIL_BOOM.keeper.schedule.map((entry) => ('shareOfStock' in entry.action ? ration(3 * RATION) : entry)),
@@ -141,17 +149,17 @@ export const SETUPS: Setup[] = [
   },
   setup('shrimp-tank', '10 gal nano on wood and epiphytes, cherry shrimp and no fish', NANO_SHRIMP, {
     cherry_shrimp_mass: {
-    green: [0.15, 5],
-    amber: [0.05, 10],
-    why: 'cherry shrimp with nothing to eat them breed until the tank is full of them',
-  },
+      green: [0.15, 5],
+      amber: [0.05, 10],
+      why: 'cherry shrimp with nothing to eat them breed until the tank is full of them',
+    },
   }),
   setup('shrimp-fish', 'the shrimp tank with six neon tetras just in', SHRIMP_FISH, {
     cherry_shrimp_mass: {
-    green: [0.02, 0.5],
-    amber: [0.01, 1],
-    why: 'neons pick off most shrimplets, so the colony stays small',
-  },
+      green: [0.02, 0.5],
+      amber: [0.01, 1],
+      why: 'neons pick off most shrimplets, so the colony stays small',
+    },
   }),
 ];
 

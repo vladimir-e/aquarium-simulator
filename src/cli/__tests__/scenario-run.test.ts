@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { DEFAULT_CONFIG } from '../../simulation/config/index.js';
 import { scheduledLightHistory } from '../../simulation/equipment/index.js';
+import { refusalsOf } from '../scenarios/command.js';
 import { READINGS } from '../scenarios/readings.js';
 import { toJson } from '../scenarios/report.js';
 import { runScenario, sampleDays } from '../scenarios/run.js';
@@ -28,7 +29,7 @@ describe('keeperOf', () => {
     const { age } = nano.recipe;
     const schedule = [{ on: 2, action: { type: 'topOff' } } as const, routine, { ...routine, from: 3, until: 9 }];
     expect(keeperOf({ ...nano, keeper: { schedule, hour: 8 } }, state)).toEqual({
-      schedule: [{ on: age + 2, action: { type: 'topOff' } }, routine, { ...routine, from: age + 3, until: age + 9 }],
+      schedule: [{ on: age + 2, action: { type: 'topOff' } }, { ...routine, from: age + 1 }, { ...routine, from: age + 3, until: age + 9 }],
       hour: 8,
     });
   });
@@ -77,8 +78,12 @@ describe('runScenario', () => {
     const nano = findSetup('nano');
     const refusing = { ...nano, recipe: { ...nano.recipe, age: 1, life: [{ on: 1, action: { type: 'dose', amountMl: 1000 } } as const] } };
     const keeper = { schedule: [{ on: 1, action: { type: 'switchOff', device: 'co2Generator' } } as const] };
-    const { refusals } = runScenario({ ...refusing, keeper }, { days: 2, config: DEFAULT_CONFIG });
-    expect(refusals.map(({ type }) => type)).toEqual(['dose', 'switchOff']);
+    const refused = runScenario({ ...refusing, keeper }, { days: 2, config: DEFAULT_CONFIG });
+    expect(refused.refusals.map(({ type }) => type)).toEqual(['dose', 'switchOff']);
+    expect(refusalsOf('nano', refused)).toEqual([
+      expect.stringMatching(/^nano, day 1 of its life: dose refused: /),
+      expect.stringMatching(/^nano, day 1: switchOff refused: /),
+    ]);
   });
 
   it('writes JSON that parses, keyed by label then reading, each species’ count after them', () => {

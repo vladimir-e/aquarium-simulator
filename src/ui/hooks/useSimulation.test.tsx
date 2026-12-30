@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { renderHook, act, type RenderHookResult } from '@testing-library/react';
 import { useSimulation } from './useSimulation';
 import { logText } from '../../simulation/core/logging.js';
-import { presetOf, type PresetId } from '../../presets/index.js';
+import { presetOf, type PresetId } from '../../presets/authoring.js';
 import { presetTank } from '../test/presetTank';
 import { seedSession } from '../test/session';
 import { resume } from './useOpening';

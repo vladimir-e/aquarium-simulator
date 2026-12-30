@@ -17,6 +17,7 @@ import {
   TunableConfigSchema,
   PersistedUISchema,
 } from './schema.js';
+import { STATE_VERSION } from '../../simulation/index.js';
 import { type TunableConfig, DEFAULT_CONFIG } from '../../simulation/config/index.js';
 import { DEFAULT_SETTINGS } from '../actions/verbs.js';
 import { DEFAULT_SPEED } from '../run/speed.js';
@@ -89,7 +90,12 @@ export function loadPersistedState(): LoadResult {
     }
 
     // Full validation failed - try each section independently
-    if (data.simulation !== undefined) {
+    const stateCurrent = data.stateVersion === STATE_VERSION;
+    if (!stateCurrent) {
+      result.errors.push(`State version mismatch: stored ${String(data.stateVersion)}, expected ${STATE_VERSION}`);
+    }
+
+    if (stateCurrent && data.simulation !== undefined) {
       const simValidation = PersistedSimulationSchema.safeParse(data.simulation);
       if (simValidation.success) {
         result.simulation = simValidation.data;
@@ -98,7 +104,7 @@ export function loadPersistedState(): LoadResult {
       }
     }
 
-    if (data.tunableConfig !== undefined) {
+    if (stateCurrent && data.tunableConfig !== undefined) {
       const configValidation = TunableConfigSchema.safeParse(data.tunableConfig);
       if (configValidation.success) {
         // Merge with defaults to handle new fields
@@ -275,6 +281,7 @@ export function createPersistedState(
 ): PersistedState {
   return {
     version: PERSISTENCE_VERSION,
+    stateVersion: STATE_VERSION,
     simulation,
     tunableConfig,
     ui,

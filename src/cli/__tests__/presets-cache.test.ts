@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { DEFAULT_CONFIG } from '../../simulation/index.js';
 import { PRESETS } from '../../presets/index.js';
 import { CACHED_RECIPES, openGrown, readSaved, stampOf } from '../presets/cache.js';
-import { presetsCommand } from '../presets/command.js';
+import { growOne, presetsCommand } from '../presets/command.js';
 import { drift } from '../presets/drift.js';
 
 const [bare] = PRESETS;
@@ -61,6 +61,12 @@ describe('drift', () => {
 });
 
 describe('the presets command', () => {
+  it('faults a recipe whose life asks for what its tank refuses, saving or checking', () => {
+    const refusing = { ...bare!, age: 1, life: [{ on: 1, action: { type: 'dose', amountMl: 1000 } } as const] };
+    for (const checking of [false, true]) expect(growOne(refusing, checking).faults).toContainEqual(expect.stringMatching(/^day 1, dose refused/));
+    expect(readSaved('bare')!.state.tick).toBe(0);
+  });
+
   it('refuses a flag or a recipe it does not know', () => {
     expect(() => presetsCommand(['--grow'])).toThrow(/--check/);
     expect(() => presetsCommand(['atlantis'])).toThrow(/Unknown recipe/);

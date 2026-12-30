@@ -84,7 +84,7 @@ export function stockedBody(species: FishSpecies, target: number): Pick<Fish, 'b
 
 interface Individual {
   species: FishSpecies;
-  /** Sampled 50/50 when absent: a player doesn't choose it at the shop; a scenario author naming a pair does. */
+  /** Sampled 50/50 when absent. */
   sex?: FishSex;
   /** The tank's draw stream — both the variation and the id come off it. */
   rng: RngState;

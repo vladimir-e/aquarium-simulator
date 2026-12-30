@@ -24,7 +24,7 @@ export type Chore =
   | { type: 'rescape' }
   | SwitchOff;
 
-/** A chore done every so many days, over the days from `from` to `until` where they are given, or once, on one. Day 1 is a tank's first. */
+/** A chore done on day `from`, a tank's first when left out, and every so many whole days after it, no later than `until`; or once, on one day. */
 export type ScheduleEntry = { action: Chore } & ({ every: number; from?: number; until?: number } | { on: number });
 
 export type Schedule = ScheduleEntry[];
@@ -46,11 +46,11 @@ export const dayOf = (tick: number): number => Math.floor(tick / HOURS_PER_DAY) 
 /** The last tick, `tick` among them, an entry was due at for a keeper at work at `hour`; null before its first. */
 function lastDue(entry: ScheduleEntry, tick: number, hour: number): number | null {
   const today = dayOf(tick - hour);
-  const [day, first] =
-    'on' in entry
-      ? [entry.on <= today ? entry.on : 0, 1]
-      : [Math.floor(Math.min(today, entry.until ?? Infinity) / entry.every) * entry.every, Math.max(1, entry.from ?? 1)];
-  return day >= first ? (day - 1) * HOURS_PER_DAY + hour : null;
+  const [first, every, last] = 'on' in entry ? [entry.on, 1, entry.on] : [entry.from ?? 1, entry.every, entry.until ?? Infinity];
+  const reached = Math.min(today, last);
+  if (reached < first) return null;
+  const day = first + Math.floor((reached - first) / every) * every;
+  return (day - 1) * HOURS_PER_DAY + hour;
 }
 
 export const isDue = (entry: ScheduleEntry, tick: number, hour: number): boolean => lastDue(entry, tick, hour) === tick;

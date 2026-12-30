@@ -101,7 +101,10 @@ describe('a chore that changes nothing', () => {
   };
 
   it('is refused for what it asks, whatever its type', () => {
-    for (const shareOfStock of [-1, 0, NaN]) expect(refused(stocked, { type: 'feed', shareOfStock })).toBe(true);
+    for (const shareOfStock of [-1, 0, NaN]) {
+      expect(refused(stocked, { type: 'feed', shareOfStock })).toBe(true);
+      expect(refused(empty, { type: 'feed', shareOfStock })).toBe(true);
+    }
     expect(refused(empty, { type: 'trimPlants', targetSize: 0 })).toBe(true);
     expect(refused(empty, { type: 'trimPlants', targetSize: 50, plantId: 'gone' })).toBe(true);
     for (const hours of [0, -1, 2.5, NaN]) expect(refused(empty, { type: 'switchOff', device: 'filter', hours })).toBe(true);

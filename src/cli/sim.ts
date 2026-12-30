@@ -18,7 +18,8 @@ import {
 } from '../simulation/index.js';
 import { dayOf, runForward } from '../keeper/index.js';
 import { DEFAULT_CONFIG } from '../simulation/config/index.js';
-import { emptyTank, openPreset, presetOf } from '../presets/index.js';
+import { presetOf } from '../presets/authoring.js';
+import { emptyTank, openPreset } from '../presets/index.js';
 import {
   loadSession,
   saveSession,

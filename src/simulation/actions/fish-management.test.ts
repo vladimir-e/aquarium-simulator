@@ -63,6 +63,13 @@ describe('addFish', () => {
     }
   });
 
+  it('refuses a sex no fish has', () => {
+    const state = makeState();
+    const result = addFish(state, { type: 'addFish', species: 'guppy', sex: 'femal' as never });
+    expect(result.state).toBe(state);
+    expect(result.message).toContain('femal');
+  });
+
   it('refuses a size smaller than a fry or bigger than a shop sells', () => {
     for (const size of [0.1, MAX_STOCKED_SIZE + 1, 101, Number.NaN]) {
       const result = addFish(makeState(), { type: 'addFish', species: 'guppy', size });

@@ -5,7 +5,7 @@
 import { produce } from 'immer';
 import type { SimulationState, Fish } from '../state.js';
 import type { FishSpecies } from '../livestock/species.js';
-import { FISH_SPECIES_DATA } from '../livestock/species.js';
+import { FISH_SEXES, FISH_SPECIES_DATA } from '../livestock/species.js';
 import { createLog } from '../core/logging.js';
 import {
   isStockableSize,
@@ -117,6 +117,10 @@ export function canAddFish(state: SimulationState, species: FishSpecies, size?: 
  */
 export function addFish(state: SimulationState, action: AddFishAction): ActionResult {
   const { species, size = STOCKED_FISH_SIZE, sex } = action;
+
+  if (sex !== undefined && !FISH_SEXES.includes(sex)) {
+    return { state, message: `Unknown sex: ${sex} (must be ${FISH_SEXES.join(' or ')})` };
+  }
 
   const capacity = checkFishCapacity(state, species, size);
   if (!capacity.ok) {

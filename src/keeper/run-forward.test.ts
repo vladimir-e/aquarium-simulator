@@ -39,18 +39,25 @@ describe('a schedule', () => {
       .state.logs.filter(({ message }) => /dosed/i.test(String(message)))
       .map(({ tick: at }) => at);
 
-  it('does a recurring chore every so many days, at the keeper’s hour', () => {
-    expect(doses([{ every: 3, action: { type: 'dose', amountMl: 1 } }], 9)).toEqual([3, 6, 9].map(eveningOf));
+  it('does a recurring chore on the first day and every so many after, at the keeper’s hour', () => {
+    expect(doses([{ every: 3, action: { type: 'dose', amountMl: 1 } }], 9)).toEqual([1, 4, 7].map(eveningOf));
+  });
+
+  it('refuses a period no chore can keep', () => {
+    for (const every of [0, -7, 1.5, NaN]) {
+      expect(() => run(tank(), [{ every, action: { type: 'topOff' } }], { days: 1 })).toThrow(RangeError);
+    }
   });
 
   it('does a one-off on its day and no other', () => {
     expect(doses([{ on: 2, action: { type: 'dose', amountMl: 1 } }], 5)).toEqual([eveningOf(2)]);
   });
 
-  it('keeps a recurring chore to the days from one until another, both among them', () => {
+  it('counts a recurring chore from the day it starts, and keeps it to the last it may fall on', () => {
     const action = { type: 'dose', amountMl: 1 } as const;
     expect(doses([{ every: 2, from: 4, until: 8, action }], 12)).toEqual([4, 6, 8].map(eveningOf));
-    expect(doses([{ every: 5, from: 6, action }], 12)).toEqual([eveningOf(10)]);
+    expect(doses([{ every: 5, from: 6, action }], 12)).toEqual([6, 11].map(eveningOf));
+    expect(doses([{ every: 5, from: 2, until: 11, action }], 14)).toEqual([2, 7].map(eveningOf));
   });
 
   it('is done at the hour its keeper names, and refuses one no day has', () => {
@@ -183,10 +190,10 @@ describe('runForward', () => {
       { days: 4 }
     );
     expect(refusals.map(({ tick: at, type }) => [at, type])).toEqual([
+      [eveningOf(1), 'dose'],
       [eveningOf(1), 'waterChange'],
       [eveningOf(1), 'switchOff'],
-      [eveningOf(2), 'dose'],
-      [eveningOf(4), 'dose'],
+      [eveningOf(3), 'dose'],
     ]);
     expect(refusals.every(({ message }) => message.length > 0)).toBe(true);
   });

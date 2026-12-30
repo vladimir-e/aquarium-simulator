@@ -3,7 +3,7 @@ import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { render, screen, fireEvent, cleanup, within } from '@testing-library/react';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { Spine } from './Spine';
-import { createLog, type LogEntry } from '../../../simulation/index.js';
+import { createLog, STATE_VERSION, type LogEntry } from '../../../simulation/index.js';
 import { PersistenceProvider } from '../../persistence/index.js';
 import { UnitsProvider } from '../../hooks/useUnits';
 import { TRACKS, TRACK_PAIRS } from '../../review';
@@ -212,6 +212,7 @@ describe('the tracks', () => {
       STORAGE_KEY,
       JSON.stringify({
         version: PERSISTENCE_VERSION,
+        stateVersion: STATE_VERSION,
         tunableConfig: DEFAULT_CONFIG,
         ui: {
           units: 'metric',

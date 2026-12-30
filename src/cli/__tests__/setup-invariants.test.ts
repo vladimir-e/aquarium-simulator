@@ -6,7 +6,7 @@ import { mature } from '../../simulation/systems/deb.js';
 import { BREEDING_TANK_MS } from '../../simulation/tests/breeding-tank.js';
 import { nonFinitePaths } from '../../simulation/tests/leaves.js';
 import { runForward } from '../../keeper/index.js';
-import { fish, ration } from '../../presets/index.js';
+import { fish, ration } from '../../presets/authoring.js';
 import { SETUPS, keeperOf, openTank, type Setup } from '../scenarios/setups.js';
 
 function keep(setup: Setup, days: number): SimulationState {

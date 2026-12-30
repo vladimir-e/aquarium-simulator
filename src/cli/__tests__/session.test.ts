@@ -10,13 +10,14 @@ import {
   createSimulation,
   scheduledLightHistory,
   settlePassiveResources,
+  STATE_VERSION,
   tick,
 } from '../../simulation/index.js';
-import { DEFAULT_CONFIG, type TunableConfig } from '../../simulation/config/index.js';
+import { DEFAULT_CONFIG } from '../../simulation/config/index.js';
 import { stock } from '../../simulation/tests/stocking.js';
 import { openPreset } from '../../presets/index.js';
 import { createHash } from 'node:crypto';
-import { createSession, loadSession, saveSession, hasSession, SESSION_VERSION } from '../session.js';
+import { createSession, loadSession, saveSession, hasSession } from '../session.js';
 import { appendSnapshot, HISTORY_CAP, snapshot } from '../history.js';
 import { configureSession } from '../sim.js';
 import { renderObserve } from '../format.js';
@@ -54,11 +55,12 @@ describe('session roundtrip', () => {
     expect(loadSession({ path }).state).toEqual(state);
   });
 
-  it('refuses a session saved at an older version', () => {
+  it('refuses a session saved at any other version', () => {
     const session = createSession(createSimulation({ tankCapacity: 40 }), DEFAULT_CONFIG);
-    saveSession({ ...session, version: SESSION_VERSION - 1 }, { path });
-
-    expect(() => loadSession({ path })).toThrow(/Unsupported session version/);
+    for (const version of [STATE_VERSION - 1, STATE_VERSION + 1]) {
+      saveSession({ ...session, version }, { path });
+      expect(() => loadSession({ path })).toThrow(/Unsupported session version/);
+    }
   });
 
   it('moves its version whenever the shape it saves moves', () => {
@@ -82,64 +84,12 @@ describe('session roundtrip', () => {
     };
     const shape = createHash('sha256').update([...new Set(paths(saved, ''))].sort().join('\n')).digest('hex').slice(0, 12);
 
-    // A new shape here takes a bump of SESSION_VERSION with it, and then both are recorded.
-    expect({ version: SESSION_VERSION, shape }).toEqual({ version: 30, shape: '9f810c4e8c39' });
+    // A new shape here takes a bump of STATE_VERSION with it, and then both are recorded.
+    expect({ version: STATE_VERSION, shape }).toEqual({ version: 30, shape: '9f810c4e8c39' });
   });
 
   it('refuses to load a missing session', () => {
     expect(() => loadSession({ path })).toThrow(/No session found/);
-  });
-
-  it('rejects mismatched version', () => {
-    const { state } = openPreset('bare');
-    const session = createSession(state, DEFAULT_CONFIG);
-    saveSession({ ...session, version: 99 }, { path });
-    expect(() => loadSession({ path })).toThrow(/Unsupported session version/);
-  });
-
-  it('rejects a stale v1 session (pre-breeding shape) instead of crashing', () => {
-    // A session written from `main` is version 1 but lacks `Fish.stage` /
-    // `state.clutches` and the saturating surplus bank. The version gate
-    // must reject it cleanly rather than let it load and crash downstream.
-    const { state } = openPreset('bare');
-    const session = createSession(state, DEFAULT_CONFIG);
-    saveSession({ ...session, version: 1 }, { path });
-    expect(() => loadSession({ path })).toThrow(/Unsupported session version/);
-  });
-
-  it('rejects a stale v2 session, whose flow severity is denominated in L/h', () => {
-    // v2 parses cleanly under v3 — the shape did not move, the unit did.
-    // A v2 config states `flowStressSeverity` in %/h per L/h, so a session
-    // that loaded would charge a thirtieth of every flow stressor. The
-    // version gate is the only thing that can notice.
-    const staleSeverity = 0.01;
-    expect(DEFAULT_CONFIG.livestock.flowStressSeverity).not.toBe(staleSeverity);
-
-    const { state } = openPreset('bare');
-    const session = createSession(state, {
-      ...DEFAULT_CONFIG,
-      livestock: { ...DEFAULT_CONFIG.livestock, flowStressSeverity: staleSeverity },
-    });
-    saveSession({ ...session, version: 2 }, { path });
-
-    expect(() => loadSession({ path })).toThrow(/Unsupported session version/);
-  });
-
-  it('rejects a stale v4 session, written before light became PAR', () => {
-    // A v4 session parses, and carries no `config.optics`: its first tick dies
-    // reading the water's extinction.
-    const preParConfig: Record<string, unknown> = { ...DEFAULT_CONFIG };
-    delete preParConfig.optics;
-    const config = preParConfig as unknown as TunableConfig;
-
-    const lit = createSimulation({
-      tankCapacity: 40,
-      light: { enabled: true, par: 50, schedule: { startHour: 0, duration: 24 } },
-    });
-    expect(() => tick(lit, config)).toThrow(/algaeAbsorption/);
-
-    saveSession({ ...createSession(lit, config), version: 4 }, { path });
-    expect(() => loadSession({ path })).toThrow(/Unsupported session version/);
   });
 });
 

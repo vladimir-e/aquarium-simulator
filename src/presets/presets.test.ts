@@ -9,7 +9,8 @@ import {
   type SimulationState,
 } from '../simulation/index.js';
 import { runForward, type Chore, type Keeper } from '../keeper/index.js';
-import { PRESETS, growPreset, openPreset, presetOf, type PresetId, type Recipe } from './index.js';
+import { PRESETS, growPreset, openPreset, type PresetId, type Recipe } from './index.js';
+import { presetOf } from './roster.js';
 
 const run = (state: SimulationState, keeper: Keeper, days: number): SimulationState =>
   runForward(state, { keeper, config: DEFAULT_CONFIG, days }).state;

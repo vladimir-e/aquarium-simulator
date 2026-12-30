@@ -6,6 +6,7 @@ import {
   PersistedUISchema,
 } from './schema.js';
 import { PERSISTENCE_VERSION } from './types.js';
+import { STATE_VERSION } from '../../simulation/index.js';
 import {
   DEFAULT_CONFIG,
   MAX_ALGAE_ABSORPTION,
@@ -603,6 +604,7 @@ describe('PersistedStateSchema', () => {
 
   const validState = {
     version: PERSISTENCE_VERSION,
+    stateVersion: STATE_VERSION,
     simulation: validSimulation,
     tunableConfig: DEFAULT_CONFIG,
     ui: { units: 'metric', tunablesOpen: false, spineOpen: false, acts: { settings: DEFAULT_SETTINGS, promoted: null }, speed: '1h' },
@@ -634,31 +636,9 @@ describe('PersistedStateSchema', () => {
     expect(PersistedStateSchema.safeParse(withExtra).success).toBe(false);
   });
 
-  const PRIOR_VERSIONS: ReadonlyArray<[number, string]> = [
-    [4, 'hardinessOffset'],
-    [9, 'plant surplus + supply chain'],
-    [10, 'satiation rename + curve'],
-    [11, 'algae-as-organism'],
-    [12, 'surplus cap config field'],
-    [13, 'substrate organic reserve'],
-    [14, 'the bacteria gauge and inoculum'],
-    [15, 'flow tolerance as a turnover'],
-    [16, 'the tank-carried draw stream'],
-    [18, 'the collapsed carbon yield'],
-    [19, 'the oxygen term every consumer carries'],
-    [31, 'the size death threshold'],
-    [33, 'satiation, before the gut'],
-    [37, 'organics without their composition'],
-    [38, 'rates quoted at 25 °C'],
-    [39, 'AOB fed on total ammonia'],
-  ];
-
-  it('rejects every prior version, so no save survives a breaking bump', () => {
-    for (const [version, broke] of PRIOR_VERSIONS) {
-      expect(
-        PersistedStateSchema.safeParse({ ...validState, version }),
-        `version ${version} (${broke}) should be rejected`
-      ).toMatchObject({ success: false });
+  it('rejects a tank saved at any other version of the engine’s state', () => {
+    for (const stateVersion of [STATE_VERSION - 1, STATE_VERSION + 1, undefined]) {
+      expect(PersistedStateSchema.safeParse({ ...validState, stateVersion }).success).toBe(false);
     }
   });
 
