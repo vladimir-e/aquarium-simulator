@@ -221,14 +221,32 @@ describe('liveHour', () => {
     expect(liveHour(fed, { ...REFERENCE, supply: 2 }, 0, config).digested.grams).toBeGreaterThan(hour.digested.grams);
   });
 
-  it('burns a share of a male’s brood buffer at his turnover, paced by τ and ω, and none of a female’s', () => {
-    const he = holdingEggs({ ...fed, sex: 'male' as const }, 50);
+  it.each(['male', 'female'] as const)('burns a share of a %s’s brood buffer at its sex’s turnover, paced by τ and ω', (sex) => {
+    const holding = holdingEggs({ ...fed, sex }, 50);
     const pace = { ...REFERENCE, tau: 1.5, omega: 0.5 };
-    const his = liveHour(he, pace, 0, config);
-    const hers = liveHour({ ...he, sex: 'female' }, pace, 0, config);
-    const turned = hers.fish.budget.broodBuffer * hourlyDraw(config.maleBufferTurnover * 0.75);
-    expect(hers.fish.budget.broodBuffer - his.fish.budget.broodBuffer).toBeCloseTo(turned, 15);
-    expect(his.burned - hers.burned).toBeCloseTo(turned, 15);
+    const key = `${sex}BufferTurnover` as const;
+    const hour = liveHour(holding, pace, 0, config);
+    const kept = liveHour(holding, pace, 0, { ...config, [key]: 0 });
+    const turned = kept.fish.budget.broodBuffer * hourlyDraw(config[key] * 0.75);
+    expect(turned).toBeGreaterThan(0);
+    expect(kept.fish.budget.broodBuffer - hour.fish.budget.broodBuffer).toBeCloseTo(turned, 15);
+    expect(hour.burned - kept.burned).toBeCloseTo(turned, 15);
+  });
+
+  it('settles a female’s brood buffer where a constant income meets its turnover, from either side', () => {
+    const she = fishRecord({ species: 'guppy', sex: 'female' });
+    const { femaleBufferTurnover } = config;
+    const income = liveHour(she, REFERENCE, 0, { ...config, femaleBufferTurnover: 0 }).fish.budget.broodBuffer;
+    const level = income / femaleBufferTurnover;
+    const settled = (start: number): number => {
+      let broodBuffer = start;
+      for (let hour = 0; hour < 12 / femaleBufferTurnover; hour++) {
+        broodBuffer = liveHour({ ...she, budget: { ...she.budget, broodBuffer } }, REFERENCE, 0, config).fish.budget.broodBuffer;
+      }
+      return broodBuffer;
+    };
+    expect(income).toBeGreaterThan(0);
+    for (const start of [0, 3 * level]) expect(settled(start) / level).toBeCloseTo(1, 3);
   });
 
   it('ages an hour and keeps exp(−h) of its survival', () => {

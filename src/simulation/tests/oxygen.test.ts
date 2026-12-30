@@ -128,7 +128,7 @@ describe('the oxygen an hour breathes', () => {
     expect((saturation - drawn(steady) / rate) / low).toBeCloseTo(1, 5);
   });
 
-  it('lets a ready bout spawn the hour it is ready, in an airy tank, and moves the oxygen by nothing', () => {
+  it('lets a ready bout spawn the hour it is ready, in an airy tank, and moves no gas doing it', () => {
     const pair = (eggs: number): SimulationState =>
       produce(createSimulation({ tankCapacity: 40 }, undefined, 1), (draft) => {
         const female = fishRecord({ id: 'she', sex: 'female' });
@@ -141,7 +141,7 @@ describe('the oxygen an hour breathes', () => {
     expect(spawning.end.clutches.map((clutch) => clutch.eggs)).toEqual([bout]);
     expect(waiting.end.clutches).toHaveLength(0);
     expect(spawning.end.resources.oxygen / spawning.oxygen).toBeCloseTo(1, 4);
-    expect(spawning.end.resources.oxygen).toBe(waiting.end.resources.oxygen);
+    expect(spawning.bodies.effects.map(({ resource }) => resource)).toEqual(['waste']);
   });
 
   it('is drawn by a clutch evenly over its incubation, none of it left for the hatch', () => {

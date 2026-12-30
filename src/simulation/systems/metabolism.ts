@@ -82,7 +82,7 @@ export interface FishHour {
   feces: Organics;
   excreted: Organics;
   fluxes: DebFluxes;
-  /** Grams burned: its budget's, and what a male's courtship and gametes take of his brood buffer. */
+  /** Grams burned: its budget's, and what its brood buffer turned over. */
   burned: number;
 }
 
@@ -96,15 +96,14 @@ export function liveHour(fish: Fish, pace: Pace, healing: number, config: Livest
     ...pace,
     healing,
   });
-  const courted =
-    fish.sex === 'male' ? state.broodBuffer * hourlyDraw(config.maleBufferTurnover * pace.tau * pace.omega) : 0;
+  const turned = state.broodBuffer * hourlyDraw(config[`${fish.sex}BufferTurnover`] * pace.tau * pace.omega);
   const taken = portion(digested, digested.grams - fluxes.returned);
   const feces = portion(digested, fluxes.feces);
   return {
     fish: {
       ...fish,
       gut: addOrganics(fish.gut, scaleOrganics(taken, -1)),
-      budget: drawBroodBuffer(state, courted).state,
+      budget: drawBroodBuffer(state, turned).state,
       age: fish.age + 1,
       survival: fish.survival * Math.exp(-fish.budget.hazard),
     },
@@ -117,7 +116,7 @@ export function liveHour(fish: Fish, pace: Pace, healing: number, config: Livest
       scaleOrganics(portion(FISH_COMPOSITION, fluxes.assimilated), -1)
     ),
     fluxes,
-    burned: totalBurned(fluxes) + courted,
+    burned: totalBurned(fluxes) + turned,
   };
 }
 

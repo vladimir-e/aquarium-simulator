@@ -566,6 +566,7 @@ const LivestockConfigSchema = z
     healingRate: z.number().min(0),
     healingCost: z.number().positive(),
     maleBufferTurnover: z.number().min(0),
+    femaleBufferTurnover: z.number().min(0),
     eggSensitivity: z.number().min(0),
     eggPredationRate: z.number().min(0),
     predationRate: z.number().min(0),

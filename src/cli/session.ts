@@ -24,7 +24,8 @@ import type { HistorySnapshot } from './history.js';
  *    `LivestockConfig.loadRate` a `co2`, and `LivestockConfig`
  *    `co2StressSeverity`. Evaporation crosses the surface: `Environment` gains
  *    `roomHumidity`, and `EvaporationConfig` is `airTransfer`. A brood buffer
- *    holds grams of egg, κ_R already taken out. A v26 session parses and its
+ *    holds grams of egg, κ_R already taken out, and `LivestockConfig` gains
+ *    `femaleBufferTurnover`. A v26 session parses and its
  *    gases are `NaN` on the first tick.
  * v26 put the nitrifiers where they sit. `Resources` trades `aob` and `nob`
  *    for a population of each on the tank's surfaces, in the bed and on the

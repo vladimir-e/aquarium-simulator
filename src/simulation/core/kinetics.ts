@@ -210,7 +210,7 @@ export function consistentHour<T>(from: number, run: (level: number) => T, left:
   let under: T | null = null;
   let probe = Math.max(0, from);
   let last: { probe: number; excess: number } | null = null;
-  const closed = (): boolean => high <= NOTHING_LEFT || (high < Infinity && high - low <= SETTLED * high);
+  const closed = (): boolean => high <= NOTHING_LEFT || (high < Infinity && high - low <= ROOT_TOLERANCE * high);
   for (let step = 0; step < ROOT_STEPS && !closed(); step++) {
     const width = high - low;
     const hour = run(probe);

@@ -105,6 +105,8 @@ export interface LivestockConfig {
   // Broods
   /** First-order rate, per hour at 20 °C, a male burns the brood buffer he has not spent fathering, on courtship and gametes. */
   maleBufferTurnover: number;
+  /** The same rate for a female: the eggs she has not laid, resorbed and burned. */
+  femaleBufferTurnover: number;
 
   // Clutches
   /**
@@ -193,6 +195,10 @@ export const livestockDefaults: LivestockConfig = {
   // A male holds about a week of the buffer he fills: enough to father a
   // livebearer's month-long brood at a fifth of its cost.
   maleBufferTurnover: 0.006,
+  // Hand-set. Ripe eggs keep for months where milt keeps for days: at a male's
+  // rate no egg-layer ever gathers a clutch, at this one an unmated neon holds
+  // about three.
+  femaleBufferTurnover: 0.0003,
 
   // Water at a fish's 96-hour LC50 costs a clutch about 5 %/h — most of a
   // neon clutch before it hatches — while the adults ride it out.
@@ -290,6 +296,7 @@ export const livestockConfigMeta: LivestockConfigMeta[] = [
   { key: 'healingCost', label: 'Healing Cost', unit: 'h upkeep/pt', min: 0.05, max: 5, step: 0.05 },
   // Broods
   { key: 'maleBufferTurnover', label: 'Male Buffer Turnover', unit: '/hr at 20 °C', min: 0, max: 0.1, step: 0.001 },
+  { key: 'femaleBufferTurnover', label: 'Female Buffer Turnover', unit: '/hr at 20 °C', min: 0, max: 0.01, step: 0.0001 },
   // Clutches
   { key: 'eggSensitivity', label: 'Egg Sensitivity', unit: '× fish', min: 0, max: 10, step: 0.5 },
   { key: 'eggPredationRate', label: 'Egg Predation Rate', unit: 'L/g/hr', min: 0, max: 50, step: 0.5 },

@@ -163,7 +163,7 @@ The fish's own stocks; what it reads and writes in the tank is under [Seams](#se
 | `budget.structure` | Growth | A shortfall the buffer cannot pay | cm³ |
 | `budget.reserve` | Assimilation | Mobilisation; repair | g |
 | `budget.maturity` | The maturity share, until puberty | Unpaid maturity upkeep, short of puberty | g |
-| `budget.broodBuffer` | The maturity share after puberty | Spawning; fathering; a male's turnover; a shortfall | g |
+| `budget.broodBuffer` | The maturity share after puberty | Spawning; fathering; its turnover; a shortfall | g |
 | `budget.wearLoad` · `budget.hazard` | Mobilisation | Dilution as the fish grows | 1/h² · 1/h |
 | `survival` | — | `× e^−hazard` each hour | share of a cohort alive |
 | `load` | The water's level above it, first order | The water's level below it, the same way | ppm, one per toxin |
@@ -295,11 +295,14 @@ her species father as many as their buffers pay for at their species'
 ready female in proportion to her eggs, each male paying the same share of
 what his could. Fathered eggs become her clutch and the rest stay in her
 buffer; what the males paid is milt, and goes to waste. A spawn and a hatch
-only move what the buffers and eggs hold, so neither draws any oxygen. A
-male burns his unspent buffer at `maleBufferTurnover × τ`, so he holds about
-a week of it. A starving fish's buffer pays its maintenance first, so breeding
-stops before it shrinks. Breeding is uncapped: the stocking ceiling gates
-only the keeper's hand.
+only move what the buffers and eggs hold, so neither draws any oxygen.
+
+Every buffer turns over, burned first order at its sex's rate × ω × τ. A male's
+`maleBufferTurnover` leaves him about a week of it, spent on courtship and
+gametes; a female's `femaleBufferTurnover` is far slower, and one who never
+spawns levels off where she resorbs eggs as fast as she makes them. A starving
+fish's buffer pays its maintenance first, so breeding stops before it shrinks.
+Breeding is uncapped: the stocking ceiling gates only the keeper's hand.
 
 ### Clutches
 

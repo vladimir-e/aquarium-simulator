@@ -35,6 +35,7 @@ import type { TunableConfig } from '../../simulation/config/index.js';
  *      `EvaporationConfig` trades both its fields for `airTransfer`.
  *      A brood buffer holds grams of egg, κ_R already taken out of them, and
  *      an egg burns its content down as `Clutch.development` rises.
+ *      `LivestockConfig` gains `femaleBufferTurnover`.
  * v41: The nitrifiers live where they sit. `Resources` trades `aob` and `nob`
  *      for a pair each on the open surfaces, in the bed and on the media —
  *      `surfaceAob`, `bedAob`, `mediaAob` and their `Nob` — and `surface`
