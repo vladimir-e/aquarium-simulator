@@ -199,7 +199,6 @@ export {
   settlePassiveResources,
   calculateSurface,
   colonisableSurface,
-  biofilmKept,
   rescape,
   swapFilter,
   disturbBed,

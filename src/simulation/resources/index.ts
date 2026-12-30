@@ -49,7 +49,7 @@ export { OxygenResource } from './oxygen.js';
 export { Co2Resource } from './co2.js';
 export { KhResource } from './kh.js';
 export { GhResource } from './gh.js';
-export { SurfaceAobResource, SurfaceNobResource, MediaAobResource, MediaNobResource } from './colonies.js';
+export { SurfaceAobResource, SurfaceNobResource, BedAobResource, BedNobResource, MediaAobResource, MediaNobResource } from './colonies.js';
 
 // Import for registry
 import type { ResourceDefinition, ResourceKey, ScalarResourceKey } from './types.js';
@@ -68,7 +68,7 @@ import { OxygenResource } from './oxygen.js';
 import { Co2Resource } from './co2.js';
 import { KhResource } from './kh.js';
 import { GhResource } from './gh.js';
-import { SurfaceAobResource, SurfaceNobResource, MediaAobResource, MediaNobResource } from './colonies.js';
+import { SurfaceAobResource, SurfaceNobResource, BedAobResource, BedNobResource, MediaAobResource, MediaNobResource } from './colonies.js';
 
 /**
  * Registry of every scalar resource indexed by key.
@@ -92,6 +92,8 @@ export const ResourceRegistry: Record<ScalarResourceKey, ResourceDefinition<Reso
   gh: GhResource,
   surfaceAob: SurfaceAobResource,
   surfaceNob: SurfaceNobResource,
+  bedAob: BedAobResource,
+  bedNob: BedNobResource,
   mediaAob: MediaAobResource,
   mediaNob: MediaNobResource,
 };

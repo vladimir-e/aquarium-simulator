@@ -61,12 +61,16 @@ Every rate that temperature paces is quoted at one reference temperature, 20 °C
 | `bacteriaDeathRate` | Maintenance loss — ln 2 over a starved colony's half-life at 20 °C — charged whether or not the colony is working | /tick |
 | `anoxicDeathRate` | What that loss climbs to with no oxygen at all — ln 2 over the half-life of the media in a stopped filter at 20 °C | /tick |
 | `survivalOxygenHalfSaturation` | Dissolved O₂ at which death stands halfway to its anoxic rate | mg/L |
+| `stillFilm` | Boundary layer over an open surface in still water | cm |
+| `briskFilm` | Boundary layer over an open surface at `briskTurnover` | cm |
+| `briskTurnover` | Tank turnovers per hour that thin the boundary layer to `briskFilm` | turnovers/hr |
+| `porewaterExchange` | Water the bed trades with the tank through its top, per cm² of floor | cm/h |
 | `aobOxygenHalfSaturation` | Dissolved O₂ at which AOB oxidise and grow at half rate | mg/L |
 | `nobOxygenHalfSaturation` | Dissolved O₂ at which NOB oxidise and grow at half rate | mg/L |
 | `aobAmmoniaHalfSaturation` | Free NH₃ at which AOB oxidise at half rate | ppm |
 | `nobNitriteHalfSaturation` | Nitrite, as NO₂⁻, at which NOB oxidise at half rate | ppm |
 
-The five half-saturation constants are measured concentrations and carry a range.
+The five half-saturation constants and the four that set delivery carry a range.
 The other seven leaves were never given bounds, so a writer that asks
 gets nothing back. A test asserts exactly that split, so the gap is stated
 rather than discovered.

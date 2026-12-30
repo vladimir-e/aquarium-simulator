@@ -1,5 +1,5 @@
 /**
- * Biofilter readout: AOB + NOB, on the media and the tank's own surfaces, against
+ * Biofilter readout: AOB + NOB, on the media, the open surfaces and in the bed, against
  * the ceiling those surfaces give each guild, the per-hour conversion the current colonies
  * manage, and a forward projection of the nitrite peak.
  */
@@ -11,6 +11,8 @@ import {
   colonyQuarters,
   freeAmmoniaPpm,
   nitrify,
+  unionizedAmmoniaFraction,
+  type Nitrified,
 } from '../../simulation/systems/index.js';
 import {
   ALGAE_KINDS,
@@ -35,7 +37,6 @@ import {
 } from '../../simulation/resources/index.js';
 import { sum } from '../../simulation/core/sum.js';
 import { getGhMass, getKhMass } from '../../simulation/resources/helpers.js';
-import { monodFactor } from '../../simulation/core/kinetics.js';
 import { getPh } from '../../simulation/core/carbonate.js';
 import { alkalinityMoved, MW_NH3, NH3_TO_NO2_MASS_RATIO, PROTONS_PER_N } from '../../simulation/core/chemistry.js';
 import type { OrganicResourceKey } from '../../simulation/resources/index.js';
@@ -87,16 +88,13 @@ const MIN_CLEARANCE_PPM_PER_HOUR = TRACE_PPM / 24;
  * error, and can take what arrives at it each hour while holding its substrate
  * at `trace`.
  *
- * The second is read off the Monod curve at trace, not off the colony's
- * ceiling: uptake falls with the concentration, so a colony whose ceiling
- * covers its load can still only keep up by letting the toxin climb until the
- * curve pays for it.
+ * The second is an hour of the engine's own chain on water at trace, not the
+ * colony's ceiling: uptake and the delivery to it both fall with the
+ * concentration, so a colony whose ceiling covers its load can still only keep
+ * up by letting the toxin climb until the curve pays for it.
  */
-function clearsAtTrace(throughput: number, trace: number, halfSaturation: number, arriving: number): boolean {
-  return (
-    throughput >= MIN_CLEARANCE_PPM_PER_HOUR &&
-    throughput * monodFactor(trace, halfSaturation) >= arriving
-  );
+function clearsAtTrace(throughput: number, clearedAtTrace: number, arriving: number): boolean {
+  return throughput >= MIN_CLEARANCE_PPM_PER_HOUR && clearedAtTrace >= arriving;
 }
 
 /**
@@ -108,7 +106,7 @@ export function cycleWord(cycled: boolean): string {
 }
 
 export interface Colony {
-  /** Both habitats together. */
+  /** Every habitat together. */
   count: number;
   /** Of those, how many live on the filter media. */
   onMedia: number;
@@ -143,7 +141,7 @@ export interface ConversionRates {
 export interface BacteriaReadout {
   aob: Colony;
   nob: Colony;
-  /** Colonisable biofilm, media and tank surfaces together, cm². */
+  /** Colonisable biofilm, every habitat together, cm². */
   surface: number;
   /**
    * Share of that biofilm both colonies together have taken, 0–100. Occupancy
@@ -224,7 +222,7 @@ export function bacteriaReadout(
   const r = state.resources;
   const nc = config.nitrogenCycle;
   const quarters = colonyQuarters(state, nc);
-  const ceiling = quarters.surface.ceiling + quarters.media.ceiling;
+  const ceiling = sum(Object.values(quarters).map((habitat) => habitat.ceiling));
   const water = r.water;
 
   // The AOB stage sees the ammonia the flora left and gill excretion landing
@@ -236,19 +234,10 @@ export function bacteriaReadout(
   const algae = ALGAE_KINDS.reduce((sum, kind) => sum + ahead.algae[kind].waterUptake.ammonia, 0);
   const flora = ahead.waterUptake.ammonia + algae;
   const ammoniaProduced = rotAmmonia('waste') + rotAmmonia('mulm');
-  const { ammoniaConsumed, nitriteProduced, nitriteConsumed, capacity } = nitrify(
-    {
-      ammonia: r.ammonia - flora + gills,
-      nitrite: r.nitrite,
-      water,
-      temperature: r.temperature,
-      ph: ahead.ph,
-    },
-    r,
-    quarters,
-    ahead.oxygen,
-    nc
-  );
+  const met = { ammonia: r.ammonia - flora + gills, nitrite: r.nitrite };
+  const chainOn = (stocks: typeof met): Nitrified =>
+    nitrify({ ...stocks, water, temperature: r.temperature, ph: ahead.ph }, r, quarters, ahead.oxygen, nc);
+  const { ammoniaConsumed, nitriteProduced, nitriteConsumed, capacity } = chainOn(met);
   const throughput = (guild: Guild): number => getPpm(sum(Object.values(capacity[guild])), water);
 
   const rates: ConversionRates = {
@@ -264,12 +253,12 @@ export function bacteriaReadout(
     netNitrite: getPpm(nitriteProduced - nitriteConsumed, water),
   };
   const atTrace = freeAmmoniaPpm(r) < TRACE_FREE_AMMONIA_PPM && getPpm(r.nitrite, water) < TRACE_PPM;
-  const colonyLoad =
-    rates.wasteToAmmonia +
-    rates.gillsToAmmonia +
-    rates.foodToAmmonia -
-    rates.plantAmmoniaUptake -
-    rates.algaeAmmoniaUptake;
+  const ammoniaLoad = Math.max(0, ammoniaProduced + food + gills - flora);
+  const nitriteLoad = ammoniaLoad * NH3_TO_NO2_MASS_RATIO;
+  const ammoniaTrace = (TRACE_FREE_AMMONIA_PPM / unionizedAmmoniaFraction(ahead.ph, r.temperature)) * water;
+  const ammoniaCleared = chainOn({ ...met, ammonia: ammoniaTrace + ammoniaLoad }).ammoniaConsumed;
+  const nitriteToCome = Math.max(0, nitriteLoad - nitriteProduced);
+  const nitriteCleared = chainOn({ ...met, nitrite: TRACE_PPM * water + nitriteToCome }).nitriteConsumed;
   const aob = readColony(r, 'aob', ceiling);
   const nob = readColony(r, 'nob', ceiling);
   return {
@@ -280,8 +269,8 @@ export function bacteriaReadout(
     atTrace,
     cycled:
       atTrace &&
-      clearsAtTrace(throughput('aob'), TRACE_FREE_AMMONIA_PPM, nc.aobAmmoniaHalfSaturation, colonyLoad) &&
-      clearsAtTrace(throughput('nob'), TRACE_PPM, nc.nobNitriteHalfSaturation, colonyLoad * NH3_TO_NO2_MASS_RATIO),
+      clearsAtTrace(throughput('aob'), ammoniaCleared, ammoniaLoad) &&
+      clearsAtTrace(throughput('nob'), nitriteCleared, nitriteLoad),
     rates,
   };
 }
@@ -348,6 +337,8 @@ export function projectNitritePeak(
   const colonies: Colonies = {
     surfaceAob: r.surfaceAob,
     surfaceNob: r.surfaceNob,
+    bedAob: r.bedAob,
+    bedNob: r.bedNob,
     mediaAob: r.mediaAob,
     mediaNob: r.mediaNob,
   };

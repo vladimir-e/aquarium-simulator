@@ -13,5 +13,7 @@ const colony = <K extends ColonyKey>(key: K): ResourceDefinition<K> => ({
 
 export const SurfaceAobResource = colony('surfaceAob');
 export const SurfaceNobResource = colony('surfaceNob');
+export const BedAobResource = colony('bedAob');
+export const BedNobResource = colony('bedNob');
 export const MediaAobResource = colony('mediaAob');
 export const MediaNobResource = colony('mediaNob');

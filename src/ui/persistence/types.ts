@@ -26,9 +26,11 @@ import type { TunableConfig } from '../../simulation/config/index.js';
  * On version mismatch, stored data is discarded.
  *
  * v41: The nitrifiers live where they sit. `Resources` trades `aob` and `nob`
- *      for `surfaceAob`, `surfaceNob`, `mediaAob` and `mediaNob`, and
- *      `surface` no longer counts the filter media. `NitrogenCycleConfig`
- *      gains `anoxicDeathRate` and `survivalOxygenHalfSaturation`.
+ *      for a pair each on the open surfaces, in the bed and on the media —
+ *      `surfaceAob`, `bedAob`, `mediaAob` and their `Nob` — and `surface`
+ *      counts glass and hardscape alone. `NitrogenCycleConfig` gains
+ *      `anoxicDeathRate`, `survivalOxygenHalfSaturation`, `stillFilm`,
+ *      `briskFilm`, `briskTurnover` and `porewaterExchange`.
  * v40: The ammonia-oxidisers feed on free NH₃:
  *      `NitrogenCycleConfig.aobAmmoniaHalfSaturation` is ppm of it rather
  *      than of total ammonia. `Resources.kh` is signed.

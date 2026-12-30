@@ -361,6 +361,8 @@ function createValidSimulation(): PersistedSimulation {
       gh: 4000,
       surfaceAob: 0,
       surfaceNob: 0,
+      bedAob: 0,
+      bedNob: 0,
       mediaAob: 0,
       mediaNob: 0,
     },

@@ -5,7 +5,7 @@
 import { produce } from 'immer';
 import type { Effect } from '../core/effects.js';
 import type { SimulationState } from '../state.js';
-import { calculateTankHeight, calculateTankGlassSurface } from '../core/geometry.js';
+import { calculateFloorArea, calculateTankHeight, calculateTankGlassSurface } from '../core/geometry.js';
 import { addOrganics, scaleOrganics } from '../core/organics.js';
 import { type OpticsConfig, type TunableConfig } from '../config/index.js';
 import {
@@ -16,6 +16,7 @@ import {
 } from './heater.js';
 import { clearPlace, waterExtinction } from '../algae/index.js';
 import { atoUpdate } from './ato.js';
+import { calculateCirculation } from './circulation.js';
 import { getFilterSurface, getFilterFlow, isFilterAirDriven, type FilterType, type Filter, type FilterSpec, DEFAULT_FILTER, FILTER_TYPES, FILTER_SURFACE, FILTER_SPECS, FILTER_AIR_DRIVEN } from './filter.js';
 import { getPowerheadFlow, type PowerheadFlowRate, type Powerhead, DEFAULT_POWERHEAD, POWERHEAD_FLOW_LPH, POWERHEAD_FLOW_RATES } from './powerhead.js';
 import {
@@ -96,7 +97,7 @@ import {
 
 // Re-export equipment modules
 export { heaterUpdate, applyHeaterStateChange, calculateHeatingRate, HEATER_WATTAGE_OPTIONS };
-export { atoUpdate };
+export { atoUpdate, calculateCirculation };
 export { getFilterSurface, getFilterFlow, isFilterAirDriven, type FilterType, type Filter, type FilterSpec, DEFAULT_FILTER, FILTER_TYPES, FILTER_SURFACE, FILTER_SPECS, FILTER_AIR_DRIVEN };
 export { getPowerheadFlow, type PowerheadFlowRate, type Powerhead, DEFAULT_POWERHEAD, POWERHEAD_FLOW_LPH, POWERHEAD_FLOW_RATES };
 export {
@@ -228,33 +229,22 @@ export interface PassiveResourceValues {
 }
 
 /**
- * Every cm² of the tank's own a biofilm can colonise, the filter media aside:
- * - Tank glass walls (calculated from capacity)
- * - Substrate (based on type and tank capacity)
- * - Hardscape items (rocks, driftwood, decorations)
+ * Every colonisable cm² the tank's water runs over: the walls, the floor — the
+ * bed's top where there is one — and the hardscape.
  */
-export function calculateSurface(state: SimulationState): number {
-  const { tank, equipment } = state;
-
-  let surface = calculateTankGlassSurface(tank.capacity);
-  surface += getSubstrateSurface(equipment.substrate.type, tank.capacity);
-  surface += calculateHardscapeTotalSurface(equipment.hardscape.items);
-
-  return surface;
+export function calculateSurface({ tank, equipment }: SimulationState): number {
+  return calculateTankGlassSurface(tank.capacity) + calculateHardscapeTotalSurface(equipment.hardscape.items);
 }
 
-/** Every colonisable cm², the filter media's with the tank's own. */
+/** Every colonisable cm²: the open surfaces, the bed's grains and the filter media. */
 export const colonisableSurface = (state: SimulationState): number =>
-  calculateSurface(state) + getFilterSurface(state.equipment.filter.type);
+  calculateSurface(state) +
+  getSubstrateSurface(state.equipment.substrate.type, state.tank.capacity) +
+  getFilterSurface(state.equipment.filter.type);
 
 /**
  * Calculates passive resources from all equipment.
  * Called each tick to recalculate surface, flow, light, and aeration based on current state.
- *
- * Flow sources:
- * - Filter (when enabled)
- * - Powerhead (when enabled)
- * - Air pump (when enabled, small contribution from bubble uplift)
  *
  * Light sources:
  * - Light fixture (when enabled and schedule active), rated at the water
@@ -274,18 +264,7 @@ export function calculatePassiveResources(
 
   const surface = calculateSurface(state);
 
-  // Flow rate (scaled to tank capacity)
-  let flow = 0;
-  if (equipment.filter.enabled) {
-    flow += getFilterFlow(equipment.filter.type, tank.capacity);
-  }
-  if (equipment.powerhead.enabled) {
-    flow += getPowerheadFlow(equipment.powerhead.flowRateGPH);
-  }
-  // Air pump adds small flow from bubble uplift
-  if (equipment.airPump.enabled) {
-    flow += getAirPumpFlow(tank.capacity);
-  }
+  const flow = calculateCirculation(state);
 
   const light = calculateParAtDepth(
     getLightOutput(equipment.light, hourOfDay),
@@ -334,24 +313,14 @@ export function settlePassiveResources(state: SimulationState, optics: OpticsCon
   return produce(state, (draft) => writePassiveResources(draft, optics));
 }
 
-/**
- * The share of the biofilm on its own surfaces a tank keeps when the bed
- * currently in it comes out.
- *
- * That colony is a stock spread over the glass, the bed and the scape, so a bed
- * that carries most of that surface carries most of it away in the bucket, and
- * whatever is laid in its place arrives sterile. The media's colony sits in the
- * filter and never notices.
- *
- * A bed that stays put costs nothing, but that is not a question about types:
- * a fresh bag of the same soil is still a new bed. The callers that can leave
- * the bed alone recognise it by identity before they ask this.
- */
-export function biofilmKept(state: SimulationState): number {
-  const bed = state.equipment.substrate;
-  const surface = calculateSurface(state);
-  const lost = getSubstrateSurface(bed.type, state.tank.capacity);
-  return surface > 0 ? 1 - lost / surface : 1;
+/** Take a share of the bed's biofilm, 0–1: what lives among its grains and what coats its top. A bare floor gives up none. */
+function scrapeBed(draft: SimulationState, share: number): void {
+  if (draft.equipment.substrate.type === 'none') return;
+  const topKept = 1 - (share * calculateFloorArea(draft.tank.capacity)) / calculateSurface(draft);
+  draft.resources.surfaceAob *= topKept;
+  draft.resources.surfaceNob *= topKept;
+  draft.resources.bedAob *= 1 - share;
+  draft.resources.bedNob *= 1 - share;
 }
 
 /**
@@ -366,13 +335,9 @@ export function rescape(state: SimulationState, type: SubstrateType): Simulation
   const laid = replaceSubstrate(bed, type, state.tank.capacity);
   if (laid === bed) return state;
 
-  const kept = biofilmKept(state);
-
   return produce(state, (draft) => {
+    scrapeBed(draft, 1);
     draft.equipment.substrate = laid;
-    draft.resources.surfaceAob *= kept;
-    draft.resources.surfaceNob *= kept;
-    draft.resources.surface = calculateSurface(draft);
     draft.algae = clearPlace(state, 'floor');
   });
 }
@@ -406,9 +371,7 @@ export function disturbBed(draft: SimulationState, share: number): void {
   bed.organicReserve = addOrganics(bed.organicReserve, scaleOrganics(released, -1));
   draft.resources.waste = addOrganics(draft.resources.waste, released);
 
-  const kept = 1 - stirred * (1 - biofilmKept(draft));
-  draft.resources.surfaceAob *= kept;
-  draft.resources.surfaceNob *= kept;
+  scrapeBed(draft, stirred);
 }
 
 /**

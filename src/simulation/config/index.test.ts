@@ -151,12 +151,16 @@ describe('configRange', () => {
     expect(unbounded).toEqual([]);
   });
 
-  it('bounds the nitrogen cycle’s half-saturation constants and nothing else', () => {
+  it('bounds the nitrogen cycle’s half-saturation and delivery constants and nothing else', () => {
     const bounded = paths.filter(
       (path) => path.startsWith('nitrogenCycle.') && configRange(path) !== undefined
     );
     expect(bounded).toEqual([
       'nitrogenCycle.survivalOxygenHalfSaturation',
+      'nitrogenCycle.stillFilm',
+      'nitrogenCycle.briskFilm',
+      'nitrogenCycle.briskTurnover',
+      'nitrogenCycle.porewaterExchange',
       'nitrogenCycle.aobOxygenHalfSaturation',
       'nitrogenCycle.nobOxygenHalfSaturation',
       'nitrogenCycle.aobAmmoniaHalfSaturation',

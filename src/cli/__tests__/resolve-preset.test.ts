@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest';
+import { cycledColony } from '../../simulation/seed.js';
+import { guildPopulation } from '../../simulation/resources/index.js';
 
 import { resolvePreset } from '../sim.js';
 import { createPresetSimulation, getPresetById } from '../../simulation/presets.js';
@@ -26,10 +28,8 @@ describe('resolvePreset', () => {
     const shipped = createPresetSimulation(resolvePreset('planted', { seeded: true }));
 
     expect(built.tank.capacity).toBe(200);
-    expect(built.resources.surfaceAob / built.resources.surface).toBeCloseTo(
-      shipped.resources.surfaceAob / shipped.resources.surface
-    );
-    expect(built.resources.surfaceAob).toBeGreaterThan(shipped.resources.surfaceAob);
+    expect(built.resources).toMatchObject(cycledColony(built));
+    expect(guildPopulation(built.resources, 'aob')).toBeGreaterThan(guildPopulation(shipped.resources, 'aob'));
   });
 
   it('leaves the shipped preset untouched', () => {

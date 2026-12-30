@@ -120,9 +120,10 @@ function tetra(id: string): Fish {
 
 function cycledBareTank(tankCapacity = 150): SimulationState {
   const state = createSimulation({ tankCapacity });
-  const { surface, media } = colonyQuarters(state);
+  const { surface, bed, media } = colonyQuarters(state);
   return produce(state, (draft) => {
     draft.resources.surfaceAob = draft.resources.surfaceNob = surface.ceiling;
+    draft.resources.bedAob = draft.resources.bedNob = bed.ceiling;
     draft.resources.mediaAob = draft.resources.mediaNob = media.ceiling;
   });
 }

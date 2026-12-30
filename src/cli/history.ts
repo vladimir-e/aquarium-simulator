@@ -34,6 +34,8 @@ export interface HistorySnapshot {
     gh: number;
     surfaceAob: number;
     surfaceNob: number;
+    bedAob: number;
+    bedNob: number;
     mediaAob: number;
     mediaNob: number;
   };
@@ -79,6 +81,8 @@ export function snapshot(state: SimulationState, config: TunableConfig): History
       gh: r.gh,
       surfaceAob: r.surfaceAob,
       surfaceNob: r.surfaceNob,
+      bedAob: r.bedAob,
+      bedNob: r.bedNob,
       mediaAob: r.mediaAob,
       mediaNob: r.mediaNob,
     },

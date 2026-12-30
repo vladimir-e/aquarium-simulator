@@ -40,6 +40,9 @@ const NOB_AT_AIR_SATURATION = monodFactor(AIR_SATURATED_O2, NOB_OXYGEN_HALF_SATU
  */
 export const NITRIFIER_THERMAL: ThermalParams = bandThermal(8140, [10, 32]);
 
+/** Diffusivity of ammonia, nitrite and oxygen alike in water, cm²/h: 2×10⁻⁵ cm²/s. */
+export const SOLUTE_DIFFUSIVITY = 2e-5 * 3600;
+
 export interface NitrogenCycleConfig {
   /** mg NH₃ processed per bacteria unit per tick at 20 °C */
   bacteriaProcessingRate: number;
@@ -57,6 +60,14 @@ export interface NitrogenCycleConfig {
   anoxicDeathRate: number;
   /** Dissolved O2 (mg/L) at which death stands halfway between the two */
   survivalOxygenHalfSaturation: number;
+  /** Boundary layer over an open surface in still water, cm */
+  stillFilm: number;
+  /** The same at `briskTurnover`, cm */
+  briskFilm: number;
+  /** Tank turnovers an hour that thin the boundary layer to `briskFilm` */
+  briskTurnover: number;
+  /** Water the bed trades with the tank through its top, cm/h of floor */
+  porewaterExchange: number;
   /** Dissolved O2 (mg/L) at which AOB oxidise and grow at half rate */
   aobOxygenHalfSaturation: number;
   /** Dissolved O2 (mg/L) at which NOB oxidise and grow at half rate */
@@ -116,7 +127,8 @@ export const nitrogenCycleDefaults: NitrogenCycleConfig = {
   bacteriaPerCm2: 10,
   // Maintenance loss, not starvation: a colony cut off from ammonia fades over
   // weeks, which is why a tank survives a holiday. A 33.5-day half-life, three
-  // weeks at 25 °C. A colony settles where g·a·u·(1 − p/K) = d, so utilization
+  // weeks at 25 °C, before the sliver of the anoxic pace that even aerated water
+  // adds. A colony settles where g·a·u·(1 − p/K) = d, so utilization
   // rests at the death rate over the growth rate the water allows, divided by
   // the headroom 1 − p/K — 4 % AOB and 7.5 % NOB in air-saturated water inside
   // the band, further up as the water thins or leaves the band. With the
@@ -132,6 +144,12 @@ export const nitrogenCycleDefaults: NitrogenCycleConfig = {
   // a terminal oxidase's affinity, thirty times under the AOB growth constant. A tank
   // short of air slows its colony long before it kills any of it.
   survivalOxygenHalfSaturation: 0.01,
+  // Film theory, k = D/δ: a millimetre of still water over a surface and a tenth of it in a brisk current pass 0.7 to 7 cm/h.
+  stillFilm: 0.1,
+  briskFilm: 0.01,
+  briskTurnover: 10,
+  // Hand-set, the middle of 0.1–0.3 cm/h for a shallow bed.
+  porewaterExchange: 0.2,
   // Wiesmann's measured pair for the two guilds, and the gap between them is
   // the point: NOB are the fussier about oxygen by a factor of nearly four, so
   // a tank short of air oxidises its ammonia long after it has stopped clearing
@@ -160,7 +178,7 @@ export interface NitrogenCycleConfigMeta {
   label: string;
   unit: string;
   step: number;
-  /** Absent on the rates below, which are derived rather than bounded. */
+  /** Absent on the rates below that are derived rather than bounded. */
   min?: number;
   max?: number;
 }
@@ -177,6 +195,10 @@ export const nitrogenCycleConfigMeta: NitrogenCycleConfigMeta[] = [
   { key: 'bacteriaDeathRate', label: 'Bacteria Death Rate', unit: '/tick at 20 °C', step: 0.00001 },
   { key: 'anoxicDeathRate', label: 'Anoxic Death Rate', unit: '/tick at 20 °C', step: 0.001 },
   { key: 'survivalOxygenHalfSaturation', label: 'Survival O2 Half-Saturation', unit: 'mg/L', min: 0.001, max: 0.1, step: 0.001 },
+  { key: 'stillFilm', label: 'Still Boundary Layer', unit: 'cm', min: 0.02, max: 0.5, step: 0.01 },
+  { key: 'briskFilm', label: 'Brisk Boundary Layer', unit: 'cm', min: 0.002, max: 0.02, step: 0.001 },
+  { key: 'briskTurnover', label: 'Brisk Turnover', unit: 'x/hr', min: 2, max: 20, step: 1 },
+  { key: 'porewaterExchange', label: 'Bed Porewater Exchange', unit: 'cm/h', min: 0.01, max: 1, step: 0.01 },
   { key: 'aobOxygenHalfSaturation', label: 'AOB O2 Half-Saturation', unit: 'mg/L', min: 0.05, max: 3, step: 0.05 },
   { key: 'nobOxygenHalfSaturation', label: 'NOB O2 Half-Saturation', unit: 'mg/L', min: 0.05, max: 3, step: 0.05 },
   { key: 'aobAmmoniaHalfSaturation', label: 'AOB Free NH₃ Half-Saturation', unit: 'ppm', min: 0.001, max: 0.2, step: 0.001 },

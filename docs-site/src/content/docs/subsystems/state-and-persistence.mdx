@@ -38,7 +38,7 @@ it was handed, so the state a tick began with is still readable when it ends.
 |---|---|
 | `tick` | Hours since the tank was built. One tick is one hour |
 | `tank` | Capacity and hardscape slots — the only physical constants |
-| `resources` | Every stock: water, temperature, the passives, food and waste, the nitrogen chain, the nutrients, the two gases, KH and GH, the two colonies — pH is derived, never stored |
+| `resources` | Every stock: water, temperature, the passives, food and waste, the nitrogen chain, the nutrients, the two gases, KH and GH, each guild's colonies — pH is derived, never stored |
 | `environment` | Room temperature, tap temperature, tap KH and GH — what the tank sits in |
 | `equipment` | Eleven fixtures, each with its own settings and schedule |
 | `plants` · `fish` · `clutches` | The organisms, as arrays of individuals. A plant carries its lineage — `parentId`, `familyId` — its `age` and its `vigour` beside its condition and its `budget` — reserve, tissue, the plantlet's buffer and the stores, its size read off the tissue ([Plants](/subsystems/plants/#lineage-family-age-and-vigour)) |
@@ -98,7 +98,7 @@ the water, bed and scape back on it.
 
 | Seedable | Accepts |
 |---|---|
-| `bacteria` | Absolute AOB and NOB counts, spread over the media and the tank's surfaces as a settled colony stands, or the literal `'cycled'` |
+| `bacteria` | Absolute AOB and NOB counts, spread over the open surfaces, the bed and the media as a settled colony stands, or the literal `'cycled'` |
 | `substrate` | The bed's remaining organic and KH reserves, and its nutrient store |
 | `resources` | The three nitrogen compounds, the four nutrients, KH, GH, and both dissolved gases |
 | `fish` | Groups of species, count, size and sex; the shop that raised them sets their age |

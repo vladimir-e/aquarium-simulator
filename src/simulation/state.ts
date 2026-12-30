@@ -190,10 +190,14 @@ export interface Resources {
   gh: number;
 
   // Bacteria populations (nitrogen cycle)
-  /** Ammonia-oxidizing bacteria on the tank's own surfaces, 10⁶ cells */
+  /** Ammonia-oxidizing bacteria on the glass and hardscape, 10⁶ cells */
   surfaceAob: number;
-  /** Nitrite-oxidizing bacteria on the tank's own surfaces, 10⁶ cells */
+  /** Nitrite-oxidizing bacteria on the glass and hardscape, 10⁶ cells */
   surfaceNob: number;
+  /** Ammonia-oxidizing bacteria in the bed, 10⁶ cells */
+  bedAob: number;
+  /** Nitrite-oxidizing bacteria in the bed, 10⁶ cells */
+  bedNob: number;
   /** Ammonia-oxidizing bacteria on the filter media, 10⁶ cells */
   mediaAob: number;
   /** Nitrite-oxidizing bacteria on the filter media, 10⁶ cells */
@@ -623,6 +627,8 @@ export function createSimulation(
       // Bacteria (nitrogen cycle)
       surfaceAob: 0,
       surfaceNob: 0,
+      bedAob: 0,
+      bedNob: 0,
       mediaAob: 0,
       mediaNob: 0,
     },

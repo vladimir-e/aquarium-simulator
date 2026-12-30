@@ -16,7 +16,7 @@ import {
   type SubstrateType,
 } from './equipment/substrate.js';
 import { AIR_SATURATED_O2 } from './config/nitrogen-cycle.js';
-import { ammoniaIn, colonyQuarters, oxygenInside, restingColony, sustainedColony } from './systems/nitrogen-cycle.js';
+import { ammoniaIn, colonyQuarters, restingColony, sustainedColony, type SettledColony } from './systems/nitrogen-cycle.js';
 import { decompose, poolShares } from './systems/decomposition.js';
 import { stepDeb } from './systems/deb.js';
 import { ration } from './systems/digestion.js';
@@ -28,8 +28,9 @@ import type { PlantsConfig } from './config/plants.js';
 import { mapNutrients, type NutrientVector } from './config/nutrients.js';
 import { addOrganics, foodRecipe, portion, scaleOrganics, type Organics } from './core/organics.js';
 import { alkalinityMoved, MW_NO3, NH3_TO_NO2_MASS_RATIO, PROTONS_PER_N } from './core/chemistry.js';
+import { getPh } from './core/carbonate.js';
 import { getGhMass, getKhMass } from './resources/helpers.js';
-import { COLONY_KEYS, GUILDS, HABITATS, mapGuilds, mapHabitats, type Colonies, type Guild, type Habitat } from './resources/index.js';
+import { mapHabitats, type Colonies, type Guild, type Habitat } from './resources/index.js';
 import { STOCKED_FISH_SIZE, stockFish } from './livestock/create-fish.js';
 import { createPlant } from './plants/create-plant.js';
 
@@ -48,7 +49,7 @@ const SEEDABLE_RESOURCES = [
   'gh',
 ] as const;
 
-/** Each guild's whole population, spread over the media and the tank's surfaces as a settled one stands. */
+/** Each guild's whole population, spread over its habitats as a settled one stands. */
 export type SeedColony = Partial<Record<Guild, number>>;
 
 /**
@@ -154,58 +155,67 @@ function restingAmmoniaSupply(state: StockedTank): number {
   return ammoniaIn(addOrganics(portion(food, eaten), rotted));
 }
 
-/** The most each guild sustains in each habitat of this tank, its media full, under air-saturated water. */
-function sustainedIn(state: StockedTank): Record<Habitat, Record<Guild, number>> {
-  const { temperature } = state.resources;
-  const quarters = colonyQuarters(state);
-  return mapHabitats((habitat) => {
-    const { ceiling, flow } = quarters[habitat];
-    const oxygen = oxygenInside({ aob: ceiling, nob: ceiling }, flow, temperature, AIR_SATURATED_O2);
-    return mapGuilds((guild) => sustainedColony(guild, temperature, oxygen, ceiling));
-  });
+type Settled = Record<Habitat, SettledColony>;
+
+const populationOf = (settled: Settled): number =>
+  sum(Object.values(settled).map(({ population }) => population));
+
+/**
+ * Exactly `count` of a guild, spread as the live tank settles it. Cells past
+ * what the habitats sustain pile up in the same proportions, and where they
+ * sustain none all of them stand on the open surfaces.
+ */
+function spread(count: number, settle: (size: Partial<SettledColony>) => Settled): Settled {
+  const settled = settle({ population: count });
+  const total = populationOf(settled);
+  return mapHabitats((habitat) => ({
+    ...settled[habitat],
+    population: total > 0 ? (settled[habitat].population * count) / total : habitat === 'surface' ? count : 0,
+  }));
 }
 
 /**
- * Each guild's population spread as the live tank settles it: both habitats
- * meet the same water, so a colony stands in each in proportion to what that
- * habitat sustains, and none on media no water runs through.
+ * Both guilds settled in this tank's habitats under air-saturated water, each
+ * as `sized` sizes it, NOB on the nitrite AOB make beside them.
  */
-function spreadColony(state: StockedTank, seed: SeedColony): Colonies {
-  const sustained = sustainedIn(state);
-  const colonies: Colonies = { surfaceAob: 0, surfaceNob: 0, mediaAob: 0, mediaNob: 0 };
-  for (const guild of GUILDS) {
-    const count = seed[guild] ?? 0;
-    const media = sustained.media[guild];
-    const onMedia = media > 0 ? count * (media / (media + sustained.surface[guild])) : 0;
-    colonies[COLONY_KEYS.media[guild]] = onMedia;
-    colonies[COLONY_KEYS.surface[guild]] = count - onMedia;
-  }
-  return colonies;
+function settleGuilds(
+  state: StockedTank,
+  sized: (guild: Guild, settle: (size: Partial<SettledColony>) => Settled) => Settled
+): Colonies {
+  const quarters = colonyQuarters(state);
+  const water = { temperature: state.resources.temperature, ph: getPh(state.resources) };
+  const aob = sized('aob', (size) => restingColony('aob', size, water, AIR_SATURATED_O2, quarters));
+  const made = mapHabitats((habitat) => aob[habitat].load * NH3_TO_NO2_MASS_RATIO);
+  const nob = sized('nob', (size) => restingColony('nob', size, water, AIR_SATURATED_O2, quarters, made));
+  return {
+    surfaceAob: aob.surface.population,
+    surfaceNob: nob.surface.population,
+    bedAob: aob.bed.population,
+    bedNob: nob.bed.population,
+    mediaAob: aob.media.population,
+    mediaNob: nob.media.population,
+  };
 }
+
+const spreadColony = (state: StockedTank, seed: SeedColony): Colonies =>
+  settleGuilds(state, (guild, settle) => spread(seed[guild] ?? 0, settle));
 
 /**
  * The colony a cycled tank carries: grown into the load its stock and bed put
  * on it at rest, and never less than a month-old fishless colony's share of
- * what the filter and the bed sustain in water this warm.
+ * what the surfaces its water reaches sustain at this warmth.
  */
 export function cycledColony(state: StockedTank): Colonies {
-  const sustained = sustainedIn(state);
   const ammonia = restingAmmoniaSupply(state);
   const load = { aob: ammonia, nob: ammonia * NH3_TO_NO2_MASS_RATIO };
   const coverage = { aob: CYCLED_AOB_COVERAGE, nob: CYCLED_NOB_COVERAGE };
-  const { temperature } = state.resources;
-  const quarters = colonyQuarters(state);
+  const reached = sum(Object.values(colonyQuarters(state)).map(({ ceiling, flow }) => (flow > 0 ? ceiling : 0)));
 
-  return spreadColony(
-    state,
-    mapGuilds((guild) => {
-      const room = sum(HABITATS.map((habitat) => (sustained[habitat][guild] > 0 ? quarters[habitat].ceiling : 0)));
-      return Math.max(
-        coverage[guild] * sum(HABITATS.map((habitat) => sustained[habitat][guild])),
-        restingColony(guild, load[guild], temperature, AIR_SATURATED_O2, room)
-      );
-    })
-  );
+  return settleGuilds(state, (guild, settle) => {
+    const fed = settle({ load: load[guild] });
+    const least = coverage[guild] * sustainedColony(guild, state.resources.temperature, AIR_SATURATED_O2, reached);
+    return populationOf(fed) < least ? spread(least, settle) : fed;
+  });
 }
 
 /** The organics a bed of this type and capacity still holds once cycled. */

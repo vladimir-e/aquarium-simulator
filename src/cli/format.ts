@@ -177,6 +177,8 @@ const RESOURCE_FIELDS: Record<keyof HistorySnapshot['resources'], true> = {
   gh: true,
   surfaceAob: true,
   surfaceNob: true,
+  bedAob: true,
+  bedNob: true,
   mediaAob: true,
   mediaNob: true,
 };

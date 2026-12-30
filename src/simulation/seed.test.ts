@@ -21,7 +21,7 @@ import { NUTRIENTS, ZERO_NUTRIENTS } from './config/nutrients.js';
 import { addOrganics, atRecipe, scaleOrganics } from './core/organics.js';
 import { DEFAULT_CONFIG } from './config/index.js';
 import { colonyQuarters } from './systems/nitrogen-cycle.js';
-import { COLONY_KEYS, GUILDS, guildPopulation, HABITATS, type Colonies, type Guild } from './resources/index.js';
+import { COLONY_KEYS, GUILDS, guildPopulation, HABITATS, type Colonies, type Guild, type Habitat } from './resources/index.js';
 import { HARDSCAPE_TANNINS } from './equipment/hardscape.js';
 import { DEFAULT_PLANT_SIZE, MIN_PLANTABLE_SIZE } from './plants/create-plant.js';
 import { plantParams } from './flora/params.js';
@@ -120,7 +120,7 @@ describe('createSimulation seeding', () => {
       expect(colony(6, guild)).toBeGreaterThan(colony(2, guild));
       expect(colony(2, guild)).toBeGreaterThan(colony(0, guild));
 
-      const packed = cycledTank({}, 10_000);
+      const packed = cycledTank({ substrate: { type: 'gravel' } }, 10_000);
       for (const habitat of HABITATS) {
         const { ceiling } = colonyQuarters(packed)[habitat];
         expect(packed.resources[COLONY_KEYS[habitat][guild]]).toBeLessThan(ceiling);
@@ -129,16 +129,25 @@ describe('createSimulation seeding', () => {
     }
   });
 
-  it('spreads a colony where the live tank keeps it: by surface while the filter runs, all on the tank’s own while it does not', () => {
+  it('spreads a colony where the live tank keeps it: thinnest in the bed’s still water, and none in a stopped filter', () => {
     for (const bacteria of ['cycled', { aob: 5000, nob: 3000 }] as const) {
       const on = (enabled: boolean): SimulationState =>
-        createSimulation({ tankCapacity: 100, filter: { enabled, type: 'canister' } }, { bacteria });
+        createSimulation(
+          { tankCapacity: 100, filter: { enabled, type: 'canister' }, substrate: { type: 'gravel' } },
+          { bacteria }
+        );
       const quarters = colonyQuarters(on(true));
-      const { surfaceAob, mediaAob } = on(true).resources;
+      for (const guild of GUILDS) {
+        const share = (habitat: Habitat): number =>
+          on(true).resources[COLONY_KEYS[habitat][guild]] / quarters[habitat].ceiling;
+        expect(share('media')).toBeGreaterThan(share('bed'));
+        expect(share('surface')).toBeGreaterThan(share('bed'));
+        expect(share('bed')).toBeGreaterThan(0);
 
-      expect(mediaAob / surfaceAob / (quarters.media.ceiling / quarters.surface.ceiling)).toBeCloseTo(1, 2);
-      expect(on(false).resources.surfaceAob).toBeGreaterThan(0);
-      expect(on(false).resources.mediaAob).toBe(0);
+        const stopped = on(false).resources;
+        expect(stopped[COLONY_KEYS.media[guild]]).toBe(0);
+        expect(stopped[COLONY_KEYS.surface[guild]]).toBeGreaterThan(0);
+      }
     }
   });
 
@@ -148,7 +157,7 @@ describe('createSimulation seeding', () => {
       cycledColony({ ...tank, resources: { ...tank.resources, temperature } });
 
     expect(colony(25).surfaceAob).toBeGreaterThan(0);
-    expect(colony(40)).toEqual({ surfaceAob: 0, surfaceNob: 0, mediaAob: 0, mediaNob: 0 });
+    expect(colony(40)).toEqual({ surfaceAob: 0, surfaceNob: 0, bedAob: 0, bedNob: 0, mediaAob: 0, mediaNob: 0 });
   });
 
   it("sizes a 'cycled' colony on the upkeep its fish burn, owed in any oxygen", () => {

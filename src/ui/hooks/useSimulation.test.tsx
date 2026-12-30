@@ -16,7 +16,7 @@ import {
   getDgh,
   getDkh,
   getSubstrateOrganicReserve,
-  getSubstrateSurface,
+  calculateFloorArea,
   liftHardscape,
   placeHardscape,
   scheduledLightHistory,
@@ -437,9 +437,10 @@ describe('useSimulation', () => {
         result.current.updateSubstrateType('gravel');
       });
 
-      const kept = 1 - getSubstrateSurface('aqua_soil', 40) / before.surface;
+      const kept = 1 - calculateFloorArea(40) / before.surface;
       expect(kept).toBeGreaterThan(0);
       expect(kept).toBeLessThan(1);
+      expect(result.current.state.resources).toMatchObject({ bedAob: 0, bedNob: 0 });
       expect(result.current.state.resources.surfaceAob / before.surfaceAob).toBeCloseTo(kept, 10);
       expect(result.current.state.resources.surfaceNob / before.surfaceNob).toBeCloseTo(kept, 10);
       expect(result.current.state.tick).toBe(12 * 24);
