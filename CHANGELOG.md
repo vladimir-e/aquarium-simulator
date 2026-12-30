@@ -11,6 +11,7 @@ Format: - **Feature name** (#PR) - One short sentence (under ~150 chars)
 
 ## Unreleased
 
+- **The colony can be hurt** (#83) - bacteria live on the media, the glass and the bed, each on what flow delivers; filter clean and media swap; breaking (v41).
 - **Nothing spends buffer that isn't there** (#82) - nitrifiers feed on free NH₃ and stall as KH runs out; rock, wood and soil taper to rest; breaking (v40).
 - **One temperature curve** (#81) - warmth lifts intake to an optimum and upkeep without end, so past its band an organism starves; breaking (v39).
 - **Organic matter has a composition** (#79) - food, waste, mulm and bodies carry their carbon and nutrients and rot on one law; fish excrete their diet's excess; breaking (v38).

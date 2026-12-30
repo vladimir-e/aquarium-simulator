@@ -170,6 +170,15 @@ describe('nitrogen mass', () => {
     expect(nitrogenInPools(end) / nitrogenInPools(start)).toBeCloseTo(1, 10);
   });
 
+  it('is conserved past an ammonia dose, a tap-water clean and a media swap', () => {
+    const start = applyAction(cycledBareTank(), { type: 'doseAmmonia', ppm: 8 }).state;
+    const cleaned = applyAction(run(start, 5), { type: 'filterClean', water: 'tap' }).state;
+    const end = run(applyAction(run(cleaned, 5), { type: 'mediaSwap', share: 0.5 }).state, 100);
+
+    expect(end.resources.nitrate).toBeGreaterThan(start.resources.nitrate);
+    expect(nitrogenInPools(end) / nitrogenInPools(start)).toBeCloseTo(1, 10);
+  });
+
   it('is conserved through waste rot and the chain', () => {
     const start = produce(cycledBareTank(), (draft) => {
       draft.resources.waste = atRecipe(10, DEFAULT_CONFIG);

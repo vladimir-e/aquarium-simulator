@@ -128,20 +128,21 @@ describe('filter readings', () => {
     40, 75, 75.13, 76, 100, 208, 208.2, 208.4, 209, 300, 400, 562, 562.55, 563, 568, 600, 1000,
   ];
 
-  it('reads flow as turnover and media as a share of the tank’s biofilm', () => {
+  it('reads flow as turnover and media as a share of the tank’s surface', () => {
     const readings = read('filter');
     expect(value(readings, 'Flow')).toEqual({
       label: 'Flow',
       value: '160 L/h',
       note: '4.0 × tank volume/h',
     });
-    expect(value(readings, 'Media surface').note).toBe('58 % of the tank’s biofilm');
+    expect(value(readings, 'Media surface').note).toBe('58 % of the tank’s surface');
     expect(value(read('filter', base, 'imperial'), 'Flow').value).toBe('42 GPH');
   });
 
   it('stops claiming flow and says what becomes of the media once it is switched off', () => {
     const off: SimulationState = {
       ...base,
+      resources: { ...base.resources, mediaAob: 100, mediaNob: 50 },
       equipment: { ...base.equipment, filter: { ...base.equipment.filter, enabled: false } },
     };
     const readings = read('filter', off);
@@ -151,6 +152,15 @@ describe('filter readings', () => {
       text: 'While the filter is off its media runs out of oxygen, and the bacteria on it die off by the hour.',
       tone: 'muted',
     });
+  });
+
+  it('suffocates no bacteria on media that never held any', () => {
+    const off: SimulationState = {
+      ...base,
+      equipment: { ...base.equipment, filter: { ...base.equipment.filter, enabled: false } },
+    };
+    expect(value(read('filter', off), 'Media surface').note).toBe('no water reaches it');
+    expect(hint('filter', off)).toBeNull();
   });
 
   it('warns when the filter is rated below the tank it is in, and by how much', () => {

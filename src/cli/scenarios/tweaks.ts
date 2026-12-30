@@ -101,6 +101,7 @@ function tweakApply(flag: string, value: string | undefined): Tweak['apply'] {
       return onSetup((setup) => ({ ...setup, plants: [...setup.plants, group] }));
     }
     case 'fish': {
+      if (value === 'off') return onSetup((setup) => ({ ...setup, fish: [] }));
       const [name = '', n, size] = (value ?? '').split(':');
       const species = oneOf(name, FISH_SPECIES_DATA, 'fish species');
       const group = {
@@ -210,11 +211,14 @@ export function parseTweak(flag: string, value: string | undefined): Tweak {
 /** The tank every tweak leaves, warned about once they have all landed, whatever order they came in. */
 export function applyTweaks(tank: Tank, tweaks: readonly Tweak[]): Tank {
   const tweaked = tweaks.reduce((t, tweak) => tweak.apply(t), tank);
-  const { name, hardscape, plants, rescapeOn, heaterF, heaterFailsOn, filter, filterOff } = tweaked.setup;
+  const { name, hardscape, plants, rescapeOn, heaterF, heaterFailsOn, filter, filterOff, schedule } = tweaked.setup;
   if (rescapeOn !== undefined && hardscape.length === 0 && plants.length === 0) {
     warn(`--rescape: ${name} has no hardscape or plants to rescape.`);
   }
   if (heaterFailsOn !== undefined && heaterF === null) warn(`--heater-off: ${name} has no heater to fail.`);
   if (filterOff !== undefined && filter === null) warn(`--filter-off: ${name} has no filter to stop.`);
+  if (filter === null && schedule.some(({ action }) => action.type === 'filterClean' || action.type === 'mediaSwap')) {
+    warn(`--filter-clean, --media-swap: ${name} has no filter media.`);
+  }
   return tweaked;
 }

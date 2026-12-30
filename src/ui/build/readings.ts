@@ -143,6 +143,8 @@ function heaterReadings({ state, units }: DeviceReadingInput): DeviceReading[] {
   ];
 }
 
+const hasMediaColony = ({ resources }: SimulationState): boolean => resources.mediaAob + resources.mediaNob > 0;
+
 function filterReadings({ state, units }: DeviceReadingInput): DeviceReading[] {
   const { filter } = state.equipment;
   const lph = getFilterFlow(filter.type, state.tank.capacity);
@@ -159,8 +161,10 @@ function filterReadings({ state, units }: DeviceReadingInput): DeviceReading[] {
       label: 'Media surface',
       value: SurfaceResource.format(media),
       note: filter.enabled
-        ? `${Math.round(share)} % of the tank’s biofilm`
-        : 'no water reaches it, and its bacteria are suffocating',
+        ? `${Math.round(share)} % of the tank’s surface`
+        : hasMediaColony(state)
+          ? 'no water reaches it, and its bacteria are suffocating'
+          : 'no water reaches it',
     },
     {
       label: 'Rated to',
@@ -428,7 +432,9 @@ export function deviceHint(
   switch (id) {
     case 'filter': {
       if (!equipment.filter.enabled) {
-        return muted('While the filter is off its media runs out of oxygen, and the bacteria on it die off by the hour.');
+        return hasMediaColony(state)
+          ? muted('While the filter is off its media runs out of oxygen, and the bacteria on it die off by the hour.')
+          : null;
       }
       const current = tooMuchCurrent('filter', state);
       const spec = FILTER_SPECS[equipment.filter.type];

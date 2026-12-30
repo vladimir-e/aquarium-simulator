@@ -1,7 +1,6 @@
 /**
- * Biofilter readout: AOB + NOB, on the media, the open surfaces and in the bed, against
- * the ceiling those surfaces give each guild, the per-hour conversion the current colonies
- * manage, and a forward projection of the nitrite peak.
+ * Biofilter readout: both colonies against their ceiling, what they convert an
+ * hour, and where the nitrite peak falls.
  */
 
 import {

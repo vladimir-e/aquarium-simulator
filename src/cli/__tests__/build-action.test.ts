@@ -46,6 +46,21 @@ describe('buildAction waterChange', () => {
   });
 });
 
+describe('buildAction on the filter and the ammonia bottle', () => {
+  it('reads the rinse water, the share of media and the ppm', () => {
+    expect(buildAction('filterClean', ['tap'])).toEqual({ type: 'filterClean', water: 'tap' });
+    expect(buildAction('mediaSwap', [])).toEqual({ type: 'mediaSwap', share: 1 });
+    expect(buildAction('mediaSwap', ['0.5'])).toEqual({ type: 'mediaSwap', share: 0.5 });
+    expect(buildAction('doseAmmonia', ['2'])).toEqual({ type: 'doseAmmonia', ppm: 2 });
+  });
+
+  it('rejects a water, a share or a dose that means nothing', () => {
+    expect(() => buildAction('filterClean', [])).toThrow(/tank or tap/);
+    expect(() => buildAction('mediaSwap', ['2'])).toThrow(/share/);
+    expect(() => buildAction('doseAmmonia', [])).toThrow(/ppm/);
+  });
+});
+
 describe('buildAction rootTab', () => {
   it('pushes one tab by default, or the count given', () => {
     expect(buildAction('rootTab', [])).toEqual({ type: 'rootTab', count: 1 });

@@ -151,7 +151,7 @@ describe('configRange', () => {
     expect(unbounded).toEqual([]);
   });
 
-  it('bounds the nitrogen cycle’s half-saturation and delivery constants and nothing else', () => {
+  it('bounds the nitrogen cycle’s half-saturation, inhibition and delivery constants and nothing else', () => {
     const bounded = paths.filter(
       (path) => path.startsWith('nitrogenCycle.') && configRange(path) !== undefined
     );
@@ -165,6 +165,7 @@ describe('configRange', () => {
       'nitrogenCycle.nobOxygenHalfSaturation',
       'nitrogenCycle.aobAmmoniaHalfSaturation',
       'nitrogenCycle.nobNitriteHalfSaturation',
+      'nitrogenCycle.nobAmmoniaInhibition',
     ]);
   });
 });

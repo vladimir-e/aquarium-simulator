@@ -460,6 +460,22 @@ describe('useSimulation', () => {
       expect(result.current.state.resources.surfaceAob).toBeGreaterThan(0);
     });
 
+    it('settles an hour-zero colony on the tank it ends up with, whatever order it was fitted out in', () => {
+      const { result } = renderHook(() => useSimulation('community'), { wrapper });
+      const settled = (): void =>
+        expect(result.current.state.resources).toMatchObject(cycledColony(result.current.state));
+
+      act(() => result.current.updateFilterEnabled(false));
+      settled();
+      expect(result.current.state.resources.mediaAob).toBe(0);
+      act(() => result.current.updateSubstrateType('gravel'));
+      settled();
+      act(() => result.current.updateFilterType('hob'));
+      act(() => result.current.updateFilterEnabled(true));
+      settled();
+      expect(result.current.state.resources.mediaAob).toBeGreaterThan(0);
+    });
+
     it('places and lifts hardscape through the engine', () => {
       const { result } = renderHook(() => useSimulation('planted'), { wrapper });
 

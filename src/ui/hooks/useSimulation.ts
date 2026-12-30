@@ -589,6 +589,7 @@ export function useSimulation(initialPreset: PresetId = DEFAULT_PRESET_ID): UseS
         const message = enabled ? 'Filter enabled' : 'Filter disabled';
         const log = createLog(draft.tick, 'equipment', 'info', message);
         draft.equipment.filter.enabled = enabled;
+        if (draft.tick === 0) seedColony(draft);
         draft.logs.push(log);
       })
     );
@@ -598,7 +599,7 @@ export function useSimulation(initialPreset: PresetId = DEFAULT_PRESET_ID): UseS
     setState((current) => {
       const swapped = swapFilter(current, type);
       if (swapped === current) return current;
-      return produceSettled(swapped, configRef.current.optics, (draft) => {
+      return produce(swapped, (draft) => {
         if (draft.tick === 0) seedColony(draft);
         draft.logs.push(createLog(draft.tick, 'equipment', 'info', `Filter changed to ${type}`));
       });
@@ -650,7 +651,10 @@ export function useSimulation(initialPreset: PresetId = DEFAULT_PRESET_ID): UseS
       const scaped = rescape(current, type);
       if (scaped === current) return current;
       return produce(scaped, (draft) => {
-        if (draft.tick === 0) seedBed(draft);
+        if (draft.tick === 0) {
+          seedBed(draft);
+          seedColony(draft);
+        }
         draft.logs.push(createLog(draft.tick, 'equipment', 'info', `Substrate changed to ${type}`));
       });
     });

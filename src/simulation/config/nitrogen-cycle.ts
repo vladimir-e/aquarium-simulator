@@ -13,7 +13,7 @@
  */
 
 import { bandThermal, monodFactor, type ThermalParams } from '../core/kinetics.js';
-import { MW_N, MW_NO2 } from '../core/chemistry.js';
+import { MW_N, MW_NH3, MW_NO2 } from '../core/chemistry.js';
 
 /**
  * Dissolved O2 in air-saturated freshwater at 25 °C, mg/L — the water the
@@ -76,6 +76,8 @@ export interface NitrogenCycleConfig {
   aobAmmoniaHalfSaturation: number;
   /** Nitrite, ppm as NO₂⁻, at which NOB oxidise at half rate */
   nobNitriteHalfSaturation: number;
+  /** Free NH₃, ppm, that halves what NOB oxidise and grow */
+  nobAmmoniaInhibition: number;
 }
 
 export const nitrogenCycleDefaults: NitrogenCycleConfig = {
@@ -171,6 +173,9 @@ export const nitrogenCycleDefaults: NitrogenCycleConfig = {
   // before it clears.
   aobAmmoniaHalfSaturation: 0.019,
   nobNitriteHalfSaturation: (0.2 * MW_NO2) / MW_N,
+  // 0.1 mg/L NH₃-N, the low end of the 0.1–1 Anthonisen et al. (1976) saw nitrite
+  // oxidation inhibited from: Nitrospira are the more sensitive of the NOB.
+  nobAmmoniaInhibition: (0.1 * MW_NH3) / MW_N,
 };
 
 export interface NitrogenCycleConfigMeta {
@@ -203,4 +208,5 @@ export const nitrogenCycleConfigMeta: NitrogenCycleConfigMeta[] = [
   { key: 'nobOxygenHalfSaturation', label: 'NOB O2 Half-Saturation', unit: 'mg/L', min: 0.05, max: 3, step: 0.05 },
   { key: 'aobAmmoniaHalfSaturation', label: 'AOB Free NH₃ Half-Saturation', unit: 'ppm', min: 0.001, max: 0.2, step: 0.001 },
   { key: 'nobNitriteHalfSaturation', label: 'NOB NO₂ Half-Saturation', unit: 'ppm', min: 0.05, max: 6, step: 0.05 },
+  { key: 'nobAmmoniaInhibition', label: 'NOB Free NH₃ Inhibition', unit: 'ppm', min: 0.01, max: 3, step: 0.01 },
 ];

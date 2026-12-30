@@ -3,6 +3,7 @@ import { deltaOf } from '../tests/effects.js';
 import { atRecipe } from '../core/organics.js';
 import { produce } from 'immer';
 import {
+  ammoniaInhibition,
   aobTotalAmmoniaHalfSaturation,
   freeAmmoniaPpm,
   unionizedAmmoniaFraction,
@@ -762,6 +763,40 @@ describe('nitrifierOxygenFactor', () => {
       expect(gap).toBeLessThan(previous);
       previous = gap;
     }
+  });
+});
+
+describe('ammoniaInhibition', () => {
+  const levels = [0, 0.001, 0.01, 0.1, 1, 10];
+
+  it('costs NOB nothing beside none, and more the more there is, without a step', () => {
+    const left = levels.map((level) => ammoniaInhibition('nob', level));
+    expect(left[0]).toBe(1);
+    expect(left.every((share, i) => share > 0 && (i === 0 || share < left[i - 1]!))).toBe(true);
+    expect(ammoniaInhibition('nob', nitrogenCycleDefaults.nobAmmoniaInhibition)).toBe(0.5);
+  });
+
+  it('leaves AOB alone', () => {
+    for (const level of levels) expect(ammoniaInhibition('aob', level)).toBe(1);
+  });
+
+  it('slows what NOB oxidise and what they grow by one factor, and their death not at all', () => {
+    const clear = colonyRates('nob', 25, AMPLE_O2);
+    const beside = colonyRates('nob', 25, AMPLE_O2, 0.3);
+    const hour = nitriteHour(200, 100, { ammonia: 1000 });
+    const kept = ammoniaInhibition('nob', hour.freeAmmonia.surface);
+    expect(kept).toBeLessThan(0.9);
+    expect(hour.capacity.nob.surface / nitriteHour(200, 100).capacity.nob.surface).toBeCloseTo(kept, 6);
+    expect(beside.growthRate / clear.growthRate).toBeCloseTo(ammoniaInhibition('nob', 0.3), 12);
+    expect(beside.deathRate).toBe(clear.deathRate);
+  });
+
+  it('reads the ammonia inside the habitat, under the tank’s where AOB sit beside them', () => {
+    const quarters = { ...OPEN, media: { ceiling: 1e5, flow: 0.5 } };
+    const free = (mediaAob: number): number =>
+      nitrify({ ...WATER, ammonia: 100 }, { ...NO_COLONIES, mediaAob, mediaNob: 100 }, quarters, AMPLE_O2).freeAmmonia.media;
+    expect(free(0)).toBeCloseTo(unionizedAmmoniaFraction(PH, REF), 12);
+    expect(free(5000)).toBeLessThan(free(0));
   });
 });
 

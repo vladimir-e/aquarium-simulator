@@ -19,7 +19,8 @@
  * O2 per mg of nitrogen carried the whole way, three quarters of it spent on
  * the first step. The colonies are as oxygen-limited as they are
  * temperature-limited, NOB the more sensitive of the two, which is why a tank
- * short of oxygen stands nitrite while its ammonia still falls.
+ * short of oxygen stands nitrite while its ammonia still falls. Free NH₃ holds
+ * NOB back as well, which is why an overdosed cycle sticks on nitrite.
  *
  * Each guild is three populations of one model — on the open surfaces, in the
  * bed and on the filter media — each living on what the tank's water delivers
@@ -134,6 +135,19 @@ export function nitrifierOxygenFactor(
     oxygen,
     guild === 'aob' ? config.aobOxygenHalfSaturation : config.nobOxygenHalfSaturation
   );
+}
+
+/**
+ * Share of its pace a guild keeps beside this much free NH₃, ppm. It slows NOB
+ * alone, and non-competitively: it is not what they eat, so it lowers their
+ * maximum and leaves their half-saturation where it was.
+ */
+export function ammoniaInhibition(
+  guild: Guild,
+  freeAmmonia: number,
+  config: NitrogenCycleConfig = nitrogenCycleDefaults
+): number {
+  return guild === 'aob' ? 1 : 1 / (1 + freeAmmonia / config.nobAmmoniaInhibition);
 }
 
 /**
@@ -353,7 +367,9 @@ const substrateHalfSaturation = (
 interface HabitatHour {
   /** mg/L of O₂ inside. */
   oxygen: number;
-  /** mg each guild could put through on that oxygen. */
+  /** ppm of free NH₃ inside. */
+  freeAmmonia: number;
+  /** mg each guild could put through on that oxygen, beside that ammonia. */
   capacity: Record<Guild, number>;
   /** mg each guild oxidises. */
   drawn: Record<Guild, number>;
@@ -367,7 +383,8 @@ const IDLE: Record<Guild, number> = { aob: 0, nob: 0 };
  * meet the nitrite AOB make beside them before it washes out. A habitat no
  * water reaches runs out of all three.
  *
- * `maximum` is what each guild puts through at no shortage of oxygen.
+ * `maximum` is what each guild puts through at no shortage of oxygen, and
+ * `freeShare` how much of the total ammonia stands as NH₃.
  */
 function habitatHour(
   maximum: Record<Guild, number>,
@@ -375,18 +392,18 @@ function habitatHour(
   tank: Substrates,
   oxygen: number,
   halfSaturation: Substrates,
+  freeShare: number,
   config: NitrogenCycleConfig
 ): HabitatHour {
-  if (flow <= 0) return { oxygen: 0, capacity: IDLE, drawn: IDLE };
+  if (flow <= 0) return { oxygen: 0, freeAmmonia: 0, capacity: IDLE, drawn: IDLE };
   const breathing = (inside: number): HabitatHour => {
-    const capacity = {
-      aob: maximum.aob * nitrifierOxygenFactor('aob', inside, config),
-      nob: maximum.nob * nitrifierOxygenFactor('nob', inside, config),
-    };
-    const aob = flow * monodUptake(tank.aob, capacity.aob / flow, halfSaturation.aob);
+    const pace = (guild: Guild): number => maximum[guild] * nitrifierOxygenFactor(guild, inside, config);
+    const aob = flow * monodUptake(tank.aob, pace('aob') / flow, halfSaturation.aob);
+    const freeAmmonia = (tank.aob - aob / flow) * freeShare;
+    const capacity = { aob: pace('aob'), nob: pace('nob') * ammoniaInhibition('nob', freeAmmonia, config) };
     const nitrite = tank.nob + (aob * NH3_TO_NO2_MASS_RATIO) / flow;
     const nob = flow * monodUptake(nitrite, capacity.nob / flow, halfSaturation.nob);
-    return { oxygen: inside, capacity, drawn: { aob, nob } };
+    return { oxygen: inside, freeAmmonia, capacity, drawn: { aob, nob } };
   };
   return breathing(
     levelInside(oxygen, flow, (inside) => {
@@ -422,7 +439,9 @@ export interface Nitrified {
   alkalinityMoved: number;
   /** mg/L of O₂ where each colony sits. */
   oxygen: Record<Habitat, number>;
-  /** mg each colony could have put through on the oxygen it had. */
+  /** ppm of free NH₃ where each colony sits. */
+  freeAmmonia: Record<Habitat, number>;
+  /** mg each colony could have put through on the oxygen it had, beside that ammonia. */
   capacity: Record<Guild, Record<Habitat, number>>;
   /** Share of that capacity each colony used. */
   utilization: Record<Guild, Record<Habitat, number>>;
@@ -470,12 +489,13 @@ export function nitrify(
   config: NitrogenCycleConfig = nitrogenCycleDefaults
 ): Nitrified {
   const halfSaturation = substrateHalfSaturation({ temperature, ph }, config);
+  const freeShare = unionizedAmmoniaFraction(ph, temperature);
   const maximum = mapHabitats((habitat) =>
     mapGuilds((guild) => colonyMaximum(guild, colonies[COLONY_KEYS[habitat][guild]], temperature, config))
   );
   const hourAt = (tank: Substrates): Record<Habitat, HabitatHour> =>
     mapHabitats((habitat) =>
-      habitatHour(maximum[habitat], quarters[habitat].flow, tank, oxygen, halfSaturation, config)
+      habitatHour(maximum[habitat], quarters[habitat].flow, tank, oxygen, halfSaturation, freeShare, config)
     );
   const hour = water > 0 ? settledHour(ammonia, nitrite, water, hourAt) : hourAt({ aob: 0, nob: 0 });
 
@@ -494,6 +514,7 @@ export function nitrify(
     },
     alkalinityMoved: alkalinityMoved(ammoniaConsumed / MW_NH3, PROTONS_PER_N.nitrify),
     oxygen: mapHabitats((habitat) => hour[habitat].oxygen),
+    freeAmmonia: mapHabitats((habitat) => hour[habitat].freeAmmonia),
     capacity: mapGuilds((guild) => mapHabitats((habitat) => hour[habitat].capacity[guild])),
     utilization: mapGuilds((guild) =>
       mapHabitats((habitat) => {
@@ -509,7 +530,8 @@ export function nitrify(
 // ============================================================================
 
 /**
- * A colony's per-cell rates at this temperature and oxygen. Death slides from
+ * A colony's per-cell rates at this temperature and oxygen, beside this much
+ * free NH₃. Death slides from
  * maintenance decay to its anoxic pace as the oxygen goes, the two-process form
  * activated-sludge models give decay.
  */
@@ -517,6 +539,7 @@ export function colonyRates(
   guild: Guild,
   temperature: number,
   oxygen: number,
+  freeAmmonia = 0,
   config: NitrogenCycleConfig = nitrogenCycleDefaults
 ): ColonyRates {
   const { tau, supply } = nitrifierPace(temperature);
@@ -525,7 +548,8 @@ export function colonyRates(
     growthRate:
       (guild === 'aob' ? config.aobGrowthRate : config.nobGrowthRate) *
       supply *
-      nitrifierOxygenFactor(guild, oxygen, config),
+      nitrifierOxygenFactor(guild, oxygen, config) *
+      ammoniaInhibition(guild, freeAmmonia, config),
     deathRate: (config.bacteriaDeathRate * breathing + config.anoxicDeathRate * (1 - breathing)) * tau,
     anoxicDeathRate: config.anoxicDeathRate * tau,
   };
@@ -543,7 +567,7 @@ export function sustainedColony(
   maxPopulation: number,
   config: NitrogenCycleConfig = nitrogenCycleDefaults
 ): number {
-  const { growthRate, deathRate } = colonyRates(guild, temperature, oxygen, config);
+  const { growthRate, deathRate } = colonyRates(guild, temperature, oxygen, 0, config);
   return growthRate > deathRate ? maxPopulation * (1 - deathRate / growthRate) : 0;
 }
 
@@ -569,7 +593,8 @@ export interface SettledColony {
  * The load sets the colony and the pH what it holds: the ammonia climbs until
  * its free share feeds this population, in acid water as in alkaline. Oxygen
  * and the supply pace scale growth and throughput alike, so they cancel out of
- * the balance and move it by the death rate alone.
+ * the balance and move it by the death rate alone. The trace of NH₃ a settled
+ * tank holds is far too little to slow NOB.
  */
 export function restingColony(
   guild: Guild,
@@ -582,7 +607,7 @@ export function restingColony(
 ): Record<Habitat, SettledColony> {
   const halfSaturation = substrateHalfSaturation(water, config)[guild];
   const perCell = colonyCapacity(guild, 1, water.temperature, oxygen, config);
-  const { growthRate, deathRate } = colonyRates(guild, water.temperature, oxygen, config);
+  const { growthRate, deathRate } = colonyRates(guild, water.temperature, oxygen, 0, config);
   const rest = growthRate > deathRate ? deathRate / growthRate : 1;
 
   const settledAt = (level: number): Record<Habitat, SettledColony> =>
@@ -617,7 +642,7 @@ function settlingShares(quarters: Record<Habitat, Quarters>, water: number): Rec
 
 /** What every colony gains and loses over an hour that nitrified this much. */
 export function colonyHour(
-  { oxygen, utilization }: Pick<Nitrified, 'oxygen' | 'utilization'>,
+  { oxygen, freeAmmonia, utilization }: Pick<Nitrified, 'oxygen' | 'freeAmmonia' | 'utilization'>,
   colonies: Colonies,
   quarters: Record<Habitat, Quarters>,
   { water, temperature }: Pick<NitrifierWater, 'water' | 'temperature'>,
@@ -631,7 +656,7 @@ export function colonyHour(
       const flows = calculateColonyFlows(
         colonies[key],
         utilization[guild][habitat],
-        colonyRates(guild, temperature, oxygen[habitat], config),
+        colonyRates(guild, temperature, oxygen[habitat], freeAmmonia[habitat], config),
         quarters[habitat].ceiling,
         seeding * shares[habitat]
       );

@@ -28,8 +28,8 @@ describe('schedule flags', () => {
       every: 1,
       action: { type: 'feed', shareOfStock: 0.03 },
     });
-    expect(parseScheduleFlag('water-change', '25%')?.entry?.every).toBe(7);
-    expect(parseScheduleFlag('trim', undefined)?.entry?.every).toBe(7);
+    expect(parseScheduleFlag('water-change', '25%')?.entry).toMatchObject({ every: 7 });
+    expect(parseScheduleFlag('trim', undefined)?.entry).toMatchObject({ every: 7 });
   });
 
   it('takes only a period for an action without an amount', () => {
@@ -201,6 +201,31 @@ describe('the filter outage', () => {
     expect(tweaked(findSetup('nano'), '--filter-off=30:12')).toMatchObject({ filterOff: { day: 30, hours: 12 } });
     for (const raw of [undefined, '30', '30:12:1']) expect(() => parseTweak('filter-off', raw)).toThrow(/<day>:<hours>/);
     expect(() => parseTweak('filter-off', '30:0')).toThrow(/filter-off hours/);
+  });
+});
+
+describe('the filter media', () => {
+  it('are rinsed in tank or tap water, every period or once on a day', () => {
+    expect(parseScheduleFlag('filter-clean', '4w:tank')?.entry).toEqual({ every: 28, action: { type: 'filterClean', water: 'tank' } });
+    expect(parseScheduleFlag('filter-clean', '30:tap')?.entry).toEqual({ on: 30, action: { type: 'filterClean', water: 'tap' } });
+    for (const raw of [undefined, '30', '30:bleach', '30:tap:1']) expect(() => parseScheduleFlag('filter-clean', raw)).toThrow(/tank\|tap/);
+    expect(() => parseScheduleFlag('filter-clean', '0:tap')).toThrow(/whole day/);
+  });
+
+  it('are swapped on a day, whole or by a share', () => {
+    expect(parseScheduleFlag('media-swap', '30')?.entry).toEqual({ on: 30, action: { type: 'mediaSwap', share: 1 } });
+    expect(parseScheduleFlag('media-swap', '30:50%')?.entry).toEqual({ on: 30, action: { type: 'mediaSwap', share: 0.5 } });
+    for (const raw of ['30:0%', '30:150%', '30:0.5']) expect(() => parseScheduleFlag('media-swap', raw)).toThrow(/<share>/);
+    expect(() => parseScheduleFlag('media-swap', undefined)).toThrow(/whole day/);
+  });
+});
+
+describe('a fishless cycle', () => {
+  it('takes the fish out and doses ammonia on a day', () => {
+    const setup = tweaked(findSetup('low-flow'), '--fish=off', '--ammonia=1:2ppm');
+    expect(setup.fish).toEqual([]);
+    expect(setup.schedule).toContainEqual({ on: 1, action: { type: 'doseAmmonia', ppm: 2 } });
+    for (const raw of [undefined, '1', '1:2', '1:0ppm']) expect(() => parseTweak('ammonia', raw)).toThrow(/<n>ppm/);
   });
 });
 

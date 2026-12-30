@@ -9,6 +9,7 @@
 import {
   tick,
   applyAction,
+  isRinseWater,
   settlePassiveResources,
   type Action,
   type SimulationState,
@@ -150,6 +151,25 @@ export function buildAction(type: string, args: string[]): Action {
       }
       return { type: 'dose', amountMl: ml };
     }
+    case 'doseAmmonia': {
+      const ppm = Number(args[0]);
+      if (!Number.isFinite(ppm) || ppm <= 0) {
+        throw new Error('doseAmmonia requires a positive ppm of total ammonia.');
+      }
+      return { type: 'doseAmmonia', ppm };
+    }
+    case 'filterClean': {
+      const water = args[0];
+      if (!isRinseWater(water)) throw new Error('filterClean requires the water it is rinsed in: tank or tap.');
+      return { type: 'filterClean', water };
+    }
+    case 'mediaSwap': {
+      const share = Number(args[0] ?? '1');
+      if (!Number.isFinite(share) || share <= 0 || share > 1) {
+        throw new Error('mediaSwap requires a share of the media, above 0 and up to 1.');
+      }
+      return { type: 'mediaSwap', share };
+    }
     case 'rootTab': {
       const count = Number(args[0] ?? '1');
       if (!Number.isInteger(count) || count < 1) {
@@ -227,13 +247,16 @@ function printHelp(): void {
       '  config get [<dotted.path>]',
       '  config set <dotted.path> <value>',
       '  action <type> [args...]   (feed 2.5, waterChange 40, dose 1, rootTab 2,',
+      '                             doseAmmonia 2, filterClean tank|tap, mediaSwap 0.5,',
       '                             topOff, scrubAlgae, trimPlants 85, sellFry)',
       '  smoke',
       '  scenarios [<setup>...] [--days=<n>] [--json[=<file>]] [--diff=<file>] [--trace=<day>] [--bands]',
-      '      [--plant=<species>:<n>[:<size>]] [--fish=<species>:<n>] [--light=<factor>]',
+      '      [--plant=<species>:<n>[:<size>]] [--fish=<species>:<n>|off] [--light=<factor>]',
       '      [--gal=<n>] [--set=<dotted.path>=<value>] [--uncycled]',
       '      [--feed=<n>g|<n>%[/<period>]] [--water-change=<n>%[/<period>]] [--dose=<n>ml[/<period>]]',
       '      [--root-tab=<n>tab[/<period>]]',
+      '      [--filter-clean=<period|day>:<tank|tap>] [--media-swap=<day>[:<n>%]]',
+      '      [--ammonia=<day>:<n>ppm]',
       '      [--trim[=<period>]] [--scrub[=<period>]] [--top-off[=<period>]]',
       '                            (<period> is <n>d or <n>w; overrides the keeper; =off drops a chore)',
       '                            (headless preset tanks, readings banded G/A/R; no session)',

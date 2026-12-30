@@ -14,15 +14,14 @@ import {
   rescueTank,
   runOutage,
   thinToFloor,
-  type FilterOutage,
 } from './keeper.js';
 import { READINGS, gradeReading, type Grade, type ReadingId } from './readings.js';
 import { toConfig, toSeed, type Setup } from './setups.js';
 
 const STANDARD_DAYS = [1, 7, 30, 90, 300];
 
-/** Days past an outage that show its dip and its recovery. */
-const OUTAGE_DAYS = [1, 2, 3, 5, 7, 14];
+/** Days past a one-off event that show its dip and its recovery. */
+const EVENT_DAYS = [1, 2, 3, 5, 7, 14];
 
 const RNG_SEED = 1234;
 
@@ -99,8 +98,8 @@ export function keepTank(setup: Setup, { config, untilTick, observe, onRefusal }
   return state;
 }
 
-export function sampleDays(days: number, outage?: FilterOutage): number[] {
-  const watched = outage === undefined ? [] : OUTAGE_DAYS.map((d) => outage.day + d);
+export function sampleDays(days: number, events: readonly number[] = []): number[] {
+  const watched = events.flatMap((event) => EVENT_DAYS.map((d) => event + d));
   const marks = new Set([...STANDARD_DAYS, ...watched].filter((d) => d <= days)).add(days);
   return [...marks].sort((a, b) => a - b);
 }
@@ -115,7 +114,8 @@ const tickOfDay = (day: number): number => (day - 1) * 24 + SAMPLE_HOUR;
 type Readout = Record<ReadingId, number | null>;
 
 export function runScenario(setup: Setup, { days, config, traceDay, onRefusal }: RunOptions): ScenarioResult {
-  const marks = sampleDays(days, setup.filterOff);
+  const oneOffs = setup.schedule.flatMap((entry) => ('on' in entry ? [entry.on] : []));
+  const marks = sampleDays(days, setup.filterOff === undefined ? oneOffs : [setup.filterOff.day, ...oneOffs]);
   let start: Readout | undefined;
   const cells = Object.fromEntries(READINGS.map((r) => [r.id, [] as Cell[]])) as Record<ReadingId, Cell[]>;
   const trace: TraceRow[] = [];

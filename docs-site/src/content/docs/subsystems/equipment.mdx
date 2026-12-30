@@ -19,6 +19,7 @@ instead: heat, water, CO₂, fertiliser, food, or the bed's own organics and nut
 |---|---|---|
 | Flow as turnover | <Badge text="settled" variant="success" /> | Flow is capacity × target turnover, capped at a class ceiling. The same filter is worth less in a bigger tank, which is the physical claim. |
 | Surface as colony ceiling | <Badge text="settled" variant="success" /> | A ceiling for each colony: the open glass and hardscape, the bed's grains, and the filter media. Surface leaving the tank takes its share of the colony on it. |
+| Filter media area | <Badge text="scaffolding" variant="caution" /> | One hand-set area per filter type, whatever is packed inside. |
 | Passive resources hold no state | <Badge text="settled" variant="success" /> | Rebuilt each tick from the fittings that are there. Nothing accumulates, so nothing can go stale. |
 | The bed as an ammonia source | <Badge text="settled" variant="success" /> | A per-litre reserve of mulm at the bed's own composition, rotting where it lies on the law every organic pool follows, refilled by food and waste settling in. |
 | The bed as a nutrient store | <Badge text="settled" variant="success" /> | N, P, K and Fe the bed holds for root feeders: aqua soil comes charged, root tabs refill any bed, and a share leaks into the water each tick. |
@@ -33,7 +34,7 @@ instead: heat, water, CO₂, fertiliser, food, or the bed's own organics and nut
 | The feeder | <Badge text="settled" variant="success" /> | A set ration of food, once a day at its hour. What the fish don't eat rots and settles like any other feeding. |
 | Hardscape and bed chemistry | <Badge text="scaffolding" variant="caution" /> | Calcite adds KH and GH up to saturation, driftwood spends KH as a weak acid, aqua soil exchanges both with the water. The shapes are chemistry; the rates and the reserves are hand-set. |
 | Filter class limits | <Badge text="scaffolding" variant="caution" /> | `maxCapacityLiters` is display only — the tick never reads it. A sponge on a 500 L tank is undersized in the readout and unpunished in the model. |
-| Wear, clogging, failure | <Badge text="missing" variant="danger" /> | No fitting ages, fouls or breaks. Media is never consumed and never cleaned; the only maintenance the engine models at all is swapping the bed. |
+| Wear, clogging, failure | <Badge text="missing" variant="danger" /> | No fitting ages, fouls or breaks. Media trap no debris and never clog, so nothing asks for a clean. |
 | Cooling | <Badge text="missing" variant="danger" /> | There is no chiller. Heat has one direction. |
 | Lid as a gas boundary | <Badge text="missing" variant="danger" /> | Sealing a tank stops its evaporation and changes nothing about its gas exchange. |
 
@@ -89,7 +90,8 @@ old bed, and the new one arrives bare.
 
 The media's colony goes where the filter goes. Stopping the filter starves it of
 oxygen, and it dies off over hours; fitting another type takes it out whole and
-brings sterile media — see
+brings sterile media. A rinse takes a little of it in tank water and most of it
+in tap water, and fresh media go in bare — see
 [Nitrogen cycle](/subsystems/nitrogen-cycle/#where-the-colony-lives).
 
 Slots cap hardscape at two per gallon of capacity, to a hard maximum of eight.
@@ -196,7 +198,7 @@ every other number on this page is a [module constant](/reference/tunables/).
 | [Plants](/subsystems/plants/) | — | The doser writes `nitrate`, `phosphate`, `potassium` and `iron`; the bed's store feeds root feeders and leaks the same four into the water |
 | [Livestock](/subsystems/livestock/) | — | The feeder writes `food`. Otherwise fish meet equipment through the water it conditions |
 | [Algae](/subsystems/algae/) | — | The glass, the floor and the hardscape are film's habitat; a piece set down thins its coverage, a piece lifted takes its share, and a swapped bed takes the floor's |
-| [Actions](/subsystems/actions/) | — | A root tab fills the bed's store. No other verb reaches a fitting: settings are plain fields the host writes, and a bed swap and a filter swap are equipment helpers of their own, since what lives on the substrate or the media leaves with it |
+| [Actions](/subsystems/actions/) | — | A root tab fills the bed's store; a filter clean and a media swap reach the colony on the media. Settings are plain fields the host writes, and a bed swap and a filter swap are equipment helpers of their own, since what lives on the substrate or the media leaves with it |
 | [State & persistence](/subsystems/state-and-persistence/) | — | Every fitting's settings serialise; the passive four are recomputed rather than stored |
 
 ## Source

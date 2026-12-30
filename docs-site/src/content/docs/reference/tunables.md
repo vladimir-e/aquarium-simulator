@@ -69,8 +69,10 @@ Every rate that temperature paces is quoted at one reference temperature, 20 °C
 | `nobOxygenHalfSaturation` | Dissolved O₂ at which NOB oxidise and grow at half rate | mg/L |
 | `aobAmmoniaHalfSaturation` | Free NH₃ at which AOB oxidise at half rate | ppm |
 | `nobNitriteHalfSaturation` | Nitrite, as NO₂⁻, at which NOB oxidise at half rate | ppm |
+| `nobAmmoniaInhibition` | Free NH₃ that halves what NOB oxidise and grow | ppm |
 
-The five half-saturation constants and the four that set delivery carry a range.
+The five half-saturation constants, the ammonia inhibition and the four that set
+delivery carry a range.
 The other seven leaves were never given bounds, so a writer that asks
 gets nothing back. A test asserts exactly that split, so the gap is stated
 rather than discovered.

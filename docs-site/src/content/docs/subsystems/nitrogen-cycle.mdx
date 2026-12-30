@@ -29,6 +29,8 @@ to keep earning.
 | Media surface | <Badge text="scaffolding" variant="caution" /> | One hand-set area per filter class, low beside real media, so the media crowd early and leave the open surfaces a large minority of the colony. |
 | A stopped filter | <Badge text="scaffolding" variant="caution" /> | Media with no flow run out of oxygen and their colony dies off by the hour, at a pace hand-set from what keepers report. A resting colony has so much capacity spare that the survivors cover most of the loss, so an outage does not yet crash a tank. |
 | Oxygen limitation | <Badge text="settled" variant="success" /> | Monod on both guilds, NOB's half-saturation nearly 4× AOB's — which is where standing nitrite comes from. Death climbs only once the oxygen is all but gone. |
+| Ammonia overdose | <Badge text="settled" variant="success" /> | Free NH₃ slows NOB, smoothly and from the first trace, and leaves AOB alone — why an overdosed cycle sticks on nitrite. The free nitrous acid that slows both guilds in acid water is not modelled. |
+| Filter clean and media swap | <Badge text="scaffolding" variant="caution" /> | Each takes its share of the media's colony at once, at hand-set shares. Cells never move from one habitat to another, so fresh media recolonise only from the settling trickle and stay all but bare while the rest of the tank carries the load. |
 | Temperature | <Badge text="settled" variant="success" /> | Oxidation and growth on one thermal performance curve, best just under 32 °C; decay on its Arrhenius rise alone. Heat past the optimum shrinks a colony. |
 | Guild seeding | <Badge text="settled" variant="success" /> | A trickle per litre of water that never stops, so a guild is always present and grows the moment it has feedstock — no concentration gate. |
 | Rot | <Badge text="settled" variant="success" /> | One first-order law for every pool, each at its own rate: an Arrhenius rise with temperature, a Monod on the oxygen there is, and a slow anaerobic path that runs without it. |
@@ -81,7 +83,7 @@ separately. A tank that cannot run the reaction does not pay for it.
 | `nitrate` | NOB oxidation, × 1.348; fertilizer dosing; the bed's leak | Plant and bloom growth, for the nitrogen ammonia leaves; water change | mg |
 | `surfaceAob` · `surfaceNob` | Settling cells; growth on utilization, on the room left | Maintenance decay; suffocation; a disturbed or swapped bed, for what coats its top; a lifted piece | units of 10⁶ cells |
 | `bedAob` · `bedNob` | The same, among the bed's grains | Maintenance decay; suffocation; a disturbed or swapped bed | units of 10⁶ cells |
-| `mediaAob` · `mediaNob` | The same, on the filter media | Maintenance decay; suffocation, when the filter stops; a swapped filter | units of 10⁶ cells |
+| `mediaAob` · `mediaNob` | The same, on the filter media | Maintenance decay; suffocation, when the filter stops; a filter clean; swapped media or a swapped filter | units of 10⁶ cells |
 | `oxygen` | Gas exchange, elsewhere | Aerobic rot, 32/12 of the carbon it oxidises; 2.819 mg per mg NH₃ and 0.348 mg per mg NO₂⁻ oxidised | mg/L |
 
 A water change dilutes the three nitrogen compounds but leaves the food and
@@ -103,7 +105,7 @@ on: the colony dies back rather than waiting.
 ### Processing capacity
 
 ```
-capacity    = population × processingRate × supply × air
+capacity    = population × processingRate × supply × air × (NOB: ammonia inhibition)
 consumed    = capacity × S / (K + S)         // S: concentration inside, as the tick ends
 utilization = consumed / capacity            // 0..1, dimensionless
 ```
@@ -124,6 +126,13 @@ where the continuous curve puts it.
 |---|---|---|---|
 | AOB | Free NH₃ | `0.019` ppm — `0.61` ppm total at pH 7.75 and 25 °C | *Nitrosomonas*, low end of wastewater models' 0.5–1 mg/L total N |
 | NOB | NO₂⁻ | `0.66` ppm (0.2 mg/L N) | *Nitrospira*, the guild that dominates aquarium biofilters, 0.1–0.3 mg/L N |
+
+Free NH₃ also inhibits NOB. It is not what they feed on, so it lowers their
+maximum rather than bending their substrate curve, and their growth falls with
+it: half of both are left at `nobAmmoniaInhibition`. They meet it where they sit,
+so beside a hard-working AOB colony they meet less of it than the tank holds. A
+rested tank's trace costs them next to nothing. A large dose holds them back until AOB have
+worked it down, so the nitrite it became stands longer.
 
 Capacity carries no volume term. Throughput is a property of the cell, so the
 same colony clears the same milligrams in a nano and in a 150 L — which is what
@@ -185,6 +194,10 @@ its bacteria stop working and die off by the hour. The film on every open
 surface thickens at the same time, so the whole tank clears less. Restarted, the
 media grow back from what is left, only as fast as the load asks for more
 bacteria than the other habitats still carry.
+
+A rinse or a media swap takes its share at once. Rinsing in tank water keeps most
+of the colony; the chlorine in tap water kills most of it; fresh media carry
+none.
 
 A resting colony works at a few percent of its capacity, so the survivors pick
 up a lost share by letting ammonia and nitrite stand a little higher.
@@ -360,7 +373,7 @@ under [Decomposition](/reference/tunables/#decomposition).
 | [Livestock](/subsystems/livestock/) | — | Fish eat `food`, write `ammonia` and the minerals through gill excretion, and `waste` as feces, dead bodies and dead eggs |
 | [Plants](/subsystems/plants/) | — | Plants draw `ammonia` first and `nitrate` for the rest, with `phosphate`, `potassium` and `iron`, into their stores — the ammonia from what the colony left — and hand tissue back as `waste` when it is shed or dies, a dead plant's stores with it |
 | [Algae](/subsystems/algae/) | — | Each bloom draws the same forms from the water as plants do, ammonia first, and its shed, dead and scrubbed tissue comes back as `waste`, a die-back's and a scrub's stores with it; green water a water change takes leaves the tank |
-| [Actions](/subsystems/actions/) | — | Feeding adds `food`; a water change removes `ammonia`, `nitrite` and `nitrate` mass proportionally, and a gravel vac a share of the bed's mulm; dosing adds `nitrate`; uprooting a plant disturbs the bed |
+| [Actions](/subsystems/actions/) | — | Feeding adds `food`; a water change removes `ammonia`, `nitrite` and `nitrate` mass proportionally, and a gravel vac a share of the bed's mulm; dosing adds `nitrate`, and an ammonia dose `ammonia`; a filter clean and a media swap take from the media's colony; uprooting a plant disturbs the bed |
 | [Alerts & logging](/subsystems/alerts-and-logging/) | — | Free NH₃ > 0.02 ppm, nitrite > 0.5 ppm and nitrate > 80 ppm each raise an alert once per crossing |
 
 ## Source

@@ -264,19 +264,18 @@ export function calculatePassiveResources(
 
   const surface = calculateSurface(state);
 
-  const flow = calculateCirculation(state);
-
   const light = calculateParAtDepth(
     getLightOutput(equipment.light, hourOfDay),
     calculateTankHeight(tank.capacity),
     waterExtinction(state, optics)
   );
 
-  // Aeration: active if air pump is on OR filter is air-driven (sponge)
-  const filterAerates = equipment.filter.enabled && isFilterAirDriven(equipment.filter.type);
-  const aeration = equipment.airPump.enabled || filterAerates;
+  return { surface, light, flow: calculateCirculation(state), aeration: isAerated(state) };
+}
 
-  return { surface, flow, light, aeration };
+/** Whether an air pump or an air-driven filter is running. */
+function isAerated({ equipment: { airPump, filter } }: SimulationState): boolean {
+  return airPump.enabled || (filter.enabled && isFilterAirDriven(filter.type));
 }
 
 /** The light history of a tank that has run its fixture's schedule all along, through its water as it stands. */
@@ -342,9 +341,15 @@ export function rescape(state: SimulationState, type: SubstrateType): Simulation
   });
 }
 
+/** Take a share of the media's biofilm, 0–1. */
+export function stripMedia(draft: SimulationState, share: number): void {
+  draft.resources.mediaAob *= 1 - share;
+  draft.resources.mediaNob *= 1 - share;
+}
+
 /**
  * Take the filter off and fit another: the media leave with everything living
- * on them, and the new one's arrive sterile.
+ * on them, the new one's arrive sterile, and the water moves as it drives it.
  *
  * Returns the same state when the filter is already of that type.
  */
@@ -352,8 +357,9 @@ export function swapFilter(state: SimulationState, type: FilterType): Simulation
   if (state.equipment.filter.type === type) return state;
   return produce(state, (draft) => {
     draft.equipment.filter.type = type;
-    draft.resources.mediaAob = 0;
-    draft.resources.mediaNob = 0;
+    stripMedia(draft, 1);
+    draft.resources.flow = calculateCirculation(draft);
+    draft.resources.aeration = isAerated(draft);
   });
 }
 

@@ -1,6 +1,7 @@
 import {
   applyAction,
   isOvergrown,
+  isRinseWater,
   MAX_DOSE_ML,
   MAX_ROOT_TABS,
   resetHardscape,
@@ -13,10 +14,8 @@ import type { TunableConfig } from '../../simulation/config/index.js';
 
 export type Chore = Action | { type: 'feed'; shareOfStock: number };
 
-export interface ScheduleEntry {
-  every: number;
-  action: Chore;
-}
+/** A chore done every so many days, or once, on one. */
+export type ScheduleEntry = { action: Chore } & ({ every: number } | { on: number });
 
 export type Schedule = ScheduleEntry[];
 
@@ -102,15 +101,42 @@ export function dueActions(schedule: Schedule, state: SimulationState): Action[]
   if (state.tick % 24 !== KEEPER_HOUR) return [];
   const day = dayOf(state.tick);
   return schedule
-    .filter(({ every }) => day % every === 0)
+    .filter((entry) => ('on' in entry ? entry.on === day : day % entry.every === 0))
     .map(({ action }) => toAction(action, state))
     .filter((action) => action !== null);
 }
 
-type ScheduleFlag = { every: number } & (
-  | { chore: Chore }
-  | { type: Chore['type']; units: Record<string, (amount: number) => Chore> }
-);
+type ScheduleFlag =
+  | ({ every: number } & (
+      | { chore: Chore }
+      | { type: Chore['type']; units: Record<string, (amount: number) => Chore> }
+    ))
+  | { type: Chore['type']; read: (value: string, flag: string) => ScheduleEntry };
+
+function readFilterClean(value: string, flag: string): ScheduleEntry {
+  const [when = '', water, ...extra] = value.split(':');
+  if (!isRinseWater(water) || extra.length > 0) {
+    throw new Error(`--${flag} takes <period or day>:<tank|tap>, e.g. --${flag}=4w:tank or --${flag}=30:tap.`);
+  }
+  const action: Chore = { type: 'filterClean', water };
+  return /^\d+$/.test(when) ? { on: dayNumber(when, flag), action } : { every: period(when, flag), action };
+}
+
+function readAmmonia(value: string, flag: string): ScheduleEntry {
+  const [on = '', dose, ...extra] = value.split(':');
+  const ppm = Number(/^(\d+(?:\.\d+)?)ppm$/.exec(dose ?? '')?.[1]);
+  if (!(ppm > 0) || extra.length > 0) throw new Error(`--${flag} takes <day>:<n>ppm, e.g. --${flag}=1:2ppm.`);
+  return { on: dayNumber(on, flag), action: { type: 'doseAmmonia', ppm } };
+}
+
+function readMediaSwap(value: string, flag: string): ScheduleEntry {
+  const [on = '', share = '100%', ...extra] = value.split(':');
+  const percent = Number(/^(\d+(?:\.\d+)?)%$/.exec(share)?.[1]);
+  if (!(percent > 0 && percent <= 100) || extra.length > 0) {
+    throw new Error(`--${flag} takes <day>[:<share>], e.g. --${flag}=30:50%.`);
+  }
+  return { on: dayNumber(on, flag), action: { type: 'mediaSwap', share: percent / 100 } };
+}
 
 const SCHEDULE_FLAGS: Record<string, ScheduleFlag> = {
   feed: {
@@ -153,6 +179,9 @@ const SCHEDULE_FLAGS: Record<string, ScheduleFlag> = {
       },
     },
   },
+  ammonia: { type: 'doseAmmonia', read: readAmmonia },
+  'filter-clean': { type: 'filterClean', read: readFilterClean },
+  'media-swap': { type: 'mediaSwap', read: readMediaSwap },
   trim: { every: WEEKLY, chore: { type: 'trimPlants', targetSize: TRIM_TARGET } },
   scrub: { every: WEEKLY, chore: { type: 'scrubAlgae' } },
   'top-off': { every: DAILY, chore: { type: 'topOff' } },
@@ -172,6 +201,12 @@ function period(raw: string, flag: string): number {
   return days;
 }
 
+function dayNumber(raw: string, flag: string): number {
+  const day = Number(raw);
+  if (!/^\d+$/.test(raw) || day < 1) throw new Error(`--${flag} takes a whole day, 1 or later, got "${raw}".`);
+  return day;
+}
+
 function amount(units: Record<string, (amount: number) => Chore>, raw: string, flag: string): Chore {
   const match = /^(\d+(?:\.\d+)?)([a-z%]+)$/.exec(raw);
   const make = match !== null && Object.hasOwn(units, match[2]!) ? units[match[2]!] : undefined;
@@ -187,6 +222,7 @@ export function parseScheduleFlag(flag: string, value: string | undefined): Sche
   const spec = SCHEDULE_FLAGS[flag]!;
   const type = 'chore' in spec ? spec.chore.type : spec.type;
   if (value === 'off') return { type, entry: null };
+  if ('read' in spec) return { type, entry: spec.read(value ?? '', flag) };
   if ('chore' in spec) {
     return { type, entry: { every: value === undefined ? spec.every : period(value, flag), action: spec.chore } };
   }

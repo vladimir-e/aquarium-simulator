@@ -432,6 +432,7 @@ const NitrogenCycleConfigSchema = z
     nobOxygenHalfSaturation: z.number(),
     aobAmmoniaHalfSaturation: z.number(),
     nobNitriteHalfSaturation: z.number(),
+    nobAmmoniaInhibition: z.number(),
   })
   .strict();
 
