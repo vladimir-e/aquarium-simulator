@@ -235,7 +235,7 @@ export const SETUPS: Setup[] = [
     bands: {
       co2: {
         green: [15, CO2_EDGE],
-        amber: [8, 40],
+        amber: [8, CO2_EDGE],
         why: 'injected tanks aim 20–30 mg/L while the lights are on',
       },
     },

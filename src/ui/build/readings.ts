@@ -383,6 +383,9 @@ export function deviceReadings(id: EquipmentId, input: DeviceReadingInput): Devi
   return READINGS[id](input);
 }
 
+/** Share of their pace under which the feeder's card speaks of the fish's oxygen before their ration. */
+const OXYGEN_SHORT = 0.75;
+
 export interface DeviceHint {
   text: string;
   tone: 'muted' | 'warn';
@@ -492,12 +495,15 @@ export function deviceHint(
       );
     case 'autoFeeder': {
       const fed = equipment.autoFeeder.amount;
+      const digesting = sum(ahead.fish.map((fish) => fish.hour.pace.omega)) / Math.max(1, ahead.fish.length);
       return muted(
         state.fish.length === 0
           ? 'No fish to eat it — what it drops rots in the water.'
-          : ahead.ration === null
-            ? "No amount of this food pays the fish's upkeep — they need a richer food."
-            : `A day's ration of ${formatFeed(fed)} is ${(fed / ahead.ration).toFixed(1)}× what pays the fish's upkeep.`
+          : digesting < OXYGEN_SHORT
+            ? `Short of oxygen, the fish digest at ${Math.round(100 * digesting)} % of their pace — what they eat sits in their guts.`
+            : ahead.ration === null
+              ? "No amount of this food pays the fish's upkeep — they need a richer food."
+              : `A day's ration of ${formatFeed(fed)} is ${(fed / ahead.ration).toFixed(1)}× what pays the fish's upkeep.`
       );
     }
     case 'biofilter':

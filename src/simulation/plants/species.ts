@@ -101,7 +101,7 @@ export interface PlantSpeciesData {
   tolerableLight: [number, number];
   /** Tolerable temperature range in °C: past it what the plant takes in falls away from what it owes. */
   tolerableTemp: [number, number];
-  /** Tolerable pH range — outside is stress. */
+  /** Tolerable pH range — outside is stress. Set by hand; soft-water carpets stop short of the rest. */
   tolerablePH: [number, number];
   /** Tolerable general hardness in dGH — outside is stress. */
   tolerableGH: [number, number];
@@ -123,7 +123,7 @@ export const PLANT_SPECIES_DATA: Record<PlantSpecies, PlantSpeciesData> = {
     // bleaches past 90, which takes the brightest fixture in the catalog.
     tolerableLight: [10, 90],
     tolerableTemp: [18, 30],
-    tolerablePH: [5.0, 8.0],
+    tolerablePH: [5.0, 8.5],
     tolerableGH: [1, 20],
   },
   anubias: {
@@ -138,7 +138,7 @@ export const PLANT_SPECIES_DATA: Record<PlantSpecies, PlantSpeciesData> = {
     // stocked scape. Its thick slow leaves scorch past 70.
     tolerableLight: [8, 70],
     tolerableTemp: [18, 30],
-    tolerablePH: [5.0, 8.0],
+    tolerablePH: [5.0, 8.5],
     tolerableGH: [1, 20],
   },
   amazon_sword: {
@@ -154,7 +154,7 @@ export const PLANT_SPECIES_DATA: Record<PlantSpecies, PlantSpeciesData> = {
     // a sword is asked to take.
     tolerableLight: [20, 120],
     tolerableTemp: [20, 30],
-    tolerablePH: [5.5, 7.8],
+    tolerablePH: [5.5, 8.5],
     tolerableGH: [2, 20],
   },
   dwarf_hairgrass: {
@@ -169,7 +169,7 @@ export const PLANT_SPECIES_DATA: Record<PlantSpecies, PlantSpeciesData> = {
     // 200 PAR a high-tech scape runs.
     tolerableLight: [25, 200],
     tolerableTemp: [15, 28],
-    tolerablePH: [5.0, 7.8],
+    tolerablePH: [5.0, 8.0],
     tolerableGH: [1, 18],
   },
   monte_carlo: {
@@ -184,7 +184,7 @@ export const PLANT_SPECIES_DATA: Record<PlantSpecies, PlantSpeciesData> = {
     // advice for a carpet that actually carpets.
     tolerableLight: [30, 200],
     tolerableTemp: [20, 26],
-    tolerablePH: [5.0, 7.8],
+    tolerablePH: [5.0, 8.0],
     tolerableGH: [1, 15],
   },
 };

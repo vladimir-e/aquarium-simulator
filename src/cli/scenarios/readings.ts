@@ -2,8 +2,7 @@ import type { SimulationState } from '../../simulation/state.js';
 import type { TunableConfig } from '../../simulation/config/index.js';
 import { floorCover, floorLight, floorShade, sizeOf } from '../../simulation/plants/canopy.js';
 import { freeAmmoniaPpm } from '../../simulation/systems/nitrogen-cycle.js';
-import { FREE_AMMONIA_EDGE, NITRITE_EDGE } from '../../simulation/livestock/tolerance.js';
-import { CO2_EDGE } from '../../simulation/livestock/tolerance.js';
+import { CO2_EDGE, FREE_AMMONIA_EDGE, NITRITE_EDGE } from '../../simulation/livestock/tolerance.js';
 import { fishMass, fishParams } from '../../simulation/systems/fish-body.js';
 import { wellFed } from '../../simulation/systems/reserve.js';
 import { BLOOM_COVERAGE_LINE } from '../../simulation/alerts/bloom.js';
@@ -141,7 +140,7 @@ const DEFINITIONS = [
     unit: 'mg/L',
     digits: 1,
     read: (s): number => s.resources.oxygen,
-    band: { green: [6, 12], amber: [4, 16], why: 'warm water saturates near 8 mg/L; fish struggle under 4' },
+    band: { green: [6, 12], amber: [4, 16], why: 'warm water saturates near 8 mg/L and a planting lifts it half as high again by afternoon; fish struggle under 4' },
   },
   {
     id: 'co2',
@@ -150,9 +149,9 @@ const DEFINITIONS = [
     digits: 1,
     read: (s): number => s.resources.co2,
     band: {
-      green: [0.3, CO2_EDGE],
-      amber: [0, CO2_EDGE],
-      why: `air alone holds 0.5–0.7 and what breathes a little more; under half of that a planting has stripped the water; injected tanks aim 20–30, and past ${CO2_EDGE} it harms fish`,
+      green: [0.4, CO2_EDGE],
+      amber: [0.1, CO2_EDGE],
+      why: `a room's air alone holds 1.2 and what breathes a little more; a planting draws it down by afternoon, and under a third of that has stripped the water; injected tanks aim 20–30, and past ${CO2_EDGE} it harms fish`,
     },
   },
   {
@@ -161,7 +160,7 @@ const DEFINITIONS = [
     unit: '',
     digits: 2,
     read: (s): number => getPh(s.resources),
-    band: { green: [6, 8.5], amber: [5.5, 9], why: 'under open air 5 dKH stands at 8.4 and plants lift it by day; past 8.5 soft-water fish are out of their range' },
+    band: { green: [6, 8.5], amber: [5.5, 9], why: 'under a room’s air 5 dKH stands at 8.1 and 10 dKH at 8.4, and plants lift it a few tenths by afternoon; past 8.5 every fish here is out of its range, and past 9 the water is stripped of carbon' },
   },
   {
     id: 'kh',

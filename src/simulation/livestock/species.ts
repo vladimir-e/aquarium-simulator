@@ -79,7 +79,7 @@ export interface FishSpeciesData {
   hardiness: number;
   /** Preferred temperature range [min, max] in °C: what its thermal performance curve is drawn on */
   temperatureRange: [number, number];
-  /** Preferred pH range [min, max] */
+  /** pH range [min, max] tank-bred stock is kept in without harm; set by hand from what the hobby keeps them at */
   phRange: [number, number];
   /** Preferred general hardness range [min, max] in dGH */
   ghRange: [number, number];
@@ -98,7 +98,7 @@ export const FISH_SPECIES_DATA: Record<FishSpecies, FishSpeciesData> = {
     name: 'Neon Tetra',
     hardiness: 0.5,
     temperatureRange: [21, 27],
-    phRange: [5.0, 7.8],
+    phRange: [5.0, 8.0],
     ghRange: [1, 12],
     maxTurnover: 10, // Slow tributaries, but fine on a community canister
     // Egg-scatterer: sheds adhesive eggs over plants and leaves them to be eaten.
@@ -137,7 +137,7 @@ export const FISH_SPECIES_DATA: Record<FishSpecies, FishSpeciesData> = {
     name: 'Guppy',
     hardiness: 0.8,
     temperatureRange: [18, 30],
-    phRange: [6.5, 8.5],
+    phRange: [6.8, 8.5],
     ghRange: [6, 25],
     maxTurnover: 13, // Hardy, tolerates a lot
     // Livebearer: the female carries the clutch through its gestation, out

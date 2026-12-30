@@ -5,8 +5,7 @@
  * engine alerts on for the fish's sake, a reading is an alert.
  */
 
-import { CO2_EDGE } from '../../simulation/livestock/tolerance.js';
-import { NITRATE_EDGE, NITRITE_EDGE, OXYGEN_COMFORT, OXYGEN_EDGE } from '../../simulation/livestock/tolerance.js';
+import { CO2_EDGE, NITRATE_EDGE, NITRITE_EDGE, OXYGEN_COMFORT, OXYGEN_EDGE } from '../../simulation/livestock/tolerance.js';
 import type { Status } from './status.js';
 
 export type VitalKey =

@@ -868,6 +868,18 @@ describe('deviceHint', () => {
     expect(ahead.ration).toBeNull();
     expect(deviceHint('autoFeeder', { state: stocked, config, ahead, units: 'metric' })?.text).toMatch(/richer food/);
   });
+
+  it('says how far the fish’s digestion has slowed for want of oxygen, and nothing of it in good water', () => {
+    expect(hint('autoFeeder', base)?.text).toMatch(/^No fish to eat it/);
+    const stocked = applyAction(base, { type: 'addFish', species: 'neon_tetra' }).state;
+    const short = readHourAhead(stocked, DEFAULT_CONFIG);
+    const gasping = { ...short, fish: short.fish.map((fish) => ({ ...fish, hour: { ...fish.hour, pace: { ...fish.hour.pace, omega: 0.4 } } })) };
+
+    expect(hint('autoFeeder', stocked)?.text).not.toMatch(/oxygen/);
+    expect(deviceHint('autoFeeder', { state: stocked, config: DEFAULT_CONFIG, ahead: gasping, units: 'metric' })?.text).toMatch(
+      /^Short of oxygen, the fish digest at 40 % of their pace/
+    );
+  });
 });
 
 describe('turnover', () => {

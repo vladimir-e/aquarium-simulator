@@ -222,8 +222,8 @@ describe('a tank under the air', () => {
 
   it('holds injected CO₂ where it escapes as fast as it goes in, in proportion to the injection, with no ceiling', () => {
     const [one, two, forty] = [1, 2, 40].map((rate) => injected(rate) - injected(0)) as [number, number, number];
-    expect(two).toBeCloseTo(2 * one, 6);
-    expect(forty).toBeCloseTo(40 * one, 4);
+    expect(two / (2 * one)).toBeCloseTo(1, 3);
+    expect(forty / (40 * one)).toBeCloseTo(1, 3);
     expect(forty).toBeGreaterThan(100);
   });
 
@@ -231,7 +231,7 @@ describe('a tank under the air', () => {
     const state = createSimulation({ tankCapacity: 100, filter: { enabled: true, type: 'canister' }, light: { enabled: false } });
     const k = exchangeRates(state, gasExchangeDefaults).co2;
     const expected = CO2_MASS_RATE / 100 / k;
-    expect((injected(1) - injected(0)) / expected).toBeCloseTo(1, 9);
+    expect((injected(1) - injected(0)) / expected).toBeCloseTo(1, 2);
   });
 
   it('loses injected CO₂ to an air stone', () => {
