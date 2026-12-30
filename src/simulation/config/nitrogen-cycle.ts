@@ -46,7 +46,7 @@ export const SOLUTE_DIFFUSIVITY = 2e-5 * 3600;
 export interface NitrogenCycleConfig {
   /** mg NH₃ processed per bacteria unit per tick at 20 °C */
   bacteriaProcessingRate: number;
-  /** Bacteria units settling into the tank per litre of water per tick, each guild */
+  /** Bacteria units reaching the tank per litre of water per tick, each guild */
   seedingRate: number;
   /** AOB growth rate per tick at full utilization and 20 °C */
   aobGrowthRate: number;
@@ -58,6 +58,8 @@ export interface NitrogenCycleConfig {
   bacteriaDeathRate: number;
   /** Fraction of bacteria that die per tick at 20 °C with none */
   anoxicDeathRate: number;
+  /** Fraction of bacteria a tick sheds into the water, to settle where there is room */
+  detachmentRate: number;
   /** Dissolved O2 (mg/L) at which death stands halfway between the two */
   survivalOxygenHalfSaturation: number;
   /** mg of O2 that burning one bacteria unit's biomass takes */
@@ -144,6 +146,9 @@ export const nitrogenCycleDefaults: NitrogenCycleConfig = {
   // activated-sludge cultures lose 0.03–0.16 a day without oxygen, slower than
   // with it — but stands for the foul, closed box they are shut in.
   anoxicDeathRate: Math.LN2 / 16,
+  // Hand-set at 3 % a day, the middle of the 0.01–0.1 /day biofilms are seen to
+  // detach at. The current shears cells off, so warmth does not pace it.
+  detachmentRate: 0.03 / 24,
   // Staying alive takes far less oxygen than growing does: 0.3 µM, the order of
   // a terminal oxidase's affinity, thirty times under the AOB growth constant. A tank
   // short of air slows its colony long before it kills any of it.
@@ -207,6 +212,7 @@ export const nitrogenCycleConfigMeta: NitrogenCycleConfigMeta[] = [
   { key: 'bacteriaPerCm2', label: 'Max Bacteria per cm²', unit: 'units/cm²', step: 0.5 },
   { key: 'bacteriaDeathRate', label: 'Bacteria Death Rate', unit: '/tick at 20 °C', step: 0.00001 },
   { key: 'anoxicDeathRate', label: 'Anoxic Death Rate', unit: '/tick at 20 °C', step: 0.001 },
+  { key: 'detachmentRate', label: 'Detachment Rate', unit: '/tick', min: 0.0004, max: 0.0042, step: 0.0001 },
   { key: 'survivalOxygenHalfSaturation', label: 'Survival O2 Half-Saturation', unit: 'mg/L', min: 0.001, max: 0.1, step: 0.001 },
   { key: 'bacteriaOxygenDemand', label: 'Biomass O2 Demand', unit: 'mg O₂/unit', min: 0.0001, max: 0.003, step: 0.0001 },
   { key: 'stillFilm', label: 'Still Boundary Layer', unit: 'cm', min: 0.02, max: 0.5, step: 0.01 },

@@ -192,7 +192,7 @@ export function calculateMaxBacteria(
 }
 
 /**
- * Nitrifiers settling into the tank each tick, out of the water and the air
+ * Nitrifiers reaching the tank each tick, in the water and from the air
  * above it — a trickle that never stops, so a guild is always present and
  * grows the moment it has something to oxidise.
  *
@@ -265,9 +265,8 @@ export interface ColonyRates {
 /**
  * A colony's two flows for one tick.
  *
- * Gain is the settling trickle plus growth scaled by `utilization` — the share
- * of its processing capacity the colony actually used this tick — both tapering
- * to nothing as it fills its surface.
+ * Growth is scaled by `utilization` — the share of its processing capacity the
+ * colony actually used this tick — and tapers to nothing as it fills its surface.
  *
  * Utilization is dimensionless (consumed / capacity), so per-capita growth reads
  * how hard the colony is working rather than how big it or the tank is.
@@ -280,13 +279,12 @@ export function calculateColonyFlows(
   population: number,
   utilization: number,
   { growthRate, deathRate, anoxicDeathRate }: ColonyRates,
-  maxPopulation: number,
-  settling: number
+  maxPopulation: number
 ): { growth: number; death: number } {
   const buried = Math.max(0, population - maxPopulation);
   const room = maxPopulation > 0 ? Math.max(0, 1 - population / maxPopulation) : 0;
   return {
-    growth: (settling + population * growthRate * utilization) * room,
+    growth: population * growthRate * utilization * room,
     death: (population - buried) * deathRate + buried * anoxicDeathRate,
   };
 }
@@ -614,8 +612,9 @@ export interface SettledColony {
  * its colony is what takes the delivery between that and the tank's level, plus
  * what is `made` there, mg an hour. Crowding lifts the level a fuller surface
  * needs, so a habitat's share follows its flow and its room, whichever is the
- * tighter. The settling trickle is left out — it is orders of magnitude under
- * either flow at any colony that is doing work.
+ * tighter. The cells drifting between habitats and the seeding trickle are left
+ * out: the drift all but cancels over the tank, and the trickle is orders of
+ * magnitude under either flow at any colony that is doing work.
  *
  * The load sets the colony and the pH what it holds: the ammonia climbs until
  * its free share feeds this population, in acid water as in alkaline. Oxygen
@@ -658,38 +657,61 @@ export function restingColony(
   return settledAt(levelAt(risingRoot((utilization) => past(settledAt(levelAt(utilization))), 0, 1 - 1e-9)));
 }
 
-/** Each habitat's share of the cells settling out of the water: by its surface, and by how much of the water reaches it in the hour. */
-function settlingShares(quarters: Record<Habitat, Quarters>, water: number): Record<Habitat, number> {
-  const met = mapHabitats((habitat) =>
-    water > 0 ? quarters[habitat].ceiling * hourlyDraw(quarters[habitat].flow / water) : 0
-  );
-  const total = sum(Object.values(met));
-  return mapHabitats((habitat) => (total > 0 ? met[habitat] / total : 0));
+/**
+ * Cells of one guild landing in each habitat out of `adrift` in the water: by
+ * the room each has free and by how much of the water reaches it in the hour.
+ * They fill that room as they land, so ever fewer hold where little is left,
+ * and those that find none are lost.
+ */
+export function settleCells(
+  adrift: number,
+  room: Record<Habitat, number>,
+  quarters: Record<Habitat, Quarters>,
+  water: number
+): Record<Habitat, number> {
+  const reach = mapHabitats((habitat) => (water > 0 ? hourlyDraw(quarters[habitat].flow / water) : 0));
+  const open = sum(HABITATS.map((habitat) => room[habitat] * reach[habitat]));
+  return mapHabitats((habitat) => (open > 0 ? room[habitat] * hourlyDraw((adrift * reach[habitat]) / open) : 0));
 }
 
-/** What every colony gains and loses over an hour that nitrified this much. */
+/** One colony's hour, in bacteria units. */
+export interface ColonyHour {
+  key: ColonyKey;
+  growth: number;
+  death: number;
+  /** Cells that settled on it out of the water, less those it shed into it. */
+  drift: number;
+}
+
+/**
+ * What every colony gains and loses over an hour that nitrified this much. Each
+ * sheds a share of its cells into the water, where they join the ones seeding
+ * it and settle wherever in the tank there is room.
+ */
 export function colonyHour(
   { oxygen, freeAmmonia, utilization }: Pick<Nitrified, 'oxygen' | 'freeAmmonia' | 'utilization'>,
   colonies: Colonies,
   quarters: Record<Habitat, Quarters>,
   { water, temperature }: Pick<NitrifierWater, 'water' | 'temperature'>,
   config: NitrogenCycleConfig = nitrogenCycleDefaults
-): { key: ColonyKey; growth: number; death: number }[] {
+): ColonyHour[] {
   const seeding = calculateSeeding(water, config);
-  const shares = settlingShares(quarters, water);
-  return HABITATS.flatMap((habitat) =>
-    GUILDS.map((guild) => {
-      const key = COLONY_KEYS[habitat][guild];
-      const flows = calculateColonyFlows(
-        colonies[key],
+  return GUILDS.flatMap((guild) => {
+    const population = mapHabitats((habitat) => colonies[COLONY_KEYS[habitat][guild]]);
+    const shed = mapHabitats((habitat) => population[habitat] * config.detachmentRate);
+    const room = mapHabitats((habitat) => Math.max(0, quarters[habitat].ceiling - population[habitat]));
+    const settled = settleCells(seeding + sum(Object.values(shed)), room, quarters, water);
+    return HABITATS.map((habitat) => ({
+      key: COLONY_KEYS[habitat][guild],
+      drift: settled[habitat] - shed[habitat],
+      ...calculateColonyFlows(
+        population[habitat],
         utilization[guild][habitat],
         colonyRates(guild, temperature, oxygen[habitat], freeAmmonia[habitat], config),
-        quarters[habitat].ceiling,
-        seeding * shares[habitat]
-      );
-      return { key, ...flows };
-    })
-  );
+        quarters[habitat].ceiling
+      ),
+    }));
+  });
 }
 
 const nitrifierWater = (resources: Resources): NitrifierWater => ({
@@ -729,9 +751,10 @@ export const nitrogenCycleSystem = {
     push('nitrogen-cycle-nob', 'nitrate', hour.nitrateProduced);
     push('nitrogen-cycle-nob', 'oxygen', -getPpm(hour.oxygenConsumed.nob, resources.water));
 
-    for (const { key, growth, death } of colonyHour(hour, resources, quarters, water, config.nitrogenCycle)) {
+    for (const { key, growth, death, drift } of colonyHour(hour, resources, quarters, water, config.nitrogenCycle)) {
       push('nitrogen-cycle-growth', key, growth);
       push('nitrogen-cycle-death', key, -death);
+      push('nitrogen-cycle-drift', key, drift);
     }
     return effects;
   },

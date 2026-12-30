@@ -423,6 +423,7 @@ const NitrogenCycleConfigSchema = z
     bacteriaPerCm2: z.number(),
     bacteriaDeathRate: z.number(),
     anoxicDeathRate: z.number(),
+    detachmentRate: z.number(),
     stillFilm: z.number(),
     briskFilm: z.number(),
     briskTurnover: z.number(),

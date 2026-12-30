@@ -30,7 +30,8 @@ to keep earning.
 | A stopped filter | <Badge text="scaffolding" variant="caution" /> | Media whose flow stops breathe their water airless and their colony dies off by the hour, at a pace hand-set from what keepers report, on an upkeep whose oxygen cost is hand-set too. A resting colony has so much capacity spare that the survivors cover most of the loss, so an outage does not yet crash a tank. |
 | Oxygen limitation | <Badge text="settled" variant="success" /> | Monod on both guilds, NOB's half-saturation nearly 4× AOB's — which is where standing nitrite comes from. Death climbs only once the oxygen is all but gone. |
 | Ammonia overdose | <Badge text="settled" variant="success" /> | Free NH₃ slows NOB, smoothly and from the first trace, and leaves AOB alone — why an overdosed cycle sticks on nitrite. The free nitrous acid that slows both guilds in acid water is not modelled. |
-| Filter clean and media swap | <Badge text="scaffolding" variant="caution" /> | Each takes its share of the media's colony at once, at hand-set shares. Cells never move from one habitat to another, so fresh media recolonise only from the settling trickle and stay all but bare while the rest of the tank carries the load. |
+| Filter clean and media swap | <Badge text="scaffolding" variant="caution" /> | Each takes its share of the media's colony at once, at hand-set shares. |
+| Shedding and resettling | <Badge text="scaffolding" variant="caution" /> | Every colony sheds cells that settle wherever there is room and flow, so fresh media are seeded by the rest of the tank. The rate is hand-set. |
 | Temperature | <Badge text="settled" variant="success" /> | Oxidation and growth on one thermal performance curve, best just under 32 °C; decay on its Arrhenius rise alone. Heat past the optimum shrinks a colony. |
 | Guild seeding | <Badge text="settled" variant="success" /> | A trickle per litre of water that never stops, so a guild is always present and grows the moment it has feedstock — no concentration gate. |
 | Rot | <Badge text="settled" variant="success" /> | One first-order law for every pool, each at its own rate: an Arrhenius rise with temperature, a Monod on the oxygen there is, and a slow anaerobic path that runs without it. |
@@ -81,9 +82,9 @@ never quoted separately. A tank that cannot run the reaction does not pay for it
 | `phosphate` · `potassium` · `iron` | Rot, at what each pool holds; fish excretion; fertilizer dosing; the bed's leak | Plant and bloom growth; water change | mg |
 | `nitrite` | AOB oxidation, × 2.702 | NOB oxidation; water change | mg |
 | `nitrate` | NOB oxidation, × 1.348; fertilizer dosing; the bed's leak | Plant and bloom growth, for the nitrogen ammonia leaves; water change | mg |
-| `surfaceAob` · `surfaceNob` | Settling cells; growth on utilization, on the room left | Maintenance decay; suffocation; a disturbed or swapped bed, for what coats its top; a lifted piece | units of 10⁶ cells |
-| `bedAob` · `bedNob` | The same, among the bed's grains | Maintenance decay; suffocation; a disturbed or swapped bed | units of 10⁶ cells |
-| `mediaAob` · `mediaNob` | The same, on the filter media | Maintenance decay; suffocation, when the filter stops; a filter clean; swapped media or a swapped filter | units of 10⁶ cells |
+| `surfaceAob` · `surfaceNob` | Settling cells; growth on utilization, on the room left | Maintenance decay; shedding; suffocation; a disturbed or swapped bed, for what coats its top; a lifted piece | units of 10⁶ cells |
+| `bedAob` · `bedNob` | The same, among the bed's grains | Maintenance decay; shedding; suffocation; a disturbed or swapped bed | units of 10⁶ cells |
+| `mediaAob` · `mediaNob` | The same, on the filter media | Maintenance decay; shedding; suffocation, when the filter stops; a filter clean; swapped media or a swapped filter | units of 10⁶ cells |
 | `oxygen` | Gas exchange, elsewhere | Aerobic rot, 32/12 of the carbon it oxidises; 2.819 mg per mg NH₃ and 0.348 mg per mg NO₂⁻ oxidised; the colonies' upkeep | mg/L |
 
 A water change dilutes the three nitrogen compounds but leaves the food and
@@ -147,7 +148,9 @@ leave them 8.4 % under parity.
 
 | Flow | Form | Gated on |
 |---|---|---|
-| Seeding | `water × seedingRate`, both guilds, split among the habitats by the surface the water reaches | Standing water; tapers with the room left |
+| Seeding | `water × seedingRate`, both guilds, settling with the shed cells | Standing water |
+| Shedding | `pop × detachmentRate`, into the water | Nothing |
+| Settling | Every cell adrift lands within the hour, split among the habitats by `free room × share of the water reaching it` | Room and flow; a cell that finds neither is lost |
 | Growth | `pop × growthRate × supply × air × utilization × (1 − pop/max)` | Utilization — nothing to oxidise means no growth |
 | Decay | `pop × deathRate × rise` | Nothing. It is unconditional |
 | Suffocation | Decay slides to its anoxic pace as the oxygen where the colony sits runs out | Oxygen inside the habitat under a few hundredths of a mg/L |
@@ -194,12 +197,12 @@ slowly fed, it holds a smaller colony and a little more ammonia.
 Stop the filter and nothing reaches the media: the colony's own breathing takes
 the last of the oxygen inside, and its bacteria stop working and die off by the hour. The film on every open
 surface thickens at the same time, so the whole tank clears less. Restarted, the
-media grow back from what is left, only as fast as the load asks for more
-bacteria than the other habitats still carry.
+media grow back from what is left and from the cells the other habitats shed.
 
 A rinse or a media swap takes its share at once. Rinsing in tank water keeps most
 of the colony; the chlorine in tap water kills most of it; fresh media carry
-none.
+none, and fill over weeks with cells the rest of the tank sheds — faster beside
+an old filter's worth of colony than in a tank that has lost most of it.
 
 A resting colony works at a few percent of its capacity, so the survivors pick
 up a lost share by letting ammonia and nitrite stand a little higher.

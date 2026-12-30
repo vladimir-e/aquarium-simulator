@@ -381,8 +381,8 @@ export function projectNitritePeak(
     ammonia = seen + rotted - chain.ammoniaConsumed;
     kh += alkalinityMoved(rotted / MW_NH3, PROTONS_PER_N.mint) + chain.alkalinityMoved;
     nitrite += chain.nitriteProduced - chain.nitriteConsumed;
-    for (const { key, growth, death } of colonyHour(chain, colonies, quarters, meets, nc)) {
-      colonies[key] += growth - death;
+    for (const { key, growth, death, drift } of colonyHour(chain, colonies, quarters, meets, nc)) {
+      colonies[key] += growth - death + drift;
     }
 
     const nitritePpm = getPpm(nitrite, water);
