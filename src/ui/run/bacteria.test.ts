@@ -49,7 +49,7 @@ const perCm2 = nitrogenCycleDefaults.bacteriaPerCm2;
 const RNG_SEED = 2026;
 
 function tank(): SimulationState {
-  return createSimulation({ tankCapacity: 200 }, undefined, RNG_SEED);
+  return createSimulation({ tankCapacity: 200 }, RNG_SEED);
 }
 
 interface BedTank {
@@ -70,7 +70,6 @@ function bedTank({ type = 'gravel', ato = false, lit = true, scape = [], tapKh }
       ato: { enabled: ato },
       light: { enabled: lit },
     },
-    undefined,
     RNG_SEED
   );
 }
@@ -179,11 +178,9 @@ describe('bacteriaReadout', () => {
     expect(readout.aob.onMedia).toBe(state.resources.mediaAob);
   });
 
-  it('calls a fresh tank uncycled and a seeded-cycled one cycled', () => {
+  it('calls a fresh tank uncycled and one with its colonies grown cycled', () => {
     expect(readBiofilter(tank()).cycled).toBe(false);
-    expect(
-      readBiofilter(createSimulation({ tankCapacity: 200 }, { bacteria: 'cycled' })).cycled
-    ).toBe(true);
+    expect(readBiofilter(colonised(tank(), { aob: 0.1, nob: 0.1 })).cycled).toBe(true);
   });
 
   it('withholds it while nitrite stands, however big the colonies', () => {
@@ -287,7 +284,7 @@ describe('bacteriaReadout', () => {
   });
 
   it('nets ammonia the way the next tick moves it, rotting food and all', () => {
-    const overfed = produce(createSimulation({ tankCapacity: 100 }, undefined, RNG_SEED), (draft) => {
+    const overfed = produce(createSimulation({ tankCapacity: 100 }, RNG_SEED), (draft) => {
       draft.resources.food = ofFood(2);
     });
     const { rates } = readBiofilter(overfed);

@@ -9,7 +9,6 @@ export {
   emptyAggregates,
   accrueLogs,
   accrueTicks,
-  accrueWaterChanged,
 } from './aggregates.js';
 export {
   type SpeedPreset,
@@ -18,6 +17,7 @@ export {
   SPEED_TICKS_PER_SECOND,
   SPEED_LABELS,
   STEP_TICKS,
+  FORWARD_DAYS,
 } from './speed.js';
 export {
   type Status,

@@ -19,7 +19,7 @@ import { produce } from 'immer';
 import { fishRecord } from '../tests/fish.js';
 
 function makeState(rngSeed = 31337): SimulationState {
-  return createSimulation({ tankCapacity: 100 }, undefined, rngSeed);
+  return createSimulation({ tankCapacity: 100 }, rngSeed);
 }
 
 function stockedRoster(species: FishSpecies, count: number, rngSeed?: number): Fish[] {

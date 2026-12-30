@@ -5,10 +5,11 @@ import { readHourAhead } from './ahead.js';
 import { colonyRow } from './colonies.js';
 import { readLedger } from './ledger.js';
 import { projectedDrift } from './status.js';
+import { colonised } from '../../simulation/tests/stocking.js';
 import { fishRecord } from '../../simulation/tests/fish.js';
 
 describe('a colony on the console', () => {
-  const state = applyAction(createSimulation({ tankCapacity: 80 }, { bacteria: 'cycled' }, 1), {
+  const state = applyAction(colonised(createSimulation({ tankCapacity: 80 }, 1)), {
     type: 'addColony',
     species: 'pest_snail',
     count: 40,

@@ -409,7 +409,7 @@ function createValidSimulation(): PersistedSimulation {
       lowOxygen: false,
       highCo2: false,
     },
-    currentPreset: 'planted',
+    currentPreset: 'low-tech-planted',
   };
 }
 

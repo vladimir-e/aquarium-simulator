@@ -16,16 +16,9 @@ import {
   type ColonySpecies,
   type SimulationState,
 } from '../simulation/index.js';
-import { runForward } from '../keeper/index.js';
+import { dayOf, runForward } from '../keeper/index.js';
 import { DEFAULT_CONFIG } from '../simulation/config/index.js';
-import { guildPopulation } from '../simulation/resources/index.js';
-import {
-  createPresetSimulation,
-  PRESETS,
-  getPresetById,
-  type PresetDefinition,
-  type PresetId,
-} from '../simulation/presets.js';
+import { emptyTank, openPreset, presetOf } from '../presets/index.js';
 import {
   loadSession,
   saveSession,
@@ -59,20 +52,14 @@ function parseFlags(args: string[]): { flags: Record<string, string>; rest: stri
   return { flags, rest };
 }
 
-export function resolvePreset(
-  presetId: PresetId,
-  { capacity, seeded }: { capacity?: number; seeded: boolean }
-): PresetDefinition {
-  const preset = getPresetById(presetId);
-  if (!preset) {
-    const ids = PRESETS.map((p) => p.id).join(', ');
-    throw new Error(`Unknown preset "${presetId}". Known: ${ids}`);
-  }
-  return {
-    ...preset,
-    config: capacity === undefined ? preset.config : { ...preset.config, tankCapacity: capacity },
-    seed: seeded ? preset.seed : undefined,
-  };
+/** A preset's tank as it was grown, or its kit set up new and empty, which a tank of any other size can only be. */
+export function startingTank(
+  presetId: string,
+  { capacity, empty = false }: { capacity?: number; empty?: boolean } = {}
+): SimulationState {
+  const preset = presetOf(presetId);
+  if (!empty && capacity === undefined) return openPreset(preset.id).state;
+  return emptyTank({ ...preset, tank: { ...preset.tank, tankCapacity: capacity ?? preset.tank.tankCapacity } });
 }
 
 function advanceTicks(session: Session, count: number): Session {
@@ -199,7 +186,7 @@ export function buildAction(type: string, args: string[]): Action {
 
 /** Every flag each command takes, `add` down to its target. */
 const COMMAND_FLAGS: Record<string, readonly string[]> = {
-  new: ['preset', 'tank-gal', 'tank-liters', 'name', 'no-seed'],
+  new: ['preset', 'empty', 'tank-gal', 'tank-liters', 'name'],
   'add fish': ['species', 'count', 'size'],
   'add plant': ['species', 'size'],
   'add colony': ['species', 'count'],
@@ -243,9 +230,9 @@ function printHelp(): void {
       'sim — headless CLI for the aquarium simulator',
       '',
       'Commands:',
-      '  new --preset=<id> [--tank-gal=<n>|--tank-liters=<n>] [--name=<label>]',
-      '      [--no-seed]           (every preset but bare opens a month into',
-      '                             its life; --no-seed starts it brand new)',
+      '  new --preset=<id> [--empty] [--tank-gal=<n>|--tank-liters=<n>] [--name=<label>]',
+      '                            (opens the preset as it was grown; --empty, or a size of',
+      '                             its own, sets its kit up as a new tank with nothing in it)',
       '  add fish --species=<id> --count=<n> [--size=<%>]',
       '  add plant --species=<id> [--size=<%>]',
       '  add colony --species=<id> --count=<n>',
@@ -277,7 +264,7 @@ function printHelp(): void {
 }
 
 function cmdNew(flags: Record<string, string>): void {
-  const presetId = (flags.preset as PresetId | undefined) ?? 'planted';
+  const presetId = flags.preset ?? 'community';
   let capacity: number | undefined;
   if (flags['tank-gal']) {
     capacity = Number(flags['tank-gal']) * LITERS_PER_GALLON;
@@ -287,14 +274,12 @@ function cmdNew(flags: Record<string, string>): void {
   if (capacity !== undefined && (!Number.isFinite(capacity) || capacity <= 0)) {
     throw new Error('new requires a positive tank size.');
   }
-  const preset = resolvePreset(presetId, { capacity, seeded: flags['no-seed'] === undefined });
-  const state = createPresetSimulation(preset);
-  const session = createSession(state, DEFAULT_CONFIG, flags.name ?? preset.name);
+  const state = startingTank(presetId, { capacity, empty: flags.empty !== undefined });
+  const session = createSession(state, DEFAULT_CONFIG, flags.name ?? presetOf(presetId).name);
   const recorded: Session = { ...session, history: appendSnapshot(session.history, snapshot(state, session.config)) };
   saveSession(recorded);
-  const biofilter = guildPopulation(state.resources, 'aob') > 0 ? 'cycled' : 'uncycled';
   process.stdout.write(
-    `Created session "${recorded.name}" (preset: ${presetId}, ${state.tank.capacity}L, ${biofilter}).\n`
+    `Created session "${recorded.name}" (preset: ${presetId}, ${state.tank.capacity}L, day ${dayOf(state.tick)}).\n`
   );
 }
 

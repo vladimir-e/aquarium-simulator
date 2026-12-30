@@ -15,6 +15,7 @@ import { bloomAt } from '../../tests/blooms.js';
 import { nonFinitePaths } from '../../tests/leaves.js';
 import { LEAN, ofFood } from '../../tests/organics.js';
 import { fishRecord } from '../../tests/fish.js';
+import { colonised } from '../../tests/stocking.js';
 import { growthRate, hatchling, size, stepDeb } from '../../systems/deb.js';
 import { NO_STRESS, structureOrganics } from '../../systems/reserve.js';
 import { preyVulnerability } from '../../systems/fish-health.js';
@@ -42,7 +43,7 @@ const PACE = { tau: 1, supply: 1, omega: 1, stress: NO_STRESS };
 const OPEN = { fill: 0, hunting: 0 };
 
 function tank(colonies: Colony[], recipe: (draft: SimulationState) => void = () => {}): SimulationState {
-  return produce(createSimulation({ tankCapacity: 80, substrate: { type: 'gravel' } }, { bacteria: 'cycled' }, 1), (draft) => {
+  return produce(colonised(createSimulation({ tankCapacity: 80, substrate: { type: 'gravel' } }, 1)), (draft) => {
     draft.colonies = colonies;
     recipe(draft);
   });
@@ -404,7 +405,7 @@ describe('fish hunting a colony', () => {
     expect(caught).toBeGreaterThan(0);
     expect(colonyEaten).toBeGreaterThan(0);
     expect(fryEaten / full.fry).toBeLessThan(1);
-    expect(fryEaten / full.fry).toBeCloseTo(colonyEaten / caught, 9);
+    expect(fryEaten / full.fry).toBeCloseTo(colonyEaten / caught, 8);
   });
 
   it('thins a colony against the same one without them', () => {

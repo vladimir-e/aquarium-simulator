@@ -1,13 +1,15 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import React from 'react';
+import React, { useState } from 'react';
 import { renderHook, act, type RenderHookResult } from '@testing-library/react';
 import { useSimulation } from './useSimulation';
 import { logText } from '../../simulation/core/logging.js';
-import { createPresetSimulation, getPresetById, type PresetId } from '../../simulation/presets';
+import { presetOf, type PresetId } from '../../presets/index.js';
+import { presetTank } from '../test/presetTank';
+import { seedSession } from '../test/session';
+import { resume } from './useOpening';
 import { ConfigProvider, useConfig } from './useConfig';
-import { PersistenceProvider } from '../persistence/index.js';
-import { DEFAULT_SETTINGS } from '../actions/verbs.js';
-import { createSimulation, type SimulationState } from '../../simulation/state.js';
+import { PersistenceProvider, usePersistence } from '../persistence/index.js';
+import { createSimulation } from '../../simulation/state.js';
 import {
   applyAction,
   calculateParAtDepth,
@@ -15,7 +17,7 @@ import {
   dailyLightIntegral,
   getDgh,
   getDkh,
-  getSubstrateOrganicReserve,
+  freshSubstrate,
   calculateFloorArea,
   liftHardscape,
   placeHardscape,
@@ -23,54 +25,19 @@ import {
   tick,
   waterExtinction,
 } from '../../simulation/index.js';
-import { cycledBedNutrients, cycledColony, cycledHardness, cycledReserve } from '../../simulation/seed.js';
 import { DEFAULT_CONFIG } from '../../simulation/config/index.js';
-import {
-  PERSISTENCE_VERSION,
-  STORAGE_KEY,
-  type PersistedSimulation,
-  type PersistedState,
-} from '../persistence/types.js';
+import { runForward } from '../../keeper/index.js';
 import { snapshotFromState } from '../run/index.js';
 
-function seedSession(
-  state: SimulationState,
-  presetId: PresetId,
-  overrides: Partial<PersistedSimulation> = {}
-): void {
-  const persisted: PersistedState = {
-    version: PERSISTENCE_VERSION,
-    simulation: {
-      tick: state.tick,
-      tank: state.tank,
-      resources: state.resources,
-      environment: state.environment,
-      equipment: state.equipment,
-      plants: state.plants,
-      fish: state.fish,
-      colonies: state.colonies,
-      clutches: state.clutches,
-      algae: state.algae,
-      rng: state.rng,
-      alertState: state.alertState,
-      currentPreset: presetId,
-      ...overrides,
-    },
-    tunableConfig: DEFAULT_CONFIG,
-    ui: { units: 'metric', tunablesOpen: false, spineOpen: false, acts: { settings: DEFAULT_SETTINGS, promoted: null }, speed: '1h' },
-  };
-  globalThis.localStorage.setItem(STORAGE_KEY, JSON.stringify(persisted));
-}
-
 function seedSessionWithClutch(presetId: PresetId): void {
-  seedSession(createSimulation(getPresetById(presetId)!.config), presetId, {
+  seedSession(presetTank(presetId), presetId, {
     tick: 300,
     clutches: [{ id: 'c1', species: 'neon_tetra', eggs: 25, development: 0.4 }],
   });
 }
 
 function seedSessionWithHighAmmonia(): void {
-  const base = createSimulation(getPresetById('bare')!.config);
+  const base = presetTank('bare');
   seedSession(base, 'bare', { resources: { ...base.resources, ammonia: base.resources.water * 10 } });
 }
 
@@ -88,6 +55,15 @@ const strictWrapper = ({ children }: { children: React.ReactNode }): React.JSX.E
   </React.StrictMode>
 );
 
+/** The hook on the session left in storage, or on a preset where there is none. */
+function useTank(preset: PresetId = 'community'): ReturnType<typeof useSimulation> {
+  const { initialSimulation } = usePersistence();
+  const [opening] = useState(() =>
+    initialSimulation ? resume(initialSimulation) : { preset, state: presetTank(preset), resumed: false }
+  );
+  return useSimulation(opening);
+}
+
 const HOURS_OF_A_DAY = Array.from({ length: 24 }, (_, i) => i + 1);
 
 describe('useSimulation', () => {
@@ -101,22 +77,19 @@ describe('useSimulation', () => {
     vi.useRealTimers();
   });
 
-  const defaultPreset = getPresetById('planted')!;
+  it('opens on the tank it is handed, untouched until something happens to it', () => {
+    const { result } = renderHook(() => useTank('community'), { wrapper });
 
-  it('initializes simulation with default preset config', () => {
-    const { result } = renderHook(() => useSimulation(), { wrapper });
+    expect(result.current.state).toEqual(presetTank('community'));
+    expect(result.current.currentPreset).toBe('community');
+    expect(result.current.untouched).toBe(true);
 
-    expect(result.current.state.tank.capacity).toBe(defaultPreset.config.tankCapacity);
-    expect(result.current.state.resources.water).toBe(defaultPreset.config.tankCapacity);
-    expect(result.current.state.resources.temperature).toBe(25);
-    expect(result.current.state.equipment.filter.enabled).toBe(true);
-    expect(result.current.state.equipment.filter.type).toBe('canister');
-    expect(result.current.state.tick).toBe(0);
-    expect(result.current.currentPreset).toBe('planted');
+    act(() => result.current.updateRoomTemperature(25));
+    expect(result.current.untouched).toBe(false);
   });
 
   it('tick advances simulation state', () => {
-    const { result } = renderHook(() => useSimulation(), { wrapper });
+    const { result } = renderHook(() => useTank(), { wrapper });
 
     const initialTick = result.current.state.tick;
 
@@ -128,14 +101,12 @@ describe('useSimulation', () => {
   });
 
   it('changing tank size reinitializes simulation', () => {
-    const { result } = renderHook(() => useSimulation(), { wrapper });
+    const { result } = renderHook(() => useTank(), { wrapper });
 
     act(() => {
       result.current.step();
       result.current.step();
     });
-
-    expect(result.current.state.tick).toBe(48);
 
     act(() => {
       result.current.changeTankCapacity(150);
@@ -147,7 +118,7 @@ describe('useSimulation', () => {
   });
 
   it('carries the tap water through a resize', () => {
-    const { result } = renderHook(() => useSimulation(), { wrapper });
+    const { result } = renderHook(() => useTank(), { wrapper });
 
     act(() => {
       result.current.updateTapKh(9);
@@ -164,120 +135,44 @@ describe('useSimulation', () => {
     expect(getDkh(result.current.state.resources.kh, result.current.state.resources.water)).toBeCloseTo(9, 10);
   });
 
-  it('fills an unseeded tank from a retuned tap only before it has run', () => {
-    const { result } = renderHook(() => useSimulation('bare'), { wrapper });
+  it('retunes the tap and leaves the water that is in the tank', () => {
+    for (const preset of ['bare', 'community'] as const) {
+      const { result, unmount } = renderHook(() => useTank(preset), { wrapper });
+      const { resources } = result.current.state;
 
-    act(() => {
-      result.current.updateTapKh(9);
-      result.current.updateTapGh(12);
-    });
-    const { resources } = result.current.state;
-    expect(getDkh(resources.kh, resources.water)).toBeCloseTo(9, 10);
-    expect(getDgh(resources.gh, resources.water)).toBeCloseTo(12, 10);
-
-    act(() => result.current.step());
-    const ran = result.current.state.resources;
-    act(() => {
-      result.current.updateTapKh(2);
-      result.current.updateTapGh(3);
-    });
-
-    expect(result.current.state.environment.tapKh).toBe(2);
-    expect(result.current.state.environment.tapGh).toBe(3);
-    expect(result.current.state.resources.kh).toBe(ran.kh);
-    expect(result.current.state.resources.gh).toBe(ran.gh);
-  });
-
-  it('keeps the soil gap through a tap retuned to 0 and back', () => {
-    const { result } = renderHook(() => useSimulation('planted'), { wrapper });
-
-    const before = result.current.state.resources;
-    const { tapKh, tapGh } = result.current.state.environment;
-    expect(getDkh(before.kh, before.water)).toBeLessThan(tapKh);
-
-    act(() => {
-      result.current.updateTapKh(0);
-      result.current.updateTapGh(0);
-    });
-    act(() => {
-      result.current.updateTapKh(tapKh);
-      result.current.updateTapGh(tapGh);
-    });
-
-    expect(result.current.state.resources.kh).toBeCloseTo(before.kh, 10);
-    expect(result.current.state.resources.gh).toBeCloseTo(before.gh, 10);
-  });
-
-  it('moves GH with a KH-only retune on a seeded soil tank as re-seeding would', () => {
-    const { result } = renderHook(() => useSimulation('planted'), { wrapper });
-    const { tank, environment } = result.current.state;
-    const tapKh = environment.tapKh + 2;
-
-    act(() => {
-      result.current.updateTapKh(tapKh);
-    });
-
-    const { resources, equipment } = result.current.state;
-    const cycled = cycledHardness('aqua_soil', tapKh, environment.tapGh, tank.capacity);
-    expect(resources.kh).toBeCloseTo(cycled.kh, 10);
-    expect(resources.gh).toBeCloseTo(cycled.gh, 10);
-    expect(equipment.substrate.khReserve).toBeCloseTo(cycled.khReserve, 10);
-  });
-
-  it('lays a bed swapped in before the tank has run as old as the tank, and a tap retune keeps it so', () => {
-    const { result } = renderHook(() => useSimulation('planted'), { wrapper });
-    const { capacity } = result.current.state.tank;
-
-    act(() => {
-      result.current.updateSubstrateType('gravel');
-      result.current.updateSubstrateType('aqua_soil');
-    });
-
-    const expectMonthOld = (): void => {
-      const { equipment, environment, resources } = result.current.state;
-      const { khReserve, kh, gh } = cycledHardness('aqua_soil', environment.tapKh, environment.tapGh, capacity);
-      expect(equipment.substrate).toEqual({
-        type: 'aqua_soil',
-        organicReserve: cycledReserve('aqua_soil', capacity),
-        nutrients: cycledBedNutrients('aqua_soil', capacity),
-        khReserve,
+      act(() => {
+        result.current.updateTapKh(9);
+        result.current.updateTapGh(12);
       });
-      expect([resources.kh, resources.gh]).toEqual([kh, gh]);
-    };
+      expect(result.current.state.environment).toMatchObject({ tapKh: 9, tapGh: 12 });
+      expect(result.current.state.resources).toEqual(resources);
 
-    expectMonthOld();
-    act(() => result.current.updateTapKh(9));
-    expectMonthOld();
+      act(() => result.current.executeAction({ type: 'waterChange', amount: 1 }));
+      const { kh, gh, water } = result.current.state.resources;
+      expect(getDkh(kh, water)).toBeCloseTo(9, 10);
+      expect(getDgh(gh, water)).toBeCloseTo(12, 10);
+      unmount();
+      globalThis.localStorage.clear();
+    }
   });
 
   it('swapping the substrate lays a fresh bed with a full organic reserve', () => {
-    const { result } = renderHook(() => useSimulation(), { wrapper });
+    const { result } = renderHook(() => useTank('low-tech-planted'), { wrapper });
+    const settled = result.current.state.equipment.substrate.organicReserve;
 
-    const started = result.current.state.equipment.substrate.organicReserve;
-    const full = getSubstrateOrganicReserve('aqua_soil', result.current.state.tank.capacity);
-    expect(started.grams).toBeGreaterThan(0);
-    expect(started.grams).toBeLessThan(full.grams);
-
-    act(() => {
-      result.current.step();
-    });
-    const spent = result.current.state.equipment.substrate.organicReserve;
-    expect(spent.grams).toBeLessThan(started.grams);
-
-    act(() => {
-      result.current.updateSubstrateType('aqua_soil');
-    });
-    expect(result.current.state.equipment.substrate.organicReserve).toBe(spent);
+    act(() => result.current.updateSubstrateType('aqua_soil'));
+    expect(result.current.state.equipment.substrate.organicReserve).toBe(settled);
 
     act(() => {
       result.current.updateSubstrateType('gravel');
       result.current.updateSubstrateType('aqua_soil');
     });
-    expect(result.current.state.equipment.substrate.organicReserve).toEqual(full);
+    const { equipment, tank } = result.current.state;
+    expect(equipment.substrate).toEqual(freshSubstrate('aqua_soil', tank.capacity));
   });
 
   it('heater controls update simulation state', () => {
-    const { result } = renderHook(() => useSimulation('betta'), { wrapper });
+    const { result } = renderHook(() => useTank('community'), { wrapper });
 
     expect(result.current.state.equipment.heater.enabled).toBe(true);
 
@@ -298,7 +193,7 @@ describe('useSimulation', () => {
   });
 
   it('room temperature changes update simulation state', () => {
-    const { result } = renderHook(() => useSimulation(), { wrapper });
+    const { result } = renderHook(() => useTank(), { wrapper });
 
     act(() => {
       result.current.updateRoomTemperature(25);
@@ -308,7 +203,7 @@ describe('useSimulation', () => {
   });
 
   it('play/pause toggles auto-advance', () => {
-    const { result } = renderHook(() => useSimulation(), { wrapper });
+    const { result } = renderHook(() => useTank(), { wrapper });
 
     expect(result.current.isPlaying).toBe(false);
 
@@ -326,38 +221,39 @@ describe('useSimulation', () => {
   });
 
   it('stepping takes the clock, so the day you stepped to is the day you land on', () => {
-    const { result } = renderHook(() => useSimulation(), { wrapper });
+    const { result } = renderHook(() => useTank(), { wrapper });
 
     act(() => {
       result.current.togglePlayPause();
     });
     expect(result.current.isPlaying).toBe(true);
+    const { tick: from } = result.current.state;
 
     act(() => {
       result.current.step();
     });
 
     expect(result.current.isPlaying).toBe(false);
-    expect(result.current.state.tick).toBe(24);
+    expect(result.current.state.tick).toBe(from + 24);
 
     act(() => {
       vi.advanceTimersByTime(5000);
     });
-    expect(result.current.state.tick).toBe(24);
+    expect(result.current.state.tick).toBe(from + 24);
   });
 
   it('saves and reloads mid-stream, so a session break costs the tank nothing', () => {
-    const start = createSimulation(getPresetById('bare')!.config, undefined, 2026);
+    const start = createSimulation({ tankCapacity: 40 }, 2026);
     seedSession(start, 'bare');
 
-    const first = renderHook(() => useSimulation('bare'), { wrapper });
+    const first = renderHook(() => useTank('bare'), { wrapper });
     act(() => {
       first.result.current.executeAction({ type: 'addFish', species: 'guppy' });
       first.result.current.step();
     });
     first.unmount();
 
-    const second = renderHook(() => useSimulation('bare'), { wrapper });
+    const second = renderHook(() => useTank('bare'), { wrapper });
     act(() => {
       second.result.current.executeAction({ type: 'addFish', species: 'guppy' });
       second.result.current.step();
@@ -376,7 +272,7 @@ describe('useSimulation', () => {
   });
 
   it('speed changes update speed state', () => {
-    const { result } = renderHook(() => useSimulation(), { wrapper });
+    const { result } = renderHook(() => useTank(), { wrapper });
 
     expect(result.current.speed).toBe('1h');
 
@@ -388,49 +284,68 @@ describe('useSimulation', () => {
   });
 
   it('carries on at the speed a reload found it at', () => {
-    const first = renderHook(() => useSimulation(), { wrapper });
+    const first = renderHook(() => useTank(), { wrapper });
     act(() => {
       first.result.current.changeSpeed('6h');
     });
     first.unmount();
 
-    const second = renderHook(() => useSimulation(), { wrapper });
+    const second = renderHook(() => useTank(), { wrapper });
     expect(second.result.current.speed).toBe('6h');
   });
 
   describe('presets', () => {
-    it('loads preset correctly', () => {
-      const { result } = renderHook(() => useSimulation('betta'), { wrapper });
+    it('opens another preset whole, on a new run, and leaves nothing of the last tank', async () => {
+      seedSessionWithClutch('low-tech-planted');
+      const { result } = renderHook(() => useTank(), { wrapper });
+      expect(result.current.untouched).toBe(false);
 
-      expect(result.current.currentPreset).toBe('betta');
-      expect(result.current.state.tank.capacity).toBe(20);
-      expect(result.current.state.equipment.heater.enabled).toBe(true);
-      expect(result.current.state.equipment.heater.targetTemperature).toBe(26);
-      expect(result.current.state.equipment.lid.type).toBe('mesh');
-    });
+      act(() => result.current.executeAction({ type: 'addFish', species: 'neon_tetra' }));
+      act(() => result.current.togglePlayPause());
+      const { tankId } = result.current;
 
-    it('loadPreset changes configuration', () => {
-      const { result } = renderHook(() => useSimulation('planted'), { wrapper });
+      await act(() => result.current.loadPreset('overcrowded'));
 
-      expect(result.current.currentPreset).toBe('planted');
+      const { state } = result.current;
+      expect({ ...state, logs: [] }).toEqual(presetTank('overcrowded'));
+      expect(state.logs.map(({ message }) => message)).toEqual([`Opened preset: ${presetOf('overcrowded').name}`]);
+      expect(result.current).toMatchObject({ currentPreset: 'overcrowded', untouched: true, isPlaying: false });
+      expect(result.current.tankId).not.toBe(tankId);
+      expect(result.current.history).toHaveLength(1);
+      expect(result.current.aggregates).toMatchObject({ ticks: 0, alerts: 0 });
 
       act(() => {
-        result.current.loadPreset('community');
+        vi.advanceTimersByTime(5000);
+      });
+      expect(result.current.state.tick).toBe(state.tick);
+    });
+
+    it('opens the preset already open again, as it was opened', async () => {
+      const { result } = renderHook(() => useTank('community'), { wrapper });
+      act(() => {
+        result.current.updateHeaterTargetTemperature(30);
+        result.current.step();
       });
 
-      expect(result.current.currentPreset).toBe('community');
-      expect(result.current.state.tank.capacity).toBe(150);
-      expect(result.current.state.equipment.heater.targetTemperature).toBe(27);
+      await act(() => result.current.loadPreset('community'));
+      expect({ ...result.current.state, logs: [] }).toEqual(presetTank('community'));
+    });
+
+    it('takes a new tank identity on a resize', () => {
+      const { result } = renderHook(() => useTank('bare'), { wrapper });
+      const { tankId } = result.current;
+      act(() => result.current.changeTankCapacity(120));
+      expect(result.current.tankId).not.toBe(tankId);
     });
 
     it('swapping the bed under a running tank still takes that bed’s biofilm', () => {
-      const { result } = renderHook(() => useSimulation('planted'), { wrapper });
+      const { result } = renderHook(() => useTank('low-tech-planted'), { wrapper });
 
       act(() => {
-        for (let day = 0; day < 12; day++) result.current.step();
+        result.current.step();
       });
 
-      const before = result.current.state.resources;
+      const { resources: before, tick: ran } = result.current.state;
       expect(before.surfaceAob).toBeGreaterThan(0);
       expect(before.surfaceNob).toBeGreaterThan(0);
 
@@ -438,47 +353,35 @@ describe('useSimulation', () => {
         result.current.updateSubstrateType('gravel');
       });
 
-      const kept = 1 - calculateFloorArea(40) / before.surface;
+      const kept = 1 - calculateFloorArea(result.current.state.tank.capacity) / before.surface;
       expect(kept).toBeGreaterThan(0);
       expect(kept).toBeLessThan(1);
       expect(result.current.state.resources).toMatchObject({ bedAob: 0, bedNob: 0 });
       expect(result.current.state.resources.surfaceAob / before.surfaceAob).toBeCloseTo(kept, 10);
       expect(result.current.state.resources.surfaceNob / before.surfaceNob).toBeCloseTo(kept, 10);
-      expect(result.current.state.tick).toBe(12 * 24);
+      expect(result.current.state.tick).toBe(ran);
     });
 
-    it('swapping the filter leaves its colony behind on a running tank, and refits a cycled one at hour zero', () => {
-      const { result } = renderHook(() => useSimulation('community'), { wrapper });
-      const type = result.current.state.equipment.filter.type === 'hob' ? 'canister' : 'hob';
+    it('swapping the filter of a settled tank takes the colony on its media with it', () => {
+      const { result } = renderHook(() => useTank('community'), { wrapper });
+      const { mediaAob, surfaceAob } = result.current.state.resources;
+      expect(mediaAob).toBeGreaterThan(0);
 
-      act(() => result.current.updateFilterType(type));
-      expect(result.current.state.resources).toMatchObject(cycledColony(result.current.state));
-      expect(result.current.state.resources.mediaAob).toBeGreaterThan(0);
-
-      act(() => result.current.step());
       act(() => result.current.updateFilterType('sump'));
-      expect(result.current.state.resources.mediaAob).toBe(0);
-      expect(result.current.state.resources.surfaceAob).toBeGreaterThan(0);
+      expect(result.current.state.resources).toMatchObject({ mediaAob: 0, mediaNob: 0, surfaceAob });
     });
 
-    it('settles an hour-zero colony on the tank it ends up with, whatever order it was fitted out in', () => {
-      const { result } = renderHook(() => useSimulation('community'), { wrapper });
-      const settled = (): void =>
-        expect(result.current.state.resources).toMatchObject(cycledColony(result.current.state));
+    it('switching the filter off stops its flow at once and leaves its colony on the media', () => {
+      const { result } = renderHook(() => useTank('community'), { wrapper });
+      const { mediaAob, flow } = result.current.state.resources;
 
       act(() => result.current.updateFilterEnabled(false));
-      settled();
-      expect(result.current.state.resources.mediaAob).toBe(0);
-      act(() => result.current.updateSubstrateType('gravel'));
-      settled();
-      act(() => result.current.updateFilterType('hob'));
-      act(() => result.current.updateFilterEnabled(true));
-      settled();
-      expect(result.current.state.resources.mediaAob).toBeGreaterThan(0);
+      expect(result.current.state.resources.flow).toBeLessThan(flow);
+      expect(result.current.state.resources.mediaAob).toBe(mediaAob);
     });
 
     it('places and lifts hardscape through the engine', () => {
-      const { result } = renderHook(() => useSimulation('planted'), { wrapper });
+      const { result } = renderHook(() => useTank('low-tech-planted'), { wrapper });
 
       act(() => {
         for (let day = 0; day < 12; day++) result.current.step();
@@ -505,183 +408,8 @@ describe('useSimulation', () => {
       expect(lifted.logs[lifted.logs.length - 1]?.message).toContain('Removed');
     });
 
-    it('reset keeps equipment but resets tick and resources', () => {
-      const { result } = renderHook(() => useSimulation('betta'), { wrapper });
-
-      act(() => {
-        result.current.updateHeaterTargetTemperature(30);
-        result.current.step();
-        result.current.step();
-      });
-
-      expect(result.current.state.equipment.heater.targetTemperature).toBe(30);
-      expect(result.current.state.tick).toBe(48);
-
-      act(() => {
-        result.current.reset();
-      });
-
-      expect(result.current.state.equipment.heater.targetTemperature).toBe(30);
-      expect(result.current.state.tick).toBe(0);
-      expect(result.current.currentPreset).toBe('betta');
-    });
-
-    it('takes a new tank identity on a swap, and keeps it through a reset', () => {
-      const { result } = renderHook(() => useSimulation('betta'), { wrapper });
-      const opened = result.current.tankId;
-
-      act(() => result.current.step());
-      act(() => result.current.reset());
-      expect(result.current.tankId).toBe(opened);
-
-      act(() => result.current.loadPreset('planted'));
-      const loaded = result.current.tankId;
-      expect(loaded).not.toBe(opened);
-
-      act(() => result.current.changeTankCapacity(120));
-      expect(result.current.tankId).not.toBe(loaded);
-    });
-
-    it('reset keeps the clutches with the fish', () => {
-      seedSessionWithClutch('planted');
-      const { result } = renderHook(() => useSimulation(), { wrapper });
-      const before = result.current.state.clutches;
-      expect(before).toHaveLength(1);
-
-      act(() => {
-        result.current.reset();
-      });
-
-      expect(result.current.state.clutches).toEqual(before);
-      expect(result.current.state.tick).toBe(0);
-    });
-
-    it('reset puts a seeded tank back on its seed, and a tap retune after it re-seeds', () => {
-      const { result } = renderHook(() => useSimulation('planted'), { wrapper });
-      const seeded = result.current.state;
-
-      for (let i = 0; i < 10; i++) act(() => result.current.step());
-      expect(result.current.state.equipment.substrate.khReserve).toBeLessThan(
-        seeded.equipment.substrate.khReserve
-      );
-
-      act(() => result.current.reset());
-      const reset = result.current.state;
-      expect(reset.equipment.substrate).toEqual(seeded.equipment.substrate);
-      expect(reset.resources.kh).toBeCloseTo(seeded.resources.kh, 10);
-      expect(reset.resources.surfaceAob).toBe(seeded.resources.surfaceAob);
-
-      const tapKh = reset.environment.tapKh + 2;
-      act(() => result.current.updateTapKh(tapKh));
-      expect(result.current.state.resources.kh).toBeCloseTo(
-        cycledHardness('aqua_soil', tapKh, reset.environment.tapGh, reset.tank.capacity).kh,
-        10
-      );
-    });
-
-    it('reset sizes a cycled colony to the fish the tank keeps', () => {
-      const { result } = renderHook(() => useSimulation('community'), { wrapper });
-      const fishless = result.current.state.resources.surfaceAob;
-
-      act(() => {
-        for (let i = 0; i < 20; i++) result.current.executeAction({ type: 'addFish', species: 'angelfish' });
-      });
-      act(() => result.current.reset());
-
-      expect(result.current.state.fish).toHaveLength(20);
-      expect(result.current.state.resources.surfaceAob).toBeGreaterThan(fishless);
-      expect(result.current.state.resources).toMatchObject(cycledColony(result.current.state));
-    });
-
-    it('reset fills an unseeded soil tank from the tap, however far its bed ran down', () => {
-      const { result } = renderHook(() => useSimulation('planted'), { wrapper });
-      act(() => result.current.changeTankCapacity(result.current.state.tank.capacity));
-      expect(result.current.state.seed).toBeUndefined();
-
-      for (let i = 0; i < 10; i++) act(() => result.current.step());
-      act(() => result.current.reset());
-      act(() => {
-        result.current.updateTapKh(6);
-        result.current.updateTapGh(8);
-      });
-
-      const { resources } = result.current.state;
-      expect(getDkh(resources.kh, resources.water)).toBeCloseTo(6, 10);
-      expect(getDgh(resources.gh, resources.water)).toBeCloseTo(8, 10);
-    });
-
-    it('loads a preset as the tank that preset builds, keeping nothing of the last one', () => {
-      seedSessionWithClutch('planted');
-      const { result } = renderHook(() => useSimulation(), { wrapper });
-
-      act(() => {
-        result.current.executeAction({ type: 'addFish', species: 'neon_tetra' });
-        result.current.executeAction({ type: 'addPlant', species: 'java_fern' });
-      });
-      act(() => {
-        result.current.togglePlayPause();
-      });
-
-      const before = result.current.state;
-      expect(before.tick).toBeGreaterThan(0);
-      expect(before.fish).toHaveLength(1);
-      expect(before.plants).toHaveLength(1);
-      expect(before.clutches).toHaveLength(1);
-      expect(result.current.isPlaying).toBe(true);
-
-      act(() => {
-        result.current.loadPreset('community');
-      });
-
-      const after = result.current.state;
-      const fresh = createPresetSimulation(getPresetById('community')!, DEFAULT_CONFIG, after.rng.seed);
-      expect({ ...after, logs: [] }).toEqual({ ...fresh, logs: [] });
-      expect(after.rng.seed).not.toBe(before.rng.seed);
-      expect(result.current.currentPreset).toBe('community');
-
-      expect(result.current.isPlaying).toBe(false);
-      expect(result.current.history).toHaveLength(1);
-      expect(result.current.aggregates.ticks).toBe(0);
-
-      act(() => {
-        vi.advanceTimersByTime(5000);
-      });
-      expect(result.current.state.tick).toBe(0);
-    });
-
-    it('restarts the loaded preset too, drift and all', () => {
-      const { result } = renderHook(() => useSimulation('betta'), { wrapper });
-
-      act(() => {
-        result.current.updateHeaterTargetTemperature(30);
-        result.current.step();
-      });
-
-      expect(result.current.state.equipment.heater.targetTemperature).toBe(30);
-      expect(result.current.state.tick).toBe(24);
-
-      act(() => {
-        result.current.loadPreset('betta');
-      });
-
-      expect(result.current.state.equipment.heater.targetTemperature).toBe(26);
-      expect(result.current.state.tick).toBe(0);
-    });
-
-    it('starts the established presets cycled, and the bare tank empty', () => {
-      for (const id of ['betta', 'planted', 'community', 'angelfish'] as const) {
-        const { result, unmount } = renderHook(() => useSimulation(id), { wrapper });
-        expect(result.current.state.resources).toMatchObject(cycledColony(result.current.state));
-        unmount();
-        globalThis.localStorage.clear();
-      }
-
-      const { result } = renderHook(() => useSimulation('bare'), { wrapper });
-      expect(result.current.state.resources.surfaceAob).toBe(0);
-    });
-
     it('bare preset has no equipment enabled', () => {
-      const { result } = renderHook(() => useSimulation('bare'), { wrapper });
+      const { result } = renderHook(() => useTank('bare'), { wrapper });
 
       expect(result.current.state.equipment.heater.enabled).toBe(false);
       expect(result.current.state.equipment.filter.enabled).toBe(false);
@@ -693,11 +421,11 @@ describe('useSimulation', () => {
 
   describe('equipment updates', () => {
     it('relights the substrate when the fixture is swapped', () => {
-      let lit = createPresetSimulation(getPresetById('planted')!);
-      for (let i = 0; i < 9; i++) lit = tick(lit, DEFAULT_CONFIG);
-      seedSession(lit, 'planted');
+      let lit = presetTank('low-tech-planted');
+      for (let i = 0; i < 12; i++) lit = tick(lit, DEFAULT_CONFIG);
+      seedSession(lit, 'low-tech-planted');
 
-      const { result } = renderHook(() => useSimulation('planted'), { wrapper });
+      const { result } = renderHook(() => useTank('low-tech-planted'), { wrapper });
       const before = result.current.state.resources.light;
       expect(before).toBeGreaterThan(0);
 
@@ -705,11 +433,11 @@ describe('useSimulation', () => {
         result.current.updateLightPar(150);
       });
 
-      expect(result.current.state.resources.light / before).toBeCloseTo(150 / 90, 6);
+      expect(result.current.state.resources.light / before).toBeCloseTo(150 / presetOf('low-tech-planted').tank.light!.par!, 6);
     });
 
     it('lights an hour-zero tank as though it had run the new schedule all along', () => {
-      const { result } = renderHook(() => useSimulation('bare'), { wrapper });
+      const { result } = renderHook(() => useTank('bare'), { wrapper });
       expect(dailyLightIntegral(result.current.state.resources.lightByHour)).toBe(0);
 
       act(() => {
@@ -721,11 +449,11 @@ describe('useSimulation', () => {
     });
 
     it('leaves the day a running tank has lived to the tick', () => {
-      let lit = createPresetSimulation(getPresetById('planted')!);
-      for (let i = 0; i < 9; i++) lit = tick(lit, DEFAULT_CONFIG);
-      seedSession(lit, 'planted');
+      let lit = presetTank('low-tech-planted');
+      for (let i = 0; i < 12; i++) lit = tick(lit, DEFAULT_CONFIG);
+      seedSession(lit, 'low-tech-planted');
 
-      const { result } = renderHook(() => useSimulation('planted'), { wrapper });
+      const { result } = renderHook(() => useTank('low-tech-planted'), { wrapper });
       const lived = result.current.state.resources.lightByHour;
 
       act(() => {
@@ -743,10 +471,10 @@ describe('useSimulation', () => {
     };
 
     function litTank(): RenderHookResult<Harness, unknown> {
-      let lit = createPresetSimulation(getPresetById('planted')!);
-      for (let i = 0; i < 9; i++) lit = tick(lit, DEFAULT_CONFIG);
-      seedSession(lit, 'planted');
-      return renderHook(() => ({ sim: useSimulation('planted'), config: useConfig() }), {
+      let lit = presetTank('low-tech-planted');
+      for (let i = 0; i < 12; i++) lit = tick(lit, DEFAULT_CONFIG);
+      seedSession(lit, 'low-tech-planted');
+      return renderHook(() => ({ sim: useTank('low-tech-planted'), config: useConfig() }), {
         wrapper,
       });
     }
@@ -771,12 +499,12 @@ describe('useSimulation', () => {
     });
 
     it('opens a resized tank in the water the config describes', () => {
-      const lit = createPresetSimulation(getPresetById('planted')!);
+      const lit = presetTank('low-tech-planted');
       lit.equipment.light.schedule = { startHour: 0, duration: 24 };
-      seedSession(lit, 'planted');
+      seedSession(lit, 'low-tech-planted');
 
       const { result } = renderHook(
-        () => ({ sim: useSimulation('planted'), config: useConfig() }),
+        () => ({ sim: useTank('low-tech-planted'), config: useConfig() }),
         { wrapper }
       );
 
@@ -811,7 +539,7 @@ describe('useSimulation', () => {
 
   describe('logging', () => {
     it('emits log when heater disabled', () => {
-      const { result } = renderHook(() => useSimulation('betta'), { wrapper });
+      const { result } = renderHook(() => useTank('community'), { wrapper });
 
       act(() => {
         result.current.updateHeaterEnabled(false);
@@ -825,7 +553,7 @@ describe('useSimulation', () => {
     });
 
     it('emits log when heater target changed', () => {
-      const { result } = renderHook(() => useSimulation('betta'), { wrapper });
+      const { result } = renderHook(() => useTank('community'), { wrapper });
 
       act(() => {
         result.current.updateHeaterTargetTemperature(28);
@@ -842,7 +570,7 @@ describe('useSimulation', () => {
     });
 
     it('emits log when heater wattage changed', () => {
-      const { result } = renderHook(() => useSimulation('betta'), { wrapper });
+      const { result } = renderHook(() => useTank('community'), { wrapper });
 
       act(() => {
         result.current.updateHeaterWattage(200);
@@ -859,7 +587,7 @@ describe('useSimulation', () => {
     });
 
     it('emits log when room temperature changed', () => {
-      const { result } = renderHook(() => useSimulation(), { wrapper });
+      const { result } = renderHook(() => useTank(), { wrapper });
 
       act(() => {
         result.current.updateRoomTemperature(25);
@@ -875,25 +603,8 @@ describe('useSimulation', () => {
       expect(roomTempLog).toBeDefined();
     });
 
-    it('emits simulation reset log when reset is called', () => {
-      const { result } = renderHook(() => useSimulation(), { wrapper });
-
-      act(() => {
-        result.current.step();
-        result.current.reset();
-      });
-
-      const logs = result.current.state.logs;
-      const resetLog = logs.find(
-        (log) =>
-          log.source === 'simulation' &&
-          log.message.includes('Simulation reset')
-      );
-      expect(resetLog).toBeDefined();
-    });
-
     it('heater enabled log includes target and wattage', () => {
-      const { result } = renderHook(() => useSimulation('betta'), { wrapper });
+      const { result } = renderHook(() => useTank('community'), { wrapper });
 
       act(() => {
         result.current.updateHeaterEnabled(false);
@@ -915,7 +626,7 @@ describe('useSimulation', () => {
 
   describe('executeAction', () => {
     it('applies an action to a paused tank and logs it', () => {
-      const { result } = renderHook(() => useSimulation('bare'), { wrapper });
+      const { result } = renderHook(() => useTank('bare'), { wrapper });
       const capacity = result.current.state.tank.capacity;
 
       act(() => {
@@ -935,9 +646,61 @@ describe('useSimulation', () => {
     });
   });
 
+  describe('a run forward', () => {
+    /** Lets a run forward live every day it was asked for. */
+    const runOut = (): void => {
+      for (let day = 0; day < 100; day++) act(() => void vi.advanceTimersByTime(1));
+    };
+
+    it('lives the days under the preset’s keeper, hour for hour as the runner does, and stops there', () => {
+      const { result } = renderHook(() => useTank('starter-kit'), { wrapper: strictWrapper });
+      const start = result.current.state;
+
+      act(() => result.current.forward(7));
+      expect(result.current.isPlaying).toBe(true);
+      runOut();
+
+      const straight = runForward(start, { keeper: presetOf('starter-kit').keeper, config: DEFAULT_CONFIG, days: 7 });
+      expect(straight.refusals).toEqual([]);
+      expect(result.current.state).toEqual(straight.state);
+      expect(result.current.isPlaying).toBe(false);
+      expect(result.current.history.map(({ tick: at }) => at)).toEqual(
+        Array.from({ length: 7 * 24 + 1 }, (_, hour) => start.tick + hour)
+      );
+      expect(result.current.aggregates.ticks).toBe(7 * 24);
+      expect(result.current.aggregates.waterChangedL).toBeGreaterThan(0);
+    });
+
+    it('stops on the day it has reached when paused', () => {
+      const { result } = renderHook(() => useTank('bare'), { wrapper });
+      act(() => result.current.forward(30));
+      act(() => void vi.advanceTimersByTime(1));
+      act(() => result.current.togglePlayPause());
+      const reached = result.current.state.tick;
+      runOut();
+
+      expect(reached).toBeGreaterThan(0);
+      expect(reached).toBeLessThan(30 * 24);
+      expect(result.current.state.tick).toBe(reached);
+      expect(result.current.isPlaying).toBe(false);
+    });
+
+    it('logs what the tank would not take, on the hour it was refused', () => {
+      const { result } = renderHook(() => useTank('community'), { wrapper });
+      act(() => result.current.updateSubstrateType('none'));
+      act(() => result.current.forward(30));
+      runOut();
+
+      const refused = result.current.state.logs.filter(({ message }) => message.startsWith('Keeper could not'));
+      expect(refused.length).toBeGreaterThan(0);
+      const ticks = result.current.state.logs.map(({ tick: at }) => at);
+      expect(ticks).toEqual([...ticks].sort((a, b) => a - b));
+    });
+  });
+
   describe('run history + aggregates', () => {
     it('seeds history with the initial snapshot', () => {
-      const { result } = renderHook(() => useSimulation('bare'), { wrapper });
+      const { result } = renderHook(() => useTank('bare'), { wrapper });
 
       expect(result.current.history).toHaveLength(1);
       expect(result.current.history[0].tick).toBe(0);
@@ -945,7 +708,7 @@ describe('useSimulation', () => {
     });
 
     it('appends a snapshot and advances run length per step', () => {
-      const { result } = renderHook(() => useSimulation('bare'), { wrapper });
+      const { result } = renderHook(() => useTank('bare'), { wrapper });
 
       act(() => {
         result.current.step();
@@ -958,7 +721,7 @@ describe('useSimulation', () => {
     });
 
     it('accumulates water changed at dispatch', () => {
-      const { result } = renderHook(() => useSimulation('bare'), { wrapper });
+      const { result } = renderHook(() => useTank('bare'), { wrapper });
 
       act(() => {
         result.current.executeAction({ type: 'waterChange', amount: 0.25 });
@@ -969,7 +732,7 @@ describe('useSimulation', () => {
 
     it('refreshes the current-tick snapshot after a paused water change', () => {
       seedSessionWithHighAmmonia();
-      const { result } = renderHook(() => useSimulation(), { wrapper: strictWrapper });
+      const { result } = renderHook(() => useTank(), { wrapper: strictWrapper });
       const lenBefore = result.current.history.length;
       const tickBefore = result.current.state.tick;
       const stale = result.current.history[result.current.history.length - 1];
@@ -986,30 +749,8 @@ describe('useSimulation', () => {
       expect(fresh.ammonia).toBeLessThan(stale.ammonia);
     });
 
-    it('resets history and aggregates with the run', () => {
-      const { result } = renderHook(() => useSimulation('bare'), { wrapper });
-
-      act(() => {
-        result.current.step();
-        result.current.step();
-        result.current.executeAction({ type: 'waterChange', amount: 0.25 });
-      });
-
-      expect(result.current.aggregates.ticks).toBe(48);
-      expect(result.current.aggregates.waterChangedL).toBeGreaterThan(0);
-
-      act(() => {
-        result.current.reset();
-      });
-
-      expect(result.current.aggregates.ticks).toBe(0);
-      expect(result.current.aggregates.waterChangedL).toBe(0);
-      expect(result.current.history).toHaveLength(1);
-      expect(result.current.history[0].tick).toBe(0);
-    });
-
     it('records every intra-step tick of a day step', () => {
-      const { result } = renderHook(() => useSimulation('bare'), { wrapper });
+      const { result } = renderHook(() => useTank('bare'), { wrapper });
       const baseline = result.current.history.length;
 
       act(() => {
@@ -1023,7 +764,7 @@ describe('useSimulation', () => {
     });
 
     it('steps the same day whatever the autoplay speed is set to', () => {
-      const { result } = renderHook(() => useSimulation('bare'), { wrapper });
+      const { result } = renderHook(() => useTank('bare'), { wrapper });
 
       act(() => {
         result.current.changeSpeed('6h');
@@ -1043,7 +784,7 @@ describe('useSimulation', () => {
     });
 
     it('records each intra-step tick exactly once under StrictMode', () => {
-      const { result } = renderHook(() => useSimulation('bare'), { wrapper: strictWrapper });
+      const { result } = renderHook(() => useTank('bare'), { wrapper: strictWrapper });
       const baseline = result.current.history.length;
 
       act(() => {
@@ -1055,50 +796,9 @@ describe('useSimulation', () => {
       expect(result.current.aggregates.ticks).toBe(24);
     });
 
-    it('rebaselines history, aggregates and the transcript on a preset load', () => {
-      seedSessionWithHighAmmonia();
-      const { result } = renderHook(() => useSimulation(), { wrapper });
-
-      act(() => {
-        result.current.step();
-      });
-      const hasWarning = (): boolean =>
-        result.current.state.logs.some((log) => log.severity === 'warning');
-      expect(result.current.aggregates.alerts).toBe(1);
-      expect(hasWarning()).toBe(true);
-
-      act(() => {
-        result.current.loadPreset('community');
-      });
-
-      expect(result.current.history).toHaveLength(1);
-      expect(result.current.aggregates.ticks).toBe(0);
-      expect(result.current.aggregates.alerts).toBe(0);
-      expect(hasWarning()).toBe(false);
-      expect(result.current.state.logs.every((log) => log.tick === 0)).toBe(true);
-      const logs = result.current.state.logs;
-      expect(logs[logs.length - 1].message).toBe('Loaded preset: Balanced Community');
-    });
-
-    it('replaces the transcript on a reset too', () => {
-      const { result } = renderHook(() => useSimulation('bare'), { wrapper });
-
-      act(() => {
-        result.current.step();
-        result.current.updateHeaterEnabled(true);
-      });
-      expect(result.current.state.logs.length).toBeGreaterThan(1);
-
-      act(() => {
-        result.current.reset();
-      });
-
-      expect(result.current.state.logs.map((log) => log.message)).toEqual(['Simulation reset']);
-    });
-
     it('counts a chemistry alert once per episode', () => {
       seedSessionWithHighAmmonia();
-      const { result } = renderHook(() => useSimulation(), { wrapper });
+      const { result } = renderHook(() => useTank(), { wrapper });
 
       act(() => {
         result.current.step();

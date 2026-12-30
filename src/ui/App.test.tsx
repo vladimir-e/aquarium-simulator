@@ -32,7 +32,7 @@ function BackButton(): React.JSX.Element {
   );
 }
 
-function renderApp(path = '/'): void {
+async function renderApp(path = '/'): Promise<void> {
   render(
     <ThemeProvider>
       <PersistenceProvider>
@@ -47,6 +47,7 @@ function renderApp(path = '/'): void {
       </PersistenceProvider>
     </ThemeProvider>
   );
+  await screen.findByRole('main');
 }
 
 function pageTitle(): string {
@@ -54,8 +55,8 @@ function pageTitle(): string {
 }
 
 describe('App routing', () => {
-  it('opens on the Overview, with every widget a window onto its module', () => {
-    renderApp();
+  it('opens on the Overview, with every widget a window onto its module', async () => {
+    await renderApp();
     const stage = within(screen.getByRole('main'));
 
     expect(
@@ -65,9 +66,9 @@ describe('App routing', () => {
     ).toEqual(['/water', '/life', '/water', '/gear', '/water']);
   });
 
-  it('gives every rail item its own address, titled as the rail names it', () => {
+  it('gives every rail item its own address, titled as the rail names it', async () => {
     for (const section of SECTIONS) {
-      renderApp(section.path);
+      await renderApp(section.path);
       expect(screen.getByRole('link', { name: section.label }).getAttribute('aria-current')).toBe(
         'page'
       );
@@ -76,8 +77,8 @@ describe('App routing', () => {
     }
   });
 
-  it('moves between sections on back', () => {
-    renderApp();
+  it('moves between sections on back', async () => {
+    await renderApp();
 
     fireEvent.click(screen.getByRole('link', { name: 'Water' }));
     expect(pageTitle()).toBe('Water');
@@ -89,8 +90,8 @@ describe('App routing', () => {
     expect(pageTitle()).toBe('Water');
   });
 
-  it('addresses a drill-in, and steps back out of it', () => {
-    renderApp('/gear');
+  it('addresses a drill-in, and steps back out of it', async () => {
+    await renderApp('/gear');
     const stage = within(screen.getByRole('main'));
     expect(stage.queryByRole('dialog')).toBeNull();
 
@@ -102,13 +103,13 @@ describe('App routing', () => {
     expect(stage.queryByRole('dialog')).toBeNull();
   });
 
-  it('sends an unknown path home', () => {
-    renderApp('/nowhere');
-    expect(screen.getByRole('link', { name: 'Nitrogen module' })).toBeTruthy();
+  it('sends an unknown path home', async () => {
+    await renderApp('/nowhere');
+    expect(await screen.findByRole('link', { name: 'Nitrogen module' })).toBeTruthy();
   });
 
-  it('marks the section you are standing in', () => {
-    renderApp('/water');
+  it('marks the section you are standing in', async () => {
+    await renderApp('/water');
     expect(screen.getByRole('link', { name: 'Water' }).getAttribute('aria-current')).toBe('page');
     expect(screen.getByRole('link', { name: 'Gear' }).getAttribute('aria-current')).toBeNull();
   });
@@ -119,8 +120,8 @@ function dialogs(): (string | null)[] {
 }
 
 describe('one drawer on the stage', () => {
-  it('hands the stage from a module inspector to the picker that displaces it', () => {
-    renderApp('/life');
+  it('hands the stage from a module inspector to the picker that displaces it', async () => {
+    await renderApp('/life');
     fireEvent.click(screen.getByRole('button', { name: /^Film — / }));
     expect(dialogs()).toEqual(['Film']);
 
@@ -131,8 +132,8 @@ describe('one drawer on the stage', () => {
     expect(dialogs()).toEqual(['Add fish']);
   });
 
-  it('leaves an inspector behind with the module it belonged to', () => {
-    renderApp('/gear');
+  it('leaves an inspector behind with the module it belonged to', async () => {
+    await renderApp('/gear');
     fireEvent.click(within(screen.getByRole('main')).getByRole('link', { name: /^Heater —/ }));
     fireEvent.click(screen.getByRole('link', { name: 'Water' }));
 
@@ -148,15 +149,15 @@ describe('App at 700 px', () => {
     media.set(viewport(700));
   });
 
-  it('folds the rail into the tab bar', () => {
-    renderApp();
+  it('folds the rail into the tab bar', async () => {
+    await renderApp();
     const nav = screen.getByRole('navigation', { name: 'Sections' });
     expect(within(nav).getAllByRole('link')).toHaveLength(4);
     expect(screen.getByRole('button', { name: 'More' })).toBeTruthy();
   });
 
-  it('stacks History in one column — every track, then the transcript', () => {
-    renderApp('/history');
+  it('stacks History in one column — every track, then the transcript', async () => {
+    await renderApp('/history');
     const stage = screen.getByRole('main');
 
     for (const def of TRACKS) {
@@ -165,8 +166,8 @@ describe('App at 700 px', () => {
     expect(within(stage).getByRole('group', { name: 'Log category' })).toBeTruthy();
   });
 
-  it('opens the Gear inspector as a sheet over the rack', () => {
-    renderApp('/gear');
+  it('opens the Gear inspector as a sheet over the rack', async () => {
+    await renderApp('/gear');
 
     fireEvent.click(within(screen.getByRole('main')).getByRole('link', { name: /^Heater —/ }));
 

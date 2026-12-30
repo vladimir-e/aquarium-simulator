@@ -1,8 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import type { LidType } from '../../simulation/index.js';
 import type { TunableConfig } from '../../simulation/config/index.js';
-import { PRESETS, presetName, type PresetId } from '../../simulation/presets.js';
+import { PRESETS, presetOf } from '../../presets/authoring.js';
 import { version } from '../../../package.json';
+import { ForwardButtons } from '../components/layout/ForwardButtons';
 import { ModuleGroup, ModulePage } from '../components/layout/ModulePage';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { FieldRow } from '../components/ui/FieldRow';
@@ -18,17 +19,15 @@ import { DOCS_URL, REPO_URL } from '../nav';
 import {
   LID_LABEL,
   LID_TYPES,
-  RESET_CONFIRM_TICKS,
   driftsFromPreset,
   environmentNotes,
-  resetConsequence,
   resizeConsequence,
+  resizeDestroys,
 } from '../build';
 import { TICKS_PER_DAY, formatDayClock, formatElapsed } from '../utils/clock';
 import { getTankSizeOptions } from '../utils/units';
 import { CONTROL_FOCUS } from '../components/ui/focus';
 
-const PRESET_OPTIONS = PRESETS.map((preset) => ({ value: preset.id, label: preset.name }));
 const LID_OPTIONS = LID_TYPES.map((value) => ({ value, label: LID_LABEL[value] }));
 
 const UNIT_OPTIONS: { value: UnitSystem; label: string }[] = [
@@ -51,8 +50,8 @@ function Figure({ children }: { children: React.ReactNode }): React.JSX.Element 
 }
 
 /**
- * What the tank *is*, rather than how it is doing: the preset it came from
- * and the vessel it built, the room around it, how this reader wants it
+ * What the tank *is*, rather than how it is doing: the preset it came from,
+ * the others there are to open and the vessel it stands in, the room around it, how this reader wants it
  * drawn, and what the run has cost so far. Every row is a field, so nothing
  * here needs reading — only setting.
  */
@@ -66,7 +65,6 @@ export function SetupSection({
   const { unitSystem, setUnitSystem, tempUnit, displayTemp, internalTemp } = useUnits();
   const { mode, setMode } = useTheme();
   const { current, request } = usePresetLoad();
-  const [confirmReset, setConfirmReset] = useState(false);
   const [resizeTo, setResizeTo] = useState<number | null>(null);
 
   const { environment, equipment, tank, tick } = sim.state;
@@ -75,7 +73,7 @@ export function SetupSection({
     [sim.state, config, unitSystem]
   );
   const drifted = driftsFromPreset(sim.state, current);
-  const consequence = resetConsequence(sim.state);
+  const { name, keeper } = presetOf(current);
 
   const roomDisplay = Math.round(displayTemp(environment.roomTemperature));
   const tapDisplay = Math.round(displayTemp(environment.tapWaterTemperature));
@@ -84,43 +82,35 @@ export function SetupSection({
   const minTapTemp = unitSystem === 'imperial' ? 41 : 5;
   const sizes = getTankSizeOptions(unitSystem, tank.capacity);
 
-  const askReset = (): void => {
-    if (tick > RESET_CONFIRM_TICKS) setConfirmReset(true);
-    else sim.reset();
-  };
-
   const askResize = (capacity: number): void => {
-    if (tick > RESET_CONFIRM_TICKS) setResizeTo(capacity);
+    if (resizeDestroys(sim.state)) setResizeTo(capacity);
     else sim.changeTankCapacity(capacity);
   };
 
   return (
-    <ModulePage title="Setup" meta={drifted ? `${presetName(current)} · modified` : presetName(current)}>
+    <ModulePage title="Setup" meta={drifted ? `${name} · modified` : name}>
       <div className="grid max-w-[880px] grid-cols-1 items-start gap-x-8 gap-y-1 md:grid-cols-2">
         <div>
-          <ModuleGroup
-            title="Tank"
-            action={
-              drifted ? (
-                <VerbButton label="Restore defaults" onClick={() => request(current)} />
-              ) : undefined
-            }
-          >
+          <ModuleGroup title="Presets">
             <div className="divide-y divide-hairline">
-              <FieldRow label="Preset" note={drifted ? 'the tank has moved from it' : undefined}>
-                <Select
-                  ariaLabel="Tank preset"
-                  value={current}
-                  onChange={(value) => request(value as PresetId)}
-                  options={PRESET_OPTIONS}
-                />
-              </FieldRow>
+              {PRESETS.map((preset) => (
+                <FieldRow key={preset.id} label={preset.name} note={preset.blurb}>
+                  <VerbButton
+                    label={preset.id === current ? 'Reset' : 'Open'}
+                    onClick={() => request(preset.id)}
+                  />
+                </FieldRow>
+              ))}
+            </div>
+          </ModuleGroup>
 
+          <ModuleGroup title="Tank">
+            <div className="divide-y divide-hairline">
               <FieldRow label="Capacity">
                 <Figure>{sizes.find((size) => size.liters === tank.capacity)!.display}</Figure>
               </FieldRow>
 
-              <FieldRow label="Resize" note="a new tank at hour zero">
+              <FieldRow label="Resize" note="a new, empty tank">
                 <Select
                   ariaLabel="Tank size"
                   value={String(tank.capacity)}
@@ -227,8 +217,11 @@ export function SetupSection({
                 <Figure>{tick}</Figure>
               </FieldRow>
 
-              <FieldRow label="Reset" note="the tank stays, the run goes">
-                <VerbButton label="Reset run" onClick={askReset} />
+              <FieldRow
+                label="Run forward"
+                note={keeper.schedule.length > 0 ? `kept as the ${name} is` : 'nobody tends or feeds it'}
+              >
+                <ForwardButtons onForward={sim.forward} />
               </FieldRow>
             </div>
           </ModuleGroup>
@@ -258,18 +251,6 @@ export function SetupSection({
           </ModuleGroup>
         </div>
       </div>
-
-      <ConfirmDialog
-        isOpen={confirmReset}
-        title="Reset run?"
-        message={consequence}
-        confirmLabel="Reset"
-        onConfirm={() => {
-          setConfirmReset(false);
-          sim.reset();
-        }}
-        onCancel={() => setConfirmReset(false)}
-      />
 
       <ConfirmDialog
         isOpen={resizeTo !== null}

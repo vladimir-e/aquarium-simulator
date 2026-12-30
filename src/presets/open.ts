@@ -9,7 +9,7 @@ import nanoShrimp from './grown/nano-shrimp.json' with { type: 'json' };
 import highTech from './grown/high-tech.json' with { type: 'json' };
 import overcrowded from './grown/overcrowded.json' with { type: 'json' };
 import dailyChanges from './grown/daily-changes.json' with { type: 'json' };
-import { PRESETS, type PresetId } from './roster.js';
+import { presetOf, type PresetId } from './roster.js';
 
 const GROWN: Record<PresetId, { state: unknown }> = {
   bare,
@@ -30,7 +30,6 @@ export interface OpenedPreset {
 
 /** A preset's tank as it was grown and saved, and the keeper it is handed over with. Every opening is its own tank. */
 export function openPreset(id: PresetId): OpenedPreset {
-  const preset = PRESETS.find((p) => p.id === id);
-  if (preset === undefined) throw new Error(`Unknown preset "${id}". Known: ${PRESETS.map((p) => p.id).join(', ')}`);
-  return structuredClone({ state: GROWN[id].state as SimulationState, keeper: preset.keeper });
+  const { keeper } = presetOf(id);
+  return structuredClone({ state: GROWN[id].state as SimulationState, keeper });
 }

@@ -2,7 +2,6 @@ import { useState, useCallback, useRef, useEffect } from 'react';
 import { produce } from 'immer';
 import {
   createSimulation,
-  quietAlerts,
   applyAction,
   settlePassiveResources,
   calculateHardscapeSlots,
@@ -23,19 +22,13 @@ import {
   createHardscapeItem,
   type SimulationConfig,
 } from '../../simulation/index.js';
-import { runForward } from '../../keeper/index.js';
-import { writePassiveResources } from '../../simulation/equipment/index.js';
-import { fillFromTap, seedBed, seedColony } from '../../simulation/seed.js';
+import { runForward, type Run } from '../../keeper/index.js';
+import { presetOf, type PresetId } from '../../presets/authoring.js';
 import { celsius, createLog, measured } from '../../simulation/core/logging.js';
 import type { OpticsConfig } from '../../simulation/config/index.js';
-import {
-  PRESETS,
-  DEFAULT_PRESET_ID,
-  createPresetSimulation,
-  getPresetById,
-  type PresetId,
-} from '../../simulation/presets.js';
+import { TICKS_PER_DAY } from '../utils/clock.js';
 import { useConfig } from './useConfig.js';
+import { openTank, type Opening } from './useOpening.js';
 import { usePersistence, type PersistedSimulation } from '../persistence/index.js';
 import { type SpeedPreset, SPEED_TICKS_PER_SECOND, STEP_TICKS } from '../run/speed.js';
 import {
@@ -46,7 +39,6 @@ import {
   emptyAggregates,
   accrueLogs,
   accrueTicks,
-  accrueWaterChanged,
 } from '../run/index.js';
 
 export type { SpeedPreset };
@@ -75,8 +67,11 @@ function produceSettled(
 
 interface UseSimulationReturn {
   state: SimulationState;
-  /** Bumped whenever the tank itself is replaced, never on a reset or a tick. */
+  /** Bumped whenever the tank itself is replaced, never on a tick. */
   tankId: number;
+  /** The tank stands exactly as its preset opened it. */
+  untouched: boolean;
+  /** The clock is running: autoplay, or a run forward under the keeper. */
   isPlaying: boolean;
   speed: SpeedPreset;
   currentPreset: PresetId;
@@ -86,9 +81,11 @@ interface UseSimulationReturn {
   aggregates: RunAggregates;
   /** Advance one simulated day, whatever the autoplay speed. */
   step: () => void;
+  /** Carry the tank so many days forward under its preset's keeper, a day at a time. Pausing stops it on the day it has reached. */
+  forward: (days: number) => void;
   togglePlayPause: () => void;
   changeSpeed: (speed: SpeedPreset) => void;
-  loadPreset: (presetId: PresetId) => void;
+  loadPreset: (presetId: PresetId) => Promise<void>;
   updateHeaterEnabled: (enabled: boolean) => void;
   updateHeaterTargetTemperature: (temp: number) => void;
   updateHeaterWattage: (wattage: number) => void;
@@ -119,21 +116,7 @@ interface UseSimulationReturn {
   updateAutoFeederAmount: (grams: number) => void;
   updateAutoFeederHour: (startHour: number) => void;
   changeTankCapacity: (capacity: number) => void;
-  reset: () => void;
   executeAction: (action: Action) => void;
-}
-
-export { type PresetId, PRESETS };
-
-/**
- * Convert persisted simulation state to full SimulationState.
- * Logs are always reset to empty on load (ephemeral).
- */
-function persistedToState(persisted: PersistedSimulation): SimulationState {
-  return {
-    ...persisted,
-    logs: [], // Logs are NOT persisted
-  };
 }
 
 /**
@@ -156,7 +139,6 @@ function stateToPersistedSimulation(
     algae: state.algae,
     rng: state.rng,
     alertState: state.alertState,
-    seed: state.seed,
     currentPreset,
   };
 }
@@ -182,11 +164,10 @@ function retuneTap(
         )
       );
       draft.environment[key] = value;
-      if (draft.tick === 0) fillFromTap(draft);
     });
 }
 
-/** What builds this tank again at hour zero, at `capacity` litres, with its fittings carried across. */
+/** What builds this tank again as a new one, at `capacity` litres, with its fittings carried across. */
 function rebuildConfig(state: SimulationState, capacity: number): SimulationConfig {
   const { environment, equipment } = state;
   return {
@@ -235,40 +216,21 @@ function rebuildConfig(state: SimulationState, capacity: number): SimulationConf
   };
 }
 
-export function useSimulation(initialPreset: PresetId = DEFAULT_PRESET_ID): UseSimulationReturn {
+/** The run's tank, with what the keeper was refused set into its log where it happened. */
+function withRefusals(start: SimulationState, { state, refusals }: Run): SimulationState {
+  if (refusals.length === 0) return state;
+  const refused = refusals.map(({ tick, message }) => createLog(tick, 'user', 'info', `Keeper could not: ${message}`));
+  const added = [...state.logs.slice(start.logs.length), ...refused].sort((a, b) => a.tick - b.tick);
+  return { ...state, logs: [...start.logs, ...added] };
+}
+
+export function useSimulation(opening: Opening): UseSimulationReturn {
   const { config } = useConfig();
-  const { initialSimulation, initialUI, onSimulationChange, onUIChange } = usePersistence();
+  const { initialUI, onSimulationChange, onUIChange } = usePersistence();
 
-  // Restore preset from persistence or use default
-  const [currentPreset, setCurrentPreset] = useState<PresetId>(() => {
-    if (initialSimulation?.currentPreset) {
-      // Validate it's a known preset ID
-      const preset = getPresetById(initialSimulation.currentPreset as PresetId);
-      if (preset) {
-        return initialSimulation.currentPreset as PresetId;
-      }
-    }
-    return initialPreset;
-  });
-
-  const [state, setState] = useState<SimulationState>(() => {
-    // If we have persisted state, restore it
-    if (initialSimulation) {
-      const restoredState = persistedToState(initialSimulation);
-      // Add a log entry for session resume
-      const log = createLog(restoredState.tick, 'simulation', 'info', 'Session restored');
-      return produceSettled(restoredState, config.optics, (draft) => {
-        draft.logs.push(log);
-      });
-    }
-
-    // Otherwise, create from default preset
-    const preset = getPresetById(initialPreset);
-    if (!preset) {
-      throw new Error(`Unknown preset: ${initialPreset}`);
-    }
-    return settlePassiveResources(createPresetSimulation(preset, config), config.optics);
-  });
+  const [currentPreset, setCurrentPreset] = useState<PresetId>(opening.preset);
+  const [state, setState] = useState<SimulationState>(() => settlePassiveResources(opening.state, config.optics));
+  const [opened, setOpened] = useState<SimulationState | null>(opening.resumed ? null : state);
 
   const [tankId, setTankId] = useState(0);
   const replaceTank = useCallback(() => setTankId((id) => id + 1), []);
@@ -384,26 +346,57 @@ export function useSimulation(initialPreset: PresetId = DEFAULT_PRESET_ID): UseS
     }
   }, []);
 
+  /** The tick a run forward is under way to, a day a commit, so the charts follow it and any press stops it. */
+  const [forwardUntil, setForwardUntil] = useState<number | null>(null);
+
+  /** Stops whichever is moving the clock. */
+  const stopClock = useCallback(() => {
+    stopAutoPlay();
+    setIsPlaying(false);
+    setForwardUntil(null);
+  }, [stopAutoPlay]);
+
   const togglePlayPause = useCallback(() => {
-    setIsPlaying((prev) => {
-      if (!prev) {
-        startAutoPlay();
-      } else {
-        stopAutoPlay();
-      }
-      return !prev;
-    });
-  }, [startAutoPlay, stopAutoPlay]);
+    if (isPlaying || forwardUntil !== null) {
+      stopClock();
+    } else {
+      startAutoPlay();
+      setIsPlaying(true);
+    }
+  }, [isPlaying, forwardUntil, startAutoPlay, stopClock]);
 
   // Stepping is manual advance, so it takes the clock: autoplay left running
   // would carry you straight past the day you asked to look at.
   const step = useCallback(() => {
-    if (isPlaying) {
-      stopAutoPlay();
-      setIsPlaying(false);
-    }
+    stopClock();
     setState((current) => advanceTicks(current, STEP_TICKS));
-  }, [isPlaying, stopAutoPlay, advanceTicks]);
+  }, [stopClock, advanceTicks]);
+
+  const forward = useCallback(
+    (days: number) => {
+      stopClock();
+      setForwardUntil(stateRef.current.tick + days * TICKS_PER_DAY);
+    },
+    [stopClock]
+  );
+
+  useEffect(() => {
+    if (forwardUntil === null) return;
+    if (state.tick >= forwardUntil) {
+      setForwardUntil(null);
+      return;
+    }
+    const day = window.setTimeout(() => {
+      const run = runForward(state, {
+        keeper: presetOf(currentPreset).keeper,
+        config: configRef.current,
+        untilTick: Math.min(state.tick + TICKS_PER_DAY, forwardUntil),
+        observe: queueSnapshot,
+      });
+      setState(withRefusals(state, run));
+    });
+    return (): void => window.clearTimeout(day);
+  }, [forwardUntil, state, currentPreset, queueSnapshot]);
 
   const changeSpeed = useCallback(
     (newSpeed: SpeedPreset) => {
@@ -418,60 +411,22 @@ export function useSimulation(initialPreset: PresetId = DEFAULT_PRESET_ID): UseS
   );
 
   const loadPreset = useCallback(
-    (presetId: PresetId) => {
-      const preset = getPresetById(presetId);
-      if (!preset) {
-        return;
-      }
+    async (presetId: PresetId) => {
+      stopClock();
+      const { optics } = configRef.current;
+      const tank = produceSettled(await openTank(presetId), optics, (draft) => {
+        draft.logs.push(createLog(draft.tick, 'user', 'info', `Opened preset: ${presetOf(presetId).name}`));
+      });
 
-      // Stop playing if currently running
-      if (isPlaying) {
-        stopAutoPlay();
-        setIsPlaying(false);
-      }
-
+      stopClock();
       setCurrentPreset(presetId);
       resetRun();
       replaceTank();
-
-      const fresh = createPresetSimulation(preset, configRef.current);
-      fresh.logs.push(createLog(0, 'user', 'info', `Loaded preset: ${preset.name}`));
-      setState(settlePassiveResources(fresh, configRef.current.optics));
+      setOpened(tank);
+      setState(tank);
     },
-    [isPlaying, stopAutoPlay, resetRun, replaceTank]
+    [stopClock, resetRun, replaceTank]
   );
-
-  /**
-   * Reset simulation: keeps equipment, plants and fish, and puts the clock,
-   * the water, the bed and the scape back where the tank's seed started them.
-   */
-  const reset = useCallback(() => {
-    // Stop playing if currently running
-    if (isPlaying) {
-      stopAutoPlay();
-      setIsPlaying(false);
-    }
-    resetRun();
-
-    setState((current) =>
-      produceSettled(current, configRef.current.optics, (draft) => {
-        const fresh = createSimulation(
-          rebuildConfig(current, current.tank.capacity),
-          current.seed
-        );
-        draft.tick = 0;
-        draft.resources = fresh.resources;
-        draft.equipment.substrate = fresh.equipment.substrate;
-        draft.equipment.hardscape = fresh.equipment.hardscape;
-        if (draft.seed?.bacteria === 'cycled') seedColony(draft);
-
-        draft.alertState = quietAlerts();
-
-        // Clear logs and add reset message
-        draft.logs = [createLog(0, 'simulation', 'info', 'Simulation reset')];
-      })
-    );
-  }, [isPlaying, stopAutoPlay, resetRun]);
 
   const updateHeaterEnabled = useCallback((enabled: boolean) => {
     setState((current) =>
@@ -588,12 +543,10 @@ export function useSimulation(initialPreset: PresetId = DEFAULT_PRESET_ID): UseS
 
   const updateFilterEnabled = useCallback((enabled: boolean) => {
     setState((current) =>
-      produce(current, (draft) => {
+      produceSettled(current, configRef.current.optics, (draft) => {
         const message = enabled ? 'Filter enabled' : 'Filter disabled';
         const log = createLog(draft.tick, 'equipment', 'info', message);
         draft.equipment.filter.enabled = enabled;
-        writePassiveResources(draft, configRef.current.optics);
-        if (draft.tick === 0) seedColony(draft);
         draft.logs.push(log);
       })
     );
@@ -604,7 +557,6 @@ export function useSimulation(initialPreset: PresetId = DEFAULT_PRESET_ID): UseS
       const swapped = swapFilter(current, type);
       if (swapped === current) return current;
       return produce(swapped, (draft) => {
-        if (draft.tick === 0) seedColony(draft);
         draft.logs.push(createLog(draft.tick, 'equipment', 'info', `Filter changed to ${type}`));
       });
     });
@@ -655,10 +607,6 @@ export function useSimulation(initialPreset: PresetId = DEFAULT_PRESET_ID): UseS
       const scaped = rescape(current, type);
       if (scaped === current) return current;
       return produce(scaped, (draft) => {
-        if (draft.tick === 0) {
-          seedBed(draft);
-          seedColony(draft);
-        }
         draft.logs.push(createLog(draft.tick, 'equipment', 'info', `Substrate changed to ${type}`));
       });
     });
@@ -867,11 +815,7 @@ export function useSimulation(initialPreset: PresetId = DEFAULT_PRESET_ID): UseS
 
   const changeTankCapacity = useCallback(
     (capacity: number) => {
-      // Stop playing if currently running
-      if (isPlaying) {
-        stopAutoPlay();
-        setIsPlaying(false);
-      }
+      stopClock();
       resetRun();
       replaceTank();
 
@@ -882,21 +826,13 @@ export function useSimulation(initialPreset: PresetId = DEFAULT_PRESET_ID): UseS
         )
       );
     },
-    [isPlaying, stopAutoPlay, resetRun, replaceTank]
+    [stopClock, resetRun, replaceTank]
   );
 
   /**
    * Execute a user action immediately (works even when paused).
    */
   const executeAction = useCallback((action: Action) => {
-    // Accumulate water changed (in liters) at dispatch — the action itself
-    // only surfaces the volume in free text.
-    if (action.type === 'waterChange' && action.amount > 0 && action.amount <= 1) {
-      const water = stateRef.current.resources.water;
-      if (water > 0) {
-        setAggregates((a) => accrueWaterChanged(a, water * action.amount));
-      }
-    }
     setState((currentState) => {
       const result = applyAction(currentState, action, configRef.current);
       return result.state;
@@ -906,12 +842,14 @@ export function useSimulation(initialPreset: PresetId = DEFAULT_PRESET_ID): UseS
   return {
     state,
     tankId,
-    isPlaying,
+    untouched: state === opened,
+    isPlaying: isPlaying || forwardUntil !== null,
     speed,
     currentPreset,
     history,
     aggregates,
     step,
+    forward,
     togglePlayPause,
     changeSpeed,
     loadPreset,
@@ -945,7 +883,6 @@ export function useSimulation(initialPreset: PresetId = DEFAULT_PRESET_ID): UseS
     updateAutoFeederAmount,
     updateAutoFeederHour,
     changeTankCapacity,
-    reset,
     executeAction,
   };
 }

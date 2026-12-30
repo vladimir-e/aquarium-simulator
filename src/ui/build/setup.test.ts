@@ -2,15 +2,13 @@ import { describe, it, expect } from 'vitest';
 import {
   LID_LABEL,
   LID_TYPES,
-  RESET_CONFIRM_TICKS,
   driftsFromPreset,
   environmentNotes,
-  presetLoadDestroys,
   presetLoadMessage,
-  resetConsequence,
   resizeConsequence,
+  resizeDestroys,
 } from './setup.js';
-import { PRESETS, type PresetId } from '../../simulation/presets.js';
+import { PRESETS, presetOf } from '../../presets/index.js';
 import { presetTank } from '../test/presetTank';
 import { TICKS_PER_DAY } from '../utils/clock.js';
 import { DEFAULT_CONFIG } from '../../simulation/config/index.js';
@@ -63,7 +61,7 @@ describe('environmentNotes', () => {
   });
 
   it('quotes the room as it stands this hour, swing and light included', () => {
-    const state = presetTank('planted');
+    const state = presetTank('low-tech-planted');
     const at = (tick: number): SimulationState => ({ ...state, tick });
     const ambient = (tick: number): number => ambientTemperature(at(tick), DEFAULT_CONFIG.temperature);
 
@@ -89,85 +87,35 @@ describe('environmentNotes', () => {
   });
 });
 
-describe('resetConsequence', () => {
-  it('names what survives, and stays silent about elapsed days before the first one', () => {
-    const message = resetConsequence(presetTank('planted'));
-    expect(message).toContain('Equipment, scape, plants and fish stay.');
-    expect(message).not.toMatch(/day/);
-  });
-
-  it('counts the run’s days once there are any', () => {
-    let state = presetTank('planted');
-    for (let i = 0; i < 25; i++) state = tick(state, DEFAULT_CONFIG);
-
-    expect(resetConsequence(state)).toContain('— 1 day.');
-    expect(resetConsequence({ ...state, tick: 48 })).toContain('— 2 days.');
-  });
-});
-
 describe('presetLoadMessage', () => {
-  it('leads with the tank it builds, and says nothing was there to lose', () => {
-    const message = presetLoadMessage('Betta Cube', presetTank('planted'));
-
-    expect(message).toBe('Starts “Betta Cube” as a new tank at hour zero.');
+  it('leads with the tank it opens and how long it has stood, and says nothing where nothing is lost', () => {
+    const { name, age } = presetOf('community');
+    expect(presetLoadMessage(presetOf('community'), presetTank('bare'))).toBe(`Opens “${name}” as it was grown, ${age} days in.`);
+    expect(presetLoadMessage(presetOf('bare'), presetTank('bare'))).toBe('Opens “Bare Tank” as it was grown, new.');
   });
 
-  it('names the run and the life the load takes with it', () => {
-    let state = applyAction(presetTank('planted'), { type: 'addFish', species: 'neon_tetra' }).state;
+  it('names the time and the life the load takes with it', () => {
+    let state = applyAction(presetTank('bare'), { type: 'addFish', species: 'neon_tetra' }).state;
     state = applyAction(state, { type: 'addPlant', species: 'java_fern' }).state;
+    state = applyAction(state, { type: 'addColony', species: 'nerite', count: 3 }).state;
     state = { ...state, tick: 3 * TICKS_PER_DAY + 2 };
 
-    expect(presetLoadMessage('Betta Cube', state)).toBe(
-      'Starts “Betta Cube” as a new tank at hour zero. ' +
-        'This one — 3d 2h · 1 fish · 1 plant — goes, water chemistry and biofilter with it.'
+    expect(presetLoadMessage(presetOf('bare'), state)).toContain(
+      'This one — 3d 2h · 1 fish · 1 plant · 1 colony — goes, water chemistry and biofilter with it.'
     );
-  });
-
-  it('counts what it names', () => {
-    const state = {
-      ...presetTank('planted'),
-      fish: [{}, {}, {}],
-      plants: [{}, {}],
-    } as unknown as SimulationState;
-
-    expect(presetLoadMessage('Betta Cube', state)).toContain('3 fish · 2 plants');
-  });
-});
-
-describe('presetLoadDestroys', () => {
-  it('is false for the tank a preset just built, whatever stock that preset ships', () => {
-    for (const preset of PRESETS) {
-      expect(presetLoadDestroys(presetTank(preset.id), preset.id)).toBe(false);
-    }
-  });
-
-  it('is true once the clock has moved or the stock is not the preset’s own', () => {
-    const fresh = presetTank('planted');
-    const stocked = applyAction(fresh, { type: 'addFish', species: 'neon_tetra' }).state;
-    const planted = applyAction(fresh, { type: 'addPlant', species: 'java_fern' }).state;
-
-    expect(presetLoadDestroys({ ...fresh, tick: 1 }, 'planted')).toBe(true);
-    expect(presetLoadDestroys(stocked, 'planted')).toBe(true);
-    expect(presetLoadDestroys(planted, 'planted')).toBe(true);
-  });
-});
-
-describe('RESET_CONFIRM_TICKS', () => {
-  it('is 30 days on whatever a day is worth', () => {
-    expect(RESET_CONFIRM_TICKS / TICKS_PER_DAY).toBe(30);
   });
 });
 
 describe('driftsFromPreset', () => {
-  it('says a freshly built preset matches itself', () => {
+  it('says a preset just opened matches its own kit, however long it has stood', () => {
     for (const preset of PRESETS) {
       expect(driftsFromPreset(presetTank(preset.id), preset.id)).toBe(false);
     }
   });
 
   it('sees equipment, environment and tank move away from the defaults', () => {
-    const state = presetTank('planted');
-    const drift = (next: SimulationState): boolean => driftsFromPreset(next, 'planted');
+    const state = presetTank('low-tech-planted');
+    const drift = (next: SimulationState): boolean => driftsFromPreset(next, 'low-tech-planted');
 
     expect(
       drift({ ...state, equipment: { ...state.equipment, lid: { type: 'sealed' } } })
@@ -179,32 +127,32 @@ describe('driftsFromPreset', () => {
   });
 
   it('cancels a change against its own undo, where a touched flag could not', () => {
-    const state = presetTank('planted');
+    const state = presetTank('low-tech-planted');
     const warmer = { ...state, environment: { ...state.environment, roomTemperature: 30 } };
     const back = {
       ...warmer,
       environment: { ...warmer.environment, roomTemperature: state.environment.roomTemperature },
     };
 
-    expect(driftsFromPreset(warmer, 'planted')).toBe(true);
-    expect(driftsFromPreset(back, 'planted')).toBe(false);
+    expect(driftsFromPreset(warmer, 'low-tech-planted')).toBe(true);
+    expect(driftsFromPreset(back, 'low-tech-planted')).toBe(false);
   });
 
   it('ignores what the engine drives on its own', () => {
-    let state = presetTank('planted');
+    let state = presetTank('low-tech-planted');
     for (let i = 0; i < 30; i++) state = tick(state, DEFAULT_CONFIG);
-    expect(driftsFromPreset(state, 'planted')).toBe(false);
+    expect(driftsFromPreset(state, 'low-tech-planted')).toBe(false);
   });
 
   it('ignores stocking, because drift is a question about the equipment', () => {
-    const stocked = applyAction(presetTank('planted'), { type: 'addFish', species: 'neon_tetra' }).state;
+    const stocked = applyAction(presetTank('bare'), { type: 'addFish', species: 'neon_tetra' }).state;
     expect(stocked.fish.length).toBe(1);
-    expect(driftsFromPreset(stocked, 'planted')).toBe(false);
+    expect(driftsFromPreset(stocked, 'bare')).toBe(false);
   });
 
   it('reads the tank against the preset it is being compared to, not the one it was built from', () => {
-    const planted = presetTank('planted');
-    const others = PRESETS.filter((p) => p.id !== 'planted').map((p) => p.id as PresetId);
+    const planted = presetTank('low-tech-planted');
+    const others = PRESETS.filter((p) => p.id !== 'low-tech-planted').map((p) => p.id);
     for (const id of others) {
       expect(driftsFromPreset(planted, id)).toBe(true);
     }
@@ -222,8 +170,17 @@ describe('resizeConsequence', () => {
     const said = resizeConsequence(150, 'metric');
 
     expect(said).toContain('Rebuilding at 150 L');
-    expect(said).toContain('hour zero');
+    expect(said).toContain('new, empty tank');
     expect(said).toMatch(/biofilter/);
     expect(resizeConsequence(150, 'imperial')).toContain('40 gal');
+  });
+});
+
+describe('resizeDestroys', () => {
+  it('is true of any tank that has run or holds something, and false of a new empty one', () => {
+    const bare = presetTank('bare');
+    expect(resizeDestroys(bare)).toBe(false);
+    expect(resizeDestroys({ ...bare, tick: 1 })).toBe(true);
+    expect(resizeDestroys(applyAction(bare, { type: 'addColony', species: 'nerite', count: 1 }).state)).toBe(true);
   });
 });

@@ -18,18 +18,18 @@ describe('unknown flags', () => {
   });
 
   it('leaves a command it has never heard of to the dispatcher', () => {
-    expect(() => main(['nwe', '--preset=planted'])).toThrow(/Unknown command "nwe"/);
+    expect(() => main(['nwe', '--preset=community'])).toThrow(/Unknown command "nwe"/);
     expect(() => assertKnownFlags('add bogus', { species: 'neon_tetra' })).not.toThrow();
   });
 
   it('takes the flags each command documents', () => {
     expect(() =>
       assertKnownFlags('new', {
-        preset: 'planted',
+        preset: 'community',
+        empty: 'true',
         'tank-gal': '10',
         'tank-liters': '40',
         name: 'run',
-        'no-seed': 'true',
       })
     ).not.toThrow();
     expect(() => assertKnownFlags('add fish', { species: 'guppy', count: '3' })).not.toThrow();

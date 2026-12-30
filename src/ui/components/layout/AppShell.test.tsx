@@ -8,7 +8,9 @@ import { ThemeProvider } from '../../hooks/useTheme';
 import { UnitsProvider } from '../../hooks/useUnits';
 import { ConfigProvider, useConfig } from '../../hooks/useConfig';
 import { PersistenceProvider } from '../../persistence/index.js';
+import { type Opening } from '../../hooks/useOpening';
 import { useSimulation } from '../../hooks/useSimulation';
+import { presetTank } from '../../test/presetTank';
 import type { AlertState } from '../../../simulation/index.js';
 import { stubMatchMedia, viewport, type MatchMediaStub } from '../../test/matchMedia';
 import { useInspector } from '../../hooks/useInspector';
@@ -44,7 +46,8 @@ function Inspector(): React.JSX.Element {
 }
 
 function Harness({ latched }: { latched: Partial<AlertState> }): React.JSX.Element {
-  const live = useSimulation();
+  const [opening] = useState<Opening>(() => ({ preset: 'bare', state: presetTank('bare'), resumed: false }));
+  const live = useSimulation(opening);
   const { config } = useConfig();
   const sim = {
     ...live,
@@ -271,6 +274,16 @@ describe('AppShell on a phone', () => {
     fireEvent.click(sheet.getByRole('button', { name: /Step a day/ }));
     expect(screen.queryByRole('dialog', { name: 'More' })).toBeNull();
     expect(screen.getByText(/Day 2 · 00:00/)).toBeTruthy();
+  });
+
+  it('offers the run forward in the sheet, and runs with the sheet out of the way', async () => {
+    renderShell();
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
+
+    const sheet = within(screen.getByRole('dialog', { name: 'More' }));
+    fireEvent.click(sheet.getByRole('button', { name: '+7 d' }));
+    expect(screen.queryByRole('dialog', { name: 'More' })).toBeNull();
+    expect(await screen.findByText(/Day 8 · 00:00/, {}, { timeout: 5000 })).toBeTruthy();
   });
 
   it('hands the tabs back to the rail once the viewport grows', () => {

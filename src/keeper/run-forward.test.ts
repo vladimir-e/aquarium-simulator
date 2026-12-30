@@ -13,9 +13,12 @@ import { KEEPER_HOUR, SAMPLE_HOUR, dayOf, runForward, type Run, type RunLength, 
 const config = DEFAULT_CONFIG;
 
 const tank = (kit: Partial<SimulationConfig> = {}): SimulationState =>
-  createSimulation({ tankCapacity: 60, ...kit }, {}, 1);
+  createSimulation({ tankCapacity: 60, ...kit }, 1);
 
-const stocked = createSimulation({ tankCapacity: 60 }, { fish: [{ species: 'neon_tetra', count: 6 }] }, 1);
+const stocked = Array.from({ length: 6 }).reduce<SimulationState>(
+  (state) => applyAction(state, { type: 'addFish', species: 'neon_tetra' }).state,
+  tank()
+);
 
 const run = (state: SimulationState, schedule: Schedule, length: RunLength): Run =>
   runForward(state, { keeper: { schedule }, config, ...length });

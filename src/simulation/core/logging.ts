@@ -20,7 +20,8 @@ export type LogEvent =
   | 'plant-died' // a plant died from poor conditions
   | 'plant-propagated' // its offshoot buffer bought a new unit — a runner, plantlet or rhizome branch
   | 'algae-died' // a bloom there was any of to see died back at condition 0, stating the coverage it took
-  | 'fry-sold'; // the sell-fry action removed every fry at once
+  | 'fry-sold' // the sell-fry action removed every fry at once
+  | 'water-changed'; // a water change, the volume taken out its first quantity
 
 /** A figure a log line states, kept in engine units so each reader renders it in its own. */
 export type LogQuantity =

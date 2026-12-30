@@ -1,3 +1,4 @@
+import { openPreset } from '../../presets/index.js';
 import { describe, it, expect } from 'vitest';
 import { produce } from 'immer';
 import {
@@ -12,7 +13,6 @@ import {
   FISH_SPECIES_DATA,
   foodRecipe,
   fullDroopFactor,
-  getPresetById,
   NO_ORGANICS,
   PLANT_SPECIES_DATA,
   plantLightTaken,
@@ -250,7 +250,7 @@ describe('readLedger', () => {
 
   describe('for a plant', () => {
     const planted = (hour: number, buffer = 0): SimulationState => {
-      const dosed = applyAction(createSimulation({ tankCapacity: 200 }, undefined, 1), { type: 'dose', amountMl: 20 }, DEFAULT_CONFIG);
+      const dosed = applyAction(createSimulation({ tankCapacity: 200 }, 1), { type: 'dose', amountMl: 20 }, DEFAULT_CONFIG);
       const state = applyAction(dosed.state, {
         type: 'addPlant',
         species: 'java_fern',
@@ -446,8 +446,7 @@ describe('readLedger', () => {
   });
 
   it.each(ALGAE_KINDS)('reads %s as an organism: its condition trended as the next tick leaves it, its coverage by what the tick does to the mass', (kind) => {
-    const preset = getPresetById('planted')!;
-    let state = produce(createSimulation(preset.config, preset.seed), (draft) => {
+    let state = produce(openPreset('aquascape-start').state, (draft) => {
       draft.algae[kind] = bloomAt(draft, kind, 20, 70);
     });
     for (let hour = 0; hour < 24; hour++) {

@@ -12,7 +12,8 @@ import { accrueLogs, accrueTicks, emptyAggregates, type RunSnapshot } from '../r
 
 export function stubSim(
   state: SimulationState,
-  history: RunSnapshot[] = []
+  history: RunSnapshot[] = [],
+  rest: Partial<ReturnType<typeof useSimulation>> = {}
 ): ReturnType<typeof useSimulation> {
   const cache = new Map<string, ReturnType<typeof vi.fn>>();
   const values: Record<string, unknown> = {
@@ -23,6 +24,7 @@ export function stubSim(
       accrueLogs(emptyAggregates(), state.logs),
       Math.max(0, history.length - 1)
     ),
+    ...rest,
   };
   return new Proxy(values, {
     get(target: Record<string, unknown>, prop: string): unknown {

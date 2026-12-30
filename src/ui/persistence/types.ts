@@ -15,7 +15,7 @@ import type {
   Blooms,
   AlertState,
 } from '../../simulation/state.js';
-import type { TankSeed } from '../../simulation/seed.js';
+import type { PresetId } from '../../presets/authoring.js';
 import type { RngState } from '../../simulation/core/rng.js';
 import type { VerbId, VerbSettings } from '../actions/verbs.js';
 import type { SpeedPreset } from '../run/speed.js';
@@ -26,6 +26,8 @@ import type { TunableConfig } from '../../simulation/config/index.js';
  * Increment this when the structure changes in a breaking way.
  * On version mismatch, stored data is discarded.
  *
+ * v45: Every tank starts new. The simulation drops the `seed` its hour-zero
+ *      stocks came from, and `currentPreset` is one of the grown presets' ids.
  * v44: A bloom's tissue is the mass its light reads. `OpticsConfig` trades
  *      `algaeAttenuationPerCm` and `algaeCoatOpticalDepth` for
  *      `algaeAbsorption`, and `WaterChemistryConfig` gains
@@ -341,7 +343,7 @@ import type { TunableConfig } from '../../simulation/config/index.js';
  *     nutrient sufficiency) but its persisted shape is identical, so
  *     the bump is purely the new Fish field.
  */
-export const PERSISTENCE_VERSION = 44;
+export const PERSISTENCE_VERSION = 45;
 
 /**
  * Storage key for the unified persisted state.
@@ -365,9 +367,8 @@ export interface PersistedSimulation {
   algae: Blooms;
   rng: RngState;
   alertState: AlertState;
-  seed?: TankSeed;
-  /** Currently selected preset ID */
-  currentPreset: string;
+  /** The preset it was opened from, whose keeper runs it forward */
+  currentPreset: PresetId;
 }
 
 /**

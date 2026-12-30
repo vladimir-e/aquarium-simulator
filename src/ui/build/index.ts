@@ -36,14 +36,12 @@ export {
 export {
   LID_LABEL,
   LID_TYPES,
-  RESET_CONFIRM_TICKS,
   type EnvironmentNotes,
   driftsFromPreset,
   environmentNotes,
-  presetLoadDestroys,
   presetLoadMessage,
-  resetConsequence,
   resizeConsequence,
+  resizeDestroys,
 } from './setup.js';
 export {
   type Bioload,

@@ -27,13 +27,13 @@ const CHEMISTRY_SOURCES = new Set(['nitrogen-cycle', 'gas-exchange', 'algae', 'e
 const USER_SOURCES = new Set(['user', 'equipment', 'scrub']);
 
 /**
- * A lifecycle discriminator wins over source: every `event` entry is a life
- * moment (birth, hatch, offshoot, death, sale). Otherwise chemistry sources are
+ * A lifecycle discriminator wins over source: every `event` entry but a water
+ * change is a life moment (birth, hatch, offshoot, death, sale). Otherwise chemistry sources are
  * the cycle, user/equipment/scrub are player actions, and the rest is engine
  * `sim` chatter.
  */
 export function categorizeLog(log: LogEntry): LogCategory {
-  if (log.event) return 'life';
+  if (log.event && log.event !== 'water-changed') return 'life';
   if (CHEMISTRY_SOURCES.has(log.source)) return 'cycle';
   if (USER_SOURCES.has(log.source)) return 'user';
   return 'sim';

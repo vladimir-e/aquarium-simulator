@@ -6,12 +6,15 @@ import { ThemeProvider } from '../../hooks/useTheme';
 import { UnitsProvider } from '../../hooks/useUnits';
 import { ConfigProvider } from '../../hooks/useConfig';
 import { PersistenceProvider } from '../../persistence/index.js';
+import { createSimulation } from '../../../simulation/index.js';
 import { stubMatchMedia, viewport, type MatchMediaStub } from '../../test/matchMedia';
+import { seedSession } from '../../test/session';
 
 let media: MatchMediaStub;
 
 beforeEach(() => {
   media = stubMatchMedia(viewport(390));
+  seedSession(createSimulation({ tankCapacity: 40, substrate: { type: 'aqua_soil' } }), 'bare');
   render(
     <ThemeProvider>
       <PersistenceProvider>

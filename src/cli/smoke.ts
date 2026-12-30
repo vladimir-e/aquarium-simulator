@@ -12,7 +12,7 @@ import { join } from 'node:path';
 
 import { applyAction, scaleFlora, sizeOf, tick, type SimulationState } from '../simulation/index.js';
 import { DEFAULT_CONFIG } from '../simulation/config/index.js';
-import { createPresetSimulation, getPresetById } from '../simulation/presets.js';
+import { openPreset } from '../presets/index.js';
 import { applyConfigSet } from './config-set.js';
 import { createSession, loadSession, saveSession, sessionPath } from './session.js';
 import { appendSnapshot, snapshot } from './history.js';
@@ -42,10 +42,8 @@ export function runSmokeScenario(options: { path?: string; cleanup?: boolean } =
     }
   }
 
-  step('new (planted preset)', () => {
-    const preset = getPresetById('planted');
-    if (!preset) throw new Error('planted preset missing');
-    const state = createPresetSimulation(preset);
+  step('new (bare preset)', () => {
+    const { state } = openPreset('bare');
     const session = createSession(state, DEFAULT_CONFIG, 'smoke-run');
     saveSession(
       { ...session, history: appendSnapshot(session.history, snapshot(state, session.config)) },
@@ -65,7 +63,7 @@ export function runSmokeScenario(options: { path?: string; cleanup?: boolean } =
       { ...session, state, history: appendSnapshot(session.history, snapshot(state, session.config)) },
       { path }
     );
-    if (state.plants.length !== 1) throw new Error('plant not added');
+    if (state.plants.length !== session.state.plants.length + 1) throw new Error('plant not added');
   });
 
   step('add fish (neon tetra)', () => {
@@ -116,7 +114,7 @@ export function runSmokeScenario(options: { path?: string; cleanup?: boolean } =
       history = appendSnapshot(history, snapshot(state, session.config));
     }
     saveSession({ ...session, state, history }, { path });
-    if (state.tick < count) throw new Error('tick did not advance');
+    if (state.tick !== session.state.tick + count) throw new Error('tick did not advance');
   });
 
   step('dose action', () => {

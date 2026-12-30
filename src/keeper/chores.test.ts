@@ -1,26 +1,29 @@
 import { describe, it, expect } from 'vitest';
 import {
   DEFAULT_CONFIG,
+  applyAction,
   createHardscapeItem,
   createSimulation,
   floorCover,
   getDkh,
   isOvergrown,
   resetHardscape,
+  type Action,
   type SimulationState,
 } from '../simulation/index.js';
 import { doChore, type Chore } from './index.js';
 
 const act = (state: SimulationState, chore: Chore): SimulationState => doChore(state, chore, DEFAULT_CONFIG).state;
 
+const adding = (tank: SimulationState, count: number, action: Action): SimulationState =>
+  Array.from({ length: count }, () => action).reduce((state, added) => applyAction(state, added).state, tank);
+
 describe('a rescape', () => {
   it('sets every piece back fresh and uproots every other plant', () => {
     const items = [createHardscapeItem('rock', 'neutral_rock'), createHardscapeItem('wood', 'driftwood')];
-    const scaped = createSimulation(
-      { tankCapacity: 75, hardscape: { items } },
-      { bacteria: 'cycled', plants: [{ species: 'java_fern', count: 5, size: 50 }] },
-      1
-    );
+    const tank = createSimulation({ tankCapacity: 75, hardscape: { items } }, 1);
+    const filmed = { ...tank, resources: { ...tank.resources, surfaceAob: 1000 } };
+    const scaped = adding(filmed, 5, { type: 'addPlant', species: 'java_fern' });
     const after = act(scaped, { type: 'rescape' });
 
     expect(after.equipment.hardscape.items).toEqual(resetHardscape(scaped).equipment.hardscape.items);
@@ -30,7 +33,7 @@ describe('a rescape', () => {
 });
 
 describe('a water change with water of another hardness', () => {
-  const tank = createSimulation({ tankCapacity: 75, tapKh: 4 }, {}, 1);
+  const tank = createSimulation({ tankCapacity: 75, tapKh: 4 }, 1);
 
   it('mixes in the hardness it is given and leaves the tap as it was', () => {
     const { kh, water } = tank.resources;
@@ -55,17 +58,12 @@ describe('a water change with water of another hardness', () => {
 });
 
 describe('a thinning', () => {
-  const planted = (young: number): SimulationState =>
-    createSimulation(
-      { tankCapacity: 75 },
-      {
-        plants: [
-          { species: 'anubias', count: young, size: 50 },
-          { species: 'amazon_sword', count: 2, size: 50, age: 2000 },
-        ],
-      },
-      1
-    );
+  const planted = (young: number): SimulationState => {
+    const swords = adding(createSimulation({ tankCapacity: 75 }, 1), 2, { type: 'addPlant', species: 'amazon_sword' });
+    const [shoot] = adding(swords, 1, { type: 'addPlant', species: 'anubias' }).plants.slice(-1);
+    const shoots = Array.from({ length: young }, (_, i) => ({ ...shoot!, id: `shoot-${i}` }));
+    return { ...swords, plants: [...shoots, ...swords.plants.map((sword) => ({ ...sword, age: 2000 }))] };
+  };
 
   it('pulls the youngest plants, wherever they stand in the list, until the planting fits its floor', () => {
     const crowded = planted(40);
@@ -93,8 +91,8 @@ describe('a thinning', () => {
 });
 
 describe('a chore that changes nothing', () => {
-  const stocked = createSimulation({ tankCapacity: 75 }, { fish: [{ species: 'neon_tetra', count: 4 }] }, 1);
-  const empty = createSimulation({ tankCapacity: 75 }, {}, 1);
+  const stocked = adding(createSimulation({ tankCapacity: 75 }, 1), 4, { type: 'addFish', species: 'neon_tetra' });
+  const empty = createSimulation({ tankCapacity: 75 }, 1);
   const refused = (state: SimulationState, chore: Chore): boolean => {
     const result = doChore(state, chore, DEFAULT_CONFIG);
     expect(result.state).toBe(state);

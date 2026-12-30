@@ -1,12 +1,12 @@
 import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import type { SimulationState } from '../../simulation/index.js';
-import { presetName, type PresetId } from '../../simulation/presets.js';
-import { presetLoadDestroys, presetLoadMessage } from '../build/index.js';
+import { presetOf, type PresetId } from '../../presets/authoring.js';
+import { presetLoadMessage } from '../build/index.js';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 
 export interface PresetLoad {
   current: PresetId;
-  /** Ask to load a preset. Asking for the loaded one starts it over. */
+  /** Ask to open a preset. Asking for the one already open puts it back as it was opened. */
   request: (id: PresetId) => void;
 }
 
@@ -20,11 +20,14 @@ const PresetLoadContext = createContext<PresetLoad | null>(null);
 export function PresetLoadProvider({
   current,
   state,
+  untouched,
   onLoad,
   children,
 }: {
   current: PresetId;
   state: SimulationState;
+  /** The tank stands as its preset opened it, so opening another costs nothing to ask about. */
+  untouched: boolean;
   onLoad: (id: PresetId) => void;
   children: React.ReactNode;
 }): React.JSX.Element {
@@ -32,10 +35,10 @@ export function PresetLoadProvider({
 
   const request = useCallback(
     (id: PresetId) => {
-      if (presetLoadDestroys(state, current)) setPending(id);
-      else onLoad(id);
+      if (untouched) onLoad(id);
+      else setPending(id);
     },
-    [state, current, onLoad]
+    [untouched, onLoad]
   );
   const value = useMemo<PresetLoad>(() => ({ current, request }), [current, request]);
 
@@ -44,9 +47,9 @@ export function PresetLoadProvider({
       {children}
       <ConfirmDialog
         isOpen={pending !== null}
-        title="Start a new tank?"
-        message={pending === null ? '' : presetLoadMessage(presetName(pending), state)}
-        confirmLabel="Start"
+        title="Open a preset?"
+        message={pending === null ? '' : presetLoadMessage(presetOf(pending), state)}
+        confirmLabel="Open"
         onConfirm={() => {
           if (pending !== null) onLoad(pending);
           setPending(null);

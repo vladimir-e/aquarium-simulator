@@ -9,9 +9,7 @@ import {
   type SimulationState,
 } from '../simulation/index.js';
 import { runForward, type Chore, type Keeper } from '../keeper/index.js';
-import { PRESETS, growPreset, openPreset, type Preset, type PresetId, type Recipe } from './index.js';
-
-const presetOf = (id: PresetId): Preset => PRESETS.find((preset) => preset.id === id)!;
+import { PRESETS, growPreset, openPreset, presetOf, type PresetId, type Recipe } from './index.js';
 
 const run = (state: SimulationState, keeper: Keeper, days: number): SimulationState =>
   runForward(state, { keeper, config: DEFAULT_CONFIG, days }).state;

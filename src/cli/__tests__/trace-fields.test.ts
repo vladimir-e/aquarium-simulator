@@ -1,13 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import { bloomAt } from '../../simulation/tests/blooms.js';
 import { ALGAE_KINDS, createSimulation } from '../../simulation/index.js';
-import { getPresetById } from '../../simulation/presets.js';
 import { renderTrace, TRACE_FIELDS } from '../format.js';
 import { snapshot } from '../history.js';
 import { snakeCase } from '../names.js';
 import { DEFAULT_CONFIG } from '../../simulation/config/index.js';
 
-const state = createSimulation(getPresetById('bare')!.config);
+const state = createSimulation({ tankCapacity: 40 });
 const history = [snapshot(state, DEFAULT_CONFIG)];
 
 describe('trace fields', () => {

@@ -45,7 +45,6 @@ import {
   levelInside,
   monodFactor,
   monodUptake,
-  risingRoot,
   stockLeft,
   thermalPace,
   type ThermalPace,
@@ -629,67 +628,6 @@ export function sustainedColony(
   const { growthRate, deathRate } = colonyRates(guild, temperature, oxygen, freeAmmonia, config);
   const lossRate = deathRate + shedRate;
   return growthRate > lossRate ? maxPopulation * (1 - lossRate / growthRate) : 0;
-}
-
-/** One habitat's settled colony. */
-export interface SettledColony {
-  /** Bacteria units. */
-  population: number;
-  /** mg of its substrate it takes an hour. */
-  load: number;
-}
-
-/**
- * One guild settled across the habitats, at the whole load or the whole
- * population asked for, or the most they sustain where that falls short.
- *
- * A habitat rests where growth meets decay, which fixes the level inside it;
- * its colony is what takes the delivery between that and the tank's level, plus
- * what is `made` there, mg an hour. Crowding lifts the level a fuller surface
- * needs, so a habitat's share follows its flow and its room, whichever is the
- * tighter. The cells drifting between habitats and the seeding trickle are left
- * out: the drift all but cancels over the tank, and the trickle is orders of
- * magnitude under either flow at any colony that is doing work.
- *
- * The load sets the colony and the pH what it holds: the ammonia climbs until
- * its free share feeds this population, in acid water as in alkaline. Oxygen
- * and the supply pace scale growth and throughput alike, so they cancel out of
- * the balance and move it by the death rate alone. The trace of NH₃ a settled
- * tank holds is far too little to slow NOB.
- */
-export function restingColony(
-  guild: Guild,
-  size: Partial<SettledColony>,
-  water: Pick<NitrifierWater, 'temperature' | 'ph'>,
-  oxygen: number,
-  quarters: Record<Habitat, Quarters>,
-  made: Record<Habitat, number> = mapHabitats(() => 0),
-  config: NitrogenCycleConfig = nitrogenCycleDefaults
-): Record<Habitat, SettledColony> {
-  const halfSaturation = substrateHalfSaturation(water, config)[guild];
-  const perCell = colonyCapacity(guild, 1, water.temperature, oxygen, config);
-  const { growthRate, deathRate } = colonyRates(guild, water.temperature, oxygen, 0, config);
-  const rest = growthRate > deathRate ? deathRate / growthRate : 1;
-
-  const settledAt = (level: number): Record<Habitat, SettledColony> =>
-    mapHabitats((habitat) => {
-      const { ceiling, flow } = quarters[habitat];
-      if (flow <= 0) return { population: 0, load: 0 };
-      const load = (inside: number): number =>
-        ceiling * perCell * Math.max(0, monodFactor(inside, halfSaturation) - rest);
-      const inside = levelInside(level + made[habitat] / flow, flow, load);
-      const utilization = Math.max(rest, monodFactor(inside, halfSaturation));
-      return { population: ceiling * (1 - rest / utilization), load: load(inside) };
-    });
-  // The utilization a level allows runs from 0 to 1 over every level there is.
-  const levelAt = (utilization: number): number => (halfSaturation * utilization) / (1 - utilization);
-  const past = (settled: Record<Habitat, SettledColony>): number => {
-    const all = Object.values(settled);
-    return size.load === undefined
-      ? sum(all.map(({ population }) => population)) - (size.population ?? 0)
-      : sum(all.map(({ load }) => load)) - size.load;
-  };
-  return settledAt(levelAt(risingRoot((utilization) => past(settledAt(levelAt(utilization))), 0, 1 - 1e-9)));
 }
 
 /**

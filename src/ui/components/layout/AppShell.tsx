@@ -151,7 +151,7 @@ export function AppShell({ sim, config }: AppShellProps): React.JSX.Element {
   useKeyboardShortcuts(shortcuts);
 
   return (
-    <PresetLoadProvider current={sim.currentPreset} state={sim.state} onLoad={sim.loadPreset}>
+    <PresetLoadProvider current={sim.currentPreset} state={sim.state} untouched={sim.untouched} onLoad={sim.loadPreset}>
       <div className="flex h-dvh flex-col bg-bg text-ink">
         <TopBar
           tick={sim.state.tick}
@@ -159,6 +159,7 @@ export function AppShell({ sim, config }: AppShellProps): React.JSX.Element {
           speed={sim.speed}
           onPlayPause={sim.togglePlayPause}
           onStep={sim.step}
+          onForward={sim.forward}
           onSpeedChange={sim.changeSpeed}
           needs={needs}
           actOpen={acts.palette}
@@ -205,6 +206,10 @@ export function AppShell({ sim, config }: AppShellProps): React.JSX.Element {
                 onStep={() => {
                   closeDrawers();
                   sim.step();
+                }}
+                onForward={(days) => {
+                  closeDrawers();
+                  sim.forward(days);
                 }}
                 tunablesModified={tunablesModified}
                 onTunables={toggleTunables}

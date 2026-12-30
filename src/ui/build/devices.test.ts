@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { colonised } from '../../simulation/tests/stocking.js';
 import { createSimulation, type SimulationState } from '../../simulation/index.js';
 import { DEFAULT_CONFIG } from '../../simulation/config/index.js';
 import { getFilterFlow } from '../../simulation/equipment/filter.js';
@@ -68,7 +69,7 @@ describe('equipmentRows', () => {
   });
 
   it('marks the biofilter on once it is cycled, and says so', () => {
-    const cycled = createSimulation({ tankCapacity: 40 }, { bacteria: 'cycled' });
+    const cycled = colonised(createSimulation({ tankCapacity: 40 }));
     const row = equipmentRows(cycled, readout(cycled), 'metric')[9];
 
     expect(row.on).toBe(true);

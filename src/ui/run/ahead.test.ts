@@ -6,7 +6,6 @@ import {
   bloomCoverage,
   createSimulation,
   dailyLightIntegral,
-  getPresetById,
   processBodies,
   stockColony,
   tick,
@@ -20,6 +19,7 @@ import { DEFAULT_CONFIG } from '../../simulation/config/index.js';
 import { mapPools } from '../../simulation/resources/index.js';
 import { holdingEggs } from '../../simulation/tests/fish.js';
 import { readHourAhead } from './ahead.js';
+import { colonised, stock, times } from '../../simulation/tests/stocking.js';
 import { bloomAt } from '../../simulation/tests/blooms.js';
 import { offshootStructure } from '../../simulation/plants/create-plant.js';
 
@@ -30,22 +30,27 @@ function ripe(fish: Fish, eggs: number): void {
 }
 
 /**
- * The planted preset, stocked, fed and recovering from a bad spell so every
+ * A planted tank, stocked, fed and recovering from a bad spell so every
  * organism is moving — but for a grown sword towering over the rest with a
  * full offshoot buffer, which buds, and a ripe female neon beside a ripe male,
  * who spawn.
  */
 function recovering(): SimulationState {
-  const preset = getPresetById('planted')!;
-  const stocked = createSimulation(preset.config, {
-    ...preset.seed,
-    plants: [
-      { species: 'amazon_sword', size: 100 },
-      { species: 'java_fern', count: 2, size: 60 },
-      { species: 'monte_carlo', count: 2, size: 40 },
-    ],
-    fish: [{ species: 'neon_tetra', count: 6 }],
-  });
+  const stocked = stock(
+    colonised(
+      createSimulation({
+        tankCapacity: 40,
+        light: { enabled: true, par: 90, schedule: { startHour: 8, duration: 10 } },
+        filter: { enabled: true, type: 'canister' },
+        co2Generator: { enabled: true },
+        substrate: { type: 'aqua_soil' },
+      })
+    ),
+    { type: 'addPlant', species: 'amazon_sword', initialSize: 100 },
+    ...times(2, { type: 'addPlant', species: 'java_fern', initialSize: 60 }),
+    ...times(2, { type: 'addPlant', species: 'monte_carlo', initialSize: 40 }),
+    ...times(6, { type: 'addFish', species: 'neon_tetra' })
+  );
   return produce(stocked, (draft) => {
     for (const plant of draft.plants) plant.condition = 60;
     const sword = draft.plants[0];
@@ -63,7 +68,7 @@ function recovering(): SimulationState {
 
 /** Two neons over a clutch of their eggs that hatches on the next tick. */
 function hatching(): SimulationState {
-  const stocked = createSimulation({ tankCapacity: 100 }, { fish: [{ species: 'neon_tetra', count: 2 }] });
+  const stocked = stock(createSimulation({ tankCapacity: 100 }), ...times(2, { type: 'addFish', species: 'neon_tetra' }));
   return produce(stocked, (draft) => {
     draft.clutches = [{ id: 'scattered', species: 'neon_tetra', eggs: 40, development: 0.9999 }];
   });
@@ -247,7 +252,7 @@ describe('readHourAhead', () => {
   });
 
   it('reads a livebearer as brooding in the hour she gives birth', () => {
-    const stocked = createSimulation({ tankCapacity: 100 }, { fish: [{ species: 'guppy', count: 2 }] });
+    const stocked = stock(createSimulation({ tankCapacity: 100 }), ...times(2, { type: 'addFish', species: 'guppy' }));
     const due = produce(stocked, (draft) => {
       Object.assign(draft.fish[0], { sex: 'female', health: 100 });
       ripe(draft.fish[0], 10);

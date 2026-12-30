@@ -18,6 +18,8 @@ import type { HistorySnapshot } from './history.js';
  * missing field. Parallel to the UI's `PERSISTENCE_VERSION`. Pre-launch
  * rule is reject, not migrate.
  *
+ * v30 starts every tank new. State drops `seed`. A v29 session opened off a
+ *    preset holds a biofilter, a bed and a hardness no tank lived into.
  * v29 put a bloom's light on its tissue. `OpticsConfig` trades
  *    `algaeAttenuationPerCm` and `algaeCoatOpticalDepth` for
  *    `algaeAbsorption`, `WaterChemistryConfig` gains

@@ -303,3 +303,9 @@ export const PRESETS: readonly Preset[] = [
   OVERCROWDED,
   DAILY_CHANGES,
 ];
+
+export function presetOf(id: string): Preset {
+  const preset = PRESETS.find((known) => known.id === id);
+  if (preset === undefined) throw new Error(`Unknown preset "${id}". Known: ${PRESETS.map((known) => known.id).join(', ')}`);
+  return preset;
+}
