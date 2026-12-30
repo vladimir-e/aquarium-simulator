@@ -160,12 +160,12 @@ const ROOT_STEPS = 100;
  *
  * The search steps by secant while the bracket closes fast and halves it when
  * it doesn't, and returns its lower edge, where the draws never sum past the
- * stock.
+ * stock. It opens at `from`: nearer the root, fewer steps.
  */
-export function stockLeft(stock: number, draw: (left: number) => number): number {
+export function stockLeft(stock: number, draw: (left: number) => number, from = stock): number {
   let low = 0;
   let high = stock;
-  let probe = stock;
+  let probe = Math.min(from, stock);
   let last: { probe: number; excess: number } | null = null;
   for (let step = 0; step < ROOT_STEPS && high - low > stock * ROOT_TOLERANCE; step++) {
     const width = high - low;

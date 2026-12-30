@@ -138,7 +138,7 @@ export interface Resources {
   temperature: number;
 
   // Passive resources (calculated each tick from equipment)
-  /** Colonisable area of the glass, the bed and the hardscape (cm²); the filter media stand apart */
+  /** Colonisable area of the open surfaces (cm²): the glass, the floor or the bed's top, and the hardscape; the bed's grains and the filter media stand apart */
   surface: number;
   /** Total water flow from all equipment (L/h) */
   flow: number;

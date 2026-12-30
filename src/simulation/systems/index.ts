@@ -57,7 +57,6 @@ export {
   colonyHour,
   colonyRates,
   nitrify,
-  filmVelocity,
   type ColonyRates,
   type Nitrified,
   type NitrifierWater,
@@ -109,8 +108,10 @@ export const coreSystems: System[] = [
  * it takes nothing from an empty one.
  */
 export function tierOxygen(state: SimulationState, tier: EffectTier, config: TunableConfig): number {
-  const draws = coreSystems.flatMap((system) => (system.tier === tier && system.oxygenDraw ? [system.oxygenDraw] : []));
-  const drawn = (oxygen: number): number => sum(draws.map((draw) => draw(state, oxygen, config)));
+  const draws = coreSystems.flatMap((system) =>
+    system.tier === tier && system.oxygenDraw ? [system.oxygenDraw(state, config)] : []
+  );
+  const drawn = (oxygen: number): number => sum(draws.map((draw) => draw(oxygen)));
   const given = -drawn(0);
   return stockLeft(state.resources.oxygen + given, (oxygen) => drawn(oxygen) + given);
 }

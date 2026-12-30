@@ -16,7 +16,6 @@ import {
 } from './heater.js';
 import { clearPlace, waterExtinction } from '../algae/index.js';
 import { atoUpdate } from './ato.js';
-import { calculateCirculation } from './circulation.js';
 import { getFilterSurface, getFilterFlow, isFilterAirDriven, type FilterType, type Filter, type FilterSpec, DEFAULT_FILTER, FILTER_TYPES, FILTER_SURFACE, FILTER_SPECS, FILTER_AIR_DRIVEN } from './filter.js';
 import { getPowerheadFlow, type PowerheadFlowRate, type Powerhead, DEFAULT_POWERHEAD, POWERHEAD_FLOW_LPH, POWERHEAD_FLOW_RATES } from './powerhead.js';
 import {
@@ -97,7 +96,7 @@ import {
 
 // Re-export equipment modules
 export { heaterUpdate, applyHeaterStateChange, calculateHeatingRate, HEATER_WATTAGE_OPTIONS };
-export { atoUpdate, calculateCirculation };
+export { atoUpdate };
 export { getFilterSurface, getFilterFlow, isFilterAirDriven, type FilterType, type Filter, type FilterSpec, DEFAULT_FILTER, FILTER_TYPES, FILTER_SURFACE, FILTER_SPECS, FILTER_AIR_DRIVEN };
 export { getPowerheadFlow, type PowerheadFlowRate, type Powerhead, DEFAULT_POWERHEAD, POWERHEAD_FLOW_LPH, POWERHEAD_FLOW_RATES };
 export {
@@ -271,6 +270,15 @@ export function calculatePassiveResources(
   );
 
   return { surface, light, flow: calculateCirculation(state), aeration: isAerated(state) };
+}
+
+/** L/h moving through the tank: the filter, the powerhead and the uplift of the air pump's bubbles, whichever run. */
+function calculateCirculation({ tank, equipment: { filter, powerhead, airPump } }: SimulationState): number {
+  return (
+    (filter.enabled ? getFilterFlow(filter.type, tank.capacity) : 0) +
+    (powerhead.enabled ? getPowerheadFlow(powerhead.flowRateGPH) : 0) +
+    (airPump.enabled ? getAirPumpFlow(tank.capacity) : 0)
+  );
 }
 
 /** Whether an air pump or an air-driven filter is running. */

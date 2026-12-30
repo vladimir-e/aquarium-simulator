@@ -125,10 +125,12 @@ export const gasExchangeSystem = {
   id: 'gas-exchange',
   tier: 'passive',
 
-  oxygenDraw(state: SimulationState, oxygen: number, config: TunableConfig): number {
-    const geConfig = config.gasExchange;
-    const { surface, bubbles } = oxygenGiven(state, oxygen, geConfig, surfaceFactors(state, geConfig));
-    return -(surface + bubbles);
+  oxygenDraw(state: SimulationState, config: TunableConfig): (oxygen: number) => number {
+    const factors = surfaceFactors(state, config.gasExchange);
+    return (oxygen) => {
+      const { surface, bubbles } = oxygenGiven(state, oxygen, config.gasExchange, factors);
+      return -(surface + bubbles);
+    };
   },
 
   update(state: SimulationState, config: TunableConfig, oxygen: number): Effect[] {

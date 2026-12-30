@@ -76,7 +76,6 @@ import {
   type ScalarResourceKey,
 } from '../resources/index.js';
 import { calculateFloorArea } from '../core/geometry.js';
-import { calculateCirculation } from '../equipment/circulation.js';
 import { getFilterFlow, getFilterSurface } from '../equipment/filter.js';
 import { getSubstrateSurface } from '../equipment/substrate.js';
 import { getPh } from '../core/carbonate.js';
@@ -237,7 +236,7 @@ export function colonyQuarters(
 ): Record<Habitat, Quarters> {
   const { filter, substrate } = equipment;
   const { capacity } = tank;
-  const turnover = calculateCirculation({ tank, equipment }) / capacity;
+  const turnover = resources.flow / capacity;
   return {
     surface: {
       ceiling: calculateMaxBacteria(resources.surface, config),
@@ -417,12 +416,14 @@ function habitatHour(
 ): HabitatHour {
   if (flow <= 0) return { oxygen: 0, freeAmmonia: 0, capacity: IDLE, drawn: IDLE, breathed: IDLE };
   const breathing = (inside: number): HabitatHour => {
-    const pace = (guild: Guild): number => maximum[guild] * nitrifierOxygenFactor(guild, inside, config);
-    const aob = flow * monodUptake(tank.aob, pace('aob') / flow, halfSaturation.aob);
+    const aobCapacity = maximum.aob * nitrifierOxygenFactor('aob', inside, config);
+    const aob = flow * monodUptake(tank.aob, aobCapacity / flow, halfSaturation.aob);
     const freeAmmonia = (tank.aob - aob / flow) * freeShare;
-    const capacity = { aob: pace('aob'), nob: pace('nob') * ammoniaInhibition('nob', freeAmmonia, config) };
+    const nobCapacity =
+      maximum.nob * nitrifierOxygenFactor('nob', inside, config) * ammoniaInhibition('nob', freeAmmonia, config);
+    const capacity = { aob: aobCapacity, nob: nobCapacity };
     const nitrite = tank.nob + (aob * NH3_TO_NO2_MASS_RATIO) / flow;
-    const nob = flow * monodUptake(nitrite, capacity.nob / flow, halfSaturation.nob);
+    const nob = flow * monodUptake(nitrite, nobCapacity / flow, halfSaturation.nob);
     const alive = survivalOxygenFactor(inside, config);
     const breathed = {
       aob: aob * O2_PER_NH3_OXIDIZED + upkeep.aob * alive,
@@ -479,6 +480,7 @@ const total = (of: 'drawn' | 'breathed', guild: Guild, { surface, bed, media }: 
  * The habitats' hour at the ammonia and the nitrite it leaves in the tank, so
  * together they never take more than the water holds. The two are solved as
  * one: the guilds share each habitat's oxygen, and NOB feed on what AOB make.
+ * Each search for the ammonia opens where the last one ended.
  */
 function settledHour(
   ammonia: number,
@@ -486,8 +488,11 @@ function settledHour(
   water: number,
   hourAt: (tank: Substrates) => Record<Habitat, HabitatHour>
 ): Record<Habitat, HabitatHour> {
-  const atNitrite = (nob: number): Record<Habitat, HabitatHour> =>
-    hourAt({ aob: stockLeft(ammonia, (left) => total('drawn', 'aob', hourAt({ aob: left / water, nob }))) / water, nob });
+  let ammoniaLeft = ammonia;
+  const atNitrite = (nob: number): Record<Habitat, HabitatHour> => {
+    ammoniaLeft = stockLeft(ammonia, (left) => total('drawn', 'aob', hourAt({ aob: left / water, nob })), ammoniaLeft);
+    return hourAt({ aob: ammoniaLeft / water, nob });
+  };
   const everyAtom = ammonia * NH3_TO_NO2_MASS_RATIO;
   const nitriteLeft = stockLeft(nitrite + everyAtom, (left) => {
     const hour = atNitrite(left / water);
@@ -507,47 +512,61 @@ function settledHour(
  * in a tank with no water.
  */
 export function nitrify(
-  { ammonia, nitrite, water, temperature, ph }: NitrifierWater,
+  water: NitrifierWater,
   colonies: Colonies,
   quarters: Record<Habitat, Quarters>,
   oxygen: number,
   config: NitrogenCycleConfig = nitrogenCycleDefaults
 ): Nitrified {
+  return nitrifying(water, colonies, quarters, config)(oxygen);
+}
+
+/** `nitrify` on this water and these colonies, for each oxygen the hour might leave. */
+function nitrifying(
+  { ammonia, nitrite, water, temperature, ph }: NitrifierWater,
+  colonies: Colonies,
+  quarters: Record<Habitat, Quarters>,
+  config: NitrogenCycleConfig
+): (oxygen: number) => Nitrified {
   const halfSaturation = substrateHalfSaturation({ temperature, ph }, config);
   const freeShare = unionizedAmmoniaFraction(ph, temperature);
+  const perCell: Vigour = {
+    maximum: mapGuilds((guild) => colonyMaximum(guild, 1, temperature, config)),
+    upkeep: mapGuilds(() => colonyUpkeep(1, temperature, config)),
+  };
   const vigour = mapHabitats((habitat): Vigour => {
-    const populations = mapGuilds((guild) => colonies[COLONY_KEYS[habitat][guild]]);
-    return {
-      maximum: mapGuilds((guild) => colonyMaximum(guild, populations[guild], temperature, config)),
-      upkeep: mapGuilds((guild) => colonyUpkeep(populations[guild], temperature, config)),
-    };
+    const scaled = (rate: Record<Guild, number>): Record<Guild, number> =>
+      mapGuilds((guild) => rate[guild] * colonies[COLONY_KEYS[habitat][guild]]);
+    return { maximum: scaled(perCell.maximum), upkeep: scaled(perCell.upkeep) };
   });
-  const hourAt = (tank: Substrates): Record<Habitat, HabitatHour> =>
-    mapHabitats((habitat) =>
-      habitatHour(vigour[habitat], quarters[habitat].flow, tank, oxygen, halfSaturation, freeShare, config)
-    );
-  const hour = water > 0 ? settledHour(ammonia, nitrite, water, hourAt) : hourAt({ aob: 0, nob: 0 });
+  return (oxygen) => {
+    const hourAt = (tank: Substrates): Record<Habitat, HabitatHour> =>
+      mapHabitats((habitat) =>
+        habitatHour(vigour[habitat], quarters[habitat].flow, tank, oxygen, halfSaturation, freeShare, config)
+      );
+    const hour = water > 0 ? settledHour(ammonia, nitrite, water, hourAt) : hourAt({ aob: 0, nob: 0 });
 
-  const ammoniaConsumed = total('drawn', 'aob', hour);
-  const nitriteProduced = ammoniaConsumed * NH3_TO_NO2_MASS_RATIO;
-  const nitriteConsumed = total('drawn', 'nob', hour);
+    const ammoniaConsumed = total('drawn', 'aob', hour);
+    const nitriteProduced = ammoniaConsumed * NH3_TO_NO2_MASS_RATIO;
+    const nitriteConsumed = total('drawn', 'nob', hour);
 
-  return {
-    ammoniaConsumed,
-    nitriteProduced,
-    nitriteConsumed,
-    nitrateProduced: nitriteConsumed * NO2_TO_NO3_MASS_RATIO,
-    oxygenConsumed: mapGuilds((guild) => total('breathed', guild, hour)),
-    alkalinityMoved: alkalinityMoved(ammoniaConsumed / MW_NH3, PROTONS_PER_N.nitrify),
-    oxygen: mapHabitats((habitat) => hour[habitat].oxygen),
-    freeAmmonia: mapHabitats((habitat) => hour[habitat].freeAmmonia),
-    capacity: mapGuilds((guild) => mapHabitats((habitat) => hour[habitat].capacity[guild])),
-    utilization: mapGuilds((guild) =>
-      mapHabitats((habitat) => {
-        const { capacity, drawn } = hour[habitat];
-        return capacity[guild] > 0 ? drawn[guild] / capacity[guild] : 0;
-      })
-    ),
+    return {
+      ammoniaConsumed,
+      nitriteProduced,
+      nitriteConsumed,
+      nitrateProduced: nitriteConsumed * NO2_TO_NO3_MASS_RATIO,
+      oxygenConsumed: mapGuilds((guild) => total('breathed', guild, hour)),
+      alkalinityMoved: alkalinityMoved(ammoniaConsumed / MW_NH3, PROTONS_PER_N.nitrify),
+      oxygen: mapHabitats((habitat) => hour[habitat].oxygen),
+      freeAmmonia: mapHabitats((habitat) => hour[habitat].freeAmmonia),
+      capacity: mapGuilds((guild) => mapHabitats((habitat) => hour[habitat].capacity[guild])),
+      utilization: mapGuilds((guild) =>
+        mapHabitats((habitat) => {
+          const { capacity, drawn } = hour[habitat];
+          return capacity[guild] > 0 ? drawn[guild] / capacity[guild] : 0;
+        })
+      ),
+    };
   };
 }
 
@@ -726,11 +745,14 @@ export const nitrogenCycleSystem = {
   id: 'nitrogen-cycle',
   tier: 'passive',
 
-  oxygenDraw(state: SimulationState, oxygen: number, config: TunableConfig): number {
+  oxygenDraw(state: SimulationState, config: TunableConfig): (oxygen: number) => number {
     const { resources } = state;
     const quarters = colonyQuarters(state, config.nitrogenCycle);
-    const { oxygenConsumed } = nitrify(nitrifierWater(resources), resources, quarters, oxygen, config.nitrogenCycle);
-    return getPpm(oxygenConsumed.aob + oxygenConsumed.nob, resources.water);
+    const hourOn = nitrifying(nitrifierWater(resources), resources, quarters, config.nitrogenCycle);
+    return (oxygen) => {
+      const { oxygenConsumed } = hourOn(oxygen);
+      return getPpm(oxygenConsumed.aob + oxygenConsumed.nob, resources.water);
+    };
   },
 
   update(state: SimulationState, config: TunableConfig, oxygen: number): Effect[] {

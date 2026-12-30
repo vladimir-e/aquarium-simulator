@@ -24,6 +24,7 @@ import {
   createHardscapeItem,
   type SimulationConfig,
 } from '../../simulation/index.js';
+import { writePassiveResources } from '../../simulation/equipment/index.js';
 import { fillFromTap, seedBed, seedColony } from '../../simulation/seed.js';
 import { celsius, createLog, measured } from '../../simulation/core/logging.js';
 import type { OpticsConfig } from '../../simulation/config/index.js';
@@ -585,10 +586,11 @@ export function useSimulation(initialPreset: PresetId = DEFAULT_PRESET_ID): UseS
 
   const updateFilterEnabled = useCallback((enabled: boolean) => {
     setState((current) =>
-      produceSettled(current, configRef.current.optics, (draft) => {
+      produce(current, (draft) => {
         const message = enabled ? 'Filter enabled' : 'Filter disabled';
         const log = createLog(draft.tick, 'equipment', 'info', message);
         draft.equipment.filter.enabled = enabled;
+        writePassiveResources(draft, configRef.current.optics);
         if (draft.tick === 0) seedColony(draft);
         draft.logs.push(log);
       })

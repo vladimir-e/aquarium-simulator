@@ -29,10 +29,10 @@ function fouled(food: number, oxygen: number): SimulationState {
 }
 
 const drawn = (tank: SimulationState, oxygen: number): number =>
-  sum(passive.map((system) => system.oxygenDraw?.(tank, oxygen, config) ?? 0));
+  sum(passive.map((system) => system.oxygenDraw?.(tank, config)(oxygen) ?? 0));
 const consumed = (tank: SimulationState, oxygen: number): number =>
-  sum([decompositionSystem, nitrogenCycleSystem].map((system) => system.oxygenDraw(tank, oxygen, config)));
-const given = (tank: SimulationState, oxygen: number): number => -gasExchangeSystem.oxygenDraw(tank, oxygen, config);
+  sum([decompositionSystem, nitrogenCycleSystem].map((system) => system.oxygenDraw(tank, config)(oxygen)));
+const given = (tank: SimulationState, oxygen: number): number => -gasExchangeSystem.oxygenDraw(tank, config)(oxygen);
 
 describe('tierOxygen', () => {
   it('leaves the water where what rot, both guilds and the air draw at that level meets the stock', () => {
