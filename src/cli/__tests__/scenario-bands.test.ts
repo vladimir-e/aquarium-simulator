@@ -57,6 +57,13 @@ describe('band classification', () => {
     expect(gradeReading(reading('temp'), 68, { day: 1, cycled: true, start: 68, lines: LINES, overrides })).toBe('G');
   });
 
+  it('reads a list of bands by the days each holds to, and the table’s own past the last', () => {
+    const wide: Band = { green: [0, 3], amber: [0, 6], why: '' };
+    const overrides = { no2: [{ ...wide, until: 15 }, { ...wide, green: [0, 1], until: 30 }] } as const;
+    const on = (day: number): unknown => gradeReading(reading('no2'), 2, { day, cycled: true, start: 0, lines: LINES, overrides });
+    expect([on(15), on(16), on(30), on(31)]).toEqual(['G', 'A', 'A', 'R']);
+  });
+
   it('grades ammonia and nitrite against the alert lines of the tank they stand in', () => {
     const shrimp = alertLines({ fish: [], colonies: [stockColony('cherry_shrimp', 5)] });
     const context = { day: 7, cycled: true, start: null };

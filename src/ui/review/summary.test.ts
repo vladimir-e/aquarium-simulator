@@ -8,6 +8,7 @@ const RUN: Tallies = {
   births: 18,
   alerts: 6,
   waterChangedL: 340,
+  foodFedG: 12.34,
 };
 
 describe('runTallies', () => {
@@ -19,6 +20,10 @@ describe('runTallies', () => {
   it('states the water changed in the reader’s own units', () => {
     expect(runTallies(RUN, 'metric').water.value).toBe('340 L');
     expect(runTallies(RUN, 'imperial').water.value).toBe('90 gal');
+  });
+
+  it('states the food put in by hand in grams', () => {
+    expect(runTallies(RUN, 'imperial').food.value).toBe('12.3 g');
   });
 });
 

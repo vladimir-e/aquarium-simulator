@@ -2,7 +2,6 @@ import {
   ALGAE,
   COLONY_SPECIES,
   COLONY_SPECIES_DATA,
-  MG_PER_G,
   bloomCoverage,
   colonyMass,
   countFry,
@@ -88,12 +87,12 @@ export const READINGS = {
   level: { name: 'water level', unit: '%', read: (s: SimulationState): number => (100 * s.resources.water) / s.tank.capacity },
   light: { name: 'surface PAR', unit: 'PAR', read: (s: SimulationState): number => s.resources.light },
   food: { name: 'food', unit: 'g', read: (s: SimulationState): number => s.resources.food.grams },
-  waste: { name: 'waste', unit: 'mg/L', read: (s: SimulationState): number => getPpm(s.resources.waste.grams * MG_PER_G, s.resources.water) },
+  waste: { name: 'waste', unit: 'g', read: (s: SimulationState): number => s.resources.waste.grams },
   mulm: {
     name: 'mulm',
-    unit: 'mg/L',
-    read: ({ equipment: { substrate }, tank }: SimulationState): number | null =>
-      substrate.type === 'none' ? null : getPpm(substrate.organicReserve.grams * MG_PER_G, tank.capacity),
+    unit: 'g',
+    read: ({ equipment: { substrate } }: SimulationState): number | null =>
+      substrate.type === 'none' ? null : substrate.organicReserve.grams,
   },
   plants: { name: 'plants', unit: '#', read: (s: SimulationState): number => s.plants.length },
   plant_size: { name: 'plant size Σ', unit: '%', read: (s: SimulationState): number => s.plants.reduce((sum, p) => sum + sizeOf(p), 0) },

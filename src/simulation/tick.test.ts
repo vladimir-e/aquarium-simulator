@@ -9,7 +9,6 @@ import { getSubstrateSurface } from './equipment/substrate.js';
 import { POWERHEAD_FLOW_LPH } from './equipment/powerhead.js';
 import type { HardscapeType } from './equipment/hardscape.js';
 import { dailyLightIntegral } from './equipment/light.js';
-import { BREEDING_TANK_MS } from './tests/breeding-tank.js';
 import { holdingEggs } from './tests/fish.js';
 import { spawnsAt } from './systems/brood.js';
 
@@ -236,16 +235,16 @@ describe('tick determinism', () => {
     expect(first.fish.length).toBeGreaterThan(5);
     expect(first).toEqual(second);
     expect(JSON.stringify(first)).toBe(JSON.stringify(second));
-  }, BREEDING_TANK_MS);
+  }, 60_000);
 
   it('sends the same tank down a different life on a different rng seed', () => {
     expect(fortnight(2026)).not.toEqual(fortnight(9001));
-  }, BREEDING_TANK_MS);
+  }, 60_000);
 
   it('picks up mid-stream when a serialised tank is handed back', () => {
     const halfway = fortnight(2026);
     const resumed: SimulationState = JSON.parse(JSON.stringify(halfway));
 
     expect(tick(resumed)).toEqual(tick(halfway));
-  }, BREEDING_TANK_MS);
+  }, 60_000);
 });

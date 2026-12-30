@@ -94,8 +94,8 @@ everything else is `info`.
 | `source` | The system that emitted it |
 | `severity` | `info` or `warning` |
 | `message` | Free text, for humans only; `{0}`, `{1}`… stand for its quantities |
-| `quantities` | Present where a line states a volume, a temperature or a bloom's coverage, kept in litres, °C and its 0–100 mass |
-| `event` | Present only on the moments a caller reacts to: every lifecycle one, and a water change |
+| `quantities` | Present where a line states a volume, a temperature, a weight or a bloom's coverage, kept in litres, °C, grams and its 0–100 mass |
+| `event` | Present only on the moments a caller reacts to: every lifecycle one, a water change and a feeding |
 | `count` | Present where one entry accounts for many organisms |
 
 A figure the reader has a unit for — a water change's volumes, the tank and room
@@ -103,9 +103,10 @@ a run was created with, a heater's target — stays a quantity rather than text,
 each reader renders the line in its own units: `logText(entry, format)`, metric
 unless handed a format.
 
-Ten typed events exist: `eggs-laid`, `eggs-hatched`, `fry-born`,
+Eleven typed events exist: `eggs-laid`, `eggs-hatched`, `fry-born`,
 `fish-died`, `colony-died`, `plant-died`, `plant-propagated`, `algae-died`,
-`fry-sold` and `water-changed`, whose first quantity is the volume taken out.
+`fry-sold`, `water-changed`, whose first quantity is the volume taken out, and
+`fed`, whose first is the food put in by hand.
 Four of them carry a count — a laying, a hatch, a live birth and a fry sale —
 because the number is the point. Deaths, offshoots and a bloom's or a colony's dying out are one entry per
 organism, so they need none; a bloom's states the coverage it took instead, so

@@ -21,12 +21,14 @@ export type LogEvent =
   | 'plant-propagated' // its offshoot buffer bought a new unit — a runner, plantlet or rhizome branch
   | 'algae-died' // a bloom there was any of to see died back at condition 0, stating the coverage it took
   | 'fry-sold' // the sell-fry action removed every fry at once
-  | 'water-changed'; // a water change, the volume taken out its first quantity
+  | 'water-changed' // a water change, the volume taken out its first quantity
+  | 'fed'; // a feeding by hand, the food put in its first quantity
 
 /** A figure a log line states, kept in engine units so each reader renders it in its own. */
 export type LogQuantity =
   | { kind: 'volume'; liters: number }
   | { kind: 'temperature'; celsius: number }
+  | { kind: 'mass'; grams: number }
   | { kind: 'coverage'; percent: number };
 
 export interface LogEntry {
@@ -50,6 +52,7 @@ export type LogText = Pick<LogEntry, 'message' | 'quantities'>;
 
 export const liters = (value: number): LogQuantity => ({ kind: 'volume', liters: value });
 export const celsius = (value: number): LogQuantity => ({ kind: 'temperature', celsius: value });
+export const grams = (value: number): LogQuantity => ({ kind: 'mass', grams: value });
 export const coverage = (value: number): LogQuantity => ({ kind: 'coverage', percent: value });
 
 /** A log line whose figures stay quantities: measured`Topped off: +${liters(x)}`. */
@@ -75,6 +78,8 @@ export const metricQuantity: QuantityFormat = (quantity) => {
       return `${quantity.liters.toFixed(1)} L`;
     case 'temperature':
       return `${quantity.celsius.toFixed(1)}°C`;
+    case 'mass':
+      return `${quantity.grams.toFixed(2)} g`;
     case 'coverage':
       return `${quantity.percent.toFixed(1)} %`;
   }

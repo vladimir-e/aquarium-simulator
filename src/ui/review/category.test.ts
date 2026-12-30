@@ -32,7 +32,7 @@ describe('categorizeLog', () => {
     for (const source of ['user', 'equipment', 'scrub']) {
       expect(categorizeLog(createLog(1, source, 'info', 'x'))).toBe('user');
     }
-    expect(categorizeLog(createLog(1, 'user', 'info', 'Water change', 'water-changed'))).toBe('user');
+    for (const event of ['water-changed', 'fed'] as const) expect(categorizeLog(createLog(1, 'user', 'info', 'x', event))).toBe('user');
   });
 
   it('falls back to sim for engine chatter without an event', () => {

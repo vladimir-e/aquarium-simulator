@@ -6,7 +6,7 @@ export default defineConfig({
   test: {
     include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
     environment: 'happy-dom',
-    // The invariants suite keeps whole tanks for months inside hooks; CI runs them several times slower than a dev machine.
+    // The invariants suite runs tanks for weeks inside hooks, and CI is several times slower than a dev machine.
     testTimeout: 30_000,
     hookTimeout: 60_000,
     coverage: {

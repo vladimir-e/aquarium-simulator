@@ -1,13 +1,12 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { performance } from 'node:perf_hooks';
-import { dayOf } from '../../keeper/index.js';
 import { DEFAULT_CONFIG } from '../../simulation/config/index.js';
 import { alertLines } from '../../simulation/livestock/tolerance.js';
 import { renderDiff, type Snapshot } from './diff.js';
 import { flagOf } from './schedule-flags.js';
-import { TABLE, bandOf, labelOf, type Band, type TableReading } from './readings.js';
+import { TABLE, bandOf, dayBands, labelOf, type DayBand, type TableReading } from './readings.js';
 import { renderHourly, renderTable, toJson } from './report.js';
-import { runScenario, type ScenarioResult } from './run.js';
+import { refusalsOf, runScenario } from './run.js';
 import { SETUPS, findSetup, type Setup } from './setups.js';
 import { applyTweaks, parseTweak, TWEAK_FLAGS, warn, type Tweak } from './tweaks.js';
 
@@ -66,30 +65,18 @@ export function parseScenarioArgs(argv: string[]): ScenarioArgs {
 
 function renderBands(setups: Setup[]): string {
   const range = ([lo, hi]: readonly [number, number]): string => `${lo}–${hi === Infinity ? '∞' : hi}`;
-  const line = (r: TableReading, band: Band): string =>
-    `${labelOf(r).padEnd(14)} G ${range(band.green)}  A ${range(band.amber)}${r.ofStart ? ' (× start)' : ''}  — ${band.why}`;
+  const line = (r: TableReading, { green, amber, why, until }: DayBand): string =>
+    `${labelOf(r).padEnd(14)} G ${range(green)}  A ${range(amber)}${r.ofStart ? ' (× start)' : ''}${until === undefined ? '' : ` to day ${until}`}  — ${why}`;
   const unstocked = alertLines({ fish: [], colonies: [] });
   const defaults = TABLE.flatMap((r) => {
     const band = bandOf(r, unstocked);
     return band === undefined ? [] : [line(r, band)];
   });
   const overrides = setups.flatMap((setup) => {
-    const lines = TABLE.flatMap((r) => {
-      const band = setup.bands?.[r.id];
-      return band === undefined ? [] : [line(r, band)];
-    });
+    const lines = TABLE.flatMap((r) => dayBands(setup.bands?.[r.id]).map((band) => line(r, band)));
     return lines.length === 0 ? [] : [[`${setup.name} overrides`, ...lines].join('\n')];
   });
   return [defaults.join('\n'), ...overrides].join('\n\n');
-}
-
-/** A line a chore the tank refused, by the first day it did, on the run's days or the life's where it was still being grown. */
-export function refusalsOf(label: string, { opened, refusals }: Pick<ScenarioResult, 'opened' | 'refusals'>): string[] {
-  const first = refusals.filter(({ type }, i) => refusals.findIndex((other) => other.type === type) === i);
-  return first.map(({ tick, type, message }) => {
-    const when = tick < opened.tick ? `day ${dayOf(tick)} of its life` : `day ${dayOf(tick - opened.tick)}`;
-    return `${label}, ${when}: ${type} refused: ${message}`;
-  });
 }
 
 export function scenariosCommand(argv: string[]): void {

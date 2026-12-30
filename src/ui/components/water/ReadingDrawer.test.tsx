@@ -25,7 +25,7 @@ afterEach(() => {
   cleanup();
 });
 
-function open(id: 'ammonia' | 'potassium' | 'waste'): HTMLElement {
+function open(id: 'ammonia' | 'potassium' | 'bed'): HTMLElement {
   render(<ReadingDrawer id={id} book={book} history={run.history} onClose={vi.fn()} />);
   return screen.getByRole('dialog', { name: book.byId[id].name });
 }
@@ -57,7 +57,7 @@ describe('ReadingDrawer', () => {
   });
 
   it('draws no week for a reading that draws none', () => {
-    const drawer = open('waste');
+    const drawer = open('bed');
 
     expect(within(drawer).queryByRole('img', { name: 'The last week' })).toBeNull();
   });

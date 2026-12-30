@@ -10,12 +10,10 @@ import {
   colonyMass,
   headCount,
   getDgh,
-  getDkh,
   getPh,
   kitDkh,
   unitParams,
   wellFed,
-  type AlgaeKind,
   type SimulationState,
 } from '../simulation/index.js';
 import { NUTRIENTS, type TunableConfig } from '../simulation/config/index.js';
@@ -41,8 +39,7 @@ import {
   type Status,
 } from '../ui/run/index.js';
 import type { Session } from './session.js';
-import type { BloomTrace, HistorySnapshot } from './history.js';
-import { snakeCase, type SnakeCase } from './names.js';
+import { READINGS, READING_IDS, type History, type ReadingId } from '../keeper/index.js';
 
 /** Convert a mass (mg) to concentration (ppm) given water volume (L). */
 function toPpm(massMg: number, waterL: number): number {
@@ -161,114 +158,10 @@ export function renderObserve(session: Session): string {
   return lines.join('\n');
 }
 
-/**
- * Every resource a snapshot carries, spelled out so that adding one to
- * `HistorySnapshot` without offering it to `trace` is a compile error.
- */
-const RESOURCE_FIELDS: Record<keyof HistorySnapshot['resources'], true> = {
-  water: true,
-  temperature: true,
-  surface: true,
-  flow: true,
-  light: true,
-  airFlow: true,
-  food: true,
-  waste: true,
-  ammonia: true,
-  nitrite: true,
-  nitrate: true,
-  phosphate: true,
-  potassium: true,
-  iron: true,
-  oxygen: true,
-  co2: true,
-  kh: true,
-  gh: true,
-  surfaceAob: true,
-  surfaceNob: true,
-  bedAob: true,
-  bedNob: true,
-  mediaAob: true,
-  mediaNob: true,
-};
+/** What a trace takes a column of: the tick and every reading the history records. */
+export const TRACE_FIELDS: readonly string[] = ['tick', ...READING_IDS];
 
-const DERIVED_FIELDS = [
-  'tick',
-  'fish_count',
-  'fish_avg_health',
-  'plant_count',
-  'plant_avg_condition',
-  'nh3_ppm',
-  'no2_ppm',
-  'no3_ppm',
-  'po4_ppm',
-  'ph',
-  'dkh',
-  'dgh',
-] as const;
-
-const BLOOM_KEYS = ['coverage', 'condition', 'reserve'] as const satisfies readonly (keyof BloomTrace)[];
-
-/** Each kind's bloom, a column per figure: `green_water_coverage`, `film_condition`… */
-const BLOOM_FIELDS = new Map<string, [AlgaeKind, keyof BloomTrace]>(
-  ALGAE_KINDS.flatMap((kind) =>
-    BLOOM_KEYS.map((key): [string, [AlgaeKind, keyof BloomTrace]] => [
-      `${snakeCase(kind)}_${key}`,
-      [kind, key],
-    ])
-  )
-);
-
-const RESOURCE_COLUMNS = new Map(
-  (Object.keys(RESOURCE_FIELDS) as (keyof HistorySnapshot['resources'])[]).map((key) => [snakeCase(key), key] as const)
-);
-
-export const TRACE_FIELDS: readonly string[] = [
-  ...DERIVED_FIELDS,
-  ...BLOOM_FIELDS.keys(),
-  ...RESOURCE_COLUMNS.keys(),
-];
-
-function getFieldValue(entry: HistorySnapshot, field: string): string {
-  const r = entry.resources;
-  const bloom = BLOOM_FIELDS.get(field);
-  if (bloom) return String(round(entry.algae[bloom[0]][bloom[1]], 2));
-  switch (field) {
-    case 'tick':
-      return String(entry.tick);
-    case 'fish_count':
-      return String(entry.fish.count);
-    case 'fish_avg_health':
-      return String(round(entry.fish.avgHealth, 2));
-    case 'plant_count':
-      return String(entry.plants.count);
-    case 'plant_avg_condition':
-      return String(round(entry.plants.avgCondition, 2));
-    case 'nh3_ppm':
-      return String(round(toPpm(r.ammonia, r.water), 4));
-    case 'no2_ppm':
-      return String(round(toPpm(r.nitrite, r.water), 4));
-    case 'no3_ppm':
-      return String(round(toPpm(r.nitrate, r.water), 3));
-    case 'po4_ppm':
-      return String(round(toPpm(r.phosphate, r.water), 4));
-    case 'ph':
-      return String(round(getPh(r), 3));
-    case 'dkh':
-      return String(round(getDkh(r.kh, r.water), 3));
-    case 'dgh':
-      return String(round(getDgh(r.gh, r.water), 3));
-    default: {
-      const key = RESOURCE_COLUMNS.get(field as SnakeCase<keyof typeof r>);
-      if (key === undefined) {
-        throw new Error(`Trace field "${field}" is offered but renders nothing.`);
-      }
-      const v = r[key];
-      if (typeof v === 'boolean') return v ? '1' : '0';
-      return String(round(v, 4));
-    }
-  }
-}
+const isReading = (field: string): field is ReadingId => Object.hasOwn(READINGS, field);
 
 export interface TraceOptions {
   fields: string[];
@@ -276,31 +169,17 @@ export interface TraceOptions {
   last?: number; // window in ticks
 }
 
-/** Render a CSV trace from a history array. */
-export function renderTrace(
-  history: HistorySnapshot[],
-  options: TraceOptions
-): string {
-  const fields = options.fields.length ? options.fields : ['tick'];
-  const every = options.every && options.every > 0 ? options.every : 1;
-  let window = history;
-  const lastWindow = options.last;
-  if (lastWindow && lastWindow > 0) {
-    const latest = history.at(-1)?.tick ?? 0;
-    window = history.filter((h) => h.tick > latest - lastWindow);
-  }
-  const sampled = window.filter((h) => h.tick % every === 0);
+/** A history as CSV, a row a sample, a reading the tank had nothing to give left blank. */
+export function renderTrace({ ticks, readings }: History, { fields, every = 1, last }: TraceOptions): string {
+  const columns = fields.filter((field) => field !== 'tick');
+  const unknown = columns.find((field) => !isReading(field));
+  if (unknown !== undefined) throw new Error(`Unknown trace field "${unknown}". Valid: ${TRACE_FIELDS.join(', ')}.`);
 
-  const header = ['tick', ...fields.filter((f) => f !== 'tick')];
-  // Up front, so a typo is named before any output rather than read as a
-  // column of blanks — and on an empty history, where no row would check it.
-  for (const field of header) {
-    if (!TRACE_FIELDS.includes(field)) {
-      throw new Error(`Unknown trace field "${field}". Valid: ${TRACE_FIELDS.join(', ')}.`);
-    }
-  }
-  const rows = sampled.map((entry) =>
-    header.map((f) => getFieldValue(entry, f)).join(',')
-  );
-  return [header.join(','), ...rows].join('\n');
+  const from = last === undefined ? -Infinity : (ticks.at(-1) ?? 0) - last;
+  const rows = ticks.flatMap((tick, i) => {
+    if (tick <= from || tick % every !== 0) return [];
+    const values = columns.filter(isReading).map((id) => readings[id][i] ?? null);
+    return [[tick, ...values.map((value) => (value === null ? '' : round(value, 4)))].join(',')];
+  });
+  return [['tick', ...columns].join(','), ...rows].join('\n');
 }

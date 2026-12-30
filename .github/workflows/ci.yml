@@ -78,6 +78,23 @@ jobs:
       - name: Grow every preset again and compare
         run: npm run presets:check
 
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run every preset and story
+        run: npm run validate
+
   test:
     runs-on: ubuntu-latest
     permissions:

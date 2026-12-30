@@ -1,10 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { DEFAULT_CONFIG } from '../../simulation/config/index.js';
 import { scheduledLightHistory } from '../../simulation/equipment/index.js';
-import { refusalsOf } from '../scenarios/command.js';
 import { TABLE } from '../scenarios/readings.js';
 import { toJson } from '../scenarios/report.js';
-import { runScenario, sampleDays } from '../scenarios/run.js';
+import { refusalsOf, runScenario, sampleDays } from '../scenarios/run.js';
 import { findSetup, keeperOf, openTank, type Setup } from '../scenarios/setups.js';
 
 describe('sampleDays', () => {

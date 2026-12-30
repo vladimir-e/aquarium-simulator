@@ -122,7 +122,7 @@ export type { DailySchedule } from './core/schedule.js';
 export { isScheduleActive, isValidSchedule, formatSchedule } from './core/schedule.js';
 
 // Logging
-export { celsius, coverage, createLog, liters, logText, measured, metricQuantity } from './core/logging.js';
+export { celsius, coverage, createLog, grams, liters, logText, measured, metricQuantity } from './core/logging.js';
 
 // Blending
 export { addTapWater, blend } from './core/blending.js';

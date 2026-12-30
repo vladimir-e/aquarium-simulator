@@ -7,10 +7,10 @@ import type { Tallies } from '../../keeper/index.js';
 import { formatVolume, type UnitSystem } from '../utils/units.js';
 import { formatElapsed } from '../utils/clock.js';
 
-export type TallyId = 'deaths' | 'births' | 'alerts' | 'water';
+export type TallyId = 'deaths' | 'births' | 'alerts' | 'water' | 'food';
 
 /** What the run cost, in the order History lays it out. */
-export const TALLY_ORDER: readonly TallyId[] = ['deaths', 'births', 'alerts', 'water'];
+export const TALLY_ORDER: readonly TallyId[] = ['deaths', 'births', 'alerts', 'water', 'food'];
 
 export interface Tally {
   label: string;
@@ -23,6 +23,7 @@ export function runTallies(tallies: Tallies, units: UnitSystem): Record<TallyId,
     births: { label: 'births', value: String(tallies.births) },
     alerts: { label: 'alerts', value: String(tallies.alerts) },
     water: { label: 'water changed', value: formatVolume(tallies.waterChangedL, units, 0) },
+    food: { label: 'fed by hand', value: `${tallies.foodFedG.toFixed(1)} g` },
   };
 }
 

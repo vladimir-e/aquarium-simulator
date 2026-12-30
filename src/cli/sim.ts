@@ -16,7 +16,7 @@ import {
   type ColonySpecies,
   type SimulationState,
 } from '../simulation/index.js';
-import { dayOf, runForward } from '../keeper/index.js';
+import { dayOf } from '../keeper/index.js';
 import { DEFAULT_CONFIG } from '../simulation/config/index.js';
 import { presetOf } from '../presets/authoring.js';
 import { emptyTank, openPreset } from '../presets/index.js';
@@ -24,12 +24,13 @@ import {
   loadSession,
   saveSession,
   createSession,
+  changeSession,
+  carrySession,
   type Session,
 } from './session.js';
 import { applyConfigSet } from './config-set.js';
 import { invokedDirectly } from './entry.js';
 import { parseDuration } from './duration.js';
-import { appendSnapshot, snapshot } from './history.js';
 import { renderObserve, renderTrace } from './format.js';
 import { runSmoke } from './smoke.js';
 import { SCENARIO_FLAGS, scenariosCommand } from './scenarios/command.js';
@@ -63,36 +64,9 @@ export function startingTank(
   return emptyTank({ ...preset, tank: { ...preset.tank, tankCapacity: capacity ?? preset.tank.tankCapacity } });
 }
 
-function advanceTicks(session: Session, count: number): Session {
-  const { config } = session;
-  let history = session.history;
-  // Always record the starting snapshot if history is empty.
-  if (history.length === 0) {
-    history = appendSnapshot(history, snapshot(session.state, config));
-  }
-  const { state } = runForward(session.state, {
-    keeper: { schedule: [] },
-    config,
-    untilTick: session.state.tick + count,
-    observe: (next) => {
-      history = appendSnapshot(history, snapshot(next, config));
-    },
-  });
-  return { ...session, state, history };
-}
-
-/** The session at `state`, its snapshot of the same tick replaced so observe reads the change. */
-function withState(session: Session, state: SimulationState): Session {
-  let history = session.history;
-  if (history.length > 0 && history[history.length - 1]!.tick === state.tick) {
-    history = history.slice(0, -1);
-  }
-  return { ...session, state, history: appendSnapshot(history, snapshot(state, session.config)) };
-}
-
 function applyAndRecord(session: Session, action: Action): { session: Session; message: string } {
   const { state, message } = applyAction(session.state, action, session.config);
-  return { session: withState(session, state), message };
+  return { session: changeSession(session, state), message };
 }
 
 /** The session with one config leaf set, its passive readings settled under the config it will run on. */
@@ -100,7 +74,7 @@ export function configureSession(session: Session, path: string, rawValue: strin
   const config = applyConfigSet(session.config, path, rawValue);
   const configured = { ...session, config };
   const settled = settlePassiveResources(session.state, config.optics);
-  return settled === session.state ? configured : withState(configured, settled);
+  return settled === session.state ? configured : changeSession(configured, settled);
 }
 
 function getByPath(obj: unknown, path: string[]): unknown {
@@ -277,10 +251,9 @@ function cmdNew(flags: Record<string, string>): void {
   }
   const state = startingTank(presetId, { capacity, empty: flags.empty !== undefined });
   const session = createSession(state, DEFAULT_CONFIG, flags.name ?? presetOf(presetId).name);
-  const recorded: Session = { ...session, history: appendSnapshot(session.history, snapshot(state, session.config)) };
-  saveSession(recorded);
+  saveSession(session);
   process.stdout.write(
-    `Created session "${recorded.name}" (preset: ${presetId}, ${state.tank.capacity}L, day ${dayOf(state.tick)}).\n`
+    `Created session "${session.name}" (preset: ${presetId}, ${state.tank.capacity}L, day ${dayOf(state.tick)}).\n`
   );
 }
 
@@ -376,7 +349,7 @@ function cmdTick(duration: string | undefined): void {
   if (!duration) throw new Error('tick requires a duration (e.g. 5d, 48h, 1).');
   const count = parseDuration(duration);
   const session = loadSession();
-  const next = advanceTicks(session, count);
+  const next = carrySession(session, count);
   saveSession(next);
   process.stdout.write(
     `Advanced ${count} tick${count === 1 ? '' : 's'}. Now at tick ${next.state.tick}.\n`
@@ -390,7 +363,7 @@ function cmdObserve(): void {
 
 function cmdTrace(flags: Record<string, string>): void {
   const session = loadSession();
-  const fields = (flags.fields ?? 'temperature,ph,nh3_ppm,no2_ppm,no3_ppm')
+  const fields = (flags.fields ?? 'temp,ph,tan,no2,no3')
     .split(',')
     .map((f) => f.trim())
     .filter(Boolean);

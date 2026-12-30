@@ -180,4 +180,9 @@ describe('tallies', () => {
       createLog(1, 'user', 'info', measured`Water change (removed ${liters(volume)}, added ${liters(99)})`, 'water-changed');
     expect(tallied(change(10), change(2.5)).waterChangedL).toBe(12.5);
   });
+
+  it('adds up the food the keeper put in', () => {
+    const { history } = hourly(neons, [{ every: 1, action: { type: 'feed', amount: 0.05 } }], 3 * 24);
+    expect(history.tallies.foodFedG).toBeCloseTo(0.15, 10);
+  });
 });

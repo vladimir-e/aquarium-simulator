@@ -8,9 +8,26 @@
 
 Run it after a mechanics change, before the scenarios, and commit what it saves.
 
+## Validation
+
+`npm run validate` runs a fixed list of cases across the machine's cores in about a minute, and exits non-zero naming whatever should hold and does not.
+
+- **Presets** — each opened and kept by its own keeper, read at days 15, 30, 90, 180 and 300, and graded on the scenario table's bands with the preset's own over them. Red fails; amber is printed.
+- **Stories** — a tank, a keeper, and what must happen to it, each check printed true or false with what was seen. False fails.
+
+A red or a story marked open, with the question it leaves, fails nothing and is listed at the end; one that comes to read true says so. A chore the tank refuses, or a figure that isn't finite, fails whatever the case.
+
+```bash
+npm run validate                                   # every case
+npm run validate -- community filter-off           # named cases
+npm run validate -- --json=/tmp/validate.json      # the same, machine-readable; bare --json prints it
+```
+
+The presets go by their ids and the stories by theirs: `new-tank-cycles`, `overfeeding-crashes`, `plants-against-algae`, `old-tank-collapses`, `filter-off`, `dead-fish-fouls`, `guppies-find-their-population`, `shrimp-find-their-population`, `snails-follow-the-food`. To look closer at a preset that went off, open it in the scenarios below: `npm run scenarios -- overcrowded --days=300`.
+
 ## Scenarios
 
-`npm run scenarios` runs every setup headless — a grown tank, and a keeper for it — and prints its readings at days 1, 7, 30, 90 and 300 after it is opened, each graded green/amber/red against a plausibility band. A run is 90 days by default and any length with `--days`; the final day is always sampled. Beside the water chemistry, `waste` reads the organic waste standing in the water and `mulm` what the bed holds, both in mg/L — mulm per litre of tank, `—` over a bare bottom. `AOB` and `NOB` are the nitrifying bacteria in bacteria units, `on media` the part of each on the filter media, and `fish mass mean` is grams a fish, all ungraded; `fish reserve` is how full the fish's reserves run, which drains weeks before `fish health` falls. Each species of snail or shrimp adds its mass in grams, 0 once it has died out, and its condition. A line under the table counts each species alive on every sample day, snails and shrimp by their head count.
+`npm run scenarios` runs every setup headless — a grown tank, and a keeper for it — and prints its readings at days 1, 7, 30, 90 and 300 after it is opened, each graded green/amber/red against a plausibility band. A run is 90 days by default and any length with `--days`; the final day is always sampled. Beside the water chemistry, `waste` reads the organic waste standing in the water and `mulm` what the bed holds, both in mg per litre of tank — `—` over a bare bottom. `AOB` and `NOB` are the nitrifying bacteria in bacteria units, `on media` the part of each on the filter media, and `fish mass mean` is grams a fish, all ungraded; `fish reserve` is how full the fish's reserves run, which drains weeks before `fish health` falls. Each species of snail or shrimp adds its mass in grams, 0 once it has died out, and its condition. A line under the table counts each species alive on every sample day, snails and shrimp by their head count.
 
 ```bash
 npm run scenarios                                  # every setup, 90 days
@@ -21,7 +38,7 @@ npm run scenarios -- --json=/tmp/before.json       # machine-readable results, `
 npm run scenarios -- --feed=1g --diff=/tmp/before.json  # only readings that moved against a saved run
 ```
 
-Setups: `nano`, `low-tech`, `high-tech`, `community`, `sword-gravel`, `low-flow`, `cold`, `hot`, `old-tank`, `guppy-pair`, `neon-pair`, `snail-boom`, `shrimp-tank`, `shrimp-fish`. `low-tech`, `high-tech`, `community` and `shrimp-tank` are presets; the rest are grown for the table.
+Setups: `nano`, `low-tech`, `high-tech`, `community`, `sword-gravel`, `low-flow`, `cold`, `hot`, `old-tank`, `guppy-pair`, `neon-pair`, `snail-boom`, `shrimp-tank`, `shrimp-fish`. `low-tech`, `high-tech`, `community` and `shrimp-tank` are presets; the rest are grown for the table. Any other preset runs when named by its id.
 
 Tweaks apply to every setup in the run, and what one touches decides the tank it opens:
 
@@ -93,7 +110,7 @@ npx tsx src/cli/sim.ts remove colony pest_snail 0.5   # a share of it, all by de
 npx tsx src/cli/sim.ts tick 5d
 
 npx tsx src/cli/sim.ts observe
-npx tsx src/cli/sim.ts trace --fields=temperature,ph,dkh,dgh,nh3_ppm,no3_ppm --every=1d
+npx tsx src/cli/sim.ts trace --fields=temp,ph,kh,gh,tan,no3 --every=1d
 
 npx tsx src/cli/sim.ts action feed 0.5
 npx tsx src/cli/sim.ts action waterChange 40
@@ -111,7 +128,7 @@ npx tsx src/cli/sim.ts smoke   # end-to-end wiring check
 
 The presets are `bare`, `starter-kit`, `aquascape-start`, `community` (the default), `low-tech-planted`, `nano-shrimp`, `high-tech`, `overcrowded` and `daily-changes`. A session ticks under no keeper: what is done to the tank is what its `action`s do.
 
-KH is stored signed, negative once acid has outrun the buffer: `observe` shows it as a test kit would, 0, while the `dkh` trace field and the scenario reading keep the sign as diagnostics.
+KH is stored signed, negative once acid has outrun the buffer: `observe` shows it as a test kit would, 0, while the `kh` trace field and the scenario reading keep the sign as diagnostics. A trace's fields are the readings a [history](https://docs.fishroom.app/concepts/the-keeper/#history) records, by id, in the engine's units.
 
 Durations accept `5d`, `48h`, or a bare integer (hours). `config set` holds a tunable to the range its `*ConfigMeta` declares. Where anything is planted, `observe` reads the planting's budget: its mean reserve on the Plants line, and on the Nutrients line the store running its Droop limit lowest, % full, with the console's nutrient alert.
 

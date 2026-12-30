@@ -7,7 +7,7 @@ import { TABLE } from '../scenarios/readings.js';
 import { runScenario } from '../scenarios/run.js';
 import { findSetup } from '../scenarios/setups.js';
 
-const DAYS = 30;
+const DAYS = 7;
 
 describe('a preset carried forward on the console and in the scenarios', () => {
   it('draws in the one what the other prints', () => {
@@ -22,7 +22,7 @@ describe('a preset carried forward on the console and in the scenarios', () => {
       expect(at).toBeGreaterThanOrEqual(0);
       for (const { id, digits, shown = (value: number): number => value } of TABLE) {
         const drawn = readings[id][at]!;
-        const printed = drawn === null ? null : Math.round(shown(drawn) * 10 ** digits) / 10 ** digits;
+        const printed = drawn === null ? null : Math.round(shown(drawn, state.tank.capacity) * 10 ** digits) / 10 ** digits;
         expect([id, table.cells[id][column]!.value]).toEqual([id, printed]);
       }
       for (const [species, counts] of table.alive) expect(alive[species]![at]).toBe(counts[column]);

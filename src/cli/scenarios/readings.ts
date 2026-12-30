@@ -1,3 +1,4 @@
+import { MG_PER_G } from '../../simulation/index.js';
 import { CO2_EDGE } from '../../simulation/livestock/tolerance.js';
 import type { ToxinVector } from '../../simulation/config/livestock.js';
 import { BLOOM_COVERAGE_LINE } from '../../simulation/alerts/bloom.js';
@@ -18,8 +19,8 @@ export type Grade = 'G' | 'A' | 'R';
 export interface TableReading<Id extends ReadingId = ReadingId> {
   id: Id;
   digits: number;
-  /** The recorded value in the table's own unit, and that unit, where it prints another. */
-  shown?: (value: number) => number;
+  /** The recorded value in the table's own unit, for a tank of so many litres, and that unit, where it prints another. */
+  shown?: (value: number, litres: number) => number;
   unit?: string;
   /** Left out where no size is right or wrong: the value prints ungraded. A toxin's is read off the tank's `alertLines`. */
   band?: Band | ((lines: ToxinVector) => Band);
@@ -34,6 +35,8 @@ export interface TableReading<Id extends ReadingId = ReadingId> {
 }
 
 const ANY = Infinity;
+
+const mgPerLitre = (grams: number, litres: number): number => (grams * MG_PER_G) / litres;
 
 const BLOOM_WHY: Record<AlgaeKind, string> = {
   greenWater: 'a trace in the water is normal; the water going green is not',
@@ -131,7 +134,9 @@ const DEFINITIONS = [
   },
   {
     id: 'waste',
+    unit: 'mg/L',
     digits: 2,
+    shown: mgPerLitre,
     band: {
       green: [0, 10],
       amber: [0, 50],
@@ -140,7 +145,9 @@ const DEFINITIONS = [
   },
   {
     id: 'mulm',
+    unit: 'mg/L',
     digits: 1,
+    shown: mgPerLitre,
     band: {
       green: [0, 100],
       amber: [0, 500],
@@ -230,7 +237,14 @@ export const labelOf = ({ id }: Pick<TableReading, 'id'>): string => READINGS[id
 
 export const unitOf = ({ id, unit }: Pick<TableReading, 'id' | 'unit'>): string => unit ?? READINGS[id].unit;
 
-export type BandOverrides = Partial<Record<TableId, Band>>;
+/** A band held through day `until` of the run, or to its end without one. */
+export type DayBand = Band & { until?: number };
+
+/** A tank's own bands in place of the table's. A list is read in order of its days; past the last of them the table's holds again. */
+export type BandOverrides = Partial<Record<TableId, Band | readonly DayBand[]>>;
+
+export const dayBands = (override: Band | readonly DayBand[] | undefined): readonly DayBand[] =>
+  override === undefined ? [] : 'why' in override ? [override] : override;
 
 const UNCYCLED_GRACE_DAYS = 30;
 
@@ -263,7 +277,8 @@ export function gradeReading(
 ): Grade | null {
   if (value === null) return null;
   if (reading.cycle && !cycled && day < UNCYCLED_GRACE_DAYS) return null;
-  const band = overrides?.[reading.id] ?? bandOf(reading, lines);
+  const own = dayBands(overrides?.[reading.id]).find(({ until = Infinity }) => day <= until);
+  const band = own ?? bandOf(reading, lines);
   if (band === undefined) return null;
   if (!reading.ofStart) return classify(value, band);
   return start === null || start <= 0 ? null : classify(value / start, band);

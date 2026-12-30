@@ -1,4 +1,3 @@
-import { CO2_EDGE } from '../../simulation/livestock/tolerance.js';
 import type { SimulationState, TunableConfig } from '../../simulation/index.js';
 import { doChore, type Keeper, type Schedule } from '../../keeper/index.js';
 import {
@@ -6,6 +5,7 @@ import {
   HIGH_TECH,
   LOW_TECH_PLANTED,
   NANO_SHRIMP,
+  PRESETS,
   RATION,
   emptyTank,
   ration,
@@ -13,6 +13,7 @@ import {
   type Recipe,
 } from '../../presets/authoring.js';
 import { openGrown } from '../presets/cache.js';
+import { PRESET_BANDS } from './preset-bands.js';
 import type { BandOverrides } from './readings.js';
 import {
   BETTA_NANO,
@@ -36,6 +37,8 @@ export interface Setup {
   keeper: Keeper;
   /** Opened on day 1 of its life instead of its age, everything ever put in it there at once. */
   uncycled?: boolean;
+  /** What befalls the tank as it is opened, that no keeper does. */
+  befalls?: (opened: SimulationState) => SimulationState;
   bands?: BandOverrides;
 }
 
@@ -44,15 +47,19 @@ const STOCKING = new Set(['addPlant', 'addFish', 'addColony']);
 /** The entries of a life that put something living in the tank. */
 export const stockingOf = ({ life }: Recipe): Recipe['life'] => life.filter(({ action }) => STOCKING.has(action.type));
 
-export function openTank({ recipe, uncycled }: Setup, config: TunableConfig): Grown {
-  if (!uncycled) return openGrown(recipe, config);
-  return stockingOf(recipe).reduce<Grown>(
+/** The tank new, with everything its life ever puts in it there at once. */
+const stockedAtOnce = (recipe: Recipe, config: TunableConfig): Grown =>
+  stockingOf(recipe).reduce<Grown>(
     ({ state, refusals }, { action }) => {
       const { state: next, message, refused } = doChore(state, action, config);
       return { state: next, refusals: refused ? [...refusals, { tick: 0, type: action.type, message }] : refusals };
     },
     { state: emptyTank(recipe, config), refusals: [] }
   );
+
+export function openTank({ recipe, uncycled, befalls = (tank): SimulationState => tank }: Setup, config: TunableConfig): Grown {
+  const { state, refusals } = uncycled ? stockedAtOnce(recipe, config) : openGrown(recipe, config);
+  return { state: befalls(state), refusals };
 }
 
 const shifted = (schedule: Schedule, days: number): Schedule =>
@@ -68,7 +75,8 @@ export const keeperOf = ({ keeper }: Setup, { tick }: SimulationState): Keeper =
   schedule: shifted(keeper.schedule, tick / 24),
 });
 
-const setup = (name: string, about: string, recipe: Recipe, bands?: BandOverrides): Setup => ({
+/** A recipe's tank, kept on by the keeper its recipe hands it over with. */
+export const setup = (name: string, about: string, recipe: Recipe, bands?: BandOverrides): Setup => ({
   name,
   about,
   recipe,
@@ -76,24 +84,19 @@ const setup = (name: string, about: string, recipe: Recipe, bands?: BandOverride
   bands,
 });
 
-const overfed = ({ keeper, ...rest }: Setup): Setup => ({
+/** The setup fed so many times its ration. */
+export const overfed = (times: number, { keeper, ...rest }: Setup): Setup => ({
   ...rest,
   keeper: {
     ...keeper,
-    schedule: keeper.schedule.map((entry) => ('shareOfStock' in entry.action ? ration(3 * RATION) : entry)),
+    schedule: keeper.schedule.map((entry) => ('shareOfStock' in entry.action ? ration(times * RATION) : entry)),
   },
 });
 
 export const SETUPS: Setup[] = [
   setup('nano', '5 gal nano, one betta over a few epiphytes', BETTA_NANO),
   setup('low-tech', '20 gal low-tech planted, tetras and cories', LOW_TECH_PLANTED),
-  setup('high-tech', '40 gal high-tech planted, CO₂ and daily dosing', HIGH_TECH, {
-    co2: {
-      green: [15, CO2_EDGE],
-      amber: [8, CO2_EDGE],
-      why: 'injected tanks aim 20–30 mg/L while the lights are on',
-    },
-  }),
+  setup('high-tech', '40 gal high-tech planted, CO₂ and daily dosing', HIGH_TECH, PRESET_BANDS['high-tech']),
   setup('community', '75 gal community, angelfish over schooling fish, a few easy plants', COMMUNITY),
   setup(
     'sword-gravel',
@@ -141,6 +144,7 @@ export const SETUPS: Setup[] = [
     },
   }),
   overfed(
+    3,
     setup(
       'snail-boom',
       '20 gal of small fish fed three times their ration, ten bladder snails just in — --feed=1% is the ration',
@@ -154,13 +158,7 @@ export const SETUPS: Setup[] = [
       }
     )
   ),
-  setup('shrimp-tank', '10 gal nano on wood and epiphytes, cherry shrimp and no fish', NANO_SHRIMP, {
-    cherry_shrimp_mass: {
-      green: [0.15, 5],
-      amber: [0.05, 10],
-      why: 'cherry shrimp with nothing to eat them breed until the tank is full of them',
-    },
-  }),
+  setup('shrimp-tank', '10 gal nano on wood and epiphytes, cherry shrimp and no fish', NANO_SHRIMP, PRESET_BANDS['nano-shrimp']),
   setup('shrimp-fish', 'the shrimp tank with six neon tetras just in', SHRIMP_FISH, {
     cherry_shrimp_mass: {
       green: [0.02, 0.5],
@@ -170,10 +168,15 @@ export const SETUPS: Setup[] = [
   }),
 ];
 
+/** Every preset under the keeper it is handed over with: what `npm run validate` holds to its bands. */
+export const PRESET_SETUPS: Setup[] = PRESETS.map((preset) => setup(preset.id, preset.blurb, preset, PRESET_BANDS[preset.id]));
+
+/** A setup of the table's own, or a preset by its id. */
 export function findSetup(name: string): Setup {
-  const setup = SETUPS.find((s) => s.name === name);
+  const known = [...SETUPS, ...PRESET_SETUPS];
+  const setup = known.find((s) => s.name === name);
   if (setup === undefined) {
-    throw new Error(`Unknown setup "${name}". Known: ${SETUPS.map((s) => s.name).join(', ')}`);
+    throw new Error(`Unknown setup "${name}". Known: ${[...new Set(known.map((s) => s.name))].join(', ')}`);
   }
   return setup;
 }

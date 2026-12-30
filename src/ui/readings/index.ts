@@ -240,6 +240,7 @@ export interface TankInput {
 type Series = (history: History) => number[];
 
 const RECORDED: Partial<Record<ReadingId, RecordedId>> = {
+  waste: 'waste',
   ammonia: 'tan',
   nitrite: 'no2',
   nitrate: 'no3',
@@ -621,7 +622,7 @@ export function readTank({ state, config, history, units }: TankInput): ReadingB
         { label: 'Settling into the bed', rate: ratePerHour(-waste.settled, 'g') },
         ...(waste.grazed > 0 ? [{ label: 'Eaten by the colonies', rate: ratePerHour(-waste.grazed, 'g') }] : []),
       ],
-      series: null,
+      series: tape.seriesOf('waste'),
     },
     ammonia: fromWater('ammonia', tape, {
       reading: read('ammonia'),

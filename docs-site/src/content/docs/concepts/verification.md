@@ -1,6 +1,6 @@
 ---
 title: Verification
-description: Mechanics are built first and tuned last; the scenario runner judges whole tanks, and tests pin formulas and invariants.
+description: Mechanics are built first and tuned last; validation judges whole tanks, and tests pin formulas and invariants.
 ---
 
 ## Build first, tune last
@@ -10,26 +10,57 @@ direction. Tuning its constants to real-tank numbers comes after the mechanics
 around it exist, because every new mechanic shifts the chemistry the old ones
 were tuned against.
 
-## Whole tanks: the scenario runner
+## Whole tanks: validation
 
-Whole-tank behaviour is judged by running grown tanks headless — some of them
-[presets](/reference/presets/), the rest grown to press one mechanic: a cold room
-and a hot one, soft water left to run out, a pair left to breed, snails overfed —
-each under [a keeper](/concepts/the-keeper/), read off the run's [history](/concepts/the-keeper/#history) at fixed days and always on the last one. Each reading but the
-sizes with no right value, a colony's and a fish's mean mass, is graded against a
-plausibility band:
+Whole-tank behaviour is judged by running grown tanks headless, each under
+[a keeper](/concepts/the-keeper/), and reading them off the run's
+[history](/concepts/the-keeper/#history). `npm run validate` runs a fixed list
+of cases and fails when one that should hold does not. It is the gate, and CI
+runs it on every change.
 
-| Grade | Meaning |
+**Every [preset](/reference/presets/)** is opened and kept by its own keeper,
+and read at days 15, 30, 90, 180 and 300. Each reading is graded against a
+plausibility band — wide, what a fishkeeper would accept — but the few with no
+right value, a colony's size and a fish's mean mass among them:
+
+| Grade | Meaning | What it does |
+|---|---|---|
+| Green | Inside what a real tank of that kind shows | |
+| Amber | Unusual but possible — worth a look | Reported |
+| Red | Not something a real tank does | Fails the run |
+
+A preset's character sets bands of its own over the general ones, and a band can
+hold for only the days a tank is settling: nitrite may stand at 3 ppm in the
+starter kit's first month, and at no other time.
+
+**Every story the hobby tells** is a tank, a keeper whose care or neglect makes
+it, and a check of what must happen. A check is a relation over the run, often
+against the same tank kept well, and never a pinned number.
+
+| Story | What must happen |
 |---|---|
-| Green | Inside what a real tank of that kind shows |
-| Amber | Unusual but possible — worth a look |
-| Red | Not something a real tank does |
+| A new tank cycles | Ammonia peaks and falls, nitrite after it, nitrate rises, and both toxins end under their alert lines |
+| Overfeeding crashes a full tank | Waste piles up, free ammonia passes its line, oxygen sags and the fish die; on the ration they live |
+| Plants and algae fight for the light | Under long bright days a sparse tank ends far more covered than a planted one, whose plants hold |
+| An old tank's pH collapses | KH runs out, pH falls, ammonium stands harmless until a big change with harder water makes it toxic |
+| A filter left off crashes the colony | The bacteria on the media die, ammonia and nitrite rise, and the colony is weeks growing back |
+| A dead fish fouls the water | In a small tank its body raises ammonia; taken out, it does not |
+| A stocked tank finds its population | A guppy pair, and a shrimp colony, multiply and then level off |
+| A snail boom follows the food | An overfed colony ends several times a rationed one |
 
+A case the engine does not get right yet is marked open, with the question it
+leaves. Open cases run and print like the rest, listed at the end, and fail
+nothing until they are held to hold.
+
+## Trying things: the scenario table
+
+`npm run scenarios` is the same machinery for exploring: more tanks — a cold room
+and a hot one, soft water left to run out, a pair left to breed — run for any
+length, their readings graded on the same bands and none of it a verdict.
 Per-action flags replay a tank under a different keeper: more food, no water
 changes, extra fish, a heater that fails. A run saved as a baseline can be
 diffed against a later one, so a change shows as the few readings it moved.
-Amber and red are questions to reason about, not failures to fix — a constant is
-never moved during build-out just to turn a cell green.
+A constant is never moved during build-out just to turn a cell green.
 
 ## Tests: formulas and invariants
 
@@ -50,7 +81,6 @@ keeper and die without the water changes.
 
 ## Source
 
-The scenario runner and its bands live under `src/cli/scenarios/`, the invariant
-tests under `src/simulation/tests/` — those that run over the scenario tanks
-under `src/cli/__tests__/` — and the constants under
-`src/simulation/config/`.
+The scenario table and its bands live under `src/cli/scenarios/`, the validation
+cases under `src/cli/validate/`, the invariant tests under
+`src/simulation/tests/`, and the constants under `src/simulation/config/`.

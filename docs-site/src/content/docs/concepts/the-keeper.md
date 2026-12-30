@@ -85,7 +85,7 @@ A history is a table of plain data: a row a sample, a column a reading.
 | `alive` | How many of each species stood at each sample, snails and shrimp by their head count |
 | `chores` | Each chore that changed the tank, on the tick the keeper came to it |
 | `refusals` | Each chore the tank would not take, when, and the reason |
-| `tallies` | What the run added up to: its hours, deaths, births, alerts, and litres of water changed |
+| `tallies` | What the run added up to: its hours, deaths, births, alerts, litres of water changed, and grams of food put in by hand |
 
 A reading is defined once — a name, a unit and how it is read off a tank — and
 its value is kept in the engine's units, unrounded. °F, a kit's floor under KH and

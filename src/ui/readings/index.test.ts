@@ -172,7 +172,6 @@ describe('readTank', () => {
     const producing = book.waste.sources.filter((source) => source.gramsPerHour > 0);
 
     expect(book.byId.waste.fills).toHaveLength(producing.length);
-    expect(book.byId.waste.series).toBeNull();
   });
 
   it('leaves the waste marker where the pool stands, on a scale that does not follow it', () => {
@@ -261,7 +260,7 @@ describe('readTank', () => {
   it('gives every reading a home in the history, or admits it has none', () => {
     const { byId } = read(stocked(1));
     expect(byId.oxygen.series).not.toBeNull();
-    expect(byId.waste.series).toBeNull();
+    expect(byId.bed.series).toBeNull();
   });
 });
 

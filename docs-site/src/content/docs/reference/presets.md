@@ -71,7 +71,7 @@ of its state, and the test suite fails when a stamp no longer matches. A stamp
 cannot see a change to a mechanic, so the check that can grows the tank again.
 Both commands fail on a life that asks for a chore its tank refuses.
 
-The [scenario tanks](/concepts/verification/#whole-tanks-the-scenario-runner) are
+The [scenario tanks](/concepts/verification/#trying-things-the-scenario-table) are
 recipes too, grown and saved the same way.
 
 ## Source
