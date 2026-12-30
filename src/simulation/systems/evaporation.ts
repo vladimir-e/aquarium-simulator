@@ -4,8 +4,8 @@
  * over the surface is what resists it, so how the water under it moves is left
  * out. A lid holds a saturated layer in and passes a share.
  *
- * Only water goes: all that is dissolved in it stays, the gases too, and
- * concentrates.
+ * Only water goes: all that is dissolved in it stays and concentrates, the
+ * oxygen and the carbon in all its forms too.
  */
 
 import type { Effect } from '../core/effects.js';
@@ -13,9 +13,11 @@ import type { SimulationState, LidType } from '../state.js';
 import type { System } from './types.js';
 import type { TunableConfig } from '../config/index.js';
 import { type EvaporationConfig, evaporationDefaults } from '../config/evaporation.js';
+import { freeCo2, totalCarbon } from '../core/carbonate.js';
 import { HOURS_PER_DAY } from '../core/clock.js';
 import { saturationVapourPressure, vapourDensity } from '../core/gases.js';
 import { calculateWaterSurface } from '../core/geometry.js';
+import { getDkh } from '../resources/helpers.js';
 
 /** Share of the open surface's vapour each lid lets past. */
 export const LID_TRANSMISSION: Record<LidType, number> = {
@@ -57,15 +59,17 @@ export const evaporationSystem = {
   tier: 'immediate',
 
   update(state: SimulationState, config: TunableConfig): Effect[] {
-    const { water, oxygen, co2 } = state.resources;
+    const { water, oxygen, co2, kh } = state.resources;
     const lost = calculateEvaporation(state, config.evaporation);
     if (lost === 0) return [];
     const left = water - lost;
-    const concentrated = (level: number): number => (left > 0 ? (level * lost) / left : 0);
+    const dried: Effect = { tier: 'immediate', resource: 'water', delta: -lost, source: 'evaporation' };
+    if (left <= 0) return [dried];
+    const carbon = (totalCarbon(co2, getDkh(kh, water)) * water) / left;
     return [
-      { tier: 'immediate', resource: 'water', delta: -lost, source: 'evaporation' },
-      { tier: 'immediate', resource: 'oxygen', delta: concentrated(oxygen), source: 'evaporation' },
-      { tier: 'immediate', resource: 'co2', delta: concentrated(co2), source: 'evaporation' },
+      dried,
+      { tier: 'immediate', resource: 'oxygen', delta: (oxygen * lost) / left, source: 'evaporation' },
+      { tier: 'immediate', resource: 'co2', delta: freeCo2(carbon, getDkh(kh, left)) - co2, source: 'evaporation' },
     ];
   },
 } satisfies System;

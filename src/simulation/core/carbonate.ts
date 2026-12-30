@@ -85,9 +85,12 @@ export function boundCarbon(co2: number, dkh: number): number {
   return bicarbonate + carbonate;
 }
 
+/** mg/L of CO₂ in the water in all its forms. */
+export const totalCarbon = (co2: number, dkh: number): number => co2 + boundCarbon(co2, dkh);
+
 /** The CO₂ (mg/L) that stands free where water of this KH holds `carbon` mg/L of it in all its forms. */
 export const freeCo2 = (carbon: number, dkh: number): number =>
-  risingRoot((co2) => co2 + boundCarbon(co2, dkh) - carbon, 0, carbon);
+  risingRoot((co2) => totalCarbon(co2, dkh) - carbon, 0, carbon);
 
 /** The free CO₂ water is worth to a leaf: what it holds, and its bicarbonate at the leaf's affinity for it. */
 export const usableCarbon = ({ co2, bicarbonate }: InorganicCarbon, bicarbonateAffinity: number): number =>

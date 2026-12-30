@@ -160,7 +160,7 @@ const DEFINITIONS = [
     unit: '',
     digits: 2,
     read: (s): number => getPh(s.resources),
-    band: { green: [6, 8.5], amber: [5.5, 9], why: 'under a room’s air 5 dKH stands at 8.1 and 10 dKH at 8.4, and plants lift it a few tenths by afternoon; past 8.5 every fish here is out of its range, and past 9 the water is stripped of carbon' },
+    band: { green: [6, 8.2], amber: [5.5, 8.8], why: 'under a room’s air 5 dKH stands at 8.1 and 10 dKH at 8.4, and plants lift it a few tenths by afternoon; soft-water fish are past their range above about 8, and every fish here past 8.5' },
   },
   {
     id: 'kh',

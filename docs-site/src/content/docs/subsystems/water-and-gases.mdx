@@ -9,13 +9,13 @@ import { Badge } from '@astrojs/starlight/components';
 
 Oxygen and CO₂ are stored as concentrations and relax toward balance with the
 room's air at a rate the surface and an air pump's bubbles set. Against that
-runs the tick's real budget: every aerobic process in the tank — fish, plants
-at night, rot, both nitrifier guilds — takes its oxygen out of the same stock,
-and each one's rate saturates against what is left. Carbon carries it: what oxidises organic matter breathes its
-carbon out as CO₂ and draws the oxygen that carbon's formula takes. Carbonate
-hardness (KH) is the third stock and general hardness (GH) the fourth, and pH is
-not a stock at all: it is read off CO₂ against KH wherever something needs it, as
-is the carbon the KH binds as bicarbonate.
+runs the tick's real budget: every aerobic process in the tank — fish, plants at
+night, rot, both nitrifier guilds — takes its oxygen out of the same stock, and
+each one's rate saturates against what is left. Carbon carries it: what oxidises
+organic matter breathes its carbon out as CO₂ and draws the oxygen that carbon's
+formula takes. Carbonate hardness (KH) is the third stock and general hardness
+(GH) the fourth, and pH is not a stock at all: it is read off CO₂ against KH
+wherever something needs it, as is the carbon the KH binds as bicarbonate.
 
 ## Status
 
@@ -74,8 +74,8 @@ direction. How fast is set by three things:
 | Bubbles | An air pump's air flow against the tank's volume. The nitrifiers' film on the glass is the same law, but bubbles belong to gases alone. A bubble all but fills with CO₂ on its way up, and barely starts to empty of oxygen, so air moves oxygen more than CO₂ |
 
 CO₂ crosses the surface about 4 % slower than oxygen, by the ratio of how fast
-the two diffuse. Under a room's 800 ppm alone the water settles here, and what breathes and rots in it
-holds CO₂ above that and oxygen below:
+the two diffuse. Under a room's 800 ppm alone the water settles here, and what
+breathes and rots in it holds CO₂ above that and oxygen below:
 
 | Temperature | O₂ | CO₂ |
 |---|---|---|
@@ -183,9 +183,10 @@ the level the hour leaves, so together they never take more than it offers.
 ### KH and pH
 
 pH follows CO₂ and KH the moment either moves: a unit per tenfold change in
-their ratio, and less past pH 9.5, where carbonate takes up the slack. KH is the buffer — the same CO₂ plume swings a soft tank much
-further than a hard one — and without it pH settles near 5.4, where CO₂ alone
-holds it. Acid past that is free acid, and the pH reads it.
+their ratio, and less past pH 9.5, where carbonate takes up the slack. KH is the
+buffer — the same CO₂ plume swings a soft tank much further than a hard one —
+and without it pH settles near 5.4, where CO₂ alone holds it. Acid past that is
+free acid, and the pH reads it.
 
 | CO₂ | KH 0 | KH 1 | KH 4 | KH 8 |
 |---|---|---|---|---|
@@ -294,5 +295,5 @@ oxygen half-saturation under [Decomposition](/reference/tunables/#decomposition)
 
 `src/simulation/systems/` for gas exchange, `src/simulation/equipment/` for what
 the scape does to KH and GH, `src/simulation/core/` for the molecular weights,
-the saturations, the film law, the carbonate relation and the Monod and temperature shapes,
-`src/simulation/config/` for the tunables.
+the saturations, the film law, the carbonate relation and the Monod and
+temperature shapes, `src/simulation/config/` for the tunables.

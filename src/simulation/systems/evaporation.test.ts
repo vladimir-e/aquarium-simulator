@@ -3,9 +3,10 @@ import { produce } from 'immer';
 import { calculateEvaporation, evaporationSystem, LID_TRANSMISSION } from './evaporation.js';
 import { createSimulation, type LidType, type SimulationConfig, type SimulationState } from '../state.js';
 import { DEFAULT_CONFIG } from '../config/index.js';
+import { totalCarbon } from '../core/carbonate.js';
 import { applyEffects } from '../core/effects.js';
 import { calculateWaterSurface } from '../core/geometry.js';
-import { getDgh, getDkh } from '../resources/helpers.js';
+import { getDgh, getDkh, getKhMass } from '../resources/helpers.js';
 
 const LIDS: LidType[] = ['none', 'mesh', 'full', 'sealed'];
 
@@ -50,7 +51,7 @@ describe('calculateEvaporation', () => {
 });
 
 describe('evaporationSystem', () => {
-  it('takes pure water: every solute and gas stays, and concentrates', () => {
+  it('takes pure water: every solute and the oxygen stay, and concentrate', () => {
     const before = tank();
     const { resources: b } = before;
     const { resources: a } = applyEffects(before, evaporationSystem.update(before, DEFAULT_CONFIG));
@@ -60,7 +61,23 @@ describe('evaporationSystem', () => {
     expect(getDgh(a.gh, a.water)).toBeCloseTo(getDgh(b.gh, b.water) * shrink, 10);
     expect(getDkh(a.kh, a.water)).toBeCloseTo(getDkh(b.kh, b.water) * shrink, 10);
     expect(a.oxygen * a.water).toBeCloseTo(b.oxygen * b.water, 10);
-    expect(a.co2 * a.water).toBeCloseTo(b.co2 * b.water, 10);
+  });
+
+  it.each([
+    ['hard water stripped of its CO₂', 10, 0.01],
+    ['hard water under air', 10, 1.2],
+    ['injected water', 4, 30],
+    ['water without KH', 0, 1.2],
+    ['water holding free acid', -0.5, 1.2],
+  ])('keeps the carbon of %s, bound and free', (_name, dkh, co2) => {
+    const before = produce(tank({ tankCapacity: 5 }), ({ resources }) => {
+      Object.assign(resources, { co2, kh: getKhMass(dkh, resources.water) });
+    });
+    const carbon = ({ resources: r }: SimulationState): number => totalCarbon(r.co2, getDkh(r.kh, r.water)) * r.water;
+    const after = applyEffects(before, evaporationSystem.update(before, DEFAULT_CONFIG));
+
+    expect(after.resources.water).toBeLessThan(before.resources.water);
+    expect(carbon(after) / carbon(before)).toBeCloseTo(1, 10);
   });
 
   it('emits nothing from an empty or sealed tank, and dries a last drop without blowing its gases up', () => {

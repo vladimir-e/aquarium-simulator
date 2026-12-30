@@ -10,7 +10,7 @@ import { getDkh } from '../resources/helpers.js';
 import { netSource } from '../systems/gas-exchange.js';
 import { applyEffects } from './effects.js';
 import { blend } from './blending.js';
-import { boundCarbon } from './carbonate.js';
+import { totalCarbon } from './carbonate.js';
 import { calculateCo2Saturation, calculateO2Saturation } from './gases.js';
 
 describe('blend', () => {
@@ -34,8 +34,7 @@ describe('tap water', () => {
       Object.assign(draft.resources, { water: LEVEL, oxygen: 4, co2: 0.2 });
     }
   );
-  const carbon = (co2: number, dkh: number): number => co2 + boundCarbon(co2, dkh);
-  const carbonIn = ({ resources: { co2, kh, water } }: SimulationState): number => carbon(co2, getDkh(kh, water)) * water;
+  const carbonIn = ({ resources: { co2, kh, water } }: SimulationState): number => totalCarbon(co2, getDkh(kh, water)) * water;
   const oxygenIn = ({ resources }: SimulationState): number => resources.oxygen * resources.water;
   const tapCo2 = calculateCo2Saturation(15, low.environment.roomCo2);
 
@@ -49,7 +48,7 @@ describe('tap water', () => {
     expect(resources.water).toBeCloseTo(100, 12);
     expect(resources.temperature * 100).toBeCloseTo(26 * (100 - added) + 15 * added, 9);
     expect(oxygenIn(filled) - (1 - removed) * oxygenIn(low)).toBeCloseTo(calculateO2Saturation(15) * added, 9);
-    expect((carbonIn(filled) - (1 - removed) * carbonIn(low)) / (carbon(tapCo2, 6) * added)).toBeCloseTo(1, 9);
+    expect((carbonIn(filled) - (1 - removed) * carbonIn(low)) / (totalCarbon(tapCo2, 6) * added)).toBeCloseTo(1, 9);
   });
 
   it('is in the tank before the injector meters into it, so the hour adds exactly the injected mass', () => {

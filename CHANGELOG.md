@@ -11,7 +11,7 @@ Format: - **Feature name** (#PR) - One short sentence (under ~150 chars)
 
 ## Unreleased
 
-- **Gas exchange is one smooth rate** (#84) - O₂ and CO₂ cross by film and air flow with no caps; plants take bicarbonate, water leaves as vapour; breaking (v42).
+- **Gas exchange is one smooth rate** (#84) - O₂ and CO₂ cross by film and bubbles; plants use bicarbonate; water leaves as vapour; breaking (v42).
 - **The colony can be hurt** (#83) - bacteria live on the media, the glass and the bed, each on what flow delivers; filter clean and media swap; breaking (v41).
 - **Nothing spends buffer that isn't there** (#82) - nitrifiers feed on free NH₃ and stall as KH runs out; rock, wood and soil taper to rest; breaking (v40).
 - **One temperature curve** (#81) - warmth lifts intake to an optimum and upkeep without end, so past its band an organism starves; breaking (v39).

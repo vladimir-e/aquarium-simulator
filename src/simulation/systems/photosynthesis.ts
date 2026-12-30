@@ -4,9 +4,9 @@
  * Light and carbon set the photosynthate each flora is offered over the hour,
  * all of it drawn on the one stock of dissolved carbon. What its reserve takes
  * of that is fixed: it draws its CO₂ and releases its O₂. Carbon taken as
- * bicarbonate leaves its hydroxide behind, so the KH stands and pH rises. What it burns — upkeep, the overhead
- * of building, repair, structure lost starving — releases the CO₂ back and
- * takes the O₂, on the same yield.
+ * bicarbonate leaves its hydroxide behind, so the KH stands and pH rises. What
+ * it burns — upkeep, the overhead of building, repair, structure lost starving —
+ * releases the CO₂ back and takes the O₂, on the same yield.
  */
 
 import type { Plant } from '../state.js';

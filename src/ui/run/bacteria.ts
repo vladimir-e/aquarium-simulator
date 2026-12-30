@@ -383,10 +383,9 @@ export function projectNitritePeak(
     const shares = (pool: OrganicResourceKey): PoolShares =>
       poolShares(pool, { temperature: r.temperature, oxygen }, tank, config.decomposition);
 
-    waste = addOrganics(waste, steadyInflow);
     const wasteHour = decompose(waste, shares('waste'));
     const mulmHour = decompose(reserve, shares('mulm'));
-    waste = addOrganics(waste, scaleOrganics(wasteHour.rotted, -1), scaleOrganics(wasteHour.settled, -1));
+    waste = addOrganics(waste, scaleOrganics(wasteHour.rotted, -1), scaleOrganics(wasteHour.settled, -1), steadyInflow);
     reserve = addOrganics(reserve, wasteHour.settled, food.settled, scaleOrganics(mulmHour.rotted, -1));
 
     const seen = ammonia + gills;

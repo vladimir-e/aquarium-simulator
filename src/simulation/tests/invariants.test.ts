@@ -11,7 +11,7 @@ import { DEFAULT_CONFIG, configRange, withTunable, type TunableConfig } from '..
 import { colonyQuarters } from '../systems/nitrogen-cycle.js';
 import { GUILDS, guildPopulation } from '../resources/index.js';
 import { getDkh } from '../resources/helpers.js';
-import { boundCarbon, getPh } from '../core/carbonate.js';
+import { totalCarbon, getPh } from '../core/carbonate.js';
 import { mapNutrients, NUTRIENTS, WASTE_NUTRIENTS, type NutrientVector, type WasteNutrient } from '../config/nutrients.js';
 import {
   CACO3_PER_EQUIVALENT,
@@ -474,10 +474,10 @@ describe('mineral mass', () => {
 describe('carbon mass', () => {
   const asCarbon = (co2: number): number => co2 / C_TO_CO2_MASS_RATIO / 1000;
   const dissolvedCarbon = ({ resources: { co2, kh, water } }: SimulationState): number =>
-    asCarbon((co2 + boundCarbon(co2, getDkh(kh, water))) * water);
+    asCarbon(totalCarbon(co2, getDkh(kh, water)) * water);
   const carbonIn = (state: SimulationState): number => carbonInPools(state) + dissolvedCarbon(state);
 
-  /** No air over the water to trade CO2 with, and none for it to evaporate into. */
+  /** No gas crosses the surface; the lid is what keeps the water in. */
   const SEALED: TunableConfig = {
     ...DEFAULT_CONFIG,
     gasExchange: { ...DEFAULT_CONFIG.gasExchange, stillFilm: Number.MAX_VALUE, briskFilm: Number.MAX_VALUE, bubbleTransfer: 0 },
@@ -543,6 +543,22 @@ describe('carbon mass', () => {
       expect(carbonIn(end) / carbonIn(start)).toBeCloseTo(1, 10);
     }
   );
+
+  it.each([
+    ['hard water stripped of its CO₂', 10, 0.01],
+    ['water without KH', 0, 1.2],
+  ])('is conserved as a month of evaporation draws down an open tank of %s', (_name, tapKh, co2) => {
+    const start = produce(
+      createSimulation({ tankCapacity: 5, tapKh, substrate: { type: 'none' }, lid: { type: 'none' }, ato: { enabled: false } }),
+      (draft) => {
+        draft.resources.co2 = co2;
+      }
+    );
+    const end = sealedHours(start, 30 * 24);
+
+    expect(end.resources.water).toBeLessThan(0.8 * start.resources.water);
+    expect(carbonIn(end) / carbonIn(start)).toBeCloseTo(1, 9);
+  });
 
   it('closes in a sealed tank stocked past the oxygen it holds, which its breathing runs to nothing and never below', () => {
     const start = produce(living(8), (draft) => {
@@ -768,7 +784,7 @@ describe('carbon mass', () => {
       const greenWater = CH2O_TO_C_MASS_RATIO * floraOrganics(tank.algae.greenWater.budget);
       const { tapWaterTemperature, tapKh, roomCo2 } = tank.environment;
       const tap = gasSaturation(tapWaterTemperature, roomCo2).co2;
-      const tapIn = asCarbon((tap + boundCarbon(tap, tapKh)) * 0.3 * tank.resources.water);
+      const tapIn = asCarbon(totalCarbon(tap, tapKh) * 0.3 * tank.resources.water);
       const out = 0.3 * (dissolvedCarbon(tank) + greenWater) + 0.5 * tank.equipment.substrate.organicReserve.carbon;
 
       expect(carbonIn(tank) - carbonIn(changed)).toBeCloseTo(out - tapIn, 11);

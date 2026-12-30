@@ -74,7 +74,8 @@ export interface PlantSpeciesData {
   /**
    * What a bicarbonate is worth to its photosynthesis beside a free CO₂, mole
    * for mole; 0 takes free CO₂ alone, as ferns, aroids and most carpets do.
-   * Elodea and vallisneria, strong users, run about 0.05–0.1. Set by hand.
+   * Elodea and vallisneria, strong users, run about 0.05–0.1, and a weak one
+   * about 0.01. Set by hand.
    */
   bicarbonateAffinity: number;
   /** Relative growth rate: its growth, its healing and the pace its leaf metabolises at */
@@ -145,7 +146,7 @@ export const PLANT_SPECIES_DATA: Record<PlantSpecies, PlantSpeciesData> = {
     name: 'Amazon Sword',
     growthForm: 'rosette',
     co2Requirement: 'medium',
-    bicarbonateAffinity: 0.03,
+    bicarbonateAffinity: 0.01,
     growthRate: 1.0,
     nutrientDemand: 'medium', // Benefits from dosing
     hardiness: 0.5,
