@@ -15,18 +15,20 @@ integrates those rates into stocks.** A subsystem answers a biological question 
 how much of a compound this biomass moves in one hour — and returns a mass. It
 never writes a stock of its own.
 
-## Three first-class parts
+## Four first-class parts
 
 The repository holds the engine, the keeper that carries a tank forward on it,
-and the dashboard that drives one by hand. All three are maintained here; the
-engine and the keeper are published.
+the presets grown by the two, and the dashboard that drives a tank by hand. All
+four are maintained here; all but the dashboard are published.
 
-| | Engine | Keeper | Dashboard |
-|---|---|---|---|
-| What it is | The simulation itself — pure TypeScript, no framework, no rendering | A schedule of maintenance and the runner that lives it | A React app that runs one tank and exposes every number in it |
-| Lives in | `src/simulation/` | `src/keeper/` | `src/ui/` |
-| Ships as | `aquarium-simulator` on npm, MIT | `aquarium-simulator/keeper`, in the same package | Deployed to [engine.fishroom.app](https://engine.fishroom.app) |
-| Reads as | A library any host advances one hour at a time | [A tank some days on](/concepts/the-keeper/), and how it got there | A dashboard — step, inspect, act, and edit the tunables live |
+| | Engine | Keeper | Presets | Dashboard |
+|---|---|---|---|---|
+| What it is | The simulation itself — pure TypeScript, no framework, no rendering | A schedule of maintenance and the runner that lives it | Recipes, and the tanks the engine grew from them | A React app that runs one tank and exposes every number in it |
+| Lives in | `src/simulation/` | `src/keeper/` | `src/presets/` | `src/ui/` |
+| Ships as | `aquarium-simulator` on npm, MIT | `aquarium-simulator/keeper`, in the same package | `aquarium-simulator/presets`, likewise | Deployed to [engine.fishroom.app](https://engine.fishroom.app) |
+| Reads as | A library any host advances one hour at a time | [A tank some days on](/concepts/the-keeper/), and how it got there | [A tank with a life behind it](/reference/presets/), and who keeps it | A dashboard — step, inspect, act, and edit the tunables live |
+
+A tank from the engine is always new: filled at the tap and empty.
 
 The dashboard is not a demo. It is how a tank gets read by hand, which is what
 makes a mechanic arguable before it is a constant.

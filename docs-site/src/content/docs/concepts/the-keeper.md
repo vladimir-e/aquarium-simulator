@@ -13,8 +13,9 @@ tank it belongs to. The keeper is built on the engine's public surface alone.
 ## A schedule
 
 Each entry is a chore and when it is done — once, on one day, or every so many
-days, over a stretch of them where it says `from` and `until`. A tank's first day
-is day 1, and a chore done every seven days is done on days 7, 14, 21. Chores are
+whole days, counted from the day `from` and stopping at `until` where it names
+them. A tank's first day is day 1, so a chore done every seven days is done on
+days 1, 8, 15, and one from day 211 on 211, 218, 225. Chores are
 done at the keeper's `hour`, 19:00 for one who names none, in the order they are
 listed, before that hour is simulated.
 
@@ -43,7 +44,7 @@ tick — and returns three things.
 |---|---|
 | `state` | The tank at the end |
 | `history` | The tank as it stood once a day at 14:00, lights on, and at any other tick asked for. The tank it starts from is not among them |
-| `refusals` | Each chore the tank would not take, when, and the reason. A chore with nothing to do — a scrub of clean glass, a feed with no fish, a sale with no fry — is not a refusal; one that asks for what cannot be done always is |
+| `refusals` | Each chore the tank would not take, when, and the reason. A chore with nothing to do — a scrub of clean glass, a feed with no fish, a sale with no fry — is not a refusal; one that asks for what cannot be done always is. An hour no day has, or a period under a day, throws instead: no tank could run it |
 
 ```ts
 import { createSimulation, DEFAULT_CONFIG } from 'aquarium-simulator';

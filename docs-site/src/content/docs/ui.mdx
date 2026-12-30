@@ -15,7 +15,7 @@ month-long run becomes something you can watch, scrub back through, and explain.
 | Source | `src/ui/` |
 | Stack | React, Vite, Tailwind, client-side routing |
 | Relationship to the engine | A host with reach past the barrel. It calls `tick`, dispatches actions and reads state, and imports internals besides |
-| Shipped in the package | No. The npm package is the engine and the keeper; the dashboard deploys as a static site |
+| Shipped in the package | No. The npm package is the engine, the keeper and the presets; the dashboard deploys as a static site |
 | Session state | The browser's local storage. There is no server and no account |
 | Scope | One tank at a time |
 
@@ -28,7 +28,7 @@ month-long run becomes something you can watch, scrub back through, and explain.
 | Life | `/life` | Two tables on one row shape: the fish, and the plants with the two blooms — green water and film — riding along at their top as population rows — the roster, below. Bioload sits under the fish against the stocking guideline, and the plants' header reads how much of the floor the planting claims, saying so once it has outgrown it. Under the fish rows sit the clutches, each with its eggs and how far it has developed, one row for every fry in the tank, which is the unit the sell-all-fry verb takes, and one a colony of snails or shrimp, its head count and grams for figures. Any row opens the vitality ledger in the drawer, addressed by the URL (`/life?inspect=…`) so the Overview opens one too — helping against hurting, each factor at its rate per day, and the budget between them — a fish's reserve read as filling, drawing down, healing, spawning or short of upkeep, the share of intake a fish, a plant or a bloom outside its band has "Held back by the temperature", the share of appetite its load holds back, how much of what a meal can build the food builds — and the element a lean food runs short of — and under them its load, each toxin it carries beside the water's level, coral past its own edge — and the module's "+" stocks a species through the same drawer, a fish at the size the keeper names, from its hatchling's rounded up to a whole percent to the 90 % a shop sells |
 | Gear | `/gear` | A rack of nine device rows: a power switch, a silhouette, the name, and what it is set to — or, for the four that keep a clock, that day as a 24 h ribbon against the hour the tank is on. A row opens the device's inspector in the drawer, addressed by the URL, so each inspector is a link and back walks between devices; closing one lands on the rack. Under the rack the scape — the substrate, and each piece of hardscape with the surface it adds — and under that what the fittings add up to, which is what the tick reads. The day's light sits among them against the worst-lit plant's rated day at its own height, and opens its reading |
 | History | `/history` | The spine at full height: the four tracks stacked over one axis on the left, and on the right what the run cost — deaths, births, alerts, water changed — over the event log. A window switch scopes both. Dragging a track or the axis, or tapping a log line, parks the same playhead the spine writes |
-| Setup | `/setup` | What the tank *is*, rather than how it is doing: the preset it came from and whether the tank still matches it, the capacity, the lid, the room and the tap water, each row carrying what it does to the tank. Beside them the display choices — units and theme — what the run has cost so far and the reset that ends it, and what this simulation claims to be. Capacity is read-only — resizing is a separate row, because a new size builds a new tank at hour zero; past a month's run both it and the reset confirm first |
+| Setup | `/setup` | What the tank *is*, rather than how it is doing: the [presets](/reference/presets/), each with its line and the way to open it, the one the tank came from and whether its kit still matches; the capacity, the lid, the room and the tap water, each row carrying what it does to the tank. Beside them the display choices — units and theme — the run so far and the way to carry it forward, and what this simulation claims to be. Capacity is read-only — resizing is a separate row, because a new size builds a new, empty tank with the same fittings; it confirms first where there is a tank to lose |
 
 ### The Life roster
 
@@ -105,7 +105,7 @@ drawer that lays over them.
 
 | Element | Role |
 |---|---|
-| Top bar | The tank's preset on the left, the transport centred — play/pause, step, speed, the clock — and on the right the count of what needs the keeper, the Act palette, the tunables badge, theme, docs and source. The right side gives way by the room it has, least needed first — the needs word, the ⌘K hint, docs and source, then the theme, the last three all in Setup too — so Act keeps its label; below the laptop breakpoint the step keeps only its glyph |
+| Top bar | The tank's preset on the left, the transport centred — play/pause, step, the run forward, speed, the clock — and on the right the count of what needs the keeper, the Act palette, the tunables badge, theme, docs and source. The right side gives way by the room it has, least needed first — the needs word, the ⌘K hint, docs and source, then the theme, the last three all in Setup too — so Act keeps its label; below the laptop breakpoint the step keeps only its glyph, and short of a wide screen the run forward is on Setup |
 | Icon rail | The six modules, fixed, never scrolling, carrying no figures. A dot on an icon says something in that module needs the keeper, in the tone of the worst of it |
 | Stage | The module itself, with its own title and summary line |
 | Spine | The run along the bottom: day ticks, alert and action marks, and the playhead. Dragging parks the playhead in the address, so the spine and History are never on different ticks and back walks out of a scrub. The handle expands it onto the four tracks, except on History, which is already showing them; the link beside it opens History wherever the playhead is parked |
@@ -114,9 +114,26 @@ drawer that lays over them.
 Below the tablet breakpoint the rail folds into a five-tab bar with the last two
 modules behind More, and the drawer becomes a full-height sheet from the bottom.
 The top bar keeps the preset, play, the clock and Act; the More sheet carries
-the rest — the speed and the day's step at its head, the two modules, then the
-tunables and the theme. Stepping from the sheet closes it, so the day it stepped
-is what shows.
+the rest — the speed, the day's step and the run forward at its head, the two
+modules, then the tunables and the theme. Stepping from the sheet closes it, so
+the day it stepped is what shows.
+
+### Opening a tank and moving its clock
+
+The dashboard opens on the tank left standing at the last visit, or on the
+community preset. A preset opens as it was grown, at midnight on the day it was
+handed over; asking for the one already open puts it back there. One confirms
+first unless the tank stands exactly as it was opened.
+
+| Control | What it does |
+|---|---|
+| Play, at a speed, and +1 d | Hours pass, and nobody tends the tank but its reader |
+| +7, +30 and +90 d | The days pass under [the keeper](/concepts/the-keeper/) of the preset the tank came from, a day at a time as the charts follow. Pause stops it on the day it has reached. What the tank would not take is in the log, where it was refused |
+
+Kit changed on an established tank does what the engine does with it: a new
+filter leaves the colony on the old media behind, a new bed takes the old one's
+colony and mulm out with it, and a retuned tap waits for the next water change.
+The bare tank is the one to build from nothing.
 
 ### Reading a value
 
@@ -284,7 +301,7 @@ band or a different word depending on which surface is showing it.
 | Trends | The snapshot buffer's last whole day since the keeper last acted; a bloom's and a vitality trend off the hour ahead |
 | Event log | The log entries the tick appends, filtered by category, exportable as text |
 | Alert markers | Log entries of alert severity, placed on the timeline axis at the tick they fired |
-| Run tallies | Folded from the event log's lines — deaths and births, fish and plant units and blooms alike, alerts, water changed |
+| Run tallies | Folded from the event log's lines — deaths and births, fish and plant units and blooms alike, alerts, water changed, whoever changed it |
 
 ## The tunables
 
@@ -335,6 +352,6 @@ rather than a temperature.
 
 Saves are validated section by section against a strict schema, so one corrupt
 section falls back to its defaults rather than taking the rest with it. The
-format carries a version, and a version it does not recognise is discarded
-rather than migrated — the same no-backward-compatibility rule the engine holds
-itself to.
+format carries the engine's version for the tank and its constants and one of its
+own for the rest, and what is saved at a version it does not recognise is
+discarded rather than migrated.

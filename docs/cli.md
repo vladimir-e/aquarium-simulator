@@ -4,7 +4,7 @@
 
 ## Presets
 
-`npm run presets` grows every recipe — the presets, and the scenarios' own tanks — from an empty tank to its age and saves it, in about half a minute. Each is stamped with its recipe, the default constants and the state version. `npm run presets:check` grows them all again and fails if one no longer matches; two builds of Node may differ in a float's last bits, so it lets a part in a billion go. Both take recipe ids: `npm run presets -- community hot`.
+`npm run presets` grows every recipe — the presets, and the scenarios' own tanks — from an empty tank to its age and saves it, in about half a minute. Each is stamped with its recipe, the default constants and the state version. `npm run presets:check` grows them all again and fails if one no longer matches; two builds of Node may differ in a float's last bits, so it lets a part in a billion go. Either fails on a life that asks for a chore its tank refuses. Both take recipe ids: `npm run presets -- community hot`.
 
 Run it after a mechanics change, before the scenarios, and commit what it saves.
 
@@ -25,7 +25,7 @@ Setups: `nano`, `low-tech`, `high-tech`, `community`, `sword-gravel`, `low-flow`
 
 Tweaks apply to every setup in the run, and what one touches decides the tank it opens:
 
-- **The keeper** — chores, and what befalls the tank once: the saved tank is opened as it is, and the tweak begins with the run. Days count from the opening.
+- **The keeper** — chores, and what befalls the tank once: the saved tank is opened as it is, and the tweak begins with the run. Days count from the opening, and so do periods: a routine chore is done on day 1 and every period after, whatever the tank's age.
 - **How the tank came to be** — its size, kit, tap, room, planting, stock, or a tunable: no saved tank is that one, so it is grown again under the tweak, which takes seconds. A tank with `--light=1.5` has lived under that light since its first day.
 - **`--uncycled`** opens the tank at age 0 instead, everything its life ever puts in it there at once.
 
@@ -75,15 +75,16 @@ A saved tank whose recipe or constants have moved on is grown again the same way
 
 Periods are `<n>d` or `<n>w`; without one, feeding and top-off are daily, root tabs monthly and every other chore weekly. A chore set for one day adds the days after it to the readings.
 
-`--diff` prints, per setup, only the readings whose grade changed or whose value moved past display rounding and 5 %, and any change in a species' count alive, or `no change`; sample days only one side has are named, so run as many `--days` as the baseline to compare its last column. Baselines match on setup name, so a tweaked run diffs against a plain one. A chore the engine refuses (a root tab over a bare bottom, say) warns once on stderr.
+`--diff` prints, per setup, only the readings whose grade changed or whose value moved past display rounding and 5 %, and any change in a species' count alive, or `no change`; sample days only one side has are named, so run as many `--days` as the baseline to compare its last column. Baselines match on setup name, so a tweaked run diffs against a plain one. A chore the engine refuses (a root tab over a bare bottom, say) warns on stderr, once a setup, with the first day it was refused.
 
 ## Interactive session
 
 The session lives in `.simstate/current.json`; every command acts on it until a new one is created.
 
 ```bash
-# Every preset but bare opens a month into its life; --no-seed starts it brand new
-npx tsx src/cli/sim.ts new --preset=planted --tank-gal=10 --name=my-run [--no-seed]
+npx tsx src/cli/sim.ts new --preset=community --name=my-run    # the preset as it was grown
+npx tsx src/cli/sim.ts new --preset=community --empty          # its kit as a new tank, nothing in it
+npx tsx src/cli/sim.ts new --preset=bare --tank-gal=10         # a size of its own is a new tank too
 
 npx tsx src/cli/sim.ts add plant --species=amazon_sword --size=50
 npx tsx src/cli/sim.ts add fish --species=neon_tetra --count=6 --size=40
@@ -107,6 +108,8 @@ npx tsx src/cli/sim.ts config set nitrogenCycle.bacteriaPerCm2 260
 
 npx tsx src/cli/sim.ts smoke   # end-to-end wiring check
 ```
+
+The presets are `bare`, `starter-kit`, `aquascape-start`, `community` (the default), `low-tech-planted`, `nano-shrimp`, `high-tech`, `overcrowded` and `daily-changes`. A session ticks under no keeper: what is done to the tank is what its `action`s do.
 
 KH is stored signed, negative once acid has outrun the buffer: `observe` shows it as a test kit would, 0, while the `dkh` trace field and the scenario reading keep the sign as diagnostics.
 

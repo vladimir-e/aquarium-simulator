@@ -21,17 +21,27 @@ import { applyAction, createSimulation, tick } from 'aquarium-simulator';
 
 const GALLON = 3.785; // the engine works in litres and °C
 
-let state = createSimulation(
-  { tankCapacity: 20 * GALLON },
-  { bacteria: 'cycled', fish: [{ species: 'neon_tetra', count: 10 }] }
-);
+let state = createSimulation({ tankCapacity: 20 * GALLON }); // new, filled at the tap, empty
 
+state = applyAction(state, { type: 'doseAmmonia', ppm: 2 }).state; // a fishless cycle
 for (let hour = 0; hour < 24 * 7; hour++) state = tick(state);
 
 state = applyAction(state, { type: 'waterChange', amount: 0.25 }).state;
 
 const { nitrate, water, temperature } = state.resources;
 console.log(`NO₃ ${(nitrate / water).toFixed(1)} ppm at ${(temperature * 1.8 + 32).toFixed(1)} °F`);
+```
+
+A tank that has already been lived in is a preset: grown by the engine from an
+empty one, and handed over with the keeper that looks after it.
+
+```ts
+import { DEFAULT_CONFIG } from 'aquarium-simulator';
+import { runForward } from 'aquarium-simulator/keeper';
+import { openPreset } from 'aquarium-simulator/presets';
+
+const { state, keeper } = openPreset('community');
+const later = runForward(state, { keeper, config: DEFAULT_CONFIG, days: 30 });
 ```
 
 ## Demo UI
@@ -43,7 +53,7 @@ npm run ui
 
 ## Scenarios
 
-`npm run scenarios` runs nine setup tanks headless on a keeper's schedule and
+`npm run scenarios` runs its setup tanks headless on a keeper's schedule and
 grades each reading green, amber or red against what a real tank shows.
 
 ```bash

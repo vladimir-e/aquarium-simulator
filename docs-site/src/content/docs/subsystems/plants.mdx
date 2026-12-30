@@ -376,9 +376,9 @@ entry uses — "Amazon Sword threw a plantlet". Every form builds it the same wa
 
 | Field | Is |
 |---|---|
-| `parentId` | The unit whose plantlet this is; null for anything planted or seeded |
+| `parentId` | The unit whose plantlet this is; null for anything planted |
 | `familyId` | The founder's id, inherited down the line, so a family outlives its founder |
-| `age` | Hours in this tank. A seeded plant can start older. No rate reads it |
+| `age` | Hours in this tank. No rate reads it |
 | `vigour` | An offset on its assimilation ceiling, drawn once at birth within ±`VIGOUR_SPAN` (`0.15`) |
 
 Vigour scales the most a unit's leaves fix at any light, so clones side by side

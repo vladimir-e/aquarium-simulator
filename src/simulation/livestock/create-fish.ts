@@ -1,6 +1,6 @@
 /**
  * Fish construction — the factory for every fish that enters the tank:
- * stocked by the player (`addFish`), seeded, or hatched. Every path shares the
+ * stocked by the player (`addFish`) or hatched. Every path shares the
  * same individual variation (50/50 sex, a per-fish hardiness offset, small
  * health jitter, a survival threshold), so a hatchling and a bought fish
  * differ only in the body they arrive with.
@@ -94,8 +94,8 @@ function individual(
   { species, sex, rng }: Individual,
   body: Pick<Fish, 'budget' | 'survival' | 'age' | 'load'>
 ): Fish {
-  // Drawn even when the caller named a sex: a seed that names one and a seed
-  // that doesn't must otherwise hand every later organism a different stream.
+  // Drawn even when the caller named a sex: one stocked by name and one
+  // left to the draw must otherwise hand every later organism a different stream.
   const sampledSex = draw(rng) < 0.5 ? 'male' : 'female';
   const hardinessOffset = (draw(rng) - 0.5) * 2 * HARDINESS_OFFSET_SPAN * FISH_SPECIES_DATA[species].hardiness;
   const health = Math.max(0, Math.min(100, 100 + (draw(rng) - 0.5) * 2 * HEALTH_JITTER));

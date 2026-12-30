@@ -22,12 +22,19 @@ tap, and what it grows into is the preset.
 | `overcrowded` | 6 months | 110 L holding over a gram of fish a litre. A change every third day keeps the hardness its nitrifiers spend; fed and otherwise left, the KH runs out, the pH falls, and the fish are dead in six weeks |
 | `daily-changes` | 6 months | 110 L with half its water changed every day, its bed vacuumed and its filter rinsed under the tap each week: tap water, a bare bed, and a colony far smaller than its fish would feed |
 
+## Status
+
+| Tank | Status | Why |
+|---|---|---|
+| `starter-kit` | scaffolding | It rests on young guppies, bought at half their length. At the size a shop sells by default they are over a year old, and on several seeds the tank loses its fish within a month |
+| The rest | settled | Each grows into what its line promises, and the tests hold it to that |
+
 ## What a recipe holds
 
 | Part | Contents |
 |---|---|
 | Tank | Capacity, kit, bed, hardscape, tap and room — what `createSimulation` takes |
-| Life | A [schedule](/concepts/the-keeper/#a-schedule) from day 1: planting, the cycle, stocking in steps, and the routine kept up between |
+| Life | A [schedule](/concepts/the-keeper/#a-schedule) from day 1: planting, the cycle, stocking in steps, and the routine kept up between, each chore first done when its own period is up |
 | Age | Days the life runs before the tank is handed over |
 | Keeper | The routine whoever opens the tank goes on with |
 | Random seed | The tank's draws, so it grows the same way every time |
@@ -62,6 +69,7 @@ the chores of its life the tank refused.
 A saved tank is stamped with its recipe, the engine's constants and the version
 of its state, and the test suite fails when a stamp no longer matches. A stamp
 cannot see a change to a mechanic, so the check that can grows the tank again.
+Both commands fail on a life that asks for a chore its tank refuses.
 
 The [scenario tanks](/concepts/verification/#whole-tanks-the-scenario-runner) are
 recipes too, grown and saved the same way.

@@ -14,6 +14,7 @@ a tank forward on the root's own exports, and `aquarium-simulator/presets` is
 | Format | ESM only, types included |
 | Published | `dist/` — the engine, the keeper and the presets. The web UI is not part of the package |
 | Runtime dependency | `immer`, and nothing else |
+| Node | `^18.20` or `≥ 20.10`, for the JSON the presets import |
 | Mutation | None. Every entry point returns a new state |
 
 ## The shape of a session
@@ -49,7 +50,6 @@ for (let hour = 0; hour < 24; hour++) {
 |---|---|---|
 | Open a preset | `openPreset`, `OpenedPreset`, `PRESETS`, `Preset`, `PresetId` | A grown tank and its keeper, and the recipes to list them by |
 | Grow a recipe | `growPreset`, `emptyTank`, `Recipe`, `Grown` | The tank a recipe of your own grows into, and the chores of its life refused |
-| Write one | `fish`, `plant`, `colony`, `fishlessCycle`, `over`, and the kit and chore helpers beside them | A life and a tank in a few lines of plain data |
 
 ## Capabilities
 
@@ -57,9 +57,7 @@ Everything from here on is on the package root.
 
 | Capability | Key exports | What it gives you |
 |---|---|---|
-| Create a tank | `createSimulation`, `SimulationConfig`, `settlePassiveResources`, `DEFAULT_HEATER`, `DEFAULT_LID`, `DEFAULT_ATO`, `DEFAULT_LIGHT` | A tank from a capacity and whatever devices you name. Everything else falls back to a default, and a non-finite or impossible input throws rather than settling. Its `optics` and `plants` should be the ones you tick with: the first day's light is read through them and seeded plants stocked on them, the shipped ones by default. `settlePassiveResources` settles the passive readings after writing equipment or optics |
-| Start from a preset | `PRESETS`, `DEFAULT_PRESET_ID`, `getPresetById`, `createPresetSimulation`, `presetName`, `PresetId`, `PresetDefinition` | The five shipped tanks; `createPresetSimulation(preset, tunables, rngSeed)` builds one on the tunables you will tick with |
-| Seed a starting state | `PresetSeed`, `TankSeed`, `SeedBacteria`, `SeedColony`, `SeedResources`, `SeedFishGroup`, `SeedColonyGroup`, `SeedPlantGroup`, `cycledBedNutrients`, `cycledColony`, `cycledHardness`, `cycledReserve`, `cycledWaterNutrients` | Open a tank part-way through its life — a colony, a bed, a roster. The `cycled*` helpers answer what a month-old tank of a given build carries |
+| Create a tank | `createSimulation`, `SimulationConfig`, `STATE_VERSION`, `settlePassiveResources`, `DEFAULT_HEATER`, `DEFAULT_LID`, `DEFAULT_ATO`, `DEFAULT_LIGHT` | A new, empty tank from a capacity and whatever devices you name; `createSimulation(config, rngSeed)` names its draw stream. Everything else falls back to a default, and a non-finite or impossible input throws rather than settling. Its `optics` should be the ones you tick with: the first day's light is read through them, the shipped ones by default. `STATE_VERSION` moves whenever a saved state would no longer read true. `settlePassiveResources` settles the passive readings after writing equipment or optics |
 | Advance time | `tick`, `getHourOfDay`, `getDayNumber` | One tick is one hour. `tick` is pure: same state and config in, same state out |
 | Act on the tank | `applyAction`, `Action` and the per-verb action types, `ActionResult` | The seventeen husbandry verbs — feed, water change, top-off, dose, ammonia dose, root tab, filter clean, media swap, trim, scrub, add and remove plants, fish and colonies, sell fry — dispatched through one call; alone, `scrubAlgae(state, plantsConfig)` and `addPlant(state, action, plantsConfig)` take the plants config |
 | Ask before acting | `canDose`, `canRootTab`, `canAddPlant`, `canAddFish`, `canTrimPlants`, `onTheGlass`, `checkPlantFootprint`, `checkFishCapacity`, `livestockMass`, `stockedMass`, `getDosePreview`, `getPlantsToTrimCount`, `getMaxFishMass` | Whether the tank can be dosed, tabbed, stocked or trimmed — and what a scrub would take off the glass — asked before the verb runs, so a control greys rather than fails. `canAddPlant(state, species)` asks whether its footprint fits the floor left, `canTrimPlants(state, { targetSize, plantId?, familyId? })` whether the trim names a plantable target and a plant over it; `checkPlantFootprint` answers with the floor free, the floor needed and `addPlant`'s refusal. `getDosePreview` meters by the `FertilizerFormula` handed it — pass the config's, the one `dose` mixes to. The other refusals — a water change out of range, a top-off on a full tank, a non-positive feed, an id that names nothing, selling with no fry — carry no preflight; the action's message reports them |

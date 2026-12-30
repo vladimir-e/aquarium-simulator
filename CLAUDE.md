@@ -17,7 +17,16 @@ This project follows documentation-driven development:
 
 ### Modules
 
-`src/simulation` is the engine: state, a tick, actions. `src/keeper` carries a tank forward on it. `src/presets` holds the tanks to open: recipes the engine grows by running forward, and the grown states saved beside them. `src/cli` and `src/ui` are built on all three. Imports point only that way, each module through the public entries (`index.js`) of those before it, and ESLint enforces it.
+| Module | What it is | Imports |
+|---|---|---|
+| `src/simulation` | The engine: state, a tick, actions. `createSimulation` makes one thing, a new empty tank; life goes in by action | nothing of the others |
+| `src/keeper` | Carries a tank forward under a schedule | the engine, through its `index.js` |
+| `src/presets` | The tanks to open: recipes the engine grows by running forward, and the grown states saved beside them | the engine and the keeper, through theirs |
+| `src/cli`, `src/ui` | Built on all three | anything below them, internals included |
+
+ESLint holds the first three to it; nothing lints how deep the CLI and the UI reach. **The engine knows nothing about presets**, and no table of numbers stands in for a tank's past: an established tank is a preset, or in an engine test a state the test writes (`colonised`, `stock` in `src/simulation/tests/stocking.ts`).
+
+**After a mechanics change run `npm run presets`** and commit the grown tanks with it.
 
 ## Principles
 
@@ -95,10 +104,11 @@ Task briefs are provided by the maintainer or orchestrator per task — there's 
 - **A colony's head count is a readout** — `headCount` divides the pooled structure by an animal of the species' `meanSize`, so moving `meanSize` changes every colony's count, appetite and vulnerability at once, and nothing holds a count to write to: add and remove go through `stockColony`, `joinColonies` and `scaleColony`.
 - **Fish and colonies are served food in one `serve` call** — each on its own curve at the level the food ends the hour on; feed either apart and it eats before the other. What the fish catch of a colony reaches their guts after, in `openLivestock`'s `settle`, once deaths have left the hunters that eat.
 - **`npx tsc --noEmit` alone skips `src/ui`** — the root `tsconfig.json` excludes it; `npm run typecheck` checks the engine and the UI projects both.
+- **Two versions guard a save** — bump the engine's `STATE_VERSION` when the shape of the state or the config, or what a number in them means, changes; the UI's `PERSISTENCE_VERSION` only for its own envelope and preferences. Presets and CLI sessions check the first.
 - **Ids are tank-unique, not process-unique** — two tanks emit the same id sequence, so UI state keyed by organism id must reset when the tank is replaced (`useExpandedRows` is the pattern). A tank's UI identity is `tankId`; seeds are nameable and two tanks can share one.
 - **Config bounds live in the `*ConfigMeta`, not the save schema** — CLI `applyConfigSet` and the tunables drawer both validate against `configRange(path)`; the persistence schema bounds only a handful of leaves, each equal to or looser than meta, so there is no second set to keep in step.
 - **A range is enforced only where it's declared** — every tunable declares a min/max except the nitrogen cycle's, where only some do — the half-saturation constants, NOB's ammonia inhibition, the delivery, shedding and upkeep-oxygen constants; the rest come off doubling times and were never bounded, so `config set` and the drawer have nothing to hold them to. A test walks every leaf and pins exactly that split — deriving a bound turns it red on purpose.
 - **A saved tank goes stale silently when code changes** — its stamp covers the recipe, `DEFAULT_CONFIG` and `STATE_VERSION`, so the unit tests catch those; a changed formula moves none of them, and only `npm run presets:check` (its own CI job) regrows and sees it. Run `npm run presets` after any mechanics change.
-- **`presets/authoring.js` loads no grown tank, `presets/index.js` loads them all** — the script that grows them imports the first, or a preset not grown yet stops it from starting.
+- **`presets/authoring.js` loads no grown tank, `presets/index.js` loads them all** — the script that grows them imports the first, or a preset not grown yet stops it from starting. The UI imports the first too and fetches the second when a preset is opened; one static import of it from `src/ui` puts every grown tank in the main bundle.
 - **Releasing is automated** — bump version + GitHub Release → Actions publishes with provenance. `aquarium-simulator@0.1.x`, MIT, dist is the engine, the keeper (`aquarium-simulator/keeper`) and the presets (`aquarium-simulator/presets`), sole runtime dep immer.
 - **Two Vercel projects deploy this repo** — the engine UI off the root `vercel.json`, the docs off `docs-site/vercel.json`. Without its own file the docs project inherits the root one and runs the UI build; both stay.
