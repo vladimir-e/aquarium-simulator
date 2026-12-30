@@ -65,7 +65,16 @@ export {
   type Quarters,
 } from './nitrogen-cycle.js';
 
-export { exchangeRates, gasSaturation, halfHourExchange, type Gas } from './gas-exchange.js';
+export {
+  exchangeRates,
+  gasHours,
+  gasSaturation,
+  hourEnd,
+  surfaceExchange,
+  withSource,
+  type Gas,
+  type GasHour,
+} from './gas-exchange.js';
 
 export {
   computeVitality,
@@ -82,6 +91,7 @@ import type { SimulationState } from '../state.js';
 import type { TunableConfig } from '../config/index.js';
 import { stockLeft } from '../core/kinetics.js';
 import { sum } from '../core/sum.js';
+import type { GasHour } from './gas-exchange.js';
 import { temperatureDriftSystem } from './temperature-drift.js';
 import { evaporationSystem } from './evaporation.js';
 import { decompositionSystem } from './decomposition.js';
@@ -96,12 +106,17 @@ export const coreSystems: System[] = [
 ];
 
 /**
- * The oxygen, mg/L, a tier's systems run on: the level all their draws on the
- * one stock leave the water at together, so they never take more than it holds.
+ * The oxygen, mg/L, a tier's systems run on: the level all their draws leave
+ * the hour at together, so they never take more than it offers.
  */
-export function tierOxygen(state: SimulationState, tier: EffectTier, config: TunableConfig): number {
+export function tierOxygen(
+  state: SimulationState,
+  tier: EffectTier,
+  config: TunableConfig,
+  hour: GasHour = { untouched: state.resources.oxygen, kept: 1 }
+): number {
   const draws = coreSystems.flatMap((system) =>
     system.tier === tier && system.oxygenDraw ? [system.oxygenDraw(state, config)] : []
   );
-  return stockLeft(state.resources.oxygen, (oxygen) => sum(draws.map((draw) => draw(oxygen))));
+  return stockLeft(Math.max(0, hour.untouched), (oxygen) => hour.kept * sum(draws.map((draw) => draw(oxygen))));
 }

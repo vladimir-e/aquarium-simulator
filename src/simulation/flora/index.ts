@@ -65,6 +65,7 @@ import { calculateO2Saturation } from '../core/gases.js';
 import type { VitalityResult } from '../systems/vitality.js';
 import { sum } from '../core/sum.js';
 import { addOrganics, type Organics } from '../core/organics.js';
+import { gasHours, type GasHour } from '../systems/gas-exchange.js';
 import { bloomParams, unitParams } from './params.js';
 
 /** A bloom's hour in the pass. */
@@ -103,7 +104,12 @@ export interface FloraProcessingResult {
 const sumForms = (vectors: readonly FormVector[]): FormVector =>
   mapForms((f) => sum(vectors.map((vector) => vector[f])));
 
-export function processFlora(state: SimulationState, config: TunableConfig): FloraProcessingResult {
+/** The flora's hour, fixing carbon out of what `carbon`, the CO₂'s hour, offers. */
+export function processFlora(
+  state: SimulationState,
+  config: TunableConfig,
+  carbon: GasHour = gasHours(state, config.gasExchange).co2
+): FloraProcessingResult {
   const effects: Effect[] = [];
   const { plants: plantsConfig, nutrients: nutrientsConfig } = config;
   const { resources } = state;
@@ -166,7 +172,7 @@ export function processFlora(state: SimulationState, config: TunableConfig): Flo
   // drawn on the one CO₂ stock.
   const offered = offerCarbon(
     [...flora.map(({ fixer }) => fixer), ...blooms.map(({ spores, traits }) => sporeFixer(spores, traits))],
-    resources.co2,
+    carbon,
     waterVolume
   ).map(photosynthateOf);
 

@@ -6,6 +6,7 @@ import {
   plantFixer,
   type CarbonFixer,
 } from './photosynthesis.js';
+import { gasHour, hourEnd } from './gas-exchange.js';
 import { plantsDefaults, type PlantsConfig } from '../config/plants.js';
 import type { Plant } from '../state.js';
 import type { PlantSpecies } from '../plants/species.js';
@@ -40,7 +41,7 @@ describe('offerCarbon', () => {
   ): number[] {
     return offerCarbon(
       plants.map((p) => plantFixer(p, lightPar, { supply, omega }, plantsConfig)),
-      co2,
+      { untouched: co2, kept: 1 },
       volume
     );
   }
@@ -95,6 +96,17 @@ describe('offerCarbon', () => {
       const drawn = total(offered(ferns, { co2, volume: nano }));
       expect(drawn).toBeGreaterThan(0);
       expect(drawn).toBeLessThan(co2 * nano);
+    }
+  });
+
+  it('leaves CO₂ in the water however far above the air it starts and however fast it escapes', () => {
+    const ferns = Array.from({ length: 200 }, (_, i) => ({ ...plant(100, 'java_fern'), id: `fern-${i}` }));
+    const fixers = ferns.map((fern) => plantFixer(fern, light, { supply: 1, omega: 1 }, plantsDefaults));
+    for (const rate of [0, 1.32, 5]) {
+      const hour = gasHour(rate, 10, 0.6);
+      const drawn = total(offerCarbon(fixers, hour, 40)) / 40;
+      expect(drawn).toBeGreaterThan(0.5 * hour.untouched);
+      expect(hourEnd(hour, -drawn)).toBeGreaterThan(0);
     }
   });
 

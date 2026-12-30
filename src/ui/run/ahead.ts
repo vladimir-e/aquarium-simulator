@@ -8,19 +8,14 @@
 
 import {
   addOrganics,
-  applyEffects,
   bloomCoverage,
   dailyLightIntegral,
   decomposePools,
   foodRecipe,
   mapKinds,
-  processBodies,
-  processFlora,
   paysTowardBrood,
-  processLivestock,
   ration,
   readyToBrood,
-  tierOxygen,
   type AlgaeKind,
   type BloomHour,
   type Effect,
@@ -34,7 +29,7 @@ import {
   type VitalityResult,
 } from '../../simulation/index.js';
 import { getPh } from '../../simulation/core/carbonate.js';
-import { settleEnvironment } from '../../simulation/tick.js';
+import { runHour } from '../../simulation/tick.js';
 import type { FormVector, TunableConfig } from '../../simulation/config/index.js';
 import type { OrganicResourceKey } from '../../simulation/resources/index.js';
 import { sum } from '../../simulation/core/sum.js';
@@ -102,11 +97,7 @@ const gillAmmonia = (effects: readonly Effect[]): number =>
   );
 
 export function readHourAhead(state: SimulationState, config: TunableConfig): HourAhead {
-  const settled = settleEnvironment(state, config);
-  const flora = processFlora(settled, config);
-  const planted = applyEffects(flora.state, flora.effects, config);
-  const livestock = processLivestock(planted, config);
-  const bodies = processBodies(applyEffects(livestock.state, livestock.effects, config), config);
+  const { settled, flora, planted, livestock, bodies, living, oxygen } = runHour(state, config);
   const standingClutches = new Set(livestock.state.clutches.map((clutch) => clutch.id));
   const tended = bodies.state.clutches.filter((clutch) => standingClutches.has(clutch.id));
   const layers = livestock.state.fish.filter((fish) => readyToBrood(fish, tended));
@@ -117,8 +108,6 @@ export function readHourAhead(state: SimulationState, config: TunableConfig): Ho
   const budded = new Set(
     planted.plants.filter((plant) => !standing.has(plant.id)).map((plant) => plant.parentId)
   );
-  const passive = applyEffects(bodies.state, bodies.effects, config);
-  const oxygen = tierOxygen(passive, 'passive', config);
   const food = foodRecipe(config);
   const daily = TICKS_PER_DAY * sum(livestock.hours.map((hour) => ration(hour.fish, hour.fluxes.owed, food)));
 
@@ -153,10 +142,10 @@ export function readHourAhead(state: SimulationState, config: TunableConfig): Ho
     fishWaste: addOrganics(livestock.feces, bodies.waste),
     gillAmmonia: gillAmmonia([...livestock.effects, ...bodies.effects]),
     ration: Number.isFinite(daily) ? daily : null,
-    water: passive.resources.water,
+    water: living.resources.water,
     oxygen,
-    ph: getPh(passive.resources),
-    rot: decomposePools(passive, oxygen, config.decomposition),
+    ph: getPh(living.resources),
+    rot: decomposePools(living, oxygen, config.decomposition),
     waterUptake: flora.waterUptake,
   };
 }

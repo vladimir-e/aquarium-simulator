@@ -16,7 +16,7 @@ import type { SimulationState } from '../state.js';
 import { blendTemperature, blendConcentration } from '../core/blending.js';
 import { getGhMass, getKhMass } from '../resources/helpers.js';
 import { gasSaturation } from '../systems/gas-exchange.js';
-import { type GasExchangeConfig, gasExchangeDefaults } from '../config/gas-exchange.js';
+import type { GasExchangeConfig } from '../config/gas-exchange.js';
 
 /**
  * Water level threshold as fraction of capacity.
@@ -33,7 +33,7 @@ export function atoRefill({ enabled }: SimulationState['equipment']['ato'], wate
  * Process ATO: if water is below threshold, returns effects to top off to 100%
  * with temperature blending.
  */
-export function atoUpdate(state: SimulationState, gasExchange: GasExchangeConfig = gasExchangeDefaults): Effect[] {
+export function atoUpdate(state: SimulationState, gasExchange: GasExchangeConfig): Effect[] {
   const waterLevel = state.resources.water;
   const waterToAdd = atoRefill(state.equipment.ato, waterLevel, state.tank.capacity);
   if (waterToAdd <= 0) return [];

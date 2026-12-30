@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { produce } from 'immer';
 import { atoUpdate, WATER_LEVEL_THRESHOLD } from './ato.js';
+import { gasExchangeDefaults } from '../config/gas-exchange.js';
 import { createSimulation } from '../state.js';
 import { getKhMass } from '../resources/helpers.js';
 
@@ -14,7 +15,7 @@ describe('atoUpdate', () => {
       draft.resources.water = 90;
     });
 
-    const effects = atoUpdate(lowWaterState);
+    const effects = atoUpdate(lowWaterState, gasExchangeDefaults);
 
     expect(effects).toEqual([]);
   });
@@ -28,7 +29,7 @@ describe('atoUpdate', () => {
       draft.resources.water = 100 * WATER_LEVEL_THRESHOLD;
     });
 
-    const effects = atoUpdate(thresholdState);
+    const effects = atoUpdate(thresholdState, gasExchangeDefaults);
 
     expect(effects).toEqual([]);
   });
@@ -38,7 +39,7 @@ describe('atoUpdate', () => {
       draft.resources.water = 90;
     });
 
-    const kh = atoUpdate(state).filter((effect) => effect.resource === 'kh');
+    const kh = atoUpdate(state, gasExchangeDefaults).filter((effect) => effect.resource === 'kh');
 
     expect(kh).toHaveLength(1);
     expect(kh[0]!.delta).toBeCloseTo(getKhMass(6, 10), 10);
@@ -53,7 +54,7 @@ describe('atoUpdate', () => {
       draft.resources.water = 90;
     });
 
-    const effects = atoUpdate(lowWaterState);
+    const effects = atoUpdate(lowWaterState, gasExchangeDefaults);
 
     const waterEffect = effects.find((e) => e.resource === 'water');
     expect(waterEffect).toBeDefined();
@@ -71,7 +72,7 @@ describe('atoUpdate', () => {
       draft.resources.water = 150;
     });
 
-    const effects = atoUpdate(lowWaterState);
+    const effects = atoUpdate(lowWaterState, gasExchangeDefaults);
 
     const waterEffect = effects.find((e) => e.resource === 'water');
     expect(waterEffect!.delta).toBe(50);
@@ -87,7 +88,7 @@ describe('atoUpdate', () => {
       draft.resources.water = justBelowThreshold;
     });
 
-    const effects = atoUpdate(lowWaterState);
+    const effects = atoUpdate(lowWaterState, gasExchangeDefaults);
 
     expect(effects.length).toBeGreaterThan(0);
     const waterEffect = effects.find((e) => e.resource === 'water');
@@ -107,7 +108,7 @@ describe('atoUpdate temperature blending', () => {
       draft.resources.water = 90;
     });
 
-    const effects = atoUpdate(lowWaterState);
+    const effects = atoUpdate(lowWaterState, gasExchangeDefaults);
 
     const tempEffect = effects.find((e) => e.resource === 'temperature');
     expect(tempEffect).toBeDefined();
@@ -127,7 +128,7 @@ describe('atoUpdate temperature blending', () => {
       draft.resources.water = 90;
     });
 
-    const effects = atoUpdate(lowWaterState);
+    const effects = atoUpdate(lowWaterState, gasExchangeDefaults);
 
     expect(effects.find((e) => e.resource === 'water')).toBeDefined();
     expect(effects.find((e) => e.resource === 'temperature')).toBeUndefined();

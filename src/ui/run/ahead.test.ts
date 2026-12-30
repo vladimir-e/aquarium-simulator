@@ -3,19 +3,16 @@ import { ofFood } from '../../simulation/tests/organics.js';
 import { produce } from 'immer';
 import {
   ALGAE_KINDS,
-  applyEffects,
   bloomCoverage,
   createSimulation,
   dailyLightIntegral,
   getPresetById,
   processBodies,
-  processFlora,
-  processLivestock,
   tick,
   type Fish,
   type SimulationState,
 } from '../../simulation/index.js';
-import { settleEnvironment } from '../../simulation/tick.js';
+import { runHour } from '../../simulation/tick.js';
 import { deltaOf } from '../../simulation/tests/effects.js';
 import { spawnsAt } from '../../simulation/systems/brood.js';
 import { DEFAULT_CONFIG } from '../../simulation/config/index.js';
@@ -90,9 +87,7 @@ function bodiesOf(state: SimulationState): {
   bodies: ReturnType<typeof processBodies>;
   delta: (resource: string, source: string) => number;
 } {
-  const flora = processFlora(settleEnvironment(state, config), config);
-  const livestock = processLivestock(applyEffects(flora.state, flora.effects, config), config);
-  const bodies = processBodies(applyEffects(livestock.state, livestock.effects, config), config);
+  const { livestock, bodies } = runHour(state, config);
   const delta = (resource: string, source: string): number =>
     [...livestock.effects, ...bodies.effects]
       .filter((e) => e.resource === resource && e.source === source)

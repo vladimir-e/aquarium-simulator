@@ -2,21 +2,23 @@
  * Gas exchange — O2 and CO2 crossing between the water and the air, by
  * two-film theory: at `k · A · (saturation − level)`, in either direction.
  *
- * The hour's exchange runs in halves, one before anything else touches the
- * water and one after everything has, so what the tank adds and draws lands
- * mid-hour, and a steady source levels off where it meets the escape.
+ * Everything else the hour does to a gas lands on it as one steady net source,
+ * and the exchange answers that in closed form, so a level closes on
+ * `saturation + source / K` at any rate and never passes it.
  */
 
-import type { Effect, EffectTier } from '../core/effects.js';
+import type { Effect } from '../core/effects.js';
 import type { SimulationState } from '../state.js';
-import type { TunableConfig } from '../config/index.js';
 import type { GasExchangeConfig } from '../config/gas-exchange.js';
 import { CM3_PER_LITER, filmVelocity } from '../core/film.js';
 import { calculateCo2Saturation, calculateO2Saturation } from '../core/gases.js';
 import { calculateWaterSurface } from '../core/geometry.js';
-import { hourlyDraw } from '../core/kinetics.js';
+import { hourlyDraw, meanOfExp } from '../core/kinetics.js';
+import { sum } from '../core/sum.js';
 
-export type Gas = 'oxygen' | 'co2';
+export const GASES = ['oxygen', 'co2'] as const;
+
+export type Gas = (typeof GASES)[number];
 
 /** CO₂'s transfer velocity over oxygen's: surface renewal goes by the root of diffusivity, 1.92 against 2.10×10⁻⁵ cm²/s at 25 °C. */
 export const CO2_VELOCITY_RATIO = Math.sqrt(1.92 / 2.1);
@@ -41,13 +43,58 @@ export function gasSaturation(temperature: number, config: GasExchangeConfig): R
   return { oxygen: calculateO2Saturation(temperature), co2: calculateCo2Saturation(temperature, config.airCo2) };
 }
 
-/** What half an hour under the air moves of both gases. */
-export function halfHourExchange(state: SimulationState, tier: EffectTier, config: TunableConfig): Effect[] {
-  const { resources } = state;
-  const rates = exchangeRates(state, config.gasExchange);
-  const saturation = gasSaturation(resources.temperature, config.gasExchange);
-  return (['oxygen', 'co2'] as const).flatMap((gas) => {
-    const delta = (saturation[gas] - resources[gas]) * hourlyDraw(rates[gas] / 2);
-    return delta === 0 ? [] : [{ tier, resource: gas, delta, source: SOURCE[gas] }];
+/** One gas's hour under the air, mg/L. */
+export interface GasHour {
+  /** Where the hour ends with nothing more touching the gas. */
+  untouched: number;
+  /** Share of what a steady source puts in over the hour that is still there at its end. */
+  kept: number;
+}
+
+/** The level the hour ends at on a steady `source`, mg/L over the hour, net of what draws on it. */
+export const hourEnd = ({ untouched, kept }: GasHour, source: number): number => untouched + kept * source;
+
+/** The hour with a steady `source` of the gas already in it. */
+export const withSource = (hour: GasHour, source: number): GasHour => ({ ...hour, untouched: hourEnd(hour, source) });
+
+/** An hour under air that closes a gap to `saturation` at `rate`, per hour, on water starting at `level`. */
+export const gasHour = (rate: number, level: number, saturation: number): GasHour => ({
+  untouched: level * Math.exp(-rate) + saturation * hourlyDraw(rate),
+  kept: meanOfExp(-rate),
+});
+
+/** The hour a tank's gases start on. */
+export function gasHours(
+  { resources, tank }: Pick<SimulationState, 'resources' | 'tank'>,
+  config: GasExchangeConfig
+): Record<Gas, GasHour> {
+  const rates = exchangeRates({ resources, tank }, config);
+  const saturation = gasSaturation(resources.temperature, config);
+  const hour = (gas: Gas): GasHour => gasHour(rates[gas], resources[gas], saturation[gas]);
+  return { oxygen: hour('oxygen'), co2: hour('co2') };
+}
+
+type GasEffect = Extract<Effect, { delta: number }> & { resource: Gas };
+
+export const isGasEffect = (effect: Effect): effect is GasEffect =>
+  effect.resource === 'oxygen' || effect.resource === 'co2';
+
+/** mg/L these effects put in each gas, net. */
+export const netSource = (effects: readonly Effect[]): Record<Gas, number> => {
+  const moved = effects.filter(isGasEffect);
+  const net = (gas: Gas): number => sum(moved.flatMap((effect) => (effect.resource === gas ? [effect.delta] : [])));
+  return { oxygen: net('oxygen'), co2: net('co2') };
+};
+
+/** What crosses the surface over an hour whose other processes move `source` of each gas. */
+export function surfaceExchange(
+  state: Pick<SimulationState, 'resources' | 'tank'>,
+  source: Record<Gas, number>,
+  config: GasExchangeConfig
+): Effect[] {
+  const hours = gasHours(state, config);
+  return GASES.flatMap((gas) => {
+    const delta = hourEnd(hours[gas], source[gas]) - (state.resources[gas] + source[gas]);
+    return delta === 0 ? [] : [{ tier: 'passive', resource: gas, delta, source: SOURCE[gas] }];
   });
 }

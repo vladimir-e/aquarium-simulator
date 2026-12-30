@@ -1,14 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { produce } from 'immer';
 import { createSimulation, type SimulationConfig, type SimulationState } from '../state.js';
-import { DEFAULT_CONFIG } from '../config/index.js';
 import { gasExchangeDefaults } from '../config/gas-exchange.js';
 import { applyEffects } from '../core/effects.js';
 import { CO2_MASS_RATE } from '../equipment/co2-generator.js';
 import { tick } from '../tick.js';
-import { exchangeRates, gasSaturation, halfHourExchange, type Gas } from './gas-exchange.js';
-
-const GASES: Gas[] = ['oxygen', 'co2'];
+import {
+  exchangeRates,
+  gasHour,
+  gasHours,
+  GASES,
+  gasSaturation,
+  hourEnd,
+  surfaceExchange,
+  type Gas,
+  type GasHour,
+} from './gas-exchange.js';
 
 const tank = (changes: Partial<SimulationState['resources']> = {}, config: Partial<SimulationConfig> = {}): SimulationState =>
   produce(createSimulation({ tankCapacity: 100, filter: { enabled: false }, ...config }), (draft) => {
@@ -20,9 +27,6 @@ const saturationIn = ({ resources }: SimulationState): Record<Gas, number> =>
 
 const rate = (changes: Partial<SimulationState['resources']>): number =>
   exchangeRates(tank(changes), gasExchangeDefaults).oxygen;
-
-const halfHour = (state: SimulationState): SimulationState =>
-  applyEffects(state, halfHourExchange(state, 'passive', DEFAULT_CONFIG));
 
 function run(state: SimulationState, hours: number): SimulationState {
   let ran = state;
@@ -64,42 +68,59 @@ describe('exchangeRates', () => {
   });
 });
 
-describe('halfHourExchange', () => {
-  it('moves nothing at saturation', () => {
-    const state = tank();
-    expect(halfHourExchange(tank(saturationIn(state)), 'passive', DEFAULT_CONFIG)).toEqual([]);
+describe('an hour under the air', () => {
+  const RATES = [0, 1e-307, 1e-6, 0.3, 2, 40, 1e4];
+  const SATURATION = 8;
+  const hourAt = (rate: number, level: number): GasHour => gasHour(rate, level, SATURATION);
+
+  it('levels off at saturation plus the source over the rate, at any rate', () => {
+    for (const rate of [1e-3, 0.3, 2, 40]) {
+      const plateau = SATURATION + 5 / rate;
+      expect(hourEnd(hourAt(rate, plateau), 5) / plateau).toBeCloseTo(1, 12);
+      expect(hourEnd(hourAt(rate, 3), 5)).toBeLessThanOrEqual(plateau);
+    }
   });
 
-  it.each(GASES)('moves %s in below saturation and out above it, equally at equal gaps', (gas) => {
-    const saturation = saturationIn(tank())[gas];
-    const moved = (level: number): number => {
-      const state = tank({ [gas]: level });
-      return halfHour(state).resources[gas] - level;
-    };
-    expect(moved(saturation * 0.5)).toBeGreaterThan(0);
-    expect(moved(saturation * 1.5)).toBeCloseTo(-moved(saturation * 0.5), 12);
+  it('adds the whole source where no air reaches the water', () => {
+    for (const rate of [0, 1e-307]) expect(hourEnd(hourAt(rate, 3), 5)).toBe(8);
+    expect(hourEnd(hourAt(1e-6, 3), 5)).toBeCloseTo(8, 4);
   });
 
-  it.each(GASES)('never carries %s across saturation, at any rate', (gas) => {
-    for (const airFlow of [0, 100, 1e4, 1e8]) {
-      for (const share of [0, 0.5, 2, 40]) {
-        const saturation = saturationIn(tank())[gas];
-        const after = halfHour(tank({ airFlow, flow: airFlow, [gas]: saturation * share })).resources[gas];
-        expect(Math.abs(after - saturation)).toBeLessThanOrEqual(Math.abs(share - 1) * saturation + 1e-12);
-        expect((after - saturation) * (share - 1)).toBeGreaterThanOrEqual(-1e-12);
+  it('never passes the level its source holds it at', () => {
+    for (const rate of RATES.slice(2)) {
+      for (const source of [-1, 0, 7]) {
+        const plateau = SATURATION + source / rate;
+        for (const level of [0, 4, 30, 500]) {
+          expect((hourEnd(hourAt(rate, level), source) - plateau) * (level - plateau)).toBeGreaterThanOrEqual(-1e-6);
+        }
       }
     }
   });
 
-  it('leaves two half-hours where one exponential approach would', () => {
-    const start = tank({ flow: 500, oxygen: 2 });
-    const { oxygen: k } = exchangeRates(start, gasExchangeDefaults);
-    const { oxygen: saturation } = saturationIn(start);
-    expect(halfHour(halfHour(start)).resources.oxygen).toBeCloseTo(saturation + (2 - saturation) * Math.exp(-k), 12);
+  it('runs two half-hours as one', () => {
+    for (const rate of RATES) {
+      const middle = hourEnd(hourAt(rate / 2, 3), 1);
+      expect(hourEnd(hourAt(rate / 2, middle), 1)).toBeCloseTo(hourEnd(hourAt(rate, 3), 2), 9);
+    }
+  });
+});
+
+describe('surfaceExchange', () => {
+  const crossed = (state: SimulationState, source: Record<Gas, number>): SimulationState =>
+    applyEffects(state, surfaceExchange(state, source, gasExchangeDefaults));
+
+  it('moves nothing at saturation, and nothing in a dry tank', () => {
+    const still = { oxygen: 0, co2: 0 };
+    const held = tank(saturationIn(tank()));
+    for (const gas of GASES) expect(crossed(held, still).resources[gas]).toBeCloseTo(held.resources[gas], 12);
+    expect(surfaceExchange(tank({ water: 0, flow: 500, airFlow: 60 }), still, gasExchangeDefaults)).toEqual([]);
   });
 
-  it('takes nothing out of a dry tank', () => {
-    expect(halfHourExchange(tank({ water: 0, flow: 500, airFlow: 60 }), 'passive', DEFAULT_CONFIG)).toEqual([]);
+  it.each(GASES)('carries out of the %s what its source put in past what stays', (gas) => {
+    const state = tank({ flow: 500 });
+    const source = { oxygen: 3, co2: 3 };
+    const after = crossed(state, source).resources[gas] + source[gas];
+    expect(after).toBeCloseTo(hourEnd(gasHours(state, gasExchangeDefaults)[gas], 3), 12);
   });
 });
 
@@ -139,7 +160,7 @@ describe('a tank under the air', () => {
     const state = createSimulation({ tankCapacity: 100, filter: { enabled: true, type: 'canister' }, light: { enabled: false } });
     const k = exchangeRates(state, gasExchangeDefaults).co2;
     const expected = CO2_MASS_RATE / 100 / k;
-    expect((injected(1) - injected(0)) / expected).toBeCloseTo(1, 1);
+    expect((injected(1) - injected(0)) / expected).toBeCloseTo(1, 9);
   });
 
   it('loses injected CO₂ to an air stone', () => {

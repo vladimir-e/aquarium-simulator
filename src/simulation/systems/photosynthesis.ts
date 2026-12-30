@@ -16,6 +16,7 @@ import { lightSaturationFactor, monodFactor, stockLeft } from '../core/kinetics.
 import { sum } from '../core/sum.js';
 import { getCo2HalfSaturation, plantTraits } from '../plants/species.js';
 import { metabolicRateUnits, saturationIrradiance, type FloraPace } from './flora.js';
+import type { GasHour } from './gas-exchange.js';
 import { rateUnits, sizeOf } from '../plants/canopy.js';
 
 /** One draw on the CO₂ stock over the hour: the mg it takes in water rich in carbon, and the dissolved CO₂ (mg/L) it takes half that on. */
@@ -59,13 +60,13 @@ export function plantFixer(
 
 /**
  * mg of CO₂ each fixer is offered over the hour, in the order handed in, all
- * drawn on the one stock, each on its own Monod curve read at the CO₂ the hour
- * leaves.
+ * drawn on the one stock and what the surface trades it, each on its own Monod
+ * curve read at the CO₂ they leave the hour at together.
  */
-export function offerCarbon(fixers: readonly CarbonFixer[], co2: number, waterVolume: number): number[] {
+export function offerCarbon(fixers: readonly CarbonFixer[], hour: GasHour, waterVolume: number): number[] {
   const offered = (level: number): number[] =>
     fixers.map(({ capacity, co2HalfSaturation }) => capacity * monodFactor(level, co2HalfSaturation));
-  const left = waterVolume > 0 ? stockLeft(co2, (level) => sum(offered(level)) / waterVolume) : 0;
+  const left = waterVolume > 0 ? stockLeft(hour.untouched, (level) => (hour.kept * sum(offered(level))) / waterVolume) : 0;
   return offered(left);
 }
 

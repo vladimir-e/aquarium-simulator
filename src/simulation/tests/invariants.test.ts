@@ -2,9 +2,8 @@ import { beforeAll, describe, it, expect } from 'vitest';
 import { produce } from 'immer';
 import { createSimulation, type Fish, type SimulationState } from '../state.js';
 import { settleEnvironment, tick } from '../tick.js';
-import { gasSaturation, halfHourExchange } from '../systems/gas-exchange.js';
+import { gasSaturation, netSource, surfaceExchange } from '../systems/gas-exchange.js';
 import { CO2_MASS_RATE } from '../equipment/co2-generator.js';
-import { deltaOf } from './effects.js';
 import { loseFlora } from '../systems/flora.js';
 import { disturbBed } from '../equipment/index.js';
 import { applyAction } from '../actions/index.js';
@@ -638,14 +637,8 @@ describe('carbon mass', () => {
     });
 
     it('trades with the air exactly the CO2 gas exchange moves', () => {
-      const given = (state: SimulationState): number =>
-        sum(
-          halfHourExchange(state, 'passive', DEFAULT_CONFIG)
-            .filter((effect) => effect.resource === 'co2')
-            .map((effect) => deltaOf(effect))
-        );
       const settled = settleEnvironment(inert);
-      const exchanged = given(inert) + given(settled);
+      const exchanged = netSource(surfaceExchange(settled.state, netSource(settled.gases), DEFAULT_CONFIG.gasExchange)).co2;
       expect(exchanged).toBeLessThan(0);
       expect(carbonIn(tick(inert)) - carbonIn(inert)).toBeCloseTo((exchanged * inert.resources.water) / C_TO_CO2_MASS_RATIO / 1000, 12);
     });

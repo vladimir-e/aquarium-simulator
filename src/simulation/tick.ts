@@ -5,11 +5,12 @@
 import { produce } from 'immer';
 import type { SimulationState } from './state.js';
 import { applyEffects, type Effect, type EffectTier } from './core/effects.js';
-import { coreSystems, halfHourExchange, tierOxygen } from './systems/index.js';
+import { coreSystems, tierOxygen } from './systems/index.js';
+import { gasHours, isGasEffect, netSource, surfaceExchange, withSource } from './systems/gas-exchange.js';
 import { processEquipment, writePassiveResources } from './equipment/index.js';
-import { processFlora } from './flora/index.js';
-import { processLivestock } from './livestock/index.js';
-import { processBodies } from './livestock/bodies.js';
+import { processFlora, type FloraProcessingResult } from './flora/index.js';
+import { processLivestock, type LivestockProcessingResult } from './livestock/index.js';
+import { processBodies, type BodiesProcessingResult } from './livestock/bodies.js';
 import { checkAlerts } from './alerts/index.js';
 import { type TunableConfig, DEFAULT_CONFIG } from './config/index.js';
 
@@ -19,45 +20,109 @@ import { type TunableConfig, DEFAULT_CONFIG } from './config/index.js';
 function collectSystemEffects(
   state: SimulationState,
   tier: EffectTier,
-  config: TunableConfig
+  config: TunableConfig,
+  oxygen = state.resources.oxygen
 ): Effect[] {
-  const oxygen = tierOxygen(state, tier, config);
   return coreSystems.filter((system) => system.tier === tier).flatMap((system) => system.update(state, config, oxygen));
+}
+
+/** The hour as the living tier meets it, and what the equipment puts in the gases, still to land. */
+export interface Settled {
+  state: SimulationState;
+  gases: Effect[];
+}
+
+/**
+ * `effects` applied to the tank, but for what moves its gases over the hour,
+ * which joins `gases` until the hour ends. The immediate tier's gases are no
+ * such source: they blend in with the water they came in.
+ */
+function applyHeld(tank: Settled, effects: Effect[], config: TunableConfig): Settled {
+  const held = (effect: Effect): boolean => isGasEffect(effect) && effect.tier !== 'immediate';
+  return {
+    state: applyEffects(tank.state, effects.filter((effect) => !held(effect)), config),
+    gases: [...tank.gases, ...effects.filter(held)],
+  };
 }
 
 /**
  * The hour as the living tier meets it: the clock advanced, the passive
- * resources recalculated off the new hour — light among them — half the hour's
- * gas exchange run, the environment's own drift and evaporation applied, and the
- * equipment's response to what they left.
+ * resources recalculated off the new hour — light among them — the
+ * environment's own drift and evaporation applied, and the equipment's response
+ * to what they left.
  *
  * The flora and the livestock both run against this rather than against the state
  * the tick was handed, so this is also the state anything measuring what a tick
  * did to them has to read. It is a pure function of `state`, so a measurement
  * can rebuild it from the same input and get the hour the tick actually ran.
  */
-export function settleEnvironment(
-  state: SimulationState,
-  config: TunableConfig = DEFAULT_CONFIG
-): SimulationState {
-  let settled = produce(state, (draft) => {
+export function settleEnvironment(state: SimulationState, config: TunableConfig = DEFAULT_CONFIG): Settled {
+  const opened = produce(state, (draft) => {
     draft.tick += 1;
     writePassiveResources(draft, config.optics);
     draft.resources.lightByHour[draft.tick % 24] = draft.resources.light;
   });
+  const drifted = applyEffects(opened, collectSystemEffects(opened, 'immediate', config), config);
+  const equipment = processEquipment(drifted, config);
+  return applyHeld({ state: equipment.state, gases: [] }, equipment.effects, config);
+}
 
-  settled = applyEffects(settled, halfHourExchange(settled, 'immediate', config), config);
-  settled = applyEffects(settled, collectSystemEffects(settled, 'immediate', config), config);
-
-  const equipmentResult = processEquipment(settled, config);
-  return applyEffects(equipmentResult.state, equipmentResult.effects, config);
+/** Every step of an hour, in the order it ran, for whatever reads what it did. */
+export interface Hour {
+  settled: SimulationState;
+  flora: FloraProcessingResult;
+  /** The tank the flora left. */
+  planted: SimulationState;
+  livestock: LivestockProcessingResult;
+  bodies: BodiesProcessingResult;
+  /** The tank rot and the nitrifiers meet. */
+  living: SimulationState;
+  /** Dissolved O₂, mg/L, they run on. */
+  oxygen: number;
+  /** The tank the hour leaves. */
+  end: SimulationState;
 }
 
 /**
- * Advances the simulation by one tick (1 hour).
- * Processes effects in three tiers: immediate → active → passive.
- * Then checks alerts and adds any triggered logs.
- * Returns a new state object (immutable).
+ * One hour, run without its alerts, in three tiers: the environment and the
+ * equipment; plants and the blooms in one pass, then livestock, which read the
+ * planting as the flora leave it, then the clutches and broods on the buffers
+ * the hour's budgets just filled; then rot and the nitrifiers. Every step meets
+ * the gases as the hour found them, and what they all did to them lands at its
+ * end, with the air's exchange over it.
+ */
+export function runHour(state: SimulationState, config: TunableConfig = DEFAULT_CONFIG): Hour {
+  const settled = settleEnvironment(state, config);
+  const air = gasHours(settled.state, config.gasExchange);
+
+  const flora = processFlora(settled.state, config, withSource(air.co2, netSource(settled.gases).co2));
+  const planted = applyHeld({ ...settled, state: flora.state }, flora.effects, config);
+
+  const livestock = processLivestock(planted.state, config);
+  const kept = applyHeld({ ...planted, state: livestock.state }, livestock.effects, config);
+
+  const bodies = processBodies(kept.state, config);
+  const living = applyHeld({ ...kept, state: bodies.state }, bodies.effects, config);
+
+  const oxygen = tierOxygen(living.state, 'passive', config, withSource(air.oxygen, netSource(living.gases).oxygen));
+  const rested = applyHeld(living, collectSystemEffects(living.state, 'passive', config, oxygen), config);
+  const exchange = surfaceExchange(rested.state, netSource(rested.gases), config.gasExchange);
+
+  return {
+    settled: settled.state,
+    flora,
+    planted: planted.state,
+    livestock,
+    bodies,
+    living: living.state,
+    oxygen,
+    end: applyEffects(rested.state, [...rested.gases, ...exchange], config),
+  };
+}
+
+/**
+ * Advances the simulation by one tick (1 hour): runs it, then checks alerts and
+ * adds any triggered logs. Returns a new state object (immutable).
  *
  * @param state - Current simulation state
  * @param config - Tunable configuration (defaults to DEFAULT_CONFIG)
@@ -66,30 +131,7 @@ export function tick(
   state: SimulationState,
   config: TunableConfig = DEFAULT_CONFIG
 ): SimulationState {
-  // Tier 1: IMMEDIATE - Environmental effects, then equipment responses
-  let newState = settleEnvironment(state, config);
-
-  // Tier 2: ACTIVE - Living processes: plants and the blooms in one pass, then
-  // livestock, which read the planting as the flora leave it.
-  const floraResult = processFlora(newState, config);
-  newState = applyEffects(floraResult.state, floraResult.effects, config);
-
-  const livestockResult = processLivestock(newState, config);
-  newState = livestockResult.state;
-  newState = applyEffects(newState, livestockResult.effects, config);
-
-  // Their clutches and broods read the buffers the hour's budgets just filled.
-  const bodiesResult = processBodies(newState, config);
-  newState = applyEffects(bodiesResult.state, bodiesResult.effects, config);
-
-  // Then other active systems
-  const activeEffects = collectSystemEffects(newState, 'active', config);
-  newState = applyEffects(newState, activeEffects, config);
-
-  // Tier 3: PASSIVE - Natural processes
-  const passiveEffects = collectSystemEffects(newState, 'passive', config);
-  newState = applyEffects(newState, passiveEffects, config);
-  newState = applyEffects(newState, halfHourExchange(newState, 'passive', config), config);
+  let newState = runHour(state, config).end;
 
   // Check alerts after all effects applied
   const alertResult = checkAlerts(newState, config);

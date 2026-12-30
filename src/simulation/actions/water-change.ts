@@ -19,7 +19,7 @@ import { blendTemperature, blendConcentration } from '../core/blending.js';
 import { scaleOrganics } from '../core/organics.js';
 import { getGhMass, getKhMass } from '../resources/helpers.js';
 import { gasSaturation } from '../systems/gas-exchange.js';
-import { type GasExchangeConfig, gasExchangeDefaults } from '../config/gas-exchange.js';
+import type { GasExchangeConfig } from '../config/gas-exchange.js';
 import type { ActionResult, WaterChangeAction } from './types.js';
 
 /**
@@ -42,7 +42,7 @@ export const WATER_CHANGE_AMOUNTS: readonly number[] = [0.1, 0.25, 0.5, 0.9];
 export function waterChange(
   state: SimulationState,
   action: WaterChangeAction,
-  gasExchange: GasExchangeConfig = gasExchangeDefaults
+  gasExchange: GasExchangeConfig
 ): ActionResult {
   const { amount, vacuum = 0 } = action;
 

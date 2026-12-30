@@ -38,7 +38,7 @@ const close = (a: number, b: number): boolean => Math.abs(a - b) <= 1e-9 * Math.
 
 describe.each(units)('$name', ({ p, grams, rated }) => {
   it('assimilates at saturation the photosynthate its rate units fix', () => {
-    const [offered] = offerCarbon([{ capacity: carbonCapacity(rated, 1, PACE, config), co2HalfSaturation: 0 }], 1e9, 100);
+    const [offered] = offerCarbon([{ capacity: carbonCapacity(rated, 1, PACE, config), co2HalfSaturation: 0 }], { untouched: 1e9, kept: 1 }, 100);
     expect(close(PACE.supply * p.pAm * grams, photosynthateOf(offered))).toBe(true);
   });
 
@@ -95,7 +95,7 @@ describe('vigour', () => {
 
   it('is offered at saturation the photosynthate its own ceiling holds', () => {
     const unit = plantRecord({ id: 'sword', species: 'amazon_sword', size: 60, vigour });
-    const [offered] = offerCarbon([{ ...plantFixer(unit, 1e9, PACE, config), co2HalfSaturation: 0 }], 1e9, 100);
+    const [offered] = offerCarbon([{ ...plantFixer(unit, 1e9, PACE, config), co2HalfSaturation: 0 }], { untouched: 1e9, kept: 1 }, 100);
     expect(close(PACE.supply * own.pAm * unit.budget.structure, photosynthateOf(offered))).toBe(true);
   });
 });

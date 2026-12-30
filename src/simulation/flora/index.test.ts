@@ -460,7 +460,7 @@ describe('processFlora — the spores’ carbon', () => {
   it('never lets the fixers and the spores draw more CO2 than the water holds', () => {
     const swords = Array.from({ length: 6 }, (_, i) => sword({ id: `s${i}`, size: 100 }));
     for (const co2 of [0.05, 1, 30]) {
-      const { effects } = processFlora(floraTank({ plants: swords, algae: everyKind(40), ...LIT, co2 }), config);
+      const { effects } = processFlora(floraTank({ plants: swords, algae: everyKind(40), ...LIT, co2 }), config, { untouched: co2, kept: 1 });
       const drawn = -(total(effects, 'co2', 'photosynthesis') + total(effects, 'co2', 'spores'));
       expect(drawn).toBeGreaterThan(0);
       expect(drawn).toBeLessThanOrEqual(co2);
@@ -468,7 +468,7 @@ describe('processFlora — the spores’ carbon', () => {
   });
 
   it('lands no spores in water without CO2', () => {
-    const result = processFlora(floraTank({ ...LIT, co2: 0 }), config);
+    const result = processFlora(floraTank({ ...LIT, co2: 0 }), config, { untouched: 0, kept: 1 });
     expect(landed(result)).toBe(0);
     expect(total(result.effects, 'co2', 'spores')).toBe(0);
   });
