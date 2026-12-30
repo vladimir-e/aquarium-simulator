@@ -168,14 +168,14 @@ export const nitrogenCycleDefaults: NitrogenCycleConfig = {
   // and take 0.019 ppm of it: the 0.5 mg/L TAN-N at the low end of what
   // wastewater models carry for Nitrosomonas, at the pH 7.75 and 25 °C between
   // those cultures and an aquarium. That is 1.1 µM, just under the 2–4 µM
-  // measured for the oligotropha lineage fresh water carries. NOB take 0.2 mg/L
-  // NO₂-N, the Nitrospira figure (0.1–0.3) rather than Nitrobacter's 0.5–1.5,
-  // because Nitrospira are the nitrite oxidisers aquarium biofilters actually
-  // carry. A colony at rest reads utilization straight off this curve, so these
+  // measured for the oligotropha lineage fresh water carries. NOB take 9 µM of
+  // nitrite, measured for Nitrospira moscoviensis (Nowka et al., 2015): the
+  // nitrite oxidisers of freshwater aquaria are its close kin (Hovanec et al.,
+  // 1998). Nitrospira run from 9 to 27, Nitrobacter from 49 to 544. A colony at rest reads utilization straight off this curve, so these
   // set the hundredths of a ppm a cycled tank holds and how tall a pulse stands
   // before it clears.
   aobAmmoniaHalfSaturation: 0.019,
-  nobNitriteHalfSaturation: (0.2 * MW_NO2) / MW_N,
+  nobNitriteHalfSaturation: 0.009 * MW_NO2,
   // 0.1 mg/L NH₃-N, the low end of the 0.1–1 Anthonisen et al. (1976) saw nitrite
   // oxidation inhibited from: Nitrospira are the more sensitive of the NOB.
   nobAmmoniaInhibition: (0.1 * MW_NH3) / MW_N,
