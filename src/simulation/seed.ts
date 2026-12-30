@@ -15,8 +15,8 @@ import {
   type Substrate,
   type SubstrateType,
 } from './equipment/substrate.js';
-import { nitrogenCycleDefaults } from './config/nitrogen-cycle.js';
-import { ammoniaIn, calculateMaxBacteria, restingColony, sustainedColony } from './systems/nitrogen-cycle.js';
+import { AIR_SATURATED_O2 } from './config/nitrogen-cycle.js';
+import { ammoniaIn, colonyQuarters, restingColony, sustainedColony, type SettledColony } from './systems/nitrogen-cycle.js';
 import { decompose, poolShares } from './systems/decomposition.js';
 import { stepDeb } from './systems/deb.js';
 import { ration } from './systems/digestion.js';
@@ -28,11 +28,11 @@ import type { PlantsConfig } from './config/plants.js';
 import { mapNutrients, type NutrientVector } from './config/nutrients.js';
 import { addOrganics, foodRecipe, portion, scaleOrganics, type Organics } from './core/organics.js';
 import { alkalinityMoved, MW_NO3, NH3_TO_NO2_MASS_RATIO, PROTONS_PER_N } from './core/chemistry.js';
+import { getPh } from './core/carbonate.js';
 import { getGhMass, getKhMass } from './resources/helpers.js';
+import { mapHabitats, type Colonies, type Guild, type Habitat } from './resources/index.js';
 import { STOCKED_FISH_SIZE, stockFish } from './livestock/create-fish.js';
 import { createPlant } from './plants/create-plant.js';
-
-const SEEDABLE_BACTERIA = ['aob', 'nob'] as const;
 
 const SEEDABLE_SUBSTRATE = ['organicReserve', 'khReserve', 'nutrients'] as const;
 
@@ -49,7 +49,8 @@ const SEEDABLE_RESOURCES = [
   'gh',
 ] as const;
 
-export type SeedColony = Partial<Pick<Resources, (typeof SEEDABLE_BACTERIA)[number]>>;
+/** Each guild's whole population, spread over its habitats as a settled one stands. */
+export type SeedColony = Partial<Record<Guild, number>>;
 
 /**
  * A colony as absolute stock, or `'cycled'` — a tank that has been running a
@@ -109,9 +110,10 @@ export interface PresetSeed extends TankSeed {
 }
 
 /**
- * The least share of what its surface sustains a cycled colony covers, read off
- * fishless soil tanks on day 30 and rounded up, so a scenario that says
- * "cycled" is never handed a weaker biofilter than one that waited for it.
+ * The least share of what the open surfaces and the media sustain a cycled
+ * colony covers, so a scenario that says "cycled" is never handed a weaker
+ * biofilter than one that waited for it. Scaffolding, to be read off month-old
+ * fishless tanks at calibration.
  */
 const CYCLED_AOB_COVERAGE = 0.02;
 const CYCLED_NOB_COVERAGE = 0.01;
@@ -128,7 +130,7 @@ const CYCLED_NOB_COVERAGE = 0.01;
  */
 const CYCLED_RESERVE_FRACTION = 0.1;
 
-type StockedTank = Pick<SimulationState, 'fish' | 'resources' | 'equipment'>;
+type StockedTank = Pick<SimulationState, 'tank' | 'fish' | 'resources' | 'equipment'>;
 
 /**
  * mg of ammonia a tick the tank's stock and bed put into the water at rest:
@@ -154,24 +156,70 @@ function restingAmmoniaSupply(state: StockedTank): number {
   return ammoniaIn(addOrganics(portion(food, eaten), rotted));
 }
 
+type Settled = Record<Habitat, SettledColony>;
+
+const populationOf = (settled: Settled): number =>
+  sum(Object.values(settled).map(({ population }) => population));
+
+/**
+ * Exactly `count` of a guild, spread as the live tank settles it. Cells past
+ * what the habitats sustain pile up in the same proportions, and where they
+ * sustain none all of them stand on the open surfaces.
+ */
+function spread(count: number, settle: (size: Partial<SettledColony>) => Settled): Settled {
+  const settled = settle({ population: count });
+  const total = populationOf(settled);
+  return mapHabitats((habitat) => ({
+    ...settled[habitat],
+    population: total > 0 ? (settled[habitat].population * count) / total : habitat === 'surface' ? count : 0,
+  }));
+}
+
+/**
+ * Both guilds settled in this tank's habitats under air-saturated water, each
+ * as `sized` sizes it, NOB on the nitrite AOB make beside them.
+ */
+function settleGuilds(
+  state: StockedTank,
+  sized: (guild: Guild, settle: (size: Partial<SettledColony>) => Settled) => Settled
+): Colonies {
+  const quarters = colonyQuarters(state);
+  const water = { temperature: state.resources.temperature, ph: getPh(state.resources) };
+  const aob = sized('aob', (size) => restingColony('aob', size, water, AIR_SATURATED_O2, quarters));
+  const made = mapHabitats((habitat) => aob[habitat].load * NH3_TO_NO2_MASS_RATIO);
+  const nob = sized('nob', (size) => restingColony('nob', size, water, AIR_SATURATED_O2, quarters, made));
+  return {
+    surfaceAob: aob.surface.population,
+    surfaceNob: nob.surface.population,
+    bedAob: aob.bed.population,
+    bedNob: nob.bed.population,
+    mediaAob: aob.media.population,
+    mediaNob: nob.media.population,
+  };
+}
+
+const spreadColony = (state: StockedTank, seed: SeedColony): Colonies =>
+  settleGuilds(state, (guild, settle) => spread(seed[guild] ?? 0, settle));
+
 /**
  * The colony a cycled tank carries: grown into the load its stock and bed put
  * on it at rest, and never less than a month-old fishless colony's share of
- * what the filter and the bed sustain in water this warm.
+ * what the open surfaces and running media sustain at this warmth. The bed
+ * stands out of that floor: its grains have most of the tank's room and almost
+ * none of its delivery, so their area says nothing about the colony it feeds.
  */
-export function cycledColony(state: StockedTank): { aob: number; nob: number } {
-  const { surface, temperature } = state.resources;
-  const ceiling = calculateMaxBacteria(surface, nitrogenCycleDefaults);
+export function cycledColony(state: StockedTank): Colonies {
   const ammonia = restingAmmoniaSupply(state);
-  const grown = (stage: 'aob' | 'nob', coverage: number, supply: number): number =>
-    Math.max(
-      coverage * sustainedColony(stage, temperature, ceiling, nitrogenCycleDefaults),
-      restingColony(stage, supply, temperature, ceiling, nitrogenCycleDefaults)
-    );
-  return {
-    aob: grown('aob', CYCLED_AOB_COVERAGE, ammonia),
-    nob: grown('nob', CYCLED_NOB_COVERAGE, ammonia * NH3_TO_NO2_MASS_RATIO),
-  };
+  const load = { aob: ammonia, nob: ammonia * NH3_TO_NO2_MASS_RATIO };
+  const coverage = { aob: CYCLED_AOB_COVERAGE, nob: CYCLED_NOB_COVERAGE };
+  const { surface, media } = colonyQuarters(state);
+  const reached = surface.ceiling + (media.flow > 0 ? media.ceiling : 0);
+
+  return settleGuilds(state, (guild, settle) => {
+    const fed = settle({ load: load[guild] });
+    const least = coverage[guild] * sustainedColony(guild, state.resources.temperature, AIR_SATURATED_O2, reached);
+    return populationOf(fed) < least ? spread(least, settle) : fed;
+  });
 }
 
 /** The organics a bed of this type and capacity still holds once cycled. */
@@ -317,11 +365,14 @@ function seedTank(state: SimulationState, seed: TankSeed): void {
   }
   writeStocks(state.resources, SEEDABLE_RESOURCES, seed.resources);
   seedBed(state);
-  writeStocks(
-    state.resources,
-    SEEDABLE_BACTERIA,
-    seed.bacteria === 'cycled' ? cycledColony(state) : seed.bacteria
-  );
+  seedColony(state);
+}
+
+/** Settles an hour-zero tank's colony as its seed records it. */
+export function seedColony(state: SimulationState): void {
+  const bacteria = state.seed?.bacteria;
+  if (bacteria === undefined) return;
+  Object.assign(state.resources, bacteria === 'cycled' ? cycledColony(state) : spreadColony(state, bacteria));
 }
 
 export function applySeed(state: SimulationState, seed: PresetSeed, plantsConfig: PlantsConfig): void {

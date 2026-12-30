@@ -17,6 +17,33 @@ describe('sampleDays', () => {
     expect(sampleDays(300)).toEqual([1, 7, 30, 90, 300]);
     expect(sampleDays(365)).toEqual([1, 7, 30, 90, 300, 365]);
   });
+
+  it('watches the days a one-off event shows in, as far as the run goes', () => {
+    expect(sampleDays(40, [30])).toEqual([1, 7, 30, 31, 32, 33, 35, 37, 40]);
+  });
+});
+
+describe('a filter left off', () => {
+  const running = (hours: number, filterOff = { day: 1, hours: 3 }): boolean =>
+    keepTank({ ...findSetup('nano'), filterOff }, { config: DEFAULT_CONFIG, untilTick: hours }).equipment.filter.enabled;
+
+  it('stops at the keeper’s hour and starts again when its hours are up', () => {
+    expect([19, 20, 22, 23].map((hour) => running(hour))).toEqual([true, false, false, true]);
+  });
+});
+
+describe('a chore set for one day', () => {
+  it('is done once, at the keeper’s hour of it, and watched from there', () => {
+    const setup: Setup = {
+      ...findSetup('nano'),
+      schedule: [{ on: 2, action: { type: 'mediaSwap' } }],
+    };
+    const swapped = keepTank(setup, { config: DEFAULT_CONFIG, untilTick: 4 * 24 }).logs.filter(({ message }) =>
+      String(message).includes('filter media')
+    );
+    expect(swapped.map(({ tick }) => tick)).toEqual([24 + KEEPER_HOUR]);
+    expect(runScenario(setup, { days: 5, config: DEFAULT_CONFIG }).days).toEqual([1, 3, 4, 5]);
+  });
 });
 
 describe('runScenario', () => {

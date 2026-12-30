@@ -58,9 +58,9 @@ describe('session roundtrip', () => {
     saveSession(createSession(state, DEFAULT_CONFIG, 'seeded'), { path });
 
     const loaded = loadSession({ path }).state;
-    expect(state.resources.aob).toBeGreaterThan(0);
-    expect(loaded.resources.aob).toBe(state.resources.aob);
-    expect(loaded.resources.nob).toBe(state.resources.nob);
+    expect(state.resources.surfaceAob).toBeGreaterThan(0);
+    expect(loaded.resources.surfaceAob).toBe(state.resources.surfaceAob);
+    expect(loaded.resources.surfaceNob).toBe(state.resources.surfaceNob);
     expect(loaded.fish).toEqual(state.fish);
     expect(loaded.fish.map((f) => f.sex)).toEqual(['female', 'female', 'female']);
     expect(loaded.plants.map((p) => sizeOf(p))).toEqual([80, 80].map((size) => expect.closeTo(size, 9)));

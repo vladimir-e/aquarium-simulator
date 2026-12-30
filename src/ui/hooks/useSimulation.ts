@@ -10,6 +10,7 @@ import {
   liftHardscape,
   placeHardscape,
   rescape,
+  swapFilter,
   getHardscapeName,
   formatSchedule,
   type SimulationState,
@@ -21,10 +22,10 @@ import {
   type HardscapeType,
   type DailySchedule,
   createHardscapeItem,
-  cycledColony,
   type SimulationConfig,
 } from '../../simulation/index.js';
-import { fillFromTap, seedBed } from '../../simulation/seed.js';
+import { writePassiveResources } from '../../simulation/equipment/index.js';
+import { fillFromTap, seedBed, seedColony } from '../../simulation/seed.js';
 import { celsius, createLog, measured } from '../../simulation/core/logging.js';
 import type { OpticsConfig } from '../../simulation/config/index.js';
 import {
@@ -460,7 +461,7 @@ export function useSimulation(initialPreset: PresetId = DEFAULT_PRESET_ID): UseS
         draft.resources = fresh.resources;
         draft.equipment.substrate = fresh.equipment.substrate;
         draft.equipment.hardscape = fresh.equipment.hardscape;
-        if (draft.seed?.bacteria === 'cycled') Object.assign(draft.resources, cycledColony(draft));
+        if (draft.seed?.bacteria === 'cycled') seedColony(draft);
 
         draft.alertState = quietAlerts();
 
@@ -585,31 +586,26 @@ export function useSimulation(initialPreset: PresetId = DEFAULT_PRESET_ID): UseS
 
   const updateFilterEnabled = useCallback((enabled: boolean) => {
     setState((current) =>
-      produceSettled(current, configRef.current.optics, (draft) => {
+      produce(current, (draft) => {
         const message = enabled ? 'Filter enabled' : 'Filter disabled';
         const log = createLog(draft.tick, 'equipment', 'info', message);
         draft.equipment.filter.enabled = enabled;
+        writePassiveResources(draft, configRef.current.optics);
+        if (draft.tick === 0) seedColony(draft);
         draft.logs.push(log);
       })
     );
   }, []);
 
   const updateFilterType = useCallback((type: FilterType) => {
-    setState((current) =>
-      produceSettled(current, configRef.current.optics, (draft) => {
-        const oldType = draft.equipment.filter.type;
-        if (oldType !== type) {
-          const log = createLog(
-            draft.tick,
-            'equipment',
-            'info',
-            `Filter changed to ${type}`
-          );
-          draft.equipment.filter.type = type;
-          draft.logs.push(log);
-        }
-      })
-    );
+    setState((current) => {
+      const swapped = swapFilter(current, type);
+      if (swapped === current) return current;
+      return produce(swapped, (draft) => {
+        if (draft.tick === 0) seedColony(draft);
+        draft.logs.push(createLog(draft.tick, 'equipment', 'info', `Filter changed to ${type}`));
+      });
+    });
   }, []);
 
   const updateAirPumpEnabled = useCallback((enabled: boolean) => {
@@ -657,7 +653,10 @@ export function useSimulation(initialPreset: PresetId = DEFAULT_PRESET_ID): UseS
       const scaped = rescape(current, type);
       if (scaped === current) return current;
       return produce(scaped, (draft) => {
-        if (draft.tick === 0) seedBed(draft);
+        if (draft.tick === 0) {
+          seedBed(draft);
+          seedColony(draft);
+        }
         draft.logs.push(createLog(draft.tick, 'equipment', 'info', `Substrate changed to ${type}`));
       });
     });

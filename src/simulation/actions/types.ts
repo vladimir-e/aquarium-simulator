@@ -15,7 +15,10 @@ export type ActionType =
   | 'addPlant'
   | 'removePlant'
   | 'dose'
+  | 'doseAmmonia'
   | 'rootTab'
+  | 'filterClean'
+  | 'mediaSwap'
   | 'addFish'
   | 'removeFish'
   | 'sellFry';
@@ -77,10 +80,30 @@ export interface DoseAction extends BaseAction {
   amountMl: number;
 }
 
+export interface DoseAmmoniaAction extends BaseAction {
+  type: 'doseAmmonia';
+  /** Rise in total ammonia, ppm */
+  ppm: number;
+}
+
 export interface RootTabAction extends BaseAction {
   type: 'rootTab';
   /** Tabs pushed into the bed, a whole number from 1 to `MAX_ROOT_TABS` */
   count: number;
+}
+
+/** What the media are rinsed in: water out of the tank, or chlorinated tap. */
+export type RinseWater = 'tank' | 'tap';
+
+export interface FilterCleanAction extends BaseAction {
+  type: 'filterClean';
+  water: RinseWater;
+}
+
+export interface MediaSwapAction extends BaseAction {
+  type: 'mediaSwap';
+  /** Share of the media replaced, in (0, 1] (default 1) */
+  share?: number;
 }
 
 export interface AddFishAction extends BaseAction {
@@ -111,7 +134,10 @@ export type Action =
   | AddPlantAction
   | RemovePlantAction
   | DoseAction
+  | DoseAmmoniaAction
   | RootTabAction
+  | FilterCleanAction
+  | MediaSwapAction
   | AddFishAction
   | RemoveFishAction
   | SellFryAction;

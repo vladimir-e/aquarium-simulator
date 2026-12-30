@@ -1,6 +1,7 @@
 import {
   applyAction,
   isOvergrown,
+  isRinseWater,
   MAX_DOSE_ML,
   MAX_ROOT_TABS,
   resetHardscape,
@@ -13,10 +14,8 @@ import type { TunableConfig } from '../../simulation/config/index.js';
 
 export type Chore = Action | { type: 'feed'; shareOfStock: number };
 
-export interface ScheduleEntry {
-  every: number;
-  action: Chore;
-}
+/** A chore done every so many days, or once, on one. */
+export type ScheduleEntry = { action: Chore } & ({ every: number } | { on: number });
 
 export type Schedule = ScheduleEntry[];
 
@@ -72,6 +71,19 @@ export function failHeater(state: SimulationState): SimulationState {
   return { ...state, equipment: { ...equipment, heater: { ...equipment.heater, enabled: false } } };
 }
 
+export interface FilterOutage {
+  day: number;
+  hours: number;
+}
+
+/** A filter left off from the keeper's hour of its day, and switched back on when its hours are up. */
+export function runOutage(state: SimulationState, { day, hours }: FilterOutage): SimulationState {
+  const { equipment } = state;
+  const off = (day - 1) * 24 + KEEPER_HOUR;
+  if (state.tick !== off && state.tick !== off + hours) return state;
+  return { ...state, equipment: { ...equipment, filter: { ...equipment.filter, enabled: state.tick !== off } } };
+}
+
 /**
  * A keeper thinning a planting that has outgrown its floor: the youngest
  * plants come out until what is left fits.
@@ -89,15 +101,42 @@ export function dueActions(schedule: Schedule, state: SimulationState): Action[]
   if (state.tick % 24 !== KEEPER_HOUR) return [];
   const day = dayOf(state.tick);
   return schedule
-    .filter(({ every }) => day % every === 0)
+    .filter((entry) => ('on' in entry ? entry.on === day : day % entry.every === 0))
     .map(({ action }) => toAction(action, state))
     .filter((action) => action !== null);
 }
 
-type ScheduleFlag = { every: number } & (
-  | { chore: Chore }
-  | { type: Chore['type']; units: Record<string, (amount: number) => Chore> }
-);
+type ScheduleFlag =
+  | ({ every: number } & (
+      | { chore: Chore }
+      | { type: Chore['type']; units: Record<string, (amount: number) => Chore> }
+    ))
+  | { type: Chore['type']; read: (value: string, flag: string) => ScheduleEntry };
+
+function readFilterClean(value: string, flag: string): ScheduleEntry {
+  const [when = '', water, ...extra] = value.split(':');
+  if (!isRinseWater(water) || extra.length > 0) {
+    throw new Error(`--${flag} takes <period or day>:<tank|tap>, e.g. --${flag}=4w:tank or --${flag}=30:tap.`);
+  }
+  const action: Chore = { type: 'filterClean', water };
+  return /^\d+$/.test(when) ? { on: dayNumber(when, flag), action } : { every: period(when, flag), action };
+}
+
+function readAmmonia(value: string, flag: string): ScheduleEntry {
+  const [on = '', dose, ...extra] = value.split(':');
+  const ppm = Number(/^(\d+(?:\.\d+)?)ppm$/.exec(dose ?? '')?.[1]);
+  if (!(ppm > 0) || extra.length > 0) throw new Error(`--${flag} takes <day>:<n>ppm, e.g. --${flag}=1:2ppm.`);
+  return { on: dayNumber(on, flag), action: { type: 'doseAmmonia', ppm } };
+}
+
+function readMediaSwap(value: string, flag: string): ScheduleEntry {
+  const [on = '', share = '100%', ...extra] = value.split(':');
+  const percent = Number(/^(\d+(?:\.\d+)?)%$/.exec(share)?.[1]);
+  if (!(percent > 0 && percent <= 100) || extra.length > 0) {
+    throw new Error(`--${flag} takes <day>[:<share>], e.g. --${flag}=30:50%.`);
+  }
+  return { on: dayNumber(on, flag), action: { type: 'mediaSwap', share: percent / 100 } };
+}
 
 const SCHEDULE_FLAGS: Record<string, ScheduleFlag> = {
   feed: {
@@ -140,12 +179,22 @@ const SCHEDULE_FLAGS: Record<string, ScheduleFlag> = {
       },
     },
   },
+  ammonia: { type: 'doseAmmonia', read: readAmmonia },
+  'filter-clean': { type: 'filterClean', read: readFilterClean },
+  'media-swap': { type: 'mediaSwap', read: readMediaSwap },
   trim: { every: WEEKLY, chore: { type: 'trimPlants', targetSize: TRIM_TARGET } },
   scrub: { every: WEEKLY, chore: { type: 'scrubAlgae' } },
   'top-off': { every: DAILY, chore: { type: 'topOff' } },
 };
 
 export const SCHEDULE_FLAG_NAMES = Object.keys(SCHEDULE_FLAGS);
+
+/** The flag that schedules a chore of this type. */
+export const flagOf = (type: Chore['type']): string =>
+  SCHEDULE_FLAG_NAMES.find((flag) => {
+    const spec = SCHEDULE_FLAGS[flag]!;
+    return ('chore' in spec ? spec.chore.type : spec.type) === type;
+  }) ?? type;
 
 export interface ScheduleOverride {
   type: Chore['type'];
@@ -157,6 +206,12 @@ function period(raw: string, flag: string): number {
   const days = match === null ? 0 : Number(match[1]) * (match[2] === 'w' ? 7 : 1);
   if (days < 1) throw new Error(`--${flag} period must be <n>d or <n>w, at least a day; got "${raw}".`);
   return days;
+}
+
+function dayNumber(raw: string, flag: string): number {
+  const day = Number(raw);
+  if (!/^\d+$/.test(raw) || day < 1) throw new Error(`--${flag} takes a whole day, 1 or later, got "${raw}".`);
+  return day;
 }
 
 function amount(units: Record<string, (amount: number) => Chore>, raw: string, flag: string): Chore {
@@ -174,6 +229,7 @@ export function parseScheduleFlag(flag: string, value: string | undefined): Sche
   const spec = SCHEDULE_FLAGS[flag]!;
   const type = 'chore' in spec ? spec.chore.type : spec.type;
   if (value === 'off') return { type, entry: null };
+  if ('read' in spec) return { type, entry: spec.read(value ?? '', flag) };
   if ('chore' in spec) {
     return { type, entry: { every: value === undefined ? spec.every : period(value, flag), action: spec.chore } };
   }

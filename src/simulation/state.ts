@@ -138,7 +138,7 @@ export interface Resources {
   temperature: number;
 
   // Passive resources (calculated each tick from equipment)
-  /** Total bacteria surface area from all equipment (cm²) */
+  /** Colonisable area of the open surfaces (cm²): the glass, the floor or the bed's top, and the hardscape; the bed's grains and the filter media stand apart */
   surface: number;
   /** Total water flow from all equipment (L/h) */
   flow: number;
@@ -190,10 +190,18 @@ export interface Resources {
   gh: number;
 
   // Bacteria populations (nitrogen cycle)
-  /** Ammonia-oxidizing bacteria population (absolute count) */
-  aob: number;
-  /** Nitrite-oxidizing bacteria population (absolute count) */
-  nob: number;
+  /** Ammonia-oxidizing bacteria on the glass and hardscape, 10⁶ cells */
+  surfaceAob: number;
+  /** Nitrite-oxidizing bacteria on the glass and hardscape, 10⁶ cells */
+  surfaceNob: number;
+  /** Ammonia-oxidizing bacteria in the bed, 10⁶ cells */
+  bedAob: number;
+  /** Nitrite-oxidizing bacteria in the bed, 10⁶ cells */
+  bedNob: number;
+  /** Ammonia-oxidizing bacteria on the filter media, 10⁶ cells */
+  mediaAob: number;
+  /** Nitrite-oxidizing bacteria on the filter media, 10⁶ cells */
+  mediaNob: number;
 }
 
 export interface Environment {
@@ -617,8 +625,12 @@ export function createSimulation(
       kh: getKhMass(effectiveTapKh, tankCapacity),
       gh: getGhMass(effectiveTapGh, tankCapacity),
       // Bacteria (nitrogen cycle)
-      aob: 0,
-      nob: 0,
+      surfaceAob: 0,
+      surfaceNob: 0,
+      bedAob: 0,
+      bedNob: 0,
+      mediaAob: 0,
+      mediaNob: 0,
     },
     environment: {
       roomTemperature: effectiveRoomTemp,

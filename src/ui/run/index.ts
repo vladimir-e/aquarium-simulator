@@ -61,7 +61,6 @@ export {
 export {
   bacteriaReadout,
   bacteriaSummary,
-  biofilterColonisation,
   colonyCount,
   cycleWord,
   projectNitritePeak,

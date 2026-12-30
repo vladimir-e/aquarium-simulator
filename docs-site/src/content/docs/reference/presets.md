@@ -36,7 +36,7 @@ readings that fit it. Hardscape starts as bought.
 
 | Stock | Seeded to |
 |---|---|
-| AOB and NOB | The colony the seeded fish and the bed sustain at rest, never less than a month-old fishless colony's share of what the surface sustains at the tank's temperature — so a preset, which stocks nothing, opens on that share |
+| AOB and NOB | The colony the seeded fish and the bed sustain at rest, never less than a set share of what the open surfaces and the media sustain at the tank's temperature — so a preset, which stocks nothing, opens on that share |
 | Substrate organic reserve | The share of a fresh bed's mulm still unrotted on day 30 |
 | Substrate KH reserve | What a month of the soil's exchange with the tap leaves of a fresh bed's |
 | KH | The tap's, as that exchange leaves it, less an equivalent per mole of the nitrate the bed's rotted organics left |

@@ -9,7 +9,8 @@ import { loseFlora } from '../systems/flora.js';
 import { disturbBed } from '../equipment/index.js';
 import { applyAction } from '../actions/index.js';
 import { DEFAULT_CONFIG, configRange, withTunable, type TunableConfig } from '../config/index.js';
-import { nitrogenCycleDefaults } from '../config/nitrogen-cycle.js';
+import { colonyQuarters } from '../systems/nitrogen-cycle.js';
+import { GUILDS, guildPopulation } from '../resources/index.js';
 import { mapNutrients, NUTRIENTS, WASTE_NUTRIENTS, type NutrientVector, type WasteNutrient } from '../config/nutrients.js';
 import {
   CACO3_PER_EQUIVALENT,
@@ -119,10 +120,11 @@ function tetra(id: string): Fish {
 
 function cycledBareTank(tankCapacity = 150): SimulationState {
   const state = createSimulation({ tankCapacity });
-  const colony = state.resources.surface * nitrogenCycleDefaults.bacteriaPerCm2;
+  const { surface, bed, media } = colonyQuarters(state);
   return produce(state, (draft) => {
-    draft.resources.aob = colony;
-    draft.resources.nob = colony;
+    draft.resources.surfaceAob = draft.resources.surfaceNob = surface.ceiling;
+    draft.resources.bedAob = draft.resources.bedNob = bed.ceiling;
+    draft.resources.mediaAob = draft.resources.mediaNob = media.ceiling;
   });
 }
 
@@ -148,8 +150,31 @@ describe('nitrogen mass', () => {
     });
     const end = run(start, 1000);
 
-    expect(end.resources.aob).toBeLessThan(start.resources.aob / 2);
-    expect(end.resources.nob).toBeLessThan(start.resources.nob / 2);
+    for (const guild of GUILDS) {
+      expect(guildPopulation(end.resources, guild)).toBeLessThan(guildPopulation(start.resources, guild) / 2);
+    }
+    expect(end.resources.nitrate).toBeGreaterThan(start.resources.nitrate);
+    expect(nitrogenInPools(end) / nitrogenInPools(start)).toBeCloseTo(1, 10);
+  });
+
+  it('is conserved as the media’s colony dies in a stopped filter and grows back, cells carrying none', () => {
+    const start = produce(cycledBareTank(), (draft) => {
+      draft.resources.ammonia = 500;
+      draft.equipment.filter.enabled = false;
+    });
+    const stopped = run(start, 48);
+    const end = run(produce(stopped, (draft) => void (draft.equipment.filter.enabled = true)), 200);
+
+    expect(stopped.resources.mediaAob).toBeLessThan(start.resources.mediaAob / 10);
+    expect(stopped.resources.surfaceAob).toBeGreaterThan(start.resources.surfaceAob / 2);
+    expect(nitrogenInPools(end) / nitrogenInPools(start)).toBeCloseTo(1, 10);
+  });
+
+  it('is conserved past an ammonia dose, a tap-water clean and a media swap', () => {
+    const start = applyAction(cycledBareTank(), { type: 'doseAmmonia', ppm: 8 }).state;
+    const cleaned = applyAction(run(start, 5), { type: 'filterClean', water: 'tap' }).state;
+    const end = run(applyAction(run(cleaned, 5), { type: 'mediaSwap', share: 0.5 }).state, 100);
+
     expect(end.resources.nitrate).toBeGreaterThan(start.resources.nitrate);
     expect(nitrogenInPools(end) / nitrogenInPools(start)).toBeCloseTo(1, 10);
   });
@@ -828,8 +853,8 @@ describe('a tank whose KH has run out', () => {
     const start = produce(createSimulation({ tankCapacity: 100, tapKh: 0, substrate: { type: 'none' } }), (draft) => {
       draft.resources.kh = 0;
       draft.resources.ammonia = 5 * draft.resources.water;
-      draft.resources.aob = 50000;
-      draft.resources.nob = 50000;
+      draft.resources.surfaceAob = 50000;
+      draft.resources.surfaceNob = 50000;
     });
     const spent = run(start, 5 * 24);
 

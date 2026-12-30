@@ -22,15 +22,23 @@ to keep earning.
 | Ammonia source | <Badge text="settled" variant="success" /> | Every organic pool rots — food and waste in the water, the bed's mulm where it lies — releasing what its composition holds. |
 | Processing capacity | <Badge text="settled" variant="success" /> | Population × per-cell throughput × supply × air, with no volume term — the same colony clears the same mass in a nano and a 300 L. |
 | Substrate limitation | <Badge text="settled" variant="success" /> | Monod on free NH₃ for AOB and on nitrite for NOB, so a cycled tank holds hundredths of a ppm in alkaline water and more as the pH falls, and a pulse stands until the colony works it down. |
-| Colony growth and decay | <Badge text="settled" variant="success" /> | Logistic growth scaled by utilization; unconditional maintenance decay on a half-life of five weeks at 20 °C, three at 25 °C. |
-| Oxygen limitation | <Badge text="settled" variant="success" /> | Monod on both guilds, NOB's half-saturation nearly 4× AOB's — which is where standing nitrite comes from. |
+| Colony growth and decay | <Badge text="settled" variant="success" /> | Growth scaled by utilization, tapering as a colony fills its surface; unconditional maintenance decay on a half-life of four and a half weeks at 20 °C, under three at 25 °C. |
+| Three habitats | <Badge text="settled" variant="success" /> | Each guild is three populations on one kinetics: on the open surfaces, in the bed, and on the filter media. |
+| Delivery | <Badge text="settled" variant="success" /> | Every habitat has a finite one: ammonia, nitrite and oxygen inside it settle where what the water brings pays what the colony takes. Open surfaces are fed by diffusion over a film the current thins. |
+| Porewater exchange | <Badge text="scaffolding" variant="caution" /> | One hand-set pace for every bed: gravel passes no more water than sand or soil. Plant leaves carry no biofilm. |
+| Media surface | <Badge text="scaffolding" variant="caution" /> | One hand-set area per filter class, low beside real media, so the media crowd early and leave the open surfaces a large minority of the colony. |
+| A stopped filter | <Badge text="scaffolding" variant="caution" /> | Media whose flow stops breathe their water airless and their colony dies off by the hour, at a pace hand-set from what keepers report, on an upkeep whose oxygen cost is hand-set too. A resting colony has so much capacity spare that the survivors cover most of the loss, so an outage does not yet crash a tank. |
+| Oxygen limitation | <Badge text="settled" variant="success" /> | Monod on both guilds, NOB's half-saturation nearly 4× AOB's — which is where standing nitrite comes from. Death climbs only once the oxygen is all but gone. |
+| Ammonia overdose | <Badge text="settled" variant="success" /> | Free NH₃ slows NOB, smoothly and from the first trace, and leaves AOB alone — why an overdosed cycle sticks on nitrite. The free nitrous acid that slows both guilds in acid water is not modelled. |
+| Filter clean and media swap | <Badge text="scaffolding" variant="caution" /> | Each takes its share of the media's colony at once, at hand-set shares. |
+| Shedding and resettling | <Badge text="scaffolding" variant="caution" /> | The water shears cells off every colony, harder the faster it passes, and they settle wherever there is room and flow, so fresh media are seeded by the rest of the tank. The rate is hand-set, and the flow that shears at half of it rides `briskFilm`, a tunable set for delivery. |
 | Temperature | <Badge text="settled" variant="success" /> | Oxidation and growth on one thermal performance curve, best just under 32 °C; decay on its Arrhenius rise alone. Heat past the optimum shrinks a colony. |
 | Guild seeding | <Badge text="settled" variant="success" /> | A trickle per litre of water that never stops, so a guild is always present and grows the moment it has feedstock — no concentration gate. |
 | Rot | <Badge text="settled" variant="success" /> | One first-order law for every pool, each at its own rate: an Arrhenius rise with temperature, a Monod on the oxygen there is, and a slow anaerobic path that runs without it. |
 | Ammonia's other consumers | <Badge text="settled" variant="success" /> | Plants and the blooms take ammonia into their stores, from what the colony left; the colony works on what they leave and the hour's arrivals. |
 | N mass conservation | <Badge text="settled" variant="success" /> | Water, organics, the bed's store and every body — plant and bloom tissue and stores, fish, their guts and their clutches — conserve N per atom, whichever form it was taken in. It enters only as food, fertilizer, root tabs and stocked fish and plants, and leaves only with water changes, the gravel vac and the fish and plants taken out. |
 | Colony sizing on inert beds | <Badge text="settled" variant="success" /> | A colony grows to the load it is fed, not to the surface under it, so an inert bed's smaller surface lowers the ceiling without setting the cycling clock. |
-| Cycled seed | <Badge text="settled" variant="success" /> | A `'cycled'` colony is the one the tank's load sustains at rest — its fish eating the ration that pays their upkeep, and its bed's mulm rotting — floored at a fishless month's share of what the surface sustains at the tank's temperature. The pH sets what that colony holds, not its size: near pH 7.5 a stocked setup opens without a spike, and in acid water its ammonia settles higher, as ammonium; food fed past upkeep is outside that load, so an overfed tank's colony grows on from the seed. |
+| Cycled seed | <Badge text="scaffolding" variant="caution" /> | A `'cycled'` colony is the one the tank's load sustains at rest — its fish eating the ration that pays their upkeep, and its bed's mulm rotting — floored at a hand-set share of what the open surfaces and the media sustain at the tank's temperature. The pH sets what that colony holds, not its size: near pH 7.5 a stocked setup opens without a spike, and in acid water its ammonia settles higher, as ammonium; food fed past upkeep is outside that load, so an overfed tank's colony grows on from the seed. |
 | Nitrogen alerts | <Badge text="settled" variant="success" /> | Free NH₃, nitrite and nitrate alert at the shared `*_EDGE`s, the lines every fish's own edge is read off. |
 | Bed disturbance | <Badge text="scaffolding" variant="caution" /> | Lifting hardscape stirs one slot's share of the bed per piece, and uprooting a plant its own patch: that share of the mulm comes loose as waste and its biofilm is scraped off. The bed holds days to weeks of the tank's waste, so a rescape shows as a bump the colony works down. |
 | Denitrification | <Badge text="missing" variant="danger" /> | Nitrate has no biological sink. It leaves only through plant growth and water changes, so an unplanted tank accumulates it without bound. |
@@ -60,8 +68,8 @@ arithmetic.
 | KH per mg NH₃ minted, as CaCO₃ | `+2.939` | `+1 × CACO3_PER_EQUIVALENT / MW_NH3` |
 | KH per mg NH₃ oxidised, as CaCO₃ | `−5.877` | `−2 × CACO3_PER_EQUIVALENT / MW_NH3` |
 
-The oxygen draw is derived from the nitrogen actually oxidised, never quoted
-separately. A tank that cannot run the reaction does not pay for it.
+The oxygen draw of each step is derived from the nitrogen actually oxidised,
+never quoted separately. A tank that cannot run the reaction does not pay for it.
 
 ### Stocks and rates
 
@@ -74,9 +82,10 @@ separately. A tank that cannot run the reaction does not pay for it.
 | `phosphate` · `potassium` · `iron` | Rot, at what each pool holds; fish excretion; fertilizer dosing; the bed's leak | Plant and bloom growth; water change | mg |
 | `nitrite` | AOB oxidation, × 2.702 | NOB oxidation; water change | mg |
 | `nitrate` | NOB oxidation, × 1.348; fertilizer dosing; the bed's leak | Plant and bloom growth, for the nitrogen ammonia leaves; water change | mg |
-| `aob` | Seeding trickle; logistic growth on utilization | Maintenance decay; surface-area cap | units of 10⁶ cells |
-| `nob` | Seeding trickle; logistic growth on utilization | Maintenance decay; surface-area cap | units of 10⁶ cells |
-| `oxygen` | Gas exchange, elsewhere | Aerobic rot, 32/12 of the carbon it oxidises; 2.819 mg per mg NH₃ and 0.348 mg per mg NO₂⁻ oxidised | mg/L |
+| `surfaceAob` · `surfaceNob` | Settling cells; growth on utilization, on the room left | Maintenance decay; shedding; suffocation; a disturbed or swapped bed, for what coats its top; a lifted piece | units of 10⁶ cells |
+| `bedAob` · `bedNob` | The same, among the bed's grains | Maintenance decay; shedding; suffocation; a disturbed or swapped bed | units of 10⁶ cells |
+| `mediaAob` · `mediaNob` | The same, on the filter media | Maintenance decay; shedding; suffocation, when the filter stops; a filter clean; swapped media or a swapped filter | units of 10⁶ cells |
+| `oxygen` | Gas exchange, elsewhere | Aerobic rot, 32/12 of the carbon it oxidises; 2.819 mg per mg NH₃ and 0.348 mg per mg NO₂⁻ oxidised; the colonies' upkeep | mg/L |
 
 A water change dilutes the three nitrogen compounds but leaves the food and
 waste standing in the water; only a gravel vac takes organic matter out, and
@@ -91,16 +100,14 @@ free: same mass, less water, higher ppm, no code. Oxygen is the exception — it
 stored as a concentration, so both oxidation steps divide their oxygen bill by
 standing water before pushing the effect.
 
-On a drained tank that derivation returns 0, and both oxidation stages are gated
-on `water > 0`: nitrifiers oxidise what is dissolved. Maintenance decay sits
-outside that gate on purpose, so a colony in a drained tank dies back rather
-than waiting.
+In a drained tank nothing is dissolved, so nothing is oxidised, while decay runs
+on: the colony dies back rather than waiting.
 
 ### Processing capacity
 
 ```
-capacity    = population × processingRate × supply × air
-consumed    = capacity × S / (K + S)         // S: concentration the tick ends on
+capacity    = population × processingRate × supply × air × (NOB: ammonia inhibition)
+consumed    = capacity × S / (K + S)         // S: concentration inside, as the tick ends
 utilization = consumed / capacity            // 0..1, dimensionless
 ```
 
@@ -121,6 +128,13 @@ where the continuous curve puts it.
 | AOB | Free NH₃ | `0.019` ppm — `0.61` ppm total at pH 7.75 and 25 °C | *Nitrosomonas*, low end of wastewater models' 0.5–1 mg/L total N |
 | NOB | NO₂⁻ | `0.66` ppm (0.2 mg/L N) | *Nitrospira*, the guild that dominates aquarium biofilters, 0.1–0.3 mg/L N |
 
+Free NH₃ also inhibits NOB. It is not what they feed on, so it lowers their
+maximum rather than bending their substrate curve, and their growth falls with
+it: half of both are left at `nobAmmoniaInhibition`. They meet it where they sit,
+so beside a hard-working AOB colony they meet less of it than the tank holds. A
+rested tank's trace costs them next to nothing. A large dose holds them back until AOB have
+worked it down, so the nitrite it became stands longer.
+
 Capacity carries no volume term. Throughput is a property of the cell, so the
 same colony clears the same milligrams in a nano and in a 150 L — which is what
 makes a ppm reading fall with volume the way it does in a real tank.
@@ -134,24 +148,66 @@ leave them 8.4 % under parity.
 
 | Flow | Form | Gated on |
 |---|---|---|
-| Seeding | `water × seedingRate`, both guilds | Standing water; held under the surface ceiling |
+| Seeding | `water × seedingRate`, both guilds, settling with the shed cells | Standing water |
+| Shedding | `pop × detachmentRate × shear`, into the water | Flow past the surface: shear saturates with it, so media in a stopped filter shed nothing and a bed next to nothing |
+| Settling | Every cell adrift lands within the hour, split among the habitats by `free room × share of the water reaching it` | Room and flow; a cell that finds neither is lost |
 | Growth | `pop × growthRate × supply × air × utilization × (1 − pop/max)` | Utilization — nothing to oxidise means no growth |
 | Decay | `pop × deathRate × rise` | Nothing. It is unconditional |
-| Surface cap | Population truncated to `surface × bacteriaPerCm2` | Surface leaving the tank — a rescape, a media change |
+| Suffocation | Decay slides to its anoxic pace as the oxygen where the colony sits runs out | Oxygen inside the habitat under a few hundredths of a mg/L |
+| Crowding | Cells past what their surface holds lie buried: they neither work, breathe nor shed, and die at that same anoxic pace | A colony standing over its ceiling |
 | Disturbance | The disturbed share of the bed's colony scraped off; a lifted piece takes its own biofilm | A keeper digging into the bed |
 
 Seeding is how a colony starts: cells settle out of the fill water and the air
 every tick, so a guild is never absent and emerges on exponential growth the
 moment its feedstock appears. With nothing to eat, a guild idles at
-`seedingRate / deathRate` — about 73 cells/mL at 25 °C. The rate is the cycling clock,
+`seedingRate / deathRate` — about 69 cells/mL at 25 °C. The rate is the cycling clock,
 and logarithmic in it: each tenfold cut adds three to four days.
 
 `air` scales oxidation and growth alike, because a colony cannot divide on a
-reaction it cannot run. It deliberately does not scale maintenance decay, which
-is what makes an anoxic tank lose its biofilter rather than merely pause it.
+reaction it cannot run. Decay runs on regardless and quickens once the oxygen is
+gone, so an anoxic tank loses its biofilter rather than merely pausing it.
 
 Decay is maintenance loss, not starvation. Bacteria fade over weeks rather than
-collapsing when the meal ends, which is why a tank survives a holiday.
+collapsing when the meal ends, which is why a tank survives a holiday. In oxygen
+that loss is the cells burning themselves, so a colony breathes a little,
+`bacteriaOxygenDemand` for each unit lost, whether or not it is fed.
+
+### Where the colony lives
+
+A guild's three populations run the same kinetics and share the same ammonia,
+nitrite and oxygen. They differ in the room they have and in how the tank's
+water reaches them:
+
+| Habitat | Room | Fed by |
+|---|---|---|
+| Open surfaces | Glass, the floor or the bed's top, hardscape | Diffusion across the still film on the surface, faster as the circulation thins it, never under what still water passes |
+| The bed | Its grains | Water seeping in and out through its top, slowly |
+| Filter media | The filter's media surface | The filter's flow |
+
+Inside each habitat ammonia, nitrite and oxygen stand under the tank's, at the
+level where the delivery pays what the colony takes. NOB meet the nitrite the
+AOB beside them make before it washes out into the tank.
+
+The delivery decides who carries the load. The bed has most of the surface and
+almost none of the flow, so it holds little of a colony. The media have
+the flow and hold most of it, until they crowd and leave more to the glass and
+the hardscape. A tank with no filter still cycles, on its surfaces alone: more
+slowly fed, it holds a smaller colony and a little more ammonia.
+
+Stop the filter and nothing reaches the media: the colony's own breathing takes
+the last of the oxygen inside, and its bacteria stop working and die off by the hour. The film on every open
+surface thickens at the same time, so the whole tank clears less. Restarted, the
+media grow back from what is left and from the cells the other habitats shed.
+
+A rinse or a media swap takes its share at once. Rinsing in tank water keeps most
+of the colony; the chlorine in tap water kills most of it; fresh media carry
+none, and fill over weeks with the cells the rest of the tank sheds.
+
+A resting colony works at a few percent of its capacity, so the survivors pick
+up a lost share by letting ammonia and nitrite stand a little higher.
+
+A colony carries no nitrogen of its own: growth takes none from the water and
+death returns none.
 
 A colony under a steady load settles where the two flows cancel:
 
@@ -159,8 +215,8 @@ A colony under a steady load settles where the two flows cancel:
 utilization_rest = deathRate × rise / (growthRate × supply × air × (1 − pop/max))
 ```
 
-In air-saturated water with the ceiling far off, that is **4.0 % for AOB** and
-**7.1 % for NOB**. The rest point moves with oxygen, and barely with
+In air-saturated water with the ceiling far off, that is **4.2 % for AOB** and
+**7.5 % for NOB**. The rest point moves with oxygen, and barely with
 temperature inside the band, where supply and rise go together; past either edge
 they part and it climbs.
 
@@ -180,7 +236,7 @@ stays put, so the total ammonia over it climbs as the pH falls:
 
 | pH, at 25 °C | 8.0 | 7.5 | 7.0 | 6.5 | 6.0 | 5.5 |
 |---|---|---|---|---|---|---|
-| Total ammonia a rested colony holds, ppm | `0.015` | `0.045` | `0.14` | `0.44` | `1.4` | `4.4` |
+| Total ammonia a rested colony holds, ppm | `0.016` | `0.047` | `0.15` | `0.47` | `1.5` | `4.7` |
 
 Nitrification spends the KH that holds the pH up, so it throttles itself: as the
 buffer runs out the pH drops, the colony slows, and the ammonia it no longer
@@ -211,11 +267,9 @@ at 0.10 mg/L. That gap is the whole story of standing nitrite: a tank short of
 air goes on oxidising its ammonia long after it has stopped clearing the nitrite
 that ammonia becomes.
 
-Oxygen, not surface, is the binding constraint on a mature colony. Held under a
-saturating dose, a bare 200 L settles at 95 % of its surface ceiling for AOB and
-53 % for NOB — against 96 % / 94 % with the oxygen term switched off.
-Circulation decides how far short a guild stops: NOB run from 1.4 % with nothing
-moving the water to 90.1 % on a canister, an air pump and a powerhead.
+Under a saturating dose AOB fill nearly all of the glass and the media, and NOB
+stop short of it by as much as the delivery leaves them short of air. Neither
+fills the bed, whose porewater never carries oxygen enough.
 
 ### Who else takes the ammonia
 
@@ -300,7 +354,7 @@ of the bed at once as a larger one. An inert bed holds less mulm than soil does,
 so its colony grows to a smaller load, but it cycles on the same seeding clock.
 A `'cycled'` seed skips the clock: each guild opens at the population where
 growth on its resting load meets decay at the tank's temperature, never below a
-fishless month's share of what the surface sustains there. That load counts the
+set share of what the open surfaces and the media sustain there. That load counts the
 ration that pays the fish's upkeep, not food fed past it, so a tank whose keeper
 feeds more grows its colony on from the seed.
 
@@ -318,13 +372,13 @@ under [Decomposition](/reference/tunables/#decomposition).
 
 | Neighbour | Read | Written |
 |---|---|---|
-| [Water & gases](/subsystems/water-and-gases/) | `oxygen`, where the hour leaves it — rot's aerobic share and both guilds' oxidation and growth | `oxygen` — rot's draw and both oxidation steps'; `co2`, the carbon rot oxidises; `kh`, returned as rot mints ammonia and spent by ammonia oxidation |
-| [Environment](/subsystems/environment/) | `water` for ppm and the submerged gate, `temperature` for the colonies' paces and rot's | — |
-| [Equipment](/subsystems/equipment/) | `surface` — the colony ceiling, from filter media, substrate, hardscape and glass; the bed's mulm, rotting where it lies | Food and waste settle into the bed as mulm |
+| [Water & gases](/subsystems/water-and-gases/) | `oxygen`, where the hour leaves it — rot's aerobic share and both guilds' oxidation and growth | `oxygen` — rot's draw, both oxidation steps' and the colonies' upkeep; `co2`, the carbon rot oxidises; `kh`, returned as rot mints ammonia and spent by ammonia oxidation |
+| [Environment](/subsystems/environment/) | `water` for ppm, `temperature` for the colonies' paces and rot's | — |
+| [Equipment](/subsystems/equipment/) | `surface` — the ceiling of the colony on the glass and hardscape; the bed's and the media's own surfaces; the circulation, which feeds the open surfaces, and the filter's flow, which feeds the media; the bed's mulm, rotting where it lies | Food and waste settle into the bed as mulm |
 | [Livestock](/subsystems/livestock/) | — | Fish eat `food`, write `ammonia` and the minerals through gill excretion, and `waste` as feces, dead bodies and dead eggs |
 | [Plants](/subsystems/plants/) | — | Plants draw `ammonia` first and `nitrate` for the rest, with `phosphate`, `potassium` and `iron`, into their stores — the ammonia from what the colony left — and hand tissue back as `waste` when it is shed or dies, a dead plant's stores with it |
 | [Algae](/subsystems/algae/) | — | Each bloom draws the same forms from the water as plants do, ammonia first, and its shed, dead and scrubbed tissue comes back as `waste`, a die-back's and a scrub's stores with it; green water a water change takes leaves the tank |
-| [Actions](/subsystems/actions/) | — | Feeding adds `food`; a water change removes `ammonia`, `nitrite` and `nitrate` mass proportionally, and a gravel vac a share of the bed's mulm; dosing adds `nitrate`; uprooting a plant disturbs the bed |
+| [Actions](/subsystems/actions/) | — | Feeding adds `food`; a water change removes `ammonia`, `nitrite` and `nitrate` mass proportionally, and a gravel vac a share of the bed's mulm; dosing adds `nitrate`, and an ammonia dose `ammonia`; a filter clean and a media swap take from the media's colony; uprooting a plant disturbs the bed |
 | [Alerts & logging](/subsystems/alerts-and-logging/) | — | Free NH₃ > 0.02 ppm, nitrite > 0.5 ppm and nitrate > 80 ppm each raise an alert once per crossing |
 
 ## Source

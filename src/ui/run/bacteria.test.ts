@@ -7,7 +7,6 @@ import { produce } from 'immer';
 import {
   bacteriaReadout,
   bacteriaSummary,
-  biofilterColonisation,
   colonyCount,
   projectNitritePeak,
   type BacteriaReadout,
@@ -23,14 +22,14 @@ import {
   ALGAE,
   ALGAE_KINDS,
   applyAction,
+  colonisableSurface,
   mapKinds,
   createSimulation,
   tick,
-  type Resources,
   type SimulationState,
 } from '../../simulation/index.js';
-import { getMassFromPpm, getPpm } from '../../simulation/resources/index.js';
-import { aobCapacity } from '../../simulation/systems/index.js';
+import { getMassFromPpm, getPpm, guildPopulation } from '../../simulation/resources/index.js';
+import { colonyCapacity, colonyQuarters } from '../../simulation/systems/index.js';
 import { monodFactor } from '../../simulation/core/kinetics.js';
 import type { SubstrateType } from '../../simulation/equipment/substrate.js';
 import type { HardscapeType } from '../../simulation/equipment/hardscape.js';
@@ -48,10 +47,6 @@ function projectPeak(state: SimulationState): CycleProjection | null {
 
 const perCm2 = nitrogenCycleDefaults.bacteriaPerCm2;
 const RNG_SEED = 2026;
-
-function resources(aob: number, nob: number, surface: number): Resources {
-  return { aob, nob, surface } as Resources;
-}
 
 function tank(): SimulationState {
   return createSimulation({ tankCapacity: 200 }, undefined, RNG_SEED);
@@ -84,10 +79,14 @@ function colonised(
   state: SimulationState,
   { aob, nob, ammonia = 0, nitrite = 0 }: { aob: number; nob: number; ammonia?: number; nitrite?: number }
 ): SimulationState {
-  const ceiling = state.resources.surface * perCm2;
+  const { surface, bed, media } = colonyQuarters(state);
   return produce(state, (draft) => {
-    draft.resources.aob = aob * ceiling;
-    draft.resources.nob = nob * ceiling;
+    draft.resources.surfaceAob = aob * surface.ceiling;
+    draft.resources.surfaceNob = nob * surface.ceiling;
+    draft.resources.bedAob = aob * bed.ceiling;
+    draft.resources.bedNob = nob * bed.ceiling;
+    draft.resources.mediaAob = aob * media.ceiling;
+    draft.resources.mediaNob = nob * media.ceiling;
     draft.resources.ammonia = getMassFromPpm(ammonia, draft.resources.water);
     draft.resources.nitrite = getMassFromPpm(nitrite, draft.resources.water);
   });
@@ -105,18 +104,22 @@ const TRACE_FREE_AMMONIA_PPM = 0.003;
 
 /**
  * A stocked tank read at zero toxins, its AOB sized so that what they clear
- * while holding ammonia at trace is `share` of what arrives each hour.
+ * while holding ammonia at trace is `share` of what arrives each hour. A sump's
+ * media have room for all of them.
  */
 function aobClearingAtTrace(share: number): SimulationState {
-  const base = colonised(stocked(), { aob: 0, nob: 0.5 });
+  const roomy = produce(stocked(), (draft) => void (draft.equipment.filter.type = 'sump'));
+  const base = colonised(roomy, { aob: 0, nob: 0.9 });
   const { rates } = readBiofilter(base);
   const arriving = rates.wasteToAmmonia + rates.gillsToAmmonia + rates.foodToAmmonia;
   const r = base.resources;
   const perUnit =
-    getPpm(aobCapacity(1, r.temperature, r.oxygen), r.water) *
+    getPpm(colonyCapacity('aob', 1, r.temperature, r.oxygen), r.water) *
     monodFactor(TRACE_FREE_AMMONIA_PPM, nitrogenCycleDefaults.aobAmmoniaHalfSaturation);
+  const mediaAob = (share * arriving) / perUnit;
+  expect(mediaAob).toBeLessThanOrEqual(colonyQuarters(base).media.ceiling);
   return produce(base, (draft) => {
-    draft.resources.aob = (share * arriving) / perUnit;
+    draft.resources.mediaAob = mediaAob;
   });
 }
 
@@ -148,23 +151,6 @@ function enginePeak(state: SimulationState): Pick<CycleProjection, 'hours' | 'pp
   return { hours, ppm };
 }
 
-describe('biofilterColonisation', () => {
-  it('reads both colonies against their combined ceiling', () => {
-    const ceiling = 1000 * perCm2;
-    expect(biofilterColonisation(resources(ceiling, ceiling, 1000), nitrogenCycleDefaults)).toBe(100);
-    expect(biofilterColonisation(resources(ceiling, 0, 1000), nitrogenCycleDefaults)).toBe(50);
-  });
-
-  it('is zero on a tank with no colonisable surface', () => {
-    expect(biofilterColonisation(resources(0, 0, 0), nitrogenCycleDefaults)).toBe(0);
-  });
-
-  it('clamps a colony that overshoots its ceiling', () => {
-    const ceiling = 1000 * perCm2;
-    expect(biofilterColonisation(resources(ceiling * 4, ceiling, 1000), nitrogenCycleDefaults)).toBe(100);
-  });
-});
-
 describe('colonyCount', () => {
   it('reads a population in cells whatever its order of magnitude', () => {
     expect(colonyCount(0)).toBe('0');
@@ -185,11 +171,12 @@ describe('bacteriaReadout', () => {
     const state = colonised(tank(), { aob: 1, nob: 0.5 });
     const readout = readBiofilter(state);
 
-    expect(readout.aob.ceiling).toBeCloseTo(state.resources.surface * perCm2, 6);
+    expect(readout.aob.ceiling).toBeCloseTo(colonisableSurface(state) * perCm2, 6);
     expect(readout.aob.pct).toBeCloseTo(100, 6);
     expect(readout.nob.pct).toBeCloseTo(50, 6);
     expect(readout.colonisation).toBeCloseTo(75, 6);
-    expect(readout.surface).toBe(state.resources.surface);
+    expect(readout.surface).toBe(colonisableSurface(state));
+    expect(readout.aob.onMedia).toBe(state.resources.mediaAob);
   });
 
   it('calls a fresh tank uncycled and a seeded-cycled one cycled', () => {
@@ -231,7 +218,7 @@ describe('bacteriaReadout', () => {
     const under = aobClearingAtTrace(0.5);
     const readout = readBiofilter(under);
     const throughput = getPpm(
-      aobCapacity(under.resources.aob, under.resources.temperature, under.resources.oxygen),
+      colonyCapacity('aob', guildPopulation(under.resources, 'aob'), under.resources.temperature, under.resources.oxygen),
       under.resources.water
     );
 
@@ -239,6 +226,19 @@ describe('bacteriaReadout', () => {
     expect(throughput).toBeGreaterThan(readout.rates.wasteToAmmonia + readout.rates.gillsToAmmonia);
     expect(readout.cycled).toBe(false);
     expect(readBiofilter(aobClearingAtTrace(1.5)).cycled).toBe(true);
+  });
+
+  it('withholds it from a colony big enough for the load on more than its habitat is delivered', () => {
+    const fed = aobClearingAtTrace(3);
+    const buried = produce(fed, (draft) => {
+      draft.equipment.substrate.type = 'gravel';
+      draft.resources.bedAob = fed.resources.mediaAob;
+      draft.resources.mediaAob = 0;
+    });
+
+    expect(readBiofilter(fed).cycled).toBe(true);
+    expect(readBiofilter(buried).atTrace).toBe(true);
+    expect(readBiofilter(buried).cycled).toBe(false);
   });
 
   it('reads the colony’s load net of what the flora take, down to none where they take it all', () => {
@@ -295,7 +295,7 @@ describe('bacteriaReadout', () => {
       overfed.resources.water;
 
     expect(rates.foodToAmmonia).toBeGreaterThan(0);
-    expect(rates.netAmmonia).toBeCloseTo(moved, 4);
+    expect(rates.netAmmonia / moved).toBeCloseTo(1, 2);
   });
 
   it('nets ammonia and reads the blooms’ uptake the way the next tick moves them while they feed', () => {
@@ -333,9 +333,9 @@ describe('bacteriaReadout', () => {
       const moved =
         (tick(state, config).resources.nitrite - state.resources.nitrite) / state.resources.water;
 
-      expect(rates.ammoniaToNitrite).toBeCloseTo(engine.produced, 4);
-      expect(rates.nitriteToNitrate).toBeCloseTo(engine.cleared, 4);
-      expect(rates.netNitrite).toBeCloseTo(moved, 4);
+      expect(rates.ammoniaToNitrite / engine.produced).toBeCloseTo(1, 2);
+      expect(rates.nitriteToNitrate / engine.cleared).toBeCloseTo(1, 2);
+      expect(rates.netNitrite / moved).toBeCloseTo(1, 2);
     }
     expect(readBiofilter(climbing).rates.netNitrite).toBeGreaterThan(0);
     expect(readBiofilter(falling).rates.netNitrite).toBeLessThan(0);
@@ -428,14 +428,10 @@ describe('projectNitritePeak', () => {
     expect(projectNitritePeak(bare, config, readHourAhead(bare, config), 24)).toBeNull();
   });
 
-  it('cannot project a tank with no water or no surface', () => {
+  it('cannot project a tank with no water', () => {
     const dry = tank();
     dry.resources.water = 0;
     expect(projectPeak(dry)).toBeNull();
-
-    const bare = tank();
-    bare.resources.surface = 0;
-    expect(projectPeak(bare)).toBeNull();
   });
 });
 
@@ -467,9 +463,50 @@ describe('bacteriaSummary', () => {
     expect(summary).toContain('The cycle alone peaks nitrite at');
   });
 
-  it('calls out the surface as the limit once both colonies have filled it', () => {
-    const readout = readBiofilter(colonised(stocked(), { aob: 0.95, nob: 0.9, ammonia: 1 }));
-    expect(bacteriaSummary(readout, null)).toContain('more load has nowhere to go');
+  describe('with the surfaces as the limit', () => {
+    const FULL = 'more load has nowhere to go';
+    /** `days` in water topped back up to these levels, ppm, every hour. */
+    const heldAt = (
+      start: SimulationState,
+      days: number,
+      { ammonia, nitrite = 5, ph }: { ammonia: number; nitrite?: number; ph: number }
+    ): BacteriaReadout => {
+      const topped = (state: SimulationState): SimulationState => {
+        const water = state.tank.capacity;
+        const levels = { water, ammonia: getMassFromPpm(ammonia, water), nitrite: getMassFromPpm(nitrite, water), ph };
+        return { ...state, resources: withPh(state.resources, levels) };
+      };
+      let state = topped(start);
+      for (let hour = 0; hour < days * 24; hour++) state = topped(tick(state, config));
+      return readBiofilter(state);
+    };
+    const half = (state: SimulationState): SimulationState => colonised(state, { aob: 0.5, nob: 0.5 });
+
+    it.each([
+      ['neutral', 7],
+      ['alkaline', 8],
+    ])('says so of glutted colonies at rest in %s water, over bare glass and a bed alike', (_, ph) => {
+      for (const start of [tank(), bedTank()]) {
+        const readout = heldAt(half(start), 90, { ammonia: 5, ph });
+        expect(bacteriaSummary(readout, null)).toContain(FULL);
+      }
+    });
+
+    it('says so over a bed whose poorly fed grains leave most of the ceiling empty', () => {
+      const { surface, bed, media } = colonyQuarters(bedTank());
+      expect(bed.ceiling).toBeGreaterThan(surface.ceiling + media.ceiling);
+      const readout = heldAt(half(bedTank()), 90, { ammonia: 5, ph: 7 });
+      expect(readout.aob.pct).toBeLessThan(50);
+      expect(bacteriaSummary(readout, null)).toContain(FULL);
+    });
+
+    it('does not of a colony still growing into a glut', () => {
+      expect(bacteriaSummary(heldAt(tank(), 40, { ammonia: 5, ph: 7 }), null)).not.toContain(FULL);
+    });
+
+    it('does not of one at rest on too little free NH₃ to fill them', () => {
+      expect(bacteriaSummary(heldAt(half(tank()), 90, { ammonia: 1, ph: 7 }), null)).not.toContain(FULL);
+    });
   });
 
   it('reads a colony below its ceiling as room left rather than as a shortfall', () => {

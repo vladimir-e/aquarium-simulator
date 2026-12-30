@@ -13,7 +13,7 @@
  */
 
 import { bandThermal, monodFactor, type ThermalParams } from '../core/kinetics.js';
-import { MW_N, MW_NO2 } from '../core/chemistry.js';
+import { MW_N, MW_NH3, MW_NO2 } from '../core/chemistry.js';
 
 /**
  * Dissolved O2 in air-saturated freshwater at 25 °C, mg/L — the water the
@@ -40,10 +40,13 @@ const NOB_AT_AIR_SATURATION = monodFactor(AIR_SATURATED_O2, NOB_OXYGEN_HALF_SATU
  */
 export const NITRIFIER_THERMAL: ThermalParams = bandThermal(8140, [10, 32]);
 
+/** Diffusivity of ammonia, nitrite and oxygen alike in water, cm²/h: 2×10⁻⁵ cm²/s. */
+export const SOLUTE_DIFFUSIVITY = 2e-5 * 3600;
+
 export interface NitrogenCycleConfig {
   /** mg NH₃ processed per bacteria unit per tick at 20 °C */
   bacteriaProcessingRate: number;
-  /** Bacteria units settling into the tank per litre of water per tick, each guild */
+  /** Bacteria units reaching the tank per litre of water per tick, each guild */
   seedingRate: number;
   /** AOB growth rate per tick at full utilization and 20 °C */
   aobGrowthRate: number;
@@ -51,8 +54,24 @@ export interface NitrogenCycleConfig {
   nobGrowthRate: number;
   /** Max bacteria units per cm² surface */
   bacteriaPerCm2: number;
-  /** Fraction of bacteria that die per tick at 20 °C */
+  /** Fraction of bacteria that die per tick at 20 °C, with oxygen to breathe */
   bacteriaDeathRate: number;
+  /** Fraction of bacteria that die per tick at 20 °C with none */
+  anoxicDeathRate: number;
+  /** Fraction of bacteria a tick sheds into the water under the hardest shear, to settle where there is room */
+  detachmentRate: number;
+  /** Dissolved O2 (mg/L) at which death stands halfway between the two */
+  survivalOxygenHalfSaturation: number;
+  /** mg of O2 that burning one bacteria unit's biomass takes */
+  bacteriaOxygenDemand: number;
+  /** Boundary layer over an open surface in still water, cm */
+  stillFilm: number;
+  /** The same at `briskTurnover`, cm */
+  briskFilm: number;
+  /** Tank turnovers an hour that thin the boundary layer to `briskFilm` */
+  briskTurnover: number;
+  /** Water the bed trades with the tank through its top, cm/h of floor */
+  porewaterExchange: number;
   /** Dissolved O2 (mg/L) at which AOB oxidise and grow at half rate */
   aobOxygenHalfSaturation: number;
   /** Dissolved O2 (mg/L) at which NOB oxidise and grow at half rate */
@@ -61,6 +80,8 @@ export interface NitrogenCycleConfig {
   aobAmmoniaHalfSaturation: number;
   /** Nitrite, ppm as NO₂⁻, at which NOB oxidise at half rate */
   nobNitriteHalfSaturation: number;
+  /** Free NH₃, ppm, that halves what NOB oxidise and grow */
+  nobAmmoniaInhibition: number;
 }
 
 export const nitrogenCycleDefaults: NitrogenCycleConfig = {
@@ -82,8 +103,7 @@ export const nitrogenCycleDefaults: NitrogenCycleConfig = {
   //
   // Everything after the first cells is doublings, so this is the clock, and
   // the one constant here read off the cycling timeline rather than pinned to a
-  // measurement: it puts a fishless soil tank's nitrite back to zero in about
-  // three weeks and a fish-in cycle in about four.
+  // measurement.
   seedingRate: 0.0001,
   // Growth is per-capita at *full* utilization, so each rate is read straight
   // off a saturated doubling time: rate = ln2 / hours. At 25 °C AOB double in
@@ -103,22 +123,49 @@ export const nitrogenCycleDefaults: NitrogenCycleConfig = {
   //
   // This constant is the units convention rather than a fitted value. The three
   // constants above and here — throughput R, ceiling density K, seeding rate s —
-  // carry an exact gauge symmetry: (R → αR, K → K/α, s → s/α)
-  // produces bit-identical trajectories, because a population only ever enters
-  // the model multiplied by R or divided by K. Three numbers, two physical
-  // degrees of freedom. Pinning K to a real biofilm density spends the spare
+  // carry an exact gauge symmetry with the biomass demand D: (R → αR, K → K/α,
+  // s → s/α, D → αD) produces identical trajectories, because a population only
+  // ever enters the model multiplied by R or D or divided by K. Four numbers,
+  // three physical degrees of freedom. Pinning K to a real biofilm density spends the spare
   // one on meaning, and gives the literature cross-check on R something to
   // check against.
   bacteriaPerCm2: 10,
   // Maintenance loss, not starvation: a colony cut off from ammonia fades over
   // weeks, which is why a tank survives a holiday. A 33.5-day half-life, three
-  // weeks at 25 °C. A colony settles where g·a·u·(1 − p/K) = d, so utilization
+  // weeks at 25 °C, before the sliver of the anoxic pace that even aerated water
+  // adds. A colony settles where g·a·u·(1 − p/K) = d, so utilization
   // rests at the death rate over the growth rate the water allows, divided by
-  // the headroom 1 − p/K — 4 % AOB and 7 % NOB in air-saturated water inside
+  // the headroom 1 − p/K — 4 % AOB and 7.5 % NOB in air-saturated water inside
   // the band, further up as the water thins or leaves the band. With the
   // ceiling above, an ordinary load leaves that headroom near 1 and maintenance
   // decay is what the colony balances against.
   bacteriaDeathRate: Math.LN2 / (33.5 * 24),
+  // Hand-set: a 16 h half-life, 10 h at 25 °C, inside the 4 to 24 hours keepers
+  // give media in a stopped filter. It is not the nitrifiers' own anoxic decay —
+  // activated-sludge cultures lose 0.03–0.16 a day without oxygen, slower than
+  // with it — but stands for the foul, closed box they are shut in.
+  anoxicDeathRate: Math.LN2 / 16,
+  // Hand-set at 3 % a day, the middle of the 0.01–0.1 /day biofilms are seen to
+  // detach at, where the water passes fastest. The current shears cells off, so
+  // it slackens with the flow, to none in still media, and warmth does not pace it.
+  detachmentRate: 0.03 / 24,
+  // Staying alive takes far less oxygen than growing does: 0.3 µM, the order of
+  // a terminal oxidase's affinity, thirty times under the AOB growth constant. A tank
+  // short of air slows its colony long before it kills any of it.
+  survivalOxygenHalfSaturation: 0.01,
+  // Maintenance decay in oxygen is the cells burning themselves, so it breathes
+  // what their biomass takes to oxidise. Hand-set at 0.7 pg of O₂ a cell, half a
+  // picogram of dry mass at 1.42 mg/mg; the growth yields of wastewater models,
+  // 0.18 g COD per g of N for AOB and 0.06 for NOB, over the units each guild
+  // makes per mg of N here come to 0.85 and 0.51.
+  bacteriaOxygenDemand: 0.0007,
+  // Film theory, k = D/δ: a millimetre of still water over a surface and a tenth
+  // of it in a brisk current pass 0.7 to 7 cm/h.
+  stillFilm: 0.1,
+  briskFilm: 0.01,
+  briskTurnover: 10,
+  // Hand-set, the middle of 0.1–0.3 cm/h for a shallow bed.
+  porewaterExchange: 0.2,
   // Wiesmann's measured pair for the two guilds, and the gap between them is
   // the point: NOB are the fussier about oxygen by a factor of nearly four, so
   // a tank short of air oxidises its ammonia long after it has stopped clearing
@@ -140,6 +187,9 @@ export const nitrogenCycleDefaults: NitrogenCycleConfig = {
   // before it clears.
   aobAmmoniaHalfSaturation: 0.019,
   nobNitriteHalfSaturation: (0.2 * MW_NO2) / MW_N,
+  // 0.1 mg/L NH₃-N, the low end of the 0.1–1 Anthonisen et al. (1976) saw nitrite
+  // oxidation inhibited from: Nitrospira are the more sensitive of the NOB.
+  nobAmmoniaInhibition: (0.1 * MW_NH3) / MW_N,
 };
 
 export interface NitrogenCycleConfigMeta {
@@ -147,7 +197,7 @@ export interface NitrogenCycleConfigMeta {
   label: string;
   unit: string;
   step: number;
-  /** Absent on the rates below, which are derived rather than bounded. */
+  /** Absent on the rates below that are derived rather than bounded. */
   min?: number;
   max?: number;
 }
@@ -162,8 +212,17 @@ export const nitrogenCycleConfigMeta: NitrogenCycleConfigMeta[] = [
   { key: 'nobGrowthRate', label: 'NOB Growth Rate', unit: '/tick at 20 °C', step: 0.0001 },
   { key: 'bacteriaPerCm2', label: 'Max Bacteria per cm²', unit: 'units/cm²', step: 0.5 },
   { key: 'bacteriaDeathRate', label: 'Bacteria Death Rate', unit: '/tick at 20 °C', step: 0.00001 },
+  { key: 'anoxicDeathRate', label: 'Anoxic Death Rate', unit: '/tick at 20 °C', step: 0.001 },
+  { key: 'detachmentRate', label: 'Detachment Rate', unit: '/tick at full shear', min: 0.0004, max: 0.0042, step: 0.0001 },
+  { key: 'survivalOxygenHalfSaturation', label: 'Survival O2 Half-Saturation', unit: 'mg/L', min: 0.001, max: 0.1, step: 0.001 },
+  { key: 'bacteriaOxygenDemand', label: 'Biomass O2 Demand', unit: 'mg O₂/unit', min: 0.0001, max: 0.003, step: 0.0001 },
+  { key: 'stillFilm', label: 'Still Boundary Layer', unit: 'cm', min: 0.02, max: 0.5, step: 0.01 },
+  { key: 'briskFilm', label: 'Brisk Boundary Layer', unit: 'cm', min: 0.002, max: 0.02, step: 0.001 },
+  { key: 'briskTurnover', label: 'Brisk Turnover', unit: 'x/hr', min: 2, max: 20, step: 1 },
+  { key: 'porewaterExchange', label: 'Bed Porewater Exchange', unit: 'cm/h', min: 0.01, max: 1, step: 0.01 },
   { key: 'aobOxygenHalfSaturation', label: 'AOB O2 Half-Saturation', unit: 'mg/L', min: 0.05, max: 3, step: 0.05 },
   { key: 'nobOxygenHalfSaturation', label: 'NOB O2 Half-Saturation', unit: 'mg/L', min: 0.05, max: 3, step: 0.05 },
   { key: 'aobAmmoniaHalfSaturation', label: 'AOB Free NH₃ Half-Saturation', unit: 'ppm', min: 0.001, max: 0.2, step: 0.001 },
   { key: 'nobNitriteHalfSaturation', label: 'NOB NO₂ Half-Saturation', unit: 'ppm', min: 0.05, max: 6, step: 0.05 },
+  { key: 'nobAmmoniaInhibition', label: 'NOB Free NH₃ Inhibition', unit: 'ppm', min: 0.01, max: 3, step: 0.01 },
 ];

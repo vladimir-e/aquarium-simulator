@@ -54,26 +54,36 @@ Every rate that temperature paces is quoted at one reference temperature, 20 °C
 | Tunable | Meaning | Unit |
 |---|---|---|
 | `bacteriaProcessingRate` | Ammonia one bacteria unit oxidises per tick at 20 °C — the Monod maximum, at saturating ammonia and oxygen | mg/unit/tick |
-| `seedingRate` | Nitrifiers settling into the tank per litre of water per tick, each guild | units/L/tick |
+| `seedingRate` | Nitrifiers reaching the tank per litre of water per tick, each guild | units/L/tick |
 | `aobGrowthRate` | AOB per-capita growth at full utilization and 20 °C — ln 2 over the guild's doubling time | /tick |
 | `nobGrowthRate` | NOB per-capita growth at full utilization and 20 °C — ln 2 over the guild's doubling time | /tick |
 | `bacteriaPerCm2` | Biofilm carrying capacity — the colony's ceiling per cm² of surface | units/cm² |
 | `bacteriaDeathRate` | Maintenance loss — ln 2 over a starved colony's half-life at 20 °C — charged whether or not the colony is working | /tick |
+| `anoxicDeathRate` | What that loss climbs to with no oxygen at all — ln 2 over the half-life of the media in a stopped filter at 20 °C | /tick |
+| `detachmentRate` | Share of a colony shed into the water where it passes fastest, less the slower it does, to settle wherever there is room | /tick |
+| `survivalOxygenHalfSaturation` | Dissolved O₂ at which death stands halfway to its anoxic rate | mg/L |
+| `bacteriaOxygenDemand` | O₂ that burning one bacteria unit's biomass takes: what maintenance loss breathes | mg O₂/unit |
+| `stillFilm` | Boundary layer over an open surface in still water | cm |
+| `briskFilm` | Boundary layer over an open surface at `briskTurnover` | cm |
+| `briskTurnover` | Tank turnovers per hour that thin the boundary layer to `briskFilm` | turnovers/hr |
+| `porewaterExchange` | Water the bed trades with the tank through its top, per cm² of floor | cm/h |
 | `aobOxygenHalfSaturation` | Dissolved O₂ at which AOB oxidise and grow at half rate | mg/L |
 | `nobOxygenHalfSaturation` | Dissolved O₂ at which NOB oxidise and grow at half rate | mg/L |
 | `aobAmmoniaHalfSaturation` | Free NH₃ at which AOB oxidise at half rate | ppm |
 | `nobNitriteHalfSaturation` | Nitrite, as NO₂⁻, at which NOB oxidise at half rate | ppm |
+| `nobAmmoniaInhibition` | Free NH₃ that halves what NOB oxidise and grow | ppm |
 
-The four half-saturation constants are measured concentrations and carry a range.
-The six leaves above them were never given bounds, so a writer that asks
+The five half-saturation constants, the ammonia inhibition, the biomass's
+oxygen demand, the detachment rate and the four that set delivery carry a range.
+The other seven leaves were never given bounds, so a writer that asks
 gets nothing back. A test asserts exactly that split, so the gap is stated
 rather than discovered.
 
 A bacteria unit is 10⁶ cells, which is what makes `bacteriaPerCm2` a biofilm
-density you can look up rather than a score. Throughput, ceiling density and
-seeding rate carry an exact gauge symmetry — three numbers, two physical degrees
-of freedom — so one of them is a units convention, and the ceiling density is
-the one pinned to a real measurement.
+density you can look up rather than a score. Throughput, ceiling density,
+seeding rate and biomass oxygen demand carry an exact gauge symmetry — four
+numbers, three physical degrees of freedom — so one of them is a units
+convention, and the ceiling density is the one pinned to a real measurement.
 
 ## Gas exchange
 

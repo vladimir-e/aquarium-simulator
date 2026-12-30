@@ -130,9 +130,11 @@ export const decompositionSystem = {
   id: 'decomposition',
   tier: 'passive',
 
-  oxygenDraw(state: SimulationState, oxygen: number, config: TunableConfig): number {
-    const hours = decomposePools(state, oxygen, config.decomposition);
-    return getPpm(sum(ORGANIC_POOLS.map((pool) => hours[pool].oxygen)), state.resources.water);
+  oxygenDraw(state: SimulationState, config: TunableConfig): (oxygen: number) => number {
+    return (oxygen) => {
+      const hours = decomposePools(state, oxygen, config.decomposition);
+      return getPpm(sum(ORGANIC_POOLS.map((pool) => hours[pool].oxygen)), state.resources.water);
+    };
   },
 
   update(state: SimulationState, config: TunableConfig, oxygen: number): Effect[] {

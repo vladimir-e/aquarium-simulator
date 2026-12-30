@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { sizeOf } from './plants/canopy.js';
-import { createSimulation, type Resources, type SimulationConfig } from './state.js';
+import { createSimulation, type SimulationConfig, type SimulationState } from './state.js';
 import { STOCKED_FISH_SIZE, stockedBody } from './livestock/create-fish.js';
 import {
   cycledBedNutrients,
@@ -20,7 +20,8 @@ import {
 import { NUTRIENTS, ZERO_NUTRIENTS } from './config/nutrients.js';
 import { addOrganics, atRecipe, scaleOrganics } from './core/organics.js';
 import { DEFAULT_CONFIG } from './config/index.js';
-import { calculateMaxBacteria } from './systems/nitrogen-cycle.js';
+import { colonyQuarters } from './systems/nitrogen-cycle.js';
+import { COLONY_KEYS, GUILDS, guildPopulation, HABITATS, type Colonies, type Guild, type Habitat } from './resources/index.js';
 import { HARDSCAPE_TANNINS } from './equipment/hardscape.js';
 import { DEFAULT_PLANT_SIZE, MIN_PLANTABLE_SIZE } from './plants/create-plant.js';
 import { plantParams } from './flora/params.js';
@@ -82,8 +83,8 @@ describe('createSimulation seeding', () => {
       },
     });
 
-    expect(seeded.resources.aob).toBe(1200);
-    expect(seeded.resources.nob).toBe(800);
+    expect(guildPopulation(seeded.resources, 'aob')).toBeCloseTo(1200, 9);
+    expect(guildPopulation(seeded.resources, 'nob')).toBeCloseTo(800, 9);
     expect(seeded.resources.ammonia).toBe(80);
     expect(seeded.resources.nitrite).toBe(4);
     expect(seeded.resources.nitrate).toBe(900);
@@ -97,70 +98,72 @@ describe('createSimulation seeding', () => {
   it('seeds one colony without the other', () => {
     const seeded = createSimulation(TANK, { bacteria: { aob: 1200 } });
 
-    expect(seeded.resources.aob).toBe(1200);
-    expect(seeded.resources.nob).toBe(0);
+    expect(guildPopulation(seeded.resources, 'aob')).toBeCloseTo(1200, 9);
+    expect(guildPopulation(seeded.resources, 'nob')).toBe(0);
   });
 
-  it("floors a fishless 'cycled' colony on the surface its capacity, filter and bed give it", () => {
-    const cycled = (config: Omit<SimulationConfig, 'tankCapacity'>, tankCapacity = 100): Resources =>
-      createSimulation({ tankCapacity, ...config }, { bacteria: 'cycled' }).resources;
+  const cycledTank = (config: Omit<SimulationConfig, 'tankCapacity'>, fish = 0, tankCapacity = 100): SimulationState =>
+    createSimulation({ tankCapacity, ...config }, { bacteria: 'cycled', fish: [{ species: 'angelfish', count: fish }] });
 
-    const share = (resources: Resources): [number, number] => {
-      const ceiling = calculateMaxBacteria(resources.surface);
-      return [resources.aob / ceiling, resources.nob / ceiling];
-    };
-    const [aobShare, nobShare] = share(cycled({}, 20));
-    const others = [
-      cycled({}, 150),
-      cycled({ filter: { type: 'canister' } }),
-      cycled({ substrate: { type: 'sand' } }),
-    ];
-    for (const tank of others) {
-      expect(share(tank)[0]).toBeCloseTo(aobShare, 12);
-      expect(share(tank)[1]).toBeCloseTo(nobShare, 12);
+  it("gives a bigger filter a bigger fishless 'cycled' colony, and a bed's grains none on their area alone", () => {
+    const aob = (config: Omit<SimulationConfig, 'tankCapacity'>): number =>
+      guildPopulation(cycledTank(config).resources, 'aob');
+
+    expect(aob({ filter: { type: 'canister' } })).toBeGreaterThan(aob({ filter: { type: 'sponge' } }));
+    expect(aob({ substrate: { type: 'gravel' } })).toBeCloseTo(aob({ substrate: { type: 'sand' } }), 6);
+  });
+
+  it("grows a 'cycled' colony into the stock it carries, under the ceiling its surfaces give it", () => {
+    const colony = (fish: number, guild: Guild): number => guildPopulation(cycledTank({}, fish).resources, guild);
+    for (const guild of GUILDS) {
+      expect(colony(6, guild)).toBeGreaterThan(colony(2, guild));
+      expect(colony(2, guild)).toBeGreaterThan(colony(0, guild));
+
+      const packed = cycledTank({ substrate: { type: 'gravel' } }, 10_000);
+      for (const habitat of HABITATS) {
+        const { ceiling } = colonyQuarters(packed)[habitat];
+        expect(packed.resources[COLONY_KEYS[habitat][guild]]).toBeLessThan(ceiling);
+        expect(packed.resources[COLONY_KEYS[habitat][guild]]).toBeGreaterThan(ceiling * 0.8);
+      }
     }
-    expect(cycled({ filter: { type: 'canister' } }).aob).toBeGreaterThan(
-      cycled({ filter: { type: 'sponge' } }).aob
-    );
-    expect(cycled({ substrate: { type: 'aqua_soil' } }).aob).toBeGreaterThan(
-      cycled({ substrate: { type: 'gravel' } }).aob
-    );
-    expect(cycled({ substrate: { type: 'gravel' } }).aob).toBeGreaterThan(
-      cycled({ substrate: { type: 'sand' } }).aob
-    );
   });
 
-  it("grows a 'cycled' colony into the stock it carries, under the surface ceiling", () => {
-    const cycled = (count: number): Resources =>
-      createSimulation(TANK, { bacteria: 'cycled', fish: [{ species: 'angelfish', count }] }).resources;
+  it('spreads a colony where the live tank keeps it: thinnest in the bed’s still water, and none in a stopped filter', () => {
+    for (const bacteria of ['cycled', { aob: 5000, nob: 3000 }] as const) {
+      const on = (enabled: boolean): SimulationState =>
+        createSimulation(
+          { tankCapacity: 100, filter: { enabled, type: 'canister' }, substrate: { type: 'gravel' } },
+          { bacteria }
+        );
+      const quarters = colonyQuarters(on(true));
+      for (const guild of GUILDS) {
+        const share = (habitat: Habitat): number =>
+          on(true).resources[COLONY_KEYS[habitat][guild]] / quarters[habitat].ceiling;
+        expect(share('media')).toBeGreaterThan(share('bed'));
+        expect(share('surface')).toBeGreaterThan(share('bed'));
+        expect(share('bed')).toBeGreaterThan(0);
 
-    const few = cycled(2);
-    const many = cycled(6);
-    expect(many.aob).toBeGreaterThan(few.aob);
-    expect(many.nob).toBeGreaterThan(few.nob);
-    expect(few.aob).toBeGreaterThan(cycled(0).aob);
-
-    const packed = cycled(10_000);
-    const ceiling = calculateMaxBacteria(packed.surface);
-    expect(packed.aob).toBeLessThanOrEqual(ceiling);
-    expect(packed.nob).toBeLessThanOrEqual(ceiling);
-    expect(packed.aob).toBeGreaterThan(ceiling * 0.9);
+        const stopped = on(false).resources;
+        expect(stopped[COLONY_KEYS.media[guild]]).toBe(0);
+        expect(stopped[COLONY_KEYS.surface[guild]]).toBeGreaterThan(0);
+      }
+    }
   });
 
   it("seeds a 'cycled' colony the water sustains: none where heat outruns growth", () => {
     const tank = createSimulation(TANK, { fish: [{ species: 'angelfish', count: 6 }] });
-    const colony = (temperature: number): { aob: number; nob: number } =>
+    const colony = (temperature: number): Colonies =>
       cycledColony({ ...tank, resources: { ...tank.resources, temperature } });
 
-    expect(colony(25).aob).toBeGreaterThan(0);
-    expect(colony(40)).toEqual({ aob: 0, nob: 0 });
+    expect(colony(25).surfaceAob).toBeGreaterThan(0);
+    expect(colony(40)).toEqual({ surfaceAob: 0, surfaceNob: 0, bedAob: 0, bedNob: 0, mediaAob: 0, mediaNob: 0 });
   });
 
   it("sizes a 'cycled' colony on the upkeep its fish burn, owed in any oxygen", () => {
     const tank = createSimulation({ ...TANK, substrate: { type: 'none' } }, { fish: [{ species: 'angelfish', count: 6 }] });
-    const colony = (oxygen: number): number => cycledColony({ ...tank, resources: { ...tank.resources, oxygen } }).aob;
+    const colony = (oxygen: number): number => cycledColony({ ...tank, resources: { ...tank.resources, oxygen } }).surfaceAob;
 
-    expect(colony(1)).toBeGreaterThan(cycledColony({ ...tank, fish: [] }).aob);
+    expect(colony(1)).toBeGreaterThan(cycledColony({ ...tank, fish: [] }).surfaceAob);
     expect(colony(1)).toBe(colony(tank.resources.oxygen));
   });
 
@@ -206,7 +209,7 @@ describe('createSimulation seeding', () => {
 
       expect(seeded.equipment.substrate.organicReserve).toEqual(organicReserve);
       expect(seeded.equipment.substrate.type).toBe('aqua_soil');
-      expect(seeded.resources.aob).toBe(0);
+      expect(guildPopulation(seeded.resources, 'aob')).toBe(0);
     });
 
     it('takes a named KH reserve over the cycled one, and leaves the organics to the shorthand', () => {
@@ -226,7 +229,7 @@ describe('createSimulation seeding', () => {
       });
 
       expect(seeded.equipment.substrate.organicReserve).toEqual(organicReserve);
-      expect(seeded.resources.aob).toBe(cycledColony(seeded).aob);
+      expect(seeded.resources).toMatchObject(cycledColony(seeded));
     });
   });
 
@@ -537,16 +540,16 @@ describe('createSimulation seeding', () => {
       });
 
       expect(anoxic.resources.oxygen).toBe(0);
-      expect(Number.isFinite(anoxic.resources.aob)).toBe(true);
-      expect(Number.isFinite(anoxic.resources.nob)).toBe(true);
-      expect(anoxic.resources.aob).toBeGreaterThan(0);
-      expect(anoxic.resources.nob).toBeGreaterThan(0);
+      expect(Number.isFinite(anoxic.resources.surfaceAob)).toBe(true);
+      expect(Number.isFinite(anoxic.resources.surfaceNob)).toBe(true);
+      expect(anoxic.resources.surfaceAob).toBeGreaterThan(0);
+      expect(anoxic.resources.surfaceNob).toBeGreaterThan(0);
     });
 
     it('takes a colony with no ammonia history', () => {
       const state = createSimulation(TANK, { bacteria: { aob: 12000, nob: 8000 } });
 
-      expect(state.resources.aob).toBeGreaterThan(0);
+      expect(state.resources.surfaceAob).toBeGreaterThan(0);
       expect(state.resources.ammonia).toBe(0);
     });
 

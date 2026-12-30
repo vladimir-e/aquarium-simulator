@@ -7,6 +7,7 @@ import { HIGH_CO2_THRESHOLD } from '../../simulation/alerts/high-co2.js';
 import { fishMass, fishParams } from '../../simulation/systems/fish-body.js';
 import { wellFed } from '../../simulation/systems/reserve.js';
 import { BLOOM_COVERAGE_LINE } from '../../simulation/alerts/bloom.js';
+import { guildPopulation } from '../../simulation/resources/index.js';
 import { getDgh, getDkh, getPpm } from '../../simulation/resources/helpers.js';
 import { getPh } from '../../simulation/core/carbonate.js';
 import { MG_PER_G } from '../../simulation/core/chemistry.js';
@@ -95,14 +96,28 @@ const DEFINITIONS = [
     label: 'AOB',
     unit: 'units',
     digits: 0,
-    read: (s): number => s.resources.aob,
+    read: (s): number => guildPopulation(s.resources, 'aob'),
+  },
+  {
+    id: 'media_aob',
+    label: 'AOB on media',
+    unit: 'units',
+    digits: 0,
+    read: (s): number => s.resources.mediaAob,
   },
   {
     id: 'nob',
     label: 'NOB',
     unit: 'units',
     digits: 0,
-    read: (s): number => s.resources.nob,
+    read: (s): number => guildPopulation(s.resources, 'nob'),
+  },
+  {
+    id: 'media_nob',
+    label: 'NOB on media',
+    unit: 'units',
+    digits: 0,
+    read: (s): number => s.resources.mediaNob,
   },
   {
     id: 'no3',

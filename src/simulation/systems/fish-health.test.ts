@@ -89,8 +89,12 @@ function makeResources(overrides: ResourceOverrides = {}): Resources {
     co2: 4.0,
     kh: 0,
     gh: getGhMass(6, 100),
-    aob: 0,
-    nob: 0,
+    surfaceAob: 0,
+    surfaceNob: 0,
+    bedAob: 0,
+    bedNob: 0,
+    mediaAob: 0,
+    mediaNob: 0,
   }, { ph: 7.0, ...overrides });
 }
 

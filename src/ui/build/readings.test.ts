@@ -128,29 +128,47 @@ describe('filter readings', () => {
     40, 75, 75.13, 76, 100, 208, 208.2, 208.4, 209, 300, 400, 562, 562.55, 563, 568, 600, 1000,
   ];
 
-  it('reads flow as turnover and media as a share of the tank’s biofilm', () => {
+  it('reads flow as turnover', () => {
     const readings = read('filter');
     expect(value(readings, 'Flow')).toEqual({
       label: 'Flow',
       value: '160 L/h',
       note: '4.0 × tank volume/h',
     });
-    expect(value(readings, 'Media surface').note).toBe('58 % of the tank’s biofilm');
     expect(value(read('filter', base, 'imperial'), 'Flow').value).toBe('42 GPH');
   });
 
-  it('stops claiming flow or colonisation once it is switched off', () => {
+  it('reads the media by the share of the tank’s bacteria they hold', () => {
+    const housed: SimulationState = {
+      ...base,
+      resources: { ...base.resources, surfaceAob: 20, bedNob: 20, mediaAob: 100, mediaNob: 60 },
+    };
+    expect(value(read('filter', housed), 'Media surface').note).toBe('80 % of the tank’s bacteria live on it');
+    expect(value(read('filter'), 'Media surface').note).toBe('no bacteria on it yet');
+  });
+
+  it('stops claiming flow and says what becomes of the media once it is switched off', () => {
     const off: SimulationState = {
       ...base,
+      resources: { ...base.resources, mediaAob: 100, mediaNob: 50 },
       equipment: { ...base.equipment, filter: { ...base.equipment.filter, enabled: false } },
     };
     const readings = read('filter', off);
     expect(value(readings, 'Flow').value).toBe('none');
-    expect(value(readings, 'Media surface').note).toBe('not colonised while off');
+    expect(value(readings, 'Media surface').note).toBe('no water reaches it, and its bacteria are suffocating');
     expect(hint('filter', off)).toEqual({
-      text: 'No biological filtration while the filter is off.',
+      text: 'While the filter is off its media runs out of oxygen, and the bacteria on it die off by the hour.',
       tone: 'muted',
     });
+  });
+
+  it('suffocates no bacteria on media that never held any', () => {
+    const off: SimulationState = {
+      ...base,
+      equipment: { ...base.equipment, filter: { ...base.equipment.filter, enabled: false } },
+    };
+    expect(value(read('filter', off), 'Media surface').note).toBe('no water reaches it');
+    expect(hint('filter', off)).toBeNull();
   });
 
   it('warns when the filter is rated below the tank it is in, and by how much', () => {
@@ -797,10 +815,10 @@ describe('biofilter readings', () => {
     const readout = bacteriaReadout(cycled, DEFAULT_CONFIG, readHourAhead(cycled, DEFAULT_CONFIG));
 
     expect(value(readings, 'AOB · ammonia → nitrite').note).toBe(
-      `${Math.round(readout.aob.pct)} % of ceiling`
+      `${Math.round(readout.aob.pct)} % of ceiling · ${Math.round((readout.aob.onMedia / readout.aob.count) * 100)} % on the media`
     );
     expect(value(readings, 'NOB · nitrite → nitrate').note).toBe(
-      `${Math.round(readout.nob.pct)} % of ceiling`
+      `${Math.round(readout.nob.pct)} % of ceiling · ${Math.round((readout.nob.onMedia / readout.nob.count) * 100)} % on the media`
     );
   });
 

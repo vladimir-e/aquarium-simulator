@@ -24,7 +24,7 @@ import {
   TOXINS,
   WASTE_NUTRIENTS,
 } from '../../simulation/config/index.js';
-import { ORGANIC_POOLS } from '../../simulation/resources/index.js';
+import { GUILDS, ORGANIC_POOLS } from '../../simulation/resources/index.js';
 import { VERB_IDS, type VerbId } from '../actions/verbs.js';
 import { PERSISTENCE_VERSION } from './types.js';
 import { SPEED_PRESETS, type SpeedPreset } from '../run/speed.js';
@@ -92,8 +92,12 @@ const ResourcesSchema = z
     co2: z.number().min(0),
     kh: z.number(),
     gh: z.number().min(0),
-    aob: z.number().min(0),
-    nob: z.number().min(0),
+    surfaceAob: z.number().min(0),
+    surfaceNob: z.number().min(0),
+    bedAob: z.number().min(0),
+    bedNob: z.number().min(0),
+    mediaAob: z.number().min(0),
+    mediaNob: z.number().min(0),
   })
   .strict();
 
@@ -352,7 +356,7 @@ const TankSeedSchema = z
     bacteria: z
       .union([
         z.literal('cycled'),
-        ResourcesSchema.pick({ aob: true, nob: true }).partial().strict(),
+        numbersFor(GUILDS, z.number().min(0)).partial().strict(),
       ])
       .optional(),
     substrate: SubstrateSchema.pick({ organicReserve: true, khReserve: true, nutrients: true })
@@ -418,10 +422,19 @@ const NitrogenCycleConfigSchema = z
     nobGrowthRate: z.number(),
     bacteriaPerCm2: z.number(),
     bacteriaDeathRate: z.number(),
+    anoxicDeathRate: z.number(),
+    detachmentRate: z.number(),
+    stillFilm: z.number(),
+    briskFilm: z.number(),
+    briskTurnover: z.number(),
+    porewaterExchange: z.number(),
+    survivalOxygenHalfSaturation: z.number(),
+    bacteriaOxygenDemand: z.number(),
     aobOxygenHalfSaturation: z.number(),
     nobOxygenHalfSaturation: z.number(),
     aobAmmoniaHalfSaturation: z.number(),
     nobNitriteHalfSaturation: z.number(),
+    nobAmmoniaInhibition: z.number(),
   })
   .strict();
 

@@ -2,6 +2,8 @@
  * Resource type definitions for the unified resource model.
  */
 
+import { sum } from '../core/sum.js';
+
 /**
  * Defines a resource with metadata for formatting, bounds, and display.
  * All resources share this common structure enabling type-safe access
@@ -48,8 +50,36 @@ export type ResourceKey =
   | 'co2'
   | 'kh'
   | 'gh'
-  | 'aob'
-  | 'nob';
+  | ColonyKey;
+
+/** The nitrifiers: ammonia-oxidisers and nitrite-oxidisers. */
+export const GUILDS = ['aob', 'nob'] as const;
+export type Guild = (typeof GUILDS)[number];
+
+/** Where nitrifiers live: on the surfaces open to the water, in the bed, and on the filter media. */
+export const HABITATS = ['surface', 'bed', 'media'] as const;
+export type Habitat = (typeof HABITATS)[number];
+
+/** The stock each guild keeps in each habitat, in units of 10⁶ cells. */
+export const COLONY_KEYS = {
+  surface: { aob: 'surfaceAob', nob: 'surfaceNob' },
+  bed: { aob: 'bedAob', nob: 'bedNob' },
+  media: { aob: 'mediaAob', nob: 'mediaNob' },
+} as const satisfies Record<Habitat, Record<Guild, string>>;
+export type ColonyKey = (typeof COLONY_KEYS)[Habitat][Guild];
+export type Colonies = Record<ColonyKey, number>;
+
+export const mapHabitats = <T>(value: (habitat: Habitat) => T): Record<Habitat, T> => ({
+  surface: value('surface'),
+  bed: value('bed'),
+  media: value('media'),
+});
+
+export const mapGuilds = <T>(value: (guild: Guild) => T): Record<Guild, T> => ({ aob: value('aob'), nob: value('nob') });
+
+/** A guild's whole population, every habitat together. */
+export const guildPopulation = (colonies: Colonies, guild: Guild): number =>
+  sum(HABITATS.map((habitat) => colonies[COLONY_KEYS[habitat][guild]]));
 
 export const ORGANIC_POOLS = ['food', 'waste', 'mulm'] as const;
 

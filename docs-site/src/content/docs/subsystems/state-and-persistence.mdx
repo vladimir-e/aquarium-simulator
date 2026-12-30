@@ -24,8 +24,8 @@ it was handed, so the state a tick began with is still readable when it ends.
 | Construction refusal | <Badge text="settled" variant="success" /> | A non-finite number anywhere in the config or the seed throws. Every threshold in the engine is a comparison and `NaN` fails all of them, so one that gets in is never noticed and never leaves. |
 | Declared ranges | <Badge text="settled" variant="success" /> | Every tunable declares its bounds beside its label and unit, and a test walks every leaf — a new tunable without a range is a caught defect, not a silent one. |
 | Versioned saves | <Badge text="settled" variant="success" /> | One integer, no migration shims. A mismatch discards the stored tank rather than reading old numbers under new meanings. |
-| Nitrogen-cycle bounds | <Badge text="scaffolding" variant="caution" /> | The one section with unbounded leaves: only its four half-saturation constants declare a range, so a writer asking for any of the others gets nothing to hold them to. |
-| `'cycled'` seeding | <Badge text="settled" variant="success" /> | Resolved against the tank: the colony sized to its stock and bed at rest, floored at a share of its surface ceiling; the bed, the water's nutrients and hardness off its capacity and tap. |
+| Nitrogen-cycle bounds | <Badge text="scaffolding" variant="caution" /> | The one section with unbounded leaves: only its half-saturation constants, NOB's ammonia inhibition and the delivery, shedding and upkeep-oxygen constants declare a range, so a writer asking for any of the others gets nothing to hold them to. |
+| `'cycled'` seeding | <Badge text="settled" variant="success" /> | Resolved against the tank: the colony sized to its stock and bed at rest, floored at a share of what the open surfaces and the running media sustain, the bed left out; the bed, the water's nutrients and hardness off its capacity and tap. |
 | Unnamed streams | <Badge text="scaffolding" variant="caution" /> | A tank with no named seed takes one off the clock plus a count of streams opened in this process. Two tanks in separate processes have only the millisecond between them. |
 | Section recovery on load | <Badge text="scaffolding" variant="caution" /> | Sections validate independently, but a refused config section is replaced wholesale rather than leaf by leaf — so one bad number costs every tuned constant in the file. |
 | Log persistence | <Badge text="missing" variant="danger" /> | Logs are outside the persisted shape. A reload returns the tank's whole biology and none of its history. |
@@ -38,7 +38,7 @@ it was handed, so the state a tick began with is still readable when it ends.
 |---|---|
 | `tick` | Hours since the tank was built. One tick is one hour |
 | `tank` | Capacity and hardscape slots — the only physical constants |
-| `resources` | Every stock: water, temperature, the passives, food and waste, the nitrogen chain, the nutrients, the two gases, KH and GH, the two colonies — pH is derived, never stored |
+| `resources` | Every stock: water, temperature, the passives, food and waste, the nitrogen chain, the nutrients, the two gases, KH and GH, each guild's colonies — pH is derived, never stored |
 | `environment` | Room temperature, tap temperature, tap KH and GH — what the tank sits in |
 | `equipment` | Eleven fixtures, each with its own settings and schedule |
 | `plants` · `fish` · `clutches` | The organisms, as arrays of individuals. A plant carries its lineage — `parentId`, `familyId` — its `age` and its `vigour` beside its condition and its `budget` — reserve, tissue, the plantlet's buffer and the stores, its size read off the tissue ([Plants](/subsystems/plants/#lineage-family-age-and-vigour)) |
@@ -98,7 +98,7 @@ the water, bed and scape back on it.
 
 | Seedable | Accepts |
 |---|---|
-| `bacteria` | Absolute AOB and NOB counts, or the literal `'cycled'` |
+| `bacteria` | Absolute AOB and NOB counts, spread over the open surfaces, the bed and the media as a settled colony stands, or the literal `'cycled'` |
 | `substrate` | The bed's remaining organic and KH reserves, and its nutrient store |
 | `resources` | The three nitrogen compounds, the four nutrients, KH, GH, and both dissolved gases |
 | `fish` | Groups of species, count, size and sex; the shop that raised them sets their age |
@@ -163,8 +163,8 @@ browser storage.
 |---|---|---|
 | `PERSISTENCE_VERSION` | The one integer a stored tank is checked against | integer |
 | Save debounce | Delay before a state change reaches storage | `2000` ms |
-| `CYCLED_AOB_COVERAGE` | Share of what its surface sustains at the tank's temperature a `'cycled'` AOB colony covers, rounded up off fishless soil tanks on day 30 (1.3–1.8 %, a 5 gal sponge to a 150 gal canister) | `0.02` |
-| `CYCLED_NOB_COVERAGE` | NOB coverage, off the same measurement (0.7–0.9 %) and rounded the same way | `0.01` |
+| `CYCLED_AOB_COVERAGE` | Least share of what the open surfaces and the media sustain at the tank's temperature that a `'cycled'` AOB colony covers — scaffolding, to be read off month-old fishless tanks at calibration | `0.02` |
+| `CYCLED_NOB_COVERAGE` | The same for NOB, scaffolding likewise | `0.01` |
 | `CYCLED_RESERVE_FRACTION` | Share of a fresh bed's organics still in it on day 30 at 25 °C — one curve every bed type follows | `0.1` |
 | `CYCLED_BED_NUTRIENT_FRACTION` | Share of a fresh bed's nutrient store left on day 30 — a plantless month of the leak, rounded down | `0.85` |
 | `CYCLED_HOURS` · `CYCLED_CHANGE_SHARE` | The month a cycled tank ran its soil's exchange for, and the share of its water changed each week of it | `720` h · `0.25` |

@@ -16,7 +16,7 @@ import {
   getDgh,
   getDkh,
   getSubstrateOrganicReserve,
-  getSubstrateSurface,
+  calculateFloorArea,
   liftHardscape,
   placeHardscape,
   scheduledLightHistory,
@@ -430,19 +430,50 @@ describe('useSimulation', () => {
       });
 
       const before = result.current.state.resources;
-      expect(before.aob).toBeGreaterThan(0);
-      expect(before.nob).toBeGreaterThan(0);
+      expect(before.surfaceAob).toBeGreaterThan(0);
+      expect(before.surfaceNob).toBeGreaterThan(0);
 
       act(() => {
         result.current.updateSubstrateType('gravel');
       });
 
-      const kept = 1 - getSubstrateSurface('aqua_soil', 40) / before.surface;
+      const kept = 1 - calculateFloorArea(40) / before.surface;
       expect(kept).toBeGreaterThan(0);
       expect(kept).toBeLessThan(1);
-      expect(result.current.state.resources.aob / before.aob).toBeCloseTo(kept, 10);
-      expect(result.current.state.resources.nob / before.nob).toBeCloseTo(kept, 10);
+      expect(result.current.state.resources).toMatchObject({ bedAob: 0, bedNob: 0 });
+      expect(result.current.state.resources.surfaceAob / before.surfaceAob).toBeCloseTo(kept, 10);
+      expect(result.current.state.resources.surfaceNob / before.surfaceNob).toBeCloseTo(kept, 10);
       expect(result.current.state.tick).toBe(12 * 24);
+    });
+
+    it('swapping the filter leaves its colony behind on a running tank, and refits a cycled one at hour zero', () => {
+      const { result } = renderHook(() => useSimulation('community'), { wrapper });
+      const type = result.current.state.equipment.filter.type === 'hob' ? 'canister' : 'hob';
+
+      act(() => result.current.updateFilterType(type));
+      expect(result.current.state.resources).toMatchObject(cycledColony(result.current.state));
+      expect(result.current.state.resources.mediaAob).toBeGreaterThan(0);
+
+      act(() => result.current.step());
+      act(() => result.current.updateFilterType('sump'));
+      expect(result.current.state.resources.mediaAob).toBe(0);
+      expect(result.current.state.resources.surfaceAob).toBeGreaterThan(0);
+    });
+
+    it('settles an hour-zero colony on the tank it ends up with, whatever order it was fitted out in', () => {
+      const { result } = renderHook(() => useSimulation('community'), { wrapper });
+      const settled = (): void =>
+        expect(result.current.state.resources).toMatchObject(cycledColony(result.current.state));
+
+      act(() => result.current.updateFilterEnabled(false));
+      settled();
+      expect(result.current.state.resources.mediaAob).toBe(0);
+      act(() => result.current.updateSubstrateType('gravel'));
+      settled();
+      act(() => result.current.updateFilterType('hob'));
+      act(() => result.current.updateFilterEnabled(true));
+      settled();
+      expect(result.current.state.resources.mediaAob).toBeGreaterThan(0);
     });
 
     it('places and lifts hardscape through the engine', () => {
@@ -469,7 +500,7 @@ describe('useSimulation', () => {
       const lifted = result.current.state;
       expect(lifted.resources).toEqual(liftHardscape(placed, added.id).resources);
       expect(lifted.equipment.substrate).toEqual(liftHardscape(placed, added.id).equipment.substrate);
-      expect(lifted.resources.aob).toBeLessThan(placed.resources.aob);
+      expect(lifted.resources.surfaceAob).toBeLessThan(placed.resources.surfaceAob);
       expect(lifted.logs[lifted.logs.length - 1]?.message).toContain('Removed');
     });
 
@@ -537,7 +568,7 @@ describe('useSimulation', () => {
       const reset = result.current.state;
       expect(reset.equipment.substrate).toEqual(seeded.equipment.substrate);
       expect(reset.resources.kh).toBeCloseTo(seeded.resources.kh, 10);
-      expect(reset.resources.aob).toBe(seeded.resources.aob);
+      expect(reset.resources.surfaceAob).toBe(seeded.resources.surfaceAob);
 
       const tapKh = reset.environment.tapKh + 2;
       act(() => result.current.updateTapKh(tapKh));
@@ -549,7 +580,7 @@ describe('useSimulation', () => {
 
     it('reset sizes a cycled colony to the fish the tank keeps', () => {
       const { result } = renderHook(() => useSimulation('community'), { wrapper });
-      const fishless = result.current.state.resources.aob;
+      const fishless = result.current.state.resources.surfaceAob;
 
       act(() => {
         for (let i = 0; i < 20; i++) result.current.executeAction({ type: 'addFish', species: 'angelfish' });
@@ -557,8 +588,8 @@ describe('useSimulation', () => {
       act(() => result.current.reset());
 
       expect(result.current.state.fish).toHaveLength(20);
-      expect(result.current.state.resources.aob).toBeGreaterThan(fishless);
-      expect(result.current.state.resources.aob).toBe(cycledColony(result.current.state).aob);
+      expect(result.current.state.resources.surfaceAob).toBeGreaterThan(fishless);
+      expect(result.current.state.resources).toMatchObject(cycledColony(result.current.state));
     });
 
     it('reset fills an unseeded soil tank from the tap, however far its bed ran down', () => {
@@ -639,16 +670,13 @@ describe('useSimulation', () => {
     it('starts the established presets cycled, and the bare tank empty', () => {
       for (const id of ['betta', 'planted', 'community', 'angelfish'] as const) {
         const { result, unmount } = renderHook(() => useSimulation(id), { wrapper });
-        const { aob, nob } = result.current.state.resources;
-
-        expect(aob).toBe(cycledColony(result.current.state).aob);
-        expect(nob).toBe(cycledColony(result.current.state).nob);
+        expect(result.current.state.resources).toMatchObject(cycledColony(result.current.state));
         unmount();
         globalThis.localStorage.clear();
       }
 
       const { result } = renderHook(() => useSimulation('bare'), { wrapper });
-      expect(result.current.state.resources.aob).toBe(0);
+      expect(result.current.state.resources.surfaceAob).toBe(0);
     });
 
     it('bare preset has no equipment enabled', () => {

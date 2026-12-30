@@ -4,7 +4,7 @@
 
 ## Scenarios
 
-`npm run scenarios` runs every setup tank headless on a keeper's schedule and prints its readings at days 1, 7, 30, 90 and 300, each graded green/amber/red against a plausibility band. A run is 90 days by default and any length with `--days`; the final day is always sampled. Beside the water chemistry, `waste` reads the organic waste standing in the water and `mulm` what the bed holds, both in mg/L — mulm per litre of tank, `—` over a bare bottom. `AOB` and `NOB` are the colonies in bacteria units and `fish mass mean` is grams a fish, all three ungraded; `fish reserve` is how full the fish's reserves run, which drains weeks before `fish health` falls. A line under the table counts each species alive on every sample day.
+`npm run scenarios` runs every setup tank headless on a keeper's schedule and prints its readings at days 1, 7, 30, 90 and 300, each graded green/amber/red against a plausibility band. A run is 90 days by default and any length with `--days`; the final day is always sampled. Beside the water chemistry, `waste` reads the organic waste standing in the water and `mulm` what the bed holds, both in mg/L — mulm per litre of tank, `—` over a bare bottom. `AOB` and `NOB` are the colonies in bacteria units, `on media` the part of each on the filter media, and `fish mass mean` is grams a fish, all ungraded; `fish reserve` is how full the fish's reserves run, which drains weeks before `fish health` falls. A line under the table counts each species alive on every sample day.
 
 ```bash
 npm run scenarios                                  # every setup, 90 days
@@ -30,7 +30,7 @@ Tweaks apply to every setup in the run:
 | `--scrub[=1w]`, `--top-off[=1d]` | Maintenance chores, optional period |
 | `--<chore>=off` | Drop that chore from the schedule |
 | `--plant=java_fern:3:40` | Add a plant group (species:count:size, size a % of one full unit, from `MIN_PLANTABLE_SIZE` (1) to 100) |
-| `--fish=neon_tetra:6:40` | Add a group of females (species:count:size, size a % of grown length from a hatchling's to 90, 80 when left out) |
+| `--fish=neon_tetra:6:40`, `--fish=off` | Add a group of females (species:count:size, size a % of grown length from a hatchling's to 90, 80 when left out), or take every fish out |
 | `--rock=calcite_rock:2` | Add hardscape pieces (type:count) |
 | `--tap-kh=8` | Tap water carbonate hardness, dKH |
 | `--tap-gh=10` | Tap water general hardness, dGH |
@@ -39,12 +39,16 @@ Tweaks apply to every setup in the run:
 | `--room=60` | Room temperature, °F |
 | `--heater=90`, `--heater=off` | Heater target, °F, or no heater: the water starts at the room's temperature. The heater keeps its rated wattage, so drive a hot tank with `--room=95 --heater=off`, as the `hot` setup does at 90 °F |
 | `--heater-off=30` | On that day the heater fails for good: the water cools from its target toward the room |
+| `--filter-off=30:12` | On that day the filter stops for that many hours, and the readings gain the days after it |
 | `--rescue=300:50%:5` | On that day, one extra water change of that share, with water at that dKH in place of the tap's |
+| `--filter-clean=4w:tank`, `--filter-clean=30:tap` | Rinse the filter media in tank or tap water, every period or once on that day |
+| `--media-swap=30`, `--media-swap=30:50%` | On that day, replace the filter media, or that share of them, with fresh |
+| `--ammonia=1:2ppm` | On that day, one dose of bottled ammonia, by the rise in total ammonia. A fishless cycle: `low-flow --uncycled --fish=off --feed=off --ammonia=1:2ppm` |
 | `--uncycled` | Start without a cycled biofilter |
 | `--rescape=30` | On that day, lift and reset every hardscape piece and uproot every other plant |
 | `--set=path.to.tunable=value` | Override a tunable |
 
-Periods are `<n>d` or `<n>w`; without one, feeding and top-off are daily, root tabs monthly and every other chore weekly.
+Periods are `<n>d` or `<n>w`; without one, feeding and top-off are daily, root tabs monthly and every other chore weekly. A chore set for one day adds the days after it to the readings.
 
 `--diff` prints, per setup, only the readings whose grade changed or whose value moved past display rounding and 5 %, and any change in a species' count alive, or `no change`; sample days only one side has are named, so run as many `--days` as the baseline to compare its last column. Baselines match on setup name, so a tweaked run diffs against a plain one. A chore the engine refuses (a root tab over a bare bottom, say) warns once on stderr.
 
@@ -67,6 +71,9 @@ npx tsx src/cli/sim.ts action feed 0.5
 npx tsx src/cli/sim.ts action waterChange 40
 npx tsx src/cli/sim.ts action dose 1
 npx tsx src/cli/sim.ts action rootTab 2
+npx tsx src/cli/sim.ts action doseAmmonia 2      # ppm of total ammonia
+npx tsx src/cli/sim.ts action filterClean tap    # or tank
+npx tsx src/cli/sim.ts action mediaSwap 0.5      # share of the media, all of them by default
 
 npx tsx src/cli/sim.ts config get nitrogenCycle
 npx tsx src/cli/sim.ts config set nitrogenCycle.bacteriaPerCm2 260

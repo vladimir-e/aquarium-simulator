@@ -1,6 +1,7 @@
 /**
- * Surface resource - bacteria colonization surface area in cm².
- * Calculated from tank glass + equipment each tick.
+ * Surface resource - the colonisable area open to the tank's water in cm²: glass
+ * and hardscape, calculated each tick. The bed's grains and the filter media
+ * stand apart from it.
  */
 
 import type { ResourceDefinition } from './types.js';

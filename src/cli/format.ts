@@ -38,7 +38,7 @@ import {
 } from '../ui/run/index.js';
 import type { Session } from './session.js';
 import type { BloomTrace, HistorySnapshot } from './history.js';
-import { snakeCase } from './names.js';
+import { snakeCase, type SnakeCase } from './names.js';
 
 /** Convert a mass (mg) to concentration (ppm) given water volume (L). */
 function toPpm(massMg: number, waterL: number): number {
@@ -107,7 +107,7 @@ export function renderObserve(session: Session): string {
 
   const bacteria = bacteriaReadout(state, session.config, ahead);
   const colony = (of: Colony): string =>
-    `${colonyCount(of.count)} (${of.ceiling > 0 ? `${round(of.pct, 1)}% of ceiling` : 'no biofilm'})`;
+    `${colonyCount(of.count)} (${of.ceiling > 0 ? `${round(of.pct, 1)}% of ceiling` : 'no biofilm'}, ${colonyCount(of.onMedia)} on media)`;
 
   const lines: string[] = [
     `# Session: ${name} · Day ${day} · Tick ${state.tick}`,
@@ -175,8 +175,12 @@ const RESOURCE_FIELDS: Record<keyof HistorySnapshot['resources'], true> = {
   co2: true,
   kh: true,
   gh: true,
-  aob: true,
-  nob: true,
+  surfaceAob: true,
+  surfaceNob: true,
+  bedAob: true,
+  bedNob: true,
+  mediaAob: true,
+  mediaNob: true,
 };
 
 const DERIVED_FIELDS = [
@@ -206,10 +210,14 @@ const BLOOM_FIELDS = new Map<string, [AlgaeKind, keyof BloomTrace]>(
   )
 );
 
+const RESOURCE_COLUMNS = new Map(
+  (Object.keys(RESOURCE_FIELDS) as (keyof HistorySnapshot['resources'])[]).map((key) => [snakeCase(key), key] as const)
+);
+
 export const TRACE_FIELDS: readonly string[] = [
   ...DERIVED_FIELDS,
   ...BLOOM_FIELDS.keys(),
-  ...Object.keys(RESOURCE_FIELDS),
+  ...RESOURCE_COLUMNS.keys(),
 ];
 
 function getFieldValue(entry: HistorySnapshot, field: string): string {
@@ -242,10 +250,11 @@ function getFieldValue(entry: HistorySnapshot, field: string): string {
     case 'dgh':
       return String(round(getDgh(r.gh, r.water), 3));
     default: {
-      if (!Object.hasOwn(RESOURCE_FIELDS, field)) {
+      const key = RESOURCE_COLUMNS.get(field as SnakeCase<keyof typeof r>);
+      if (key === undefined) {
         throw new Error(`Trace field "${field}" is offered but renders nothing.`);
       }
-      const v = r[field as keyof typeof r];
+      const v = r[key];
       if (typeof v === 'boolean') return v ? '1' : '0';
       return String(round(v, 4));
     }

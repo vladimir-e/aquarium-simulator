@@ -6,8 +6,27 @@
  * previously scattered across state.ts and effects.ts.
  */
 
-export type { OrganicResourceKey, ResourceDefinition, ResourceKey, ScalarResourceKey } from './types.js';
-export { isOrganicPool, mapPools, ORGANIC_POOLS } from './types.js';
+export type {
+  Colonies,
+  ColonyKey,
+  Guild,
+  Habitat,
+  OrganicResourceKey,
+  ResourceDefinition,
+  ResourceKey,
+  ScalarResourceKey,
+} from './types.js';
+export {
+  COLONY_KEYS,
+  GUILDS,
+  guildPopulation,
+  HABITATS,
+  isOrganicPool,
+  mapGuilds,
+  mapHabitats,
+  mapPools,
+  ORGANIC_POOLS,
+} from './types.js';
 
 // Mass-stored solute helpers (mass <-> ppm, mass <-> dKH / dGH)
 export { getPpm, getMassFromPpm, getDkh, kitDkh, getKhMass, getDgh, getGhMass } from './helpers.js';
@@ -30,8 +49,7 @@ export { OxygenResource } from './oxygen.js';
 export { Co2Resource } from './co2.js';
 export { KhResource } from './kh.js';
 export { GhResource } from './gh.js';
-export { AobResource } from './aob.js';
-export { NobResource } from './nob.js';
+export { SurfaceAobResource, SurfaceNobResource, BedAobResource, BedNobResource, MediaAobResource, MediaNobResource } from './colonies.js';
 
 // Import for registry
 import type { ResourceDefinition, ResourceKey, ScalarResourceKey } from './types.js';
@@ -50,8 +68,7 @@ import { OxygenResource } from './oxygen.js';
 import { Co2Resource } from './co2.js';
 import { KhResource } from './kh.js';
 import { GhResource } from './gh.js';
-import { AobResource } from './aob.js';
-import { NobResource } from './nob.js';
+import { SurfaceAobResource, SurfaceNobResource, BedAobResource, BedNobResource, MediaAobResource, MediaNobResource } from './colonies.js';
 
 /**
  * Registry of every scalar resource indexed by key.
@@ -73,8 +90,12 @@ export const ResourceRegistry: Record<ScalarResourceKey, ResourceDefinition<Reso
   co2: Co2Resource,
   kh: KhResource,
   gh: GhResource,
-  aob: AobResource,
-  nob: NobResource,
+  surfaceAob: SurfaceAobResource,
+  surfaceNob: SurfaceNobResource,
+  bedAob: BedAobResource,
+  bedNob: BedNobResource,
+  mediaAob: MediaAobResource,
+  mediaNob: MediaNobResource,
 };
 
 /**

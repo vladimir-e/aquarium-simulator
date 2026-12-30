@@ -67,7 +67,7 @@ describe('rescapeTank', () => {
     expect(after.equipment.hardscape.items.map((i) => i.type)).toEqual(['neutral_rock', 'driftwood']);
     expect(after.equipment.hardscape.items).toEqual(resetHardscape(scaped).equipment.hardscape.items);
     expect(after.plants).toHaveLength(Math.floor(scaped.plants.length / 2));
-    expect(after.resources.aob).toBeLessThan(scaped.resources.aob);
+    expect(after.resources.surfaceAob).toBeLessThan(scaped.resources.surfaceAob);
   });
 });
 

@@ -30,7 +30,8 @@ import {
 } from '../../simulation/index.js';
 import { WATER_LEVEL_THRESHOLD } from '../../simulation/equipment/ato.js';
 import { formatCo2Rate } from '../../simulation/equipment/co2-generator.js';
-import { Co2Resource, SurfaceResource } from '../../simulation/resources/index.js';
+import { sum } from '../../simulation/core/sum.js';
+import { Co2Resource, GUILDS, guildPopulation, SurfaceResource } from '../../simulation/resources/index.js';
 import type { TunableConfig } from '../../simulation/config/index.js';
 import {
   bacteriaReadout,
@@ -42,6 +43,7 @@ import {
   DAILY_LIGHT_UNIT,
   printsAsZero,
   type BacteriaReadout,
+  type Colony,
   type HourAhead,
   type Status,
 } from '../run/index.js';
@@ -141,11 +143,22 @@ function heaterReadings({ state, units }: DeviceReadingInput): DeviceReading[] {
   ];
 }
 
+const mediaColony = ({ resources }: SimulationState): number => resources.mediaAob + resources.mediaNob;
+
+function mediaNote(state: SimulationState): string {
+  const onMedia = mediaColony(state);
+  if (!state.equipment.filter.enabled) {
+    return onMedia > 0 ? 'no water reaches it, and its bacteria are suffocating' : 'no water reaches it';
+  }
+  if (onMedia === 0) return 'no bacteria on it yet';
+  const everywhere = sum(GUILDS.map((guild) => guildPopulation(state.resources, guild)));
+  return `${Math.round((onMedia / everywhere) * 100)} % of the tank’s bacteria live on it`;
+}
+
 function filterReadings({ state, units }: DeviceReadingInput): DeviceReading[] {
   const { filter } = state.equipment;
   const lph = getFilterFlow(filter.type, state.tank.capacity);
   const media = FILTER_SURFACE[filter.type];
-  const share = state.resources.surface > 0 ? (media / state.resources.surface) * 100 : 0;
 
   return [
     {
@@ -156,9 +169,7 @@ function filterReadings({ state, units }: DeviceReadingInput): DeviceReading[] {
     {
       label: 'Media surface',
       value: SurfaceResource.format(media),
-      note: filter.enabled
-        ? `${Math.round(share)} % of the tank’s biofilm`
-        : 'not colonised while off',
+      note: mediaNote(state),
     },
     {
       label: 'Rated to',
@@ -330,8 +341,9 @@ function cycleNote(readout: BacteriaReadout): string {
 
 function biofilterReadings({ state, config, ahead }: DeviceReadingInput): DeviceReading[] {
   const readout = bacteriaReadout(state, config, ahead);
-  const colony = (count: number, ceiling: number): string =>
-    `${colonyCount(count)} / ${colonyCount(ceiling)}`;
+  const count = (colony: Colony): string => `${colonyCount(colony.count)} / ${colonyCount(colony.ceiling)}`;
+  const note = ({ pct, count, onMedia }: Colony): string =>
+    `${Math.round(pct)} % of ceiling · ${count > 0 ? Math.round((onMedia / count) * 100) : 0} % on the media`;
 
   return [
     {
@@ -341,13 +353,13 @@ function biofilterReadings({ state, config, ahead }: DeviceReadingInput): Device
     },
     {
       label: 'AOB · ammonia → nitrite',
-      value: colony(readout.aob.count, readout.aob.ceiling),
-      note: `${Math.round(readout.aob.pct)} % of ceiling`,
+      value: count(readout.aob),
+      note: note(readout.aob),
     },
     {
       label: 'NOB · nitrite → nitrate',
-      value: colony(readout.nob.count, readout.nob.ceiling),
-      note: `${Math.round(readout.nob.pct)} % of ceiling`,
+      value: count(readout.nob),
+      note: note(readout.nob),
     },
     { label: 'Biofilm surface', value: SurfaceResource.format(readout.surface) },
   ];
@@ -425,7 +437,9 @@ export function deviceHint(
   switch (id) {
     case 'filter': {
       if (!equipment.filter.enabled) {
-        return muted('No biological filtration while the filter is off.');
+        return mediaColony(state) > 0
+          ? muted('While the filter is off its media runs out of oxygen, and the bacteria on it die off by the hour.')
+          : null;
       }
       const current = tooMuchCurrent('filter', state);
       const spec = FILTER_SPECS[equipment.filter.type];

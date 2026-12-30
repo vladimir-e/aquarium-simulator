@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { colonisableSurface } from '../../../simulation/index.js';
 import { turnoverShort } from '../../build';
 import type { useSimulation } from '../../hooks/useSimulation';
 import type { ReadingBook, ReadingId } from '../../readings';
@@ -68,7 +69,7 @@ export function GearWidget({
         <div className="flex flex-wrap gap-x-3.5 gap-y-1 text-[12px]">
           <Passive
             label="surface"
-            value={`${Math.round(state.resources.surface).toLocaleString()} cm²`}
+            value={`${Math.round(colonisableSurface(state)).toLocaleString()} cm²`}
           />
           <Passive label="turnover" value={turnoverShort(state.resources.flow, state.resources.water)} />
           <Passive label="PAR at bed" value={Math.round(state.resources.light).toString()} />

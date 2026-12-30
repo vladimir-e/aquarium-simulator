@@ -137,7 +137,7 @@ describe('removePlant', () => {
 
   it('stirs its footprint share of the bed when it uproots a rooted plant, the content pro rata', () => {
     const soil = produce(createSimulation({ tankCapacity: 100, substrate: { type: 'aqua_soil' } }), (draft) => {
-      draft.resources.aob = 1000;
+      draft.resources.surfaceAob = 1000;
       draft.equipment.substrate.organicReserve = portion(LEAN, 2);
     });
     const sword = add(soil, 'amazon_sword').state;
@@ -150,13 +150,13 @@ describe('removePlant', () => {
     expect(result.state.resources.waste).toEqual(
       organicsCloseTo(addOrganics(sword.resources.waste, scaleOrganics(reserve, share)))
     );
-    expect(result.state.resources.aob).toBeLessThan(1000);
+    expect(result.state.resources.surfaceAob).toBeLessThan(1000);
   });
 
   it('takes an epiphyte off the hardscape without touching the bed', () => {
     const soil = produce(
       createSimulation({ tankCapacity: 100, substrate: { type: 'aqua_soil' } }),
-      (draft) => void (draft.resources.aob = 1000)
+      (draft) => void (draft.resources.surfaceAob = 1000)
     );
     const fern = add(soil, 'java_fern').state;
     const result = removePlant(fern, { type: 'removePlant', plantId: fern.plants[0].id });

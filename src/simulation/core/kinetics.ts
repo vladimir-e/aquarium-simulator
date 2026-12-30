@@ -160,12 +160,12 @@ const ROOT_STEPS = 100;
  *
  * The search steps by secant while the bracket closes fast and halves it when
  * it doesn't, and returns its lower edge, where the draws never sum past the
- * stock.
+ * stock. It opens at `from`: nearer the root, fewer steps.
  */
-export function stockLeft(stock: number, draw: (left: number) => number): number {
+export function stockLeft(stock: number, draw: (left: number) => number, from = stock): number {
   let low = 0;
   let high = stock;
-  let probe = stock;
+  let probe = Math.min(from, stock);
   let last: { probe: number; excess: number } | null = null;
   for (let step = 0; step < ROOT_STEPS && high - low > stock * ROOT_TOLERANCE; step++) {
     const width = high - low;
@@ -186,6 +186,16 @@ export function stockLeft(stock: number, draw: (left: number) => number): number
     probe = high - low <= width / 2 && secant >= low && secant <= high ? secant : (low + high) / 2;
   }
   return low;
+}
+
+/**
+ * The level a solute settles at inside a place the tank's water passes through
+ * at `flow` L/h, standing at `level` outside and drawn on at `draw` mg/h
+ * within: where what the flow brings, less what it carries back out, pays the
+ * draw. Water that never moves runs out.
+ */
+export function levelInside(level: number, flow: number, draw: (inside: number) => number): number {
+  return flow > 0 ? stockLeft(level, (inside) => draw(inside) / flow) : 0;
 }
 
 /** Where an increasing `f` crosses zero between `lo` and `hi`, by halving. */

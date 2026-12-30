@@ -9,6 +9,8 @@ import { waterChange } from './water-change.js';
 import { trimPlants } from './trim-plants.js';
 import { addPlant, removePlant } from './plant-management.js';
 import { dose } from './dose.js';
+import { doseAmmonia } from './dose-ammonia.js';
+import { filterClean, mediaSwap } from './filter-media.js';
 import { rootTab } from './root-tab.js';
 import { addFish, removeFish, sellFry } from './fish-management.js';
 
@@ -20,7 +22,9 @@ export * from './water-change.js';
 export * from './trim-plants.js';
 export * from './plant-management.js';
 export * from './dose.js';
+export * from './dose-ammonia.js';
 export * from './root-tab.js';
+export * from './filter-media.js';
 export * from './fish-management.js';
 
 /**
@@ -60,8 +64,14 @@ function dispatch(state: SimulationState, action: Action, config: TunableConfig)
       return removePlant(state, action);
     case 'dose':
       return dose(state, action, config.nutrients.fertilizerFormula);
+    case 'doseAmmonia':
+      return doseAmmonia(state, action);
     case 'rootTab':
       return rootTab(state, action, config.nutrients.rootTab);
+    case 'filterClean':
+      return filterClean(state, action);
+    case 'mediaSwap':
+      return mediaSwap(state, action);
     case 'addFish':
       return addFish(state, action);
     case 'removeFish':
