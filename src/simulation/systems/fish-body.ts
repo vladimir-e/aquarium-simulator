@@ -47,8 +47,11 @@ export const FISH_COMPOSITION: Organics = {
   },
 };
 
-/** Grams of organic matter an egg is laid with: E_0. */
-export const eggOrganics = (species: FishSpecies): number => debParams(species).E0;
+/** Grams of organic matter an egg holds: E_0 laid, burned down to its hatchling's as its embryo develops. */
+export function eggOrganics(species: FishSpecies, development = 0): number {
+  const p = debParams(species);
+  return p.E0 - Math.min(1, development) * (p.E0 - organics(hatchling(p), p));
+}
 
 /** Grams an egg weighs: its hatchling's. */
 export function eggMass(species: FishSpecies): number {

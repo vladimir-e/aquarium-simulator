@@ -360,10 +360,4 @@ describe('consistentHour', () => {
       }
     }
   });
-
-  it('holds off an event the stock cannot cover', () => {
-    const { level, left } = settle(4, (at) => 4 - at / 4 - (at > 2 ? 3 : 0));
-    expect(level).toBeCloseTo(2, 4);
-    expect(left).toBeGreaterThanOrEqual(level);
-  });
 });

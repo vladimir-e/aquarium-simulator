@@ -189,7 +189,7 @@ export function stockLeft(stock: number, draw: (left: number) => number, from = 
 }
 
 /** How closely the level an hour ends at has to match the level it ran on, as a share of it. */
-const SETTLED = 1e-6;
+const SETTLED = 1e-5;
 
 /** A level, in the stock's own unit, too low to tell from none. */
 const NOTHING_LEFT = 1e-9;
@@ -200,9 +200,9 @@ const NOTHING_LEFT = 1e-9;
  * search opens at `from` and follows the hour's own answer, by secant, halving
  * its bracket when that stalls.
  *
- * An hour run on an empty stock has to draw nothing from it. Then the hour
- * returned never leaves less than none: it ends on its own level, or, where an
- * event in it makes the draw jump past what the stock covers, above it.
+ * Every draw has to run continuous in the level and take nothing from an empty
+ * stock. Then there is always such an hour, and none returned leaves less than
+ * nothing.
  */
 export function consistentHour<T>(from: number, run: (level: number) => T, left: (hour: T) => number): T {
   let low = 0;

@@ -227,7 +227,7 @@ describe('wasteSummary', () => {
     const ahead = readHourAhead(state, config);
     const readout = wasteReadout(state, ahead);
     expect(readout.settled).toBeGreaterThan(0);
-    expect(readout.settled).toBeCloseTo((readout.standing + readout.perHour) * ahead.rot.waste.shares.settling, 12);
+    expect(readout.settled).toBeCloseTo(readout.standing * ahead.rot.waste.shares.settling, 12);
     expect(readoutOf(tank()).settled).toBe(0);
   });
 

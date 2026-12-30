@@ -102,7 +102,7 @@ paces and ω the oxygen pace:
 | Mobilised | `ω × E × (v·[E_G]·L² + [p_M]·V) × τ / ([E_G]·V + κ·E)` |
 | Maintenance | `[p_M] × V × τ`, paid from the soma share `κ × mobilised` |
 | Growth | what the soma share leaves, at `[E_G]` a cm³; the overhead `1 − κ_G` is burned |
-| Maturity | `k_J × E_H × τ` paid from the other share; the rest matures the fish until puberty, then fills the brood buffer |
+| Maturity | `k_J × E_H × τ` paid from the other share; the rest matures the fish until puberty, then fills the brood buffer at κ_R, the overhead `1 − κ_R` burned as it goes in |
 | Shortfall | maintenance its share could not pay — drawn from the buffer, then from structure, which shrinks, as far as the oxygen burns it: ω of the upkeep in all |
 
 Wet mass is `V + (E + E_R) / d_V`; size is `100 × L / L_m`. A fish reads as an
@@ -147,7 +147,8 @@ and development, every conversion overhead, repair, and structure a starving
 fish loses. Every gram burned draws the `1.456` g of O₂ its reserve's formula
 takes, breathes its carbon out as CO₂, and excretes its nitrogen as gill ammonia
 with its minerals beside it. A cm³ of structure holds `κ_G × [E_G]` grams. Eggs
-hold `E_0`; what an embryo spends reaching its hatchling is burned at hatching.
+are laid holding `E_0`; what an embryo spends reaching its hatchling it burns as
+it develops, evenly over its incubation.
 A stocked fish brings its body in; a removed or sold one takes its body, gut and
 carried brood out; a dead one leaves them all.
 
@@ -167,7 +168,7 @@ The fish's own stocks; what it reads and writes in the tank is under [Seams](#se
 | `survival` | — | `× e^−hazard` each hour | share of a cohort alive |
 | `load` | The water's level above it, first order | The water's level below it, the same way | ppm, one per toxin |
 | clutch `eggs` | A brood | Water harm, unmet upkeep and predation, first order; hatching | eggs |
-| clutch `development` | `σ / incubation` each hour | Hatching, at 1 | share of the way to hatching |
+| clutch `development` | `ω × σ / incubation` each hour | Hatching, at 1 | share of the way to hatching |
 | `age` | One tick per hour | — | ticks |
 
 ### The load
@@ -285,15 +286,16 @@ on a full reserve at E_Hb.
 
 ### Broods
 
-Spawning comes in bouts. Eggs ready are `⌊κ_R × E_R / E_0⌋`; an egg-layer
+Spawning comes in bouts. Eggs ready are `⌊E_R / E_0⌋`; an egg-layer
 spawns once they reach her species' clutch, a livebearer once a whole egg is
 ready and only while she carries no brood, so she conceives what her buffer
-gathered through the last gestation. She draws every egg ready. The males of
+gathered through the last gestation. The males of
 her species father as many as their buffers pay for at their species'
-`maleShare` of an egg's cost, `maleShare × E_0 / κ_R`, shared back to each
+`maleShare` of an egg's content, `maleShare × E_0`, shared back to each
 ready female in proportion to her eggs, each male paying the same share of
-what his could. Fathered eggs become her clutch; she resorbs the rest, and
-resorbed eggs, the overhead `1 − κ_R` and the males' payment are burned. A
+what his could. Fathered eggs become her clutch and the rest stay in her
+buffer; what the males paid is milt, and goes to waste. A spawn and a hatch
+only move what the buffers and eggs hold, so neither draws any oxygen. A
 male burns his unspent buffer at `maleBufferTurnover × τ`, so he holds about
 a week of it. A starving fish's buffer pays its maintenance first, so breeding
 stops before it shrinks. Breeding is uncapped: the stocking ceiling gates
@@ -301,7 +303,8 @@ only the keeper's hand.
 
 ### Clutches
 
-A clutch is a count of eggs, each holding `E_0` and weighing its hatchling.
+A clutch is a count of eggs, each weighing its hatchling and holding `E_0`
+less what its embryo has burned.
 Every hour three competing first-order losses thin it, killing whole eggs, and
 one rate develops it:
 
@@ -348,8 +351,8 @@ the food's minerals under [Nutrients](/reference/tunables/#nutrients).
 
 | Neighbour | Read | Written |
 |---|---|---|
-| [Nitrogen cycle](/subsystems/nitrogen-cycle/) | `ammonia`, `nitrite` and `nitrate`, which each fish's loads follow and a laid clutch reads past its edge | `food` eaten; `ammonia`, `phosphate`, `potassium` and `iron` through the gills on every gram burned and a meal's excess; `waste` as feces, dead bodies and dead eggs |
-| [Water & gases](/subsystems/water-and-gases/) | `oxygen` against saturation as the oxygen pace ω, a stressor and a benefit; `co2`, which a load follows; pH, from `co2` and `kh`, and `gh`, as tolerance bands | `oxygen` drawn and `co2` exhaled on every gram burned and a meal's excess, `kh` returned on the gill ammonia |
+| [Nitrogen cycle](/subsystems/nitrogen-cycle/) | `ammonia`, `nitrite` and `nitrate`, which each fish's loads follow and a laid clutch reads past its edge | `food` eaten; `ammonia`, `phosphate`, `potassium` and `iron` through the gills on every gram burned and a meal's excess; `waste` as feces, dead bodies, dead eggs and milt |
+| [Water & gases](/subsystems/water-and-gases/) | `oxygen` against saturation as the oxygen pace ω, a stressor and a benefit; `co2`, which a load follows; pH, from `co2` and `kh`, and `gh`, as tolerance bands | `oxygen` drawn and `co2` exhaled on every gram the fish and their embryos burn and a meal's excess, `kh` returned on the gill ammonia |
 | [Environment](/subsystems/environment/) | `temperature` through each species' thermal performance curve; `water` for every ppm and the water-level stressor | — |
 | [Equipment](/subsystems/equipment/) | `flow`, divided by standing water into a turnover; `food` the feeder drops | — |
 | [Plants](/subsystems/plants/) | Plant power — the shelter benefit, saturating | — |

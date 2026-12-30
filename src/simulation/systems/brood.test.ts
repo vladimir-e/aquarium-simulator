@@ -59,12 +59,13 @@ describe.each(SPECIES)('a %s brood', (species) => {
     cases.push([females, males]);
   }
 
-  it('draws every egg each female readies, and gives her no more offspring than that', () => {
+  it('gives each female no more offspring than her eggs ready, and leaves her every egg not fathered', () => {
     for (const [females, males] of cases) {
       const result = brood(females, males);
       result.females.forEach((after, i) => {
-        expect(eggsReady(after, p)).toBe(0);
-        expect(result.offspring[i]).toBeLessThanOrEqual(eggsReady(females[i].budget, p));
+        const { budget } = females[i];
+        expect(result.offspring[i]).toBeLessThanOrEqual(eggsReady(budget, p));
+        expect((budget.broodBuffer - after.broodBuffer) / p.E0).toBeCloseTo(result.offspring[i], 8);
       });
     }
   });
@@ -81,19 +82,19 @@ describe.each(SPECIES)('a %s brood', (species) => {
     for (const [females, males] of cases) {
       const result = brood(females, males);
       const paid = males.map((m, i) => m.budget.broodBuffer - result.males[i].broodBuffer);
-      const cost = (FISH_SPECIES_DATA[species].breeding.maleShare * p.E0) / p.kappaR;
+      const cost = FISH_SPECIES_DATA[species].breeding.maleShare * p.E0;
       expect(sum(paid) / cost).toBeCloseTo(sum(result.offspring), 8);
       if (paid[1] > 0) expect(paid[0] / males[0].budget.broodBuffer).toBeCloseTo(paid[1] / males[1].budget.broodBuffer, 12);
     }
   });
 
-  it('closes its ledger: the buffers drawn are the clutches’ organics plus what it burns', () => {
+  it('closes its ledger: the buffers drawn are the clutches’ organics and the milt', () => {
     for (const [females, males] of cases) {
       const result = brood(females, males);
       const before = sum([...females, ...males].map((f) => organics(f.budget, p)));
       const after = sum([...result.females, ...result.males].map((budget) => organics(budget, p)));
-      expect(before - after).toBeCloseTo(sum(result.offspring) * p.E0 + result.burned, 12);
-      expect(result.burned).toBeGreaterThanOrEqual(0);
+      expect(before - after).toBeCloseTo(sum(result.offspring) * p.E0 + result.milt, 12);
+      expect(result.milt).toBeGreaterThanOrEqual(0);
     }
   });
 

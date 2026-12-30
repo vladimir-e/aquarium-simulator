@@ -28,7 +28,7 @@ export const TOXIN_LABEL: Record<Toxin, string> = {
 export type ToxinVector = Record<Toxin, number>;
 
 export function mapToxins(value: (t: Toxin) => number): ToxinVector {
-  return Object.fromEntries(TOXINS.map((t) => [t, value(t)])) as ToxinVector;
+  return { ammonia: value('ammonia'), nitrite: value('nitrite'), nitrate: value('nitrate'), co2: value('co2') };
 }
 
 export const ZERO_TOXINS: Readonly<ToxinVector> = Object.freeze(mapToxins(() => 0));

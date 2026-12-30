@@ -2,7 +2,7 @@ import { beforeAll, describe, it, expect } from 'vitest';
 import { produce } from 'immer';
 import { createSimulation, type Fish, type SimulationState } from '../state.js';
 import { runHour, settleEnvironment, tick } from '../tick.js';
-import { gasSaturation, netSource, surfaceExchange } from '../systems/gas-exchange.js';
+import { gasHours, gasSaturation, netSource, surfaceExchange } from '../systems/gas-exchange.js';
 import { CO2_MASS_RATE } from '../equipment/co2-generator.js';
 import { loseFlora } from '../systems/flora.js';
 import { disturbBed } from '../equipment/index.js';
@@ -319,23 +319,50 @@ describe('nitrogen mass', () => {
   });
 });
 
+describe('a pair breeding through a full cycle', () => {
+  const HOURS = 14 * 24;
+  const start = produce(cycledBareTank(), (draft) => {
+    const bout = spawnsAt('betta');
+    draft.fish = [
+      holdingEggs(fishRecord({ id: 'she', species: 'betta', sex: 'female' }), bout + 0.5),
+      holdingEggs(fishRecord({ id: 'he', species: 'betta' }), bout),
+    ];
+  });
+
+  it('spends the brood buffers on hatchlings, their embryos’ burn, the eggs lost and the milt, to the gram', () => {
+    let state = start;
+    let bodies = 0;
+    let burned = 0;
+    let left = 0;
+    let hatched = 0;
+    for (let hour = 0; hour < HOURS && hatched === 0; hour++) {
+      const { livestock, bodies: events, end } = runHour(state, DEFAULT_CONFIG);
+      burned += livestock.burned;
+      left += events.waste.grams + livestock.feces.grams + livestock.excreted.grams;
+      hatched = end.fish.length - 2;
+      state = end;
+      bodies = livestockOrganics(end).grams;
+    }
+    expect(hatched).toBeGreaterThan(0);
+    expect(state.fish.slice(2).every((fry) => fishOrganics(fry) > 0)).toBe(true);
+    expect(burned).toBeGreaterThan(0);
+    expect(livestockOrganics(start).grams).toBeCloseTo(bodies + burned + left, 12);
+    expect(nitrogenInPools(state) / nitrogenInPools(start)).toBeCloseTo(1, 10);
+  });
+});
+
 describe('a lone female fasting to her death', () => {
   let start: SimulationState;
   let fasted: SimulationState;
   let end: SimulationState;
-  let resorbed = 0;
   beforeAll(() => {
     const she = fishRecord({ id: 'she', sex: 'female', survivalDraw: 0 });
     start = produce(cycledBareTank(), (draft) => {
       draft.resources.kh /= 2;
-      draft.fish = [holdingEggs(she, spawnsAt('neon_tetra') + 0.5)];
+      draft.fish = [holdingEggs(she, 2)];
     });
     fasted = start;
-    for (let hour = 0; hour < 25 * 24; hour++) {
-      const before = fasted.fish[0].budget.broodBuffer;
-      fasted = tick(fasted);
-      if (hour === 0) resorbed = before - fasted.fish[0].budget.broodBuffer;
-    }
+    for (let hour = 0; hour < 25 * 24; hour++) fasted = tick(fasted);
     end = tick(
       produce(fasted, (draft) => {
         draft.fish[0].survivalDraw = draft.fish[0].survival;
@@ -343,9 +370,8 @@ describe('a lone female fasting to her death', () => {
     );
   });
 
-  it('resorbs the clutch no male fathered, burns her body for her upkeep, and dies of old age', () => {
-    const { E0, kappaR } = fishParams(start.fish[0]);
-    expect(resorbed).toBeGreaterThanOrEqual((0.99 * spawnsAt('neon_tetra') * E0) / kappaR);
+  it('burns the eggs she holds and then her body for her upkeep, and dies of old age', () => {
+    expect(fasted.fish[0].budget.broodBuffer).toBe(0);
     expect(start.clutches).toHaveLength(0);
     expect(fasted.clutches).toHaveLength(0);
     expect(fasted.fish).toHaveLength(1);
@@ -713,7 +739,8 @@ describe('carbon mass', () => {
 
     it('trades with the air exactly the CO2 gas exchange moves', () => {
       const settled = settleEnvironment(inert);
-      const crossing = surfaceExchange(settled.state, netSource(settled.gases), DEFAULT_CONFIG.gasExchange);
+      const { state } = settled;
+      const crossing = surfaceExchange(state.resources, gasHours(state, DEFAULT_CONFIG.gasExchange), netSource(settled.held));
       const exchanged = netSource(crossing.filter((effect) => effect.source === 'gas-exchange-co2')).co2;
       expect(exchanged).toBeLessThan(0);
       expect(carbonIn(tick(inert)) - carbonIn(inert)).toBeCloseTo((exchanged * inert.resources.water) / C_TO_CO2_MASS_RATIO / 1000, 12);

@@ -196,6 +196,7 @@ export {
   type PoolHour,
   type CarbonHour,
   type GasHour,
+  type GasHours,
   LID_TRANSMISSION,
 } from './systems/index.js';
 
@@ -392,7 +393,7 @@ export {
   TISSUE_PER_RATE_UNIT,
   shedShare,
 } from './systems/flora.js';
-export type { FloraTraits, FloraPace, FloraLoss } from './systems/flora.js';
+export type { FloraTraits, FloraLoss } from './systems/flora.js';
 export {
   droopFactor,
   droopLimits,

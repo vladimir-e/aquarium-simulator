@@ -74,6 +74,7 @@ export {
   type Gas,
   type CarbonHour,
   type GasHour,
+  type GasHours,
 } from './gas-exchange.js';
 
 export {

@@ -161,7 +161,7 @@ export function stepDeb(state: DebState, p: DebParams, hour: DebHour): DebStep {
     { buffer: ER, structure: gramsPerCm3 * V },
     {
       invest: (surplus) => ({ invested: surplus }),
-      deposit: (rest) => (adult ? rest : Math.max(0, EH + rest - p.EHp)),
+      deposit: (rest) => ((adult ? rest : Math.max(0, EH + rest - p.EHp)) * p.kappaR) / stress.eggCost,
     },
     omega
   );
@@ -206,25 +206,8 @@ export function stepDeb(state: DebState, p: DebParams, hour: DebHour): DebStep {
   };
 }
 
-/** Whole eggs its buffer readies, fewer at an oxygen pace ω short of 1. */
-export function eggsReady(state: DebState, p: DebParams, stress: Readonly<DebStress> = NO_STRESS, omega = 1): number {
-  return Math.floor((omega * p.kappaR * state.broodBuffer) / (p.E0 * stress.eggCost));
-}
-
-export interface Spawn {
-  state: DebState;
-  eggs: number;
-  /** Grams of organics the eggs carry. */
-  laid: number;
-  overhead: number;
-}
-
-export function layEggs(state: DebState, p: DebParams, eggs: number, stress: Readonly<DebStress> = NO_STRESS): Spawn {
-  const count = Math.max(0, Math.min(Math.floor(eggs), eggsReady(state, p, stress)));
-  const laid = count * p.E0;
-  const drawn = Math.min(state.broodBuffer, (laid * stress.eggCost) / p.kappaR);
-  return { state: { ...state, broodBuffer: state.broodBuffer - drawn }, eggs: count, laid, overhead: drawn - laid };
-}
+/** Whole eggs its buffer holds. */
+export const eggsReady = (state: DebState, p: DebParams): number => Math.floor(state.broodBuffer / p.E0);
 
 export function drawBroodBuffer(state: DebState, grams: number): { state: DebState; drawn: number } {
   const drawn = Math.min(grams, state.broodBuffer);

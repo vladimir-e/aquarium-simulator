@@ -28,8 +28,8 @@ export function clutchMass(clutch: Pick<Clutch, 'species' | 'eggs'>): number {
 }
 
 /** Grams of organic matter a clutch's eggs hold. */
-export function clutchOrganics(clutch: Pick<Clutch, 'species' | 'eggs'>): number {
-  return clutch.eggs * eggOrganics(clutch.species);
+export function clutchOrganics(clutch: Pick<Clutch, 'species' | 'eggs' | 'development'>): number {
+  return clutch.eggs * eggOrganics(clutch.species, clutch.development);
 }
 
 /**
@@ -82,8 +82,18 @@ export function embryoShortfallRate(species: FishSpecies, temperature: number, o
   return (tau - omega * supply) / incubation(species);
 }
 
-export interface ClutchHour {
-  clutch: Clutch;
+/** A clutch an hour of development on, every egg in it, and the grams its embryos burned getting there. */
+export function developClutch(clutch: Clutch, temperature: number, omega: number): { clutch: Clutch; burned: number } {
+  const developed = {
+    ...clutch,
+    development: clutch.development + developmentRate(clutch.species, temperature, omega),
+  };
+  return { clutch: developed, burned: clutchOrganics(clutch) - clutchOrganics(developed) };
+}
+
+export interface ClutchLosses {
+  /** Eggs left. */
+  eggs: number;
   /** Eggs the fish ate: their rate's share of the whole eggs lost. */
   eaten: number;
   /** The rest of them, killed by the water's harm or its temperature. */
@@ -91,24 +101,14 @@ export interface ClutchHour {
 }
 
 /**
- * One hour of a clutch: `spoilage`, the rate of water harm and unmet upkeep
- * together, competes with predation for its eggs, and it develops. The eggs
- * lost are the rates' expected loss rounded to a whole count by one draw, up
- * as often as its fraction, so the mean loss is the expected one.
+ * What an hour takes of a clutch's eggs: `spoilage`, the rate of water harm
+ * and unmet upkeep together, competes with predation for them. The eggs lost
+ * are the rates' expected loss rounded to a whole count by one draw, up as
+ * often as its fraction, so the mean loss is the expected one.
  */
-export function settleClutch(
-  clutch: Clutch,
-  spoilage: number,
-  predation: number,
-  development: number,
-  rng: RngState
-): ClutchHour {
+export function thinClutch(eggs: number, spoilage: number, predation: number, rng: RngState): ClutchLosses {
   const rate = spoilage + predation;
-  const lost = Math.floor(clutch.eggs * hourlyDraw(rate) + draw(rng));
+  const lost = Math.floor(eggs * hourlyDraw(rate) + draw(rng));
   const eaten = rate > 0 ? (lost * predation) / rate : 0;
-  return {
-    clutch: { ...clutch, eggs: clutch.eggs - lost, development: clutch.development + development },
-    eaten,
-    spoiled: lost - eaten,
-  };
+  return { eggs: eggs - lost, eaten, spoiled: lost - eaten };
 }

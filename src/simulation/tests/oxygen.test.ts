@@ -11,6 +11,8 @@ import { calculateO2Saturation } from '../core/gases.js';
 import { exchangeRates, gasHours, hourEnd } from '../systems/gas-exchange.js';
 import { decompositionSystem, poolShares } from '../systems/decomposition.js';
 import { ALGAE_KINDS } from '../algae/index.js';
+import { spawnsAt } from '../systems/brood.js';
+import { OXYGEN_EDGE } from '../livestock/tolerance.js';
 import { bloomAt } from './blooms.js';
 import { fishRecord, holdingEggs } from './fish.js';
 import { plantRecord } from './plant.js';
@@ -30,7 +32,7 @@ function crowded(oxygen: number, food = 5, fish = 20): SimulationState {
       fishRecord({ id: `f${i}`, species: 'guppy', sex: i % 2 ? 'male' : 'female', gut: ofFood(0.01) })
     );
     draft.fish = draft.fish.map((f) => holdingEggs(f, 3));
-    draft.clutches = [{ id: 'due', species: 'neon_tetra', eggs: 80, development: 0.9999 }];
+    draft.clutches = [{ id: 'due', species: 'neon_tetra', eggs: 80, development: 1 }];
     draft.plants = ['a', 'b', 'c'].map((id) => plantRecord({ id, species: 'amazon_sword', size: 80 }));
     for (const kind of ALGAE_KINDS) draft.algae[kind] = bloomAt(draft, kind, 40);
     draft.resources.food = ofFood(food);
@@ -65,11 +67,18 @@ describe('the oxygen an hour breathes', () => {
     }
   });
 
-  it('is read at the level it leaves, where nothing but rates draws on it', () => {
+  it('is read at the level it leaves, whatever spawns, hatches or dies in it', () => {
     for (const start of [0.5, 3, 8]) {
-      const tank = produce(crowded(start), (draft) => void (draft.clutches = []));
+      const tank = produce(crowded(start), (draft) => {
+        draft.fish.push(fishRecord({ id: 'old', survivalDraw: 1 }));
+        draft.clutches.push({ id: 'carried', species: 'guppy', eggs: 12, development: 0.5, motherId: 'f0' });
+        draft.fish[0].health = 0.001;
+        draft.fish[0].budget.reserve = 0;
+      });
       const { oxygen, end } = runHour(tank, config);
       expect(end.resources.oxygen / oxygen).toBeCloseTo(1, 4);
+      const events = end.logs.slice(tank.logs.length).map((log) => log.event);
+      for (const event of ['eggs-laid', 'eggs-hatched', 'fish-died']) expect(events).toContain(event);
     }
   });
 
@@ -89,7 +98,7 @@ describe('the oxygen an hour breathes', () => {
     const hour = runHour(crowded(0), SEALED);
     expect(hour.oxygen).toBe(0);
     expect(drawn(hour)).toBeCloseTo(0, 15);
-    expect(hour.livestock.burned + hour.bodies.burned).toBe(0);
+    expect(hour.livestock.burned).toBe(0);
     for (const { fluxes } of hour.livestock.hours) expect(fluxes.shortfall).toBeCloseTo(fluxes.owed, 15);
     for (const { newCondition } of hour.livestock.vitalities) expect(newCondition).toBeLessThan(100);
   });
@@ -97,9 +106,9 @@ describe('the oxygen an hour breathes', () => {
   it('holds a steady tank where it stands, though the air turns it over more than once an hour', () => {
     const aired = produce(crowded(0, 0, 40), (draft) => {
       draft.equipment.airPump.enabled = true;
-      draft.clutches = [];
+      draft.clutches = [{ id: 'carried', species: 'guppy', eggs: 20, development: 0.2, motherId: 'f0' }];
       draft.plants = [];
-      draft.fish = draft.fish.map((f) => ({ ...f, sex: 'male', gut: ofFood(0), budget: { ...f.budget, broodBuffer: 0 } }));
+      draft.fish = draft.fish.map((f) => ({ ...f, gut: ofFood(0) }));
     });
     let low = 0;
     let high = calculateO2Saturation(aired.resources.temperature);
@@ -117,6 +126,61 @@ describe('the oxygen an hour breathes', () => {
     expect(hourlyDraw(rate)).toBeGreaterThan(0.6);
     expect(steady.oxygen / low).toBeCloseTo(1, 5);
     expect((saturation - drawn(steady) / rate) / low).toBeCloseTo(1, 5);
+  });
+
+  it('lets a ready bout spawn the hour it is ready, in an airy tank, and moves the oxygen by nothing', () => {
+    const pair = (eggs: number): SimulationState =>
+      produce(createSimulation({ tankCapacity: 40 }, undefined, 1), (draft) => {
+        const female = fishRecord({ id: 'she', sex: 'female' });
+        draft.fish = [holdingEggs(female, eggs), holdingEggs(fishRecord({ id: 'he' }), 60)];
+        draft.resources.oxygen = 8;
+      });
+    const bout = spawnsAt('neon_tetra');
+    const spawning = runHour(pair(bout + 0.5), config);
+    const waiting = runHour(pair(bout - 0.5), config);
+    expect(spawning.end.clutches.map((clutch) => clutch.eggs)).toEqual([bout]);
+    expect(waiting.end.clutches).toHaveLength(0);
+    expect(spawning.end.resources.oxygen / spawning.oxygen).toBeCloseTo(1, 4);
+    expect(spawning.end.resources.oxygen).toBe(waiting.end.resources.oxygen);
+  });
+
+  it('is drawn by a clutch evenly over its incubation, none of it left for the hatch', () => {
+    let state = produce(createSimulation({ tankCapacity: 40 }, undefined, 1), (draft) => {
+      draft.clutches = [{ id: 'c', species: 'corydoras', eggs: 10_000, development: 0 }];
+    });
+    const drawnPerEgg: number[] = [];
+    for (let hatched = false; !hatched; ) {
+      const eggs = state.clutches[0].eggs;
+      const hour = runHour(state, config);
+      drawnPerEgg.push(-oxygenOf(hour.livestock.effects) / eggs);
+      state = hour.end;
+      hatched = state.clutches.length === 0;
+    }
+    expect(drawnPerEgg.length).toBeGreaterThan(48);
+    const steady = drawnPerEgg.slice(0, -1);
+    expect(Math.max(...steady) / Math.min(...steady)).toBeLessThan(1.05);
+    expect(drawnPerEgg.at(-1)!).toBeLessThanOrEqual(steady.at(-1)! * 1.001);
+  });
+
+  it('settles a hatch and a death once each, however many times it runs the hour', () => {
+    const tank = produce(crowded(0.5), (draft) => {
+      draft.fish.push(fishRecord({ id: 'old', survivalDraw: 1 }));
+    });
+    const { end } = runHour(tank, config);
+    const events = end.logs.slice(tank.logs.length).map((log) => log.event);
+    expect(events.filter((event) => event === 'eggs-hatched')).toHaveLength(1);
+    expect(events.filter((event) => event === 'fish-died')).toHaveLength(tank.fish.filter((f) => !end.fish.some(({ id }) => id === f.id)).length);
+    expect(new Set(end.fish.map((f) => f.id)).size).toBe(end.fish.length);
+    expect(runHour(tank, config).end).toEqual(end);
+  });
+
+  it('charges a fish for the air it breathed the hour on, not the water it opened on', () => {
+    const { livestock, oxygen } = runHour(crowded(8, 500), SEALED);
+    expect(oxygen).toBeLessThan(OXYGEN_EDGE / 4);
+    for (const { breakdown } of livestock.vitalities) {
+      expect(breakdown.stressors.find(({ key }) => key === 'oxygen')!.amount).toBeGreaterThan(0);
+      expect(breakdown.benefits.find(({ key }) => key === 'oxygen')!.amount).toBe(0);
+    }
   });
 
   it('rots on what it could not get aerobically at the anaerobic share, more of it the harder the pools press', () => {

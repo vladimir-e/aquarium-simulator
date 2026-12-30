@@ -4,7 +4,6 @@ import {
   drawBroodBuffer,
   eggsReady,
   hatchling,
-  layEggs,
   mature,
   maxStructuralLength,
   organics,
@@ -64,7 +63,7 @@ function live(from: DebState, hours: number, hour: DebHour): DebStep[] {
   return steps;
 }
 
-const spawned = (s: DebState): DebState => layEggs(s, animal, eggsReady(s, animal)).state;
+const spawned = (s: DebState): DebState => drawBroodBuffer(s, eggsReady(s, animal) * E0).state;
 
 const last = <T,>(xs: readonly T[]): T => xs[xs.length - 1];
 const most = (xs: readonly number[]): number => xs.reduce((a, b) => Math.max(a, b), -Infinity);
@@ -250,8 +249,7 @@ describe('the hour', () => {
     );
     const minting = domain.findIndex(({ stress, ...hour }) => {
       const { burned, excreted } = stepDeb(s, animal, { ...hour, stress }).fluxes;
-      const { overhead } = layEggs(s, animal, eggsReady(s, animal, stress), stress);
-      return Object.values(burned).some((grams) => grams < 0) || excreted < 0 || overhead < 0;
+      return Object.values(burned).some((grams) => grams < 0) || excreted < 0;
     });
     expect(minting).toBe(-1);
   });
@@ -281,7 +279,8 @@ describe('oxygen', () => {
   it('scales all it takes in and mobilises by ω and leaves maintenance owed at τ', () => {
     const s = fish(0.8, 0.8);
     const tau = 1.5;
-    const [none, thin, full] = [0, 0.5, 1].map((omega) => stepDeb(s, animal, { fromGut: FEAST, reserveYield: WHOLE, tau, supply: tau, omega }).fluxes);
+    const wholly = { ...animal, kappaR: 1 };
+    const [none, thin, full] = [0, 0.5, 1].map((omega) => stepDeb(s, wholly, { fromGut: FEAST, reserveYield: WHOLE, tau, supply: tau, omega }).fluxes);
     expect(none.assimilated).toBe(0);
     expectNear(thin.assimilated, full.assimilated / 2);
     expect(none.mobilised).toBe(0);
@@ -485,36 +484,26 @@ describe('ageing', () => {
 });
 
 describe('brood', () => {
-  it('readies fewer eggs as egg cost rises', () => {
-    const s = fish(0.8, 1, { broodBuffer: 40 * E0 });
-    const ready = [1, 1.3, 2, 5].map((eggCost) => eggsReady(s, animal, { ...NO_STRESS, eggCost }));
-    expect(ready.every((n, i) => i === 0 || n <= ready[i - 1])).toBe(true);
-    expect(last(ready)).toBeLessThan(ready[0]);
-  });
-
-  it('laying every egg ready leaves less than one egg’s cost and never a negative buffer', () => {
-    const unsound = product([0, 0.5 * E0, 7.5 * E0, 40.3 * E0], [1, 1.5]).findIndex(([broodBuffer, eggCost]) => {
-      const s = fish(0.8, 1, { broodBuffer });
-      const stress = { ...NO_STRESS, eggCost };
-      const spawn = layEggs(s, animal, eggsReady(s, animal, stress), stress);
-      const left = spawn.state.broodBuffer;
-      return (
-        left < 0 ||
-        left >= (E0 * eggCost) / animal.kappaR ||
-        spawn.overhead < 0 ||
-        !near(s.broodBuffer - left, spawn.laid + spawn.overhead)
+  it('fills its buffer at κ_R of what puberty frees, less as an egg costs more, and burns the rest that hour', () => {
+    const s = fish(0.8 * Lm, 1);
+    const at = (kappaR: number, eggCost = 1): DebStep =>
+      stepDeb(s, { ...animal, kappaR }, { ...atReference(FEAST), stress: { ...NO_STRESS, eggCost } });
+    const whole = at(1);
+    for (const [kappaR, eggCost] of [[0.95, 1], [0.5, 1], [0.95, 2]]) {
+      const { state, fluxes } = at(kappaR, eggCost);
+      expect(whole.state.broodBuffer).toBeGreaterThan(0);
+      expectNear(state.broodBuffer, (whole.state.broodBuffer * kappaR) / eggCost);
+      expect(fluxes.burned.development - whole.fluxes.burned.development).toBeCloseTo(
+        whole.state.broodBuffer - state.broodBuffer,
+        15
       );
-    });
-    expect(unsound).toBe(-1);
+    }
   });
 
-  it('lays a whole, non-negative number of eggs, never more than are ready', () => {
-    const s = fish(0.8, 1, { broodBuffer: 7.5 * E0 });
-    expect(layEggs(s, animal, 1000).eggs).toBe(eggsReady(s, animal));
-    expect(layEggs(s, animal, 2.7).eggs).toBe(2);
-    const none = layEggs(s, animal, -3);
-    expect(none.eggs).toBe(0);
-    expect(none.state.broodBuffer).toBe(s.broodBuffer);
+  it('holds as many whole eggs as E_0 goes into its buffer', () => {
+    for (const [held, ready] of [[0, 0], [0.5, 0], [7.5, 7]]) {
+      expect(eggsReady(fish(0.8, 1, { broodBuffer: held * E0 }), animal)).toBe(ready);
+    }
   });
 
   it('draws a father’s share from the buffer, never more than it holds', () => {

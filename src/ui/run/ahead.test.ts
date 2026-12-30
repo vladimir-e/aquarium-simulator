@@ -181,9 +181,11 @@ describe('readHourAhead', () => {
 
     const readsTheRot = (state: SimulationState, next: SimulationState): void => {
       const { rot } = readHourAhead(state, config);
+      const { flora, livestock, bodies } = runHour(state, config);
+      const landed = [flora, livestock, bodies].flatMap(({ effects }) => effects.filter((effect) => effect.resource === 'waste'));
       const left = mapPools((pool) => rot[pool].met.grams - rot[pool].rotted.grams - rot[pool].settled.grams);
       expect(next.resources.food.grams).toBeCloseTo(left.food, 12);
-      expect(next.resources.waste.grams).toBeCloseTo(left.waste, 12);
+      expect(next.resources.waste.grams).toBeCloseTo(left.waste + landed.reduce((sum, effect) => sum + deltaOf(effect), 0), 12);
       expect(next.equipment.substrate.organicReserve.grams).toBeCloseTo(
         left.mulm + rot.food.settled.grams + rot.waste.settled.grams,
         12
@@ -194,7 +196,10 @@ describe('readHourAhead', () => {
       const ahead = readHourAhead(state, config);
       const { bodies, delta } = bodiesOf(state);
 
-      expect(ahead.fishWaste.grams).toBeCloseTo(delta('waste', 'fish-metabolism') + delta('waste', 'dead-eggs'), 12);
+      expect(ahead.fishWaste.grams).toBeCloseTo(
+        delta('waste', 'fish-metabolism') + delta('waste', 'dead-eggs') + delta('waste', 'fish-milt'),
+        12
+      );
       expect(ahead.gillAmmonia).toBeCloseTo(delta('ammonia', 'fish-gill-excretion'), 12);
       expect(bodies.state.fish.length).toBeGreaterThan(0);
       readsTheRot(state, next);
@@ -204,9 +209,6 @@ describe('readHourAhead', () => {
       draft.resources.oxygen = 0.05;
       draft.resources.food = ofFood(1);
     });
-    const { bodies, delta } = bodiesOf(stifled);
-    expect(bodies.burned).toBeGreaterThan(0);
-    expect(-delta('oxygen', 'fish-broods')).toBeGreaterThan(stifled.resources.oxygen / 2);
     readsTheRot(stifled, tick(stifled, config));
   });
 

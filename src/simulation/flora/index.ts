@@ -58,7 +58,7 @@ import {
   uptakeAlkalinity,
 } from '../systems/nutrients.js';
 import { computePlantVitality } from '../systems/plant-vitality.js';
-import { buyOffshoot, stepFlora, storeRequest, takeUp, type FloraFluxes } from '../systems/flora-budget.js';
+import { buyOffshoot, stepFlora, storeRequest, takeUp, type FloraFluxes, type FloraStep } from '../systems/flora-budget.js';
 import { floraPace, growthTaper, loseFlora } from '../systems/flora.js';
 import { NO_STRESS, oxygenPace, repairAsked, totalBurned } from '../systems/reserve.js';
 import { calculateO2Saturation } from '../core/gases.js';
@@ -104,6 +104,12 @@ export interface FloraProcessingResult {
 const sumForms = (vectors: readonly FormVector[]): FormVector =>
   mapForms((f) => sum(vectors.map((vector) => vector[f])));
 
+const moved = (resource: NutrientForm | 'oxygen' | 'co2' | 'gh' | 'kh', delta: number, source: string): Effect[] =>
+  delta !== 0 ? [{ tier: 'active', resource, delta, source }] : [];
+
+const wasted = (waste: Organics, source: string): Effect[] =>
+  waste.grams !== 0 ? [{ tier: 'active', resource: 'waste', delta: waste, source }] : [];
+
 /** The gases the flora's hour runs on. */
 export interface FloraGases {
   /** Dissolved O₂ it breathes on, mg/L. */
@@ -112,31 +118,38 @@ export interface FloraGases {
   co2: CarbonHour;
 }
 
-export function processFlora(
-  state: SimulationState,
-  config: TunableConfig,
-  gases: FloraGases
-): FloraProcessingResult {
-  const effects: Effect[] = [];
+/** The flora's hour on one level of oxygen. */
+export interface FloraBreath {
+  /** What its budgets fix and burn. */
+  gases: Effect[];
+  /** The hour lived out: condition moved, tissue shed, the dead gone, offshoots cut loose and spores landed. */
+  settle: () => FloraProcessingResult;
+}
+
+/** The flora's hour up to where it breathes: lit, fed, and offered its carbon. */
+export interface FloraHour {
+  /** What it takes up of the water's nutrients, hardness with them. */
+  uptake: Effect[];
+  /** Its budgets on `oxygen` mg/L. */
+  breathe: (oxygen: number) => FloraBreath;
+}
+
+export function processFlora(state: SimulationState, config: TunableConfig, { oxygen, co2 }: FloraGases): FloraProcessingResult {
+  return openFlora(state, config, co2).breathe(oxygen).settle();
+}
+
+export function openFlora(state: SimulationState, config: TunableConfig, carbon: CarbonHour): FloraHour {
   const { plants: plantsConfig, nutrients: nutrientsConfig } = config;
   const { resources } = state;
   const waterVolume = resources.water;
 
-  const pushDelta = (resource: NutrientForm | 'oxygen' | 'co2' | 'gh' | 'kh', delta: number, source: string): void => {
-    if (delta !== 0) effects.push({ tier: 'active', resource, delta, source });
-  };
-  const pushWaste = (waste: Organics, source: string): void => {
-    if (waste.grams !== 0) effects.push({ tier: 'active', resource: 'waste', delta: waste, source });
-  };
-
   // 1. Light, the hour's pace, and where each one feeds.
   const light = readPlantLight(state, config);
   const saturation = calculateO2Saturation(resources.temperature);
-  const omega = oxygenPace(gases.oxygen, saturation, plantsConfig.oxygenHalfSaturation);
   const pools = tankPools(state);
   const bloomStress = allelopathy(state.plants, waterVolume, config.algae);
   const plants = state.plants.map((plant, i) => {
-    const pace = floraPace(plantTraits(plant.species), resources.temperature, omega);
+    const pace = floraPace(plantTraits(plant.species), resources.temperature);
     return {
       budget: plant.budget,
       condition: plant.condition,
@@ -154,7 +167,7 @@ export function processFlora(
     const habitat = habitatSize(traits.habitat, state);
     const lit = bloomLight(resources, habitatGain(traits.habitat, state, config.optics), traits);
     const room = growthTaper(coverageOf(budget.structure, habitat, traits));
-    const pace = floraPace(traits, resources.temperature, omega);
+    const pace = floraPace(traits, resources.temperature);
     return {
       kind,
       traits,
@@ -179,7 +192,7 @@ export function processFlora(
   // drawn on the one stock of carbon.
   const offered = offerCarbon(
     [...flora.map(({ fixer }) => fixer), ...blooms.map(({ spores, traits }) => sporeFixer(spores, traits))],
-    gases.co2,
+    carbon,
     waterVolume
   ).map(photosynthateOf);
 
@@ -203,134 +216,152 @@ export function processFlora(
   const bloomUptakes = blooms.map((_, k) => sumForms([fromWater[plantCount + k], fromWater[sporesFrom + k]]));
   const fromBed = sumForms(taken.map(([, bed]) => bed));
   const uptake = sumForms([...fromWater, fromBed]);
-  for (const f of NUTRIENT_FORMS) pushDelta(f, -sumForms(fromWater)[f], 'uptake');
-  pushDelta('gh', -ghDrawn(nutrientsIn(uptake).nitrate, resources), 'uptake');
-  pushDelta('kh', uptakeAlkalinity(uptake), 'uptake');
+  const drawn = sumForms(fromWater);
+  const uptakeEffects = [
+    ...NUTRIENT_FORMS.flatMap((f) => moved(f, -drawn[f], 'uptake')),
+    ...moved('gh', -ghDrawn(nutrientsIn(uptake).nitrate, resources), 'uptake'),
+    ...moved('kh', uptakeAlkalinity(uptake), 'uptake'),
+  ];
+
+  const budgets = flora.map(({ budget, condition, p, pace, room, stress }, i) => {
+    const fed = takeUp(budget, delivery.delivered[i]);
+    return {
+      fed,
+      hour: {
+        offered: offered[i],
+        tau: pace.tau,
+        room,
+        stress,
+        healing: repairAsked(fed, p, condition, pace.supply, plantsConfig),
+      },
+    };
+  });
+  const landed = carbonGases(sum(spores.map(({ structure }) => structure)));
 
   // 4. Each budget's hour on what it is offered.
-  const steps = flora.map(({ budget, condition, p, room, pace, stress }, i) => {
-    const fed = takeUp(budget, delivery.delivered[i]);
-    return stepFlora(fed, p, {
-      offered: offered[i],
-      tau: pace.tau,
-      omega,
-      room,
-      stress,
-      healing: repairAsked(fed, p, condition, pace.supply, plantsConfig),
-    });
-  });
-
-  const assimilated = sum(steps.map(({ fluxes }) => fluxes.assimilated));
-  const burned = sum(steps.map(({ fluxes }) => totalBurned(fluxes)));
-  const fixed = carbonGases(assimilated);
-  const landed = carbonGases(sum(spores.map(({ structure }) => structure)));
-  const respired = carbonGases(burned);
-  pushDelta('co2', -getPpm(fixed.co2, waterVolume), 'photosynthesis');
-  pushDelta('oxygen', getPpm(fixed.oxygen, waterVolume), 'photosynthesis');
-  pushDelta('co2', -getPpm(landed.co2, waterVolume), 'spores');
-  pushDelta('oxygen', getPpm(landed.oxygen, waterVolume), 'spores');
-  pushDelta('co2', getPpm(respired.co2, waterVolume), 'respiration');
-  pushDelta('oxygen', -getPpm(respired.oxygen, waterVolume), 'respiration');
-
-  // 5. Condition.
-  const vitalities = state.plants.map((plant, i) =>
-    computePlantVitality({
-      plant,
-      params: plants[i].p,
-      fluxes: steps[i].fluxes,
-      resources,
-      waterVolume,
-      plantsConfig,
-      light: light[i],
-    })
-  );
-  const bloomVitalities = blooms.map((b, k) =>
-    computeAlgaeVitality({
-      bloom: state.algae[b.kind],
-      fluxes: steps[plantCount + k].fluxes,
-      traits: b.traits,
-      params: b.p,
-      resources,
-      plantsConfig,
-    })
-  );
-  const conditions = [...vitalities, ...bloomVitalities].map((vitality) => vitality.newCondition);
-
-  // 6. Losses: low condition sheds, condition 0 kills.
-  const losses = flora.map(({ p }, i) => loseFlora(steps[i].state, p, conditions[i], plantsConfig));
-  const plantLosses = losses.slice(0, plantCount);
-  const bloomLosses = losses.slice(plantCount);
-  const plantShedding = addOrganics(...plantLosses.map((loss) => loss.shed));
-  pushWaste(plantShedding, 'plant-shedding');
-  pushWaste(addOrganics(...plantLosses.map((loss) => loss.died)), 'plant-death');
-  pushWaste(addOrganics(...bloomLosses.map((loss) => loss.shed)), 'algae-shedding');
-  pushWaste(addOrganics(...bloomLosses.map((loss) => loss.died)), 'algae-death');
-
-  // 7. A buffer that holds a unit cuts it loose.
-  const offshoots = state.plants.map((plant, i) => {
-    const survivor = plantLosses[i].survivor;
-    if (survivor === null) return null;
-    return buyOffshoot(survivor, plants[i].p, offshootStructure(plant.species));
-  });
-
-  // 8. Offshoots and spores join, the survivors age a tick. An offshoot's id and vigour come off the tank's stream.
-  const newState = produce(state, (draft) => {
-    for (const n of NUTRIENTS) draft.equipment.substrate.nutrients[n] -= fromBed[n];
-    const log = (severity: LogSeverity, text: string | LogText, event: LogEvent): void => {
-      draft.logs.push(createLog(draft.tick, 'simulation', severity, text, event));
-    };
-
-    const survivors: Plant[] = [];
-    const born: Plant[] = [];
-    state.plants.forEach((plant, i) => {
-      const species = PLANT_SPECIES_DATA[plant.species];
-      const { survivor } = plantLosses[i];
-      if (survivor === null) {
-        log('warning', `${species.name} died from poor conditions`, 'plant-died');
-        return;
-      }
-      const bought = offshoots[i];
-      const parent: Plant = {
-        ...plant,
-        budget: bought?.parent ?? survivor,
-        condition: conditions[i],
-        age: plant.age + 1,
-      };
-      survivors.push(parent);
-      if (bought) {
-        born.push(createOffshoot(parent, bought.offshoot, draft.rng));
-        log('info', `${species.name} ${growthFormOf(plant.species).offshootVerb}`, 'plant-propagated');
-      }
-    });
-    draft.plants = [...survivors, ...born];
-
-    blooms.forEach(({ kind, traits, habitat }, k) => {
-      const { survivor } = bloomLosses[k];
-      const condition = conditions[plantCount + k];
-      const lost = coverageOf(steps[plantCount + k].state.structure, habitat, traits);
-      if (survivor === null && bloomShows(lost)) {
-        log('warning', measured`${traits.name} died back from ${coverage(lost)} coverage`, 'algae-died');
-      }
-      draft.algae[kind] = landSpores(survivor === null ? null : { budget: survivor, condition }, spores[k]);
-    });
-  });
-
-  return {
-    state: newState,
-    effects,
-    vitalities,
-    light,
-    fluxes: steps.slice(0, plantCount).map(({ fluxes }) => fluxes),
-    shedding: plantShedding,
-    waterUptake: plantUptake,
-    algae: mapKinds((_, k) => ({
-      vitality: bloomVitalities[k],
-      light: blooms[k].light,
-      fluxes: steps[plantCount + k].fluxes,
-      shedding: bloomLosses[k].shed,
-      waterUptake: bloomUptakes[k],
-      spores: spores[k].structure,
-      allelopathy: bloomStress.assimilation,
-    })),
+  const breathe = (oxygen: number): FloraBreath => {
+    const omega = oxygenPace(oxygen, saturation, plantsConfig.oxygenHalfSaturation);
+    const steps = budgets.map(({ fed, hour }, i) => stepFlora(fed, flora[i].p, { ...hour, omega }));
+    const fixed = carbonGases(sum(steps.map(({ fluxes }) => fluxes.assimilated)));
+    const respired = carbonGases(sum(steps.map(({ fluxes }) => totalBurned(fluxes))));
+    const gases = [
+      ...moved('co2', -getPpm(fixed.co2, waterVolume), 'photosynthesis'),
+      ...moved('oxygen', getPpm(fixed.oxygen, waterVolume), 'photosynthesis'),
+      ...moved('co2', -getPpm(landed.co2, waterVolume), 'spores'),
+      ...moved('oxygen', getPpm(landed.oxygen, waterVolume), 'spores'),
+      ...moved('co2', getPpm(respired.co2, waterVolume), 'respiration'),
+      ...moved('oxygen', -getPpm(respired.oxygen, waterVolume), 'respiration'),
+    ];
+    return { gases, settle: () => settle(steps, gases) };
   };
+
+  const settle = (steps: readonly FloraStep[], gases: readonly Effect[]): FloraProcessingResult => {
+    // 5. Condition.
+    const vitalities = state.plants.map((plant, i) =>
+      computePlantVitality({
+        plant,
+        params: plants[i].p,
+        fluxes: steps[i].fluxes,
+        resources,
+        waterVolume,
+        plantsConfig,
+        light: light[i],
+      })
+    );
+    const bloomVitalities = blooms.map((b, k) =>
+      computeAlgaeVitality({
+        bloom: state.algae[b.kind],
+        fluxes: steps[plantCount + k].fluxes,
+        traits: b.traits,
+        params: b.p,
+        resources,
+        plantsConfig,
+      })
+    );
+    const conditions = [...vitalities, ...bloomVitalities].map((vitality) => vitality.newCondition);
+
+    // 6. Losses: low condition sheds, condition 0 kills.
+    const losses = flora.map(({ p }, i) => loseFlora(steps[i].state, p, conditions[i], plantsConfig));
+    const plantLosses = losses.slice(0, plantCount);
+    const bloomLosses = losses.slice(plantCount);
+    const plantShedding = addOrganics(...plantLosses.map((loss) => loss.shed));
+    const effects = [
+      ...uptakeEffects,
+      ...gases,
+      ...wasted(plantShedding, 'plant-shedding'),
+      ...wasted(addOrganics(...plantLosses.map((loss) => loss.died)), 'plant-death'),
+      ...wasted(addOrganics(...bloomLosses.map((loss) => loss.shed)), 'algae-shedding'),
+      ...wasted(addOrganics(...bloomLosses.map((loss) => loss.died)), 'algae-death'),
+    ];
+
+    // 7. A buffer that holds a unit cuts it loose.
+    const offshoots = state.plants.map((plant, i) => {
+      const survivor = plantLosses[i].survivor;
+      if (survivor === null) return null;
+      return buyOffshoot(survivor, plants[i].p, offshootStructure(plant.species));
+    });
+
+    // 8. Offshoots and spores join, the survivors age a tick. An offshoot's id and vigour come off the tank's stream.
+    const newState = produce(state, (draft) => {
+      for (const n of NUTRIENTS) draft.equipment.substrate.nutrients[n] -= fromBed[n];
+      const log = (severity: LogSeverity, text: string | LogText, event: LogEvent): void => {
+        draft.logs.push(createLog(draft.tick, 'simulation', severity, text, event));
+      };
+
+      const survivors: Plant[] = [];
+      const born: Plant[] = [];
+      state.plants.forEach((plant, i) => {
+        const species = PLANT_SPECIES_DATA[plant.species];
+        const { survivor } = plantLosses[i];
+        if (survivor === null) {
+          log('warning', `${species.name} died from poor conditions`, 'plant-died');
+          return;
+        }
+        const bought = offshoots[i];
+        const parent: Plant = {
+          ...plant,
+          budget: bought?.parent ?? survivor,
+          condition: conditions[i],
+          age: plant.age + 1,
+        };
+        survivors.push(parent);
+        if (bought) {
+          born.push(createOffshoot(parent, bought.offshoot, draft.rng));
+          log('info', `${species.name} ${growthFormOf(plant.species).offshootVerb}`, 'plant-propagated');
+        }
+      });
+      draft.plants = [...survivors, ...born];
+
+      blooms.forEach(({ kind, traits, habitat }, k) => {
+        const { survivor } = bloomLosses[k];
+        const condition = conditions[plantCount + k];
+        const lost = coverageOf(steps[plantCount + k].state.structure, habitat, traits);
+        if (survivor === null && bloomShows(lost)) {
+          log('warning', measured`${traits.name} died back from ${coverage(lost)} coverage`, 'algae-died');
+        }
+        draft.algae[kind] = landSpores(survivor === null ? null : { budget: survivor, condition }, spores[k]);
+      });
+    });
+
+    return {
+      state: newState,
+      effects,
+      vitalities,
+      light,
+      fluxes: steps.slice(0, plantCount).map(({ fluxes }) => fluxes),
+      shedding: plantShedding,
+      waterUptake: plantUptake,
+      algae: mapKinds((_, k) => ({
+        vitality: bloomVitalities[k],
+        light: blooms[k].light,
+        fluxes: steps[plantCount + k].fluxes,
+        shedding: bloomLosses[k].shed,
+        waterUptake: bloomUptakes[k],
+        spores: spores[k].structure,
+        allelopathy: bloomStress.assimilation,
+      })),
+    };
+  };
+
+  return { uptake: uptakeEffects, breathe };
 }

@@ -132,7 +132,7 @@ export function readHourAhead(state: SimulationState, config: TunableConfig): Ho
     dailyLight: dailyLightIntegral(settled.resources.lightByHour),
     shedding: flora.shedding,
     fishWaste: addOrganics(livestock.feces, bodies.waste),
-    gillAmmonia: gillAmmonia([...livestock.effects, ...bodies.effects]),
+    gillAmmonia: gillAmmonia(livestock.effects),
     ration: Number.isFinite(daily) ? daily : null,
     water: living.resources.water,
     oxygen,

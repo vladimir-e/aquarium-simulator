@@ -4,15 +4,16 @@ import { produce } from 'immer';
 import { processBodies } from './bodies.js';
 import { processLivestock, tankPaces } from './index.js';
 import { createSimulation, type SimulationState, type Fish, type Clutch } from '../state.js';
-import { debParams, FISH_SPECIES_DATA, speciesPace, type FishSpecies } from '../livestock/species.js';
+import { debParams, FISH_SPECIES_DATA, type FishSpecies } from '../livestock/species.js';
 import type { LogEntry } from '../core/logging.js';
 import { DEFAULT_CONFIG } from '../config/index.js';
-import { hourlyDraw } from '../core/kinetics.js';
 import { hatchling, organics } from '../systems/deb.js';
 import { eggMass, eggOrganics, FISH_COMPOSITION, fishMass, fishOrganics } from '../systems/fish-body.js';
 import { gutCapacity } from '../systems/digestion.js';
 import { spawnsAt } from '../systems/brood.js';
-import { clutchOrganics, developmentRate, embryoShortfallRate } from '../systems/clutch.js';
+import { clutchOrganics, developmentRate, developClutch, embryoShortfallRate } from '../systems/clutch.js';
+import { calculateO2Saturation } from '../core/gases.js';
+import { oxygenPace } from '../systems/reserve.js';
 import { fishRecord, holdingEggs } from '../tests/fish.js';
 import { ofFood } from '../tests/organics.js';
 import { NO_ORGANICS } from '../core/organics.js';
@@ -36,6 +37,13 @@ function withTank(fish: Fish[], clutches: Clutch[] = [], seed = 1): SimulationSt
 }
 
 const breed = (state: SimulationState): ReturnType<typeof processBodies> => processBodies(state, DEFAULT_CONFIG);
+/** The tank with every clutch an hour of development on. */
+const developed = (state: SimulationState): SimulationState =>
+  produce(state, (draft) => {
+    const { temperature, oxygen } = draft.resources;
+    const omega = oxygenPace(oxygen, calculateO2Saturation(temperature), DEFAULT_CONFIG.livestock.oxygenHalfSaturation);
+    draft.clutches = draft.clutches.map((clutch) => developClutch(clutch, temperature, omega).clutch);
+  });
 const born = (before: Fish[], after: Fish[]): Fish[] => after.slice(before.length);
 const events = (s: SimulationState, e: string): LogEntry[] => s.logs.filter((l) => l.event === e);
 const egg = eggOrganics;
@@ -67,48 +75,48 @@ describe('processBodies', () => {
       expect(breed(withTank([holdingEggs(mkFish({ species }), bout - 0.0001), male])).state.clutches).toHaveLength(0);
     });
 
-    it(`${species} lays every egg her buffer holds, a clutch of the eggs fathered, undeveloped`, () => {
+    it(`${species} lays the eggs fathered, undeveloped, and keeps the rest`, () => {
       const bout = spawnsAt(species);
       const she = holdingEggs(mkFish({ species }), bout + 9.5);
       const out = breed(withTank([she, fathering(mkFish({ species, sex: 'male' }), bout + 3.2)]));
       const [clutch] = out.state.clutches;
       expect(clutch.eggs).toBe(bout + 3);
       expect(clutch.development).toBe(0);
-      expect(out.state.fish[0].budget.broodBuffer).toBeLessThan(debParams(species).E0 / debParams(species).kappaR);
+      expect(out.state.fish[0].budget.broodBuffer / egg(species)).toBeCloseTo(6.5, 8);
     });
   }
 
-  it('a lone female resorbs her eggs and bears nothing, every gram drawn burned', () => {
-    const she = holdingEggs(mkFish({ species: 'neon_tetra' }), spawnsAt('neon_tetra') + 0.5);
-    const out = breed(withTank([she]));
+  it('a lone female bears nothing and keeps her eggs', () => {
+    const tank = withTank([holdingEggs(mkFish({ species: 'neon_tetra' }), spawnsAt('neon_tetra') + 0.5)]);
+    const out = breed(tank);
     expect(out.state.clutches).toHaveLength(0);
-    expect(out.state.fish[0].budget.broodBuffer).toBeLessThan(she.budget.broodBuffer);
-    expect(out.burned).toBeCloseTo(she.budget.broodBuffer - out.state.fish[0].budget.broodBuffer, 15);
+    expect(out.state.fish).toEqual(tank.fish);
+    expect(out.effects).toHaveLength(0);
+    expect(out.bred.size).toBe(0);
   });
 
   it('hatches a clutch when its development completes, not before', () => {
     const clutch = (development: number): Clutch => ({ id: 'c', species: 'neon_tetra', eggs: 12, development });
 
-    const before = breed(withTank([], [clutch(0.5)]));
+    const before = breed(withTank([], [clutch(0.9999)]));
     expect(before.state.clutches).toHaveLength(1);
-    expect(before.state.clutches[0].development).toBeGreaterThan(0.5);
     expect(before.state.fish).toHaveLength(0);
 
-    const at = breed(withTank([], [clutch(0.9999)]));
+    const at = breed(withTank([], [clutch(1)]));
     expect(at.state.clutches).toHaveLength(0);
     const hatched = at.state.fish.length;
     expect(hatched).toBeGreaterThan(0);
-    expect(hatched + wasteOf(at) / egg('neon_tetra')).toBeCloseTo(12, 10);
+    expect(hatched + wasteOf(at) / egg('neon_tetra', 1)).toBeCloseTo(12, 10);
     expect(events(at.state, 'eggs-hatched')[0].count).toBe(hatched);
   });
 
   it('a livebearer gives birth to its carried clutch', () => {
     const mother = mkFish({ id: 'mother' });
-    const brood: Clutch = { id: 'c', species: 'guppy', eggs: 8, development: 0.9999, motherId: 'mother' };
+    const brood: Clutch = { id: 'c', species: 'guppy', eggs: 8, development: 1, motherId: 'mother' };
     const out = breed(withTank([mother], [brood]));
     const fry = born([mother], out.state.fish).length;
     expect(fry).toBeGreaterThan(0);
-    expect(fry + wasteOf(out) / egg('guppy')).toBeCloseTo(8, 10);
+    expect(fry + wasteOf(out) / egg('guppy', 1)).toBeCloseTo(8, 10);
     expect(events(out.state, 'fry-born')[0].count).toBe(fry);
   });
 
@@ -118,7 +126,7 @@ describe('processBodies', () => {
     const carried = (seed: number): SimulationState => {
       const brood: Clutch = { id: 'c', species: 'guppy', eggs: 1, development: 0, motherId: 'mother' };
       let state = withTank([mkFish({ id: 'mother' })], [brood], seed);
-      for (let hour = 0; hour < hours; hour++) state = breed(state).state;
+      for (let hour = 0; hour < hours; hour++) state = breed(developed(state)).state;
       expect(state.clutches).toHaveLength(0);
       return state;
     };
@@ -175,9 +183,9 @@ describe('processBodies', () => {
       expect(out.state.clutches).toHaveLength(0);
       return deltaOf(out.effects.find((e) => e.source === 'fish-death')!);
     };
-    expect(deathWaste(dying([brood])) - deathWaste(dying([]))).toBeCloseTo(12 * egg('guppy'), 12);
+    expect(deathWaste(dying([brood])) - deathWaste(dying([]))).toBeCloseTo(12 * egg('guppy', 0.5), 12);
     const second: Clutch = { ...brood, id: 'd', eggs: 5 };
-    expect(deathWaste(dying([brood, second])) - deathWaste(dying([]))).toBeCloseTo(17 * egg('guppy'), 12);
+    expect(deathWaste(dying([brood, second])) - deathWaste(dying([]))).toBeCloseTo(17 * egg('guppy', 0.5), 12);
   });
 
   it('thins a carried brood by its mother’s own hardiness, a hardier mother keeping more', () => {
@@ -216,8 +224,8 @@ describe('processBodies', () => {
     expect(left(ZERO_TOXINS, 5)).toBeLessThan(left(ZERO_TOXINS, 0));
   });
 
-  it('hatches each egg into a hatchling, the reserve its embryo spent burned, the dead to waste', () => {
-    const clutch: Clutch = { id: 'c', species: 'neon_tetra', eggs: 7, development: 0.9999 };
+  it('hatches each egg into a hatchling on the organics it still holds, the dead to waste', () => {
+    const clutch: Clutch = { id: 'c', species: 'neon_tetra', eggs: 7, development: 1 };
     const p = debParams('neon_tetra');
     const out = breed(withTank([], [clutch]));
     const hatched = out.state.fish.length;
@@ -228,13 +236,11 @@ describe('processBodies', () => {
       expect(fry.age).toBe(0);
       expect(fry.survival).toBe(1);
     }
-    expect(wasteOf(out)).toBeCloseTo((clutch.eggs - hatched) * p.E0, 15);
-    expect(out.burned).toBeCloseTo(hatched * (p.E0 - organics(hatchling(p), p)), 15);
-    expect(out.burned).toBeGreaterThan(0);
+    expect(wasteOf(out)).toBeCloseTo((clutch.eggs - hatched) * organics(hatchling(p), p), 15);
   });
 
   it('hatches fry carrying the load their clutch read: a laid clutch the water’s, a carried brood its mother’s', () => {
-    const laid = produce(withTank([], [{ id: 'c', species: 'neon_tetra', eggs: 5, development: 0.9999 }]), (draft) => {
+    const laid = produce(withTank([], [{ id: 'c', species: 'neon_tetra', eggs: 5, development: 1 }]), (draft) => {
       draft.resources.nitrite = 2 * draft.resources.water;
     });
     const hatched = breed(laid).state.fish;
@@ -242,18 +248,18 @@ describe('processBodies', () => {
     for (const fry of hatched) expect(fry.load).toEqual(waterToxins(laid.resources));
 
     const mother = mkFish({ id: 'mother', load: { ...ZERO_TOXINS, nitrite: 2 } });
-    const brood: Clutch = { id: 'b', species: 'guppy', eggs: 5, development: 0.9999, motherId: 'mother' };
+    const brood: Clutch = { id: 'b', species: 'guppy', eggs: 5, development: 1, motherId: 'mother' };
     const carried = born([mother], breed(withTank([mother], [brood])).state.fish);
     expect(carried.length).toBeGreaterThan(0);
     for (const fry of carried) expect(fry.load).toEqual(mother.load);
   });
 
   it('hatches about half of each sex, each weighing its egg', () => {
-    const clutch: Clutch = { id: 'c', species: 'guppy', eggs: 3000, development: 0.9999 };
+    const clutch: Clutch = { id: 'c', species: 'guppy', eggs: 3000, development: 1 };
     const out = breed(withTank([], [clutch]));
     const hatched = out.state.fish;
 
-    expect(hatched.length + wasteOf(out) / egg('guppy')).toBeCloseTo(clutch.eggs, 8);
+    expect(hatched.length + wasteOf(out) / egg('guppy', 1)).toBeCloseTo(clutch.eggs, 8);
     for (const f of hatched.slice(0, 50)) {
       expect(fishMass(f)).toBe(eggMass('guppy'));
       expect(f.health).toBeGreaterThanOrEqual(95);
@@ -263,10 +269,10 @@ describe('processBodies', () => {
     expect(males).toBeLessThan(0.55);
   });
 
-  it('closes its ledger in grams and carbon: what the fish and their clutches lose is the waste and the burn', () => {
+  it('closes its ledger in grams and carbon: what the fish and their clutches lose is waste, and nothing is burned', () => {
     const tanks = [
       withTank([mkFish({ id: 'a', species: 'neon_tetra', sex: 'male' })], [
-        { id: 'c', species: 'neon_tetra', eggs: 40, development: 0.9999 },
+        { id: 'c', species: 'neon_tetra', eggs: 40, development: 1 },
       ]),
       withTank([holdingEggs(mkFish({ id: 'she' }), 30.7), fathering(mkFish({ id: 'he', sex: 'male' }), 11.2)]),
       withTank(
@@ -279,8 +285,8 @@ describe('processBodies', () => {
     ];
     for (const tank of tanks) {
       const out = breed(tank);
-      expect(held(tank) - held(out.state)).toBeCloseTo(out.waste.grams + out.burned, 15);
-      expect(heldCarbon(tank) - heldCarbon(out.state)).toBeCloseTo(out.waste.carbon + out.burned * FISH_COMPOSITION.carbon, 15);
+      expect(held(tank) - held(out.state)).toBeCloseTo(out.waste.grams, 15);
+      expect(heldCarbon(tank) - heldCarbon(out.state)).toBeCloseTo(out.waste.carbon, 15);
       expect(wasteOf(out)).toBeCloseTo(out.waste.grams, 15);
     }
   });
@@ -323,18 +329,6 @@ describe('processBodies', () => {
     expect(one.state.fish[0].gut.grams).toBeGreaterThan(fish[0].gut.grams);
     expect(other.state.fish.map((f) => f.gut)).toEqual(one.state.fish.map((f) => f.gut));
     expect(wasteOf(other)).toBeCloseTo(wasteOf(one), 15);
-  });
-
-  it('turns over a share of every male’s buffer at his turnover, paced by τ, and none of a female’s', () => {
-    const he = fathering(mkFish({ id: 'he', sex: 'male' }), 50);
-    const she = holdingEggs(mkFish({ id: 'she' }), 0.5);
-    const tank = withTank([he, she]);
-    const out = breed(tank);
-    const { tau } = speciesPace('guppy', tank.resources.temperature);
-    const turned = he.budget.broodBuffer * hourlyDraw(DEFAULT_CONFIG.livestock.maleBufferTurnover * tau);
-    expect(out.state.fish[0].budget.broodBuffer).toBeCloseTo(he.budget.broodBuffer - turned, 15);
-    expect(out.state.fish[1].budget.broodBuffer).toBe(she.budget.broodBuffer);
-    expect(out.burned).toBeCloseTo(turned, 15);
   });
 });
 

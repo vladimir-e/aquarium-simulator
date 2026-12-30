@@ -14,10 +14,10 @@ import type { PlantsConfig } from '../config/plants.js';
 import { plantsDefaults } from '../config/plants.js';
 import { CO2_TO_CH2O_MASS_RATIO, CO2_TO_O2_MASS_RATIO, MG_PER_G } from '../core/chemistry.js';
 import { inorganicCarbon, usableCarbon } from '../core/carbonate.js';
-import { lightSaturationFactor, monodFactor } from '../core/kinetics.js';
+import { lightSaturationFactor, monodFactor, type ThermalPace } from '../core/kinetics.js';
 import { sum } from '../core/sum.js';
 import { getCo2HalfSaturation, plantTraits } from '../plants/species.js';
-import { metabolicRateUnits, saturationIrradiance, type FloraPace } from './flora.js';
+import { metabolicRateUnits, saturationIrradiance } from './flora.js';
 import { carbonLeft, type CarbonHour } from './gas-exchange.js';
 import { rateUnits, sizeOf } from '../plants/canopy.js';
 
@@ -36,7 +36,7 @@ export interface CarbonFixer {
 export function carbonCapacity(
   units: number,
   lightResponse: number,
-  { supply }: Pick<FloraPace, 'supply'>,
+  { supply }: Pick<ThermalPace, 'supply'>,
   plantsConfig: PlantsConfig = plantsDefaults
 ): number {
   return units * lightResponse * plantsConfig.basePhotosynthesisRate * supply * plantsConfig.co2PerRateUnit;
@@ -46,7 +46,7 @@ export function carbonCapacity(
 export function plantFixer(
   plant: Pick<Plant, 'species' | 'budget' | 'vigour'>,
   par: number,
-  pace: Pick<FloraPace, 'supply'>,
+  pace: Pick<ThermalPace, 'supply'>,
   plantsConfig: PlantsConfig = plantsDefaults
 ): CarbonFixer {
   const traits = plantTraits(plant.species);

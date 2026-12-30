@@ -33,6 +33,8 @@ import type { TunableConfig } from '../../simulation/config/index.js';
  *      gain `co2`, and `LivestockConfig` gains `co2StressSeverity`.
  *      Evaporation is a surface flux: `Environment` gains `roomHumidity`, and
  *      `EvaporationConfig` trades both its fields for `airTransfer`.
+ *      A brood buffer holds grams of egg, κ_R already taken out of them, and
+ *      an egg burns its content down as `Clutch.development` rises.
  * v41: The nitrifiers live where they sit. `Resources` trades `aob` and `nob`
  *      for a pair each on the open surfaces, in the bed and on the media —
  *      `surfaceAob`, `bedAob`, `mediaAob` and their `Nob` — and `surface`

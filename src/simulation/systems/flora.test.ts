@@ -61,16 +61,16 @@ describe('floraPace', () => {
 
   it('owes at one pace for every flora, 1 at the reference temperature and rising without end', () => {
     for (const traits of everyFlora) {
-      expect(floraPace(traits, REFERENCE_TEMPERATURE, 1).tau).toBe(1);
-      expect(floraPace(traits, 40, 1).tau).toBeGreaterThan(floraPace(traits, 30, 1).tau);
-      expect(floraPace(traits, 33, 1).tau).toBe(floraPace(everyFlora[0], 33, 1).tau);
+      expect(floraPace(traits, REFERENCE_TEMPERATURE).tau).toBe(1);
+      expect(floraPace(traits, 40).tau).toBeGreaterThan(floraPace(traits, 30).tau);
+      expect(floraPace(traits, 33).tau).toBe(floraPace(everyFlora[0], 33).tau);
     }
   });
 
   it('takes in never faster than it owes, a tenth less at either edge of its band and falling away past it', () => {
     for (const traits of everyFlora) {
       const share = (temperature: number): number => {
-        const { supply, tau } = floraPace(traits, temperature, 1);
+        const { supply, tau } = floraPace(traits, temperature);
         return supply / tau;
       };
       const [low, high] = traits.tolerableTemp;
@@ -80,7 +80,7 @@ describe('floraPace', () => {
       expect(share((low + high) / 2)).toBeLessThan(1);
       expect(share(low - 5)).toBeLessThan(share(low - 2));
       expect(share(high + 5)).toBeLessThan(share(high + 2));
-      expect(floraPace(traits, high + 5, 1).supply).toBeLessThan(floraPace(traits, high, 1).supply);
+      expect(floraPace(traits, high + 5).supply).toBeLessThan(floraPace(traits, high).supply);
     }
   });
 });

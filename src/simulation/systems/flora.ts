@@ -68,16 +68,9 @@ export function dailyLightEdge(traits: FloraTraits): number {
   return parHoursToDli(traits.lowLight, CARE_SHEET_PHOTOPERIOD);
 }
 
-/** The pace a flora's budget runs at this hour. */
-export interface FloraPace extends ThermalPace {
-  /** ω, its oxygen pace, 0–1. */
-  omega: number;
-}
-
-export const floraPace = ({ thermal }: Pick<FloraTraits, 'thermal'>, temperature: number, omega: number): FloraPace => ({
-  ...thermalPace(temperature, thermal),
-  omega,
-});
+/** The pace a flora's budget runs at in water this warm. */
+export const floraPace = ({ thermal }: Pick<FloraTraits, 'thermal'>, temperature: number): ThermalPace =>
+  thermalPace(temperature, thermal);
 
 /** Share of its growth room left: 1 empty, none at a full 100 or past it. */
 export function growthTaper(fill: number): number {

@@ -125,13 +125,14 @@ describe('an hour under the air', () => {
 
 describe('surfaceExchange', () => {
   const crossed = (state: SimulationState, source: Record<Gas, number>): SimulationState =>
-    applyEffects(state, surfaceExchange(state, source, gasExchangeDefaults));
+    applyEffects(state, surfaceExchange(state.resources, gasHours(state, gasExchangeDefaults), source));
 
   it('moves nothing at saturation, and nothing in a dry tank', () => {
     const still = { oxygen: 0, co2: 0 };
     const held = tank(saturationIn(tank()));
+    const dry = tank({ water: 0, flow: 500, airFlow: 60 });
     for (const gas of GASES) expect(crossed(held, still).resources[gas]).toBeCloseTo(held.resources[gas], 10);
-    expect(surfaceExchange(tank({ water: 0, flow: 500, airFlow: 60 }), still, gasExchangeDefaults)).toEqual([]);
+    expect(crossed(dry, still)).toBe(dry);
   });
 
   it('carries out of each gas what its source put in past what stays', () => {
@@ -149,7 +150,7 @@ describe('surfaceExchange', () => {
     const spent = produce(state, (draft) => void (draft.resources.kh -= getKhMass(1, water)));
     const none = { oxygen: 0, co2: 0 };
     const sealed = { ...gasExchangeDefaults, stillFilm: Number.MAX_VALUE, briskFilm: Number.MAX_VALUE };
-    const after = applyEffects(spent, surfaceExchange(spent, none, sealed, kh)).resources;
+    const after = applyEffects(spent, surfaceExchange(spent.resources, gasHours(state, sealed), none)).resources;
     expect(after.co2 - co2).toBeGreaterThan(0.9 * CO2_PER_DEGREE);
     expect(after.co2 + boundCarbon(after.co2, getDkh(after.kh, water))).toBeCloseTo(co2 + boundCarbon(co2, getDkh(kh, water)), 9);
   });

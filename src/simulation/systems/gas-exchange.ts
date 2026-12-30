@@ -13,7 +13,7 @@
  */
 
 import type { Effect } from '../core/effects.js';
-import type { SimulationState } from '../state.js';
+import type { Resources, SimulationState } from '../state.js';
 import type { GasExchangeConfig } from '../config/gas-exchange.js';
 import { CM3_PER_LITER, filmVelocity } from '../core/film.js';
 import { calculateCo2Saturation, calculateO2Saturation, co2PerLitreOfAir, o2PerLitreOfAir } from '../core/gases.js';
@@ -106,11 +106,17 @@ export function carbonLeft(hour: CarbonHour, draw: (level: number) => number = (
   return risingRoot((level) => sourceTo(hour, level) + draw(level) - hour.source, 0, most);
 }
 
+/** Each gas's hour under the air, on the water it opens on. */
+export interface GasHours {
+  oxygen: GasHour;
+  co2: CarbonHour;
+}
+
 /** The hour a tank's gases start on. */
 export function gasHours(
   { resources, tank, environment }: Pick<SimulationState, 'resources' | 'tank' | 'environment'>,
   config: GasExchangeConfig
-): { oxygen: GasHour; co2: CarbonHour } {
+): GasHours {
   const rates = exchangeRates({ resources, tank }, config);
   const saturation = gasSaturation(resources.temperature, environment.roomCo2);
   return {
@@ -141,24 +147,22 @@ const landed = (resource: Gas, delta: number, source: string): Effect[] =>
   delta === 0 ? [] : [{ tier: 'passive', resource, delta, source }];
 
 /**
- * What crosses the surface over an hour whose other processes move `source` of
- * each gas, and the CO₂ the water's own bicarbonate gives up or takes back
- * over it. `openingKh` is the KH the hour opened on, in mg: whatever has moved
- * it since moved protons and no carbon, so acid turns bicarbonate into CO₂.
+ * What crosses the surface over the hour the gases opened on, `hours`, whose
+ * other processes move `source` of each, and the CO₂ the water's own
+ * bicarbonate gives up or takes back over it. Whatever has moved the KH since
+ * the hour opened moved protons and no carbon, so acid turns bicarbonate into
+ * CO₂.
  */
 export function surfaceExchange(
-  state: Pick<SimulationState, 'resources' | 'tank' | 'environment'>,
-  source: Record<Gas, number>,
-  config: GasExchangeConfig,
-  openingKh = state.resources.kh
+  { water, oxygen, co2, kh }: Pick<Resources, 'water' | 'oxygen' | 'co2' | 'kh'>,
+  hours: GasHours,
+  source: Record<Gas, number>
 ): Effect[] {
-  const { water, oxygen, co2 } = state.resources;
   if (water <= 0) return [];
-  const hours = gasHours(state, config);
-  const { dkh } = hours.co2;
-  const opening = boundCarbon(co2, getDkh(openingKh, water));
+  const dkh = getDkh(kh, water);
+  const opening = boundCarbon(co2, hours.co2.dkh);
   const freed = opening - boundCarbon(co2, dkh);
-  const end = carbonLeft({ ...hours.co2, source: source.co2 + freed });
+  const end = carbonLeft({ ...hours.co2, dkh, source: source.co2 + freed });
   const released = opening - boundCarbon(end, dkh);
   return [
     ...landed('oxygen', hourEnd(hours.oxygen, source.oxygen) - (oxygen + source.oxygen), 'gas-exchange-o2'),

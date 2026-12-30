@@ -9,10 +9,10 @@ import type { AlgaeConfig, NutrientsConfig, PlantsConfig } from '../config/index
 import type { OpticsConfig } from '../config/optics.js';
 import { mapForms, mapNutrients, NUTRIENT_OF, NUTRIENTS, type FormVector, type NutrientVector } from '../config/nutrients.js';
 import { calculateTankHeight } from '../core/geometry.js';
-import { lightSaturationFactor } from '../core/kinetics.js';
+import { lightSaturationFactor, type ThermalPace } from '../core/kinetics.js';
 import { formHalfSaturations, type Feeder } from '../systems/nutrients.js';
 import { carbonCapacity, carbonGases, type CarbonFixer } from '../systems/photosynthesis.js';
-import { metabolicRateUnits, saturationIrradiance, TISSUE_PER_RATE_UNIT, type FloraPace } from '../systems/flora.js';
+import { metabolicRateUnits, saturationIrradiance, TISSUE_PER_RATE_UNIT } from '../systems/flora.js';
 import { floraNutrients, scaleFlora, type FloraParams, type FloraState } from '../systems/flora-budget.js';
 import { NO_STRESS, type DebStress } from '../systems/reserve.js';
 import { getPlantPower } from '../systems/plant-power.js';
@@ -52,7 +52,7 @@ export function bloomFeeder(traits: AlgaeTraits, config: NutrientsConfig): Feede
 export function bloomFixer(
   bloom: AlgaeState,
   light: BloomLight,
-  pace: Pick<FloraPace, 'supply'>,
+  pace: Pick<ThermalPace, 'supply'>,
   stress: Readonly<DebStress>,
   traits: AlgaeTraits,
   plantsConfig: PlantsConfig

@@ -24,8 +24,7 @@ export interface ReserveParams {
 
 /**
  * DEBtox's multipliers on the budget, one per mode of action: assimilation in
- * [0, 1]; maintenance, growthCost and eggCost ≥ 1. eggCost is the toxicant's
- * cost per egg, so only a brood reads it.
+ * [0, 1]; maintenance, growthCost and eggCost ≥ 1.
  */
 export interface DebStress {
   assimilation: number;
