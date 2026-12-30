@@ -151,10 +151,12 @@ function vitality(
     water,
     capacity,
     config,
-    predatorMass
+    predatorMass,
+    1
   );
 }
 
+/** `processHealth` over these fish, the survivors fed on their kills. */
 function health(
   fish: Fish[],
   resources: ResourceOverrides = {},
@@ -163,7 +165,7 @@ function health(
   config = AGELESS
 ): ReturnType<typeof processHealth> {
   const hours = fish.map((f) => hourOf(f, config));
-  return processHealth({
+  const result = processHealth({
     fish,
     hours,
     fed: hours.map((hour) => hour.fish),
@@ -174,6 +176,8 @@ function health(
     config,
     carried,
   });
+  const { hunters, left } = devour(result.survivingFish, result.survivorPaces, result.kills);
+  return { ...result, survivingFish: hunters, deathWaste: addOrganics(result.deathWaste, ...left) };
 }
 
 interface Circulating {
@@ -605,7 +609,7 @@ describe('predation', () => {
       }
     }
     const [young, grown] = openFish([...shoal(1, 15), fishRecord({ id: 'grown', size: 90 })], cover, livestockDefaults);
-    expect(young).toBeLessThan(0.2);
+    expect(young).toBeLessThan(grown);
     expect(grown).toBeGreaterThan(0.99);
   });
 
@@ -690,7 +694,7 @@ describe('predation', () => {
     const one = devour([hunter], [REFERENCE], [rich, lean]);
     const other = devour([hunter], [REFERENCE], [lean, rich]);
     expect(one.hunters[0].gut).toEqual(organicsCloseTo(other.hunters[0].gut, 12));
-    expect(addOrganics(one.left, one.hunters[0].gut)).toEqual(organicsCloseTo(addOrganics(rich.bodies, lean.bodies, hunter.gut), 9));
+    expect(addOrganics(...one.left, one.hunters[0].gut)).toEqual(organicsCloseTo(addOrganics(rich.bodies, lean.bodies, hunter.gut), 9));
     expect(one.hunters[0].gut.grams).toBeCloseTo(gutCapacity(hunter, REFERENCE), 12);
   });
 
@@ -788,7 +792,7 @@ describe('repair', () => {
     expect(vitality({ ...fish, budget: { ...fish.budget, reserve: 0 } }, {}, { config: HEALING }).breakdown.healed).toBe(0);
     const record = fishRecord(fish);
     const breathless = liveHour(record, { ...REFERENCE, omega: 0 }, asked(record, REFERENCE, HEALING), HEALING);
-    const v = computeFishVitality(record, breathless, makeResources(), [], 100, 100, HEALING, 0);
+    const v = computeFishVitality(record, breathless, makeResources(), [], 100, 100, HEALING, 0, 1);
     expect(v.breakdown.healed).toBe(0);
   });
 });

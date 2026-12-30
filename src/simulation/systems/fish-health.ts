@@ -46,7 +46,9 @@ export interface HealthInput {
 export interface HealthResult {
   survivingFish: Fish[];
   deadFishNames: string[];
-  /** Waste the dead leave: their bodies, their guts and the broods they carried, less what the survivors ate */
+  /** What the survivors killed: bodies, guts and broods, weighted in `survivingFish` order. */
+  kills: Carcass[];
+  /** Waste the dead leave: what of their bodies, guts and broods no survivor killed */
   deathWaste: Organics;
   /** Each fish's vitality this tick, in the order handed in, the dead included */
   vitalities: VitalityResult[];
@@ -101,10 +103,8 @@ export const coverSurface = ({ equipment, plants }: Pick<SimulationState, 'equip
 export const openShare = (prey: number, spots: number): number => monodFactor(prey, spots);
 
 /**
- * Each fish's `openShare` of its tank's `cover`. A place that hides a newborn
- * hides the less of a fish the less vulnerable it still is, and a fish shares
- * the places with every other as far as that one is still prey: so a brood
- * hides by the head, and a grown fish stands in the open.
+ * Each fish's `openShare` of its tank's `cover`. Its vulnerability is squared
+ * so that N equal fish read `openShare(N, places × share)`.
  */
 export function openFish(fish: readonly Fish[], cover: number, config: LivestockConfig): number[] {
   const vulnerable = fish.map((f) => preyVulnerability(fishSize(f), config));
@@ -143,13 +143,13 @@ export interface Carcass {
 /**
  * All the hour's prey its hunters eat, each body shared by their weights on it
  * and each hunter fed as far as its gut has room, evenly off everything it was
- * offered: the hunters fed, and what they leave.
+ * offered: the hunters fed, and what they leave of each prey.
  */
 export function devour(
   hunters: readonly Fish[],
   paces: readonly Pace[],
   prey: readonly Carcass[]
-): { hunters: Fish[]; left: Organics } {
+): { hunters: Fish[]; left: Organics[] } {
   const offers = prey.map(({ bodies, weights }) => shareOut(weights, bodies.grams).taken);
   const offered = hunters.map((_, i) => sum(offers.map((offer) => offer[i])));
   const room = swallow(hunters, paces, offered).taken.map((taken, i) => (offered[i] > 0 ? taken / offered[i] : 0));
@@ -159,7 +159,7 @@ export function devour(
       ...hunter,
       gut: addOrganics(hunter.gut, ...prey.map(({ bodies }, k) => portion(bodies, eaten[k][i]))),
     })),
-    left: addOrganics(NO_ORGANICS, ...prey.map(({ bodies }, k) => portion(bodies, Math.max(0, bodies.grams - sum(eaten[k]))))),
+    left: prey.map(({ bodies }, k) => portion(bodies, Math.max(0, bodies.grams - sum(eaten[k])))),
   };
 }
 
@@ -198,7 +198,7 @@ export function computeFishVitality(
   tankCapacity: number,
   config: LivestockConfig,
   predatorMass: number,
-  open = 1
+  open: number
 ): VitalityResult {
   const ctx: FishFactorContext = {
     fish,
@@ -228,10 +228,9 @@ function damageShare(vitality: VitalityResult, key: string): number {
  * One hour of health for every fish its budget ran for: `fish` as the hour
  * found them, `hours` their budgets' hours and `fed` them fed after. A fish
  * dies when its health reaches 0 or its survival falls below its draw. What it
- * leaves — its body and the brood it carried, and its gut —
- * its predators eat in the share of its damage they did, by their weight on
- * it and as far as their guts have room; the rest is waste. `carried` is the
- * grams of brood each carries.
+ * leaves — its body and the brood it carried, and its gut — is its surviving
+ * predators' kill in the share of its damage they did, theirs to `devour`; the
+ * rest is waste. `carried` is the grams of brood each carries.
  */
 export function processHealth({
   fish,
@@ -282,6 +281,5 @@ export function processHealth({
     deadFishNames.push(`${FISH_SPECIES_DATA[f.species].name}${cause}`);
   });
 
-  const { hunters, left } = devour(survivors, survivorPaces, kills);
-  return { survivingFish: hunters, deadFishNames, deathWaste: addOrganics(deathWaste, left), vitalities, survivorPaces };
+  return { survivingFish: survivors, deadFishNames, kills, deathWaste, vitalities, survivorPaces };
 }

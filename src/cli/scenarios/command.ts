@@ -1,9 +1,10 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { performance } from 'node:perf_hooks';
 import { DEFAULT_CONFIG } from '../../simulation/config/index.js';
+import { alertLines } from '../../simulation/livestock/tolerance.js';
 import { renderDiff, type Snapshot } from './diff.js';
 import { flagOf } from './keeper.js';
-import { READINGS, type Band, type Reading } from './readings.js';
+import { READINGS, bandOf, type Band, type Reading } from './readings.js';
 import { renderHourly, renderTable, toJson } from './report.js';
 import { runScenario, type OnRefusal } from './run.js';
 import { SETUPS, findSetup, type Setup } from './setups.js';
@@ -66,7 +67,11 @@ function renderBands(setups: Setup[]): string {
   const range = ([lo, hi]: readonly [number, number]): string => `${lo}–${hi === Infinity ? '∞' : hi}`;
   const line = (r: Reading, band: Band): string =>
     `${r.label.padEnd(14)} G ${range(band.green)}  A ${range(band.amber)}${r.ofStart ? ' (× start)' : ''}  — ${band.why}`;
-  const defaults = READINGS.flatMap((r) => (r.band === undefined ? [] : [line(r, r.band)]));
+  const unstocked = alertLines({ fish: [], colonies: [] });
+  const defaults = READINGS.flatMap((r) => {
+    const band = bandOf(r, unstocked);
+    return band === undefined ? [] : [line(r, band)];
+  });
   const overrides = setups.flatMap((setup) => {
     const lines = READINGS.flatMap((r) => {
       const band = setup.bands?.[r.id];

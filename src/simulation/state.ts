@@ -309,15 +309,15 @@ export interface Equipment {
 export interface AlertState extends Record<AlgaeKind, boolean> {
   /** Water is below `waterLevelAlertLine` % of capacity */
   waterLevelCritical: boolean;
-  /** Free NH₃ is above `FREE_AMMONIA_EDGE` */
+  /** Free NH₃ is above the tank's `alertLines` */
   highAmmonia: boolean;
-  /** Nitrite is above `NITRITE_EDGE` */
+  /** Nitrite is above the tank's `alertLines` */
   highNitrite: boolean;
-  /** Nitrate is above `NITRATE_EDGE` */
+  /** Nitrate is above the tank's `alertLines` */
   highNitrate: boolean;
   /** Oxygen is below `OXYGEN_EDGE` */
   lowOxygen: boolean;
-  /** CO₂ is above `CO2_EDGE` */
+  /** CO₂ is above the tank's `alertLines` */
   highCo2: boolean;
 }
 

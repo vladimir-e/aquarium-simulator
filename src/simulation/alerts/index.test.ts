@@ -202,7 +202,7 @@ describe('waterLevelAlert', () => {
     expect(message).toContain('15.0%');
   });
 
-  it('fires exactly where the water starts to harm fish, wherever that is tuned', () => {
+  it('fires exactly where the water starts to harm livestock, wherever that is tuned', () => {
     for (const line of [30, 50, 70]) {
       const at = tuned(line);
       for (const percent of [line - 5, line, line + 5]) {
@@ -217,7 +217,8 @@ describe('waterLevelAlert', () => {
           state.resources.water,
           CAPACITY,
           at.livestock,
-          0
+          0,
+          1
         ).breakdown;
         const harmed = stressors.find((s) => s.key === 'waterLevel')!.amount > 0;
 

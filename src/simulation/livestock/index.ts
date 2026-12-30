@@ -24,7 +24,7 @@ import { serve } from '../systems/foraging.js';
 import { calculateO2Saturation } from '../core/gases.js';
 import { createLog } from '../core/logging.js';
 import { sum } from '../core/sum.js';
-import { addOrganics, scaleOrganics, type Organics } from '../core/organics.js';
+import { addOrganics, NO_ORGANICS, scaleOrganics, type Organics } from '../core/organics.js';
 import { clutchOrganics, clutchesWithMothers, developClutch } from '../systems/clutch.js';
 import { loadFish, waterToxins } from '../systems/toxicokinetics.js';
 import { speciesPace } from './species.js';
@@ -131,17 +131,16 @@ export function openLivestock(
       });
       const crowded = crowd.settle(planted, breathed, meals.slice(state.fish.length));
       const hunterMasses = health.survivingFish.map(fishMass);
-      const { hunters: survivors, left: uneaten } = devour(
-        health.survivingFish,
-        health.survivorPaces,
-        crowded.catches.map(({ preyMass, bodies }) => ({
-          bodies,
-          weights: hunterMasses.map((mass) => predatorWeight(mass, preyMass)),
-        }))
-      );
+      const catches = crowded.catches.map(({ preyMass, bodies }) => ({
+        bodies,
+        weights: hunterMasses.map((mass) => predatorWeight(mass, preyMass)),
+      }));
+      const { hunters, left } = devour(health.survivingFish, health.survivorPaces, [...health.kills, ...catches]);
+      const killsLeft = left.slice(0, health.kills.length);
+      const catchesLeft = left.slice(health.kills.length);
       return {
         state: produce(crowded.state, (draft) => {
-          draft.fish = survivors;
+          draft.fish = hunters;
           draft.clutches = clutchesWithMothers(clutches, draft.fish);
           for (const fishName of health.deadFishNames) {
             draft.logs.push(createLog(draft.tick, 'simulation', 'warning', `${fishName} died`, 'fish-died'));
@@ -149,9 +148,9 @@ export function openLivestock(
         }),
         effects: [
           ...effects,
-          ...poolEffect('waste', health.deathWaste, 'fish-death'),
+          ...poolEffect('waste', addOrganics(health.deathWaste, ...killsLeft), 'fish-death'),
           ...crowded.effects,
-          ...poolEffect('waste', uneaten, 'colony-death'),
+          ...poolEffect('waste', addOrganics(NO_ORGANICS, ...catchesLeft), 'colony-death'),
         ],
         hours: metabolism.hours,
         vitalities: health.vitalities,

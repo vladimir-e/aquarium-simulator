@@ -528,9 +528,13 @@ export {
 export { isStockableSize, MAX_STOCKED_SIZE, STOCKED_FISH_SIZE } from './livestock/create-fish.js';
 export {
   computeFishVitality,
+  coverSurface,
+  openFish,
+  openShare,
   predationStress,
   predatorWeight,
   preyVulnerability,
+  type Prey,
 } from './systems/fish-health.js';
 export {
   fishMass,

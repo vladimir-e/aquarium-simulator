@@ -3,7 +3,7 @@ import { produce } from 'immer';
 import { createSimulation, type Colony, type SimulationState } from '../../state.js';
 import { DEFAULT_CONFIG } from '../../config/index.js';
 import { ZERO_TOXINS } from '../../config/livestock.js';
-import { NO_ORGANICS, portion } from '../../core/organics.js';
+import { addOrganics, NO_ORGANICS, portion } from '../../core/organics.js';
 import { calciteSaturation } from '../../core/carbonate.js';
 import { getGhMass, getKhMass } from '../../resources/helpers.js';
 import { hourlyDraw } from '../../core/kinetics.js';
@@ -24,6 +24,8 @@ import { applyAction } from '../../actions/index.js';
 import { colonyHabitat, colonyMass, colonyOrganics, habitatFill, headCount, joinColonies, meanAnimal, meanMass, stockColony, wholeLoss } from './body.js';
 import { FISH_SPECIES_DATA, readAnimal } from '../species.js';
 import { toxinEdges } from '../tolerance.js';
+import { gutCapacity } from '../../systems/digestion.js';
+import { fishOrganics } from '../../systems/fish-body.js';
 import { liveColonyHour } from './hour.js';
 import {
   ageingRate,
@@ -362,6 +364,47 @@ describe('fish hunting a colony', () => {
     const full = at(1);
     expect(full.end.fish[0].gut.grams).toBeLessThan(1);
     expect(full.end.resources.waste.grams).toBeGreaterThan(hungry.end.resources.waste.grams);
+  });
+
+  it('feeds a nearly full hunter evenly off a fry it killed and what it caught of the colony in the same hour', () => {
+    const config = { ...DEFAULT_CONFIG, livestock: { ...livestock, hazardSeverity: 0 } };
+    const hunter = fishRecord({ id: 'angel', species: 'angelfish', size: 60 });
+    const at = (fullness: number): { swallowed: number; fry: number; fryLeft: number; colonyLeft: number } => {
+      const { livestock: hour, end } = runHour(
+        tank([stockColony('cherry_shrimp', 2000)], (draft) => {
+          draft.fish = [
+            { ...hunter, gut: ofFood(fullness * gutCapacity(hunter, PACE)) },
+            fishRecord({ id: 'fry', size: 15, health: 1e-6 }),
+          ];
+          draft.resources.food = NO_ORGANICS;
+        }),
+        config
+      );
+      expect(end.fish.map(({ id }) => id)).toEqual(['angel']);
+      const wasted = (source: string): number =>
+        sum(hour.effects.flatMap((e) => (e.source === source && e.resource === 'waste' ? [e.delta.grams] : [])));
+      const found = {
+        swallowed: end.fish[0].gut.grams - hour.hours[0].fish.gut.grams,
+        fry: fishOrganics(hour.hours[1].fish),
+        fryLeft: wasted('fish-death'),
+        colonyLeft: wasted('colony-death'),
+      };
+      const [{ colony, eaten, taken, next }] = hour.colonies;
+      const colonyLost = addOrganics(colonyOrganics(colony), taken, ...Object.values(eaten)).grams - colonyOrganics(next!).grams;
+      expect(found.swallowed + found.fryLeft + found.colonyLeft).toBeCloseTo(found.fry + colonyLost, 12);
+      return found;
+    };
+    const hungry = at(0);
+    const full = at(1);
+    const caught = hungry.swallowed + hungry.fryLeft - hungry.fry;
+    const fryEaten = full.fry - full.fryLeft;
+    const colonyEaten = caught - (full.colonyLeft - hungry.colonyLeft);
+
+    expect(hungry.fryLeft).toBeCloseTo(0, 12);
+    expect(caught).toBeGreaterThan(0);
+    expect(colonyEaten).toBeGreaterThan(0);
+    expect(fryEaten / full.fry).toBeLessThan(1);
+    expect(fryEaten / full.fry).toBeCloseTo(colonyEaten / caught, 9);
   });
 
   it('thins a colony against the same one without them', () => {

@@ -16,6 +16,7 @@ import {
   thinToFloor,
 } from './keeper.js';
 import { headCount } from '../../simulation/livestock/colonies/body.js';
+import { alertLines } from '../../simulation/livestock/tolerance.js';
 import { READINGS, gradeReading, type Grade, type ReadingId } from './readings.js';
 import { toConfig, toSeed, type Setup } from './setups.js';
 
@@ -145,6 +146,7 @@ export function runScenario(setup: Setup, { days, config, traceDay, onRefusal }:
       if (!alive.has(species)) alive.set(species, marks.map(() => 0));
       alive.get(species)![marks.indexOf(day)]! += count;
     }
+    const lines = alertLines(state);
     for (const reading of READINGS) {
       const raw = reading.read(state, config) ?? (reading.extinct && start[reading.id] !== null ? 0 : null);
       const value = raw === null ? null : round(raw, reading.digits);
@@ -152,6 +154,7 @@ export function runScenario(setup: Setup, { days, config, traceDay, onRefusal }:
         day,
         cycled: setup.cycled,
         start: start[reading.id],
+        lines,
         overrides: setup.bands,
       });
       cells[reading.id].push({ value, grade });

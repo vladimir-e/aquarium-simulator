@@ -685,7 +685,7 @@ export function readTank({ state, config, history, units }: TankInput): ReadingB
     }),
     level: fromWater('level', tape, {
       reading: read('water'),
-      sentence: `Under ${said('level', levelLine)} % of capacity the water starts to harm fish, and the engine alerts.`,
+      sentence: `Under ${said('level', levelLine)} % of capacity the water starts to harm livestock, and the engine alerts.`,
     }),
     oxygen: {
       id: 'oxygen',
