@@ -72,7 +72,7 @@ by. A kind's habitat decides how the light crosses it.
 | Film | A coat on every lit surface, leaves included, at its coverage | `coverage × (1 − e^(−algaeAbsorption × a full coat's g/cm²))` of a leaf's light |
 
 At the shipped cross-section a full bloom of green water adds 0.09 per cm to
-the water's 0.01, and a full coat of film passes 41 % of a
+the water's 0.01, and a full coat of film passes 11 % of a
 leaf's light. Through the 42 cm of a 150 L tank green water takes from the
 substrate:
 
@@ -103,20 +103,21 @@ fills, so light reaches its income through the reserve — the budget is under
 
 ### The canopy
 
-A unit spreads its leaves evenly from the floor to its height, over its own
-footprint. Light at a height inside the tank has come through the water above
+A unit spreads its leaves evenly from the floor to its height, over the floor it
+stands on. Light at a height inside the tank has come through the water above
 it and every crown that reaches higher, and each takes its Beer–Lambert share:
 the water per cm, the leaves per unit of leaf area index.
 
 ```
-u_j    = size_j / 100
-// crown j's share of the floor
+// crown j's leaf area index over the floor it stands on
+L_j    = leaf area_j / footprint_j
+// its share of the floor
 c_j    = footprint_j / (2 × depth²)
 // the share of the light crown j takes at height z
-τ_j(z) = 1 − exp(−k_L × LAI_j × u_j × max(0, 1 − z / h_j))
+τ_j(z) = 1 − exp(−k_L × L_j × max(0, 1 − z / h_j))
 
 // at the mean leaf, z_i = h_i / 2
-s_i = f × exp(k × z_i + ½ × k_L × LAI_i × (1 − u_i) − Σ_j≠i c_j × τ_j(z_i))
+s_i = f × exp(k × z_i + ½ × k_L × (LAI_i − L_i) − Σ_j≠i c_j × τ_j(z_i))
 // at the crown top
 χ_i = f × exp(k × h_i − Σ_j≠i c_j × τ_j(h_i))
 ```
@@ -130,7 +131,7 @@ area index and footprint come off its
 |---|---|
 | `k × z` | The water and green water between the substrate and the leaf, given back: a tall plant's leaves stand nearer the lamp, so a carpet loses the most to green water |
 | `f` | The film on its leaves, the same on every plant |
-| `½ × k_L × LAI × (1 − u)` | Its own crown, counted against a full unit's. A grown unit alone reads the substrate light plus that water gain; a sparser one is less self-shaded — up to ×2.0 for a sword and ×2.4 for a carpet patch or a clump |
+| `½ × k_L × (LAI − L)` | Its own crown, counted against a full unit's `LAI`. A grown unit alone reads the substrate light plus that water gain; a sparser one is less self-shaded — up to ×2.0 for a sword and ×2.4 for a clump — and a carpet, as thick at any size, never is |
 | `Σ c × τ` | Every other crown, placed at random over the floor: each takes at most its floor share, and one no taller than the leaf takes nothing |
 
 A plant reads `light × s_i` at its mean leaf, where it earns, and `light × χ_i`

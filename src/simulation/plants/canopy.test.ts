@@ -4,6 +4,7 @@ import {
   floorCover,
   floorLight,
   floorShade,
+  footprint,
   isOvergrown,
   LEAF_AREA_PER_RATE_UNIT,
   leafArea,
@@ -68,6 +69,13 @@ describe('geometry', () => {
     }
   });
 
+  it('stands on its form’s footprint once grown, and on less the smaller it is: a carpet in proportion to its size, a crown by the square of its width', () => {
+    for (const species of SPECIES) expect(footprint(unit(species))).toBeCloseTo(growthFormOf(species).footprintCm2, 12);
+    expect(footprint(unit('monte_carlo', 5))).toBeCloseTo(0.05 * GROWTH_FORMS.carpet.footprintCm2, 12);
+    const [small, tall] = [unit('amazon_sword', 12.5), unit('amazon_sword')];
+    expect(footprint(small) / footprint(tall)).toBeCloseTo((plantHeight(small, DEPTH) / plantHeight(tall, DEPTH)) ** 2, 12);
+  });
+
   it('weighs a unit’s tissue by its leaf, and reads a plant’s size back off its structure', () => {
     for (const species of SPECIES) {
       expect(tissueMass(species, 40)).toBeCloseTo(0.4 * tissueMass(species, 100), 12);
@@ -95,8 +103,8 @@ describe('canopyLight', () => {
     });
   });
 
-  it('lets a lone unit more light at its leaf as its own size falls, down to a few % of a unit', () => {
-    for (const species of SPECIES) {
+  it('lets a lone crown more light at its leaf as its own size falls, down to a few % of a unit', () => {
+    for (const species of SPECIES.filter((each) => growthFormOf(each).heightExponent > 0)) {
       let previous = 0;
       for (let size = 100; size >= A_FEW_PERCENT; size -= 0.25) {
         const [own] = light([unit(species, size)]);
@@ -104,6 +112,10 @@ describe('canopyLight', () => {
         previous = own.leaf;
       }
     }
+  });
+
+  it('lets a carpet the same light at any size: a tuft is as thick as the patch it grows into', () => {
+    for (const size of [5, 40, 100]) expect(light([unit('monte_carlo', size)])).toEqual(light([unit('monte_carlo')]));
   });
 
   it('is never shaded by a crown no taller than the leaf', () => {
@@ -160,17 +172,17 @@ describe('canopyLight', () => {
 });
 
 describe('floor cover and shade', () => {
-  it('covers the floor by footprint, grown or not, and is overgrown past it', () => {
+  it('covers the floor by what its units stand on, and is overgrown past it', () => {
     const floor = calculateFloorArea(CAPACITY);
-    const footprint = MIXED.reduce((sum, p) => sum + growthFormOf(p.species).footprintCm2, 0);
-    expect(floorCover(MIXED, CAPACITY)).toBeCloseTo(footprint / floor, 12);
+    const stoodOn = MIXED.reduce((sum, p) => sum + footprint(p), 0);
+    expect(floorCover(planted(MIXED), CAPACITY)).toBeCloseTo(stoodOn / floor, 12);
 
     const tank = (plants: Plant[]): Pick<SimulationState, 'plants' | 'tank'> => ({
       plants,
       tank: { capacity: CAPACITY, hardscapeSlots: 0 },
     });
     const swords = (n: number): Plant[] =>
-      Array.from({ length: n }, (_, i) => plantRecord({ id: `s${i}`, species: 'amazon_sword', size: 50 }));
+      Array.from({ length: n }, (_, i) => plantRecord({ id: `s${i}`, species: 'amazon_sword', size: 100 }));
     const fit = Math.floor(floor / GROWTH_FORMS.rosette.footprintCm2);
     expect(isOvergrown(tank(swords(fit)))).toBe(false);
     expect(isOvergrown(tank(swords(fit + 1)))).toBe(true);

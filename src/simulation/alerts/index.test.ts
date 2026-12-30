@@ -36,7 +36,7 @@ import {
 } from '../livestock/tolerance.js';
 import { createSimulation, type AlertState, type SimulationState } from '../state.js';
 import { getPh } from '../core/carbonate.js';
-import { ALGAE_KINDS, type AlgaeKind } from '../algae/index.js';
+import { ALGAE_KINDS, bloomCoverage, type AlgaeKind } from '../algae/index.js';
 
 const CAPACITY = 100;
 const config = DEFAULT_CONFIG;
@@ -61,6 +61,9 @@ const ppm =
     draft.resources[resource] = value * draft.resources.water;
   };
 
+/** The coverage line, as near under it as grams of bloom read back. */
+const ON_THE_LINE = BLOOM_COVERAGE_LINE * (1 - 1e-12);
+
 const CASES: Case[] = [
   {
     alert: waterLevelAlert,
@@ -84,7 +87,7 @@ const CASES: Case[] = [
       },
       firing: BLOOM_COVERAGE_LINE + 5,
       quiet: BLOOM_COVERAGE_LINE / 2,
-      edge: { value: BLOOM_COVERAGE_LINE, fires: false },
+      edge: { value: ON_THE_LINE, fires: false },
       decimals: 1,
     })
   ),
@@ -256,19 +259,19 @@ describe('bloomAlert', () => {
     for (let mass = 5; mass <= 95; mass += 5) {
       for (const state of [planted(kind, mass), unplanted(kind, mass)]) {
         const taken = plantLightTaken(state, config.optics)[kind] * 100;
-        expect(fires(kind, state)).toBe(mass > BLOOM_COVERAGE_LINE || taken > PLANT_LIGHT_LINE);
+        expect(fires(kind, state)).toBe(bloomCoverage(state, kind) > BLOOM_COVERAGE_LINE || taken > PLANT_LIGHT_LINE);
       }
     }
   });
 
   it.each(ALGAE_KINDS)('fires for %s at its coverage line on the light it takes alone, once that passes its line', (kind) => {
     const dense = attenuated('max');
-    const state = planted(kind, BLOOM_COVERAGE_LINE);
+    const state = planted(kind, ON_THE_LINE);
 
     expect(plantLightTaken(state, dense.optics)[kind] * 100).toBeGreaterThan(PLANT_LIGHT_LINE);
     expect(fires(kind, state, dense)).toBe(true);
     expect(fires(kind, state, attenuated('min'))).toBe(false);
-    expect(fires(kind, unplanted(kind, BLOOM_COVERAGE_LINE), dense)).toBe(false);
+    expect(fires(kind, unplanted(kind, ON_THE_LINE), dense)).toBe(false);
   });
 
   it('is each kind’s own: one kind’s bloom raises its flag alone', () => {

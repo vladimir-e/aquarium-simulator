@@ -30,8 +30,10 @@ export const CARE_SHEET_PHOTOPERIOD = 8;
 
 /** What a plant species and a bloom are both written in. */
 export interface FloraTraits {
-  /** Relative growth rate: the pace its tissue fixes and respires at, against a leaf at 1. */
+  /** Relative growth rate: the pace its tissue fixes at, against a leaf at 1. */
   growthRate: number;
+  /** The pace its tissue owes its upkeep at, against a leaf at 1. */
+  upkeepRate: number;
   /** PAR at the low end of its band. */
   lowLight: number;
   tolerableTemp: readonly [number, number];
@@ -78,7 +80,7 @@ export function growthTaper(fill: number): number {
   return Math.max(0, 1 - fill / 100);
 }
 
-/** Rate units its metabolism runs at: the rate units its tissue is, at its growth rate. */
+/** Rate units it fixes carbon at: the rate units its tissue is, at its growth rate. */
 export function metabolicRateUnits(tissueRateUnits: number, traits: FloraTraits): number {
   return tissueRateUnits * traits.growthRate;
 }

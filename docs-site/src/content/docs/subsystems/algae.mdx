@@ -161,7 +161,7 @@ holds each kind's traits, defined beside the plant species.
 | Name | Meaning | Green water | Film |
 |---|---|---|---|
 | `habitat` | Where it lives | column | surfaces |
-| `growthRate` | The pace its tissue fixes and burns at, on the plants' scale | `10` | `4` |
+| `growthRate` · `upkeepRate` | The paces its tissue fixes and burns at, on the plants' scale | `10` · `10` | `4` · `4` |
 | `hardiness` | Scales every harm by `1 − hardiness` | `0.4` | `0.4` |
 | `lowLight` | PAR at the bottom of its band: its rated day over a care-sheet day, and `Ik` at `saturationIrradianceFactor ×` it | `6` PAR | `6` PAR |
 | `nutrientDemand` | Its demand tier for potassium and iron, as a plant's | low | low |
@@ -171,7 +171,7 @@ holds each kind's traits, defined beside the plant species.
 | `ammoniaHalfSaturation` | Total ammonia, as NH₃, it meets half its nitrogen need on | `0.5` ppm | `0.02` ppm |
 | `nitrateHalfSaturation` | Nitrate it meets half its nitrogen need on | `2` ppm | `1` ppm |
 | `phosphateHalfSaturation` | Phosphate it meets half its phosphorus need on | `0.2` ppm | `0.02` ppm |
-| `tissueDensity` | Organic matter a full habitat holds | `0.03` g/L | `0.0003` g/cm² |
+| `tissueDensity` | Organic matter a full habitat holds | `0.03` g/L | `0.00075` g/cm² |
 | `sinkingSpeed` | How fast its cells sink | `0.1` m/day | `0` |
 | `sporeRate` | Coverage that lands an hour, through the taper | `0.0002` | `0.002` |
 | `quotaMin` | Q_min of N · P · K · Fe | `25 · 1.5 · 4 · 0.03` mg/g | `34 · 1.7 · 4 · 0.03` mg/g |

@@ -27,20 +27,19 @@ const inEngineUnits = (quota: Readonly<NutrientVector>): NutrientVector =>
   mapNutrients((n) => quota[n] * NUTRIENT_PER_ELEMENT[n]);
 
 function floraParams(
-  { growthRate }: Pick<FloraTraits, 'growthRate'>,
+  { growthRate, upkeepRate }: Pick<FloraTraits, 'growthRate' | 'upkeepRate'>,
   kappa: number,
   { quotaMin, quotaMax, storeFillDays }: Quotas,
   plantsConfig: PlantsConfig,
   vigour = 0
 ): FloraParams {
-  const photosynthatePerGram =
-    (growthRate * plantsConfig.co2PerRateUnit * CO2_TO_CH2O_MASS_RATIO) / (MG_PER_G * TISSUE_PER_RATE_UNIT);
-  const pAm = (1 + vigour) * plantsConfig.basePhotosynthesisRate * photosynthatePerGram;
+  const photosynthatePerGram = (plantsConfig.co2PerRateUnit * CO2_TO_CH2O_MASS_RATIO) / (MG_PER_G * TISSUE_PER_RATE_UNIT);
+  const pAm = (1 + vigour) * growthRate * plantsConfig.basePhotosynthesisRate * photosynthatePerGram;
   return {
     pAm,
     v: pAm / plantsConfig.reserveCapacity,
     kappa,
-    pM: plantsConfig.baseRespirationRate * photosynthatePerGram,
+    pM: upkeepRate * plantsConfig.baseRespirationRate * photosynthatePerGram,
     EG: 1 / plantsConfig.growthEfficiency,
     kappaG: plantsConfig.growthEfficiency,
     qMin: inEngineUnits(quotaMin),

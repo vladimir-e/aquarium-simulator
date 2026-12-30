@@ -78,7 +78,7 @@ export interface PlantSpeciesData {
    * about 0.01. Set by hand.
    */
   bicarbonateAffinity: number;
-  /** Relative growth rate: its growth, its healing and the pace its leaf metabolises at */
+  /** Relative growth rate: the pace its leaf fixes carbon at, and through {@link upkeepRate} what it owes. */
   growthRate: number;
   /** Nutrient demand tier */
   nutrientDemand: NutrientDemand;
@@ -194,10 +194,23 @@ export function growthFormOf(species: PlantSpecies): GrowthFormData {
   return GROWTH_FORMS[PLANT_SPECIES_DATA[species].growthForm];
 }
 
+/**
+ * How a leaf's upkeep follows its growth rate across species. From the slow
+ * isoetids to the fast elodeids of lakes, submerged leaves differ 25-fold in
+ * the most they photosynthesise and only fourfold in what they respire in the
+ * dark (Nielsen & Sand-Jensen 1989, in Pedersen, Colmer & Sand-Jensen 2013,
+ * Front. Plant Sci. 4:140), so a slow plant spends more of what it fixes on
+ * standing still.
+ */
+const UPKEEP_EXPONENT = Math.log(4) / Math.log(25);
+
+const upkeepRate = (growthRate: number): number => growthRate ** UPKEEP_EXPONENT;
+
 function readTraits(species: PlantSpecies): FloraTraits {
   const { growthRate, tolerableLight, tolerableTemp, tolerablePH, bicarbonateAffinity } = PLANT_SPECIES_DATA[species];
   return {
     growthRate,
+    upkeepRate: upkeepRate(growthRate),
     lowLight: tolerableLight[0],
     tolerableTemp,
     thermal: floraThermal(tolerableTemp),

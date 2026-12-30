@@ -262,13 +262,13 @@ describe('floorPlanted', () => {
   const capacity = 1000;
   const carpets = (count: number): SimulationState => {
     const state = createSimulation({ tankCapacity: capacity, tapKh: 2 });
-    const [plant] = applyAction(tank(capacity), { type: 'addPlant', species: 'monte_carlo' }).state
+    const [plant] = applyAction(tank(capacity), { type: 'addPlant', species: 'monte_carlo', initialSize: 100 }).state
       .plants;
     return { ...state, plants: Array.from({ length: count }, () => plant) };
   };
   const fill = Math.ceil(calculateFloorArea(capacity) / growthFormOf('monte_carlo').footprintCm2);
 
-  it('reads the floor the planting claims while it fits, never a line it has not reached', () => {
+  it('reads the floor the planting covers while it fits, never a line it has not reached', () => {
     for (const count of [1, fill - 1]) {
       const cover = floorCover(carpets(count).plants, capacity);
       expect(floorPlanted(carpets(count))).toBe(`floor ${Math.floor(cover * 100)} % planted`);
@@ -279,7 +279,7 @@ describe('floorPlanted', () => {
     for (const count of [fill, fill * 3]) {
       const cover = floorCover(carpets(count).plants, capacity);
       expect(cover).toBeGreaterThan(1);
-      expect(floorPlanted(carpets(count))).toBe(`floor outgrown · ${Math.ceil(cover * 100)} % claimed`);
+      expect(floorPlanted(carpets(count))).toBe(`floor outgrown · ${Math.ceil(cover * 100)} % covered`);
     }
   });
 });

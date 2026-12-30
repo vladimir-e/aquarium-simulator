@@ -8,7 +8,7 @@ import type { Plant, SimulationState } from '../state.js';
 import { calculateFloorArea } from '../core/geometry.js';
 import type { PlantSpecies } from '../plants/species.js';
 import { PLANT_SPECIES_DATA, growthFormOf } from '../plants/species.js';
-import { floorShare, plantedFootprint } from '../plants/canopy.js';
+import { claimedFloor, floorShare, unitOf } from '../plants/canopy.js';
 import { createLog } from '../core/logging.js';
 import { createPlant, DEFAULT_PLANT_SIZE, isPlantableSize, MIN_PLANTABLE_SIZE } from '../plants/create-plant.js';
 import { disturbBed } from '../equipment/index.js';
@@ -18,7 +18,7 @@ export interface PlantFootprintResult {
   ok: boolean;
   /** Rejection message when `!ok`; empty string when it fits. */
   message: string;
-  /** Floor the planting leaves free, cm². */
+  /** Floor the planting leaves unclaimed, cm². */
   free: number;
   /** Floor one unit of the species claims, cm². */
   needed: number;
@@ -26,8 +26,8 @@ export interface PlantFootprintResult {
 
 /**
  * Single source of truth for the {@link addPlant} floor budget — the comparison
- * and its rejection message. A unit fits when its footprint fits the floor the
- * planting leaves free; an epiphyte on the rock claims its plan view like any
+ * and its rejection message. A unit claims the footprint it will have grown, and
+ * fits where the rest of the planting leaves that much unclaimed; an epiphyte on the rock claims its plan view like any
  * other. Mirrors {@link checkFishCapacity}.
  */
 export function checkPlantFootprint(
@@ -35,7 +35,7 @@ export function checkPlantFootprint(
   species: PlantSpecies,
   tankCapacity: number
 ): PlantFootprintResult {
-  const free = Math.max(0, calculateFloorArea(tankCapacity) - plantedFootprint(plants));
+  const free = Math.max(0, calculateFloorArea(tankCapacity) - claimedFloor(plants));
   const needed = growthFormOf(species).footprintCm2;
   const ok = needed <= free;
   return {
@@ -124,7 +124,7 @@ export function removePlant(
   const newState = produce(state, (draft) => {
     draft.plants.splice(plantIndex, 1);
     if (plantData.growthForm !== 'attached') {
-      disturbBed(draft, floorShare(plant.species, draft.tank.capacity));
+      disturbBed(draft, floorShare(unitOf(plant), draft.tank.capacity));
     }
 
     draft.logs.push(

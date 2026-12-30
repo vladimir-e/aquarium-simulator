@@ -3,7 +3,24 @@ import { nitrogenCycleDefaults } from '../../simulation/config/index.js';
 import { COLONY_KEYS, HABITATS } from '../../simulation/resources/index.js';
 import { OXYGEN_EDGE } from '../../simulation/livestock/tolerance.js';
 import type { Schedule } from '../../keeper/index.js';
-import { COMMUNITY, NANO_SHRIMP, OVERCROWDED, change, fish, ration, scape, scrub, topOff, trim, weekly, type Recipe } from '../../presets/authoring.js';
+import {
+  COMMUNITY,
+  NANO_SHRIMP,
+  OVERCROWDED,
+  change,
+  dose,
+  fish,
+  injected,
+  lit,
+  plant,
+  ration,
+  scape,
+  scrub,
+  topOff,
+  trim,
+  weekly,
+  type Recipe,
+} from '../../presets/authoring.js';
 import { BETTA_NANO, breedingPair, GUPPY_PAIR, HOT, LONG_DAYS_PLANTED, LONG_DAYS_SPARSE, LOW_FLOW, OLD_TANK, SNAIL_BOOM, cycled } from '../scenarios/recipes.js';
 import { overfed, setup, type Setup } from '../scenarios/setups.js';
 import type { Life } from './life.js';
@@ -14,6 +31,12 @@ const plainTank = (id: string, tank: Partial<Recipe['tank']>, days: number, sche
   ...setup(id, id, { ...LOW_FLOW, id, tank: { ...LOW_FLOW.tank, tankCapacity: 75, ...tank }, life: days === 0 ? [] : cycled(days), age: days }),
   keeper: { schedule },
 });
+
+/** The same tank planted on its first day. */
+const plantedTank = (id: string, tank: Partial<Recipe['tank']>, plants: Schedule, days: number, schedule: Schedule): Setup => {
+  const { recipe, ...kept } = plainTank(id, tank, days, schedule);
+  return { ...kept, recipe: { ...recipe, life: [...plants, ...recipe.life] } };
+};
 
 /** A ppm of ammonia into a tank in one go, once a filter made over on day 1 has settled. */
 const SPILL = { on: 30, action: { type: 'doseAmmonia', ppm: 1 } } as const;
@@ -81,6 +104,37 @@ const inCoolRoom = (tank: SimulationState): SimulationState => ({ ...tank, envir
 
 const jungle = uncut(setup('long-days-planted', 'a planted floor nobody cuts', LONG_DAYS_PLANTED));
 const cooked = setup('hot', 'a planted community in a 90 °F room', HOT);
+
+/** Tufts of monte carlo set a few centimetres apart over soil, and never cut. */
+const freshCarpet = plainTank(
+  'fresh-carpet',
+  {
+    tankCapacity: 60,
+    filter: { enabled: true, type: 'canister' },
+    light: lit(110, 8),
+    co2Generator: injected(1, 8),
+    autoDoser: { enabled: true, doseAmountMl: 1, startHour: 10 },
+    substrate: { type: 'aqua_soil' },
+  },
+  0,
+  [...plant(1, 'monte_carlo', 18, 30), weekly(change(0.5, 0)), scrub, topOff]
+);
+
+const covers = (tank: Life, ...days: readonly number[]): string => days.map((day) => `${tank.at('cover', day).toFixed(2)} on day ${day}`).join(', ');
+
+const SLOW_GROWERS: Schedule = [...plant(1, 'java_fern', 2), ...plant(1, 'anubias', 2)];
+/** Ferns and anubias under an ordinary light and no fish, their leaves wiped each week or never. */
+const slowGrowers = (id: string, ...wiped: Schedule): Setup =>
+  plantedTank(id, { light: lit(60, 10) }, SLOW_GROWERS, 42, [weekly(change(0.25)), topOff, dose(2), ...wiped]);
+
+const allSorts = plantedTank(
+  'all-sorts',
+  { light: lit(80, 8), co2Generator: injected(1, 8), substrate: { type: 'aqua_soil' } },
+  [...plant(1, 'monte_carlo', 4), ...plant(1, 'amazon_sword', 1), ...SLOW_GROWERS],
+  14,
+  [weekly(change(0.25)), scrub, topOff, dose(2)]
+);
+const PLANTS = ['monte_carlo', 'amazon_sword', 'java_fern', 'anubias'] as const;
 
 const neglected = setup('old-tank', 'soft tap, changed 10 % a month', OLD_TANK);
 const RESCUE_DAY = 300;
@@ -288,6 +342,61 @@ export const STORIES: readonly Story[] = [
         says('with CO₂ they outgrow themselves without it', fed > 1.5 * unfed, `${percent(fed)} of their size in six weeks against ${percent(unfed)}`),
         says('and grow half again as large', fed > 1.5, percent(fed)),
         says('in the dark they die back', unlit < 0.5, percent(unlit)),
+      ];
+    },
+  }),
+  story({
+    id: 'carpet-closes',
+    tells: 'A carpet planted in tufts closes over its floor in four to eight weeks under CO₂',
+    days: 56,
+    tanks: { tank: freshCarpet },
+    check: ({ tank }) => [
+      says('bare floor still shows at four weeks', tank.at('cover', 28) < 1, covers(tank, 2, 28)),
+      says('and none at eight', tank.at('cover', 56) >= 1, covers(tank, 56)),
+    ],
+  }),
+  story({
+    id: 'carpet-without-co2',
+    tells: 'The same carpet without CO₂ takes three to six months',
+    days: 180,
+    sampleEvery: 24,
+    tanks: { tank: without('co2Generator', freshCarpet) },
+    check: ({ tank }) => [
+      says('bare floor still shows at three months', tank.at('cover', 90) < 1, covers(tank, 2, 90)),
+      says('and none at six', tank.at('cover', 180) >= 1, covers(tank, 120, 180), {
+        asks: 'how does a carpet close in half a year on the CO₂ a room’s air alone holds: on what the soil’s rot gives its roots?',
+        excuses: 'cover up by half in four months',
+        within: tank.at('cover', 120) > 1.5 * tank.at('cover', 2),
+      }),
+    ],
+  }),
+  story({
+    id: 'film-smothers-slow-growers',
+    tells: 'Film left to coat the leaves of ferns and anubias wears them down, and wiped off each week they grow',
+    days: 300,
+    sampleEvery: 24,
+    tanks: { coated: slowGrowers('coated'), wiped: slowGrowers('wiped', scrub) },
+    check: ({ coated, wiped }) => {
+      const grown = (tank: Life): string => [1, 100, 200, 300].map((day) => tank.at('plant_size', day).toFixed(0)).join(' → ');
+      return [
+        says('left alone, the film coats everything', coated.low('film', 100).value > 90, `coverage never under ${coated.low('film', 100).value.toFixed(0)} from day 100`),
+        says('under it they lose ground month after month', coated.at('plant_size', 300) < 0.9 * coated.at('plant_size', 200) && coated.at('plant_size', 200) < coated.at('plant_size', 100), `size ${grown(coated)}`),
+        says('wiped, they at least double', wiped.at('plant_size', 300) > 2 * wiped.at('plant_size', 1), `size ${grown(wiped)}`),
+      ];
+    },
+  }),
+  story({
+    id: 'blackout',
+    tells: 'Plants sit out a week’s blackout, and left in the dark they go in the order they grow, over weeks',
+    days: 90,
+    tanks: { week: withDay(allSorts, { on: 1, action: { type: 'switchOff', device: 'light', hours: 7 * 24 } }), dark: without('light', allSorts) },
+    check: ({ week, dark }) => {
+      const gone = PLANTS.map((species) => Array.from({ length: 90 }, (_, i) => i + 1).find((day) => dark.alive(species, day) === 0) ?? Infinity);
+      return [
+        says('a week costs no plant its life', PLANTS.every((species) => week.alive(species, 30) >= week.alive(species, 1)), PLANTS.map((species) => `${species.replace('_', ' ')} ${week.alive(species, 1)} → ${week.alive(species, 30)}`).join(', ')),
+        says('and three weeks on they stand healthy and larger', week.at('plant_cond', 30) > 95 && week.at('plant_size', 30) > week.at('plant_size', 1), `condition ${week.low('plant_cond').value.toFixed(0)} % at its lowest, ${week.at('plant_cond', 30).toFixed(0)} on day 30`),
+        says('in the dark for good, the carpet goes first and the anubias last', gone.every((day, i) => i === 0 || day > gone[i - 1]!), PLANTS.map((species, i) => `${species.replace('_', ' ')} on day ${gone[i]}`).join(', ')),
+        says('none in its first ten days, and all inside ten weeks', gone[0]! > 10 && gone.at(-1)! <= 70, `days ${gone[0]} to ${gone.at(-1)}`),
       ];
     },
   }),

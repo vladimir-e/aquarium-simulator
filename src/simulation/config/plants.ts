@@ -37,7 +37,7 @@ export interface PlantsConfig {
   saturationIrradianceFactor: number;
 
   // Respiration and oxygen
-  /** Respiration rate per rate unit of leaf at growth rate 1, per hour. */
+  /** Respiration rate per rate unit of leaf at upkeep rate 1, per hour. */
   baseRespirationRate: number;
   /**
    * Dissolved O2 (mg/L) half-saturating the oxygen pace ω, read against
@@ -121,21 +121,22 @@ export const plantsDefaults: PlantsConfig = {
   basePhotosynthesisRate: 0.7,
   // Submerged plants that take only free CO2 half-saturate at roughly 2–9
   // mg/L. A low-need epiphyte runs at 44 % of its rate on the 1.2 mg/L a
-  // room's air alone holds and a carpet at 13 %; at an injected 25 mg/L the two
-  // read 94 % and 76 %.
+  // room's air alone holds and a carpet at 19 %; at an injected 25 mg/L the two
+  // read 94 % and 83 %. The carpet's is a fit to growers' figures for monte
+  // carlo: a floor closed in 4–8 weeks under CO2, and in 3–6 months without.
   lowCo2HalfSaturation: 1.5,
   mediumCo2HalfSaturation: 3,
-  highCo2HalfSaturation: 8,
+  highCo2HalfSaturation: 5,
   // A species saturates at twice the PAR its band starts at. What that reads
   // across the roster, and why it lands where the literature does, is in
   // `plants/species.ts`.
   saturationIrradianceFactor: 2.0,
 
-  // Maintenance, owed 24/7 — a share of the rate at saturating light and
-  // carbon, just under the 5–15 % the macrophyte literature reports against
-  // light-saturated gross photosynthesis at 25 °C. On the 1.2 mg/L a
-  // room's air alone holds it is 7–23 % of what a plant that takes no
-  // bicarbonate actually fixes, low-need to high-need.
+  // Maintenance, owed 24/7 — 3 % of the rate at saturating light and carbon
+  // for a leaf at growth rate 1, from 2 % of a monte carlo's to 6 % of an
+  // anubias's by the pace each owes at (`upkeepRate`), the low end of the
+  // 5–15 % the macrophyte literature reports. On the 1.2 mg/L a room's air
+  // alone holds it is 10–13 % of what each actually fixes.
   baseRespirationRate: 0.021,
   // Submerged tissue takes its oxygen out of the water across a boundary layer
   // rather than out of air, so the limit a plant meets is diffusion into the

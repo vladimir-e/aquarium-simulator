@@ -11,6 +11,7 @@ Format: - **Feature name** (#PR) - One short sentence (under ~150 chars)
 
 ## Unreleased
 
+- **Plants and their floor** (#92) - a unit stands on the floor its size takes; slow plants owe more upkeep; film smothers leaves; breaking.
 - **Populations find their level** (#91) - fish hunt eggs, fry and colonies by search and gape; shop fish are seven months old; rationed snails live on mulm; breaking.
 - **The biofilter from the literature** (#90) - Nitrosomonas can start a tank and comammox take it over; acid water stalls the cycle; breaking.
 - **Whole tanks are validated** (#89) - `npm run validate` runs every preset and hobby story; runs return a `history`; `/readings` export; breaking.

@@ -5,9 +5,11 @@ import { NUTRIENTS, type Nutrient, type VectorMeta } from '../config/nutrients.j
 import { CO2_TO_CH2O_MASS_RATIO } from '../core/chemistry.js';
 import { maxReserveDensity, structureOrganics } from '../systems/reserve.js';
 import { carbonCapacity, offerCarbon, photosynthateOf, plantFixer } from '../systems/photosynthesis.js';
-import { floraStressors, metabolicRateUnits } from '../systems/flora.js';
+import { HOURS_PER_DAY } from '../core/clock.js';
+import { lightSaturationFactor, monodFactor } from '../core/kinetics.js';
+import { CARE_SHEET_PHOTOPERIOD, floraStressors, metabolicRateUnits, saturationIrradiance, TISSUE_PER_RATE_UNIT } from '../systems/flora.js';
 import { rateUnits, tissueMass } from '../plants/canopy.js';
-import { PLANT_SPECIES_DATA, plantTraits, type PlantSpecies } from '../plants/species.js';
+import { getCo2HalfSaturation, PLANT_SPECIES_DATA, plantTraits, type PlantSpecies } from '../plants/species.js';
 import { ALGAE, ALGAE_KINDS, bloomRateUnits, bloomTissue } from '../algae/index.js';
 import { plantRecord } from '../tests/plant.js';
 import { freeCarbon } from '../tests/carbon.js';
@@ -17,19 +19,21 @@ import { createSimulation } from '../state.js';
 const config = plantsDefaults;
 const SPECIES = Object.keys(PLANT_SPECIES_DATA) as PlantSpecies[];
 
-/** A unit's tissue in grams and the rate units it metabolises at. */
+/** A unit's tissue in grams, and the rate units it fixes at and owes its upkeep on. */
 const units = [
   ...SPECIES.map((species) => ({
     name: species,
     p: plantParams(species, config),
     grams: tissueMass(species, 60),
     rated: metabolicRateUnits(rateUnits({ species, size: 60 }), plantTraits(species)),
+    owing: rateUnits({ species, size: 60 }) * plantTraits(species).upkeepRate,
   })),
   ...ALGAE_KINDS.map((kind) => ({
     name: kind,
     p: bloomParams(kind, config),
     grams: bloomTissue(40, 120, ALGAE[kind]),
     rated: bloomRateUnits(bloomTissue(40, 120, ALGAE[kind]), ALGAE[kind]),
+    owing: (bloomTissue(40, 120, ALGAE[kind]) / TISSUE_PER_RATE_UNIT) * ALGAE[kind].upkeepRate,
   })),
 ];
 
@@ -37,14 +41,14 @@ const PACE = { supply: 1.4 };
 
 const close = (a: number, b: number): boolean => Math.abs(a - b) <= 1e-9 * Math.abs(b);
 
-describe.each(units)('$name', ({ p, grams, rated }) => {
+describe.each(units)('$name', ({ p, grams, rated, owing }) => {
   it('assimilates at saturation the photosynthate its rate units fix', () => {
     const [offered] = offerCarbon([{ capacity: carbonCapacity(rated, 1, PACE, config), co2HalfSaturation: 0, bicarbonateAffinity: 0 }], freeCarbon(1e9), 100);
     expect(close(PACE.supply * p.pAm * grams, photosynthateOf(offered))).toBe(true);
   });
 
-  it('owes in maintenance the base respiration rate’s share of what its rate units fix', () => {
-    const fixed = rated * config.co2PerRateUnit * config.baseRespirationRate;
+  it('owes in maintenance the base respiration rate on the rate units it owes on', () => {
+    const fixed = owing * config.co2PerRateUnit * config.baseRespirationRate;
     expect(close(p.pM * grams, (fixed * CO2_TO_CH2O_MASS_RATIO) / 1000)).toBe(true);
   });
 
@@ -62,13 +66,25 @@ describe('pace', () => {
   const slow = plantParams('anubias', config);
   const fast = plantParams('monte_carlo', config);
   const ratio = PLANT_SPECIES_DATA.monte_carlo.growthRate / PLANT_SPECIES_DATA.anubias.growthRate;
-  const paced = ['pAm', 'v', 'pM'] as const;
+  const paced = ['pAm', 'v'] as const;
   const unpaced: readonly (keyof FloraParams)[] = ['kappa', 'EG', 'kappaG', 'qMin', 'qMax', 'storeFillRate'];
 
-  it('runs every carbon rate faster by its growth rate alone, and nothing else', () => {
+  it('fixes and mobilises faster by its growth rate, and paces nothing else but its upkeep by it', () => {
     expect(paced.every((key) => close(fast[key], ratio * slow[key]))).toBe(true);
     expect(close(maxReserveDensity(fast), maxReserveDensity(slow))).toBe(true);
     expect(unpaced.every((key) => JSON.stringify(fast[key]) === JSON.stringify(slow[key]))).toBe(true);
+  });
+
+  it('owes more upkeep the faster it grows, and less of what it fixes', () => {
+    expect(fast.pM).toBeGreaterThan(slow.pM);
+    expect(fast.pM / fast.pAm).toBeLessThan(slow.pM / slow.pAm);
+  });
+
+  it('owes a quarter the upkeep at a twenty-fifth of the photosynthesis, as submerged leaves do', () => {
+    const upkeep = (species: PlantSpecies): number => Math.log(plantTraits(species).upkeepRate);
+    const growth = (species: PlantSpecies): number => Math.log(plantTraits(species).growthRate);
+    const slope = (upkeep('monte_carlo') - upkeep('anubias')) / (growth('monte_carlo') - growth('anubias'));
+    expect(25 ** slope).toBeCloseTo(4, 10);
   });
 
   it('fills every kind’s reserve to the plants’ E_m', () => {
@@ -80,6 +96,24 @@ describe('pace', () => {
       everyKind(plantsConfig).every((p) => close(maxReserveDensity(p), plantsConfig.reserveCapacity));
     expect(fills(config)).toBe(true);
     expect(fills({ ...config, reserveCapacity: 2 * config.reserveCapacity })).toBe(true);
+  });
+});
+
+describe.each(SPECIES)('%s breaking even', (species) => {
+  const p = plantParams(species, config);
+  const traits = plantTraits(species);
+  /** What a care-sheet day fixes over what the whole day burns. */
+  const dayPaid = (par: number, co2: number): number =>
+    (CARE_SHEET_PHOTOPERIOD *
+      p.pAm *
+      lightSaturationFactor(par, saturationIrradiance(traits, config)) *
+      monodFactor(co2, getCo2HalfSaturation(species, config))) /
+    (HOURS_PER_DAY * p.pM);
+
+  it('pays its upkeep at the low end of its band on the CO₂ a room’s air alone holds, and not at a third of it', () => {
+    const ROOM_AIR = 1.2;
+    expect(dayPaid(traits.lowLight, ROOM_AIR)).toBeGreaterThan(1);
+    expect(dayPaid(traits.lowLight / 3, ROOM_AIR)).toBeLessThan(1);
   });
 });
 
