@@ -244,6 +244,7 @@ describe('bacteriaReadout', () => {
   it('reads the colony’s load net of what the flora take, down to none where they take it all', () => {
     const state = produce(aobClearingAtTrace(0.5), (draft) => {
       draft.resources.ammonia = getMassFromPpm(0.05, draft.resources.water);
+      draft.resources.kh /= 4;
     });
     const ahead = readHourAhead(state, config);
     const { rates } = bacteriaReadout(state, config, ahead);

@@ -201,7 +201,7 @@ describe('hardscapeUpdate', () => {
   const tank = (hardscape: HardscapeType[]): SimulationState =>
     createSimulation({
       tankCapacity: 100,
-      tapKh: 4,
+      tapKh: 2,
       hardscape: { items: hardscape.map((type, i) => ({ id: String(i), type })) },
     });
 

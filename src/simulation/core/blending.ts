@@ -45,7 +45,7 @@ export function blendTemperature(
  * @param existingVolume - Volume of existing water (L)
  * @param addedConc - Concentration of water being added (mg/L)
  * @param addedVolume - Volume of water being added (L)
- * @returns Blended concentration (mg/L), rounded to 2 decimal places
+ * @returns Blended concentration (mg/L)
  */
 export function blendConcentration(
   existingConc: number,
@@ -59,8 +59,5 @@ export function blendConcentration(
     return existingConc;
   }
 
-  const blended =
-    (existingConc * existingVolume + addedConc * addedVolume) / totalVolume;
-
-  return +blended.toFixed(2);
+  return (existingConc * existingVolume + addedConc * addedVolume) / totalVolume;
 }

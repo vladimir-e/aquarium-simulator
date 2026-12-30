@@ -19,7 +19,7 @@ import { repairAsked } from '../systems/reserve.js';
 import { FISH_COMPOSITION, fishParams } from '../systems/fish-body.js';
 import type { VitalityResult } from '../systems/vitality.js';
 import type { Pace } from '../systems/digestion.js';
-import { calculateO2Saturation } from '../systems/gas-exchange.js';
+import { calculateO2Saturation } from '../core/gases.js';
 import { mintAmmonia } from '../systems/nitrogen-cycle.js';
 import { createLog } from '../core/logging.js';
 import { NO_ORGANICS, scaleOrganics, type Organics } from '../core/organics.js';
@@ -44,7 +44,7 @@ export interface LivestockProcessingResult {
 
 /** The pace every fish in the tank runs at this hour, in `fish` order. */
 export function tankPaces(state: Pick<SimulationState, 'fish' | 'resources'>, config: TunableConfig): Pace[] {
-  const saturation = calculateO2Saturation(state.resources.temperature, config.gasExchange);
+  const saturation = calculateO2Saturation(state.resources.temperature);
   return state.fish.map((fish) => fishPace(fish, state.resources, saturation, config.livestock));
 }
 

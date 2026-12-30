@@ -14,17 +14,14 @@
 
 import { bandThermal, monodFactor, type ThermalParams } from '../core/kinetics.js';
 import { MW_N, MW_NH3, MW_NO2 } from '../core/chemistry.js';
+import type { Film } from '../core/film.js';
+import { calculateO2Saturation } from '../core/gases.js';
 
 /**
- * Dissolved O2 in air-saturated freshwater at 25 °C, mg/L — the water the
+ * Dissolved O2 in air-saturated freshwater at 25 °C, 8.26 mg/L — the water the
  * cultures below were measured in, and close to what a healthy tank holds.
- *
- * A literal rather than `calculateO2Saturation(25)`: that function
- * lives in `systems/`, and no other constant in `config/` reaches across that
- * boundary. `config/index.test.ts` holds the two together to a part in a
- * million, which buys the same protection without the dependency.
  */
-export const AIR_SATURATED_O2 = 8.38;
+export const AIR_SATURATED_O2 = calculateO2Saturation(25);
 
 const AOB_OXYGEN_HALF_SATURATION = 0.3;
 const NOB_OXYGEN_HALF_SATURATION = 1.1;
@@ -40,10 +37,8 @@ const NOB_AT_AIR_SATURATION = monodFactor(AIR_SATURATED_O2, NOB_OXYGEN_HALF_SATU
  */
 export const NITRIFIER_THERMAL: ThermalParams = bandThermal(8140, [10, 32]);
 
-/** Diffusivity of ammonia, nitrite and oxygen alike in water, cm²/h: 2×10⁻⁵ cm²/s. */
-export const SOLUTE_DIFFUSIVITY = 2e-5 * 3600;
-
-export interface NitrogenCycleConfig {
+/** The film is the boundary layer over the glass and hardscape. */
+export interface NitrogenCycleConfig extends Film {
   /** mg NH₃ processed per bacteria unit per tick at 20 °C */
   bacteriaProcessingRate: number;
   /** Bacteria units reaching the tank per litre of water per tick, each guild */
@@ -64,12 +59,6 @@ export interface NitrogenCycleConfig {
   survivalOxygenHalfSaturation: number;
   /** mg of O2 that burning one bacteria unit's biomass takes */
   bacteriaOxygenDemand: number;
-  /** Boundary layer over an open surface in still water, cm */
-  stillFilm: number;
-  /** The same at `briskTurnover`, cm */
-  briskFilm: number;
-  /** Tank turnovers an hour that thin the boundary layer to `briskFilm` */
-  briskTurnover: number;
   /** Water the bed trades with the tank through its top, cm/h of floor */
   porewaterExchange: number;
   /** Dissolved O2 (mg/L) at which AOB oxidise and grow at half rate */

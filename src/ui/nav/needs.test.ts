@@ -12,7 +12,7 @@ import { atReserve } from '../test/gut';
 import { poisoned } from '../../simulation/tests/fish.js';
 import type { Fish } from '../../simulation/index.js';
 
-const base = createSimulation({ tankCapacity: 40 });
+const base = createSimulation({ tankCapacity: 40, tapKh: 0.5 });
 
 function book(state: SimulationState): ReadingBook {
   return readTank({

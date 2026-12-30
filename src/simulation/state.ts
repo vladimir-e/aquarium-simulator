@@ -5,6 +5,7 @@
 import { celsius, createLog, liters, measured, type LogEntry } from './core/logging.js';
 import { createRng, type RngState } from './core/rng.js';
 import { NO_ORGANICS, type Organics } from './core/organics.js';
+import { calculateCo2Saturation, calculateO2Saturation } from './core/gases.js';
 import type { DailySchedule } from './core/schedule.js';
 import type { Filter } from './equipment/filter.js';
 import { DEFAULT_FILTER } from './equipment/filter.js';
@@ -150,8 +151,8 @@ export interface Resources {
    * `ResourceKey` — no effect moves it.
    */
   lightByHour: number[];
-  /** Whether aeration is active (air pump or air-driven filter) */
-  aeration: boolean;
+  /** Air bubbled through the water, L/h: the air pump's, and what lifts an air-driven filter */
+  airFlow: number;
 
   // Biological resources
   /** Food standing in the water, at the recipe it was fed at */
@@ -180,7 +181,7 @@ export interface Resources {
   // Chemical resources (dissolved gases) - stored as concentration (mg/L)
   /** Dissolved oxygen in mg/L (healthy > 6, critical < 4) */
   oxygen: number;
-  /** Dissolved CO2 in mg/L (atmospheric ~3-5, harmful > 30) */
+  /** Dissolved CO2 in mg/L (~0.6 under air alone) */
   co2: number;
 
   // Water chemistry - alkalinity stored as mass (mg)
@@ -484,7 +485,7 @@ export function createSimulation(
 
   const {
     tankCapacity,
-    initialTemperature,
+    initialTemperature: startingTemperature = DEFAULT_TEMPERATURE,
     roomTemperature,
     tapWaterTemperature,
     tapKh,
@@ -600,13 +601,13 @@ export function createSimulation(
     resources: {
       // Physical
       water: tankCapacity, // Start at full capacity
-      temperature: initialTemperature ?? DEFAULT_TEMPERATURE,
+      temperature: startingTemperature,
       // Passive (settled once the tank is built)
       surface: 0,
       flow: 0,
       light: 0,
       lightByHour: [],
-      aeration: false,
+      airFlow: 0,
       // Biological
       food: NO_ORGANICS,
       waste: NO_ORGANICS,
@@ -618,9 +619,9 @@ export function createSimulation(
       phosphate: 0,
       potassium: 0,
       iron: 0,
-      // Dissolved gases (concentration in mg/L)
-      oxygen: 8.0, // Start at saturation for ~20°C
-      co2: 4.0, // Start at atmospheric equilibrium
+      // Dissolved gases (concentration in mg/L), in balance with the air
+      oxygen: calculateO2Saturation(startingTemperature),
+      co2: calculateCo2Saturation(startingTemperature),
       // The tank is filled from the tap
       kh: getKhMass(effectiveTapKh, tankCapacity),
       gh: getGhMass(effectiveTapGh, tankCapacity),

@@ -162,7 +162,7 @@ const RESOURCE_FIELDS: Record<keyof HistorySnapshot['resources'], true> = {
   surface: true,
   flow: true,
   light: true,
-  aeration: true,
+  airFlow: true,
   food: true,
   waste: true,
   ammonia: true,

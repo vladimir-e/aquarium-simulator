@@ -61,7 +61,7 @@ import { computePlantVitality } from '../systems/plant-vitality.js';
 import { buyOffshoot, stepFlora, storeRequest, takeUp, type FloraFluxes } from '../systems/flora-budget.js';
 import { floraPace, growthTaper, loseFlora } from '../systems/flora.js';
 import { NO_STRESS, oxygenPace, repairAsked, totalBurned } from '../systems/reserve.js';
-import { calculateO2Saturation } from '../systems/gas-exchange.js';
+import { calculateO2Saturation } from '../core/gases.js';
 import type { VitalityResult } from '../systems/vitality.js';
 import { sum } from '../core/sum.js';
 import { addOrganics, type Organics } from '../core/organics.js';
@@ -118,7 +118,7 @@ export function processFlora(state: SimulationState, config: TunableConfig): Flo
 
   // 1. Light, the hour's pace, and where each one feeds.
   const light = readPlantLight(state, config);
-  const saturation = calculateO2Saturation(resources.temperature, config.gasExchange);
+  const saturation = calculateO2Saturation(resources.temperature);
   const omega = oxygenPace(resources.oxygen, saturation, plantsConfig.oxygenHalfSaturation);
   const pools = tankPools(state);
   const bloomStress = allelopathy(state.plants, waterVolume, config.algae);

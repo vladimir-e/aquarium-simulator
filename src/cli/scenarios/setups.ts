@@ -26,6 +26,8 @@ export interface Setup {
   light: { par: number; hours: number } | null;
   /** CO₂ bubbles per second, on an hour before the lights. */
   co2: number | null;
+  /** An air stone running all day. */
+  airPump?: boolean;
   /** Auto-doser ml a day. */
   doser: number | null;
   ato: boolean;
@@ -86,7 +88,7 @@ export function toConfig(setup: Setup): SimulationConfig {
         ? { enabled: false }
         : { enabled: true, doseAmountMl: setup.doser, startHour: LIGHTS_ON },
     powerhead: { enabled: false },
-    airPump: { enabled: false },
+    airPump: { enabled: setup.airPump ?? false },
   };
 }
 

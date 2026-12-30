@@ -24,6 +24,8 @@ export const TWEAK_FLAGS = [
   'tap-kh',
   'tap-gh',
   'light',
+  'co2',
+  'air-pump',
   'gal',
   'room',
   'heater',
@@ -135,6 +137,17 @@ function tweakApply(flag: string, value: string | undefined): Tweak['apply'] {
         }
         return { ...setup, light: { ...setup.light, par: setup.light.par * factor } };
       });
+    }
+    case 'co2': {
+      const co2 = value === 'off' ? null : positive(value, 'co2 bubbles a second');
+      return onSetup((setup) => {
+        if (co2 !== null && setup.light === null) warn(`--co2 runs on the light's hours, and ${setup.name} has no light.`);
+        return { ...setup, co2 };
+      });
+    }
+    case 'air-pump': {
+      if (value !== undefined) throw new Error(`--air-pump takes no value, got "${value}".`);
+      return onSetup((setup) => ({ ...setup, airPump: true }));
     }
     case 'gal': {
       const gallons = positive(value, 'gal');

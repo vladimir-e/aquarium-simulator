@@ -25,7 +25,7 @@ function makeFish(overrides: Partial<Fish> & { size?: number } = {}): Fish {
 }
 
 function tank(fish: Fish[], clutches: Clutch[] = [], hour = 0): SimulationState {
-  return { ...createSimulation({ tankCapacity: 200 }), fish, clutches, tick: hour };
+  return { ...createSimulation({ tankCapacity: 200, tapKh: 0.5 }), fish, clutches, tick: hour };
 }
 
 function species(state: SimulationState, config: TunableConfig = DEFAULT_CONFIG): SpeciesGroup[] {

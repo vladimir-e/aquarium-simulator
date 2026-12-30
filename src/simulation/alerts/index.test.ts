@@ -303,8 +303,8 @@ describe('highAmmoniaAlert', () => {
     });
 
   it('reads free NH₃, so one test-kit reading fires in hard water and not in soft', () => {
-    const soft = at(1, 1);
-    const hard = at(1, 12);
+    const soft = at(0.5, 1);
+    const hard = at(0.5, 12);
 
     expect(getPh(hard.resources)).toBeGreaterThan(getPh(soft.resources));
     expect(highAmmoniaAlert.check(hard, config).log).not.toBeNull();

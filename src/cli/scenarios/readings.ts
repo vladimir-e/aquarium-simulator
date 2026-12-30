@@ -150,9 +150,9 @@ const DEFINITIONS = [
     digits: 1,
     read: (s): number => s.resources.co2,
     band: {
-      green: [1, HIGH_CO2_THRESHOLD],
+      green: [0.3, HIGH_CO2_THRESHOLD],
       amber: [0, HIGH_CO2_THRESHOLD],
-      why: `air-equilibrated ~3, injected tanks aim 20–30, keepers treat past ${HIGH_CO2_THRESHOLD} as too much`,
+      why: `air alone holds 0.5–0.7 and what breathes a little more; under half of that a planting has stripped the water; injected tanks aim 20–30, keepers treat past ${HIGH_CO2_THRESHOLD} as too much`,
     },
   },
   {
@@ -161,7 +161,7 @@ const DEFINITIONS = [
     unit: '',
     digits: 2,
     read: (s): number => getPh(s.resources),
-    band: { green: [6, 8], amber: [5.5, 8.5], why: 'community fish are kept anywhere from 6 to 8' },
+    band: { green: [6, 8.5], amber: [5.5, 9], why: 'under open air 5 dKH stands at 8.4 and plants lift it by day; past 8.5 soft-water fish are out of their range' },
   },
   {
     id: 'kh',

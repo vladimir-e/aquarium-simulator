@@ -120,9 +120,9 @@ export const plantsDefaults: PlantsConfig = {
   // Quoted at 20 °C from 25 °C readings, 1.42× higher on the Arrhenius rise.
   basePhotosynthesisRate: 0.7,
   // Submerged plants that take only free CO2 half-saturate at roughly 2–9
-  // mg/L. A low-need epiphyte runs at 73 % of its rate on the 4 mg/L an
-  // uninjected tank holds and a carpet at 33 %; at an injected 25 mg/L the
-  // two read 94 % and 76 %.
+  // mg/L. A low-need epiphyte runs at 29 % of its rate on the 0.6 mg/L air
+  // alone holds and a carpet at 7 %; at an injected 25 mg/L the two read 94 %
+  // and 76 %.
   lowCo2HalfSaturation: 1.5,
   mediumCo2HalfSaturation: 3,
   highCo2HalfSaturation: 8,
@@ -132,10 +132,9 @@ export const plantsDefaults: PlantsConfig = {
   saturationIrradianceFactor: 2.0,
 
   // Maintenance, owed 24/7 — a share of the rate at saturating light and
-  // carbon. On the 4 mg/L an uninjected tank holds, 3 % is 4–9 % of what a
-  // plant actually fixes, low-need to high-need: at or just below the bottom
-  // of the 5–15 % the macrophyte literature reports against light-saturated
-  // gross photosynthesis at 25 °C.
+  // carbon, just under the 5–15 % the macrophyte literature reports against
+  // light-saturated gross photosynthesis at 25 °C. On the 0.6 mg/L air alone
+  // holds it is 10–40 % of what a plant actually fixes, low-need to high-need.
   baseRespirationRate: 0.021,
   // Submerged tissue takes its oxygen out of the water across a boundary layer
   // rather than out of air, so the limit a plant meets is diffusion into the

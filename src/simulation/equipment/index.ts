@@ -199,7 +199,7 @@ export function processEquipment(
   updatedState = applyHeaterStateChange(updatedState, heaterResult.isOn);
 
   // Process ATO
-  const atoEffects = atoUpdate(updatedState);
+  const atoEffects = atoUpdate(updatedState, config.gasExchange);
   effects.push(...atoEffects);
 
   // Process CO2 generator
@@ -224,7 +224,7 @@ export interface PassiveResourceValues {
   surface: number;
   flow: number;
   light: number;
-  aeration: boolean;
+  airFlow: number;
 }
 
 /**
@@ -243,16 +243,16 @@ export const colonisableSurface = (state: SimulationState): number =>
 
 /**
  * Calculates passive resources from all equipment.
- * Called each tick to recalculate surface, flow, light, and aeration based on current state.
+ * Called each tick to recalculate surface, flow, light, and air flow based on current state.
  *
  * Light sources:
  * - Light fixture (when enabled and schedule active), rated at the water
  *   surface and attenuated down the column to the substrate by the water and
  *   the blooms suspended in it
  *
- * Aeration sources:
+ * Air flow sources:
  * - Air pump (when enabled)
- * - Air-driven filter (sponge filter)
+ * - Air-driven filter (sponge filter), on a pump of its own
  */
 export function calculatePassiveResources(
   state: SimulationState,
@@ -269,7 +269,7 @@ export function calculatePassiveResources(
     waterExtinction(state, optics)
   );
 
-  return { surface, light, flow: calculateCirculation(state), aeration: isAerated(state) };
+  return { surface, light, flow: calculateCirculation(state), airFlow: calculateAirFlow(state) };
 }
 
 /** L/h moving through the tank: the filter, the powerhead and the uplift of the air pump's bubbles, whichever run. */
@@ -281,9 +281,10 @@ function calculateCirculation({ tank, equipment: { filter, powerhead, airPump } 
   );
 }
 
-/** Whether an air pump or an air-driven filter is running. */
-function isAerated({ equipment: { airPump, filter } }: SimulationState): boolean {
-  return airPump.enabled || (filter.enabled && isFilterAirDriven(filter.type));
+/** L/h of air bubbling through the tank: a pump for the stone and another to lift an air-driven filter, whichever run. */
+function calculateAirFlow({ tank, equipment: { airPump, filter } }: SimulationState): number {
+  const pumps = [airPump.enabled, filter.enabled && isFilterAirDriven(filter.type)].filter(Boolean).length;
+  return pumps * getAirPumpOutput(tank.capacity);
 }
 
 /** The light history of a tank that has run its fixture's schedule all along, through its water as it stands. */
@@ -308,7 +309,7 @@ export function writePassiveResources(draft: SimulationState, optics: OpticsConf
   draft.resources.surface = passive.surface;
   draft.resources.flow = passive.flow;
   draft.resources.light = passive.light;
-  draft.resources.aeration = passive.aeration;
+  draft.resources.airFlow = passive.airFlow;
   if (draft.tick !== 0) return;
   scheduledLightHistory(draft, optics).forEach((par, hour) => {
     draft.resources.lightByHour[hour] = par;
@@ -367,7 +368,7 @@ export function swapFilter(state: SimulationState, type: FilterType): Simulation
     draft.equipment.filter.type = type;
     stripMedia(draft, 1);
     draft.resources.flow = calculateCirculation(draft);
-    draft.resources.aeration = isAerated(draft);
+    draft.resources.airFlow = calculateAirFlow(draft);
   });
 }
 

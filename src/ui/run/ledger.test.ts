@@ -258,6 +258,7 @@ describe('readLedger', () => {
       return {
         ...state,
         tick: hour,
+        resources: { ...state.resources, co2: 20 },
         plants: state.plants.map((plant) => withBudget(plant, { offshootBuffer: buffer })),
       };
     };

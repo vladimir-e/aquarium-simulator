@@ -1,9 +1,9 @@
 /**
  * CO2 resource - dissolved carbon dioxide stored as concentration (mg/L).
  *
- * Plants use CO2 for photosynthesis. Atmospheric equilibrium ~3-5 mg/L;
- * keepers treat past 40 mg/L as too much. Equilibrates toward atmospheric
- * levels via gas exchange (off-gassing).
+ * Plants use CO2 for photosynthesis. Air alone holds ~0.6 mg/L in the
+ * water, and what breathes and rots there holds it above that; keepers treat
+ * past 40 mg/L as too much.
  */
 
 import type { ResourceDefinition } from './types.js';
@@ -11,8 +11,8 @@ import type { ResourceDefinition } from './types.js';
 export const Co2Resource: ResourceDefinition<'co2'> = {
   key: 'co2',
   unit: 'mg/L',
-  bounds: { min: 0, max: 100 },
-  defaultValue: 4.0,
+  bounds: { min: 0, max: Infinity },
+  defaultValue: 0, // Filled from the tap
   precision: 1,
   format: (value: number) => `${value.toFixed(1)} mg/L`,
   // Safe range: optimal for planted tanks without harming fish

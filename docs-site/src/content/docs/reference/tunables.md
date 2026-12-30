@@ -23,7 +23,7 @@ and the config layer cannot reach it.
 |---|---|---|
 | Decomposition | `decomposition.` | How fast food, waste and the bed's mulm rot, what temperature and oxygen do to it, and how fast food and waste settle into the bed |
 | Nitrogen cycle | `nitrogenCycle.` | Ammonia to nitrite to nitrate, and the two nitrifier guilds |
-| Gas exchange | `gasExchange.` | O₂ and CO₂ across the surface, and what aeration does to both |
+| Gas exchange | `gasExchange.` | O₂ and CO₂ across the surface and through an air pump's bubbles |
 | Temperature | `temperature.` | Drift toward the room, scaled by tank size |
 | Evaporation | `evaporation.` | Water lost per day, and how warmth accelerates it |
 | Algae | `algae.` | What thriving plants do to any bloom; a bloom's own kind is its traits, and the rest of it runs on `plants.` |
@@ -89,16 +89,11 @@ convention, and the ceiling density is the one pinned to a real measurement.
 
 | Tunable | Meaning | Unit |
 |---|---|---|
-| `atmosphericCo2` | CO₂ concentration the water equilibrates toward | mg/L |
-| `o2SaturationBase` | O₂ saturation at the reference temperature | mg/L |
-| `o2SaturationSlope` | Change in O₂ saturation per °C — warmer water holds less | mg/L/°C |
-| `o2ReferenceTemp` | Temperature the saturation base is quoted at | °C |
-| `baseExchangeRate` | Share of the gap to equilibrium crossed per tick at optimal flow | /tick |
-| `optimalFlowTurnover` | Tank turnovers per hour at which exchange is maximal | ×/hr |
-| `minFlowFactor` | Floor on the flow factor, as a share of the optimal-flow rate — still-surface diffusion, so a filterless tank still breathes | × |
-| `aerationExchangeMultiplier` | Multiplier on the exchange rate while aeration runs | × |
-| `aerationDirectO2` | O₂ injected directly by bubble dissolution, only below saturation | mg/L/hr |
-| `aerationCo2OffgasMultiplier` | Extra CO₂ off-gassing while aerating | × |
+| `airCo2` | CO₂ in the room's air: `420` outdoors, twice that in a closed room | ppm |
+| `stillFilm` | Film at the open surface of still water | cm |
+| `briskFilm` | The same at `briskTurnover` | cm |
+| `briskTurnover` | Tank turnovers per hour that thin the film to `briskFilm` | turnovers/hr |
+| `bubbleTransfer` | Water a litre of pumped air brings to saturation | L/L |
 
 ## Temperature
 

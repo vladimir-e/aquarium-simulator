@@ -3,12 +3,10 @@ import { produce } from 'immer';
 import { createSimulation, type SimulationState } from '../state.js';
 import { DEFAULT_CONFIG } from '../config/index.js';
 import { applyEffects } from '../core/effects.js';
-import { NO_ORGANICS, portion } from '../core/organics.js';
+import { portion } from '../core/organics.js';
 import { sum } from '../core/sum.js';
 import { LEAN, ofFood } from '../tests/organics.js';
-import { decompositionSystem, poolShares } from './decomposition.js';
-import { nitrogenCycleSystem } from './nitrogen-cycle.js';
-import { calculateFlowFactor, calculateO2Saturation, gasExchangeSystem } from './gas-exchange.js';
+import { poolShares } from './decomposition.js';
 import { coreSystems, tierOxygen } from './index.js';
 
 const config = DEFAULT_CONFIG;
@@ -17,7 +15,6 @@ const passive = coreSystems.filter((system) => system.tier === 'passive');
 function fouled(food: number, oxygen: number): SimulationState {
   return produce(createSimulation({ tankCapacity: 100, substrate: { type: 'gravel' } }), (draft) => {
     draft.resources.flow = 0;
-    draft.resources.aeration = false;
     draft.resources.food = ofFood(food);
     draft.resources.waste = portion(LEAN, food);
     draft.resources.ammonia = 20 * draft.resources.water;
@@ -30,12 +27,9 @@ function fouled(food: number, oxygen: number): SimulationState {
 
 const drawn = (tank: SimulationState, oxygen: number): number =>
   sum(passive.map((system) => system.oxygenDraw?.(tank, config)(oxygen) ?? 0));
-const consumed = (tank: SimulationState, oxygen: number): number =>
-  sum([decompositionSystem, nitrogenCycleSystem].map((system) => system.oxygenDraw(tank, config)(oxygen)));
-const given = (tank: SimulationState, oxygen: number): number => -gasExchangeSystem.oxygenDraw(tank, config)(oxygen);
 
 describe('tierOxygen', () => {
-  it('leaves the water where what rot, both guilds and the air draw at that level meets the stock', () => {
+  it('leaves the water where what rot and both guilds draw at that level meets the stock', () => {
     const tank = fouled(5, 4);
     const oxygen = tierOxygen(tank, 'passive', config);
     expect(oxygen).toBeLessThan(tank.resources.oxygen);
@@ -55,48 +49,9 @@ describe('tierOxygen', () => {
     }
   });
 
-  it('lands the water on the solve however near the bound it starts, the air’s credit netted against the draws', () => {
-    for (const start of [8, 14, 18, 20]) {
-      const tank = produce(createSimulation({ tankCapacity: 100 }), (draft) => {
-        draft.resources.flow = 1000;
-        draft.resources.aeration = true;
-        draft.resources.food = ofFood(100);
-        draft.resources.oxygen = start;
-      });
-      const oxygen = tierOxygen(tank, 'passive', config);
-      expect(oxygen).toBeGreaterThan(0);
-      for (const systems of [passive, [...passive].reverse()]) {
-        const after = applyEffects(tank, systems.flatMap((system) => system.update(tank, config, oxygen)));
-        expect(after.resources.oxygen).toBeCloseTo(oxygen, 9);
-      }
-    }
-  });
-
-  it('holds a steady tank where it stands: where the air gives what the draws take, they read the level the water holds', () => {
-    const tank = fouled(5, 0);
-    let low = 0;
-    let high = calculateO2Saturation(tank.resources.temperature, config.gasExchange);
-    for (let step = 0; step < 100; step++) {
-      const mid = (low + high) / 2;
-      if (given(tank, mid) > consumed(tank, mid)) low = mid;
-      else high = mid;
-    }
-    const steady = produce(tank, (draft) => void (draft.resources.oxygen = low));
-    expect(low).toBeGreaterThan(0);
-    expect(tierOxygen(steady, 'passive', config)).toBeCloseTo(low, 9);
-  });
-
-  it('relaxes still water toward saturation at the air’s rate where nothing else draws', () => {
-    const still = produce(createSimulation({ tankCapacity: 100 }), (draft) => {
-      draft.resources.food = NO_ORGANICS;
-      draft.resources.waste = NO_ORGANICS;
-      draft.resources.aeration = false;
-      draft.resources.oxygen = 5;
-    });
-    const { temperature, flow } = still.resources;
-    const rate = config.gasExchange.baseExchangeRate * calculateFlowFactor(flow, still.tank.capacity, config.gasExchange);
-    const saturation = calculateO2Saturation(temperature, config.gasExchange);
-    expect(tierOxygen(still, 'passive', config)).toBeCloseTo((5 + rate * saturation) / (1 + rate), 9);
+  it('leaves the water alone where nothing draws', () => {
+    const bare = produce(createSimulation({ tankCapacity: 100 }), (draft) => void (draft.resources.oxygen = 5));
+    expect(tierOxygen(bare, 'passive', config)).toBeCloseTo(5, 9);
   });
 
   it('rots on what it could not get aerobically at the anaerobic share, more of it the harder the pools press on the oxygen', () => {

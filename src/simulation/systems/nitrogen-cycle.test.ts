@@ -22,7 +22,6 @@ import {
   settleCells,
   shear,
   colonyQuarters,
-  filmVelocity,
   nitrify,
   type Nitrified,
   type SettledColony,
@@ -62,7 +61,7 @@ import {
   type Habitat,
 } from '../resources/index.js';
 import { DEFAULT_CONFIG } from '../config/index.js';
-import { AIR_SATURATED_O2, nitrogenCycleDefaults, SOLUTE_DIFFUSIVITY, type NitrogenCycleConfig } from '../config/nitrogen-cycle.js';
+import { AIR_SATURATED_O2, nitrogenCycleDefaults, type NitrogenCycleConfig } from '../config/nitrogen-cycle.js';
 
 interface HourOptions {
   oxygen?: number;
@@ -400,21 +399,6 @@ describe('habitats on one water', () => {
     });
     expect(ammoniaConsumed).toBeLessThanOrEqual(water.ammonia);
     expect(nitriteConsumed).toBeLessThanOrEqual(water.nitrite + nitriteProduced);
-  });
-});
-
-describe('filmVelocity', () => {
-  it('climbs with the current from a floor still water never falls under, by less for each turnover added', () => {
-    const at = [0, 2, 4, 6, 8].map((turnover) => filmVelocity(turnover));
-    const steps = at.slice(1).map((velocity, i) => velocity - at[i]!);
-    expect(at[0]).toBeGreaterThan(0);
-    expect(steps.every((step, i) => step > 0 && (i === 0 || step < steps[i - 1]!))).toBe(true);
-  });
-
-  it('is diffusion over the film at either end it is quoted at', () => {
-    const { stillFilm, briskFilm, briskTurnover } = nitrogenCycleDefaults;
-    expect(filmVelocity(0) * stillFilm).toBeCloseTo(SOLUTE_DIFFUSIVITY, 12);
-    expect(filmVelocity(briskTurnover) * briskFilm).toBeCloseTo(SOLUTE_DIFFUSIVITY, 12);
   });
 });
 

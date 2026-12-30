@@ -5,7 +5,7 @@
 import { produce } from 'immer';
 import type { SimulationState } from './state.js';
 import { applyEffects, type Effect, type EffectTier } from './core/effects.js';
-import { coreSystems, tierOxygen } from './systems/index.js';
+import { coreSystems, halfHourExchange, tierOxygen } from './systems/index.js';
 import { processEquipment, writePassiveResources } from './equipment/index.js';
 import { processFlora } from './flora/index.js';
 import { processLivestock } from './livestock/index.js';
@@ -27,9 +27,9 @@ function collectSystemEffects(
 
 /**
  * The hour as the living tier meets it: the clock advanced, the passive
- * resources recalculated off the new hour — light among them — the environment's
- * own drift and evaporation applied, and the equipment's response to what they
- * left.
+ * resources recalculated off the new hour — light among them — half the hour's
+ * gas exchange run, the environment's own drift and evaporation applied, and the
+ * equipment's response to what they left.
  *
  * The flora and the livestock both run against this rather than against the state
  * the tick was handed, so this is also the state anything measuring what a tick
@@ -46,6 +46,7 @@ export function settleEnvironment(
     draft.resources.lightByHour[draft.tick % 24] = draft.resources.light;
   });
 
+  settled = applyEffects(settled, halfHourExchange(settled, 'immediate', config), config);
   settled = applyEffects(settled, collectSystemEffects(settled, 'immediate', config), config);
 
   const equipmentResult = processEquipment(settled, config);
@@ -88,6 +89,7 @@ export function tick(
   // Tier 3: PASSIVE - Natural processes
   const passiveEffects = collectSystemEffects(newState, 'passive', config);
   newState = applyEffects(newState, passiveEffects, config);
+  newState = applyEffects(newState, halfHourExchange(newState, 'passive', config), config);
 
   // Check alerts after all effects applied
   const alertResult = checkAlerts(newState, config);

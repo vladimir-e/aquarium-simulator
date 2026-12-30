@@ -41,7 +41,7 @@ function tank(): SimulationState {
 }
 
 function soilTank(): SimulationState {
-  return createSimulation({ tankCapacity: 200, substrate: { type: 'aqua_soil' } });
+  return createSimulation({ tankCapacity: 200, tapKh: 2, substrate: { type: 'aqua_soil' } });
 }
 
 function fed(oxygen: number): SimulationState {

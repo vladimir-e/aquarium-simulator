@@ -60,7 +60,7 @@ import { conditionStatus, conditionWord, printsAsZero, projectedTrend, type Read
 const FORMULA = DEFAULT_CONFIG.nutrients.fertilizerFormula;
 
 function tank(capacity = 200): SimulationState {
-  const state = createSimulation({ tankCapacity: capacity });
+  const state = createSimulation({ tankCapacity: capacity, tapKh: 2 });
   state.equipment.substrate.type = 'aqua_soil';
   state.resources.surface = calculateSurface(state);
   return state;
@@ -261,7 +261,7 @@ describe('groupPlantsBySpecies', () => {
 describe('floorPlanted', () => {
   const capacity = 1000;
   const carpets = (count: number): SimulationState => {
-    const state = createSimulation({ tankCapacity: capacity });
+    const state = createSimulation({ tankCapacity: capacity, tapKh: 2 });
     const [plant] = applyAction(tank(capacity), { type: 'addPlant', species: 'monte_carlo' }).state
       .plants;
     return { ...state, plants: Array.from({ length: count }, () => plant) };

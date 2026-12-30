@@ -7,7 +7,7 @@ import { produce } from 'immer';
 import type { Fish } from '../state.js';
 import { burn, excrete, fishPace } from '../systems/metabolism.js';
 import { portion } from '../core/organics.js';
-import { calculateO2Saturation } from '../systems/gas-exchange.js';
+import { calculateO2Saturation } from '../core/gases.js';
 import { getPpm } from '../resources/index.js';
 import { FISH_COMPOSITION } from '../systems/fish-body.js';
 import { ofFood } from '../tests/organics.js';
@@ -48,7 +48,7 @@ describe('processLivestock', () => {
 
   it('paces every fish on its species and the tank’s water', () => {
     const state = makeState([makeFish({ species: 'guppy' }), makeFish({ species: 'angelfish' })]);
-    const saturation = calculateO2Saturation(state.resources.temperature, DEFAULT_CONFIG.gasExchange);
+    const saturation = calculateO2Saturation(state.resources.temperature);
     expect(tankPaces(state, DEFAULT_CONFIG)).toEqual(
       state.fish.map((f) => fishPace(f, state.resources, saturation, DEFAULT_CONFIG.livestock))
     );

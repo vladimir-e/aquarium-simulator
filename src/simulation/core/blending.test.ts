@@ -16,8 +16,10 @@ describe.each([
     expect(blend(25, 0, 20, 0)).toBe(25);
     expect(blend(25, 0, 20, 100)).toBe(20);
   });
+});
 
-  it('rounds to 2 decimal places', () => {
-    expect(Number.isInteger(blend(26, 66.67, 20, 33.33) * 100)).toBe(true);
+describe('blendConcentration', () => {
+  it('holds exactly the mass both waters brought', () => {
+    expect(blendConcentration(0.613, 66.67, 7.2191, 33.33) * 100).toBeCloseTo(0.613 * 66.67 + 7.2191 * 33.33, 10);
   });
 });

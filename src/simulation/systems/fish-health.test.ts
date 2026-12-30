@@ -76,7 +76,7 @@ function makeResources(overrides: ResourceOverrides = {}): Resources {
     flow: 100,
     light: 0,
     lightByHour: new Array(24).fill(0),
-    aeration: true,
+    airFlow: 60,
     food: ofFood(1),
     waste: NO_ORGANICS,
     ammonia: 0,

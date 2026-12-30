@@ -226,7 +226,7 @@ describe('GearSection', () => {
     const summed = screen.getByRole('heading', { level: 2, name: 'What the tank gets' })
       .parentElement!.parentElement!;
 
-    for (const name of ['Bacteria surface', 'Circulation', 'PAR at substrate', 'Aeration']) {
+    for (const name of ['Bacteria surface', 'Circulation', 'PAR at substrate', 'Air flow']) {
       expect(within(summed).getByText(name)).toBeTruthy();
     }
   });

@@ -19,7 +19,7 @@ export interface HistorySnapshot {
     surface: number;
     flow: number;
     light: number;
-    aeration: boolean;
+    airFlow: number;
     food: number;
     waste: number;
     ammonia: number;
@@ -66,7 +66,7 @@ export function snapshot(state: SimulationState, config: TunableConfig): History
       surface: r.surface,
       flow: r.flow,
       light: r.light,
-      aeration: r.aeration,
+      airFlow: r.airFlow,
       food: r.food.grams,
       waste: r.waste.grams,
       ammonia: r.ammonia,

@@ -51,7 +51,7 @@ const bloom = (traits: Omit<AlgaeTraits, 'thermal'>): AlgaeTraits => ({
  * Both saturate by 12 PAR and live in any water a plant does: green microalgae
  * grow from about pH 4 to past 9. Free CO₂ half-saturation for microalgae with
  * carbon-concentrating mechanisms runs well under 1 mg/L, since they take
- * bicarbonate too: 93 % on the 4 mg/L an uninjected tank holds, 99 % at an
+ * bicarbonate too: 67 % on the 0.6 mg/L air alone holds, 99 % at an
  * injected 25. In culture, microalgae half-saturate on 0.05–2 ppm of nitrate,
  * and film sits in that range. Green water's 25 ppm departs from it: a
  * stand-in fitted from whole-tank runs.

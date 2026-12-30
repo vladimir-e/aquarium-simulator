@@ -2,8 +2,7 @@
  * Air pump equipment for aeration.
  *
  * Air pumps provide:
- * - Direct O2 injection from bubble dissolution
- * - Increased gas exchange rate via surface agitation
+ * - Air bubbled through the water, whose surface trades gas both ways
  * - Small additional water flow from bubble uplift
  *
  * Air pumps auto-scale to tank size with realistic caps based on

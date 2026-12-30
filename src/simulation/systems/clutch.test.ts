@@ -12,7 +12,7 @@ import { waterToxins } from './toxicokinetics.js';
 
 const ROSTER = Object.keys(FISH_SPECIES_DATA) as FishSpecies[];
 const config = DEFAULT_CONFIG.livestock;
-const clean = createSimulation({ tankCapacity: 100 }).resources;
+const clean = createSimulation({ tankCapacity: 100, tapKh: 0.5 }).resources;
 const volume = clean.water;
 
 const withNitrite = (ppm: number): Resources => ({ ...clean, nitrite: getMassFromPpm(ppm, volume) });

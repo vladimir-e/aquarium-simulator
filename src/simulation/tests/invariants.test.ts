@@ -2,7 +2,7 @@ import { beforeAll, describe, it, expect } from 'vitest';
 import { produce } from 'immer';
 import { createSimulation, type Fish, type SimulationState } from '../state.js';
 import { settleEnvironment, tick } from '../tick.js';
-import { gasExchangeSystem } from '../systems/gas-exchange.js';
+import { gasSaturation, halfHourExchange } from '../systems/gas-exchange.js';
 import { CO2_MASS_RATE } from '../equipment/co2-generator.js';
 import { deltaOf } from './effects.js';
 import { loseFlora } from '../systems/flora.js';
@@ -16,6 +16,7 @@ import {
   CACO3_PER_EQUIVALENT,
   CH2O_TO_C_MASS_RATIO,
   C_TO_CO2_MASS_RATIO,
+  CO2_TO_O2_MASS_RATIO,
   MW_N,
   MW_NH3,
   MW_NO2,
@@ -323,6 +324,7 @@ describe('a lone female fasting to her death', () => {
   beforeAll(() => {
     const she = fishRecord({ id: 'she', sex: 'female', survivalDraw: 0 });
     start = produce(cycledBareTank(), (draft) => {
+      draft.resources.kh /= 2;
       draft.fish = [holdingEggs(she, spawnsAt('neon_tetra') + 0.5)];
     });
     fasted = start;
@@ -445,7 +447,8 @@ describe('carbon mass', () => {
   const carbonIn = (state: SimulationState): number => carbonInPools(state) + dissolvedCarbon(state);
 
   /** No air over the water to trade CO2 with, and none for it to evaporate into. */
-  const SEALED: TunableConfig = { ...DEFAULT_CONFIG, gasExchange: { ...DEFAULT_CONFIG.gasExchange, baseExchangeRate: 0 } };
+  const SEALED: TunableConfig = { ...DEFAULT_CONFIG, gasExchange: { ...DEFAULT_CONFIG.gasExchange, stillFilm: Number.MAX_VALUE, briskFilm: Number.MAX_VALUE, bubbleTransfer: 0 },
+  };
   const sealed = (state: SimulationState): SimulationState =>
     produce(state, (draft) => {
       draft.equipment.lid.type = 'sealed';
@@ -561,6 +564,36 @@ describe('carbon mass', () => {
     }
   });
 
+  it('closes with oxygen in a sealed tank injected and lit far past what the air would hold', () => {
+    const start = sealed(
+      produce(
+        createSimulation({
+          tankCapacity: 40,
+          substrate: { type: 'none' },
+          light: { enabled: true, par: 200, schedule: { startHour: 0, duration: 24 } },
+          co2Generator: { enabled: true, bubbleRate: 5, schedule: { startHour: 0, duration: 24 } },
+        }),
+        (draft) => {
+          draft.plants = Array.from({ length: 12 }, (_, i) => {
+            const plant = plantRecord({ id: `sword-${i}`, species: 'amazon_sword', size: 80 });
+            plant.budget.reserve = 0;
+            return plant;
+          });
+          for (const n of NUTRIENTS) draft.resources[n] = 100 * draft.resources.water;
+        }
+      )
+    );
+    const end = sealedHours(start, 12);
+    const injected = 12 * 5 * CO2_MASS_RATE;
+    const gained = (gas: 'oxygen' | 'co2'): number => (end.resources[gas] - start.resources[gas]) * end.resources.water;
+
+    expect(end.resources.co2).toBeGreaterThan(100);
+    expect(end.resources.oxygen).toBeGreaterThan(20);
+    expect(nonFinitePaths(end)).toEqual([]);
+    expect((carbonIn(end) - carbonIn(start)) / (injected / C_TO_CO2_MASS_RATIO / 1000)).toBeCloseTo(1, 10);
+    expect(gained('oxygen') / (CO2_TO_O2_MASS_RATIO * (injected - gained('co2')))).toBeCloseTo(1, 5);
+  });
+
   it('travels intact from the flora into what it sheds and what it leaves dead', () => {
     const sword = plantRecord({ id: 'sword', species: 'amazon_sword', size: 50 });
     const p = plantParams('amazon_sword', DEFAULT_CONFIG.plants);
@@ -605,17 +638,16 @@ describe('carbon mass', () => {
     });
 
     it('trades with the air exactly the CO2 gas exchange moves', () => {
+      const given = (state: SimulationState): number =>
+        sum(
+          halfHourExchange(state, 'passive', DEFAULT_CONFIG)
+            .filter((effect) => effect.resource === 'co2')
+            .map((effect) => deltaOf(effect))
+        );
       const settled = settleEnvironment(inert);
-      const exchanged = gasExchangeSystem
-        .update(settled, DEFAULT_CONFIG, settled.resources.oxygen)
-        .filter((effect) => effect.resource === 'co2')
-        .map((effect) => deltaOf(effect));
-      expect(exchanged).toHaveLength(1);
-      expect(exchanged[0]).toBeLessThan(0);
-      expect(carbonIn(tick(inert)) - carbonIn(inert)).toBeCloseTo(
-        (exchanged[0] * inert.resources.water) / C_TO_CO2_MASS_RATIO / 1000,
-        12
-      );
+      const exchanged = given(inert) + given(settled);
+      expect(exchanged).toBeLessThan(0);
+      expect(carbonIn(tick(inert)) - carbonIn(inert)).toBeCloseTo((exchanged * inert.resources.water) / C_TO_CO2_MASS_RATIO / 1000, 12);
     });
 
     it('takes in exactly the CO2 the injector meters', () => {
@@ -638,7 +670,7 @@ describe('carbon mass', () => {
       });
       const changed = applyAction(tank, { type: 'waterChange', amount: 0.3, vacuum: 0.5 }).state;
       const greenWater = CH2O_TO_C_MASS_RATIO * floraOrganics(tank.algae.greenWater.budget);
-      const tapIn = (DEFAULT_CONFIG.gasExchange.atmosphericCo2 * 0.3 * tank.resources.water) / C_TO_CO2_MASS_RATIO / 1000;
+      const tapIn = (gasSaturation(tank.environment.tapWaterTemperature, DEFAULT_CONFIG.gasExchange).co2 * 0.3 * tank.resources.water) / C_TO_CO2_MASS_RATIO / 1000;
       const out = 0.3 * (dissolvedCarbon(tank) + greenWater) + 0.5 * tank.equipment.substrate.organicReserve.carbon;
 
       expect(carbonIn(tank) - carbonIn(changed)).toBeCloseTo(out - tapIn, 12);

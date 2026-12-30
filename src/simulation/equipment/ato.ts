@@ -6,7 +6,7 @@
  *
  * When adding water:
  * - Temperature blends toward tap water temperature
- * - Dissolved gases blend with tap water concentrations (saturated O2, atmospheric CO2)
+ * - Dissolved gases blend with tap water concentrations (both in balance with the air)
  * - Tap water brings its hardness, so topping off evaporation creeps KH and GH up
  * - With mass-based nitrogen storage, ppm auto-decreases (no mass change needed)
  */
@@ -15,8 +15,8 @@ import type { Effect } from '../core/effects.js';
 import type { SimulationState } from '../state.js';
 import { blendTemperature, blendConcentration } from '../core/blending.js';
 import { getGhMass, getKhMass } from '../resources/helpers.js';
-import { calculateO2Saturation } from '../systems/gas-exchange.js';
-import { gasExchangeDefaults } from '../config/gas-exchange.js';
+import { gasSaturation } from '../systems/gas-exchange.js';
+import { type GasExchangeConfig, gasExchangeDefaults } from '../config/gas-exchange.js';
 
 /**
  * Water level threshold as fraction of capacity.
@@ -33,7 +33,7 @@ export function atoRefill({ enabled }: SimulationState['equipment']['ato'], wate
  * Process ATO: if water is below threshold, returns effects to top off to 100%
  * with temperature blending.
  */
-export function atoUpdate(state: SimulationState): Effect[] {
+export function atoUpdate(state: SimulationState, gasExchange: GasExchangeConfig = gasExchangeDefaults): Effect[] {
   const waterLevel = state.resources.water;
   const waterToAdd = atoRefill(state.equipment.ato, waterLevel, state.tank.capacity);
   if (waterToAdd <= 0) return [];
@@ -48,15 +48,12 @@ export function atoUpdate(state: SimulationState): Effect[] {
   );
   const tempDelta = blendedTemp - currentTemp;
 
-  // Calculate O2/CO2 blending
-  // Tap water comes saturated with O2 (at tap temp) and at atmospheric CO2
-  const tapO2Saturation = calculateO2Saturation(tapTemp);
-  const tapCo2 = gasExchangeDefaults.atmosphericCo2;
+  const tap = gasSaturation(tapTemp, gasExchange);
 
   const blendedO2 = blendConcentration(
     state.resources.oxygen,
     waterLevel,
-    tapO2Saturation,
+    tap.oxygen,
     waterToAdd
   );
   const o2Delta = blendedO2 - state.resources.oxygen;
@@ -64,7 +61,7 @@ export function atoUpdate(state: SimulationState): Effect[] {
   const blendedCo2 = blendConcentration(
     state.resources.co2,
     waterLevel,
-    tapCo2,
+    tap.co2,
     waterToAdd
   );
   const co2Delta = blendedCo2 - state.resources.co2;
@@ -92,7 +89,7 @@ export function atoUpdate(state: SimulationState): Effect[] {
   }
 
   // Add O2 effect if there's a change
-  if (Math.abs(o2Delta) > 0.001) {
+  if (o2Delta !== 0) {
     effects.push({
       tier: 'immediate',
       resource: 'oxygen',
@@ -102,7 +99,7 @@ export function atoUpdate(state: SimulationState): Effect[] {
   }
 
   // Add CO2 effect if there's a change
-  if (Math.abs(co2Delta) > 0.001) {
+  if (co2Delta !== 0) {
     effects.push({
       tier: 'immediate',
       resource: 'co2',

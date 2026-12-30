@@ -112,6 +112,7 @@ describe('tick', () => {
         tankCapacity: 100,
         initialTemperature: 22,
         roomTemperature: 22,
+        tapKh: 2,
         hardscape: { items: [{ id: 'piece', type }] },
       });
 

@@ -14,6 +14,9 @@ export function calculateFloorArea(capacity: number): number {
   return 2 * height * height;
 }
 
+/** Water open to the air at the top of that box, cm²: as much as its floor. */
+export const calculateWaterSurface = calculateFloorArea;
+
 /**
  * Calculates tank bacteria surface area in cm² from capacity.
  * Includes 4 walls + bottom (excludes top which is open).

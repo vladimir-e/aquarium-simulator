@@ -38,7 +38,6 @@ import {
   NITRIFIER_THERMAL,
   type NitrogenCycleConfig,
   nitrogenCycleDefaults,
-  SOLUTE_DIFFUSIVITY,
 } from '../config/nitrogen-cycle.js';
 import {
   hourlyDraw,
@@ -76,6 +75,7 @@ import {
   type Habitat,
   type ScalarResourceKey,
 } from '../resources/index.js';
+import { CM3_PER_LITER, filmVelocity } from '../core/film.js';
 import { calculateFloorArea } from '../core/geometry.js';
 import { getFilterFlow, getFilterSurface } from '../equipment/filter.js';
 import { getSubstrateSurface } from '../equipment/substrate.js';
@@ -217,19 +217,6 @@ export interface Quarters {
   ceiling: number;
   /** L/h of the tank's water it trades with. */
   flow: number;
-}
-
-const CM3_PER_LITER = 1000;
-
-/**
- * cm/h a solute crosses to an open surface at: by diffusion over the film
- * still water leaves there, and faster as a current thins it, by the square
- * root a laminar boundary layer follows.
- */
-export function filmVelocity(turnover: number, config: NitrogenCycleConfig = nitrogenCycleDefaults): number {
-  const still = SOLUTE_DIFFUSIVITY / config.stillFilm;
-  const brisk = SOLUTE_DIFFUSIVITY / config.briskFilm;
-  return still + (brisk - still) * Math.sqrt(turnover / config.briskTurnover);
 }
 
 /** The open surfaces are fed across their boundary layer, the bed through its porewater, the media by the filter's flow. */

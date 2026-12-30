@@ -2,8 +2,8 @@
  * Oxygen resource - dissolved O2 stored as concentration (mg/L).
  *
  * Essential for fish and beneficial bacteria. Healthy levels > 6 mg/L,
- * critical levels < 4 mg/L. Equilibrates toward temperature-dependent
- * saturation via gas exchange.
+ * critical levels < 4 mg/L. Crosses to and from the air toward the saturation
+ * its temperature sets.
  */
 
 import type { ResourceDefinition } from './types.js';
@@ -11,8 +11,8 @@ import type { ResourceDefinition } from './types.js';
 export const OxygenResource: ResourceDefinition<'oxygen'> = {
   key: 'oxygen',
   unit: 'mg/L',
-  bounds: { min: 0, max: 20 },
-  defaultValue: 8.0,
+  bounds: { min: 0, max: Infinity },
+  defaultValue: 0, // Filled from the tap
   precision: 1,
   format: (value: number) => `${value.toFixed(1)} mg/L`,
   // Safe range: healthy oxygen levels
