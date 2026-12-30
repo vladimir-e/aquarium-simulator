@@ -73,10 +73,15 @@ const REF = REFERENCE_TEMPERATURE;
 const AMPLE_O2 = 8;
 const W = 100;
 const PH = 7.6;
+const quartersOf = (ceiling: number, flow: number): Quarters => ({
+  surface: ceiling / nitrogenCycleDefaults.bacteriaPerCm2,
+  ceiling,
+  flow,
+});
 const OPEN: Record<Habitat, Quarters> = {
-  surface: { ceiling: 1e12, flow: 1e12 },
-  bed: { ceiling: 0, flow: 0 },
-  media: { ceiling: 0, flow: 0 },
+  surface: quartersOf(1e12, 1e12),
+  bed: quartersOf(0, 0),
+  media: quartersOf(0, 0),
 };
 const NO_COLONIES: Colonies = { surfaceAob: 0, surfaceNob: 0, bedAob: 0, bedNob: 0, mediaAob: 0, mediaNob: 0 };
 const WATER: NitrifierWater = { ammonia: 0, nitrite: 0, water: W, temperature: REF, ph: PH };
@@ -205,6 +210,16 @@ describe('calculateColonyFlows', () => {
   });
 });
 
+describe('sustainedColony', () => {
+  it('is where a glutted colony stops growing against all it loses, shedding and free NH₃ counted', () => {
+    const [freeAmmonia, shedRate] = [0.3, 0.001];
+    const held = sustainedColony('nob', REF, AMPLE_O2, 1000, freeAmmonia, shedRate);
+    const { growth, death } = calculateColonyFlows(held, 1, colonyRates('nob', REF, AMPLE_O2, freeAmmonia), 1000);
+    expect(growth / (death + held * shedRate)).toBeCloseTo(1, 9);
+    expect(sustainedColony('nob', REF, AMPLE_O2, 1000, freeAmmonia, 1)).toBe(0);
+  });
+});
+
 describe('colonyRates in thinning water', () => {
   const levels = [8.38, 2, 0.5, 0.1, 0.01, 0.001, 0];
 
@@ -231,7 +246,7 @@ const OXYGEN_PER: Record<Guild, number> = { aob: O2_PER_NH3_OXIDIZED, nob: O2_PE
 describe('a habitat on a finite delivery', () => {
   const colonies: Colonies = { ...NO_COLONIES, surfaceAob: 3000, surfaceNob: 3000, mediaAob: 5000, mediaNob: 5000 };
   const on = (flow: number, water: Partial<NitrifierWater>, population = colonies): Nitrified =>
-    nitrify({ ...WATER, ...water }, population, { ...OPEN, media: { ceiling: MEDIA, flow } }, AMPLE_O2);
+    nitrify({ ...WATER, ...water }, population, { ...OPEN, media: quartersOf(MEDIA, flow) }, AMPLE_O2);
   const drawn = (hour: Nitrified, guild: Guild, habitat: Habitat): number =>
     hour.capacity[guild][habitat] * hour.utilization[guild][habitat];
   const FLOWS = [0.05, 0.5, 5, 50, 5000];
@@ -298,7 +313,7 @@ describe('a habitat on a finite delivery', () => {
 });
 
 describe('a colony over its ceiling', () => {
-  const quarters: Record<Habitat, Quarters> = { ...OPEN, media: { ceiling: 1e4, flow: 50 } };
+  const quarters: Record<Habitat, Quarters> = { ...OPEN, media: quartersOf(1e4, 50) };
   const water: NitrifierWater = { ...WATER, ammonia: 50, nitrite: 50 };
   const filled = (times: number): Colonies => ({ ...NO_COLONIES, mediaAob: times * 1e4, mediaNob: times * 1e4 });
 
@@ -321,7 +336,7 @@ describe('habitats on one water', () => {
   const colonies: Colonies = { ...NO_COLONIES, surfaceAob: 3000, surfaceNob: 3000, mediaAob: 1000, mediaNob: 1000 };
   const water: NitrifierWater = { ...WATER, ammonia: 20, nitrite: 20 };
   const through = (flow: number, population = colonies): Nitrified =>
-    nitrify(water, population, { ...OPEN, media: { ceiling: MEDIA, flow } }, AMPLE_O2);
+    nitrify(water, population, { ...OPEN, media: quartersOf(MEDIA, flow) }, AMPLE_O2);
 
   it('oxidise what one colony of their size would, where every one sees the tank’s water', () => {
     const merged = through(0, { ...NO_COLONIES, surfaceAob: 4000, surfaceNob: 4000 });
@@ -341,9 +356,9 @@ describe('habitats on one water', () => {
   it('spend the oxygen and pass on the nitrogen of what each took, media, surfaces and bed together', () => {
     const everywhere: Colonies = { surfaceAob: 3000, surfaceNob: 2000, bedAob: 4000, bedNob: 3000, mediaAob: 5000, mediaNob: 4000 };
     const quarters: Record<Habitat, Quarters> = {
-      surface: { ceiling: MEDIA, flow: 20 },
-      bed: { ceiling: 10 * MEDIA, flow: 0.5 },
-      media: { ceiling: MEDIA, flow: 500 },
+      surface: quartersOf(MEDIA, 20),
+      bed: quartersOf(10 * MEDIA, 0.5),
+      media: quartersOf(MEDIA, 500),
     };
     const hour = nitrify(water, everywhere, quarters, AMPLE_O2);
     const took = (guild: Guild, habitat: Habitat): number => hour.capacity[guild][habitat] * hour.utilization[guild][habitat];
@@ -406,9 +421,9 @@ describe('filmVelocity', () => {
 describe('restingColony', () => {
   const water = { temperature: 24, ph: PH };
   const quarters = (flow: number, ceiling = 1e6): Record<Habitat, Quarters> => ({
-    surface: { ceiling: 1e5, flow: 20 },
-    bed: { ceiling: 1e6, flow: 0.5 },
-    media: { ceiling, flow },
+    surface: quartersOf(1e5, 20),
+    bed: quartersOf(1e6, 0.5),
+    media: quartersOf(ceiling, flow),
   });
   const rest = (
     guild: Guild,
@@ -515,9 +530,9 @@ describe('restingColony', () => {
 
 describe('settleCells', () => {
   const quarters: Record<Habitat, Quarters> = {
-    surface: { ceiling: 1e5, flow: 20 },
-    bed: { ceiling: 1e6, flow: 0.5 },
-    media: { ceiling: 1e5, flow: 500 },
+    surface: quartersOf(1e5, 20),
+    bed: quartersOf(1e6, 0.5),
+    media: quartersOf(1e5, 500),
   };
   const ROOM = { surface: 5e4, bed: 9e5, media: 5e4 };
   const landed = (settled: Record<Habitat, number>): number => sum(Object.values(settled));
@@ -535,7 +550,7 @@ describe('settleCells', () => {
   });
 
   it('lands none where no water reaches, nor where there is no room, and loses what finds nowhere', () => {
-    const still = settleCells(10, ROOM, { ...quarters, media: { ceiling: 1e5, flow: 0 } }, W);
+    const still = settleCells(10, ROOM, { ...quarters, media: quartersOf(1e5, 0) }, W);
     expect(still.media).toBe(0);
     expect(landed(still)).toBeCloseTo(10, 2);
     expect(settleCells(10, { ...ROOM, media: 0 }, quarters, W).media).toBe(0);
@@ -554,7 +569,7 @@ describe('settleCells', () => {
 });
 
 describe('shear', () => {
-  const at = (flow: number, ceiling = 1e5): number => shear({ ceiling, flow });
+  const at = (flow: number, ceiling = 1e5): number => shear(quartersOf(ceiling, flow));
 
   it('is none in still water and climbs with the flow, by less each step, toward 1', () => {
     expect(at(0)).toBe(0);
@@ -573,9 +588,9 @@ describe('shear', () => {
 
 describe('cells drifting between habitats', () => {
   const quarters: Record<Habitat, Quarters> = {
-    surface: { ceiling: 1e5, flow: 20 },
-    bed: { ceiling: 1e6, flow: 0.5 },
-    media: { ceiling: 1e5, flow: 500 },
+    surface: quartersOf(1e5, 20),
+    bed: quartersOf(1e6, 0.5),
+    media: quartersOf(1e5, 500),
   };
   const lived: Colonies = { surfaceAob: 6000, surfaceNob: 3000, bedAob: 2000, bedNob: 1000, mediaAob: 0, mediaNob: 0 };
   const shedding = (detachmentRate: number, seedingRate = 0): NitrogenCycleConfig => ({
@@ -610,7 +625,7 @@ describe('cells drifting between habitats', () => {
   it('takes none off a habitat no water reaches, and more off one the faster it is swept', () => {
     const held: Colonies = { ...NO_COLONIES, mediaAob: 5000 };
     const lost = [0, 5, 50, 500].map((flow) => {
-      const swept = { ...quarters, media: { ceiling: 5000, flow } };
+      const swept = { ...quarters, media: quartersOf(5000, flow) };
       const hour = colonyHour(nitrify(WATER, held, swept, AMPLE_O2), held, swept, WATER, shedding(0.001));
       const [drift, landed] = [hour.find(({ key }) => key === 'mediaAob')!.drift, hour.find(({ key }) => key === 'surfaceAob')!.drift];
       expect(landed > 0).toBe(flow > 0);
@@ -1001,7 +1016,7 @@ describe('ammoniaInhibition', () => {
   });
 
   it('reads the ammonia inside the habitat, under the tank’s where AOB sit beside them', () => {
-    const quarters = { ...OPEN, media: { ceiling: 1e5, flow: 0.5 } };
+    const quarters = { ...OPEN, media: quartersOf(1e5, 0.5) };
     const free = (mediaAob: number): number =>
       nitrify({ ...WATER, ammonia: 100 }, { ...NO_COLONIES, mediaAob, mediaNob: 100 }, quarters, AMPLE_O2).freeAmmonia.media;
     expect(free(0)).toBeCloseTo(unionizedAmmoniaFraction(PH, REF), 12);
@@ -1390,7 +1405,7 @@ describe('nitrogenCycleSystem', () => {
 
     it('slackens the delivery to every open surface, and stops it to the media alone', () => {
       const [on, off] = [colonyQuarters(settled(true)), colonyQuarters(settled(false))];
-      expect(off.media).toEqual({ ceiling: on.media.ceiling, flow: 0 });
+      expect(off.media).toEqual({ ...on.media, flow: 0 });
       expect(off.surface.flow).toBeLessThan(on.surface.flow);
       expect(off.surface.flow).toBeGreaterThan(0);
     });
@@ -1405,7 +1420,7 @@ describe('nitrogenCycleSystem', () => {
         expect(bed.flow).toBeGreaterThan(0);
         expect(bed.flow / bed.ceiling).toBeLessThan(surface.flow / surface.ceiling / 10);
       }
-      expect(bedded('none').bed).toEqual({ ceiling: 0, flow: 0 });
+      expect(bedded('none').bed).toEqual(quartersOf(0, 0));
     });
   });
 });

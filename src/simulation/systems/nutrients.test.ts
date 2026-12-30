@@ -408,7 +408,7 @@ describe('uptakeAlkalinity', () => {
     const nitrified = nitrify(
       { ammonia: 3, nitrite: 0, water: 100, temperature: 25, ph: 7.6 },
       { surfaceAob: 1e6, surfaceNob: 0, bedAob: 0, bedNob: 0, mediaAob: 0, mediaNob: 0 },
-      { surface: { ceiling: 1e7, flow: 1e6 }, bed: { ceiling: 0, flow: 0 }, media: { ceiling: 0, flow: 0 } },
+      { surface: { surface: 1e6, ceiling: 1e7, flow: 1e6 }, bed: { surface: 0, ceiling: 0, flow: 0 }, media: { surface: 0, ceiling: 0, flow: 0 } },
       8
     );
     const nitrate = nitrified.nitriteProduced * NO2_TO_NO3_MASS_RATIO;

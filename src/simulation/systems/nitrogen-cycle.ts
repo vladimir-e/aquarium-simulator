@@ -211,6 +211,8 @@ export function calculateSeeding(
 
 /** The room one habitat gives its nitrifiers, and the water it gives them. */
 export interface Quarters {
+  /** cm² */
+  surface: number;
   /** Bacteria units each guild can hold on its surface. */
   ceiling: number;
   /** L/h of the tank's water it trades with. */
@@ -238,17 +240,22 @@ export function colonyQuarters(
   const { filter, substrate } = equipment;
   const { capacity } = tank;
   const turnover = resources.flow / capacity;
+  const grains = getSubstrateSurface(substrate.type, capacity);
+  const media = getFilterSurface(filter.type);
   return {
     surface: {
+      surface: resources.surface,
       ceiling: calculateMaxBacteria(resources.surface, config),
       flow: (filmVelocity(turnover, config) * resources.surface) / CM3_PER_LITER,
     },
     bed: {
-      ceiling: calculateMaxBacteria(getSubstrateSurface(substrate.type, capacity), config),
+      surface: grains,
+      ceiling: calculateMaxBacteria(grains, config),
       flow: substrate.type === 'none' ? 0 : (config.porewaterExchange * calculateFloorArea(capacity)) / CM3_PER_LITER,
     },
     media: {
-      ceiling: calculateMaxBacteria(getFilterSurface(filter.type), config),
+      surface: media,
+      ceiling: calculateMaxBacteria(media, config),
       flow: filter.enabled ? getFilterFlow(filter.type, capacity) : 0,
     },
   };
@@ -261,12 +268,14 @@ export function colonyQuarters(
 const accessibleCells = (population: number, ceiling: number): number => Math.min(population, ceiling);
 
 /**
- * How hard the water shears a habitat's cells loose, 0 to 1: by how fast it
- * passes each cm² of surface, half at the pace a brisk current feeds glass at.
+ * How hard the water shears a habitat's cells loose, 0 to 1: by what each cm²
+ * of surface is delivered, half at what a brisk current brings to glass. On the
+ * open surfaces that is the film's transfer velocity, which diffusion holds
+ * above zero, so glass in still water goes on shedding a little.
  */
-export function shear({ ceiling, flow }: Quarters, config: NitrogenCycleConfig = nitrogenCycleDefaults): number {
-  if (ceiling <= 0) return 0;
-  const velocity = (flow * CM3_PER_LITER * config.bacteriaPerCm2) / ceiling;
+export function shear({ surface, flow }: Quarters, config: NitrogenCycleConfig = nitrogenCycleDefaults): number {
+  if (surface <= 0) return 0;
+  const velocity = (flow * CM3_PER_LITER) / surface;
   return monodFactor(velocity, filmVelocity(config.briskTurnover, config));
 }
 
@@ -618,18 +627,21 @@ export function colonyRates(
 
 /**
  * The most a colony holds in water this warm and this airy however much it is
- * fed: where its growth at full utilization meets its death, and none where
- * death outruns it.
+ * fed: where its growth at full utilization, slowed by this much free NH₃,
+ * meets its death and the share it sheds, and none where they outrun it.
  */
 export function sustainedColony(
   guild: Guild,
   temperature: number,
   oxygen: number,
   maxPopulation: number,
+  freeAmmonia = 0,
+  shedRate = 0,
   config: NitrogenCycleConfig = nitrogenCycleDefaults
 ): number {
-  const { growthRate, deathRate } = colonyRates(guild, temperature, oxygen, 0, config);
-  return growthRate > deathRate ? maxPopulation * (1 - deathRate / growthRate) : 0;
+  const { growthRate, deathRate } = colonyRates(guild, temperature, oxygen, freeAmmonia, config);
+  const lossRate = deathRate + shedRate;
+  return growthRate > lossRate ? maxPopulation * (1 - lossRate / growthRate) : 0;
 }
 
 /** One habitat's settled colony. */

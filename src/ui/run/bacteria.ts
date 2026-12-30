@@ -10,6 +10,8 @@ import {
   colonyQuarters,
   freeAmmoniaPpm,
   nitrify,
+  shear,
+  sustainedColony,
   unionizedAmmoniaFraction,
   type Nitrified,
   type Quarters,
@@ -27,7 +29,7 @@ import { calculateSoilExchange } from '../../simulation/equipment/substrate.js';
 import { colonisableSurface } from '../../simulation/equipment/index.js';
 import { scapeHour } from '../../simulation/equipment/hardscape.js';
 import { atoRefill } from '../../simulation/equipment/ato.js';
-import type { TunableConfig } from '../../simulation/config/index.js';
+import type { NitrogenCycleConfig, TunableConfig } from '../../simulation/config/index.js';
 import {
   COLONY_KEYS,
   getPpm,
@@ -45,15 +47,8 @@ import type { OrganicResourceKey } from '../../simulation/resources/index.js';
 import type { HourAhead } from './ahead.js';
 import { wasteInflow } from './waste.js';
 
-/**
- * How full, %, the surfaces a colony lives on have to be for it to count as
- * having filled them.
- *
- * Not 100: decay and shedding hold a colony short of its ceiling however much it
- * is fed. Glutted, in water at 20 to 28 °C, AOB rest in the low to mid 90s and
- * NOB between 80 and the mid 80s, so the bar sits just under the lower.
- */
-const SURFACE_BOUND_PCT = 75;
+/** Within a tenth of the most the surfaces will hold, %, a colony counts as having no room left. */
+const SURFACE_BOUND_PCT = 90;
 
 /** How far ahead the cycle projection will look before giving up, in ticks. */
 const PROJECTION_HORIZON = 24 * 180;
@@ -114,10 +109,11 @@ export interface Colony {
   /** Share of this colony's own ceiling, 0–100. */
   pct: number;
   /**
-   * How full the surfaces that feed it are, 0–100, each counted by the water
-   * reaching it. A bed's grains are most of a tank's ceiling and too poorly fed
-   * to fill, so a colony packed onto the glass and the media has no room left
-   * well short of `pct` 100.
+   * How near it is, 0–100, to the most its surfaces could hold of a glutted
+   * colony in the oxygen and free NH₃ where it sits, against what it loses to
+   * decay and shedding, each surface counted by the water reaching it. A bed's
+   * grains are most of a tank's ceiling and too poorly fed to fill, so a colony
+   * packed onto the glass and the media has no room left well short of `pct` 100.
    */
   fullness: number;
 }
@@ -189,14 +185,23 @@ export interface BacteriaReadout {
   rates: ConversionRates;
 }
 
-function readColony(colonies: Colonies, guild: Guild, quarters: Record<Habitat, Quarters>): Colony {
+function readColony(
+  colonies: Colonies,
+  guild: Guild,
+  quarters: Record<Habitat, Quarters>,
+  { oxygen, freeAmmonia }: Pick<Nitrified, 'oxygen' | 'freeAmmonia'>,
+  temperature: number,
+  config: NitrogenCycleConfig
+): Colony {
   const count = guildPopulation(colonies, guild);
   const ceiling = sum(HABITATS.map((habitat) => quarters[habitat].ceiling));
   const flow = sum(HABITATS.map((habitat) => quarters[habitat].flow));
   const filled = sum(
     HABITATS.map((habitat) => {
       const { ceiling, flow } = quarters[habitat];
-      return ceiling > 0 ? flow * Math.min(1, colonies[COLONY_KEYS[habitat][guild]] / ceiling) : 0;
+      const shedRate = config.detachmentRate * shear(quarters[habitat], config);
+      const held = sustainedColony(guild, temperature, oxygen[habitat], ceiling, freeAmmonia[habitat], shedRate, config);
+      return held > 0 ? flow * Math.min(1, colonies[COLONY_KEYS[habitat][guild]] / held) : 0;
     })
   );
   return {
@@ -252,7 +257,7 @@ export function bacteriaReadout(
   const met = { ammonia: r.ammonia - flora + gills, nitrite: r.nitrite };
   const chainOn = (stocks: typeof met): Nitrified =>
     nitrify({ ...stocks, water, temperature: r.temperature, ph: ahead.ph }, r, quarters, ahead.oxygen, nc);
-  const { ammoniaConsumed, nitriteProduced, nitriteConsumed, capacity } = chainOn(met);
+  const { ammoniaConsumed, nitriteProduced, nitriteConsumed, capacity, oxygen, freeAmmonia } = chainOn(met);
   const throughput = (guild: Guild): number => getPpm(sum(Object.values(capacity[guild])), water);
 
   const rates: ConversionRates = {
@@ -274,8 +279,8 @@ export function bacteriaReadout(
   const ammoniaCleared = chainOn({ ...met, ammonia: ammoniaTrace + ammoniaLoad }).ammoniaConsumed;
   const nitriteToCome = Math.max(0, nitriteLoad - nitriteProduced);
   const nitriteCleared = chainOn({ ...met, nitrite: TRACE_PPM * water + nitriteToCome }).nitriteConsumed;
-  const aob = readColony(r, 'aob', quarters);
-  const nob = readColony(r, 'nob', quarters);
+  const aob = readColony(r, 'aob', quarters, { oxygen, freeAmmonia }, r.temperature, nc);
+  const nob = readColony(r, 'nob', quarters, { oxygen, freeAmmonia }, r.temperature, nc);
   return {
     aob,
     nob,
@@ -442,7 +447,7 @@ export function bacteriaSummary(
   // On a tank fed hard enough to reach this state the projector returns the
   // 180-day horizon rather than a peak the tank passes through.
   if (aob.fullness >= SURFACE_BOUND_PCT && nob.fullness >= SURFACE_BOUND_PCT) {
-    return 'Both colonies have filled the surface they live on — until the tank offers more biofilm, more load has nowhere to go.';
+    return 'Both colonies are as large as this tank’s surfaces will hold — until the tank offers more biofilm, more load has nowhere to go.';
   }
 
   if (!cycled && rates.netAmmonia > 0) {
