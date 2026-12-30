@@ -19,7 +19,7 @@ tap, and what it grows into is the preset.
 | `low-tech-planted` | 6 months | 75 L on aqua soil, swords and epiphytes under a modest light, neons and corydoras |
 | `nano-shrimp` | 5 months | 38 L on a sponge filter, a cherry shrimp colony breeding among ferns and anubias |
 | `high-tech` | 6 months | 150 L of bright light, CO₂ and daily dosing. Its plants take the ammonia, so the filter holds almost no colony |
-| `overcrowded` | 6 months | 110 L holding over a gram of fish a litre. A change every third day keeps the hardness its nitrifiers spend; fed and otherwise left, the KH runs out, the pH falls until the nitrite oxidisers stall on the acid, nitrite climbs past what the fish stand, and they are dead inside six weeks |
+| `overcrowded` | 6 months | 110 L holding over a gram of fish a litre. A change every third day keeps the hardness its nitrifiers spend; fed and otherwise left, the KH runs out, the pH falls under what its fish bear, the first bodies foul the water, and they are all dead inside six weeks |
 | `daily-changes` | 6 months | 110 L with half its water changed every day, its bed vacuumed, its filter rinsed under the tap each week and its media replaced every month: tap water, a bare bed, and a colony half the size its fish would feed |
 
 ## Status

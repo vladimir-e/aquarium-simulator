@@ -191,8 +191,9 @@ export const nitrogenCycleDefaults: NitrogenCycleConfig = {
     // N. europaea 0.25 mg/L, N. mobilis 0.28, activated sludge 0.30; one
     // N. oligotropha isolate took 1.2 (Park & Noguera, 2007).
     oxygenHalfSaturation: NITROSOMONAS_OXYGEN_HALF_SATURATION,
-    // G5-7 grows at two thirds of its best at pH 6 on a thirtieth of the free
-    // NH₃, and Nitrosomonas stop between 5.4 and 5.7 (Fumasoli et al., 2015).
+    // Hand-set between two cultures. G5-7 keeps two thirds of its best at pH 6,
+    // no more lost than its thinner NH₃ accounts for, which puts this under 5.8;
+    // N. eutropha stops at 5.4 with NH₃ in plenty (Fumasoli et al., 2015), near 5.9.
     acidHalfPh: 5.7,
     // 0.5 mg/L of HNO₂-N halves what they oxidise (Vadivelu et al., 2006).
     nitrousAcidInhibition: (0.5 * MW_HNO2) / MW_N,
@@ -236,9 +237,12 @@ export const nitrogenCycleDefaults: NitrogenCycleConfig = {
     // tank short of air goes on oxidising its ammonia long after it has stopped
     // clearing the nitrite that becomes.
     oxygenHalfSaturation: NOB_OXYGEN_HALF_SATURATION,
-    // Nitrospira defluvii oxidises at 6.5 at three quarters of its pace at 7.3
-    // (Wegen et al., 2019), which this curve reproduces.
-    acidHalfPh: 6,
+    // Set by the keepers' observation that an old acid tank stands ammonia and
+    // next to no nitrite, among strains that leave it open. Nitrospira acidotolerans,
+    // out of a freshwater pond, is at its best at pH 6 and oxidises at a quarter
+    // of that at 5, this curve; N. defluvii, out of sludge, is down to three
+    // quarters by 6.5 (Wegen et al., 2019). No aquarium strain has been measured.
+    acidHalfPh: 5.2,
     // Half their pace gone at 0.03 mg/L of HNO₂-N (Blackburne et al., 2007).
     nitrousAcidInhibition: (0.03 * MW_HNO2) / MW_N,
     // 0.1 mg/L NH₃-N, the low end of the 0.1–1 Anthonisen et al. (1976) saw

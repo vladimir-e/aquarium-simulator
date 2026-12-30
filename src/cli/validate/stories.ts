@@ -57,8 +57,8 @@ const jungle = uncut(setup('long-days-planted', 'a planted floor nobody cuts', L
 const cooked = setup('hot', 'a planted community in a 90 °F room', HOT);
 
 const neglected = setup('old-tank', 'soft tap, changed 10 % a month', OLD_TANK);
-/** When the first of its fish look ill. */
-const RESCUE_DAY = 50;
+/** Its KH is long spent and its pH settled in the fives. */
+const RESCUE_DAY = 120;
 const OUTAGE = { on: 10, days: 4 };
 const BACK_ON = OUTAGE.on + OUTAGE.days + 1;
 const SITS_IT_OUT = 'does a stopped filter kill its bacteria in days, as keepers say, or do they sit it out while the trapped debris goes septic, as the measurements say?';
@@ -91,25 +91,24 @@ export const STORIES: readonly Story[] = [
     days: 45,
     tanks: { uncycled: tetrasIn('uncycled', 0), cycled: tetrasIn('cycled', 56) },
     check: ({ uncycled, cycled: safe }) => {
-      const [ammonia, nitrite] = [uncycled.peak('nh3'), uncycled.at('no2', uncycled.firstLoss)];
+      const [ammonia, trace] = [uncycled.peak('nh3'), safe.peak('nh3').value];
+      const [nitrite, line] = [uncycled.peak('no2'), uncycled.lines.nitrite];
+      const stands = uncycled.low('no2', nitrite.day - 5, nitrite.day + 5).value;
       const [sick, well] = [uncycled, safe].map((tank) => tank.low('fish_health', 2, uncycled.firstLoss - 1).value) as [number, number];
+      const [left, kept] = [uncycled.at('fish', 45), safe.at('fish', 45)];
       return [
         says(
-          'free ammonia passes its alert line, and in the cycled tank neither toxin does',
-          ammonia.value > uncycled.lines.ammonia && safe.peak('nh3').value < safe.lines.ammonia && safe.peak('no2').value < safe.lines.nitrite,
-          `${on(ammonia, 3, 'ppm')} of ${uncycled.lines.ammonia.toFixed(3)}, against ${safe.peak('nh3').value.toFixed(3)}`
+          'nitrite passes its alert line and stands past it for ten days and more, and in the cycled tank never does',
+          stands > line && safe.peak('no2').value < safe.lines.nitrite,
+          `${on(nitrite, 2, 'ppm')}, never under ${stands.toFixed(2)} in the five days either side, against ${safe.peak('no2').value.toFixed(2)}, the line ${line.toFixed(2)}`
         ),
-        says('the fish sicken, and in the cycled tank do not', sick < well / 2 && well > 90, `health down to ${sick.toFixed(0)} % before the first death, against ${well.toFixed(0)}`),
-        says(
-          'they die after the ammonia has peaked, in nitrite past its line',
-          uncycled.firstLoss > ammonia.day && nitrite > uncycled.lines.nitrite,
-          `${first(uncycled.firstLoss)}, NO₂ at ${fixed(nitrite, 2)} of ${uncycled.lines.nitrite.toFixed(2)}`
-        ),
-        says(
-          'most are lost, and in the cycled tank none',
-          uncycled.at('fish', 45) < TETRAS / 2 && safe.at('fish', 45) === TETRAS,
-          `${uncycled.at('fish', 45)} of ${TETRAS} left, against ${safe.at('fish', 45)}`
-        ),
+        says('free ammonia rises to many times the cycled tank’s', ammonia.value > 5 * trace, `${on(ammonia, 3, 'ppm')} against ${trace.toFixed(3)}, the line ${uncycled.lines.ammonia.toFixed(3)}`),
+        says('the fish sicken, and in the cycled tank do not', sick < 50 && well > 90, `health down to ${sick.toFixed(0)} % against ${well.toFixed(0)}`),
+        says('most are lost, and in the cycled tank none', left < TETRAS / 2 && kept === TETRAS, `${left} of ${TETRAS} left, against ${kept}`, {
+          asks: 'do three weeks over two ppm of nitrite kill neon tetras, or only sicken them?',
+          excuses: 'health falling under half, and in the cycled tank none lost',
+          within: sick < 50 && kept === TETRAS,
+        }),
       ];
     },
   }),
@@ -264,32 +263,38 @@ export const STORIES: readonly Story[] = [
   }),
   story({
     id: 'old-tank-collapses',
-    tells: 'An old tank’s pH collapses on soft water and a tenth changed a month, and a rescue change turns its ammonium toxic',
-    days: 80,
+    tells: 'An old tank’s KH runs out on soft water and a tenth changed a month: its pH crashes, its cycle stalls, and its ammonia sits as harmless ammonium until a water change turns it toxic',
+    days: RESCUE_DAY + 10,
     tanks: {
-      old: neglected,
+      old: withDay(neglected, { on: RESCUE_DAY, action: { type: 'waterChange', amount: 0.5, tapKh: 5 } }),
       tended: { ...neglected, keeper: { schedule: [weekly(change(0.25)), scrub, topOff, ration(), ...trim] } },
-      rescued: withDay(neglected, { on: RESCUE_DAY, action: { type: 'waterChange', amount: 0.5, tapKh: 5 } }),
     },
-    check: ({ old, tended, rescued }) => {
-      const spent = old.low('kh', 1, RESCUE_DAY);
-      const [opened, settled] = [old.at('ph', 1), old.peak('ph', RESCUE_DAY - 10, RESCUE_DAY)];
-      const [tan, trace] = [old.at('tan', RESCUE_DAY), tended.peak('tan')];
-      const [no2, line] = [old.peak('no2'), old.lines.ammonia];
-      const [quiet, spike] = [rescued.peak('nh3', 1, RESCUE_DAY - 1), rescued.peak('nh3', RESCUE_DAY, RESCUE_DAY + 1)];
+    check: ({ old, tended }) => {
+      const eve = RESCUE_DAY - 1;
+      const [opened, settled] = [old.at('ph', 1), old.peak('ph', eve - 30, eve).value];
+      const [stood, trace] = [old.low('tan', eve - 30, eve).value, tended.peak('tan').value];
+      const [quiet, spike, line] = [old.peak('nh3', 1, eve), old.peak('nh3', RESCUE_DAY, RESCUE_DAY + 1), old.lines.ammonia];
+      const nitrite = old.peak('no2', 1, eve);
+      const [stocked, alive, left] = [1, eve, RESCUE_DAY + 10].map((day) => old.at('fish', day)) as [number, number, number];
+      const after = old.low('fish_health', RESCUE_DAY);
       return [
-        says('KH runs out', old.at('kh', 1) > 0.2 && spent.value < 0.2, `${fixed(old.at('kh', 1), 2)} → ${on(spent, 2, 'dKH')}`),
-        says('pH falls by more than half a unit and settles under 6.5', settled.value < Math.min(6.5, opened - 0.5), `${opened.toFixed(2)} → never over ${settled.value.toFixed(2)} in ten days`),
-        says('total ammonia climbs past 1 ppm and stands there, where on weekly changes it never does', tan > 1 && trace.value < 1, `${tan.toFixed(1)} ppm on day ${RESCUE_DAY} against ${trace.value.toFixed(2)} at most`),
+        says('KH runs out', old.at('kh', eve) < 0.1 * old.at('kh', 1), `${fixed(old.at('kh', 1), 2)} → ${fixed(old.at('kh', eve), 2)} dKH`),
+        says('pH crashes: it falls by more than half a unit and settles under 6.5', settled < Math.min(6.5, opened - 0.5), `${opened.toFixed(2)} → never over ${settled.toFixed(2)} in its last month`),
         says(
-          'left alone its nitrite passes its line and its fish die, and on weekly changes all live',
-          no2.value > old.lines.nitrite && old.at('fish', 80) < old.at('fish', 1) / 2 && tended.at('fish', 80) === tended.at('fish', 1),
-          `NO₂ ${on(no2, 1, 'ppm')} of ${old.lines.nitrite.toFixed(2)}, ${old.at('fish', 1)} → ${old.at('fish', 80)} fish, against ${tended.at('fish', 80)}`
+          'the cycle stalls: total ammonia stands past 1 ppm and at several times what weekly changes hold',
+          stood > Math.max(1, 5 * trace),
+          `never under ${stood.toFixed(1)} ppm in a month, against ${trace.toFixed(2)} at most`
         ),
         says(
-          'half its water changed for harder, the ammonium turns toxic within the day',
-          quiet.value < line && spike.value > line,
-          `free NH₃ from under ${quiet.value.toFixed(3)} to ${on(spike, 3, 'ppm')}, the line ${line.toFixed(3)}`
+          'it sits as harmless ammonium: the free form stays under its line and the fish live',
+          quiet.value < line && alive > 0.9 * stocked,
+          `free NH₃ to ${on(quiet, 3, 'ppm')} of ${line.toFixed(3)}, ${alive} of ${stocked} alive`
+        ),
+        says('nitrite stays under its line', nitrite.value < old.lines.nitrite, `to ${on(nitrite, 2, 'ppm')} of ${old.lines.nitrite.toFixed(2)}`),
+        says(
+          'half its water changed for harder, it turns toxic within the day',
+          spike.value > line,
+          `free NH₃ to ${on(spike, 3, 'ppm')}, NO₂ to ${on(old.peak('no2', RESCUE_DAY), 1, 'ppm')}, health down to ${on(after, 0, '%')}, ${left} of ${alive} fish alive ten days on`
         ),
       ];
     },

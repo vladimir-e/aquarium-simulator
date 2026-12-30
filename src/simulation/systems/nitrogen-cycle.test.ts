@@ -984,15 +984,16 @@ describe('nitrifierAcidFactor', () => {
     }
   });
 
-  it('rises with the pH without a step, and costs the comammox the most of them', () => {
+  it('rises with the pH without a step, and costs the comammox most and the nitrite oxidisers least', () => {
     const climbs = (kind: Nitrifier): boolean => {
       const kept = [4, 5, 6, 6.5, 7, 7.5, 8, 8.5].map((ph) => nitrifierAcidFactor(kind, ph));
       return kept.every((share, i) => share > 0 && (i === 0 || share > kept[i - 1]!));
     };
     expect(NITRIFIERS.every(climbs)).toBe(true);
-    for (const ph of [5.5, 6, 6.5, 7])
-      for (const other of ['nitrosomonas', 'nob'] as const)
-        expect(nitrifierAcidFactor('comammox', ph)).toBeLessThan(nitrifierAcidFactor(other, ph));
+    for (const ph of [5, 5.5, 6, 6.5, 7]) {
+      expect(nitrifierAcidFactor('comammox', ph)).toBeLessThan(nitrifierAcidFactor('nitrosomonas', ph));
+      expect(nitrifierAcidFactor('nitrosomonas', ph)).toBeLessThan(nitrifierAcidFactor('nob', ph));
+    }
   });
 
   it('slows what a guild oxidises and what it grows by that one factor, and its death not at all', () => {
