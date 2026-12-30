@@ -121,22 +121,28 @@ describe('processBodies', () => {
   });
 
   it('hatches one-egg broods as often as their eggs are due to survive, one seed always the same way', () => {
-    const { temperature } = createSimulation({ tankCapacity: 100 }).resources;
-    const hours = Math.ceil(1 / developmentRate('guppy', temperature));
-    const carried = (seed: number): SimulationState => {
-      const brood: Clutch = { id: 'c', species: 'guppy', eggs: 1, development: 0, motherId: 'mother' };
-      let state = withTank([mkFish({ id: 'mother' })], [brood], seed);
+    const temperature = FISH_SPECIES_DATA.guppy.temperatureRange[1] + 6;
+    const lossRate = embryoShortfallRate('guppy', temperature);
+    const hours = Math.round(Math.log(3 / 2) / lossRate);
+    const development = 1 - (hours - 0.5) * developmentRate('guppy', temperature);
+    expect(development).toBeGreaterThan(0);
+    const mothers = Array.from({ length: 20 }, (_, i) => mkFish({ id: `mother-${i}` }));
+    const broods = mothers.map(({ id }): Clutch => ({ id: `of-${id}`, species: 'guppy', eggs: 1, development, motherId: id }));
+    const fryOf = (seed: number): Fish[] => {
+      let state = produce(withTank(mothers, broods, seed), (draft) => {
+        draft.resources.temperature = temperature;
+      });
       for (let hour = 0; hour < hours; hour++) state = breed(developed(state)).state;
       expect(state.clutches).toHaveLength(0);
-      return state;
+      return born(mothers, state.fish);
     };
-    const runs = 300;
+    const seeds = 40;
+    const eggs = seeds * broods.length;
     let fry = 0;
-    for (let seed = 1; seed <= runs; seed++) fry += carried(seed).fish.length - 1;
-    const expected = Math.exp(-embryoShortfallRate('guppy', temperature) * hours);
-    expect(expected).toBeGreaterThan(0.5);
-    expect(Math.abs(fry / runs - expected)).toBeLessThan(4 * Math.sqrt((expected * (1 - expected)) / runs));
-    expect(born([mkFish()], carried(3).fish)).toEqual(born([mkFish()], carried(3).fish));
+    for (let seed = 1; seed <= seeds; seed++) fry += fryOf(seed).length;
+    const expected = Math.exp(-lossRate * hours);
+    expect(Math.abs(fry / eggs - expected)).toBeLessThan(4 * Math.sqrt((expected * (1 - expected)) / eggs));
+    expect(fryOf(3)).toEqual(fryOf(3));
   });
 
   it('drops a clutch the hour its last egg dies, freeing its mother to brood', () => {
