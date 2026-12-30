@@ -5,7 +5,7 @@
  * - Nitrogen compounds: removes proportional mass (ammonia, nitrite, nitrate)
  * - Blooms in the water column: leave with the water, by the same share
  * - Temperature: blends toward tap water temperature
- * - Dissolved gases: O2 and CO2 blend with tap water concentrations
+ * - Dissolved gases: O2 and CO2 blend with the tap's, in balance with the room's air
  * - Hardness: removed with the old water, brought back at tap KH and GH
  * - Water volume: always restores to 100% capacity after change
  * - Bed: optionally vacuumed, taking a share of its organic reserve out with the water
@@ -15,10 +15,8 @@ import { produce } from 'immer';
 import type { SimulationState } from '../state.js';
 import { clearPlace } from '../algae/index.js';
 import { createLog, liters, logText, measured, type LogText } from '../core/logging.js';
-import { blendTemperature, blendConcentration } from '../core/blending.js';
+import { addTapWater } from '../core/blending.js';
 import { scaleOrganics } from '../core/organics.js';
-import { getGhMass, getKhMass } from '../resources/helpers.js';
-import { gasSaturation } from '../systems/gas-exchange.js';
 import type { ActionResult, WaterChangeAction } from './types.js';
 
 /**
@@ -89,47 +87,15 @@ export function waterChange(
     draft.resources.iron *= 1 - amount;
     draft.algae = clearPlace(state, 'column', amount);
 
-    // 2. Temperature blending (remaining tank water + fresh tap water)
-    const oldTemp = draft.resources.temperature;
-    const tapTemp = draft.environment.tapWaterTemperature;
-    draft.resources.temperature = blendTemperature(
-      oldTemp,
-      remainingWater,
-      tapTemp,
-      waterAdded
-    );
+    // 2. The old water takes its share of the hardness, and the tap fills the tank back up
+    const { kh, gh } = state.resources;
+    const kept = { ...state.resources, water: remainingWater, kh: kh * (1 - amount), gh: gh * (1 - amount) };
+    Object.assign(draft.resources, addTapWater(kept, state.environment, waterAdded), { water: capacity });
 
-    // 3. Dissolved gas blending (O2 and CO2)
-    // Tap water comes in balance with the air at its own temperature
-    const tap = gasSaturation(tapTemp, draft.environment.roomCo2);
-
-    draft.resources.oxygen = blendConcentration(
-      draft.resources.oxygen,
-      remainingWater,
-      tap.oxygen,
-      waterAdded
-    );
-
-    draft.resources.co2 = blendConcentration(
-      draft.resources.co2,
-      remainingWater,
-      tap.co2,
-      waterAdded
-    );
-
-    // 4. Hardness: the old water took its share, the tap brings its own
-    draft.resources.kh =
-      draft.resources.kh * (1 - amount) + getKhMass(draft.environment.tapKh, waterAdded);
-    draft.resources.gh =
-      draft.resources.gh * (1 - amount) + getGhMass(draft.environment.tapGh, waterAdded);
-
-    // 5. Restore water to 100% capacity
-    draft.resources.water = capacity;
-
-    // 6. The gravel vac pulls mulm out with the water
+    // 3. The gravel vac pulls mulm out with the water
     draft.equipment.substrate.organicReserve = scaleOrganics(draft.equipment.substrate.organicReserve, 1 - vacuum);
 
-    // 7. Log the action
+    // 4. Log the action
     draft.logs.push(createLog(draft.tick, 'user', 'info', line(`Water change: ${percent}`)));
   });
 

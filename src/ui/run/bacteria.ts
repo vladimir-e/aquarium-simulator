@@ -374,14 +374,16 @@ export function projectNitritePeak(
       equipment.lid.type,
       config.evaporation
     );
+    const refill = atoRefill(equipment.ato, water, capacity);
+    water += refill;
+    kh += getKhMass(environment.tapKh, refill);
+    gh += getGhMass(environment.tapGh, refill);
     const taken = calculateSoilExchange({ kh, gh, water }, bed, capacity, config.waterChemistry);
     const { dissolved, acid, leached } = scapeHour({ co2: r.co2, kh, gh, water }, scape, config.waterChemistry);
-    const refill = atoRefill(equipment.ato, water, capacity);
     bed = { ...bed, khReserve: bed.khReserve - taken };
     if (leached > 0) scape = scape.map((item) => ({ ...item, tannins: item.tannins * (1 - leached) }));
-    water += refill;
-    kh += dissolved - taken - acid + getKhMass(environment.tapKh, refill);
-    gh += dissolved - taken + getGhMass(environment.tapGh, refill);
+    kh += dissolved - taken - acid;
+    gh += dissolved - taken;
 
     const tank = { ...state, resources: { ...r, water } };
     const shares = (pool: OrganicResourceKey): PoolShares =>

@@ -3,7 +3,7 @@
  */
 
 import { produce } from 'immer';
-import type { Effect } from '../core/effects.js';
+import { applyEffects, type Effect } from '../core/effects.js';
 import type { SimulationState } from '../state.js';
 import { calculateFloorArea, calculateTankHeight, calculateTankGlassSurface } from '../core/geometry.js';
 import { boundCarbon } from '../core/carbonate.js';
@@ -198,7 +198,8 @@ export function processEquipment(
   effects: Effect[];
 } {
   const effects: Effect[] = [];
-  let updatedState = state;
+  // The top-off is in the water before anything meters into it.
+  let updatedState = applyEffects(state, atoUpdate(state));
 
   const substrateResult = substrateUpdate(updatedState, config.waterChemistry, config.nutrients);
   effects.push(...substrateResult.effects);
@@ -213,10 +214,6 @@ export function processEquipment(
   const heaterResult = heaterUpdate(updatedState);
   effects.push(...heaterResult.effects);
   updatedState = applyHeaterStateChange(updatedState, heaterResult.isOn);
-
-  // Process ATO
-  const atoEffects = atoUpdate(updatedState);
-  effects.push(...atoEffects);
 
   // Process CO2 generator
   const co2Result = co2GeneratorUpdate(updatedState);

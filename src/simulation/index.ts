@@ -148,7 +148,7 @@ export { isScheduleActive, isValidSchedule, formatSchedule } from './core/schedu
 export { celsius, coverage, createLog, liters, logText, measured, metricQuantity } from './core/logging.js';
 
 // Blending
-export { blendTemperature, blendConcentration } from './core/blending.js';
+export { addTapWater, blend } from './core/blending.js';
 
 // Carbonate chemistry
 export { carbonatePh, getPh } from './core/carbonate.js';

@@ -744,7 +744,7 @@ describe('carbon mass', () => {
       const tapIn = asCarbon((tap + boundCarbon(tap, tapKh)) * 0.3 * tank.resources.water);
       const out = 0.3 * (dissolvedCarbon(tank) + greenWater) + 0.5 * tank.equipment.substrate.organicReserve.carbon;
 
-      expect(carbonIn(tank) - carbonIn(changed)).toBeCloseTo(out - tapIn, 2);
+      expect(carbonIn(tank) - carbonIn(changed)).toBeCloseTo(out - tapIn, 11);
     });
 
     it('takes a removed fish, sold fry and a pulled plant out exactly, bodies, guts and broods', () => {

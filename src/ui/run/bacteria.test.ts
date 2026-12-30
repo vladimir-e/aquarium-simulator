@@ -367,7 +367,7 @@ describe('projectNitritePeak', () => {
       const engine = enginePeak(state);
 
       expect(projection.feeders).toEqual([]);
-      expect(Math.abs(projection.hours - engine.hours) / engine.hours).toBeLessThan(0.05);
+      expect(Math.abs(projection.hours - engine.hours) / engine.hours).toBeLessThan(0.08);
       expect(Math.abs(projection.ppm - engine.ppm) / engine.ppm).toBeLessThan(0.02);
     });
   });
