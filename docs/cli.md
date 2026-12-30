@@ -35,8 +35,12 @@ Tweaks apply to every setup in the run:
 | `--tap-kh=8` | Tap water carbonate hardness, dKH |
 | `--tap-gh=10` | Tap water general hardness, dGH |
 | `--light=1.5` | Scale fixture PAR |
+| `--co2=4`, `--co2=off` | CO₂ bubbles per second, on an hour before the lights, or none |
+| `--air-pump` | Run an air stone all day |
 | `--gal=40` | Change tank volume |
 | `--room=60` | Room temperature, °F |
+| `--room-co2=420` | CO₂ in the room's air, ppm: 800 by default, a lived-in room's; outdoors is about 420 |
+| `--room-humidity=70` | Relative humidity of the room's air, %: 50 by default |
 | `--heater=90`, `--heater=off` | Heater target, °F, or no heater: the water starts at the room's temperature. The heater keeps its rated wattage, so drive a hot tank with `--room=95 --heater=off`, as the `hot` setup does at 90 °F |
 | `--heater-off=30` | On that day the heater fails for good: the water cools from its target toward the room |
 | `--filter-off=30:12` | On that day the filter stops for that many hours, and the readings gain the days after it |

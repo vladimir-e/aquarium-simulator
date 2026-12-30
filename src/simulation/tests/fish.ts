@@ -25,10 +25,9 @@ export function fishRecord({ size = STOCKED_FISH_SIZE, ...fields }: Partial<Fish
   };
 }
 
-/** The fish with a brood buffer holding `eggs` of its species' eggs, at the cost a female lays them. */
+/** The fish with a brood buffer holding `eggs` of its species' eggs. */
 export function holdingEggs<F extends Pick<Fish, 'species' | 'budget'>>(fish: F, eggs: number): F {
-  const p = debParams(fish.species);
-  return { ...fish, budget: { ...fish.budget, broodBuffer: (eggs * p.E0) / p.kappaR } };
+  return { ...fish, budget: { ...fish.budget, broodBuffer: eggs * debParams(fish.species).E0 } };
 }
 
 /** The tank with every fish carrying `load`. */

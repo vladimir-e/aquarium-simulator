@@ -19,6 +19,9 @@ export const NITRITE_EDGE = 0.5;
 /** Nitrate as NO₃⁻, ppm. */
 export const NITRATE_EDGE = 80;
 
+/** Dissolved CO₂, mg/L: past it the blood turns acid and gives up its oxygen less freely. */
+export const CO2_EDGE = 30;
+
 /** Dissolved oxygen, mg/L — the alert fires below it. */
 export const OXYGEN_EDGE = 4;
 
@@ -48,7 +51,12 @@ export function fishHardiness(fish: Pick<Fish, 'species' | 'hardinessOffset'>): 
   return speciesHardiness(fish.species, fish.hardinessOffset);
 }
 
-const TOXIN_EDGES: Readonly<ToxinVector> = { ammonia: FREE_AMMONIA_EDGE, nitrite: NITRITE_EDGE, nitrate: NITRATE_EDGE };
+const TOXIN_EDGES: Readonly<ToxinVector> = {
+  ammonia: FREE_AMMONIA_EDGE,
+  nitrite: NITRITE_EDGE,
+  nitrate: NITRATE_EDGE,
+  co2: CO2_EDGE,
+};
 
 export function toxinEdges(hardiness: number): ToxinVector {
   const tolerance = toleranceFactor(hardiness);

@@ -112,6 +112,7 @@ describe('tick', () => {
         tankCapacity: 100,
         initialTemperature: 22,
         roomTemperature: 22,
+        tapKh: 2,
         hardscape: { items: [{ id: 'piece', type }] },
       });
 
@@ -186,7 +187,7 @@ describe('settleEnvironment', () => {
     });
     while (state.tick < 7) state = tick(state);
 
-    const settled = settleEnvironment(state);
+    const settled = settleEnvironment(state).state;
 
     expect(state.resources.light).toBe(0);
     expect(settled.tick).toBe(8);

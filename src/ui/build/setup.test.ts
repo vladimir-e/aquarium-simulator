@@ -26,12 +26,7 @@ import {
 describe('environmentNotes', () => {
   it('reports the engine’s own evaporation rate under the lid the tank has', () => {
     const state = presetTank('community');
-    const expected = calculateEvaporationRatePerDay(
-      state.resources.temperature,
-      state.environment.roomTemperature,
-      'none',
-      DEFAULT_CONFIG.evaporation
-    );
+    const expected = calculateEvaporationRatePerDay(state, DEFAULT_CONFIG.evaporation);
 
     expect(expected).toBeGreaterThan(0);
     expect(environmentNotes(state, DEFAULT_CONFIG, 'metric').lid).toBe(

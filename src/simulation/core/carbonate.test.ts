@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { carbonateKh, carbonatePh, getPh } from './carbonate.js';
+import { boundCarbon, carbonateKh, carbonatePh, CO2_PER_DEGREE, getPh, inorganicCarbon } from './carbonate.js';
+import { CACO3_PER_DEGREE, CACO3_PER_EQUIVALENT } from './chemistry.js';
 import { getKhMass } from '../resources/helpers.js';
 
 describe('carbonatePh', () => {
@@ -20,6 +21,13 @@ describe('carbonatePh', () => {
 
   it('reads the hobby chart: 3 × KH ppm of CO₂ is neutral', () => {
     expect(carbonatePh(3 * 5, 5)).toBeCloseTo(7, 1);
+  });
+
+  it('reads pure water as neutral, and buffered water stripped of CO₂ as its KH in hydroxide', () => {
+    expect(carbonatePh(0, 0)).toBeCloseTo(7, 12);
+    const dkh = 4;
+    const milliequivalents = (dkh * CACO3_PER_DEGREE) / CACO3_PER_EQUIVALENT;
+    expect(carbonatePh(0, dkh)).toBeCloseTo(14 + Math.log10(milliequivalents / 1000), 2);
   });
 
   it('stays finite and continuous at the edges', () => {
@@ -52,13 +60,35 @@ describe('carbonatePh', () => {
 
 describe('carbonateKh', () => {
   it('is the inverse of carbonatePh, free acid included', () => {
-    for (const [co2, ph] of [[4, 7.5], [25, 6.5], [10, 7], [4, 4.5], [4, 3]]) {
+    for (const [co2, ph] of [[4, 7.5], [25, 6.5], [10, 7], [4, 4.5], [4, 3], [0.1, 9.5], [0.001, 10.8]]) {
       expect(carbonatePh(co2, carbonateKh(co2, ph))).toBeCloseTo(ph, 10);
     }
   });
 
   it('goes negative for a pH only free acid reaches', () => {
     expect(carbonateKh(4, 4)).toBeLessThan(0);
+  });
+});
+
+describe('inorganicCarbon', () => {
+  it('balances the charge: bicarbonate and twice the carbonate are the KH, where hydroxide and protons are few', () => {
+    for (const co2 of [0.3, 3, 30]) {
+      const { bicarbonate, carbonate } = inorganicCarbon(co2, 6);
+      expect((bicarbonate + 2 * carbonate) / CO2_PER_DEGREE / 6).toBeCloseTo(1, 2);
+    }
+  });
+
+  it('stands as much carbonate as bicarbonate at pH 10.33, and a tenth a unit lower', () => {
+    for (const [ph, share] of [[10.33, 1], [9.33, 0.1]] as const) {
+      const { bicarbonate, carbonate } = inorganicCarbon(0.01, carbonateKh(0.01, ph));
+      expect(carbonate / bicarbonate).toBeCloseTo(share, 9);
+    }
+  });
+
+  it('holds more carbon the more CO₂ stands with it, and none without', () => {
+    const levels = [0, 1e-4, 0.01, 1, 100].map((co2) => boundCarbon(co2, 5));
+    expect(levels[0]).toBe(0);
+    levels.slice(1).forEach((held, i) => expect(held).toBeGreaterThan(levels[i]!));
   });
 });
 

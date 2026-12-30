@@ -3,15 +3,14 @@
  */
 
 export interface EvaporationConfig {
-  /** Base evaporation rate: fraction of water volume per day at thermal equilibrium */
-  baseRatePerDay: number;
-  /** Temperature increase (°C) for evaporation rate to double */
-  tempDoublingInterval: number;
+  /** Transfer velocity on the air side: metres of room air an hour the open surface trades its vapour with */
+  airTransfer: number;
 }
 
 export const evaporationDefaults: EvaporationConfig = {
-  baseRatePerDay: 0.01,
-  tempDoublingInterval: 5.56,
+  // Still indoor air over warm water moves by its own convection, some 2–3 mm/s;
+  // the pool trade's figure for a surface nobody disturbs comes to about 10 m/h.
+  airTransfer: 10,
 };
 
 export interface EvaporationConfigMeta {
@@ -24,6 +23,5 @@ export interface EvaporationConfigMeta {
 }
 
 export const evaporationConfigMeta: EvaporationConfigMeta[] = [
-  { key: 'baseRatePerDay', label: 'Base Rate per Day', unit: '/day', min: 0.005, max: 0.05, step: 0.005 },
-  { key: 'tempDoublingInterval', label: 'Temp Doubling Interval', unit: '°C', min: 3, max: 15, step: 0.5 },
+  { key: 'airTransfer', label: 'Air-Side Transfer', unit: 'm/h', min: 1, max: 50, step: 1 },
 ];

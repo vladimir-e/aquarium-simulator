@@ -17,6 +17,7 @@ import {
   getAirPumpOutput,
   getLightOutput,
   isAirPumpUndersized,
+  isFilterAirDriven,
   isScheduleActive,
   lightLoss,
   FILTER_SPECS,
@@ -219,7 +220,7 @@ function lightReadings({ state, config, ahead }: DeviceReadingInput): DeviceRead
 }
 
 function airPumpReadings({ state, units }: DeviceReadingInput): DeviceReading[] {
-  const { airPump } = state.equipment;
+  const { airPump, filter } = state.equipment;
   const capacity = state.tank.capacity;
   const output = formatFlowRate(getAirPumpOutput(capacity), units);
 
@@ -232,9 +233,9 @@ function airPumpReadings({ state, units }: DeviceReadingInput): DeviceReading[] 
         : `would move ${output}`,
     },
     {
-      label: 'Aeration',
-      value: state.resources.aeration ? 'active' : 'none',
-      note: !airPump.enabled && state.resources.aeration ? 'from the air-driven filter' : undefined,
+      label: 'Through the water',
+      value: state.resources.airFlow > 0 ? formatFlowRate(state.resources.airFlow, units) : 'none',
+      note: isFilterAirDriven(filter.type) && filter.enabled ? 'counting the air-driven filter' : undefined,
     },
   ];
 }
@@ -382,6 +383,9 @@ export function deviceReadings(id: EquipmentId, input: DeviceReadingInput): Devi
   return READINGS[id](input);
 }
 
+/** Share of their pace under which the feeder's card speaks of the fish's oxygen before their ration. */
+const OXYGEN_SHORT = 0.75;
+
 export interface DeviceHint {
   text: string;
   tone: 'muted' | 'warn';
@@ -466,7 +470,7 @@ export function deviceHint(
         tooMuchCurrent('airPump', state) ??
         (equipment.airPump.enabled && isAirPumpUndersized(tank.capacity)
           ? { text: 'Past what one air stone can aerate — this tank needs more.', tone: 'warn' }
-          : muted('Adds oxygen and off-gasses CO₂ through surface agitation.'))
+          : muted('Its bubbles carry oxygen and CO₂ toward what the air holds.'))
       );
     case 'ato':
       return muted('Tops off with tap water, blending the tank toward tap pH and temperature.');
@@ -491,11 +495,12 @@ export function deviceHint(
       );
     case 'autoFeeder': {
       const fed = equipment.autoFeeder.amount;
+      const digesting = sum(ahead.fish.map((fish) => fish.hour.pace.omega)) / Math.max(1, ahead.fish.length);
       return muted(
         state.fish.length === 0
           ? 'No fish to eat it — what it drops rots in the water.'
-          : !ahead.fish.some((fish) => fish.hour.pace.omega > 0)
-            ? 'Without oxygen the fish cannot digest — what they eat sits in their guts.'
+          : digesting < OXYGEN_SHORT
+            ? `Short of oxygen, the fish digest at ${Math.round(100 * digesting)} % of their pace — what they eat sits in their guts.`
             : ahead.ration === null
               ? "No amount of this food pays the fish's upkeep — they need a richer food."
               : `A day's ration of ${formatFeed(fed)} is ${(fed / ahead.ration).toFixed(1)}× what pays the fish's upkeep.`

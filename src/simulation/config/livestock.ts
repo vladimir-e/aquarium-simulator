@@ -13,17 +13,22 @@
 import { N_TO_NO3_MASS_RATIO } from '../core/chemistry.js';
 import type { VectorMeta } from './nutrients.js';
 
-/** What a fish loads from the water: free NH₃, nitrite as NO₂⁻ and nitrate as NO₃⁻. */
-export const TOXINS = ['ammonia', 'nitrite', 'nitrate'] as const;
+/** What a fish loads from the water: free NH₃, nitrite as NO₂⁻, nitrate as NO₃⁻ and dissolved CO₂. */
+export const TOXINS = ['ammonia', 'nitrite', 'nitrate', 'co2'] as const;
 
 export type Toxin = (typeof TOXINS)[number];
 
-export const TOXIN_LABEL: Record<Toxin, string> = { ammonia: 'Free NH₃', nitrite: 'Nitrite', nitrate: 'Nitrate' };
+export const TOXIN_LABEL: Record<Toxin, string> = {
+  ammonia: 'Free NH₃',
+  nitrite: 'Nitrite',
+  nitrate: 'Nitrate',
+  co2: 'CO₂',
+};
 
 export type ToxinVector = Record<Toxin, number>;
 
 export function mapToxins(value: (t: Toxin) => number): ToxinVector {
-  return Object.fromEntries(TOXINS.map((t) => [t, value(t)])) as ToxinVector;
+  return { ammonia: value('ammonia'), nitrite: value('nitrite'), nitrate: value('nitrate'), co2: value('co2') };
 }
 
 export const ZERO_TOXINS: Readonly<ToxinVector> = Object.freeze(mapToxins(() => 0));
@@ -34,7 +39,7 @@ export interface LivestockConfig {
   digestionRate: number;
 
   // Metabolism
-  /** Dissolved O2 (mg/L) at which a fish's oxygen pace ω is half what saturated water gives. */
+  /** Dissolved O2 (mg/L) at which a fish's oxygen pace ω, the share of its metabolism it runs, is half what saturated water gives. */
   oxygenHalfSaturation: number;
   /** Grams of nitrogen in a gram of food (g N / g food). */
   foodNitrogenFraction: number;
@@ -52,6 +57,8 @@ export interface LivestockConfig {
   nitriteStressSeverity: number;
   /** Damage per e-fold of nitrate past the fish's own edge. */
   nitrateStressSeverity: number;
+  /** Damage per e-fold of dissolved CO₂ past the fish's own edge. */
+  co2StressSeverity: number;
   /** Damage per e-fold of dissolved oxygen under the fish's own edge, both read `OXYGEN_LOG_OFFSET` higher. */
   oxygenStressSeverity: number;
   /** Health damage per % water below 50% capacity */
@@ -98,6 +105,8 @@ export interface LivestockConfig {
   // Broods
   /** First-order rate, per hour at 20 °C, a male burns the brood buffer he has not spent fathering, on courtship and gametes. */
   maleBufferTurnover: number;
+  /** The same rate for a female: the eggs she has not laid, resorbed and burned. */
+  femaleBufferTurnover: number;
 
   // Clutches
   /**
@@ -142,6 +151,7 @@ export const livestockDefaults: LivestockConfig = {
   ammoniaStressSeverity: 0.56, // LC50 ≈ 1 ppm free NH₃
   nitriteStressSeverity: 0.75, // LC50 ≈ 10 ppm NO₂
   nitrateStressSeverity: 1.0, // LC50 ≈ 800 ppm NO₃
+  co2StressSeverity: 2.7, // LC50 ≈ 90 mg/L CO₂
   oxygenStressSeverity: 2.7, // LC50 ≈ 1.5 mg/L O₂
   waterLevelStressSeverity: 0.2, // 0.2% per % below threshold
   // 0.3 %/h per turnover above species tolerance. A 150 L on a canister
@@ -163,6 +173,7 @@ export const livestockDefaults: LivestockConfig = {
     ammonia: 0.015, // half-time ~2 d at 1 cm: NH₃ crosses the gill in hours, repair sets it; 96 h LC50 well under the 24 h one
     nitrite: 0.03, // half-time ~1 d at 1 cm: methaemoglobin's turnover sets it; 96 h LC50 under 24 h
     nitrate: 0.004, // half-time ~1 wk at 1 cm: the gill barely passes it; acute LC50 thousands of ppm, chronic tens over weeks
+    co2: 0.25, // half-time ~3 h at 1 cm: the gas crosses the gill freely, and the blood's acid follows it within hours
   },
   // Tune's: at one e-fold past its edge a fish eats a third less.
   loadAssimilationSeverity: 0.5,
@@ -184,6 +195,10 @@ export const livestockDefaults: LivestockConfig = {
   // A male holds about a week of the buffer he fills: enough to father a
   // livebearer's month-long brood at a fifth of its cost.
   maleBufferTurnover: 0.006,
+  // Hand-set. Ripe eggs keep for months where milt keeps for days: at a male's
+  // rate no egg-layer ever gathers a clutch, at this one an unmated neon holds
+  // about three.
+  femaleBufferTurnover: 0.0003,
 
   // Water at a fish's 96-hour LC50 costs a clutch about 5 %/h — most of a
   // neon clutch before it hatches — while the adults ride it out.
@@ -218,6 +233,7 @@ export const loadRateMeta: VectorMeta<Toxin>[] = [
   { key: 'ammonia', label: 'Free NH3 load rate', unit: '/hr at 1 cm, 20 °C', min: 0.0001, max: 1, step: 0.0001 },
   { key: 'nitrite', label: 'Nitrite load rate', unit: '/hr at 1 cm, 20 °C', min: 0.0001, max: 1, step: 0.0001 },
   { key: 'nitrate', label: 'Nitrate load rate', unit: '/hr at 1 cm, 20 °C', min: 0.0001, max: 1, step: 0.0001 },
+  { key: 'co2', label: 'CO2 load rate', unit: '/hr at 1 cm, 20 °C', min: 0.01, max: 10, step: 0.01 },
 ];
 
 export const livestockConfigMeta: LivestockConfigMeta[] = [
@@ -247,6 +263,7 @@ export const livestockConfigMeta: LivestockConfigMeta[] = [
   { key: 'ammoniaStressSeverity', label: 'Free NH3 Stress Severity', unit: '%/e-fold/hr', min: 0.1, max: 10, step: 0.1 },
   { key: 'nitriteStressSeverity', label: 'Nitrite Stress Severity', unit: '%/e-fold/hr', min: 0.1, max: 10, step: 0.1 },
   { key: 'nitrateStressSeverity', label: 'Nitrate Stress Severity', unit: '%/e-fold/hr', min: 0.1, max: 10, step: 0.1 },
+  { key: 'co2StressSeverity', label: 'CO2 Stress Severity', unit: '%/e-fold/hr', min: 0.1, max: 10, step: 0.1 },
   { key: 'oxygenStressSeverity', label: 'O2 Stress Severity', unit: '%/e-fold under/hr', min: 0.1, max: 10, step: 0.1 },
   {
     key: 'waterLevelStressSeverity',
@@ -279,6 +296,7 @@ export const livestockConfigMeta: LivestockConfigMeta[] = [
   { key: 'healingCost', label: 'Healing Cost', unit: 'h upkeep/pt', min: 0.05, max: 5, step: 0.05 },
   // Broods
   { key: 'maleBufferTurnover', label: 'Male Buffer Turnover', unit: '/hr at 20 °C', min: 0, max: 0.1, step: 0.001 },
+  { key: 'femaleBufferTurnover', label: 'Female Buffer Turnover', unit: '/hr at 20 °C', min: 0, max: 0.01, step: 0.0001 },
   // Clutches
   { key: 'eggSensitivity', label: 'Egg Sensitivity', unit: '× fish', min: 0, max: 10, step: 0.5 },
   { key: 'eggPredationRate', label: 'Egg Predation Rate', unit: 'L/g/hr', min: 0, max: 50, step: 0.5 },

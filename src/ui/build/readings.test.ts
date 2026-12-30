@@ -503,12 +503,12 @@ describe('auto feeder readings', () => {
 });
 
 describe('air pump readings', () => {
-  it('credits an air-driven filter for the aeration the pump is not providing', () => {
+  it('credits an air-driven filter for the air the pump is not providing', () => {
     expect(base.equipment.airPump.enabled).toBe(false);
-    expect(value(read('airPump'), 'Aeration')).toEqual({
-      label: 'Aeration',
-      value: 'active',
-      note: 'from the air-driven filter',
+    expect(value(read('airPump'), 'Through the water')).toEqual({
+      label: 'Through the water',
+      value: '60 L/h',
+      note: 'counting the air-driven filter',
     });
   });
 
@@ -869,12 +869,16 @@ describe('deviceHint', () => {
     expect(deviceHint('autoFeeder', { state: stocked, config, ahead, units: 'metric' })?.text).toMatch(/richer food/);
   });
 
-  it('tells a roster that cannot digest for want of oxygen from an empty one', () => {
+  it('says how far the fish’s digestion has slowed for want of oxygen, and nothing of it in good water', () => {
     expect(hint('autoFeeder', base)?.text).toMatch(/^No fish to eat it/);
     const stocked = applyAction(base, { type: 'addFish', species: 'neon_tetra' }).state;
-    const anoxic = { ...stocked, resources: { ...stocked.resources, oxygen: 0 } };
-    expect(readHourAhead(anoxic, DEFAULT_CONFIG).fish.map((fish) => fish.hour.pace.omega)).toEqual([0]);
-    expect(hint('autoFeeder', anoxic)?.text).toMatch(/^Without oxygen the fish cannot digest — what they eat sits in their guts/);
+    const short = readHourAhead(stocked, DEFAULT_CONFIG);
+    const gasping = { ...short, fish: short.fish.map((fish) => ({ ...fish, hour: { ...fish.hour, pace: { ...fish.hour.pace, omega: 0.4 } } })) };
+
+    expect(hint('autoFeeder', stocked)?.text).not.toMatch(/oxygen/);
+    expect(deviceHint('autoFeeder', { state: stocked, config: DEFAULT_CONFIG, ahead: gasping, units: 'metric' })?.text).toMatch(
+      /^Short of oxygen, the fish digest at 40 % of their pace/
+    );
   });
 });
 

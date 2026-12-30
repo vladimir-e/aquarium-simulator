@@ -3,9 +3,12 @@
  */
 
 import { produce } from 'immer';
-import type { Effect } from '../core/effects.js';
+import { applyEffects, type Effect } from '../core/effects.js';
 import type { SimulationState } from '../state.js';
 import { calculateFloorArea, calculateTankHeight, calculateTankGlassSurface } from '../core/geometry.js';
+import { boundCarbon } from '../core/carbonate.js';
+import { sum } from '../core/sum.js';
+import { getDkh } from '../resources/helpers.js';
 import { addOrganics, scaleOrganics } from '../core/organics.js';
 import { type OpticsConfig, type TunableConfig } from '../config/index.js';
 import {
@@ -172,6 +175,18 @@ export {
 };
 
 /**
+ * The CO₂ the bicarbonate gives up to the acid of the bed and the wood, less
+ * what it takes to dissolve the rock: the KH these moved is protons', so the
+ * carbon it stood for stays in the water.
+ */
+function bicarbonateFreed({ resources: { co2, kh, water } }: SimulationState, effects: readonly Effect[]): Effect[] {
+  const moved = sum(effects.flatMap((effect) => (effect.resource === 'kh' ? [effect.delta] : [])));
+  if (moved === 0) return [];
+  const delta = boundCarbon(co2, getDkh(kh, water)) - boundCarbon(co2, getDkh(kh + moved, water));
+  return [{ tier: 'active', resource: 'co2', delta, source: 'bicarbonate' }];
+}
+
+/**
  * Collects effects from all equipment and applies equipment state changes.
  * Returns the updated state and collected effects.
  */
@@ -183,7 +198,8 @@ export function processEquipment(
   effects: Effect[];
 } {
   const effects: Effect[] = [];
-  let updatedState = state;
+  // The top-off is in the water before anything meters into it.
+  let updatedState = applyEffects(state, atoUpdate(state));
 
   const substrateResult = substrateUpdate(updatedState, config.waterChemistry, config.nutrients);
   effects.push(...substrateResult.effects);
@@ -192,15 +208,12 @@ export function processEquipment(
   const hardscapeResult = hardscapeUpdate(updatedState, config.waterChemistry);
   effects.push(...hardscapeResult.effects);
   updatedState = hardscapeResult.state;
+  effects.push(...bicarbonateFreed(updatedState, effects));
 
   // Process heater
   const heaterResult = heaterUpdate(updatedState);
   effects.push(...heaterResult.effects);
   updatedState = applyHeaterStateChange(updatedState, heaterResult.isOn);
-
-  // Process ATO
-  const atoEffects = atoUpdate(updatedState);
-  effects.push(...atoEffects);
 
   // Process CO2 generator
   const co2Result = co2GeneratorUpdate(updatedState);
@@ -224,7 +237,7 @@ export interface PassiveResourceValues {
   surface: number;
   flow: number;
   light: number;
-  aeration: boolean;
+  airFlow: number;
 }
 
 /**
@@ -243,16 +256,16 @@ export const colonisableSurface = (state: SimulationState): number =>
 
 /**
  * Calculates passive resources from all equipment.
- * Called each tick to recalculate surface, flow, light, and aeration based on current state.
+ * Called each tick to recalculate surface, flow, light, and air flow based on current state.
  *
  * Light sources:
  * - Light fixture (when enabled and schedule active), rated at the water
  *   surface and attenuated down the column to the substrate by the water and
  *   the blooms suspended in it
  *
- * Aeration sources:
+ * Air flow sources:
  * - Air pump (when enabled)
- * - Air-driven filter (sponge filter)
+ * - Air-driven filter (sponge filter), on a pump of its own
  */
 export function calculatePassiveResources(
   state: SimulationState,
@@ -269,7 +282,7 @@ export function calculatePassiveResources(
     waterExtinction(state, optics)
   );
 
-  return { surface, light, flow: calculateCirculation(state), aeration: isAerated(state) };
+  return { surface, light, flow: calculateCirculation(state), airFlow: calculateAirFlow(state) };
 }
 
 /** L/h moving through the tank: the filter, the powerhead and the uplift of the air pump's bubbles, whichever run. */
@@ -281,9 +294,10 @@ function calculateCirculation({ tank, equipment: { filter, powerhead, airPump } 
   );
 }
 
-/** Whether an air pump or an air-driven filter is running. */
-function isAerated({ equipment: { airPump, filter } }: SimulationState): boolean {
-  return airPump.enabled || (filter.enabled && isFilterAirDriven(filter.type));
+/** L/h of air bubbling through the tank: a pump for the stone and another to lift an air-driven filter, whichever run. */
+function calculateAirFlow({ tank, equipment: { airPump, filter } }: SimulationState): number {
+  const pumps = [airPump.enabled, filter.enabled && isFilterAirDriven(filter.type)].filter(Boolean).length;
+  return pumps * getAirPumpOutput(tank.capacity);
 }
 
 /** The light history of a tank that has run its fixture's schedule all along, through its water as it stands. */
@@ -308,7 +322,7 @@ export function writePassiveResources(draft: SimulationState, optics: OpticsConf
   draft.resources.surface = passive.surface;
   draft.resources.flow = passive.flow;
   draft.resources.light = passive.light;
-  draft.resources.aeration = passive.aeration;
+  draft.resources.airFlow = passive.airFlow;
   if (draft.tick !== 0) return;
   scheduledLightHistory(draft, optics).forEach((par, hour) => {
     draft.resources.lightByHour[hour] = par;
@@ -367,7 +381,7 @@ export function swapFilter(state: SimulationState, type: FilterType): Simulation
     draft.equipment.filter.type = type;
     stripMedia(draft, 1);
     draft.resources.flow = calculateCirculation(draft);
-    draft.resources.aeration = isAerated(draft);
+    draft.resources.airFlow = calculateAirFlow(draft);
   });
 }
 

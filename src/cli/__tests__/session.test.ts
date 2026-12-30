@@ -15,6 +15,7 @@ import {
 } from '../../simulation/index.js';
 import { DEFAULT_CONFIG, type TunableConfig } from '../../simulation/config/index.js';
 import { getPresetById } from '../../simulation/presets.js';
+import { createHash } from 'node:crypto';
 import { createSession, loadSession, saveSession, hasSession, SESSION_VERSION } from '../session.js';
 import { appendSnapshot, HISTORY_CAP, snapshot } from '../history.js';
 import { configureSession } from '../sim.js';
@@ -71,6 +72,25 @@ describe('session roundtrip', () => {
     saveSession({ ...session, version: SESSION_VERSION - 1 }, { path });
 
     expect(() => loadSession({ path })).toThrow(/Unsupported session version/);
+  });
+
+  it('moves its version whenever the shape it saves moves', () => {
+    const state = createSimulation(
+      { tankCapacity: 40, substrate: { type: 'aqua_soil' }, hardscape: { items: [{ id: 'rock', type: 'calcite_rock' }] } },
+      { fish: [{ species: 'guppy', count: 1 }], plants: [{ species: 'java_fern', count: 1 }] },
+      1
+    );
+    state.clutches.push({ id: 'clutch', species: 'guppy', eggs: 1, development: 0 });
+    const saved = { ...createSession(state), history: [snapshot(state, DEFAULT_CONFIG)] };
+    const paths = (value: unknown, at: string): string[] => {
+      if (Array.isArray(value)) return value.flatMap((entry) => paths(entry, `${at}[]`));
+      if (value === null || typeof value !== 'object') return [at];
+      return Object.entries(value).flatMap(([key, held]) => paths(held, `${at}.${key}`));
+    };
+    const shape = createHash('sha256').update([...new Set(paths(saved, ''))].sort().join('\n')).digest('hex').slice(0, 12);
+
+    // A new shape here takes a bump of SESSION_VERSION with it, and then both are recorded.
+    expect({ version: SESSION_VERSION, shape }).toEqual({ version: 27, shape: '0c9b6dea1cf6' });
   });
 
   it('refuses to load a missing session', () => {

@@ -25,7 +25,7 @@ function makeFish(overrides: Partial<Fish> & { size?: number } = {}): Fish {
 }
 
 function tank(fish: Fish[], clutches: Clutch[] = [], hour = 0): SimulationState {
-  return { ...createSimulation({ tankCapacity: 200 }), fish, clutches, tick: hour };
+  return { ...createSimulation({ tankCapacity: 200, tapKh: 0.5 }), fish, clutches, tick: hour };
 }
 
 function species(state: SimulationState, config: TunableConfig = DEFAULT_CONFIG): SpeciesGroup[] {
@@ -215,7 +215,7 @@ describe('the reading behind a fish', () => {
 
   it('is not sick while the repair its reserve pays for outruns the harm', () => {
     const config = { ...DEFAULT_CONFIG, livestock: { ...livestockDefaults, healingRate: 1 } };
-    const harmed = poisoned(tank([makeFish({ id: 'a', health: 95, gut: FED })]), 10);
+    const harmed = poisoned(tank([makeFish({ id: 'a', health: 95, gut: FED })]), 20);
 
     expect(species(harmed, config)[0].members[0].reading.word).not.toBe('sick');
     expect(species(harmed)[0].members[0].reading.word).toBe('sick');

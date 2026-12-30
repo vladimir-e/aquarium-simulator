@@ -42,7 +42,7 @@ wear its coverage but are not habitat.
 | Habitats | <Badge text="settled" variant="success" /> | A water change carries green water out with the water; a lifted piece of hardscape takes its share of the film, and a swapped bed the floor's, arriving bare. |
 | Nutrients | <Badge text="settled" variant="success" /> | Its own Q_min and Q_max, filled from the water alone in one draw with every plant: no feeder is served before another. |
 | Nitrogen form | <Badge text="settled" variant="success" /> | Ammonia first and nitrate for the rest, on each kind's affinities: film takes nitrate about as readily as a plant. |
-| Carbon and oxygen | <Badge text="settled" variant="success" /> | The plants' photosynthesis and burn on one CO₂ stock, its tissue rated at the plants' relation and run at its growth rate; its spores draw the CO₂ they are built of beside every fixer. |
+| Carbon and oxygen | <Badge text="settled" variant="success" /> | The plants' photosynthesis and burn on one stock of carbon, its tissue rated at the plants' relation and run at its growth rate; its spores draw the CO₂ they are built of beside every fixer. |
 | Allelopathy | <Badge text="settled" variant="success" /> | Thriving plant leaf per litre lowers every kind's assimilation ceiling, with no threshold — a stress on its budget, not a harm, standing for every way a planting suppresses algae that the model doesn't resolve. |
 | Shedding and death | <Badge text="settled" variant="success" /> | The plants' shape; condition 0 kills what is left. Tissue returns as waste at Q_min, a die-back's stores with it; a die-back that showed is logged. |
 | Scrubbing | <Badge text="scaffolding" variant="caution" /> | Coverage is one figure, so the scrubbed glass refills from the floor and the hardscape at once — see [Actions](/subsystems/actions/). |
@@ -56,7 +56,7 @@ wear its coverage but are not habitat.
 
 | Channel | Side | Reads |
 |---|---|---|
-| CO₂ | income | Monod on dissolved CO₂ at its `co2HalfSaturation` — far under any plant's, since algae take bicarbonate too |
+| CO₂ | income | Monod on dissolved carbon at its `co2HalfSaturation`, far under any plant's, bicarbonate counted at its affinity |
 | pH | income, then harm | The plants' band helper on its own band: comfort peaks mid-band, damage starts at the edge |
 | Starvation | harm | The share of the hour's upkeep its budget left unpaid: a bloom burns fast, so it starves fast |
 | Nutrient deficiency | harm | Its Droop limit under `droopEdge` of its full stores' |
@@ -152,7 +152,8 @@ holds each kind's traits, defined beside the plant species.
 | `lowLight` | PAR at the bottom of its band: its rated day over a care-sheet day, and `Ik` at `saturationIrradianceFactor ×` it | `6` PAR | `6` PAR |
 | `nutrientDemand` | Its demand tier for potassium and iron, as a plant's | low | low |
 | Temperature · pH bands | Where its intake keeps up with its upkeep, and where pH comfort peaks and harm starts; at least as wide as every plant's | `12–34` °C · `4.5–9.5` | `12–34` °C · `4.5–9.5` |
-| `co2HalfSaturation` | CO₂ it fixes at half rate on | `0.3` mg/L | `0.3` mg/L |
+| `co2HalfSaturation` | Free CO₂ it fixes at half rate on | `0.3` mg/L | `0.3` mg/L |
+| `bicarbonateAffinity` | What a bicarbonate is worth to it beside a free CO₂, set by hand | `0.02` | `0.02` |
 | `ammoniaHalfSaturation` | Total ammonia, as NH₃, it meets half its nitrogen need on | `0.5` ppm | `0.02` ppm |
 | `nitrateHalfSaturation` | Nitrate it meets half its nitrogen need on | `25` ppm | `1` ppm |
 | `phosphateHalfSaturation` | Phosphate it meets half its phosphorus need on | `0.2` ppm | `0.02` ppm |
@@ -166,10 +167,10 @@ holds each kind's traits, defined beside the plant species.
 
 | Neighbour | Read | Written |
 |---|---|---|
-| [Plants](/subsystems/plants/) | Thriving leaf per litre, and the canopy over the floor, as the hour starts | The light each kind takes from every leaf; a share of every pooled uptake and of the CO₂ |
+| [Plants](/subsystems/plants/) | Thriving leaf per litre, and the canopy over the floor, as the hour starts | The light each kind takes from every leaf; a share of every pooled uptake and of the carbon |
 | [Light](/subsystems/light/) | The mean PAR over each habitat, and the day of it | Green water's coverage, in the water's extinction; film's, the coat on every leaf |
 | [Nitrogen cycle](/subsystems/nitrogen-cycle/) | NH₃ and NO₃, PO₄, K and Fe, as the water holds them | Stores and spores filled, the ammonia from what the colony left; shed, dead and scrubbed tissue in as waste, a die-back's and a scrub's stores with it |
-| [Water & gases](/subsystems/water-and-gases/) | CO₂, O₂, temperature, pH | CO₂ fixed and O₂ released by day, its spores' too, burned day and night; KH moved by the form its nitrogen comes in |
+| [Water & gases](/subsystems/water-and-gases/) | CO₂ and bicarbonate, O₂, temperature, pH | CO₂ fixed and O₂ released by day, its spores' too, burned day and night; KH moved by the form its nitrogen comes in |
 | [Equipment](/subsystems/equipment/) | The hardscape's surface, part of film's habitat | A swapped bed takes the floor's share of film; a piece set down thins its coverage, one lifted takes its share |
 | [Actions](/subsystems/actions/) | — | A water change takes its share of the green water out of the tank; a scrub takes the film on the glass, stores and all, into the waste |
 | [Alerts & logging](/subsystems/alerts-and-logging/) | — | Each kind raises its own alert once per crossing of its level; an `algae-died` entry per die-back of a bloom that showed, naming the kind and stating the coverage it took |

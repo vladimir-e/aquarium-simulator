@@ -253,7 +253,7 @@ describe('PersistedSimulationSchema', () => {
       flow: 100,
       light: 0,
       lightByHour: new Array(24).fill(0),
-      aeration: false,
+      airFlow: 0,
       food: { grams: 0, carbon: 0, nutrients: { nitrate: 0, phosphate: 0, potassium: 0, iron: 0 } },
       waste: { grams: 0, carbon: 0, nutrients: { nitrate: 0, phosphate: 0, potassium: 0, iron: 0 } },
       ammonia: 0,
@@ -275,6 +275,8 @@ describe('PersistedSimulationSchema', () => {
     },
     environment: {
       roomTemperature: 22,
+      roomCo2: 800,
+      roomHumidity: 50,
       tapWaterTemperature: 18,
       tapKh: 4,
       tapGh: 6,
@@ -535,7 +537,7 @@ describe('PersistedSimulationSchema', () => {
 
   it('refuses a fish without a load, or with a negative one', () => {
     expect(PersistedSimulationSchema.safeParse(withFish(without('load'))).success).toBe(false);
-    const negative = fishRecord({ load: { ammonia: 0, nitrite: -0.1, nitrate: 0 } });
+    const negative = fishRecord({ load: { ammonia: 0, nitrite: -0.1, nitrate: 0, co2: 0 } });
     expect(PersistedSimulationSchema.safeParse(withFish(negative)).success).toBe(false);
   });
 });
@@ -551,7 +553,7 @@ describe('PersistedStateSchema', () => {
       flow: 100,
       light: 0,
       lightByHour: new Array(24).fill(0),
-      aeration: false,
+      airFlow: 0,
       food: { grams: 0, carbon: 0, nutrients: { nitrate: 0, phosphate: 0, potassium: 0, iron: 0 } },
       waste: { grams: 0, carbon: 0, nutrients: { nitrate: 0, phosphate: 0, potassium: 0, iron: 0 } },
       ammonia: 0,
@@ -573,6 +575,8 @@ describe('PersistedStateSchema', () => {
     },
     environment: {
       roomTemperature: 22,
+      roomCo2: 800,
+      roomHumidity: 50,
       tapWaterTemperature: 18,
       tapKh: 4,
       tapGh: 6,

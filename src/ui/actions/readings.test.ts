@@ -16,9 +16,8 @@ import {
 import { DEFAULT_CONFIG } from '../../simulation/config/index.js';
 import { carbonateKh } from '../../simulation/core/carbonate.js';
 import { getGhMass, getKhMass, getPpm } from '../../simulation/resources/helpers.js';
-import { blendConcentration, blendTemperature } from '../../simulation/core/blending.js';
-import { calculateO2Saturation } from '../../simulation/systems/gas-exchange.js';
-import { gasExchangeDefaults } from '../../simulation/config/gas-exchange.js';
+import { addTapWater, blend } from '../../simulation/core/blending.js';
+import { calculateO2Saturation } from '../../simulation/core/gases.js';
 import { ammoniaAlertLine } from '../../simulation/alerts/index.js';
 import { NITRATE_EDGE, NITRITE_EDGE } from '../../simulation/livestock/tolerance.js';
 import { ammoniaScale, readHourAhead, trackAt } from '../run/index.js';
@@ -36,13 +35,14 @@ function fixture(species: FishSpecies[] = ['neon_tetra', 'corydoras', 'betta']):
   let state = createSimulation({
     tankCapacity: 200,
     tapWaterTemperature: 18,
-    tapKh: 4,
+    tapKh: 8,
   });
   state.equipment.substrate.type = 'aqua_soil';
   state.resources.surface = calculateSurface(state);
 
   state.resources.water = 196.4;
   state.resources.temperature = 25.4;
+  state.resources.co2 = 4;
   state.resources.kh = getKhMass(carbonateKh(state.resources.co2, 6.82), 196.4);
   state.resources.gh = getGhMass(9.3, 196.4);
   state.resources.ammonia = 0.034 * 196.4;
@@ -92,7 +92,7 @@ describe('preview readings', () => {
     expect(row(rows, 'nitrite').after).toBe(((state.resources.nitrite * 0.75) / capacity).toFixed(3));
     expect(row(rows, 'nitrate').after).toBe(((state.resources.nitrate * 0.75) / capacity).toFixed(1));
     expect(row(rows, 'temperature').after).toBe(
-      blendTemperature(25.4, remaining, 18, added).toFixed(1)
+      blend(25.4, remaining, 18, added).toFixed(1)
     );
     expect(row(rows, 'level').after).toBe('100');
     expect(row(rows, 'level').before).toBe('98');
@@ -108,10 +108,10 @@ describe('preview readings', () => {
     const rows = detail(state, 'waterChange', { ...DEFAULT_SETTINGS, waterChange: 0.5 }).preview;
 
     expect(row(rows, 'oxygen').after).toBe(
-      blendConcentration(3.2, remaining, calculateO2Saturation(tapTemp), added).toFixed(1)
+      blend(3.2, remaining, calculateO2Saturation(tapTemp), added).toFixed(1)
     );
     expect(row(rows, 'co2').after).toBe(
-      blendConcentration(28, remaining, gasExchangeDefaults.atmosphericCo2, added).toFixed(1)
+      addTapWater({ ...state.resources, water: remaining, kh: state.resources.kh * 0.5 }, state.environment, added).co2.toFixed(1)
     );
     expect(row(rows, 'oxygen').note).toBeNull();
     expect(row(rows, 'oxygen').status).toBe('ok');
@@ -185,7 +185,7 @@ describe('preview readings', () => {
       (state.resources.nitrite / state.tank.capacity).toFixed(3)
     );
     expect(row(rows, 'level').after).toBe('100');
-    expect(rows.map((r) => r.key)).not.toContain('temperature');
+    expect(rows.map((r) => r.key)).toContain('temperature');
   });
 
   it('leaves out the readings an action does not move', () => {

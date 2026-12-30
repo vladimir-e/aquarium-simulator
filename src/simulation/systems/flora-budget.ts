@@ -165,7 +165,7 @@ function sliceFlora(
   p: FloraParams,
   room: number,
   released: number,
-  { inflow, healing, tau }: Readonly<ReserveHour>,
+  { inflow, healing, tau, omega }: Readonly<ReserveHour>,
   droopLimit: number
 ): ReserveSlice<FloraState, FloraFluxes> {
   const { structure: V, reserve: E, offshootBuffer: B, stores } = state;
@@ -191,7 +191,8 @@ function sliceFlora(
       },
       deposit: (rest, { grown }) =>
         (droopFactor({ ...state, stores: mapNutrients((n) => stores[n] - p.qMin[n] * grown) }, p) * rest) / p.EG,
-    }
+    },
+    omega
   );
   const mobilised = somaticPaid + invested + somaFromBranch + p.EG * toBuffer;
   const structure = V + grown - fromStructure;
@@ -227,8 +228,8 @@ function sliceFlora(
 }
 
 /**
- * One hour of the budget: τ paces upkeep and v; ω scales v and healing,
- * and maintenance is owed regardless. Stress raises its maintenance and the
+ * One hour of the budget: τ paces upkeep and v; ω scales what it mobilises,
+ * burns and heals, and maintenance is owed regardless. Stress raises its maintenance and the
  * price of structure; its assimilation ceiling is the carbon fixer's to lower.
  */
 export function stepFlora(state: FloraState, p: FloraParams, hour: FloraBudgetHour): FloraStep {

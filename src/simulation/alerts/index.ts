@@ -31,7 +31,7 @@ export { highAmmoniaAlert, ammoniaAlertLine } from './high-ammonia.js';
 export { highNitriteAlert } from './high-nitrite.js';
 export { highNitrateAlert } from './high-nitrate.js';
 export { lowOxygenAlert } from './low-oxygen.js';
-export { highCo2Alert, HIGH_CO2_THRESHOLD } from './high-co2.js';
+export { highCo2Alert } from './high-co2.js';
 
 /** All alerts checked after effects are applied */
 export const alerts: Alert[] = [

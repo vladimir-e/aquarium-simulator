@@ -1,14 +1,12 @@
 /**
- * High CO₂ alert — fires once when CO₂ crosses `HIGH_CO2_THRESHOLD`, resets
+ * High CO₂ alert — fires once when CO₂ crosses `CO2_EDGE`, resets
  * below it.
  */
 
 import type { Alert, AlertResult } from './types.js';
 import type { SimulationState } from '../state.js';
+import { CO2_EDGE } from '../livestock/tolerance.js';
 import { ceiled, latch } from './latch.js';
-
-/** Dissolved CO₂ (mg/L) keepers treat as too much. */
-export const HIGH_CO2_THRESHOLD = 40;
 
 export const highCo2Alert: Alert = {
   id: 'high-co2',
@@ -18,9 +16,9 @@ export const highCo2Alert: Alert = {
     return latch(
       state,
       'highCo2',
-      co2 > HIGH_CO2_THRESHOLD,
+      co2 > CO2_EDGE,
       'gas-exchange',
-      `High CO₂ level: ${ceiled(co2, 1)} mg/L - past the ${HIGH_CO2_THRESHOLD} mg/L keepers treat as too much`
+      `High CO₂ level: ${ceiled(co2, 1)} mg/L - toxic to fish`
     );
   },
 };

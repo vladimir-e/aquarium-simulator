@@ -232,13 +232,14 @@ describe('swapFilter', () => {
     expect(resources).toMatchObject({ surfaceAob: 1000, surfaceNob: 500, mediaAob: 0, mediaNob: 0 });
   });
 
-  it('settles the flow and aeration the new filter drives', () => {
+  it('settles the flow and air the new filter drives', () => {
     const state = running();
     const swapped = swapFilter(state, 'sponge');
-    const { flow, aeration } = calculatePassiveResources(swapped, DEFAULT_CONFIG.optics);
-    expect(swapped.resources).toMatchObject({ flow, aeration });
+    const { flow, airFlow } = calculatePassiveResources(swapped, DEFAULT_CONFIG.optics);
+    expect(swapped.resources).toMatchObject({ flow, airFlow });
     expect(swapped.resources.flow).not.toBe(state.resources.flow);
-    expect([state, swapped].map(({ resources }) => resources.aeration)).toEqual([false, true]);
+    expect(state.resources.airFlow).toBe(0);
+    expect(swapped.resources.airFlow).toBeGreaterThan(0);
   });
 
   it('leaves a filter of the same type where it is', () => {

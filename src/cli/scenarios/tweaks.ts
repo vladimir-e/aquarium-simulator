@@ -24,8 +24,12 @@ export const TWEAK_FLAGS = [
   'tap-kh',
   'tap-gh',
   'light',
+  'co2',
+  'air-pump',
   'gal',
   'room',
+  'room-co2',
+  'room-humidity',
   'heater',
   'set',
   'uncycled',
@@ -136,6 +140,17 @@ function tweakApply(flag: string, value: string | undefined): Tweak['apply'] {
         return { ...setup, light: { ...setup.light, par: setup.light.par * factor } };
       });
     }
+    case 'co2': {
+      const co2 = value === 'off' ? null : positive(value, 'co2 bubbles a second');
+      return onSetup((setup) => {
+        if (co2 !== null && setup.light === null) warn(`--co2 runs on the light's hours, and ${setup.name} has no light.`);
+        return { ...setup, co2 };
+      });
+    }
+    case 'air-pump': {
+      if (value !== undefined) throw new Error(`--air-pump takes no value, got "${value}".`);
+      return onSetup((setup) => ({ ...setup, airPump: true }));
+    }
     case 'gal': {
       const gallons = positive(value, 'gal');
       return onSetup((setup) => ({ ...setup, gallons }));
@@ -143,6 +158,15 @@ function tweakApply(flag: string, value: string | undefined): Tweak['apply'] {
     case 'room': {
       const roomF = positive(value, 'room °F');
       return onSetup((setup) => ({ ...setup, roomF }));
+    }
+    case 'room-co2': {
+      const roomCo2 = positive(value, 'room CO₂ ppm');
+      return onSetup((setup) => ({ ...setup, roomCo2 }));
+    }
+    case 'room-humidity': {
+      const roomHumidity = positive(value, 'room humidity %');
+      if (roomHumidity > 100) throw new Error(`room humidity is a percentage, got "${value}".`);
+      return onSetup((setup) => ({ ...setup, roomHumidity }));
     }
     case 'heater': {
       const heaterF = value === 'off' ? null : positive(value, 'heater °F');

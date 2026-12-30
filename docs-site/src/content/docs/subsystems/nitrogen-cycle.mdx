@@ -249,10 +249,10 @@ pH — a fresh soil bed's slower than gravel's.
 
 ### Oxygen: why nitrite stands
 
-| Guild | Half-saturation `K` | Rate left at 8.38 mg/L | Rate left at 0.10 mg/L |
+| Guild | Half-saturation `K` | Rate left at 8.26 mg/L | Rate left at 0.10 mg/L |
 |---|---|---|---|
 | AOB | `0.30` mg/L | 96.5 % | 25.0 % |
-| NOB | `1.10` mg/L | 88.4 % | 8.3 % |
+| NOB | `1.10` mg/L | 88.2 % | 8.3 % |
 
 Every base rate multiplied by that factor is a Monod **maximum**, reached only
 at infinite oxygen. The three nitrifier rates divide the shortfall back out, so
@@ -366,7 +366,7 @@ under [Decomposition](/reference/tunables/#decomposition).
 
 | Constant | Meaning | Value |
 |---|---|---|
-| `AIR_SATURATED_O2` | The water every nitrifier rate is quoted in | `8.38` mg/L |
+| `AIR_SATURATED_O2` | The water every nitrifier rate is quoted in | `8.26` mg/L |
 
 ## Seams
 
@@ -375,7 +375,7 @@ under [Decomposition](/reference/tunables/#decomposition).
 | [Water & gases](/subsystems/water-and-gases/) | `oxygen`, where the hour leaves it — rot's aerobic share and both guilds' oxidation and growth | `oxygen` — rot's draw, both oxidation steps' and the colonies' upkeep; `co2`, the carbon rot oxidises; `kh`, returned as rot mints ammonia and spent by ammonia oxidation |
 | [Environment](/subsystems/environment/) | `water` for ppm, `temperature` for the colonies' paces and rot's | — |
 | [Equipment](/subsystems/equipment/) | `surface` — the ceiling of the colony on the glass and hardscape; the bed's and the media's own surfaces; the circulation, which feeds the open surfaces, and the filter's flow, which feeds the media; the bed's mulm, rotting where it lies | Food and waste settle into the bed as mulm |
-| [Livestock](/subsystems/livestock/) | — | Fish eat `food`, write `ammonia` and the minerals through gill excretion, and `waste` as feces, dead bodies and dead eggs |
+| [Livestock](/subsystems/livestock/) | — | Fish eat `food`, write `ammonia` and the minerals through gill excretion, and `waste` as feces, dead bodies, dead eggs and milt |
 | [Plants](/subsystems/plants/) | — | Plants draw `ammonia` first and `nitrate` for the rest, with `phosphate`, `potassium` and `iron`, into their stores — the ammonia from what the colony left — and hand tissue back as `waste` when it is shed or dies, a dead plant's stores with it |
 | [Algae](/subsystems/algae/) | — | Each bloom draws the same forms from the water as plants do, ammonia first, and its shed, dead and scrubbed tissue comes back as `waste`, a die-back's and a scrub's stores with it; green water a water change takes leaves the tank |
 | [Actions](/subsystems/actions/) | — | Feeding adds `food`; a water change removes `ammonia`, `nitrite` and `nitrate` mass proportionally, and a gravel vac a share of the bed's mulm; dosing adds `nitrate`, and an ammonia dose `ammonia`; a filter clean and a media swap take from the media's colony; uprooting a plant disturbs the bed |

@@ -44,7 +44,7 @@ describe('dailyLightReading', () => {
       draft.tick = 12;
       draft.equipment.light.enabled = false;
     });
-    const settled = settleEnvironment(state, DEFAULT_CONFIG);
+    const settled = settleEnvironment(state, DEFAULT_CONFIG).state;
 
     expect(read(state).value).toBe(dailyLightIntegral(settled.resources.lightByHour));
     expect(read(state).value).toBeLessThan(dailyLightIntegral(state.resources.lightByHour));
@@ -52,7 +52,7 @@ describe('dailyLightReading', () => {
 
   it('needs the day the plant furthest from its need is rated to live on, at its own height', () => {
     const state = planted(['anubias', 'monte_carlo', 'java_fern']);
-    const light = readPlantLight(settleEnvironment(state, DEFAULT_CONFIG), DEFAULT_CONFIG);
+    const light = readPlantLight(settleEnvironment(state, DEFAULT_CONFIG).state, DEFAULT_CONFIG);
     const needed = Math.max(...light.map((plant) => plant.substrateEdge));
     const reading = read(state);
 

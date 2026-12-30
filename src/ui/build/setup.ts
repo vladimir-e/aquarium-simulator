@@ -89,13 +89,8 @@ export function environmentNotes(
   config: TunableConfig,
   units: UnitSystem
 ): EnvironmentNotes {
-  const { environment, equipment, resources } = state;
-  const evaporation = calculateEvaporationRatePerDay(
-    resources.temperature,
-    environment.roomTemperature,
-    equipment.lid.type,
-    config.evaporation
-  );
+  const { resources } = state;
+  const evaporation = calculateEvaporationRatePerDay(state, config.evaporation);
   const drift = calculateTemperatureDrift(
     resources.temperature,
     ambientTemperature(state, config.temperature),

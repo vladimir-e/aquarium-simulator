@@ -346,7 +346,7 @@ function createValidSimulation(): PersistedSimulation {
       flow: 100,
       light: 0,
       lightByHour: new Array(24).fill(0),
-      aeration: false,
+      airFlow: 0,
       food: { grams: 0, carbon: 0, nutrients: { nitrate: 0, phosphate: 0, potassium: 0, iron: 0 } },
       waste: { grams: 0, carbon: 0, nutrients: { nitrate: 0, phosphate: 0, potassium: 0, iron: 0 } },
       ammonia: 0,
@@ -368,6 +368,8 @@ function createValidSimulation(): PersistedSimulation {
     },
     environment: {
       roomTemperature: 22,
+      roomCo2: 800,
+      roomHumidity: 50,
       tapWaterTemperature: 18,
       tapKh: 4,
       tapGh: 6,

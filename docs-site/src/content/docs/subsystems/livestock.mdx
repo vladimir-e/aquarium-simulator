@@ -23,14 +23,14 @@ young that hatch.
 | Mechanic | Status | Why |
 |---|---|---|
 | Energy budget | <Badge text="settled" variant="success" /> | Add-my-Pet parameters, converted once to grams and hours; every species reaches its entry's implied weight, puberty, hatch and lifespan. |
-| Pace | <Badge text="settled" variant="success" /> | One thermal performance curve per species: what a fish owes rises with warmth without end; what it takes in rises with it inside its band and falls away past either edge. Oxygen scales only the supply side. |
+| Pace | <Badge text="settled" variant="success" /> | One thermal performance curve per species: what a fish owes rises with warmth without end; what it takes in rises with it inside its band and falls away past either edge. Oxygen paces everything a fish takes in and burns, and nothing it owes. |
 | The gut | <Badge text="settled" variant="success" /> | One stock, holding a day of the fish's appetite — its assimilation ceiling — digested first order. |
 | Mass ledger | <Badge text="settled" variant="success" /> | Feces, the meal's excess, burn, bodies and eggs close against food element by element: carbon, nitrogen and every mineral. |
 | Body composition | <Badge text="settled" variant="success" /> | One composition for every fish, egg and brood — Add-my-Pet's reserve for carbon and nitrogen, phosphorus at N:P 15 — against food's own: a meal builds reserve only as far as its scarcest element. |
 | Stress hooks | <Badge text="scaffolding" variant="caution" /> | The load drives assimilation's; the maintenance, growth and egg multipliers exist and nothing drives them yet. |
 | Serving | <Badge text="settled" variant="success" /> | Every fish eats at once; short food splits in proportion to the room in each gut. |
-| Toxin loads | <Badge text="settled" variant="success" /> | GUTS-RED: one load per toxin in the water's ppm, following the water at the toxin's dominant rate. |
-| Water quality | <Badge text="settled" variant="success" /> | Log-dose harm from each fish's own edge, the toxins charged on its load. Chloride, which blunts nitrite, is not modelled. |
+| Toxin loads | <Badge text="settled" variant="success" /> | GUTS-RED: one load per toxin in the water's ppm — free NH₃, nitrite, nitrate and CO₂ — following the water at the toxin's dominant rate. |
+| Water quality | <Badge text="settled" variant="success" /> | Log-dose harm from each fish's own edge, the toxins charged on its load. Chloride, which blunts nitrite, is not modelled, nor the days over which a fish buffers its blood against CO₂. |
 | Load on appetite | <Badge text="scaffolding" variant="caution" /> | First-pass, not fitted: one severity across the toxins. |
 | Hardiness | <Badge text="settled" variant="success" /> | Scales stressors, never benefits. |
 | Starvation | <Badge text="settled" variant="success" /> | The hour's unpaid maintenance as a damage rate; the buffer, then structure, pay it. |
@@ -42,7 +42,6 @@ young that hatch.
 | Predation | <Badge text="settled" variant="success" /> | A damage rate on any fish short of grown length from the larger fish per litre; kills are eaten. |
 | Colonies | <Badge text="missing" variant="danger" /> | Snails and shrimp do not exist; uneaten food only rots. |
 | General hardness | <Badge text="scaffolding" variant="caution" /> | A damage-only band per species, one pooled GH rather than calcium and magnesium. |
-| Dissolved CO₂ | <Badge text="missing" variant="danger" /> | Fish carry no carbon stressor. |
 
 ## How it works
 
@@ -63,13 +62,14 @@ are read at the species' mid-range temperature, hatching at 25 °C.
 
 | Species | Hardiness | Temperature | pH | GH | Max turnover |
 |---|---|---|---|---|---|
-| Neon Tetra | 0.5 | 21–27 °C | 5.0–7.8 | 1–12 dGH | 10 ×/h |
-| Guppy | 0.8 | 18–30 °C | 6.5–8.5 | 6–25 dGH | 13 ×/h |
+| Neon Tetra | 0.5 | 21–27 °C | 5.0–8.0 | 1–12 dGH | 10 ×/h |
+| Guppy | 0.8 | 18–30 °C | 6.8–8.5 | 6–25 dGH | 13 ×/h |
 | Betta | 0.6 | 24–30 °C | 6.0–8.0 | 3–15 dGH | 5 ×/h |
 | Corydoras | 0.7 | 22–26 °C | 6.0–8.0 | 2–15 dGH | 15 ×/h |
 | Angelfish | 0.4 | 24–30 °C | 6.0–8.0 | 3–15 dGH | 10 ×/h |
 
-pH and GH bands are generous hobby care-sheet ranges. Flow tolerance is a
+pH and GH bands are what tank-bred stock is kept in without harm, wider than the
+ideal a care sheet prints, and set by hand. Flow tolerance is a
 turnover — flow divided by standing water — so a fixed-output powerhead is
 harsher in a small tank.
 
@@ -99,19 +99,20 @@ paces and ω the oxygen pace:
 |---|---|
 | Assimilation ceiling | `{p_Am} × L² × σ × ω`, lowered by the fish's [load](#the-load) |
 | Assimilated | the meal's [reserve yield](#the-ledger) × what it takes of the gut's offer, `ceiling / κ_X` at most; the rest of the offer returns to the gut |
-| Mobilised | `E × (ω·v·[E_G]·L² + [p_M]·V) × τ / ([E_G]·V + κ·E)` |
+| Mobilised | `ω × E × (v·[E_G]·L² + [p_M]·V) × τ / ([E_G]·V + κ·E)` |
 | Maintenance | `[p_M] × V × τ`, paid from the soma share `κ × mobilised` |
 | Growth | what the soma share leaves, at `[E_G]` a cm³; the overhead `1 − κ_G` is burned |
-| Maturity | `k_J × E_H × τ` paid from the other share; the rest matures the fish until puberty, then fills the brood buffer |
-| Shortfall | maintenance its share could not pay — drawn from the buffer, then from structure, which shrinks |
+| Maturity | `k_J × E_H × τ` paid from the other share; the rest matures the fish until puberty, then fills the brood buffer at κ_R, the overhead `1 − κ_R` burned as it goes in |
+| Shortfall | maintenance its share could not pay — drawn from the buffer, then from structure, which shrinks, as far as the oxygen burns it: ω of the upkeep in all |
 
 Wet mass is `V + (E + E_R) / d_V`; size is `100 × L / L_m`. A fish reads as an
 adult once its maturity reaches puberty, at any size; short of it, as fry under
 half its grown length and as a juvenile from there. Reserve density
 `E / ([E_m] × V)`, capped at 1, is how well fed it is. ω is a Monod on dissolved
-oxygen against saturated water, so a healthy tank reads 1; it scales only
-supply, so a fish longer than `ω × L_m` cannot pay its maintenance however well
-it is fed.
+oxygen against saturated water, so a healthy tank reads 1. It scales all
+a fish takes in and burns and nothing it owes, so short of air a fish first
+gives up growth, then upkeep, the largest first, and without any it burns
+nothing: what goes unpaid harms it as starvation does.
 
 ### Feeding and the gut
 
@@ -146,7 +147,8 @@ and development, every conversion overhead, repair, and structure a starving
 fish loses. Every gram burned draws the `1.456` g of O₂ its reserve's formula
 takes, breathes its carbon out as CO₂, and excretes its nitrogen as gill ammonia
 with its minerals beside it. A cm³ of structure holds `κ_G × [E_G]` grams. Eggs
-hold `E_0`; what an embryo spends reaching its hatchling is burned at hatching.
+are laid holding `E_0`; what an embryo spends reaching its hatchling it burns as
+it develops, evenly over its incubation.
 A stocked fish brings its body in; a removed or sold one takes its body, gut and
 carried brood out; a dead one leaves them all.
 
@@ -161,17 +163,17 @@ The fish's own stocks; what it reads and writes in the tank is under [Seams](#se
 | `budget.structure` | Growth | A shortfall the buffer cannot pay | cm³ |
 | `budget.reserve` | Assimilation | Mobilisation; repair | g |
 | `budget.maturity` | The maturity share, until puberty | Unpaid maturity upkeep, short of puberty | g |
-| `budget.broodBuffer` | The maturity share after puberty | Spawning; fathering; a male's turnover; a shortfall | g |
+| `budget.broodBuffer` | The maturity share after puberty | Spawning; fathering; its turnover; a shortfall | g |
 | `budget.wearLoad` · `budget.hazard` | Mobilisation | Dilution as the fish grows | 1/h² · 1/h |
 | `survival` | — | `× e^−hazard` each hour | share of a cohort alive |
 | `load` | The water's level above it, first order | The water's level below it, the same way | ppm, one per toxin |
 | clutch `eggs` | A brood | Water harm, unmet upkeep and predation, first order; hatching | eggs |
-| clutch `development` | `σ / incubation` each hour | Hatching, at 1 | share of the way to hatching |
+| clutch `development` | `ω × σ / incubation` each hour | Hatching, at 1 | share of the way to hatching |
 | `age` | One tick per hour | — | ticks |
 
 ### The load
 
-A fish carries one load per toxin — free NH₃, nitrite, nitrate — in the water's
+A fish carries one load per toxin — free NH₃, nitrite, nitrate, CO₂ — in the water's
 own ppm, GUTS-RED's scaled internal concentration. Each hour it moves toward the
 water's level at the toxin's dominant rate, the slower of what the gills pass
 and what the body repairs, paced by τ and divided by the fish's structural
@@ -183,6 +185,7 @@ unloaded; a hatchling carries the load its clutch read.
 | Free NH₃ | ≈ 2 d |
 | Nitrite | ≈ 1 d |
 | Nitrate | ≈ 1 week |
+| CO₂ | ≈ 3 h |
 
 Health's toxin stressors read the load, so a spike barely registers on a big fish, a held
 level bites, and harm outlives a water change while the load clears. The load's
@@ -207,6 +210,7 @@ nothing. A fish is sick while its damage outruns what it earns and repairs.
 | Free NH₃ | its load of the *unionized* fraction, read off pH and temperature, past the fish's own edge | e-fold over |
 | Nitrite | its load past the fish's own edge | e-fold over |
 | Nitrate | its load past the fish's own edge | e-fold over |
+| CO₂ | its load past the fish's own edge: the blood turns acid and gives up its oxygen less freely | e-fold over |
 | Oxygen | under the fish's own edge | e-fold under |
 | Water level | below `waterLevelStressThreshold` of capacity | % under |
 | Flow | above the species `maxTurnover` | tank volumes/h over |
@@ -238,6 +242,7 @@ LC50 loses one %/h net.
 | Free NH₃ | 0.02 ppm | 0.028 ppm | ≈ 0.17 ppm | ≈ 1 ppm |
 | Nitrite | 0.5 ppm | 0.71 ppm | ≈ 2.7 ppm | ≈ 10 ppm |
 | Nitrate | 80 ppm | 113 ppm | ≈ 300 ppm | ≈ 800 ppm |
+| CO₂ | 30 mg/L | 42 mg/L | ≈ 55 mg/L | ≈ 90 mg/L |
 | Oxygen | 4 mg/L | 2.8 mg/L | ≈ 2.2 mg/L | ≈ 1.5 mg/L |
 
 #### Predation
@@ -281,32 +286,37 @@ on a full reserve at E_Hb.
 
 ### Broods
 
-Spawning comes in bouts. Eggs ready are `⌊κ_R × E_R / E_0⌋`; an egg-layer
+Spawning comes in bouts. Eggs ready are `⌊E_R / E_0⌋`; an egg-layer
 spawns once they reach her species' clutch, a livebearer once a whole egg is
 ready and only while she carries no brood, so she conceives what her buffer
-gathered through the last gestation. She draws every egg ready. The males of
+gathered through the last gestation. The males of
 her species father as many as their buffers pay for at their species'
-`maleShare` of an egg's cost, `maleShare × E_0 / κ_R`, shared back to each
+`maleShare` of an egg's content, `maleShare × E_0`, shared back to each
 ready female in proportion to her eggs, each male paying the same share of
-what his could. Fathered eggs become her clutch; she resorbs the rest, and
-resorbed eggs, the overhead `1 − κ_R` and the males' payment are burned. A
-male burns his unspent buffer at `maleBufferTurnover × τ`, so he holds about
-a week of it. A starving fish's buffer pays its maintenance first, so breeding
-stops before it shrinks. Breeding is uncapped: the stocking ceiling gates
-only the keeper's hand.
+what his could. Fathered eggs become her clutch and the rest stay in her
+buffer; what the males paid is milt, and goes to waste. A spawn and a hatch
+only move what the buffers and eggs hold, so neither draws any oxygen.
+
+Every buffer turns over, burned first order at its sex's rate × ω × τ. A male's
+`maleBufferTurnover` leaves him about a week of it, spent on courtship and
+gametes; a female's `femaleBufferTurnover` is far slower, and one who never
+spawns levels off where she resorbs eggs as fast as she makes them. A starving
+fish's buffer pays its maintenance first, so breeding stops before it shrinks.
+Breeding is uncapped: the stocking ceiling gates only the keeper's hand.
 
 ### Clutches
 
-A clutch is a count of eggs, each holding `E_0` and weighing its hatchling.
+A clutch is a count of eggs, each weighing its hatchling and holding `E_0`
+less what its embryo has burned.
 Every hour three competing first-order losses thin it, killing whole eggs, and
 one rate develops it:
 
 | Rate | Per hour |
 |---|---|
 | Harm | `eggSensitivity × Σ water stressors / 100` at the species' hardiness, on the water's toxins; a carried brood's on its mother's hardiness and load, without `eggSensitivity` |
-| Unmet upkeep | `(τ − σ) / incubation`, laid or carried: next to nothing mid-band, most of a clutch a few degrees past either edge |
+| Unmet upkeep | `(τ − ω × σ) / incubation`, laid or carried: next to nothing mid-band in airy water, most of a clutch a few degrees past either edge |
 | Predation | `eggPredationRate × exposure × predator mass / water`, every fish by the grams it outweighs an egg; none on a carried brood |
-| Development | `σ / incubation`, the species' age at birth at 20 °C before cold slows it |
+| Development | `ω × σ / incubation`, the species' age at birth at 20 °C before cold slows it |
 
 The hour's loss is drawn: a fraction of an egg due is that chance of losing a
 whole one, so a one-egg brood either survives or is lost. At development 1
@@ -344,8 +354,8 @@ the food's minerals under [Nutrients](/reference/tunables/#nutrients).
 
 | Neighbour | Read | Written |
 |---|---|---|
-| [Nitrogen cycle](/subsystems/nitrogen-cycle/) | `ammonia`, `nitrite` and `nitrate`, which each fish's loads follow and a laid clutch reads past its edge | `food` eaten; `ammonia`, `phosphate`, `potassium` and `iron` through the gills on every gram burned and a meal's excess; `waste` as feces, dead bodies and dead eggs |
-| [Water & gases](/subsystems/water-and-gases/) | `oxygen` against saturation as the oxygen pace ω, a stressor and a benefit; pH, from `co2` and `kh`, and `gh`, as tolerance bands | `oxygen` drawn and `co2` exhaled on every gram burned and a meal's excess, `kh` returned on the gill ammonia |
+| [Nitrogen cycle](/subsystems/nitrogen-cycle/) | `ammonia`, `nitrite` and `nitrate`, which each fish's loads follow and a laid clutch reads past its edge | `food` eaten; `ammonia`, `phosphate`, `potassium` and `iron` through the gills on every gram burned and a meal's excess; `waste` as feces, dead bodies, dead eggs and milt |
+| [Water & gases](/subsystems/water-and-gases/) | `oxygen` against saturation as the oxygen pace ω, a stressor and a benefit; `co2`, which a load follows; pH, from `co2` and `kh`, and `gh`, as tolerance bands | `oxygen` drawn and `co2` exhaled on every gram the fish and their embryos burn and a meal's excess, `kh` returned on the gill ammonia |
 | [Environment](/subsystems/environment/) | `temperature` through each species' thermal performance curve; `water` for every ppm and the water-level stressor | — |
 | [Equipment](/subsystems/equipment/) | `flow`, divided by standing water into a turnover; `food` the feeder drops | — |
 | [Plants](/subsystems/plants/) | Plant power — the shelter benefit, saturating | — |

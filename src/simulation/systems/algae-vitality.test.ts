@@ -58,9 +58,9 @@ describe.each(ALGAE_KINDS)('%s', (kind) => {
       expect(earned(0)).toBe(0);
     });
 
-    it('earns CO₂ on its own half-saturation', () => {
+    it('earns CO₂ on its own half-saturation, in water without bicarbonate', () => {
       const co2Income = (co2: number): number =>
-        amount(buildAlgaeBenefits(context({ resources: { ...context().resources, co2 } })), 'co2');
+        amount(buildAlgaeBenefits(context({ resources: { ...context().resources, co2, kh: -1e15 } })), 'co2');
 
       expect(co2Income(25) / co2Income(4)).toBeCloseTo(
         monodFactor(25, traits.co2HalfSaturation) / monodFactor(4, traits.co2HalfSaturation),

@@ -9,10 +9,10 @@ import type { AlgaeConfig, NutrientsConfig, PlantsConfig } from '../config/index
 import type { OpticsConfig } from '../config/optics.js';
 import { mapForms, mapNutrients, NUTRIENT_OF, NUTRIENTS, type FormVector, type NutrientVector } from '../config/nutrients.js';
 import { calculateTankHeight } from '../core/geometry.js';
-import { lightSaturationFactor } from '../core/kinetics.js';
+import { lightSaturationFactor, type ThermalPace } from '../core/kinetics.js';
 import { formHalfSaturations, type Feeder } from '../systems/nutrients.js';
 import { carbonCapacity, carbonGases, type CarbonFixer } from '../systems/photosynthesis.js';
-import { metabolicRateUnits, saturationIrradiance, TISSUE_PER_RATE_UNIT, type FloraPace } from '../systems/flora.js';
+import { metabolicRateUnits, saturationIrradiance, TISSUE_PER_RATE_UNIT } from '../systems/flora.js';
 import { floraNutrients, scaleFlora, type FloraParams, type FloraState } from '../systems/flora-budget.js';
 import { NO_STRESS, type DebStress } from '../systems/reserve.js';
 import { getPlantPower } from '../systems/plant-power.js';
@@ -48,11 +48,11 @@ export function bloomFeeder(traits: AlgaeTraits, config: NutrientsConfig): Feede
   };
 }
 
-/** A bloom as photosynthesis reads it: its stress lowers the ceiling it fixes to, and so its draw on the CO₂. */
+/** A bloom as photosynthesis reads it: its stress lowers the ceiling it fixes to, and so its draw on the carbon. */
 export function bloomFixer(
   bloom: AlgaeState,
   light: BloomLight,
-  pace: Pick<FloraPace, 'supply' | 'omega'>,
+  pace: Pick<ThermalPace, 'supply'>,
   stress: Readonly<DebStress>,
   traits: AlgaeTraits,
   plantsConfig: PlantsConfig
@@ -65,12 +65,14 @@ export function bloomFixer(
       plantsConfig
     ),
     co2HalfSaturation: traits.co2HalfSaturation,
+    bicarbonateAffinity: traits.bicarbonateAffinity,
   };
 }
 
 /** A bloom's spores as photosynthesis reads them: as much CO₂ as `structure` grams of them are built of, on the bloom's own curve. */
 export function sporeFixer(structure: number, traits: AlgaeTraits): CarbonFixer {
-  return { capacity: carbonGases(structure).co2, co2HalfSaturation: traits.co2HalfSaturation };
+  const { co2HalfSaturation, bicarbonateAffinity } = traits;
+  return { capacity: carbonGases(structure).co2, co2HalfSaturation, bicarbonateAffinity };
 }
 
 /** Rate units of thriving plant per litre of water: the dose of their exudates. */

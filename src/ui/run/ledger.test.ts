@@ -148,7 +148,7 @@ describe('readLedger', () => {
 
     const state = steeped(1.5 * edge);
     const past = fishLedger(state).load;
-    expect(past).toHaveLength(1);
+    expect(past.map((row) => row.key)).toEqual(['nitrite', 'co2']);
     expect(past[0]).toMatchObject({
       key: 'nitrite',
       text: ppm(1.5 * edge),
@@ -163,7 +163,7 @@ describe('readLedger', () => {
 
   it('reads the load the hour carries the fish to, so a row turns coral the hour its load crosses, beside the charge', () => {
     const level = 5 * edge;
-    const state = inNitrite(tank([makeFish({ id: 'fish_a_1', load: { ammonia: 0, nitrite: 0.9 * edge, nitrate: 0 } })]), level);
+    const state = inNitrite(tank([makeFish({ id: 'fish_a_1', load: { ammonia: 0, nitrite: 0.9 * edge, nitrate: 0, co2: 0 } })]), level);
     const carried = carriedNitrite(state);
     const ledger = fishLedger(state);
 
@@ -184,15 +184,15 @@ describe('readLedger', () => {
     const fresh = tank([makeFish({ id: 'fish_a_1' })]);
     const state = { ...fresh, resources: { ...fresh.resources, nitrate: 0.5 * fresh.resources.water } };
 
-    expect(fishLedger(state).load).toEqual([expect.objectContaining({ key: 'nitrate', text: '0.0', note: 'water 0.5' })]);
+    expect(fishLedger(state).load).toContainEqual(expect.objectContaining({ key: 'nitrate', text: '0.0', note: 'water 0.5' }));
   });
 
-  it('reads no load where neither the fish nor its water holds any toxin that prints', () => {
-    expect(fishLedger(tank([makeFish({ id: 'fish_a_1' })])).load).toEqual([]);
+  it('reads none but the CO₂ all water holds where neither the fish nor its water holds any other toxin that prints', () => {
+    expect(fishLedger(tank([makeFish({ id: 'fish_a_1' })])).load.map((row) => row.key)).toEqual(['co2']);
   });
 
   it('reads what the load costs: the share of appetite its stress holds back, only while it holds any back', () => {
-    const loaded = tank([makeFish({ id: 'fish_a_1', load: { ammonia: 0.2, nitrite: 5, nitrate: 0 } })]);
+    const loaded = tank([makeFish({ id: 'fish_a_1', load: { ammonia: 0.2, nitrite: 5, nitrate: 0, co2: 0 } })]);
     const { assimilation } = readHourAhead(loaded, DEFAULT_CONFIG).fish[0].hour.pace.stress;
 
     expect(assimilation).toBeLessThan(0.99);
@@ -258,6 +258,7 @@ describe('readLedger', () => {
       return {
         ...state,
         tick: hour,
+        resources: { ...state.resources, co2: 20 },
         plants: state.plants.map((plant) => withBudget(plant, { offshootBuffer: buffer })),
       };
     };

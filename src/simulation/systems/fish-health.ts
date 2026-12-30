@@ -11,7 +11,7 @@
  * Stressors:
  * - pH, GH, water level, flow, predation and starvation are
  *   scaled by `1 − fishHardiness`.
- * - Free NH3, nitrite, nitrate and oxygen instead carry hardiness on the
+ * - Free NH3, nitrite, nitrate, CO2 and oxygen instead carry hardiness on the
  *   concentration axis: it moves where harm starts, not how steeply it grows.
  *   The toxins read the load the hour carries the fish to, oxygen the water of
  *   this moment.
@@ -32,7 +32,7 @@ import type { Fish, Plant, Resources } from '../state.js';
 import { getPh } from '../core/carbonate.js';
 import { FISH_SPECIES_DATA, type FishSpecies } from '../livestock/species.js';
 import { getDgh } from '../resources/index.js';
-import { TOXIN_LABEL, type LivestockConfig, type ToxinVector } from '../config/livestock.js';
+import { TOXIN_LABEL, TOXINS, type LivestockConfig, type ToxinVector } from '../config/livestock.js';
 import { shareOut, swallow, type Pace } from './digestion.js';
 import { getPlantPower } from './plant-power.js';
 import { sum } from '../core/sum.js';
@@ -142,9 +142,7 @@ export function waterStressors(
       ],
       hardiness
     ),
-    { key: 'ammonia', label: TOXIN_LABEL.ammonia, amount: config.ammoniaStressSeverity * folds.ammonia },
-    { key: 'nitrite', label: TOXIN_LABEL.nitrite, amount: config.nitriteStressSeverity * folds.nitrite },
-    { key: 'nitrate', label: TOXIN_LABEL.nitrate, amount: config.nitrateStressSeverity * folds.nitrate },
+    ...TOXINS.map((t) => ({ key: t, label: TOXIN_LABEL[t], amount: config[`${t}StressSeverity`] * folds[t] })),
     { key: 'oxygen', label: 'Oxygen', amount: oxygenStress },
   ];
 }

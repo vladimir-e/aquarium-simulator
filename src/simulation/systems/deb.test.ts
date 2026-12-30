@@ -4,7 +4,6 @@ import {
   drawBroodBuffer,
   eggsReady,
   hatchling,
-  layEggs,
   mature,
   maxStructuralLength,
   organics,
@@ -64,7 +63,7 @@ function live(from: DebState, hours: number, hour: DebHour): DebStep[] {
   return steps;
 }
 
-const spawned = (s: DebState): DebState => layEggs(s, animal, eggsReady(s, animal)).state;
+const spawned = (s: DebState): DebState => drawBroodBuffer(s, eggsReady(s, animal) * E0).state;
 
 const last = <T,>(xs: readonly T[]): T => xs[xs.length - 1];
 const most = (xs: readonly number[]): number => xs.reduce((a, b) => Math.max(a, b), -Infinity);
@@ -250,8 +249,7 @@ describe('the hour', () => {
     );
     const minting = domain.findIndex(({ stress, ...hour }) => {
       const { burned, excreted } = stepDeb(s, animal, { ...hour, stress }).fluxes;
-      const { overhead } = layEggs(s, animal, eggsReady(s, animal, stress), stress);
-      return Object.values(burned).some((grams) => grams < 0) || excreted < 0 || overhead < 0;
+      return Object.values(burned).some((grams) => grams < 0) || excreted < 0;
     });
     expect(minting).toBe(-1);
   });
@@ -278,14 +276,15 @@ describe('oxygen', () => {
     expect(most(densities)).toBeLessThanOrEqual(1 + 1e-9);
   });
 
-  it('scales {p_Am} and v by ω and leaves maintenance owed at τ', () => {
+  it('scales all it takes in and mobilises by ω and leaves maintenance owed at τ', () => {
     const s = fish(0.8, 0.8);
     const tau = 1.5;
-    const [none, thin, full] = [0, 0.5, 1].map((omega) => stepDeb(s, animal, { fromGut: FEAST, reserveYield: WHOLE, tau, supply: tau, omega }).fluxes);
+    const wholly = { ...animal, kappaR: 1 };
+    const [none, thin, full] = [0, 0.5, 1].map((omega) => stepDeb(s, wholly, { fromGut: FEAST, reserveYield: WHOLE, tau, supply: tau, omega }).fluxes);
     expect(none.assimilated).toBe(0);
     expectNear(thin.assimilated, full.assimilated / 2);
-    expect(none.mobilised).toBeGreaterThan(0);
-    expectNear(thin.mobilised - none.mobilised, (full.mobilised - none.mobilised) / 2);
+    expect(none.mobilised).toBe(0);
+    expectNear(thin.mobilised, full.mobilised / 2);
     const owed = (animal.pM * s.structure + animal.kJ * animal.EHp) * tau;
     const paidOrShort = [none, thin, full].map(
       ({ burned, shortfall }) => burned.maintenance + burned.development + shortfall
@@ -293,9 +292,8 @@ describe('oxygen', () => {
     expect(paidOrShort.every((total) => near(total, owed))).toBe(true);
   });
 
-  it('holds at L_m on a full reserve only at full oxygen, short [p_M]·V·τ·(1 − ω)·g/(1 + g) below it', () => {
+  it('holds at L_m on a full reserve only at full oxygen, short of the share of its upkeep its oxygen cannot burn below it', () => {
     const grown = fish(Lm, 1);
-    const g = animal.EG / (animal.kappa * maxReserveDensity(animal));
     const owed = (tau: number): number => animal.pM * grown.structure * tau;
     const at = (tau: number, omega: number): DebFluxes =>
       stepDeb(grown, animal, { fromGut: FEAST, reserveYield: WHOLE, tau, supply: tau, omega }).fluxes;
@@ -308,9 +306,34 @@ describe('oxygen', () => {
     expect(holds).toBe(true);
 
     const short = taus.every((tau) =>
-      [0.8, 0.5, 0.2].every((omega) => near(at(tau, omega).shortfall, (owed(tau) * (1 - omega) * g) / (1 + g)))
+      [0.8, 0.5, 0.2].every((omega) => near(at(tau, omega).shortfall, owed(tau) * (1 - omega)))
     );
     expect(short).toBe(true);
+  });
+
+  it('burns none of itself without oxygen, its upkeep unpaid whole, however starved', () => {
+    for (const s of [fish(0.8 * Lm, 1), fish(0.8 * Lm, 0, { broodBuffer: 1e-3 }), starvingJuvenile]) {
+      const { state, fluxes } = stepDeb(s, animal, { fromGut: FEAST, reserveYield: WHOLE, tau: 1, supply: 1, omega: 0, healing: 1e-6 });
+      expect(totalBurned(fluxes)).toBe(0);
+      expect(fluxes.shortfall).toBe(fluxes.owed);
+      expect(state.structure).toBe(s.structure);
+    }
+  });
+
+  it('burns more the more oxygen there is, out of reserve, buffer or structure', () => {
+    for (const s of [fish(0.8 * Lm, 1), fish(0.8 * Lm, 0.001, { broodBuffer: 1e-5 }), fish(0.8 * Lm, 0), starvingJuvenile]) {
+      const burned = [0, 0.1, 0.3, 0.6, 1].map((omega) =>
+        totalBurned(stepDeb(s, animal, { fromGut: 0, reserveYield: WHOLE, tau: 1, supply: 1, omega }).fluxes)
+      );
+      expect(rising(burned)).toBe(true);
+    }
+  });
+
+  it('pays an upkeep its reserve covers out of nothing else, however short its oxygen leaves it', () => {
+    const { state, fluxes } = stepDeb(fish(Lm, 1, { broodBuffer: 1e-3 }), animal, { fromGut: 0, reserveYield: WHOLE, tau: 1, supply: 1, omega: 0.4 });
+    expect(fluxes.shortfall).toBeGreaterThan(0);
+    expect(fluxes.fromStructure).toBe(0);
+    expect(state.broodBuffer).toBeGreaterThanOrEqual(1e-3);
   });
 
   it('runs short every hour of a fed season at ω = 0.4 near L_m', () => {
@@ -461,36 +484,26 @@ describe('ageing', () => {
 });
 
 describe('brood', () => {
-  it('readies fewer eggs as egg cost rises', () => {
-    const s = fish(0.8, 1, { broodBuffer: 40 * E0 });
-    const ready = [1, 1.3, 2, 5].map((eggCost) => eggsReady(s, animal, { ...NO_STRESS, eggCost }));
-    expect(ready.every((n, i) => i === 0 || n <= ready[i - 1])).toBe(true);
-    expect(last(ready)).toBeLessThan(ready[0]);
-  });
-
-  it('laying every egg ready leaves less than one egg’s cost and never a negative buffer', () => {
-    const unsound = product([0, 0.5 * E0, 7.5 * E0, 40.3 * E0], [1, 1.5]).findIndex(([broodBuffer, eggCost]) => {
-      const s = fish(0.8, 1, { broodBuffer });
-      const stress = { ...NO_STRESS, eggCost };
-      const spawn = layEggs(s, animal, eggsReady(s, animal, stress), stress);
-      const left = spawn.state.broodBuffer;
-      return (
-        left < 0 ||
-        left >= (E0 * eggCost) / animal.kappaR ||
-        spawn.overhead < 0 ||
-        !near(s.broodBuffer - left, spawn.laid + spawn.overhead)
+  it('fills its buffer at κ_R of what puberty frees, less as an egg costs more, and burns the rest that hour', () => {
+    const s = fish(0.8 * Lm, 1);
+    const at = (kappaR: number, eggCost = 1): DebStep =>
+      stepDeb(s, { ...animal, kappaR }, { ...atReference(FEAST), stress: { ...NO_STRESS, eggCost } });
+    const whole = at(1);
+    for (const [kappaR, eggCost] of [[0.95, 1], [0.5, 1], [0.95, 2]]) {
+      const { state, fluxes } = at(kappaR, eggCost);
+      expect(whole.state.broodBuffer).toBeGreaterThan(0);
+      expectNear(state.broodBuffer, (whole.state.broodBuffer * kappaR) / eggCost);
+      expect(fluxes.burned.development - whole.fluxes.burned.development).toBeCloseTo(
+        whole.state.broodBuffer - state.broodBuffer,
+        15
       );
-    });
-    expect(unsound).toBe(-1);
+    }
   });
 
-  it('lays a whole, non-negative number of eggs, never more than are ready', () => {
-    const s = fish(0.8, 1, { broodBuffer: 7.5 * E0 });
-    expect(layEggs(s, animal, 1000).eggs).toBe(eggsReady(s, animal));
-    expect(layEggs(s, animal, 2.7).eggs).toBe(2);
-    const none = layEggs(s, animal, -3);
-    expect(none.eggs).toBe(0);
-    expect(none.state.broodBuffer).toBe(s.broodBuffer);
+  it('holds as many whole eggs as E_0 goes into its buffer', () => {
+    for (const [held, ready] of [[0, 0], [0.5, 0], [7.5, 7]]) {
+      expect(eggsReady(fish(0.8, 1, { broodBuffer: held * E0 }), animal)).toBe(ready);
+    }
   });
 
   it('draws a father’s share from the buffer, never more than it holds', () => {
@@ -525,11 +538,8 @@ describe('readings', () => {
     expect(wetMass(fish(0.7, 0, { broodBuffer: 0.001 }), animal)).toBeGreaterThan(wetMass(bare, animal));
   });
 
-  it('reads well-fed as reserve density on a feast, capped at 1 where hypoxic structure burns', () => {
+  it('reads well-fed as reserve density on a feast', () => {
     expect(lifeOnFeast.every(({ state }) => near(wellFed(state, animal), reserveDensity(state, animal)))).toBe(true);
-    const { state } = last(live(fish(Lm, 1), SEASON, { fromGut: FEAST, reserveYield: WHOLE, tau: 1, supply: 1, omega: 0 }));
-    expect(reserveDensity(state, animal)).toBeGreaterThan(1);
-    expect(wellFed(state, animal)).toBe(1);
   });
 
   it('reads size 0–100 against L_m, rising as the fish grows', () => {

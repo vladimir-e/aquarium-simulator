@@ -2,6 +2,8 @@ import React, { useMemo } from 'react';
 import { colonisableSurface } from '../../../simulation/index.js';
 import { turnoverShort } from '../../build';
 import type { useSimulation } from '../../hooks/useSimulation';
+import { useUnits } from '../../hooks/useUnits';
+import { formatFlowRate } from '../../utils/units';
 import type { ReadingBook, ReadingId } from '../../readings';
 import { DeviceLine, OthersLine, powerSwitch, rackEntries, shownInPlace } from '../gear/rack';
 import { CONTROL_FOCUS } from '../ui/focus';
@@ -53,6 +55,7 @@ export function GearWidget({
   className?: string;
 }): React.JSX.Element {
   const { state } = sim;
+  const { unitSystem } = useUnits();
   const entries = useMemo(() => rackEntries(book.rack), [book.rack]);
   const on = entries.filter(shownInPlace);
   const off = entries.filter((entry) => !shownInPlace(entry));
@@ -79,7 +82,10 @@ export function GearWidget({
             tone={dailyLight.tone}
             onOpen={() => onOpenReading('dailyLight')}
           />
-          <Passive label="aeration" value={state.resources.aeration ? 'yes' : 'no'} />
+          <Passive
+            label="air"
+            value={state.resources.airFlow > 0 ? formatFlowRate(state.resources.airFlow, unitSystem) : 'none'}
+          />
         </div>
       }
     >

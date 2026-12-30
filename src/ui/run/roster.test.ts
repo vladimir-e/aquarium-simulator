@@ -30,7 +30,7 @@ function makeFish(overrides: Partial<Fish> & { size?: number } = {}): Fish {
 }
 
 function tank(fish: Fish[], clutches: Clutch[] = []): SimulationState {
-  return { ...createSimulation({ tankCapacity: 200 }), fish, clutches };
+  return { ...createSimulation({ tankCapacity: 200, tapKh: 0.5 }), fish, clutches };
 }
 
 /** Repair that closes a fish's whole deficit in the hour, so only a fish at full health lets condition fall. */
@@ -279,7 +279,7 @@ describe('rosterTables', () => {
     function families(tweak: (plant: Plant) => Partial<Plant> = () => ({})): SimulationState {
       const base = ['java_fern', 'java_fern', 'java_fern'].reduce(
         (state) => applyAction(state, { type: 'addPlant', species: 'java_fern' }).state,
-        { ...createSimulation({ tankCapacity: 200 }), tick: 12 }
+        { ...createSimulation({ tankCapacity: 200, tapKh: 0.5 }), tick: 12 }
       );
       const [a, b] = base.plants;
       const bud = (parent: Plant, id: string): Plant => ({

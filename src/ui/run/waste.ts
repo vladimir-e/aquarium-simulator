@@ -121,12 +121,12 @@ export function wasteReadout(
 }
 
 /**
- * Where the pool levels off. Everything feeding it lands before the hour's
- * decomposition, which takes its share of all of it, so the level is where
- * that share of what stands plus the hour's production equals the production.
+ * Where the pool levels off. What feeds it over an hour lands at its end, so
+ * the level is where the share decomposition takes of what stands equals the
+ * production.
  */
 export function wasteLevel(readout: WasteReadout): number {
-  return (readout.perHour * (1 - readout.lost)) / readout.lost;
+  return readout.perHour / readout.lost;
 }
 
 export function wasteSummary(readout: WasteReadout): string {

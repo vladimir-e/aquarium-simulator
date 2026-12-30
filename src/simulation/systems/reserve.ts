@@ -24,8 +24,7 @@ export interface ReserveParams {
 
 /**
  * DEBtox's multipliers on the budget, one per mode of action: assimilation in
- * [0, 1]; maintenance, growthCost and eggCost ≥ 1. eggCost is the toxicant's
- * cost per egg, so only a brood reads it.
+ * [0, 1]; maintenance, growthCost and eggCost ≥ 1.
  */
 export interface DebStress {
   assimilation: number;
@@ -49,7 +48,11 @@ export const structureOrganics = (p: ReserveParams): number => p.kappaG * p.EG;
 export const totalBurned = <K extends string>({ burned }: { burned: Readonly<Record<K, number>> }): number =>
   sum(Object.values<number>(burned));
 
-/** ω: a Monod on dissolved O2 read against saturated water, so a healthy tank paces an organism at 1. */
+/**
+ * ω, the share of its pace an organism's metabolism runs at on this oxygen: a
+ * Monod on dissolved O2 read against saturated water, so a healthy tank paces
+ * it at 1, and without any it burns nothing.
+ */
 export function oxygenPace(oxygen: number, saturation: number, halfSaturation: number): number {
   const saturated = monodFactor(saturation, halfSaturation);
   return saturated > 0 ? Math.min(1, monodFactor(oxygen, halfSaturation) / saturated) : 0;
@@ -124,14 +127,16 @@ interface Spent<G> {
  * The κ-rule over an hour's mobilisation: maintenance out of the κ share
  * first and growth out of what is left; the branch pays its own upkeep, then
  * the soma's shortfall, then its buffer. What maintenance is still owed comes
- * out of the buffer, then out of `structure` grams.
+ * out of the buffer, then out of `structure` grams, as far as `omega`, the
+ * share of its upkeep the hour's oxygen burns; the rest goes unpaid.
  */
 export function spend<G extends { invested: number }>(
   mobilised: number,
   kappa: number,
   upkeep: Readonly<Upkeep>,
   held: Readonly<{ buffer: number; structure: number }>,
-  rules: SpendRules<G>
+  rules: SpendRules<G>,
+  omega: number
 ): Spent<G> {
   const somaShare = kappa * mobilised;
   const somaticPaid = Math.min(somaShare, upkeep.soma);
@@ -147,7 +152,7 @@ export function spend<G extends { invested: number }>(
   const rest = branchLeft - somaFromBranch;
   const toBuffer = rules.deposit(rest, growth);
 
-  const somaticDue = somaticUnpaid - somaFromBranch;
+  const somaticDue = Math.max(0, omega * upkeep.soma - somaticPaid - somaFromBranch);
   const buffer = held.buffer + toBuffer;
   const somaFromBuffer = Math.min(buffer, somaticDue);
   const fromStructure = Math.min(somaticDue - somaFromBuffer, held.structure);
@@ -170,10 +175,10 @@ export function spend<G extends { invested: number }>(
 /** The most of an empty reserve any slice of an hour turns over. */
 export const K_SLICE = 0.5;
 
-/** Share of its reserve a V1-morph mobilises per hour at the density it holds, its conductance at ω: DEB's p_C / E. */
+/** Share of its reserve a V1-morph mobilises per hour at the density it holds: DEB's p_C / E, at ω. */
 const turnover = (state: ReserveState, p: ReserveParams, omega: number): number =>
   state.structure > 0
-    ? (state.structure * (omega * p.v * p.EG + p.pM)) / (p.EG * state.structure + p.kappa * state.reserve)
+    ? (omega * state.structure * (p.v * p.EG + p.pM)) / (p.EG * state.structure + p.kappa * state.reserve)
     : 0;
 
 /** Slices of an hour at pace τ: an empty reserve turns over fastest, and none turns over more than K_SLICE of it. */
@@ -183,7 +188,7 @@ export const hourSlices = (p: ReserveParams, tau: number): number =>
 /**
  * What flows through an hour, or a slice of it: grams into the reserve and
  * grams of it asked for repair, both as its supply pace left them; τ, the pace
- * it mobilises and owes at; and ω, which scales v.
+ * it mobilises and owes at; and ω, the share of that its oxygen lets it burn.
  */
 export interface ReserveHour {
   inflow: number;
@@ -224,7 +229,7 @@ export function integrateHour<S extends ReserveState, F>(
   const slice = { inflow: hour.inflow / slices, healing: hour.healing / slices, tau: hour.tau / slices, omega };
   const full = maxReserveDensity(p);
   const fullTurnover = turnover({ structure: 1, reserve: full }, p, omega);
-  const fullGrowth = Math.max(0, (p.kappa * omega * p.v * full - p.pM) / (p.EG + p.kappa * full));
+  const fullGrowth = Math.max(0, (p.kappa * fullTurnover * full - p.pM) / p.EG);
 
   const released = (at: S): number => {
     const rate = slice.tau * turnover(at, p, omega);

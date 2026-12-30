@@ -14,7 +14,6 @@ import { WASTE_NUTRIENTS } from '../config/nutrients.js';
 import { arrheniusFactor, hourlyDraws, monodFactor } from '../core/kinetics.js';
 import { C_TO_CO2_MASS_RATIO, C_TO_O2_MASS_RATIO, MG_PER_G } from '../core/chemistry.js';
 import { scaleOrganics, sumOrganics, type Organics } from '../core/organics.js';
-import { sum } from '../core/sum.js';
 import { getPpm } from '../resources/helpers.js';
 import { ammoniaIn, mintAmmonia } from './nitrogen-cycle.js';
 
@@ -129,13 +128,6 @@ function poolEffects(pool: OrganicResourceKey, hour: PoolHour, water: number): E
 export const decompositionSystem = {
   id: 'decomposition',
   tier: 'passive',
-
-  oxygenDraw(state: SimulationState, config: TunableConfig): (oxygen: number) => number {
-    return (oxygen) => {
-      const hours = decomposePools(state, oxygen, config.decomposition);
-      return getPpm(sum(ORGANIC_POOLS.map((pool) => hours[pool].oxygen)), state.resources.water);
-    };
-  },
 
   update(state: SimulationState, config: TunableConfig, oxygen: number): Effect[] {
     const hours = decomposePools(state, oxygen, config.decomposition);

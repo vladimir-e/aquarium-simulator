@@ -199,11 +199,14 @@ describe('rock and wood in the same water', () => {
 
 describe('hardscapeUpdate', () => {
   const tank = (hardscape: HardscapeType[]): SimulationState =>
-    createSimulation({
-      tankCapacity: 100,
-      tapKh: 4,
-      hardscape: { items: hardscape.map((type, i) => ({ id: String(i), type })) },
-    });
+    produce(
+      createSimulation({
+        tankCapacity: 100,
+        tapKh: 2,
+        hardscape: { items: hardscape.map((type, i) => ({ id: String(i), type })) },
+      }),
+      (draft) => void (draft.resources.co2 = 4)
+    );
 
   const khDelta = (state: SimulationState): number =>
     hardscapeUpdate(state)

@@ -1,47 +1,49 @@
 ---
 title: Water & gases
-description: Two dissolved gases relaxing toward the atmosphere, one carbon–oxygen budget every aerobic process draws on, a pH read off CO₂ against the carbonate buffer, and the water's general hardness.
+description: Two dissolved gases relaxing toward the atmosphere, one carbon–oxygen budget every aerobic process draws on, the carbon KH binds and the pH read off both, and the water's general hardness.
 ---
 
 import { Badge } from '@astrojs/starlight/components';
 
 ## What it models
 
-Oxygen and CO₂ are stored as concentrations and relax toward equilibrium at a
-rate flow and aeration set. Between those relaxations sits the tick's real
-budget: every aerobic process in the tank — fish, plants at night, rot, both
-nitrifier guilds — takes its oxygen out of the same stock, and each one's rate
-saturates against what is left, but for the maintenance a fish owes whatever
-the water holds. Carbon carries it: what oxidises organic matter breathes its
-carbon out as CO₂ and draws the oxygen that carbon's formula takes. Carbonate
-hardness (KH) is the third stock and general hardness (GH) the fourth, and pH is
-not a stock at all: it is read off CO₂ against KH wherever something needs it.
+Oxygen and CO₂ are stored as concentrations and relax toward balance with the
+room's air at a rate the surface and an air pump's bubbles set. Against that
+runs the tick's real budget: every aerobic process in the tank — fish, plants at
+night, rot, both nitrifier guilds — takes its oxygen out of the same stock, and
+each one's rate saturates against what is left. Carbon carries it: what oxidises
+organic matter breathes its carbon out as CO₂ and draws the oxygen that carbon's
+formula takes. Carbonate hardness (KH) is the third stock and general hardness
+(GH) the fourth, and pH is not a stock at all: it is read off CO₂ against KH
+wherever something needs it, as is the carbon the KH binds as bicarbonate.
 
 ## Status
 
 | Mechanic | Status | Why |
 |---|---|---|
-| Oxygen limits every aerobic path | <Badge text="settled" variant="success" /> | One Monod factor per process, each quoting its own half-saturation, so demand falls with supply. A fish's and a flora's is its oxygen pace ω, which limits what it takes in and mobilises, never the maintenance it owes. |
-| Gas exchange | <Badge text="scaffolding" variant="caution" /> | A fraction of the distance to equilibrium per tick, scaled by turnover — and nothing caps that fraction. At full flow with aeration the CO₂ rate reaches `1.125` × the gap, so CO₂ crosses atmospheric and rings back across it rather than approaching it. |
-| O₂ saturation vs temperature | <Badge text="settled" variant="success" /> | A linear Henry's-law fit, `10.08` mg/L at 15 °C falling `0.17` per °C — inside 5 % of measured values across the aquarium band. |
+| Oxygen limits every aerobic path | <Badge text="settled" variant="success" /> | One Monod factor per process, each quoting its own half-saturation, so demand falls with supply. Fish, eggs, flora, rot and both guilds share one solve, so together they never take more than the water and the air offer. A fish's and a flora's factor is its oxygen pace ω, which limits what it takes in and burns, never the upkeep it owes. |
+| Gas exchange | <Badge text="settled" variant="success" /> | Two-film theory: both gases cross at one law, either way, in proportion to their gap from saturation. The rate rises with flow at every turnover and never switches off, and the hour is integrated exactly, so a steady source levels off where it escapes as fast as it comes in, at any rate. |
+| Saturation vs temperature | <Badge text="settled" variant="success" /> | O₂ off the Benson & Krause fit to fresh water, CO₂ off Henry's law under air carrying the room's `roomCo2`; both fall with warmth. |
+| Film thickness and bubble transfer | <Badge text="scaffolding" variant="caution" /> | Hand-set inside measured ranges: the film from still water to a rippling stream's, the bubbles from what aeration works transfer. Depth, bubble size, surface scum and the faster crossing of warm water don't enter, nor does CO₂'s quicker uptake by water past pH 9. |
 | Gases from carbon | <Badge text="settled" variant="success" /> | Both gases are read off the carbon a process moves: CO₂ at `44/12` of the carbon oxidised, oxygen at what its formula takes — `32/12` for carbohydrate's carbon, `1.456` mg a mg of a fish's reserve burned — and `0.727` mg released per mg of CO₂ fixed. Anaerobic rot breathes its carbon out without drawing any. |
-| Carbon conservation | <Badge text="settled" variant="success" /> | Every organic pool, every body and the dissolved CO₂ close per atom: carbon enters as food, injected CO₂, the tap's and the air's, and stocked fish and plants, and leaves through the surface, water changes, the gravel vac and what is taken out. |
-| Still-water diffusion floor | <Badge text="settled" variant="success" /> | A filterless tank still exchanges across its surface, at 10 % of the full-flow rate. A rate that starts from a floor, not a switch. |
-| Aeration | <Badge text="scaffolding" variant="caution" /> | A boolean. Any aerating fitting multiplies exchange by exactly 3, off-gasses CO₂ 1.5× faster and injects the same `0.05` mg/L/hr, whatever the tank. |
-| pH from CO₂ and KH | <Badge text="settled" variant="success" /> | The hobby relation `CO₂ = 3 × KH × 10^(7 − pH)`, with the water's own protons counted beside the KH, derived on read and never stored, so it cannot lag or drift. |
-| Unbuffered water | <Badge text="settled" variant="success" /> | At KH 0 pH settles where CO₂'s own dissociation holds it, near 5.2. The `0.1` mg/L of residual CO₂ is a numerical guard that caps pH near 9 when plants strip the gas; phosphate and humic buffers are not modelled. |
+| Carbon conservation | <Badge text="settled" variant="success" /> | Every organic pool, every body and the dissolved carbon — free CO₂, bicarbonate and carbonate — close per atom: carbon enters as food, injected CO₂, the tap's and the air's, dissolved rock, and stocked fish and plants, and leaves through the surface, water changes, the gravel vac and what is taken out. |
+| Aeration | <Badge text="settled" variant="success" /> | Bubbles add transfer in proportion to the air pumped against the water it passes through, on the same gap, and a bubble that fills carries no more: they add oxygen to a depleted tank, take it from a supersaturated one, and strip injected CO₂. |
+| pH from CO₂ and KH | <Badge text="settled" variant="success" /> | The carbonate balance: the hobby relation of CO₂ to KH, with carbonate, hydroxide and the water's own protons counted beside the bicarbonate. Derived on read and never stored, so it cannot lag or drift. |
+| Unbuffered water | <Badge text="settled" variant="success" /> | At KH 0 pH settles where CO₂'s own dissociation holds it, near 5.4. Stripped of CO₂, KH stands on carbonate and then on water's own hydroxide, near pH 11. Phosphate and humic buffers are left out. |
 | Nitrogen moves KH by its charge | <Badge text="settled" variant="success" /> | Stoichiometric: minting ammonia, nitrifying it, and the flora's uptake each move an equivalent per proton they take up or release — see [KH and pH](#kh-and-ph). |
 | Acid past the buffer | <Badge text="settled" variant="success" /> | Nitrification slows as the pH it lowers starves it, so it stalls as KH runs out. KH has no floor to absorb the acid of what little goes on. |
-| Tap, top-off and evaporation | <Badge text="settled" variant="success" /> | KH and GH are masses, so evaporation concentrates them and every litre of tap water brings `tapKh` and `tapGh` with it. |
+| Tap, top-off and evaporation | <Badge text="settled" variant="success" /> | Every litre of tap water comes in one way, by a change, a top-off or the ATO: at the tap's temperature, KH and GH, its gases in balance with the room's air. Evaporation takes water alone, so everything dissolved concentrates. |
 | Calcite saturation | <Badge text="settled" variant="success" /> | Calcite dissolves in proportion to [H⁺] and to how far the water is from saturation, off the solubility product, so a rock stops at a single-digit KH under air and higher under injected CO₂. |
 | Tannins as a weak acid | <Badge text="settled" variant="success" /> | Driftwood gives up its acid only as far as the pH lets it dissociate, so the acid tapers as the water sours instead of piling on. |
 | Soil exchange | <Badge text="settled" variant="success" /> | A reversible weak-acid cation exchange: free sites take hardness up, filled ones give it back, and the balance rises toward the tap as the bed loads. The balance reads hardness, not pH. |
-| Scape and soil figures | <Badge text="scaffolding" variant="caution" /> | Dissolution, leach and exchange rates, and the tannin and soil reserves, are hand-set. Rock never wears away, all GH counts as calcium, and calcite never precipitates back out of oversaturated water. |
+| Scape and soil figures | <Badge text="scaffolding" variant="caution" /> | Dissolution, leach and exchange rates, and the tannin and soil reserves, are hand-set. Rock never wears away, all GH counts as calcium, and calcite never precipitates out of oversaturated water, as it would where plants lift hard water past pH 9. |
 | Calcite and soil move GH with KH | <Badge text="settled" variant="success" /> | Stoichiometric: CaCO₃ dissolves into equal CaCO₃-equivalents of Ca²⁺ and carbonate, and soil's cation exchange takes up Ca²⁺ and Mg²⁺ for the H⁺ that spends carbonate. |
 | Plant uptake of GH | <Badge text="scaffolding" variant="caution" /> | A fixed share of the macronutrients drawn, off leaf-tissue ratios — the figure is on [Plants](/subsystems/plants/). Calcium has no store and never limits growth. |
-| Bicarbonate uptake by plants | <Badge text="missing" variant="danger" /> | Plants take only free CO₂, so a CO₂-starved planted tank never pulls its KH down or its pH up past the residual. |
+| Bicarbonate as a carbon source | <Badge text="settled" variant="success" /> | A flora takes it beside free CO₂ at its own affinity. The carbon goes and the alkalinity stays, so the KH stands and the pH climbs. |
+| Affinities for bicarbonate | <Badge text="scaffolding" variant="caution" /> | Hand-set per species and kind of bloom. |
 | Calcium and magnesium apart | <Badge text="missing" variant="danger" /> | GH is one pooled stock; no species or plant reads Ca and Mg separately, and nothing models shells. |
-| Supersaturation | <Badge text="missing" variant="danger" /> | Oxygen above saturation is resisted only by the same linear relaxation and then truncated at the `20` mg/L resource bound, which discards the mass. No ebullition. |
+| Supersaturation | <Badge text="settled" variant="success" /> | Nothing caps either gas. Oxygen past saturation and injected CO₂ leave at the surface, faster the further past they stand. |
+| Pearling | <Badge text="missing" variant="danger" /> | No bubbles form on leaves in supersaturated water, so a dense bloom's noon reads higher than a real one's. |
 
 ## How it works
 
@@ -57,95 +59,109 @@ Alkalinity and general hardness are stored as **mass** too, both in mg of
 CaCO₃, and read as dKH and dGH: a German degree is `10` mg/L of CaO, so
 `10 × MW_CaCO₃ / MW_CaO` mg/L of CaCO₃ for either.
 
-Bounds clamp oxygen to `0`–`20` mg/L, CO₂ to `0`–`100` and GH to no less than
-zero. KH is signed: below zero it is the acid the water holds past its buffer,
-which a test kit reads as 0.
+Neither gas has a ceiling. KH is signed: below zero it is the acid the water
+holds past its buffer, which a test kit reads as 0.
 
 ### Gas exchange
 
-```
-saturation = 10.08 − 0.17 × (temperature − 15)      mg/L, floored at 4
-turnovers  = flow / capacity
-flowFactor = max(minFlowFactor, min(1, turnovers / optimalFlowTurnover))
-delta      = baseExchangeRate × aerationFactor × flowFactor × (target − current)
-```
+A gas crosses the surface in proportion to its gap from saturation, in either
+direction. How fast is set by three things:
 
-Oxygen's target is that saturation; CO₂'s is a flat atmospheric `4.0` mg/L.
-Aeration multiplies the rate by 3, and for CO₂ by a further 1.5 — which is the
-mechanism behind the oldest trade-off in a planted tank, since an air stone
-buys oxygen by stripping the carbon.
-
-| Temperature | O₂ saturation |
+| Term | What drives it |
 |---|---|
-| 18 °C | `9.57` mg/L |
-| 22 °C | `8.89` mg/L |
-| 25 °C | `8.38` mg/L |
-| 28 °C | `7.87` mg/L |
-| 30 °C | `7.53` mg/L |
+| The film | A thin layer at the surface that gases diffuse across. Flow thins it, so exchange rises with the root of turnover, from a floor still water keeps |
+| The surface | The open top of the tank against the water under it: a deep or full tank turns over its gases slower |
+| Bubbles | An air pump's air flow against the tank's volume. The nitrifiers' film on the glass is the same law, but bubbles belong to gases alone. A bubble all but fills with CO₂ on its way up, and barely starts to empty of oxygen, so air moves oxygen more than CO₂ |
 
-| 100 L setup | Flow factor | Effective rate | Half-life of a gas deficit |
+CO₂ crosses the surface about 4 % slower than oxygen, by the ratio of how fast
+the two diffuse. Under a room's 800 ppm alone the water settles here, and what
+breathes and rots in it holds CO₂ above that and oxygen below:
+
+| Temperature | O₂ | CO₂ |
+|---|---|---|
+| 18 °C | `9.47` mg/L | `1.45` mg/L |
+| 22 °C | `8.74` mg/L | `1.30` mg/L |
+| 25 °C | `8.26` mg/L | `1.20` mg/L |
+| 28 °C | `7.83` mg/L | `1.10` mg/L |
+| 30 °C | `7.56` mg/L | `1.05` mg/L |
+
+| 100 L setup | Turnover | Oxygen's rate constant | Half-life of an oxygen gap |
 |---|---|---|---|
-| Nothing running | `0.10` — the diffusion floor | 2.5 %/h | 27 h |
-| Canister, no aeration | `0.80` | 20 %/h | 3.1 h |
-| Sponge filter, which aerates | `0.30` × 3 | 22.5 %/h | 2.7 h |
-| Canister + powerhead | `1.00` | 25 %/h | 2.4 h |
-| Canister + powerhead + air pump | `1.00` × 3 | 75 %/h | 0.5 h |
+| Nothing running | 0 | `0.04` /h | 18 h |
+| Canister | 8 ×/h | `0.35` /h | 2.0 h |
+| Canister + powerhead | 17 ×/h | `0.50` /h | 1.4 h |
+| Sponge filter, which bubbles | 3 ×/h | `0.95` /h | 0.7 h |
+| Canister + powerhead + air pump | 17 ×/h | `1.22` /h | 0.6 h |
 
-A sponge filter beats a bare canister on gas exchange in the same tank while
-moving well under half the water, because it aerates and the canister does not.
-Aeration, not flow, is the dominant lever.
+Air, not flow, is the dominant lever, and it cuts both ways: an air stone buys
+oxygen by stripping the injected carbon.
 
 ### Injected CO₂
 
-The injector meters a mass (its figure is on [Equipment](/subsystems/equipment/));
-off-gassing is the CO₂ half of the exchange above. The tank settles where the two
-balance, less what the plants fix:
+The injector meters a mass (its figure is on [Equipment](/subsystems/equipment/)).
+The tank levels off where that mass escapes as fast as it goes in, less what the
+plants fix, so the plateau rises in proportion to the bubble rate and falls with
+flow, air and volume. Nothing else stops it: a tank injected hard enough passes
+any level, fish's [edge](/subsystems/livestock/#water-quality) among them. An
+air stone lowers the plateau, and pH swings against it across the day.
 
-```
-steady CO₂ ≈ atmospheric + (injection − plant uptake) / (volume × baseExchangeRate × flowFactor)
-```
+### Carbon in the water
 
-The high-tech scenario — 40 gal, canister, 2 bps from an hour before the lights
-— climbs from ~5 mg/L at dawn to ~29 by lights-off, and pH swings ~0.75 over the
-day across the KH its soil has stripped.
+Free CO₂ is a small part of the carbon buffered water holds. The rest stands as
+bicarbonate, and past pH 9 as carbonate, both read off the CO₂ and the KH:
+
+| Room air alone, 25 °C | Free CO₂ | As bicarbonate | pH |
+|---|---|---|---|
+| 1 dKH | `1.2` mg/L | `16` mg/L | `7.4` |
+| 4 dKH | `1.2` mg/L | `62` mg/L | `8.0` |
+| 10 dKH | `1.2` mg/L | `153` mg/L | `8.4` |
+
+It is one pool. As plants draw CO₂ down, bicarbonate gives some back and leaves
+its alkalinity behind as carbonate and hydroxide; as the night refills it, the
+water takes it up again. So a drawdown is slower and deeper than free CO₂
+alone would allow, the KH reads the same through all of it, and pH rises by day
+and falls by night. Carbon leaves the pool only as it is fixed or crosses the
+surface.
+
+Protons move the other way: acid from nitrification, driftwood or a soil bed
+spends bicarbonate and frees its CO₂, and rock dissolves on CO₂ the water gives
+up. The carbon stays in the water until the air takes it.
 
 ### The tick's carbon–oxygen budget
 
-Every aerobic draw but an organism's maintenance multiplies its rate by
-`O₂ / (K + O₂)` and quotes its own `K`; maintenance burns reserve regardless,
-a fish's or a flora's oxygen pace scaling only what it takes in and mobilises.
+Every aerobic draw multiplies its rate by `O₂ / (K + O₂)` and quotes its own `K`.
+A fish and a flora go on owing their upkeep in full; what their oxygen cannot
+burn goes unpaid and harms them.
 Both gases are read off the carbon each process moves, so each is one reaction
 rather than two coefficients.
 
 | Process | Oxygen | Carbon | `K` (mg/L) |
 |---|---|---|---|
-| Photosynthesis | + fixed CO₂ × `0.727` | − each fixer's Monod draw on the dissolved pool | `0.50`, on what it fixes ([Plants](/subsystems/plants/#photosynthesis)) |
+| Photosynthesis | + fixed CO₂ × `0.727` | − each fixer's Monod draw on the dissolved pool | none: it needs light and carbon, not oxygen ([Plants](/subsystems/plants/#photosynthesis)) |
 | Spores | + fixed CO₂ × `0.727` | − the CO₂ they are built of, on their bloom's Monod beside every fixer | — |
-| Flora respiration | − CO₂ released × `0.727` | + | `0.50`, on mobilisation and repair |
-| Fish metabolism | − `1.456` mg per mg of reserve burned; − `2.664` per mg of carbon in a meal's excess | + `3.664` per mg of carbon either releases | `1.00`, on intake and mobilisation only ([Livestock](/subsystems/livestock/#the-ledger)) |
+| Flora respiration | − CO₂ released × `0.727` | + | `0.50`, on all it burns |
+| Fish metabolism | − `1.456` mg per mg of reserve burned; − `2.664` per mg of carbon in a meal's excess | + `3.664` per mg of carbon either releases | `1.00`, on all it takes in and burns ([Livestock](/subsystems/livestock/#the-ledger)) |
 | Aerobic rot | − `2.664` per mg of carbon oxidised | + `3.664` per mg of carbon | `0.20` |
 | Anaerobic rot | — | + `3.664` per mg of carbon | slides in as the aerobic path runs short |
 | Ammonia oxidation | − `2.819` mg per mg NH₃ | — | `0.30` |
 | Nitrite oxidation | − `0.348` mg per mg NO₂⁻ | — | `1.10` |
-| Aeration bubbles | + `0.05` mg/L/hr, capped by the gap to saturation | — | — |
-| Gas exchange | ± toward saturation | ± toward atmospheric | — |
+| Gas exchange | ± toward saturation | ± toward saturation | — |
 
-| `K` | Rate left at 8.38 mg/L | Rate left at 2.0 mg/L |
+| `K` | Rate left at 8.26 mg/L | Rate left at 2.0 mg/L |
 |---|---|---|
-| `0.20` — rot | 97.7 % | 90.9 % |
+| `0.20` — rot | 97.6 % | 90.9 % |
 | `0.30` — AOB | 96.5 % | 87.0 % |
-| `1.10` — NOB | 88.4 % | 64.5 % |
+| `1.10` — NOB | 88.2 % | 64.5 % |
 
 Three consequences, and all three are the point. **Demand falls with supply** —
-but for maintenance, a tank cannot draw oxygen it does not have, because the
-draw shrinks as the stock does. **Rot slows rather than stops** — as the
+a tank cannot draw oxygen it does not have, because the draw shrinks as the
+stock does. **Rot slows rather than stops** — as the
 oxygen runs out it slides to its anaerobic pace, a fifth of the aerobic by
 default, drawing none and still breathing its carbon out as CO₂. **The guild
 that needs the most air suffers first** — NOB carry nearly four times AOB's
 constant, which is where standing nitrite in an under-aerated tank comes from.
-Fish and flora are the draws that never stop: their oxygen pace, read against
-saturated water, starves them of intake and growth as the water empties, while
-their maintenance burns whatever the oxygen.
+A fish or a flora short of air gives up growth first and upkeep after, burning
+only what it can.
 
 Every base rate multiplied by that factor is a Monod *maximum*, reached only at
 infinite oxygen, so what a tank at air saturation reproduces is the fourth
@@ -153,30 +169,30 @@ column above rather than the constant itself.
 
 ### Ordering within the tick
 
-Environment and equipment settle first, so CO₂ injection is in the water before
-plants run. Plants, the blooms and their spores fix and respire carbon in one
-pass, drawing on one CO₂ stock together, each on its own Monod read at the CO₂
-the hour leaves — one solve, so no fixer gets first pick and together they never
-take the last milligram. Then livestock apply theirs. Gas exchange, rot and the
-nitrogen cycle run last on **one oxygen solve**: every aerobic process in the
-tier runs on the oxygen there is, gas exchange included — each reads its Monod
-at the level all their draws and the air leave the water at as the hour ends.
+Every step reads both gases as the hour found them, and what they breathe, fix
+and inject lands together at its end as one steady source against the air's
+exchange, so a tank's readings are the level it holds, not a burst on its way
+out. Plants, the blooms and their spores fix and respire carbon in one
+pass, drawing on one stock of carbon together, each on its own Monod read at the
+water they leave — the stock, the injection and the air's share less all they
+took — one solve, so no fixer gets first pick and together they never take the
+last milligram. Oxygen
+gets **one solve for the whole hour**: everything that breathes reads its Monod at
+the level the hour leaves, so together they never take more than it offers.
 
 ### KH and pH
 
-```
-dKH       = kh / water / CACO3_PER_DEGREE
-co2 + 0.1 = 3 × (dKH + protons) × 10^(7 − pH)
-```
-
 pH follows CO₂ and KH the moment either moves: a unit per tenfold change in
-their ratio. KH is the buffer — the same CO₂ plume swings a soft tank much
-further than a hard one — and without it pH settles near 5.2, where CO₂ alone
-holds it. Acid past that is free acid, and the pH reads it.
+their ratio, and less past pH 9.5, where carbonate takes up the slack. KH is the
+buffer — the same CO₂ plume swings a soft tank much further than a hard one —
+and without it pH settles near 5.4, where CO₂ alone holds it. Acid past that is
+free acid, and the pH reads it.
 
 | CO₂ | KH 0 | KH 1 | KH 4 | KH 8 |
 |---|---|---|---|---|
-| `4` mg/L — atmospheric | `5.16` | `6.86` | `7.47` | `7.77` |
+| `0.1` mg/L — stripped by a planting | `5.96` | `8.46` | `9.03` | `9.30` |
+| `1.2` mg/L — a room's air alone | `5.42` | `7.40` | `8.00` | `8.29` |
+| `4` mg/L | `5.16` | `6.87` | `7.48` | `7.78` |
 | `15` mg/L | `4.87` | `6.30` | `6.90` | `7.20` |
 | `30` mg/L — injected | `4.72` | `6.00` | `6.60` | `6.90` |
 
@@ -186,6 +202,7 @@ What moves KH:
 |---|---|---|
 | Tap water | + | `tapKh` per litre added — a fill, a water change, a top-off or the ATO |
 | Evaporation | concentrates | the mass stays, the water goes |
+| Carbon fixed from bicarbonate | — | none: the carbon goes, its alkalinity stays |
 | Nitrogen | − or + | an equivalent, `CACO3_PER_EQUIVALENT` = `MW_CaCO3 / 2`, per proton — below |
 | Calcite rock | + | `calciteDissolutionRate` per rock at pH 7, ×10 per pH unit lower, falling to nothing at saturation |
 | Driftwood | − | `tanninLeachRate` of the piece's remaining tannins per hour, at the share the pH lets dissociate around `tanninPka` |
@@ -248,8 +265,8 @@ exchange with its tap, its KH lower still by the nitrate its month made.
 
 | Stock | Fills it | Drains it | Unit |
 |---|---|---|---|
-| `oxygen` | Gas exchange toward saturation; aeration bubbles; photosynthesis and spores | Fish, flora respiration, aerobic rot, both nitrifier guilds | mg/L |
-| `co2` | Injection; fish, flora respiration, rot | Off-gassing toward atmospheric; photosynthesis and spores | mg/L |
+| `oxygen` | Gas exchange below saturation; photosynthesis and spores; tap water | Gas exchange above it; fish, flora respiration, aerobic rot, both nitrifier guilds | mg/L |
+| `co2` | Injection; fish, flora respiration, rot; bicarbonate as CO₂ falls or acid spends it | Gas exchange above saturation; photosynthesis and spores; bicarbonate as CO₂ rises | mg/L |
 | `kh` | Tap water; calcite; a loaded soil bed; ammonia minted from organic nitrogen; nitrate the flora take | Nitrification; ammonia the flora take; driftwood; aqua soil; the old water a change removes | mg CaCO₃ |
 | `gh` | Tap water; calcite; a loaded soil bed | Aqua soil; plants; the old water a change removes | mg CaCO₃ |
 
@@ -264,19 +281,19 @@ oxygen half-saturation under [Decomposition](/reference/tunables/#decomposition)
 
 | Neighbour | Read | Written |
 |---|---|---|
-| [Environment](/subsystems/environment/) | `temperature` sets O₂ saturation; standing `water` is the divisor every gas mass passes through; `tapKh` and `tapGh` | — |
-| [Equipment](/subsystems/equipment/) | `flow` and `aeration` set the exchange rate | Hardscape and substrate set the KH and GH flows; the ATO blends `oxygen` and `co2` toward tap values and adds tap `kh` and `gh` as it refills |
+| [Environment](/subsystems/environment/) | `temperature` and the room's `roomCo2` set the saturations; standing `water` is the divisor every gas mass passes through; `tapKh` and `tapGh` | — |
+| [Equipment](/subsystems/equipment/) | `flow` and `airFlow` set the exchange rate | Hardscape and substrate set the KH and GH flows; the ATO blends every one of them with the tap's |
 | [Nitrogen cycle](/subsystems/nitrogen-cycle/) | pH, for the free-ammonia fraction | Rot draws `oxygen` on its aerobic share and releases `co2` from its carbon; both guilds draw `oxygen`, and their Monod factor is what standing nitrite is made of; rot returns `kh` on the ammonia it mints, AOB spend it |
 | [Light](/subsystems/light/) | — | Indirectly: the photoperiod is what makes oxygen and CO₂ swing across a day |
-| [Plants](/subsystems/plants/) | pH and GH, against each species' band | Photosynthesis adds `oxygen` and takes `co2` and a little `gh`; respiration does the reverse, day and night; the nitrogen their stores take moves `kh` |
-| [Livestock](/subsystems/livestock/) | pH and GH, against each species' band | Fish draw `oxygen` and exhale `co2` on every gram they burn and on a meal's excess, and excrete their ammonia, which returns `kh` |
-| [Algae](/subsystems/algae/) | pH, against its band | Photosynthesis, its spores' too, on the plants' CO₂ stock, respiration day and night — a dense bloom strips CO₂ by day and draws oxygen down by night; the nitrogen its stores take moves `kh` |
-| [Actions](/subsystems/actions/) | — | A water change blends `oxygen` and `co2` toward tap values and moves `kh` and `gh` toward the tap; a top-off adds tap `kh` and `gh` |
-| [Alerts & logging](/subsystems/alerts-and-logging/) | — | Oxygen below `4` mg/L and CO₂ above `40` mg/L each raise an alert once per crossing |
+| [Plants](/subsystems/plants/) | pH and GH, against each species' band | Photosynthesis adds `oxygen` and takes `co2`, some of it out of bicarbonate, and a little `gh`; respiration does the reverse, day and night; the nitrogen their stores take moves `kh` |
+| [Livestock](/subsystems/livestock/) | pH and GH, against each species' band; `co2`, which a fish loads | Fish draw `oxygen` and exhale `co2` on every gram they burn and on a meal's excess, and excrete their ammonia, which returns `kh` |
+| [Algae](/subsystems/algae/) | pH, against its band | Photosynthesis, its spores' too, on the plants' stock of carbon, respiration day and night — a dense bloom strips CO₂ by day and draws oxygen down by night; the nitrogen its stores take moves `kh` |
+| [Actions](/subsystems/actions/) | — | A water change blends `oxygen` and `co2` toward tap values and moves `kh` and `gh` toward the tap; a top-off does the same with the water it adds |
+| [Alerts & logging](/subsystems/alerts-and-logging/) | — | Oxygen below `4` mg/L and CO₂ above `30` mg/L each raise an alert once per crossing |
 
 ## Source
 
 `src/simulation/systems/` for gas exchange, `src/simulation/equipment/` for what
 the scape does to KH and GH, `src/simulation/core/` for the molecular weights,
-the carbonate relation and the Monod and temperature shapes,
-`src/simulation/config/` for the tunables.
+the saturations, the film law, the carbonate relation and the Monod and
+temperature shapes, `src/simulation/config/` for the tunables.

@@ -3,6 +3,7 @@ import {
   arrheniusFactor,
   BAND_EDGE_LOSS,
   bandThermal,
+  consistentHour,
   hourlyDraw,
   hourlyDraws,
   hourlyInflowDraw,
@@ -327,5 +328,36 @@ describe('risingRoot', () => {
 
   it('returns the edge of a bracket with no width', () => {
     expect(risingRoot((x) => x, 0, 0)).toBe(0);
+  });
+});
+
+describe('consistentHour', () => {
+  /** Runs an hour as the level it was given, counting them, and leaves what `leaves` says of it. */
+  const settle = (from: number, leaves: (level: number) => number): { level: number; left: number; runs: number } => {
+    let runs = 0;
+    const level = consistentHour(from, (at) => (runs++, at), leaves);
+    return { level, left: leaves(level), runs };
+  };
+
+  it('returns the hour that ends on the level it ran on, from wherever it opens', () => {
+    const leaves = (level: number): number => 6 - 5 * monodFactor(level, 0.5);
+    for (const from of [0, 0.1, 6, 50]) {
+      const { level, left, runs } = settle(from, leaves);
+      expect(left / level).toBeCloseTo(1, 5);
+      expect(runs).toBeLessThan(12);
+    }
+  });
+
+  it('runs one hour that nothing draws on twice at most', () => {
+    expect(settle(3, () => 5).runs).toBeLessThanOrEqual(2);
+  });
+
+  it('ends on less than none for no draw that stops with the stock, however hard it pulls', () => {
+    for (const pull of [10, 1e3, 1e6, 1e12]) {
+      for (const offered of [0, 1e-6, 4]) {
+        const { left } = settle(offered, (level) => offered - pull * monodFactor(level, 1));
+        expect(left).toBeGreaterThanOrEqual(0);
+      }
+    }
   });
 });

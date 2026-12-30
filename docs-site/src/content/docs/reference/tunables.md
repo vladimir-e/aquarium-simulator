@@ -23,9 +23,9 @@ and the config layer cannot reach it.
 |---|---|---|
 | Decomposition | `decomposition.` | How fast food, waste and the bed's mulm rot, what temperature and oxygen do to it, and how fast food and waste settle into the bed |
 | Nitrogen cycle | `nitrogenCycle.` | Ammonia to nitrite to nitrate, and the two nitrifier guilds |
-| Gas exchange | `gasExchange.` | O₂ and CO₂ across the surface, and what aeration does to both |
+| Gas exchange | `gasExchange.` | O₂ and CO₂ across the surface and through an air pump's bubbles |
 | Temperature | `temperature.` | Drift toward the room, scaled by tank size |
-| Evaporation | `evaporation.` | Water lost per day, and how warmth accelerates it |
+| Evaporation | `evaporation.` | How readily the open surface gives its vapour to the room |
 | Algae | `algae.` | What thriving plants do to any bloom; a bloom's own kind is its traits, and the rest of it runs on `plants.` |
 | Optics | `optics.` | What the water column, the blooms and the leaves above take out of the light on the way down |
 | Water chemistry | `waterChemistry.` | What calcite, driftwood and aqua soil do to KH and GH |
@@ -89,16 +89,10 @@ convention, and the ceiling density is the one pinned to a real measurement.
 
 | Tunable | Meaning | Unit |
 |---|---|---|
-| `atmosphericCo2` | CO₂ concentration the water equilibrates toward | mg/L |
-| `o2SaturationBase` | O₂ saturation at the reference temperature | mg/L |
-| `o2SaturationSlope` | Change in O₂ saturation per °C — warmer water holds less | mg/L/°C |
-| `o2ReferenceTemp` | Temperature the saturation base is quoted at | °C |
-| `baseExchangeRate` | Share of the gap to equilibrium crossed per tick at optimal flow | /tick |
-| `optimalFlowTurnover` | Tank turnovers per hour at which exchange is maximal | ×/hr |
-| `minFlowFactor` | Floor on the flow factor, as a share of the optimal-flow rate — still-surface diffusion, so a filterless tank still breathes | × |
-| `aerationExchangeMultiplier` | Multiplier on the exchange rate while aeration runs | × |
-| `aerationDirectO2` | O₂ injected directly by bubble dissolution, only below saturation | mg/L/hr |
-| `aerationCo2OffgasMultiplier` | Extra CO₂ off-gassing while aerating | × |
+| `stillFilm` | Film at the open surface of still water | cm |
+| `briskFilm` | The same at `briskTurnover` | cm |
+| `briskTurnover` | Tank turnovers per hour that thin the film to `briskFilm` | turnovers/hr |
+| `bubbleTransfer` | Water a litre of pumped air brings to saturation, before the bubble fills — CO₂ fills it, oxygen barely | L/L |
 
 ## Temperature
 
@@ -114,8 +108,7 @@ convention, and the ceiling density is the one pinned to a real measurement.
 
 | Tunable | Meaning | Unit |
 |---|---|---|
-| `baseRatePerDay` | Share of standing water lost per day at thermal equilibrium, before the lid | /day |
-| `tempDoublingInterval` | Water–room temperature difference, either way, that doubles the rate | °C |
+| `airTransfer` | Transfer velocity on the air side of the open surface, before the lid | m/h |
 
 ## Algae
 
@@ -161,7 +154,7 @@ for every kind.
 | `lowCo2HalfSaturation` · `mediumCo2HalfSaturation` · `highCo2HalfSaturation` | CO₂ at which a species of each carbon need photosynthesises at half rate | mg/L |
 | `saturationIrradianceFactor` | Multiple of a species' band low at which its light response saturates — the `Ik` of the light curve | × band low |
 | `baseRespirationRate` | Maintenance per rate unit of leaf at growth rate 1 and 20 °C, in the units photosynthesis is, owed around the clock | /hr |
-| `oxygenHalfSaturation` | Dissolved O₂ half-saturating a flora's oxygen pace, read against saturated water — its intake and mobilisation, never its upkeep | mg/L |
+| `oxygenHalfSaturation` | Dissolved O₂ half-saturating a flora's oxygen pace, read against saturated water — what it takes in, mobilises and burns, never the upkeep it owes | mg/L |
 | `co2PerRateUnit` | CO₂ carried by one rate unit, fixed and released alike; oxygen derives from it at the molar ratio | mg |
 
 ### Energy budget
@@ -214,12 +207,12 @@ A fish's energy budget — growth, reserve, maturity, brood buffer, ageing — c
 | Tunable | Meaning | Unit |
 |---|---|---|
 | `digestionRate` | First-order rate a gut digests at, at 20 °C; the species' supply pace scales it | /hr |
-| `oxygenHalfSaturation` | Dissolved O₂ at which a fish's oxygen pace ω — its assimilation ceiling and energy conductance — is half what saturated water gives | mg/L |
+| `oxygenHalfSaturation` | Dissolved O₂ at which a fish's oxygen pace ω — the share of its intake and metabolism it can run — is half what saturated water gives | mg/L |
 | `foodNitrogenFraction` | Nitrogen in a gram of food | g N/g food |
 | `foodCarbonFraction` | Carbon in a gram of food | g C/g food |
 | `phStressSeverity` · `ghStressSeverity` | Damage per pH unit or dGH outside the species' tolerable band | %/unit/hr |
-| `ammoniaStressSeverity` · `nitriteStressSeverity` · `nitrateStressSeverity` · `oxygenStressSeverity` | Damage per e-fold past the fish's own tolerance edge, which hardiness moves out — the toxins on its load, free NH₃ not total ammonia; oxygen counts e-folds under | %/e-fold/hr |
-| `loadRate.ammonia` · `.nitrite` · `.nitrate` | Dominant rate a fish of 1 cm structural length loads and clears each toxin at, at 20 °C; its Arrhenius factor paces it and its length divides it | /hr |
+| `ammoniaStressSeverity` · `nitriteStressSeverity` · `nitrateStressSeverity` · `co2StressSeverity` · `oxygenStressSeverity` | Damage per e-fold past the fish's own tolerance edge, which hardiness moves out — the toxins on its load, free NH₃ not total ammonia; oxygen counts e-folds under | %/e-fold/hr |
+| `loadRate.ammonia` · `.nitrite` · `.nitrate` · `.co2` | Dominant rate a fish of 1 cm structural length loads and clears each toxin at, at 20 °C; its Arrhenius factor paces it and its length divides it | /hr |
 | `loadAssimilationSeverity` | How hard a fish's load, in e-folds past its own edges summed, lowers its assimilation ceiling | /e-fold |
 | `waterLevelStressSeverity` · `flowStressSeverity` | Damage per % of capacity under the threshold, and per turnover above the species' tolerance | %/%/hr · %/turnover/hr |
 | `waterLevelStressThreshold` | Share of capacity the water-level stressor switches on under | % |
@@ -230,6 +223,7 @@ A fish's energy budget — growth, reserve, maturity, brood buffer, ageing — c
 | `healingRate` | First-order rate a fish repairs its health deficit at, at 20 °C, paid from its reserve | /hr |
 | `healingCost` | Hours of a fish's somatic upkeep one point of repair costs | h |
 | `maleBufferTurnover` | First-order rate a male burns the brood buffer he has not spent fathering, at 20 °C | /hr |
+| `femaleBufferTurnover` | First-order rate a female resorbs and burns the eggs she has not laid, at 20 °C | /hr |
 | `eggSensitivity` | How many times harder the water harms a laid egg than a fish loaded to that water, as a share of the clutch an hour; a carried brood takes its mother's harm | × |
 | `eggPredationRate` | Share of a laid clutch an hour one gram of predator mass per litre — the grams each fish outweighs an egg — eats, before the clutch's exposure | L/g/hr |
 | `predationRate` | Damage an hour, before hardiness, one gram per litre of predator mass — the grams each larger fish outweighs the prey — does a fish at no size | %/hr per g/L |
@@ -244,12 +238,12 @@ can move them at runtime.
 | Table | Holds |
 |---|---|
 | Fish species | Per species: its Add-my-Pet energy budget — or a relative's, rescaled by hobby length, weight, maturity age and lifespan — hardiness, temperature / pH / GH / flow tolerance bands, and a breeding block — mode, clutch exposure, the male's share of an egg's cost |
-| Plant species | Per species: growth rate, growth form, hardiness, CO₂ requirement, nutrient demand tier, and the PAR band it tolerates, whose low end sets its `Ik` and its rated day |
+| Plant species | Per species: growth rate, growth form, hardiness, CO₂ requirement, affinity for bicarbonate, nutrient demand tier, and the PAR band it tolerates, whose low end sets its `Ik` and its rated day |
 | Growth forms | Per form: what one full unit is — its height and how height grows with size, its footprint, its leaf area index — the share of its food it draws through its roots, and its plantlet's size and name |
 | Filters | Per type: biological surface, target turnover, flow ceiling, tank-size ceiling, and whether it is air-driven |
 | Substrates | Per type: colony surface per litre, and the organic and KH reserves and the nutrient charge a fresh bed holds per litre; what a fresh bag's organics are made of, one composition for every type |
 | Fish composition | What a gram of every fish, egg and brood is made of: Add-my-Pet's reserve for carbon and nitrogen, phosphorus at N:P 15, the default flake's potassium and iron |
 | Hardscape | Per type: colony surface, and the tannins a fresh piece carries |
-| Lids | Per type: the multiplier applied to evaporation |
+| Lids | Per type: the share of the open surface's vapour it passes |
 | Fixtures and pumps | The catalog of ratings a device can be built with — heater wattages, light PAR ratings, powerhead flow rates, CO₂ bubble rates, doser amounts |
 | Chemistry | Molecular weights and the mass ratios derived from them, the degree-to-CaCO₃ conversion shared by dKH and dGH, and the CaCO₃ in an equivalent with the protons each nitrogen process moves. Derived, never quoted twice |

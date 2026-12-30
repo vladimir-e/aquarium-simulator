@@ -8,19 +8,12 @@
 
 import {
   addOrganics,
-  applyEffects,
   bloomCoverage,
   dailyLightIntegral,
   decomposePools,
   foodRecipe,
   mapKinds,
-  processBodies,
-  processFlora,
-  paysTowardBrood,
-  processLivestock,
   ration,
-  readyToBrood,
-  tierOxygen,
   type AlgaeKind,
   type BloomHour,
   type Effect,
@@ -34,7 +27,7 @@ import {
   type VitalityResult,
 } from '../../simulation/index.js';
 import { getPh } from '../../simulation/core/carbonate.js';
-import { settleEnvironment } from '../../simulation/tick.js';
+import { runHour } from '../../simulation/tick.js';
 import type { FormVector, TunableConfig } from '../../simulation/config/index.js';
 import type { OrganicResourceKey } from '../../simulation/resources/index.js';
 import { sum } from '../../simulation/core/sum.js';
@@ -84,7 +77,7 @@ export interface HourAhead {
   ration: number | null;
   /** Litres of water the hour's rot and nitrifiers meet. */
   water: number;
-  /** Dissolved O₂, mg/L, the hour's rot and nitrifiers run on. */
+  /** Dissolved O₂, mg/L, everything in the hour breathes on. */
   oxygen: number;
   /** pH the hour's nitrifiers feed at. */
   ph: number;
@@ -102,23 +95,11 @@ const gillAmmonia = (effects: readonly Effect[]): number =>
   );
 
 export function readHourAhead(state: SimulationState, config: TunableConfig): HourAhead {
-  const settled = settleEnvironment(state, config);
-  const flora = processFlora(settled, config);
-  const planted = applyEffects(flora.state, flora.effects, config);
-  const livestock = processLivestock(planted, config);
-  const bodies = processBodies(applyEffects(livestock.state, livestock.effects, config), config);
-  const standingClutches = new Set(livestock.state.clutches.map((clutch) => clutch.id));
-  const tended = bodies.state.clutches.filter((clutch) => standingClutches.has(clutch.id));
-  const layers = livestock.state.fish.filter((fish) => readyToBrood(fish, tended));
-  const brooding = new Set(layers.map((fish) => fish.species));
-  const fathers = livestock.state.fish.filter((fish) => brooding.has(fish.species) && paysTowardBrood(fish));
-  const broods = new Set([...layers, ...fathers].map((fish) => fish.id));
+  const { settled, flora, planted, livestock, bodies, living, oxygen } = runHour(state, config);
   const standing = new Set(state.plants.map((plant) => plant.id));
   const budded = new Set(
     planted.plants.filter((plant) => !standing.has(plant.id)).map((plant) => plant.parentId)
   );
-  const passive = applyEffects(bodies.state, bodies.effects, config);
-  const oxygen = tierOxygen(passive, 'passive', config);
   const food = foodRecipe(config);
   const daily = TICKS_PER_DAY * sum(livestock.hours.map((hour) => ration(hour.fish, hour.fluxes.owed, food)));
 
@@ -133,7 +114,7 @@ export function readHourAhead(state: SimulationState, config: TunableConfig): Ho
     fish: state.fish.map((fish, i) => ({
       vitality: livestock.vitalities[i],
       hour: livestock.hours[i],
-      broods: broods.has(fish.id),
+      broods: bodies.bred.has(fish.id),
     })),
     algae: mapKinds((kind) => {
       const { vitality, light, fluxes, shedding, waterUptake, allelopathy } = flora.algae[kind];
@@ -151,12 +132,12 @@ export function readHourAhead(state: SimulationState, config: TunableConfig): Ho
     dailyLight: dailyLightIntegral(settled.resources.lightByHour),
     shedding: flora.shedding,
     fishWaste: addOrganics(livestock.feces, bodies.waste),
-    gillAmmonia: gillAmmonia([...livestock.effects, ...bodies.effects]),
+    gillAmmonia: gillAmmonia(livestock.effects),
     ration: Number.isFinite(daily) ? daily : null,
-    water: passive.resources.water,
+    water: living.resources.water,
     oxygen,
-    ph: getPh(passive.resources),
-    rot: decomposePools(passive, oxygen, config.decomposition),
+    ph: getPh(living.resources),
+    rot: decomposePools(living, oxygen, config.decomposition),
     waterUptake: flora.waterUptake,
   };
 }

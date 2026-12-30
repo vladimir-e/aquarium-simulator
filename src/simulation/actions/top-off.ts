@@ -1,14 +1,10 @@
 import { produce } from 'immer';
 import type { SimulationState } from '../state.js';
 import { createLog, liters, measured } from '../core/logging.js';
-import { getGhMass, getKhMass } from '../resources/helpers.js';
+import { addTapWater } from '../core/blending.js';
 import type { ActionResult } from './types.js';
 
-/**
- * Top Off: Restore water level to tank capacity.
- * Simulates adding fresh tap water to replace evaporated water — which
- * brings the tap's alkalinity with it.
- */
+/** Top Off: refill the tank to capacity from the tap. */
 export function topOff(state: SimulationState): ActionResult {
   const { capacity } = state.tank;
   const waterLevel = state.resources.water;
@@ -24,9 +20,7 @@ export function topOff(state: SimulationState): ActionResult {
   const amountAdded = capacity - waterLevel;
 
   const newState = produce(state, (draft) => {
-    draft.resources.water = draft.tank.capacity;
-    draft.resources.kh += getKhMass(draft.environment.tapKh, amountAdded);
-    draft.resources.gh += getGhMass(draft.environment.tapGh, amountAdded);
+    Object.assign(draft.resources, addTapWater(state.resources, state.environment, amountAdded), { water: capacity });
     draft.logs.push(
       createLog(
         draft.tick,

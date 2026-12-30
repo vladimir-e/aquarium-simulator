@@ -5,8 +5,7 @@
  * engine alerts on for the fish's sake, a reading is an alert.
  */
 
-import { HIGH_CO2_THRESHOLD } from '../../simulation/alerts/index.js';
-import { NITRATE_EDGE, NITRITE_EDGE, OXYGEN_COMFORT, OXYGEN_EDGE } from '../../simulation/livestock/tolerance.js';
+import { CO2_EDGE, NITRATE_EDGE, NITRITE_EDGE, OXYGEN_COMFORT, OXYGEN_EDGE } from '../../simulation/livestock/tolerance.js';
 import type { Status } from './status.js';
 
 export type VitalKey =
@@ -50,7 +49,7 @@ export function classifyVital(key: Exclude<VitalKey, 'ammonia' | 'water'>, value
       if (value < OXYGEN_EDGE) return 'alert';
       return value >= OXYGEN_COMFORT ? 'ok' : 'neutral';
     case 'co2':
-      return value > HIGH_CO2_THRESHOLD ? 'alert' : 'neutral';
+      return value > CO2_EDGE ? 'alert' : 'neutral';
     case 'ph':
     case 'kh':
     case 'gh':

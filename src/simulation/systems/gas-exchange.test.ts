@@ -1,360 +1,241 @@
-import { describe, it, expect } from 'vitest';
-import type { Effect } from '../core/effects.js';
-import { deltaOf } from '../tests/effects.js';
-import {
-  gasExchangeSystem,
-  calculateO2Saturation,
-  calculateFlowFactor,
-  calculateGasExchange,
-  calculateAerationFactor,
-} from './gas-exchange.js';
-import { createSimulation, type SimulationState } from '../state.js';
+import { describe, expect, it } from 'vitest';
 import { produce } from 'immer';
-import { DEFAULT_CONFIG } from '../config/index.js';
+import { createSimulation, type SimulationConfig, type SimulationState } from '../state.js';
 import { gasExchangeDefaults } from '../config/gas-exchange.js';
+import { applyEffects } from '../core/effects.js';
+import { boundCarbon, CO2_PER_DEGREE } from '../core/carbonate.js';
+import { co2PerLitreOfAir } from '../core/gases.js';
+import { getDkh, getKhMass } from '../resources/helpers.js';
+import { freeCarbon } from '../tests/carbon.js';
+import { CO2_MASS_RATE } from '../equipment/co2-generator.js';
+import { tick } from '../tick.js';
+import {
+  carbonLeft,
+  exchangeRates,
+  gasHour,
+  gasHours,
+  GASES,
+  gasSaturation,
+  hourEnd,
+  surfaceExchange,
+  type CarbonHour,
+  type Gas,
+  type GasHour,
+} from './gas-exchange.js';
 
-const deltaOrZero = (effect: Effect | undefined): number => (effect ? deltaOf(effect) : 0);
-
-describe('calculateO2Saturation', () => {
-  it('returns base saturation at the reference temperature', () => {
-    const saturation = calculateO2Saturation(gasExchangeDefaults.o2ReferenceTemp);
-    expect(saturation).toBeCloseTo(gasExchangeDefaults.o2SaturationBase, 2);
+const tank = (changes: Partial<SimulationState['resources']> = {}, config: Partial<SimulationConfig> = {}): SimulationState =>
+  produce(createSimulation({ tankCapacity: 100, filter: { enabled: false }, ...config }), (draft) => {
+    Object.assign(draft.resources, changes);
   });
 
-  it('returns lower saturation at higher temperatures', () => {
-    const cold = calculateO2Saturation(15);
-    const warm = calculateO2Saturation(25);
-    const hot = calculateO2Saturation(35);
+const saturationIn = ({ resources, environment }: SimulationState): Record<Gas, number> =>
+  gasSaturation(resources.temperature, environment.roomCo2);
 
-    expect(warm).toBeLessThan(cold);
-    expect(hot).toBeLessThan(warm);
+const rate = (changes: Partial<SimulationState['resources']>): number =>
+  exchangeRates(tank(changes), gasExchangeDefaults).oxygen;
+
+function run(state: SimulationState, hours: number): SimulationState {
+  let ran = state;
+  for (let hour = 0; hour < hours; hour++) ran = tick(ran);
+  return ran;
+}
+
+describe('exchangeRates', () => {
+  it('rises with flow at every turnover, by less for each doubling’s worth of water moved', () => {
+    const turnovers = [0, 0.1, 0.5, 1, 5, 10, 50, 100];
+    const rates = turnovers.map((turnover) => rate({ flow: turnover * 100 }));
+    expect(rates[0]).toBeGreaterThan(0);
+    const slopes = rates.slice(1).map((r, i) => (r - rates[i]!) / (turnovers[i + 1]! - turnovers[i]!));
+    slopes.forEach((slope, i) => {
+      expect(slope).toBeGreaterThan(0);
+      if (i > 0) expect(slope).toBeLessThan(slopes[i - 1]!);
+    });
   });
 
-  it('has minimum of 4 mg/L even at extreme temperatures', () => {
-    const extremeHot = calculateO2Saturation(100);
-    expect(extremeHot).toBeGreaterThanOrEqual(4.0);
+  it('rises with every litre of air alike, over water of any flow', () => {
+    for (const flow of [0, 400]) {
+      const [none, one, two] = [0, 60, 120].map((airFlow) => rate({ flow, airFlow })) as [number, number, number];
+      expect(one).toBeGreaterThan(none);
+      expect(two - one).toBeCloseTo(one - none, 12);
+    }
   });
 
-  it('follows linear relationship with temperature', () => {
-    const t1 = calculateO2Saturation(20);
-    const t2 = calculateO2Saturation(30);
-    expect(t1 - t2).toBeCloseTo(10 * Math.abs(gasExchangeDefaults.o2SaturationSlope), 2);
+  it('spreads the same air thinner over more water', () => {
+    expect(rate({ airFlow: 60, water: 50 })).toBeCloseTo(2 * rate({ airFlow: 60, water: 100 }), 12);
+  });
+
+  it('moves CO₂ a little slower than oxygen across the surface, and slower still in bubbles, which fill with it', () => {
+    const ratio = (changes: Partial<SimulationState['resources']>): number => {
+      const rates = exchangeRates(tank(changes), gasExchangeDefaults);
+      return rates.co2 / rates.oxygen;
+    };
+    expect(ratio({})).toBeLessThan(1);
+    expect(ratio({ flow: 600 })).toBeCloseTo(ratio({}), 12);
+    expect(ratio({ airFlow: 120 })).toBeLessThan(ratio({}));
+  });
+
+  it('never carries out more CO₂ than the air it bubbles holds in balance', () => {
+    const aired = tank({ airFlow: 60 });
+    const carried = (bubbleTransfer: number): number =>
+      (exchangeRates(aired, { ...gasExchangeDefaults, bubbleTransfer }).co2 -
+        exchangeRates(aired, { ...gasExchangeDefaults, bubbleTransfer: 0 }).co2) *
+      aired.resources.water;
+    const most = 60 * co2PerLitreOfAir(aired.resources.temperature);
+    expect(carried(1)).toBeLessThan(most);
+    expect(carried(1000) / most).toBeCloseTo(1, 9);
   });
 });
 
-describe('calculateFlowFactor', () => {
-  it('returns 0 when tank capacity is 0 (degenerate tank, no surface)', () => {
-    const factor = calculateFlowFactor(100, 0);
-    expect(factor).toBe(0);
+describe('an hour under the air', () => {
+  const RATES = [0, 1e-307, 1e-6, 0.3, 2, 40, 1e4];
+  const SATURATION = 8;
+  const hourAt = (rate: number, level: number): GasHour => gasHour(rate, level, SATURATION);
+
+  it('levels off at saturation plus the source over the rate, at any rate', () => {
+    for (const rate of [1e-3, 0.3, 2, 40]) {
+      const plateau = SATURATION + 5 / rate;
+      expect(hourEnd(hourAt(rate, plateau), 5) / plateau).toBeCloseTo(1, 12);
+      expect(hourEnd(hourAt(rate, 3), 5)).toBeLessThanOrEqual(plateau);
+    }
   });
 
-  it('returns minFlowFactor when flow is 0 (passive surface diffusion)', () => {
-    const factor = calculateFlowFactor(0, 100);
-    expect(factor).toBe(gasExchangeDefaults.minFlowFactor);
+  it('adds the whole source where no air reaches the water', () => {
+    for (const rate of [0, 1e-307]) expect(hourEnd(hourAt(rate, 3), 5)).toBe(8);
+    expect(hourEnd(hourAt(1e-6, 3), 5)).toBeCloseTo(8, 4);
   });
 
-  it('returns 1.0 at optimal flow turnover', () => {
-    const optimalFlow = gasExchangeDefaults.optimalFlowTurnover * 100;
-    const factor = calculateFlowFactor(optimalFlow, 100);
-    expect(factor).toBeCloseTo(1.0, 2);
+  it('never passes the level its source holds it at', () => {
+    for (const rate of RATES.slice(2)) {
+      for (const source of [-1, 0, 7]) {
+        const plateau = SATURATION + source / rate;
+        for (const level of [0, 4, 30, 500]) {
+          expect((hourEnd(hourAt(rate, level), source) - plateau) * (level - plateau)).toBeGreaterThanOrEqual(-1e-6);
+        }
+      }
+    }
   });
 
-  it('caps at 1.0 for very high flow', () => {
-    const factor = calculateFlowFactor(10000, 100);
-    expect(factor).toBe(1.0);
-  });
-
-  it('scales linearly with flow below optimal, above the passive floor', () => {
-    const factor1 = calculateFlowFactor(400, 100);
-    const factor2 = calculateFlowFactor(800, 100);
-    expect(factor2).toBeCloseTo(factor1 * 2, 2);
-  });
-
-  it('floors at minFlowFactor when flow-driven factor is below it', () => {
-    const factor = calculateFlowFactor(10, 100);
-    expect(factor).toBe(gasExchangeDefaults.minFlowFactor);
-  });
-
-  it('honours a custom minFlowFactor', () => {
-    const custom = { ...gasExchangeDefaults, minFlowFactor: 0.25 };
-    expect(calculateFlowFactor(0, 100, custom)).toBe(0.25);
-    expect(calculateFlowFactor(10000, 100, custom)).toBe(1.0);
-  });
-
-  it('a zero minFlowFactor recovers the pure flow-driven behaviour', () => {
-    const noFloor = { ...gasExchangeDefaults, minFlowFactor: 0 };
-    expect(calculateFlowFactor(0, 100, noFloor)).toBe(0);
+  it('runs two half-hours as one', () => {
+    for (const rate of RATES) {
+      const middle = hourEnd(hourAt(rate / 2, 3), 1);
+      expect(hourEnd(hourAt(rate / 2, middle), 1)).toBeCloseTo(hourEnd(hourAt(rate, 3), 2), 9);
+    }
   });
 });
 
-describe('calculateGasExchange', () => {
-  it('returns 0 when current equals target', () => {
-    const delta = calculateGasExchange(8.0, 8.0, 0.1, 1.0);
-    expect(delta).toBe(0);
+describe('surfaceExchange', () => {
+  const crossed = (state: SimulationState, source: Record<Gas, number>): SimulationState =>
+    applyEffects(state, surfaceExchange(state.resources, gasHours(state, gasExchangeDefaults), source));
+
+  it('moves nothing at saturation, and nothing in a dry tank', () => {
+    const still = { oxygen: 0, co2: 0 };
+    const held = tank(saturationIn(tank()));
+    const dry = tank({ water: 0, flow: 500, airFlow: 60 });
+    for (const gas of GASES) expect(crossed(held, still).resources[gas]).toBeCloseTo(held.resources[gas], 10);
+    expect(crossed(dry, still)).toBe(dry);
   });
 
-  it('scales with flow factor', () => {
-    const deltaFull = calculateGasExchange(6.0, 8.0, 0.1, 1.0);
-    const deltaHalf = calculateGasExchange(6.0, 8.0, 0.1, 0.5);
-    expect(deltaHalf).toBeCloseTo(deltaFull / 2, 4);
+  it('carries out of each gas what its source put in past what stays', () => {
+    const state = tank({ flow: 500 });
+    const source = { oxygen: 3, co2: 3 };
+    const { oxygen, co2 } = crossed(state, source).resources;
+    const hours = gasHours(state, gasExchangeDefaults);
+    expect(oxygen + 3).toBeCloseTo(hourEnd(hours.oxygen, 3), 12);
+    expect(co2 + 3).toBeCloseTo(carbonLeft({ ...hours.co2, source: 3 }), 10);
   });
 
-  it('scales with base rate', () => {
-    const deltaRate1 = calculateGasExchange(6.0, 8.0, 0.1, 1.0);
-    const deltaRate2 = calculateGasExchange(6.0, 8.0, 0.2, 1.0);
-    expect(deltaRate2).toBeCloseTo(deltaRate1 * 2, 4);
-  });
-
-  it('returns 0 when flow factor is 0', () => {
-    const delta = calculateGasExchange(6.0, 8.0, 0.1, 0);
-    expect(delta).toBe(0);
-  });
-});
-
-describe('calculateAerationFactor', () => {
-  it('returns 1.0 when aeration is not active', () => {
-    expect(calculateAerationFactor(false, 2.0)).toBe(1.0);
-  });
-
-  it('returns multiplier when aeration is active', () => {
-    expect(calculateAerationFactor(true, 2.0)).toBe(2.0);
-    expect(calculateAerationFactor(true, 3.0)).toBe(3.0);
+  it('turns the bicarbonate acid spends into CO₂, and loses no carbon doing it', () => {
+    const state = tank({ co2: 2 });
+    const { kh, water, co2 } = state.resources;
+    const spent = produce(state, (draft) => void (draft.resources.kh -= getKhMass(1, water)));
+    const none = { oxygen: 0, co2: 0 };
+    const sealed = { ...gasExchangeDefaults, stillFilm: Number.MAX_VALUE, briskFilm: Number.MAX_VALUE };
+    const after = applyEffects(spent, surfaceExchange(spent.resources, gasHours(state, sealed), none)).resources;
+    expect(after.co2 - co2).toBeGreaterThan(0.9 * CO2_PER_DEGREE);
+    expect(after.co2 + boundCarbon(after.co2, getDkh(after.kh, water))).toBeCloseTo(co2 + boundCarbon(co2, getDkh(kh, water)), 9);
   });
 });
 
-describe('gasExchangeSystem', () => {
-  function createTestState(overrides: Partial<{
-    oxygen: number;
-    co2: number;
-    temperature: number;
-    flow: number;
-    capacity: number;
-    aeration: boolean;
-  }> = {}): SimulationState {
-    const capacity = overrides.capacity ?? 100;
-    const state = createSimulation({ tankCapacity: capacity });
-    return produce(state, (draft) => {
-      if (overrides.oxygen !== undefined) {
-        draft.resources.oxygen = overrides.oxygen;
+describe('an hour of CO₂', () => {
+  const hour = (more: Partial<CarbonHour> = {}): CarbonHour => ({ rate: 0.3, level: 1, saturation: 1.2, dkh: 5, source: 0, ...more });
+
+  it('runs as any gas’s where the water binds none of it', () => {
+    for (const rate of [0, 0.3, 40]) {
+      for (const source of [-0.5, 0, 7]) {
+        expect(carbonLeft(freeCarbon(3, { rate, saturation: 1.2, source }))).toBeCloseTo(hourEnd(gasHour(rate, 3, 1.2), source), 6);
       }
-      if (overrides.co2 !== undefined) {
-        draft.resources.co2 = overrides.co2;
-      }
-      if (overrides.temperature !== undefined) {
-        draft.resources.temperature = overrides.temperature;
-      }
-      if (overrides.flow !== undefined) {
-        draft.resources.flow = overrides.flow;
-      }
-      if (overrides.aeration !== undefined) {
-        draft.resources.aeration = overrides.aeration;
-      }
-    });
-  }
-
-  it('creates O2 effect when below saturation', () => {
-    const state = createTestState({
-      oxygen: 6.0,
-      temperature: 25,
-      flow: 500,
-    });
-    const effects = gasExchangeSystem.update(state, DEFAULT_CONFIG, state.resources.oxygen);
-
-    const o2Effect = effects.find((e) => e.resource === 'oxygen');
-    expect(o2Effect).toBeDefined();
-    expect(o2Effect!.delta).toBeGreaterThan(0);
-    expect(o2Effect!.source).toBe('gas-exchange-o2');
-    expect(o2Effect!.tier).toBe('passive');
+    }
   });
 
-  it('creates CO2 effect when above atmospheric', () => {
-    const state = createTestState({
-      co2: 10.0,
-      flow: 500,
-    });
-    const effects = gasExchangeSystem.update(state, DEFAULT_CONFIG, state.resources.oxygen);
-
-    const co2Effect = effects.find((e) => e.resource === 'co2');
-    expect(co2Effect).toBeDefined();
-    expect(co2Effect!.delta).toBeLessThan(0);
-    expect(co2Effect!.source).toBe('gas-exchange-co2');
-    expect(co2Effect!.tier).toBe('passive');
+  it('closes on saturation plus the source over the rate, slower the more of it the KH binds, and never passes it', () => {
+    const plateau = 1.2 - 0.3 / 0.3;
+    const ends = [0, 5, 20].map((dkh) => carbonLeft(hour({ dkh, source: -0.3 })));
+    ends.slice(1).forEach((end, i) => expect(end).toBeGreaterThan(ends[i]!));
+    for (const end of ends) expect(end).toBeGreaterThan(plateau);
+    expect(carbonLeft(hour({ level: plateau, source: -0.3 }))).toBeCloseTo(plateau, 9);
+    for (const source of [-0.3, 0, 7]) {
+      expect(carbonLeft(hour({ rate: 1e4, source }))).toBeCloseTo(1.2 + source / 1e4, 6);
+    }
   });
 
-  it('creates positive CO2 effect when below atmospheric', () => {
-    const state = createTestState({
-      co2: 2.0,
-      flow: 500,
-    });
-    const effects = gasExchangeSystem.update(state, DEFAULT_CONFIG, state.resources.oxygen);
+  it('keeps every mg where no air reaches it', () => {
+    for (const source of [-20, -1, 0, 5]) {
+      const end = carbonLeft(hour({ rate: 0, source }));
+      expect(end + boundCarbon(end, 5)).toBeCloseTo(1 + boundCarbon(1, 5) + source, 8);
+    }
+  });
+});
 
-    const co2Effect = effects.find((e) => e.resource === 'co2');
-    expect(co2Effect).toBeDefined();
-    expect(co2Effect!.delta).toBeGreaterThan(0);
+describe('a tank under the air', () => {
+  it('sits at saturation however hard a nano is aerated', () => {
+    const nano = createSimulation({ tankCapacity: 5, airPump: { enabled: true }, powerhead: { enabled: true, flowRateGPH: 850 } });
+    expect(exchangeRates(nano, gasExchangeDefaults).oxygen).toBeGreaterThan(2);
+    let state = produce(nano, (draft) => void Object.assign(draft.resources, { oxygen: 30, co2: 60 }));
+    for (let hour = 0; hour < 48; hour++) {
+      const before = state;
+      state = tick(state);
+      for (const gas of GASES) expect(state.resources[gas]).toBeLessThanOrEqual(before.resources[gas] + 1e-3);
+    }
+    const saturation = saturationIn(state);
+    for (const gas of GASES) expect(state.resources[gas] / saturation[gas]).toBeCloseTo(1, 2);
   });
 
-  it('creates no effects when already at equilibrium', () => {
-    const saturation = calculateO2Saturation(25);
-    const state = createTestState({
-      oxygen: saturation,
-      co2: gasExchangeDefaults.atmosphericCo2,
-      temperature: 25,
-      flow: 500,
-    });
-    const effects = gasExchangeSystem.update(state, DEFAULT_CONFIG, state.resources.oxygen);
-
-    effects.forEach((e) => {
-      expect(Math.abs(deltaOf(e))).toBeLessThan(0.01);
-    });
+  it('fills, and settles with nothing living in it, at the CO₂ of its own room', () => {
+    for (const roomCo2 of [420, 1600]) {
+      const filled = createSimulation({ tankCapacity: 100, roomCo2, initialTemperature: 22 });
+      expect(filled.resources.co2).toBeCloseTo(gasSaturation(22, roomCo2).co2, 12);
+      const flat = produce(filled, (draft) => void (draft.resources.co2 = 0));
+      const settled = run(flat, 24 * 14);
+      expect(settled.resources.co2 / saturationIn(settled).co2).toBeCloseTo(1, 1);
+    }
   });
 
-  it('exchange rate scales with flow', () => {
-    const lowFlowState = createTestState({
-      oxygen: 6.0,
-      flow: 100,
-      capacity: 100,
+  const injected = (bubbleRate: number, extra: Partial<SimulationConfig> = {}): number => {
+    const state = createSimulation({
+      tankCapacity: 100,
+      filter: { enabled: true, type: 'canister' },
+      light: { enabled: false },
+      co2Generator: { enabled: true, bubbleRate, schedule: { startHour: 0, duration: 24 } },
+      ...extra,
     });
-    const highFlowState = createTestState({
-      oxygen: 6.0,
-      flow: 500,
-      capacity: 100,
-    });
+    return run(state, 72).resources.co2;
+  };
 
-    const lowFlowEffects = gasExchangeSystem.update(lowFlowState, DEFAULT_CONFIG, lowFlowState.resources.oxygen);
-    const highFlowEffects = gasExchangeSystem.update(highFlowState, DEFAULT_CONFIG, highFlowState.resources.oxygen);
-
-    const lowO2Delta = deltaOrZero(lowFlowEffects.find((e) => e.resource === 'oxygen'));
-    const highO2Delta = deltaOrZero(highFlowEffects.find((e) => e.resource === 'oxygen'));
-
-    expect(highO2Delta).toBeGreaterThan(lowO2Delta);
+  it('holds injected CO₂ where it escapes as fast as it goes in, in proportion to the injection, with no ceiling', () => {
+    const [one, two, forty] = [1, 2, 40].map((rate) => injected(rate) - injected(0)) as [number, number, number];
+    expect(two / (2 * one)).toBeCloseTo(1, 3);
+    expect(forty / (40 * one)).toBeCloseTo(1, 3);
+    expect(forty).toBeGreaterThan(100);
   });
 
-  it('O2 saturation depends on temperature', () => {
-    const coldState = createTestState({
-      oxygen: 6.0,
-      temperature: 15,
-      flow: 500,
-    });
-    const hotState = createTestState({
-      oxygen: 6.0,
-      temperature: 30,
-      flow: 500,
-    });
-
-    const coldEffects = gasExchangeSystem.update(coldState, DEFAULT_CONFIG, coldState.resources.oxygen);
-    const hotEffects = gasExchangeSystem.update(hotState, DEFAULT_CONFIG, hotState.resources.oxygen);
-
-    const coldO2Delta = deltaOrZero(coldEffects.find((e) => e.resource === 'oxygen'));
-    const hotO2Delta = deltaOrZero(hotEffects.find((e) => e.resource === 'oxygen'));
-
-    expect(coldO2Delta).toBeGreaterThan(hotO2Delta);
+  it('escapes at the plateau what the injector meters', () => {
+    const state = createSimulation({ tankCapacity: 100, filter: { enabled: true, type: 'canister' }, light: { enabled: false } });
+    const k = exchangeRates(state, gasExchangeDefaults).co2;
+    const expected = CO2_MASS_RATE / 100 / k;
+    expect((injected(1) - injected(0)) / expected).toBeCloseTo(1, 2);
   });
 
-  it('still exchanges slowly with zero flow and no aeration (passive surface diffusion)', () => {
-    const state = createTestState({
-      oxygen: 6.0,
-      co2: 10.0,
-      temperature: 25,
-      flow: 0,
-      aeration: false,
-    });
-    const effects = gasExchangeSystem.update(state, DEFAULT_CONFIG, state.resources.oxygen);
-
-    const o2Effect = effects.find((e) => e.source === 'gas-exchange-o2');
-    const co2Effect = effects.find((e) => e.source === 'gas-exchange-co2');
-
-    expect(o2Effect).toBeDefined();
-    expect(o2Effect!.delta).toBeGreaterThan(0);
-    expect(co2Effect).toBeDefined();
-    expect(co2Effect!.delta).toBeLessThan(0);
-
-    const geConfig = DEFAULT_CONFIG.gasExchange;
-    const o2Saturation = calculateO2Saturation(25, geConfig);
-    const fullFlowO2 = geConfig.baseExchangeRate * (o2Saturation - 6.0);
-    expect(o2Effect!.delta).toBeCloseTo(fullFlowO2 * geConfig.minFlowFactor, 4);
-  });
-
-  it('creates no effects with zero flow when already at equilibrium', () => {
-    const saturation = calculateO2Saturation(25);
-    const state = createTestState({
-      oxygen: saturation,
-      co2: gasExchangeDefaults.atmosphericCo2,
-      temperature: 25,
-      flow: 0,
-      aeration: false,
-    });
-    const effects = gasExchangeSystem.update(state, DEFAULT_CONFIG, state.resources.oxygen);
-
-    expect(effects.length).toBe(0);
-  });
-
-  describe('aeration effects', () => {
-    it('adds direct O2 injection when aeration is active', () => {
-      const state = createTestState({
-        oxygen: 6.0,
-        flow: 0,
-        aeration: true,
-      });
-      const effects = gasExchangeSystem.update(state, DEFAULT_CONFIG, state.resources.oxygen);
-
-      const directO2Effect = effects.find((e) => e.source === 'aeration-direct-o2');
-      expect(directO2Effect).toBeDefined();
-      expect(directO2Effect!.delta).toBeGreaterThan(0);
-    });
-
-    it('does not add direct O2 above saturation', () => {
-      const state = createTestState({
-        oxygen: 10.0,
-        temperature: 25,
-        flow: 0,
-        aeration: true,
-      });
-      const effects = gasExchangeSystem.update(state, DEFAULT_CONFIG, state.resources.oxygen);
-
-      const directO2Effect = effects.find((e) => e.source === 'aeration-direct-o2');
-      expect(directO2Effect).toBeUndefined();
-    });
-
-    it('increases gas exchange rate when aeration is active', () => {
-      const noAerationState = createTestState({
-        oxygen: 6.0,
-        flow: 500,
-        aeration: false,
-      });
-      const aerationState = createTestState({
-        oxygen: 6.0,
-        flow: 500,
-        aeration: true,
-      });
-
-      const noAerationEffects = gasExchangeSystem.update(noAerationState, DEFAULT_CONFIG, noAerationState.resources.oxygen);
-      const aerationEffects = gasExchangeSystem.update(aerationState, DEFAULT_CONFIG, aerationState.resources.oxygen);
-
-      const noAerationO2 = deltaOrZero(noAerationEffects.find((e) => e.source === 'gas-exchange-o2'));
-      const aerationO2 = deltaOrZero(aerationEffects.find((e) => e.source === 'gas-exchange-o2'));
-
-      expect(aerationO2).toBeGreaterThan(noAerationO2);
-    });
-
-    it('increases CO2 off-gassing when aeration is active', () => {
-      const noAerationState = createTestState({
-        co2: 20.0,
-        flow: 500,
-        aeration: false,
-      });
-      const aerationState = createTestState({
-        co2: 20.0,
-        flow: 500,
-        aeration: true,
-      });
-
-      const noAerationEffects = gasExchangeSystem.update(noAerationState, DEFAULT_CONFIG, noAerationState.resources.oxygen);
-      const aerationEffects = gasExchangeSystem.update(aerationState, DEFAULT_CONFIG, aerationState.resources.oxygen);
-
-      const noAerationCO2 = deltaOrZero(noAerationEffects.find((e) => e.source === 'gas-exchange-co2'));
-      const aerationCO2 = deltaOrZero(aerationEffects.find((e) => e.source === 'gas-exchange-co2'));
-
-      expect(aerationCO2).toBeLessThan(noAerationCO2);
-    });
+  it('loses injected CO₂ to an air stone', () => {
+    expect(injected(2, { airPump: { enabled: true } })).toBeLessThan(0.8 * injected(2));
   });
 });

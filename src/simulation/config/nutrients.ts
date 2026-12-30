@@ -13,7 +13,12 @@ export type Nutrient = (typeof NUTRIENTS)[number];
 export type NutrientVector = Record<Nutrient, number>;
 
 export function mapNutrients<T>(value: (n: Nutrient) => T): Record<Nutrient, T> {
-  return Object.fromEntries(NUTRIENTS.map((n) => [n, value(n)])) as Record<Nutrient, T>;
+  return {
+    nitrate: value('nitrate'),
+    phosphate: value('phosphate'),
+    potassium: value('potassium'),
+    iron: value('iron'),
+  };
 }
 
 export const ZERO_NUTRIENTS: Readonly<NutrientVector> = Object.freeze(mapNutrients(() => 0));
@@ -43,7 +48,7 @@ export const FORMS_OF: Readonly<Record<Nutrient, readonly NutrientForm[]>> = {
 };
 
 export function mapForms(value: (f: NutrientForm) => number): FormVector {
-  return Object.fromEntries(NUTRIENT_FORMS.map((f) => [f, value(f)])) as FormVector;
+  return { ammonia: value('ammonia'), ...mapNutrients(value) };
 }
 
 export const ZERO_FORMS: Readonly<FormVector> = Object.freeze(mapForms(() => 0));

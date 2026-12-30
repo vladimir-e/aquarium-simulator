@@ -17,10 +17,11 @@ and a month of cycling are all read off the same integer.
 
 | Stage | What settles | Why here |
 |---|---|---|
-| Environment | The clock advances, the passive readings are recomputed — light, through the green water the hour starts with, flow, surface, aeration — and the hour's light is written into the day's history; then room-driven drift and evaporation apply | The hour has to exist before anything can read it |
-| Equipment | Substrate, hardscape, heater, top-off, CO₂ and doser act on the water they have just met | Equipment answers conditions, so it cannot run ahead of them |
-| Biology | Plants and the blooms in one pass, then livestock, then the clutches and broods on the brood buffers livestock just settled | Each reads the one before it; plants and the blooms draw on the water as one |
-| Resources | Gas exchange, rot and nitrification move what the living just produced, on one oxygen solve | The chemistry closes the hour's books on everything emitted above |
+| Environment | The clock advances, the passive readings are recomputed — light, through the green water the hour starts with, flow, surface, air flow — and the hour's light is written into the day's history; then room-driven drift and evaporation apply | The hour has to exist before anything can read it |
+| Equipment | Top-off, substrate, hardscape, heater, CO₂ and doser act on the water they have just met | Equipment answers conditions, so it cannot run ahead of them |
+| Biology | Plants and the blooms in one pass, then livestock and the embryos developing in their clutches | Each reads the one before it; plants and the blooms draw on the water as one |
+| Resources | Rot runs on the pools and nitrification on the ammonia the living just made; then everything the hour did to the gases lands, with the air's exchange over it, and what the living shed, which rots from the next hour | The chemistry closes the hour's books on everything emitted above |
+| Eggs and broods | Clutches lose their dead and hatch, and females with a bout ready spawn | Whole eggs come and go once, on the tank the hour left |
 | Alerts | Thresholds are compared against the settled hour, and each crossing is logged once | An alert on a mid-tick number describes a state the tank was never in |
 
 ## Order is a read graph, not a preference
@@ -38,9 +39,10 @@ leave beside the hour's gill excretion.
 Inside a stage the opposite rule holds. Systems in the same tier all read the
 same state and their results are applied together, so two of them drawing on one
 pool in the same hour never see each other's withdrawal. Their shared stock is
-solved once for all of them instead: the last tier's oxygen is the level gas
-exchange, rot and both nitrifier guilds leave the water at together, each on its
-own curve, as the flora's pass solves its CO₂. That is
+solved once for all of them instead, as the flora's pass solves its carbon. Oxygen
+is shared by the whole hour: fish, flora, eggs, rot and both nitrifier guilds
+breathe on the one level they leave the water at together, each on its own
+curve. That is
 [rates into stocks](/concepts/rates-into-stocks/) doing the scheduling.
 
 ## The state is replaced, never edited

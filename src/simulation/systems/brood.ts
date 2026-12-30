@@ -1,16 +1,16 @@
 /**
  * Broods from the brood buffer, in bouts. An egg-layer spawns once her buffer
  * holds a clutch; a livebearer once it holds a whole egg, and only while she
- * carries no brood. She draws every egg her buffer readies. The males of her
- * species father up to what their own buffers pay at their species' share of
- * an egg's cost; fathered eggs become her clutch, the rest she resorbs, and
- * resorbed eggs and every overhead are burned.
+ * carries no brood. The males of her species father as many of her eggs as
+ * their own buffers pay for, at their species' share of an egg's content; the
+ * fathered eggs become her clutch and the rest stay with her. A spawn moves
+ * what the buffers hold and burns nothing.
  */
 
 import type { Clutch, Fish } from '../state.js';
 import { FISH_SPECIES_DATA, type FishSpecies } from '../livestock/species.js';
 import { sum } from '../core/sum.js';
-import { drawBroodBuffer, eggsReady, layEggs, type DebState } from './deb.js';
+import { drawBroodBuffer, eggsReady, type DebState } from './deb.js';
 import { fishParams } from './fish-body.js';
 
 type Parent = Pick<Fish, 'id' | 'species' | 'sex' | 'budget'>;
@@ -21,7 +21,7 @@ export function spawnsAt(species: FishSpecies): number {
   return breeding.mode === 'livebearer' ? 1 : breeding.clutchSize;
 }
 
-/** Whether a female spawns this hour: her bout ready, and no brood of hers carried. */
+/** Whether a female has a bout ready and carries no brood. */
 export function readyToBrood(fish: Parent, clutches: readonly Pick<Clutch, 'motherId'>[]): boolean {
   return (
     fish.sex === 'female' &&
@@ -32,8 +32,7 @@ export function readyToBrood(fish: Parent, clutches: readonly Pick<Clutch, 'moth
 
 /** Grams of brood buffer a male pays for each egg he fathers. */
 function fatheringCost(male: Pick<Fish, 'species'>): number {
-  const p = fishParams(male);
-  return (FISH_SPECIES_DATA[male.species].breeding.maleShare * p.E0) / p.kappaR;
+  return FISH_SPECIES_DATA[male.species].breeding.maleShare * fishParams(male).E0;
 }
 
 /** Eggs a male's buffer can father. */
@@ -51,8 +50,8 @@ export interface Brood {
   offspring: number[];
   females: DebState[];
   males: DebState[];
-  /** Grams the brood burned: the females' overhead and resorbed eggs, and what the males paid. */
-  burned: number;
+  /** Grams the males shed fathering it. */
+  milt: number;
 }
 
 /**
@@ -72,28 +71,21 @@ function apportion(females: readonly Parent[], eggs: readonly number[], fathered
 }
 
 /**
- * The ready females of one species spawn together. Each draws every egg her
- * buffer readies; the males father as many as their buffers pay for between
- * them, shared back to each female in proportion to her eggs, each male paying
- * the same share of what his could.
+ * The ready females of one species spawn together. The males father as many of
+ * their eggs as their buffers pay for between them, shared back to each female
+ * in proportion to her eggs, each male paying the same share of what his could.
  */
 export function brood(females: readonly Parent[], males: readonly Parent[]): Brood {
-  const spawns = females.map((female) => {
-    const p = fishParams(female);
-    return layEggs(female.budget, p, eggsReady(female.budget, p));
-  });
-  const eggs = spawns.map((spawn) => spawn.eggs);
+  const eggs = females.map((female) => eggsReady(female.budget, fishParams(female)));
   const fathering = sum(males.map(offspringFathered));
   const offspring = apportion(females, eggs, Math.min(sum(eggs), fathering));
   const paidShare = fathering > 0 ? sum(offspring) / fathering : 0;
   const paid = males.map((male) => drawBroodBuffer(male.budget, paidShare * male.budget.broodBuffer));
-  const resorbed = spawns.map((spawn, i) => (spawn.eggs - offspring[i]) * fishParams(females[i]).E0);
 
   return {
     offspring,
-    females: spawns.map((spawn) => spawn.state),
+    females: females.map((female, i) => drawBroodBuffer(female.budget, offspring[i] * fishParams(female).E0).state),
     males: paid.map((payment) => payment.state),
-    burned:
-      sum(spawns.map((spawn) => spawn.overhead)) + sum(resorbed) + sum(paid.map((payment) => payment.drawn)),
+    milt: sum(paid.map((payment) => payment.drawn)),
   };
 }

@@ -7,7 +7,8 @@
 
 import type { Resources } from '../state.js';
 import type { PlantsConfig } from '../config/plants.js';
-import { getPh } from '../core/carbonate.js';
+import { getPh, inorganicCarbon, usableCarbon } from '../core/carbonate.js';
+import { getDkh } from '../resources/helpers.js';
 import { monodFactor, thermalPace, type ThermalPace, type ThermalParams } from '../core/kinetics.js';
 import { parHoursToDli } from '../equipment/light.js';
 import { NO_ORGANICS, type Organics } from '../core/organics.js';
@@ -36,6 +37,8 @@ export interface FloraTraits {
   /** Its thermal performance curve, on its tolerable band. */
   thermal: ThermalParams;
   tolerablePH: readonly [number, number];
+  /** What a bicarbonate is worth to it beside a free CO₂, 0 where it takes none. */
+  bicarbonateAffinity: number;
 }
 
 /**
@@ -65,16 +68,9 @@ export function dailyLightEdge(traits: FloraTraits): number {
   return parHoursToDli(traits.lowLight, CARE_SHEET_PHOTOPERIOD);
 }
 
-/** The pace a flora's budget runs at this hour. */
-export interface FloraPace extends ThermalPace {
-  /** ω, its oxygen pace, 0–1. */
-  omega: number;
-}
-
-export const floraPace = ({ thermal }: Pick<FloraTraits, 'thermal'>, temperature: number, omega: number): FloraPace => ({
-  ...thermalPace(temperature, thermal),
-  omega,
-});
+/** The pace a flora's budget runs at in water this warm. */
+export const floraPace = ({ thermal }: Pick<FloraTraits, 'thermal'>, temperature: number): ThermalPace =>
+  thermalPace(temperature, thermal);
 
 /** Share of its growth room left: 1 empty, none at a full 100 or past it. */
 export function growthTaper(fill: number): number {
@@ -121,7 +117,7 @@ export interface FloraVitalityInput {
   fullDroop: number;
   /** Share of its upkeep the hour's budget left unpaid. */
   starvation: number;
-  /** Dissolved CO₂ (mg/L) it fixes at half rate on. */
+  /** Free CO₂ (mg/L) it fixes at half rate on. */
   co2HalfSaturation: number;
 }
 
@@ -162,12 +158,16 @@ export function floraStressors(input: FloraVitalityInput): VitalityFactor[] {
 /** Income, every channel earned on its reserve density and its stores' share of the Droop limit full stores reach. */
 export function floraBenefits(input: FloraVitalityInput): VitalityFactor[] {
   const { traits, resources, plantsConfig, wellFed, droop, fullDroop, co2HalfSaturation } = input;
+  const carbon = inorganicCarbon(resources.co2, getDkh(resources.kh, resources.water));
   const earning = (wellFed * droop) / fullDroop;
   return [
     {
       key: 'co2',
       label: 'CO₂',
-      amount: earning * plantsConfig.co2BenefitPeak * monodFactor(resources.co2, co2HalfSaturation),
+      amount:
+        earning *
+        plantsConfig.co2BenefitPeak *
+        monodFactor(usableCarbon(carbon, traits.bicarbonateAffinity), co2HalfSaturation),
     },
     {
       key: 'ph',

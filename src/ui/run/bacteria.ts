@@ -367,30 +367,25 @@ export function projectNitritePeak(
   let peakAt = 0;
 
   for (let hour = 1; hour <= horizon; hour++) {
-    water -= calculateEvaporation(
-      water,
-      r.temperature,
-      environment.roomTemperature,
-      equipment.lid.type,
-      config.evaporation
-    );
+    water -= calculateEvaporation({ ...state, resources: { ...r, water } }, config.evaporation);
+    const refill = atoRefill(equipment.ato, water, capacity);
+    water += refill;
+    kh += getKhMass(environment.tapKh, refill);
+    gh += getGhMass(environment.tapGh, refill);
     const taken = calculateSoilExchange({ kh, gh, water }, bed, capacity, config.waterChemistry);
     const { dissolved, acid, leached } = scapeHour({ co2: r.co2, kh, gh, water }, scape, config.waterChemistry);
-    const refill = atoRefill(equipment.ato, water, capacity);
     bed = { ...bed, khReserve: bed.khReserve - taken };
     if (leached > 0) scape = scape.map((item) => ({ ...item, tannins: item.tannins * (1 - leached) }));
-    water += refill;
-    kh += dissolved - taken - acid + getKhMass(environment.tapKh, refill);
-    gh += dissolved - taken + getGhMass(environment.tapGh, refill);
+    kh += dissolved - taken - acid;
+    gh += dissolved - taken;
 
     const tank = { ...state, resources: { ...r, water } };
     const shares = (pool: OrganicResourceKey): PoolShares =>
       poolShares(pool, { temperature: r.temperature, oxygen }, tank, config.decomposition);
 
-    waste = addOrganics(waste, steadyInflow);
     const wasteHour = decompose(waste, shares('waste'));
     const mulmHour = decompose(reserve, shares('mulm'));
-    waste = addOrganics(waste, scaleOrganics(wasteHour.rotted, -1), scaleOrganics(wasteHour.settled, -1));
+    waste = addOrganics(waste, scaleOrganics(wasteHour.rotted, -1), scaleOrganics(wasteHour.settled, -1), steadyInflow);
     reserve = addOrganics(reserve, wasteHour.settled, food.settled, scaleOrganics(mulmHour.rotted, -1));
 
     const seen = ammonia + gills;

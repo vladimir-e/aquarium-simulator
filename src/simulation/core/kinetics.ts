@@ -188,6 +188,49 @@ export function stockLeft(stock: number, draw: (left: number) => number, from = 
   return low;
 }
 
+/** How closely the level an hour ends at has to match the level it ran on, as a share of it. */
+const SETTLED = 1e-5;
+
+/** A level, in the stock's own unit, too low to tell from none. */
+const NOTHING_LEFT = 1e-9;
+
+/**
+ * The hour that ends on the level it ran on: `run` is the whole hour with
+ * every draw on a stock read at one level, `left` the level it leaves. The
+ * search opens at `from` and follows the hour's own answer, by secant, halving
+ * its bracket when that stalls.
+ *
+ * Every draw has to run continuous in the level and take nothing from an empty
+ * stock. Then there is always such an hour, and none returned leaves less than
+ * nothing.
+ */
+export function consistentHour<T>(from: number, run: (level: number) => T, left: (hour: T) => number): T {
+  let low = 0;
+  let high = Infinity;
+  let under: T | null = null;
+  let probe = Math.max(0, from);
+  let last: { probe: number; excess: number } | null = null;
+  const closed = (): boolean => high <= NOTHING_LEFT || (high < Infinity && high - low <= ROOT_TOLERANCE * high);
+  for (let step = 0; step < ROOT_STEPS && !closed(); step++) {
+    const width = high - low;
+    const hour = run(probe);
+    const end = left(hour);
+    const excess = end - probe;
+    if (Math.abs(excess) <= SETTLED * probe) return hour;
+    if (excess > 0) {
+      low = probe;
+      under = hour;
+    } else high = probe;
+
+    const secant =
+      last === null || last.excess === excess ? end : probe - (excess * (probe - last.probe)) / (excess - last.excess);
+    last = { probe, excess };
+    if (high === Infinity) probe = secant > low ? secant : end;
+    else probe = high - low <= width / 2 && secant > low && secant < high ? secant : (low + high) / 2;
+  }
+  return under ?? run(0);
+}
+
 /**
  * The level a solute settles at inside a place the tank's water passes through
  * at `flow` L/h, standing at `level` outside and drawn on at `draw` mg/h

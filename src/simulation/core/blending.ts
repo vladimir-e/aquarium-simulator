@@ -1,66 +1,42 @@
-/**
- * Blending calculations for water changes and additions.
- *
- * These formulas handle mixing of water with different properties
- * (temperature, dissolved gases) using physically correct weighted averages.
- */
+import type { Environment, Resources } from '../state.js';
+import { getDkh, getGhMass, getKhMass } from '../resources/helpers.js';
+import { freeCo2, totalCarbon } from './carbonate.js';
+import { calculateCo2Saturation, calculateO2Saturation } from './gases.js';
 
 /**
- * Blend temperature when mixing water volumes.
- * Uses heat capacity weighted average (assumes equal specific heat).
- *
- * Formula: newTemp = (existingTemp * existingVolume + addedTemp * addedVolume) / totalVolume
- *
- * @param existingTemp - Temperature of existing water (°C)
- * @param existingVolume - Volume of existing water (L)
- * @param addedTemp - Temperature of water being added (°C)
- * @param addedVolume - Volume of water being added (L)
- * @returns Blended temperature (°C), rounded to 2 decimal places
+ * The volume-weighted mean of a temperature or a concentration two waters
+ * bring together, so the blend holds the heat or the mass both held.
  */
-export function blendTemperature(
-  existingTemp: number,
-  existingVolume: number,
-  addedTemp: number,
-  addedVolume: number
-): number {
-  const totalVolume = existingVolume + addedVolume;
-
-  if (totalVolume <= 0) {
-    return existingTemp;
-  }
-
-  const blended =
-    (existingTemp * existingVolume + addedTemp * addedVolume) / totalVolume;
-
-  return +blended.toFixed(2);
+export function blend(existing: number, existingVolume: number, added: number, addedVolume: number): number {
+  const total = existingVolume + addedVolume;
+  return total > 0 ? (existing * existingVolume + added * addedVolume) / total : existing;
 }
 
+/** What tap water changes in the water it is poured into. */
+export const BLENDED = ['water', 'temperature', 'oxygen', 'co2', 'kh', 'gh'] as const satisfies readonly (keyof Resources)[];
+
+type Blended = Pick<Resources, (typeof BLENDED)[number]>;
+
 /**
- * Blend concentration when mixing water volumes.
- * Simple weighted average for concentration-based resources (mg/L).
- *
- * Formula: newConc = (existingConc * existingVolume + addedConc * addedVolume) / totalVolume
- *
- * @param existingConc - Concentration in existing water (mg/L)
- * @param existingVolume - Volume of existing water (L)
- * @param addedConc - Concentration of water being added (mg/L)
- * @param addedVolume - Volume of water being added (L)
- * @returns Blended concentration (mg/L), rounded to 2 decimal places
+ * The tank's water with `litres` from the tap in it: at the tap's temperature
+ * and hardness, its gases in balance with the room's air there. Bicarbonate
+ * comes with the tap's KH, so the CO₂ is what the carbon of both leaves free.
  */
-export function blendConcentration(
-  existingConc: number,
-  existingVolume: number,
-  addedConc: number,
-  addedVolume: number
-): number {
-  const totalVolume = existingVolume + addedVolume;
+export function addTapWater(held: Readonly<Blended>, environment: Readonly<Environment>, litres: number): Blended {
+  const { tapWaterTemperature, roomCo2, tapKh, tapGh } = environment;
+  const mix = (existing: number, added: number): number => blend(existing, held.water, added, litres);
 
-  if (totalVolume <= 0) {
-    return existingConc;
-  }
-
-  const blended =
-    (existingConc * existingVolume + addedConc * addedVolume) / totalVolume;
-
-  return +blended.toFixed(2);
+  const water = held.water + litres;
+  const kh = held.kh + getKhMass(tapKh, litres);
+  return {
+    water,
+    temperature: mix(held.temperature, tapWaterTemperature),
+    oxygen: mix(held.oxygen, calculateO2Saturation(tapWaterTemperature)),
+    co2: freeCo2(
+      mix(totalCarbon(held.co2, getDkh(held.kh, held.water)), totalCarbon(calculateCo2Saturation(tapWaterTemperature, roomCo2), tapKh)),
+      getDkh(kh, water)
+    ),
+    kh,
+    gh: held.gh + getGhMass(tapGh, litres),
+  };
 }

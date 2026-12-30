@@ -1,28 +1,54 @@
 /**
- * pH as the carbonate buffer sets it: CO₂ gives up a proton for every
- * bicarbonate it leaves, so the bicarbonate in the water is the KH and the
- * protons together, and Henderson–Hasselbalch on the pair, in hobby units, is
- * `CO₂ = 3 × (KH + protons) × 10^(7 − pH)`. In buffered water the protons are
- * nothing beside the KH and this is the hobby chart; as KH runs out they are
- * all the acid has made, and pH settles where CO₂ alone holds it.
+ * The carbonate system: CO₂ gives up a proton for every bicarbonate it leaves,
+ * and bicarbonate another for every carbonate, so alkalinity is the
+ * bicarbonate, twice the carbonate and the hydroxide, less the protons. In
+ * hobby units the first pair is `CO₂ = 3 × (KH + protons) × 10^(7 − pH)`: in
+ * buffered water at the pH fish live at the rest is nothing beside the KH, and
+ * this is the hobby chart. As KH runs out the protons are all the acid has
+ * made, and pH settles where CO₂ alone holds it; as CO₂ runs out, carbonate and
+ * then water's own hydroxide hold the KH.
+ *
+ * The CO₂ and the alkalinity fix all of it, so the carbon bound as bicarbonate
+ * and carbonate is read off the two and never stored.
  */
 
 import type { Resources } from '../state.js';
-import { CACO3_PER_DEGREE, CACO3_PER_EQUIVALENT } from './chemistry.js';
+import { CACO3_PER_DEGREE, CACO3_PER_EQUIVALENT, MW_CO2 } from './chemistry.js';
+import { risingRoot } from './kinetics.js';
 import { getDkh } from '../resources/helpers.js';
 
 /** The dKH a proton load of pH 7, 10⁻⁴ milliequivalents a litre, spends. */
 const NEUTRAL_PROTONS_DKH = (1e-4 * CACO3_PER_EQUIVALENT) / CACO3_PER_DEGREE;
 
-/** CO₂ the bicarbonate pool always holds, mg/L: caps pH near 9 when plants strip the free gas. */
-const RESIDUAL_CO2 = 0.1;
+/** Carbonate standing per bicarbonate at pH 7: its second pKa is 10.33. */
+const NEUTRAL_CARBONATE = 10 ** (7 - 10.33);
+
+/** mg/L of CO₂ in a dKH of bicarbonate, a mole to the equivalent. */
+export const CO2_PER_DEGREE = (CACO3_PER_DEGREE / CACO3_PER_EQUIVALENT) * MW_CO2;
+
+const NEWTON_STEPS = 50;
+const NEWTON_TOLERANCE = 1e-13;
+
+/** Protons as a multiple of neutral water's, where the charges in it balance. */
+function protonsAt(co2: number, dkh: number): number {
+  const neutral = co2 / 3;
+  const acid = neutral + NEUTRAL_PROTONS_DKH;
+  // Without carbonate it is a quadratic. Both forms are its one positive root; each sign of KH takes the one that adds, not cancels.
+  const sum = Math.abs(dkh) + Math.sqrt(dkh * dkh + 4 * NEUTRAL_PROTONS_DKH * acid);
+  let protons = dkh < 0 ? sum / (2 * NEUTRAL_PROTONS_DKH) : (2 * acid) / sum;
+  // The carbonate makes it a cubic, convex from there up, so Newton overshoots once and closes from above.
+  const carbonate = 2 * NEUTRAL_CARBONATE * neutral;
+  for (let i = 0; i < NEWTON_STEPS; i++) {
+    const excess = ((NEUTRAL_PROTONS_DKH * protons + dkh) * protons - acid) * protons - carbonate;
+    const step = excess / ((3 * NEUTRAL_PROTONS_DKH * protons + 2 * dkh) * protons - acid);
+    protons -= step;
+    if (Math.abs(step) <= NEWTON_TOLERANCE * protons) break;
+  }
+  return protons;
+}
 
 export function carbonatePh(co2: number, dkh: number): number {
-  const acid = (Math.max(0, co2) + RESIDUAL_CO2) / 3;
-  // Both forms are the one positive root; each sign of KH takes the one that adds, not cancels.
-  const sum = Math.abs(dkh) + Math.sqrt(dkh * dkh + 4 * NEUTRAL_PROTONS_DKH * acid);
-  const protons = dkh < 0 ? sum / (2 * NEUTRAL_PROTONS_DKH) : (2 * acid) / sum;
-  return 7 - Math.log10(protons);
+  return 7 - Math.log10(protonsAt(Math.max(0, co2), dkh));
 }
 
 /** The tank's pH, derived from the CO₂ and alkalinity it holds right now. */
@@ -32,7 +58,40 @@ export function getPh(resources: Pick<Resources, 'co2' | 'kh' | 'water'>): numbe
 
 /** The same relation read the other way: the dKH that holds `ph` at this CO₂, negative where that takes free acid. */
 export function carbonateKh(co2: number, ph: number): number {
-  const acid = (Math.max(0, co2) + RESIDUAL_CO2) / 3;
   const protons = Math.pow(10, 7 - ph);
-  return acid / protons - NEUTRAL_PROTONS_DKH * protons;
+  const bicarbonate = Math.max(0, co2) / 3 / protons;
+  return (
+    bicarbonate * (1 + (2 * NEUTRAL_CARBONATE) / protons) + NEUTRAL_PROTONS_DKH / protons - NEUTRAL_PROTONS_DKH * protons
+  );
 }
+
+/** Dissolved inorganic carbon by the form it stands in, mg/L, each as the CO₂ it carries. */
+export interface InorganicCarbon {
+  co2: number;
+  bicarbonate: number;
+  carbonate: number;
+}
+
+export function inorganicCarbon(co2: number, dkh: number): InorganicCarbon {
+  const free = Math.max(0, co2);
+  const protons = protonsAt(free, dkh);
+  const bicarbonate = (CO2_PER_DEGREE * free) / 3 / protons;
+  return { co2: free, bicarbonate, carbonate: (bicarbonate * NEUTRAL_CARBONATE) / protons };
+}
+
+/** mg/L of CO₂ bound as bicarbonate and carbonate. */
+export function boundCarbon(co2: number, dkh: number): number {
+  const { bicarbonate, carbonate } = inorganicCarbon(co2, dkh);
+  return bicarbonate + carbonate;
+}
+
+/** mg/L of CO₂ in the water in all its forms. */
+export const totalCarbon = (co2: number, dkh: number): number => co2 + boundCarbon(co2, dkh);
+
+/** The CO₂ (mg/L) that stands free where water of this KH holds `carbon` mg/L of it in all its forms. */
+export const freeCo2 = (carbon: number, dkh: number): number =>
+  risingRoot((co2) => totalCarbon(co2, dkh) - carbon, 0, carbon);
+
+/** The free CO₂ water is worth to a leaf: what it holds, and its bicarbonate at the leaf's affinity for it. */
+export const usableCarbon = ({ co2, bicarbonate }: InorganicCarbon, bicarbonateAffinity: number): number =>
+  co2 + bicarbonateAffinity * bicarbonate;

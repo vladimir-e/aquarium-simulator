@@ -18,6 +18,7 @@ import { debParams, FISH_SPECIES_DATA, type FishSpecies } from '../livestock/spe
 import { createSimulation, type Fish, type Plant, type Resources, type SimulationState } from '../state.js';
 import {
   highAmmoniaAlert,
+  highCo2Alert,
   highNitrateAlert,
   highNitriteAlert,
   lowOxygenAlert,
@@ -27,6 +28,7 @@ import { withPh, type ResourceOverrides } from '../tests/resources.js';
 import { ofFood, organicsCloseTo } from '../tests/organics.js';
 import { getGhMass } from '../resources/helpers.js';
 import {
+  CO2_EDGE,
   FREE_AMMONIA_EDGE,
   HARDY_TOLERANCE,
   NITRATE_EDGE,
@@ -51,6 +53,7 @@ const STRESSORS = [
   'ammonia',
   'nitrite',
   'nitrate',
+  'co2',
   'oxygen',
   'starvation',
   'waterLevel',
@@ -76,7 +79,7 @@ function makeResources(overrides: ResourceOverrides = {}): Resources {
     flow: 100,
     light: 0,
     lightByHour: new Array(24).fill(0),
-    aeration: true,
+    airFlow: 60,
     food: ofFood(1),
     waste: NO_ORGANICS,
     ammonia: 0,
@@ -215,7 +218,7 @@ describe('stressors', () => {
   });
 
   it('reads its toxins off its load, not the water', () => {
-    const toxic = { ammonia: 2000, nitrite: 100, nitrate: 20000 };
+    const toxic = { ammonia: 2000, nitrite: 100, nitrate: 20000, co2: 200 };
     const unloaded = vitality({ load: ZERO_TOXINS }, toxic);
     const carrying = vitality({ load: waterToxins(makeResources(toxic)) });
     for (const key of TOXINS) {
@@ -241,6 +244,7 @@ describe('stressors', () => {
         ammonia: 2000,
         nitrite: 50,
         nitrate: 20000,
+        co2: 200,
         oxygen: 2,
         water: 30,
         flow: 600,
@@ -259,6 +263,7 @@ describe('water quality', () => {
     ammonia: (free, ph) => ({ ammonia: (100 * free) / freeAmmoniaPpm(makeResources({ ammonia: 100, ph })) }),
     nitrite: (ppm) => ({ nitrite: ppm * 100 }),
     nitrate: (ppm) => ({ nitrate: ppm * 100 }),
+    co2: (co2) => ({ co2 }),
     oxygen: (oxygen) => ({ oxygen }),
   };
   const bandCentre = (key: string, reading: number, species: FishSpecies = 'neon_tetra'): ResourceOverrides => {
@@ -272,6 +277,7 @@ describe('water quality', () => {
   it.each<[string, number]>([
     ['nitrite', NITRITE_EDGE],
     ['nitrate', NITRATE_EDGE],
+    ['co2', CO2_EDGE],
   ])('grows %s harm from the fish’s own edge by the same step per doubling', (key, edge) => {
     const own = edge * neonTolerance;
     const charge = (ppm: number): number => stressorAmount(atBandCentre(key, ppm), key);
@@ -317,6 +323,7 @@ describe('water quality', () => {
     ['ammonia', FREE_AMMONIA_EDGE, livestockDefaults.ammoniaStressSeverity],
     ['nitrite', NITRITE_EDGE, livestockDefaults.nitriteStressSeverity],
     ['nitrate', NITRATE_EDGE, livestockDefaults.nitrateStressSeverity],
+    ['co2', CO2_EDGE, livestockDefaults.co2StressSeverity],
     ['oxygen', OXYGEN_EDGE, livestockDefaults.oxygenStressSeverity],
   ];
   const past = (key: string, edge: number, factor: number): number =>
@@ -340,6 +347,7 @@ describe('water quality', () => {
     ammonia: highAmmoniaAlert,
     nitrite: highNitriteAlert,
     nitrate: highNitrateAlert,
+    co2: highCo2Alert,
     oxygen: lowOxygenAlert,
   };
 

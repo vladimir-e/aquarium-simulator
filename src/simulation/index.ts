@@ -67,6 +67,7 @@ export { FISH_SPECIES_DATA, debParams, grownLength, grownMass, incubation, lifes
 export {
   FREE_AMMONIA_EDGE,
   NITRITE_EDGE,
+  CO2_EDGE,
   NITRATE_EDGE,
   OXYGEN_EDGE,
   OXYGEN_COMFORT,
@@ -147,7 +148,7 @@ export { isScheduleActive, isValidSchedule, formatSchedule } from './core/schedu
 export { celsius, coverage, createLog, liters, logText, measured, metricQuantity } from './core/logging.js';
 
 // Blending
-export { blendTemperature, blendConcentration } from './core/blending.js';
+export { addTapWater, blend } from './core/blending.js';
 
 // Carbonate chemistry
 export { carbonatePh, getPh } from './core/carbonate.js';
@@ -180,7 +181,12 @@ export {
   ambientTemperature,
   calculateEvaporation,
   calculateEvaporationRatePerDay,
-  tierOxygen,
+  exchangeRates,
+  gasSaturation,
+  gasHours,
+  hourEnd,
+  surfaceExchange,
+  carbonLeft,
   rotPace,
   poolShares,
   rotShare,
@@ -188,8 +194,10 @@ export {
   decomposePools,
   type PoolShares,
   type PoolHour,
-  LID_MULTIPLIERS,
-  getLidMultiplier,
+  type CarbonHour,
+  type GasHour,
+  type GasHours,
+  LID_TRANSMISSION,
 } from './systems/index.js';
 
 // Equipment
@@ -385,7 +393,7 @@ export {
   TISSUE_PER_RATE_UNIT,
   shedShare,
 } from './systems/flora.js';
-export type { FloraTraits, FloraPace, FloraLoss } from './systems/flora.js';
+export type { FloraTraits, FloraLoss } from './systems/flora.js';
 export {
   droopFactor,
   droopLimits,

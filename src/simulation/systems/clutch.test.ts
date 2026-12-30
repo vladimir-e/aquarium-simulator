@@ -4,15 +4,24 @@ import { createRng } from '../core/rng.js';
 import { hourlyDraw } from '../core/kinetics.js';
 import { DEFAULT_CONFIG } from '../config/index.js';
 import { getMassFromPpm } from '../resources/index.js';
-import { FISH_SPECIES_DATA, incubation, midRangeTemperature, speciesPace, type FishSpecies } from '../livestock/species.js';
-import { developmentRate, eggHarmRate, eggPredationRate, embryoShortfallRate, settleClutch } from './clutch.js';
+import { debParams, FISH_SPECIES_DATA, incubation, midRangeTemperature, speciesPace, type FishSpecies } from '../livestock/species.js';
+import {
+  clutchOrganics,
+  developClutch,
+  developmentRate,
+  eggHarmRate,
+  eggPredationRate,
+  embryoShortfallRate,
+  thinClutch,
+} from './clutch.js';
+import { hatchling, organics } from './deb.js';
 import { waterStressors } from './fish-health.js';
 import { speciesHardiness } from '../livestock/tolerance.js';
 import { waterToxins } from './toxicokinetics.js';
 
 const ROSTER = Object.keys(FISH_SPECIES_DATA) as FishSpecies[];
 const config = DEFAULT_CONFIG.livestock;
-const clean = createSimulation({ tankCapacity: 100 }).resources;
+const clean = createSimulation({ tankCapacity: 100, tapKh: 0.5 }).resources;
 const volume = clean.water;
 
 const withNitrite = (ppm: number): Resources => ({ ...clean, nitrite: getMassFromPpm(ppm, volume) });
@@ -105,41 +114,61 @@ describe('embryoShortfallRate', () => {
   });
 });
 
-describe('settleClutch', () => {
-  const clutch: Clutch = { id: 'c', species: 'neon_tetra', eggs: 50, development: 0.2 };
+describe('thinClutch', () => {
+  const eggs = 50;
 
   it('loses whole eggs, on average the first-order share of them', () => {
     const rng = createRng(7);
     const runs = 5000;
     let lost = 0;
     for (let i = 0; i < runs; i++) {
-      const { eggs } = settleClutch(clutch, 0.004, 0.003, 0, rng).clutch;
-      expect(Number.isInteger(eggs)).toBe(true);
-      lost += clutch.eggs - eggs;
+      const left = thinClutch(eggs, 0.004, 0.003, rng).eggs;
+      expect(Number.isInteger(left)).toBe(true);
+      lost += eggs - left;
     }
-    expect(lost / runs / (clutch.eggs * hourlyDraw(0.007))).toBeCloseTo(1, 1);
+    expect(lost / runs / (eggs * hourlyDraw(0.007))).toBeCloseTo(1, 1);
   });
 
   it('splits the dead between the two rates in proportion, losing none', () => {
-    const hour = settleClutch(clutch, 0.1, 0.3, 0, createRng(1));
+    const hour = thinClutch(eggs, 0.1, 0.3, createRng(1));
     expect(hour.eaten / hour.spoiled).toBeCloseTo(3, 10);
-    expect(hour.clutch.eggs + hour.eaten + hour.spoiled).toBeCloseTo(clutch.eggs, 12);
+    expect(hour.eggs + hour.eaten + hour.spoiled).toBeCloseTo(eggs, 12);
   });
 
-  it('keeps every egg at no harm and no predators, and develops', () => {
-    const hour = settleClutch(clutch, 0, 0, 0.05, createRng(1));
-    expect(hour.clutch.eggs).toBe(50);
-    expect(hour.eaten).toBe(0);
-    expect(hour.spoiled).toBe(0);
-    expect(hour.clutch.development).toBeCloseTo(0.25, 12);
+  it('keeps every egg at no harm and no predators', () => {
+    expect(thinClutch(eggs, 0, 0, createRng(1))).toEqual({ eggs, eaten: 0, spoiled: 0 });
   });
 
   it('never goes negative or off the number line, at any rate', () => {
     const rng = createRng(1);
     for (const rate of [0, 1e-9, 1, 1e3, 1e9]) {
-      const hour = settleClutch(clutch, rate, rate, 0, rng);
-      expect(hour.clutch.eggs).toBeGreaterThanOrEqual(0);
-      for (const n of [hour.clutch.eggs, hour.eaten, hour.spoiled]) expect(Number.isNaN(n)).toBe(false);
+      const hour = thinClutch(eggs, rate, rate, rng);
+      expect(hour.eggs).toBeGreaterThanOrEqual(0);
+      for (const n of [hour.eggs, hour.eaten, hour.spoiled]) expect(Number.isNaN(n)).toBe(false);
     }
+  });
+});
+
+describe('developClutch', () => {
+  it('burns its embryos down from the eggs laid to the hatchlings, the same for the same stretch of development', () => {
+    const p = debParams('neon_tetra');
+    let clutch: Clutch = { id: 'c', species: 'neon_tetra', eggs: 50, development: 0 };
+    const burns: number[] = [];
+    while (clutch.development < 1) {
+      const hour = developClutch(clutch, 25, 1);
+      burns.push(hour.burned);
+      clutch = hour.clutch;
+    }
+    const spent = clutch.eggs * (p.E0 - organics(hatchling(p), p));
+    expect(burns.reduce((sum, grams) => sum + grams, 0)).toBeCloseTo(spent, 12);
+    expect(clutchOrganics(clutch)).toBeCloseTo(clutch.eggs * organics(hatchling(p), p), 12);
+    const [first] = burns;
+    expect(first).toBeCloseTo(spent * developmentRate('neon_tetra', 25), 12);
+    for (const grams of burns.slice(0, -1)) expect(grams).toBeCloseTo(first, 12);
+  });
+
+  it('develops and burns nothing without oxygen', () => {
+    const clutch: Clutch = { id: 'c', species: 'neon_tetra', eggs: 50, development: 0.4 };
+    expect(developClutch(clutch, 25, 0)).toEqual({ clutch, burned: 0 });
   });
 });

@@ -1,174 +1,172 @@
 /**
- * Gas Exchange System - equilibrates dissolved O2 and CO2 with atmosphere.
- * Runs in PASSIVE tier.
+ * Gas exchange — O2 and CO2 crossing between the water and the air, by
+ * two-film theory: at `k · A · (saturation − level)`, in either direction.
  *
- * - O2 equilibrates toward temperature-dependent saturation (colder = more O2)
- * - CO2 equilibrates toward atmospheric level (~4 mg/L)
- * - Exchange rate scales with water flow (more flow = faster equilibration)
+ * Everything else the hour does to a gas lands on it as one steady net source,
+ * and the exchange answers that in closed form, so a level closes on
+ * `saturation + source / K` at any rate and never passes it.
+ *
+ * CO₂ is a small part of the carbon the water holds: as its level moves, the
+ * bicarbonate gives it up or takes it back at the alkalinity the water has. So
+ * the CO₂ level closes on the same plateau, slowed by all that has to move
+ * with it, and it is the whole of the carbon that adds up.
  */
 
 import type { Effect } from '../core/effects.js';
-import type { SimulationState } from '../state.js';
-import type { System } from './types.js';
-import type { TunableConfig } from '../config/index.js';
-import { type GasExchangeConfig, gasExchangeDefaults } from '../config/gas-exchange.js';
+import type { Resources, SimulationState } from '../state.js';
+import type { GasExchangeConfig } from '../config/gas-exchange.js';
+import { CM3_PER_LITER, filmVelocity } from '../core/film.js';
+import { calculateCo2Saturation, calculateO2Saturation, co2PerLitreOfAir, o2PerLitreOfAir } from '../core/gases.js';
+import { calculateWaterSurface } from '../core/geometry.js';
+import { hourlyDraw, meanOfExp, risingRoot } from '../core/kinetics.js';
+import { boundCarbon } from '../core/carbonate.js';
+import { getDkh } from '../resources/helpers.js';
+import { sum } from '../core/sum.js';
+
+export const GASES = ['oxygen', 'co2'] as const;
+
+export type Gas = (typeof GASES)[number];
+
+/** CO₂'s transfer velocity over oxygen's: surface renewal goes by the root of diffusivity, 1.92 against 2.10×10⁻⁵ cm²/s at 25 °C. */
+export const CO2_VELOCITY_RATIO = Math.sqrt(1.92 / 2.1);
 
 /**
- * Calculate O2 saturation based on temperature.
- * Colder water holds more dissolved oxygen (Henry's Law).
- *
- * @param temperature - Water temperature in °C
- * @returns O2 saturation concentration in mg/L
+ * Litres of water a litre of air brings to balance on its way up, `transfer`
+ * the litres it would if it never filled: a bubble closes on the most it can
+ * hold, `perLitreOfAir`, which CO₂ all but reaches and oxygen barely starts on.
  */
-export function calculateO2Saturation(
-  temperature: number,
-  config: GasExchangeConfig = gasExchangeDefaults
-): number {
-  const saturation =
-    config.o2SaturationBase + config.o2SaturationSlope * (temperature - config.o2ReferenceTemp);
-  // Floor at 4 mg/L even at extreme temperatures
-  return Math.max(saturation, 4.0);
+function bubbleExchange(transfer: number, perLitreOfAir: number): number {
+  return perLitreOfAir * hourlyDraw(transfer / perLitreOfAir);
 }
 
-/**
- * Calculate flow factor for gas exchange.
- * More flow = faster equilibration, with diminishing returns.
- *
- * A configured floor (`minFlowFactor`) models passive air/water surface
- * diffusion: a still tank still equilibrates with the atmosphere, just
- * slowly. Degenerate tanks (capacity <= 0) still return 0 — no water,
- * no surface.
- *
- * @param flow - Water flow in L/h
- * @param tankCapacity - Tank capacity in L
- * @returns Flow factor between minFlowFactor and 1
- */
-export function calculateFlowFactor(
-  flow: number,
-  tankCapacity: number,
-  config: GasExchangeConfig = gasExchangeDefaults
-): number {
-  if (tankCapacity <= 0) return 0;
-  const turnovers = flow / tankCapacity;
-  const flowDriven = Math.min(1.0, turnovers / config.optimalFlowTurnover);
-  // Floor at minFlowFactor for baseline passive surface diffusion.
-  return Math.max(flowDriven, config.minFlowFactor);
-}
-
-/**
- * Calculate gas exchange toward equilibrium.
- * Uses exponential decay: delta = rate * (target - current)
- *
- * @param current - Current gas concentration (mg/L)
- * @param target - Target equilibrium concentration (mg/L)
- * @param baseRate - Base exchange rate per tick
- * @param flowFactor - Flow factor (0-1)
- * @returns Change in concentration (positive or negative)
- */
-export function calculateGasExchange(
-  current: number,
-  target: number,
-  baseRate: number,
-  flowFactor: number
-): number {
-  const effectiveRate = baseRate * flowFactor;
-  return effectiveRate * (target - current);
-}
-
-// ============================================================================
-// System Implementation
-// ============================================================================
-
-/**
- * Calculate aeration factor for gas exchange boost.
- * When aeration is active, multiply the exchange rate.
- *
- * @param aeration - Whether aeration is active
- * @param multiplier - Aeration exchange multiplier from config
- * @returns Factor to multiply exchange rate (1.0 if no aeration)
- */
-export function calculateAerationFactor(aeration: boolean, multiplier: number): number {
-  return aeration ? multiplier : 1.0;
-}
-
-interface SurfaceFactors {
-  aeration: number;
-  flow: number;
-}
-
-function surfaceFactors({ resources, tank }: SimulationState, config: GasExchangeConfig): SurfaceFactors {
+/** Share of its gap to saturation each gas closes per hour, first-order: across the surface, and through an air pump's bubbles. */
+export function exchangeRates(
+  { resources, tank }: Pick<SimulationState, 'resources' | 'tank'>,
+  config: GasExchangeConfig
+): Record<Gas, number> {
+  if (resources.water <= 0) return { oxygen: 0, co2: 0 };
+  const velocity = filmVelocity(resources.flow / tank.capacity, config);
+  const surface = (velocity * calculateWaterSurface(tank.capacity)) / CM3_PER_LITER;
+  const rate = (velocityRatio: number, perLitreOfAir: number): number =>
+    (velocityRatio * surface + resources.airFlow * bubbleExchange(velocityRatio * config.bubbleTransfer, perLitreOfAir)) /
+    resources.water;
   return {
-    aeration: calculateAerationFactor(resources.aeration, config.aerationExchangeMultiplier),
-    flow: calculateFlowFactor(resources.flow, tank.capacity, config),
+    oxygen: rate(1, o2PerLitreOfAir(resources.temperature)),
+    co2: rate(CO2_VELOCITY_RATIO, co2PerLitreOfAir(resources.temperature)),
   };
 }
 
+/** mg/L of each gas water this warm holds in balance with air carrying `roomCo2` ppm of CO₂. */
+export function gasSaturation(temperature: number, roomCo2: number): Record<Gas, number> {
+  return { oxygen: calculateO2Saturation(temperature), co2: calculateCo2Saturation(temperature, roomCo2) };
+}
+
+/** One gas's hour under the air, mg/L. */
+export interface GasHour {
+  /** Where the hour ends with nothing more touching the gas. */
+  untouched: number;
+  /** Share of what a steady source puts in over the hour that is still there at its end. */
+  kept: number;
+}
+
+/** The level the hour ends at on a steady `source`, mg/L over the hour, net of what draws on it. */
+export const hourEnd = ({ untouched, kept }: GasHour, source: number): number => untouched + kept * source;
+
+/** An hour under air that closes a gap to `saturation` at `rate`, per hour, on water starting at `level`. */
+export const gasHour = (rate: number, level: number, saturation: number): GasHour => ({
+  untouched: level * Math.exp(-rate) + saturation * hourlyDraw(rate),
+  kept: meanOfExp(-rate),
+});
+
+/** CO₂'s hour under the air, in water of an alkalinity: `source` is what it already has coming, mg/L over the hour. */
+export interface CarbonHour {
+  rate: number;
+  level: number;
+  saturation: number;
+  dkh: number;
+  source: number;
+}
+
 /**
- * mg/L of O2 the air gives the water over the hour on water the hour leaves at
- * `oxygen` mg/L: across the surface toward saturation, and out of the bubbles
- * while aerating, which never carry it past saturation.
+ * The steady source, mg/L of carbon over the hour, that ends it at `end`: what
+ * the air took at the start's gap, and what the water gained, less what the
+ * air took of that — on the share of the gain that shows as CO₂, mean over the
+ * hour. It rises with `end`.
  */
-function oxygenGiven(
-  { resources }: SimulationState,
-  oxygen: number,
-  config: GasExchangeConfig,
-  factors: SurfaceFactors
-): { surface: number; bubbles: number } {
-  const saturation = calculateO2Saturation(resources.temperature, config);
+function sourceTo({ rate, level, saturation, dkh }: CarbonHour, end: number): number {
+  const risen = end - level;
+  const gained = risen + boundCarbon(end, dkh) - boundCarbon(level, dkh);
+  const free = gained === 0 ? 0 : risen / gained;
+  return rate * (level - saturation) + gained / meanOfExp(-rate * free);
+}
+
+/** The CO₂ the hour ends at, mg/L, with `draw` taking its mg/L of carbon at that level. */
+export function carbonLeft(hour: CarbonHour, draw: (level: number) => number = () => 0): number {
+  const most = hour.level + hour.saturation + Math.max(0, hour.source);
+  return risingRoot((level) => sourceTo(hour, level) + draw(level) - hour.source, 0, most);
+}
+
+/** Each gas's hour under the air, on the water it opens on. */
+export interface GasHours {
+  oxygen: GasHour;
+  co2: CarbonHour;
+}
+
+/** The hour a tank's gases start on. */
+export function gasHours(
+  { resources, tank, environment }: Pick<SimulationState, 'resources' | 'tank' | 'environment'>,
+  config: GasExchangeConfig
+): GasHours {
+  const rates = exchangeRates({ resources, tank }, config);
+  const saturation = gasSaturation(resources.temperature, environment.roomCo2);
   return {
-    surface: calculateGasExchange(oxygen, saturation, config.baseExchangeRate * factors.aeration, factors.flow),
-    bubbles: resources.aeration ? Math.min(config.aerationDirectO2, Math.max(0, saturation - oxygen)) : 0,
+    oxygen: gasHour(rates.oxygen, resources.oxygen, saturation.oxygen),
+    co2: {
+      rate: rates.co2,
+      level: resources.co2,
+      saturation: saturation.co2,
+      dkh: getDkh(resources.kh, resources.water),
+      source: 0,
+    },
   };
 }
 
-export const gasExchangeSystem = {
-  id: 'gas-exchange',
-  tier: 'passive',
+type GasEffect = Extract<Effect, { delta: number }> & { resource: Gas };
 
-  oxygenDraw(state: SimulationState, config: TunableConfig): (oxygen: number) => number {
-    const factors = surfaceFactors(state, config.gasExchange);
-    return (oxygen) => {
-      const { surface, bubbles } = oxygenGiven(state, oxygen, config.gasExchange, factors);
-      return -(surface + bubbles);
-    };
-  },
+export const isGasEffect = (effect: Effect): effect is GasEffect =>
+  effect.resource === 'oxygen' || effect.resource === 'co2';
 
-  update(state: SimulationState, config: TunableConfig, oxygen: number): Effect[] {
-    const effects: Effect[] = [];
-    const { resources } = state;
-    const geConfig = config.gasExchange;
-    const factors = surfaceFactors(state, geConfig);
+/** mg/L these effects put in each gas, net. */
+export const netSource = (effects: readonly Effect[]): Record<Gas, number> => {
+  const moved = effects.filter(isGasEffect);
+  const net = (gas: Gas): number => sum(moved.flatMap((effect) => (effect.resource === gas ? [effect.delta] : [])));
+  return { oxygen: net('oxygen'), co2: net('co2') };
+};
 
-    const { surface, bubbles } = oxygenGiven(state, oxygen, geConfig, factors);
-    if (surface !== 0) {
-      effects.push({ tier: 'passive', resource: 'oxygen', delta: surface, source: 'gas-exchange-o2' });
-    }
-    if (bubbles !== 0) {
-      effects.push({ tier: 'passive', resource: 'oxygen', delta: bubbles, source: 'aeration-direct-o2' });
-    }
+const landed = (resource: Gas, delta: number, source: string): Effect[] =>
+  delta === 0 ? [] : [{ tier: 'passive', resource, delta, source }];
 
-    // CO2 exchange: move toward atmospheric equilibrium
-    // Aeration increases CO2 off-gassing (bad for planted tanks!)
-    const co2AerationFactor = resources.aeration
-      ? factors.aeration * geConfig.aerationCo2OffgasMultiplier
-      : 1.0;
-
-    const co2Delta = calculateGasExchange(
-      resources.co2,
-      geConfig.atmosphericCo2,
-      geConfig.baseExchangeRate * co2AerationFactor,
-      factors.flow
-    );
-
-    if (co2Delta !== 0) {
-      effects.push({
-        tier: 'passive',
-        resource: 'co2',
-        delta: co2Delta,
-        source: 'gas-exchange-co2',
-      });
-    }
-
-    return effects;
-  },
-} satisfies System;
+/**
+ * What crosses the surface over the hour the gases opened on, `hours`, whose
+ * other processes move `source` of each, and the CO₂ the water's own
+ * bicarbonate gives up or takes back over it. Whatever has moved the KH since
+ * the hour opened moved protons and no carbon, so acid turns bicarbonate into
+ * CO₂.
+ */
+export function surfaceExchange(
+  { water, oxygen, co2, kh }: Pick<Resources, 'water' | 'oxygen' | 'co2' | 'kh'>,
+  hours: GasHours,
+  source: Record<Gas, number>
+): Effect[] {
+  if (water <= 0) return [];
+  const dkh = getDkh(kh, water);
+  const opening = boundCarbon(co2, hours.co2.dkh);
+  const freed = opening - boundCarbon(co2, dkh);
+  const end = carbonLeft({ ...hours.co2, dkh, source: source.co2 + freed });
+  const released = opening - boundCarbon(end, dkh);
+  return [
+    ...landed('oxygen', hourEnd(hours.oxygen, source.oxygen) - (oxygen + source.oxygen), 'gas-exchange-o2'),
+    ...landed('co2', end - (co2 + source.co2 + released), 'gas-exchange-co2'),
+    ...landed('co2', released, 'bicarbonate'),
+  ];
+}

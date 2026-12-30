@@ -5,6 +5,7 @@
 import { celsius, createLog, liters, measured, type LogEntry } from './core/logging.js';
 import { createRng, type RngState } from './core/rng.js';
 import { NO_ORGANICS, type Organics } from './core/organics.js';
+import { calculateCo2Saturation, calculateO2Saturation } from './core/gases.js';
 import type { DailySchedule } from './core/schedule.js';
 import type { Filter } from './equipment/filter.js';
 import { DEFAULT_FILTER } from './equipment/filter.js';
@@ -150,8 +151,8 @@ export interface Resources {
    * `ResourceKey` — no effect moves it.
    */
   lightByHour: number[];
-  /** Whether aeration is active (air pump or air-driven filter) */
-  aeration: boolean;
+  /** Air bubbled through the water, L/h: the air pump's, and what lifts an air-driven filter */
+  airFlow: number;
 
   // Biological resources
   /** Food standing in the water, at the recipe it was fed at */
@@ -180,7 +181,7 @@ export interface Resources {
   // Chemical resources (dissolved gases) - stored as concentration (mg/L)
   /** Dissolved oxygen in mg/L (healthy > 6, critical < 4) */
   oxygen: number;
-  /** Dissolved CO2 in mg/L (atmospheric ~3-5, harmful > 30) */
+  /** Dissolved CO2 in mg/L (~1.2 under a lived-in room's air alone) */
   co2: number;
 
   // Water chemistry - alkalinity stored as mass (mg)
@@ -207,6 +208,10 @@ export interface Resources {
 export interface Environment {
   /** Room/ambient temperature in °C */
   roomTemperature: number;
+  /** CO₂ in the room's air, ppm */
+  roomCo2: number;
+  /** Relative humidity of the room's air, % */
+  roomHumidity: number;
   /** Tap water temperature in °C (for water changes and ATO) */
   tapWaterTemperature: number;
   /** Tap water carbonate hardness in dKH, for fills, water changes and top-offs */
@@ -229,7 +234,7 @@ export interface Heater {
 export type LidType = 'none' | 'mesh' | 'full' | 'sealed';
 
 export interface Lid {
-  /** Lid type affects evaporation rate */
+  /** How much of the water's vapour it lets past */
   type: LidType;
 }
 
@@ -292,7 +297,7 @@ export interface AlertState extends Record<AlgaeKind, boolean> {
   highNitrate: boolean;
   /** Oxygen is below `OXYGEN_EDGE` */
   lowOxygen: boolean;
-  /** CO₂ is above `HIGH_CO2_THRESHOLD` */
+  /** CO₂ is above `CO2_EDGE` */
   highCo2: boolean;
 }
 
@@ -345,6 +350,10 @@ export interface SimulationConfig {
   initialTemperature?: number;
   /** Room temperature in °C (defaults to 22) */
   roomTemperature?: number;
+  /** CO₂ in the room's air, ppm (defaults to 800, a lived-in room's) */
+  roomCo2?: number;
+  /** Relative humidity of the room's air, % (defaults to 50) */
+  roomHumidity?: number;
   /** Tap water temperature in °C (defaults to 20) */
   tapWaterTemperature?: number;
   /** Tap water carbonate hardness in dKH (defaults to 4) */
@@ -383,6 +392,9 @@ export interface SimulationConfig {
 
 const DEFAULT_TEMPERATURE = 25;
 const DEFAULT_ROOM_TEMPERATURE = 22;
+/** Twice the outdoor air's: people breathing with the windows shut. */
+const DEFAULT_ROOM_CO2 = 800;
+const DEFAULT_ROOM_HUMIDITY = 50;
 const DEFAULT_TAP_WATER_TEMPERATURE = 20;
 const DEFAULT_TAP_KH = 4;
 const DEFAULT_TAP_GH = 6;
@@ -484,8 +496,10 @@ export function createSimulation(
 
   const {
     tankCapacity,
-    initialTemperature,
+    initialTemperature: startingTemperature = DEFAULT_TEMPERATURE,
     roomTemperature,
+    roomCo2 = DEFAULT_ROOM_CO2,
+    roomHumidity = DEFAULT_ROOM_HUMIDITY,
     tapWaterTemperature,
     tapKh,
     tapGh,
@@ -600,13 +614,13 @@ export function createSimulation(
     resources: {
       // Physical
       water: tankCapacity, // Start at full capacity
-      temperature: initialTemperature ?? DEFAULT_TEMPERATURE,
+      temperature: startingTemperature,
       // Passive (settled once the tank is built)
       surface: 0,
       flow: 0,
       light: 0,
       lightByHour: [],
-      aeration: false,
+      airFlow: 0,
       // Biological
       food: NO_ORGANICS,
       waste: NO_ORGANICS,
@@ -618,9 +632,9 @@ export function createSimulation(
       phosphate: 0,
       potassium: 0,
       iron: 0,
-      // Dissolved gases (concentration in mg/L)
-      oxygen: 8.0, // Start at saturation for ~20°C
-      co2: 4.0, // Start at atmospheric equilibrium
+      // Dissolved gases (concentration in mg/L), in balance with the air
+      oxygen: calculateO2Saturation(startingTemperature),
+      co2: calculateCo2Saturation(startingTemperature, roomCo2),
       // The tank is filled from the tap
       kh: getKhMass(effectiveTapKh, tankCapacity),
       gh: getGhMass(effectiveTapGh, tankCapacity),
@@ -634,6 +648,8 @@ export function createSimulation(
     },
     environment: {
       roomTemperature: effectiveRoomTemp,
+      roomCo2,
+      roomHumidity,
       tapWaterTemperature: effectiveTapWaterTemp,
       tapKh: effectiveTapKh,
       tapGh: effectiveTapGh,

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { fishLoadRate, loadFish, stepLoad, waterToxins } from './toxicokinetics.js';
 import { freeAmmoniaPpm } from './nitrogen-cycle.js';
 import { structuralLength } from './deb.js';
-import { livestockDefaults as config, TOXINS, ZERO_TOXINS, mapToxins, type ToxinVector } from '../config/livestock.js';
+import { livestockDefaults as config, TOXINS, mapToxins, type Toxin, type ToxinVector } from '../config/livestock.js';
 import { createSimulation, type Fish } from '../state.js';
 import { getMassFromPpm, getPpm } from '../resources/index.js';
 import { speciesPace } from '../livestock/species.js';
@@ -17,11 +17,12 @@ const tank = {
 };
 
 describe('waterToxins', () => {
-  it('reads free NH3, nitrite and nitrate off the water in ppm', () => {
+  it('reads free NH3, nitrite, nitrate and CO₂ off the water in ppm', () => {
     expect(waterToxins(tank)).toEqual({
       ammonia: freeAmmoniaPpm(tank),
       nitrite: getPpm(tank.nitrite, tank.water),
       nitrate: getPpm(tank.nitrate, tank.water),
+      co2: tank.co2,
     });
   });
 });
@@ -87,7 +88,15 @@ describe('loadFish', () => {
     for (const t of TOXINS) expect(fry[t]).toBeGreaterThan(adult[t]);
   });
 
-  it('loads nothing from clean water into an unloaded fish', () => {
-    expect(loadFish(fishRecord(), waterToxins(clean), 1, config.loadRate).load).toEqual(ZERO_TOXINS);
+  it('loads CO₂ within hours where the others take days', () => {
+    const hours = (t: Toxin): number => Math.LN2 / fishLoadRate(config.loadRate[t], 1, structuralLength(fishRecord().budget));
+    expect(hours('co2')).toBeLessThan(6);
+    for (const t of TOXINS) if (t !== 'co2') expect(hours(t)).toBeGreaterThan(2 * hours('co2'));
+  });
+
+  it('loads nothing from clean water into an unloaded fish but the CO₂ it holds', () => {
+    const { co2, ...others } = loadFish(fishRecord(), waterToxins(clean), 1, config.loadRate).load;
+    expect(others).toEqual({ ammonia: 0, nitrite: 0, nitrate: 0 });
+    expect(co2).toBeLessThan(clean.co2);
   });
 });

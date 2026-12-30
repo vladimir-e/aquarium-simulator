@@ -52,7 +52,7 @@ describe('renderObserve', () => {
     ];
     const stocked = stocking.reduce(
       (state, action) => applyAction(state, action).state,
-      createSimulation({ tankCapacity: 100 })
+      createSimulation({ tankCapacity: 100, tapKh: 2 })
     );
     const failing = produce(stocked, (draft) => {
       draft.resources.ammonia = 20 * draft.resources.water;
@@ -75,7 +75,7 @@ describe('renderObserve', () => {
   });
 
   it('prints the planting’s reserve and the store running its Droop limit lowest, and what the nutrients say where the console flags them', () => {
-    const planted = applyAction(createSimulation({ tankCapacity: 100 }), { type: 'addPlant', species: 'java_fern' }).state;
+    const planted = applyAction(createSimulation({ tankCapacity: 100, tapKh: 2 }), { type: 'addPlant', species: 'java_fern' }).state;
     const drained = { ...planted, plants: planted.plants.map((plant) => withStores(plant, { iron: 0.05 })) };
 
     expect(line(observe(planted), '**Plants')).toBe('**Plants (1)** avg condition 100% · reserve 100%');

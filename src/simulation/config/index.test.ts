@@ -21,8 +21,6 @@ import {
   nutrientsDefaults,
   livestockDefaults,
 } from './index.js';
-import { AIR_SATURATED_O2 } from './nitrogen-cycle.js';
-import { calculateO2Saturation } from '../systems/gas-exchange.js';
 import { leaves } from '../tests/leaves.js';
 
 describe('DEFAULT_CONFIG', () => {
@@ -169,12 +167,6 @@ describe('configRange', () => {
       'nitrogenCycle.nobNitriteHalfSaturation',
       'nitrogenCycle.nobAmmoniaInhibition',
     ]);
-  });
-});
-
-describe('AIR_SATURATED_O2', () => {
-  it('calls air-saturated water what the gas model calls it at 25 °C', () => {
-    expect(AIR_SATURATED_O2).toBeCloseTo(calculateO2Saturation(25), 6);
   });
 });
 

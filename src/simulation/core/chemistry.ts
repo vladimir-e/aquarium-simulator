@@ -24,6 +24,8 @@ export const MW_NO2 = 46.01;
 export const MW_NO3 = 62.0;
 /** Molecular oxygen (g/mol). */
 export const MW_O2 = 32.0;
+/** Water (g/mol). */
+export const MW_H2O = 18.02;
 /** Carbon dioxide (g/mol). */
 export const MW_CO2 = 44.01;
 /** Carbohydrate, CH2O: photosynthate as a budget counts it (g/mol). */

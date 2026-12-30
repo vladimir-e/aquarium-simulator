@@ -123,9 +123,9 @@ export function GearSection({
               onClick={() => setReading('dailyLight')}
             />
             <ReadingRow
-              name="Aeration"
-              value={resources.aeration ? 'active' : 'none'}
-              note={resources.aeration ? 'surface agitation, off-gassing CO₂' : 'gas exchange at the surface alone'}
+              name="Air flow"
+              value={resources.airFlow > 0 ? formatFlowRate(resources.airFlow, unitSystem) : 'none'}
+              note={resources.airFlow > 0 ? 'bubbles trading gas beside the surface' : 'gas exchange at the surface alone'}
             />
           </ModuleGroup>
         </div>

@@ -79,7 +79,7 @@ const ResourcesSchema = z
     flow: z.number().min(0),
     light: z.number().min(0),
     lightByHour: z.array(z.number().min(0)).length(24),
-    aeration: z.boolean(),
+    airFlow: z.number().min(0),
     food: OrganicsSchema,
     waste: OrganicsSchema,
     ammonia: z.number().min(0),
@@ -130,6 +130,8 @@ const BloomsSchema = z.object(mapKinds(() => AlgaeStateSchema)).strict();
 const EnvironmentSchema = z
   .object({
     roomTemperature: z.number().min(0).max(50),
+    roomCo2: z.number().min(0).max(10000),
+    roomHumidity: z.number().min(0).max(100),
     tapWaterTemperature: z.number().min(0).max(50),
     tapKh: z.number().min(0).max(30),
     tapGh: z.number().min(0).max(30),
@@ -440,16 +442,10 @@ const NitrogenCycleConfigSchema = z
 
 const GasExchangeConfigSchema = z
   .object({
-    atmosphericCo2: z.number(),
-    o2SaturationBase: z.number(),
-    o2SaturationSlope: z.number(),
-    o2ReferenceTemp: z.number(),
-    baseExchangeRate: z.number(),
-    optimalFlowTurnover: z.number(),
-    minFlowFactor: z.number(),
-    aerationExchangeMultiplier: z.number(),
-    aerationDirectO2: z.number(),
-    aerationCo2OffgasMultiplier: z.number(),
+    stillFilm: z.number(),
+    briskFilm: z.number(),
+    briskTurnover: z.number(),
+    bubbleTransfer: z.number(),
   })
   .strict();
 
@@ -465,8 +461,7 @@ const TemperatureConfigSchema = z
 
 const EvaporationConfigSchema = z
   .object({
-    baseRatePerDay: z.number(),
-    tempDoublingInterval: z.number(),
+    airTransfer: z.number(),
   })
   .strict();
 
@@ -555,6 +550,7 @@ const LivestockConfigSchema = z
     ammoniaStressSeverity: z.number(),
     nitriteStressSeverity: z.number(),
     nitrateStressSeverity: z.number(),
+    co2StressSeverity: z.number(),
     oxygenStressSeverity: z.number(),
     waterLevelStressSeverity: z.number(),
     flowStressSeverity: z.number(),
@@ -570,6 +566,7 @@ const LivestockConfigSchema = z
     healingRate: z.number().min(0),
     healingCost: z.number().positive(),
     maleBufferTurnover: z.number().min(0),
+    femaleBufferTurnover: z.number().min(0),
     eggSensitivity: z.number().min(0),
     eggPredationRate: z.number().min(0),
     predationRate: z.number().min(0),

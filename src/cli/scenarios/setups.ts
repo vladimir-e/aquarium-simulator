@@ -6,7 +6,7 @@ import type { HardscapeType } from '../../simulation/equipment/hardscape.js';
 import { FISH_SPECIES_DATA, type FishSpecies } from '../../simulation/livestock/species.js';
 import { DAILY, MONTHLY, TRIM_TARGET, WEEKLY, type Chore, type FilterOutage, type RescueChange, type Schedule, type ScheduleEntry } from './keeper.js';
 import type { Band, BandOverrides } from './readings.js';
-import { HIGH_CO2_THRESHOLD } from '../../simulation/alerts/high-co2.js';
+import { CO2_EDGE } from '../../simulation/livestock/tolerance.js';
 import { LITERS_PER_GALLON, toCelsius } from '../units.js';
 
 export interface Setup {
@@ -21,11 +21,17 @@ export interface Setup {
   tapGh: number;
   heaterF: number | null;
   roomF: number;
+  /** CO₂ in the room's air, ppm, the engine's own when left out. */
+  roomCo2?: number;
+  /** Relative humidity of the room's air, %, the engine's own when left out. */
+  roomHumidity?: number;
   filter: FilterType | null;
   /** Fixture PAR at the surface and hours a day. */
   light: { par: number; hours: number } | null;
   /** CO₂ bubbles per second, on an hour before the lights. */
   co2: number | null;
+  /** An air stone running all day. */
+  airPump?: boolean;
   /** Auto-doser ml a day. */
   doser: number | null;
   ato: boolean;
@@ -55,6 +61,8 @@ export function toConfig(setup: Setup): SimulationConfig {
     tankCapacity: setup.gallons * LITERS_PER_GALLON,
     initialTemperature: toCelsius(setup.heaterF ?? setup.roomF),
     roomTemperature: toCelsius(setup.roomF),
+    roomCo2: setup.roomCo2,
+    roomHumidity: setup.roomHumidity,
     tapKh: setup.tapKh,
     tapGh: setup.tapGh,
     heater:
@@ -86,7 +94,7 @@ export function toConfig(setup: Setup): SimulationConfig {
         ? { enabled: false }
         : { enabled: true, doseAmountMl: setup.doser, startHour: LIGHTS_ON },
     powerhead: { enabled: false },
-    airPump: { enabled: false },
+    airPump: { enabled: setup.airPump ?? false },
   };
 }
 
@@ -226,8 +234,8 @@ export const SETUPS: Setup[] = [
     schedule: [...maintained, trim],
     bands: {
       co2: {
-        green: [15, 35],
-        amber: [8, HIGH_CO2_THRESHOLD],
+        green: [15, CO2_EDGE],
+        amber: [8, CO2_EDGE],
         why: 'injected tanks aim 20–30 mg/L while the lights are on',
       },
     },

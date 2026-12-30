@@ -10,11 +10,12 @@ import type { Fish, Resources } from '../state.js';
 import type { LivestockConfig } from '../config/livestock.js';
 import { C_TO_CO2_MASS_RATIO, C_TO_O2_MASS_RATIO, MG_PER_G, O2_PER_RESERVE_BURNED } from '../core/chemistry.js';
 import { WASTE_NUTRIENTS, type MineralVector } from '../config/nutrients.js';
+import { hourlyDraw } from '../core/kinetics.js';
 import { addOrganics, portion, scaleOrganics, sumOrganics, type Organics } from '../core/organics.js';
 import { sum } from '../core/sum.js';
 import { speciesPace } from '../livestock/species.js';
 import { fishHardiness, toxinEFolds } from '../livestock/tolerance.js';
-import { stepDeb, type DebFluxes } from './deb.js';
+import { drawBroodBuffer, stepDeb, type DebFluxes } from './deb.js';
 import { NO_STRESS, oxygenPace, totalBurned, type DebStress } from './reserve.js';
 import { FISH_COMPOSITION, fishParams } from './fish-body.js';
 import { digest, gutRoom, reserveYield, shareCapped, type Pace } from './digestion.js';
@@ -81,6 +82,8 @@ export interface FishHour {
   feces: Organics;
   excreted: Organics;
   fluxes: DebFluxes;
+  /** Grams burned: its budget's, and what its brood buffer turned over. */
+  burned: number;
 }
 
 /** An hour of one fish's budget on what its gut digests, `healing` the grams of repair it asks of its reserve. */
@@ -93,13 +96,14 @@ export function liveHour(fish: Fish, pace: Pace, healing: number, config: Livest
     ...pace,
     healing,
   });
+  const turned = state.broodBuffer * hourlyDraw(config[`${fish.sex}BufferTurnover`] * pace.tau * pace.omega);
   const taken = portion(digested, digested.grams - fluxes.returned);
   const feces = portion(digested, fluxes.feces);
   return {
     fish: {
       ...fish,
       gut: addOrganics(fish.gut, scaleOrganics(taken, -1)),
-      budget: state,
+      budget: drawBroodBuffer(state, turned).state,
       age: fish.age + 1,
       survival: fish.survival * Math.exp(-fish.budget.hazard),
     },
@@ -112,6 +116,7 @@ export function liveHour(fish: Fish, pace: Pace, healing: number, config: Livest
       scaleOrganics(portion(FISH_COMPOSITION, fluxes.assimilated), -1)
     ),
     fluxes,
+    burned: totalBurned(fluxes) + turned,
   };
 }
 
@@ -149,6 +154,6 @@ export function processMetabolism(
     foodConsumed: addOrganics(...eaten),
     feces: sumOrganics(...hours.map((hour) => hour.feces)),
     excreted: sumOrganics(...hours.map((hour) => hour.excreted)),
-    burned: sum(hours.map((hour) => totalBurned(hour.fluxes))),
+    burned: sum(hours.map((hour) => hour.burned)),
   };
 }

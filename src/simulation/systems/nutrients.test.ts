@@ -46,7 +46,7 @@ function resourcesAt(ppm: Partial<FormVector>): Resources {
     flow: 100,
     light: 0,
     lightByHour: new Array(24).fill(0),
-    aeration: false,
+    airFlow: 0,
     food: NO_ORGANICS,
     waste: NO_ORGANICS,
     ammonia: (ppm.ammonia ?? 0) * WATER,
