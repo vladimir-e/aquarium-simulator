@@ -50,6 +50,7 @@ export {
   calculateColonyFlows,
   ammoniaIn,
   freeAmmoniaPpm,
+  nitrousAcidFraction,
   unionizedAmmoniaFraction,
   colonyQuarters,
   colonyCapacity,

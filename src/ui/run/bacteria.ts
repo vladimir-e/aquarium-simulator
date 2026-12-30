@@ -159,7 +159,7 @@ function readColony(
   state: SimulationState,
   guild: Guild,
   quarters: Record<Habitat, Quarters>,
-  { oxygen, freeAmmonia }: Pick<Nitrified, 'oxygen' | 'freeAmmonia'>,
+  { oxygen, inhibitors }: Pick<Nitrified, 'oxygen' | 'inhibitors'>,
   config: NitrogenCycleConfig
 ): Colony {
   const { resources: colonies } = state;
@@ -170,7 +170,7 @@ function readColony(
     HABITATS.map((habitat) => {
       const { ceiling, flow } = quarters[habitat];
       const shedRate = config.detachmentRate * shear(quarters[habitat], config);
-      const held = sustainedColony(guild, colonies.temperature, oxygen[habitat], ceiling, freeAmmonia[habitat], shedRate, config);
+      const held = sustainedColony(guild, colonies.temperature, oxygen[habitat], ceiling, inhibitors[habitat], shedRate, config);
       return held > 0 ? flow * Math.min(1, colonies[COLONY_KEYS[habitat][guild]] / held) : 0;
     })
   );
@@ -227,7 +227,7 @@ export function bacteriaReadout(
   const met = { ammonia: r.ammonia - flora + gills, nitrite: r.nitrite };
   const chainOn = (stocks: typeof met): Nitrified =>
     nitrify({ ...stocks, water, temperature: r.temperature, ph: ahead.ph }, r, quarters, ahead.oxygen, nc);
-  const { ammoniaConsumed, nitriteProduced, nitriteConsumed, capacity, oxygen, freeAmmonia } = chainOn(met);
+  const { ammoniaConsumed, nitriteProduced, nitriteConsumed, capacity, oxygen, inhibitors } = chainOn(met);
   const throughput = (guild: Guild): number => getPpm(sum(Object.values(capacity[guild])), water);
 
   const rates: ConversionRates = {
@@ -255,8 +255,8 @@ export function bacteriaReadout(
     aob: throughput('aob') >= MIN_CLEARANCE_PPM_PER_HOUR,
     nob: throughput('nob') >= MIN_CLEARANCE_PPM_PER_HOUR,
   };
-  const aob = readColony(state, 'aob', quarters, { oxygen, freeAmmonia }, nc);
-  const nob = readColony(state, 'nob', quarters, { oxygen, freeAmmonia }, nc);
+  const aob = readColony(state, 'aob', quarters, { oxygen, inhibitors }, nc);
+  const nob = readColony(state, 'nob', quarters, { oxygen, inhibitors }, nc);
   return {
     aob,
     nob,

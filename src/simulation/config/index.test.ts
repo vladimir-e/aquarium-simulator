@@ -166,6 +166,8 @@ describe('configRange', () => {
       'nitrogenCycle.aobAmmoniaHalfSaturation',
       'nitrogenCycle.nobNitriteHalfSaturation',
       'nitrogenCycle.nobAmmoniaInhibition',
+      'nitrogenCycle.aobNitrousAcidInhibition',
+      'nitrogenCycle.nobNitrousAcidInhibition',
     ]);
   });
 });

@@ -13,7 +13,7 @@
  */
 
 import { bandThermal, monodFactor, type ThermalParams } from '../core/kinetics.js';
-import { MW_N, MW_NH3, MW_NO2 } from '../core/chemistry.js';
+import { MW_HNO2, MW_N, MW_NH3, MW_NO2 } from '../core/chemistry.js';
 import type { Film } from '../core/film.js';
 import { calculateO2Saturation } from '../core/gases.js';
 
@@ -23,7 +23,7 @@ import { calculateO2Saturation } from '../core/gases.js';
  */
 export const AIR_SATURATED_O2 = calculateO2Saturation(25);
 
-const AOB_OXYGEN_HALF_SATURATION = 0.3;
+const AOB_OXYGEN_HALF_SATURATION = 0.1;
 const NOB_OXYGEN_HALF_SATURATION = 1.1;
 
 /** Maintenance decay, per hour at 20 °C: see `bacteriaDeathRate`. */
@@ -74,6 +74,10 @@ export interface NitrogenCycleConfig extends Film {
   nobNitriteHalfSaturation: number;
   /** Free NH₃, ppm, that halves what NOB oxidise and grow */
   nobAmmoniaInhibition: number;
+  /** HNO₂, ppm, that halves what AOB oxidise and grow */
+  aobNitrousAcidInhibition: number;
+  /** HNO₂, ppm, that halves what NOB oxidise and grow */
+  nobNitrousAcidInhibition: number;
 }
 
 export const nitrogenCycleDefaults: NitrogenCycleConfig = {
@@ -88,7 +92,7 @@ export const nitrogenCycleDefaults: NitrogenCycleConfig = {
   // guilds balance per N atom in the water both figures were measured in, and
   // part company in every thinner one. That parting is what makes nitrite the
   // species that stands: the gap between the two half-saturation constants runs
-  // from 1.000 at saturation to 0.364 at 0.10 mg/L.
+  // from 1.000 at saturation to 0.187 at 0.10 mg/L.
   bacteriaProcessingRate: 0.000125 / AOB_AT_AIR_SATURATION,
   // Nitrifiers settling out of the fill water and the air: 100 cells per litre
   // an hour. See `calculateSeeding` for why it is counted in litres.
@@ -98,18 +102,19 @@ export const nitrogenCycleDefaults: NitrogenCycleConfig = {
   // measurement.
   seedingRate: 0.0001,
   // Growth is per-capita at *full* utilization, so each rate is read straight
-  // off a saturated doubling time: rate = ln2 / hours. At 25 °C AOB double in
-  // 15–24 h under non-limiting ammonia, NOB in 24–48 h; the 32 h and 57 h below
-  // are 20 h and 36 h there, midpoints that keep the AOB-before-NOB succession
-  // (Hovanec & DeLong, 1996) that makes nitrite peak after ammonia rather than
-  // alongside it.
+  // off a saturated doubling time: rate = ln2 / hours. AOB here are the comammox
+  // Nitrospira found in all 38 freshwater aquarium filters McKnight & Neufeld
+  // (2024) sampled and leading in 30: slow growers, 0.014–0.018 /h at 24 °C in
+  // three freshwater enrichments (Coon, 2024), so 63 h at 20 °C, 39 h at 25.
+  // Freshwater Nitrosomonas grow three times as fast. NOB double in 24–48 h at
+  // 25 °C, and the 57 h below is 36 h there.
   //
   // Those hours are what a culture in air-saturated water does, so each is the
   // doubling time the tank reproduces rather than the one the constant states:
   // dividing by the oxygen term there puts them back in the water and stretches
   // them as the water thins. A culture doubles on its growth less its decay, so
   // the decay goes back on.
-  aobGrowthRate: (Math.LN2 / 32 + AEROBIC_DECAY) / AOB_AT_AIR_SATURATION,
+  aobGrowthRate: (Math.LN2 / 63 + AEROBIC_DECAY) / AOB_AT_AIR_SATURATION,
   nobGrowthRate: (Math.LN2 / 57 + AEROBIC_DECAY) / NOB_AT_AIR_SATURATION,
   // Carrying capacity in 10⁶ cells per cm² of biofilm — 10⁷ cells/cm², mid-range
   // for mature nitrifying media.
@@ -139,14 +144,14 @@ export const nitrogenCycleDefaults: NitrogenCycleConfig = {
   // it slackens with the flow, to none in still media, and warmth does not pace it.
   detachmentRate: 0.03 / 24,
   // Staying alive takes far less oxygen than growing does: 0.3 µM, the order of
-  // a terminal oxidase's affinity, thirty times under the AOB growth constant. A tank
+  // a terminal oxidase's affinity, ten times under the AOB growth constant. A tank
   // short of air slows its colony long before it kills any of it.
   survivalOxygenHalfSaturation: 0.01,
   // Maintenance decay in oxygen is the cells burning themselves, so it breathes
   // what their biomass takes to oxidise. Hand-set at 0.7 pg of O₂ a cell, half a
-  // picogram of dry mass at 1.42 mg/mg; the growth yields of wastewater models,
-  // 0.18 g COD per g of N for AOB and 0.06 for NOB, over the units each guild
-  // makes per mg of N here come to 0.74 and 0.40.
+  // picogram of dry mass at 1.42 mg/mg; the 0.39 g of protein comammox make per mol
+  // of N (Kits et al., 2017) and the 0.06 g COD per g wastewater models give NOB,
+  // over the units each guild makes per mg of N here, come to 0.57 and 0.40.
   bacteriaOxygenDemand: 0.0007,
   // Film theory, k = D/δ: a millimetre of still water over a surface and a tenth
   // of it in a brisk current pass 0.7 to 7 cm/h.
@@ -155,9 +160,8 @@ export const nitrogenCycleDefaults: NitrogenCycleConfig = {
   briskTurnover: 10,
   // Hand-set, the middle of 0.1–0.3 cm/h for a shallow bed.
   porewaterExchange: 0.2,
-  // Wiesmann's measured pair for the two guilds, and the gap between them is
-  // the point: NOB are the fussier about oxygen by a factor of nearly four, so
-  // a tank short of air oxidises its ammonia long after it has stopped clearing
+  // AOB at the 2.6–4 µM two comammox enrichments measured, NOB at Wiesmann's
+  // figure for sludge, and the gap between them is the point: a tank short of air oxidises its ammonia long after it has stopped clearing
   // the nitrite that ammonia becomes. Standing nitrite in a poorly aerated tank
   // is a thing keepers see, and this is where it comes from.
   aobOxygenHalfSaturation: AOB_OXYGEN_HALF_SATURATION,
@@ -165,20 +169,24 @@ export const nitrogenCycleDefaults: NitrogenCycleConfig = {
   // Each guild also saturates on its own substrate, so a mature colony works in
   // proportion to what is in the water rather than at a fixed pace up to its
   // capacity. AOB feed on free NH₃ — the ammonium around it is no food to them —
-  // and take 0.019 ppm of it: the 0.5 mg/L TAN-N at the low end of what
-  // wastewater models carry for Nitrosomonas, at the pH 7.75 and 25 °C between
-  // those cultures and an aquarium. That is 1.1 µM, just under the 2–4 µM
-  // measured for the oligotropha lineage fresh water carries. NOB take 9 µM of
+  // and take 50 nM of it, between the 40 measured for the comammox N. kreftii at
+  // 25 °C (Sakoula et al., 2021) and the 63 for N. inopinata at 37 (Kits et al.,
+  // 2017). No Nitrosomonas comes near it: theirs start at 300. NOB take 9 µM of
   // nitrite, measured for Nitrospira moscoviensis (Nowka et al., 2015): the
   // nitrite oxidisers of freshwater aquaria are its close kin (Hovanec et al.,
   // 1998). Nitrospira run from 9 to 27, Nitrobacter from 49 to 544. A colony at rest reads utilization straight off this curve, so these
   // set the hundredths of a ppm a cycled tank holds and how tall a pulse stands
   // before it clears.
-  aobAmmoniaHalfSaturation: 0.019,
+  aobAmmoniaHalfSaturation: (0.05 * MW_NH3) / 1000,
   nobNitriteHalfSaturation: 0.009 * MW_NO2,
   // 0.1 mg/L NH₃-N, the low end of the 0.1–1 Anthonisen et al. (1976) saw nitrite
   // oxidation inhibited from: Nitrospira are the more sensitive of the NOB.
   nobAmmoniaInhibition: (0.1 * MW_NH3) / MW_N,
+  // In mg/L of HNO₂-N: 0.5 halves what Nitrosomonas oxidise (Vadivelu et al.,
+  // 2006), and nobody has measured it for comammox. Nitrospira oxidising nitrite
+  // lose about half at 0.03 (Blackburne et al., 2007).
+  aobNitrousAcidInhibition: (0.5 * MW_HNO2) / MW_N,
+  nobNitrousAcidInhibition: (0.03 * MW_HNO2) / MW_N,
 };
 
 export interface NitrogenCycleConfigMeta {
@@ -211,7 +219,9 @@ export const nitrogenCycleConfigMeta: NitrogenCycleConfigMeta[] = [
   { key: 'porewaterExchange', label: 'Bed Porewater Exchange', unit: 'cm/h', min: 0.01, max: 1, step: 0.01 },
   { key: 'aobOxygenHalfSaturation', label: 'AOB O2 Half-Saturation', unit: 'mg/L', min: 0.05, max: 3, step: 0.05 },
   { key: 'nobOxygenHalfSaturation', label: 'NOB O2 Half-Saturation', unit: 'mg/L', min: 0.05, max: 3, step: 0.05 },
-  { key: 'aobAmmoniaHalfSaturation', label: 'AOB Free NH₃ Half-Saturation', unit: 'ppm', min: 0.001, max: 0.2, step: 0.001 },
+  { key: 'aobAmmoniaHalfSaturation', label: 'AOB Free NH₃ Half-Saturation', unit: 'ppm', min: 0.0001, max: 0.2, step: 0.0001 },
   { key: 'nobNitriteHalfSaturation', label: 'NOB NO₂ Half-Saturation', unit: 'ppm', min: 0.05, max: 6, step: 0.05 },
   { key: 'nobAmmoniaInhibition', label: 'NOB Free NH₃ Inhibition', unit: 'ppm', min: 0.01, max: 3, step: 0.01 },
+  { key: 'aobNitrousAcidInhibition', label: 'AOB HNO₂ Inhibition', unit: 'ppm', min: 0.1, max: 10, step: 0.1 },
+  { key: 'nobNitrousAcidInhibition', label: 'NOB HNO₂ Inhibition', unit: 'ppm', min: 0.01, max: 3, step: 0.01 },
 ];

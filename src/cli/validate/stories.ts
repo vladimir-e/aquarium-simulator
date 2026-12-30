@@ -26,7 +26,7 @@ const tetrasIn = (id: string, days: number): Setup =>
 const GUPPIES = 6;
 /** Neons and guppies in a cycled tank on a tap of this much KH, its GH within both their ranges. */
 const mixedOn = (tapKh: number): Setup =>
-  plainTank(`tap-kh-${tapKh}`, { tapKh, tapGh: 8 }, 42, [
+  plainTank(`tap-kh-${tapKh}`, { tapKh, tapGh: 8 }, 56, [
     ...fish(1, 'neon_tetra', TETRAS, { sex: 'female' }),
     ...fish(1, 'guppy', GUPPIES, { sex: 'male' }),
     weekly(change(0.25)),
@@ -59,6 +59,7 @@ const cooked = setup('hot', 'a planted community in a 90 °F room', HOT);
 const RESCUE_DAY = 300;
 const OUTAGE = { on: 10, days: 4 };
 const BACK_ON = OUTAGE.on + OUTAGE.days + 1;
+const SITS_IT_OUT = 'does a stopped filter kill its bacteria in days, as keepers say, or do they sit it out while the trapped debris goes septic, as the measurements say?';
 
 export const STORIES: readonly Story[] = [
   story({
@@ -86,7 +87,7 @@ export const STORIES: readonly Story[] = [
     id: 'uncycled-water-poisons',
     tells: 'Fish put in an uncycled tank, its water never changed, sicken and die, and the same fish in a cycled one do not',
     days: 45,
-    tanks: { uncycled: tetrasIn('uncycled', 0), cycled: tetrasIn('cycled', 42) },
+    tanks: { uncycled: tetrasIn('uncycled', 0), cycled: tetrasIn('cycled', 56) },
     check: ({ uncycled, cycled: safe }) => {
       const [ammonia, nitrite] = [uncycled.peak('nh3'), uncycled.at('no2', uncycled.firstLoss)];
       const [sick, well] = [uncycled, safe].map((tank) => tank.low('fish_health', 2, uncycled.firstLoss - 1).value) as [number, number];
@@ -283,11 +284,13 @@ export const STORIES: readonly Story[] = [
       const [ammonia, nitrite] = [off.peak('tan', OUTAGE.on), off.peak('no2', OUTAGE.on)];
       const usual = (id: 'tan' | 'no2'): number => Math.max(off.peak(id, 1, OUTAGE.on - 1).value, running.peak(id, OUTAGE.on).value);
       const [week, end] = [share(BACK_ON + 7), share(60)];
+      const left = share(BACK_ON - 1);
+      const survival = { asks: SITS_IT_OUT, excuses: 'more than half the colony alive when the filter restarts', within: left > 0.5 };
       return [
-        says('the colony on the media collapses', share(BACK_ON - 1) < 0.1, `${percent(share(BACK_ON - 1))} of the running tank's on day ${BACK_ON - 1}`),
+        says('the colony on the media collapses', left < 0.1, `${percent(left)} of the running tank's on day ${BACK_ON - 1}`, survival),
         says('ammonia rises half again past anything the tank stood at before, or the running tank does', ammonia.value > 1.5 * usual('tan'), `total ${on(ammonia, 2, 'ppm')} against ${usual('tan').toFixed(2)}`),
         says('nitrite rises past them too', nitrite.value > 1.5 * usual('no2'), `${on(nitrite, 2, 'ppm')} against ${usual('no2').toFixed(2)}`),
-        says('it recovers over weeks', week < 0.5 && end > 0.7, `${percent(week)} a week after the restart, ${percent(end)} on day 60`),
+        says('it recovers over weeks', week < 0.5 && end > 0.7, `${percent(week)} a week after the restart, ${percent(end)} on day 60`, survival),
       ];
     },
   }),

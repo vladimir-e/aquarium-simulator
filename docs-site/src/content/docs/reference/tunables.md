@@ -72,8 +72,10 @@ Every rate that temperature paces is quoted at one reference temperature, 20 °C
 | `aobAmmoniaHalfSaturation` | Free NH₃ at which AOB oxidise at half rate | ppm |
 | `nobNitriteHalfSaturation` | Nitrite, as NO₂⁻, at which NOB oxidise at half rate | ppm |
 | `nobAmmoniaInhibition` | Free NH₃ that halves what NOB oxidise and grow | ppm |
+| `aobNitrousAcidInhibition` | Nitrous acid, as HNO₂, that halves what AOB oxidise and grow | ppm |
+| `nobNitrousAcidInhibition` | Nitrous acid, as HNO₂, that halves what NOB oxidise and grow | ppm |
 
-The five half-saturation constants, the ammonia inhibition, the biomass's
+The five half-saturation constants, the three inhibitions, the biomass's
 oxygen demand, the detachment rate and the four that set delivery carry a range.
 The other seven leaves were never given bounds, so a writer that asks
 gets nothing back. A test asserts exactly that split, so the gap is stated

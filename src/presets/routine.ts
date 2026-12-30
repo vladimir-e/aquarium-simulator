@@ -53,10 +53,18 @@ export const over = (from: number, until: number | undefined, routine: Schedule)
     'on' in entry ? entry : { ...entry, from: from + entry.every - 1, ...(until === undefined ? {} : { until }) }
   );
 
-/** A fishless cycle: bottled ammonia every week, every day of the last one to keep the colony fed until the fish come, and most of the water changed on the last day for what it made. */
+const FEEDING_UP = 14;
+
+/**
+ * A fishless cycle: bottled ammonia every week, after half the water is changed
+ * to thin the nitrite and bring back the KH the cycle spends. The last week it
+ * is dosed daily, to keep the colony fed until the fish come, and most of the
+ * water changed on the last day for what that made.
+ */
 export const fishlessCycle = (days: number, ppm = 1): Schedule => [
   { on: 1, action: { type: 'doseAmmonia', ppm } },
-  ...over(1, days - WEEKLY, [weekly({ type: 'doseAmmonia', ppm })]),
-  ...over(days - WEEKLY + 1, days - 1, [daily({ type: 'doseAmmonia', ppm })]),
+  ...over(1, days - 1, [weekly(change(0.5, 0))]),
+  ...over(1, days - FEEDING_UP, [weekly({ type: 'doseAmmonia', ppm })]),
+  ...over(days - FEEDING_UP + 1, days - 1, [daily({ type: 'doseAmmonia', ppm })]),
   { on: days, action: change(0.8) },
 ];

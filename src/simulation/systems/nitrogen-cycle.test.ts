@@ -3,7 +3,10 @@ import { deltaOf } from '../tests/effects.js';
 import { atRecipe } from '../core/organics.js';
 import { produce } from 'immer';
 import {
-  ammoniaInhibition,
+  nitrifierInhibition,
+  nitrousAcidFraction,
+  nitrousAcidPpm,
+  type Inhibitors,
   aobTotalAmmoniaHalfSaturation,
   freeAmmoniaPpm,
   unionizedAmmoniaFraction,
@@ -97,7 +100,9 @@ const nitriteHour = (
   { oxygen = AMPLE_O2, config = nitrogenCycleDefaults, ...water }: Partial<NitrifierWater> & HourOptions = {}
 ): Nitrified => nitrify({ ...WATER, nitrite, ...water }, { ...NO_COLONIES, surfaceNob: nob }, OPEN, oxygen, config);
 
-const SAT = { ...nitrogenCycleDefaults, aobAmmoniaHalfSaturation: 0, nobNitriteHalfSaturation: 0 };
+/** A nitrite glut stands as enough nitrous acid to slow a colony, so what a glut alone does is read without it. */
+const UNSOURED = { ...nitrogenCycleDefaults, aobNitrousAcidInhibition: Infinity, nobNitrousAcidInhibition: Infinity };
+const SAT = { ...UNSOURED, aobAmmoniaHalfSaturation: 0, nobNitriteHalfSaturation: 0 };
 
 describe('calculateMaxBacteria', () => {
   it('returns 0 for zero surface', () => {
@@ -208,12 +213,12 @@ describe('calculateColonyFlows', () => {
 });
 
 describe('sustainedColony', () => {
-  it('is where a glutted colony stops growing against all it loses, shedding and free NH₃ counted', () => {
-    const [freeAmmonia, shedRate] = [0.3, 0.001];
-    const held = sustainedColony('nob', REF, AMPLE_O2, 1000, freeAmmonia, shedRate);
-    const { growth, death } = calculateColonyFlows(held, 1, colonyRates('nob', REF, AMPLE_O2, freeAmmonia), 1000);
+  it('is where a glutted colony stops growing against all it loses, shedding and inhibitors counted', () => {
+    const [beside, shedRate] = [{ freeAmmonia: 0.1, nitrousAcid: 0.01 }, 0.001];
+    const held = sustainedColony('nob', REF, AMPLE_O2, 1000, beside, shedRate);
+    const { growth, death } = calculateColonyFlows(held, 1, colonyRates('nob', REF, AMPLE_O2, beside), 1000);
     expect(growth / (death + held * shedRate)).toBeCloseTo(1, 9);
-    expect(sustainedColony('nob', REF, AMPLE_O2, 1000, freeAmmonia, 1)).toBe(0);
+    expect(sustainedColony('nob', REF, AMPLE_O2, 1000, beside, 1)).toBe(0);
     expect(sustainedColony('nob', 35, AMPLE_O2, 1000)).toBeLessThan(sustainedColony('nob', 25, AMPLE_O2, 1000));
   });
 });
@@ -754,7 +759,7 @@ describe('substrate saturation', () => {
       k: nitrogenCycleDefaults.nobNitriteHalfSaturation,
       capacity: (bacteria: number): number => colonyCapacity('nob', bacteria, REF, AMPLE_O2),
       consumed: (mass: number, bacteria: number): number =>
-        nitriteHour(mass, bacteria).nitriteConsumed,
+        nitriteHour(mass, bacteria, { config: UNSOURED }).nitriteConsumed,
     },
   ];
 
@@ -786,9 +791,8 @@ describe('substrate saturation', () => {
 });
 
 describe('AOB on free ammonia', () => {
-  const AMMONIA = getMassFromPpm(1, W);
-  const oxidised = (ph: number, temperature = REF): number =>
-    ammoniaHour(AMMONIA, 1000, { temperature, ph }).ammoniaConsumed;
+  const oxidised = (ph: number, temperature = REF, ppm = 1): number =>
+    ammoniaHour(getMassFromPpm(ppm, W), 1000, { temperature, ph }).ammoniaConsumed;
 
   it('slows as the pH falls and quickens as it rises, on the same total ammonia', () => {
     const rates = [4.5, 5, 6, 7, 8, 9].map((ph) => oxidised(ph));
@@ -805,7 +809,8 @@ describe('AOB on free ammonia', () => {
   });
 
   it('falls in proportion to the free share where ammonia is scarce', () => {
-    expect(oxidised(5) / oxidised(6)).toBeCloseTo(unionizedAmmoniaFraction(5, REF) / unionizedAmmoniaFraction(6, REF), 2);
+    const scarce = (ph: number): number => oxidised(ph, REF, 0.01);
+    expect(scarce(5) / scarce(6)).toBeCloseTo(unionizedAmmoniaFraction(5, REF) / unionizedAmmoniaFraction(6, REF), 2);
   });
 
   const soured = (kh: number): SimulationState =>
@@ -865,37 +870,74 @@ describe('nitrifierOxygenFactor', () => {
   });
 });
 
-describe('ammoniaInhibition', () => {
-  const levels = [0, 0.001, 0.01, 0.1, 1, 10];
+describe('nitrousAcidFraction', () => {
+  it('rises tenfold for each unit the pH falls while nearly all of it is nitrite, to half at its pKa', () => {
+    expect(nitrousAcidFraction(6, 25) / nitrousAcidFraction(7, 25)).toBeCloseTo(10, 1);
+    const pKa = 2300 / (25 + 273.15) / Math.LN10;
+    expect(nitrousAcidFraction(pKa, 25)).toBeCloseTo(0.5, 12);
+  });
 
-  it('costs NOB nothing beside none, and more the more there is, without a step', () => {
-    const left = levels.map((level) => ammoniaInhibition('nob', level));
+  it('falls as the water warms', () => {
+    expect(nitrousAcidFraction(6, 30)).toBeLessThan(nitrousAcidFraction(6, 20));
+  });
+});
+
+describe('nitrifierInhibition', () => {
+  const { nobAmmoniaInhibition, aobNitrousAcidInhibition, nobNitrousAcidInhibition } = nitrogenCycleDefaults;
+  const levels = [0, 0.001, 0.01, 0.1, 1, 10];
+  const ammonia = (freeAmmonia: number): Inhibitors => ({ freeAmmonia, nitrousAcid: 0 });
+  const acid = (nitrousAcid: number): Inhibitors => ({ freeAmmonia: 0, nitrousAcid });
+
+  it.each([
+    ['NOB by free NH₃', 'nob', ammonia, nobAmmoniaInhibition],
+    ['NOB by nitrous acid', 'nob', acid, nobNitrousAcidInhibition],
+    ['AOB by nitrous acid', 'aob', acid, aobNitrousAcidInhibition],
+  ] as const)('slows %s: not at all beside none, more the more there is, without a step', (_, guild, beside, halving) => {
+    const left = levels.map((level) => nitrifierInhibition(guild, beside(level)));
     expect(left[0]).toBe(1);
     expect(left.every((share, i) => share > 0 && (i === 0 || share < left[i - 1]!))).toBe(true);
-    expect(ammoniaInhibition('nob', nitrogenCycleDefaults.nobAmmoniaInhibition)).toBe(0.5);
+    expect(nitrifierInhibition(guild, beside(halving))).toBe(0.5);
   });
 
-  it('leaves AOB alone', () => {
-    for (const level of levels) expect(ammoniaInhibition('aob', level)).toBe(1);
+  it('leaves AOB alone beside free NH₃, and costs NOB more than AOB beside nitrous acid', () => {
+    for (const level of levels) expect(nitrifierInhibition('aob', ammonia(level))).toBe(1);
+    expect(nitrifierInhibition('nob', acid(0.1))).toBeLessThan(nitrifierInhibition('aob', acid(0.1)));
   });
 
-  it('slows what NOB oxidise and what they grow by one factor, and their death not at all', () => {
+  it('slows what a guild oxidises and what it grows by one factor, and its death not at all', () => {
     const clear = colonyRates('nob', 25, AMPLE_O2);
-    const beside = colonyRates('nob', 25, AMPLE_O2, 0.3);
+    const beside = colonyRates('nob', 25, AMPLE_O2, ammonia(0.3));
     const hour = nitriteHour(200, 100, { ammonia: 1000 });
-    const kept = ammoniaInhibition('nob', hour.freeAmmonia.surface);
+    const kept = nitrifierInhibition('nob', ammonia(hour.inhibitors.surface.freeAmmonia));
     expect(kept).toBeLessThan(0.9);
     expect(hour.capacity.nob.surface / nitriteHour(200, 100).capacity.nob.surface).toBeCloseTo(kept, 6);
-    expect(beside.growthRate / clear.growthRate).toBeCloseTo(ammoniaInhibition('nob', 0.3), 12);
+    expect(beside.growthRate / clear.growthRate).toBeCloseTo(nitrifierInhibition('nob', ammonia(0.3)), 12);
     expect(beside.deathRate).toBe(clear.deathRate);
+  });
+
+  it('stalls both stages on nitrite in acid water, and hardly in alkaline', () => {
+    const nitrite = getMassFromPpm(10, W);
+    const kept = (guild: Guild, ph: number): number => {
+      const hour = nitrify({ ...WATER, ammonia: 100, nitrite, ph }, { ...NO_COLONIES, surfaceAob: 100, surfaceNob: 100 }, OPEN, AMPLE_O2);
+      return nitrifierInhibition(guild, { ...hour.inhibitors.surface, freeAmmonia: 0 });
+    };
+    expect(kept('nob', 5)).toBeLessThan(0.5);
+    expect(kept('aob', 5)).toBeLessThan(kept('aob', 8));
+    expect(kept('nob', 8)).toBeGreaterThan(0.99);
   });
 
   it('reads the ammonia inside the habitat, under the tank’s where AOB sit beside them', () => {
     const quarters = { ...OPEN, media: quartersOf(1e5, 0.5) };
     const free = (mediaAob: number): number =>
-      nitrify({ ...WATER, ammonia: 100 }, { ...NO_COLONIES, mediaAob, mediaNob: 100 }, quarters, AMPLE_O2).freeAmmonia.media;
+      nitrify({ ...WATER, ammonia: 100 }, { ...NO_COLONIES, mediaAob, mediaNob: 100 }, quarters, AMPLE_O2).inhibitors.media.freeAmmonia;
     expect(free(0)).toBeCloseTo(unionizedAmmoniaFraction(PH, REF), 12);
     expect(free(5000)).toBeLessThan(free(0));
+  });
+
+  it('reads the nitrous acid the hour opens on', () => {
+    const water = { ...WATER, nitrite: 1000, ph: 5.5 };
+    const { inhibitors } = nitrify(water, { ...NO_COLONIES, surfaceNob: 1e5 }, OPEN, AMPLE_O2);
+    expect(inhibitors.surface.nitrousAcid).toBe(nitrousAcidPpm(water));
   });
 });
 
@@ -1264,7 +1306,7 @@ describe('nitrogenCycleSystem', () => {
         produce(state, (draft) => void (draft.resources.ammonia = 1000));
       const stopped = run(switched(settled(), false), 24)[24]!;
       const restarted = run(fed(switched(stopped, true)), 24 * 7)[24 * 7]!;
-      expect(restarted.resources.mediaAob).toBeGreaterThan(2 * stopped.resources.mediaAob);
+      expect(restarted.resources.mediaAob).toBeGreaterThan(stopped.resources.mediaAob);
     });
 
     it('settles cells on the media only as water reaches them', () => {

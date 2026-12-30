@@ -521,7 +521,7 @@ describe('bacteriaSummary', () => {
     });
 
     it('does not of one at rest on too little free NH₃ to fill them', () => {
-      expect(bacteriaSummary(heldAt(half(tank()), 90, { ammonia: 1, ph: 7 }), noPeak)).not.toContain(FULL);
+      expect(bacteriaSummary(heldAt(half(tank()), 90, { ammonia: 0.04, ph: 7 }), noPeak)).not.toContain(FULL);
     });
   });
 
