@@ -119,7 +119,7 @@ describe('WaterSection', () => {
     renderWater(bare(state));
 
     const waste = group('Waste');
-    for (const label of ['Fish', 'Plants', 'Algae']) {
+    for (const label of ['Livestock', 'Plants', 'Algae']) {
       expect(within(waste).getByText(label)).toBeTruthy();
     }
     expect(within(waste).getAllByRole('rowheader').map((cell) => cell.textContent)).toEqual(['Food', 'Waste', 'Mulm']);

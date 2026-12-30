@@ -119,6 +119,7 @@ function tweakApply(flag: string, value: string | undefined): Tweak['apply'] {
       return onSetup((setup) => ({ ...setup, fish: [...setup.fish, group] }));
     }
     case 'colony': {
+      if (value === 'off') return onSetup((setup) => ({ ...setup, colonies: [] }));
       const [name = '', n, ...extra] = (value ?? '').split(':');
       if (extra.length > 0) throw new Error(`--colony takes <species>:<count>, got "${value}".`);
       const species = oneOf(name, COLONY_SPECIES_DATA, 'colony species');

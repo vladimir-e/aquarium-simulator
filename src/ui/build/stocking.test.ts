@@ -1,10 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { grownMass, type Fish, type FishSpecies } from '../../simulation/index.js';
+import { colonyMass, grownMass, stockColony, type Colony, type Fish, type FishSpecies } from '../../simulation/index.js';
 import { bioload, bioloadNote, GUIDELINE_G_PER_L, projectedAdultMass } from './stocking';
 import { fishRecord } from '../../simulation/tests/fish.js';
 
-function stock(species: FishSpecies, n: number): Fish[] {
-  return Array.from({ length: n }, (_, i) => fishRecord({ id: `${species}-${i}`, species }));
+const swimming = (fish: Fish[]): { fish: Fish[]; colonies: Colony[] } => ({ fish, colonies: [] });
+
+function stock(species: FishSpecies, n: number): ReturnType<typeof swimming> {
+  return swimming(Array.from({ length: n }, (_, i) => fishRecord({ id: `${species}-${i}`, species })));
 }
 
 describe('projectedAdultMass', () => {
@@ -13,13 +15,19 @@ describe('projectedAdultMass', () => {
       fishRecord({ id: 'a', species: 'corydoras' }),
       fishRecord({ id: 'f', species: 'corydoras', age: 24, size: 20 }),
     ];
-    expect(projectedAdultMass(fish)).toBe(2 * grownMass('corydoras'));
+    expect(projectedAdultMass(swimming(fish))).toBe(2 * grownMass('corydoras'));
+  });
+
+  it('counts a colony at what it weighs', () => {
+    const nerites = stockColony('nerite', 6);
+    const { fish } = stock('corydoras', 1);
+    expect(projectedAdultMass({ fish, colonies: [nerites] })).toBeCloseTo(grownMass('corydoras') + colonyMass(nerites), 12);
   });
 });
 
 describe('bioload', () => {
   it('reads projected adult mass against a guideline density over the tank', () => {
-    const fish = [...stock('neon_tetra', 12), ...stock('corydoras', 8)];
+    const fish = swimming([...stock('neon_tetra', 12).fish, ...stock('corydoras', 8).fish]);
     const load = bioload(fish, 150);
 
     expect(load.massG).toBe(projectedAdultMass(fish));
@@ -41,7 +49,7 @@ describe('bioload', () => {
   });
 
   it('handles empty and zero-capacity tanks', () => {
-    expect(bioload([], 150)).toMatchObject({ massG: 0, ratio: 0, status: 'ok' });
+    expect(bioload(swimming([]), 150)).toMatchObject({ massG: 0, ratio: 0, status: 'ok' });
     expect(bioload(stock('neon_tetra', 1), 0)).toMatchObject({ guidelineG: 0, ratio: 0 });
   });
 });

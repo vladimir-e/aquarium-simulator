@@ -138,7 +138,7 @@ describe('fish options', () => {
       fish: Array.from({ length: 30 }, (_, i) => fishRecord({ id: `c${i}`, species: 'corydoras' })),
     };
     const cory = option(fish(state, 3), 'corydoras');
-    const after = bioload(state.fish, 150, { species: 'corydoras', count: 3 });
+    const after = bioload(state, 150, { species: 'corydoras', count: 3 });
 
     expect(cory.fit).toContain(`bioload ${after.ratio.toFixed(1)}× after`);
     expect(after.status).toBe('alert');

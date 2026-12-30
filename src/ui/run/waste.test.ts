@@ -18,6 +18,8 @@ import {
   ALGAE_KINDS,
   applyAction,
   atRecipe,
+  colonyOrganics,
+  rotShare,
   createSimulation,
   tick,
   type Organics,
@@ -67,7 +69,7 @@ function fadingBlooms(): SimulationState {
 
 describe('wasteInflow', () => {
   it('always names all three sources, in a fixed order', () => {
-    expect(inflowOf(tank()).sources.map((s) => s.key)).toEqual(['fish', 'plants', 'algae']);
+    expect(inflowOf(tank()).sources.map((s) => s.key)).toEqual(['livestock', 'plants', 'algae']);
   });
 
   it('takes nothing from the bed or the food: mulm and food rot where they lie', () => {
@@ -120,7 +122,20 @@ describe('wasteInflow', () => {
   });
 
   it('counts fish feces once the fish have food to eat', () => {
-    expect(inflowOf(stocked()).sources.find((s) => s.key === 'fish')!.gramsPerHour).toBeGreaterThan(0);
+    expect(inflowOf(stocked()).sources.find((s) => s.key === 'livestock')!.gramsPerHour).toBeGreaterThan(0);
+  });
+
+  it('counts what a colony sheds at its rate, though the whole of it dies on the next tick', () => {
+    const snails = (condition: number): SimulationState =>
+      produce(applyAction(tank(), { type: 'addColony', species: 'pest_snail', count: 200 }).state, (draft) => {
+        draft.colonies[0].condition = condition;
+      });
+    const shed = (state: SimulationState): number => inflowOf(state).perHour;
+    expect(shed(snails(30))).toBeGreaterThan(shed(snails(100)));
+    const dying = produce(snails(0.001), (draft) => void (draft.resources.kh = -100 * draft.resources.water));
+    expect(tick(dying, config).colonies).toHaveLength(0);
+    expect(shed(dying)).toBeLessThan(0.05 * colonyOrganics(dying.colonies[0]).grams);
+    expect(shed(dying)).toBeGreaterThan(0);
   });
 
   it('shares always add up to the hour’s production', () => {
@@ -229,6 +244,21 @@ describe('wasteSummary', () => {
     expect(readout.settled).toBeGreaterThan(0);
     expect(readout.settled).toBeCloseTo(readout.standing * ahead.rot.waste.shares.settling, 12);
     expect(readoutOf(tank()).settled).toBe(0);
+  });
+
+  it('counts what a colony eats as an outflow, which levels the pool off lower', () => {
+    const state = produce(applyAction(tank(), { type: 'addColony', species: 'cherry_shrimp', count: 500 }).state, (draft) => {
+      draft.resources.waste = rot(0.5);
+    });
+    const readout = readoutOf(state);
+    const { shares } = readHourAhead(state, config).rot.waste;
+    const ungrazed = rotShare(shares) + shares.settling;
+    expect(readout.grazed).toBeGreaterThan(0);
+    expect(wasteLevel(readout)).toBeLessThan(wasteLevel({ ...readout, lost: ungrazed }));
+    const next = tick(state, config).resources.waste.grams;
+    expect(readout.standing - readout.rotted - readout.settled - readout.grazed + readout.perHour).toBeCloseTo(next, 2);
+    expect(next).toBeLessThan(0.5);
+    expect(wasteSummary(readout)).toContain('falling to');
   });
 
   it('says so plainly when nothing produces waste at all', () => {

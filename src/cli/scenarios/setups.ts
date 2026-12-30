@@ -512,7 +512,7 @@ export const SETUPS: Setup[] = [
   }),
   shrimpTank('shrimp-fish', 'the shrimp tank with six neon tetras in it', [{ species: 'neon_tetra', count: 6, sex: 'female' }], {
     green: [0.02, 0.5],
-    amber: [0, 1],
+    amber: [0.01, 1],
     why: 'neons pick off most shrimplets, so the colony stays small',
   }),
 ];

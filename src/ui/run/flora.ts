@@ -54,7 +54,7 @@ import {
   type PlantsConfig,
   type TunableConfig,
 } from '../../simulation/config/index.js';
-import { NITRATE_EDGE } from '../../simulation/livestock/tolerance.js';
+import { alertLines } from '../../simulation/livestock/tolerance.js';
 import { BLOOM_COVERAGE_LINE, bloomLevel, bloomShows, PLANT_LIGHT_LINE } from '../../simulation/alerts/index.js';
 import type { HourAhead } from './ahead.js';
 import { groupBy, mean, numbered } from './fold.js';
@@ -436,13 +436,13 @@ export interface NutrientReading {
 
 /**
  * Nitrate is the one plant food that is also a toxin: the engine alerts on it
- * for the fish, and charges each plant past its species' own edge — so its
+ * for the livestock, and charges each plant past its species' own edge — so its
  * ceiling is whichever comes first, and it is one reading wherever it shows.
  */
 function ceilingPpm(state: SimulationState, key: Nutrient, plantsConfig: PlantsConfig): number | null {
   if (key !== 'nitrate') return null;
   return Math.min(
-    NITRATE_EDGE,
+    alertLines(state).nitrate,
     ...state.plants.map((plant) => plantNitrateEdge(plant.species, plantsConfig))
   );
 }

@@ -75,7 +75,7 @@ describe('display scales', () => {
     const state = tank();
     state.resources.co2 = 40;
     state.resources.kh = getKhMass(0.5, state.resources.water);
-    const line = ammoniaAlertLine(state.resources);
+    const line = ammoniaAlertLine(state);
     const reading = byKey(state, 'ammonia');
     expect(line).toBeGreaterThan(ammoniaScale(0)[1]);
     expect(reading.band?.to).toBeLessThan(1);
@@ -117,7 +117,7 @@ describe('waterReadings', () => {
     const state = tank();
     expect(byKey(state, 'ammonia').band).toEqual({
       from: 0,
-      to: trackAt(byKey(state, 'ammonia').scale, ammoniaAlertLine(state.resources)),
+      to: trackAt(byKey(state, 'ammonia').scale, ammoniaAlertLine(state)),
     });
     expect(byKey(state, 'nitrate').band).toEqual({ from: 0, to: readingAt('nitrate', NITRATE_EDGE) });
     expect(byKey(state, 'temperature').band).toBeNull();
@@ -145,7 +145,7 @@ describe('waterReadings', () => {
 
   it('takes its status from the engine line, never from the scale', () => {
     const state = tank();
-    state.resources.ammonia = state.resources.water * ammoniaAlertLine(state.resources) * 1.1;
+    state.resources.ammonia = state.resources.water * ammoniaAlertLine(state) * 1.1;
     expect(byKey(state, 'ammonia').status).toBe('alert');
     expect(byKey(state, 'ph').status).toBe('neutral');
   });

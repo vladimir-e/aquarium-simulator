@@ -1,8 +1,8 @@
 /**
  * The waste pool: what stands in the tank, what feeds it each hour, and what
  * leaves it. Every rate is the engine's own: what the next tick's plants and
- * blooms shed and its fish pass, and what that tick's decomposition rots and
- * settles out of the pool it meets. A death's one-off lump is an event, not a
+ * blooms shed and its livestock pass and shed, what its colonies eat of the
+ * pool, and what that tick's decomposition rots and settles out of the rest. A death's one-off lump is an event, not a
  * rate, so no source counts it.
  */
 
@@ -17,7 +17,7 @@ import {
 import { getPpm, ORGANIC_POOLS, type OrganicResourceKey } from '../../simulation/resources/index.js';
 import type { HourAhead } from './ahead.js';
 
-export type WasteSourceKey = 'fish' | 'plants' | 'algae';
+export type WasteSourceKey = 'livestock' | 'plants' | 'algae';
 
 export interface WasteSource {
   key: WasteSourceKey;
@@ -49,9 +49,11 @@ export interface WasteReadout extends WasteInflowReadout {
   standing: number;
   /** Grams rotting this hour. */
   rotted: number;
-  /** Grams settling into the bed this hour — the pool's other outflow. */
+  /** Grams settling into the bed this hour. */
   settled: number;
-  /** Share of the pool the hour's rot and settling take together. */
+  /** Grams the colonies eat this hour. */
+  grazed: number;
+  /** Share of the pool the hour's grazing, rot and settling take together. */
   lost: number;
   /** Every pool the tank holds: food and waste in the water, and mulm while it has a bed. */
   pools: PoolRot[];
@@ -66,14 +68,14 @@ const POOL_LABEL: Record<OrganicResourceKey, string> = {
 };
 
 const LABEL: Record<WasteSourceKey, string> = {
-  fish: 'Fish',
+  livestock: 'Livestock',
   plants: 'Plants',
   algae: 'Algae',
 };
 
 export function wasteInflow(ahead: HourAhead): WasteInflowReadout {
   const inflow: Record<WasteSourceKey, Organics> = {
-    fish: ahead.livestockWaste,
+    livestock: ahead.livestockWaste,
     plants: ahead.shedding,
     algae: addOrganics(...ALGAE_KINDS.map((kind) => ahead.algae[kind].shedding)),
   };
@@ -88,6 +90,12 @@ export function wasteInflow(ahead: HourAhead): WasteInflowReadout {
   }));
 
   return { perHour, sources };
+}
+
+/** Share of a pool the colonies eat over the hour, ahead of its rot. */
+export function grazedShare(ahead: HourAhead, pool: OrganicResourceKey): number {
+  const eaten = ahead.grazed[pool];
+  return eaten > 0 ? eaten / (eaten + ahead.rot[pool].met.grams) : 0;
 }
 
 function poolRot(ahead: HourAhead, pool: OrganicResourceKey): PoolRot {
@@ -114,7 +122,8 @@ export function wasteReadout(
     standing: r.waste.grams,
     rotted: waste.rotted.grams,
     settled: waste.settled.grams,
-    lost: rotShare(waste.shares) + waste.shares.settling,
+    grazed: ahead.grazed.waste,
+    lost: 1 - (1 - grazedShare(ahead, 'waste')) * (1 - rotShare(waste.shares) - waste.shares.settling),
     pools: ORGANIC_POOLS.filter((pool) => bed || pool !== 'mulm').map((pool) => poolRot(ahead, pool)),
     pace: rotPace(r.temperature),
   };
@@ -122,8 +131,8 @@ export function wasteReadout(
 
 /**
  * Where the pool levels off. What feeds it over an hour lands at its end, so
- * the level is where the share decomposition takes of what stands equals the
- * production.
+ * the level is where the share the colonies and decomposition take of what
+ * stands equals the production.
  */
 export function wasteLevel(readout: WasteReadout): number {
   return readout.perHour / readout.lost;
@@ -140,6 +149,7 @@ export function wasteSummary(readout: WasteReadout): string {
         ? 'falling to'
         : 'holding at';
 
-  const leaving = readout.rotted + readout.settled;
-  return `Producing ${readout.perHour.toFixed(3)} g/h against ${leaving.toFixed(3)} g/h rotting and settling — standing waste is ${drift} ${level.toFixed(3)} g.`;
+  const { rotted, settled, grazed } = readout;
+  const drains = grazed > 0 ? 'grazed, rotting and settling' : 'rotting and settling';
+  return `Producing ${readout.perHour.toFixed(3)} g/h against ${(rotted + settled + grazed).toFixed(3)} g/h ${drains} — standing waste is ${drift} ${level.toFixed(3)} g.`;
 }

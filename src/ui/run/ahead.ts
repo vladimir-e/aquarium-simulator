@@ -32,7 +32,7 @@ import { getPh } from '../../simulation/core/carbonate.js';
 import { GILL_EXCRETION } from '../../simulation/livestock/release.js';
 import { runHour } from '../../simulation/tick.js';
 import type { FormVector, TunableConfig } from '../../simulation/config/index.js';
-import type { OrganicResourceKey } from '../../simulation/resources/index.js';
+import { mapPools, type OrganicResourceKey } from '../../simulation/resources/index.js';
 import { sum } from '../../simulation/core/sum.js';
 import { TICKS_PER_DAY } from '../utils/clock.js';
 
@@ -74,8 +74,10 @@ export interface HourAhead {
   dailyLight: number;
   /** Waste the plants shed — their steady rate, apart from a death's one-off lump. */
   shedding: Organics;
-  /** Waste the fish and the colonies pass, and their clutches and young leave. */
+  /** Waste the fish and the colonies pass, their clutches and young leave, and the colonies shed — apart from a death's one-off lump. */
   livestockWaste: Organics;
+  /** Grams of each organic pool the colonies eat, before the hour's rot meets it. */
+  grazed: Record<OrganicResourceKey, number>;
   /** mg of NH₃ the livestock excrete through their gills. */
   gillAmmonia: number;
   /** Grams of food a day that would pay the fish's upkeep at the hour's pace; null when no amount of it would. */
@@ -140,8 +142,9 @@ export function readHourAhead(state: SimulationState, config: TunableConfig): Ho
     livestockWaste: addOrganics(
       livestock.feces,
       bodies.waste,
-      ...livestock.colonies.flatMap(({ feces, lost }) => [feces, lost])
+      ...livestock.colonies.flatMap(({ feces, lost, shedding }) => [feces, lost, shedding])
     ),
+    grazed: mapPools((pool) => sum(livestock.colonies.map(({ eaten }) => eaten[pool].grams))),
     gillAmmonia: gillAmmonia(livestock.effects),
     ration: Number.isFinite(daily) ? daily : null,
     water: living.resources.water,

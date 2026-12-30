@@ -38,6 +38,8 @@ export interface Reading<Id extends string = string> {
   ofStart?: boolean;
   /** Left out of the table where the run never has it. */
   sparse?: boolean;
+  /** Reads 0 where the tank started with some and has none left. */
+  extinct?: boolean;
 }
 
 const mean = (values: number[]): number | null =>
@@ -310,6 +312,7 @@ const DEFINITIONS = [
           return held === undefined ? null : colonyMass(held);
         },
         sparse: true,
+        extinct: true,
       },
       {
         id: `${species}_condition`,

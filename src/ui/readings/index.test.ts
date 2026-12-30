@@ -95,8 +95,8 @@ describe('readTank', () => {
   it('takes the ammonia band off the free-NH₃ alert line at this pH, and states both', () => {
     const run = stocked();
     const { byId } = read(run);
-    expect(byId.ammonia.sentence).toContain(`${ammoniaAlertLine(run.state.resources).toFixed(3)} ppm`);
-    expect(byId.ammonia.sentence).toContain(`${FREE_AMMONIA_EDGE} ppm`);
+    expect(byId.ammonia.sentence).toContain(`${ammoniaAlertLine(run.state).toFixed(3)} ppm`);
+    expect(byId.ammonia.sentence).toContain(`${FREE_AMMONIA_EDGE.toFixed(3)} ppm`);
   });
 
   it('reads nitrate once, in two places — the same figure, tone and band as toxin and as food', () => {
@@ -176,7 +176,7 @@ describe('readTank', () => {
 
     expect(byId.ammonia.fills.map((flow) => flow.label)).toEqual([
       'Waste and mulm rotting',
-      'Fish gills',
+      'Livestock gills',
       'Food rotting',
     ]);
     expect(byId.ammonia.drains.map((flow) => flow.label)).toEqual(['AOB oxidising', 'Plants feeding', 'Algae feeding']);

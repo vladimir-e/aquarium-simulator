@@ -146,7 +146,7 @@ export function runScenario(setup: Setup, { days, config, traceDay, onRefusal }:
       alive.get(species)![marks.indexOf(day)]! += count;
     }
     for (const reading of READINGS) {
-      const raw = reading.read(state, config);
+      const raw = reading.read(state, config) ?? (reading.extinct && start[reading.id] !== null ? 0 : null);
       const value = raw === null ? null : round(raw, reading.digits);
       const grade = gradeReading(reading, value, {
         day,

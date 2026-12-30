@@ -27,11 +27,11 @@ import {
   waterLevelAlertLine,
 } from '../../simulation/alerts/index.js';
 import {
-  CO2_EDGE,
-  NITRITE_EDGE,
+  alertLines,
   OXYGEN_EDGE,
 } from '../../simulation/livestock/tolerance.js';
 import type { Nutrient, TunableConfig } from '../../simulation/config/index.js';
+import type { ToxinVector } from '../../simulation/config/livestock.js';
 import {
   Co2Resource,
   FoodResource,
@@ -89,7 +89,7 @@ export interface PreviewRow {
 /**
  * One state, read the way every other surface reads it. The water sheet and the
  * nutrient sheet are taken once per state because a row needs its neighbours'
- * arithmetic — nitrate's line is the least hardy plant's edge.
+ * arithmetic — nitrate's line can be the least hardy plant's edge.
  */
 interface Sheet {
   state: SimulationState;
@@ -98,6 +98,8 @@ interface Sheet {
   water: Record<WaterKey, WaterReading>;
   nutrients: Record<Nutrient, NutrientReading>;
   bed: BedReading;
+  /** ppm each toxin alerts at. */
+  lines: ToxinVector;
 }
 
 function sheetOf(
@@ -115,7 +117,7 @@ function sheetOf(
     water[reading.key] = reading;
   }
 
-  return { state, config, units, water, nutrients, bed: bedReading(state, config, stores, bedOn) };
+  return { state, config, units, water, nutrients, bed: bedReading(state, config, stores, bedOn), lines: alertLines(state) };
 }
 
 function temperatureNote(value: number, _before: number, { state, units }: Sheet): string | null {
@@ -240,15 +242,15 @@ const READINGS: Reading[] = [
         value,
         before,
         WATER_DECIMALS.ammonia,
-        ammoniaAlertLine(state.resources),
-        ammoniaAlertLine(standing.state.resources)
+        ammoniaAlertLine(state),
+        ammoniaAlertLine(standing.state)
       ),
   }),
   fromWater('nitrite', {
     label: 'NO₂',
     unit: PPM,
     display: same,
-    note: (value, before) => overLine(value, before, WATER_DECIMALS.nitrite, NITRITE_EDGE),
+    note: (value, before, { lines }) => overLine(value, before, WATER_DECIMALS.nitrite, lines.nitrite),
   }),
   fromWater('nitrate', {
     label: 'NO₃',
@@ -301,7 +303,7 @@ const READINGS: Reading[] = [
     unit: () => OxygenResource.unit,
     display: same,
     decimals: WATER_DECIMALS.oxygen,
-    status: (value) => classifyVital('oxygen', value),
+    status: (value, { lines }) => classifyVital('oxygen', value, lines),
     at: (value) => onScale(DISPLAY_CEILING.oxygen, value),
     band: () => ({ from: onScale(DISPLAY_CEILING.oxygen, OXYGEN_EDGE), to: 1 }),
     note: (value) =>
@@ -314,10 +316,10 @@ const READINGS: Reading[] = [
     unit: () => Co2Resource.unit,
     display: same,
     decimals: WATER_DECIMALS.co2,
-    status: (value) => classifyVital('co2', value),
+    status: (value, { lines }) => classifyVital('co2', value, lines),
     at: (value) => onScale(DISPLAY_CEILING.co2, value),
-    band: () => ({ from: 0, to: onScale(DISPLAY_CEILING.co2, CO2_EDGE) }),
-    note: (value, before) => overLine(value, before, WATER_DECIMALS.co2, CO2_EDGE),
+    band: ({ lines }) => ({ from: 0, to: onScale(DISPLAY_CEILING.co2, lines.co2) }),
+    note: (value, before, { lines }) => overLine(value, before, WATER_DECIMALS.co2, lines.co2),
   },
   nutrient('phosphate', 'PO₄', PhosphateResource.precision),
   nutrient('potassium', 'K', PotassiumResource.precision),

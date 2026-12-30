@@ -45,7 +45,7 @@ import { getPh } from '../../simulation/core/carbonate.js';
 import { alkalinityMoved, MW_NH3, NH3_TO_NO2_MASS_RATIO, PROTONS_PER_N } from '../../simulation/core/chemistry.js';
 import type { OrganicResourceKey } from '../../simulation/resources/index.js';
 import type { HourAhead } from './ahead.js';
-import { wasteInflow } from './waste.js';
+import { grazedShare, wasteInflow } from './waste.js';
 
 /** Within a tenth of the most the surfaces will hold, %, a colony counts as having no room left. */
 const SURFACE_BOUND_PCT = 90;
@@ -316,7 +316,7 @@ function ammoniaFeeders(state: SimulationState): CycleProjection['feeders'] {
 /**
  * Run the engine's own nitrogen chain forward to find the nitrite peak.
  *
- * Waste inflow, rotting food, biofilm surface, temperature and the dissolved
+ * Waste inflow, rotting food, the share the colonies graze, biofilm surface, temperature and the dissolved
  * gases are held at today's values, so this answers "if nothing else changes"
  * — feeding more, adding fish or a water change all move it. Evaporation and
  * its refill, the pools' rot and settling, and the KH the chain spends and the
@@ -343,6 +343,7 @@ export function projectNitritePeak(
   const steadyInflow = addOrganics(...wasteInflow(ahead).sources.map((source) => source.inflow));
   const gills = ahead.gillAmmonia;
   const food = ahead.rot.food;
+  const grazed = { waste: grazedShare(ahead, 'waste'), mulm: grazedShare(ahead, 'mulm') };
 
   const { environment, equipment } = state;
   const { capacity } = state.tank;
@@ -383,6 +384,8 @@ export function projectNitritePeak(
     const shares = (pool: OrganicResourceKey): PoolShares =>
       poolShares(pool, { temperature: r.temperature, oxygen }, tank, config.decomposition);
 
+    waste = scaleOrganics(waste, 1 - grazed.waste);
+    reserve = scaleOrganics(reserve, 1 - grazed.mulm);
     const wasteHour = decompose(waste, shares('waste'));
     const mulmHour = decompose(reserve, shares('mulm'));
     waste = addOrganics(waste, scaleOrganics(wasteHour.rotted, -1), scaleOrganics(wasteHour.settled, -1), steadyInflow);

@@ -66,6 +66,7 @@ export type {
 } from './livestock/species.js';
 export { FISH_SPECIES_DATA, debParams, grownLength, grownMass, incubation, lifespan, maturityAge } from './livestock/species.js';
 export {
+  alertLines,
   FREE_AMMONIA_EDGE,
   NITRITE_EDGE,
   CO2_EDGE,
@@ -513,7 +514,7 @@ export { offshootShare, offshootStructure } from './plants/create-plant.js';
 // Livestock
 export { processLivestock, tankPaces } from './livestock/index.js';
 export { processBodies } from './livestock/bodies.js';
-export type { ColonyHour } from './livestock/colonies/index.js';
+export type { ColonyHour, ColonyLosses } from './livestock/colonies/index.js';
 export { COLONY_SPECIES, COLONY_SPECIES_DATA, colonyParams, isColonySpecies } from './livestock/colonies/species.js';
 export type { ColonyFood, ColonySpecies, ColonySpeciesData } from './livestock/colonies/species.js';
 export {

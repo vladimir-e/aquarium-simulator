@@ -26,10 +26,8 @@ import {
   waterLevelAlertLine,
 } from '../../simulation/alerts/index.js';
 import {
+  alertLines,
   CO2_EDGE,
-  FREE_AMMONIA_EDGE,
-  NITRATE_EDGE,
-  NITRITE_EDGE,
   OXYGEN_EDGE,
 } from '../../simulation/livestock/tolerance.js';
 import type { Nutrient, TunableConfig } from '../../simulation/config/index.js';
@@ -417,13 +415,13 @@ export function netPerHour(value: number, unit: RateUnit): string {
 }
 
 /**
- * What a nutrient's ceiling is, in words: nitrate's is the engine's alert line
- * unless the least hardy plant's own edge comes first.
+ * What a nutrient's ceiling is, in words: nitrate's is the engine's alert
+ * `line` unless the least hardy plant's own edge comes first.
  */
-function harmClause(id: ReadingId, ceiling: number | null): string {
+function harmClause(id: ReadingId, ceiling: number | null, line: number): string {
   if (ceiling === null) return '';
-  return ceiling < NITRATE_EDGE
-    ? `past ${said(id, ceiling)} the least hardy plant here takes harm, and the engine alerts over ${said(id, NITRATE_EDGE)}`
+  return ceiling < line
+    ? `past ${said(id, ceiling)} the least hardy plant here takes harm, and the engine alerts over ${said(id, line)}`
     : `the engine alerts over ${said(id, ceiling)}`;
 }
 
@@ -453,9 +451,9 @@ function storesSentence(reading: NutrientReading): string {
 }
 
 /** A nutrient in the water, ink on its band — nitrate's alert line — beside the plants' stores of it. */
-function nutrientView(id: DemandId, reading: NutrientReading, tape: Tape, fills: ReadingFlow[] = []): FoodView {
+function nutrientView(id: DemandId, reading: NutrientReading, line: number, tape: Tape, fills: ReadingFlow[] = []): FoodView {
   const at = scale(DISPLAY_CEILING[reading.key]);
-  const harm = harmClause(id, reading.ceiling);
+  const harm = harmClause(id, reading.ceiling, line);
   return {
     id,
     name: reading.label,
@@ -578,6 +576,7 @@ export function readTank({ state, config, history, units }: TankInput): ReadingB
   const ghBand = stockedBand(state, (data) => data.ghRange);
   const shares = plantLightTaken(state, config.optics);
   const taken = mapKinds((kind) => shares[kind] * 100);
+  const lines = alertLines(state);
   const levelLine = waterLevelAlertLine(config);
   const wasteAt = scale(DISPLAY_CEILING.waste);
   const oxygenAt = scale(DISPLAY_CEILING.oxygen);
@@ -599,24 +598,25 @@ export function readTank({ state, config, history, units }: TankInput): ReadingB
       tone: 'ink',
       trend: '',
       sentence:
-        'A pool with no safe line: it levels off where what rots and settles out matches what falls in.',
-      net: netPerHour(waste.perHour - waste.rotted - waste.settled, 'g'),
+        'A pool with no safe line: it levels off where what is eaten, rots and settles out matches what falls in.',
+      net: netPerHour(waste.perHour - waste.rotted - waste.settled - waste.grazed, 'g'),
       fills: waste.sources
         .filter((source) => source.gramsPerHour > 0)
         .map((source) => ({ label: source.label, rate: ratePerHour(source.gramsPerHour, 'g') })),
       drains: [
         { label: 'Rotting', rate: ratePerHour(-waste.rotted, 'g') },
         { label: 'Settling into the bed', rate: ratePerHour(-waste.settled, 'g') },
+        ...(waste.grazed > 0 ? [{ label: 'Eaten by the colonies', rate: ratePerHour(-waste.grazed, 'g') }] : []),
       ],
       series: null,
     },
     ammonia: fromWater('ammonia', tape, {
       reading: read('ammonia'),
-      sentence: `Safe at or under ${said('ammonia', ammoniaAlertLine(state.resources))} ppm at this pH and temperature — where free NH₃ reaches the ${FREE_AMMONIA_EDGE} ppm the engine alerts on.`,
+      sentence: `Safe at or under ${said('ammonia', ammoniaAlertLine(state))} ppm at this pH and temperature — where free NH₃ reaches the ${lines.ammonia.toFixed(3)} ppm the engine alerts on.`,
       net: netPerHour(rates.netAmmonia, 'ppm'),
       fills: [
         { label: 'Waste and mulm rotting', rate: ratePerHour(rates.wasteToAmmonia, 'ppm') },
-        { label: 'Fish gills', rate: ratePerHour(rates.gillsToAmmonia, 'ppm') },
+        { label: 'Livestock gills', rate: ratePerHour(rates.gillsToAmmonia, 'ppm') },
         { label: 'Food rotting', rate: ratePerHour(rates.foodToAmmonia, 'ppm') },
       ],
       drains: [
@@ -627,7 +627,7 @@ export function readTank({ state, config, history, units }: TankInput): ReadingB
     }),
     nitrite: fromWater('nitrite', tape, {
       reading: read('nitrite'),
-      sentence: `Safe at or under ${said('nitrite', NITRITE_EDGE)} ppm — the line the engine alerts on.`,
+      sentence: `Safe at or under ${said('nitrite', lines.nitrite)} ppm — the line the engine alerts on.`,
       net: netPerHour(rates.netNitrite, 'ppm'),
       fills: [{ label: 'AOB oxidising NH₃', rate: ratePerHour(rates.ammoniaToNitrite, 'ppm') }],
       drains: [{ label: 'NOB clearing', rate: ratePerHour(-rates.nitriteToNitrate, 'ppm') }],
@@ -635,8 +635,8 @@ export function readTank({ state, config, history, units }: TankInput): ReadingB
     nitrate: fromWater('nitrate', tape, {
       reading: read('nitrate'),
       sentence: nitrate.asked
-        ? `The plants' nitrogen, beside the ammonia they take first; ${harmClause('nitrate', nitrate.ceiling)}.`
-        : `Nothing planted to feed on it; ${harmClause('nitrate', nitrate.ceiling)}.`,
+        ? `The plants' nitrogen, beside the ammonia they take first; ${harmClause('nitrate', nitrate.ceiling, lines.nitrate)}.`
+        : `Nothing planted to feed on it; ${harmClause('nitrate', nitrate.ceiling, lines.nitrate)}.`,
       fills: nitrateFills,
       drains: [],
     }),
@@ -708,19 +708,19 @@ export function readTank({ state, config, history, units }: TankInput): ReadingB
       value: gas('co2').text,
       unit: gas('co2').unit,
       at: co2At(gas('co2').value),
-      band: { from: 0, to: co2At(CO2_EDGE) },
+      band: { from: 0, to: co2At(lines.co2) },
       tone: toneOf(gas('co2').status),
       trend: measuredTrend(tape, 'co2'),
-      sentence: `Over ${said('co2', CO2_EDGE)} mg/L it starts to harm fish and the engine alerts. Plants take it up, surface exchange drives it off.`,
+      sentence: `Over ${said('co2', lines.co2)} mg/L it starts to harm livestock and the engine alerts. Plants take it up, surface exchange drives it off.`,
       net: null,
       fills: [],
       drains: [],
       series: tape.series.co2 ?? null,
     },
-    nitrateDemand: nutrientView('nitrateDemand', nutrient('nitrate'), tape, nitrateFills),
-    phosphate: nutrientView('phosphate', nutrient('phosphate'), tape),
-    potassium: nutrientView('potassium', nutrient('potassium'), tape),
-    iron: nutrientView('iron', nutrient('iron'), tape),
+    nitrateDemand: nutrientView('nitrateDemand', nutrient('nitrate'), lines.nitrate, tape, nitrateFills),
+    phosphate: nutrientView('phosphate', nutrient('phosphate'), lines.nitrate, tape),
+    potassium: nutrientView('potassium', nutrient('potassium'), lines.nitrate, tape),
+    iron: nutrientView('iron', nutrient('iron'), lines.nitrate, tape),
     bed: bedView(bed),
     ...mapKinds((kind) => bloomView(kind, state, ahead, taken[kind], tape)),
     dailyLight: {

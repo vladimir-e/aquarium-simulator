@@ -262,8 +262,8 @@ describe('preview readings', () => {
     });
     const settings = { ...DEFAULT_SETTINGS, waterChange: 0.5 };
     const changed = applyAction(soft, verbAction('waterChange', settings)).state;
-    const line = ammoniaAlertLine(changed.resources);
-    expect(line).toBeLessThan(ammoniaAlertLine(soft.resources) / 2);
+    const line = ammoniaAlertLine(changed);
+    expect(line).toBeLessThan(ammoniaAlertLine(soft) / 2);
 
     const scale = ammoniaScale(line);
     const ammonia = row(detail(soft, 'waterChange', settings).preview, 'ammonia');
@@ -276,11 +276,11 @@ describe('preview readings', () => {
     const soft = produce(fixture(), (draft) => {
       draft.resources.co2 = 30;
       draft.resources.kh = getKhMass(0.5, draft.resources.water);
-      draft.resources.ammonia = 0.9 * ammoniaAlertLine(draft.resources) * draft.resources.water;
+      draft.resources.ammonia = 0.9 * ammoniaAlertLine(draft) * draft.resources.water;
     });
     const settings = { ...DEFAULT_SETTINGS, waterChange: 0.5 };
     const changed = applyAction(soft, verbAction('waterChange', settings)).state;
-    const line = ammoniaAlertLine(changed.resources);
+    const line = ammoniaAlertLine(changed);
     expect(getPpm(soft.resources.ammonia, soft.resources.water)).toBeGreaterThan(line);
 
     const ammonia = row(detail(soft, 'waterChange', settings).preview, 'ammonia');

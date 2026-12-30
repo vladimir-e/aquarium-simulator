@@ -48,6 +48,7 @@ import {
   type AlgaeKind,
   type Colony,
   type ColonyHour,
+  type ColonyLosses,
   type ColonySpecies,
   type BloomRemoval,
   type Light,
@@ -492,7 +493,7 @@ function reserveNote(fish: Fish, hour: FishHour, healed: number, broods: boolean
   return hour.fish.budget.reserve >= fish.budget.reserve ? 'filling' : 'drawing down';
 }
 
-/** A colony as the animal it is: what helps and hurts it, its reserve, how full its habitat stands and the loads it carries. */
+/** A colony as the animal it is: what helps and hurts it, its reserve, how full its habitat stands, what takes its animals and the loads it carries. */
 function colonyLedger(state: SimulationState, ahead: HourAhead, species: ColonySpecies): Ledger | null {
   const index = state.colonies.findIndex((c) => c.species === species);
   if (index < 0) return null;
@@ -547,6 +548,7 @@ function colonyLedger(state: SimulationState, ahead: HourAhead, species: ColonyS
         status: 'neutral',
         note: '',
       },
+      ...lossRows(hour.losses),
     ],
     stores: [],
     load: loadRows(hour.colony.load, toxinEdges(data.hardiness, data.toxinEdges), waterToxins(state.resources)),
@@ -554,6 +556,34 @@ function colonyLedger(state: SimulationState, ahead: HourAhead, species: ColonyS
     verb: 'feed',
     scope: null,
   };
+}
+
+const LOSS_LABEL: Record<keyof ColonyLosses, string> = {
+  caught: 'Eaten by the fish',
+  aged: 'Lost to old age',
+  shed: 'Lost to low condition',
+};
+
+const LOSS_DECIMALS = 2;
+
+/** What takes a colony's animals, each at its share of the colony a day. */
+function lossRows(losses: ColonyLosses): BudgetRow[] {
+  return (Object.keys(LOSS_LABEL) as (keyof ColonyLosses)[]).flatMap((key) => {
+    const perDay = losses[key] * TICKS_PER_DAY * 100;
+    if (printsAsZero(perDay, LOSS_DECIMALS)) return [];
+    return [
+      {
+        key,
+        label: LOSS_LABEL[key],
+        text: perDay.toFixed(LOSS_DECIMALS),
+        unit: '% a day',
+        at: null,
+        band: null,
+        status: key === 'aged' ? 'neutral' : 'warn',
+        note: '',
+      },
+    ];
+  });
 }
 
 function plantLedger(

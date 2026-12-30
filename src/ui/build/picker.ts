@@ -129,7 +129,7 @@ function fishOption(
     Math.floor((getMaxFishMass(state.tank.capacity) - livestockMass(state)) / stockedMass(species, size))
   );
 
-  const load = bioload(state.fish, state.tank.capacity, { species, count });
+  const load = bioload(state, state.tank.capacity, { species, count });
 
   return {
     species,

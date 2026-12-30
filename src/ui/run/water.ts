@@ -8,7 +8,7 @@
 import type { SimulationState } from '../../simulation/index.js';
 import { ammoniaAlertLine, waterLevelAlertLine } from '../../simulation/alerts/index.js';
 import type { TunableConfig } from '../../simulation/config/index.js';
-import { NITRITE_EDGE } from '../../simulation/livestock/tolerance.js';
+import { alertLines } from '../../simulation/livestock/tolerance.js';
 import { getDgh, getPpm, kitDkh } from '../../simulation/resources/index.js';
 import { getPh } from '../../simulation/core/carbonate.js';
 import { getTemperatureUnit, toDisplayTemperature, type UnitSystem } from '../utils/units.js';
@@ -154,7 +154,7 @@ function band(scale: Scale, from: number, to: number): ReadingBand {
 
 /**
  * The water readings. Nitrate comes in already read, because it is one reading
- * with two readers — the fish the engine alerts for and the plants it feeds —
+ * with two readers — the livestock the engine alerts for and the plants it feeds —
  * and its tone and band are the plant food's, which carries both.
  */
 export function waterReadings(
@@ -164,8 +164,9 @@ export function waterReadings(
   nitrate: NutrientReading
 ): WaterReading[] {
   const values = waterValues(state);
+  const lines = alertLines(state);
   const levelLimit = waterLevelAlertLine(config);
-  const ammoniaLine = ammoniaAlertLine(state.resources);
+  const ammoniaLine = ammoniaAlertLine(state);
   const scales: Record<WaterKey, Scale> = { ...WATER_SCALE, ammonia: ammoniaScale(ammoniaLine) };
 
   const spec: Record<WaterKey, Pick<WaterReading, 'unit' | 'band'>> = {
@@ -175,7 +176,7 @@ export function waterReadings(
     gh: { unit: 'dGH', band: null },
     water: { unit: '%', band: band(scales.water, levelLimit, 100) },
     ammonia: { unit: 'ppm', band: band(scales.ammonia, 0, ammoniaLine) },
-    nitrite: { unit: 'ppm', band: band(scales.nitrite, 0, NITRITE_EDGE) },
+    nitrite: { unit: 'ppm', band: band(scales.nitrite, 0, lines.nitrite) },
     nitrate: { unit: 'ppm', band: band(scales.nitrate, 0, nitrate.ceiling!) },
   };
 
@@ -193,7 +194,7 @@ export function waterReadings(
             ? classifyLevel(value, levelLimit)
             : key === 'nitrate'
               ? nitrate.status
-              : classifyVital(key, value),
+              : classifyVital(key, value, lines),
       scale: scales[key],
       fill: trackAt(scales[key], value),
       ...spec[key],
@@ -216,6 +217,7 @@ export interface GasReading {
  * fire on.
  */
 export function gasReadings(state: SimulationState): GasReading[] {
+  const lines = alertLines(state);
   const values: Record<GasKey, number> = {
     oxygen: state.resources.oxygen,
     co2: state.resources.co2,
@@ -229,7 +231,7 @@ export function gasReadings(state: SimulationState): GasReading[] {
       value,
       text: value.toFixed(WATER_DECIMALS[key]),
       unit: 'mg/L',
-      status: classifyVital(key, value),
+      status: classifyVital(key, value, lines),
     };
   });
 }

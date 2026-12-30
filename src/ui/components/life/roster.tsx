@@ -373,6 +373,9 @@ export interface RosterHandlers {
   onTrimFamily: (familyId: string) => void;
 }
 
+/** The wide figures' columns a population's one figure runs across, from a laptop up. */
+const POPULATION_SPAN = { fish: 'lg:col-span-4', plants: 'lg:col-span-5' } as const;
+
 function Line({
   row,
   layout,
@@ -428,7 +431,7 @@ function Line({
             <>
               <span aria-hidden className="md:hidden" />
               <span
-                className={`${CELL} col-span-3 text-right text-[13px] text-ink-2 lg:col-span-5 ${WIDE}`}
+                className={`${CELL} col-span-3 text-right text-[13px] text-ink-2 ${POPULATION_SPAN[layout]} ${WIDE}`}
               >
                 {row.figure} {row.caption}
                 {row.trend && <span className="ml-1.5 tabular-nums text-ink-3">{row.trend}</span>}

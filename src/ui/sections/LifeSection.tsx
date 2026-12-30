@@ -83,7 +83,7 @@ export function LifeSection({
     [book.roster, state, expanded]
   );
 
-  const load = useMemo(() => bioload(state.fish, state.tank.capacity), [state]);
+  const load = useMemo(() => bioload(state, state.tank.capacity), [state]);
   const ledger = useMemo(
     () =>
       inspecting && readLedger(state, config, book.ahead, inspecting.target, inspecting.subtitle),

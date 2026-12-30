@@ -9,7 +9,7 @@ import type { LogEntry } from '../../simulation/index.js';
 export interface RunAggregates {
   /** Ticks (simulated hours) elapsed since the run began. */
   ticks: number;
-  /** What the tank lost: fish, plant units, and blooms there was any of to see. */
+  /** What the tank lost: fish, plant units, whole colonies, and blooms there was any of to see. */
   deaths: number;
   /** What the tank added to itself: fry born live or hatched, and plant offshoots. */
   births: number;
@@ -33,7 +33,7 @@ function entryCount(log: LogEntry): number {
 export function accrueLogs(aggregates: RunAggregates, logs: LogEntry[]): RunAggregates {
   let { deaths, births, alerts } = aggregates;
   for (const log of logs) {
-    if (log.event === 'fish-died' || log.event === 'plant-died' || log.event === 'algae-died') {
+    if (log.event === 'fish-died' || log.event === 'plant-died' || log.event === 'algae-died' || log.event === 'colony-died') {
       deaths += entryCount(log);
     } else if (
       log.event === 'fry-born' ||

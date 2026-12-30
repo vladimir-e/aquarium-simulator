@@ -36,7 +36,7 @@ snails" is grams, read for the keeper.
 | Predation | <Badge text="scaffolding" variant="caution" /> | The fish's own hunting, on hardiness as theirs is. How far a shell keeps it off is set by hand. |
 | Hiding places | <Badge text="scaffolding" variant="caution" /> | One cover for fry and colonies: the fewer the prey, the fewer in the open. How many it hides is set by hand. |
 | Hunted young | <Badge text="scaffolding" variant="caution" /> | Hunters are weighed over the colony's mean animal, not its young, so small fish count a little short. |
-| Dying out | <Badge text="missing" variant="danger" /> | A colony thins by shares, so one that dwindles stays in the tank as a fraction of an animal; only condition 0 ends it. |
+| Dying out | <Badge text="settled" variant="success" /> | Animals die whole, by a seeded draw whose mean is the share due, so a dwindling colony loses its last one and is gone. |
 
 ## How it works
 
@@ -104,11 +104,18 @@ Condition moves on the channels every animal shares, listed under
   under a fish's, so ammonia, nitrite and nitrate that a hardy fish swims in
   unhurt thin a shrimp colony.
 
-Under 100 a colony loses a share of itself every hour, small near 100 and
+Under 100 a colony loses a share of its animals every hour, small near 100 and
 growing with the square of the deficit; at 0 all of it is dead and the log says
 so. The bodies are waste, and rot into ammonia. A colony short of food burns
 its reserve, then its flesh, and its numbers fall as it does; the ammonia of a
 crash comes from both.
+
+### Whole animals
+
+What low condition, old age and the fish take together is drawn as a whole
+number of animals, by the tank's own stream: the average is the share due, and
+a share too small for one animal is the chance of losing one. The last animal
+goes the same way, and the colony with it.
 
 ### Old age
 
@@ -129,8 +136,9 @@ prey.
 | Grown | A share of the colony an hour, by how exposed an animal of its mean size still is: near none for an amano |
 | Behind a shell | A small part of either |
 
-An animal hides where its habitat has room, so a sparse colony is hard to find
-and a crowded one lies half in the open. Fish hold a breeding colony small
+An animal hides where its habitat has room, as [fry](/subsystems/livestock/#predation)
+do in rock and leaves: a sparse colony is hard to find and a crowded one lies
+half in the open. A hardier animal is taken less, as a hardier fish is. Fish hold a breeding colony small
 rather than wipe it out, and one with no fish over it fills its habitat. What
 the fish catch goes into their guts as food; what they have no room for is
 waste.
@@ -151,6 +159,7 @@ and `preyVulnerabilityExponent` set their hunters as they do a fry's.
 | [Water & gases](/subsystems/water-and-gases/) | Oxygen, CO₂, pH, KH and GH | Oxygen drawn and CO₂ breathed out, in the hour's shared solve |
 | [Plants](/subsystems/plants/) | Leaf area as habitat; plant power as shelter | — |
 | [Actions](/subsystems/actions/) | — | Adding by the head and picking out a share write the stock directly |
+| [State & persistence](/subsystems/state-and-persistence/) | The tank's draw stream, one draw an hour for each colony | The advanced stream position |
 | [Alerts & logging](/subsystems/alerts-and-logging/) | — | `colony-died` when one dies out |
 
 ## Source
