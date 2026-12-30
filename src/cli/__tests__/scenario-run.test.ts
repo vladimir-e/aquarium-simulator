@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { DEFAULT_CONFIG } from '../../simulation/config/index.js';
 import { scheduledLightHistory } from '../../simulation/equipment/index.js';
 import { refusalsOf } from '../scenarios/command.js';
-import { READINGS } from '../scenarios/readings.js';
+import { TABLE } from '../scenarios/readings.js';
 import { toJson } from '../scenarios/report.js';
 import { runScenario, sampleDays } from '../scenarios/run.js';
 import { findSetup, keeperOf, openTank, type Setup } from '../scenarios/setups.js';
@@ -69,7 +69,7 @@ describe('runScenario', () => {
 
   it('samples each reading once per sample day', () => {
     expect(result.days).toEqual([1, 2]);
-    for (const reading of READINGS) expect(result.cells[reading.id]).toHaveLength(2);
+    for (const reading of TABLE) expect(result.cells[reading.id]).toHaveLength(2);
   });
 
   it('traces every hour of the traced day, starting at hour 0', () => {
@@ -100,7 +100,7 @@ describe('runScenario', () => {
   it('writes JSON that parses, keyed by label then reading, each species’ count after them', () => {
     const parsed = JSON.parse(toJson([{ label: 'nano', result }])) as Record<string, Record<string, unknown>>;
     const species = ['betta', 'anubias', 'java_fern'].map((name) => `alive.${name}`);
-    expect(new Set(Object.keys(parsed.nano!))).toEqual(new Set([...READINGS.map((r) => r.id), ...species]));
+    expect(new Set(Object.keys(parsed.nano!))).toEqual(new Set([...TABLE.map((r) => r.id), ...species]));
     expect(Object.values(parsed.nano!['alive.anubias'] as object)).toEqual([2, 2]);
   });
 });

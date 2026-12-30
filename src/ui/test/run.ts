@@ -1,19 +1,19 @@
 import { DEFAULT_CONFIG } from '../../simulation/config/index.js';
-import {
-  applyAction,
-  createSimulation,
-  tick,
-  type SimulationState,
-} from '../../simulation/index.js';
-import { snapshotFromState, type RunSnapshot } from '../run/index.js';
-
-export interface Run {
-  state: SimulationState;
-  history: RunSnapshot[];
-}
+import { applyAction, createSimulation, type SimulationState } from '../../simulation/index.js';
+import { carryRun, changeRun, openRun, type Run } from '../run/index.js';
 
 export function bare(state: SimulationState = createSimulation({ tankCapacity: 200 })): Run {
-  return { state, history: [snapshotFromState(state)] };
+  return openRun(state, DEFAULT_CONFIG);
+}
+
+/** A tank carried `hours` on, fed by hand each day. */
+export function fed(state: SimulationState, hours: number): Run {
+  let run = bare(state);
+  for (let hour = 0; hour < hours; hour += 24) {
+    run = changeRun(run, applyAction(run.state, { type: 'feed', amount: 0.5 }).state, DEFAULT_CONFIG);
+    run = carryRun(run, state.tick + Math.min(hour + 24, hours), { schedule: [] }, DEFAULT_CONFIG);
+  }
+  return run;
 }
 
 /**
@@ -28,12 +28,5 @@ export function stocked(): Run {
   for (let i = 0; i < 2; i++) {
     state = applyAction(state, { type: 'addPlant', species: 'anubias' }).state;
   }
-
-  const history = [snapshotFromState(state)];
-  for (let hour = 0; hour < 24 * 10; hour++) {
-    if (hour % 24 === 0) state = applyAction(state, { type: 'feed', amount: 0.5 }).state;
-    state = tick(state, DEFAULT_CONFIG);
-    history.push(snapshotFromState(state));
-  }
-  return { state, history };
+  return fed(state, 24 * 10);
 }

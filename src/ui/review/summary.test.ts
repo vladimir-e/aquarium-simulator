@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { runLength, runTallies } from './summary';
-import type { RunAggregates } from '../run/index.js';
+import type { Tallies } from '../../keeper/index.js';
 
-const RUN: RunAggregates = {
-  ticks: 1622,
+const RUN: Tallies = {
+  hours: 1622,
   deaths: 2,
   births: 18,
   alerts: 6,
@@ -11,7 +11,7 @@ const RUN: RunAggregates = {
 };
 
 describe('runTallies', () => {
-  it('reads each tally straight off the aggregates', () => {
+  it('reads each tally straight off the run', () => {
     const tallies = runTallies(RUN, 'metric');
     expect([tallies.deaths.value, tallies.births.value, tallies.alerts.value]).toEqual(['2', '18', '6']);
   });
@@ -25,10 +25,10 @@ describe('runTallies', () => {
 describe('runLength', () => {
   it('states the run in ticks and as elapsed time', () => {
     expect(runLength(RUN)).toBe('1622 ticks · 67d 14h');
-    expect(runLength({ ...RUN, ticks: 1 })).toBe('1 tick · 1h');
+    expect(runLength({ ...RUN, hours: 1 })).toBe('1 tick · 1h');
   });
 
   it('says zero rather than an elapsed time of nothing', () => {
-    expect(runLength({ ...RUN, ticks: 0 })).toBe('0 ticks');
+    expect(runLength({ ...RUN, hours: 0 })).toBe('0 ticks');
   });
 });

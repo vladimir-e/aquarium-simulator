@@ -1,18 +1,18 @@
 /**
- * The sim hook as a section sees it: real engine state, the buffer behind it,
+ * The sim hook as a section sees it: real engine state, the history behind it,
  * and a fresh `vi.fn()` conjured for every callback the section reaches for.
  * Sections drive the world only through those callbacks, so a test asserts on
  * the call rather than on the state that would have come back.
  */
 
 import { vi } from 'vitest';
-import type { SimulationState } from '../../simulation/index.js';
+import { DEFAULT_CONFIG, type SimulationState } from '../../simulation/index.js';
+import { historyOf, type History } from '../../keeper/index.js';
 import type { useSimulation } from '../hooks/useSimulation';
-import { accrueLogs, accrueTicks, emptyAggregates, type RunSnapshot } from '../run/index.js';
 
 export function stubSim(
   state: SimulationState,
-  history: RunSnapshot[] = [],
+  history: History = historyOf(state, DEFAULT_CONFIG),
   rest: Partial<ReturnType<typeof useSimulation>> = {}
 ): ReturnType<typeof useSimulation> {
   const cache = new Map<string, ReturnType<typeof vi.fn>>();
@@ -20,10 +20,6 @@ export function stubSim(
     state,
     tankId: 0,
     history,
-    aggregates: accrueTicks(
-      accrueLogs(emptyAggregates(), state.logs),
-      Math.max(0, history.length - 1)
-    ),
     ...rest,
   };
   return new Proxy(values, {

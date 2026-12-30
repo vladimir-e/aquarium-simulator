@@ -38,13 +38,14 @@ never had.
 ## Running forward
 
 `runForward` takes a tank, a keeper, a config and a length — some days, or until a
-tick — and returns three things.
+tick — and returns two things.
 
 | Returned | What it is |
 |---|---|
 | `state` | The tank at the end |
-| `history` | The tank as it stood once a day at 14:00, lights on, and at any other tick asked for. The tank it starts from is not among them |
-| `refusals` | Each chore the tank would not take, when, and the reason. A chore with nothing to do — a scrub of clean glass, a feed with no fish, a sale with no fry — is not a refusal; one that asks for what cannot be done always is. An hour no day has, or a period under a day, throws instead: no tank could run it |
+| `history` | What was read off it on the way, and what was done to it |
+
+An hour no day has, or a period under a day, throws: no tank could run it.
 
 ```ts
 import { createSimulation, DEFAULT_CONFIG } from 'aquarium-simulator';
@@ -58,17 +59,53 @@ const keeper: Keeper = {
   ],
 };
 
-const { state, history, refusals } = runForward(createSimulation({ tankCapacity: 60 }), {
+const { state, history } = runForward(createSimulation({ tankCapacity: 60 }), {
   keeper,
   config: DEFAULT_CONFIG,
   days: 90,
 });
+
+history.readings.no3; // NO₃ in ppm, one value a sample
+history.chores; // [{ tick: 19, type: 'waterChange', message: '…' }, …]
 ```
 
 A run adds nothing of its own: it is the engine ticked by hand with the same
 actions. Chores are timed off the tank's own clock, so the same tank and keeper
 live the same life every time, and two runs end to end live what one straight
 through does. An empty schedule is a tank left alone.
+
+## History
+
+A history is a table of plain data: a row a sample, a column a reading.
+
+| Part | What it holds |
+|---|---|
+| `ticks` | When each sample was taken |
+| `readings` | A column for each reading: temperature, the nitrogen forms, gases, pH and hardness, nutrients, water level, light, food, waste and mulm, both guilds of bacteria, the planting, the fish, each colony and each bloom. Null where the tank has nothing to read it off |
+| `alive` | How many of each species stood at each sample, snails and shrimp by their head count |
+| `chores` | Each chore that changed the tank, on the tick the keeper came to it |
+| `refusals` | Each chore the tank would not take, when, and the reason |
+| `tallies` | What the run added up to: its hours, deaths, births, alerts, and litres of water changed |
+
+A reading is defined once — a name, a unit and how it is read off a tank — and
+its value is kept in the engine's units, unrounded. °F, a kit's floor under KH and
+decimal places belong to whoever prints it.
+
+Samples fall once a day at 14:00, lights on, unless `sampleEvery` asks for them
+closer together: every hour, or every six, the 14:00 sample always among them
+where the day divides evenly. `sampleAt` names ticks beside those. The tank a run
+starts from is not among its samples; `historyOf` reads a single one off a tank as
+it stands. 300 days of hours come to a few megabytes.
+
+A chore with nothing to do — a scrub of clean glass, a feed with no fish, a sale
+with no fry — leaves no mark; one that asks for what cannot be done is always
+refused.
+
+`joinHistory` puts two histories end to end, and the histories of two runs back to
+back join into the history of the one run. A tick both sampled reads as the later
+has it, which is how a change made by hand between ticks is read. `lastSamples`
+keeps the end of a history. A run hands no raw states back: `observe` is called
+with the tank each hour leaves.
 
 ## Source
 

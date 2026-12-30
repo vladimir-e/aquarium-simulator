@@ -75,7 +75,7 @@ describe('SetupSection', () => {
 
   it('sends a preset pick through the confirmation once the tank has been touched', () => {
     const onLoad = vi.fn();
-    renderSection(stubSim(planted, [], { untouched: false }), { onLoad });
+    renderSection(stubSim(planted, undefined, { untouched: false }), { onLoad });
 
     fireEvent.click(within(group('Presets')).getByRole('button', { name: 'Reset' }));
     expect(onLoad).not.toHaveBeenCalled();
@@ -88,7 +88,7 @@ describe('SetupSection', () => {
 
   it('opens a pick at once from a tank that stands as it was opened', () => {
     const onLoad = vi.fn();
-    renderSection(stubSim(planted, [], { untouched: true }), { onLoad });
+    renderSection(stubSim(planted, undefined, { untouched: true }), { onLoad });
 
     fireEvent.click(within(group('Presets')).getAllByRole('button', { name: 'Open' })[0]);
     expect(onLoad).toHaveBeenCalledWith('bare');

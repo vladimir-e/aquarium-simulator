@@ -9,10 +9,10 @@ import type { SimulationState } from '../../simulation/index.js';
 import { ammoniaAlertLine, waterLevelAlertLine } from '../../simulation/alerts/index.js';
 import type { TunableConfig } from '../../simulation/config/index.js';
 import { alertLines } from '../../simulation/livestock/tolerance.js';
-import { getDgh, getPpm, kitDkh } from '../../simulation/resources/index.js';
-import { getPh } from '../../simulation/core/carbonate.js';
+import { READINGS } from '../../keeper/index.js';
 import { getTemperatureUnit, toDisplayTemperature, type UnitSystem } from '../utils/units.js';
 import type { NutrientReading } from './flora.js';
+import { kitKh } from './history.js';
 import type { Status } from './status.js';
 import { classifyAmmonia, classifyLevel, classifyVital, type VitalKey } from './vitals.js';
 
@@ -80,17 +80,16 @@ export function readingAt(key: FixedWaterKey, value: number): number {
 
 /** The canonical readings, in reading order: °C, pH, dKH, dGH, % of capacity, ppm. */
 export function waterValues(state: SimulationState): Record<WaterKey, number> {
-  const r = state.resources;
-  const capacity = state.tank.capacity;
+  const { temp, ph, kh, gh, level, tan, no2, no3 } = READINGS;
   return {
-    temperature: r.temperature,
-    ph: getPh(r),
-    kh: kitDkh(r.kh, r.water),
-    gh: getDgh(r.gh, r.water),
-    water: capacity > 0 ? (r.water / capacity) * 100 : 0,
-    ammonia: getPpm(r.ammonia, r.water),
-    nitrite: getPpm(r.nitrite, r.water),
-    nitrate: getPpm(r.nitrate, r.water),
+    temperature: temp.read(state),
+    ph: ph.read(state),
+    kh: kitKh(kh.read(state)),
+    gh: gh.read(state),
+    water: level.read(state),
+    ammonia: tan.read(state),
+    nitrite: no2.read(state),
+    nitrate: no3.read(state),
   };
 }
 
@@ -219,8 +218,8 @@ export interface GasReading {
 export function gasReadings(state: SimulationState): GasReading[] {
   const lines = alertLines(state);
   const values: Record<GasKey, number> = {
-    oxygen: state.resources.oxygen,
-    co2: state.resources.co2,
+    oxygen: READINGS.o2.read(state),
+    co2: READINGS.co2.read(state),
   };
 
   return GAS_KEYS.map((key) => {

@@ -1,4 +1,4 @@
-import { READINGS, type Grade } from './readings.js';
+import { TABLE, labelOf, unitOf, type Grade } from './readings.js';
 import type { Cell, ScenarioResult, TraceRow } from './run.js';
 import { headCount, type SimulationState } from '../../simulation/index.js';
 import { LITERS_PER_GALLON, toFahrenheit } from '../units.js';
@@ -55,9 +55,9 @@ function grid(header: string[], rows: Text[][], leftAligned: number): string {
 
 export function renderTable(result: ScenarioResult, { color, label }: { color: boolean; label: string }): string {
   const header = ['reading', 'unit', ...result.days.map((d) => `d${d}`)];
-  const rows = READINGS.filter((r) => !r.sparse || result.cells[r.id].some(({ value }) => value !== null)).map((r) => [
-    { text: r.label },
-    { text: r.unit },
+  const rows = TABLE.filter((r) => !r.sparse || result.cells[r.id].some(({ value }) => value !== null)).map((r) => [
+    { text: labelOf(r) },
+    { text: unitOf(r) },
     ...result.cells[r.id].map((cell) => cellText(cell, r.digits, color)),
   ]);
   const alive = [...result.alive].map(([species, counts]) => `${species.replaceAll('_', ' ')} ${counts.join('/')}`);
@@ -91,7 +91,7 @@ export const ALIVE = 'alive.';
 /** One line per reading and species, so a before/after diff reads reading by reading. */
 export function toJson(results: { label: string; result: ScenarioResult }[]): string {
   const setups = results.map(({ label, result }) => {
-    const readings = READINGS.map((r) => {
+    const readings = TABLE.map((r) => {
       const byDay = Object.fromEntries(
         result.days.map((d, i) => {
           const cell = result.cells[r.id][i]!;

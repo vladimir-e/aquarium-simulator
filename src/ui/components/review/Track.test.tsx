@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, cleanup } from '@testing-library/react';
 import { Track } from './Track';
-import { TRACKS, TRACK_COLORS, seriesExtent, type TrackLine } from '../../review';
+import { TRACK_COLORS, seriesExtent, type TrackLine } from '../../review';
 
 afterEach(cleanup);
 
@@ -10,7 +10,9 @@ const ticks = Array.from({ length: 11 }, (_, i) => i);
 
 function line(values: number[]): TrackLine {
   return {
-    series: TRACKS[0].series[0],
+    key: 'tan',
+    label: 'NH₃',
+    decimals: 3,
     color: TRACK_COLORS[0],
     values,
     extent: seriesExtent(values),

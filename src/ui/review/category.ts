@@ -6,6 +6,7 @@
  */
 
 import type { LogEntry } from '../../simulation/index.js';
+import { isAlert } from '../../keeper/index.js';
 
 /** Bucket a log line belongs to; `sim` is the catch-all for engine chatter. */
 export type LogCategory = 'cycle' | 'user' | 'life' | 'sim';
@@ -64,17 +65,9 @@ export const ALERT_LABEL: Record<AlertKind, string> = {
   water: 'water',
 };
 
-/**
- * A warning that counts as an alert — the mirror of the run aggregates: a
- * death is a life event, not an alert, so only a warning without one counts.
- */
-export function isAlertLog(log: LogEntry): boolean {
-  return log.severity === 'warning' && log.event === undefined;
-}
-
 /** Which vital an alert warning is about, keyed on its event then source. */
 export function classifyAlert(log: LogEntry): AlertKind | null {
-  if (!isAlertLog(log)) return null;
+  if (!isAlert(log)) return null;
   const msg = log.message.toLowerCase();
   switch (log.source) {
     case 'nitrogen-cycle':

@@ -15,7 +15,7 @@ were tuned against.
 Whole-tank behaviour is judged by running grown tanks headless — some of them
 [presets](/reference/presets/), the rest grown to press one mechanic: a cold room
 and a hot one, soft water left to run out, a pair left to breed, snails overfed —
-each under [a keeper](/concepts/the-keeper/), sampled at fixed days and always on the last one. Each reading but the
+each under [a keeper](/concepts/the-keeper/), read off the run's [history](/concepts/the-keeper/#history) at fixed days and always on the last one. Each reading but the
 sizes with no right value, a colony's and a fish's mean mass, is graded against a
 plausibility band:
 

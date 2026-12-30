@@ -3,7 +3,7 @@ import { ChevronDown, ChevronUp } from 'lucide-react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import type { LogEntry } from '../../../simulation/index.js';
 import { DEFAULT_WINDOW, TRACKS, TRACK_PAIRS, type TrackDef } from '../../review';
-import type { RunSnapshot } from '../../run';
+import type { History } from '../../../keeper/index.js';
 import { useIsMobile } from '../../hooks/useMediaQuery';
 import { useSpineOpen } from '../../hooks/useSpineOpen';
 import { useTimeline } from '../../hooks/useTimeline';
@@ -18,7 +18,7 @@ const PAIR_OPTIONS = TRACK_PAIRS.map((pair) => ({ value: pair.id, label: pair.la
 const HISTORY_PATH = '/history';
 
 interface SpineProps {
-  history: RunSnapshot[];
+  history: History;
   logs: LogEntry[];
 }
 

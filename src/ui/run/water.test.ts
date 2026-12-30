@@ -91,12 +91,6 @@ describe('waterValues', () => {
     expect(waterValues(state).water).toBeCloseTo(75, 5);
     expect(waterValues(state).ammonia).toBeCloseTo(0.4, 5);
   });
-
-  it('reads zero level rather than dividing by a capacity of nothing', () => {
-    const state = tank();
-    state.tank.capacity = 0;
-    expect(waterValues(state).water).toBe(0);
-  });
 });
 
 describe('waterReadings', () => {

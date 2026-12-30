@@ -6,7 +6,6 @@ import {
   photoperiodSpans,
   sliceHistory,
   sliceLogs,
-  snapshotAtTick,
   trackLines,
   windowRange,
   type AlertMark,
@@ -16,11 +15,11 @@ import {
   type TrackDef,
   type TrackLine,
 } from '../review';
-import type { RunSnapshot } from '../run';
+import type { History } from '../../keeper/index.js';
 import { useScrub, type Scrub } from './useScrub';
 
 export interface Timeline {
-  /** The span every surface measures itself against, or null on an empty buffer. */
+  /** The span every surface measures itself against, or null on an empty history. */
   range: TickRange | null;
   /** Tick of each sample, sharing its index with every line's values. */
   ticks: number[];
@@ -36,15 +35,15 @@ export interface Timeline {
   alerts: AlertMark[];
   /** The log lines the window holds. */
   logs: LogEntry[];
-  /** The snapshot the playhead stands on, where the window holds one. */
-  snapshot: RunSnapshot | null;
+  /** Which of `ticks` the playhead stands on, where the window holds it. */
+  sample: number | null;
   scrub: Scrub;
 }
 
 /**
  * One derivation of the timeline, so the spine and History cannot draw the same
- * run two ways. The window decides the span — the buffer's last snapshot is the
- * live edge everywhere, and an empty buffer claims nothing — and everything the
+ * run two ways. The window decides the span — the history's last sample is the
+ * live edge everywhere, and an empty one claims nothing — and everything the
  * tracks, the axis and the transcript read comes off it.
  *
  * The axis costs a tick; a track costs a pass over the whole window, and the
@@ -53,7 +52,7 @@ export interface Timeline {
  * draws, and pays for those.
  */
 export function useTimeline(
-  history: RunSnapshot[],
+  history: History,
   logs: LogEntry[],
   window: ReviewWindow
 ): Timeline {
@@ -61,7 +60,7 @@ export function useTimeline(
   const range = useMemo(() => windowRange(history, window), [history, window]);
   const scrub = useScrub(range);
 
-  const ticks = useMemo(() => slice.map((snapshot) => snapshot.tick), [slice]);
+  const { ticks, chores } = slice;
   const lines = useMemo(() => {
     const derived = new Map<string, TrackLine[]>();
     return (defs: TrackDef[]): Record<string, TrackLine[]> =>
@@ -78,11 +77,13 @@ export function useTimeline(
   const windowLogs = useMemo(() => sliceLogs(logs, range), [logs, range]);
   const actions = useMemo(
     () => [
-      ...new Set(windowLogs.filter((log) => categorizeLog(log) === 'user').map((log) => log.tick)),
+      ...new Set([...windowLogs.filter((log) => categorizeLog(log) === 'user'), ...chores].map(({ tick }) => tick)),
     ],
-    [windowLogs]
+    [windowLogs, chores]
   );
   const alerts = useMemo(() => alertMarkers(windowLogs, range), [windowLogs, range]);
+
+  const sample = ticks.indexOf(scrub.at);
 
   return {
     range,
@@ -92,7 +93,7 @@ export function useTimeline(
     actions,
     alerts,
     logs: windowLogs,
-    snapshot: snapshotAtTick(slice, scrub.at),
+    sample: sample < 0 ? null : sample,
     scrub,
   };
 }

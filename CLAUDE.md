@@ -20,7 +20,7 @@ This project follows documentation-driven development:
 | Module | What it is | Imports |
 |---|---|---|
 | `src/simulation` | The engine: state, a tick, actions. `createSimulation` makes one thing, a new empty tank; life goes in by action | nothing of the others |
-| `src/keeper` | Carries a tank forward under a schedule | the engine, through its `index.js` |
+| `src/keeper` | Carries a tank forward under a schedule, and owns the readings its history records | the engine, through its `index.js` |
 | `src/presets` | The tanks to open: recipes the engine grows by running forward, and the grown states saved beside them | the engine and the keeper, through theirs |
 | `src/cli`, `src/ui` | Built on all three | anything below them, internals included |
 
@@ -103,6 +103,7 @@ Task briefs are provided by the maintainer or orchestrator per task — there's 
 - **Health and appetite read a fish's load, not the water** — the toxin stressors charge `fish.load`, which lags the water, so a test that poisons the water and expects a sick fish, or expects her carried brood thinned, has to saturate the fish too (`saturated`, or `poisoned` for ammonia, in `src/simulation/tests/fish.ts`).
 - **A colony's head count is a readout** — `headCount` divides the pooled structure by an animal of the species' `meanSize`, so moving `meanSize` changes every colony's count, appetite and vulnerability at once, and nothing holds a count to write to: add and remove go through `stockColony`, `joinColonies` and `scaleColony`.
 - **Fish and colonies are served food in one `serve` call** — each on its own curve at the level the food ends the hour on; feed either apart and it eats before the other. What the fish catch of a colony reaches their guts after, in `openLivestock`'s `settle`, once deaths have left the hunters that eat.
+- **A reading is defined once, in `src/keeper/readings.ts`** — in the engine's units, unrounded; add it there and every history carries it. The scenario table (`TABLE`) and the UI's `TRACKS` pick readings by id and add only what is theirs: bands, decimals, °F, KH floored at 0. Never compute one off the state again in the CLI or the UI.
 - **`npx tsc --noEmit` alone skips `src/ui`** — the root `tsconfig.json` excludes it; `npm run typecheck` checks the engine and the UI projects both.
 - **Two versions guard a save** — bump the engine's `STATE_VERSION` when the shape of the state or the config, or what a number in them means, changes; the UI's `PERSISTENCE_VERSION` only for its own envelope and preferences. Presets and CLI sessions check the first.
 - **Ids are tank-unique, not process-unique** — two tanks emit the same id sequence, so UI state keyed by organism id must reset when the tank is replaced (`useExpandedRows` is the pattern). A tank's UI identity is `tankId`; seeds are nameable and two tanks can share one.

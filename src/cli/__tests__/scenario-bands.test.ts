@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { alertLines } from '../../simulation/livestock/tolerance.js';
 import { stockColony } from '../../simulation/livestock/colonies/body.js';
-import { READINGS, bandOf, classify, gradeReading, type Band, type Reading, type ReadingId } from '../scenarios/readings.js';
+import { TABLE, bandOf, classify, gradeReading, type Band, type TableId, type TableReading } from '../scenarios/readings.js';
 
 const band: Band = { green: [0, 40], amber: [0, 80], why: '' };
 const LINES = alertLines({ fish: [], colonies: [] });
-const reading = (id: ReadingId): Reading<ReadingId> => READINGS.find((r) => r.id === id)!;
+const reading = (id: TableId): TableReading<TableId> => TABLE.find((r) => r.id === id)!;
 
 describe('band classification', () => {
   it('grades inside green, inside amber only, and outside both', () => {

@@ -1,7 +1,7 @@
 import React from 'react';
 import { DECIMALS, type ReadingBook, type ReadingFlow, type ReadingId } from '../../readings';
 import { seriesExtent, TRACK_COLORS } from '../../review';
-import type { RunSnapshot } from '../../run';
+import { lastSamples, type History } from '../../../keeper/index.js';
 import { Track, formatTrackValue } from '../review/Track';
 import { Drawer } from '../ui/Drawer';
 import { RangeStrip, TONE_TEXT } from '../ui/RangeStrip';
@@ -16,12 +16,13 @@ function Week({
   read,
   decimals,
 }: {
-  history: RunSnapshot[];
-  read: (snapshot: RunSnapshot) => number;
+  history: History;
+  read: (history: History) => number[];
   decimals: number;
 }): React.JSX.Element {
-  const window = history.slice(-WINDOW_HOURS);
-  const values = window.map(read);
+  const window = lastSamples(history, WINDOW_HOURS);
+  const { ticks } = window;
+  const values = read(window);
   const extent = seriesExtent(values);
 
   return (
@@ -29,15 +30,17 @@ function Week({
       <Track
         className="h-10"
         label="The last week"
-        ticks={window.map((snapshot) => snapshot.tick)}
+        ticks={ticks}
         range={
-          window.length === 0
+          ticks.length === 0
             ? null
-            : { minTick: window[0].tick, maxTick: window[window.length - 1].tick }
+            : { minTick: ticks[0], maxTick: ticks[ticks.length - 1] }
         }
         lines={[
           {
-            series: { key: 'reading', label: '', decimals, accessor: read },
+            key: 'reading',
+            label: '',
+            decimals,
             color: TRACK_COLORS[0],
             values,
             extent,
@@ -46,9 +49,9 @@ function Week({
       />
       <div className="flex justify-between text-[11px] text-ink-3">
         <span>
-          {window.length >= WINDOW_HOURS
+          {ticks.length >= WINDOW_HOURS
             ? '7 days'
-            : `${Math.max(1, Math.round(window.length / 24))} d so far`}
+            : `${Math.max(1, Math.round(ticks.length / 24))} d so far`}
         </span>
         <span className="tabular-nums">
           {formatTrackValue(extent.min, decimals)} – {formatTrackValue(extent.max, decimals)}
@@ -76,7 +79,7 @@ interface ReadingDrawerProps {
   /** Which reading is open; null closes the drawer. */
   id: ReadingId | null;
   book: ReadingBook;
-  history: RunSnapshot[];
+  history: History;
   onClose: () => void;
 }
 

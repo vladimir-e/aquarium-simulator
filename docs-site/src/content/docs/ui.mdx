@@ -169,16 +169,16 @@ one band and one tone wherever it shows — in the cycle and among the plant
 foods. The band closes at the engine's alert line, or where the least hardy
 plant starts to take harm if that comes first, and past it the reading is red.
 
-A trend is what the reading did over the last whole day of the snapshot buffer
+A trend is what the reading did over the last whole day of the history
 the keeper left alone — a part-day is a slice of the tank's daily swing, and an
 action is a step the tank did not take — so a reading shows none until the
-buffer holds such a day. A bloom's trend, and a vitality trend, is what the
+history holds such a day. A bloom's trend, and a vitality trend, is what the
 next tick does instead, per day.
 
 Tapping a reading anywhere — the Overview, the Water module, the day's light on
 Gear — opens the same inspector in the drawer: the number at hero size, the band
-stated in the engine's words, the last seven days for a reading the snapshot
-buffer records, and — for the stocks of the nitrogen cycle — what fills them and
+stated in the engine's words, the last seven days for a reading the history
+records, and — for the stocks of the nitrogen cycle — what fills them and
 what drains them, at the rate the next tick will use. A flow arm moving less
 than the precision its unit is read to prints as `none`, and only a stock's net
 — its fills against its drains — ever prints as `steady`; neither prints a
@@ -205,18 +205,20 @@ The dashboard owns the clock; the engine only knows how to advance an hour.
 | ⌘, | Opens the tunables drawer |
 | Ctrl | Stands in for ⌘ on a keyboard without one; on a Mac it is left to the system and the text fields |
 
-Every tick is recorded as a compact vitals snapshot in a rolling buffer of the
-last thirty days. That buffer is what the tracks read, so scrubbing never
-touches the simulation — the tank can keep running while you look at last
-Tuesday. The buffer belongs to the session: a reloaded tank opens with nothing
-to draw, however old it is.
+Play, step and a run forward all carry the tank through
+[the keeper's runner](/concepts/the-keeper/), and its
+[history](/concepts/the-keeper/#history), a sample an hour, is what the tracks
+draw — the series the scenario runner's table prints. The last thirty days are
+kept, 720 samples, so scrubbing never touches the simulation: the tank can keep
+running while you look at last Tuesday. A change made by hand between ticks reads
+the hour again. The history belongs to the session: a reloaded tank opens with
+nothing behind it, however old it is.
 
-Nothing but the timeline honours the tick cursor: a snapshot carries the vitals
-the tracks draw, and none of the bacteria, waste, nutrients or roster a module
-would need to redraw itself at a historical cursor — the reading rows go on
-showing the tank as it is now.
+Nothing but the timeline honours the tick cursor: the history carries no roster,
+balance or rate a module would need to redraw itself at a historical cursor —
+the reading rows go on showing the tank as it is now.
 
-The spine is that buffer along the bottom of every screen. Collapsed it is the
+The spine is that history along the bottom of every screen. Collapsed it is the
 axis alone; the handle expands it onto four tracks sharing that axis.
 
 | Track | Lines |
@@ -224,7 +226,7 @@ axis alone; the handle expands it onto four tracks sharing that axis.
 | Nitrogen | NH₃, NO₂, NO₃ |
 | pH, KH, GH & CO₂ | pH, KH, GH, CO₂ |
 | O₂, temp & level | oxygen, temperature, water level |
-| Populations | fish, fry, plants, green water, film |
+| Populations | every fish, the fry among them, plants, green water, film |
 
 Each line is normalised to its own extent, so a compound at 0.1 ppm and one at
 40 ppm share a band without sharing a scale. That extent is never narrower than
@@ -298,11 +300,12 @@ band or a different word depending on which surface is showing it.
 | The waste pool | The engine's own decomposition of the hour ahead: what the fish, plants and blooms put in, what rots and settles out, each pool's pace and the oxygen its rot takes, and the level the pool holds at |
 | The nitrite peak | The engine's own chain run forward from the hour ahead, without the flora, so it reads as the cycle's alone. Where plants stand, the lamp lights a bloom or a bloom's reserve can grow it in the dark, it names them as what will shift it — either way, since they draw ammonia and shed tissue that rots back into it |
 | Vitality breakdowns | The engine's own per-factor stressor and benefit lists, per organism, read on the hour the next tick settles — plants and the blooms in their one pass, then fish — so a trend is the change that tick makes, a bloom's coverage alike on its row, its reading and its ledger. An organism reads sick while that change shows as a fall at the trend's precision |
-| Tracks | The snapshot buffer, each series normalised to its own extent |
-| Trends | The snapshot buffer's last whole day since the keeper last acted; a bloom's and a vitality trend off the hour ahead |
+| Tracks | The run's history, each series normalised to its own extent |
+| Trends | The history's last whole day since the keeper last acted; a bloom's and a vitality trend off the hour ahead |
 | Event log | The log entries the tick appends, filtered by category, exportable as text |
 | Alert markers | Log entries of alert severity, placed on the timeline axis at the tick they fired |
-| Run tallies | Folded from the event log's lines — deaths and births, fish and plant units and blooms alike, alerts, water changed, whoever changed it |
+| Action marks | Log entries of the reader's own doing and the history's chores, at their ticks |
+| Run tallies | The history's own, off the log's lines — deaths and births, fish and plant units and blooms alike, alerts, water changed, whoever changed it |
 
 ## The tunables
 

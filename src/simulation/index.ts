@@ -93,7 +93,9 @@ export { DEFAULT_CONFIG, TOXINS } from './config/index.js';
 // Resources
 export type { ResourceDefinition, ResourceKey } from './resources/index.js';
 export {
+  getPpm,
   getMassFromPpm,
+  guildPopulation,
   getDkh,
   kitDkh,
   getKhMass,
@@ -127,6 +129,7 @@ export { addTapWater, blend } from './core/blending.js';
 
 // Carbonate chemistry
 export { calciteSaturation, carbonatePh, getPh } from './core/carbonate.js';
+export { MG_PER_G } from './core/chemistry.js';
 
 export type { Effect, EffectTier } from './core/effects.js';
 export { applyEffects } from './core/effects.js';
@@ -174,6 +177,8 @@ export {
   type GasHours,
   LID_TRANSMISSION,
 } from './systems/index.js';
+
+export { freeAmmoniaPpm } from './systems/nitrogen-cycle.js';
 
 // Equipment
 export {
@@ -510,6 +515,7 @@ export {
 } from './systems/fish-health.js';
 export {
   fishMass,
+  fishParams,
   fishSize,
   fishOrganics,
   FISH_COMPOSITION,

@@ -5,7 +5,7 @@ import { DEFAULT_CONFIG } from '../../simulation/config/index.js';
 import { alertLines } from '../../simulation/livestock/tolerance.js';
 import { renderDiff, type Snapshot } from './diff.js';
 import { flagOf } from './schedule-flags.js';
-import { READINGS, bandOf, type Band, type Reading } from './readings.js';
+import { TABLE, bandOf, labelOf, type Band, type TableReading } from './readings.js';
 import { renderHourly, renderTable, toJson } from './report.js';
 import { runScenario, type ScenarioResult } from './run.js';
 import { SETUPS, findSetup, type Setup } from './setups.js';
@@ -66,15 +66,15 @@ export function parseScenarioArgs(argv: string[]): ScenarioArgs {
 
 function renderBands(setups: Setup[]): string {
   const range = ([lo, hi]: readonly [number, number]): string => `${lo}–${hi === Infinity ? '∞' : hi}`;
-  const line = (r: Reading, band: Band): string =>
-    `${r.label.padEnd(14)} G ${range(band.green)}  A ${range(band.amber)}${r.ofStart ? ' (× start)' : ''}  — ${band.why}`;
+  const line = (r: TableReading, band: Band): string =>
+    `${labelOf(r).padEnd(14)} G ${range(band.green)}  A ${range(band.amber)}${r.ofStart ? ' (× start)' : ''}  — ${band.why}`;
   const unstocked = alertLines({ fish: [], colonies: [] });
-  const defaults = READINGS.flatMap((r) => {
+  const defaults = TABLE.flatMap((r) => {
     const band = bandOf(r, unstocked);
     return band === undefined ? [] : [line(r, band)];
   });
   const overrides = setups.flatMap((setup) => {
-    const lines = READINGS.flatMap((r) => {
+    const lines = TABLE.flatMap((r) => {
       const band = setup.bands?.[r.id];
       return band === undefined ? [] : [line(r, band)];
     });

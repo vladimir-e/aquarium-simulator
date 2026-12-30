@@ -6,7 +6,7 @@ import { NITRATE_EDGE, OXYGEN_EDGE } from '../../simulation/livestock/tolerance.
 import { NO_ORGANICS, applyAction, createSimulation, type SimulationState } from '../../simulation/index.js';
 import { getMassFromPpm } from '../../simulation/resources/index.js';
 import { readTank, type ReadingBook } from '../readings';
-import { snapshotFromState } from '../run';
+import { historyOf } from '../../keeper/index.js';
 import { ALERT_IDS, activeNeeds, needySections, type Need } from './needs.js';
 import { atReserve } from '../test/gut';
 import { poisoned } from '../../simulation/tests/fish.js';
@@ -18,7 +18,7 @@ function book(state: SimulationState): ReadingBook {
   return readTank({
     state,
     config: DEFAULT_CONFIG,
-    history: [snapshotFromState(state)],
+    history: historyOf(state, DEFAULT_CONFIG),
     units: 'metric',
   });
 }

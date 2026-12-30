@@ -1,26 +1,25 @@
 import { describe, it, expect } from 'vitest';
-import type { RunSnapshot } from '../run';
+import { historyOver } from '../test/history';
 import {
   normalize,
   seriesExtent,
-  snapshotAtTick,
   trackLines,
   TRACKS,
   TRACK_COLORS,
   TRACK_PAIRS,
 } from './tracks';
 
-const history = [
-  { tick: 0, ammonia: 0, nitrite: 0.2, nitrate: 10 },
-  { tick: 1, ammonia: 0.5, nitrite: 0.1, nitrate: 20 },
-  { tick: 2, ammonia: 1, nitrite: 0.3, nitrate: 40 },
-] as RunSnapshot[];
+const history = historyOver([0, 1, 2], {
+  tan: (tick) => [0, 0.5, 1][tick],
+  no2: (tick) => [0.2, 0.1, 0.3][tick],
+  no3: (tick) => [10, 20, 40][tick],
+});
 
 describe('the four tracks', () => {
   it('covers the tank in four groups and nothing twice', () => {
     expect(TRACKS.map((t) => t.id)).toEqual(['nitrogen', 'ph-co2', 'o2-temp', 'population']);
-    const keys = TRACKS.flatMap((t) => t.series.map((s) => s.key));
-    expect(new Set(keys).size).toBe(keys.length);
+    const drawn = TRACKS.flatMap((t) => t.series.map((s) => s.reading));
+    expect(new Set(drawn).size).toBe(drawn.length);
   });
 
   it('colours a line by its place in its own track, never by status', () => {
@@ -68,12 +67,5 @@ describe('normalize', () => {
 
   it('has nothing to place on an empty window', () => {
     expect(seriesExtent([])).toEqual({ min: 0, max: 0 });
-  });
-});
-
-describe('snapshotAtTick', () => {
-  it('finds the exact tick, and nothing near it', () => {
-    expect(snapshotAtTick(history, 1)?.tick).toBe(1);
-    expect(snapshotAtTick(history, 9)).toBeNull();
   });
 });

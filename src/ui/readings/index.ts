@@ -76,7 +76,8 @@ import {
   type SpeciesGroup,
   type NutrientReading,
   type PopulationRosterRow,
-  type RunSnapshot,
+  recorded,
+  type RecordedId,
   type Status,
   type StoresFigure,
   type StockedBand,
@@ -90,6 +91,7 @@ import {
   dayTrend,
   printsAsZero,
 } from '../run';
+import { BLOOM_READING, type History } from '../../keeper/index.js';
 import { categorizeLog } from '../review/category.js';
 import {
   COVERAGE_DECIMALS,
@@ -142,8 +144,8 @@ export interface ReadingView {
   net: string | null;
   fills: ReadingFlow[];
   drains: ReadingFlow[];
-  /** The reading's line in the history buffer, in display units, where it has one. */
-  series: ((snapshot: RunSnapshot) => number) | null;
+  /** The reading's column in the history, in display units, where it has one. */
+  series: Series | null;
 }
 
 /**
@@ -231,11 +233,29 @@ export interface ReadingBook {
 export interface TankInput {
   state: SimulationState;
   config: TunableConfig;
-  history: RunSnapshot[];
+  history: History;
   units: UnitSystem;
 }
 
-type Series = (snapshot: RunSnapshot) => number;
+type Series = (history: History) => number[];
+
+const RECORDED: Partial<Record<ReadingId, RecordedId>> = {
+  ammonia: 'tan',
+  nitrite: 'no2',
+  nitrate: 'no3',
+  nitrateDemand: 'no3',
+  phosphate: 'po4',
+  potassium: 'k',
+  iron: 'fe',
+  temperature: 'temp',
+  ph: 'ph',
+  kh: 'kh',
+  gh: 'gh',
+  level: 'level',
+  oxygen: 'o2',
+  co2: 'co2',
+  ...BLOOM_READING,
+};
 
 /**
  * The buffer and the readings taken off it, in the units the reader is on — so
@@ -243,30 +263,22 @@ type Series = (snapshot: RunSnapshot) => number;
  * scales.
  */
 interface Tape {
-  history: RunSnapshot[];
+  history: History;
   /** The tick the keeper last acted on: the buffer before it is another tank's. */
   since: number;
-  series: Partial<Record<ReadingId, Series>>;
+  seriesOf: (id: ReadingId) => Series | null;
 }
 
-function tapeOf(state: SimulationState, history: RunSnapshot[], units: UnitSystem): Tape {
+function tapeOf(state: SimulationState, history: History, units: UnitSystem): Tape {
   const acted = state.logs.filter((log) => categorizeLog(log) === 'user');
   return {
     history,
     since: acted.length > 0 ? acted[acted.length - 1].tick : -Infinity,
-    series: {
-      ammonia: (s) => s.ammonia,
-      nitrite: (s) => s.nitrite,
-      nitrate: (s) => s.nitrate,
-      nitrateDemand: (s) => s.nitrate,
-      temperature: (s) => toDisplayTemperature(s.temperature, units),
-      ph: (s) => s.ph,
-      kh: (s) => s.kh,
-      gh: (s) => s.gh,
-      level: (s) => s.waterPct,
-      oxygen: (s) => s.oxygen,
-      co2: (s) => s.co2,
-      ...mapKinds((kind): Series => (s) => s.algae[kind]),
+    seriesOf: (id): Series | null => {
+      const reading = RECORDED[id];
+      if (reading === undefined) return null;
+      if (reading !== 'temp') return (run) => recorded(run, reading);
+      return (run) => recorded(run, reading).map((celsius) => toDisplayTemperature(celsius, units));
     },
   };
 }
@@ -348,13 +360,14 @@ const DAY = 24;
  * not take.
  */
 function measuredTrend(tape: Tape, id: ReadingId): string | null {
-  const read = tape.series[id];
+  const read = tape.seriesOf(id);
   if (!read) return '';
-  const { history } = tape;
-  const last = history[history.length - 1];
-  const first = history[history.length - 1 - DAY];
-  if (!first || first.tick !== last.tick - DAY || first.tick < tape.since) return null;
-  return dayTrend(read(last) - read(first), DECIMALS[id]);
+  const { ticks } = tape.history;
+  const last = ticks.length - 1;
+  const first = last - DAY;
+  if (first < 0 || ticks[first] !== ticks[last] - DAY || ticks[first] < tape.since) return null;
+  const values = read(tape.history);
+  return dayTrend(values[last] - values[first], DECIMALS[id]);
 }
 
 function toleranceSentence(
@@ -392,7 +405,7 @@ function fromWater(id: ReadingId, tape: Tape, source: WaterSource): ReadingView 
     net: source.net ?? null,
     fills: source.fills ?? [],
     drains: source.drains ?? [],
-    series: tape.series[id] ?? null,
+    series: tape.seriesOf(id),
   };
 }
 
@@ -468,7 +481,7 @@ function nutrientView(id: DemandId, reading: NutrientReading, line: number, tape
     net: null,
     fills,
     drains: [],
-    series: tape.series[id] ?? null,
+    series: tape.seriesOf(id),
   };
 }
 
@@ -540,7 +553,7 @@ function bloomView(kind: AlgaeKind, state: SimulationState, ahead: HourAhead, ta
     net: null,
     fills: [],
     drains: [],
-    series: tape.series[kind] ?? null,
+    series: tape.seriesOf(kind),
   };
 }
 
@@ -700,7 +713,7 @@ export function readTank({ state, config, history, units }: TankInput): ReadingB
       net: null,
       fills: [],
       drains: [],
-      series: tape.series.oxygen ?? null,
+      series: tape.seriesOf('oxygen'),
     },
     co2: {
       id: 'co2',
@@ -715,7 +728,7 @@ export function readTank({ state, config, history, units }: TankInput): ReadingB
       net: null,
       fills: [],
       drains: [],
-      series: tape.series.co2 ?? null,
+      series: tape.seriesOf('co2'),
     },
     nitrateDemand: nutrientView('nitrateDemand', nutrient('nitrate'), lines.nitrate, tape, nitrateFills),
     phosphate: nutrientView('phosphate', nutrient('phosphate'), lines.nitrate, tape),

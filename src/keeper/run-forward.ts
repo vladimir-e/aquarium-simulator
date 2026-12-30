@@ -1,7 +1,11 @@
 import { tick, type SimulationState, type TunableConfig } from '../simulation/index.js';
 import { doChore, switchOn } from './chores.js';
-import { sampler, type History } from './history.js';
-import { HOURS_PER_DAY, KEEPER_HOUR, isDue, isOut, isOutage, switchedDevices, type Chore, type Keeper } from './schedule.js';
+import { emptyHistory, sampleInto, type History } from './history.js';
+import { HOURS_PER_DAY, KEEPER_HOUR, isDue, isOut, isOutage, switchedDevices, type Keeper } from './schedule.js';
+import { tally } from './tallies.js';
+
+/** Mid-afternoon, lights on — when a keeper reaches for the test kit, before the day's chores. */
+export const SAMPLE_HOUR = 14;
 
 export type RunLength = { days: number; untilTick?: never } | { untilTick: number; days?: never };
 
@@ -10,20 +14,15 @@ export type RunOptions = RunLength & {
   config: TunableConfig;
   /** Called with the tank every hour of the run leaves, the one it starts from left out. */
   observe?: (state: SimulationState) => void;
-  /** Ticks to sample beside the daily ones, the one the run starts from left out. */
+  /** Hours between the samples the history takes, whole and 1 or more, counted so they fall on `SAMPLE_HOUR`; once a day when left out. */
+  sampleEvery?: number;
+  /** Ticks to sample beside those, the one the run starts from left out. */
   sampleAt?: Iterable<number>;
 };
-
-export interface Refusal {
-  tick: number;
-  type: Chore['type'];
-  message: string;
-}
 
 export interface Run {
   state: SimulationState;
   history: History;
-  refusals: Refusal[];
 }
 
 /**
@@ -35,10 +34,13 @@ export interface Run {
  * it on.
  */
 export function runForward(start: SimulationState, options: RunOptions): Run {
-  const { keeper, config, observe } = options;
+  const { keeper, config, observe, sampleEvery = HOURS_PER_DAY } = options;
   const { hour = KEEPER_HOUR } = keeper;
   if (!Number.isInteger(hour) || hour < 0 || hour >= HOURS_PER_DAY) {
     throw new RangeError(`runForward: a keeper's hour is a whole one from 0 to 23, got ${hour}`);
+  }
+  if (!Number.isInteger(sampleEvery) || sampleEvery < 1) {
+    throw new RangeError(`runForward: samples come every so many whole hours, 1 or more, got ${sampleEvery}`);
   }
   for (const entry of keeper.schedule) {
     if ('every' in entry && (!Number.isInteger(entry.every) || entry.every < 1)) {
@@ -46,9 +48,8 @@ export function runForward(start: SimulationState, options: RunOptions): Run {
     }
   }
   const end = options.days === undefined ? options.untilTick : start.tick + options.days * HOURS_PER_DAY;
-  const sample = sampler(options.sampleAt);
-  const history: History = [];
-  const refusals: Refusal[] = [];
+  const asked = new Set(options.sampleAt);
+  const history = emptyHistory();
 
   const outages = switchedDevices(keeper).filter(
     (device) => start.equipment[device].enabled || isOut(keeper, device, start.tick - 1, hour)
@@ -65,12 +66,15 @@ export function runForward(start: SimulationState, options: RunOptions): Run {
       const result = doChore(state, action, config);
       const alreadyOut =
         action.type === 'switchOff' && outages.includes(action.device) && !state.equipment[action.device].enabled && isOutage(action.hours);
-      if (result.refused && !alreadyOut) refusals.push({ tick: state.tick, type: action.type, message: result.message });
+      const mark = { tick: state.tick, type: action.type, message: result.message };
+      if (result.state !== state) history.chores.push(mark);
+      else if (result.refused && !alreadyOut) history.refusals.push(mark);
       state = result.state;
     }
     state = tick(state, config);
     observe?.(state);
-    sample(history, state);
+    if (state.tick % sampleEvery === SAMPLE_HOUR % sampleEvery || asked.has(state.tick)) sampleInto(history, state, config);
   }
-  return { state, history, refusals };
+  history.tallies = tally(state.logs.slice(start.logs.length), state.tick - start.tick);
+  return { state, history };
 }

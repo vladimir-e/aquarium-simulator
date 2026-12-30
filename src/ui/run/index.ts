@@ -1,15 +1,12 @@
 export {
   RUN_HISTORY_CAP,
-  type RunSnapshot,
-  snapshotFromState,
-  appendRunSnapshot,
+  type RecordedId,
+  type Run,
+  carryRun,
+  changeRun,
+  openRun,
+  recorded,
 } from './history.js';
-export {
-  type RunAggregates,
-  emptyAggregates,
-  accrueLogs,
-  accrueTicks,
-} from './aggregates.js';
 export {
   type SpeedPreset,
   SPEED_PRESETS,

@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest';
 import {
   categorizeLog,
   filterLogs,
-  isAlertLog,
   classifyAlert,
   LOG_FILTERS,
 } from './category';
@@ -13,7 +12,7 @@ describe('categorizeLog', () => {
     const offshoot = createLog(1, 'simulation', 'info', 'Java Fern branched', 'plant-propagated');
 
     expect(categorizeLog(offshoot)).toBe('life');
-    expect(isAlertLog(offshoot)).toBe(false);
+    expect(classifyAlert(offshoot)).toBeNull();
   });
 
   it('tags any lifecycle event as life, regardless of source', () => {
@@ -66,18 +65,6 @@ describe('filterLogs', () => {
       const hasCreated = shown.some((l) => l.message === 'created');
       expect(hasCreated).toBe(filter === 'all');
     }
-  });
-});
-
-describe('isAlertLog', () => {
-  it('counts chemistry and plant-death warnings', () => {
-    expect(isAlertLog(createLog(1, 'nitrogen-cycle', 'warning', 'high ammonia'))).toBe(true);
-    expect(isAlertLog(createLog(1, 'simulation', 'warning', 'plant died', 'plant-died'))).toBe(false);
-  });
-
-  it('excludes a fish death (a death, not an alert) and info lines', () => {
-    expect(isAlertLog(createLog(1, 'simulation', 'warning', 'died', 'fish-died'))).toBe(false);
-    expect(isAlertLog(createLog(1, 'user', 'info', 'fed fish'))).toBe(false);
   });
 });
 

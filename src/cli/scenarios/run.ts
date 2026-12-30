@@ -1,11 +1,9 @@
 import type { SimulationState } from '../../simulation/index.js';
-import { getPh } from '../../simulation/core/carbonate.js';
-import type { TunableConfig } from '../../simulation/config/index.js';
-import { SAMPLE_HOUR, runForward, type Refusal } from '../../keeper/index.js';
-import { toFahrenheit } from '../units.js';
-import { headCount } from '../../simulation/livestock/colonies/body.js';
+import type { ToxinVector, TunableConfig } from '../../simulation/config/index.js';
 import { alertLines } from '../../simulation/livestock/tolerance.js';
-import { READINGS, gradeReading, type Grade, type ReadingId } from './readings.js';
+import { SAMPLE_HOUR, historyOf, joinHistory, runForward, type Mark } from '../../keeper/index.js';
+import { toFahrenheit } from '../units.js';
+import { TABLE, gradeReading, type Grade, type TableId, type TableReading } from './readings.js';
 import { isWatched } from './schedule-flags.js';
 import { keeperOf, openTank, type Setup } from './setups.js';
 
@@ -33,12 +31,12 @@ export interface ScenarioResult {
   /** The tank as the run found it. */
   opened: SimulationState;
   days: number[];
-  cells: Record<ReadingId, Cell[]>;
+  cells: Record<TableId, Cell[]>;
   /** Every species the tank held on a sample day, by how many on each. */
   alive: Map<string, number[]>;
   trace: TraceRow[];
   /** Every chore refused, in the tank's making and in the run. */
-  refusals: Refusal[];
+  refusals: Mark[];
 }
 
 interface RunOptions {
@@ -58,58 +56,61 @@ const round = (value: number, digits: number): number => {
   return Math.round(value * factor) / factor;
 };
 
-const traceRow = ({ tick, resources }: SimulationState): TraceRow => ({
-  hour: tick % 24,
-  par: resources.light,
-  tempF: toFahrenheit(resources.temperature),
-  o2: resources.oxygen,
-  co2: resources.co2,
-  ph: getPh(resources),
-});
-
-const headsOf = ({ fish, plants, colonies }: SimulationState): { species: string; count: number }[] => [
-  ...[...fish, ...plants].map(({ species }) => ({ species, count: 1 })),
-  ...colonies.map((colony) => ({ species: colony.species, count: Math.round(headCount(colony)) })),
-];
+const HOURS = 24;
 
 export function runScenario(setup: Setup, { days, config, traceDay }: RunOptions): ScenarioResult {
   const { state: opened, refusals: unmade } = openTank(setup, config);
-  const tickOf = (day: number, hour: number): number => opened.tick + (day - 1) * 24 + hour;
+  const tickOf = (day: number, hour: number): number => opened.tick + (day - 1) * HOURS + hour;
   const marks = sampleDays(days, setup.keeper.schedule.filter(isWatched).map(({ on }) => on));
-  const traceHours = traceDay === undefined ? [] : Array.from({ length: 24 }, (_, hour) => tickOf(traceDay, hour));
+  const readTicks = marks.map((day) => tickOf(day, SAMPLE_HOUR));
+  const traceTicks = traceDay === undefined ? [] : Array.from({ length: HOURS }, (_, hour) => tickOf(traceDay, hour));
 
-  const start = Object.fromEntries(READINGS.map((r) => [r.id, r.read(opened, config)])) as Record<ReadingId, number | null>;
-  const { history, refusals } = runForward(opened, {
+  const lines = new Map<number, ToxinVector>();
+  const run = runForward(opened, {
     keeper: keeperOf(setup, opened),
     config,
-    untilTick: Math.max(tickOf(marks[marks.length - 1]!, SAMPLE_HOUR), ...traceHours),
-    sampleAt: traceHours,
+    untilTick: Math.max(...readTicks, ...traceTicks),
+    sampleAt: traceTicks,
+    observe: (state) => {
+      if (readTicks.includes(state.tick)) lines.set(state.tick, alertLines(state));
+    },
   });
+  const history = joinHistory(historyOf(opened, config), run.history);
+  const { ticks, readings, refusals } = history;
+  const columns = readTicks.map((tick) => ticks.indexOf(tick));
 
-  const cells = Object.fromEntries(READINGS.map((r) => [r.id, [] as Cell[]])) as Record<ReadingId, Cell[]>;
-  const alive = new Map<string, number[]>();
-  const byTick = new Map(history.map((state) => [state.tick, state]));
-  marks.forEach((day, column) => {
-    const state = byTick.get(tickOf(day, SAMPLE_HOUR))!;
-    for (const { species, count } of headsOf(state)) {
-      if (!alive.has(species)) alive.set(species, marks.map(() => 0));
-      alive.get(species)![column]! += count;
-    }
-    const lines = alertLines(state);
-    for (const reading of READINGS) {
-      const raw = reading.read(state, config) ?? (reading.extinct && start[reading.id] !== null ? 0 : null);
-      const value = raw === null ? null : round(raw, reading.digits);
+  const cellsOf = (reading: TableReading<TableId>): Cell[] => {
+    const { id, digits, shown = (value: number): number => value } = reading;
+    const start = readings[id][0]!;
+    return marks.map((day, i) => {
+      const recorded = readings[id][columns[i]!] ?? (reading.extinct && start !== null ? 0 : null);
+      const value = recorded === null ? null : round(shown(recorded), digits);
       const grade = gradeReading(reading, value, {
         day,
         cycled: !setup.uncycled,
-        start: start[reading.id],
-        lines,
+        start: start === null ? null : shown(start),
+        lines: lines.get(readTicks[i]!)!,
         overrides: setup.bands,
       });
-      cells[reading.id].push({ value, grade });
-    }
-  });
+      return { value, grade };
+    });
+  };
 
-  const trace = [opened, ...history].filter(({ tick }) => traceHours.includes(tick)).map(traceRow);
-  return { setup, opened, days: marks, cells, alive, trace, refusals: [...unmade, ...refusals] };
+  const alive = Object.entries(history.alive)
+    .map(([species, counts]) => [species, columns.map((column) => counts[column]!)] as const)
+    .filter(([, counts]) => counts.some((count) => count > 0));
+
+  return {
+    setup,
+    opened,
+    days: marks,
+    cells: Object.fromEntries(TABLE.map((reading) => [reading.id, cellsOf(reading)])) as Record<TableId, Cell[]>,
+    alive: new Map(alive),
+    trace: traceTicks.map((tick) => {
+      const at = ticks.indexOf(tick);
+      const read = (id: 'light' | 'temp' | 'o2' | 'co2' | 'ph'): number => readings[id][at]!;
+      return { hour: tick % HOURS, par: read('light'), tempF: toFahrenheit(read('temp')), o2: read('o2'), co2: read('co2'), ph: read('ph') };
+    }),
+    refusals: [...unmade, ...refusals],
+  };
 }

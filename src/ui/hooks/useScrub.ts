@@ -71,7 +71,7 @@ export function useScrub(range: TickRange | null): Scrub {
 
   /**
    * A `?tick=` the window cannot honour resolves to something else — its oldest
-   * snapshot, or the live edge — and the address has to follow, or a deep link
+   * sample, or the live edge — and the address has to follow, or a deep link
    * leaves the URL naming a tick no surface is standing on.
    */
   const raw = params.get(TICK_PARAM);

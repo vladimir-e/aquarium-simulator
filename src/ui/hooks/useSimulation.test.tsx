@@ -28,8 +28,7 @@ import {
   type SimulationState,
 } from '../../simulation/index.js';
 import { DEFAULT_CONFIG } from '../../simulation/config/index.js';
-import { runForward } from '../../keeper/index.js';
-import { snapshotFromState } from '../run/index.js';
+import { historyOf, joinHistory, runForward } from '../../keeper/index.js';
 
 function seedSessionWithClutch(presetId: PresetId): void {
   seedSession(presetTank(presetId), presetId, {
@@ -332,8 +331,8 @@ describe('useSimulation', () => {
       expect(state.logs.map(({ message }) => message)).toEqual([`Opened preset: ${presetOf('overcrowded').name}`]);
       expect(result.current).toMatchObject({ currentPreset: 'overcrowded', untouched: true, isPlaying: false });
       expect(result.current.tankId).not.toBe(tankId);
-      expect(result.current.history).toHaveLength(1);
-      expect(result.current.aggregates).toMatchObject({ ticks: 0, alerts: 0 });
+      expect(result.current.history.ticks).toHaveLength(1);
+      expect(result.current.history.tallies).toMatchObject({ hours: 0, alerts: 0 });
 
       act(() => {
         vi.advanceTimersByTime(5000);
@@ -681,15 +680,12 @@ describe('useSimulation', () => {
       expect(result.current.isPlaying).toBe(true);
       runOut();
 
-      const straight = runForward(start, { keeper: presetOf('starter-kit').keeper, config: DEFAULT_CONFIG, days: 7 });
-      expect(straight.refusals).toEqual([]);
+      const straight = runForward(start, { keeper: presetOf('starter-kit').keeper, config: DEFAULT_CONFIG, days: 7, sampleEvery: 1 });
+      expect(straight.history.refusals).toEqual([]);
       expect(result.current.state).toEqual(straight.state);
       expect(result.current.isPlaying).toBe(false);
-      expect(result.current.history.map(({ tick: at }) => at)).toEqual(
-        Array.from({ length: 7 * 24 + 1 }, (_, hour) => start.tick + hour)
-      );
-      expect(result.current.aggregates.ticks).toBe(7 * 24);
-      expect(result.current.aggregates.waterChangedL).toBeGreaterThan(0);
+      expect(result.current.history).toEqual(joinHistory(historyOf(start, DEFAULT_CONFIG), straight.history));
+      expect(result.current.history.tallies.waterChangedL).toBeGreaterThan(0);
     });
 
     it('leaves a resized tank to itself: it is new and empty, and the old one’s keeper stays behind', () => {
@@ -732,26 +728,26 @@ describe('useSimulation', () => {
     });
   });
 
-  describe('run history + aggregates', () => {
-    it('seeds history with the initial snapshot', () => {
+  describe('the run’s history', () => {
+    it('seeds history with the tank as it opened', () => {
       const { result } = renderHook(() => useTank('bare'), { wrapper });
 
-      expect(result.current.history).toHaveLength(1);
-      expect(result.current.history[0].tick).toBe(0);
-      expect(result.current.aggregates.ticks).toBe(0);
+      expect(result.current.history.ticks).toHaveLength(1);
+      expect(result.current.history.ticks[0]).toBe(0);
+      expect(result.current.history.tallies.hours).toBe(0);
     });
 
-    it('appends a snapshot and advances run length per step', () => {
+    it('appends samples and advances run length per step', () => {
       const { result } = renderHook(() => useTank('bare'), { wrapper });
 
       act(() => {
         result.current.step();
       });
 
-      const { history, aggregates } = result.current;
-      expect(history.length).toBeGreaterThanOrEqual(2);
-      expect(history[history.length - 1].tick).toBe(24);
-      expect(aggregates.ticks).toBe(24);
+      const { history } = result.current;
+      expect(history.ticks.length).toBeGreaterThanOrEqual(2);
+      expect(history.ticks[history.ticks.length - 1]).toBe(24);
+      expect(history.tallies.hours).toBe(24);
     });
 
     it('counts the water changed off the log', () => {
@@ -761,40 +757,40 @@ describe('useSimulation', () => {
         result.current.executeAction({ type: 'waterChange', amount: 0.25 });
       });
 
-      expect(result.current.aggregates.waterChangedL).toBeCloseTo(10, 5);
+      expect(result.current.history.tallies.waterChangedL).toBeCloseTo(10, 5);
     });
 
-    it('refreshes the current-tick snapshot after a paused water change', () => {
+    it('reads the current tick again after a paused water change', () => {
       seedSessionWithHighAmmonia();
       const { result } = renderHook(() => useTank(), { wrapper: strictWrapper });
-      const lenBefore = result.current.history.length;
+      const lenBefore = result.current.history.ticks.length;
       const tickBefore = result.current.state.tick;
-      const stale = result.current.history[result.current.history.length - 1];
-      expect(stale.ammonia).toBeGreaterThan(0);
+      const stale = result.current.history.readings.tan[lenBefore - 1];
+      expect(stale).toBeGreaterThan(0);
 
       act(() => {
         result.current.executeAction({ type: 'waterChange', amount: 0.5 });
       });
 
-      const fresh = result.current.history[result.current.history.length - 1];
-      expect(result.current.history.length).toBe(lenBefore);
-      expect(fresh.tick).toBe(tickBefore);
-      expect(fresh).toEqual(snapshotFromState(result.current.state));
-      expect(fresh.ammonia).toBeLessThan(stale.ammonia);
+      const { ticks, readings } = result.current.history;
+      expect(ticks).toHaveLength(lenBefore);
+      expect(ticks[lenBefore - 1]).toBe(tickBefore);
+      expect(readings).toEqual(historyOf(result.current.state, DEFAULT_CONFIG).readings);
+      expect(readings.tan[lenBefore - 1]).toBeLessThan(stale);
     });
 
     it('records every intra-step tick of a day step', () => {
       const { result } = renderHook(() => useTank('bare'), { wrapper });
-      const baseline = result.current.history.length;
+      const baseline = result.current.history.ticks.length;
 
       act(() => {
         result.current.step();
       });
 
-      const { history, aggregates } = result.current;
-      const recorded = history.slice(baseline);
-      expect(recorded.map((s) => s.tick)).toEqual(HOURS_OF_A_DAY);
-      expect(aggregates.ticks).toBe(24);
+      const { history } = result.current;
+      const recorded = history.ticks.slice(baseline);
+      expect(recorded).toEqual(HOURS_OF_A_DAY);
+      expect(history.tallies.hours).toBe(24);
     });
 
     it('steps the same day whatever the autoplay speed is set to', () => {
@@ -819,15 +815,15 @@ describe('useSimulation', () => {
 
     it('records each intra-step tick exactly once under StrictMode', () => {
       const { result } = renderHook(() => useTank('bare'), { wrapper: strictWrapper });
-      const baseline = result.current.history.length;
+      const baseline = result.current.history.ticks.length;
 
       act(() => {
         result.current.step();
       });
 
-      const recorded = result.current.history.slice(baseline);
-      expect(recorded.map((s) => s.tick)).toEqual(HOURS_OF_A_DAY);
-      expect(result.current.aggregates.ticks).toBe(24);
+      const recorded = result.current.history.ticks.slice(baseline);
+      expect(recorded).toEqual(HOURS_OF_A_DAY);
+      expect(result.current.history.tallies.hours).toBe(24);
     });
 
     it('counts a chemistry alert once per episode', () => {
@@ -837,13 +833,13 @@ describe('useSimulation', () => {
       act(() => {
         result.current.step();
       });
-      expect(result.current.aggregates.alerts).toBe(1);
+      expect(result.current.history.tallies.alerts).toBe(1);
 
       act(() => {
         result.current.step();
         result.current.step();
       });
-      expect(result.current.aggregates.alerts).toBe(1);
+      expect(result.current.history.tallies.alerts).toBe(1);
     });
   });
 });
