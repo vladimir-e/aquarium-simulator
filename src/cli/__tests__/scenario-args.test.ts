@@ -326,8 +326,8 @@ describe('--bands', () => {
     write.mockRestore();
 
     const [table, own] = text.split('guppy-pair overrides\n') as [string, string];
-    expect(table).toMatch(/^fish .*\(× start\)/m);
-    expect(own).toMatch(/^fish .*\(× start\) to day 30/m);
+    expect(table).toMatch(/^fish .*\(of the start\)/m);
+    expect(own).toMatch(/^fish .*\(of the start\) to day 30/m);
     expect(own.match(/^fish /gm)).toHaveLength(2);
   });
 });

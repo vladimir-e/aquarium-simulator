@@ -17,6 +17,11 @@ const growthRate = (species: PlantSpecies): number => PLANT_SPECIES_DATA[species
 /** Hours a run is given: `pacedDays` at growth rate 1, as the slowest species lives them. */
 const horizon = (pacedDays: number): number => (pacedDays / Math.min(...roster.map(growthRate))) * HOURS_PER_DAY;
 
+/** The roster, slowest first. */
+const byPace = [...roster].sort((a, b) => growthRate(a) - growthRate(b));
+
+const falling = (values: readonly number[]): boolean => values.every((value, i) => i === 0 || value < values[i - 1]!);
+
 const slowerKin = (species: PlantSpecies): PlantSpecies[] =>
   roster.filter(
     (other) =>
@@ -52,7 +57,7 @@ let inTheDark: Record<PlantSpecies, { upkeepShort: number; conditionFalls: numbe
 
 beforeAll(() => {
   toNinety = byRoster((species) => {
-    const grown = fedFreely(species, MIN_PLANTABLE_SIZE, horizon(250), ({ states }) => sizeIn(species, states.at(-1)!) >= 90);
+    const grown = fedFreely(species, MIN_PLANTABLE_SIZE, horizon(400), ({ states }) => sizeIn(species, states.at(-1)!) >= 90);
     const sizes = grown.states.map((budget) => sizeIn(species, budget));
     return { sizes, days: hoursUntil(sizes, (size) => size >= 90) / HOURS_PER_DAY };
   });
@@ -77,8 +82,9 @@ const offshootDays = (species: PlantSpecies): number => {
 };
 
 describe('the roster on its energy budget', () => {
-  it('grows from the smallest plantable unit to size 90 in days that, times its growth rate, every species shares', () => {
-    expect(alike(roster.map((species) => toNinety[species].days * growthRate(species)))).toBe(true);
+  it('takes a slow grower longer to size 90 than its pace alone would: its upkeep keeps more of what it fixes', () => {
+    const paced = byPace.map((species) => toNinety[species].days * growthRate(species));
+    expect(falling(paced)).toBe(true);
   });
 
   it('buds at a cadence that, times its growth rate over its form’s offshoot size, every species shares', () => {
@@ -87,8 +93,9 @@ describe('the roster on its energy budget', () => {
     );
   });
 
-  it('kept dark, runs its upkeep short in days that, times its growth rate, every species shares', () => {
-    expect(alike(roster.map((species) => inTheDark[species].upkeepShort * growthRate(species)))).toBe(true);
+  it('kept dark, runs a slow grower’s upkeep short sooner than its pace alone would, for the same reason', () => {
+    const paced = byPace.map((species) => inTheDark[species].upkeepShort * growthRate(species));
+    expect(falling([...paced].reverse())).toBe(true);
   });
 });
 

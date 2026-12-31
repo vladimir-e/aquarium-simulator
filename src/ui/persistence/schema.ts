@@ -492,6 +492,7 @@ const PlantsConfigSchema = z
     highCo2HalfSaturation: z.number(),
     saturationIrradianceFactor: z.number(),
     baseRespirationRate: z.number(),
+    upkeepExponent: z.number(),
     oxygenHalfSaturation: z.number(),
     co2PerRateUnit: z.number(),
     // Vitality stressor severities

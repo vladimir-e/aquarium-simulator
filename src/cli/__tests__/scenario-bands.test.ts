@@ -51,6 +51,12 @@ describe('band classification', () => {
     expect(gradeReading(fish, 0, { day: 90, cycled: true, start: 0, lines: LINES })).toBeNull();
   });
 
+  it('bands what died as the share of the start it leaves', () => {
+    const died = (value: number, start = 10): unknown => gradeReading(reading('plants_died'), value, { day: 90, cycled: true, start, lines: LINES });
+    expect([died(0), died(1), died(4), died(6), died(25)]).toEqual(['G', 'G', 'A', 'R', 'R']);
+    expect(died(0, 0)).toBeNull();
+  });
+
   it('lets a setup override a band', () => {
     const overrides = { temp: { green: [62, 76], amber: [56, 80], why: '' } } as const;
     expect(gradeReading(reading('temp'), 68, { day: 1, cycled: true, start: 68, lines: LINES })).toBe('R');

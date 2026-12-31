@@ -283,7 +283,7 @@ describe('nitrogen mass', () => {
     let fed = 0;
     let most = 0;
     const heads = ({ colonies }: SimulationState): number => sum(colonies.map(headCount));
-    for (let day = 0; day < 50; day++) {
+    for (let day = 0; day < 120; day++) {
       const meal = day < 20 ? 0.3 : 0;
       fed += meal;
       state = run(

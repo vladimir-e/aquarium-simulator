@@ -29,6 +29,12 @@ export interface TableReading<Id extends ReadingId = ReadingId> {
   cycle?: boolean;
   /** Banded as a share of the tank's starting value. */
   ofStart?: boolean;
+  /**
+   * A running count of what died of another reading's stock: it prints what
+   * died since the tank was opened, and is banded as the share of that stock's
+   * starting count left once they are taken from it.
+   */
+  diedOf?: ReadingId;
   /** Left out of the table where the run never has it. */
   sparse?: boolean;
   /** Reads 0 where the tank started with some and has none left. */
@@ -160,8 +166,12 @@ const DEFINITIONS = [
   {
     id: 'plants',
     digits: 0,
+  },
+  {
+    id: 'plants_died',
+    digits: 0,
     band: { green: [0.9, ANY], amber: [0.5, ANY], why: 'a maintained tank loses the odd stem, not half its plants' },
-    ofStart: true,
+    diedOf: 'plants',
   },
   {
     id: 'plant_size',
@@ -264,9 +274,23 @@ export function bandOf({ band }: Pick<TableReading, 'band'>, lines: ToxinVector)
   return typeof band === 'function' ? band(lines) : band;
 }
 
+/** What a reading's band is a share of, where it is one. */
+export function shareOf({ ofStart, diedOf }: Pick<TableReading, 'ofStart' | 'diedOf'>): string | undefined {
+  if (diedOf !== undefined) return `of the starting ${READINGS[diedOf].name} left after deaths`;
+  return ofStart ? 'of the start' : undefined;
+}
+
+/** A value in the terms its band is in. */
+export function banded(reading: Pick<TableReading, 'ofStart' | 'diedOf'>, value: number, start: number | null): number | null {
+  if (shareOf(reading) === undefined) return value;
+  if (start === null || start <= 0) return null;
+  return reading.diedOf === undefined ? value / start : 1 - value / start;
+}
+
 interface GradeContext {
   day: number;
   cycled: boolean;
+  /** What the tank started with, of the reading or of the stock it counts the dead of. */
   start: number | null;
   /** The tank's `alertLines`. */
   lines: ToxinVector;
@@ -283,6 +307,6 @@ export function gradeReading(
   const own = dayBands(overrides?.[reading.id]).find(({ until = Infinity }) => day <= until);
   const band = own ?? bandOf(reading, lines);
   if (band === undefined) return null;
-  if (!reading.ofStart) return classify(value, band);
-  return start === null || start <= 0 ? null : classify(value / start, band);
+  const read = banded(reading, value, start);
+  return read === null ? null : classify(read, band);
 }

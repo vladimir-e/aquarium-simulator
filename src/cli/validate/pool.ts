@@ -8,7 +8,7 @@ import type { Outcome } from './outcome.js';
 const WORKER = join(dirname(fileURLToPath(import.meta.url)), 'worker.ts');
 
 /** Several times what the longest case takes on a slow machine. */
-const LIMIT_SECONDS = 180;
+const LIMIT_SECONDS = 360;
 
 export interface PoolOptions {
   worker?: string;

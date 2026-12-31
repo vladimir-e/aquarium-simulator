@@ -298,13 +298,13 @@ export function groupPlantsBySpecies(rows: PlantRow[]): PlantSpeciesGroup[] {
 }
 
 /**
- * How much of the floor the planting claims, never at a line it has not
+ * How much of the floor the planting covers, never at a line it has not
  * reached: rounded down while it fits, and up once the planting has outgrown it.
  */
 export function floorPlanted(state: SimulationState): string {
   const cover = READINGS.cover.read(state) ?? 0;
   return isOvergrown(state)
-    ? `floor outgrown · ${Math.ceil(cover * 100)} % claimed`
+    ? `floor outgrown · ${Math.ceil(cover * 100)} % covered`
     : `floor ${sharePercent(cover)} % planted`;
 }
 

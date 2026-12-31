@@ -164,7 +164,8 @@ for every kind.
 | `basePhotosynthesisRate` | Rate one rate unit — 500 cm² of leaf at growth rate 1 — fixes carbon at, at full carbon, saturating light and 20 °C | /hr |
 | `lowCo2HalfSaturation` · `mediumCo2HalfSaturation` · `highCo2HalfSaturation` | CO₂ at which a species of each carbon need photosynthesises at half rate | mg/L |
 | `saturationIrradianceFactor` | Multiple of a species' band low at which its light response saturates — the `Ik` of the light curve | × band low |
-| `baseRespirationRate` | Maintenance per rate unit of leaf at growth rate 1 and 20 °C, in the units photosynthesis is, owed around the clock | /hr |
+| `baseRespirationRate` | Maintenance per rate unit of leaf at upkeep rate 1 and 20 °C, in the units photosynthesis is, owed around the clock | /hr |
+| `upkeepExponent` | Power of a plant's growth rate its upkeep rate runs at: at 1 it owes in step with what it fixes, at 0 every species owes alike | |
 | `oxygenHalfSaturation` | Dissolved O₂ half-saturating a flora's oxygen pace, read against saturated water — what it takes in, mobilises and burns, never the upkeep it owes | mg/L |
 | `co2PerRateUnit` | CO₂ carried by one rate unit, fixed and released alike; oxygen derives from it at the molar ratio | mg |
 

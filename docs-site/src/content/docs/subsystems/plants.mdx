@@ -22,16 +22,18 @@ cut loose at its form's size. Low condition sheds tissue.
 |---|---|---|
 | Photosynthesis on PAR | <Badge text="settled" variant="success" /> | Jassby–Platt `tanh(PAR/Ik)`, per plant, on the light at its own mean leaf against its own saturating irradiance. |
 | Rated by leaf | <Badge text="settled" variant="success" /> | Photosynthesis, maintenance, plant power and tissue run on leaf area, in rate units of 500 cm², so a full sword counts for more than a full carpet patch. |
-| Metabolic pace | <Badge text="settled" variant="success" /> | Every flora fixes and burns at its growth rate against a leaf at 1, so a monte carlo's leaf runs 1.8×, an anubias's 0.3×, green water 10× and film 4×. |
+| Metabolic pace | <Badge text="scaffolding" variant="caution" /> | Every flora fixes at its growth rate against a leaf at 1, so a monte carlo's leaf runs 1.8×, an anubias's 0.3×, green water 10× and film 4×. A plant's upkeep follows it far less steeply, at the growth rate to the power 0.43 (`upkeepExponent`): a scaling borrowed from across lake plants, not measured on these species. |
 | Temperature | <Badge text="settled" variant="success" /> | Warmth speeds what a plant owes without end, and what it takes in only as far as its band: past either edge intake falls away, and a few degrees past the hot one it no longer covers upkeep and the plant starves. Every flora shares one steepness, about a doubling per 10 °C. |
 | Carbon–oxygen exchange | <Badge text="settled" variant="success" /> | One yield, run both ways: what the reserve takes in is fixed and everything burned releases it, oxygen derived at the molar ratio rather than from a second constant. |
 | Maintenance | <Badge text="settled" variant="success" /> | Owed around the clock and paid first. Oxygen paces what a plant mobilises and burns, never the upkeep it owes nor what it fixes. |
 | The shortfall | <Badge text="settled" variant="success" /> | Maintenance the reserve cannot pay is a damage rate off the hour's own budget: a plant starves when its reserve runs out, not when a day runs dark. |
 | Reserve | <Badge text="settled" variant="success" /> | Photosynthate in grams, up to full per gram of tissue. A full reserve caps photosynthesis, and it carries a plant through the night. |
 | Stores | <Badge text="settled" variant="success" /> | One per nutrient, above what the tissue itself carries, filled toward Q_max past need: a planting is a nitrate sink between doses. |
+| Going without food | <Badge text="missing" variant="danger" /> | A plant spends every store down to nothing before it stalls, and then stands green on what its tissue holds. A shop sword in bare gravel, never fed, grows for some seven months and never pales, where a real one is expected to stall and yellow far sooner. |
 | Plantlet | <Badge text="settled" variant="success" /> | The reserve's other share builds the next unit on the parent, hour by hour, and cuts it loose the hour it holds its form's size. |
-| Size of a unit | <Badge text="settled" variant="success" /> | Size is the tissue a unit holds against a grown one. Growth tapers to nothing at 100, so no ceiling clamps it. |
-| Self-shading | <Badge text="settled" variant="success" /> | A unit's own crown shades its leaves, so a plant too big for its light sheds to a size its light holds, with no switch. |
+| Size of a unit | <Badge text="settled" variant="success" /> | Size is the tissue a unit holds against a grown one. Growth tapers to nothing at 100, so no ceiling clamps it. It stands on the floor that size takes, so a runner's tuft covers a twentieth of a patch. |
+| Self-shading | <Badge text="settled" variant="success" /> | A unit's own crown shades its leaves, so a plant too big for its light sheds to a size its light holds, with no switch. A carpet is as thick at any size, and thins by losing patches. |
+| An untrimmed carpet | <Badge text="missing" variant="danger" /> | A closed carpet goes on thickening. Patches share the light and shade each other, so it levels where the light left each just pays its upkeep, but that is some four and a half floors deep under bright light and CO₂, in a mat 5 cm tall. A runner stands as tall as the mat it roots in, so none is lost in the dark under it. |
 | Vigour | <Badge text="settled" variant="success" /> | Each unit draws its own offset on its assimilation ceiling at birth, so clones in like light grow and bud apart. |
 | Shedding | <Badge text="settled" variant="success" /> | A rate reading a stock — the square of the condition deficit, zero at full condition, with no threshold in it. The store a shed leaf held stays with the plant. |
 | Death | <Badge text="settled" variant="success" /> | Condition reaching 0, as for a fish. A unit shed to a speck lives while it has condition: it repairs and regrows, or keeps losing condition and dies. |
@@ -41,7 +43,9 @@ cut loose at its form's size. Low condition sheds tissue.
 | Nitrogen form | <Badge text="settled" variant="success" /> | Ammonia first, at a fraction of nitrate's half-saturation, and nitrate for what ammonia leaves. Each form is drawn on its own pooled Monod, so neither is overdrawn. |
 | Root feeding | <Badge text="settled" variant="success" /> | A fixed root share by growth form: a sword fills most of its stores from the bed, a carpet half, an epiphyte none. No species is refused a bed — a rooted plant in untabbed gravel runs its stores down until tabbed. |
 | Carbon limitation | <Badge text="settled" variant="success" /> | Monod on dissolved carbon, half rate at the species' carbon-need half-saturation: free CO₂, and bicarbonate at the species' affinity for it, competing for one enzyme. It scales photosynthesis and the CO₂ income channel, and never damages: a carbon-short plant fixes and grows less. |
-| Affinities and pH bands | <Badge text="scaffolding" variant="caution" /> | Set by hand per species, from what the hobby and general plant physiology know of each. |
+| Affinities and pH bands | <Badge text="scaffolding" variant="caution" /> | Set by hand per species, from what the hobby and general plant physiology know of each. The carbon half-saturations are too, against the 2–9 mg/L published for plants that take free CO₂ alone. The carpets' sets how far a carpet gets without CO₂, some half of its floor; under injection it closes in four to eight weeks at any figure from 2 to 12. |
+| Repair and income | <Badge text="scaffolding" variant="caution" /> | The two income peaks are hand-set and add hours to a recovery the reserve pays for in two days, where a real plant takes weeks to replace its leaves. |
+| Emersed-grown stock | <Badge text="missing" variant="danger" /> | A plant goes in as a submerged one: nothing melts on moving under water. |
 | Tolerance bands | <Badge text="settled" variant="success" /> | pH earns most at the band's centre and nothing at its edge, where damage starts from zero: net is continuous across every edge. GH is damage alone. The temperature band shapes the plant's budget instead. |
 | Shaded by the blooms | <Badge text="settled" variant="success" /> | Through light alone: green water in the column darkens a leaf by the depth above it, film coats every leaf at its coverage ([Light](/subsystems/light/#the-blooms)). A bloom costs a plant photosynthate — never a damage of its own. |
 | Composition | <Badge text="settled" variant="success" /> | Tissue and reserve are carbohydrate, CH₂O, and tissue carries Q_min of each nutrient, the culture floors of the macrophyte literature; its stores run to Q_max. Every species shares one composition, far under food's. |
@@ -111,7 +115,8 @@ fixes what that means.
 | One unit is | a patch | a specimen | a rhizome clump |
 | Full height | 5 cm | 40 cm | 20 cm |
 | Height grows as | full at any size — it spreads across | `size^⅓` | `size^⅓` |
-| Footprint | 100 cm² | 700 cm² | 200 cm² |
+| Full footprint | 100 cm² | 700 cm² | 200 cm² |
+| Footprint grows as | `size` | `size^⅔` | `size^⅔` |
 | Leaf area index | 2.5 | 2.0 | 2.5 |
 | Rate units at full | 0.5 | 2.8 | 1.0 |
 | Plantlet | a runner rooting a tuft, 5 % of a patch | a runner plantlet, 10 % | a rhizome branch on three or four fronds, 25 % |
@@ -121,7 +126,7 @@ Leaf area is the form's leaf area index over its footprint, in proportion to
 size, and a rate unit is 500 cm² of it, weighing 3 g of organic matter. Size
 says how full the unit is: it drives growth's taper, the height and the
 self-shading. Leaf area says how much plant there is: it drives every flux the
-tank sees, and the plant's metabolism runs it at its growth rate. No crown
+tank sees, fixing carbon at the plant's growth rate. No crown
 stands taller than the water.
 
 ### Photosynthesis
@@ -138,7 +143,7 @@ they need to run near their ceiling, not in a floor that kills:
 |---|---|---|
 | low | 44 % | 94 % |
 | medium | 29 % | 89 % |
-| high | 13 % | 76 % |
+| high | 19 % | 83 % |
 
 A species with an affinity for bicarbonate counts each one as that share of a
 free CO₂, so it fixes more the harder the water. Under a room's air a sword runs
@@ -161,12 +166,24 @@ One reaction run both ways, so one yield, and the oxygen partner is not a
 second knob. A carbon-starved tank stops producing oxygen because there was no
 carbon to pay for it.
 
-Maintenance is quoted against the rate at saturating light and carbon; that
-is under the 5–15 % the macrophyte literature reports, and on the 1.2 mg/L air
-alone holds it grows to 7–23 % of what a plant that takes no bicarbonate
-actually fixes. A
-planting under a fixture too dim to clear that burns more than it fixes and
-draws oxygen with the lamps on.
+### Breaking even
+
+Photosynthesis is gross and maintenance is paid out of it, so where a plant
+breaks even is nobody's setting: it falls where a day's light, on the carbon in
+the water, fixes what the day's maintenance burns. A slow species owes more of
+what it can fix, so shade tolerance comes of its low `Ik` and not of thrift.
+
+| Species | Maintenance, of its light- and carbon-saturated rate | Breaks even over an 8-hour day, on a room's air alone | At 25 mg/L of CO₂ | Its band starts at |
+|---|---|---|---|---|
+| Anubias | 6.0 % | 7 PAR | 3 PAR | 8 PAR |
+| Java Fern | 4.5 % | 6 PAR | 3 PAR | 10 PAR |
+| Amazon Sword | 3.0 % | 10 PAR | 4 PAR | 20 PAR |
+| Dwarf Hairgrass | 2.4 % | 19 PAR | 4 PAR | 25 PAR |
+| Monte Carlo | 2.1 % | 21 PAR | 5 PAR | 30 PAR |
+
+The low end of a species' band is the light it lives on, a little over the
+break-even in uninjected water. Under it a planting burns more than it fixes, and draws
+oxygen with the lamps on.
 
 ### Stocks and rates
 
@@ -315,15 +332,17 @@ next, and low condition sheds.
 
 | Stocked, in total darkness | Reserve under a tenth | Condition starts to fall | Dead |
 |---|---|---|---|
-| Monte Carlo | 3.3 d | 4.2 d | 17 d |
-| Dwarf Hairgrass | 3.9 d | 5.0 d | 18 d |
+| Monte Carlo | 3.4 d | 4.7 d | 18 d |
+| Dwarf Hairgrass | 4.0 d | 5.5 d | 19 d |
 | Amazon Sword | 5.8 d | 7.5 d | 26 d |
-| Java Fern | 11.5 d | 15 d | 48 d |
-| Anubias | 19 d | 25 d | 68 d |
+| Java Fern | 11 d | 13 d | 46 d |
+| Anubias | 17 d | 19 d | 62 d |
 
 Reserve turns over with growth rate and hardiness stretches the melt, so the
 slow growers outlast the fast. The hobby's three-day blackout leaves even a
-carpet's condition whole.
+carpet's condition whole, and a week's costs it a dip. Barriers that keep
+milfoil dark take three quarters of it in four weeks and all of it in eight; no
+one has published the epiphytes' figure.
 
 ### Light at its own height
 
@@ -334,7 +353,7 @@ the way ([Light](/subsystems/light/#the-blooms)): green water the more the deepe
 a leaf stands, so a carpet goes dark before a sword, and film the same share of
 every leaf, which costs a light-hungry plant more than one that lives on little.
 
-That gives a starved plant a size it can hold. A plant too big for its light
+That gives a starved crown a size it can hold. A plant too big for its light
 cannot pay its upkeep: its reserve drains, the shortfall harms it, and it
 sheds; its crown thins, its leaves read more light, and it stops where a day's
 photosynthate meets a day's maintenance. A plant with light to spare grows, and
@@ -354,7 +373,7 @@ overgrown tank is dark, not dead.
 
 | Reading | Is | The keeper lowers it by |
 |---|---|---|
-| Floor cover | every unit's footprint over the floor, `Σ footprint / (2 × depth²)`; past 1 the planting has outgrown its floor | thinning — removing units |
+| Floor cover | the floor every unit stands on at its size over the floor there is, `Σ footprint / (2 × depth²)`; past 1 the planting has outgrown its floor | thinning — removing units |
 | Floor shade | the share of the substrate light the canopy takes before the floor ([Light](/subsystems/light/#the-canopy)) | trimming or thinning |
 | Floor light | the fixture's rating carried to the floor through the water, the green water and the canopy | trimming, thinning, or clearing green water |
 
@@ -366,7 +385,7 @@ form's plantlet size and the stores hold its Q_min, it is cut loose, after
 vitality and losses settle.
 
 - **A new unit of the family.** Its parent's species and family, at full condition, with its own vigour and its share of the parent's reserve and of the stores past Q_min, so parent and plantlet stand at one density of both. It acts from the next hour.
-- **Cadence is the budget's.** Grown and fed freely, a carpet patch sends a runner every two days, a sword throws a plantlet every six, a java fern branches every month and an anubias every fifty days. In the setup tanks a sword parent buds about every 18 days, a java fern every 55 and an anubias every 78.
+- **Cadence is the budget's.** Grown and fed freely at 20 °C, a carpet patch sends a runner every two or three days, a sword throws a plantlet every nine, a java fern branches every six weeks and an anubias every ten.
 - **Propagation never tests space.** Plantlets land whatever the floor cover; crowding and the canopy decide which of them live.
 
 The form sets the plantlet's shape and the words its `plant-propagated` log
@@ -386,9 +405,9 @@ grow and bud apart, by about as much as their vigour differs.
 
 ### The floor budget and trim
 
-The keeper plants by floor. A new unit fits when its footprint fits the floor
-the planting leaves free, and each unit claims its form's full footprint at any
-size — the territory a keeper spaces for — so seedlings can't pack a tank. An
+The keeper plants by floor. For that each unit claims its form's full footprint
+at any size — the territory a keeper spaces for — so seedlings can't pack a
+tank, and a new unit fits when its own fits the floor left unclaimed. An
 epiphyte on the rock claims its plan view like any other.
 
 Trimming cuts units down to a size: one unit, one family, or every plant above

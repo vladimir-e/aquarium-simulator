@@ -1,6 +1,6 @@
 import type { TunableConfig } from '../../simulation/config/index.js';
 import { READINGS } from '../../readings/index.js';
-import { TABLE, labelOf, within, type Grade, type Range, type TableId } from '../scenarios/readings.js';
+import { TABLE, banded, labelOf, shareOf, within, type Grade, type Range, type TableId } from '../scenarios/readings.js';
 import type { ScenarioResult } from '../scenarios/run.js';
 import { faultOf, type Check } from './check.js';
 import { faultsIn } from './life.js';
@@ -64,15 +64,16 @@ function openChecks({ opened, days, cells }: TankRun, open: OpenReadings, config
     const question = open[reading.id];
     if (question === undefined) return [];
     const { asks, answered, excused } = question;
-    const start = reading.ofStart ? READINGS[reading.id].read(opened, config) : 1;
-    const read = cells[reading.id].map(({ value }) => (value === null || start === null ? NaN : value / start));
-    const unit = reading.ofStart ? ' of the start' : '';
+    const start = READINGS[reading.diedOf ?? reading.id].read(opened, config);
+    const read = cells[reading.id].map(({ value }) => (value === null ? NaN : (banded(reading, value, start) ?? NaN)));
+    const share = shareOf(reading);
+    const told = (range: Range): string => (share === undefined ? rangeText(range) : `${rangeText(range)} ${share}`);
     return [
       {
-        says: `${labelOf(reading)} at ${rangeText(answered)}${unit}`,
+        says: `${labelOf(reading)} at ${told(answered)}`,
         holds: read.every((value) => within(value, answered)),
         seen: read.map((value, i) => `d${days[i]!} ${value.toFixed(2)}`).join(', '),
-        open: { asks, excuses: `${rangeText(excused)}${unit}`, within: read.every((value) => within(value, excused)) },
+        open: { asks, excuses: told(excused), within: read.every((value) => within(value, excused)) },
       },
     ];
   });

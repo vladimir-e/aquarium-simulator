@@ -2,22 +2,23 @@
  * The canopy — how much plant there is, where it stands, and the light at its
  * own height.
  *
- * A unit spreads its leaves evenly from the floor to its height over its own
- * footprint. The light it reads is the substrate PAR scaled by
+ * A unit spreads its leaves evenly from the floor to its height over the floor
+ * it stands on. The light it reads is the substrate PAR scaled by
  *
- *   leaf  s_i = f · exp( k·z_i + ½·k_L·LAI_i·(1 − u_i) − Σ_{j≠i} c_j·τ_j(z_i) ),  z_i = h_i / 2
+ *   leaf  s_i = f · exp( k·z_i + ½·k_L·(LAI_i − L_i) − Σ_{j≠i} c_j·τ_j(z_i) ),  z_i = h_i / 2
  *   top   χ_i = f · exp( k·h_i − Σ_{j≠i} c_j·τ_j(h_i) )
  *
- *   τ_j(z) = 1 − exp(−k_L·LAI_j·u_j·max(0, 1 − z/h_j))
+ *   τ_j(z) = 1 − exp(−k_L·L_j·max(0, 1 − z/h_j))
  *   c_j    = F_j / A
  *
- * with u the size as a share of a full unit; k the water's extinction as it
- * stands and k_L the leaves'; f the share of a leaf's light the film coating it
- * passes; LAI, F a form's leaf area index and footprint; A the floor area; h
- * the plant's height. Water above a leaf is a gain over the substrate. A unit's
+ * with k the water's extinction as it stands and k_L the leaves'; f the share
+ * of a leaf's light the film coating it passes; F the floor a unit stands on
+ * and L its leaf area index over it, LAI a full unit's; A the floor area; h the
+ * plant's height. Water above a leaf is a gain over the substrate. A unit's
  * own crown is written against a full unit's, so a lone grown plant reads the
- * care-sheet light at its leaf and a sparse one is less self-shaded; the crown
- * top has none of its own leaves above it. Other crowns fall at random over the
+ * care-sheet light at its leaf and a thinner one is less self-shaded; a carpet
+ * is as thick at any size, and never is. The crown top has none of its own
+ * leaves above it. Other crowns fall at random over the
  * floor, so each takes at most its floor share, and a crown no taller than a
  * leaf never shades it.
  */
@@ -52,6 +53,18 @@ export const LEAF_AREA_PER_RATE_UNIT = 500;
 export function plantHeight(plant: Unit, waterDepth: number): number {
   const form = growthFormOf(plant.species);
   return Math.min(waterDepth, form.heightCm * (plant.size / 100) ** form.heightExponent);
+}
+
+/** cm² of floor it stands on: what of its growth does not go into height goes across. */
+export function footprint(plant: Unit): number {
+  const form = growthFormOf(plant.species);
+  return form.footprintCm2 * (plant.size / 100) ** (1 - form.heightExponent);
+}
+
+/** Its leaf over the floor it stands on. */
+function leafAreaIndex(plant: Unit): number {
+  const form = growthFormOf(plant.species);
+  return form.leafAreaIndex * (plant.size / 100) ** form.heightExponent;
 }
 
 /** One-sided leaf area, cm². */
@@ -101,9 +114,9 @@ export interface CanopyLight {
   path: LightPath;
 }
 
-/** Share of the floor one unit of the species claims: its footprint over the floor area. */
-export function floorShare(species: PlantSpecies, capacity: number): number {
-  return growthFormOf(species).footprintCm2 / calculateFloorArea(capacity);
+/** Share of the floor a unit stands on. */
+export function floorShare(plant: Unit, capacity: number): number {
+  return footprint(plant) / calculateFloorArea(capacity);
 }
 
 interface Crown {
@@ -115,8 +128,8 @@ interface Crown {
 function crownOf(plant: Unit, waterDepth: number, capacity: number): Crown {
   return {
     height: plantHeight(plant, waterDepth),
-    leafAreaIndex: growthFormOf(plant.species).leafAreaIndex * (plant.size / 100),
-    floorShare: floorShare(plant.species, capacity),
+    leafAreaIndex: leafAreaIndex(plant),
+    floorShare: floorShare(plant, capacity),
   };
 }
 
@@ -154,17 +167,22 @@ export function canopyLight(
   const { extinction, leafPass } = loss;
   const crowns = plants.map((plant) => crownOf(plant, depth, capacity));
 
+  // Carpet patches all stand at one height, so each height's shade is read once.
+  const shadesAt = new Map<number, number[]>();
+  const shadeOver = (i: number, z: number): number => {
+    let shades = shadesAt.get(z);
+    if (shades === undefined) shadesAt.set(z, (shades = crowns.map((crown) => shadeAt(crown, z, k))));
+    let above = 0;
+    for (let j = 0; j < shades.length; j++) if (j !== i) above += shades[j];
+    return above;
+  };
+
   return plants.map((plant, i) => {
     const own = crowns[i];
     const meanLeaf = own.height / 2;
-    let aboveLeaf = 0;
-    let aboveTop = 0;
-    for (let j = 0; j < crowns.length; j++) {
-      if (j === i) continue;
-      aboveLeaf += shadeAt(crowns[j], meanLeaf, k);
-      aboveTop += shadeAt(crowns[j], own.height, k);
-    }
-    const selfShadeRelief = 0.5 * k * growthFormOf(plant.species).leafAreaIndex * (1 - plant.size / 100);
+    const aboveLeaf = shadeOver(i, meanLeaf);
+    const aboveTop = shadeOver(i, own.height);
+    const selfShadeRelief = 0.5 * k * (growthFormOf(plant.species).leafAreaIndex - own.leafAreaIndex);
     return {
       leaf: leafPass * Math.exp(extinction * meanLeaf + selfShadeRelief - aboveLeaf),
       top: leafPass * Math.exp(extinction * own.height - aboveTop),
@@ -209,14 +227,14 @@ export function lightAtHeight(
   };
 }
 
-/** Floor the planting claims, cm²: every unit's footprint, grown or not. */
-export function plantedFootprint(plants: readonly Pick<Plant, 'species'>[]): number {
+/** Floor the planting claims, cm²: the footprint every unit has once it is grown. */
+export function claimedFloor(plants: readonly Pick<Plant, 'species'>[]): number {
   return plants.reduce((sum, plant) => sum + growthFormOf(plant.species).footprintCm2, 0);
 }
 
-/** Footprint planted over floor area. Past 1 the planting has outgrown its floor. */
-export function floorCover(plants: readonly Pick<Plant, 'species'>[], capacity: number): number {
-  return plantedFootprint(plants) / calculateFloorArea(capacity);
+/** The floor its units stand on over the floor there is. Past 1 the planting has outgrown it. */
+export function floorCover(plants: readonly Planted[], capacity: number): number {
+  return sum(plants.map((plant) => floorShare(unitOf(plant), capacity)));
 }
 
 /** Share of the substrate light the canopy takes before it reaches the floor. */

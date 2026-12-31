@@ -9,25 +9,6 @@ export const CHECK_INS = { preset: [15, 30, 90, 180, 300], scenario: [15, 30, 90
 
 /** The readings known to run off their bands, by tank. */
 export const OPEN_READINGS: Record<string, OpenReadings> = {
-  'aquascape-start': {
-    cover: {
-      asks: 'do carpets under CO₂ throw runners too fast, doubling over their floor between weekly thinnings?',
-      answered: [0.3, 1.5],
-      excused: [0.3, 2.5],
-    },
-  },
-  'high-tech': {
-    plants: {
-      asks: 'does a carpet tank lose half its plants in its first month under weekly thinning?',
-      answered: [0.6, Infinity],
-      excused: [0.4, Infinity],
-    },
-    cover: {
-      asks: 'does a carpet six months old still double over its floor in the week between thinnings?',
-      answered: [0.3, 1.5],
-      excused: [0.3, 2.5],
-    },
-  },
   'shrimp-fish': {
     cherry_shrimp_mass: {
       asks: 'do six neon tetras hold a cherry shrimp colony down by eating its young, and how far: ours leave it, ten months on, some two fifths of what it grows to without them?',

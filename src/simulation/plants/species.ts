@@ -78,7 +78,7 @@ export interface PlantSpeciesData {
    * about 0.01. Set by hand.
    */
   bicarbonateAffinity: number;
-  /** Relative growth rate: its growth, its healing and the pace its leaf metabolises at */
+  /** Relative growth rate: the pace its leaf fixes carbon at, and through `upkeepExponent` what it owes. */
   growthRate: number;
   /** Nutrient demand tier */
   nutrientDemand: NutrientDemand;

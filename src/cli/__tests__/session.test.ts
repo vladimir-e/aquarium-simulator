@@ -95,8 +95,8 @@ describe('session roundtrip', () => {
     const { state: tank, config, ...around } = createSession(state);
 
     // A new shape here takes a bump of its version with it, and then both are recorded.
-    expect({ version: STATE_VERSION, shape: shapeOf({ tank, config }) }).toEqual({ version: 35, shape: '6e691905b59c' });
-    expect({ version: SESSION_VERSION, shape: shapeOf(around) }).toEqual({ version: 2, shape: 'f838308a8543' });
+    expect({ version: STATE_VERSION, shape: shapeOf({ tank, config }) }).toEqual({ version: 36, shape: 'bdfcf1d9b6a8' });
+    expect({ version: SESSION_VERSION, shape: shapeOf(around) }).toEqual({ version: 3, shape: 'affd70376d59' });
   });
 
   it('refuses to load a missing session', () => {

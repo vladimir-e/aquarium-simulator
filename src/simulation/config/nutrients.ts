@@ -21,6 +21,10 @@ export function mapNutrients<T>(value: (n: Nutrient) => T): Record<Nutrient, T> 
   };
 }
 
+/** The least of a figure read for each nutrient. */
+export const leastNutrient = (value: (n: Nutrient) => number): number =>
+  Math.min(value('nitrate'), value('phosphate'), value('potassium'), value('iron'));
+
 export const ZERO_NUTRIENTS: Readonly<NutrientVector> = Object.freeze(mapNutrients(() => 0));
 
 /** What a feeder takes up: every nutrient, and ammonia as the other form of nitrogen. */

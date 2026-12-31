@@ -14,6 +14,8 @@ export type AlgaeHabitat = 'column' | 'surfaces';
 export interface AlgaeTraits extends FloraTraits {
   name: string;
   habitat: AlgaeHabitat;
+  /** The pace its tissue owes its upkeep at, against a leaf at 1. */
+  upkeepRate: number;
   hardiness: number;
   nutrientDemand: NutrientDemand;
   /** Dissolved CO₂ (mg/L) it photosynthesises at half rate on. */
@@ -73,8 +75,10 @@ const bloom = (traits: Omit<AlgaeTraits, 'thermal'>): AlgaeTraits => ({
  * ammonia meets 60 % of its nitrogen need, and 5 ppm of nitrate 83 %.
  *
  * A full habitat is as thick as a bloom gets to the eye: heavy green water's
- * 30 mg of dry cells a litre, about 450 µg of chlorophyll at 1.5 %, and a green film's
- * 0.3 mg a cm² of glass. Those grams are the bloom's whole measure: what it
+ * 30 mg of dry cells a litre, about 450 µg of chlorophyll at 1.5 %, and a green
+ * film's 0.75 mg a cm² of glass, set by hand to 110 mg of chlorophyll a m²:
+ * stream algae turn a nuisance at 100–200 (Dodds & Welch 2000, J. N. Am.
+ * Benthol. Soc. 19:186). Those grams are the bloom's whole measure: what it
  * fixes and burns, holds of the nutrients and takes from the light all read them.
  *
  * Green water sinks as Stokes has a Chlorella cell sink, 5 µm across and some
@@ -107,6 +111,7 @@ export const ALGAE: Readonly<Record<AlgaeKind, AlgaeTraits>> = {
     name: 'Green water',
     habitat: 'column',
     growthRate: 10,
+    upkeepRate: 10,
     hardiness: 0.4,
     lowLight: 6,
     nutrientDemand: 'low',
@@ -128,6 +133,7 @@ export const ALGAE: Readonly<Record<AlgaeKind, AlgaeTraits>> = {
     name: 'Film',
     habitat: 'surfaces',
     growthRate: 4,
+    upkeepRate: 4,
     hardiness: 0.4,
     lowLight: 6,
     nutrientDemand: 'low',
@@ -138,7 +144,7 @@ export const ALGAE: Readonly<Record<AlgaeKind, AlgaeTraits>> = {
     ammoniaHalfSaturation: 0.02,
     nitrateHalfSaturation: 1,
     phosphateHalfSaturation: 0.02,
-    tissueDensity: 0.0003,
+    tissueDensity: 0.00075,
     sinkingSpeed: 0,
     sporeRate: 0.002,
     quotaMin: { nitrate: 34, phosphate: 1.7, potassium: 4, iron: 0.03 },

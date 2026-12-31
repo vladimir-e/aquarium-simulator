@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { plantsDefaults } from '../config/plants.js';
-import { sizeOf } from '../plants/canopy.js';
+import { floorShare, sizeOf, unitOf } from '../plants/canopy.js';
 import {
   addPlant,
   removePlant,
@@ -142,7 +142,7 @@ describe('removePlant', () => {
     });
     const sword = add(soil, 'amazon_sword').state;
     const result = removePlant(sword, { type: 'removePlant', plantId: sword.plants[0].id });
-    const share = GROWTH_FORMS.rosette.footprintCm2 / calculateFloorArea(sword.tank.capacity);
+    const share = floorShare(unitOf(sword.plants[0]), sword.tank.capacity);
     const reserve = sword.equipment.substrate.organicReserve;
 
     expect(reserve.grams).toBeGreaterThan(0);
