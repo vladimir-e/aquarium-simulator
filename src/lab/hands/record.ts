@@ -1,7 +1,7 @@
 import type { Chore } from '../../keeper/index.js';
 import { DAY } from '../figures.js';
 import { SAMPLE_EVERY } from '../run/sampling.js';
-import type { DeviceId, HandId, LabTank } from '../terms.js';
+import type { DeviceId, HandId, LabTank, Reach } from '../terms.js';
 import { KEEPERS_OWN } from './chores.js';
 import { DEVICES, DEVICE_IDS, isRunning, switchOff } from './devices.js';
 import { HANDS } from './index.js';
@@ -53,8 +53,18 @@ export function lastFed(tank: LabTank): number | null {
   return fed.length > 0 ? Math.max(...fed) : null;
 }
 
+type Recorded = Pick<LabTank, 'state' | 'history' | 'done'>;
+
 /** The devices that ran here and were switched off since, by hand or by the keeper. */
-export const stoppedIn = (tank: Pick<LabTank, 'state' | 'history' | 'done'>): DeviceId[] => {
+export const stoppedIn = (tank: Recorded): DeviceId[] => {
   const handled = new Set(deedsOf(tank).map(({ hand }) => hand));
   return DEVICE_IDS.filter((device) => handled.has(device) && !isRunning(tank.state, device));
 };
+
+/** Whether an act fits a device the tank does not have: one that neither runs nor ever ran here. */
+export const isFitting = (tank: Recorded, { hand }: Reach): boolean => {
+  const device = DEVICE_IDS.find((each) => each === hand);
+  return device !== undefined && !isRunning(tank.state, device) && !stoppedIn(tank).includes(device);
+};
+
+export const titleOf = (reach: Reach, tank: Recorded): string => HANDS[reach.hand].title(reach.settings, tank.state, isFitting(tank, reach));

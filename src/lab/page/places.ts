@@ -3,6 +3,7 @@ import { READING_IDS, type ReadingId } from '../../readings/index.js';
 import { GAUGES, bandedBy, gaugeOf, type GaugeId } from '../bands/gauges.js';
 import { ANIMALS, PLANTS, drawingOf, isAnimal, type Species } from '../draw/catalogue.js';
 import { capital } from '../figures.js';
+import type { Lead } from '../lenses/lead.js';
 import { LENS_IDS, lensOf, type LeaderId, type LensId } from '../lenses/lenses.js';
 import type { PlacedLeader } from '../lenses/picture.js';
 import { speciesHeld, worstOff } from '../lenses/species.js';
@@ -88,9 +89,13 @@ export function leadsTo(to: ReadingId, tank: LabTank): { place: Place; name: str
 /** Where a figure is read on the page: its own section, or for one the engine does not record that of what it stands beside. */
 export function placeOf(gauge: GaugeId, { colonies }: Pick<SimulationState, 'colonies'>): Place {
   if (gauge === 'soilReserve') return 'kh';
+  if (gauge === 'flow') return 'filter_flow';
   if (gauge === 'crawlerCondition' && colonies.length > 0) return `${colonies.reduce((a, b) => (b.condition < a.condition ? b : a)).species}_condition`;
   return bandedBy(GAUGES[gauge])!;
 }
+
+/** Where on the page what a lead is for is read. */
+export const placeOfLead = ({ species }: Lead, gauge: GaugeId, { state }: LabTank): Place => species ?? placeOf(gauge, state);
 
 const LEADS_TO: Record<Exclude<LeaderId, 'species' | 'plantLight'>, ReadingId> = {
   filterBacteria: 'media_aob',

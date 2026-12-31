@@ -9,12 +9,13 @@ import { DAY } from './figures.js';
 import { freshTank } from './grow/fresh.js';
 import { HOURS_AHEAD } from './hands/forecast.js';
 import { lifeOf, live } from './hands/keeping.js';
+import { isFitting } from './hands/record.js';
 import { calmLead, leadAtOnce, leadOf, type Lead } from './lenses/lead.js';
 import { standingOf } from './lenses/standing.js';
 import { handled } from './tank/tank.js';
 import type { DeviceId, LabTank, Reach } from './terms.js';
 import { livedOn, setTo, tableFor } from './testing.js';
-import { placeOf, stretchesOf, type Place } from './page/places.js';
+import { placeOfLead as placeFor, stretchesOf, type Place } from './page/places.js';
 import { adviceOn, type Advice } from './page/remedies.js';
 
 /** Points of condition a test calls clearly worse, written here and not read off the rule. */
@@ -23,8 +24,7 @@ const WORSE = 5;
 export const leadFor = (tank: LabTank): Lead => leadAtOnce(tank) ?? (standingOf(tank).isEmpty ? calmLead(tank) : leadOf(tank, tableFor(tank)));
 export const adviceFor = (place: Place, tank: LabTank): Advice => adviceOn(place, tank, false, tableFor(tank));
 export const handsIn = (place: Place, tank: LabTank): string[] => adviceFor(place, tank).answers.map(({ reach }) => reach.hand);
-/** Where on the page what a lead is for is read. */
-export const placeOfLead = ({ gauge, species }: Lead, tank: LabTank): Place => species ?? placeOf(gauge!, tank.state);
+export const placeOfLead = (lead: Lead, tank: LabTank): Place => placeFor(lead, lead.gauge!, tank);
 export const placesOf = (tank: LabTank): Place[] => stretchesOf(tank).flatMap(({ places }) => places);
 
 const refusedIn = ({ says }: Advice): string | null => /costs more than it brings\. (.*?): /.exec(says ?? '')?.[1] ?? null;
@@ -49,6 +49,8 @@ const reserves = ({ fish, colonies }: SimulationState, species: string): number 
 /** Everything the one rule promises of a tank, held against the engine run again for each act the lab offers on it. */
 export function holdsOn(tank: LabTank): { offered: number } {
   const lead = leadFor(tank);
+  if (lead.reach) expect([lead.title, isFitting(tank, lead.reach)]).toEqual([lead.title, false]);
+  else if (lead.gauge) expect(adviceFor(placeOfLead(lead, tank), tank).answers.map(({ title }) => title)).toContainEqual(expect.stringMatching(/^Fit an? /));
   if (standingOf(tank).isEmpty) {
     expect([null, 'removeBodies', 'filter', 'doseAmmonia', 'topOff']).toContain(lead.reach?.hand ?? null);
     return { offered: 0 };

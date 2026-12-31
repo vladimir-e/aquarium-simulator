@@ -208,7 +208,7 @@ export function Plate({ id, asked }: { id: PresetId; asked: Place | null }): Rea
             <SpeciesChips chips={chips} onGo={goAt} />
             <Recorder id={id} tank={seen.tank} followed={seen.lens} rowHeight={chips.length > ROW_OF_CHIPS ? SHORT_ROW : chips.length === 0 ? TALL_ROW : ROW} onGo={goAt} />
           </div>
-          <Hands id={id} tank={seen.tank} ready={ready} isLive={!isIn} />
+          <Hands id={id} tank={seen.tank} ready={ready} isLive={!isIn} onGo={goAt} />
         </div>
       )}
       {(isIn || isLaidOut) && <Index tank={read} lens={lens} at={at} onGo={goIn} />}

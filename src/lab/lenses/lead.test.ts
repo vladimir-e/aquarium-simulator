@@ -3,9 +3,11 @@ import { getGhMass, getMassFromPpm, type SimulationState } from '../../index.js'
 import type { Keeper } from '../../keeper/index.js';
 import { edgesOf } from '../bands/bands.js';
 import { reached } from '../hands/index.js';
+import { stop } from '../sweep.js';
+import { handled } from '../tank/tank.js';
 import type { LabTank } from '../terms.js';
-import { BUSY, fishOf, labTankOf, tableFor, tankOf } from '../testing.js';
-import { endangers, type Row } from './advice.js';
+import { BUSY, fishOf, labTankOf, setTo, tableFor, tankOf } from '../testing.js';
+import { endangers, helpWith, type Row } from './advice.js';
 import { calmLead, leadAtOnce, leadOf as leadFrom, type Lead } from './lead.js';
 import { wrongsOf } from './judging.js';
 import { standingOf } from './standing.js';
@@ -62,18 +64,26 @@ describe('what comes first where something is wrong', () => {
     expect(leadOf({ ...chilled, state: { ...chilled.state, equipment: { ...chilled.state.equipment, heater: { ...chilled.state.equipment.heater, enabled: true, targetTemperature: 15 } } } })).toMatchObject({ reach: null, title: 'No quick fix for this' });
   });
 
-  it('tells what a device brings, not where the figure stands', () => {
+  it('tells what a device set another way brings, not where the figure stands', () => {
+    const cooling = kept(tankOf({ initialTemperature: WARM, roomTemperature: 8, filter: { enabled: true }, heater: { enabled: true, targetTemperature: 12, wattage: 300 } }, ...fishOf(6, 'neon_tetra')));
+    expect(wrongsOf(cooling)).toEqual([]);
+    const lead = leadOf(cooling);
+    expect(lead).toMatchObject({ reach: { hand: 'heater' }, title: expect.stringMatching(/^Set the heater to /) });
+    expect(lead.result).toMatch(/^(temperature over \d+, not \d+ °F|neon tetras at \d+ condition, not \d+)$/);
+    const [is, not] = lead.result.match(/\d+/g)!.map(Number) as [number, number];
+    expect(is).toBeGreaterThan(not);
+  });
+
+  it('is where to read of a device where only one the tank never had would help, and that device once it has been stopped', () => {
     const crowd = Array.from({ length: 6 }, () => ({ type: 'addFish', species: 'angelfish', size: 60 }) as const);
     const dense = tankOf({ initialTemperature: 28, roomTemperature: 28, filter: { enabled: false } }, ...crowd);
-    const { left } = tableFor(kept(dense));
-    const least = Math.min(...left.oxygen.map((value) => value!));
     const stuffed = kept(holding(dense, { food: { ...dense.resources.food, grams: 12, carbon: 5 } }));
-    expect(Math.min(...tableFor(stuffed).left.oxygen.map((value) => value!))).toBeLessThan(least);
     const lead = leadOf(stuffed);
-    expect(tableFor(stuffed).rows.find(({ reach }) => reach === lead.reach)!.starts).toBe('new');
-    expect(lead.result).toMatch(/^(oxygen over \d+\.\d, not \d+\.\d mg\/L|angelfish at \d+ condition, not \d+)$/);
-    const [is, not] = lead.result.match(/\d+(\.\d)?/g)!.map(Number) as [number, number];
-    expect(is).toBeGreaterThan(not);
+    expect(lead).toMatchObject({ reach: null, title: 'No quick fix', result: 'See what would help' });
+    const concern = tableFor(stuffed).concerns.find(({ gauge, species }) => gauge === lead.gauge && species === lead.species)!;
+    expect(helpWith(concern, tableFor(stuffed)).offers.map(({ row }) => row.starts)).toContain('new');
+    const stopped = stop(setTo(stuffed, 'filter', { enabled: true }), 'filter');
+    expect(leadOf(stopped)).toMatchObject({ reach: { hand: 'filter' }, title: expect.stringMatching(/^Start the filter/) });
   });
 
   it('is nothing for a figure that comes right by itself, and that is said', () => {
@@ -97,8 +107,10 @@ describe('what comes first where nothing is wrong', () => {
     expect(leadOf(kept(heated(WARM), { schedule: [] })).result).toBe('Nobody else looks after this tank');
   });
 
-  it('is a filter for a tank with nothing in it, and then bottled ammonia until there is some in it', () => {
-    expect(leadOf(labTankOf(tankOf({ filter: { enabled: false } }))).reach?.hand).toBe('filter');
+  it('is where to read of a filter for a tank that never had one, the filter it has where that was stopped, and then bottled ammonia until there is some in it', () => {
+    expect(leadOf(labTankOf(tankOf({ filter: { enabled: false } })))).toMatchObject({ reach: null, gauge: 'flow', title: 'No filter yet' });
+    const stopped = stop(labTankOf(tankOf({ filter: { enabled: true } })), 'filter');
+    for (const tank of [stopped, handled(stopped, { hand: 'size', settings: { gallons: 75 } })]) expect(leadOf(tank)).toMatchObject({ reach: { hand: 'filter' }, title: 'Start the filter' });
     const cycling = tankOf({ filter: { enabled: true, type: 'sponge' } });
     expect(leadOf(labTankOf(cycling)).reach?.hand).toBe('doseAmmonia');
     expect(leadOf(labTankOf(reached(cycling, { hand: 'doseAmmonia', settings: { ppm: 1 } }))).reach).toBeNull();

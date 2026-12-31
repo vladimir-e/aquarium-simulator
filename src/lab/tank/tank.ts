@@ -1,7 +1,9 @@
 import { COLONY_SPECIES, DEFAULT_CONFIG, STATE_VERSION, type ColonySpecies, type SimulationState } from '../../index.js';
 import { historyOf, joinHistory, lastSamples, type History, type Keeper } from '../../keeper/index.js';
 import type { LivedOn } from '../hands/keeping.js';
-import { HANDS, reached, titleOf } from '../hands/index.js';
+import { DEVICES, switchOff } from '../hands/devices.js';
+import { HANDS, reached } from '../hands/index.js';
+import { stoppedIn, titleOf } from '../hands/record.js';
 import type { Done, LabTank, Reach } from '../terms.js';
 import { recordedDay, without } from '../run/day.js';
 import { handedDays, joinDays, noDays } from '../run/days.js';
@@ -43,13 +45,16 @@ const remade = (before: SimulationState, after: SimulationState): ColonySpecies[
   return COLONY_SPECIES.filter((species) => was!.get(species) !== is!.get(species));
 };
 
+/** What stands switched off comes along to a new tank so, and is still the tank's to start again. */
+const broughtAlong = (tank: LabTank, tick: number): Done[] => stoppedIn(tank).map((device) => ({ tick, hand: device, settings: {}, title: switchOff(DEVICES[device].name) }));
+
 /** The tank after a hand has been laid on it, with that on its record: the same tank where it did not take it. */
 export function handled(tank: LabTank, reach: Reach): LabTank {
   const { state: before, history } = tank;
   const state = reached(before, reach);
   if (state === before) return tank;
-  const entry: Done = { tick: state.tick, ...reach, title: titleOf(reach, before) };
-  if (HANDS[reach.hand].leavesBehind) return { ...tank, state, keeper: fromDayOne(tank.keeper), history: historyOf(state, DEFAULT_CONFIG), hour: null, day: [], days: noDays(), done: [entry] };
+  const entry: Done = { tick: state.tick, ...reach, title: titleOf(reach, tank) };
+  if (HANDS[reach.hand].leavesBehind) return { ...tank, state, keeper: fromDayOne(tank.keeper), history: historyOf(state, DEFAULT_CONFIG), hour: null, day: [], days: noDays(), done: [...broughtAlong(tank, state.tick), entry] };
   const now = historyOf(state, DEFAULT_CONFIG, state.logs.slice(before.logs.length));
   return {
     ...tank,

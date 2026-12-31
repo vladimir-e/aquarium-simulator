@@ -6,8 +6,8 @@ import { DAY, capital, mean } from '../figures.js';
 import { candidatesFor, isStocking } from '../hands/candidates.js';
 import type { Forecast, Hours, Lived } from '../hands/forecast.js';
 import { DEVICE_IDS, isRunning } from '../hands/devices.js';
-import { reached, titleOf } from '../hands/index.js';
-import { stoppedIn } from '../hands/record.js';
+import { reached } from '../hands/index.js';
+import { stoppedIn, titleOf } from '../hands/record.js';
 import { once } from '../once.js';
 import type { LabTank, Reach } from '../terms.js';
 import { JUDGED, byGravity, outOf, type Judged, type Out } from './judging.js';
@@ -213,7 +213,7 @@ export function tableOf(tank: LabTank, runs: Record<string, Forecast | null>): T
     const done = runs[runName(reach)];
     if (!done) return [];
     const [after, harm] = [reached(state, reach), harmOf(left, done)];
-    return [{ reach, title: titleOf(reach, state), after, done, harm, cost: costOf(state, left, after, done), starts: startsBy(reach), isOffered: !harm }];
+    return [{ reach, title: titleOf(reach, tank), after, done, harm, cost: costOf(state, left, after, done), starts: startsBy(reach), isOffered: !harm }];
   });
   const table = { state, left, concerns: concernsOf(tank, left), rows };
   for (const alarm of table.concerns.filter(({ severity }) => severity === 'alert')) {
@@ -258,3 +258,6 @@ export function offersOf(rows: readonly Row[], by: (row: Row) => number): { offe
 }
 
 export const helpWith = (target: Target, table: Table): ReturnType<typeof offersOf> => offersOf(table.rows.filter(({ reach }) => !isStocking(reach)), (row) => helpFor(target, table, row));
+
+/** The best of what helps that a hand does with what the tank has, and that brings nothing into danger for the sake of what is in none. */
+export const atHand = ({ severity }: Concern, offers: readonly Offer[]): Offer | undefined => offers.find(({ row }) => row.starts !== 'new' && (!endangers(row) || severity === 'alert'));

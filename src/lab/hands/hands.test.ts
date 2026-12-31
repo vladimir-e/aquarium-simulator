@@ -11,6 +11,7 @@ import type { Control } from './hand.js';
 import { DAILY_VERBS, HANDS, MORE_VERBS, reached } from './index.js';
 import { noDays } from '../run/days.js';
 import { dueIn, lifeOf, live, type Life } from './keeping.js';
+import { titleOf } from './record.js';
 
 const optionsOf = (control: Control<object>): object[] => {
   if (control.kind === 'pick') return control.options.map(({ to }) => to);
@@ -86,7 +87,7 @@ describe('a hand laid on a tank', () => {
       changed++;
       expect(tank.state).toEqual(shown);
       expect(readAll(tank.state)).toEqual(readAll(shown));
-      expect(tank.done.at(-1)).toEqual({ tick: shown.tick, hand, settings, title: HANDS[hand].title(settings, TANK.state) });
+      expect(tank.done.at(-1)).toEqual({ tick: shown.tick, hand, settings, title: titleOf(reach, TANK) });
     }
     expect(changed).toBeGreaterThan(0);
   });

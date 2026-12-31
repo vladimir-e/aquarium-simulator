@@ -5,7 +5,8 @@ import { OUT_IS, edgesOf, isOut, severityOf } from '../bands/bands.js';
 import { GAUGES, readAll, say, sayWithUnit, type GaugeId } from '../bands/gauges.js';
 import { uncapital } from '../figures.js';
 import type { Control } from '../hands/hand.js';
-import { HANDS, titleOf } from '../hands/index.js';
+import { HANDS } from '../hands/index.js';
+import { isFitting, titleOf } from '../hands/record.js';
 import { outcome, verdict, type Stand } from '../hands/verdict.js';
 import { useLab } from '../tank/context.js';
 import { handled } from '../tank/tank.js';
@@ -58,10 +59,10 @@ const isTitled = (control: Control<object>): boolean => control.kind === 'pick' 
 /** Letters a curve has room for beside it. */
 const CURVE_NAME = 16;
 
-function curveOf(reach: Reach, state: LabTank['state']): string {
+function curveOf(reach: Reach, tank: LabTank): string {
   const hand = HANDS[reach.hand];
-  const title = titleOf(reach, state);
-  const name = hand.curve?.(reach.settings) ?? (title.length <= CURVE_NAME ? title : hand.button(reach.settings, state));
+  const title = titleOf(reach, tank);
+  const name = hand.curve?.(reach.settings) ?? (title.length <= CURVE_NAME ? title : hand.button(reach.settings, tank.state, isFitting(tank, reach)));
   return uncapital(name);
 }
 
@@ -73,6 +74,7 @@ export function ActBand({ tank, after, reach, heldFor, onAct }: { tank: LabTank;
   const { state } = tank;
   const hand = HANDS[reach.hand];
   const taken = after !== tank;
+  const [title, isNew] = useMemo(() => [titleOf(reach, tank), isFitting(tank, reach)] as const, [reach, tank]);
   const [picked, setPicked] = useState<GaugeId | null>(heldFor ?? null);
   const { left, done, isCatchingUp, isLost } = useAhead(tank, after, reach);
 
@@ -98,10 +100,10 @@ export function ActBand({ tank, after, reach, heldFor, onAct }: { tank: LabTank;
   };
 
   return (
-    <section className="panel act-band" data-wide={isWide || undefined} aria-label={titleOf(reach, state)} data-catching-up={isCatchingUp || undefined}>
+    <section className="panel act-band" data-wide={isWide || undefined} aria-label={title} data-catching-up={isCatchingUp || undefined}>
       <div className="act">
         <header>
-          <h2>{(isWide && hand.heading?.(reach.settings, state)) || titleOf(reach, state)}</h2>
+          <h2>{(isWide && hand.heading?.(reach.settings, state, isNew)) || title}</h2>
           {titled.length > 0 && <Controls controls={titled} onSet={set} />}
         </header>
         <p>
@@ -116,7 +118,7 @@ export function ActBand({ tank, after, reach, heldFor, onAct }: { tank: LabTank;
         {controls.length > 0 && <Controls controls={controls} onSet={set} />}
         <div className="act-buttons">
           <button className="do" disabled={!taken} onClick={onAct}>
-            {hand.button(reach.settings, state)}
+            {hand.button(reach.settings, state, isNew)}
           </button>
           <button className="leave" onClick={() => show(null)}>
             Leave it
@@ -167,7 +169,7 @@ export function ActBand({ tank, after, reach, heldFor, onAct }: { tank: LabTank;
       <div className="two-days">
         <h3>{GAUGES[gauge].name} over the next two days</h3>
         <p>{inTwoDays()}</p>
-        <TwoDays gauge={gauge} left={left?.[gauge] ?? null} done={done?.[gauge] ?? null} doing={curveOf(reach, state)} edges={then.edges} fromHour={fromHour} width={isWide ? 346 : 426} />
+        <TwoDays gauge={gauge} left={left?.[gauge] ?? null} done={done?.[gauge] ?? null} doing={curveOf(reach, tank)} edges={then.edges} fromHour={fromHour} width={isWide ? 346 : 426} />
       </div>
     </section>
   );

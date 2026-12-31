@@ -6,7 +6,7 @@ import { drawingOf, type Species } from '../draw/catalogue.js';
 import { capital, uncapital } from '../figures.js';
 import type { Act } from '../hands/index.js';
 import { hourSays, meetsAfter, outcome } from '../hands/verdict.js';
-import { comesBack, helpWith, hoursOf, moveOf, offersOf, type Concern, type Row, type Table, type Target } from '../lenses/advice.js';
+import { atHand, comesBack, helpWith, hoursOf, moveOf, offersOf, type Concern, type Row, type Table, type Target } from '../lenses/advice.js';
 import { memberOf, tollOn } from '../lenses/condition.js';
 import { conditionGauge, speciesHeld, worstOff } from '../lenses/species.js';
 import type { Tried } from '../tank/useTable.js';
@@ -34,6 +34,12 @@ export interface Advice {
 }
 
 const answer = ({ reach, title, harm, cost }: Row, result: string): Answer => ({ reach, title, result, ...((harm ?? cost) && { cost: (harm ?? cost)!.says }) });
+
+/** As many as there is room for, the best first, and what the plate would lead with always among them. */
+function shortlist<T>(all: readonly T[], isLead: (each: T) => boolean): T[] {
+  const lead = all.findIndex(isLead);
+  return lead < ROOM ? all.slice(0, ROOM) : [...all.slice(0, ROOM - 1), all[lead]!];
+}
 
 /** What would be done but for whom it harms. */
 const tooDear = ({ title, harm }: Row, does: string): string => `What would ${does} costs more than it brings. ${title}: ${uncapital(harm!.says)}`;
@@ -82,7 +88,9 @@ function onSpecies(species: Species, tank: LabTank, table: Table): Advice {
   const [isHungry, isWeak] = [hunger, condition].map((target) => concerning(table, target) !== undefined);
   const helps = (isHungry ? [hunger, condition] : [condition]).map((target) => ({ target, ...helpWith(target, table) }));
   const all = helps.flatMap(({ target, offers }) => offers.map(({ row }) => answer(row, sayGain(target, table, row))));
-  const answers = all.filter(({ reach }, i) => all.findIndex((other) => other.reach.hand === reach.hand) === i).slice(0, ROOM);
+  const [lead] = table.concerns.filter((concern) => concern.species === species).flatMap((concern) => atHand(concern, helpWith(concern, table).offers) ?? []);
+  const each = all.filter(({ reach }, i) => all.findIndex((other) => other.reach.hand === reach.hand) === i);
+  const answers = shortlist(each, ({ reach }) => reach.hand === lead?.row.reach.hand);
   const refused = helps.find((each) => each.refused)?.refused;
   return { heading: TO_DO, says: answers.length > 0 ? null : refused ? tooDear(refused, 'help') : isHungry || isWeak ? IDLE : nothingFor(species, tank), answers };
 }
@@ -96,7 +104,8 @@ const concernAt = (reading: ReadingId, table: Table): Concern | undefined =>
 function righting(reading: ReadingId, concern: Concern, table: Table, isIn: boolean): Advice {
   const { gauge, species, side, value } = concern;
   const { offers, refused } = helpWith(concern, table);
-  const answers = offers.slice(0, ROOM).map(({ row }) => answer(row, species ? sayGain(concern, table, row) : resultFor(reading, table, row)));
+  const lead = atHand(concern, offers);
+  const answers = shortlist(offers, (offer) => offer === lead).map(({ row }) => answer(row, species ? sayGain(concern, table, row) : resultFor(reading, table, row)));
   const ahead = isIn && !species ? `It is in its band now. Left alone it ${side === 'low' ? 'drops' : 'climbs'} to ${sayWithUnit(gauge, value)}.` : null;
   const none = refused ? tooDear(refused, 'help') : comesBack(concern, table) ? 'Left alone it is back in its band by the second day.' : IDLE;
   const advice = { heading: TO_DO, says: answers.length > 0 ? ahead : none, answers };

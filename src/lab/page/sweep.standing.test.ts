@@ -6,7 +6,7 @@ import { freshTank } from '../grow/fresh.js';
 import { handled } from '../tank/tank.js';
 import type { LabTank } from '../terms.js';
 import { fishOf, labTankOf, livedDay, livedOn, tankOf } from '../testing.js';
-import { HEATED, animals, both, drained, holdsOn, leadFor, opened, tanksWith, unfed } from '../sweep.js';
+import { HEATED, animals, both, drained, holdsOn, opened, tanksWith, unfed } from '../sweep.js';
 
 const TIME = 240_000;
 
@@ -44,6 +44,6 @@ describe('the advice holds against the engine', () => {
     const dead: LabTank = labTankOf({ ...state, resources: { ...state.resources, carrion: state.equipment.substrate.organicReserve }, fish: [] }, { history: labTankOf(state).history });
     holdsOn(dead);
     holdsOn(livedOn(labTankOf(tankOf({ filter: { enabled: true } }, ...fishOf(6, 'neon_tetra'))), DAY));
-    expect(leadFor(labTankOf(tankOf({ filter: { enabled: false } }))).reach?.hand).toBe('filter');
+    holdsOn(labTankOf(tankOf({ filter: { enabled: false } })));
   }, TIME);
 });

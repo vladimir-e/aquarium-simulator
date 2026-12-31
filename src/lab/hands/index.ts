@@ -22,8 +22,6 @@ export const MORE_VERBS: readonly { of: string; verbs: readonly VerbId[] }[] = [
 /** The tank a reach leaves: the same one where the tank does not take it. */
 export const reached = (state: SimulationState, { hand, settings }: Reach): SimulationState => HANDS[hand].do(state, settings);
 
-export const titleOf = ({ hand, settings }: Reach, state: SimulationState): string => HANDS[hand].title(settings, state);
-
 /** A hand as a figure wants it laid on: as it opens, or with some of its settings its own. */
 export type Act = HandId | Reach;
 
