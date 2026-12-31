@@ -738,6 +738,10 @@
   stroke-width: 44;
 }
 
+.waterline:not([data-held]) path.reach {
+  stroke-width: 20;
+}
+
 .waterline circle:not(.reach) {
   fill: var(--alcian);
   stroke: #fff;

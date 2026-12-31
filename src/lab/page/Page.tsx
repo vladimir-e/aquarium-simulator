@@ -46,6 +46,8 @@ export const Page = forwardRef<
   const heldUntil = useRef(0);
   /** The section being read, and where it stood: what grows over it as the tank changes moves the page along with it. */
   const anchor = useRef<{ section: HTMLElement; top: number } | null>(null);
+  /** What it is gliding to, to be sent there again where what lies between changes on the way. */
+  const goal = useRef<HTMLElement | null>(null);
   const [near, setNear] = useState<ReadonlySet<string>>(new Set());
   const stretches = useMemo(() => stretchesOf(tank), [tank]);
   const order = stretches.flatMap(({ places }) => places);
@@ -56,13 +58,15 @@ export const Page = forwardRef<
     const at = (there: Place): HTMLElement | null => from.querySelector(`[data-place="${there}"]`);
     const section = at(place) ?? at(headOf(lensAt(place)))!;
     const isFirst = section.previousElementSibling?.matches('.stretch-head') === true;
-    const top = Math.max(0, (atHead && isFirst ? section.parentElement! : section).offsetTop);
+    const target = atHead && isFirst ? section.parentElement! : section;
+    const top = Math.max(0, target.offsetTop);
     const isGliding = isSmooth && !holdsStill();
     const way = top - from.scrollTop;
     heldUntil.current = performance.now() + (isGliding ? ARRIVES : 100);
     if (isGliding && Math.abs(way) > GLIDES) from.scrollTop = top - Math.sign(way) * GLIDES;
     from.scrollTo({ top, behavior: isGliding ? 'smooth' : 'auto' });
     anchor.current = { section, top: section.offsetTop };
+    goal.current = isGliding ? target : null;
   }, []);
   useImperativeHandle(ref, () => ({ land }), [land]);
 
@@ -70,7 +74,11 @@ export const Page = forwardRef<
     if (!anchor.current) return;
     const { section, top } = anchor.current;
     anchor.current.top = section.offsetTop;
-    if (section.offsetTop !== top && section.isConnected) page.current!.scrollTop += section.offsetTop - top;
+    if (section.offsetTop === top || !section.isConnected) return;
+    if (goal.current && performance.now() < heldUntil.current) {
+      heldUntil.current = performance.now() + ARRIVES;
+      page.current!.scrollTo({ top: goal.current.offsetTop, behavior: 'smooth' });
+    } else page.current!.scrollTop += section.offsetTop - top;
   });
 
   const opened = useRef(opensAt);
@@ -114,6 +122,7 @@ export const Page = forwardRef<
       frame ||= requestAnimationFrame(read);
     };
     const taken = (): void => {
+      goal.current = null;
       heldUntil.current = 0;
       last = undefined;
     };

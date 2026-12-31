@@ -72,7 +72,7 @@ function takenUp(limits: Limit[]): { row: Held; share: number } | null {
   const loads = limits.flatMap((limit) => (limit.carried === undefined ? [] : [{ limit, share: limit.carried / limit.harmed.high! }]));
   if (loads.length === 0) return null;
   const { limit, share } = loads.reduce((a, b) => (b.share > a.share ? b : a));
-  return { share, row: { name: `${limit.name} taken up`, value: `${limit.says(limit.carried!)} ${limit.unit}`, mark: 'taken', level: clamped(share) } };
+  return { share, row: { name: `${limit.harm === 'ammonia' ? 'Ammonia' : limit.name} taken up`, value: `${limit.says(limit.carried!)} ${limit.unit}`, mark: 'taken', level: clamped(share) } };
 }
 
 function broodOf(fish: Fish, { clutches }: SimulationState): { row: Held; built: number } | null {

@@ -17,6 +17,7 @@
 .camera :is(.large, .corner) {
   position: absolute;
   inset: 0;
+  pointer-events: none;
   transition: opacity 0.16s, visibility 0s;
 }
 

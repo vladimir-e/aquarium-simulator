@@ -66,7 +66,7 @@ function fishOf(body: readonly Point[], gill: number): Anatomy {
     eggs: (i) => inside(0.46 - (i % 9) * 0.0145 * stout + (Math.floor(i / 9) % 2) * 0.007, 0.26 + Math.floor(i / 9) * 0.085),
     gills: { x: gill + 0.03, y: (spine(gill) + foot(gill)) / 2 - depth * 0.05, tall: (foot(gill) - spine(gill)) * 0.62 },
     skin: (pen) => outline(pen, body),
-    bones: (pen) => {
+    bones: (pen): void => {
       pen.strokeStyle = BONE;
       pen.lineCap = 'round';
       const joints = 34;
