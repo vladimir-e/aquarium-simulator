@@ -1,5 +1,5 @@
 /**
- * The seven husbandry verbs in one shape: a master row, an option row, a
+ * The eight husbandry verbs in one shape: a master row, an option row, a
  * preview and a commit. Every option set is the engine's own
  * (`WATER_CHANGE_AMOUNTS`, `MAX_ROOT_TABS`, `TRIM_TARGETS`) and every refusal
  * is an engine guard (`canDose`, `canRootTab`, `getPlantsToTrimCount`), or a
@@ -51,16 +51,17 @@ export type VerbId =
   | 'dose'
   | 'rootTab'
   | 'trimPlants'
-  | 'scrubAlgae';
+  | 'scrubAlgae'
+  | 'removeBodies';
 
-/** The five that need a setting before commit; top-off and scrub fire bare. */
+/** The five that need a setting before commit; the others fire bare. */
 export type SettableVerb = Extract<VerbId, 'feed' | 'waterChange' | 'dose' | 'rootTab' | 'trimPlants'>;
 
 export type VerbSettings = Record<SettableVerb, number>;
 
-/** Top-off refills to capacity and a scrub clears the glass: neither takes an amount. */
+/** Top-off refills to capacity, a scrub clears the glass and the net takes every body: none takes an amount. */
 export function isSettable(id: VerbId): id is SettableVerb {
-  return id !== 'topOff' && id !== 'scrubAlgae';
+  return id !== 'topOff' && id !== 'scrubAlgae' && id !== 'removeBodies';
 }
 
 /** The settings a surface asked for, where the verb takes an amount at all. */
@@ -77,6 +78,7 @@ export const VERB_IDS: VerbId[] = [
   'rootTab',
   'trimPlants',
   'scrubAlgae',
+  'removeBodies',
 ];
 
 /** Grams per feed. Four rungs around the 0.5 g the tank of a dozen tetras eats. */
@@ -108,6 +110,7 @@ const VERB: Record<VerbId, { name: string; title: string; home: string }> = {
   rootTab: { name: 'Root tab', title: 'Push root tabs', home: 'Nutrients' },
   trimPlants: { name: 'Trim', title: 'Trim plants', home: 'Life' },
   scrubAlgae: { name: 'Scrub', title: 'Scrub algae', home: 'Life' },
+  removeBodies: { name: 'Remove bodies', title: 'Take the dead out', home: 'Water' },
 };
 
 /**
@@ -172,6 +175,8 @@ export function verbAction(
       };
     case 'scrubAlgae':
       return { type: 'scrubAlgae' };
+    case 'removeBodies':
+      return { type: 'removeBodies' };
   }
 }
 
@@ -225,6 +230,8 @@ function blockedReason(
       return glassKinds(state).some((kind) => bloomShows(READINGS[BLOOM_READING[kind]].read(state)))
         ? null
         : 'the glass is clean';
+    case 'removeBodies':
+      return state.resources.carrion.grams > 0 ? null : 'no body in the tank';
   }
 }
 
@@ -264,6 +271,8 @@ function rowValue(
       return glassKinds(state)
         .map((kind) => logQuantityIn(units)(coverage(READINGS[BLOOM_READING[kind]].read(state))))
         .join(' · ');
+    case 'removeBodies':
+      return grams(state.resources.carrion.grams);
   }
 }
 
@@ -496,16 +505,19 @@ function meta(
     }
     case 'scrubAlgae':
       return onSurfaces(state, units);
+    case 'removeBodies':
+      return `${grams(state.resources.carrion.grams)} of the dead lying in the tank`;
   }
 }
 
 /**
- * Prose in the chip row's slot for the two bare verbs, so the settings step is
+ * Prose in the chip row's slot for the bare verbs, so the settings step is
  * an honest statement rather than an empty panel.
  */
 const BARE_NOTE: Partial<Record<VerbId, (state: SimulationState) => string>> = {
   topOff: () =>
     'No amount to set — top-off refills to capacity at the tank’s own temperature. The tap’s KH and GH come with it, everything else dissolved is diluted, and pH follows the CO₂ and KH that leaves.',
+  removeBodies: () => 'No amount to set — every body still in the tank comes out, with all it has not yet given up to the water.',
   scrubAlgae: (state) => {
     const onGlass = glassKinds(state);
     return [
@@ -543,6 +555,8 @@ function commitLabel(
       return `Trim ${scope ? 'family ' : ''}to ${settings.trimPlants} %`;
     case 'scrubAlgae':
       return 'Scrub algae';
+    case 'removeBodies':
+      return 'Take the dead out';
   }
 }
 
@@ -551,7 +565,7 @@ export interface VerbDetail {
   title: string;
   meta: string;
   /** The setting the chips write to, and what they are headed — null for the
-   * two verbs that fire bare. */
+   * verbs that fire bare. */
   setting: { verb: SettableVerb; value: number; label: string } | null;
   options: VerbOption[];
   /** Replaces the chip row when the verb takes no setting. */

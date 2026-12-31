@@ -5,6 +5,7 @@ import {
   bloomCoverage,
   colonyMass,
   countFry,
+  filterFlow,
   fishMass,
   fishParams,
   floorCover,
@@ -100,12 +101,16 @@ export const READINGS = {
   light: { name: 'PAR at bed', unit: 'PAR', read: (s: SimulationState): number => s.resources.light },
   food: { name: 'food', unit: 'g', read: (s: SimulationState): number => s.resources.food.grams },
   waste: { name: 'waste', unit: 'g', read: (s: SimulationState): number => s.resources.waste.grams },
+  bodies: { name: 'bodies', unit: 'g', read: (s: SimulationState): number => s.resources.carrion.grams },
   mulm: {
     name: 'mulm',
     unit: 'g',
     read: ({ equipment: { substrate } }: SimulationState): number | null =>
       substrate.type === 'none' ? null : substrate.organicReserve.grams,
   },
+  /** What the filter's media have trapped. */
+  debris: { name: 'filter debris', unit: 'g', read: (s: SimulationState): number => s.equipment.filter.debris.grams },
+  filter_flow: { name: 'filter flow', unit: 'L/h', read: ({ equipment, tank }: SimulationState): number => filterFlow(equipment.filter, tank.capacity) },
   plants: { name: 'plants', unit: '#', read: (s: SimulationState): number => s.plants.length },
   /** Units that died since the tank's log began: not those pulled, nor what a trim took. */
   plants_died: {

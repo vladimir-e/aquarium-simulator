@@ -68,6 +68,7 @@ A saved tank whose recipe or constants have moved on is grown again the same way
 | `--filter-clean=4w:tank`, `--filter-clean=30:tap` | Rinse the filter media in tank or tap water, every period or once on that day |
 | `--media-swap=30`, `--media-swap=30:50%` | On that day, replace the filter media, or that share of them, with fresh |
 | `--ammonia=1:2ppm` | On that day, one dose of bottled ammonia, by the rise in total ammonia. A fishless cycle: `low-flow --uncycled --fish=off --feed=off --ammonia=1:2ppm` |
+| `--net-dead`, `--net-dead=1w` | Take every body out, daily when no period is named |
 | `--rescape=30` | On that day, lift and reset every hardscape piece and uproot every other plant |
 
 **How the tank came to be**

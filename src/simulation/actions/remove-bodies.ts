@@ -1,0 +1,22 @@
+/**
+ * Take the dead out: every body still lying in the tank, whatever it was, with
+ * all it has not yet given up to the water.
+ */
+
+import { produce } from 'immer';
+import type { SimulationState } from '../state.js';
+import { createLog } from '../core/logging.js';
+import { NO_ORGANICS } from '../core/organics.js';
+import type { ActionResult } from './types.js';
+
+export function removeBodies(state: SimulationState): ActionResult {
+  if (state.resources.carrion.grams <= 0) return { state, message: 'No body to take out' };
+  const message = 'Took the dead out';
+  return {
+    state: produce(state, (draft) => {
+      draft.resources.carrion = NO_ORGANICS;
+      draft.logs.push(createLog(draft.tick, 'user', 'info', message));
+    }),
+    message,
+  };
+}

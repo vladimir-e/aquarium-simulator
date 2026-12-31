@@ -251,6 +251,8 @@ describe('PersistedSimulationSchema', () => {
       airFlow: 0,
       food: { grams: 0, carbon: 0, nutrients: { nitrate: 0, phosphate: 0, potassium: 0, iron: 0 } },
       waste: { grams: 0, carbon: 0, nutrients: { nitrate: 0, phosphate: 0, potassium: 0, iron: 0 } },
+      carrion: { grams: 0, carbon: 0, nutrients: { nitrate: 0, phosphate: 0, potassium: 0, iron: 0 } },
+      oxygenOwed: 0,
       ammonia: 0,
       nitrite: 0,
       nitrate: 0,
@@ -283,7 +285,7 @@ describe('PersistedSimulationSchema', () => {
       heater: { enabled: true, isOn: false, targetTemperature: 25, wattage: 50 },
       lid: { type: 'none' },
       ato: { enabled: false },
-      filter: { enabled: true, type: 'hob' },
+      filter: { enabled: true, type: 'hob', debris: { grams: 0, carbon: 0, nutrients: { nitrate: 0, phosphate: 0, potassium: 0, iron: 0 } }, septic: { grams: 0, carbon: 0, nutrients: { nitrate: 0, phosphate: 0, potassium: 0, iron: 0 } } },
       powerhead: { enabled: false, flowRateGPH: 240 },
       substrate: {
         type: 'gravel',
@@ -313,6 +315,7 @@ describe('PersistedSimulationSchema', () => {
       highNitrate: false,
       lowOxygen: false,
       highCo2: false,
+      deadBody: false,
     },
     currentPreset: 'low-tech-planted',
   };
@@ -542,6 +545,8 @@ describe('PersistedStateSchema', () => {
       airFlow: 0,
       food: { grams: 0, carbon: 0, nutrients: { nitrate: 0, phosphate: 0, potassium: 0, iron: 0 } },
       waste: { grams: 0, carbon: 0, nutrients: { nitrate: 0, phosphate: 0, potassium: 0, iron: 0 } },
+      carrion: { grams: 0, carbon: 0, nutrients: { nitrate: 0, phosphate: 0, potassium: 0, iron: 0 } },
+      oxygenOwed: 0,
       ammonia: 0,
       nitrite: 0,
       nitrate: 0,
@@ -574,7 +579,7 @@ describe('PersistedStateSchema', () => {
       heater: { enabled: true, isOn: false, targetTemperature: 25, wattage: 50 },
       lid: { type: 'none' },
       ato: { enabled: false },
-      filter: { enabled: true, type: 'hob' },
+      filter: { enabled: true, type: 'hob', debris: { grams: 0, carbon: 0, nutrients: { nitrate: 0, phosphate: 0, potassium: 0, iron: 0 } }, septic: { grams: 0, carbon: 0, nutrients: { nitrate: 0, phosphate: 0, potassium: 0, iron: 0 } } },
       powerhead: { enabled: false, flowRateGPH: 240 },
       substrate: {
         type: 'gravel',
@@ -604,6 +609,7 @@ describe('PersistedStateSchema', () => {
       highNitrate: false,
       lowOxygen: false,
       highCo2: false,
+      deadBody: false,
     },
     currentPreset: 'low-tech-planted',
   };

@@ -1,6 +1,5 @@
 /**
- * Nitrogen Cycle System - biological conversion of ammonia to nitrite to nitrate.
- * Runs in PASSIVE tier.
+ * Nitrogen cycle - biological conversion of ammonia to nitrite to nitrate.
  *
  * Two stages, on the ammonia rot and the fish mint, both in mg:
  * 1. Ammonia → Nitrite, by the ammonia oxidisers (AOB)
@@ -32,13 +31,12 @@
  * Each kind is three populations of one model — on the open surfaces, in the
  * bed and on the filter media — each living on what the tank's water delivers
  * to it: across a boundary layer, through the porewater, or on the filter's
- * flow.
+ * flow, whose oxygen they share with the debris rotting among them.
  */
 
-import type { Effect, EffectTier } from '../core/effects.js';
+import type { Effect } from '../core/effects.js';
 import type { Resources, SimulationState } from '../state.js';
-import type { System } from './types.js';
-import type { TunableConfig } from '../config/index.js';
+import { DEFAULT_CONFIG, type TunableConfig } from '../config/index.js';
 import {
   NITRIFIER_THERMAL,
   type NitrifierTraits,
@@ -63,12 +61,10 @@ import {
   MW_NO2,
   NH3_TO_NO2_MASS_RATIO,
   NO2_TO_NO3_MASS_RATIO,
-  NO3_TO_NH3_MASS_RATIO,
   O2_PER_NH3_OXIDIZED,
   O2_PER_NO2_OXIDIZED,
   PROTONS_PER_N,
 } from '../core/chemistry.js';
-import type { Organics } from '../core/organics.js';
 import {
   AMMONIA_OXIDISERS,
   COLONY_KEYS,
@@ -89,9 +85,10 @@ import {
 } from '../resources/index.js';
 import { CM3_PER_LITER, filmVelocity } from '../core/film.js';
 import { calculateFloorArea } from '../core/geometry.js';
-import { getFilterFlow, getFilterSurface } from '../equipment/filter.js';
+import { filterFlow, getFilterSurface } from '../equipment/filter.js';
 import { getSubstrateSurface } from '../equipment/substrate.js';
 import { getPh } from '../core/carbonate.js';
+import { debrisBreath } from './decomposition.js';
 
 /**
  * Fraction of total ammonia (TAN = NH3 + NH4⁺) that exists as unionized
@@ -255,13 +252,16 @@ export interface Quarters {
   ceiling: number;
   /** L/h of the tank's water it trades with. */
   flow: number;
+  /** mg of O₂ an hour what rots beside them breathes, at this many mg/L inside. */
+  rot?: (inside: number) => number;
 }
 
 /** The open surfaces are fed across their boundary layer, the bed through its porewater, the media by the filter's flow. */
 export function colonyQuarters(
-  { resources, equipment, tank }: Pick<SimulationState, 'resources' | 'equipment' | 'tank'>,
-  config: NitrogenCycleConfig = nitrogenCycleDefaults
+  state: Pick<SimulationState, 'resources' | 'equipment' | 'tank'>,
+  { nitrogenCycle: config, decomposition }: Pick<TunableConfig, 'nitrogenCycle' | 'decomposition'> = DEFAULT_CONFIG
 ): Record<Habitat, Quarters> {
+  const { resources, equipment, tank } = state;
   const { filter, substrate } = equipment;
   const { capacity } = tank;
   const turnover = resources.flow / capacity;
@@ -281,7 +281,8 @@ export function colonyQuarters(
     media: {
       surface: media,
       ceiling: calculateMaxBacteria(media, config),
-      flow: filter.enabled ? getFilterFlow(filter.type, capacity) : 0,
+      flow: filterFlow(filter, capacity),
+      rot: debrisBreath(state, decomposition),
     },
   };
 }
@@ -341,22 +342,6 @@ export function calculateColonyFlows(
     growth: accessible * growthRate * utilization * room,
     death: accessible * deathRate + (population - accessible) * anoxicDeathRate,
   };
-}
-
-/**
- * mg of NH₃ minted from organic nitrogen — at the gills, or out of a rotting
- * pool — as effects, with the KH its proton returns.
- */
-export function mintAmmonia(ammonia: number, tier: EffectTier, source: string): Effect[] {
-  return [
-    { tier, resource: 'ammonia', delta: ammonia, source },
-    { tier, resource: 'kh', delta: alkalinityMoved(ammonia / MW_NH3, PROTONS_PER_N.mint), source },
-  ];
-}
-
-/** mg of NH₃ the nitrogen in these organics mints. */
-export function ammoniaIn(organics: Organics): number {
-  return organics.nutrients.nitrate * NO3_TO_NH3_MASS_RATIO;
 }
 
 /**
@@ -447,6 +432,7 @@ interface Vigour {
   nitriteHalves: number[];
   /** mg of O₂ an hour each guild breathes to stay alive. */
   upkeep: Record<Guild, number>;
+  rot: (inside: number) => number;
 }
 
 /** What a habitat's colonies do in an hour at one level of the oxygen inside. */
@@ -532,10 +518,11 @@ function breathe(
 
 /**
  * A habitat's hour in a tank standing at these levels. Oxygen, ammonia and
- * nitrite each settle inside where the flow pays what the colonies take. The
- * colonies' upkeep draws on the oxygen whatever they are fed, so the level inside
- * runs down to none with the flow, and a habitat no water reaches is the end of
- * that. The search for that level opens at `from`.
+ * nitrite each settle inside where the flow pays what the colonies take, and of
+ * the oxygen what rots beside them. The colonies' upkeep draws on the oxygen
+ * whatever they are fed, so the level inside runs down to none with the flow, and
+ * a habitat no water reaches is the end of that. The search for that level opens
+ * at `from`.
  */
 function habitatHour(
   vigour: Vigour,
@@ -551,7 +538,7 @@ function habitatHour(
     vigour.flow,
     (level) => {
       const { aobBreathed, nobBreathed } = breathe(vigour, tank, level, freeShare, config);
-      return aobBreathed + nobBreathed;
+      return aobBreathed + nobBreathed + vigour.rot(level);
     },
     from
   );
@@ -590,7 +577,7 @@ export interface Nitrified {
   oxygenConsumed: Record<Guild, number>;
   /** mg of KH, as CaCO₃ */
   alkalinityMoved: number;
-  /** mg/L of O₂ where each colony sits. */
+  /** mg/L of O₂ where each colony sits, and what rots beside it. */
   oxygen: Record<Habitat, number>;
   /** What slowed each colony where it sits. */
   inhibitors: Record<Habitat, Inhibitors>;
@@ -599,6 +586,8 @@ export interface Nitrified {
   /** Share of that capacity each colony used. */
   utilization: Record<Nitrifier, Record<Habitat, number>>;
 }
+
+const restful = (): number => 0;
 
 /** What every habitat's hour comes to together. */
 const acrossHabitats = (hour: Record<Habitat, HabitatHour>, of: (hour: HabitatHour) => number): number =>
@@ -669,7 +658,7 @@ function nitrifying(
     ...AMMONIA_OXIDISERS.map((kind) => (config[kind] as NitrifierTraits).nitriteHalfSaturation ?? 0),
   ];
   const vigour = mapHabitats((habitat): Vigour => {
-    const { ceiling, flow } = quarters[habitat];
+    const { ceiling, flow, rot = restful } = quarters[habitat];
     const working = (kind: Nitrifier, guild: Guild): number =>
       colonies[COLONY_KEYS[habitat][kind]] * accessibleShare(guildIn(colonies, guild, habitat), ceiling);
     const maximum = (kind: Nitrifier, guild: Guild): number =>
@@ -682,6 +671,7 @@ function nitrifying(
       ammoniaHalves: ammoniaHalves.map((half) => half * flow),
       nitriteHalves: nitriteHalves.map((half) => half * flow),
       upkeep: { aob: upkeep('aob'), nob: upkeep('nob') },
+      rot,
     };
   });
   return (oxygen) => {
@@ -722,10 +712,6 @@ function nitrifying(
     };
   };
 }
-
-// ============================================================================
-// System Implementation
-// ============================================================================
 
 /**
  * A colony's per-cell rates at this temperature and oxygen, beside these
@@ -853,33 +839,39 @@ const nitrifierWater = (resources: Resources): NitrifierWater => ({
   ph: getPh(resources),
 });
 
-export const nitrogenCycleSystem = {
-  id: 'nitrogen-cycle',
-  tier: 'passive',
+/** `nitrify` on a whole tank as it stands. */
+export const nitrifyTank = (
+  state: SimulationState,
+  config: TunableConfig,
+  oxygen: number,
+  quarters = colonyQuarters(state, config)
+): Nitrified => nitrify(nitrifierWater(state.resources), state.resources, quarters, oxygen, config.nitrogenCycle);
 
-  update(state: SimulationState, config: TunableConfig, oxygen: number): Effect[] {
-    const { resources } = state;
-    const quarters = colonyQuarters(state, config.nitrogenCycle);
-    const water = nitrifierWater(resources);
-    const hour = nitrify(water, resources, quarters, oxygen, config.nitrogenCycle);
-    const effects: Effect[] = [];
-    const push = (source: string, resource: ScalarResourceKey, delta: number): void => {
-      if (delta !== 0) effects.push({ tier: 'passive', resource, delta, source });
-    };
+/** What the tank's nitrifiers do to it over this `hour` of theirs, in these `quarters`. */
+export function nitrification(
+  state: SimulationState,
+  config: TunableConfig,
+  hour: Nitrified,
+  quarters: Record<Habitat, Quarters>
+): Effect[] {
+  const { resources } = state;
+  const effects: Effect[] = [];
+  const push = (source: string, resource: ScalarResourceKey, delta: number): void => {
+    if (delta !== 0) effects.push({ tier: 'passive', resource, delta, source });
+  };
 
-    push('nitrogen-cycle-aob', 'ammonia', -hour.ammoniaConsumed);
-    push('nitrogen-cycle-aob', 'nitrite', hour.nitriteProduced);
-    push('nitrogen-cycle-aob', 'oxygen', -getPpm(hour.oxygenConsumed.aob, resources.water));
-    push('nitrogen-cycle-aob', 'kh', hour.alkalinityMoved);
-    push('nitrogen-cycle-nob', 'nitrite', -hour.nitriteConsumed);
-    push('nitrogen-cycle-nob', 'nitrate', hour.nitrateProduced);
-    push('nitrogen-cycle-nob', 'oxygen', -getPpm(hour.oxygenConsumed.nob, resources.water));
+  push('nitrogen-cycle-aob', 'ammonia', -hour.ammoniaConsumed);
+  push('nitrogen-cycle-aob', 'nitrite', hour.nitriteProduced);
+  push('nitrogen-cycle-aob', 'oxygen', -getPpm(hour.oxygenConsumed.aob, resources.water));
+  push('nitrogen-cycle-aob', 'kh', hour.alkalinityMoved);
+  push('nitrogen-cycle-nob', 'nitrite', -hour.nitriteConsumed);
+  push('nitrogen-cycle-nob', 'nitrate', hour.nitrateProduced);
+  push('nitrogen-cycle-nob', 'oxygen', -getPpm(hour.oxygenConsumed.nob, resources.water));
 
-    for (const { key, growth, death, drift } of colonyHour(hour, resources, quarters, water, config.nitrogenCycle)) {
-      push('nitrogen-cycle-growth', key, growth);
-      push('nitrogen-cycle-death', key, -death);
-      push('nitrogen-cycle-drift', key, drift);
-    }
-    return effects;
-  },
-} satisfies System;
+  for (const { key, growth, death, drift } of colonyHour(hour, resources, quarters, resources, config.nitrogenCycle)) {
+    push('nitrogen-cycle-growth', key, growth);
+    push('nitrogen-cycle-death', key, -death);
+    push('nitrogen-cycle-drift', key, drift);
+  }
+  return effects;
+}

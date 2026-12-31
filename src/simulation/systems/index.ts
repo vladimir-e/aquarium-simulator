@@ -18,14 +18,18 @@ export {
 } from './evaporation.js';
 
 export {
-  decompositionSystem,
+  decomposition,
   rotPace,
   poolShares,
   rotShare,
+  lostShare,
   decompose,
   decomposePools,
+  filterFlush,
+  owedPaid,
   type PoolShares,
   type PoolHour,
+  type FilterFlush,
 } from './decomposition.js';
 
 export { offerCarbon } from './photosynthesis.js';
@@ -41,14 +45,16 @@ export {
   type FloraVitalityInput,
 } from './flora.js';
 
+export { microbialSystem } from './microbes.js';
+
+export { ammoniaIn } from './ammonia.js';
+
 export {
-  nitrogenCycleSystem,
   nitrifierPace,
   nitrifierOxygenFactor,
   calculateMaxBacteria,
   calculateSeeding,
   calculateColonyFlows,
-  ammoniaIn,
   freeAmmoniaPpm,
   nitrousAcidFraction,
   unionizedAmmoniaFraction,
@@ -57,6 +63,7 @@ export {
   colonyHour,
   colonyRates,
   nitrify,
+  nitrifyTank,
   secondStep,
   shear,
   sustainedColony,
@@ -91,13 +98,11 @@ export {
 import type { System } from './types.js';
 import { temperatureDriftSystem } from './temperature-drift.js';
 import { evaporationSystem } from './evaporation.js';
-import { decompositionSystem } from './decomposition.js';
-import { nitrogenCycleSystem } from './nitrogen-cycle.js';
+import { microbialSystem } from './microbes.js';
 
 /** All core systems in the simulation */
 export const coreSystems: System[] = [
   temperatureDriftSystem,
   evaporationSystem,
-  decompositionSystem,
-  nitrogenCycleSystem,
+  microbialSystem,
 ];

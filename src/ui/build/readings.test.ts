@@ -11,6 +11,9 @@ import {
   type SimulationConfig,
   type SimulationState,
 } from '../../simulation/index.js';
+import { produce } from 'immer';
+import { READINGS } from '../../readings/index.js';
+import { ofFood } from '../../simulation/tests/organics.js';
 import { applyAction } from '../../simulation/actions/index.js';
 import { DEFAULT_CONFIG, withTunable } from '../../simulation/config/index.js';
 import { bacteriaReadout, colonyCount, readHourAhead } from '../run/index.js';
@@ -139,6 +142,20 @@ describe('filter readings', () => {
     expect(value(read('filter', base, 'imperial'), 'Flow').value).toBe('42 GPH');
   });
 
+  it('reads what a clogged filter delivers, and its rating only where it is judged for the tank', () => {
+    const clog = (state: SimulationState): SimulationState =>
+      produce(state, (draft) => void (draft.equipment.filter.debris = ofFood(5)));
+    const flow = (state: SimulationState): number => parseInt(value(read('filter', state), 'Flow').value);
+    const clogged = clog(base);
+    expect(flow(clogged)).toBeLessThan(flow(base) / 2);
+    expect(flow(clogged)).toBe(Math.round(READINGS.filter_flow.read(clogged)));
+    expect(value(read('filter', clogged), 'Flow').note).toBe(turnover(READINGS.filter_flow.read(clogged), clogged.resources.water));
+
+    const big = createSimulation({ tankCapacity: 400 });
+    expect(hint('filter', clogged)).toBeNull();
+    expect(hint('filter', clog(big))).toEqual(hint('filter', big));
+  });
+
   it('reads the media by the share of the tank’s bacteria they hold', () => {
     const housed: SimulationState = {
       ...base,
@@ -175,7 +192,7 @@ describe('filter readings', () => {
   it('warns when the filter is rated below the tank it is in, and by how much', () => {
     const big = createSimulation({ tankCapacity: 400 });
     expect(hint('filter', big)).toEqual({
-      text: 'Undersized for this tank — 300 L/h against the 1600 L/h a 4 × turnover here would take.',
+      text: 'Undersized for this tank — at best 300 L/h against the 1600 L/h a 4 × turnover here would take.',
       tone: 'warn',
     });
     expect(hint('filter', big, 'imperial')?.text).toContain('79 GPH against the 423 GPH');
@@ -190,7 +207,7 @@ describe('filter readings', () => {
     };
 
     expect(hint('filter', boundary)).toEqual({
-      text: 'Undersized for this tank — 300 L/h against the 304 L/h a 4 × turnover here would take.',
+      text: 'Undersized for this tank — at best 300 L/h against the 304 L/h a 4 × turnover here would take.',
       tone: 'warn',
     });
     expect(hint('filter', low)).toEqual(hint('filter', boundary));
@@ -233,7 +250,7 @@ describe('filter readings', () => {
           if (warning === null) continue;
 
           const [, delivers, wants] =
-            /— (\d+ (?:L\/h|GPH)) against the (\d+ (?:L\/h|GPH))/.exec(warning.text) ?? [];
+            /at best (\d+ (?:L\/h|GPH)) against the (\d+ (?:L\/h|GPH))/.exec(warning.text) ?? [];
           expect(delivers).toBeDefined();
           expect(parseInt(delivers!)).toBeLessThan(parseInt(wants!));
           expect(value(read('filter', state, units), 'Flow').value).toBe(delivers);

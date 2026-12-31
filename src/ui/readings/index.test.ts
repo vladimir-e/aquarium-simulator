@@ -154,7 +154,7 @@ describe('readTank', () => {
     const { byId } = read(stocked());
 
     expect(byId.ammonia.fills.map((flow) => flow.label)).toEqual([
-      'Waste and mulm rotting',
+      'Waste, mulm and bodies rotting',
       'Livestock gills',
       'Food rotting',
     ]);

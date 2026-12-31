@@ -49,7 +49,7 @@ against the same tank kept well, and never a pinned number.
 | One kind starts a tank and another keeps it | *Nitrosomonas* are most of a new tank's ammonia oxidisers for four weeks and under a tenth of an established one's, which stands clearly less nitrite after a spill of ammonia than it would settled on *Nitrosomonas* alone | |
 | An overdosed fishless cycle sticks | In soft water the buffer is spent and nitrite piles up and stays; on the same doses hard water, or half of it changed a week, sees the cycle through | |
 | An uncycled tank poisons its fish | Nitrite stands past its line for ten days and more and the fish sicken; the same fish in a cycled tank stay well | Free ammonia passes its line, and most of the fish die |
-| Overfeeding crashes a full tank | Waste piles up, nitrite and free ammonia pass their lines, oxygen sags and the fish suffocate; on the ration none of it happens, and under an air pump they live | |
+| Overfeeding crashes a full tank | Nitrite passes its line, oxygen sags and the fish suffocate; on the ration none of it happens, and under an air pump they live | Waste piles up in the water, and free ammonia passes its line |
 | Overfeeding fouls an ordinary tank | Nitrate climbs to several times what the ration leaves, and nitrite passes its line | The fish sicken or die |
 | Plants and algae fight for the light | Under long bright days a sparse tank ends far more covered than a planted one, whose plants hold | |
 | Plants grow on what they are given | With CO₂ a planting outgrows itself without it, and in the dark it dies back | |
@@ -64,7 +64,12 @@ against the same tank kept well, and never a pinned number.
 | Hot water cooks a tank | At 90 °F the neons, corydoras and carpet die, the guppies and java fern live; in a cool room all do | |
 | An old tank's pH collapses | KH runs out, pH falls and the cycle stalls on ammonium, not nitrite; it stands harmless to the neons and corydoras until a big change with harder water makes it toxic within the day | The acid takes the angelfish, and some of the hardy fish come through the rescue |
 | A filter left off crashes the colony | Ammonia and nitrite rise past anything the tank stood at before | The bacteria on the media collapse, and are weeks growing back |
-| A dead fish fouls the water | In a small tank its body raises ammonia | It lies whole for a day, to be taken out |
+| A dead fish fouls the water | In a small tank its body raises ammonia; it lies whole for a day, and taken out that evening it does not | |
+| The dead are eaten | A neon dead in a community is all but gone in two days, and a fish dead alone lies there for days | |
+| A filter clogs | On three times the food a canister nobody opens slows by a fifth and more, and a rinse brings the flow back for a little of the colony | |
+| A stopped filter goes septic | What rots in it raises the ammonia of the day it restarts, and not if it is rinsed first | |
+| Soil binds phosphate | Under fish it holds the water at less than half what gravel leaves | |
+| Iron rusts out | Dosed with nothing growing it is all but gone in two weeks, and a bed charged with it gives it back to airless water | |
 | A stocked tank finds its population | A guppy pair multiplies; a shrimp colony grows and levels off | The guppies level off inside ten months |
 | A guppy colony eats its young | Past its first year its numbers hold, though several times as many young are born as it has fish | |
 | Egg-layers raise a few | A pair of neons in soft water and one of corydoras, left with their eggs, raise a few fry and never fill the tank | |

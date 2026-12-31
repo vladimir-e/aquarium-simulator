@@ -26,7 +26,7 @@ wherever something needs it, as is the carbon the KH binds as bicarbonate.
 | Saturation vs temperature | <Badge text="settled" variant="success" /> | O₂ off the Benson & Krause fit to fresh water, CO₂ off Henry's law under air carrying the room's `roomCo2`; both fall with warmth. |
 | Film thickness and bubble transfer | <Badge text="scaffolding" variant="caution" /> | Hand-set inside measured ranges: the film from still water to a rippling stream's, the bubbles from what aeration works transfer. Depth, bubble size, surface scum and the faster crossing of warm water don't enter. |
 | CO₂'s reactions in the film | <Badge text="settled" variant="success" /> | Hydroxide takes CO₂ inside the surface film, so water past pH 9 draws it in faster than diffusion alone would, more so under a still surface. |
-| Gases from carbon | <Badge text="settled" variant="success" /> | Both gases are read off the carbon a process moves: CO₂ at `44/12` of the carbon oxidised, oxygen at what its formula takes — `32/12` for carbohydrate's carbon, `1.456` mg a mg of a fish's reserve burned — and `0.727` mg released per mg of CO₂ fixed. Anaerobic rot breathes its carbon out without drawing any. |
+| Gases from carbon | <Badge text="settled" variant="success" /> | Both gases are read off the carbon a process moves: CO₂ at `44/12` of the carbon oxidised, oxygen at what its formula takes — `32/12` for carbohydrate's carbon, `1.456` mg a mg of a fish's reserve burned — and `0.727` mg released per mg of CO₂ fixed. Anaerobic rot breathes its carbon out without drawing any, and what it leaves dissolved takes that oxygen later. |
 | Carbon conservation | <Badge text="settled" variant="success" /> | Every organic pool, every body and the dissolved carbon — free CO₂, bicarbonate and carbonate — close per atom: carbon enters as food, injected CO₂, the tap's and the air's, dissolved rock, and stocked fish and plants, and leaves through the surface, water changes, the gravel vac and what is taken out. |
 | Aeration | <Badge text="settled" variant="success" /> | Bubbles add transfer in proportion to the air pumped against the water it passes through, on the same gap, and a bubble that fills carries no more: they add oxygen to a depleted tank, take it from a supersaturated one, and strip injected CO₂. |
 | pH from CO₂ and KH | <Badge text="settled" variant="success" /> | The carbonate balance: the hobby relation of CO₂ to KH, with carbonate, hydroxide and the water's own protons counted beside the bicarbonate. Derived on read and never stored, so it cannot lag or drift. |
@@ -38,7 +38,7 @@ wherever something needs it, as is the carbon the KH binds as bicarbonate.
 | Calcite's growth share | <Badge text="scaffolding" variant="caution" /> | Phosphate, magnesium and dissolved organics poison a crystal's growth, so rock and scale alike grow at one hand-set share of a clean crystal's rate, whatever the water holds of them. |
 | Tannins as a weak acid | <Badge text="settled" variant="success" /> | Driftwood gives up its acid only as far as the pH lets it dissociate, so the acid tapers as the water sours instead of piling on. |
 | Soil exchange | <Badge text="settled" variant="success" /> | A reversible weak-acid cation exchange: free sites take hardness up, filled ones give it back, and the balance rises toward the tap as the bed loads. The balance reads hardness, not pH. |
-| Scape and soil figures | <Badge text="scaffolding" variant="caution" /> | Dissolution, precipitation, leach and exchange rates, and the tannin and soil reserves, are hand-set. Rock never wears away, scale leaves the water for good, and calcium is a fixed three quarters of GH: scale takes only calcium, so in a tank never changed the magnesium it leaves behind counts as calcium and saturation reads high. |
+| Scape and soil figures | <Badge text="scaffolding" variant="caution" /> | Dissolution, precipitation, leach and exchange rates, and soil's reserve, are hand-set; driftwood's tannins are reckoned from what chips leach, and a whole piece's pace is not measured. Rock never wears away, scale leaves the water for good, and calcium is a fixed three quarters of GH: scale takes only calcium, so in a tank never changed the magnesium it leaves behind counts as calcium and saturation reads high. |
 | Calcite and soil move GH with KH | <Badge text="settled" variant="success" /> | Stoichiometric: CaCO₃ dissolves into equal CaCO₃-equivalents of Ca²⁺ and carbonate, and soil's cation exchange takes up Ca²⁺ and Mg²⁺ for the H⁺ that spends carbonate. |
 | Plant uptake of GH | <Badge text="scaffolding" variant="caution" /> | A fixed share of the macronutrients drawn, off leaf-tissue ratios — the figure is on [Plants](/subsystems/plants/). Calcium has no store and never limits growth. |
 | Bicarbonate as a carbon source | <Badge text="settled" variant="success" /> | A flora takes it beside free CO₂ at its own affinity. The carbon goes and the alkalinity stays, so the KH stands and the pH climbs. |
@@ -149,7 +149,8 @@ rather than two coefficients.
 | Flora respiration | − CO₂ released × `0.727` | + | `0.50`, on all it burns |
 | Fish metabolism | − `1.456` mg per mg of reserve burned; − `2.664` per mg of carbon in a meal's excess | + `3.664` per mg of carbon either releases | `1.00`, on all it takes in and burns ([Livestock](/subsystems/livestock/#the-ledger)) |
 | Aerobic rot | − `2.664` per mg of carbon oxidised | + `3.664` per mg of carbon | `0.20` |
-| Anaerobic rot | — | + `3.664` per mg of carbon | slides in as the aerobic path runs short |
+| Anaerobic rot | owes `2.664` per mg of carbon | + `3.664` per mg of carbon | slides in as the aerobic path runs short |
+| Paying what airless rot owes | − all of it, at the pace of waste | — | `0.20` |
 | Ammonia oxidation | − `2.819` mg per mg NH₃ | — | `0.10` comammox, `0.30` *Nitrosomonas* |
 | Nitrite oxidation | − `0.348` mg per mg NO₂⁻ | — | `0.54` |
 | Gas exchange | ± toward saturation | ± toward saturation | — |
@@ -165,7 +166,8 @@ Three consequences, and all three are the point. **Demand falls with supply** �
 a tank cannot draw oxygen it does not have, because the draw shrinks as the
 stock does. **Rot slows rather than stops** — as the
 oxygen runs out it slides to its anaerobic pace, a fifth of the aerobic by
-default, drawing none and still breathing its carbon out as CO₂. **The guild
+default, drawing none and still breathing its carbon out as CO₂. The oxygen it
+did without stays owed, and is drawn once there is air to draw. **The guild
 that needs the most air suffers first** — NOB carry two to five times the
 ammonia oxidisers' constant, which is where standing nitrite in an under-aerated tank comes from.
 A fish or a flora short of air gives up growth first and upkeep after, burning
@@ -215,7 +217,7 @@ What moves KH:
 | Calcite rock | + or − | `calciteDissolutionRate` per rock, all but level above pH 6 and faster in acid, slowing to nothing at saturation. Past it the rock grows at `calciteGrowthShare` of that |
 | Scale | − | `calciteGrowthShare` of `calcitePrecipitationRate` per litre at twice saturation, by the square of how far past it the water stands, rock or no rock: next to nothing until several times past |
 | Driftwood | − | `tanninLeachRate` of the piece's remaining tannins per hour, at the share the pH lets dissociate around `tanninPka` |
-| Aqua soil | − or + | `aquaSoilExchangeRate` of the hardness per hour, toward an equilibrium the bed's load sets — below |
+| Aqua soil | − or + | `bedExchangeRate` of the hardness per hour, toward an equilibrium the bed's load sets — below |
 
 Nitrogen moves KH by its charge: KH gains an equivalent for each proton a
 process takes from the water and loses one for each it releases.
@@ -275,7 +277,7 @@ its KH keeps its GH.
 
 | Stock | Fills it | Drains it | Unit |
 |---|---|---|---|
-| `oxygen` | Gas exchange below saturation; photosynthesis and spores; tap water | Gas exchange above it; fish, flora respiration, aerobic rot, both nitrifier guilds | mg/L |
+| `oxygen` | Gas exchange below saturation; photosynthesis and spores; tap water | Gas exchange above it; fish, flora respiration, aerobic rot and what airless rot left owing, both nitrifier guilds | mg/L |
 | `co2` | Injection; fish, flora respiration, rot; bicarbonate as CO₂ falls or acid spends it | Gas exchange above saturation; photosynthesis and spores; bicarbonate as CO₂ rises | mg/L |
 | `kh` | Tap water; calcite; a loaded soil bed; ammonia minted from organic nitrogen; nitrate the flora take | Nitrification; ammonia the flora take; driftwood; aqua soil; the old water a change removes | mg CaCO₃ |
 | `gh` | Tap water; calcite; a loaded soil bed | Aqua soil; plants; the old water a change removes | mg CaCO₃ |

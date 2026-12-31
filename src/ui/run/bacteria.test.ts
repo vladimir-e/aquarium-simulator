@@ -13,7 +13,8 @@ import {
   type BacteriaReadout,
   type CycleProjection,
 } from './bacteria';
-import { DEFAULT_CONFIG, nitrogenCycleDefaults } from '../../simulation/config/index.js';
+import { READINGS } from '../../readings/index.js';
+import { DEFAULT_CONFIG, nitrogenCycleDefaults, withTunable } from '../../simulation/config/index.js';
 import {
   NH3_TO_NO2_MASS_RATIO,
   NO2_TO_NO3_MASS_RATIO,
@@ -35,7 +36,9 @@ import { alertLines } from '../../simulation/livestock/tolerance.js';
 import { runForward } from '../../keeper/index.js';
 import { openPreset } from '../../presets/index.js';
 import { monodFactor } from '../../simulation/core/kinetics.js';
+import { portion } from '../../simulation/core/organics.js';
 import { sum } from '../../simulation/core/sum.js';
+import { FISH_COMPOSITION } from '../../simulation/systems/fish-body.js';
 import type { SubstrateType } from '../../simulation/equipment/substrate.js';
 import type { HardscapeType } from '../../simulation/equipment/hardscape.js';
 import { readHourAhead, type HourAhead } from './ahead.js';
@@ -145,7 +148,7 @@ function engineNitrite(state: SimulationState): { produced: number; cleared: num
   };
 }
 
-function enginePeak(state: SimulationState): Pick<CycleProjection, 'hours' | 'ppm'> {
+function enginePeak(state: SimulationState, config = DEFAULT_CONFIG): Pick<CycleProjection, 'hours' | 'ppm'> & { end: SimulationState } {
   let running = state;
   let ppm = 0;
   let hours = 0;
@@ -159,7 +162,7 @@ function enginePeak(state: SimulationState): Pick<CycleProjection, 'hours' | 'pp
       break;
     }
   }
-  return { hours, ppm };
+  return { hours, ppm, end: running };
 }
 
 describe('colonyCount', () => {
@@ -412,6 +415,49 @@ describe('projectNitritePeak', () => {
       expect(projection.feeders).toEqual([]);
       expect(Math.abs(projection.hours - engine.hours) / engine.hours).toBeLessThan(0.06);
       expect(Math.abs(projection.ppm - engine.ppm) / engine.ppm).toBeLessThan(0.025);
+    });
+
+    it.each([
+      ['stays clean', 0, 1],
+      ['clogs on the way there', 0.1, 1 / 3],
+    ])('finds it as well for a colony on the media of a filter that %s', (_, trappedShare, flowLeft) => {
+      const straining = withTunable(config, 'decomposition.trappedShare', trappedShare);
+      const aired = createSimulation(
+        { tankCapacity: 200, tapKh: 12, substrate: { type: 'none' }, light: { enabled: false }, airPump: { enabled: true }, ato: { enabled: false } },
+        RNG_SEED
+      );
+      const { ceiling } = colonyQuarters(aired).media;
+      const state = produce(aired, (draft) => {
+        draft.resources.waste = ofFood(20);
+        draft.resources.mediaNitrosomonas = 0.8 * ceiling;
+        draft.resources.mediaNob = 0.8 * ceiling;
+      });
+      const projection = projectNitritePeak(state, straining, readHourAhead(state, straining))!;
+      const engine = enginePeak(state, straining);
+
+      expect(READINGS.filter_flow.read(engine.end)).toBeLessThanOrEqual(flowLeft * READINGS.filter_flow.read(state));
+      expect(Math.abs(projection.hours - engine.hours) / engine.hours).toBeLessThan(0.06);
+      expect(Math.abs(projection.ppm - engine.ppm) / engine.ppm).toBeLessThan(0.025);
+    });
+
+    it('finds it as well where fish eat of a body, which would peak higher left to rot', () => {
+      const bare = createSimulation(
+        { tankCapacity: 200, tapKh: 12, substrate: { type: 'none' }, light: { enabled: false }, airPump: { enabled: true } },
+        RNG_SEED
+      );
+      const stocked = [1, 2, 3].reduce((state) => applyAction(state, { type: 'addFish', species: 'angelfish' }).state, bare);
+      const state = produce(colonised(stocked, { aob: 0.025, starters: 0.025, nob: 0.005 }), (draft) => {
+        draft.resources.carrion = portion(FISH_COMPOSITION, 2);
+      });
+      const ahead = readHourAhead(state, config);
+      const projection = projectNitritePeak(state, config, ahead)!;
+      const uneaten = projectNitritePeak(state, config, { ...ahead, fish: [] })!;
+      const engine = enginePeak(state);
+
+      expect(engine.end.fish).toHaveLength(3);
+      expect(Math.abs(projection.hours - engine.hours) / engine.hours).toBeLessThan(0.06);
+      expect(Math.abs(projection.ppm - engine.ppm) / engine.ppm).toBeLessThan(0.025);
+      expect((uneaten.ppm - engine.ppm) / engine.ppm).toBeGreaterThan(0.05);
     });
   });
 
