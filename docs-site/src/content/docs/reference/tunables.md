@@ -230,6 +230,7 @@ A fish's energy budget — growth, reserve, maturity, brood buffer, ageing — c
 | `foodNitrogenFraction` | Nitrogen in a gram of food | g N/g food |
 | `foodCarbonFraction` | Carbon in a gram of food | g C/g food |
 | `phStressSeverity` · `ghStressSeverity` | Damage per pH unit or dGH outside the species' tolerable band | %/unit/hr |
+| `coldStressSeverity` · `heatStressSeverity` | Damage per °C past the species' own cold or heat edge, scaled by how far the fish's hardiness departs from its species' | %/°C/hr |
 | `shellStressSeverity` | Damage per e-fold the water's calcite saturation stands under the edge a snail's shell holds at | %/e-fold/hr |
 | `ammoniaStressSeverity` · `nitriteStressSeverity` · `nitrateStressSeverity` · `co2StressSeverity` · `oxygenStressSeverity` | Damage per e-fold past the fish's own tolerance edge, which hardiness moves out — the toxins on its load, free NH₃ not total ammonia; oxygen counts e-folds under | %/e-fold/hr |
 | `loadRate.ammonia` · `.nitrite` · `.nitrate` · `.co2` | Dominant rate a fish of 1 cm structural length loads and clears each toxin at, at 20 °C; its Arrhenius factor paces it and its length divides it | /hr |

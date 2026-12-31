@@ -57,6 +57,10 @@ export interface LivestockConfig {
   phStressSeverity: number;
   /** Health damage per dGH outside safe range */
   ghStressSeverity: number;
+  /** Damage per °C the water stands colder than the animal's own edge. */
+  coldStressSeverity: number;
+  /** Damage per °C it stands warmer. */
+  heatStressSeverity: number;
   /** Damage per e-fold the water's calcite saturation stands under the edge a species' shell holds at. */
   shellStressSeverity: number;
   /** Damage per e-fold of free (unionized) NH₃ past the fish's own edge. */
@@ -173,6 +177,22 @@ export const livestockDefaults: LivestockConfig = {
   // (factor 0.2) five degrees under its range pays 0.1 %/h, which settles it
   // at 92 in a fed, oxygenated tank rather than taking it anywhere.
   ghStressSeverity: 0.1,
+  // Each species' lethal temperatures set where its edges stand (`species.ts`);
+  // these set how fast it dies past one.
+  // The cold's is hand-set: it leaves a neon whole at 21 °C, the end of its
+  // hand-set band, 1.4 above its lethal 19.6. The trial behind that figure does
+  // not: 17 % of its cardinals died at 21, and none only at 25 (Oliveira et al.,
+  // below). An edge at 25 would give 0.30; Corydoras paleatus, kept two weeks at
+  // 7.2 °C with a chronic lethal minimum of 3.8, gives 0.93 or more, on the pace
+  // assumed below.
+  // The heat's is that species': kept two weeks at 32.2 °C, chronic lethal
+  // maximum 34.9 (Conte et al., J. Therm. Biol. 115:103616, 2023), this empties a
+  // whole condition between the two if the water warmed a degree a day. That pace
+  // is assumed: only the data's description could be opened, and it names none.
+  // 32.2 is the warmest they were kept in, not a limit found, so on that reading
+  // 1.4 is a lower bound; the cardinal's 33.7, its edge at 29–31, implies 0.34–0.60.
+  coldStressSeverity: 1.16,
+  heatStressSeverity: 1.4,
   // Hand-set: tap at KH 1 and GH 2 stands an e-fold and a half under a bladder
   // snail's edge and costs it 0.3 %/h, settling it near 75 in a tank that
   // earns back 1.2 %/h of a deficit; it goes under as the KH does. Hard water
@@ -327,6 +347,8 @@ export const livestockConfigMeta: LivestockConfigMeta[] = [
   // Stressor severities
   { key: 'phStressSeverity', label: 'pH Stress Severity', unit: '%/pH/hr', min: 1, max: 10, step: 0.5 },
   { key: 'ghStressSeverity', label: 'GH Stress Severity', unit: '%/dGH/hr', min: 0, max: 2, step: 0.05 },
+  { key: 'coldStressSeverity', label: 'Cold Stress Severity', unit: '%/°C/hr', min: 0, max: 10, step: 0.02 },
+  { key: 'heatStressSeverity', label: 'Heat Stress Severity', unit: '%/°C/hr', min: 0, max: 10, step: 0.02 },
   { key: 'shellStressSeverity', label: 'Shell Wear Severity', unit: '%/e-fold under/hr', min: 0, max: 5, step: 0.05 },
   { key: 'ammoniaStressSeverity', label: 'Free NH3 Stress Severity', unit: '%/e-fold/hr', min: 0.1, max: 10, step: 0.1 },
   { key: 'nitriteStressSeverity', label: 'Nitrite Stress Severity', unit: '%/e-fold/hr', min: 0.1, max: 10, step: 0.1 },
