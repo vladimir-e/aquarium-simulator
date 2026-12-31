@@ -1,11 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import type { StoreApi } from 'zustand';
-import { DEFAULT_CONFIG, applyAction, bloomCoverage, frySize, type Action, type SimulationState } from '../../index.js';
-import { runForward } from '../../keeper/index.js';
-import { openPreset, type PresetId } from '../../presets/index.js';
+import { DEFAULT_CONFIG, FISH_SPECIES_DATA, applyAction, bloomCoverage, frySize, type Action, type SimulationState } from '../../index.js';
+import { KEEPER_HOUR, runForward, type ScheduleEntry } from '../../keeper/index.js';
+import { PRESETS, type PresetId } from '../../presets/index.js';
 import { createLab, type Lab } from '../tank/lab.js';
 import { freshTank, type LabTank } from '../tank/tank.js';
+import { fishOf, tankOf } from '../testing.js';
 import { DEVICE_IDS, isRunning } from './devices.js';
 import { HOURS_AHEAD, forecast } from './forecast.js';
 import { GAUGES, GAUGE_IDS, edgesOf, readAll, say, sayWithUnit } from './gauges.js';
@@ -25,10 +26,11 @@ function busy(): LabTank {
   const tank = freshTank(ID);
   const { state } = tank;
   const { film } = state.algae;
+  const thicker = 40 / bloomCoverage(state, 'film');
   const grown = {
     ...state,
     resources: { ...state.resources, water: state.resources.water * 0.93, carrion: { ...state.equipment.substrate.organicReserve } },
-    algae: { ...state.algae, film: { ...film, budget: { ...film.budget, structure: film.budget.structure * 40 } } },
+    algae: { ...state.algae, film: { ...film, budget: { ...film.budget, structure: film.budget.structure * thicker } } },
   };
   return {
     ...tank,
@@ -165,24 +167,25 @@ describe('a hand laid on a tank', () => {
     expect(state.equipment.heater).toEqual({ ...TANK.state.equipment.heater, isOn: false });
     expect(state.equipment.hardscape.items).toHaveLength(TANK.state.equipment.hardscape.items.length);
     expect(history.ticks).toEqual([0]);
-    expect(keeper.schedule.map((entry) => dueIn(entry, state.tick)! < 31 * 24)).not.toContain(false);
+    for (const entry of keeper.schedule) if ('every' in entry) expect(dueIn(entry, state.tick)).toBeLessThanOrEqual((entry.every + 1) * 24);
   });
 });
 
 describe('the record', () => {
   it('knows when the keeper last did a thing before the tank was opened', () => {
-    const tank = freshTank('community');
-    expect(tank.state.tick - lastDone('community', tank, 'feed')!).toBe(5);
-    expect(lastDone('community', tank, 'mediaSwap')).toBeNull();
+    const { id, life } = PRESETS.find((preset) => preset.life.some((entry) => entry.action.type === 'feed' && 'every' in entry && entry.every === 1 && !entry.until))!;
+    const tank = freshTank(id);
+    const never = HAND_IDS.find((hand) => !life.some(({ action }) => action.type === hand) && !Object.keys(tank.state.equipment).includes(hand))!;
+    expect(tank.state.tick - lastDone(id, tank, 'feed')!).toBe(24 - KEEPER_HOUR);
+    expect(lastDone(id, tank, never)).toBeNull();
   });
 
   it('holds what a hand did beside what the keeper did, by the hour', async () => {
-    const keeper = (state: SimulationState): LabTank => ({ ...freshTank(ID), state });
     const lab = createLab(
-      (state, by, untilTick) => Promise.resolve(runForward(state, { keeper: by, config: DEFAULT_CONFIG, untilTick, sampleEvery: 3 })),
+      (state, by, untilTick) => Promise.resolve(runForward(state, { keeper: by, config: DEFAULT_CONFIG, untilTick })),
       () => {},
       { load: () => Promise.resolve({}), keep: vi.fn(), forget: vi.fn() },
-      { [ID]: keeper(openPreset(ID).state) }
+      { [ID]: { ...freshTank(ID), keeper: { schedule: [{ every: 1, action: { type: 'waterChange', amount: 0.1 } }] } } }
     );
     const start = lab.getState().tanks[ID]!.state.tick;
     lab.getState().act(ID, { hand: 'heater', settings: { enabled: false, targetTemperature: 25, wattage: 150 } });
@@ -190,8 +193,7 @@ describe('the record', () => {
     const tank = lab.getState().tanks[ID]!;
     const deeds = deedsOf(tank);
     expect(deeds[0]).toEqual({ tick: start, by: 'hand', hand: 'heater', title: 'Switch the heater off' });
-    expect(deeds.slice(1).every(({ by, tick }) => by === 'keeper' && tick > start)).toBe(true);
-    expect(deeds.length).toBeGreaterThan(1);
+    expect(deeds.slice(1)).toEqual([{ tick: start + KEEPER_HOUR, by: 'keeper', hand: 'waterChange', title: 'Change water' }]);
     expect(lastDone(ID, tank, 'heater')).toBe(start);
   });
 
@@ -201,18 +203,20 @@ describe('the record', () => {
     const tank = lab.getState().tanks[ID]!;
     expect(isRunning(tank.state, 'filter')).toBe(false);
     expect(fittedTo(ID, tank)).toContain('filter');
-    expect(fittedTo(ID, tank)).not.toContain('airPump');
+    const never = DEVICE_IDS.filter((device) => !isRunning(freshTank(ID).state, device) && !isRunning(TANK.state, device));
+    expect(fittedTo(ID, tank).filter((device) => never.includes(device))).toEqual([]);
   });
 });
 
 describe('the keeper', () => {
   it('leaves a chore alone while it is taken over, and has it back after', async () => {
     const lab = labWith(TANK);
-    lab.getState().takeOver(ID, 'feed', true);
+    const [{ action: { type: chore } }] = TANK.keeper.schedule as [ScheduleEntry];
+    lab.getState().takeOver(ID, chore, true);
     const types = (): string[] => atWork(lab.getState().tanks[ID]!).schedule.map(({ action }) => action.type);
-    expect(types()).not.toContain('feed');
-    lab.getState().takeOver(ID, 'feed', false);
-    expect(types()).toContain('feed');
+    expect(types()).not.toContain(chore);
+    lab.getState().takeOver(ID, chore, false);
+    expect(types()).toContain(chore);
   });
 
   it('says when a chore next comes round', () => {
@@ -224,10 +228,11 @@ describe('the keeper', () => {
 });
 
 describe('what comes first', () => {
-  const clean = freshTank('community');
+  const clean = tankOf({}, ...fishOf(6, 'neon_tetra'));
+  const keeper = { schedule: [{ every: 7, action: { type: 'waterChange' as const, amount: 0.25 } }] };
 
   it('is a water change while nothing is wrong, with what it does to nitrate', () => {
-    expect(leadFor(clean.state, clean.keeper)).toMatchObject({ reach: { hand: 'waterChange' }, title: 'Change 30% of the water' });
+    expect(leadFor(clean, keeper)).toMatchObject({ reach: { hand: 'waterChange' }, title: 'Change 25% of the water', result: expect.stringMatching(/^nitrate /) });
   });
 
   it('is the dead while there are any', () => {
@@ -235,13 +240,17 @@ describe('what comes first', () => {
   });
 
   it('is a filter for a tank with nothing in it', () => {
-    const bare = freshTank('bare');
-    expect(leadFor(bare.state, bare.keeper)?.reach.hand).toBe('filter');
+    expect(leadFor(tankOf({ filter: { enabled: false } }), { schedule: [] })?.reach.hand).toBe('filter');
   });
 });
 
 describe('the verdict', () => {
-  const { state, keeper } = freshTank('community');
+  const keeper = { schedule: [] };
+  const state = tankOf(
+    { initialTemperature: 26, roomTemperature: 22, tapWaterTemperature: 12, heater: { enabled: true, targetTemperature: 26, wattage: 300 } },
+    ...fishOf(2, 'angelfish'),
+    { type: 'addPlant', species: 'java_fern', initialSize: 50 }
+  );
   const judge = (reach: Reach): ReturnType<typeof verdict> => {
     const after = reached(state, reach);
     return verdict({ now: readAll(state), after: readAll(after), edges: edgesOf(after) }, { left: forecast(state, keeper), done: forecast(after, keeper) });
@@ -257,8 +266,9 @@ describe('the verdict', () => {
       ph: Array.from({ length: HOURS_AHEAD + 1 }, (_, hour) => ph(hour)),
     });
     const reads = readAll(state);
-    const said = verdict({ now: reads, after: reads, edges: edgesOf(state) }, { left: run(() => 7), done: run((hour) => (hour % 24 < 12 ? 8.4 : 7.2)) });
-    expect(said).toEqual({ harm: true, text: 'pH rises to 8.40, over the 8.00 the corydoras can take. In two days it is there still.' });
+    const [, most] = FISH_SPECIES_DATA.angelfish.phRange;
+    const said = verdict({ now: reads, after: reads, edges: edgesOf(state) }, { left: run(() => 7), done: run((hour) => (hour % 24 < 12 ? most + 0.4 : 7)) });
+    expect(said).toEqual({ harm: true, text: `pH rises to ${(most + 0.4).toFixed(2)}, over the ${most.toFixed(2)} the angelfish can take. In two days it is there still.` });
   });
 
   it('has nothing to say of an act that takes nothing past its line', () => {

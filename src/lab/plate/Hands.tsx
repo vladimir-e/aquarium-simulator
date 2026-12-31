@@ -12,7 +12,6 @@ import { Icon } from './Icon.js';
 /** Chips the panel has room for; past them the last one counts the rest. */
 const MOST_CHIPS = 8;
 
-/** The device that does a verb by itself. */
 const AUTOMATIC: Partial<Record<HandId, DeviceId>> = { feed: 'autoFeeder', topOff: 'ato', dose: 'autoDoser' };
 
 /** When a verb was last done, or why it has nothing to do. */

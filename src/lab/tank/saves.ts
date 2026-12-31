@@ -13,7 +13,9 @@ export interface Saves {
 /** A playing tank changes several times a second; what is written is where it stands about once in one. */
 const WRITE_EVERY_MS = 1000;
 
-/** Tanks in progress, one a preset, kept in the browser. */
+/** A full or closed store costs the reader the reload, never the tank in front of them. */
+const notKept = (): void => undefined;
+
 export function browserSaves(): Saves {
   const store = createStore('aquarium-lab', 'tanks');
   const waiting = new Map<PresetId, LabTank>();
@@ -22,10 +24,13 @@ export function browserSaves(): Saves {
   const write = (): void => {
     clearTimeout(due);
     due = undefined;
-    for (const [id, tank] of waiting) void set(id, toSave(tank), store);
+    for (const [id, tank] of waiting) set(id, toSave(tank), store).catch(notKept);
     waiting.clear();
   };
   window.addEventListener('pagehide', write);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') write();
+  });
 
   return {
     load: async (): Promise<SavedTanks> => {
@@ -44,7 +49,7 @@ export function browserSaves(): Saves {
     },
     forget: (id): void => {
       waiting.delete(id);
-      void del(id, store);
+      del(id, store).catch(notKept);
     },
   };
 }

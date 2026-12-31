@@ -30,6 +30,8 @@ export interface Lab {
   /** Tanks in progress. One not here still stands as it was grown. */
   tanks: SavedTanks;
   running: Running;
+  /** The tank whose next hours could not be run. It stands where it last did, until it is carried on again. */
+  failed: PresetId | null;
   speed: Speed;
   band: Band;
   foresee: Foresee;
@@ -47,9 +49,7 @@ export interface Lab {
   show: (band: Exclude<Band, { shows: 'act' }>) => void;
   /** Lays a hand on a tank. Whether the tank took it. */
   act: (id: PresetId, reach: Reach) => boolean;
-  /** Takes a chore over from the keeper, or hands it back. */
   takeOver: (id: PresetId, chore: Chore['type'], mine: boolean) => void;
-  /** Puts a tank back to how it was grown. */
   startOver: (id: PresetId) => void;
 }
 
@@ -76,7 +76,7 @@ export function createLab(run: RunTank, foresee: Foresee, saves: Saves, saved: S
     /** Carries a tank on beat by beat until `until`, or until something else is started or it is paused. */
     const carry = async (kind: NonNullable<Running>['kind'], id: PresetId, until: number, beat: () => Beat): Promise<void> => {
       const running = { id, kind };
-      set({ running, band: null });
+      set({ running, band: null, failed: null });
       try {
         for (;;) {
           const tank = get().tanks[id] ?? freshTank(id);
@@ -88,6 +88,10 @@ export function createLab(run: RunTank, foresee: Foresee, saves: Saves, saved: S
           keep(id, carried(tank, result));
           await wait(every - (performance.now() - started));
         }
+      } catch (error) {
+        // eslint-disable-next-line no-console
+        console.error(error);
+        if (get().running === running) set({ failed: id });
       } finally {
         if (get().running === running) set({ running: null });
       }
@@ -103,10 +107,12 @@ export function createLab(run: RunTank, foresee: Foresee, saves: Saves, saved: S
     return {
       tanks: saved,
       running: null,
+      failed: null,
       speed: 6,
       band: null,
       foresee,
       open: async (id): Promise<void> => {
+        set({ failed: null });
         if (!get().tanks[id]) await untilAfternoon(id);
       },
       play: (id) => carry('play', id, Infinity, () => playing(get().speed)),

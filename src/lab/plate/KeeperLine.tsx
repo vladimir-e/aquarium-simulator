@@ -6,7 +6,6 @@ import { useLab } from '../tank/context.js';
 import { hourName } from '../tank/figures.js';
 import type { LabTank } from '../tank/tank.js';
 
-/** Who keeps the tank, under its name, and when they are next at it. */
 export function KeeperLine({ tank, ready }: { tank: LabTank; ready: boolean }): ReactElement {
   const show = useLab((lab) => lab.show);
   const isOpen = useLab(({ band }) => band?.shows === 'keeper');

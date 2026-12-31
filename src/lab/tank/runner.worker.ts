@@ -2,9 +2,7 @@ import { expose } from 'comlink';
 import { DEFAULT_CONFIG, type SimulationState } from '../../index.js';
 import { runForward, type Keeper, type Run } from '../../keeper/index.js';
 import { forecast } from '../hands/forecast.js';
-
-/** Hours between the samples a tank's history keeps: eight a day, 2 pm among them. */
-const SAMPLE_EVERY = 3;
+import { SAMPLE_EVERY } from './sampling.js';
 
 const runner = {
   run: (state: SimulationState, keeper: Keeper, untilTick: number): Run =>

@@ -16,25 +16,20 @@ export interface Option<S> {
   to: S;
 }
 
-/** One thing a keeper's hand does to a tank. */
 export interface Hand<S extends object = object> {
   name: string;
   /** How it opens on this tank, or the few words for why there is nothing for it to do. */
   start(state: SimulationState, keeper: Keeper): S | string;
   /** The tank it leaves: the same one where the tank does not take it. */
   do(state: SimulationState, settings: S): SimulationState;
-  /** Why the tank does not take it as it is set. */
   refusal?(state: SimulationState, settings: S): string;
-  /** How a fitted device is set, in a few words. */
   stands?(state: SimulationState): string;
   title(settings: S, state: SimulationState): string;
   button(settings: S, state: SimulationState): string;
-  /** What to know before doing it. */
   note(settings: S, state: SimulationState): string;
   controls(settings: S, state: SimulationState): Control<S>[];
   /** The other ways a finger may set it any moment, nearest first: worth running the days after before they are asked for. */
   nearby?(settings: S): S[];
-  /** The figures it moves. */
   moves: readonly GaugeId[];
   /** The figure worth watching over the two days after. */
   follow(settings: S, state: SimulationState): GaugeId;
@@ -57,7 +52,6 @@ export const act = (state: SimulationState, action: Action): SimulationState => 
 
 type ChoreOf<T extends Chore['type']> = Extract<Chore, { type: T }>;
 
-/** How the keeper does a chore, where the schedule has it. */
 export const keptAs = <T extends Chore['type']>({ schedule }: Keeper, type: T): ChoreOf<T> | undefined =>
   schedule.map(({ action }) => action).find((action): action is ChoreOf<T> => action.type === type);
 

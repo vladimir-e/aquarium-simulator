@@ -5,7 +5,6 @@ import { HANDS } from './index.js';
 import { percent } from './hand.js';
 import { dueIn } from './record.js';
 
-/** A chore as the keeper would say it. */
 export function choreSays(chore: Chore, state: SimulationState): string {
   switch (chore.type) {
     case 'feed':
@@ -49,7 +48,6 @@ export function untilDue(hours: number | null): string {
   return hours < 24 ? `in ${hours} h` : `in ${Math.floor(hours / 24)} ${hours < 48 ? 'day' : 'days'}`;
 }
 
-/** Hours to the next chore of a routine. */
 export function nextIn(schedule: Schedule, tick: number, hour?: number): number | null {
   const dues = schedule.map((entry) => dueIn(entry, tick, hour)).filter((due) => due !== null);
   return dues.length > 0 ? Math.min(...dues) : null;

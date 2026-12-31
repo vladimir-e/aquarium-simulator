@@ -110,7 +110,7 @@
   border-radius: 50%;
 }
 
-.transport .step:disabled {
+.transport > button:disabled {
   opacity: 0.35;
 }
 
@@ -212,7 +212,6 @@
 .recorder {
   position: relative;
   flex: 1;
-  overflow: hidden;
   --names: 214px;
   --head: 34px;
 }
@@ -303,13 +302,14 @@
   left: 9px;
   top: -23px;
   display: flex;
-  gap: 2px;
 }
 
 .forwards button {
   position: relative;
   height: 28px;
-  padding: 0 8px;
+  min-width: 44px;
+  padding: 0 7px;
+  text-align: center;
   border-radius: 14px;
   font: 600 13.5px/28px var(--sans);
   color: var(--alcian-deep);

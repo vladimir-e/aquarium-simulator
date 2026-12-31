@@ -16,7 +16,6 @@ interface TankViewProps {
   width: number;
   height: number;
   footing: Footing;
-  /** The lamp out and the room dark. */
   dark?: boolean;
   label: string;
 }
@@ -39,19 +38,23 @@ export function TankView({ state, fitted, shot, width, height, footing, dark = f
     else renderer.current = new TankRenderer(canvas.current!, scene, view);
     renderer.current.setDark(dark);
     if (holdsStill()) {
-      renderer.current.step(1);
+      renderer.current.settle();
       renderer.current.draw();
     }
   }, [scene, view, dark]);
 
   useEffect(() => {
-    if (holdsStill()) return undefined;
+    const forget = (): void => {
+      renderer.current?.release();
+      renderer.current = null;
+    };
+    if (holdsStill()) return forget;
     let stop: (() => void) | null = null;
     const start = performance.now() / 1000;
-    const watch = new IntersectionObserver(([entry]) => {
+    const watch = new IntersectionObserver((entries) => {
       stop?.();
       stop = null;
-      if (entry!.isIntersecting) {
+      if (entries.at(-1)!.isIntersecting) {
         stop = onFrame((now) => {
           renderer.current?.step(now - start);
           renderer.current?.draw();
@@ -62,8 +65,7 @@ export function TankView({ state, fitted, shot, width, height, footing, dark = f
     return (): void => {
       watch.disconnect();
       stop?.();
-      renderer.current?.release();
-      renderer.current = null;
+      forget();
     };
   }, []);
 

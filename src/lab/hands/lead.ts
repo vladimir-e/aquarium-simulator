@@ -14,7 +14,6 @@ const lower = (name: string): string => (/^(p?[A-Z]{2}|pH)/.test(name) ? name : 
 
 const DISSOLVED: readonly GaugeId[] = ['freeAmmonia', 'nitrite', 'co2', 'nitrate'];
 
-/** The act this tank most wants, and the figure it is wanted for. */
 function wanted(state: SimulationState): { hand: HandId; for: GaugeId } {
   const [reads, edges] = [readAll(state), edgesOf(state)];
   const isPast = (id: GaugeId): boolean => pastEdge(id, reads[id], edges) !== null;

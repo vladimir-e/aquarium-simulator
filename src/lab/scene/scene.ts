@@ -11,6 +11,7 @@ import {
   plantHeight,
   sizeOf,
   type AlgaeKind,
+  type Equipment,
   type FilterType,
   type GrowthForm,
   type HardscapeType,
@@ -20,7 +21,7 @@ import {
   type SubstrateType,
 } from '../../index.js';
 import type { DeviceId } from '../hands/devices.js';
-import { ANIMALS, type AnimalSpecies, type SwimLevel } from '../draw/catalogue.js';
+import { ANIMALS, HARDSCAPE, PLANTS, type AnimalSpecies, type Stand, type SwimLevel } from '../draw/catalogue.js';
 import { random, seedOf, spread } from '../draw/random.js';
 import { boxOf, engineDepth, inches, type Box } from './box.js';
 
@@ -58,17 +59,15 @@ export interface Piece extends Place {
   flipped: boolean;
 }
 
+/** What is drawn in the water or on the rim: the filter goes by its type, the lamp and the lid with the glass, the bed and the scape as what they are. */
+export type Fitted = Exclude<keyof Equipment, 'filter' | 'light' | 'lid' | 'substrate' | 'hardscape'>;
+
 export interface Kit {
   filter: { type: FilterType; running: boolean } | null;
-  heater: { heating: boolean } | null;
   lamp: boolean;
   lid: boolean;
-  co2: { bubbling: boolean } | null;
-  airPump: { bubbling: boolean } | null;
-  powerhead: boolean;
-  autoTopOff: boolean;
-  autoDoser: boolean;
-  autoFeeder: boolean;
+  /** Each as it works this hour, a heater resting at its temperature not running; null for one the tank does not have. */
+  devices: Record<Fitted, { running: boolean } | null>;
 }
 
 /** Everything a tank shows, laid out in inches: what is drawn is read off this and nothing else. */
@@ -84,7 +83,6 @@ export interface Scene {
   animals: Animal[];
   blooms: Record<AlgaeKind, number>;
   kit: Kit;
-  lampLit: boolean;
 }
 
 /** Height of the bed at a place on it: it rises toward the back pane and rolls a little. */
@@ -96,8 +94,14 @@ export function bedHeight({ box, bed }: Pick<Scene, 'box' | 'bed'>, x: number, z
 
 type Spot = readonly [across: number, back: number, lift?: number];
 
+/** `x` held far enough from the end panes for something reaching so far either side of it. */
+function inside(x: number, { width }: Box, reach: number): number {
+  const room = Math.max(0, width / 2 - reach);
+  return Math.max(-room, Math.min(room, x));
+}
+
 const WOOD: readonly Spot[] = [[-0.1, 0.5], [0.27, 0.62], [-0.3, 0.7]];
-const WOOD_SCALE = [1.22, 0.95, 0.8] as const;
+const WOOD_SCALE = [1.13, 0.88, 0.74] as const;
 const STONE: readonly Spot[] = [[0.12, 0.3], [-0.3, 0.3], [0.33, 0.36], [-0.06, 0.42]];
 
 function layHardscape(state: SimulationState, ground: Pick<Scene, 'box' | 'bed'>): Piece[] {
@@ -109,7 +113,10 @@ function layHardscape(state: SimulationState, ground: Pick<Scene, 'box' | 'bed'>
     const spots = wood ? WOOD : STONE;
     const [across, back] = spots[index % spots.length]!;
     const round = Math.floor(index / spots.length);
-    const x = (across + round * 0.13) * box.width;
+    const scale = wood
+      ? WOOD_SCALE[index % WOOD_SCALE.length]! * Math.min(1, box.width / 40 + 0.12)
+      : (index === 0 ? 0.98 : 0.74) * Math.min(1, box.width / 44 + 0.2);
+    const x = inside((across + round * 0.13) * box.width, box, HARDSCAPE[type].reach * scale);
     const z = Math.min(0.9, back + round * 0.11) * box.depth;
     return {
       id,
@@ -118,59 +125,47 @@ function layHardscape(state: SimulationState, ground: Pick<Scene, 'box' | 'bed'>
       y: bedHeight(ground, x, z) - 0.15,
       z,
       seed: wood ? 4 + index * 8 : 5 + index * 3,
-      scale: wood
-        ? WOOD_SCALE[index % WOOD_SCALE.length]! * Math.min(1, box.width / 40 + 0.12)
-        : (index === 0 ? 1.05 : 0.8) * Math.min(1, box.width / 44 + 0.2),
+      scale,
       flipped: wood && index % 2 === 1,
     };
   });
 }
 
-const PLANT_SPOTS: Record<Exclude<GrowthForm, 'carpet'>, readonly Spot[]> = {
-  rosette: [[-0.36, 0.72], [0.36, 0.8], [-0.24, 0.88], [0.24, 0.9], [-0.41, 0.42], [0.1, 0.92], [-0.1, 0.92]],
-  attached: [
-    [-0.02, 0.55, 4.4], [0.27, 0.68, 1.7], [-0.13, 0.62, 2.4], [0.18, 0.7, 1.5], [0.06, 0.64, 3.6], [-0.22, 0.62, 0.4],
-    [-0.19, 0.4], [0.2, 0.4], [0.38, 0.4], [-0.36, 0.3], [0.02, 0.34],
-  ],
+/** The spots of a stand from left to right, and how far apart plants that share one are set, of the tank each way. */
+const STANDS: Record<Exclude<Stand, 'carpet'>, { spots: readonly Spot[]; loose: number }> = {
+  'on wood': { spots: [[-0.22, 0.62, 0.4], [-0.13, 0.62, 2.4], [-0.02, 0.55, 4.4], [0.06, 0.64, 3.6], [0.18, 0.7, 1.5], [0.27, 0.68, 1.7]], loose: 0.03 },
+  'by wood': { spots: [[-0.36, 0.3], [-0.19, 0.4], [0.02, 0.34], [0.2, 0.4], [0.38, 0.4]], loose: 0.06 },
+  back: { spots: [[-0.41, 0.42], [-0.36, 0.72], [-0.24, 0.88], [-0.1, 0.92], [0.1, 0.92], [0.24, 0.9], [0.36, 0.8]], loose: 0.1 },
 };
-
-/** The first spots a species takes among its form's: ferns up on the wood, anubias at its foot. */
-const FIRST_SPOT: Partial<Record<PlantSpecies, number>> = { anubias: 6 };
 
 /** How far from the end panes a form stands, for each inch of its height. */
 const ELBOW_ROOM: Record<GrowthForm, number> = { rosette: 0.42, attached: 0.62, carpet: 0 };
 
-function spotFor(species: PlantSpecies, index: number, onWood: boolean): Spot {
-  const form = PLANT_SPECIES_DATA[species].growthForm;
-  if (form === 'carpet') {
-    const [u, v] = spread(index + 1);
-    return [(u - 0.5) * 0.92, 0.08 + v * 0.72];
-  }
-  const spots = PLANT_SPOTS[form];
-  const first = FIRST_SPOT[species] ?? 0;
-  if (first + index < spots.length) {
-    const [across, back, lift = 0] = spots[first + index]!;
-    return [across, back, onWood ? lift : 0];
-  }
-  const [u, v] = spread(first + index - spots.length + 1);
-  return [(u - 0.5) * 0.86, form === 'rosette' ? 0.6 + v * 0.34 : 0.26 + v * 0.5];
+/**
+ * Where a plant stands, off its own id alone, so nothing that happens to another
+ * ever moves it. The engine counts ids up through the tank's life, by two a
+ * planting, and halved they run through the spread in order.
+ */
+function spotFor(id: string, stand: Stand, onWood: boolean): Spot {
+  const n = Number.parseInt(id.slice(id.lastIndexOf('_') + 1), 36);
+  const [u, v] = spread(n / 2);
+  if (stand === 'carpet') return [(u - 0.5) * 0.92, 0.08 + v * 0.72];
+  const { spots, loose } = STANDS[stand];
+  const along = u * spots.length;
+  const [across, back, lift = 0] = spots[Math.floor(along)]!;
+  return [across + ((along % 1) - 0.5) * loose, Math.min(0.95, back + (v - 0.5) * loose), onWood ? lift : 0];
 }
 
 function layPlants(plants: Plant[], capacity: number, waterline: number, ground: Pick<Scene, 'box' | 'bed' | 'hardscape'>): Planted[] {
   const { box, hardscape } = ground;
   const onWood = hardscape.some(({ type }) => type === 'driftwood');
-  const planted = new Map<GrowthForm | PlantSpecies, number>();
   return plants.map((plant) => {
     const { id, species } = plant;
     const { growthForm: form } = PLANT_SPECIES_DATA[species];
-    const counted = form === 'carpet' ? form : species;
-    const index = planted.get(counted) ?? 0;
-    planted.set(counted, index + 1);
-    const [across, back, lift = 0] = spotFor(species, index, onWood);
+    const [across, back, lift = 0] = spotFor(id, PLANTS[species].stand, onWood);
     const size = sizeOf(plant);
     const grown = inches(plantHeight({ species, size }, engineDepth(capacity)));
-    const elbow = Math.max(0, box.width / 2 - grown * ELBOW_ROOM[form]);
-    const [x, z] = [Math.max(-elbow, Math.min(elbow, across * box.width)), back * box.depth];
+    const [x, z] = [inside(across * box.width, box, grown * ELBOW_ROOM[form]), back * box.depth];
     const y = bedHeight(ground, x, z) - 0.15 + lift * Math.min(1, box.height / 18);
     return {
       id,
@@ -195,7 +190,6 @@ interface Swimmer {
   id: string;
   species: AnimalSpecies;
   length: number;
-  /** Its place in its species' line. */
   order: number;
 }
 
@@ -257,7 +251,6 @@ function layAnimals(state: SimulationState, ground: Pick<Scene, 'box' | 'bed' | 
       place = { x, y: bedHeight(ground, x, z) + length * 0.16, z };
     }
 
-    const room = Math.max(0, box.width / 2 - length * 0.9 - 0.5);
     return {
       id,
       species,
@@ -266,32 +259,37 @@ function layAnimals(state: SimulationState, ground: Pick<Scene, 'box' | 'bed' | 
       facing,
       seed,
       ...place,
-      x: Math.max(-room, Math.min(room, place.x)),
+      x: inside(place.x, box, length * 0.9 + 0.5),
       y: Math.max(0, Math.min(Math.max(place.y, level === 'open' ? bedHeight(ground, place.x, place.z) + below : 0), waterline - above)),
     };
   });
 }
 
 function fitKit({ equipment }: SimulationState, fitted: readonly DeviceId[]): Kit {
-  const { filter, heater, light, lid, co2Generator, airPump } = equipment;
-  const has = (device: Exclude<DeviceId, 'lid'>): boolean => equipment[device].enabled || fitted.includes(device);
+  const { filter, light, lid } = equipment;
+  const has = (device: Fitted | 'filter'): boolean => equipment[device].enabled || fitted.includes(device);
+  const fit = (device: Fitted): Kit['devices'][Fitted] => {
+    const own = equipment[device];
+    return has(device) ? { running: own.enabled && (!('isOn' in own) || own.isOn) } : null;
+  };
   return {
     filter: has('filter') ? { type: filter.type, running: filter.enabled } : null,
-    heater: has('heater') ? { heating: heater.enabled && heater.isOn } : null,
     lamp: light.enabled,
     lid: lid.type !== 'none',
-    co2: has('co2Generator') ? { bubbling: co2Generator.enabled && co2Generator.isOn } : null,
-    airPump: has('airPump') ? { bubbling: airPump.enabled } : null,
-    powerhead: has('powerhead'),
-    autoTopOff: has('ato'),
-    autoDoser: has('autoDoser'),
-    autoFeeder: has('autoFeeder'),
+    devices: {
+      heater: fit('heater'),
+      airPump: fit('airPump'),
+      co2Generator: fit('co2Generator'),
+      powerhead: fit('powerhead'),
+      ato: fit('ato'),
+      autoDoser: fit('autoDoser'),
+      autoFeeder: fit('autoFeeder'),
+    },
   };
 }
 
 export const lampLit = (state: SimulationState): boolean => getLightOutput(state.equipment.light, getHourOfDay(state)) > 0;
 
-/** Inches of water over the glass floor. */
 export const waterlineOf = ({ tank, resources }: SimulationState): number =>
   Math.max(0, (resources.water / tank.capacity) * boxOf(tank.capacity).height - 0.35);
 
@@ -318,6 +316,5 @@ export function layScene(state: SimulationState, fitted: readonly DeviceId[] = [
     animals: layAnimals(state, ground),
     blooms: Object.fromEntries(ALGAE_KINDS.map((kind) => [kind, bloomCoverage(state, kind)])) as Record<AlgaeKind, number>,
     kit: fitKit(state, fitted),
-    lampLit: lampLit(state),
   };
 }

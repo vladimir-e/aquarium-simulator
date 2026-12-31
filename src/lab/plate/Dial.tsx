@@ -11,7 +11,6 @@ const at = (hour: number): readonly [number, number] => {
   return [MIDDLE + Math.cos(angle) * RADIUS, MIDDLE + Math.sin(angle) * RADIUS];
 };
 
-/** The day as a ring: the hours the lamp burns, and the hour it is. */
 export function Dial({ hour, light }: { hour: number; light: Light }): ReactElement {
   const { startHour, duration } = light.schedule;
   const [from, to, now] = [at(startHour), at(startHour + duration), at(hour)];

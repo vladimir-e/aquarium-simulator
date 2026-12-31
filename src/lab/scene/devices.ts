@@ -1,9 +1,8 @@
 import { TAU, disc, linear, polyline, radial, scatter, spline, within, type Pen } from '../draw/pen.js';
 import type { FilterType } from '../../index.js';
 import { flat, type Project, type Spot3 } from './camera.js';
-import { bedHeight, type Kit, type Scene } from './scene.js';
+import { bedHeight, type Fitted, type Scene } from './scene.js';
 
-/** What a device is drawn with: the pen, where places land, and pixels to the inch. */
 export interface Bench {
   pen: Pen;
   at: Project;
@@ -38,11 +37,16 @@ export interface CanisterBody {
   radius: number;
 }
 
-export function canisterBody({ at, inch, scene: { box } }: Omit<Bench, 'pen'>): CanisterBody {
-  const scale = Math.sqrt(box.height / 20);
-  const [x, z] = [box.width / 2 + box.width * 0.045 + 4.2, box.depth * 0.42];
+const CANISTER_AT = ({ box }: Scene): { x: number; z: number; tall: number } => ({
+  x: box.width / 2 + box.width * 0.045 + 4.2,
+  z: box.depth * 0.42,
+  tall: 11.2 * Math.sqrt(box.height / 20),
+});
+
+export function canisterBody({ at, inch, scene }: Bench): CanisterBody {
+  const { x, z, tall } = CANISTER_AT(scene);
   const [cx, base, near] = at(x, 0, z);
-  return { cx, base, top: at(x, 11.2 * scale, z)[1], radius: 3.5 * inch * near * (box.height / 20) ** 0.35 };
+  return { cx, base, top: at(x, tall, z)[1], radius: 3.5 * inch * near * (scene.box.height / 20) ** 0.35 };
 }
 
 function drum(pen: Pen, cx: number, radius: number, y0: number, y1: number, squash: number): void {
@@ -60,11 +64,10 @@ function canister(bench: Bench, running: boolean): void {
   const { pen, inch, scene, fine } = bench;
   const { width, height, depth } = scene.box;
   const right = width / 2;
-  const x = right + width * 0.045 + 4.2;
-  const top = 11.2 * Math.sqrt(height / 20);
+  const { x, z, tall: top } = CANISTER_AT(scene);
   const [inZ, outZ] = [depth * 0.78, depth * 0.32];
-  tube(bench, [[right - 2.2, height * 0.3, inZ], [right - 2.2, height * 0.7, inZ], [right - 2, height + 0.7, inZ], [right + 0.6, height + 2, inZ], [right + 3.4, height + 0.6, depth * 0.6], [x - 1.35, height * 0.8, depth * 0.46], [x - 1.3, top + 0.2, depth * 0.42]], 0.62 * inch);
-  tube(bench, [[right - 3.6, scene.waterline - 1.2, outZ], [right - 2.1, scene.waterline - 1.4, outZ], [right - 1.5, height, outZ], [right + 0.8, height + 1.8, outZ], [right + 4.4, height + 0.6, depth * 0.36], [x + 1.35, height * 0.78, depth * 0.4], [x + 1.3, top + 0.2, depth * 0.42]], 0.62 * inch);
+  tube(bench, [[right - 2.2, height * 0.3, inZ], [right - 2.2, height * 0.7, inZ], [right - 2, height + 0.7, inZ], [right + 0.6, height + 2, inZ], [right + 3.4, height + 0.6, depth * 0.6], [x - 1.35, height * 0.8, depth * 0.46], [x - 1.3, top + 0.2, z]], 0.62 * inch);
+  tube(bench, [[right - 3.6, scene.waterline - 1.2, outZ], [right - 2.1, scene.waterline - 1.4, outZ], [right - 1.5, height, outZ], [right + 0.8, height + 1.8, outZ], [right + 4.4, height + 0.6, depth * 0.36], [x + 1.35, height * 0.78, depth * 0.4], [x + 1.3, top + 0.2, z]], 0.62 * inch);
 
   const { cx, base, top: lid, radius } = canisterBody(bench);
   const tall = base - lid;
@@ -126,13 +129,19 @@ function canister(bench: Bench, running: boolean): void {
   disc(pen, cx + radius * 0.6, lid + tall * 0.075, 1.7, running ? '#7ff0c0' : '#7d8a92');
 }
 
+const SUMP_AT = ({ box: { width, height, depth } }: Scene): { x0: number; wide: number; tall: number; z: number } => ({
+  x0: width / 2 + width * 0.03 + 2,
+  wide: Math.min(14, width * 0.24),
+  tall: height * 0.5,
+  z: depth * 0.36,
+});
+
 /** A glass sump on the bench: down through a sponge and a bed of media, and pumped back up. */
 function sump(bench: Bench, running: boolean): void {
   const { pen, at, inch, scene } = bench;
   const { width, height, depth } = scene.box;
-  const [x0, tall, z] = [width / 2 + width * 0.03 + 2, height * 0.5, depth * 0.36];
-  const x1 = x0 + Math.min(14, width * 0.24);
-  const wide = x1 - x0;
+  const { x0, wide, tall, z } = SUMP_AT(scene);
+  const x1 = x0 + wide;
   tube(bench, [[width / 2 - 1.6, scene.waterline - 0.6, depth * 0.7], [width / 2 - 1.4, height + 1, depth * 0.7], [width / 2 + 1.4, height + 1, depth * 0.6], [x0 + wide * 0.16, tall + 1, z], [x0 + wide * 0.16, tall * 0.7, z]], 0.8 * inch);
   tube(bench, [[width / 2 - 3, scene.waterline - 1, depth * 0.3], [width / 2 - 2.4, height + 1.6, depth * 0.3], [x1 - wide * 0.1, height * 0.86, z], [x1 - wide * 0.14, tall * 0.2, z]], 0.62 * inch);
   const [left, floor] = at(x0, 0, z);
@@ -192,8 +201,10 @@ function sponge({ pen, at, inch, scene }: Bench): void {
   pen.strokeRect(px - 0.25 * u, lift, 0.5 * u, py - 3.3 * u - lift);
 }
 
-function hangOnBack({ pen, at, inch: u, scene: { box } }: Bench): void {
-  const [x, y] = at(box.width / 2 - box.width * 0.2, box.height + 0.7, box.depth);
+const HOB_AT = ({ box }: Scene): Spot3 => [box.width / 2 - box.width * 0.2, box.height + 0.7, box.depth];
+
+function hangOnBack({ pen, at, inch: u, scene }: Bench): void {
+  const [x, y] = at(...HOB_AT(scene));
   pen.fillStyle = 'rgba(60,74,84,.9)';
   pen.beginPath();
   pen.roundRect(x - 3 * u, y - 1.2 * u, 6 * u, 3.4 * u, 0.5 * u);
@@ -204,15 +215,42 @@ function hangOnBack({ pen, at, inch: u, scene: { box } }: Bench): void {
   pen.fillRect(x - 2.2 * u, y + 2 * u, 4.4 * u, 1.1 * u);
 }
 
-/** Each filter where it stands: in the water behind the plants, or on the bench in front of the glass. */
-export const FILTERS: Record<FilterType, { stands: 'inside' | 'beside'; draw: (bench: Bench, running: boolean) => void }> = {
-  sponge: { stands: 'inside', draw: sponge },
-  hob: { stands: 'inside', draw: hangOnBack },
-  canister: { stands: 'beside', draw: canister },
-  sump: { stands: 'beside', draw: sump },
+interface FilterDrawing {
+  /** In the water behind the plants, or on the bench in front of the glass. */
+  stands: 'inside' | 'beside';
+  draw: (bench: Bench, running: boolean) => void;
+  media: (scene: Scene) => Spot3;
+}
+
+export const FILTERS: Record<FilterType, FilterDrawing> = {
+  sponge: {
+    stands: 'inside',
+    draw: sponge,
+    media: (scene) => {
+      const [x, z] = SPONGE_AT(scene);
+      return [x, bedHeight(scene, x, z) + 1.8 * Math.min(1, scene.box.height / 13), z];
+    },
+  },
+  hob: { stands: 'inside', draw: hangOnBack, media: HOB_AT },
+  canister: {
+    stands: 'beside',
+    draw: canister,
+    media: (scene) => {
+      const { x, z, tall } = CANISTER_AT(scene);
+      return [x, tall * 0.48, z];
+    },
+  },
+  sump: {
+    stands: 'beside',
+    draw: sump,
+    media: (scene) => {
+      const { x0, wide, tall, z } = SUMP_AT(scene);
+      return [x0 + wide * 0.55, tall * 0.34, z];
+    },
+  },
 };
 
-const HEATER_AT = ({ box }: Scene): Record<'top' | 'bottom', Spot3> => {
+export const HEATER_AT = ({ box }: Scene): Record<'top' | 'bottom', Spot3> => {
   const [x, z] = [box.width / 2 - box.width * 0.045, box.depth * 0.94];
   return { top: [x, box.height * 0.86, z], bottom: [x, box.height * 0.42, z] };
 };
@@ -234,7 +272,6 @@ function heater({ pen, at, inch, scene }: Bench): void {
   pen.strokeRect(x - 0.48 * inch, y0 - 0.4 * inch, 0.96 * inch, y1 - y0 + 0.8 * inch);
 }
 
-/** The heater's element, drawn as each hour finds it. */
 export function heaterElement({ pen, at, inch, scene }: Bench, heating: boolean): void {
   const { top, bottom } = HEATER_AT(scene);
   const [[x, y0], [x1, y1]] = [at(...top), at(...bottom)];
@@ -344,21 +381,20 @@ function autoTopOff({ pen, at, inch: u, scene: { box, waterline } }: Bench): voi
   disc(pen, x, y, 0.24 * u, '#7ff0c0');
 }
 
-/** The rest of the kit in the water or on its rim. */
-const FITTED: readonly { has: (kit: Kit) => boolean; draw: (bench: Bench) => void }[] = [
-  { has: (kit) => kit.heater !== null, draw: heater },
-  { has: (kit) => kit.airPump !== null, draw: airStone },
-  { has: (kit) => kit.co2 !== null, draw: diffuser },
-  { has: (kit) => kit.powerhead, draw: powerhead },
-  { has: (kit) => kit.autoTopOff, draw: autoTopOff },
-  { has: (kit) => kit.autoDoser, draw: autoDoser },
-  { has: (kit) => kit.autoFeeder, draw: autoFeeder },
-];
+export const FITTED: Record<Fitted, (bench: Bench) => void> = {
+  heater,
+  airPump: airStone,
+  co2Generator: diffuser,
+  powerhead,
+  ato: autoTopOff,
+  autoDoser,
+  autoFeeder,
+};
 
 export function drawKitInside(bench: Bench): void {
-  const { kit } = bench.scene;
-  for (const { has, draw } of FITTED) if (has(kit)) draw(bench);
-  if (kit.filter && FILTERS[kit.filter.type].stands === 'inside') FILTERS[kit.filter.type].draw(bench, kit.filter.running);
+  const { filter, devices } = bench.scene.kit;
+  for (const [device, draw] of Object.entries(FITTED)) if (devices[device as Fitted]) draw(bench);
+  if (filter && FILTERS[filter.type].stands === 'inside') FILTERS[filter.type].draw(bench, filter.running);
 }
 
 export function drawFilterBeside(bench: Bench): void {
@@ -374,20 +410,21 @@ export function bubbling(scene: Scene): { from: Spot3; count: number }[] {
     const [x, z] = SPONGE_AT(scene);
     streams.push({ from: [x, waterline - 0.9, z], count: 5 });
   }
-  if (kit.airPump?.bubbling) {
+  if (kit.devices.airPump?.running) {
     const [x, z] = STONE_AT(scene);
     streams.push({ from: [x, bedHeight(scene, x, z), z], count: 14 });
   }
-  if (kit.co2?.bubbling) {
+  if (kit.devices.co2Generator?.running) {
     const [x, z] = DIFFUSER_AT(scene);
     streams.push({ from: [x, bedHeight(scene, x, z) + 1, z], count: 12 });
   }
   return streams;
 }
 
-export function canisterShadow({ pen, at, inch, scene }: Bench): void {
+export function canisterShadow(bench: Bench): void {
+  const { pen, scene } = bench;
   if (scene.kit.filter?.type !== 'canister') return;
-  const { cx, base, radius } = canisterBody({ at, inch, scene, fine: true });
+  const { cx, base, radius } = canisterBody(bench);
   within(pen, () => {
     pen.translate(cx + radius * 0.3, base);
     pen.scale(1, 0.2);

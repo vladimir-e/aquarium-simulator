@@ -1,5 +1,7 @@
-import { expect, test } from '@playwright/test';
-import { PRESETS } from '../../presets/index.js';
+import { expect, test, type Page } from '@playwright/test';
+import { PRESETS, openPreset } from '../../presets/index.js';
+import { SAMPLE_HOUR } from '../../keeper/index.js';
+import { LIVED_IN, dayFrom, open, stepUntilDark } from './tanks.js';
 
 test('opens on the shelf, with every tank on it', async ({ page }) => {
   await page.goto('/');
@@ -28,42 +30,91 @@ for (const { id, name } of PRESETS) {
 }
 
 test('time moves on by the hour, at a speed and by the day', async ({ page }) => {
-  await page.goto('/#/tank/nano-shrimp');
-  await expect(page.getByText('2:00 pm')).toBeVisible();
+  await open(page, LIVED_IN);
   await page.getByRole('button', { name: 'Step one hour' }).click();
   await expect(page.getByText('3:00 pm')).toBeVisible();
-  await expect(page.getByText('Day 151')).toBeVisible();
+  await expect(page.getByText(dayFrom(LIVED_IN))).toBeVisible();
   await page.getByRole('button', { name: 'Forward 7 days' }).click();
-  await expect(page.getByText('Day 158')).toBeVisible();
+  await expect(page.getByText(dayFrom(LIVED_IN, 7))).toBeVisible();
   await page.getByRole('button', { name: 'One day a second' }).click();
   await page.getByRole('button', { name: 'Play' }).click();
-  await expect(page.getByText('Day 160')).toBeVisible();
+  await expect(page.getByText(dayFrom(LIVED_IN, 9))).toBeVisible();
   await page.getByRole('button', { name: 'Pause' }).click();
   await expect(page.getByRole('button', { name: 'Play' })).toBeVisible();
 });
 
-test('the stage dims when the lamp goes off', async ({ page }) => {
-  await page.goto('/#/tank/nano-shrimp');
-  await expect(page.getByText('2:00 pm')).toBeVisible();
-  await expect(page.locator('main[data-night]')).toHaveCount(0);
-  for (const hour of [3, 4, 5, 6]) {
-    await page.getByRole('button', { name: 'Step one hour' }).click();
-    await expect(page.getByText(`${hour}:00 pm`)).toBeVisible();
+test('the ways forward take a finger anywhere in 44 px', async ({ page }) => {
+  await open(page, LIVED_IN);
+  for (const button of await page.getByRole('group', { name: 'Carry on under its keeper' }).getByRole('button').all()) {
+    const name = (await button.getAttribute('aria-label'))!;
+    const { x, y, width, height } = (await button.boundingBox())!;
+    expect(width).toBeGreaterThanOrEqual(43.9);
+    const middle = y + height / 2;
+    for (const at of [middle - 21.5, middle + 21.5]) {
+      const hit = await page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.getAttribute('aria-label'), [x + width / 2, at] as const);
+      expect(hit).toBe(name);
+    }
   }
-  await expect(page.locator('main[data-night]')).toHaveCount(1);
 });
 
+test('the stage dims when the lamp goes off', async ({ page }) => {
+  await open(page, LIVED_IN);
+  await stepUntilDark(page, LIVED_IN);
+});
+
+const savedHour = (page: Page, id: string): Promise<number | undefined> =>
+  page.evaluate(
+    (key) =>
+      new Promise<number | undefined>((done) => {
+        const opening = indexedDB.open('aquarium-lab');
+        opening.onsuccess = (): void => {
+          const asked = opening.result.transaction('tanks').objectStore('tanks').get(key);
+          asked.onsuccess = (): void => {
+            opening.result.close();
+            done(asked.result?.tank.state.tick);
+          };
+        };
+      }),
+    id
+  );
+
 test('a tank in progress survives a reload, and can be started over', async ({ page }) => {
-  await page.goto('/#/tank/nano-shrimp');
-  await expect(page.getByText('2:00 pm')).toBeVisible();
+  const { tick } = openPreset(LIVED_IN).state;
+  await open(page, LIVED_IN);
   await page.getByRole('button', { name: 'Forward 1 day' }).click();
-  await expect(page.getByText('Day 152')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Play' })).toBeVisible();
-  await page.waitForTimeout(1300);
+  await expect(page.getByText(dayFrom(LIVED_IN, 1))).toBeVisible();
+  await expect.poll(() => savedHour(page, LIVED_IN)).toBe(tick + SAMPLE_HOUR + 24);
   await page.reload();
-  await expect(page.getByText('Day 152')).toBeVisible();
+  await expect(page.getByText(dayFrom(LIVED_IN, 1))).toBeVisible();
   await page.getByRole('link', { name: /back to the shelf/ }).click();
   await page.getByRole('button', { name: 'Start over' }).click();
-  await page.getByRole('button', { name: 'Put it back to day 151?' }).click();
+  await page.getByRole('button', { name: `Put it back to ${dayFrom(LIVED_IN).toLowerCase()}?` }).click();
   await expect(page.getByRole('button', { name: 'Start over' })).toHaveCount(0);
+});
+
+test('says so where the hours cannot be run, and carries on once they can', async ({ page }) => {
+  await page.route(/runner\.worker/, (route) => route.abort());
+  await page.goto(`/#/tank/${LIVED_IN}`);
+  await expect(page.getByRole('alert')).toContainText('Time stopped here');
+  await expect(page.getByRole('button', { name: 'Play' })).toBeDisabled();
+  await page.unroute(/runner\.worker/);
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByText('2:00 pm')).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled();
+});
+
+test('a tank that holds still goes dark with its lamp', async ({ browser }) => {
+  const context = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 1180, height: 820 } });
+  const page = await context.newPage();
+  await open(page, LIVED_IN);
+  const brightness = (): Promise<number> =>
+    page.locator('main > canvas').evaluate((canvas: HTMLCanvasElement) => {
+      const { data } = canvas.getContext('2d')!.getImageData(canvas.width * 0.4, canvas.height * 0.35, canvas.width * 0.25, canvas.height * 0.2);
+      return data.reduce((sum, value, i) => (i % 4 === 3 ? sum : sum + value), 0) / data.length;
+    });
+  const lit = await brightness();
+  await stepUntilDark(page, LIVED_IN);
+  expect(await brightness()).toBeLessThan(lit * 0.8);
+  await context.close();
 });

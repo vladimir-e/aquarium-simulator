@@ -5,7 +5,6 @@ import type { LabTank } from '../tank/tank.js';
 import { DEVICE_IDS, isRunning, type DeviceId } from './devices.js';
 import { HANDS, type HandId } from './index.js';
 
-/** One thing done to a tank by hand, and the hour it was done. */
 export interface Done {
   tick: number;
   hand: HandId;
@@ -13,7 +12,6 @@ export interface Done {
   title: string;
 }
 
-/** One thing done to a tank, whoever did it. */
 export interface Deed {
   tick: number;
   by: 'hand' | 'keeper';
@@ -78,7 +76,6 @@ export function lastDone(id: PresetId, tank: LabTank, hand: HandId): number | nu
 export const fittedTo = (id: PresetId, { state, done }: Pick<LabTank, 'state' | 'done'>): DeviceId[] =>
   DEVICE_IDS.filter((device) => isRunning(state, device) || isRunning(openedAs(id), device) || done.some(({ hand }) => hand === device));
 
-/** The keeper with only the chores that have not been taken over. */
 export const atWork = ({ keeper, taken }: Pick<LabTank, 'keeper' | 'taken'>): Keeper => ({
   ...keeper,
   schedule: keeper.schedule.filter(({ action }) => !taken.includes(action.type)),

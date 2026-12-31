@@ -18,7 +18,6 @@ export interface Reach {
 /** The verbs always in sight, a water change among them as the lead one. */
 export const DAILY_VERBS = ['feed', 'topOff', 'dose', 'scrubAlgae', 'trimPlants'] as const satisfies readonly VerbId[];
 
-/** Every other verb, by what it is done to. */
 export const MORE_VERBS: readonly { of: string; verbs: readonly VerbId[] }[] = [
   { of: 'Fish', verbs: ['addFish', 'removeFish', 'sellFry', 'removeBodies'] },
   { of: 'Snails and shrimp', verbs: ['addColony', 'removeColony'] },

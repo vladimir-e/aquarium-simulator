@@ -37,7 +37,6 @@ const BED: Record<SubstrateType, { name: string; does: string }> = {
   aqua_soil: { name: 'planted soil', does: 'It comes full of plant food, leaches ammonia for weeks and takes KH out of the water.' },
 };
 
-/** The sizes shops sell, gallons. */
 const SIZES = [5, 10, 15, 20, 29, 40, 55, 75, 125, 180];
 
 const sizeNow = ({ tank }: SimulationState): number => Math.round(tank.capacity / LITERS_PER_GALLON);
@@ -70,7 +69,6 @@ function refit({ equipment, environment, resources, rng }: SimulationState, gall
   return settlePassiveResources(fresh, DEFAULT_CONFIG.optics);
 }
 
-/** A piece as it is told from the others of its kind. */
 const pieceName = ({ equipment }: SimulationState, id: string): string => {
   const { items } = equipment.hardscape;
   const piece = items.find((item) => item.id === id);

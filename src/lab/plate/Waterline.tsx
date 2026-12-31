@@ -10,7 +10,6 @@ import { LITERS_PER_GALLON } from '../tank/figures.js';
 const STEP = WATERLINE_STOPS[1]!;
 const MOST = WATERLINE_STOPS.at(-1)!;
 
-/** The tank's own waterline, dragged down to what a water change leaves. */
 export function Waterline({ state, shot, width, height, share, onDrag }: { state: SimulationState; shot: Shot; width: number; height: number; share: number; onDrag: (share: number) => void }): ReactElement {
   const scale = useStageScale();
   const grip = useRef(0);

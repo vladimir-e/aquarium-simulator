@@ -16,7 +16,7 @@ const SPEED_NAMES: Record<Speed, readonly [short: string, long: string]> = {
   24: ['1 d', 'One day a second'],
 };
 
-export function Bar({ id, state }: { id: PresetId; state: SimulationState }): ReactElement {
+export function Bar({ id, state, ready }: { id: PresetId; state: SimulationState; ready: boolean }): ReactElement {
   const { play, pause, step, setSpeed, speed } = useLab((lab) => lab);
   const going = useLab(({ running }) => running?.kind === 'play' || running?.kind === 'forward');
   const old = age(state.tick);
@@ -37,10 +37,10 @@ export function Bar({ id, state }: { id: PresetId; state: SimulationState }): Re
         <span>{clockTime(state)}</span>
       </div>
       <div className="transport">
-        <button className="step" aria-label="Step one hour" disabled={going} onClick={() => void step(id)}>
+        <button className="step" aria-label="Step one hour" disabled={!ready || going} onClick={() => void step(id)}>
           <SkipForward size={20} strokeWidth={1.6} />
         </button>
-        <button className="play" aria-label={going ? 'Pause' : 'Play'} onClick={() => (going ? pause() : void play(id))}>
+        <button className="play" aria-label={going ? 'Pause' : 'Play'} disabled={!ready} onClick={() => (going ? pause() : void play(id))}>
           {going ? <Pause size={20} strokeWidth={0} fill="currentColor" /> : <Play size={20} strokeWidth={0} fill="currentColor" />}
         </button>
         <div className="speeds" role="group" aria-label="Speed">

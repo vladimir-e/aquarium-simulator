@@ -101,7 +101,7 @@ function ShelfTank({ id, spot }: { id: PresetId; spot: Spot }): ReactElement {
   );
 }
 
-/** Every visit starts here: the nine tanks, to one scale. The room under them is the stories'. */
+/** Every visit starts here. The room under the tanks is the stories'. */
 export function Shelf(): ReactElement {
   const shelves = useMemo(
     () =>
@@ -123,7 +123,7 @@ export function Shelf(): ReactElement {
         <Mark />
       </header>
       <h1>Pick a tank</h1>
-      <p>Nine tanks the engine grew from tap water, hour by hour, drawn to scale.</p>
+      <p>Every one grown from tap water, hour by hour, and drawn to one scale.</p>
       {shelves.map(({ board }) => (
         <i key={board} className="board" style={{ top: board }} />
       ))}

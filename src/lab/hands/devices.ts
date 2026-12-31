@@ -63,9 +63,7 @@ type Running = { enabled: boolean };
 interface Fitting<D extends DeviceId> {
   name: string;
   read: (state: SimulationState) => Settings<D>;
-  /** What is set, in a few words. */
   says: (settings: Settings<D>) => string;
-  /** What setting it does to a running tank. */
   note: string;
   set?: (state: SimulationState, settings: Settings<D>) => SimulationState;
   settings: (settings: Settings<D>, state: SimulationState) => Control<Settings<D>>[];

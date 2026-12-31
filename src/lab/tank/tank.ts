@@ -3,6 +3,7 @@ import { historyOf, joinHistory, lastSamples, type Chore, type History, type Kee
 import { openPreset, type PresetId } from '../../presets/index.js';
 import { reached, titleOf, type Reach } from '../hands/index.js';
 import type { Done } from '../hands/record.js';
+import { KEPT_SAMPLES } from './sampling.js';
 
 /** A tank someone has open: the tank itself, who looks after it, and what has been recorded of it since it was. */
 export interface LabTank {
@@ -15,8 +16,8 @@ export interface LabTank {
   done: Done[];
 }
 
-/** Sixty days of eight samples. */
-const KEPT_SAMPLES = 480;
+/** Entries of the engine's log a tank is carried with. Nothing here reads them, and all of them cross to the worker and back with every beat. */
+export const KEPT_LOGS = 100;
 
 export function freshTank(id: PresetId): LabTank {
   const { state, keeper } = openPreset(id);
@@ -25,7 +26,11 @@ export function freshTank(id: PresetId): LabTank {
 
 const recorded = (earlier: History, later: History): History => lastSamples(joinHistory(earlier, later), KEPT_SAMPLES);
 
-export const carried = (tank: LabTank, { state, history }: Run): LabTank => ({ ...tank, state, history: recorded(tank.history, history) });
+export const carried = (tank: LabTank, { state, history }: Run): LabTank => ({
+  ...tank,
+  state: { ...state, logs: state.logs.slice(-KEPT_LOGS) },
+  history: recorded(tank.history, history),
+});
 
 /** The routine with each chore due when its own period is up, counted from a tank's first day. */
 const fromDayOne = ({ schedule, ...keeper }: Keeper): Keeper => ({

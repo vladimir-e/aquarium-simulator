@@ -18,7 +18,6 @@ function domainOf(id: GaugeId, all: number[]): readonly [number, number] {
   return [low - span * 0.25, high + span * 0.25];
 }
 
-/** One figure's next two days, with the act and without it, over its safe range. */
 export function TwoDays({ gauge, left, done, edges, fromHour, width }: { gauge: GaugeId; left: Series | null; done: Series | null; edges: Edges; fromHour: number; width: number }): ReactElement {
   const values = [...(left ?? []), ...(done ?? [])].filter((value): value is number => value !== null);
   if (values.length === 0) return <svg width={width} height={HEIGHT} aria-hidden="true" />;

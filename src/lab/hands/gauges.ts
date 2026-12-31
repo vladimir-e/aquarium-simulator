@@ -169,5 +169,4 @@ export function pastEdge(id: GaugeId, value: number | null | undefined, edges: E
   return null;
 }
 
-/** An animal as a sentence about all of its kind has it. */
 export const kin = (species: AnimalSpecies): string => ANIMALS[species].many;

@@ -13,19 +13,22 @@ import { Controls } from './Controls.js';
 import { TwoDays } from './TwoDays.js';
 
 const MANY_CONTROLS = 3;
-const NONE: Record<string, Forecast> = {};
+/** The two days after an act, by how it is set; null where they could not be run. */
+type Runs = Record<string, Forecast | null>;
+const NONE: Runs = {};
 
 interface Ahead {
   left: Forecast | null;
   done: Forecast | null;
   /** `done` is from the way the act was last set, while this way's two days are still being run. */
   isCatchingUp: boolean;
+  isLost: boolean;
 }
 
 /** The two days ahead with an act and without it, as far as they have been run. Every way it is set here is run once. */
 function useAhead(id: PresetId, tank: LabTank, reach: Reach): Ahead {
   const foresee = useLab((lab) => lab.foresee);
-  const [{ of, runs }, setRuns] = useState<{ of: LabTank; runs: Record<string, Forecast> }>({ of: tank, runs: {} });
+  const [{ of, runs }, setRuns] = useState<{ of: LabTank; runs: Runs }>({ of: tank, runs: {} });
   const seen = of === tank ? runs : NONE;
   const shown = useRef<Forecast | null>(null);
   const key = JSON.stringify(reach);
@@ -46,7 +49,7 @@ function useAhead(id: PresetId, tank: LabTank, reach: Reach): Ahead {
     const near = HANDS[reach.hand].nearby?.(reach.settings) ?? [];
     foresee([
       ...(takes ? askFor(reach) : []),
-      ...(seen.left ? [] : [ask('left', (): LabTank['state'] => tank.state)]),
+      ...('left' in seen ? [] : [ask('left', (): LabTank['state'] => tank.state)]),
       ...near.flatMap((settings) => askFor({ hand: reach.hand, settings })),
     ]);
   }, [foresee, id, tank, reach, takes, seen]);
@@ -54,11 +57,10 @@ function useAhead(id: PresetId, tank: LabTank, reach: Reach): Ahead {
   useEffect(() => (): void => foresee([]), [foresee]);
 
   if (!takes) shown.current = null;
-  else if (seen[key]) shown.current = seen[key];
-  return { left: seen.left ?? null, done: shown.current, isCatchingUp: takes && !seen[key] };
+  else if (key in seen) shown.current = seen[key]!;
+  return { left: seen.left ?? null, done: shown.current, isCatchingUp: takes && !(key in seen), isLost: seen.left === null || (takes && seen[key] === null) };
 }
 
-/** An act, held over the tank before it is done: how it is set, what it moves the hour it is done, and the two days after. */
 export function ActBand({ id, tank, reach }: { id: PresetId; tank: LabTank; reach: Reach }): ReactElement {
   const { act, show, reach: hold } = useLab((lab) => lab);
   const { state } = tank;
@@ -67,7 +69,7 @@ export function ActBand({ id, tank, reach }: { id: PresetId; tank: LabTank; reac
   const taken = after !== state;
   const isNewTank = after.tick !== state.tick;
   const [picked, setPicked] = useState<GaugeId | null>(null);
-  const { left, done, isCatchingUp } = useAhead(id, tank, reach);
+  const { left, done, isCatchingUp, isLost } = useAhead(id, tank, reach);
 
   const ahead = taken ? done : left;
   const [now, then, edges] = useMemo(() => [readAll(state), readAll(after), edgesOf(after)] as const, [state, after]);
@@ -144,7 +146,7 @@ export function ActBand({ id, tank, reach }: { id: PresetId; tank: LabTank; reac
 
       <div className="two-days">
         <h3>{GAUGES[gauge].name} over the next two days</h3>
-        <p>{left && done && !isCatchingUp ? outcome(gauge, left[gauge], done[gauge], fromHour) : taken ? 'Running them…' : ''}</p>
+        <p>{left && done && !isCatchingUp ? outcome(gauge, left[gauge], done[gauge], fromHour) : isLost ? 'They could not be worked out.' : taken ? 'Running them…' : ''}</p>
         <TwoDays gauge={gauge} left={left?.[gauge] ?? null} done={done?.[gauge] ?? null} edges={edges} fromHour={fromHour} width={isWide ? 346 : 426} />
       </div>
     </section>

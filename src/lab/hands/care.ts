@@ -1,5 +1,6 @@
 import {
   COLONY_SPECIES,
+  COLONY_SPECIES_DATA,
   FISH_SPECIES_DATA,
   MAX_DOSE_ML,
   MAX_ROOT_TABS,
@@ -324,7 +325,7 @@ export const CARE: Record<ActionType, Hand> = {
     title: ({ species, count }) => `Add ${counted(species, count)}`,
     button: ({ count }) => `Put ${them(count)} in`,
     note: ({ species }) =>
-      species === 'pest_snail' || species === 'cherry_shrimp'
+      COLONY_SPECIES_DATA[species].recruitment > 0
         ? 'They breed here, as far as the food and the room go. Fish that can swallow one will.'
         : 'They work on film and do not breed in fresh water. Fish that can swallow one will.',
     controls: (settings) => [

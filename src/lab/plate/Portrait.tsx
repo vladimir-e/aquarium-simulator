@@ -3,7 +3,6 @@ import { ANIMALS, PLANTS, isAnimal, type Species } from '../draw/catalogue.js';
 
 const RATIO = 2;
 
-/** One of a species, filling the frame it is given. */
 export function Portrait({ species, width, height }: { species: Species; width: number; height: number }): ReactElement {
   const canvas = useRef<HTMLCanvasElement>(null);
   useLayoutEffect(() => {

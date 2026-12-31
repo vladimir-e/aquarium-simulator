@@ -21,8 +21,8 @@ const detailAt = (pixels: number): Detail => (pixels < 16 ? 'speck' : pixels < 4
 const kept = new Map<string, HTMLCanvasElement>();
 
 function animalSprite(species: AnimalSpecies, pixels: number): HTMLCanvasElement {
-  const step = sizeStep(pixels);
-  const key = `${species} ${step}`;
+  const [step, detail] = [sizeStep(pixels), detailAt(pixels)];
+  const key = `${species} ${step} ${detail}`;
   const found = kept.get(key);
   if (found) return found;
   const { draw, frame } = ANIMALS[species];
@@ -30,7 +30,7 @@ function animalSprite(species: AnimalSpecies, pixels: number): HTMLCanvasElement
   const { canvas, pen } = surface((frame[2] - frame[0]) * unit, (frame[3] - frame[1]) * unit);
   pen.scale(unit, unit);
   pen.translate(-frame[0], -frame[1]);
-  draw(pen, detailAt(pixels));
+  draw(pen, detail);
   kept.set(key, canvas);
   return canvas;
 }
@@ -45,14 +45,12 @@ export interface Pose {
   alpha: number;
 }
 
-const STILL = new Set(['bed', 'glass']);
-
 /** An animal swimming: its picture cut across into slices, foreshortened toward the tail as it beats. */
 export function drawAnimal(pen: Pen, species: AnimalSpecies, { x, y, length, facing, phase, alpha }: Pose, ratio: number): void {
   const sprite = animalSprite(species, length * ratio);
-  const { frame, level } = ANIMALS[species];
+  const { frame, bends } = ANIMALS[species];
   const [left, top, right, bottom] = frame;
-  const slices = length < 7 || (STILL.has(level) && species !== 'corydoras') ? 1 : length < 16 ? 5 : 10;
+  const slices = length < 7 || !bends ? 1 : length < 16 ? 5 : 10;
   pen.save();
   pen.translate(x, y);
   pen.scale(facing, 1);

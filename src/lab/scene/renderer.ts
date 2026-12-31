@@ -1,6 +1,7 @@
 import { PLANTS } from '../draw/catalogue.js';
 import { TAU, disc, within, type Pen } from '../draw/pen.js';
-import { camera, type Project, type Shot } from './camera.js';
+import { anchors, type Anchors } from './anchors.js';
+import { camera, type Project, type Shot, type Spot3 } from './camera.js';
 import { bubbling, canisterBody, heaterElement, type Bench } from './devices.js';
 import { glass, ground, insideGlass, isNear, lampLight, lightBehind, nightfall, settled, shafts, type Footing, type Paint } from './layers.js';
 import { drift } from './motion.js';
@@ -42,6 +43,10 @@ interface Swimming extends Animal {
   lastX: number | null;
 }
 
+const forget = (canvas: HTMLCanvasElement): void => {
+  canvas.width = canvas.height = 0;
+};
+
 const round = (value: number, step: number): number => Math.round(value / step) * step;
 
 /** Seconds a fish takes to settle into a new place, and the dark to fall. */
@@ -61,6 +66,8 @@ export class TankRenderer {
   private time = 0;
   private dark: number | null = null;
   private isDark = false;
+  /** Nothing is painted until a frame is drawn: before the first, and from a release to the next. */
+  private isResting = true;
   private project: Project;
 
   constructor(
@@ -97,7 +104,7 @@ export class TankRenderer {
         };
       })
       .sort((a, b) => b.z - a.z);
-    this.keepPlants();
+    if (!this.isResting) this.keepPlants();
   }
 
   /** The lamp out and the room dark. The first call sets it; the ones after fade there. */
@@ -108,7 +115,8 @@ export class TankRenderer {
 
   /** Gives back the memory of a tank nobody is looking at; the next frame paints it again. */
   release(): void {
-    for (const { canvas } of [...this.layers.values(), ...this.plants.values()]) canvas.width = canvas.height = 0;
+    this.isResting = true;
+    for (const { canvas } of [...this.layers.values(), ...this.plants.values()]) forget(canvas);
     this.layers.clear();
     this.plants.clear();
   }
@@ -128,7 +136,7 @@ export class TankRenderer {
       case 'ground':
         return [bed, level, green, kit.filter?.type].join();
       case 'back':
-        return [bed, level, green, standing(), JSON.stringify({ ...kit, heater: kit.heater !== null, co2: kit.co2 !== null, airPump: kit.airPump !== null })].join();
+        return [bed, level, green, standing(), kit.filter?.type, ...Object.entries(kit.devices).flatMap(([device, fitted]) => (fitted ? [device] : []))].join();
       case 'front':
         return [bed, standing()].join();
       case 'glass':
@@ -173,13 +181,18 @@ export class TankRenderer {
         continue;
       }
       const [width, height] = [drawing.spread * inch * 1.1, drawing.height * inch * 1.2 + 6];
+      if (was) forget(was.canvas);
       const { canvas, pen } = surface(width * ratio, height * ratio);
       pen.scale(ratio, ratio);
       pen.translate(width / 2, height - 4);
       drawing.draw(pen, inch, plant.seed, plant.fullness);
-      this.plants.set(plant.id, { ...standing, canvas, of, width, height, seed: plant.seed, sway: plant.species === 'anubias' ? 0.012 : 0.03 });
+      this.plants.set(plant.id, { ...standing, canvas, of, width, height, seed: plant.seed, sway: drawing.sway });
     }
-    for (const id of this.plants.keys()) if (!seen.has(id)) this.plants.delete(id);
+    for (const [id, { canvas }] of this.plants) {
+      if (seen.has(id)) continue;
+      forget(canvas);
+      this.plants.delete(id);
+    }
   }
 
   /** Moves the tank on to `time`, in seconds. */
@@ -201,8 +214,32 @@ export class TankRenderer {
     }
   }
 
+  /** Puts out or lights the lamp, and puts every animal in its place, at once: for a tank that holds still, where no time passes to do it in. */
+  settle(): void {
+    this.dark = this.isDark ? 1 : 0;
+    for (const animal of this.animals) animal.lag = { x: 0, y: 0 };
+  }
+
+  /** The tank's anchors, its animals where this frame has them. */
+  anchors(): Anchors {
+    return { ...anchors(this.scene), animals: new Map(this.animals.map((animal) => [animal.id, this.whereabouts(animal)])) };
+  }
+
+  private whereabouts(animal: Swimming): Spot3 {
+    const { scene, time } = this;
+    const { box, waterline } = scene;
+    const { lag, length, level, z } = animal;
+    const [dx, dy] = drift(animal, time, box);
+    const room = Math.max(0, box.width / 2 - length * 0.75);
+    const x = Math.max(-room, Math.min(room, animal.x + lag.x + dx));
+    return [x, level === 'bed' ? bedHeight(scene, x, z) + length * 0.16 : Math.min(waterline, animal.y + lag.y + dy), z];
+  }
+
   draw(): void {
-    if (this.plants.size === 0) this.keepPlants();
+    if (this.isResting) {
+      this.isResting = false;
+      this.keepPlants();
+    }
     const { pen, scene, time } = this;
     const { width, height, ratio, footing, shot } = this.view;
     const dark = this.dark ?? 0;
@@ -220,7 +257,7 @@ export class TankRenderer {
     blit('ground', ground(footing));
     blit('lightBehind', lightBehind(footing), lit);
     blit('back', settled(false));
-    if (scene.kit.heater) heaterElement(bench, scene.kit.heater.heating);
+    if (scene.kit.devices.heater) heaterElement(bench, scene.kit.devices.heater.running);
     this.drawPlants(false);
     this.drawAnimals(false);
     blit('front', settled(true));
@@ -256,14 +293,9 @@ export class TankRenderer {
 
   private drawAnimals(near: boolean): void {
     const { scene, time } = this;
-    const { box, waterline } = scene;
     for (const animal of this.animals) {
       if (isNear(scene, animal) !== near) continue;
-      const [dx, dy] = drift(animal, time, box);
-      const room = Math.max(0, box.width / 2 - animal.length * 0.75);
-      const x = Math.max(-room, Math.min(room, animal.x + animal.lag.x + dx));
-      const y = animal.level === 'bed' ? bedHeight(scene, x, animal.z) + animal.length * 0.16 : Math.min(waterline, animal.y + animal.lag.y + dy);
-      const [px, py, scale] = this.project(x, y, animal.z);
+      const [px, py, scale] = this.project(...this.whereabouts(animal));
       const { face } = animal;
       drawAnimal(
         this.pen,
@@ -274,7 +306,7 @@ export class TankRenderer {
           length: animal.length * this.view.shot.inch * scale,
           facing: Math.abs(face) < 0.12 ? (face < 0 ? -0.12 : 0.12) : face,
           phase: (animal.seed % 628) / 100 + time * (6 + (animal.seed % 24) / 10),
-          alpha: 1 - (animal.z / box.depth) * 0.16,
+          alpha: 1 - (animal.z / scene.box.depth) * 0.16,
         },
         this.view.ratio
       );

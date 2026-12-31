@@ -703,6 +703,16 @@
   color: var(--ink-2);
 }
 
+.finding button {
+  height: 44px;
+  margin-top: 12px;
+  padding: 0 20px;
+  border-radius: 22px;
+  background: var(--alcian);
+  color: #fff;
+  font: 600 15px/44px var(--sans);
+}
+
 .plate[data-night] .finding h1 {
   color: var(--night-text);
 }

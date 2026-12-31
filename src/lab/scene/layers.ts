@@ -59,7 +59,6 @@ const silhouette = (scene: Scene, top: number): Spot3[] => {
   return [[left, 0, 0], [right, 0, 0], [right, 0, depth], [right, top, depth], [left, top, depth], [left, top, 0]];
 };
 
-/** Holds what is drawn next inside the glass. */
 export const insideGlass = (bench: Bench): void => {
   quad(bench, silhouette(bench.scene, bench.scene.box.height));
   bench.pen.clip();
@@ -67,7 +66,6 @@ export const insideGlass = (bench: Bench): void => {
 
 const isFilled = ({ waterline }: Scene): boolean => waterline > 0.5;
 
-/** The shadow, the water's far walls and the bed. */
 export const ground =
   (footing: Footing): Paint =>
   (bench) => {
@@ -207,7 +205,7 @@ export const settled =
           const [x, y, scale] = at(piece.x, piece.y, piece.z);
           pen.translate(x, y);
           if (piece.flipped) pen.scale(-1, 1);
-          HARDSCAPE[piece.type](pen, inch * scale * 0.93 * piece.scale, piece.seed);
+          HARDSCAPE[piece.type].draw(pen, inch * scale * piece.scale, piece.seed);
           return;
         }
         const { plant, patch } = item;
@@ -365,7 +363,7 @@ export const glass: Paint = (bench) => {
   if (kit.lamp) lampBody(bench);
 };
 
-function lampAt({ box: { width, height, depth } }: Scene): { y: number; half: number; thick: number; front: number; back: number } {
+export function lampAt({ box: { width, height, depth } }: Scene): { y: number; half: number; thick: number; front: number; back: number } {
   return {
     y: height + Math.max(3.2, height * 0.21),
     half: width * 0.4,
@@ -375,7 +373,6 @@ function lampAt({ box: { width, height, depth } }: Scene): { y: number; half: nu
   };
 }
 
-/** One machined bar on two wires. */
 function lampBody(bench: Bench): void {
   const { pen, at, scene, fine } = bench;
   const { y, half, thick, front, back } = lampAt(scene);
@@ -445,7 +442,6 @@ export const shafts =
     }
   };
 
-/** What the dark takes from the tank with the lamp off. */
 export const nightfall: Paint = (bench) => {
   const { pen, at, scene } = bench;
   const { height, depth } = scene.box;

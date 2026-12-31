@@ -1,14 +1,27 @@
 import { describe, expect, it } from 'vitest';
-import { openPreset } from '../../presets/index.js';
+import { fishOf, tankOf } from '../testing.js';
 import { ROW_OF_CHIPS, chipsFor, speciesHeld, type Counted } from './species.js';
 
 const chip = (species: Counted['species'], count: number, name: string): Counted => ({ species, count, name });
 
+it('counts everything alive by its species', () => {
+  const state = tankOf(
+    {},
+    ...fishOf(1, 'betta'),
+    ...fishOf(4, 'neon_tetra'),
+    { type: 'addColony', species: 'nerite', count: 3 },
+    { type: 'addPlant', species: 'anubias', initialSize: 40 }
+  );
+  expect(speciesHeld(state)).toEqual([chip('neon_tetra', 4, 'neons'), chip('betta', 1, 'betta'), chip('nerite', 3, 'nerites'), chip('anubias', 1, 'anubias')]);
+});
+
 describe('chipsFor', () => {
   it('gives each species its own chip while a row holds them', () => {
-    const held = speciesHeld(openPreset('community').state);
-    expect(held).toHaveLength(ROW_OF_CHIPS);
-    expect(chipsFor(held)).toEqual(held);
+    const row = (['neon_tetra', 'betta', 'guppy', 'corydoras', 'angelfish', 'nerite', 'pest_snail', 'cherry_shrimp'] as const)
+      .slice(0, ROW_OF_CHIPS)
+      .map((species) => chip(species, 2, species));
+    expect(row).toHaveLength(ROW_OF_CHIPS);
+    expect(chipsFor(row)).toEqual(row);
   });
 
   it('counts a crowd by role, drawn as the most numerous of each', () => {

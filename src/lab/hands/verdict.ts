@@ -2,7 +2,6 @@ import { hourName } from '../tank/figures.js';
 import type { Forecast } from './forecast.js';
 import { GAUGES, kin, pastEdge, say, sayWithUnit, type Edges, type GaugeId, type Reads, type Side } from './gauges.js';
 
-/** What an act does to the tank that a keeper has to know, before anything else about it. */
 export interface Verdict {
   harm: boolean;
   text: string;

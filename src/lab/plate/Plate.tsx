@@ -6,7 +6,7 @@ import { lampLit } from '../scene/scene.js';
 import { TankView } from '../scene/TankView.js';
 import { CAPTIONS } from '../shelf/captions.js';
 import { useLab } from '../tank/context.js';
-import { fahrenheit } from '../tank/figures.js';
+import { clockTime, fahrenheit } from '../tank/figures.js';
 import { showsNight } from '../tank/lab.js';
 import { freshTank } from '../tank/tank.js';
 import { ActBand } from './ActBand.js';
@@ -21,13 +21,13 @@ import { Waterline } from './Waterline.js';
 import './plate.css';
 import './hands.css';
 
-/** One tank, large and alive, with everything read off it and done to it in the band beneath. */
 export function Plate({ id }: { id: PresetId }): ReactElement {
   const { open, pause, show, reach: hold } = useLab((lab) => lab);
   const kept = useLab((lab) => lab.tanks[id]);
   const band = useLab((lab) => lab.band);
   const opening = useLab(({ running }) => running?.kind === 'open');
   const nightShows = useLab(({ running, speed }) => showsNight(running, speed));
+  const failed = useLab((lab) => lab.failed === id);
   const grown = useMemo(() => freshTank(id), [id]);
   const tank = kept ?? grown;
   const ready = kept !== undefined && !opening;
@@ -62,9 +62,20 @@ export function Plate({ id }: { id: PresetId }): ReactElement {
       <div className="backdrop night" />
       <TankView state={state} fitted={fitted} shot={shot} {...PICTURE} footing="bench" dark={dark} label={CAPTIONS[id].name} />
       {change && <Waterline state={state} shot={shot} {...PICTURE} share={change.share} onDrag={(share) => hold({ hand: 'waterChange', settings: { ...change, share } })} />}
-      <Bar id={id} state={tank.state} />
+      <Bar id={id} state={tank.state} ready={ready} />
       <KeeperLine tank={tank} ready={ready} />
       <div className="finding">
+        {failed && !reach && (
+          <div role="alert">
+            <h1>Time stopped here</h1>
+            <p>
+              {kept
+                ? `What comes next could not be worked out. The tank stands as it did at ${clockTime(tank.state)}, and nothing is lost. Press play to try again.`
+                : 'This tank could not be brought to the afternoon. Nothing is lost.'}
+            </p>
+            {!kept && <button onClick={() => void open(id)}>Try again</button>}
+          </div>
+        )}
         {change && (
           <>
             <h1>Drag the waterline down</h1>
