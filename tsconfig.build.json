@@ -8,10 +8,12 @@
     "node_modules",
     "dist",
     "dist-ui",
+    "dist-lab",
     "src/**/*.test.ts",
     "src/**/*.test.tsx",
     "src/simulation/tests",
     "src/ui",
+    "src/lab",
     "src/cli"
   ]
 }

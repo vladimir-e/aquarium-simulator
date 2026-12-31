@@ -1,6 +1,8 @@
 node_modules/
 dist/
 dist-ui/
+dist-lab/
+dist-lab-e2e/
 coverage/
 *.log
 .DS_Store

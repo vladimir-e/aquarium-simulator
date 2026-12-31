@@ -1,0 +1,28 @@
+:root {
+  --bench: #ecf0f2;
+  --plate: #ffffff;
+  --ink: #13212b;
+  --ink-2: #46565f;
+  --ink-3: #66757e;
+  --hairline: #d2dbdf;
+  --row-rule: #e7ecee;
+  --band: #edf2f4;
+  --alcian: #0b76a3;
+  --alcian-deep: #075b7f;
+  --alcian-wash: #dff0f6;
+  --alizarin: #c01e5c;
+  --alizarin-wash: #fbe4ed;
+  --lamp: #e9b949;
+
+  --night-plate: #e6edf0;
+  --night-text: #edf3f6;
+  --night-text-2: #b4c3cc;
+  --night-low: #263543;
+
+  --sans: 'Sofia Sans Variable', system-ui, sans-serif;
+  --condensed: 'Sofia Sans Condensed Variable', 'Sofia Sans Variable', system-ui, sans-serif;
+  --latin: 'Fraunces Variable', serif;
+
+  --round: 12px;
+  --move: 0.56s cubic-bezier(0.32, 0.72, 0, 1);
+}

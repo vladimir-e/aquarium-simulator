@@ -18,6 +18,7 @@ export default defineConfig({
         'src/**/*.test.tsx',
         'src/**/index.ts',
         'src/ui/**/*',
+        'src/lab/**/*',
         // Verification cases, not library source: `npm run validate` runs them, in a CI job of its own.
         'src/cli/validate/stories.ts',
       ],

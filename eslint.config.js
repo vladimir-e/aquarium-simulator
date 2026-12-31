@@ -4,7 +4,7 @@ import tsparser from '@typescript-eslint/parser';
 
 export default [
   {
-    ignores: ['dist/**', 'dist-ui/**', 'node_modules/**', '*.config.js', '*.config.ts'],
+    ignores: ['dist/**', 'dist-ui/**', 'dist-lab/**', 'node_modules/**', '*.config.js', '*.config.ts'],
   },
   {
     files: ['src/**/*.ts', 'src/**/*.tsx'],
@@ -112,6 +112,39 @@ export default [
               message: "Import the engine, the readings and the keeper through their public entries, each one's 'index.js'.",
             },
             { regex: '/(cli|ui)/', message: 'Presets import the engine, the readings and the keeper and nothing else.' },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/lab/**/*.{ts,tsx}'],
+    languageOptions: {
+      globals: {
+        CanvasGradient: 'readonly',
+        CanvasRenderingContext2D: 'readonly',
+        HTMLCanvasElement: 'readonly',
+        IntersectionObserver: 'readonly',
+        URL: 'readonly',
+        Worker: 'readonly',
+        cancelAnimationFrame: 'readonly',
+        clearTimeout: 'readonly',
+        performance: 'readonly',
+        requestAnimationFrame: 'readonly',
+        setTimeout: 'readonly',
+        structuredClone: 'readonly',
+      },
+    },
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            { regex: '/(ui|cli)/', message: 'The lab imports nothing from the old console or the CLI.' },
+            {
+              regex: '/simulation/|/(readings|keeper|presets)/(?!index\\.js$)',
+              message: "Import the engine through its public entries: 'index.js', and the readings', the keeper's and the presets' own.",
+            },
           ],
         },
       ],
