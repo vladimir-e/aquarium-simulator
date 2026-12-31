@@ -24,7 +24,8 @@ young that hatch. Snails and shrimp run on the same kernel pooled into
 | Mechanic | Status | Why |
 |---|---|---|
 | Energy budget | <Badge text="settled" variant="success" /> | Add-my-Pet parameters, converted once to grams and hours; every species reaches its entry's implied weight, puberty, hatch and lifespan. |
-| What a fish burns | <Badge text="scaffolding" variant="caution" /> | Fed what it eats at 26 °C a neon breathes 0.33–0.51 mg of O₂ a gram an hour, the males the more; a guppy 0.11–0.20, a betta 0.21, a corydoras 0.39, an angelfish 0.19–0.24. [Measured](#against-a-real-fish), the neon and the betta stand among their figures, the guppy at the low end of its own, and the corydoras and the angelfish burn two to three times too much. Their entries were fitted to size and age, and to no feeding or breathing. |
+| What a fish burns | <Badge text="scaffolding" variant="caution" /> | Fed freely at 26 °C a neon breathes 0.60 mg of O₂ a gram an hour; a guppy 0.13–0.22, the males the more; a betta 0.23, a corydoras 0.40, an angelfish 0.21. [Measured](#against-a-real-fish), the neon and the betta stand among their figures, the guppy at the low end of its own, and the corydoras and the angelfish burn two to three times too much. Their entries were fitted to size and age, and to no feeding or breathing. |
+| How fast a fish grows | <Badge text="settled" variant="success" /> | Fed freely, each at the pace measured for it. The guppy's, the angelfish's and the corydoras's entries were fitted to growth in tanks; the neon's budget is the zebrafish's, grown and weighed for its entry, sized to neons, and takes one of 0.27 g to 0.35 in 84 days where a trial at the same warmth took it to 0.34–0.38. The betta's is held to a hobby length, weight and age alone. A fish near its grown size takes up little more than holds its weight, so one bought at seven months grows on slowly. |
 | What digesting costs | <Badge text="scaffolding" variant="caution" /> | A tenth of a meal's energy, what κ_X and κ_P leave of it; fish measured spend 6–20 %, 16 on average (Secor 2009, as others quote it). Both shares are Add-my-Pet's defaults, no species' own. |
 | Pace | <Badge text="settled" variant="success" /> | One thermal performance curve per species: what a fish owes rises with warmth without end; what it takes in rises with it inside its band and falls away past either edge. Oxygen paces everything a fish takes in and burns, and nothing it owes. |
 | The gut | <Badge text="settled" variant="success" /> | One stock, holding a day of the fish's appetite — its assimilation ceiling — by energy, digested first order. |
@@ -51,10 +52,10 @@ young that hatch. Snails and shrimp run on the same kernel pooled into
 | Starvation | <Badge text="settled" variant="success" /> | The hour's unpaid maintenance as a damage rate; the buffer, then structure, pay it. |
 | Repair | <Badge text="settled" variant="success" /> | A first-order share of the deficit, paid from reserve; condition stops at 100 and nothing is earned there. |
 | Old age | <Badge text="settled" variant="success" /> | The DEB hazard damages health and accumulates into survival against a per-fish threshold. |
-| Broods | <Badge text="scaffolding" variant="caution" /> | From the brood buffer, in bouts. Guppies drop fry every four weeks as real ones do. A neon pair bouts every 24 days where breeders see 5 to 15, and grown angelfish and bettas make under an egg a day against the hundreds a real pair lays at a time, so theirs never comes: the entries' egg rates are guesses or missing. Both buffers' resorption rates are set by hand. |
+| Broods | <Badge text="scaffolding" variant="caution" /> | From the brood buffer, in bouts. Guppies drop fry every four weeks as real ones do. A neon pair bouts every two to three days where breeders see 5 to 15, for her eggs are the zebrafish's count and a smaller size than a neon's, and grown angelfish and bettas make under an egg a day against the hundreds a real pair lays at a time, so theirs never comes: the entries' egg rates are guesses or missing. The resorption rates are set by hand, but the neon's. |
 | Tolerance-band benefits | <Badge text="settled" variant="success" /> | Graded to zero at every edge; damage starts at the edge. |
 | Clutches | <Badge text="settled" variant="success" /> | A stock of eggs thinned by water harm, predation and the upkeep its embryos cannot meet outside their band, developing at the species' age at birth under the supply pace. |
-| Predation | <Badge text="scaffolding" variant="caution" /> | One law for eggs, fry and colonies: Add-my-Pet's searching rate, a gape, and whole animals lost first order. A corydoras's and an angelfish's gape, and how a fish outgrows the chase, are set by hand. |
+| Predation | <Badge text="scaffolding" variant="caution" /> | One law for eggs, fry and colonies: Add-my-Pet's searching rate, a gape, and whole animals lost first order. A corydoras's, an angelfish's and a neon's gape, and how a fish outgrows the chase, are set by hand. |
 | Picking at the dead | <Badge text="scaffolding" variant="caution" /> | One rule for every species, fitted by hand to keepers' day or two for a dead neon in a community. |
 | Egg finding | <Badge text="scaffolding" variant="caution" /> | Set by hand: how much more easily a laid egg is found than a fry, and how far each species' clutch is out of reach of any fish — a corydoras's stuck on glass and leaves, a betta's in its nest. |
 | Guarding | <Badge text="scaffolding" variant="caution" /> | Not to be seen in any tank yet: only bettas and angelfish guard, and neither ever gathers a clutch to lay. Guards eat none of their clutch. They stop guarding when it hatches, so they hunt their own fry, and they drive nobody off but by the clutch's exposure. |
@@ -67,13 +68,14 @@ young that hatch. Snails and shrimp run on the same kernel pooled into
 ### The roster
 
 Each species runs on its Add-my-Pet entry where the entry fits its own data;
-otherwise on its closest relative's, rescaled by hobby length, weight,
-maturity age and lifespan. Grown figures are a female fed without limit; ages
+otherwise, and where the entry fits guesses, on its closest well-measured
+relative's, rescaled by length, weight, maturity age and lifespan: the neon runs on
+the zebrafish's. Grown figures are a female fed without limit; ages
 are read at the species' mid-range temperature, hatching at 25 °C.
 
 | Species | Budget | Grown | Stocked, 7 months old | Puberty | Median lifespan | Hatches in | Egg · hatchling size |
 |---|---|---|---|---|---|---|---|
-| Neon Tetra | entry | 2.6 cm · 0.22 g | 79 % · 0.11 g | 63 d | 8.5 y | 7.9 d | 0.52 mg · 13 % |
+| Neon Tetra | proxy | 3.4 cm · 0.50 g | 75 % · 0.21 g | 150 d | 6.0 y | 11 d | 0.087 mg · 5.6 % |
 | Guppy | entry | 5.7 cm · 1.1 g | 51 % · 0.14 g | 85 d | 2.9 y | 27 d, carried | 2.7 mg · 13 % |
 | Betta | proxy | 5.5 cm · 3.0 g | 64 % · 0.79 g | 120 d | 3.0 y | 1.4 d | 0.011 mg · 1.5 % |
 | Corydoras | entry | 7.8 cm · 3.1 g | 79 % · 1.5 g | 165 d | 6.0 y | 3.3 d | 0.67 mg · 6 % |
@@ -203,11 +205,11 @@ fed in the one trial of tropical ornamental fish was nine tenths digestible.
 
 | Fish | Oxygen measured, mg a gram an hour | Here, at 26 °C |
 |---|---|---|
-| Neon Tetra | none could be opened. A zebrafish's 0.42 alone and 0.56 in groups at 24 °C, "among the highest yet measured" (Lucas and Priede, 1992); at rest 0.23 at 26 °C and 0.28 at 28 | 0.33–0.51 |
-| Guppy | its own, at rest: 0.32 at 26 °C (Svendsen, 2013); 0.09–0.16 by night near 24.5 (Chappell and Odell, 2004) | 0.11–0.20 |
-| Betta | its own, at rest at 25 °C: 0.15 (Alton, 2013) | 0.21 |
-| Corydoras | its own, at rest at 25 °C: 0.12 (Pineda, 2020) | 0.39 |
-| Angelfish | its own, going about its day: 0.04 at 20 °C to 0.09 at 32 (Pérez, 2003, read in a search listing) | 0.19–0.24 |
+| Neon Tetra | none could be opened. A zebrafish's 0.42 alone and 0.56 in groups at 24 °C, "among the highest yet measured" (Lucas and Priede, 1992); at rest 0.23 at 26 °C and 0.28 at 28 | 0.60 |
+| Guppy | its own, at rest: 0.32 at 26 °C (Svendsen, 2013); 0.09–0.16 by night near 24.5 (Chappell and Odell, 2004) | 0.13–0.22 |
+| Betta | its own, at rest at 25 °C: 0.15 (Alton, 2013) | 0.23 |
+| Corydoras | its own, at rest at 25 °C: 0.12 (Pineda, 2020) | 0.40 |
+| Angelfish | its own, going about its day: 0.04 at 20 °C to 0.09 at 32 (Pérez, 2003, read in a search listing) | 0.21 |
 
 A fish going about its day burns some 1.2 to 1.5 times what it does at rest, by
 the zebrafish. The one feeding trial, a neon of 0.18 g holding its weight on 3.8
@@ -380,7 +382,8 @@ they are born.
 
 | Species | Gape, of its length |
 |---|---|
-| Neon Tetra · Guppy · Betta | 0.45 |
+| Guppy · Betta | 0.45 |
+| Neon Tetra | 0.32 |
 | Angelfish | 0.25 |
 | Corydoras | 0.2 |
 
@@ -424,7 +427,9 @@ only move what the buffers and eggs hold, so neither draws any oxygen.
 Every buffer turns over, burned first order at its sex's rate × ω × τ. A male's
 `maleBufferTurnover` leaves him about a week of it, spent on courtship and
 gametes; a female's `femaleBufferTurnover` is far slower, and one who never
-spawns levels off where she resorbs eggs as fast as she makes them. A starving
+spawns levels off where she resorbs eggs as fast as she makes them. A neon, who
+makes many, resorbs them at a rate of her own, which leaves an unmated one an
+eighth of her weight in roe; a zebrafish carries 15 %. A starving
 fish's buffer pays its maintenance first, so breeding stops before it shrinks.
 Breeding is uncapped: the stocking ceiling gates only the keeper's hand.
 

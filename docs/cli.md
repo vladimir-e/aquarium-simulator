@@ -53,7 +53,7 @@ A saved tank whose recipe or constants have moved on is grown again the same way
 
 | Flag | Effect |
 | --- | --- |
-| `--feed=2g/1d`, `--feed=2x`, `--feed=3%` | Feed grams, so many times the day's ration, or a share of stocked fish mass; optional period |
+| `--feed=2g/1d`, `--feed=2x`, `--feed=3%` | Feed grams, so many of a keeper's pinches, or a share of stocked fish mass; optional period |
 | `--water-change=30%/1w` | Water-change share, optional period |
 | `--vac=15%`, `--vac=off` | Share of the bed's mulm vacuumed at every water change; setups vac 15 % |
 | `--dose=2ml/1w` | Fertilizer dose, up to the engine's per-dose cap, optional period |

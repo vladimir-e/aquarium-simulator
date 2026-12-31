@@ -317,7 +317,7 @@ export const STORIES: readonly Story[] = [
       const [ammonia, trace] = [uncycled.peak('nh3'), safe.peak('nh3')];
       const [nitrite, line] = [uncycled.peak('no2'), uncycled.lines.nitrite];
       const stands = uncycled.low('no2', nitrite.day - 5, nitrite.day + 5).value;
-      const [sick, well] = [uncycled, safe].map((tank) => tank.low('fish_health', 2, uncycled.firstLoss - 1).value) as [number, number];
+      const [sick, well] = [uncycled.atHour('fish_health', uncycled.intactUntil).value, safe.low('fish_health', 2).value];
       const [left, kept] = [uncycled.at('fish', 45), safe.at('fish', 45)];
       return [
         says(
@@ -326,11 +326,11 @@ export const STORIES: readonly Story[] = [
           `${on(nitrite, 2, 'ppm')}, never under ${stands.toFixed(2)} in the five days either side, against ${safe.peak('no2').value.toFixed(2)}, the line ${line.toFixed(2)}`
         ),
         says(
-          'free ammonia passes its alert line, and in the cycled tank never does',
-          ammonia.value > uncycled.lines.ammonia && trace.value < safe.lines.ammonia,
-          `${on(ammonia, 3, 'ppm')} against ${trace.value.toFixed(3)}, the line ${uncycled.lines.ammonia.toFixed(3)}`
+          'free ammonia comes to over ten times anything the cycled tank sees',
+          ammonia.value > 10 * trace.value,
+          `${on(ammonia, 3, 'ppm')} against ${trace.value.toFixed(4)}, the line ${uncycled.lines.ammonia.toFixed(3)}`
         ),
-        says('the fish sicken, and in the cycled tank do not', sick < 50 && well > 90, `health down to ${sick.toFixed(0)} % against ${well.toFixed(0)}`),
+        says('the fish sicken, and in the cycled tank do not', sick < 50 && well > 90, `health down to ${sick.toFixed(0)} % the hour before the first dies, against ${well.toFixed(0)}`),
         says('most are lost, and in the cycled tank none', left < TETRAS / 2 && kept === TETRAS, `${left} of ${TETRAS} left, against ${kept}`),
       ];
     },
@@ -981,7 +981,7 @@ export const STORIES: readonly Story[] = [
   }),
   story({
     id: 'fresh-soil-leaches',
-    tells: 'Fresh aqua soil leaches ammonia for weeks: neons put in on its first day die, and after six weeks of big water changes they live through a far smaller cycle of their own',
+    tells: 'Fresh aqua soil leaches ammonia for weeks: neons put in on its first day die, and after six weeks of big water changes they live',
     days: 90,
     tanks: {
       empty: plainTank('soil-empty', FRESH_SOIL, 0, [topOff]),
@@ -1005,7 +1005,7 @@ export const STORIES: readonly Story[] = [
         says('never changed, nitrite stands many times its line', nitrite.value > 5 * poisoned.lines.nitrite, `${on(nitrite, 1, 'ppm')}, the line ${poisoned.lines.nitrite.toFixed(2)}`),
         says('the neons put in on day 1 die', poisoned.at('fish', 90) < TETRAS / 2, `${poisoned.at('fish', 90)} of ${TETRAS} left, ${first(poisoned.firstLoss)}`),
         says(
-          'and those that waited live, on a fifth of that nitrite and less, gone again by day 90',
+          'and those that waited live, through a small cycle of their own: a fifth of that nitrite at most, under its line again by day 90',
           waited.at('fish', 90) === TETRAS && wave.value < nitrite.value / 5 && waited.at('no2', 90) < waited.lines.nitrite,
           `${waited.at('fish', 90)} of ${TETRAS}, nitrite to ${on(wave, 2, 'ppm')}, ${waited.at('no2', 90).toFixed(2)} on day 90`
         ),

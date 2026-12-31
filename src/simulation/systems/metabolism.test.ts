@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { burn, excrete, fishPace, liveHour, loadStress, processMetabolism } from './metabolism.js';
+import { bufferTurnover, burn, excrete, fishPace, liveHour, loadStress, processMetabolism } from './metabolism.js';
 import { hourlyDraw } from '../core/kinetics.js';
 import { NO_STRESS, oxygenPace, type DebStress } from './reserve.js';
 import { appetite, energyYield, gutCapacity, type Pace } from './digestion.js';
@@ -241,6 +241,13 @@ describe('liveHour', () => {
     expect(turned).toBeGreaterThan(0);
     expect(kept.fish.budget.broodBuffer - hour.fish.budget.broodBuffer).toBeCloseTo(turned, 15);
     expect(hour.burned - kept.burned).toBeCloseTo(turned, 15);
+  });
+
+  it('takes a species’ own turnover of roe over the table’s, and for its females alone', () => {
+    const roe = FISH_SPECIES_DATA.neon_tetra.breeding.roeTurnover!;
+    expect(bufferTurnover({ species: 'neon_tetra', sex: 'female' }, config)).toBe(roe);
+    expect(bufferTurnover({ species: 'neon_tetra', sex: 'male' }, config)).toBe(config.maleBufferTurnover);
+    expect(bufferTurnover({ species: 'guppy', sex: 'female' }, config)).toBe(config.femaleBufferTurnover);
   });
 
   it('settles a female’s brood buffer where a constant income meets its turnover, from either side', () => {

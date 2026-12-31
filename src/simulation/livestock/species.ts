@@ -56,6 +56,8 @@ export type FishBreedingData = {
   guards?: readonly FishSex[];
   /** The male's share of an egg's cost, paid from his own brood buffer for every egg he fathers. */
   maleShare: number;
+  /** Rate, per hour at 20 °C, a female resorbs the eggs she has not laid at; `femaleBufferTurnover` where left out. */
+  roeTurnover?: number;
 } & (
   | { mode: 'livebearer' }
   | {
@@ -162,18 +164,22 @@ export const FISH_SPECIES_DATA: Record<FishSpecies, FishSpeciesData> = {
       mode: 'egg-scatterer',
       clutchExposure: 1,
       maleShare: 0.2,
+      // Leaves one with no mate the 15 % of her weight in roe a zebrafish
+      // carries (Forbes et al., 2010, in its entry), on the eggs its budget makes.
+      roeTurnover: 0.006,
       clutchSize: 80,
     },
     // Its own entry is guesses about a fish of 0.2 g; the zebrafish, the nearest
     // small schooling fish grown and weighed for its entry, stands in. Neons of
     // 0.27 g fed flake for 12 weeks at 25 °C came to 0.34–0.38, the largest
     // near 0.5 (Kasprzak et al., Animals 11:3520, 2021), which FishBase's
-    // length–weight makes 3.4 cm. Maturity stands between the hobby's 12 weeks
-    // and the 5–6 months of Chapman et al. (1998), as others quote them.
+    // length–weight makes 3.4 cm. Maturity is the early end of the 5–6 months of
+    // Chapman et al. (1998), as others quote them: at it these grow as the trial's
+    // did and breathe within a zebrafish's range, and at the hobby's 12 weeks past it.
     budget: {
       kind: 'proxy',
       base: Danio_rerio,
-      figures: { adultLengthCm: 3.4, adultMassGrams: 0.5, maturityAgeDays: 120, lifespanDays: 2190 },
+      figures: { adultLengthCm: 3.4, adultMassGrams: 0.5, maturityAgeDays: 150, lifespanDays: 2190 },
     },
   },
   betta: {

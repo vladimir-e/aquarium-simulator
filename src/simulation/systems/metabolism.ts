@@ -131,10 +131,14 @@ export interface FishHour extends Pick<BudgetHour, 'digested' | 'feces' | 'excre
   burned: number;
 }
 
+/** Rate, per hour at 20 °C, a fish burns the brood buffer it has not spent at. */
+export const bufferTurnover = ({ species, sex }: Pick<Fish, 'species' | 'sex'>, config: LivestockConfig): number =>
+  (sex === 'female' ? FISH_SPECIES_DATA[species].breeding.roeTurnover : undefined) ?? config[`${sex}BufferTurnover`];
+
 /** An hour of one fish's budget on what its gut digests, `healing` the grams of repair it asks of its reserve. */
 export function liveHour(fish: Fish, pace: Pace, healing: number, config: LivestockConfig): FishHour {
   const { gut, budget, ...hour } = budgetHour(fish.gut, fish.budget, fishParams(fish), pace, healing, config);
-  const turned = budget.broodBuffer * hourlyDraw(config[`${fish.sex}BufferTurnover`] * pace.tau * pace.omega);
+  const turned = budget.broodBuffer * hourlyDraw(bufferTurnover(fish, config) * pace.tau * pace.omega);
   return {
     ...hour,
     fish: {

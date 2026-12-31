@@ -52,7 +52,7 @@ for (let hour = 0; hour < 24; hour++) {
 | Describe a keeper | `Keeper`, `Schedule`, `ScheduleEntry`, `Chore`, `Device`, `SwitchOff` | A schedule of recurring and one-off chores as plain data, and the hour they are done at |
 | Run it | `runForward`, `RunOptions`, `RunLength`, `Run` | The tank some days on and the history of the way there |
 | Read a run back | `History`, `Mark`, `Tallies`, `historyOf`, `joinHistory`, `lastSamples`, `isAlert` | Every reading over time as columns of plain numbers, the chores done and refused on the timeline, and what the run added up to; histories opened, joined and cut |
-| Weigh out food | `dayRation`, `foodIn` | What a tank's fish eat in a day, and the grams any feed chore puts in for them |
+| Weigh out food | `dayRation`, `RATIONS_PER_PINCH`, `foodIn` | What a tank's fish eat in a day, how many of those a keeper's pinch is, and the grams any feed chore puts in for them |
 | Tend a tank hour by hour | `openKeeper` | What a keeper does to a tank before each hour, for a host that runs the hours itself or replays them |
 | Do one chore | `doChore`, `ChoreResult` | A chore done now, answered as `applyAction` answers, with whether the tank refused it |
 | Read its clock | `KEEPER_HOUR`, `SAMPLE_HOUR`, `dayOf`, `lastDue` | The hours chores fall at for a keeper who names none and samples always do, the day a tick falls on, from 1, and the last tick an entry of a schedule was due at |
