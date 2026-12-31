@@ -34,20 +34,28 @@ export function browserSaves(onChange: (unsaved: boolean) => void): Saves {
     if (waiting.get(id) === tank) waiting.delete(id);
   };
 
-  const write = async (): Promise<void> => {
+  const write = async (asked: [PresetId, LabTank | null][]): Promise<void> => {
+    const written = await Promise.allSettled(asked.map(([id, tank]) => writeOne(id, tank)));
+    const fails = written.some(({ status }, i) => status === 'rejected' && waiting.has(asked[i]![0]));
+    const isKept = !fails && asked.some(([, tank]) => tank !== null);
+    const wasFailing = isFailing;
+    isFailing = fails || (wasFailing && !isKept && waiting.size > 0);
+    if (isFailing !== wasFailing) onChange(isFailing);
+    if (fails) clearTimeout(due);
+    if (fails || (waiting.size > 0 && due === undefined)) book();
+  };
+
+  const writeAll = (): void => {
     clearTimeout(due);
     due = undefined;
-    if (waiting.size === 0) return;
-    const asked = [...waiting];
-    const written = await Promise.allSettled(asked.map(([id, tank]) => writeOne(id, tank)));
-    const fails = written.some(({ status }) => status === 'rejected');
-    const isKept = asked.some(([, tank]) => tank !== null);
-    if (fails !== isFailing && (fails || isKept)) onChange((isFailing = fails));
-    if (waiting.size > 0) due ??= setTimeout(() => void write(), fails ? TRY_AGAIN_MS : WRITE_EVERY_MS);
+    void write([...waiting]);
   };
-  window.addEventListener('pagehide', () => void write());
+  const book = (): void => {
+    due = setTimeout(writeAll, isFailing ? TRY_AGAIN_MS : WRITE_EVERY_MS);
+  };
+  window.addEventListener('pagehide', writeAll);
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') void write();
+    if (document.visibilityState === 'hidden') writeAll();
   });
 
   return {
@@ -62,11 +70,11 @@ export function browserSaves(onChange: (unsaved: boolean) => void): Saves {
     },
     keep: (id, tank): void => {
       waiting.set(id, tank);
-      due ??= setTimeout(() => void write(), WRITE_EVERY_MS);
+      if (due === undefined) book();
     },
     forget: (id): void => {
       waiting.set(id, null);
-      void write();
+      void write([[id, null]]);
     },
   };
 }

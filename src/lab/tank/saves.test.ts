@@ -45,6 +45,45 @@ it('tries a tank that was not kept again until it is, as it then stands', async 
   expect(set).toHaveBeenCalledTimes(2);
 });
 
+it('tries no more than once in five seconds while the store takes nothing, however often the tank changes', async () => {
+  const at: number[] = [];
+  set.mockImplementation(() => {
+    at.push(Date.now());
+    return Promise.reject(new Error('full'));
+  });
+  const saves = browserSaves(isTold);
+  for (let i = 0; i < 300; i++) {
+    saves.keep(ONE, freshTank(ONE));
+    if (i === 150) saves.forget(OTHER);
+    await pass(100);
+  }
+  expect(at.length).toBeGreaterThan(3);
+  for (const [i, each] of at.slice(1).entries()) expect(each - at[i]!).toBeGreaterThanOrEqual(5000);
+});
+
+it('is content again once the only tank it could not keep is started over', async () => {
+  set.mockRejectedValue(new Error('full'));
+  const saves = browserSaves(isTold);
+  saves.keep(ONE, freshTank(ONE));
+  await pass(1000);
+  saves.forget(ONE);
+  await pass();
+  expect(isTold.mock.calls).toEqual([[true], [false]]);
+});
+
+it('says nothing of a tank forgotten before the store refused it', async () => {
+  let fail = (): void => {};
+  set.mockImplementationOnce(() => new Promise((_, no) => (fail = (): void => no(new Error('full')))));
+  const saves = browserSaves(isTold);
+  saves.keep(ONE, freshTank(ONE));
+  await pass(1000);
+  saves.forget(ONE);
+  await pass(10);
+  fail();
+  await pass();
+  expect(isTold).not.toHaveBeenCalled();
+});
+
 it('does not bring back a tank forgotten while it was being kept', async () => {
   let fail = (): void => {};
   set.mockImplementationOnce(() => new Promise((_, no) => (fail = (): void => no(new Error('full')))));
