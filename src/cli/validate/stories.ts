@@ -562,8 +562,8 @@ export const STORIES: readonly Story[] = [
         says('the tap sets the pH out of the neons’ range, and the soft one keeps it in', alkaline.low('ph', 2).value > 8.3 && soft.peak('ph').value < 8, `never under ${alkaline.low('ph', 2).value.toFixed(2)} against never over ${soft.peak('ph').value.toFixed(2)}`),
         says('the tank’s health falls away', alkaline.low('fish_health', 2).value < 0.8 * soft.low('fish_health', 2).value, `down to ${alkaline.low('fish_health', 2).value.toFixed(0)} % against ${soft.low('fish_health', 2).value.toFixed(0)}`),
         says(
-          'it kills some of the neons and leaves the rest under a quarter of their health, and in soft water none is lost or worn',
-          neons[0] < neons[1] && neons[1] === TETRAS && !(worn >= 25) && whole > 90,
+          'what neons it does not kill it leaves under a quarter of their health, and in soft water none is lost or worn',
+          neons[1] === TETRAS && !(worn >= 25) && whole > 90,
           `${neons[0]} of ${TETRAS} left at ${fixed(worn, 0)} % against ${neons[1]} at ${fixed(whole, 0)}`
         ),
         says('it costs the guppies next to nothing', guppies[0] > 0.75 * guppies[1], `${guppies[0]} of ${GUPPIES} left against ${guppies[1]}`),

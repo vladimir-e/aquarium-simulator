@@ -83,7 +83,7 @@ what a pinch weighs. The figure is good to a factor of two either way:
 |---|---|
 | 1, a careful keeper | Nineteen twentieths is eaten. A few small fish make too little ammonia to cycle a tank or to harm one another, and snails dwindle |
 | 2, the pinch | About half is eaten |
-| 4, near Merck's figure | @@FOUR@@ |
+| 4, near Merck's figure | About a quarter is eaten. The overcrowded tank's fish suffocate before it is handed over and neons put into new soil after six weeks' wait die, while the community tank keeps its fish |
 
 ## Running forward
 

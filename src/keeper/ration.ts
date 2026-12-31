@@ -17,7 +17,7 @@ export function dayRation(tank: Tank, config: TunableConfig): number {
  * Day's rations in the pinch a keeper feeds by eye. Told to feed what is gone in a
  * few minutes they judge by appetite, and overshoot it: neons of 0.27 g in a trial
  * meant to keep them well got 3–4 % of their weight in flake a day (Kasprzak et al.,
- * Animals 11:3520, 2021) and take up 1.7 here; a grown zebrafish is given 5
+ * Animals 11:3520, 2021) and take up 1.3 here; a grown zebrafish is given 5
  * (Licitra et al., Biology 13:209, 2024), where its budget takes up some 3.
  */
 export const RATIONS_PER_PINCH = 2;
