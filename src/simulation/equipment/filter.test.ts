@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { getFilterFlow, isFilterAirDriven, FILTER_SPECS, type FilterType } from './filter.js';
+import { ofFood } from '../tests/organics.js';
+import { NO_ORGANICS } from '../core/organics.js';
+import { DEFAULT_FILTER, filterFlow, getFilterFlow, isFilterAirDriven, FILTER_SPECS, type FilterType } from './filter.js';
 
 const TYPES = Object.keys(FILTER_SPECS) as FilterType[];
 
@@ -23,5 +25,20 @@ describe('getFilterFlow', () => {
 describe('isFilterAirDriven', () => {
   it('is true only for the sponge', () => {
     expect(TYPES.filter(isFilterAirDriven)).toEqual(['sponge']);
+  });
+});
+
+describe('filterFlow', () => {
+  const holding = (grams: number, enabled = true): number =>
+    filterFlow({ ...DEFAULT_FILTER, enabled, type: 'hob', debris: grams > 0 ? ofFood(grams) : NO_ORGANICS }, 100);
+
+  it('is the rating through clean media, falls smoothly as they clog, and never stops', () => {
+    expect(holding(0)).toBe(getFilterFlow('hob', 100));
+    const flows = [0, 1, 10, 100, 1000].map((grams) => holding(grams));
+    expect(flows.every((flow, i) => flow > 0 && (i === 0 || flow < flows[i - 1]!))).toBe(true);
+  });
+
+  it('is none switched off', () => {
+    expect(holding(1, false)).toBe(0);
   });
 });

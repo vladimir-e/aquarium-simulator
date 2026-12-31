@@ -143,7 +143,28 @@ const neglected = setup('old-tank', 'soft tap, changed 10 % a month', OLD_TANK);
 const RESCUE_DAY = 300;
 const OUTAGE = { on: 10, days: 4 };
 const BACK_ON = OUTAGE.on + OUTAGE.days + 1;
-const SITS_IT_OUT = 'does a stopped filter kill its bacteria in days, as keepers say, or do they sit it out while the trapped debris goes septic, as the measurements say?';
+const SITS_IT_OUT = 'does a stopped filter kill its bacteria in days, as keepers say, or do they sit it out as the measurements say, what its debris lets go on the restart taken for their death?';
+
+/** A keeper nets out the dead on the evening of day 1. */
+const NETTED = { on: 1, action: { type: 'removeBodies' } } as const;
+
+const oneNeonDead = (tank: SimulationState): SimulationState => {
+  const old = tank.fish.find(({ species }) => species === 'neon_tetra');
+  return { ...tank, fish: tank.fish.map((f) => (f === old ? { ...f, survivalDraw: 1 } : f)) };
+};
+
+const RINSE_DAY = 40;
+const RINSE = { type: 'filterClean', water: 'tank' } as const;
+const wellFed = overfed(3, community);
+/** The filter off four days, the water kept airy by a pump. */
+const stoppedAired: Setup = withDay({ ...wellFed, befalls: airPumped }, { on: OUTAGE.on, action: { type: 'switchOff', device: 'filter', hours: OUTAGE.days * 24 } });
+
+const fishOver = (type: 'gravel' | 'aqua_soil'): Setup =>
+  setup(`fish-over-${type}`, 'fish and no plants, a quarter changed a week', { ...LOW_FLOW, id: `fish-over-${type}`, tank: { ...LOW_FLOW.tank, substrate: { type } } });
+
+/** A gravel tank with no filter and far too much food in it, so its water runs out of oxygen. */
+const airless = (id: string, ...first: Schedule): Setup =>
+  plainTank(id, { filter: { enabled: false } }, 0, [...first, ...[1, 4, 7, 10].map((on) => ({ on, action: { type: 'feed', amount: 10 } }) as const), topOff]);
 
 export const STORIES: readonly Story[] = [
   story({
@@ -263,11 +284,16 @@ export const STORIES: readonly Story[] = [
     tanks: { rationed: crowd, overfed: overfed(5, crowd), aired: { ...overfed(5, crowd), befalls: airPumped } },
     check: ({ rationed, overfed: fouled, aired }) => {
       const [waste, least] = [fouled.peak('waste'), fouled.low('o2')];
+      const settled = (tank: Life): number => tank.peak('mulm').value + tank.peak('debris').value;
       const [nh3, held] = [fouled.peak('nh3'), rationed.peak('nh3')];
       const [no2, stood] = [fouled.peak('no2'), rationed.peak('no2')];
       const [left, kept] = [fouled.at('fish', 21) / fouled.at('fish', 1), rationed.at('fish', 21) / rationed.at('fish', 1)];
       return [
-        says('waste piles up', waste.value > 5 * rationed.peak('waste').value, `${on(waste, 1, 'g')} against ${rationed.peak('waste').value.toFixed(1)}`),
+        says('waste piles up', waste.value > 5 * rationed.peak('waste').value, `${on(waste, 1, 'g')} against ${rationed.peak('waste').value.toFixed(1)}`, {
+          asks: 'does an overfed tank’s waste stand in its water, or do the bed and the filter take it as fast as it falls, as ours do, the dead apart?',
+          excuses: 'over two and a half times the ration’s in the bed and the filter together',
+          within: settled(fouled) > 2.5 * settled(rationed),
+        }),
         says(
           'nitrite passes its alert line, and on the ration never does',
           no2.value > fouled.lines.nitrite && stood.value < rationed.lines.nitrite,
@@ -276,7 +302,12 @@ export const STORIES: readonly Story[] = [
         says(
           'free ammonia passes its alert line, and on the ration never does',
           nh3.value > fouled.lines.ammonia && held.value < rationed.lines.ammonia,
-          `${on(nh3, 3, 'ppm')} against ${held.value.toFixed(3)}, the line ${fouled.lines.ammonia.toFixed(3)}`
+          `${on(nh3, 3, 'ppm')} against ${held.value.toFixed(3)}, the line ${fouled.lines.ammonia.toFixed(3)}`,
+          {
+            asks: 'does free ammonia pass its line over a crowd that suffocated, where the bed and the filter hold its waste as slow mulm and the water’s CO₂ keeps it under pH 7?',
+            excuses: 'within a quarter of its line, and on the ration under it',
+            within: nh3.value > 0.75 * fouled.lines.ammonia && held.value < rationed.lines.ammonia,
+          }
         ),
         says(
           'oxygen sags under what fish need, and on the ration never does',
@@ -580,19 +611,89 @@ export const STORIES: readonly Story[] = [
     id: 'dead-fish-fouls',
     tells: 'A dead fish fouls a small tank unless it is taken out',
     days: 14,
-    tanks: { living: betta, left: { ...betta, befalls: oldAge } },
-    check: ({ living, left }) => {
+    tanks: { living: betta, left: { ...betta, befalls: oldAge }, taken: withDay({ ...betta, befalls: oldAge }, NETTED) },
+    check: ({ living, left, taken }) => {
       const [body, before] = [left.peak('tan'), living.peak('tan')];
       const [rotting, usual, weighed] = [left.peak('waste', 1, 1), living.peak('waste', 1, 1), living.at('fish_mass', 1)];
       return [
         says('left in, it raises ammonia well over what the fish did alive', left.tallies.deaths === 1 && body.value > 3 * before.value, `total ${on(body, 3, 'ppm')} against ${before.value.toFixed(3)}`),
-        says('its body lies whole for a day, to be taken out', rotting.value < usual.value + weighed / 20, `${rotting.value.toFixed(2)} g of waste in the water the day it dies against ${usual.value.toFixed(2)}`, {
-          asks: 'can a keeper remove a body before it fouls the water?',
-          excuses: 'no more waste than the fish weighed',
-          within: rotting.value < weighed,
-        }),
+        says('its body lies whole for a day, to be taken out', rotting.value < usual.value + weighed / 20, `${rotting.value.toFixed(2)} g of waste in the water the day it dies against ${usual.value.toFixed(2)}`),
+        says(
+          'taken out that evening, it leaves under half the ammonia from the next day on',
+          taken.peak('tan', 2).value < left.peak('tan', 2).value / 2,
+          `total ${on(taken.peak('tan', 2), 3, 'ppm')} against ${left.peak('tan', 2).value.toFixed(3)}`
+        ),
       ];
     },
+  }),
+  story({
+    id: 'the-dead-are-eaten',
+    tells: 'A small fish dead in a community is picked clean in a day or two, and one dead alone lies there for days',
+    days: 7,
+    tanks: { school: { ...community, befalls: oneNeonDead }, alone: { ...betta, befalls: oldAge } },
+    check: ({ school, alone }) => {
+      const left = (tank: Life, day: number): number => tank.at('bodies', day) / tank.peak('bodies', 1, 1).value;
+      return [
+        says('among tankmates it is all but gone in two days', school.tallies.deaths === 1 && left(school, 3) < 0.1, `${percent(left(school, 2))} left on day 2, ${percent(left(school, 3))} on day 3`),
+        says('alone, half of it is still there', left(alone, 3) > 0.5 && left(alone, 7) < 0.5, `${percent(left(alone, 3))} on day 3, ${percent(left(alone, 7))} on day 7`),
+      ];
+    },
+  }),
+  story({
+    id: 'filter-clogs',
+    tells: 'A canister nobody opens slows as it clogs, and a rinse in tank water brings its flow back for a little of its colony',
+    days: 60,
+    tanks: { left: wellFed, rinsed: withDay(wellFed, { on: RINSE_DAY, action: RINSE }) },
+    check: ({ left, rinsed }) => {
+      const flow = (tank: Life, day: number): number => tank.at('filter_flow', day);
+      const colony = (tank: Life): number => tank.at('media_aob', RINSE_DAY + 1) / left.at('media_aob', RINSE_DAY + 1);
+      return [
+        says('on three times the food it slows by a fifth and more', flow(left, 60) < 0.8 * flow(left, 1), `${flow(left, 1).toFixed(0)} → ${flow(left, 60).toFixed(0)} L/h`),
+        says('rinsed, it runs a quarter faster', flow(rinsed, RINSE_DAY + 1) > 1.25 * flow(left, RINSE_DAY + 1), `${flow(rinsed, RINSE_DAY + 1).toFixed(0)} against ${flow(left, RINSE_DAY + 1).toFixed(0)} L/h`),
+        says('for no more than a sixth of its colony', colony(rinsed) > 5 / 6 && colony(rinsed) < 1, `${percent(colony(rinsed))} of the unrinsed`),
+      ];
+    },
+  }),
+  story({
+    id: 'stopped-filter-goes-septic',
+    tells: 'What rots in a stopped filter comes out when it starts again, unless it is rinsed first',
+    days: BACK_ON + 2,
+    tanks: { restarted: stoppedAired, rinsed: withDay(stoppedAired, { on: OUTAGE.on + OUTAGE.days, action: RINSE }) },
+    check: ({ restarted, rinsed }) => {
+      const [dumped, clean] = [restarted, rinsed].map((tank) => tank.peak('tan', BACK_ON, BACK_ON).value) as [number, number];
+      return [says('started as it stood, its ammonia stands a third and more over the rinsed one’s the next day', dumped > (4 / 3) * clean, `total ${dumped.toFixed(3)} ppm against ${clean.toFixed(3)}`)];
+    },
+  }),
+  story({
+    id: 'soil-binds-phosphate',
+    tells: 'Soil holds the phosphate of a fish tank out of its water, where gravel leaves most of it',
+    days: 90,
+    sampleEvery: 24,
+    tanks: { gravel: fishOver('gravel'), soil: fishOver('aqua_soil') },
+    check: ({ gravel, soil }) => {
+      const told = (tank: Life): string => [1, 30, 60, 90].map((day) => tank.at('po4', day).toFixed(2)).join(' → ');
+      return [says('over three months it stands under half as much', [30, 60, 90].every((day) => soil.at('po4', day) < gravel.at('po4', day) / 2), `${told(soil)} ppm against ${told(gravel)}`)];
+    },
+  }),
+  story({
+    id: 'iron-rusts-out',
+    tells: 'Iron dosed into a tank with nothing growing drops out of the water within two weeks',
+    days: 15,
+    tanks: { tank: plainTank('iron-dosed', {}, 0, [{ on: 1, action: dose(37.5).action }, topOff]) },
+    check: ({ tank }) => {
+      const dosed = tank.peak('fe').value;
+      return [says('under a tenth of it is left', dosed > 0.4 && tank.at('fe', 15) < dosed / 10, `${dosed.toFixed(2)} → ${tank.at('fe', 15).toFixed(3)} ppm`)];
+    },
+  }),
+  story({
+    id: 'airless-bed-gives-iron-back',
+    tells: 'A bed charged with iron gives it back to water that has run out of oxygen',
+    days: 14,
+    tanks: { charged: airless('airless-charged', { on: 1, action: { type: 'rootTab', count: 4 } }), plain: airless('airless-plain') },
+    check: ({ charged, plain }) => [
+      says('the water runs out of oxygen', charged.peak('o2', 5, 10).value < 1, `never over ${charged.peak('o2', 5, 10).value.toFixed(2)} mg/L from day 5 to 10`),
+      says('and iron stands at five times and more what the same water holds over a bed with none', charged.at('fe', 14) > 5 * plain.at('fe', 14), `${charged.at('fe', 14).toFixed(2)} ppm against ${plain.at('fe', 14).toFixed(2)}`),
+    ],
   }),
   story({
     id: 'guppies-find-their-population',

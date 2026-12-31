@@ -71,7 +71,7 @@ function row(state: SimulationState, id: VerbId, settings: VerbSettings = DEFAUL
   return found!;
 }
 
-describe('the seven verbs', () => {
+describe('the verbs', () => {
   it('offers the engine’s own option sets rather than a retyped copy', () => {
     const state = drained(planted([80, 60]), 0.5);
 
@@ -378,6 +378,7 @@ describe('the seven verbs', () => {
       'Push 1 tab',
       'Trim to 75 %',
       'Scrub algae',
+      'Take the dead out',
     ]);
   });
 

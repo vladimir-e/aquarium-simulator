@@ -13,6 +13,7 @@ import { doseAmmonia } from './dose-ammonia.js';
 import { filterClean, mediaSwap } from './filter-media.js';
 import { rootTab } from './root-tab.js';
 import { addFish, removeFish, sellFry } from './fish-management.js';
+import { removeBodies } from './remove-bodies.js';
 import { addColony, removeColony } from './colony-management.js';
 
 export * from './types.js';
@@ -27,6 +28,7 @@ export * from './dose-ammonia.js';
 export * from './root-tab.js';
 export * from './filter-media.js';
 export * from './fish-management.js';
+export * from './remove-bodies.js';
 export * from './colony-management.js';
 
 /**
@@ -78,6 +80,8 @@ function dispatch(state: SimulationState, action: Action, config: TunableConfig)
       return addFish(state, action, config.livestock);
     case 'removeFish':
       return removeFish(state, action);
+    case 'removeBodies':
+      return removeBodies(state);
     case 'sellFry':
       return sellFry(state);
     case 'addColony':

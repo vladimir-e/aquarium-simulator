@@ -14,6 +14,7 @@ import { highNitriteAlert } from './high-nitrite.js';
 import { highNitrateAlert } from './high-nitrate.js';
 import { lowOxygenAlert } from './low-oxygen.js';
 import { highCo2Alert } from './high-co2.js';
+import { deadBodyAlert } from './dead-body.js';
 
 export type { Alert, AlertResult } from './types.js';
 export type { BloomLevel } from './bloom.js';
@@ -32,6 +33,7 @@ export { highNitriteAlert } from './high-nitrite.js';
 export { highNitrateAlert } from './high-nitrate.js';
 export { lowOxygenAlert } from './low-oxygen.js';
 export { highCo2Alert } from './high-co2.js';
+export { deadBodyAlert, BODY_LINE } from './dead-body.js';
 
 /** All alerts checked after effects are applied */
 export const alerts: Alert[] = [
@@ -42,6 +44,7 @@ export const alerts: Alert[] = [
   highNitrateAlert,
   lowOxygenAlert,
   highCo2Alert,
+  deadBodyAlert,
 ];
 
 /**

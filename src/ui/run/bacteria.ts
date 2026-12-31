@@ -21,13 +21,15 @@ import {
   addOrganics,
   decompose,
   poolShares,
-  rotShare,
+  filterFlush,
+  lostShare,
   scaleOrganics,
   type PoolHour,
   type PoolShares,
   type SimulationState,
 } from '../../simulation/index.js';
 import { calculateSoilExchange } from '../../simulation/equipment/substrate.js';
+import { debrisOxygen } from '../../simulation/systems/decomposition.js';
 import { colonisableSurface } from '../../simulation/equipment/index.js';
 import { scapeHour } from '../../simulation/equipment/hardscape.js';
 import { atoRefill } from '../../simulation/equipment/ato.js';
@@ -49,7 +51,7 @@ import { sum } from '../../simulation/core/sum.js';
 import { getGhMass, getKhMass } from '../../simulation/resources/helpers.js';
 import { getPh } from '../../simulation/core/carbonate.js';
 import { alkalinityMoved, MW_NH3, PROTONS_PER_N } from '../../simulation/core/chemistry.js';
-import type { OrganicResourceKey } from '../../simulation/resources/index.js';
+import type { OrganicPool } from '../../simulation/resources/index.js';
 import { READINGS } from '../../readings/index.js';
 import type { HourAhead } from './ahead.js';
 import { grazedShare, wasteInflow } from './waste.js';
@@ -225,7 +227,7 @@ export function colonyCount(units: number): string {
  * itself in its first hours, and a colony has the day to work it down.
  */
 export function meanOverDay({ shares }: PoolHour): number {
-  const lost = rotShare(shares) + shares.settling;
+  const lost = lostShare(shares);
   return lost > 0 ? (1 - (1 - lost) ** TICKS_PER_DAY) / (lost * TICKS_PER_DAY) : 1;
 }
 
@@ -243,11 +245,11 @@ export function bacteriaReadout(
   // after them in the active tier. Rot lands in the passive pass beside it, so
   // the colony meets what the rotting pools release next hour.
   const gills = ahead.gillAmmonia;
-  const rotAmmonia = (pool: OrganicResourceKey): number => ammoniaIn(ahead.rot[pool].rotted);
+  const rotAmmonia = (pool: OrganicPool): number => ammoniaIn(ahead.rot[pool].rotted);
   const food = rotAmmonia('food');
   const algae = ALGAE_KINDS.reduce((sum, kind) => sum + ahead.algae[kind].waterUptake.ammonia, 0);
   const flora = ahead.waterUptake.ammonia + algae;
-  const ammoniaProduced = rotAmmonia('waste') + rotAmmonia('mulm');
+  const ammoniaProduced = rotAmmonia('waste') + rotAmmonia('carrion') + rotAmmonia('mulm') + ammoniaIn(ahead.flushed);
   const met = { ammonia: r.ammonia - flora + gills, nitrite: r.nitrite };
   const chainOn = (stocks: typeof met): Nitrified =>
     nitrify({ ...stocks, water, temperature: r.temperature, ph: ahead.ph }, r, quarters, ahead.oxygen, nc);
@@ -351,7 +353,7 @@ export function projectNitritePeak(
   const steadyInflow = addOrganics(...wasteInflow(ahead).sources.map((source) => source.inflow));
   const gills = ahead.gillAmmonia;
   const food = ahead.rot.food;
-  const grazed = { waste: grazedShare(ahead, 'waste'), mulm: grazedShare(ahead, 'mulm') };
+  const grazed = { waste: grazedShare(ahead, 'waste'), carrion: grazedShare(ahead, 'carrion'), mulm: grazedShare(ahead, 'mulm') };
 
   const { environment, equipment } = state;
   const { capacity } = state.tank;
@@ -359,7 +361,8 @@ export function projectNitritePeak(
   let scape = equipment.hardscape.items;
   let reserve = bed.organicReserve;
   let water = r.water;
-  let waste = r.waste;
+  let { waste, carrion } = r;
+  let { filter } = equipment;
   let ammonia = r.ammonia;
   let { kh, gh } = r;
   let nitrite = r.nitrite;
@@ -383,19 +386,29 @@ export function projectNitritePeak(
     kh += dissolved - taken - acid;
     gh += dissolved - taken;
 
-    const tank = { ...state, resources: { ...r, water } };
-    const shares = (pool: OrganicResourceKey): PoolShares =>
-      poolShares(pool, { temperature: r.temperature, oxygen }, tank, config.decomposition);
+    const tank = { ...state, resources: { ...r, water }, equipment: { ...equipment, filter } };
+    const shares = (pool: OrganicPool, reached = oxygen): PoolShares =>
+      poolShares(pool, { temperature: r.temperature, oxygen: reached }, tank, config.decomposition);
 
     waste = scaleOrganics(waste, 1 - grazed.waste);
+    carrion = scaleOrganics(carrion, 1 - grazed.carrion);
     reserve = scaleOrganics(reserve, 1 - grazed.mulm);
     const wasteHour = decompose(waste, shares('waste'));
+    const carrionHour = decompose(carrion, shares('carrion'));
     const mulmHour = decompose(reserve, shares('mulm'));
-    waste = addOrganics(waste, scaleOrganics(wasteHour.rotted, -1), scaleOrganics(wasteHour.settled, -1), steadyInflow);
+    const debrisHour = decompose(filter.debris, shares('debris', debrisOxygen(tank, oxygen, config.decomposition)));
+    const flushed = filterFlush(tank, debrisHour.rotted);
+    waste = addOrganics(waste, scaleOrganics(wasteHour.rotted, -1), scaleOrganics(wasteHour.settled, -1), scaleOrganics(wasteHour.trapped, -1), steadyInflow);
+    carrion = addOrganics(carrion, scaleOrganics(carrionHour.rotted, -1));
+    filter = {
+      ...filter,
+      debris: addOrganics(filter.debris, wasteHour.trapped, food.trapped, scaleOrganics(debrisHour.rotted, -1)),
+      septic: addOrganics(filter.septic, debrisHour.rotted, scaleOrganics(flushed, -1)),
+    };
     reserve = addOrganics(reserve, wasteHour.settled, food.settled, ahead.bloomMulm, scaleOrganics(mulmHour.rotted, -1));
 
     const seen = ammonia + gills;
-    const rotted = ammoniaIn(addOrganics(food.rotted, wasteHour.rotted, mulmHour.rotted));
+    const rotted = ammoniaIn(addOrganics(food.rotted, wasteHour.rotted, carrionHour.rotted, mulmHour.rotted, flushed));
     kh += alkalinityMoved(gills / MW_NH3, PROTONS_PER_N.mint);
     const ph = getPh({ co2: r.co2, kh, water });
     const meets = { ammonia: seen, nitrite, water, temperature: r.temperature, ph };

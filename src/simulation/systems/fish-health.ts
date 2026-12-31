@@ -45,8 +45,8 @@ export interface HealthResult {
   deadFishNames: string[];
   /** What the survivors killed: bodies, guts and broods, weighted in `survivingFish` order. */
   kills: Carcass[];
-  /** Waste the dead leave: what of their bodies, guts and broods no survivor killed */
-  deathWaste: Organics;
+  /** What of the bodies, guts and broods of the dead no survivor killed */
+  remains: Organics;
   /** Each fish's vitality this tick, in the order handed in, the dead included */
   vitalities: VitalityResult[];
   /** The rate an hour the larger fish take each at, in the same order. */
@@ -124,7 +124,7 @@ function damageShare(vitality: VitalityResult, key: string): number {
  * dies when its health reaches 0 or its survival falls below its draw, worn by
  * age and by its hunters. What the second leaves — its body and the brood it
  * carried, and its gut — is its surviving hunters' kill in the share of the
- * hour's wear they did, theirs to `devour`; the rest is waste. `carried` is the grams of brood each carries.
+ * hour's wear they did, theirs to `devour`; the rest is left lying. `carried` is the grams of brood each carries.
  */
 export function processHealth({
   fish,
@@ -139,7 +139,7 @@ export function processHealth({
 }: HealthInput): HealthResult {
   const deadFishNames: string[] = [];
   const kills: Carcass[] = [];
-  let deathWaste: Organics = NO_ORGANICS;
+  let left: Organics = NO_ORGANICS;
   const waterVolume = resources.water;
   const lengths = fish.map(fishLength);
   const hunters = fish.map((f, i) => hunterOf(f, hours[i].pace, config));
@@ -167,7 +167,7 @@ export function processHealth({
     const share = caught * surviving;
 
     kills.push({ bodies: portion(remains, share * remains.grams), weights });
-    deathWaste = addOrganics(deathWaste, portion(remains, (1 - share) * remains.grams));
+    left = addOrganics(left, portion(remains, (1 - share) * remains.grams));
 
     const cause =
       caught > 0.5
@@ -180,5 +180,5 @@ export function processHealth({
     deadFishNames.push(`${FISH_SPECIES_DATA[f.species].name}${cause}`);
   });
 
-  return { survivingFish: survivors, deadFishNames, kills, deathWaste, vitalities, hunted, living };
+  return { survivingFish: survivors, deadFishNames, kills, remains: left, vitalities, hunted, living };
 }

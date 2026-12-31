@@ -44,11 +44,17 @@ export const HARDSCAPE_SURFACE: Record<HardscapeType, number> = {
   plastic_decoration: 100,
 };
 
-/** Tannins a fresh piece carries, as the mg of CaCO3 its acid can neutralise. */
+/**
+ * Tannins a fresh piece carries, as the mg of CaCO3 its acid can neutralise.
+ * Chips of heartwood gave up 3.4 mg of organic carbon a gram on average, 1.5 to 5
+ * across species, in 48 hours' shaking (Dawe & Swalec 2016, a WPI project report), and coloured waters'
+ * carries 10 µeq of acid a mg (Oliver et al. 1983): 1,700 mg off a piece of
+ * a kg, the weight set by hand for its surface.
+ */
 export const HARDSCAPE_TANNINS: Record<HardscapeType, number> = {
   neutral_rock: 0,
   calcite_rock: 0,
-  driftwood: 3000,
+  driftwood: 1700,
   plastic_decoration: 0,
 };
 

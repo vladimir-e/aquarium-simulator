@@ -38,7 +38,7 @@ wherever something needs it, as is the carbon the KH binds as bicarbonate.
 | Calcite's growth share | <Badge text="scaffolding" variant="caution" /> | Phosphate, magnesium and dissolved organics poison a crystal's growth, so rock and scale alike grow at one hand-set share of a clean crystal's rate, whatever the water holds of them. |
 | Tannins as a weak acid | <Badge text="settled" variant="success" /> | Driftwood gives up its acid only as far as the pH lets it dissociate, so the acid tapers as the water sours instead of piling on. |
 | Soil exchange | <Badge text="settled" variant="success" /> | A reversible weak-acid cation exchange: free sites take hardness up, filled ones give it back, and the balance rises toward the tap as the bed loads. The balance reads hardness, not pH. |
-| Scape and soil figures | <Badge text="scaffolding" variant="caution" /> | Dissolution, precipitation, leach and exchange rates, and the tannin and soil reserves, are hand-set. Rock never wears away, scale leaves the water for good, and calcium is a fixed three quarters of GH: scale takes only calcium, so in a tank never changed the magnesium it leaves behind counts as calcium and saturation reads high. |
+| Scape and soil figures | <Badge text="scaffolding" variant="caution" /> | Dissolution, precipitation, leach and exchange rates, and soil's reserve, are hand-set; driftwood's tannins are reckoned from what chips leach, and a whole piece's pace is not measured. Rock never wears away, scale leaves the water for good, and calcium is a fixed three quarters of GH: scale takes only calcium, so in a tank never changed the magnesium it leaves behind counts as calcium and saturation reads high. |
 | Calcite and soil move GH with KH | <Badge text="settled" variant="success" /> | Stoichiometric: CaCO₃ dissolves into equal CaCO₃-equivalents of Ca²⁺ and carbonate, and soil's cation exchange takes up Ca²⁺ and Mg²⁺ for the H⁺ that spends carbonate. |
 | Plant uptake of GH | <Badge text="scaffolding" variant="caution" /> | A fixed share of the macronutrients drawn, off leaf-tissue ratios — the figure is on [Plants](/subsystems/plants/). Calcium has no store and never limits growth. |
 | Bicarbonate as a carbon source | <Badge text="settled" variant="success" /> | A flora takes it beside free CO₂ at its own affinity. The carbon goes and the alkalinity stays, so the KH stands and the pH climbs. |
@@ -215,7 +215,7 @@ What moves KH:
 | Calcite rock | + or − | `calciteDissolutionRate` per rock, all but level above pH 6 and faster in acid, slowing to nothing at saturation. Past it the rock grows at `calciteGrowthShare` of that |
 | Scale | − | `calciteGrowthShare` of `calcitePrecipitationRate` per litre at twice saturation, by the square of how far past it the water stands, rock or no rock: next to nothing until several times past |
 | Driftwood | − | `tanninLeachRate` of the piece's remaining tannins per hour, at the share the pH lets dissociate around `tanninPka` |
-| Aqua soil | − or + | `aquaSoilExchangeRate` of the hardness per hour, toward an equilibrium the bed's load sets — below |
+| Aqua soil | − or + | `bedExchangeRate` of the hardness per hour, toward an equilibrium the bed's load sets — below |
 
 Nitrogen moves KH by its charge: KH gains an equivalent for each proton a
 process takes from the water and loses one for each it releases.

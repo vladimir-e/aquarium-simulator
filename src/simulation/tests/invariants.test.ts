@@ -63,10 +63,18 @@ function livestockOrganics({ fish, clutches, colonies = [] }: Pick<SimulationSta
   return addOrganics(portion(FISH_COMPOSITION, bodies), ...fish.map((f) => f.gut), ...colonies.map(colonyOrganics));
 }
 
-/** Every organic pool, whatever it was made of: food, the livestock's, the standing waste and the bed's mulm. */
+/** Every organic pool, whatever it was made of: food, the livestock's and their bodies, the standing waste, the bed's mulm and what the filter holds. */
 function pooled(state: SimulationState): Organics {
   const { resources, equipment } = state;
-  return addOrganics(resources.food, livestockOrganics(state), resources.waste, equipment.substrate.organicReserve);
+  return addOrganics(
+    resources.food,
+    livestockOrganics(state),
+    resources.waste,
+    resources.carrion,
+    equipment.substrate.organicReserve,
+    equipment.filter.debris,
+    equipment.filter.septic
+  );
 }
 
 /** mg of each nutrient the plants and the blooms hold. */
@@ -225,6 +233,49 @@ describe('nitrogen mass', () => {
       expect(nitrogenInPools(state) / nitrogenInPools(start)).toBeCloseTo(1, 10);
       for (const n of WASTE_NUTRIENTS) expect(mineralsInPools(state, n) / mineralsInPools(start, n)).toBeCloseTo(1, 10);
     }
+  });
+
+  it('is conserved with every mineral and all the carbon as a school’s dead rot, are picked at and are taken out', () => {
+    const start = produce(cycledTank(), (draft) => {
+      draft.fish = [tetra('a'), tetra('b'), fishRecord({ id: 'c', species: 'angelfish', survivalDraw: 1 })];
+      draft.colonies = [stockColony('cherry_shrimp', 20)];
+    });
+    const died = run(start, 1);
+    const picked = run(died, 6);
+    const alone = run(produce(died, (draft) => void Object.assign(draft, { fish: [], colonies: [] })), 6);
+    const later = run(picked, 24 * 30);
+
+    expect(died.resources.carrion.grams).toBeGreaterThan(0.9 * fishOrganics(start.fish[2]));
+    expect(picked.resources.carrion.grams).toBeLessThan(alone.resources.carrion.grams);
+    for (const state of [died, picked, later]) {
+      expect(nitrogenInPools(state) / nitrogenInPools(start)).toBeCloseTo(1, 10);
+      for (const n of WASTE_NUTRIENTS) expect(mineralsInPools(state, n) / mineralsInPools(start, n)).toBeCloseTo(1, 10);
+    }
+    const out = applyAction(picked, { type: 'removeBodies' }).state;
+    expect(pooled(picked).carbon - pooled(out).carbon).toBeCloseTo(picked.resources.carrion.carbon, 12);
+  });
+
+  it('is conserved with every mineral through a filter that traps, stops, turns septic and runs again, and leaves with the debris a rinse washes out', () => {
+    const start = produce(cycledTank(), (draft) => {
+      draft.equipment.filter.type = 'canister';
+      draft.resources.waste = portion(LEAN, 20);
+      draft.resources.food = ofFood(5);
+    });
+    const clogged = run(start, 48);
+    const off = run(produce(clogged, (draft) => void (draft.equipment.filter.enabled = false)), 96);
+    const on = run(produce(off, (draft) => void (draft.equipment.filter.enabled = true)), 48);
+
+    expect(clogged.equipment.filter.debris.grams).toBeGreaterThan(1);
+    expect(off.equipment.filter.septic.grams).toBeGreaterThan(0.01);
+    expect(on.equipment.filter.septic.grams).toBeLessThan(1e-6);
+    for (const state of [clogged, off, on]) {
+      expect(nitrogenInPools(state) / nitrogenInPools(start)).toBeCloseTo(1, 10);
+      for (const n of WASTE_NUTRIENTS) expect(mineralsInPools(state, n) / mineralsInPools(start, n)).toBeCloseTo(1, 10);
+    }
+    const rinsed = applyAction(off, { type: 'filterClean', water: 'tank' }).state;
+    const { debris, septic } = off.equipment.filter;
+    const kept = rinsed.equipment.filter.debris;
+    expect(pooled(off).grams - pooled(rinsed).grams).toBeCloseTo(debris.grams - kept.grams + septic.grams, 12);
   });
 
   it('is conserved through the fish that eat and digest the food', () => {
@@ -510,6 +561,35 @@ describe('mineral mass', () => {
     expectConserved(start, end);
   });
 
+  it('is conserved as every bed binds phosphate and iron, and as airless water draws them back', () => {
+    for (const type of ['none', 'sand', 'gravel', 'aqua_soil'] as const) {
+      const start = produce(cycledTank(), (draft) => {
+        draft.equipment.substrate = freshSubstrate(type, draft.tank.capacity);
+        draft.equipment.light.enabled = false;
+        draft.resources.phosphate = 5 * draft.resources.water;
+        draft.resources.iron = draft.resources.water;
+      });
+      const bound = run(start, 24 * 14);
+      const held = (state: SimulationState): NutrientVector => state.equipment.substrate.nutrients;
+      expect(held(bound).iron).toBeGreaterThan(held(start).iron);
+      expect(held(bound).phosphate).toBeGreaterThan(held(start).phosphate);
+      const airless = run(
+        produce(bound, (draft) => {
+          draft.resources.food = ofFood(200);
+          draft.equipment.filter.enabled = false;
+        }),
+        24 * 5
+      );
+      expect(airless.resources.oxygen).toBeLessThan(0.2);
+      expect(held(airless).iron).toBeLessThan(held(bound).iron);
+      const fed = ofFood(200).nutrients;
+      for (const n of ['phosphate', 'iron'] as const) {
+        expect(mineralsInPools(bound, n) / mineralsInPools(start, n)).toBeCloseTo(1, 10);
+        expect((mineralsInPools(airless, n) - fed[n] + bound.resources.food.nutrients[n]) / mineralsInPools(start, n)).toBeCloseTo(1, 10);
+      }
+    }
+  });
+
   it('is conserved through the fish that eat the food', () => {
     const start = produce(cycledTank(), (draft) => {
       draft.fish = [tetra('a'), tetra('b'), tetra('c')];
@@ -599,6 +679,19 @@ describe('carbon mass', () => {
       expect(carbonIn(end) / carbonIn(start)).toBeCloseTo(1, 10);
     }
   );
+
+  it('is conserved as a stopped filter holds what rots in it, and as it runs again', () => {
+    const start = sealed(
+      produce(cycledTank(), (draft) => {
+        draft.equipment.filter = { ...draft.equipment.filter, enabled: false, debris: portion(LEAN, 20) };
+        draft.resources.carrion = portion(LEAN, 1);
+      })
+    );
+    const off = sealedHours(start, 96);
+    const on = sealedHours(produce(off, (draft) => void (draft.equipment.filter.enabled = true)), 48);
+    expect(off.equipment.filter.septic.carbon).toBeGreaterThan(0);
+    for (const state of [off, on]) expect(carbonIn(state) / carbonIn(start)).toBeCloseTo(1, 10);
+  });
 
   it.each([
     ['hard water stripped of its CO₂', 10, 0.01],
@@ -934,9 +1027,9 @@ describe('a planting over a charged bed', () => {
 
   it('grows under the lamp, the sword drawing the bed down past its leak', () => {
     const leakedOnly =
-      start.equipment.substrate.nutrients.phosphate * (1 - DEFAULT_CONFIG.nutrients.bedLeakRate) ** (GROWING_DAYS * 24);
+      start.equipment.substrate.nutrients.potassium * (1 - DEFAULT_CONFIG.nutrients.bedLeakRate) ** (GROWING_DAYS * 24);
     expect(tissue(growing)).toBeGreaterThan(tissue(start));
-    expect(growing.equipment.substrate.nutrients.phosphate).toBeLessThan(leakedOnly);
+    expect(growing.equipment.substrate.nutrients.potassium).toBeLessThan(leakedOnly);
   });
 
   it('conserves nitrogen through the bed’s leak, growth, spores, shedding and death, the blooms drawing beside the plants', () => {

@@ -89,7 +89,7 @@ import {
 } from '../resources/index.js';
 import { CM3_PER_LITER, filmVelocity } from '../core/film.js';
 import { calculateFloorArea } from '../core/geometry.js';
-import { getFilterFlow, getFilterSurface } from '../equipment/filter.js';
+import { filterFlow, getFilterSurface } from '../equipment/filter.js';
 import { getSubstrateSurface } from '../equipment/substrate.js';
 import { getPh } from '../core/carbonate.js';
 
@@ -281,7 +281,7 @@ export function colonyQuarters(
     media: {
       surface: media,
       ceiling: calculateMaxBacteria(media, config),
-      flow: filter.enabled ? getFilterFlow(filter.type, capacity) : 0,
+      flow: filterFlow(filter, capacity),
     },
   };
 }

@@ -12,11 +12,13 @@ import {
   NUTRIENTS,
   nutrientsDefaults,
   ZERO_NUTRIENTS,
+  type Nutrient,
   type NutrientsConfig,
   type NutrientVector,
 } from '../config/nutrients.js';
 import { MG_PER_G, N_TO_NO3_MASS_RATIO } from '../core/chemistry.js';
-import { getKhMass } from '../resources/helpers.js';
+import { hourlyDraw, monodFactor } from '../core/kinetics.js';
+import { getKhMass, getMassFromPpm } from '../resources/helpers.js';
 import { NO_ORGANICS, portion, type Organics } from '../core/organics.js';
 
 export type SubstrateType = 'none' | 'sand' | 'gravel' | 'aqua_soil';
@@ -28,7 +30,7 @@ export interface Substrate {
   organicReserve: Organics;
   /** Hardness the bed can still take up, mg of CaCO3 — spent as it loads, regained as it gives some back */
   khReserve: number;
-  /** mg of each nutrient the bed holds — filled by root tabs, drained by roots and the leak */
+  /** mg of each nutrient the bed holds — filled by root tabs, drained by roots and the leak, but for its phosphate, which the bed's sites trade with the water, and its iron, which rusts out of the water and dissolves back without oxygen */
   nutrients: NutrientVector;
 }
 
@@ -93,6 +95,19 @@ export const SUBSTRATE_NUTRIENTS_PER_LITER: Record<SubstrateType, NutrientVector
 };
 
 /**
+ * Phosphate a bed's own grains have sites for per liter of tank (mg/L), before
+ * the iron that rusts out on them adds its own. Set by hand, on some 0.15 kg of
+ * bed a litre: clean quartz binds next to nothing, 20 mg of phosphorus a kg as
+ * sand and half that as gravel, and a baked clay soil some 500.
+ */
+export const SUBSTRATE_PHOSPHATE_SITES_PER_LITER: Record<SubstrateType, number> = {
+  none: 0,
+  sand: 10,
+  gravel: 5,
+  aqua_soil: 200,
+};
+
+/**
  * Gets the bacteria surface area for a substrate type (cm²).
  * Surface scales with tank capacity.
  */
@@ -146,12 +161,38 @@ export function replaceSubstrate(
   return freshSubstrate(type, tankCapacity);
 }
 
-/** mg of each nutrient the bed leaks into the water this tick — a share of what it holds. */
+/** mg of each nutrient the bed leaks into the water this tick — a share of what it holds, and no phosphate, which its sites hold on to. */
 export function calculateBedLeak(
   nutrients: NutrientVector,
   config: NutrientsConfig = nutrientsDefaults
 ): NutrientVector {
-  return mapNutrients((n) => nutrients[n] * config.bedLeakRate);
+  return mapNutrients((n) => (n === 'phosphate' ? 0 : nutrients[n] * config.bedLeakRate));
+}
+
+interface Exchanging {
+  /** mg dissolved in the water. */
+  dissolved: number;
+  /** mg the bed holds. */
+  held: number;
+  /** mg it has sites for. */
+  sites: number;
+  /** mg the water holds in balance with a bed half full. */
+  halfLoad: number;
+}
+
+/**
+ * mg a bed takes out of the water in an hour, below zero when it gives some
+ * back. Free sites take a solute up by what the water holds of it, filled ones
+ * give it back, and the two meet at Langmuir's equilibrium: nothing over an
+ * empty bed, `halfLoad` at half load, and past any tap towards full. Read at the
+ * load the hour ends on, so neither the bed nor the water is ever overdrawn.
+ */
+export function bedExchange({ dissolved, held, sites, halfLoad }: Exchanging, rate: number): number {
+  const total = dissolved + held;
+  const b = sites + rate * (total + sites + halfLoad);
+  if (b <= 0) return 0;
+  const c = sites * (held + rate * total);
+  return (2 * c) / (b + Math.sqrt(Math.max(0, b * b - 4 * rate * c))) - held;
 }
 
 /**
@@ -160,9 +201,7 @@ export function calculateBedLeak(
  *
  * Soil is a weak-acid cation exchanger: it swaps H⁺ for the Ca²⁺ and Mg²⁺ that
  * stand with bicarbonate, so what it trades in is whichever of KH and GH runs
- * short. Free sites take it up by what the water holds, filled ones give it
- * back, and the two meet at an equilibrium that rises from nothing over a
- * fresh bed, through `aquaSoilHalfLoadHardness` at half load, to past the tap.
+ * short.
  */
 export function calculateSoilExchange(
   { kh, gh, water }: Pick<Resources, 'kh' | 'gh' | 'water'>,
@@ -172,10 +211,56 @@ export function calculateSoilExchange(
 ): number {
   const sites = getSubstrateKhReserve(substrate.type, tankCapacity);
   if (sites <= 0) return 0;
-  const free = substrate.khReserve / sites;
-  const exchangeable = Math.max(0, Math.min(kh, gh));
-  const halfLoad = getKhMass(config.aquaSoilHalfLoadHardness, water);
-  return config.aquaSoilExchangeRate * (exchangeable * free - halfLoad * (1 - free));
+  return bedExchange(
+    {
+      dissolved: Math.max(0, Math.min(kh, gh)),
+      held: sites - substrate.khReserve,
+      sites,
+      halfLoad: getKhMass(config.aquaSoilHalfLoadHardness, water),
+    },
+    config.bedExchangeRate
+  );
+}
+
+/** mg of phosphate a bed has sites for: its grains', and the iron's that has rusted out among them. */
+export function phosphateSites(
+  { type, nutrients }: Pick<Substrate, 'type' | 'nutrients'>,
+  tankCapacity: number,
+  config: WaterChemistryConfig = waterChemistryDefaults
+): number {
+  return SUBSTRATE_PHOSPHATE_SITES_PER_LITER[type] * tankCapacity + config.phosphatePerIron * nutrients.iron;
+}
+
+/** mg of phosphate the bed takes out of the water this tick, below zero when it gives some back. */
+export function calculatePhosphateExchange(
+  { phosphate, water }: Pick<Resources, 'phosphate' | 'water'>,
+  substrate: Pick<Substrate, 'type' | 'nutrients'>,
+  tankCapacity: number,
+  config: WaterChemistryConfig = waterChemistryDefaults
+): number {
+  return bedExchange(
+    {
+      dissolved: phosphate,
+      held: substrate.nutrients.phosphate,
+      sites: phosphateSites(substrate, tankCapacity, config),
+      halfLoad: getMassFromPpm(config.phosphateHalfLoad, water),
+    },
+    config.bedExchangeRate
+  );
+}
+
+/**
+ * mg of iron that rusts out of the water into the bed this tick, below zero when
+ * more dissolves back. Oxygen drives the one and its want the other, so water run
+ * down to none gives back the bed's iron, and the phosphate that sat on it with it.
+ */
+export function calculateIronRusted(
+  { iron, oxygen }: Pick<Resources, 'iron' | 'oxygen'>,
+  held: number,
+  config: WaterChemistryConfig = waterChemistryDefaults
+): number {
+  const oxic = monodFactor(oxygen, config.ironOxygenHalfSaturation);
+  return iron * hourlyDraw(config.ironOxidationRate * oxic) - held * hourlyDraw(config.ironReductionRate * (1 - oxic));
 }
 
 export interface SubstrateUpdateResult {
@@ -186,42 +271,43 @@ export interface SubstrateUpdateResult {
 /**
  * The bed buffers by cation exchange: every mg of Ca²⁺ and Mg²⁺ it holds on to
  * gives up the H⁺ that spends as much carbonate, so KH and GH move together,
- * and back again. Its nutrient store leaks into the water.
+ * and back again. Phosphate trades with its sites by the same law, iron rusts
+ * out onto it, and the rest of its nutrient store leaks into the water.
  */
 export function substrateUpdate(
   state: SimulationState,
   chemistry: WaterChemistryConfig = waterChemistryDefaults,
   nutrients: NutrientsConfig = nutrientsDefaults
 ): SubstrateUpdateResult {
+  const { resources, tank } = state;
   const { substrate } = state.equipment;
+  const wet = resources.water > 0;
+  const uptake = wet ? calculateSoilExchange(resources, substrate, tank.capacity, chemistry) : 0;
+  const bound: Partial<NutrientVector> = wet
+    ? {
+        phosphate: calculatePhosphateExchange(resources, substrate, tank.capacity, chemistry),
+        iron: calculateIronRusted(resources, substrate.nutrients.iron, chemistry),
+      }
+    : {};
   const leaked = calculateBedLeak(substrate.nutrients, nutrients);
-  const uptake =
-    state.resources.water > 0
-      ? calculateSoilExchange(state.resources, substrate, state.tank.capacity, chemistry)
-      : 0;
 
-  const leaking = NUTRIENTS.filter((n) => leaked[n] > 0);
-  if (uptake === 0 && leaking.length === 0) {
-    return { state, effects: [] };
+  const effects: Effect[] = [];
+  const push = (resource: 'kh' | 'gh' | Nutrient, delta: number, source: string): void => {
+    if (delta !== 0) effects.push({ tier: 'immediate', resource, delta, source });
+  };
+  for (const n of NUTRIENTS) {
+    push(n, leaked[n], 'substrate-leak');
+    push(n, -(bound[n] ?? 0), 'substrate-binding');
   }
-
-  const effects: Effect[] = leaking.map((n) => ({
-    tier: 'immediate',
-    resource: n,
-    delta: leaked[n],
-    source: 'substrate-leak',
-  }));
-  if (uptake !== 0) {
-    effects.push(
-      { tier: 'immediate', resource: 'kh', delta: -uptake, source: 'substrate-buffer' },
-      { tier: 'immediate', resource: 'gh', delta: -uptake, source: 'substrate-buffer' }
-    );
-  }
+  push('kh', -uptake, 'substrate-buffer');
+  push('gh', -uptake, 'substrate-buffer');
+  if (effects.length === 0) return { state, effects };
 
   return {
     state: produce(state, (draft) => {
-      draft.equipment.substrate.khReserve -= uptake;
-      for (const n of leaking) draft.equipment.substrate.nutrients[n] -= leaked[n];
+      const bed = draft.equipment.substrate;
+      bed.khReserve -= uptake;
+      for (const n of NUTRIENTS) bed.nutrients[n] += (bound[n] ?? 0) - leaked[n];
     }),
     effects,
   };

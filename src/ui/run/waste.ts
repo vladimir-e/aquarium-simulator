@@ -2,17 +2,18 @@
  * The waste pool: what stands in the tank, what feeds it each hour, and what
  * leaves it. Every rate is the engine's own: what the next tick's plants and
  * blooms shed and its livestock pass and shed, what its colonies eat of the
- * pool, and what that tick's decomposition rots and settles out of the rest. A death's one-off lump is an event, not a
- * rate, so no source counts it.
+ * pool, and what that tick's decomposition rots, settles and strains out of the
+ * rest. The dead are a pool of their own, and no source here.
  */
 
 import {
+  lostShare,
   rotPace,
   rotShare,
   type Organics,
   type SimulationState,
 } from '../../simulation/index.js';
-import { getPpm, ORGANIC_POOLS, type OrganicResourceKey } from '../../simulation/resources/index.js';
+import { getPpm, ORGANIC_POOLS, type ForagePool, type OrganicPool } from '../../simulation/resources/index.js';
 import type { HourAhead } from './ahead.js';
 
 export type WasteSourceKey = 'livestock' | 'plants' | 'algae';
@@ -32,13 +33,14 @@ export interface WasteInflowReadout {
   sources: WasteSource[];
 }
 
-/** One organic pool's hour: the grams it meets, the shares of them that rot and settle, and the O₂ its rot takes, mg/L. */
+/** One organic pool's hour: the grams it meets, the shares of them that rot, settle and the filter traps, and the O₂ its rot takes, mg/L. */
 export interface PoolRot {
-  key: OrganicResourceKey;
+  key: OrganicPool;
   label: string;
   grams: number;
   rots: number;
   settles: number;
+  traps: number;
   oxygen: number;
 }
 
@@ -49,20 +51,24 @@ export interface WasteReadout extends WasteInflowReadout {
   rotted: number;
   /** Grams settling into the bed this hour. */
   settled: number;
+  /** Grams the filter traps this hour. */
+  trapped: number;
   /** Grams the colonies eat this hour. */
   grazed: number;
-  /** Share of the pool the hour's grazing, rot and settling take together. */
+  /** Share of the pool the hour's grazing, rot, settling and the filter take together. */
   lost: number;
-  /** Every pool the tank holds: food and waste in the water, and mulm while it has a bed. */
+  /** Every pool the tank holds: food and waste in the water, bodies while any lie there, mulm while it has a bed, and debris once the filter has trapped some. */
   pools: PoolRot[];
   /** How fast rot runs at the water's temperature, 1 at 20 °C. */
   pace: number;
 }
 
-const POOL_LABEL: Record<OrganicResourceKey, string> = {
+const POOL_LABEL: Record<OrganicPool, string> = {
   food: 'Food',
   waste: 'Waste',
+  carrion: 'Bodies',
   mulm: 'Mulm',
+  debris: 'Filter debris',
 };
 
 const LABEL: Record<WasteSourceKey, string> = {
@@ -91,12 +97,12 @@ export function wasteInflow(ahead: HourAhead): WasteInflowReadout {
 }
 
 /** Share of a pool the colonies eat over the hour, ahead of its rot. */
-export function grazedShare(ahead: HourAhead, pool: OrganicResourceKey): number {
+export function grazedShare(ahead: HourAhead, pool: ForagePool): number {
   const eaten = ahead.grazed[pool];
   return eaten > 0 ? eaten / (eaten + ahead.rot[pool].met.grams) : 0;
 }
 
-function poolRot(ahead: HourAhead, pool: OrganicResourceKey): PoolRot {
+function poolRot(ahead: HourAhead, pool: OrganicPool): PoolRot {
   const { met, shares, oxygen } = ahead.rot[pool];
   return {
     key: pool,
@@ -104,6 +110,7 @@ function poolRot(ahead: HourAhead, pool: OrganicResourceKey): PoolRot {
     grams: met.grams,
     rots: rotShare(shares),
     settles: shares.settling,
+    traps: shares.trapping,
     oxygen: getPpm(oxygen, ahead.water),
   };
 }
@@ -114,15 +121,20 @@ export function wasteReadout(
 ): WasteReadout {
   const r = state.resources;
   const { waste } = ahead.rot;
-  const bed = state.equipment.substrate.type !== 'none';
+  const held: Partial<Record<OrganicPool, boolean>> = {
+    carrion: r.carrion.grams > 0,
+    mulm: state.equipment.substrate.type !== 'none',
+    debris: state.equipment.filter.debris.grams > 0,
+  };
   return {
     ...wasteInflow(ahead),
     standing: r.waste.grams,
     rotted: waste.rotted.grams,
     settled: waste.settled.grams,
+    trapped: waste.trapped.grams,
     grazed: ahead.grazed.waste,
-    lost: 1 - (1 - grazedShare(ahead, 'waste')) * (1 - rotShare(waste.shares) - waste.shares.settling),
-    pools: ORGANIC_POOLS.filter((pool) => bed || pool !== 'mulm').map((pool) => poolRot(ahead, pool)),
+    lost: 1 - (1 - grazedShare(ahead, 'waste')) * (1 - lostShare(waste.shares)),
+    pools: ORGANIC_POOLS.filter((pool) => held[pool] ?? true).map((pool) => poolRot(ahead, pool)),
     pace: rotPace(r.temperature),
   };
 }

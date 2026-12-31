@@ -1,5 +1,6 @@
 /**
- * Water chemistry tunable configuration — the rates that move alkalinity.
+ * Water chemistry tunable configuration — the rates that move alkalinity, and
+ * those the bed trades phosphate and iron with the water at.
  */
 
 export interface WaterChemistryConfig {
@@ -13,10 +14,20 @@ export interface WaterChemistryConfig {
   tanninLeachRate: number;
   /** pKa of a driftwood's tannins: the pH at which half their acid holds on to its protons */
   tanninPka: number;
-  /** Fraction of the water's exchangeable hardness a fresh aqua soil bed takes up per hour */
-  aquaSoilExchangeRate: number;
+  /** Fraction of what the water holds that a bed with every site free takes up per hour: hardness on aqua soil, phosphate on any */
+  bedExchangeRate: number;
   /** Hardness the water settles at over an aqua soil bed with half its sites filled, in degrees */
   aquaSoilHalfLoadHardness: number;
+  /** Phosphate the water settles at over a bed with half its sites filled, ppm */
+  phosphateHalfLoad: number;
+  /** mg of phosphate a mg of iron, rusted out in the bed, has sites for */
+  phosphatePerIron: number;
+  /** Fraction of the dissolved iron that rusts and drops out per hour in oxygenated water */
+  ironOxidationRate: number;
+  /** Fraction of the bed's iron that dissolves back per hour under water with no oxygen */
+  ironReductionRate: number;
+  /** Dissolved O2 (mg/L) at which iron rusts at half its rate, and dissolves at half */
+  ironOxygenHalfSaturation: number;
 }
 
 export const waterChemistryDefaults: WaterChemistryConfig = {
@@ -33,10 +44,25 @@ export const waterChemistryDefaults: WaterChemistryConfig = {
   // crystal's growth sites and slow it ten to a hundred times. Chosen by hand as the
   // middle of that, for the rock and the scale alike.
   calciteGrowthShare: 0.03,
+  // No measurement of a whole piece's pace was found; set by hand, half in three
+  // months. Chips give up what they will in days, and keepers see wood tint the
+  // water for weeks to months.
   tanninLeachRate: 0.0003,
   tanninPka: 4.5,
-  aquaSoilExchangeRate: 0.01,
+  // The water's own way through a bed sets the pace, whatever it trades.
+  bedExchangeRate: 0.01,
   aquaSoilHalfLoadHardness: 3,
+  // Sands and soils half fill at some tenths of a mg/L of phosphorus. Set by hand.
+  phosphateHalfLoad: 1,
+  // One phosphate to five irons, set by hand: a fresh floc takes up to one to two,
+  // and an ageing one ever less.
+  phosphatePerIron: 0.34,
+  // Bare iron rusts within the hour at a tank's pH, and a chelate holds it for days.
+  // Set by hand between them: half gone in two days, whatever the pH.
+  ironOxidationRate: Math.LN2 / 48,
+  // Half a bed's iron in a week without oxygen, set by hand.
+  ironReductionRate: 0.004,
+  ironOxygenHalfSaturation: 0.2,
 };
 
 export interface WaterChemistryConfigMeta {
@@ -54,6 +80,11 @@ export const waterChemistryConfigMeta: WaterChemistryConfigMeta[] = [
   { key: 'calciteGrowthShare', label: 'Calcite Growth Share', unit: '', min: 0, max: 1, step: 0.01 },
   { key: 'tanninLeachRate', label: 'Tannin Leach', unit: '/h', min: 0, max: 0.01, step: 0.0001 },
   { key: 'tanninPka', label: 'Tannin pKa', unit: 'pH', min: 3, max: 6, step: 0.1 },
-  { key: 'aquaSoilExchangeRate', label: 'Aqua Soil Exchange', unit: '/h', min: 0, max: 0.1, step: 0.005 },
+  { key: 'bedExchangeRate', label: 'Bed Exchange', unit: '/h', min: 0, max: 0.1, step: 0.005 },
   { key: 'aquaSoilHalfLoadHardness', label: 'Aqua Soil Half-Load Hardness', unit: '°d', min: 0, max: 20, step: 0.5 },
+  { key: 'phosphateHalfLoad', label: 'Phosphate Half-Load', unit: 'ppm', min: 0.05, max: 10, step: 0.05 },
+  { key: 'phosphatePerIron', label: 'Phosphate on Iron', unit: 'mg/mg', min: 0, max: 2, step: 0.01 },
+  { key: 'ironOxidationRate', label: 'Iron Oxidation', unit: '/h', min: 0, max: 1, step: 0.001 },
+  { key: 'ironReductionRate', label: 'Iron Reduction', unit: '/h', min: 0, max: 0.1, step: 0.001 },
+  { key: 'ironOxygenHalfSaturation', label: 'Iron O2 Half-Saturation', unit: 'mg/L', min: 0.02, max: 2, step: 0.02 },
 ];

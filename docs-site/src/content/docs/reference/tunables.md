@@ -21,14 +21,14 @@ and the config layer cannot reach it.
 
 | Section | Path prefix | Governs |
 |---|---|---|
-| Decomposition | `decomposition.` | How fast food, waste and the bed's mulm rot, what temperature and oxygen do to it, and how fast food and waste settle into the bed |
+| Decomposition | `decomposition.` | How fast each organic pool rots, what temperature and oxygen do to it, and how fast food and waste settle into the bed or are trapped by the filter |
 | Nitrogen cycle | `nitrogenCycle.` | Ammonia to nitrite to nitrate, and the two nitrifier guilds |
 | Gas exchange | `gasExchange.` | O₂ and CO₂ across the surface and through an air pump's bubbles |
 | Temperature | `temperature.` | Drift toward the room, scaled by tank size |
 | Evaporation | `evaporation.` | How readily the open surface gives its vapour to the room |
 | Algae | `algae.` | What thriving plants do to any bloom; a bloom's own kind is its traits, and the rest of it runs on `plants.` |
 | Optics | `optics.` | What the water column, the blooms and the leaves above take out of the light on the way down |
-| Water chemistry | `waterChemistry.` | What calcite, driftwood and aqua soil do to KH and GH |
+| Water chemistry | `waterChemistry.` | What calcite, driftwood and aqua soil do to KH and GH, and what every bed does to phosphate and iron |
 | Plants | `plants.` | Photosynthesis, the energy budget and stores, harm, income, shedding |
 | Nutrients | `nutrients.` | Fertilizer formula, root tab, the bed's leak, half-saturations, demand tiers, minerals in food |
 | Livestock | `livestock.` | The food's carbon and nitrogen, feeding, pace, toxin loads, health and repair, broods, death |
@@ -43,11 +43,12 @@ Every rate that temperature paces is quoted at one reference temperature, 20 °C
 
 | Tunable | Meaning | Unit |
 |---|---|---|
-| `rate.food` · `.waste` · `.mulm` | First-order rate each pool rots at, at 20 °C in oxygenated water — the aerobic path's Monod maximum | /hr |
+| `rate.food` · `.waste` · `.carrion` · `.mulm` · `.debris` | First-order rate each pool rots at, at 20 °C in oxygenated water — the aerobic path's Monod maximum | /hr |
 | `oxygenHalfSaturation` | Dissolved O₂ at which the aerobic path runs at half rate | mg/L |
 | `anaerobicShare` | The anaerobic path's pace in water with no oxygen, as a share of the aerobic | of aerobic |
 | `settlingRate` | First-order rate food and standing waste settle into the bed in still water | /hr |
 | `settlingHalfTurnover` | Tank turnovers per hour at which flow halves settling | turnovers/hr |
+| `trappedShare` | Share of the food and standing waste a filter traps each time it turns the tank over | per turnover |
 
 ## Nitrogen cycle
 
@@ -154,8 +155,13 @@ for every kind.
 | `calciteGrowthShare` | Share of a clean crystal's growth that a rock or scale reaches in tank water, poisoned by phosphate, magnesium and organics | 0–1 |
 | `tanninLeachRate` | Share of a driftwood piece's remaining tannins leached per hour where they dissociate fully | /h |
 | `tanninPka` | pH at which half the tannins' acid holds on to its protons | pH |
-| `aquaSoilExchangeRate` | Share of the water's exchangeable hardness a fresh aqua soil bed takes up per hour, KH and GH alike | /h |
+| `bedExchangeRate` | Share of what the water holds that a bed with every site free takes up per hour: hardness, KH and GH alike, on aqua soil; phosphate on any | /h |
 | `aquaSoilHalfLoadHardness` | Hardness the water settles at over a bed with half its sites filled | °d |
+| `phosphateHalfLoad` | Phosphate it settles at over the same | ppm |
+| `phosphatePerIron` | Phosphate a mg of iron in the bed has sites for | mg/mg |
+| `ironOxidationRate` | Share of the dissolved iron that rusts out per hour in airy water | /h |
+| `ironReductionRate` | Share of the bed's iron that dissolves back per hour under water with no oxygen | /h |
+| `ironOxygenHalfSaturation` | Dissolved O₂ at which each of the two runs at half | mg/L |
 
 ## Plants
 
@@ -207,7 +213,7 @@ Every severity is pre-hardiness: a species' hardiness scales each by
 |---|---|---|
 | `fertilizerFormula.nitrate` · `.phosphate` · `.potassium` · `.iron` | The all-in-one fertilizer's composition per ml | mg/ml |
 | `rootTab.nitrate` · `.phosphate` · `.potassium` · `.iron` | What one root tab pushes into the bed | mg |
-| `bedLeakRate` | Share of each nutrient the bed holds that leaks into the water per hour | /hr |
+| `bedLeakRate` | Share of each nutrient the bed holds, but for its phosphate, that leaks into the water per hour | /hr |
 | `halfSaturation.ammonia` · `.nitrate` · `.phosphate` · `.potassium` · `.iron` | The ppm of each form — total ammonia as NH₃ — at which a full-demand plant's stores get half what they ask of its nutrient | ppm |
 | `demand.low.*` · `demand.medium.*` · `demand.high.*` | Each tier's share of the full need, per nutrient; scales the half-saturation of every form the nutrient comes in, ammonia's by nitrate's | — |
 | `foodMineralContent.phosphate` · `.potassium` · `.iron` | Minerals in a gram of food; its nitrogen and carbon are under Livestock | mg/g |
@@ -241,6 +247,7 @@ A fish's energy budget — growth, reserve, maturity, brood buffer, ageing — c
 | `eggSensitivity` | How many times harder the water harms a laid egg than a fish loaded to that water, as a share of the clutch an hour; a carried brood takes its mother's harm | × |
 | `eggFinding` | How many times as easily a hunter finds a laid egg as a fry its length in the open, before the clutch's exposure | × |
 | `searchRate` | Water a hunting fish searches an hour at 20 °C for each cm² of its structural length squared: DEB's searching rate | L/cm²/hr |
+| `carrionHalfSaturation` | Dead bodies in the water at which fish picking at them would half-fill the room in their guts in an hour | g/L |
 | `preyVulnerabilityExponent` | How steeply a growing fish gets too quick for its hunters: exposure is `(1 − size / 100)` to this power, size its structural length against grown | — |
 | `fryHiding` | Newborn fry a cm² of hardscape and leaf hides; the bigger a fish, the fewer places fit it | /cm² |
 | `colonyHiding` | Animals of a colony its habitat hides, for each it holds full | × |
@@ -258,8 +265,8 @@ can move them at runtime.
 | Colony species | Per species: its budget, hardiness and tolerance bands as a fish's, the calcite saturation its shell holds at, the size its animals are counted at, the share of its young that live, the heads a cm² holds, how thin it finds each food and how exposed it is to the fish; a shrimp's own toxin edges and how much harder soft water harms it |
 | Plant species | Per species: growth rate, growth form, hardiness, CO₂ requirement, affinity for bicarbonate, nutrient demand tier, and the PAR band it tolerates, whose low end sets its `Ik` and its rated day |
 | Growth forms | Per form: what one full unit is — its height and how height grows with size, its footprint, its leaf area index — the share of its food it draws through its roots, and its plantlet's size and name |
-| Filters | Per type: biological surface, target turnover, flow ceiling, tank-size ceiling, and whether it is air-driven |
-| Substrates | Per type: colony surface per litre, and the organic and KH reserves and the nutrient charge a fresh bed holds per litre; what a fresh bag's organics are made of, one composition for every type |
+| Filters | Per type: biological surface, and the litres of media it stands for, target turnover, flow ceiling, tank-size ceiling, and whether it is air-driven |
+| Substrates | Per type: colony surface per litre, the organic and KH reserves and the nutrient charge a fresh bed holds per litre, and its sites for phosphate; what a fresh bag's organics are made of, one composition for every type |
 | Fish composition | What a gram of every fish, egg and brood is made of: Add-my-Pet's reserve for carbon and nitrogen, phosphorus at N:P 15, the default flake's potassium and iron |
 | Hardscape | Per type: colony surface, and the tannins a fresh piece carries |
 | Lids | Per type: the share of the open surface's vapour it passes |

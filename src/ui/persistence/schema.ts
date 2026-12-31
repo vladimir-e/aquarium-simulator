@@ -84,6 +84,7 @@ const ResourcesSchema = z
     airFlow: z.number().min(0),
     food: OrganicsSchema,
     waste: OrganicsSchema,
+    carrion: OrganicsSchema,
     ammonia: z.number().min(0),
     nitrite: z.number().min(0),
     nitrate: z.number().min(0),
@@ -173,6 +174,8 @@ const FilterSchema = z
   .object({
     enabled: z.boolean(),
     type: z.enum(['sponge', 'hob', 'canister', 'sump']),
+    debris: OrganicsSchema,
+    septic: OrganicsSchema,
   })
   .strict();
 
@@ -370,6 +373,7 @@ const AlertStateSchema = z
     highNitrate: z.boolean(),
     lowOxygen: z.boolean(),
     highCo2: z.boolean(),
+    deadBody: z.boolean(),
   })
   .strict();
 
@@ -407,6 +411,7 @@ const DecompositionConfigSchema = z
     anaerobicShare: z.number().min(0),
     settlingRate: z.number().min(0),
     settlingHalfTurnover: z.number(),
+    trappedShare: z.number().min(0),
   })
   .strict();
 
@@ -479,8 +484,13 @@ const WaterChemistryConfigSchema = z
     calciteGrowthShare: z.number().min(0),
     tanninLeachRate: z.number().min(0),
     tanninPka: z.number(),
-    aquaSoilExchangeRate: z.number().min(0),
+    bedExchangeRate: z.number().min(0),
     aquaSoilHalfLoadHardness: z.number().min(0),
+    phosphateHalfLoad: z.number().min(0),
+    phosphatePerIron: z.number().min(0),
+    ironOxidationRate: z.number().min(0),
+    ironReductionRate: z.number().min(0),
+    ironOxygenHalfSaturation: z.number().min(0),
   })
   .strict();
 
@@ -566,6 +576,7 @@ const LivestockConfigSchema = z
     femaleBufferTurnover: z.number().min(0),
     eggSensitivity: z.number().min(0),
     eggFinding: z.number().min(0),
+    carrionHalfSaturation: z.number().min(0),
     searchRate: z.number().min(0),
     preyVulnerabilityExponent: z.number().positive(),
     fryHiding: z.number().min(0),

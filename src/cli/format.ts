@@ -117,7 +117,7 @@ export function renderObserve(session: Session): string {
     `**Other** waste ${shown('waste', 2)}g · ${ALGAE_KINDS.map(
       (kind) =>
         `${ALGAE[kind].name.toLowerCase()} ${shown(BLOOM_READING[kind], 1)} (condition ${round(state.algae[kind].condition, 0)}%)`
-    ).join(' · ')} · food ${shown('food', 2)}g`,
+    ).join(' · ')} · food ${shown('food', 2)}g · bodies ${shown('bodies', 2)}g · filter ${shown('filter_flow', 0)} L/h, ${shown('debris', 2)}g trapped`,
     '',
     `**Fish (${state.fish.length})** ${
       state.fish.length ? `avg health ${shown('fish_health', 0)}%` : '—'

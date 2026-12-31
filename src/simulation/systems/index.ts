@@ -22,8 +22,10 @@ export {
   rotPace,
   poolShares,
   rotShare,
+  lostShare,
   decompose,
   decomposePools,
+  filterFlush,
   type PoolShares,
   type PoolHour,
 } from './decomposition.js';

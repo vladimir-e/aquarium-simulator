@@ -2,7 +2,7 @@
  * The colonies' hour — each species' pooled stock through the fish's: its
  * loads follow the water, its budget runs, it eats, and its condition moves.
  * Low condition thins it at the rate a plant sheds at and old age at a steady
- * one, and condition 0 is the whole colony dead; the bodies are waste. The fish
+ * one, and condition 0 is the whole colony dead; the bodies are left lying. The fish
  * hunt it as they do fry, its habitat its cover, and it outgrows their mouths but
  * never their speed; what they catch is theirs to eat.
  * Animals die whole, by the tank's draw.
@@ -18,7 +18,7 @@ import { addOrganics, NO_ORGANICS, portion, scaleOrganics, type Organics } from 
 import { hourlyDraws } from '../../core/kinetics.js';
 import { sum } from '../../core/sum.js';
 import { bloomParams } from '../../flora/params.js';
-import { mapPools } from '../../resources/index.js';
+import { mapForage } from '../../resources/index.js';
 import { animalBenefits, animalStressors, type AnimalExposure } from '../../systems/animal-health.js';
 import type { Pace } from '../../systems/digestion.js';
 import { hunterOf, openShare, type Carcass } from '../../systems/predation.js';
@@ -50,7 +50,7 @@ export interface ColonyHour extends ColonyBudgetHour {
   eaten: Record<ColonyFood, Organics>;
   /** What the hour costs it on average. */
   losses: ColonyLosses;
-  /** What low condition and old age leave of it as waste, on average. */
+  /** What low condition and old age leave of it as bodies, on average. */
   shedding: Organics;
   /** The colony the hour leaves, null where it died. */
   next: Colony | null;
@@ -80,10 +80,12 @@ export interface ColoniesResult {
 export interface ColoniesBreath {
   /** What each asks of the food in the water, which they share with the fish. */
   foodAsks: Ask[];
+  /** And of the bodies. */
+  carrionAsks: Ask[];
   /** What they pass, excrete and burn, and the mulm and waste they eat. */
   effects: Effect[];
-  /** The hour lived out in the tank as the flora left it and in the water it `breathed`, each colony having eaten its share of `food`. */
-  settle: (planted: SimulationState, breathed: Resources, food: readonly Organics[]) => ColoniesResult;
+  /** The hour lived out in the tank as the flora left it and in the water it `breathed`, each colony having eaten its share of the `food` and the `carrion`. */
+  settle: (planted: SimulationState, breathed: Resources, food: readonly Organics[], carrion: readonly Organics[]) => ColoniesResult;
 }
 
 type LivingTank = Pick<SimulationState, 'fish' | 'colonies' | 'resources' | 'equipment' | 'plants' | 'algae'>;
@@ -130,11 +132,11 @@ export function openColonies(
   const { temperature, water } = tank.resources;
   const habitat = colonyHabitat(tank);
   const pools: Record<ColonyFood, Organics> = {
-    ...mapPools((pool) => organicPool(tank, pool)),
+    ...mapForage((pool) => organicPool(tank, pool)),
     film: filmOrganics(tank, config),
   };
   const density = (food: ColonyFood): number => (habitat > 0 ? pools[food].grams / habitat : 0);
-  const densities = { ...mapPools(density), film: density('film') };
+  const densities = { ...mapForage(density), film: density('film') };
 
   const hunters = tank.colonies.length > 0 ? tank.fish.map((fish, i) => hunterOf(fish, { ...paces[i], omega: 1 }, livestock)) : [];
 
@@ -174,14 +176,14 @@ export function openColonies(
       ]),
     ];
 
-    const settle = (planted: SimulationState, breathed: Resources, food: readonly Organics[]): ColoniesResult => {
+    const settle = (planted: SimulationState, breathed: Resources, food: readonly Organics[], carrion: readonly Organics[]): ColoniesResult => {
       if (tank.colonies.length === 0) return { state: planted, effects: [], hours: [], catches: [] };
       // The film grew over the hour the colonies asked in, so each takes its share of what stands now.
       const standing = filmOrganics(planted, config);
       const grazed = film.map(({ grams }) => (pools.film.grams > 0 ? grams / pools.film.grams : 0));
       const rng = { ...planted.rng };
       const settled = hours.map((hour, i): ColonyHour & { remains: Organics; catches: Carcass[] } => {
-        const eaten = { food: food[i], waste: waste[i], mulm: mulm[i], film: scaleOrganics(standing, grazed[i]) };
+        const eaten = { food: food[i], carrion: carrion[i], waste: waste[i], mulm: mulm[i], film: scaleOrganics(standing, grazed[i]) };
         const fed = { ...hour.colony, gut: addOrganics(hour.colony.gut, ...Object.values(eaten)) };
         const vitality = computeColonyVitality(tank.colonies[i], hour, { ...planted, resources: breathed }, livestock);
         const condition = vitality.newCondition;
@@ -221,13 +223,13 @@ export function openColonies(
             draft.logs.push(createLog(draft.tick, 'simulation', 'warning', `${name} colony died out`, 'colony-died'));
           }
         }),
-        effects: poolEffect('waste', addOrganics(NO_ORGANICS, ...settled.map(({ remains }) => remains)), 'colony-death'),
+        effects: poolEffect('carrion', addOrganics(NO_ORGANICS, ...settled.map(({ remains }) => remains)), 'colony-death'),
         hours: settled,
         catches: settled.flatMap(({ catches }) => catches),
       };
     };
 
-    return { foodAsks: asks('food'), effects, settle };
+    return { foodAsks: asks('food'), carrionAsks: asks('carrion'), effects, settle };
   };
 }
 

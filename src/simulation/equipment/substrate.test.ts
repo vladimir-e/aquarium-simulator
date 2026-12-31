@@ -1,7 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { produce } from 'immer';
 import {
+  bedExchange,
   calculateBedLeak,
+  calculateIronRusted,
+  calculatePhosphateExchange,
   calculateSoilExchange,
   freshSubstrate,
   getSubstrateKhReserve,
@@ -18,8 +21,9 @@ import {
 import { createSimulation, type Resources, type SimulationState } from '../state.js';
 import { getKhMass } from '../resources/helpers.js';
 import { waterChemistryDefaults } from '../config/water-chemistry.js';
-import { mapNutrients, NUTRIENTS, nutrientsDefaults } from '../config/nutrients.js';
+import { mapNutrients, NUTRIENTS, nutrientsDefaults, ZERO_NUTRIENTS } from '../config/nutrients.js';
 import { DEFAULT_CONFIG } from '../config/index.js';
+import { sum } from '../core/sum.js';
 import { deltaOf } from '../tests/effects.js';
 import { atRecipe, NO_ORGANICS, portion, scaleOrganics } from '../core/organics.js';
 import { LEAN, organicsCloseTo } from '../tests/organics.js';
@@ -125,11 +129,15 @@ describe('substrateUpdate', () => {
     const leaked = calculateBedLeak(state.equipment.substrate.nutrients, nutrientsDefaults);
 
     for (const n of NUTRIENTS) {
-      const leak = effects.find((effect) => effect.resource === n && effect.source === 'substrate-leak');
-      expect(leak?.delta).toBeGreaterThan(0);
-      expect(leak?.delta).toBe(leaked[n]);
-      expect(next.equipment.substrate.nutrients[n]).toBeCloseTo(state.equipment.substrate.nutrients[n] - leaked[n], 12);
+      const moved = (source: string): number =>
+        sum(effects.flatMap((effect) => (effect.resource === n && effect.source === source ? [deltaOf(effect)] : [])));
+      expect(moved('substrate-leak')).toBe(leaked[n]);
+      expect(next.equipment.substrate.nutrients[n]).toBeCloseTo(
+        state.equipment.substrate.nutrients[n] - moved('substrate-leak') - moved('substrate-binding'),
+        12
+      );
     }
+    for (const n of ['nitrate', 'potassium', 'iron'] as const) expect(leaked[n]).toBeGreaterThan(0);
   });
 
   it('leaks nothing once the store is empty', () => {
@@ -157,10 +165,14 @@ describe('calculateBedLeak', () => {
   it('is a share of what the bed holds, so the leak tapers as it empties', () => {
     const full = getSubstrateNutrients('aqua_soil', 100);
     const half = mapNutrients((n) => full[n] / 2);
-    for (const n of NUTRIENTS) {
+    for (const n of ['nitrate', 'potassium', 'iron'] as const) {
       expect(calculateBedLeak(full)[n]).toBeCloseTo(full[n] * nutrientsDefaults.bedLeakRate, 12);
       expect(calculateBedLeak(half)[n]).toBeCloseTo(calculateBedLeak(full)[n] / 2, 12);
     }
+  });
+
+  it('is none of its phosphate, which only its sites give back', () => {
+    expect(calculateBedLeak(getSubstrateNutrients('aqua_soil', 100)).phosphate).toBe(0);
   });
 });
 
@@ -182,12 +194,11 @@ describe('calculateSoilExchange', () => {
     water: 100,
   });
 
-  it('takes from a fresh bed’s water in proportion to what it holds', () => {
+  it('takes from a fresh bed’s water all but in proportion to what it holds', () => {
     expect(calculateSoilExchange(hardness(2), fresh, 100)).toBeGreaterThan(0);
-    expect(calculateSoilExchange(hardness(4), fresh, 100)).toBeCloseTo(
-      2 * calculateSoilExchange(hardness(2), fresh, 100),
-      10
-    );
+    const twice = calculateSoilExchange(hardness(4), fresh, 100) / calculateSoilExchange(hardness(2), fresh, 100);
+    expect(twice).toBeGreaterThan(1.99);
+    expect(twice).toBeLessThan(2);
   });
 
   it('is limited by whichever hardness runs short', () => {
@@ -210,10 +221,9 @@ describe('calculateSoilExchange', () => {
   it('gives back only what it has taken, however acid the water', () => {
     expect(calculateSoilExchange(hardness(0), fresh, 100)).toBeCloseTo(0, 12);
     expect(calculateSoilExchange(hardness(-2, 5), fresh, 100)).toBeCloseTo(0, 12);
-    expect(calculateSoilExchange(hardness(0), loaded(0.4), 100)).toBeCloseTo(
-      2 * calculateSoilExchange(hardness(0), loaded(0.2), 100),
-      10
-    );
+    const twice = calculateSoilExchange(hardness(0), loaded(0.4), 100) / calculateSoilExchange(hardness(0), loaded(0.2), 100);
+    expect(twice).toBeGreaterThan(1.99);
+    expect(twice).toBeLessThan(2.05);
   });
 
   it('exchanges nothing over an inert bed', () => {
@@ -292,5 +302,58 @@ describe('substrateUpdate on alkalinity', () => {
       draft.resources.water = 0;
     });
     expect(substrateUpdate(drained).effects.some((effect) => effect.resource === 'kh')).toBe(false);
+  });
+});
+
+describe('bedExchange', () => {
+  it('never takes more than the water holds nor gives more than the bed does, however few its sites or fast its pace', () => {
+    for (const sites of [0, 1e-9, 1, 1e6]) {
+      for (const rate of [0.01, 1, 1e6]) {
+        for (const [dissolved, held] of [[0, 0], [0, 50], [50, 0], [50, 500]] as const) {
+          const taken = bedExchange({ dissolved, held, sites, halfLoad: 10 }, rate);
+          expect(taken).toBeLessThanOrEqual(dissolved + 1e-9);
+          expect(taken).toBeGreaterThanOrEqual(-held - 1e-9);
+        }
+      }
+    }
+  });
+
+  it('comes to rest where Langmuir has it, from either side', () => {
+    for (const [dissolved, held] of [[100, 0], [0, 100]] as const) {
+      let water = dissolved;
+      for (let hour = 0; hour < 20000; hour++) water -= bedExchange({ dissolved: water, held: dissolved + held - water, sites: 80, halfLoad: 20 }, 0.05);
+      const bound = dissolved + held - water;
+      expect(bound).toBeCloseTo((80 * water) / (20 + water), 6);
+    }
+  });
+});
+
+describe('calculatePhosphateExchange', () => {
+  const water = { phosphate: 200, water: 100 };
+
+  it('is taken up most by soil, less by sand and gravel, and not by a floor with nothing on it', () => {
+    const [soil, sand, gravel, none] = (['aqua_soil', 'sand', 'gravel', 'none'] as const).map((type) =>
+      calculatePhosphateExchange(water, { type, nutrients: ZERO_NUTRIENTS }, 100)
+    ) as [number, number, number, number];
+    expect(soil).toBeGreaterThan(sand);
+    expect(sand).toBeGreaterThan(gravel);
+    expect(gravel).toBeGreaterThan(0);
+    expect(none).toBe(0);
+  });
+
+  it('finds more sites the more iron has rusted into the bed, and loses them with it', () => {
+    const over = (iron: number): number =>
+      calculatePhosphateExchange(water, { type: 'gravel', nutrients: { ...ZERO_NUTRIENTS, iron, phosphate: 450 } }, 100);
+    expect(over(1000)).toBeGreaterThan(over(0));
+    expect(over(0)).toBeLessThan(0);
+  });
+});
+
+describe('calculateIronRusted', () => {
+  it('drops iron out of airy water, and gives the bed’s back as the oxygen goes', () => {
+    expect(calculateIronRusted({ iron: 10, oxygen: 8 }, 0)).toBeGreaterThan(0);
+    expect(calculateIronRusted({ iron: 10, oxygen: 0 }, 0)).toBeCloseTo(0, 12);
+    const given = [8, 1, 0.1, 0].map((oxygen) => -calculateIronRusted({ iron: 0, oxygen }, 100));
+    expect(given.every((mg, i) => mg > 0 && (i === 0 || mg > given[i - 1]!))).toBe(true);
   });
 });

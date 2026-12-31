@@ -49,6 +49,7 @@ function resourcesAt(ppm: Partial<FormVector>): Resources {
     airFlow: 0,
     food: NO_ORGANICS,
     waste: NO_ORGANICS,
+    carrion: NO_ORGANICS,
     ammonia: (ppm.ammonia ?? 0) * WATER,
     nitrite: 0,
     nitrate: (ppm.nitrate ?? 0) * WATER,

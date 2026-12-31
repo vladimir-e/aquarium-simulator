@@ -39,7 +39,10 @@ export type ResourceKey =
   | 'light'
   | 'food'
   | 'waste'
+  | 'carrion'
   | 'mulm'
+  | 'debris'
+  | 'septic'
   | 'ammonia'
   | 'nitrite'
   | 'nitrate'
@@ -104,17 +107,32 @@ export const guildIn = (colonies: Colonies, guild: Guild, habitat: Habitat): num
 export const guildPopulation = (colonies: Colonies, guild: Guild): number =>
   sum(HABITATS.map((habitat) => guildIn(colonies, guild, habitat)));
 
-export const ORGANIC_POOLS = ['food', 'waste', 'mulm'] as const;
+/** The pools animals pick over: food and waste in the water, the bodies of the dead, and the bed's mulm. */
+export const FORAGE_POOLS = ['food', 'waste', 'carrion', 'mulm'] as const;
+export type ForagePool = (typeof FORAGE_POOLS)[number];
 
-/** The organic pools, the bed's mulm among them: they move by organics, so their grams never move without their content. */
-export type OrganicResourceKey = (typeof ORGANIC_POOLS)[number];
+/** Every pool that rots: those, and the debris the filter has trapped. */
+export const ORGANIC_POOLS = [...FORAGE_POOLS, 'debris'] as const;
+export type OrganicPool = (typeof ORGANIC_POOLS)[number];
+
+/** All organic matter outside the living, what rotted in the filter and has yet to leave it included: it moves by organics, so its grams never move without their content. */
+const ORGANIC_RESOURCES = [...ORGANIC_POOLS, 'septic'] as const;
+export type OrganicResourceKey = (typeof ORGANIC_RESOURCES)[number];
 
 export type ScalarResourceKey = Exclude<ResourceKey, OrganicResourceKey>;
 
-export function mapPools<T>(value: (pool: OrganicResourceKey) => T): Record<OrganicResourceKey, T> {
-  return Object.fromEntries(ORGANIC_POOLS.map((pool) => [pool, value(pool)])) as Record<OrganicResourceKey, T>;
-}
+export const mapForage = <T>(value: (pool: ForagePool) => T): Record<ForagePool, T> => ({
+  food: value('food'),
+  waste: value('waste'),
+  carrion: value('carrion'),
+  mulm: value('mulm'),
+});
+
+export const mapPools = <T>(value: (pool: OrganicPool) => T): Record<OrganicPool, T> => ({
+  ...mapForage(value),
+  debris: value('debris'),
+});
 
 export function isOrganicPool(resource: ResourceKey): resource is OrganicResourceKey {
-  return (ORGANIC_POOLS as readonly ResourceKey[]).includes(resource);
+  return (ORGANIC_RESOURCES as readonly ResourceKey[]).includes(resource);
 }

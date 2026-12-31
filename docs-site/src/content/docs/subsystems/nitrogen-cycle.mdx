@@ -20,7 +20,7 @@ to keep earning.
 |---|---|---|
 | Two kinds of ammonia oxidiser | <Badge text="settled" variant="success" /> | *Nitrosomonas* and comammox *Nitrospira*, two entries of one model on [their own measured traits](#two-kinds-of-ammonia-oxidiser). Which holds a filter is competition for the same ammonia, never a clock. Ammonia-oxidising archaea, the third kind filters carry, are not modelled. |
 | Three-stage chain | <Badge text="settled" variant="success" /> | Compound mass converts through the molecular weights in `src/simulation/core/`; no tunable restates one. |
-| Ammonia source | <Badge text="settled" variant="success" /> | Every organic pool rots — food and waste in the water, the bed's mulm where it lies — releasing what its composition holds. |
+| Ammonia source | <Badge text="settled" variant="success" /> | Every organic pool rots — food, waste and the bodies of the dead in the water, the bed's mulm and the filter's debris where they lie — releasing what its composition holds. |
 | Processing capacity | <Badge text="settled" variant="success" /> | Population × per-cell throughput × supply × air, with no volume term — the same colony clears the same mass in a nano and a 300 L. |
 | Substrate limitation | <Badge text="settled" variant="success" /> | Monod on free NH₃ for AOB and on nitrite for NOB, so a cycled tank holds a trace in alkaline water and more as the pH falls, and a pulse stands until the colony works it down. *Nitrosomonas* run on our own fit to points read off a replotted growth figure; oxidation in the same lineage half-saturates anywhere from 0.5 to 4.4 µM, and at the top of that they would never start a tank. |
 | Colony growth and decay | <Badge text="settled" variant="success" /> | Growth scaled by utilization, tapering as a colony fills its surface; unconditional maintenance decay of 0.08 a day at 20 °C, measured in an enriched nitrifying culture (Salem et al., 2006) and taken for every kind: no measurement of the ammonia oxidisers' own stands behind it. The doublings are cultures' too, so growth is quoted with that decay added back. |
@@ -28,13 +28,13 @@ to keep earning.
 | Delivery | <Badge text="settled" variant="success" /> | Every habitat has a finite one: ammonia, nitrite and oxygen inside it settle where what the water brings pays what the colony takes. Open surfaces are fed by diffusion over a film the current thins. |
 | Porewater exchange | <Badge text="scaffolding" variant="caution" /> | One hand-set pace for every bed: gravel passes no more water than sand or soil. Plant leaves carry no biofilm. |
 | Media surface | <Badge text="scaffolding" variant="caution" /> | One hand-set area per filter class, what a few litres of foam or ceramic rings offer at 300–1,000 m²/m³. Only a heavily stocked tank comes near filling it. |
-| A stopped filter | <Badge text="scaffolding" variant="caution" /> | Media whose flow stops breathe their water airless, and their colony stops working and decays at 0.06 a day at 20 °C, the enriched culture's pace without oxygen; the upkeep's oxygen cost is hand-set. Keepers give stopped media 4 to 24 hours, which no measured decay reaches: the debris that rots in a real filter and flushes out on restart is not modelled. |
+| A stopped filter | <Badge text="scaffolding" variant="caution" /> | Media whose flow stops breathe their water airless, and their colony stops working and decays at 0.06 a day at 20 °C, the enriched culture's pace without oxygen; the upkeep's oxygen cost is hand-set. Keepers give stopped media 4 to 24 hours, which no measured decay reaches. What rots in them meanwhile is held and [flushed out on the restart](/subsystems/equipment/#debris), hundredths of a ppm of ammonia in an ordinary tank and some two tenths in a crowded, overfed one: it kills no colony. Sulfide, and the oxygen airless products take on their way out, are not modelled. |
 | Oxygen limitation | <Badge text="settled" variant="success" /> | Monod on every kind, NOB's half-saturation the highest — 0.54 mg/L for an enriched *Nitrospira* culture (Blackburne et al., 2007) against 0.3 for *Nitrosomonas* and the comammox enrichments' 0.1 — which is where standing nitrite comes from. Death climbs only once the oxygen is all but gone. |
 | Ammonia overdose | <Badge text="settled" variant="success" /> | Free NH₃ slows NOB, smoothly and from the first trace, and leaves AOB alone — why an overdosed cycle sticks on nitrite. |
 | Nitrous acid | <Badge text="scaffolding" variant="caution" /> | The share of the nitrite standing as HNO₂ (Anthonisen et al., 1976) slows every kind. In mg/L of HNO₂-N, *Nitrosomonas* oxidise at half pace at 0.5, and grow slower from 0.1 and not at all by 0.4 (Vadivelu et al., 2006); the curve has no stop in it, so growth's half pace is hand-set midway, at 0.25. Comammox take the same two, unmeasured. NOB's 0.03 is a threshold in its source (Blackburne et al., 2007), taken as half pace for oxidation and growth alike. |
 | Acid on the cells themselves | <Badge text="scaffolding" variant="caution" /> | One smooth limb per kind, on oxidation and growth alike, its slope hand-set: a tenth of the pace left half a unit below its midpoint. Comammox's midpoint, pH 6.5, lies among four cultures: two lake enrichments stop at pH 6 (Coon, 2024), *Nitrospira* sp. BO4 barely notices 6.3 (Ghimire, 2023), and *N. inopinata* grows at 6.5 at three fifths of its pace (Liu et al., 2026); it sets how high an old acid tank's ammonium stands. The other two are hand-set: *Nitrosomonas*'s 5.7 between G5-7, whose loss at pH 6 its thinner NH₃ accounts for (French et al., 2012), and *N. eutropha*, which stops at 5.4 (Fumasoli et al., 2015); NOB's 5.2 only on [a bound](#acid-water), no more acid-sensitive than *Nitrosomonas*. Two points from *N. acidotolerans*, a pond strain (Kim et al., 2025), fall inside it; *N. defluvii* (Wegen et al., 2019) and a sludge that stops at 6.5 (Jiménez et al., 2011) fall outside, which is open. Biofilms argue for lower midpoints: they nitrify hard near pH 4, with no milder water inside them, on kinds close to *N. oligotropha* and *Nitrospira* (Gieseke et al., 2006), and reactors at pH 4.3 and under run on *Nitrosomonas* at rates like those at their best pH (Tarre & Green, 2004). How far the midpoints should move for that is open. No alkaline limb, though G5-7 grows at half its best at 8.5. |
 | The nitrite the same cell carries | <Badge text="settled" variant="success" /> | Comammox run the second oxidation themselves, on their own measured nitrite curve — 12.5 µM and 0.71 of their ammonia throughput per atom of N ("Ca. N. kreftii", Sakoula et al., 2021). What escapes them is what their curve leaves, and it is the nitrite oxidisers' to clear, with every milligram *Nitrosomonas* make. |
-| Filter clean and media swap | <Badge text="scaffolding" variant="caution" /> | Each takes its share of the media's colony at once, at hand-set shares. |
+| Filter clean and media swap | <Badge text="scaffolding" variant="caution" /> | Each takes its share of the media's colony, and of the debris in them, at once, at hand-set shares. |
 | Shedding and resettling | <Badge text="scaffolding" variant="caution" /> | The water shears cells off every colony, harder the faster it passes, and they settle wherever there is room and flow, so fresh media are seeded by the rest of the tank. The rate is hand-set, and the flow that shears at half of it rides `briskFilm`, a tunable set for delivery. |
 | Temperature | <Badge text="settled" variant="success" /> | Oxidation and growth on one thermal performance curve, best just under 32 °C; decay on its Arrhenius rise alone. Heat past the optimum shrinks a colony. |
 | Seeding | <Badge text="settled" variant="success" /> | A trickle of each kind per litre of water that never stops, so every kind is always present and grows the moment it has feedstock — no concentration gate. |
@@ -44,7 +44,8 @@ to keep earning.
 | N mass conservation | <Badge text="settled" variant="success" /> | Water, organics, the bed's store and every body — plant and bloom tissue and stores, fish, colonies, their guts and their clutches — conserve N per atom, whichever form it was taken in. It enters only as food, fertilizer, root tabs and stocked fish, colonies and plants, and leaves only with water changes, the gravel vac and the fish, colonies and plants taken out. |
 | Colony sizing on inert beds | <Badge text="settled" variant="success" /> | A colony grows to the load it is fed, not to the surface under it, so an inert bed's smaller surface lowers the ceiling without setting the cycling clock. |
 | Nitrogen alerts | <Badge text="settled" variant="success" /> | Free NH₃, nitrite and nitrate alert at the shared `*_EDGE`s, the lines every fish's own edge is read off. |
-| Bed disturbance | <Badge text="scaffolding" variant="caution" /> | Lifting hardscape stirs one slot's share of the bed per piece, and uprooting a plant its own patch: that share of the mulm comes loose as waste and its biofilm is scraped off. The bed holds days to weeks of the tank's waste, so a rescape shows as a bump the colony works down. |
+| A body's rot | <Badge text="scaffolding" variant="caution" /> | One rate for every body, a sixth of it a day at 20 °C, hand-set between the tenth large carcasses lose and the more that keepers see a small fish lose. A small body rots no faster than a big one. |
+| Bed disturbance | <Badge text="scaffolding" variant="caution" /> | Lifting hardscape stirs one slot's share of the bed per piece, and uprooting a plant its own patch: that share of the mulm comes loose as waste and its biofilm is scraped off. The bed holds days to weeks of the tank's waste, so a rescape shows as a bump the colony works down: next to nothing in a kept tank, half a ppm in one long overfed. The water does not cloud. |
 | Denitrification | <Badge text="missing" variant="danger" /> | Nitrate has no biological sink. It leaves only through plant growth and water changes, so an unplanted tank accumulates it without bound. |
 | Nitrous acid's own decay | <Badge text="missing" variant="danger" /> | HNO₂ breaks down to nitrate and NO without a cell, on the square of its concentration. At the nitrite and the pH a tank rests at that is under a hundredth of it a day; below pH 4.5 it would matter. |
 | Nitrification acidity | <Badge text="settled" variant="success" /> | Stoichiometric: the 2 H⁺ each NH₄⁺ releases spend two equivalents of KH, 7.14 mg CaCO₃ per mg of nitrogen, against the one ammonia took up as it was minted — the account is on [Water & gases](/subsystems/water-and-gases/#kh-and-ph). A tank that nitrifies without water changes loses its buffer and its pH, and the falling pH stalls the cycle. |
@@ -55,7 +56,7 @@ to keep earning.
 
 | Stage | Reaction | Run by |
 |---|---|---|
-| 1 · Rot | food, waste, mulm (g) → NH₃ + PO₄ + K + Fe (mg) + CO₂ | Decomposers, first order on each pool at what it holds — see [where the ammonia comes from](#where-the-ammonia-comes-from) |
+| 1 · Rot | food, waste, bodies, mulm, filter debris (g) → NH₃ + PO₄ + K + Fe (mg) + CO₂ | Decomposers, first order on each pool at what it holds — see [where the ammonia comes from](#where-the-ammonia-comes-from) |
 | 2 · Ammonia oxidation | NH₄⁺ + 1.5 O₂ → NO₂⁻ + 2 H⁺ + H₂O | AOB, saturating on what is dissolved |
 | 3 · Nitrite oxidation | NO₂⁻ + 0.5 O₂ → NO₃⁻ | NOB, and the comammox that made it, each saturating on what is dissolved |
 
@@ -80,11 +81,13 @@ never quoted separately. A tank that cannot run the reaction does not pay for it
 
 | Stock | Fills it | Drains it | Unit |
 |---|---|---|---|
-| `food` | Feeding, at the food's composition | Fish eating; rot; settling into the bed | g |
-| `waste` | Fish feces, dead fish and eggs, plant and bloom shedding and die-back, scrubbed film, a disturbed bed | Rot; settling into the bed | g |
+| `food` | Feeding, at the food's composition | Fish eating; rot; settling into the bed; the filter | g |
+| `waste` | Fish feces, dead eggs, plant and bloom shedding and die-back, scrubbed film, a disturbed bed | Rot; settling into the bed; the filter | g |
+| `carrion` | Dead fish, snails and shrimp, whole | Rot; fish, snails and shrimp eating; the keeper's net | g |
 | mulm | Food, waste and green water settling; a fresh bed's own organics | Rot; a gravel vac; disturbance, back into `waste` | g |
+| the filter's `debris` | Food and waste trapped | Rot; a rinse or a swap | g |
 | `ammonia` | Rot; fish gill excretion — a meal's excess and every gram burned | Plant and bloom growth, from what the colony left; AOB oxidation; water change removes proportional mass | mg |
-| `phosphate` · `potassium` · `iron` | Rot, at what each pool holds; fish excretion; fertilizer dosing; the bed's leak | Plant and bloom growth; water change | mg |
+| `phosphate` · `potassium` · `iron` | Rot, at what each pool holds; fish excretion; fertilizer dosing; the bed | Plant and bloom growth; water change; the bed, for phosphate and iron | mg |
 | `nitrite` | AOB oxidation, × 2.702 | The comammox's own second step; NOB oxidation; water change | mg |
 | `nitrate` | NOB oxidation, × 1.348; fertilizer dosing; the bed's leak | Plant and bloom growth, for the nitrogen ammonia leaves; water change | mg |
 | `surfaceNitrosomonas` · `surfaceComammox` · `surfaceNob` | Settling cells; growth on utilization, on the room left | Maintenance decay; shedding; suffocation; a disturbed or swapped bed, for what coats its top; a lifted piece | units of 10⁶ cells |
@@ -93,8 +96,8 @@ never quoted separately. A tank that cannot run the reaction does not pay for it
 | `oxygen` | Gas exchange, elsewhere | Aerobic rot, 32/12 of the carbon it oxidises; 2.819 mg per mg NH₃ and 0.348 mg per mg NO₂⁻ oxidised; the colonies' upkeep | mg/L |
 
 A water change dilutes the three nitrogen compounds but leaves the food and
-waste standing in the water; only a gravel vac takes organic matter out, and
-only the mulm in the bed.
+waste standing in the water. Organic matter leaves by the gravel vac, from the
+bed, by a filter clean, from the media, and by the net, which takes the dead.
 
 ### Storage is mass, not concentration
 
@@ -383,19 +386,29 @@ pace, taking over as the oxygen runs out. What rots releases what the pool is
 made of — its nitrogen as ammonia, its phosphorus, potassium and iron to the
 water, its carbon as CO₂. Food and waste also settle into the bed as mulm,
 fastest in still water and halving at `settlingHalfTurnover` tank turnovers an
-hour; a bare bottom holds none. Every pool moves its content with its grams, so
+hour; a bare bottom holds none. The filter [strains out](/subsystems/equipment/#debris)
+more of both the faster it turns the tank over. Every pool moves its content with its grams, so
 the nitrogen in the bed is the nitrogen that left the water.
 
 | Pool | Where | Half-life, 25 °C, oxygenated |
 |---|---|---|
 | `food` | The water | ~14 h |
 | `waste` | The water | ~1.5 d |
+| `carrion` | Where the dead lie | ~3 d |
 | mulm | The bed | ~10 d |
+| `debris` | The filter | ~10 d |
 
 A fish excretes the rest at its gills: a meal's nitrogen past what its reserve
 builds, and every gram of reserve it burns
 ([Livestock](/subsystems/livestock/#the-ledger)) — so a richer food makes more
 ammonia.
+
+A dead animal is a body, not waste: it lies whole, rots over a week, and can be
+taken out while it lasts. Fish pick at it as far as their guts have room, and
+snails and shrimp eat it as they do leftover food, so a small fish dead in a
+community is gone in a day or two and one dead alone is not. A plant dies as it
+sheds, soft tissue in the waste: its leaves have gone piece by piece before it
+does.
 
 A fresh bed's mulm rots down until what settles in balances what rots. A water
 change can vacuum the bed, taking a share of its mulm out of the tank.

@@ -20,7 +20,7 @@ unchanged, with the message explaining why.
 | Refusal discipline | <Badge text="settled" variant="success" /> | Every action taking a number refuses a non-finite one *before* its own bounds. A comparison against `NaN` is false, so an unguarded bound would write it into a resource nothing downstream ever clears. |
 | Water change | <Badge text="settled" variant="success" /> | Removes proportional dissolved mass, then blends temperature and both gases by volume against the tap and brings in the tap's KH and GH. The one verb with real physics in it. |
 | Feed · dose · root tab · stocking | <Badge text="settled" variant="success" /> | Bounded writes to a single stock, with the consequences left to the tick. |
-| Filter clean · media swap | <Badge text="scaffolding" variant="caution" /> | Each takes a share of the media's colony at once. The share a rinse keeps is hand-set for each water, and with no debris modelled in the filter a clean has no upside yet. |
+| Filter clean · media swap | <Badge text="scaffolding" variant="caution" /> | Each takes a share of the media's colony and of the debris clogging them at once, so a clean buys flow back with bacteria. The shares are hand-set. |
 | Scrub | <Badge text="scaffolding" variant="caution" /> | Clears the walls' share of every bloom's habitat, read off the tank's geometry and hardscape. Coverage is one figure over the habitat, so what the floor and hardscape held spreads back over the glass at once, and a second scrub takes the walls' share of it again. |
 | Top-off | <Badge text="settled" variant="success" /> | Fills to capacity with tap water, which brings its temperature, gases, KH and GH as a water change's does. |
 | Trim | <Badge text="settled" variant="success" /> | An absolute size inside a unit's own range — one plant, one family or the whole planting — and the cut leaves the tank. |
@@ -59,14 +59,15 @@ diverge the moment their keepers act differently.
 | Dose | millilitres | the four nutrient pools, by the fertilizer ratio | non-finite, below the minimum or above the maximum |
 | Dose ammonia | ppm | `ammonia` up by that much, as ammonium chloride, so no KH moves with it — what feeds a cycle without fish | non-finite or not positive, or the tank is empty |
 | Root tab | a whole number of tabs | the bed's nutrient store, by `rootTab` per tab | not a whole number from 1 to `MAX_ROOT_TABS`, or no bed |
-| Clean the filter | tank or tap water | the media's two colonies, down to the share that water leaves them | any other water |
-| Swap the media | a share in `(0, 1]`, all of them by default | the media's two colonies, down by the share replaced | non-finite or outside its range |
+| Clean the filter | tank or tap water | the media's two colonies, down to the share that water leaves them; nine tenths of the debris, out of the tank | any other water |
+| Swap the media | a share in `(0, 1]`, all of them by default | the media's two colonies and the debris, down by the share replaced | non-finite or outside its range |
 | Scrub algae | — | the film on the glass walls, into `waste`: the film's coverage down by the walls' share of its habitat, what is left spread back over the glass; green water floats free of it | nothing on the glass |
 | Trim plants | a target size, optionally one plant id or one family id | every plant above the target down to it — of that family, or just the named plant | target outside `[MIN_PLANTABLE_SIZE, 100]`, nothing above the target, plant not found |
 | Add plant | species, optional size | a unit founding its own family, fed and stocked, at condition 100 | unknown species, size outside `[MIN_PLANTABLE_SIZE, 100]`, not enough floor for its footprint |
 | Remove plant | plant id | the plant leaves the array; a rooted one disturbs its footprint's share of the bed | not found |
 | Add fish | species, optional size in % of grown length, optional sex | a fish the shop raised to that size (see [Livestock](/subsystems/livestock/#individual-variation)), with sampled sex unless one is named, hardiness offset, health jitter and survival threshold | unknown species, size outside its hatchling's to `MAX_STOCKED_SIZE`, a sex other than male or female, or the physical mass ceiling reached |
 | Remove fish | fish id | the fish leaves the array | not found |
+| Remove bodies | — | every dead fish, snail and shrimp still lying in the tank, out of it | none there |
 | Sell fry | — | every fish that reads as fry: short of puberty and under half its grown length. A juvenile — past half but short of puberty — and an adult stay | no fry in the tank |
 | Add colony | species, head count | that many fed snails or shrimp, joining a colony already there at the mean of the two conditions and loads | unknown species, not a whole number of 1 or more, or the physical mass ceiling reached |
 | Remove colony | species, a share in `(0, 1]`, all of it by default | that share of the colony picked out, taken from the tank | no such colony, or a share outside its range |
@@ -95,7 +96,7 @@ what a trim does to a plant.
 | Water | refilled to capacity, so a change is also a top-off |
 | Bed | with a vacuum share, the bed's mulm scaled by `1 − vacuum`; off by default |
 
-What it does **not** touch: standing `food` and `waste`, the bacterial colonies, the
+What it does **not** touch: standing `food`, `waste` and bodies, the filter's debris, the bacterial colonies, the
 bed's nutrient store, the film on the surfaces, and the other organisms.
 Without the vac, a change dilutes the products of the nitrogen chain while
 leaving every gram of the material still feeding it.
@@ -141,6 +142,7 @@ The fertilizer formula and the root tab are listed in the reference under
 |---|---|---|
 | Dose bounds, manual | Floor and ceiling on a hand dose | `0.1`–`50` ml |
 | `RINSE_KEEPS` | Share of the media's colony a rinse leaves, by the water it is done in | tank `0.9` · tap `0.15` |
+| `RINSE_CLEARS` | Share of the trapped debris a rinse washes out | `0.9` |
 | Dose bounds, automatic | Floor and ceiling on a scheduled dose | `0.5`–`10` ml |
 | `MAX_ROOT_TABS` | Most tabs one push takes | `10` |
 | `MAX_FISH_VOLUME_FRACTION` | Share of the water stocked fish may occupy — a plausibility ceiling, not a husbandry one | `0.5` |

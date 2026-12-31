@@ -121,6 +121,7 @@ describe('a colony in the tank', () => {
       draft.algae.film = bloomAt(draft, 'film', 30);
       draft.resources.food = ofFood(0.5);
       draft.resources.waste = portion(LEAN, 0.5);
+      draft.resources.carrion = portion(LEAN, 0.5);
       draft.equipment.substrate.organicReserve = portion(LEAN, 5);
     });
     const [{ eaten }] = runHour(start).livestock.colonies;
@@ -149,18 +150,18 @@ describe('a colony in the tank', () => {
     expect(state.logs.filter((log) => log.event === 'colony-died')).toHaveLength(1);
   });
 
-  it('thins by low condition alone, the bodies waste, and is gone at 0', () => {
+  it('thins by low condition alone, the bodies left lying, and is gone at 0', () => {
     const at = (condition: number): SimulationState =>
       tank([{ ...stockColony('pest_snail', 100), condition }], (draft) => void (draft.resources.kh = -100 * draft.resources.water));
     const thinned = runHour(at(30));
-    const waste = thinned.livestock.effects.find((effect) => effect.source === 'colony-death');
+    const bodies = thinned.livestock.effects.find((effect) => effect.source === 'colony-death');
     expect(heads(thinned.end)).toBeLessThan(100);
-    expect(waste).toMatchObject({ resource: 'waste' });
+    expect(bodies).toMatchObject({ resource: 'carrion' });
 
     const dead = runHour(at(0.001));
     expect(dead.end.colonies).toHaveLength(0);
     expect(dead.livestock.colonies[0].next).toBeNull();
-    expect(dead.end.resources.waste.grams).toBeGreaterThan(0.99 * colonyOrganics(dead.livestock.colonies[0].colony).grams);
+    expect(dead.end.resources.carrion.grams).toBeGreaterThan(0.99 * colonyOrganics(dead.livestock.colonies[0].colony).grams);
   });
 
   it('is charged for the oxygen its hour breathes, not the hour’s opening', () => {
@@ -253,7 +254,7 @@ describe('animals dying whole', () => {
     }
   });
 
-  it('takes whole amanos, each body all it held, to the waste or the fish', () => {
+  it('takes whole amanos, each body all it held, to the floor or the fish', () => {
     const at = (condition: number): ReturnType<typeof runHour> =>
       runHour(
         tank([{ ...stockColony('amano_shrimp', 1000), condition }], (draft) => {
@@ -268,7 +269,7 @@ describe('animals dying whole', () => {
     const fed = colonyOrganics(colony).grams + sum(Object.values(eaten).map(({ grams }) => grams));
     const bodies = sum(
       hour.effects.flatMap((effect) =>
-        effect.source === 'colony-death' && effect.resource === 'waste' ? [effect.delta.grams] : []
+        effect.source === 'colony-death' && effect.resource === 'carrion' ? [effect.delta.grams] : []
       )
     );
     const fishGut = end.fish[0].gut.grams - hour.hours[0].fish.gut.grams;
@@ -402,7 +403,7 @@ describe('fish hunting a colony', () => {
       [PACE, PACE],
       ZERO_TOXINS,
       DEFAULT_CONFIG
-    )(1).settle(tank([]), tank([]).resources, [NO_ORGANICS]);
+    )(1).settle(tank([]), tank([]).resources, [NO_ORGANICS], [NO_ORGANICS]);
     const [young, grown] = catches;
     expect(young.weights.every((weight) => weight > 0)).toBe(true);
     expect(grown.weights[0]).toBeGreaterThan(0);
@@ -444,7 +445,7 @@ describe('fish hunting a colony', () => {
     }
   });
 
-  it('leaves what a hunter caught in the hour it dies as waste, and feeds the survivor its own catch alone', () => {
+  it('leaves what a hunter caught in the hour it dies lying, and feeds the survivor its own catch alone', () => {
     const config = { ...DEFAULT_CONFIG, livestock: { ...livestock, searchRate: 100 * livestock.searchRate } };
     const fish = [fishRecord({ id: 'angel', species: 'angelfish', survival: 0, survivalDraw: 0.5 }), fishRecord({ id: 'neon' })];
     const { livestock: hour, end } = runHour(
@@ -463,7 +464,7 @@ describe('fish hunting a colony', () => {
     expect(swallowed).toBeCloseTo((taken.grams * cleared[1]) / sum(cleared), 12);
 
     const left = sum(
-      hour.effects.flatMap((e) => (e.resource === 'waste' && ['fish-death', 'colony-death'].includes(e.source) ? [e.delta.grams] : []))
+      hour.effects.flatMap((e) => (e.resource === 'carrion' && ['fish-death', 'colony-death'].includes(e.source) ? [e.delta.grams] : []))
     );
     const body = fishOrganics(hour.hours[0].fish) + hour.hours[0].fish.gut.grams;
     const colonyLost = addOrganics(colonyOrganics(colony), taken, ...Object.values(eaten)).grams - colonyOrganics(next!).grams;
@@ -487,7 +488,7 @@ describe('fish hunting a colony', () => {
       );
       expect(end.fish.map(({ id }) => id)).toEqual(['angel']);
       const wasted = (source: string): number =>
-        sum(hour.effects.flatMap((e) => (e.source === source && e.resource === 'waste' ? [e.delta.grams] : [])));
+        sum(hour.effects.flatMap((e) => (e.source === source && e.resource === 'carrion' ? [e.delta.grams] : [])));
       const found = {
         swallowed: end.fish[0].gut.grams - hour.hours[0].fish.gut.grams,
         fry: fishOrganics(hour.hours[1].fish),

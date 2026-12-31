@@ -177,6 +177,8 @@ export interface Resources {
   food: Organics;
   /** Organic waste standing in the water */
   waste: Organics;
+  /** The bodies of the dead, whole until they rot, are eaten or are taken out */
+  carrion: Organics;
 
   // Chemical resources (nitrogen cycle) - stored as mass (mg)
   // Concentration (ppm) derived as mass/water for display and threshold checks
@@ -323,6 +325,8 @@ export interface AlertState extends Record<AlgaeKind, boolean> {
   lowOxygen: boolean;
   /** CO₂ is above the tank's `alertLines` */
   highCo2: boolean;
+  /** A body lies in the tank, past `BODY_LINE` */
+  deadBody: boolean;
 }
 
 /** Every alert clear: what a new or reset tank starts on. */
@@ -335,6 +339,7 @@ export function quietAlerts(): AlertState {
     highNitrate: false,
     lowOxygen: false,
     highCo2: false,
+    deadBody: false,
   };
 }
 
@@ -343,7 +348,7 @@ export function quietAlerts(): AlertState {
  * `SimulationState` or `TunableConfig`, or what a number stored in them means,
  * changes: a state saved under another is refused, not migrated.
  */
-export const STATE_VERSION = 36;
+export const STATE_VERSION = 37;
 
 export interface SimulationState {
   /** Current simulation tick (1 tick = 1 hour) */
@@ -398,7 +403,7 @@ export interface SimulationConfig {
   /** Initial ATO configuration */
   ato?: Partial<AutoTopOff>;
   /** Initial filter configuration */
-  filter?: Partial<Filter>;
+  filter?: Partial<Pick<Filter, 'enabled' | 'type'>>;
   /** Initial powerhead configuration */
   powerhead?: Partial<Powerhead>;
   /** Initial substrate configuration */
@@ -636,6 +641,7 @@ export function createSimulation(config: SimulationConfig, rngSeed?: number): Si
       // Biological
       food: NO_ORGANICS,
       waste: NO_ORGANICS,
+      carrion: NO_ORGANICS,
       // Chemical (nitrogen cycle)
       ammonia: 0,
       nitrite: 0,
