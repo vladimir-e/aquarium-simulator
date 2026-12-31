@@ -145,7 +145,7 @@ export default [
     ignores: ['src/lab/**/*.test.ts'],
     rules: labBoundary(
       {
-        regex: `(^(\\./)*\\.\\.|/lab)/(\\./)*(?!(${LAB_ROOT.join('|')})\\.js$)[^/]+\\.\\w+$`,
+        regex: `(^(\\./)*\\.\\.|/lab)/(\\./)*(?!(${LAB_ROOT.join('|')})\\.js$)[^/]+$`,
         message: `Of the files at the lab's root its folders import only ${LAB_ROOT.map((file) => `${file}.js`).join(' and ')}.`,
       },
       ...(i < LAB_FOLDERS.length - 1

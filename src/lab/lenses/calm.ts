@@ -3,10 +3,11 @@ import { READINGS } from '../../readings/index.js';
 import { GAUGES, say, sayEdge, sayEdgeWithUnit, sayWithUnit, type GaugeId, type Reads } from '../bands/gauges.js';
 import { drawingOf, type Species } from '../draw/catalogue.js';
 import { DAY, fahrenheit, hourName, listed } from '../figures.js';
+import { WELL } from '../run/day.js';
 import { lampLit } from '../scene/scene.js';
 import type { LabTank } from '../terms.js';
 import { bothWays, moversOf } from './balance.js';
-import { WELL, conditionsOf, judgeOf } from './condition.js';
+import { conditionsOf, judgeOf, tollsOf } from './condition.js';
 import type { Finding } from './finding.js';
 import type { LensId } from './lenses.js';
 import { recordOf, standingOf } from './standing.js';
@@ -158,8 +159,8 @@ function life(tank: LabTank): Told {
     })
     .sort((a, b) => b.points - a.points);
   const isThriving = [reads.weakestFish, reads.crawlerCondition, reads.weakestPlant].every((value) => value === null || value >= WELL);
-  const isOnRecord = held.every((species) => judgeOf(tank, species));
-  const why = dearest ? sayToll(dearest.toll, ...sufferers(dearest.species, isColonySpecies(dearest.species) ? Infinity : conditionsOf(state, dearest.species).length)) : isOnRecord ? 'Nothing in the water is harming them.' : null;
+  const isUnharmed = held.flatMap((species) => tollsOf(tank, species)).every((toll) => toll && !notableCost(toll));
+  const why = dearest ? sayToll(dearest.toll, ...sufferers(dearest.species, isColonySpecies(dearest.species) ? Infinity : conditionsOf(state, dearest.species).length)) : isUnharmed ? 'Nothing in the water is harming them.' : null;
   const fed = reads.fishFed === null ? null : `The fish are well fed, with their reserves ${say('fishFed', reads.fishFed)}% full.`;
   return { ...said(everyone(state, reads), why, reads.fishFed !== null && reads.fishFed >= 80 ? fed : null), chip: isThriving ? 'Thriving' : 'In band' };
 }

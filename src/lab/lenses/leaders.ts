@@ -7,7 +7,7 @@ import { GAUGES, billions as inBillions, say, sayWithUnit, type GaugeId } from '
 import { speciesHeld } from './species.js';
 import type { LabTank } from '../terms.js';
 import { sayAmount } from './amounts.js';
-import { conditionsOf, judgeOf } from './condition.js';
+import { conditionsOf, judgeOf, tollsOf } from './condition.js';
 import { flowIn } from './flows.js';
 import { LENSES, type LeaderId, type PlaceId } from './lenses.js';
 import { HARMS, notableCost, sayHarms, sayPoints } from './tolls.js';
@@ -61,18 +61,21 @@ function growing(species: Species, { fish }: SimulationState): string | null {
   return grown.length > 0 && mean < 0.95 ? `still growing, ${Math.round(100 * mean)}% of full length` : null;
 }
 
-/** How a species has come through its last day. */
+/** How a species has come through its last day, told of one where that is not the one its worst condition is of. */
 function faring(tank: LabTank, kind: Species): string {
   const judge = judgeOf(tank, kind);
   if (!judge) return growing(kind, tank.state) ?? 'new here';
-  const { toll, course } = judge;
+  const { toll, isWeakest } = judge;
+  const { course } = toll;
+  const one = isWeakest ? '' : 'one is ';
   const since = toll.hours >= DAY ? 'since yesterday' : `in ${toll.hours} h`;
-  if (course === 'falling') return `down ${sayPoints(-toll.net)} ${since}: ${sayHarms(toll)}`;
-  if (course === 'mending') return `up ${sayPoints(toll.net)} ${since}`;
+  if (course === 'falling') return `${one}down ${sayPoints(-toll.net)} ${since}: ${sayHarms(toll)}`;
+  if (course === 'settling') return `${one}settling, down ${sayPoints(-toll.net)} ${since}: ${sayHarms(toll)}`;
+  if (course === 'mending') return `${one}up ${sayPoints(toll.net)} ${since}`;
   const cost = notableCost(toll);
-  if (!cost) return growing(kind, tank.state) ?? 'nothing is harming them';
-  if (!course) return `${HARMS[cost.by]} took ${sayPoints(cost.points)} ${since}`;
-  return cost.by === 'age' ? 'steady, and getting older' : `steady against ${HARMS[cost.by]}`;
+  if (!cost) return growing(kind, tank.state) ?? (tollsOf(tank, kind).some((each) => each && notableCost(each)) ? `${one}steady` : 'nothing is harming them');
+  if (!course) return `${HARMS[cost.by]} took ${sayPoints(cost.points)} ${isWeakest ? '' : 'from one '}${since}`;
+  return `${one}${cost.by === 'age' ? 'steady, and getting older' : `steady against ${HARMS[cost.by]}`}`;
 }
 
 /** Each kind that lives here and how it fares; its animals, or the plants of a tank with none. */

@@ -1,6 +1,6 @@
 import type { ActionType, Equipment, SimulationState } from '../index.js';
 import type { Chore, History, Keeper } from '../keeper/index.js';
-import type { FaredHour } from './run/day.js';
+import type { JudgedHour } from './run/day.js';
 import type { LastHour } from './run/hour.js';
 
 /** Everything fitted to a tank that has settings of its own. The bed and the scape are built instead. */
@@ -30,7 +30,7 @@ export interface LabTank {
   /** What its last hour moved; null for one no hour has passed over. */
   hour: LastHour | null;
   /** How everyone in it came through its last day, hour by hour. */
-  day: FaredHour[];
+  day: JudgedHour[];
   /** Everything done to it by hand, oldest first. */
   done: Done[];
 }

@@ -119,6 +119,16 @@ export function swingsIn(tank: LabTank, from: number, until: number): Swing[] {
   }).sort(byGravity);
 }
 
+/** The deaths of animals on record that came with a figure as far out as this, and the tick of the last. */
+export function deathsWith({ state, history }: LabTank, { gauge, side, edge }: Pick<Out, 'gauge' | 'side' | 'edge'>): { count: number; last: number } | null {
+  const read = recordOf(gauge, history);
+  const deaths = state.logs.filter(({ event, tick }) => {
+    const sample = history.ticks.filter((each) => each <= tick).length - 1;
+    return (event === 'fish-died' || event === 'colony-died') && sample >= 0 && outOf(gauge, read(sample), { [gauge]: { [side]: edge } }) !== null;
+  });
+  return deaths.length > 0 ? { count: deaths.reduce((sum, { count = 1 }) => sum + count, 0), last: Math.max(...deaths.map(({ tick }) => tick)) } : null;
+}
+
 const swings = new WeakMap<LabTank, Swing[]>();
 
 /** What was out of its band in the day behind a tank, and would be for who lives here now. */
@@ -135,8 +145,14 @@ export function swingsOf(tank: LabTank): Swing[] {
 /** Days running a figure has to leave its band and come back to be said to do it daily. */
 const A_HABIT = 3;
 
-/** Whether a figure has left its band and come back each of these last days, and whether it is the dark that takes it there. */
-export function habitOf(tank: LabTank, { gauge, side }: Swing): 'night' | 'day' | null {
+export type PartOfDay = 'morning' | 'afternoon' | 'evening' | 'night';
+
+/** Hours a night may run to, where the lamp is off. */
+const isByNight = (hour: number): boolean => hour >= 18 || hour < 10;
+const partOf = (hour: number): PartOfDay => (hour >= 5 && hour < 12 ? 'morning' : hour >= 12 && hour < 18 ? 'afternoon' : hour >= 18 && hour < 22 ? 'evening' : 'night');
+
+/** The part of the day a figure leaves its band in, where it has left it and come back each of these last days: the one that holds every hour it was out, and the day where none does. */
+export function habitOf(tank: LabTank, { gauge, side }: Swing): PartOfDay | 'day' | null {
   const { state, history } = tank;
   const read = recordOf(gauge, history);
   const outsOn = (back: number): { hours: number[]; all: number } => {
@@ -147,6 +163,7 @@ export function habitOf(tank: LabTank, { gauge, side }: Swing): 'night' | 'day' 
   if (!days.every(({ hours, all }) => hours.length > 0 && hours.length < all)) return null;
   const { light } = state.equipment;
   const hours = days.flatMap((each) => each.hours);
-  const dark = hours.filter((hour) => getLightOutput(light, hour) === 0);
-  return light.enabled && dark.length * 2 > hours.length ? 'night' : 'day';
+  if (light.enabled && hours.every((hour) => isByNight(hour) && getLightOutput(light, hour) === 0)) return 'night';
+  const [part, ...others] = new Set(hours.map(partOf));
+  return others.length === 0 ? part! : 'day';
 }

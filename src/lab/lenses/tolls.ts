@@ -3,7 +3,7 @@ import type { GaugeId } from '../bands/gauges.js';
 import type { Side } from '../bands/bands.js';
 import { drawingOf, isAnimal, type Species } from '../draw/catalogue.js';
 import { DAY, capital, listed } from '../figures.js';
-import { courseOn, tollOn, type Cost, type Lived, type Toll } from './condition.js';
+import { tollOn, tollsOf, type Cost, type Lived, type Toll } from './condition.js';
 
 /** What harms an organism, by the engine's name for it, as the subject of what it takes. */
 export const HARMS: Record<string, string> = {
@@ -37,7 +37,7 @@ const BY: Partial<Record<GaugeId, string>> = {
   level: 'waterLevel',
 };
 
-export const sayPoints = (points: number): string => points.toFixed(points >= 9.95 ? 0 : 1);
+export const sayPoints = (points: number): string => points.toFixed(1);
 const written = (points: number): number => Number(sayPoints(points));
 
 /** Points in a day worth a word where nothing is wrong. */
@@ -56,6 +56,9 @@ const inTheLast = (hours: number): string => `in the last ${hours >= DAY ? 'day'
 /** Points short of all it lost, or past it, that one still made it back. */
 const EVEN = 0.5;
 
+/** Points left out of a sum that would show in it. */
+const SHOWS = 0.1;
+
 /** What one lost to the first two of its costs, and what it made back. The rest of them are counted in where the two alone would not add up. */
 function sayLost(subject: string, costs: readonly Cost[], toll: Toll, from: string, who: string): string {
   const { hours, earned, net } = toll;
@@ -64,9 +67,8 @@ function sayLost(subject: string, costs: readonly Cost[], toll: Toll, from: stri
   if (Math.abs(net) < EVEN) return `${took}, and ${who} made it back.`;
   const all = costs.reduce((sum, { points }) => sum + points, 0);
   const told = first.points + (second?.points ?? 0);
-  const isFalling = courseOn(toll) === 'falling';
-  const isShort = isFalling && written(first.points) + (second ? written(second.points) : 0) <= written(earned);
-  const rest = all - told >= WORTH_TELLING || isShort ? `, ${sayPoints(all)} with the rest` : '';
+  const isFalling = toll.course === 'falling';
+  const rest = all - told >= SHOWS ? `, ${sayPoints(all)} with the rest` : '';
   if (written(earned) === 0) return `${took}${rest}, and ${who} made nothing back.`;
   return `${took}${rest}, ${isFalling ? `more than the ${sayPoints(earned)} ${who} made back` : `and ${who} made back ${sayPoints(earned)}`}.`;
 }
@@ -85,8 +87,8 @@ export function sufferers(species: Species, count: number): [from: string, who: 
   return count === 1 ? [`the ${one}`, 'it'] : [`the ${many}`, 'they'];
 }
 
-/** Who paid most for a figure out of its band, and whether they could; null for one no condition answers to. */
-export function sayCostOf(gauge: GaugeId, side: Side, tank: Lived): string | null {
+/** Who paid most for a figure out of its band, and whether they could; null for one no condition answers to, or where some have no hour on record. `deaths` tells of those the log has dying while it was out. */
+export function sayCostOf(gauge: GaugeId, side: Side, tank: Lived, deaths: string | null): string | null {
   const by = gauge === 'oxygen' && side === 'low' ? 'oxygen' : BY[gauge];
   const lived = new Map<Species, Set<string>>();
   for (const { fares } of tank.day) {
@@ -104,7 +106,11 @@ export function sayCostOf(gauge: GaugeId, side: Side, tank: Lived): string | nul
       })
     )
     .sort((a, b) => b.cost.points - a.cost.points);
-  if (!most) return 'It has not hurt anyone yet.';
+  if (!most) {
+    const { fish, colonies } = tank.state;
+    const isKnown = [...fish, ...colonies].every(({ species }) => tollsOf(tank, species).every((toll) => toll !== null));
+    return isKnown ? ['It hurt nobody here in the last day.', ...(deaths ? [deaths] : [])].join(' ') : deaths;
+  }
   const { species, toll, cost, count } = most;
   return sayLost('It', [cost, ...toll.costs.filter((each) => each !== cost)], toll, ...sufferers(species, count));
 }

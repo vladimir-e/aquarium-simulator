@@ -8,8 +8,8 @@ import { DAY, capital, fahrenheit, hourName, lasting, listed } from '../figures.
 import type { LabTank } from '../terms.js';
 import { pushed } from './balance.js';
 import { calm } from './calm.js';
-import { allFall, conditionsOf, judgeOf, tollOn, type Judge } from './condition.js';
-import { habitOf, swingsIn, swingsOf, wrongsOf, type Judged, type Out, type Swing, type Wrong } from './judging.js';
+import { conditionsOf, fallingAmong, judgeOf, tollOn, type Judge } from './condition.js';
+import { deathsWith, habitOf, swingsIn, swingsOf, wrongsOf, type Judged, type Out, type Swing, type Wrong } from './judging.js';
 import { lensFor, stockOf, type LensId } from './lenses.js';
 import { pullOnPhSays } from './pulls.js';
 import { filterStops } from './record.js';
@@ -108,8 +108,6 @@ function whyOf(out: Out, tank: LabTank): string[] {
 
 const manyOf = (species: readonly Species[]): string => listed(species.map((one) => drawingOf(one).many));
 
-const partOf = (hour: number): string => (hour >= 5 && hour < 12 ? 'morning' : hour >= 12 && hour < 18 ? 'afternoon' : hour >= 18 && hour < 22 ? 'evening' : 'night');
-
 /** Why some figures go round with the lamp, where the tank has what makes them. */
 function roundOf({ gauge, side }: Swing, { plants, equipment }: SimulationState): string[] {
   const turn = `${gauge} ${side}`;
@@ -134,7 +132,7 @@ function swung(tank: LabTank, swing: Swing): Finding {
     at: { gauge, side },
     severity: 'safe',
     chip: 'In band now',
-    sentence: habit ? `${name} ${isLow ? 'drops' : 'passes'} ${past} every ${habit === 'night' ? 'night' : partOf(tick % DAY)}` : `${name} ${isLow ? 'dropped' : 'passed'} ${past} at ${hour}`,
+    sentence: habit ? `${name} ${isLow ? 'drops' : 'passes'} ${past} every ${habit}` : `${name} ${isLow ? 'dropped' : 'passed'} ${past} at ${hour}`,
     lines: [`It was ${isLow ? 'down' : 'up'} to ${was} ${habit ? `at ${hour}` : 'then'}, and is ${now} now. ${bandOf(swing)}`, ...(hadFilterOff ? [hadFilterOff] : habit ? roundOf(swing, tank.state) : [])],
   };
 }
@@ -186,32 +184,30 @@ function weakest({ fish, plants, colonies }: SimulationState, { gauge }: Wrong):
 
 const isLine = (line: string | null): line is string => line !== null;
 
-const ACCOUNTED = 0.01;
-
-/** Some species whose weakest loses condition by the day: who they are, what took it from the weakest of all, and from where to where. */
+/** Some species with one or more falling: how many of them are, what took it from the weakest of those, and where that one stands. */
 function fall(tank: LabTank, gauge: GaugeId, falling: readonly Species[]): Pick<Finding, 'chip' | 'sentence' | 'lines'> {
   const [{ species, judge }] = falling.map((each) => ({ species: each, judge: judgeOf(tank, each)! })).sort((a, b) => a.judge.condition - b.judge.condition) as [{ species: Species; judge: Judge }];
   const { toll, condition, isWeakest } = judge;
+  const isAll = falling.every((each) => fallingAmong(tank, each) === 'all');
+  const isOne = falling.length === 1 && fallingAmong(tank, species) === 'one';
   const { one, many } = drawingOf(species);
   const isColony = isColonySpecies(species);
   const isLone = !isColony && conditionsOf(tank.state, species).length === 1;
-  const all = falling.every((each) => allFall(tank, each));
   const together = falling.every(isAnimal) ? theKin(falling) : `the ${manyOf(falling)}`;
   const among = falling.length > 1 ? `the ${many}` : 'them';
-  const [from, who]: [string, 'it' | 'they'] = isColony ? [among, 'they'] : isLone ? [falling.length > 1 ? `the ${one}` : 'it', 'it'] : [`${isWeakest ? 'the weakest' : 'one'} of ${among}`, 'it'];
-  const now = `${capital(who)} ${who === 'it' ? 'is' : 'are'} at ${sayWithUnit(gauge, condition)}`;
-  const isWhole = Math.abs(toll.began + toll.net - condition) < ACCOUNTED;
+  const [from, who]: [string, 'it' | 'they'] = isColony ? [among, 'they'] : isLone || isOne ? [falling.length > 1 ? `the ${one}` : 'it', 'it'] : [`${isWeakest ? 'the weakest' : 'one'} of ${among}`, 'it'];
+  const now = `${capital(who)} ${who === 'it' ? 'is' : 'are'} at ${sayWithUnit(gauge, condition)} now.`;
   return {
     chip: 'Watch, falling',
     sentence:
       falling.length > 1
-        ? `${all ? capital(together) : `The weakest of ${together}`} are losing condition`
+        ? `${isAll ? capital(together) : falling.length > 2 ? `Some of ${falling.length} species here` : `Some of ${together}`} are losing condition`
         : isLone
           ? `The ${one} is losing condition`
-          : all
-            ? `The ${many} are losing condition`
+          : isAll || !isOne
+            ? `${isAll ? 'The' : 'Some of the'} ${many} are losing condition`
             : `${isWeakest ? `The weakest ${one}` : `One of the ${many}`} is losing condition`,
-    lines: [sayToll(toll, from, who), `${now}${isWhole ? `, down from ${sayWithUnit(gauge, toll.began)} ${toll.hours >= DAY ? 'a day' : lasting(toll.hours)} ago` : ''}.`].filter(isLine),
+    lines: [sayToll(toll, from, who), now].filter(isLine),
   };
 }
 
@@ -229,8 +225,17 @@ function wrong(tank: LabTank, out: Wrong): Finding {
     ...about,
     chip: `${severity === 'alert' ? 'Alert' : 'Watch'}, ${side === 'low' ? 'under' : 'over'} ${sayEdge(gauge, edge[severity])}`,
     sentence: theLeast ? `${theLeast} ${isDying ? 'about to die' : `down to ${sayWithUnit(gauge, value)} condition`}` : (SENTENCES[gauge] as Says)[side]!(sayWithUnit(gauge, value)),
-    lines: least ? [toll && (isCrew ? sayToll(toll, 'them', 'they') : sayToll(toll, 'it', 'it')), ...least.rest, bandOf(out)].filter(isLine) : gauge === 'bodies' ? [`${sayWithUnit(gauge, value)} of them. ${FOUL}`] : [bandOf(out), ...whyOf(out, tank), sayCostOf(gauge, side, tank)].filter(isLine),
+    lines: least ? [toll && (isCrew ? sayToll(toll, 'them', 'they') : sayToll(toll, 'it', 'it')), ...least.rest, bandOf(out)].filter(isLine) : gauge === 'bodies' ? [`${sayWithUnit(gauge, value)} of them. ${FOUL}`] : [bandOf(out), ...whyOf(out, tank), sayCostOf(gauge, side, tank, deathsSay(tank, out))].filter(isLine),
   };
+}
+
+function deathsSay(tank: LabTank, out: Wrong): string | null {
+  const deaths = deathsWith(tank, out);
+  if (!deaths) return null;
+  const { count, last } = deaths;
+  const when = tank.state.tick === last ? 'this hour' : `${lasting(tank.state.tick - last)} ago`;
+  const past = `${out.side === 'low' ? 'under' : 'over'} ${sayEdgeWithUnit(out.gauge, out.edge.watch)}`;
+  return `${count === 1 ? 'One death' : `${count} deaths`} on record came while it was ${past}, ${count === 1 ? '' : 'the last '}${when}.`;
 }
 
 const isIn =

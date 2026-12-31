@@ -141,7 +141,7 @@ describe('a hand laid on a tank', () => {
     const hours = [readAll(handled(tank, reach).state)];
     const lab = labWith(tank, (life, untilTick) => {
       const run = live(life, { untilTick, observe: (state) => hours.push(readAll(state)) });
-      return Promise.resolve({ ...run, hour: TANK.hour!, day: [] });
+      return Promise.resolve({ ...run, hour: TANK.hour!, hours: [] });
     });
     lab.getState().act(ID, reach);
     await vi.waitUntil(() => lab.getState().running === null);

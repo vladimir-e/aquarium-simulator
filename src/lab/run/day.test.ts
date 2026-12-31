@@ -4,10 +4,12 @@ import { runForward } from '../../keeper/index.js';
 import type { Species } from '../draw/catalogue.js';
 import { DAY } from '../figures.js';
 import { carryOn, lifeOf } from '../hands/keeping.js';
-import { carried } from '../tank/tank.js';
+import { tollOn } from '../lenses/condition.js';
+import { carried, handled } from '../tank/tank.js';
 import type { LabTank } from '../terms.js';
 import { fishOf, labTankOf, tankOf } from '../testing.js';
-import type { Fare } from './day.js';
+import { WELL, recordedDay, type Fare, type FaredHour } from './day.js';
+
 
 const TANK = labTankOf(
   tankOf(
@@ -75,5 +77,87 @@ describe('the day a tank carries', () => {
     const last = conditions.findIndex(([condition]) => condition === 0);
     expect(last).toBeGreaterThanOrEqual(0);
     expect(conditions.slice(last + 1).flat()).toEqual([]);
+  });
+});
+
+describe('a fall', () => {
+  const GAIN = 0.013;
+  /** Whether one is falling, hour by hour, that loses so much in each and earns it back on what it is missing. */
+  function falls(cost: (hour: number) => number, hours = 10 * DAY, from = 100): { falling: boolean[]; condition: number[] } {
+    let condition = from;
+    const run = Array.from({ length: hours }, (_, hour): FaredHour => {
+      const [costs, earned] = [{ ph: cost(hour) }, GAIN * (100 - condition)];
+      condition += earned - costs.ph;
+      return { tick: hour + 1, fares: { neon_tetra: { fish: { condition, costs, earned } } } };
+    });
+    const falling: boolean[] = [];
+    let day: ReturnType<typeof recordedDay> = [];
+    for (const hour of run) {
+      day = recordedDay(day, [hour]);
+      falling.push(day.at(-1)!.fares.neon_tetra!.fish!.isFalling);
+    }
+    return { falling, condition: run.map(({ fares }) => fares.neon_tetra!.fish!.condition) };
+  }
+  /** What one loses in an hour that settles at a condition, the same all day or all of it in six hours. */
+  const settlesAt = (at: number, swings = false) => (hour: number): number => GAIN * (100 - at) * (swings ? (hour % DAY < 6 ? 4 : 0) : 1);
+
+  it('is not a newcomer settling in good health, at whatever hour what harms it does', () => {
+    for (const swings of [false, true]) {
+      const { falling, condition } = falls(settlesAt(90, swings));
+      expect(condition[DAY]).toBeLessThan(98);
+      expect(falling).not.toContain(true);
+    }
+  });
+
+  it('is one that settles under it, told within a day or so', () => {
+    const { falling, condition } = falls(settlesAt(WELL - 15));
+    const first = falling.indexOf(true);
+    expect(first).toBeLessThan(DAY);
+    expect(condition[first]).toBeGreaterThan(WELL);
+  });
+
+  it('is a harm that comes to one long settled, from its first point', () => {
+    const { falling, condition } = falls((hour) => (hour < 8 * DAY ? settlesAt(97)(hour) : 1), 9 * DAY);
+    const first = falling.indexOf(true);
+    expect(first).toBeGreaterThanOrEqual(8 * DAY);
+    expect(condition[8 * DAY - 1]! - condition[first]!).toBeLessThan(2.1);
+    expect(falling.slice(first)).not.toContain(false);
+  });
+
+  it('is a slow slide in good health, and does not come and go', () => {
+    const { falling, condition } = falls((hour) => settlesAt(98 - Math.max(0, hour - 4 * DAY) / 20, true)(hour), 14 * DAY);
+    const first = falling.indexOf(true);
+    expect(condition[first]).toBeGreaterThan(WELL + 10);
+    expect(falling.slice(first)).not.toContain(false);
+  });
+
+  it('is judged the same however the hours are joined', () => {
+    const hours = Array.from({ length: 4 * DAY }, (_, hour): FaredHour => ({ tick: hour + 1, fares: { neon_tetra: { fish: { condition: 100 - hour / 10, costs: { ph: 0.1 }, earned: 0 } } } }));
+    expect(hours.reduce((day, hour) => recordedDay(day, [hour]), recordedDay([], []))).toEqual(recordedDay(recordedDay([], hours.slice(0, 30)), hours.slice(30)));
+  });
+});
+
+describe('a colony a hand made another of', () => {
+  const failing = { ...TANK, state: { ...TANK.state, colonies: TANK.state.colonies.map((colony) => ({ ...colony, condition: 60 })) } };
+  const after = on(failing, 8);
+  const taken = (tank: LabTank, hand: 'addColony' | 'removeColony' | 'dose', settings: object): LabTank => {
+    const left = handled(tank, { hand, settings });
+    expect(left).not.toBe(tank);
+    return left;
+  };
+
+  it('has none of what the old one went through', () => {
+    const replaced = taken(taken(after, 'removeColony', { species: 'nerite', share: 1 }), 'addColony', { species: 'nerite', count: 5 });
+    const joined = taken(after, 'addColony', { species: 'nerite', count: 5 });
+    const picked = taken(after, 'removeColony', { species: 'nerite', share: 0.5 });
+    for (const tank of [replaced, joined, picked]) {
+      expect(tollOn(tank, 'nerite', 'nerite')).toBeNull();
+      expect(tank.day.map(({ fares }) => fares.neon_tetra)).toEqual(after.day.map(({ fares }) => fares.neon_tetra));
+      expect(tollOn(on(tank, 1), 'nerite', 'nerite')).toMatchObject({ hours: 1 });
+    }
+  });
+
+  it('is not made another by what is done to the water', () => {
+    expect(taken(after, 'dose', { ml: 1 }).day).toEqual(after.day);
   });
 });

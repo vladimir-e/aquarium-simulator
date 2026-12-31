@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CONFIG, applyAction, type SimulationState } from '../../index.js';
 import { carryOn, lifeOf } from '../hands/keeping.js';
+import { lostIn } from '../run/day.js';
 import { carried } from '../tank/tank.js';
 import type { LabTank } from '../terms.js';
 import { fishOf, labTankOf, livedDay, tankOf } from '../testing.js';
@@ -14,6 +15,7 @@ const course = (tank: LabTank): string | null => courseOf(tank, 'neon_tetra');
 
 describe('the course of a species', () => {
   const FALLS = { costs: { ph: 0.3 }, earned: 0.1 };
+  const HARMED = { costs: { ph: 0.3 } };
   const HOLDS = { costs: { ph: 0.3 }, earned: 0.3 };
 
   it('is not moved by one put in among them, weaker or stronger', () => {
@@ -29,7 +31,7 @@ describe('the course of a species', () => {
     const state = at(60, 90, 90, 90);
     const day = livedDay(state, () => FALLS);
     expect(course(labTankOf(state, { day }))).toBe('falling');
-    expect(judgeOf(labTankOf(less(state, 0), { day }), 'neon_tetra')).toMatchObject({ condition: 90, course: 'falling', isWeakest: true });
+    expect(judgeOf(labTankOf(less(state, 0), { day }), 'neon_tetra')).toMatchObject({ condition: 90, toll: { course: 'falling' }, isWeakest: true });
   });
 
   it('is not the fall of one that is gone', () => {
@@ -39,10 +41,16 @@ describe('the course of a species', () => {
     expect(course(labTankOf(less(state, 0), { day }))).toBe('steady');
   });
 
+  it('is a fall where any of them falls, however well the weakest holds', () => {
+    const state = at(90, 97, 97, 97);
+    const tank = labTankOf(state, { day: livedDay(state, (_, { id }) => (id === state.fish[2]!.id ? FALLS : HOLDS)) });
+    expect(judgeOf(tank, 'neon_tetra')).toMatchObject({ id: state.fish[2]!.id, toll: { course: 'falling' }, isWeakest: false });
+  });
+
   it('is read off a newcomer only where nobody else tells one', () => {
     const state = at(95, 95, 95, 95);
-    expect(course(labTankOf(state, { day: livedDay(state, () => FALLS, 6) }))).toBe('falling');
-    expect(course(labTankOf(state, { day: livedDay(state, () => FALLS, 4) }))).toBeNull();
+    expect(course(labTankOf(state, { day: livedDay(state, () => HARMED, 6) }))).toBe('falling');
+    expect(course(labTankOf(state, { day: livedDay(state, () => HARMED, 3) }))).toBeNull();
     expect(course(labTankOf(state, { day: livedDay(state, () => ({ earned: 0.5 }), 12) }))).toBeNull();
     expect(course(labTankOf(state, { day: livedDay(state, () => ({ earned: 0.5 })) }))).toBe('mending');
   });
@@ -66,8 +74,9 @@ describe('under the engine', () => {
     const hard = { ...lived.state, resources: { ...lived.state.resources, kh: lived.state.resources.kh * 6 } };
     const tank = on({ ...lived, state: hard }, 24);
     const judge = judgeOf(tank, 'neon_tetra')!;
-    expect(judge).toMatchObject({ course: 'falling', toll: { hours: 24, costs: expect.arrayContaining([expect.objectContaining({ by: 'ph' })]) } });
-    expect(judge.toll.began + judge.toll.net).toBeCloseTo(judge.condition, 6);
+    expect(judge).toMatchObject({ toll: { course: 'falling', hours: 24, costs: expect.arrayContaining([expect.objectContaining({ by: 'ph' })]) } });
+    const [first] = tank.day.map(({ fares }) => fares.neon_tetra![judge.id]!);
+    expect(first!.condition - first!.earned + lostIn(first!) + judge.toll.net).toBeCloseTo(judge.condition, 6);
     const others = { ...tank, state: { ...tank.state, fish: tank.state.fish.filter(({ id }) => id !== judge.id) } };
     expect(course(others)).toBe('falling');
     expect(course(on(others, 1))).toBe('falling');

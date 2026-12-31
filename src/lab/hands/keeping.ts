@@ -1,7 +1,7 @@
 import { DEFAULT_CONFIG, type SimulationState } from '../../index.js';
 import { KEEPER_HOUR, joinHistory, lastDue, runForward, type Chore, type Keeper, type Run, type RunOptions, type ScheduleEntry } from '../../keeper/index.js';
 import { DAY } from '../figures.js';
-import { faredFrom, watchLastDay, type FaredHour } from '../run/day.js';
+import { faredFrom, watchLastHours, type FaredHour } from '../run/day.js';
 import { hourFrom, type LastHour } from '../run/hour.js';
 import { SAMPLE_EVERY } from '../run/sampling.js';
 import type { HandId, LabTank } from '../terms.js';
@@ -58,19 +58,19 @@ export function live({ state, keeper }: Life, options: Pick<RunOptions, 'observe
   return run;
 }
 
-/** A run with what its last hour moved, and how everyone came through its last day. */
+/** A run with what its last hour moved, and how everyone came through its last hours. */
 export interface Lived extends Run {
   hour: LastHour;
-  day: FaredHour[];
+  hours: FaredHour[];
 }
 
 /** Carries a tank on as the lab records it. */
 export function carryOn({ state, keeper }: Life, untilTick: number): Lived {
-  const { opens, observe } = watchLastDay(state, untilTick);
+  const { opens, observe } = watchLastHours(state, untilTick);
   const run = live({ state, keeper }, { untilTick, sampleEvery: SAMPLE_EVERY, observe });
   const keeperAt = (from: SimulationState): Keeper => ({ ...keeper, schedule: busyWith(keeper, from) });
   const last = opens.at(-1)!;
-  return { ...run, hour: hourFrom(last, keeperAt(last)), day: opens.map((from) => faredFrom(from, keeperAt(from))) };
+  return { ...run, hour: hourFrom(last, keeperAt(last)), hours: opens.map((from) => faredFrom(from, keeperAt(from))) };
 }
 
 /** Hours until a chore next comes round; null for one that never does again. */
