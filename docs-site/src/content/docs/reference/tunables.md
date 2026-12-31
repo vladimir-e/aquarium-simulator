@@ -182,7 +182,7 @@ for every kind.
 | `somaShare` | κ: share of a plant's mobilised reserve that goes to its soma; the rest fills its offshoot buffer | — |
 | `growthEfficiency` | κ_G: share of new structure's cost that ends up in it; the rest is burned building it | — |
 | `reserveCapacity` | [E_m]: reserve a gram of structure holds when full | g/g |
-| `healingRate` · `healingCost` | First-order rate a flora repairs its condition deficit at, at 20 °C, and the hours of its 20 °C maintenance a point costs | /hr · h |
+| `healingRate` · `healingCost` | First-order rate a flora repairs its condition deficit at, at 20 °C for a leaf at growth rate 1 and scaled by the species', and the hours of its 20 °C maintenance a point costs | /hr · h |
 
 ### Nutrient stores
 
@@ -202,7 +202,7 @@ for every kind.
 | `phStressSeverity` · `ghStressSeverity` | Damage per pH unit or dGH outside the species' tolerable band | %/unit/hr |
 | `nitrateStressSeverity` · `nitrateEdge` | Damage per e-fold of NO₃ past the plant's own edge, and where a hardiness-0 plant's edge sits | %/e-fold/hr · ppm |
 | `co2BenefitPeak` · `phBenefitPeak` | Recovery earned per factor at its best — pH at the band's centre; both run on reserve density times the Droop limit's share of full stores' | %/hr |
-| `maxSheddingRate` | Share of itself a plant sheds per hour at condition 0, falling with the square of the deficit | /hr |
+| `maxSheddingRate` | Share of itself a plant sheds per hour at condition 0, falling with the cube of the deficit | /hr |
 
 Every severity is pre-hardiness: a species' hardiness scales each by
 `1 − hardiness`, except nitrate, whose edge it carries out.

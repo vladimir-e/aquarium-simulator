@@ -269,11 +269,7 @@ export const STORIES: readonly Story[] = [
           }
         ),
         says('the fish sicken, and in the cycled tank do not', sick < 50 && well > 90, `health down to ${sick.toFixed(0)} % against ${well.toFixed(0)}`),
-        says('most are lost, and in the cycled tank none', left < TETRAS / 2 && kept === TETRAS, `${left} of ${TETRAS} left, against ${kept}`, {
-          asks: 'do ten days over 2 ppm of nitrite, in three weeks over half a ppm, kill neon tetras, or only sicken them?',
-          excuses: 'health falling under half, and in the cycled tank none lost',
-          within: sick < 50 && kept === TETRAS,
-        }),
+        says('most are lost, and in the cycled tank none', left < TETRAS / 2 && kept === TETRAS, `${left} of ${TETRAS} left, against ${kept}`),
       ];
     },
   }),
@@ -462,6 +458,11 @@ export const STORIES: readonly Story[] = [
       const gone = PLANTS.map((species) => Array.from({ length: 90 }, (_, i) => i + 1).find((day) => dark.alive(species, day) === 0) ?? Infinity);
       return [
         says('a week costs no plant its life', PLANTS.every((species) => week.alive(species, 30) >= week.alive(species, 1)), PLANTS.map((species) => `${species.replace('_', ' ')} ${week.alive(species, 1)} → ${week.alive(species, 30)}`).join(', ')),
+        says(
+          'they green up over the weeks, not the days: four days after the lamps are back they are still short of full',
+          week.at('plant_cond', 12) < 95,
+          `condition ${week.low('plant_cond').value.toFixed(0)} % at its lowest, ${week.at('plant_cond', 12).toFixed(0)} on day 12 and ${week.at('plant_cond', 21).toFixed(0)} on day 21`
+        ),
         says('and three weeks on they stand healthy and larger', week.at('plant_cond', 30) > 95 && week.at('plant_size', 30) > week.at('plant_size', 1), `condition ${week.low('plant_cond').value.toFixed(0)} % at its lowest, ${week.at('plant_cond', 30).toFixed(0)} on day 30`),
         says('in the dark for good, the carpet goes first and the anubias last', gone.every((day, i) => i === 0 || day > gone[i - 1]!), PLANTS.map((species, i) => `${species.replace('_', ' ')} on day ${gone[i]}`).join(', ')),
         says('none in its first ten days, and all inside ten weeks', gone[0]! > 10 && gone.at(-1)! <= 70, `days ${gone[0]} to ${gone.at(-1)}`),

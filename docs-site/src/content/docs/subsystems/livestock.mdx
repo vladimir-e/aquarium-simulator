@@ -31,11 +31,11 @@ young that hatch. Snails and shrimp run on the same kernel pooled into
 | Stress hooks | <Badge text="scaffolding" variant="caution" /> | The load drives assimilation's; the maintenance, growth and egg multipliers exist and nothing drives them yet. |
 | Serving | <Badge text="settled" variant="success" /> | Every fish eats at once; short food splits in proportion to the room in each gut. The [colonies](/subsystems/colonies/#food) forage in the same draw and never slow a fish. |
 | Toxin loads | <Badge text="settled" variant="success" /> | GUTS-RED: one load per toxin in the water's ppm — free NH₃, nitrite, nitrate and CO₂ — following the water at the toxin's dominant rate. |
-| Water quality | <Badge text="settled" variant="success" /> | Log-dose harm from each fish's own edge, the toxins charged on its load. Chloride, which blunts nitrite, is not modelled, nor the days over which a fish buffers its blood against CO₂. |
+| Water quality | <Badge text="settled" variant="success" /> | Log-dose harm from each fish's own edge, the toxins charged on its load, each severity set from a 96-hour LC50. Free NH₃'s and nitrite's are the cardinal tetra's, measured in ion-poor soft water; nitrate's is the nearest kin with a figure, and CO₂'s is read down by hand from a 12-hour test. Chloride, which blunts nitrite and is what a keeper doses against it, is not modelled, so nitrite's edge and severity stand for soft, chloride-poor water alone; nor are the days over which a fish buffers its blood against CO₂. |
 | Load on appetite | <Badge text="scaffolding" variant="caution" /> | First-pass, not fitted: one severity across the toxins. |
 | Hardiness | <Badge text="settled" variant="success" /> | Scales stressors, never benefits. |
 | Starvation | <Badge text="settled" variant="success" /> | The hour's unpaid maintenance as a damage rate; the buffer, then structure, pay it. |
-| Repair | <Badge text="settled" variant="success" /> | A first-order share of the deficit, paid from reserve; condition past 100 is lost. |
+| Repair | <Badge text="settled" variant="success" /> | A first-order share of the deficit, paid from reserve; condition stops at 100 and nothing is earned there. |
 | Old age | <Badge text="settled" variant="success" /> | The DEB hazard damages health and accumulates into survival against a per-fish threshold. |
 | Broods | <Badge text="scaffolding" variant="caution" /> | From the brood buffer, in bouts. Guppies drop fry every four weeks as real ones do. A neon pair bouts every 24 days where breeders see 5 to 15, and grown angelfish and bettas make under an egg a day against the hundreds a real pair lays at a time, so theirs never comes: the entries' egg rates are guesses or missing. Both buffers' resorption rates are set by hand. |
 | Tolerance-band benefits | <Badge text="settled" variant="success" /> | Graded to zero at every edge; damage starts at the edge. |
@@ -206,7 +206,8 @@ Health runs the [vitality](/concepts/vitality/) step and the repair rule every
 organism shares: the fish asks a first-order share of its deficit at
 `healingRate` and its supply pace, priced at `healingCost` hours of its upkeep a point
 and paid from its reserve at the hour's oxygen; an empty reserve repairs
-nothing. A fish is sick while its damage outruns what it earns and repairs.
+nothing. A fish is sick while its damage outruns what its deficit earns and
+repairs, and it dies where that damage passes everything a whole deficit earns.
 
 | Stressor | Activates | Per |
 |---|---|---|
@@ -223,8 +224,10 @@ nothing. A fish is sick while its damage outruns what it earns and repairs.
 | Age | always: `hazardSeverity × hazard` | — |
 
 Hardiness scales stressors as `1 − hardiness`, except water quality, where it
-moves the edge, and age, which nothing shields. Every benefit is its peak
-times the fish's reserve density.
+moves the edge, and age, which nothing shields. Every benefit is its peak times
+the fish's reserve density and the share of its health that is missing, so a
+well fish earns nothing and a worn one settles where its damage meets what it
+earns.
 
 | Benefit | Earns when | Peak |
 |---|---|---|
@@ -239,15 +242,27 @@ load past the fish's edge, oxygen per e-fold of the water under it, offset
 0.1 mg/L so harm stays finite at zero. A fish's edge sits `2^hardiness` past the
 alert's (below it, for oxygen), with effective hardiness clamped to
 [0.1, 0.95]. Each severity is set so a mid-hardiness fish loaded to its 96-hour
-LC50 loses one %/h net.
+LC50 reaches condition 0 in those four days, against the ≈ 1 %/h of its deficit
+a clean fed tank earns back. The LC50s of the first two and the pH figures come
+from the lethal limits measured for the cardinal tetra, the neon's congener, in
+the ion-poor soft water the genus is tested in; nitrate's is the most sensitive
+species with a published figure, and CO₂'s is read down from a 12-hour test.
+
+"Breaks even" is where the charge meets the most a whole deficit can earn: under
+it a fish settles short of full and lives, past it nothing settles.
 
 | Reading | Alert edge | A mid-hardiness fish is harmed from | Breaks even | LC50 |
 |---|---|---|---|---|
-| Free NH₃ | 0.02 ppm | 0.028 ppm | ≈ 0.17 ppm | ≈ 1 ppm |
-| Nitrite | 0.5 ppm | 0.71 ppm | ≈ 2.7 ppm | ≈ 10 ppm |
-| Nitrate | 80 ppm | 113 ppm | ≈ 300 ppm | ≈ 800 ppm |
-| CO₂ | 30 mg/L | 42 mg/L | ≈ 55 mg/L | ≈ 90 mg/L |
-| Oxygen | 4 mg/L | 2.8 mg/L | ≈ 2.2 mg/L | ≈ 1.5 mg/L |
+| Free NH₃ | 0.02 ppm | 0.028 ppm | ≈ 0.084 ppm | ≈ 0.36 ppm |
+| Nitrite | 0.5 ppm | 0.71 ppm | ≈ 0.86 ppm | ≈ 1.1 ppm |
+| Nitrate | 80 ppm | 113 ppm | ≈ 190 ppm | ≈ 360 ppm |
+| CO₂ | 30 mg/L | 42 mg/L | ≈ 59 mg/L | ≈ 90 mg/L |
+| Oxygen | 4 mg/L | 2.8 mg/L | ≈ 2.4 mg/L | ≈ 1.5 mg/L |
+
+Nitrite is the narrowest of them by far: a soft-water characin's 96-hour LC50
+sits barely one doubling past the line a test kit first shows pink at, where
+free ammonia's sits twelve-fold past its own. Chloride is what widens it in a
+real tank, and the engine does not yet carry any.
 
 #### Predation
 

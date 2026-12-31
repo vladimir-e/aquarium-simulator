@@ -1,6 +1,6 @@
 ---
 title: Vitality
-description: One model for every organism — rates of benefit and harm move condition, which stops at 100, and each organism's reserve pays its repair and buys what it makes.
+description: One model for every organism — damage lowers condition, benefits and repair raise it in proportion to how far it has fallen, and each organism's reserve pays that repair and buys what it makes.
 ---
 
 import { Badge } from '@astrojs/starlight/components';
@@ -9,8 +9,17 @@ import { Badge } from '@astrojs/starlight/components';
 
 Designing a mechanic is choosing rates of benefit and harm. Every organism with
 a condition runs the same model: condition is the buffer between dying and
-thriving, normal at 100. Benefit rates raise it and damage rates lower it, so
-nothing dies or heals instantly.
+thriving, normal at 100. Damage rates lower it; the two ways back up — the
+benefits its surroundings give and the repair its reserve paid for — raise it in
+proportion to how far it has fallen, so nothing dies or heals instantly and
+nothing mends an organism that is whole.
+
+That proportion is what turns a damage rate into a condition. An organism
+settles where its hour's damage equals what its deficit earns back, so a harm
+far too slow to kill still shows in its condition, and one past everything the
+tank gives back never settles at all. Charged flat, a benefit would instead hide
+every stressor weaker than the benefits' own sum — a tolerance no organism ever
+declared.
 
 A threshold that switches a mechanism on or off is a defect; a rate that starts
 at a tolerance edge is not ([Rates into stocks](/concepts/rates-into-stocks/#switches-and-what-only-looks-like-one)).
@@ -23,32 +32,33 @@ its energy budget paid for — fish, plants and the blooms alike.
 
 | Term | Is |
 |---|---|
-| Benefits | Income from favourable conditions, earned on how fed its reserve is — a plant's and a bloom's also on how full its stores run. Hardiness never scales them |
+| Benefits | Income from favourable conditions, earned on how fed its reserve is — a plant's and a bloom's also on how full its stores run — and then on the share of its condition that is missing. Hardiness never scales them |
 | Stressors | Damage, hardened by each organism: `× (1 − hardiness)`, or by moving where harm starts. A fish's toxins charge on its load, not the water |
 | Starvation | One stressor among them: the share of the hour's upkeep its budget left unpaid. Temperature harms an organism here and nowhere else, once intake falls below upkeep: past its band supply falls away from cost, and the nearer a fish is to grown, the sooner it runs short |
 | Repair | A first-order share of the deficit at `healingRate` and the organism's supply pace, priced at `healingCost` hours of its own upkeep a point and paid from its reserve inside the budget's hour. An empty reserve repairs nothing |
 
-Condition past 100 is lost. The reserve is the buffer — it pays
-maintenance first and repair after, so a fed organism repairs as it is harmed
-and a starving one cannot.
+Condition stops at 100, and an organism already there earns nothing. The
+reserve is the buffer — it pays maintenance first and repair after, so a fed
+organism repairs as it is harmed and a starving one cannot.
 
 ## Sickness
 
-An organism is sick while its damage outruns its income and repair, so its
+An organism is sick while its damage outruns what its deficit earns back, so its
 condition falls. Sickness is not a separate mechanic: the damage rate *is* the
-sickness, and it ends when the rates turn round.
+sickness, and it ends when the rates turn round. Damage past the sum of every
+benefit at a whole deficit leaves nowhere to settle, and the organism dies.
 
 | Organism | Repair | Shipped |
 |---|---|---|
 | Fish | At its supply pace, which falls off outside its temperature band | 0.005 /h at 20 °C, half an hour of upkeep a point |
-| Plant · bloom | At its supply pace too, on the plants' constants | 0.035 /h at 20 °C, 1.4 hours of upkeep a point |
+| Plant · bloom | At its supply pace too, on the plants' constants, and at its own growth rate: a flora mends a hurt leaf by growing past it | 0.005 /h at 20 °C for growth rate 1, 1.4 hours of upkeep a point — an anubias a month, the film days |
 
 ## What the budget buys
 
 | Organism | Low condition | Its budget buys |
 |---|---|---|
 | Fish | Dies at 0 | Growth and broods — see [The budget](/subsystems/livestock/#the-budget) |
-| Plant | Sheds tissue, with the square of the deficit; dies at 0 | Growth on its least-filled store, and the plantlet its offshoot buffer builds — see [The budget](/subsystems/plants/#the-budget) |
+| Plant | Sheds tissue, with the cube of the deficit; dies at 0 | Growth on its least-filled store, and the plantlet its offshoot buffer builds — see [The budget](/subsystems/plants/#the-budget) |
 | Algae | Sheds as a plant does; dies back at 0 | Growth alone, its whole release to the soma: its growth is its reproduction — see [Algae](/subsystems/algae/#the-budget) |
 
 ## Status
@@ -56,7 +66,8 @@ sickness, and it ends when the rates turn round.
 | Mechanic | Status | Why |
 |---|---|---|
 | The balance | <Badge text="settled" variant="success" /> | One step for every organism. Each hardens its own charges, so a channel can move its edge instead of scaling its charge |
-| Condition at 100 | <Badge text="settled" variant="success" /> | Condition past 100 is lost; the reserve is the only buffer, and maintenance comes before repair |
+| Income on the deficit | <Badge text="settled" variant="success" /> | Benefits and repair both earn on what is missing, so every damage rate has its own settling condition and none is hidden under a flat income |
+| Condition at 100 | <Badge text="settled" variant="success" /> | Condition stops at 100 and nothing is earned there; the reserve is the only buffer, and maintenance comes before repair |
 | Repair from reserve | <Badge text="settled" variant="success" /> | First order on the deficit at the organism's supply pace, priced in its own upkeep, paid inside its budget's hour — no floor, switch or clamp |
 | Sickness | <Badge text="settled" variant="success" /> | A reading of the rates, not a state: condition falling is the whole of it |
 | Tolerance-band benefits | <Badge text="settled" variant="success" /> | Graded to zero at each edge, and the matching damage starts from zero at or past it, so net never jumps as a reading leaves its band |

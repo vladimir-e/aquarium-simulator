@@ -2,9 +2,16 @@
  * Vitality — the one model every organism with a condition runs on.
  *
  * `condition` (0–100) is the buffer between dying and thriving, normal at 100.
- * Each tick benefit rates raise it and damage rates lower it, and the repair
- * its reserve paid for heals it, so nothing dies or heals instantly.
- * Condition past 100 is lost.
+ * Each tick damage rates lower it, and the two ways back up — the benefits its
+ * surroundings give and the repair its reserve paid for — raise it in
+ * proportion to how far it has fallen, so nothing dies or heals instantly and
+ * nothing mends an organism that is whole.
+ *
+ * That proportion is what makes a damage rate a condition: an organism settles
+ * where its hour's damage equals what its deficit earns back, so a harm too
+ * slow to kill still shows, and one past everything the tank gives back never
+ * settles. A benefit charged flat would instead hide every stressor under its
+ * own sum — a tolerance the tank never declared.
  *
  * Pure / framework-free — no Immer, no state mutation.
  */
@@ -34,7 +41,7 @@ export interface VitalityInput {
    * already folded in severity and hardiness (see {@link hardened}).
    */
   stressors: VitalityFactor[];
-  /** Benefit factors (units: %/h). */
+  /** Benefit factors (units: %/h at a whole deficit — what each earns is its share of the one open). */
   benefits: VitalityFactor[];
   /** Current condition (0–100). */
   condition: number;
@@ -45,6 +52,7 @@ export interface VitalityInput {
 /** Per-factor breakdown plus aggregated rates, for UI / debug. */
 export interface VitalityBreakdown {
   stressors: VitalityFactor[];
+  /** What each benefit earned this tick on the deficit there was to mend, not its rate at a whole one. */
   benefits: VitalityFactor[];
   /** Total damage rate (%/h). */
   damageRate: number;
@@ -73,14 +81,16 @@ export function hardened(factors: VitalityFactor[], hardiness: number): Vitality
   return factors.map((f) => ({ ...f, amount: f.amount * factor }));
 }
 
-/** One tick of vitality: `condition + Σ benefits − Σ stressors + healed`, held within [0, 100]. */
+/** One tick of vitality: `condition + Σ benefits × deficit − Σ stressors + healed`, held within [0, 100]. */
 export function computeVitality({ stressors, benefits, condition, healed }: VitalityInput): VitalityResult {
+  const deficit = Math.max(0, Math.min(1, (100 - condition) / 100));
+  const earned = benefits.map((factor) => ({ ...factor, amount: factor.amount * deficit }));
   const damageRate = sum(stressors.map((factor) => factor.amount));
-  const benefitRate = sum(benefits.map((factor) => factor.amount));
+  const benefitRate = sum(earned.map((factor) => factor.amount));
   const net = benefitRate - damageRate;
   return {
     newCondition: Math.max(0, Math.min(100, condition + net + healed)),
-    breakdown: { stressors, benefits, damageRate, benefitRate, net, healed },
+    breakdown: { stressors, benefits: earned, damageRate, benefitRate, net, healed },
   };
 }
 

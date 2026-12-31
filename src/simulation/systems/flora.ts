@@ -78,15 +78,35 @@ export function growthTaper(fill: number): number {
   return Math.max(0, 1 - fill / 100);
 }
 
+/**
+ * What repair costs a flora and how fast it asks for it: a flora mends a hurt
+ * leaf by growing past it, so its deficit closes at its own tissue's pace —
+ * `healingRate`, which is a leaf at growth rate 1, on the species' own. An
+ * anubias takes a month of it where a bloom takes days.
+ */
+export function floraRepair(
+  { growthRate }: Pick<FloraTraits, 'growthRate'>,
+  { healingRate, healingCost }: Pick<PlantsConfig, 'healingRate' | 'healingCost'>
+): { healingRate: number; healingCost: number } {
+  return { healingRate: healingRate * growthRate, healingCost };
+}
+
 /** Rate units it fixes carbon at: the rate units its tissue is, at its growth rate. */
 export function metabolicRateUnits(tissueRateUnits: number, traits: FloraTraits): number {
   return tissueRateUnits * traits.growthRate;
 }
 
-/** Share of itself it sheds in an hour at this condition: the square of its deficit, at `maxSheddingRate`. */
+/**
+ * Share of itself an organism without individuals sheds in an hour at this
+ * condition — a plant's tissue, a bloom's, a colony's animals: the cube of its
+ * deficit, at `maxSheddingRate`. One merely unhappy drops an old leaf now and
+ * then where a melting one goes wholesale, and since an ordinary stressor
+ * settles it in the seventies and eighties rather than only a dying one, the
+ * cube is what keeps the first from reading as the second.
+ */
 export function shedShare(condition: number, { maxSheddingRate }: Pick<PlantsConfig, 'maxSheddingRate'>): number {
   const deficit = Math.max(0, Math.min(1, 1 - condition / 100));
-  return maxSheddingRate * deficit * deficit;
+  return maxSheddingRate * deficit * deficit * deficit;
 }
 
 /** A flora after the hour's losses, and what each loss left. */

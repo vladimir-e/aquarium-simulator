@@ -95,8 +95,13 @@ describe('what each preset promises', () => {
     'the %s tank opens with all but the odd fish it was stocked with, and well',
     (id) => {
       const { fish } = openPreset(id).state;
+      const health = fish.map((f) => f.health).sort((a, b) => a - b);
       expect(fish.length).toBeGreaterThanOrEqual(0.9 * stocked(presetOf(id)));
-      expect(Math.min(...fish.map(({ health }) => health))).toBeGreaterThan(90);
+      // A benefit earns on the deficit, so full health means nothing is
+      // charging a fish at all: an opened tank reads well by its middle fish
+      // standing high and its worst one nowhere near sick.
+      expect(health[Math.floor(health.length / 2)]).toBeGreaterThan(90);
+      expect(health[0]).toBeGreaterThan(80);
     }
   );
 

@@ -4,8 +4,10 @@
  *
  * Calibration targets:
  * - Feeding: a full gut clears in about a day at 25 °C, slower cold
- * - Health: per-factor benefits sum to ≈ 0.7 %/h well fed in ideal
- *   conditions, ≈ 0.9 with a saturating planting; reserve density scales them all
+ * - Health: per-factor benefits sum to ≈ 0.7 %/h of the deficit well fed in
+ *   ideal conditions, ≈ 0.9 with a saturating planting; reserve density scales
+ *   them all, so a fed fish in good water settles near 100 and a harmed one
+ *   settles where its damage meets what its deficit earns
  * - Death: health reaching 0, or old age when a fish's survival falls under
  *   the threshold it drew at creation.
  */
@@ -136,7 +138,7 @@ export interface LivestockConfig {
   colonyHiding: number;
 
   // Colonies
-  /** Share of itself a colony loses per hour at condition 0, falling with the square of the condition deficit to nothing at 100. */
+  /** Share of itself a colony loses per hour at condition 0, falling with the cube of the condition deficit to nothing at 100. */
   maxSheddingRate: number;
 }
 
@@ -171,13 +173,22 @@ export const livestockDefaults: LivestockConfig = {
   // snail's edge and costs it 0.3 %/h, about what a half-fed one earns back;
   // it goes under as the KH does. Hard water costs it nothing.
   shellStressSeverity: 0.7,
-  // Each puts a mid-hardiness fish at its 96-hour LC50 one %/h past what a
-  // clean tank gives back, so it dies in about four days.
-  ammoniaStressSeverity: 0.56, // LC50 ≈ 1 ppm free NH₃
-  nitriteStressSeverity: 0.75, // LC50 ≈ 10 ppm NO₂
-  nitrateStressSeverity: 1.0, // LC50 ≈ 800 ppm NO₃
-  co2StressSeverity: 2.7, // LC50 ≈ 90 mg/L CO₂
-  oxygenStressSeverity: 2.7, // LC50 ≈ 1.5 mg/L O₂
+  // Each is set so that a mid-hardiness fish held at the 96-hour LC50 below
+  // reaches condition 0 in those 96 hours, against the ≈ 1 %/h of its deficit a
+  // clean, fed tank earns back. Most come from Marcon & Filho's lethal limits
+  // for the cardinal tetra (Acta Amazonica 38:773, 2008), the neon's congener,
+  // in the ion-poor soft water this genus is tested in; where no characin
+  // figure exists the nearest kin's stands, labelled.
+  ammoniaStressSeverity: 0.64, // LC50 0.36 ppm free NH₃ (23.7 ppm total at pH 7.6)
+  nitriteStressSeverity: 3.67, // LC50 1.1 ppm NO₂ at ion-poor chloride — a single doubling past the alert line
+  // No characin figure. The most sensitive goodeines of Villa-Villaseñor et al.
+  // (Front. Ecol. Evol. 10:1014814, 2022) run 474–520 ppm NaNO₃, which is
+  // 346–379 as NO₃.
+  nitrateStressSeverity: 1.4, // LC50 ≈ 360 ppm NO₃
+  // Tune's, read down from the 12-hour 91–140 mg/L of bluegill (Cupp et al.,
+  // Environ. Toxicol. Chem. 39:2015, 2020); no 96-hour figure was found.
+  co2StressSeverity: 2.15, // LC50 ≈ 90 mg/L CO₂
+  oxygenStressSeverity: 2.68, // LC50 ≈ 1.5 mg/L O₂
   waterLevelStressSeverity: 0.2, // 0.2% per % below threshold
   // 0.3 %/h per turnover above species tolerance. A 150 L on a canister
   // plus a 240 GPH powerhead runs 14×, so a neon is 4 over and pays
@@ -203,17 +214,19 @@ export const livestockDefaults: LivestockConfig = {
   // Tune's: at one e-fold past its edge a fish eats a third less.
   loadAssimilationSeverity: 0.5,
 
-  // Benefit peaks (%/h), each scaled by reserve density. Sum at all-good in a
-  // bare tank, pH at its band centre: pH 0.4 + O2 0.3 = 0.7 %/h. With a
-  // saturating planting (see `plantBenefitSaturationPoint`): +0.2 → 0.9 %/h.
+  // Benefit peaks (%/h of the health deficit), each scaled by reserve density.
+  // Sum at all-good in a bare tank, pH at its band centre: pH 0.4 + O2 0.3 =
+  // 0.7 %/h. With a saturating planting (see `plantBenefitSaturationPoint`):
+  // +0.2 → 0.9 %/h. Half a deficit mends in four to five days.
   phBenefitPeak: 0.4,
   oxygenBenefitPeak: 0.3,
   plantBenefitPeak: 0.2,
   plantBenefitSaturationPoint: 3.0,
 
-  // A fish closes half a percent of its deficit an hour at 20 °C, so water
-  // at its LC50 still kills it, in about a week; a full 100-point repair
-  // costs it two days of upkeep.
+  // A fish closes half a percent of its deficit an hour at 20 °C: beside the
+  // 0.7–0.9 %/h its surroundings earn on the same deficit, a clean fed tank
+  // mends it at about 1.2 %/h of what is open. A full 100-point repair costs it
+  // two days of upkeep.
   healingRate: 0.005,
   healingCost: 0.5,
 
@@ -247,7 +260,7 @@ export const livestockDefaults: LivestockConfig = {
   colonyHiding: 1,
 
   // The plants' and blooms' own rate: an e-fold every two days as condition
-  // runs out, 0.5 %/h at 50.
+  // runs out, 0.25 %/h at 50.
   maxSheddingRate: 0.02,
 };
 

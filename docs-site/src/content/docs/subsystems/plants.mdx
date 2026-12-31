@@ -22,6 +22,7 @@ cut loose at its form's size. Low condition sheds tissue.
 |---|---|---|
 | Photosynthesis on PAR | <Badge text="settled" variant="success" /> | Jassby–Platt `tanh(PAR/Ik)`, per plant, on the light at its own mean leaf against its own saturating irradiance. |
 | Rated by leaf | <Badge text="settled" variant="success" /> | Photosynthesis, maintenance, plant power and tissue run on leaf area, in rate units of 500 cm², so a full sword counts for more than a full carpet patch. |
+| Repair | <Badge text="scaffolding" variant="caution" /> | A flora mends a hurt leaf by growing past it, so its deficit closes at its own growth rate. The rate for a leaf at growth rate 1 is set by hand, from the weeks keepers wait for a melted plant to green up — nothing measured fixes it. |
 | Metabolic pace | <Badge text="scaffolding" variant="caution" /> | Every flora fixes at its growth rate against a leaf at 1, so a monte carlo's leaf runs 1.8×, an anubias's 0.3×, green water 10× and film 4×. A plant's upkeep follows it far less steeply, at the growth rate to the power 0.43 (`upkeepExponent`): a scaling borrowed from across lake plants, not measured on these species. |
 | Temperature | <Badge text="settled" variant="success" /> | Warmth speeds what a plant owes without end, and what it takes in only as far as its band: past either edge intake falls away, and a few degrees past the hot one it no longer covers upkeep and the plant starves. Every flora shares one steepness, about a doubling per 10 °C. |
 | Carbon–oxygen exchange | <Badge text="settled" variant="success" /> | One yield, run both ways: what the reserve takes in is fixed and everything burned releases it, oxygen derived at the molar ratio rather than from a second constant. |
@@ -29,13 +30,13 @@ cut loose at its form's size. Low condition sheds tissue.
 | The shortfall | <Badge text="settled" variant="success" /> | Maintenance the reserve cannot pay is a damage rate off the hour's own budget: a plant starves when its reserve runs out, not when a day runs dark. |
 | Reserve | <Badge text="settled" variant="success" /> | Photosynthate in grams, up to full per gram of tissue. A full reserve caps photosynthesis, and it carries a plant through the night. |
 | Stores | <Badge text="settled" variant="success" /> | One per nutrient, above what the tissue itself carries, filled toward Q_max past need: a planting is a nitrate sink between doses. |
-| Going without food | <Badge text="missing" variant="danger" /> | A plant spends every store down to nothing before it stalls, and then stands green on what its tissue holds. A shop sword in bare gravel, never fed, grows for some seven months and never pales, where a real one is expected to stall and yellow far sooner. |
+| Going without food | <Badge text="scaffolding" variant="caution" /> | A plant spends every store down to nothing before it stalls, and deficiency then costs it condition: a shop sword in bare gravel, never fed, pales to the low eighties and gives ground. It still grows for some seven months before that, where a real one is expected to stall and yellow far sooner. |
 | Plantlet | <Badge text="settled" variant="success" /> | The reserve's other share builds the next unit on the parent, hour by hour, and cuts it loose the hour it holds its form's size. |
 | Size of a unit | <Badge text="settled" variant="success" /> | Size is the tissue a unit holds against a grown one. Growth tapers to nothing at 100, so no ceiling clamps it. It stands on the floor that size takes, so a runner's tuft covers a twentieth of a patch. |
 | Self-shading | <Badge text="settled" variant="success" /> | A unit's own crown shades its leaves, so a plant too big for its light sheds to a size its light holds, with no switch. A carpet is as thick at any size, and thins by losing patches. |
 | An untrimmed carpet | <Badge text="missing" variant="danger" /> | A closed carpet goes on thickening. Patches share the light and shade each other, so it levels where the light left each just pays its upkeep, but that is some four and a half floors deep under bright light and CO₂, in a mat 5 cm tall. A runner stands as tall as the mat it roots in, so none is lost in the dark under it. |
 | Vigour | <Badge text="settled" variant="success" /> | Each unit draws its own offset on its assimilation ceiling at birth, so clones in like light grow and bud apart. |
-| Shedding | <Badge text="settled" variant="success" /> | A rate reading a stock — the square of the condition deficit, zero at full condition, with no threshold in it. The store a shed leaf held stays with the plant. |
+| Shedding | <Badge text="settled" variant="success" /> | A rate reading a stock — the cube of the condition deficit, zero at full condition, with no threshold in it. The exponent is set by hand: it is what keeps a plant merely short of food, which now settles in the eighties, from melting like a dying one. The store a shed leaf held stays with the plant. |
 | Death | <Badge text="settled" variant="success" /> | Condition reaching 0, as for a fish. A unit shed to a speck lives while it has condition: it repairs and regrows, or keeps losing condition and dies. |
 | Epiphyte footprint | <Badge text="scaffolding" variant="caution" /> | A java fern or anubias on the rock claims floor like a rooted plant; there is no hardscape budget. |
 | Nitrate | <Badge text="settled" variant="success" /> | Log dose past the plant's own edge, the fish shape at an edge only a runaway doser reaches. |
@@ -298,8 +299,10 @@ the config; each kind of bloom carries its own
 Every benefit channel is earned on the plant's reserve density times that share
 of its Droop limit: good water is worth nothing to a plant that has burned its
 reserve or run its stores dry. Two peaks of `0.125` %/h make a budget of
-`0.25` %/h on a full reserve, full stores and band centre. Light reaches income through
-the reserve it fills, so a fed plant earns through the night.
+`0.25` %/h of the condition deficit on a full reserve, full stores and band
+centre, so a plant already green earns nothing and one knocked back settles
+where its damage meets what it earns. Light reaches income through the reserve
+it fills, so a fed plant earns through the night.
 
 | Channel | Earns when | At its best |
 |---|---|---|

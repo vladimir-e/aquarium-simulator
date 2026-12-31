@@ -11,6 +11,7 @@ Format: - **Feature name** (#PR) - One short sentence (under ~150 chars)
 
 ## Unreleased
 
+- **Harm at its real pace** (#PR) - a benefit earns on the condition deficit, so no stressor hides under a flat income; the toxin severities are set from the cardinal tetra's lethal limits; a flora repairs at its own growth rate and sheds by the cube of its deficit; breaking (v38).
 - **What the bed and a body hold** (#93) - the dead lie whole, rot and are eaten; filters clog and are grazed; airless rot owes oxygen; beds bind phosphate and iron; breaking.
 - **Plants and their floor** (#92) - a unit stands on the floor its size takes; slow plants owe more upkeep; film smothers leaves; breaking.
 - **Populations find their level** (#91) - fish hunt eggs, fry and colonies by search and gape; shop fish are seven months old; rationed snails live on mulm; breaking.
