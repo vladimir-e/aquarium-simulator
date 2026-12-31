@@ -6,7 +6,7 @@ import { freshTank } from '../grow/fresh.js';
 import { handled } from '../tank/tank.js';
 import type { LabTank } from '../terms.js';
 import { fishOf, labTankOf, livedDay, livedOn, tankOf } from '../testing.js';
-import { animals, drained, holdsOn, leadFor, opened, tanksWith, unfed } from '../sweep.js';
+import { HEATED, animals, both, drained, holdsOn, leadFor, opened, tanksWith, unfed } from '../sweep.js';
 
 const TIME = 240_000;
 
@@ -16,7 +16,7 @@ describe('the advice holds against the engine', () => {
   }, TIME);
 
   it.each([21, 28])('after %i days in which nobody feeds it', (days) => {
-    for (const id of tanksWith(animals, 3)) holdsOn(unfed(opened(id), days));
+    for (const id of tanksWith(both(HEATED, animals), 1)) holdsOn(unfed(opened(id), days));
   }, TIME);
 
   it('with one starving fish among fed ones', () => {

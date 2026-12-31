@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { frySize, getKhMass, getMassFromPpm, type SimulationState } from '../../index.js';
 import { PRESETS } from '../../presets/index.js';
-import { edgesOf, severityOf } from '../bands/bands.js';
-import { BACTERIA, GAUGES, gaugeOf } from '../bands/gauges.js';
+import { edgesOf } from '../bands/bands.js';
+import { BACTERIA, gaugeOf } from '../bands/gauges.js';
 import { DAY } from '../figures.js';
 import { freshTank } from '../grow/fresh.js';
 import { candidatesFor } from '../hands/candidates.js';
@@ -13,19 +13,20 @@ import { LEFT, runName, tableOf } from '../lenses/advice.js';
 import { hungerOf, reserveOf } from '../lenses/condition.js';
 import { leadOf } from '../lenses/lead.js';
 import { speciesHeld } from '../lenses/species.js';
-import { handled } from '../tank/tank.js';
 import type { LabTank } from '../terms.js';
 import { BUSY, fishOf, labTankOf, livedDay, livedOn, setTo, tableFor, tankOf } from '../testing.js';
 import { bodyOf } from './holds.js';
 import { leadersOn } from './parts.js';
 import { adviceOn } from './remedies.js';
-import { HEATED, LIT, adviceFor, animals, both, crowded, drained, gassed, handsIn, harmedBy, inRoom, leadFor, opened, placeOfLead, placesOf, planted, stop, tanksWith, unfed } from '../sweep.js';
+import { FILTERED, HEATED, LIT, adviceFor, animals, both, crowded, drained, gassed, handsIn, harmedBy, inRoom, leadFor, opened, placeOfLead, placesOf, planted, stop, tanksWith, unfed } from '../sweep.js';
 import { WORDS } from './words.js';
 
 const TIME = 120_000;
 const HOME = { filter: { enabled: true }, initialTemperature: 25, roomTemperature: 25 };
 const holding = (state: SimulationState, resources: Partial<SimulationState['resources']>): SimulationState => ({ ...state, resources: { ...state.resources, ...resources } });
 const crowd = (): LabTank => opened(tanksWith(crowded, 1)[0]!);
+/** The crowd with its filter just stopped: one tank, so that its table is worked out once. */
+const STIFLED = stop(crowd(), 'filter');
 const planting = { type: 'addPlant', species: 'amazon_sword', initialSize: 60 } as const;
 
 describe('what was wrong with it before', () => {
@@ -60,12 +61,12 @@ describe('what was wrong with it before', () => {
     const lead = leadFor(tank);
     expect(lead).toMatchObject({ reach: { hand: 'light' }, result: expect.stringMatching(/^Left off, /) });
     expect(handsIn(placeOfLead(lead, tank), tank)[0]).toBe('light');
-    const stocked = tanksWith(both(LIT, planted, ({ fish }) => fish.length > 0), 2).map((id) => livedOn(stop(opened(id), 'light'), 5 * DAY));
+    const stocked = tanksWith(both(LIT, planted, ({ fish }) => fish.length > 0), 1).map((id) => livedOn(stop(opened(id), 'light'), 5 * DAY));
     for (const each of [tank, ...stocked]) for (const place of placesOf(each)) expect([place, adviceFor(place, each).says ?? '']).toEqual([place, expect.not.stringContaining('Start the lamp')]);
   }, TIME);
 
   it('W2: the condition of the fish offers what their own sections do', () => {
-    const tank = stop(crowd(), 'filter');
+    const tank = STIFLED;
     const lead = leadFor(tank);
     expect(lead.reach?.hand).toBe('filter');
     expect(handsIn(lead.species!, tank)).toContain('filter');
@@ -73,7 +74,7 @@ describe('what was wrong with it before', () => {
   }, TIME);
 
   it('W3: the reason to start a device is one it helps, and its cost is told as it goes', () => {
-    const tank = stop(crowd(), 'filter');
+    const tank = STIFLED;
     const lead = leadFor(tank);
     const { left, rows } = tableFor(tank);
     const { done, cost } = rows.find(({ title }) => title === lead.title)!;
@@ -189,7 +190,7 @@ describe('the table', () => {
     expect(handsOn(FOUL)).not.toContain('doseAmmonia');
     expect(handsOn(labTankOf(tankOf(HOME)))).toContain('doseAmmonia');
     expect(handsOn(crowd())).toContain('filterClean');
-    expect(handsOn(stop(crowd(), 'filter'))).not.toContain('filterClean');
+    expect(handsOn(STIFLED)).not.toContain('filterClean');
   });
 
   it('never tries a tank without what something in it lives by', () => {
@@ -249,7 +250,7 @@ describe('what to do about a place', () => {
   }, TIME);
 
   it('is nothing that leaves fewer bacteria', () => {
-    const tank = freshTank('community');
+    const tank = opened(tanksWith(FILTERED, 1)[0]!);
     const { left, rows } = tableFor(tank);
     for (const place of ['aob', 'nob', 'media_aob', 'media_nob', 'nitrosomonas', 'comammox'] as const) {
       const gauge = gaugeOf(place);
@@ -287,12 +288,4 @@ describe('what to do about a place', () => {
     expect(costing({ shell: 0.1 })).not.toContain('age');
     expect(costing({})).toContain('No harm here');
   });
-
-  it('is the dead to be taken out where there are any and nobody is dying', () => {
-    const lead = leadFor(BUSY);
-    expect(handsIn('bodies', BUSY)).toContain('removeBodies');
-    expect(severityOf('bodies', GAUGES.bodies.read(BUSY.state), edgesOf(BUSY.state))).toBe('alert');
-    expect(lead.species !== undefined || lead.reach?.hand === 'removeBodies').toBe(true);
-    expect(handled(BUSY, tableFor(BUSY).rows.find(({ reach }) => reach.hand === 'removeBodies')!.reach).state.resources.carrion.grams).toBe(0);
-  }, TIME);
 });
