@@ -100,6 +100,30 @@ jobs:
       - name: Run every preset and story
         run: npm run validate
 
+  lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build the lab
+        run: npm run lab:build
+
+      - name: Install Playwright's Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Drive the lab in a browser
+        run: npm run lab:e2e
+
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 15
