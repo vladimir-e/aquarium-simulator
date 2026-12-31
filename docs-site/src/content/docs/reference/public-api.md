@@ -52,6 +52,7 @@ for (let hour = 0; hour < 24; hour++) {
 | Describe a keeper | `Keeper`, `Schedule`, `ScheduleEntry`, `Chore`, `Device`, `SwitchOff` | A schedule of recurring and one-off chores as plain data, and the hour they are done at |
 | Run it | `runForward`, `RunOptions`, `RunLength`, `Run` | The tank some days on and the history of the way there |
 | Read a run back | `History`, `Mark`, `Tallies`, `historyOf`, `joinHistory`, `lastSamples`, `isAlert` | Every reading over time as columns of plain numbers, the chores done and refused on the timeline, and what the run added up to; histories opened, joined and cut |
+| Weigh out food | `dayRation`, `foodIn` | The day's ration of some fish, and the grams any feed chore puts in for them |
 | Tend a tank hour by hour | `openKeeper` | What a keeper does to a tank before each hour, for a host that runs the hours itself or replays them |
 | Do one chore | `doChore`, `ChoreResult` | A chore done now, answered as `applyAction` answers, with whether the tank refused it |
 | Read its clock | `KEEPER_HOUR`, `SAMPLE_HOUR`, `dayOf`, `lastDue` | The hours chores fall at for a keeper who names none and samples always do, the day a tick falls on, from 1, and the last tick an entry of a schedule was due at |
@@ -61,7 +62,6 @@ for (let hour = 0; hour < 24; hour++) {
 | Capability | Exports of `aquarium-simulator/presets` | What it gives you |
 |---|---|---|
 | Open a preset | `openPreset`, `OpenedPreset`, `PRESETS`, `Preset`, `PresetId` | A grown tank and its keeper, and the recipes to list them by |
-| Feed by weight | `RATION` | The day's food as a share of the stock's mass that the presets' keepers give |
 | Grow a recipe | `growPreset`, `emptyTank`, `Recipe`, `Grown` | The tank a recipe of your own grows into, and the chores of its life refused |
 
 ## Capabilities

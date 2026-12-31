@@ -6,7 +6,6 @@ import {
   LOW_TECH_PLANTED,
   NANO_SHRIMP,
   PRESETS,
-  RATION,
   emptyTank,
   ration,
   type Grown,
@@ -89,7 +88,7 @@ export const overfed = (times: number, { keeper, ...rest }: Setup): Setup => ({
   ...rest,
   keeper: {
     ...keeper,
-    schedule: keeper.schedule.map((entry) => ('shareOfStock' in entry.action ? ration(times * RATION) : entry)),
+    schedule: keeper.schedule.map((entry) => ('rations' in entry.action ? ration(times * entry.action.rations) : entry)),
   },
 });
 
@@ -157,7 +156,7 @@ export const SETUPS: Setup[] = [
     3,
     setup(
       'snail-boom',
-      '20 gal of small fish fed three times their ration, ten bladder snails just in — --feed=1% is the ration',
+      '20 gal of small fish fed three times their ration, ten bladder snails just in — --feed=1x is the ration',
       SNAIL_BOOM,
       {
         pest_snail_mass: {

@@ -30,7 +30,7 @@ import {
   type SimulationState,
 } from '../../index.js';
 import { fahrenheit, gallons } from '../figures.js';
-import { RATION } from '../../presets/index.js';
+import { dayRation, foodIn } from '../../keeper/index.js';
 import { READINGS } from '../../readings/index.js';
 import { inches } from '../scene/box.js';
 import { drawingOf, type Species } from '../draw/catalogue.js';
@@ -138,7 +138,7 @@ export const CARE: Record<ActionType, Hand> = {
     start: ({ fish, colonies }, keeper) => {
       if (fish.length + colonies.length === 0) return 'nobody to feed';
       const kept = keptAs(keeper, 'feed');
-      const daily = kept && 'amount' in kept ? kept.amount : totalFishMass(fish) * (kept?.shareOfStock ?? RATION);
+      const daily = kept ? foodIn(kept, fish) : dayRation(fish);
       return { grams: Math.max(0.01, round(daily, 0.01)) };
     },
     do: (state, { grams }) => act(state, { type: 'feed', amount: grams }),

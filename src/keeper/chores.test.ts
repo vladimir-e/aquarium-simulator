@@ -119,9 +119,11 @@ describe('a chore that changes nothing', () => {
   };
 
   it('is refused for what it asks, whatever its type', () => {
-    for (const shareOfStock of [-1, 0, NaN]) {
-      expect(refused(stocked, { type: 'feed', shareOfStock })).toBe(true);
-      expect(refused(empty, { type: 'feed', shareOfStock })).toBe(true);
+    for (const much of [-1, 0, NaN]) {
+      for (const chore of [{ type: 'feed', shareOfStock: much }, { type: 'feed', rations: much }] as const) {
+        expect(refused(stocked, chore)).toBe(true);
+        expect(refused(empty, chore)).toBe(true);
+      }
     }
     expect(refused(empty, { type: 'trimPlants', targetSize: 0 })).toBe(true);
     expect(refused(empty, { type: 'trimPlants', targetSize: 50, plantId: 'gone' })).toBe(true);
@@ -131,6 +133,7 @@ describe('a chore that changes nothing', () => {
   it('is not refused for finding nothing to do', () => {
     const idle: Chore[] = [
       { type: 'feed', shareOfStock: 0.01 },
+      { type: 'feed', rations: 1 },
       { type: 'trimPlants', targetSize: 85 },
       { type: 'thinPlanting' },
       { type: 'scrubAlgae' },

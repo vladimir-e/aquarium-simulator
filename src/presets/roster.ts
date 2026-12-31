@@ -50,7 +50,7 @@ export const BARE: Preset = {
   rngSeed: RNG_SEED,
 };
 
-const starterRoutine = over(1, undefined, [{ every: 2, action: change(0.3) }, scrub, topOff, ration(0.02)]);
+const starterRoutine = over(1, undefined, [{ every: 2, action: change(0.3) }, scrub, topOff, ration()]);
 
 export const STARTER_KIT: Preset = {
   id: 'starter-kit',

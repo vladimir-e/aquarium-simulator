@@ -32,11 +32,12 @@ describe('schedule flags', () => {
     expect(parseScheduleFlag('root-tab', '4tab/30d')?.entry).toEqual({ every: 30, action: { type: 'rootTab', count: 4 } });
   });
 
-  it('falls back to the usual cadence, and feeds a share of stock mass on a percentage', () => {
+  it('falls back to the usual cadence, and feeds a share of stock mass on a percentage or so many rations', () => {
     expect(parseScheduleFlag('feed', '3%')?.entry).toEqual({
       every: 1,
       action: { type: 'feed', shareOfStock: 0.03 },
     });
+    expect(parseScheduleFlag('feed', '3x')?.entry).toEqual({ every: 1, action: { type: 'feed', rations: 3 } });
     expect(parseScheduleFlag('water-change', '25%')?.entry).toMatchObject({ every: 7 });
     expect(parseScheduleFlag('trim', undefined)?.entry).toMatchObject({ every: 7 });
   });
@@ -64,7 +65,7 @@ describe('schedule flags', () => {
   });
 
   it('refuses a missing or wrong unit, a zero amount or period, a third segment, and over 100 %', () => {
-    expect(() => parseScheduleFlag('feed', '2')).toThrow(/g or %/);
+    expect(() => parseScheduleFlag('feed', '2')).toThrow(/g or x or %/);
     expect(() => parseScheduleFlag('dose', '3g')).toThrow(/ml/);
     expect(() => parseScheduleFlag('root-tab', '4ml')).toThrow(/tab/);
     expect(() => parseScheduleFlag('feed', '0g')).toThrow(/positive/);

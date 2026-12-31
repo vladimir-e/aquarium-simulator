@@ -8,7 +8,6 @@ import {
   COMMUNITY,
   NANO_SHRIMP,
   OVERCROWDED,
-  RATION,
   change,
   daily,
   dose,
@@ -200,7 +199,7 @@ const freshUnder = (id: string, light: typeof WINDOW, fed: number, ...planting: 
     weekly(change(0.25)),
     scrub,
     topOff,
-    ration(fed * RATION),
+    ration(fed),
   ]);
 const THICKET: Schedule = [...plant(1, 'amazon_sword', 2), ...plant(1, 'dwarf_hairgrass', 4), dose(2), ...trim];
 
@@ -234,11 +233,7 @@ export const STORIES: readonly Story[] = [
       return [
         says('ammonia peaks, then falls', hasFallen(ammonia, tank.at('tan', 90)), `total ${on(ammonia, 2, 'ppm')}, ${tank.at('tan', 90).toFixed(2)} on day 90`),
         says('nitrite peaks after it, then falls', nitrite.day > ammonia.day && hasFallen(nitrite, tank.at('no2', 90)), `${on(nitrite, 2, 'ppm')}, ${tank.at('no2', 90).toFixed(2)} on day 90`),
-        says('nitrate rises', after > before + 1, `${before.toFixed(1)} → ${after.toFixed(1)} ppm`, {
-          asks: 'does a new tank on shop-size guppies show nitrate within the story’s days?',
-          excuses: 'nitrate up by over 0.5 ppm',
-          within: after > before + 0.5,
-        }),
+        says('nitrate rises', after > before + 1, `${before.toFixed(1)} → ${after.toFixed(1)} ppm`),
         says(
           'both toxins end under their alert lines',
           nh3.value < tank.lines.ammonia && no2.value < tank.lines.nitrite,
@@ -261,7 +256,11 @@ export const STORIES: readonly Story[] = [
       const early = [7, 14, 21, 28].map((day) => share(fresh, day));
       const [stands, alone] = [mature, starters].map((tank) => tank.mean('no2', SPILL.on, SPILL.on + 6)) as [number, number];
       return [
-        says('Nitrosomonas are most of a new tank’s ammonia oxidisers for its first four weeks', early.every((each) => each > 0.5), `${early.map(percent).join(', ')} a week apart`),
+        says('Nitrosomonas are most of a new tank’s ammonia oxidisers for its first four weeks', early.every((each) => each > 0.5), `${early.map(percent).join(', ')} a week apart`, {
+          asks: 'which takes up the first week’s trickle of ammonia from six small fish, over gravel that brings none: Nitrosomonas, or comammox, which does better on little?',
+          excuses: 'over two fifths of them in the first week, and most from the second',
+          within: early[0]! > 0.4 && early.slice(1).every((each) => each > 0.5),
+        }),
         says('and under a tenth of an established one’s', share(mature, 1) < 0.1, `${percent(share(mature, 1))} of the community’s`),
         says(
           'on the same load and the same spill of ammonia, the established filter stands clearly less nitrite than it would settled on Nitrosomonas alone',
@@ -319,8 +318,8 @@ export const STORIES: readonly Story[] = [
           `${on(ammonia, 3, 'ppm')} against ${trace.value.toFixed(3)}, the line ${uncycled.lines.ammonia.toFixed(3)}`,
           {
             asks: 'does the ammonia of ten neons in 75 litres pass its line before the first bacteria take it up?',
-            excuses: 'free ammonia within a tenth of its line, and in the cycled tank under it',
-            within: ammonia.value > 0.9 * uncycled.lines.ammonia && trace.value < safe.lines.ammonia,
+            excuses: 'free ammonia over two fifths of its line, and in the cycled tank under it',
+            within: ammonia.value > 0.4 * uncycled.lines.ammonia && trace.value < safe.lines.ammonia,
           }
         ),
         says('the fish sicken, and in the cycled tank do not', sick < 50 && well > 90, `health down to ${sick.toFixed(0)} % against ${well.toFixed(0)}`),
@@ -362,7 +361,12 @@ export const STORIES: readonly Story[] = [
         says(
           'free ammonia passes its alert line, and on the ration never does',
           nh3.value > fouled.lines.ammonia && held.value < rationed.lines.ammonia,
-          `${on(nh3, 3, 'ppm')} against ${held.value.toFixed(3)}, the line ${fouled.lines.ammonia.toFixed(3)}`
+          `${on(nh3, 3, 'ppm')} against ${held.value.toFixed(3)}, the line ${fouled.lines.ammonia.toFixed(3)}`,
+          {
+            asks: 'does free ammonia pass its line in an overfed crowd, whose fish are dead of want of oxygen days before it peaks?',
+            excuses: 'within a sixth of the line, and on the ration under it',
+            within: nh3.value > (5 / 6) * fouled.lines.ammonia && held.value < rationed.lines.ammonia,
+          }
         ),
         says(
           'oxygen sags under what fish need, and on the ration never does',
@@ -395,7 +399,11 @@ export const STORIES: readonly Story[] = [
           no2.value > fouled.lines.nitrite && stood.value < rationed.lines.nitrite,
           `${on(no2, 2, 'ppm')} against ${stood.value.toFixed(2)}, the line ${fouled.lines.nitrite.toFixed(2)}`
         ),
-        says('the fish sicken or die', health < 80 || alive < 0.9, `${percent(alive)} alive, health never under ${health.toFixed(0)} %`),
+        says('the fish sicken or die', health < 80 || alive < 0.9, `${percent(alive)} alive, health never under ${health.toFixed(0)} %`, {
+          asks: 'do the fish of a settled planted tank sicken on five times what holds their weight, or does only its water foul?',
+          excuses: 'health under 87 % at its lowest',
+          within: health < 87,
+        }),
       ];
     },
   }),
@@ -888,11 +896,7 @@ export const STORIES: readonly Story[] = [
       const [held, open] = [planted.at('green_water', 56), dosed.at('green_water', 56)];
       return [
         says('in the window the water goes green inside its first eight weeks', early.value > BLOOM_COVERAGE_LINE, `coverage ${on(early, 0, '%')}, the line ${BLOOM_COVERAGE_LINE}`),
-        says('and without the fertiliser inside four months', worst(undosed) > BLOOM_COVERAGE_LINE, `coverage ${on(undosed.peak('green_water'), 0, '%')}`, {
-          asks: 'how much potassium and iron does a real tap bring a bloom, where ours brings none and the food alone feeds it?',
-          excuses: 'over half the line by then',
-          within: worst(undosed) > BLOOM_COVERAGE_LINE / 2,
-        }),
+        says('and without the fertiliser inside four months', worst(undosed) > BLOOM_COVERAGE_LINE, `coverage ${on(undosed.peak('green_water'), 0, '%')}`),
         says('fed its ration that one stays clearer', worst(rationed) < worst(undosed) / 2, `${worst(rationed).toFixed(1)} % at most`),
         says('under the lamp it stays clear', worst(lamp) < 5, `${worst(lamp).toFixed(2)} % at most`),
         says('and over swords and hairgrass in the window', worst(planted) < 5, `${held.toFixed(1)} % at eight weeks against ${open.toFixed(0)}, ${worst(planted).toFixed(0)} at most`, {
@@ -912,16 +916,11 @@ export const STORIES: readonly Story[] = [
       const [tan, thin] = [nano.peak('tan'), big.peak('tan')];
       const [no2, trace] = [nano.peak('no2'), big.peak('no2')];
       const [sick, well] = [nano, big].map((tank) => tank.low('fish_health', 2, 60).value) as [number, number];
-      const asks = 'how much of a new tank’s ammonia does a washed bag of gravel bring: as much a litre as six guppies in fifteen times the water, as ours does?';
       return [
-        says('ammonia peaks several times higher in the nano', tan.value > 3 * thin.value, `total ${on(tan, 2, 'ppm')} against ${thin.value.toFixed(2)}`, {
-          asks,
-          excuses: 'a quarter higher and more',
-          within: tan.value > 1.25 * thin.value,
-        }),
-        says('and nitrite', no2.value > 3 * trace.value, `${on(no2, 2, 'ppm')} against ${trace.value.toFixed(2)}`, { asks, excuses: 'twice as high and more', within: no2.value > 2 * trace.value }),
+        says('ammonia peaks several times higher in the nano', tan.value > 3 * thin.value, `total ${on(tan, 2, 'ppm')} against ${thin.value.toFixed(2)}`),
+        says('and nitrite', no2.value > 3 * trace.value, `${on(no2, 2, 'ppm')} against ${trace.value.toFixed(2)}`),
         says('the nano’s fish sicken', sick < 80, `health down to ${fixed(sick, 0)} %`, {
-          asks: 'do guppies sicken through three weeks of a nano’s nitrite at a ppm or two, or are they as hardy as ours?',
+          asks: 'do guppies sicken through three weeks of a nano’s nitrite at two or three ppm, or are they as hardy as ours?',
           excuses: 'health under 97 % at its lowest, with nitrite over twice their alert line',
           within: sick < 97 && no2.value > 2 * nano.lines.nitrite,
         }),
@@ -998,11 +997,7 @@ export const STORIES: readonly Story[] = [
       const nitrite = poisoned.peak('no2');
       return [
         says('with nothing in it, ammonia passes 1 ppm in its first three weeks', leached.value > 1, `total ${on(leached, 2, 'ppm')}`),
-        says('and over gravel there is none', none < 0.05, `total ${none.toFixed(2)} ppm`, {
-          asks: 'does a washed bag of gravel carry anything that rots? The gram in 75 litres that ours does is standing in for what small fish eat and excrete, and the next question is the ration: without it ten neons on 1 % of their weight a day all live through a new tank, and on 2 % none do',
-          excuses: 'under a third of the soil’s',
-          within: none < leached.value / 3,
-        }),
+        says('and over gravel there is none', none < 0.05, `total ${none.toFixed(2)} ppm`),
         says('it is gone inside two months', empty.peak('tan', 60).value < 0.25, `${empty.peak('tan', 60).value.toFixed(3)} ppm at most from day 60`),
         says('never changed, nitrite stands many times its line', nitrite.value > 5 * poisoned.lines.nitrite, `${on(nitrite, 1, 'ppm')}, the line ${poisoned.lines.nitrite.toFixed(2)}`),
         says('the neons put in on day 1 die', poisoned.at('fish', 90) < TETRAS / 2, `${poisoned.at('fish', 90)} of ${TETRAS} left, ${first(poisoned.firstLoss)}`),

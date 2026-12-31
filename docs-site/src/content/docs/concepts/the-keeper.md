@@ -22,7 +22,8 @@ listed, before that hour is simulated.
 | Chore | What it does |
 |---|---|
 | Any engine [action](/subsystems/actions/) | What the action does |
-| A feed by share of stock | Weighs the fish and feeds that share of their mass, so the ration follows the stock as it grows, breeds and dies |
+| A feed by rations | Weighs each fish and feeds so many times its [day's ration](#a-days-ration), so the food follows the stock as it grows, breeds and dies |
+| A feed by share of stock | Weighs the fish and feeds that share of their mass, big fish and small alike |
 | A water change with a hardness | Changes the water with water of that carbonate hardness, 0 dKH or more, and leaves the tap as it was |
 | A thinning | Pulls the youngest plants until the planting fits its floor. A trim cuts and pulls nothing |
 | A rescape | Lifts every piece of hardscape and sets it back fresh, and uproots every other plant |
@@ -34,6 +35,29 @@ device the tank does not run is refused, and does not bring it on. A run knows
 such a device by finding it off at the start with no outage in the schedule to
 account for it, so one must not begin inside the hours of an outage the tank
 never had.
+
+### A day's ration
+
+A ration is the dry food that holds a fish at its weight in warm water: 1.4 % of
+its weight a day for a fish of one gram, on the ¾ power of its mass, so a small
+fish is fed more for its size.
+
+| Fish | Share of its weight a day |
+|---|---|
+| A neon from the shop, 0.11 g | 2.4 % |
+| A guppy from the shop, 0.14 g | 2.3 % |
+| A corydoras, 2 g | 1.2 % |
+| A grown angelfish, 16 g | 0.7 % |
+
+It is anchored on one measurement, a neon of 0.18 g that held its weight on 3.8 mg
+a day at 26 °C (Pannevis and Earle, 1994, in the table of Sales and Janssens,
+2003), the one tropical fish there given as more than an upper bound. For the bigger
+fish it lands in the 0.5–1.0 % extension services give pet fish, and it is under what
+laboratories feed: 3–4 % for neons of 0.27 g. The water's temperature does
+not enter.
+
+A neon here takes up about half of it and leaves the rest to rot: see
+[livestock](/subsystems/livestock/#status).
 
 ## Running forward
 
@@ -56,7 +80,7 @@ import { runForward, type Keeper } from 'aquarium-simulator/keeper';
 
 const keeper: Keeper = {
   schedule: [
-    { every: 1, action: { type: 'feed', shareOfStock: 0.01 } },
+    { every: 1, action: { type: 'feed', rations: 1 } },
     { every: 7, action: { type: 'waterChange', amount: 0.25 } },
     { on: 30, action: { type: 'switchOff', device: 'filter', hours: 12 } },
   ],

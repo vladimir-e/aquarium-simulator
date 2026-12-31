@@ -327,7 +327,7 @@ describe('hardscape moves', () => {
   });
 
   it('lifts a piece with its biofilm and stirs one slot of the bed', () => {
-    const state = scaped();
+    const state = produce(scaped(), (draft) => void (draft.equipment.substrate.organicReserve = portion(LEAN, 5)));
     const stirred = calculateFloorArea(100) / state.tank.hardscapeSlots / calculateSurface(createSimulation({ tankCapacity: 100 }));
     const lifted = liftHardscape(state, 'rock');
 

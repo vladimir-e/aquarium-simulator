@@ -40,6 +40,7 @@ const SCHEDULE_FLAGS: Record<string, ScheduleFlag> = {
     type: 'feed',
     units: {
       g: (amount) => ({ type: 'feed', amount }),
+      x: (rations) => ({ type: 'feed', rations }),
       '%': (percent) => ({ type: 'feed', shareOfStock: percent / 100 }),
     },
   },
