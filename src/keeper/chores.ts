@@ -32,12 +32,10 @@ export function switchOn(state: SimulationState, device: Device, config: Tunable
   return switched(state, device, true, config);
 }
 
-const isFedByStock = (chore: Extract<Chore, { type: 'feed' }>): boolean => !('amount' in chore);
-
 function feed(state: SimulationState, chore: Extract<Chore, { type: 'feed' }>, config: TunableConfig): ActionResult {
-  return isFedByStock(chore) && state.fish.length === 0
+  return !('amount' in chore) && state.fish.length === 0
     ? { state, message: 'No fish to feed' }
-    : applyAction(state, { type: 'feed', amount: foodIn(chore, state.fish) }, config);
+    : applyAction(state, { type: 'feed', amount: foodIn(chore, state, config) }, config);
 }
 
 function changeWaterAt(

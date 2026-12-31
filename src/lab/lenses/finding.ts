@@ -1,4 +1,4 @@
-import { isColonySpecies, type SimulationState } from '../../index.js';
+import { DEFAULT_CONFIG, isColonySpecies, type SimulationState } from '../../index.js';
 import { dayOf, dayRation } from '../../keeper/index.js';
 import { kin, theKin, type Severity, type Side } from '../bands/bands.js';
 import { GAUGES, inSentence, sayEdge, sayEdgeWithUnit, sayWithUnit, type GaugeId } from '../bands/gauges.js';
@@ -83,9 +83,9 @@ function filterSays(tank: LabTank): string | null {
 
 /** Something a keeper would point at, beside what the hour moved. */
 function pointsAt({ gauge, side }: Out, tank: LabTank): string[] {
-  const { equipment, environment, resources, fish } = tank.state;
+  const { equipment, environment, resources } = tank.state;
   const uneaten = resources.food.grams;
-  const isFouled = ['freeAmmonia', 'ammonia', 'waste', 'oxygen'].includes(gauge) && uneaten > 0.1 && uneaten > dayRation(fish);
+  const isFouled = ['freeAmmonia', 'ammonia', 'waste', 'oxygen'].includes(gauge) && uneaten > 0.1 && uneaten > dayRation(tank.state, DEFAULT_CONFIG);
   const room = `${fahrenheit(environment.roomTemperature).toFixed(0)} °F`;
   return [
     ...(FILTERED.includes(gauge) ? [filterSays(tank)] : []),

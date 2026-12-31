@@ -53,7 +53,7 @@ import { consistentHour } from '../../simulation/core/kinetics.js';
 import { NO_ORGANICS, portion } from '../../simulation/core/organics.js';
 import { sum } from '../../simulation/core/sum.js';
 import { peckedShare } from '../../simulation/livestock/index.js';
-import { appetite, digest, gutRoom, reserveYield } from '../../simulation/systems/digestion.js';
+import { appetite, digest, energyYield, filling, gutRoom, reserveYield } from '../../simulation/systems/digestion.js';
 import { FISH_COMPOSITION, fishParams } from '../../simulation/systems/fish-body.js';
 import { serve } from '../../simulation/systems/foraging.js';
 import { getGhMass, getKhMass } from '../../simulation/resources/helpers.js';
@@ -349,9 +349,12 @@ function digestScavenged(
   const { pace } = ahead.hour;
   const fish = holding(ahead, scavenged);
   const p = fishParams(fish);
-  const taken = Math.min(digest(fish.gut, pace.supply, config).grams, appetite(fish, pace));
+  const meal = digest(fish.gut, pace.supply, config);
+  const ceiling = appetite(fish, pace) * p.kappaX;
+  const builds = energyYield(meal, p);
+  const taken = meal.grams * builds > ceiling ? ceiling / builds : meal.grams;
   const digested = scaleOrganics(scavenged, fish.gut.grams > 0 ? taken / fish.gut.grams : 0);
-  const kept = portion(FISH_COMPOSITION, digested.grams * reserveYield(digested, FISH_COMPOSITION, p));
+  const kept = portion(FISH_COMPOSITION, digested.grams * reserveYield(digested, p));
   const feces = scaleOrganics(digested, p.kappaP);
   return {
     gut: addOrganics(scavenged, scaleOrganics(digested, -1)),
@@ -446,7 +449,7 @@ export function projectNitritePeak(
     carrion = scaleOrganics(carrion, 1 - grazed.carrion);
     const share = peckedShare({ carrion, water }, config.livestock);
     const picks = serve(
-      scavengers.map((fish, i) => ({ room: gutRoom(holding(fish, digestion[i].gut), fish.hour.pace), share })),
+      scavengers.map((fish, i) => ({ room: filling(gutRoom(holding(fish, digestion[i].gut), fish.hour.pace), carrion), share })),
       carrion
     );
     guts = digestion.map(({ gut }, i) => addOrganics(gut, picks[i]));

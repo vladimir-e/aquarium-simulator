@@ -18,7 +18,7 @@ import { fishHardiness, toxinEFolds } from '../livestock/tolerance.js';
 import { drawBroodBuffer, stepDeb, type DebFluxes, type DebParams, type DebState } from './deb.js';
 import { NO_STRESS, oxygenPace, totalBurned, type DebStress } from './reserve.js';
 import { FISH_COMPOSITION, fishParams } from './fish-body.js';
-import { digest, reserveYield, type Pace } from './digestion.js';
+import { digest, energyYield, reserveYield, type Pace } from './digestion.js';
 import { ammoniaIn } from './ammonia.js';
 
 type Loaded = Pick<Fish, 'species' | 'hardinessOffset' | 'load'>;
@@ -101,7 +101,8 @@ export function budgetHour(
   const digested = digest(gut, pace.supply, config);
   const { state, fluxes } = stepDeb(budget, p, {
     fromGut: digested.grams,
-    reserveYield: reserveYield(digested, FISH_COMPOSITION, p),
+    reserveYield: reserveYield(digested, p),
+    energyYield: energyYield(digested, p),
     ...pace,
     healing,
   });

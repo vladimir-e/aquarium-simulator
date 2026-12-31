@@ -543,6 +543,7 @@ export {
   fishSize,
   fishOrganics,
   FISH_COMPOSITION,
+  worthInFish,
   frySize,
   eggMass,
   fishLifeStage,
@@ -550,7 +551,7 @@ export {
 } from './systems/fish-body.js';
 export { readyToBrood, paysTowardBrood } from './systems/brood.js';
 export { clutchMass, clutchesWithMothers } from './systems/clutch.js';
-export { appetite, fullPaceLine, gutCapacity, ration, reserveYield, type Pace } from './systems/digestion.js';
+export { appetite, dayOfFood, energyYield, fullPaceLine, gutCapacity, ration, reserveYield, type Pace } from './systems/digestion.js';
 export type { FishHour } from './systems/metabolism.js';
 export { waterToxins } from './systems/toxicokinetics.js';
 export { mature, type DebState, type DebParams } from './systems/deb.js';

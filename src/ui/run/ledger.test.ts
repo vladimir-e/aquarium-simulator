@@ -9,7 +9,6 @@ import {
   createSimulation,
   debParams,
   fillAtDroop,
-  FISH_COMPOSITION,
   FISH_SPECIES_DATA,
   foodRecipe,
   fullDroopFactor,
@@ -17,6 +16,7 @@ import {
   PLANT_SPECIES_DATA,
   plantLightTaken,
   plantParams,
+  energyYield,
   reserveYield,
   starvation,
   storeFill,
@@ -253,7 +253,7 @@ describe('readLedger', () => {
     const state = tank([makeFish({ id: 'fish_a_1' })]);
     const lean = withTunable(DEFAULT_CONFIG, 'nutrients.foodMineralContent.phosphate', 10);
     const p = debParams(state.fish[0].species);
-    const share = reserveYield(foodRecipe(lean), FISH_COMPOSITION, p) / p.kappaX;
+    const share = reserveYield(foodRecipe(lean), p) / energyYield(foodRecipe(lean), p);
 
     expect(line(fishLedger(state), 'diet')).toMatchObject({ label: 'Diet builds', text: '100', unit: '%', status: 'neutral', note: '' });
     expect(share).toBeLessThan(1);

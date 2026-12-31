@@ -2,12 +2,12 @@ import { describe, it, expect } from 'vitest';
 import { burn, excrete, fishPace, liveHour, loadStress, processMetabolism } from './metabolism.js';
 import { hourlyDraw } from '../core/kinetics.js';
 import { NO_STRESS, oxygenPace, type DebStress } from './reserve.js';
-import { appetite, gutCapacity, type Pace } from './digestion.js';
+import { appetite, energyYield, gutCapacity, type Pace } from './digestion.js';
 import { livestockDefaults as config, TOXINS, ZERO_TOXINS, type ToxinVector } from '../config/livestock.js';
 import { fishHardiness, toxinEdges } from '../livestock/tolerance.js';
 import { waterStressors } from './animal-health.js';
 import { createSimulation, type Fish } from '../state.js';
-import { WASTE_NUTRIENTS } from '../config/nutrients.js';
+import { NUTRIENTS, WASTE_NUTRIENTS } from '../config/nutrients.js';
 import { DEFAULT_CONFIG, configRange, withTunable } from '../config/index.js';
 import { MW_C, MW_CO2, MW_NH3, MW_NO3, MW_O2, O2_PER_RESERVE_BURNED } from '../core/chemistry.js';
 import { ELEMENTS, NO_ORGANICS, addOrganics, atRecipe, elements, portion, type Organics } from '../core/organics.js';
@@ -19,7 +19,7 @@ import { LEAN, meal, ofFood, organicsCloseTo } from '../tests/organics.js';
 
 const SATURATED = 8;
 const REFERENCE: Pace = { tau: 1, supply: 1, omega: 1, stress: NO_STRESS };
-const RICH = meal(2, 'carbon', 1.2);
+const RICH = meal(2, 'carbon', 1.1);
 const POOR = meal(0.4);
 
 describe('oxygenPace', () => {
@@ -172,15 +172,15 @@ describe('liveHour', () => {
     }
   });
 
-  it('builds κ_X of a meal richer than its body in every element and excretes the excess of each at the meal', () => {
+  it('builds κ_X of the energy in a meal richer than its body in every element and excretes the excess of each at the meal', () => {
     const hour = liveHour(rich, REFERENCE, 0, config);
     const taken = hour.digested.grams - hour.fluxes.returned;
-    expect(hour.fluxes.assimilated).toBeCloseTo(fishParams(rich).kappaX * taken, 15);
+    expect(hour.fluxes.assimilated).toBeCloseTo(energyYield(rich.gut, fishParams(rich)) * taken, 15);
     for (const amount of elementsOf(hour.excreted)) expect(amount).toBeGreaterThan(0);
   });
 
-  it('builds less of a meal leaner in any one element, all of that element kept and the others excreted', () => {
-    for (const e of ELEMENTS) {
+  it('builds less of a meal leaner in any one nutrient, all of it kept and the others excreted', () => {
+    for (const e of NUTRIENTS) {
       const fish = { ...fed, gut: portion(meal(1.5, e, 0.5), 0.003) };
       const hour = liveHour(fish, REFERENCE, 0, config);
       const whole = liveHour({ ...fish, gut: portion(meal(1.5), 0.003) }, REFERENCE, 0, config);
@@ -191,6 +191,14 @@ describe('liveHour', () => {
           : expect(elements(hour.excreted)[other]).toBeGreaterThan(0)
       );
     }
+  });
+
+  it('respires what digesting cost it: the carbon of a meal neither passed nor built', () => {
+    const { excreted, digested, fluxes } = liveHour(fed, REFERENCE, 0, config);
+    const eaten = portion(digested, digested.grams - fluxes.returned).carbon;
+    const { kappaX, kappaP } = fishParams(fed);
+    expect(excreted.carbon).toBeCloseTo((1 - kappaX - kappaP) * eaten, 15);
+    expect(excrete(excreted).oxygen).toBeGreaterThan(0);
   });
 
   it('passes and excretes nothing negative, at every species and the ends of every recipe tunable', () => {

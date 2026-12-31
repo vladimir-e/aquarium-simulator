@@ -150,7 +150,7 @@ describe('what each preset promises', () => {
   it('the too-clean tank keeps a far smaller colony to its fish than the community, a bare bed and tap water', () => {
     const { state } = openPreset('daily-changes');
     const settled = openPreset('community').state;
-    const toTheirFood = (tank: SimulationState): number => nitrifiers(tank) / dayRation(tank.fish);
+    const toTheirFood = (tank: SimulationState): number => nitrifiers(tank) / dayRation(tank, DEFAULT_CONFIG);
     const mulm = ({ equipment, tank }: SimulationState): number => equipment.substrate.organicReserve.grams / tank.capacity;
     expect(toTheirFood(state)).toBeLessThan(toTheirFood(settled) / 2);
     expect(mulm(state)).toBeLessThan(mulm(settled) / 5);

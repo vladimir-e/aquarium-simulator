@@ -21,6 +21,7 @@ import {
   habitatFill,
   headCount,
   fillAtDroop,
+  energyYield,
   foodRecipe,
   fullDroopFactor,
   offshootShare,
@@ -484,7 +485,7 @@ const ELEMENT_LABEL: Record<OrganicElement, string> = { carbon: 'C', ...NUTRIENT
 
 function dietRow(fish: Fish, food: Organics): BudgetRow {
   const p = debParams(fish.species);
-  const share = reserveYield(food, FISH_COMPOSITION, p) / p.kappaX;
+  const share = reserveYield(food, p) / energyYield(food, p);
   const limited = share < 1;
   return {
     key: 'diet',
