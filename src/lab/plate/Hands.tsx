@@ -1,0 +1,92 @@
+import { useMemo, type ReactElement } from 'react';
+import type { PresetId } from '../../presets/index.js';
+import { CHIP, DEVICES, DEVICE_IDS, isRunning, type DeviceId } from '../hands/devices.js';
+import { DAILY_VERBS, HANDS, MORE_VERBS, type HandId } from '../hands/index.js';
+import { leadFor } from '../hands/lead.js';
+import { fittedTo, lastDone } from '../hands/record.js';
+import { useLab } from '../tank/context.js';
+import { ago } from '../tank/figures.js';
+import type { LabTank } from '../tank/tank.js';
+import { Icon } from './Icon.js';
+
+/** Chips the panel has room for; past them the last one counts the rest. */
+const MOST_CHIPS = 8;
+
+/** The device that does a verb by itself. */
+const AUTOMATIC: Partial<Record<HandId, DeviceId>> = { feed: 'autoFeeder', topOff: 'ato', dose: 'autoDoser' };
+
+/** When a verb was last done, or why it has nothing to do. */
+export function standing(id: PresetId, tank: LabTank, hand: HandId): { can: boolean; says: string } {
+  const start = HANDS[hand].start(tank.state, tank.keeper);
+  if (typeof start === 'string') return { can: false, says: start };
+  const last = lastDone(id, tank, hand);
+  if (last !== null) return { can: true, says: ago(tank.state.tick - last) };
+  const device = AUTOMATIC[hand];
+  return { can: true, says: device && isRunning(tank.state, device) ? `by the ${DEVICES[device].name.toLowerCase()}` : 'not yet' };
+}
+
+/** The devices in the order the panel shows them: what the tank has, then what it could have. */
+export function rack(id: PresetId, tank: LabTank): { device: DeviceId; reads: string; is: 'running' | 'off' | 'absent' }[] {
+  const fitted = fittedTo(id, tank);
+  return [...DEVICE_IDS]
+    .sort((a, b) => Number(fitted.includes(b)) - Number(fitted.includes(a)))
+    .map((device) => {
+      const running = isRunning(tank.state, device);
+      const absent = device === 'lid' ? 'Open' : 'None';
+      return running
+        ? { device, reads: CHIP[device](tank.state.equipment), is: 'running' }
+        : fitted.includes(device)
+          ? { device, reads: device === 'lid' ? 'Open' : 'Off', is: 'off' }
+          : { device, reads: absent, is: 'absent' };
+    });
+}
+
+export function Hands({ id, tank, ready }: { id: PresetId; tank: LabTank; ready: boolean }): ReactElement {
+  const { reach, reachFor, show } = useLab((lab) => lab);
+  const lead = useMemo(() => leadFor(tank.state, tank.keeper), [tank.state, tank.keeper]);
+  const verbs = useMemo(() => DAILY_VERBS.map((verb) => ({ verb, ...standing(id, tank, verb) })), [id, tank]);
+  const devices = useMemo(() => rack(id, tank), [id, tank]);
+  const shown = devices.length > MOST_CHIPS ? devices.slice(0, MOST_CHIPS - 1) : devices;
+  const more = MORE_VERBS.reduce((sum, { verbs: { length } }) => sum + length, 0);
+
+  return (
+    <section className="panel hands" aria-label="Your hands">
+      <h2>Your hands</h2>
+      {lead && (
+        <button className="lead" disabled={!ready} onClick={() => reach(lead.reach)}>
+          <Icon of={lead.reach.hand} size={26} />
+          <span>
+            <b>{lead.title}</b>
+            <span className="figure">{lead.result}</span>
+          </span>
+        </button>
+      )}
+      <div className="verbs">
+        {verbs.map(({ verb, can, says }) => (
+          <button key={verb} disabled={!ready || !can} onClick={() => reachFor(id, verb)}>
+            <Icon of={verb} />
+            <b>{HANDS[verb].name}</b>
+            <span className="label">{says}</span>
+          </button>
+        ))}
+        <button disabled={!ready} onClick={() => show({ shows: 'verbs' })}>
+          <Icon of="more" />
+          <b>{more} more</b>
+        </button>
+      </div>
+      <div className="device-chips">
+        {shown.map(({ device, reads, is }) => (
+          <button key={device} data-is={is} disabled={!ready} aria-label={`${DEVICES[device].name}: ${reads}`} onClick={() => reachFor(id, device)}>
+            <Icon of={device} size={19} />
+            <span className="figure">{reads}</span>
+          </button>
+        ))}
+        {shown.length < devices.length && (
+          <button className="rest" disabled={!ready} aria-label="All devices" onClick={() => show({ shows: 'devices' })}>
+            +{devices.length - shown.length}
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}

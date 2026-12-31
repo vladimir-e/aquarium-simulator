@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, type ReactElement } from 'react';
 import type { SimulationState } from '../../index.js';
+import type { DeviceId } from '../hands/devices.js';
 import { useStageScale } from '../theme/Stage.js';
 import type { Shot } from './camera.js';
 import type { Footing } from './layers.js';
@@ -9,6 +10,8 @@ import { layScene } from './scene.js';
 
 interface TankViewProps {
   state: SimulationState;
+  /** The devices it has, those switched off among them. Left out, only the running ones are drawn. */
+  fitted?: readonly DeviceId[];
   shot: Shot;
   width: number;
   height: number;
@@ -24,11 +27,11 @@ const pixelRatio = (scale: number): number => Math.min(SHARPEST, Math.max(1, Mat
 const holdsStill = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** One living tank: the engine's state in, the picture out. It stops and unloads while it is off the screen. */
-export function TankView({ state, shot, width, height, footing, dark = false, label }: TankViewProps): ReactElement {
+export function TankView({ state, fitted, shot, width, height, footing, dark = false, label }: TankViewProps): ReactElement {
   const canvas = useRef<HTMLCanvasElement>(null);
   const renderer = useRef<TankRenderer | null>(null);
   const scale = useStageScale();
-  const scene = useMemo(() => layScene(state), [state]);
+  const scene = useMemo(() => layScene(state, fitted), [state, fitted]);
   const view = useMemo(() => ({ width, height, shot, footing, ratio: pixelRatio(scale) }), [width, height, shot, footing, scale]);
 
   useLayoutEffect(() => {

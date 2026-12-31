@@ -1,9 +1,11 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
-import { SAMPLE_HOUR } from '../../keeper/index.js';
+import { SAMPLE_HOUR, type Chore } from '../../keeper/index.js';
 import type { PresetId } from '../../presets/index.js';
-import type { RunTank } from './runner.js';
+import { HANDS, type HandId, type Reach } from '../hands/index.js';
+import { atWork } from '../hands/record.js';
+import type { Foresee, RunTank } from './runner.js';
 import type { SavedTanks, Saves } from './saves.js';
-import { carried, freshTank, type LabTank } from './tank.js';
+import { carried, freshTank, handled, type LabTank } from './tank.js';
 
 const DAY = 24;
 
@@ -21,11 +23,16 @@ const FORWARD_STEPS = 30;
 
 export type Running = { id: PresetId; kind: 'open' | 'step' | 'play' | 'forward' } | null;
 
+/** What the band under the large tank is given over to, where it is not showing the tank's systems. */
+export type Band = { shows: 'act'; reach: Reach } | { shows: 'verbs' | 'devices' | 'keeper' } | null;
+
 export interface Lab {
   /** Tanks in progress. One not here still stands as it was grown. */
   tanks: SavedTanks;
   running: Running;
   speed: Speed;
+  band: Band;
+  foresee: Foresee;
   /** Opens a tank where it was left; one never opened is carried on from midnight, when it was grown, to the afternoon. */
   open: (id: PresetId) => Promise<void>;
   play: (id: PresetId) => Promise<void>;
@@ -33,6 +40,15 @@ export interface Lab {
   forward: (id: PresetId, days: Forward) => Promise<void>;
   pause: () => void;
   setSpeed: (speed: Speed) => void;
+  /** Holds a hand over a tank, or changes how it is held. The clock stops for it. */
+  reach: (reach: Reach) => void;
+  /** Holds one over a tank as it opens there; nothing where it has nothing to do. */
+  reachFor: (id: PresetId, hand: HandId) => void;
+  show: (band: Exclude<Band, { shows: 'act' }>) => void;
+  /** Lays a hand on a tank. Whether the tank took it. */
+  act: (id: PresetId, reach: Reach) => boolean;
+  /** Takes a chore over from the keeper, or hands it back. */
+  takeOver: (id: PresetId, chore: Chore['type'], mine: boolean) => void;
   /** Puts a tank back to how it was grown. */
   startOver: (id: PresetId) => void;
 }
@@ -50,7 +66,7 @@ const playing = (speed: Speed): Beat => {
   return { hours: speed / beats, every: 1000 / beats };
 };
 
-export function createLab(run: RunTank, saves: Saves, saved: SavedTanks = {}): StoreApi<Lab> {
+export function createLab(run: RunTank, foresee: Foresee, saves: Saves, saved: SavedTanks = {}): StoreApi<Lab> {
   return createStore<Lab>()((set, get) => {
     const keep = (id: PresetId, tank: LabTank): void => {
       set(({ tanks }) => ({ tanks: { ...tanks, [id]: tank } }));
@@ -60,14 +76,14 @@ export function createLab(run: RunTank, saves: Saves, saved: SavedTanks = {}): S
     /** Carries a tank on beat by beat until `until`, or until something else is started or it is paused. */
     const carry = async (kind: NonNullable<Running>['kind'], id: PresetId, until: number, beat: () => Beat): Promise<void> => {
       const running = { id, kind };
-      set({ running });
+      set({ running, band: null });
       try {
         for (;;) {
           const tank = get().tanks[id] ?? freshTank(id);
           if (get().running !== running || tank.state.tick >= until) return;
           const started = performance.now();
           const { hours, every } = beat();
-          const result = await run(tank.state, tank.keeper, Math.min(until, tank.state.tick + hours));
+          const result = await run(tank.state, atWork(tank), Math.min(until, tank.state.tick + hours));
           if (get().running !== running) return;
           keep(id, carried(tank, result));
           await wait(every - (performance.now() - started));
@@ -77,17 +93,21 @@ export function createLab(run: RunTank, saves: Saves, saved: SavedTanks = {}): S
       }
     };
 
+    const untilAfternoon = (id: PresetId): Promise<void> => {
+      const { tick } = (get().tanks[id] ?? freshTank(id)).state;
+      return carry('open', id, tick + ((SAMPLE_HOUR - (tick % DAY) + DAY) % DAY), () => ({ hours: DAY, every: 0 }));
+    };
+
     const tickOf = (id: PresetId): number | undefined => get().tanks[id]?.state.tick;
 
     return {
       tanks: saved,
       running: null,
       speed: 6,
+      band: null,
+      foresee,
       open: async (id): Promise<void> => {
-        if (get().tanks[id]) return;
-        const { tick } = freshTank(id).state;
-        const until = tick + ((SAMPLE_HOUR - (tick % DAY) + DAY) % DAY);
-        await carry('open', id, until, () => ({ hours: DAY, every: 0 }));
+        if (!get().tanks[id]) await untilAfternoon(id);
       },
       play: (id) => carry('play', id, Infinity, () => playing(get().speed)),
       step: async (id): Promise<void> => {
@@ -103,6 +123,30 @@ export function createLab(run: RunTank, saves: Saves, saved: SavedTanks = {}): S
       },
       pause: () => set({ running: null }),
       setSpeed: (speed) => set({ speed }),
+      reach: (reach) => set({ band: { shows: 'act', reach }, running: null }),
+      reachFor: (id, hand): void => {
+        const tank = get().tanks[id];
+        if (!tank || get().running?.kind === 'open') return;
+        const settings = HANDS[hand].start(tank.state, tank.keeper);
+        if (typeof settings !== 'string') get().reach({ hand, settings });
+      },
+      show: (band): void => {
+        if (!band) set({ band });
+        else if (get().running?.kind !== 'open') set({ band, running: null });
+      },
+      act: (id, reach): boolean => {
+        const tank = get().tanks[id];
+        const after = tank && handled(tank, reach);
+        if (!after || after === tank) return false;
+        set({ running: null, band: null });
+        keep(id, after);
+        if (reach.hand === 'size') void untilAfternoon(id);
+        return true;
+      },
+      takeOver: (id, chore, mine): void => {
+        const tank = get().tanks[id];
+        if (tank) keep(id, { ...tank, taken: [...tank.taken.filter((each) => each !== chore), ...(mine ? [chore] : [])] });
+      },
       startOver: (id): void => {
         set(({ tanks: { [id]: _, ...tanks } }) => ({ tanks, running: null }));
         saves.forget(id);

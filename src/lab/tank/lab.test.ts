@@ -15,7 +15,7 @@ const run: RunTank = (state, keeper, untilTick) =>
 
 function lab(): { lab: StoreApi<Lab>; saves: Saves } {
   const saves: Saves = { load: () => Promise.resolve({}), keep: vi.fn(), forget: vi.fn() };
-  return { lab: createLab(run, saves), saves };
+  return { lab: createLab(run, () => {}, saves), saves };
 }
 
 const tick = (store: StoreApi<Lab>): number => store.getState().tanks[ID]!.state.tick;

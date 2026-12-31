@@ -128,7 +128,7 @@ export class TankRenderer {
       case 'ground':
         return [bed, level, green, kit.filter?.type].join();
       case 'back':
-        return [bed, level, green, standing(), JSON.stringify({ ...kit, heater: kit.heater !== null, co2: kit.co2 !== null })].join();
+        return [bed, level, green, standing(), JSON.stringify({ ...kit, heater: kit.heater !== null, co2: kit.co2 !== null, airPump: kit.airPump !== null })].join();
       case 'front':
         return [bed, standing()].join();
       case 'glass':

@@ -44,7 +44,7 @@ export const KEEPER_HOUR = 19;
 export const dayOf = (tick: number): number => Math.floor(tick / HOURS_PER_DAY) + 1;
 
 /** The last tick, `tick` among them, an entry was due at for a keeper at work at `hour`; null before its first. */
-function lastDue(entry: ScheduleEntry, tick: number, hour: number): number | null {
+export function lastDue(entry: ScheduleEntry, tick: number, hour: number): number | null {
   const today = dayOf(tick - hour);
   const [first, every, last] = 'on' in entry ? [entry.on, 1, entry.on] : [entry.from ?? 1, entry.every, entry.until ?? Infinity];
   const reached = Math.min(today, last);

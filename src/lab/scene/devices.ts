@@ -347,7 +347,7 @@ function autoTopOff({ pen, at, inch: u, scene: { box, waterline } }: Bench): voi
 /** The rest of the kit in the water or on its rim. */
 const FITTED: readonly { has: (kit: Kit) => boolean; draw: (bench: Bench) => void }[] = [
   { has: (kit) => kit.heater !== null, draw: heater },
-  { has: (kit) => kit.airPump, draw: airStone },
+  { has: (kit) => kit.airPump !== null, draw: airStone },
   { has: (kit) => kit.co2 !== null, draw: diffuser },
   { has: (kit) => kit.powerhead, draw: powerhead },
   { has: (kit) => kit.autoTopOff, draw: autoTopOff },
@@ -374,7 +374,7 @@ export function bubbling(scene: Scene): { from: Spot3; count: number }[] {
     const [x, z] = SPONGE_AT(scene);
     streams.push({ from: [x, waterline - 0.9, z], count: 5 });
   }
-  if (kit.airPump) {
+  if (kit.airPump?.bubbling) {
     const [x, z] = STONE_AT(scene);
     streams.push({ from: [x, bedHeight(scene, x, z), z], count: 14 });
   }

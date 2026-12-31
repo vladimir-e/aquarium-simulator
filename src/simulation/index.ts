@@ -333,6 +333,7 @@ export type {
   MediaSwapAction,
   AddFishAction,
   RemoveFishAction,
+  RemoveBodiesAction,
   SellFryAction,
   AddColonyAction,
   RemoveColonyAction,
@@ -507,7 +508,7 @@ export { offshootShare, offshootStructure } from './plants/create-plant.js';
 export { processLivestock, tankPaces } from './livestock/index.js';
 export { processBodies } from './livestock/bodies.js';
 export type { ColonyHour, ColonyLosses } from './livestock/colonies/index.js';
-export { COLONY_SPECIES, COLONY_SPECIES_DATA, colonyParams, isColonySpecies } from './livestock/colonies/species.js';
+export { COLONY_SPECIES, COLONY_SPECIES_DATA, animalLength, colonyParams, isColonySpecies } from './livestock/colonies/species.js';
 export type { ColonyFood, ColonySpecies, ColonySpeciesData } from './livestock/colonies/species.js';
 export {
   colonyHabitat,
@@ -533,6 +534,7 @@ export {
   type Prey,
 } from './systems/predation.js';
 export {
+  fishLength,
   fishMass,
   fishParams,
   fishSize,

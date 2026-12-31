@@ -1,19 +1,17 @@
 import {
   ALGAE_KINDS,
+  COLONY_SPECIES_DATA,
   PLANT_SPECIES_DATA,
+  animalLength,
   bloomCoverage,
-  colonyParams,
-  fishSize,
+  fishLength,
   getHourOfDay,
   getLightOutput,
-  grownLength,
   headCount,
   plantHeight,
   sizeOf,
   type AlgaeKind,
-  type Colony,
   type FilterType,
-  type Fish,
   type GrowthForm,
   type HardscapeType,
   type Plant,
@@ -21,6 +19,7 @@ import {
   type SimulationState,
   type SubstrateType,
 } from '../../index.js';
+import type { DeviceId } from '../hands/devices.js';
 import { ANIMALS, type AnimalSpecies, type SwimLevel } from '../draw/catalogue.js';
 import { random, seedOf, spread } from '../draw/random.js';
 import { boxOf, engineDepth, inches, type Box } from './box.js';
@@ -65,7 +64,7 @@ export interface Kit {
   lamp: boolean;
   lid: boolean;
   co2: { bubbling: boolean } | null;
-  airPump: boolean;
+  airPump: { bubbling: boolean } | null;
   powerhead: boolean;
   autoTopOff: boolean;
   autoDoser: boolean;
@@ -200,22 +199,17 @@ interface Swimmer {
   order: number;
 }
 
-const fishLength = (fish: Fish): number => inches((fishSize(fish) / 100) * grownLength(fish.species));
-
-const animalLength = ({ species, budget }: Colony, heads: number): number =>
-  inches(Math.cbrt(budget.structure / heads) / colonyParams(species).delM);
-
 function swimmers({ fish, colonies }: SimulationState): Swimmer[] {
   const lines = new Map<AnimalSpecies, number>();
   return [
     ...fish.map((one) => {
       const order = lines.get(one.species) ?? 0;
       lines.set(one.species, order + 1);
-      return { id: one.id, species: one.species, length: fishLength(one), order };
+      return { id: one.id, species: one.species, length: inches(fishLength(one)), order };
     }),
     ...colonies.flatMap((colony) => {
       const heads = Math.round(headCount(colony));
-      const length = heads > 0 ? animalLength(colony, headCount(colony)) : 0;
+      const length = inches(animalLength(colony.species, COLONY_SPECIES_DATA[colony.species].meanSize));
       return Array.from({ length: Math.min(heads, CROWD) }, (_, i) => {
         const id = `${colony.species}_${i}`;
         return { id, species: colony.species, length: length * (0.8 + random(seedOf(id))() * 0.4), order: i };
@@ -278,36 +272,41 @@ function layAnimals(state: SimulationState, ground: Pick<Scene, 'box' | 'bed' | 
   });
 }
 
-function fitKit({ equipment, resources }: SimulationState): Kit {
-  const { filter, heater, light, lid, co2Generator, airPump, powerhead, ato, autoDoser, autoFeeder } = equipment;
-  const colonised = resources.mediaNitrosomonas + resources.mediaComammox + resources.mediaNob > 0;
+function fitKit({ equipment }: SimulationState, fitted: readonly DeviceId[]): Kit {
+  const { filter, heater, light, lid, co2Generator, airPump } = equipment;
+  const has = (device: Exclude<DeviceId, 'lid'>): boolean => equipment[device].enabled || fitted.includes(device);
   return {
-    filter: filter.enabled || colonised ? { type: filter.type, running: filter.enabled } : null,
-    heater: heater.enabled ? { heating: heater.isOn } : null,
+    filter: has('filter') ? { type: filter.type, running: filter.enabled } : null,
+    heater: has('heater') ? { heating: heater.enabled && heater.isOn } : null,
     lamp: light.enabled,
     lid: lid.type !== 'none',
-    co2: co2Generator.enabled ? { bubbling: co2Generator.isOn } : null,
-    airPump: airPump.enabled,
-    powerhead: powerhead.enabled,
-    autoTopOff: ato.enabled,
-    autoDoser: autoDoser.enabled,
-    autoFeeder: autoFeeder.enabled,
+    co2: has('co2Generator') ? { bubbling: co2Generator.enabled && co2Generator.isOn } : null,
+    airPump: has('airPump') ? { bubbling: airPump.enabled } : null,
+    powerhead: has('powerhead'),
+    autoTopOff: has('ato'),
+    autoDoser: has('autoDoser'),
+    autoFeeder: has('autoFeeder'),
   };
 }
 
 export const lampLit = (state: SimulationState): boolean => getLightOutput(state.equipment.light, getHourOfDay(state)) > 0;
+
+/** Inches of water over the glass floor. */
+export const waterlineOf = ({ tank, resources }: SimulationState): number =>
+  Math.max(0, (resources.water / tank.capacity) * boxOf(tank.capacity).height - 0.35);
 
 /** Grams of mulm a liter of tank that lies as thick as it is drawn. */
 const THICK_MULM = 0.05;
 
 /**
  * The engine keeps no positions, so the scene works them out from what the tank
- * holds: one state lays out one way, every time.
+ * holds: one state lays out one way, every time. Nor does it tell a device
+ * switched off from one never fitted, so `fitted` names those the tank has.
  */
-export function layScene(state: SimulationState): Scene {
-  const { tank, resources, equipment } = state;
+export function layScene(state: SimulationState, fitted: readonly DeviceId[] = []): Scene {
+  const { tank, equipment } = state;
   const box = boxOf(tank.capacity);
-  const waterline = Math.max(0, (resources.water / tank.capacity) * box.height - 0.35);
+  const waterline = waterlineOf(state);
   const { type } = equipment.substrate;
   const ground = { box, waterline, bed: type === 'none' ? null : type };
   const hardscape = layHardscape(state, ground);
@@ -318,7 +317,7 @@ export function layScene(state: SimulationState): Scene {
     plants: layPlants(state.plants, tank.capacity, waterline, { ...ground, hardscape }),
     animals: layAnimals(state, ground),
     blooms: Object.fromEntries(ALGAE_KINDS.map((kind) => [kind, bloomCoverage(state, kind)])) as Record<AlgaeKind, number>,
-    kit: fitKit(state),
+    kit: fitKit(state, fitted),
     lampLit: lampLit(state),
   };
 }

@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState, type ReactElement } from 'react';
 import { Link } from 'wouter';
 import type { PresetId } from '../../presets/index.js';
-import { boxOf } from '../scene/box.js';
+import { boxOf, type Box } from '../scene/box.js';
 import type { Shot } from '../scene/camera.js';
 import { TankView } from '../scene/TankView.js';
 import { useLab } from '../tank/context.js';
 import { age, day, gallons } from '../tank/figures.js';
 import { freshTank } from '../tank/tank.js';
 import { Mark } from '../theme/Mark.js';
+import { fittedTo } from '../hands/record.js';
 import { CAPTIONS, SHELVES } from './captions.js';
 import './shelf.css';
 
@@ -25,6 +26,15 @@ interface Spot {
   shot: Shot;
 }
 
+/** A tank standing at the foot of its picture, at `inch` pixels to the inch. */
+const standing = ({ width, height }: Box, picture: number, inch: number): Shot => ({
+  cx: width * inch * 0.54 + 14,
+  cy: picture - 26 - height * 0.42 * inch,
+  inch,
+  yaw: -0.3,
+  pitch: 0.12,
+});
+
 function spotsOn({ board, gap }: (typeof SHELVES)[number], tanks: { capacity: number; beside: boolean }[]): Spot[] {
   let left = LEFT;
   return tanks.map(({ capacity, beside }) => {
@@ -36,7 +46,7 @@ function spotsOn({ board, gap }: (typeof SHELVES)[number], tanks: { capacity: nu
       top: board - height + 16,
       width: Math.max(wide, NARROWEST),
       picture: { width: wide + 70, height },
-      shot: { cx: box.width * INCH * 0.54 + 14, cy: height - 26 - box.height * 0.42 * INCH, inch: INCH, yaw: -0.3, pitch: 0.12 },
+      shot: standing(box, height, INCH),
     };
     left += spot.width + gap;
     return spot;
@@ -60,14 +70,20 @@ function StartOver({ id, from }: { id: PresetId; from: number }): ReactElement {
 
 function ShelfTank({ id, spot }: { id: PresetId; spot: Spot }): ReactElement {
   const kept = useLab((lab) => lab.tanks[id]);
-  const grown = useMemo(() => freshTank(id).state, [id]);
-  const state = kept?.state ?? grown;
+  const grown = useMemo(() => freshTank(id), [id]);
+  const { state, done } = kept ?? grown;
   const { name, line } = CAPTIONS[id];
-  const carriedOn = state.tick - grown.tick >= 24;
+  const carriedOn = done.length > 0 || state.tick - grown.state.tick >= 24;
+  const fitted = useMemo(() => fittedTo(id, { state, done }), [id, state, done]);
+  const shot = useMemo(() => {
+    const box = boxOf(state.tank.capacity);
+    const outgrown = box.width / boxOf(grown.state.tank.capacity).width;
+    return standing(box, spot.picture.height, INCH / Math.max(1, outgrown));
+  }, [spot, state.tank.capacity, grown]);
   return (
     <li className="shelf-tank" style={{ left: spot.left, top: spot.top, width: spot.width }}>
       <Link href={`/tank/${id}`} aria-label={`Open ${name}`} style={{ height: spot.picture.height + 46 }}>
-        <TankView state={state} shot={spot.shot} {...spot.picture} footing="shelf" label={name} />
+        <TankView state={state} fitted={fitted} shot={shot} {...spot.picture} footing="shelf" label={name} />
         <span className="shelf-label" style={{ top: spot.picture.height - LABEL_ABOVE }}>
           <b>{name}</b>
           <span className="label">
@@ -78,7 +94,7 @@ function ShelfTank({ id, spot }: { id: PresetId; spot: Spot }): ReactElement {
       </Link>
       {carriedOn && (
         <span className="shelf-again" style={{ top: spot.picture.height + 16 }}>
-          <StartOver id={id} from={day(grown)} />
+          <StartOver id={id} from={day(grown.state)} />
         </span>
       )}
     </li>

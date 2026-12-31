@@ -6,11 +6,11 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App.js';
 import { LabContext } from './tank/context.js';
 import { createLab } from './tank/lab.js';
-import { startRunner } from './tank/runner.js';
+import { startForesight, startRunner } from './tank/runner.js';
 import { browserSaves } from './tank/saves.js';
 
 const saves = browserSaves();
-const lab = createLab(startRunner(), saves, await saves.load().catch(() => ({})));
+const lab = createLab(startRunner(), startForesight(), saves, await saves.load().catch(() => ({})));
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
