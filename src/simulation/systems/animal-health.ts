@@ -15,9 +15,13 @@
  * - A shell is calcite, and wears by the log of how far under its species'
  *   edge the water's saturation with calcite stands: acid, soft and unbuffered
  *   water all lower it.
+ * - Temperature is the injury cold and heat do of themselves, per °C past the
+ *   edges its species' lethal temperatures set. Those are its species' own
+ *   figures, hardiness and all, so only what sets an animal apart from its
+ *   species scales the charge.
  * - Starvation is the hour's maintenance shortfall as a share of its upkeep,
- *   and how temperature harms: past its band an animal's supply falls away
- *   from its cost, and the nearer it is to grown, the sooner it runs short.
+ *   and the slower harm of temperature: past its band an animal's supply falls
+ *   away from its cost, and the nearer it is to grown, the sooner it runs short.
  *
  * Benefit factors, every one earned on reserve density — an animal well fed
  * earns them in full:
@@ -152,8 +156,18 @@ export function animalStressors(
     flowStress = config.flowStressSeverity * (turnover - traits.maxTurnover);
   }
 
+  const [cold, heat] = traits.thermalEdges;
+  const { temperature } = resources;
+  const thermalStress =
+    config.coldStressSeverity * Math.max(0, cold - temperature) + config.heatStressSeverity * Math.max(0, temperature - heat);
+
   return [
     ...waterStressors(traits, hardiness, load, resources, waterVolume, config),
+    {
+      key: 'temperature',
+      label: 'Temperature',
+      amount: thermalStress * toleranceFactor(traits.hardiness - hardiness),
+    },
     ...hardened(
       [
         { key: 'starvation', label: 'Starvation', amount: config.starvationSeverity * starvation },

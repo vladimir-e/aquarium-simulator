@@ -10,6 +10,7 @@ import {
   change,
   dose,
   fish,
+  heated,
   injected,
   lit,
   plant,
@@ -101,6 +102,26 @@ const onStartersAlone = (tank: SimulationState): SimulationState => {
 };
 
 const inCoolRoom = (tank: SimulationState): SimulationState => ({ ...tank, environment: { ...tank.environment, roomTemperature: 25 } });
+
+const SCHOOL = { neon_tetra: 10, corydoras: 5, guppy: 6 } as const;
+const SCHOOLED = Object.keys(SCHOOL) as (keyof typeof SCHOOL)[];
+/** The three of them just into a cycled 20 gal, its heater set at 25 °C in a room of this many. */
+const heatedTank = (id: string, roomTemperature: number, watts: number): Setup => {
+  const { recipe, ...kept } = plainTank(id, { roomTemperature, heater: heated(25, watts) }, 42, [weekly(change(0.25)), scrub, topOff, ration()]);
+  const stocked = SCHOOLED.flatMap((species) => fish(43, species, SCHOOL[species], { sex: 'male' }));
+  return { ...kept, recipe: { ...recipe, life: [...recipe.life, ...stocked], age: 43 } };
+};
+/** The evening the heater goes wrong. */
+const FAILS = 3;
+const coldRoom = heatedTank('cold-room', 15, 150);
+const heaterOff = (hours?: number): Setup => withDay(coldRoom, { on: FAILS, action: { type: 'switchOff', device: 'heater', ...(hours && { hours }) } });
+
+const warmRoom = heatedTank('warm-room', 22, 200);
+/** Its thermostat's contacts have welded shut: it heats whatever the water stands at. */
+const stuckOn = (tank: SimulationState): SimulationState => ({
+  ...tank,
+  equipment: { ...tank.equipment, heater: { ...tank.equipment.heater, targetTemperature: 100 } },
+});
 
 const jungle = uncut(setup('long-days-planted', 'a planted floor nobody cuts', LONG_DAYS_PLANTED));
 const cooked = setup('hot', 'a planted community in a 90 °F room', HOT);
@@ -522,6 +543,43 @@ export const STORIES: readonly Story[] = [
         says('the carpet dies', kept(hot, 'monte_carlo') < 0.5, told('monte_carlo')),
         says('the java fern lives', kept(hot, 'java_fern') >= 1, told('java_fern')),
         says('in a cool room all of them live', (['neon_tetra', 'corydoras', 'guppy', 'monte_carlo', 'java_fern'] as const).every((species) => kept(cool, species) > 0.8), `${cool.at('fish', 90)} of ${cool.at('fish', 1)} fish`),
+      ];
+    },
+  }),
+  story({
+    id: 'heater-fails-in-winter',
+    tells: 'A heater dies on a winter evening in a 59 °F room: back on by morning it costs no fish, and left off the neons are gone within the week; the room is no colder than the guppies’ own cold edge',
+    days: FAILS + 7,
+    tanks: { heated: coldRoom, overnight: heaterOff(12), off: heaterOff() },
+    check: ({ heated: kept, overnight, off }) => {
+      const lost = (tank: Life, species: keyof typeof SCHOOL, day: number): number => SCHOOL[species] - tank.alive(species, day);
+      const end = FAILS + 7;
+      const told = (tank: Life): string =>
+        SCHOOLED.map((species) => {
+          const living = tank.alive(species, end);
+          return `${species.replace('_', ' ')} ${living} of ${SCHOOL[species]}${living > 0 ? ` at health ${fixed(tank.health(species, end), 0)}` : ''}`;
+        }).join(', ');
+      const alive = (tank: Life): boolean => SCHOOLED.every((species) => lost(tank, species, end) === 0);
+      return [
+        says('by the next afternoon the water is under 61 °F', off.at('temp', FAILS + 1) < 16, `${off.at('temp', FAILS).toFixed(1)} → ${off.at('temp', FAILS + 1).toFixed(1)} °C`),
+        says('with the heater running all of them live', alive(kept), told(kept)),
+        says('and with it off for the one night', alive(overnight), `${told(overnight)}, the water down to ${overnight.low('temp', FAILS).value.toFixed(1)} °C`),
+        says('left off, every neon is dead within the week', off.alive('neon_tetra', end) === 0, `${told(off)}, ${first(off.firstLoss)}`),
+        says('and the guppies and corydoras are still there', lost(off, 'guppy', end) === 0 && lost(off, 'corydoras', end) === 0, told(off)),
+      ];
+    },
+  }),
+  story({
+    id: 'heater-stuck-on',
+    tells: 'A big heater sticks on and cooks the tank: every fish is dead within two days',
+    days: 4,
+    tanks: { steady: warmRoom, stuck: { ...warmRoom, befalls: stuckOn } },
+    check: ({ steady, stuck }) => {
+      const hot = stuck.peak('temp');
+      return [
+        says('the water passes 100 °F, where the steady heater holds it in the seventies', hot.value > 37.8 && steady.peak('temp').value < 26.5, `${on(hot, 1, '°C')} against ${steady.peak('temp').value.toFixed(1)}`),
+        says('every fish is dead by the end of the second day', stuck.at('fish', 3) === 0, `${[1, 2, 3].map((day) => stuck.at('fish', day)).join(' → ')}, ${first(stuck.firstLoss)}`),
+        says('and on the steady heater none', steady.at('fish', 4) === steady.at('fish', 1), `${steady.at('fish', 4)} of ${steady.at('fish', 1)}`),
       ];
     },
   }),

@@ -554,6 +554,8 @@ const LivestockConfigSchema = z
     foodCarbonFraction: z.number(),
     phStressSeverity: z.number(),
     ghStressSeverity: z.number(),
+    coldStressSeverity: z.number(),
+    heatStressSeverity: z.number(),
     shellStressSeverity: z.number(),
     ammoniaStressSeverity: z.number(),
     nitriteStressSeverity: z.number(),

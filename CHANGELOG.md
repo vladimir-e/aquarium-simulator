@@ -11,7 +11,8 @@ Format: - **Feature name** (#PR) - One short sentence (under ~150 chars)
 
 ## Unreleased
 
-- **The lab console** (#PR) - `npm run lab`: a second demo app, a living tank with six lenses, a recorder, and every act shown before and after.
+- **The lab console** (#97) - `npm run lab`: a second demo app, a living tank with six lenses, a recorder, and every act shown before and after.
+- **Cold and heat injure** (#96) - past edges read from lethal temperatures, cold and heat harm animals directly, in days; breaking (v39).
 - **Harm at its real pace** (#95) - benefits earn on the condition deficit, and toxins are rated from published lethal limits; breaking (v38).
 - **The hour's transfers are public** (#94) - `runHour` returns every transfer by cause and part; `/readings` adds a `ledger` per stock and a `replay` of past hours.
 - **What the bed and a body hold** (#93) - the dead lie whole, rot and are eaten; filters clog and are grazed; airless rot owes oxygen; beds bind phosphate and iron; breaking.
