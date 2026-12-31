@@ -22,20 +22,37 @@ interface Telling<Tank extends string> extends Omit<Story, 'tell'> {
   days: number;
   /** Hours between readings: 1 when left out, for what is over within a day. */
   sampleEvery?: number;
+  /** How many draws of its tanks it is told on, its own first: more than one where what happens turns on who dies or what hatches. */
+  seeds?: number;
   /** The tanks it is told by, each kept from its opening. */
   tanks: Record<Tank, Setup>;
   /** What must happen, as relations over what they lived through. */
   check: (lives: Record<Tank, Life>) => Check[];
 }
 
+const onSeed = (kept: Setup, past: number): Setup => ({ ...kept, recipe: { ...kept.recipe, rngSeed: kept.recipe.rngSeed + past } });
+
+/** One check as it came out on every seed: it holds, and is excused, only where it is on all of them, and shows the first it is not on. */
+export function onEverySeed(told: readonly Check[]): Check {
+  const [own] = told as readonly [Check, ...Check[]];
+  if (told.length === 1) return own;
+  const holds = told.every((check) => check.holds);
+  const shown = told.find((check) => !check.holds && check.open?.within !== true) ?? told.find((check) => !check.holds) ?? own;
+  const open = own.open && { ...own.open, within: told.every((check) => check.holds || check.open?.within === true) };
+  return { ...own, holds, seen: `${shown.seen}; it holds on ${told.filter((check) => check.holds).length} of ${told.length} seeds`, ...(open && { open }) };
+}
+
 /** A story told by keeping its tanks and checking what they lived through. */
-export function story<Tank extends string>({ days, sampleEvery = 1, tanks, check, ...rest }: Telling<Tank>): Story {
+export function story<Tank extends string>({ days, sampleEvery = 1, seeds = 1, tanks, check, ...rest }: Telling<Tank>): Story {
   return {
     ...rest,
     tell: (config): Told => {
-      const lived = (Object.entries(tanks) as [Tank, Setup][]).map(([tank, kept]) => [tank, live(kept, days, sampleEvery, config)] as const);
-      const lives = Object.fromEntries(lived.map(([tank, { life }]) => [tank, life])) as Record<Tank, Life>;
-      return { checks: check(lives), faults: lived.flatMap(([, { faults }]) => faults) };
+      const told = Array.from({ length: seeds }, (_, past): Told => {
+        const lived = (Object.entries(tanks) as [Tank, Setup][]).map(([tank, kept]) => [tank, live(onSeed(kept, past), days, sampleEvery, config)] as const);
+        const lives = Object.fromEntries(lived.map(([tank, { life }]) => [tank, life])) as Record<Tank, Life>;
+        return { checks: check(lives), faults: lived.flatMap(([, { faults }]) => faults) };
+      });
+      return { checks: told[0]!.checks.map((_, i) => onEverySeed(told.map(({ checks }) => checks[i]!))), faults: told.flatMap(({ faults }) => faults) };
     },
   };
 }

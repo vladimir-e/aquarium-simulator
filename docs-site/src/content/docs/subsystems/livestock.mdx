@@ -24,20 +24,21 @@ young that hatch. Snails and shrimp run on the same kernel pooled into
 | Mechanic | Status | Why |
 |---|---|---|
 | Energy budget | <Badge text="settled" variant="success" /> | Add-my-Pet parameters, converted once to grams and hours; every species reaches its entry's implied weight, puberty, hatch and lifespan. |
-| How much small fish eat | <Badge text="scaffolding" variant="caution" /> | Too little. A neon of 0.18 g pays its upkeep at 26 °C on 1.0 mg of food a day and can take up 1.8, where one was measured to need 3.8 to hold its weight (Pannevis and Earle, 1994). The neon's entry was fitted to guesses but for its size, and to no feeding data. So on [a day's ration](/concepts/the-keeper/#a-days-ration) it is full, and half its food rots uneaten: the ammonia is much the same, the mulm and the leftovers are not. |
+| What a fish burns | <Badge text="scaffolding" variant="caution" /> | Fed what it eats at 26 °C a neon breathes 0.33–0.51 mg of O₂ a gram an hour, the males the more; a guppy 0.11–0.20, a betta 0.21, a corydoras 0.39, an angelfish 0.19–0.24. [Measured](#against-a-real-fish), the neon and the betta stand among their figures, the guppy at the low end of its own, and the corydoras and the angelfish burn two to three times too much. Their entries were fitted to size and age, and to no feeding or breathing. |
+| What digesting costs | <Badge text="scaffolding" variant="caution" /> | A tenth of a meal's energy, what κ_X and κ_P leave of it; fish measured spend 6–20 %, 16 on average (Secor 2009, as others quote it). Both shares are Add-my-Pet's defaults, no species' own. |
 | Pace | <Badge text="settled" variant="success" /> | One thermal performance curve per species: what a fish owes rises with warmth without end; what it takes in rises with it inside its band and falls away past either edge. Oxygen paces everything a fish takes in and burns, and nothing it owes. |
-| The gut | <Badge text="settled" variant="success" /> | One stock, holding a day of the fish's appetite — its assimilation ceiling — digested first order. |
+| The gut | <Badge text="settled" variant="success" /> | One stock, holding a day of the fish's appetite — its assimilation ceiling — by energy, digested first order. |
 | Mass ledger | <Badge text="settled" variant="success" /> | Feces, the meal's excess, burn, bodies and eggs close against food element by element: carbon, nitrogen and every mineral. |
-| Body composition | <Badge text="settled" variant="success" /> | One composition for every fish, egg and brood — Add-my-Pet's reserve for carbon and nitrogen, phosphorus at N:P 15 — against food's own: a meal builds reserve only as far as its scarcest element. |
+| Body composition | <Badge text="settled" variant="success" /> | One composition for every fish, egg and brood — Add-my-Pet's reserve for carbon and nitrogen, phosphorus at N:P 15 — against food's own: a meal builds reserve by its energy, read off its carbon, and only as far as its scarcest element. |
 | Stress hooks | <Badge text="scaffolding" variant="caution" /> | The load drives assimilation's; the maintenance, growth and egg multipliers exist and nothing drives them yet. |
 | Serving | <Badge text="settled" variant="success" /> | Every fish eats at once; short food splits in proportion to the room in each gut. The [colonies](/subsystems/colonies/#food) forage in the same draw and never slow a fish. |
 | Toxin loads | <Badge text="settled" variant="success" /> | GUTS-RED: one load per toxin in the water's ppm — free NH₃, nitrite, nitrate and CO₂ — following the water at the toxin's dominant rate. |
 | Water quality | <Badge text="settled" variant="success" /> | Log-dose harm from each fish's own edge, the toxins charged on its load, each severity rated from a 96-hour LC50. Free NH₃'s and nitrite's are the cardinal tetra's, measured in ion-poor soft water; nitrate's is the nearest kin with a figure, and CO₂'s is read down by hand from a 12-hour test. Chloride, which blunts nitrite and is what a keeper doses against it, is not modelled, so the shared nitrite edge stands for soft, chloride-poor water alone; nor are the days over which a fish buffers its blood against CO₂. |
 | An LC50 as a certain-death line | <Badge text="scaffolding" variant="caution" /> | Fish of a kind do not differ in tolerance here, so the level half of them die at is the level all of them die at. Every toxin channel errs sensitive by that much: at its published LC50 a fish lasts four to seven days rather than ending the four with half the roster. |
 | Oxygen's rating | <Badge text="scaffolding" variant="caution" /> | Hand-set, from the middle of the 1–2 mg/L critical oxygen tension of warm-water teleosts. It cannot be read off a tank held at 1.5 mg/L: the hour's oxygen solve lifts that water to about 2.95 before the fish are charged. |
-| What overfeeding kills by | <Badge text="scaffolding" variant="caution" /> | Oxygen, not the toxins. A full tank on five times its ration suffocates: every fish is dead by day 4, and free ammonia peaks only after, at 0.018 ppm on day 6, short of its line, off their rotting bodies. An ordinary tank on the same is worn on oxygen near 2.1 mg/L to a health of 85, not on its nitrite, which peaks at 0.57 ppm. Both turn on the hand-set [`briskTurnover`](/subsystems/water-and-gases/#status). |
+| What overfeeding kills by | <Badge text="scaffolding" variant="caution" /> | Oxygen, not the toxins. A full tank on five times its ration suffocates: every fish is dead by about day 11, and free ammonia peaks only after, at 0.009–0.013 ppm by the draw of the tank, half its line. An ordinary tank on the same keeps its oxygen over 4.7 mg/L and its nitrite, at 0.43 ppm, under its line, and its fish stand no worse than on the ration. Neither changes side at 5 % more food or less. The first turns on the hand-set [`briskTurnover`](/subsystems/water-and-gases/#status). |
 | Per-species edges | <Badge text="scaffolding" variant="caution" /> | Severity is shared and hardiness moves only the edge, so a species without literature of its own rides a characin's figures. The guppy, the corydoras and the angelfish carry their own, from their own species or their nearest kin; the betta and the snails do not, for want of a source that could be opened — real snails stand far more ammonia than any fish. |
-| pH severity | <Badge text="scaffolding" variant="caution" /> | Hand-set, and the channel is asked for two things no one figure gives. The cardinal tetra lives 96 h anywhere from pH 4.0 to 8.5 (LC50 2.9 and 8.8), which on this channel's own rating would put the severity near 0.95; the hobby's belief that alkaline water wears neons down over 60 days at pH 8.4, which the stories check and which passes, needs it far higher. At 3.0 the second holds and the first does not. What that costs is read in the presets: the community tank swings pH 7.84–8.32 over a day against the angelfish's band top of 8.0, which is the whole of why its worst angelfish settles at 86 rather than full. |
+| pH severity | <Badge text="scaffolding" variant="caution" /> | Hand-set, and the channel is asked for two things no one figure gives. The cardinal tetra lives 96 h anywhere from pH 4.0 to 8.5 (LC50 2.9 and 8.8), which on this channel's own rating would put the severity near 0.95; the hobby's belief that alkaline water wears neons down over 60 days at pH 8.4, which the stories check and which holds on one draw of the tank in three, needs it far higher. At 3.0 the second holds and the first does not. What that costs is read in the presets: the community tank swings pH 7.91–8.41 over a day against a band top of 8.0, with little left to rot and turn it acid, so its worst angelfish settles at 77 and half its fish under 84. |
 | Cold and heat | <Badge text="scaffolding" variant="caution" /> | Injury per °C past edges read from each species' lethal temperatures, its own or its nearest kin's, one slope for cold and one for heat. The betta's heat, the pest snail's heat and both the nerite's rest on no figure of their kind: they stand as far past their bands as the cardinal tetra's past the neon's. That heat is the 33.7 °C of the paper's results, where its abstract has 33.3 and its mortality table puts half dead nearer 32.3, so the betta, the nerite and the pest snail ride on the choice. |
 | The cold slope | <Badge text="scaffolding" variant="caution" /> | Hand-set at 1.16 %/h per °C, to leave a neon whole at 21 °C, the end of its hand-set band. The cardinal's trial lost 17 % at 21 °C and none only at 25: an edge there would give 0.30. *Corydoras paleatus*, kept two weeks at 7.2 °C and dead at 3.8, gives 0.93 or more, on the pace assumed in the next row. |
 | The heat slope | <Badge text="scaffolding" variant="caution" /> | 1.4 %/h per °C rests on one species' two points: *C. paleatus* kept two weeks at 32.2 °C, and its chronic lethal maximum of 34.9, read as water warmed a degree a day though the source as opened names no pace. 32.2 is the warmest it was kept in, not a limit, so on that reading 1.4 is a lower bound. The one held trial, the cardinal's with an edge at 29–31 °C, implies a gentler 0.34–0.60, blurred by the spread between individuals. A gentler slope sets the edges nearer the band: at 0.4 the neons and corydoras of a planted tank in a 32 °C room are gone in 6 days, at 1.4 in 17 to 18. |
@@ -57,7 +58,7 @@ young that hatch. Snails and shrimp run on the same kernel pooled into
 | Picking at the dead | <Badge text="scaffolding" variant="caution" /> | One rule for every species, fitted by hand to keepers' day or two for a dead neon in a community. |
 | Egg finding | <Badge text="scaffolding" variant="caution" /> | Set by hand: how much more easily a laid egg is found than a fry, and how far each species' clutch is out of reach of any fish — a corydoras's stuck on glass and leaves, a betta's in its nest. |
 | Guarding | <Badge text="scaffolding" variant="caution" /> | Not to be seen in any tank yet: only bettas and angelfish guard, and neither ever gathers a clutch to lay. Guards eat none of their clutch. They stop guarding when it hatches, so they hunt their own fry, and they drive nobody off but by the clutch's exposure. |
-| Shop age | <Badge text="scaffolding" variant="caution" /> | Seven months for every species, set by hand: a farm begins to harvest livebearers at four to six months and egg-layers at three to four, which one age for all does not follow. At five months five checks read past what is asked of them or excused: a new tank's nitrite peaks at 0.32 ppm and does not fall to a quarter of it, *Nitrosomonas* are under half its oxidisers in the fourth week too, the overfed crowd's free ammonia stops at 0.017 ppm, the overfed community's health at 88, and a dead betta raises ammonia under threefold. |
+| Shop age | <Badge text="scaffolding" variant="caution" /> | Seven months for every species, set by hand: a farm begins to harvest livebearers at four to six months and egg-layers at three to four, which one age for all does not follow. At five months three checks that hold no longer do: ten neons in an uncycled tank bring nitrite to 0.47 ppm, short of its line, a canister on three times the food slows by just under a fifth, and an overfed window stops at 28 % green, short of the bloom's line. |
 | Hiding places | <Badge text="scaffolding" variant="caution" /> | One rule for fry and colonies, each in its own places: the fewer the prey, the fewer in the open. How many a cm² hides is set by hand. |
 | General hardness | <Badge text="scaffolding" variant="caution" /> | A damage-only band per species, one pooled GH rather than calcium and magnesium. |
 
@@ -137,7 +138,7 @@ paces and ω the oxygen pace:
 | Flux | Per hour |
 |---|---|
 | Assimilation ceiling | `{p_Am} × L² × σ × ω`, lowered by the fish's [load](#the-load) |
-| Assimilated | the meal's [reserve yield](#the-ledger) × what it takes of the gut's offer, `ceiling / κ_X` at most; the rest of the offer returns to the gut |
+| Assimilated | the meal's [reserve yield](#the-ledger) × what it takes of the gut's offer, no more of it than holds the energy of `ceiling / κ_X`; the rest of the offer returns to the gut |
 | Mobilised | `ω × E × (v·[E_G]·L² + [p_M]·V) × τ / ([E_G]·V + κ·E)` |
 | Maintenance | `[p_M] × V × τ`, paid from the soma share `κ × mobilised` |
 | Growth | what the soma share leaves, at `[E_G]` a cm³; the overhead `1 − κ_G` is burned |
@@ -156,7 +157,8 @@ nothing: what goes unpaid harms it as starvation does.
 ### Feeding and the gut
 
 A fish's appetite is its assimilation ceiling in food, `ceiling / κ_X`; its
-gut holds a day of it, so a fry eats more for its weight than its parents.
+gut holds a day of it, so a fry eats more for its weight than its parents. Both
+are counted by the energy in the food, so it eats more of a leaner one.
 Every fish wants the room left in its gut; when food runs short each takes the
 same share of its room. The gut digests first order at
 `digestionRate × σ`. A stocked fish and a hatchling arrive with empty guts and
@@ -173,13 +175,13 @@ A fish is made of one composition and its food of another:
 
 Of the food the budget takes, κ_P passes undigested as feces, at the meal's
 composition, to the waste pool. The rest builds reserve at the fish's own —
-its reserve yield, κ_X of the meal at most and less where the meal's scarcest
-element runs out. What it digested and did not build is the meal's excess,
-excreted as it is assimilated: its nitrogen as gill ammonia with its minerals
-beside it, its carbon breathed out as CO₂. A food richer in nitrogen than the
+its reserve yield, κ_X of the meal's energy, read off its carbon, and less where
+another element runs out. A gram of the default flake builds 0.72 g. What it
+digested and did not build is the meal's excess, excreted as it is assimilated:
+its nitrogen as gill ammonia with its minerals beside it, its carbon, which is
+what digesting cost, breathed out as CO₂. A food richer in nitrogen than the
 fish makes more ammonia; one leaner in any element builds less reserve a gram,
-so the ration that pays upkeep grows. The default flake builds at κ_X, carbon
-its closest element.
+so the ration that pays upkeep grows.
 
 Reserve leaves only as structure, buffer or burn: maintenance, maturity upkeep
 and development, every conversion overhead, repair, and structure a starving
@@ -190,6 +192,28 @@ are laid holding `E_0`; what an embryo spends reaching its hatchling it burns as
 it develops, evenly over its incubation.
 A stocked fish brings its body in; a removed or sold one takes its body, gut and
 carried brood out; a dead one leaves them all.
+
+### Against a real fish
+
+Of the energy a young carnivore eats, 29 % goes to growth, 44 is burned, 7
+excreted and 20 passed; a herbivore passes 41 (Brett and Groves, 1979, in FAO's
+training text). A grown fish here grows no more: it passes a tenth and burns the
+rest, nine tenths of the nitrogen it eats leaving through its gills. The flake
+fed in the one trial of tropical ornamental fish was nine tenths digestible.
+
+| Fish | Oxygen measured, mg a gram an hour | Here, at 26 °C |
+|---|---|---|
+| Neon Tetra | none could be opened. A zebrafish's 0.42 alone and 0.56 in groups at 24 °C, "among the highest yet measured" (Lucas and Priede, 1992); at rest 0.23 at 26 °C and 0.28 at 28 | 0.33–0.51 |
+| Guppy | its own, at rest: 0.32 at 26 °C (Svendsen, 2013); 0.09–0.16 by night near 24.5 (Chappell and Odell, 2004) | 0.11–0.20 |
+| Betta | its own, at rest at 25 °C: 0.15 (Alton, 2013) | 0.21 |
+| Corydoras | its own, at rest at 25 °C: 0.12 (Pineda, 2020) | 0.39 |
+| Angelfish | its own, going about its day: 0.04 at 20 °C to 0.09 at 32 (Pérez, 2003, read in a search listing) | 0.19–0.24 |
+
+A fish going about its day burns some 1.2 to 1.5 times what it does at rest, by
+the zebrafish. The one feeding trial, a neon of 0.18 g holding its weight on 3.8
+mg a day (Pannevis and Earle, 1994), does not fit any of it: burned, that is 1.16
+mg an hour a gram, what a zebrafish breathes swum to exhaustion. It is read here
+as food offered, part of it lost.
 
 ### Stocks
 

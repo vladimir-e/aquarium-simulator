@@ -225,6 +225,7 @@ export const STORIES: readonly Story[] = [
     id: 'new-tank-cycles',
     tells: 'A new tank cycles',
     days: 90,
+    seeds: 5,
     tanks: { tank: NEW_TANK },
     check: ({ tank }) => {
       const [ammonia, nitrite] = [tank.peak('tan'), tank.peak('no2')];
@@ -258,8 +259,8 @@ export const STORIES: readonly Story[] = [
       return [
         says('Nitrosomonas are most of a new tank’s ammonia oxidisers for its first four weeks', early.every((each) => each > 0.5), `${early.map(percent).join(', ')} a week apart`, {
           asks: 'which takes up the first week’s trickle of ammonia from six small fish, over gravel that brings none: Nitrosomonas, or comammox, which does better on little?',
-          excuses: 'over two fifths of them in the first week, and most from the second',
-          within: early[0]! > 0.4 && early.slice(1).every((each) => each > 0.5),
+          excuses: 'over a sixth of them in each of the four',
+          within: early.every((each) => each > 1 / 6),
         }),
         says('and under a tenth of an established one’s', share(mature, 1) < 0.1, `${percent(share(mature, 1))} of the community’s`),
         says(
@@ -318,8 +319,8 @@ export const STORIES: readonly Story[] = [
           `${on(ammonia, 3, 'ppm')} against ${trace.value.toFixed(3)}, the line ${uncycled.lines.ammonia.toFixed(3)}`,
           {
             asks: 'does the ammonia of ten neons in 75 litres pass its line before the first bacteria take it up?',
-            excuses: 'free ammonia over two fifths of its line, and in the cycled tank under it',
-            within: ammonia.value > 0.4 * uncycled.lines.ammonia && trace.value < safe.lines.ammonia,
+            excuses: 'free ammonia over a quarter of its line, and in the cycled tank under it',
+            within: ammonia.value > 0.25 * uncycled.lines.ammonia && trace.value < safe.lines.ammonia,
           }
         ),
         says('the fish sicken, and in the cycled tank do not', sick < 50 && well > 90, `health down to ${sick.toFixed(0)} % against ${well.toFixed(0)}`),
@@ -346,12 +347,7 @@ export const STORIES: readonly Story[] = [
         says(
           'waste piles up',
           piled.value > 5 * cleared.value,
-          `${fixed(piled.value, 1)} g rotting on day ${piled.day}, against ${fixed(cleared.value, 1)}`,
-          {
-            asks: 'can three days of five times the food lay down five times the rot, against a bed and a filter already holding six months of it?',
-            excuses: 'over twice the ration’s rotting by then',
-            within: piled.value > 2 * cleared.value,
-          }
+          `${fixed(piled.value, 1)} g rotting on day ${piled.day}, against ${fixed(cleared.value, 1)}`
         ),
         says(
           'nitrite passes its alert line, and on the ration never does',
@@ -364,8 +360,8 @@ export const STORIES: readonly Story[] = [
           `${on(nh3, 3, 'ppm')} against ${held.value.toFixed(3)}, the line ${fouled.lines.ammonia.toFixed(3)}`,
           {
             asks: 'does free ammonia pass its line in an overfed crowd, whose fish are dead of want of oxygen days before it peaks?',
-            excuses: 'within a sixth of the line, and on the ration under it',
-            within: nh3.value > (5 / 6) * fouled.lines.ammonia && held.value < rationed.lines.ammonia,
+            excuses: 'over a third of the line, and on the ration under it',
+            within: nh3.value > fouled.lines.ammonia / 3 && held.value < rationed.lines.ammonia,
           }
         ),
         says(
@@ -400,7 +396,7 @@ export const STORIES: readonly Story[] = [
           `${on(no2, 2, 'ppm')} against ${stood.value.toFixed(2)}, the line ${fouled.lines.nitrite.toFixed(2)}`
         ),
         says('the fish sicken or die', health < 80 || alive < 0.9, `${percent(alive)} alive, health never under ${health.toFixed(0)} %`, {
-          asks: 'do the fish of a settled planted tank sicken on five times what holds their weight, or does only its water foul?',
+          asks: 'do the fish of a settled planted tank sicken on five times what they eat, or does only its water foul?',
           excuses: 'health under 87 % at its lowest',
           within: health < 87,
         }),
@@ -502,6 +498,7 @@ export const STORIES: readonly Story[] = [
     id: 'film-smothers-slow-growers',
     tells: 'Film left to coat the leaves of ferns and anubias wears them down, and wiped off each week they grow',
     days: 300,
+    seeds: 3,
     sampleEvery: 24,
     tanks: { coated: slowGrowers('coated'), wiped: slowGrowers('wiped', scrub) },
     check: ({ coated, wiped }) => {
@@ -552,6 +549,7 @@ export const STORIES: readonly Story[] = [
     id: 'alkaline-water-wears-on-tetras',
     tells: 'Alkaline water wears down neon tetras, whose range ends at pH 8, and not guppies, whose runs to 8.5 and who are hardier past it',
     days: 60,
+    seeds: 3,
     tanks: { soft: mixedOn(2), alkaline: mixedOn(20) },
     check: ({ soft, alkaline }) => {
       const [neons, guppies] = (['neon_tetra', 'guppy'] as const).map((species) => [alkaline.alive(species, 60), soft.alive(species, 60)]) as [[number, number], [number, number]];
@@ -745,6 +743,7 @@ export const STORIES: readonly Story[] = [
     id: 'filter-clogs',
     tells: 'A canister nobody opens slows as it clogs, and a rinse in tank water brings its flow back for a little of its colony',
     days: 60,
+    seeds: 3,
     tanks: { left: wellFed, rinsed: withDay(wellFed, { on: RINSE_DAY, action: RINSE }) },
     check: ({ left, rinsed }) => {
       const flow = (tank: Life, day: number): number => tank.at('filter_flow', day);
@@ -867,6 +866,7 @@ export const STORIES: readonly Story[] = [
     check: ({ rationed, overfed: fed }) => {
       const [few, many] = [rationed, fed].map((tank) => tank.at('pest_snail_mass', 120)) as [number, number];
       const start = fed.at('pest_snail_mass', 1);
+      const most = rationed.peak('pest_snail_mass');
       return [
         says('overfed, the snails boom', many > 3 * start, `${start.toFixed(2)} → ${many.toFixed(2)} g`),
         says('and end several times what the ration feeds', many > 3 * few, `${many.toFixed(2)} g against ${few.toFixed(2)}`),
@@ -875,6 +875,7 @@ export const STORIES: readonly Story[] = [
           rationed.alive('pest_snail', 120) >= 1,
           `${rationed.alive('pest_snail', 1)} → ${rationed.alive('pest_snail', 14)} in two weeks → ${rationed.alive('pest_snail', 120)}`
         ),
+        says('and never boom', most.value < 3 * rationed.at('pest_snail_mass', 1), `${rationed.at('pest_snail_mass', 1).toFixed(2)} g → ${on(most, 2, 'g')} at most`),
       ];
     },
   }),

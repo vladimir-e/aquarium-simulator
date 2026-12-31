@@ -19,7 +19,7 @@ import { faultsOf, tankOutcome, type Finding, type OpenReadings, type Outcome, t
 import { runCases } from '../validate/pool.js';
 import { renderReport } from '../validate/report.js';
 import { STORIES } from '../validate/stories.js';
-import { first, fixed, hasFallen, lastMonth, levelsOff, on, percent, says, story, uncut, without } from '../validate/telling.js';
+import { first, fixed, hasFallen, lastMonth, levelsOff, on, onEverySeed, percent, says, story, uncut, without } from '../validate/telling.js';
 
 const finding = (fields: Partial<Finding>): Finding => ({ reading: 'NO₃', day: 30, shown: '90.0', grade: 'R', ...fields });
 
@@ -261,6 +261,28 @@ describe('what a story is told with', () => {
     }).tell(DEFAULT_CONFIG);
     expect(checks).toEqual([{ says: 'it dries', holds: true, seen: 'less' }]);
     expect(faults).toEqual([expect.stringMatching(/^refusing, day 1: dose refused/)]);
+  });
+
+  it('is told on as many draws of its tanks as it asks, its own first, each check of them all', () => {
+    const seen: number[] = [];
+    const { checks } = story({
+      id: 'draws',
+      tells: 'A tank is drawn again',
+      days: 1,
+      seeds: 3,
+      tanks: { bare: { ...setup('bare', 'an empty tank', PRESETS[0]!), befalls: (tank) => (seen.push(tank.rng.seed), tank) } },
+      check: () => [says('it stands', true, 'so')],
+    }).tell(DEFAULT_CONFIG);
+    expect(new Set(seen).size).toBe(3);
+    expect(checks).toEqual([{ says: 'it stands', holds: true, seen: 'so; it holds on 3 of 3 seeds' }]);
+  });
+
+  it('holds on every seed or not at all, showing the worst it came to, and is excused only where each miss is', () => {
+    const [yes, near, far] = [says('they live', true, '9', why()), says('they live', false, '4', why()), says('they live', false, '0', why(false))];
+    expect(onEverySeed([yes, yes])).toMatchObject({ holds: true, seen: '9; it holds on 2 of 2 seeds' });
+    expect(onEverySeed([yes, near])).toMatchObject({ holds: false, seen: '4; it holds on 1 of 2 seeds', open: { within: true } });
+    expect(onEverySeed([yes, near, far])).toMatchObject({ holds: false, seen: '0; it holds on 1 of 3 seeds', open: { within: false } });
+    expect(onEverySeed([says('they live', false, '4')]).open).toBeUndefined();
   });
 });
 

@@ -22,7 +22,7 @@ listed, before that hour is simulated.
 | Chore | What it does |
 |---|---|
 | Any engine [action](/subsystems/actions/) | What the action does |
-| A feed by rations | Weighs each fish and feeds so many times its [day's ration](#a-days-ration), so the food follows the stock as it grows, breeds and dies |
+| A feed by rations | Feeds so many times what the fish [eat in a day](#a-days-ration), so the food follows the stock as it grows, breeds and dies |
 | A feed by share of stock | Weighs the fish and feeds that share of their mass, big fish and small alike |
 | A water change with a hardness | Changes the water with water of that carbonate hardness, 0 dKH or more, and leaves the tap as it was |
 | A thinning | Pulls the youngest plants until the planting fits its floor. A trim cuts and pulls nothing |
@@ -38,26 +38,29 @@ never had.
 
 ### A day's ration
 
-A ration is the dry food that holds a fish at its weight in warm water: 1.4 % of
-its weight a day for a fish of one gram, on the ¾ power of its mass, so a small
-fish is fed more for its size.
+A ration is what the fish eat: the dry food a healthy one of its size takes up in
+a day, off its own [budget](/subsystems/livestock/#feeding-and-the-gut), in water
+as warm as the heater holds it. A grown fish pays its upkeep with it and a young
+one grows. In the tank they find some nineteen twentieths of it before it rots.
 
-| Fish | Share of its weight a day |
+| Fish, at 26 °C | Share of its weight a day |
 |---|---|
-| A neon from the shop, 0.11 g | 2.4 % |
-| A guppy from the shop, 0.14 g | 2.3 % |
-| A corydoras, 2 g | 1.2 % |
-| A grown angelfish, 16 g | 0.7 % |
+| A neon from the shop, 0.11 g | 1.3 % |
+| A guppy from the shop, 0.15 g | 0.7 % |
+| A corydoras, 1.7 g | 0.9 % |
+| A betta, 1.5 g | 0.5 % |
+| A grown angelfish, 16 g | 0.45 % |
 
-It is anchored on one measurement, a neon of 0.18 g that held its weight on 3.8 mg
-a day at 26 °C (Pannevis and Earle, 1994, in the table of Sales and Janssens,
-2003), the one tropical fish there given as more than an upper bound. For the bigger
-fish it lands in the 0.5–1.0 % extension services give pet fish, and it is under what
-laboratories feed: 3–4 % for neons of 0.27 g. The water's temperature does
-not enter.
+No figure is set for it here, so it is as good as the budgets behind it, which
+breathe within two or three times of [what is measured](/subsystems/livestock/#against-a-real-fish).
+Extension services give pet fish 0.5–1.0 % to hold their weight. One trial of
+tropical fish (Pannevis and Earle, 1994, in the table of Sales and Janssens, 2003)
+puts a kribensis of 1 g under 1.0 %, a gourami of 1.9 g under 1.5 % and a danio of
+0.3 g under 2.4 %, which these agree with, and a neon of 0.18 g at 2.1 %, which
+they do not.
 
-A neon here takes up about half of it and leaves the rest to rot: see
-[livestock](/subsystems/livestock/#status).
+A pinch of flake is far more than a few small fish eat: six shop guppies are
+weighed out 6 mg a day.
 
 ## Running forward
 

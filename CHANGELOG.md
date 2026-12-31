@@ -11,7 +11,7 @@ Format: - **Feature name** (#PR) - One short sentence (under ~150 chars)
 
 ## Unreleased
 
-- **A true ration** (#99) - keepers feed each fish the measured upkeep of its size, small fish more for their weight, and washed gravel and sand bring nothing that rots; breaking.
+- **A true ration** (#99) - keepers feed what each fish eats in a day, off its own budget in the heater's water; digesting a meal costs a tenth of its energy; a gut is counted by energy; washed gravel and sand bring nothing that rots; and a story can be told on several seeds; breaking.
 - **The margins** (#98) - green water needs strong light and settles by flow as waste does; its sinking and the gas film are measured, its light and carbon curves fitted to cultures.
 - **The lab console** (#97) - `npm run lab`: a second demo app, a living tank with six lenses, a recorder, and every act shown before and after.
 - **Cold and heat injure** (#96) - past edges read from lethal temperatures, cold and heat harm animals directly, in days; breaking (v39).

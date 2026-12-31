@@ -81,8 +81,8 @@ describe('what comes first where something is wrong', () => {
   });
 
   it('is the dead while there are any', () => {
+    expect(leadOf(BUSY).reach?.hand).toBe('removeBodies');
     const { state } = BUSY;
-    expect(leadOf(kept(holding(heated(WARM), { carrion: state.resources.carrion }))).reach?.hand).toBe('removeBodies');
     expect(leadOf({ ...BUSY, state: { ...state, fish: [], colonies: [], plants: [] } }).reach?.hand).toBe('removeBodies');
   });
 });

@@ -49,7 +49,7 @@ against the same tank kept well, and never a pinned number.
 | One kind starts a tank and another keeps it | *Nitrosomonas* are under a tenth of an established tank's ammonia oxidisers, and it stands clearly less nitrite after a spill of ammonia than it would settled on them alone | They are most of a new tank's for its first four weeks |
 | An overdosed fishless cycle sticks | In soft water the buffer is spent and nitrite piles up and stays; on the same doses hard water, or half of it changed a week, sees the cycle through | |
 | An uncycled tank poisons its fish | Nitrite stands past its line for ten days and more, the fish sicken and most die; the same fish in a cycled tank all live | Free ammonia passes its line |
-| Overfeeding crashes a full tank | Nitrite passes its line, oxygen sags and the fish suffocate; on the ration none of it happens, and under an air pump they live | Waste piles up, and free ammonia passes its line |
+| Overfeeding crashes a full tank | Waste piles up, nitrite passes its line, oxygen sags and the fish suffocate; on the ration none of it happens, and under an air pump they live | Free ammonia passes its line |
 | Overfeeding fouls an ordinary tank | Nitrate climbs to several times what the ration leaves, and nitrite passes its line | The fish sicken or die |
 | Plants and algae fight for the light | Under long bright days a sparse tank ends far more covered than a planted one, whose water stays clear and whose plants hold | |
 | Plants grow on what they are given | With CO₂ a planting grows half again as large in six weeks and outgrows itself without it, and in the dark it dies back | |
@@ -75,7 +75,7 @@ against the same tank kept well, and never a pinned number.
 | A stocked tank finds its population | A guppy pair multiplies; a shrimp colony grows and levels off | The guppies level off inside ten months |
 | A guppy colony eats its young | Past its first year its numbers hold, though several times as many young are born as it has fish | |
 | Egg-layers raise a few | A pair of neons in soft water and one of corydoras, left with their eggs, raise a few fry and never fill the tank | |
-| A snail boom follows the food | An overfed colony booms and ends several times a rationed one, where a handful live on | |
+| A snail boom follows the food | An overfed colony booms and ends several times a rationed one, where a handful live on and never boom | |
 | A sunny window goes green | Overfed, fertilised and unplanted, a new tank's water is green inside eight weeks, and without the fertiliser inside four months; fed its ration it stays clearer, and under an ordinary lamp clear | Swords and hairgrass keep it clear |
 | Small water forgives less | The same six fish put into a new nano and a new 75 gal stay well in the big tank, and ammonia and nitrite peak several times higher in the nano | The nano's fish sicken |
 | Big water holds its heat | Its heater dead in a cold room, a nano is halfway to the room by morning, and a 75 gal takes more than twice as long | |
@@ -87,6 +87,28 @@ A check or a reading the engine does not get right yet is marked open, with the
 question it leaves and how far off it is excused. It fails nothing while it stays
 within that, and nothing else in its case is excused with it. Once it holds it
 fails until the marker is removed, so an answered question cannot linger.
+
+Where what happens turns on a draw, who dies or what hatches, a story is told on
+several seeds and a check holds only where it holds on all of them. Each seed costs
+the story's run over again.
+
+Fifteen checks are left failing with no marker, or past what theirs excuses, for
+want of a decision. On a ration the fish finish, a few small fish in much water
+make too little ammonia to cycle a tank as the stories have it.
+
+| Story | Fails |
+|---|---|
+| A new tank cycles | Nitrite peaks at 0.19 ppm and does not fall to a quarter of that, and nitrate rises 0.3 ppm |
+| An uncycled tank poisons its fish | Nitrite passes its line, and ten neons live through it |
+| Overfeeding fouls an ordinary tank | Nitrite stops at 0.43 ppm of 0.50 |
+| Film smothers slow growers | True of one seed in three, over two checks |
+| Alkaline water wears on tetras | Most neons die on one seed in three |
+| An old tank's pH collapses | Nitrite stands just over a tenth of the ammonium, and the angelfish at half their health |
+| A filter clogs | A rinse brings back just over or just under a quarter, by the seed |
+| A snail boom follows the food | On the ration the snails die out |
+| A sunny window goes green | Without the fertiliser it reaches 13 % in four months |
+| Small water forgives less | The nano's nitrite stands under twice its line |
+| Neons among cherry shrimp | The colony stands at 1.14 of the gram it is excused to 1.1 of |
 
 ## Trying things: the scenario table
 

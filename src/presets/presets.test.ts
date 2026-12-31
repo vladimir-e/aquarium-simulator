@@ -142,9 +142,14 @@ describe('what each preset promises', () => {
     expect(headCount(colonies[0]!)).toBeGreaterThan(3 * 20);
   });
 
-  it.fails('open, for it takes fifty days: the overcrowded tank, fed and otherwise left, is dead inside seven weeks', () => {
+  it.fails('open, for it takes about sixty days: the overcrowded tank, fed and otherwise left, is dead inside seven weeks', () => {
     const { state, keeper } = openPreset('overcrowded');
     expect(run(state, feedingOnly(keeper), 49).fish).toEqual([]);
+  });
+
+  it('the overcrowded tank, fed and otherwise left, is dead inside ten weeks', () => {
+    const { state, keeper } = openPreset('overcrowded');
+    expect(run(state, feedingOnly(keeper), 70).fish).toEqual([]);
   });
 
   it('the too-clean tank keeps a far smaller colony to its fish than the community, a bare bed and tap water', () => {
