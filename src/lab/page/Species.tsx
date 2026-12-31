@@ -87,7 +87,7 @@ function Moved({ species, tank, onGo }: { species: Species; tank: LabTank; onGo:
           ? 'No hour has passed over it here yet.'
           : missing < WHOLE
             ? 'It is whole. Help mends only what is missing, so there is nothing for it to earn.'
-            : `Help mends only what is missing, ${sayPoints(missing)} points now, so it settles where help meets harm.`}
+            : `Help mends only what is missing, ${sayPoints(missing)} points now. ${toll.course === 'falling' ? 'While harm outruns that, it falls.' : 'It settles where help meets harm.'}`}
       </p>
     </div>
   );

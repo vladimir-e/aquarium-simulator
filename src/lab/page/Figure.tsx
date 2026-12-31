@@ -16,7 +16,7 @@ function Happened({ tank, days, hour, across, top, foot, isTold = false }: { tan
   const x = (tick: number): number => across + (tick - tank.state.tick) * hour;
   const [stops, marks] = [filterStops(tank, days), marksOf(tank, days)];
   const longest = stops.reduce<(typeof stops)[number] | null>((a, b) => (a && a.until - a.from >= b.until - b.from ? a : b), null);
-  const last = marks.at(-1);
+  const last = marks.filter(({ by }) => by === 'hand').at(-1);
   const isLate = last !== undefined && x(last.tick) > across - (days * DAY * hour) / 2;
   return (
     <>
@@ -38,7 +38,7 @@ function Happened({ tank, days, hour, across, top, foot, isTold = false }: { tan
         </g>
       ))}
       {isTold && last && (
-        <text className="done" data-by={last.by} x={x(last.tick) + (isLate ? -5 : 5)} y={foot - 6} textAnchor={isLate ? 'end' : 'start'}>
+        <text className="done" x={x(last.tick) + (isLate ? -5 : 5)} y={foot - 6} textAnchor={isLate ? 'end' : 'start'}>
           {uncapital(last.titles[0]!)}
         </text>
       )}

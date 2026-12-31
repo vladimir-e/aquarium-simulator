@@ -411,14 +411,10 @@
 }
 
 .figure-days text.done {
-  fill: var(--ink-3);
+  fill: var(--alcian-deep);
   paint-order: stroke;
   stroke: #fff;
   stroke-width: 3;
-}
-
-.figure-days text.done[data-by='hand'] {
-  fill: var(--alcian-deep);
 }
 
 .at-once path {
