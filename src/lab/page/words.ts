@@ -80,7 +80,7 @@ export const WORDS: Record<ReadingId, Words> = {
   },
   debris: {
     is: 'What the filter has caught, sitting in its media.',
-    why: 'It rots there and takes the air the bacteria beside it need. The more it holds, the less water passes, so a filter nobody opens slows down.',
+    why: 'It rots there and takes the air the bacteria beside it need. The more it holds, the less water passes, so a filter nobody opens slows down. Stopped, it rots without air, and what that leaves comes out as the filter starts again.',
     against: 'No band here. It counts by what it costs the flow, and a rinse takes nine tenths of it.',
     moves: ['filter_flow', 'media_nob', 'tan', 'o2'],
     acts: [RINSE],
@@ -136,7 +136,7 @@ export const WORDS: Record<ReadingId, Words> = {
   },
   o2: {
     is: 'Everything alive in here breathes it, and so does everything that rots.',
-    why: 'Leaves in the light make it, and the surface trades with the room all day and night. It is lowest just before the lamp comes on. Warm water holds less.',
+    why: 'Leaves in the light make it, and the surface trades with the room all day and night. It is lowest just before the lamp comes on. Warm water holds less. What rotted without air takes its share later, once it meets some.',
     moves: ['fish_health', 'nob', 'aob', 'waste'],
     acts: ['airPump', 'filter', 'powerhead'],
   },
@@ -177,7 +177,7 @@ export const WORDS: Record<ReadingId, Words> = {
     acts: ['topOff', 'ato', 'lid'],
   },
   filter_flow: {
-    is: 'How much water the filter passes.',
+    is: 'How much water the filter passes as it stands, not what it is rated for.',
     why: 'It carries food and air to the bacteria inside, and stirs the surface that gases cross. The dirt it catches slows it down.',
     against: `No band here. A filter is rated to turn the tank over ${Math.min(...TURNOVERS)} to ${Math.max(...TURNOVERS)} times an hour, by its kind.`,
     moves: ['media_aob', 'media_nob', 'o2', 'debris'],

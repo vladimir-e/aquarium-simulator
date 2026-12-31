@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { frySize } from '../../index.js';
+import { DEFAULT_CONFIG, frySize } from '../../index.js';
 import { freshTank } from '../grow/fresh.js';
 import { handled } from '../tank/tank.js';
 import type { HandId, LabTank, Reach } from '../terms.js';
@@ -12,6 +12,14 @@ import { DAILY_VERBS, HANDS, MORE_VERBS, reached } from './index.js';
 import { noDays } from '../run/days.js';
 import { dueIn, lifeOf, live, type Life } from './keeping.js';
 import { titleOf } from './record.js';
+
+it('fish go in at the age the engine’s shop sells them at', () => {
+  const start = HANDS.addFish.start(tankOf({}), { schedule: [] }) as object;
+  const after = reached(tankOf({}), { hand: 'addFish', settings: start });
+  const days = after.fish[0]!.age / 24;
+  const { shopAgeDays } = DEFAULT_CONFIG.livestock;
+  expect(Math.abs(days - shopAgeDays) / shopAgeDays).toBeLessThan(0.1);
+});
 
 const optionsOf = (control: Control<object>): object[] => {
   if (control.kind === 'pick') return control.options.map(({ to }) => to);

@@ -26,6 +26,8 @@ export interface Gauge {
   convert?: (value: number) => number;
   /** The engine's reading whose band it is held to, where that is not its own. */
   heldTo?: ReadingId;
+  /** Rounded up to its last digit, as the engine's own alert has it: what is there is never told as less. */
+  isCeiled?: true;
 }
 
 /** % of its food reserve a fish or a colony has left, on the measure the reading of all the fish has. */
@@ -108,7 +110,7 @@ export const GAUGES = {
   dailyLight: figure('Daily light', 'mol/m²', 1, ({ resources }) => dailyLightIntegral(resources.lightByHour)),
   food: reading('food', 'Food in the water', 'g', 2),
   waste: reading('waste', 'Waste', 'g', 2),
-  bodies: reading('bodies', 'Bodies', 'g', 2),
+  bodies: { ...reading('bodies', 'Bodies', 'g', 2), isCeiled: true },
   mulm: reading('mulm', 'Mulm in the bed', 'g', 1),
   debris: reading('debris', 'Dirt in the filter', 'g', 1),
   rotting: reading('rotting', 'Left to rot', 'g', 1),
@@ -154,6 +156,19 @@ export type GaugeId = keyof typeof GAUGES;
 /** The counts of bacteria, that are only ever wanted larger. */
 export const BACTERIA = ['ammoniaBacteria', 'nitriteBacteria', 'nitrosomonas', 'comammox', 'filterAmmoniaBacteria', 'filterNitriteBacteria'] as const satisfies readonly GaugeId[];
 
+/** How an organism stands, from nothing to whole: some of a kind together, or the weakest of them. */
+export const CONDITIONS = [
+  'fishCondition',
+  'weakestFish',
+  'crawlerCondition',
+  'bladderSnailCondition',
+  'neriteCondition',
+  'cherryShrimpCondition',
+  'amanoShrimpCondition',
+  'plantCondition',
+  'weakestPlant',
+] as const satisfies readonly GaugeId[];
+
 export const GAUGE_IDS = Object.keys(GAUGES) as GaugeId[];
 
 /** The figure an engine's reading is shown as. */
@@ -164,14 +179,21 @@ export type Reads = Record<GaugeId, number | null>;
 export const readAll = (state: SimulationState): Reads =>
   Object.fromEntries(GAUGE_IDS.map((id) => [id, GAUGES[id].read(state)])) as Reads;
 
+function written(id: GaugeId, value: number): string {
+  const { digits, isCeiled }: Gauge = GAUGES[id];
+  const text = value.toFixed(digits);
+  const step = 10 ** -digits;
+  return isCeiled && Number(text) !== 0 && value - Number(text) > step * 1e-6 ? (Number(text) + step).toFixed(digits) : text;
+}
+
 /** A figure as it is shown and judged: at its gauge's precision. */
-export const shown = (id: GaugeId, value: number): number => Number(value.toFixed(GAUGES[id].digits));
+export const shown = (id: GaugeId, value: number): number => Number(written(id, value));
 
 /** A figure at its gauge's precision, without its unit. */
 export function say(id: GaugeId, value: number | null | undefined): string {
   if (value === null || value === undefined) return '–';
   const { digits } = GAUGES[id];
-  const text = value.toFixed(digits);
+  const text = written(id, value);
   return Number(text) === 0 ? (0).toFixed(digits) : text.replace('-', '−');
 }
 

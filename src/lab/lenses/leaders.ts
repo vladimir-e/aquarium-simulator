@@ -1,4 +1,4 @@
-import { DEFAULT_CONFIG, HARDSCAPE_TANNINS, fishSize, readPlantLight, type SimulationState } from '../../index.js';
+import { DEFAULT_CONFIG, HARDSCAPE_TANNINS, fishSize, filterFlow, getFilterFlow, readPlantLight, type SimulationState } from '../../index.js';
 import { READINGS, type ReadingId } from '../../readings/index.js';
 import { drawingOf, isAnimal, type Species } from '../draw/catalogue.js';
 import { DAY, capital, hourName } from '../figures.js';
@@ -118,6 +118,12 @@ const LEFT_TO_ROT: readonly { of: GaugeId; is: string }[] = [
   { of: 'debris', is: 'dirt in the filter' },
 ];
 
+/** The share of its rating the dirt in a filter's media holds back, in words; null where it is hardly any. */
+export function sayClogged({ equipment: { filter }, tank }: SimulationState): string | null {
+  const percent = share(getFilterFlow(filter.type, tank.capacity) - filterFlow(filter, tank.capacity), getFilterFlow(filter.type, tank.capacity));
+  return filter.enabled && percent >= 1 ? `${percent}%` : null;
+}
+
 const MAKE: Record<LeaderId, (tank: LabTank, states: VesselStates) => Leader[]> = {
   filterBacteria: ({ state, history }, states) => {
     const guilds = guildsWanted(states);
@@ -156,11 +162,11 @@ const MAKE: Record<LeaderId, (tank: LabTank, states: VesselStates) => Leader[]> 
   },
   filterFlow: ({ state }) => {
     const { filter } = state.equipment;
-    const flow = READINGS.filter_flow.read(state);
+    const [flow, clogged] = [READINGS.filter_flow.read(state), sayClogged(state)];
     return [
       {
         id: 'filterFlow',
-        title: filter.enabled ? 'Filter running' : 'Filter off',
+        title: !filter.enabled ? 'Filter off' : clogged ? `Filter running, slowed ${clogged} by dirt` : 'Filter running',
         line: filter.enabled ? `turns the tank over ${(flow / state.tank.capacity).toFixed(1)} times an hour` : 'no water passes through it',
         names: { place: 'filter' },
         isWrong: false,

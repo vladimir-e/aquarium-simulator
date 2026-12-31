@@ -8,6 +8,7 @@ import { HARM_AT, LEAF_PLACES, ORGANS, readingBehind } from '../lenses/harms.js'
 import { limitsOf } from '../lenses/limits.js';
 import { speciesHeld, type Counted } from '../lenses/species.js';
 import { HARMS, sayPoints } from '../lenses/tolls.js';
+import { REPAIR } from '../run/day.js';
 import type { LabTank } from '../terms.js';
 import { aboutSpecies } from './about.js';
 import { Advised } from './Advised.js';
@@ -45,6 +46,9 @@ function whose(species: Species, tank: LabTank, count: number): string {
 /** Points of condition missing under which one is whole. */
 const WHOLE = 0.5;
 
+/** Points its surroundings offer past what one could use of them that show in the figures. */
+const DIFFERS = 0.1;
+
 const GOES: Record<Course, string> = { falling: 'and falling', settling: 'and settling lower', steady: 'and holding there', mending: 'and climbing' };
 
 /** Its last day by channel, what helped against what hurt, and what they came to. */
@@ -55,10 +59,12 @@ function Day({ species, tank, onGo }: { species: Species; tank: LabTank; onGo: (
   const entries = movedPoints(pairs('gains'), pairs('costs'), (harm) => nameOfHarm(harm, [species], tank));
   const missing = 100 - (judgeOf(tank, species)?.condition ?? 100);
   const net = sayPoints(Math.abs(toll.net));
+  const usedUp = toll.gains.reduce((sum, { by, points }) => (by === REPAIR ? sum : sum + points), 0);
   return (
     <Moved heading={toll.hours >= DAY ? 'What moves its condition, a day' : `What moved its condition in ${toll.hours} h`} entries={entries} leadsTo={(harm) => readingBehind(harm, species, tank)} onGo={onGo}>
       {entries.length > 0 && <p className="net">{net === '0.0' ? 'Even, all told.' : `${toll.net > 0 ? 'Up' : 'Down'} ${net} all told.`}</p>}
       <p className="label">{missing < WHOLE ? 'At full condition, with nothing to repair.' : `${missing.toFixed(0)} short of full${toll.course ? `, ${GOES[toll.course]}` : ''}.`}</p>
+      {toll.offered - usedUp >= DIFFERS && <p className="label" data-offered>{`Its surroundings offer up to ${sayPoints(toll.offered)}${toll.hours >= DAY ? ' a day' : ''}, ${usedUp < DIFFERS ? 'and it had next to no use for that' : `and by what it was missing it used ${sayPoints(usedUp)}`}.`}</p>}
     </Moved>
   );
 }

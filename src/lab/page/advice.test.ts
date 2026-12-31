@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { frySize, getKhMass, getMassFromPpm, type SimulationState } from '../../index.js';
+import { BODY_LINE, frySize, getKhMass, getMassFromPpm, type SimulationState } from '../../index.js';
 import { PRESETS } from '../../presets/index.js';
 import { edgesOf } from '../bands/bands.js';
 import { BACTERIA, gaugeOf } from '../bands/gauges.js';
@@ -301,6 +301,40 @@ describe('what the plate leads with', () => {
     const table = tabled({ ...steady, ph: level((high!.watch + high!.alert) / 2) }, ({ hand }) => (hand === 'co2Generator' ? eased : hand === 'waterChange' ? { ...eased, ...chilled } : {}));
     expect(leadOf(tank, table)).toMatchObject({ reach: null, gauge: 'ph', title: 'No quick fix' });
     expect(adviceOn('ph', tank, false, table).answers.map(({ reach, cost }) => [reach.hand, cost !== undefined])).toEqual([['waterChange', true], ['co2Generator', false]]);
+  }, TIME);
+});
+
+describe('the dead', () => {
+  const { food: body } = tankOf({}, { type: 'feed', amount: 1 }).resources;
+  const state = holding(tankOf(HOME, ...fishOf(6, 'neon_tetra')), { carrion: body });
+  const tank = labTankOf(state);
+  const { left } = tableFor(tank);
+  const { ph } = edgesOf(state);
+  const [neutral, sour] = [(ph!.low!.watch + ph!.high!.watch) / 2, ph!.high!.alert + 0.3].map((value) => left.ph.map(() => value)) as [number[], number[]];
+  const steady = { ...left, ph: neutral };
+  const losing = (points: number): typeof left => ({ ...steady, lives: Object.fromEntries(Object.entries(left.lives).map(([id, life]) => [id, { ...life, condition: life.condition.map((_, hour) => 100 - (points * hour) / 48) }])) });
+  const tabled = (alone: typeof left, runOf: (reach: Reach) => typeof left): Table => tableOf({ ...tank }, { [LEFT]: alone, ...Object.fromEntries(candidatesFor(tank).map((reach) => [runName(reach), runOf(reach)])) })!;
+  const isRemoval = ({ hand }: Reach): boolean => hand === 'removeBodies';
+
+  it('are to be taken out first though the pH climbs into danger for it, and that is told', () => {
+    const table = tabled(steady, (reach) => (isRemoval(reach) ? { ...steady, ph: sour } : steady));
+    const cost = expect.stringMatching(/^pH climbs to .* and stays there\.$/) as string;
+    expect(leadOf(tank, table)).toMatchObject({ reach: { hand: 'removeBodies' }, gauge: 'bodies', result: expect.stringMatching(/ to 0\.00 g, now$/), cost });
+    expect(adviceOn('bodies', tank, false, table).answers).toEqual([expect.objectContaining({ reach: expect.objectContaining({ hand: 'removeBodies' }), cost })]);
+  }, TIME);
+
+  it('come before the fish that are dying, and are taken out though some fare worse for it', () => {
+    const table = tabled(losing(90), (reach) => (isRemoval(reach) ? losing(98) : reach.hand === 'airPump' ? steady : losing(90)));
+    expect(table.concerns.find(({ species }) => species === 'neon_tetra')).toMatchObject({ severity: 'alert' });
+    expect(leadOf(tank, table)).toMatchObject({ reach: { hand: 'removeBodies' }, cost: expect.stringMatching(/^The neon tetras drop to 2 condition/) });
+    expect(adviceOn('neon_tetra', tank, false, table).answers[0]!.reach.hand).toBe('airPump');
+  }, TIME);
+
+  it('are to be taken out from the engine’s own alert on, however soon they would be rotted away', () => {
+    const scrap = labTankOf(holding(state, { carrion: { ...body, grams: BODY_LINE * 1.1 } }));
+    const gone = { ...steady, bodies: left.bodies.map((_, hour) => (hour < DAY ? BODY_LINE * 1.1 : 0)) };
+    const table = tableOf(scrap, { [LEFT]: gone, ...Object.fromEntries(candidatesFor(scrap).map((reach) => [runName(reach), gone])) })!;
+    expect(leadOf(scrap, table)).toMatchObject({ reach: { hand: 'removeBodies' }, gauge: 'bodies' });
   }, TIME);
 });
 

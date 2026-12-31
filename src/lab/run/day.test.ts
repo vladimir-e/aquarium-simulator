@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_CONFIG, applyAction, type SimulationState } from '../../index.js';
+import { DEFAULT_CONFIG, HEALTHY_CONDITION, applyAction, type SimulationState } from '../../index.js';
 import { runForward } from '../../keeper/index.js';
 import type { Species } from '../draw/catalogue.js';
 import { DAY } from '../figures.js';
@@ -8,7 +8,7 @@ import { tollOn } from '../lenses/condition.js';
 import { carried, handled } from '../tank/tank.js';
 import type { LabTank } from '../terms.js';
 import { fishOf, labTankOf, tankOf } from '../testing.js';
-import { REPAIR, WELL, gainedIn, lostIn, recordedDay, type Fare, type FaredHour } from './day.js';
+import { REPAIR, gainedIn, lostIn, recordedDay, type Fare, type FaredHour } from './day.js';
 
 
 const TANK = labTankOf(
@@ -50,6 +50,18 @@ describe('the day a tank carries', () => {
       const sum = after.day.reduce((all, { fares }) => all + net(fares[species]![id]!), 0);
       expect(sum).toBeCloseTo(condition - was.get(id)!.condition, 6);
     }
+  });
+
+  it('has what the surroundings offered beside what each could use of it, by what it is missing', () => {
+    const at = (health: number): Fare => {
+      const state = { ...TANK.state, fish: TANK.state.fish.map((fish) => ({ ...fish, health })) };
+      return Object.values(on({ ...TANK, state }, 1).day[0]!.fares.neon_tetra!)[0]!;
+    };
+    const used = ({ gains }: Fare): number => Object.entries(gains).reduce((sum, [by, points]) => (by === REPAIR ? sum : sum + points), 0);
+    const [whole, half] = [at(100), at(50)];
+    expect(whole.offered).toBeGreaterThan(0);
+    expect(used(whole)).toBe(0);
+    expect(used(half)).toBeCloseTo(half.offered! / 2, 9);
   });
 
   it('is the same however the hours are run', () => {
@@ -110,10 +122,10 @@ describe('a fall', () => {
   });
 
   it('is one that settles under it, told within a day or so', () => {
-    const { falling, condition } = falls(settlesAt(WELL - 15));
+    const { falling, condition } = falls(settlesAt(HEALTHY_CONDITION - 15));
     const first = falling.indexOf(true);
     expect(first).toBeLessThan(DAY);
-    expect(condition[first]).toBeGreaterThan(WELL);
+    expect(condition[first]).toBeGreaterThan(HEALTHY_CONDITION);
   });
 
   it('is a harm that comes to one long settled, from its first point', () => {
@@ -127,7 +139,7 @@ describe('a fall', () => {
   it('is a slow slide in good health, and does not come and go', () => {
     const { falling, condition } = falls((hour) => settlesAt(98 - Math.max(0, hour - 4 * DAY) / 20, true)(hour), 14 * DAY);
     const first = falling.indexOf(true);
-    expect(condition[first]).toBeGreaterThan(WELL + 10);
+    expect(condition[first]).toBeGreaterThan(HEALTHY_CONDITION + 10);
     expect(falling.slice(first)).not.toContain(false);
   });
 

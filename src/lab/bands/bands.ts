@@ -4,6 +4,7 @@ import {
   COLONY_SPECIES_DATA,
   DEFAULT_CONFIG,
   FISH_SPECIES_DATA,
+  HEALTHY_CONDITION,
   OXYGEN_EDGE,
   alertLines,
   waterLevelAlertLine,
@@ -15,7 +16,7 @@ import { TABLE, bandOf, shareOf, type TableReading } from '../../cli/scenarios/r
 import { ANIMALS, type AnimalSpecies } from '../draw/catalogue.js';
 import { fahrenheit } from '../figures.js';
 import { once } from '../once.js';
-import { GAUGES, GAUGE_IDS, bandedBy, shown, type Gauge, type GaugeId } from './gauges.js';
+import { CONDITIONS, GAUGES, GAUGE_IDS, bandedBy, shown, type Gauge, type GaugeId } from './gauges.js';
 
 /** One end of a figure's band: worth watching past `watch`, past `alert` in trouble. `who` it is the range of, where it is a species' own: all of them that share it. */
 export interface Edge {
@@ -137,6 +138,7 @@ export function edgesFor(kept: Kept): Edges {
     const row = inTable(id);
     if (row && !UNJUDGED.includes(id)) edges[id] = ofTable(row, GAUGES[id], kept);
   }
+  for (const id of CONDITIONS) edges[id] = { low: { watch: HEALTHY_CONDITION, alert: edges[id]!.low!.alert } };
   for (const [id, range] of Object.entries(RANGES) as [keyof typeof RANGES, (of: AnimalSpecies) => Range][]) {
     edges[id] = shared(species, range, edges[id] ?? {});
   }

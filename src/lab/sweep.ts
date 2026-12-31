@@ -1,6 +1,6 @@
 import { env } from 'node:process';
 import { expect } from 'vitest';
-import { totalFishMass, type SimulationState } from '../index.js';
+import { BODY_LINE, totalFishMass, type SimulationState } from '../index.js';
 import { PRESETS } from '../presets/index.js';
 import { edgesOf, severityOf } from './bands/bands.js';
 import { GAUGES, reserveIn, type GaugeId } from './bands/gauges.js';
@@ -51,6 +51,15 @@ function isInDanger(tank: LabTank, { gauge, species }: Lead): boolean {
   );
 }
 
+/** Whether the engine would have a keeper take bodies out. */
+export const liesDead = ({ state }: LabTank): boolean => state.resources.carrion.grams > BODY_LINE;
+
+/** What a tank is led to once the dead, who come before anything, are out of it. */
+export function leadPastTheDead(tank: LabTank): Lead {
+  const lead = leadFor(tank);
+  return lead.reach?.hand === 'removeBodies' ? leadFor(handled(tank, lead.reach)) : lead;
+}
+
 /** Everything the one rule promises of a tank, held against the tank the engine leaves after each act the lab offers on it. */
 export function holdsOn(tank: LabTank): { offered: number } {
   const lead = leadFor(tank);
@@ -59,6 +68,7 @@ export function holdsOn(tank: LabTank): { offered: number } {
     return { offered: 0 };
   }
   const left = ahead(tank).ends;
+  if (liesDead(tank)) expect([lead.reach?.hand, handsIn('bodies', tank)]).toEqual(['removeBodies', ['removeBodies']]);
   if (lead.gauge) {
     const spares = (reach: Reach, cost?: string): boolean => !isFitting(tank, reach) && cost === undefined;
     if (lead.reach && !isInDanger(tank, lead)) expect([lead.title, lead.cost, spares(lead.reach, lead.cost)]).toEqual([lead.title, undefined, true]);
@@ -72,7 +82,7 @@ export function holdsOn(tank: LabTank): { offered: number } {
   const answers = [...advice.values()].flatMap((each) => each.answers);
   const offered = new Map([...answers, ...(lead.reach ? [{ ...lead, reach: lead.reach }] : [])].map((each) => [JSON.stringify(each.reach), each]));
 
-  if (lead.reach) expect(advice.get(placeOfLead(lead, tank))!.answers).toContainEqual(expect.objectContaining({ reach: lead.reach, ...(lead.cost && { cost: lead.cost }) }));
+  if (lead.reach) expect(advice.get(placeOfLead(lead, tank))!.answers).toContainEqual(expect.objectContaining({ reach: lead.reach, ...(lead.cost && { cost: expect.stringContaining(lead.cost) as string }) }));
   const refused = [...advice.values()].flatMap((each) => refusedIn(each) ?? []);
   expect(refused.filter((title) => [...offered.values()].some((each) => each.title === title))).toEqual([]);
 

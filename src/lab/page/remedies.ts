@@ -33,7 +33,7 @@ export interface Advice {
   answers: Answer[];
 }
 
-const answer = ({ reach, title, harm, cost }: Row, result: string): Answer => ({ reach, title, result, ...((harm ?? cost) && { cost: (harm ?? cost)!.says }) });
+const answer = ({ reach, title, harm, cost }: Row, result: string): Answer => ({ reach, title, result, ...((harm ?? cost) && { cost: [harm, cost].flatMap((each) => each?.says ?? []).join(' ') }) });
 
 /** As many as there is room for, the best first, and what the plate would lead with always among them. */
 function shortlist<T>(all: readonly T[], isLead: (each: T) => boolean): T[] {

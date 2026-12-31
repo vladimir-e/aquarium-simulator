@@ -392,6 +392,7 @@ export { processFlora } from './flora/index.js';
 export type { FloraProcessingResult, BloomHour } from './flora/index.js';
 export { plantParams, unitParams, bloomParams } from './flora/params.js';
 export {
+  CARE_SHEET_PHOTOPERIOD,
   saturationIrradiance,
   dailyLightEdge,
   floraPace,

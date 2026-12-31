@@ -104,9 +104,9 @@ const isHarmless = ({ gauge, side }: Out): boolean => gauge === 'oxygen' && side
 const gravest = (gauge: GaugeId, hours: Hours, edges: Edges): Out | null =>
   hours.flatMap((value) => outOf(gauge as Judged, value, edges) ?? []).filter((out) => !isHarmless(out)).sort(byGravity)[0] ?? null;
 
-/** The gravest first, and of two as grave whoever lives here before the water they live in: it matters for what it does to them. */
+/** The dead before anything, for they foul the water of all the rest; then the gravest, and of two as grave whoever lives here before the water they live in: it matters for what it does to them. */
 const byNeed = (a: Concern, b: Concern): number =>
-  Number(b.severity === 'alert') - Number(a.severity === 'alert') || Number(b.species !== undefined) - Number(a.species !== undefined) || Number(b.value === 0) - Number(a.value === 0) || byGravity(a, b);
+  Number(b.gauge === 'bodies') - Number(a.gauge === 'bodies') || Number(b.severity === 'alert') - Number(a.severity === 'alert') || Number(b.species !== undefined) - Number(a.species !== undefined) || Number(b.value === 0) - Number(a.value === 0) || byGravity(a, b);
 
 /** Everything wrong here or about to be, the most wrong first. A body to come is a death to come, and told as that. */
 export const concernsOf = once((tank: LabTank, left: Forecast): Concern[] => {
@@ -130,8 +130,13 @@ export const concernsOf = once((tank: LabTank, left: Forecast): Concern[] => {
   return [...inWater, ...inLife].sort(byNeed);
 });
 
+/** Grams of the dead an act takes out. What else leaves fewer of them is for whom it keeps alive. */
+const bodiesOut = ({ state }: Table, { after }: Row): number => state.resources.carrion.grams - after.resources.carrion.grams;
+
 /** How much an act does for what is wrong, or about to be, in its own units: 0 where that is too little to be help. */
-export function helpFor(target: Target, { state, left }: Table, { done }: Row): number {
+export function helpFor(target: Target, table: Table, row: Row): number {
+  if (target.gauge === 'bodies') return bodiesOut(table, row);
+  const [{ state, left }, { done }] = [table, row];
   const edges = edgesOf(state);
   const [otherwise, then] = [hoursOf(target, left, done), hoursOf(target, done, left)];
   if (otherwise.length === 0) return 0;
@@ -148,7 +153,9 @@ export function helpFor(target: Target, { state, left }: Table, { done }: Row): 
 export const comesBack = (target: Target, { state, left }: Table): boolean => hoursOf(target, left).slice(-DAY).every((value) => sideOut(target.gauge, value, edgesOf(state)) === null);
 
 /** How far an act moves a figure nothing is wrong with over the second day after it, up or down: what has come back by then is nothing. */
-export function moveOf(gauge: GaugeId, { state, left }: Table, { done }: Row): number {
+export function moveOf(gauge: GaugeId, table: Table, row: Row): number {
+  if (gauge === 'bodies') return -bodiesOut(table, row);
+  const [{ state, left }, { done }] = [table, row];
   const [was, is] = [secondDay(left[gauge]), secondDay(done[gauge])];
   return matters(gauge, Math.abs(is - was), Math.min(widthOf(gauge, edgesOf(state)) ?? Infinity, Math.abs(was))) ? is - was : 0;
 }
@@ -175,10 +182,10 @@ function sayCost({ gauge, side, value }: Out, hours: Hours, edges: Edges): strin
   return out.lastIndexOf(true) <= DAY ? `${goes} first.` : `${goes} by the second day.`;
 }
 
-/** The figure of the water an act leaves worst off: ending further out of its band than left alone, or brought past its alert line. */
+/** The figure of the water an act leaves worst off, the dead aside, who are told as whom it harms: ending further out of its band than left alone, or brought past its alert line. */
 function costOf(state: SimulationState, left: Forecast, after: SimulationState, done: Forecast): Row['cost'] {
   const [was, is] = [edgesOf(state), edgesOf(after)];
-  const [worst] = WATER.flatMap((gauge) => {
+  const [worst] = WATER.filter((gauge) => gauge !== 'bodies').flatMap((gauge) => {
     const [otherwise, then] = [beyond(gauge, left[gauge], was), beyond(gauge, done[gauge], is)];
     const scale = widthOf(gauge, is);
     const out = gravest(gauge, done[gauge], is);

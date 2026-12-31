@@ -1,4 +1,5 @@
 import {
+  CARE_SHEET_PHOTOPERIOD,
   DEFAULT_CONFIG,
   dailyLightIntegral,
   droopLimits,
@@ -31,9 +32,6 @@ export interface Harm {
 
 const least = (shares: Partial<Record<ReadingId, number>>): ReadingId => (Object.entries(shares) as [ReadingId, number][]).reduce((a, b) => (b[1] < a[1] ? b : a))[0];
 
-/** Hours a care sheet's lamp burns a day. */
-const FULL_DAY = 8;
-
 /** What a hungry plant has the smallest share of its fill of: the light of its day, the carbon in the water, or warmth it can feed in. */
 function hungersFor(state: SimulationState, at: number): ReadingId {
   const plant = state.plants[at]!;
@@ -45,7 +43,7 @@ function hungersFor(state: SimulationState, at: number): ReadingId {
   const lit = lightByHour.reduce((sum, par) => sum + fixer(par * passes).capacity / capacity, 0);
   const carbon = water > 0 ? usableCarbon(inorganicCarbon(co2, getDkh(kh, water)), bicarbonateAffinity) : 0;
   const { supply, tau } = floraPace(plantTraits(plant.species), temperature);
-  return least({ light: lit / FULL_DAY, co2: carbon / (carbon + co2HalfSaturation), temp: supply / tau });
+  return least({ light: lit / CARE_SHEET_PHOTOPERIOD, co2: carbon / (carbon + co2HalfSaturation), temp: supply / tau });
 }
 
 const READ_AS: Record<keyof NutrientVector, ReadingId> = { nitrate: 'no3', phosphate: 'po4', potassium: 'k', iron: 'fe' };

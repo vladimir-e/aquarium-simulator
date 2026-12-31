@@ -55,6 +55,7 @@ function brings(concern: Concern, { state, left }: Table, { after, done }: Row):
   const [otherwise, then] = [hoursOf(concern, left, done), hoursOf(concern, done, left)];
   if (species) return `${drawingOf(species).many} at ${sayOf(gauge, then.at(-1)!)}, not ${say(gauge, otherwise.at(-1))}`;
   const [atOnce, inTwoDays] = [0, -1].map((hour) => Math.abs((then.at(hour) ?? 0) - (otherwise.at(hour) ?? 0))) as [number, number];
+  if (gauge === 'bodies') return changes(gauge, state, after);
   if (atOnce > inTwoDays / 2 && atOnce >= 10 ** -GAUGES[gauge].digits) return changes(gauge, state, after);
   return `${inSentence(gauge)} ${side === 'low' ? 'over' : 'under'} ${say(gauge, worstOf(side, then))}, not ${sayWithUnit(gauge, worstOf(side, otherwise))}`;
 }

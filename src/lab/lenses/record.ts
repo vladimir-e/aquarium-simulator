@@ -1,6 +1,7 @@
+import { HEALTHY_CONDITION } from '../../index.js';
 import { severityOf, sideOut, type Edges, type Severity } from '../bands/bands.js';
 import { deedsOf, type Deed } from '../hands/record.js';
-import { BACTERIA, GAUGES, say, shown, type GaugeId } from '../bands/gauges.js';
+import { BACTERIA, CONDITIONS, GAUGES, say, shown, type GaugeId } from '../bands/gauges.js';
 import type { LabTank } from '../terms.js';
 import type { Lens } from './lenses.js';
 import { DAY } from '../figures.js';
@@ -36,9 +37,9 @@ export interface Band extends Ends {
   until: number;
 }
 
-/** A condition is drawn from here up: nothing alive stands much lower for long. */
-const POOR = 60;
-const isCondition = (id: GaugeId): boolean => /condition|weakest/i.test(id);
+/** A condition is drawn from here up, a little under the line of good health. */
+const POOR = HEALTHY_CONDITION - 10;
+const isCondition = (id: GaugeId): boolean => CONDITIONS.some((each) => each === id);
 /** The least of a band's width a row spans, so that a steady figure is drawn steady. */
 const LEAST_OF_BAND = 0.25;
 /** How far past what was recorded, by its own span, an edge is still drawn in. */

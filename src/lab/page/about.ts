@@ -27,7 +27,7 @@ import {
 } from '../../index.js';
 import { drawingOf, isAnimal, type Species } from '../draw/catalogue.js';
 import { DAY, capital, lasting, listed, mean, total, uncapital } from '../figures.js';
-import { lastDayOf, type Lived } from '../lenses/condition.js';
+import { lastDayOf, preyedOn, sayPreyed, type Lived } from '../lenses/condition.js';
 import { livesOn } from '../lenses/limits.js';
 
 const NUMBERS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'];
@@ -97,7 +97,13 @@ function ofFish(species: FishSpecies, tank: Lived): string {
   const olderCalled = older.length === 1 ? 'the older one' : 'the older ones';
   const grows = older.length === 0 || fry.length === 0 ? sizeSays(own, tank, isOne ? 'It' : 'They') : `${capital(sizeSays(older, tank, olderCalled))}; ${sizeSays(fry, tank, fryCalled)}`;
   const eats = mouthSays(species, FISH_SPECIES_DATA[species].gape * longest, state, isOne);
-  return `${isOne ? `One, ${sayGrams(grams)} and ${sayLength(longest)} long` : `${inWords(own.length)} of them, ${sayGrams(grams)} together`}${share}. ${grows}.${eats ? ` ${eats}.` : ''}`;
+  return `${isOne ? `One, ${sayGrams(grams)} and ${sayLength(longest)} long` : `${inWords(own.length)} of them, ${sayGrams(grams)} together`}${share}. ${grows}.${eats ? ` ${eats}.` : ''}${preySays(species, tank)}`;
+}
+
+/** How many of a species the fish here eat, as a sentence of its own. */
+function preySays(species: Species, tank: Lived): string {
+  const pace = sayPreyed(preyedOn(tank, species));
+  return pace ? ` ${isColonySpecies(species) ? 'The fish' : 'Larger fish'} here eat ${pace}, whole, so no condition shows it.` : '';
 }
 
 export const EATS: Record<ColonyFood, string> = {
@@ -141,7 +147,7 @@ function ofColony(species: ColonySpecies, tank: Lived): string {
   const { recruitment, meanSize } = COLONY_SPECIES_DATA[species];
   const breeds = recruitment > 0 ? 'They breed here for as long as there is food and room' : 'Their young never live in fresh water, so only you add to them';
   const count = Math.round(headCount(colony));
-  return `About ${count}, ${sayGrams(colonyMass(colony))} together, each counted at ${sayLength(animalLength(species, meanSize))}. ${mealsOf(species, tank)}. ${breeds}.`;
+  return `About ${count}, ${sayGrams(colonyMass(colony))} together, each counted at ${sayLength(animalLength(species, meanSize))}. ${mealsOf(species, tank)}. ${breeds}.${preySays(species, tank)}`;
 }
 
 const STANDS: Record<GrowthForm, readonly [many: string, one: string]> = {

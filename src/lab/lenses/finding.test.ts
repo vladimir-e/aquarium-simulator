@@ -15,7 +15,7 @@ import { moversOf } from './movers.js';
 import { findingOf, type Finding } from './finding.js';
 import { JUDGED_AS, outsOf, type Out } from './judging.js';
 import { calmLead } from './lead.js';
-import { leadersOf } from './leaders.js';
+import { leadersOf, type Leader } from './leaders.js';
 import { LENSES, LENS_IDS } from './lenses.js';
 import { pictureOf } from './picture.js';
 import { traceOf } from './record.js';
@@ -311,6 +311,17 @@ describe('a tank calm now', () => {
     const history = recorded([[now - 6, empty], [now - 3, empty], [now, NEONS]]);
     expect(findingOf(labTankOf({ ...NEONS, tick: now }, { history })).sentence).toMatch(/^6 fish, /);
   });
+});
+
+it('the filter is told by what it passes, and by what its dirt holds back', () => {
+  const state = tankOf({ filter: { enabled: true, type: 'sponge' } });
+  const { filter } = state.equipment;
+  const dirty = { ...state, equipment: { ...state.equipment, filter: { ...filter, debris: { ...filter.debris, grams: 3 } } } };
+  const told = [state, dirty].map((each) => leadersOf(['filterFlow'], labTankOf(each), {})[0]!) as [Leader, Leader];
+  expect(told[0].title).toBe('Filter running');
+  expect(told[1].title).toMatch(/^Filter running, slowed \d+% by dirt$/);
+  const turns = told.map(({ line }) => Number(/[\d.]+/.exec(line)![0])) as [number, number];
+  expect(turns[1]).toBeLessThan(turns[0]);
 });
 
 describe('a tank everyone has died in', () => {

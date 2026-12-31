@@ -2,7 +2,7 @@ import type { SimulationState } from '../../index.js';
 import type { Species } from '../draw/catalogue.js';
 import { edgesOf, severityOf, type Severity } from '../bands/bands.js';
 import { reserveIn } from '../bands/gauges.js';
-import { DAY } from '../figures.js';
+import { DAY, mean } from '../figures.js';
 import { gainedIn, lostIn, type Fare } from '../run/day.js';
 import type { LabTank } from '../terms.js';
 import { once } from '../once.js';
@@ -41,6 +41,8 @@ export interface Toll {
   /** What gave it back, largest first, by the names a fare has them under. */
   gains: Cost[];
   earned: number;
+  /** What its surroundings would have given one with everything missing. */
+  offered: number;
   /** What it earned less all it lost. */
   net: number;
   course: Course | null;
@@ -62,6 +64,23 @@ export const lastDayOf = ({ state, day }: Lived, species: Species, id: string): 
     return fare ? [{ tick, ...fare }] : [];
   });
 
+/** How many of a species the fish here eat in a day, by the pace of its last on record. */
+export function preyedOn({ state, day }: Lived, species: Species): number {
+  const hours = day.flatMap(({ tick, fares }) => (tick > state.tick - DAY && fares[species] ? [Object.values(fares[species]).reduce((sum, { preyed = 0 }) => sum + preyed, 0)] : []));
+  return DAY * mean(hours);
+}
+
+/** Days between two that are eaten past which nobody would notice. */
+const SELDOM = 60;
+
+/** The same in words; null where next to none are. */
+export function sayPreyed(aDay: number): string | null {
+  if (aDay * SELDOM < 1) return null;
+  const days = Math.round(1 / aDay);
+  if (days > 1) return `about one every ${days} days`;
+  return `about ${aDay < 1.5 ? 'one' : Math.round(aDay)} a day`;
+}
+
 function weighed(tank: Lived, species: Species, id: string): Toll | null {
   const { state } = tank;
   const lived = lastDayOf(tank, species, id);
@@ -79,6 +98,7 @@ function weighed(tank: Lived, species: Species, id: string): Toll | null {
     costs: summed('costs'),
     gains: summed('gains'),
     earned: lived.reduce((sum, hour) => sum + gainedIn(hour), 0),
+    offered: lived.reduce((sum, { offered = 0 }) => sum + offered, 0),
     net,
     course: wayOf(hours, net, lived.at(-1)!.isFalling),
   };

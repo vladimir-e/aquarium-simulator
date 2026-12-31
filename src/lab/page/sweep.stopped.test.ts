@@ -2,14 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { DAY } from '../figures.js';
 import type { DeviceId, LabTank } from '../terms.js';
 import { livedOn, setTo } from '../testing.js';
-import { FILTERED, HEATED, LIT, animals, both, crowded, gassed, handsIn, harmedBy, holdsOn, inRoom, isNeeded, leadFor, opened, placesOf, planted, stop, tanksWith, type Held } from '../sweep.js';
+import { FILTERED, HEATED, LIT, animals, both, crowded, gassed, handsIn, harmedBy, holdsOn, inRoom, isNeeded, leadPastTheDead, opened, placesOf, planted, stop, tanksWith, type Held } from '../sweep.js';
 import { standingOf } from '../lenses/standing.js';
 
 const TIME = 240_000;
 
 function holdsWithout(tank: LabTank, device: DeviceId): void {
   holdsOn(tank);
-  if (!standingOf(tank).isEmpty && isNeeded(tank, device)) expect([device, leadFor(tank).reach?.hand]).toEqual([device, device]);
+  if (!standingOf(tank).isEmpty && isNeeded(tank, device)) expect([device, leadPastTheDead(tank).reach?.hand]).toEqual([device, device]);
 }
 
 const has = (held: Held, count: number): { id: string }[] => tanksWith(held, count).map((id) => ({ id }));
@@ -27,13 +27,13 @@ describe('the advice holds against the engine, and what is needed leads', () => 
   it.each(has(both(HEATED, animals), 1).flatMap(({ id }) => [{ id, room: 16, isCold: true }, { id, room: 26, isCold: false }]))('with the heater of $id off in a room at $room °C', ({ id, room, isCold }) => {
     const tank = livedOn(stop(inRoom(opened(id), room), 'heater'), DAY);
     holdsWithout(tank, 'heater');
-    expect(leadFor(tank).reach?.hand === 'heater').toBe(isCold);
+    expect(leadPastTheDead(tank).reach?.hand === 'heater').toBe(isCold);
   }, TIME);
 
   it.each(has(both(HEATED, animals), 1))('with the heater of $id set far too high', ({ id }) => {
     const hot = livedOn(setTo(opened(id), 'heater', { enabled: true, targetTemperature: 31 }), 2 * DAY);
     holdsOn(hot);
-    expect(leadFor(hot).reach?.hand).toBe('heater');
+    expect(leadPastTheDead(hot).reach?.hand).toBe('heater');
   }, TIME);
 
   it.each(has(crowded, 1))('with the air pump of $id stopped', ({ id }) => {
@@ -44,7 +44,7 @@ describe('the advice holds against the engine, and what is needed leads', () => 
     it('far too hard', () => {
       const tank = gassed(opened(id));
       holdsOn(tank);
-      expect(leadFor(tank)).toMatchObject({ reach: { hand: 'co2Generator', settings: { enabled: false } } });
+      expect(leadPastTheDead(tank)).toMatchObject({ reach: { hand: 'co2Generator', settings: { enabled: false } } });
     }, TIME);
 
     it('off for a day after that', () => {

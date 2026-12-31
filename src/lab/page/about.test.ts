@@ -9,10 +9,41 @@ import { carried } from '../tank/tank.js';
 import type { LabTank } from '../terms.js';
 import { BUSY, fishOf, labTankOf, tankOf } from '../testing.js';
 import { EATS, aboutSpecies } from './about.js';
+import { SETS } from './sets.js';
 
 const on = (tank: LabTank, hours: number): LabTank => carried(tank, carryOn(lifeOf(tank), tank.state.tick + hours));
 const unkept = (tank: LabTank): LabTank => ({ ...tank, keeper: { schedule: [] } });
 const without = (state: SimulationState): LabTank => labTankOf(state);
+
+describe('what the fish here eat', () => {
+  const HOME = { tankCapacity: 100, filter: { enabled: true }, initialTemperature: 25, roomTemperature: 25 };
+  const fry = Array.from({ length: 12 }, () => ({ type: 'addFish' as const, species: 'guppy' as const, size: frySize('guppy') + 1 }));
+  const shrimp = { type: 'addColony' as const, species: 'cherry_shrimp' as const, count: 30 };
+  const [hunted, safe] = [fishOf(3, 'angelfish'), []].map((hunters) => on(labTankOf(tankOf(HOME, ...hunters, ...fry, shrimp)), 6)) as [LabTank, LabTank];
+
+  it('is a loss of whole animals by the engine’s own pace, told of who is eaten and in no harm', () => {
+    const { livestock } = runHour(hunted.state, DEFAULT_CONFIG);
+    expect(Math.max(...livestock.hunted, ...livestock.colonies.map(({ losses }) => losses.caught))).toBeGreaterThan(0);
+    expect(aboutSpecies('guppy', hunted)).toMatch(/Larger fish here eat about .* whole/);
+    expect(aboutSpecies('cherry_shrimp', hunted)).toMatch(/The fish here eat about .* whole/);
+    for (const reading of ['fry', 'fish'] as const) expect(SETS[reading]!(hunted).join()).toContain('larger fish eat about');
+    expect(SETS.cherry_shrimp_mass!(hunted).join()).toContain('fish eat about');
+    expect(aboutSpecies('angelfish', hunted)).not.toContain('here eat about');
+  });
+
+  it('is nothing where nobody has the mouth for it', () => {
+    for (const species of ['guppy', 'cherry_shrimp'] as const) expect(aboutSpecies(species, safe)).not.toContain('here eat about');
+  });
+});
+
+it('the floor its plants stand on more than once is told as more than whole', () => {
+  const one = tankOf({ substrate: { type: 'gravel' } }, { type: 'addPlant', species: 'amazon_sword', initialSize: 60 });
+  const stacked = labTankOf({ ...one, plants: Array.from({ length: 40 }, (_, i) => ({ ...one.plants[0]!, id: `${i}` })) });
+  for (const reading of ['shade', 'fry'] as const) {
+    expect(SETS[reading]!(stacked).join()).toContain('the whole floor and more');
+    expect(SETS[reading]!(labTankOf(one)).join()).toMatch(/\d+% of the floor/);
+  }
+});
 
 describe('what is said of a fish', () => {
   const fed = freshTank('community');

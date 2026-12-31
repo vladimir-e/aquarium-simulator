@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { FISH_SPECIES_DATA, alertLines } from '../../index.js';
+import { FISH_SPECIES_DATA, HEALTHY_CONDITION, alertLines } from '../../index.js';
 import { TABLE } from '../../cli/scenarios/readings.js';
 import { fahrenheit } from '../figures.js';
 import { fishOf, tankOf } from '../testing.js';
 import { edgesOf, isOut, kin, limitOf, severityOf, type Severity } from './bands.js';
-import { readAll } from './gauges.js';
+import { CONDITIONS, readAll, shown } from './gauges.js';
 
 const NEONS = tankOf({}, ...fishOf(6, 'neon_tetra'));
 const rowOf = (id: string): { band: { green: readonly [number, number]; amber: readonly [number, number] } } => TABLE.find((row) => row.id === id) as never;
@@ -23,6 +23,17 @@ describe('the bands of a tank', () => {
       expect([edges.freeAmmonia, edges.nitrite, edges.nitrate, edges.co2].map((edge) => edge!.high!.alert)).toEqual([lines.ammonia, lines.nitrite, lines.nitrate, lines.co2]);
     }
     expect(edgesOf(shrimp).nitrite!.high!.alert).toBeLessThan(edgesOf(NEONS).nitrite!.high!.alert);
+  });
+
+  it('flag every condition from the engine’s own line', () => {
+    const edges = edgesOf(NEONS);
+    for (const id of CONDITIONS) expect([HEALTHY_CONDITION, HEALTHY_CONDITION - 1].map((value) => severityOf(id, value, edges))).toEqual(['safe', 'watch']);
+  });
+
+  it('have a body in the water wherever the engine alerts to one', () => {
+    const line = edgesOf(NEONS).bodies!.high!.alert;
+    expect([0, line, line * 1.01, line * 1.4].map((grams) => severityOf('bodies', grams, edgesOf(NEONS)))).toEqual(['safe', 'safe', 'alert', 'alert']);
+    expect(shown('bodies', 1e-6)).toBe(0);
   });
 
   it('hold warmth and pH to the range the species here share', () => {

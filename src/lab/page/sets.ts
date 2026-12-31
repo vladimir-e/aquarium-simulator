@@ -2,8 +2,10 @@ import { DEFAULT_CONFIG, fishMass, headCount, isColonySpecies, sizeOf, totalFish
 import { READINGS, type ReadingId } from '../../readings/index.js';
 import { GAUGES, say, sayWithUnit, type GaugeId } from '../bands/gauges.js';
 import { drawingOf, isAnimal, type Species } from '../draw/catalogue.js';
-import { ago, hourName } from '../figures.js';
+import { ago, hourName, total } from '../figures.js';
 import { lastDone } from '../hands/record.js';
+import { preyedOn, sayPreyed } from '../lenses/condition.js';
+import { sayClogged } from '../lenses/leaders.js';
 import { speciesHeld } from '../lenses/species.js';
 import type { HandId, LabTank } from '../terms.js';
 
@@ -31,11 +33,25 @@ const kinds = (tank: LabTank, isOne: (species: Species) => boolean): string[] =>
 const isFish = (species: Species): boolean => isAnimal(species) && !isColonySpecies(species);
 const isPlant = (species: Species): boolean => !isAnimal(species);
 
-const colony = (species: ColonySpecies) => ({ state }: LabTank): string[] => {
+/** What the fish here take of some of its animals, as a line of its own: eaten whole, it shows in no condition. */
+function eatenOf(tank: Pick<LabTank, 'state' | 'day'>, isOne: (species: Species) => boolean): string[] {
+  const lived = [...new Set(tank.day.flatMap(({ fares }) => Object.keys(fares) as Species[]))].filter(isOne);
+  const pace = sayPreyed(total(lived.map((species) => preyedOn(tank, species))));
+  return pace ? [`${lived.every(isFish) ? 'larger fish' : 'fish'} eat ${pace}`] : [];
+}
+
+/** The floor the plants stand on, which they can fill more than once. */
+function floorSays(state: SimulationState): string {
+  const cover = GAUGES.cover.read(state) ?? 0;
+  return cover > 100 ? 'the whole floor and more' : `${sayWithUnit('cover', cover)} of the floor`;
+}
+
+const colony = (species: ColonySpecies) => (tank: LabTank): string[] => {
+  const { state } = tank;
   const held = state.colonies.find((one) => one.species === species);
   if (!held) return [];
   const heads = headCount(held);
-  return [counted(Math.round(heads), species), `${((READINGS[`${species}_mass`].read(state, DEFAULT_CONFIG) ?? 0) / heads).toFixed(2)} g each`];
+  return [counted(Math.round(heads), species), `${((READINGS[`${species}_mass`].read(state, DEFAULT_CONFIG) ?? 0) / heads).toFixed(2)} g each`, ...eatenOf(tank, (each) => each === species)];
 };
 
 /** What stands behind a reading that is no stock, off the tank as it stands. */
@@ -46,8 +62,8 @@ export const SETS: Partial<Record<ReadingId, (tank: LabTank) => string[]>> = {
   },
   ph: ({ state }) => [`${reads('co2', state)} of CO₂ pulls it down`, `${reads('kh', state)} of carbonate holds it up`],
   filter_flow: ({ state }) => {
-    const { filter } = state.equipment;
-    return filter.enabled ? [`turns the tank over ${(READINGS.filter_flow.read(state) / state.tank.capacity).toFixed(1)} times an hour`, `past ${reads('debris', state)} of dirt in its media`] : ['the filter is off'];
+    const [{ filter }, clogged] = [state.equipment, sayClogged(state)];
+    return filter.enabled ? [`turns the tank over ${(READINGS.filter_flow.read(state) / state.tank.capacity).toFixed(1)} times an hour`, `${reads('debris', state)} of dirt in its media ${clogged ? `holds back ${clogged} of its rating` : 'hardly slows it'}`] : ['the filter is off'];
   },
   light: ({ state }) => {
     const { light } = state.equipment;
@@ -55,12 +71,12 @@ export const SETS: Partial<Record<ReadingId, (tank: LabTank) => string[]>> = {
     return [`${light.par} PAR at the lamp`, ...(light.enabled && best > 0 ? [`${share(light.par - best, light.par)} lost on the way down`] : []), lampSays(state)];
   },
   floor_par: ({ state }) => [`${state.equipment.light.par} PAR at the lamp`, state.plants.length > 0 ? `leaves take ${reads('shade', state)} of what the water leaves` : 'no leaves in the way'],
-  shade: ({ state }) => [`${state.plants.length} ${state.plants.length === 1 ? 'plant' : 'plants'} over ${reads('cover', state)} of the floor`],
+  shade: ({ state }) => [`${state.plants.length} ${state.plants.length === 1 ? 'plant' : 'plants'} over ${floorSays(state)}`],
   cover: (tank) => kinds(tank, isPlant),
   green_water: (tank) => [`${plantFood(tank.state)} to live on`, lampSays(tank.state), ...since(tank, 'waterChange', 'water changed')],
   film: (tank) => [`${plantFood(tank.state)} to live on`, ...since(tank, 'scrubAlgae', 'scrubbed'), ...kinds(tank, (species) => isColonySpecies(species)).slice(0, 1).map((crew) => `${crew} to graze it`)],
-  fish: (tank) => kinds(tank, isFish),
-  fry: ({ state }) => [`${state.fish.length} fish in all`, state.plants.length > 0 ? `${reads('cover', state)} of the floor planted to hide in` : 'no plants to hide in'],
+  fish: (tank) => [...kinds(tank, isFish), ...eatenOf(tank, isFish)],
+  fry: ({ state, day }) => [`${state.fish.length} fish in all`, ...eatenOf({ state, day }, isFish), state.plants.length > 0 ? `${floorSays(state)} planted to hide in` : 'no plants to hide in'],
   fish_mass: ({ state }) => {
     const heaviest = state.fish.reduce((a, b) => (fishMass(b) > fishMass(a) ? b : a));
     return [`${totalFishMass(state.fish).toFixed(1)} g between ${state.fish.length}`, `the heaviest, one of the ${drawingOf(heaviest.species).many}, ${fishMass(heaviest).toFixed(1)} g`];
