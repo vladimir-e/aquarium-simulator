@@ -108,7 +108,7 @@ const sumForms = (vectors: readonly FormVector[]): FormVector =>
   mapForms((f) => sum(vectors.map((vector) => vector[f])));
 
 const moved = (resource: NutrientForm | 'oxygen' | 'co2' | 'gh' | 'kh', delta: number, source: string, part?: EffectPart): Effect[] =>
-  delta !== 0 ? [{ tier: 'active', resource, delta, source, ...(part && { part }) }] : [];
+  delta !== 0 ? [{ tier: 'active', resource, delta, source, part }] : [];
 
 const wasted = (waste: Organics, source: string, resource: 'waste' | 'mulm' = 'waste'): Effect[] =>
   waste.grams !== 0 ? [{ tier: 'active', resource, delta: waste, source }] : [];
@@ -230,19 +230,19 @@ export function openFlora(state: SimulationState, config: TunableConfig, carbon:
   const fromWater = taken.map(([water]) => water);
   const plantUptake = sumForms(fromWater.slice(0, plantCount));
   const bloomUptakes = blooms.map((_, k) => sumForms([fromWater[plantCount + k], fromWater[sporesFrom + k]]));
-  const bedDraws = taken.map(([, bed]) => bed);
-  const fromBed = sumForms(bedDraws);
-  const feeders = [
-    { part: 'plants', drawn: plantUptake, uptake: sumForms([plantUptake, ...bedDraws.slice(0, plantCount)]) },
-    { part: 'algae', drawn: sumForms(bloomUptakes), uptake: sumForms([...bloomUptakes, ...bedDraws.slice(plantCount)]) },
-  ] as const;
-  const nitrogen = sum(feeders.map(({ uptake }) => nutrientsIn(uptake).nitrate));
+  const algaeUptake = sumForms(bloomUptakes);
+  const fromBed = sumForms(taken.map(([, bed]) => bed));
+  const nitrogen = nutrientsIn(sumForms([...fromWater, fromBed])).nitrate;
   const ghPerNitrogen = nitrogen > 0 ? ghDrawn(nitrogen, resources) / nitrogen : 0;
-  const uptakeEffects = feeders.flatMap(({ part, drawn, uptake }) => [
+  const uptakeBy = (part: EffectPart, drawn: FormVector, uptake: FormVector): Effect[] => [
     ...NUTRIENT_FORMS.flatMap((f) => moved(f, -drawn[f], 'uptake', part)),
     ...moved('gh', -ghPerNitrogen * nutrientsIn(uptake).nitrate, 'uptake', part),
     ...moved('kh', uptakeAlkalinity(uptake), 'uptake', part),
-  ]);
+  ];
+  const uptakeEffects = [
+    ...uptakeBy('plants', plantUptake, sumForms([plantUptake, fromBed])),
+    ...uptakeBy('algae', algaeUptake, algaeUptake),
+  ];
 
   const budgets = flora.map(({ budget, condition, p, pace, room, stress }, i) => {
     const fed = takeUp(budget, delivery.delivered[i]);

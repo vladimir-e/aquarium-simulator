@@ -348,10 +348,9 @@ export function calculateColonyFlows(
  * pool — as effects, with the KH its proton returns.
  */
 export function mintAmmonia(ammonia: number, tier: EffectTier, source: string, part?: EffectPart): Effect[] {
-  const minted = { tier, source, ...(part && { part }) };
   return [
-    { ...minted, resource: 'ammonia', delta: ammonia },
-    { ...minted, resource: 'kh', delta: alkalinityMoved(ammonia / MW_NH3, PROTONS_PER_N.mint) },
+    { tier, resource: 'ammonia', delta: ammonia, source, part },
+    { tier, resource: 'kh', delta: alkalinityMoved(ammonia / MW_NH3, PROTONS_PER_N.mint), source, part },
   ];
 }
 
@@ -711,10 +710,11 @@ function nitrifying(
         aob: acrossHabitats(hour, ({ aobBreathed }) => aobBreathed),
         nob: acrossHabitats(hour, ({ nobBreathed }) => nobBreathed),
       },
-      taken: mapHabitats((habitat) => {
-        const { ammonia, aobBreathed, nobBreathed } = hour[habitat];
-        return { ammonia, nitrite: nitriteCleared(hour[habitat]), oxygen: { aob: aobBreathed, nob: nobBreathed } };
-      }),
+      taken: mapHabitats((habitat) => ({
+        ammonia: hour[habitat].ammonia,
+        nitrite: nitriteCleared(hour[habitat]),
+        oxygen: { aob: hour[habitat].aobBreathed, nob: hour[habitat].nobBreathed },
+      })),
       alkalinityMoved: alkalinityMoved(ammoniaConsumed / MW_NH3, PROTONS_PER_N.nitrify),
       oxygen: mapHabitats((habitat) => hour[habitat].oxygen),
       inhibitors: mapHabitats((habitat) => hour[habitat].inhibitors),
@@ -871,7 +871,7 @@ export const nitrogenCycleSystem = {
     const hour = nitrify(water, resources, quarters, oxygen, config.nitrogenCycle);
     const effects: Effect[] = [];
     const push = (source: string, resource: ScalarResourceKey, delta: number, part?: Habitat): void => {
-      if (delta !== 0) effects.push({ tier: 'passive', resource, delta, source, ...(part && { part }) });
+      if (delta !== 0) effects.push({ tier: 'passive', resource, delta, source, part });
     };
 
     for (const habitat of HABITATS) {

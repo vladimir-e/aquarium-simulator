@@ -3,7 +3,7 @@
  * takes, whatever the pool's composition.
  */
 
-import { organicPool, type Effect } from '../core/effects.js';
+import { organicPool, type Effect, type EffectTier } from '../core/effects.js';
 import type { Resources, SimulationState } from '../state.js';
 import type { Substrate } from '../equipment/substrate.js';
 import type { System } from './types.js';
@@ -102,20 +102,24 @@ export function decomposePools(
   return mapPools((pool) => decompose(organicPool(tank, pool), poolShares(pool, water, tank, config)));
 }
 
+function mineralise(organics: Organics, tier: EffectTier, source: string, part: OrganicResourceKey): Effect[] {
+  return [
+    ...mintAmmonia(ammoniaIn(organics), tier, source, part),
+    ...WASTE_NUTRIENTS.map((nutrient): Effect => ({ tier, resource: nutrient, delta: organics.nutrients[nutrient], source, part })),
+  ];
+}
+
 function poolEffects(pool: OrganicResourceKey, hour: PoolHour, water: number): Effect[] {
-  const rot = { tier: 'passive', source: 'decomposition', part: pool } as const;
   const effects: Effect[] = [
-    { ...rot, resource: pool, delta: scaleOrganics(hour.rotted, -1) },
-    ...mintAmmonia(ammoniaIn(hour.rotted), rot.tier, rot.source, pool),
-    ...WASTE_NUTRIENTS.map((nutrient): Effect => ({ ...rot, resource: nutrient, delta: hour.rotted.nutrients[nutrient] })),
-    { ...rot, resource: 'co2', delta: getPpm(hour.co2, water) },
-    { ...rot, resource: 'oxygen', delta: -getPpm(hour.oxygen, water) },
+    { tier: 'passive', resource: pool, delta: scaleOrganics(hour.rotted, -1), source: 'decomposition', part: pool },
+    ...mineralise(hour.rotted, 'passive', 'decomposition', pool),
+    { tier: 'passive', resource: 'co2', delta: getPpm(hour.co2, water), source: 'decomposition', part: pool },
+    { tier: 'passive', resource: 'oxygen', delta: -getPpm(hour.oxygen, water), source: 'decomposition', part: pool },
   ];
   if (hour.settled.grams > 0) {
-    const settling = { tier: 'passive', source: 'settling', part: pool } as const;
     effects.push(
-      { ...settling, resource: pool, delta: scaleOrganics(hour.settled, -1) },
-      { ...settling, resource: 'mulm', delta: hour.settled }
+      { tier: 'passive', resource: pool, delta: scaleOrganics(hour.settled, -1), source: 'settling', part: pool },
+      { tier: 'passive', resource: 'mulm', delta: hour.settled, source: 'settling', part: pool }
     );
   }
   return effects;
