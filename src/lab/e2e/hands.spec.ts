@@ -105,7 +105,7 @@ test('a water change is dragged on the waterline', async ({ page }) => {
   await expect(page.getByRole('img', { name: /over the next two days/ }).locator('path')).toHaveCount(3);
   await page.getByRole('button', { name: 'Change the water', exact: true }).click();
   await page.getByRole('button', { name: 'Cycle', exact: true }).click();
-  await expect(page.getByRole('img', { name: `Nitrate, ${after} ppm` })).toBeVisible();
+  await expect(page.getByRole('button', { name: `Nitrate, ${after} ppm` })).toBeVisible();
 });
 
 test('nothing is pushed on a tank with nothing wrong, and what mends one opens on the figure it is for', async ({ page }) => {

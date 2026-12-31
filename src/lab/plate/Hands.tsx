@@ -1,4 +1,4 @@
-import { useMemo, type ReactElement } from 'react';
+import { memo, useMemo, type ReactElement } from 'react';
 import type { PresetId } from '../../presets/index.js';
 import { CHIP, DEVICES, DEVICE_IDS, isRunning } from '../hands/devices.js';
 import { DAILY_VERBS, HANDS, MORE_VERBS } from '../hands/index.js';
@@ -40,9 +40,10 @@ export function rack(id: PresetId, tank: LabTank): { device: DeviceId; reads: st
     });
 }
 
-export function Hands({ id, tank, ready }: { id: PresetId; tank: LabTank; ready: boolean }): ReactElement {
+/** `isLive` is false while the page is over it, and nothing is worth trying ahead for it. */
+export const Hands = memo(function Hands({ id, tank, ready, isLive }: { id: PresetId; tank: LabTank; ready: boolean; isLive: boolean }): ReactElement {
   const { reach, reachFor, show } = useLab((lab) => lab);
-  const lead = useLead(tank);
+  const lead = useLead(tank, isLive);
   const { reach: advised, gauge, title, result } = lead;
   const verbs = useMemo(() => DAILY_VERBS.map((verb) => ({ verb, ...standing(tank, verb) })), [tank]);
   const devices = useMemo(() => rack(id, tank), [id, tank]);
@@ -98,4 +99,4 @@ export function Hands({ id, tank, ready }: { id: PresetId; tank: LabTank; ready:
       </div>
     </section>
   );
-}
+});

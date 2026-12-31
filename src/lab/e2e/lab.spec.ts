@@ -53,7 +53,7 @@ test('each system can be followed on the tank, and stays followed on the next', 
     expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(34);
     await row.click();
     await expect(row).toHaveAttribute('aria-pressed', 'true');
-    const shown = page.getByRole('group', { name: `${name}, on the tank` }).getByRole('img');
+    const shown = page.getByRole('group', { name: `${name}, on the tank` }).locator('[data-vessel]');
     await expect(shown.first()).toBeVisible();
     expect(await shown.count()).toBeLessThanOrEqual(vessels.length);
   }
@@ -197,7 +197,7 @@ test('a tank that holds still goes dark with its lamp', async ({ browser }) => {
   const page = await context.newPage();
   await open(page, LIVED_IN);
   const brightness = (): Promise<number> =>
-    page.locator('main > canvas').evaluate((canvas: HTMLCanvasElement) => {
+    page.locator('.camera canvas').evaluate((canvas: HTMLCanvasElement) => {
       const { data } = canvas.getContext('2d')!.getImageData(canvas.width * 0.4, canvas.height * 0.35, canvas.width * 0.25, canvas.height * 0.2);
       return data.reduce((sum, value, i) => (i % 4 === 3 ? sum : sum + value), 0) / data.length;
     });

@@ -26,7 +26,7 @@ const labBoundary = (...patterns) =>
 const LAB_ROOT = ['figures', 'terms'];
 
 /** The lab's folders, each built on the ones before it. */
-const LAB_FOLDERS = ['theme', 'draw', 'run', 'grow', 'scene', 'bands', 'hands', 'lenses', 'tank', 'shelf', 'plate'];
+const LAB_FOLDERS = ['theme', 'draw', 'run', 'grow', 'scene', 'bands', 'hands', 'lenses', 'tank', 'shelf', 'page', 'plate'];
 
 export default [
   {

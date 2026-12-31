@@ -7,7 +7,7 @@ import { nameOf } from '../tank/tank.js';
 import type { LabTank } from '../terms.js';
 
 /** What to do first. Anything with a figure to mend is run two days ahead before it is said, once the clock stands still. */
-export function useLead(tank: LabTank): Lead {
+export function useLead(tank: LabTank, isLive: boolean): Lead {
   const foresee = useLab((lab) => lab.foresee);
   const isRunning = useLab(({ running }) => running?.kind === 'play' || running?.kind === 'forward');
   const [sought, setSought] = useState<{ of: LabTank; lead: Lead } | null>(null);
@@ -16,7 +16,7 @@ export function useLead(tank: LabTank): Lead {
   const isSought = sought?.of === tank;
 
   useEffect(() => {
-    if (isRunning || isSought || !wrong) return undefined;
+    if (!isLive || isRunning || isSought || !wrong) return undefined;
     foresee([
       asking(
         `${nameOf(tank)} mend`,
@@ -25,7 +25,7 @@ export function useLead(tank: LabTank): Lead {
       ),
     ]);
     return (): void => foresee([]);
-  }, [foresee, tank, wrong, isRunning, isSought]);
+  }, [foresee, tank, wrong, isLive, isRunning, isSought]);
 
   if (atOnce) return atOnce;
   if (isSought) return sought.lead;

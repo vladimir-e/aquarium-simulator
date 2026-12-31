@@ -1,0 +1,223 @@
+.camera {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1180px;
+  height: 500px;
+  transform-origin: 0 0;
+  will-change: transform;
+  transition: transform var(--move);
+}
+
+.plate[data-in] .camera {
+  transform: translate(-125px, 42.6px) scale(0.4672);
+  cursor: pointer;
+}
+
+.camera :is(.large, .corner) {
+  position: absolute;
+  inset: 0;
+  transition: opacity 0.16s, visibility 0s;
+}
+
+.plate:not([data-in]) .camera .corner,
+.plate[data-in] .camera .large {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.16s, visibility 0s 0.16s;
+}
+
+.plate[data-in] .camera .corner {
+  transition: opacity 0.2s 0.12s, visibility 0s;
+}
+
+.lens-glass :is(.vessel, .leader) {
+  pointer-events: auto;
+  cursor: pointer;
+  outline-offset: 3px;
+}
+
+.lens-glass :is(.vessel, .leader):active {
+  opacity: 0.75;
+}
+
+.lens-glass :is(.vessel, .leader):focus {
+  outline: 0;
+}
+
+.lens-glass .vessel:focus-visible .glass {
+  stroke: var(--alcian);
+  stroke-width: 3;
+}
+
+.lens-glass .leader:focus-visible rect {
+  stroke: var(--alcian);
+  stroke-width: 2;
+}
+
+.finding,
+.systems,
+.keeper-line,
+.unsaved,
+.maker,
+.index,
+.page,
+.whole-tank {
+  transition:
+    opacity 0.22s,
+    transform var(--move),
+    visibility 0s;
+}
+
+.plate[data-in] :is(.finding, .systems, .keeper-line, .unsaved) {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.2s,
+    transform 0.4s cubic-bezier(0.32, 0.72, 0, 1),
+    visibility 0s 0.4s;
+}
+
+.plate[data-in] .finding {
+  transform: translateX(-40px);
+}
+
+.systems {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.systems > * {
+  pointer-events: auto;
+}
+
+.plate[data-in] .systems {
+  transform: translateY(36px);
+}
+
+.maker {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.plate[data-in] :is(.mark-name, .maker .rule) {
+  opacity: 0;
+}
+
+:is(.mark-name, .maker .rule) {
+  transition: opacity 0.22s;
+}
+
+.tank-name {
+  transition: transform var(--move);
+}
+
+.plate[data-in] .tank-name {
+  transform: translateX(-164px);
+}
+
+.plate:not([data-in]) :is(.index, .whole-tank) {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.2s,
+    visibility 0s 0.2s;
+}
+
+.plate[data-in] .index {
+  transition:
+    opacity 0.3s 0.16s,
+    visibility 0s;
+}
+
+.plate:not([data-in]) .page {
+  transform: translateX(812px);
+  visibility: hidden;
+  transition:
+    transform var(--move),
+    visibility 0s 0.56s;
+}
+
+.page {
+  will-change: transform;
+}
+
+.whole-tank {
+  position: absolute;
+  left: 228px;
+  top: 244px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 13px 0 10px;
+  border-radius: 18px;
+  font: 600 13.5px/1 var(--sans);
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: inset 0 0 0 1px var(--hairline);
+}
+
+.plate[data-in] .whole-tank {
+  transition-delay: 0.3s, 0s, 0s;
+}
+
+.whole-tank::after {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
+}
+
+.plate[data-left] .act-band {
+  animation: rise 0.4s cubic-bezier(0.32, 0.72, 0, 1) backwards;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(26px);
+  }
+}
+
+.flyer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-weight: 640;
+  font-size: 15.5px;
+  line-height: 1.3;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.plate[data-flying] [data-lens-name] {
+  opacity: 0;
+}
+
+.finding section > button {
+  height: 44px;
+  margin-top: 14px;
+  padding: 0 20px;
+  border-radius: 22px;
+  font: 600 15px/44px var(--sans);
+  color: #fff;
+  background: var(--ink);
+}
+
+.plate[data-night] .finding section > button {
+  background: var(--alcian);
+}
+
+.plate[data-night] :is(.index, .page) {
+  --plate: var(--night-plate);
+  --bench: #d9e3e8;
+  background: var(--night-plate);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plate :is(.camera, .large, .corner, .finding, .systems, .keeper-line, .unsaved, .mark-name, .rule, .tank-name, .index, .page, .whole-tank, .act-band) {
+    transition: none !important;
+    animation: none !important;
+  }
+}

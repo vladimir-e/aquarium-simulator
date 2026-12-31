@@ -9,6 +9,7 @@ import { HOURS_AHEAD, forecast, type Forecast } from './forecast.js';
 import { GAUGES, GAUGE_IDS, readAll, sayWithUnit, type GaugeId } from '../bands/gauges.js';
 import type { Control } from './hand.js';
 import { DAILY_VERBS, HANDS, MORE_VERBS, reached } from './index.js';
+import { noDays } from '../run/days.js';
 import { dueIn, lifeOf, live, type Life } from './keeping.js';
 
 const optionsOf = (control: Control<object>): object[] => {
@@ -141,7 +142,7 @@ describe('a hand laid on a tank', () => {
     const hours = [readAll(handled(tank, reach).state)];
     const lab = labWith(tank, (life, untilTick) => {
       const run = live(life, { untilTick, observe: (state) => hours.push(readAll(state)) });
-      return Promise.resolve({ ...run, hour: TANK.hour!, hours: [] });
+      return Promise.resolve({ ...run, hour: TANK.hour!, days: noDays(), hours: [] });
     });
     lab.getState().act(ID, reach);
     await vi.waitUntil(() => lab.getState().running === null);

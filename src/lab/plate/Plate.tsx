@@ -1,12 +1,19 @@
-import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { Maximize2 } from 'lucide-react';
 import type { PresetId } from '../../presets/index.js';
 import type { WaterChange } from '../hands/care.js';
 import { HANDS } from '../hands/index.js';
+import type { GaugeId } from '../bands/gauges.js';
+import type { Remedy } from '../page/remedies.js';
 import { fittedTo } from '../hands/record.js';
 import { findingOf, type Finding as Found } from '../lenses/finding.js';
 import { lensOf, type LensId } from '../lenses/lenses.js';
+import { useHeld, useStill } from '../page/held.js';
+import { Index } from '../page/Index.js';
+import { Page } from '../page/Page.js';
+import { headOf, placeOf, placeOfLeader, type Place } from '../page/places.js';
 import { measureIn, painter } from '../lenses/paint.js';
-import { pictureOf, type Measure } from '../lenses/picture.js';
+import { pictureOf, type Measure, type Picture, type PlacedLeader } from '../lenses/picture.js';
 import { ROW_OF_CHIPS, chipsFor, speciesHeld } from '../lenses/species.js';
 import { lampLit, layScene } from '../scene/scene.js';
 import { TankView } from '../scene/TankView.js';
@@ -26,11 +33,15 @@ import { LensGlass } from './LensGlass.js';
 import { DevicesBand, KeeperBand, VerbsBand } from './ListBands.js';
 import { Recorder } from './Recorder.js';
 import { SpeciesChips } from './SpeciesChips.js';
-import { PICTURE, ROOM, plateShot } from './shot.js';
+import { CORNER_ROOM, PICTURE, ROOM, plateShot } from './shot.js';
 import { Waterline } from './Waterline.js';
+import { useFlight, useMoving } from './useFlight.js';
+import { useGoing } from './useGoing.js';
+import '../page/page.css';
 import './plate.css';
 import './hands.css';
 import './lens.css';
+import './going.css';
 
 /** Pixels to a row of the recorder, under one row of chips, under two and under none. */
 const ROW = 35;
@@ -66,15 +77,21 @@ function useFollowed(tank: LabTank): { lens: LensId; finding: Found } {
   return { lens, finding };
 }
 
-export function Plate({ id }: { id: PresetId }): ReactElement {
+/** The large tank with its systems under it; and gone in at a `place`, the same tank in the corner with the page beside it. An act is done on the large one, whichever it was asked for from. */
+export function Plate({ id, place }: { id: PresetId; place: Place | null }): ReactElement {
   const { pause, show, act, reach: hold } = useLab((lab) => lab);
   const kept = useLab((lab) => lab.tanks[id]);
   const band = useLab((lab) => lab.band);
   const opening = useLab(({ running }) => running?.kind === 'open');
+  const isRunning = useLab(({ running }) => running !== null);
   const nightShows = useLab(({ running, speed }) => showsNight(running, speed));
   const unsaved = useLab((lab) => lab.unsaved);
   const failed = useLab((lab) => lab.failed === id);
-  const tank = kept ?? freshTank(id);
+  const { page, isLaidOut, at, goIn, goOut, onReach } = useGoing(id, place, band === null);
+  const isIn = place !== null && band === null;
+  const isMoving = useMoving(isIn);
+  const tank = useStill(kept ?? freshTank(id), isMoving);
+  const main = useRef<HTMLElement>(null);
   const { lens, finding } = useFollowed(tank);
   const ready = !opening;
   const reach = band?.shows === 'act' ? band.reach : null;
@@ -83,8 +100,8 @@ export function Plate({ id }: { id: PresetId }): ReactElement {
   const line = useMemo((): WaterChange | null => {
     if (change) return change;
     const start = HANDS.waterChange.start(tank.state, tank.keeper);
-    return reach || !ready || typeof start === 'string' ? null : { ...(start as WaterChange), share: 0 };
-  }, [change, reach, ready, tank]);
+    return reach || !ready || isIn || typeof start === 'string' ? null : { ...(start as WaterChange), share: 0 };
+  }, [change, reach, ready, isIn, tank]);
 
   useEffect(
     () => (): void => {
@@ -95,37 +112,60 @@ export function Plate({ id }: { id: PresetId }): ReactElement {
   );
 
   useEffect(() => {
-    if (!band) return undefined;
+    if (!band && !isIn) return undefined;
     const leave = ({ key }: KeyboardEvent): void => {
-      if (key === 'Escape') show(null);
+      if (key !== 'Escape') return;
+      if (band) show(null);
+      else goOut();
     };
     window.addEventListener('keydown', leave);
     return (): void => window.removeEventListener('keydown', leave);
-  }, [band, show]);
+  }, [band, isIn, show, goOut]);
 
   const { state } = change ? tank : after;
   const shot = useMemo(() => plateShot(state.tank.capacity), [state.tank.capacity]);
   const fitted = useMemo(() => fittedTo(id, tank), [id, tank]);
   const dark = nightShows && state.equipment.light.enabled && !lampLit({ ...state, tick: tank.state.tick });
 
-  const chips = useMemo(() => chipsFor(speciesHeld(tank)), [tank]);
   const measure = useMeasure();
   const picture = useMemo(
-    () => (reach ? null : pictureOf({ lens: lensOf(lens), tank, scene: layScene(tank.state, fitted), shot, room: ROOM, measure })),
-    [reach, lens, tank, fitted, shot, measure]
+    () => (reach ? null : pictureOf({ lens: lensOf(lens), tank, scene: layScene(tank.state, fitted), shot, room: isIn ? CORNER_ROOM : ROOM, measure })),
+    [reach, lens, tank, fitted, shot, isIn, measure]
   );
   const over = useMemo(() => picture && painter(picture), [picture]);
+  const glasses = { large: useHeld<Picture | null>(isIn ? null : picture, !isIn), corner: useHeld<Picture | null>(isIn ? picture : null, isIn) };
+
+  const seen = useHeld({ tank, lens, finding }, !isIn);
+  const chips = useMemo(() => chipsFor(speciesHeld(seen.tank)), [seen.tank]);
+  const hadSystems = useRef(!isIn && !band);
+  const hasSystems = band === null && (!isIn || hadSystems.current);
+  useFlight(main, isIn, hasSystems && hadSystems.current !== false);
+  useEffect(() => {
+    hadSystems.current = hasSystems;
+  });
+
+  const read = useDeferredValue(useStill(useHeld(tank, isIn), isMoving));
+  const goAt = useCallback((there: Place): void => goIn(there), [goIn]);
+  const onAct = useCallback(({ reach: asked }: Remedy, gauge: GaugeId): void => hold(asked, gauge), [hold]);
+  const glassOf = { onVessel: (gauge: GaugeId): void => goIn(placeOf(gauge, tank.state)), onLeader: (leader: PlacedLeader): void => goIn(placeOfLeader(leader)) };
 
   return (
-    <main className="plate" data-night={dark || undefined} data-band={band?.shows}>
+    <main ref={main} className="plate" data-in={isIn || undefined} data-left={(place !== null && band !== null) || undefined} data-night={dark || undefined} data-band={band?.shows}>
       <div className="backdrop day" />
       <div className="backdrop night" />
-      <TankView state={state} fitted={fitted} shot={shot} {...PICTURE} footing="bench" dark={dark} {...(over && { over })} label={NAMES[id]} />
-      {picture && <LensGlass picture={picture} name={lensOf(lens).name} />}
-      {line && (
+      <div className="camera" onClick={isIn ? ({ target }): void => void ((target as HTMLElement).closest('[role=button]') ?? goOut()) : undefined}>
+        <TankView state={state} fitted={fitted} shot={shot} {...PICTURE} footing="bench" dark={dark} {...(over && { over })} label={NAMES[id]} />
+        <div className="large">{glasses.large && <LensGlass picture={glasses.large} name={lensOf(seen.lens).name} {...glassOf} />}</div>
+        <div className="corner">{glasses.corner && <LensGlass picture={glasses.corner} name={lensOf(lens).name} isBare scale={CORNER_ROOM.scale} {...glassOf} />}</div>
+      </div>
+      {line && !isMoving && (
         <Waterline state={state} shot={shot} {...PICTURE} share={line.share} isHeld={change !== null} onDrag={(share) => hold({ hand: 'waterChange', settings: { ...line, share } })} />
       )}
       <Bar id={id} state={tank.state} ready={ready} />
+      <button className="whole-tank" onClick={goOut}>
+        <Maximize2 size={17} strokeWidth={1.7} />
+        Whole tank
+      </button>
       <KeeperLine tank={tank} ready={ready} />
       {unsaved && (
         <p className="unsaved" role="status">
@@ -133,7 +173,7 @@ export function Plate({ id }: { id: PresetId }): ReactElement {
         </p>
       )}
       <div className="finding">
-        {!failed && !change && <Finding finding={finding} />}
+        {!failed && !change && <Finding finding={seen.finding} into={lensOf(seen.finding.lens ?? seen.lens).name} onGo={() => goIn(seen.finding.at ? placeOf(seen.finding.at.gauge, tank.state) : headOf(seen.finding.lens ?? seen.lens))} />}
         {failed && !change && (
           <div role="alert">
             <h1>Time stopped here</h1>
@@ -151,21 +191,23 @@ export function Plate({ id }: { id: PresetId }): ReactElement {
           </>
         )}
       </div>
-      {reach ? (
-        <ActBand key={reach.hand} tank={tank} after={after} reach={reach} heldFor={band?.shows === 'act' ? band.gauge : undefined} onAct={() => act(id, reach)} />
-      ) : band?.shows === 'verbs' ? (
-        <VerbsBand id={id} tank={tank} />
-      ) : band?.shows === 'devices' ? (
-        <DevicesBand id={id} tank={tank} />
-      ) : band?.shows === 'keeper' ? (
-        <KeeperBand id={id} tank={tank} />
-      ) : (
-        <>
+      {reach && <ActBand key={reach.hand} tank={tank} after={after} reach={reach} heldFor={band?.shows === 'act' ? band.gauge : undefined} onAct={() => act(id, reach)} />}
+      {band?.shows === 'verbs' && <VerbsBand id={id} tank={tank} />}
+      {band?.shows === 'devices' && <DevicesBand id={id} tank={tank} />}
+      {band?.shows === 'keeper' && <KeeperBand id={id} tank={tank} />}
+      {hasSystems && (
+        <div className="systems">
           <div className="band">
-            <SpeciesChips chips={chips} />
-            <Recorder id={id} tank={tank} followed={lens} rowHeight={chips.length > ROW_OF_CHIPS ? SHORT_ROW : chips.length === 0 ? TALL_ROW : ROW} />
+            <SpeciesChips chips={chips} onGo={goAt} />
+            <Recorder id={id} tank={seen.tank} followed={seen.lens} rowHeight={chips.length > ROW_OF_CHIPS ? SHORT_ROW : chips.length === 0 ? TALL_ROW : ROW} onGo={goAt} />
           </div>
-          <Hands id={id} tank={tank} ready={ready} />
+          <Hands id={id} tank={seen.tank} ready={ready} isLive={!isIn} />
+        </div>
+      )}
+      {isLaidOut && (
+        <>
+          <Index tank={read} lens={lens} at={at} onGo={goIn} />
+          <Page ref={page} tank={read} isOpen={isIn && !isMoving} isRunning={isRunning} opensAt={at} onReach={onReach} onGo={goAt} onAct={onAct} />
         </>
       )}
     </main>

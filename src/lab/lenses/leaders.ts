@@ -18,6 +18,8 @@ export interface Leader {
   line: string;
   /** What it names: a place, or one of these animals or plants. */
   names: { place: PlaceId } | { ones: string[] };
+  /** Who those are. */
+  species?: Species;
   isWrong: boolean;
 }
 
@@ -93,6 +95,7 @@ function species(tank: LabTank): Leader[] {
       const low = stand === 'none under' ? Math.floor(least) : least.toFixed(0);
       return {
         id: kind,
+        species: kind,
         title: `${count} ${name}, ${stand} ${low}`,
         line: faring(tank, kind),
         names: { ones: isColony ? Array.from({ length: Math.min(count, 40) }, (_, i) => `${kind}_${i}`) : [...fish, ...plants].filter((one) => one.species === kind).map(({ id }) => id) },
@@ -171,6 +174,7 @@ const MAKE: Record<LeaderId, (tank: LabTank, states: VesselStates) => Leader[]> 
     return [
       {
         id: 'plantLight',
+        species: kind,
         title: `${capital(kin.length === 1 ? drawingOf(kind).one : drawingOf(kind).many)}, ${Math.floor(100 * needShare)}% of the light they need`,
         line: enabled ? `the lamp burns ${hourName(schedule.startHour)} to ${hourName(schedule.startHour + schedule.duration)}` : 'the lamp is off',
         names: { ones: kin.map(({ plant }) => plant.id) },

@@ -4,6 +4,7 @@ import { historyOf } from '../keeper/index.js';
 import { PRESETS, type PresetId } from '../presets/index.js';
 import { DAY } from './figures.js';
 import { recordedDay, type Fare, type FaredHour, type JudgedHour } from './run/day.js';
+import { noDays } from './run/days.js';
 import type { Species } from './draw/catalogue.js';
 import type { Pen } from './draw/pen.js';
 import { createLab, type Lab } from './tank/lab.js';
@@ -71,6 +72,7 @@ export const labTankOf = (state: SimulationState, own: Partial<LabTank> = {}): L
   history: historyOf(state, DEFAULT_CONFIG),
   hour: null,
   day: [],
+  days: noDays(),
   done: [],
   ...own,
 });

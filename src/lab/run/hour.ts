@@ -34,11 +34,10 @@ export interface LastHour {
 
 const ledgersOf = (passed: PassedHour): LastHour['ledgers'] => Object.fromEntries(STOCKS.map((stock) => [stock, ledger(stock, passed)])) as LastHour['ledgers'];
 
+export const hourOf = (passed: PassedHour): LastHour => ({ tick: passed.after.tick, ledgers: ledgersOf(passed) });
+
 /** The hour that opens from a tank, its keeper seeing to it first. */
-export function hourFrom(state: SimulationState, keeper: Keeper): LastHour {
-  const passed = passHour(state, DEFAULT_CONFIG, openKeeper(state, keeper, DEFAULT_CONFIG));
-  return { tick: passed.after.tick, ledgers: ledgersOf(passed) };
-}
+export const hourFrom = (state: SimulationState, keeper: Keeper): LastHour => hourOf(passHour(state, DEFAULT_CONFIG, openKeeper(state, keeper, DEFAULT_CONFIG)));
 
 /** The cause of what a hand did, beside the keeper's own. */
 export const HAND = 'hand';

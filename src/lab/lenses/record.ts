@@ -1,6 +1,6 @@
 import { severityOf, sideOut, type Edges, type Severity } from '../bands/bands.js';
 import { deedsOf, type Deed } from '../hands/record.js';
-import { GAUGES, say, shown, type Gauge, type GaugeId } from '../bands/gauges.js';
+import { GAUGES, say, shown, type GaugeId } from '../bands/gauges.js';
 import type { LabTank } from '../terms.js';
 import type { Lens } from './lenses.js';
 import { DAY } from '../figures.js';
@@ -9,10 +9,9 @@ import { recordOf, standingOf } from './standing.js';
 
 const HOURS = RECORDED_DAYS * DAY;
 
-export interface Trace {
+/** A figure over the last thirty days. */
+export interface Course {
   gauge: GaugeId;
-  label: string;
-  unit: string;
   value: string;
   severity: Severity | null;
   /** Its samples, oldest first, the last of them now. */
@@ -21,6 +20,12 @@ export interface Trace {
   domain: readonly [number, number];
   /** Where its band ends, where it does, for as long as the same lived here. */
   bands: Band[];
+}
+
+/** The figure a lens follows, as its row on the recorder has it. */
+export interface Trace extends Course {
+  label: string;
+  unit: string;
 }
 
 interface Ends {
@@ -35,15 +40,15 @@ export interface Band extends Ends {
 
 /** A condition is drawn from here up: nothing alive stands much lower for long. */
 const POOR = 60;
+const isCondition = (id: GaugeId): boolean => /condition|weakest/i.test(id);
 /** The least of a band's width a row spans, so that a steady figure is drawn steady. */
 const LEAST_OF_BAND = 0.25;
 /** How far past what was recorded, by its own span, an edge is still drawn in. */
 const IN_REACH = 1.5;
 
 function domainOf(id: GaugeId, values: number[], { low, high }: Ends): readonly [number, number] {
-  const { unit }: Gauge = GAUGES[id];
   let [least, most] = [Math.min(...values), Math.max(...values)];
-  if (unit === '%') return [Math.min(least, POOR), 104];
+  if (isCondition(id)) return [Math.min(least, POOR), 104];
   if (low === undefined) return [0, Math.max(most * 1.08, (high ?? 0) * 1.12) || 1];
   const span = Math.max(most - least, high === undefined ? 0 : (high - low) * LEAST_OF_BAND) || 1;
   const middle = (least + most) / 2;
@@ -65,17 +70,26 @@ function drawn(id: GaugeId, value: number, { low, high }: Ends, edges: Edges): n
   return past === null || sideOut(id, value, edges) ? value : past;
 }
 
+type Recorded = Pick<LabTank, 'state' | 'history' | 'done'>;
+
 /** The last thirty days of the first of a lens's figures the tank has, or had until it died; null where it has none of them. */
-export function traceOf(lens: Pick<Lens, 'trace'>, tank: Pick<LabTank, 'state' | 'history' | 'done'>): Trace | null {
+export function traceOf({ trace }: Pick<Lens, 'trace'>, tank: Recorded): Trace | null {
+  for (const { gauge, label, unit = GAUGES[gauge].unit } of trace) {
+    const course = courseFor(gauge, tank);
+    if (course) return { ...course, label, unit };
+  }
+  return null;
+}
+
+/** The last thirty days of a figure; null where the tank has none of it. */
+export function courseFor(gauge: GaugeId, tank: Recorded): Course | null {
   const { state, history } = tank;
   const { reads, edges, past, lost } = standingOf(tank);
-  const found = lens.trace.find(({ gauge }) => reads[gauge] !== null);
-  if (!found) return null;
-  const { gauge, label, unit = GAUGES[gauge].unit } = found;
-  const now = reads[gauge]!;
+  const now = reads[gauge];
+  if (now === null) return null;
   const died = now === 0 ? lost.find(({ gauges }) => gauges.includes(gauge)) : undefined;
   const from = state.tick - HOURS;
-  const points: Trace['points'] = [[]];
+  const points: Course['points'] = [[]];
   const bands: Band[] = [];
   let ends: Ends = {};
   let by: Edges | null = null;
@@ -95,7 +109,7 @@ export function traceOf(lens: Pick<Lens, 'trace'>, tank: Pick<LabTank, 'state' |
   });
   hold(state.tick, edges);
   points.at(-1)!.push({ tick: state.tick, value: drawn(gauge, now, ends, edges) });
-  return { gauge, label, unit, value: say(gauge, now), severity: severityOf(gauge, now, edges), points, domain: domainOf(gauge, points.flat().map(({ value }) => value), ends), bands };
+  return { gauge, value: say(gauge, now), severity: severityOf(gauge, now, edges), points, domain: domainOf(gauge, points.flat().map(({ value }) => value), ends), bands };
 }
 
 /** Deeds done in one hour by one of the two, as one mark on the clock. */

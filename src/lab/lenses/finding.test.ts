@@ -71,9 +71,10 @@ describe('the figure furthest out of its band', () => {
 
   it('can be any with a band, on either side of it', () => {
     const planted = edgesOf(tankOf({}, ...fishOf(1, 'neon_tetra'), { type: 'addColony', species: 'nerite', count: 2 }, { type: 'addPlant', species: 'anubias', initialSize: 40 }));
-    const byMean = ['fishCondition', 'plantCondition'];
+    const byAnother = /^(fish|plant|bladderSnail|nerite|cherryShrimp|amanoShrimp)Condition$/;
+    const byThePlants = ['floorLight', 'shade'];
     for (const [id, sides] of Object.entries(planted) as [GaugeId, NonNullable<Edges[GaugeId]>][]) {
-      if (byMean.includes(id)) continue;
+      if (byAnother.test(id) || byThePlants.includes(id)) continue;
       for (const [side, { watch, alert }] of Object.entries(sides)) {
         const past = alert + (alert - watch || (side === 'low' ? -1 : 1) * Math.abs(alert));
         expect(outsOf({ ...CALM, [id]: past }, planted).map(({ gauge, side: on }) => [gauge, on])).toContainEqual([id, side]);

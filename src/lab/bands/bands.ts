@@ -144,6 +144,7 @@ export function edgesFor(kept: Kept): Edges {
     edges[id] = { ...edges[id], [side]: { watch: side === 'low' ? Math.max(watch, at) : Math.min(watch, at), alert: at } };
   }
   if (species.length === 0) for (const [id, side] of ANIMALS_MIND) delete edges[id]?.[side];
+  if (kept.plants === 0) delete edges.floorLight;
   return edges;
 }
 

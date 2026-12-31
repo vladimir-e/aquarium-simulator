@@ -22,8 +22,10 @@ export function Bar({ id, state, ready }: { id: PresetId; state: SimulationState
   const old = age(state.tick);
   return (
     <header className="bar">
-      <Mark />
-      <i className="rule" />
+      <span className="maker">
+        <Mark />
+        <i className="rule" />
+      </span>
       <Link href="/" className="tank-name" aria-label={`${NAMES[id]}, back to the shelf`}>
         <b>{NAMES[id]}</b>
         <span>

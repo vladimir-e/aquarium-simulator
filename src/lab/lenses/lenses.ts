@@ -72,7 +72,7 @@ export type LeaderId = 'filterBacteria' | 'glassBacteria' | 'rot' | 'wood' | 'fi
 
 export interface Lens {
   name: string;
-  /** Every reading the engine records that belongs to it. */
+  /** Every reading the engine records that belongs to it, in the order they are read in: the one its trace follows first. */
   readings: readonly ReadingId[];
   vessels: readonly VesselSpec[];
   flows: readonly FlowSpec[];
@@ -139,7 +139,7 @@ const plantFood = (stock: 'phosphate' | 'potassium' | 'iron', bow: number): Flow
 export const LENSES = {
   cycle: {
     name: 'Cycle',
-    readings: ['nh3', 'tan', 'no2', 'no3', 'aob', 'nitrosomonas', 'comammox', 'media_aob', 'nob', 'media_nob', 'waste', 'bodies', 'mulm', 'debris', 'rotting'],
+    readings: ['no2', 'tan', 'nh3', 'no3', 'aob', 'nitrosomonas', 'comammox', 'media_aob', 'nob', 'media_nob', 'waste', 'bodies', 'mulm', 'debris', 'rotting'],
     vessels: [
       { id: 'ammonia', stock: 'ammonia', at: [-0.13, 0.81] },
       { id: 'nitrite', stock: 'nitrite', at: [0.35, 0.78], overFilter: true, large: true },
@@ -263,12 +263,12 @@ export const LENSES = {
   life: {
     name: 'Life',
     readings: [
+      'fish_health',
+      'fish_reserve',
       'food',
       'fish',
       'fry',
-      'fish_health',
       'fish_mass',
-      'fish_reserve',
       'pest_snail_mass',
       'pest_snail_condition',
       'nerite_mass',
@@ -277,10 +277,10 @@ export const LENSES = {
       'cherry_shrimp_condition',
       'amano_shrimp_mass',
       'amano_shrimp_condition',
-      'plants',
-      'plants_died',
-      'plant_size',
       'plant_cond',
+      'plants',
+      'plant_size',
+      'plants_died',
     ],
     vessels: [
       { id: 'food', stock: 'food', at: [-0.34, 0.82], name: 'Food' },

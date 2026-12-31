@@ -60,6 +60,10 @@ export const GAUGES = {
   iron: reading('fe', 'Iron', 'ppm', 2),
   ammoniaBacteria: reading('aob', 'Ammonia bacteria', 'bn', 1, billions),
   nitriteBacteria: reading('nob', 'Nitrite bacteria', 'bn', 1, billions),
+  nitrosomonas: reading('nitrosomonas', 'Nitrosomonas', 'bn', 1, billions),
+  comammox: reading('comammox', 'Comammox', 'bn', 1, billions),
+  filterAmmoniaBacteria: reading('media_aob', 'Ammonia bacteria, filter', 'bn', 1, billions),
+  filterNitriteBacteria: reading('media_nob', 'Nitrite bacteria, filter', 'bn', 1, billions),
   oxygen: reading('o2', 'Oxygen', 'mg/L', 1),
   co2: reading('co2', 'CO₂', 'mg/L', 1),
   ph: reading('ph', 'pH', '', 2),
@@ -81,7 +85,10 @@ export const GAUGES = {
     inGallons((calculateEvaporationRatePerDay(state, DEFAULT_CONFIG.evaporation) / 100) * state.resources.water)
   ),
   flow: figure('Flow', 'gal/h', 0, ({ resources }) => inGallons(resources.flow)),
+  filterFlow: reading('filter_flow', 'Filter flow', 'gal/h', 0, inGallons),
   light: reading('light', 'Light at the bed', 'PAR', 0),
+  floorLight: reading('floor_par', 'Light under leaves', 'PAR', 0),
+  shade: reading('shade', 'Shade of the leaves', '%', 0, (share) => share * 100),
   dailyLight: figure('Daily light', 'mol/m²', 1, ({ resources }) => dailyLightIntegral(resources.lightByHour)),
   food: reading('food', 'Food in the water', 'g', 2),
   waste: reading('waste', 'Waste', 'g', 2),
@@ -98,16 +105,29 @@ export const GAUGES = {
   fish: reading('fish', 'Fish', '', 0),
   fry: reading('fry', 'Fry', '', 0),
   fishWeight: figure('Fish, together', 'g', 1, ({ fish }) => totalFishMass(fish)),
+  fishSize: reading('fish_mass', 'Weight of a fish', 'g', 2),
   fishCondition: reading('fish_health', 'Fish condition', '%', 0),
   weakestFish: weakest('Weakest fish', 'fish_health', ({ fish }) => fish.map(({ health }) => health)),
   fishFed: reading('fish_reserve', 'Fish well fed', '%', 0),
   crawlers: figure('Snails and shrimp', '', 0, ({ colonies }) => colonies.reduce((sum, colony) => sum + headCount(colony), 0)),
   crawlerCondition: {
-    ...reading('cherry_shrimp_condition', 'Snail and shrimp condition', '%', 0),
+    name: 'Snail and shrimp condition',
+    unit: '%',
+    digits: 0,
+    heldTo: 'cherry_shrimp_condition',
     read: ({ colonies }): number | null => (colonies.length === 0 ? null : Math.min(...colonies.map(({ condition }) => condition))),
   },
+  bladderSnails: reading('pest_snail_mass', 'Bladder snails', 'g', 2),
+  bladderSnailCondition: reading('pest_snail_condition', 'Bladder snail condition', '%', 0),
+  nerites: reading('nerite_mass', 'Nerites', 'g', 2),
+  neriteCondition: reading('nerite_condition', 'Nerite condition', '%', 0),
+  cherryShrimp: reading('cherry_shrimp_mass', 'Cherry shrimp', 'g', 2),
+  cherryShrimpCondition: reading('cherry_shrimp_condition', 'Cherry shrimp condition', '%', 0),
+  amanoShrimp: reading('amano_shrimp_mass', 'Amano shrimp', 'g', 2),
+  amanoShrimpCondition: reading('amano_shrimp_condition', 'Amano shrimp condition', '%', 0),
   plants: reading('plants', 'Plants', '', 0),
-  plantSize: figure('Plants, full grown', '', 1, (state) => READINGS.plant_size.read(state) / 100),
+  plantsDied: reading('plants_died', 'Plants that died', '', 0),
+  plantSize: reading('plant_size', 'Plants, full grown', '', 1, (percent) => percent / 100),
   plantCondition: reading('plant_cond', 'Plant condition', '%', 0),
   weakestPlant: weakest('Weakest plant', 'plant_cond', ({ plants }) => plants.map(({ condition }) => condition)),
   cover: reading('cover', 'Floor covered', '%', 0, (share) => share * 100),
@@ -116,6 +136,9 @@ export const GAUGES = {
 
 export type GaugeId = keyof typeof GAUGES;
 export const GAUGE_IDS = Object.keys(GAUGES) as GaugeId[];
+
+/** The figure an engine's reading is shown as. */
+export const gaugeOf = (id: ReadingId): GaugeId => GAUGE_IDS.find((gauge) => (GAUGES[gauge] as Gauge).of === id)!;
 
 export type Reads = Record<GaugeId, number | null>;
 
