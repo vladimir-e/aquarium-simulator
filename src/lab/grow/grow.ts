@@ -17,12 +17,14 @@ export interface GrownTank {
 /** Digits a recorded figure is kept to. More than any screen shows, and a third of the bytes. */
 const DIGITS = 6;
 
+const kept = (value: number): number => Number(value.toPrecision(DIGITS));
+
 const rounded = ({ readings, ...history }: History): History => ({
   ...history,
-  readings: Object.fromEntries(
-    Object.entries(readings).map(([id, column]) => [id, column.map((value) => (value === null ? null : Number(value.toPrecision(DIGITS))))])
-  ) as History['readings'],
+  readings: Object.fromEntries(Object.entries(readings).map(([id, column]) => [id, column.map((value) => (value === null ? null : kept(value)))])) as History['readings'],
 });
+
+const roundedDay = (day: FaredHour[]): FaredHour[] => JSON.parse(JSON.stringify(day, (_, value: unknown) => (typeof value === 'number' && !Number.isInteger(value) ? kept(value) : value))) as FaredHour[];
 
 /**
  * Lives a preset's whole life over, from its empty tank, for the record its
@@ -43,6 +45,6 @@ export function grow(id: PresetId): GrownTank {
     state: day.state,
     history: rounded(lastSamples(joinHistory(life.history, day.history), (RECORDED_DAYS * DAY) / SAMPLE_EVERY + 1)),
     hour: hourFrom(opens.at(-1)!, preset.keeper),
-    day: lastDay([...past.opens.map((state) => faredFrom(state, { schedule: preset.life })), ...opens.map((state) => faredFrom(state, preset.keeper))]),
+    day: roundedDay(lastDay([...past.opens.map((state) => faredFrom(state, { schedule: preset.life })), ...opens.map((state) => faredFrom(state, preset.keeper))])),
   };
 }

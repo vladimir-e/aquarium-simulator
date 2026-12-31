@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS, openPreset } from '../../presets/index.js';
 import { SAMPLE_HOUR } from '../../keeper/index.js';
+import { DAY } from '../figures.js';
 import { LENSES, LENS_IDS } from '../lenses/lenses.js';
 import { LIVED_IN, dayFrom, open, stepUntilDark } from './tanks.js';
 
@@ -135,6 +136,42 @@ test('a tank in progress survives a reload, and can be started over', async ({ p
   await page.getByRole('button', { name: 'Start over' }).click();
   await page.getByRole('button', { name: `Put it back to ${dayFrom(LIVED_IN).toLowerCase()}?` }).click();
   await expect(page.getByRole('button', { name: 'Start over' })).toHaveCount(0);
+});
+
+test('a tank another version kept says so on the shelf, until it is carried on afresh', async ({ page }) => {
+  await open(page, LIVED_IN);
+  await page.getByRole('button', { name: 'Forward 1 day' }).click();
+  await expect.poll(() => savedHour(page, LIVED_IN)).toBe(openPreset(LIVED_IN).state.tick + SAMPLE_HOUR + DAY);
+  await page.evaluate(
+    (key) =>
+      new Promise<void>((done) => {
+        const opening = indexedDB.open('aquarium-lab');
+        opening.onsuccess = (): void => {
+          const writing = opening.result.transaction('tanks', 'readwrite');
+          const kept = writing.objectStore('tanks');
+          const asked = kept.get(key);
+          asked.onsuccess = (): void => void kept.put({ ...asked.result, engine: -1 }, key);
+          writing.oncomplete = (): void => {
+            opening.result.close();
+            done();
+          };
+        };
+      }),
+    LIVED_IN
+  );
+  await page.goto('/');
+  await page.reload();
+  const stale = page.getByText('Simulation changed, so it starts fresh');
+  await expect(stale).toHaveCount(1);
+  await expect(page.locator(`a[href$="/tank/${LIVED_IN}"]`)).toContainText('Simulation changed, so it starts fresh');
+  await expect(page.getByRole('button', { name: 'Start over' })).toHaveCount(0);
+  await page.locator(`a[href$="/tank/${LIVED_IN}"]`).click();
+  await expect(page.getByText(dayFrom(LIVED_IN))).toBeVisible();
+  await page.getByRole('button', { name: 'Step one hour' }).click();
+  await expect(page.getByText('3:00 pm')).toBeVisible();
+  await page.getByRole('link', { name: /back to the shelf/ }).click();
+  await expect(page.getByRole('heading', { name: 'Pick a tank' })).toBeVisible();
+  await expect(stale).toHaveCount(0);
 });
 
 test('says so where the hours cannot be run, and carries on once they can', async ({ page }) => {

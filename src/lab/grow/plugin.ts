@@ -21,7 +21,7 @@ const RECORD = `${MODULE}/`;
 const RESOLVED = `\0${MODULE}`;
 
 /** All that a grown tank comes of: change a line of it and every tank is grown again. */
-const SOURCES = ['src/simulation', 'src/readings', 'src/keeper', 'src/presets', 'src/lab/grow', 'src/lab/run'];
+const SOURCES = ['src/simulation', 'src/readings', 'src/keeper', 'src/presets', 'src/lab/grow', 'src/lab/run', 'src/lab/figures.ts'];
 
 const isSource = (file: string): boolean =>
   SOURCES.some((source) => file.startsWith(source)) && file.endsWith('.ts') && !file.endsWith('.test.ts') && !file.includes('/tests/');

@@ -9,6 +9,7 @@ import { forecast, type Forecast } from '../hands/forecast.js';
 import { HANDS, reached, titleOf } from '../hands/index.js';
 import { busyWith, dueIn, lifeOf, type Life } from '../hands/keeping.js';
 import { verdict } from '../hands/verdict.js';
+import { DAY } from '../figures.js';
 import type { HandId, LabTank, Reach } from '../terms.js';
 import { JUDGED, habitOf, outOf, swingsOf, wrongsOf, type Judged, type Wrong } from './judging.js';
 import { standingOf } from './standing.js';
@@ -122,7 +123,7 @@ const changes = (gauge: GaugeId, state: SimulationState, after: SimulationState)
 /** What a hand that works by the hour brings a figure to over the second day after it, and what it would have come to. */
 function keeps({ gauge, side }: Wrong, left: Hours, done: Hours): string {
   const worst = (hours: Hours): number => {
-    const day = hours.slice(-24).filter((value) => value !== null);
+    const day = hours.slice(-DAY).filter((value) => value !== null);
     return side === 'low' ? Math.min(...day) : Math.max(...day);
   };
   return `${inSentence(gauge)} ${side === 'low' ? 'over' : 'under'} ${say(gauge, worst(done))}, not ${sayWithUnit(gauge, worst(left))}`;

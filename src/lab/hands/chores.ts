@@ -1,6 +1,6 @@
 import { totalFishMass, type SimulationState } from '../../index.js';
 import type { Chore, Schedule, ScheduleEntry } from '../../keeper/index.js';
-import { uncapital } from '../figures.js';
+import { DAY, uncapital } from '../figures.js';
 import type { HandId } from '../terms.js';
 import { DEVICES, switchOff } from './devices.js';
 import { HANDS } from './index.js';
@@ -73,7 +73,7 @@ export function often(entry: ScheduleEntry): string {
 export function untilDue(hours: number | null): string {
   if (hours === null) return 'not again';
   if (hours === 0) return 'now';
-  return hours < 24 ? `in ${hours} h` : `in ${Math.floor(hours / 24)} ${hours < 48 ? 'day' : 'days'}`;
+  return hours < DAY ? `in ${hours} h` : `in ${Math.floor(hours / DAY)} ${hours < 2 * DAY ? 'day' : 'days'}`;
 }
 
 export function nextIn(schedule: Schedule, tick: number, hour?: number): number | null {

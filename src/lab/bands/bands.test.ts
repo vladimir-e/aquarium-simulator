@@ -3,7 +3,7 @@ import { FISH_SPECIES_DATA, alertLines } from '../../index.js';
 import { TABLE } from '../../cli/scenarios/readings.js';
 import { fahrenheit } from '../figures.js';
 import { fishOf, tankOf } from '../testing.js';
-import { edgesOf, kin, limitOf, severityOf } from './bands.js';
+import { edgesOf, isOut, kin, limitOf, severityOf, type Severity } from './bands.js';
 import { readAll } from './gauges.js';
 
 const NEONS = tankOf({}, ...fishOf(6, 'neon_tetra'));
@@ -48,8 +48,8 @@ describe('the bands of a tank', () => {
     const plant = { type: 'addPlant' as const, species: 'java_fern' as const, initialSize: 50 };
     const planted = tankOf({}, plant);
     const poisoned = { ...planted, resources: { ...planted.resources, ammonia: planted.resources.water * 60, nitrite: planted.resources.water * 4, oxygen: 1, co2: 60 } };
-    const severities = (state: typeof planted): (string | null)[] => (['ammonia', 'freeAmmonia', 'nitrite', 'co2', 'oxygen'] as const).map((id) => severityOf(id, readAll(state)[id], edgesOf(state)));
-    expect(severities(poisoned).filter((severity) => severity === 'watch' || severity === 'alert')).toEqual([]);
+    const severities = (state: typeof planted): (Severity | null)[] => (['ammonia', 'freeAmmonia', 'nitrite', 'co2', 'oxygen'] as const).map((id) => severityOf(id, readAll(state)[id], edgesOf(state)));
+    expect(severities(poisoned).filter(isOut)).toEqual([]);
     const stocked = tankOf({}, plant, ...fishOf(1, 'neon_tetra'));
     expect(severities({ ...stocked, resources: poisoned.resources })).toEqual(['alert', 'alert', 'alert', 'alert', 'alert']);
   });

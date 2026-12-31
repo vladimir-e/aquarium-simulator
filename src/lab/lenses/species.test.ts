@@ -61,11 +61,11 @@ describe('the stain on a chip', () => {
     expect(severities(labTankOf({ ...cold, fish: [{ ...first!, health: alert / 2 }, ...others] }))).toEqual({ neon_tetra: 'alert', betta: 'safe' });
   });
 
-  it('is for a condition that falls from one day to the next, and not for one that breathes by the day', () => {
+  it('is for one that loses more in a day than it makes back, and not for one that breathes by the day', () => {
     const at = { ...cold, fish: cold.fish.map((fish) => ({ ...fish, health: 90 })) };
-    const stains = (condition: (ago: number) => number, hours?: number): Record<string, string> => severities(labTankOf(at, { day: livedDay(at, (ago) => ({ condition: condition(ago) }), hours) }));
-    expect(stains((ago) => 90 + ago / 4)).toEqual({ neon_tetra: 'watch', betta: 'watch' });
-    expect(stains((ago) => 90 + 4 * Math.sin((ago / 24) * 2 * Math.PI))).toEqual({ neon_tetra: 'safe', betta: 'safe' });
-    expect(stains((ago) => 90 + ago, 12)).toEqual({ neon_tetra: 'safe', betta: 'safe' });
+    const stains = (earned: (ago: number) => number, hours?: number): Record<string, string> => severities(labTankOf(at, { day: livedDay(at, (ago) => ({ costs: { ph: 1 }, earned: earned(ago) }), hours) }));
+    expect(stains(() => 0.75)).toEqual({ neon_tetra: 'watch', betta: 'watch' });
+    expect(stains((ago) => 1 + Math.sin((ago / 24) * 2 * Math.PI))).toEqual({ neon_tetra: 'safe', betta: 'safe' });
+    expect(stains(() => 0.95, 12)).toEqual({ neon_tetra: 'safe', betta: 'safe' });
   });
 });

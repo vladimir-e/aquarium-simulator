@@ -1,4 +1,4 @@
-import { totalFishMass, type SimulationState } from '../../index.js';
+import { isColonySpecies, totalFishMass, type SimulationState } from '../../index.js';
 import { dayOf } from '../../keeper/index.js';
 import { RATION } from '../../presets/index.js';
 import { kin, theKin, type Severity, type Side } from '../bands/bands.js';
@@ -8,7 +8,7 @@ import { DAY, capital, fahrenheit, hourName, lasting, listed } from '../figures.
 import type { LabTank } from '../terms.js';
 import { pushed } from './balance.js';
 import { calm } from './calm.js';
-import { conditionsOf, sinceYesterday } from './condition.js';
+import { allFall, conditionsOf, judgeOf, tollOn, type Judge } from './condition.js';
 import { habitOf, swingsIn, swingsOf, wrongsOf, type Judged, type Out, type Swing, type Wrong } from './judging.js';
 import { lensFor, stockOf, type LensId } from './lenses.js';
 import { pullOnPhSays } from './pulls.js';
@@ -69,7 +69,7 @@ function bandOf({ gauge, side, edge: { watch, alert, who } }: Pick<Out, 'gauge' 
 }
 
 /** Hours a filter that was off is still told of after it came back. */
-const REMEMBERED = 5 * 24;
+const REMEMBERED = 5 * DAY;
 
 /** What the bacteria on the filter would have kept in hand. */
 const FILTERED: readonly GaugeId[] = ['freeAmmonia', 'ammonia', 'nitrite', 'oxygen'];
@@ -165,51 +165,71 @@ function lost(tank: LabTank): Finding {
 
 interface Weak {
   species: Species;
+  id: string;
   /** What the rest of them stand at. */
   rest: string[];
 }
 
 /** The weakest of some, and what all of them average. */
 function weakest({ fish, plants, colonies }: SimulationState, { gauge }: Wrong): Weak | null {
-  const kinds: Partial<Record<GaugeId, { species: Species; condition: number }[]>> = {
-    weakestFish: fish.map(({ species, health }) => ({ species, condition: health })),
+  const kinds: Partial<Record<GaugeId, { species: Species; id: string; condition: number }[]>> = {
+    weakestFish: fish.map(({ species, id, health }) => ({ species, id, condition: health })),
     weakestPlant: plants,
-    crawlerCondition: colonies,
+    crawlerCondition: colonies.map(({ species, condition }) => ({ species, id: species, condition })),
   };
   const all = kinds[gauge];
   if (!all || all.length === 0) return null;
-  const { species } = all.reduce((a, b) => (b.condition < a.condition ? b : a));
+  const { species, id } = all.reduce((a, b) => (b.condition < a.condition ? b : a));
   const mean = all.reduce((sum, { condition }) => sum + condition, 0) / all.length;
-  return { species, rest: all.length > 1 && gauge !== 'crawlerCondition' ? [`All ${all.length} ${gauge === 'weakestFish' ? 'fish' : 'plants'} average ${mean.toFixed(0)}%.`] : [] };
+  return { species, id, rest: all.length > 1 && gauge !== 'crawlerCondition' ? [`All ${all.length} ${gauge === 'weakestFish' ? 'fish' : 'plants'} average ${mean.toFixed(0)}%.`] : [] };
 }
 
 const isLine = (line: string | null): line is string => line !== null;
+
+const ACCOUNTED = 0.01;
+
+/** Some species whose weakest loses condition by the day: who they are, what took it from the weakest of all, and from where to where. */
+function fall(tank: LabTank, gauge: GaugeId, falling: readonly Species[]): Pick<Finding, 'chip' | 'sentence' | 'lines'> {
+  const [{ species, judge }] = falling.map((each) => ({ species: each, judge: judgeOf(tank, each)! })).sort((a, b) => a.judge.condition - b.judge.condition) as [{ species: Species; judge: Judge }];
+  const { toll, condition, isWeakest } = judge;
+  const { one, many } = drawingOf(species);
+  const isColony = isColonySpecies(species);
+  const isLone = !isColony && conditionsOf(tank.state, species).length === 1;
+  const all = falling.every((each) => allFall(tank, each));
+  const together = falling.every(isAnimal) ? theKin(falling) : `the ${manyOf(falling)}`;
+  const among = falling.length > 1 ? `the ${many}` : 'them';
+  const [from, who]: [string, 'it' | 'they'] = isColony ? [among, 'they'] : isLone ? [falling.length > 1 ? `the ${one}` : 'it', 'it'] : [`${isWeakest ? 'the weakest' : 'one'} of ${among}`, 'it'];
+  const now = `${capital(who)} ${who === 'it' ? 'is' : 'are'} at ${sayWithUnit(gauge, condition)}`;
+  const isWhole = Math.abs(toll.began + toll.net - condition) < ACCOUNTED;
+  return {
+    chip: 'Watch, falling',
+    sentence:
+      falling.length > 1
+        ? `${all ? capital(together) : `The weakest of ${together}`} are losing condition`
+        : isLone
+          ? `The ${one} is losing condition`
+          : all
+            ? `The ${many} are losing condition`
+            : `${isWeakest ? `The weakest ${one}` : `One of the ${many}`} is losing condition`,
+    lines: [sayToll(toll, from, who), `${now}${isWhole ? `, down from ${sayWithUnit(gauge, toll.began)} ${toll.hours >= DAY ? 'a day' : lasting(toll.hours)} ago` : ''}.`].filter(isLine),
+  };
+}
 
 function wrong(tank: LabTank, out: Wrong): Finding {
   const { gauge, side, severity, value, edge, falling } = out;
   if (out.lost) return lost(tank);
   const about = { lens: lensFor(gauge), at: { gauge, side }, severity };
-  if (falling) {
-    const [least] = falling.map((species) => ({ species, at: Math.min(...conditionsOf(tank.state, species)) })).sort((a, b) => a.at - b.at) as [{ species: Species; at: number }];
-    return {
-      ...about,
-      chip: 'Watch, falling',
-      sentence: `${capital(falling.every(isAnimal) ? theKin(falling) : `the ${manyOf(falling)}`)} are losing condition`,
-      lines: [
-        sayToll(tank, least.species, falling.length > 1 ? `the ${drawingOf(least.species).many}` : 'them'),
-        `The weakest of them is at ${sayWithUnit(gauge, least.at)}, down from ${sayWithUnit(gauge, least.at - sinceYesterday(tank, least.species)!)} a day ago.`,
-      ].filter(isLine),
-    };
-  }
+  if (falling) return { ...about, ...fall(tank, gauge, falling) };
   const least = weakest(tank.state, out);
   const isCrew = gauge === 'crawlerCondition';
+  const toll = least && tollOn(tank, least.species, least.id);
   const isDying = Math.round(value) === 0;
   const theLeast = least && (isCrew ? `The ${drawingOf(least.species).many} are` : `The weakest ${drawingOf(least.species).one} is`);
   return {
     ...about,
     chip: `${severity === 'alert' ? 'Alert' : 'Watch'}, ${side === 'low' ? 'under' : 'over'} ${sayEdge(gauge, edge[severity])}`,
     sentence: theLeast ? `${theLeast} ${isDying ? 'about to die' : `down to ${sayWithUnit(gauge, value)} condition`}` : (SENTENCES[gauge] as Says)[side]!(sayWithUnit(gauge, value)),
-    lines: least ? [isCrew ? sayToll(tank, least.species) : sayToll(tank, least.species, 'it', 'it'), ...least.rest, bandOf(out)].filter(isLine) : gauge === 'bodies' ? [`${sayWithUnit(gauge, value)} of them. ${FOUL}`] : [bandOf(out), ...whyOf(out, tank), sayCostOf(gauge, side, tank)].filter(isLine),
+    lines: least ? [toll && (isCrew ? sayToll(toll, 'them', 'they') : sayToll(toll, 'it', 'it')), ...least.rest, bandOf(out)].filter(isLine) : gauge === 'bodies' ? [`${sayWithUnit(gauge, value)} of them. ${FOUL}`] : [bandOf(out), ...whyOf(out, tank), sayCostOf(gauge, side, tank)].filter(isLine),
   };
 }
 

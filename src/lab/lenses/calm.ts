@@ -1,4 +1,4 @@
-import { DEFAULT_CONFIG, headCount, type SimulationState } from '../../index.js';
+import { DEFAULT_CONFIG, headCount, isColonySpecies, type SimulationState } from '../../index.js';
 import { READINGS } from '../../readings/index.js';
 import { GAUGES, say, sayEdge, sayEdgeWithUnit, sayWithUnit, type GaugeId, type Reads } from '../bands/gauges.js';
 import { drawingOf, type Species } from '../draw/catalogue.js';
@@ -6,11 +6,11 @@ import { DAY, fahrenheit, hourName, listed } from '../figures.js';
 import { lampLit } from '../scene/scene.js';
 import type { LabTank } from '../terms.js';
 import { bothWays, moversOf } from './balance.js';
-import { WELL } from './condition.js';
+import { WELL, conditionsOf, judgeOf } from './condition.js';
 import type { Finding } from './finding.js';
 import type { LensId } from './lenses.js';
 import { recordOf, standingOf } from './standing.js';
-import { notableCost, sayToll, tollOf } from './tolls.js';
+import { notableCost, sayToll, sufferers } from './tolls.js';
 
 type Told = Pick<Finding, 'chip' | 'sentence' | 'lines'>;
 
@@ -152,12 +152,14 @@ function life(tank: LabTank): Told {
   const held = [...new Set([...state.fish, ...state.colonies, ...state.plants].map(({ species }): Species => species))];
   const [dearest] = held
     .flatMap((species) => {
-      const cost = notableCost(tollOf(tank, species));
-      return cost && cost.by !== 'age' ? [{ species, ...cost }] : [];
+      const toll = judgeOf(tank, species)?.toll;
+      const cost = toll && notableCost(toll);
+      return cost && cost.by !== 'age' ? [{ species, toll, points: cost.points }] : [];
     })
     .sort((a, b) => b.points - a.points);
   const isThriving = [reads.weakestFish, reads.crawlerCondition, reads.weakestPlant].every((value) => value === null || value >= WELL);
-  const why = dearest ? sayToll(tank, dearest.species, `the ${drawingOf(dearest.species).many}`) : tank.day.length > 0 ? 'Nothing in the water is harming them.' : null;
+  const isOnRecord = held.every((species) => judgeOf(tank, species));
+  const why = dearest ? sayToll(dearest.toll, ...sufferers(dearest.species, isColonySpecies(dearest.species) ? Infinity : conditionsOf(state, dearest.species).length)) : isOnRecord ? 'Nothing in the water is harming them.' : null;
   const fed = reads.fishFed === null ? null : `The fish are well fed, with their reserves ${say('fishFed', reads.fishFed)}% full.`;
   return { ...said(everyone(state, reads), why, reads.fishFed !== null && reads.fishFed >= 80 ? fed : null), chip: isThriving ? 'Thriving' : 'In band' };
 }

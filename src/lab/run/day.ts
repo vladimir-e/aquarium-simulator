@@ -3,7 +3,7 @@ import { openKeeper, type Keeper } from '../../keeper/index.js';
 import type { Species } from '../draw/catalogue.js';
 import { DAY } from '../figures.js';
 
-/** How the worst off of one species came out of an hour, and what the hour did to it, in points of condition. */
+/** What an hour did to one animal, one plant or a whole colony, in points of condition, and where it left it. */
 export interface Fare {
   condition: number;
   /** What it lost, by the engine's names for what took it. */
@@ -16,41 +16,37 @@ export interface Fare {
 export interface FaredHour {
   /** The tick it ended at. */
   tick: number;
-  fares: Partial<Record<Species, Fare>>;
+  /** By species, and within one by id; a colony, which has none, goes by its species. */
+  fares: Partial<Record<Species, Record<string, Fare>>>;
 }
 
-/** The last day of them, and the hour before it: what it began from. */
-const KEPT_HOURS = DAY + 1;
+export const lastDay = (hours: readonly FaredHour[]): FaredHour[] => hours.slice(-DAY);
 
-export const lastDay = (hours: readonly FaredHour[]): FaredHour[] => hours.slice(-KEPT_HOURS);
+const fareOf = ({ newCondition, breakdown: { stressors, benefitRate, healed } }: VitalityResult): Fare => ({
+  condition: newCondition,
+  costs: Object.fromEntries(stressors.filter(({ amount }) => amount > 0).map(({ key, amount }) => [key, amount])),
+  earned: benefitRate + healed,
+});
 
 /** The hour that opens from a tank, its keeper seeing to it first. */
 export function faredFrom(state: SimulationState, keeper: Keeper): FaredHour {
   const opened = openKeeper(state, keeper, DEFAULT_CONFIG)(state);
   const { livestock, flora } = runHour(opened, DEFAULT_CONFIG);
-  const all: [Species, VitalityResult][] = [
-    ...opened.fish.map(({ species }, i): [Species, VitalityResult] => [species, livestock.vitalities[i]!]),
-    ...opened.colonies.map(({ species }, i): [Species, VitalityResult] => [species, livestock.colonies[i]!.vitality]),
-    ...opened.plants.map(({ species }, i): [Species, VitalityResult] => [species, flora.vitalities[i]!]),
-  ];
-  const worst = new Map<Species, VitalityResult>();
-  for (const [species, result] of all) if (result.newCondition < (worst.get(species)?.newCondition ?? Infinity)) worst.set(species, result);
-  const fares = [...worst].map(([species, { newCondition, breakdown }]): [Species, Fare] => [
-    species,
-    {
-      condition: newCondition,
-      costs: Object.fromEntries(breakdown.stressors.filter(({ amount }) => amount > 0).map(({ key, amount }) => [key, amount])),
-      earned: breakdown.benefitRate + breakdown.healed,
-    },
-  ]);
-  return { tick: state.tick + 1, fares: Object.fromEntries(fares) };
+  const fares: FaredHour['fares'] = {};
+  const fared = (species: Species, id: string, result: VitalityResult): void => {
+    (fares[species] ??= {})[id] = fareOf(result);
+  };
+  opened.fish.forEach(({ species, id }, i) => fared(species, id, livestock.vitalities[i]!));
+  opened.colonies.forEach(({ species }, i) => fared(species, species, livestock.colonies[i]!.vitality));
+  opened.plants.forEach(({ species, id }, i) => fared(species, id, flora.vitalities[i]!));
+  return { tick: state.tick + 1, fares };
 }
 
 /** Watches a run from a tank to a tick for the states its last day of hours opened from. */
 export function watchLastDay(from: SimulationState, untilTick: number): { opens: SimulationState[]; observe: (state: SimulationState) => void } {
   const opens: SimulationState[] = [];
   const observe = (state: SimulationState): void => {
-    if (state.tick >= untilTick - KEPT_HOURS && state.tick < untilTick) opens.push(state);
+    if (state.tick >= untilTick - DAY && state.tick < untilTick) opens.push(state);
   };
   observe(from);
   return { opens, observe };

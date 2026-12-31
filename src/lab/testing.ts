@@ -4,6 +4,7 @@ import { historyOf } from '../keeper/index.js';
 import { PRESETS, type PresetId } from '../presets/index.js';
 import { DAY } from './figures.js';
 import type { Fare, FaredHour } from './run/day.js';
+import type { Species } from './draw/catalogue.js';
 import type { Pen } from './draw/pen.js';
 import { createLab, type Lab } from './tank/lab.js';
 import type { RunTank } from './tank/runner.js';
@@ -74,13 +75,28 @@ export const labTankOf = (state: SimulationState, own: Partial<LabTank> = {}): L
   ...own,
 });
 
-/** The last day of a tank as a test writes it, the same for everyone who lives in it, by how many hours ago each hour ended. */
-export function livedDay(state: SimulationState, fare: (ago: number) => Partial<Fare>, hours = DAY): FaredHour[] {
-  const held = [...state.fish, ...state.colonies, ...state.plants].map(({ species }) => species);
-  return Array.from({ length: hours + 1 }, (_, i) => {
-    const ago = hours - i;
-    return { tick: state.tick - ago, fares: Object.fromEntries(held.map((species) => [species, { condition: 100, costs: {}, earned: 0, ...fare(ago) }])) };
-  });
+/** One hour done to someone, as a test writes it: where it left them is worked out. */
+type Dealt = Partial<Omit<Fare, 'condition'>>;
+
+/** The last hours of a tank as a test writes them, by who went through them and how many hours ago each ended: they end on the tank as it stands. */
+export function livedDay(state: SimulationState, deal: (ago: number, who: { species: Species; id: string }) => Dealt | null, hours = DAY): FaredHour[] {
+  const held: { species: Species; id: string; condition: number }[] = [
+    ...state.fish.map(({ species, id, health }) => ({ species, id, condition: health })),
+    ...state.colonies.map(({ species, condition }) => ({ species, id: species, condition })),
+    ...state.plants,
+  ];
+  const day = Array.from({ length: hours }, (_, ago): FaredHour => ({ tick: state.tick - ago, fares: {} }));
+  for (const { species, id, condition } of held) {
+    let left = condition;
+    day.forEach(({ fares }, ago) => {
+      const dealt = deal(ago, { species, id });
+      if (!dealt) return;
+      const { costs = {}, earned = 0 } = dealt;
+      (fares[species] ??= {})[id] = { condition: left, costs, earned };
+      left += Object.values(costs).reduce((sum, points) => sum + points, 0) - earned;
+    });
+  }
+  return day.reverse();
 }
 
 export const BUSY_ID: PresetId = 'overcrowded';

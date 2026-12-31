@@ -1,16 +1,16 @@
 import { DEFAULT_CONFIG, HARDSCAPE_TANNINS, fishSize, readPlantLight, type SimulationState } from '../../index.js';
 import { READINGS, type ReadingId } from '../../readings/index.js';
 import { drawingOf, isAnimal, type Species } from '../draw/catalogue.js';
-import { capital, hourName } from '../figures.js';
+import { DAY, capital, hourName } from '../figures.js';
 import { isOut, type Severity } from '../bands/bands.js';
 import { GAUGES, billions as inBillions, say, sayWithUnit, type GaugeId } from '../bands/gauges.js';
 import { speciesHeld } from './species.js';
 import type { LabTank } from '../terms.js';
 import { sayAmount } from './amounts.js';
-import { conditionsOf, courseOf, sinceYesterday } from './condition.js';
+import { conditionsOf, judgeOf } from './condition.js';
 import { flowIn } from './flows.js';
 import { LENSES, type LeaderId, type PlaceId } from './lenses.js';
-import { HARMS, notableCost, sayPoints, tollOf } from './tolls.js';
+import { HARMS, notableCost, sayHarms, sayPoints } from './tolls.js';
 
 export interface Leader {
   id: string;
@@ -27,14 +27,14 @@ export type VesselStates = Partial<Record<GaugeId, Severity | null>>;
 const HARDLY = 0.1;
 
 /** How far a figure has to have come over its record to be said to have moved. */
-const MOVED = 0.05;
+const TREND = 0.05;
 
 function trend(now: number, record: readonly number[]): string {
   const [cells, most, least] = [now, Math.max(now, ...record), Math.min(now, ...record)].map(inBillions) as [number, number, number];
   if (cells < HARDLY) return most < 2 * HARDLY ? 'hardly any' : `hardly any, down from ${most.toFixed(1)} billion`;
   const [says, from, up] = [cells.toFixed(1), most.toFixed(1), least.toFixed(1)];
-  if (cells < most * (1 - MOVED) && says !== from) return `${says} billion, down from ${from}`;
-  if (cells > least * (1 + MOVED) && says !== up) return least < HARDLY ? `${says} billion, up from hardly any` : `${says} billion, up from ${up}`;
+  if (cells < most * (1 - TREND) && says !== from) return `${says} billion, down from ${from}`;
+  if (cells > least * (1 + TREND) && says !== up) return least < HARDLY ? `${says} billion, up from hardly any` : `${says} billion, up from ${up}`;
   return `${says} billion, holding steady`;
 }
 
@@ -48,7 +48,7 @@ function guildsWanted(states: VesselStates): ReadingId[] {
 export function isMediaAtFault({ state, history }: Pick<LabTank, 'state' | 'history'>, states: VesselStates): boolean {
   const falls = (all: 'aob' | 'nob', onMedia: 'media_aob' | 'media_nob'): boolean => {
     const now = READINGS[onMedia].read(state);
-    return now * 2 >= READINGS[all].read(state) || now < (1 - MOVED) * Math.max(...history.readings[onMedia]);
+    return now * 2 >= READINGS[all].read(state) || now < (1 - TREND) * Math.max(...history.readings[onMedia]);
   };
   return (isOut(states.nitrite) && falls('nob', 'media_nob')) || (isOut(states.ammonia) && falls('aob', 'media_aob'));
 }
@@ -63,12 +63,16 @@ function growing(species: Species, { fish }: SimulationState): string | null {
 
 /** How a species has come through its last day. */
 function faring(tank: LabTank, kind: Species): string {
-  const cost = notableCost(tollOf(tank, kind));
-  const course = courseOf(tank, kind);
-  if (course === 'mending') return `up ${sayPoints(sinceYesterday(tank, kind)!)} since yesterday`;
+  const judge = judgeOf(tank, kind);
+  if (!judge) return growing(kind, tank.state) ?? 'new here';
+  const { toll, course } = judge;
+  const since = toll.hours >= DAY ? 'since yesterday' : `in ${toll.hours} h`;
+  if (course === 'falling') return `down ${sayPoints(-toll.net)} ${since}: ${sayHarms(toll)}`;
+  if (course === 'mending') return `up ${sayPoints(toll.net)} ${since}`;
+  const cost = notableCost(toll);
   if (!cost) return growing(kind, tank.state) ?? 'nothing is harming them';
-  if (course === 'steady') return cost.by === 'age' ? 'steady, and getting older' : `steady against ${HARMS[cost.by]}`;
-  return `${HARMS[cost.by]} took ${sayPoints(cost.points)} in the last day`;
+  if (!course) return `${HARMS[cost.by]} took ${sayPoints(cost.points)} ${since}`;
+  return cost.by === 'age' ? 'steady, and getting older' : `steady against ${HARMS[cost.by]}`;
 }
 
 /** Each kind that lives here and how it fares; its animals, or the plants of a tank with none. */
@@ -81,8 +85,9 @@ function species(tank: LabTank): Leader[] {
     .slice(0, MOST_SPECIES)
     .map(({ species: kind, count, name, severity }) => {
       const isColony = colonies.some((colony) => colony.species === kind);
-      const low = Math.floor(Math.min(...conditionsOf(tank.state, kind)));
-      const stand = count === 1 || isColony ? 'at' : low === 100 ? 'all at' : isOut(severity) ? 'the worst at' : 'none under';
+      const least = Math.min(...conditionsOf(tank.state, kind));
+      const stand = count === 1 || isColony ? 'at' : least === 100 ? 'all at' : isOut(severity) ? 'the worst at' : 'none under';
+      const low = stand === 'none under' ? Math.floor(least) : least.toFixed(0);
       return {
         id: kind,
         title: `${count} ${name}, ${stand} ${low}`,
