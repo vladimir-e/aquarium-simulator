@@ -7,14 +7,14 @@ import { drawingOf } from '../draw/catalogue.js';
 import { DAY, capital } from '../figures.js';
 import { recordOf, standingOf } from '../lenses/standing.js';
 import { RECORDED_DAYS } from '../run/sampling.js';
-import type { LabTank } from '../terms.js';
+import type { Tried } from '../tank/useTable.js';
+import type { LabTank, Reach } from '../terms.js';
 import { Advised } from './Advised.js';
 import { balanceOf, thisDay } from './balance.js';
 import { BalanceFigure, BalanceTold, PlainFigure, figureHeight, sayNone } from './Figure.js';
 import { Reaches, reachesOf } from './Limits.js';
 import { Moved } from './Moved.js';
 import { colonyIn, leadsTo, type Place } from './places.js';
-import type { Remedy, Tried } from './remedies.js';
 import { Ruler } from './Ruler.js';
 import { SETS } from './sets.js';
 import { WORDS } from './words.js';
@@ -22,7 +22,7 @@ import { WORDS } from './words.js';
 /** What the page can do for a section. */
 export interface Doing {
   go: (place: Place) => void;
-  act: (remedy: Remedy, place: Place) => void;
+  act: (reach: Reach, place: Place) => void;
 }
 
 function rangedOver(gauge: GaugeId, { state, history }: LabTank): readonly [number, number] | null {
@@ -94,7 +94,7 @@ export interface SectionProps {
   /** The one its lens follows. */
   isLead: boolean;
   isRunning: boolean;
-  tried: (remedy: Remedy) => Tried;
+  tried: Tried;
   doing: Doing;
 }
 

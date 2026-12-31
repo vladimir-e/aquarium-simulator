@@ -1,12 +1,11 @@
 import { forwardRef, startTransition, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { lensOf } from '../lenses/lenses.js';
-import type { LabTank } from '../terms.js';
+import { useTable } from '../tank/useTable.js';
+import type { LabTank, Reach } from '../terms.js';
 import type { Species } from '../draw/catalogue.js';
 import { isSpecies, lensAt, stretchesOf, type Place } from './places.js';
-import type { Remedy } from './remedies.js';
 import { Section } from './Section.js';
 import { SpeciesSection } from './Species.js';
-import { useTried } from './useTried.js';
 import { STRETCHES } from './words.js';
 
 export interface Landing {
@@ -27,6 +26,8 @@ const NUDGED = 24;
 const AHEAD = 700;
 /** Farther than this a jump goes most of the way at once: what lies between would only blur. */
 const GLIDES = 900;
+/** Milliseconds a page holds still before what could be done on it is tried: the way there costs nothing. */
+const SETTLES = 700;
 /** Milliseconds a glide is given to arrive before the page is read off its place again. */
 const ARRIVES = 900;
 
@@ -49,7 +50,7 @@ export const Page = forwardRef<
     opensAt: Place | null;
     onReach: (place: Place) => void;
     onGo: (place: Place) => void;
-    onAct: (remedy: Remedy, place: Place) => void;
+    onAct: (reach: Reach, place: Place) => void;
   }
 >(function Page({ tank, isAway, isOpen, isRunning, opensAt, onReach, onGo, onAct }, ref) {
   const page = useRef<HTMLDivElement>(null);
@@ -172,8 +173,7 @@ export const Page = forwardRef<
     };
   }, [onReach]);
 
-  const inSight = order.filter((place) => near.has(place));
-  const tried = useTried(tank, inSight, isOpen && !isRunning);
+  const tried = useTable(tank, isOpen && !isRunning ? 'all' : null, SETTLES);
   const doing = useMemo(() => ({ go: onGo, act: onAct }), [onGo, onAct]);
 
   return (

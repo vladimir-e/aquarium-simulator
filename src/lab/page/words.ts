@@ -15,7 +15,7 @@ export interface Words {
   against?: string;
   /** What it moves downstream, nearest first. */
   moves: readonly ReadingId[];
-  /** The acts that move it, either way. A colony's condition is advised on as its species is. */
+  /** The acts tried for it where nothing is wrong with it, as they may move it either way. A condition is advised on as its species is. */
   acts: readonly Act[];
 }
 
@@ -268,7 +268,7 @@ export const WORDS: Record<ReadingId, Words> = {
     is: 'The condition of the fish, all of them averaged: the buffer each has between dying and thriving.',
     why: 'Good water and a full reserve raise it on what is missing. Every harm takes its points by the hour, and several small ones add up. At nothing the fish dies.',
     moves: ['fish', 'bodies'],
-    acts: ['waterChange', 'feed', 'airPump'],
+    acts: [],
   },
   fish_mass: {
     is: 'What one fish here weighs, on average.',
@@ -360,7 +360,7 @@ export const WORDS: Record<ReadingId, Words> = {
     is: 'The condition of the plants, all of them averaged.',
     why: 'Light fills a plant’s reserve, and the reserve pays for its keep and its repair. Short of light or food it lives on what it has stored, then sheds leaves.',
     moves: ['plant_size', 'waste', 'o2', 'film'],
-    acts: ['light', 'dose', 'co2Generator'],
+    acts: [],
   },
 };
 

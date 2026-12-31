@@ -6,8 +6,7 @@ import { DAY, lasting, tenth, total, uncapital } from '../figures.js';
 import { DEVICES, switchOff } from '../hands/devices.js';
 import { dayOf } from '../../keeper/index.js';
 import { sayFigure } from '../lenses/amounts.js';
-import { isKeptBy } from '../lenses/mends.js';
-import { courseFor, filterStops, marksOf, type Course } from '../lenses/record.js';
+import { FILTERED, courseFor, filterStops, marksOf, type Course } from '../lenses/record.js';
 import { standingOf } from '../lenses/standing.js';
 import { MOVED_DAYS, RECORDED_DAYS } from '../run/sampling.js';
 import type { LabTank } from '../terms.js';
@@ -34,7 +33,7 @@ const isNought = (gauge: GaugeId, value: number): boolean => Number(say(gauge, v
 
 /** What a filter that stood still and a hand laid on the tank leave on some days, from top to foot. The filter's stop is drawn on what it keeps, and a keeper's visit stands at the end of the step it fell in, where there are steps. */
 function Happened({ gauge, tank, days, x, from, until, top, foot, isTold = false }: { gauge: GaugeId; tank: LabTank; days: number; x: (tick: number) => number; from: number; until: number; top: number; foot: number; isTold?: boolean }): ReactElement {
-  const [stops, marks] = [isKeptBy('filter', gauge) ? filterStops(tank, days) : [], marksOf(tank, days)];
+  const [stops, marks] = [FILTERED.includes(gauge) ? filterStops(tank, days) : [], marksOf(tank, days)];
   const longest = longestOf(stops);
   const isSaid = (title: string): boolean => longest !== null && title === FILTER_OFF;
   const last = marks.filter(({ by, titles }) => by === 'hand' && !titles.every(isSaid)).at(-1);

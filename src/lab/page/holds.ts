@@ -35,7 +35,7 @@ import type { Species } from '../draw/catalogue.js';
 import type { PlantLevels } from '../draw/foliage.js';
 import { seedOf } from '../draw/random.js';
 import { DAY } from '../figures.js';
-import { memberOf, tollOn, type Lived } from '../lenses/condition.js';
+import { memberOf, reserveOf, tollOn, type Lived } from '../lenses/condition.js';
 import { HARM_AT } from '../lenses/harms.js';
 import { limitsOf, lightOf, type Limit } from '../lenses/limits.js';
 import { once } from '../once.js';
@@ -54,7 +54,7 @@ export interface Held {
   level?: number;
 }
 
-/** What the engine holds of the one a species is read on: told, and drawn. */
+/** What the engine holds of the one a species is read on: told, and drawn. Its reserve is that of the hungriest, whichever that is. */
 export type Body = { rows: Held[] } & ({ kind: 'animal'; levels: Levels } | { kind: 'plant'; levels: PlantLevels });
 
 const percent = (share: number): string => `${Math.round(100 * share)}%`;
@@ -99,7 +99,7 @@ function ofFish(tank: Lived, fish: Fish, limits: Limit[], stain: Levels['stain']
   const { state } = tank;
   const pace = tankPaces(state, DEFAULT_CONFIG)[state.fish.indexOf(fish)]!;
   const gut = fish.gut.grams / (gutCapacity(fish, pace) || 1);
-  const reserve = wellFed(fish.budget, fishParams(fish));
+  const reserve = reserveOf(tank, fish.species)! / 100;
   const [brood, taken] = [broodOf(fish, state), takenUp(limits)];
   return {
     kind: 'animal',

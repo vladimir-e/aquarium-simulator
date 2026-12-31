@@ -4,7 +4,6 @@ import type { PresetId } from '../../presets/index.js';
 import type { WaterChange } from '../hands/care.js';
 import { HANDS } from '../hands/index.js';
 import { gaugeOf, type GaugeId } from '../bands/gauges.js';
-import type { Remedy } from '../page/remedies.js';
 import { fittedTo } from '../hands/fitted.js';
 import { findingOf, type Finding as Found } from '../lenses/finding.js';
 import { lensOf, type LensId } from '../lenses/lenses.js';
@@ -23,7 +22,7 @@ import { clockTime, fahrenheit } from '../figures.js';
 import { showsNight } from '../tank/lab.js';
 import { freshTank } from '../grow/fresh.js';
 import { handled } from '../tank/tank.js';
-import type { LabTank } from '../terms.js';
+import type { LabTank, Reach } from '../terms.js';
 import { ActBand } from './ActBand.js';
 import { Bar } from './Bar.js';
 import { Finding } from './Finding.js';
@@ -154,7 +153,7 @@ export function Plate({ id, asked }: { id: PresetId; asked: Place | null }): Rea
 
   const read = useDeferredValue(useStill(useHeld(tank, isIn), isMoving));
   const goAt = useCallback((there: Place): void => goIn(there), [goIn]);
-  const onAct = useCallback(({ reach: asked }: Remedy, from: Place): void => hold(asked, isSpecies(from) ? conditionGauge(tank.state, from) : gaugeOf(from)), [hold, tank.state]);
+  const onAct = useCallback((asked: Reach, from: Place): void => hold(asked, isSpecies(from) ? conditionGauge(tank.state, from) : gaugeOf(from)), [hold, tank.state]);
   const glassOf = { onVessel: (gauge: GaugeId): void => goIn(placeOf(gauge, tank.state)), onLeader: (leader: PlacedLeader): void => goIn(placeOfLeader(leader)) };
 
   return (

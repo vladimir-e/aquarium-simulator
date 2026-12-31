@@ -120,10 +120,10 @@ test('nothing is pushed on a tank with nothing wrong, and what mends one opens o
   await page.getByRole('slider', { name: 'Ammonia' }).fill('5');
   await page.getByRole('button', { name: 'Dose it', exact: true }).click();
   await expect(page.getByRole('region', { name: 'What stands out' })).toContainText('Your hands');
-  await expect(hands.locator('button.lead')).toContainText('mmonia', { timeout: 20_000 });
-  const figure = (await hands.locator('button.lead .figure').innerText()).match(/^(free )?ammonia/)![0];
+  await expect(hands.locator('button.lead')).toContainText(/^Change \d+% of the water/, { timeout: 20_000 });
+  const figure = (await hands.locator('button.lead .figure').innerText()).match(/free ammonia|ammonia|condition/)![0];
   await hands.locator('button.lead').click();
-  await expect(page.locator('tr[data-followed]')).toContainText(new RegExp(`^${figure}`, 'i'));
+  await expect(page.locator('tr[data-followed]')).toContainText(new RegExp(figure, 'i'));
 });
 
 test('a finger drags it too', async ({ browser }) => {

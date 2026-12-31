@@ -87,7 +87,7 @@ function fitting<D extends DeviceId>(device: D, { name, read, says, note, settin
       const was = read(state);
       if (isOff(was) && isOff(to)) return `The ${name} is off`;
       if (isOff(to)) return switchOff(name);
-      if (isOff(was)) return `Start the ${name}`;
+      if (isOff(was)) return changed({ ...was, enabled: true }, to).length === 0 ? `Start the ${name}` : `Start the ${name}, ${says(to)}`;
       return changed(was, to).length === 0 ? `The ${name}, ${says(to)}` : `Set the ${name} to ${says(to)}`;
     },
     heading: (to, state) => {

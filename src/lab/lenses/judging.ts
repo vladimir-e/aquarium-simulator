@@ -3,9 +3,8 @@ import { severityOf, sideOut, type Edge, type Edges, type Severity, type Side } 
 import type { GaugeId, Reads } from '../bands/gauges.js';
 import type { Species } from '../draw/catalogue.js';
 import { DAY } from '../figures.js';
-import { stoppedIn } from '../hands/record.js';
 import { once } from '../once.js';
-import type { DeviceId, LabTank } from '../terms.js';
+import type { LabTank } from '../terms.js';
 import { courseOf, hungerOf, reserveOf } from './condition.js';
 import { recordOf, standingOf, type Loss } from './standing.js';
 
@@ -46,8 +45,6 @@ export const JUDGED_AS = {
   plantCondition: 'weakestPlant',
 } as const satisfies Partial<Record<GaugeId, Judged>>;
 
-export const isJudged = (gauge: GaugeId): gauge is Judged => (JUDGED as readonly GaugeId[]).includes(gauge);
-
 export interface Out {
   gauge: Judged;
   side: Side;
@@ -73,14 +70,14 @@ export function outOf(gauge: Judged, value: number | null | undefined, edges: Ed
 }
 
 /** Furthest out first. An alert comes before any watch, and of two as far out the graver. */
-const byGravity = (a: Pick<Out, 'gauge' | 'severity' | 'far'>, b: Pick<Out, 'gauge' | 'severity' | 'far'>): number =>
+export const byGravity = (a: Pick<Out, 'gauge' | 'severity' | 'far'>, b: Pick<Out, 'gauge' | 'severity' | 'far'>): number =>
   Number(b.severity === 'alert') - Number(a.severity === 'alert') || b.far - a.far || JUDGED.indexOf(a.gauge) - JUDGED.indexOf(b.gauge);
 
 /** Every figure out of its band, the most wrong first. */
 export const outsOf = (reads: Reads, edges: Edges): Out[] => JUDGED.flatMap((gauge) => outOf(gauge, reads[gauge], edges) ?? []).sort(byGravity);
 
-/** Something wrong with a tank: a figure out of its band, somebody who died out, some whose condition falls by the day inside its band, or some who go hungrier than the fish together do. `stopped` are the devices whose standing still may be behind it. */
-export type Wrong = Out & { lost?: Loss; falling?: Species[]; hungry?: Species[]; stopped?: DeviceId[] };
+/** Something wrong with a tank: a figure out of its band, somebody who died out, some whose condition falls by the day inside its band, or some who go hungrier than the fish together do. */
+export type Wrong = Out & { lost?: Loss; falling?: Species[]; hungry?: Species[] };
 
 function fallingIn(tank: LabTank): Wrong[] {
   const { fish, colonies, plants } = tank.state;
@@ -116,8 +113,7 @@ export const wrongsOf = once((tank: LabTank): Wrong[] => {
     const loss = lost.find(({ gauges }) => gauges[0] === out.gauge);
     return loss ? { ...out, lost: loss, far: isEmpty ? Infinity : 1 } : out;
   });
-  const stopped = stoppedIn(tank);
-  return [...outs, ...fallingIn(tank), ...hungryIn(tank)].map((wrong) => (stopped.length > 0 ? { ...wrong, stopped } : wrong)).sort(byGravity);
+  return [...outs, ...fallingIn(tank), ...hungryIn(tank)].sort(byGravity);
 });
 
 /** A figure out of its band at a sample, by the bands of who lived there then. */

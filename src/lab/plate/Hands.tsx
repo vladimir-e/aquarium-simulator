@@ -45,7 +45,7 @@ export function rack(id: PresetId, tank: LabTank): { device: DeviceId; reads: st
 export const Hands = memo(function Hands({ id, tank, ready, isLive }: { id: PresetId; tank: LabTank; ready: boolean; isLive: boolean }): ReactElement {
   const { reach, reachFor, show } = useLab((lab) => lab);
   const lead = useLead(tank, isLive);
-  const { reach: advised, gauge, title, result } = lead;
+  const { reach: advised, gauge, title, result, cost } = lead;
   const verbs = useMemo(() => DAILY_VERBS.map((verb) => ({ verb, ...standing(tank, verb) })), [tank]);
   const devices = useMemo(() => rack(id, tank), [id, tank]);
   const fitted = devices.filter(({ is }) => is !== 'absent');
@@ -61,6 +61,7 @@ export const Hands = memo(function Hands({ id, tank, ready, isLive }: { id: Pres
           <span>
             <b>{title}</b>
             <span className="figure">{result}</span>
+            {cost && <span className="cost">{cost}</span>}
           </span>
         </button>
       ) : (

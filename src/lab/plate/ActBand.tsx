@@ -9,7 +9,7 @@ import { HANDS, titleOf } from '../hands/index.js';
 import { outcome, verdict, type Stand } from '../hands/verdict.js';
 import { useLab } from '../tank/context.js';
 import { handled } from '../tank/tank.js';
-import { useRuns } from '../tank/useRuns.js';
+import { askFor, useRuns } from '../tank/useRuns.js';
 import type { LabTank, Reach } from '../terms.js';
 import { Controls } from './Controls.js';
 import { TwoDays } from './TwoDays.js';
@@ -28,7 +28,7 @@ interface Ahead {
 /** The two days ahead with an act and without it, as far as they have been run. Every way it is set here is run once. */
 function useAhead(tank: LabTank, after: LabTank, reach: Reach): Ahead {
   const foresee = useLab((lab) => lab.foresee);
-  const { runs: seen, ask } = useRuns(tank);
+  const seen = useRuns(tank);
   const shown = useRef<Forecast | null>(null);
   const key = JSON.stringify(reach);
   const takes = after !== tank;
@@ -37,14 +37,14 @@ function useAhead(tank: LabTank, after: LabTank, reach: Reach): Ahead {
   useEffect(() => {
     const near = HANDS[reach.hand].nearby?.(reach.settings) ?? [];
     foresee([
-      ...(takes ? ask(key, () => after) : []),
-      ...(compares ? ask('left', () => tank) : []),
+      ...(takes ? askFor(tank, key, () => after) : []),
+      ...(compares ? askFor(tank, 'left', () => tank) : []),
       ...near.flatMap((settings) => {
         const way = { hand: reach.hand, settings };
-        return ask(JSON.stringify(way), () => handled(tank, way));
+        return askFor(tank, JSON.stringify(way), () => handled(tank, way));
       }),
     ]);
-  }, [foresee, tank, after, reach, key, takes, compares, ask]);
+  }, [foresee, tank, after, reach, key, takes, compares]);
 
   useEffect(() => (): void => foresee([]), [foresee]);
 

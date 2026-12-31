@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { edgesOf } from '../bands/bands.js';
 import { reserveIn } from '../bands/gauges.js';
-import { lifeOf } from '../hands/keeping.js';
 import type { LabTank } from '../terms.js';
 import { findingOf } from './finding.js';
-import { mendFor, toMend } from './lead.js';
-import { fishOf, labTankOf, livedDay, tankOf } from '../testing.js';
+import { leadOf } from './lead.js';
+import { fishOf, labTankOf, livedDay, tableFor, tankOf } from '../testing.js';
 import { ROW_OF_CHIPS, chipsFor, speciesHeld, type Counted } from './species.js';
 
 const chip = (species: Counted['species'], count: number, name: string, severity: Counted['severity'] = 'safe'): Counted => ({ species, count, name, severity });
@@ -92,6 +91,6 @@ describe('a species that goes hungry', () => {
   it('is what is found, and what is to be fed', () => {
     const tank = tankAt(alert / 2);
     expect(findingOf(tank)).toMatchObject({ severity: 'alert', at: { gauge: 'fishFed', species: 'neon_tetra' }, sentence: expect.stringMatching(/^The neon tetras are starving, with \d+% of their reserve left$/) });
-    expect(mendFor(lifeOf(tank), toMend(tank)!)?.reach?.hand).toBe('feed');
+    expect(leadOf(tank, tableFor(tank)).reach?.hand).toBe('feed');
   });
 });

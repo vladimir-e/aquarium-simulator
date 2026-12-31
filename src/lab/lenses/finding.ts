@@ -12,7 +12,7 @@ import { conditionsOf, fallingAmong, judgeOf, tollOn, type Judge } from './condi
 import { deathsWith, habitOf, swingsIn, swingsOf, wrongsOf, type Judged, type Out, type Swing, type Wrong } from './judging.js';
 import { lensFor, stockOf, type LensId } from './lenses.js';
 import { pullOnPhSays } from './pulls.js';
-import { filterStops } from './record.js';
+import { FILTERED, filterStops } from './record.js';
 import { standingOf } from './standing.js';
 import { sayCostOf, sayToll } from './tolls.js';
 
@@ -70,9 +70,6 @@ function bandOf({ gauge, side, edge: { watch, alert, who } }: Pick<Out, 'gauge' 
 
 /** Hours a filter that was off is still told of after it came back. */
 const REMEMBERED = 5 * DAY;
-
-/** What the bacteria on the filter would have kept in hand. */
-const FILTERED: readonly GaugeId[] = ['freeAmmonia', 'ammonia', 'nitrite', 'oxygen'];
 
 function filterSays(tank: LabTank): string | null {
   const { tick, equipment } = tank.state;

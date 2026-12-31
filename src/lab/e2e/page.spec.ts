@@ -351,8 +351,8 @@ test('the open lens’s name stays in the index when its rows are scrolled', asy
   expect(name.y).toBeLessThan(box.y + box.height - 40);
 });
 
-test('a filter that was stopped is what to start, first, wherever its stop is drawn', async ({ page }) => {
-  await open(page, TANK);
+test('a filter a crowd cannot do without is what to start, first, on the plate and in the sections it helps', async ({ page }) => {
+  await open(page, 'overcrowded');
   await page.getByRole('button', { name: /^Filter: / }).click();
   await page.getByRole('group', { name: 'Power' }).getByRole('button', { name: 'off' }).click();
   await page.getByRole('button', { name: 'Switch it off' }).click();
@@ -360,19 +360,15 @@ test('a filter that was stopped is what to start, first, wherever its stop is dr
   await expect(lead).toContainText('Start the filter', { timeout: 30_000 });
   await expect(lead).toContainText('Left off,');
   expect(await page.locator('.hands').evaluate((hands) => hands.scrollHeight <= hands.clientHeight)).toBe(true);
-  await page.getByRole('button', { name: 'Forward 1 day' }).click();
-  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 30_000 });
-  await page.getByRole('button', { name: /^Go into nitrite/ }).click();
-  await isAt(page, 'no2');
-  for (const place of ['no2', 'filter_flow'] as const) {
-    if (place === 'filter_flow') {
-      await page.locator('.index').getByRole('button', { name: 'Water', exact: true }).click();
-      await page.locator('.index [data-row="filter_flow"]').click();
-      await isAt(page, place);
-    }
-    await expect(sectionOf(page, place).locator('.stopped')).not.toHaveCount(0);
-    await expect(sectionOf(page, place).locator('.remedies button').first()).toContainText('Start the filter', { timeout: 30_000 });
-  }
+  await page.getByRole('button', { name: 'Breath', exact: true }).click();
+  await page.getByRole('button', { name: /^Oxygen, / }).click();
+  await isAt(page, 'o2');
+  await expect(sectionOf(page, 'o2').locator('.remedies button').filter({ hasText: 'Start the filter' })).toBeVisible({ timeout: 30_000 });
+  await page.locator('.index').getByRole('button', { name: 'Water', exact: true }).click();
+  await page.locator('.index [data-row="filter_flow"]').click();
+  await isAt(page, 'filter_flow');
+  await expect(sectionOf(page, 'filter_flow').locator('.stopped')).not.toHaveCount(0);
+  await expect(sectionOf(page, 'filter_flow').locator('.remedies button').first()).toContainText('Start the filter', { timeout: 30_000 });
 });
 
 test('a species nobody feeds is marked starving on its chip, in the index and on its section', async ({ page }) => {
@@ -383,6 +379,7 @@ test('a species nobody feeds is marked starving on its chip, in the index and on
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Forward 30 days' }).click();
   await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 60_000 });
+  await expect(page.locator('button.lead')).toContainText('Feed ', { timeout: 30_000 });
   const chips = page.getByRole('list', { name: 'What lives here' }).getByRole('button').filter({ has: page.locator('.stain') });
   await chips.first().click();
   await expect(page.locator('main[data-in]')).toHaveCount(1);
@@ -390,6 +387,7 @@ test('a species nobody feeds is marked starving on its chip, in the index and on
   await expect(page.locator(`.index [data-row="${place}"] .stain`)).toBeVisible();
   await expect(sectionOf(page, place).locator('.verdict')).toHaveText(/Starving|Hungry/);
   await expect(sectionOf(page, place).locator('.told[data-part="reserve"]')).toHaveAttribute('data-wrong', 'true');
+  await expect(sectionOf(page, place).locator('.remedies button').first()).toContainText(/^Feed /, { timeout: 30_000 });
 });
 
 test('a tank gone into before its page is laid out has it all the same, and a page nobody is in takes no keys', async ({ page }) => {

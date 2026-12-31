@@ -151,6 +151,9 @@ export const GAUGES = {
 } satisfies Record<string, Gauge>;
 
 export type GaugeId = keyof typeof GAUGES;
+/** The counts of bacteria, that are only ever wanted larger. */
+export const BACTERIA = ['ammoniaBacteria', 'nitriteBacteria', 'nitrosomonas', 'comammox', 'filterAmmoniaBacteria', 'filterNitriteBacteria'] as const satisfies readonly GaugeId[];
+
 export const GAUGE_IDS = Object.keys(GAUGES) as GaugeId[];
 
 /** The figure an engine's reading is shown as. */

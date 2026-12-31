@@ -1,6 +1,6 @@
 import { severityOf, sideOut, type Edges, type Severity } from '../bands/bands.js';
 import { deedsOf, type Deed } from '../hands/record.js';
-import { GAUGES, say, shown, type GaugeId } from '../bands/gauges.js';
+import { BACTERIA, GAUGES, say, shown, type GaugeId } from '../bands/gauges.js';
 import type { LabTank } from '../terms.js';
 import type { Lens } from './lenses.js';
 import { DAY } from '../figures.js';
@@ -143,6 +143,9 @@ export interface Stop {
   from: number;
   until: number;
 }
+
+/** The figures a filter keeps where they belong for as long as it runs. */
+export const FILTERED: readonly GaugeId[] = ['freeAmmonia', 'ammonia', 'nitrite', 'oxygen', 'filterFlow', 'flow', ...BACTERIA];
 
 /** All of them, where it ever ran. */
 export function filterStops({ state, history: { ticks, readings } }: Pick<LabTank, 'state' | 'history'>, days: number = RECORDED_DAYS): Stop[] {

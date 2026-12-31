@@ -4,7 +4,7 @@ import { isOut } from '../bands/bands.js';
 import type { Part } from '../draw/anatomy.js';
 import type { AnimalSpecies, Species } from '../draw/catalogue.js';
 import { DAY, ago, capital, uncapital } from '../figures.js';
-import { lastDone } from '../hands/record.js';
+import { lastFed } from '../hands/record.js';
 import { hungerOf, memberOf, tollOn } from '../lenses/condition.js';
 import { HARM_AT, readingBehind } from '../lenses/harms.js';
 import { isEdged, limitsOf, nearerSide, type Limit } from '../lenses/limits.js';
@@ -50,7 +50,7 @@ function gutOf(species: AnimalSpecies, tank: LabTank): string {
     const [most] = eatenBy(species, tank);
     return most ? `mostly ${EATS[most[0]]}` : 'nothing eaten yet';
   }
-  const fed = lastDone(tank, 'feed');
+  const fed = lastFed(tank);
   return fed === null ? 'not fed on record' : `fed ${ago(tank.state.tick - fed)}`;
 }
 

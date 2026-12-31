@@ -9,10 +9,17 @@ import { noDays } from './run/days.js';
 import { hourOf, type LastHour } from './run/hour.js';
 import type { Species } from './draw/catalogue.js';
 import type { Pen } from './draw/pen.js';
+import { candidatesFor } from './hands/candidates.js';
+import { forecast, type Forecast } from './hands/forecast.js';
+import { HANDS } from './hands/index.js';
+import { carryOn, lifeOf } from './hands/keeping.js';
+import { LEFT, runName, tableOf, type Table } from './lenses/advice.js';
+import { once } from './once.js';
 import { createLab, type Lab } from './tank/lab.js';
+import { carried, handled } from './tank/tank.js';
 import type { RunTank } from './tank/runner.js';
 import { freshTank, openFresh } from './grow/fresh.js';
-import type { LabTank } from './terms.js';
+import type { DeviceId, LabTank } from './terms.js';
 
 await Promise.all(PRESETS.map(({ id }) => openFresh(id)));
 
@@ -102,6 +109,19 @@ export function livedDay(state: SimulationState, deal: (ago: number, who: { spec
   }
   return recordedDay([], day.reverse());
 }
+
+/** Every act on a tank tried two days ahead, once however often it is asked for. */
+export const tableFor = once((tank: LabTank): Table => {
+  const runs: Record<string, Forecast> = { [LEFT]: forecast(lifeOf(tank)) };
+  for (const reach of candidatesFor(tank)) runs[runName(reach)] = forecast(lifeOf(handled(tank, reach)));
+  return tableOf(tank, runs)!;
+});
+
+/** A tank some hours on, under its keeper. */
+export const livedOn = (tank: LabTank, hours: number): LabTank => (hours === 0 ? tank : carried(tank, carryOn(lifeOf(tank), tank.state.tick + hours)));
+
+/** A tank with a device set so by hand. */
+export const setTo = (tank: LabTank, device: DeviceId, settings: object): LabTank => handled(tank, { hand: device, settings: { ...(HANDS[device].start(tank.state, tank.keeper) as object), ...settings } });
 
 /** The hour that opens from a tank, its keeper seeing to it first. */
 export const hourFrom = (state: SimulationState, keeper: Keeper): LastHour => hourOf(passHour(state, DEFAULT_CONFIG, openKeeper(state, keeper, DEFAULT_CONFIG)));

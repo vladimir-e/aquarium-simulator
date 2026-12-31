@@ -14,7 +14,7 @@ import { sayAmountInWords } from './amounts.js';
 import { moversOf } from './movers.js';
 import { findingOf, type Finding } from './finding.js';
 import { JUDGED_AS, outsOf, type Out } from './judging.js';
-import { leadAtOnce } from './lead.js';
+import { calmLead } from './lead.js';
 import { leadersOf } from './leaders.js';
 import { LENSES, LENS_IDS } from './lenses.js';
 import { pictureOf } from './picture.js';
@@ -128,11 +128,11 @@ describe('the finding', () => {
 
   describe('of a condition inside its band', () => {
     const settled = { ...NEONS, fish: NEONS.fish.map((fish) => ({ ...fish, health: 92 })) };
-    type Told = { finding: Finding; line: string; severity: string; lead: string | undefined };
+    type Told = { finding: Finding; line: string; severity: string; lead: string };
     const told = (state: SimulationState, deal: Parameters<typeof livedDay>[1], hours?: number): Told => {
       const tank = labTankOf(state, { day: livedDay(state, deal, hours) });
       const [leader] = leadersOf(['species'], tank, {});
-      return { finding: findingOf(tank, 'life'), line: `${leader!.title}, ${leader!.line}`, severity: speciesHeld(tank)[0]!.severity, lead: leadAtOnce(tank)?.title };
+      return { finding: findingOf(tank, 'life'), line: `${leader!.title}, ${leader!.line}`, severity: speciesHeld(tank)[0]!.severity, lead: calmLead(tank).title };
     };
 
     it('is calm of one that has settled a little under full and swings by the day', () => {

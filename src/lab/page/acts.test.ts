@@ -1,17 +1,14 @@
 import { expect, it } from 'vitest';
 import { bloomCoverage, getGhMass, getKhMass, getMassFromPpm, scaleOrganics, type AlgaeKind, type Organics, type SimulationState } from '../../index.js';
 import { READING_IDS } from '../../readings/index.js';
-import type { Side } from '../bands/bands.js';
 import { GAUGES, gaugeOf, type GaugeId } from '../bands/gauges.js';
+import { candidatesFor } from '../hands/candidates.js';
 import { forecast, type Forecast } from '../hands/forecast.js';
 import { reached, type Act } from '../hands/index.js';
 import { lifeOf } from '../hands/keeping.js';
-import { JUDGED, outOf, type Judged } from '../lenses/judging.js';
-import { putsRight } from '../lenses/mends.js';
-import { standingOf } from '../lenses/standing.js';
 import type { LabTank } from '../terms.js';
 import { fishOf, labTankOf, tankOf } from '../testing.js';
-import { triesOf } from './remedies.js';
+import { isAsked } from './remedies.js';
 import { WORDS } from './words.js';
 
 const HOME = tankOf(
@@ -97,36 +94,15 @@ function runOf(tank: LabTank, name: string, state: SimulationState): Forecast {
 }
 
 /** By how much each way of an act moves a figure in the hour it moves it most, by the least of it that is told. */
-function movesOf(gauge: GaugeId, act: Act, tank: LabTank): { most: number; mean: number }[] {
+function movesOf(gauge: GaugeId, act: Act, tank: LabTank): number[] {
   const left = runOf(tank, 'left', tank.state)[gauge];
-  return triesOf(act, tank).map((reach) => {
+  return candidatesFor(tank).filter((reach) => isAsked(reach, act)).map((reach) => {
     const done = runOf(tank, JSON.stringify(reach), reached(tank.state, reach))[gauge];
-    const apart = left.map((value, hour) => ((done[hour] ?? 0) - (value ?? 0)) * 10 ** GAUGES[gauge].digits);
-    return { most: Math.max(...apart.map(Math.abs)), mean: apart.reduce((sum, value) => sum + value, 0) };
+    return Math.max(...left.map((value, hour) => Math.abs((done[hour] ?? 0) - (value ?? 0)) * 10 ** GAUGES[gauge].digits));
   });
 }
 
 it('every act listed for a reading moves it, in some tank', () => {
-  const idle = READING_IDS.flatMap((id) => WORDS[id].acts.filter((act) => !TANKS.some((tank) => movesOf(gaugeOf(id), act, tank).some(({ most }) => most >= 1))).map((act) => `${id}: ${JSON.stringify(act)}`));
+  const idle = READING_IDS.flatMap((id) => WORDS[id].acts.filter((act) => !TANKS.some((tank) => movesOf(gaugeOf(id), act, tank).some((most) => most >= 1))).map((act) => `${id}: ${JSON.stringify(act)}`));
   expect(idle, 'An act that moves nothing: take it out of `acts` in WORDS, src/lab/page/words.ts.').toEqual([]);
-}, 240_000);
-
-const isOutOn = (tank: LabTank, gauge: Judged, side: Side): boolean => {
-  const { reads, edges } = standingOf(tank);
-  return outOf(gauge, reads[gauge], edges)?.side === side;
-};
-
-it('every act a figure is put right by brings it back toward its band, in some tank', () => {
-  const idle = JUDGED.flatMap((gauge) =>
-    (['low', 'high'] as const)
-      .filter((side) => TANKS.some((tank) => standingOf(tank).edges[gauge]?.[side]))
-      .flatMap((side) => {
-        const acts = putsRight(gauge, side);
-        const wrong = TANKS.filter((tank) => isOutOn(tank, gauge, side));
-        if (acts.length > 0 && wrong.length === 0) return [`${gauge} ${side}: no tank of this test is out on it`];
-        const mends = (act: Act): boolean => wrong.some((tank) => movesOf(gauge, act, tank).some(({ most, mean }) => most >= 1 && (side === 'low' ? mean > 0 : mean < 0)));
-        return acts.filter((act) => !mends(act)).map((act) => `${gauge} ${side}: ${JSON.stringify(act)}`);
-      })
-  );
-  expect(idle, 'An act that mends nothing: take it out of MENDS in src/lab/lenses/mends.ts.').toEqual([]);
 }, 240_000);

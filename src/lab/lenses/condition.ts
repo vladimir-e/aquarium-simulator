@@ -131,12 +131,10 @@ export function fallingAmong(tank: Lived, species: Species): 'one' | 'some' | 'a
 export const memberOf = (tank: Lived, species: Species): string | null =>
   judgeOf(tank, species)?.id ?? onesOf(tank.state, species).reduce<One | null>((a, b) => (a && a.condition <= b.condition ? a : b), null)?.id ?? null;
 
-/** % of its reserve the one an animal species is read on has left; null for a plant, that lives on little of its own. */
-export function reserveOf(tank: Lived, species: Species): number | null {
-  const { fish, colonies } = tank.state;
-  const id = memberOf(tank, species);
-  const one = fish.find((each) => each.id === id) ?? colonies.find((each) => each.species === species);
-  return one ? reserveIn(one) : null;
+/** % of its reserve the hungriest of an animal species has left; null for a plant, that lives on little of its own. */
+export function reserveOf({ state: { fish, colonies } }: Pick<Lived, 'state'>, species: Species): number | null {
+  const all = [...fish, ...colonies].filter((one) => one.species === species).map(reserveIn);
+  return all.length === 0 ? null : Math.min(...all);
 }
 
 /** How hungry a species is, by the band the reserve of all the fish is held to. */
