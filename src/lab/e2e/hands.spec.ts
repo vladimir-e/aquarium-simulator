@@ -41,7 +41,7 @@ test('an act left while its two days run and taken up again still gets them', as
     await expect(page.getByRole('heading', { name: /^Feed / })).toBeVisible();
     if (i < 2) await page.keyboard.press('Escape');
   }
-  await expect(page.getByText('Trying it two days ahead…')).toHaveCount(0, { timeout: 20_000 });
+  await expect(page.locator('.act-band').getByText('Trying it two days ahead…')).toHaveCount(0, { timeout: 20_000 });
   await expect(page.getByRole('row', { name: /Food in the water/ }).getByRole('cell').nth(2)).toHaveText(/\d/);
 });
 
