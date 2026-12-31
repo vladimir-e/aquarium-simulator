@@ -31,7 +31,7 @@ const isBed = (stock: LedgerStock): stock is BedStock => stock in BED;
 export interface PassedHour {
   before: SimulationState;
   /** The tank the hour ran on, where it was acted on first. */
-  opened?: SimulationState;
+  opened: SimulationState;
   transfers: readonly Effect[];
   /** The bed's nutrients as the flora met them and as it left them: what roots take, no transfer carries. */
   bed: { met: NutrientVector; left: NutrientVector };
@@ -80,7 +80,7 @@ function movedBy({ resource, source, delta }: Effect, stock: LedgerStock): numbe
 }
 
 /** What fed one stock over an hour and what drained it, by cause. */
-export function ledger(stock: LedgerStock, { before, opened = before, transfers, bed, after }: PassedHour): Ledger {
+export function ledger(stock: LedgerStock, { before, opened, transfers, bed, after }: PassedHour): Ledger {
   const rows = new Map<string, LedgerRow>();
   const enter = (amount: number, cause: string, part?: EffectPart): void => {
     if (amount === 0) return;

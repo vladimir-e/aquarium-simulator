@@ -59,8 +59,8 @@ A transfer names its cause, and the part of it where several share one:
 | Nitrification, each guild's | The open surfaces, the bed, the filter media |
 | Uptake from the water | Plants, algae |
 | Gill excretion | Fish, colonies |
-| Rot, settling and what the filter traps | Food, waste, bodies, mulm, filter debris — the pool it came out of |
-| Scavenging | Fish, colonies |
+| Rot, the oxygen airless rot owes, settling and what the filter traps | Food, waste, bodies, mulm, filter debris — the pool it came out of |
+| Feeding, scavenging | Fish, colonies |
 
 A **ledger** reads one stock's hour off them: what fed it and what drained it, by
 cause, closing on what the stock moved by. What no transfer carries it reads as a

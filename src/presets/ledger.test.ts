@@ -83,7 +83,7 @@ describe('a ledger, over two days of the community tank', () => {
     for (const hour of fed) {
       const { feeds } = ledger('food', hour);
       expect(feeds.find(({ cause }) => cause === 'keeper')?.amount).toBeCloseTo(
-        hour.opened!.resources.food.grams - hour.before.resources.food.grams,
+        hour.opened.resources.food.grams - hour.before.resources.food.grams,
         12
       );
     }
@@ -152,12 +152,15 @@ describe('a ledger of what rots, is trapped and is eaten', () => {
     expect(amount(owed.drains, 'airless-rot') / (amount(oxygen.drains, 'airless-rot') * water)).toBeCloseTo(1, 12);
   });
 
-  it('tells what the fish ate of the bodies from what the colonies did', () => {
+  it.each([
+    ['food', 'feeding'],
+    ['carrion', 'scavenging'],
+  ] as const)('tells what the fish ate of the %s from what the colonies did', (pool, cause) => {
     const { livestock } = runHour(littered, config);
-    const { drains } = ledger('carrion', hour);
+    const { drains } = ledger(pool, hour);
     const [colony] = livestock.colonies;
-    expect(amount(drains, 'scavenging', 'fish') / livestock.eaten.reduce((sum, { carrion }) => sum + carrion.grams, 0)).toBeCloseTo(1, 12);
-    expect(amount(drains, 'scavenging', 'colonies') / colony!.eaten.carrion.grams).toBeCloseTo(1, 12);
+    expect(amount(drains, cause, 'fish') / livestock.eaten.reduce((sum, eaten) => sum + eaten[pool].grams, 0)).toBeCloseTo(1, 12);
+    expect(amount(drains, cause, 'colonies') / colony!.eaten[pool].grams).toBeCloseTo(1, 12);
   });
 });
 
