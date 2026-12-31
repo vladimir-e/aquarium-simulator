@@ -28,6 +28,18 @@ import {
   type TunableConfig,
 } from '../simulation/index.js';
 
+export {
+  ledger,
+  passHour,
+  replay,
+  type Act,
+  type Ledger,
+  type LedgerRow,
+  type PassedHour,
+  type ReplayOptions,
+  type Stock,
+} from './ledger.js';
+
 /** One figure read off a tank, in the engine's units; null where the tank has nothing to read it off. */
 export interface Reading {
   name: string;
