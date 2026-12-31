@@ -41,6 +41,8 @@ export const Page = forwardRef<
   PageHandle,
   {
     tank: LabTank;
+    /** Out of sight, off the plate's edge, and out of reach. Told once it has come to rest there or here: every element of the page has it to take in, and the move has no time for that. */
+    isAway: boolean;
     isOpen: boolean;
     isRunning: boolean;
     opensAt: Place | null;
@@ -48,7 +50,7 @@ export const Page = forwardRef<
     onGo: (place: Place) => void;
     onAct: (remedy: Remedy, place: Place) => void;
   }
->(function Page({ tank, isOpen, isRunning, opensAt, onReach, onGo, onAct }, ref) {
+>(function Page({ tank, isAway, isOpen, isRunning, opensAt, onReach, onGo, onAct }, ref) {
   const page = useRef<HTMLDivElement>(null);
   const heldUntil = useRef(0);
   /** The section being read, and where it stood: what grows over it as the tank changes moves the page along with it. */
@@ -171,22 +173,24 @@ export const Page = forwardRef<
   const doing = useMemo(() => ({ go: onGo, act: onAct }), [onGo, onAct]);
 
   return (
-    <div className="page" ref={page} role="region" aria-label="Every reading" tabIndex={-1}>
-      {stretches.map(({ lens, places }) => (
-        <section key={lens} className="stretch" data-stretch={lens} aria-labelledby={`stretch-${lens}`}>
-          <header className="stretch-head">
-            <h1 id={`stretch-${lens}`}>{lensOf(lens).name}</h1>
-            <p>{STRETCHES[lens].says}</p>
-          </header>
-          {places.map((place, i) =>
-            isSpecies(place) ? (
-              <SpeciesSection key={place} species={place} tank={tank} isNear={near.has(place)} {...{ isRunning, tried, doing }} />
-            ) : (
-              <Section key={place} reading={place} tank={tank} isNear={near.has(place)} isLead={i === 0} {...{ isRunning, tried, doing }} />
-            )
-          )}
-        </section>
-      ))}
+    <div className="page" ref={page} role="region" aria-label="Every reading" tabIndex={-1} aria-hidden={isAway}>
+      <div {...(isAway && { inert: '' })}>
+        {stretches.map(({ lens, places }) => (
+          <section key={lens} className="stretch" data-stretch={lens} aria-labelledby={`stretch-${lens}`}>
+            <header className="stretch-head">
+              <h1 id={`stretch-${lens}`}>{lensOf(lens).name}</h1>
+              <p>{STRETCHES[lens].says}</p>
+            </header>
+            {places.map((place, i) =>
+              isSpecies(place) ? (
+                <SpeciesSection key={place} species={place} tank={tank} isNear={near.has(place)} {...{ isRunning, tried, doing }} />
+              ) : (
+                <Section key={place} reading={place} tank={tank} isNear={near.has(place)} isLead={i === 0} {...{ isRunning, tried, doing }} />
+              )
+            )}
+          </section>
+        ))}
+      </div>
     </div>
   );
 });

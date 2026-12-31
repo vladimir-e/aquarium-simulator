@@ -62,7 +62,6 @@
 .unsaved,
 .maker,
 .index,
-.page,
 .whole-tank {
   transition:
     opacity 0.22s,
@@ -79,8 +78,8 @@
     visibility 0s 0.4s;
 }
 
-.plate[data-in] :is(.finding, .systems > *, .keeper-line, .unsaved),
-.plate:not([data-in]) :is(.index, .page, .whole-tank) {
+.plate[data-in] :is(.finding, .band, .hands, .keeper-line, .unsaved),
+.plate:not([data-in]) :is(.index, .whole-tank) {
   pointer-events: none;
 }
 
@@ -94,7 +93,7 @@
   pointer-events: none;
 }
 
-.systems > * {
+.systems > :is(.band, .hands) {
   pointer-events: auto;
 }
 
@@ -140,14 +139,22 @@
 
 .plate:not([data-in]) .page {
   transform: translateX(812px);
-  visibility: hidden;
-  transition:
-    transform var(--move),
-    visibility 0s 0.56s;
 }
 
 .page {
+  transition: transform var(--move);
   will-change: transform;
+}
+
+/* A tank gone into before its page was laid out: the index fades in as it would have, and the page follows from where it would have stood. */
+@starting-style {
+  .plate[data-in] .index {
+    opacity: 0;
+  }
+
+  .plate[data-flying] .page {
+    transform: translateX(812px);
+  }
 }
 
 .whole-tank {

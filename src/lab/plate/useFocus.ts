@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react';
 
 /** Hands the keyboard over with the move: to the page on going in, and back to what opened it on coming out. An act asked for on the page has it back once its band closes. */
-export function useFocus(main: RefObject<HTMLElement | null>, isIn: boolean, isActing: boolean): void {
+export function useFocus(main: RefObject<HTMLElement | null>, isIn: boolean, isActing: boolean, isLaidOut: boolean): void {
   const was = useRef(false);
   const opener = useRef<HTMLElement | null>(null);
   const asker = useRef<HTMLElement | null>(null);
@@ -20,4 +20,7 @@ export function useFocus(main: RefObject<HTMLElement | null>, isIn: boolean, isA
     } else if (isActing) asker.current = isOnPage ? held : null;
     else give(opener.current);
   }, [main, isIn, isActing]);
+  useLayoutEffect(() => {
+    if (isIn && document.activeElement === main.current) main.current?.querySelector<HTMLElement>('.page')?.focus({ preventScroll: true });
+  }, [isLaidOut]);
 }

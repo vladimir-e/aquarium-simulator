@@ -75,7 +75,7 @@ export function useGoing(id: PresetId, asked: Place | null, isHere: (place: Plac
     (there: Place, atHead = false): void => {
       arrive(there);
       page.current?.land(there, { atHead, isSmooth: isIn.current });
-      setLaidOut(true);
+      startTransition(() => setLaidOut(true));
       navigate(`/tank/${id}/${there}`, { replace: isIn.current });
     },
     [arrive, navigate, id]

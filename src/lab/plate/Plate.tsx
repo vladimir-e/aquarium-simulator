@@ -93,6 +93,7 @@ export function Plate({ id, asked }: { id: PresetId; asked: Place | null }): Rea
   const { page, isLaidOut, at, place, goIn, goOut, onReach } = useGoing(id, asked, isHere, band === null);
   const isIn = place !== null && band === null;
   const isMoving = useMoving(isIn);
+  const isAway = isIn === isMoving;
   const tank = useStill(now, isMoving);
   const main = useRef<HTMLElement>(null);
   const { lens, finding } = useFollowed(tank);
@@ -143,7 +144,7 @@ export function Plate({ id, asked }: { id: PresetId; asked: Place | null }): Rea
   const chips = useMemo(() => chipsFor(speciesHeld(seen.tank)), [seen.tank]);
   const hadSystems = useRef(!isIn && !band);
   const hasSystems = band === null && (!isIn || hadSystems.current);
-  useFocus(main, isIn, place !== null);
+  useFocus(main, isIn, place !== null, isLaidOut);
   useFlight(main, isIn, hasSystems && hadSystems.current !== false);
   useEffect(() => {
     hadSystems.current = hasSystems;
@@ -209,11 +210,9 @@ export function Plate({ id, asked }: { id: PresetId; asked: Place | null }): Rea
           <Hands id={id} tank={seen.tank} ready={ready} isLive={!isIn} />
         </div>
       )}
+      {(isIn || isLaidOut) && <Index tank={read} lens={lens} at={at} onGo={goIn} />}
       {isLaidOut && (
-        <>
-          <Index tank={read} lens={lens} at={at} onGo={goIn} />
-          <Page ref={page} tank={read} isOpen={isIn && !isMoving} isRunning={isRunning} opensAt={at} onReach={onReach} onGo={goAt} onAct={onAct} />
-        </>
+        <Page ref={page} tank={read} isAway={isAway} isOpen={isIn && !isMoving} isRunning={isRunning} opensAt={at} onReach={onReach} onGo={goAt} onAct={onAct} />
       )}
     </main>
   );

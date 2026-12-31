@@ -271,6 +271,18 @@ test('the keyboard goes in with the reader, and comes back to what opened the pa
   await expect(change).toBeFocused();
 });
 
+test('a tank gone into before its page is laid out has it all the same, and a page nobody is in takes no keys', async ({ page }) => {
+  await page.goto(`/#/tank/${TANK}`);
+  await page.getByRole('button', { name: /^Go into oxygen/ }).click();
+  await isAt(page, 'o2');
+  await expect(book(page)).toBeFocused();
+  const inside = page.locator('.page > div');
+  await expect(inside).not.toHaveAttribute('inert');
+  await wholeTank(page);
+  await expect(inside).toHaveAttribute('inert');
+  await expect(book(page)).toHaveCount(0);
+});
+
 test('the address of a species that is not here opens Life, and says so', async ({ page }) => {
   await page.goto(`/#/tank/${TANK}/betta`);
   await isAt(page, 'fish_health');
