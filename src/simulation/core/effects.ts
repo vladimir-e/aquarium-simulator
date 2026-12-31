@@ -10,6 +10,7 @@ import type { SimulationState } from '../state.js';
 import {
   isOrganicPool,
   ResourceRegistry,
+  type Habitat,
   type OrganicResourceKey,
   type ResourceKey,
   type ScalarResourceKey,
@@ -23,6 +24,9 @@ export type { ResourceKey };
 
 export type EffectTier = 'immediate' | 'active' | 'passive';
 
+/** Who or where, of those that share a source: whose uptake, whose gills, which pool's rot, which habitat's nitrifiers. */
+export type EffectPart = 'plants' | 'algae' | 'fish' | 'colonies' | OrganicResourceKey | Habitat;
+
 interface EffectOn<R extends ResourceKey, D> {
   /** Processing tier determines when this effect is applied */
   tier: EffectTier;
@@ -30,8 +34,9 @@ interface EffectOn<R extends ResourceKey, D> {
   resource: R;
   /** Change amount (positive = increase, negative = decrease) */
   delta: D;
-  /** What produced this effect (for debugging/logging) */
+  /** What produced this effect */
   source: string;
+  part?: EffectPart;
 }
 
 type ScalarEffect = EffectOn<ScalarResourceKey, number>;
