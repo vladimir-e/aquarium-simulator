@@ -10,6 +10,8 @@ export interface EvaporationConfig {
 export const evaporationDefaults: EvaporationConfig = {
   // Still indoor air over warm water moves by its own convection, some 2–3 mm/s;
   // the pool trade's figure for a surface nobody disturbs comes to about 10 m/h.
+  // Over a warm tank in a room at 50 % that is 3 mm a day, inside the 2 to 5 keepers
+  // report off open tops.
   airTransfer: 10,
 };
 

@@ -23,11 +23,11 @@ export interface OpticsConfig {
 export const opticsDefaults: OpticsConfig = {
   waterAttenuationPerCm: 0.010,
   leafAttenuationPerLai: 0.7,
-  // Phytoplankton take 0.01–0.02 m² per mg of chlorophyll, and chlorophyll is
-  // 1–2 % of their organic matter: 1,000–4,000 cm² a gram. At 3,000,
-  // 0.02 m² a mg on 1.5 % chlorophyll, a full column adds 0.09 /cm, and a full
-  // coat passes 11 %.
-  algaeAbsorption: 3000,
+  // Chlorella vulgaris takes 6×10⁻⁵ m² a mm³ of cell, which holds 11.5 µmol of
+  // carbon with its reserve spent (Ji et al. 2017, J. Exp. Bot. 68:3815): 1,700 cm²
+  // a gram of structure, and 700 at the most carbon a cell holds. A full column adds
+  // 0.05 /cm, and a full coat passes 28 %.
+  algaeAbsorption: 1700,
 };
 
 /**

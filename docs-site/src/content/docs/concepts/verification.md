@@ -48,23 +48,25 @@ against the same tank kept well, and never a pinned number.
 | A new tank cycles | Ammonia peaks and falls, nitrite after it, and both toxins end under their alert lines | Nitrate rises by over 1 ppm |
 | One kind starts a tank and another keeps it | *Nitrosomonas* are most of a new tank's ammonia oxidisers for four weeks and under a tenth of an established one's, which stands clearly less nitrite after a spill of ammonia than it would settled on *Nitrosomonas* alone | |
 | An overdosed fishless cycle sticks | In soft water the buffer is spent and nitrite piles up and stays; on the same doses hard water, or half of it changed a week, sees the cycle through | |
-| An uncycled tank poisons its fish | Nitrite stands past its line for ten days and more and the fish sicken; the same fish in a cycled tank stay well | Free ammonia passes its line, and most of the fish die |
-| Overfeeding crashes a full tank | Nitrite passes its line, oxygen sags and the fish suffocate; on the ration none of it happens, and under an air pump they live | Waste piles up in the water, and free ammonia passes its line |
-| Overfeeding fouls an ordinary tank | Nitrate climbs to several times what the ration leaves, and nitrite passes its line | The fish sicken or die |
-| Plants and algae fight for the light | Under long bright days a sparse tank ends far more covered than a planted one, whose plants hold | |
-| Plants grow on what they are given | With CO₂ a planting outgrows itself without it, and in the dark it dies back | |
+| An uncycled tank poisons its fish | Nitrite stands past its line for ten days and more, the fish sicken and most die; the same fish in a cycled tank all live | Free ammonia passes its line |
+| Overfeeding crashes a full tank | Nitrite and free ammonia pass their lines, oxygen sags and the fish suffocate; on the ration none of it happens, and under an air pump they live | Waste piles up |
+| Overfeeding fouls an ordinary tank | Nitrate climbs to several times what the ration leaves, nitrite passes its line, and the fish sicken or die | |
+| Plants and algae fight for the light | Under long bright days a sparse tank ends far more covered than a planted one, whose water stays clear and whose plants hold | |
+| Plants grow on what they are given | With CO₂ a planting grows half again as large in six weeks and outgrows itself without it, and in the dark it dies back | |
 | A carpet closes | Planted in tufts under CO₂, bare floor still shows at four weeks and none at eight | |
 | A carpet without CO₂ | Bare floor still shows at three months | None shows at six |
 | A carpet nobody trims | | It stops thickening once it has closed the floor |
 | A sword goes unfed | | In bare gravel, given only light and top-offs, it stops growing and pales within four months |
 | Film smothers slow growers | Left alone, film coats everything and the ferns and anubias under it lose ground month after month; wiped each week, they at least double | |
-| Plants sit out a blackout | A week costs none its life; in the dark for good none goes in ten days, all go inside ten weeks, the carpet first and the anubias last | |
+| Plants sit out a blackout | A week costs none its life, and they green up over the weeks after, not the days; in the dark for good none goes in ten days, all go inside ten weeks, the carpet first and the anubias last | |
 | Rock and wood change the water | In soft water limestone raises KH and GH, driftwood lowers pH and spends KH | |
-| Alkaline water wears on tetras | Past pH 8 most neons die and the guppies beside them do not | |
+| Alkaline water wears on tetras | Past pH 8 most neons die and the guppies beside them do not; in soft water no neon does | |
 | Hot water cooks a tank | At 90 °F the neons, corydoras and carpet die, the guppies and java fern live; in a cool room all do | |
+| A heater fails in winter | Off for one night it costs no fish; left off in a 59 °F room, every neon is dead within the week and the guppies and corydoras are still there | |
+| A heater sticks on | The water passes 100 °F and every fish is dead within two days; on a steady heater none is | |
 | An old tank's pH collapses | KH runs out, pH falls and the cycle stalls on ammonium, not nitrite; it stands harmless to the neons and corydoras until a big change with harder water makes it toxic within the day | The acid takes the angelfish, and some of the hardy fish come through the rescue |
 | A filter left off crashes the colony | Ammonia and nitrite rise past anything the tank stood at before | The bacteria on the media collapse, and are weeks growing back |
-| A dead fish fouls the water | In a small tank its body raises ammonia; it lies whole for a day, and taken out that evening it does not | |
+| A dead fish fouls the water | In a small tank its body raises ammonia; it lies whole for a day, and taken out that evening it leaves under half as much | |
 | The dead are eaten | A neon dead in a community is all but gone in two days, and a fish dead alone lies there for days | |
 | A filter clogs | On three times the food a canister nobody opens slows by a fifth and more, and a rinse brings the flow back for a little of the colony | |
 | A stopped filter goes septic | What rots in it raises the ammonia of the day it restarts, and not if it is rinsed first | |
@@ -74,6 +76,12 @@ against the same tank kept well, and never a pinned number.
 | A guppy colony eats its young | Past its first year its numbers hold, though several times as many young are born as it has fish | |
 | Egg-layers raise a few | A pair of neons in soft water and one of corydoras, left with their eggs, raise a few fry and never fill the tank | |
 | A snail boom follows the food | An overfed colony booms and ends several times a rationed one, where a handful live on | |
+| A sunny window goes green | Overfed, fertilised and unplanted, a new tank's water is green inside eight weeks; fed its ration it stays clearer, and under an ordinary lamp clear | It goes green without the fertiliser too, inside four months, and swords and hairgrass keep it clear |
+| Small water forgives less | The same six fish put into a new nano and a new 75 gal stay well in the big tank | Ammonia and nitrite peak several times higher in the nano, and its fish sicken |
+| Big water holds its heat | Its heater dead in a cold room, a nano is halfway to the room by morning, and a 75 gal takes more than twice as long | |
+| Still water starves | A crowded tank whose filter stops is short of oxygen within the day, and not with the filter running or an air stone in | |
+| Cold slows rot | Food left lying a day rots half again as fast at 28 °C as at 18, and leaves half again the ammonia | |
+| Fresh soil leaches | Ammonia passes 1 ppm in its first three weeks and is gone inside two months; with no water changed nitrite stands many times its line and neons put in on day 1 die, and those put in after six weeks of big water changes live | Over gravel there is no ammonia |
 
 A check or a reading the engine does not get right yet is marked open, with the
 question it leaves and how far off it is excused. It fails nothing while it stays

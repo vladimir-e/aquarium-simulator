@@ -15,10 +15,10 @@ export interface AlgaeConfig {
 }
 
 export const algaeDefaults: AlgaeConfig = {
-  // Tune's: nothing measures a tank's exudates. A well-planted tank's 0.1 rate
-  // units a litre halves what a bloom assimilates, and a 75 gal community's few
-  // easy plants take a quarter, so kept planted water stays clear or hazy while
-  // a climbing doser still tips a high-tech tank.
+  // Set by hand: extracts of water plants slow algae in the lab, and nobody has shown
+  // them to in a lake (Gross et al. 2007, Hydrobiologia 584:77). A well-planted tank's
+  // 0.1 rate units a litre halves what a bloom assimilates, and a 75 gal community's
+  // few easy plants take a quarter.
   allelopathySeverity: 10,
 };
 

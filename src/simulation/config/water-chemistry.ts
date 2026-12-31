@@ -40,9 +40,12 @@ export const waterChemistryDefaults: WaterChemistryConfig = {
   // saturation it stands, so the square is a smooth shape chosen for both. It meets
   // that law at Ω 10, on 1 % of the surface, set by hand.
   calcitePrecipitationRate: 0.003,
-  // Phosphate at the ppm a tank holds, magnesium and dissolved organics sit on a
-  // crystal's growth sites and slow it ten to a hundred times. Chosen by hand as the
-  // middle of that, for the rock and the scale alike.
+  // Dissolved organics, phosphate and magnesium sit on a crystal's growth sites. At
+  // Ω 4.5 half its growth is left on 0.5 mg/L of the strongest natural organics and
+  // almost none on 5 (Hoch et al. 2000, Geochim. Cosmochim. Acta 64:61), 6–70 % over
+  // three kinds at Ω 5.3 (Lin et al. 2005, Environ. Sci. Technol. 39:6420). Chosen by
+  // hand under that, for the few mg/L and the ppm of phosphate a tank holds, rock and
+  // scale alike.
   calciteGrowthShare: 0.03,
   // No measurement of a whole piece's pace was found; set by hand, half in three
   // months. Chips give up what they will in days, and keepers see wood tint the

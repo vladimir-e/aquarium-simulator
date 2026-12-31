@@ -47,7 +47,7 @@ Every rate that temperature paces is quoted at one reference temperature, 20 °C
 | `oxygenHalfSaturation` | Dissolved O₂ at which the aerobic path runs at half rate | mg/L |
 | `anaerobicShare` | The anaerobic path's pace in water with no oxygen, as a share of the aerobic | of aerobic |
 | `settlingRate` | First-order rate food and standing waste settle into the bed in still water | /hr |
-| `settlingHalfTurnover` | Tank turnovers per hour at which flow halves settling | turnovers/hr |
+| `settlingHalfTurnover` | Tank turnovers per hour at which flow lifts back half of what falls, droppings and green water alike | turnovers/hr |
 | `trappedShare` | Share of the food and standing waste a filter traps each time it turns the tank over | per turnover |
 
 ## Nitrogen cycle

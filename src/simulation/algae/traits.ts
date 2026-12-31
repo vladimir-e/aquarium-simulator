@@ -28,7 +28,7 @@ export interface AlgaeTraits extends FloraTraits {
   phosphateHalfSaturation: number;
   /** Organic matter a full habitat holds, g per unit of it: a litre of column, a cm² of surface. */
   tissueDensity: number;
-  /** How fast its cells sink through the water, m/day: a coat, being attached, sinks at none. */
+  /** How fast its cells sink through still water, m/day: a coat, being attached, sinks at none. */
   sinkingSpeed: number;
   /** Coverage that lands every hour through the crowding taper, whatever the bloom is doing, 0–100 scale. */
   sporeRate: number;
@@ -52,18 +52,26 @@ const bloom = (traits: Omit<AlgaeTraits, 'thermal'>): AlgaeTraits => ({
  * the flora law and differ by habitat and by traits, so the tank's conditions
  * pick the winner.
  *
- * Both saturate by 12 PAR and live in any water a plant does: green microalgae
- * grow from about pH 4 to past 9. Free CO₂ half-saturation for microalgae with
- * carbon-concentrating mechanisms runs well under 1 mg/L, and most take
- * bicarbonate too: at the affinity here, set by hand, on half a rate at 15 mg/L
- * of CO₂ bound in it, about 1 dKH. In culture, microalgae half-saturate on
- * 0.05–2 ppm of nitrate: green water sits at the top of that range and film
- * in the middle.
+ * Both live in any water a plant does: green microalgae grow from about pH 4 to
+ * past 9. In culture, microalgae half-saturate on 0.05–2 ppm of nitrate: green
+ * water sits at the top of that range and film in the middle.
+ *
+ * Green water is a plant of bright light. Chlorella vulgaris photosynthesises at
+ * half rate on 48 PAR, and on 2.5 µM of CO₂ or 40 of bicarbonate at nearly the
+ * pace (Ji et al. 2017, J. Exp. Bot. 68:3815), so a bicarbonate is worth 0.044
+ * of a CO₂ to it. None of these is measured: that study fitted them to the time
+ * courses of its own cultures, at 50 PAR and 20 °C, and gives other greens 30 and
+ * 50 PAR and Microcystis 11. The 48 is the half-point of a Monod curve, and our
+ * `tanh` is matched to it there, at 0.55 of an `Ik` of 87 PAR, twice its
+ * `lowLight`: at 150 PAR it runs at 94 % of full rate where Monod runs at 76, so
+ * a bright tank is flattered. Film saturates by 12, set by hand for a shade-grown
+ * coat, takes half its rate on a CO₂ its own thickness holds back, and has no
+ * figure for bicarbonate: green water's.
  *
  * Green water is the sprinter, but a tank is not a culture: lit and on full
- * stores it grows at half Chlorella's culture maximum, 0.78 of its 1.56 a day
- * at 25 °C (Idris et al. 2014, Malays. J. Fundam. Appl. Sci. 10:2) — about a
- * doubling — between the 0.34–0.43 Chlorella reaches on settled and nitrified
+ * stores it grows 0.65 a day at 25 °C, short of a doubling and under half
+ * Chlorella's culture maximum of 1.56 (Idris et al. 2014, Malays. J. Fundam.
+ * Appl. Sci. 10:2), between the 0.34–0.43 Chlorella reaches on settled and nitrified
  * effluent and the 0.95 on rich centrate (Wang et al. 2010, Appl. Biochem.
  * Biotechnol. 162:1174). It needs richer water than film. A cycled tank's
  * trace of ammonia meets 6 % of its nitrogen need, a 2 ppm spike 80 %, and
@@ -81,10 +89,11 @@ const bloom = (traits: Omit<AlgaeTraits, 'thermal'>): AlgaeTraits => ({
  * Benthol. Soc. 19:186). Those grams are the bloom's whole measure: what it
  * fixes and burns, holds of the nutrients and takes from the light all read them.
  *
- * Green water sinks as Stokes has a Chlorella cell sink, 5 µm across and some
- * 70 kg/m³ denser than water: 0.1 m a day, the low end of the 0.1–1 small green
- * algae are measured at. Stirred water keeps the cells mixed, not up, so the
- * column loses speed over depth of them all the same.
+ * Green water sinks at what Chlorella vulgaris does in still water, 0.16 m a day
+ * (Dicks 2011, MSc, Univ. Cape Town), in the 0.13–0.26 that thesis quotes for
+ * freshwater greens. It decides whether a sunny window goes green: overfed and
+ * fertilised, one is 54 % covered inside eight weeks at 0.128, 39 at 0.16 and 1
+ * at 0.262, where it never blooms.
  *
  * Spores are a source term, read in coverage like the bloom they land in:
  * 0.005 % of the column a day for green water, 0.05 % of the surfaces for
@@ -113,17 +122,17 @@ export const ALGAE: Readonly<Record<AlgaeKind, AlgaeTraits>> = {
     growthRate: 10,
     upkeepRate: 10,
     hardiness: 0.4,
-    lowLight: 6,
+    lowLight: 43.7,
     nutrientDemand: 'low',
     tolerableTemp: [12, 34],
     tolerablePH: [4.5, 9.5],
-    co2HalfSaturation: 0.3,
-    bicarbonateAffinity: 0.02,
+    co2HalfSaturation: 0.11,
+    bicarbonateAffinity: 0.044,
     ammoniaHalfSaturation: 0.5,
     nitrateHalfSaturation: 2,
     phosphateHalfSaturation: 0.2,
     tissueDensity: 0.03,
-    sinkingSpeed: 0.1,
+    sinkingSpeed: 0.16,
     sporeRate: 0.0002,
     quotaMin: { nitrate: 25, phosphate: 1.5, potassium: 4, iron: 0.03 },
     quotaMax: { nitrate: 100, phosphate: 15, potassium: 22, iron: 0.2 },
@@ -140,7 +149,7 @@ export const ALGAE: Readonly<Record<AlgaeKind, AlgaeTraits>> = {
     tolerableTemp: [12, 34],
     tolerablePH: [4.5, 9.5],
     co2HalfSaturation: 0.3,
-    bicarbonateAffinity: 0.02,
+    bicarbonateAffinity: 0.044,
     ammoniaHalfSaturation: 0.02,
     nitrateHalfSaturation: 1,
     phosphateHalfSaturation: 0.02,

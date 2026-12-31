@@ -11,6 +11,7 @@ Format: - **Feature name** (#PR) - One short sentence (under ~150 chars)
 
 ## Unreleased
 
+- **The margins** (#98) - green water needs strong light and settles by flow as waste does; its sinking and the gas film are measured, its light and carbon curves fitted to cultures.
 - **The lab console** (#97) - `npm run lab`: a second demo app, a living tank with six lenses, a recorder, and every act shown before and after.
 - **Cold and heat injure** (#96) - past edges read from lethal temperatures, cold and heat harm animals directly, in days; breaking (v39).
 - **Harm at its real pace** (#95) - benefits earn on the condition deficit, and toxins are rated from published lethal limits; breaking (v38).

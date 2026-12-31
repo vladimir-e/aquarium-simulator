@@ -10,7 +10,10 @@ import { createLog } from '../core/logging.js';
 import { openMedia } from '../equipment/index.js';
 import type { ActionResult, FilterCleanAction, MediaSwapAction, RinseWater } from './types.js';
 
-/** Share of the media's colony a rinse leaves: tank water knocks the loose film off, tap water's chlorine kills most of the rest. */
+/**
+ * Share of the media's colony a rinse leaves: tank water knocks the loose film off,
+ * tap water's chlorine kills most of the rest. Both set by hand.
+ */
 export const RINSE_KEEPS: Record<RinseWater, number> = { tank: 0.9, tap: 0.15 };
 
 /** Share of the trapped debris a rinse washes out, in either water. Set by hand. */
