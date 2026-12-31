@@ -19,12 +19,15 @@ import {
   rotRates,
   settlingRate,
   trappingRate,
+  flushedShare,
   owedPaid,
   lostShare,
   type PoolShares,
 } from './decomposition.js';
 import { colonyQuarters, nitrification, nitrify, nitrifyTank } from './nitrogen-cycle.js';
 import { microbialSystem } from './microbes.js';
+import { applyAction, type Action } from '../actions/index.js';
+import { FILTER_TYPES } from '../equipment/filter.js';
 import { colonised } from '../tests/stocking.js';
 import { REFERENCE_TEMPERATURE } from '../core/kinetics.js';
 
@@ -266,6 +269,70 @@ describe('the filter’s debris', () => {
     expect(drawn / debt).toBeCloseTo(1, 6);
   });
 
+  it('owes nothing for what rots in air, in any filter, however slowly it flushes', () => {
+    const aired = { ...DEFAULT_CONFIG, decomposition: { ...config, anaerobicShare: 0 } };
+    for (const type of FILTER_TYPES) {
+      for (const [tankCapacity, grams] of [[1, 0.5], [100, 200]]) {
+        let state = produce(createSimulation({ tankCapacity, filter: { enabled: true, type } }), (draft) => {
+          draft.equipment.filter.debris = portion(LEAN, grams);
+        });
+        expect(flushedShare(state)).toBeGreaterThan(0);
+        for (let hour = 0; hour < 24; hour++) state = applyEffects(state, microbialSystem.update(state, aired, 8));
+        expect(state.equipment.filter.debris.grams).toBeLessThan(grams);
+        expect(state.resources.oxygenOwed).toBe(0);
+      }
+    }
+    expect(flushedShare(createSimulation({ tankCapacity: 1, filter: { enabled: true, type: 'sump' } }))).toBeLessThan(0.9);
+  });
+
+  it('accounts for every mg airless rot owes in a clogged filter, through a stop, a restart, a water change and a rinse', () => {
+    const debt = ({ resources, equipment }: SimulationState): number =>
+      resources.oxygenOwed + equipment.filter.septic.carbon * 1000 * C_TO_O2_MASS_RATIO;
+    let state = produce(createSimulation({ tankCapacity: 10, filter: { enabled: true, type: 'sponge' } }), (draft) => {
+      draft.equipment.filter.debris = portion(LEAN, 80);
+    });
+    expect(flushedShare(state)).toBeLessThan(0.75);
+    let [accrued, paid, removed] = [0, 0, 0];
+    const live = (hours: number, oxygen: number): void => {
+      for (let hour = 0; hour < hours; hour++) {
+        const inFilter = nitrifyTank(state, DEFAULT_CONFIG, oxygen).oxygen.media;
+        accrued += sum(Object.values(decomposePools(state, oxygen, inFilter)).map(({ owed }) => owed));
+        paid += owedPaid(state.resources, oxygen);
+        state = applyEffects(state, microbialSystem.update(state, DEFAULT_CONFIG, oxygen));
+      }
+    };
+    const act = (action: Action): void => {
+      const before = debt(state);
+      state = applyAction(state, action).state;
+      removed += before - debt(state);
+    };
+    const running = (enabled: boolean): void => {
+      state = produce(state, (draft) => void (draft.equipment.filter.enabled = enabled));
+    };
+    const closes = (): void => expect((paid + removed + debt(state)) / accrued).toBeCloseTo(1, 10);
+
+    live(24, 2);
+    closes();
+    running(false);
+    live(48, 2);
+    expect(state.equipment.filter.septic.grams).toBeGreaterThan(0);
+    closes();
+    running(true);
+    live(3, 2);
+    act({ type: 'waterChange', amount: 0.5 });
+    expect(removed).toBeGreaterThan(0);
+    closes();
+    running(false);
+    live(24, 2);
+    const diluted = removed;
+    act({ type: 'filterClean', water: 'tank' });
+    expect(removed).toBeGreaterThan(diluted);
+    running(true);
+    live(24, 2);
+    expect(paid).toBeGreaterThan(0);
+    closes();
+  });
+
   it('gathers more the faster the filter turns the tank over, and none in one switched off', () => {
     const trapping = (type: 'sponge' | 'canister', enabled = true): number =>
       trappingRate(createSimulation({ tankCapacity: 60, filter: { enabled, type } }));
@@ -335,7 +402,7 @@ describe('decomposition', () => {
       draft.resources.ammonia = 40;
       draft.resources.surfaceComammox = 100;
     });
-    const nitrified = nitrification(nitrifying, DEFAULT_CONFIG, nitrifyTank(nitrifying, DEFAULT_CONFIG, nitrifying.resources.oxygen));
+    const nitrified = nitrification(nitrifying, DEFAULT_CONFIG, nitrifyTank(nitrifying, DEFAULT_CONFIG, nitrifying.resources.oxygen), colonyQuarters(nitrifying));
     const perNitrogen = (from: readonly Effect[], source: string): number => {
       const delta = (resource: 'kh' | 'ammonia'): number =>
         sum(from.filter((e) => e.resource === resource && e.source === source).map((e) => e.delta as number));

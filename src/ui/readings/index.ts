@@ -602,7 +602,7 @@ export function readTank({ state, config, history, units }: TankInput): ReadingB
       trend: '',
       sentence:
         'A pool with no safe line: it levels off where what is eaten, rots, settles out and is strained out matches what falls in.',
-      net: netPerHour(waste.perHour - waste.rotted - waste.settled - waste.trapped - waste.grazed, 'g'),
+      net: netPerHour(waste.perHour - waste.drained, 'g'),
       fills: waste.sources
         .filter((source) => source.gramsPerHour > 0)
         .map((source) => ({ label: source.label, rate: ratePerHour(source.gramsPerHour, 'g') })),

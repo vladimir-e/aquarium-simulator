@@ -17,7 +17,7 @@ export interface Filter {
   type: FilterType;
   /** What the media have trapped, rotting where it sits */
   debris: Organics;
-  /** What has rotted in there and no flow has carried out yet */
+  /** What has rotted airless in there and no flow has carried out yet: all its carbon owes its oxygen */
   septic: Organics;
 }
 

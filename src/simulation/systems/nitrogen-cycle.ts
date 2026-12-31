@@ -519,9 +519,10 @@ function breathe(
 /**
  * A habitat's hour in a tank standing at these levels. Oxygen, ammonia and
  * nitrite each settle inside where the flow pays what the colonies take, and of
- * the oxygen what rots beside them. The colonies' upkeep draws on the oxygen whatever they are fed, so the level inside
- * runs down to none with the flow, and a habitat no water reaches is the end of
- * that. The search for that level opens at `from`.
+ * the oxygen what rots beside them. The colonies' upkeep draws on the oxygen
+ * whatever they are fed, so the level inside runs down to none with the flow, and
+ * a habitat no water reaches is the end of that. The search for that level opens
+ * at `from`.
  */
 function habitatHour(
   vigour: Vigour,
@@ -839,11 +840,20 @@ const nitrifierWater = (resources: Resources): NitrifierWater => ({
 });
 
 /** `nitrify` on a whole tank as it stands. */
-export const nitrifyTank = (state: SimulationState, config: TunableConfig, oxygen: number): Nitrified =>
-  nitrify(nitrifierWater(state.resources), state.resources, colonyQuarters(state, config), oxygen, config.nitrogenCycle);
+export const nitrifyTank = (
+  state: SimulationState,
+  config: TunableConfig,
+  oxygen: number,
+  quarters = colonyQuarters(state, config)
+): Nitrified => nitrify(nitrifierWater(state.resources), state.resources, quarters, oxygen, config.nitrogenCycle);
 
-/** What the tank's nitrifiers do to it over this `hour` of theirs. */
-export function nitrification(state: SimulationState, config: TunableConfig, hour: Nitrified): Effect[] {
+/** What the tank's nitrifiers do to it over this `hour` of theirs, in these `quarters`. */
+export function nitrification(
+  state: SimulationState,
+  config: TunableConfig,
+  hour: Nitrified,
+  quarters: Record<Habitat, Quarters>
+): Effect[] {
   const { resources } = state;
   const effects: Effect[] = [];
   const push = (source: string, resource: ScalarResourceKey, delta: number): void => {
@@ -858,7 +868,7 @@ export function nitrification(state: SimulationState, config: TunableConfig, hou
   push('nitrogen-cycle-nob', 'nitrate', hour.nitrateProduced);
   push('nitrogen-cycle-nob', 'oxygen', -getPpm(hour.oxygenConsumed.nob, resources.water));
 
-  for (const { key, growth, death, drift } of colonyHour(hour, resources, colonyQuarters(state, config), resources, config.nitrogenCycle)) {
+  for (const { key, growth, death, drift } of colonyHour(hour, resources, quarters, resources, config.nitrogenCycle)) {
     push('nitrogen-cycle-growth', key, growth);
     push('nitrogen-cycle-death', key, -death);
     push('nitrogen-cycle-drift', key, drift);

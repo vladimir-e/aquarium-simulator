@@ -21,7 +21,7 @@ import { NO_STRESS, structureOrganics } from '../../systems/reserve.js';
 import { clearance, hunterOf, type Hunter } from '../../systems/predation.js';
 import { waterStressors } from '../../systems/animal-health.js';
 import { applyAction } from '../../actions/index.js';
-import type { FilterType } from '../../equipment/filter.js';
+import { filterFlow, type FilterType } from '../../equipment/filter.js';
 import { colonyHabitat, colonyMass, colonyOrganics, habitatFill, headCount, joinColonies, meanAnimal, stockColony, wholeLoss } from './body.js';
 import { FISH_SPECIES_DATA, readAnimal } from '../species.js';
 import { toxinEdges } from '../tolerance.js';
@@ -147,6 +147,19 @@ describe('a colony in the tank', () => {
     expect(picked('hob')).toBeGreaterThan(0);
     expect(picked('sump')).toBeGreaterThan(0);
     expect(picked('canister')).toBe(0);
+  });
+
+  it('frees the flow of a running sponge whose debris it grazes', () => {
+    const flowing = (colonies: Colony[]): number => {
+      const start = tank(colonies, (draft) => {
+        draft.equipment.filter.type = 'sponge';
+        draft.equipment.filter.debris = portion(LEAN, 5);
+      });
+      const { filter } = run(start, 72).equipment;
+      expect(filter.enabled).toBe(true);
+      return filterFlow(filter, start.tank.capacity);
+    };
+    expect(flowing([stockColony('cherry_shrimp', 200)])).toBeGreaterThan(flowing([]));
   });
 
   it('grazes the film down against the same tank without it', () => {

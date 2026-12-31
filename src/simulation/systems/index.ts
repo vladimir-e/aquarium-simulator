@@ -29,6 +29,7 @@ export {
   owedPaid,
   type PoolShares,
   type PoolHour,
+  type FilterFlush,
 } from './decomposition.js';
 
 export { offerCarbon } from './photosynthesis.js';

@@ -3,8 +3,9 @@
  * takes, whatever the pool's composition. The airless path draws none and owes
  * it: what it leaves dissolves in the water and takes it there. What the filter
  * has trapped rots on the oxygen its flow brings, shared with the nitrifiers on
- * the media, and what that leaves goes out on the flow: a stopped filter's rots
- * airless and keeps it.
+ * the media, and what that leaves goes out on the same flow. What rots airless
+ * there stays in the media, its debt with it, until the flow washes it out: a
+ * stopped filter keeps it all.
  */
 
 import { organicPool, type Effect } from '../core/effects.js';
@@ -137,13 +138,32 @@ export function decomposePools(
   });
 }
 
-/** Share of what has rotted in the filter its flow carries out over the hour: next to all of it while it runs. */
+/** Share of what has rotted airless in the filter its flow carries out over the hour: next to all of it while it runs. */
 export const flushedShare = ({ equipment: { filter }, tank }: Pick<SimulationState, 'equipment' | 'tank'>): number =>
   hourlyDraw(filterFlow(filter, tank.capacity) / mediaVolume(filter.type));
 
-/** What the filter's flow carries out over the hour of all that has rotted in it, `rotted` this hour's. */
-export const filterFlush = (tank: Pick<SimulationState, 'equipment' | 'tank'>, rotted: Organics): Organics =>
-  scaleOrganics(addOrganics(tank.equipment.filter.septic, rotted), flushedShare(tank));
+/** What the filter's flow carries out over the hour of all that has rotted in it, and what stays. */
+export interface FilterFlush {
+  flushed: Organics;
+  /** What the hour leaves of `septic`. */
+  held: Organics;
+  /** mg of O₂ what is flushed has yet to take. */
+  owed: number;
+}
+
+/** The filter's flush over an hour that does this to its debris. */
+export function filterFlush(
+  tank: Pick<SimulationState, 'equipment' | 'tank'>,
+  { met, shares }: Pick<PoolHour, 'met' | 'shares'>
+): FilterFlush {
+  const airless = addOrganics(tank.equipment.filter.septic, scaleOrganics(met, shares.anaerobic));
+  const washed = scaleOrganics(airless, flushedShare(tank));
+  return {
+    flushed: addOrganics(scaleOrganics(met, shares.aerobic), washed),
+    held: addOrganics(airless, scaleOrganics(washed, -1)),
+    owed: oxygenFor(washed),
+  };
+}
 
 /** mg of the owed oxygen the water pays in an hour it leaves at `oxygen` mg/L: what airless rot leaves is labile, and goes at the pace of waste. */
 export function owedPaid(
@@ -177,15 +197,14 @@ function poolEffects(pool: OrganicPool, { rotted, settled, trapped, oxygen }: Po
 export function decomposition(state: SimulationState, config: TunableConfig, oxygen: number, inFilter: number): Effect[] {
   const { water } = state.resources;
   const hours = decomposePools(state, oxygen, inFilter, config.decomposition);
-  const inMedia = hours.debris.rotted;
-  const flushed = filterFlush(state, inMedia);
+  const { septic } = state.equipment.filter;
+  const { flushed, held, owed: washedOut } = filterFlush(state, hours.debris);
   const released = sumOrganics(flushed, ...TANK_POOLS.map((pool) => hours[pool].rotted));
   const effects = ORGANIC_POOLS.flatMap((pool) => (hours[pool].met.grams > 0 ? poolEffects(pool, hours[pool], water) : []));
-  const kept = sumOrganics(inMedia, scaleOrganics(flushed, -1));
+  const kept = sumOrganics(held, scaleOrganics(septic, -1));
   if (kept.grams !== 0) effects.push({ tier: 'passive', resource: 'septic', delta: kept, source: 'filter' });
   if (released.grams > 0) effects.push(...mineralise(released, water));
 
-  const washedOut = flushedShare(state) * (oxygenFor(state.equipment.filter.septic) + hours.debris.owed);
   const owed = washedOut + sum(TANK_POOLS.map((pool) => hours[pool].owed));
   const paid = owedPaid(state.resources, oxygen, config.decomposition);
   if (owed !== paid) effects.push({ tier: 'passive', resource: 'oxygenOwed', delta: owed - paid, source: 'airless-rot' });

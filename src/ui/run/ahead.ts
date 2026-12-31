@@ -31,6 +31,7 @@ import {
   type VitalityResult,
 } from '../../simulation/index.js';
 import { getPh } from '../../simulation/core/carbonate.js';
+import type { FishMeal } from '../../simulation/livestock/index.js';
 import { GILL_EXCRETION } from '../../simulation/livestock/release.js';
 import { runHour } from '../../simulation/tick.js';
 import type { FormVector, TunableConfig } from '../../simulation/config/index.js';
@@ -55,6 +56,8 @@ export interface FishAhead {
   vitality: VitalityResult;
   /** Its budget's hour: its pace, what it digested, what the budget did. */
   hour: FishHour;
+  /** What it eats of the food and of the bodies. */
+  eaten: FishMeal;
   /** The rate an hour the larger fish take it at. */
   hunted: number;
   /** Whether it spawns or fathers a brood over the hour. */
@@ -136,6 +139,7 @@ export function readHourAhead(state: SimulationState, config: TunableConfig): Ho
     fish: state.fish.map((fish, i) => ({
       vitality: livestock.vitalities[i],
       hour: livestock.hours[i],
+      eaten: livestock.eaten[i],
       hunted: livestock.hunted[i],
       broods: bodies.bred.has(fish.id),
     })),
@@ -170,7 +174,7 @@ export function readHourAhead(state: SimulationState, config: TunableConfig): Ho
     oxygen,
     ph: getPh(living.resources),
     rot,
-    flushed: filterFlush(living, rot.debris.rotted),
+    flushed: filterFlush(living, rot.debris).flushed,
     waterUptake: flora.waterUptake,
   };
 }

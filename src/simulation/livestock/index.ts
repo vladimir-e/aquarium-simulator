@@ -11,9 +11,10 @@
  */
 
 import { produce } from 'immer';
-import type { SimulationState } from '../state.js';
+import type { Resources, SimulationState } from '../state.js';
 import type { Effect } from '../core/effects.js';
 import type { TunableConfig } from '../config/index.js';
+import type { LivestockConfig } from '../config/livestock.js';
 import { fishPace, processMetabolism, type FishHour } from '../systems/metabolism.js';
 import { processHealth } from '../systems/fish-health.js';
 import { coverSurface, devour, survivorsCatch } from '../systems/predation.js';
@@ -33,12 +34,19 @@ import { speciesPace } from './species.js';
 import { openColonies, type ColonyHour } from './colonies/index.js';
 import { burnEffects, excretionEffects, poolEffect } from './release.js';
 
+export interface FishMeal {
+  food: Organics;
+  carrion: Organics;
+}
+
 export interface LivestockProcessingResult {
   state: SimulationState;
   /** Effects for resource changes (food, waste, O2, CO2, ammonia, minerals) */
   effects: Effect[];
   /** Each fish's budget hour, in `state.fish` order, the dead included */
   hours: FishHour[];
+  /** What each fish ate of the food and of the bodies, in the same order. */
+  eaten: FishMeal[];
   /** Each fish's vitality this tick, in `state.fish` order, the dead included */
   vitalities: VitalityResult[];
   /** The rate an hour the larger fish take each fish at, in the same order. */
@@ -62,6 +70,10 @@ export function tankPaces(
   const water = { temperature: state.resources.temperature, oxygen };
   return state.fish.map((fish) => fishPace(fish, water, saturation, config.livestock));
 }
+
+/** Share of its room a fish finds in the bodies lying in the tank. */
+export const peckedShare = ({ carrion, water }: Pick<Resources, 'carrion' | 'water'>, livestock: LivestockConfig): number =>
+  water > 0 ? monodFactor(carrion.grams / water, livestock.carrionHalfSaturation) : 0;
 
 /** The livestock's hour on one level of oxygen. */
 export interface LivestockBreath {
@@ -87,7 +99,7 @@ export function openLivestock(
 ): (oxygen: number) => LivestockBreath {
   const livestock = config.livestock;
   const { water, temperature, food, carrion } = state.resources;
-  const pecked = water > 0 ? monodFactor(carrion.grams / water, livestock.carrionHalfSaturation) : 0;
+  const pecked = peckedShare(state.resources, livestock);
   const levels = waterToxins(state.resources);
   const saturation = calculateO2Saturation(temperature);
   const fish = state.fish.map((f) =>
@@ -163,6 +175,7 @@ export function openLivestock(
           ...poolEffect('carrion', addOrganics(NO_ORGANICS, ...catchesLeft, ...catches.map(({ forfeited }) => forfeited)), 'colony-death'),
         ],
         hours: metabolism.hours,
+        eaten: state.fish.map((_, i) => ({ food: meals[i], carrion: picks[i] })),
         vitalities: health.vitalities,
         hunted: health.hunted,
         colonies: crowded.hours,

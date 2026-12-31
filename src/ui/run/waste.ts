@@ -14,6 +14,7 @@ import {
   type SimulationState,
 } from '../../simulation/index.js';
 import { getPpm, ORGANIC_POOLS, type OrganicPool } from '../../simulation/resources/index.js';
+import { sum } from '../../simulation/core/sum.js';
 import type { HourAhead } from './ahead.js';
 
 export type WasteSourceKey = 'livestock' | 'plants' | 'algae';
@@ -55,6 +56,8 @@ export interface WasteReadout extends WasteInflowReadout {
   trapped: number;
   /** Grams the colonies eat this hour. */
   grazed: number;
+  /** Grams the hour takes out of the pool, those four together. */
+  drained: number;
   /** Share of the pool the hour's grazing, rot, settling and the filter take together. */
   lost: number;
   /** Every pool the tank holds: food and waste in the water, bodies while any lie there, mulm while it has a bed, and debris once the filter has trapped some. */
@@ -84,7 +87,7 @@ export function wasteInflow(ahead: HourAhead): WasteInflowReadout {
     algae: ahead.bloomWaste,
   };
 
-  const perHour = Object.values(inflow).reduce((sum, organics) => sum + organics.grams, 0);
+  const perHour = Object.values(inflow).reduce((total, organics) => total + organics.grams, 0);
   const sources = (Object.keys(LABEL) as WasteSourceKey[]).map((key) => ({
     key,
     label: LABEL[key],
@@ -99,7 +102,8 @@ export function wasteInflow(ahead: HourAhead): WasteInflowReadout {
 /** Share of a pool the colonies eat over the hour, ahead of its rot. */
 export function grazedShare(ahead: HourAhead, pool: OrganicPool): number {
   const eaten = ahead.grazed[pool];
-  return eaten > 0 ? eaten / (eaten + ahead.rot[pool].met.grams) : 0;
+  const byFish = pool === 'food' || pool === 'carrion' ? sum(ahead.fish.map((fish) => fish.eaten[pool].grams)) : 0;
+  return eaten > 0 ? eaten / (eaten + byFish + ahead.rot[pool].met.grams) : 0;
 }
 
 function poolRot(ahead: HourAhead, pool: OrganicPool): PoolRot {
@@ -121,6 +125,7 @@ export function wasteReadout(
 ): WasteReadout {
   const r = state.resources;
   const { waste } = ahead.rot;
+  const grazed = ahead.grazed.waste;
   const held: Partial<Record<OrganicPool, boolean>> = {
     carrion: r.carrion.grams > 0,
     mulm: state.equipment.substrate.type !== 'none',
@@ -132,7 +137,8 @@ export function wasteReadout(
     rotted: waste.rotted.grams,
     settled: waste.settled.grams,
     trapped: waste.trapped.grams,
-    grazed: ahead.grazed.waste,
+    grazed,
+    drained: waste.rotted.grams + waste.settled.grams + waste.trapped.grams + grazed,
     lost: 1 - (1 - grazedShare(ahead, 'waste')) * (1 - lostShare(waste.shares)),
     pools: ORGANIC_POOLS.filter((pool) => held[pool] ?? true).map((pool) => poolRot(ahead, pool)),
     pace: rotPace(r.temperature),
@@ -159,7 +165,6 @@ export function wasteSummary(readout: WasteReadout): string {
         ? 'falling to'
         : 'holding at';
 
-  const { rotted, settled, grazed } = readout;
-  const drains = grazed > 0 ? 'grazed, rotting and settling' : 'rotting and settling';
-  return `Producing ${readout.perHour.toFixed(3)} g/h against ${(rotted + settled + grazed).toFixed(3)} g/h ${drains} — standing waste is ${drift} ${level.toFixed(3)} g.`;
+  const drains = `${readout.grazed > 0 ? 'grazed, ' : ''}rotting, settling and trapped by the filter`;
+  return `Producing ${readout.perHour.toFixed(3)} g/h against ${readout.drained.toFixed(3)} g/h ${drains} — standing waste is ${drift} ${level.toFixed(3)} g.`;
 }

@@ -1184,7 +1184,7 @@ describe('getMassFromPpm', () => {
 
 describe('nitrification', () => {
   const passive = (state: SimulationState): Effect[] =>
-    nitrification(state, DEFAULT_CONFIG, nitrifyTank(state, DEFAULT_CONFIG, state.resources.oxygen));
+    nitrification(state, DEFAULT_CONFIG, nitrifyTank(state, DEFAULT_CONFIG, state.resources.oxygen), colonyQuarters(state));
 
   function createTestState(
     overrides: Partial<{

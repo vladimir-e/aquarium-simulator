@@ -255,9 +255,23 @@ describe('wasteSummary', () => {
     expect(readout.grazed).toBeGreaterThan(0);
     expect(wasteLevel(readout)).toBeLessThan(wasteLevel({ ...readout, lost: ungrazed }));
     const next = tick(state, config).resources.waste.grams;
-    expect(readout.standing - readout.rotted - readout.settled - readout.grazed + readout.perHour).toBeCloseTo(next, 2);
+    expect(readout.standing - readout.drained + readout.perHour).toBeCloseTo(next, 2);
     expect(next).toBeLessThan(0.5);
     expect(wasteSummary(readout)).toContain('falling to');
+  });
+
+  it('totals every drain, so a pool holding at its level loses what it is fed', () => {
+    const start = produce(applyAction(stocked(), { type: 'addColony', species: 'cherry_shrimp', count: 50 }).state, (draft) => {
+      draft.resources.waste = rot(1);
+    });
+    const held = produce(start, (draft) => void (draft.resources.waste = rot(wasteLevel(readoutOf(start)))));
+    const readout = readoutOf(held);
+    const { rotted, settled, trapped, grazed, drained, perHour } = readout;
+    for (const drain of [rotted, settled, trapped, grazed]) expect(drain).toBeGreaterThan(0);
+    expect(drained).toBeCloseTo(rotted + settled + trapped + grazed, 15);
+    expect(drained / perHour).toBeCloseTo(1, 1);
+    expect(wasteSummary(readout)).toContain(`against ${drained.toFixed(3)} g/h grazed, rotting, settling and trapped by the filter`);
+    expect(wasteSummary(readout)).toContain('holding at');
   });
 
   it('says so plainly when nothing produces waste at all', () => {

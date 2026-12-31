@@ -8,14 +8,15 @@ import type { SimulationState } from '../state.js';
 import type { TunableConfig } from '../config/index.js';
 import type { System } from './types.js';
 import { decomposition } from './decomposition.js';
-import { nitrification, nitrifyTank } from './nitrogen-cycle.js';
+import { colonyQuarters, nitrification, nitrifyTank } from './nitrogen-cycle.js';
 
 export const microbialSystem = {
   id: 'microbes',
   tier: 'passive',
 
   update(state: SimulationState, config: TunableConfig, oxygen: number): Effect[] {
-    const hour = nitrifyTank(state, config, oxygen);
-    return [...decomposition(state, config, oxygen, hour.oxygen.media), ...nitrification(state, config, hour)];
+    const quarters = colonyQuarters(state, config);
+    const hour = nitrifyTank(state, config, oxygen, quarters);
+    return [...decomposition(state, config, oxygen, hour.oxygen.media), ...nitrification(state, config, hour, quarters)];
   },
 } satisfies System;

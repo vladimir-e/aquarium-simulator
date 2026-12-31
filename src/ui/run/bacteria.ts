@@ -24,6 +24,8 @@ import {
   filterFlush,
   lostShare,
   scaleOrganics,
+  type Fish,
+  type Organics,
   type PoolHour,
   type PoolShares,
   type SimulationState,
@@ -33,6 +35,7 @@ import { calculateCirculation, colonisableSurface } from '../../simulation/equip
 import { scapeHour } from '../../simulation/equipment/hardscape.js';
 import { atoRefill } from '../../simulation/equipment/ato.js';
 import type { NitrogenCycleConfig, TunableConfig } from '../../simulation/config/index.js';
+import type { LivestockConfig } from '../../simulation/config/livestock.js';
 import {
   COLONY_KEYS,
   getPpm,
@@ -47,13 +50,18 @@ import {
 } from '../../simulation/resources/index.js';
 import { alertLines } from '../../simulation/livestock/tolerance.js';
 import { consistentHour } from '../../simulation/core/kinetics.js';
+import { NO_ORGANICS, portion } from '../../simulation/core/organics.js';
 import { sum } from '../../simulation/core/sum.js';
+import { peckedShare } from '../../simulation/livestock/index.js';
+import { appetite, digest, gutRoom, reserveYield } from '../../simulation/systems/digestion.js';
+import { FISH_COMPOSITION, fishParams } from '../../simulation/systems/fish-body.js';
+import { serve } from '../../simulation/systems/foraging.js';
 import { getGhMass, getKhMass } from '../../simulation/resources/helpers.js';
 import { getPh } from '../../simulation/core/carbonate.js';
 import { alkalinityMoved, MW_NH3, PROTONS_PER_N } from '../../simulation/core/chemistry.js';
 import type { OrganicPool } from '../../simulation/resources/index.js';
 import { READINGS } from '../../readings/index.js';
-import type { HourAhead } from './ahead.js';
+import type { FishAhead, HourAhead } from './ahead.js';
 import { grazedShare, wasteInflow } from './waste.js';
 import { TICKS_PER_DAY } from '../utils/clock.js';
 
@@ -322,17 +330,48 @@ function ammoniaFeeders(state: SimulationState): CycleProjection['feeders'] {
   return feeders;
 }
 
+/** A fish with today's meal in its gut, and `scavenged` of a body on top. */
+const holding = ({ hour, eaten }: FishAhead, scavenged: Organics): Fish => ({
+  ...hour.fish,
+  gut: addOrganics(hour.fish.gut, eaten.food, scavenged),
+});
+
+/**
+ * What an hour's digestion makes of what a fish `scavenged`, no faster than its
+ * budget takes food up: what stays in its gut, and what it passes and excretes
+ * once its reserve has kept its share.
+ */
+function digestScavenged(
+  ahead: FishAhead,
+  scavenged: Organics,
+  config: LivestockConfig
+): { gut: Organics; feces: Organics; excreted: Organics } {
+  const { pace } = ahead.hour;
+  const fish = holding(ahead, scavenged);
+  const p = fishParams(fish);
+  const taken = Math.min(digest(fish.gut, pace.supply, config).grams, appetite(fish, pace));
+  const digested = scaleOrganics(scavenged, fish.gut.grams > 0 ? taken / fish.gut.grams : 0);
+  const kept = portion(FISH_COMPOSITION, digested.grams * reserveYield(digested, FISH_COMPOSITION, p));
+  const feces = scaleOrganics(digested, p.kappaP);
+  return {
+    gut: addOrganics(scavenged, scaleOrganics(digested, -1)),
+    feces,
+    excreted: addOrganics(digested, scaleOrganics(feces, -1), scaleOrganics(kept, -1)),
+  };
+}
+
 /**
  * Run the engine's own nitrogen chain forward to find the nitrite peak; null
  * where it is still climbing at the horizon, or never climbs.
  *
- * Waste inflow, the food standing, the share the colonies graze, biofilm
- * surface, temperature and the dissolved gases are held at today's values, so
- * this answers "if nothing else changes" — feeding more, adding fish or a water
- * change all move it. Evaporation and its refill, the pools' rot and settling,
- * the filter's clogging and the flow it leaves, and the KH the chain spends and
- * the bed and the scape move are not choices: they run every tick whatever the
- * keeper does, so the projection carries them.
+ * Waste inflow, the food standing, the fish and the meal in their guts, the
+ * share the colonies graze, biofilm surface, temperature and the dissolved gases
+ * are held at today's values, so this answers "if nothing else changes" —
+ * feeding more, adding fish or a water change all move it. Evaporation and its
+ * refill, the pools' rot and settling, what the fish eat of a body and pass of
+ * it, the filter's clogging and the flow it leaves, and the KH the chain spends
+ * and the bed and the scape move are not choices: they run every tick whatever
+ * the keeper does, so the projection carries them.
  *
  * The chain runs alone. Plants and the blooms move the peak either way — growth
  * draws ammonia, shedding and die-back rot back into it — and which way turns
@@ -363,6 +402,8 @@ export function projectNitritePeak(
   let water = r.water;
   let { waste, carrion } = r;
   let { filter } = equipment;
+  const scavengers = r.carrion.grams > 0 ? ahead.fish : [];
+  let guts = scavengers.map(() => NO_ORGANICS);
   let ammonia = r.ammonia;
   let { kh, gh } = r;
   let nitrite = r.nitrite;
@@ -391,8 +432,10 @@ export function projectNitritePeak(
     filter = { ...filter, debris: scaleOrganics(filter.debris, 1 - grazed.debris) };
     const tank = { ...state, resources: { ...r, water, flow }, equipment: { ...running, filter } };
     const quarters = colonyQuarters(tank, config);
-    const seen = ammonia + gills;
-    kh += alkalinityMoved(gills / MW_NH3, PROTONS_PER_N.mint);
+    const digestion = guts.map((gut, i) => digestScavenged(scavengers[i], gut, config.livestock));
+    const excreted = gills + ammoniaIn(addOrganics(...digestion.map((hour) => hour.excreted)));
+    const seen = ammonia + excreted;
+    kh += alkalinityMoved(excreted / MW_NH3, PROTONS_PER_N.mint);
     const ph = getPh({ co2: r.co2, kh, water });
     const meets = { ammonia: seen, nitrite, water, temperature: r.temperature, ph };
     const chain = nitrify(meets, colonies, quarters, oxygen, nc);
@@ -401,19 +444,33 @@ export function projectNitritePeak(
       poolShares(pool, { temperature: r.temperature, oxygen: reached }, tank, config.decomposition);
     waste = scaleOrganics(waste, 1 - grazed.waste);
     carrion = scaleOrganics(carrion, 1 - grazed.carrion);
+    const share = peckedShare({ carrion, water }, config.livestock);
+    const picks = serve(
+      scavengers.map((fish, i) => ({ room: gutRoom(holding(fish, digestion[i].gut), fish.hour.pace), share })),
+      carrion
+    );
+    guts = digestion.map(({ gut }, i) => addOrganics(gut, picks[i]));
+    carrion = addOrganics(carrion, scaleOrganics(addOrganics(...picks), -1));
     reserve = scaleOrganics(reserve, 1 - grazed.mulm);
     const food = decompose(meal, shares('food'));
     const wasteHour = decompose(waste, shares('waste'));
     const carrionHour = decompose(carrion, shares('carrion'));
     const mulmHour = decompose(reserve, shares('mulm'));
     const debrisHour = decompose(filter.debris, shares('debris', chain.oxygen.media));
-    const flushed = filterFlush(tank, debrisHour.rotted);
-    waste = addOrganics(waste, scaleOrganics(wasteHour.rotted, -1), scaleOrganics(wasteHour.settled, -1), scaleOrganics(wasteHour.trapped, -1), steadyInflow);
+    const { flushed, held } = filterFlush(tank, debrisHour);
+    waste = addOrganics(
+      waste,
+      scaleOrganics(wasteHour.rotted, -1),
+      scaleOrganics(wasteHour.settled, -1),
+      scaleOrganics(wasteHour.trapped, -1),
+      steadyInflow,
+      ...digestion.map(({ feces }) => feces)
+    );
     carrion = addOrganics(carrion, scaleOrganics(carrionHour.rotted, -1));
     filter = {
       ...filter,
       debris: addOrganics(filter.debris, wasteHour.trapped, food.trapped, scaleOrganics(debrisHour.rotted, -1)),
-      septic: addOrganics(filter.septic, debrisHour.rotted, scaleOrganics(flushed, -1)),
+      septic: held,
     };
     reserve = addOrganics(reserve, wasteHour.settled, food.settled, ahead.bloomMulm, scaleOrganics(mulmHour.rotted, -1));
 
