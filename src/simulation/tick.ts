@@ -31,6 +31,8 @@ function collectSystemEffects(
 export interface Settled {
   state: SimulationState;
   held: Effect[];
+  /** Every effect of the hour so far, landed or held. */
+  transfers: Effect[];
 }
 
 /**
@@ -49,6 +51,7 @@ function applyHeld(tank: Settled, effects: Effect[], config: TunableConfig): Set
   return {
     state: applyEffects(tank.state, effects.filter((effect) => !landsLast(effect)), config),
     held: [...tank.held, ...effects.filter(landsLast)],
+    transfers: [...tank.transfers, ...effects],
   };
 }
 
@@ -69,9 +72,13 @@ export function settleEnvironment(state: SimulationState, config: TunableConfig 
     writePassiveResources(draft, config.optics);
     draft.resources.lightByHour[draft.tick % 24] = draft.resources.light;
   });
-  const drifted = applyEffects(opened, collectSystemEffects(opened, 'immediate', config), config);
-  const equipment = processEquipment(drifted, config);
-  return applyHeld({ state: equipment.state, held: [] }, equipment.effects, config);
+  const drift = collectSystemEffects(opened, 'immediate', config);
+  const equipment = processEquipment(applyEffects(opened, drift, config), config);
+  return applyHeld(
+    { state: equipment.state, held: [], transfers: [...drift, ...equipment.toppedOff] },
+    equipment.effects,
+    config
+  );
 }
 
 /** Every step of an hour, in the order it ran, for whatever reads what it did. */
@@ -88,6 +95,8 @@ export interface Hour {
   /** mg/L the hour put in each gas, net of what it took out, but for the air's exchange. */
   source: Record<Gas, number>;
   bodies: BodiesProcessingResult;
+  /** Every effect the hour applied, in the order it ran, each with its cause. */
+  transfers: Effect[];
   /** The tank the hour leaves. */
   end: SimulationState;
 }
@@ -150,8 +159,18 @@ export function runHour(state: SimulationState, config: TunableConfig = DEFAULT_
     living: living.state,
     source,
     bodies,
+    transfers: [...rested.transfers, ...exchange, ...bodies.effects],
     end: applyEffects(bodies.state, bodies.effects, config),
   };
+}
+
+/** The tank an hour left with its alerts checked: each crossing latched and logged. */
+export function raiseAlerts(state: SimulationState, config: TunableConfig = DEFAULT_CONFIG): SimulationState {
+  const { alertState, logs } = checkAlerts(state, config);
+  return produce(state, (draft) => {
+    draft.alertState = alertState;
+    if (logs.length > 0) draft.logs.push(...logs);
+  });
 }
 
 /**
@@ -165,18 +184,5 @@ export function tick(
   state: SimulationState,
   config: TunableConfig = DEFAULT_CONFIG
 ): SimulationState {
-  let newState = runHour(state, config).end;
-
-  // Check alerts after all effects applied
-  const alertResult = checkAlerts(newState, config);
-  newState = produce(newState, (draft) => {
-    // Update alert state (always, to track threshold crossings)
-    draft.alertState = alertResult.alertState;
-    // Add any triggered log entries
-    if (alertResult.logs.length > 0) {
-      draft.logs.push(...alertResult.logs);
-    }
-  });
-
-  return newState;
+  return raiseAlerts(runHour(state, config).end, config);
 }

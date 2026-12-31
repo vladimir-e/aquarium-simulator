@@ -104,6 +104,7 @@ export {
   getDgh,
   getGhMass,
   ResourceRegistry,
+  isOrganicPool,
   AllResources,
   TemperatureResource,
   WaterResource,
@@ -132,8 +133,8 @@ export { addTapWater, blend } from './core/blending.js';
 // Carbonate chemistry
 export { calciteSaturation, carbonatePh, getPh } from './core/carbonate.js';
 
-export type { Effect, EffectTier } from './core/effects.js';
-export { applyEffects } from './core/effects.js';
+export type { Effect, EffectPart, EffectTier } from './core/effects.js';
+export { applyEffects, organicPool } from './core/effects.js';
 export {
   NO_ORGANICS,
   addOrganics,
@@ -146,7 +147,7 @@ export {
   type RecipeConfig,
 } from './core/organics.js';
 
-export { tick } from './tick.js';
+export { raiseAlerts, runHour, tick, type Hour } from './tick.js';
 export { getHourOfDay, getDayNumber } from './core/clock.js';
 
 // Systems

@@ -390,12 +390,20 @@ describe('habitats on one water', () => {
     expect(hour.ammoniaConsumed / (taken('nitrosomonas') + taken('comammox'))).toBeCloseTo(1, 10);
     expect(hour.nitriteConsumed / (taken('nob') + carried)).toBeCloseTo(1, 10);
     expect(hour.nitriteProduced / NH3_TO_NO2_MASS_RATIO).toBeCloseTo(hour.ammoniaConsumed, 12);
+    const across = (of: (taken: Nitrified['taken'][Habitat]) => number): number => sum(HABITATS.map((habitat) => of(hour.taken[habitat])));
+    expect(across(({ ammonia }) => ammonia)).toBeCloseTo(hour.ammoniaConsumed, 12);
+    expect(across(({ nitrite }) => nitrite)).toBeCloseTo(hour.nitriteConsumed, 12);
+    for (const guild of GUILDS) expect(across(({ oxygen }) => oxygen[guild])).toBeCloseTo(hour.oxygenConsumed[guild], 12);
     const inside = (kind: Nitrifier, habitat: Habitat, k: number): number => {
       const u = hour.utilization[kind][habitat];
       return (k * u) / (1 - u);
     };
     for (const habitat of HABITATS) {
       const { flow } = quarters[habitat];
+      const { ammonia: ammoniaTaken, nitrite: nitriteTaken, oxygen: breathedHere } = hour.taken[habitat];
+      expect(ammoniaTaken / (took('nitrosomonas', habitat) + took('comammox', habitat))).toBeCloseTo(1, 10);
+      expect(nitriteTaken / (took('nob', habitat) + hour.carried[habitat])).toBeCloseTo(1, 10);
+      expect((flow * (AMPLE_O2 - hour.oxygen[habitat])) / (breathedHere.aob + breathedHere.nob)).toBeCloseTo(1, 6);
       const breathed =
         sum(
           NITRIFIERS.map(

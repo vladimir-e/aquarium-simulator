@@ -13,14 +13,13 @@ import type { Resources, SimulationState } from '../state.js';
 import type { Filter } from '../equipment/filter.js';
 import type { Substrate } from '../equipment/substrate.js';
 import type { TunableConfig } from '../config/index.js';
-import { TANK_POOLS, mapPools, ORGANIC_POOLS, type OrganicPool } from '../resources/types.js';
+import { mapPools, ORGANIC_POOLS, type OrganicPool } from '../resources/types.js';
 import { decompositionDefaults, ROT_ARRHENIUS_TEMP, type DecompositionConfig } from '../config/decomposition.js';
 import { WASTE_NUTRIENTS } from '../config/nutrients.js';
 import { arrheniusFactor, hourlyDraw, hourlyDraws, monodFactor } from '../core/kinetics.js';
 import { C_TO_CO2_MASS_RATIO, C_TO_O2_MASS_RATIO, MG_PER_G } from '../core/chemistry.js';
 import { addOrganics, scaleOrganics, sumOrganics, type Organics } from '../core/organics.js';
 import { filterFlow, mediaVolume } from '../equipment/filter.js';
-import { sum } from '../core/sum.js';
 import { getPpm } from '../resources/helpers.js';
 import { ammoniaIn, mintAmmonia } from './ammonia.js';
 
@@ -174,22 +173,29 @@ export function owedPaid(
   return oxygenOwed * hourlyDraw(rotRates('waste', { temperature, oxygen }, config).aerobic);
 }
 
-function mineralise(organics: Organics, water: number): Effect[] {
+function mineralise(part: OrganicPool, organics: Organics, water: number): Effect[] {
   const source = 'decomposition';
   return [
-    ...mintAmmonia(ammoniaIn(organics), 'passive', source),
-    ...WASTE_NUTRIENTS.map((nutrient): Effect => ({ tier: 'passive', resource: nutrient, delta: organics.nutrients[nutrient], source })),
-    { tier: 'passive', resource: 'co2', delta: getPpm(organics.carbon * MG_PER_G * C_TO_CO2_MASS_RATIO, water), source },
+    ...mintAmmonia(ammoniaIn(organics), 'passive', source, part),
+    ...WASTE_NUTRIENTS.map((nutrient): Effect => ({ tier: 'passive', resource: nutrient, delta: organics.nutrients[nutrient], source, part })),
+    { tier: 'passive', resource: 'co2', delta: getPpm(organics.carbon * MG_PER_G * C_TO_CO2_MASS_RATIO, water), source, part },
   ];
 }
 
 function poolEffects(pool: OrganicPool, { rotted, settled, trapped, oxygen }: PoolHour, water: number): Effect[] {
   const effects: Effect[] = [
-    { tier: 'passive', resource: pool, delta: scaleOrganics(sumOrganics(rotted, settled, trapped), -1), source: 'decomposition' },
-    { tier: 'passive', resource: 'oxygen', delta: -getPpm(oxygen, water), source: 'decomposition' },
+    { tier: 'passive', resource: pool, delta: scaleOrganics(rotted, -1), source: 'decomposition', part: pool },
+    { tier: 'passive', resource: 'oxygen', delta: -getPpm(oxygen, water), source: 'decomposition', part: pool },
   ];
-  if (settled.grams > 0) effects.push({ tier: 'passive', resource: 'mulm', delta: settled, source: 'settling' });
-  if (trapped.grams > 0) effects.push({ tier: 'passive', resource: 'debris', delta: trapped, source: 'filter' });
+  const move = (organics: Organics, resource: 'mulm' | 'debris', source: string): void => {
+    if (organics.grams <= 0) return;
+    effects.push(
+      { tier: 'passive', resource: pool, delta: scaleOrganics(organics, -1), source, part: pool },
+      { tier: 'passive', resource, delta: organics, source, part: pool }
+    );
+  };
+  move(settled, 'mulm', 'settling');
+  move(trapped, 'debris', 'filter');
   return effects;
 }
 
@@ -199,15 +205,21 @@ export function decomposition(state: SimulationState, config: TunableConfig, oxy
   const hours = decomposePools(state, oxygen, inFilter, config.decomposition);
   const { septic } = state.equipment.filter;
   const { flushed, held, owed: washedOut } = filterFlush(state, hours.debris);
-  const released = sumOrganics(flushed, ...TANK_POOLS.map((pool) => hours[pool].rotted));
   const effects = ORGANIC_POOLS.flatMap((pool) => (hours[pool].met.grams > 0 ? poolEffects(pool, hours[pool], water) : []));
   const kept = sumOrganics(held, scaleOrganics(septic, -1));
   if (kept.grams !== 0) effects.push({ tier: 'passive', resource: 'septic', delta: kept, source: 'filter' });
-  if (released.grams > 0) effects.push(...mineralise(released, water));
+  for (const pool of ORGANIC_POOLS) {
+    const [released, owed] = pool === 'debris' ? [flushed, washedOut] : [hours[pool].rotted, hours[pool].owed];
+    if (released.grams > 0) effects.push(...mineralise(pool, released, water));
+    if (owed > 0) effects.push({ tier: 'passive', resource: 'oxygenOwed', delta: owed, source: 'airless-rot', part: pool });
+  }
 
-  const owed = washedOut + sum(TANK_POOLS.map((pool) => hours[pool].owed));
   const paid = owedPaid(state.resources, oxygen, config.decomposition);
-  if (owed !== paid) effects.push({ tier: 'passive', resource: 'oxygenOwed', delta: owed - paid, source: 'airless-rot' });
-  if (paid > 0) effects.push({ tier: 'passive', resource: 'oxygen', delta: -getPpm(paid, water), source: 'airless-rot' });
+  if (paid > 0) {
+    effects.push(
+      { tier: 'passive', resource: 'oxygenOwed', delta: -paid, source: 'airless-rot' },
+      { tier: 'passive', resource: 'oxygen', delta: -getPpm(paid, water), source: 'airless-rot' }
+    );
+  }
   return effects;
 }

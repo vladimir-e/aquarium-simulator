@@ -3,4 +3,4 @@ export { KEEPER_HOUR, dayOf } from './schedule.js';
 export { doChore, type ChoreResult } from './chores.js';
 export { historyOf, joinHistory, lastSamples, type History, type Mark } from './history.js';
 export { isAlert, type Tallies } from './tallies.js';
-export { SAMPLE_HOUR, runForward, type Run, type RunLength, type RunOptions } from './run-forward.js';
+export { SAMPLE_HOUR, openKeeper, runForward, type Run, type RunLength, type RunOptions } from './run-forward.js';
