@@ -20,8 +20,8 @@ function Reading({ reading, tank }: { reading: ReadingId; tank: LabTank }): Reac
   const gauge = gaugeOf(reading);
   const { reads, edges } = standingOf(tank);
   const value = GAUGES[gauge].read(tank.state) === null ? null : reads[gauge];
-  const measure = value === null ? null : measureOf(gauge, edges);
   const severity = severityOf(gauge, value, edges);
+  const measure = severity && measureOf(gauge, edges);
   const fill = measure && Math.max(0.02, Math.min(1, measure(value!)));
   const { low, high } = edges[gauge] ?? {};
   const { name, unit } = GAUGES[gauge];
