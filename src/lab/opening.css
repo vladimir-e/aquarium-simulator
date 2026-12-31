@@ -1,0 +1,63 @@
+.opening {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#fbfdfd, #f0f4f6 46%, var(--bench));
+}
+
+.opening header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 52px;
+  padding: 0 20px;
+}
+
+.opening header i {
+  width: 1px;
+  height: 22px;
+  background: var(--hairline);
+}
+
+.opening header b {
+  padding: 0 6px;
+  font-weight: 640;
+  font-size: 15.5px;
+}
+
+.opening [role='alert'] {
+  position: absolute;
+  left: 28px;
+  top: 74px;
+  width: 340px;
+}
+
+.opening h1 {
+  font: 660 27px/1.1 var(--sans);
+  letter-spacing: -0.02em;
+}
+
+.opening p {
+  margin: 8px 0 24px;
+  font-size: 14.5px;
+  line-height: 1.42;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+
+.opening :is(button, a) {
+  display: inline-block;
+  height: 44px;
+  margin-right: 8px;
+  padding: 0 20px;
+  border-radius: 22px;
+  font: 600 15px/44px var(--sans);
+}
+
+.opening button {
+  background: var(--ink);
+  color: #fff;
+}
+
+.opening a {
+  box-shadow: inset 0 0 0 1px var(--hairline);
+}

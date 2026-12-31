@@ -48,7 +48,8 @@ const later = runForward(state, { keeper, config: DEFAULT_CONFIG, days: 30 });
 
 ```bash
 npm install
-npm run ui
+npm run ui    # the console
+npm run lab   # the lab: a living tank, and everything a keeper does to it
 ```
 
 ## Validation and scenarios
