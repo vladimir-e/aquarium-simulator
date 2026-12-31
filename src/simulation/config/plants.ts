@@ -178,9 +178,12 @@ export const plantsDefaults: PlantsConfig = {
   growthEfficiency: 0.8,
   reserveCapacity: 0.2,
   storeFillDays: 4.25,
-  // A flora closes 5 % of its deficit an hour at 25 °C, a sick plant back to
-  // full in a few days, and a point costs it an hour of its upkeep there.
-  healingRate: 0.035,
+  // A flora mends a hurt leaf by growing past it, so its repair runs at its own
+  // tissue's pace: this is a leaf at growth rate 1, scaled by the species'. Such
+  // a plant beaten down to condition 40 stands near full again a fortnight on,
+  // which is what keepers wait; an anubias takes a month of it and the film a
+  // few days. A point costs it an hour of its upkeep at 25 °C.
+  healingRate: 0.005,
   healingCost: 1.4,
   // Plants share one composition, macrophyte dry-weight figures × 1.25 for ash.
   // N: PCLake submerged vegetation 1.0–3.5 % (Janse 2005); Gerloff 1975 culture
@@ -221,8 +224,9 @@ export const plantsDefaults: PlantsConfig = {
   phBenefitPeak: 0.125,
 
   // 2 %/h is the melt of a plant at condition 0, an e-fold every two days.
-  // Squared in the deficit it is 0.5 %/h at condition 50 and 0.08 %/h at 80,
-  // so a plant relit before its condition collapses keeps most of itself.
+  // Cubed in the deficit it is 0.25 %/h at condition 50 and 0.016 %/h at 80, so
+  // a plant relit before its condition collapses keeps most of itself, and one
+  // merely short of food drops a leaf now and then rather than melting.
   maxSheddingRate: 0.02,
 };
 
@@ -276,7 +280,7 @@ export const plantsConfigMeta: PlantsConfigMeta[] = [
   { key: 'growthEfficiency', label: 'Growth Efficiency (κ_G)', unit: '', min: 0.5, max: 0.95, step: 0.05 },
   { key: 'reserveCapacity', label: 'Full Reserve (E_m)', unit: 'g/g', min: 0.05, max: 0.6, step: 0.01 },
   { key: 'storeFillDays', label: 'Store Fill Time', unit: 'days at 20 °C', min: 0.25, max: 14, step: 0.25 },
-  { key: 'healingRate', label: 'Healing Rate', unit: '/hr at 20 °C', min: 0, max: 0.5, step: 0.005 },
+  { key: 'healingRate', label: 'Healing Rate', unit: '/hr at 20 °C, growth rate 1', min: 0, max: 0.5, step: 0.001 },
   { key: 'healingCost', label: 'Healing Cost', unit: 'h upkeep at 20 °C/pt', min: 0.05, max: 10, step: 0.05 },
 
   // Vitality stressor severities

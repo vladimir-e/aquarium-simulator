@@ -89,6 +89,7 @@ export {
 export {
   computeVitality,
   hardened,
+  HEALTHY_CONDITION,
   type VitalityFactor,
   type VitalityInput,
   type VitalityResult,

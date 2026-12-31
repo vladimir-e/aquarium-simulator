@@ -4,6 +4,7 @@ import {
   dailyLightEdge,
   floraBenefits,
   floraPace,
+  floraRepair,
   floraStressors,
   growthTaper,
   loseFlora,
@@ -110,9 +111,13 @@ describe('shedShare', () => {
     expect(shedShare(0, config)).toBe(config.maxSheddingRate);
   });
 
-  it('follows the square of the condition deficit', () => {
-    expect(shedShare(50, config)).toBeCloseTo(shedShare(0, config) / 4, 12);
-    expect(shedShare(90, config)).toBeCloseTo(shedShare(0, config) / 100, 12);
+  it('follows the cube of the condition deficit', () => {
+    expect(shedShare(50, config)).toBeCloseTo(shedShare(0, config) / 8, 12);
+    expect(shedShare(90, config)).toBeCloseTo(shedShare(0, config) / 1000, 12);
+  });
+
+  it('leaves a flora merely short of food losing a thousandth of what a melting one does', () => {
+    expect(shedShare(80, config) / shedShare(0, config)).toBeLessThan(0.01);
   });
 
   it('is smooth in condition: no step anywhere, and flat as it leaves 100', () => {
@@ -121,7 +126,7 @@ describe('shedShare', () => {
     for (let condition = 99.9; condition > 0; condition -= 0.1) {
       const now = shedShare(condition, config);
       expect(now).toBeGreaterThan(previous);
-      expect(now - previous).toBeLessThan(top * 0.0021);
+      expect(now - previous).toBeLessThan(top * 0.0031);
       previous = now;
     }
     expect(shedShare(99.9, config) / top).toBeLessThan(1e-5);
@@ -213,5 +218,25 @@ describe('the channels a plant and a bloom share', () => {
     expect(earned(0, 10)).toBeCloseTo(earned(0, 0), 12);
     expect(earned(0.05, 10)).toBeGreaterThan(earned(0.05, 2));
     expect(earned(0.05, 2)).toBeGreaterThan(earned(0, 2));
+  });
+});
+
+describe('floraRepair', () => {
+  it('paces a flora’s repair by its own growth rate, keeping the price', () => {
+    const slow = floraRepair(plantTraits('anubias'), plantsDefaults);
+    const quick = floraRepair(plantTraits('monte_carlo'), plantsDefaults);
+    expect(slow.healingRate).toBeCloseTo(plantsDefaults.healingRate * PLANT_SPECIES_DATA.anubias.growthRate, 12);
+    expect(quick.healingRate / slow.healingRate).toBeCloseTo(
+      PLANT_SPECIES_DATA.monte_carlo.growthRate / PLANT_SPECIES_DATA.anubias.growthRate,
+      12
+    );
+    expect(slow.healingCost).toBe(plantsDefaults.healingCost);
+  });
+
+  it('mends a bloom faster than any plant on the roster', () => {
+    const fastest = Math.max(...Object.values(PLANT_SPECIES_DATA).map((species) => species.growthRate));
+    expect(floraRepair(ALGAE.film, plantsDefaults).healingRate).toBeGreaterThan(
+      floraRepair({ growthRate: fastest }, plantsDefaults).healingRate
+    );
   });
 });

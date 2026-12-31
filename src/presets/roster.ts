@@ -55,7 +55,7 @@ const starterRoutine = over(1, undefined, [{ every: 2, action: change(0.3) }, sc
 export const STARTER_KIT: Preset = {
   id: 'starter-kit',
   name: 'Starter Kit',
-  blurb: 'The cheapest kit in the shop, with fish in it from the second day. Water changes are all that keeps them alive.',
+  blurb: 'The cheapest kit in the shop, with fish in it from the second day. Nothing but the water changes holds its nitrate down.',
   tank: {
     tankCapacity: 20,
     tapKh: 6,

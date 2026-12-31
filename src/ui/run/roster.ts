@@ -17,6 +17,7 @@ import {
   type PlantSpecies,
   FISH_SPECIES_DATA,
   fishMass,
+  HEALTHY_CONDITION,
 } from '../../simulation/index.js';
 import { fishTitle, type FryBatch, type Gut, type SpeciesGroup } from './livestock.js';
 import {
@@ -31,8 +32,8 @@ import { worstMember, type Status } from './status.js';
 import type { LedgerTarget } from './ledger.js';
 import type { ReadingBand } from './water.js';
 
-/** The engine calls 60 and up healthy, on the 0–100 axis every organism is scored on. */
-export const CONDITION_BAND: ReadingBand = { from: 0.6, to: 1 };
+/** The healthy stretch of the 0–100 axis every organism is scored on. */
+export const CONDITION_BAND: ReadingBand = { from: HEALTHY_CONDITION / 100, to: 1 };
 
 export type SpeciesId = FishSpecies | PlantSpecies;
 

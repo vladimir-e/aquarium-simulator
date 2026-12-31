@@ -91,14 +91,23 @@ describe('readLedger', () => {
     expect(ledger.net).toBeCloseTo(breakdown.net * 24, 8);
   });
 
-  it('balances: what helps less what hurts is the number it prints', () => {
+  it('balances: what it earns less what hurts is the number it prints, and what helps is what it would earn whole', () => {
     for (const state of [
       tank([makeFish({ id: 'fish_a_1' })]),
       tank([starving(makeFish({ id: 'fish_a_1', gut: NO_ORGANICS }))], 20),
     ]) {
       const ledger = fishLedger(state);
-      expect(ledger.helps - ledger.hurts).toBeCloseTo(ledger.net, 6);
+      expect((ledger.earning ?? 0) - ledger.hurts).toBeCloseTo(ledger.net, 6);
+      expect(ledger.helps).toBeGreaterThanOrEqual(ledger.earning ?? 0);
     }
+  });
+
+  it('names a whole fish’s benefits at what they would give, and earns nothing against them', () => {
+    const ledger = fishLedger(tank([makeFish({ id: 'fish_a_1', health: 100 })]));
+
+    expect(ledger.helping.map((factor) => factor.key)).toContain('oxygen');
+    expect(ledger.helps).toBeGreaterThan(0);
+    expect(ledger.earning).toBeNull();
   });
 
   it('sorts each column worst-first, so the reason is the top line', () => {
@@ -465,7 +474,7 @@ describe('readLedger', () => {
       expect(ledger.trend).toBe(projectedTrend(next.algae[kind].condition - state.algae[kind].condition));
       expect(ledger.coverage!.note).toBe(projectedTrend(bloomCoverage(next, kind) - bloomCoverage(state, kind)));
       expect(ledger.net).toBeCloseTo(vitality.breakdown.net * 24, 10);
-      expect(ledger.helps - ledger.hurts).toBeCloseTo(ledger.net, 10);
+      expect((ledger.earning ?? 0) - ledger.hurts).toBeCloseTo(ledger.net, 10);
       state = next;
     }
   });

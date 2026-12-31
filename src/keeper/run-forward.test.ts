@@ -168,7 +168,16 @@ describe('runForward', () => {
 
     expect(first.state.equipment.filter.enabled).toBe(false);
     expect(second.state).toStrictEqual(whole.state);
-    expect(joinHistory(first.history, second.history)).toStrictEqual(whole.history);
+
+    // The grams and litres a keeper tallies are running sums, so halving the
+    // run re-associates them and the last place can differ; everything else is
+    // the same history.
+    const { tallies: joined, ...rest } = joinHistory(first.history, second.history);
+    const { tallies: straight, ...through } = whole.history;
+    expect(rest).toStrictEqual(through);
+    expect(joined.foodFedG).toBeCloseTo(straight.foodFedG, 12);
+    expect(joined.waterChangedL).toBeCloseTo(straight.waterChangedL, 12);
+    expect({ ...joined, foodFedG: 0, waterChangedL: 0 }).toStrictEqual({ ...straight, foodFedG: 0, waterChangedL: 0 });
   });
 
   it('samples the tank once a day, and at any tick asked for but the first', () => {

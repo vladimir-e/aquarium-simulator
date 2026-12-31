@@ -60,7 +60,7 @@ import {
 } from '../systems/nutrients.js';
 import { computePlantVitality } from '../systems/plant-vitality.js';
 import { buyOffshoot, stepFlora, storeRequest, takeUp, type FloraFluxes, type FloraStep } from '../systems/flora-budget.js';
-import { floraPace, growthTaper, loseFlora } from '../systems/flora.js';
+import { floraPace, floraRepair, growthTaper, loseFlora } from '../systems/flora.js';
 import { NO_STRESS, oxygenPace, repairAsked, totalBurned } from '../systems/reserve.js';
 import { calculateO2Saturation } from '../core/gases.js';
 import type { VitalityResult } from '../systems/vitality.js';
@@ -161,12 +161,14 @@ export function openFlora(state: SimulationState, config: TunableConfig, carbon:
   const pools = tankPools(state);
   const bloomStress = allelopathy(state.plants, waterVolume, config.algae);
   const speciesHour = perSpecies((species) => ({
+    traits: plantTraits(species),
     pace: floraPace(plantTraits(species), resources.temperature),
     draws: poolDraws(pools, plantFeeder(species, nutrientsConfig)),
   }));
   const plants = state.plants.map((plant, i) => {
-    const { pace, draws } = speciesHour(plant.species);
+    const { traits, pace, draws } = speciesHour(plant.species);
     return {
+      traits,
       budget: plant.budget,
       condition: plant.condition,
       p: unitParams(plant, plantsConfig),
@@ -244,7 +246,7 @@ export function openFlora(state: SimulationState, config: TunableConfig, carbon:
     ...uptakeBy('algae', algaeUptake, algaeUptake),
   ];
 
-  const budgets = flora.map(({ budget, condition, p, pace, room, stress }, i) => {
+  const budgets = flora.map(({ budget, condition, p, pace, room, stress, traits }, i) => {
     const fed = takeUp(budget, delivery.delivered[i]);
     return {
       fed,
@@ -253,7 +255,7 @@ export function openFlora(state: SimulationState, config: TunableConfig, carbon:
         tau: pace.tau,
         room,
         stress,
-        healing: repairAsked(fed, p, condition, pace.supply, plantsConfig),
+        healing: repairAsked(fed, p, condition, pace.supply, floraRepair(traits, plantsConfig)),
       },
     };
   });

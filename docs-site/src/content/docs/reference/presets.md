@@ -13,7 +13,7 @@ tap, and what it grows into is the preset.
 | Preset | Age | What it is |
 |---|---|---|
 | `bare` | new | 40 L of tap water, and no kit at all |
-| `starter-kit` | 2 weeks | 20 L on a sponge filter with no heater, six guppies in from the second day. Ammonia is past its worst and nitrite is on its way up. The guppies live through the cycle on a water change every other day; stop the changes and nitrite passes 5 ppm and they are dead inside a month |
+| `starter-kit` | 2 weeks | 20 L on a sponge filter with no heater, six guppies in from the second day. Ammonia is past its worst and nitrite is on its way up. A water change every other day holds nitrite near 1 ppm; stop the changes and it peaks near 4.5, which the guppies live through, and nitrate climbs month after month with nothing to take it out |
 | `aquascape-start` | 3 weeks | 60 L on aqua soil under bright light and CO₂, two carpets and a fern just rooting. No fish, and hardly a nitrifier |
 | `community` | 7 months | 285 L on a canister: angelfish, neons, guppies and corydoras over easy plants |
 | `low-tech-planted` | 6 months | 75 L on aqua soil, swords and epiphytes under a modest light, neons and corydoras |

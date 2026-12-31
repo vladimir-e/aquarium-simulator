@@ -269,11 +269,7 @@ export const STORIES: readonly Story[] = [
           }
         ),
         says('the fish sicken, and in the cycled tank do not', sick < 50 && well > 90, `health down to ${sick.toFixed(0)} % against ${well.toFixed(0)}`),
-        says('most are lost, and in the cycled tank none', left < TETRAS / 2 && kept === TETRAS, `${left} of ${TETRAS} left, against ${kept}`, {
-          asks: 'do ten days over 2 ppm of nitrite, in three weeks over half a ppm, kill neon tetras, or only sicken them?',
-          excuses: 'health falling under half, and in the cycled tank none lost',
-          within: sick < 50 && kept === TETRAS,
-        }),
+        says('most are lost, and in the cycled tank none', left < TETRAS / 2 && kept === TETRAS, `${left} of ${TETRAS} left, against ${kept}`),
       ];
     },
   }),
@@ -283,17 +279,26 @@ export const STORIES: readonly Story[] = [
     days: 21,
     tanks: { rationed: crowd, overfed: overfed(5, crowd), aired: { ...overfed(5, crowd), befalls: airPumped } },
     check: ({ rationed, overfed: fouled, aired }) => {
-      const [waste, least] = [fouled.peak('waste'), fouled.low('o2')];
-      const settled = (tank: Life): number => tank.peak('mulm').value + tank.peak('debris').value;
+      const least = fouled.low('o2');
+      // The sentence runs overfeed → waste piles up → the water fouls → the
+      // fish die, so what it is about is read at the last sample with every
+      // fish in both tanks still alive.
+      const intact = Math.min(fouled.intactUntil, rationed.intactUntil);
+      const [piled, cleared] = [fouled.atHour('rotting', intact), rationed.atHour('rotting', intact)];
       const [nh3, held] = [fouled.peak('nh3'), rationed.peak('nh3')];
       const [no2, stood] = [fouled.peak('no2'), rationed.peak('no2')];
       const [left, kept] = [fouled.at('fish', 21) / fouled.at('fish', 1), rationed.at('fish', 21) / rationed.at('fish', 1)];
       return [
-        says('waste piles up', waste.value > 5 * rationed.peak('waste').value, `${on(waste, 1, 'g')} against ${rationed.peak('waste').value.toFixed(1)}`, {
-          asks: 'does an overfed tank’s waste stand in its water, or do the bed and the filter take it as fast as it falls, as ours do, the dead apart?',
-          excuses: 'over two and a half times the ration’s in the bed and the filter together',
-          within: settled(fouled) > 2.5 * settled(rationed),
-        }),
+        says(
+          'waste piles up',
+          piled.value > 5 * cleared.value,
+          `${fixed(piled.value, 1)} g rotting on day ${piled.day}, against ${fixed(cleared.value, 1)}`,
+          {
+            asks: 'can three days of five times the food lay down five times the rot, against a bed and a filter already holding six months of it?',
+            excuses: 'over twice the ration’s rotting by then',
+            within: piled.value > 2 * cleared.value,
+          }
+        ),
         says(
           'nitrite passes its alert line, and on the ration never does',
           no2.value > fouled.lines.nitrite && stood.value < rationed.lines.nitrite,
@@ -462,6 +467,11 @@ export const STORIES: readonly Story[] = [
       const gone = PLANTS.map((species) => Array.from({ length: 90 }, (_, i) => i + 1).find((day) => dark.alive(species, day) === 0) ?? Infinity);
       return [
         says('a week costs no plant its life', PLANTS.every((species) => week.alive(species, 30) >= week.alive(species, 1)), PLANTS.map((species) => `${species.replace('_', ' ')} ${week.alive(species, 1)} → ${week.alive(species, 30)}`).join(', ')),
+        says(
+          'they green up over the weeks, not the days: four days after the lamps are back they are still short of full',
+          week.at('plant_cond', 12) < 95,
+          `condition ${week.low('plant_cond').value.toFixed(0)} % at its lowest, ${week.at('plant_cond', 12).toFixed(0)} on day 12 and ${week.at('plant_cond', 21).toFixed(0)} on day 21`
+        ),
         says('and three weeks on they stand healthy and larger', week.at('plant_cond', 30) > 95 && week.at('plant_size', 30) > week.at('plant_size', 1), `condition ${week.low('plant_cond').value.toFixed(0)} % at its lowest, ${week.at('plant_cond', 30).toFixed(0)} on day 30`),
         says('in the dark for good, the carpet goes first and the anubias last', gone.every((day, i) => i === 0 || day > gone[i - 1]!), PLANTS.map((species, i) => `${species.replace('_', ' ')} on day ${gone[i]}`).join(', ')),
         says('none in its first ten days, and all inside ten weeks', gone[0]! > 10 && gone.at(-1)! <= 70, `days ${gone[0]} to ${gone.at(-1)}`),

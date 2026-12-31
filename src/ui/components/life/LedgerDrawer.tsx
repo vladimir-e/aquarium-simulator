@@ -23,7 +23,9 @@ function signed(value: number, sign: '+' | '−', decimals = LEDGER_DECIMALS): s
 /**
  * One side of the ledger. The bar is each factor against the largest on the
  * page, so the two columns are read against each other rather than each
- * against itself — the point of the drawer is which side is winning.
+ * against itself — the point of the drawer is which side is winning. The
+ * helping side is what the surroundings offer at a whole deficit, so `earning`
+ * carries what the organism is actually drawing of it.
  */
 function Column({
   title,
@@ -31,12 +33,14 @@ function Column({
   total,
   sign,
   scale,
+  earning = null,
 }: {
   title: string;
   factors: LedgerFactor[];
   total: number;
   sign: '+' | '−';
   scale: number;
+  earning?: number | null;
 }): React.JSX.Element {
   return (
     <div className="flex min-w-0 flex-col gap-1">
@@ -60,6 +64,12 @@ function Column({
         <span className="text-ink-3">sum</span>
         <span className="tabular-nums text-ink-2">{signed(total, sign)}</span>
       </div>
+      {earning !== null && (
+        <div className="flex items-baseline justify-between text-[13px]">
+          <span className="text-ink-3">earning</span>
+          <span className="tabular-nums text-ink-2">{signed(earning, sign)}</span>
+        </div>
+      )}
     </div>
   );
 }
@@ -218,6 +228,7 @@ export function LedgerDrawer({
               total={ledger.helps}
               sign="+"
               scale={scale}
+              earning={ledger.earning}
             />
             <Column
               title="Hurting"

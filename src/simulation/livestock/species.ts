@@ -1,5 +1,6 @@
 import type { DebParams } from '../systems/deb.js';
-import type { ToxinVector } from '../config/livestock.js';
+import { livestockDefaults, type Toxin, type ToxinVector } from '../config/livestock.js';
+import { toxinEdgeFromLC50 } from './lethal.js';
 import { HOURS_PER_DAY } from '../core/clock.js';
 import { bandThermal, thermalPace, type ThermalPace, type ThermalParams } from '../core/kinetics.js';
 import {
@@ -107,6 +108,19 @@ export interface FishSpeciesData extends AnimalTraits {
 }
 
 /**
+ * A species' own edges, read from the 96-hour LC50s published for it or for
+ * its nearest kin: free NH₃ and nitrite as the water carries them, ppm. Left
+ * out, a species stands on the table's edge and so on the cardinal tetra's.
+ */
+const fromLC50 = (hardiness: number, lc50: Partial<ToxinVector>): Partial<ToxinVector> =>
+  Object.fromEntries(
+    Object.entries(lc50).map(([toxin, level]) => [
+      toxin,
+      toxinEdgeFromLC50(level, hardiness, livestockDefaults[`${toxin as Toxin}StressSeverity`]),
+    ])
+  );
+
+/**
  * Species catalog with characteristics for each fish type.
  *
  * Piscivores swallow prey up to 32–46 % of their length. At 45 % a 30 mm guppy
@@ -167,6 +181,12 @@ export const FISH_SPECIES_DATA: Record<FishSpecies, FishSpeciesData> = {
     phRange: [6.8, 8.5],
     ghRange: [6, 25],
     maxTurnover: 13, // Hardy, tolerates a lot
+    // Its own: 1.17 ppm free NH₃ (42.45 total) in Forneck et al., Acta Biol.
+    // Colomb. 28:57, 2023; 30.2 ppm NO₂⁻ at 19 ppm chloride in Doleželová et
+    // al., Acta Vet. Brno 80:309, 2011. The shared anchor's 1.1 ppm is a
+    // chloride-poor figure and the engine carries no chloride, so part of the
+    // gap between a guppy and a neon in one tank may be water, not species.
+    toxinEdges: fromLC50(0.8, { ammonia: 1.17, nitrite: 30.2 }),
     gape: 0.45,
     // Livebearer: the female carries the clutch through its gestation, out
     // of reach, and drops free-swimming fry.
@@ -184,6 +204,12 @@ export const FISH_SPECIES_DATA: Record<FishSpecies, FishSpeciesData> = {
     phRange: [6.0, 8.0],
     ghRange: [3, 15],
     maxTurnover: 10, // Tall body catches current, but its canonical home is a big canister tank
+    // Nearest kin: the two cichlids of Souza-Bastos et al. (Hydrobiologia
+    // 789:143, 2017) run 0.050 mM NH₃ (Apistogramma agassizii) and 0.103
+    // (Astronotus ocellatus); their geometric mean, 0.0718 mM, is 1.22 ppm.
+    // The same study reads the cardinal tetra at 0.019 mM, 0.32 ppm, close to
+    // the anchor's own 0.36.
+    toxinEdges: fromLC50(0.4, { ammonia: 1.22 }),
     gape: 0.25,
     // Substrate-spawner: a pair cleans a leaf and fans and guards the eggs together.
     breeding: {
@@ -203,6 +229,11 @@ export const FISH_SPECIES_DATA: Record<FishSpecies, FishSpeciesData> = {
     phRange: [6.0, 8.0],
     ghRange: [2, 15],
     maxTurnover: 15, // Bottom dweller, appreciates current
+    // Its own genus: Corydoras schwartzi was the most ammonia-tolerant of the
+    // eleven in Souza-Bastos et al. (Hydrobiologia 789:143, 2017) at 0.146 mM
+    // NH₃, 2.49 ppm, with the air it gulps left to it — shut off from the
+    // surface it stands half that.
+    toxinEdges: fromLC50(0.7, { ammonia: 2.49 }),
     gape: 0.2,
     // Egg-depositor: presses eggs high onto the glass, and leaves them.
     breeding: {

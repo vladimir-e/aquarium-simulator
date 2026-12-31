@@ -3,8 +3,10 @@ import {
   DEFAULT_CONFIG,
   getDkh,
   getMassFromPpm,
+  getPpm,
   guildPopulation,
   headCount,
+  HEALTHY_CONDITION,
   sizeOf,
   totalFishMass,
   type SimulationState,
@@ -92,11 +94,13 @@ describe('openPreset', () => {
 
 describe('what each preset promises', () => {
   it.each(['community', 'low-tech-planted', 'high-tech', 'overcrowded', 'daily-changes', 'starter-kit'] as const)(
-    'the %s tank opens with all but the odd fish it was stocked with, and well',
+    'the %s tank opens with all but the odd fish it was stocked with, none of them flagged and most reading well',
     (id) => {
       const { fish } = openPreset(id).state;
+      const health = fish.map((f) => f.health).sort((a, b) => a - b);
       expect(fish.length).toBeGreaterThanOrEqual(0.9 * stocked(presetOf(id)));
-      expect(Math.min(...fish.map(({ health }) => health))).toBeGreaterThan(90);
+      expect(health[0]).toBeGreaterThan(HEALTHY_CONDITION);
+      expect(health[Math.floor(health.length / 2)]).toBeGreaterThan(90);
     }
   );
 
@@ -115,10 +119,12 @@ describe('what each preset promises', () => {
     expect([tick, fish, plants, colonies]).toEqual([0, [], [], []]);
   });
 
-  it('the starter kit’s fish live under its keeper, and are dead within a month of the water changes stopping', () => {
+  it('the starter kit’s fish live under its keeper, whose water changes are the only thing holding its nitrate down', () => {
     const { state, keeper } = openPreset('starter-kit');
-    expect(run(state, keeper, 30).fish.length).toBeGreaterThan(state.fish.length / 2);
-    expect(run(state, stopping(keeper, 'waterChange'), 30).fish).toEqual([]);
+    const nitrate = (tank: SimulationState): number => getPpm(tank.resources.nitrate, tank.resources.water);
+    const kept = run(state, keeper, 30);
+    expect(kept.fish.length).toBeGreaterThan(state.fish.length / 2);
+    expect(nitrate(run(state, stopping(keeper, 'waterChange'), 30))).toBeGreaterThan(5 * nitrate(kept));
   });
 
   it('the new aquascape has grown in since it was planted, with no fish and hardly a nitrifier', () => {

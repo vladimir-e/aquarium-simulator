@@ -122,6 +122,21 @@ export const READINGS = {
   },
   /** What the filter's media have trapped. */
   debris: { name: 'filter debris', unit: 'g', read: (s: SimulationState): number => s.equipment.filter.debris.grams },
+  /**
+   * Everything lying about the tank with rotting ahead of it, wherever it has
+   * come to rest: food never eaten, the waste still in the water, the bed's
+   * mulm and the filter's debris. Bodies are counted apart — they are what a
+   * fouled tank leaves, not what fouls it.
+   */
+  rotting: {
+    name: 'rotting',
+    unit: 'g',
+    read: ({ resources, equipment }: SimulationState): number =>
+      resources.food.grams +
+      resources.waste.grams +
+      (equipment.substrate.type === 'none' ? 0 : equipment.substrate.organicReserve.grams) +
+      equipment.filter.debris.grams,
+  },
   filter_flow: { name: 'filter flow', unit: 'L/h', read: ({ equipment, tank }: SimulationState): number => filterFlow(equipment.filter, tank.capacity) },
   plants: { name: 'plants', unit: '#', read: (s: SimulationState): number => s.plants.length },
   /** Units that died since the tank's log began: not those pulled, nor what a trim took. */
