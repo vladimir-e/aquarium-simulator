@@ -105,7 +105,7 @@ describe('a lethal temperature and the edge it rates', () => {
     expect(warmed).toBeCloseTo(36, 1);
   });
 
-  it('is the edge itself where an animal lives there however long', () => {
+  it('is the edge itself where the figure is of what it lives in', () => {
     expect(coldEdge({ lives: 7 }, 2)).toBe(7);
     expect(heatEdge({ lives: 32 }, 2)).toBe(32);
   });

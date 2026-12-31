@@ -70,8 +70,8 @@ export const COLONY_SPECIES_DATA: Record<ColonySpecies, ColonySpeciesData> = {
     name: 'Pest Snail',
     hardiness: 0.7,
     temperatureRange: [15, 30],
-    // No figure could be opened. It winters outdoors across the temperate world,
-    // which is all that sets its cold.
+    // No figure could be opened. The cold is a bound set by hand: it winters
+    // outdoors across the temperate world.
     thermalEdges: fromLethal({ cold: { lives: 4 }, heat: { held: 30 + LETHAL_PAST_BAND.heat } }),
     phRange: [6.5, 9],
     ghRange: [4, 30],
@@ -110,10 +110,11 @@ export const COLONY_SPECIES_DATA: Record<ColonySpecies, ColonySpeciesData> = {
     name: 'Cherry Shrimp',
     hardiness: 0.5,
     temperatureRange: [18, 28],
-    // Its nearest kin in Korea winter in water of 4 °C, by the US Fish and
-    // Wildlife Service's 2025 risk summary. The heat is Caridina leucosticta's,
-    // 35.7–36 in the table Ravaux et al. gather (J. Therm. Biol. 129:104121,
-    // 2025); its own kind has been grown at 32 (Tropea et al., PLoS ONE
+    // The cold is a bound, not a limit: its nearest kin in Korea winter in water
+    // of 4 °C, by the US Fish and Wildlife Service's 2025 risk summary. The heat
+    // is Caridina leucosticta's, 35.7–36 in the table Ravaux et al. gather (J.
+    // Therm. Biol. 129:104121, 2025), which could not be opened again to check
+    // that its animals were held 96 h; its own kind has been grown at 32 (Tropea et al., PLoS ONE
     // 10:e0119468, 2015).
     thermalEdges: fromLethal({ cold: { lives: 4 }, heat: { held: 35.9 } }),
     phRange: [6.5, 8],
@@ -134,7 +135,7 @@ export const COLONY_SPECIES_DATA: Record<ColonySpecies, ColonySpeciesData> = {
     name: 'Amano Shrimp',
     hardiness: 0.6,
     temperatureRange: [18, 26],
-    // Its own in the heat, 37.2–37.4 in the same table; the cold is the cherry's.
+    // Its own in the heat, 37.2–37.4 in the same table; the cold is the cherry's bound.
     thermalEdges: fromLethal({ cold: { lives: 4 }, heat: { held: 37.3 } }),
     phRange: [6.5, 8],
     ghRange: [6, 15],

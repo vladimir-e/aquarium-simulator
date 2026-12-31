@@ -2,7 +2,7 @@
  * The span every stocked species tolerates, for the readings the engine has no
  * threshold of its own on. Outside it the engine harms the species named here
  * — pH and GH by a stressor, temperature by what its thermal performance curve
- * takes off its supply — so this is the tank's own band and not a comfort range
+ * takes off its supply and, further out, by a stressor of its own — so this is the tank's own band and not a comfort range
  * invented for a panel. An unstocked tank has none.
  */
 

@@ -128,7 +128,7 @@ export const fromLethal = ({ cold, heat }: { cold: ThermalFigure; heat: ThermalF
   heatEdge(heat, livestockDefaults.heatStressSeverity),
 ];
 
-/** °C past a neon's band that the cardinal tetra's LT50s stand: how far past its own a species without a figure is given. */
+/** °C past a neon's hand-set band that the cardinal tetra's LT50s, as read below, stand: how far past its own a species without a figure is given. */
 export const LETHAL_PAST_BAND = { cold: 1.4, heat: 6.7 } as const;
 
 /**
@@ -147,7 +147,10 @@ export const FISH_SPECIES_DATA: Record<FishSpecies, FishSpeciesData> = {
     hardiness: 0.5,
     temperatureRange: [21, 27],
     // Its congener the cardinal tetra's, held 96 h from 25 °C (Oliveira et al.,
-    // Acta Amazonica 38:773, 2008).
+    // Acta Amazonica 38:773, 2008). The heat is the 33.7 of its results and Table
+    // 3, the fitted LT50 beside the 19.6; the abstract says 33.3, and the deaths in
+    // Table 2, 25 % at 31 and 63 % at 33, put half nearer 32.3. LETHAL_PAST_BAND
+    // is measured to it, so the heat of the betta and both snails rides on it.
     thermalEdges: fromLethal({ cold: { held: 19.6 }, heat: { held: 33.7 } }),
     phRange: [5.0, 8.0],
     ghRange: [1, 12],
@@ -196,10 +199,11 @@ export const FISH_SPECIES_DATA: Record<FishSpecies, FishSpeciesData> = {
     name: 'Guppy',
     hardiness: 0.8,
     temperatureRange: [18, 30],
-    // Its own: an upper incipient lethal temperature "slightly above 32 °C"
-    // (Gibson, Can. J. Zool. 32:393, 1954), read as 32.5. The cold is no trial's:
-    // the US Fish and Wildlife Service's 2026 risk summary has it unable to
-    // tolerate water under 15.
+    // Its own. The heat is a 50 % limit: an upper incipient lethal temperature
+    // "slightly above 32 °C" (Gibson, Can. J. Zool. 32:393, 1954, of which only
+    // the abstract could be read), taken as 32.5. The cold is a summary's
+    // sentence, no trial's: the US Fish and Wildlife Service's 2026 risk summary
+    // quotes Jordan (2018) that it cannot tolerate water under 15.
     thermalEdges: fromLethal({ cold: { lives: 15 }, heat: { lives: 32.5 } }),
     phRange: [6.8, 8.5],
     ghRange: [6, 25],
@@ -255,8 +259,8 @@ export const FISH_SPECIES_DATA: Record<FishSpecies, FishSpeciesData> = {
     temperatureRange: [22, 26],
     // C. aeneus loses its balance at 12.7 °C, down a degree a day (Leggatt et
     // al., Can. J. Zool. 103:1, 2025). The heat is its congener C. paleatus's
-    // chronic lethal maximum (Conte et al., J. Therm. Biol. 115:103616, 2023),
-    // whose abstract names no pace and is read as the same.
+    // chronic lethal maximum (Conte et al., J. Therm. Biol. 115:103616, 2023):
+    // the description of its data names no pace, and a degree a day is assumed.
     thermalEdges: fromLethal({ cold: { ramped: 12.7 }, heat: { ramped: 34.9 } }),
     phRange: [6.0, 8.0],
     ghRange: [2, 15],

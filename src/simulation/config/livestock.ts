@@ -178,12 +178,19 @@ export const livestockDefaults: LivestockConfig = {
   // at 92 in a fed, oxygenated tank rather than taking it anywhere.
   ghStressSeverity: 0.1,
   // Each species' lethal temperatures set where its edges stand (`species.ts`);
-  // these set how fast it dies past one. The heat's is a corydoras's: C. paleatus
-  // lives two weeks at 32.2 °C and is dead by 34.9 in water warmed a degree a day
-  // (Conte et al., J. Therm. Biol. 115:103616, 2023), and this is the slope that
-  // empties a whole condition between the two. The cold's is the gentlest that
-  // leaves a neon whole at 21, the end of its band, with its lethal 19.6 so near
-  // it; the same study's 7.2 and 3.8 °C would allow a gentler.
+  // these set how fast it dies past one.
+  // The cold's is hand-set: it leaves a neon whole at 21 °C, the end of its
+  // hand-set band, 1.4 above its lethal 19.6. The trial behind that figure does
+  // not: 17 % of its cardinals died at 21, and none only at 25 (Oliveira et al.,
+  // below). An edge at 25 would give 0.30; Corydoras paleatus, kept two weeks at
+  // 7.2 °C with a chronic lethal minimum of 3.8, gives 0.93 or more, on the pace
+  // assumed below.
+  // The heat's is that species': kept two weeks at 32.2 °C, chronic lethal
+  // maximum 34.9 (Conte et al., J. Therm. Biol. 115:103616, 2023), this empties a
+  // whole condition between the two if the water warmed a degree a day. That pace
+  // is assumed: only the data's description could be opened, and it names none.
+  // 32.2 is the warmest they were kept in, not a limit found, so on that reading
+  // 1.4 is a lower bound; the cardinal's 33.7, its edge at 29–31, implies 0.34–0.60.
   coldStressSeverity: 1.16,
   heatStressSeverity: 1.4,
   // Hand-set: tap at KH 1 and GH 2 stands an e-fold and a half under a bladder

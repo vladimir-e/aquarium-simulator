@@ -548,13 +548,17 @@ export const STORIES: readonly Story[] = [
   }),
   story({
     id: 'heater-fails-in-winter',
-    tells: 'A heater dies on a winter evening in a 59 °F room: back on by morning it costs no fish, and left off the neons are gone within the week',
+    tells: 'A heater dies on a winter evening in a 59 °F room: back on by morning it costs no fish, and left off the neons are gone within the week; the room is no colder than the guppies’ own cold edge',
     days: FAILS + 7,
     tanks: { heated: coldRoom, overnight: heaterOff(12), off: heaterOff() },
     check: ({ heated: kept, overnight, off }) => {
       const lost = (tank: Life, species: keyof typeof SCHOOL, day: number): number => SCHOOL[species] - tank.alive(species, day);
       const end = FAILS + 7;
-      const told = (tank: Life): string => SCHOOLED.map((species) => `${species.replace('_', ' ')} ${tank.alive(species, end)} of ${SCHOOL[species]}`).join(', ');
+      const told = (tank: Life): string =>
+        SCHOOLED.map((species) => {
+          const living = tank.alive(species, end);
+          return `${species.replace('_', ' ')} ${living} of ${SCHOOL[species]}${living > 0 ? ` at health ${fixed(tank.health(species, end), 0)}` : ''}`;
+        }).join(', ');
       const alive = (tank: Life): boolean => SCHOOLED.every((species) => lost(tank, species, end) === 0);
       return [
         says('by the next afternoon the water is under 61 °F', off.at('temp', FAILS + 1) < 16, `${off.at('temp', FAILS).toFixed(1)} → ${off.at('temp', FAILS + 1).toFixed(1)} °C`),

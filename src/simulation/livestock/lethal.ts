@@ -8,12 +8,19 @@
  * charge the damage that empties that curve over those hours; read the other
  * way, a species' own LC50 gives it its own edge on the same rating.
  *
- * A lethal temperature is read by the trial it was found in: water held at it
- * for 96 hours, or moved a degree a day until the animal dies, is an exposure
- * the same curve empties over. The furthest an animal lives however long it is
- * held, its incipient lethal temperature, is the edge itself: the trial's animals
- * paid for the heat or cold in upkeep too, and what that cost them the energy
- * budget charges.
+ * A lethal temperature is read by the trial it was found in. Water held at it
+ * for 96 hours and water moved a degree a day until the animal dies are one
+ * integration, of the same charge against the same income over two courses of
+ * temperature. The third kind, `lives`, is no integration but a convention: the
+ * figure is the edge. It carries three sorts, and each species says which its
+ * own is: an incipient lethal temperature, where half survive an indefinite
+ * exposure; a summary's sentence; and water its kind winters in, only a bound.
+ *
+ * Half are dead at an incipient limit, yet it is read as the edge, where the
+ * injury starts, because the energy budget already charges a warm fish. Ten
+ * guppies kept 90 days, their edge at 32.5 °C, leave 9 at health 77 at 32.2 °C,
+ * 9 at 70 at 32.5, 6 at 8 at 32.7, and none past day 16 at 33: the engine's own
+ * indefinite limit falls just above the edge, by Gibson's "slightly above 32".
  */
 
 import { risingRoot } from '../core/kinetics.js';
@@ -51,7 +58,7 @@ export type ThermalFigure =
   | { held: number }
   /** Water warmed or cooled a degree a day kills them on reaching it. */
   | { ramped: number }
-  /** The furthest it lives, however long it is held. */
+  /** Read as the edge itself: a 50 % limit of indefinite exposure, a summary's sentence or a bound. */
   | { lives: number };
 
 /** °C an hour of a trial that moves a degree a day. */
