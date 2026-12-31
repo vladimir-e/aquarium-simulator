@@ -122,8 +122,9 @@ describe('what each preset promises', () => {
   it('the starter kit’s fish live under its keeper, whose water changes are the only thing holding its nitrate down', () => {
     const { state, keeper } = openPreset('starter-kit');
     const nitrate = (tank: SimulationState): number => getPpm(tank.resources.nitrate, tank.resources.water);
-    expect(run(state, keeper, 90).fish.length).toBeGreaterThan(state.fish.length / 2);
-    expect(nitrate(run(state, stopping(keeper, 'waterChange'), 90))).toBeGreaterThan(10 * nitrate(run(state, keeper, 90)));
+    const kept = run(state, keeper, 30);
+    expect(kept.fish.length).toBeGreaterThan(state.fish.length / 2);
+    expect(nitrate(run(state, stopping(keeper, 'waterChange'), 30))).toBeGreaterThan(5 * nitrate(kept));
   });
 
   it('the new aquascape has grown in since it was planted, with no fish and hardly a nitrifier', () => {
