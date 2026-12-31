@@ -1,7 +1,7 @@
 import { startTransition, useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { useLocation } from 'wouter';
 import type { PresetId } from '../../presets/index.js';
-import type { PageHandle } from '../page/Page.js';
+import type { Landing, PageHandle } from '../page/Page.js';
 import { lensAt, type Place } from '../page/places.js';
 import type { LensId } from '../lenses/lenses.js';
 import { useLab } from '../tank/context.js';
@@ -16,6 +16,8 @@ export interface Going {
   isLaidOut: boolean;
   /** The section being read, or the last one that was. */
   at: Place | null;
+  /** Whether that was asked for at the head of its lens: where a page not laid out yet is to open. */
+  isAtHead: boolean;
   /** Where a reader is in at; null on the plate. */
   place: Place | null;
   goIn: (place: Place, atHead?: boolean) => void;
@@ -36,6 +38,7 @@ export function useGoing(id: PresetId, asked: Place | null, isHere: (place: Plac
   const place = isAstray ? headOf(lensAt(asked)) : asked;
   const [isLaidOut, setLaidOut] = useState(place !== null);
   const [at, setAt] = useState(place);
+  const [isAtHead, setAtHead] = useState(false);
   /** The section the page stands at, by whichever way it got there. */
   const stands = useRef(place);
   const last = useRef<Place | null>(null);
@@ -53,16 +56,21 @@ export function useGoing(id: PresetId, asked: Place | null, isHere: (place: Plac
     [follow]
   );
 
+  const land = useCallback((there: Place, landing: Landing): void => {
+    setAtHead(landing.atHead === true);
+    page.current?.land(there, landing);
+  }, []);
+
   useEffect(() => {
     const [isThere, isComingIn] = [place === stands.current, last.current === null];
     last.current = place;
     if (place === null) clearTimeout(resting.current);
     else if (isAstray || isComingIn || !isThere) {
       arrive(place);
-      if (isAstray || !isThere) page.current?.land(place, { atHead: isAstray });
+      if (isAstray || !isThere) land(place, { atHead: isAstray });
       if (isAstray) navigate(`/tank/${id}/${place}`, { replace: true });
     }
-  }, [place, isAstray, arrive, navigate, id]);
+  }, [place, isAstray, arrive, land, navigate, id]);
 
   useEffect(() => {
     if (isLaidOut) return undefined;
@@ -75,11 +83,11 @@ export function useGoing(id: PresetId, asked: Place | null, isHere: (place: Plac
   const goIn = useCallback(
     (there: Place, atHead = false): void => {
       arrive(there);
-      page.current?.land(there, { atHead, isSmooth: isIn.current });
+      land(there, { atHead, isSmooth: isIn.current });
       startTransition(() => setLaidOut(true));
       navigate(`/tank/${id}/${there}`, { replace: isIn.current });
     },
-    [arrive, navigate, id]
+    [arrive, land, navigate, id]
   );
 
   const goOut = useCallback((): void => {
@@ -96,5 +104,5 @@ export function useGoing(id: PresetId, asked: Place | null, isHere: (place: Plac
     [arrive, navigate, id]
   );
 
-  return { page, isLaidOut, at, place, goIn, goOut, onReach };
+  return { page, isLaidOut, at, isAtHead, place, goIn, goOut, onReach };
 }

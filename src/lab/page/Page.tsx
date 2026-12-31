@@ -28,8 +28,6 @@ const AHEAD = 700;
 const GLIDES = 900;
 /** Milliseconds a page holds still before what could be done on it is tried: the way there costs nothing. */
 const SETTLES = 700;
-/** Milliseconds a glide is given to arrive before the page is read off its place again. */
-const ARRIVES = 900;
 
 const holdsStill = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -48,21 +46,19 @@ export const Page = forwardRef<
     isOpen: boolean;
     isRunning: boolean;
     opensAt: Place | null;
+    opensAtHead: boolean;
     onReach: (place: Place) => void;
     onGo: (place: Place) => void;
     onAct: (reach: Reach, place: Place) => void;
   }
->(function Page({ tank, isAway, isOpen, isRunning, opensAt, onReach, onGo, onAct }, ref) {
+>(function Page({ tank, isAway, isOpen, isRunning, opensAt, opensAtHead, onReach, onGo, onAct }, ref) {
   const page = useRef<HTMLDivElement>(null);
-  const heldUntil = useRef(0);
   /** The section being read, and where it stood: what grows over it as the tank changes moves the page along with it. */
   const anchor = useRef<{ section: HTMLElement; top: number } | null>(null);
-  /** What it is gliding to, to be sent there again where what lies between changes on the way. */
-  const goal = useRef<HTMLElement | null>(null);
-  /** What it landed on by itself, what it brought to its top edge for that, and where that left it. */
-  const landed = useRef<{ section: HTMLElement; target: HTMLElement; at: number } | null>(null);
+  /** What it landed on by itself, what it brought to its top edge for that, and where that leaves it. It glides until it is there or a reader takes over, however long that is: a clock would run out on a slow machine. */
+  const landed = useRef<{ section: HTMLElement; target: HTMLElement; at: number; isGliding: boolean } | null>(null);
   /** Asked for before it was on the page, which is behind its tank while nobody reads it. */
-  const awaited = useRef<Place | null>(null);
+  const awaited = useRef<{ place: Place; atHead: boolean } | null>(null);
   const [near, setNear] = useState<ReadonlySet<string>>(new Set());
   /** Those gone into, each drawn large from then on: nothing on the page shrinks while it is read. */
   const [large, setLarge] = useState<ReadonlySet<Species>>(() => new Set(opensAt && isSpecies(opensAt) ? [opensAt] : []));
@@ -75,18 +71,16 @@ export const Page = forwardRef<
     const at = (there: Place): HTMLElement | null => from.querySelector(`[data-place="${there}"]`);
     const section = at(place) ?? from.querySelector<HTMLElement>(`[data-stretch="${lensAt(place)}"] [data-place]`)!;
     if (isSpecies(place)) setLarge((before) => (before.has(place) ? before : new Set([...before, place])));
-    awaited.current = at(place) ? null : place;
+    awaited.current = at(place) ? null : { place, atHead };
     const isFirst = section.previousElementSibling?.matches('.stretch-head') === true;
     const target = atHead && isFirst ? section.parentElement! : section;
     const top = Math.max(0, target.offsetTop);
     const isGliding = isSmooth && !holdsStill();
     const way = top - from.scrollTop;
-    heldUntil.current = performance.now() + (isGliding ? ARRIVES : 100);
     if (isGliding && Math.abs(way) > GLIDES) from.scrollTop = top - Math.sign(way) * GLIDES;
     from.scrollTo({ top, behavior: isGliding ? 'smooth' : 'auto' });
     anchor.current = { section, top: section.offsetTop };
-    goal.current = isGliding ? target : null;
-    landed.current = { section, target, at: Math.min(top, footOf(from)) };
+    landed.current = { section, target, at: Math.min(top, footOf(from)), isGliding };
   }, []);
   useImperativeHandle(ref, () => ({ land }), [land]);
 
@@ -94,29 +88,34 @@ export const Page = forwardRef<
     if (!anchor.current) return;
     const { section, top } = anchor.current;
     const all = page.current!;
-    const isGliding = goal.current !== null && performance.now() < heldUntil.current;
+    const landing = landed.current;
     anchor.current.top = section.offsetTop;
     if (!section.isConnected) return;
-    if (!isGliding && landed.current && isLeftAt(all, landed.current.at, 1)) {
-      all.scrollTop = landed.current.target.offsetTop;
-      landed.current.at = all.scrollTop;
+    if (landing && isLeftAt(all, landing.at, 1)) {
+      all.scrollTop = landing.target.offsetTop;
+      landed.current = { ...landing, at: all.scrollTop, isGliding: false };
+      return;
+    }
+    if (landing?.isGliding) {
+      const at = Math.min(landing.target.offsetTop, footOf(all));
+      if (at === landing.at) return;
+      landing.at = at;
+      all.scrollTo({ top: at, behavior: 'smooth' });
       return;
     }
     if (section.offsetTop === top) return;
-    if (isGliding) {
-      heldUntil.current = performance.now() + ARRIVES;
-      all.scrollTo({ top: goal.current!.offsetTop, behavior: 'smooth' });
-    } else all.scrollTop += section.offsetTop - top;
-    if (landed.current) landed.current.at += section.offsetTop - top;
+    all.scrollTop += section.offsetTop - top;
+    if (landing) landing.at += section.offsetTop - top;
   });
 
   useLayoutEffect(() => {
-    if (awaited.current && page.current!.querySelector(`[data-place="${awaited.current}"]`)) land(awaited.current);
+    if (awaited.current && page.current!.querySelector(`[data-place="${awaited.current.place}"]`)) land(awaited.current.place, awaited.current);
   }, [layout, land]);
 
-  const opened = useRef(opensAt);
+  const opened = useRef({ place: opensAt, atHead: opensAtHead });
   useLayoutEffect(() => {
-    if (opened.current) land(opened.current);
+    const { place, atHead } = opened.current;
+    if (place) land(place, { atHead });
   }, [land]);
 
   useEffect(() => {
@@ -141,7 +140,11 @@ export const Page = forwardRef<
     let last: string | undefined;
     const read = (): void => {
       frame = 0;
-      if (awaited.current || performance.now() < heldUntil.current) return;
+      if (awaited.current) return;
+      if (landed.current?.isGliding) {
+        if (!isLeftAt(scrolled, landed.current.at, 1)) return;
+        landed.current.isGliding = false;
+      }
       const sections = [...scrolled.querySelectorAll<HTMLElement>('[data-place]')];
       const isNudged = landed.current?.section.isConnected === true && isLeftAt(scrolled, landed.current.at, NUDGED);
       if (!isNudged) landed.current = null;
@@ -157,19 +160,20 @@ export const Page = forwardRef<
       frame ||= requestAnimationFrame(read);
     };
     const taken = (): void => {
-      goal.current = null;
+      if (landed.current) landed.current.isGliding = false;
       awaited.current = null;
-      heldUntil.current = 0;
       last = undefined;
     };
     scrolled.addEventListener('scroll', moved, { passive: true });
     scrolled.addEventListener('wheel', taken, { passive: true });
     scrolled.addEventListener('touchmove', taken, { passive: true });
+    scrolled.addEventListener('keydown', taken);
     return (): void => {
       cancelAnimationFrame(frame);
       scrolled.removeEventListener('scroll', moved);
       scrolled.removeEventListener('wheel', taken);
       scrolled.removeEventListener('touchmove', taken);
+      scrolled.removeEventListener('keydown', taken);
     };
   }, [onReach]);
 

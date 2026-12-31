@@ -146,6 +146,84 @@ test('inside, a lens’s name jumps to its stretch, a row to its section and a l
   await expect(page).toHaveURL(new RegExp(`/(${Object.keys(PLANTS).join('|')})$`));
 });
 
+/** A processor so many times slower than this one. */
+const slowed = async (page: Page, rate: number): Promise<void> => {
+  await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate });
+};
+
+/** What a jump was aimed at is at the page's top edge, and stays there. */
+async function endsAt(page: Page, target: Locator): Promise<void> {
+  const off = async (): Promise<number> => Math.round(Math.abs((await target.boundingBox())!.y - (await book(page).boundingBox())!.y));
+  await expect.poll(off, { timeout: 20_000 }).toBe(0);
+  await page.waitForTimeout(1200);
+  expect(await off()).toBe(0);
+}
+
+const stretchOf = (page: Page, lens: string): Locator => page.locator(`.page [data-stretch="${lens}"]`);
+
+test('on a slow machine a lens’s name, a row deep in Life and a link each end at the top of the page', async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.goto(`/#/tank/${TANK}/no2`);
+  await isAt(page, 'no2');
+  await slowed(page, 8);
+  const index = page.locator('.index');
+  for (const id of ['life', 'cycle', 'water'] as const) {
+    await index.getByRole('button', { name: LENSES[id].name, exact: true }).click();
+    await endsAt(page, stretchOf(page, id));
+    await expect(page.getByRole('heading', { name: LENSES[id].name, level: 1 })).toBeInViewport();
+  }
+  await index.getByRole('button', { name: 'Life', exact: true }).click();
+  await index.locator('[data-row="plant_cond"]').click();
+  await endsAt(page, sectionOf(page, 'plant_cond'));
+  await isAt(page, 'plant_cond');
+  await index.getByRole('button', { name: 'Buffer', exact: true }).click();
+  await index.locator('[data-row="gh"]').click();
+  await endsAt(page, sectionOf(page, 'gh'));
+  await sectionOf(page, 'gh').getByRole('navigation', { name: 'It moves' }).getByRole('button').last().click();
+  await expect(page).toHaveURL(new RegExp(`/(${Object.keys(PLANTS).join('|')})$`), { timeout: 20_000 });
+  const plant = page.url().split('/').at(-1)!;
+  await endsAt(page, sectionOf(page, plant));
+  await isAt(page, plant);
+});
+
+test('a jump the machine stalls on, for longer than a glide takes, still ends where it was aimed', async ({ page }) => {
+  await page.goto(`/#/tank/${TANK}/o2`);
+  await isAt(page, 'o2');
+  await page.locator('.index').getByRole('button', { name: 'Life', exact: true }).click();
+  await endsAt(page, stretchOf(page, 'life'));
+  for (const place of ['plant_cond', 'corydoras']) {
+    await page.locator(`.index [data-row="${place}"]`).evaluate((row: HTMLElement) => {
+      row.click();
+      const until = performance.now() + 1500;
+      while (performance.now() < until);
+    });
+    await endsAt(page, sectionOf(page, place));
+    await isAt(page, place);
+  }
+});
+
+test('a lens’s name tapped before the page is laid out opens the page at its head', async ({ page }) => {
+  await page.goto(`/#/tank/${TANK}`, { waitUntil: 'commit' });
+  const wasLaidOut = await page.evaluate(async () => {
+    const found = async (selector: string): Promise<HTMLElement> => {
+      for (;;) {
+        const element = document.querySelector<HTMLElement>(selector);
+        if (element) return element;
+        await new Promise(requestAnimationFrame);
+      }
+    };
+    (await found('.recorder .trace')).click();
+    const name = await found('.index .lens-name');
+    const isLaidOut = document.querySelector('.page') !== null;
+    name.click();
+    return isLaidOut;
+  });
+  expect(wasLaidOut).toBe(false);
+  await isAt(page, LENSES.cycle.readings[0]!);
+  await endsAt(page, stretchOf(page, 'cycle'));
+  await expect(page.getByRole('heading', { name: LENSES.cycle.name, level: 1 })).toBeInViewport();
+});
+
 test('the lens follows the page, and the whole tank comes back on it', async ({ page }) => {
   await open(page, TANK);
   await page.getByRole('button', { name: /^Go into nitrite/ }).click();
@@ -432,8 +510,15 @@ test('an act asked for on the page is done on the large tank, and returns to the
   const section = sectionOf(page, 'no3');
   const change = section.getByRole('button', { name: /^Change \d+% of the water/ });
   await expect(change).toContainText('in two days', { timeout: 30_000 });
+  const pressed = change.evaluate(
+    (button) =>
+      new Promise<number>((done) => {
+        const topOnPage = (): number => button.closest('[data-place]')!.getBoundingClientRect().top - button.closest('.page')!.getBoundingClientRect().top;
+        button.addEventListener('click', () => done(topOnPage()), { capture: true, once: true });
+      })
+  );
   await change.click();
-  const stood = await topOf(page, 'no3');
+  const stood = await pressed;
   const isBack = async (): Promise<void> => {
     await expect(page.locator('main[data-in]')).toHaveCount(1);
     await expect(page).toHaveURL(/\/no3$/);

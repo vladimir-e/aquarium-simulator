@@ -89,7 +89,7 @@ export function Plate({ id, asked }: { id: PresetId; asked: Place | null }): Rea
   const failed = useLab((lab) => lab.failed === id);
   const now = kept ?? freshTank(id);
   const isHere = (there: Place): boolean => !isSpecies(there) || speciesHeld(now).some(({ species }) => species === there);
-  const { page, isLaidOut, at, place, goIn, goOut, onReach } = useGoing(id, asked, isHere, (lens) => headOf(lens, now), band === null);
+  const { page, isLaidOut, at, isAtHead, place, goIn, goOut, onReach } = useGoing(id, asked, isHere, (lens) => headOf(lens, now), band === null);
   const isIn = place !== null && band === null;
   const isMoving = useMoving(isIn);
   const isAway = isIn === isMoving;
@@ -213,7 +213,7 @@ export function Plate({ id, asked }: { id: PresetId; asked: Place | null }): Rea
       )}
       {(isIn || isLaidOut) && <Index tank={read} lens={lens} at={at} onGo={goIn} />}
       {isLaidOut && (
-        <Page ref={page} tank={read} isAway={isAway} isOpen={isIn && !isMoving} isRunning={isRunning} opensAt={at} onReach={onReach} onGo={goAt} onAct={onAct} />
+        <Page ref={page} tank={read} isAway={isAway} isOpen={isIn && !isMoving} isRunning={isRunning} opensAt={at} opensAtHead={isAtHead} onReach={onReach} onGo={goAt} onAct={onAct} />
       )}
     </main>
   );
