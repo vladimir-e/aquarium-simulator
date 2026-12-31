@@ -376,14 +376,14 @@ export const STORIES: readonly Story[] = [
   story({
     id: 'untrimmed-carpet',
     tells: 'A carpet nobody trims closes the floor and is done',
-    days: 150,
+    days: 360,
     sampleEvery: 24,
     tanks: { tank: freshCarpet },
     check: ({ tank }) => [
-      says('an untrimmed carpet stops thickening once it has closed the floor', tank.at('cover', 150) < 1.2, covers(tank, 60, 90, 120, 150), {
+      says('an untrimmed carpet stops thickening once it has closed the floor', tank.at('cover', 150) < 1.2, covers(tank, 60, 150, 330, 360), {
         asks: 'what stops a closed carpet laying mat on mat, before its own shade does at some four and a half floors deep: runners that root under it in the dark?',
-        excuses: 'under four floors deep at five months',
-        within: tank.at('cover', 150) < 4,
+        excuses: 'levelled by a year, under five floors deep',
+        within: tank.at('cover', 360) < 1.02 * tank.at('cover', 330) && tank.at('cover', 360) < 5,
       }),
     ],
   }),

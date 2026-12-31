@@ -274,12 +274,15 @@ export function bandOf({ band }: Pick<TableReading, 'band'>, lines: ToxinVector)
   return typeof band === 'function' ? band(lines) : band;
 }
 
-/** Whether a reading is banded as a share of what the tank started with. */
-export const isShare = ({ ofStart, diedOf }: Pick<TableReading, 'ofStart' | 'diedOf'>): boolean => ofStart === true || diedOf !== undefined;
+/** What a reading's band is a share of, where it is one. */
+export function shareOf({ ofStart, diedOf }: Pick<TableReading, 'ofStart' | 'diedOf'>): string | undefined {
+  if (diedOf !== undefined) return `of the starting ${READINGS[diedOf].name} left after deaths`;
+  return ofStart ? 'of the start' : undefined;
+}
 
 /** A value in the terms its band is in. */
 export function banded(reading: Pick<TableReading, 'ofStart' | 'diedOf'>, value: number, start: number | null): number | null {
-  if (!isShare(reading)) return value;
+  if (shareOf(reading) === undefined) return value;
   if (start === null || start <= 0) return null;
   return reading.diedOf === undefined ? value / start : 1 - value / start;
 }

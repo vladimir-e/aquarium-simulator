@@ -158,7 +158,7 @@ describe('a tank’s run graded', () => {
   it('reads the dead as the share of the start they leave', () => {
     const died = { plants_died: { asks: 'lost?', answered: [0.6, Infinity], excused: [0.4, Infinity] } } as const;
     expect(faults({ plants_died: [[0, 'G'], [2, 'A']] }, died)).toEqual([]);
-    expect(faults({ plants_died: [[0, 'G'], [3, 'R']] }, died)).toEqual([expect.stringMatching(/0.4 or more of the start \(d15 1.00, d30 0.25\)/)]);
+    expect(faults({ plants_died: [[0, 'G'], [3, 'R']] }, died)).toEqual([expect.stringMatching(/0.4 or more of the starting plants left after deaths \(d15 1.00, d30 0.25\)/)]);
   });
 
   it('fails on a chore the tank refused and a figure off the number line', () => {
