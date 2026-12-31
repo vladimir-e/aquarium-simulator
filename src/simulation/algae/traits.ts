@@ -58,11 +58,15 @@ const bloom = (traits: Omit<AlgaeTraits, 'thermal'>): AlgaeTraits => ({
  *
  * Green water is a plant of bright light. Chlorella vulgaris photosynthesises at
  * half rate on 48 PAR, and on 2.5 µM of CO₂ or 40 of bicarbonate at nearly the
- * pace (Ji et al. 2017, J. Exp. Bot. 68:3815; Scenedesmus 30, 2 and 30), so a
- * bicarbonate is worth 0.044 of a CO₂ to it. `tanh` runs at half on 0.55 of the
- * `Ik` it saturates at, 87 PAR, twice its `lowLight`. Film saturates by 12, set
- * by hand for a shade-grown coat, takes half its rate on a CO₂ its own thickness
- * holds back, and has no figure for bicarbonate: green water's.
+ * pace (Ji et al. 2017, J. Exp. Bot. 68:3815), so a bicarbonate is worth 0.044
+ * of a CO₂ to it. None of these is measured: that study fitted them to the time
+ * courses of its own cultures, at 50 PAR and 20 °C, and gives other greens 30 and
+ * 50 PAR and Microcystis 11. The 48 is the half-point of a Monod curve, and our
+ * `tanh` is matched to it there, at 0.55 of an `Ik` of 87 PAR, twice its
+ * `lowLight`: at 150 PAR it runs at 94 % of full rate where Monod runs at 76, so
+ * a bright tank is flattered. Film saturates by 12, set by hand for a shade-grown
+ * coat, takes half its rate on a CO₂ its own thickness holds back, and has no
+ * figure for bicarbonate: green water's.
  *
  * Green water is the sprinter, but a tank is not a culture: lit and on full
  * stores it grows 0.65 a day at 25 °C, short of a doubling and under half
@@ -87,7 +91,9 @@ const bloom = (traits: Omit<AlgaeTraits, 'thermal'>): AlgaeTraits => ({
  *
  * Green water sinks at what Chlorella vulgaris does in still water, 0.16 m a day
  * (Dicks 2011, MSc, Univ. Cape Town), in the 0.13–0.26 that thesis quotes for
- * freshwater greens. Stokes has a cell 5 µm across at 0.1 and one of 4 at 0.06.
+ * freshwater greens. It decides whether a sunny window goes green: overfed and
+ * fertilised, one is 54 % covered inside eight weeks at 0.128, 39 at 0.16 and 1
+ * at 0.262, where it never blooms.
  *
  * Spores are a source term, read in coverage like the bloom they land in:
  * 0.005 % of the column a day for green water, 0.05 % of the surfaces for

@@ -897,15 +897,15 @@ export const STORIES: readonly Story[] = [
         says('under the lamp it stays clear', worst(lamp) < 5, `${worst(lamp).toFixed(2)} % at most`),
         says('and over swords and hairgrass in the window', worst(planted) < 5, `${held.toFixed(1)} % at eight weeks against ${open.toFixed(0)}, ${worst(planted).toFixed(0)} at most`, {
           asks: 'do two swords and a little hairgrass, short of CO₂ in bare gravel, keep a sunny window clear for four months, or only slow the bloom, as ours do?',
-          excuses: 'a tenth of the bare window’s at eight weeks',
-          within: held < open / 10,
+          excuses: 'a tenth of the bare window’s at eight weeks, and never green in the four months',
+          within: held < open / 10 && worst(planted) < BLOOM_COVERAGE_LINE,
         }),
       ];
     },
   }),
   story({
     id: 'small-water-forgives-less',
-    tells: 'The same six fish put into a new nano and a new 75 gal: the nano’s cycle peaks several times higher and sickens them',
+    tells: 'Small water forgives less, keepers say: of a new nano and a new 75 gal given the same six fish, the nano’s cycle should peak several times higher and sicken them',
     days: 60,
     tanks: { nano: rushed('nano-rushed', NANO), big: rushed('big-rushed', BIG) },
     check: ({ nano, big }) => {
@@ -922,8 +922,8 @@ export const STORIES: readonly Story[] = [
         says('and nitrite', no2.value > 3 * trace.value, `${on(no2, 2, 'ppm')} against ${trace.value.toFixed(2)}`, { asks, excuses: 'twice as high and more', within: no2.value > 2 * trace.value }),
         says('the nano’s fish sicken', sick < 80, `health down to ${fixed(sick, 0)} %`, {
           asks: 'do guppies sicken through three weeks of a nano’s nitrite at a ppm or two, or are they as hardy as ours?',
-          excuses: 'nitrite over twice their alert line',
-          within: no2.value > 2 * nano.lines.nitrite,
+          excuses: 'health under 97 % at its lowest, with nitrite over twice their alert line',
+          within: sick < 97 && no2.value > 2 * nano.lines.nitrite,
         }),
         says('and the big tank’s do not', well > 90, `health never under ${fixed(well, 0)} %`),
       ];
@@ -999,7 +999,7 @@ export const STORIES: readonly Story[] = [
       return [
         says('with nothing in it, ammonia passes 1 ppm in its first three weeks', leached.value > 1, `total ${on(leached, 2, 'ppm')}`),
         says('and over gravel there is none', none < 0.05, `total ${none.toFixed(2)} ppm`, {
-          asks: 'does a washed bag of gravel carry anything that rots, or the gram in 75 litres that ours does?',
+          asks: 'does a washed bag of gravel carry anything that rots? The gram in 75 litres that ours does is standing in for what small fish eat and excrete, and the next question is the ration: without it ten neons on 1 % of their weight a day all live through a new tank, and on 2 % none do',
           excuses: 'under a third of the soil’s',
           within: none < leached.value / 3,
         }),

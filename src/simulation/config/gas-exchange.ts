@@ -13,10 +13,13 @@ export const gasExchangeDefaults: GasExchangeConfig = {
   // Film theory, k = D/δ. Downing & Truesdale (1956, Zoologica 41:129) reckon an
   // aquarium nothing stirs at 1 cm/h, over the 0.2–0.5 of stagnant water for the
   // fish and the draughts, and measure 1–10 in water stirred slowly, its surface
-  // slightly disturbed. The top of that is a tank turned over ten times an hour; at
-  // regular vortices, 10–50, no outlet leaves it.
+  // slightly disturbed; at regular vortices, 10–50, no outlet leaves it.
   stillFilm: 0.072,
   briskFilm: 0.0072,
+  // Set by hand: the turnover that stands for the top of that. At 8 an overfed full
+  // tank's free ammonia peaks at 0.0186 ppm, short of its 0.02, and an overfed
+  // community's health never falls under 88.6; at 15 the full tank on its ration
+  // falls to 3.76 mg/L of oxygen, under its edge of 4.
   briskTurnover: 10,
   // A litre of air carries the oxygen 31 L of water holds in balance with it,
   // and a stone gives up some 2 % of it on the way up a tank and in breaking at

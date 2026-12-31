@@ -44,14 +44,14 @@ wear its coverage but are not habitat.
 | Nitrogen form | <Badge text="settled" variant="success" /> | Ammonia first and nitrate for the rest, on each kind's affinities: film takes nitrate about as readily as a plant. |
 | Carbon and oxygen | <Badge text="settled" variant="success" /> | The plants' photosynthesis and burn on one stock of carbon, its tissue rated at the plants' relation and run at its growth rate; its spores draw the CO₂ they are built of beside every fixer. |
 | Allelopathy | <Badge text="settled" variant="success" /> | Thriving plant leaf per litre lowers every kind's assimilation ceiling, with no threshold — a stress on its budget, not a harm, standing for every way a planting suppresses algae that the model doesn't resolve. |
-| Settling | <Badge text="settled" variant="success" /> | Green water sinks out of the column at its cells' measured speed over the tank's depth, whole cells into the bed's mulm, and the current lifts back the share it lifts of droppings. That share is hand-set, on [the bed's side](/subsystems/nitrogen-cycle/#where-the-ammonia-comes-from). Film is attached and never settles. |
+| Settling | <Badge text="settled" variant="success" /> | Green water sinks out of the column at its cells' measured speed over the tank's depth, whole cells into the bed's mulm, and the current lifts back the share it lifts of droppings. That share is hand-set, on [the bed's side](/subsystems/nitrogen-cycle/#where-the-ammonia-comes-from), and with the sinking speed it decides [whether a sunny window goes green](#gases-and-nutrients). Film is attached and never settles. |
 | Mechanical filtration | <Badge text="missing" variant="danger" /> | No filter strips cells out of the water it passes. A sponge's share a pass is unmeasured, and at eight turnovers an hour half a percent would outrun any bloom. |
 | Grazers in the water | <Badge text="missing" variant="danger" /> | Nothing eats green water: no daphnia, no rotifers, none of the microbes a mature tank carries. |
 | Shedding and death | <Badge text="settled" variant="success" /> | The plants' shape; condition 0 kills what is left. Tissue returns as waste at Q_min, a die-back's stores with it; a die-back that showed is logged. |
 | Scrubbing | <Badge text="scaffolding" variant="caution" /> | Coverage is one figure, so the scrubbed glass refills from the floor and the hardscape at once — see [Actions](/subsystems/actions/). |
 | Light taken | <Badge text="settled" variant="success" /> | Light, not damage — Beer–Lambert on its tissue, one cross-section a gram for both kinds. |
 | Film on the leaves | <Badge text="scaffolding" variant="caution" /> | One coverage over the habitat, worn by every leaf alike: a months-old leaf carries no more than last week's, so film costs a light-hungry plant more than a slow one. |
-| Calibration | <Badge text="scaffolding" variant="caution" /> | Green water's light curve, carbon affinities, sinking and light taken are measured on *Chlorella vulgaris*; its growth is set under a culture's by hand. Film's affinities and quotas are culture and periphyton figures, the light it saturates at is hand-set, and its K, Fe and bicarbonate are borrowed from green water's; no store's fill time is published. |
+| Calibration | <Badge text="scaffolding" variant="caution" /> | Green water's sinking and light taken are measured on *Chlorella vulgaris*. Its half-saturations for light, CO₂ and bicarbonate are not: one study fitted them to its own cultures, kept at 50 PAR and 20 °C, and gives other greens 30 and 50 PAR for *Chlorella*'s 48, and *Microcystis* 11. That 48 is the half-point of a Monod curve, and the light response here is a `tanh` matched to it there, which runs at 94 % of full rate at 150 PAR where Monod runs at 76 %, so a bright tank is flattered. Its growth is set under a culture's by hand. Film's affinities and quotas are culture and periphyton figures, the light it saturates at is hand-set, and its K, Fe and bicarbonate are borrowed from green water's; no store's fill time is published. |
 
 ## How it works
 
@@ -137,9 +137,17 @@ ammonia leaves — on its own affinities. A cycled tank's trace of ammonia and a
 few ppm of nitrate meet most of film's need, so a lean tank feeds it. The same
 water meets less of green water's, and ammonia rising past the trace — a new
 tank, an overfed one, a melt — meets most of it. An overfed, fertilised tank with
-nothing planted goes green in a sunny window inside two months, water changes and
-all, and stays clear under an ordinary lamp. The tap brings neither potassium nor
-iron, so without fertiliser the food's trace of them holds it back for months.
+nothing planted stays clear under an ordinary lamp, and in a sunny window goes
+green inside two months, water changes and all. That second claim rests on two
+uncertain numbers, the sinking speed and the hand-set turnover that halves settling:
+
+| Number | Tried | Most coverage in its first eight weeks |
+|---|---|---|
+| `sinkingSpeed` | `0.128` · `0.16` shipped · `0.262`, the top of the measured range | 54 % · 39 % · 1 %, and still clear at four months |
+| `settlingHalfTurnover` | `2` · `4` shipped · `8` | 64 % · 39 % · 3 % |
+
+The tap brings neither potassium nor iron, so without fertiliser the food's trace
+of them holds it back for months.
 
 A scrub takes the walls' share of the film into the water as waste, tissue,
 reserve and stores. [Snails and shrimp](/subsystems/colonies/#food) graze film off every

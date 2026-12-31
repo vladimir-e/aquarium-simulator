@@ -12,9 +12,7 @@ import type { ActionResult, FilterCleanAction, MediaSwapAction, RinseWater } fro
 
 /**
  * Share of the media's colony a rinse leaves: tank water knocks the loose film off,
- * tap water's chlorine kills most of the rest. Both set by hand, and the tap's
- * is the trade's lore: chlorine is slow to get into a biofilm, and one keeper's
- * trial at 0.5–2 ppm found nothing lost.
+ * tap water's chlorine kills most of the rest. Both set by hand.
  */
 export const RINSE_KEEPS: Record<RinseWater, number> = { tank: 0.9, tap: 0.15 };
 
