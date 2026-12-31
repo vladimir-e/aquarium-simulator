@@ -1,6 +1,6 @@
 import type { DebParams } from '../systems/deb.js';
 import { livestockDefaults, type Toxin, type ToxinVector } from '../config/livestock.js';
-import { toxinEdgeFromLC50 } from './lethal.js';
+import { coldEdge, heatEdge, toxinEdgeFromLC50, type ThermalFigure } from './lethal.js';
 import { HOURS_PER_DAY } from '../core/clock.js';
 import { bandThermal, thermalPace, type ThermalPace, type ThermalParams } from '../core/kinetics.js';
 import {
@@ -82,6 +82,8 @@ export interface AnimalTraits {
   hardiness: number;
   /** Preferred temperature range [min, max] in °C: what its thermal performance curve is drawn on */
   temperatureRange: [number, number];
+  /** Where cold and heat themselves start to injure it, °C, each at or outside its preferred range */
+  thermalEdges: readonly [cold: number, heat: number];
   /** pH range [min, max] tank-bred stock is kept in without harm; set by hand from what the hobby keeps them at */
   phRange: [number, number];
   /** Preferred general hardness range [min, max] in dGH */
@@ -120,6 +122,15 @@ const fromLC50 = (hardiness: number, lc50: Partial<ToxinVector>): Partial<ToxinV
     ])
   );
 
+/** A species' own thermal edges, read from the lethal temperatures published for it or for its nearest kin. */
+export const fromLethal = ({ cold, heat }: { cold: ThermalFigure; heat: ThermalFigure }): readonly [number, number] => [
+  coldEdge(cold, livestockDefaults.coldStressSeverity),
+  heatEdge(heat, livestockDefaults.heatStressSeverity),
+];
+
+/** °C past a neon's band that the cardinal tetra's LT50s stand: how far past its own a species without a figure is given. */
+export const LETHAL_PAST_BAND = { cold: 1.4, heat: 6.7 } as const;
+
 /**
  * Species catalog with characteristics for each fish type.
  *
@@ -135,6 +146,9 @@ export const FISH_SPECIES_DATA: Record<FishSpecies, FishSpeciesData> = {
     name: 'Neon Tetra',
     hardiness: 0.5,
     temperatureRange: [21, 27],
+    // Its congener the cardinal tetra's, held 96 h from 25 °C (Oliveira et al.,
+    // Acta Amazonica 38:773, 2008).
+    thermalEdges: fromLethal({ cold: { held: 19.6 }, heat: { held: 33.7 } }),
     phRange: [5.0, 8.0],
     ghRange: [1, 12],
     maxTurnover: 10, // Slow tributaries, but fine on a community canister
@@ -152,6 +166,10 @@ export const FISH_SPECIES_DATA: Record<FishSpecies, FishSpeciesData> = {
     name: 'Betta',
     hardiness: 0.6,
     temperatureRange: [24, 30],
+    // Its own in the cold: down a degree a day from 20.5 °C it loses its balance
+    // at 10.0 (Leggatt et al., Can. J. Zool. 103:1, 2025). No anabantoid figure
+    // for heat could be opened.
+    thermalEdges: fromLethal({ cold: { ramped: 10 }, heat: { held: 30 + LETHAL_PAST_BAND.heat } }),
     phRange: [6.0, 8.0],
     ghRange: [3, 15],
     maxTurnover: 5, // Still blackwater, long fins - a sponge filter and no more
@@ -178,6 +196,11 @@ export const FISH_SPECIES_DATA: Record<FishSpecies, FishSpeciesData> = {
     name: 'Guppy',
     hardiness: 0.8,
     temperatureRange: [18, 30],
+    // Its own: an upper incipient lethal temperature "slightly above 32 °C"
+    // (Gibson, Can. J. Zool. 32:393, 1954), read as 32.5. The cold is no trial's:
+    // the US Fish and Wildlife Service's 2026 risk summary has it unable to
+    // tolerate water under 15.
+    thermalEdges: fromLethal({ cold: { lives: 15 }, heat: { lives: 32.5 } }),
     phRange: [6.8, 8.5],
     ghRange: [6, 25],
     maxTurnover: 13, // Hardy, tolerates a lot
@@ -201,6 +224,10 @@ export const FISH_SPECIES_DATA: Record<FishSpecies, FishSpeciesData> = {
     name: 'Angelfish',
     hardiness: 0.4,
     temperatureRange: [24, 30],
+    // Its own: moved a degree a day from 27 °C, juveniles died from 14 down to
+    // 12, and from 38 up to 40 (Ikeda et al., Arq. Bras. Med. Vet. Zootec. 63:670,
+    // 2011).
+    thermalEdges: fromLethal({ cold: { ramped: 13 }, heat: { ramped: 39 } }),
     phRange: [6.0, 8.0],
     ghRange: [3, 15],
     maxTurnover: 10, // Tall body catches current, but its canonical home is a big canister tank
@@ -226,6 +253,11 @@ export const FISH_SPECIES_DATA: Record<FishSpecies, FishSpeciesData> = {
     name: 'Corydoras',
     hardiness: 0.7,
     temperatureRange: [22, 26],
+    // C. aeneus loses its balance at 12.7 °C, down a degree a day (Leggatt et
+    // al., Can. J. Zool. 103:1, 2025). The heat is its congener C. paleatus's
+    // chronic lethal maximum (Conte et al., J. Therm. Biol. 115:103616, 2023),
+    // whose abstract names no pace and is read as the same.
+    thermalEdges: fromLethal({ cold: { ramped: 12.7 }, heat: { ramped: 34.9 } }),
     phRange: [6.0, 8.0],
     ghRange: [2, 15],
     maxTurnover: 15, // Bottom dweller, appreciates current

@@ -1,13 +1,22 @@
 /**
  * How far an organism's hardiness carries an edge, and how a published lethal
- * concentration reads into one.
+ * concentration or temperature reads into one.
  *
  * Under a steady damage D %/h, against the b %/h of its deficit a clean, fed
  * tank earns back, condition runs 100 − (D/b)(1 − e^−bt). The toxin severities
  * are rated so that the e-folds a published 96-hour LC50 stands past the edge
  * charge the damage that empties that curve over those hours; read the other
  * way, a species' own LC50 gives it its own edge on the same rating.
+ *
+ * A lethal temperature is read by the trial it was found in: water held at it
+ * for 96 hours, or moved a degree a day until the animal dies, is an exposure
+ * the same curve empties over. The furthest an animal lives however long it is
+ * held, its incipient lethal temperature, is the edge itself: the trial's animals
+ * paid for the heat or cold in upkeep too, and what that cost them the energy
+ * budget charges.
  */
+
+import { risingRoot } from '../core/kinetics.js';
 
 /** Hours a 96-hour LC50 is read over. */
 const LETHAL_HOURS = 96;
@@ -35,3 +44,36 @@ export function toxinEdgeFromLC50(lc50: number, hardiness: number, severity: num
 export function lc50FromToxinEdge(edge: number, hardiness: number, severity: number): number {
   return edge * Math.exp(LETHAL_DAMAGE / severity) * toleranceFactor(hardiness);
 }
+
+/** The trial a lethal temperature, °C, comes from. */
+export type ThermalFigure =
+  /** Held there, half are dead in 96 hours. */
+  | { held: number }
+  /** Water warmed or cooled a degree a day kills them on reaching it. */
+  | { ramped: number }
+  /** The furthest it lives, however long it is held. */
+  | { lives: number };
+
+/** °C an hour of a trial that moves a degree a day. */
+const RAMP = 1 / 24;
+
+/** Condition lost by water `degrees` past the edge, reached at that pace from it, at a damage of `severity` a degree. */
+function lostToRamp(degrees: number, severity: number): number {
+  const hours = degrees / RAMP;
+  return (severity * RAMP * (hours - (1 - Math.exp(-RATED_INCOME * hours)) / RATED_INCOME)) / RATED_INCOME;
+}
+
+/** °C past an animal's edge that the trial's figure stands, at a damage of `severity` a degree. */
+function degreesPast(figure: ThermalFigure, severity: number): number {
+  if ('held' in figure) return LETHAL_DAMAGE / severity;
+  if ('ramped' in figure) return risingRoot((degrees) => lostToRamp(degrees, severity) - 100, 0, 100);
+  return 0;
+}
+
+const celsius = (figure: ThermalFigure): number => Object.values(figure)[0];
+
+/** Where cold starts to harm an animal of this figure, °C. */
+export const coldEdge = (figure: ThermalFigure, severity: number): number => celsius(figure) + degreesPast(figure, severity);
+
+/** Where heat does, °C. */
+export const heatEdge = (figure: ThermalFigure, severity: number): number => celsius(figure) - degreesPast(figure, severity);

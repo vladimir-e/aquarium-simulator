@@ -51,6 +51,7 @@ const STRESSORS = [
   'nitrate',
   'co2',
   'oxygen',
+  'temperature',
   'starvation',
   'waterLevel',
   'flow',
@@ -200,6 +201,8 @@ describe('stressors', () => {
     ['nitrite', { nitrite: 100 }, {}],
     ['nitrate', { nitrate: 20000 }, {}],
     ['oxygen', { oxygen: 2 }, {}],
+    ['temperature', { temperature: 17 }, {}],
+    ['temperature', { temperature: 35 }, {}],
   ])('isolates %s stress to its own key', (key, resources, fish) => {
     const v = vitality(fish, resources);
     expect(stressorAmount(v, key)).toBeGreaterThan(0);
@@ -252,6 +255,7 @@ describe('stressors', () => {
         nitrate: 20000,
         co2: 200,
         oxygen: 2,
+        temperature: 17,
         water: 30,
         flow: 600,
       },
@@ -260,6 +264,27 @@ describe('stressors', () => {
     for (const key of STRESSORS) expect(stressorAmount(v, key)).toBeGreaterThan(0);
     const handSum = STRESSORS.reduce((sum, key) => sum + stressorAmount(v, key), 0);
     expect(totalStress(v)).toBeCloseTo(handSum, 10);
+  });
+});
+
+describe('cold and heat', () => {
+  const [cold, heat] = FISH_SPECIES_DATA.neon_tetra.thermalEdges;
+  const charge = (temperature: number, fish: Partial<Fish> = {}): number => stressorAmount(vitality(fish, { temperature }), 'temperature');
+
+  it('grow by the same step a degree past each edge, from nothing at it', () => {
+    for (const [edge, away] of [[cold, -1], [heat, 1]]) {
+      expect(charge(edge)).toBe(0);
+      expect(charge(edge - away)).toBe(0);
+      expect(charge(edge + away)).toBeGreaterThan(0);
+      expect(charge(edge + 3 * away)).toBeCloseTo(3 * charge(edge + away), 10);
+    }
+  });
+
+  it('charge a fish hardier than its kind less, and one frailer more', () => {
+    for (const temperature of [cold - 2, heat + 2]) {
+      expect(charge(temperature, { hardinessOffset: 0.1 })).toBeLessThan(charge(temperature));
+      expect(charge(temperature, { hardinessOffset: -0.1 })).toBeGreaterThan(charge(temperature));
+    }
   });
 });
 

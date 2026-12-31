@@ -12,7 +12,7 @@ import { sum } from '../../core/sum.js';
 import { thermalPace, type ThermalPace } from '../../core/kinetics.js';
 import type { OrganicPool } from '../../resources/index.js';
 import { LIFESPAN_HAZARD } from '../amp.js';
-import { bandMiddle, readAnimal, type AnimalReading, type AnimalTraits } from '../species.js';
+import { bandMiddle, fromLethal, LETHAL_PAST_BAND, readAnimal, type AnimalReading, type AnimalTraits } from '../species.js';
 import { Palaemonetes_varians } from '../amp/entries/Palaemonetes_varians.js';
 import { Physella_acuta } from '../amp/entries/Physella_acuta.js';
 import { Theodoxus_fluviatilis } from '../amp/entries/Theodoxus_fluviatilis.js';
@@ -70,6 +70,9 @@ export const COLONY_SPECIES_DATA: Record<ColonySpecies, ColonySpeciesData> = {
     name: 'Pest Snail',
     hardiness: 0.7,
     temperatureRange: [15, 30],
+    // No figure could be opened. It winters outdoors across the temperate world,
+    // which is all that sets its cold.
+    thermalEdges: fromLethal({ cold: { lives: 4 }, heat: { held: 30 + LETHAL_PAST_BAND.heat } }),
     phRange: [6.5, 9],
     ghRange: [4, 30],
     maxTurnover: 20,
@@ -85,6 +88,8 @@ export const COLONY_SPECIES_DATA: Record<ColonySpecies, ColonySpeciesData> = {
     name: 'Nerite',
     hardiness: 0.6,
     temperatureRange: [20, 28],
+    // No figure for a freshwater nerite could be opened.
+    thermalEdges: fromLethal({ cold: { held: 20 - LETHAL_PAST_BAND.cold }, heat: { held: 28 + LETHAL_PAST_BAND.heat } }),
     phRange: [6.8, 8.8],
     ghRange: [5, 30],
     maxTurnover: 30,
@@ -105,6 +110,12 @@ export const COLONY_SPECIES_DATA: Record<ColonySpecies, ColonySpeciesData> = {
     name: 'Cherry Shrimp',
     hardiness: 0.5,
     temperatureRange: [18, 28],
+    // Its nearest kin in Korea winter in water of 4 °C, by the US Fish and
+    // Wildlife Service's 2025 risk summary. The heat is Caridina leucosticta's,
+    // 35.7–36 in the table Ravaux et al. gather (J. Therm. Biol. 129:104121,
+    // 2025); its own kind has been grown at 32 (Tropea et al., PLoS ONE
+    // 10:e0119468, 2015).
+    thermalEdges: fromLethal({ cold: { lives: 4 }, heat: { held: 35.9 } }),
     phRange: [6.5, 8],
     ghRange: [6, 15],
     maxTurnover: 15,
@@ -123,6 +134,8 @@ export const COLONY_SPECIES_DATA: Record<ColonySpecies, ColonySpeciesData> = {
     name: 'Amano Shrimp',
     hardiness: 0.6,
     temperatureRange: [18, 26],
+    // Its own in the heat, 37.2–37.4 in the same table; the cold is the cherry's.
+    thermalEdges: fromLethal({ cold: { lives: 4 }, heat: { held: 37.3 } }),
     phRange: [6.5, 8],
     ghRange: [6, 15],
     maxTurnover: 20,

@@ -36,6 +36,10 @@ young that hatch. Snails and shrimp run on the same kernel pooled into
 | Oxygen's rating | <Badge text="scaffolding" variant="caution" /> | Hand-set, from the middle of the 1–2 mg/L critical oxygen tension of warm-water teleosts. It cannot be read off a tank held at 1.5 mg/L: the hour's oxygen solve lifts that water to about 2.95 before the fish are charged. |
 | Per-species edges | <Badge text="scaffolding" variant="caution" /> | Severity is shared and hardiness moves only the edge, so a species without literature of its own rides a characin's figures. The guppy, the corydoras and the angelfish carry their own, from their own species or their nearest kin; the betta and the snails do not, for want of a source that could be opened — real snails stand far more ammonia than any fish. |
 | pH severity | <Badge text="scaffolding" variant="caution" /> | Hand-set, and the channel is asked for two things no one figure gives. The cardinal tetra lives 96 h anywhere from pH 4.0 to 8.5 (LC50 2.9 and 8.8), which on this channel's own rating would put the severity near 0.95; the hobby's belief that alkaline water wears neons down over 60 days at pH 8.4, which the stories check and which passes, needs it far higher. At 3.0 the second holds and the first does not. What that costs is read in the presets: the community tank swings pH 7.84–8.32 over a day against the angelfish's band top of 8.0, which is the whole of why its worst angelfish settles at 86 rather than full. |
+| Cold and heat | <Badge text="scaffolding" variant="caution" /> | Injury per °C past edges read from each species' lethal temperatures, its own or its nearest kin's, one slope for cold and one for heat. The betta's heat, the pest snail's heat and both the nerite's rest on no figure of their kind. |
+| How fast heat kills | <Badge text="scaffolding" variant="caution" /> | Harm grows in a straight line with the degrees, where real heat death quickens many times over in each: water at 40 °C takes ten to twenty hours here and minutes in life. |
+| Thermal acclimation | <Badge text="missing" variant="danger" /> | A fish moved slowly stands degrees more, both ways, than one moved fast; here every fish stands the same. It errs harsh on a fish cooled or warmed over weeks, and gentle on a sudden move where the edge was read from a trial that moved a degree a day: the betta, the corydoras and the angelfish. |
+| Eggs in the cold and the heat | <Badge text="scaffolding" variant="caution" /> | A clutch is thinned by the upkeep its embryos cannot meet and by no injury of its own, for want of lethal temperatures of eggs. |
 | Load on appetite | <Badge text="scaffolding" variant="caution" /> | First-pass, not fitted: one severity across the toxins. |
 | Hardiness | <Badge text="settled" variant="success" /> | Scales stressors, never benefits. |
 | Starvation | <Badge text="settled" variant="success" /> | The hour's unpaid maintenance as a damage rate; the buffer, then structure, pay it. |
@@ -91,12 +95,31 @@ Each species' temperature band shapes one curve, and the curve sets two paces:
 | Cost, τ | The Arrhenius rise on the species' T_A, 1 at 20 °C | Upkeep, mobilisation, ageing, toxin uptake and clearance, a male's buffer turnover |
 | Supply, σ | The same rise, less what cold and heat take from it: a tenth at each edge of the band, most of it a few degrees past | Appetite and assimilation, digestion, repair, a clutch's development |
 
-Nothing charges a fish for temperature itself. Inside its band supply all but
-keeps up with cost. Past an edge its supply falls away from its cost; the
-nearer a fish is to grown, the sooner it runs short, its reserve gone before it
-starves. A fry takes in more for its weight, so it outlasts its parents. Heat
-kills faster than cold: supply falls more steeply past the warm edge, and
-warmth speeds what a fish owes. The band is also the keeper's advice.
+Inside its band supply all but keeps up with cost. Past an edge its supply falls
+away from its cost; the nearer a fish is to grown, the sooner it runs short, its
+reserve gone before it starves. A fry takes in more for its weight, so it
+outlasts its parents. This harm takes weeks. The band is also the keeper's advice.
+
+Further out, cold and heat injure a fish directly, and in days. Each species has
+an edge on either side, never inside its band, and a degree past one costs
+`coldStressSeverity` or `heatStressSeverity`. In the heat the two take turns:
+but for the guppy's, every edge stands where supply is all but gone, so a warm
+fish starves and a hot one is injured. In the cold most fish are slowed for
+degrees before they are hurt; a neon is hurt as soon as it leaves its band.
+
+| Species | Cold injures under | Heat over | Lethal, cold · heat | The figures are |
+|---|---|---|---|---|
+| Neon Tetra | 21.0 °C | 32.5 °C | 19.6 · 33.7 °C | the cardinal tetra's, held 96 h |
+| Guppy | 15.0 °C | 32.5 °C | 15 · 32.5 °C | its own: the heat it lives in however long, and a risk summary's word for the cold |
+| Betta | 13.0 °C | 35.5 °C | 10.0 · 36.7 °C | its own, cooled a degree a day; heat as far past its band as the cardinal's past a neon's |
+| Corydoras | 15.7 °C | 32.2 °C | 12.7 · 34.9 °C | *C. aeneus*'s, cooled a degree a day; *C. paleatus*'s, warmed |
+| Angelfish | 16.0 °C | 36.3 °C | 13 · 39 °C | its own, moved a degree a day |
+
+A lethal temperature is read by the trial it came from, on the rating the toxins
+use: held for 96 hours, or moved a degree a day until the fish dies, the trial
+empties a whole condition of a fish earning 1 %/h of its deficit. What a fish
+lives in however long is the edge itself. A critical maximum or minimum, from
+water moved a degree in minutes, sets no edge.
 
 ### The budget
 
@@ -222,13 +245,15 @@ repairs, and it dies where that damage passes everything a whole deficit earns.
 | Nitrate | its load past the fish's own edge | e-fold over |
 | CO₂ | its load past the fish's own edge: the blood turns acid and gives up its oxygen less freely | e-fold over |
 | Oxygen | under the fish's own edge | e-fold under |
+| Temperature | under the species' cold edge or over its heat edge | °C |
 | Water level | below `waterLevelStressThreshold` of capacity | % under |
 | Flow | above the species `maxTurnover` | tank volumes/h over |
-| Starvation | maintenance the hour left unpaid — how a tank too hot or too cold harms | share of the hour's upkeep |
+| Starvation | maintenance the hour left unpaid, as a tank too warm or too cool leaves it | share of the hour's upkeep |
 | Age | always: `hazardSeverity × hazard` | — |
 
 Hardiness scales stressors as `1 − hardiness`, except water quality, where it
-moves the edge, and age, which nothing shields. Every benefit is its peak times
+moves the edge, temperature, whose edges are the species' own already and only a
+fish's difference from its kind counts, and age, which nothing shields. Every benefit is its peak times
 the fish's reserve density and the share of its health that is missing, so a
 well fish earns nothing and a worn one settles where its damage meets what it
 earns.
@@ -428,7 +453,7 @@ the food's minerals under [Nutrients](/reference/tunables/#nutrients).
 |---|---|---|
 | [Nitrogen cycle](/subsystems/nitrogen-cycle/) | `ammonia`, `nitrite` and `nitrate`, which each fish's loads follow and a laid clutch reads past its edge | `food` eaten; `ammonia`, `phosphate`, `potassium` and `iron` through the gills on every gram burned and a meal's excess; `waste` as feces, dead eggs and milt; `carrion` as the dead, and eaten |
 | [Water & gases](/subsystems/water-and-gases/) | `oxygen` against saturation as the oxygen pace ω, a stressor and a benefit; `co2`, which a load follows; pH, from `co2` and `kh`, and `gh`, as tolerance bands | `oxygen` drawn and `co2` exhaled on every gram the fish and their embryos burn and a meal's excess, `kh` returned on the gill ammonia |
-| [Environment](/subsystems/environment/) | `temperature` through each species' thermal performance curve; `water` for every ppm and the water-level stressor | — |
+| [Environment](/subsystems/environment/) | `temperature` through each species' thermal performance curve and past its thermal edges; `water` for every ppm and the water-level stressor | — |
 | [Equipment](/subsystems/equipment/) | `flow`, divided by standing water into a turnover; `food` the feeder drops | — |
 | [Plants](/subsystems/plants/) | Plant power — the shelter benefit, saturating | — |
 | [Actions](/subsystems/actions/) | `food` put in the tank by feeding | Stocking, removal and selling fry write the array directly |

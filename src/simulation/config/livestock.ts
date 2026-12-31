@@ -57,6 +57,10 @@ export interface LivestockConfig {
   phStressSeverity: number;
   /** Health damage per dGH outside safe range */
   ghStressSeverity: number;
+  /** Damage per °C the water stands colder than the animal's own edge. */
+  coldStressSeverity: number;
+  /** Damage per °C it stands warmer. */
+  heatStressSeverity: number;
   /** Damage per e-fold the water's calcite saturation stands under the edge a species' shell holds at. */
   shellStressSeverity: number;
   /** Damage per e-fold of free (unionized) NH₃ past the fish's own edge. */
@@ -173,6 +177,15 @@ export const livestockDefaults: LivestockConfig = {
   // (factor 0.2) five degrees under its range pays 0.1 %/h, which settles it
   // at 92 in a fed, oxygenated tank rather than taking it anywhere.
   ghStressSeverity: 0.1,
+  // Each species' lethal temperatures set where its edges stand (`species.ts`);
+  // these set how fast it dies past one. The heat's is a corydoras's: C. paleatus
+  // lives two weeks at 32.2 °C and is dead by 34.9 in water warmed a degree a day
+  // (Conte et al., J. Therm. Biol. 115:103616, 2023), and this is the slope that
+  // empties a whole condition between the two. The cold's is the gentlest that
+  // leaves a neon whole at 21, the end of its band, with its lethal 19.6 so near
+  // it; the same study's 7.2 and 3.8 °C would allow a gentler.
+  coldStressSeverity: 1.16,
+  heatStressSeverity: 1.4,
   // Hand-set: tap at KH 1 and GH 2 stands an e-fold and a half under a bladder
   // snail's edge and costs it 0.3 %/h, settling it near 75 in a tank that
   // earns back 1.2 %/h of a deficit; it goes under as the KH does. Hard water
@@ -327,6 +340,8 @@ export const livestockConfigMeta: LivestockConfigMeta[] = [
   // Stressor severities
   { key: 'phStressSeverity', label: 'pH Stress Severity', unit: '%/pH/hr', min: 1, max: 10, step: 0.5 },
   { key: 'ghStressSeverity', label: 'GH Stress Severity', unit: '%/dGH/hr', min: 0, max: 2, step: 0.05 },
+  { key: 'coldStressSeverity', label: 'Cold Stress Severity', unit: '%/°C/hr', min: 0, max: 10, step: 0.02 },
+  { key: 'heatStressSeverity', label: 'Heat Stress Severity', unit: '%/°C/hr', min: 0, max: 10, step: 0.02 },
   { key: 'shellStressSeverity', label: 'Shell Wear Severity', unit: '%/e-fold under/hr', min: 0, max: 5, step: 0.05 },
   { key: 'ammoniaStressSeverity', label: 'Free NH3 Stress Severity', unit: '%/e-fold/hr', min: 0.1, max: 10, step: 0.1 },
   { key: 'nitriteStressSeverity', label: 'Nitrite Stress Severity', unit: '%/e-fold/hr', min: 0.1, max: 10, step: 0.1 },
