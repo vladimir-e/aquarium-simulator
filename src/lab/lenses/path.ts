@@ -33,14 +33,14 @@ export function rimOf([x, y]: Point, radius: number, toward: Point): Point {
   return [x + (dx / far) * radius, y + (dy / far) * radius];
 }
 
-/** A path with one end carried off by some way, the bend after it, the other end held. */
+/** A path with one end carried off by some way. The rest gives by the square of how near it is to that end, so what is written by the other stays on it. */
 export function carriedBy(path: Path, end: 'from' | 'to', [dx, dy]: Point): Path {
   const last = path.length - 1;
   const moved = ([x, y]: Point, share: number): Point => [x + dx * share, y + dy * share];
   return path.map((curve, i): Curve => {
     const [a, b, c, d] = curve;
-    if (end === 'from' && i === 0) return [moved(a, 1), moved(b, 2 / 3), moved(c, 1 / 3), d];
-    if (end === 'to' && i === last) return [a, moved(b, 1 / 3), moved(c, 2 / 3), moved(d, 1)];
+    if (end === 'from' && i === 0) return [moved(a, 1), moved(b, 1 / 3), c, d];
+    if (end === 'to' && i === last) return [a, b, moved(c, 1 / 3), moved(d, 1)];
     return curve;
   });
 }

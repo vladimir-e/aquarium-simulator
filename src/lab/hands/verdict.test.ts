@@ -3,7 +3,7 @@ import type { SimulationState } from '../../index.js';
 import { fishOf, tankOf } from '../testing.js';
 import { HOURS_AHEAD, type Forecast } from './forecast.js';
 import { edgesOf, limitOf, severityOf, type Edges } from '../bands/bands.js';
-import { GAUGE_IDS, readAll, sayWithUnit, type GaugeId } from '../bands/gauges.js';
+import { GAUGE_IDS, readAll, sayEdgeWithUnit, sayWithUnit, type GaugeId } from '../bands/gauges.js';
 import { reached } from './index.js';
 import { outcome, verdict, type Stand, type Verdict } from './verdict.js';
 
@@ -39,13 +39,13 @@ describe('the verdict', () => {
     const cold = at('temperature', 'low') - 3;
     expect(judge({}, { temperature: (hour) => (hour < 5 ? cold : at('temperature', 'low') + 2) })).toEqual({
       harm: true,
-      text: `Temperature drops to ${sayWithUnit('temperature', cold)}, under the ${sayWithUnit('temperature', at('temperature', 'low'))} the neons need. It is back in 5 hours.`,
+      text: `Temperature drops to ${sayWithUnit('temperature', cold)}, under the ${sayEdgeWithUnit('temperature', at('temperature', 'low'))} the neons need. It is back in 5 hours.`,
     });
   });
 
   it('does not call a fish safe that is only safe by night', () => {
     const most = at('ph', 'high');
-    expect(judge({}, { ph: (hour) => (hour % 24 < 12 ? most + 0.4 : most - 0.4) })).toMatchObject({ harm: true, text: expect.stringMatching(/^pH rises to .* In two days it is there still\.$/) });
+    expect(judge({}, { ph: (hour) => (hour % 24 < 12 ? most + 0.4 : most - 0.4) })).toMatchObject({ harm: true, text: expect.stringMatching(/^pH rises to .* Two days on, it is still there\.$/) });
   });
 
   it('has nothing to say of an act that takes nothing past its line', () => {
@@ -56,14 +56,14 @@ describe('the verdict', () => {
     const line = at('nitrite', 'high');
     expect(judge({ nitrite: (hour) => (hour < 10 ? line * 2 : line / 2) }, { nitrite: line / 2 })).toEqual({
       harm: false,
-      text: `Nitrite comes back inside ${sayWithUnit('nitrite', line)}. Left alone it stands past it for 10 of the next ${HOURS_AHEAD} hours.`,
+      text: `Nitrite comes back under ${sayEdgeWithUnit('nitrite', line)}. Left alone it is past that for 10 of the next ${HOURS_AHEAD} hours.`,
     });
   });
 
   it('takes a figure already out and going further for harm, ahead of any relief', () => {
     const [ammonia, nitrite] = [at('freeAmmonia', 'high'), at('nitrite', 'high')];
     const said = judge({ freeAmmonia: ammonia * 2, nitrite: nitrite * 2 }, { freeAmmonia: ammonia * 6, nitrite: nitrite / 2 });
-    expect(said).toMatchObject({ harm: true, text: expect.stringMatching(/^Free ammonia rises to .*, not .*, over the safe /) });
+    expect(said).toMatchObject({ harm: true, text: expect.stringMatching(/^Free ammonia rises to .*, not .*\. Over .* is dangerous\.$/) });
   });
 
   it('takes a figure out far longer than it would have been for harm', () => {
@@ -79,24 +79,24 @@ describe('the verdict', () => {
   it('puts a figure on its way to its line ahead of a relief', () => {
     const line = at('freeAmmonia', 'high');
     const said = judge({ freeAmmonia: 0, nitrite: 9 }, { freeAmmonia: line * 0.7, nitrite: 0 });
-    expect(said).toMatchObject({ harm: false, text: expect.stringMatching(/^Free ammonia rises to .* It is safe up to .* Nitrite comes back inside /) });
+    expect(said).toMatchObject({ harm: false, text: expect.stringMatching(/^Free ammonia rises to .* Over .* is dangerous\. Nitrite comes back under /) });
   });
 
   it('puts one that would have come down and does not ahead of a relief', () => {
     const line = at('freeAmmonia', 'high');
     const said = judge({ freeAmmonia: (hour) => (hour < 12 ? line / 2 : 0), nitrite: 9 }, { freeAmmonia: line / 2, nitrite: 0 });
-    expect(said).toMatchObject({ harm: false, text: expect.stringMatching(/^Free ammonia averages .* over the second day, not .* Nitrite comes back inside /) });
+    expect(said).toMatchObject({ harm: false, text: expect.stringMatching(/^Free ammonia averages .* over the second day, not .* Nitrite comes back under /) });
   });
 
   it('does not take a swing at another hour for a worse one', () => {
     const swing = (shift: number) => (hour: number): number => at('oxygen', 'low') + 3 + 2 * Math.sin(((hour + shift) / 24) * 2 * Math.PI);
-    expect(judge({ oxygen: swing(0), nitrite: 9 }, { oxygen: swing(12), nitrite: 0 })?.text).toMatch(/^Nitrite comes back inside /);
+    expect(judge({ oxygen: swing(0), nitrite: 9 }, { oxygen: swing(12), nitrite: 0 })?.text).toMatch(/^Nitrite comes back under /);
   });
 
   it('does not mind a figure that moves about the middle of its range', () => {
     const middle = (at('temperature', 'low') + at('temperature', 'high')) / 2;
     const said = judge({ temperature: middle, nitrite: 9 }, { temperature: middle - 1.5, nitrite: 0 });
-    expect(said?.text).toMatch(/^Nitrite comes back inside /);
+    expect(said?.text).toMatch(/^Nitrite comes back under /);
   });
 
   /** A tank too warm for one of two species, before and after a hand that changes which it holds. */
@@ -145,11 +145,11 @@ describe('how two days compare', () => {
 
   it('does not take a daily crossing for meeting', () => {
     const swing = (by: number) => (hour: number): number => 8 + by * Math.sin((hour / 24) * 2 * Math.PI);
-    expect(outcome('oxygen', hours(swing(1)), hours(swing(0.2)), 14)).toMatch(/^Furthest apart at 8 pm today: 8.2 mg\/L, not 9.0/);
+    expect(outcome('oxygen', hours(swing(1)), hours(swing(0.2)), 14)).toMatch(/^The most it changes is at 8 pm today: 8.2 mg\/L, not 9.0/);
   });
 
   it('says where they end while they stand apart', () => {
     expect(outcome('nitrate', hours(() => 20), hours(() => 10), 14)).toBe('In two days 10.0 ppm, not 20.0.');
-    expect(outcome('nitrate', hours(() => 20), hours(() => 20), 14)).toBe('Nitrate goes on as it would have.');
+    expect(outcome('nitrate', hours(() => 20), hours(() => 20), 14)).toBe('It makes no difference to nitrate.');
   });
 });

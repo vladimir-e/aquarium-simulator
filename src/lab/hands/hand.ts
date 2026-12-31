@@ -7,7 +7,8 @@ import type { GaugeId } from '../bands/gauges.js';
 export type Control<S> =
   | { kind: 'amount'; label: string; value: number; min: number; max: number; step: number; says: string; to: (value: number) => S }
   | { kind: 'count'; label: string; value: number; min: number; max: number; to: (value: number) => S }
-  | { kind: 'pick'; label: string; options: Option<S>[] };
+  /** `isTitled` stands beside the act's name: whether it is on at all. */
+  | { kind: 'pick'; label: string; options: Option<S>[]; isTitled?: true };
 
 export interface Option<S> {
   label: string;
@@ -25,6 +26,10 @@ export interface Hand<S extends object = object> {
   refusal?(state: SimulationState, settings: S): string;
   stands?(state: SimulationState): string;
   title(settings: S, state: SimulationState): string;
+  /** The title without what its sliders already say, where it is long. */
+  heading?(settings: S, state: SimulationState): string;
+  /** What it is called on its curve, where neither its title nor its button is short enough. */
+  curve?(settings: S): string;
   button(settings: S, state: SimulationState): string;
   note(settings: S, state: SimulationState): string;
   /** What a hand that starts a new tank leaves of this one for good. Only such a hand has it. */
@@ -65,3 +70,15 @@ export const withCurrent = (steps: readonly number[], current: number): number[]
   steps.includes(current) ? [...steps] : [...steps, current].sort((a, b) => a - b);
 
 export const percent = (share: number): string => `${Math.round(share * 100)}%`;
+
+/** A slider that stops at each of some values, however unevenly they lie. */
+export const stepped = <S, V extends number>(label: string, values: readonly V[], current: V, says: (value: V) => string, to: (value: V) => S): Control<S> => ({
+  kind: 'amount',
+  label,
+  value: values.indexOf(current),
+  min: 0,
+  max: values.length - 1,
+  step: 1,
+  says: says(current),
+  to: (stop) => to(values[stop]!),
+});

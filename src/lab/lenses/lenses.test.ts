@@ -38,7 +38,7 @@ it('every figure that can be wrong is wrong in one lens', () => {
 
 it('nitrogen is told by its own weight: what leaves one of its forms is what the next takes in', () => {
   const amount = (hour: LastHour, stock: 'ammonia' | 'nitrite' | 'nitrate', side: 'feeds' | 'drains', guild: string): number =>
-    sum(hour.ledgers[stock][side].filter(({ cause }) => cause === `nitrogen-cycle-${guild}`).map((row) => row.amount)) * AMOUNTS[stock].per;
+    sum(hour.ledgers[stock][side].filter(({ cause }) => cause === `nitrogen-cycle-${guild}`).map((row) => row.amount)) * AMOUNTS[stock].per(1);
   const burning = HOURS.filter(({ hour }) => amount(hour, 'nitrite', 'drains', 'nob') > 0);
   expect(burning.length).toBeGreaterThan(0);
   for (const { hour } of burning) {

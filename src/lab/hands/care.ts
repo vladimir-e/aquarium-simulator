@@ -97,7 +97,7 @@ function chosen<T extends { id: string; species: Species }>(
 /** % of full size, the steps a trim is set in. */
 const TRIM_STEP = 5;
 
-const tooMany = ({ tank }: SimulationState): string => `That is more than fits: this tank holds ${(getMaxFishMass(tank.capacity) / 1000).toFixed(1)} kg of animals at most.`;
+const tooMany = ({ tank }: SimulationState): string => `That is more than fits. This tank holds ${(getMaxFishMass(tank.capacity) / 1000).toFixed(1)} kg of animals at most.`;
 
 const PICKED_STEP = 0.05;
 
@@ -121,7 +121,7 @@ export const CARE: Record<ActionType, Hand> = {
     do: (state, { grams }) => act(state, { type: 'feed', amount: grams }),
     title: ({ grams }) => `Feed ${grams.toFixed(2)} g`,
     button: () => 'Feed them',
-    note: () => 'What is not eaten rots in the water and comes back as ammonia.',
+    note: () => 'What nobody eats rots and comes back as ammonia.',
     controls: ({ grams }, { fish }) => [
       {
         kind: 'amount',
@@ -149,9 +149,10 @@ export const CARE: Record<ActionType, Hand> = {
     refusal: () => 'Drag the waterline down to choose how much goes out.',
     title: ({ share }) => (share === 0 ? 'Change the water' : `Change ${percent(share)} of the water`),
     button: () => 'Change the water',
+    curve: ({ share }) => `change ${percent(share)}`,
     note: ({ vacuum }) =>
       vacuum > 0
-        ? `Bacteria, film, food and waste stay. The gravel vac takes ${percent(vacuum)} of the mulm in the bed.`
+        ? `Bacteria, film, food and waste stay. The gravel vac takes ${percent(vacuum)} of the mulm.`
         : 'Bacteria, film, food and waste stay where they are.',
     controls: ({ share, vacuum }, state) => [
       {
@@ -195,7 +196,7 @@ export const CARE: Record<ActionType, Hand> = {
     title: (_, { resources, tank }) => `Top off with ${gallons(tank.capacity - resources.water)}`,
     button: () => 'Top it off',
     note: (_, { environment }) =>
-      `Tap water at ${fahrenheit(environment.tapWaterTemperature).toFixed(0)} °F makes up what has evaporated. Nothing dissolved leaves, it is only thinned.`,
+      `Tap water at ${fahrenheit(environment.tapWaterTemperature).toFixed(0)} °F replaces what evaporated. Nothing dissolved leaves, it is only thinned.`,
     controls: () => [],
     moves: ['level', 'water', 'nitrate', 'gh', 'kh', 'temperature'],
     follow: () => 'level',
@@ -207,7 +208,7 @@ export const CARE: Record<ActionType, Hand> = {
     do: (state, { ml }) => act(state, { type: 'dose', amountMl: ml }),
     title: ({ ml }) => `Dose ${ml} ml of fertilizer`,
     button: () => 'Dose it',
-    note: () => 'An all-in-one bottle: nitrate, phosphate, potassium and iron. What the plants leave, the film gets.',
+    note: () => 'Nitrate, phosphate, potassium and iron in one bottle. What the plants leave, algae get.',
     controls: ({ ml }) => [
       { kind: 'amount', label: 'Fertilizer', value: ml, min: 0.5, max: MAX_DOSE_ML, step: 0.5, says: `${ml} ml`, to: (value) => ({ ml: value }) },
     ],
@@ -221,7 +222,7 @@ export const CARE: Record<ActionType, Hand> = {
     do: (state) => act(state, { type: 'scrubAlgae' }),
     title: () => 'Scrub the glass',
     button: () => 'Scrub it',
-    note: () => 'Film on the stones and the bed stays, and spreads back. What comes off is loose in the water and rots there.',
+    note: () => 'Film on the stones and the bed stays, and spreads back. What comes off rots in the water.',
     controls: () => [],
     moves: ['film', 'waste', 'ammonia', 'nitrate', 'oxygen', 'phosphate'],
     follow: () => 'film',
@@ -246,10 +247,10 @@ export const CARE: Record<ActionType, Hand> = {
               .map((plant): Action => ({ type: 'trimPlants', targetSize: to, plantId: plant.id }))
           ),
     refusal: ({ plants }, { to, species }) =>
-      `None is past ${to}% of its full size. The largest stands at ${Math.floor(Math.max(0, ...(species ? ofKind(plants, species) : plants).map(sizeOf)))}%.`,
+      `None is past ${to}% of its full size. The largest is at ${Math.floor(Math.max(0, ...(species ? ofKind(plants, species) : plants).map(sizeOf)))}%.`,
     title: ({ to, species }) => `Trim ${species ? `the ${drawingOf(species).many}` : 'the plants'} to ${to}%`,
     button: () => 'Trim them',
-    note: () => 'Everything over the line is cut and leaves the tank, with what it had stored.',
+    note: () => 'What is cut leaves the tank, and the food stored in it goes too.',
     controls: ({ to, species }, { plants }) => [
       {
         kind: 'pick',
@@ -273,7 +274,7 @@ export const CARE: Record<ActionType, Hand> = {
     refusal: tooMany,
     title: ({ species, count }) => `Add ${counted(species, count)}`,
     button: ({ count }) => `Put ${them(count)} in`,
-    note: ({ count }) => `${count === 1 ? 'One more mouth' : `${count} more mouths`} the filter has never met. Its bacteria take days to grow into the load.`,
+    note: ({ count }) => `${count === 1 ? 'One more mouth' : `${count} more mouths`} the filter is not ready for. Its bacteria take days to catch up.`,
     controls: (settings) => {
       const { species, count, sex, size } = settings;
       return [
@@ -307,7 +308,7 @@ export const CARE: Record<ActionType, Hand> = {
       actAll(state, chosen(state.fish, which, fishSize, ({ health }) => health).map((fishId): Action => ({ type: 'removeFish', fishId }))),
     title: ({ species, count }) => `Take ${counted(species, count)} out`,
     button: ({ count }) => `Take ${them(count)} out`,
-    note: () => 'A female takes the brood she carries with her.',
+    note: () => 'A female takes the young she carries with her.',
     controls: (settings, { fish }) => takingOut(settings, fish),
     moves: ['fish', 'fishWeight', 'ammonia', 'nitrite', 'nitrate', 'oxygen'],
     follow: () => 'ammonia',
@@ -319,7 +320,7 @@ export const CARE: Record<ActionType, Hand> = {
     do: (state) => act(state, { type: 'sellFry' }),
     title: (_, { fish }) => `Sell ${countFry(fish)} fry`,
     button: () => 'Sell them',
-    note: () => 'Every fry goes. The young fish past that size and the grown ones stay.',
+    note: () => 'Every fry goes. Fish past that size stay.',
     controls: () => [],
     moves: ['fry', 'fish', 'fishWeight', 'fishFed'],
     follow: () => 'fishWeight',
@@ -331,7 +332,7 @@ export const CARE: Record<ActionType, Hand> = {
     do: (state) => act(state, { type: 'removeBodies' }),
     title: () => 'Take the dead out',
     button: () => 'Take them out',
-    note: () => 'With everything they have not yet given up to the water.',
+    note: () => 'What has not rotted yet never reaches the water.',
     controls: () => [],
     moves: ['bodies', 'waste', 'ammonia', 'freeAmmonia', 'nitrite', 'oxygen'],
     follow: () => 'ammonia',
@@ -346,8 +347,8 @@ export const CARE: Record<ActionType, Hand> = {
     button: ({ count }) => `Put ${them(count)} in`,
     note: ({ species }) =>
       COLONY_SPECIES_DATA[species].recruitment > 0
-        ? 'They breed here, as far as the food and the room go. Fish that can swallow one will.'
-        : 'They work on film and do not breed in fresh water. Fish that can swallow one will.',
+        ? 'They breed here as long as there is food and room. Fish that can swallow one will.'
+        : 'They eat film and do not breed in fresh water. Fish that can swallow one will.',
     controls: (settings) => [
       { kind: 'pick', label: 'Animals', options: speciesPicks(COLONY_SPECIES, settings.species, (species) => ({ ...settings, species })) },
       { kind: 'count', label: 'How many', value: settings.count, min: 1, max: 50, to: (count) => ({ ...settings, count }) },
@@ -364,7 +365,7 @@ export const CARE: Record<ActionType, Hand> = {
     title: ({ species, share }, { colonies }) =>
       `Take ${counted(species, Math.max(1, Math.round(share * headCount(colonies.find((colony) => colony.species === species)!))))} out`,
     button: () => 'Take them out',
-    note: ({ share }) => (share === 1 ? 'All of them, so none are left to breed back.' : 'The rest breed back as far as the food and the room go.'),
+    note: ({ share }) => (share === 1 ? 'All of them, so none are left to breed.' : 'The rest breed back if there is food and room.'),
     controls: ({ species, share }, { colonies }) => [
       { kind: 'pick', label: 'Animals', options: speciesPicks(heldKinds(colonies), species, (each) => ({ species: each, share: Math.max(share, leastPicked(colonies, each)) })) },
       { kind: 'amount', label: 'How many', value: share, min: leastPicked(colonies, species), max: 1, step: PICKED_STEP, says: share === 1 ? 'all' : `${percent(share)} of them`, to: (value) => ({ species, share: value }) },
@@ -381,10 +382,10 @@ export const CARE: Record<ActionType, Hand> = {
     },
     do: (state, { species, count, size }) =>
       actAll(state, Array.from({ length: count }, (): Action => ({ type: 'addPlant', species, initialSize: size }))),
-    refusal: (_, { species, count }) => `There is no floor left for ${count === 1 ? `another ${drawingOf(species).one}` : `${count} more ${drawingOf(species).many}`} once grown.`,
+    refusal: (_, { species, count }) => `There is no floor left for ${count === 1 ? `another ${drawingOf(species).one}` : `${count} more ${drawingOf(species).many}`} at full size.`,
     title: ({ species, count }) => `Plant ${counted(species, count)}`,
     button: ({ count }) => `Plant ${them(count)}`,
-    note: ({ species }) => `Wants ${PLANT_SPECIES_DATA[species].tolerableLight.join(' to ')} PAR on its leaves, and each claims the floor it will cover once grown.`,
+    note: ({ species }) => `It wants ${PLANT_SPECIES_DATA[species].tolerableLight.join(' to ')} PAR on its leaves, and takes the floor it will cover once grown.`,
     controls: (settings) => [
       { kind: 'pick', label: 'Plant', options: speciesPicks(PLANTS, settings.species, (species) => ({ ...settings, species })) },
       { kind: 'count', label: 'How many', value: settings.count, min: 1, max: MOST_AT_ONCE, to: (count) => ({ ...settings, count }) },
@@ -404,7 +405,7 @@ export const CARE: Record<ActionType, Hand> = {
     note: ({ species }) =>
       PLANT_SPECIES_DATA[species].growthForm === 'attached'
         ? 'It comes off the wood without touching the bed.'
-        : 'The roots bring up the bed: its mulm goes into the water, and the bacteria there are lost.',
+        : 'The roots stir up the bed. Its mulm goes into the water, and the bacteria there are lost.',
     controls: (settings, { plants }) => takingOut(settings, plants),
     moves: ['plants', 'cover', 'waste', 'mulm', 'nitrate', 'ammonia'],
     follow: () => 'nitrate',
@@ -416,7 +417,7 @@ export const CARE: Record<ActionType, Hand> = {
     do: (state, { count }) => act(state, { type: 'rootTab', count }),
     title: ({ count }) => `Push ${count} root ${count === 1 ? 'tab' : 'tabs'} into the bed`,
     button: ({ count }) => `Push ${them(count)} in`,
-    note: () => 'Food for plants that feed by the root. The rest leaks into the water over weeks.',
+    note: () => 'Food for plants that eat through their roots. The rest leaks into the water over weeks.',
     controls: ({ count }) => [{ kind: 'count', label: 'Tabs', value: count, min: 1, max: MAX_ROOT_TABS, to: (value) => ({ count: value }) }],
     moves: ['bedNitrate', 'bedPhosphate', 'bedPotassium', 'bedIron', 'nitrate', 'plantCondition'],
     follow: () => 'bedNitrate',
@@ -430,8 +431,8 @@ export const CARE: Record<ActionType, Hand> = {
     button: () => 'Rinse it',
     note: ({ water }) =>
       water === 'tank'
-        ? 'The dirt goes and most of the bacteria hold on.'
-        : 'The dirt goes, and the chlorine takes most of the bacteria with it.',
+        ? 'The dirt goes, and most of the bacteria stay.'
+        : 'The dirt goes, and chlorine kills most of the bacteria.',
     controls: ({ water }) => [
       { kind: 'pick', label: 'Rinse in', options: picks(['tank', 'tap'] as const, water, (each) => `${each} water`, (each) => ({ water: each })) },
     ],
@@ -445,7 +446,7 @@ export const CARE: Record<ActionType, Hand> = {
     do: (state, { share }) => act(state, { type: 'mediaSwap', share }),
     title: ({ share }) => (share === 1 ? 'Replace all the filter media' : `Replace ${percent(share)} of the filter media`),
     button: () => 'Replace it',
-    note: () => 'New media come clean and bare. The bacteria on the old go out with them.',
+    note: () => 'New media come bare. The bacteria on the old go out with them.',
     controls: ({ share }) => [
       { kind: 'amount', label: 'Media', value: share, min: 0.05, max: 1, step: 0.05, says: share === 1 ? 'all' : percent(share), to: (value) => ({ share: value }) },
     ],
@@ -461,8 +462,8 @@ export const CARE: Record<ActionType, Hand> = {
     button: () => 'Dose it',
     note: ({ ppm }, { fish, colonies }) =>
       fish.length + colonies.length > 0
-        ? `Bottled ammonia is for a tank with nobody in it. ${ppm} ppm burns gills.`
-        : 'Bottled ammonia feeds the bacteria of a tank that has no fish yet, so they are there when the fish come.',
+        ? `Bottled ammonia is for an empty tank. ${ppm} ppm burns gills.`
+        : 'It feeds the bacteria while there are no fish, so they are ready when the fish come.',
     controls: ({ ppm }) => [
       { kind: 'amount', label: 'Ammonia', value: ppm, min: 0.25, max: 5, step: 0.25, says: `${ppm} ppm`, to: (value) => ({ ppm: value }) },
     ],

@@ -29,4 +29,7 @@ export function ago(hours: number): string {
   return hours < 48 ? `${hours} h ago` : `${Math.floor(hours / 24)} days ago`;
 }
 
+/** A stretch of hours in a sentence: by the hour for two days, and by the day after. */
+export const lasting = (hours: number): string => (hours < 48 ? counted(Math.max(1, hours), 'hour') : counted(Math.floor(hours / 24), 'day'));
+
 export const day = (state: SimulationState): number => dayOf(state.tick);

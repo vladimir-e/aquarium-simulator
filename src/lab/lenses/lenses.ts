@@ -26,9 +26,12 @@ export type Side = 'feeds' | 'drains';
 
 export interface FlowSpec {
   id: string;
-  /** What moves and by whom, whole. */
-  says: string;
-  /** The word beside its figure, where the place alone does not tell. */
+  /** Who moves it and what they do, about a figure: "the fish breathed out 0.98 mg". Words in braces are the tank's own. */
+  who: string;
+  did: string;
+  /** What follows the figure. */
+  how?: string;
+  /** The words beside its figure, where the place alone does not tell. */
   tag?: string;
   stock: Stock;
   side: Side;
@@ -37,11 +40,17 @@ export interface FlowSpec {
   from: End;
   to: End;
   /** A stock the same transfers move from the other side: what leaves nitrite arrives as nitrate. */
-  also?: { stock: Stock; side: Side };
+  also?: { stock: Stock; side: Side; did: string };
   /** How far it bows to its left as it runs, of its length. */
   bow?: number;
   /** How far across from its vessel a place with no spot of its own is taken, of the tank's width. */
   aside?: number;
+  /** Beside what the lens follows: drawn in ink. */
+  isInk?: true;
+  /** Done in one go, and no rate. */
+  isOnce?: true;
+  /** Counted and told, and no ribbon drawn for it. */
+  isQuiet?: true;
 }
 
 export interface VesselSpec {
@@ -54,11 +63,13 @@ export interface VesselSpec {
   /** Where it makes room for one the filter does not carry off. */
   crowded?: readonly [across: number, up: number];
   large?: true;
-  /** Where its gauge's own name is too long to hang under a glass. */
+  /** Where its gauge's own name does not do under a glass. */
   name?: string;
+  /** Drawn only while it is out of its band: its leaders tell it otherwise. */
+  onlyOut?: true;
 }
 
-export type LeaderId = 'filterBacteria' | 'glassBacteria' | 'ph' | 'wood' | 'filterFlow' | 'daylight' | 'algae' | 'species';
+export type LeaderId = 'filterBacteria' | 'glassBacteria' | 'wood' | 'filterFlow' | 'plantLight' | 'algae' | 'species';
 
 export interface Lens {
   name: string;
@@ -67,8 +78,10 @@ export interface Lens {
   vessels: readonly VesselSpec[];
   flows: readonly FlowSpec[];
   leaders: readonly LeaderId[];
-  /** Flows followed into each vessel and out of it; what is left of a side is folded into one figure. */
+  /** Flows followed into each vessel and out of it; what is left of a side is told, not drawn. */
   most: number;
+  /** Whether each figure has the sign of what it does to its vessel. */
+  isSigned?: true;
   /** The first of these the tank has a figure for is its row on the recorder. */
   trace: readonly { gauge: GaugeId; label: string; unit?: string }[];
 }
@@ -78,11 +91,13 @@ const BY_FILTER: readonly PlaceId[] = ['filter', 'glass'];
 const ANIMALS_BREATHE = ['fish-respiration', 'fish-digestion', 'fish-broods', 'colony-respiration', 'colony-digestion'];
 
 const changed = (stock: Stock): FlowSpec[] => [
-  { id: `${stock}-brought`, says: 'What the keeper brought', tag: 'the keeper', stock, side: 'feeds', of: ['keeper'], from: ['rim'], to: { vessel: gaugeOf(stock) } },
-  { id: `${stock}-changed`, says: 'What the keeper took out', tag: 'changed out', stock, side: 'drains', of: ['keeper'], from: { vessel: gaugeOf(stock) }, to: ['rim'] },
-  { id: `${stock}-given`, says: 'What your hands brought', tag: 'your hands', stock, side: 'feeds', of: ['hand'], from: ['rim'], to: { vessel: gaugeOf(stock) } },
-  { id: `${stock}-taken`, says: 'What your hands took out', tag: 'your hands', stock, side: 'drains', of: ['hand'], from: { vessel: gaugeOf(stock) }, to: ['rim'] },
+  { id: `${stock}-brought`, who: 'the keeper', did: 'added', tag: 'the keeper', stock, side: 'feeds', of: ['keeper'], from: ['rim'], to: { vessel: gaugeOf(stock) }, isOnce: true },
+  { id: `${stock}-changed`, who: 'the keeper', did: 'took out', tag: 'changed out', stock, side: 'drains', of: ['keeper'], from: { vessel: gaugeOf(stock) }, to: ['rim'], isOnce: true },
+  { id: `${stock}-given`, who: 'your hands', did: 'added', tag: 'your hands', stock, side: 'feeds', of: ['hand'], from: ['rim'], to: { vessel: gaugeOf(stock) }, isOnce: true },
+  { id: `${stock}-taken`, who: 'your hands', did: 'took out', tag: 'your hands', stock, side: 'drains', of: ['hand'], from: { vessel: gaugeOf(stock) }, to: ['rim'], isOnce: true },
 ];
+
+const quietly = (flows: FlowSpec[]): FlowSpec[] => flows.map((flow) => ({ ...flow, isQuiet: true }));
 
 const GAUGE_OF = {
   temperature: 'temperature',
@@ -113,13 +128,13 @@ export const stockOf = (gauge: GaugeId): Stock | null =>
   gauge === 'freeAmmonia' ? 'ammonia' : ((Object.keys(GAUGE_OF) as Stock[]).find((stock) => GAUGE_OF[stock] === gauge) ?? null);
 
 const plantFood = (stock: 'phosphate' | 'potassium' | 'iron', bow: number): FlowSpec[] => [
-  { id: `${stock}-gills`, says: 'Fish, snails and shrimp, at the gills', stock, side: 'feeds', of: ['gill-excretion'], from: ['animals'], to: { vessel: stock }, bow },
-  { id: `${stock}-rot`, says: 'Rot', tag: 'rot', stock, side: 'feeds', of: ['decomposition'], from: ['bed'], to: { vessel: stock } },
-  { id: `${stock}-bed`, says: 'Out of the bed', tag: 'out of the bed', stock, side: 'feeds', of: ['substrate-leak', 'substrate-binding'], from: ['bed'], to: { vessel: stock } },
-  { id: `${stock}-dosed`, says: 'The doser', tag: 'dosed', stock, side: 'feeds', of: ['auto-doser'], from: ['rim'], to: { vessel: stock } },
-  { id: `${stock}-eaten`, says: 'Into plants and algae', stock, side: 'drains', of: ['uptake'], from: { vessel: stock }, to: TO_PLANTS, bow: -bow },
-  { id: `${stock}-bound`, says: 'Into the bed', tag: 'into the bed', stock, side: 'drains', of: ['substrate-binding'], from: { vessel: stock }, to: ['bed'], bow: -bow },
-  ...changed(stock),
+  { id: `${stock}-gills`, who: 'the {animals}', did: 'added', stock, side: 'feeds', of: ['gill-excretion'], from: ['animals'], to: { vessel: stock }, bow, isQuiet: true },
+  { id: `${stock}-rot`, who: 'rot', did: 'added', tag: 'rot', stock, side: 'feeds', of: ['decomposition'], from: ['bed'], to: { vessel: stock }, isQuiet: true },
+  { id: `${stock}-bed`, who: 'the bed', did: 'gave up', tag: 'out of the bed', stock, side: 'feeds', of: ['substrate-leak', 'substrate-binding'], from: ['bed'], to: { vessel: stock }, isQuiet: true },
+  { id: `${stock}-dosed`, who: 'the doser', did: 'added', tag: 'dosed', stock, side: 'feeds', of: ['auto-doser'], from: ['rim'], to: { vessel: stock }, isQuiet: true },
+  { id: `${stock}-eaten`, who: 'the {greens}', did: 'took', stock, side: 'drains', of: ['uptake'], from: { vessel: stock }, to: ['plants'], bow: -bow },
+  { id: `${stock}-bound`, who: 'the bed', did: 'took in', tag: 'into the bed', stock, side: 'drains', of: ['substrate-binding'], from: { vessel: stock }, to: ['bed'], bow: -bow, isQuiet: true },
+  ...quietly(changed(stock)),
 ];
 
 export const LENSES = {
@@ -132,17 +147,17 @@ export const LENSES = {
       { id: 'nitrate', stock: 'nitrate', at: [0.18, 0.69], crowded: [0.12, 0.52] },
     ],
     flows: [
-      { id: 'gills', says: 'Fish, snails and shrimp, at the gills', stock: 'ammonia', side: 'feeds', of: ['gill-excretion'], from: ['animals'], to: { vessel: 'ammonia' }, bow: 0.18 },
-      { id: 'rot', says: 'Rot in the bed, the water and the filter', tag: 'rot', stock: 'ammonia', side: 'feeds', of: ['decomposition'], from: ['bed'], to: { vessel: 'ammonia' }, bow: -0.12 },
-      { id: 'ammonia-filter', says: 'Bacteria in the filter', stock: 'ammonia', side: 'drains', of: ['nitrogen-cycle-aob/media'], from: { vessel: 'ammonia' }, to: ['filter'], bow: 0.2 },
-      { id: 'ammonia-glass', says: 'Bacteria on glass and wood', stock: 'ammonia', side: 'drains', of: ['nitrogen-cycle-aob/surface'], from: { vessel: 'ammonia' }, to: ['glass'], bow: -0.22 },
-      { id: 'ammonia-bed', says: 'Bacteria in the bed', stock: 'ammonia', side: 'drains', of: ['nitrogen-cycle-aob/bed'], from: { vessel: 'ammonia' }, to: ['bed'], bow: 0.2 },
-      { id: 'ammonia-plants', says: 'Into plants and algae', stock: 'ammonia', side: 'drains', of: ['uptake'], from: { vessel: 'ammonia' }, to: TO_PLANTS, bow: 0.14 },
-      { id: 'nitrite-made', says: 'Bacteria, out of ammonia', tag: 'in', stock: 'nitrite', side: 'feeds', of: ['nitrogen-cycle-aob'], from: BY_FILTER, to: { vessel: 'nitrite' } },
-      { id: 'nitrite-burnt', says: 'Bacteria, out of nitrite into nitrate', tag: 'out', stock: 'nitrite', side: 'drains', of: ['nitrogen-cycle-nob'], from: { vessel: 'nitrite' }, to: { vessel: 'nitrate' }, also: { stock: 'nitrate', side: 'feeds' }, bow: -0.2 },
-      { id: 'nitrate-bed', says: 'Leaking out of the bed', tag: 'out of the bed', stock: 'nitrate', side: 'feeds', of: ['substrate-leak'], from: ['bed'], to: { vessel: 'nitrate' }, bow: 0.1 },
-      { id: 'nitrate-dosed', says: 'The doser', tag: 'dosed', stock: 'nitrate', side: 'feeds', of: ['auto-doser'], from: ['rim'], to: { vessel: 'nitrate' } },
-      { id: 'nitrate-plants', says: 'Into plants and algae', stock: 'nitrate', side: 'drains', of: ['uptake'], from: { vessel: 'nitrate' }, to: TO_PLANTS, bow: -0.1 },
+      { id: 'gills', who: 'the {animals}', did: 'breathed out', stock: 'ammonia', side: 'feeds', of: ['gill-excretion'], from: ['animals'], to: { vessel: 'ammonia' }, bow: 0.18 },
+      { id: 'rot', who: 'rot', did: 'added', tag: 'rot', stock: 'ammonia', side: 'feeds', of: ['decomposition'], from: ['bed'], to: { vessel: 'ammonia' }, bow: -0.12 },
+      { id: 'ammonia-filter', who: 'bacteria in the filter', did: 'took', stock: 'ammonia', side: 'drains', of: ['nitrogen-cycle-aob/media'], from: { vessel: 'ammonia' }, to: ['filter'], bow: 0.2 },
+      { id: 'ammonia-glass', who: 'bacteria on the glass', did: 'took', stock: 'ammonia', side: 'drains', of: ['nitrogen-cycle-aob/surface'], from: { vessel: 'ammonia' }, to: ['glass'], bow: -0.22 },
+      { id: 'ammonia-bed', who: 'bacteria in the bed', did: 'took', stock: 'ammonia', side: 'drains', of: ['nitrogen-cycle-aob/bed'], from: { vessel: 'ammonia' }, to: ['bed'], bow: 0.2 },
+      { id: 'ammonia-plants', who: 'the {greens}', did: 'took', stock: 'ammonia', side: 'drains', of: ['uptake'], from: { vessel: 'ammonia' }, to: TO_PLANTS, bow: 0.14 },
+      { id: 'nitrite-made', who: 'bacteria', did: 'made', how: 'out of ammonia', tag: 'in', stock: 'nitrite', side: 'feeds', of: ['nitrogen-cycle-aob'], from: BY_FILTER, to: { vessel: 'nitrite' } },
+      { id: 'nitrite-cleared', who: 'the bacteria that clear nitrite', did: 'took out', tag: 'out', stock: 'nitrite', side: 'drains', of: ['nitrogen-cycle-nob'], from: { vessel: 'nitrite' }, to: { vessel: 'nitrate' }, also: { stock: 'nitrate', side: 'feeds', did: 'made' }, bow: -0.2 },
+      { id: 'nitrate-bed', who: 'the bed', did: 'leaked', tag: 'out of the bed', stock: 'nitrate', side: 'feeds', of: ['substrate-leak'], from: ['bed'], to: { vessel: 'nitrate' }, bow: 0.1 },
+      { id: 'nitrate-dosed', who: 'the doser', did: 'added', tag: 'dosed', stock: 'nitrate', side: 'feeds', of: ['auto-doser'], from: ['rim'], to: { vessel: 'nitrate' } },
+      { id: 'nitrate-plants', who: 'the {greens}', did: 'took', stock: 'nitrate', side: 'drains', of: ['uptake'], from: { vessel: 'nitrate' }, to: TO_PLANTS, bow: -0.1 },
       ...changed('ammonia'),
       ...changed('nitrite'),
       ...changed('nitrate'),
@@ -159,26 +174,27 @@ export const LENSES = {
       { id: 'co2', stock: 'co2', at: [-0.35, 0.56] },
     ],
     flows: [
-      { id: 'leaves', says: 'Leaves in the light', stock: 'oxygen', side: 'feeds', of: ['photosynthesis', 'spores'], from: TO_PLANTS, to: { vessel: 'oxygen' }, bow: -0.2 },
-      { id: 'air-in', says: 'In from the air', tag: 'from the air', stock: 'oxygen', side: 'feeds', of: ['gas-exchange-o2', 'evaporation'], from: ['air'], to: { vessel: 'oxygen' }, bow: -0.2 },
-      { id: 'air-out', says: 'Out to the air', tag: 'to the air', stock: 'oxygen', side: 'drains', of: ['gas-exchange-o2'], from: { vessel: 'oxygen' }, to: ['air'], bow: 0.2 },
-      { id: 'animals-breathe', says: 'Fish, snails and shrimp, breathing', stock: 'oxygen', side: 'drains', of: ANIMALS_BREATHE, from: { vessel: 'oxygen' }, to: ['animals'], bow: 0.18 },
-      { id: 'plants-breathe', says: 'Plants and algae, breathing', stock: 'oxygen', side: 'drains', of: ['respiration'], from: { vessel: 'oxygen' }, to: TO_PLANTS, bow: 0.12 },
-      { id: 'rot-breathes', says: 'Rot and bacteria', tag: 'rot and bacteria', stock: 'oxygen', side: 'drains', of: ['decomposition', 'airless-rot', 'nitrogen-cycle-aob', 'nitrogen-cycle-nob'], from: { vessel: 'oxygen' }, to: ['bed'], bow: -0.1, aside: 0.13 },
-      { id: 'co2-animals', says: 'Fish, snails and shrimp, breathing out', stock: 'co2', side: 'feeds', of: ANIMALS_BREATHE, from: ['animals'], to: { vessel: 'co2' }, bow: 0.2 },
-      { id: 'co2-plants', says: 'Plants and algae, breathing out', stock: 'co2', side: 'feeds', of: ['respiration'], from: TO_PLANTS, to: { vessel: 'co2' }, bow: 0.14 },
-      { id: 'co2-rot', says: 'Rot', tag: 'rot', stock: 'co2', side: 'feeds', of: ['decomposition'], from: ['bed'], to: { vessel: 'co2' }, bow: 0.12 },
-      { id: 'co2-in', says: 'In from the air', tag: 'from the air', stock: 'co2', side: 'feeds', of: ['gas-exchange-co2', 'evaporation'], from: ['air'], to: { vessel: 'co2' }, bow: -0.16, aside: -0.09 },
-      { id: 'co2-injected', says: 'The injector', tag: 'injected', stock: 'co2', side: 'feeds', of: ['co2-generator'], from: ['diffuser'], to: { vessel: 'co2' }, bow: 0.2 },
-      { id: 'co2-freed', says: 'Out of the carbonate', tag: 'carbonate', stock: 'co2', side: 'feeds', of: ['bicarbonate', 'calcite'], from: ['water'], to: { vessel: 'co2' } },
-      { id: 'co2-leaves', says: 'Into leaves in the light', stock: 'co2', side: 'drains', of: ['photosynthesis', 'spores'], from: { vessel: 'co2' }, to: TO_PLANTS, bow: 0.18 },
-      { id: 'co2-out', says: 'Out to the air', tag: 'to the air', stock: 'co2', side: 'drains', of: ['gas-exchange-co2'], from: { vessel: 'co2' }, to: ['air'], bow: 0.16, aside: -0.09 },
-      { id: 'co2-bound', says: 'Into the carbonate', tag: 'carbonate', stock: 'co2', side: 'drains', of: ['bicarbonate', 'calcite'], from: { vessel: 'co2' }, to: ['water'] },
+      { id: 'leaves', who: 'the {greens}', did: 'made', stock: 'oxygen', side: 'feeds', of: ['photosynthesis', 'spores'], from: TO_PLANTS, to: { vessel: 'oxygen' }, bow: -0.2 },
+      { id: 'air-in', who: 'the surface', did: 'let in', tag: 'from the air', stock: 'oxygen', side: 'feeds', of: ['gas-exchange-o2', 'evaporation'], from: ['air'], to: { vessel: 'oxygen' }, bow: -0.2 },
+      { id: 'air-out', who: 'the surface', did: 'let out', tag: 'to the air', stock: 'oxygen', side: 'drains', of: ['gas-exchange-o2'], from: { vessel: 'oxygen' }, to: ['air'], bow: 0.2 },
+      { id: 'animals-breathe', who: 'the {animals}', did: 'breathed', stock: 'oxygen', side: 'drains', of: ANIMALS_BREATHE, from: { vessel: 'oxygen' }, to: ['animals'], bow: 0.18 },
+      { id: 'plants-breathe', who: 'the {greens}', did: 'breathed', stock: 'oxygen', side: 'drains', of: ['respiration'], from: { vessel: 'oxygen' }, to: TO_PLANTS, bow: 0.12 },
+      { id: 'rot-breathes', who: 'rot and bacteria', did: 'used', tag: 'rot and bacteria', stock: 'oxygen', side: 'drains', of: ['decomposition', 'airless-rot', 'nitrogen-cycle-aob', 'nitrogen-cycle-nob'], from: { vessel: 'oxygen' }, to: ['bed'], bow: -0.1, aside: 0.13 },
+      { id: 'co2-animals', who: 'the {animals}', did: 'breathed out', stock: 'co2', side: 'feeds', of: ANIMALS_BREATHE, from: ['animals'], to: { vessel: 'co2' }, bow: 0.2, isInk: true },
+      { id: 'co2-plants', who: 'the {greens}', did: 'breathed out', stock: 'co2', side: 'feeds', of: ['respiration'], from: TO_PLANTS, to: { vessel: 'co2' }, bow: 0.14, isInk: true },
+      { id: 'co2-rot', who: 'rot', did: 'gave off', tag: 'rot', stock: 'co2', side: 'feeds', of: ['decomposition'], from: ['bed'], to: { vessel: 'co2' }, bow: 0.12, isInk: true },
+      { id: 'co2-in', who: 'the surface', did: 'let in', tag: 'from the air', stock: 'co2', side: 'feeds', of: ['gas-exchange-co2', 'evaporation'], from: ['air'], to: { vessel: 'co2' }, bow: -0.16, aside: -0.09, isInk: true },
+      { id: 'co2-injected', who: 'the CO₂ system', did: 'added', tag: 'injected', stock: 'co2', side: 'feeds', of: ['co2-generator'], from: ['diffuser'], to: { vessel: 'co2' }, bow: 0.2, isInk: true },
+      { id: 'co2-freed', who: 'the water’s carbonate', did: 'gave up', tag: 'carbonate', stock: 'co2', side: 'feeds', of: ['bicarbonate', 'calcite'], from: ['water'], to: { vessel: 'co2' }, isInk: true, isQuiet: true },
+      { id: 'co2-leaves', who: 'the {greens}', did: 'took', stock: 'co2', side: 'drains', of: ['photosynthesis', 'spores'], from: { vessel: 'co2' }, to: TO_PLANTS, bow: 0.18, isInk: true },
+      { id: 'co2-out', who: 'the surface', did: 'let out', tag: 'to the air', stock: 'co2', side: 'drains', of: ['gas-exchange-co2'], from: { vessel: 'co2' }, to: ['air'], bow: 0.16, aside: -0.09, isInk: true },
+      { id: 'co2-bound', who: 'the water’s carbonate', did: 'took up', tag: 'carbonate', stock: 'co2', side: 'drains', of: ['bicarbonate', 'calcite'], from: { vessel: 'co2' }, to: ['water'], isInk: true, isQuiet: true },
       ...changed('oxygen'),
-      ...changed('co2'),
+      ...changed('co2').map((flow): FlowSpec => ({ ...flow, isInk: true })),
     ],
     leaders: [],
     most: 2,
+    isSigned: true,
     trace: [{ gauge: 'oxygen', label: 'O₂' }],
   },
   buffer: {
@@ -186,28 +202,29 @@ export const LENSES = {
     readings: ['ph', 'kh', 'gh'],
     vessels: [
       { id: 'ph', at: [0.08, 0.76], large: true },
-      { id: 'kh', stock: 'kh', at: [-0.27, 0.73] },
-      { id: 'gh', stock: 'gh', at: [-0.03, 0.37] },
+      { id: 'kh', stock: 'kh', at: [-0.27, 0.73], name: 'Carbonate, KH' },
+      { id: 'gh', stock: 'gh', at: [-0.25, 0.35], name: 'Hardness, GH' },
       { id: 'soilReserve', at: [0.3, 0.2] },
     ],
     flows: [
-      { id: 'kh-animals', says: 'Ammonia off the gills of fish, snails and shrimp, which adds carbonate', stock: 'kh', side: 'feeds', of: ['gill-excretion'], from: ['animals'], to: { vessel: 'kh' }, bow: 0.2 },
-      { id: 'kh-rot', says: 'Rot', tag: 'rot', stock: 'kh', side: 'feeds', of: ['decomposition'], from: ['bed'], to: { vessel: 'kh' }, bow: -0.1 },
-      { id: 'kh-plants', says: 'Plants taking nitrate', tag: 'plants taking nitrate', stock: 'kh', side: 'feeds', of: ['uptake'], from: TO_PLANTS, to: { vessel: 'kh' }, bow: 0.16 },
-      { id: 'kh-given', says: 'Out of the soil', tag: 'out of the soil', stock: 'kh', side: 'feeds', of: ['substrate-buffer'], from: ['bed'], to: { vessel: 'kh' }, bow: -0.1 },
-      { id: 'kh-stone', says: 'Limestone dissolving', tag: 'limestone', stock: 'kh', side: 'feeds', of: ['calcite'], from: ['stone', 'water'], to: { vessel: 'kh' }, bow: 0.12 },
-      { id: 'kh-cycle', says: 'Acid from the bacteria that burn ammonia', tag: 'acid from the cycle', stock: 'kh', side: 'drains', of: ['nitrogen-cycle-aob'], from: { vessel: 'kh' }, to: BY_FILTER, bow: 0.22 },
-      { id: 'kh-wood', says: 'Tannins from the driftwood', tag: 'tannins', stock: 'kh', side: 'drains', of: ['driftwood-acid'], from: { vessel: 'kh' }, to: ['wood', 'water'], bow: 0.12 },
-      { id: 'kh-soil', says: 'Into the soil', tag: 'into the soil', stock: 'kh', side: 'drains', of: ['substrate-buffer'], from: { vessel: 'kh' }, to: ['bed'], bow: 0.12 },
-      { id: 'gh-given', says: 'Out of the soil', tag: 'out of the soil', stock: 'gh', side: 'feeds', of: ['substrate-buffer'], from: ['bed'], to: { vessel: 'gh' } },
-      { id: 'gh-stone', says: 'Limestone dissolving', tag: 'limestone', stock: 'gh', side: 'feeds', of: ['calcite'], from: ['stone', 'water'], to: { vessel: 'gh' }, bow: -0.12 },
-      { id: 'gh-plants', says: 'Into plants and algae', stock: 'gh', side: 'drains', of: ['uptake'], from: { vessel: 'gh' }, to: TO_PLANTS, bow: 0.12 },
-      { id: 'gh-soil', says: 'Into the soil', tag: 'into the soil', stock: 'gh', side: 'drains', of: ['substrate-buffer'], from: { vessel: 'gh' }, to: ['bed'] },
+      { id: 'kh-animals', who: 'ammonia from the {animals}', did: 'added', stock: 'kh', side: 'feeds', of: ['gill-excretion'], from: ['animals'], to: { vessel: 'kh' }, bow: 0.2 },
+      { id: 'kh-rot', who: 'rot', did: 'added', tag: 'rot', stock: 'kh', side: 'feeds', of: ['decomposition'], from: ['bed'], to: { vessel: 'kh' }, bow: -0.1 },
+      { id: 'kh-plants', who: 'the {greens}, feeding on nitrate,', did: 'added', tag: 'plants taking nitrate', stock: 'kh', side: 'feeds', of: ['uptake'], from: TO_PLANTS, to: { vessel: 'kh' }, bow: 0.16 },
+      { id: 'kh-given', who: 'the soil', did: 'gave up', tag: 'out of the soil', stock: 'kh', side: 'feeds', of: ['substrate-buffer'], from: ['bed'], to: { vessel: 'kh' }, bow: -0.1 },
+      { id: 'kh-stone', who: 'limestone', did: 'added', tag: 'limestone', stock: 'kh', side: 'feeds', of: ['calcite'], from: ['stone', 'water'], to: { vessel: 'kh' }, bow: 0.12 },
+      { id: 'kh-cycle', who: 'acid from the bacteria', did: 'took', tag: 'acid from the cycle', stock: 'kh', side: 'drains', of: ['nitrogen-cycle-aob'], from: { vessel: 'kh' }, to: BY_FILTER, bow: 0.22 },
+      { id: 'kh-wood', who: 'tannins from the driftwood', did: 'took', tag: 'tannins', stock: 'kh', side: 'drains', of: ['driftwood-acid'], from: { vessel: 'kh' }, to: ['wood', 'water'], bow: 0.12 },
+      { id: 'kh-soil', who: 'the soil', did: 'took', tag: 'into the soil', stock: 'kh', side: 'drains', of: ['substrate-buffer'], from: { vessel: 'kh' }, to: ['bed'], bow: 0.12 },
+      { id: 'gh-given', who: 'the soil', did: 'gave up', tag: 'out of the soil', stock: 'gh', side: 'feeds', of: ['substrate-buffer'], from: ['bed'], to: { vessel: 'gh' }, isQuiet: true },
+      { id: 'gh-stone', who: 'limestone', did: 'added', tag: 'limestone', stock: 'gh', side: 'feeds', of: ['calcite'], from: ['stone', 'water'], to: { vessel: 'gh' }, bow: -0.12, isQuiet: true },
+      { id: 'gh-plants', who: 'the {greens}', did: 'took', stock: 'gh', side: 'drains', of: ['uptake'], from: { vessel: 'gh' }, to: TO_PLANTS, bow: 0.12, isQuiet: true },
+      { id: 'gh-soil', who: 'the soil', did: 'took', tag: 'into the soil', stock: 'gh', side: 'drains', of: ['substrate-buffer'], from: { vessel: 'gh' }, to: ['bed'], isQuiet: true },
       ...changed('kh'),
-      ...changed('gh'),
+      ...quietly(changed('gh')),
     ],
-    leaders: ['ph', 'wood'],
+    leaders: ['wood'],
     most: 2,
+    isSigned: true,
     trace: [{ gauge: 'ph', label: 'pH' }],
   },
   water: {
@@ -218,16 +235,17 @@ export const LENSES = {
       { id: 'level', stock: 'water', at: [-0.27, 0.68], name: 'Level' },
     ],
     flows: [
-      { id: 'heated', says: 'The heater', stock: 'temperature', side: 'feeds', of: ['heater'], from: ['heater', 'water'], to: { vessel: 'temperature' }, bow: 0.16 },
-      { id: 'warmed', says: 'In from the room', tag: 'from the room', stock: 'temperature', side: 'feeds', of: ['temperature-drift'], from: ['room'], to: { vessel: 'temperature' }, bow: 0.3 },
-      { id: 'cooled', says: 'Out to the room', tag: 'to the room', stock: 'temperature', side: 'drains', of: ['temperature-drift'], from: { vessel: 'temperature' }, to: ['room'], bow: 0.3 },
-      { id: 'vapour', says: 'Off the surface as vapour', tag: 'vapour', stock: 'water', side: 'drains', of: ['evaporation'], from: { vessel: 'level' }, to: ['air'], bow: 0.2, aside: 0.12 },
-      { id: 'topped-off', says: 'The top-off', tag: 'topped off', stock: 'water', side: 'feeds', of: ['ato'], from: ['rim'], to: { vessel: 'level' } },
+      { id: 'heated', who: 'the heater', did: 'added', stock: 'temperature', side: 'feeds', of: ['heater'], from: ['heater', 'water'], to: { vessel: 'temperature' }, bow: 0.16 },
+      { id: 'warmed', who: 'the room', did: 'added', tag: 'from the room', stock: 'temperature', side: 'feeds', of: ['temperature-drift'], from: ['room'], to: { vessel: 'temperature' }, bow: 0.3, isInk: true },
+      { id: 'cooled', who: 'the room', did: 'took', tag: 'to the room', stock: 'temperature', side: 'drains', of: ['temperature-drift'], from: { vessel: 'temperature' }, to: ['room'], bow: 0.3, isInk: true },
+      { id: 'vapour', who: 'evaporation', did: 'took', tag: 'vapour', stock: 'water', side: 'drains', of: ['evaporation'], from: { vessel: 'level' }, to: ['air'], bow: 0.2, aside: 0.12 },
+      { id: 'topped-off', who: 'the top-off', did: 'added', tag: 'topped off', stock: 'water', side: 'feeds', of: ['ato'], from: ['rim'], to: { vessel: 'level' } },
       ...changed('temperature'),
       ...changed('water'),
     ],
     leaders: ['filterFlow'],
     most: 2,
+    isSigned: true,
     trace: [{ gauge: 'temperature', label: 'Temp' }],
   },
   light: {
@@ -239,7 +257,7 @@ export const LENSES = {
       { id: 'iron', stock: 'iron', at: [0.3, 0.7] },
     ],
     flows: [...plantFood('phosphate', 0.16), ...plantFood('potassium', 0.12), ...plantFood('iron', -0.12)],
-    leaders: ['algae', 'daylight'],
+    leaders: ['algae', 'plantLight'],
     most: 1,
     trace: [{ gauge: 'light', label: 'PAR', unit: 'at the bed' }],
   },
@@ -267,15 +285,15 @@ export const LENSES = {
     ],
     vessels: [
       { id: 'food', stock: 'food', at: [-0.34, 0.82], name: 'Food' },
-      { id: 'weakestFish', at: [-0.1, 0.82] },
-      { id: 'crawlerCondition', at: [0.12, 0.82], name: 'Snails, shrimp' },
-      { id: 'weakestPlant', at: [0.33, 0.78] },
+      { id: 'weakestFish', at: [-0.1, 0.82], onlyOut: true },
+      { id: 'crawlerCondition', at: [0.12, 0.82], name: 'Snails, shrimp', onlyOut: true },
+      { id: 'weakestPlant', at: [0.33, 0.78], onlyOut: true },
     ],
     flows: [
-      { id: 'fed', says: 'What the keeper fed', tag: 'fed', stock: 'food', side: 'feeds', of: ['keeper', 'auto-feeder'], from: ['rim'], to: { vessel: 'food' } },
-      { id: 'food-given', says: 'What your hands fed', tag: 'your hands', stock: 'food', side: 'feeds', of: ['hand'], from: ['rim'], to: { vessel: 'food' } },
-      { id: 'eaten', says: 'Eaten', tag: 'eaten', stock: 'food', side: 'drains', of: ['feeding'], from: { vessel: 'food' }, to: ['animals'], bow: 0.16 },
-      { id: 'left', says: 'Left to settle and rot', tag: 'left to rot', stock: 'food', side: 'drains', of: ['decomposition', 'settling', 'filter'], from: { vessel: 'food' }, to: ['bed'], bow: 0.14 },
+      { id: 'fed', who: 'the keeper', did: 'fed', tag: 'fed', stock: 'food', side: 'feeds', of: ['keeper', 'auto-feeder'], from: ['rim'], to: { vessel: 'food' }, isOnce: true },
+      { id: 'food-given', who: 'your hands', did: 'fed', tag: 'your hands', stock: 'food', side: 'feeds', of: ['hand'], from: ['rim'], to: { vessel: 'food' }, isOnce: true },
+      { id: 'eaten', who: 'the {animals}', did: 'ate', tag: 'eaten', stock: 'food', side: 'drains', of: ['feeding'], from: { vessel: 'food' }, to: ['animals'], bow: 0.16 },
+      { id: 'left', who: 'the bed and the filter', did: 'caught', tag: 'left to rot', stock: 'food', side: 'drains', of: ['decomposition', 'settling', 'filter'], from: { vessel: 'food' }, to: ['bed'], bow: 0.14 },
     ],
     leaders: ['species'],
     most: 2,

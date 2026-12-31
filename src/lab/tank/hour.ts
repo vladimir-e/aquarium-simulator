@@ -1,4 +1,4 @@
-import { DEFAULT_CONFIG, type SimulationState } from '../../index.js';
+import { DEFAULT_CONFIG, runHour, type SimulationState, type VitalityResult } from '../../index.js';
 import { openKeeper, type Keeper } from '../../keeper/index.js';
 import { ledger, passHour, type Ledger, type LedgerRow, type LedgerStock, type PassedHour } from '../../readings/index.js';
 import type { Species } from '../draw/catalogue.js';
@@ -33,10 +33,45 @@ export interface LastHour {
   ledgers: Record<Stock, Ledger>;
   /** The species with one among them under full condition that lost some in it. */
   falling: Species[];
+  tolls: Tolls;
+}
+
+/** What the hour took from one species' condition and what it gave back, in points by the day, of whichever of them fared worst. */
+export interface Toll {
+  /** By the engine's own names, largest first. */
+  costs: { by: string; perDay: number }[];
+  earns: number;
+}
+
+export type Tolls = Partial<Record<Species, Toll>>;
+
+const DAY = 24;
+
+function tollsOf(opened: SimulationState): Tolls {
+  const { livestock, flora } = runHour(opened, DEFAULT_CONFIG);
+  const all: [Species, VitalityResult][] = [
+    ...opened.fish.map(({ species }, i): [Species, VitalityResult] => [species, livestock.vitalities[i]!]),
+    ...opened.colonies.map(({ species }, i): [Species, VitalityResult] => [species, livestock.colonies[i]!.vitality]),
+    ...opened.plants.map(({ species }, i): [Species, VitalityResult] => [species, flora.vitalities[i]!]),
+  ];
+  const worst = new Map<Species, VitalityResult['breakdown']>();
+  for (const [species, { breakdown }] of all) if (breakdown.net < (worst.get(species)?.net ?? Infinity)) worst.set(species, breakdown);
+  return Object.fromEntries(
+    [...worst].map(([species, { stressors, benefitRate, healed }]): [Species, Toll] => [
+      species,
+      {
+        costs: stressors
+          .filter(({ amount }) => amount > 0)
+          .map(({ key, amount }) => ({ by: key, perDay: amount * DAY }))
+          .sort((a, b) => b.perDay - a.perDay),
+        earns: (benefitRate + healed) * DAY,
+      },
+    ])
+  );
 }
 
 /** Points of condition an hour that show as a tenth of one by the day. Less is standing still. */
-const FALLS = 0.05 / 24;
+const FALLS = 0.05 / DAY;
 /** What still reads as whole. */
 const WHOLE = 99.5;
 
@@ -55,7 +90,7 @@ const ledgersOf = (passed: PassedHour): LastHour['ledgers'] => Object.fromEntrie
 /** The hour that opens from a tank, its keeper seeing to it first. */
 export function hourFrom(state: SimulationState, keeper: Keeper): LastHour {
   const passed = passHour(state, DEFAULT_CONFIG, openKeeper(state, keeper, DEFAULT_CONFIG));
-  return { tick: passed.after.tick, ledgers: ledgersOf(passed), falling: fallingIn(passed) };
+  return { tick: passed.after.tick, ledgers: ledgersOf(passed), falling: fallingIn(passed), tolls: tollsOf(passed.opened) };
 }
 
 /** The cause of what a hand did, beside the keeper's own. */

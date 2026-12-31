@@ -27,8 +27,8 @@ import {
 } from '../../index.js';
 import { celsius, fahrenheit, hourName } from '../figures.js';
 import type { DeviceId } from '../terms.js';
-import { sayWithUnit } from '../bands/gauges.js';
-import { hand, picks, withCurrent, type Control, type Hand } from './hand.js';
+import { sayEdgeWithUnit } from '../bands/gauges.js';
+import { hand, picks, stepped, withCurrent, type Control, type Hand } from './hand.js';
 
 /** Whether the filter has media to open: one never fitted has neither dirt nor bacteria on it. */
 export const hasMedia = ({ equipment: { filter }, resources }: SimulationState): boolean =>
@@ -79,13 +79,18 @@ function fitting<D extends DeviceId>(device: D, { name, read, says, note, settin
     start: (state) => (isOff(read(state)) ? { ...read(state), enabled: true } : read(state)),
     do: (state, to) => (own.set ? own.set(state, to) : set(state, device, to as Partial<Equipment[D]>)),
     stands: (state) => says(read(state)),
-    refusal: () => `This is how the ${name} stands. Change a setting to see what it does.`,
+    refusal: (_, to) => (isOff(to) ? 'Switch it on to see what it does.' : 'This is how it is set. Change it to see what that does.'),
     title: (to, state) => {
       const was = read(state);
       if (isOff(was) && isOff(to)) return `The ${name} is off`;
       if (isOff(to)) return `Switch the ${name} off`;
       if (isOff(was)) return `Start the ${name}`;
       return changed(was, to).length === 0 ? `The ${name}, ${says(to)}` : `Set the ${name} to ${says(to)}`;
+    },
+    heading: (to, state) => {
+      const was = read(state);
+      if (isOff(to) || isOff(was)) return isOff(to) ? (isOff(was) ? `The ${name} is off` : `Switch the ${name} off`) : `Start the ${name}`;
+      return changed(was, to).length === 0 ? `The ${name}` : `Set the ${name}`;
     },
     button: (to, state) => (isOff(to) ? 'Switch it off' : isOff(read(state)) ? 'Start it' : 'Set it so'),
     note: (_, state) => (typeof note === 'string' ? note : note(state)),
@@ -95,6 +100,7 @@ function fitting<D extends DeviceId>(device: D, { name, read, says, note, settin
             {
               kind: 'pick' as const,
               label: 'Power',
+              isTitled: true as const,
               options: picks([true, false], (to as Running).enabled, (on) => (on ? 'on' : 'off'), (enabled) => ({ ...to, enabled })),
             },
           ]
@@ -137,7 +143,7 @@ export const DEVICES: Record<DeviceId, Hand> = {
     name: 'filter',
     read: ({ equipment: { filter } }) => ({ enabled: filter.enabled, type: filter.type }),
     says: ({ type }) => `a ${FILTER[type]}`,
-    note: 'Most of the bacteria that clear ammonia live on its media. Another filter comes with none, and switched off they begin to die.',
+    note: 'The bacteria that clear ammonia live on its media. A new filter comes with none, and in one that is off they die.',
     set: (state, { enabled, type }) => set(swapFilter(state, type), 'filter', { enabled }),
     settings: (settings) => [
       { kind: 'pick', label: 'Kind', options: picks(FILTER_TYPES, settings.type, (type) => FILTER[type], (type) => ({ ...settings, type })) },
@@ -150,7 +156,7 @@ export const DEVICES: Record<DeviceId, Hand> = {
     name: 'heater',
     read: ({ equipment: { heater } }) => ({ enabled: heater.enabled, targetTemperature: heater.targetTemperature, wattage: heater.wattage }),
     says: ({ targetTemperature, wattage }) => `${fahrenheit(targetTemperature).toFixed(0)} °F, ${wattage} W`,
-    note: 'Warmer water holds less oxygen and everything in it lives faster.',
+    note: 'Warm water holds less oxygen, and everything in it lives faster.',
     settings: (settings) => {
       const degrees = Math.round(fahrenheit(settings.targetTemperature));
       return [
@@ -164,11 +170,7 @@ export const DEVICES: Record<DeviceId, Hand> = {
           says: `${degrees} °F`,
           to: (value) => ({ ...settings, targetTemperature: celsius(value) }),
         },
-        {
-          kind: 'pick',
-          label: 'Watts',
-          options: picks(withCurrent(HEATER_WATTAGE_OPTIONS, settings.wattage), settings.wattage, String, (wattage) => ({ ...settings, wattage })),
-        },
+        stepped('Power', withCurrent(HEATER_WATTAGE_OPTIONS, settings.wattage), settings.wattage, (watts) => `${watts} W`, (wattage) => ({ ...settings, wattage })),
       ];
     },
     moves: ['temperature', 'oxygen', 'freeAmmonia', 'co2', 'evaporation', 'level'],
@@ -179,13 +181,9 @@ export const DEVICES: Record<DeviceId, Hand> = {
     name: 'lamp',
     read: ({ equipment: { light } }) => light,
     says: ({ par, schedule }: Light) => `${par} PAR, ${hourly(schedule.startHour, schedule.duration)}`,
-    note: 'Plants and film both live on it. What the plants cannot use, the film does.',
+    note: 'Plants grow on it. What they cannot use, algae will.',
     settings: (settings) => [
-      {
-        kind: 'pick',
-        label: 'PAR',
-        options: picks(withCurrent(LIGHT_PAR_OPTIONS, settings.par), settings.par, String, (par) => ({ ...settings, par })),
-      },
+      stepped('Light', withCurrent(LIGHT_PAR_OPTIONS, settings.par), settings.par, (par) => `${par} PAR`, (par) => ({ ...settings, par })),
       ...scheduled(settings, 'Burns'),
     ],
     moves: ['light', 'dailyLight', 'oxygen', 'co2', 'film', 'plantCondition'],
@@ -196,7 +194,7 @@ export const DEVICES: Record<DeviceId, Hand> = {
     name: 'air pump',
     read: ({ equipment }) => equipment.airPump,
     says: () => 'on',
-    note: 'Its bubbles trade gas both ways: oxygen comes in and CO₂ goes out.',
+    note: 'Bubbles stir the surface: oxygen comes in, CO₂ goes out.',
     settings: () => [],
     moves: ['oxygen', 'co2', 'ph', 'flow', 'nitrite', 'freeAmmonia'],
     follow: 'oxygen',
@@ -210,13 +208,9 @@ export const DEVICES: Record<DeviceId, Hand> = {
       schedule: co2Generator.schedule,
     }),
     says: ({ bubbleRate, schedule }) => `${bubbleRate} a second, ${hourly(schedule.startHour, schedule.duration)}`,
-    note: (state) => `Plants grow on it, and it lowers pH. Past ${sayWithUnit('co2', alertLines(state).co2)} fish cannot breathe it out.`,
+    note: (state) => `Plants grow faster on it, and pH drops. Past ${sayEdgeWithUnit('co2', alertLines(state).co2)} fish suffocate.`,
     settings: (settings) => [
-      {
-        kind: 'pick',
-        label: 'Bubbles a second',
-        options: picks(withCurrent(BUBBLE_RATE_OPTIONS, settings.bubbleRate), settings.bubbleRate, String, (bubbleRate) => ({ ...settings, bubbleRate })),
-      },
+      stepped('Bubbles', withCurrent(BUBBLE_RATE_OPTIONS, settings.bubbleRate), settings.bubbleRate, (rate) => `${rate} a second`, (bubbleRate) => ({ ...settings, bubbleRate })),
       ...scheduled(settings, 'Runs'),
     ],
     moves: ['co2', 'ph', 'oxygen', 'freeAmmonia', 'nitrate', 'film'],
@@ -227,13 +221,9 @@ export const DEVICES: Record<DeviceId, Hand> = {
     name: 'doser',
     read: ({ equipment: { autoDoser } }) => ({ enabled: autoDoser.enabled, doseAmountMl: autoDoser.doseAmountMl, startHour: autoDoser.startHour }),
     says: ({ doseAmountMl, startHour }) => `${doseAmountMl} ml at ${hourName(startHour)}`,
-    note: 'The same bottle a hand doses from, every day at its hour.',
+    note: 'The same bottle you dose from by hand, every day at its hour.',
     settings: (settings) => [
-      {
-        kind: 'pick',
-        label: 'Milliliters',
-        options: picks(withCurrent(DOSE_AMOUNT_OPTIONS, settings.doseAmountMl), settings.doseAmountMl, String, (doseAmountMl) => ({ ...settings, doseAmountMl })),
-      },
+      stepped('Dose', withCurrent(DOSE_AMOUNT_OPTIONS, settings.doseAmountMl), settings.doseAmountMl, (ml) => `${ml} ml a day`, (doseAmountMl) => ({ ...settings, doseAmountMl })),
       daily(settings),
     ],
     moves: ['nitrate', 'phosphate', 'potassium', 'iron', 'film', 'plantCondition'],
@@ -244,7 +234,7 @@ export const DEVICES: Record<DeviceId, Hand> = {
     name: 'feeder',
     read: ({ equipment }) => equipment.autoFeeder,
     says: ({ amount, startHour }: AutoFeeder) => `${amount.toFixed(2)} g at ${hourName(startHour)}`,
-    note: 'It feeds every day whether they are hungry or not, on top of what the keeper gives.',
+    note: 'It feeds every day, hungry or not, on top of what the keeper gives.',
     settings: (settings) => [
       {
         kind: 'amount',
@@ -266,7 +256,7 @@ export const DEVICES: Record<DeviceId, Hand> = {
     name: 'lid',
     read: ({ equipment }) => equipment.lid,
     says: ({ type }: Lid) => LID[type],
-    note: 'The more it covers, the less water leaves the tank.',
+    note: 'The more it covers, the less water evaporates.',
     settings: ({ type }) => [{ kind: 'pick', label: 'Lid', options: picks(LIDS, type, (each) => LID[each], (each) => ({ type: each })) }],
     moves: ['evaporation', 'level', 'water', 'gh', 'nitrate', 'oxygen'],
     follow: 'level',
@@ -276,7 +266,7 @@ export const DEVICES: Record<DeviceId, Hand> = {
     name: 'top-off',
     read: ({ equipment }) => equipment.ato,
     says: () => 'on',
-    note: 'It fills the tank from the tap whenever the level slips.',
+    note: 'It fills the tank from the tap whenever the level drops.',
     settings: () => [],
     moves: ['level', 'water', 'gh', 'kh', 'nitrate', 'phosphate'],
     follow: 'level',
@@ -286,13 +276,9 @@ export const DEVICES: Record<DeviceId, Hand> = {
     name: 'powerhead',
     read: ({ equipment }) => equipment.powerhead,
     says: ({ flowRateGPH }: Powerhead) => `${flowRateGPH} gal/h`,
-    note: 'It moves water through the tank and over its surface. Slow-water fish tire against it.',
+    note: 'It stirs the tank and its surface. Fish from slow water tire against it.',
     settings: (settings) => [
-      {
-        kind: 'pick',
-        label: 'Gallons an hour',
-        options: picks(POWERHEAD_FLOW_RATES, settings.flowRateGPH, String, (flowRateGPH) => ({ ...settings, flowRateGPH })),
-      },
+      stepped('Flow', POWERHEAD_FLOW_RATES, settings.flowRateGPH, (rate) => `${rate} gal/h`, (flowRateGPH) => ({ ...settings, flowRateGPH })),
     ],
     moves: ['flow', 'oxygen', 'co2', 'ph', 'freeAmmonia', 'nitrite'],
     follow: 'oxygen',

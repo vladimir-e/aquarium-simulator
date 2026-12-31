@@ -36,6 +36,28 @@ export function choreSays(chore: Chore, state: SimulationState): string {
   }
 }
 
+/** The same in a few words, where a line has room for no more. */
+export function choreInShort(chore: Chore, state: SimulationState): string {
+  switch (chore.type) {
+    case 'waterChange':
+      return `${percent(chore.amount)} water change`;
+    case 'dose':
+      return `dose ${chore.amountMl} ml`;
+    case 'thinPlanting':
+      return 'thin the plants';
+    case 'trimPlants':
+      return 'trim the plants';
+    case 'filterClean':
+      return 'rinse the filter';
+    case 'mediaSwap':
+      return 'replace the media';
+    default: {
+      const says = choreSays(chore, state);
+      return says[0]!.toLowerCase() + says.slice(1);
+    }
+  }
+}
+
 export function often(entry: ScheduleEntry): string {
   if ('on' in entry) return `on day ${entry.on}`;
   if (entry.every === 1) return 'every day';

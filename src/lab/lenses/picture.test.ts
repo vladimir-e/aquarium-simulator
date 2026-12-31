@@ -20,6 +20,9 @@ const TANKS: LabTank[] = [BUSY, ...PRESETS.map(({ id }) => freshTank(id))];
 
 const meet = (a: Box, b: Box): boolean => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
+const shareUnder = (a: Box, b: Box): number =>
+  (Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y))) / (a.width * a.height);
+
 describe.each(LENS_IDS)('the %s lens on a tank', (id) => {
   it('shows the engine’s own figures in its vessels, each stained as it stands', () => {
     for (const tank of TANKS) {
@@ -35,15 +38,29 @@ describe.each(LENS_IDS)('the %s lens on a tank', (id) => {
     }
   });
 
-  it('writes each flow’s figure on its ribbon, inside the picture', () => {
+  it('writes each flow’s own figure, and only inside the picture', () => {
     for (const tank of TANKS) {
       const { flows } = flowsOf(lensOf(id), tank.hour!);
-      const { ribbons } = draw(id, tank);
-      for (const { id: ribbon, label, path } of ribbons) {
-        const { spec, amount } = flows.find((flow) => flow.spec.id === ribbon)!;
-        expect(label.text.split(' ')[0]).toBe(sayAmount(spec.stock, amount));
-        for (const [x, y] of path.flat()) expect([x > 0 && x < 1180, y > 0 && y < 500]).toEqual([true, true]);
+      const { ribbons, labels } = draw(id, tank);
+      for (const { of, text } of labels) {
+        const flow = flows.find(({ spec }) => spec.id === of);
+        if (flow) expect(text.match(/[\d.]+/)![0]).toBe(sayAmount(flow.spec.stock, flow.amount, tank.state.tank.capacity, flow.spec));
       }
+      for (const { path } of ribbons) for (const [x, y] of path.flat()) expect([x > 0 && x < 1180, y > 0 && y < 500]).toEqual([true, true]);
+    }
+  });
+
+  it('tells every ribbon, whether or not there was room for its figure', () => {
+    for (const tank of TANKS) for (const { says } of draw(id, tank).ribbons) expect(says).toMatch(/^.+: .+/);
+  });
+
+  it('writes no word over a glass, a name, a leader or another word', () => {
+    for (const tank of TANKS) {
+      const { vessels, leaders, labels } = draw(id, tank);
+      const others = [...vessels.flatMap(({ x, y, radius, nameBox }) => [{ x: x - radius, y: y - radius, width: 2 * radius, height: 2 * radius }, nameBox]), ...leaders.map(({ box }) => box)];
+      labels.forEach(({ box, text }, i) => {
+        for (const other of [...others, ...labels.slice(i + 1).map((label) => label.box)]) expect([text, shareUnder(box, other) <= 0.1]).toEqual([text, true]);
+      });
     }
   });
 
@@ -82,13 +99,13 @@ describe('what is wrong', () => {
   it('stains the vessel, the flow that feeds it and the media whose bacteria should have cleared it', () => {
     const picture = draw('cycle', standing((line.watch + line.alert) / 2));
     expect(picture.vessels.filter(({ severity }) => severity === 'watch').map(({ id }) => id)).toEqual(['nitrite']);
-    expect(picture.ribbons.filter(({ isWrong }) => isWrong).map(({ id }) => id)).toEqual(['nitrite-made']);
+    expect(picture.ribbons.filter(({ tone }) => tone === 'alizarin').map(({ id }) => id)).toEqual(['nitrite-made']);
     expect(picture.isMediaStained).toBe(true);
     expect(picture.leaders.find(({ id }) => id === 'filterBacteria')!.isWrong).toBe(true);
   });
 
   it('stains nothing in a tank with nothing standing', () => {
     const picture = draw('cycle', standing(0));
-    expect([picture.isMediaStained, picture.ribbons.some(({ isWrong }) => isWrong), picture.leaders.some(({ isWrong }) => isWrong)]).toEqual([false, false, false]);
+    expect([picture.isMediaStained, picture.ribbons.some(({ tone }) => tone === 'alizarin'), picture.leaders.some(({ isWrong }) => isWrong)]).toEqual([false, false, false]);
   });
 });

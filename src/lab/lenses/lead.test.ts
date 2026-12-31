@@ -36,10 +36,10 @@ describe('what comes first where something is wrong', () => {
     expect(after(cold, { ...calmLead(cold), reach: whole }).map(({ gauge }) => gauge)).toContain('temperature');
     const lead = leadOf(cold);
     if (lead.reach) expect(after(cold, lead).map(({ gauge }) => gauge)).not.toContain('temperature');
-    else expect(lead.title).toBe('No act here mends this');
+    else expect(lead.title).toBe('No quick fix for this');
     const icy = { ...cold, state: { ...cold.state, resources: { ...cold.state.resources, temperature: 5 / 9 * (edgesOf(cold.state).temperature!.low!.watch - 32) + 0.05 } } };
     expect(wrongsOf({ ...icy })).toMatchObject([{ gauge: 'nitrite', severity: 'watch' }]);
-    expect(leadOf({ ...icy })).toMatchObject({ reach: null, title: 'No act here mends this' });
+    expect(leadOf({ ...icy })).toMatchObject({ reach: null, title: 'No quick fix for this' });
   });
 
   it('minds every figure with a band, the water’s hardness among them', () => {
@@ -47,7 +47,7 @@ describe('what comes first where something is wrong', () => {
     const hard = edgesOf(soft).gh!.high!;
     const tank = kept({ ...holding(soft, { gh: getGhMass(hard.watch * 0.99, soft.resources.water) }), environment: { ...soft.environment, tapGh: hard.alert * 2 } });
     expect(wrongsOf(tank).map(({ gauge }) => gauge)).toEqual(['nitrite']);
-    expect(leadOf(tank)).toMatchObject({ reach: null, title: 'No act here mends this' });
+    expect(leadOf(tank)).toMatchObject({ reach: null, title: 'No quick fix for this' });
   });
 
   it('mends an alert the gentler way where the whole of it would do grave harm', () => {
@@ -62,7 +62,7 @@ describe('what comes first where something is wrong', () => {
     const cooled = { ...heated(5), environment: { ...heated(5).environment, roomTemperature: 5 } };
     const chilled = kept(holding(cooled, { temperature: 15 }));
     expect(wrongsOf(chilled)[0]).toMatchObject({ gauge: 'temperature', side: 'low' });
-    expect(leadOf({ ...chilled, state: { ...chilled.state, equipment: { ...chilled.state.equipment, heater: { ...chilled.state.equipment.heater, enabled: true, targetTemperature: 15 } } } })).toMatchObject({ reach: null, title: 'No act here mends this' });
+    expect(leadOf({ ...chilled, state: { ...chilled.state, equipment: { ...chilled.state.equipment, heater: { ...chilled.state.equipment.heater, enabled: true, targetTemperature: 15 } } } })).toMatchObject({ reach: null, title: 'No quick fix for this' });
   });
 
   it('is no act that hardly moves it', () => {
@@ -75,7 +75,7 @@ describe('what comes first where something is wrong', () => {
     const still = kept(holding(heated(WARM, false), { oxygen: 3 }));
     const { reach, gauge, result } = leadOf(still);
     expect([reach?.hand, gauge]).toEqual(['filter', 'oxygen']);
-    expect(result).toMatch(/^oxygen stays over \d+\.\d mg\/L, not \d+\.\d$/);
+    expect(result).toMatch(/^oxygen over \d+\.\d, not \d+\.\d mg\/L$/);
     const [is, not] = result.match(/\d+\.\d/g)!.map(Number) as [number, number];
     expect(is).toBeGreaterThan(not);
   });
@@ -91,8 +91,8 @@ describe('what comes first where nothing is wrong', () => {
   it('is nothing, and when the keeper next has something to do', () => {
     const calm = kept(heated(WARM));
     expect(wrongsOf(calm)).toEqual([]);
-    expect(leadOf(calm)).toEqual({ reach: null, gauge: null, title: 'Nothing to do', result: expect.stringMatching(/^Keeper in \d+ (h|days): change 30% of the water$/) });
-    expect(leadOf(kept(heated(WARM), { schedule: [] })).result).toBe('Nobody else sees to this tank');
+    expect(leadOf(calm)).toEqual({ reach: null, gauge: null, title: 'Nothing to do', result: expect.stringMatching(/^Keeper in \d+ (h|days): 30% water change$/) });
+    expect(leadOf(kept(heated(WARM), { schedule: [] })).result).toBe('Nobody else looks after this tank');
   });
 
   it('is a filter for a tank with nothing in it, and then bottled ammonia until there is some in it', () => {

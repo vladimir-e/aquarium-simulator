@@ -103,9 +103,18 @@ export interface Mark {
   titles: string[];
 }
 
+/** A chore done again sooner than this is the keeper's routine, and says nothing on a clock of thirty days. */
+const RARE = 6.5 * 24;
+
+/** What was done to a tank that is worth a mark: all a hand did, and what the keeper does no oftener than weekly. */
+function notable(tank: Pick<LabTank, 'history' | 'done'>): Deed[] {
+  const deeds = deedsOf(tank);
+  return deeds.filter(({ by, hand, tick }) => by === 'hand' || !deeds.some((other) => other.by === 'keeper' && other.hand === hand && other.tick !== tick && Math.abs(other.tick - tick) < RARE));
+}
+
 export function marksOf(tank: Pick<LabTank, 'state' | 'history' | 'done'>): Mark[] {
   const marks: Mark[] = [];
-  for (const { tick, by, title } of deedsOf(tank)) {
+  for (const { tick, by, title } of notable(tank)) {
     if (tick < tank.state.tick - HOURS) continue;
     const same = marks.find((mark) => mark.tick === tick && mark.by === by);
     if (!same) marks.push({ tick, by, titles: [title] });

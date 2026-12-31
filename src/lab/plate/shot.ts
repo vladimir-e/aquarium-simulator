@@ -11,6 +11,7 @@ export const ROOM: Room = {
   taken: [{ x: 0, y: 0, width: 288, height: 356 }],
   row: [250, 904],
   scale: 1,
+  handle: 34,
 };
 
 const GLASS = { width: 586, height: 246 } as const;

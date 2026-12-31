@@ -83,16 +83,16 @@ export const GAUGES = {
   ),
   flow: figure('Flow', 'gal/h', 0, ({ resources }) => gallonsOf(resources.flow)),
   light: reading('light', 'Light at the bed', 'PAR', 0),
-  dailyLight: figure('Light in a day', 'mol/m²', 1, ({ resources }) => dailyLightIntegral(resources.lightByHour)),
+  dailyLight: figure('Daily light', 'mol/m²', 1, ({ resources }) => dailyLightIntegral(resources.lightByHour)),
   food: reading('food', 'Food in the water', 'g', 2),
   waste: reading('waste', 'Waste', 'g', 2),
   bodies: reading('bodies', 'Bodies', 'g', 2),
   mulm: reading('mulm', 'Mulm in the bed', 'g', 1),
   debris: reading('debris', 'Dirt in the filter', 'g', 1),
-  bedNitrate: inBed('Nitrate in the bed', 'nitrate'),
-  bedPhosphate: inBed('Phosphate in the bed', 'phosphate'),
-  bedPotassium: inBed('Potassium in the bed', 'potassium'),
-  bedIron: inBed('Iron in the bed', 'iron'),
+  bedNitrate: inBed('Bed nitrate', 'nitrate'),
+  bedPhosphate: inBed('Bed phosphate', 'phosphate'),
+  bedPotassium: inBed('Bed potassium', 'potassium'),
+  bedIron: inBed('Bed iron', 'iron'),
   film: reading('film', 'Film', '%', 1),
   greenWater: reading('green_water', 'Green water', '%', 1),
   fish: reading('fish', 'Fish', '', 0),
@@ -138,3 +138,14 @@ export function sayWithUnit(id: GaugeId, value: number | null): string {
   if (value === null || unit === '') return say(id, value);
   return `${say(id, value)}${unit === '%' ? '' : ' '}${unit}`;
 }
+
+/** A gauge's name inside a sentence: lower case, but for a formula. */
+export function inSentence(id: GaugeId): string {
+  const { name } = GAUGES[id];
+  return /^(p?[A-Z]{2}|pH)/.test(name) ? name : name[0]!.toLowerCase() + name.slice(1);
+}
+
+/** The edge of a band: 0.50, 8.0 and 40, with no more noughts than it is spoken with. */
+export const sayEdge = (id: GaugeId, value: number): string => say(id, value).replace(/^([1-9]\.\d)0$/, '$1').replace(/^(\d{2,})\.0+$/, '$1');
+
+export const sayEdgeWithUnit = (id: GaugeId, value: number): string => sayWithUnit(id, value).replace(say(id, value), sayEdge(id, value));

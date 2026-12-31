@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CONFIG, getMassFromPpm, type LogEntry, type SimulationState } from '../../index.js';
 import { historyOf, joinHistory, type History } from '../../keeper/index.js';
+import { PRESETS } from '../../presets/index.js';
 import { edgesOf, limitOf, type Edges } from '../bands/bands.js';
-import { GAUGE_IDS, say, sayWithUnit, type GaugeId, type Reads } from '../bands/gauges.js';
+import { GAUGE_IDS, sayEdge, sayEdgeWithUnit, sayWithUnit, type GaugeId, type Reads } from '../bands/gauges.js';
 import { hourFrom } from '../tank/hour.js';
 import { freshTank, handled } from '../tank/tank.js';
 import type { LabTank } from '../terms.js';
 import { fishOf, labTankOf, tankOf } from '../testing.js';
-import { sayAmountWithUnit } from './amounts.js';
-import { sayCause } from './causes.js';
+import { sayAmountInWords } from './amounts.js';
+import { moversOf } from './balance.js';
 import { findingOf } from './finding.js';
 import { outsOf, type Out } from './judging.js';
 import { LENSES, LENS_IDS } from './lenses.js';
@@ -79,38 +80,41 @@ describe('the figure furthest out of its band', () => {
 describe('the finding', () => {
   const { watch, alert } = EDGES.nitrite!.high!;
 
-  it('says a watch: where it stands, its band, and what fed and drained it most', () => {
+  it('says a watch: where it stands, what is safe, and what fed and cleared it most, to the figures on its ribbons', () => {
     const state = withNitrite((watch + alert) / 2);
     const hour = hourFrom(state, { schedule: [] });
-    const { feeds, drains } = hour.ledgers.nitrite;
+    const [[feed], [drain]] = [moversOf('nitrite', 'feeds', hour, state), moversOf('nitrite', 'drains', hour, state)];
     const { severity, chip, sentence, lines, lens, at } = findingOf(labTankOf(state, { hour }));
-    expect([severity, chip]).toEqual(['watch', `Watch, over ${say('nitrite', watch)}`]);
+    expect([severity, chip]).toEqual(['watch', `Watch, over ${sayEdge('nitrite', watch)}`]);
     expect([lens, at]).toEqual(['cycle', { gauge: 'nitrite', side: 'high' }]);
     expect(sentence).toBe(`Nitrite is standing at ${sayWithUnit('nitrite', (watch + alert) / 2)}`);
-    expect(lines[0]).toBe(`Its band ends at ${sayWithUnit('nitrite', watch)}. It alerts past ${say('nitrite', alert)}.`);
-    const said = (rows: typeof feeds): string => (rows[0] ? `${sayCause(rows[0])}, ${sayAmountWithUnit('nitrite', rows[0].amount)}` : 'Nothing');
-    expect(lines[1]).toContain(said(feeds));
-    expect(lines[2]).toContain(said(drains));
+    expect(lines[0]).toBe(`Safe is under ${sayEdge('nitrite', watch)}. Past ${sayEdge('nitrite', alert)} is dangerous.`);
+    for (const mover of [feed, drain]) if (mover) expect(lines[1]).toContain(sayAmountInWords('nitrite', mover.amount, state.tank.capacity));
+    const { ribbons, labels } = pictureOf({ lens: LENSES.cycle, tank: labTankOf(state, { hour }), scene: layScene(state), shot: plateShot(state.tank.capacity), room: ROOM, measure: (text) => text.length * 6 });
+    for (const ribbon of ribbons.filter(({ id }) => id === feed?.id || id === drain?.id)) {
+      const written = labels.find(({ of }) => of === ribbon.id)?.text.match(/[\d.]+/)?.[0];
+      expect(lines[1]).toContain(written ?? 'almost none');
+    }
   });
 
   it('says an alert past the alert line', () => {
-    expect(findingOf(labTankOf(withNitrite(alert * 2)))).toMatchObject({ severity: 'alert', chip: `Alert, over ${say('nitrite', alert)}`, lines: [expect.any(String)] });
+    expect(findingOf(labTankOf(withNitrite(alert * 2)))).toMatchObject({ severity: 'alert', chip: `Alert, over ${sayEdge('nitrite', alert)}`, lines: [expect.any(String)] });
   });
 
   it('names who a range belongs to', () => {
     const cold = tankOf({ initialTemperature: 18, filter: { enabled: true } }, ...fishOf(6, 'neon_tetra'));
-    expect(findingOf(labTankOf(cold)).lines[0]).toBe(`Neons need at least ${sayWithUnit('temperature', limitOf(edgesOf(cold).temperature!.low!))}.`);
+    expect(findingOf(labTankOf(cold)).lines[0]).toBe(`Neons need at least ${sayEdgeWithUnit('temperature', limitOf(edgesOf(cold).temperature!.low!))}.`);
   });
 
   it('is calm where nothing is out, and says so of nobody', () => {
-    expect(findingOf(labTankOf(NEONS))).toMatchObject({ lens: null, at: null, severity: 'safe', sentence: 'Nothing is out of its band', lines: [expect.stringContaining('6 fish')] });
+    expect(findingOf(labTankOf(NEONS))).toMatchObject({ lens: null, at: null, severity: 'safe', sentence: expect.stringMatching(/^6 fish, /) });
     expect(findingOf(labTankOf(tankOf({}))).sentence).toBe('Nobody lives here yet');
   });
 
   it('is of the weakest, whatever the mean of them, and its chip stands with it', () => {
     const [first, ...others] = NEONS.fish;
     const tank = labTankOf({ ...NEONS, fish: [{ ...first!, health: 5 }, ...others] });
-    expect(findingOf(tank)).toMatchObject({ lens: 'life', at: { gauge: 'weakestFish', side: 'low' }, severity: 'alert', sentence: 'The weakest neon is down to 5% of its condition' });
+    expect(findingOf(tank)).toMatchObject({ lens: 'life', at: { gauge: 'weakestFish', side: 'low' }, severity: 'alert', sentence: 'The weakest neon is down to 5% condition' });
     expect(speciesHeld(tank).map(({ severity }) => severity)).toEqual(['alert']);
   });
 
@@ -126,7 +130,7 @@ describe('the finding', () => {
     const chilled = handled({ ...tank, state: { ...NEONS, environment: { ...NEONS.environment, tapWaterTemperature: 5 } } }, { hand: 'waterChange', settings: { share: 0.5, vacuum: 0 } });
     const { at, lines } = findingOf(chilled);
     expect(at).toEqual({ gauge: 'temperature', side: 'low' });
-    expect(lines[1]).toMatch(/^Largest drain in the last hour: your hands, /);
+    expect(lines[1]).toMatch(/Your hands took out \d.* just now\.$/);
   });
 });
 
@@ -138,7 +142,7 @@ describe('each lens', () => {
     expect(findingOf(tank)).toMatchObject({ lens: 'cycle', at: { gauge: 'nitrite' } });
     expect(findingOf(tank, 'cycle')).toEqual(findingOf(tank));
     expect(findingOf(tank, 'breath')).toMatchObject({ lens: 'breath', at: { gauge: 'oxygen', side: 'low' }, severity: 'watch' });
-    expect(findingOf(tank, 'water')).toMatchObject({ lens: 'water', at: null, severity: 'safe', lines: [expect.stringContaining('Temperature at')] });
+    expect(findingOf(tank, 'water')).toMatchObject({ lens: 'water', at: null, severity: 'safe', sentence: expect.stringContaining('°F') });
   });
 
   it('is out or calm as its glasses are stained or not', () => {
@@ -152,6 +156,18 @@ describe('each lens', () => {
       }
     }
   });
+});
+
+it('talks as a keeper does, of every tank and in every lens', () => {
+  const LEDGER = /\b(drain|feed|stock|transfer|tick|band|AOB|NOB|TAN|alerts?|mg N|undefined|null|NaN)\b/;
+  for (const { id } of PRESETS) {
+    for (const lens of [undefined, ...LENS_IDS]) {
+      const { sentence, lines } = findingOf(freshTank(id), lens);
+      for (const says of [sentence, ...lines]) expect([id, lens, says]).toEqual([id, lens, expect.not.stringMatching(LEDGER)]);
+      expect(new Set(lines).size).toBe(lines.length);
+      for (const line of lines) expect(line).toMatch(/\.$/);
+    }
+  }
 });
 
 describe('a tank calm now', () => {
@@ -168,19 +184,19 @@ describe('a tank calm now', () => {
     const { startHour } = NEONS.equipment.light.schedule;
     const { lens, at, severity, sentence, lines } = findingOf(breathing(7, (hour) => hour < startHour));
     expect([lens, at, severity]).toEqual(['breath', { gauge: 'oxygen', side: 'low' }, 'safe']);
-    expect(sentence).toBe('Oxygen drops under its band every night');
+    expect(sentence).toBe(`Oxygen drops under ${sayEdgeWithUnit('oxygen', EDGES.oxygen!.low!.watch)} every night`);
     expect(lines[0]).toContain(sayWithUnit('oxygen', low));
   });
 
   it('says the hour of what left it once, and nothing of the days before the last', () => {
-    expect(findingOf(breathing(7, (hour, back) => hour === 5 && back < 24)).sentence).toBe('Oxygen was under its band at 5 am');
-    expect(findingOf(breathing(7, (_, back) => back > 24)).sentence).toBe('Nothing is out of its band');
+    expect(findingOf(breathing(7, (hour, back) => hour === 5 && back < 24)).sentence).toBe(`Oxygen dropped under ${sayEdgeWithUnit('oxygen', EDGES.oxygen!.low!.watch)} at 5 am`);
+    expect(findingOf(breathing(7, (_, back) => back > 24)).sentence).toMatch(/^6 fish, /);
   });
 
   it('holds none of it to those who came after', () => {
     const empty = { ...short, fish: [] };
     const history = recorded([[now - 6, empty], [now - 3, empty], [now, NEONS]]);
-    expect(findingOf(labTankOf({ ...NEONS, tick: now }, { history })).sentence).toBe('Nothing is out of its band');
+    expect(findingOf(labTankOf({ ...NEONS, tick: now }, { history })).sentence).toMatch(/^6 fish, /);
   });
 });
 
@@ -196,7 +212,7 @@ describe('a tank everyone has died in', () => {
   it('says who died and when, first of all and in its Life', () => {
     for (const finding of [findingOf(dead), findingOf(dead, 'life')]) {
       expect(finding).toMatchObject({ lens: 'life', severity: 'alert', sentence: 'Everything here has died' });
-      expect(finding.lines).toEqual(['The last of the neons died on day 12, 4 h ago.', `Nitrite stood at ${sayWithUnit('nitrite', 9)} in the day before.`]);
+      expect(finding.lines).toEqual(['The last of the neons died on day 12, 4 hours ago.', `In the day before, nitrite reached ${sayWithUnit('nitrite', 9)}.`]);
     }
   });
 

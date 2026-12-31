@@ -5,14 +5,17 @@ import { severityOf, sideOut, worst, type Edge, type Edges, type Severity } from
 import { GAUGES, GAUGE_IDS, say, type Gauge, type GaugeId, type Reads } from '../bands/gauges.js';
 import { anchors } from '../scene/anchors.js';
 import { camera, type Shot, type Spot3 } from '../scene/camera.js';
+import { PLANTS } from '../draw/catalogue.js';
 import { FILTERS } from '../scene/devices.js';
-import { bedHeight, lampLit, type Animal, type Scene } from '../scene/scene.js';
+import { bedHeight, lampLit, waterlineOf, type Animal, type Scene } from '../scene/scene.js';
 import type { LabTank } from '../terms.js';
-import { AMOUNTS, sayAmount, sayAmountWithUnit, shows } from './amounts.js';
-import { flowsOf, widthsOf, type Flow, type Rest } from './flows.js';
+import { rateUnit, sayAmount, sayAmountInWords, sayPeriod } from './amounts.js';
+import { inTank } from './balance.js';
+import { flowsOf, widthsOf, type Flow } from './flows.js';
 import { isMediaAtFault, leadersOf, type Leader, type VesselStates } from './leaders.js';
-import type { End, Lens, PlaceId, VesselSpec } from './lenses.js';
-import { recordOf, standingOf } from './standing.js';
+import type { End, FlowSpec, Lens, PlaceId, VesselSpec } from './lenses.js';
+import { pullsOnPh, type PullRibbon } from './pulls.js';
+import { standingOf } from './standing.js';
 import { alongPath, bowed, rimOf, type Path } from './path.js';
 
 /** The width of a line of text, in pixels, in one of the overlay's own hands. */
@@ -37,13 +40,11 @@ export interface PlacedVessel {
   unit: string;
   name: string;
   severity: Severity | null;
-  /** 0–1 of its glass. */
-  fill: number;
+  /** 0–1 of its glass; none for a figure nothing says how much of is enough. */
+  fill: number | null;
   /** Where its band ends, on the same measure. */
   ticks: number[];
   nameBox: Box;
-  /** What the flows drawn leave out, as it is written under the name. */
-  rest: { says: string; box: Box } | null;
 }
 
 /** An end of a ribbon that goes where some animals go. */
@@ -54,14 +55,25 @@ interface Trailing {
   rest: Point;
 }
 
+/** The dye a mark takes: blue for what is followed, red for what is wrong, ink for what goes on beside it, the lamp's for light. */
+export type Tone = 'alcian' | 'alizarin' | 'ink' | 'lamp';
+
 export interface Ribbon {
   id: string;
   path: Path;
   width: number;
-  isWrong: boolean;
+  tone: Exclude<Tone, 'lamp'>;
   trailing: Trailing | null;
-  label: { text: string; share: number; width: number };
   says: string;
+}
+
+/** Words written on the picture, over everything else in it. */
+export interface Label {
+  /** The ribbon it is of, or the note. */
+  of: string;
+  text: string;
+  tone: Tone;
+  box: Box;
 }
 
 export interface PlacedLeader {
@@ -74,27 +86,25 @@ export interface PlacedLeader {
   box: Box;
 }
 
-export interface Note {
-  text: string;
-  x: number;
-  y: number;
-  width: number;
-}
-
 export interface Picture {
   vessels: PlacedVessel[];
   ribbons: Ribbon[];
   leaders: PlacedLeader[];
-  notes: Note[];
-  /** Everything folded, told in full: how much, on which side, by what. */
+  labels: Label[];
+  /** Whether the lamp's light is drawn going down, and whether through leaves. */
+  beams: 'none' | 'open' | 'shaded';
+  /** Everything no ribbon is drawn for, told in full: how much, on which side, by what. */
   told: string[];
   /** The filter's media take the stain. */
   isMediaStained: boolean;
 }
 
-export const LABEL_HEIGHT = 20;
+/** Where the lamp's light is drawn going down, across from the tank's middle: over open bed, and over leaves. */
+export const OPEN_BEAM = -0.08;
+export const SHADED_BEAM = 0.29;
+
+const LABEL_HEIGHT = 20;
 const NAME_HEIGHT = 19;
-const REST_HEIGHT = 15;
 const LEADER_HEIGHT = 38;
 const RADIUS = { usual: 27, large: 31 } as const;
 
@@ -108,32 +118,27 @@ export interface Room {
   row: readonly [from: number, to: number];
   /** Its glasses and the room about them, to those of the large tank. */
   scale: number;
+  /** Pixels across of the handle the waterline is dragged by, where it has one. */
+  handle?: number;
 }
 
 const overlap = (a: Box, b: Box): number =>
   Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y));
 
-const outside = (box: Box, room: Box): number => box.width * box.height - overlap(box, room);
-
 const PLENTY = 1.2;
 
-/** How full a glass stands: against its band, from nothing where the band runs over many times its own foot; without a band, against the most on record. */
-function measureOf(id: GaugeId, edges: Edges, record: number): (value: number) => number {
+/** How full a glass stands: against its band, from nothing where the band runs over many times its own foot. */
+function measureOf(id: GaugeId, edges: Edges): ((value: number) => number) | null {
   const { unit }: Gauge = GAUGES[id];
   if (unit === '%') return (value) => value / 100;
   const { low, high } = edges[id] ?? {};
-  if (!high) return (value) => value / (record * PLENTY || 1);
+  if (!high) return low ? (value): number => value / (low.watch * 2) : null;
   if (low && high.alert < low.alert * 3) {
     const room = (high.alert - low.alert) * 0.15;
     return (value) => (value - low.alert + room) / (high.alert - low.alert + 2 * room);
   }
   return (value) => value / (high.alert * PLENTY);
 }
-
-const mostOnRecord = (id: GaugeId, { history }: LabTank, now: number): number => {
-  const read = recordOf(id, history);
-  return history.ticks.reduce((most, _, sample) => Math.max(most, read(sample) ?? most), now);
-};
 
 const HANGING: Partial<Record<string, string>> = { '%': 'of 100' };
 
@@ -214,7 +219,7 @@ function placesOf({ scene, at, px }: Ground): Places {
     air: { at: beside('air', 0) },
     rim: { at: beside('rim', 0) },
     heater: spot(heater),
-    room: spot([-box.width / 2, box.height * 0.55, 0], -px(30)),
+    room: spot([-box.width / 2, box.height * 0.55, 0], -px(16)),
     wood: piece((type) => type === 'driftwood'),
     stone: piece((type) => type === 'calcite_rock'),
     diffuser: spot(diffuser),
@@ -235,27 +240,94 @@ function overRim(from: Point, { scene, at, px }: Ground, media: Point): Path {
 
 const isPlace = (end: End): end is readonly PlaceId[] => Array.isArray(end);
 
-/** Shares of the way along a ribbon its figure may stand at, best first: about the middle, or nearer the end that keeps still. */
-const outFrom = (best: number): number[] => Array.from({ length: 21 }, (_, i) => i / 20).sort((a, b) => Math.abs(a - best) - Math.abs(b - best));
+/** Shares of the way along a ribbon its words may stand at, best first: about the middle, or by the end that keeps still, which the other swings little about. */
+const outFrom = (best: number, from = 0, until = 1): number[] =>
+  Array.from({ length: 21 }, (_, i) => i / 20)
+    .filter((share) => share >= from && share <= until)
+    .sort((a, b) => Math.abs(a - best) - Math.abs(b - best));
 const STANDS = {
   still: outFrom(0.5),
-  overRim: outFrom(0.4).filter((share) => share < 0.48),
-  from: outFrom(0.62),
-  to: outFrom(0.38),
+  overRim: outFrom(0.4, 0, 0.45),
+  from: outFrom(0.65, 0.65),
+  to: outFrom(0.35, 0, 0.35),
 } as const;
 
-function roomiest(boxes: { share: number; box: Box }[], edges: Box, taken: readonly Box[]): { share: number; box: Box } {
-  const cost = (box: Box): number => outside(box, edges) + taken.reduce((sum, other) => sum + overlap(box, other), 0);
-  let best = boxes[0]!;
-  for (const each of boxes) if (cost(each.box) < cost(best.box)) best = each;
+/** The most of a label that may be under something else, or off the picture. */
+const HIDDEN_AT_MOST = 0.05;
+
+/** The first of some places for a label that keeps it clear of all that is taken, or the clearest; null where none is clear enough. */
+function clearest(boxes: readonly Box[], edges: Box, taken: readonly Box[]): Box | null {
+  let [best, least]: [Box | null, number] = [null, HIDDEN_AT_MOST];
+  for (const box of boxes) {
+    const area = box.width * box.height;
+    const hidden = (area - overlap(box, edges) + taken.reduce((sum, other) => sum + overlap(box, other), 0)) / area;
+    if (hidden === 0) return box;
+    if (hidden < least) [best, least] = [box, hidden];
+  }
   return best;
 }
 
-/** One animal for each leader that names some, picked so that their labels can hang side by side. */
-function pickAnimals(leaders: Leader[], { animals, box }: Scene): Map<Leader, Animal> {
+const boxAt = ([x, y]: Point, width: number): Box => ({ x: x - width / 2, y: y - LABEL_HEIGHT / 2, width, height: LABEL_HEIGHT });
+
+/** On a ribbon, and then to either side of it. */
+function placesAlong(path: Path, shares: readonly number[], across: number, width: number): Box[] {
+  const on = shares.map((share) => alongPath(path, share));
+  const beside = shares.flatMap((share, i) => {
+    const [[ax, ay], [bx, by]] = [alongPath(path, share - 0.02), alongPath(path, share + 0.02)];
+    const long = Math.hypot(bx - ax, by - ay) || 1;
+    const [nx, ny] = [(ay - by) / long, (bx - ax) / long];
+    const off = Math.abs(nx) * (width / 2) + Math.abs(ny) * (LABEL_HEIGHT / 2) + across / 2 + 3;
+    const [x, y] = on[i]!;
+    return [1, -1].map((sign): Point => [x + nx * off * sign, y + ny * off * sign]);
+  });
+  return [...on, ...beside].map((point) => boxAt(point, width));
+}
+
+interface Spotted {
+  x: number;
+  y: number;
+  z: number;
+}
+
+interface Standing3 extends Spotted {
+  id: string;
+}
+
+/** Pixels a ring keeps from a glass or a name. */
+const RING_ROOM = 8;
+
+/** Whether something in front of a place in the tank stands over it: a plant or a stone nearer the pane, or a larger animal. */
+function isHidden(one: Spotted & { id: string }, { animals, plants, hardscape }: Scene, at: Ground['at'], inch: number): boolean {
+  const [x, y] = at([one.x, one.y, one.z]);
+  const covers = (place: Spotted, wide: number, high: number, up: number): boolean => {
+    if (place.z >= one.z) return false;
+    const [cx, cy] = at([place.x, place.y + up, place.z]);
+    return ((x - cx) / (wide * inch)) ** 2 + ((y - cy) / (high * inch)) ** 2 < 1;
+  };
+  return (
+    plants.some((plant) => {
+      const { spread, height } = PLANTS[plant.species];
+      return plant.id !== one.id && plant.form !== 'carpet' && covers(plant, (0.32 * spread * plant.height) / height, plant.height * 0.45, plant.height * 0.42);
+    }) ||
+    hardscape.some((piece) => covers(piece, 3 * piece.scale, 2.4 * piece.scale, 2 * piece.scale)) ||
+    animals.some((other) => other.id !== one.id && covers(other, other.length * 0.5, other.length * 0.35, 0))
+  );
+}
+
+/** One animal or plant for each leader that names some: one that can be seen, picked so that their labels can hang side by side. */
+function pickOnes(leaders: Leader[], { scene, at }: Ground, inch: number, taken: readonly Box[]): Map<Leader, Standing3> {
+  const { box } = scene;
+  const standing: Standing3[] = [...scene.animals, ...scene.plants.map(({ id, x, y, z, height }) => ({ id, x, y: y + height * 0.55, z }))];
+  const isCrowded = ({ x, y, z }: Spotted): boolean => {
+    const [px, py] = at([x, y, z]);
+    return taken.some((each) => px > each.x - RING_ROOM && px < each.x + each.width + RING_ROOM && py > each.y - RING_ROOM && py < each.y + each.height + RING_ROOM);
+  };
   const kinds = leaders.flatMap((leader) => {
     const { names } = leader;
-    const ones = 'animals' in names ? animals.filter(({ id }) => names.animals.includes(id)) : [];
+    const all = 'ones' in names ? standing.filter(({ id }) => names.ones.includes(id)) : [];
+    const clear = all.filter((one) => !isCrowded(one));
+    const seen = clear.filter((one) => !isHidden(one, scene, at, inch));
+    const ones = seen.length > 0 ? seen : clear.length > 0 ? clear : all;
     return ones.length > 0 ? [{ leader, ones, middle: ones.reduce((sum, { x }) => sum + x, 0) / ones.length }] : [];
   });
   kinds.sort((a, b) => a.middle - b.middle);
@@ -294,16 +366,32 @@ export interface Subject {
   measure: Measure;
 }
 
+const isOut = (severity: Severity | null | undefined): boolean => severity === 'watch' || severity === 'alert';
+
+/** Pixels across a ribbon that carries no figure. */
+const PULL_WIDTH = 5;
+
+/** A ribbon before it has its place: where it runs and what is written on it. */
+interface Run {
+  id: string;
+  ends: Pick<FlowSpec, 'from' | 'to' | 'bow' | 'aside'>;
+  width: number;
+  tone: Ribbon['tone'];
+  text: string | null;
+  says: string;
+}
+
 /** Everything a lens lays over a tank, worked out from the tank alone: the same tank looks the same every time. */
 export function pictureOf({ lens, tank, scene, shot, room, measure }: Subject): Picture {
   const { state, hour } = tank;
+  const liters = state.tank.capacity;
   const project = camera(scene.box, shot);
   const ground: Ground = { px: (large) => large * room.scale, scene, at: (spot) => project(...spot).slice(0, 2) as unknown as Point };
   const { at, px } = ground;
   const places = placesOf(ground);
   const { edges, reads: read } = standingOf(tank);
-  const here = lens.vessels.filter(({ id }) => read[id] !== null);
   const states = statesOf(read, edges);
+  const here = lens.vessels.filter(({ id, onlyOut }) => read[id] !== null && (!onlyOut || isOut(states[id])));
   const { flows, rest } = hour ? flowsOf({ ...lens, vessels: here }, hour) : { flows: [], rest: [] };
 
   const vessels = here.map((spec): PlacedVessel => {
@@ -311,10 +399,10 @@ export function pictureOf({ lens, tank, scene, shot, room, measure }: Subject): 
     const { at: [x, y], across } = placeVessel(spec, ground);
     const radius = px(spec.large ? RADIUS.large : RADIUS.usual);
     const value = read[id]!;
-    const measured = measureOf(id, edges, mostOnRecord(id, tank, value));
+    const measured = measureOf(id, edges);
     const { low, high } = edges[id] ?? {};
     const severity = states[id] ?? null;
-    const width = measure(name, 'name') + (severity && severity !== 'safe' ? 30 : 14);
+    const width = measure(name, 'name') + (isOut(severity) ? 30 : 14);
     const { unit }: Gauge = GAUGES[id];
     return {
       id,
@@ -326,32 +414,32 @@ export function pictureOf({ lens, tank, scene, shot, room, measure }: Subject): 
       unit: HANGING[unit] ?? unit,
       name,
       severity,
-      fill: Math.max(0.04, Math.min(1, measured(value))),
-      ticks: [low, high].filter((edge): edge is Edge => edge !== undefined).map(({ watch }) => measured(watch)).filter((share) => share > 0.02 && share < 0.98),
+      fill: measured && Math.max(0.04, Math.min(1, measured(value))),
+      ticks: measured ? [low, high].filter((edge): edge is Edge => edge !== undefined).map(({ watch }) => measured(watch)).filter((share) => share > 0.02 && share < 0.98) : [],
       nameBox: { x: x - width / 2, y: y + radius + 5, width, height: NAME_HEIGHT },
-      rest: restOf(rest.filter(({ vessel }) => vessel === id), [x, y + radius + 5 + NAME_HEIGHT + 2], measure),
     };
   });
   const vesselOf = (id: GaugeId): PlacedVessel | undefined => vessels.find((one) => one.id === id);
 
-  const taken: Box[] = [
-    ...room.taken,
-    ...vessels.flatMap(({ x, y, radius, nameBox, rest: left }) => [{ x: x - radius, y: y - radius, width: 2 * radius, height: 2 * radius }, nameBox, ...(left ? [left.box] : [])]),
-  ];
+  const taken: Box[] = [...room.taken, ...vessels.flatMap(({ x, y, radius, nameBox }) => [{ x: x - radius, y: y - radius, width: 2 * radius, height: 2 * radius }, nameBox])];
+  if (room.handle) {
+    const [x, y] = at([-scene.box.width / 2, waterlineOf(state), 0]);
+    taken.push({ x: x - room.handle / 2, y: y - room.handle / 2, width: room.handle, height: room.handle });
+  }
 
   const { edges: walls } = room;
   const foot = walls.y + walls.height - LEADER_HEIGHT;
   const floor = Math.min(foot, at([0, 0, 0])[1] + px(16));
   const [edge] = at([scene.box.width / 2, 0, scene.box.depth]);
   const texts = leadersOf(lens.leaders, tank, states);
-  const chosen = pickAnimals(texts, scene);
+  const chosen = pickOnes(texts, ground, shot.inch, taken);
   const named = texts.flatMap((leader) => {
     const { names } = leader;
-    const animal = chosen.get(leader);
-    const point = 'place' in names ? places[names.place]?.at : animal && at([animal.x, animal.y, animal.z]);
+    const one = chosen.get(leader);
+    const point = 'place' in names ? places[names.place]?.at : one && at([one.x, one.y, one.z]);
     if (!point) return [];
     const width = Math.max(measure(leader.title, 'title'), measure(leader.line, 'line')) + 18;
-    return [{ leader, at: point, animal: animal?.id ?? null, width, atFilter: 'place' in names && names.place === 'filter' }];
+    return [{ leader, at: point, animal: scene.animals.some(({ id }) => id === one?.id) ? one!.id : null, width, atFilter: 'place' in names && names.place === 'filter' }];
   });
   const row = inRow(named.filter(({ atFilter }) => !atFilter), room.row, floor);
   const leaders = named.map(({ leader, at: point, animal, width, atFilter }): PlacedLeader => {
@@ -366,40 +454,71 @@ export function pictureOf({ lens, tank, scene, shot, room, measure }: Subject): 
   });
   taken.push(...leaders.map(({ box }) => box));
 
-  const wide = widthsOf(flows, state.tank.capacity);
+  const labels: Label[] = [];
+  const write = (of: string, text: string, tone: Tone, boxes: readonly Box[]): void => {
+    const box = clearest(boxes, walls, taken);
+    if (!box) return;
+    taken.push(box);
+    labels.push({ of, text, tone, box });
+  };
+  const widthOf = (text: string): number => measure(text, 'amount') + 12;
+
+  const isLight = lens.vessels.some(({ id }) => id === 'phosphate') && lampLit(state);
+  if (isLight) for (const { of, text, spots } of lampNotes(tank, ground)) write(of, text, 'lamp', spots.map((spot) => boxAt(spot, widthOf(text))));
+
   const pushing = pushingFlows(vessels, flows, edges, read);
+  const wide = widthsOf(flows, liters);
   const withUnit = new Set<string>();
-  const ribbons = flows
-    .map((flow, i) => ({ flow, width: wide[i]! }))
+  const carrying = flows.map((flow, i): Run => {
+    const { spec, amount } = flow;
+    const figure = sayAmount(spec.stock, amount, liters, spec);
+    const unit = rateUnit(spec.stock, spec);
+    const hasUnit = spec.isOnce || (figure !== null && !withUnit.has(unit));
+    if (hasUnit) withUnit.add(unit);
+    const sign = lens.isSigned ? (spec.side === 'feeds' ? '+' : '−') : '';
+    return {
+      id: spec.id,
+      ends: spec,
+      width: wide[i]!,
+      tone: pushing.has(flow) ? 'alizarin' : spec.isInk ? 'ink' : 'alcian',
+      text: figure && [`${sign}${figure}`, hasUnit && unit, spec.tag].filter(Boolean).join(' '),
+      says: `${GAUGES[vesselIdOf(spec)].name}: ${inTank(spec.who, state)} ${spec.did} ${sayAmountInWords(spec.stock, amount, liters, spec)}${spec.how ? ` ${spec.how}` : ''} ${spec.isOnce ? 'in the last hour' : sayPeriod(spec.stock)}`,
+    };
+  });
+  const pulls = vesselOf('ph') && hour ? pullsOnPh(hour, state) : [];
+  const pushes = (pull: PullRibbon): boolean => isOut(states.ph) && pull.pushes === sideOut('ph', read.ph, edges);
+  const pulling = pulls.map((pull): Run => ({ id: pull.id, ends: pull, width: PULL_WIDTH, tone: pushes(pull) ? 'alizarin' : pull.isInk ? 'ink' : 'alcian', text: pull.text, says: pull.says }));
+
+  const placeless: string[] = [];
+  const ribbons = [...pulling, ...carrying]
     .sort((a, b) => b.width - a.width)
-    .flatMap(({ flow, width }): Ribbon[] => {
-      const { spec, amount } = flow;
-      const run = pathOf(flow, vesselOf, places, ground);
-      if (!run) return [];
+    .flatMap(({ id, ends, width, tone, text, says }): Ribbon[] => {
+      const run = pathOf(ends, vesselOf, places, ground);
+      if (!run) {
+        placeless.push(says);
+        return [];
+      }
       const { path, trailing } = run;
-      const { unit } = AMOUNTS[spec.stock];
-      const first = !withUnit.has(unit);
-      withUnit.add(unit);
-      const text = [sayAmount(spec.stock, amount), first && `${unit}/h`, spec.tag].filter(Boolean).join(' ');
-      const long = measure(text, 'amount') + 12;
-      const spots = STANDS[path.length > 1 ? 'overRim' : (trailing?.end ?? 'still')].map((share) => {
-        const [x, y] = alongPath(path, share);
-        return { share, box: { x: x - long / 2, y: y - LABEL_HEIGHT / 2, width: long, height: LABEL_HEIGHT } };
-      });
-      const { share, box } = roomiest(spots, walls, taken);
-      taken.push(box);
-      return [{ id: spec.id, path, width, isWrong: pushing.has(flow), trailing, label: { text, share, width: long }, says: `${spec.says}: ${sayAmount(spec.stock, amount)} ${unit} in the last hour` }];
+      if (text) write(id, text, tone, placesAlong(path, STANDS[path.length > 1 ? 'overRim' : (trailing?.end ?? 'still')], width, widthOf(text)));
+      return [{ id, path, width, tone, trailing, says }];
     });
 
   return {
     vessels,
     ribbons,
     leaders,
-    notes: lens.vessels.some(({ id }) => id === 'phosphate') ? lampNotes(tank, ground, measure) : [],
-    told: rest.map(({ vessel, side, stock, amount, causes }) => `${GAUGES[vessel].name}, ${side === 'feeds' ? 'other feeds' : 'other drains'}: ${sayAmountWithUnit(stock, amount)} in the last hour, by ${causes.join(', ')}`),
+    labels,
+    beams: !isLight ? 'none' : state.plants.length > 0 ? 'shaded' : 'open',
+    told: [
+      ...placeless,
+      ...rest.map(({ vessel, side, stock, amount, causes }) => `${GAUGES[vessel].name}: ${causes.join(', ')} ${side === 'feeds' ? 'added' : 'took'} ${sayAmountInWords(stock, amount, liters)} ${sayPeriod(stock)}`),
+    ],
     isMediaStained: here.some(({ id }) => id === 'nitrite') && scene.kit.filter !== null && isMediaAtFault(tank, states),
   };
 }
+
+/** The vessel a flow is told of. */
+const vesselIdOf = ({ from, to, side }: FlowSpec): GaugeId => ((side === 'feeds' ? to : from) as { vessel: GaugeId }).vessel;
 
 /** How every figure stands. A glass holds what is dissolved of its stock in every form, and is as wrong as the worst of them. */
 function statesOf(read: Reads, edges: Edges): VesselStates {
@@ -408,20 +527,9 @@ function statesOf(read: Reads, edges: Edges): VesselStates {
   return states;
 }
 
-/** Under this share of its side the rest is told, and not written on the tank. */
-const SHOWN_SHARE = 0.02;
-
-function restOf(rest: Rest[], [x, y]: Point, measure: Measure): PlacedVessel['rest'] {
-  const shown = rest.filter(({ share, stock, amount }) => share >= SHOWN_SHARE && shows(stock, amount));
-  if (shown.length === 0) return null;
-  const says = `others ${shown.map(({ side, stock, amount }) => `${side === 'feeds' ? '+' : '−'}${sayAmount(stock, amount)}`).join(' ')}`;
-  const width = measure(says, 'line') + 10;
-  return { says, box: { x: x - width / 2, y, width, height: REST_HEIGHT } };
-}
-
 /** The largest flow on the side that pushes each vessel out of its band. */
 function pushingFlows(vessels: PlacedVessel[], flows: Flow[], edges: Edges, read: Reads): Set<Flow> {
-  const out = vessels.filter(({ severity }) => severity === 'watch' || severity === 'alert');
+  const out = vessels.filter(({ severity }) => isOut(severity));
   return new Set(
     out.flatMap(({ id }) => {
       const isHigh = sideOut(id, read[id], edges) !== 'low';
@@ -434,7 +542,7 @@ function pushingFlows(vessels: PlacedVessel[], flows: Flow[], edges: Edges, read
   );
 }
 
-function pathOf({ spec }: Flow, vesselOf: (id: GaugeId) => PlacedVessel | undefined, places: Places, ground: Ground): { path: Path; trailing: Trailing | null } | null {
+function pathOf(spec: Run['ends'], vesselOf: (id: GaugeId) => PlacedVessel | undefined, places: Places, ground: Ground): { path: Path; trailing: Trailing | null } | null {
   const { from, to, bow = 0, aside } = spec;
   const across = (end: End): number => (isPlace(end) ? 0 : (vesselOf(end.vessel)?.across ?? 0));
   const nearby = isPlace(from) ? across(to) : across(from);
@@ -473,17 +581,18 @@ function pathOf({ spec }: Flow, vesselOf: (id: GaugeId) => PlacedVessel | undefi
 }
 
 /** What the lamp gives, and what of it gets down to the bed, in the open and under the leaves. */
-function lampNotes({ state }: LabTank, { scene, at, px }: Ground, measure: Measure): Note[] {
-  if (!lampLit(state)) return [];
+function lampNotes({ state }: LabTank, { scene, at, px }: Ground): { of: string; text: string; spots: Point[] }[] {
   const { box } = scene;
-  const note = (text: string, spot: Spot3, dy: number): Note => {
-    const [x, y] = at(spot);
-    return { text, x, y: y + px(dy), width: measure(text, 'amount') + 12 };
-  };
+  const near = ([x, up, z]: Spot3, dy: number): Point[] =>
+    [0, -0.02, 0.02, -0.05, 0.05, -0.09, 0.09, -0.14, 0.14].flatMap((aside) => {
+      const [left, top] = at([x + aside * box.width, up, z]);
+      return [0, -14, 10].map((lift): Point => [left, top + px(dy + lift)]);
+    });
+  const bed = { none: 'the floor', sand: 'open sand', gravel: 'open gravel', aqua_soil: 'open soil' }[state.equipment.substrate.type];
   const under = READINGS.floor_par.read(state, DEFAULT_CONFIG);
   return [
-    note(`${state.equipment.light.par} PAR at the lamp`, [-box.width * 0.08, box.height * 1.16, box.depth / 2], 18),
-    note(`${READINGS.light.read(state).toFixed(0)} on the open bed`, [-box.width * 0.08, 0, 0], -26),
-    ...(state.plants.length > 0 ? [note(`${under.toFixed(0)} under the leaves`, [box.width * 0.29, 0, 0], -26)] : []),
+    { of: 'lamp', text: `${state.equipment.light.par} PAR at the lamp`, spots: near([box.width * OPEN_BEAM, box.height * 1.16, box.depth / 2], 18) },
+    { of: 'bed', text: `${READINGS.light.read(state).toFixed(0)} on ${bed}`, spots: near([box.width * OPEN_BEAM, 0, 0], -26) },
+    ...(state.plants.length > 0 ? [{ of: 'leaves', text: `${under.toFixed(0)} under the leaves`, spots: near([box.width * SHADED_BEAM, 0, 0], -26) }] : []),
   ];
 }

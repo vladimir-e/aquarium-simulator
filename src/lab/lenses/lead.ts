@@ -1,9 +1,9 @@
 import type { SimulationState } from '../../index.js';
 import { KEEPER_HOUR } from '../../keeper/index.js';
 import { edgesOf, type Edge, type Edges, type Side } from '../bands/bands.js';
-import { GAUGES, readAll, say, sayWithUnit, type GaugeId } from '../bands/gauges.js';
+import { GAUGES, inSentence, readAll, say, sayWithUnit, type GaugeId } from '../bands/gauges.js';
 import type { WaterChange } from '../hands/care.js';
-import { choreSays, untilDue } from '../hands/chores.js';
+import { choreInShort, untilDue } from '../hands/chores.js';
 import { DEVICES } from '../hands/devices.js';
 import { forecast, type Forecast } from '../hands/forecast.js';
 import { HANDS, reached, titleOf } from '../hands/index.js';
@@ -22,8 +22,6 @@ export interface Lead {
   title: string;
   result: string;
 }
-
-const lower = (name: string): string => (/^(p?[A-Z]{2}|pH)/.test(name) ? name : name[0]!.toLowerCase() + name.slice(1));
 
 /** The hands that put each figure right, best first. One the tank does not take, or that does more harm than good, makes way for the next. */
 const MENDS: Record<Judged, readonly HandId[] | Record<Side, readonly HandId[]>> = {
@@ -119,7 +117,7 @@ function harmOf(mended: Wrong, left: Forecast, done: Forecast, edges: { left: Ed
 }
 
 const changes = (gauge: GaugeId, state: SimulationState, after: SimulationState): string =>
-  `${lower(GAUGES[gauge].name)} ${say(gauge, GAUGES[gauge].read(state))} to ${sayWithUnit(gauge, GAUGES[gauge].read(after))}`;
+  `${inSentence(gauge)} ${say(gauge, GAUGES[gauge].read(state))} to ${sayWithUnit(gauge, GAUGES[gauge].read(after))}, now`;
 
 /** What a hand that works by the hour brings a figure to over the second day after it, and what it would have come to. */
 function keeps({ gauge, side }: Wrong, left: Hours, done: Hours): string {
@@ -127,7 +125,7 @@ function keeps({ gauge, side }: Wrong, left: Hours, done: Hours): string {
     const day = hours.slice(-24).filter((value) => value !== null);
     return side === 'low' ? Math.min(...day) : Math.max(...day);
   };
-  return `${lower(GAUGES[gauge].name)} stays ${side === 'low' ? 'over' : 'under'} ${sayWithUnit(gauge, worst(done))}, not ${say(gauge, worst(left))}`;
+  return `${inSentence(gauge)} ${side === 'low' ? 'over' : 'under'} ${say(gauge, worst(done))}, not ${sayWithUnit(gauge, worst(left))}`;
 }
 
 /** What there is to mend here: the most wrong figure a hand could move, or with nothing wrong now one that leaves its band every day. The water of a tank everyone has died in is nobody's any more. */
@@ -190,19 +188,19 @@ function nextVisit(tank: LabTank): string {
   const { keeper, state } = tank;
   const dues = busyWith(lifeOf(tank).keeper, state).flatMap((entry) => {
     const due = dueIn(entry, state.tick, keeper.hour ?? KEEPER_HOUR);
-    return due === null ? [] : [{ due, says: choreSays(entry.action, state) }];
+    return due === null ? [] : [{ due, says: choreInShort(entry.action, state) }];
   });
-  if (dues.length === 0) return 'Nobody else sees to this tank';
+  if (dues.length === 0) return 'Nobody else looks after this tank';
   const due = Math.min(...dues.map((each) => each.due));
   const [first, ...others] = dues.filter((each) => each.due === due);
-  return `Keeper ${untilDue(due)}: ${lower(first!.says)}${others.length > 0 ? `, ${others.length} more` : ''}`;
+  return others.length > 0 ? `Keeper ${untilDue(due)}, with ${others.length + 1} chores` : `Keeper ${untilDue(due)}: ${first!.says}`;
 }
 
 /** Nothing for a hand to do, and when the keeper next has something. */
 export const calmLead = (tank: LabTank): Lead => ({
   reach: null,
   gauge: null,
-  title: wrongsOf(tank).length > 0 || toMend(tank) ? 'No act here mends this' : 'Nothing to do',
+  title: !standingOf(tank).isEmpty && (wrongsOf(tank).length > 0 || toMend(tank)) ? 'No quick fix for this' : 'Nothing to do',
   result: nextVisit(tank),
 });
 
@@ -220,8 +218,8 @@ export function leadAtOnce(tank: LabTank): Lead | null {
 
 /** What a tank whose clock is running, or whose two days are being run, says meanwhile. */
 export const WAITING: Record<'running' | 'seeking', Lead> = {
-  running: { reach: null, gauge: null, title: 'Pause to see what helps', result: 'Each act is run two days ahead first' },
-  seeking: { reach: null, gauge: null, title: 'Looking for what helps', result: 'Running each act two days ahead' },
+  running: { reach: null, gauge: null, title: 'Pause to see what helps', result: 'Each act is tried two days ahead' },
+  seeking: { reach: null, gauge: null, title: 'Looking for what helps', result: 'Trying each act two days ahead' },
 };
 
-export const UNKNOWN: Lead = { reach: null, gauge: null, title: 'No advice this time', result: 'The two days ahead could not be worked out' };
+export const UNKNOWN: Lead = { reach: null, gauge: null, title: 'No advice this time', result: 'The two days ahead did not run' };

@@ -2,13 +2,13 @@ import { useId, type ReactElement } from 'react';
 import type { Picture, PlacedVessel } from '../lenses/picture.js';
 import { PICTURE } from './shot.js';
 
-const SAYS = { watch: ', out of its band', alert: ', past its alert line' } as const;
+const SAYS = { watch: ', out of the safe range', alert: ', dangerous' } as const;
 
 function Vessel({ vessel }: { vessel: PlacedVessel }): ReactElement {
   const clip = useId();
-  const { x, y, radius: r, value, unit, name, severity, fill, ticks, nameBox, rest } = vessel;
+  const { x, y, radius: r, value, unit, name, severity, fill, ticks, nameBox } = vessel;
   const isOut = severity === 'watch' || severity === 'alert';
-  const surface = y + r - 2 * r * fill;
+  const surface = fill === null ? null : y + r - 2 * r * fill;
   const across = (level: number): number => Math.sqrt(Math.max(9, r * r - (level - y) ** 2));
   return (
     <g className="vessel" role="img" aria-label={`${name}, ${value} ${unit}${isOut ? SAYS[severity] : ''}`} data-vessel={vessel.id} data-severity={severity ?? undefined}>
@@ -17,7 +17,7 @@ function Vessel({ vessel }: { vessel: PlacedVessel }): ReactElement {
       </clipPath>
       <circle cx={x} cy={y} r={r + 2.5} fill="#fff" fillOpacity=".55" />
       <circle className="glass" cx={x} cy={y} r={r} />
-      <path className="stock" clipPath={`url(#${clip})`} d={`M${x - r} ${surface}q${r / 4} -3 ${r / 2} 0t${r / 2} 0t${r / 2} 0t${r / 2} 0V${y + r}H${x - r}z`} />
+      {surface !== null && <path className="stock" clipPath={`url(#${clip})`} d={`M${x - r} ${surface}q${r / 4} -3 ${r / 2} 0t${r / 2} 0t${r / 2} 0t${r / 2} 0V${y + r}H${x - r}z`} />}
       {ticks.map((tick) => {
         const level = y + r - 2 * r * tick;
         return <path key={tick} className="tick" d={`M${x + across(level) - 7} ${level}h11`} />;
@@ -38,21 +38,13 @@ function Vessel({ vessel }: { vessel: PlacedVessel }): ReactElement {
       <text className="name" x={x + (isOut ? 8 : 0)} y={nameBox.y + 13.5} textAnchor="middle">
         {name}
       </text>
-      {rest && (
-        <g>
-          <rect className="rest" x={rest.box.x} y={rest.box.y} width={rest.box.width} height={rest.box.height} rx={rest.box.height / 2} />
-          <text className="rest" x={x} y={rest.box.y + 11.5} textAnchor="middle">
-            {rest.says}
-          </text>
-        </g>
-      )}
     </g>
   );
 }
 
-/** What of a lens holds still over the tank: its vessels and the labels on its leaders. The ribbons run beneath, painted with the tank. */
+/** What of a lens holds still over the tank: its vessels, the labels on its leaders and the words on its ribbons. The ribbons themselves run beneath, painted with the tank. */
 export function LensGlass({ picture, name }: { picture: Picture; name: string }): ReactElement {
-  const { vessels, leaders, ribbons, told } = picture;
+  const { vessels, leaders, labels, ribbons, told } = picture;
   return (
     <>
       <svg className="lens-glass" {...PICTURE} role="group" aria-label={`${name}, on the tank`}>
@@ -67,6 +59,14 @@ export function LensGlass({ picture, name }: { picture: Picture; name: string })
             </text>
             <text className="line" x={box.x + 9} y={box.y + 31}>
               {line}
+            </text>
+          </g>
+        ))}
+        {labels.map(({ of, text, tone, box }) => (
+          <g key={of} className="amount" data-tone={tone} data-of={of}>
+            <rect {...box} rx={box.height / 2} />
+            <text x={box.x + box.width / 2} y={box.y + 14.5} textAnchor="middle">
+              {text}
             </text>
           </g>
         ))}

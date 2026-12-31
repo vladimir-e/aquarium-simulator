@@ -3,6 +3,7 @@ import { getHourOfDay } from '../../index.js';
 import type { Forecast } from '../hands/forecast.js';
 import { edgesOf, severityOf, type Severity } from '../bands/bands.js';
 import { GAUGES, readAll, say, sayWithUnit, type GaugeId } from '../bands/gauges.js';
+import type { Control } from '../hands/hand.js';
 import { HANDS, titleOf } from '../hands/index.js';
 import { lifeOf } from '../hands/keeping.js';
 import { outcome, verdict, type Stand } from '../hands/verdict.js';
@@ -66,9 +67,21 @@ function useAhead(tank: LabTank, after: LabTank, reach: Reach): Ahead {
   return { left: seen.left ?? null, done: shown.current, isCatchingUp: takes && !(key in seen), isLost: seen.left === null || (takes && seen[key] === null) };
 }
 
+const isTitled = (control: Control<object>): boolean => control.kind === 'pick' && control.isTitled === true;
+
+/** Letters a curve has room for beside it. */
+const CURVE_NAME = 16;
+
+function curveOf(reach: Reach, state: LabTank['state']): string {
+  const hand = HANDS[reach.hand];
+  const title = titleOf(reach, state);
+  const name = hand.curve?.(reach.settings) ?? (title.length <= CURVE_NAME ? title : hand.button(reach.settings, state));
+  return name[0]!.toLowerCase() + name.slice(1);
+}
+
 const standOf = ({ state }: LabTank): Stand => ({ reads: readAll(state), edges: edgesOf(state) });
 
-const SAYS: Record<Severity, string | undefined> = { safe: undefined, watch: 'out of its band', alert: 'past its alert line' };
+const SAYS: Record<Severity, string | undefined> = { safe: undefined, watch: 'out of the safe range', alert: 'dangerous' };
 
 /** `heldFor` is the figure the act was opened for, where it was for one. */
 export function ActBand({ tank, after, reach, heldFor, onAct }: { tank: LabTank; after: LabTank; reach: Reach; heldFor?: GaugeId | undefined; onAct: () => void }): ReactElement {
@@ -87,21 +100,26 @@ export function ActBand({ tank, after, reach, heldFor, onAct }: { tank: LabTank;
   );
   const gauge = picked ?? hand.follow(reach.settings, state);
   const moves = heldFor && !hand.moves.includes(heldFor) ? [heldFor, ...hand.moves.slice(0, -1)] : hand.moves;
-  const controls = hand.controls(reach.settings, state);
-  const isWide = controls.length >= MANY_CONTROLS || controls.some((control) => control.kind === 'pick' && control.options.length > 4);
+  const all = hand.controls(reach.settings, state);
+  const [titled, controls] = [all.filter(isTitled), all.filter((control) => !isTitled(control))];
+  const set = (settings: object): void => hold({ hand: reach.hand, settings });
+  const isWide = controls.length >= MANY_CONTROLS || controls.some((control) => control.kind === 'pick' && control.options.length > 3);
   const note = taken ? hand.note(reach.settings, state) : (hand.refusal?.(state, reach.settings) ?? 'The tank does not take that.');
   const fromHour = getHourOfDay(after.state);
   const inTwoDays = (): string => {
-    if (isLost) return 'They could not be worked out.';
+    if (isLost) return 'The two days ahead did not run.';
     if (!taken) return '';
-    if (isCatchingUp || !done || !(left || hand.leavesBehind)) return 'Running them…';
+    if (isCatchingUp || !done || !(left || hand.leavesBehind)) return 'Trying it two days ahead…';
     return left ? outcome(gauge, left[gauge], done[gauge], fromHour) : `In two days ${sayWithUnit(gauge, done[gauge].at(-1)!)}.`;
   };
 
   return (
     <section className="panel act-band" data-wide={isWide || undefined} aria-label={titleOf(reach, state)} data-catching-up={isCatchingUp || undefined}>
       <div className="act">
-        <h2>{titleOf(reach, state)}</h2>
+        <header>
+          <h2>{(isWide && hand.heading?.(reach.settings, state)) || titleOf(reach, state)}</h2>
+          {titled.length > 0 && <Controls controls={titled} onSet={set} />}
+        </header>
         <p>
           {ruling && (
             <b className={ruling.harm ? 'harm' : undefined} role={ruling.harm ? 'alert' : undefined}>
@@ -111,7 +129,7 @@ export function ActBand({ tank, after, reach, heldFor, onAct }: { tank: LabTank;
           {taken && hand.leavesBehind && <b className="harm">{hand.leavesBehind}</b>}
           {(!ruling || controls.length < MANY_CONTROLS) && <span>{note}</span>}
         </p>
-        <Controls controls={controls} onSet={(settings) => hold({ hand: reach.hand, settings })} />
+        {controls.length > 0 && <Controls controls={controls} onSet={set} />}
         <div className="act-buttons">
           <button className="do" disabled={!taken} onClick={onAct}>
             {hand.button(reach.settings, state)}
@@ -133,16 +151,17 @@ export function ActBand({ tank, after, reach, heldFor, onAct }: { tank: LabTank;
         </thead>
         <tbody>
           {moves.map((each) => {
+            const inEnd = ahead?.[each].at(-1);
+            const isOutSomewhere = ([[now.reads[each], now], [then.reads[each], then], [inEnd, then]] as const).some(([value, { edges }]) => ['watch', 'alert'].includes(severityOf(each, value, edges) ?? ''));
             const cell = (value: number | null | undefined, { edges }: Stand, isMoved: boolean): ReactElement => {
               const severity = severityOf(each, value, edges);
               return (
                 <td className="figure" data-moved={isMoved || undefined} data-severity={severity ?? undefined}>
-                  {severity && <i {...(SAYS[severity] ? { role: 'img', 'aria-label': SAYS[severity] } : { 'aria-hidden': true })} />}
+                  {severity && isOutSomewhere && <i {...(SAYS[severity] ? { role: 'img', 'aria-label': SAYS[severity] } : { 'aria-hidden': true })} />}
                   {say(each, value)}
                 </td>
               );
             };
-            const inEnd = ahead?.[each].at(-1);
             const otherwise = hand.leavesBehind ? then.reads[each] : left?.[each].at(-1);
             return (
               <tr key={each} data-followed={each === gauge || undefined}>
@@ -164,7 +183,7 @@ export function ActBand({ tank, after, reach, heldFor, onAct }: { tank: LabTank;
       <div className="two-days">
         <h3>{GAUGES[gauge].name} over the next two days</h3>
         <p>{inTwoDays()}</p>
-        <TwoDays gauge={gauge} left={left?.[gauge] ?? null} done={done?.[gauge] ?? null} edges={then.edges} fromHour={fromHour} width={isWide ? 346 : 426} />
+        <TwoDays gauge={gauge} left={left?.[gauge] ?? null} done={done?.[gauge] ?? null} doing={curveOf(reach, state)} edges={then.edges} fromHour={fromHour} width={isWide ? 346 : 426} />
       </div>
     </section>
   );

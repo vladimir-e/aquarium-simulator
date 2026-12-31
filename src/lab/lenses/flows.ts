@@ -1,7 +1,6 @@
 import type { LedgerRow } from '../../readings/index.js';
 import type { GaugeId } from '../bands/gauges.js';
 import type { LastHour, Stock } from '../tank/hour.js';
-import { shows } from './amounts.js';
 import { causeOf, sayCause } from './causes.js';
 import type { FlowSpec, Lens, Side } from './lenses.js';
 
@@ -11,14 +10,12 @@ export interface Flow {
   amount: number;
 }
 
-/** What moved a vessel's stock on one side beside the flows drawn. */
+/** What moved a vessel's stock on one side beside the flows drawn: told, and nowhere on the tank. */
 export interface Rest {
   vessel: GaugeId;
   stock: Stock;
   side: Side;
   amount: number;
-  /** Of all that moved on its side. */
-  share: number;
   /** Largest first, in a reader's words. */
   causes: string[];
 }
@@ -29,36 +26,41 @@ export interface HourFlows {
 }
 
 /** Under this share of a side a flow is folded into the rest of it. */
-const LEAST_SHARE = 0.04;
+const LEAST_SHARE = 0.1;
 
 const sum = (rows: readonly LedgerRow[]): number => rows.reduce((total, { amount }) => total + amount, 0);
 
+/** What of one side of a ledger a flow gathers. */
 const gathers = ({ of }: FlowSpec, row: LedgerRow): boolean => of.includes(row.cause) || of.includes(causeOf(row));
 
-const touches = (spec: FlowSpec, stock: Stock, side: Side): boolean =>
+export const touches = (spec: FlowSpec, stock: Stock, side: Side): boolean =>
   (spec.stock === stock && spec.side === side) || (spec.also?.stock === stock && spec.also.side === side);
 
-export function flowsOf({ vessels, flows, most }: Pick<Lens, 'vessels' | 'flows' | 'most'>, { ledgers }: LastHour): HourFlows {
-  const sides = vessels.flatMap(({ id, stock }) => (stock ? (['feeds', 'drains'] as const).map((side) => ({ vessel: id, stock, side, rows: ledgers[stock][side] })) : []));
-  const amountOf = (spec: FlowSpec, rows: readonly LedgerRow[]): number => sum(rows.filter((row) => gathers(spec, row)));
+const amountOf = (spec: FlowSpec, rows: readonly LedgerRow[]): number => sum(rows.filter((row) => gathers(spec, row)));
 
+/** What a flow moved in an hour, whichever of its two stocks it is asked about: the figure on its ribbon. */
+export const flowIn = (spec: FlowSpec, { ledgers }: LastHour): Flow => ({ spec, amount: amountOf(spec, ledgers[spec.stock][spec.side]) });
+
+export function flowsOf({ vessels, flows, most }: Pick<Lens, 'vessels' | 'flows' | 'most'>, hour: LastHour): HourFlows {
+  const { ledgers } = hour;
+  const sides = vessels.flatMap(({ id, stock }) => (stock ? (['feeds', 'drains'] as const).map((side) => ({ vessel: id, stock, side, rows: ledgers[stock][side] })) : []));
   const drawn = new Set<FlowSpec>();
   for (const { stock, side, rows } of sides) {
     flows
-      .filter((spec) => touches(spec, stock, side))
+      .filter((spec) => !spec.isQuiet && touches(spec, stock, side))
       .map((spec) => ({ spec, amount: amountOf(spec, rows) }))
-      .filter(({ amount }) => amount >= LEAST_SHARE * sum(rows) && shows(stock, amount))
+      .filter(({ amount }) => amount > 0 && amount >= LEAST_SHARE * sum(rows))
       .sort((a, b) => b.amount - a.amount)
       .slice(0, most)
       .forEach(({ spec }) => drawn.add(spec));
   }
 
   return {
-    flows: flows.filter((spec) => drawn.has(spec)).map((spec) => ({ spec, amount: amountOf(spec, ledgers[spec.stock][spec.side]) })),
+    flows: flows.filter((spec) => drawn.has(spec)).map((spec) => flowIn(spec, hour)),
     rest: sides.flatMap(({ rows, ...where }) => {
       const taken = [...drawn].filter((spec) => touches(spec, where.stock, where.side));
       const left = rows.filter((row) => !taken.some((spec) => gathers(spec, row)));
-      return left.length === 0 ? [] : [{ ...where, amount: sum(left), share: sum(left) / sum(rows), causes: [...new Set(left.map(sayCause))] }];
+      return left.length === 0 ? [] : [{ ...where, amount: sum(left), causes: [...new Set(left.map(sayCause))] }];
     }),
   };
 }

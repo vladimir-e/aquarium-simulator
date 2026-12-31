@@ -3,6 +3,7 @@ import { DEFAULT_CONFIG, getMassFromPpm } from '../../index.js';
 import { historyOf, joinHistory } from '../../keeper/index.js';
 import { edgesOf } from '../bands/bands.js';
 import { GAUGES } from '../bands/gauges.js';
+import { HANDS } from '../hands/index.js';
 import { carryOn } from '../hands/keeping.js';
 import { carried, freshTank, handled } from '../tank/tank.js';
 import type { LabTank } from '../terms.js';
@@ -82,6 +83,13 @@ describe('the marks on the clock', () => {
     const marks = marksOf(off);
     expect(marks.map(({ by }) => by)).toEqual(['keeper', 'hand']);
     expect(marks[1]).toEqual({ tick: state.tick + DAY, by: 'hand', titles: ['Switch the filter off'] });
+  });
+
+  it('leave out what the keeper does every day, and keep what comes round by the week', () => {
+    const keeper: LabTank['keeper'] = { schedule: [{ every: 1, action: { type: 'topOff' } }, { every: 7, action: { type: 'waterChange', amount: 0.1 } }] };
+    const titles = marksOf(on({ ...TANK, keeper }, 22 * DAY)).flatMap((mark) => mark.titles);
+    expect(new Set(titles)).toEqual(new Set([HANDS.waterChange.name]));
+    expect(titles.length).toBeGreaterThan(1);
   });
 
   it('show how long the filter stood still', () => {

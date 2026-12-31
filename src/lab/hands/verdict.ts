@@ -1,7 +1,7 @@
 import { hourName } from '../figures.js';
 import { HOURS_AHEAD, type Forecast } from './forecast.js';
 import { limitOf, pastEdge, theKin, type Edge, type Edges, type Side } from '../bands/bands.js';
-import { GAUGES, say, sayWithUnit, type GaugeId, type Reads } from '../bands/gauges.js';
+import { GAUGES, inSentence, say, sayEdgeWithUnit, sayWithUnit, type GaugeId, type Reads } from '../bands/gauges.js';
 
 export interface Verdict {
   harm: boolean;
@@ -63,25 +63,26 @@ const capital = (text: string): string => text[0]!.toUpperCase() + text.slice(1)
 const counted = (hours: number): string => (hours === 1 ? 'an hour' : `${hours} hours`);
 const moves = (side: Side): string => (side === 'low' ? 'drops' : 'rises');
 
-function past(id: Watched, side: Side, edge: Edge): string {
-  const { who } = edge;
-  const at = limitOf(edge);
-  const where = side === 'low' ? 'under' : 'over';
-  return who ? `${where} the ${sayWithUnit(id, at)} ${theKin(who)} ${side === 'low' ? 'need' : 'can take'}` : `${where} the safe ${sayWithUnit(id, at)}`;
-}
+const where = (id: Watched, side: Side, edge: Edge): string => {
+  const [past, at] = [side === 'low' ? 'under' : 'over', sayEdgeWithUnit(id, limitOf(edge))];
+  return edge.who ? `${past} the ${at} ${theKin(edge.who)} ${side === 'low' ? 'need' : 'can take'}` : `${past} ${at}`;
+};
+
+/** How a figure that has crossed the line is told of it, from the figure on. */
+const crossed = (id: Watched, side: Side, edge: Edge): string => (edge.who ? `, ${where(id, side, edge)}.` : `. ${capital(where(id, side, edge))} is dangerous.`);
 
 function inside(id: Watched, side: Side, edge: Edge): string {
   const { who } = edge;
   const at = limitOf(edge);
-  if (who) return `${capital(theKin(who))} ${side === 'low' ? 'need' : 'can take'} ${sayWithUnit(id, at)}.`;
-  return `It is safe ${side === 'low' ? 'down' : 'up'} to ${sayWithUnit(id, at)}.`;
+  if (who) return `${capital(theKin(who))} ${side === 'low' ? 'need' : 'can take'} ${sayEdgeWithUnit(id, at)}.`;
+  return `${side === 'low' ? 'Under' : 'Over'} ${sayEdgeWithUnit(id, at)} is dangerous.`;
 }
 
 function crossing(id: Watched, side: Side, { edge, worst, out }: Look, stoodThere: boolean): string {
-  const to = `${GAUGES[id].name} ${stoodThere ? 'stands at' : `${moves(side)} to`} ${sayWithUnit(id, worst)}, ${past(id, side, edge!)}.`;
+  const to = `${GAUGES[id].name} ${stoodThere ? 'stands at' : `${moves(side)} to`} ${sayWithUnit(id, worst)}${crossed(id, side, edge!)}`;
   if (out.length === 1) return to;
   const last = out.lastIndexOf(true);
-  return `${to} ${last === out.length - 1 ? 'In two days it is there still.' : `It is back in ${counted(last + 1 - out.indexOf(true))}.`}`;
+  return `${to} ${last === out.length - 1 ? 'Two days on, it is still there.' : `It is back in ${counted(last + 1 - out.indexOf(true))}.`}`;
 }
 
 /** How much worse a figure is for an act, where it is by enough to say. */
@@ -102,15 +103,15 @@ function find(id: Watched, side: Side, left: { hours: Hours; edges: Edges }, don
 
   if (is.hoursOut > 0) {
     if (was.hoursOut === 0) return { is: 'harm', text: crossing(id, side, is, pastEdge(id, was.worst, done.edges) === side) };
-    if (worse) return { is: 'harm', text: `${worse}, ${past(id, side, is.edge!)}.` };
-    if (is.hoursOut - was.hoursOut >= DAY / 2) return { is: 'harm', text: `${name} is ${past(id, side, is.edge!)} for ${counted(is.hoursOut)}, not ${was.hoursOut}.` };
+    if (worse) return { is: 'harm', text: `${worse}${crossed(id, side, is.edge!)}` };
+    if (is.hoursOut - was.hoursOut >= DAY / 2) return { is: 'harm', text: `${name} is ${where(id, side, is.edge!)} for ${counted(is.hoursOut)}, not ${was.hoursOut}.` };
     return null;
   }
 
   if (was.hoursOut > 0) {
-    if (pastEdge(id, is.worst, left.edges) === side) return { is: 'relief', text: `${name} stands at ${sayWithUnit(id, is.worst)}, ${past(id, side, was.edge!)}. Nothing left here minds it.` };
-    const held = `${name} comes back inside ${sayWithUnit(id, limitOf(was.edge!))}.`;
-    const otherwise = `Left alone it stands past it for ${Math.min(was.hoursOut, HOURS_AHEAD)} of the next ${HOURS_AHEAD} hours.`;
+    if (pastEdge(id, is.worst, left.edges) === side) return { is: 'relief', text: `${name} stands at ${sayWithUnit(id, is.worst)}, ${where(id, side, was.edge!)}. Nothing left here minds it.` };
+    const held = `${name} comes back ${side === 'low' ? 'over' : 'under'} ${sayEdgeWithUnit(id, limitOf(was.edge!))}.`;
+    const otherwise = `Left alone it is past that for ${Math.min(was.hoursOut, HOURS_AHEAD)} of the next ${HOURS_AHEAD} hours.`;
     return { is: 'relief', text: held, ...(was.out.length > 1 && { otherwise }) };
   }
 
@@ -148,10 +149,10 @@ export function outcome(id: GaugeId, left: Hours, done: Hours, fromHour: number)
   const apart = left.map((value, hour) => Math.abs((value ?? 0) - (done[hour] ?? 0)));
   const least = 10 ** -GAUGES[id].digits;
   const last = apart.map((gap) => gap >= least).lastIndexOf(true);
-  if (last === -1) return `${GAUGES[id].name} goes on as it would have.`;
+  if (last === -1) return `It makes no difference to ${inSentence(id)}.`;
   if (last < left.length - 1 - DAY) return `By ${hourSays(fromHour, last + 1)} it makes no difference.`;
   const says = (hour: number): string => `${sayWithUnit(id, done[hour] ?? null)}, not ${say(id, left[hour])}`;
   const widest = apart.indexOf(Math.max(...apart));
   const end = apart.length - 1;
-  return apart[end]! >= apart[widest]! / 2 ? `In two days ${says(end)}.` : `Furthest apart at ${hourSays(fromHour, widest)}: ${says(widest)}.`;
+  return apart[end]! >= apart[widest]! / 2 ? `In two days ${says(end)}.` : `The most it changes is at ${hourSays(fromHour, widest)}: ${says(widest)}.`;
 }

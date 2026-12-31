@@ -49,15 +49,6 @@
   fill: var(--ink);
 }
 
-.vessel rect.rest {
-  fill: #fff;
-  fill-opacity: 0.72;
-}
-
-.vessel text.rest {
-  font-size: 12.5px;
-}
-
 .vessel:is([data-severity='watch'], [data-severity='alert']) {
   & .glass {
     stroke: var(--alizarin);
@@ -81,6 +72,28 @@
   & text.name {
     fill: #fff;
   }
+}
+
+.amount rect {
+  fill: #fff;
+  fill-opacity: 0.94;
+}
+
+.lens-glass .amount text {
+  font: 640 13px var(--sans);
+  fill: var(--alcian-deep);
+}
+
+.lens-glass .amount[data-tone='alizarin'] text {
+  fill: var(--alizarin);
+}
+
+.lens-glass .amount[data-tone='ink'] text {
+  fill: var(--ink-2);
+}
+
+.lens-glass .amount[data-tone='lamp'] text {
+  fill: var(--lamp-text);
 }
 
 .leader rect {

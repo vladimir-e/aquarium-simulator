@@ -41,7 +41,7 @@ test('an act left while its two days run and taken up again still gets them', as
     await expect(page.getByRole('heading', { name: /^Feed / })).toBeVisible();
     if (i < 2) await page.keyboard.press('Escape');
   }
-  await expect(page.getByText('Running them…')).toHaveCount(0, { timeout: 20_000 });
+  await expect(page.getByText('Trying it two days ahead…')).toHaveCount(0, { timeout: 20_000 });
   await expect(page.getByRole('row', { name: /Food in the water/ }).getByRole('cell').nth(2)).toHaveText(/\d/);
 });
 
@@ -119,7 +119,7 @@ test('nothing is pushed on a tank with nothing wrong, and what mends one opens o
   await page.getByRole('button', { name: /^Dose ammonia/ }).click();
   await page.getByRole('slider', { name: 'Ammonia' }).fill('5');
   await page.getByRole('button', { name: 'Dose it', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'What stands out' })).toContainText('your hands');
+  await expect(page.getByRole('region', { name: 'What stands out' })).toContainText('Your hands');
   await expect(hands.locator('button.lead')).toContainText('mmonia', { timeout: 20_000 });
   const figure = (await hands.locator('button.lead .figure').innerText()).match(/^(free )?ammonia/)![0];
   await hands.locator('button.lead').click();
