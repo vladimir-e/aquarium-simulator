@@ -22,6 +22,9 @@ const labBoundary = (...patterns) =>
     ...patterns
   );
 
+/** The files at the lab's root its folders are built on; the rest there are built on the folders. */
+const LAB_ROOT = ['figures', 'terms'];
+
 /** The lab's folders, each built on the ones before it. */
 const LAB_FOLDERS = ['theme', 'draw', 'run', 'grow', 'scene', 'bands', 'hands', 'lenses', 'tank', 'shelf', 'plate'];
 
@@ -137,10 +140,18 @@ export default [
     },
     rules: labBoundary(),
   },
-  ...LAB_FOLDERS.slice(0, -1).map((folder, i) => ({
+  ...LAB_FOLDERS.map((folder, i) => ({
     files: [`src/lab/${folder}/**/*.{ts,tsx}`],
     ignores: ['src/lab/**/*.test.ts'],
-    rules: labBoundary({ regex: `^\\.\\./(${LAB_FOLDERS.slice(i + 1).join('|')})/`, message: `src/lab/${folder} imports only the folders under it: ${LAB_FOLDERS.join(', ')}, lowest first.` }),
+    rules: labBoundary(
+      {
+        regex: `(^(\\./)*\\.\\.|/lab)/(\\./)*(?!(${LAB_ROOT.join('|')})\\.js$)[^/]+\\.\\w+$`,
+        message: `Of the files at the lab's root its folders import only ${LAB_ROOT.map((file) => `${file}.js`).join(' and ')}.`,
+      },
+      ...(i < LAB_FOLDERS.length - 1
+        ? [{ regex: `(^|/)(${LAB_FOLDERS.slice(i + 1).join('|')})(/|$)`, message: `src/lab/${folder} imports only the folders under it: ${LAB_FOLDERS.join(', ')}, lowest first.` }]
+        : [])
+    ),
   })),
   {
     files: ['src/lab/playwright.config.ts'],
