@@ -201,7 +201,7 @@ for every kind.
 | `lightExcessiveSeverity` | Damage per PAR unit above the species' tolerable band | %/PAR/hr |
 | `phStressSeverity` · `ghStressSeverity` | Damage per pH unit or dGH outside the species' tolerable band | %/unit/hr |
 | `nitrateStressSeverity` · `nitrateEdge` | Damage per e-fold of NO₃ past the plant's own edge, and where a hardiness-0 plant's edge sits | %/e-fold/hr · ppm |
-| `co2BenefitPeak` · `phBenefitPeak` | Recovery earned per factor at its best — pH at the band's centre; both run on reserve density times the Droop limit's share of full stores' | %/hr |
+| `co2BenefitPeak` · `phBenefitPeak` | Recovery a factor at its best earns on a whole deficit — pH at the band's centre; both run on reserve density times the Droop limit's share of full stores' | %/hr |
 | `maxSheddingRate` | Share of itself a plant sheds per hour at condition 0, falling with the cube of the deficit | /hr |
 
 Every severity is pre-hardiness: a species' hardiness scales each by
@@ -238,7 +238,7 @@ A fish's energy budget — growth, reserve, maturity, brood buffer, ageing — c
 | `waterLevelStressThreshold` | Share of capacity the water-level stressor switches on under | % |
 | `starvationSeverity` | Damage at a maintenance left wholly unpaid, before hardiness; the hour's shortfall scales it | %/hr |
 | `hazardSeverity` | Damage per unit of the fish's DEB hazard, an hourly rate: what age does to health | %/hr per hazard |
-| `phBenefitPeak` · `oxygenBenefitPeak` · `plantBenefitPeak` | Recovery earned per factor at its best, on a full reserve | %/hr |
+| `phBenefitPeak` · `oxygenBenefitPeak` · `plantBenefitPeak` | Recovery a factor at its best earns on a whole deficit, on a full reserve | %/hr |
 | `plantBenefitSaturationPoint` | Plant power at which the planted-tank benefit stops growing | power |
 | `healingRate` | First-order rate a fish repairs its health deficit at, at 20 °C, paid from its reserve | /hr |
 | `healingCost` | Hours of a fish's somatic upkeep one point of repair costs | h |
@@ -251,7 +251,7 @@ A fish's energy budget — growth, reserve, maturity, brood buffer, ageing — c
 | `preyVulnerabilityExponent` | How steeply a growing fish gets too quick for its hunters: exposure is `(1 − size / 100)` to this power, size its structural length against grown | — |
 | `fryHiding` | Newborn fry a cm² of hardscape and leaf hides; the bigger a fish, the fewer places fit it | /cm² |
 | `colonyHiding` | Animals of a colony its habitat hides, for each it holds full | × |
-| `maxSheddingRate` | Share of itself a colony loses an hour at condition 0, falling with the square of its deficit to nothing at 100 | /hr |
+| `maxSheddingRate` | Share of itself a colony loses an hour at condition 0, falling with the cube of its deficit to nothing at 100 | /hr |
 
 ## Fixed tables
 

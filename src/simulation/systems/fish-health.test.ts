@@ -27,15 +27,14 @@ import { getGhMass } from '../resources/helpers.js';
 import {
   CO2_EDGE,
   FREE_AMMONIA_EDGE,
-  HARDY_TOLERANCE,
   NITRATE_EDGE,
   NITRITE_EDGE,
   OXYGEN_COMFORT,
   OXYGEN_EDGE,
   OXYGEN_LOG_OFFSET,
   speciesHardiness,
-  toleranceFactor,
 } from '../livestock/tolerance.js';
+import { HARDY_TOLERANCE, toleranceFactor } from '../livestock/lethal.js';
 import { freeAmmoniaPpm } from './nitrogen-cycle.js';
 import { waterToxins } from './toxicokinetics.js';
 import { TOXINS, ZERO_TOXINS } from '../config/livestock.js';
@@ -61,11 +60,7 @@ const STRESSORS = [
 const stressorAmount = (v: VitalityResult, key: string): number =>
   v.breakdown.stressors.find((s) => s.key === key)?.amount ?? 0;
 
-/**
- * A benefit as the breakdown reports it: what it earned on the deficit there
- * was. Read it off a fish at condition 0, through `atWholeDeficit`, to see the
- * peak the channel was built at.
- */
+/** A benefit's peak, as the breakdown reports it: what it gives at a whole deficit. */
 const benefitAmount = (v: VitalityResult, key: string): number =>
   v.breakdown.benefits.find((b) => b.key === key)?.amount ?? 0;
 
@@ -386,8 +381,8 @@ describe('water quality', () => {
     expect(stressorAmount(atBandCentre(key, reading, { hardinessOffset: -1 }), key)).toBe(0);
   });
 
-  it.each(channels)('still harms the hardiest fish on %s where hardiness 1 would start', (key, edge) => {
-    const hardiest = atBandCentre(key, past(key, edge, HARDY_TOLERANCE), { species: 'guppy', hardinessOffset: 1 });
+  it.each(channels)('still harms the hardiest fish the clamp allows on %s, where hardiness 1 would start', (key, edge) => {
+    const hardiest = atBandCentre(key, past(key, edge, HARDY_TOLERANCE), { species: 'neon_tetra', hardinessOffset: 1 });
     expect(stressorAmount(hardiest, key)).toBeGreaterThan(0);
   });
 });

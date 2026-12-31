@@ -31,7 +31,8 @@ import { calciteSaturation, getPh } from '../core/carbonate.js';
 import type { AnimalTraits } from '../livestock/species.js';
 import { getDgh } from '../resources/index.js';
 import { TOXIN_LABEL, TOXINS, type LivestockConfig, type ToxinVector } from '../config/livestock.js';
-import { OXYGEN_COMFORT, OXYGEN_EDGE, OXYGEN_LOG_OFFSET, toleranceFactor, toxinEFolds } from '../livestock/tolerance.js';
+import { OXYGEN_COMFORT, OXYGEN_EDGE, OXYGEN_LOG_OFFSET, toxinEFolds } from '../livestock/tolerance.js';
+import { toleranceFactor } from '../livestock/lethal.js';
 import { getPlantPower } from './plant-power.js';
 import { bandComfort, eFoldsPast, eFoldsUnder, hardened, outsideBand, type VitalityFactor } from './vitality.js';
 

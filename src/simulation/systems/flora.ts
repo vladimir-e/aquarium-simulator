@@ -100,9 +100,7 @@ export function metabolicRateUnits(tissueRateUnits: number, traits: FloraTraits)
  * Share of itself an organism without individuals sheds in an hour at this
  * condition — a plant's tissue, a bloom's, a colony's animals: the cube of its
  * deficit, at `maxSheddingRate`. One merely unhappy drops an old leaf now and
- * then where a melting one goes wholesale, and since an ordinary stressor
- * settles it in the seventies and eighties rather than only a dying one, the
- * cube is what keeps the first from reading as the second.
+ * then where a melting one goes wholesale.
  */
 export function shedShare(condition: number, { maxSheddingRate }: Pick<PlantsConfig, 'maxSheddingRate'>): number {
   const deficit = Math.max(0, Math.min(1, 1 - condition / 100));

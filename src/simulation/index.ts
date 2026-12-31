@@ -75,8 +75,8 @@ export {
   NITRATE_EDGE,
   OXYGEN_EDGE,
   OXYGEN_COMFORT,
-  toleranceFactor,
 } from './livestock/tolerance.js';
+export { toleranceFactor, lc50FromToxinEdge } from './livestock/lethal.js';
 
 // Configuration
 export type {
@@ -558,6 +558,7 @@ export { reserveDensity, wellFed, starvation, oxygenPace, NO_STRESS, type DebStr
 export {
   computeVitality,
   hardened,
+  HEALTHY_CONDITION,
   type VitalityFactor,
   type VitalityInput,
   type VitalityResult,

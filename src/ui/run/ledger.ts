@@ -173,9 +173,12 @@ export interface Ledger {
   coverage: LedgerRow | null;
   /** The share of the plants' light a bloom takes, % — while anything is planted. */
   lightTaken: LedgerRow | null;
+  /** What each benefit would give this organism at a whole deficit. */
   helping: LedgerFactor[];
   hurting: LedgerFactor[];
   helps: number;
+  /** What the benefits are earning on the deficit it has open; null while it is whole and earns none of them. */
+  earning: number | null;
   hurts: number;
   net: number;
   /** Its reserve, and what the hour draws on it or builds with it. */
@@ -215,6 +218,16 @@ function factors(list: VitalityFactor[]): LedgerFactor[] {
 /** Every factor charged, per day — the lines that print and those too small to. */
 function total(list: VitalityFactor[]): number {
   return list.reduce((sum, factor) => sum + factor.amount, 0) * TICKS_PER_DAY;
+}
+
+/** The helping side of a ledger: what the surroundings offer, and what the organism is drawing of it. */
+function helpingSide(breakdown: VitalityBreakdown): Pick<Ledger, 'helping' | 'helps' | 'earning'> {
+  const earning = total(breakdown.earned);
+  return {
+    helping: factors(breakdown.benefits),
+    helps: total(breakdown.benefits),
+    earning: earning > 0 ? earning : null,
+  };
 }
 
 const FULL_TRACK: ReadingBand = { from: 0, to: 1 };
@@ -395,7 +408,6 @@ function fishLedger(
   const { vitality, hour, hunted, broods } = ahead.fish[index];
   const { breakdown } = vitality;
 
-  const helping = factors(breakdown.benefits);
   const hurting = factors(breakdown.stressors);
   const vital = vitalReading(fish.health, vitality.newCondition);
   const gut = fishGut(fish, hour, vital.sick, config.livestock);
@@ -420,9 +432,8 @@ function fishLedger(
     lightPath: null,
     coverage: null,
     lightTaken: null,
-    helping,
+    ...helpingSide(breakdown),
     hurting,
-    helps: total(breakdown.benefits),
     hurts: total(breakdown.stressors),
     net: breakdown.net * TICKS_PER_DAY,
     budget: [
@@ -526,9 +537,8 @@ function colonyLedger(state: SimulationState, ahead: HourAhead, species: ColonyS
     lightPath: null,
     coverage: null,
     lightTaken: null,
-    helping: factors(breakdown.benefits),
+    ...helpingSide(breakdown),
     hurting: factors(breakdown.stressors),
-    helps: total(breakdown.benefits),
     hurts: total(breakdown.stressors),
     net: breakdown.net * TICKS_PER_DAY,
     budget: [
@@ -626,7 +636,6 @@ function plantLedger(
   const p = unitParams(plant, config.plants);
   const offshoot = offshootShare(plant);
   const data = PLANT_SPECIES_DATA[plant.species];
-  const helping = factors(breakdown.benefits);
   const hurting = factors(breakdown.stressors);
   const { reading, value, trend, sick } = vitalReading(plant.condition, vitality.newCondition);
   const [lightLow, lightHigh] = data.tolerableLight;
@@ -655,9 +664,8 @@ function plantLedger(
     lightPath: lightPathView(light.path, state.equipment.light),
     coverage: null,
     lightTaken: null,
-    helping,
+    ...helpingSide(breakdown),
     hurting,
-    helps: total(breakdown.benefits),
     hurts: total(breakdown.stressors),
     net: breakdown.net * TICKS_PER_DAY,
     budget: [
@@ -746,9 +754,8 @@ function algaeLedger(state: SimulationState, config: TunableConfig, ahead: HourA
             note: place.takes,
           }
         : null,
-    helping: factors(breakdown.benefits),
+    ...helpingSide(breakdown),
     hurting: factors(breakdown.stressors),
-    helps: total(breakdown.benefits),
     hurts: total(breakdown.stressors),
     net: breakdown.net * TICKS_PER_DAY,
     budget: [

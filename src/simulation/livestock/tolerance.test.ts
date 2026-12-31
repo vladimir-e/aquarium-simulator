@@ -2,25 +2,16 @@ import { describe, it, expect } from 'vitest';
 import {
   alertLines,
   FREE_AMMONIA_EDGE,
-  HARDY_TOLERANCE,
   NITRATE_EDGE,
   NITRITE_EDGE,
-  toleranceFactor,
   toxinEdges,
   toxinEFolds,
 } from './tolerance.js';
+import { toleranceFactor } from './lethal.js';
 import { stockColony } from './colonies/body.js';
 import { COLONY_SPECIES_DATA } from './colonies/species.js';
 import { fishRecord } from '../tests/fish.js';
 import { mapToxins, TOXINS, ZERO_TOXINS } from '../config/livestock.js';
-
-describe('toleranceFactor', () => {
-  it('runs from the edge itself at hardiness 0 to the hardy span at 1', () => {
-    expect(toleranceFactor(0)).toBe(1);
-    expect(toleranceFactor(1)).toBe(HARDY_TOLERANCE);
-    expect(toleranceFactor(0.8)).toBeGreaterThan(toleranceFactor(0.5));
-  });
-});
 
 describe('alertLines', () => {
   const table = alertLines({ fish: [], colonies: [] });

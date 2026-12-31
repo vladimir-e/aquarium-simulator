@@ -22,7 +22,7 @@ cut loose at its form's size. Low condition sheds tissue.
 |---|---|---|
 | Photosynthesis on PAR | <Badge text="settled" variant="success" /> | Jassby–Platt `tanh(PAR/Ik)`, per plant, on the light at its own mean leaf against its own saturating irradiance. |
 | Rated by leaf | <Badge text="settled" variant="success" /> | Photosynthesis, maintenance, plant power and tissue run on leaf area, in rate units of 500 cm², so a full sword counts for more than a full carpet patch. |
-| Repair | <Badge text="scaffolding" variant="caution" /> | A flora mends a hurt leaf by growing past it, so its deficit closes at its own growth rate. The rate for a leaf at growth rate 1 is set by hand, from the weeks keepers wait for a melted plant to green up — nothing measured fixes it. |
+| Repair and income | <Badge text="scaffolding" variant="caution" /> | A flora mends a hurt leaf by growing past it, so its deficit closes at its own growth rate: an anubias takes a month of it where the film takes days. The rate for a leaf at growth rate 1 and the two income peaks beside it are all set by hand, from the weeks keepers wait for a melted plant to green up — nothing measured fixes them. |
 | Metabolic pace | <Badge text="scaffolding" variant="caution" /> | Every flora fixes at its growth rate against a leaf at 1, so a monte carlo's leaf runs 1.8×, an anubias's 0.3×, green water 10× and film 4×. A plant's upkeep follows it far less steeply, at the growth rate to the power 0.43 (`upkeepExponent`): a scaling borrowed from across lake plants, not measured on these species. |
 | Temperature | <Badge text="settled" variant="success" /> | Warmth speeds what a plant owes without end, and what it takes in only as far as its band: past either edge intake falls away, and a few degrees past the hot one it no longer covers upkeep and the plant starves. Every flora shares one steepness, about a doubling per 10 °C. |
 | Carbon–oxygen exchange | <Badge text="settled" variant="success" /> | One yield, run both ways: what the reserve takes in is fixed and everything burned releases it, oxygen derived at the molar ratio rather than from a second constant. |
@@ -36,7 +36,7 @@ cut loose at its form's size. Low condition sheds tissue.
 | Self-shading | <Badge text="settled" variant="success" /> | A unit's own crown shades its leaves, so a plant too big for its light sheds to a size its light holds, with no switch. A carpet is as thick at any size, and thins by losing patches. |
 | An untrimmed carpet | <Badge text="missing" variant="danger" /> | A closed carpet goes on thickening. Patches share the light and shade each other, so it levels where the light left each just pays its upkeep, but that is some four and a half floors deep under bright light and CO₂, in a mat 5 cm tall. A runner stands as tall as the mat it roots in, so none is lost in the dark under it. |
 | Vigour | <Badge text="settled" variant="success" /> | Each unit draws its own offset on its assimilation ceiling at birth, so clones in like light grow and bud apart. |
-| Shedding | <Badge text="settled" variant="success" /> | A rate reading a stock — the cube of the condition deficit, zero at full condition, with no threshold in it. The exponent is set by hand: it is what keeps a plant merely short of food, which now settles in the eighties, from melting like a dying one. The store a shed leaf held stays with the plant. |
+| Shedding | <Badge text="settled" variant="success" /> | A rate reading a stock — the cube of the condition deficit, zero at full condition, with no threshold in it. The exponent is hand-set: it is what keeps a plant merely short of food from melting like a dying one. The store a shed leaf held stays with the plant. |
 | Death | <Badge text="settled" variant="success" /> | Condition reaching 0, as for a fish. A unit shed to a speck lives while it has condition: it repairs and regrows, or keeps losing condition and dies. |
 | Epiphyte footprint | <Badge text="scaffolding" variant="caution" /> | A java fern or anubias on the rock claims floor like a rooted plant; there is no hardscape budget. |
 | Nitrate | <Badge text="settled" variant="success" /> | Log dose past the plant's own edge, the fish shape at an edge only a runaway doser reaches. |
@@ -45,7 +45,6 @@ cut loose at its form's size. Low condition sheds tissue.
 | Root feeding | <Badge text="settled" variant="success" /> | A fixed root share by growth form: a sword fills most of its stores from the bed, a carpet half, an epiphyte none. No species is refused a bed — a rooted plant in untabbed gravel runs its stores down until tabbed. |
 | Carbon limitation | <Badge text="settled" variant="success" /> | Monod on dissolved carbon, half rate at the species' carbon-need half-saturation: free CO₂, and bicarbonate at the species' affinity for it, competing for one enzyme. It scales photosynthesis and the CO₂ income channel, and never damages: a carbon-short plant fixes and grows less. |
 | Affinities and pH bands | <Badge text="scaffolding" variant="caution" /> | Set by hand per species, from what the hobby and general plant physiology know of each. The carbon half-saturations are too, against the 2–9 mg/L published for plants that take free CO₂ alone. The carpets' sets how far a carpet gets without CO₂, some half of its floor; under injection it closes in four to eight weeks at any figure from 2 to 12. |
-| Repair and income | <Badge text="scaffolding" variant="caution" /> | The two income peaks are hand-set and add hours to a recovery the reserve pays for in two days, where a real plant takes weeks to replace its leaves. |
 | Emersed-grown stock | <Badge text="missing" variant="danger" /> | A plant goes in as a submerged one: nothing melts on moving under water. |
 | Tolerance bands | <Badge text="settled" variant="success" /> | pH earns most at the band's centre and nothing at its edge, where damage starts from zero: net is continuous across every edge. GH is damage alone. The temperature band shapes the plant's budget instead. |
 | Shaded by the blooms | <Badge text="settled" variant="success" /> | Through light alone: green water in the column darkens a leaf by the depth above it, film coats every leaf at its coverage ([Light](/subsystems/light/#the-blooms)). A bloom costs a plant photosynthate — never a damage of its own. |
@@ -423,8 +422,8 @@ keeper's choice. The verbs are on [Actions](/subsystems/actions/).
 ### Shedding and death
 
 Shedding is what low condition does to a plant: a share of its tissue an hour,
-`maxSheddingRate` times the square of the condition deficit — 0.5 %/h at
-condition 50 and 0.08 %/h at 80, so a plant relit or cleaned up before its
+`maxSheddingRate` times the cube of the condition deficit — 0.25 %/h at
+condition 50 and 0.016 %/h at 80, so a plant relit or cleaned up before its
 condition collapses keeps most of itself. The tissue leaves as waste at Q_min,
 with its share of the reserve; the store it held is resorbed and stays with the
 plant. A failing plant drops its oldest leaves, which is why melting plants foul

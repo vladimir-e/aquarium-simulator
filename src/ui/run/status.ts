@@ -3,6 +3,7 @@
  * condition bars, status words and alert outlines all speak it.
  */
 
+import { HEALTHY_CONDITION } from '../../simulation/index.js';
 import { TICKS_PER_DAY } from '../utils/clock.js';
 
 /** The four-way status every coloured element on the surface is tinted by. */
@@ -10,7 +11,7 @@ export type Status = 'ok' | 'warn' | 'alert' | 'neutral';
 
 /** Condition on the 0–100 vitality axis every organism in the tank is scored on. */
 export function conditionStatus(condition: number): Status {
-  return condition < 30 ? 'alert' : condition < 60 ? 'warn' : 'ok';
+  return condition < 30 ? 'alert' : condition < HEALTHY_CONDITION ? 'warn' : 'ok';
 }
 
 export function conditionWord(condition: number): string {

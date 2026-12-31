@@ -31,7 +31,11 @@ young that hatch. Snails and shrimp run on the same kernel pooled into
 | Stress hooks | <Badge text="scaffolding" variant="caution" /> | The load drives assimilation's; the maintenance, growth and egg multipliers exist and nothing drives them yet. |
 | Serving | <Badge text="settled" variant="success" /> | Every fish eats at once; short food splits in proportion to the room in each gut. The [colonies](/subsystems/colonies/#food) forage in the same draw and never slow a fish. |
 | Toxin loads | <Badge text="settled" variant="success" /> | GUTS-RED: one load per toxin in the water's ppm — free NH₃, nitrite, nitrate and CO₂ — following the water at the toxin's dominant rate. |
-| Water quality | <Badge text="settled" variant="success" /> | Log-dose harm from each fish's own edge, the toxins charged on its load, each severity set from a 96-hour LC50. Free NH₃'s and nitrite's are the cardinal tetra's, measured in ion-poor soft water; nitrate's is the nearest kin with a figure, and CO₂'s is read down by hand from a 12-hour test. Chloride, which blunts nitrite and is what a keeper doses against it, is not modelled, so nitrite's edge and severity stand for soft, chloride-poor water alone; nor are the days over which a fish buffers its blood against CO₂. |
+| Water quality | <Badge text="settled" variant="success" /> | Log-dose harm from each fish's own edge, the toxins charged on its load, each severity rated from a 96-hour LC50. Free NH₃'s and nitrite's are the cardinal tetra's, measured in ion-poor soft water; nitrate's is the nearest kin with a figure, and CO₂'s is read down by hand from a 12-hour test. Chloride, which blunts nitrite and is what a keeper doses against it, is not modelled, so the shared nitrite edge stands for soft, chloride-poor water alone; nor are the days over which a fish buffers its blood against CO₂. |
+| An LC50 as a certain-death line | <Badge text="scaffolding" variant="caution" /> | Fish of a kind do not differ in tolerance here, so the level half of them die at is the level all of them die at. Every toxin channel errs sensitive by that much: at its published LC50 a fish lasts four to seven days rather than ending the four with half the roster. |
+| Oxygen's rating | <Badge text="scaffolding" variant="caution" /> | Hand-set, from the middle of the 1–2 mg/L critical oxygen tension of warm-water teleosts. It cannot be read off a tank held at 1.5 mg/L: the hour's oxygen solve lifts that water to about 2.95 before the fish are charged. |
+| Per-species edges | <Badge text="scaffolding" variant="caution" /> | Severity is shared and hardiness moves only the edge, so a species without literature of its own rides a characin's figures. The guppy, the corydoras and the angelfish carry their own, from their own species or their nearest kin; the betta and the snails do not, for want of a source that could be opened — real snails stand far more ammonia than any fish. |
+| pH severity | <Badge text="scaffolding" variant="caution" /> | Hand-set, and the channel is asked for two things no one figure gives. The cardinal tetra lives 96 h anywhere from pH 4.0 to 8.5 (LC50 2.9 and 8.8), which on this channel's own rating would put the severity near 0.95; the hobby's belief that alkaline water wears neons down over 60 days at pH 8.4, which the stories check and which passes, needs it far higher. At 3.0 the second holds and the first does not. What that costs is read in the presets: the community tank swings pH 7.84–8.32 over a day against the angelfish's band top of 8.0, which is the whole of why its worst angelfish settles at 86 rather than full. |
 | Load on appetite | <Badge text="scaffolding" variant="caution" /> | First-pass, not fitted: one severity across the toxins. |
 | Hardiness | <Badge text="settled" variant="success" /> | Scales stressors, never benefits. |
 | Starvation | <Badge text="settled" variant="success" /> | The hour's unpaid maintenance as a damage rate; the buffer, then structure, pay it. |
@@ -241,12 +245,19 @@ Toxicity runs on log dose: each toxin charges its severity per e-fold of its
 load past the fish's edge, oxygen per e-fold of the water under it, offset
 0.1 mg/L so harm stays finite at zero. A fish's edge sits `2^hardiness` past the
 alert's (below it, for oxygen), with effective hardiness clamped to
-[0.1, 0.95]. Each severity is set so a mid-hardiness fish loaded to its 96-hour
-LC50 reaches condition 0 in those four days, against the ≈ 1 %/h of its deficit
-a clean fed tank earns back. The LC50s of the first two and the pH figures come
-from the lethal limits measured for the cardinal tetra, the neon's congener, in
-the ion-poor soft water the genus is tested in; nitrate's is the most sensitive
-species with a published figure, and CO₂'s is read down from a 12-hour test.
+[0.1, 0.95]. Each severity is rated so the 96-hour LC50 below is the level
+whose e-folds past the edge empty a whole condition over those four days,
+against the ≈ 1 %/h of its deficit a clean fed tank earns back. Because no two
+fish of a kind differ in tolerance here, a published LC50 — the level half of
+them die at — is in effect the level all of them die at: fish held there last
+four to seven days, so every toxin channel errs sensitive by that much.
+
+The LC50s of the first two come from the lethal limits measured for the cardinal
+tetra, the neon's congener, in the ion-poor soft water the genus is tested in;
+nitrate's is the most sensitive species with a published figure, and CO₂'s is
+read down from a 12-hour test. They are the roster's shared anchor: a species
+with literature of its own carries its own edges, read by the same rating, and
+the table below is the shared one.
 
 "Breaks even" is where the charge meets the most a whole deficit can earn: under
 it a fish settles short of full and lives, past it nothing settles.
@@ -259,10 +270,35 @@ it a fish settles short of full and lives, past it nothing settles.
 | CO₂ | 30 mg/L | 42 mg/L | ≈ 59 mg/L | ≈ 90 mg/L |
 | Oxygen | 4 mg/L | 2.8 mg/L | ≈ 2.4 mg/L | ≈ 1.5 mg/L |
 
+Oxygen's anchor is hand-set, from the middle of the 1–2 mg/L critical oxygen
+tension of warm-water teleosts. It is never met in a tank held at it: the
+hour's oxygen solve lifts water pinned at 1.5 mg/L back to about 2.95 before
+the fish are charged, so the figure rates the channel rather than describing a
+reading anyone can take.
+
 Nitrite is the narrowest of them by far: a soft-water characin's 96-hour LC50
 sits barely one doubling past the line a test kit first shows pink at, where
 free ammonia's sits twelve-fold past its own. Chloride is what widens it in a
 real tank, and the engine does not yet carry any.
+
+#### Where a species stands on its own
+
+Severity is shared, so on the shared anchor hardiness alone separates the
+roster, and a characin's figures set every fish's. Where a species or its
+nearest kin has a 96-hour LC50 that can be read, it carries its own edge from
+it instead.
+
+| Species | Free NH₃ | Nitrite | Read from |
+|---|---|---|---|
+| Neon tetra | 0.36 ppm | 1.10 ppm | the shared anchor, which is its own congener's |
+| Guppy | 1.17 ppm | 30.2 ppm | its own, both: ammonia from adults of both sexes, nitrite at 19 ppm chloride |
+| Corydoras | 2.49 ppm | 1.26 ppm | ammonia from its own genus, with air access; nitrite on the shared anchor |
+| Angelfish | 1.22 ppm | 1.03 ppm | ammonia from two cichlids of one study, their geometric mean; nitrite on the shared anchor |
+| Betta | 0.38 ppm | 1.18 ppm | the shared anchor: no anabantoid figure could be opened |
+| Snails | 0.41 ppm | 1.26 ppm | the shared anchor. Real snails stand far more ammonia than fish; no figure for a physid or a nerite could be opened |
+| Shrimp | 0.14 ppm | 0.33 ppm | hand-set edges of their own, from what keepers hold shrimp under |
+
+Nitrate and CO₂ stand on the shared anchor for every species.
 
 #### Predation
 

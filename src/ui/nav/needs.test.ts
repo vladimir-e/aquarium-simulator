@@ -34,12 +34,7 @@ function withAlerts(
   return { ...state, alertState: { ...state.alertState, ...flags } };
 }
 
-/**
- * Three neons at reserve density `e` with empty guts: 0.6 hungry, 0.32
- * starving, 0 starving past what they earn. `health` is where each settles —
- * a benefit earns on the deficit, so a fish at a whole 100 is losing ground to
- * any charge at all, hunger included.
- */
+/** Three neons at reserve density `e` with empty guts: 0.6 hungry, 0.32 starving, 0 starving past what they earn. */
 function stocked(e: number, fish: Partial<Fish> = {}): SimulationState {
   let state = base;
   for (let i = 0; i < 3; i++) state = applyAction(state, { type: 'addFish', species: 'neon_tetra' }).state;

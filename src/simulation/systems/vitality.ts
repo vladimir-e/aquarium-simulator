@@ -10,13 +10,15 @@
  * That proportion is what makes a damage rate a condition: an organism settles
  * where its hour's damage equals what its deficit earns back, so a harm too
  * slow to kill still shows, and one past everything the tank gives back never
- * settles. A benefit charged flat would instead hide every stressor under its
- * own sum — a tolerance the tank never declared.
+ * settles.
  *
  * Pure / framework-free — no Immer, no state mutation.
  */
 
 import { sum } from '../core/sum.js';
+
+/** Condition at and over which an organism reads healthy; under it every surface flags one. */
+export const HEALTHY_CONDITION = 60;
 
 /**
  * A single contribution to either damage or benefit, kept for UI display.
@@ -52,8 +54,10 @@ export interface VitalityInput {
 /** Per-factor breakdown plus aggregated rates, for UI / debug. */
 export interface VitalityBreakdown {
   stressors: VitalityFactor[];
-  /** What each benefit earned this tick on the deficit there was to mend, not its rate at a whole one. */
+  /** What each benefit gives at a whole deficit. */
   benefits: VitalityFactor[];
+  /** What each of them earned this tick, on the deficit there was to mend. */
+  earned: VitalityFactor[];
   /** Total damage rate (%/h). */
   damageRate: number;
   /** Total benefit rate (%/h). */
@@ -90,7 +94,7 @@ export function computeVitality({ stressors, benefits, condition, healed }: Vita
   const net = benefitRate - damageRate;
   return {
     newCondition: Math.max(0, Math.min(100, condition + net + healed)),
-    breakdown: { stressors, benefits: earned, damageRate, benefitRate, net, healed },
+    breakdown: { stressors, benefits, earned, damageRate, benefitRate, net, healed },
   };
 }
 

@@ -12,7 +12,7 @@
 import type { Plant, Resources } from '../state.js';
 import type { PlantLight } from '../plants/canopy.js';
 import { PLANT_SPECIES_DATA, getCo2HalfSaturation, plantTraits, type PlantSpecies } from '../plants/species.js';
-import { toleranceFactor } from '../livestock/tolerance.js';
+import { toleranceFactor } from '../livestock/lethal.js';
 import type { PlantsConfig } from '../config/plants.js';
 import { getDgh, getPpm } from '../resources/index.js';
 import type { FloraFluxes, FloraParams } from './flora-budget.js';
