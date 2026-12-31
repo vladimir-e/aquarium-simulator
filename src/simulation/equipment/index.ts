@@ -195,10 +195,13 @@ export function processEquipment(
 ): {
   state: SimulationState;
   effects: Effect[];
+  /** The top-off's, already in the state. */
+  toppedOff: Effect[];
 } {
   const effects: Effect[] = [];
   // The top-off is in the water before anything meters into it.
-  let updatedState = applyEffects(state, atoUpdate(state));
+  const toppedOff = atoUpdate(state);
+  let updatedState = applyEffects(state, toppedOff);
 
   const substrateResult = substrateUpdate(updatedState, config.waterChemistry, config.nutrients);
   effects.push(...substrateResult.effects);
@@ -226,7 +229,7 @@ export function processEquipment(
 
   effects.push(...autoFeederUpdate(updatedState, config));
 
-  return { state: updatedState, effects };
+  return { state: updatedState, effects, toppedOff };
 }
 
 /**

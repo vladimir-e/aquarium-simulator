@@ -107,9 +107,9 @@ export function openLivestock(
     const effects: Effect[] = [
       ...poolEffect('food', scaleOrganics(addOrganics(...meals), -1), 'feeding'),
       ...poolEffect('waste', metabolism.feces, 'fish-metabolism'),
-      ...excretionEffects(metabolism.excreted, water, 'fish-digestion'),
-      ...burnEffects(metabolism.burned, water, 'fish-respiration'),
-      ...burnEffects(developed, water, 'fish-broods'),
+      ...excretionEffects(metabolism.excreted, water, 'fish-digestion', 'fish'),
+      ...burnEffects(metabolism.burned, water, 'fish-respiration', 'fish'),
+      ...burnEffects(developed, water, 'fish-broods', 'fish'),
       ...crowd.effects,
     ];
 

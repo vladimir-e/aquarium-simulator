@@ -169,8 +169,8 @@ export function openColonies(
       ...poolEffect('mulm', scaleOrganics(addOrganics(...mulm), -1), 'grazing'),
       ...hours.flatMap(({ feces, lost, excreted, burned }) => [
         ...poolEffect('waste', addOrganics(feces, lost), 'colony-metabolism'),
-        ...excretionEffects(excreted, water, 'colony-digestion'),
-        ...burnEffects(burned, water, 'colony-respiration'),
+        ...excretionEffects(excreted, water, 'colony-digestion', 'colonies'),
+        ...burnEffects(burned, water, 'colony-respiration', 'colonies'),
       ]),
     ];
 

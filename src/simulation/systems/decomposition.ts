@@ -3,7 +3,7 @@
  * takes, whatever the pool's composition.
  */
 
-import { organicPool, type Effect, type EffectTier } from '../core/effects.js';
+import { organicPool, type Effect } from '../core/effects.js';
 import type { Resources, SimulationState } from '../state.js';
 import type { Substrate } from '../equipment/substrate.js';
 import type { System } from './types.js';
@@ -13,7 +13,7 @@ import { decompositionDefaults, ROT_ARRHENIUS_TEMP, type DecompositionConfig } f
 import { WASTE_NUTRIENTS } from '../config/nutrients.js';
 import { arrheniusFactor, hourlyDraws, monodFactor } from '../core/kinetics.js';
 import { C_TO_CO2_MASS_RATIO, C_TO_O2_MASS_RATIO, MG_PER_G } from '../core/chemistry.js';
-import { scaleOrganics, sumOrganics, type Organics } from '../core/organics.js';
+import { scaleOrganics, type Organics } from '../core/organics.js';
 import { getPpm } from '../resources/helpers.js';
 import { ammoniaIn, mintAmmonia } from './nitrogen-cycle.js';
 
@@ -102,26 +102,22 @@ export function decomposePools(
   return mapPools((pool) => decompose(organicPool(tank, pool), poolShares(pool, water, tank, config)));
 }
 
-function mineralise(organics: Organics, tier: EffectTier, source: string): Effect[] {
-  return [
-    ...mintAmmonia(ammoniaIn(organics), tier, source),
-    ...WASTE_NUTRIENTS.map((nutrient): Effect => ({ tier, resource: nutrient, delta: organics.nutrients[nutrient], source })),
-  ];
-}
-
 function poolEffects(pool: OrganicResourceKey, hour: PoolHour, water: number): Effect[] {
+  const rot = { tier: 'passive', source: 'decomposition', part: pool } as const;
   const effects: Effect[] = [
-    {
-      tier: 'passive',
-      resource: pool,
-      delta: scaleOrganics(sumOrganics(hour.rotted, hour.settled), -1),
-      source: 'decomposition',
-    },
-    ...mineralise(hour.rotted, 'passive', 'decomposition'),
-    { tier: 'passive', resource: 'co2', delta: getPpm(hour.co2, water), source: 'decomposition' },
-    { tier: 'passive', resource: 'oxygen', delta: -getPpm(hour.oxygen, water), source: 'decomposition' },
+    { ...rot, resource: pool, delta: scaleOrganics(hour.rotted, -1) },
+    ...mintAmmonia(ammoniaIn(hour.rotted), rot.tier, rot.source, pool),
+    ...WASTE_NUTRIENTS.map((nutrient): Effect => ({ ...rot, resource: nutrient, delta: hour.rotted.nutrients[nutrient] })),
+    { ...rot, resource: 'co2', delta: getPpm(hour.co2, water) },
+    { ...rot, resource: 'oxygen', delta: -getPpm(hour.oxygen, water) },
   ];
-  if (hour.settled.grams > 0) effects.push({ tier: 'passive', resource: 'mulm', delta: hour.settled, source: 'settling' });
+  if (hour.settled.grams > 0) {
+    const settling = { tier: 'passive', source: 'settling', part: pool } as const;
+    effects.push(
+      { ...settling, resource: pool, delta: scaleOrganics(hour.settled, -1) },
+      { ...settling, resource: 'mulm', delta: hour.settled }
+    );
+  }
   return effects;
 }
 

@@ -9,6 +9,7 @@ import { WASTE_NUTRIENTS } from '../config/nutrients.js';
 import { addOrganics, NO_ORGANICS, portion, scaleOrganics, type Organics } from '../core/organics.js';
 import { sum } from '../core/sum.js';
 import { applyEffects, organicPool, type Effect } from '../core/effects.js';
+import { deltaOf } from '../tests/effects.js';
 import { LEAN, ofFood, organicsCloseTo } from '../tests/organics.js';
 import {
   decompose,
@@ -228,8 +229,10 @@ describe('decompositionSystem', () => {
 
   it('settles food and waste into the bed', () => {
     const settled = effects.filter((effect) => effect.source === 'settling');
-    expect(settled.length).toBeGreaterThan(0);
-    expect(settled.every((effect) => effect.resource === 'mulm')).toBe(true);
+    const grams = (pool: Effect['resource']): number => sum(settled.filter((effect) => effect.resource === pool).map(deltaOf));
+    expect(grams('food')).toBeLessThan(0);
+    expect(grams('waste')).toBeLessThan(0);
+    expect(grams('mulm')).toBeCloseTo(-grams('food') - grams('waste'), 12);
   });
 
   it('moves nothing in a tank with no organics', () => {

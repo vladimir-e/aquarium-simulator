@@ -35,7 +35,7 @@
  * flow.
  */
 
-import type { Effect, EffectTier } from '../core/effects.js';
+import type { Effect, EffectPart, EffectTier } from '../core/effects.js';
 import type { Resources, SimulationState } from '../state.js';
 import type { System } from './types.js';
 import type { TunableConfig } from '../config/index.js';
@@ -347,10 +347,11 @@ export function calculateColonyFlows(
  * mg of NH₃ minted from organic nitrogen — at the gills, or out of a rotting
  * pool — as effects, with the KH its proton returns.
  */
-export function mintAmmonia(ammonia: number, tier: EffectTier, source: string): Effect[] {
+export function mintAmmonia(ammonia: number, tier: EffectTier, source: string, part?: EffectPart): Effect[] {
+  const minted = { tier, source, ...(part && { part }) };
   return [
-    { tier, resource: 'ammonia', delta: ammonia, source },
-    { tier, resource: 'kh', delta: alkalinityMoved(ammonia / MW_NH3, PROTONS_PER_N.mint), source },
+    { ...minted, resource: 'ammonia', delta: ammonia },
+    { ...minted, resource: 'kh', delta: alkalinityMoved(ammonia / MW_NH3, PROTONS_PER_N.mint) },
   ];
 }
 
@@ -588,6 +589,8 @@ export interface Nitrified {
   nitrateProduced: number;
   /** mg of O₂ each guild breathed, its upkeep and its oxidation together. */
   oxygenConsumed: Record<Guild, number>;
+  /** The colonies of each habitat apart: mg of NH₃, of NO₂⁻ and of each guild's O₂ they took. */
+  taken: Record<Habitat, { ammonia: number; nitrite: number; oxygen: Record<Guild, number> }>;
   /** mg of KH, as CaCO₃ */
   alkalinityMoved: number;
   /** mg/L of O₂ where each colony sits. */
@@ -708,6 +711,10 @@ function nitrifying(
         aob: acrossHabitats(hour, ({ aobBreathed }) => aobBreathed),
         nob: acrossHabitats(hour, ({ nobBreathed }) => nobBreathed),
       },
+      taken: mapHabitats((habitat) => {
+        const { ammonia, aobBreathed, nobBreathed } = hour[habitat];
+        return { ammonia, nitrite: nitriteCleared(hour[habitat]), oxygen: { aob: aobBreathed, nob: nobBreathed } };
+      }),
       alkalinityMoved: alkalinityMoved(ammoniaConsumed / MW_NH3, PROTONS_PER_N.nitrify),
       oxygen: mapHabitats((habitat) => hour[habitat].oxygen),
       inhibitors: mapHabitats((habitat) => hour[habitat].inhibitors),
@@ -863,17 +870,20 @@ export const nitrogenCycleSystem = {
     const water = nitrifierWater(resources);
     const hour = nitrify(water, resources, quarters, oxygen, config.nitrogenCycle);
     const effects: Effect[] = [];
-    const push = (source: string, resource: ScalarResourceKey, delta: number): void => {
-      if (delta !== 0) effects.push({ tier: 'passive', resource, delta, source });
+    const push = (source: string, resource: ScalarResourceKey, delta: number, part?: Habitat): void => {
+      if (delta !== 0) effects.push({ tier: 'passive', resource, delta, source, ...(part && { part }) });
     };
 
-    push('nitrogen-cycle-aob', 'ammonia', -hour.ammoniaConsumed);
-    push('nitrogen-cycle-aob', 'nitrite', hour.nitriteProduced);
-    push('nitrogen-cycle-aob', 'oxygen', -getPpm(hour.oxygenConsumed.aob, resources.water));
-    push('nitrogen-cycle-aob', 'kh', hour.alkalinityMoved);
-    push('nitrogen-cycle-nob', 'nitrite', -hour.nitriteConsumed);
-    push('nitrogen-cycle-nob', 'nitrate', hour.nitrateProduced);
-    push('nitrogen-cycle-nob', 'oxygen', -getPpm(hour.oxygenConsumed.nob, resources.water));
+    for (const habitat of HABITATS) {
+      const { ammonia, nitrite, oxygen: breathed } = hour.taken[habitat];
+      push('nitrogen-cycle-aob', 'ammonia', -ammonia, habitat);
+      push('nitrogen-cycle-aob', 'nitrite', ammonia * NH3_TO_NO2_MASS_RATIO, habitat);
+      push('nitrogen-cycle-aob', 'oxygen', -getPpm(breathed.aob, resources.water), habitat);
+      push('nitrogen-cycle-aob', 'kh', alkalinityMoved(ammonia / MW_NH3, PROTONS_PER_N.nitrify), habitat);
+      push('nitrogen-cycle-nob', 'nitrite', -nitrite, habitat);
+      push('nitrogen-cycle-nob', 'nitrate', nitrite * NO2_TO_NO3_MASS_RATIO, habitat);
+      push('nitrogen-cycle-nob', 'oxygen', -getPpm(breathed.nob, resources.water), habitat);
+    }
 
     for (const { key, growth, death, drift } of colonyHour(hour, resources, quarters, water, config.nitrogenCycle)) {
       push('nitrogen-cycle-growth', key, growth);
