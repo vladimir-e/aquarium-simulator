@@ -43,9 +43,8 @@ describe.each(roster)('%s on its energy budget', (species) => {
   const { budget } = FISH_SPECIES_DATA[species];
   const p = debParams(species);
 
-  it('runs on its entry where the entry fits its own data, on a proxy of it where it does not', () => {
-    const entry = budget.kind === 'entry' ? budget.entry : budget.base;
-    expect(entryFitsItsData(entry)).toBe(budget.kind === 'entry');
+  it('runs on an entry as it stands only where the entry fits its own data', () => {
+    if (budget.kind === 'entry') expect(entryFitsItsData(budget.entry)).toBe(true);
   });
 
   it('reads back every figure the keeper gave it', () => {

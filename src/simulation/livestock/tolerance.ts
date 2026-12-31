@@ -71,6 +71,9 @@ export function alertLines({ fish, colonies }: Pick<SimulationState, 'fish' | 'c
   return mapToxins((t) => Math.min(...edges.map((edge) => edge[t])));
 }
 
+/** mg/L of dissolved oxygen an animal of this hardiness is harmed under. */
+export const oxygenEdge = (hardiness: number): number => OXYGEN_EDGE / toleranceFactor(hardiness);
+
 export function toxinEFolds(levels: ToxinVector, hardiness: number, own?: Partial<ToxinVector>): ToxinVector {
   const edges = toxinEdges(hardiness, own);
   return mapToxins((t) => eFoldsPast(levels[t], edges[t]));

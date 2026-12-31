@@ -20,7 +20,9 @@ export const monthly = (action: Chore): ScheduleEntry => ({ every: MONTHLY, acti
 
 /** A water change with the gravel vac run over the bed. */
 export const change = (amount: number, vacuum = VACUUM_SHARE): Chore => ({ type: 'waterChange', amount, vacuum });
-export const ration = (rations = 1): ScheduleEntry => daily({ type: 'feed', rations });
+export const feed = (pinches = 1): ScheduleEntry => daily({ type: 'feed', pinches });
+/** What the fish eat and no more: a careful keeper's feeding. */
+export const ration = daily({ type: 'feed', rations: 1 });
 export const topOff = daily({ type: 'topOff' });
 export const scrub = weekly({ type: 'scrubAlgae' });
 export const trim: Schedule = [weekly({ type: 'trimPlants', targetSize: TRIM_TARGET }), weekly({ type: 'thinPlanting' })];

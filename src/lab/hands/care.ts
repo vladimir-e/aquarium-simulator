@@ -138,7 +138,7 @@ export const CARE: Record<ActionType, Hand> = {
     name: 'Feed',
     start: (state, keeper) => {
       if (state.fish.length + state.colonies.length === 0) return 'nobody to feed';
-      const daily = foodIn(keptAs(keeper, 'feed') ?? { type: 'feed', rations: 1 }, state, DEFAULT_CONFIG);
+      const daily = foodIn(keptAs(keeper, 'feed') ?? { type: 'feed', pinches: 1 }, state, DEFAULT_CONFIG);
       return { grams: Math.max(0.01, round(daily, 0.01)) };
     },
     do: (state, { grams }) => act(state, { type: 'feed', amount: grams }),

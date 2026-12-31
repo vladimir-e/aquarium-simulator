@@ -279,7 +279,7 @@ function transcribe(entry: string, pages: AmpPages, { url, fetched }: AmpSource)
       ...stages,
       ...readAll(primary, PRIMARY_UNITS, 'par'),
       ...readListed(primary, OPTIONAL_PRIMARY_UNITS, 'par'),
-      del_M: read(specific, 'del_M', '-', 'par'),
+      del_M: read(specific, 'del_M' in specific ? 'del_M' : 'del_Mt', '-', 'par'),
       ...chemistry(par),
       E_0,
     },

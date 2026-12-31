@@ -9,7 +9,7 @@ import {
   type TunableConfig,
   type WaterChangeAction,
 } from '../simulation/index.js';
-import { foodIn } from './ration.js';
+import { askedOf, foodIn } from './ration.js';
 import { isOutage, type Chore, type Device, type SwitchOff } from './schedule.js';
 
 export interface ChoreResult extends ActionResult {
@@ -91,7 +91,7 @@ function foundNothing(state: SimulationState, chore: Chore): boolean {
     case 'trimPlants':
       return isPlantableSize(chore.targetSize) && (chore.plantId === undefined || state.plants.some(({ id }) => id === chore.plantId));
     case 'feed':
-      return state.fish.length === 0 && (('rations' in chore && chore.rations > 0) || ('shareOfStock' in chore && chore.shareOfStock > 0));
+      return state.fish.length === 0 && !('amount' in chore) && askedOf(chore) > 0;
     default:
       return false;
   }

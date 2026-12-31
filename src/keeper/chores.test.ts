@@ -120,7 +120,7 @@ describe('a chore that changes nothing', () => {
 
   it('is refused for what it asks, whatever its type', () => {
     for (const much of [-1, 0, NaN]) {
-      for (const chore of [{ type: 'feed', shareOfStock: much }, { type: 'feed', rations: much }] as const) {
+      for (const chore of [{ type: 'feed', shareOfStock: much }, { type: 'feed', rations: much }, { type: 'feed', pinches: much }] as const) {
         expect(refused(stocked, chore)).toBe(true);
         expect(refused(empty, chore)).toBe(true);
       }
@@ -134,6 +134,7 @@ describe('a chore that changes nothing', () => {
     const idle: Chore[] = [
       { type: 'feed', shareOfStock: 0.01 },
       { type: 'feed', rations: 1 },
+      { type: 'feed', pinches: 1 },
       { type: 'trimPlants', targetSize: 85 },
       { type: 'thinPlanting' },
       { type: 'scrubAlgae' },

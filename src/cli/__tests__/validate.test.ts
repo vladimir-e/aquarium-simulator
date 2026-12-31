@@ -180,7 +180,7 @@ describe('a case that throws', () => {
 });
 
 describe('a life', () => {
-  const LINES = { ammonia: 0.02, nitrite: 0.5, nitrate: 80, co2: 30 };
+  const LINES = { ammonia: 0.02, nitrite: 0.5, nitrate: 80, co2: 30, oxygen: 3 };
   const OPENED = { tick: 240 };
   const dayIn = (tick: number): number => (tick - OPENED.tick) / 24;
   const over = (days: number, reads: Parameters<typeof historyOver>[1]): ReturnType<typeof lifeOf> =>

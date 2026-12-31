@@ -32,12 +32,12 @@ describe('schedule flags', () => {
     expect(parseScheduleFlag('root-tab', '4tab/30d')?.entry).toEqual({ every: 30, action: { type: 'rootTab', count: 4 } });
   });
 
-  it('falls back to the usual cadence, and feeds a share of stock mass on a percentage or so many rations', () => {
+  it('falls back to the usual cadence, and feeds a share of stock mass on a percentage or so many pinches', () => {
     expect(parseScheduleFlag('feed', '3%')?.entry).toEqual({
       every: 1,
       action: { type: 'feed', shareOfStock: 0.03 },
     });
-    expect(parseScheduleFlag('feed', '3x')?.entry).toEqual({ every: 1, action: { type: 'feed', rations: 3 } });
+    expect(parseScheduleFlag('feed', '3x')?.entry).toEqual({ every: 1, action: { type: 'feed', pinches: 3 } });
     expect(parseScheduleFlag('water-change', '25%')?.entry).toMatchObject({ every: 7 });
     expect(parseScheduleFlag('trim', undefined)?.entry).toMatchObject({ every: 7 });
   });

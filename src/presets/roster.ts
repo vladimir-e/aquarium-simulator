@@ -5,6 +5,7 @@ import {
   colony,
   daily,
   dose,
+  feed,
   fish,
   fishlessCycle,
   monthly,
@@ -50,7 +51,7 @@ export const BARE: Preset = {
   rngSeed: RNG_SEED,
 };
 
-const starterRoutine = over(1, undefined, [{ every: 2, action: change(0.3) }, scrub, topOff, ration()]);
+const starterRoutine = over(1, undefined, [{ every: 2, action: change(0.3) }, scrub, topOff, feed()]);
 
 export const STARTER_KIT: Preset = {
   id: 'starter-kit',
@@ -101,7 +102,7 @@ export const AQUASCAPE_START: Preset = {
   rngSeed: RNG_SEED,
 };
 
-const communityRoutine = over(43, undefined, [weekly(change(0.3)), scrub, ...trim, topOff, ration(), dose(8), rootTabs(4)]);
+const communityRoutine = over(43, undefined, [weekly(change(0.3)), scrub, ...trim, topOff, feed(), dose(8), rootTabs(4)]);
 
 export const COMMUNITY: Preset = {
   id: 'community',
@@ -134,7 +135,7 @@ export const COMMUNITY: Preset = {
   rngSeed: RNG_SEED,
 };
 
-const lowTechRoutine = over(43, undefined, [weekly(change(0.25)), scrub, ...trim, topOff, ration(), dose(4)]);
+const lowTechRoutine = over(43, undefined, [weekly(change(0.25)), scrub, ...trim, topOff, feed(), dose(4)]);
 
 export const LOW_TECH_PLANTED: Preset = {
   id: 'low-tech-planted',
@@ -199,7 +200,7 @@ export const NANO_SHRIMP: Preset = {
   rngSeed: RNG_SEED,
 };
 
-const highTechRoutine = over(42, undefined, [weekly(change(0.5)), scrub, ...trim, ration()]);
+const highTechRoutine = over(42, undefined, [weekly(change(0.5)), scrub, ...trim, ration]);
 
 export const HIGH_TECH: Preset = {
   id: 'high-tech',
@@ -231,7 +232,7 @@ export const HIGH_TECH: Preset = {
   rngSeed: RNG_SEED,
 };
 
-const crowdRoutine = over(43, undefined, [{ every: 3, action: change(0.4) }, scrub, topOff, ration()]);
+const crowdRoutine = over(43, undefined, [{ every: 3, action: change(0.4) }, scrub, topOff, feed()]);
 
 export const OVERCROWDED: Preset = {
   id: 'overcrowded',
@@ -264,7 +265,7 @@ const spotlessRoutine = over(1, undefined, [
   weekly({ type: 'filterClean', water: 'tap' }),
   monthly({ type: 'mediaSwap' }),
   scrub,
-  ration(),
+  feed(),
 ]);
 
 export const DAILY_CHANGES: Preset = {
