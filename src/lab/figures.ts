@@ -1,5 +1,5 @@
-import { getHourOfDay, type SimulationState } from '../../index.js';
-import { dayOf } from '../../keeper/index.js';
+import { getHourOfDay, type SimulationState } from '../index.js';
+import { dayOf } from '../keeper/index.js';
 
 export const LITERS_PER_GALLON = 3.785412;
 

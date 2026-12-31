@@ -1,14 +1,15 @@
 import { useEffect, useMemo, type ReactElement } from 'react';
 import type { PresetId } from '../../presets/index.js';
-import { reached } from '../hands/index.js';
+import type { WaterChange } from '../hands/care.js';
+import { HANDS } from '../hands/index.js';
 import { fittedTo } from '../hands/record.js';
 import { lampLit } from '../scene/scene.js';
 import { TankView } from '../scene/TankView.js';
 import { CAPTIONS } from '../shelf/captions.js';
 import { useLab } from '../tank/context.js';
-import { clockTime, fahrenheit } from '../tank/figures.js';
+import { clockTime, fahrenheit } from '../figures.js';
 import { showsNight } from '../tank/lab.js';
-import { freshTank } from '../tank/tank.js';
+import { freshTank, handled } from '../tank/tank.js';
 import { ActBand } from './ActBand.js';
 import { Bar } from './Bar.js';
 import { Hands } from './Hands.js';
@@ -22,17 +23,24 @@ import './plate.css';
 import './hands.css';
 
 export function Plate({ id }: { id: PresetId }): ReactElement {
-  const { open, pause, show, reach: hold } = useLab((lab) => lab);
+  const { open, pause, show, act, reach: hold } = useLab((lab) => lab);
   const kept = useLab((lab) => lab.tanks[id]);
   const band = useLab((lab) => lab.band);
   const opening = useLab(({ running }) => running?.kind === 'open');
   const nightShows = useLab(({ running, speed }) => showsNight(running, speed));
+  const unsaved = useLab((lab) => lab.unsaved);
   const failed = useLab((lab) => lab.failed === id);
   const grown = useMemo(() => freshTank(id), [id]);
   const tank = kept ?? grown;
   const ready = kept !== undefined && !opening;
   const reach = band?.shows === 'act' ? band.reach : null;
-  const change = reach?.hand === 'waterChange' ? (reach.settings as { share: number; vacuum: number }) : null;
+  const after = useMemo(() => (reach ? handled(tank, reach) : tank), [tank, reach]);
+  const change = reach?.hand === 'waterChange' ? (reach.settings as WaterChange) : null;
+  const line = useMemo((): WaterChange | null => {
+    if (change) return change;
+    const start = HANDS.waterChange.start(tank.state, tank.keeper);
+    return reach || !ready || typeof start === 'string' ? null : { ...(start as WaterChange), share: 0 };
+  }, [change, reach, ready, tank]);
 
   useEffect(() => {
     void open(id);
@@ -51,7 +59,7 @@ export function Plate({ id }: { id: PresetId }): ReactElement {
     return (): void => window.removeEventListener('keydown', leave);
   }, [band, show]);
 
-  const state = useMemo(() => (reach && !change ? reached(tank.state, reach) : tank.state), [tank.state, reach, change]);
+  const { state } = change ? tank : after;
   const shot = useMemo(() => plateShot(state.tank.capacity), [state.tank.capacity]);
   const fitted = useMemo(() => fittedTo(id, tank), [id, tank]);
   const dark = kept !== undefined && nightShows && state.equipment.light.enabled && !lampLit({ ...state, tick: tank.state.tick });
@@ -61,9 +69,16 @@ export function Plate({ id }: { id: PresetId }): ReactElement {
       <div className="backdrop day" />
       <div className="backdrop night" />
       <TankView state={state} fitted={fitted} shot={shot} {...PICTURE} footing="bench" dark={dark} label={CAPTIONS[id].name} />
-      {change && <Waterline state={state} shot={shot} {...PICTURE} share={change.share} onDrag={(share) => hold({ hand: 'waterChange', settings: { ...change, share } })} />}
+      {line && (
+        <Waterline state={state} shot={shot} {...PICTURE} share={line.share} isHeld={change !== null} onDrag={(share) => hold({ hand: 'waterChange', settings: { ...line, share } })} />
+      )}
       <Bar id={id} state={tank.state} ready={ready} />
       <KeeperLine tank={tank} ready={ready} />
+      {unsaved && (
+        <p className="unsaved" role="status">
+          This browser is not saving the tank. It lasts until you close the page.
+        </p>
+      )}
       <div className="finding">
         {failed && !reach && (
           <div role="alert">
@@ -86,7 +101,7 @@ export function Plate({ id }: { id: PresetId }): ReactElement {
         )}
       </div>
       {reach ? (
-        <ActBand key={reach.hand} id={id} tank={tank} reach={reach} />
+        <ActBand key={reach.hand} tank={tank} after={after} reach={reach} onAct={() => act(id, reach)} />
       ) : band?.shows === 'verbs' ? (
         <VerbsBand id={id} tank={tank} />
       ) : band?.shows === 'devices' ? (

@@ -27,6 +27,8 @@ export interface Hand<S extends object = object> {
   title(settings: S, state: SimulationState): string;
   button(settings: S, state: SimulationState): string;
   note(settings: S, state: SimulationState): string;
+  /** What a hand that starts a new tank leaves of this one for good. Only such a hand has it. */
+  leavesBehind?: string;
   controls(settings: S, state: SimulationState): Control<S>[];
   /** The other ways a finger may set it any moment, nearest first: worth running the days after before they are asked for. */
   nearby?(settings: S): S[];

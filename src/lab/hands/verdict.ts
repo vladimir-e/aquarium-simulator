@@ -1,62 +1,135 @@
-import { hourName } from '../tank/figures.js';
-import type { Forecast } from './forecast.js';
-import { GAUGES, kin, pastEdge, say, sayWithUnit, type Edges, type GaugeId, type Reads, type Side } from './gauges.js';
+import { hourName } from '../figures.js';
+import { HOURS_AHEAD, type Forecast } from './forecast.js';
+import { GAUGES, kin, pastEdge, say, sayWithUnit, type Edge, type Edges, type GaugeId, type Reads, type Side } from './gauges.js';
 
 export interface Verdict {
   harm: boolean;
   text: string;
 }
 
-const WATCHED: readonly GaugeId[] = ['freeAmmonia', 'nitrite', 'oxygen', 'temperature', 'co2', 'nitrate', 'ph', 'level', 'film', 'greenWater'];
+/** A tank as a verdict looks at it: its figures now, and where they stop being safe for what lives in it. */
+export interface Stand {
+  reads: Reads;
+  edges: Edges;
+}
 
-const past = (id: GaugeId, hours: readonly (number | null)[], edges: Edges): (Side | null)[] => hours.map((value) => pastEdge(id, value, edges));
+const DAY = 24;
 
-function edgeSays(id: GaugeId, side: Side, edges: Edges): string {
-  const { at, who } = edges[id]![side]!;
+/** What a verdict watches, gravest first, and the least change in each worth a word. */
+const WATCHED = {
+  freeAmmonia: 0.003,
+  nitrite: 0.1,
+  oxygen: 0.5,
+  temperature: 1,
+  co2: 3,
+  nitrate: 5,
+  ph: 0.2,
+  level: 2,
+  film: 5,
+  greenWater: 5,
+} satisfies Partial<Record<GaugeId, number>>;
+
+type Watched = keyof typeof WATCHED;
+
+type Hours = readonly (number | null)[];
+
+/** One side of one figure over the hours looked at. */
+interface Look {
+  edge: Edge | undefined;
+  worst: number;
+  /** Its mean over the last day of them: a figure that swings by the hour is no worse for swinging at another. */
+  later: number;
+  out: boolean[];
+  hoursOut: number;
+}
+
+function lookAt(id: Watched, side: Side, hours: Hours, edges: Edges): Look | null {
+  const held = hours.filter((value) => value !== null);
+  if (held.length === 0) return null;
+  const out = hours.map((value) => pastEdge(id, value, edges) === side);
+  const last = held.slice(-DAY);
+  return {
+    edge: edges[id]?.[side],
+    worst: side === 'low' ? Math.min(...held) : Math.max(...held),
+    later: last.reduce((sum, value) => sum + value, 0) / last.length,
+    out,
+    hoursOut: out.filter(Boolean).length,
+  };
+}
+
+const counted = (hours: number): string => (hours === 1 ? 'an hour' : `${hours} hours`);
+const moves = (side: Side): string => (side === 'low' ? 'drops' : 'rises');
+
+function past(id: Watched, side: Side, { at, who }: Edge): string {
   const where = side === 'low' ? 'under' : 'over';
   return who ? `${where} the ${sayWithUnit(id, at)} the ${kin(who)} ${side === 'low' ? 'need' : 'can take'}` : `${where} the safe ${sayWithUnit(id, at)}`;
 }
 
-const verb = (side: Side): string => (side === 'low' ? 'drops' : 'rises');
-
-function harmOf(id: GaugeId, hours: readonly (number | null)[], edges: Edges): string {
-  const out = past(id, hours, edges);
-  const from = out.findIndex((side) => side !== null);
-  const side = out[from]!;
-  const worst = hours.reduce<number>((a, b, i) => (out[i] === side && b !== null ? (side === 'low' ? Math.min(a, b) : Math.max(a, b)) : a), side === 'low' ? Infinity : -Infinity);
-  const last = out.length - 1 - [...out].reverse().findIndex((each) => each !== null);
-  const lasts = hours.length === 1 ? '' : last === hours.length - 1 ? ' In two days it is there still.' : ` It is back in ${counted(last + 1 - from)}.`;
-  return `${GAUGES[id].name} ${verb(side)} to ${sayWithUnit(id, worst)}, ${edgeSays(id, side, edges)}.${lasts}`;
+function inside(id: Watched, side: Side, { at, who }: Edge): string {
+  if (who) return `The ${kin(who)} ${side === 'low' ? 'need' : 'can take'} ${sayWithUnit(id, at)}.`;
+  return `It is safe ${side === 'low' ? 'down' : 'up'} to ${sayWithUnit(id, at)}.`;
 }
 
-const counted = (hours: number): string => (hours === 1 ? 'an hour' : `${hours} hours`);
+function crossing(id: Watched, side: Side, { edge, worst, out }: Look, stoodThere: boolean): string {
+  const to = `${GAUGES[id].name} ${stoodThere ? 'stands at' : `${moves(side)} to`} ${sayWithUnit(id, worst)}, ${past(id, side, edge!)}.`;
+  if (out.length === 1) return to;
+  const last = out.lastIndexOf(true);
+  return `${to} ${last === out.length - 1 ? 'In two days it is there still.' : `It is back in ${counted(last + 1 - out.indexOf(true))}.`}`;
+}
+
+/** How much worse a figure is for an act, where it is by enough to say. */
+function worsening(id: Watched, side: Side, was: Look, is: Look): string | null {
+  const isClear = (by: 'worst' | 'later'): boolean => (side === 'low' ? was[by] - is[by] : is[by] - was[by]) >= WATCHED[id];
+  if (isClear('worst')) return `${GAUGES[id].name} ${moves(side)} to ${sayWithUnit(id, is.worst)}, not ${say(id, was.worst)}`;
+  if (isClear('later')) return `${GAUGES[id].name} averages ${sayWithUnit(id, is.later)} over the second day, not ${say(id, was.later)}`;
+  return null;
+}
+
+type Finding = { is: 'harm' | 'worsening' | 'relief'; text: string; otherwise?: string } | null;
+
+function find(id: Watched, side: Side, left: { hours: Hours; edges: Edges }, done: { hours: Hours; edges: Edges }): Finding {
+  const [was, is] = [lookAt(id, side, left.hours, left.edges), lookAt(id, side, done.hours, done.edges)];
+  if (!was || !is) return null;
+  const { name } = GAUGES[id];
+  const worse = worsening(id, side, was, is);
+
+  if (is.hoursOut > 0) {
+    if (was.hoursOut === 0) return { is: 'harm', text: crossing(id, side, is, pastEdge(id, was.worst, done.edges) === side) };
+    if (worse) return { is: 'harm', text: `${worse}, ${past(id, side, is.edge!)}.` };
+    if (is.hoursOut - was.hoursOut >= DAY / 2) return { is: 'harm', text: `${name} is ${past(id, side, is.edge!)} for ${counted(is.hoursOut)}, not ${was.hoursOut}.` };
+    return null;
+  }
+
+  if (was.hoursOut > 0) {
+    if (pastEdge(id, is.worst, left.edges) === side) return { is: 'relief', text: `${name} stands at ${sayWithUnit(id, is.worst)}, ${past(id, side, was.edge!)}. Nothing left here minds it.` };
+    const held = `${name} comes back inside ${sayWithUnit(id, was.edge!.at)}.`;
+    const otherwise = `Left alone it stands past it for ${Math.min(was.hoursOut, HOURS_AHEAD)} of the next ${HOURS_AHEAD} hours.`;
+    return { is: 'relief', text: held, ...(was.out.length > 1 && { otherwise }) };
+  }
+
+  const hasRange = done.edges[id]?.low && done.edges[id].high;
+  const isTowardHarm = is.edge && (!hasRange || (side === 'low' ? is.worst < is.edge.watch : is.worst > is.edge.watch));
+  return worse && isTowardHarm ? { is: 'worsening', text: `${worse}. ${inside(id, side, is.edge!)}` } : null;
+}
 
 /**
- * The first line an act takes the tank over, or else the first it keeps it from:
- * the act's own two days held against the same two with nothing done. Before
- * they are run it judges the hour it is done in.
+ * The gravest thing an act does, or else what it puts right: its own two days
+ * held against the same two with nothing done, each judged by what lives in its
+ * tank. A relief never comes ahead of a figure the act makes worse. Before the
+ * days are run it judges the hour the act is done in.
  */
-export function verdict(
-  { now, after, edges }: { now: Reads; after: Reads; edges: Edges },
-  run: { left: Forecast; done: Forecast } | null
-): Verdict | null {
-  const hours = (id: GaugeId): { left: (number | null)[]; done: (number | null)[] } =>
-    run ? { left: run.left[id], done: run.done[id] } : { left: [now[id]], done: [after[id]] };
-  const isOut = (id: GaugeId, values: (number | null)[]): boolean => past(id, values, edges).some((side) => side !== null);
-
-  const crossed = WATCHED.find((id) => isOut(id, hours(id).done) && !isOut(id, hours(id).left));
-  if (crossed) return { harm: true, text: harmOf(crossed, hours(crossed).done, edges) };
-
-  const spared = WATCHED.find((id) => isOut(id, hours(id).left) && !isOut(id, hours(id).done));
-  if (!spared) return null;
-  const { left } = hours(spared);
-  const side = past(spared, left, edges).find((each) => each !== null)!;
-  const out = past(spared, left, edges).filter((each) => each !== null).length;
-  const held = `${GAUGES[spared].name} comes back inside ${sayWithUnit(spared, edges[spared]![side]!.at)}`;
-  return { harm: false, text: run ? `${held}. Left alone it stands past it for ${counted(out)} of the next 48.` : `${held}.` };
+export function verdict(now: Stand, after: Stand, run: { left: Forecast; done: Forecast } | null): Verdict | null {
+  const findings = (Object.keys(WATCHED) as Watched[]).flatMap((id) =>
+    (['low', 'high'] as const).map((side) =>
+      find(id, side, { hours: run?.left[id] ?? [now.reads[id]], edges: now.edges }, { hours: run?.done[id] ?? [after.reads[id]], edges: after.edges })
+    )
+  );
+  const first = (is: 'harm' | 'worsening' | 'relief'): Finding => findings.find((finding) => finding?.is === is) ?? null;
+  const [harm, worse, relief] = [first('harm'), first('worsening'), first('relief')];
+  if (harm) return { harm: true, text: harm.text };
+  if (!relief) return null;
+  return { harm: false, text: worse ? `${worse.text} ${relief.text}` : [relief.text, relief.otherwise].filter(Boolean).join(' ') };
 }
-
-const DAY = 24;
 
 const hourSays = (fromHour: number, ahead: number): string => {
   const hour = fromHour + ahead;
@@ -64,7 +137,7 @@ const hourSays = (fromHour: number, ahead: number): string => {
 };
 
 /** How a figure's two days compare, once both are run. They have met only once they stay together a whole day: many a figure crosses itself every morning. */
-export function outcome(id: GaugeId, left: readonly (number | null)[], done: readonly (number | null)[], fromHour: number): string {
+export function outcome(id: GaugeId, left: Hours, done: Hours, fromHour: number): string {
   const apart = left.map((value, hour) => Math.abs((value ?? 0) - (done[hour] ?? 0)));
   const least = 10 ** -GAUGES[id].digits;
   const last = apart.map((gap) => gap >= least).lastIndexOf(true);

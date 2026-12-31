@@ -5,7 +5,6 @@ import {
   MAX_DOSE_ML,
   MAX_ROOT_TABS,
   MAX_STOCKED_SIZE,
-  MIN_PLANTABLE_SIZE,
   PLANT_SPECIES_DATA,
   bloomShows,
   canAddPlant,
@@ -14,6 +13,7 @@ import {
   countFry,
   fishSize,
   frySize,
+  getMaxFishMass,
   grownLength,
   headCount,
   onTheGlass,
@@ -22,6 +22,7 @@ import {
   totalFishMass,
   type Action,
   type ActionType,
+  type Colony,
   type ColonySpecies,
   type FishSex,
   type FishSpecies,
@@ -29,10 +30,9 @@ import {
   type RinseWater,
   type SimulationState,
 } from '../../index.js';
-import { drawingOf } from '../plate/species.js';
-import { fahrenheit, LITERS_PER_GALLON } from '../tank/figures.js';
+import { fahrenheit, LITERS_PER_GALLON } from '../figures.js';
 import { READINGS } from '../../readings/index.js';
-import type { Species } from '../draw/catalogue.js';
+import { drawingOf, type Species } from '../draw/catalogue.js';
 import { act, actAll, hand, keptAs, percent, picks, type Hand, type Option } from './hand.js';
 import { hasMedia } from './devices.js';
 
@@ -63,6 +63,12 @@ export const WATERLINE_STOPS = Array.from({ length: 20 }, (_, i) => (i * 5) / 10
 export const stopNear = (share: number): number =>
   WATERLINE_STOPS.reduce((a, b) => (Math.abs(b - share) < Math.abs(a - share) ? b : a));
 
+/** Both as shares: of the water, and of the mulm in the bed. */
+export interface WaterChange {
+  share: number;
+  vacuum: number;
+}
+
 const MOST_AT_ONCE = 30;
 
 interface Which {
@@ -86,6 +92,19 @@ function chosen<T extends { id: string; species: Species }>(
     .sort((a, b) => sign * (rank(a) - rank(b)))
     .slice(0, count)
     .map(({ id }) => id);
+}
+
+/** % of full size, the steps a trim is set in. */
+const TRIM_STEP = 5;
+
+const tooMany = ({ tank }: SimulationState): string => `That is more than fits: this tank holds ${(getMaxFishMass(tank.capacity) / 1000).toFixed(1)} kg of animals at most.`;
+
+const PICKED_STEP = 0.05;
+
+/** The least of a colony that is one animal, as a share on the slider. */
+function leastPicked(colonies: readonly Colony[], species: ColonySpecies): number {
+  const heads = headCount(colonies.find((colony) => colony.species === species)!);
+  return Math.min(1, Math.ceil(1 / heads / PICKED_STEP) * PICKED_STEP);
 }
 
 const hasBed = ({ equipment }: SimulationState): boolean => equipment.substrate.type !== 'none';
@@ -119,7 +138,7 @@ export const CARE: Record<ActionType, Hand> = {
     follow: () => 'ammonia',
   }),
 
-  waterChange: hand<{ share: number; vacuum: number }>({
+  waterChange: hand<WaterChange>({
     name: 'Change water',
     start: ({ resources }, keeper) => {
       if (resources.water <= 0) return 'no water';
@@ -155,7 +174,7 @@ export const CARE: Record<ActionType, Hand> = {
               max: 1,
               step: 0.05,
               says: vacuum === 0 ? 'off' : `${percent(vacuum)} of the mulm`,
-              to: (value: number): { share: number; vacuum: number } => ({ share, vacuum: value }),
+              to: (value: number): WaterChange => ({ share, vacuum: value }),
             },
           ]
         : []),
@@ -204,7 +223,7 @@ export const CARE: Record<ActionType, Hand> = {
     button: () => 'Scrub it',
     note: () => 'Film on the stones and the bed stays, and spreads back. What comes off is loose in the water and rots there.',
     controls: () => [],
-    moves: ['film', 'greenWater', 'waste', 'ammonia', 'oxygen', 'phosphate'],
+    moves: ['film', 'waste', 'ammonia', 'nitrate', 'oxygen', 'phosphate'],
     follow: () => 'film',
   }),
 
@@ -214,7 +233,8 @@ export const CARE: Record<ActionType, Hand> = {
       if (plants.length === 0) return 'no plants';
       const largest = Math.max(...plants.map(sizeOf));
       const target = keptAs(keeper, 'trimPlants')?.targetSize ?? 75;
-      return { to: largest > target ? target : Math.max(MIN_PLANTABLE_SIZE, Math.floor(largest) - 10), species: null };
+      const goal = largest > target ? target : largest - 10;
+      return { to: Math.max(TRIM_STEP, Math.floor(goal / TRIM_STEP) * TRIM_STEP), species: null };
     },
     do: (state, { to, species }) =>
       species === null
@@ -239,7 +259,7 @@ export const CARE: Record<ActionType, Hand> = {
           ...speciesPicks<{ to: number; species: PlantSpecies | null }, PlantSpecies>(heldKinds(plants), species as PlantSpecies, (each) => ({ to, species: each })),
         ],
       },
-      { kind: 'amount', label: 'Down to', value: to, min: 5, max: 100, step: 5, says: `${to}% of full size`, to: (value) => ({ to: value, species }) },
+      { kind: 'amount', label: 'Down to', value: to, min: TRIM_STEP, max: 100, step: TRIM_STEP, says: `${to}% of full size`, to: (value) => ({ to: value, species }) },
     ],
     moves: ['plantSize', 'cover', 'nitrate', 'oxygen', 'co2', 'film'],
     follow: () => 'nitrate',
@@ -250,7 +270,7 @@ export const CARE: Record<ActionType, Hand> = {
     start: () => ({ species: 'neon_tetra', count: 6, sex: null, size: shopSize('neon_tetra') }),
     do: (state, { species, count, sex, size }) =>
       actAll(state, Array.from({ length: count }, (): Action => ({ type: 'addFish', species, size, ...(sex && { sex }) }))),
-    refusal: () => 'There is no room for that many. They would fill half the tank.',
+    refusal: tooMany,
     title: ({ species, count }) => `Add ${counted(species, count)}`,
     button: ({ count }) => `Put ${them(count)} in`,
     note: ({ count }) => `${count === 1 ? 'One more mouth' : `${count} more mouths`} the filter has never met. Its bacteria take days to grow into the load.`,
@@ -301,8 +321,8 @@ export const CARE: Record<ActionType, Hand> = {
     button: () => 'Sell them',
     note: () => 'Every fry goes. The young fish past that size and the grown ones stay.',
     controls: () => [],
-    moves: ['fry', 'fish', 'fishWeight', 'ammonia', 'nitrate', 'oxygen'],
-    follow: () => 'ammonia',
+    moves: ['fry', 'fish', 'fishWeight', 'fishFed'],
+    follow: () => 'fishWeight',
   }),
 
   removeBodies: hand<object>({
@@ -321,7 +341,7 @@ export const CARE: Record<ActionType, Hand> = {
     name: 'Add snails or shrimp',
     start: () => ({ species: 'cherry_shrimp', count: 10 }),
     do: (state, { species, count }) => act(state, { type: 'addColony', species, count }),
-    refusal: () => 'There is no room for that many. They would fill half the tank.',
+    refusal: tooMany,
     title: ({ species, count }) => `Add ${counted(species, count)}`,
     button: ({ count }) => `Put ${them(count)} in`,
     note: ({ species }) =>
@@ -338,19 +358,18 @@ export const CARE: Record<ActionType, Hand> = {
 
   removeColony: hand<{ species: ColonySpecies; share: number }>({
     name: 'Pick some out',
-    start: ({ colonies }) => (colonies.length === 0 ? 'none here' : { species: colonies[0]!.species, share: 0.5 }),
+    start: ({ colonies }) =>
+      colonies.length === 0 ? 'none here' : { species: colonies[0]!.species, share: Math.max(0.5, leastPicked(colonies, colonies[0]!.species)) },
     do: (state, { species, share }) => act(state, { type: 'removeColony', species, share }),
-    title: ({ species, share }, { colonies }) => {
-      const colony = colonies.find((each) => each.species === species);
-      return `Take ${counted(species, Math.round(share * (colony ? headCount(colony) : 0)))} out`;
-    },
+    title: ({ species, share }, { colonies }) =>
+      `Take ${counted(species, Math.max(1, Math.round(share * headCount(colonies.find((colony) => colony.species === species)!))))} out`,
     button: () => 'Take them out',
     note: ({ share }) => (share === 1 ? 'All of them, so none are left to breed back.' : 'The rest breed back as far as the food and the room go.'),
     controls: ({ species, share }, { colonies }) => [
-      { kind: 'pick', label: 'Animals', options: speciesPicks(heldKinds(colonies), species, (each) => ({ species: each, share })) },
-      { kind: 'amount', label: 'How many', value: share, min: 0.05, max: 1, step: 0.05, says: share === 1 ? 'all' : `${percent(share)} of them`, to: (value) => ({ species, share: value }) },
+      { kind: 'pick', label: 'Animals', options: speciesPicks(heldKinds(colonies), species, (each) => ({ species: each, share: Math.max(share, leastPicked(colonies, each)) })) },
+      { kind: 'amount', label: 'How many', value: share, min: leastPicked(colonies, species), max: 1, step: PICKED_STEP, says: share === 1 ? 'all' : `${percent(share)} of them`, to: (value) => ({ species, share: value }) },
     ],
-    moves: ['crawlers', 'film', 'mulm', 'ammonia', 'nitrate', 'oxygen'],
+    moves: ['crawlers', 'film', 'waste', 'ammonia', 'nitrate', 'oxygen'],
     follow: () => 'film',
   }),
 

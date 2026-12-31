@@ -5,6 +5,7 @@ import {
   fishSize,
   grownLength,
   headCount,
+  liftHardscape,
   placeHardscape,
   type HardscapeType,
   type PlantSpecies,
@@ -12,6 +13,7 @@ import {
 } from '../../index.js';
 import { PRESETS, openPreset } from '../../presets/index.js';
 import { HARDSCAPE } from '../draw/catalogue.js';
+import { reached } from '../hands/index.js';
 import { fishOf, tankOf } from '../testing.js';
 import { boxOf, inches } from './box.js';
 import { drift } from './motion.js';
@@ -65,6 +67,21 @@ describe('layScene', () => {
     for (const gone of state.plants) {
       const after = standing({ ...state, plants: state.plants.filter((plant) => plant !== gone) });
       before.forEach((place, id) => expect(after.get(id)).toEqual(id === gone.id ? undefined : place));
+    }
+  });
+
+  it.each(Object.keys(HARDSCAPE_SURFACE) as HardscapeType[])('leaves every other piece of a tank full of %s where it stood, whichever is lifted', (type) => {
+    const empty = tankOf({ tankCapacity: 285 });
+    let full = empty;
+    while (full.equipment.hardscape.items.length < full.tank.hardscapeSlots) full = reached(full, { hand: 'placeHardscape', settings: { piece: type } });
+    const pieces = new Map(layScene(full).hardscape.map((piece) => [piece.id, piece]));
+    expect(new Set([...pieces.values()].map(({ x, z }) => `${x.toFixed(2)} ${z.toFixed(2)}`)).size).toBe(pieces.size);
+    for (const { id } of full.equipment.hardscape.items) {
+      const lifted = liftHardscape(full, id);
+      expect(layScene(lifted).hardscape).toEqual([...pieces.values()].filter((piece) => piece.id !== id));
+      const back = reached(lifted, { hand: 'placeHardscape', settings: { piece: type } });
+      expect(layScene(back).hardscape).toHaveLength(pieces.size);
+      for (const piece of layScene(lifted).hardscape) expect(layScene(back).hardscape).toContainEqual(piece);
     }
   });
 

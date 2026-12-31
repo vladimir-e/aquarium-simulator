@@ -5,7 +5,7 @@ import { boxOf, type Box } from '../scene/box.js';
 import type { Shot } from '../scene/camera.js';
 import { TankView } from '../scene/TankView.js';
 import { useLab } from '../tank/context.js';
-import { age, day, gallons } from '../tank/figures.js';
+import { age, day, gallons } from '../figures.js';
 import { freshTank } from '../tank/tank.js';
 import { Mark } from '../theme/Mark.js';
 import { fittedTo } from '../hands/record.js';

@@ -1,20 +1,9 @@
-import { DEFAULT_CONFIG, STATE_VERSION, type SimulationState } from '../../index.js';
-import { historyOf, joinHistory, lastSamples, type Chore, type History, type Keeper, type Run } from '../../keeper/index.js';
+import { DEFAULT_CONFIG, STATE_VERSION } from '../../index.js';
+import { historyOf, joinHistory, lastSamples, type History, type Keeper, type Run } from '../../keeper/index.js';
 import { openPreset, type PresetId } from '../../presets/index.js';
-import { reached, titleOf, type Reach } from '../hands/index.js';
-import type { Done } from '../hands/record.js';
+import { HANDS, reached, titleOf } from '../hands/index.js';
+import type { Done, LabTank, Reach } from '../terms.js';
 import { KEPT_SAMPLES } from './sampling.js';
-
-/** A tank someone has open: the tank itself, who looks after it, and what has been recorded of it since it was. */
-export interface LabTank {
-  state: SimulationState;
-  keeper: Keeper;
-  /** The keeper's chores the reader does instead. */
-  taken: Chore['type'][];
-  history: History;
-  /** Everything done to it by hand, oldest first. */
-  done: Done[];
-}
 
 /** Entries of the engine's log a tank is carried with. Nothing here reads them, and all of them cross to the worker and back with every beat. */
 export const KEPT_LOGS = 100;
@@ -44,7 +33,7 @@ export function handled(tank: LabTank, reach: Reach): LabTank {
   const state = reached(before, reach);
   if (state === before) return tank;
   const entry: Done = { tick: state.tick, ...reach, title: titleOf(reach, before) };
-  if (reach.hand === 'size') return { ...tank, state, keeper: fromDayOne(tank.keeper), history: historyOf(state, DEFAULT_CONFIG), done: [entry] };
+  if (HANDS[reach.hand].leavesBehind) return { ...tank, state, keeper: fromDayOne(tank.keeper), history: historyOf(state, DEFAULT_CONFIG), done: [entry] };
   const now = historyOf(state, DEFAULT_CONFIG, state.logs.slice(before.logs.length));
   return { ...tank, state, history: recorded(history, now), done: [...tank.done, entry] };
 }

@@ -24,11 +24,10 @@ import {
   type Powerhead,
   type SimulationState,
 } from '../../index.js';
-import { celsius, fahrenheit, hourName } from '../tank/figures.js';
+import { celsius, fahrenheit, hourName } from '../figures.js';
+import type { DeviceId } from '../terms.js';
+import { edgesOf, sayWithUnit } from './gauges.js';
 import { hand, picks, withCurrent, type Control, type Hand } from './hand.js';
-
-/** Everything fitted to a tank that has settings of its own. The bed and the scape are built instead. */
-export type DeviceId = Exclude<keyof Equipment, 'substrate' | 'hardscape'>;
 
 /** Whether the filter has media to open: one never fitted has neither dirt nor bacteria on it. */
 export const hasMedia = ({ equipment: { filter }, resources }: SimulationState): boolean =>
@@ -64,7 +63,7 @@ interface Fitting<D extends DeviceId> {
   name: string;
   read: (state: SimulationState) => Settings<D>;
   says: (settings: Settings<D>) => string;
-  note: string;
+  note: string | ((state: SimulationState) => string);
   set?: (state: SimulationState, settings: Settings<D>) => SimulationState;
   settings: (settings: Settings<D>, state: SimulationState) => Control<Settings<D>>[];
   moves: Hand['moves'];
@@ -88,7 +87,7 @@ function fitting<D extends DeviceId>(device: D, { name, read, says, note, settin
       return changed(was, to).length === 0 ? `The ${name}, ${says(to)}` : `Set the ${name} to ${says(to)}`;
     },
     button: (to, state) => (isOff(to) ? 'Switch it off' : isOff(read(state)) ? 'Start it' : 'Set it so'),
-    note: () => note,
+    note: (_, state) => (typeof note === 'string' ? note : note(state)),
     controls: (to, state) => [
       ...('enabled' in to
         ? [
@@ -198,7 +197,7 @@ export const DEVICES: Record<DeviceId, Hand> = {
     says: () => 'on',
     note: 'Its bubbles trade gas both ways: oxygen comes in and CO₂ goes out.',
     settings: () => [],
-    moves: ['oxygen', 'co2', 'ph', 'flow', 'nitrite', 'plantCondition'],
+    moves: ['oxygen', 'co2', 'ph', 'flow', 'nitrite', 'freeAmmonia'],
     follow: 'oxygen',
   }),
 
@@ -210,7 +209,7 @@ export const DEVICES: Record<DeviceId, Hand> = {
       schedule: co2Generator.schedule,
     }),
     says: ({ bubbleRate, schedule }) => `${bubbleRate} a second, ${hourly(schedule.startHour, schedule.duration)}`,
-    note: 'Plants grow on it, and it lowers pH. Past 30 mg/L fish cannot breathe it out.',
+    note: (state) => `Plants grow on it, and it lowers pH. Past ${sayWithUnit('co2', edgesOf(state).co2!.high!.at)} fish cannot breathe it out.`,
     settings: (settings) => [
       {
         kind: 'pick',
@@ -219,7 +218,7 @@ export const DEVICES: Record<DeviceId, Hand> = {
       },
       ...scheduled(settings, 'Runs'),
     ],
-    moves: ['co2', 'ph', 'oxygen', 'plantCondition', 'nitrate', 'film'],
+    moves: ['co2', 'ph', 'oxygen', 'freeAmmonia', 'nitrate', 'film'],
     follow: 'co2',
   }),
 
@@ -268,7 +267,7 @@ export const DEVICES: Record<DeviceId, Hand> = {
     says: ({ type }: Lid) => LID[type],
     note: 'The more it covers, the less water leaves the tank.',
     settings: ({ type }) => [{ kind: 'pick', label: 'Lid', options: picks(LIDS, type, (each) => LID[each], (each) => ({ type: each })) }],
-    moves: ['evaporation', 'level', 'temperature', 'gh', 'nitrate', 'oxygen'],
+    moves: ['evaporation', 'level', 'water', 'gh', 'nitrate', 'oxygen'],
     follow: 'level',
   }),
 
@@ -278,7 +277,7 @@ export const DEVICES: Record<DeviceId, Hand> = {
     says: () => 'on',
     note: 'It fills the tank from the tap whenever the level slips.',
     settings: () => [],
-    moves: ['level', 'evaporation', 'temperature', 'gh', 'kh', 'nitrate'],
+    moves: ['level', 'water', 'gh', 'kh', 'nitrate', 'phosphate'],
     follow: 'level',
   }),
 
@@ -294,7 +293,7 @@ export const DEVICES: Record<DeviceId, Hand> = {
         options: picks(POWERHEAD_FLOW_RATES, settings.flowRateGPH, String, (flowRateGPH) => ({ ...settings, flowRateGPH })),
       },
     ],
-    moves: ['flow', 'oxygen', 'co2', 'ph', 'evaporation', 'nitrite'],
+    moves: ['flow', 'oxygen', 'co2', 'ph', 'freeAmmonia', 'nitrite'],
     follow: 'oxygen',
   }),
 };

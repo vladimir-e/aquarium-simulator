@@ -50,6 +50,10 @@
   color: var(--ink-2);
 }
 
+.verbs .label {
+  min-height: 14px;
+}
+
 .verbs b {
   font: 600 14px/1.2 var(--sans);
 }
@@ -452,8 +456,29 @@
   color: var(--ink);
 }
 
-.before-after td[data-past] {
+.before-after td[data-severity='alert'] {
   color: var(--alizarin);
+}
+
+.before-after td i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 4px;
+  border: 1.5px solid var(--ink-3);
+  border-radius: 50%;
+}
+
+.before-after td:is([data-severity='watch'], [data-severity='alert']) i {
+  border-color: var(--alizarin);
+}
+
+.before-after td[data-severity='watch'] i {
+  background: linear-gradient(0deg, var(--alizarin) 50%, transparent 50%);
+}
+
+.before-after td[data-severity='alert'] i {
+  background: var(--alizarin);
 }
 
 .two-days {
@@ -640,6 +665,14 @@
   color: var(--alcian-deep);
 }
 
+.unsaved {
+  position: absolute;
+  right: 24px;
+  top: 52px;
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+
 .waterline {
   position: absolute;
   left: 0;
@@ -668,10 +701,21 @@
   stroke-width: 44;
 }
 
-.waterline circle {
+.waterline circle:not(.reach) {
   fill: var(--alcian);
   stroke: #fff;
   stroke-width: 4;
+}
+
+.waterline:not([data-held]) circle:not(.reach) {
+  fill: #fff;
+  stroke: var(--alcian);
+  stroke-width: 1.5;
+}
+
+.waterline:not([data-held]) .arrows {
+  stroke: var(--alcian);
+  stroke-width: 1.8;
 }
 
 .waterline .arrows {
@@ -686,7 +730,7 @@
   outline: none;
 }
 
-.waterline g:focus-visible circle {
+.waterline g:focus-visible circle:not(.reach) {
   stroke: var(--ink);
 }
 
@@ -717,7 +761,7 @@
   color: var(--night-text);
 }
 
-.plate[data-night] :is(.finding p, .keeper-line) {
+.plate[data-night] :is(.finding p, .keeper-line, .unsaved) {
   color: var(--night-text-2);
 }
 

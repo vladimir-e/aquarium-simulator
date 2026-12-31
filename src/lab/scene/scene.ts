@@ -20,9 +20,9 @@ import {
   type SimulationState,
   type SubstrateType,
 } from '../../index.js';
-import type { DeviceId } from '../hands/devices.js';
 import { ANIMALS, HARDSCAPE, PLANTS, type AnimalSpecies, type Stand, type SwimLevel } from '../draw/catalogue.js';
-import { random, seedOf, spread } from '../draw/random.js';
+import { numberOf, random, seedOf, spread } from '../draw/random.js';
+import type { DeviceId } from '../terms.js';
 import { boxOf, engineDepth, inches, type Box } from './box.js';
 
 /** A place in the tank, inches: across from its middle, up from the glass floor, back from the front pane. */
@@ -101,15 +101,15 @@ function inside(x: number, { width }: Box, reach: number): number {
 }
 
 const WOOD: readonly Spot[] = [[-0.1, 0.5], [0.27, 0.62], [-0.3, 0.7]];
-const WOOD_SCALE = [1.13, 0.88, 0.74] as const;
+const WOOD_SCALE = [1.13, 0.88, 1] as const;
 const STONE: readonly Spot[] = [[0.12, 0.3], [-0.3, 0.3], [0.33, 0.36], [-0.06, 0.42]];
 
+/** Each piece goes by the number its own id ends on, no two in a tank alike, so lifting one never moves another. */
 function layHardscape(state: SimulationState, ground: Pick<Scene, 'box' | 'bed'>): Piece[] {
   const { box } = ground;
-  let [woods, stones] = [0, 0];
   return state.equipment.hardscape.items.map(({ id, type }) => {
     const wood = type === 'driftwood';
-    const index = wood ? woods++ : stones++;
+    const index = numberOf(id);
     const spots = wood ? WOOD : STONE;
     const [across, back] = spots[index % spots.length]!;
     const round = Math.floor(index / spots.length);
@@ -298,8 +298,8 @@ const THICK_MULM = 0.05;
 
 /**
  * The engine keeps no positions, so the scene works them out from what the tank
- * holds: one state lays out one way, every time. Nor does it tell a device
- * switched off from one never fitted, so `fitted` names those the tank has.
+ * holds: one state lays out one way, every time. `fitted` names the devices the
+ * tank has, those switched off among them.
  */
 export function layScene(state: SimulationState, fitted: readonly DeviceId[] = []): Scene {
   const { tank, equipment } = state;

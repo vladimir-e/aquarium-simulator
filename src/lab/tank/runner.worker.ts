@@ -1,12 +1,11 @@
 import { expose } from 'comlink';
-import { DEFAULT_CONFIG, type SimulationState } from '../../index.js';
-import { runForward, type Keeper, type Run } from '../../keeper/index.js';
+import type { Run } from '../../keeper/index.js';
 import { forecast } from '../hands/forecast.js';
+import { live, type Life } from '../hands/keeping.js';
 import { SAMPLE_EVERY } from './sampling.js';
 
 const runner = {
-  run: (state: SimulationState, keeper: Keeper, untilTick: number): Run =>
-    runForward(state, { keeper, config: DEFAULT_CONFIG, untilTick, sampleEvery: SAMPLE_EVERY }),
+  run: (life: Life, untilTick: number): Run => live(life, { untilTick, sampleEvery: SAMPLE_EVERY }),
   forecast,
 };
 

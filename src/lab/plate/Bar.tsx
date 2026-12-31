@@ -5,7 +5,7 @@ import { getHourOfDay, type SimulationState } from '../../index.js';
 import type { PresetId } from '../../presets/index.js';
 import { CAPTIONS } from '../shelf/captions.js';
 import { useLab } from '../tank/context.js';
-import { age, clockTime, day, gallons } from '../tank/figures.js';
+import { age, clockTime, day, gallons } from '../figures.js';
 import { SPEEDS, type Speed } from '../tank/lab.js';
 import { Mark } from '../theme/Mark.js';
 import { Dial } from './Dial.js';

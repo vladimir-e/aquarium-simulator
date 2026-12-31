@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, type ReactElement } from 'react';
 import type { SimulationState } from '../../index.js';
-import type { DeviceId } from '../hands/devices.js';
+import type { DeviceId } from '../terms.js';
 import { useStageScale } from '../theme/Stage.js';
 import type { Shot } from './camera.js';
 import type { Footing } from './layers.js';
@@ -10,7 +10,7 @@ import { layScene } from './scene.js';
 
 interface TankViewProps {
   state: SimulationState;
-  /** The devices it has, those switched off among them. Left out, only the running ones are drawn. */
+  /** Left out, only the devices running are drawn. */
   fitted?: readonly DeviceId[];
   shot: Shot;
   width: number;

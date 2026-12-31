@@ -5,10 +5,10 @@ import { KEEPER_HOUR } from '../../keeper/index.js';
 import { choreSays, often, untilDue } from '../hands/chores.js';
 import { DEVICES } from '../hands/devices.js';
 import { HANDS, MORE_VERBS } from '../hands/index.js';
-import { dueIn } from '../hands/record.js';
+import { dueIn, idle } from '../hands/keeping.js';
 import { useLab } from '../tank/context.js';
-import { hourName } from '../tank/figures.js';
-import type { LabTank } from '../tank/tank.js';
+import { hourName } from '../figures.js';
+import type { LabTank } from '../terms.js';
 import { Icon } from './Icon.js';
 import { rack, standing } from './Hands.js';
 
@@ -102,7 +102,7 @@ export function KeeperBand({ id, tank }: BandProps): ReactElement {
                 <i />
                 <span>
                   <b>{choreSays(action, state)}</b>
-                  <span className="label">{mine ? 'yours to do' : `${often(entry)}, next ${untilDue(dueIn(entry, state.tick, hour))}`}</span>
+                  <span className="label">{mine ? 'yours to do' : (idle(action, state) ?? `${often(entry)}, next ${untilDue(dueIn(entry, state.tick, hour))}`)}</span>
                 </span>
               </button>
             </li>

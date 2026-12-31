@@ -1,6 +1,7 @@
 import { createStore, del, getMany, set } from 'idb-keyval';
 import { PRESETS, type PresetId } from '../../presets/index.js';
-import { fromSave, toSave, type LabTank, type SavedTank } from './tank.js';
+import type { LabTank } from '../terms.js';
+import { fromSave, toSave, type SavedTank } from './tank.js';
 
 export type SavedTanks = Partial<Record<PresetId, LabTank>>;
 
@@ -13,18 +14,27 @@ export interface Saves {
 /** A playing tank changes several times a second; what is written is where it stands about once in one. */
 const WRITE_EVERY_MS = 1000;
 
-/** A full or closed store costs the reader the reload, never the tank in front of them. */
-const notKept = (): void => undefined;
-
-export function browserSaves(): Saves {
+/** A full or closed store costs the reader the reload, never the tank in front of them. `onChange` is told when what is written starts failing, and when it takes again. */
+export function browserSaves(onChange: (unsaved: boolean) => void): Saves {
   const store = createStore('aquarium-lab', 'tanks');
   const waiting = new Map<PresetId, LabTank>();
   let due: ReturnType<typeof setTimeout> | undefined;
 
+  let failing = false;
+  const settle = (written: Promise<unknown>): void => {
+    const tell = (fails: boolean): void => {
+      if (fails !== failing) onChange((failing = fails));
+    };
+    written.then(
+      () => tell(false),
+      () => tell(true)
+    );
+  };
+
   const write = (): void => {
     clearTimeout(due);
     due = undefined;
-    for (const [id, tank] of waiting) set(id, toSave(tank), store).catch(notKept);
+    settle(Promise.all([...waiting].map(([id, tank]) => set(id, toSave(tank), store))));
     waiting.clear();
   };
   window.addEventListener('pagehide', write);
@@ -49,7 +59,7 @@ export function browserSaves(): Saves {
     },
     forget: (id): void => {
       waiting.delete(id);
-      del(id, store).catch(notKept);
+      settle(del(id, store));
     },
   };
 }

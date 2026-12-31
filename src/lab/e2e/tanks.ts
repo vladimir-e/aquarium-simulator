@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import { SAMPLE_HOUR, dayOf } from '../../keeper/index.js';
 import { openPreset, type PresetId } from '../../presets/index.js';
-import { hourName } from '../tank/figures.js';
+import { hourName } from '../figures.js';
 
 /** A small tank that somebody lives in: where a test needs one with a lamp, a heater and fish or shrimp, and no more. */
 export const LIVED_IN = 'nano-shrimp' satisfies PresetId;

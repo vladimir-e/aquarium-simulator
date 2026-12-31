@@ -1,5 +1,11 @@
-import { DEFAULT_CONFIG, applyAction, createSimulation, type Action, type SimulationConfig, type SimulationState } from '../index.js';
+import type { StoreApi } from 'zustand';
+import { DEFAULT_CONFIG, applyAction, bloomCoverage, createSimulation, frySize, type Action, type SimulationConfig, type SimulationState } from '../index.js';
+import type { PresetId } from '../presets/index.js';
 import type { Pen } from './draw/pen.js';
+import { createLab, type Lab } from './tank/lab.js';
+import type { RunTank } from './tank/runner.js';
+import { freshTank } from './tank/tank.js';
+import type { LabTank } from './terms.js';
 
 /** Where a canvas throws: at which arguments of a call it takes no number under nothing. */
 const RADII: Record<string, readonly number[]> = { arc: [2], ellipse: [2, 3], arcTo: [4], createRadialGradient: [2, 5], roundRect: [4] };
@@ -38,13 +44,47 @@ export function testPen(): TestPen {
 
 /** A tank a test builds: new, at 2 pm, with what these actions put in it. Every one has to take. */
 export function tankOf(kit: Partial<SimulationConfig>, ...actions: Action[]): SimulationState {
-  const empty = { ...createSimulation({ tankCapacity: 150, ...kit }, 1), tick: 14 };
-  return actions.reduce((state, action) => {
+  return acted({ ...createSimulation({ tankCapacity: 150, ...kit }, 1), tick: 14 }, ...actions);
+}
+
+const acted = (tank: SimulationState, ...actions: Action[]): SimulationState =>
+  actions.reduce((state, action) => {
     const { state: after } = applyAction(state, action, DEFAULT_CONFIG);
     if (after === state) throw new Error(`The tank does not take ${JSON.stringify(action)}`);
     return after;
-  }, empty);
-}
+  }, tank);
 
 export const fishOf = (count: number, species: Extract<Action, { type: 'addFish' }>['species']): Action[] =>
   Array.from({ length: count }, () => ({ type: 'addFish', species, size: 60 }));
+
+export const BUSY_ID: PresetId = 'overcrowded';
+
+/** A tank with something in it for every verb: fry, a body, film on the glass, room on the floor, a slipped waterline. */
+function busy(): LabTank {
+  const tank = freshTank(BUSY_ID);
+  const { state } = tank;
+  const { film } = state.algae;
+  const thicker = 40 / bloomCoverage(state, 'film');
+  const grown = {
+    ...state,
+    resources: { ...state.resources, water: state.resources.water * 0.93, carrion: { ...state.equipment.substrate.organicReserve } },
+    algae: { ...state.algae, film: { ...film, budget: { ...film.budget, structure: film.budget.structure * thicker } } },
+  };
+  return {
+    ...tank,
+    state: acted(
+      grown,
+      { type: 'addFish', species: 'guppy', size: frySize('guppy') + 1 },
+      { type: 'addPlant', species: 'java_fern', initialSize: 95 },
+      { type: 'addPlant', species: 'anubias', initialSize: 90 },
+      { type: 'addColony', species: 'nerite', count: 8 }
+    ),
+  };
+}
+
+export const BUSY = busy();
+
+/** A lab with one tank open, that runs nothing unless it is given how. */
+export function labWith(tank: LabTank, run: RunTank = () => new Promise<never>(() => {})): StoreApi<Lab> {
+  return createLab(run, () => {}, { load: () => Promise.resolve({}), keep: () => {}, forget: () => {} }, { [BUSY_ID]: tank });
+}

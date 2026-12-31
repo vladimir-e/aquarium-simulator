@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react';
 import { GAUGES, say, type Edges, type GaugeId } from '../hands/gauges.js';
 import { HOURS_AHEAD } from '../hands/forecast.js';
-import { hourName } from '../tank/figures.js';
+import { hourName } from '../figures.js';
 
 const HEIGHT = 178;
 const LEFT = 42;

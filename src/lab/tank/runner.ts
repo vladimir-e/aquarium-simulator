@@ -1,12 +1,12 @@
 import { wrap, type Remote } from 'comlink';
-import type { SimulationState } from '../../index.js';
-import type { Keeper, Run } from '../../keeper/index.js';
+import type { Run } from '../../keeper/index.js';
 import type { Forecast } from '../hands/forecast.js';
+import type { Life } from '../hands/keeping.js';
 import type { Runner } from './runner.worker.js';
 
-export type RunTank = (state: SimulationState, keeper: Keeper, untilTick: number) => Promise<Run>;
+export type RunTank = (life: Life, untilTick: number) => Promise<Run>;
 
-type Thread = <T>(ask: (runner: Remote<Runner>) => Promise<T>) => Promise<T>;
+export type Thread = <T>(ask: (runner: Remote<Runner>) => Promise<T>) => Promise<T>;
 
 /** The engine on a thread of its own. One that breaks, or never loads, fails whatever was asked of it, and the next thing asked starts another. */
 function startThread(): Thread {
@@ -24,10 +24,11 @@ function startThread(): Thread {
   };
 
   runner = start();
-  return (ask) =>
-    new Promise((done, fail) => {
+  return <T>(ask: (runner: Remote<Runner>) => Promise<T>) =>
+    new Promise<T>((done, fail) => {
+      const send = async (): Promise<T> => ask((runner ??= start()));
       asked.add(fail);
-      ask((runner ??= start()))
+      send()
         .then(done, fail)
         .finally(() => asked.delete(fail));
     });
@@ -36,52 +37,61 @@ function startThread(): Thread {
 /** An hour takes milliseconds and a season seconds, and the fish never stop for either. */
 export function startRunner(): RunTank {
   const thread = startThread();
-  return (state, keeper, untilTick) => thread((runner) => runner.run(state, keeper, untilTick));
+  return (life, untilTick) => thread((runner) => runner.run(life, untilTick));
 }
 
 export interface Asked {
   /** What tells it from every other asked for. */
   key: string;
-  state: () => SimulationState;
-  keeper: Keeper;
+  life: () => Life;
   /** Told once, with null where the days could not be run. */
   seen: (forecast: Forecast | null) => void;
 }
 
-/** Runs what is asked for ahead of its time, first asked first run. Asking again drops whatever was still waiting. */
+/**
+ * Runs what is asked for ahead of its time, first asked first run. Asking again
+ * drops whatever was still waiting, and what is already running tells whoever
+ * asked for it last.
+ */
 export type Foresee = (wanted: Asked[]) => void;
 
-const THREADS = 3;
+const MOST_THREADS = 3;
+const threadsToSpare = (): number => Math.min(MOST_THREADS, Math.max(1, window.navigator.hardwareConcurrency - 2));
 
-export function startForesight(): Foresee {
+export function startForesight(start: () => Thread = startThread, most: number = threadsToSpare()): Foresee {
   const idle: Thread[] = [];
-  const running = new Set<string>();
+  const running = new Map<string, Asked['seen']>();
   let waiting: Asked[] = [];
   let threads = 0;
 
   const next = (): void => {
     while (waiting.length > 0) {
-      if (idle.length === 0 && threads < Math.min(THREADS, Math.max(1, window.navigator.hardwareConcurrency - 2))) {
-        idle.push(startThread());
+      if (idle.length === 0 && threads < most) {
+        idle.push(start());
         threads++;
       }
       const thread = idle.pop();
       if (!thread) return;
-      const { key, state, keeper, seen } = waiting.shift()!;
-      running.add(key);
-      void thread((runner) => runner.forecast(state(), keeper))
+      const { key, life, seen } = waiting.shift()!;
+      running.set(key, seen);
+      void thread(async (runner) => runner.forecast(life()))
         .catch(() => null)
         .then((forecast) => {
+          const tell = running.get(key)!;
           running.delete(key);
           idle.push(thread);
-          seen(forecast);
           next();
+          tell(forecast);
         });
     }
   };
 
   return (wanted) => {
-    waiting = wanted.filter(({ key }) => !running.has(key));
+    waiting = [];
+    for (const asked of wanted) {
+      if (running.has(asked.key)) running.set(asked.key, asked.seen);
+      else waiting.push(asked);
+    }
     next();
   };
 }

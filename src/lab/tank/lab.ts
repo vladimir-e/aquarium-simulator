@@ -1,11 +1,12 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { SAMPLE_HOUR, type Chore } from '../../keeper/index.js';
 import type { PresetId } from '../../presets/index.js';
-import { HANDS, type HandId, type Reach } from '../hands/index.js';
-import { atWork } from '../hands/record.js';
+import { HANDS } from '../hands/index.js';
+import { lifeOf } from '../hands/keeping.js';
+import type { HandId, LabTank, Reach } from '../terms.js';
 import type { Foresee, RunTank } from './runner.js';
 import type { SavedTanks, Saves } from './saves.js';
-import { carried, freshTank, handled, type LabTank } from './tank.js';
+import { carried, freshTank, handled } from './tank.js';
 
 const DAY = 24;
 
@@ -32,6 +33,8 @@ export interface Lab {
   running: Running;
   /** The tank whose next hours could not be run. It stands where it last did, until it is carried on again. */
   failed: PresetId | null;
+  /** The browser would not keep the tanks as they stood when last written: they last as long as the page does. */
+  unsaved: boolean;
   speed: Speed;
   band: Band;
   foresee: Foresee;
@@ -83,7 +86,7 @@ export function createLab(run: RunTank, foresee: Foresee, saves: Saves, saved: S
           if (get().running !== running || tank.state.tick >= until) return;
           const started = performance.now();
           const { hours, every } = beat();
-          const result = await run(tank.state, atWork(tank), Math.min(until, tank.state.tick + hours));
+          const result = await run(lifeOf(tank), Math.min(until, tank.state.tick + hours));
           if (get().running !== running) return;
           keep(id, carried(tank, result));
           await wait(every - (performance.now() - started));
@@ -108,6 +111,7 @@ export function createLab(run: RunTank, foresee: Foresee, saves: Saves, saved: S
       tanks: saved,
       running: null,
       failed: null,
+      unsaved: false,
       speed: 6,
       band: null,
       foresee,
@@ -146,7 +150,7 @@ export function createLab(run: RunTank, foresee: Foresee, saves: Saves, saved: S
         if (!after || after === tank) return false;
         set({ running: null, band: null });
         keep(id, after);
-        if (reach.hand === 'size') void untilAfternoon(id);
+        if (HANDS[reach.hand].leavesBehind) void untilAfternoon(id);
         return true;
       },
       takeOver: (id, chore, mine): void => {

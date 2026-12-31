@@ -3,6 +3,7 @@ import type { StoreApi } from 'zustand';
 import { DEFAULT_CONFIG } from '../../index.js';
 import { runForward } from '../../keeper/index.js';
 import { openPreset } from '../../presets/index.js';
+import { live } from '../hands/keeping.js';
 import { createLab, showsNight, type Lab } from './lab.js';
 import type { RunTank } from './runner.js';
 import { SAMPLE_EVERY } from './sampling.js';
@@ -11,8 +12,7 @@ import { KEPT_LOGS, carried, fromSave, freshTank, toSave } from './tank.js';
 
 const ID = 'starter-kit';
 
-const run: RunTank = (state, keeper, untilTick) =>
-  Promise.resolve(runForward(state, { keeper, config: DEFAULT_CONFIG, untilTick, sampleEvery: SAMPLE_EVERY }));
+const run: RunTank = (life, untilTick) => Promise.resolve(live(life, { untilTick, sampleEvery: SAMPLE_EVERY }));
 
 function lab(runs = run, saved: SavedTanks = {}): { lab: StoreApi<Lab>; saves: Saves } {
   const saves: Saves = { load: () => Promise.resolve({}), keep: vi.fn(), forget: vi.fn() };
@@ -108,12 +108,12 @@ it('a tank carries the end of its log and no more, and still counts what each ru
   const tank = freshTank(ID);
   const entry = { tick: 0, source: 'user' as const, severity: 'info' as const, message: 'an old one' };
   const long = { ...tank, state: { ...tank.state, logs: Array.from({ length: KEPT_LOGS * 3 }, () => entry) } };
-  const [from, to] = await Promise.all([tank, long].map(({ state, keeper }) => run(state, keeper, state.tick + 7 * 24)));
+  const [from, to] = await Promise.all([tank, long].map(({ state, keeper }) => run({ state, keeper }, state.tick + 7 * 24)));
   const after = carried(long, to!);
   expect(after.state.logs).toEqual(to!.state.logs.slice(-KEPT_LOGS));
   expect(to!.history.tallies).toEqual(from!.history.tallies);
-  const next = await run(after.state, tank.keeper, after.state.tick + 7 * 24);
-  const straight = await run(to!.state, tank.keeper, after.state.tick + 7 * 24);
+  const next = await run(after, after.state.tick + 7 * 24);
+  const straight = await run({ state: to!.state, keeper: tank.keeper }, after.state.tick + 7 * 24);
   expect(next.history).toEqual(straight.history);
 });
 

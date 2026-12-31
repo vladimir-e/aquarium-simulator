@@ -14,10 +14,10 @@ import {
   type SimulationState,
   type SubstrateType,
 } from '../../index.js';
-import { LITERS_PER_GALLON } from '../tank/figures.js';
+import { LITERS_PER_GALLON } from '../figures.js';
+import { numberOf } from '../draw/random.js';
+import type { BuildId } from '../terms.js';
 import { hand, picks, withCurrent, type Hand } from './hand.js';
-
-export type BuildId = 'placeHardscape' | 'liftHardscape' | 'bed' | 'size';
 
 const PIECES = Object.keys(HARDSCAPE_SURFACE) as HardscapeType[];
 
@@ -33,7 +33,7 @@ const BEDS = Object.keys(SUBSTRATE_SURFACE_PER_LITER) as SubstrateType[];
 const BED: Record<SubstrateType, { name: string; does: string }> = {
   none: { name: 'bare glass', does: 'Nothing to root in and nothing to vacuum.' },
   sand: { name: 'sand', does: 'It holds no food of its own.' },
-  gravel: { name: 'gravel', does: 'It holds no food of its own, and room for twice the bacteria sand has.' },
+  gravel: { name: 'gravel', does: `It holds no food of its own, and room for ${Number((SUBSTRATE_SURFACE_PER_LITER.gravel / SUBSTRATE_SURFACE_PER_LITER.sand).toFixed(1))} times the bacteria sand has.` },
   aqua_soil: { name: 'planted soil', does: 'It comes full of plant food, leaches ammonia for weeks and takes KH out of the water.' },
 };
 
@@ -41,9 +41,11 @@ const SIZES = [5, 10, 15, 20, 29, 40, 55, 75, 125, 180];
 
 const sizeNow = ({ tank }: SimulationState): number => Math.round(tank.capacity / LITERS_PER_GALLON);
 
+/** Each piece takes the lowest number no other has, and stands where that number has its place. */
 function freeId(items: readonly { id: string }[]): string {
+  const taken = items.map(({ id }) => numberOf(id));
   let n = 0;
-  while (items.some(({ id }) => id === `piece-${n}`)) n++;
+  while (taken.includes(n)) n++;
   return `piece-${n}`;
 }
 
@@ -130,11 +132,14 @@ export const BUILDING: Record<BuildId, Hand> = {
     refusal: (_, { gallons }) => `The tank holds ${gallons} gallons already.`,
     title: ({ gallons }) => `Start a ${gallons} gallon tank`,
     button: () => 'Start the new tank',
-    note: ({ gallons }, { equipment }) => {
-      const { maxCapacityLiters } = FILTER_SPECS[equipment.filter.type];
-      const small = equipment.filter.enabled && gallons * LITERS_PER_GALLON > maxCapacityLiters;
-      return small ? 'Its filter is made for a smaller tank than that.' : 'The kit, the stones and the kind of bed come along. The clock goes back to the first day.';
+    note: ({ gallons }, { equipment: { filter, hardscape } }) => {
+      const liters = gallons * LITERS_PER_GALLON;
+      const [pieces, room] = [hardscape.items.length, calculateHardscapeSlots(liters)];
+      const stones = pieces === 0 ? '' : pieces <= room ? `, and ${pieces === 1 ? 'its one piece' : `all ${pieces} pieces`} of stone and wood` : `, but only ${room} of its ${pieces} pieces of stone and wood: it has no room for more`;
+      const small = filter.enabled && liters > FILTER_SPECS[filter.type].maxCapacityLiters;
+      return `The clock goes back to the first day. The kit and the kind of bed come along${stones}.${small ? ' The filter is made for a smaller tank than that.' : ''}`;
     },
+    leavesBehind: 'Everything alive stays behind, with the water, the bacteria, the history and the record of what was done. It cannot be undone.',
     controls: ({ gallons }, state) => [
       { kind: 'pick', label: 'Gallons', options: picks(withCurrent(SIZES, sizeNow(state)), gallons, String, (each) => ({ gallons: each })) },
     ],

@@ -18,3 +18,6 @@ export function seedOf(name: string): number {
 
 /** The nth point of a sequence that fills the unit square evenly, however many are taken. */
 export const spread = (n: number): readonly [u: number, v: number] => [(n * 0.7548776662) % 1, (n * 0.5698402911) % 1];
+
+/** The number a name ends on, or a small one standing for it where it ends on none. */
+export const numberOf = (name: string): number => Number(/\d+$/.exec(name)?.[0] ?? seedOf(name) % 8);

@@ -20,7 +20,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import type { ReactElement } from 'react';
-import type { HandId } from '../hands/index.js';
+import type { HandId } from '../terms.js';
 
 type Drawn = 'more' | 'change' | 'feed' | 'top' | 'dose' | 'scrub' | 'trim' | 'filter' | 'air' | 'heat' | 'lamp' | 'lid' | 'bubbles' | 'doser';
 

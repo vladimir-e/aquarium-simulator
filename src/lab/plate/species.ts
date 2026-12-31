@@ -1,7 +1,5 @@
 import { headCount, type SimulationState } from '../../index.js';
-import { ANIMALS, PLANTS, isAnimal, type AnimalDrawing, type PlantDrawing, type Role, type Species } from '../draw/catalogue.js';
-
-export const drawingOf = (species: Species): AnimalDrawing | PlantDrawing => (isAnimal(species) ? ANIMALS[species] : PLANTS[species]);
+import { ANIMALS, PLANTS, drawingOf, type Role, type Species } from '../draw/catalogue.js';
 
 /** What a chip counts: one species, or in a crowded tank every species of one role, drawn as the most numerous of them. */
 export interface Counted {

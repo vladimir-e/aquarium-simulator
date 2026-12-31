@@ -144,6 +144,7 @@ export const HARDSCAPE: Record<HardscapeType, HardscapeDrawing> = {
 export type AnimalSpecies = keyof typeof ANIMALS;
 export type Species = AnimalSpecies | PlantSpecies;
 export const isAnimal = (species: Species): species is AnimalSpecies => species in ANIMALS;
+export const drawingOf = (species: Species): AnimalDrawing | PlantDrawing => (isAnimal(species) ? ANIMALS[species] : PLANTS[species]);
 
 /** How wide a species' drawing is for its height. */
 export function proportion(species: Species): number {

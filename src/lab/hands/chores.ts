@@ -3,12 +3,12 @@ import type { Chore, Schedule, ScheduleEntry } from '../../keeper/index.js';
 import { DEVICES } from './devices.js';
 import { HANDS } from './index.js';
 import { percent } from './hand.js';
-import { dueIn } from './record.js';
+import { dueIn } from './keeping.js';
 
 export function choreSays(chore: Chore, state: SimulationState): string {
   switch (chore.type) {
     case 'feed':
-      return 'amount' in chore ? `Feed ${chore.amount} g` : `Feed ${(chore.shareOfStock * totalFishMass(state.fish)).toFixed(2)} g`;
+      return 'amount' in chore ? `Feed ${chore.amount} g` : state.fish.length === 0 ? 'Feed the fish' : `Feed ${(chore.shareOfStock * totalFishMass(state.fish)).toFixed(2)} g`;
     case 'waterChange':
       return `Change ${percent(chore.amount)} of the water${chore.vacuum ? ' and vacuum' : ''}`;
     case 'topOff':

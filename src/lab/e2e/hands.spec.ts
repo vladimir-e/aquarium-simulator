@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { KEEPER_HOUR, SAMPLE_HOUR } from '../../keeper/index.js';
 import { PRESETS, openPreset } from '../../presets/index.js';
-import { ago, gallons } from '../tank/figures.js';
+import { ago, gallons } from '../figures.js';
+import { idle } from '../hands/keeping.js';
 import { LIVED_IN, act, dayFrom, open, openStocked } from './tanks.js';
 
 test('an act opens in the band, runs its two days, and is done to the tank', async ({ page }) => {
@@ -33,13 +34,62 @@ test('leaving an act puts the band back and the tank as it was', async ({ page }
   await expect(page.getByRole('button', { name: 'Heater: Off' })).toBeVisible();
 });
 
+test('an act left while its two days run and taken up again still gets them', async ({ page }) => {
+  await open(page, 'community');
+  for (let i = 0; i < 3; i++) {
+    await page.getByRole('button', { name: /^Feed\b/ }).click();
+    await expect(page.getByRole('heading', { name: /^Feed / })).toBeVisible();
+    if (i < 2) await page.keyboard.press('Escape');
+  }
+  await expect(page.getByText('Running them…')).toHaveCount(0, { timeout: 20_000 });
+  await expect(page.getByRole('row', { name: /Food in the water/ }).getByRole('cell').nth(2)).toHaveText(/\d/);
+});
+
+test('the water can always be changed, off the tank itself or the panel', async ({ page }) => {
+  await open(page, 'bare');
+  await expect(page.getByRole('button', { name: /^Change \d+% of the water/ })).toHaveCount(0);
+  const line = page.getByRole('slider', { name: 'Waterline' });
+  await line.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('heading', { name: 'Change 5% of the water' })).toBeVisible();
+  await page.keyboard.press('End');
+  await expect(page.getByRole('heading', { name: 'Change 95% of the water' })).toBeVisible();
+  await page.keyboard.press('Home');
+  await expect(page.getByRole('button', { name: 'Change the water', exact: true })).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await act(page, 'Change water', 'Change the water');
+  await expect(page.getByRole('heading', { name: 'Your hands' })).toBeVisible();
+});
+
+test('another size says what it leaves behind before it is started', async ({ page }) => {
+  await openStocked(page);
+  await page.getByRole('button', { name: /more$/ }).click();
+  await page.getByRole('button', { name: /^Change the size/ }).click();
+  await expect(page.getByText(/It cannot be undone\./)).toBeVisible();
+  await expect(page.getByText(/The clock goes back to the first day\./)).toBeVisible();
+  await expect(page.getByRole('cell').nth(2)).toHaveText(/\d/);
+  await expect(page.getByText('leave it', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Start the new tank' })).toBeInViewport();
+});
+
+test('says so when the browser does not keep the tank', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.IDBObjectStore.prototype.put = (): never => {
+      throw new Error('full');
+    };
+  });
+  await open(page, LIVED_IN);
+  await expect(page.getByRole('status')).toContainText('not saving');
+  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled();
+});
+
 test('a water change is dragged on the waterline', async ({ page }) => {
   await openStocked(page);
-  await page.getByRole('button', { name: /^Change \d+% of the water/ }).click();
   const line = page.getByRole('slider', { name: 'Waterline' });
   const share = async (): Promise<number> => Number(await line.getAttribute('aria-valuenow'));
+  await expect.poll(share).toBe(0);
   const from = await share();
-  const handle = (await line.locator('circle').boundingBox())!;
+  const handle = (await line.locator('circle').last().boundingBox())!;
   const [x, y] = [handle.x + handle.width / 2, handle.y + handle.height / 2];
   await page.mouse.move(x, y);
   await page.mouse.down();
@@ -62,9 +112,10 @@ test('a finger drags it too', async ({ browser }) => {
   const page = await context.newPage();
   await openStocked(page);
   await page.getByRole('button', { name: /^Change \d+% of the water/ }).tap();
+  await expect(page.getByRole('heading', { name: /^Change \d+% of the water/ })).toBeVisible();
   const line = page.getByRole('slider', { name: 'Waterline' });
   const from = Number(await line.getAttribute('aria-valuenow'));
-  const { x, y, width, height } = (await line.locator('circle').boundingBox())!;
+  const { x, y, width, height } = (await line.locator('circle').last().boundingBox())!;
   const cdp = await context.newCDPSession(page);
   const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', by: number): Promise<unknown> =>
     cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: x + width / 2, y: y + height / 2 + by }] });
@@ -76,8 +127,11 @@ test('a finger drags it too', async ({ browser }) => {
 });
 
 /** A tank whose keeper feeds it and tops it off every evening. */
-const kept = PRESETS.map(({ id }) => ({ id, schedule: openPreset(id).keeper.schedule })).find(({ schedule }) =>
-  ['feed', 'topOff'].every((chore) => schedule.some((entry) => 'every' in entry && entry.every === 1 && entry.action.type === chore))
+const kept = PRESETS.map(({ id }) => ({ id, state: openPreset(id).state, schedule: openPreset(id).keeper.schedule })).find(
+  ({ state, schedule }) =>
+    state.fish.length > 0 &&
+    schedule.every(({ action }) => idle(action, state) === null) &&
+    ['feed', 'topOff'].every((chore) => schedule.some((entry) => 'every' in entry && entry.every === 1 && entry.action.type === chore))
 );
 
 test('a chore is taken over from the keeper', async ({ page }) => {
@@ -91,8 +145,8 @@ test('a chore is taken over from the keeper', async ({ page }) => {
   await page.getByRole('button', { name: 'Back to the systems' }).click();
   await page.getByRole('button', { name: 'Forward 1 day' }).click();
   await expect(page.getByText(dayFrom(id, 1))).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Top off/ })).toContainText(ago(sinceEvening + 24));
   await expect(page.getByRole('button', { name: /^Feed\b/ })).toContainText(ago(sinceEvening));
+  await expect(page.getByRole('button', { name: /^Top off/ })).not.toContainText('ago');
 });
 
 test('a tank is built from nothing', async ({ page }) => {

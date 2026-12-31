@@ -5,12 +5,12 @@ import { boxOf } from '../scene/box.js';
 import { camera, type Shot, type Spot3 } from '../scene/camera.js';
 import { waterlineOf } from '../scene/scene.js';
 import { useStageScale } from '../theme/Stage.js';
-import { LITERS_PER_GALLON } from '../tank/figures.js';
+import { LITERS_PER_GALLON } from '../figures.js';
 
 const STEP = WATERLINE_STOPS[1]!;
 const MOST = WATERLINE_STOPS.at(-1)!;
 
-export function Waterline({ state, shot, width, height, share, onDrag }: { state: SimulationState; shot: Shot; width: number; height: number; share: number; onDrag: (share: number) => void }): ReactElement {
+export function Waterline({ state, shot, width, height, share, isHeld, onDrag }: { state: SimulationState; shot: Shot; width: number; height: number; share: number; isHeld: boolean; onDrag: (share: number) => void }): ReactElement {
   const scale = useStageScale();
   const grip = useRef(0);
   const box = boxOf(state.tank.capacity);
@@ -33,18 +33,22 @@ export function Waterline({ state, shot, width, height, share, onDrag }: { state
     if (next !== share) onDrag(next);
   };
   const press = (event: KeyboardEvent): void => {
-    const by = { ArrowDown: STEP, ArrowRight: STEP, ArrowUp: -STEP, ArrowLeft: -STEP }[event.key];
-    if (by === undefined) return;
+    const to = { ArrowDown: share + STEP, ArrowRight: share + STEP, ArrowUp: share - STEP, ArrowLeft: share - STEP, Home: 0, End: MOST }[event.key];
+    if (to === undefined) return;
     event.preventDefault();
-    onDrag(stopNear(share + by));
+    onDrag(stopNear(to));
   };
 
   return (
-    <svg className="waterline" width={width} height={height}>
-      <path d={`M${at(-half, level, 0)}L${at(half, level, 0)}L${at(half, left, 0)}L${at(-half, left, 0)}z`} fill="var(--alcian)" fillOpacity=".34" />
-      <path d={`M${at(half, level, 0)}L${at(half, level, back)}L${at(half, left, back)}L${at(half, left, 0)}z`} fill="var(--alcian)" fillOpacity=".44" />
-      <path d={`M${at(-half, left, 0)}L${at(half, left, 0)}L${at(half, left, back)}`} fill="none" stroke="#fff" strokeWidth="4" />
-      <path d={`M${at(-half, left, 0)}L${at(half, left, 0)}L${at(half, left, back)}`} fill="none" stroke="var(--alcian)" strokeWidth="2" strokeDasharray="7 5" />
+    <svg className="waterline" data-held={isHeld || undefined} width={width} height={height}>
+      {isHeld && (
+        <>
+          <path d={`M${at(-half, level, 0)}L${at(half, level, 0)}L${at(half, left, 0)}L${at(-half, left, 0)}z`} fill="var(--alcian)" fillOpacity=".34" />
+          <path d={`M${at(half, level, 0)}L${at(half, level, back)}L${at(half, left, back)}L${at(half, left, 0)}z`} fill="var(--alcian)" fillOpacity=".44" />
+          <path d={`M${at(-half, left, 0)}L${at(half, left, 0)}L${at(half, left, back)}`} fill="none" stroke="#fff" strokeWidth="4" />
+          <path d={`M${at(-half, left, 0)}L${at(half, left, 0)}L${at(half, left, back)}`} fill="none" stroke="var(--alcian)" strokeWidth="2" strokeDasharray="7 5" />
+        </>
+      )}
       {share > 0 && (
         <text x={middleX} y={middleY + 9} textAnchor="middle">
           {gallons} gal out
@@ -60,6 +64,7 @@ export function Waterline({ state, shot, width, height, share, onDrag }: { state
         aria-valuenow={Math.round(share * 100)}
         aria-valuetext={`${Math.round(share * 100)}%, ${gallons} gallons out`}
         onPointerDown={(event) => {
+          if (!event.isPrimary || event.button !== 0) return;
           event.currentTarget.setPointerCapture(event.pointerId);
           grip.current = pointed(event) - handleY;
         }}
@@ -67,8 +72,9 @@ export function Waterline({ state, shot, width, height, share, onDrag }: { state
         onKeyDown={press}
       >
         <path className="reach" d={`M${at(-half, left, 0)}L${at(half, left, 0)}`} />
-        <circle cx={handleX} cy={handleY} r="25" />
-        <path className="arrows" d={`M${handleX - 6} ${handleY - 5}l6-7 6 7M${handleX - 6} ${handleY + 5}l6 7 6-7`} />
+        <circle className="reach" cx={handleX} cy={handleY} r="1" />
+        <circle cx={handleX} cy={handleY} r={isHeld ? 25 : 15} />
+        <path className="arrows" d={isHeld ? `M${handleX - 6} ${handleY - 5}l6-7 6 7M${handleX - 6} ${handleY + 5}l6 7 6-7` : `M${handleX - 4} ${handleY - 3}l4-4 4 4M${handleX - 4} ${handleY + 3}l4 4 4-4`} />
       </g>
     </svg>
   );

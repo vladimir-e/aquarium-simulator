@@ -1,12 +1,12 @@
 import { useMemo, type ReactElement } from 'react';
 import type { PresetId } from '../../presets/index.js';
-import { CHIP, DEVICES, DEVICE_IDS, isRunning, type DeviceId } from '../hands/devices.js';
-import { DAILY_VERBS, HANDS, MORE_VERBS, type HandId } from '../hands/index.js';
+import { CHIP, DEVICES, DEVICE_IDS, isRunning } from '../hands/devices.js';
+import { DAILY_VERBS, HANDS, MORE_VERBS } from '../hands/index.js';
 import { leadFor } from '../hands/lead.js';
 import { fittedTo, lastDone } from '../hands/record.js';
 import { useLab } from '../tank/context.js';
-import { ago } from '../tank/figures.js';
-import type { LabTank } from '../tank/tank.js';
+import { ago } from '../figures.js';
+import type { DeviceId, HandId, LabTank } from '../terms.js';
 import { Icon } from './Icon.js';
 
 /** Chips the panel has room for; past them the last one counts the rest. */
@@ -14,14 +14,14 @@ const MOST_CHIPS = 8;
 
 const AUTOMATIC: Partial<Record<HandId, DeviceId>> = { feed: 'autoFeeder', topOff: 'ato', dose: 'autoDoser' };
 
-/** When a verb was last done, or why it has nothing to do. */
+/** When a verb was last done, or why it has nothing to do; nothing where nobody is known to have done it. */
 export function standing(id: PresetId, tank: LabTank, hand: HandId): { can: boolean; says: string } {
   const start = HANDS[hand].start(tank.state, tank.keeper);
   if (typeof start === 'string') return { can: false, says: start };
   const last = lastDone(id, tank, hand);
   if (last !== null) return { can: true, says: ago(tank.state.tick - last) };
   const device = AUTOMATIC[hand];
-  return { can: true, says: device && isRunning(tank.state, device) ? `by the ${DEVICES[device].name.toLowerCase()}` : 'not yet' };
+  return { can: true, says: device && isRunning(tank.state, device) ? `by the ${DEVICES[device].name.toLowerCase()}` : '' };
 }
 
 /** The devices in the order the panel shows them: what the tank has, then what it could have. */
@@ -71,6 +71,7 @@ export function Hands({ id, tank, ready }: { id: PresetId; tank: LabTank; ready:
         <button disabled={!ready} onClick={() => show({ shows: 'verbs' })}>
           <Icon of="more" />
           <b>{more} more</b>
+          <span className="label" />
         </button>
       </div>
       <div className="device-chips">

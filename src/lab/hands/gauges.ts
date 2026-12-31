@@ -1,8 +1,10 @@
 import {
   BLOOM_COVERAGE_LINE,
+  BLOOM_VISIBLE_LINE,
   COLONY_SPECIES_DATA,
   DEFAULT_CONFIG,
   FISH_SPECIES_DATA,
+  OXYGEN_COMFORT,
   OXYGEN_EDGE,
   alertLines,
   calculateEvaporationRatePerDay,
@@ -14,7 +16,7 @@ import {
 } from '../../index.js';
 import { READINGS, type ReadingId } from '../../readings/index.js';
 import { ANIMALS, type AnimalSpecies } from '../draw/catalogue.js';
-import { LITERS_PER_GALLON, fahrenheit } from '../tank/figures.js';
+import { LITERS_PER_GALLON, fahrenheit } from '../figures.js';
 
 /** One figure a hand on the tank moves, as a keeper reads it: gallons, °F, and no engine words. */
 export interface Gauge {
@@ -114,9 +116,10 @@ export function sayWithUnit(id: GaugeId, value: number | null): string {
   return `${say(id, value)}${unit === '%' ? '' : ' '}${unit}`;
 }
 
-/** Where a figure stops being safe in this tank, and who needs it to stay inside where someone does. */
+/** Where a figure stops being safe in this tank, from where on it is worth watching, and who needs it to stay inside where someone does. */
 export interface Edge {
   at: number;
+  watch: number;
   who?: AnimalSpecies;
 }
 
@@ -124,12 +127,18 @@ export type Edges = Partial<Record<GaugeId, { low?: Edge; high?: Edge }>>;
 
 type Range = readonly [number, number];
 
+/** The last share of the way to an edge, where the engine draws no line of its own to watch from: from nothing, from full, or from the middle of a range. */
+const WATCHED_SHARE = 0.2;
+const upTo = (at: number): { high: Edge } => ({ high: { at, watch: at * (1 - WATCHED_SHARE) } });
+
 /** The narrowest range the animals here share. */
 function narrowest(species: AnimalSpecies[], range: (of: AnimalSpecies) => Range): { low?: Edge; high?: Edge } {
   if (species.length === 0) return {};
   const tightest = (end: 0 | 1, tighter: (a: number, b: number) => boolean): Edge => {
     const who = species.reduce((a, b) => (tighter(range(b)[end], range(a)[end]) ? b : a));
-    return { at: range(who)[end], who };
+    const [low, high] = range(who);
+    const margin = ((high - low) / 2) * WATCHED_SHARE;
+    return { at: range(who)[end], watch: end === 0 ? low + margin : high - margin, who };
   };
   return { low: tightest(0, (a, b) => a > b), high: tightest(1, (a, b) => a < b) };
 }
@@ -140,15 +149,17 @@ const traitsOf = (species: AnimalSpecies): { temperatureRange: Range; phRange: R
 export function edgesOf(state: SimulationState): Edges {
   const species = [...new Set([...state.fish, ...state.colonies].map((one) => one.species))];
   const lines = alertLines(state);
+  const lowest = waterLevelAlertLine(DEFAULT_CONFIG);
+  const bloom = { high: { at: BLOOM_COVERAGE_LINE, watch: BLOOM_VISIBLE_LINE } };
   return {
-    freeAmmonia: { high: { at: lines.ammonia } },
-    nitrite: { high: { at: lines.nitrite } },
-    nitrate: { high: { at: lines.nitrate } },
-    co2: { high: { at: lines.co2 } },
-    oxygen: { low: { at: OXYGEN_EDGE } },
-    level: { low: { at: waterLevelAlertLine(DEFAULT_CONFIG) } },
-    film: { high: { at: BLOOM_COVERAGE_LINE } },
-    greenWater: { high: { at: BLOOM_COVERAGE_LINE } },
+    freeAmmonia: upTo(lines.ammonia),
+    nitrite: upTo(lines.nitrite),
+    nitrate: upTo(lines.nitrate),
+    co2: upTo(lines.co2),
+    oxygen: { low: { at: OXYGEN_EDGE, watch: OXYGEN_COMFORT } },
+    level: { low: { at: lowest, watch: lowest + (100 - lowest) * WATCHED_SHARE } },
+    film: bloom,
+    greenWater: bloom,
     temperature: narrowest(species, (of) => {
       const [low, high] = traitsOf(of).temperatureRange;
       return [fahrenheit(low), fahrenheit(high)];
@@ -167,6 +178,16 @@ export function pastEdge(id: GaugeId, value: number | null | undefined, edges: E
   if (low && shown < Number(low.at.toFixed(GAUGES[id].digits))) return 'low';
   if (high && shown > Number(high.at.toFixed(GAUGES[id].digits))) return 'high';
   return null;
+}
+
+export type Severity = 'safe' | 'watch' | 'alert';
+
+/** How a figure stands in this tank; null for one with no edge here. */
+export function severityOf(id: GaugeId, value: number | null | undefined, edges: Edges): Severity | null {
+  const { low, high } = edges[id] ?? {};
+  if (value === null || value === undefined || !(low || high)) return null;
+  if (pastEdge(id, value, edges)) return 'alert';
+  return (low && value < low.watch) || (high && value > high.watch) ? 'watch' : 'safe';
 }
 
 export const kin = (species: AnimalSpecies): string => ANIMALS[species].many;

@@ -1,16 +1,9 @@
 import type { SimulationState } from '../../index.js';
-import { KEEPER_HOUR, lastDue, type Chore, type Keeper, type ScheduleEntry } from '../../keeper/index.js';
+import { KEEPER_HOUR, lastDue, type Chore } from '../../keeper/index.js';
 import { PRESETS, openPreset, type PresetId } from '../../presets/index.js';
-import type { LabTank } from '../tank/tank.js';
-import { DEVICE_IDS, isRunning, type DeviceId } from './devices.js';
-import { HANDS, type HandId } from './index.js';
-
-export interface Done {
-  tick: number;
-  hand: HandId;
-  settings: object;
-  title: string;
-}
+import type { DeviceId, HandId, LabTank } from '../terms.js';
+import { DEVICES, DEVICE_IDS, isRunning } from './devices.js';
+import { HANDS } from './index.js';
 
 export interface Deed {
   tick: number;
@@ -19,39 +12,31 @@ export interface Deed {
   title: string;
 }
 
-type KeeperOnly = Exclude<Chore['type'], HandId>;
+type ByName = Exclude<Chore['type'], 'switchOff'>;
 
-const KEEPERS_OWN: Record<KeeperOnly, { hand: HandId; title: string }> = {
+const KEEPERS_OWN: Record<Exclude<ByName, HandId>, { hand: HandId; title: string }> = {
   thinPlanting: { hand: 'removePlant', title: 'Pull what overgrows the floor' },
   rescape: { hand: 'placeHardscape', title: 'Rescape the tank' },
-  switchOff: { hand: 'filter', title: 'Switch a device off' },
 };
 
-const handOf = (type: Chore['type']): HandId => (type in HANDS ? (type as HandId) : KEEPERS_OWN[type as KeeperOnly].hand);
+const named = (type: ByName): { hand: HandId; title: string } =>
+  type in KEEPERS_OWN ? KEEPERS_OWN[type as keyof typeof KEEPERS_OWN] : { hand: type as HandId, title: HANDS[type as HandId].name };
+
+const switchedOff = (device: DeviceId): { hand: HandId; title: string } => ({ hand: device, title: `Switch the ${DEVICES[device].name.toLowerCase()} off` });
+
+/** A keeper's mark names the device it switched off only in its message. */
+const deviceIn = (message: string): DeviceId => DEVICE_IDS.find((device) => message.split(' ').includes(device))!;
 
 /** Everything recorded as done to a tank since it was opened, by either, oldest first. */
-export function deedsOf({ history, done }: LabTank): Deed[] {
+export function deedsOf({ history, done }: Pick<LabTank, 'history' | 'done'>): Deed[] {
   return [
-    ...history.chores.map(({ tick, type }): Deed => ({
+    ...history.chores.map(({ tick, type, message }): Deed => ({
       tick,
       by: 'keeper',
-      hand: handOf(type),
-      title: type in HANDS ? HANDS[type as HandId].name : KEEPERS_OWN[type as KeeperOnly].title,
+      ...(type === 'switchOff' ? switchedOff(deviceIn(message)) : named(type)),
     })),
     ...done.map(({ tick, hand, title }): Deed => ({ tick, by: 'hand', hand, title })),
   ].sort((a, b) => a.tick - b.tick);
-}
-
-const isRebuilt = ({ done }: LabTank): boolean => done.some(({ hand }) => hand === 'size');
-
-/** The last hour a hand was laid on a tank before it was opened, off the life it was grown by. */
-function beforeOpening(id: PresetId, hand: HandId, grown: number): number | null {
-  const { life } = PRESETS.find((preset) => preset.id === id)!;
-  const dues = life
-    .filter(({ action }) => handOf(action.type) === hand && action.type !== 'switchOff')
-    .map((entry) => lastDue(entry, grown - 1, KEEPER_HOUR))
-    .filter((tick) => tick !== null);
-  return dues.length > 0 ? Math.max(...dues) : null;
 }
 
 const opened = new Map<PresetId, SimulationState>();
@@ -61,11 +46,41 @@ function openedAs(id: PresetId): SimulationState {
   return state;
 }
 
-/** The tick a verb was last done at, by hand or by the keeper; null for one nobody has done. */
+/** Whether a chore of the life a tank was grown by did something: none of those was refused, but some come round and find nothing to do, and the life keeps no word of it. */
+function surelyDid(chore: Chore, { fish }: SimulationState): boolean {
+  switch (chore.type) {
+    case 'topOff':
+    case 'scrubAlgae':
+    case 'trimPlants':
+    case 'thinPlanting':
+    case 'removeBodies':
+    case 'sellFry':
+    case 'rescape':
+      return false;
+    case 'feed':
+      return 'amount' in chore || fish.length > 0;
+    default:
+      return true;
+  }
+}
+
+/** The last hour a hand is known to have been laid on a tank before it was opened. */
+function beforeOpening(id: PresetId, hand: HandId): number | null {
+  const { life } = PRESETS.find((preset) => preset.id === id)!;
+  const grown = openedAs(id);
+  const dues = life
+    .filter(({ action }) => (action.type === 'switchOff' ? action.device : named(action.type).hand) === hand && surelyDid(action, grown))
+    .map((entry) => lastDue(entry, grown.tick - 1, KEEPER_HOUR))
+    .filter((tick) => tick !== null);
+  return dues.length > 0 ? Math.max(...dues) : null;
+}
+
+/** The tick a verb was last done at, by hand or by the keeper; null where nothing says it ever was. */
 export function lastDone(id: PresetId, tank: LabTank, hand: HandId): number | null {
-  const ticks = deedsOf(tank).flatMap((deed) => (deed.hand === hand ? [deed.tick] : []));
-  if (ticks.length > 0) return ticks.at(-1)!;
-  return isRebuilt(tank) ? null : beforeOpening(id, hand, openedAs(id).tick);
+  const last = deedsOf(tank).filter((deed) => deed.hand === hand).at(-1);
+  if (last) return last.tick;
+  const goesBackToOpening = tank.history.ticks[0] === openedAs(id).tick && !tank.done.some((deed) => HANDS[deed.hand].leavesBehind);
+  return goesBackToOpening ? beforeOpening(id, hand) : null;
 }
 
 /**
@@ -75,17 +90,3 @@ export function lastDone(id: PresetId, tank: LabTank, hand: HandId): number | nu
  */
 export const fittedTo = (id: PresetId, { state, done }: Pick<LabTank, 'state' | 'done'>): DeviceId[] =>
   DEVICE_IDS.filter((device) => isRunning(state, device) || isRunning(openedAs(id), device) || done.some(({ hand }) => hand === device));
-
-export const atWork = ({ keeper, taken }: Pick<LabTank, 'keeper' | 'taken'>): Keeper => ({
-  ...keeper,
-  schedule: keeper.schedule.filter(({ action }) => !taken.includes(action.type)),
-});
-
-/** Hours until a chore next comes round; null for one that never does again. */
-export function dueIn(entry: ScheduleEntry, tick: number, hour: number = KEEPER_HOUR): number | null {
-  const furthest = 'on' in entry ? entry.on : Math.max(entry.every, (entry.from ?? 1) - tick / 24 + 1);
-  for (let ahead = (hour - (tick % 24) + 24) % 24; ahead <= (furthest + 1) * 24; ahead += 24) {
-    if (lastDue(entry, tick + ahead, hour) === tick + ahead) return ahead;
-  }
-  return null;
-}
