@@ -38,19 +38,20 @@ wear its coverage but are not habitat.
 | Income | <Badge text="settled" variant="success" /> | The plants' two channels, full on a full reserve and full stores. |
 | Growth | <Badge text="settled" variant="success" /> | Maintenance first, then tissue at the Droop limit through the crowding taper — the share of its habitat still empty — day and night. |
 | Spores | <Badge text="settled" variant="success" /> | Immigration at a constant rate per kind, built of the water's CO₂ and nutrients, so an empty tank is never closed to either while its water holds carbon. |
-| Two kinds | <Badge text="settled" variant="success" /> | Two trait records on one path. Green water is the sprinter: a lit, fed day about doubles it, but it needs richer water. Film is the stayer: a third of the pace, so it takes a week or two to show, but efficient on lean water. |
+| Two kinds | <Badge text="settled" variant="success" /> | Two trait records on one path. Green water is the sprinter: a bright, fed day all but doubles it, but it needs strong light and richer water. Film is the stayer: a third of the pace, so it takes a week or two to show, but efficient on lean water. |
 | Habitats | <Badge text="settled" variant="success" /> | A water change carries green water out with the water; a lifted piece of hardscape takes its share of the film, and a swapped bed the floor's, arriving bare. |
 | Nutrients | <Badge text="settled" variant="success" /> | Its own Q_min and Q_max, filled from the water alone in one draw with every plant: no feeder is served before another. |
 | Nitrogen form | <Badge text="settled" variant="success" /> | Ammonia first and nitrate for the rest, on each kind's affinities: film takes nitrate about as readily as a plant. |
 | Carbon and oxygen | <Badge text="settled" variant="success" /> | The plants' photosynthesis and burn on one stock of carbon, its tissue rated at the plants' relation and run at its growth rate; its spores draw the CO₂ they are built of beside every fixer. |
 | Allelopathy | <Badge text="settled" variant="success" /> | Thriving plant leaf per litre lowers every kind's assimilation ceiling, with no threshold — a stress on its budget, not a harm, standing for every way a planting suppresses algae that the model doesn't resolve. |
-| Settling | <Badge text="scaffolding" variant="caution" /> | Green water sinks out of the column at its cells' speed over the tank's depth, whole cells into the bed's mulm. Flow is not read, though waste settles slower in it. Film is attached and never settles. |
-| Mechanical filtration | <Badge text="missing" variant="danger" /> | No filter strips cells out of the water it passes. |
+| Settling | <Badge text="settled" variant="success" /> | Green water sinks out of the column at its cells' measured speed over the tank's depth, whole cells into the bed's mulm, and the current lifts back the share it lifts of droppings. That share is hand-set, on [the bed's side](/subsystems/nitrogen-cycle/#where-the-ammonia-comes-from). Film is attached and never settles. |
+| Mechanical filtration | <Badge text="missing" variant="danger" /> | No filter strips cells out of the water it passes. A sponge's share a pass is unmeasured, and at eight turnovers an hour half a percent would outrun any bloom. |
+| Grazers in the water | <Badge text="missing" variant="danger" /> | Nothing eats green water: no daphnia, no rotifers, none of the microbes a mature tank carries. |
 | Shedding and death | <Badge text="settled" variant="success" /> | The plants' shape; condition 0 kills what is left. Tissue returns as waste at Q_min, a die-back's stores with it; a die-back that showed is logged. |
 | Scrubbing | <Badge text="scaffolding" variant="caution" /> | Coverage is one figure, so the scrubbed glass refills from the floor and the hardscape at once — see [Actions](/subsystems/actions/). |
 | Light taken | <Badge text="settled" variant="success" /> | Light, not damage — Beer–Lambert on its tissue, one cross-section a gram for both kinds. |
 | Film on the leaves | <Badge text="scaffolding" variant="caution" /> | One coverage over the habitat, worn by every leaf alike: a months-old leaf carries no more than last week's, so film costs a light-hungry plant more than a slow one. |
-| Calibration | <Badge text="scaffolding" variant="caution" /> | First-pass, not fitted. Film's affinities and quotas are culture and periphyton figures, its K and Fe borrowed from green water's; no store's fill time is published. Green water's sinking speed is one small cell's, and tanks at the edge turn on it: the unplanted and thinly planted stay clear on it and go green at three quarters of it. |
+| Calibration | <Badge text="scaffolding" variant="caution" /> | Green water's light curve, carbon affinities, sinking and light taken are measured on *Chlorella vulgaris*; its growth is set under a culture's by hand. Film's affinities and quotas are culture and periphyton figures, the light it saturates at is hand-set, and its K, Fe and bicarbonate are borrowed from green water's; no store's fill time is published. |
 
 ## How it works
 
@@ -79,17 +80,19 @@ bloom on spent stores fills with carbon it cannot use.
 
 It lives on its stores after the water runs lean, then fades: green water put
 at 30 % into an unplanted tank with no nitrogen or phosphorus, a quarter of the
-water changed weekly, stands at 23 % after a week and 10 % after a month, and is
-gone after three.
+water changed weekly, stands at 11 % after a week and 4 % after two, and is gone
+in a month.
 
 ### Settling
 
-Green water's cells are heavier than water and sink. A current mixes them back
-through the column but does not hold them up, so the tank loses a steady share a
-day, `sinkingSpeed` over its depth: about a fifth of the bloom in a 150 L tank,
-more in a shallow one. A bloom stands only where it grows faster than that, which
-takes long days, rich water and few plants; past the light it saturates on, a
-brighter lamp adds nothing. What settles goes whole, stores with it, into the
+Green water's cells are heavier than water and sink, `sinkingSpeed` over the
+depth of the tank: a third of the bloom a day in 150 L of still water, more in a
+shallower tank. A current lifts back a share of what lands, as it does of
+droppings, half of it at `settlingHalfTurnover`, so a filter leaves a fifth. A
+bloom stands only where it grows faster than that, which takes bright light, long
+days, rich water and few plants: under an ordinary lamp it runs at half its pace,
+where a sunny window or the strongest fixture takes it near its best. What
+settles goes whole, stores with it, into the
 bed's mulm, or over a bare floor into the waste, and rots there into ammonia.
 
 ### Allelopathy
@@ -133,9 +136,10 @@ Each kind takes its nitrogen as the plants do — ammonia first, nitrate for wha
 ammonia leaves — on its own affinities. A cycled tank's trace of ammonia and a
 few ppm of nitrate meet most of film's need, so a lean tank feeds it. The same
 water meets less of green water's, and ammonia rising past the trace — a new
-tank, an overfed one, a melt — meets most of it. A thinly planted, brightly lit
-tank can go green even when maintained, on leaner water than a well-planted one
-keeps clear.
+tank, an overfed one, a melt — meets most of it. An overfed, fertilised tank with
+nothing planted goes green in a sunny window inside two months, water changes and
+all, and stays clear under an ordinary lamp. The tap brings neither potassium nor
+iron, so without fertiliser the food's trace of them holds it back for months.
 
 A scrub takes the walls' share of the film into the water as waste, tissue,
 reserve and stores. [Snails and shrimp](/subsystems/colonies/#food) graze film off every
@@ -163,16 +167,16 @@ holds each kind's traits, defined beside the plant species.
 | `habitat` | Where it lives | column | surfaces |
 | `growthRate` · `upkeepRate` | The paces its tissue fixes and burns at, on the plants' scale | `10` · `10` | `4` · `4` |
 | `hardiness` | Scales every harm by `1 − hardiness` | `0.4` | `0.4` |
-| `lowLight` | PAR at the bottom of its band: its rated day over a care-sheet day, and `Ik` at `saturationIrradianceFactor ×` it | `6` PAR | `6` PAR |
+| `lowLight` | PAR at the bottom of its band: its rated day over a care-sheet day, and `Ik` at `saturationIrradianceFactor ×` it | `43.7` PAR | `6` PAR |
 | `nutrientDemand` | Its demand tier for potassium and iron, as a plant's | low | low |
 | Temperature · pH bands | Where its intake keeps up with its upkeep, and where pH comfort peaks and harm starts; at least as wide as every plant's | `12–34` °C · `4.5–9.5` | `12–34` °C · `4.5–9.5` |
-| `co2HalfSaturation` | Free CO₂ it fixes at half rate on | `0.3` mg/L | `0.3` mg/L |
-| `bicarbonateAffinity` | What a bicarbonate is worth to it beside a free CO₂, set by hand | `0.02` | `0.02` |
+| `co2HalfSaturation` | Free CO₂ it fixes at half rate on | `0.11` mg/L | `0.3` mg/L |
+| `bicarbonateAffinity` | What a bicarbonate is worth to it beside a free CO₂ | `0.044` | `0.044` |
 | `ammoniaHalfSaturation` | Total ammonia, as NH₃, it meets half its nitrogen need on | `0.5` ppm | `0.02` ppm |
 | `nitrateHalfSaturation` | Nitrate it meets half its nitrogen need on | `2` ppm | `1` ppm |
 | `phosphateHalfSaturation` | Phosphate it meets half its phosphorus need on | `0.2` ppm | `0.02` ppm |
 | `tissueDensity` | Organic matter a full habitat holds | `0.03` g/L | `0.00075` g/cm² |
-| `sinkingSpeed` | How fast its cells sink | `0.1` m/day | `0` |
+| `sinkingSpeed` | How fast its cells sink through still water | `0.16` m/day | `0` |
 | `sporeRate` | Coverage that lands an hour, through the taper | `0.0002` | `0.002` |
 | `quotaMin` | Q_min of N · P · K · Fe | `25 · 1.5 · 4 · 0.03` mg/g | `34 · 1.7 · 4 · 0.03` mg/g |
 | `quotaMax` | Q_max of the same | `100 · 15 · 22 · 0.2` mg/g | `80 · 10 · 22 · 0.2` mg/g |

@@ -53,7 +53,9 @@ export const SUBSTRATE_SURFACE_PER_LITER: Record<SubstrateType, number> = {
  * Organic matter a fresh bed holds per liter of tank (g/L).
  *
  * Distinct from `SUBSTRATE_SURFACE_PER_LITER`: surface is the colony
- * ceiling, this is the ammonia source.
+ * ceiling, this is the ammonia source. Set by hand: nothing measures what a
+ * bag of inert gravel or sand carries that rots, and ours is most of the
+ * ammonia a lightly stocked new tank cycles on.
  */
 export const SUBSTRATE_ORGANIC_PER_LITER: Record<SubstrateType, number> = {
   none: 0,

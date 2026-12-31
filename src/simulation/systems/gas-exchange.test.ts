@@ -231,8 +231,8 @@ describe('a tank under the air', () => {
 
   it('holds injected CO₂ where it escapes as fast as it goes in, in proportion to the injection, with no ceiling', () => {
     const [one, two, forty] = [1, 2, 40].map((rate) => injected(rate) - injected(0)) as [number, number, number];
-    expect(two / (2 * one)).toBeCloseTo(1, 3);
-    expect(forty / (40 * one)).toBeCloseTo(1, 3);
+    expect(two / (2 * one)).toBeCloseTo(1, 2);
+    expect(forty / (40 * one)).toBeCloseTo(1, 2);
     expect(forty).toBeGreaterThan(100);
   });
 

@@ -51,7 +51,7 @@ describe.each(ALGAE_KINDS)('%s on its energy budget', (kind) => {
   it('regrows once relit', () => {
     const dark = runFlora(floraTank({ algae: { [kind]: 10 } }), 60 * HOURS_PER_DAY, DARK);
     expect(bloomCoverage(dark.state, kind)).toBeLessThan(BLOOM_VISIBLE_LINE);
-    const relit = runFlora(dark.state, 30 * HOURS_PER_DAY, litDay(60)).state;
+    const relit = runFlora(dark.state, 30 * HOURS_PER_DAY, litDay(150)).state;
     expect(bloomCoverage(relit, kind)).toBeGreaterThan(10 * bloomCoverage(dark.state, kind));
   });
 });

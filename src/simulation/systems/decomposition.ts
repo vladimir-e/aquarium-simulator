@@ -44,14 +44,21 @@ export function rotRates(
 }
 
 /**
- * The rate, per hour, what hangs in the water settles into the bed. Flow keeps
- * particles in suspension, so it halves at `settlingHalfTurnover` tank
- * turnovers an hour. Nothing settles without a bed, or without water.
+ * The share of what falls to the floor that stays there, droppings and cells
+ * alike: a current lifts the rest back into the water, half of it at
+ * `settlingHalfTurnover` tank turnovers an hour.
+ */
+export function lyingShare({ water, flow }: Pick<Resources, 'water' | 'flow'>, config: DecompositionConfig = decompositionDefaults): number {
+  return water > 0 ? 1 / (1 + flow / water / config.settlingHalfTurnover) : 0;
+}
+
+/**
+ * The rate, per hour, what hangs in the water settles into the bed. Droppings
+ * fall centimetres a second, so no depth holds them up: what paces them is
+ * working into the bed. Nothing settles without a bed, or without water.
  */
 export function settlingRate(tank: SettlingTank, config: DecompositionConfig = decompositionDefaults): number {
-  const { water, flow } = tank.resources;
-  if (tank.equipment.substrate.type === 'none' || water <= 0) return 0;
-  return config.settlingRate / (1 + flow / water / config.settlingHalfTurnover);
+  return tank.equipment.substrate.type === 'none' ? 0 : config.settlingRate * lyingShare(tank.resources, config);
 }
 
 /** The rate, per hour, the filter strains it out: a share of what each turnover of the tank through it carries past. */

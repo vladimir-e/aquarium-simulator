@@ -10,15 +10,18 @@ export interface GasExchangeConfig extends Film {
 }
 
 export const gasExchangeDefaults: GasExchangeConfig = {
-  // Film theory, k = D/δ, in half the film glass carries: a free surface moves
-  // with the water under it. 1.4 cm/h of still water is what windless lakes and
-  // unstirred tanks show, 14 cm/h well inside a rippling stream's 5–30.
-  stillFilm: 0.05,
-  briskFilm: 0.005,
+  // Film theory, k = D/δ. Downing & Truesdale (1956, Zoologica 41:129) reckon an
+  // aquarium nothing stirs at 1 cm/h, over the 0.2–0.5 of stagnant water for the
+  // fish and the draughts, and measure 1–10 in water stirred slowly, its surface
+  // slightly disturbed. The top of that is a tank turned over ten times an hour; at
+  // regular vortices, 10–50, no outlet leaves it.
+  stillFilm: 0.072,
+  briskFilm: 0.0072,
   briskTurnover: 10,
   // A litre of air carries the oxygen 31 L of water holds in balance with it,
   // and a stone gives up some 2 % of it on the way up a tank and in breaking at
-  // the top, the 3–6 % per metre of depth aeration works measure.
+  // the top. Set by hand between the 0.3 of coarse bubbles in aeration works and
+  // the 1.6 Downing & Truesdale reckon for a tank's stone at bubbles 2 mm across.
   bubbleTransfer: 0.6,
 };
 

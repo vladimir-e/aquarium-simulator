@@ -484,7 +484,7 @@ describe('readLedger', () => {
       for (const kind of ALGAE_KINDS) draft.algae[kind] = bloomAt(draft, kind, 20);
     });
     const [green, film] = (['greenWater', 'film'] as const).map((bloom) => line(ledgerOf(state, { kind: 'algae', bloom })!, 'settling'));
-    const share = 24 * 100 * sunkShare(ALGAE.greenWater, state);
+    const share = 24 * 100 * sunkShare(ALGAE.greenWater, state, DEFAULT_CONFIG.decomposition);
     expect(Math.abs(Number(green!.text) - share)).toBeLessThan(0.05 * share);
     expect(film).toBeUndefined();
   });

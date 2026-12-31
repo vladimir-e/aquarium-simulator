@@ -306,7 +306,7 @@ export function openFlora(state: SimulationState, config: TunableConfig, carbon:
     // 6. Losses: low condition sheds, suspended cells sink, condition 0 kills.
     const plantLosses = plants.map(({ p }, i) => loseFlora(steps[i].state, p, conditions[i], plantsConfig));
     const bloomLosses = blooms.map(({ p, traits }, k) =>
-      loseFlora(steps[plantCount + k].state, p, conditions[plantCount + k], plantsConfig, sunkShare(traits, state))
+      loseFlora(steps[plantCount + k].state, p, conditions[plantCount + k], plantsConfig, sunkShare(traits, state, config.decomposition))
     );
     const plantShedding = addOrganics(...plantLosses.map((loss) => loss.shed));
     const effects = [
