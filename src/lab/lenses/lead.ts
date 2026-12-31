@@ -3,12 +3,12 @@ import { KEEPER_HOUR } from '../../keeper/index.js';
 import { GAUGES, inSentence, say, sayWithUnit, type GaugeId } from '../bands/gauges.js';
 import { choreInShort, untilDue } from '../hands/chores.js';
 import { forecast, type Hours } from '../hands/forecast.js';
-import { opened, reached, titleOf, type Act } from '../hands/index.js';
+import { HANDS, opened, reached, titleOf, type Act } from '../hands/index.js';
 import { busyWith, dueIn, lifeOf, type Life } from '../hands/keeping.js';
 import { DAY } from '../figures.js';
 import type { LabTank, Reach } from '../terms.js';
 import { habitOf, swingsOf, wrongsOf, type Wrong } from './judging.js';
-import { allowed, harmOf, isWorthIt, putsRight, waysOf, type Harm } from './mends.js';
+import { allowed, harmOf, hoursOf, isRestart, isWorthIt, putsRight, restartsFor, waysOf, type Harm } from './mends.js';
 import { standingOf } from './standing.js';
 
 /** What the panel puts first: something to do, or that there is nothing. */
@@ -21,7 +21,7 @@ export interface Lead {
   result: string;
 }
 
-const mendsFor = ({ gauge, side, lost, falling }: Wrong): readonly Act[] => (lost || falling ? [] : putsRight(gauge, side));
+const mendsFor = ({ gauge, side, lost, falling, stopped }: Wrong): readonly Act[] => (lost ? [] : [...new Set<Act>([...restartsFor(gauge, stopped), ...(falling ? [] : putsRight(gauge, side))])]);
 
 const changes = (gauge: GaugeId, state: SimulationState, after: SimulationState): string =>
   `${inSentence(gauge)} ${say(gauge, GAUGES[gauge].read(state))} to ${sayWithUnit(gauge, GAUGES[gauge].read(after))}, now`;
@@ -47,7 +47,8 @@ export function toMend(tank: LabTank): Wrong | null {
 /**
  * What mends it, each way run two days ahead beside the tank left alone; null
  * where nothing does. No other figure may be worse for it, but that an alert is
- * worth a slight slip of one where the hand has no gentler way.
+ * worth a slight slip of one where the hand has no gentler way. A device that was
+ * stopped is started again before all that, whatever it costs on the way.
  */
 export function mendFor(life: Life, wrong: Wrong): Lead | null {
   const { state } = life;
@@ -58,11 +59,17 @@ export function mendFor(life: Life, wrong: Wrong): Lead | null {
     const after = reached(state, reach);
     if (after === state) return null;
     const done = forecast({ ...life, state: after });
-    if (!isWorthIt(wrong, left[gauge], done[gauge])) return null;
+    const [otherwise, then] = [hoursOf(wrong, left), hoursOf(wrong, done)];
+    const isWorth = isWorthIt(wrong, otherwise, then);
+    if (isRestart(reach, gauge, wrong.stopped)) {
+      const runs = HANDS[reach.hand].follow(reach.settings, state);
+      return { harm: 'none', lead: { reach, gauge, title: titleOf(reach, state), result: isWorth ? keeps(wrong, otherwise, then) : changes(runs, state, after) } };
+    }
+    if (!isWorth) return null;
     const isAtOnce = say(gauge, GAUGES[gauge].read(state)) !== say(gauge, GAUGES[gauge].read(after));
     return {
       harm: harmOf(wrong, state, after, { left, done }),
-      lead: { reach, gauge, title: titleOf(reach, state), result: isAtOnce ? changes(gauge, state, after) : keeps(wrong, left[gauge], done[gauge]) },
+      lead: { reach, gauge, title: titleOf(reach, state), result: isAtOnce ? changes(gauge, state, after) : keeps(wrong, otherwise, then) },
     };
   };
 

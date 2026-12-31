@@ -1,4 +1,17 @@
-import { DEFAULT_CONFIG, calculateEvaporationRatePerDay, dailyLightIntegral, getSubstrateKhReserve, headCount, totalFishMass, type SimulationState } from '../../index.js';
+import {
+  DEFAULT_CONFIG,
+  calculateEvaporationRatePerDay,
+  colonyParams,
+  dailyLightIntegral,
+  fishParams,
+  getSubstrateKhReserve,
+  headCount,
+  totalFishMass,
+  wellFed,
+  type Colony,
+  type Fish,
+  type SimulationState,
+} from '../../index.js';
 import { READINGS, type ReadingId } from '../../readings/index.js';
 import { fahrenheit, inGallons, uncapital } from '../figures.js';
 
@@ -14,6 +27,9 @@ export interface Gauge {
   /** The engine's reading whose band it is held to, where that is not its own. */
   heldTo?: ReadingId;
 }
+
+/** % of its food reserve a fish or a colony has left, on the measure the reading of all the fish has. */
+export const reserveIn = (animal: Fish | Colony): number => 100 * wellFed(animal.budget, 'sex' in animal ? fishParams(animal) : colonyParams(animal.species));
 
 /** Engine units to a billion cells. */
 const CELLS_PER_BILLION = 1000;
@@ -100,7 +116,7 @@ export const GAUGES = {
   bedPhosphate: inBed('Bed phosphate', 'phosphate'),
   bedPotassium: inBed('Bed potassium', 'potassium'),
   bedIron: inBed('Bed iron', 'iron'),
-  film: reading('film', 'Film', '%', 1),
+  film: reading('film', 'Film on the glass', '%', 1),
   greenWater: reading('green_water', 'Green water', '%', 1),
   fish: reading('fish', 'Fish', '', 0),
   fry: reading('fry', 'Fry', '', 0),
@@ -108,7 +124,7 @@ export const GAUGES = {
   fishSize: reading('fish_mass', 'Weight of a fish', 'g', 2),
   fishCondition: reading('fish_health', 'Fish condition', '%', 0),
   weakestFish: weakest('Weakest fish', 'fish_health', ({ fish }) => fish.map(({ health }) => health)),
-  fishFed: reading('fish_reserve', 'Fish well fed', '%', 0),
+  fishFed: reading('fish_reserve', 'Food reserve', '%', 0),
   crawlers: figure('Snails and shrimp', '', 0, ({ colonies }) => colonies.reduce((sum, colony) => sum + headCount(colony), 0)),
   crawlerCondition: {
     name: 'Snail and shrimp condition',
@@ -127,7 +143,7 @@ export const GAUGES = {
   amanoShrimpCondition: reading('amano_shrimp_condition', 'Amano shrimp condition', '%', 0),
   plants: reading('plants', 'Plants', '', 0),
   plantsDied: reading('plants_died', 'Plants that died', '', 0),
-  plantSize: reading('plant_size', 'Plants, full grown', '', 1, (percent) => percent / 100),
+  plantSize: reading('plant_size', 'Plant growth', '', 1, (percent) => percent / 100),
   plantCondition: reading('plant_cond', 'Plant condition', '%', 0),
   weakestPlant: weakest('Weakest plant', 'plant_cond', ({ plants }) => plants.map(({ condition }) => condition)),
   cover: reading('cover', 'Floor covered', '%', 0, (share) => share * 100),

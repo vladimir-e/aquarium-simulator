@@ -7,7 +7,7 @@ import { GAUGES, billions as inBillions, say, sayWithUnit, type GaugeId } from '
 import { speciesHeld } from './species.js';
 import type { LabTank } from '../terms.js';
 import { sayAmount } from './amounts.js';
-import { conditionsOf, judgeOf, tollsOf } from './condition.js';
+import { conditionsOf, hungerOf, judgeOf, reserveOf, tollsOf } from './condition.js';
 import { flowIn } from './flows.js';
 import { LENSES, type LeaderId, type PlaceId } from './lenses.js';
 import { HARMS, notableCost, sayHarms, sayPoints } from './tolls.js';
@@ -65,6 +65,8 @@ function growing(species: Species, { fish }: SimulationState): string | null {
 
 /** How a species has come through its last day, told of one where that is not the one its worst condition is of. */
 function faring(tank: LabTank, kind: Species): string {
+  const hunger = hungerOf(tank, kind);
+  if (isOut(hunger)) return `${hunger === 'alert' ? 'starving' : 'hungry'}, ${reserveOf(tank, kind)!.toFixed(0)}% of the reserve left`;
   const judge = judgeOf(tank, kind);
   if (!judge) return growing(kind, tank.state) ?? 'new here';
   const { toll, isWeakest } = judge;

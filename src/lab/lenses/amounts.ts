@@ -7,14 +7,16 @@ interface Amount {
   unit: string;
   /** How the unit goes on in a sentence, where it is not the unit itself. */
   inWords?: string;
+  /** What of it is weighed, where that is not all of it. */
+  as?: string;
   /** Of these to one of the ledger's, in a tank of so many liters. */
   per: (liters: number) => number;
   /** What moves too slowly to read by the hour is read at the day's pace. */
   by: 'hour' | 'day';
 }
 
-const hourly = (unit: string, per: number, inWords?: string): Amount => ({ unit, per: () => per, by: 'hour', ...(inWords && { inWords }) });
-const nitrogenIn = (weight: number): Amount => hourly('mg N', MW_N / weight, 'mg');
+const hourly = (unit: string, per: number): Amount => ({ unit, per: () => per, by: 'hour' });
+const nitrogenIn = (weight: number): Amount => ({ ...hourly('mg', MW_N / weight), as: 'as nitrogen' });
 const degrees = (unit: string): Amount => ({ unit, per: (liters) => getDkh(1, liters) * DAY, by: 'day' });
 
 const MG = hourly('mg', 1);

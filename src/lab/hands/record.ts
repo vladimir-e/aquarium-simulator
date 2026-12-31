@@ -1,6 +1,4 @@
 import type { Chore } from '../../keeper/index.js';
-import type { PresetId } from '../../presets/index.js';
-import { freshState } from '../grow/fresh.js';
 import type { DeviceId, HandId, LabTank } from '../terms.js';
 import { KEEPERS_OWN } from './chores.js';
 import { DEVICES, DEVICE_IDS, isRunning, switchOff } from './devices.js';
@@ -38,10 +36,8 @@ export function deedsOf({ history, done }: Pick<LabTank, 'history' | 'done'>): D
 /** The tick a verb was last done at, by hand or by the keeper; null where the record does not go back to it. */
 export const lastDone = (tank: LabTank, hand: HandId): number | null => deedsOf(tank).filter((deed) => deed.hand === hand).at(-1)?.tick ?? null;
 
-/**
- * The devices a tank has, running or not. The engine keeps only whether each
- * runs, so one that is off is told from one never fitted by its having run here:
- * when the tank was opened, or since by hand.
- */
-export const fittedTo = (id: PresetId, { state, done }: Pick<LabTank, 'state' | 'done'>): DeviceId[] =>
-  DEVICE_IDS.filter((device) => isRunning(state, device) || isRunning(freshState(id), device) || done.some(({ hand }) => hand === device));
+/** The devices that ran here and were switched off since, by hand or by the keeper. */
+export const stoppedIn = (tank: Pick<LabTank, 'state' | 'history' | 'done'>): DeviceId[] => {
+  const handled = new Set(deedsOf(tank).map(({ hand }) => hand));
+  return DEVICE_IDS.filter((device) => handled.has(device) && !isRunning(tank.state, device));
+};

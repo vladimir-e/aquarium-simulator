@@ -39,8 +39,8 @@ describe('the bands of a tank', () => {
     const alike = (Object.keys(FISH_SPECIES_DATA) as (keyof typeof FISH_SPECIES_DATA)[]).filter((species) => FISH_SPECIES_DATA[species].phRange[1] >= phRange[1]);
     const held = edgesOf(tankOf({ tankCapacity: 1000 }, ...alike.flatMap((species) => fishOf(1, species)))).ph!.high!;
     expect([...held.who!].sort()).toEqual(alike.filter((species) => FISH_SPECIES_DATA[species].phRange[1] === held.watch).sort());
-    expect(kin(['neon_tetra'])).toBe('neons');
-    expect(kin(['neon_tetra', 'corydoras'])).toBe('neons and corydoras');
+    expect(kin(['neon_tetra'])).toBe('neon tetras');
+    expect(kin(['neon_tetra', 'corydoras'])).toBe('neon tetras and corydoras');
     expect(kin(['neon_tetra', 'corydoras', 'guppy'])).toBe('three of the species here');
   });
 

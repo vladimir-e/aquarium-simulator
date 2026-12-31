@@ -111,7 +111,7 @@ describe('the finding', () => {
 
   it('names who a range belongs to', () => {
     const cold = tankOf({ initialTemperature: 18, filter: { enabled: true } }, ...fishOf(6, 'neon_tetra'));
-    expect(findingOf(labTankOf(cold)).lines[0]).toBe(`Neons need at least ${sayEdgeWithUnit('temperature', limitOf(edgesOf(cold).temperature!.low!))}.`);
+    expect(findingOf(labTankOf(cold)).lines[0]).toBe(`Neon tetras need at least ${sayEdgeWithUnit('temperature', limitOf(edgesOf(cold).temperature!.low!))}.`);
   });
 
   it('is calm where nothing is out, and says so of nobody', () => {
@@ -122,7 +122,7 @@ describe('the finding', () => {
   it('is of the weakest, whatever the mean of them, and its chip stands with it', () => {
     const [first, ...others] = NEONS.fish;
     const tank = labTankOf({ ...NEONS, fish: [{ ...first!, health: 5 }, ...others] });
-    expect(findingOf(tank)).toMatchObject({ lens: 'life', at: { gauge: 'weakestFish', side: 'low' }, severity: 'alert', sentence: 'The weakest neon is down to 5% condition' });
+    expect(findingOf(tank)).toMatchObject({ lens: 'life', at: { gauge: 'weakestFish', side: 'low' }, severity: 'alert', sentence: 'The weakest neon tetra is down to 5% condition' });
     expect(speciesHeld(tank).map(({ severity }) => severity)).toEqual(['alert']);
   });
 
@@ -137,24 +137,24 @@ describe('the finding', () => {
 
     it('is calm of one that has settled a little under full and swings by the day', () => {
       const { finding, line, severity, lead } = told(settled, (ago) => ({ costs: { ph: ago < 12 ? 0.4 : 0 }, earned: 0.19 }));
-      expect(finding).toMatchObject({ severity: 'safe', chip: 'Thriving', sentence: '6 fish, all in good health', lines: expect.arrayContaining(['pH took 4.8 condition from the neons in the last day, and they made it back.']) });
-      expect([line, severity, lead]).toEqual(['6 neons, none under 92, steady against pH', 'safe', 'Nothing to do']);
+      expect(finding).toMatchObject({ severity: 'safe', chip: 'Thriving', sentence: '6 fish, all in good health', lines: expect.arrayContaining(['pH took 4.8 condition from the neon tetras in the last day, and they made it back.']) });
+      expect([line, severity, lead]).toEqual(['6 neon tetras, none under 92, steady against pH', 'safe', 'Nothing to do']);
     });
 
     it('tells of one that lost more than it made back, and what took it', () => {
       const { finding, line, severity, lead } = told(settled, () => ({ costs: { nitrite: 0.35, ph: 0.02 }, earned: 0.12 }));
       expect(finding).toMatchObject({
         severity: 'watch',
-        sentence: 'The neons are losing condition',
+        sentence: 'The neon tetras are losing condition',
         lines: ['Nitrite took 8.4 condition from the weakest of them in the last day, 8.9 with the rest, more than the 2.9 it made back.', 'It is at 92% now.'],
       });
-      expect([line, severity, lead]).toEqual(['6 neons, the worst at 92, down 6.0 since yesterday: nitrite', 'watch', 'No quick fix for this']);
+      expect([line, severity, lead]).toEqual(['6 neon tetras, the worst at 92, down 6.0 since yesterday: nitrite', 'watch', 'No quick fix for this']);
     });
 
     it('names both harms where neither alone is the fall', () => {
       const { finding, line } = told(settled, () => ({ costs: { ph: 6.9 / 24, starvation: 6 / 24 }, earned: 10 / 24 }));
       expect(finding.lines[0]).toBe('pH took 6.9 condition and hunger 6.0 from the weakest of them in the last day, more than the 10.0 it made back.');
-      expect(line).toBe('6 neons, the worst at 92, down 2.9 since yesterday: pH and hunger');
+      expect(line).toBe('6 neon tetras, the worst at 92, down 2.9 since yesterday: pH and hunger');
     });
 
     it('counts the rest in where the two gravest are not the fall', () => {
@@ -165,9 +165,9 @@ describe('the finding', () => {
     it('tells the hours it has where they are fewer than a day, and only of a fall', () => {
       const falls = told(settled, () => ({ costs: { ph: 0.5 } }), 6);
       expect(falls.finding).toMatchObject({ severity: 'watch', lines: ['pH took 3.0 condition from the weakest of them in the last 6 hours, and it made nothing back.', 'It is at 92% now.'] });
-      expect([falls.line, falls.severity]).toEqual(['6 neons, the worst at 92, down 3.0 in 6 h: pH', 'watch']);
+      expect([falls.line, falls.severity]).toEqual(['6 neon tetras, the worst at 92, down 3.0 in 6 h: pH', 'watch']);
       const holds = told(settled, () => ({ costs: { ph: 0.2 }, earned: 0.1 }), 6);
-      expect([holds.finding.severity, holds.line, holds.severity]).toEqual(['safe', '6 neons, none under 92, pH took 1.2 in 6 h', 'safe']);
+      expect([holds.finding.severity, holds.line, holds.severity]).toEqual(['safe', '6 neon tetras, none under 92, pH took 1.2 in 6 h', 'safe']);
     });
 
     it('says nothing harms nobody it has no hour of', () => {
@@ -180,24 +180,24 @@ describe('the finding', () => {
       const [first, ...others] = settled.fish;
       const state = { ...settled, fish: [{ ...first!, health: 88 }, ...others] };
       const { finding } = told(state, (_, { id }) => ({ costs: { age: id === first!.id ? 0.2 : 0 } }));
-      expect(finding).toMatchObject({ severity: 'watch', sentence: 'The weakest neon is losing condition' });
+      expect(finding).toMatchObject({ severity: 'watch', sentence: 'The weakest neon tetra is losing condition' });
     });
 
     it('says how many fall, and counts none it has no hour of', () => {
       const ids = settled.fish.map(({ id }) => id);
       const fell = (falls: (i: number) => boolean, isHere: (i: number) => boolean = () => true): Told =>
         told(settled, (_, { id }) => (isHere(ids.indexOf(id)) ? { costs: { ph: falls(ids.indexOf(id)) ? 0.2 : 0 } } : null));
-      expect(fell(() => true).finding.sentence).toBe('The neons are losing condition');
-      expect(fell((i) => i < 2).finding.sentence).toBe('Some of the neons are losing condition');
-      expect(fell(() => true, (i) => i === 0).finding).toMatchObject({ sentence: 'The weakest neon is losing condition', lines: [expect.stringMatching(/^pH took 4\.8 condition from it /), 'It is at 92% now.'] });
-      expect(fell(() => true, (i) => i !== 0).finding.sentence).toBe('Some of the neons are losing condition');
+      expect(fell(() => true).finding.sentence).toBe('The neon tetras are losing condition');
+      expect(fell((i) => i < 2).finding.sentence).toBe('Some of the neon tetras are losing condition');
+      expect(fell(() => true, (i) => i === 0).finding).toMatchObject({ sentence: 'The weakest neon tetra is losing condition', lines: [expect.stringMatching(/^pH took 4\.8 condition from it /), 'It is at 92% now.'] });
+      expect(fell(() => true, (i) => i !== 0).finding.sentence).toBe('Some of the neon tetras are losing condition');
     });
 
     it('says of one that it is one, where the worst condition is another’s', () => {
       const state = { ...settled, fish: settled.fish.map((fish, i) => ({ ...fish, health: i === 0 ? 85 : 95 })) };
       const { finding, line } = told(state, (_, { id }) => ({ costs: { ph: id === state.fish[3]!.id ? 0.1 : 0 } }));
-      expect(finding).toMatchObject({ sentence: 'One of the neons is losing condition', lines: [expect.stringContaining('2.4 condition from it'), 'It is at 95% now.'] });
-      expect(line).toBe('6 neons, the worst at 85, one is down 2.4 since yesterday: pH');
+      expect(finding).toMatchObject({ sentence: 'One of the neon tetras is losing condition', lines: [expect.stringContaining('2.4 condition from it'), 'It is at 95% now.'] });
+      expect(line).toBe('6 neon tetras, the worst at 85, one is down 2.4 since yesterday: pH');
     });
 
     it('says one settles, and nothing is wrong', () => {
@@ -211,13 +211,13 @@ describe('the finding', () => {
 
     it('is of a fish on its own as of one', () => {
       const { finding } = told({ ...settled, fish: settled.fish.slice(0, 1) }, () => ({ costs: { ph: 0.2 } }));
-      expect(finding).toMatchObject({ sentence: 'The neon is losing condition', lines: ['pH took 4.8 condition from it in the last day, and it made nothing back.', 'It is at 92% now.'] });
+      expect(finding).toMatchObject({ sentence: 'The neon tetra is losing condition', lines: ['pH took 4.8 condition from it in the last day, and it made nothing back.', 'It is at 92% now.'] });
     });
 
     it('tells what the figure out of its band cost beside what else took from them', () => {
       const hard = { ...settled, resources: { ...settled.resources, kh: settled.resources.kh * 2.4 } };
       const tank = labTankOf(hard, { day: livedDay(hard, () => ({ costs: { ph: 4.8 / 24, starvation: 8.1 / 24 }, earned: 10 / 24 })) });
-      expect(findingOf(tank, 'buffer')).toMatchObject({ at: { gauge: 'ph', side: 'high' }, lines: expect.arrayContaining(['It took 4.8 condition and hunger 8.1 from the neons in the last day, more than the 10.0 they made back.']) });
+      expect(findingOf(tank, 'buffer')).toMatchObject({ at: { gauge: 'ph', side: 'high' }, lines: expect.arrayContaining(['It took 4.8 condition and hunger 8.1 from the neon tetras in the last day, more than the 10.0 they made back.']) });
     });
   });
 
@@ -325,7 +325,7 @@ describe('a tank everyone has died in', () => {
   it('says who died and when, first of all and in its Life', () => {
     for (const finding of [findingOf(dead), findingOf(dead, 'life')]) {
       expect(finding).toMatchObject({ lens: 'life', severity: 'alert', sentence: 'Everything here has died' });
-      expect(finding.lines).toEqual(['The last of the neons died on day 12, 4 hours ago.', `In the day before, nitrite reached ${sayWithUnit('nitrite', 9)}.`]);
+      expect(finding.lines).toEqual(['The last of the neon tetras died on day 12, 4 hours ago.', `In the day before, nitrite reached ${sayWithUnit('nitrite', 9)}.`]);
     }
   });
 

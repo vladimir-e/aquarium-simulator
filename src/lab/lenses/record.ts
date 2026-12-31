@@ -52,9 +52,10 @@ function domainOf(id: GaugeId, values: number[], { low, high }: Ends): readonly 
   const middle = (least + most) / 2;
   [least, most] = [Math.min(least, middle - span / 2), Math.max(most, middle + span / 2)];
   if (low > least - span * IN_REACH) least = Math.min(least, low);
+  most = Math.max(most, low);
   if (high !== undefined && high < most + span * IN_REACH) most = Math.max(most, high);
   const air = (most - least) * 0.08;
-  return [least - air, most + air];
+  return [Math.max(0, least - air), most + air];
 }
 
 function endsOf(id: GaugeId, edges: Edges): Ends {

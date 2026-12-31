@@ -3,9 +3,10 @@ import { severityOf, sideOut, type Edge, type Edges, type Severity, type Side } 
 import type { GaugeId, Reads } from '../bands/gauges.js';
 import type { Species } from '../draw/catalogue.js';
 import { DAY } from '../figures.js';
+import { stoppedIn } from '../hands/record.js';
 import { once } from '../once.js';
-import type { LabTank } from '../terms.js';
-import { courseOf } from './condition.js';
+import type { DeviceId, LabTank } from '../terms.js';
+import { courseOf, hungerOf, reserveOf } from './condition.js';
 import { recordOf, standingOf, type Loss } from './standing.js';
 
 /** Every figure a tank is judged by, gravest first: of two as far out, the first is the finding. */
@@ -78,8 +79,8 @@ const byGravity = (a: Pick<Out, 'gauge' | 'severity' | 'far'>, b: Pick<Out, 'gau
 /** Every figure out of its band, the most wrong first. */
 export const outsOf = (reads: Reads, edges: Edges): Out[] => JUDGED.flatMap((gauge) => outOf(gauge, reads[gauge], edges) ?? []).sort(byGravity);
 
-/** Something wrong with a tank: a figure out of its band, somebody who died out, or some whose condition falls by the day inside its band. */
-export type Wrong = Out & { lost?: Loss; falling?: Species[] };
+/** Something wrong with a tank: a figure out of its band, somebody who died out, some whose condition falls by the day inside its band, or some who go hungrier than the fish together do. `stopped` are the devices whose standing still may be behind it. */
+export type Wrong = Out & { lost?: Loss; falling?: Species[]; hungry?: Species[]; stopped?: DeviceId[] };
 
 function fallingIn(tank: LabTank): Wrong[] {
   const { fish, colonies, plants } = tank.state;
@@ -92,6 +93,19 @@ function fallingIn(tank: LabTank): Wrong[] {
   });
 }
 
+function hungryIn(tank: LabTank): Wrong[] {
+  const { reads, edges } = standingOf(tank);
+  const edge = edges.fishFed?.low;
+  const all = outOf('fishFed', reads.fishFed, edges);
+  if (!edge || all?.severity === 'alert') return [];
+  const { fish, colonies } = tank.state;
+  const hungry = [...new Set([...fish, ...colonies].map(({ species }): Species => species))]
+    .filter((species) => hungerOf(tank, species) !== 'safe')
+    .sort((a, b) => reserveOf(tank, a)! - reserveOf(tank, b)!);
+  const out = hungry[0] && outOf('fishFed', reserveOf(tank, hungry[0]), edges);
+  return out && out.severity !== all?.severity ? [{ ...out, hungry: hungry.filter((species) => hungerOf(tank, species) === out.severity) }] : [];
+}
+
 /**
  * Everything wrong with a tank, the most wrong first. Where nobody is left the
  * dead come before all else; where somebody is, after whatever still harms them.
@@ -102,7 +116,8 @@ export const wrongsOf = once((tank: LabTank): Wrong[] => {
     const loss = lost.find(({ gauges }) => gauges[0] === out.gauge);
     return loss ? { ...out, lost: loss, far: isEmpty ? Infinity : 1 } : out;
   });
-  return [...outs, ...fallingIn(tank)].sort(byGravity);
+  const stopped = stoppedIn(tank);
+  return [...outs, ...fallingIn(tank), ...hungryIn(tank)].map((wrong) => (stopped.length > 0 ? { ...wrong, stopped } : wrong)).sort(byGravity);
 });
 
 /** A figure out of its band at a sample, by the bands of who lived there then. */

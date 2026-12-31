@@ -8,7 +8,7 @@ import { fishOf, labTankOf, livedDay, tankOf } from '../testing.js';
 import { courseOf, judgeOf } from './condition.js';
 
 const NEONS = tankOf({ filter: { enabled: true } }, ...fishOf(4, 'neon_tetra'));
-/** The neons at these conditions. */
+/** The neon tetras at these conditions. */
 const at = (...healths: number[]): SimulationState => ({ ...NEONS, fish: healths.map((health, i) => ({ ...NEONS.fish[i]!, health })) });
 const less = (state: SimulationState, i: number): SimulationState => ({ ...state, fish: state.fish.filter((_, each) => each !== i) });
 const course = (tank: LabTank): string | null => courseOf(tank, 'neon_tetra');

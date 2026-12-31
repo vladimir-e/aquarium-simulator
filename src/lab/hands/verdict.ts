@@ -133,20 +133,25 @@ export function verdict(now: Stand, after: Stand, run: { left: Forecast; done: F
   return { harm: false, text: worse ? `${worse.text} ${relief.text}` : [relief.text, relief.otherwise].filter(Boolean).join(' ') };
 }
 
-const hourSays = (fromHour: number, ahead: number): string => {
+export const hourSays = (fromHour: number, ahead: number): string => {
   const hour = fromHour + ahead;
   return `${hourName(hour % DAY)} ${['today', 'tomorrow', 'the day after'][Math.floor(hour / DAY)]!}`;
 };
 
-/** How a figure's two days compare, once both are run. They have met only once they stay together a whole day: many a figure crosses itself every morning. */
+/** Hours after which an act makes no more difference to a figure; null for one still apart at the end of its two days. They have met only once they stay together a whole day: many a figure crosses itself every morning. */
+export function meetsAfter(id: GaugeId, left: Hours, done: Hours): number | null {
+  const last = left.map((value, hour) => Math.abs((value ?? 0) - (done[hour] ?? 0)) >= 10 ** -GAUGES[id].digits).lastIndexOf(true);
+  return last < left.length - 1 - DAY ? last + 1 : null;
+}
+
+/** How a figure's two days compare, once both are run. */
 export function outcome(id: GaugeId, left: Hours, done: Hours, fromHour: number): string {
+  const met = meetsAfter(id, left, done);
+  if (met === 0) return `It makes no difference to ${inSentence(id)}.`;
+  if (met !== null) return `By ${hourSays(fromHour, met)} it makes no difference.`;
   const apart = left.map((value, hour) => Math.abs((value ?? 0) - (done[hour] ?? 0)));
-  const least = 10 ** -GAUGES[id].digits;
-  const last = apart.map((gap) => gap >= least).lastIndexOf(true);
-  if (last === -1) return `It makes no difference to ${inSentence(id)}.`;
-  if (last < left.length - 1 - DAY) return `By ${hourSays(fromHour, last + 1)} it makes no difference.`;
-  const says = (hour: number): string => `${sayWithUnit(id, done[hour] ?? null)}, not ${say(id, left[hour])}`;
   const widest = apart.indexOf(Math.max(...apart));
   const end = apart.length - 1;
-  return apart[end]! >= apart[widest]! / 2 ? `In two days ${says(end)}.` : `The most it changes is at ${hourSays(fromHour, widest)}: ${says(widest)}.`;
+  const says = (hour: number, when: string): string => `${sayWithUnit(id, done[hour] ?? null)} ${when}, ${say(id, left[hour])} if you leave it.`;
+  return apart[end]! >= apart[widest]! / 2 ? says(end, 'in two days') : says(widest, `at ${hourSays(fromHour, widest)}`);
 }

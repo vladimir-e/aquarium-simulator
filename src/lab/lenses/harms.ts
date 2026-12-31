@@ -24,7 +24,7 @@ import { lightOf } from './limits.js';
 export interface Harm {
   /** The reading it is read under, for a plant what it runs shortest of; none for one nothing in the tank sets. */
   reading: ReadingId | null | ((state: SimulationState, at: number) => ReadingId);
-  /** The part of an animal it takes, and of a plant; left out where the engine never charges it to one. */
+  /** The part of an animal it takes, and of a plant; left out where the engine never charges it to one, and for age, that is no fault of any part. */
   organ?: Organ;
   leaf?: LeafPlace;
 }
@@ -68,7 +68,7 @@ export const HARM_AT: Record<string, Harm> = {
   gh: { reading: 'gh', organ: 'skin', leaf: 'leaves' },
   shell: { reading: 'kh', organ: 'skin' },
   temperature: { reading: 'temp', organ: 'body' },
-  age: { reading: null, organ: 'body' },
+  age: { reading: null },
   starvation: { reading: 'food', organ: 'reserve', leaf: 'base' },
   waterLevel: { reading: 'level', organ: 'tail' },
   flow: { reading: 'filter_flow', organ: 'tail' },

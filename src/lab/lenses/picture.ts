@@ -270,6 +270,15 @@ function clearest(boxes: readonly Box[], edges: Box, taken: readonly Box[]): Box
   return best;
 }
 
+/** Pixels a glass's ticks stand out of it. */
+const TICK = 6;
+
+/** A place as near as can be to where it was, so far from every edge. */
+const kept = ([x, y]: Point, room: number, edges: Box): Point => [
+  Math.max(edges.x + room, Math.min(edges.x + edges.width - room, x)),
+  Math.max(edges.y + room, Math.min(edges.y + edges.height - room, y)),
+];
+
 const boxAt = ([x, y]: Point, width: number): Box => ({ x: x - width / 2, y: y - LABEL_HEIGHT / 2, width, height: LABEL_HEIGHT });
 
 /** On a ribbon, and then to either side of it. */
@@ -392,13 +401,15 @@ export function pictureOf({ lens, tank, scene, shot, room, measure }: Subject): 
   const places = placesOf(ground);
   const { edges, reads: read } = standingOf(tank);
   const states = statesOf(read, edges);
-  const here = lens.vessels.filter(({ id, onlyOut }) => read[id] !== null && (!onlyOut || isOut(states[id])));
+  const here = lens.vessels.filter(({ id, onlyOut, only }) => read[id] !== null && (!onlyOut || isOut(states[id])) && (!only || only === (room.isBare ? 'small' : 'large')));
   const { flows, rest } = hour ? flowsOf({ ...lens, vessels: here }, hour) : { flows: [], rest: [] };
 
   const vessels = here.map((spec): PlacedVessel => {
     const { id, name = GAUGES[id].name } = spec;
-    const { at: [x, y], across } = placeVessel(spec, ground);
+    const placed = placeVessel(spec, ground);
+    const { across } = placed;
     const radius = px(spec.large ? RADIUS.large : RADIUS.usual);
+    const [x, y] = room.isBare ? kept(placed.at, radius + TICK, room.edges) : placed.at;
     const value = read[id]!;
     const measured = measureOf(id, edges);
     const { low, high } = edges[id] ?? {};

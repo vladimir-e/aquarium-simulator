@@ -66,6 +66,8 @@ export interface VesselSpec {
   name?: string;
   /** Drawn only while it is out of its band: its leaders tell it otherwise. */
   onlyOut?: true;
+  /** The one arrangement it is drawn in, where that is not both: the small tank has no names, so there a lens keeps to the figure it is known by. */
+  only?: 'small' | 'large';
 }
 
 export type LeaderId = 'filterBacteria' | 'glassBacteria' | 'rot' | 'wood' | 'filterFlow' | 'plantLight' | 'algae' | 'species';
@@ -251,9 +253,10 @@ export const LENSES = {
     name: 'Light',
     readings: ['light', 'floor_par', 'cover', 'shade', 'po4', 'k', 'fe', 'green_water', 'film'],
     vessels: [
-      { id: 'phosphate', stock: 'phosphate', at: [-0.3, 0.66] },
-      { id: 'potassium', stock: 'potassium', at: [-0.06, 0.74] },
-      { id: 'iron', stock: 'iron', at: [0.3, 0.7] },
+      { id: 'light', at: [-0.08, 0.76], large: true, only: 'small' },
+      { id: 'phosphate', stock: 'phosphate', at: [-0.3, 0.66], only: 'large' },
+      { id: 'potassium', stock: 'potassium', at: [-0.06, 0.74], only: 'large' },
+      { id: 'iron', stock: 'iron', at: [0.3, 0.7], only: 'large' },
     ],
     flows: [...plantFood('phosphate', 0.16), ...plantFood('potassium', 0.12), ...plantFood('iron', -0.12)],
     leaders: ['algae', 'plantLight'],

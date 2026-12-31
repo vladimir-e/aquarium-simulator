@@ -1,17 +1,18 @@
 import { getHourOfDay, type SimulationState } from '../../index.js';
 import type { ReadingId } from '../../readings/index.js';
 import { isOut, severityOf, sideOut, type Severity } from '../bands/bands.js';
-import { GAUGES, gaugeOf, say, sayWithUnit, type GaugeId } from '../bands/gauges.js';
+import { GAUGES, gaugeOf, say, sayWithUnit, type Gauge, type GaugeId } from '../bands/gauges.js';
 import { isAnimal, type Species } from '../draw/catalogue.js';
 import type { Control } from '../hands/hand.js';
 import type { Forecast, Hours } from '../hands/forecast.js';
 import { DEVICE_IDS } from '../hands/devices.js';
 import { HANDS, reached, titleOf, type Act } from '../hands/index.js';
-import { outcome } from '../hands/verdict.js';
-import { memberOf, tollOn } from '../lenses/condition.js';
+import { stoppedIn } from '../hands/record.js';
+import { hourSays, meetsAfter, outcome } from '../hands/verdict.js';
+import { hungerOf, memberOf, tollOn } from '../lenses/condition.js';
 import { JUDGED_AS, isJudged, outOf, type Judged, type Out } from '../lenses/judging.js';
 import { limitsOf, nearerSide } from '../lenses/limits.js';
-import { allowed, harmOf, isWorthIt, putsRight, waysOf } from '../lenses/mends.js';
+import { allowed, costOf, harmOf, isRestart, isWorthIt, onlyGrows, putsRight, restartsFor, waysOf, type Harm } from '../lenses/mends.js';
 import { once } from '../once.js';
 import { speciesHeld } from '../lenses/species.js';
 import { standingOf } from '../lenses/standing.js';
@@ -89,30 +90,48 @@ function actsAgainst(by: string, species: Species, tank: LabTank): readonly Act[
   if (EASES[by]) return EASES[by][isAnimal(species) ? 'animal' : 'plant'];
   const limit = limitsOf(tank, species).find(({ harm }) => harm === by);
   const gauge = limit && gaugeOf(limit.reading);
-  return gauge && isJudged(gauge) ? putsRight(gauge, nearerSide(limit)) : [];
+  return gauge && isJudged(gauge) ? [...restartsFor(gauge, stoppedIn(tank)), ...putsRight(gauge, nearerSide(limit))] : [];
 }
 
+/** The figures a place is read by: its own, or those a species is harmed by. */
+const figuresOf = (place: Place, tank: LabTank): GaugeId[] =>
+  isSpecies(place) ? limitsOf(tank, place).flatMap(({ harm, reading }) => (costsOf(place, tank).includes(harm) ? [gaugeOf(reading)] : [])) : [gaugeOf(place)];
+
+const isHungry = (species: Species, tank: LabTank): boolean => isOut(hungerOf(tank, species));
+
+/** Hunger comes before what it costs: a reserve that is nearly gone is to be filled before it takes a point. */
 const actsFor = (species: Species, tank: LabTank): Act[] =>
-  costsOf(species, tank)
+  [...new Set([...(isHungry(species, tank) ? ['starvation'] : []), ...costsOf(species, tank)])]
     .filter((by) => by !== 'age')
     .slice(0, GRAVEST)
     .flatMap((by) => actsAgainst(by, species, tank));
+
+/** The one species a place is of: its own section, or the condition of its colony. */
+function kindOf(place: Place, tank: LabTank): Species | null {
+  if (isSpecies(place)) return place;
+  const isOne = isConditionOf(place);
+  return isOne ? (tank.state.colonies.find(({ species }) => isOne(species))?.species ?? null) : null;
+}
 
 /** The figure a reading is judged by, and the side of its band it is out on: null where it is in it. */
 function wrongAt(reading: ReadingId, tank: LabTank): Out | null {
   const { reads, edges } = standingOf(tank);
   const gauge = gaugeOf(reading);
   const judged = isJudged(gauge) ? gauge : (JUDGED_AS as Partial<Record<GaugeId, Judged>>)[gauge];
-  return judged && sideOut(gauge, reads[gauge], edges) !== null ? outOf(judged, reads[judged], edges) : null;
+  if (!judged || sideOut(gauge, reads[gauge], edges) === null) return null;
+  return outOf(judged, reads[judged === 'crawlerCondition' ? gauge : judged], edges);
 }
 
 /** The acts a place may be put right by, or that move a reading nothing is wrong with. */
 function actsOn(place: Place, tank: LabTank): readonly Act[] {
-  if (isSpecies(place)) return actsFor(place, tank);
+  const own = kindOf(place, tank);
+  if (own && (isSpecies(place) || wrongAt(place, tank))) return actsFor(own, tank);
+  if (isSpecies(place)) return [];
   const wrong = wrongAt(place, tank);
-  if (!wrong) return WORDS[place].acts;
+  const restarts = restartsFor(gaugeOf(place), stoppedIn(tank));
+  if (!wrong) return [...restarts, ...WORDS[place].acts];
   const isOne = isConditionOf(place);
-  return isOne ? speciesHeld(tank).flatMap(({ species }) => (isOne(species) ? actsFor(species, tank) : [])) : putsRight(wrong.gauge, wrong.side);
+  return [...restarts, ...(isOne ? speciesHeld(tank).flatMap(({ species }) => (isOne(species) ? actsFor(species, tank) : [])) : putsRight(wrong.gauge, wrong.side))];
 }
 
 /** Every act that might move a reading, or ease what harms a species: whether it does is for the engine to say. */
@@ -130,6 +149,8 @@ export interface Tried {
 export interface Answer {
   remedy: Remedy;
   result: string;
+  /** What it costs on the way there, for what is worth doing all the same. */
+  cost?: string;
 }
 
 /** What there is to do about a place, once every act has been tried. */
@@ -147,27 +168,46 @@ function resultFor(reading: ReadingId, reach: Reach, { state }: Pick<LabTank, 's
   const gauge = gaugeOf(reading);
   const [before, after] = [GAUGES[gauge].read(state), GAUGES[gauge].read(reached(state, reach))];
   const atOnce = say(gauge, before) === say(gauge, after) ? null : `${say(gauge, before)} to ${sayWithUnit(gauge, after)} at once.`;
+  const met = meetsAfter(gauge, left[gauge], done[gauge]);
+  if (atOnce && met !== null) return `${atOnce} Back where it would have been by ${hourSays(getHourOfDay(state), met)}.`;
   const moved = apart(left[gauge], done[gauge]).map(Math.abs);
-  const isMostAtOnce = moved[0] === Math.max(...moved) && moved.at(-1)! >= 10 ** -GAUGES[gauge].digits;
-  const later = atOnce && isMostAtOnce ? `In two days ${sayWithUnit(gauge, done[gauge].at(-1)!)}, not ${say(gauge, left[gauge].at(-1))}.` : outcome(gauge, left[gauge], done[gauge], getHourOfDay(state));
+  const isMostAtOnce = moved[0] === Math.max(...moved);
+  if (atOnce && isMostAtOnce && moved.at(-1)! < 10 ** -GAUGES[gauge].digits) return atOnce;
+  const later = atOnce && isMostAtOnce ? `${sayWithUnit(gauge, done[gauge].at(-1)!)} in two days, ${say(gauge, left[gauge].at(-1))} if you leave it.` : outcome(gauge, left[gauge], done[gauge], getHourOfDay(state));
   return [atOnce, later].filter(Boolean).join(' ');
 }
 
-/** How far an act moves a reading over its two days: toward its band where it is out of it, and either way where it is not. */
+/** Points of a condition, or of a reserve, an act has to be good for in two days to be worth a word. */
+const SPARES = 1.5;
+
+/** How far a reading in its band has to be moved to be worth offering, by the last of its figures. */
+const NOTICED = 1.5;
+
+const isCondition = (reading: ReadingId): boolean => isConditionOf(reading) !== undefined;
+
+/** How far an act moves a reading over its two days: toward its band where it is out of it, and either way where it is not. Nothing where the two are soon the same again. */
 function effectOn(reading: ReadingId, wrong: Out | null, left: Forecast, done: Forecast): number {
   const gauge = gaugeOf(reading);
   const moved = apart(left[gauge], done[gauge]);
-  if (Math.max(...moved.map(Math.abs)) < 10 ** -GAUGES[gauge].digits) return 0;
-  if (!wrong) return Math.abs(mean(moved));
-  return isWorthIt(wrong, left[wrong.gauge], done[wrong.gauge]) ? (wrong.side === 'low' ? 1 : -1) * mean(moved) : 0;
+  const { unit, digits }: Gauge = GAUGES[gauge];
+  const isCount = unit === '' && digits === 0;
+  const least = isCondition(reading) ? SPARES : (wrong || isCount ? 1 : NOTICED) * 10 ** -digits;
+  const [most, end] = [Math.max(...moved.map(Math.abs)), Math.abs(moved.at(-1)!)];
+  if ((end >= most / 2 ? end : most) < least) return 0;
+  if (wrong) return isWorthIt(wrong, left[wrong.gauge], done[wrong.gauge]) ? (wrong.side === 'low' ? 1 : -1) * mean(moved) : 0;
+  if (meetsAfter(gauge, left[gauge], done[gauge]) !== null) return 0;
+  return onlyGrows(gauge) ? mean(moved) : Math.abs(mean(moved));
 }
 
-/** Points of condition an act has to spare in two days to be worth its while. */
-const SPARES = 0.3;
-
-function easing(species: Species, left: Forecast, done: Forecast): { effect: number; result: string } {
-  const [was, is] = [left, done].map(({ weakest }) => weakest[species]?.at(-1) ?? 0) as [number, number];
-  return { effect: is - was >= SPARES ? is - was : 0, result: `In two days ${is.toFixed(1)}, not ${was.toFixed(1)}.` };
+/** What an act does for the weakest of a species, or for the reserve of one that goes hungry: it is filled long before a point is made back. */
+function easing(species: Species, tank: LabTank, left: Forecast, done: Forecast): { effect: number; result: string } {
+  const after = (run: Forecast, of: 'weakest' | 'fed'): number => run[of][species]?.at(-1) ?? 0;
+  const told = (of: 'weakest' | 'fed', what: string): { effect: number; result: string } => {
+    const [was, is] = [after(left, of), after(done, of)];
+    return { effect: is - was > SPARES ? is - was : 0, result: `${what} ${is.toFixed(0)}${of === 'fed' ? '%' : ''} in two days, ${was.toFixed(0)} if you leave it.` };
+  };
+  const condition = told('weakest', 'Condition');
+  return condition.effect > 0 || !isHungry(species, tank) ? condition : told('fed', 'Reserve');
 }
 
 /** How badly a place stands: null for one in its band, or with none. */
@@ -179,10 +219,12 @@ function severityAt(place: Place, tank: LabTank): Severity | null {
 
 function nothingFor(costs: readonly string[]): string {
   if (costs.length === 0) return 'Nothing. No harm here is costing it anything.';
-  return costs.every((by) => by === 'age') ? 'Nothing. Only its age is costing it.' : 'Nothing a hand does here eases what is costing it.';
+  return costs.every((by) => by === 'age') ? 'Nothing. Only its age is costing it.' : 'Nothing you can do eases what is costing it.';
 }
 
-/** What helps, most first, by the engine's own two days ahead: an act that changes nothing in them is left out, and so is one that harms anything else here. */
+const NO_CURE = { isHarm: 'Nothing you can do in two days helps without hurting something else.', isIdle: 'Nothing you can do makes much difference within two days.' } as const;
+
+/** What helps, most first, by the engine's own two days ahead: an act that changes nothing in them is left out, and so is one that harms anything else here. A device that was stopped comes before them all, with what starting it costs. */
 export function adviceOn(place: Place, tank: LabTank, isRunning: boolean, tried: (remedy: Remedy) => Tried): Advice {
   const severity = severityAt(place, tank);
   const wrong = severity !== null;
@@ -190,27 +232,36 @@ export function adviceOn(place: Place, tank: LabTank, isRunning: boolean, tried:
   if (isSpecies(place) && !wrong) return { heading, says: nothingFor(costsOf(place, tank)), answers: [] };
   const remedies = remediesFor(tank, place);
   const isSafe = !isSpecies(place) && severityOf(gaugeOf(place), standingOf(tank).reads[gaugeOf(place)], standingOf(tank).edges) === 'safe';
-  const none = {
+  const none = (why: keyof typeof NO_CURE): Advice => ({
     heading,
     answers: [],
-    says: wrong ? 'Nothing a hand does here helps within two days without doing harm.' : isSafe ? 'Nothing is wrong, and nothing worth doing here moves it within two days.' : 'Nothing worth doing here moves it within two days.',
-  };
-  if (remedies.length === 0) return none;
+    says: wrong ? NO_CURE[why] : `${isSafe ? 'It is in its band, and nothing' : 'Nothing'} worth doing here moves it within two days.`,
+  });
+  if (remedies.length === 0) return none('isIdle');
   if (isRunning) return { heading, says: `Pause to see what ${wrong ? 'helps' : 'moves it'}.`, answers: [] };
   const runs = remedies.map((remedy) => ({ remedy, ...tried(remedy) }));
   if (runs.some(({ left, done }) => left === undefined || done === undefined)) return { heading, says: `Trying ${remedies.length === 1 ? 'one act' : `${remedies.length} acts`} two days ahead…`, answers: [] };
   const mended = isSpecies(place) ? null : wrongAt(place, tank);
-  const moving = runs.flatMap(({ remedy, left, done }) => {
-    if (!left || !done) return [];
-    const told = isSpecies(place) ? easing(place, left, done) : { effect: effectOn(place, mended, left, done), result: resultFor(place, remedy.reach, tank, left, done) };
-    return told.effect > 0 ? [{ remedy, ...told, harm: harmOf(mended, tank.state, reached(tank.state, remedy.reach), { left, done }) }] : [];
-  });
+  const own = wrong ? kindOf(place, tank) : null;
+  const [figures, stopped] = [figuresOf(place, tank), stoppedIn(tank)];
+  const [restarts, moving] = [[], []] as [Answer[], { remedy: Remedy; effect: number; result: string; harm: Harm }[]];
+  for (const { remedy, left, done } of runs) {
+    if (!left || !done) continue;
+    const after = reached(tank.state, remedy.reach);
+    const told = own ? easing(own, tank, left, done) : { effect: effectOn(place as ReadingId, mended, left, done), result: resultFor(place as ReadingId, remedy.reach, tank, left, done) };
+    if (figures.some((gauge) => isRestart(remedy.reach, gauge, stopped)) && (told.effect > 0 || !standingOf(tank).isEmpty)) {
+      const cost = costOf(tank.state, after, { left, done });
+      restarts.push({ remedy, result: told.result, ...(cost && { cost }) });
+    } else if (told.effect > 0) moving.push({ remedy, ...told, harm: harmOf(mended, tank.state, after, { left, done }) });
+  }
   const hands = [...new Set(moving.map(({ remedy }) => remedy.reach.hand))];
-  const answers = hands
-    .flatMap((hand) => allowed(moving.filter(({ remedy }) => remedy.reach.hand === hand), severity).sort((a, b) => b.effect - a.effect).slice(0, 1))
-    .sort((a, b) => b.effect - a.effect)
-    .slice(0, ROOM)
-    .map(({ remedy, result }): Answer => ({ remedy, result }));
-  if (answers.length === 0) return runs.every(({ left, done }) => !left || !done) ? { heading, says: 'The two days ahead did not run.', answers } : none;
-  return { heading, says: isSafe ? 'Nothing is wrong with it.' : null, answers };
+  const answers = [
+    ...restarts,
+    ...hands
+      .flatMap((hand) => allowed(moving.filter(({ remedy }) => remedy.reach.hand === hand), severity).sort((a, b) => b.effect - a.effect).slice(0, 1))
+      .sort((a, b) => b.effect - a.effect)
+      .map(({ remedy, result }): Answer => ({ remedy, result })),
+  ].slice(0, ROOM);
+  if (answers.length === 0) return runs.every(({ left, done }) => !left || !done) ? { heading, says: 'The two days ahead did not run.', answers } : none(moving.length > 0 ? 'isHarm' : 'isIdle');
+  return { heading, says: isSafe ? 'It is in its band.' : null, answers };
 }

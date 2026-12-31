@@ -29,7 +29,7 @@ import {
   type RinseWater,
   type SimulationState,
 } from '../../index.js';
-import { fahrenheit, gallons } from '../figures.js';
+import { fahrenheit, gallons, inGallons } from '../figures.js';
 import { RATION } from '../../presets/index.js';
 import { READINGS } from '../../readings/index.js';
 import { inches } from '../scene/box.js';
@@ -213,7 +213,7 @@ export const CARE: Record<ActionType, Hand> = {
 
   topOff: hand<object>({
     name: 'Top off',
-    start: ({ resources, tank }) => (resources.water / tank.capacity > 0.9995 ? 'full' : {}),
+    start: ({ resources, tank }) => (inGallons(tank.capacity - resources.water) < 0.05 ? 'full' : {}),
     do: (state) => act(state, { type: 'topOff' }),
     refusal: () => 'The tank is full to the brim.',
     title: (_, { resources, tank }) => `Top off with ${gallons(tank.capacity - resources.water, 1)}`,

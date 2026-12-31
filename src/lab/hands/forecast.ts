@@ -1,5 +1,5 @@
 import type { Species } from '../draw/catalogue.js';
-import { GAUGE_IDS, readAll, type GaugeId, type Reads } from '../bands/gauges.js';
+import { GAUGE_IDS, readAll, reserveIn, type GaugeId } from '../bands/gauges.js';
 import type { SimulationState } from '../../index.js';
 import { live, type Life } from './keeping.js';
 
@@ -8,33 +8,33 @@ export const HOURS_AHEAD = 48;
 
 export type Hours = readonly (number | null)[];
 
-/** Every gauge by the hour, the hour it starts from first, and the weakest condition of each species. */
-export type Forecast = Record<GaugeId, Hours> & { weakest: Partial<Record<Species, Hours>> };
+type BySpecies<T> = Partial<Record<Species, T>>;
 
-function weakestIn({ fish, colonies, plants }: SimulationState): Partial<Record<Species, number>> {
-  const least: Partial<Record<Species, number>> = {};
-  const count = (species: Species, condition: number): void => {
-    least[species] = Math.min(least[species] ?? condition, condition);
-  };
-  for (const { species, health } of fish) count(species, health);
-  for (const { species, condition } of [...colonies, ...plants]) count(species, condition);
+/** Every gauge by the hour, the hour it starts from first, and of each species its weakest condition and the lowest reserve of its animals. */
+export type Forecast = Record<GaugeId, Hours> & { weakest: BySpecies<Hours>; fed: BySpecies<Hours> };
+
+function leastOf(each: readonly { species: Species; value: number }[]): BySpecies<number> {
+  const least: BySpecies<number> = {};
+  for (const { species, value } of each) least[species] = Math.min(least[species] ?? value, value);
   return least;
 }
 
+const weakestIn = ({ fish, colonies, plants }: SimulationState): BySpecies<number> =>
+  leastOf([...fish.map(({ species, health }) => ({ species, value: health })), ...[...colonies, ...plants].map(({ species, condition }) => ({ species, value: condition }))]);
+
+const fedIn = ({ fish, colonies }: SimulationState): BySpecies<number> => leastOf([...fish, ...colonies].map((one) => ({ species: one.species, value: reserveIn(one) })));
+
+const byHour = (lived: readonly BySpecies<number>[]): BySpecies<Hours> =>
+  Object.fromEntries([...new Set(lived.flatMap((least) => Object.keys(least) as Species[]))].map((species) => [species, lived.map((least) => least[species] ?? null)]));
+
 /** The two days this tank has ahead of it, lived through by the engine. */
 export function forecast(life: Life): Forecast {
-  const hours: Reads[] = [readAll(life.state)];
-  const lived = [weakestIn(life.state)];
-  live(life, {
-    untilTick: life.state.tick + HOURS_AHEAD,
-    observe: (tank) => {
-      hours.push(readAll(tank));
-      lived.push(weakestIn(tank));
-    },
-  });
-  const species = [...new Set(lived.flatMap((least) => Object.keys(least)))] as Species[];
+  const lived = [life.state];
+  live(life, { untilTick: life.state.tick + HOURS_AHEAD, observe: (tank) => void lived.push(tank) });
+  const reads = lived.map(readAll);
   return {
-    ...(Object.fromEntries(GAUGE_IDS.map((id) => [id, hours.map((reads) => reads[id])])) as unknown as Record<GaugeId, Hours>),
-    weakest: Object.fromEntries(species.map((each) => [each, lived.map((least) => least[each] ?? null)])),
+    ...(Object.fromEntries(GAUGE_IDS.map((id) => [id, reads.map((hour) => hour[id])])) as unknown as Record<GaugeId, Hours>),
+    weakest: byHour(lived.map(weakestIn)),
+    fed: byHour(lived.map(fedIn)),
   };
 }

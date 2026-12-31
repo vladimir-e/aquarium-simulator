@@ -74,6 +74,9 @@ interface Stood {
   scale?: readonly [number, number];
 }
 
+/** An edge as it is spoken: 21, 108, 1,120. */
+const roundly = (value: number): string => (value >= 1000 ? Math.round(value / 10) * 10 : Math.round(value)).toLocaleString('en-US');
+
 /** A limit on one of the lab's own figures, all in the engine's units. */
 function onGauge(gauge: GaugeId, reading: ReadingId, harm: string, state: SimulationState, { harmed, kept, carried, scale, past }: Stood): Limit[] {
   const stands = GAUGES[gauge].read(state);
@@ -92,7 +95,7 @@ function onGauge(gauge: GaugeId, reading: ReadingId, harm: string, state: Simula
       stands,
       ...(carried !== undefined && { carried: converted(gauge, carried) }),
       says: (value) => say(gauge, value),
-      edge: (value) => sayEdge(gauge, value),
+      edge: (value) => (gauge === 'temperature' || value >= 10 ? roundly(value) : sayEdge(gauge, value)),
       scale: [converted(gauge, least), converted(gauge, most)],
     },
   ];
@@ -100,7 +103,7 @@ function onGauge(gauge: GaugeId, reading: ReadingId, harm: string, state: Simula
 
 const TOXIN: Record<Toxin, readonly [GaugeId, ReadingId]> = { ammonia: ['freeAmmonia', 'nh3'], nitrite: ['nitrite', 'no2'], nitrate: ['nitrate', 'no3'], co2: ['co2', 'co2'] };
 
-const plainly = (digits: number): Pick<Limit, 'says' | 'edge'> => ({ says: (value) => value.toFixed(digits), edge: (value) => value.toFixed(digits) });
+const plainly = (digits: number): Pick<Limit, 'says' | 'edge'> => ({ says: (value) => value.toFixed(digits), edge: (value) => (value >= 10 ? roundly(value) : value.toFixed(digits)) });
 
 const ends = ([low, high]: readonly [number, number]): Ends => ({ low, high });
 
@@ -134,7 +137,7 @@ export const lightOf = once((state: SimulationState): PlantLight[] => {
 });
 
 /** The PAR that comes to the day of light a plant is rated to live on, under this lamp for as long as it burns; the care sheet's own under none. */
-function livesOn(species: PlantSpecies, { equipment: { light } }: SimulationState): number {
+export function livesOn(species: PlantSpecies, { equipment: { light } }: SimulationState): number {
   const day = dailyLightIntegral([light.enabled ? light.schedule.duration : 0]);
   return day > 0 ? dailyLightEdge(plantTraits(species)) / day : PLANT_SPECIES_DATA[species].tolerableLight[0];
 }
@@ -178,11 +181,15 @@ export function sayPast(limit: Limit): string {
 /** Whether passing this limit harms by itself: a plant starves of poor light or of heat by its reserve alone. */
 export const isEdged = ({ harmed: { low, high } }: Limit): boolean => low !== undefined || high !== undefined;
 
-/** A limit in a few words: where harm begins, or what it does well in where nothing past that harms by itself. */
+/** A limit in a few words: the range it is kept in where harm waits past that, and where the nearest harm begins. */
 export function sayLimit(limit: Limit): string {
   const { kept, harmed, edge } = limit;
-  const { low, high } = isEdged(limit) ? harmed : (kept ?? {});
-  if (low !== undefined && high !== undefined) return `${isEdged(limit) ? 'harmless' : 'kept at'} ${edge(low)} to ${edge(high)}`;
-  if (!isEdged(limit)) return `rated to live on ${edge(low!)}`;
-  return high !== undefined ? `harmed from ${edge(high)}` : `harmed under ${edge(low!)}`;
+  const range = ({ low, high }: Ends): string => (low !== undefined && high !== undefined ? `at ${edge(low)} to ${edge(high)}` : low !== undefined ? `over ${edge(low)}` : `under ${edge(high!)}`);
+  if (!isEdged(limit)) return kept!.high === undefined ? `needs ${edge(kept!.low!)}` : `kept ${range(kept!)}`;
+  const { low, high } = harmed;
+  if (!kept && low !== undefined && high !== undefined) return `harmless ${range(harmed).replace('at ', 'from ')}`;
+  const side = nearerSide(limit);
+  if (kept?.[side] !== undefined && edge(kept[side]) === edge(harmed[side]!)) return `kept ${range(kept)}, and harmed just ${side === 'low' ? 'under' : 'over'} that`;
+  const harm = side === 'low' ? `harmed under ${edge(low!)}` : `harmed ${kept ? 'over' : 'from'} ${edge(high!)}`;
+  return kept ? `kept ${range(kept)}, ${harm}` : harm;
 }

@@ -39,7 +39,7 @@ describe('the verdict', () => {
     const cold = at('temperature', 'low') - 3;
     expect(judge({}, { temperature: (hour) => (hour < 5 ? cold : at('temperature', 'low') + 2) })).toEqual({
       harm: true,
-      text: `Temperature drops to ${sayWithUnit('temperature', cold)}, under the ${sayEdgeWithUnit('temperature', at('temperature', 'low'))} the neons need. It is back in 5 hours.`,
+      text: `Temperature drops to ${sayWithUnit('temperature', cold)}, under the ${sayEdgeWithUnit('temperature', at('temperature', 'low'))} the neon tetras need. It is back in 5 hours.`,
     });
   });
 
@@ -145,11 +145,11 @@ describe('how two days compare', () => {
 
   it('does not take a daily crossing for meeting', () => {
     const swing = (by: number) => (hour: number): number => 8 + by * Math.sin((hour / 24) * 2 * Math.PI);
-    expect(outcome('oxygen', hours(swing(1)), hours(swing(0.2)), 14)).toMatch(/^The most it changes is at 8 pm today: 8.2 mg\/L, not 9.0/);
+    expect(outcome('oxygen', hours(swing(1)), hours(swing(0.2)), 14)).toBe('8.2 mg/L at 8 pm today, 9.0 if you leave it.');
   });
 
   it('says where they end while they stand apart', () => {
-    expect(outcome('nitrate', hours(() => 20), hours(() => 10), 14)).toBe('In two days 10.0 ppm, not 20.0.');
+    expect(outcome('nitrate', hours(() => 20), hours(() => 10), 14)).toBe('10.0 ppm in two days, 20.0 if you leave it.');
     expect(outcome('nitrate', hours(() => 20), hours(() => 20), 14)).toBe('It makes no difference to nitrate.');
   });
 });

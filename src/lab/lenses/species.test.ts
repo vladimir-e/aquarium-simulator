@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { edgesOf } from '../bands/bands.js';
+import { reserveIn } from '../bands/gauges.js';
+import { lifeOf } from '../hands/keeping.js';
+import type { LabTank } from '../terms.js';
+import { findingOf } from './finding.js';
+import { mendFor, toMend } from './lead.js';
 import { fishOf, labTankOf, livedDay, tankOf } from '../testing.js';
 import { ROW_OF_CHIPS, chipsFor, speciesHeld, type Counted } from './species.js';
 
@@ -13,7 +18,7 @@ it('counts everything alive by its species', () => {
     { type: 'addColony', species: 'nerite', count: 3 },
     { type: 'addPlant', species: 'anubias', initialSize: 40 }
   );
-  expect(speciesHeld(labTankOf(state))).toEqual([chip('neon_tetra', 4, 'neons'), chip('betta', 1, 'betta'), chip('nerite', 3, 'nerites'), chip('anubias', 1, 'anubias')]);
+  expect(speciesHeld(labTankOf(state))).toEqual([chip('neon_tetra', 4, 'neon tetras'), chip('betta', 1, 'betta'), chip('nerite', 3, 'nerites'), chip('anubias', 1, 'anubias')]);
 });
 
 describe('chipsFor', () => {
@@ -27,7 +32,7 @@ describe('chipsFor', () => {
 
   it('counts a crowd by role, drawn as the most numerous of each', () => {
     const held = [
-      chip('neon_tetra', 20, 'neons'),
+      chip('neon_tetra', 20, 'neon tetras'),
       chip('guppy', 1, 'guppy'),
       chip('nerite', 3, 'nerites'),
       chip('pest_snail', 40, 'bladder snails'),
@@ -37,7 +42,7 @@ describe('chipsFor', () => {
       chip('monte_carlo', 2, 'monte carlo'),
     ];
     expect(chipsFor(held)).toEqual([
-      chip('neon_tetra', 20, 'neons'),
+      chip('neon_tetra', 20, 'neon tetras'),
       chip('guppy', 1, 'guppy'),
       chip('pest_snail', 43, 'snails'),
       chip('anubias', 9, 'on wood'),
@@ -67,5 +72,26 @@ describe('the stain on a chip', () => {
     expect(stains(() => 0.75)).toEqual({ neon_tetra: 'watch', betta: 'watch' });
     expect(stains((ago) => 1 + Math.sin((ago / 24) * 2 * Math.PI))).toEqual({ neon_tetra: 'safe', betta: 'safe' });
     expect(stains(() => 0.95, 12)).toEqual({ neon_tetra: 'safe', betta: 'safe' });
+  });
+});
+
+describe('a species that goes hungry', () => {
+  const fed = tankOf({}, ...fishOf(2, 'neon_tetra'), ...fishOf(6, 'angelfish'));
+  const tankAt = (percent: number): LabTank => {
+    const { state } = labTankOf(fed);
+    const thin = (fish: (typeof state.fish)[number]): typeof fish => ({ ...fish, budget: { ...fish.budget, reserve: (fish.budget.reserve * percent) / reserveIn(fish) } });
+    return labTankOf({ ...state, fish: state.fish.map((fish) => (fish.species === 'neon_tetra' ? thin(fish) : fish)) });
+  };
+  const { watch, alert } = edgesOf(fed).fishFed!.low!;
+  const severityIn = (tank: LabTank): string => speciesHeld(tank).find(({ species }) => species === 'neon_tetra')!.severity;
+
+  it('is stained by its own reserve, however well the rest are fed', () => {
+    expect([watch * 1.2, (watch + alert) / 2, alert / 2].map((percent) => severityIn(tankAt(percent)))).toEqual(['safe', 'watch', 'alert']);
+  });
+
+  it('is what is found, and what is to be fed', () => {
+    const tank = tankAt(alert / 2);
+    expect(findingOf(tank)).toMatchObject({ severity: 'alert', at: { gauge: 'fishFed', species: 'neon_tetra' }, sentence: expect.stringMatching(/^The neon tetras are starving, with \d+% of their reserve left$/) });
+    expect(mendFor(lifeOf(tank), toMend(tank)!)?.reach?.hand).toBe('feed');
   });
 });

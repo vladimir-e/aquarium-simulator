@@ -1,5 +1,7 @@
 import type { SimulationState } from '../../index.js';
 import type { Species } from '../draw/catalogue.js';
+import { edgesOf, severityOf, type Severity } from '../bands/bands.js';
+import { reserveIn } from '../bands/gauges.js';
 import { DAY } from '../figures.js';
 import { gainedIn, lostIn, type Fare } from '../run/day.js';
 import type { LabTank } from '../terms.js';
@@ -128,3 +130,14 @@ export function fallingAmong(tank: Lived, species: Species): 'one' | 'some' | 'a
 /** The one a species is read on: the one it is judged by, or its weakest where no hour has passed over any; null where none of it lives here. */
 export const memberOf = (tank: Lived, species: Species): string | null =>
   judgeOf(tank, species)?.id ?? onesOf(tank.state, species).reduce<One | null>((a, b) => (a && a.condition <= b.condition ? a : b), null)?.id ?? null;
+
+/** % of its reserve the one an animal species is read on has left; null for a plant, that lives on little of its own. */
+export function reserveOf(tank: Lived, species: Species): number | null {
+  const { fish, colonies } = tank.state;
+  const id = memberOf(tank, species);
+  const one = fish.find((each) => each.id === id) ?? colonies.find((each) => each.species === species);
+  return one ? reserveIn(one) : null;
+}
+
+/** How hungry a species is, by the band the reserve of all the fish is held to. */
+export const hungerOf = (tank: Lived, species: Species): Severity => severityOf('fishFed', reserveOf(tank, species), edgesOf(tank.state)) ?? 'safe';
