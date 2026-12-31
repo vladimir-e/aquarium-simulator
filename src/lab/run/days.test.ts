@@ -108,7 +108,7 @@ describe('what fed and drained each stock, day by day', () => {
   });
 
   it('closes after ninety days, and keeps thirty and the one going on', () => {
-    const tank = on(freshTank('community'), ...Array.from({ length: 30 }, () => 3 * DAY));
+    const tank = on(BUILT, ...Array.from({ length: 30 }, () => 3 * DAY));
     closes(tank);
     expect(tank.days.ticks.length).toBeLessThanOrEqual(RECORDED_DAYS + 1);
     for (const of of TALLIED) for (const side of ['feeds', 'drains'] as const) for (const column of Object.values(tank.days.moved[of][side])) expect(column).toHaveLength(tank.days.ticks.length);

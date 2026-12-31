@@ -338,7 +338,7 @@
   color: var(--ink-3);
 }
 
-.plate[data-night] .verdict[data-severity='safe'] {
+.plate[data-night] .finding .verdict[data-severity='safe'] {
   color: var(--night-text-2);
 }
 

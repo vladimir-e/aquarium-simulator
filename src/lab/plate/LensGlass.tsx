@@ -54,6 +54,20 @@ function Vessel({ vessel, scale, isBare, onGo }: { vessel: PlacedVessel; scale: 
   );
 }
 
+function Named({ leader: { title, line, isWrong, box }, onGo }: { leader: PlacedLeader; onGo: () => void }): ReactElement {
+  return (
+    <g className="leader" data-wrong={isWrong || undefined} role="button" tabIndex={0} aria-label={`${title}, ${line}`} onClick={onGo} onKeyDown={pressed(onGo)}>
+      <rect {...box} rx="8" />
+      <text className="title" x={box.x + 9} y={box.y + 16.5}>
+        {title}
+      </text>
+      <text className="line" x={box.x + 9} y={box.y + 31}>
+        {line}
+      </text>
+    </g>
+  );
+}
+
 /** What of a lens holds still over the tank: its vessels, the labels on its leaders and the words on its ribbons. The ribbons themselves run beneath, painted with the tank. */
 export function LensGlass({ picture, name, isBare = false, scale = 1, onVessel, onLeader }: { picture: Picture; name: string; isBare?: boolean; scale?: number; onVessel: (gauge: GaugeId) => void; onLeader: (leader: PlacedLeader) => void }): ReactElement {
   const { vessels, leaders, labels, ribbons, told } = picture;
@@ -63,20 +77,9 @@ export function LensGlass({ picture, name, isBare = false, scale = 1, onVessel, 
         {vessels.map((vessel) => (
           <Vessel key={vessel.id} {...{ vessel, scale, isBare }} onGo={() => onVessel(vessel.id)} />
         ))}
-        {leaders.map((leader) => {
-          const { id, title, line, isWrong, box } = leader;
-          return (
-          <g key={id} className="leader" data-wrong={isWrong || undefined} role="button" tabIndex={0} aria-label={`${title}, ${line}`} onClick={() => onLeader(leader)} onKeyDown={pressed(() => onLeader(leader))}>
-            <rect {...box} rx="8" />
-            <text className="title" x={box.x + 9} y={box.y + 16.5}>
-              {title}
-            </text>
-            <text className="line" x={box.x + 9} y={box.y + 31}>
-              {line}
-            </text>
-          </g>
-          );
-        })}
+        {leaders.map((leader) => (
+          <Named key={leader.id} leader={leader} onGo={() => onLeader(leader)} />
+        ))}
         {labels.map(({ of, text, tone, box }) => (
           <g key={of} className="amount" data-tone={tone} data-of={of}>
             <rect {...box} rx={box.height / 2} />

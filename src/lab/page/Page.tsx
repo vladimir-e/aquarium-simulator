@@ -3,7 +3,7 @@ import type { ReadingId } from '../../readings/index.js';
 import type { GaugeId } from '../bands/gauges.js';
 import { lensOf } from '../lenses/lenses.js';
 import type { LabTank } from '../terms.js';
-import { isSpecies, stretchesOf, type Place } from './places.js';
+import { headOf, isSpecies, lensAt, stretchesOf, type Place } from './places.js';
 import type { Remedy } from './remedies.js';
 import { Section, SpeciesHeading } from './Section.js';
 import { useTried } from './useTried.js';
@@ -53,8 +53,9 @@ export const Page = forwardRef<
   const layout = order.join();
 
   const land = useCallback((place: Place, { atHead = false, isSmooth = false }: Landing = {}): void => {
-    const [from, section] = [page.current!, page.current!.querySelector<HTMLElement>(`[data-place="${place}"]`)];
-    if (!section) return;
+    const from = page.current!;
+    const at = (there: Place): HTMLElement | null => from.querySelector(`[data-place="${there}"]`);
+    const section = at(place) ?? at(headOf(lensAt(place)))!;
     const isFirst = section.previousElementSibling?.matches('.stretch-head') === true;
     const top = Math.max(0, (atHead && isFirst ? section.parentElement! : section).offsetTop);
     const isGliding = isSmooth && !holdsStill();
