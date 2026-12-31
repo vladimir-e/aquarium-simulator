@@ -59,6 +59,12 @@ function drum(pen: Pen, cx: number, radius: number, y0: number, y1: number, squa
   pen.closePath();
 }
 
+/** What fills the canister from its lid down, how far down it starts, and how much of the body's width it takes. */
+const TRAYS = [['#cfd8dc', 'fine'], ['#e9dcc2', 'media'], ['#e9dcc2', 'media'], ['#b9cdd6', 'sponge']] as const;
+const TRAYS_FROM = 0.16;
+const TRAY_REACH = 0.86;
+const trayStep = (tall: number, radius: number): number => (tall * 0.8 - radius * 0.2) / TRAYS.length;
+
 /** The see-through canister beside the tank: water in at the bottom, up through its trays, and back. */
 function canister(bench: Bench, running: boolean): void {
   const { pen, inch, scene, fine } = bench;
@@ -76,11 +82,10 @@ function canister(bench: Bench, running: boolean): void {
   pen.fillStyle = across([[0, 'rgba(188,214,222,.95)'], [0.25, 'rgba(240,249,251,.92)'], [0.75, 'rgba(205,228,234,.92)'], [1, 'rgba(150,186,198,.95)']]);
   pen.fill();
 
-  const trays = [['#cfd8dc', 'fine'], ['#e9dcc2', 'media'], ['#e9dcc2', 'media'], ['#b9cdd6', 'sponge']] as const;
-  const step = (tall * 0.8 - radius * 0.2) / trays.length;
-  const r = radius * 0.86;
-  trays.forEach(([color, fill], i) => {
-    const y = lid + tall * 0.16 + i * step;
+  const step = trayStep(tall, radius);
+  const r = radius * TRAY_REACH;
+  TRAYS.forEach(([color, fill], i) => {
+    const y = lid + tall * TRAYS_FROM + i * step;
     within(pen, () => {
       drum(pen, cx, r, y, y + step - 2, 0.16);
       pen.fillStyle = color;
@@ -220,6 +225,8 @@ interface FilterDrawing {
   stands: 'inside' | 'beside';
   draw: (bench: Bench, running: boolean) => void;
   media: (scene: Scene) => Spot3;
+  /** Traces its media as they are drawn, for a stain to be laid over them. */
+  trace: (bench: Bench) => void;
 }
 
 export const FILTERS: Record<FilterType, FilterDrawing> = {
@@ -230,14 +237,43 @@ export const FILTERS: Record<FilterType, FilterDrawing> = {
       const [x, z] = SPONGE_AT(scene);
       return [x, bedHeight(scene, x, z) + 1.8 * Math.min(1, scene.box.height / 13), z];
     },
+    trace: ({ pen, at, inch, scene }) => {
+      const [x, z] = SPONGE_AT(scene);
+      const [px, py, near] = at(x, bedHeight(scene, x, z), z);
+      const u = inch * near * Math.min(1, scene.box.height / 13);
+      pen.roundRect(px - 1.3 * u, py - 3.4 * u, 2.6 * u, 3.2 * u, 0.5 * u);
+    },
   },
-  hob: { stands: 'inside', draw: hangOnBack, media: HOB_AT },
+  hob: {
+    stands: 'inside',
+    draw: hangOnBack,
+    media: HOB_AT,
+    trace: ({ pen, at, inch, scene }) => {
+      const [x, y] = at(...HOB_AT(scene));
+      pen.roundRect(x - 3 * inch, y - 1.2 * inch, 6 * inch, 3.4 * inch, 0.5 * inch);
+    },
+  },
   canister: {
     stands: 'beside',
     draw: canister,
     media: (scene) => {
       const { x, z, tall } = CANISTER_AT(scene);
       return [x, tall * 0.48, z];
+    },
+    trace: (bench) => {
+      const { cx, base, top, radius } = canisterBody(bench);
+      const tall = base - top;
+      const step = trayStep(tall, radius);
+      TRAYS.forEach(([, fill], i) => {
+        if (fill !== 'media') return;
+        const y = top + tall * TRAYS_FROM + i * step;
+        const r = radius * TRAY_REACH;
+        bench.pen.moveTo(cx - r, y);
+        bench.pen.lineTo(cx - r, y + step - 2);
+        bench.pen.ellipse(cx, y + step - 2, r, radius * 0.16, 0, Math.PI, 0, true);
+        bench.pen.lineTo(cx + r, y);
+        bench.pen.ellipse(cx, y, r, radius * 0.16, 0, 0, Math.PI);
+      });
     },
   },
   sump: {
@@ -246,6 +282,11 @@ export const FILTERS: Record<FilterType, FilterDrawing> = {
     media: (scene) => {
       const { x0, wide, tall, z } = SUMP_AT(scene);
       return [x0 + wide * 0.55, tall * 0.34, z];
+    },
+    trace: ({ pen, at, scene }) => {
+      const { x0, wide, tall, z } = SUMP_AT(scene);
+      const [[x, y], [x1, y1]] = [at(x0 + wide * 0.4, tall * 0.64, z), at(x0 + wide * 0.7, tall * 0.04, z)];
+      pen.rect(x, y, x1 - x, y1 - y);
     },
   },
 };
@@ -283,7 +324,7 @@ export function heaterElement({ pen, at, inch, scene }: Bench, heating: boolean)
 }
 
 const STONE_AT = ({ box }: Scene): readonly [number, number] => [-box.width * 0.33, box.depth * 0.8];
-const DIFFUSER_AT = ({ box }: Scene): readonly [number, number] => [-box.width * 0.38, box.depth * 0.7];
+export const DIFFUSER_AT = ({ box }: Scene): readonly [number, number] => [-box.width * 0.38, box.depth * 0.7];
 
 function airStone({ pen, at, inch, scene }: Bench): void {
   const [x, z] = STONE_AT(scene);

@@ -79,6 +79,7 @@ test('says so when the browser does not keep the tank', async ({ page }) => {
     };
   });
   await open(page, LIVED_IN);
+  await page.getByRole('button', { name: 'Step one hour' }).click();
   await expect(page.getByRole('status')).toContainText('not saving');
   await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled();
 });
@@ -146,7 +147,7 @@ test('a chore is taken over from the keeper', async ({ page }) => {
   await page.getByRole('button', { name: 'Forward 1 day' }).click();
   await expect(page.getByText(dayFrom(id, 1))).toBeVisible();
   await expect(page.getByRole('button', { name: /^Feed\b/ })).toContainText(ago(sinceEvening));
-  await expect(page.getByRole('button', { name: /^Top off/ })).not.toContainText('ago');
+  await expect(page.getByRole('button', { name: /^Top off/ })).not.toContainText(ago(sinceEvening));
 });
 
 test('a tank is built from nothing', async ({ page }) => {

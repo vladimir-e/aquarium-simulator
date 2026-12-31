@@ -9,6 +9,7 @@ import {
   MAX_FEED_G,
   MIN_FEED_G,
   POWERHEAD_FLOW_RATES,
+  alertLines,
   settlePassiveResources,
   swapFilter,
   type AutoDoser,
@@ -26,7 +27,7 @@ import {
 } from '../../index.js';
 import { celsius, fahrenheit, hourName } from '../figures.js';
 import type { DeviceId } from '../terms.js';
-import { edgesOf, sayWithUnit } from './gauges.js';
+import { sayWithUnit } from './gauges.js';
 import { hand, picks, withCurrent, type Control, type Hand } from './hand.js';
 
 /** Whether the filter has media to open: one never fitted has neither dirt nor bacteria on it. */
@@ -209,7 +210,7 @@ export const DEVICES: Record<DeviceId, Hand> = {
       schedule: co2Generator.schedule,
     }),
     says: ({ bubbleRate, schedule }) => `${bubbleRate} a second, ${hourly(schedule.startHour, schedule.duration)}`,
-    note: (state) => `Plants grow on it, and it lowers pH. Past ${sayWithUnit('co2', edgesOf(state).co2!.high!.at)} fish cannot breathe it out.`,
+    note: (state) => `Plants grow on it, and it lowers pH. Past ${sayWithUnit('co2', alertLines(state).co2)} fish cannot breathe it out.`,
     settings: (settings) => [
       {
         kind: 'pick',

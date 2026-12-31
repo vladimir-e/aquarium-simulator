@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS, openPreset } from '../../presets/index.js';
 import { SAMPLE_HOUR } from '../../keeper/index.js';
+import { LENSES, LENS_IDS } from '../lenses/lenses.js';
 import { LIVED_IN, dayFrom, open, stepUntilDark } from './tanks.js';
 
 test('opens on the shelf, with every tank on it', async ({ page }) => {
@@ -41,6 +42,31 @@ test('time moves on by the hour, at a speed and by the day', async ({ page }) =>
   await expect(page.getByText(dayFrom(LIVED_IN, 9))).toBeVisible();
   await page.getByRole('button', { name: 'Pause' }).click();
   await expect(page.getByRole('button', { name: 'Play' })).toBeVisible();
+});
+
+test('each system can be followed on the tank, and stays followed on the next', async ({ page }) => {
+  await open(page, 'community');
+  for (const id of LENS_IDS) {
+    const { name, vessels } = LENSES[id];
+    const row = page.getByRole('button', { name, exact: true });
+    expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(34);
+    await row.click();
+    await expect(row).toHaveAttribute('aria-pressed', 'true');
+    const shown = page.getByRole('group', { name: `${name}, on the tank` }).getByRole('img');
+    await expect(shown.first()).toBeVisible();
+    expect(await shown.count()).toBeLessThanOrEqual(vessels.length);
+  }
+  await page.getByRole('link', { name: /back to the shelf/ }).click();
+  await page.locator(`a[href$="/tank/${LIVED_IN}"]`).click();
+  await expect(page.getByRole('button', { name: LENSES.life.name, exact: true })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('an opened tank has its thirty days on the recorder and says what stands out', async ({ page }) => {
+  await open(page, 'community');
+  const traces = page.getByRole('img', { name: 'The last thirty days' }).locator('.ink');
+  await expect(traces.first()).toBeAttached();
+  for (const trace of await traces.all()) expect((await trace.getAttribute('d'))!.split('L').length).toBeGreaterThan(200);
+  await expect(page.getByRole('region', { name: 'What stands out' }).getByRole('heading')).toHaveText(/\w/);
 });
 
 test('the ways forward take a finger anywhere in 44 px', async ({ page }) => {
@@ -94,12 +120,12 @@ test('a tank in progress survives a reload, and can be started over', async ({ p
 
 test('says so where the hours cannot be run, and carries on once they can', async ({ page }) => {
   await page.route(/runner\.worker/, (route) => route.abort());
-  await page.goto(`/#/tank/${LIVED_IN}`);
+  await open(page, LIVED_IN);
+  await page.getByRole('button', { name: 'Step one hour' }).click();
   await expect(page.getByRole('alert')).toContainText('Time stopped here');
-  await expect(page.getByRole('button', { name: 'Play' })).toBeDisabled();
   await page.unroute(/runner\.worker/);
-  await page.getByRole('button', { name: 'Try again' }).click();
-  await expect(page.getByText('2:00 pm')).toBeVisible();
+  await page.getByRole('button', { name: 'Step one hour' }).click();
+  await expect(page.getByText('3:00 pm')).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled();
 });

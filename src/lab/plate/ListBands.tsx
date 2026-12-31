@@ -42,7 +42,7 @@ export function VerbsBand({ id, tank }: BandProps): ReactElement {
           <div key={of} role="group" aria-label={of}>
             <h3 className="label">{of}</h3>
             {verbs.map((verb) => {
-              const { can, says } = standing(id, tank, verb);
+              const { can, says } = standing(tank, verb);
               return (
                 <button key={verb} disabled={!can} onClick={() => reachFor(id, verb)}>
                   <Icon of={verb} />

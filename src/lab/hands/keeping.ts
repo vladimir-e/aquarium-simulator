@@ -1,5 +1,7 @@
 import { DEFAULT_CONFIG, type SimulationState } from '../../index.js';
 import { KEEPER_HOUR, joinHistory, lastDue, runForward, type Chore, type Keeper, type Run, type RunOptions, type ScheduleEntry } from '../../keeper/index.js';
+import { hourFrom, type LastHour } from '../tank/hour.js';
+import { SAMPLE_EVERY } from '../tank/sampling.js';
 import type { HandId, LabTank } from '../terms.js';
 import { HANDS } from './index.js';
 
@@ -54,6 +56,24 @@ export function live({ state, keeper }: Life, options: Pick<RunOptions, 'observe
     run = { state: next.state, history: joinHistory(run.history, next.history) };
   }
   return run;
+}
+
+/** A run with what its last hour moved. */
+export interface Lived extends Run {
+  hour: LastHour;
+}
+
+/** Carries a tank on as the lab records it, its last hour opened up. */
+export function carryOn(life: Life, untilTick: number): Lived {
+  let before = life.state;
+  const run = live(life, {
+    untilTick,
+    sampleEvery: SAMPLE_EVERY,
+    observe: (state) => {
+      if (state.tick === untilTick - 1) before = state;
+    },
+  });
+  return { ...run, hour: hourFrom(before, { ...life.keeper, schedule: busyWith(life.keeper, before) }) };
 }
 
 /** Hours until a chore next comes round; null for one that never does again. */

@@ -130,6 +130,9 @@ export { celsius, coverage, createLog, grams, liters, logText, measured, metricQ
 // Blending
 export { addTapWater, blend } from './core/blending.js';
 
+// Molecular weights, g/mol: what turns a mass of one nitrogen compound into its nitrogen
+export { MW_N, MW_NH3, MW_NO2, MW_NO3 } from './core/chemistry.js';
+
 // Carbonate chemistry
 export { calciteSaturation, carbonatePh, getPh } from './core/carbonate.js';
 

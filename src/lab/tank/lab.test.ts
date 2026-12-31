@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { StoreApi } from 'zustand';
 import { DEFAULT_CONFIG } from '../../index.js';
-import { runForward } from '../../keeper/index.js';
-import { openPreset } from '../../presets/index.js';
-import { live } from '../hands/keeping.js';
+import { SAMPLE_HOUR, runForward } from '../../keeper/index.js';
+import { READINGS } from '../../readings/index.js';
+import { PRESETS, openPreset } from '../../presets/index.js';
+import { readAll } from '../hands/gauges.js';
+import { carryOn } from '../hands/keeping.js';
 import { createLab, showsNight, type Lab } from './lab.js';
 import type { RunTank } from './runner.js';
 import { SAMPLE_EVERY } from './sampling.js';
@@ -12,7 +14,7 @@ import { KEPT_LOGS, carried, fromSave, freshTank, toSave } from './tank.js';
 
 const ID = 'starter-kit';
 
-const run: RunTank = (life, untilTick) => Promise.resolve(live(life, { untilTick, sampleEvery: SAMPLE_EVERY }));
+const run: RunTank = (life, untilTick) => Promise.resolve(carryOn(life, untilTick));
 
 function lab(runs = run, saved: SavedTanks = {}): { lab: StoreApi<Lab>; saves: Saves } {
   const saves: Saves = { load: () => Promise.resolve({}), keep: vi.fn(), forget: vi.fn() };
@@ -20,21 +22,29 @@ function lab(runs = run, saved: SavedTanks = {}): { lab: StoreApi<Lab>; saves: S
 }
 
 const tick = (store: StoreApi<Lab>): number => store.getState().tanks[ID]!.state.tick;
-const grown = openPreset(ID).state.tick;
+const { tick: opened } = freshTank(ID).state;
+
+describe('a preset as the lab opens it', () => {
+  it.each(PRESETS.map(({ id, age }) => ({ id, age })))('$id is its grown tank, that afternoon, with what it has of thirty days', ({ id, age }) => {
+    const { state, history, keeper, hour } = freshTank(id);
+    const { state: grown } = openPreset(id);
+    expect(state.tick).toBe(grown.tick + SAMPLE_HOUR);
+    const afternoon = runForward(grown, { keeper, config: DEFAULT_CONFIG, untilTick: state.tick }).state;
+    expect(readAll(state)).toEqual(Object.fromEntries(Object.entries(readAll(afternoon)).map(([gauge, value]) => [gauge, value === null ? null : expect.closeTo(value, 6)])));
+
+    const { ticks } = history;
+    expect(ticks.at(-1)).toBe(state.tick);
+    expect(state.tick - ticks[0]!).toBe(Math.min(30 * 24, age * 24 + SAMPLE_HOUR - (SAMPLE_HOUR % SAMPLE_EVERY)));
+    expect(ticks.every((tick, i) => i === 0 || tick - ticks[i - 1]! === SAMPLE_EVERY)).toBe(true);
+    expect(history.readings.temp.at(-1)).toBeCloseTo(READINGS.temp.read(state), 3);
+    expect(hour!.tick).toBe(state.tick);
+  });
+});
 
 describe('the lab', () => {
-  it('opens a tank in the afternoon of the day it was grown to, and leaves it there', async () => {
-    const { lab: store } = lab();
-    await store.getState().open(ID);
-    expect(tick(store)).toBe(grown + 14);
-    await store.getState().open(ID);
-    expect(tick(store)).toBe(grown + 14);
-  });
-
   it('carries a tank forward to the life it would have lived straight through', async () => {
     const { lab: store } = lab();
-    await store.getState().open(ID);
-    const { state, keeper } = store.getState().tanks[ID]!;
+    const { state, keeper } = freshTank(ID);
     await store.getState().step(ID);
     await store.getState().forward(ID, 7);
     const straight = runForward(state, { keeper, config: DEFAULT_CONFIG, untilTick: state.tick + 1 + 7 * 24 });
@@ -47,17 +57,16 @@ describe('the lab', () => {
     const { lab: store } = lab(run, { [ID]: { ...freshTank(ID), keeper } });
     await store.getState().forward(ID, 1);
     const { ticks, chores } = store.getState().tanks[ID]!.history;
-    expect(ticks[0]).toBe(grown);
+    expect(ticks[0]).toBe(freshTank(ID).history.ticks[0]);
     expect(tick(store) - ticks.at(-1)!).toBeLessThan(SAMPLE_EVERY);
-    expect(chores.map(({ type }) => type)).toEqual(['waterChange']);
+    expect(chores.filter(({ tick: at }) => at > opened).map(({ type }) => type)).toEqual(['waterChange']);
   });
 
   it('plays until it is paused', async () => {
     const { lab: store } = lab();
-    await store.getState().open(ID);
     store.getState().setSpeed(24);
     const over = store.getState().play(ID);
-    await vi.waitUntil(() => tick(store) > grown + 14 + 8);
+    await vi.waitUntil(() => (store.getState().tanks[ID]?.state.tick ?? 0) > opened + 8);
     store.getState().pause();
     const paused = tick(store);
     await over;
@@ -66,7 +75,7 @@ describe('the lab', () => {
 
   it('keeps every tank it carries and forgets one started over', async () => {
     const { lab: store, saves } = lab();
-    await store.getState().open(ID);
+    await store.getState().step(ID);
     expect(saves.keep).toHaveBeenLastCalledWith(ID, store.getState().tanks[ID]);
     store.getState().startOver(ID);
     expect(store.getState().tanks[ID]).toBeUndefined();
@@ -77,10 +86,10 @@ describe('the lab', () => {
     const said = vi.spyOn(console, 'error').mockImplementation(() => {});
     let breaks = true;
     const { lab: store } = lab((...asked) => (breaks ? Promise.reject(new Error('broken')) : run(...asked)));
-    await store.getState().open(ID);
+    await store.getState().step(ID);
     expect(store.getState()).toMatchObject({ failed: ID, running: null, tanks: {} });
     breaks = false;
-    await store.getState().open(ID);
+    await store.getState().step(ID);
     expect(store.getState().failed).toBeNull();
 
     breaks = true;

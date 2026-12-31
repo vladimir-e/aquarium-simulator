@@ -1,13 +1,8 @@
 import { expose } from 'comlink';
-import type { Run } from '../../keeper/index.js';
 import { forecast } from '../hands/forecast.js';
-import { live, type Life } from '../hands/keeping.js';
-import { SAMPLE_EVERY } from './sampling.js';
+import { carryOn } from '../hands/keeping.js';
 
-const runner = {
-  run: (life: Life, untilTick: number): Run => live(life, { untilTick, sampleEvery: SAMPLE_EVERY }),
-  forecast,
-};
+const runner = { run: carryOn, forecast };
 
 export type Runner = typeof runner;
 

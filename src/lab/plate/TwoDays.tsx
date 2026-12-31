@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react';
-import { GAUGES, say, type Edges, type GaugeId } from '../hands/gauges.js';
+import { limitOf, type Edges } from '../hands/bands.js';
+import { GAUGES, say, type GaugeId } from '../hands/gauges.js';
 import { HOURS_AHEAD } from '../hands/forecast.js';
 import { hourName } from '../figures.js';
 
@@ -40,7 +41,7 @@ export function TwoDays({ gauge, left, done, edges, fromHour, width }: { gauge: 
       .join('');
   };
   const { low: least, high: most } = edges[gauge] ?? {};
-  const safe = [most ? clamp(most.at) : TOP, least ? clamp(least.at) : BOTTOM] as const;
+  const safe = [most ? clamp(limitOf(most)) : TOP, least ? clamp(limitOf(least)) : BOTTOM] as const;
 
   const apart = (hour: number): number => Math.abs((left?.[hour] ?? 0) - (done?.[hour] ?? 0));
   let widest = 4;

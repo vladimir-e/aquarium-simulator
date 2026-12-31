@@ -1,14 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CONFIG } from '../../index.js';
-import { KEEPER_HOUR, doChore, historyOf, type Chore, type ScheduleEntry } from '../../keeper/index.js';
+import { KEEPER_HOUR, SAMPLE_HOUR, doChore, historyOf, type Chore, type ScheduleEntry } from '../../keeper/index.js';
 import { PRESETS } from '../../presets/index.js';
-import { SAMPLE_EVERY } from '../tank/sampling.js';
 import { freshTank, handled } from '../tank/tank.js';
 import type { HandId, LabTank } from '../terms.js';
 import { BUSY as TANK, BUSY_ID as ID, fishOf, labWith, tankOf } from '../testing.js';
 import { DEVICE_IDS, isRunning } from './devices.js';
 import { HANDS } from './index.js';
-import { dueIn, idle, lifeOf, live } from './keeping.js';
+import { carryOn, dueIn, idle, lifeOf, live } from './keeping.js';
 import { deedsOf, fittedTo, lastDone } from './record.js';
 
 const HAND_IDS = Object.keys(HANDS) as HandId[];
@@ -20,18 +19,14 @@ describe('the record', () => {
   it('knows when the keeper last did a thing before the tank was opened', () => {
     const tank = freshTank(FED);
     const never = HAND_IDS.find((hand) => !life.some(({ action }) => action.type === hand) && !Object.keys(tank.state.equipment).includes(hand))!;
-    expect(tank.state.tick - lastDone(FED, tank, 'feed')!).toBe(24 - KEEPER_HOUR);
-    expect(lastDone(FED, tank, never)).toBeNull();
+    expect(tank.state.tick - lastDone(tank, 'feed')!).toBe(24 - KEEPER_HOUR + SAMPLE_HOUR);
+    expect(lastDone(tank, never)).toBeNull();
   });
 
-  it('claims nothing of a chore that may have come round to nothing', () => {
-    for (const { id } of PRESETS) for (const hand of ['topOff', 'scrubAlgae', 'trimPlants', 'removeBodies'] as const) expect(lastDone(id, freshTank(id), hand)).toBeNull();
-  });
-
-  it('does not go back to before the opening once its record no longer reaches it', () => {
+  it('claims nothing its record no longer reaches', () => {
     const tank = freshTank(FED);
     const later = { ...tank.state, tick: tank.state.tick + 70 * 24 };
-    expect(lastDone(FED, { ...tank, state: later, history: historyOf(later, DEFAULT_CONFIG) }, 'feed')).toBeNull();
+    expect(lastDone({ ...tank, state: later, history: historyOf(later, DEFAULT_CONFIG) }, 'feed')).toBeNull();
   });
 
   it('holds what a hand did beside what the keeper did, by the hour', async () => {
@@ -39,17 +34,17 @@ describe('the record', () => {
       { every: 1, action: { type: 'waterChange', amount: 0.1 } },
       { every: 1, action: { type: 'switchOff', device: 'light' } },
     ];
-    const lab = labWith({ ...freshTank(ID), keeper: { schedule } }, (by, untilTick) => Promise.resolve(live(by, { untilTick, sampleEvery: SAMPLE_EVERY })));
+    const lab = labWith({ ...freshTank(ID), keeper: { schedule } }, (by, untilTick) => Promise.resolve(carryOn(by, untilTick)));
     const start = lab.getState().tanks[ID]!.state.tick;
     lab.getState().act(ID, { hand: 'heater', settings: { enabled: false, targetTemperature: 25, wattage: 150 } });
     await lab.getState().forward(ID, 1);
     const tank = lab.getState().tanks[ID]!;
-    expect(deedsOf(tank)).toEqual([
+    expect(deedsOf(tank).filter(({ tick }) => tick >= start)).toEqual([
       { tick: start, by: 'hand', hand: 'heater', title: 'Switch the heater off' },
-      { tick: start + KEEPER_HOUR, by: 'keeper', hand: 'waterChange', title: 'Change water' },
-      { tick: start + KEEPER_HOUR, by: 'keeper', hand: 'light', title: 'Switch the lamp off' },
+      { tick: start + KEEPER_HOUR - SAMPLE_HOUR, by: 'keeper', hand: 'waterChange', title: 'Change water' },
+      { tick: start + KEEPER_HOUR - SAMPLE_HOUR, by: 'keeper', hand: 'light', title: 'Switch the lamp off' },
     ]);
-    expect(lastDone(ID, tank, 'heater')).toBe(start);
+    expect(lastDone(tank, 'heater')).toBe(start);
   });
 
   it('files a device the keeper switches off under that device', () => {
@@ -126,6 +121,6 @@ it('a tank started over at another size claims nothing of the one before it, and
   const lab = labWith(TANK);
   lab.getState().act(ID, { hand: 'size', settings: { gallons: 75 } });
   const tank = lab.getState().tanks[ID]!;
-  for (const hand of HAND_IDS) if (hand !== 'size') expect(lastDone(ID, tank, hand)).toBeNull();
+  for (const hand of HAND_IDS) if (hand !== 'size') expect(lastDone(tank, hand)).toBeNull();
   for (const entry of tank.keeper.schedule) if ('every' in entry) expect(dueIn(entry, 0)).toBeGreaterThanOrEqual((entry.every - 1) * 24);
 });

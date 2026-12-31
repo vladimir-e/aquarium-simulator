@@ -17,6 +17,16 @@ export interface View {
   ratio: number;
 }
 
+/** A frame of the tank as it was just painted, for whatever is laid over it. */
+export interface OverFrame {
+  bench: Bench;
+  time: number;
+  /** Where an animal has swum to; null for one that is gone. */
+  whereIs: (id: string) => Spot3 | null;
+}
+
+export type Over = (frame: OverFrame) => void;
+
 type LayerName = 'ground' | 'lightBehind' | 'back' | 'front' | 'glass' | 'lampLight' | 'shaftsA' | 'shaftsB' | 'night';
 
 interface Layer {
@@ -225,6 +235,11 @@ export class TankRenderer {
     return { ...anchors(this.scene), animals: new Map(this.animals.map((animal) => [animal.id, this.whereabouts(animal)])) };
   }
 
+  private whereIs(id: string): Spot3 | null {
+    const animal = this.animals.find((one) => one.id === id);
+    return animal ? this.whereabouts(animal) : null;
+  }
+
   private whereabouts(animal: Swimming): Spot3 {
     const { scene, time } = this;
     const { box, waterline } = scene;
@@ -235,7 +250,8 @@ export class TankRenderer {
     return [x, level === 'bed' ? bedHeight(scene, x, z) + length * 0.16 : Math.min(waterline, animal.y + lag.y + dy), z];
   }
 
-  draw(): void {
+  /** Paints the frame, and lets `over` paint on top of it by the same camera. */
+  draw(over?: Over): void {
     if (this.isResting) {
       this.isResting = false;
       this.keepPlants();
@@ -273,6 +289,7 @@ export class TankRenderer {
     blit('night', nightfall, dark);
     blit('lampLight', lampLight, lit);
     if (dark > 0 && scene.kit.filter?.type === 'canister') this.dimCanister(bench, dark);
+    over?.({ bench, time, whereIs: (id) => this.whereIs(id) });
   }
 
   private drawPlants(near: boolean): void {

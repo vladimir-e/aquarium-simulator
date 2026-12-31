@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { getHourOfDay } from '../../index.js';
 import type { Forecast } from '../hands/forecast.js';
-import { GAUGES, edgesOf, readAll, say, sayWithUnit, severityOf, type GaugeId, type Severity } from '../hands/gauges.js';
+import { edgesOf, severityOf, type Severity } from '../hands/bands.js';
+import { GAUGES, readAll, say, sayWithUnit, type GaugeId } from '../hands/gauges.js';
 import { HANDS, titleOf } from '../hands/index.js';
 import { lifeOf } from '../hands/keeping.js';
 import { outcome, verdict, type Stand } from '../hands/verdict.js';
@@ -76,7 +77,7 @@ function useAhead(tank: LabTank, after: LabTank, reach: Reach): Ahead {
 
 const standOf = ({ state }: LabTank): Stand => ({ reads: readAll(state), edges: edgesOf(state) });
 
-const SAYS: Record<Severity, string | undefined> = { safe: undefined, watch: 'close to its limit', alert: 'past its limit' };
+const SAYS: Record<Severity, string | undefined> = { safe: undefined, watch: 'out of its band', alert: 'past its alert line' };
 
 export function ActBand({ tank, after, reach, onAct }: { tank: LabTank; after: LabTank; reach: Reach; onAct: () => void }): ReactElement {
   const { show, reach: hold } = useLab((lab) => lab);

@@ -1,5 +1,5 @@
 import type { Spot3 } from './camera.js';
-import { FILTERS, HEATER_AT } from './devices.js';
+import { DIFFUSER_AT, FILTERS, HEATER_AT } from './devices.js';
 import { lampAt } from './layers.js';
 import { bedHeight, type Place, type Scene } from './scene.js';
 
@@ -8,6 +8,7 @@ export interface Anchors {
   /** The middle of the filter's media, wherever the filter stands. */
   filter: Spot3 | null;
   heater: Spot3 | null;
+  diffuser: Spot3 | null;
   lamp: Spot3 | null;
   /** Open bed near the front pane. */
   bed: Spot3;
@@ -25,9 +26,11 @@ export function anchors(scene: Scene): Anchors {
   const { box, waterline, kit, animals, plants } = scene;
   const { top, bottom } = HEATER_AT(scene);
   const front = box.depth * 0.15;
+  const [bubbleX, bubbleZ] = DIFFUSER_AT(scene);
   return {
     filter: kit.filter && FILTERS[kit.filter.type].media(scene),
     heater: kit.devices.heater && [top[0], (top[1] + bottom[1]) / 2, top[2]],
+    diffuser: kit.devices.co2Generator && [bubbleX, bedHeight(scene, bubbleX, bubbleZ) + 1, bubbleZ],
     lamp: kit.lamp ? [0, lampAt(scene).y, box.depth / 2] : null,
     bed: [0, bedHeight(scene, 0, front), front],
     surface: [0, waterline, box.depth / 2],

@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { SimulationState } from '../../index.js';
 import { fishOf, tankOf } from '../testing.js';
 import { HOURS_AHEAD, type Forecast } from './forecast.js';
-import { GAUGE_IDS, edgesOf, readAll, sayWithUnit, severityOf, type Edges, type GaugeId } from './gauges.js';
+import { edgesOf, limitOf, severityOf, type Edges } from './bands.js';
+import { GAUGE_IDS, readAll, sayWithUnit, type GaugeId } from './gauges.js';
 import { reached } from './index.js';
 import { outcome, verdict, type Stand, type Verdict } from './verdict.js';
 
@@ -14,7 +15,7 @@ const hours = (read: (hour: number) => number): number[] => Array.from({ length:
 function days(edges: Edges, written: Written): Forecast {
   const calm = (id: GaugeId): number => {
     const { low, high } = edges[id] ?? {};
-    return low && high ? (low.at + high.at) / 2 : low ? low.watch * 1.1 : 0;
+    return low && high ? (low.watch + high.watch) / 2 : low ? low.watch * 1.1 : 0;
   };
   return Object.fromEntries(
     GAUGE_IDS.map((id) => {
@@ -28,7 +29,7 @@ const standOf = (state: SimulationState): Stand => ({ reads: readAll(state), edg
 
 const NEONS = tankOf({ initialTemperature: 24 }, ...fishOf(6, 'neon_tetra'));
 const { edges: EDGES } = standOf(NEONS);
-const at = (id: GaugeId, side: 'low' | 'high'): number => EDGES[id]![side]!.at;
+const at = (id: GaugeId, side: 'low' | 'high'): number => limitOf(EDGES[id]![side]!);
 
 /** One tank whose two days go one way left alone and another with an act done. */
 const judge = (left: Written, done: Written): Verdict | null => verdict(standOf(NEONS), standOf(NEONS), { left: days(EDGES, left), done: days(EDGES, done) });
@@ -100,7 +101,7 @@ describe('the verdict', () => {
 
   /** A tank too warm for one of two species, before and after a hand that changes which it holds. */
   const [warm, tooWarmFor] = ((): [number, 'neon_tetra' | 'angelfish'] => {
-    const most = (['neon_tetra', 'angelfish'] as const).map((species) => ({ species, celsius: ((edgesOf(tankOf({}, ...fishOf(1, species))).temperature!.high!.at - 32) * 5) / 9 }));
+    const most = (['neon_tetra', 'angelfish'] as const).map((species) => ({ species, celsius: ((edgesOf(tankOf({}, ...fishOf(1, species))).temperature!.high!.watch - 32) * 5) / 9 }));
     const [least, other] = most.sort((a, b) => a.celsius - b.celsius) as [(typeof most)[0], (typeof most)[0]];
     return [(least.celsius + other.celsius) / 2, least.species];
   })();
@@ -122,11 +123,12 @@ describe('the verdict', () => {
 });
 
 describe('how a figure stands', () => {
-  it('is safe, watched and past its line in that order, from either side', () => {
-    for (const [id, side] of [['nitrite', 'high'], ['oxygen', 'low'], ['level', 'low'], ['temperature', 'high'], ['temperature', 'low'], ['film', 'high']] as const) {
-      const { at: line, watch } = EDGES[id]![side]!;
-      const [inward, outward] = [watch + (watch - line) / 2, line - (watch - line)];
-      expect([inward, (line + watch) / 2, outward].map((value) => severityOf(id, value, EDGES))).toEqual(['safe', 'watch', 'alert']);
+  it('is safe, watched and past its alert line in that order, from either side', () => {
+    const stepped = (Object.keys(EDGES) as GaugeId[]).flatMap((id) => Object.values(EDGES[id]!).filter(({ watch, alert }) => watch !== alert).map((edge) => ({ id, ...edge })));
+    expect(stepped.map(({ id }) => id)).toEqual(expect.arrayContaining(['nitrite', 'oxygen', 'level', 'ph']));
+    for (const { id, alert, watch } of stepped) {
+      const [inward, outward] = [watch + (watch - alert) / 2, alert - (watch - alert)];
+      expect([inward, (alert + watch) / 2, outward].map((value) => severityOf(id, value, EDGES))).toEqual(['safe', 'watch', 'alert']);
     }
   });
 

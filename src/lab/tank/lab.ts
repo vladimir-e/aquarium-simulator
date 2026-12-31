@@ -3,6 +3,7 @@ import { SAMPLE_HOUR, type Chore } from '../../keeper/index.js';
 import type { PresetId } from '../../presets/index.js';
 import { HANDS } from '../hands/index.js';
 import { lifeOf } from '../hands/keeping.js';
+import type { LensId } from '../lenses/lenses.js';
 import type { HandId, LabTank, Reach } from '../terms.js';
 import type { Foresee, RunTank } from './runner.js';
 import type { SavedTanks, Saves } from './saves.js';
@@ -36,15 +37,16 @@ export interface Lab {
   /** The browser would not keep the tanks as they stood when last written: they last as long as the page does. */
   unsaved: boolean;
   speed: Speed;
+  /** The system being followed: its row on the recorder and its stain on the tank. */
+  lens: LensId;
   band: Band;
   foresee: Foresee;
-  /** Opens a tank where it was left; one never opened is carried on from midnight, when it was grown, to the afternoon. */
-  open: (id: PresetId) => Promise<void>;
   play: (id: PresetId) => Promise<void>;
   step: (id: PresetId) => Promise<void>;
   forward: (id: PresetId, days: Forward) => Promise<void>;
   pause: () => void;
   setSpeed: (speed: Speed) => void;
+  follow: (lens: LensId) => void;
   /** Holds a hand over a tank, or changes how it is held. The clock stops for it. */
   reach: (reach: Reach) => void;
   /** Holds one over a tank as it opens there; nothing where it has nothing to do. */
@@ -71,6 +73,7 @@ const playing = (speed: Speed): Beat => {
 
 export function createLab(run: RunTank, foresee: Foresee, saves: Saves, saved: SavedTanks = {}): StoreApi<Lab> {
   return createStore<Lab>()((set, get) => {
+    const tankOf = (id: PresetId): LabTank => get().tanks[id] ?? freshTank(id);
     const keep = (id: PresetId, tank: LabTank): void => {
       set(({ tanks }) => ({ tanks: { ...tanks, [id]: tank } }));
       saves.keep(id, tank);
@@ -82,7 +85,7 @@ export function createLab(run: RunTank, foresee: Foresee, saves: Saves, saved: S
       set({ running, band: null, failed: null });
       try {
         for (;;) {
-          const tank = get().tanks[id] ?? freshTank(id);
+          const tank = tankOf(id);
           if (get().running !== running || tank.state.tick >= until) return;
           const started = performance.now();
           const { hours, every } = beat();
@@ -101,11 +104,9 @@ export function createLab(run: RunTank, foresee: Foresee, saves: Saves, saved: S
     };
 
     const untilAfternoon = (id: PresetId): Promise<void> => {
-      const { tick } = (get().tanks[id] ?? freshTank(id)).state;
+      const { tick } = tankOf(id).state;
       return carry('open', id, tick + ((SAMPLE_HOUR - (tick % DAY) + DAY) % DAY), () => ({ hours: DAY, every: 0 }));
     };
-
-    const tickOf = (id: PresetId): number | undefined => get().tanks[id]?.state.tick;
 
     return {
       tanks: saved,
@@ -113,30 +114,25 @@ export function createLab(run: RunTank, foresee: Foresee, saves: Saves, saved: S
       failed: null,
       unsaved: false,
       speed: 6,
+      lens: 'cycle',
       band: null,
       foresee,
-      open: async (id): Promise<void> => {
-        set({ failed: null });
-        if (!get().tanks[id]) await untilAfternoon(id);
-      },
       play: (id) => carry('play', id, Infinity, () => playing(get().speed)),
       step: async (id): Promise<void> => {
-        const tick = tickOf(id);
-        if (tick === undefined || get().running?.kind === 'step') return;
-        await carry('step', id, tick + 1, () => ({ hours: 1, every: 0 }));
+        if (get().running?.kind === 'step') return;
+        await carry('step', id, tankOf(id).state.tick + 1, () => ({ hours: 1, every: 0 }));
       },
-      forward: async (id, days): Promise<void> => {
-        const tick = tickOf(id);
-        if (tick === undefined) return;
+      forward: (id, days): Promise<void> => {
         const hours = Math.ceil(days / FORWARD_STEPS) * DAY;
-        await carry('forward', id, tick + days * DAY, () => ({ hours, every: 0 }));
+        return carry('forward', id, tankOf(id).state.tick + days * DAY, () => ({ hours, every: 0 }));
       },
-      pause: () => set({ running: null }),
+      pause: () => set({ running: null, failed: null }),
       setSpeed: (speed) => set({ speed }),
+      follow: (lens) => set({ lens }),
       reach: (reach) => set({ band: { shows: 'act', reach }, running: null }),
       reachFor: (id, hand): void => {
-        const tank = get().tanks[id];
-        if (!tank || get().running?.kind === 'open') return;
+        if (get().running?.kind === 'open') return;
+        const tank = tankOf(id);
         const settings = HANDS[hand].start(tank.state, tank.keeper);
         if (typeof settings !== 'string') get().reach({ hand, settings });
       },
@@ -145,17 +141,17 @@ export function createLab(run: RunTank, foresee: Foresee, saves: Saves, saved: S
         else if (get().running?.kind !== 'open') set({ band, running: null });
       },
       act: (id, reach): boolean => {
-        const tank = get().tanks[id];
-        const after = tank && handled(tank, reach);
-        if (!after || after === tank) return false;
+        const tank = tankOf(id);
+        const after = handled(tank, reach);
+        if (after === tank) return false;
         set({ running: null, band: null });
         keep(id, after);
         if (HANDS[reach.hand].leavesBehind) void untilAfternoon(id);
         return true;
       },
       takeOver: (id, chore, mine): void => {
-        const tank = get().tanks[id];
-        if (tank) keep(id, { ...tank, taken: [...tank.taken.filter((each) => each !== chore), ...(mine ? [chore] : [])] });
+        const tank = tankOf(id);
+        keep(id, { ...tank, taken: [...tank.taken.filter((each) => each !== chore), ...(mine ? [chore] : [])] });
       },
       startOver: (id): void => {
         set(({ tanks: { [id]: _, ...tanks } }) => ({ tanks, running: null }));

@@ -1,6 +1,7 @@
 import { hourName } from '../figures.js';
 import { HOURS_AHEAD, type Forecast } from './forecast.js';
-import { GAUGES, kin, pastEdge, say, sayWithUnit, type Edge, type Edges, type GaugeId, type Reads, type Side } from './gauges.js';
+import { kin, limitOf, pastEdge, type Edge, type Edges, type Side } from './bands.js';
+import { GAUGES, say, sayWithUnit, type GaugeId, type Reads } from './gauges.js';
 
 export interface Verdict {
   harm: boolean;
@@ -60,12 +61,16 @@ function lookAt(id: Watched, side: Side, hours: Hours, edges: Edges): Look | nul
 const counted = (hours: number): string => (hours === 1 ? 'an hour' : `${hours} hours`);
 const moves = (side: Side): string => (side === 'low' ? 'drops' : 'rises');
 
-function past(id: Watched, side: Side, { at, who }: Edge): string {
+function past(id: Watched, side: Side, edge: Edge): string {
+  const { who } = edge;
+  const at = limitOf(edge);
   const where = side === 'low' ? 'under' : 'over';
   return who ? `${where} the ${sayWithUnit(id, at)} the ${kin(who)} ${side === 'low' ? 'need' : 'can take'}` : `${where} the safe ${sayWithUnit(id, at)}`;
 }
 
-function inside(id: Watched, side: Side, { at, who }: Edge): string {
+function inside(id: Watched, side: Side, edge: Edge): string {
+  const { who } = edge;
+  const at = limitOf(edge);
   if (who) return `The ${kin(who)} ${side === 'low' ? 'need' : 'can take'} ${sayWithUnit(id, at)}.`;
   return `It is safe ${side === 'low' ? 'down' : 'up'} to ${sayWithUnit(id, at)}.`;
 }
@@ -102,7 +107,7 @@ function find(id: Watched, side: Side, left: { hours: Hours; edges: Edges }, don
 
   if (was.hoursOut > 0) {
     if (pastEdge(id, is.worst, left.edges) === side) return { is: 'relief', text: `${name} stands at ${sayWithUnit(id, is.worst)}, ${past(id, side, was.edge!)}. Nothing left here minds it.` };
-    const held = `${name} comes back inside ${sayWithUnit(id, was.edge!.at)}.`;
+    const held = `${name} comes back inside ${sayWithUnit(id, limitOf(was.edge!))}.`;
     const otherwise = `Left alone it stands past it for ${Math.min(was.hoursOut, HOURS_AHEAD)} of the next ${HOURS_AHEAD} hours.`;
     return { is: 'relief', text: held, ...(was.out.length > 1 && { otherwise }) };
   }

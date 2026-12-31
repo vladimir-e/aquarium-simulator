@@ -1,0 +1,111 @@
+.lens-glass {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+
+.lens-glass text {
+  font: 500 13px var(--condensed);
+  fill: var(--ink-2);
+}
+
+.vessel .glass {
+  fill: #fff;
+  fill-opacity: 0.95;
+  stroke: #8fa9b5;
+  stroke-width: 1.3;
+}
+
+.vessel .stock {
+  fill: var(--alcian);
+  fill-opacity: 0.24;
+}
+
+.vessel .tick {
+  stroke: var(--alcian);
+  stroke-width: 1.8;
+}
+
+.vessel .value {
+  font-family: var(--sans);
+  font-weight: 660;
+  font-variant-numeric: tabular-nums;
+  fill: var(--ink);
+}
+
+.vessel .unit {
+  font-size: 11px;
+  fill: var(--ink-3);
+}
+
+.vessel rect.name {
+  fill: #fff;
+  fill-opacity: 0.94;
+}
+
+.vessel text.name {
+  font: 620 13px var(--sans);
+  fill: var(--ink);
+}
+
+.vessel rect.rest {
+  fill: #fff;
+  fill-opacity: 0.72;
+}
+
+.vessel text.rest {
+  font-size: 12.5px;
+}
+
+.vessel:is([data-severity='watch'], [data-severity='alert']) {
+  & .glass {
+    stroke: var(--alizarin);
+    stroke-width: 2;
+  }
+
+  & .stock {
+    fill: var(--alizarin);
+    fill-opacity: 0.26;
+  }
+
+  & .tick {
+    stroke: var(--alizarin);
+  }
+
+  & rect.name {
+    fill: var(--alizarin);
+    fill-opacity: 1;
+  }
+
+  & text.name {
+    fill: #fff;
+  }
+}
+
+.leader rect {
+  fill: #fff;
+  fill-opacity: 0.95;
+  stroke: var(--hairline);
+}
+
+.leader text.title {
+  font: 620 13.5px var(--sans);
+  fill: var(--ink);
+}
+
+.leader[data-wrong] rect {
+  stroke: #e583a8;
+}
+
+.leader[data-wrong] text.title {
+  fill: var(--alizarin);
+}
+
+.spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}

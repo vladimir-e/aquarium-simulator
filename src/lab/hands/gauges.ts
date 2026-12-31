@@ -1,21 +1,5 @@
-import {
-  BLOOM_COVERAGE_LINE,
-  BLOOM_VISIBLE_LINE,
-  COLONY_SPECIES_DATA,
-  DEFAULT_CONFIG,
-  FISH_SPECIES_DATA,
-  OXYGEN_COMFORT,
-  OXYGEN_EDGE,
-  alertLines,
-  calculateEvaporationRatePerDay,
-  dailyLightIntegral,
-  headCount,
-  totalFishMass,
-  waterLevelAlertLine,
-  type SimulationState,
-} from '../../index.js';
+import { DEFAULT_CONFIG, calculateEvaporationRatePerDay, dailyLightIntegral, getSubstrateKhReserve, headCount, totalFishMass, type SimulationState } from '../../index.js';
 import { READINGS, type ReadingId } from '../../readings/index.js';
-import { ANIMALS, type AnimalSpecies } from '../draw/catalogue.js';
 import { LITERS_PER_GALLON, fahrenheit } from '../figures.js';
 
 /** One figure a hand on the tank moves, as a keeper reads it: gallons, °F, and no engine words. */
@@ -24,6 +8,9 @@ export interface Gauge {
   unit: string;
   digits: number;
   read: (state: SimulationState) => number | null;
+  /** The engine's own reading behind it, and what turns that into this. */
+  of?: ReadingId;
+  convert?: (value: number) => number;
 }
 
 /** Engine units to a billion cells. */
@@ -33,6 +20,8 @@ const reading = (id: ReadingId, name: string, unit: string, digits: number, conv
   name,
   unit,
   digits,
+  of: id,
+  convert,
   read: (state): number | null => {
     const value = READINGS[id].read(state, DEFAULT_CONFIG);
     return value === null ? null : convert(value);
@@ -62,6 +51,15 @@ export const GAUGES = {
   ph: reading('ph', 'pH', '', 2),
   kh: reading('kh', 'KH', 'dKH', 1),
   gh: reading('gh', 'GH', 'dGH', 1),
+  soilReserve: {
+    name: 'Soil reserve',
+    unit: '%',
+    digits: 0,
+    read: ({ equipment: { substrate }, tank }): number | null => {
+      const fresh = getSubstrateKhReserve(substrate.type, tank.capacity);
+      return fresh > 0 ? (100 * substrate.khReserve) / fresh : null;
+    },
+  },
   temperature: reading('temp', 'Temperature', '°F', 1, fahrenheit),
   level: reading('level', 'Water level', '%', 1),
   water: figure('Water', 'gal', 1, ({ resources }) => gallonsOf(resources.water)),
@@ -85,8 +83,13 @@ export const GAUGES = {
   fish: reading('fish', 'Fish', '', 0),
   fry: reading('fry', 'Fry', '', 0),
   fishWeight: figure('Fish, together', 'g', 1, ({ fish }) => totalFishMass(fish)),
+  fishCondition: reading('fish_health', 'Fish condition', '%', 0),
   fishFed: reading('fish_reserve', 'Fish well fed', '%', 0),
   crawlers: figure('Snails and shrimp', '', 0, ({ colonies }) => colonies.reduce((sum, colony) => sum + headCount(colony), 0)),
+  crawlerCondition: {
+    ...reading('cherry_shrimp_condition', 'Snail and shrimp condition', '%', 0),
+    read: ({ colonies }): number | null => (colonies.length === 0 ? null : Math.min(...colonies.map(({ condition }) => condition))),
+  },
   plants: reading('plants', 'Plants', '', 0),
   plantSize: figure('Plants, full grown', '', 1, (state) => READINGS.plant_size.read(state) / 100),
   plantCondition: reading('plant_cond', 'Plant condition', '%', 0),
@@ -115,79 +118,3 @@ export function sayWithUnit(id: GaugeId, value: number | null): string {
   if (value === null || unit === '') return say(id, value);
   return `${say(id, value)}${unit === '%' ? '' : ' '}${unit}`;
 }
-
-/** Where a figure stops being safe in this tank, from where on it is worth watching, and who needs it to stay inside where someone does. */
-export interface Edge {
-  at: number;
-  watch: number;
-  who?: AnimalSpecies;
-}
-
-export type Edges = Partial<Record<GaugeId, { low?: Edge; high?: Edge }>>;
-
-type Range = readonly [number, number];
-
-/** The last share of the way to an edge, where the engine draws no line of its own to watch from: from nothing, from full, or from the middle of a range. */
-const WATCHED_SHARE = 0.2;
-const upTo = (at: number): { high: Edge } => ({ high: { at, watch: at * (1 - WATCHED_SHARE) } });
-
-/** The narrowest range the animals here share. */
-function narrowest(species: AnimalSpecies[], range: (of: AnimalSpecies) => Range): { low?: Edge; high?: Edge } {
-  if (species.length === 0) return {};
-  const tightest = (end: 0 | 1, tighter: (a: number, b: number) => boolean): Edge => {
-    const who = species.reduce((a, b) => (tighter(range(b)[end], range(a)[end]) ? b : a));
-    const [low, high] = range(who);
-    const margin = ((high - low) / 2) * WATCHED_SHARE;
-    return { at: range(who)[end], watch: end === 0 ? low + margin : high - margin, who };
-  };
-  return { low: tightest(0, (a, b) => a > b), high: tightest(1, (a, b) => a < b) };
-}
-
-const traitsOf = (species: AnimalSpecies): { temperatureRange: Range; phRange: Range } =>
-  ({ ...FISH_SPECIES_DATA, ...COLONY_SPECIES_DATA })[species];
-
-export function edgesOf(state: SimulationState): Edges {
-  const species = [...new Set([...state.fish, ...state.colonies].map((one) => one.species))];
-  const lines = alertLines(state);
-  const lowest = waterLevelAlertLine(DEFAULT_CONFIG);
-  const bloom = { high: { at: BLOOM_COVERAGE_LINE, watch: BLOOM_VISIBLE_LINE } };
-  return {
-    freeAmmonia: upTo(lines.ammonia),
-    nitrite: upTo(lines.nitrite),
-    nitrate: upTo(lines.nitrate),
-    co2: upTo(lines.co2),
-    oxygen: { low: { at: OXYGEN_EDGE, watch: OXYGEN_COMFORT } },
-    level: { low: { at: lowest, watch: lowest + (100 - lowest) * WATCHED_SHARE } },
-    film: bloom,
-    greenWater: bloom,
-    temperature: narrowest(species, (of) => {
-      const [low, high] = traitsOf(of).temperatureRange;
-      return [fahrenheit(low), fahrenheit(high)];
-    }),
-    ph: narrowest(species, (of) => traitsOf(of).phRange),
-  };
-}
-
-export type Side = 'low' | 'high';
-
-/** Which side of its safe range a figure stands past, judged at the precision it is shown to. */
-export function pastEdge(id: GaugeId, value: number | null | undefined, edges: Edges): Side | null {
-  if (value === null || value === undefined) return null;
-  const shown = Number(value.toFixed(GAUGES[id].digits));
-  const { low, high } = edges[id] ?? {};
-  if (low && shown < Number(low.at.toFixed(GAUGES[id].digits))) return 'low';
-  if (high && shown > Number(high.at.toFixed(GAUGES[id].digits))) return 'high';
-  return null;
-}
-
-export type Severity = 'safe' | 'watch' | 'alert';
-
-/** How a figure stands in this tank; null for one with no edge here. */
-export function severityOf(id: GaugeId, value: number | null | undefined, edges: Edges): Severity | null {
-  const { low, high } = edges[id] ?? {};
-  if (value === null || value === undefined || !(low || high)) return null;
-  if (pastEdge(id, value, edges)) return 'alert';
-  return (low && value < low.watch) || (high && value > high.watch) ? 'watch' : 'safe';
-}
-
-export const kin = (species: AnimalSpecies): string => ANIMALS[species].many;

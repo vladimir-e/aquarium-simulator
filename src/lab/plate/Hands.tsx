@@ -15,10 +15,10 @@ const MOST_CHIPS = 8;
 const AUTOMATIC: Partial<Record<HandId, DeviceId>> = { feed: 'autoFeeder', topOff: 'ato', dose: 'autoDoser' };
 
 /** When a verb was last done, or why it has nothing to do; nothing where nobody is known to have done it. */
-export function standing(id: PresetId, tank: LabTank, hand: HandId): { can: boolean; says: string } {
+export function standing(tank: LabTank, hand: HandId): { can: boolean; says: string } {
   const start = HANDS[hand].start(tank.state, tank.keeper);
   if (typeof start === 'string') return { can: false, says: start };
-  const last = lastDone(id, tank, hand);
+  const last = lastDone(tank, hand);
   if (last !== null) return { can: true, says: ago(tank.state.tick - last) };
   const device = AUTOMATIC[hand];
   return { can: true, says: device && isRunning(tank.state, device) ? `by the ${DEVICES[device].name.toLowerCase()}` : '' };
@@ -43,7 +43,7 @@ export function rack(id: PresetId, tank: LabTank): { device: DeviceId; reads: st
 export function Hands({ id, tank, ready }: { id: PresetId; tank: LabTank; ready: boolean }): ReactElement {
   const { reach, reachFor, show } = useLab((lab) => lab);
   const lead = useMemo(() => leadFor(tank.state, tank.keeper), [tank.state, tank.keeper]);
-  const verbs = useMemo(() => DAILY_VERBS.map((verb) => ({ verb, ...standing(id, tank, verb) })), [id, tank]);
+  const verbs = useMemo(() => DAILY_VERBS.map((verb) => ({ verb, ...standing(tank, verb) })), [tank]);
   const devices = useMemo(() => rack(id, tank), [id, tank]);
   const shown = devices.length > MOST_CHIPS ? devices.slice(0, MOST_CHIPS - 1) : devices;
   const more = MORE_VERBS.reduce((sum, { verbs: { length } }) => sum + length, 0);

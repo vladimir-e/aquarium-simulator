@@ -8,7 +8,7 @@ import { HOURS_AHEAD, forecast, type Forecast } from './forecast.js';
 import { GAUGES, GAUGE_IDS, readAll, sayWithUnit, type GaugeId } from './gauges.js';
 import type { Control } from './hand.js';
 import { DAILY_VERBS, HANDS, MORE_VERBS, reached } from './index.js';
-import { dueIn, lifeOf, live } from './keeping.js';
+import { carryOn, dueIn, lifeOf, live } from './keeping.js';
 import { leadFor } from './lead.js';
 
 const optionsOf = (control: Control<object>): object[] => {
@@ -36,7 +36,7 @@ const LEAN: LabTank = ((): LabTank => {
     keeper: TANK.keeper,
     state: {
       ...stood,
-      resources: { ...resources, gh: resources.gh * 8, kh: resources.kh * 4 },
+      resources: { ...resources, gh: resources.gh * 8, kh: resources.kh * 4, nitrate: resources.water * 10 },
       plants: stood.plants.map((plant) => ({ ...plant, condition: 50, budget: { ...plant.budget, stores: { nitrate: 0, phosphate: 0, potassium: 0, iron: 0 } } })),
       fish: stood.fish.map((fish) => ({ ...fish, budget: { ...fish.budget, reserve: fish.budget.reserve * 0.3 } })),
     },
@@ -127,7 +127,10 @@ describe('a hand laid on a tank', () => {
     const reach: Reach = { hand, settings: ways(hand, tank).find((settings) => handled(tank, { hand, settings }) !== tank)! };
     const shown = forecast(lifeOf(handled(tank, reach)));
     const hours = [readAll(handled(tank, reach).state)];
-    const lab = labWith(tank, (life, untilTick) => Promise.resolve(live(life, { untilTick, observe: (state) => hours.push(readAll(state)) })));
+    const lab = labWith(tank, (life, untilTick) => {
+      live(life, { untilTick, observe: (state) => hours.push(readAll(state)) });
+      return Promise.resolve(carryOn(life, untilTick));
+    });
     lab.getState().act(ID, reach);
     await vi.waitUntil(() => lab.getState().running === null);
     while (hours.length <= HOURS_AHEAD) await lab.getState().forward(ID, 1);

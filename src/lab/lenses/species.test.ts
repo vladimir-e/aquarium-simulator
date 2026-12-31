@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { fishOf, tankOf } from '../testing.js';
 import { ROW_OF_CHIPS, chipsFor, speciesHeld, type Counted } from './species.js';
 
-const chip = (species: Counted['species'], count: number, name: string): Counted => ({ species, count, name });
+const chip = (species: Counted['species'], count: number, name: string, severity: Counted['severity'] = 'safe'): Counted => ({ species, count, name, severity });
 
 it('counts everything alive by its species', () => {
   const state = tankOf(

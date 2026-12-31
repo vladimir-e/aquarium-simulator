@@ -5,7 +5,7 @@ import { useStageScale } from '../theme/Stage.js';
 import type { Shot } from './camera.js';
 import type { Footing } from './layers.js';
 import { onFrame } from './loop.js';
-import { TankRenderer } from './renderer.js';
+import { TankRenderer, type Over } from './renderer.js';
 import { layScene } from './scene.js';
 
 interface TankViewProps {
@@ -17,6 +17,8 @@ interface TankViewProps {
   height: number;
   footing: Footing;
   dark?: boolean;
+  /** Painted over every frame. */
+  over?: Over;
   label: string;
 }
 
@@ -26,9 +28,10 @@ const pixelRatio = (scale: number): number => Math.min(SHARPEST, Math.max(1, Mat
 const holdsStill = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** One living tank: the engine's state in, the picture out. It stops and unloads while it is off the screen. */
-export function TankView({ state, fitted, shot, width, height, footing, dark = false, label }: TankViewProps): ReactElement {
+export function TankView({ state, fitted, shot, width, height, footing, dark = false, over, label }: TankViewProps): ReactElement {
   const canvas = useRef<HTMLCanvasElement>(null);
   const renderer = useRef<TankRenderer | null>(null);
+  const painted = useRef(over);
   const scale = useStageScale();
   const scene = useMemo(() => layScene(state, fitted), [state, fitted]);
   const view = useMemo(() => ({ width, height, shot, footing, ratio: pixelRatio(scale) }), [width, height, shot, footing, scale]);
@@ -37,11 +40,12 @@ export function TankView({ state, fitted, shot, width, height, footing, dark = f
     if (renderer.current) renderer.current.look(scene, view);
     else renderer.current = new TankRenderer(canvas.current!, scene, view);
     renderer.current.setDark(dark);
+    painted.current = over;
     if (holdsStill()) {
       renderer.current.settle();
-      renderer.current.draw();
+      renderer.current.draw(over);
     }
-  }, [scene, view, dark]);
+  }, [scene, view, dark, over]);
 
   useEffect(() => {
     const forget = (): void => {
@@ -57,7 +61,7 @@ export function TankView({ state, fitted, shot, width, height, footing, dark = f
       if (entries.at(-1)!.isIntersecting) {
         stop = onFrame((now) => {
           renderer.current?.step(now - start);
-          renderer.current?.draw();
+          renderer.current?.draw(painted.current);
         });
       } else renderer.current?.release();
     });

@@ -1,9 +1,14 @@
-import { useEffect, useMemo, type ReactElement } from 'react';
+import { useEffect, useMemo, useState, type ReactElement } from 'react';
 import type { PresetId } from '../../presets/index.js';
 import type { WaterChange } from '../hands/care.js';
 import { HANDS } from '../hands/index.js';
 import { fittedTo } from '../hands/record.js';
-import { lampLit } from '../scene/scene.js';
+import { findingOf } from '../lenses/finding.js';
+import { lensOf } from '../lenses/lenses.js';
+import { measureIn, painter } from '../lenses/paint.js';
+import { pictureOf, type Measure } from '../lenses/picture.js';
+import { ROW_OF_CHIPS, chipsFor, speciesHeld } from '../lenses/species.js';
+import { lampLit, layScene } from '../scene/scene.js';
 import { TankView } from '../scene/TankView.js';
 import { CAPTIONS } from '../shelf/captions.js';
 import { useLab } from '../tank/context.js';
@@ -12,8 +17,10 @@ import { showsNight } from '../tank/lab.js';
 import { freshTank, handled } from '../tank/tank.js';
 import { ActBand } from './ActBand.js';
 import { Bar } from './Bar.js';
+import { Finding } from './Finding.js';
 import { Hands } from './Hands.js';
 import { KeeperLine } from './KeeperLine.js';
+import { LensGlass } from './LensGlass.js';
 import { DevicesBand, KeeperBand, VerbsBand } from './ListBands.js';
 import { Recorder } from './Recorder.js';
 import { SpeciesChips } from './SpeciesChips.js';
@@ -21,18 +28,39 @@ import { PICTURE, plateShot } from './shot.js';
 import { Waterline } from './Waterline.js';
 import './plate.css';
 import './hands.css';
+import './lens.css';
+
+/** Pixels to a row of the recorder, under one row of chips and under two. */
+const ROW = 35;
+const SHORT_ROW = 26.5;
+
+/** The overlay's type measured: again once its fonts have come. */
+function useMeasure(): Measure {
+  const fresh = (): Measure => measureIn(document.createElement('canvas').getContext('2d')!);
+  const [measure, setMeasure] = useState<Measure>(fresh);
+  useEffect(() => {
+    let isGone = false;
+    void document.fonts.ready.then(() => {
+      if (!isGone) setMeasure(fresh);
+    });
+    return (): void => {
+      isGone = true;
+    };
+  }, []);
+  return measure;
+}
 
 export function Plate({ id }: { id: PresetId }): ReactElement {
-  const { open, pause, show, act, reach: hold } = useLab((lab) => lab);
+  const { pause, show, act, reach: hold } = useLab((lab) => lab);
   const kept = useLab((lab) => lab.tanks[id]);
   const band = useLab((lab) => lab.band);
   const opening = useLab(({ running }) => running?.kind === 'open');
+  const lens = useLab((lab) => lab.lens);
   const nightShows = useLab(({ running, speed }) => showsNight(running, speed));
   const unsaved = useLab((lab) => lab.unsaved);
   const failed = useLab((lab) => lab.failed === id);
-  const grown = useMemo(() => freshTank(id), [id]);
-  const tank = kept ?? grown;
-  const ready = kept !== undefined && !opening;
+  const tank = kept ?? freshTank(id);
+  const ready = !opening;
   const reach = band?.shows === 'act' ? band.reach : null;
   const after = useMemo(() => (reach ? handled(tank, reach) : tank), [tank, reach]);
   const change = reach?.hand === 'waterChange' ? (reach.settings as WaterChange) : null;
@@ -42,13 +70,13 @@ export function Plate({ id }: { id: PresetId }): ReactElement {
     return reach || !ready || typeof start === 'string' ? null : { ...(start as WaterChange), share: 0 };
   }, [change, reach, ready, tank]);
 
-  useEffect(() => {
-    void open(id);
-    return (): void => {
+  useEffect(
+    () => (): void => {
       pause();
       show(null);
-    };
-  }, [id, open, pause, show]);
+    },
+    [pause, show]
+  );
 
   useEffect(() => {
     if (!band) return undefined;
@@ -62,13 +90,23 @@ export function Plate({ id }: { id: PresetId }): ReactElement {
   const { state } = change ? tank : after;
   const shot = useMemo(() => plateShot(state.tank.capacity), [state.tank.capacity]);
   const fitted = useMemo(() => fittedTo(id, tank), [id, tank]);
-  const dark = kept !== undefined && nightShows && state.equipment.light.enabled && !lampLit({ ...state, tick: tank.state.tick });
+  const dark = nightShows && state.equipment.light.enabled && !lampLit({ ...state, tick: tank.state.tick });
+
+  const chips = useMemo(() => chipsFor(speciesHeld(tank.state)), [tank.state]);
+  const finding = useMemo(() => findingOf(tank.state, tank.hour), [tank.state, tank.hour]);
+  const measure = useMeasure();
+  const picture = useMemo(
+    () => (reach ? null : pictureOf({ lens: lensOf(lens), tank, scene: layScene(tank.state, fitted), shot, measure })),
+    [reach, lens, tank, fitted, shot, measure]
+  );
+  const over = useMemo(() => picture && painter(picture), [picture]);
 
   return (
     <main className="plate" data-night={dark || undefined} data-band={band?.shows}>
       <div className="backdrop day" />
       <div className="backdrop night" />
-      <TankView state={state} fitted={fitted} shot={shot} {...PICTURE} footing="bench" dark={dark} label={CAPTIONS[id].name} />
+      <TankView state={state} fitted={fitted} shot={shot} {...PICTURE} footing="bench" dark={dark} {...(over && { over })} label={CAPTIONS[id].name} />
+      {picture && <LensGlass picture={picture} name={lensOf(lens).name} />}
       {line && (
         <Waterline state={state} shot={shot} {...PICTURE} share={line.share} isHeld={change !== null} onDrag={(share) => hold({ hand: 'waterChange', settings: { ...line, share } })} />
       )}
@@ -80,15 +118,13 @@ export function Plate({ id }: { id: PresetId }): ReactElement {
         </p>
       )}
       <div className="finding">
+        {!failed && !reach && <Finding finding={finding} />}
         {failed && !reach && (
           <div role="alert">
             <h1>Time stopped here</h1>
             <p>
-              {kept
-                ? `What comes next could not be worked out. The tank stands as it did at ${clockTime(tank.state)}, and nothing is lost. Press play to try again.`
-                : 'This tank could not be brought to the afternoon. Nothing is lost.'}
+              What comes next could not be worked out. The tank stands as it did at {clockTime(tank.state)}, and nothing is lost. Press play to try again.
             </p>
-            {!kept && <button onClick={() => void open(id)}>Try again</button>}
           </div>
         )}
         {change && (
@@ -111,8 +147,8 @@ export function Plate({ id }: { id: PresetId }): ReactElement {
       ) : (
         <>
           <div className="band">
-            <SpeciesChips state={tank.state} />
-            <Recorder id={id} />
+            <SpeciesChips chips={chips} />
+            <Recorder id={id} tank={tank} rowHeight={chips.length > ROW_OF_CHIPS ? SHORT_ROW : ROW} />
           </div>
           <Hands id={id} tank={tank} ready={ready} />
         </>
