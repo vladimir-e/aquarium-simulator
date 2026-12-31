@@ -45,6 +45,31 @@ breathe on the one level they leave the water at together, each on its own
 curve. That is
 [rates into stocks](/concepts/rates-into-stocks/) doing the scheduling.
 
+## What an hour hands back
+
+`tick` answers with the next state alone. `runHour` runs the same hour and
+returns it opened up: the tank each stage left, the tank at its end, before the
+alerts, and every transfer it applied, in the order it ran — the environment, the
+equipment, the living, rot, the nitrifiers and the air's exchange among them.
+
+A transfer names its cause, and the part of it where several share one:
+
+| Cause | Its parts |
+|---|---|
+| Nitrification, each guild's | The open surfaces, the bed, the filter media |
+| Uptake from the water | Plants, algae |
+| Gill excretion | Fish, colonies |
+| Rot and settling | Food, waste, mulm — the pool it came out of |
+
+A **ledger** reads one stock's hour off them: what fed it and what drained it, by
+cause, closing on what the stock moved by. What no transfer carries it reads as a
+difference: what a keeper did before the hour ran has a row of its own, and so
+has what roots took from the bed.
+
+Transfers are not kept in a history. A state holds its own draws, so the hours
+after a stored one are replayed from it, given the same config and the same acts,
+and come out as they were with their transfers.
+
 ## The state is replaced, never edited
 
 A tick takes a state and returns a new one. Nothing is mutated in place, and the

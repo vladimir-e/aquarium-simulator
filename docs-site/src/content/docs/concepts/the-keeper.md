@@ -47,6 +47,9 @@ tick — and returns two things.
 
 An hour no day has, or a period under a day, throws: no tank could run it.
 
+`openKeeper` is the keeper alone, for a host that runs the hours itself: given the
+tank they take on, it answers with what they do to it before each hour.
+
 ```ts
 import { createSimulation, DEFAULT_CONFIG } from 'aquarium-simulator';
 import { runForward, type Keeper } from 'aquarium-simulator/keeper';
