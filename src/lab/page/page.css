@@ -759,13 +759,14 @@
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  height: 28px;
-  padding-top: 4px;
+  gap: 8px;
+  min-height: 28px;
+  padding: 4px 0 5px;
   font-size: 14.5px;
 }
 
 .holds dt {
-  white-space: nowrap;
+  text-wrap: balance;
 }
 
 .holds dd {

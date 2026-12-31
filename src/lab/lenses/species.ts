@@ -2,6 +2,7 @@ import { headCount, type SimulationState } from '../../index.js';
 import { ANIMALS, PLANTS, drawingOf, type Role, type Species } from '../draw/catalogue.js';
 import { edgesOf, isOut, severityOf, worst, type Severity } from '../bands/bands.js';
 import type { GaugeId } from '../bands/gauges.js';
+import { once } from '../once.js';
 import type { LabTank } from '../terms.js';
 import { conditionsOf, courseOf } from './condition.js';
 
@@ -48,14 +49,8 @@ const countIn = (tank: Lived): Counted[] => {
   });
 };
 
-const held = new WeakMap<Lived, Counted[]>();
-
 /** Every species that lives in a tank, animals first, in the order they are drawn in. */
-export function speciesHeld(tank: Lived): Counted[] {
-  const known = held.get(tank) ?? countIn(tank);
-  held.set(tank, known);
-  return known;
-}
+export const speciesHeld = once(countIn);
 
 export function chipsFor(held: Counted[]): Counted[] {
   if (held.length <= ROW_OF_CHIPS) return held;

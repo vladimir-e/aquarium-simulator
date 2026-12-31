@@ -23,7 +23,7 @@ const labBoundary = (...patterns) =>
   );
 
 /** The files at the lab's root its folders are built on; the rest there are built on the folders. */
-const LAB_ROOT = ['figures', 'terms'];
+const LAB_ROOT = ['figures', 'once', 'terms'];
 
 /** The lab's folders, each built on the ones before it. */
 const LAB_FOLDERS = ['theme', 'draw', 'run', 'grow', 'scene', 'bands', 'hands', 'lenses', 'tank', 'shelf', 'page', 'plate'];

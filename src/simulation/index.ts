@@ -136,7 +136,7 @@ export { addTapWater, blend } from './core/blending.js';
 export { MW_N, MW_NH3, MW_NO2, MW_NO3 } from './core/chemistry.js';
 
 // Carbonate chemistry
-export { calciteSaturation, carbonatePh, getPh } from './core/carbonate.js';
+export { calciteSaturation, carbonatePh, getPh, inorganicCarbon, usableCarbon } from './core/carbonate.js';
 
 export type { Effect, EffectPart, EffectTier } from './core/effects.js';
 export { applyEffects, organicPool } from './core/effects.js';

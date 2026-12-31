@@ -1,4 +1,4 @@
-import { DEFAULT_CONFIG, runHour, type SimulationState, type VitalityResult } from '../../index.js';
+import { DEFAULT_CONFIG, runHour, type ColonyFood, type SimulationState, type VitalityResult } from '../../index.js';
 import { openKeeper, type Keeper } from '../../keeper/index.js';
 import type { Species } from '../draw/catalogue.js';
 import { DAY } from '../figures.js';
@@ -10,6 +10,10 @@ export interface Fare {
   costs: Record<string, number>;
   /** What it was given back, by the engine's names for what gave it, and by its own reserve as `REPAIR`. */
   gains: Record<string, number>;
+  /** A fish's structure gained, or under 0 what it burned of itself to live, as a share of it. */
+  grew?: number;
+  /** Grams a colony ate of each food. */
+  ate?: Partial<Record<ColonyFood, number>>;
 }
 
 /** What a reserve paid to mend, beside the benefits the engine names. */
@@ -102,11 +106,14 @@ export function faredFrom(state: SimulationState, keeper: Keeper): FaredHour {
   const opened = openKeeper(state, keeper, DEFAULT_CONFIG)(state);
   const { livestock, flora } = runHour(opened, DEFAULT_CONFIG);
   const fares: FaredHour['fares'] = {};
-  const fared = (species: Species, id: string, result: VitalityResult): void => {
-    (fares[species] ??= {})[id] = fareOf(result);
+  const fared = (species: Species, id: string, result: VitalityResult, own: Pick<Fare, 'grew' | 'ate'> = {}): void => {
+    (fares[species] ??= {})[id] = { ...fareOf(result), ...own };
   };
-  opened.fish.forEach(({ species, id }, i) => fared(species, id, livestock.vitalities[i]!));
-  opened.colonies.forEach(({ species }, i) => fared(species, species, livestock.colonies[i]!.vitality));
+  opened.fish.forEach(({ species, id, budget }, i) => fared(species, id, livestock.vitalities[i]!, { grew: livestock.hours[i]!.fish.budget.structure / budget.structure - 1 }));
+  opened.colonies.forEach(({ species }, i) => {
+    const { vitality, eaten } = livestock.colonies[i]!;
+    fared(species, species, vitality, { ate: Object.fromEntries(Object.entries(eaten).flatMap(([food, { grams }]) => (grams > 0 ? [[food, grams]] : []))) });
+  });
   opened.plants.forEach(({ species, id }, i) => fared(species, id, flora.vitalities[i]!));
   return { tick: state.tick + 1, fares };
 }

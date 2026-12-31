@@ -63,7 +63,7 @@ export function handled(tank: LabTank, reach: Reach): LabTank {
 }
 
 /** Bump when the shape of a saved tank changes. What the engine keeps in one has its own version beside it. */
-export const SAVE_VERSION = 10;
+export const SAVE_VERSION = 11;
 
 export interface SavedTank {
   save: number;

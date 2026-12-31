@@ -6,7 +6,7 @@ import { live, type Life } from './keeping.js';
 /** How far past an act its consequences are run. */
 export const HOURS_AHEAD = 48;
 
-export type Hours = (number | null)[];
+export type Hours = readonly (number | null)[];
 
 /** Every gauge by the hour, the hour it starts from first, and the weakest condition of each species. */
 export type Forecast = Record<GaugeId, Hours> & { weakest: Partial<Record<Species, Hours>> };
@@ -34,7 +34,7 @@ export function forecast(life: Life): Forecast {
   });
   const species = [...new Set(lived.flatMap((least) => Object.keys(least)))] as Species[];
   return {
-    ...(Object.fromEntries(GAUGE_IDS.map((id) => [id, hours.map((reads) => reads[id])])) as Record<GaugeId, Hours>),
+    ...(Object.fromEntries(GAUGE_IDS.map((id) => [id, hours.map((reads) => reads[id])])) as unknown as Record<GaugeId, Hours>),
     weakest: Object.fromEntries(species.map((each) => [each, lived.map((least) => least[each] ?? null)])),
   };
 }

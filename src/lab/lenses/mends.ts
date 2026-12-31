@@ -2,7 +2,7 @@ import type { SimulationState } from '../../index.js';
 import { edgesOf, type Edge, type Edges, type Severity, type Side } from '../bands/bands.js';
 import { readAll, say, type GaugeId } from '../bands/gauges.js';
 import type { WaterChange } from '../hands/care.js';
-import type { Forecast } from '../hands/forecast.js';
+import type { Forecast, Hours } from '../hands/forecast.js';
 import { DRIFTWOOD, GRAVEL_VAC, LIMESTONE, opened, type Act } from '../hands/index.js';
 import type { Life } from '../hands/keeping.js';
 import { verdict } from '../hands/verdict.js';
@@ -48,8 +48,6 @@ export function waysOf(life: Life, act: Act): Reach[] {
   return [share, Math.max(0.05, Math.round(share * 10) / 20)].map((each) => ({ hand: 'waterChange', settings: { share: each, vacuum } }));
 }
 
-type Hours = readonly (number | null)[];
-
 /** The share of the way back to its band a mend has to bring a figure, over the two days after it. */
 const WORTH_IT = 0.15;
 
@@ -83,7 +81,7 @@ export interface Both {
 }
 
 function isAnyoneWorse({ left, done }: Both): boolean {
-  const lowest = (run: Forecast, species: Species): number => Math.min(...(run.weakest[species] ?? []).filter((value) => value !== null));
+  const lowest = (run: Forecast, species: Species): number => Math.min(...left.weakest[species]!.map((_, hour) => run.weakest[species]?.[hour] ?? 0));
   return (Object.keys(left.weakest) as Species[]).some((species) => lowest(done, species) < lowest(left, species) - UNFELT);
 }
 

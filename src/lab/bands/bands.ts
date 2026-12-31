@@ -14,6 +14,7 @@ import {
 import { TABLE, bandOf, shareOf, type TableReading } from '../../cli/scenarios/readings.js';
 import { ANIMALS, type AnimalSpecies } from '../draw/catalogue.js';
 import { fahrenheit } from '../figures.js';
+import { once } from '../once.js';
 import { GAUGES, GAUGE_IDS, bandedBy, shown, type Gauge, type GaugeId } from './gauges.js';
 
 /** One end of a figure's band: worth watching past `watch`, past `alert` in trouble. `who` it is the range of, where it is a species' own: all of them that share it. */
@@ -147,13 +148,7 @@ export function edgesFor(kept: Kept): Edges {
   return edges;
 }
 
-const known = new WeakMap<SimulationState, Edges>();
-
-export function edgesOf(state: SimulationState): Edges {
-  const edges = known.get(state) ?? edgesFor(keptIn(state));
-  known.set(state, edges);
-  return edges;
-}
+export const edgesOf = once((state: SimulationState): Edges => edgesFor(keptIn(state)));
 
 /** Which side of its band a figure stands past, by the line `of` each edge, judged at the precision it is shown to. */
 function sidePast(id: GaugeId, value: number | null | undefined, edges: Edges, of: (edge: Edge) => number): Side | null {

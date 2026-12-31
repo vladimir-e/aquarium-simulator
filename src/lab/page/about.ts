@@ -1,62 +1,107 @@
 import {
   COLONY_SPECIES_DATA,
+  DEFAULT_CONFIG,
   FISH_SPECIES_DATA,
   PLANT_SPECIES_DATA,
   animalLength,
   colonyMass,
   fishLength,
+  fishLifeStage,
   fishMass,
   fishSize,
+  formShares,
   growthFormOf,
   headCount,
   isColonySpecies,
+  plantFeeder,
+  preyVulnerability,
   sizeOf,
+  tankPools,
   type ColonyFood,
   type ColonySpecies,
+  type Fish,
   type FishSpecies,
   type GrowthForm,
   type PlantSpecies,
   type SimulationState,
 } from '../../index.js';
 import { drawingOf, isAnimal, type Species } from '../draw/catalogue.js';
-import { capital, listed } from '../figures.js';
-import { lightOf } from '../lenses/limits.js';
+import { DAY, capital, lasting, listed, uncapital } from '../figures.js';
+import { lastDayOf, type Lived } from '../lenses/condition.js';
 
-const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'];
-const inWords = (count: number): string => WORDS[count] ?? `${count}`;
+const NUMBERS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'];
+const inWords = (count: number): string => NUMBERS[count] ?? `${count}`;
 
 const CM_PER_INCH = 2.54;
 export const sayLength = (cm: number): string => `${(cm / CM_PER_INCH).toFixed(1)} in`;
 export const sayGrams = (grams: number): string => `${grams >= 9.95 ? Math.round(grams) : grams >= 0.095 ? grams.toFixed(1) : grams.toFixed(2)} g`;
 
 const GROWN = 95;
-const mean = (values: readonly number[]): number => values.reduce((sum, value) => sum + value, 0) / values.length;
+const total = (values: readonly number[]): number => values.reduce((sum, value) => sum + value, 0);
+const mean = (values: readonly number[]): number => total(values) / values.length;
 
-/** The animals here some fish have a mouth wide enough for, by what they are called. */
-function preyOf(species: FishSpecies, { fish, colonies }: SimulationState): string[] {
-  const reach = FISH_SPECIES_DATA[species].gape * Math.max(...fish.filter((one) => one.species === species).map(fishLength));
-  const smaller = new Set(fish.filter((one) => one.species !== species && fishLength(one) < reach).map((one) => drawingOf(one.species).many));
-  return [...smaller, ...colonies.filter((one) => animalLength(one.species, COLONY_SPECIES_DATA[one.species].meanSize) < reach).map((one) => drawingOf(one.species).many)].map((name) => `the ${name}`);
+/** The share of itself a fish has to gain or burn in a day to be growing or wasting. */
+const SHOWS = 1e-5;
+
+/** Which way some fish are going by what their last day did to their bodies. */
+function goingOf(own: readonly Fish[], tank: Lived): string {
+  const grew = own.map((fish) => total(lastDayOf(tank, fish.species, fish.id).map((fare) => fare.grew ?? 0)));
+  const [growing, wasting] = [grew.filter((share) => share > SHOWS).length, grew.filter((share) => share < -SHOWS).length];
+  if (wasting === own.length) return ' and wasting, burning flesh to live';
+  if (wasting > 0) return `, ${wasting} of them wasting`;
+  if (growing === own.length) return ' and still growing';
+  if (growing > 0) return `, ${growing} of them still growing`;
+  return own.some(({ species, id }) => lastDayOf(tank, species, id).length > 0) ? ' and no longer growing' : '';
 }
 
-function ofFish(species: FishSpecies, state: SimulationState): string {
+function sizeSays(own: readonly Fish[], tank: Lived, who: string): string {
+  const sizes = own.map(fishSize);
+  const isGrown = Math.min(...sizes) >= GROWN;
+  const going = goingOf(own, tank);
+  const is = isGrown ? 'full grown' : `at ${Math.round(mean(sizes))}% of full length${own.length > 1 ? ' on average' : ''}`;
+  return `${who} ${own.length === 1 ? 'is' : 'are'} ${is}${isGrown && going.includes('growing') ? '' : going}`;
+}
+
+/** The share of those they reach that fish catch, under which one is too quick to be prey. */
+const CAUGHT = 0.01;
+
+/** What of the fish and colonies here fits a mouth, and which of it is slow enough to end there. */
+function preyOf(species: FishSpecies, reach: number, { fish, colonies }: SimulationState): { caught: string[]; quick: string[] } {
+  const fits = fish.filter((one) => fishLength(one) < reach);
+  const isFry = (one: Fish): boolean => fishLifeStage(one) === 'fry';
+  const isCaught = (one: Fish): boolean => preyVulnerability(fishSize(one), DEFAULT_CONFIG.livestock) >= CAUGHT;
+  const named = (some: readonly Fish[]): string[] => [...new Set(some.map((one) => (one.species === species ? 'the smaller of their own' : `the ${drawingOf(one.species).many}`)))];
+  const older = fits.filter((one) => !isFry(one));
+  const crews = colonies.filter((one) => animalLength(one.species, COLONY_SPECIES_DATA[one.species].meanSize) < reach).map((one) => `the ${drawingOf(one.species).many}`);
+  const caught = [...(fits.some(isFry) ? ['the fry'] : []), ...named(older.filter(isCaught)), ...crews];
+  return { caught, quick: named(older.filter((one) => !isCaught(one))).filter((name) => !caught.includes(name)) };
+}
+
+function mouthSays(species: FishSpecies, reach: number, state: SimulationState, isOne: boolean): string {
+  const { caught, quick } = preyOf(species, reach, state);
+  const mouth = `${isOne ? 'Its' : 'The largest'} mouth takes anything under ${sayLength(reach)}`;
+  if (caught.length > 0) return `${mouth}: here that is ${listed(caught)}`;
+  return quick.length > 0 ? `${mouth}, and ${listed(quick)} would fit but are too quick for it` : `${mouth}, and nothing grown here is that small`;
+}
+
+function ofFish(species: FishSpecies, tank: Lived): string {
+  const { state } = tank;
   const own = state.fish.filter((one) => one.species === species);
-  const [grams, size] = [own.reduce((sum, one) => sum + fishMass(one), 0), mean(own.map(fishSize))];
+  const [fry, older] = [own.filter((one) => fishLifeStage(one) === 'fry'), own.filter((one) => fishLifeStage(one) !== 'fry')];
+  const grams = total(own.map(fishMass));
   const longest = Math.max(...own.map(fishLength));
-  const all = state.fish.reduce((sum, one) => sum + fishMass(one), 0);
+  const all = total(state.fish.map(fishMass));
   const kinds = new Set(state.fish.map((one) => one.species)).size;
   const isOne = own.length === 1;
   const share = kinds > 1 && grams / all > 0.5 ? `, ${Math.round((100 * grams) / all)}% of all the fish here by weight` : '';
-  const grows = size < GROWN ? `${isOne ? 'It is' : 'They are'} still growing, at ${Math.round(size)}% of full length` : `${isOne ? 'It is' : 'They are'} full grown`;
-  const { gape } = FISH_SPECIES_DATA[species];
-  const prey = preyOf(species, state);
-  const mouth = `a mouth for anything under ${sayLength(gape * longest)}`;
-  const hunts = prey.length > 0 ? `and ${isOne ? 'has' : 'have'} ${mouth}: here that is ${listed(prey)}` : `and ${isOne ? 'has' : 'have'} ${mouth}, which here is only fry`;
-  return `${isOne ? `One, ${sayGrams(grams)} and ${sayLength(longest)} long` : `${inWords(own.length)} of them, ${sayGrams(grams)} together`}${share}. ${grows}, ${hunts}.`;
+  const fryCalled = fry.length === 1 ? 'the one fry' : `the ${uncapital(inWords(fry.length))} fry`;
+  const olderCalled = older.length === 1 ? 'the older one' : 'the older ones';
+  const grows = older.length === 0 || fry.length === 0 ? sizeSays(own, tank, isOne ? 'It' : 'They') : `${capital(sizeSays(older, tank, olderCalled))}; ${sizeSays(fry, tank, fryCalled)}`;
+  return `${isOne ? `One, ${sayGrams(grams)} and ${sayLength(longest)} long` : `${inWords(own.length)} of them, ${sayGrams(grams)} together`}${share}. ${grows}. ${mouthSays(species, FISH_SPECIES_DATA[species].gape * longest, state, isOne)}.`;
 }
 
-const EATS: Record<ColonyFood, string> = {
-  food: 'leftover food',
+export const EATS: Record<ColonyFood, string> = {
+  food: 'fish food',
   film: 'the film on the glass and the leaves',
   carrion: 'the dead',
   waste: 'droppings',
@@ -64,18 +109,39 @@ const EATS: Record<ColonyFood, string> = {
   debris: 'the dirt in the filter',
 };
 
-/** A food a species finds this many times as easily as another is what it lives on. */
-const FAR_EASIER = 8;
+/** The share of what a colony ate a food has to be to be told, and how many of them are. */
+const TELLING = 0.1;
+const TOLD = 3;
 
-function ofColony(species: ColonySpecies, { colonies }: SimulationState): string {
-  const colony = colonies.find((one) => one.species === species)!;
-  const { diet, recruitment, meanSize } = COLONY_SPECIES_DATA[species];
-  const foods = (Object.entries(diet) as [ColonyFood, number][]).sort((a, b) => a[1] - b[1]);
-  const [best, next] = foods as [(typeof foods)[number], (typeof foods)[number]];
-  const lives = next[1] > best[1] * FAR_EASIER ? `${EATS[best[0]]}, and on little else` : `${EATS[best[0]]} and ${EATS[next[0]]}, then on what lies about`;
+/** What a colony ate in its last day, the most of it first. */
+function eatenBy(species: ColonySpecies, tank: Lived): [ColonyFood, number][] {
+  const all = new Map<ColonyFood, number>();
+  for (const { ate = {} } of lastDayOf(tank, species, species)) for (const [food, grams] of Object.entries(ate) as [ColonyFood, number][]) all.set(food, (all.get(food) ?? 0) + grams);
+  return [...all].sort((a, b) => b[1] - a[1]);
+}
+
+/** What a colony lived on over its last day, or for one that has none on record what it finds soonest. */
+function mealsOf(species: ColonySpecies, tank: Lived): string {
+  const hours = lastDayOf(tank, species, species).length;
+  if (hours === 0) {
+    const [easiest] = (Object.entries(COLONY_SPECIES_DATA[species].diet) as [ColonyFood, number][]).sort((a, b) => a[1] - b[1]);
+    return `Of all they eat they need the least of ${EATS[easiest![0]]} to fill up`;
+  }
+  const eaten = eatenBy(species, tank);
+  const all = total(eaten.map(([, grams]) => grams));
+  const span = `In the last ${hours >= DAY ? 'day' : lasting(hours)}`;
+  if (all === 0) return `${span} they found nothing to eat`;
+  const told = eaten.filter(([, grams]) => grams >= TELLING * all).slice(0, TOLD);
+  const isAll = total(told.map(([, grams]) => grams)) >= (1 - TELLING / 2) * all;
+  return `${span} they ate ${isAll ? '' : 'mostly '}${listed(told.map(([food]) => EATS[food]))}`;
+}
+
+function ofColony(species: ColonySpecies, tank: Lived): string {
+  const colony = tank.state.colonies.find((one) => one.species === species)!;
+  const { recruitment, meanSize } = COLONY_SPECIES_DATA[species];
   const breeds = recruitment > 0 ? 'They breed here for as long as there is food and room' : 'Their young never live in fresh water, so only you add to them';
   const count = Math.round(headCount(colony));
-  return `About ${count}, ${sayGrams(colonyMass(colony))} together, each counted at ${sayLength(animalLength(species, meanSize))}. They live on ${lives}. ${breeds}.`;
+  return `About ${count}, ${sayGrams(colonyMass(colony))} together, each counted at ${sayLength(animalLength(species, meanSize))}. ${mealsOf(species, tank)}. ${breeds}.`;
 }
 
 const STANDS: Record<GrowthForm, readonly [many: string, one: string]> = {
@@ -87,18 +153,26 @@ const STANDS: Record<GrowthForm, readonly [many: string, one: string]> = {
 /** PAR a species is rated to live on that makes it a shade plant, and one that wants a bright lamp. */
 const [SHADE, BRIGHT] = [12, 25];
 
-function ofPlant(species: PlantSpecies, state: SimulationState): string {
-  const own = state.plants.flatMap((plant, i) => (plant.species === species ? [{ plant, light: lightOf(state)[i]! }] : []));
-  const { tolerableLight: [dim], growthForm } = PLANT_SPECIES_DATA[species];
+/** The most of its need for any food a bed meets, under which roots find nothing in it. */
+const BARE = 0.05;
+
+function feedsBy(species: PlantSpecies, state: SimulationState): string {
   const { rootShare } = growthFormOf(species);
-  const size = mean(own.map(({ plant }) => sizeOf(plant)));
-  const count = own.length;
-  const kind = dim <= SHADE ? 'A shade plant' : dim >= BRIGHT ? 'It wants a bright lamp' : 'It wants a middling lamp';
-  const needs = dim <= SHADE ? `${kind}, content on ${dim} PAR` : `${kind}, ${dim} PAR at the least`;
-  const feeds = rootShare === 0 ? 'It feeds from the water alone, so a missed dose reaches it first' : `It takes ${Math.round(100 * rootShare)}% of its food through its roots, so what lies in the bed counts as much as the bottle`;
-  return `${inWords(count)} ${STANDS[growthForm][count === 1 ? 1 : 0]}, ${size >= GROWN ? 'full grown' : `${Math.round(size)}% grown${count > 1 ? ' on average' : ''}`}. ${needs}. ${feeds}.`;
+  if (rootShare === 0) return 'It feeds from the water alone, so it gets only what is dissolved there';
+  const share = `${Math.round(100 * rootShare)}%`;
+  const inBed = Math.max(...Object.values(formShares(tankPools(state)[1], plantFeeder(species))));
+  return inBed < BARE ? `It is made to feed ${share} through its roots, and this bed has nothing for them` : `It feeds ${share} through its roots, from what lies in the bed, and the rest from the water`;
 }
 
-/** What a species is in this tank, in a few plain sentences off its state and the engine's own data on the species. */
-export const aboutSpecies = (species: Species, state: SimulationState): string =>
-  capital(isColonySpecies(species) ? ofColony(species, state) : isAnimal(species) ? ofFish(species as FishSpecies, state) : ofPlant(species as PlantSpecies, state));
+function ofPlant(species: PlantSpecies, state: SimulationState): string {
+  const sizes = state.plants.filter((plant) => plant.species === species).map(sizeOf);
+  const { tolerableLight: [dim], growthForm } = PLANT_SPECIES_DATA[species];
+  const count = sizes.length;
+  const kind = dim <= SHADE ? 'A shade plant' : dim >= BRIGHT ? 'It wants a bright lamp' : 'It wants a middling lamp';
+  const grown = Math.min(...sizes) >= GROWN ? 'full grown' : `${Math.round(mean(sizes))}% grown${count > 1 ? ' on average' : ''}`;
+  return `${inWords(count)} ${STANDS[growthForm][count === 1 ? 1 : 0]}, ${grown}. ${kind}, rated to live on ${dim} PAR for eight hours a day. ${feedsBy(species, state)}.`;
+}
+
+/** What a species is in this tank, in a few plain sentences off its state, its last day and the engine's own data on the species. */
+export const aboutSpecies = (species: Species, tank: Lived): string =>
+  capital(isColonySpecies(species) ? ofColony(species, tank) : isAnimal(species) ? ofFish(species as FishSpecies, tank) : ofPlant(species as PlantSpecies, tank.state));

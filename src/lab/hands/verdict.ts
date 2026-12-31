@@ -1,5 +1,5 @@
 import { DAY, capital, hourName } from '../figures.js';
-import { HOURS_AHEAD, type Forecast } from './forecast.js';
+import { HOURS_AHEAD, type Forecast, type Hours } from './forecast.js';
 import { limitOf, pastEdge, theKin, type Edge, type Edges, type Side } from '../bands/bands.js';
 import { GAUGES, inSentence, say, sayEdgeWithUnit, sayWithUnit, type GaugeId, type Reads } from '../bands/gauges.js';
 
@@ -29,8 +29,6 @@ const WATCHED = {
 } satisfies Partial<Record<GaugeId, number>>;
 
 type Watched = keyof typeof WATCHED;
-
-type Hours = readonly (number | null)[];
 
 /** One side of one figure over the hours looked at. */
 interface Look {

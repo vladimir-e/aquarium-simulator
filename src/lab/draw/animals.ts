@@ -337,6 +337,11 @@ export const corydoras: AnimalDraw = (pen, detail) => {
   eye(pen, 0.865, -0.075, 0.036, '#d9b25c');
 };
 
+/** A shrimp from its snout round its tail. */
+export const SHRIMP: readonly Point[] = [
+  [1.06, -0.05], [0.92, -0.1], [0.76, -0.14], [0.5, -0.13], [0.2, -0.04], [0.04, 0.06], [-0.1, 0.1], [-0.16, 0.18], [-0.08, 0.2], [0.02, 0.17], [0.2, 0.15], [0.5, 0.1], [0.84, 0.1], [0.96, 0.02],
+];
+
 const shrimp =
   (dark: string, light: string, seam: string): AnimalDraw =>
   (pen, detail) => {
@@ -375,6 +380,9 @@ function snailFoot(pen: Pen): void {
   outline(pen, [[1, 0.24], [0.8, 0.16], [0.3, 0.16], [0, 0.24], [0.2, 0.28], [0.9, 0.28]]);
   pen.fill();
 }
+
+/** A nerite from the front of its foot round its shell. */
+export const NERITE: readonly Point[] = [[1, 0.24], [0.8, 0.16], [0.78, -0.02], [0.69, -0.23], [0.48, -0.32], [0.27, -0.23], [0.18, -0.02], [0.2, 0.17], [0, 0.24], [0.2, 0.28], [0.9, 0.28]];
 
 export const nerite: AnimalDraw = (pen, detail) => {
   snailFoot(pen);

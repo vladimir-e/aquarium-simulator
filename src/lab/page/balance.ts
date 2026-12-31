@@ -4,11 +4,10 @@ import { DAY, capital, lasting, uncapital } from '../figures.js';
 import { HANDS } from '../hands/index.js';
 import { AMOUNTS, sayFigure } from '../lenses/amounts.js';
 import { ROWS, causeOf } from '../lenses/causes.js';
-import { once } from '../lenses/once.js';
+import { once } from '../once.js';
 import { HELPS, HARMS } from '../lenses/tolls.js';
 import { stepBegan, type Causes, type Tallied } from '../run/days.js';
 import { HAND, STOCKS, type Stock } from '../run/hour.js';
-import { SAMPLE_EVERY } from '../run/sampling.js';
 import type { HandId, LabTank } from '../terms.js';
 import { isAnimal, type Species } from '../draw/catalogue.js';
 
@@ -92,7 +91,7 @@ export interface Part {
   name: string;
   /** Its pace in each step, in the balance's unit. */
   pace: number[];
-  /** Its pace in the hour behind the tank. */
+  /** Its pace in the hour behind the tank, or over the day for what is told by the day. */
   now: number;
 }
 
@@ -179,6 +178,21 @@ function thisHoursPaces(stocks: readonly Stock[], { hour, state }: LabTank): Map
   return paces;
 }
 
+/** What a column came to in the last day, or in all of a younger tank's: of the step the day began in, the share that is in it. */
+function overLastDay(column: readonly number[] = [], spans: Balance['spans'], isWhole: boolean): number {
+  const began = spans.at(-1)!.until - DAY;
+  return column.reduce((sum, amount, step) => {
+    const { from, until } = spans[step]!;
+    if (until <= began) return sum;
+    return sum + (isWhole || from >= began ? amount : (amount * (until - began)) / (until - from));
+  }, 0);
+}
+
+const spansOf = ({ ticks }: LabTank['days']): Balance['spans'] => ticks.map((until) => ({ from: Math.max(0, stepBegan(until)), until }));
+
+/** Hours of the last day on record. */
+const recordedIn = (spans: Balance['spans']): number => Math.min(DAY, spans.at(-1)!.until - spans[0]!.from);
+
 const perOf = (stocks: readonly Tallied[]): Balance['per'] => (stocks.every(isStock) ? AMOUNTS[stocks[0] as Stock].by : 'day');
 
 /** Null for a reading that holds no stock, or that no hour has passed over yet. */
@@ -186,19 +200,20 @@ export function balanceOf(reading: ReadingId, tank: LabTank): Balance | null {
   const stocks = HOLDS[reading];
   const { days, state } = tank;
   if (!stocks || days.ticks.length === 0) return null;
-  const spans = days.ticks.map((until) => ({ from: Math.max(0, stepBegan(until)), until }));
+  const spans = spansOf(days);
   const lasted = spans.map(({ from, until }) => Math.max(1, until - from));
   const moved = movedFor(tank, reading);
   const per = perOf(stocks);
   const hours = per === 'day' ? DAY : 1;
-  const paces = stocks.every(isStock) ? thisHoursPaces(stocks, tank) : null;
+  const paces = per === 'hour' && stocks.every(isStock) ? thisHoursPaces(stocks, tank) : null;
+  const today = Math.max(1, recordedIn(spans));
   const side = (of: Side): Part[] =>
     gathered(
       Object.entries(moved[of])
         .filter(([cause]) => !isDeed(cause))
         .map(([cause, column]) => {
           const pace = column.map((amount, step) => (amount * hours) / lasted[step]!);
-          return { name: rowName(cause), pace, now: paces ? Math.max(0, (of === 'feeds' ? 1 : -1) * (paces.get(cause) ?? 0)) : pace.at(-1)! };
+          return { name: rowName(cause), pace, now: paces ? Math.max(0, (of === 'feeds' ? 1 : -1) * (paces.get(cause) ?? 0)) : (overLastDay(column, spans, false) * DAY) / today };
         })
     );
   const deeds = (['feeds', 'drains'] as const).flatMap((of) =>
@@ -248,27 +263,25 @@ export function thisHour(reading: ReadingId, tank: LabTank): Ledgered | null {
   const { days } = tank;
   if (!stocks || days.ticks.length === 0) return null;
   const [first] = stocks;
+  const { inWords } = unitOf(first!, tank.state.tank.capacity);
   const moved = movedFor(tank, reading);
   const weight = (cause: string): number => total(moved.feeds[cause] ?? []) + total(moved.drains[cause] ?? []);
   const causes = [...new Set([...Object.keys(moved.feeds), ...Object.keys(moved.drains)])].filter((cause) => weight(cause) > 0).sort((a, b) => weight(b) - weight(a));
-  const isHourly = stocks.every(isStock);
-  const lasted = days.ticks.at(-1)! - Math.max(0, stepBegan(days.ticks[0]!));
-  const lastDay = (column: readonly number[] = []): number => total(column.slice(-DAY / SAMPLE_EVERY));
-  const amounts = isHourly ? thisHoursPaces(stocks, tank) : new Map(causes.map((cause) => [cause, lastDay(moved.feeds[cause]) - lastDay(moved.drains[cause])]));
-  const own = isHourly ? causes.filter((cause) => !isDeed(cause)) : causes;
-  const entries = own.map((cause): Entry => ({ name: rowName(cause), amount: amounts.get(cause) ?? 0 }));
+  const isHourly = perOf(stocks) === 'hour' && stocks.every(isStock);
+  const spans = spansOf(days);
+  const lasted = recordedIn(spans);
+  const lastDay = (cause: string): number => overLastDay(moved.feeds[cause], spans, isDeed(cause)) - overLastDay(moved.drains[cause], spans, isDeed(cause));
+  const amounts = isHourly ? thisHoursPaces(stocks, tank) : new Map(causes.map((cause) => [cause, lastDay(cause)]));
+  const entries = causes.filter((cause) => !isDeed(cause)).map((cause): Entry => ({ name: rowName(cause), amount: amounts.get(cause) ?? 0 }));
   const isLong = entries.length > ENTRIES;
   const rest = isLong ? entries.slice(ENTRIES - 1) : [];
-  const deeds: Entry[] = !isHourly
-    ? []
-    : ['keeper', HAND].filter((who) => causes.some((cause) => cause === who || cause.startsWith(`${who}/`))).map((who) => ({ name: ROWS[who]!, amount: (amounts.get(who) ?? 0) / (AMOUNTS[first as Stock].by === 'day' ? DAY : 1) }));
+  const doneBy = (who: string): string[] => causes.filter((cause) => cause === who || cause.startsWith(`${who}/`));
+  const deeds = ['keeper', HAND].filter((who) => doneBy(who).length > 0).map((who): Entry => ({ name: ROWS[who]!, amount: isHourly ? (amounts.get(who) ?? 0) : total(doneBy(who).map((cause) => amounts.get(cause) ?? 0)) }));
   return {
-    heading: isHourly ? `This hour, ${sayRate(first as Stock)}` : `${lasted < DAY ? `The last ${lasting(lasted)}` : 'The last day'}, in billions of cells`,
+    heading: isHourly ? `This hour, ${AMOUNTS[first as Stock].unit} an hour` : `${lasted < DAY ? `The last ${lasting(lasted)}` : 'The last day'}, in ${isStock(first!) ? inWords : 'billions of cells'}`,
     entries: [...(isLong ? entries.slice(0, ENTRIES - 1) : entries), ...(isLong ? [{ name: `${rest.length} others`, amount: rest.reduce((sum, { amount }) => sum + amount, 0) }] : []), ...deeds],
   };
 }
-
-const sayRate = (stock: Stock): string => (AMOUNTS[stock].by === 'hour' ? `${AMOUNTS[stock].unit} an hour` : `in ${AMOUNTS[stock].unit} a day`);
 
 const CONDITION: Partial<Record<ReadingId, (species: Species) => boolean>> = {
   fish_health: (species) => isAnimal(species) && !isColonySpecies(species),

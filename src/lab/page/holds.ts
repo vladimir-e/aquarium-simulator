@@ -38,7 +38,7 @@ import { DAY } from '../figures.js';
 import { memberOf, tollOn, type Lived } from '../lenses/condition.js';
 import { HARM_AT } from '../lenses/harms.js';
 import { limitsOf, lightOf, type Limit } from '../lenses/limits.js';
-import { once } from '../lenses/once.js';
+import { once } from '../once.js';
 import { sayGrams, sayLength } from './about.js';
 
 /** What of an organism's a row tells, by the mark it is drawn with. */
@@ -55,7 +55,7 @@ export interface Held {
 /** What the engine holds of the one a species is read on: told, and drawn. */
 export type Body = { rows: Held[] } & ({ kind: 'animal'; levels: Levels } | { kind: 'plant'; levels: PlantLevels });
 
-const percent = (share: number): string => `${Math.round(100 * Math.min(1, share))}%`;
+const percent = (share: number): string => `${Math.round(100 * share)}%`;
 const clamped = (share: number): number => Math.max(0, Math.min(1, share));
 
 /** Points a harm has to have taken in the last day to stain. */
@@ -73,7 +73,7 @@ function takenUp(limits: Limit[]): { row: Held; share: number } | null {
   const loads = limits.flatMap((limit) => (limit.carried === undefined ? [] : [{ limit, share: limit.carried / limit.harmed.high! }]));
   if (loads.length === 0) return null;
   const { limit, share } = loads.reduce((a, b) => (b.share > a.share ? b : a));
-  return { share, row: { name: `${limit.harm === 'ammonia' ? 'Ammonia' : limit.name} taken up`, value: `${limit.says(limit.carried!)} ${limit.unit}`, mark: 'taken', level: clamped(share) } };
+  return { share, row: { name: `${limit.harm === 'ammonia' ? 'Ammonia' : limit.name} taken up, of what harms it`, value: percent(share), mark: 'taken', level: clamped(share) } };
 }
 
 function broodOf(fish: Fish, { clutches }: SimulationState): { row: Held; built: number } | null {
@@ -86,7 +86,10 @@ function broodOf(fish: Fish, { clutches }: SimulationState): { row: Held; built:
   return { row: { name: 'Next brood', value: `${percent(built)} built`, mark: 'brood', level: built }, built };
 }
 
-const gutRow = (share: number): Held => ({ name: 'Gut', value: `${percent(share)} full`, mark: 'gut', level: clamped(share) });
+/** A gut filled in water that slows an animal holds more than it now has room for. */
+const OVER_FULL = 1.05;
+
+const gutRow = (share: number): Held => ({ name: 'Gut', value: share > OVER_FULL ? `${share.toFixed(1)}× its fill` : `${percent(Math.min(1, share))} full`, mark: 'gut', level: clamped(share) });
 const reserveRow = (share: number): Held => ({ name: 'Reserve', value: `${percent(share)} full`, mark: 'reserve', level: clamped(share) });
 
 function ofFish(tank: Lived, fish: Fish, limits: Limit[], stain: Levels['stain']): Body {

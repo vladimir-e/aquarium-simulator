@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SimulationState } from '../../index.js';
 import { PRESETS, openPreset } from '../../presets/index.js';
+import { ANIMALS } from '../draw/catalogue.js';
+import { awayFrom } from '../draw/pen.js';
 import { DEVICE_IDS } from '../hands/devices.js';
 import { PICTURE, plateShot } from '../plate/shot.js';
 import { fishOf, tankOf, testPen, type TestPen } from '../testing.js';
-import type { Spot3 } from './camera.js';
+import { camera, type Spot3 } from './camera.js';
 import { REACH, TankRenderer, type View } from './renderer.js';
-import { ringer } from '../lenses/paint.js';
-import { camera } from './camera.js';
 import { layScene, type Fitted, type Piece, type Planted, type Scene } from './scene.js';
 
 let pens: Map<HTMLCanvasElement, TestPen>;
@@ -203,47 +203,79 @@ it.each(PRESETS.map(({ id }) => id))('%s is drawn whole, by day and by night, fi
 describe('a finger on the tank', () => {
   const project = camera(SCENE.box, viewOf(TANK).shot);
 
-  it('means whom it lands on, or the nearest within reach, and nobody past it', () => {
-    const { renderer } = show();
-    for (const { id, species } of SCENE.animals) {
-      const [x, y] = project(...placesIn(renderer).get(id)!);
-      const picked = renderer.whoIsAt(x, y);
-      const over = SCENE.animals.filter((other) => Math.hypot(project(...placesIn(renderer).get(other.id)!)[0] - x, project(...placesIn(renderer).get(other.id)!)[1] - y) < 90).map((other) => other.species);
-      expect([species, ...over]).toContain(picked);
+  type Swimmer = Scene['animals'][number];
+  const [neon, angel] = (['neon_tetra', 'angelfish'] as const).map((species) => SCENE.animals.find((one) => one.species === species)!) as [Swimmer, Swimmer];
+  const fern = { ...SCENE.plants.find(({ species }) => species === 'java_fern')!, x: 0 };
+  const [NEAR, FAR] = [SCENE.box.depth * 0.2, SCENE.box.depth * 0.7];
+  const level = SCENE.waterline / 2;
+  const swimming = (one: Swimmer, z: number, x = 0): Swimmer => ({ ...one, id: `${one.species}-${x}-${z}`, x, y: level, z });
+
+  /** A tank of these alone, and where on the picture the middle of each animal is. */
+  function kept(animals: Swimmer[], plants: Planted[] = []): { renderer: TankRenderer; at: (one: Swimmer) => readonly [number, number] } {
+    const { renderer } = show({ ...SCENE, animals, plants });
+    let spots = new Map<string, Spot3>();
+    renderer.draw(({ whereIs }) => void (spots = new Map(animals.map(({ id }) => [id, whereIs(id)!]))));
+    return { renderer, at: ({ id }) => project(...spots.get(id)!).slice(0, 2) as [number, number] };
+  }
+
+  it('means the one in front of two it lands on, however small', () => {
+    for (const [front, back] of [[neon, angel], [angel, neon]] as const) {
+      const [near, far] = [swimming(front, NEAR), swimming(back, FAR)];
+      const { renderer, at } = kept([far, near]);
+      expect(renderer.whoIsAt(...at(near))).toBe(front.species);
     }
-    expect(renderer.whoIsAt(2, 2)).toBeNull();
   });
 
-  it('means a plant where no animal is by', () => {
-    const { renderer } = show({ ...SCENE, animals: [] });
-    for (const { x, y, z, height, species } of SCENE.plants) {
-      const [px, py] = project(x, y + height * 0.3, z);
-      expect(SCENE.plants.map((plant) => plant.species)).toContain(renderer.whoIsAt(px, py));
-      expect(species).toBeDefined();
+  it('means a small one seen past the edge of a large one’s body in front of it', () => {
+    const large = swimming(angel, NEAR);
+    const { renderer, at } = kept([large]);
+    const [x, y] = at(large);
+    const scale = project(0, level, NEAR)[2] * viewOf(TANK).shot.inch;
+    const corner = [x + angel.length * scale * 0.42 * angel.facing, y + angel.length * scale * 0.28] as const;
+    expect(renderer.whoIsAt(...corner)).toBe('angelfish');
+    const [dx, dy, far] = project(0, level, FAR);
+    const small = swimming({ ...neon, y: level }, FAR, (corner[0] - dx) / (far * viewOf(TANK).shot.inch));
+    const beside = kept([large, { ...small, y: level - (corner[1] - dy) / (far * viewOf(TANK).shot.inch) }]);
+    expect(beside.renderer.whoIsAt(...beside.at({ ...small }))).toBe('neon_tetra');
+  });
+
+  it('means a fish before the plant it swims by, a little nearer or not, and the plant where it is clearly the nearer', () => {
+    const fish = swimming(neon, NEAR);
+    const { renderer, at } = kept([fish], [{ ...fern, z: FAR, y: level - fern.height / 2 }]);
+    const [x, y] = at(fish);
+    expect(renderer.whoIsAt(x, y)).toBe('neon_tetra');
+    const half = (neon.length * project(0, level, NEAR)[2] * viewOf(TANK).shot.inch) / 2;
+    expect(renderer.whoIsAt(x, y - half * 0.3 - REACH / 4)).toBe('neon_tetra');
+    expect(renderer.whoIsAt(x, y - half * 0.3 - REACH * 0.8)).toBe('java_fern');
+  });
+
+  it('means every animal of a crowd by the middle of its body, but for those another swims in front of there', () => {
+    const { state } = openPreset('overcrowded');
+    const scene = layScene(state);
+    const view = viewOf(state);
+    const at = camera(scene.box, view.shot);
+    const renderer = new TankRenderer(document.createElement('canvas'), scene, view);
+    const spots = new Map<string, Spot3>();
+    renderer.draw(({ whereIs }) => scene.animals.forEach(({ id }) => spots.set(id, whereIs(id)!)));
+    for (const { id, species, z } of scene.animals) {
+      const [x, y] = at(...spots.get(id)!);
+      const picked = renderer.whoIsAt(x, y);
+      if (picked === species) continue;
+      const covers = scene.animals.some((other) => {
+        const [ox, oy, scale] = at(...spots.get(other.id)!);
+        const [across, up] = [(x - ox) / (other.length * view.shot.inch * scale), (y - oy) / (other.length * view.shot.inch * scale)];
+        return other.species === picked && other.z < z && awayFrom([other.facing * across + 0.5, up], ANIMALS[other.species].body) === 0;
+      });
+      expect([id, picked, covers]).toEqual([id, picked, true]);
     }
+  });
+
+  it('means nobody past its reach, and a plant within it', () => {
+    expect(show().renderer.whoIsAt(2, 2)).toBeNull();
     const [lone] = SCENE.plants;
     const only = show({ ...SCENE, animals: [], plants: [lone!] });
     const [px, py] = project(lone!.x, lone!.y, lone!.z);
     expect(only.renderer.whoIsAt(px, py + REACH - 1)).toBe(lone!.species);
     expect(only.renderer.whoIsAt(px, py + REACH + 1)).toBeNull();
   });
-});
-
-it('a species is ringed where it has swum to, one ring to each of a few', () => {
-  const { renderer } = show();
-  const rings = (species: Parameters<typeof ringer>[0]): [number, number][] => {
-    const at: [number, number][] = [];
-    renderer.draw((frame) => {
-      const ellipse = vi.fn((x: number, y: number) => void at.push([x, y]));
-      const pen = new Proxy(frame.bench.pen, { get: (own, name): unknown => (name === 'ellipse' ? ellipse : Reflect.get(own, name, own)) });
-      ringer(species, SCENE, 1)({ ...frame, bench: { ...frame.bench, pen } });
-    });
-    return at;
-  };
-  const before = rings('neon_tetra');
-  expect(before).toHaveLength(3);
-  renderer.step(0);
-  for (let t = 0; t < 12; t += 0.2) renderer.step(t);
-  expect(rings('neon_tetra')).not.toEqual(before);
-  expect(rings('java_fern')).toHaveLength(1);
 });

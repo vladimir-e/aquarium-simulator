@@ -164,7 +164,7 @@ function Deeds({ deeds, x, unit }: { deeds: Balance['deeds']; x: (tick: number) 
   );
 }
 
-/** Which way what is left goes, this hour. */
+/** Which way what is left goes, this hour or over the day. */
 function sayNet({ feeds, drains, per }: Balance): string {
   const sum = (parts: Part[]): number => parts.reduce((all, { now }) => all + now, 0);
   const net = sum(feeds) - sum(drains);

@@ -3,8 +3,8 @@ import { isColonySpecies, type PlantSpecies } from '../../index.js';
 import { drawingOf, isAnimal, type Species } from '../draw/catalogue.js';
 import { DAY, capital } from '../figures.js';
 import { conditionsOf, judgeOf, memberOf, tollOn, type Course } from '../lenses/condition.js';
-import { HARM_AT, LEAF_PLACES, ORGANS } from '../lenses/harms.js';
-import { limitsOf, sayPast } from '../lenses/limits.js';
+import { HARM_AT, LEAF_PLACES, ORGANS, readingBehind } from '../lenses/harms.js';
+import { isEdged, limitsOf, sayPast } from '../lenses/limits.js';
 import { speciesHeld, type Counted } from '../lenses/species.js';
 import { HARMS, sayPoints } from '../lenses/tolls.js';
 import type { LabTank } from '../terms.js';
@@ -44,14 +44,14 @@ function Moved({ species, tank, onGo }: { species: Species; tank: LabTank; onGo:
   const id = memberOf(tank, species)!;
   const toll = tollOn(tank, species, id);
   const nameOf = (harm: string): string => {
-    const limit = limitsOf(tank, species).find((each) => each.harm === harm && Object.keys(each.harmed).length > 0);
+    const limit = limitsOf(tank, species).find((each) => each.harm === harm && isEdged(each));
     return limit ? sayPast(limit) : HARMS[harm]!;
   };
   const entries = toll ? movedPoints(toll.gains.map(({ by, points }) => [by, points] as const), toll.costs.map(({ by, points }) => [by, points] as const), nameOf) : [];
   const most = Math.max(1, ...entries.map(({ amount }) => Math.abs(amount)));
   const missing = 100 - (judgeOf(tank, species)?.condition ?? 100);
   const row = ({ name, amount, harm }: Entry): ReactElement => {
-    const reading = harm === undefined ? null : (HARM_AT[harm]?.reading ?? null);
+    const reading = harm === undefined ? null : readingBehind(harm, species, tank);
     const inside = (
       <>
         <span>{name}</span>
@@ -137,7 +137,7 @@ export const SpeciesSection = memo(
             <h2 id={`about-${species}`}>
               {capital(many)} <i>{latin}</i>
             </h2>
-            <p>{aboutSpecies(species, tank.state)}</p>
+            <p>{aboutSpecies(species, tank)}</p>
           </div>
           <div className="stand" data-severity={held.severity}>
             <p className="value figure">

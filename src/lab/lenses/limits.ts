@@ -5,13 +5,20 @@ import {
   OXYGEN_EDGE,
   PLANT_SPECIES_DATA,
   calciteSaturation,
+  calculateParAtDepth,
+  calculateTankHeight,
+  dailyLightEdge,
+  dailyLightIntegral,
   fishHardiness,
   isColonySpecies,
   plantNitrateEdge,
+  plantTraits,
   readPlantLight,
   toleranceFactor,
   toxinEdges,
+  waterExtinction,
   type PlantLight,
+  type PlantSpecies,
   type SimulationState,
   type Toxin,
   type ToxinVector,
@@ -21,8 +28,8 @@ import type { Side } from '../bands/bands.js';
 import { GAUGES, say, sayEdge, type Gauge, type GaugeId } from '../bands/gauges.js';
 import { isAnimal, type AnimalSpecies, type Species } from '../draw/catalogue.js';
 import { inGallons } from '../figures.js';
+import { once } from '../once.js';
 import { memberOf, type Lived } from './condition.js';
-import { once } from './once.js';
 
 export interface Ends {
   low?: number;
@@ -102,6 +109,7 @@ function ofAnimal(species: AnimalSpecies, state: SimulationState, hardiness: num
   const edges = toxinEdges(hardiness, own);
   const { water, flow } = state.resources;
   const strongest = inGallons(maxTurnover * water);
+  const { waterLevelStressThreshold: lowest } = DEFAULT_CONFIG.livestock;
   return [
     ...onGauge('temperature', 'temp', 'temperature', state, { past: ['Colder than', 'Hotter than'], kept: ends(temperatureRange), harmed: ends(thermalEdges), scale: [thermalEdges[0] - 4, thermalEdges[1] + 4] }),
     ...onGauge('ph', 'ph', 'ph', state, { harmed: ends(phRange), scale: round(phRange) }),
@@ -114,39 +122,32 @@ function ofAnimal(species: AnimalSpecies, state: SimulationState, hardiness: num
     ...(water <= 0
       ? []
       : [{ reading: 'filter_flow' as const, harm: 'flow', name: 'Current', unit: 'gal/h', harmed: { high: strongest }, stands: inGallons(flow), ...plainly(0), scale: [0, strongest * 1.35] as const }]),
+    ...onGauge('level', 'level', 'waterLevel', state, { harmed: { low: lowest }, scale: [0, 100] }),
   ];
 }
 
-const lights = new WeakMap<SimulationState, PlantLight[]>();
+/** The light every plant stands in while the lamp is on, whatever the hour, in the order the tank has them. */
+export const lightOf = once((state: SimulationState): PlantLight[] => {
+  const { tank, equipment, resources } = state;
+  const atBed = calculateParAtDepth(equipment.light.enabled ? equipment.light.par : 0, calculateTankHeight(tank.capacity), waterExtinction(state, DEFAULT_CONFIG.optics));
+  return readPlantLight({ ...state, resources: { ...resources, light: atBed } }, DEFAULT_CONFIG);
+});
 
-/** The light every plant stands in, in the order the tank has them. */
-export function lightOf(state: SimulationState): PlantLight[] {
-  const known = lights.get(state) ?? readPlantLight(state, DEFAULT_CONFIG);
-  lights.set(state, known);
-  return known;
+/** The PAR that comes to the day of light a plant is rated to live on, under this lamp for as long as it burns; the care sheet's own under none. */
+function livesOn(species: PlantSpecies, { equipment: { light } }: SimulationState): number {
+  const day = dailyLightIntegral([light.enabled ? light.schedule.duration : 0]);
+  return day > 0 ? dailyLightEdge(plantTraits(species)) / day : PLANT_SPECIES_DATA[species].tolerableLight[0];
 }
-
-/** The share of the lamp's light that comes through to a leaf. */
-export const passedTo = ({ path: { water, canopy, blooms } }: PlantLight): number => water * canopy * blooms.greenWater * blooms.film;
 
 function ofPlant(state: SimulationState, id: string): Limit[] {
   const at = state.plants.findIndex((plant) => plant.id === id);
   const { species } = state.plants[at]!;
-  const { tolerableLight: [dim, bright], tolerableTemp, tolerablePH, tolerableGH } = PLANT_SPECIES_DATA[species];
-  const { light } = state.equipment;
+  const { tolerableLight: [, bright], tolerableTemp, tolerablePH, tolerableGH } = PLANT_SPECIES_DATA[species];
+  const { par, crownPar } = lightOf(state)[at]!;
+  const light = { reading: 'light', unit: 'PAR', ...plainly(0), scale: [0, bright * 1.25] } as const;
   return [
-    {
-      reading: 'light',
-      harm: 'light',
-      name: 'Light at its leaves',
-      past: ['Light under', 'Light past'],
-      unit: 'PAR',
-      kept: { low: dim, high: bright },
-      harmed: { high: bright },
-      stands: light.enabled ? light.par * passedTo(lightOf(state)[at]!) : 0,
-      ...plainly(0),
-      scale: [0, bright * 1.25],
-    },
+    { ...light, harm: 'starvation', name: 'Light on its leaves', kept: { low: livesOn(species, state) }, harmed: {}, stands: par },
+    { ...light, harm: 'light', name: 'Light at its top', past: ['Light under', 'Light past'], harmed: { high: bright }, stands: crownPar },
     ...onGauge('temperature', 'temp', 'starvation', state, { kept: ends(tolerableTemp), harmed: {}, scale: round(tolerableTemp) }),
     ...onGauge('ph', 'ph', 'ph', state, { harmed: ends(tolerablePH), scale: round(tolerablePH) }),
     ...onGauge('gh', 'gh', 'gh', state, { harmed: ends(tolerableGH), scale: round(tolerableGH) }),
@@ -174,10 +175,14 @@ export function sayPast(limit: Limit): string {
   return nearerSide(limit) === 'low' ? `${past[0]} ${edge(low!)}` : `${past[1]} ${edge(high!)}`;
 }
 
-/** A limit in a few words: from where it is harmed, or the range it is kept in. */
-export function sayLimit({ kept, harmed, edge }: Limit): string {
-  const isKept = kept?.low !== undefined && kept.high !== undefined;
-  const { low, high } = isKept ? kept : harmed;
-  if (low !== undefined && high !== undefined) return `${isKept ? 'kept at ' : ''}${edge(low)} to ${edge(high)}`;
+/** Whether passing this limit harms by itself: a plant starves of poor light or of heat by its reserve alone. */
+export const isEdged = ({ harmed: { low, high } }: Limit): boolean => low !== undefined || high !== undefined;
+
+/** A limit in a few words: where harm begins, or what it does well in where nothing past that harms by itself. */
+export function sayLimit(limit: Limit): string {
+  const { kept, harmed, edge } = limit;
+  const { low, high } = isEdged(limit) ? harmed : (kept ?? {});
+  if (low !== undefined && high !== undefined) return `${isEdged(limit) ? 'harmless' : 'kept at'} ${edge(low)} to ${edge(high)}`;
+  if (!isEdged(limit)) return `rated to live on ${edge(low!)}`;
   return high !== undefined ? `harmed from ${edge(high)}` : `harmed under ${edge(low!)}`;
 }

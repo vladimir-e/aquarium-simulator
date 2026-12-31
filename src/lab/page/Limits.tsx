@@ -2,7 +2,7 @@ import type { ReactElement } from 'react';
 import type { ReadingId } from '../../readings/index.js';
 import { drawingOf, proportion, type Species } from '../draw/catalogue.js';
 import { capital } from '../figures.js';
-import { isHarming, isPast, limitsOf, sayLimit, type Limit } from '../lenses/limits.js';
+import { isEdged, isHarming, isPast, limitsOf, sayLimit, type Limit } from '../lenses/limits.js';
 import { speciesHeld } from '../lenses/species.js';
 import type { LabTank } from '../terms.js';
 import type { Place } from './places.js';
@@ -71,11 +71,15 @@ export function Stands({ limits, onGo }: { limits: Limit[]; onGo: (place: Place)
 
 const FACE = 30;
 
-/** The limits of a reading everyone here has, one to a species. */
+/** The limits of a reading everyone here has, one to a species: the one that harms, of two. */
 export const reachesOf = (reading: ReadingId, tank: LabTank): { species: Species; limit: Limit }[] =>
-  speciesHeld(tank).flatMap(({ species }) => limitsOf(tank, species).filter((limit) => limit.reading === reading).map((limit) => ({ species, limit })));
+  speciesHeld(tank).flatMap(({ species }) => {
+    const limits = limitsOf(tank, species).filter((limit) => limit.reading === reading);
+    const limit = limits.find(isEdged) ?? limits[0];
+    return limit ? [{ species, limit }] : [];
+  });
 
-/** Whom a reading reaches: every species here on one scale, the water one line across them all. */
+/** Whom a reading reaches: every species here on one scale, the water one line across them all, or the light a line to each. */
 export function Reaches({ reading, tank, onGo }: { reading: ReadingId; tank: LabTank; onGo: (place: Place) => void }): ReactElement | null {
   const rows = reachesOf(reading, tank);
   if (rows.length === 0) return null;
@@ -83,12 +87,13 @@ export function Reaches({ reading, tank, onGo }: { reading: ReadingId; tank: Lab
   const [least, most] = scale;
   const { stands, carried } = rows[0]!.limit;
   const at = (stands - least) / (most - least || 1);
+  const isShared = rows.every(({ limit }) => limit.stands === stands);
   return (
     <div className="reaches">
       <h3>What it reaches</h3>
       <p className="label">
         {carried === undefined ? (
-          'The line is where the water stands. Harm begins where the red does.'
+          `${isShared ? 'The line is where the water stands.' : 'Each line is what reaches the top of one.'} Harm begins where the red does.`
         ) : (
           <>
             Harm follows what a body has taken up <i className="dot" />, which trails the water <i className="line" />.
@@ -100,11 +105,11 @@ export function Reaches({ reading, tank, onGo }: { reading: ReadingId; tank: Lab
           <button key={species} className="limit" data-to={species} data-past={isHarming(limit) || undefined} onClick={() => onGo(species)}>
             <Portrait species={species} width={Math.min(FACE, 22 * proportion(species))} height={22} />
             <span>{capital(drawingOf(species).many)}</span>
-            <Range limit={limit} scale={scale} width={212} height={24} isShared />
+            <Range limit={limit} scale={scale} width={212} height={24} isShared={isShared} />
             <span className="label">{sayLimit(limit)}</span>
           </button>
         ))}
-        <i className="stands-at" data-past={rows.some(({ limit }) => isPast(limit)) || undefined} style={{ ['--at' as string]: at }} />
+        {isShared && <i className="stands-at" data-past={rows.some(({ limit }) => isPast(limit)) || undefined} style={{ ['--at' as string]: at }} />}
       </div>
     </div>
   );

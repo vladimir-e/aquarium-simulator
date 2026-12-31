@@ -1,9 +1,9 @@
 import type { SimulationState } from '../../index.js';
 import type { Species } from '../draw/catalogue.js';
 import { DAY } from '../figures.js';
-import { gainedIn, lostIn } from '../run/day.js';
+import { gainedIn, lostIn, type Fare } from '../run/day.js';
 import type { LabTank } from '../terms.js';
-import { once } from './once.js';
+import { once } from '../once.js';
 
 /** Points a condition has to gain or lose in a day to be going anywhere. */
 const GOING = 1;
@@ -53,11 +53,16 @@ function wayOf(hours: number, net: number, isFalling: boolean): Course | null {
   return net <= -GOING ? 'settling' : net >= GOING ? 'mending' : 'steady';
 }
 
-function weighed({ state, day }: Lived, species: Species, id: string): Toll | null {
-  const lived = day.flatMap(({ tick, fares }) => {
+/** Every hour of its last day on record of one of a species, oldest first. */
+export const lastDayOf = ({ state, day }: Lived, species: Species, id: string): (Fare & { tick: number; isFalling: boolean })[] =>
+  day.flatMap(({ tick, fares }) => {
     const fare = tick > state.tick - DAY ? fares[species]?.[id] : undefined;
     return fare ? [{ tick, ...fare }] : [];
   });
+
+function weighed(tank: Lived, species: Species, id: string): Toll | null {
+  const { state } = tank;
+  const lived = lastDayOf(tank, species, id);
   const [first] = lived;
   if (!first) return null;
   const summed = (side: 'costs' | 'gains'): Cost[] => {
@@ -77,10 +82,13 @@ function weighed({ state, day }: Lived, species: Species, id: string): Toll | nu
   };
 }
 
-const tolls = once((tank: Lived, species: Species) => once((_: Lived, id: string) => weighed(tank, species, id)));
+const tolls = once((tank: Lived, species: Species) => {
+  const ids = new Set(tank.day.flatMap(({ fares }) => Object.keys(fares[species] ?? {})));
+  return new Map([...ids].map((id) => [id, weighed(tank, species, id)]));
+});
 
 /** Null for one no hour has passed over. */
-export const tollOn = (tank: Lived, species: Species, id: string): Toll | null => tolls(tank, species)(tank, id);
+export const tollOn = (tank: Lived, species: Species, id: string): Toll | null => tolls(tank, species).get(id) ?? null;
 
 /** What each of a species went through, weakest first; null for one no hour has passed over. */
 export const tollsOf = (tank: Lived, species: Species): (Toll | null)[] =>

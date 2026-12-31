@@ -1,5 +1,5 @@
 import { ANIMALS, PLANTS, type Species } from '../draw/catalogue.js';
-import { TAU, disc, within, type Pen } from '../draw/pen.js';
+import { TAU, awayFrom, disc, within, type Pen } from '../draw/pen.js';
 import { camera, type Project, type Shot, type Spot3 } from './camera.js';
 import { bubbling, canisterBody, heaterElement, type Bench } from './devices.js';
 import { glass, ground, insideGlass, isNear, lampLight, lightBehind, nightfall, settled, shafts, type Footing, type Paint } from './layers.js';
@@ -239,15 +239,14 @@ export class TankRenderer {
     for (const animal of this.animals) animal.lag = { x: 0, y: 0 };
   }
 
-  /** The species a finger at this place on the picture means: the nearest body within reach, one in front before one behind, and an animal before the leaves it swims among. */
+  /** The species a finger at this place on the picture means: the body it lands on, the one in front of two, or else the nearest within reach; and an animal before the leaves it swims among. */
   whoIsAt(x: number, y: number): Species | null {
     const { inch } = this.view.shot;
     const animals = this.animals.map((animal) => {
       const [px, py, scale] = this.project(...this.whereabouts(animal));
-      const [, top, , bottom] = ANIMALS[animal.species].frame;
       const length = animal.length * inch * scale;
-      const tall = Math.min(0.3, (bottom - top) / 2) * length;
-      return { species: animal.species as Species, z: animal.z, away: fromBox(x, y, [px - length / 2, py - tall, px + length / 2, py + tall]) };
+      const facing = animal.face < 0 ? -1 : 1;
+      return { species: animal.species as Species, z: animal.z, away: length * awayFrom([(facing * (x - px)) / length + 0.5, (y - py) / length], ANIMALS[animal.species].body) };
     });
     const plants = this.scene.plants.map((plant) => {
       const [px, py, scale] = this.project(plant.x, plant.y, plant.z);

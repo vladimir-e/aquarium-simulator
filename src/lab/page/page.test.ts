@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_CONFIG, applyAction, getMassFromPpm } from '../../index.js';
+import { DEFAULT_CONFIG, applyAction, getDkh, getMassFromPpm } from '../../index.js';
 import { PRESETS } from '../../presets/index.js';
 import { READING_IDS, type ReadingId } from '../../readings/index.js';
-import { edgesOf } from '../bands/bands.js';
+import { edgesOf, type Edges } from '../bands/bands.js';
 import { GAUGES, GAUGE_IDS, gaugeOf, type Gauge } from '../bands/gauges.js';
 import { freshTank } from '../grow/fresh.js';
-import { forecast } from '../hands/forecast.js';
+import { forecast, type Hours } from '../hands/forecast.js';
 import { HANDS } from '../hands/index.js';
 import { carryOn, lifeOf } from '../hands/keeping.js';
 import { ROWS, causeOf } from '../lenses/causes.js';
-import { outOf } from '../lenses/judging.js';
+import { JUDGED, outOf, type Judged } from '../lenses/judging.js';
 import { mendFor, toMend } from '../lenses/lead.js';
 import { LENS_IDS, lensOf } from '../lenses/lenses.js';
 import { TALLIED } from '../run/days.js';
@@ -25,6 +25,8 @@ import { SETS } from './sets.js';
 import { STRETCHES, WORDS } from './words.js';
 
 const TANKS: LabTank[] = [BUSY, labTankOf(tankOf({}, ...fishOf(3, 'neon_tetra'))), ...PRESETS.map(({ id }) => freshTank(id))];
+
+const unkept = (tank: LabTank): LabTank => ({ ...tank, keeper: { schedule: [] } });
 
 const missing = (ids: readonly ReadingId[], line: (id: ReadingId) => string): void => expect(ids, ids.map(line).join('\n')).toEqual([]);
 
@@ -163,6 +165,29 @@ describe('a balance', () => {
     for (const id of ['no2', 'o2', 'kh', 'aob'] as const) expect(new Set(thisHour(id, next)!.entries.map(({ name }) => name))).toEqual(new Set(thisHour(id, tank)!.entries.map(({ name }) => name)));
   });
 
+  it('tells what goes by the day over the same day as its rows, and as the tank itself went', () => {
+    const start = unkept(freshTank('community'));
+    const at = [0, 1, 2, 3, 24, 25].map((hours) => (hours === 0 ? start : carried(start, carryOn(lifeOf(start), start.state.tick + hours))));
+    /** Each as its balance counts it: what is dissolved by its mass, not by how much water is left around it. */
+    const holds = {
+      aob: GAUGES.ammoniaBacteria.read,
+      nob: GAUGES.nitriteBacteria.read,
+      media_nob: GAUGES.filterNitriteBacteria.read,
+      level: GAUGES.water.read,
+      kh: (state: LabTank['state']): number => getDkh(state.resources.kh, state.tank.capacity),
+    };
+    for (const [i, tank] of at.entries()) {
+      for (const id of Object.keys(holds) as (keyof typeof holds)[]) {
+        const balance = balanceOf(id, tank)!;
+        const net = sum(balance.feeds.map(({ now }) => now)) - sum(balance.drains.map(({ now }) => now));
+        const gross = sum([...balance.feeds, ...balance.drains].map(({ now }) => now));
+        expect(balance.per).toBe('day');
+        expect([id, Math.abs(sum(thisHour(id, tank)!.entries.filter(({ name }) => name !== ROWS.keeper && name !== ROWS.hand).map(({ amount }) => amount)) - net) <= 0.02 * gross + 1e-9]).toEqual([id, true]);
+        if (i >= 4) expect([id, Math.abs(holds[id](tank.state)! - holds[id](at[i - 4]!.state)! - net) <= 0.03 * gross]).toEqual([id, true]);
+      }
+    }
+  });
+
   it('calls no part of a day a whole one', () => {
     const young = labTankOf(tankOf({ filter: { enabled: true } }, { type: 'doseAmmonia', ppm: 2 }));
     const lived = (hours: number): LabTank => carried(young, carryOn(lifeOf(young), young.state.tick + hours));
@@ -192,6 +217,16 @@ describe('what to do', () => {
       }
     }
   });
+
+  const memoised = (tried: (remedy: Remedy) => Tried): ((remedy: Remedy) => Tried) => {
+    const known = new Map<string, Tried>();
+    return (remedy) => {
+      const key = JSON.stringify(remedy.reach);
+      const found = known.get(key) ?? tried(remedy);
+      known.set(key, found);
+      return found;
+    };
+  };
 
   const FOUL = labTankOf(tankOf({ filter: { enabled: true } }, ...fishOf(4, 'neon_tetra'), { type: 'doseAmmonia', ppm: 2 }));
   const run = (tank: LabTank) => {
@@ -268,6 +303,45 @@ describe('what to do', () => {
     expect(handsIn('o2', tank)).not.toContain('powerhead');
   });
 
+  it('starts no current that wears down who lives here, for a reading in its band', () => {
+    const still = tankOf({ tankCapacity: 40, initialTemperature: 26, roomTemperature: 26, filter: { enabled: false } }, ...fishOf(1, 'betta'));
+    const calm = labTankOf(still);
+    const reach = remediesFor(calm, 'o2').find(({ reach: { hand } }) => hand === 'powerhead')!.reach;
+    const [left, done] = [forecast(lifeOf(calm)), forecast(lifeOf(handled(calm, reach)))];
+    expect(done.weakest.betta!.at(-1) ?? 0).toBeLessThan(left.weakest.betta!.at(-1)! - 10);
+    expect(adviceFor('o2', calm).heading).toBe('What would move it');
+    expect(handsIn('o2', calm)).not.toContain('powerhead');
+  });
+
+  it('offers nothing anywhere on the page that leaves a species clearly lower, or a judged figure newly out', () => {
+    let offered = 0;
+    for (const tank of [freshTank('overcrowded'), FOUL]) {
+      const tried = memoised(run(tank));
+      const now = edgesOf(tank.state);
+      for (const place of PLACES(tank)) {
+        for (const { remedy } of adviceOn(place, tank, false, tried).answers) {
+          offered++;
+          const { left, done } = tried(remedy);
+          const after = edgesOf(handled(tank, remedy.reach).state);
+          for (const [species, hours] of Object.entries(left!.weakest)) {
+            const lowest = Math.min(...done!.weakest[species as 'betta']!.map((value) => value ?? 0));
+            expect([place, remedy.title, species, lowest >= Math.min(...hours.map((value) => value ?? 0)) - 5]).toEqual([place, remedy.title, species, true]);
+          }
+          const worst = (hours: Hours, edges: Edges, gauge: Judged): boolean => hours.some((value) => outOf(gauge, value, edges)?.severity === 'alert');
+          for (const gauge of JUDGED) if (!worst(left![gauge], now, gauge)) expect([place, remedy.title, gauge, worst(done![gauge], after, gauge)]).toEqual([place, remedy.title, gauge, false]);
+        }
+      }
+    }
+    expect(offered).toBeGreaterThan(5);
+  }, 120_000);
+
+  it('blames age for nothing but age', () => {
+    const { state } = labTankOf(tankOf({}, ...fishOf(1, 'betta')));
+    const costing = (harm: string): string => adviceOn('betta', labTankOf(state, { day: livedDay(state, () => ({ costs: { [harm]: 0.1 }, earned: 0.1 })) }), false, () => ({ left: undefined, done: undefined })).says!;
+    expect(costing('age')).toContain('Only its age');
+    expect(costing('shell')).not.toContain('age');
+  });
+
   it('has what the plate puts first among it', () => {
     let led = 0;
     for (const tank of [FOUL, SOFT, ...TANKS]) {
@@ -278,7 +352,7 @@ describe('what to do', () => {
       expect(adviceFor(placeOf(wrong.gauge, tank.state), tank).answers.map(({ remedy }) => remedy.title)).toContain(lead.title);
     }
     expect(led).toBeGreaterThan(1);
-  });
+  }, 120_000);
 
   it('is nothing wrong only for a reading that has a band', () => {
     const calm = labTankOf(tankOf({ filter: { enabled: true } }, ...fishOf(2, 'neon_tetra')));

@@ -12,7 +12,7 @@ import { memberOf, tollOn } from '../lenses/condition.js';
 import { JUDGED_AS, isJudged, outOf, type Judged, type Out } from '../lenses/judging.js';
 import { limitsOf, nearerSide } from '../lenses/limits.js';
 import { allowed, harmOf, isWorthIt, putsRight, waysOf } from '../lenses/mends.js';
-import { once } from '../lenses/once.js';
+import { once } from '../once.js';
 import { speciesHeld } from '../lenses/species.js';
 import { standingOf } from '../lenses/standing.js';
 import type { DeviceId, HandId, LabTank, Reach } from '../terms.js';
@@ -88,8 +88,8 @@ function costsOf(species: Species, tank: LabTank): string[] {
 function actsAgainst(by: string, species: Species, tank: LabTank): readonly Act[] {
   if (EASES[by]) return EASES[by][isAnimal(species) ? 'animal' : 'plant'];
   const limit = limitsOf(tank, species).find(({ harm }) => harm === by);
-  const gauge = limit ? gaugeOf(limit.reading) : by === 'waterLevel' ? 'level' : null;
-  return gauge && isJudged(gauge) ? putsRight(gauge, limit ? nearerSide(limit) : 'low') : [];
+  const gauge = limit && gaugeOf(limit.reading);
+  return gauge && isJudged(gauge) ? putsRight(gauge, nearerSide(limit)) : [];
 }
 
 const actsFor = (species: Species, tank: LabTank): Act[] =>
@@ -177,12 +177,17 @@ function severityAt(place: Place, tank: LabTank): Severity | null {
   return isOut(severity) ? severity : remediesFor(tank, place).length > 0 ? 'watch' : null;
 }
 
+function nothingFor(costs: readonly string[]): string {
+  if (costs.length === 0) return 'Nothing. No harm here is costing it anything.';
+  return costs.every((by) => by === 'age') ? 'Nothing. Only its age is costing it.' : 'Nothing a hand does here eases what is costing it.';
+}
+
 /** What helps, most first, by the engine's own two days ahead: an act that changes nothing in them is left out, and so is one that harms anything else here. */
 export function adviceOn(place: Place, tank: LabTank, isRunning: boolean, tried: (remedy: Remedy) => Tried): Advice {
   const severity = severityAt(place, tank);
   const wrong = severity !== null;
   const heading = wrong || isSpecies(place) ? 'What to do' : 'What would move it';
-  if (isSpecies(place) && !wrong) return { heading, says: costsOf(place, tank).length > 0 ? 'Nothing. Only its age is costing it.' : 'Nothing. No harm here is costing it anything.', answers: [] };
+  if (isSpecies(place) && !wrong) return { heading, says: nothingFor(costsOf(place, tank)), answers: [] };
   const remedies = remediesFor(tank, place);
   const isSafe = !isSpecies(place) && severityOf(gaugeOf(place), standingOf(tank).reads[gaugeOf(place)], standingOf(tank).edges) === 'safe';
   const none = {

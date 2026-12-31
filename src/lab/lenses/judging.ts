@@ -3,6 +3,7 @@ import { severityOf, sideOut, type Edge, type Edges, type Severity, type Side } 
 import type { GaugeId, Reads } from '../bands/gauges.js';
 import type { Species } from '../draw/catalogue.js';
 import { DAY } from '../figures.js';
+import { once } from '../once.js';
 import type { LabTank } from '../terms.js';
 import { courseOf } from './condition.js';
 import { recordOf, standingOf, type Loss } from './standing.js';
@@ -91,24 +92,18 @@ function fallingIn(tank: LabTank): Wrong[] {
   });
 }
 
-const found = new WeakMap<LabTank, Wrong[]>();
-
 /**
  * Everything wrong with a tank, the most wrong first. Where nobody is left the
  * dead come before all else; where somebody is, after whatever still harms them.
  */
-export function wrongsOf(tank: LabTank): Wrong[] {
-  const kept = found.get(tank);
-  if (kept) return kept;
+export const wrongsOf = once((tank: LabTank): Wrong[] => {
   const { reads, edges, lost, isEmpty } = standingOf(tank);
   const outs = outsOf(reads, edges).map((out): Wrong => {
     const loss = lost.find(({ gauges }) => gauges[0] === out.gauge);
     return loss ? { ...out, lost: loss, far: isEmpty ? Infinity : 1 } : out;
   });
-  const wrongs = [...outs, ...fallingIn(tank)].sort(byGravity);
-  found.set(tank, wrongs);
-  return wrongs;
-}
+  return [...outs, ...fallingIn(tank)].sort(byGravity);
+});
 
 /** A figure out of its band at a sample, by the bands of who lived there then. */
 export interface Swing extends Out {
@@ -141,18 +136,12 @@ export function deathsWith({ state, history }: LabTank, { gauge, side, edge }: P
   return deaths.length > 0 ? { count: deaths.reduce((sum, { count = 1 }) => sum + count, 0), last: Math.max(...deaths.map(({ tick }) => tick)) } : null;
 }
 
-const swings = new WeakMap<LabTank, Swing[]>();
-
 /** What was out of its band in the day behind a tank, and would be for who lives here now. */
-export function swingsOf(tank: LabTank): Swing[] {
-  const kept = swings.get(tank);
-  if (kept) return kept;
+export const swingsOf = once((tank: LabTank): Swing[] => {
   const { tick } = tank.state;
   const { edges } = standingOf(tank);
-  const all = swingsIn(tank, tick - DAY, tick).filter(({ gauge, side, value }) => outOf(gauge, value, edges)?.side === side);
-  swings.set(tank, all);
-  return all;
-}
+  return swingsIn(tank, tick - DAY, tick).filter(({ gauge, side, value }) => outOf(gauge, value, edges)?.side === side);
+});
 
 /** Days running a figure has to leave its band and come back to be said to do it daily. */
 const A_HABIT = 3;

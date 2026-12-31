@@ -2,7 +2,7 @@ import type { SimulationState } from '../../index.js';
 import { KEEPER_HOUR } from '../../keeper/index.js';
 import { GAUGES, inSentence, say, sayWithUnit, type GaugeId } from '../bands/gauges.js';
 import { choreInShort, untilDue } from '../hands/chores.js';
-import { forecast } from '../hands/forecast.js';
+import { forecast, type Hours } from '../hands/forecast.js';
 import { opened, reached, titleOf, type Act } from '../hands/index.js';
 import { busyWith, dueIn, lifeOf, type Life } from '../hands/keeping.js';
 import { DAY } from '../figures.js';
@@ -22,8 +22,6 @@ export interface Lead {
 }
 
 const mendsFor = ({ gauge, side, lost, falling }: Wrong): readonly Act[] => (lost || falling ? [] : putsRight(gauge, side));
-
-type Hours = readonly (number | null)[];
 
 const changes = (gauge: GaugeId, state: SimulationState, after: SimulationState): string =>
   `${inSentence(gauge)} ${say(gauge, GAUGES[gauge].read(state))} to ${sayWithUnit(gauge, GAUGES[gauge].read(after))}, now`;
