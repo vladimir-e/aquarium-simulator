@@ -2,13 +2,14 @@ import type { SimulationState } from '../../index.js';
 import { KEEPER_HOUR } from '../../keeper/index.js';
 import { GAUGES, inSentence, say, sayWithUnit, type GaugeId } from '../bands/gauges.js';
 import { choreInShort, untilDue } from '../hands/chores.js';
-import { forecast, type Hours } from '../hands/forecast.js';
-import { HANDS, opened, reached, titleOf, type Act } from '../hands/index.js';
+import { forecast, type Forecast, type Hours } from '../hands/forecast.js';
+import { opened, reached, titleOf, type Act } from '../hands/index.js';
 import { busyWith, dueIn, lifeOf, type Life } from '../hands/keeping.js';
 import { DAY } from '../figures.js';
-import type { LabTank, Reach } from '../terms.js';
+import { stoppedIn } from '../hands/record.js';
+import type { DeviceId, LabTank, Reach } from '../terms.js';
 import { habitOf, swingsOf, wrongsOf, type Wrong } from './judging.js';
-import { allowed, harmOf, hoursOf, isRestart, isWorthIt, putsRight, restartsFor, waysOf, type Harm } from './mends.js';
+import { allowed, hoursOf, isWorthIt, leftOff, livesBy, mayLiveBy, priceOf, putsRight, restartsFor, waysOf, type Price } from './mends.js';
 import { standingOf } from './standing.js';
 
 /** What the panel puts first: something to do, or that there is nothing. */
@@ -21,7 +22,7 @@ export interface Lead {
   result: string;
 }
 
-const mendsFor = ({ gauge, side, lost, falling, stopped }: Wrong): readonly Act[] => (lost ? [] : [...new Set<Act>([...restartsFor(gauge, stopped), ...(falling ? [] : putsRight(gauge, side))])]);
+const mendsFor = ({ gauge, side, lost, falling, stopped }: Wrong): readonly Act[] => (lost ? [] : [...new Set<Act>([...restartsFor(gauge, stopped, side), ...(falling ? [] : putsRight(gauge, side))])]);
 
 const changes = (gauge: GaugeId, state: SimulationState, after: SimulationState): string =>
   `${inSentence(gauge)} ${say(gauge, GAUGES[gauge].read(state))} to ${sayWithUnit(gauge, GAUGES[gauge].read(after))}, now`;
@@ -35,8 +36,8 @@ function keeps({ gauge, side }: Wrong, left: Hours, done: Hours): string {
   return `${inSentence(gauge)} ${side === 'low' ? 'over' : 'under'} ${say(gauge, worst(done))}, not ${sayWithUnit(gauge, worst(left))}`;
 }
 
-/** What there is to mend here: the most wrong figure a hand could move, or with nothing wrong now one that leaves its band every day. The water of a tank everyone has died in is nobody's any more. */
-export function toMend(tank: LabTank): Wrong | null {
+/** The most wrong figure a hand could move, or with nothing wrong now one that leaves its band every day. The water of a tank everyone has died in is nobody's any more. */
+export function wrongToMend(tank: LabTank): Wrong | null {
   const { lost, isEmpty } = standingOf(tank);
   const isDead = isEmpty && lost.length > 0;
   const wrongs = wrongsOf(tank);
@@ -44,38 +45,59 @@ export function toMend(tank: LabTank): Wrong | null {
   return all.find((wrong) => mendsFor(wrong).length > 0 && (!isDead || wrong.gauge === 'level')) ?? null;
 }
 
-/**
- * What mends it, each way run two days ahead beside the tank left alone; null
- * where nothing does. No other figure may be worse for it, but that an alert is
- * worth a slight slip of one where the hand has no gentler way. A device that was
- * stopped is started again before all that, whatever it costs on the way.
- */
-export function mendFor(life: Life, wrong: Wrong): Lead | null {
-  const { state } = life;
-  const { gauge, severity } = wrong;
-  const left = forecast(life);
+/** What there is to mend here: the stopped devices the tank may live by, and the figure to put right. */
+export interface Mending {
+  off: DeviceId[];
+  wrong: Wrong | null;
+}
 
-  const tried = (reach: Reach): { harm: Harm; lead: Lead } | null => {
+export function toMend(tank: LabTank): Mending | null {
+  const [off, wrong] = [mayLiveBy(tank.state, stoppedIn(tank)), wrongToMend(tank)];
+  return off.length > 0 || wrong ? { off, wrong } : null;
+}
+
+/** A stopped device started again, for what leaving it off comes to. */
+function restarted({ state, keeper }: Life, device: DeviceId, left: Forecast): Lead | null {
+  const [reach, told] = [opened({ state, keeper }, device), leftOff(device, { state, left })];
+  return reach && told && { reach, gauge: told.gauge, title: titleOf(reach, state), result: told.says };
+}
+
+/**
+ * What comes first of all, each way run two days ahead beside the tank left alone;
+ * null where nothing does. A stopped device the tank lives by is started again
+ * before anything else, and any other that keeps the wrong figure before what else
+ * might mend that, whatever it costs on the way. Of the rest none may leave another
+ * figure worse, but that an alert is worth a slight slip of one where the hand has
+ * no gentler way.
+ */
+export function mendFor(life: Life, { off, wrong }: Mending): Lead | null {
+  const { state } = life;
+  const left = forecast(life);
+  for (const device of off) {
+    const lead = livesBy(device, { state, left }) ? restarted(life, device, left) : null;
+    if (lead) return lead;
+  }
+  if (!wrong) return null;
+  const { gauge, side, severity } = wrong;
+  const restarts = restartsFor(gauge, wrong.stopped, side);
+
+  const tried = (reach: Reach): { price: Price; lead: Lead } | null => {
     const after = reached(state, reach);
     if (after === state) return null;
     const done = forecast({ ...life, state: after });
     const [otherwise, then] = [hoursOf(wrong, left), hoursOf(wrong, done)];
-    const isWorth = isWorthIt(wrong, otherwise, then);
-    if (isRestart(reach, gauge, wrong.stopped)) {
-      const runs = HANDS[reach.hand].follow(reach.settings, state);
-      return { harm: 'none', lead: { reach, gauge, title: titleOf(reach, state), result: isWorth ? keeps(wrong, otherwise, then) : changes(runs, state, after) } };
-    }
-    if (!isWorth) return null;
+    if (!isWorthIt(wrong, otherwise, then)) return null;
     const isAtOnce = say(gauge, GAUGES[gauge].read(state)) !== say(gauge, GAUGES[gauge].read(after));
     return {
-      harm: harmOf(wrong, state, after, { left, done }),
+      price: priceOf(wrong, state, after, { left, done }),
       lead: { reach, gauge, title: titleOf(reach, state), result: isAtOnce ? changes(gauge, state, after) : keeps(wrong, otherwise, then) },
     };
   };
 
   for (const act of mendsFor(wrong)) {
-    const [found] = allowed(waysOf(life, act).flatMap((reach) => tried(reach) ?? []), severity);
-    if (found) return found.lead;
+    const restart = restarts.find((device) => device === act);
+    const lead = restart ? restarted(life, restart, left) : allowed(waysOf(life, act).flatMap((reach) => tried(reach) ?? []), severity)[0]?.lead;
+    if (lead) return lead;
   }
   return null;
 }
@@ -110,7 +132,7 @@ function nextVisit(tank: LabTank): string {
 export const calmLead = (tank: LabTank): Lead => ({
   reach: null,
   gauge: null,
-  title: !standingOf(tank).isEmpty && (wrongsOf(tank).length > 0 || toMend(tank)) ? 'No quick fix for this' : 'Nothing to do',
+  title: !standingOf(tank).isEmpty && (wrongsOf(tank).length > 0 || wrongToMend(tank)) ? 'No quick fix for this' : 'Nothing to do',
   result: nextVisit(tank),
 });
 

@@ -26,7 +26,7 @@ import {
   type SimulationState,
 } from '../../index.js';
 import { drawingOf, isAnimal, type Species } from '../draw/catalogue.js';
-import { DAY, capital, lasting, listed, uncapital } from '../figures.js';
+import { DAY, capital, lasting, listed, mean, total, uncapital } from '../figures.js';
 import { lastDayOf, type Lived } from '../lenses/condition.js';
 import { livesOn } from '../lenses/limits.js';
 
@@ -38,8 +38,6 @@ export const sayLength = (cm: number): string => `${(cm / CM_PER_INCH).toFixed(1
 export const sayGrams = (grams: number): string => `${grams >= 9.95 ? Math.round(grams) : grams >= 0.095 ? grams.toFixed(1) : grams.toFixed(2)} g`;
 
 const GROWN = 95;
-const total = (values: readonly number[]): number => values.reduce((sum, value) => sum + value, 0);
-const mean = (values: readonly number[]): number => total(values) / values.length;
 
 /** The share of itself a fish has to gain or burn in a day to be growing or wasting. */
 const SHOWS = 1e-5;

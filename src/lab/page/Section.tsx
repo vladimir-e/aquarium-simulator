@@ -3,17 +3,17 @@ import { DEFAULT_CONFIG } from '../../index.js';
 import { READINGS, type ReadingId } from '../../readings/index.js';
 import { isOut, severityOf } from '../bands/bands.js';
 import { GAUGES, gaugeOf, say, sayEdge, type GaugeId } from '../bands/gauges.js';
-import { drawingOf, type Species } from '../draw/catalogue.js';
+import { drawingOf } from '../draw/catalogue.js';
 import { DAY, capital } from '../figures.js';
 import { recordOf, standingOf } from '../lenses/standing.js';
 import { RECORDED_DAYS } from '../run/sampling.js';
 import type { LabTank } from '../terms.js';
 import { Advised } from './Advised.js';
 import { balanceOf, thisDay } from './balance.js';
-import { BalanceFigure, PlainFigure, figureHeight, sayNone } from './Figure.js';
+import { BalanceFigure, BalanceTold, PlainFigure, figureHeight, sayNone } from './Figure.js';
 import { Reaches, reachesOf } from './Limits.js';
 import { Moved } from './Moved.js';
-import { leadsTo, type Place } from './places.js';
+import { colonyIn, leadsTo, type Place } from './places.js';
 import type { Remedy, Tried } from './remedies.js';
 import { Ruler } from './Ruler.js';
 import { SETS } from './sets.js';
@@ -35,8 +35,9 @@ function rangedOver(gauge: GaugeId, { state, history }: LabTank): readonly [numb
 }
 
 /** What a tank without one of something says in place of its figure. */
-function absent(reading: ReadingId): string {
-  if (/^(pest_snail|nerite|cherry_shrimp|amano_shrimp)_/.test(reading)) return `No ${drawingOf(reading.replace(/_(mass|condition)$/, '') as Species).many} live here.`;
+export function absent(reading: ReadingId): string {
+  const colony = colonyIn(reading);
+  if (colony) return `No ${drawingOf(colony).many} live here.`;
   if (reading === 'mulm') return 'There is no bed here for it to settle into.';
   if (['cover', 'shade', 'plant_cond'].includes(reading)) return 'No plants grow here.';
   if (reading.startsWith('fish_')) return 'No fish live here.';
@@ -109,6 +110,7 @@ const OnePart = ({ reading, tank, isNear, tried, isRunning, doing }: SectionProp
       ) : balance ? (
         <div className="drawn" style={{ height }}>
           {isNear && <BalanceFigure reading={reading} tank={tank} balance={balance} />}
+          {isNear && <BalanceTold reading={reading} balance={balance} />}
         </div>
       ) : (
         <div className="drawn beside">

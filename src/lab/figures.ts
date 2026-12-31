@@ -47,3 +47,9 @@ export const capital = (text: string): string => (isFormula(text) ? text : text[
 
 /** A title or a name inside a sentence, a formula as it is written. */
 export const uncapital = (text: string): string => (isFormula(text) ? text : text[0]!.toLowerCase() + text.slice(1));
+
+export const total = (values: readonly number[]): number => values.reduce((sum, value) => sum + value, 0);
+export const mean = (values: readonly number[]): number => total(values) / (values.length || 1);
+
+/** Pixels to the tenth of one: finer than any screen shows, and short in a path. */
+export const tenth = (pixels: number): number => Math.round(pixels * 10) / 10;

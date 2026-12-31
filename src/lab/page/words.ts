@@ -1,6 +1,9 @@
+import { FILTER_SPECS, FISH_SPECIES_DATA, MAX_STOCKED_SIZE, PLANT_SPECIES_DATA, stockedMass, type FishSpecies, type PlantSpecies } from '../../index.js';
 import type { ReadingId } from '../../readings/index.js';
+import { drawingOf, type Species } from '../draw/catalogue.js';
 import { DRIFTWOOD, GRAVEL_VAC, LIMESTONE, RINSE, type Act } from '../hands/index.js';
 import type { LensId } from '../lenses/lenses.js';
+import { sayGrams } from './about.js';
 
 /** One reading as the page tells it. Every reading the engine records has an entry. */
 export interface Words {
@@ -12,9 +15,23 @@ export interface Words {
   against?: string;
   /** What it moves downstream, nearest first. */
   moves: readonly ReadingId[];
-  /** The acts that move it, either way. */
+  /** The acts that move it, either way. A colony's condition is advised on as its species is. */
   acts: readonly Act[];
 }
+
+/** The species with the least and the most of something, as the engine has them now. */
+function endsOf<S extends Species>(species: readonly S[], of: (one: S) => number): readonly [least: { many: string; is: number }, most: { many: string; is: number }] {
+  const sorted = species.map((each) => ({ many: drawingOf(each).many, is: of(each) })).sort((a, b) => a.is - b.is);
+  return [sorted[0]!, sorted.at(-1)!];
+}
+
+const [HARDIEST, HUNGRIEST] = endsOf(Object.keys(PLANT_SPECIES_DATA) as PlantSpecies[], (species) => PLANT_SPECIES_DATA[species].tolerableLight[0]);
+
+/** Grams of one full grown: its body grows as the cube of its length. */
+const grownMass = (species: FishSpecies): number => stockedMass(species, MAX_STOCKED_SIZE) / (MAX_STOCKED_SIZE / 100) ** 3;
+const [LIGHTEST, HEAVIEST] = endsOf(Object.keys(FISH_SPECIES_DATA) as FishSpecies[], grownMass);
+
+const TURNOVERS = Object.values(FILTER_SPECS).map(({ targetTurnover }) => targetTurnover);
 
 const CREW_MOVES = ['film', 'mulm', 'tan'] as const satisfies readonly ReadingId[];
 
@@ -162,21 +179,21 @@ export const WORDS: Record<ReadingId, Words> = {
   filter_flow: {
     is: 'How much water the filter passes.',
     why: 'It carries food and air to the bacteria inside, and stirs the surface that gases cross. The dirt it catches slows it down.',
-    against: 'No band here. A filter is rated to turn the tank over four to ten times an hour, by its kind.',
+    against: `No band here. A filter is rated to turn the tank over ${Math.min(...TURNOVERS)} to ${Math.max(...TURNOVERS)} times an hour, by its kind.`,
     moves: ['media_aob', 'media_nob', 'o2', 'debris'],
     acts: [RINSE, 'filter'],
   },
   light: {
     is: 'What is left of the lamp’s light when it reaches the bed in the open.',
     why: 'The water takes its share on the way down, and more once it turns green. A deep tank keeps less of the same lamp.',
-    against: 'No band here. Each plant has its own need, from 8 PAR for anubias to 30 for monte carlo.',
+    against: `No band here. Each plant has its own need, from ${HARDIEST.is} PAR for ${HARDIEST.many} to ${HUNGRIEST.is} for ${HUNGRIEST.many}.`,
     moves: ['floor_par', 'plant_cond', 'film', 'o2'],
     acts: ['light', 'waterChange'],
   },
   floor_par: {
     is: 'What the lamp leaves on the floor once the water and every leaf above have had theirs.',
     why: 'A carpet lives on this figure. It falls as the plants fill in, and a trim gives it back.',
-    against: 'No band here. The hardiest plant lives from 8 PAR, and under 2 the floor is dark.',
+    against: `No band here. The hardiest plant lives from ${HARDIEST.is} PAR, and under 2 the floor is dark.`,
     moves: ['plant_cond', 'film'],
     acts: ['trimPlants', 'light', 'removePlant'],
   },
@@ -256,7 +273,7 @@ export const WORDS: Record<ReadingId, Words> = {
   fish_mass: {
     is: 'What one fish here weighs, on average.',
     why: 'A fish grows on what its reserve can spare after its keep. The figure falls when small ones are born or large ones go.',
-    against: 'No band here. A neon is grown at a fifth of a gram and an angelfish at 27.',
+    against: `No band here. Full grown, ${LIGHTEST.many} weigh ${sayGrams(LIGHTEST.is)} each and ${HEAVIEST.many} ${sayGrams(HEAVIEST.is)}.`,
     moves: ['tan', 'o2', 'waste'],
     acts: ['feed', 'removeFish'],
   },
@@ -277,7 +294,7 @@ export const WORDS: Record<ReadingId, Words> = {
     is: 'The condition of the bladder snails, told for the colony as one.',
     why: 'Hunger lowers it, and so does soft or sour water, which eats at their shells. Under full condition the colony thins, faster the lower it stands.',
     moves: ['pest_snail_mass', 'bodies'],
-    acts: ['waterChange'],
+    acts: [],
   },
   nerite_mass: {
     is: 'All of the nerites together, by weight.',
@@ -290,7 +307,7 @@ export const WORDS: Record<ReadingId, Words> = {
     is: 'The condition of the nerites, told for the colony as one.',
     why: 'A glass scrubbed too clean starves them, and soft or sour water wears their shells. Under full condition the colony thins.',
     moves: ['nerite_mass', 'film', 'bodies'],
-    acts: ['waterChange'],
+    acts: [],
   },
   cherry_shrimp_mass: {
     is: 'All of the cherry shrimp together, by weight.',
@@ -303,7 +320,7 @@ export const WORDS: Record<ReadingId, Words> = {
     is: 'The condition of the cherry shrimp, told for the colony as one.',
     why: 'They mind ammonia and nitrite long before a fish does. In soft water their moults fail. Under full condition the colony thins, faster the lower it stands.',
     moves: ['cherry_shrimp_mass', 'bodies'],
-    acts: ['waterChange', 'feed'],
+    acts: [],
   },
   amano_shrimp_mass: {
     is: 'All of the amano shrimp together, by weight.',
@@ -316,7 +333,7 @@ export const WORDS: Record<ReadingId, Words> = {
     is: 'The condition of the amano shrimp, told for the colony as one.',
     why: 'They mind ammonia and nitrite long before a fish does. In soft water their moults fail. Under full condition the colony thins, faster the lower it stands.',
     moves: ['amano_shrimp_mass', 'bodies'],
-    acts: ['waterChange', 'feed'],
+    acts: [],
   },
   plants: {
     is: 'Every plant in the tank, each patch, crown or clump counted as one.',

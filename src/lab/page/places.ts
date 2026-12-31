@@ -39,7 +39,8 @@ const SHARES: Partial<Record<ReadingId, { of: ReadingId; name: string }>> = {
 
 /** The readings a colony has of its own. */
 const OF_COLONY = /^(.+)_(mass|condition)$/;
-const colonyIn = (reading: ReadingId): Species | null => {
+/** The colony a reading is of; null for one of the whole tank's. */
+export const colonyIn = (reading: ReadingId): Species | null => {
   const species = OF_COLONY.exec(reading)?.[1];
   return species !== undefined && isSpecies(species) ? species : null;
 };

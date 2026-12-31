@@ -483,7 +483,7 @@
   --ink-3: #46565f;
   --near: #cdd8dd;
   --foot: var(--night-plate);
-  --leader: rgba(240, 245, 247, 0.95);
+  --leader: #f0f5f7;
   --band: #d9e3e8;
   --row-rule: #d2dbdf;
 }

@@ -1,6 +1,6 @@
 import { COLONY_SPECIES, DEFAULT_CONFIG, STATE_VERSION, type ColonySpecies, type SimulationState } from '../../index.js';
 import { historyOf, joinHistory, lastSamples, type History, type Keeper } from '../../keeper/index.js';
-import type { Lived } from '../hands/keeping.js';
+import type { LivedOn } from '../hands/keeping.js';
 import { HANDS, reached, titleOf } from '../hands/index.js';
 import type { Done, LabTank, Reach } from '../terms.js';
 import { recordedDay, without } from '../run/day.js';
@@ -22,7 +22,7 @@ export function nameOf(tank: LabTank): string {
 
 const recorded = (earlier: History, later: History): History => lastSamples(joinHistory(earlier, later), KEPT_SAMPLES);
 
-export const carried = (tank: LabTank, { state, history, hour, days, hours }: Lived): LabTank => ({
+export const carried = (tank: LabTank, { state, history, hour, days, hours }: LivedOn): LabTank => ({
   ...tank,
   state: { ...state, logs: state.logs.slice(-KEPT_LOGS) },
   history: recorded(tank.history, history),

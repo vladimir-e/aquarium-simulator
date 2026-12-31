@@ -1,9 +1,8 @@
 import { memo, useId, type ReactElement } from 'react';
+import { tenth } from '../figures.js';
 import type { Course } from '../lenses/record.js';
 
 const PAD = 3;
-
-const tenth = (pixels: number): number => Math.round(pixels * 10) / 10;
 
 type At = (point: { tick: number; value: number }) => string;
 

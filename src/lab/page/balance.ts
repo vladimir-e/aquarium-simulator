@@ -1,9 +1,9 @@
 import { isColonySpecies } from '../../index.js';
 import type { ReadingId } from '../../readings/index.js';
-import { DAY, capital, uncapital } from '../figures.js';
+import { DAY, capital, total, uncapital } from '../figures.js';
 import { HANDS } from '../hands/index.js';
 import { AMOUNTS, sayFigure } from '../lenses/amounts.js';
-import { ROWS, causeOf } from '../lenses/causes.js';
+import { GIVING, ROWS, causeOf } from '../lenses/causes.js';
 import { limitsOf, isEdged, sayPast } from '../lenses/limits.js';
 import type { Lived } from '../lenses/condition.js';
 import { speciesHeld } from '../lenses/species.js';
@@ -13,6 +13,8 @@ import { stepBegan, type Causes, type Tallied } from '../run/days.js';
 import { HAND, STOCKS, type Stock } from '../run/hour.js';
 import type { HandId, LabTank } from '../terms.js';
 import { isAnimal, type Species } from '../draw/catalogue.js';
+
+export type Side = 'feeds' | 'drains';
 
 /** The stocks each reading adds up. One not here holds nothing of its own. */
 export const HOLDS: Partial<Record<ReadingId, readonly Tallied[]>> = {
@@ -74,18 +76,16 @@ const BY_YOU = `${HAND}/`;
 const BY_KEEPER = 'keeper/';
 const isDeed = (cause: string): boolean => cause.startsWith(BY_YOU) || cause.startsWith(BY_KEEPER) || cause === 'keeper' || cause === HAND;
 
-/** A cause as the head of its row: what a keeper did under its own name, and what you did under yours. */
-export function rowName(cause: string): string {
+/** A cause as the head of its row on a side: what a keeper did under its own name, and what you did under yours. */
+export function rowName(cause: string, side: Side = 'drains'): string {
   const deed = (by: string): string => {
     const act = cause.slice(by.length);
     return DEEDS[act] ?? HANDS[act as HandId]?.name ?? act;
   };
   if (cause.startsWith(BY_YOU)) return `You: ${uncapital(deed(BY_YOU))}`;
   if (cause.startsWith(BY_KEEPER)) return deed(BY_KEEPER);
-  return ROWS[cause] ?? cause;
+  return (side === 'feeds' && GIVING[cause]) || (ROWS[cause] ?? cause);
 }
-
-export type Side = 'feeds' | 'drains';
 
 /** One cause, or the smallest of them together, over the days shown. */
 export interface Part {
@@ -119,8 +119,6 @@ export interface Balance extends Record<Side, Part[]> {
 
 /** Causes told apart on a side. The rest are gathered into one. */
 const APART = 3;
-
-const total = (column: readonly number[]): number => column.reduce((sum, amount) => sum + amount, 0);
 
 /** What moved a reading's stocks by cause, each step's as one: what passed from one of them to another moved nothing. */
 function movedBy(stocks: readonly Tallied[], { days, state }: LabTank): Record<Side, Causes> {
@@ -210,7 +208,7 @@ export function balanceOf(reading: ReadingId, tank: LabTank): Balance | null {
         .filter(([cause]) => !isDeed(cause))
         .map(([cause, column]) => {
           const pace = column.map((amount, step) => (amount * hours) / lasted[step]!);
-          return { name: rowName(cause), pace, now: paces ? Math.max(0, (of === 'feeds' ? 1 : -1) * (paces.get(cause) ?? 0)) : (overLastDay(column, spans, false) * DAY) / today };
+          return { name: rowName(cause, of), pace, now: paces ? Math.max(0, (of === 'feeds' ? 1 : -1) * (paces.get(cause) ?? 0)) : (overLastDay(column, spans, false) * DAY) / today };
         })
     );
   const deeds = (['feeds', 'drains'] as const).flatMap((of) =>
@@ -218,7 +216,7 @@ export function balanceOf(reading: ReadingId, tank: LabTank): Balance | null {
       .filter(([cause]) => isDeed(cause))
       .flatMap(([cause, column]) =>
         column.flatMap((amount, step): DeedDone[] =>
-          sayFigure(amount) === '0' ? [] : [{ name: rowName(cause), by: cause.startsWith(HAND) ? 'hand' : 'keeper', tick: spans[step]!.until, side: of, amount }]
+          sayFigure(amount) === '0' ? [] : [{ name: rowName(cause, of), by: cause.startsWith(HAND) ? 'hand' : 'keeper', tick: spans[step]!.until, side: of, amount }]
         )
       )
   );

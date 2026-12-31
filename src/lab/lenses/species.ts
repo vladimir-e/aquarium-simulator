@@ -3,8 +3,7 @@ import { ANIMALS, PLANTS, drawingOf, type Role, type Species } from '../draw/cat
 import { edgesOf, severityOf, worst, type Severity } from '../bands/bands.js';
 import type { GaugeId } from '../bands/gauges.js';
 import { once } from '../once.js';
-import type { LabTank } from '../terms.js';
-import { conditionsOf, courseOf, hungerOf } from './condition.js';
+import { conditionsOf, courseOf, hungerOf, type Lived } from './condition.js';
 
 /** What a chip counts: one species, or in a crowded tank every species of one role, drawn as the most numerous of them. */
 export interface Counted {
@@ -24,8 +23,6 @@ function named(species: Species, count: number, severity: Severity): Counted {
   const { one, many } = drawingOf(species);
   return { species, count, name: count === 1 ? one : many, severity };
 }
-
-type Lived = Pick<LabTank, 'state' | 'day'>;
 
 /** The figure a species' condition is judged as. */
 export const conditionGauge = ({ fish, colonies }: SimulationState, species: Species): GaugeId =>

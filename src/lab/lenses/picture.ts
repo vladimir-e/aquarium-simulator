@@ -10,7 +10,7 @@ import { FILTERS } from '../scene/devices.js';
 import { bedHeight, lampLit, waterlineOf, type Animal, type Scene } from '../scene/scene.js';
 import type { LabTank } from '../terms.js';
 import { rateUnit, sayAmount, sayAmountInWords, sayPeriod } from './amounts.js';
-import { inTank } from './balance.js';
+import { inTank } from './movers.js';
 import { flowsOf, widthsOf, type Flow } from './flows.js';
 import { isMediaAtFault, leadersOf, type Leader, type VesselStates } from './leaders.js';
 import type { End, FlowSpec, Lens, PlaceId, VesselSpec } from './lenses.js';

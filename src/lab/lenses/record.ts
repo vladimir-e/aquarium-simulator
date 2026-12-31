@@ -112,7 +112,7 @@ export function courseFor(gauge: GaugeId, tank: Recorded, days: number = RECORDE
 }
 
 /** Deeds done in one hour by one of the two, as one mark on the clock. */
-export interface Mark {
+export interface MarkedHour {
   tick: number;
   by: Deed['by'];
   titles: string[];
@@ -127,8 +127,8 @@ function notable(tank: Pick<LabTank, 'history' | 'done'>): Deed[] {
   return deeds.filter(({ by, hand, tick }) => by === 'hand' || !deeds.some((other) => other.by === 'keeper' && other.hand === hand && other.tick !== tick && Math.abs(other.tick - tick) < RARE));
 }
 
-export function marksOf(tank: Pick<LabTank, 'state' | 'history' | 'done'>, days: number = RECORDED_DAYS): Mark[] {
-  const marks: Mark[] = [];
+export function marksOf(tank: Pick<LabTank, 'state' | 'history' | 'done'>, days: number = RECORDED_DAYS): MarkedHour[] {
+  const marks: MarkedHour[] = [];
   for (const { tick, by, title } of notable(tank)) {
     if (tick < tank.state.tick - days * DAY) continue;
     const same = marks.find((mark) => mark.tick === tick && mark.by === by);

@@ -6,7 +6,7 @@ import { GAUGES, inSentence, sayEdge, sayEdgeWithUnit, sayWithUnit, type GaugeId
 import { drawingOf, isAnimal, type Species } from '../draw/catalogue.js';
 import { DAY, capital, fahrenheit, hourName, lasting, listed } from '../figures.js';
 import type { LabTank } from '../terms.js';
-import { pushed } from './balance.js';
+import { pushed } from './movers.js';
 import { calm } from './calm.js';
 import { conditionsOf, fallingAmong, judgeOf, tollOn, type Judge } from './condition.js';
 import { deathsWith, habitOf, swingsIn, swingsOf, wrongsOf, type Judged, type Out, type Swing, type Wrong } from './judging.js';

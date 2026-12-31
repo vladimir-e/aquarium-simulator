@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import type { Mark, Stop } from '../lenses/record.js';
+import type { MarkedHour, Stop } from '../lenses/record.js';
 
 /** Where a tick falls on a clock, and the head and foot of what is drawn on it. */
 interface Clock {
@@ -25,7 +25,7 @@ export function Stopped({ stops, x, top, foot }: Clock & { stops: readonly Stop[
 }
 
 /** What was done to the tank: a hand's as a line from head to foot, with a dot over it where it `isDotted`, and the keeper's as a tick down from `keeperAt`. */
-export function Marked({ marks, x, top, foot, keeperAt, isDotted = false }: Clock & { marks: readonly Mark[]; keeperAt: number; isDotted?: boolean }): ReactElement {
+export function Marked({ marks, x, top, foot, keeperAt, isDotted = false }: Clock & { marks: readonly MarkedHour[]; keeperAt: number; isDotted?: boolean }): ReactElement {
   return (
     <>
       {marks.map(({ tick, by, titles }) => (

@@ -324,11 +324,23 @@ test('the names fly into the index and out of it, and land where they stay', asy
   await isOut(page);
 });
 
-test('the index has every lens in sight on Cycle, and the open one’s name stays when its rows are scrolled', async ({ page }) => {
+for (const { id, name } of PRESETS) {
+  test(`the index of ${name} has all six lenses and every row of the open one in sight`, async ({ page }) => {
+    await page.goto(`/#/tank/${id}/no2`);
+    const index = page.locator('.index');
+    for (const lens of LENS_IDS) {
+      await index.getByRole('button', { name: LENSES[lens].name, exact: true }).click();
+      await expect(index.locator('[data-open] .lens-name')).toHaveAccessibleName(LENSES[lens].name);
+      expect([lens, await index.evaluate((all) => all.scrollHeight - all.clientHeight)]).toEqual([lens, 0]);
+      expect([lens, await index.locator('.lens-name').count()]).toEqual([lens, LENS_IDS.length]);
+    }
+  });
+}
+
+test('the open lens’s name stays in the index when its rows are scrolled', async ({ page }) => {
   await page.goto(`/#/tank/${TANK}/no2`);
   await isAt(page, 'no2');
   const index = page.locator('.index');
-  expect(await index.evaluate((all) => all.scrollHeight <= all.clientHeight)).toBe(true);
   await index.getByRole('button', { name: 'Life', exact: true }).click();
   await isAt(page, FIRST);
   await index.locator('[data-row="fish_health"]').click();
@@ -344,6 +356,10 @@ test('a filter that was stopped is what to start, first, wherever its stop is dr
   await page.getByRole('button', { name: /^Filter: / }).click();
   await page.getByRole('group', { name: 'Power' }).getByRole('button', { name: 'off' }).click();
   await page.getByRole('button', { name: 'Switch it off' }).click();
+  const lead = page.locator('button.lead');
+  await expect(lead).toContainText('Start the filter', { timeout: 30_000 });
+  await expect(lead).toContainText('Left off,');
+  expect(await page.locator('.hands').evaluate((hands) => hands.scrollHeight <= hands.clientHeight)).toBe(true);
   await page.getByRole('button', { name: 'Forward 1 day' }).click();
   await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 30_000 });
   await page.getByRole('button', { name: /^Go into nitrite/ }).click();
@@ -455,18 +471,38 @@ for (const { id, name } of PRESETS) {
         });
         return [...(all.scrollWidth > all.clientWidth ? [`the page is ${all.scrollWidth} wide`] : []), ...inner.map((each) => `${each.closest<HTMLElement>('[data-place]')?.dataset.place}: ${each.textContent}`)];
       });
+    const collisions = (section: Locator): Promise<string[]> =>
+      section.evaluate((all) => {
+        const words = [...all.querySelectorAll('.figure-days text, .specimen text, .told')].map((element) => ({ says: element.textContent, box: element.getBoundingClientRect() })).filter(({ box }) => box.width > 0);
+        const [ACROSS, DOWN] = [1, 4];
+        return words.flatMap((one, i) =>
+          words.slice(i + 1).flatMap((other) => {
+            const across = Math.min(one.box.right, other.box.right) - Math.max(one.box.left, other.box.left);
+            const down = Math.min(one.box.bottom, other.box.bottom) - Math.max(one.box.top, other.box.top);
+            return across > ACROSS && down > DOWN ? [`${one.says} over ${other.says}`] : [];
+          })
+        );
+      });
     for (const reading of READING_IDS) {
       const section = sectionOf(page, reading);
       await expect(section).toHaveCount(1);
       await section.evaluate((element) => element.scrollIntoView({ block: 'start' }));
       if ((await section.getAttribute('data-absent')) === null) await expect(section.locator('.figure-days, .none')).toBeVisible();
       expect([reading, await overflows()]).toEqual([reading, []]);
+      expect([reading, await collisions(section)]).toEqual([reading, []]);
+      const parts = await section.locator('.figure-days .part').allTextContents();
+      const heard = parts.length > 0 ? (await section.getByRole('list', { name: /by cause$/ }).textContent())! : '';
+      for (const each of await section.locator('.figure-days .part').all()) {
+        const [cause, amount] = await each.locator('text').allTextContents();
+        expect([reading, heard.includes(`${cause} ${amount}`)]).toEqual([reading, true]);
+      }
     }
     for (const species of await page.locator('.species').evaluateAll((all) => all.map((each) => (each as HTMLElement).dataset.place!))) {
       const section = sectionOf(page, species);
       await section.evaluate((element) => element.scrollIntoView({ block: 'start' }));
       await expect(section.locator('.laid canvas')).toBeVisible();
       expect([species, await overflows()]).toEqual([species, []]);
+      expect([species, await collisions(section)]).toEqual([species, []]);
       const cut = await section.locator('.moved span:not(.label), .holds dt, .limit span').evaluateAll((all) => all.filter((each) => each.scrollWidth > each.clientWidth + 1 && window.getComputedStyle(each).overflow === 'hidden').map(({ textContent }) => textContent));
       expect([species, cut]).toEqual([species, []]);
     }

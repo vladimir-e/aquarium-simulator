@@ -13,7 +13,7 @@ import type { LabTank } from '../terms.js';
 import { isSpecies, parentOf, stretchesOf, type Place } from './places.js';
 import { STRETCHES } from './words.js';
 
-function Mark({ severity }: { severity: 'watch' | 'alert' }): ReactElement {
+function Stain({ severity }: { severity: 'watch' | 'alert' }): ReactElement {
   return <i className="stain" data-severity={severity} role="img" aria-label={OUT_IS[severity]} />;
 }
 
@@ -51,7 +51,7 @@ function Reading({ reading, name, under, tank }: { reading: ReadingId; name: str
       <span className="name">{name}</span>
       {value !== null && <Level reading={reading} value={value} tank={tank} />}
       <b className="figure" data-out={isOut(severity) || undefined}>
-        {isOut(stain) && <Mark severity={stain} />}
+        {isOut(stain) && <Stain severity={stain} />}
         {say(gauge, value)}
         {unit && value !== null && <span className="label"> {unit}</span>}
       </b>
@@ -71,7 +71,7 @@ function Kind({ species, tank }: { species: Species; tank: LabTank }): ReactElem
         </span>
       )}
       <b className="figure">
-        {held && isOut(held.severity) && <Mark severity={held.severity} />}
+        {held && isOut(held.severity) && <Stain severity={held.severity} />}
         {held?.count ?? 0}
       </b>
     </>
@@ -92,7 +92,10 @@ function rowsOf(places: readonly Place[], tank: LabTank): { rows: Row[]; absent:
   return { rows: own.map((place) => ({ place, under: here.filter((other) => parentOf(other)?.of === place) })), absent: places.filter(isAbsent) };
 }
 
-/** Every reading by lens, the lens being read open and the section in sight marked. A row that others are folded under opens while it, or one of them, is what is read. */
+/** The one of some places after where a reader is, or the first of them. */
+const nextOf = (places: readonly Place[], at: Place | null): Place => places[(places.indexOf(at!) + 1) % places.length]!;
+
+/** Every reading by lens, the lens being read open and the section in sight marked. A row that others are folded under opens while it, or one of them, is what is read. What this tank has none of is one row, that names the one being read and leads on to the next. */
 export const Index = memo(function Index({ tank, lens, at, onGo }: { tank: LabTank; lens: LensId; at: Place | null; onGo: (place: Place, atHead: boolean) => void }): ReactElement {
   const list = useRef<HTMLElement>(null);
   const { edges, reads } = standingOf(tank);
@@ -134,13 +137,10 @@ export const Index = memo(function Index({ tank, lens, at, onGo }: { tank: LabTa
                 return [line(place, under.length > 0 ? { fold: isOpen, under } : {}), ...(isOpen ? under.map((each) => line(each, { name: parentOf(each)!.name, isUnder: true })) : [])];
               })}
             {id === lens && absent.length > 0 && (
-              <>
-                <button className="row absent" aria-expanded={isIn(absent)} onClick={() => onGo(absent[0]!, false)}>
-                  <span className="name">Not in this tank</span>
-                  <b className="figure">{absent.length}</b>
-                </button>
-                {isIn(absent) && absent.map((place) => line(place, { isUnder: true }))}
-              </>
+              <button className="row absent" data-row={isIn(absent) ? at : undefined} aria-current={isIn(absent) || undefined} onClick={() => onGo(nextOf(absent, at), false)}>
+                <span className="name">Not in this tank</span>
+                <b className={isIn(absent) ? undefined : 'figure'}>{isIn(absent) ? GAUGES[gaugeOf(at as ReadingId)].name : absent.length}</b>
+              </button>
             )}
           </section>
         );

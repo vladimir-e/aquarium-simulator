@@ -1,8 +1,8 @@
 import { wrap, type Remote } from 'comlink';
-import type { Life, Lived } from '../hands/keeping.js';
+import type { Life, LivedOn } from '../hands/keeping.js';
 import type { Runner } from './runner.worker.js';
 
-export type RunTank = (life: Life, untilTick: number) => Promise<Lived>;
+export type RunTank = (life: Life, untilTick: number) => Promise<LivedOn>;
 
 export type Thread = <T>(ask: (runner: Remote<Runner>) => Promise<T>) => Promise<T>;
 

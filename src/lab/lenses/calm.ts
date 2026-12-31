@@ -6,7 +6,7 @@ import { DAY, fahrenheit, hourName, listed } from '../figures.js';
 import { WELL } from '../run/day.js';
 import { lampLit } from '../scene/scene.js';
 import type { LabTank } from '../terms.js';
-import { bothWays, moversOf } from './balance.js';
+import { bothWays, moversOf } from './movers.js';
 import { conditionsOf, judgeOf, tollsOf } from './condition.js';
 import type { Finding } from './finding.js';
 import type { LensId } from './lenses.js';

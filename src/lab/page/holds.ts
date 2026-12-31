@@ -42,12 +42,12 @@ import { once } from '../once.js';
 import { sayGrams, sayLength } from './about.js';
 
 /** What of an organism's a row tells, by the colour it is drawn in. */
-export type Mark = 'gut' | 'reserve' | 'brood' | 'taken';
+export type Dye = 'gut' | 'reserve' | 'brood' | 'taken';
 
 export interface Held {
   name: string;
   value: string;
-  mark?: Mark;
+  mark?: Dye;
   /** Its value is a remark and no figure. */
   isWords?: boolean;
   /** 0–1, for what has a full. */

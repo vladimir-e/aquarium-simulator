@@ -69,7 +69,7 @@ export const ROWS: Record<string, string> = {
   keeper: 'The keeper',
   hand: 'Your hands',
   'gill-excretion/fish': 'Fish, at the gills',
-  'gill-excretion/colonies': 'Snails and shrimp',
+  'gill-excretion/colonies': 'Crew, at the gills',
   'decomposition/food': 'Rotting food',
   'decomposition/waste': 'Rotting waste',
   'decomposition/carrion': 'Rotting bodies',
@@ -129,6 +129,11 @@ export const ROWS: Record<string, string> = {
   'algae-shedding': 'Algae coming loose',
   'algae-settling': 'Algae, sinking',
   'dead-eggs': 'Eggs that died',
+};
+
+/** Causes that go both ways, as the head of the row they feed by: `ROWS` has them as they drain. */
+export const GIVING: Record<string, string> = {
+  'substrate-binding': 'The bed, letting go',
 };
 
 export const causeOf = ({ cause, part }: Pick<LedgerRow, 'cause' | 'part'>): string => (part ? `${cause}/${part}` : cause);

@@ -3,7 +3,7 @@ import type { Side } from '../bands/bands.js';
 import { GAUGES, sayWithUnit } from '../bands/gauges.js';
 import { capital } from '../figures.js';
 import type { LastHour } from '../run/hour.js';
-import { moversOf, trendOf, type Mover } from './balance.js';
+import { moversOf, trendOf, type Mover } from './movers.js';
 import type { End } from './lenses.js';
 
 /** The water's own chemistry answers what moves its CO₂, and moves none by itself. */

@@ -11,7 +11,7 @@ import { handled } from '../tank/tank.js';
 import type { LabTank } from '../terms.js';
 import { fishOf, hourFrom, labTankOf, livedDay, tankOf } from '../testing.js';
 import { sayAmountInWords } from './amounts.js';
-import { moversOf } from './balance.js';
+import { moversOf } from './movers.js';
 import { findingOf, type Finding } from './finding.js';
 import { JUDGED_AS, outsOf, type Out } from './judging.js';
 import { leadAtOnce } from './lead.js';

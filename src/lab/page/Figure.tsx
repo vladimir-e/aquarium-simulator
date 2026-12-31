@@ -2,7 +2,7 @@ import type { ReactElement } from 'react';
 import type { ReadingId } from '../../readings/index.js';
 import { isOut, type Edge } from '../bands/bands.js';
 import { GAUGES, gaugeOf, say, sayEdge, sayWithUnit, type GaugeId } from '../bands/gauges.js';
-import { DAY, lasting, uncapital } from '../figures.js';
+import { DAY, lasting, tenth, total, uncapital } from '../figures.js';
 import { DEVICES, switchOff } from '../hands/devices.js';
 import { dayOf } from '../../keeper/index.js';
 import { sayFigure } from '../lenses/amounts.js';
@@ -136,8 +136,6 @@ const TONES = {
   drains: ['#0b76a3', '#5aa9c9', '#93c7db', '#c2dfea'],
 } as const;
 
-const tenth = (pixels: number): string => pixels.toFixed(1);
-
 /** A line through some levels that never rises over the higher of two neighbours nor falls under the lower: what is stacked on it cannot cross it. */
 const smooth = (xs: readonly number[], ys: readonly number[]): string =>
   xs
@@ -250,7 +248,7 @@ function Deeds({ deeds, x, unit }: { deeds: Balance['deeds']; x: (tick: number) 
 
 /** Which way what is left goes, this hour or over the day. */
 function sayNet({ feeds, drains, per }: Balance): string {
-  const sum = (parts: Part[]): number => parts.reduce((all, { now }) => all + now, 0);
+  const sum = (parts: Part[]): number => total(parts.map(({ now }) => now));
   const net = sum(feeds) - sum(drains);
   const says = sayFigure(Math.abs(net));
   return says === '0' ? 'holding level' : `${net > 0 ? 'rising' : 'falling'} ${says} ${per === 'day' ? 'a day' : 'an hour'}`;
@@ -261,6 +259,8 @@ const HEADS: Partial<Record<ReadingId, readonly [feeds: string, drains: string, 
   temp: ['What warms it', 'What cools it', 'Where it stands'],
   level: ['What fills it', 'What empties it', 'Where it stands'],
 };
+
+const HEADS_OF_ALL = ['What feeds it', 'What drains it', 'What is left'] as const;
 
 /** Pixels two words beside the chart keep between them. */
 const CLEAR = 16;
@@ -300,7 +300,7 @@ export function BalanceFigure({ reading, tank, balance }: { reading: ReadingId; 
   const isClear = (at: number): boolean => told.every((edge) => Math.abs(edge.at + 4 - at) >= CLEAR);
   const head = [FOOT - 1, LEFT_TOP + LEFT_HIGH / 2 + 5, LEFT_TOP + 24, LEFT_TOP + 62].find(isClear);
   const now = Math.max(LEFT_TOP + 12, Math.min(FOOT, LEFT_TOP + y(course.points.at(-1)!.at(-1)!.value) + 5));
-  const [feedsHead, drainsHead, leftHead] = HEADS[reading] ?? ['What feeds it', 'What drains it', 'What is left'];
+  const [feedsHead, drainsHead, leftHead] = HEADS[reading] ?? HEADS_OF_ALL;
   return (
     <svg className="figure-days" width={WIDTH} height={figureHeight(reading, tank, balance)} role="img" aria-label={`${GAUGES[gauge].name}: what fed it, what drained it and what was left, over the last ${lasting(hours)}`}>
       <Stacked parts={feeds} side="feeds" {...{ spans, x, scale }} />
@@ -365,6 +365,30 @@ export function BalanceFigure({ reading, tank, balance }: { reading: ReadingId; 
       </text>
       {long >= LONG && <Month course={month} tick={tick} hours={long} />}
     </svg>
+  );
+}
+
+/** What a balance draws, for whoever hears the page: each cause at its pace now, and what was done in one go. */
+export function BalanceTold({ reading, balance }: { reading: ReadingId; balance: Balance }): ReactElement {
+  const { feeds, drains, deeds, unit, paceUnit, as } = balance;
+  const [feedsHead, drainsHead] = HEADS[reading] ?? HEADS_OF_ALL;
+  const at = `${paceUnit}${as ? `, ${as}` : ''}`;
+  const side = (head: string, parts: Part[]): ReactElement => (
+    <li>
+      {head}: {parts.length > 0 ? parts.map(({ name, now }) => `${name} ${sayFigure(now)}`).join(', ') + ` ${at}` : 'nothing'}
+    </li>
+  );
+  return (
+    <ul className="heard" aria-label={`${GAUGES[gaugeOf(reading)].name}, by cause`}>
+      {side(feedsHead, feeds)}
+      {side(drainsHead, drains)}
+      <li>All told: {sayNet(balance)}</li>
+      {deeds.map(({ name, tick, side: on, amount }) => (
+        <li key={`${name} ${tick} ${on}`}>
+          Day {dayOf(tick)}, {name} {on === 'feeds' ? 'put in' : 'took out'} {sayFigure(amount)} {unit} at once
+        </li>
+      ))}
+    </ul>
   );
 }
 
