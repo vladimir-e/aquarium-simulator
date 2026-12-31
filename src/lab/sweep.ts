@@ -46,14 +46,28 @@ export function harmedBy(tank: LabTank, reach: Reach, left = twoDaysOn(tank), do
 
 const reserves = ({ fish, colonies }: SimulationState, species: string): number => Math.min(...[...fish, ...colonies].filter((one) => one.species === species).map(reserveIn));
 
+/** Whether what a lead is for is at its alert line at any hour of the two days a tank is left alone, or somebody dies in them. */
+const isInDanger = (tank: LabTank, { gauge, species }: Lead, left: SimulationState): boolean =>
+  tableFor(tank).concerns.some((concern) => concern.gauge === gauge && concern.species === species && concern.severity === 'alert') ||
+  [...tank.state.fish.map(({ id }) => id), ...tank.state.colonies.map((one) => one.species)].some((id) => !conditionsById(left).has(id)) ||
+  left.logs.some(({ event, tick }) => event === 'plant-died' && tick > tank.state.tick);
+
 /** Everything the one rule promises of a tank, held against the engine run again for each act the lab offers on it. */
 export function holdsOn(tank: LabTank): { offered: number } {
   const lead = leadFor(tank);
-  if (lead.reach) expect([lead.title, isFitting(tank, lead.reach)]).toEqual([lead.title, false]);
-  else if (lead.gauge) expect(adviceFor(placeOfLead(lead, tank), tank).answers.map(({ title }) => title)).toContainEqual(expect.stringMatching(/^Fit an? /));
   if (standingOf(tank).isEmpty) {
     expect([null, 'removeBodies', 'filter', 'doseAmmonia', 'topOff']).toContain(lead.reach?.hand ?? null);
     return { offered: 0 };
+  }
+  const left = twoDaysOn(tank);
+  if (lead.gauge) {
+    const spares = (reach: Reach, cost?: string): boolean => !isFitting(tank, reach) && cost === undefined;
+    if (lead.reach && !isInDanger(tank, lead, left)) expect([lead.title, lead.cost, spares(lead.reach, lead.cost)]).toEqual([lead.title, undefined, true]);
+    if (!lead.reach) {
+      const { answers } = adviceFor(placeOfLead(lead, tank), tank);
+      expect([lead.gauge, isInDanger(tank, lead, left), answers.length > 0]).toEqual([lead.gauge, false, true]);
+      expect(answers.filter(({ reach, cost }) => spares(reach, cost))).toEqual([]);
+    }
   }
   const advice = new Map(placesOf(tank).map((place) => [place, adviceFor(place, tank)]));
   const answers = [...advice.values()].flatMap((each) => each.answers);
@@ -63,7 +77,6 @@ export function holdsOn(tank: LabTank): { offered: number } {
   const refused = [...advice.values()].flatMap((each) => refusedIn(each) ?? []);
   expect(refused.filter((title) => [...offered.values()].some((each) => each.title === title))).toEqual([]);
 
-  const left = twoDaysOn(tank);
   for (const { reach, title, cost } of offered.values()) {
     const done = twoDaysOn(handled(tank, reach));
     const harmed = harmedBy(tank, reach, left, done);

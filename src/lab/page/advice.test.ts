@@ -10,7 +10,7 @@ import { forecast } from '../hands/forecast.js';
 import { lifeOf } from '../hands/keeping.js';
 import { HANDS, reached } from '../hands/index.js';
 import { titleOf } from '../hands/record.js';
-import { LEFT, runName, tableOf } from '../lenses/advice.js';
+import { LEFT, runName, tableOf, type Table } from '../lenses/advice.js';
 import { hungerOf, reserveOf } from '../lenses/condition.js';
 import { leadOf } from '../lenses/lead.js';
 import { speciesHeld } from '../lenses/species.js';
@@ -167,13 +167,13 @@ describe('what was wrong with it before', () => {
     expect(costAt(high!.watch + 0.5)).toMatch(/^pH climbs to .* and stays there\.$/);
   }, TIME);
 
-  it('a cold tank is warmed by the heater it has, and one that never had any is told where to read of one', () => {
+  it('a tank dangerously cold is warmed by the heater it has, and one that never had any is fitted with one', () => {
     const chilled = inRoom(labTankOf(tankOf({ ...HOME, initialTemperature: 16, heater: { enabled: false, wattage: 300 } }, ...fishOf(6, 'neon_tetra'))), 16);
     const never = leadFor(chilled);
     const stopped = leadFor(stop(setTo(chilled, 'heater', { enabled: true }), 'heater'));
     expect(stopped).toMatchObject({ reach: { hand: 'heater' }, title: expect.stringMatching(/^Start the heater/), result: expect.stringMatching(/^Left off/) });
-    expect(never).toMatchObject({ reach: null, title: 'No quick fix', result: 'See what would help' });
-    expect(adviceFor(placeOfLead(never, chilled), chilled).answers[0]!.title).toMatch(/^Fit a heater/);
+    expect(never).toMatchObject({ reach: { hand: 'heater' }, title: expect.stringMatching(/^Fit a heater/) });
+    expect(adviceFor(placeOfLead(never, chilled), chilled).answers[0]!.title).toBe(never.title);
   }, TIME);
 });
 
@@ -219,10 +219,10 @@ describe('the table', () => {
   it('has room in the section for what the plate leads with, however many devices would do more', () => {
     const tank = labTankOf(tankOf({ filter: { enabled: false }, heater: { enabled: false } }, ...fishOf(2, 'neon_tetra')));
     const { left } = tableFor(tank);
-    const { watch } = edgesOf(tank.state).oxygen!.low!;
-    const breathing = (share: number): typeof left => ({ ...left, oxygen: left.oxygen.map(() => watch * share) });
-    const shareOf = ({ hand }: Reach): number => (['filter', 'airPump', 'powerhead'].includes(hand) ? 1 : hand === 'waterChange' ? 0.7 : 0.4);
-    const table = tableOf({ ...tank }, { [LEFT]: breathing(0.4), ...Object.fromEntries(candidatesFor(tank).map((reach) => [runName(reach), breathing(shareOf(reach))])) })!;
+    const { watch, alert } = edgesOf(tank.state).oxygen!.low!;
+    const breathing = (share: number): typeof left => ({ ...left, oxygen: left.oxygen.map(() => alert + (watch - alert) * share) });
+    const shareOf = ({ hand }: Reach): number => (['filter', 'airPump', 'powerhead'].includes(hand) ? 1 : hand === 'waterChange' ? 0.8 : 0.1);
+    const table = tableOf({ ...tank }, { [LEFT]: breathing(0.1), ...Object.fromEntries(candidatesFor(tank).map((reach) => [runName(reach), breathing(shareOf(reach))])) })!;
     const lead = leadOf(tank, table);
     expect(lead).toMatchObject({ reach: { hand: 'waterChange' }, gauge: 'oxygen' });
     const { answers } = adviceOn('o2', tank, false, table);
@@ -244,6 +244,58 @@ describe('the table', () => {
     const watched = { ...poisoned, nitrite: left.nitrite.map(() => alert * 0.9) };
     const calm = tableOf({ ...tank }, { ...runs, ...Object.fromEntries(Object.entries(runs).filter(([, run]) => run === poisoned).map(([name]) => [name, watched])) })!;
     expect(adviceOn('no2', tank, false, calm)).toMatchObject({ answers: [], says: expect.stringMatching(/^What would help costs more than it brings\. Change \d+% of the water: the cherry shrimp drop/) as string });
+  }, TIME);
+});
+
+describe('what the plate leads with', () => {
+  const tank = labTankOf(tankOf({ ...HOME, heater: { enabled: true, targetTemperature: 25 }, airPump: { enabled: false } }, ...fishOf(4, 'neon_tetra')));
+  const { left } = tableFor(tank);
+  const { oxygen, temperature, ph } = edgesOf(tank.state);
+  const isOff = ({ hand, settings }: Reach): boolean => hand === 'heater' && (settings as { enabled: boolean }).enabled === false;
+  const tabled = (alone: typeof left, runOf: (reach: Reach) => Partial<typeof left>): Table =>
+    tableOf({ ...tank }, { [LEFT]: alone, ...Object.fromEntries(candidatesFor(tank).map((reach) => [runName(reach), { ...alone, ...runOf(reach) }])) })!;
+  const level = (value: number): number[] => left.oxygen.map(() => value);
+  const steady = { ...left, ph: level((ph!.low!.watch + ph!.high!.watch) / 2) };
+
+  const [breathed, chilled] = [{ oxygen: level(oxygen!.low!.watch * 1.1) }, { temperature: level(temperature!.low!.watch - 2) }];
+  const { watch, alert } = oxygen!.low!;
+  const dip = alert + (watch - alert) / 5;
+  /** The tank short of oxygen, which a new air pump mends, and the heater off for the most part, at the cost of a chill. */
+  const shortOf = (mg: number, alone = steady): Table =>
+    tabled({ ...alone, oxygen: level(mg) }, (reach) => (reach.hand === 'airPump' ? breathed : isOff(reach) ? { oxygen: level(watch - 0.15 * (watch - mg)), ...chilled } : {}));
+
+  it('fits nothing and costs nothing against a dip in oxygen, and points to where both are offered', () => {
+    const table = shortOf(dip);
+    expect(leadOf(tank, table)).toMatchObject({ reach: null, gauge: 'oxygen', title: 'No quick fix', result: 'See what would help' });
+    const { answers } = adviceOn('o2', tank, false, table);
+    expect(answers.map(({ title }) => title)).toEqual(expect.arrayContaining(['Fit an air pump', 'Switch the heater off']));
+    expect(answers.find(({ title }) => title === 'Switch the heater off')!.cost).toMatch(/^Temperature drops to /);
+  }, TIME);
+
+  it('is an air pump to be fitted against a shortage that is dangerous, now or within two days', () => {
+    expect(leadOf(tank, shortOf(alert * 0.8))).toMatchObject({ reach: { hand: 'airPump' }, gauge: 'oxygen', title: 'Fit an air pump' });
+    const falling = tabled({ ...steady, oxygen: left.oxygen.map((_, hour) => (hour < DAY ? watch * 1.1 : alert * 0.8)) }, ({ hand }) => (hand === 'airPump' ? breathed : {}));
+    expect(leadOf(tank, falling).title).toBe('Fit an air pump');
+  }, TIME);
+
+  it('is an air pump to be fitted against a dip that somebody dies in', () => {
+    const [id, life] = Object.entries(left.lives)[0]!;
+    const dying = { ...steady, lives: { ...left.lives, [id]: { ...life, condition: life.condition.map((value, hour) => (hour > DAY ? null : value)) } } };
+    expect(leadOf(tank, { ...shortOf(dip, dying), concerns: shortOf(dip).concerns })).toMatchObject({ gauge: 'oxygen', title: 'Fit an air pump' });
+  }, TIME);
+
+  it('takes the next that costs nothing and fits nothing where the best does either', () => {
+    const table = tabled({ ...steady, oxygen: level(dip) }, (reach) => (reach.hand === 'airPump' ? breathed : isOff(reach) ? { ...breathed, ...chilled } : reach.hand === 'waterChange' ? { oxygen: level(watch) } : {}));
+    const lead = leadOf(tank, table);
+    expect([lead.reach?.hand, lead.cost]).toEqual(['waterChange', undefined]);
+  }, TIME);
+
+  it('fits nothing and costs nothing against a pH a little high', () => {
+    const { high } = ph!;
+    const eased = { ph: level(high!.watch - 0.1) };
+    const table = tabled({ ...steady, ph: level((high!.watch + high!.alert) / 2) }, ({ hand }) => (hand === 'co2Generator' ? eased : hand === 'waterChange' ? { ...eased, ...chilled } : {}));
+    expect(leadOf(tank, table)).toMatchObject({ reach: null, gauge: 'ph', title: 'No quick fix' });
+    expect(adviceOn('ph', tank, false, table).answers.map(({ reach, cost }) => [reach.hand, cost !== undefined])).toEqual([['waterChange', true], ['co2Generator', false]]);
   }, TIME);
 });
 

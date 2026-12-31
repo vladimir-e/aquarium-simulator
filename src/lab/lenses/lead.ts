@@ -8,15 +8,15 @@ import { choreInShort, untilDue } from '../hands/chores.js';
 import type { Hours } from '../hands/forecast.js';
 import { opened, reached } from '../hands/index.js';
 import { busyWith, dueIn, lifeOf } from '../hands/keeping.js';
-import { isFitting, titleOf } from '../hands/record.js';
+import { titleOf } from '../hands/record.js';
 import type { LabTank, Reach } from '../terms.js';
-import { atHand, comesBack, helpWith, hoursOf, type Concern, type Row, type Table, type Target } from './advice.js';
+import { comesBack, helpWith, hoursOf, leadAmong, type Concern, type Row, type Table } from './advice.js';
 import { wrongsOf } from './judging.js';
 import { standingOf } from './standing.js';
 
-/** What the panel puts first: something to do with what the tank has, where to read of what it would have to be fitted with, or that there is nothing. */
+/** What the panel puts first: something to do, where to read of what would help, or that there is nothing. */
 export interface Lead {
-  /** Null where nothing is to be done with what the tank has. */
+  /** Null where nothing is to be done, or nothing without new equipment or a cost. */
   reach: Reach | null;
   /** The figure it is for, or that is to be read of where there is no reach, and the species where it is one's. */
   gauge: GaugeId | null;
@@ -59,16 +59,16 @@ function brings(concern: Concern, { state, left }: Table, { after, done }: Row):
   return `${inSentence(gauge)} ${side === 'low' ? 'over' : 'under'} ${say(gauge, worstOf(side, then))}, not ${sayWithUnit(gauge, worstOf(side, otherwise))}`;
 }
 
-const pointTo = ({ gauge, species }: Target, title: string): Lead => ({ reach: null, gauge, ...(species && { species }), title, result: 'See what would help' });
+const pointTo = ({ gauge, species }: Concern): Lead => ({ reach: null, gauge, ...(species && { species }), title: 'No quick fix', result: 'See what would help' });
 
-/** What comes first of all: the best help for the most wrong of what anything helps, with what the tank has; where all that helps would have to be fitted first, where to read of it; null where nothing does. */
+/** What comes first of all: the help to lead with for the most wrong of what has any; where none has, where to read of what would help; null where nothing does. */
 function leadFrom(table: Table): Lead | null {
   let elsewhere: Lead | null = null;
   for (const concern of table.concerns) {
     const { offers } = helpWith(concern, table);
-    const best = atHand(concern, offers);
+    const best = leadAmong(concern, offers, table);
     if (!best) {
-      if (offers.some(({ row }) => row.starts === 'new')) elsewhere ??= pointTo(concern, 'No quick fix');
+      if (offers.length > 0) elsewhere ??= pointTo(concern);
       continue;
     }
     const { row } = best;
@@ -96,7 +96,6 @@ function setup(tank: LabTank): Lead | null {
       ? ({ hand: 'doseAmmonia', gauge: 'ammonia' } as const)
       : null;
   const reach = next && opened({ state, keeper }, next.hand);
-  if (reach && isFitting(tank, reach)) return pointTo(next, 'No filter yet');
   return reach && { reach, gauge: next.gauge, title: titleOf(reach, tank), result: changes(next.gauge, state, reached(state, reach)) };
 }
 

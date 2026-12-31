@@ -89,7 +89,6 @@ export function leadsTo(to: ReadingId, tank: LabTank): { place: Place; name: str
 /** Where a figure is read on the page: its own section, or for one the engine does not record that of what it stands beside. */
 export function placeOf(gauge: GaugeId, { colonies }: Pick<SimulationState, 'colonies'>): Place {
   if (gauge === 'soilReserve') return 'kh';
-  if (gauge === 'flow') return 'filter_flow';
   if (gauge === 'crawlerCondition' && colonies.length > 0) return `${colonies.reduce((a, b) => (b.condition < a.condition ? b : a)).species}_condition`;
   return bandedBy(GAUGES[gauge])!;
 }

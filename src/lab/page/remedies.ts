@@ -6,7 +6,7 @@ import { drawingOf, type Species } from '../draw/catalogue.js';
 import { capital, uncapital } from '../figures.js';
 import type { Act } from '../hands/index.js';
 import { hourSays, meetsAfter, outcome } from '../hands/verdict.js';
-import { atHand, comesBack, helpWith, hoursOf, moveOf, offersOf, type Concern, type Row, type Table, type Target } from '../lenses/advice.js';
+import { comesBack, helpWith, hoursOf, leadAmong, moveOf, offersOf, type Concern, type Row, type Table, type Target } from '../lenses/advice.js';
 import { memberOf, tollOn } from '../lenses/condition.js';
 import { conditionGauge, speciesHeld, worstOff } from '../lenses/species.js';
 import type { Tried } from '../tank/useTable.js';
@@ -88,7 +88,7 @@ function onSpecies(species: Species, tank: LabTank, table: Table): Advice {
   const [isHungry, isWeak] = [hunger, condition].map((target) => concerning(table, target) !== undefined);
   const helps = (isHungry ? [hunger, condition] : [condition]).map((target) => ({ target, ...helpWith(target, table) }));
   const all = helps.flatMap(({ target, offers }) => offers.map(({ row }) => answer(row, sayGain(target, table, row))));
-  const [lead] = table.concerns.filter((concern) => concern.species === species).flatMap((concern) => atHand(concern, helpWith(concern, table).offers) ?? []);
+  const [lead] = table.concerns.filter((concern) => concern.species === species).flatMap((concern) => leadAmong(concern, helpWith(concern, table).offers, table) ?? []);
   const each = all.filter(({ reach }, i) => all.findIndex((other) => other.reach.hand === reach.hand) === i);
   const answers = shortlist(each, ({ reach }) => reach.hand === lead?.row.reach.hand);
   const refused = helps.find((each) => each.refused)?.refused;
@@ -104,7 +104,7 @@ const concernAt = (reading: ReadingId, table: Table): Concern | undefined =>
 function righting(reading: ReadingId, concern: Concern, table: Table, isIn: boolean): Advice {
   const { gauge, species, side, value } = concern;
   const { offers, refused } = helpWith(concern, table);
-  const lead = atHand(concern, offers);
+  const lead = leadAmong(concern, offers, table);
   const answers = shortlist(offers, (offer) => offer === lead).map(({ row }) => answer(row, species ? sayGain(concern, table, row) : resultFor(reading, table, row)));
   const ahead = isIn && !species ? `It is in its band now. Left alone it ${side === 'low' ? 'drops' : 'climbs'} to ${sayWithUnit(gauge, value)}.` : null;
   const none = refused ? tooDear(refused, 'help') : comesBack(concern, table) ? 'Left alone it is back in its band by the second day.' : IDLE;

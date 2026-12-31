@@ -108,19 +108,17 @@ test('a water change is dragged on the waterline', async ({ page }) => {
   await expect(page.getByRole('button', { name: `Nitrate, ${after} ppm` })).toBeVisible();
 });
 
-test('a tank with no filter leads to where one is to be fitted, and fits none by itself', async ({ page }) => {
+test('a tank with nothing in it leads with fitting a filter, and fits none by itself', async ({ page }) => {
   await open(page, 'bare');
-  await page.getByRole('button', { name: /^No filter yet/ }).click();
-  await expect(page).toHaveURL(/\/filter_flow$/);
-  await page.locator('[data-place="filter_flow"] .remedies button').filter({ hasText: 'Fit a filter' }).click({ timeout: 30_000 });
+  await page.getByRole('button', { name: /^Fit a filter/ }).click();
   await expect(page.getByRole('heading', { name: 'Fit a filter' })).toBeVisible();
   await page.getByRole('button', { name: 'Fit it', exact: true }).click();
-  await expect(page.locator('main[data-in]')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Filter: On' })).toBeVisible();
 });
 
 test('nothing is pushed on a tank with nothing wrong, and what mends one opens on the figure it is for', async ({ page }) => {
   await open(page, 'bare');
-  await expect(page.getByRole('button', { name: /^No filter yet/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Fit a filter/ })).toBeVisible();
   await act(page, 'Add snails or shrimp', 'Put them in');
   const hands = page.getByRole('region', { name: 'Your hands' });
   await expect(hands.locator('button.lead')).toHaveCount(0);
@@ -184,8 +182,7 @@ test('a tank is built from nothing', async ({ page }) => {
   await act(page, 'Change the size', 'Start the new tank');
   await expect(page.getByRole('link', { name: /back to the shelf/ })).not.toContainText(gallons(openPreset('bare').state.tank.capacity));
   await expect(page.getByText('2:00 pm')).toBeVisible();
-  await page.getByRole('button', { name: 'All devices' }).click();
-  await page.getByRole('button', { name: /^Filter/ }).click();
+  await page.getByRole('button', { name: /^Fit a filter/ }).click();
   await page.getByRole('button', { name: 'Fit it' }).click();
   await act(page, 'Change the bed', 'Lay it');
   await act(page, 'Add stone or wood', 'Put it in');

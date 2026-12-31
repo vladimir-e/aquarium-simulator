@@ -259,5 +259,9 @@ export function offersOf(rows: readonly Row[], by: (row: Row) => number): { offe
 
 export const helpWith = (target: Target, table: Table): ReturnType<typeof offersOf> => offersOf(table.rows.filter(({ reach }) => !isStocking(reach)), (row) => helpFor(target, table, row));
 
-/** The best of what helps that a hand does with what the tank has, and that brings nothing into danger for the sake of what is in none. */
-export const atHand = ({ severity }: Concern, offers: readonly Offer[]): Offer | undefined => offers.find(({ row }) => row.starts !== 'new' && (!endangers(row) || severity === 'alert'));
+/** Whether what is wrong stands at its alert line or comes to it within two days, or anyone here dies in them. */
+export const isDanger = ({ severity }: Concern, { left }: Table): boolean => severity === 'alert' || Object.values(left.lives).some(isDead);
+
+/** The one of what helps that a hand is led to first: against danger the best of it, and else the best that fits nothing new and costs nothing. */
+export const leadAmong = (concern: Concern, offers: readonly Offer[], table: Table): Offer | undefined =>
+  isDanger(concern, table) ? offers[0] : offers.find(({ row }) => row.starts !== 'new' && !row.harm && !row.cost);
