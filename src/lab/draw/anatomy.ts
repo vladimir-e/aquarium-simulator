@@ -145,7 +145,7 @@ function fishOf({ body, gill, eye: [eyeX, eyeY, eyeR], fins, over, livery, behin
       gills: [gills.x - gills.tall * 0.3, gills.y],
       skin: [0.22, top(0.22)],
       body: [0.3, spine(0.3)],
-      reserve: store(0.3, 0.4),
+      reserve: store(0.68, 0.45),
       tail: [-0.1, 0],
       gut: gut[2]!,
       brood: eggs(13),
@@ -466,7 +466,7 @@ const NERITE: Anatomy = {
   store: (u, v) => [0.47 + Math.cos(u * TAU) * 0.1 * Math.sqrt(v), -0.03 + Math.sin(u * TAU) * 0.1 * Math.sqrt(v)],
   grain: 0.012,
   gills: { x: 0.72, y: 0.09, tall: 0.09 },
-  spots: { gills: [0.7, 0.09], skin: [0.27, -0.23], body: [0.4, 0.1], reserve: [0.45, -0.05], tail: [0.1, 0.25], gut: [0.66, 0.15], brood: [0.4, 0] },
+  spots: { gills: [0.7, 0.09], skin: [0.27, -0.23], body: [0.4, 0.1], reserve: [0.45, -0.05], tail: [0.1, 0.25], gut: [0.86, 0.208], brood: [0.4, 0] },
 };
 
 const PEST_SNAIL: Anatomy = {
@@ -483,12 +483,12 @@ const PEST_SNAIL: Anatomy = {
     curve(pen, [0.13, -0.045], [0.09, 0.02], [0.14, 0.08]);
     curve(pen, [0.93, -0.03], [0.72, -0.02], [0.66, 0.19]);
   },
-  gut: [[0.93, 0.235], [0.84, 0.14], ...coil(0.6, 0, 0.13, 1), [0.44, 0], [0.34, 0]],
+  gut: [[0.93, 0.242], [0.87, 0.212], [0.79, 0.12], ...coil(0.6, 0, 0.13, 1), [0.44, 0], [0.34, 0]],
   bore: 0.028,
   store: (u, v) => [0.14 + u * 0.28, 0.005 + (v - 0.5) * 0.2 * (0.35 + u)],
   grain: 0.0115,
   gills: { x: 0.79, y: 0.04, tall: 0.08 },
-  spots: { gills: [0.77, 0.04], skin: [0.36, -0.17], body: [0.5, 0.1], reserve: [0.33, 0], tail: [0.1, 0.25], gut: [0.62, 0.12], brood: [0.4, 0] },
+  spots: { gills: [0.77, 0.04], skin: [0.36, -0.17], body: [0.5, 0.1], reserve: [0.27, 0], tail: [0.1, 0.25], gut: [0.79, 0.12], brood: [0.4, 0] },
 };
 
 const ANATOMY: Record<AnimalSpecies, Anatomy> = {

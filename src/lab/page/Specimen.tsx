@@ -23,14 +23,14 @@ const LONG: Record<Slot, Point> = { aside: [40, 12], gills: [512, 8], brood: [70
 
 const STAGES: Record<AnimalSpecies, Stage> = {
   neon_tetra: { unit: 520, at: [142, 164], height: HEIGHT, slots: LONG },
-  guppy: { unit: 392, at: [325, 166], height: HEIGHT, slots: { ...LONG, aside: [306, 12], gills: [516, 12], brood: [184, 292], reserve: [372, 292] } },
-  betta: { unit: 372, at: [326, 160], height: HEIGHT, slots: { ...LONG, aside: [330, 4], gills: [516, 34], brood: [128, 292], reserve: [388, 292] } },
-  corydoras: { unit: 420, at: [170, 206], height: HEIGHT, slots: { ...LONG, aside: [40, 20], gills: [520, 14] } },
+  guppy: { unit: 392, at: [325, 166], height: HEIGHT, slots: { ...LONG, aside: [160, 2], gills: [516, 12], brood: [184, 292], reserve: [372, 292] } },
+  betta: { unit: 372, at: [326, 160], height: HEIGHT, slots: { ...LONG, aside: [136, 0], gills: [516, 34], brood: [128, 292], reserve: [464, 292], gut: [626, 292] } },
+  corydoras: { unit: 420, at: [170, 198], height: HEIGHT, slots: { ...LONG, aside: [40, 20], gills: [520, 14] } },
   angelfish: { unit: 184, at: [312, 214], height: 440, slots: { aside: [54, 66], gills: [500, 66], brood: [54, 330], reserve: [452, 380], gut: [540, 318] } },
-  cherry_shrimp: { unit: 440, at: [112, 176], height: HEIGHT, slots: { ...LONG, aside: [40, 292], gills: [440, 292], reserve: [330, 12], gut: [60, 24] } },
-  amano_shrimp: { unit: 440, at: [112, 176], height: HEIGHT, slots: { ...LONG, aside: [40, 292], gills: [440, 292], reserve: [330, 12], gut: [60, 24] } },
-  nerite: { unit: 400, at: [176, 176], height: HEIGHT, slots: { ...LONG, aside: [24, 20], gills: [528, 40], reserve: [24, 232], gut: [560, 200] } },
-  pest_snail: { unit: 420, at: [166, 158], height: HEIGHT, slots: { ...LONG, aside: [40, 16], gills: [520, 22], reserve: [24, 250], gut: [560, 190] } },
+  cherry_shrimp: { unit: 440, at: [112, 168], height: HEIGHT, slots: { ...LONG, aside: [40, 292], gills: [440, 292], reserve: [330, 12], gut: [60, 24] } },
+  amano_shrimp: { unit: 440, at: [112, 168], height: HEIGHT, slots: { ...LONG, aside: [40, 292], gills: [440, 292], reserve: [330, 12], gut: [60, 24] } },
+  nerite: { unit: 400, at: [176, 176], height: HEIGHT, slots: { ...LONG, aside: [24, 20], gills: [528, 40], reserve: [24, 232], gut: [500, 296] } },
+  pest_snail: { unit: 420, at: [166, 158], height: HEIGHT, slots: { ...LONG, aside: [40, 16], gills: [520, 22], reserve: [4, 256], gut: [470, 290] } },
 };
 
 export const stageOf = (species: AnimalSpecies): Pick<Stage, 'height'> => STAGES[species];
@@ -39,9 +39,14 @@ const TALL = 40;
 /** Pixels in from a leader's corner its line meets it. */
 const CORNER = 20;
 
-/** Where a leader's line leaves its box: by the edge that faces what it names. */
-function leaves([x, y]: Point, [, spot]: Point): Point {
-  return [x + CORNER, spot > y + TALL ? y + TALL : spot < y ? y : y + TALL / 2];
+/** How far over or under its box a spot has to lie for a line to leave by that edge, to how far beside it: a flatter one leaves by the side. */
+const STEEP = 0.2;
+
+/** Where a leader's line leaves its box: by the edge that faces what it names, or from behind it. */
+function leaves([x, y]: Point, [across, spot]: Point): Point {
+  const middle = y + TALL / 2;
+  if (Math.abs(spot - middle) < STEEP * Math.abs(across - x - CORNER)) return [x + CORNER, middle];
+  return [x + CORNER, spot > y + TALL ? y + TALL : spot < y ? y : middle];
 }
 
 /** Something said of a part of a drawing: what it points at, and where it is written. */
