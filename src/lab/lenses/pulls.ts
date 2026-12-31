@@ -1,8 +1,9 @@
 import type { SimulationState } from '../../index.js';
-import type { Side as BandSide } from '../bands/bands.js';
+import type { Side } from '../bands/bands.js';
 import { GAUGES, sayWithUnit } from '../bands/gauges.js';
-import type { LastHour } from '../tank/hour.js';
-import { capital, moversOf, trendOf, type Mover } from './balance.js';
+import { capital } from '../figures.js';
+import type { LastHour } from '../run/hour.js';
+import { moversOf, trendOf, type Mover } from './balance.js';
 import type { End } from './lenses.js';
 
 /** The water's own chemistry answers what moves its CO₂, and moves none by itself. */
@@ -37,7 +38,7 @@ export interface PullRibbon {
   says: string;
   isInk: boolean;
   /** The side it pushes pH to; none for what holds it. */
-  pushes: BandSide | null;
+  pushes: Side | null;
 }
 
 /** pH has no stock of its own: carbonate holds it, and whatever moves the CO₂ moves it. */
@@ -69,7 +70,7 @@ const COMING: Record<string, string> = {
 };
 
 /** Why pH stands out on a side, by what moves its CO₂. */
-export function pullOnPhSays(side: BandSide, hour: LastHour, state: SimulationState): string {
+export function pullOnPhSays(side: Side, hour: LastHour, state: SimulationState): string {
   const pull = pullOn(hour, state);
   if (!pull) {
     const [co2, kh] = (['co2', 'kh'] as const).map((id) => sayWithUnit(id, GAUGES[id].read(state)));

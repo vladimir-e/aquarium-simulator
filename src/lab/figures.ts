@@ -1,9 +1,13 @@
 import { getHourOfDay, type SimulationState } from '../index.js';
 import { dayOf } from '../keeper/index.js';
 
+/** Hours in one. */
+export const DAY = 24;
+
 export const LITERS_PER_GALLON = 3.785412;
 
-export const gallons = (liters: number): string => `${Math.round(liters / LITERS_PER_GALLON)} gal`;
+export const inGallons = (liters: number): number => liters / LITERS_PER_GALLON;
+export const gallons = (liters: number, digits = 0): string => `${inGallons(liters).toFixed(digits)} gal`;
 
 export const fahrenheit = (celsius: number): number => (celsius * 9) / 5 + 32;
 export const celsius = (degrees: number): number => ((degrees - 32) * 5) / 9;
@@ -33,3 +37,13 @@ export function ago(hours: number): string {
 export const lasting = (hours: number): string => (hours < 48 ? counted(Math.max(1, hours), 'hour') : counted(Math.floor(hours / 24), 'day'));
 
 export const day = (state: SimulationState): number => dayOf(state.tick);
+
+export const listed = (parts: readonly string[]): string => (parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : (parts[0] ?? ''));
+
+const isFormula = (text: string): boolean => /^(p?[A-Z]{2}|pH)/.test(text);
+
+/** A sentence starts on a capital, but for one that starts on pH. */
+export const capital = (text: string): string => (isFormula(text) ? text : text[0]!.toUpperCase() + text.slice(1));
+
+/** A title or a name inside a sentence, a formula as it is written. */
+export const uncapital = (text: string): string => (isFormula(text) ? text : text[0]!.toLowerCase() + text.slice(1));

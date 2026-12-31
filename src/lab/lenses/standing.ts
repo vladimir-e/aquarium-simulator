@@ -3,6 +3,8 @@ import type { Chore, History } from '../../keeper/index.js';
 import { edgesFor, edgesOf, type Edges } from '../bands/bands.js';
 import { GAUGES, readAll, type Gauge, type GaugeId, type Reads } from '../bands/gauges.js';
 import type { Species } from '../draw/catalogue.js';
+import { DAY } from '../figures.js';
+import { RECORDED_DAYS } from '../run/sampling.js';
 import type { HandId, LabTank } from '../terms.js';
 
 /** Reads a gauge off a tank's history at a sample, in the gauge's unit; null at every one for a gauge it does not record. */
@@ -80,9 +82,6 @@ function diedOut({ state, history, done }: Recorded, { dies, takenBy }: Kindred,
   return state.logs.filter(({ event, tick }) => event === dies && tick > last && tick <= gone).at(-1)?.tick ?? gone;
 }
 
-/** Days of its history a tank shows. */
-export const RECORDED_DAYS = 30;
-
 /** Who died out here, while the days shown still hold it, or for as long as nobody is left. */
 function lossesOf(tank: Recorded, isEmpty: boolean): Loss[] {
   const { state, history } = tank;
@@ -91,7 +90,7 @@ function lossesOf(tank: Recorded, isEmpty: boolean): Loss[] {
     const held = Object.entries(history.alive).filter(([species]) => kindred.isOne(species));
     const sample = Math.max(-1, ...held.map(([, counts]) => counts.reduce((last, count, i) => (count > 0 ? i : last), -1)));
     const tick = sample < 0 ? null : diedOut(tank, kindred, sample);
-    return tick === null || (!isEmpty && state.tick - tick > RECORDED_DAYS * 24) ? [] : [{ gauges: kindred.gauges, species: held.filter(([, counts]) => counts[sample]! > 0).map(([species]) => species as Species), tick, sample }];
+    return tick === null || (!isEmpty && state.tick - tick > RECORDED_DAYS * DAY) ? [] : [{ gauges: kindred.gauges, species: held.filter(([, counts]) => counts[sample]! > 0).map(([species]) => species as Species), tick, sample }];
   });
 }
 

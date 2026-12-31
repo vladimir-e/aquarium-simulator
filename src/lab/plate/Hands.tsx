@@ -4,7 +4,7 @@ import { CHIP, DEVICES, DEVICE_IDS, isRunning } from '../hands/devices.js';
 import { DAILY_VERBS, HANDS, MORE_VERBS } from '../hands/index.js';
 import { fittedTo, lastDone } from '../hands/record.js';
 import { useLab } from '../tank/context.js';
-import { ago } from '../figures.js';
+import { ago, uncapital } from '../figures.js';
 import type { DeviceId, HandId, LabTank } from '../terms.js';
 import { Icon } from './Icon.js';
 import { useLead } from './useLead.js';
@@ -21,7 +21,7 @@ export function standing(tank: LabTank, hand: HandId): { can: boolean; says: str
   const last = lastDone(tank, hand);
   if (last !== null) return { can: true, says: ago(tank.state.tick - last) };
   const device = AUTOMATIC[hand];
-  return { can: true, says: device && isRunning(tank.state, device) ? `by the ${DEVICES[device].name.toLowerCase()}` : '' };
+  return { can: true, says: device && isRunning(tank.state, device) ? `by the ${uncapital(DEVICES[device].name)}` : '' };
 }
 
 /** The devices in the order the panel shows them: what the tank has, then what it could have. */

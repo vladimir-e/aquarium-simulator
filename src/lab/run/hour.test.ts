@@ -3,7 +3,7 @@ import { flowsOf } from '../lenses/flows.js';
 import { LENSES, LENS_IDS, lensOf } from '../lenses/lenses.js';
 import { BUSY } from '../testing.js';
 import { HAND, STOCKS, type LastHour } from './hour.js';
-import { handled } from './tank.js';
+import { handled } from '../tank/tank.js';
 import type { Reach } from '../terms.js';
 
 const change: Reach = { hand: 'waterChange', settings: { share: 0.5, vacuum: 0 } };

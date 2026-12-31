@@ -5,7 +5,7 @@ import { edgesOf, severityOf, worst } from '../bands/bands.js';
 import { ROOM, plateShot } from '../plate/shot.js';
 import { boxOf } from '../scene/box.js';
 import { layScene } from '../scene/scene.js';
-import { freshTank } from '../tank/tank.js';
+import { freshTank } from '../grow/fresh.js';
 import type { LabTank } from '../terms.js';
 import { BUSY, fishOf, tankOf } from '../testing.js';
 import { sayAmount } from './amounts.js';

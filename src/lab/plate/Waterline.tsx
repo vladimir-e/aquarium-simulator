@@ -5,7 +5,7 @@ import { boxOf } from '../scene/box.js';
 import { camera, type Shot, type Spot3 } from '../scene/camera.js';
 import { waterlineOf } from '../scene/scene.js';
 import { useStageScale } from '../theme/Stage.js';
-import { LITERS_PER_GALLON } from '../figures.js';
+import { inGallons } from '../figures.js';
 
 const STEP = WATERLINE_STOPS[1]!;
 const MOST = WATERLINE_STOPS.at(-1)!;
@@ -23,7 +23,7 @@ export function Waterline({ state, shot, width, height, share, isHeld, onDrag }:
   const [, floor] = project(-half, 0, 0);
   const [handleX, handleY] = project(-half, left, 0);
   const [middleX, middleY] = project(0, (level + left) / 2, 0);
-  const gallons = ((state.resources.water * share) / LITERS_PER_GALLON).toFixed(1);
+  const gallons = inGallons(state.resources.water * share).toFixed(1);
 
   const pointed = ({ clientY, currentTarget }: PointerEvent<SVGElement>): number =>
     (clientY - currentTarget.ownerSVGElement!.getBoundingClientRect().top) / scale;

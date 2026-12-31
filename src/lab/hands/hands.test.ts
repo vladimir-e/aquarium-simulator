@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { frySize } from '../../index.js';
-import { freshTank, handled } from '../tank/tank.js';
+import { freshTank } from '../grow/fresh.js';
+import { handled } from '../tank/tank.js';
 import type { HandId, LabTank, Reach } from '../terms.js';
 import { BUSY as TANK, BUSY_ID as ID, fishOf, labWith, tankOf } from '../testing.js';
 import { DEVICE_IDS } from './devices.js';
@@ -8,7 +9,7 @@ import { HOURS_AHEAD, forecast, type Forecast } from './forecast.js';
 import { GAUGES, GAUGE_IDS, readAll, sayWithUnit, type GaugeId } from '../bands/gauges.js';
 import type { Control } from './hand.js';
 import { DAILY_VERBS, HANDS, MORE_VERBS, reached } from './index.js';
-import { carryOn, dueIn, lifeOf, live } from './keeping.js';
+import { dueIn, lifeOf, live, type Life } from './keeping.js';
 
 const optionsOf = (control: Control<object>): object[] => {
   if (control.kind === 'pick') return control.options.map(({ to }) => to);
@@ -101,11 +102,25 @@ describe('a hand laid on a tank', () => {
     }
   });
 
-  /** Whether a figure comes apart by a tenth of the last digit it is shown to. */
-  const parts = (id: GaugeId, left: Forecast, done: Forecast): boolean =>
-    done[id].some((value, hour) => Math.abs((value ?? 0) - (left[id][hour] ?? 0)) >= 0.1 * 10 ** -GAUGES[id].digits);
-
   const LEFT = [LEAN, TANK].map((tank) => ({ tank, left: forecast(lifeOf(tank)) }));
+
+  /** Hours run at a time: most figures part in the first few. */
+  const STRETCH = 6;
+
+  /** Those of some figures that come apart from a tank left alone, by a tenth of the last digit they are shown to, within the two days; run no further than it takes. */
+  function parting(ids: ReadonlySet<GaugeId>, life: Life, left: Forecast): GaugeId[] {
+    const still = new Set(ids);
+    const look = (state: Life['state'], hour: number): void => {
+      for (const id of still) if (Math.abs((GAUGES[id].read(state) ?? 0) - (left[id][hour] ?? 0)) >= 0.1 * 10 ** -GAUGES[id].digits) still.delete(id);
+    };
+    const { tick } = life.state;
+    let { state } = life;
+    look(state, 0);
+    while (still.size > 0 && state.tick < tick + HOURS_AHEAD) {
+      ({ state } = live({ ...life, state }, { untilTick: state.tick + STRETCH, observe: (at) => look(at, at.tick - tick) }));
+    }
+    return [...ids].filter((id) => !still.has(id));
+  }
 
   it.each(HAND_IDS)('%s moves every figure it lists, in one tank or the other', (hand) => {
     const still = new Set(HANDS[hand].moves);
@@ -113,9 +128,7 @@ describe('a hand laid on a tank', () => {
       if (typeof HANDS[hand].start(tank.state, tank.keeper) === 'string') continue;
       for (const settings of ways(hand, tank)) {
         const after = handled(tank, { hand, settings });
-        if (after === tank || still.size === 0) continue;
-        const done = forecast(lifeOf(after));
-        for (const id of still) if (parts(id, left, done)) still.delete(id);
+        if (after !== tank && still.size > 0) parting(still, lifeOf(after), left).forEach((id) => still.delete(id));
       }
     }
     expect([...still]).toEqual([]);
@@ -127,13 +140,21 @@ describe('a hand laid on a tank', () => {
     const shown = forecast(lifeOf(handled(tank, reach)));
     const hours = [readAll(handled(tank, reach).state)];
     const lab = labWith(tank, (life, untilTick) => {
-      live(life, { untilTick, observe: (state) => hours.push(readAll(state)) });
-      return Promise.resolve(carryOn(life, untilTick));
+      const run = live(life, { untilTick, observe: (state) => hours.push(readAll(state)) });
+      return Promise.resolve({ ...run, hour: TANK.hour!, day: [] });
     });
     lab.getState().act(ID, reach);
     await vi.waitUntil(() => lab.getState().running === null);
     while (hours.length <= HOURS_AHEAD) await lab.getState().forward(ID, 1);
     for (const id of GAUGE_IDS) expect(hours.slice(0, HOURS_AHEAD + 1).map((reads) => reads[id])).toEqual(shown[id]);
+  });
+
+  it.each(['addFish', 'addColony'] as const)('%s says how many more there is room for where it asks for too many', (hand) => {
+    const state = tankOf({ tankCapacity: 1 });
+    const settings = hand === 'addFish' ? { species: 'angelfish', count: 200, sex: null, size: 90 } : { species: 'nerite', count: 5000 };
+    const room = Number(HANDS[hand].refusal!(state, settings).match(/room for (\d+) of them/)![1]);
+    const put = (count: number): boolean => reached(state, { hand, settings: { ...settings, count } }) !== state;
+    expect([put(room), put(room + 1)]).toEqual([true, false]);
   });
 
   it('stops the clock, and the band goes back once it is laid or the clock runs', () => {

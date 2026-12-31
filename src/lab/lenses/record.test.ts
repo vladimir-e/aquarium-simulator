@@ -5,13 +5,13 @@ import { edgesOf } from '../bands/bands.js';
 import { GAUGES } from '../bands/gauges.js';
 import { HANDS } from '../hands/index.js';
 import { carryOn } from '../hands/keeping.js';
-import { carried, freshTank, handled } from '../tank/tank.js';
+import { freshTank } from '../grow/fresh.js';
+import { carried, handled } from '../tank/tank.js';
 import type { LabTank } from '../terms.js';
+import { DAY } from '../figures.js';
 import { fishOf, tankOf } from '../testing.js';
 import { LENSES, LENS_IDS, lensOf } from './lenses.js';
 import { filterStops, marksOf, traceOf, type Band } from './record.js';
-
-const DAY = 24;
 
 const state = tankOf({ filter: { enabled: true }, light: { enabled: true } }, ...fishOf(4, 'neon_tetra'));
 const TANK: LabTank = { ...freshTank('bare'), state, history: historyOf(state, DEFAULT_CONFIG), hour: null, keeper: { schedule: [{ every: 1, action: { type: 'topOff' } }, { every: 1, action: { type: 'waterChange', amount: 0.1 } }] } };

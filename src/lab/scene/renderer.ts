@@ -1,6 +1,5 @@
 import { PLANTS } from '../draw/catalogue.js';
 import { TAU, disc, within, type Pen } from '../draw/pen.js';
-import { anchors, type Anchors } from './anchors.js';
 import { camera, type Project, type Shot, type Spot3 } from './camera.js';
 import { bubbling, canisterBody, heaterElement, type Bench } from './devices.js';
 import { glass, ground, insideGlass, isNear, lampLight, lightBehind, nightfall, settled, shafts, type Footing, type Paint } from './layers.js';
@@ -228,11 +227,6 @@ export class TankRenderer {
   settle(): void {
     this.dark = this.isDark ? 1 : 0;
     for (const animal of this.animals) animal.lag = { x: 0, y: 0 };
-  }
-
-  /** The tank's anchors, its animals where this frame has them. */
-  anchors(): Anchors {
-    return { ...anchors(this.scene), animals: new Map(this.animals.map((animal) => [animal.id, this.whereabouts(animal)])) };
   }
 
   private whereIs(id: string): Spot3 | null {

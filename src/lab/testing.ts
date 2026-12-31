@@ -2,10 +2,12 @@ import type { StoreApi } from 'zustand';
 import { DEFAULT_CONFIG, applyAction, bloomCoverage, createSimulation, frySize, type Action, type SimulationConfig, type SimulationState } from '../index.js';
 import { historyOf } from '../keeper/index.js';
 import { PRESETS, type PresetId } from '../presets/index.js';
+import { DAY } from './figures.js';
+import type { Fare, FaredHour } from './run/day.js';
 import type { Pen } from './draw/pen.js';
 import { createLab, type Lab } from './tank/lab.js';
 import type { RunTank } from './tank/runner.js';
-import { freshTank, openFresh } from './tank/tank.js';
+import { freshTank, openFresh } from './grow/fresh.js';
 import type { LabTank } from './terms.js';
 
 await Promise.all(PRESETS.map(({ id }) => openFresh(id)));
@@ -67,9 +69,19 @@ export const labTankOf = (state: SimulationState, own: Partial<LabTank> = {}): L
   taken: [],
   history: historyOf(state, DEFAULT_CONFIG),
   hour: null,
+  day: [],
   done: [],
   ...own,
 });
+
+/** The last day of a tank as a test writes it, the same for everyone who lives in it, by how many hours ago each hour ended. */
+export function livedDay(state: SimulationState, fare: (ago: number) => Partial<Fare>, hours = DAY): FaredHour[] {
+  const held = [...state.fish, ...state.colonies, ...state.plants].map(({ species }) => species);
+  return Array.from({ length: hours + 1 }, (_, i) => {
+    const ago = hours - i;
+    return { tick: state.tick - ago, fares: Object.fromEntries(held.map((species) => [species, { condition: 100, costs: {}, earned: 0, ...fare(ago) }])) };
+  });
+}
 
 export const BUSY_ID: PresetId = 'overcrowded';
 
@@ -100,5 +112,5 @@ export const BUSY = busy();
 
 /** A lab with one tank open, that runs nothing unless it is given how. */
 export function labWith(tank: LabTank, run: RunTank = () => new Promise<never>(() => {})): StoreApi<Lab> {
-  return createLab(run, () => {}, { load: () => Promise.resolve({}), keep: () => {}, forget: () => {} }, { [BUSY_ID]: tank });
+  return createLab(run, () => {}, { load: () => Promise.resolve({ tanks: {}, outdated: [] }), keep: () => {}, forget: () => {} }, { tanks: { [BUSY_ID]: tank }, outdated: [] });
 }

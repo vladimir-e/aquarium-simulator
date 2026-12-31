@@ -3,9 +3,11 @@ import { deedsOf, type Deed } from '../hands/record.js';
 import { GAUGES, say, shown, type Gauge, type GaugeId } from '../bands/gauges.js';
 import type { LabTank } from '../terms.js';
 import type { Lens } from './lenses.js';
-import { RECORDED_DAYS, recordOf, standingOf } from './standing.js';
+import { DAY } from '../figures.js';
+import { RECORDED_DAYS } from '../run/sampling.js';
+import { recordOf, standingOf } from './standing.js';
 
-const HOURS = RECORDED_DAYS * 24;
+const HOURS = RECORDED_DAYS * DAY;
 
 export interface Trace {
   gauge: GaugeId;
@@ -104,7 +106,7 @@ export interface Mark {
 }
 
 /** A chore done again sooner than this is the keeper's routine, and says nothing on a clock of thirty days. */
-const RARE = 6.5 * 24;
+const RARE = 6.5 * DAY;
 
 /** What was done to a tank that is worth a mark: all a hand did, and what the keeper does no oftener than weekly. */
 function notable(tank: Pick<LabTank, 'history' | 'done'>): Deed[] {

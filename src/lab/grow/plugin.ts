@@ -21,7 +21,7 @@ const RECORD = `${MODULE}/`;
 const RESOLVED = `\0${MODULE}`;
 
 /** All that a grown tank comes of: change a line of it and every tank is grown again. */
-const SOURCES = ['src/simulation', 'src/readings', 'src/keeper', 'src/presets', 'src/lab/grow', 'src/lab/tank/hour.ts', 'src/lab/tank/sampling.ts'];
+const SOURCES = ['src/simulation', 'src/readings', 'src/keeper', 'src/presets', 'src/lab/grow', 'src/lab/run'];
 
 const isSource = (file: string): boolean =>
   SOURCES.some((source) => file.startsWith(source)) && file.endsWith('.ts') && !file.endsWith('.test.ts') && !file.includes('/tests/');
@@ -86,8 +86,8 @@ export function grownTanks(): Plugin {
       }
       const tanks = await growing;
       if (id !== RESOLVED) {
-        const { history, hour } = tanks[id.slice(`\0${RECORD}`.length)]!;
-        return `export default ${parsed({ history, hour })};`;
+        const { history, hour, day } = tanks[id.slice(`\0${RECORD}`.length)]!;
+        return `export default ${parsed({ history, hour, day })};`;
       }
       const states = Object.fromEntries(Object.entries(tanks).map(([each, { state }]) => [each, state]));
       const records = Object.keys(tanks).map((each) => `${JSON.stringify(each)}:()=>import(${JSON.stringify(RECORD + each)})`);

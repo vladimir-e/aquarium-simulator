@@ -1,8 +1,8 @@
 import type { LedgerRow } from '../../readings/index.js';
 import type { GaugeId } from '../bands/gauges.js';
-import type { LastHour, Stock } from '../tank/hour.js';
+import type { LastHour, Stock } from '../run/hour.js';
 import { causeOf, sayCause } from './causes.js';
-import type { FlowSpec, Lens, Side } from './lenses.js';
+import type { FlowSpec, Lens, FlowSide } from './lenses.js';
 
 /** One ribbon: what the ledgers' rows it gathers come to, in the stock's own unit. */
 export interface Flow {
@@ -14,7 +14,7 @@ export interface Flow {
 export interface Rest {
   vessel: GaugeId;
   stock: Stock;
-  side: Side;
+  side: FlowSide;
   amount: number;
   /** Largest first, in a reader's words. */
   causes: string[];
@@ -33,7 +33,7 @@ const sum = (rows: readonly LedgerRow[]): number => rows.reduce((total, { amount
 /** What of one side of a ledger a flow gathers. */
 const gathers = ({ of }: FlowSpec, row: LedgerRow): boolean => of.includes(row.cause) || of.includes(causeOf(row));
 
-export const touches = (spec: FlowSpec, stock: Stock, side: Side): boolean =>
+export const touches = (spec: FlowSpec, stock: Stock, side: FlowSide): boolean =>
   (spec.stock === stock && spec.side === side) || (spec.also?.stock === stock && spec.also.side === side);
 
 const amountOf = (spec: FlowSpec, rows: readonly LedgerRow[]): number => sum(rows.filter((row) => gathers(spec, row)));

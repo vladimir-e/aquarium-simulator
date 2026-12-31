@@ -1,6 +1,6 @@
 import { DEFAULT_CONFIG, calculateEvaporationRatePerDay, dailyLightIntegral, getSubstrateKhReserve, headCount, totalFishMass, type SimulationState } from '../../index.js';
 import { READINGS, type ReadingId } from '../../readings/index.js';
-import { LITERS_PER_GALLON, fahrenheit } from '../figures.js';
+import { fahrenheit, inGallons, uncapital } from '../figures.js';
 
 /** One figure a hand on the tank moves, as a keeper reads it: gallons, °F, and no engine words. */
 export interface Gauge {
@@ -49,7 +49,6 @@ const inBed = (name: string, nutrient: 'nitrate' | 'phosphate' | 'potassium' | '
   figure(name, 'mg', 0, ({ equipment }) => equipment.substrate.nutrients[nutrient]);
 
 export const billions = (units: number): number => units / CELLS_PER_BILLION;
-const gallonsOf = (liters: number): number => liters / LITERS_PER_GALLON;
 
 export const GAUGES = {
   ammonia: reading('tan', 'Ammonia', 'ppm', 2),
@@ -77,11 +76,11 @@ export const GAUGES = {
   },
   temperature: reading('temp', 'Temperature', '°F', 1, fahrenheit),
   level: reading('level', 'Water level', '%', 1),
-  water: figure('Water', 'gal', 1, ({ resources }) => gallonsOf(resources.water)),
+  water: figure('Water', 'gal', 1, ({ resources }) => inGallons(resources.water)),
   evaporation: figure('Evaporates', 'gal/day', 2, (state) =>
-    gallonsOf((calculateEvaporationRatePerDay(state, DEFAULT_CONFIG.evaporation) / 100) * state.resources.water)
+    inGallons((calculateEvaporationRatePerDay(state, DEFAULT_CONFIG.evaporation) / 100) * state.resources.water)
   ),
-  flow: figure('Flow', 'gal/h', 0, ({ resources }) => gallonsOf(resources.flow)),
+  flow: figure('Flow', 'gal/h', 0, ({ resources }) => inGallons(resources.flow)),
   light: reading('light', 'Light at the bed', 'PAR', 0),
   dailyLight: figure('Daily light', 'mol/m²', 1, ({ resources }) => dailyLightIntegral(resources.lightByHour)),
   food: reading('food', 'Food in the water', 'g', 2),
@@ -89,6 +88,7 @@ export const GAUGES = {
   bodies: reading('bodies', 'Bodies', 'g', 2),
   mulm: reading('mulm', 'Mulm in the bed', 'g', 1),
   debris: reading('debris', 'Dirt in the filter', 'g', 1),
+  rotting: reading('rotting', 'Left to rot', 'g', 1),
   bedNitrate: inBed('Bed nitrate', 'nitrate'),
   bedPhosphate: inBed('Bed phosphate', 'phosphate'),
   bedPotassium: inBed('Bed potassium', 'potassium'),
@@ -139,11 +139,8 @@ export function sayWithUnit(id: GaugeId, value: number | null): string {
   return `${say(id, value)}${unit === '%' ? '' : ' '}${unit}`;
 }
 
-/** A gauge's name inside a sentence: lower case, but for a formula. */
-export function inSentence(id: GaugeId): string {
-  const { name } = GAUGES[id];
-  return /^(p?[A-Z]{2}|pH)/.test(name) ? name : name[0]!.toLowerCase() + name.slice(1);
-}
+/** A gauge's name inside a sentence. */
+export const inSentence = (id: GaugeId): string => uncapital(GAUGES[id].name);
 
 /** The edge of a band: 0.50, 8.0 and 40, with no more noughts than it is spoken with. */
 export const sayEdge = (id: GaugeId, value: number): string => say(id, value).replace(/^([1-9]\.\d)0$/, '$1').replace(/^(\d{2,})\.0+$/, '$1');

@@ -14,7 +14,7 @@ import {
   type SimulationState,
   type SubstrateType,
 } from '../../index.js';
-import { LITERS_PER_GALLON } from '../figures.js';
+import { LITERS_PER_GALLON, inGallons } from '../figures.js';
 import { numberOf } from '../draw/random.js';
 import type { BuildId } from '../terms.js';
 import { hand, picks, stepped, withCurrent, type Hand } from './hand.js';
@@ -39,7 +39,7 @@ const BED: Record<SubstrateType, { name: string; does: string }> = {
 
 const SIZES = [5, 10, 15, 20, 29, 40, 55, 75, 125, 180];
 
-const sizeNow = ({ tank }: SimulationState): number => Math.round(tank.capacity / LITERS_PER_GALLON);
+const sizeNow = ({ tank }: SimulationState): number => Math.round(inGallons(tank.capacity));
 
 /** Each piece takes the lowest number no other has, and stands where that number has its place. */
 function freeId(items: readonly { id: string }[]): string {

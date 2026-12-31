@@ -1,4 +1,4 @@
-import { hourName } from '../figures.js';
+import { DAY, capital, hourName } from '../figures.js';
 import { HOURS_AHEAD, type Forecast } from './forecast.js';
 import { limitOf, pastEdge, theKin, type Edge, type Edges, type Side } from '../bands/bands.js';
 import { GAUGES, inSentence, say, sayEdgeWithUnit, sayWithUnit, type GaugeId, type Reads } from '../bands/gauges.js';
@@ -13,8 +13,6 @@ export interface Stand {
   reads: Reads;
   edges: Edges;
 }
-
-const DAY = 24;
 
 /** What a verdict watches, gravest first, and the least change in each worth a word. */
 const WATCHED = {
@@ -57,8 +55,6 @@ function lookAt(id: Watched, side: Side, hours: Hours, edges: Edges): Look | nul
     hoursOut: out.filter(Boolean).length,
   };
 }
-
-const capital = (text: string): string => text[0]!.toUpperCase() + text.slice(1);
 
 const counted = (hours: number): string => (hours === 1 ? 'an hour' : `${hours} hours`);
 const moves = (side: Side): string => (side === 'low' ? 'drops' : 'rises');

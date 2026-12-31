@@ -1,17 +1,15 @@
 import { useId, type ReactElement } from 'react';
+import { OUT_IS, isOut } from '../bands/bands.js';
 import type { Picture, PlacedVessel } from '../lenses/picture.js';
 import { PICTURE } from './shot.js';
-
-const SAYS = { watch: ', out of the safe range', alert: ', dangerous' } as const;
 
 function Vessel({ vessel }: { vessel: PlacedVessel }): ReactElement {
   const clip = useId();
   const { x, y, radius: r, value, unit, name, severity, fill, ticks, nameBox } = vessel;
-  const isOut = severity === 'watch' || severity === 'alert';
   const surface = fill === null ? null : y + r - 2 * r * fill;
   const across = (level: number): number => Math.sqrt(Math.max(9, r * r - (level - y) ** 2));
   return (
-    <g className="vessel" role="img" aria-label={`${name}, ${value} ${unit}${isOut ? SAYS[severity] : ''}`} data-vessel={vessel.id} data-severity={severity ?? undefined}>
+    <g className="vessel" role="img" aria-label={`${name}, ${value} ${unit}${isOut(severity) ? `, ${OUT_IS[severity]}` : ''}`} data-vessel={vessel.id} data-severity={severity ?? undefined}>
       <clipPath id={clip}>
         <circle cx={x} cy={y} r={r - 2.5} />
       </clipPath>
@@ -29,13 +27,13 @@ function Vessel({ vessel }: { vessel: PlacedVessel }): ReactElement {
         {unit}
       </text>
       <rect className="name" x={nameBox.x} y={nameBox.y} width={nameBox.width} height={nameBox.height} rx={nameBox.height / 2} />
-      {isOut && (
+      {isOut(severity) && (
         <g transform={`translate(${nameBox.x + 12} ${nameBox.y + nameBox.height / 2})`}>
           <circle r="4.2" fill="none" stroke="#fff" strokeWidth="1.5" />
           {severity === 'alert' ? <circle r="4.2" fill="#fff" /> : <path d="M-4.2 0A4.2 4.2 0 0 0 4.2 0z" fill="#fff" />}
         </g>
       )}
-      <text className="name" x={x + (isOut ? 8 : 0)} y={nameBox.y + 13.5} textAnchor="middle">
+      <text className="name" x={x + (isOut(severity) ? 8 : 0)} y={nameBox.y + 13.5} textAnchor="middle">
         {name}
       </text>
     </g>

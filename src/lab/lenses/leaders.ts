@@ -1,16 +1,16 @@
 import { DEFAULT_CONFIG, HARDSCAPE_TANNINS, fishSize, readPlantLight, type SimulationState } from '../../index.js';
 import { READINGS, type ReadingId } from '../../readings/index.js';
 import { drawingOf, isAnimal, type Species } from '../draw/catalogue.js';
-import { hourName } from '../figures.js';
-import type { Severity } from '../bands/bands.js';
-import { GAUGES, billions as inBillions, say, type GaugeId } from '../bands/gauges.js';
+import { capital, hourName } from '../figures.js';
+import { isOut, type Severity } from '../bands/bands.js';
+import { GAUGES, billions as inBillions, say, sayWithUnit, type GaugeId } from '../bands/gauges.js';
 import { speciesHeld } from './species.js';
 import type { LabTank } from '../terms.js';
 import { sayAmount } from './amounts.js';
-import { capital } from './balance.js';
+import { conditionsOf, courseOf, sinceYesterday } from './condition.js';
 import { flowIn } from './flows.js';
 import { LENSES, type LeaderId, type PlaceId } from './lenses.js';
-import { HARMS, notableCost, points } from './tolls.js';
+import { HARMS, notableCost, sayPoints, tollOf } from './tolls.js';
 
 export interface Leader {
   id: string;
@@ -38,8 +38,6 @@ function trend(now: number, record: readonly number[]): string {
   return `${says} billion, holding steady`;
 }
 
-const isOut = (severity: Severity | null | undefined): boolean => severity === 'watch' || severity === 'alert';
-
 /** The guild that should have cleared what is standing, or both of them with nothing standing. */
 function guildsWanted(states: VesselStates): ReadingId[] {
   if (isOut(states.nitrite)) return ['media_nob'];
@@ -56,8 +54,6 @@ export function isMediaAtFault({ state, history }: Pick<LabTank, 'state' | 'hist
 }
 
 const MOST_SPECIES = 4;
-/** What still reads as whole. */
-const WHOLE = 99.5;
 
 function growing(species: Species, { fish }: SimulationState): string | null {
   const grown = fish.filter((one) => one.species === species).map((one) => fishSize(one) / 100);
@@ -65,26 +61,34 @@ function growing(species: Species, { fish }: SimulationState): string | null {
   return grown.length > 0 && mean < 0.95 ? `still growing, ${Math.round(100 * mean)}% of full length` : null;
 }
 
-/** Each kind that lives here, by what the hour costs it; its animals, or the plants of a tank with none. */
+/** How a species has come through its last day. */
+function faring(tank: LabTank, kind: Species): string {
+  const cost = notableCost(tollOf(tank, kind));
+  const course = courseOf(tank, kind);
+  if (course === 'mending') return `up ${sayPoints(sinceYesterday(tank, kind)!)} since yesterday`;
+  if (!cost) return growing(kind, tank.state) ?? 'nothing is harming them';
+  if (course === 'steady') return cost.by === 'age' ? 'steady, and getting older' : `steady against ${HARMS[cost.by]}`;
+  return `${HARMS[cost.by]} took ${sayPoints(cost.points)} in the last day`;
+}
+
+/** Each kind that lives here and how it fares; its animals, or the plants of a tank with none. */
 function species(tank: LabTank): Leader[] {
-  const { state, hour } = tank;
+  const { fish, colonies, plants } = tank.state;
   const held = speciesHeld(tank);
   const animals = held.filter(({ species: kind }) => isAnimal(kind));
   return (animals.length > 0 ? animals : held)
-    .sort((a, b) => Number(b.severity !== 'safe') - Number(a.severity !== 'safe') || b.count - a.count)
+    .sort((a, b) => Number(isOut(b.severity)) - Number(isOut(a.severity)) || b.count - a.count)
     .slice(0, MOST_SPECIES)
     .map(({ species: kind, count, name, severity }) => {
-      const own = <T extends { species: Species }>(all: readonly T[]): T[] => all.filter((one) => one.species === kind);
-      const colony = own(state.colonies)[0];
-      const [fish, plants] = [own(state.fish), own(state.plants)];
-      const low = colony?.condition ?? Math.min(...fish.map(({ health }) => health), ...plants.map(({ condition }) => condition));
-      const cost = notableCost(hour?.tolls[kind]);
+      const isColony = colonies.some((colony) => colony.species === kind);
+      const low = Math.floor(Math.min(...conditionsOf(tank.state, kind)));
+      const stand = count === 1 || isColony ? 'at' : low === 100 ? 'all at' : isOut(severity) ? 'the worst at' : 'none under';
       return {
         id: kind,
-        title: `${count} ${name}, ${count === 1 || colony ? 'at ' : low < WHOLE ? 'the worst at ' : 'all at '}${low.toFixed(0)}`,
-        line: cost ? `${HARMS[cost.by]} takes ${points(cost.perDay)} a day` : (growing(kind, state) ?? 'nothing is harming them'),
-        names: { ones: colony ? Array.from({ length: Math.min(count, 40) }, (_, i) => `${kind}_${i}`) : [...fish, ...plants].map(({ id }) => id) },
-        isWrong: severity !== 'safe',
+        title: `${count} ${name}, ${stand} ${low}`,
+        line: faring(tank, kind),
+        names: { ones: isColony ? Array.from({ length: Math.min(count, 40) }, (_, i) => `${kind}_${i}`) : [...fish, ...plants].filter((one) => one.species === kind).map(({ id }) => id) },
+        isWrong: isOut(severity),
       };
     });
 }
@@ -92,6 +96,14 @@ function species(tank: LabTank): Leader[] {
 const share = (part: number, whole: number): number => Math.round((100 * part) / whole);
 
 const flowOf = (id: string, lens: 'cycle' | 'buffer', hour: NonNullable<LabTank['hour']>): number => flowIn(LENSES[lens].flows.find((flow) => flow.id === id)!, hour).amount;
+
+/** Where what rots lies. */
+const LEFT_TO_ROT: readonly { of: GaugeId; is: string }[] = [
+  { of: 'food', is: 'food nobody ate' },
+  { of: 'waste', is: 'waste in the water' },
+  { of: 'mulm', is: 'mulm in the bed' },
+  { of: 'debris', is: 'dirt in the filter' },
+];
 
 const MAKE: Record<LeaderId, (tank: LabTank, states: VesselStates) => Leader[]> = {
   filterBacteria: ({ state, history }, states) => {
@@ -107,6 +119,13 @@ const MAKE: Record<LeaderId, (tank: LabTank, states: VesselStates) => Leader[]> 
     const percent = share(flowOf('ammonia-glass', 'cycle', hour), all);
     if (!(percent > 0)) return [];
     return [{ id: 'glassBacteria', title: 'Bacteria on the glass', line: `take ${percent}% of the ammonia`, names: { place: 'glass' }, isWrong: false }];
+  },
+  rot: ({ state }, states) => {
+    const all = GAUGES.rotting.read(state)!;
+    if (Number(say('rotting', all)) === 0) return [];
+    const grams = ({ of }: (typeof LEFT_TO_ROT)[number]): number => GAUGES[of].read(state) ?? 0;
+    const { is } = LEFT_TO_ROT.reduce((a, b) => (grams(b) > grams(a) ? b : a));
+    return [{ id: 'rot', title: `${sayWithUnit('rotting', all)} left to rot`, line: `most of it ${is}`, names: { place: 'bed' }, isWrong: isOut(states.waste) || isOut(states.mulm) }];
   },
   wood: ({ state, hour }) => {
     const pieces = state.equipment.hardscape.items.filter(({ type }) => type === 'driftwood');

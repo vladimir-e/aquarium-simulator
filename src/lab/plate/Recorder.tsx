@@ -1,8 +1,10 @@
 import { memo, useId, useMemo, type ReactElement } from 'react';
 import type { PresetId } from '../../presets/index.js';
+import { isOut } from '../bands/bands.js';
+import { DAY } from '../figures.js';
 import { LENS_IDS, lensOf, type LensId } from '../lenses/lenses.js';
 import { filterStops, marksOf, traceOf, type Trace } from '../lenses/record.js';
-import { RECORDED_DAYS } from '../lenses/standing.js';
+import { RECORDED_DAYS } from '../run/sampling.js';
 import { useLab } from '../tank/context.js';
 import { FORWARDS } from '../tank/lab.js';
 import type { LabTank } from '../terms.js';
@@ -10,8 +12,8 @@ import type { LabTank } from '../terms.js';
 const DAYS_SHOWN = 44;
 const WIDTH = 642;
 /** Pixels an hour, and the line the record stops at. */
-const HOUR = WIDTH / DAYS_SHOWN / 24;
-const NOW = RECORDED_DAYS * 24 * HOUR;
+const HOUR = WIDTH / DAYS_SHOWN / DAY;
+const NOW = RECORDED_DAYS * DAY * HOUR;
 const PAD = 3;
 
 const AXIS = [30, 20, 10];
@@ -53,7 +55,7 @@ const Strip = memo(function Strip({ trace, now, height }: { trace: Trace; now: n
     foot: low === undefined ? height : within(y(low)),
   }));
   const values = points.flat();
-  const isOut = (side: 'low' | 'high'): boolean =>
+  const hasBeenOut = (side: 'low' | 'high'): boolean =>
     bands.some(({ from, until, [side]: edge }) => edge !== undefined && values.some(({ tick, value }) => tick >= from && tick <= until && (side === 'low' ? value < edge : value > edge)));
   const sides = [
     { side: 'high', level: height, past: held.map(({ top, ...band }) => ({ ...band, y: 0, height: top })) },
@@ -65,7 +67,7 @@ const Strip = memo(function Strip({ trace, now, height }: { trace: Trace; now: n
       <path className="ink" d={line} />
       {sides.map(
         ({ side, level, past }) =>
-          isOut(side) && (
+          hasBeenOut(side) && (
             <g key={side} data-out={side}>
               <clipPath id={`${clip}-${side}`}>
                 {past.map((each) => (
@@ -85,7 +87,6 @@ const Strip = memo(function Strip({ trace, now, height }: { trace: Trace; now: n
 
 function Head({ id, trace, isFollowed, height }: { id: LensId; trace: Trace | null; isFollowed: boolean; height: number }): ReactElement {
   const follow = useLab((lab) => lab.follow);
-  const isOut = trace?.severity === 'watch' || trace?.severity === 'alert';
   return (
     <li style={{ height }}>
       <button aria-pressed={isFollowed} onClick={() => follow(id)}>
@@ -94,7 +95,7 @@ function Head({ id, trace, isFollowed, height }: { id: LensId; trace: Trace | nu
       {trace && (
         <>
           <span className="label">{trace.label}</span>
-          <b className="figure" data-out={isOut || undefined}>
+          <b className="figure" data-out={isOut(trace.severity) || undefined}>
             {trace.value}
             <span className="label"> {trace.unit}</span>
           </b>
@@ -119,7 +120,7 @@ export function Recorder({ id, tank, followed, rowHeight }: { id: PresetId; tank
   const longest = stops.reduce<(typeof stops)[number] | null>((a, b) => (a && a.until - a.from >= b.until - b.from ? a : b), null);
   const stopAt = longest && Math.max(STOP_LABEL / 2, Math.min(NOW - STOP_LABEL / 2 - 4, (x(longest.from) + x(longest.until)) / 2));
   const born = tank.history.ticks[0] ?? now;
-  const isYoung = now - born < (RECORDED_DAYS - 1) * 24;
+  const isYoung = now - born < (RECORDED_DAYS - 1) * DAY;
 
   return (
     <section className="panel recorder" aria-label="Systems">
@@ -130,8 +131,8 @@ export function Recorder({ id, tank, followed, rowHeight }: { id: PresetId; tank
         ))}
       </ol>
       <div className="clock-face">
-        {AXIS.filter((ago) => stopAt === null || Math.abs((RECORDED_DAYS - ago) * 24 * HOUR + (ago === RECORDED_DAYS ? 26 : 0) - stopAt) > STOP_LABEL / 2 + (ago === RECORDED_DAYS ? 26 : 8)).map((ago) => (
-          <span key={ago} className="label ago" data-first={ago === RECORDED_DAYS || undefined} style={{ left: (RECORDED_DAYS - ago) * 24 * HOUR }}>
+        {AXIS.filter((ago) => stopAt === null || Math.abs((RECORDED_DAYS - ago) * DAY * HOUR + (ago === RECORDED_DAYS ? 26 : 0) - stopAt) > STOP_LABEL / 2 + (ago === RECORDED_DAYS ? 26 : 8)).map((ago) => (
+          <span key={ago} className="label ago" data-first={ago === RECORDED_DAYS || undefined} style={{ left: (RECORDED_DAYS - ago) * DAY * HOUR }}>
             {ago === RECORDED_DAYS ? '30 days ago' : ago}
           </span>
         ))}

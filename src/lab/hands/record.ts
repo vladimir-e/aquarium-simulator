@@ -1,8 +1,9 @@
 import type { Chore } from '../../keeper/index.js';
 import type { PresetId } from '../../presets/index.js';
-import { freshState } from '../tank/tank.js';
+import { freshState } from '../grow/fresh.js';
 import type { DeviceId, HandId, LabTank } from '../terms.js';
-import { DEVICES, DEVICE_IDS, isRunning } from './devices.js';
+import { KEEPERS_OWN } from './chores.js';
+import { DEVICES, DEVICE_IDS, isRunning, switchOff } from './devices.js';
 import { HANDS } from './index.js';
 
 export interface Deed {
@@ -14,15 +15,10 @@ export interface Deed {
 
 type ByName = Exclude<Chore['type'], 'switchOff'>;
 
-const KEEPERS_OWN: Record<Exclude<ByName, HandId>, { hand: HandId; title: string }> = {
-  thinPlanting: { hand: 'removePlant', title: 'Pull what overgrows the floor' },
-  rescape: { hand: 'placeHardscape', title: 'Rescape the tank' },
-};
-
 const named = (type: ByName): { hand: HandId; title: string } =>
   type in KEEPERS_OWN ? KEEPERS_OWN[type as keyof typeof KEEPERS_OWN] : { hand: type as HandId, title: HANDS[type as HandId].name };
 
-const switchedOff = (device: DeviceId): { hand: HandId; title: string } => ({ hand: device, title: `Switch the ${DEVICES[device].name.toLowerCase()} off` });
+const switchedOff = (device: DeviceId): { hand: HandId; title: string } => ({ hand: device, title: switchOff(DEVICES[device].name) });
 
 /** A keeper's mark names the device it switched off only in its message. */
 const deviceIn = (message: string): DeviceId => DEVICE_IDS.find((device) => message.split(' ').includes(device))!;

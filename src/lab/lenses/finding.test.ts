@@ -4,14 +4,18 @@ import { historyOf, joinHistory, type History } from '../../keeper/index.js';
 import { PRESETS } from '../../presets/index.js';
 import { edgesOf, limitOf, type Edges } from '../bands/bands.js';
 import { GAUGE_IDS, sayEdge, sayEdgeWithUnit, sayWithUnit, type GaugeId, type Reads } from '../bands/gauges.js';
-import { hourFrom } from '../tank/hour.js';
-import { freshTank, handled } from '../tank/tank.js';
+import type { Fare } from '../run/day.js';
+import { hourFrom } from '../run/hour.js';
+import { freshTank } from '../grow/fresh.js';
+import { handled } from '../tank/tank.js';
 import type { LabTank } from '../terms.js';
-import { fishOf, labTankOf, tankOf } from '../testing.js';
+import { fishOf, labTankOf, livedDay, tankOf } from '../testing.js';
 import { sayAmountInWords } from './amounts.js';
 import { moversOf } from './balance.js';
-import { findingOf } from './finding.js';
+import { findingOf, type Finding } from './finding.js';
 import { outsOf, type Out } from './judging.js';
+import { leadAtOnce } from './lead.js';
+import { leadersOf } from './leaders.js';
 import { LENSES, LENS_IDS } from './lenses.js';
 import { pictureOf } from './picture.js';
 import { traceOf } from './record.js';
@@ -118,11 +122,33 @@ describe('the finding', () => {
     expect(speciesHeld(tank).map(({ severity }) => severity)).toEqual(['alert']);
   });
 
-  it('tells of a condition that falls inside its band, as its chip does', () => {
-    const hurt = { ...NEONS, fish: NEONS.fish.map((fish) => ({ ...fish, health: 90, load: { ...fish.load, ammonia: 1, nitrite: 30 } })) };
-    const tank = labTankOf(hurt, { hour: hourFrom(hurt, { schedule: [] }) });
-    expect(findingOf(tank, 'life')).toMatchObject({ severity: 'watch', sentence: 'The neons are losing condition' });
-    expect(speciesHeld(tank).map(({ severity }) => severity)).toEqual(['watch']);
+  describe('of a condition inside its band', () => {
+    const settled = { ...NEONS, fish: NEONS.fish.map((fish) => ({ ...fish, health: 92 })) };
+    const told = (fare: (ago: number) => Partial<Fare>): { finding: Finding; line: string; severity: string; lead: string | undefined } => {
+      const tank = labTankOf(settled, { day: livedDay(settled, fare) });
+      const [leader] = leadersOf(['species'], tank, {});
+      return { finding: findingOf(tank, 'life'), line: `${leader!.title}, ${leader!.line}`, severity: speciesHeld(tank)[0]!.severity, lead: leadAtOnce(tank)?.title };
+    };
+
+    it('is calm of one that has settled a little under full and swings by the day', () => {
+      const { finding, line, severity, lead } = told((ago) => ({ condition: 92 + 3 * Math.sin((ago / 24) * 2 * Math.PI), costs: { ph: ago < 12 ? 0.4 : 0 }, earned: 0.19 }));
+      expect(finding).toMatchObject({ severity: 'safe', chip: 'Thriving', sentence: '6 fish, all in good health', lines: expect.arrayContaining(['pH took 4.8 condition from the neons in the last day, and they made it back.']) });
+      expect([line, severity, lead]).toEqual(['6 neons, none under 92, steady against pH', 'safe', 'Nothing to do']);
+    });
+
+    it('tells of one lower than a day ago, and what of the day took it there', () => {
+      const { finding, line, severity, lead } = told((ago) => ({ condition: 92 + ago / 4, costs: { nitrite: 0.35, ph: 0.02 }, earned: 0.12 }));
+      expect(finding).toMatchObject({
+        severity: 'watch',
+        sentence: 'The neons are losing condition',
+        lines: ['Nitrite took 8.4 condition from them in the last day, more than the 2.9 they made back.', 'The weakest of them is at 92%, down from 98% a day ago.'],
+      });
+      expect([line, severity, lead]).toEqual(['6 neons, the worst at 92, nitrite took 8.4 in the last day', 'watch', 'No quick fix for this']);
+    });
+
+    it('calls nothing falling with no day of it on record', () => {
+      expect(findingOf(labTankOf(settled, { day: livedDay(settled, (ago) => ({ condition: 92 + ago }), 20) }), 'life').severity).toBe('safe');
+    });
   });
 
   it('blames the hand for what the hand did', () => {

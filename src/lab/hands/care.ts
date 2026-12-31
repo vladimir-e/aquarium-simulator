@@ -13,7 +13,6 @@ import {
   countFry,
   fishSize,
   frySize,
-  getMaxFishMass,
   grownLength,
   headCount,
   onTheGlass,
@@ -30,8 +29,10 @@ import {
   type RinseWater,
   type SimulationState,
 } from '../../index.js';
-import { fahrenheit, LITERS_PER_GALLON } from '../figures.js';
+import { fahrenheit, gallons } from '../figures.js';
+import { RATION } from '../../presets/index.js';
 import { READINGS } from '../../readings/index.js';
+import { inches } from '../scene/box.js';
 import { drawingOf, type Species } from '../draw/catalogue.js';
 import { act, actAll, hand, keptAs, percent, picks, type Hand, type Option } from './hand.js';
 import { hasMedia } from './devices.js';
@@ -48,11 +49,7 @@ const heldKinds = <V extends Species>(held: readonly { species: V }[]): V[] => [
 const ofKind = <T extends { species: Species }>(held: readonly T[], species: Species): T[] => held.filter((one) => one.species === species);
 
 const them = (count: number): string => (count === 1 ? 'it' : 'them');
-const gallons = (liters: number): string => `${(liters / LITERS_PER_GALLON).toFixed(1)} gal`;
 const round = (value: number, step: number): number => Math.round(value / step) * step;
-
-/** A share of the fish's weight that feeds them for a day, where no keeper says otherwise. */
-const DAILY_SHARE = 0.01;
 
 const FISH = Object.keys(FISH_SPECIES_DATA) as FishSpecies[];
 const PLANTS = Object.keys(PLANT_SPECIES_DATA) as PlantSpecies[];
@@ -97,7 +94,16 @@ function chosen<T extends { id: string; species: Species }>(
 /** % of full size, the steps a trim is set in. */
 const TRIM_STEP = 5;
 
-const tooMany = ({ tank }: SimulationState): string => `That is more than fits. This tank holds ${(getMaxFishMass(tank.capacity) / 1000).toFixed(1)} kg of animals at most.`;
+/** Why a tank does not take so many animals, by how many of them it would. */
+function tooMany(count: number, takes: (count: number) => boolean): string {
+  let [fits, over] = [0, count];
+  while (over - fits > 1) {
+    const middle = Math.floor((fits + over) / 2);
+    if (takes(middle)) fits = middle;
+    else over = middle;
+  }
+  return fits === 0 ? 'The tank is full. There is no room for even one more.' : `That is more than fits. There is room for ${fits} of them.`;
+}
 
 const PICKED_STEP = 0.05;
 
@@ -109,13 +115,30 @@ function leastPicked(colonies: readonly Colony[], species: ColonySpecies): numbe
 
 const hasBed = ({ equipment }: SimulationState): boolean => equipment.substrate.type !== 'none';
 
+interface Fishes {
+  species: FishSpecies;
+  count: number;
+  sex: FishSex | null;
+  size: number;
+}
+
+const addFish = (state: SimulationState, { species, count, sex, size }: Fishes): SimulationState =>
+  actAll(state, Array.from({ length: count }, (): Action => ({ type: 'addFish', species, size, ...(sex && { sex }) })));
+
+interface Crew {
+  species: ColonySpecies;
+  count: number;
+}
+
+const addColony = (state: SimulationState, { species, count }: Crew): SimulationState => act(state, { type: 'addColony', species, count });
+
 export const CARE: Record<ActionType, Hand> = {
   feed: hand<{ grams: number }>({
     name: 'Feed',
     start: ({ fish, colonies }, keeper) => {
       if (fish.length + colonies.length === 0) return 'nobody to feed';
       const kept = keptAs(keeper, 'feed');
-      const daily = kept && 'amount' in kept ? kept.amount : totalFishMass(fish) * (kept?.shareOfStock ?? DAILY_SHARE);
+      const daily = kept && 'amount' in kept ? kept.amount : totalFishMass(fish) * (kept?.shareOfStock ?? RATION);
       return { grams: Math.max(0.01, round(daily, 0.01)) };
     },
     do: (state, { grams }) => act(state, { type: 'feed', amount: grams }),
@@ -162,7 +185,7 @@ export const CARE: Record<ActionType, Hand> = {
         min: 0,
         max: WATERLINE_STOPS.at(-1)!,
         step: 0.05,
-        says: gallons(state.resources.water * share),
+        says: gallons(state.resources.water * share, 1),
         to: (value) => ({ share: stopNear(value), vacuum }),
       },
       ...(hasBed(state)
@@ -193,7 +216,7 @@ export const CARE: Record<ActionType, Hand> = {
     start: ({ resources, tank }) => (resources.water / tank.capacity > 0.9995 ? 'full' : {}),
     do: (state) => act(state, { type: 'topOff' }),
     refusal: () => 'The tank is full to the brim.',
-    title: (_, { resources, tank }) => `Top off with ${gallons(tank.capacity - resources.water)}`,
+    title: (_, { resources, tank }) => `Top off with ${gallons(tank.capacity - resources.water, 1)}`,
     button: () => 'Top it off',
     note: (_, { environment }) =>
       `Tap water at ${fahrenheit(environment.tapWaterTemperature).toFixed(0)} °F replaces what evaporated. Nothing dissolved leaves, it is only thinned.`,
@@ -266,12 +289,11 @@ export const CARE: Record<ActionType, Hand> = {
     follow: () => 'nitrate',
   }),
 
-  addFish: hand<{ species: FishSpecies; count: number; sex: FishSex | null; size: number }>({
+  addFish: hand<Fishes>({
     name: 'Add fish',
     start: () => ({ species: 'neon_tetra', count: 6, sex: null, size: shopSize('neon_tetra') }),
-    do: (state, { species, count, sex, size }) =>
-      actAll(state, Array.from({ length: count }, (): Action => ({ type: 'addFish', species, size, ...(sex && { sex }) }))),
-    refusal: tooMany,
+    do: addFish,
+    refusal: (state, settings) => tooMany(settings.count, (count) => addFish(state, { ...settings, count }) !== state),
     title: ({ species, count }) => `Add ${counted(species, count)}`,
     button: ({ count }) => `Put ${them(count)} in`,
     note: ({ count }) => `${count === 1 ? 'One more mouth' : `${count} more mouths`} the filter is not ready for. Its bacteria take days to catch up.`,
@@ -292,7 +314,7 @@ export const CARE: Record<ActionType, Hand> = {
           min: Math.ceil(frySize(species)),
           max: MAX_STOCKED_SIZE,
           step: 1,
-          says: `${(((size / 100) * grownLength(species)) / 2.54).toFixed(1)} in`,
+          says: `${inches((size / 100) * grownLength(species)).toFixed(1)} in`,
           to: (value) => ({ ...settings, size: value }),
         },
       ];
@@ -338,11 +360,11 @@ export const CARE: Record<ActionType, Hand> = {
     follow: () => 'ammonia',
   }),
 
-  addColony: hand<{ species: ColonySpecies; count: number }>({
+  addColony: hand<Crew>({
     name: 'Add snails or shrimp',
     start: () => ({ species: 'cherry_shrimp', count: 10 }),
-    do: (state, { species, count }) => act(state, { type: 'addColony', species, count }),
-    refusal: tooMany,
+    do: addColony,
+    refusal: (state, settings) => tooMany(settings.count, (count) => addColony(state, { ...settings, count }) !== state),
     title: ({ species, count }) => `Add ${counted(species, count)}`,
     button: ({ count }) => `Put ${them(count)} in`,
     note: ({ species }) =>

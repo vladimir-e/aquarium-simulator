@@ -1,6 +1,6 @@
 import type { ReadingId } from '../../readings/index.js';
 import { GAUGES, bandedBy, type GaugeId } from '../bands/gauges.js';
-import type { Stock } from '../tank/hour.js';
+import type { Stock } from '../run/hour.js';
 
 /** Where in or about the tank a flow comes from or goes to. */
 export type PlaceId =
@@ -9,7 +9,6 @@ export type PlaceId =
   | 'bed'
   | 'glass'
   | 'filter'
-  | 'surface'
   | 'air'
   | 'rim'
   | 'heater'
@@ -22,7 +21,7 @@ export type PlaceId =
 /** The first of its places the tank has. */
 export type End = readonly PlaceId[] | { vessel: GaugeId };
 
-export type Side = 'feeds' | 'drains';
+export type FlowSide = 'feeds' | 'drains';
 
 export interface FlowSpec {
   id: string;
@@ -34,13 +33,13 @@ export interface FlowSpec {
   /** The words beside its figure, where the place alone does not tell. */
   tag?: string;
   stock: Stock;
-  side: Side;
+  side: FlowSide;
   /** The causes it gathers, each with a part or for all of its parts. */
   of: readonly string[];
   from: End;
   to: End;
   /** A stock the same transfers move from the other side: what leaves nitrite arrives as nitrate. */
-  also?: { stock: Stock; side: Side; did: string };
+  also?: { stock: Stock; side: FlowSide; did: string };
   /** How far it bows to its left as it runs, of its length. */
   bow?: number;
   /** How far across from its vessel a place with no spot of its own is taken, of the tank's width. */
@@ -69,7 +68,7 @@ export interface VesselSpec {
   onlyOut?: true;
 }
 
-export type LeaderId = 'filterBacteria' | 'glassBacteria' | 'wood' | 'filterFlow' | 'plantLight' | 'algae' | 'species';
+export type LeaderId = 'filterBacteria' | 'glassBacteria' | 'rot' | 'wood' | 'filterFlow' | 'plantLight' | 'algae' | 'species';
 
 export interface Lens {
   name: string;
@@ -140,7 +139,7 @@ const plantFood = (stock: 'phosphate' | 'potassium' | 'iron', bow: number): Flow
 export const LENSES = {
   cycle: {
     name: 'Cycle',
-    readings: ['nh3', 'tan', 'no2', 'no3', 'aob', 'nitrosomonas', 'comammox', 'media_aob', 'nob', 'media_nob', 'waste', 'bodies', 'mulm', 'debris'],
+    readings: ['nh3', 'tan', 'no2', 'no3', 'aob', 'nitrosomonas', 'comammox', 'media_aob', 'nob', 'media_nob', 'waste', 'bodies', 'mulm', 'debris', 'rotting'],
     vessels: [
       { id: 'ammonia', stock: 'ammonia', at: [-0.13, 0.81] },
       { id: 'nitrite', stock: 'nitrite', at: [0.35, 0.78], overFilter: true, large: true },
@@ -162,7 +161,7 @@ export const LENSES = {
       ...changed('nitrite'),
       ...changed('nitrate'),
     ],
-    leaders: ['filterBacteria', 'glassBacteria'],
+    leaders: ['filterBacteria', 'glassBacteria', 'rot'],
     most: 2,
     trace: [{ gauge: 'nitrite', label: 'NO₂' }],
   },

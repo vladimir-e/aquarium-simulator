@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { PresetId } from '../../presets/index.js';
 import type { LabTank } from '../terms.js';
-import { openFresh, openedFresh } from './tank.js';
+import { openFresh, openedFresh } from '../grow/fresh.js';
 
 /** A preset with its record, loaded the first time it is asked for: null on its way, `lost` where it did not come. */
 export function useFresh(id: PresetId): LabTank | 'lost' | null {

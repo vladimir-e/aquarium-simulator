@@ -8,18 +8,19 @@ import { readAll } from '../bands/gauges.js';
 import { carryOn } from '../hands/keeping.js';
 import { createLab, showsNight, type Lab } from './lab.js';
 import type { RunTank } from './runner.js';
-import { SAMPLE_EVERY } from './sampling.js';
+import { SAMPLE_EVERY } from '../run/sampling.js';
 import type { SavedTanks, Saves } from './saves.js';
 import '../testing.js';
-import { KEPT_LOGS, carried, fromSave, freshTank, toSave } from './tank.js';
+import { freshTank } from '../grow/fresh.js';
+import { KEPT_LOGS, carried, fromSave, toSave } from './tank.js';
 
 const ID = 'starter-kit';
 
 const run: RunTank = (life, untilTick) => Promise.resolve(carryOn(life, untilTick));
 
 function lab(runs = run, saved: SavedTanks = {}): { lab: StoreApi<Lab>; saves: Saves } {
-  const saves: Saves = { load: () => Promise.resolve({}), keep: vi.fn(), forget: vi.fn() };
-  return { lab: createLab(runs, () => {}, saves, saved), saves };
+  const saves: Saves = { load: () => Promise.resolve({ tanks: {}, outdated: [] }), keep: vi.fn(), forget: vi.fn() };
+  return { lab: createLab(runs, () => {}, saves, { tanks: saved, outdated: [] }), saves };
 }
 
 const tick = (store: StoreApi<Lab>): number => store.getState().tanks[ID]!.state.tick;
@@ -81,6 +82,27 @@ describe('the lab', () => {
     store.getState().startOver(ID);
     expect(store.getState().tanks[ID]).toBeUndefined();
     expect(saves.forget).toHaveBeenCalledWith(ID);
+  });
+
+  it('opens a tank begun anew on its afternoon and keeps it only from there, though its plate is left at once', async () => {
+    const finish: (() => void)[] = [];
+    const { lab: store, saves } = lab((...asked) => new Promise((done) => finish.push(() => void run(...asked).then(done))));
+    store.getState().act(ID, { hand: 'size', settings: { gallons: 75 } });
+    store.getState().pause();
+    void store.getState().play('community');
+    expect(saves.keep).not.toHaveBeenCalled();
+    store.getState().pause();
+    finish[0]!();
+    await vi.waitUntil(() => tick(store) === SAMPLE_HOUR);
+    expect(saves.keep).toHaveBeenLastCalledWith(ID, store.getState().tanks[ID]);
+  });
+
+  it('says a tank was kept under another simulation until something is done to it', async () => {
+    const saves: Saves = { load: () => Promise.resolve({ tanks: {}, outdated: [ID] }), keep: vi.fn(), forget: vi.fn() };
+    const store = createLab(run, () => {}, saves, await saves.load());
+    expect(store.getState().outdated).toEqual([ID]);
+    await store.getState().step(ID);
+    expect(store.getState().outdated).toEqual([]);
   });
 
   it('says a tank has stopped when its hours cannot be run, and carries it on when they can', async () => {

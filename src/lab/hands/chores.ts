@@ -1,9 +1,17 @@
 import { totalFishMass, type SimulationState } from '../../index.js';
 import type { Chore, Schedule, ScheduleEntry } from '../../keeper/index.js';
-import { DEVICES } from './devices.js';
+import { uncapital } from '../figures.js';
+import type { HandId } from '../terms.js';
+import { DEVICES, switchOff } from './devices.js';
 import { HANDS } from './index.js';
 import { percent } from './hand.js';
 import { dueIn } from './keeping.js';
+
+/** What only a keeper does, and the hand it is filed under. */
+export const KEEPERS_OWN = {
+  thinPlanting: { hand: 'removePlant', title: 'Pull what overgrows the floor' },
+  rescape: { hand: 'placeHardscape', title: 'Rescape the tank' },
+} as const satisfies Partial<Record<Chore['type'], { hand: HandId; title: string }>>;
 
 export function choreSays(chore: Chore, state: SimulationState): string {
   switch (chore.type) {
@@ -16,7 +24,7 @@ export function choreSays(chore: Chore, state: SimulationState): string {
     case 'trimPlants':
       return `Trim the plants to ${chore.targetSize}%`;
     case 'thinPlanting':
-      return 'Pull what overgrows the floor';
+      return KEEPERS_OWN.thinPlanting.title;
     case 'dose':
       return `Dose ${chore.amountMl} ml of fertilizer`;
     case 'rootTab':
@@ -26,9 +34,9 @@ export function choreSays(chore: Chore, state: SimulationState): string {
     case 'mediaSwap':
       return 'Replace the filter media';
     case 'rescape':
-      return 'Rescape the tank';
+      return KEEPERS_OWN.rescape.title;
     case 'switchOff':
-      return `Switch the ${DEVICES[chore.device].name.toLowerCase()} off`;
+      return switchOff(DEVICES[chore.device].name);
     case 'scrubAlgae':
       return 'Scrub the glass';
     default:
@@ -51,10 +59,8 @@ export function choreInShort(chore: Chore, state: SimulationState): string {
       return 'rinse the filter';
     case 'mediaSwap':
       return 'replace the media';
-    default: {
-      const says = choreSays(chore, state);
-      return says[0]!.toLowerCase() + says.slice(1);
-    }
+    default:
+      return uncapital(choreSays(chore, state));
   }
 }
 

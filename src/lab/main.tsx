@@ -10,7 +10,7 @@ import { startForesight, startRunner } from './tank/runner.js';
 import { browserSaves } from './tank/saves.js';
 
 const saves = browserSaves((unsaved) => lab.setState({ unsaved }));
-const lab = createLab(startRunner(), startForesight(), saves, await saves.load().catch(() => ({})));
+const lab = createLab(startRunner(), startForesight(), saves, await saves.load().catch(() => undefined));
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

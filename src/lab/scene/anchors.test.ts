@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FILTER_TYPES } from '../../index.js';
-import { fishOf, tankOf } from '../testing.js';
+import { tankOf } from '../testing.js';
 import { anchors } from './anchors.js';
 import { FILTERS } from './devices.js';
 import { layScene } from './scene.js';
@@ -17,22 +17,14 @@ describe('anchors', () => {
 
   it('has none for a device the tank does not have', () => {
     const off = { enabled: false };
-    expect(anchors(layScene(tankOf({ filter: off, heater: off, light: off })))).toMatchObject({ filter: null, heater: null, lamp: null });
+    expect(anchors(layScene(tankOf({ filter: off, heater: off })))).toMatchObject({ filter: null, heater: null });
   });
 
-  it('has every animal and plant by its id', () => {
-    const state = tankOf({}, ...fishOf(3, 'neon_tetra'), { type: 'addPlant', species: 'anubias', initialSize: 40 });
-    const { animals, plants } = anchors(layScene(state));
-    expect([...animals.keys()]).toEqual(state.fish.map(({ id }) => id));
-    expect([...plants.keys()]).toEqual(state.plants.map(({ id }) => id));
-  });
-
-  it('keeps the bed, the surface and the glass in order, front to back and floor to brim', () => {
+  it('keeps the glass on the front pane, over the bed and under the waterline', () => {
     const scene = layScene(tankOf({}));
-    const { bed, surface, glass, lamp } = anchors({ ...scene, kit: { ...scene.kit, lamp: true } });
-    expect(bed[1]).toBeLessThan(surface[1]);
-    expect(surface[1]).toBe(scene.waterline);
+    const { bed, glass } = anchors(scene);
+    expect(bed[1]).toBeLessThan(glass[1]);
+    expect(glass[1]).toBeLessThan(scene.waterline);
     expect(glass[2]).toBe(0);
-    expect(lamp![1]).toBeGreaterThan(scene.box.height);
   });
 });

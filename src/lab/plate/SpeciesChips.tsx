@@ -1,4 +1,5 @@
 import type { ReactElement } from 'react';
+import { isOut } from '../bands/bands.js';
 import { proportion } from '../draw/catalogue.js';
 import { Portrait } from './Portrait.js';
 import { ROW_OF_CHIPS, type Counted } from '../lenses/species.js';
@@ -6,7 +7,7 @@ import { ROW_OF_CHIPS, type Counted } from '../lenses/species.js';
 const HEIGHT = 36;
 const NARROWEST = 32;
 
-const SAYS = { watch: 'losing condition', alert: 'close to dying' } as const;
+const SAYS = { watch: 'not doing well', alert: 'in danger of dying' } as const;
 
 export function SpeciesChips({ chips }: { chips: Counted[] }): ReactElement | null {
   if (chips.length === 0) return null;
@@ -21,7 +22,7 @@ export function SpeciesChips({ chips }: { chips: Counted[] }): ReactElement | nu
             <b className="figure">{count}</b>
             <span className="label">{name}</span>
           </span>
-          {severity !== 'safe' && <i className="stain" data-severity={severity} role="img" aria-label={SAYS[severity]} />}
+          {isOut(severity) && <i className="stain" data-severity={severity} role="img" aria-label={SAYS[severity]} />}
         </li>
       ))}
     </ul>

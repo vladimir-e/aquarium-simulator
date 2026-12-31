@@ -1,7 +1,7 @@
 import { DEFAULT_CONFIG } from '../../index.js';
 import { READINGS } from '../../readings/index.js';
 import type { Point } from '../draw/pen.js';
-import { severityOf, sideOut, worst, type Edge, type Edges, type Severity } from '../bands/bands.js';
+import { isOut, severityOf, sideOut, worst, type Edge, type Edges, type Severity } from '../bands/bands.js';
 import { GAUGES, GAUGE_IDS, say, type Gauge, type GaugeId, type Reads } from '../bands/gauges.js';
 import { anchors } from '../scene/anchors.js';
 import { camera, type Shot, type Spot3 } from '../scene/camera.js';
@@ -215,7 +215,6 @@ function placesOf({ scene, at, px }: Ground): Places {
     bed: spot([-box.width * 0.29, bed[1], 0]),
     glass: spot([-box.width * 0.46, glass[1] * 0.75, 0]),
     filter: spot(filter),
-    surface: spot([box.width * 0.17, waterline, box.depth * 0.5]),
     air: { at: beside('air', 0) },
     rim: { at: beside('rim', 0) },
     heater: spot(heater),
@@ -365,8 +364,6 @@ export interface Subject {
   room: Room;
   measure: Measure;
 }
-
-const isOut = (severity: Severity | null | undefined): boolean => severity === 'watch' || severity === 'alert';
 
 /** Pixels across a ribbon that carries no figure. */
 const PULL_WIDTH = 5;

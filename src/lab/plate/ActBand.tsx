@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { getHourOfDay } from '../../index.js';
 import type { Forecast } from '../hands/forecast.js';
-import { edgesOf, severityOf, type Severity } from '../bands/bands.js';
+import { OUT_IS, edgesOf, isOut, severityOf } from '../bands/bands.js';
 import { GAUGES, readAll, say, sayWithUnit, type GaugeId } from '../bands/gauges.js';
+import { uncapital } from '../figures.js';
 import type { Control } from '../hands/hand.js';
 import { HANDS, titleOf } from '../hands/index.js';
 import { lifeOf } from '../hands/keeping.js';
@@ -76,12 +77,10 @@ function curveOf(reach: Reach, state: LabTank['state']): string {
   const hand = HANDS[reach.hand];
   const title = titleOf(reach, state);
   const name = hand.curve?.(reach.settings) ?? (title.length <= CURVE_NAME ? title : hand.button(reach.settings, state));
-  return name[0]!.toLowerCase() + name.slice(1);
+  return uncapital(name);
 }
 
 const standOf = ({ state }: LabTank): Stand => ({ reads: readAll(state), edges: edgesOf(state) });
-
-const SAYS: Record<Severity, string | undefined> = { safe: undefined, watch: 'out of the safe range', alert: 'dangerous' };
 
 /** `heldFor` is the figure the act was opened for, where it was for one. */
 export function ActBand({ tank, after, reach, heldFor, onAct }: { tank: LabTank; after: LabTank; reach: Reach; heldFor?: GaugeId | undefined; onAct: () => void }): ReactElement {
@@ -152,12 +151,12 @@ export function ActBand({ tank, after, reach, heldFor, onAct }: { tank: LabTank;
         <tbody>
           {moves.map((each) => {
             const inEnd = ahead?.[each].at(-1);
-            const isOutSomewhere = ([[now.reads[each], now], [then.reads[each], then], [inEnd, then]] as const).some(([value, { edges }]) => ['watch', 'alert'].includes(severityOf(each, value, edges) ?? ''));
+            const isOutSomewhere = ([[now.reads[each], now], [then.reads[each], then], [inEnd, then]] as const).some(([value, { edges }]) => isOut(severityOf(each, value, edges)));
             const cell = (value: number | null | undefined, { edges }: Stand, isMoved: boolean): ReactElement => {
               const severity = severityOf(each, value, edges);
               return (
                 <td className="figure" data-moved={isMoved || undefined} data-severity={severity ?? undefined}>
-                  {severity && isOutSomewhere && <i {...(SAYS[severity] ? { role: 'img', 'aria-label': SAYS[severity] } : { 'aria-hidden': true })} />}
+                  {severity && isOutSomewhere && <i {...(isOut(severity) ? { role: 'img', 'aria-label': OUT_IS[severity] } : { 'aria-hidden': true })} />}
                   {say(each, value)}
                 </td>
               );

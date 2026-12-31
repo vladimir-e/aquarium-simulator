@@ -1,8 +1,9 @@
-import { headCount } from '../../index.js';
+import { headCount, type SimulationState } from '../../index.js';
 import { ANIMALS, PLANTS, drawingOf, type Role, type Species } from '../draw/catalogue.js';
-import { edgesOf, severityOf, worst, type Severity } from '../bands/bands.js';
+import { edgesOf, isOut, severityOf, worst, type Severity } from '../bands/bands.js';
 import type { GaugeId } from '../bands/gauges.js';
 import type { LabTank } from '../terms.js';
+import { conditionsOf, courseOf } from './condition.js';
 
 /** What a chip counts: one species, or in a crowded tank every species of one role, drawn as the most numerous of them. */
 export interface Counted {
@@ -23,19 +24,19 @@ function named(species: Species, count: number, severity: Severity): Counted {
   return { species, count, name: count === 1 ? one : many, severity };
 }
 
-/** How the worst off of one species stands: by its own condition, or by its falling. Water out of its range stains the water's figure, and no animal that stands it. */
-export function severityOfSpecies({ state, hour }: Pick<LabTank, 'state' | 'hour'>, species: Species): Severity {
-  const own = <T extends { species: Species }>(all: readonly T[]): T[] => all.filter((one) => one.species === species);
-  const lowest = (gauge: GaugeId, conditions: number[]): Severity | null => (conditions.length > 0 ? severityOf(gauge, Math.min(...conditions), edgesOf(state)) : null);
-  return worst([
-    lowest('weakestFish', own(state.fish).map(({ health }) => health)),
-    lowest('crawlerCondition', own(state.colonies).map(({ condition }) => condition)),
-    lowest('weakestPlant', own(state.plants).map(({ condition }) => condition)),
-    hour?.falling.includes(species) ? 'watch' : null,
-  ]);
+type Lived = Pick<LabTank, 'state' | 'day'>;
+
+const conditionGauge = ({ fish, colonies }: SimulationState, species: Species): GaugeId =>
+  fish.some((one) => one.species === species) ? 'weakestFish' : colonies.some((one) => one.species === species) ? 'crawlerCondition' : 'weakestPlant';
+
+/** How the worst off of one species stands: by its own condition, or by its falling over the day. Water out of its range stains the water's figure, and no animal that stands it. */
+function severityOfSpecies(tank: Lived, species: Species): Severity {
+  const { state } = tank;
+  const own = severityOf(conditionGauge(state, species), Math.min(...conditionsOf(state, species)), edgesOf(state));
+  return isOut(own) ? own : courseOf(tank, species) === 'falling' ? 'watch' : 'safe';
 }
 
-export function speciesHeld(tank: Pick<LabTank, 'state' | 'hour'>): Counted[] {
+export function speciesHeld(tank: Lived): Counted[] {
   const { fish, colonies, plants } = tank.state;
   const counts = new Map<Species, number>();
   for (const { species } of [...fish, ...plants]) counts.set(species, (counts.get(species) ?? 0) + 1);

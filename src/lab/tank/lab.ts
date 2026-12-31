@@ -7,10 +7,10 @@ import type { GaugeId } from '../bands/gauges.js';
 import type { LensId } from '../lenses/lenses.js';
 import type { HandId, LabTank, Reach } from '../terms.js';
 import type { Foresee, RunTank } from './runner.js';
-import type { SavedTanks, Saves } from './saves.js';
-import { carried, freshTank, handled } from './tank.js';
-
-const DAY = 24;
+import type { SavedTanks, Saves, Stored } from './saves.js';
+import { DAY } from '../figures.js';
+import { freshTank } from '../grow/fresh.js';
+import { carried, handled } from './tank.js';
 
 /** Hours of the tank's to a second of the reader's. */
 export const SPEEDS = [1, 6, 24] as const;
@@ -32,6 +32,8 @@ export type Band = { shows: 'act'; reach: Reach; gauge?: GaugeId } | { shows: 'v
 export interface Lab {
   /** Tanks in progress. One not here still stands as it was grown. */
   tanks: SavedTanks;
+  /** Those kept under another version of the simulation, which stand as they were grown until something is done to them. */
+  outdated: PresetId[];
   running: Running;
   /** The tank whose next hours could not be run. It stands where it last did, until it is carried on again. */
   failed: PresetId | null;
@@ -72,26 +74,30 @@ const playing = (speed: Speed): Beat => {
   return { hours: speed / beats, every: 1000 / beats };
 };
 
-export function createLab(run: RunTank, foresee: Foresee, saves: Saves, saved: SavedTanks = {}): StoreApi<Lab> {
+export function createLab(run: RunTank, foresee: Foresee, saves: Saves, { tanks, outdated }: Stored = { tanks: {}, outdated: [] }): StoreApi<Lab> {
   return createStore<Lab>()((set, get) => {
     const tankOf = (id: PresetId): LabTank => get().tanks[id] ?? freshTank(id);
+    const put = (id: PresetId, tank: LabTank): void => set(({ tanks }) => ({ tanks: { ...tanks, [id]: tank } }));
     const keep = (id: PresetId, tank: LabTank): void => {
-      set(({ tanks }) => ({ tanks: { ...tanks, [id]: tank } }));
+      put(id, tank);
+      set(({ outdated }) => (outdated.includes(id) ? { outdated: outdated.filter((each) => each !== id) } : {}));
       saves.keep(id, tank);
     };
 
-    /** Carries a tank on beat by beat until `until`, or until something else is started or it is paused. */
+    /** Carries a tank on beat by beat until `until`, or until something else is started or it is paused. One being opened gets there whatever else is. */
     const carry = async (kind: NonNullable<Running>['kind'], id: PresetId, until: number, beat: () => Beat): Promise<void> => {
       const running = { id, kind };
+      const isOver = (): boolean => kind !== 'open' && get().running !== running;
       set({ running, band: null, failed: null });
       try {
         for (;;) {
           const tank = tankOf(id);
-          if (get().running !== running || tank.state.tick >= until) return;
+          if (isOver() || tank.state.tick >= until) return;
           const started = performance.now();
           const { hours, every } = beat();
           const result = await run(lifeOf(tank), Math.min(until, tank.state.tick + hours));
-          if (get().running !== running) return;
+          if (isOver()) return;
+          if (tankOf(id) !== tank) continue;
           keep(id, carried(tank, result));
           await wait(every - (performance.now() - started));
         }
@@ -104,13 +110,15 @@ export function createLab(run: RunTank, foresee: Foresee, saves: Saves, saved: S
       }
     };
 
-    const untilAfternoon = (id: PresetId): Promise<void> => {
-      const { tick } = tankOf(id).state;
-      return carry('open', id, tick + ((SAMPLE_HOUR - (tick % DAY) + DAY) % DAY), () => ({ hours: DAY, every: 0 }));
+    /** Opens a tank just begun, on the afternoon of its first day. It is kept from there on, and nothing but its opening leaves it before. */
+    const begin = (id: PresetId, tank: LabTank): Promise<void> => {
+      put(id, tank);
+      return carry('open', id, tank.state.tick + ((SAMPLE_HOUR - (tank.state.tick % DAY) + DAY) % DAY), () => ({ hours: DAY, every: 0 }));
     };
 
     return {
-      tanks: saved,
+      tanks,
+      outdated,
       running: null,
       failed: null,
       unsaved: false,
@@ -127,7 +135,7 @@ export function createLab(run: RunTank, foresee: Foresee, saves: Saves, saved: S
         const hours = Math.ceil(days / FORWARD_STEPS) * DAY;
         return carry('forward', id, tankOf(id).state.tick + days * DAY, () => ({ hours, every: 0 }));
       },
-      pause: () => set({ running: null, failed: null }),
+      pause: () => set(({ running }) => ({ running: running?.kind === 'open' ? running : null, failed: null })),
       setSpeed: (speed) => set({ speed }),
       follow: (lens) => set({ lens }),
       reach: (reach, gauge): void =>
@@ -150,8 +158,8 @@ export function createLab(run: RunTank, foresee: Foresee, saves: Saves, saved: S
         const after = handled(tank, reach);
         if (after === tank) return false;
         set({ running: null, band: null });
-        keep(id, after);
-        if (HANDS[reach.hand].leavesBehind) void untilAfternoon(id);
+        if (HANDS[reach.hand].leavesBehind) void begin(id, after);
+        else keep(id, after);
         return true;
       },
       takeOver: (id, chore, mine): void => {
@@ -159,7 +167,7 @@ export function createLab(run: RunTank, foresee: Foresee, saves: Saves, saved: S
         keep(id, { ...tank, taken: [...tank.taken.filter((each) => each !== chore), ...(mine ? [chore] : [])] });
       },
       startOver: (id): void => {
-        set(({ tanks: { [id]: _, ...tanks } }) => ({ tanks, running: null }));
+        set(({ tanks: { [id]: _, ...rest } }) => ({ tanks: rest, running: null }));
         saves.forget(id);
       },
     };

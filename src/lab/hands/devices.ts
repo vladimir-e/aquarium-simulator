@@ -25,7 +25,7 @@ import {
   type Powerhead,
   type SimulationState,
 } from '../../index.js';
-import { celsius, fahrenheit, hourName } from '../figures.js';
+import { capital, celsius, fahrenheit, hourName, uncapital } from '../figures.js';
 import type { DeviceId } from '../terms.js';
 import { sayEdgeWithUnit } from '../bands/gauges.js';
 import { hand, picks, stepped, withCurrent, type Control, type Hand } from './hand.js';
@@ -73,9 +73,12 @@ interface Fitting<D extends DeviceId> {
 
 const isOff = (settings: object): boolean => 'enabled' in settings && !(settings as Running).enabled;
 
+/** What switching a device off is called, whoever does it. */
+export const switchOff = (name: string): string => `Switch the ${uncapital(name)} off`;
+
 function fitting<D extends DeviceId>(device: D, { name, read, says, note, settings, moves, follow, ...own }: Fitting<D>): Hand {
   return hand<Settings<D>>({
-    name: name[0]!.toUpperCase() + name.slice(1),
+    name: capital(name),
     start: (state) => (isOff(read(state)) ? { ...read(state), enabled: true } : read(state)),
     do: (state, to) => (own.set ? own.set(state, to) : set(state, device, to as Partial<Equipment[D]>)),
     stands: (state) => says(read(state)),
@@ -83,13 +86,13 @@ function fitting<D extends DeviceId>(device: D, { name, read, says, note, settin
     title: (to, state) => {
       const was = read(state);
       if (isOff(was) && isOff(to)) return `The ${name} is off`;
-      if (isOff(to)) return `Switch the ${name} off`;
+      if (isOff(to)) return switchOff(name);
       if (isOff(was)) return `Start the ${name}`;
       return changed(was, to).length === 0 ? `The ${name}, ${says(to)}` : `Set the ${name} to ${says(to)}`;
     },
     heading: (to, state) => {
       const was = read(state);
-      if (isOff(to) || isOff(was)) return isOff(to) ? (isOff(was) ? `The ${name} is off` : `Switch the ${name} off`) : `Start the ${name}`;
+      if (isOff(to) || isOff(was)) return isOff(to) ? (isOff(was) ? `The ${name} is off` : switchOff(name)) : `Start the ${name}`;
       return changed(was, to).length === 0 ? `The ${name}` : `Set the ${name}`;
     },
     button: (to, state) => (isOff(to) ? 'Switch it off' : isOff(read(state)) ? 'Start it' : 'Set it so'),
@@ -294,7 +297,7 @@ export const CHIP: Record<DeviceId, (equipment: Equipment) => string> = {
   co2Generator: ({ co2Generator }) => `${co2Generator.bubbleRate}/s`,
   autoDoser: ({ autoDoser }) => `${autoDoser.doseAmountMl} ml`,
   autoFeeder: ({ autoFeeder }) => `${Number(autoFeeder.amount.toFixed(2))} g`,
-  lid: ({ lid }) => (lid.type === 'none' ? 'Open' : LID[lid.type][0]!.toUpperCase() + LID[lid.type].slice(1)),
+  lid: ({ lid }) => (lid.type === 'none' ? 'Open' : capital(LID[lid.type])),
   ato: () => 'On',
   powerhead: ({ powerhead }) => `${powerhead.flowRateGPH}`,
 };

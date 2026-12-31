@@ -12,6 +12,19 @@ const boundary = (...patterns) => ({
   ],
 });
 
+const labBoundary = (...patterns) =>
+  boundary(
+    { regex: '/ui(/|$)|/cli(?!/scenarios/readings\\.js$)(/|$)', message: "The lab imports nothing from the old console, and of the CLI only its readings' bands." },
+    {
+      regex: '/simulation(/|$)|/(readings|keeper|presets)(?!/index\\.js$)(/|$)',
+      message: "Import the engine through its public entries: 'index.js', and the readings', the keeper's and the presets' own.",
+    },
+    ...patterns
+  );
+
+/** The lab's folders, each built on the ones before it. */
+const LAB_FOLDERS = ['theme', 'draw', 'run', 'grow', 'scene', 'bands', 'hands', 'lenses', 'tank', 'shelf', 'plate'];
+
 export default [
   {
     ignores: ['dist/**', 'dist-ui/**', 'dist-lab/**', 'node_modules/**', '*.config.js', '*.config.ts'],
@@ -122,14 +135,13 @@ export default [
         structuredClone: 'readonly',
       },
     },
-    rules: boundary(
-      { regex: '/ui(/|$)|/cli(?!/scenarios/readings\\.js$)(/|$)', message: "The lab imports nothing from the old console, and of the CLI only its readings' bands." },
-      {
-        regex: '/simulation(/|$)|/(readings|keeper|presets)(?!/index\\.js$)(/|$)',
-        message: "Import the engine through its public entries: 'index.js', and the readings', the keeper's and the presets' own.",
-      }
-    ),
+    rules: labBoundary(),
   },
+  ...LAB_FOLDERS.slice(0, -1).map((folder, i) => ({
+    files: [`src/lab/${folder}/**/*.{ts,tsx}`],
+    ignores: ['src/lab/**/*.test.ts'],
+    rules: labBoundary({ regex: `^\\.\\./(${LAB_FOLDERS.slice(i + 1).join('|')})/`, message: `src/lab/${folder} imports only the folders under it: ${LAB_FOLDERS.join(', ')}, lowest first.` }),
+  })),
   {
     files: ['src/lab/playwright.config.ts'],
     languageOptions: { globals: { process: 'readonly' } },

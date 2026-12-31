@@ -5,8 +5,8 @@ import { openKeeper } from '../../keeper/index.js';
 import { PRESETS } from '../../presets/index.js';
 import { ledger, passHour } from '../../readings/index.js';
 import { GAUGES } from '../bands/gauges.js';
-import { STOCKS, hourFrom, type LastHour } from '../tank/hour.js';
-import { freshTank } from '../tank/tank.js';
+import { STOCKS, hourFrom, type LastHour } from '../run/hour.js';
+import { freshTank } from '../grow/fresh.js';
 import type { LabTank } from '../terms.js';
 import { BUSY } from '../testing.js';
 import { AMOUNTS } from './amounts.js';
@@ -29,7 +29,11 @@ const sum = (amounts: number[]): number => amounts.reduce((total, amount) => tot
 
 it('every reading the engine records belongs to one lens', () => {
   const claimed = LENS_IDS.flatMap((id) => [...lensOf(id).readings]);
-  expect([...claimed].sort()).toEqual([...READING_IDS].sort());
+  const homeless = READING_IDS.filter((id) => !claimed.includes(id));
+  const lines = homeless.map((id) => `The reading '${id}' belongs to no lens: add '${id}' to the \`readings\` of the lens it is read in, in src/lab/lenses/lenses.ts.`);
+  expect(homeless, lines.join('\n')).toEqual([]);
+  const twice = claimed.filter((id, i) => claimed.indexOf(id) !== i);
+  expect(twice, `In more than one lens of src/lab/lenses/lenses.ts: leave each in one of them.`).toEqual([]);
 });
 
 it('every figure that can be wrong is wrong in one lens', () => {

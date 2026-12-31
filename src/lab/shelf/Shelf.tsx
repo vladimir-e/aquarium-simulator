@@ -5,9 +5,9 @@ import { boxOf, type Box } from '../scene/box.js';
 import type { Shot } from '../scene/camera.js';
 import { TankView } from '../scene/TankView.js';
 import { useLab } from '../tank/context.js';
-import { age, day, gallons } from '../figures.js';
+import { DAY, age, day, gallons } from '../figures.js';
 import { findingOf } from '../lenses/finding.js';
-import { freshState } from '../tank/tank.js';
+import { freshState } from '../grow/fresh.js';
 import { useFresh } from '../tank/useFresh.js';
 import type { LabTank } from '../terms.js';
 import { Mark } from '../theme/Mark.js';
@@ -86,13 +86,14 @@ const NOTHING_DONE: LabTank['done'] = [];
 
 function ShelfTank({ id, spot }: { id: PresetId; spot: Spot }): ReactElement {
   const kept = useLab((lab) => lab.tanks[id]);
+  const isOutdated = useLab((lab) => lab.outdated.includes(id));
   const grown = freshState(id);
   const fresh = useFresh(id);
   const tank = kept ?? (fresh === 'lost' ? null : fresh);
   const state = kept?.state ?? grown;
   const done = kept?.done ?? NOTHING_DONE;
   const name = NAMES[id];
-  const carriedOn = done.length > 0 || state.tick - grown.tick >= 24;
+  const carriedOn = done.length > 0 || state.tick - grown.tick >= DAY;
   const fitted = useMemo(() => fittedTo(id, { state, done }), [id, state, done]);
   const shot = useMemo(() => {
     const box = boxOf(state.tank.capacity);
@@ -109,6 +110,7 @@ function ShelfTank({ id, spot }: { id: PresetId; spot: Spot }): ReactElement {
             {gallons(state.tank.capacity)}, {carriedOn ? `day ${day(state)}` : age(state.tick)}
           </span>
           {tank && <Told tank={tank} />}
+          {isOutdated && <span className="label">Simulation changed, so it starts fresh</span>}
         </span>
       </Link>
       {carriedOn && (

@@ -171,6 +171,10 @@ export const sideOut = (id: GaugeId, value: number | null | undefined, edges: Ed
 
 export type Severity = 'safe' | 'watch' | 'alert';
 
+export const isOut = (severity: Severity | null | undefined): severity is 'watch' | 'alert' => severity === 'watch' || severity === 'alert';
+
+export const OUT_IS = { watch: 'out of the safe range', alert: 'dangerous' } as const;
+
 /** How a figure stands in this tank; null for one with no band here. */
 export function severityOf(id: GaugeId, value: number | null | undefined, edges: Edges): Severity | null {
   const { low, high } = edges[id] ?? {};

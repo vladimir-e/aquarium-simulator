@@ -1,10 +1,11 @@
-import { getLightOutput, type SimulationState } from '../../index.js';
+import { getLightOutput } from '../../index.js';
 import { severityOf, sideOut, type Edge, type Edges, type Severity, type Side } from '../bands/bands.js';
 import type { GaugeId, Reads } from '../bands/gauges.js';
 import type { Species } from '../draw/catalogue.js';
-import type { LastHour } from '../tank/hour.js';
+import { DAY } from '../figures.js';
 import type { LabTank } from '../terms.js';
-import { recordOf, standingOf, type Loss, type Standing } from './standing.js';
+import { courseOf } from './condition.js';
+import { recordOf, standingOf, type Loss } from './standing.js';
 
 /** Every figure with a band, gravest first: of two as far out, the first is the finding. The fish and the plants are judged by their weakest, and no mean of them is. */
 export const JUDGED = [
@@ -32,8 +33,6 @@ export const JUDGED = [
 ] as const satisfies readonly GaugeId[];
 
 export type Judged = (typeof JUDGED)[number];
-
-const DAY = 24;
 
 export interface Out {
   gauge: Judged;
@@ -66,16 +65,14 @@ const byGravity = (a: Pick<Out, 'gauge' | 'severity' | 'far'>, b: Pick<Out, 'gau
 /** Every figure out of its band, the most wrong first. */
 export const outsOf = (reads: Reads, edges: Edges): Out[] => JUDGED.flatMap((gauge) => outOf(gauge, reads[gauge], edges) ?? []).sort(byGravity);
 
-/** Something wrong with a tank: a figure out of its band, somebody who died out, or some whose condition falls inside its band. */
+/** Something wrong with a tank: a figure out of its band, somebody who died out, or some whose condition falls by the day inside its band. */
 export type Wrong = Out & { lost?: Loss; falling?: Species[] };
 
-function fallingIn({ reads, edges, isEmpty }: Standing, hour: LastHour | null, { fish, plants, colonies }: SimulationState): Wrong[] {
-  if (isEmpty || !hour) return [];
-  const crews = colonies.map(({ species }) => species);
-  const fishes = fish.map(({ species }) => species);
-  const planted = plants.map(({ species }) => species);
-  return ([['weakestFish', fishes], ['crawlerCondition', crews], ['weakestPlant', planted]] as [Judged, Species[]][]).flatMap(([gauge, held]) => {
-    const falling = hour.falling.filter((species) => held.includes(species));
+function fallingIn(tank: LabTank): Wrong[] {
+  const { fish, colonies, plants } = tank.state;
+  const { reads, edges } = standingOf(tank);
+  return ([['weakestFish', fish], ['crawlerCondition', colonies], ['weakestPlant', plants]] as const).flatMap(([gauge, held]): Wrong[] => {
+    const falling = [...new Set(held.map(({ species }): Species => species))].filter((species) => courseOf(tank, species) === 'falling');
     const edge = edges[gauge]?.low;
     if (falling.length === 0 || !edge || outOf(gauge, reads[gauge], edges)) return [];
     return [{ gauge, side: 'low', severity: 'watch', value: reads[gauge]!, edge, far: 0, falling }];
@@ -91,13 +88,12 @@ const found = new WeakMap<LabTank, Wrong[]>();
 export function wrongsOf(tank: LabTank): Wrong[] {
   const kept = found.get(tank);
   if (kept) return kept;
-  const standing = standingOf(tank);
-  const { reads, edges, lost, isEmpty } = standing;
+  const { reads, edges, lost, isEmpty } = standingOf(tank);
   const outs = outsOf(reads, edges).map((out): Wrong => {
     const loss = lost.find(({ gauges }) => gauges[0] === out.gauge);
     return loss ? { ...out, lost: loss, far: isEmpty ? Infinity : 1 } : out;
   });
-  const wrongs = [...outs, ...fallingIn(standing, tank.hour, tank.state)].sort(byGravity);
+  const wrongs = [...outs, ...fallingIn(tank)].sort(byGravity);
   found.set(tank, wrongs);
   return wrongs;
 }

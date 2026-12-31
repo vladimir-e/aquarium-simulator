@@ -337,7 +337,6 @@ export type {
   MediaSwapAction,
   AddFishAction,
   RemoveFishAction,
-  RemoveBodiesAction,
   SellFryAction,
   AddColonyAction,
   RemoveColonyAction,

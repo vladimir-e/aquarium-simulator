@@ -2,20 +2,15 @@ import { DEFAULT_CONFIG, headCount, type SimulationState } from '../../index.js'
 import { READINGS } from '../../readings/index.js';
 import { GAUGES, say, sayEdge, sayEdgeWithUnit, sayWithUnit, type GaugeId, type Reads } from '../bands/gauges.js';
 import { drawingOf, type Species } from '../draw/catalogue.js';
-import { fahrenheit, hourName } from '../figures.js';
+import { DAY, fahrenheit, hourName, listed } from '../figures.js';
 import { lampLit } from '../scene/scene.js';
-import type { Toll } from '../tank/hour.js';
 import type { LabTank } from '../terms.js';
-import { bothWays, listed, moversOf } from './balance.js';
+import { bothWays, moversOf } from './balance.js';
+import { WELL } from './condition.js';
 import type { Finding } from './finding.js';
 import type { LensId } from './lenses.js';
 import { recordOf, standingOf } from './standing.js';
-import { notableCost, sayToll } from './tolls.js';
-
-const DAY = 24;
-
-/** What still reads as whole. */
-const WHOLE = 99.5;
+import { notableCost, sayToll, tollOf } from './tolls.js';
 
 type Told = Pick<Finding, 'chip' | 'sentence' | 'lines'>;
 
@@ -147,22 +142,22 @@ function everyone({ fish, plants, colonies }: SimulationState, reads: Reads): st
   const who = animals.length > 0 ? listed(animals.slice(0, 2)) : plants.length === 1 ? `One ${drawingOf(plants[0]!.species).one}` : `${plants.length} plants`;
   const least = Math.min(...(animals.length > 0 ? [reads.weakestFish, reads.crawlerCondition] : [reads.weakestPlant]).filter((value) => value !== null));
   const isOne = who.startsWith('One ') && animals.length <= 1;
-  if (least >= WHOLE) return `${who}, ${isOne ? '' : 'all '}at full condition`;
+  if (least >= WELL) return `${who}, ${isOne ? '' : 'all '}in good health`;
   return `${who}, ${isOne ? '' : 'the weakest '}at ${least.toFixed(0)}%`;
 }
 
 function life(tank: LabTank): Told {
-  const { state, hour } = tank;
+  const { state } = tank;
   const { reads } = standingOf(tank);
-  const tolls = Object.entries(hour?.tolls ?? {}) as [Species, Toll][];
-  const [dearest] = tolls
-    .flatMap(([species, toll]) => {
-      const cost = notableCost(toll);
-      return cost && cost.by !== 'age' ? [{ species, toll, ...cost }] : [];
+  const held = [...new Set([...state.fish, ...state.colonies, ...state.plants].map(({ species }): Species => species))];
+  const [dearest] = held
+    .flatMap((species) => {
+      const cost = notableCost(tollOf(tank, species));
+      return cost && cost.by !== 'age' ? [{ species, ...cost }] : [];
     })
-    .sort((a, b) => b.perDay - a.perDay);
-  const isThriving = [reads.weakestFish, reads.crawlerCondition, reads.weakestPlant].every((value) => value === null || value >= WHOLE);
-  const why = dearest ? sayToll(dearest.toll, `the ${drawingOf(dearest.species).many}`) : 'Nothing in the water is harming them.';
+    .sort((a, b) => b.points - a.points);
+  const isThriving = [reads.weakestFish, reads.crawlerCondition, reads.weakestPlant].every((value) => value === null || value >= WELL);
+  const why = dearest ? sayToll(tank, dearest.species, `the ${drawingOf(dearest.species).many}`) : tank.day.length > 0 ? 'Nothing in the water is harming them.' : null;
   const fed = reads.fishFed === null ? null : `The fish are well fed, with their reserves ${say('fishFed', reads.fishFed)}% full.`;
   return { ...said(everyone(state, reads), why, reads.fishFed !== null && reads.fishFed >= 80 ? fed : null), chip: isThriving ? 'Thriving' : 'In band' };
 }

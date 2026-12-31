@@ -1,8 +1,9 @@
 import type { GaugeId } from '../bands/gauges.js';
 import type { Side } from '../bands/bands.js';
 import { drawingOf, isAnimal, type Species } from '../draw/catalogue.js';
-import type { Toll, Tolls } from '../tank/hour.js';
-import { capital } from './balance.js';
+import { DAY, capital } from '../figures.js';
+import type { LabTank } from '../terms.js';
+import { courseOf } from './condition.js';
 
 /** What harms an organism, by the engine's name for it, as the subject of what it takes. */
 export const HARMS: Record<string, string> = {
@@ -34,36 +35,61 @@ const BY: Partial<Record<GaugeId, string>> = {
   level: 'waterLevel',
 };
 
-export const points = (perDay: number): string => perDay.toFixed(perDay >= 9.95 ? 0 : 1);
-/** Whether a cost is one there is a figure for. */
-const isFelt = ({ perDay }: { perDay: number }): boolean => Number(points(perDay)) > 0;
-/** Points a day an organism is said to be losing to something, where nothing is wrong. */
-const WORTH_TELLING = 0.5;
+type Lived = Pick<LabTank, 'state' | 'day'>;
 
-export const notableCost = (toll: Toll | undefined): Toll['costs'][number] | null => toll?.costs.find(({ perDay }) => perDay >= WORTH_TELLING) ?? null;
-
-const spent = ({ costs }: Toll): number => costs.reduce((sum, { perDay }) => sum + perDay, 0);
-
-const gravestCost = (toll: Toll | undefined): Toll['costs'][number] | null => toll?.costs.find(isFelt) ?? null;
-
-/** What one species pays and makes back, whichever harm is the gravest. */
-export function sayToll(toll: Toll | undefined, from = 'them', they = 'they make'): string | null {
-  const cost = gravestCost(toll);
-  if (!toll || !cost) return null;
-  return `${capital(HARMS[cost.by]!)} takes ${points(cost.perDay)} condition a day from ${from}, ${heals(toll, they)}.`;
+interface Cost {
+  by: string;
+  points: number;
 }
 
-const heals = (toll: Toll, they = 'they make'): string => (toll.earns > spent(toll) ? `and ${they} back ${points(toll.earns)}` : `more than the ${points(toll.earns)} ${they} back`);
+/** What the last day took from the condition of the worst off of a species, and what it gave back, in points. */
+export interface Toll {
+  /** Largest first. */
+  costs: Cost[];
+  earned: number;
+}
 
-/** Who pays most for a figure out of its band, and whether they can; null for one no condition answers to. */
-export function tollOf(gauge: GaugeId, side: Side, tolls: Tolls): string | null {
+export function tollOf({ state, day }: Lived, species: Species): Toll {
+  const costs = new Map<string, number>();
+  let earned = 0;
+  for (const { tick, fares } of day) {
+    const fare = fares[species];
+    if (!fare || tick <= state.tick - DAY) continue;
+    earned += fare.earned;
+    for (const [by, amount] of Object.entries(fare.costs)) costs.set(by, (costs.get(by) ?? 0) + amount);
+  }
+  return { costs: [...costs].map(([by, points]) => ({ by, points })).sort((a, b) => b.points - a.points), earned };
+}
+
+export const sayPoints = (points: number): string => points.toFixed(points >= 9.95 ? 0 : 1);
+/** Whether a cost is one there is a figure for. */
+const isFelt = ({ points }: Cost): boolean => Number(sayPoints(points)) > 0;
+/** Points in a day worth a word where nothing is wrong. */
+const WORTH_TELLING = 0.5;
+
+export const notableCost = ({ costs }: Toll): Cost | null => costs.find(({ points }) => points >= WORTH_TELLING) ?? null;
+
+/** What a species made of what one harm took from it. */
+function madeBack(tank: Lived, species: Species, took: number, who: string): string {
+  if (courseOf(tank, species) === 'steady') return `and ${who} made it back`;
+  const back = sayPoints(tollOf(tank, species).earned);
+  return Number(sayPoints(took)) > Number(back) ? `more than the ${back} ${who} made back` : `and ${who} made back ${back}`;
+}
+
+/** What the last day cost a species and gave it back, whichever harm is the gravest. */
+export function sayToll(tank: Lived, species: Species, from = 'them', who = 'they'): string | null {
+  const cost = tollOf(tank, species).costs.find(isFelt);
+  return cost ? `${capital(HARMS[cost.by]!)} took ${sayPoints(cost.points)} condition from ${from} in the last day, ${madeBack(tank, species, cost.points, who)}.` : null;
+}
+
+/** Who paid most for a figure out of its band, and whether they could; null for one no condition answers to. */
+export function sayCostOf(gauge: GaugeId, side: Side, tank: Lived): string | null {
   const by = gauge === 'oxygen' && side === 'low' ? 'oxygen' : BY[gauge];
-  if (!by) return null;
-  const payers = (Object.entries(tolls) as [Species, Toll][])
-    .filter(([species]) => isAnimal(species))
-    .flatMap(([species, toll]) => toll.costs.filter((cost) => cost.by === by && isFelt(cost)).map(({ perDay }) => ({ species, toll, perDay })))
-    .sort((a, b) => b.perDay - a.perDay);
-  const [most] = payers;
-  if (!most) return Object.keys(tolls).some((species) => isAnimal(species as Species)) ? 'It is not hurting anyone yet.' : null;
-  return `It costs the ${drawingOf(most.species).many} ${points(most.perDay)} condition a day, ${heals(most.toll)}.`;
+  const lived = [...new Set(tank.day.flatMap(({ fares }) => Object.keys(fares) as Species[]))].filter(isAnimal);
+  if (!by || lived.length === 0) return null;
+  const [most] = lived
+    .flatMap((species) => tollOf(tank, species).costs.filter((cost) => cost.by === by && isFelt(cost)).map(({ points }) => ({ species, points })))
+    .sort((a, b) => b.points - a.points);
+  if (!most) return 'It has not hurt anyone yet.';
+  return `It took ${sayPoints(most.points)} condition from the ${drawingOf(most.species).many} in the last day, ${madeBack(tank, most.species, most.points, 'they')}.`;
 }
