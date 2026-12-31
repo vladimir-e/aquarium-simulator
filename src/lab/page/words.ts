@@ -1,6 +1,6 @@
 import type { ReadingId } from '../../readings/index.js';
+import { DRIFTWOOD, GRAVEL_VAC, LIMESTONE, RINSE, type Act } from '../hands/index.js';
 import type { LensId } from '../lenses/lenses.js';
-import type { HandId } from '../terms.js';
 
 /** One reading as the page tells it. Every reading the engine records has an entry. */
 export interface Words {
@@ -12,8 +12,8 @@ export interface Words {
   against?: string;
   /** What it moves downstream, nearest first. */
   moves: readonly ReadingId[];
-  /** The hands that move it, best first. */
-  acts: readonly HandId[];
+  /** The acts that move it, either way. */
+  acts: readonly Act[];
 }
 
 const CREW_MOVES = ['film', 'mulm', 'tan'] as const satisfies readonly ReadingId[];
@@ -23,7 +23,7 @@ export const WORDS: Record<ReadingId, Words> = {
     is: 'The halfway point: one kind of bacteria makes it out of ammonia, and another turns it into nitrate.',
     why: 'It stands only when the second falls behind the first, as in a new tank or after the filter has been off. Fish take it up through the gills, where it stops their blood carrying oxygen.',
     moves: ['fish_health', 'no3', 'nob', 'o2'],
-    acts: ['waterChange', 'airPump', 'filter'],
+    acts: ['waterChange', 'filter'],
   },
   tan: {
     is: 'What animals breathe out at the gills and what rots both arrive as ammonia.',
@@ -35,23 +35,23 @@ export const WORDS: Record<ReadingId, Words> = {
     is: 'The part of the ammonia that poisons.',
     why: 'pH and warmth decide how much of the total it is: about ten times more for each step of pH up. The same ammonia that passes unnoticed at pH 6.5 burns gills at 8.5.',
     moves: ['fish_health', 'cherry_shrimp_condition', 'nob', 'aob'],
-    acts: ['waterChange', 'filter', 'airPump'],
+    acts: ['waterChange', 'filter'],
   },
   no3: {
-    is: 'Where the cycle ends. Everything the fish were fed and did not keep turns up here.',
+    is: 'Where the cycle ends. All the ammonia that the bacteria clear turns up here.',
     why: 'Plants eat some, a rich bed leaks some back, and the rest waits for a water change. Animals stand far more of it than of nitrite.',
     moves: ['plant_cond', 'film', 'green_water', 'fish_health'],
-    acts: ['waterChange', 'addPlant', 'dose'],
+    acts: ['waterChange', 'dose'],
   },
   waste: {
     is: 'Droppings, shed leaves and algae, loose in the water.',
     why: 'It rots within days, taking oxygen as it goes and leaving ammonia behind. What does not rot first sinks into the bed or is caught by the filter.',
     moves: ['tan', 'o2', 'mulm', 'debris'],
-    acts: ['waterChange', 'removeFish'],
+    acts: ['filter', 'powerhead', 'scrubAlgae'],
   },
   bodies: {
     is: 'The dead that nobody has taken out.',
-    why: 'A body rots for days where it lies, and snails and shrimp eat from it. One small fish hardly shows in a large tank. Several at once foul it for everyone left.',
+    why: 'A body rots where it lies, and the fish, bladder snails and shrimp pick at it. One small fish hardly shows in a large tank. Several at once foul it for everyone left.',
     moves: ['tan', 'o2', 'waste'],
     acts: ['removeBodies'],
   },
@@ -59,28 +59,28 @@ export const WORDS: Record<ReadingId, Words> = {
     is: 'What has settled into the bed: waste, uneaten food, shed leaves.',
     why: 'It rots slowly where it lies and feeds the water as it does. Snails and shrimp graze it, and a gravel vac takes a share out with the water.',
     moves: ['tan', 'po4', 'o2', 'rotting'],
-    acts: ['waterChange', 'addColony'],
+    acts: [GRAVEL_VAC],
   },
   debris: {
     is: 'What the filter has caught, sitting in its media.',
     why: 'It rots there and takes the air the bacteria beside it need. The more it holds, the less water passes, so a filter nobody opens slows down.',
     against: 'No band here. It counts by what it costs the flow, and a rinse takes nine tenths of it.',
     moves: ['filter_flow', 'media_nob', 'tan', 'o2'],
-    acts: ['filterClean', 'mediaSwap'],
+    acts: [RINSE],
   },
   rotting: {
     is: 'Everything with rotting still ahead of it: food nobody ate, loose waste, the mulm in the bed and the dirt in the filter.',
     why: 'This is ammonia that has not happened yet. Feeding fills it. Rot empties it hour by hour, and a gravel vac or a filter rinse takes it out before it can.',
     against: 'No band here. Read it beside the bacteria that will have to clear it.',
     moves: ['tan', 'o2', 'co2', 'po4'],
-    acts: ['waterChange', 'filterClean'],
+    acts: [GRAVEL_VAC, RINSE],
   },
   aob: {
     is: 'The bacteria that burn ammonia for a living, wherever they sit: in the filter, on the glass and in the bed.',
     why: 'They grow on the work they do and die back at a steady rate, so the colony sizes itself to what the tank is fed. It takes weeks to build and does not wait for new fish.',
     against: 'No band here. The right number is the one that leaves no ammonia standing.',
     moves: ['tan', 'no2', 'kh', 'o2'],
-    acts: ['filter', 'doseAmmonia', 'filterClean'],
+    acts: ['filter', 'doseAmmonia', RINSE],
   },
   nitrosomonas: {
     is: 'The first of two kinds that burn ammonia. It makes nitrite and leaves it there.',
@@ -94,28 +94,28 @@ export const WORDS: Record<ReadingId, Words> = {
     why: 'It is slow to grow and thrives on traces, so it takes over filters that have run for months. Sour water stops it well before it stops the other kind.',
     against: 'No band here. It is one of two, and either can run a tank.',
     moves: ['tan', 'no3', 'aob'],
-    acts: ['filter', 'filterClean'],
+    acts: ['filter', RINSE],
   },
   media_aob: {
     is: 'The ammonia bacteria that live on the filter’s media.',
     why: 'The flow brings them food and air, which is why most of them settle there. With the filter off they get neither, and die off over days.',
     against: 'No band here. Hold it against all of the ammonia bacteria to see how much rides on the filter.',
     moves: ['tan', 'no2', 'aob'],
-    acts: ['filter', 'filterClean', 'mediaSwap'],
+    acts: ['filter', RINSE],
   },
   nob: {
     is: 'The bacteria that turn nitrite into nitrate and finish the job.',
     why: 'They need more air than the ammonia bacteria do, and too much ammonia slows them. So they start later in a new tank and falter first when a filter stops.',
     against: 'No band here. The right number is the one that leaves no nitrite standing.',
     moves: ['no2', 'no3', 'o2'],
-    acts: ['filter', 'filterClean', 'airPump'],
+    acts: ['filter', RINSE, 'airPump'],
   },
   media_nob: {
     is: 'The nitrite bacteria that live on the filter’s media.',
     why: 'They live on what the flow brings. Rinse the media in tap water and the chlorine kills most of them. Rinse them in tank water and most of them stay.',
     against: 'No band here. Hold it against all of the nitrite bacteria to see how much rides on the filter.',
     moves: ['no2', 'no3', 'nob'],
-    acts: ['filter', 'filterClean', 'mediaSwap'],
+    acts: ['filter', RINSE],
   },
   o2: {
     is: 'Everything alive in here breathes it, and so does everything that rots.',
@@ -133,25 +133,25 @@ export const WORDS: Record<ReadingId, Words> = {
     is: 'How acid the water is.',
     why: 'It has no store of its own and moves the moment CO₂ or carbonate does. With plants it climbs all day and falls all night. The narrowest range among the animals here sets its band.',
     moves: ['nh3', 'fish_health', 'comammox', 'plant_cond'],
-    acts: ['waterChange', 'airPump', 'co2Generator'],
+    acts: ['waterChange', 'airPump', 'co2Generator', LIMESTONE, DRIFTWOOD],
   },
   kh: {
     is: 'Carbonate hardness, the water’s buffer against acid.',
     why: 'The bacteria spend some of it with every bit of ammonia they burn. Tap water and limestone bring it back. When it runs out pH falls, and the bacteria stall with it.',
     moves: ['ph', 'aob', 'co2'],
-    acts: ['waterChange', 'placeHardscape'],
+    acts: ['waterChange', LIMESTONE],
   },
   gh: {
     is: 'General hardness: the calcium and magnesium in the water.',
     why: 'It comes with the tap and out of limestone. Plants take a little and fresh soil takes more. What evaporates leaves it behind. Shells and moults are built from it.',
     moves: ['fish_health', 'cherry_shrimp_condition', 'pest_snail_condition', 'plant_cond'],
-    acts: ['waterChange', 'topOff', 'placeHardscape'],
+    acts: ['waterChange', 'topOff', LIMESTONE],
   },
   temp: {
     is: 'How warm the water is, for everyone in it.',
-    why: 'The room pulls the water toward itself and the heater puts back what is lost. Past the edge of its range a fish burns food faster than it can eat, and starves on a full ration.',
-    moves: ['o2', 'fish_reserve', 'nh3', 'waste'],
-    acts: ['heater', 'waterChange', 'lid'],
+    why: 'The room pulls the water toward itself and the heater puts back what is lost. Too warm, a fish burns food faster than it can take it in, and starves on a full ration. Further out, cold and heat injure it within days.',
+    moves: ['o2', 'fish_health', 'fish_reserve', 'nh3', 'waste'],
+    acts: ['heater', 'waterChange'],
   },
   level: {
     is: 'How full the tank is.',
@@ -164,24 +164,26 @@ export const WORDS: Record<ReadingId, Words> = {
     why: 'It carries food and air to the bacteria inside, and stirs the surface that gases cross. The dirt it catches slows it down.',
     against: 'No band here. A filter is rated to turn the tank over four to ten times an hour, by its kind.',
     moves: ['media_aob', 'media_nob', 'o2', 'debris'],
-    acts: ['filterClean', 'filter', 'mediaSwap'],
+    acts: [RINSE, 'filter'],
   },
   light: {
     is: 'What is left of the lamp’s light when it reaches the bed in the open.',
     why: 'The water takes its share on the way down, and more once it turns green. A deep tank keeps less of the same lamp.',
-    against: 'No band here. Each plant has its own need, from 8 PAR for anubias to 30 for a carpet.',
+    against: 'No band here. Each plant has its own need, from 8 PAR for anubias to 30 for monte carlo.',
     moves: ['floor_par', 'plant_cond', 'film', 'o2'],
     acts: ['light', 'waterChange'],
   },
   floor_par: {
     is: 'What the lamp leaves on the floor once the water and every leaf above have had theirs.',
     why: 'A carpet lives on this figure. It falls as the plants fill in, and a trim gives it back.',
+    against: 'No band here. The hardiest plant lives from 8 PAR, and under 2 the floor is dark.',
     moves: ['plant_cond', 'film'],
     acts: ['trimPlants', 'light', 'removePlant'],
   },
   shade: {
     is: 'The share of the light that leaves take before it reaches the floor.',
     why: 'It grows with every leaf and drops with a trim. It keeps algae down, and it can starve whatever grows low.',
+    against: 'No band here. Past 80% whatever grows under the leaves stands in the dark.',
     moves: ['floor_par', 'film', 'plant_cond'],
     acts: ['trimPlants', 'removePlant', 'addPlant'],
   },
@@ -199,7 +201,7 @@ export const WORDS: Record<ReadingId, Words> = {
     acts: ['waterChange', 'dose'],
   },
   k: {
-    is: 'The plant food that fish bring least of.',
+    is: 'Potassium, the plant food that fish bring least of for what plants need.',
     why: 'Most of it comes from a bottle or from tabs in the bed. A planted tank that is never dosed runs short of it.',
     against: 'No band here. No amount a keeper would dose does harm, and only having none does.',
     moves: ['plant_cond', 'film'],
@@ -214,7 +216,7 @@ export const WORDS: Record<ReadingId, Words> = {
   },
   green_water: {
     is: 'Algae adrift in the water, thick enough to colour it at the far end of this scale.',
-    why: 'Long days, rich water and few plants let it outgrow its own sinking. It shades everything under it. Thriving plants hold it back.',
+    why: 'It sinks all the time, and outgrows that only in strong light, long days, rich water and few plants. It shades everything under it. Thriving plants hold it back.',
     moves: ['light', 'o2', 'co2', 'mulm'],
     acts: ['waterChange', 'light', 'addPlant'],
   },
@@ -222,7 +224,7 @@ export const WORDS: Record<ReadingId, Words> = {
     is: 'Algae on every lit surface, leaves included.',
     why: 'It lives on what light and food the plants leave. Snails and shrimp graze it, and a scrub takes what is on the glass.',
     moves: ['plant_cond', 'nerite_mass', 'o2', 'waste'],
-    acts: ['scrubAlgae', 'addColony', 'light'],
+    acts: ['scrubAlgae', 'light'],
   },
   food: {
     is: 'What was fed and has not been eaten yet.',
@@ -243,12 +245,12 @@ export const WORDS: Record<ReadingId, Words> = {
     why: 'Most are eaten in their first days by anything with a mouth wide enough. Leaves and stones are what hides them.',
     against: 'No band here. Most tanks have none, and a guppy tank can have dozens.',
     moves: ['fish', 'tan'],
-    acts: ['sellFry', 'addPlant'],
+    acts: ['sellFry'],
   },
   fish_health: {
     is: 'The condition of the fish, all of them averaged: the buffer each has between dying and thriving.',
     why: 'Good water and a full reserve raise it on what is missing. Every harm takes its points by the hour, and several small ones add up. At nothing the fish dies.',
-    moves: ['fish', 'bodies', 'fry'],
+    moves: ['fish', 'bodies'],
     acts: ['waterChange', 'feed', 'airPump'],
   },
   fish_mass: {
@@ -262,40 +264,40 @@ export const WORDS: Record<ReadingId, Words> = {
     is: 'The food each fish has stored in its body, as a share of all it can hold.',
     why: 'It pays for keep first, then for growth, eggs and repair. It drains for weeks before a hungry fish begins to look it.',
     moves: ['fish_health', 'fish_mass', 'fry'],
-    acts: ['feed', 'autoFeeder', 'removeFish'],
+    acts: ['feed', 'autoFeeder'],
   },
   pest_snail_mass: {
     is: 'All of the bladder snails together, by weight.',
     why: 'They breed on what is left over. Feed too much and they follow. Feed less, and hungry snails thin out by themselves.',
     against: 'No band here. How many there are says how much food goes uneaten.',
     moves: CREW_MOVES,
-    acts: ['removeColony', 'feed'],
+    acts: [{ hand: 'removeColony', settings: { species: 'pest_snail' } }],
   },
   pest_snail_condition: {
     is: 'The condition of the bladder snails, told for the colony as one.',
     why: 'Hunger lowers it, and so does soft or sour water, which eats at their shells. Under full condition the colony thins, faster the lower it stands.',
     moves: ['pest_snail_mass', 'bodies'],
-    acts: ['waterChange', 'feed'],
+    acts: ['waterChange'],
   },
   nerite_mass: {
     is: 'All of the nerites together, by weight.',
     why: 'They live on film almost alone. Their eggs never hatch in fresh water, so the colony only grows when you add to it, and age takes a few each season.',
     against: 'No band here. As many as the film can feed is enough.',
     moves: ['film', 'tan'],
-    acts: ['addColony', 'removeColony'],
+    acts: [{ hand: 'addColony', settings: { species: 'nerite' } }, { hand: 'removeColony', settings: { species: 'nerite' } }],
   },
   nerite_condition: {
     is: 'The condition of the nerites, told for the colony as one.',
     why: 'A glass scrubbed too clean starves them, and soft or sour water wears their shells. Under full condition the colony thins.',
     moves: ['nerite_mass', 'film', 'bodies'],
-    acts: ['waterChange', 'removeColony'],
+    acts: ['waterChange'],
   },
   cherry_shrimp_mass: {
     is: 'All of the cherry shrimp together, by weight.',
     why: 'They breed until food or room runs out. Any fish that can swallow one will, the young first of all.',
     against: 'No band here. A breeding colony finds its own number.',
     moves: CREW_MOVES,
-    acts: ['addColony', 'removeColony', 'feed'],
+    acts: [{ hand: 'addColony', settings: { species: 'cherry_shrimp' } }, { hand: 'removeColony', settings: { species: 'cherry_shrimp' } }, 'feed'],
   },
   cherry_shrimp_condition: {
     is: 'The condition of the cherry shrimp, told for the colony as one.',
@@ -308,7 +310,7 @@ export const WORDS: Record<ReadingId, Words> = {
     why: 'They eat leftovers and graze film harder than any other shrimp. Their young need brackish water, so the colony only grows when you add to it.',
     against: 'No band here. As many as the leftovers and the film can feed is enough.',
     moves: CREW_MOVES,
-    acts: ['addColony', 'removeColony', 'feed'],
+    acts: [{ hand: 'addColony', settings: { species: 'amano_shrimp' } }, { hand: 'removeColony', settings: { species: 'amano_shrimp' } }],
   },
   amano_shrimp_condition: {
     is: 'The condition of the amano shrimp, told for the colony as one.',
@@ -328,14 +330,14 @@ export const WORDS: Record<ReadingId, Words> = {
     why: 'A dead plant turns to waste all at once, and rots.',
     against: 'No band here. The odd loss is normal, and half a planting is not.',
     moves: ['waste', 'tan', 'plants'],
-    acts: ['light', 'dose'],
+    acts: [],
   },
   plant_size: {
     is: 'All the plants together, counted as full-grown ones: two half-grown make one.',
     why: 'They grow on light, carbon and food, and shed leaves when they are doing badly. This is how much plant there is to take ammonia and make oxygen.',
     against: 'No band here. It should hold or climb between trims.',
     moves: ['o2', 'no3', 'shade', 'tan'],
-    acts: ['trimPlants', 'light', 'addPlant'],
+    acts: ['trimPlants', 'addPlant'],
   },
   plant_cond: {
     is: 'The condition of the plants, all of them averaged.',

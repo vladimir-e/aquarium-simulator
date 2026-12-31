@@ -17,6 +17,7 @@ import {
   type ToxinVector,
 } from '../../index.js';
 import type { ReadingId } from '../../readings/index.js';
+import type { Side } from '../bands/bands.js';
 import { GAUGES, say, sayEdge, type Gauge, type GaugeId } from '../bands/gauges.js';
 import { isAnimal, type AnimalSpecies, type Species } from '../draw/catalogue.js';
 import { inGallons } from '../figures.js';
@@ -164,10 +165,13 @@ export const limitsOf = once((tank: Lived, species: Species): Limit[] => {
   return id && !isAnimal(species) ? ofPlant(state, id) : [];
 });
 
-/** A harm by the edge it is past, or the nearer of two it comes and goes over. */
-export function sayPast({ name, past = [`${name} under`, `${name} past`], harmed: { low, high }, stands, carried = stands, edge }: Limit): string {
-  const isLow = low !== undefined && (high === undefined || carried - low < high - carried);
-  return isLow ? `${past[0]} ${edge(low)}` : `${past[1]} ${edge(high!)}`;
+/** The side a harm comes from: of the edge it is past, or the nearer of two it comes and goes over. */
+export const nearerSide = ({ harmed: { low, high }, stands, carried = stands }: Limit): Side => (low !== undefined && (high === undefined || carried - low < high - carried) ? 'low' : 'high');
+
+/** A harm by that edge. */
+export function sayPast(limit: Limit): string {
+  const { name, past = [`${name} under`, `${name} past`], harmed: { low, high }, edge } = limit;
+  return nearerSide(limit) === 'low' ? `${past[0]} ${edge(low!)}` : `${past[1]} ${edge(high!)}`;
 }
 
 /** A limit in a few words: from where it is harmed, or the range it is kept in. */

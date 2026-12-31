@@ -111,8 +111,8 @@ const inTable = (id: GaugeId): TableReading | undefined => {
   return TABLE.find((row) => row.id === of);
 };
 
-/** Banded for a planted floor the keeper means to fill, which nothing in a tank says. */
-const UNJUDGED: readonly GaugeId[] = ['cover'];
+/** Banded for the floor a keeper means to plant and light, which nothing in a tank says: whoever goes short of light there shows it in its condition. */
+const UNJUDGED: readonly GaugeId[] = ['cover', 'shade', 'floorLight'];
 
 /** What harms animals and feeds plants, or that plants make for themselves: a cycle run without fish is no alarm. */
 const ANIMALS_MIND: readonly (readonly [GaugeId, Side])[] = [
@@ -144,7 +144,6 @@ export function edgesFor(kept: Kept): Edges {
     edges[id] = { ...edges[id], [side]: { watch: side === 'low' ? Math.max(watch, at) : Math.min(watch, at), alert: at } };
   }
   if (species.length === 0) for (const [id, side] of ANIMALS_MIND) delete edges[id]?.[side];
-  if (kept.plants === 0) delete edges.floorLight;
   return edges;
 }
 

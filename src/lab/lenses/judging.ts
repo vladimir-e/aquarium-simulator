@@ -7,7 +7,7 @@ import type { LabTank } from '../terms.js';
 import { courseOf } from './condition.js';
 import { recordOf, standingOf, type Loss } from './standing.js';
 
-/** Every figure with a band, gravest first: of two as far out, the first is the finding. The fish and the plants are judged by their weakest, and no mean of them is. */
+/** Every figure a tank is judged by, gravest first: of two as far out, the first is the finding. */
 export const JUDGED = [
   'bodies',
   'freeAmmonia',
@@ -33,6 +33,18 @@ export const JUDGED = [
 ] as const satisfies readonly GaugeId[];
 
 export type Judged = (typeof JUDGED)[number];
+
+/** The figures with a band that are judged as another: a condition by the weakest it is of. */
+export const JUDGED_AS = {
+  fishCondition: 'weakestFish',
+  bladderSnailCondition: 'crawlerCondition',
+  neriteCondition: 'crawlerCondition',
+  cherryShrimpCondition: 'crawlerCondition',
+  amanoShrimpCondition: 'crawlerCondition',
+  plantCondition: 'weakestPlant',
+} as const satisfies Partial<Record<GaugeId, Judged>>;
+
+export const isJudged = (gauge: GaugeId): gauge is Judged => (JUDGED as readonly GaugeId[]).includes(gauge);
 
 export interface Out {
   gauge: Judged;

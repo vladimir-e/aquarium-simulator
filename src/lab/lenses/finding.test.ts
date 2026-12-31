@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_CONFIG, getMassFromPpm, type LogEntry, type SimulationState } from '../../index.js';
+import { COLONY_SPECIES, DEFAULT_CONFIG, getMassFromPpm, type LogEntry, type SimulationState } from '../../index.js';
 import { historyOf, joinHistory, type History } from '../../keeper/index.js';
 import { PRESETS } from '../../presets/index.js';
 import { edgesOf, isOut, limitOf, type Edges } from '../bands/bands.js';
@@ -14,7 +14,7 @@ import { fishOf, labTankOf, livedDay, tankOf } from '../testing.js';
 import { sayAmountInWords } from './amounts.js';
 import { moversOf } from './balance.js';
 import { findingOf, type Finding } from './finding.js';
-import { outsOf, type Out } from './judging.js';
+import { JUDGED_AS, outsOf, type Out } from './judging.js';
 import { leadAtOnce } from './lead.js';
 import { leadersOf } from './leaders.js';
 import { LENSES, LENS_IDS } from './lenses.js';
@@ -69,12 +69,15 @@ describe('the figure furthest out of its band', () => {
     expect(mostWrong({ ...CALM, nitrite: 3, nitrate: 30 }, even)?.gauge).toBe('nitrite');
   });
 
+  it('is a condition’s weakest wherever the condition itself is out', () => {
+    const kept = edgesOf(tankOf({}, ...fishOf(1, 'neon_tetra'), ...COLONY_SPECIES.map((species) => ({ type: 'addColony', species, count: 9 }) as const), { type: 'addPlant', species: 'anubias', initialSize: 40 }));
+    for (const [id, weakest] of Object.entries(JUDGED_AS) as [GaugeId, GaugeId][]) expect([id, kept[id]]).toEqual([id, kept[weakest]]);
+  });
+
   it('can be any with a band, on either side of it', () => {
     const planted = edgesOf(tankOf({}, ...fishOf(1, 'neon_tetra'), { type: 'addColony', species: 'nerite', count: 2 }, { type: 'addPlant', species: 'anubias', initialSize: 40 }));
-    const byAnother = /^(fish|plant|bladderSnail|nerite|cherryShrimp|amanoShrimp)Condition$/;
-    const byThePlants = ['floorLight', 'shade'];
     for (const [id, sides] of Object.entries(planted) as [GaugeId, NonNullable<Edges[GaugeId]>][]) {
-      if (byAnother.test(id) || byThePlants.includes(id)) continue;
+      if (id in JUDGED_AS) continue;
       for (const [side, { watch, alert }] of Object.entries(sides)) {
         const past = alert + (alert - watch || (side === 'low' ? -1 : 1) * Math.abs(alert));
         expect(outsOf({ ...CALM, [id]: past }, planted).map(({ gauge, side: on }) => [gauge, on])).toContainEqual([id, side]);

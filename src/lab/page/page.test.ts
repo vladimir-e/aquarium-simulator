@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_CONFIG, applyAction } from '../../index.js';
+import { DEFAULT_CONFIG, applyAction, getMassFromPpm } from '../../index.js';
 import { PRESETS } from '../../presets/index.js';
 import { READING_IDS, type ReadingId } from '../../readings/index.js';
 import { edgesOf } from '../bands/bands.js';
@@ -9,12 +9,14 @@ import { forecast } from '../hands/forecast.js';
 import { HANDS } from '../hands/index.js';
 import { carryOn, lifeOf } from '../hands/keeping.js';
 import { ROWS, causeOf } from '../lenses/causes.js';
+import { outOf } from '../lenses/judging.js';
+import { mendFor, toMend } from '../lenses/lead.js';
 import { LENS_IDS, lensOf } from '../lenses/lenses.js';
 import { TALLIED } from '../run/days.js';
 import { STOCKS } from '../run/hour.js';
 import { carried, handled } from '../tank/tank.js';
 import type { LabTank } from '../terms.js';
-import { BUSY, fishOf, labTankOf, tankOf } from '../testing.js';
+import { BUSY, fishOf, labTankOf, livedDay, tankOf } from '../testing.js';
 import { MADE_OF, balanceOf, rowName, thisDay, thisHour } from './balance.js';
 import { headOf, isPlace, lensAt, parentOf, placeOf, stretchesOf, type Place } from './places.js';
 import { adviceOn, remediesFor, type Remedy, type Tried } from './remedies.js';
@@ -157,9 +159,9 @@ describe('what to do', () => {
   it('is an act the lab has, and one the tank takes and is changed by', () => {
     for (const tank of TANKS) {
       for (const place of PLACES(tank)) {
-        for (const { hand, reach } of remediesFor(tank, place)) {
-          expect(HANDS).toHaveProperty(hand);
-          expect([place, hand, handled(tank, reach) !== tank]).toEqual([place, hand, true]);
+        for (const { reach } of remediesFor(tank, place)) {
+          expect(HANDS).toHaveProperty(reach.hand);
+          expect([place, reach.hand, handled(tank, reach) !== tank]).toEqual([place, reach.hand, true]);
         }
       }
     }
@@ -175,7 +177,7 @@ describe('what to do', () => {
     const tried = run(FOUL);
     const { heading, answers } = adviceOn('tan', FOUL, false, tried);
     expect(heading).toBe('What to do');
-    expect(answers.map(({ remedy }) => remedy.hand)).toContain('waterChange');
+    expect(answers.map(({ remedy }) => remedy.reach.hand)).toContain('waterChange');
     const falls = answers.map(({ remedy }) => {
       const { left, done } = tried(remedy);
       return left!.ammonia.reduce<number>((sum, value, hour) => sum + value! - done!.ammonia[hour]!, 0);
@@ -187,6 +189,75 @@ describe('what to do', () => {
   it('leaves out an act that changes nothing, and says so where none is left', () => {
     const left = forecast(lifeOf(FOUL));
     expect(adviceOn('tan', FOUL, false, () => ({ left, done: left }))).toMatchObject({ answers: [], says: expect.stringContaining('Nothing') as string });
+  });
+
+  const adviceFor = (place: Place, tank: LabTank): ReturnType<typeof adviceOn> => adviceOn(place, tank, false, run(tank));
+  const handsIn = (place: Place, tank: LabTank): string[] => adviceFor(place, tank).answers.map(({ remedy }) => remedy.reach.hand);
+
+  it('is bottled ammonia only where no animal lives', () => {
+    for (const tank of TANKS.filter(({ state }) => state.fish.length + state.colonies.length > 0)) {
+      expect(PLACES(tank).flatMap((place) => remediesFor(tank, place)).filter(({ reach }) => reach.hand === 'doseAmmonia')).toEqual([]);
+    }
+    const empty = labTankOf(tankOf({ filter: { enabled: true } }));
+    expect(remediesFor(empty, 'tan').map(({ reach }) => reach.hand)).toContain('doseAmmonia');
+  });
+
+  const SOFT = labTankOf(tankOf({ tankCapacity: 20, tapKh: 0.6, tapGh: 1, filter: { enabled: true }, initialTemperature: 25, roomTemperature: 25 }, ...fishOf(1, 'neon_tetra')));
+
+  it('is limestone for soft water, and not the wood that softens it', () => {
+    for (const reading of ['kh', 'gh'] as const) {
+      const { heading, answers } = adviceFor(reading, SOFT);
+      expect(heading).toBe('What to do');
+      expect(answers.map(({ remedy }) => remedy.reach)).toEqual([{ hand: 'placeHardscape', settings: { piece: 'calcite_rock' } }]);
+    }
+  });
+
+  const hard = tankOf({ filter: { enabled: true }, light: { enabled: true }, tapKh: 14, initialTemperature: 25, roomTemperature: 25 }, ...fishOf(4, 'neon_tetra'), { type: 'addPlant', species: 'java_fern', initialSize: 40 });
+  const HARD = labTankOf(hard, { day: livedDay(hard, () => ({ costs: { ph: 0.3 }, earned: 0.1 })) });
+
+  it('starts no device for what it is not for', () => {
+    expect(remediesFor(HARD, 'neon_tetra').length).toBeGreaterThan(0);
+    for (const place of ['neon_tetra', 'ph'] as const) expect(remediesFor(HARD, place).map(({ reach }) => reach.hand)).not.toContain('co2Generator');
+    const { state } = FOUL;
+    const nitrite = labTankOf({ ...state, resources: { ...state.resources, nitrite: getMassFromPpm(2, state.resources.water) } });
+    expect(adviceFor('no2', nitrite).heading).toBe('What to do');
+    expect(remediesFor(nitrite, 'no2').map(({ reach }) => reach.hand)).toEqual(['waterChange', 'waterChange']);
+  });
+
+  it('is nothing that takes another figure out of its band, in band or out', () => {
+    const chill = (ppm: number): LabTank => {
+      const state = tankOf({ initialTemperature: 21.3, roomTemperature: 21.3, tapWaterTemperature: 1, filter: { enabled: true } }, ...fishOf(6, 'neon_tetra'));
+      return labTankOf({ ...state, resources: { ...state.resources, nitrite: getMassFromPpm(ppm, state.resources.water) } });
+    };
+    const { high } = edgesOf(chill(0).state).nitrite!;
+    for (const [ppm, heading] of [[high!.watch * 0.8, 'What would move it'], [(high!.watch + high!.alert) / 2, 'What to do']] as const) {
+      expect(adviceFor('no2', chill(ppm))).toMatchObject({ heading, answers: [] });
+    }
+  });
+
+  it('is nothing that wears down somebody else here', () => {
+    const still = tankOf({ tankCapacity: 40, initialTemperature: 26, roomTemperature: 26 }, ...fishOf(1, 'betta'));
+    const tank = labTankOf({ ...still, resources: { ...still.resources, oxygen: 3 }, equipment: { ...still.equipment, filter: { ...still.equipment.filter, enabled: false } } });
+    expect(remediesFor(tank, 'o2').map(({ reach }) => reach.hand)).toEqual(expect.arrayContaining(['airPump', 'powerhead']));
+    expect(handsIn('o2', tank)).not.toContain('powerhead');
+  });
+
+  it('has what the plate puts first among it', () => {
+    let led = 0;
+    for (const tank of [FOUL, SOFT, ...TANKS]) {
+      const wrong = toMend(tank);
+      const lead = wrong && outOf(wrong.gauge, GAUGES[wrong.gauge].read(tank.state), edgesOf(tank.state)) ? mendFor(lifeOf(tank), wrong) : null;
+      if (!wrong || !lead) continue;
+      led++;
+      expect(adviceFor(placeOf(wrong.gauge, tank.state), tank).answers.map(({ remedy }) => remedy.title)).toContain(lead.title);
+    }
+    expect(led).toBeGreaterThan(1);
+  });
+
+  it('is nothing wrong only for a reading that has a band', () => {
+    const calm = labTankOf(tankOf({ filter: { enabled: true } }, ...fishOf(2, 'neon_tetra')));
+    expect(adviceFor('no3', calm).says).toContain('Nothing is wrong');
+    expect(adviceFor('aob', calm).says ?? '').not.toContain('wrong');
   });
 
   it('waits for every act to be tried, and for the clock to stop', () => {

@@ -286,6 +286,9 @@ const CONDITION: Partial<Record<ReadingId, (species: Species) => boolean>> = {
   plant_cond: (species) => !isAnimal(species),
 };
 
+/** Whose condition a reading is; undefined for one that is no condition. */
+export const isConditionOf = (reading: ReadingId): ((species: Species) => boolean) | undefined => CONDITION[reading];
+
 /** Points in a day for a row of its own. What is less goes in with the rest, so the rows add up to what the day did. */
 const LEAST = 0.05;
 
