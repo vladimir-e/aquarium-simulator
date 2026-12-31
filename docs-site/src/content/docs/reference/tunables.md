@@ -43,7 +43,7 @@ Every rate that temperature paces is quoted at one reference temperature, 20 °C
 
 | Tunable | Meaning | Unit |
 |---|---|---|
-| `rate.food` · `.waste` · `.carrion` · `.mulm` · `.debris` | First-order rate each pool rots at, at 20 °C in oxygenated water — the aerobic path's Monod maximum | /hr |
+| `rate.food` · `.waste` · `.carrion` · `.mulm` · `.debris` | First-order rate each pool rots at, at 20 °C in oxygenated water — the aerobic path's Monod maximum. Waste's is also the pace the water pays the oxygen airless rot left owing | /hr |
 | `oxygenHalfSaturation` | Dissolved O₂ at which the aerobic path runs at half rate | mg/L |
 | `anaerobicShare` | The anaerobic path's pace in water with no oxygen, as a share of the aerobic | of aerobic |
 | `settlingRate` | First-order rate food and standing waste settle into the bed in still water | /hr |
@@ -213,7 +213,7 @@ Every severity is pre-hardiness: a species' hardiness scales each by
 |---|---|---|
 | `fertilizerFormula.nitrate` · `.phosphate` · `.potassium` · `.iron` | The all-in-one fertilizer's composition per ml | mg/ml |
 | `rootTab.nitrate` · `.phosphate` · `.potassium` · `.iron` | What one root tab pushes into the bed | mg |
-| `bedLeakRate` | Share of each nutrient the bed holds, but for its phosphate, that leaks into the water per hour | /hr |
+| `bedLeakRate` | Share of each nutrient the bed holds, but for its phosphate and iron, that leaks into the water per hour | /hr |
 | `halfSaturation.ammonia` · `.nitrate` · `.phosphate` · `.potassium` · `.iron` | The ppm of each form — total ammonia as NH₃ — at which a full-demand plant's stores get half what they ask of its nutrient | ppm |
 | `demand.low.*` · `demand.medium.*` · `demand.high.*` | Each tier's share of the full need, per nutrient; scales the half-saturation of every form the nutrient comes in, ammonia's by nitrate's | — |
 | `foodMineralContent.phosphate` · `.potassium` · `.iron` | Minerals in a gram of food; its nitrogen and carbon are under Livestock | mg/g |

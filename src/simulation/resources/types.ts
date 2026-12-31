@@ -50,6 +50,7 @@ export type ResourceKey =
   | 'potassium'
   | 'iron'
   | 'oxygen'
+  | 'oxygenOwed'
   | 'co2'
   | 'kh'
   | 'gh'
@@ -107,12 +108,12 @@ export const guildIn = (colonies: Colonies, guild: Guild, habitat: Habitat): num
 export const guildPopulation = (colonies: Colonies, guild: Guild): number =>
   sum(HABITATS.map((habitat) => guildIn(colonies, guild, habitat)));
 
-/** The pools animals pick over: food and waste in the water, the bodies of the dead, and the bed's mulm. */
-export const FORAGE_POOLS = ['food', 'waste', 'carrion', 'mulm'] as const;
-export type ForagePool = (typeof FORAGE_POOLS)[number];
+/** The pools lying about the tank: food and waste in the water, the bodies of the dead, and the bed's mulm. */
+export const TANK_POOLS = ['food', 'waste', 'carrion', 'mulm'] as const;
+export type TankPool = (typeof TANK_POOLS)[number];
 
 /** Every pool that rots: those, and the debris the filter has trapped. */
-export const ORGANIC_POOLS = [...FORAGE_POOLS, 'debris'] as const;
+export const ORGANIC_POOLS = [...TANK_POOLS, 'debris'] as const;
 export type OrganicPool = (typeof ORGANIC_POOLS)[number];
 
 /** All organic matter outside the living, what rotted in the filter and has yet to leave it included: it moves by organics, so its grams never move without their content. */
@@ -121,7 +122,7 @@ export type OrganicResourceKey = (typeof ORGANIC_RESOURCES)[number];
 
 export type ScalarResourceKey = Exclude<ResourceKey, OrganicResourceKey>;
 
-export const mapForage = <T>(value: (pool: ForagePool) => T): Record<ForagePool, T> => ({
+export const mapTankPools = <T>(value: (pool: TankPool) => T): Record<TankPool, T> => ({
   food: value('food'),
   waste: value('waste'),
   carrion: value('carrion'),
@@ -129,7 +130,7 @@ export const mapForage = <T>(value: (pool: ForagePool) => T): Record<ForagePool,
 });
 
 export const mapPools = <T>(value: (pool: OrganicPool) => T): Record<OrganicPool, T> => ({
-  ...mapForage(value),
+  ...mapTankPools(value),
   debris: value('debris'),
 });
 

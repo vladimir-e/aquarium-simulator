@@ -6,7 +6,7 @@
  * Each filter type has a maximum tank capacity it can realistically handle.
  */
 
-import { NO_ORGANICS, type Organics } from '../core/organics.js';
+import { NO_ORGANICS, scaleOrganics, type Organics } from '../core/organics.js';
 
 export type FilterType = 'sponge' | 'hob' | 'canister' | 'sump';
 
@@ -127,6 +127,17 @@ export const mediaVolume = (type: FilterType): number => FILTER_SURFACE[type] / 
  * an ordinary canister nobody opens slower within months, never stopped.
  */
 const CLOGGING_LOAD = 2;
+
+/**
+ * Share of the trapped debris an animal in the tank can get at. Set by hand: a
+ * sponge hangs in the water and holds most of its load on its face, a small
+ * animal finds its way into a hang-on box or down a sump's overflow now and
+ * then, and a canister is shut.
+ */
+const EXPOSED_DEBRIS: Record<FilterType, number> = { sponge: 0.8, hob: 0.1, canister: 0, sump: 0.1 };
+
+/** What of its debris lies within the reach of what grazes in the tank. */
+export const exposedDebris = ({ type, debris }: Pick<Filter, 'type' | 'debris'>): Organics => scaleOrganics(debris, EXPOSED_DEBRIS[type]);
 
 /** L/h a filter moves as it stands: none switched off, and less than its rating the more debris its media hold. */
 export function filterFlow({ enabled, type, debris }: Omit<Filter, 'septic'>, tankCapacityLiters: number): number {

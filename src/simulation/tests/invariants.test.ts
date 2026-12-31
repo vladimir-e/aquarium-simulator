@@ -5,7 +5,7 @@ import { runHour, settleEnvironment, tick } from '../tick.js';
 import { gasHours, gasSaturation, netSource, surfaceExchange } from '../systems/gas-exchange.js';
 import { CO2_MASS_RATE } from '../equipment/co2-generator.js';
 import { loseFlora } from '../systems/flora.js';
-import { disturbBed } from '../equipment/index.js';
+import { disturbBed, rescape, swapFilter } from '../equipment/index.js';
 import { applyAction } from '../actions/index.js';
 import { DEFAULT_CONFIG, configRange, withTunable, type TunableConfig } from '../config/index.js';
 import { GUILDS, guildPopulation } from '../resources/index.js';
@@ -95,6 +95,27 @@ function floraCarbon({ plants, algae }: SimulationState): number {
 /** Grams of carbon in the organic pools and the flora. */
 function carbonInPools(state: SimulationState): number {
   return pooled(state).carbon + floraCarbon(state);
+}
+
+const asCarbon = (co2: number): number => co2 / C_TO_CO2_MASS_RATIO / 1000;
+const dissolvedCarbon = ({ resources: { co2, kh, water } }: SimulationState): number =>
+  asCarbon(totalCarbon(co2, getDkh(kh, water)) * water);
+const carbonIn = (state: SimulationState): number => carbonInPools(state) + dissolvedCarbon(state);
+
+/** No gas crosses the surface; the lid is what keeps the water in. */
+const SEALED: TunableConfig = {
+  ...UNSCALED,
+  gasExchange: { ...DEFAULT_CONFIG.gasExchange, stillFilm: Number.MAX_VALUE, briskFilm: Number.MAX_VALUE, bubbleTransfer: 0 },
+};
+const sealed = (state: SimulationState): SimulationState =>
+  produce(state, (draft) => {
+    draft.equipment.lid.type = 'sealed';
+  });
+
+function sealedHours(start: SimulationState, hours: number): SimulationState {
+  let state = start;
+  for (let hour = 0; hour < hours; hour++) state = tick(state, SEALED);
+  return state;
 }
 
 /** Nitrogen in the water column, dissolved, mg as N. */
@@ -236,18 +257,21 @@ describe('nitrogen mass', () => {
   });
 
   it('is conserved with every mineral and all the carbon as a school’s dead rot, are picked at and are taken out', () => {
-    const start = produce(cycledTank(), (draft) => {
-      draft.fish = [tetra('a'), tetra('b'), fishRecord({ id: 'c', species: 'angelfish', survivalDraw: 1 })];
-      draft.colonies = [stockColony('cherry_shrimp', 20)];
-    });
-    const died = run(start, 1);
-    const picked = run(died, 6);
-    const alone = run(produce(died, (draft) => void Object.assign(draft, { fish: [], colonies: [] })), 6);
-    const later = run(picked, 24 * 30);
+    const start = sealed(
+      produce(cycledTank(), (draft) => {
+        draft.fish = [tetra('a'), tetra('b'), fishRecord({ id: 'c', species: 'angelfish', survivalDraw: 1 })];
+        draft.colonies = [stockColony('cherry_shrimp', 20)];
+      })
+    );
+    const died = sealedHours(start, 1);
+    const picked = sealedHours(died, 6);
+    const alone = sealedHours(produce(died, (draft) => void Object.assign(draft, { fish: [], colonies: [] })), 6);
+    const later = sealedHours(picked, 24 * 30);
 
     expect(died.resources.carrion.grams).toBeGreaterThan(0.9 * fishOrganics(start.fish[2]));
     expect(picked.resources.carrion.grams).toBeLessThan(alone.resources.carrion.grams);
     for (const state of [died, picked, later]) {
+      expect(carbonIn(state) / carbonIn(start)).toBeCloseTo(1, 10);
       expect(nitrogenInPools(state) / nitrogenInPools(start)).toBeCloseTo(1, 10);
       for (const n of WASTE_NUTRIENTS) expect(mineralsInPools(state, n) / mineralsInPools(start, n)).toBeCloseTo(1, 10);
     }
@@ -602,28 +626,71 @@ describe('mineral mass', () => {
   });
 });
 
-describe('carbon mass', () => {
-  const asCarbon = (co2: number): number => co2 / C_TO_CO2_MASS_RATIO / 1000;
-  const dissolvedCarbon = ({ resources: { co2, kh, water } }: SimulationState): number =>
-    asCarbon(totalCarbon(co2, getDkh(kh, water)) * water);
-  const carbonIn = (state: SimulationState): number => carbonInPools(state) + dissolvedCarbon(state);
+describe('what a keeper takes out and puts in', () => {
+  /** A fouled tank over a bed that holds all it can of everything, its filter clogged and gone septic. */
+  const loaded = (): SimulationState =>
+    run(
+      produce(cycledTank(), (draft) => {
+        draft.equipment.substrate = freshSubstrate('gravel', draft.tank.capacity);
+        draft.equipment.substrate.organicReserve = portion(LEAN, 30);
+        draft.equipment.substrate.nutrients = { nitrate: 400, phosphate: 100, potassium: 200, iron: 50 };
+        draft.equipment.filter = { ...draft.equipment.filter, enabled: false, debris: portion(LEAN, 10) };
+        draft.resources.waste = portion(LEAN, 5);
+        for (const n of NUTRIENTS) draft.resources[n] = 5 * draft.resources.water;
+      }),
+      48
+    );
+  const inBed = ({ equipment: { substrate } }: SimulationState): NutrientVector =>
+    mapNutrients((n) => substrate.nutrients[n] + substrate.organicReserve.nutrients[n]);
 
-  /** No gas crosses the surface; the lid is what keeps the water in. */
-  const SEALED: TunableConfig = {
-    ...UNSCALED,
-    gasExchange: { ...DEFAULT_CONFIG.gasExchange, stillFilm: Number.MAX_VALUE, briskFilm: Number.MAX_VALUE, bubbleTransfer: 0 },
-  };
-  const sealed = (state: SimulationState): SimulationState =>
-    produce(state, (draft) => {
-      draft.equipment.lid.type = 'sealed';
-    });
-
-  function sealedHours(start: SimulationState, hours: number): SimulationState {
-    let state = start;
-    for (let hour = 0; hour < hours; hour++) state = tick(state, SEALED);
-    return state;
+  /** The move took `out` of each nutrient, mg, and `carbon` grams of the pools', beside the blooms that went with it, and the two days after it nothing. */
+  function expectTaken(before: SimulationState, after: SimulationState, out: NutrientVector, nitrogen: number, carbon: number): void {
+    const later = run(after, 48);
+    const [film, left] = [floraContent(before), floraContent(after)];
+    expect(nitrogenInPools(before) - nitrogenInPools(after)).toBeCloseTo(nitrogen + nitrogenOfNitrate(film.nitrate - left.nitrate), 10);
+    expect(pooled(before).carbon - pooled(after).carbon).toBeCloseTo(carbon, 10);
+    expect(nitrogenInPools(later) / nitrogenInPools(after)).toBeCloseTo(1, 10);
+    for (const n of WASTE_NUTRIENTS) {
+      expect(mineralsInPools(before, n) - mineralsInPools(after, n)).toBeCloseTo(out[n] + film[n] - left[n], 9);
+      expect(mineralsInPools(later, n) / mineralsInPools(after, n)).toBeCloseTo(1, 10);
+    }
   }
 
+  it('is a share of the water’s and of the mulm on a water change and a gravel vac, what the bed has bound left in it', () => {
+    const before = loaded();
+    const after = applyAction(before, { type: 'waterChange', amount: 0.4, vacuum: 0.5 }).state;
+    const mulm = before.equipment.substrate.organicReserve;
+    const out = mapNutrients((n) => 0.4 * before.resources[n] + 0.5 * mulm.nutrients[n]);
+    const nitrogen = (0.4 * dissolvedNitrogen(before)) / 1000 + 0.5 * nitrogenOfNitrate(mulm.nutrients.nitrate);
+
+    expect(after.equipment.substrate.nutrients).toEqual(before.equipment.substrate.nutrients);
+    expectTaken(before, after, out, nitrogen, 0.5 * mulm.carbon);
+  });
+
+  it('is all the old bed holds on a swap, against what the new one arrives with', () => {
+    const before = loaded();
+    const after = rescape(before, 'aqua_soil');
+    const bag = inBed({ ...before, equipment: { ...before.equipment, substrate: freshSubstrate('aqua_soil', before.tank.capacity) } });
+    const out = mapNutrients((n) => inBed(before)[n] - bag[n]);
+    const carbon = before.equipment.substrate.organicReserve.carbon - after.equipment.substrate.organicReserve.carbon;
+
+    expect(inBed(after)).toEqual(bag);
+    expectTaken(before, after, out, nitrogenOfNitrate(out.nitrate), carbon);
+  });
+
+  it('is all the old filter has trapped and rotted when another is fitted', () => {
+    const before = loaded();
+    const { debris, septic } = before.equipment.filter;
+    const held = addOrganics(debris, septic);
+    const after = swapFilter(before, 'canister');
+
+    expect(septic.grams).toBeGreaterThan(0);
+    expect(after.equipment.filter.debris.grams + after.equipment.filter.septic.grams).toBe(0);
+    expectTaken(before, after, held.nutrients, nitrogenOfNitrate(held.nutrients.nitrate), held.carbon);
+  });
+});
+
+describe('carbon mass', () => {
   const starved = (fish: Fish): Fish => ({ ...fish, budget: { ...fish.budget, reserve: 0 } });
 
   /** Fish feeding, breeding and dying, a planting with a plant dying in it, blooms, and every organic pool, over a gravel bed. */

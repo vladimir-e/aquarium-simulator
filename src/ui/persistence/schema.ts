@@ -85,6 +85,7 @@ const ResourcesSchema = z
     food: OrganicsSchema,
     waste: OrganicsSchema,
     carrion: OrganicsSchema,
+    oxygenOwed: z.number().min(0),
     ammonia: z.number().min(0),
     nitrite: z.number().min(0),
     nitrate: z.number().min(0),

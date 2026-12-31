@@ -11,15 +11,14 @@ import {
   totalAmmoniaHalfSaturation,
   freeAmmoniaPpm,
   unionizedAmmoniaFraction,
-  nitrogenCycleSystem,
+  nitrification,
+  nitrifyTank,
   nitrifierPace,
   calculateMaxBacteria,
   calculateSeeding,
   calculateColonyFlows,
   colonyRates,
   sustainedColony,
-  ammoniaIn,
-  mintAmmonia,
   colonyCapacity,
   colonyHour,
   settleCells,
@@ -32,6 +31,7 @@ import {
   nitrifierOxygenFactor,
   nitrifierAcidFactor,
 } from './nitrogen-cycle.js';
+import { ammoniaIn, mintAmmonia } from './ammonia.js';
 import { monodFactor, REFERENCE_TEMPERATURE } from '../core/kinetics.js';
 import { getPh } from '../core/carbonate.js';
 import { sum } from '../core/sum.js';
@@ -1182,9 +1182,9 @@ describe('getMassFromPpm', () => {
   });
 });
 
-describe('nitrogenCycleSystem', () => {
+describe('nitrification', () => {
   const passive = (state: SimulationState): Effect[] =>
-    nitrogenCycleSystem.update(state, DEFAULT_CONFIG, state.resources.oxygen);
+    nitrification(state, DEFAULT_CONFIG, nitrifyTank(state, DEFAULT_CONFIG, state.resources.oxygen));
 
   function createTestState(
     overrides: Partial<{
@@ -1484,7 +1484,7 @@ describe('nitrogenCycleSystem', () => {
 
     it('slackens the delivery to every open surface, and stops it to the media alone', () => {
       const [on, off] = [colonyQuarters(settled(true)), colonyQuarters(settled(false))];
-      expect(off.media).toEqual({ ...on.media, flow: 0 });
+      expect({ ...off.media, rot: undefined }).toEqual({ ...on.media, rot: undefined, flow: 0 });
       expect(off.surface.flow).toBeLessThan(on.surface.flow);
       expect(off.surface.flow).toBeGreaterThan(0);
     });

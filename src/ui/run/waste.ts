@@ -13,7 +13,7 @@ import {
   type Organics,
   type SimulationState,
 } from '../../simulation/index.js';
-import { getPpm, ORGANIC_POOLS, type ForagePool, type OrganicPool } from '../../simulation/resources/index.js';
+import { getPpm, ORGANIC_POOLS, type OrganicPool } from '../../simulation/resources/index.js';
 import type { HourAhead } from './ahead.js';
 
 export type WasteSourceKey = 'livestock' | 'plants' | 'algae';
@@ -97,7 +97,7 @@ export function wasteInflow(ahead: HourAhead): WasteInflowReadout {
 }
 
 /** Share of a pool the colonies eat over the hour, ahead of its rot. */
-export function grazedShare(ahead: HourAhead, pool: ForagePool): number {
+export function grazedShare(ahead: HourAhead, pool: OrganicPool): number {
   const eaten = ahead.grazed[pool];
   return eaten > 0 ? eaten / (eaten + ahead.rot[pool].met.grams) : 0;
 }

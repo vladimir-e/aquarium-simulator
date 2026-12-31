@@ -137,7 +137,7 @@ describe('substrateUpdate', () => {
         12
       );
     }
-    for (const n of ['nitrate', 'potassium', 'iron'] as const) expect(leaked[n]).toBeGreaterThan(0);
+    for (const n of ['nitrate', 'potassium'] as const) expect(leaked[n]).toBeGreaterThan(0);
   });
 
   it('leaks nothing once the store is empty', () => {
@@ -165,14 +165,25 @@ describe('calculateBedLeak', () => {
   it('is a share of what the bed holds, so the leak tapers as it empties', () => {
     const full = getSubstrateNutrients('aqua_soil', 100);
     const half = mapNutrients((n) => full[n] / 2);
-    for (const n of ['nitrate', 'potassium', 'iron'] as const) {
+    for (const n of ['nitrate', 'potassium'] as const) {
       expect(calculateBedLeak(full)[n]).toBeCloseTo(full[n] * nutrientsDefaults.bedLeakRate, 12);
       expect(calculateBedLeak(half)[n]).toBeCloseTo(calculateBedLeak(full)[n] / 2, 12);
     }
   });
 
-  it('is none of its phosphate, which only its sites give back', () => {
-    expect(calculateBedLeak(getSubstrateNutrients('aqua_soil', 100)).phosphate).toBe(0);
+  it('is none of its phosphate, which only its sites give back, nor of its iron, which only airless water dissolves', () => {
+    const leaked = calculateBedLeak(getSubstrateNutrients('aqua_soil', 100));
+    expect(leaked.phosphate).toBe(0);
+    expect(leaked.iron).toBe(0);
+    const rusted = (oxygen: number): number => {
+      const state = produce(createSimulation({ tankCapacity: 100, substrate: { type: 'gravel' } }), (draft) => {
+        draft.equipment.substrate.nutrients.iron = 100;
+        draft.resources.oxygen = oxygen;
+      });
+      return 100 - substrateUpdate(state).state.equipment.substrate.nutrients.iron;
+    };
+    expect(rusted(1e9)).toBeCloseTo(0, 6);
+    expect(rusted(0)).toBeCloseTo(-calculateIronRusted({ iron: 0, oxygen: 0 }, 100), 12);
   });
 });
 

@@ -21,6 +21,7 @@ import { NO_STRESS, structureOrganics } from '../../systems/reserve.js';
 import { clearance, hunterOf, type Hunter } from '../../systems/predation.js';
 import { waterStressors } from '../../systems/animal-health.js';
 import { applyAction } from '../../actions/index.js';
+import type { FilterType } from '../../equipment/filter.js';
 import { colonyHabitat, colonyMass, colonyOrganics, habitatFill, headCount, joinColonies, meanAnimal, stockColony, wholeLoss } from './body.js';
 import { FISH_SPECIES_DATA, readAnimal } from '../species.js';
 import { toxinEdges } from '../tolerance.js';
@@ -123,9 +124,29 @@ describe('a colony in the tank', () => {
       draft.resources.waste = portion(LEAN, 0.5);
       draft.resources.carrion = portion(LEAN, 0.5);
       draft.equipment.substrate.organicReserve = portion(LEAN, 5);
+      draft.equipment.filter.debris = portion(LEAN, 5);
     });
     const [{ eaten }] = runHour(start).livestock.colonies;
     for (const food of Object.values(eaten)) expect(food.grams).toBeGreaterThan(0);
+  });
+
+  it('picks the filter’s debris off a sponge most, off an open filter some, and never out of a canister', () => {
+    const picked = (type: FilterType): number => {
+      const start = tank([stockColony('cherry_shrimp', 200)], (draft) => {
+        draft.equipment.filter.type = type;
+        draft.equipment.filter.debris = portion(LEAN, 5);
+        draft.equipment.filter.enabled = false;
+      });
+      const { end, livestock: hour } = runHour(start);
+      const { grams } = hour.colonies[0].eaten.debris;
+      const { debris, septic } = end.equipment.filter;
+      expect(debris.grams + septic.grams).toBeCloseTo(5 - grams, 12);
+      return grams;
+    };
+    expect(picked('sponge')).toBeGreaterThan(picked('hob'));
+    expect(picked('hob')).toBeGreaterThan(0);
+    expect(picked('sump')).toBeGreaterThan(0);
+    expect(picked('canister')).toBe(0);
   });
 
   it('grazes the film down against the same tank without it', () => {

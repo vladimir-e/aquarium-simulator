@@ -13,7 +13,8 @@ import {
   type BacteriaReadout,
   type CycleProjection,
 } from './bacteria';
-import { DEFAULT_CONFIG, nitrogenCycleDefaults } from '../../simulation/config/index.js';
+import { READINGS } from '../../readings/index.js';
+import { DEFAULT_CONFIG, nitrogenCycleDefaults, withTunable } from '../../simulation/config/index.js';
 import {
   NH3_TO_NO2_MASS_RATIO,
   NO2_TO_NO3_MASS_RATIO,
@@ -145,7 +146,7 @@ function engineNitrite(state: SimulationState): { produced: number; cleared: num
   };
 }
 
-function enginePeak(state: SimulationState): Pick<CycleProjection, 'hours' | 'ppm'> {
+function enginePeak(state: SimulationState, config = DEFAULT_CONFIG): Pick<CycleProjection, 'hours' | 'ppm'> & { end: SimulationState } {
   let running = state;
   let ppm = 0;
   let hours = 0;
@@ -159,7 +160,7 @@ function enginePeak(state: SimulationState): Pick<CycleProjection, 'hours' | 'pp
       break;
     }
   }
-  return { hours, ppm };
+  return { hours, ppm, end: running };
 }
 
 describe('colonyCount', () => {
@@ -410,6 +411,29 @@ describe('projectNitritePeak', () => {
       const engine = enginePeak(state);
 
       expect(projection.feeders).toEqual([]);
+      expect(Math.abs(projection.hours - engine.hours) / engine.hours).toBeLessThan(0.06);
+      expect(Math.abs(projection.ppm - engine.ppm) / engine.ppm).toBeLessThan(0.025);
+    });
+
+    it.each([
+      ['stays clean', 0, 1],
+      ['clogs on the way there', 0.1, 1 / 3],
+    ])('finds it as well for a colony on the media of a filter that %s', (_, trappedShare, flowLeft) => {
+      const straining = withTunable(config, 'decomposition.trappedShare', trappedShare);
+      const aired = createSimulation(
+        { tankCapacity: 200, tapKh: 12, substrate: { type: 'none' }, light: { enabled: false }, airPump: { enabled: true }, ato: { enabled: false } },
+        RNG_SEED
+      );
+      const { ceiling } = colonyQuarters(aired).media;
+      const state = produce(aired, (draft) => {
+        draft.resources.waste = ofFood(20);
+        draft.resources.mediaNitrosomonas = 0.8 * ceiling;
+        draft.resources.mediaNob = 0.8 * ceiling;
+      });
+      const projection = projectNitritePeak(state, straining, readHourAhead(state, straining))!;
+      const engine = enginePeak(state, straining);
+
+      expect(READINGS.filter_flow.read(engine.end)).toBeLessThanOrEqual(flowLeft * READINGS.filter_flow.read(state));
       expect(Math.abs(projection.hours - engine.hours) / engine.hours).toBeLessThan(0.06);
       expect(Math.abs(projection.ppm - engine.ppm) / engine.ppm).toBeLessThan(0.025);
     });

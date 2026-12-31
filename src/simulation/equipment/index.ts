@@ -295,7 +295,7 @@ export function calculatePassiveResources(
 }
 
 /** L/h moving through the tank: the filter, the powerhead and the uplift of the air pump's bubbles, whichever run. */
-function calculateCirculation({ tank, equipment: { filter, powerhead, airPump } }: SimulationState): number {
+export function calculateCirculation({ tank, equipment: { filter, powerhead, airPump } }: Pick<SimulationState, 'tank' | 'equipment'>): number {
   return (
     filterFlow(filter, tank.capacity) +
     (powerhead.enabled ? getPowerheadFlow(powerhead.flowRateGPH) : 0) +

@@ -179,6 +179,8 @@ export interface Resources {
   waste: Organics;
   /** The bodies of the dead, whole until they rot, are eaten or are taken out */
   carrion: Organics;
+  /** mg of oxygen owed by what airless rot has left dissolved in the water, taken as that oxidises */
+  oxygenOwed: number;
 
   // Chemical resources (nitrogen cycle) - stored as mass (mg)
   // Concentration (ppm) derived as mass/water for display and threshold checks
@@ -642,6 +644,7 @@ export function createSimulation(config: SimulationConfig, rngSeed?: number): Si
       food: NO_ORGANICS,
       waste: NO_ORGANICS,
       carrion: NO_ORGANICS,
+      oxygenOwed: 0,
       // Chemical (nitrogen cycle)
       ammonia: 0,
       nitrite: 0,

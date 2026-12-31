@@ -143,7 +143,7 @@ const neglected = setup('old-tank', 'soft tap, changed 10 % a month', OLD_TANK);
 const RESCUE_DAY = 300;
 const OUTAGE = { on: 10, days: 4 };
 const BACK_ON = OUTAGE.on + OUTAGE.days + 1;
-const SITS_IT_OUT = 'does a stopped filter kill its bacteria in days, as keepers say, or do they sit it out as the measurements say, what its debris lets go on the restart taken for their death?';
+const SITS_IT_OUT = 'does a stopped filter kill its bacteria in days, as keepers say, or do they sit it out while the trapped debris goes septic, as the measurements say?';
 
 /** A keeper nets out the dead on the evening of day 1. */
 const NETTED = { on: 1, action: { type: 'removeBodies' } } as const;
@@ -304,7 +304,7 @@ export const STORIES: readonly Story[] = [
           nh3.value > fouled.lines.ammonia && held.value < rationed.lines.ammonia,
           `${on(nh3, 3, 'ppm')} against ${held.value.toFixed(3)}, the line ${fouled.lines.ammonia.toFixed(3)}`,
           {
-            asks: 'does free ammonia pass its line over a crowd that suffocated, where the bed and the filter hold its waste as slow mulm and the water’s CO₂ keeps it under pH 7?',
+            asks: 'how fast does a small fish’s body rot: half gone in three days at 25 °C, a pace set from large carcasses in cool water, or faster, as fifty small fish dead in a warm tank may?',
             excuses: 'within a quarter of its line, and on the ration under it',
             within: nh3.value > 0.75 * fouled.lines.ammonia && held.value < rationed.lines.ammonia,
           }

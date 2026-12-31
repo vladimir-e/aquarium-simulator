@@ -6,7 +6,7 @@ import type { Organics } from '../core/organics.js';
 import { getPpm, type OrganicResourceKey } from '../resources/index.js';
 import { FISH_COMPOSITION } from '../systems/fish-body.js';
 import { burn, excrete, type Release } from '../systems/metabolism.js';
-import { mintAmmonia } from '../systems/nitrogen-cycle.js';
+import { mintAmmonia } from '../systems/ammonia.js';
 
 /** Source of everything that leaves an animal through its gills. */
 export const GILL_EXCRETION = 'gill-excretion';

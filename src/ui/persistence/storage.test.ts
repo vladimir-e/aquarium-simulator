@@ -363,6 +363,7 @@ function createValidSimulation(): PersistedSimulation {
       food: { grams: 0, carbon: 0, nutrients: { nitrate: 0, phosphate: 0, potassium: 0, iron: 0 } },
       waste: { grams: 0, carbon: 0, nutrients: { nitrate: 0, phosphate: 0, potassium: 0, iron: 0 } },
       carrion: { grams: 0, carbon: 0, nutrients: { nitrate: 0, phosphate: 0, potassium: 0, iron: 0 } },
+      oxygenOwed: 0,
       ammonia: 0,
       nitrite: 0,
       nitrate: 0,

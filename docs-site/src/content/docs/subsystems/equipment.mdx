@@ -21,11 +21,12 @@ instead: heat, water, CO₂, fertiliser, food, or the bed's own organics and nut
 | Surface as colony ceiling | <Badge text="settled" variant="success" /> | A ceiling for each colony: the open glass and hardscape, the bed's grains, and the filter media. Surface leaving the tank takes its share of the colony on it. |
 | Filter media area | <Badge text="scaffolding" variant="caution" /> | One hand-set area per filter type, whatever is packed inside. |
 | Trapped debris | <Badge text="scaffolding" variant="caution" /> | The filter strains food and waste out of the water, slows as it fills, rots what it holds and keeps the products while it is stopped. The shares trapped and washed out and the load that halves the flow are hand-set. Only what is trapped clogs: biofilm, hoses and impellers do not. |
+| Debris within reach | <Badge text="scaffolding" variant="caution" /> | Snails and shrimp graze a share of it by filter class: `0.8` of a sponge's, `0.1` of a HOB's or a sump's, none of a canister's. Set by hand. |
 | Passive resources hold no state | <Badge text="settled" variant="success" /> | Rebuilt each tick from the fittings that are there. Nothing accumulates, so nothing can go stale. |
 | The bed as an ammonia source | <Badge text="settled" variant="success" /> | A per-litre reserve of mulm at the bed's own composition, rotting where it lies on the law every organic pool follows, refilled by food and waste settling in. |
-| The bed as a nutrient store | <Badge text="settled" variant="success" /> | N, P, K and Fe the bed holds for root feeders: aqua soil comes charged, root tabs refill any bed, and a share of all but the phosphate leaks into the water each tick. |
+| The bed as a nutrient store | <Badge text="settled" variant="success" /> | N, P, K and Fe the bed holds for root feeders: aqua soil comes charged, root tabs refill any bed, and a share of the nitrate and potassium leaks into the water each tick. |
 | Phosphate on the bed | <Badge text="scaffolding" variant="caution" /> | A reversible, finite exchange on the law soil's hardness follows. How much each bed has sites for, and the level that half-fills them, are hand-set: no measurement of an aquarium substrate was found. Roots reach all of it. |
-| Iron rusting out | <Badge text="scaffolding" variant="caution" /> | Hand-set rates, whatever the pH and the chelate. Iron takes no KH or oxygen as it rusts. |
+| Iron rusting out | <Badge text="scaffolding" variant="caution" /> | Hand-set rates, whatever the pH and the chelate. Iron takes no KH or oxygen as it rusts, and airy water still dissolves a trace of it: a fortieth of the airless pace at saturation. |
 | Tab placement | <Badge text="scaffolding" variant="caution" /> | The store is mixed through the whole bed: a tab feeds every root in the tank, not the plant it was pushed beside, so a big tank dilutes it. |
 | CO₂ as a metered mass | <Badge text="settled" variant="success" /> | Bubble rate buys milligrams, not ppm, so an evaporated tank reads higher off the same setting. |
 | Heater thermostat | <Badge text="scaffolding" variant="caution" /> | A switch: full wattage below setpoint, nothing at or above it. No hysteresis, no proportional band, and no failure state. |
@@ -84,14 +85,17 @@ tank's oxygen than the flow it comes with.
 Each turnover of the tank through the filter leaves `trappedShare` of the food
 and waste hanging in the water in its media, so a canister catches about as much
 as settles into the bed under it. The debris rots there at the mulm's pace, on
-the oxygen the flow brings, and its products leave with the flow. The more the
+the oxygen the flow brings, which it shares with the bacteria on the media, so a
+loaded filter's colony works less, and its products leave with the flow. Snails
+and shrimp graze what lies within their reach, most of a sponge's. The more the
 media hold the less water passes, halved at 2 g a litre of media, and the less
 is caught in turn, so a filter nobody opens slows and levels off. A rinse washes
 nine tenths of it out of the tank and the flow comes back.
 
 A stopped filter has no flow to bring oxygen or to carry anything off. Its debris
 rots on slowly without air and what that makes stays inside, to come out in the
-first hour it runs again, unless the media are rinsed first.
+first hour it runs again, with the oxygen it still has to take, unless the media
+are rinsed first.
 
 ### Surface
 
@@ -197,8 +201,8 @@ belongs to [Plants](/subsystems/plants/#uptake).
 |---|---|---|---|
 | `organicReserve` | A bed swap, at the new type's rate × capacity; food and waste settling in | Rot, at `rate.mulm` — about a 10-day half-life at 25 °C; disturbance, into `waste`; the gravel vac | g, with its content |
 | `khReserve` | A bed swap: `700` mg/L × capacity of aqua soil, none for inert beds; what the bed gives back | Every mg of KH, and of GH, the bed takes out of the water | mg CaCO₃ |
-| `nutrients` | A bed swap: NO₃ · PO₄ · K · Fe at `50` · `5` · `20` · `1` mg/L × capacity of aqua soil, none for inert beds; root tabs; phosphate and iron out of the water | `bedLeakRate` of what remains per tick, into the water, but for the phosphate; root feeders' stores; phosphate as the water runs low of it, iron as it runs low of oxygen | mg of each |
-| `debris` | Food and waste trapped by the flow | Rot, at `rate.debris`; a rinse, a media swap, a filter swap | g, with its content |
+| `nutrients` | A bed swap: NO₃ · PO₄ · K · Fe at `50` · `5` · `20` · `1` mg/L × capacity of aqua soil, none for inert beds; root tabs; phosphate and iron out of the water | `bedLeakRate` of what remains per tick, into the water, but for the phosphate and iron; root feeders' stores; phosphate as the water runs low of it, iron as it runs low of oxygen | mg of each |
+| `debris` | Food and waste trapped by the flow | Rot, at `rate.debris`; snails and shrimp; a rinse, a media swap, a filter swap | g, with its content |
 | `septic` | What rots of the debris | The flow, next to all of it an hour; opening the filter | g, with its content |
 | `tannins` | A new driftwood piece: `1,700` mg; none for other pieces | `tanninLeachRate` of what remains per tick at the share the pH lets dissociate, out of `kh` | mg CaCO₃ |
 | `dosedToday` | Firing the dose | The midnight reset | flag |

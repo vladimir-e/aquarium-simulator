@@ -10,7 +10,7 @@ export type {
   AmmoniaOxidiser,
   Colonies,
   ColonyKey,
-  ForagePool,
+  TankPool,
   Guild,
   Habitat,
   Nitrifier,
@@ -23,7 +23,7 @@ export type {
 export {
   AMMONIA_OXIDISERS,
   COLONY_KEYS,
-  FORAGE_POOLS,
+  TANK_POOLS,
   guildIn,
   GUILDS,
   guildPopulation,
@@ -31,7 +31,7 @@ export {
   isOrganicPool,
   kindPopulation,
   KINDS,
-  mapForage,
+  mapTankPools,
   mapHabitats,
   mapNitrifiers,
   NITRIFIERS,
@@ -57,6 +57,7 @@ export { PhosphateResource } from './phosphate.js';
 export { PotassiumResource } from './potassium.js';
 export { IronResource } from './iron.js';
 export { OxygenResource } from './oxygen.js';
+export { OxygenOwedResource } from './oxygen-owed.js';
 export { Co2Resource } from './co2.js';
 export { KhResource } from './kh.js';
 export { GhResource } from './gh.js';
@@ -76,6 +77,7 @@ import { PhosphateResource } from './phosphate.js';
 import { PotassiumResource } from './potassium.js';
 import { IronResource } from './iron.js';
 import { OxygenResource } from './oxygen.js';
+import { OxygenOwedResource } from './oxygen-owed.js';
 import { Co2Resource } from './co2.js';
 import { KhResource } from './kh.js';
 import { GhResource } from './gh.js';
@@ -98,6 +100,7 @@ export const ResourceRegistry: Record<ScalarResourceKey, ResourceDefinition<Reso
   potassium: PotassiumResource,
   iron: IronResource,
   oxygen: OxygenResource,
+  oxygenOwed: OxygenOwedResource,
   co2: Co2Resource,
   kh: KhResource,
   gh: GhResource,

@@ -79,6 +79,7 @@ function makeResources(overrides: ResourceOverrides = {}): Resources {
     food: ofFood(1),
     waste: NO_ORGANICS,
     carrion: NO_ORGANICS,
+    oxygenOwed: 0,
     ammonia: 0,
     nitrite: 0,
     nitrate: 0,

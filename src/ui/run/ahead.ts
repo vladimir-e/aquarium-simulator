@@ -34,7 +34,8 @@ import { getPh } from '../../simulation/core/carbonate.js';
 import { GILL_EXCRETION } from '../../simulation/livestock/release.js';
 import { runHour } from '../../simulation/tick.js';
 import type { FormVector, TunableConfig } from '../../simulation/config/index.js';
-import { mapForage, type ForagePool, type OrganicPool } from '../../simulation/resources/index.js';
+import { nitrifyTank } from '../../simulation/systems/index.js';
+import { mapPools, type OrganicPool } from '../../simulation/resources/index.js';
 import { NO_ORGANICS } from '../../simulation/core/organics.js';
 import { sum } from '../../simulation/core/sum.js';
 import { TICKS_PER_DAY } from '../utils/clock.js';
@@ -86,7 +87,7 @@ export interface HourAhead {
   /** Waste the fish and the colonies pass, and what their clutches and young come to: the dead are bodies, and no waste. */
   livestockWaste: Organics;
   /** Grams of each organic pool the colonies eat, before the hour's rot meets it. */
-  grazed: Record<ForagePool, number>;
+  grazed: Record<OrganicPool, number>;
   /** mg of NH₃ the livestock excrete through their gills. */
   gillAmmonia: number;
   /** Grams of food a day that would pay the fish's upkeep at the hour's pace; null when no amount of it would. */
@@ -121,7 +122,7 @@ export function readHourAhead(state: SimulationState, config: TunableConfig): Ho
   const food = foodRecipe(config);
   const sunk = addOrganics(...ALGAE_KINDS.map((kind) => flora.algae[kind].settled));
   const bare = state.equipment.substrate.type === 'none';
-  const rot = decomposePools(living, oxygen, config.decomposition);
+  const rot = decomposePools(living, oxygen, nitrifyTank(living, config, oxygen).oxygen.media, config.decomposition);
   const daily = TICKS_PER_DAY * sum(livestock.hours.map((hour) => ration(debParams(hour.fish.species), hour.fluxes.owed, food)));
 
   return {
@@ -162,7 +163,7 @@ export function readHourAhead(state: SimulationState, config: TunableConfig): Ho
       bodies.waste,
       ...livestock.colonies.flatMap(({ feces, lost }) => [feces, lost])
     ),
-    grazed: mapForage((pool) => sum(livestock.colonies.map(({ eaten }) => eaten[pool].grams))),
+    grazed: mapPools((pool) => sum(livestock.colonies.map(({ eaten }) => eaten[pool].grams))),
     gillAmmonia: gillAmmonia(livestock.effects),
     ration: Number.isFinite(daily) ? daily : null,
     water: living.resources.water,

@@ -12,17 +12,20 @@ import { applyEffects, organicPool, type Effect } from '../core/effects.js';
 import { LEAN, ofFood, organicsCloseTo } from '../tests/organics.js';
 import {
   decompose,
-  decompositionSystem,
+  decomposePools,
+  decomposition,
   poolShares,
   rotPace,
   rotRates,
   settlingRate,
   trappingRate,
-  debrisOxygen,
+  owedPaid,
   lostShare,
   type PoolShares,
 } from './decomposition.js';
-import { nitrogenCycleSystem } from './nitrogen-cycle.js';
+import { colonyQuarters, nitrification, nitrify, nitrifyTank } from './nitrogen-cycle.js';
+import { microbialSystem } from './microbes.js';
+import { colonised } from '../tests/stocking.js';
 import { REFERENCE_TEMPERATURE } from '../core/kinetics.js';
 
 const config = decompositionDefaults;
@@ -186,13 +189,37 @@ describe('the filter’s debris', () => {
       draft.equipment.filter.debris = portion(LEAN, grams);
     });
   const hourOf = (state: SimulationState): SimulationState =>
-    applyEffects(state, decompositionSystem.update(state, DEFAULT_CONFIG, state.resources.oxygen));
+    applyEffects(state, microbialSystem.update(state, DEFAULT_CONFIG, state.resources.oxygen));
 
   it('sits in a little less oxygen than the water while it runs, less the more there is, and in none once it stops', () => {
-    const [some, more] = [5, 50].map((grams) => debrisOxygen(loaded(true, grams), 8));
+    const inside = (state: SimulationState): number => nitrifyTank(state, DEFAULT_CONFIG, 8).oxygen.media;
+    const [some, more] = [5, 50].map((grams) => inside(loaded(true, grams)));
     expect(some).toBeLessThan(8);
     expect(more).toBeLessThan(some);
-    expect(debrisOxygen(loaded(false), 8)).toBe(0);
+    expect(inside(loaded(false))).toBe(0);
+  });
+
+  it('shares the oxygen the flow brings with the colony on the media, which works the less for it', () => {
+    const sponge = (grams: number): SimulationState =>
+      produce(colonised(createSimulation({ tankCapacity: 100, filter: { enabled: true, type: 'sponge' } }), 1), (draft) => {
+        draft.equipment.filter.debris = portion(LEAN, grams);
+        draft.resources.ammonia = 200;
+        draft.resources.nitrite = 200;
+      });
+    for (const oxygen of [0.1, 1, 8]) {
+      const tank = sponge(20);
+      const { media } = colonyQuarters(tank);
+      const alone = { ...tank.resources, surfaceNitrosomonas: 0, surfaceComammox: 0, surfaceNob: 0, bedNitrosomonas: 0, bedComammox: 0, bedNob: 0 };
+      const over = (quarters: typeof media): ReturnType<typeof nitrify> =>
+        nitrify({ ...tank.resources, ph: 7.5 }, alone, { ...colonyQuarters(tank), media: quarters }, oxygen);
+      const hour = over(media);
+      const rot = decomposePools(tank, oxygen, hour.oxygen.media).debris.oxygen;
+      const drawn = rot + hour.oxygenConsumed.aob + hour.oxygenConsumed.nob;
+      expect(rot).toBeGreaterThan(0);
+      expect(drawn).toBeLessThanOrEqual(media.flow * oxygen * (1 + 1e-9));
+      expect(drawn / (media.flow * (oxygen - hour.oxygen.media))).toBeCloseTo(1, 6);
+      expect(hour.ammoniaConsumed).toBeLessThan(over({ ...media, rot: undefined }).ammoniaConsumed);
+    }
   });
 
   it('gives what it rots to the water while it runs, and holds every mg of it stopped', () => {
@@ -215,6 +242,30 @@ describe('the filter’s debris', () => {
     expect(back.equipment.filter.septic.grams).toBeLessThan(1e-9);
   });
 
+  it('rots airless in a stopped filter on credit, and the water pays it all once it runs again', () => {
+    let state = loaded(false);
+    for (let hour = 0; hour < 96; hour++) state = hourOf(state);
+    expect(state.resources.oxygenOwed).toBe(0);
+    const debt = state.equipment.filter.septic.carbon * 1000 * C_TO_O2_MASS_RATIO;
+    const back = hourOf(
+      produce(state, (draft) => {
+        draft.equipment.filter = { ...draft.equipment.filter, enabled: true, debris: NO_ORGANICS };
+        draft.resources.oxygen = 8;
+      })
+    );
+    expect(back.resources.oxygenOwed).toBeCloseTo(debt, 9);
+
+    let paying = back;
+    let drawn = 0;
+    for (let hour = 0; hour < 24 * 60; hour++) {
+      const effects = decomposition(paying, DEFAULT_CONFIG, 8, 8);
+      drawn -= sum(effects.filter(({ resource }) => resource === 'oxygen').map((effect) => effect.delta as number)) * paying.resources.water;
+      paying = applyEffects(paying, effects);
+    }
+    expect(paying.resources.oxygenOwed).toBeLessThan(1e-6 * debt);
+    expect(drawn / debt).toBeCloseTo(1, 6);
+  });
+
   it('gathers more the faster the filter turns the tank over, and none in one switched off', () => {
     const trapping = (type: 'sponge' | 'canister', enabled = true): number =>
       trappingRate(createSimulation({ tankCapacity: 60, filter: { enabled, type } }));
@@ -224,7 +275,7 @@ describe('the filter’s debris', () => {
   });
 });
 
-describe('decompositionSystem', () => {
+describe('decomposition', () => {
   const tank = graveled((draft) => {
     draft.resources.food = ofFood(2);
     draft.resources.waste = portion(LEAN, 3);
@@ -232,14 +283,13 @@ describe('decompositionSystem', () => {
     draft.equipment.substrate.organicReserve = addOrganics(draft.equipment.substrate.organicReserve, portion(LEAN, 1));
     draft.equipment.filter.debris = portion(LEAN, 4);
   });
-  const effects = decompositionSystem.update(tank, DEFAULT_CONFIG, tank.resources.oxygen);
+  const effects = decomposition(tank, DEFAULT_CONFIG, tank.resources.oxygen, tank.resources.oxygen);
   const after = applyEffects(tank, effects);
   const pools = (state: SimulationState): Organics => addOrganics(state.equipment.filter.septic, ...ORGANIC_POOLS.map((pool) => organicPool(state, pool)));
   const total = (resource: Effect['resource']): number =>
     sum(effects.filter((effect) => effect.resource === resource).map((effect) => effect.delta as number));
 
   it('runs in the passive tier', () => {
-    expect(decompositionSystem.tier).toBe('passive');
     expect(effects.every((effect) => effect.tier === 'passive')).toBe(true);
   });
 
@@ -255,6 +305,24 @@ describe('decompositionSystem', () => {
     expect((total('co2') * tank.resources.water) / C_TO_CO2_MASS_RATIO / 1000).toBeCloseTo(lost, 12);
   });
 
+  it('takes or owes the oxygen of every gram of carbon it rots, whatever air it has', () => {
+    for (const oxygen of [0, 0.2, 8]) {
+      const hour = decomposition(tank, DEFAULT_CONFIG, oxygen, oxygen);
+      const moved = (resource: 'oxygen' | 'oxygenOwed' | 'co2'): number =>
+        sum(hour.filter((effect) => effect.resource === resource).map((effect) => effect.delta as number));
+      const { water: litres } = tank.resources;
+      expect(moved('oxygenOwed') - moved('oxygen') * litres).toBeCloseTo((moved('co2') * litres * C_TO_O2_MASS_RATIO) / C_TO_CO2_MASS_RATIO, 9);
+    }
+  });
+
+  it('pays what is owed only on the oxygen there is, faster the more of it, and never more than is owed', () => {
+    const paid = [0, 0.2, 8].map((oxygen) => owedPaid({ oxygenOwed: 100, temperature: REF }, oxygen));
+    expect(paid[0]).toBe(0);
+    expect(paid[1]).toBeGreaterThan(0);
+    expect(paid[2]).toBeGreaterThan(paid[1]);
+    expect(owedPaid({ oxygenOwed: 100, temperature: REF }, 8, { ...config, rate: mapPools(() => 50) })).toBeLessThanOrEqual(100);
+  });
+
   it('mints the nitrogen it rots as ammonia and hands the water every mineral', () => {
     const before = pools(tank).nutrients;
     const left = pools(after).nutrients;
@@ -267,7 +335,7 @@ describe('decompositionSystem', () => {
       draft.resources.ammonia = 40;
       draft.resources.surfaceComammox = 100;
     });
-    const nitrified = nitrogenCycleSystem.update(nitrifying, DEFAULT_CONFIG, nitrifying.resources.oxygen);
+    const nitrified = nitrification(nitrifying, DEFAULT_CONFIG, nitrifyTank(nitrifying, DEFAULT_CONFIG, nitrifying.resources.oxygen));
     const perNitrogen = (from: readonly Effect[], source: string): number => {
       const delta = (resource: 'kh' | 'ammonia'): number =>
         sum(from.filter((e) => e.resource === resource && e.source === source).map((e) => e.delta as number));
@@ -290,6 +358,6 @@ describe('decompositionSystem', () => {
       draft.resources.food = NO_ORGANICS;
       draft.resources.waste = NO_ORGANICS;
     });
-    expect(decompositionSystem.update(empty, DEFAULT_CONFIG, empty.resources.oxygen)).toEqual([]);
+    expect(decomposition(empty, DEFAULT_CONFIG, empty.resources.oxygen, empty.resources.oxygen)).toEqual([]);
   });
 });

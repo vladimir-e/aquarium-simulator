@@ -29,8 +29,7 @@ import {
   type SimulationState,
 } from '../../simulation/index.js';
 import { calculateSoilExchange } from '../../simulation/equipment/substrate.js';
-import { debrisOxygen } from '../../simulation/systems/decomposition.js';
-import { colonisableSurface } from '../../simulation/equipment/index.js';
+import { calculateCirculation, colonisableSurface } from '../../simulation/equipment/index.js';
 import { scapeHour } from '../../simulation/equipment/hardscape.js';
 import { atoRefill } from '../../simulation/equipment/ato.js';
 import type { NitrogenCycleConfig, TunableConfig } from '../../simulation/config/index.js';
@@ -39,6 +38,7 @@ import {
   getPpm,
   HABITATS,
   KINDS,
+  mapPools,
   NITRIFIERS,
   type Colonies,
   type Guild,
@@ -238,7 +238,7 @@ export function bacteriaReadout(
 ): BacteriaReadout {
   const r = state.resources;
   const nc = config.nitrogenCycle;
-  const quarters = colonyQuarters(state, nc);
+  const quarters = colonyQuarters(state, config);
   const water = r.water;
 
   // The AOB stage sees the ammonia the flora left and gill excretion landing
@@ -326,11 +326,12 @@ function ammoniaFeeders(state: SimulationState): CycleProjection['feeders'] {
  * Run the engine's own nitrogen chain forward to find the nitrite peak; null
  * where it is still climbing at the horizon, or never climbs.
  *
- * Waste inflow, rotting food, the share the colonies graze, biofilm surface, temperature and the dissolved
- * gases are held at today's values, so this answers "if nothing else changes"
- * — feeding more, adding fish or a water change all move it. Evaporation and
- * its refill, the pools' rot and settling, and the KH the chain spends and the
- * bed and the scape move are not choices: they run every tick whatever the
+ * Waste inflow, the food standing, the share the colonies graze, biofilm
+ * surface, temperature and the dissolved gases are held at today's values, so
+ * this answers "if nothing else changes" — feeding more, adding fish or a water
+ * change all move it. Evaporation and its refill, the pools' rot and settling,
+ * the filter's clogging and the flow it leaves, and the KH the chain spends and
+ * the bed and the scape move are not choices: they run every tick whatever the
  * keeper does, so the projection carries them.
  *
  * The chain runs alone. Plants and the blooms move the peak either way — growth
@@ -346,14 +347,13 @@ export function projectNitritePeak(
 ): CycleProjection | null {
   const r = state.resources;
   const nc = config.nitrogenCycle;
-  const quarters = colonyQuarters(state, nc);
   if (r.water <= 0) return null;
   const { oxygen } = ahead;
 
   const steadyInflow = addOrganics(...wasteInflow(ahead).sources.map((source) => source.inflow));
   const gills = ahead.gillAmmonia;
-  const food = ahead.rot.food;
-  const grazed = { waste: grazedShare(ahead, 'waste'), carrion: grazedShare(ahead, 'carrion'), mulm: grazedShare(ahead, 'mulm') };
+  const { met: meal } = ahead.rot.food;
+  const grazed = mapPools((pool) => grazedShare(ahead, pool));
 
   const { environment, equipment } = state;
   const { capacity } = state.tank;
@@ -386,17 +386,27 @@ export function projectNitritePeak(
     kh += dissolved - taken - acid;
     gh += dissolved - taken;
 
-    const tank = { ...state, resources: { ...r, water }, equipment: { ...equipment, filter } };
+    const running = { ...equipment, filter };
+    const flow = calculateCirculation({ ...state, equipment: running });
+    filter = { ...filter, debris: scaleOrganics(filter.debris, 1 - grazed.debris) };
+    const tank = { ...state, resources: { ...r, water, flow }, equipment: { ...running, filter } };
+    const quarters = colonyQuarters(tank, config);
+    const seen = ammonia + gills;
+    kh += alkalinityMoved(gills / MW_NH3, PROTONS_PER_N.mint);
+    const ph = getPh({ co2: r.co2, kh, water });
+    const meets = { ammonia: seen, nitrite, water, temperature: r.temperature, ph };
+    const chain = nitrify(meets, colonies, quarters, oxygen, nc);
+
     const shares = (pool: OrganicPool, reached = oxygen): PoolShares =>
       poolShares(pool, { temperature: r.temperature, oxygen: reached }, tank, config.decomposition);
-
     waste = scaleOrganics(waste, 1 - grazed.waste);
     carrion = scaleOrganics(carrion, 1 - grazed.carrion);
     reserve = scaleOrganics(reserve, 1 - grazed.mulm);
+    const food = decompose(meal, shares('food'));
     const wasteHour = decompose(waste, shares('waste'));
     const carrionHour = decompose(carrion, shares('carrion'));
     const mulmHour = decompose(reserve, shares('mulm'));
-    const debrisHour = decompose(filter.debris, shares('debris', debrisOxygen(tank, oxygen, config.decomposition)));
+    const debrisHour = decompose(filter.debris, shares('debris', chain.oxygen.media));
     const flushed = filterFlush(tank, debrisHour.rotted);
     waste = addOrganics(waste, scaleOrganics(wasteHour.rotted, -1), scaleOrganics(wasteHour.settled, -1), scaleOrganics(wasteHour.trapped, -1), steadyInflow);
     carrion = addOrganics(carrion, scaleOrganics(carrionHour.rotted, -1));
@@ -407,12 +417,7 @@ export function projectNitritePeak(
     };
     reserve = addOrganics(reserve, wasteHour.settled, food.settled, ahead.bloomMulm, scaleOrganics(mulmHour.rotted, -1));
 
-    const seen = ammonia + gills;
     const rotted = ammoniaIn(addOrganics(food.rotted, wasteHour.rotted, carrionHour.rotted, mulmHour.rotted, flushed));
-    kh += alkalinityMoved(gills / MW_NH3, PROTONS_PER_N.mint);
-    const ph = getPh({ co2: r.co2, kh, water });
-    const meets = { ammonia: seen, nitrite, water, temperature: r.temperature, ph };
-    const chain = nitrify(meets, colonies, quarters, oxygen, nc);
     ammonia = seen + rotted - chain.ammoniaConsumed;
     kh += alkalinityMoved(rotted / MW_NH3, PROTONS_PER_N.mint) + chain.alkalinityMoved;
     nitrite += chain.nitriteProduced - chain.nitriteConsumed;

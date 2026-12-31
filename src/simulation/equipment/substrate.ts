@@ -161,12 +161,12 @@ export function replaceSubstrate(
   return freshSubstrate(type, tankCapacity);
 }
 
-/** mg of each nutrient the bed leaks into the water this tick — a share of what it holds, and no phosphate, which its sites hold on to. */
+/** mg of each nutrient the bed leaks into the water this tick — a share of what it holds, but for its phosphate and its iron, which its sites and the oxygen hold on to. */
 export function calculateBedLeak(
   nutrients: NutrientVector,
   config: NutrientsConfig = nutrientsDefaults
 ): NutrientVector {
-  return mapNutrients((n) => (n === 'phosphate' ? 0 : nutrients[n] * config.bedLeakRate));
+  return mapNutrients((n) => (n === 'phosphate' || n === 'iron' ? 0 : nutrients[n] * config.bedLeakRate));
 }
 
 interface Exchanging {
