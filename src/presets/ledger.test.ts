@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { DEFAULT_CONFIG, applyAction, createSimulation, runHour, type SimulationState } from '../simulation/index.js';
+import { DEFAULT_CONFIG, applyAction, createSimulation, organicPool, runHour, scaleOrganics, type SimulationState } from '../simulation/index.js';
 import { ledger, passHour, replay, type Ledger, type LedgerRow, type LedgerStock, type PassedHour } from '../readings/index.js';
 import { openKeeper, runForward } from '../keeper/index.js';
 import { openPreset } from './index.js';
@@ -7,7 +7,8 @@ import { openPreset } from './index.js';
 const config = DEFAULT_CONFIG;
 const HOURS = 48;
 const WATER_STOCKS = [
-  'water', 'temperature', 'ammonia', 'nitrite', 'nitrate', 'phosphate', 'potassium', 'iron', 'oxygen', 'co2', 'kh', 'gh', 'food', 'waste',
+  'water', 'temperature', 'ammonia', 'nitrite', 'nitrate', 'phosphate', 'potassium', 'iron', 'oxygen', 'oxygenOwed', 'co2', 'kh', 'gh',
+  'food', 'waste', 'debris',
 ] as const satisfies readonly LedgerStock[];
 const COLONIES = (['surface', 'bed', 'media'] as const).flatMap((habitat) =>
   (['Nitrosomonas', 'Comammox', 'Nob'] as const).map((kind) => `${habitat}${kind}` as const)
@@ -89,6 +90,77 @@ describe('a ledger, over two days of the community tank', () => {
   });
 });
 
+describe('a ledger of what rots, is trapped and is eaten', () => {
+  const POOLS = ['food', 'waste', 'carrion', 'mulm'] as const;
+  const stocked = applyAction(start, { type: 'addColony', species: 'cherry_shrimp', count: 20 }, config).state;
+  const littered: SimulationState = {
+    ...stocked,
+    resources: { ...stocked.resources, carrion: scaleOrganics(stocked.resources.waste, 0.5) },
+  };
+  const filterSet = (state: SimulationState, enabled: boolean): SimulationState => ({
+    ...state,
+    equipment: { ...state.equipment, filter: { ...state.equipment.filter, enabled } },
+  });
+  const amount = (rows: readonly LedgerRow[], cause: string, part?: string): number =>
+    rows.find((row) => row.cause === cause && row.part === part)?.amount ?? 0;
+  const hour = passHour(littered, config);
+
+  it('closes on every pool as the filter runs, stands and is started again', () => {
+    let state = littered;
+    const septic: number[] = [];
+    for (let h = 0; h < 36; h++) {
+      const passed = passHour(filterSet(state, h < 12 || h >= 24), config);
+      for (const stock of ['food', 'waste', 'carrion', 'mulm', 'debris', 'septic', 'oxygenOwed'] as const) {
+        expect(gap(ledger(stock, passed))).toBeLessThan(1e-12);
+      }
+      septic.push(net(ledger('septic', passed)));
+      state = passed.after;
+    }
+    expect(septic[12]).toBeGreaterThan(0);
+    expect(septic[24]).toBeLessThan(0);
+  });
+
+  it('gives the filter’s debris what it took from the food and the waste, in the same proportion to what settled of each', () => {
+    const { feeds } = ledger('debris', hour);
+    expect(parts(feeds, 'filter')).toEqual(['food', 'waste']);
+    const againstSettled = (['food', 'waste'] as const).map((pool) => {
+      const { drains } = ledger(pool, hour);
+      expect(amount(feeds, 'filter', pool)).toBe(amount(drains, 'filter', pool));
+      expect(amount(ledger('mulm', hour).feeds, 'settling', pool)).toBe(amount(drains, 'settling', pool));
+      return amount(drains, 'filter', pool) / amount(drains, 'settling', pool);
+    });
+    expect(againstSettled[0]! / againstSettled[1]!).toBeCloseTo(1, 12);
+  });
+
+  it('mints from each pool the ammonia its own nitrogen comes to', () => {
+    const { living } = runHour(littered, config);
+    const { feeds } = ledger('ammonia', hour);
+    const perNitrogen = POOLS.map((pool) => {
+      const { grams, nutrients } = organicPool(living, pool);
+      return amount(feeds, 'decomposition', pool) / ((amount(ledger(pool, hour).drains, 'decomposition', pool) * nutrients.nitrate) / grams);
+    });
+    for (const ratio of perNitrogen) expect(ratio / perNitrogen[0]!).toBeCloseTo(1, 10);
+  });
+
+  it('owes for each pool in step with what it breathed, more in the filter, and pays out of the oxygen', () => {
+    const owed = ledger('oxygenOwed', hour);
+    const oxygen = ledger('oxygen', hour);
+    const airless = (pool: string): number => amount(owed.feeds, 'airless-rot', pool) / amount(oxygen.drains, 'decomposition', pool);
+    for (const pool of POOLS) expect(airless(pool) / airless('food')).toBeCloseTo(1, 10);
+    expect(airless('debris')).toBeGreaterThan(airless('food'));
+    const { water } = runHour(littered, config).living.resources;
+    expect(amount(owed.drains, 'airless-rot') / (amount(oxygen.drains, 'airless-rot') * water)).toBeCloseTo(1, 12);
+  });
+
+  it('tells what the fish ate of the bodies from what the colonies did', () => {
+    const { livestock } = runHour(littered, config);
+    const { drains } = ledger('carrion', hour);
+    const [colony] = livestock.colonies;
+    expect(amount(drains, 'scavenging', 'fish') / livestock.eaten.reduce((sum, { carrion }) => sum + carrion.grams, 0)).toBeCloseTo(1, 12);
+    expect(amount(drains, 'scavenging', 'colonies') / colony!.eaten.carrion.grams).toBeCloseTo(1, 12);
+  });
+});
+
 describe('a ledger of the bed', () => {
   const entries = Object.entries(BED_STOCKS) as [keyof typeof BED_STOCKS, (typeof BED_STOCKS)[keyof typeof BED_STOCKS]][];
   const amount = (rows: readonly LedgerRow[], cause: string): number => rows.find((row) => row.cause === cause)?.amount ?? 0;
@@ -110,22 +182,33 @@ describe('a ledger of the bed', () => {
 
   const bare = createSimulation({ tankCapacity: 60, substrate: { type: 'aqua_soil' } }, 1);
 
-  it('has no roots in an unplanted one, and closes on the leak', () => {
+  it('has no roots in an unplanted one, and closes on what it trades with the water', () => {
     const hour = passHour(bare, config);
-    for (const [stock] of entries) {
+    for (const [stock, nutrient] of entries) {
       const bed = ledger(stock, hour);
+      const trade = nutrient === 'phosphate' || nutrient === 'iron' ? 'substrate-binding' : 'substrate-leak';
       expect(bed.feeds).toEqual([]);
-      expect(bed.drains.map(({ cause }) => cause)).toEqual(['substrate-leak']);
+      expect(bed.drains.map(({ cause }) => cause)).toEqual([trade]);
       expect(Math.abs(bed.unaccounted)).toBeLessThan(1e-12);
     }
   });
 
-  it('takes in whatever the bed binds from the water, and leaves in the open what nothing names', () => {
+  it('takes in the phosphate and the iron it binds from the water', () => {
+    const dosed = { ...bare, resources: { ...bare.resources, phosphate: 500, iron: 50 } };
+    const hour = passHour(dosed, config);
+    for (const [stock, nutrient] of [['bedPhosphate', 'phosphate'], ['bedIron', 'iron']] as const) {
+      const bed = ledger(stock, hour);
+      expect(bed.feeds.map(({ cause }) => cause)).toEqual(['substrate-binding']);
+      expect(bed.feeds[0]!.amount).toBe(amount(ledger(nutrient, hour).drains, 'substrate-binding'));
+      expect(gap(bed)).toBeLessThan(1e-12);
+    }
+  });
+
+  it('leaves in the open what nothing names', () => {
     const hour = passHour(bare, config);
-    const bound = { tier: 'immediate', resource: 'phosphate', delta: -2, source: 'substrate-binding' } as const;
-    const bed = ledger('bedPhosphate', { ...hour, transfers: [...hour.transfers, bound] });
-    expect(bed.feeds).toEqual([{ cause: 'substrate-binding', amount: 2 }]);
-    expect(bed.unaccounted).toBeCloseTo(-2, 12);
+    const bed = ledger('bedPhosphate', { ...hour, transfers: hour.transfers.filter(({ source }) => source !== 'substrate-binding') });
+    expect(bed.drains).toEqual([]);
+    expect(bed.unaccounted).toBe(bed.after - bed.before);
   });
 });
 
