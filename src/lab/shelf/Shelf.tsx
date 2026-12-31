@@ -11,7 +11,7 @@ import { freshState } from '../grow/fresh.js';
 import { useFresh } from '../tank/useFresh.js';
 import type { LabTank } from '../terms.js';
 import { Mark } from '../theme/Mark.js';
-import { fittedTo } from '../hands/record.js';
+import { fittedTo } from '../hands/fitted.js';
 import { NAMES, SHELVES } from './captions.js';
 import './shelf.css';
 

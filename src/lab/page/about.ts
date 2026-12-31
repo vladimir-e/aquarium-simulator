@@ -28,6 +28,7 @@ import {
 import { drawingOf, isAnimal, type Species } from '../draw/catalogue.js';
 import { DAY, capital, lasting, listed, uncapital } from '../figures.js';
 import { lastDayOf, type Lived } from '../lenses/condition.js';
+import { livesOn } from '../lenses/limits.js';
 
 const NUMBERS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'];
 const inWords = (count: number): string => NUMBERS[count] ?? `${count}`;
@@ -77,11 +78,11 @@ function preyOf(species: FishSpecies, reach: number, { fish, colonies }: Simulat
   return { caught, quick: named(older.filter((one) => !isCaught(one))).filter((name) => !caught.includes(name)) };
 }
 
-function mouthSays(species: FishSpecies, reach: number, state: SimulationState, isOne: boolean): string {
+function mouthSays(species: FishSpecies, reach: number, state: SimulationState, isOne: boolean): string | null {
   const { caught, quick } = preyOf(species, reach, state);
   const mouth = `${isOne ? 'Its' : 'The largest'} mouth takes anything under ${sayLength(reach)}`;
   if (caught.length > 0) return `${mouth}: here that is ${listed(caught)}`;
-  return quick.length > 0 ? `${mouth}, and ${listed(quick)} would fit but are too quick for it` : `${mouth}, and nothing grown here is that small`;
+  return quick.length > 0 ? `${mouth}, and ${listed(quick)} would fit but are too quick for it` : null;
 }
 
 function ofFish(species: FishSpecies, tank: Lived): string {
@@ -97,7 +98,8 @@ function ofFish(species: FishSpecies, tank: Lived): string {
   const fryCalled = fry.length === 1 ? 'the one fry' : `the ${uncapital(inWords(fry.length))} fry`;
   const olderCalled = older.length === 1 ? 'the older one' : 'the older ones';
   const grows = older.length === 0 || fry.length === 0 ? sizeSays(own, tank, isOne ? 'It' : 'They') : `${capital(sizeSays(older, tank, olderCalled))}; ${sizeSays(fry, tank, fryCalled)}`;
-  return `${isOne ? `One, ${sayGrams(grams)} and ${sayLength(longest)} long` : `${inWords(own.length)} of them, ${sayGrams(grams)} together`}${share}. ${grows}. ${mouthSays(species, FISH_SPECIES_DATA[species].gape * longest, state, isOne)}.`;
+  const eats = mouthSays(species, FISH_SPECIES_DATA[species].gape * longest, state, isOne);
+  return `${isOne ? `One, ${sayGrams(grams)} and ${sayLength(longest)} long` : `${inWords(own.length)} of them, ${sayGrams(grams)} together`}${share}. ${grows}.${eats ? ` ${eats}.` : ''}`;
 }
 
 export const EATS: Record<ColonyFood, string> = {
@@ -114,7 +116,7 @@ const TELLING = 0.1;
 const TOLD = 3;
 
 /** What a colony ate in its last day, the most of it first. */
-function eatenBy(species: ColonySpecies, tank: Lived): [ColonyFood, number][] {
+export function eatenBy(species: ColonySpecies, tank: Lived): [ColonyFood, number][] {
   const all = new Map<ColonyFood, number>();
   for (const { ate = {} } of lastDayOf(tank, species, species)) for (const [food, grams] of Object.entries(ate) as [ColonyFood, number][]) all.set(food, (all.get(food) ?? 0) + grams);
   return [...all].sort((a, b) => b[1] - a[1]);
@@ -170,7 +172,7 @@ function ofPlant(species: PlantSpecies, state: SimulationState): string {
   const count = sizes.length;
   const kind = dim <= SHADE ? 'A shade plant' : dim >= BRIGHT ? 'It wants a bright lamp' : 'It wants a middling lamp';
   const grown = Math.min(...sizes) >= GROWN ? 'full grown' : `${Math.round(mean(sizes))}% grown${count > 1 ? ' on average' : ''}`;
-  return `${inWords(count)} ${STANDS[growthForm][count === 1 ? 1 : 0]}, ${grown}. ${kind}, rated to live on ${dim} PAR for eight hours a day. ${feedsBy(species, state)}.`;
+  return `${inWords(count)} ${STANDS[growthForm][count === 1 ? 1 : 0]}, ${grown}. ${kind}: ${livesOn(species, state).toFixed(0)} PAR keeps it alive${state.equipment.light.enabled ? `, burning ${state.equipment.light.schedule.duration} hours a day` : ''}. ${feedsBy(species, state)}.`;
 }
 
 /** What a species is in this tank, in a few plain sentences off its state, its last day and the engine's own data on the species. */

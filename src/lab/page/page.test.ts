@@ -12,15 +12,16 @@ import { ROWS, causeOf } from '../lenses/causes.js';
 import { JUDGED, outOf, type Judged } from '../lenses/judging.js';
 import { mendFor, toMend } from '../lenses/lead.js';
 import { LENS_IDS, lensOf } from '../lenses/lenses.js';
+import { speciesHeld } from '../lenses/species.js';
 import { TALLIED } from '../run/days.js';
 import { STOCKS } from '../run/hour.js';
 import { carried, handled } from '../tank/tank.js';
 import type { LabTank } from '../terms.js';
 import { BUSY, fishOf, labTankOf, livedDay, tankOf } from '../testing.js';
-import { HOLDS, balanceOf, unitOf, rowName, thisDay, thisHour } from './balance.js';
-import { headOf, isPlace, lensAt, parentOf, placeOf, stretchesOf, type Place } from './places.js';
+import { HOLDS, balanceOf, unitOf, rowName, thisDay } from './balance.js';
+import { headOf, isPlace, leadsTo, lensAt, parentOf, placeOf, stretchesOf, type Place } from './places.js';
+import { figureHeight, sayNone } from './Figure.js';
 import { adviceOn, remediesFor, type Remedy, type Tried } from './remedies.js';
-import { shownFor } from './Section.js';
 import { SETS } from './sets.js';
 import { STRETCHES, WORDS } from './words.js';
 
@@ -88,12 +89,30 @@ describe('every reading the engine records', () => {
   });
 });
 
-it('every lens opens on the reading its trace follows', () => {
+it('every lens opens on the reading its trace follows, and Life on who lives here', () => {
   for (const id of LENS_IDS) {
     const followed = lensOf(id).trace.map(({ gauge }) => (GAUGES[gauge] as Gauge).of);
-    expect(followed).toContain(headOf(id));
-    expect(lensAt(headOf(id))).toBe(id);
+    for (const tank of TANKS) {
+      const head = headOf(id, tank);
+      const [first] = speciesHeld(tank);
+      if (id === 'life' && first) expect(head).toBe(first.species);
+      else expect(followed).toContain(head);
+      expect(lensAt(head)).toBe(id);
+    }
   }
+});
+
+it('what a reading moves leads to a creature that is here, or to a reading this tank has', () => {
+  for (const tank of TANKS) {
+    const here = speciesHeld(tank).map(({ species }) => species as string);
+    for (const id of READING_IDS) {
+      for (const to of WORDS[id].moves) {
+        const link = leadsTo(to, tank);
+        if (link) expect(here.includes(link.place) || GAUGES[gaugeOf(link.place as ReadingId)].read(tank.state) !== null).toBe(true);
+      }
+    }
+  }
+  expect(leadsTo('fish_health', labTankOf(tankOf({}, { type: 'addColony', species: 'nerite', count: 4 })))).toBeNull();
 });
 
 it('every figure on a tank leads somewhere on the page', () => {
@@ -133,7 +152,7 @@ describe('a balance', () => {
       for (const id of Object.keys(HOLDS) as ReadingId[]) {
         const balance = balanceOf(id, tank);
         if (!balance) continue;
-        const { feeds, drains, spans, deeds, came, went, per } = balance;
+        const { feeds, drains, spans, deeds, per } = balance;
         for (const part of [...feeds, ...drains]) {
           expect(part.pace).toHaveLength(spans.length);
           expect(Math.min(part.now, ...part.pace)).toBeGreaterThanOrEqual(0);
@@ -143,9 +162,8 @@ describe('a balance', () => {
         const hours = per === 'day' ? 24 : 1;
         const drawn = (parts: typeof feeds): number => sum(parts.flatMap(({ pace }) => pace.map((each, step) => (each * Math.max(1, spans[step]!.until - spans[step]!.from)) / hours)));
         const done = (side: 'feeds' | 'drains'): number => sum(deeds.filter((deed) => deed.side === side).map(({ amount }) => amount));
-        for (const [side, parts, all] of [['feeds', feeds, came], ['drains', drains, went]] as const) {
-          const told = drawn(parts) + done(side);
-          expect([id, side, Math.abs(all - recorded(id, side, tank)) <= 1e-9 * (1 + all)]).toEqual([id, side, true]);
+        for (const [side, parts] of [['feeds', feeds], ['drains', drains]] as const) {
+          const [told, all] = [drawn(parts) + done(side), recorded(id, side, tank)];
           expect([id, side, told <= all * 1.0001 + 1e-9, all - told < 0.02 * all + 0.1]).toEqual([id, side, true, true]);
         }
       }
@@ -157,12 +175,6 @@ describe('a balance', () => {
     const names = [...balanceOf('rotting', tank)!.feeds, ...balanceOf('rotting', tank)!.drains].map(({ name }) => name);
     expect(names).not.toContain(ROWS['settling/waste']);
     expect(balanceOf('mulm', tank)!.feeds.map(({ name }) => name)).toContain(ROWS['settling/waste']);
-  });
-
-  it('has the hour’s rows stay put as the clock runs', () => {
-    const tank = freshTank('community');
-    const next = carried(tank, carryOn(lifeOf(tank), tank.state.tick + 1));
-    for (const id of ['no2', 'o2', 'kh', 'aob'] as const) expect(new Set(thisHour(id, next)!.entries.map(({ name }) => name))).toEqual(new Set(thisHour(id, tank)!.entries.map(({ name }) => name)));
   });
 
   it('tells what goes by the day over the same day as its rows, and as the tank itself went', () => {
@@ -182,25 +194,24 @@ describe('a balance', () => {
         const net = sum(balance.feeds.map(({ now }) => now)) - sum(balance.drains.map(({ now }) => now));
         const gross = sum([...balance.feeds, ...balance.drains].map(({ now }) => now));
         expect(balance.per).toBe('day');
-        expect([id, Math.abs(sum(thisHour(id, tank)!.entries.filter(({ name }) => name !== ROWS.keeper && name !== ROWS.hand).map(({ amount }) => amount)) - net) <= 0.02 * gross + 1e-9]).toEqual([id, true]);
         if (i >= 4) expect([id, Math.abs(holds[id](tank.state)! - holds[id](at[i - 4]!.state)! - net) <= 0.03 * gross]).toEqual([id, true]);
       }
     }
   });
 
-  it('calls no part of a day a whole one', () => {
+  it('is drawn as nothing where all there was of it is nothing, and shorter for a tank with no thirty days behind it', () => {
     const young = labTankOf(tankOf({ filter: { enabled: true } }, { type: 'doseAmmonia', ppm: 2 }));
-    const lived = (hours: number): LabTank => carried(young, carryOn(lifeOf(young), young.state.tick + hours));
-    expect(thisHour('aob', lived(6))!.heading).toBe('The last 6 hours, in billions of cells');
-    expect(shownFor(balanceOf('tan', lived(30))!)).toBe('30 hours');
-    expect(shownFor(balanceOf('tan', freshTank('community'))!)).toBe('ten days');
-    expect(thisHour('aob', lived(30))!.heading).toBe('The last day, in billions of cells');
+    const lived = carried(young, carryOn(lifeOf(young), young.state.tick + 6));
+    const height = (id: ReadingId, tank: LabTank): number => figureHeight(id, tank, balanceOf(id, tank));
+    expect(height('bodies', lived)).toBe(0);
+    expect(sayNone(lived)).toBe('None yet.');
+    expect(height('tan', lived)).toBeGreaterThan(0);
+    expect(height('tan', lived)).toBeLessThan(height('tan', freshTank('community')));
   });
 
   it('has a hand laid on the tank as something done in one go', () => {
     const tank = handled(freshTank('community'), { hand: 'waterChange', settings: { share: 0.5, vacuum: 0 } });
     expect(balanceOf('no3', tank)!.deeds).toContainEqual(expect.objectContaining({ name: 'You: water change', by: 'hand', side: 'drains', tick: tank.state.tick }));
-    expect(thisHour('no3', tank)!.entries.find(({ name }) => name === ROWS.hand)!.amount).toBeLessThan(0);
   });
 });
 
@@ -356,9 +367,50 @@ describe('what to do', () => {
 
   it('is nothing wrong only for a reading that has a band', () => {
     const calm = labTankOf(tankOf({ filter: { enabled: true } }, ...fishOf(2, 'neon_tetra')));
-    expect(adviceFor('no3', calm).says).toContain('Nothing is wrong');
-    expect(adviceFor('aob', calm).says ?? '').not.toContain('wrong');
+    expect(adviceFor('no3', calm).says).toContain('It is in its band');
+    expect(adviceFor('aob', calm).says ?? '').not.toContain('band');
   });
+
+  it('judges a colony by itself, and not by a weaker one beside it', () => {
+    const state = tankOf({ filter: { enabled: true } }, { type: 'addColony', species: 'cherry_shrimp', count: 20 }, { type: 'addColony', species: 'nerite', count: 6 });
+    const low = { ...state, colonies: state.colonies.map((colony) => ({ ...colony, condition: colony.species === 'nerite' ? 20 : 50 })) };
+    const tank = labTankOf(low, { day: livedDay(low, () => ({ costs: { starvation: 0.3 } })) });
+    const left = forecast(lifeOf(tank));
+    const stood = left.weakest.cherry_shrimp!.map(() => 50);
+    const tried = (): Tried => ({ left: { ...left, weakest: { ...left.weakest, cherry_shrimp: stood } }, done: { ...left, weakest: { ...left.weakest, cherry_shrimp: stood.map((value, hour) => value + hour / 4) } } });
+    const [reading, species] = [adviceOn('cherry_shrimp_condition', tank, false, tried), adviceOn('cherry_shrimp', tank, false, tried)];
+    expect(species.answers.map(({ remedy }) => remedy.title)).toContainEqual(expect.stringMatching(/^Feed/));
+    expect(reading.answers).toEqual(species.answers);
+    expect(adviceOn('nerite_condition', tank, false, tried).answers).toEqual([]);
+  });
+
+  const switched = (tank: LabTank, hand: 'filter' | 'heater', hours: number): LabTank => {
+    const off = handled(tank, { hand, settings: { ...HANDS[hand].start(tank.state, tank.keeper) as object, enabled: false } });
+    return carried(off, carryOn(lifeOf(off), off.state.tick + hours));
+  };
+  const RUNNING = freshTank('community');
+
+  it('leads with starting what was stopped, with what that costs on the way', () => {
+    const tank = switched(RUNNING, 'filter', 72);
+    for (const place of ['filter_flow', 'media_nob', 'no2', 'o2'] as const) expect([place, handsIn(place, tank)[0]]).toEqual([place, 'filter']);
+    const [first] = adviceFor('no2', tank).answers;
+    const { left, done } = run(tank)(first!.remedy);
+    const peak = (hours: Hours): number => Math.max(...hours.map((value) => value ?? 0));
+    if (peak(done!.nitrite) > edgesOf(tank.state).nitrite!.high!.watch && peak(done!.nitrite) > 1.3 * peak(left!.nitrite)) expect(first!.cost).toMatch(/^Nitrite climbs to/);
+    expect(handsIn('temp', switched(RUNNING, 'heater', 72))[0]).toBe('heater');
+    expect(remediesFor(tank, 'no3').map(({ reach }) => reach.hand)).not.toContain('filter');
+  }, 60_000);
+
+  it('is nothing that leaves fewer bacteria', () => {
+    const tried = run(RUNNING);
+    for (const place of ['aob', 'nob', 'media_aob', 'media_nob', 'nitrosomonas', 'comammox'] as const) {
+      const gauge = gaugeOf(place);
+      for (const { remedy } of adviceOn(place, RUNNING, false, tried).answers) {
+        const { left, done } = tried(remedy);
+        expect([place, remedy.title, done![gauge].at(-1)! > left![gauge].at(-1)!]).toEqual([place, remedy.title, true]);
+      }
+    }
+  }, 60_000);
 
   it('waits for every act to be tried, and for the clock to stop', () => {
     expect(adviceOn('tan', FOUL, false, () => ({ left: undefined, done: undefined })).says).toMatch(/^Trying/);

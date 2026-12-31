@@ -1,7 +1,8 @@
 import { forwardRef, startTransition, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { lensOf } from '../lenses/lenses.js';
 import type { LabTank } from '../terms.js';
-import { headOf, isSpecies, lensAt, stretchesOf, type Place } from './places.js';
+import type { Species } from '../draw/catalogue.js';
+import { isSpecies, lensAt, stretchesOf, type Place } from './places.js';
 import type { Remedy } from './remedies.js';
 import { Section } from './Section.js';
 import { SpeciesSection } from './Species.js';
@@ -62,6 +63,8 @@ export const Page = forwardRef<
   /** Asked for before it was on the page, which is behind its tank while nobody reads it. */
   const awaited = useRef<Place | null>(null);
   const [near, setNear] = useState<ReadonlySet<string>>(new Set());
+  /** Those gone into, each drawn large from then on: nothing on the page shrinks while it is read. */
+  const [large, setLarge] = useState<ReadonlySet<Species>>(() => new Set(opensAt && isSpecies(opensAt) ? [opensAt] : []));
   const stretches = useMemo(() => stretchesOf(tank), [tank]);
   const order = stretches.flatMap(({ places }) => places);
   const layout = order.join();
@@ -69,7 +72,8 @@ export const Page = forwardRef<
   const land = useCallback((place: Place, { atHead = false, isSmooth = false }: Landing = {}): void => {
     const from = page.current!;
     const at = (there: Place): HTMLElement | null => from.querySelector(`[data-place="${there}"]`);
-    const section = at(place) ?? at(headOf(lensAt(place)))!;
+    const section = at(place) ?? from.querySelector<HTMLElement>(`[data-stretch="${lensAt(place)}"] [data-place]`)!;
+    if (isSpecies(place)) setLarge((before) => (before.has(place) ? before : new Set([...before, place])));
     awaited.current = at(place) ? null : place;
     const isFirst = section.previousElementSibling?.matches('.stretch-head') === true;
     const target = atHead && isFirst ? section.parentElement! : section;
@@ -183,7 +187,7 @@ export const Page = forwardRef<
             </header>
             {places.map((place, i) =>
               isSpecies(place) ? (
-                <SpeciesSection key={place} species={place} tank={tank} isNear={near.has(place)} {...{ isRunning, tried, doing }} />
+                <SpeciesSection key={place} species={place} tank={tank} isNear={near.has(place)} isLead={i === 0} isLarge={i === 0 || large.has(place)} {...{ isRunning, tried, doing }} />
               ) : (
                 <Section key={place} reading={place} tank={tank} isNear={near.has(place)} isLead={i === 0} {...{ isRunning, tried, doing }} />
               )

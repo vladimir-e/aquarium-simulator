@@ -41,13 +41,15 @@ import { limitsOf, lightOf, type Limit } from '../lenses/limits.js';
 import { once } from '../once.js';
 import { sayGrams, sayLength } from './about.js';
 
-/** What of an organism's a row tells, by the mark it is drawn with. */
-export type Mark = 'gut' | 'reserve' | 'brood' | 'taken' | 'store';
+/** What of an organism's a row tells, by the colour it is drawn in. */
+export type Mark = 'gut' | 'reserve' | 'brood' | 'taken';
 
 export interface Held {
   name: string;
   value: string;
   mark?: Mark;
+  /** Its value is a remark and no figure. */
+  isWords?: boolean;
   /** 0–1, for what has a full. */
   level?: number;
 }
@@ -59,21 +61,22 @@ const percent = (share: number): string => `${Math.round(100 * share)}%`;
 const clamped = (share: number): number => Math.max(0, Math.min(1, share));
 
 /** Points a harm has to have taken in the last day to stain. */
-const STAINS = 0.05;
+export const STAINS = 0.05;
 
-/** The harm that took most from it in its last day; none where nothing took a figure's worth. */
+/** The harm that took most from it in its last day, its age aside; none where nothing took a figure's worth. */
 export function worstHarm(tank: Lived, species: Species): string | null {
   const id = memberOf(tank, species);
-  const [first] = (id && tollOn(tank, species, id)?.costs) || [];
-  return first && first.points >= STAINS ? first.by : null;
+  const costs = (id && tollOn(tank, species, id)?.costs) || [];
+  return costs.find(({ by, points }) => by !== 'age' && points >= STAINS)?.by ?? null;
 }
 
 /** What it has taken up nearest to harming it. */
-function takenUp(limits: Limit[]): { row: Held; share: number } | null {
+export function takenUp(limits: Limit[]): { limit: Limit; name: string; row: Held; share: number } | null {
   const loads = limits.flatMap((limit) => (limit.carried === undefined ? [] : [{ limit, share: limit.carried / limit.harmed.high! }]));
   if (loads.length === 0) return null;
   const { limit, share } = loads.reduce((a, b) => (b.share > a.share ? b : a));
-  return { share, row: { name: `${limit.harm === 'ammonia' ? 'Ammonia' : limit.name} taken up, of what harms it`, value: percent(share), mark: 'taken', level: clamped(share) } };
+  const name = limit.harm === 'ammonia' ? 'Ammonia' : limit.name;
+  return { limit, name, share, row: { name: `${name} taken up, of what harms it`, value: percent(share), mark: 'taken', level: clamped(share) } };
 }
 
 function broodOf(fish: Fish, { clutches }: SimulationState): { row: Held; built: number } | null {
@@ -152,7 +155,7 @@ function ofPlant(state: SimulationState, at: number, stain: PlantLevels['stain']
     rows: [
       { name: 'Light, of what it needs', value: `${Math.round(100 * light.needShare)}%` },
       reserveRow(reserve),
-      ...(Object.keys(STORES) as (keyof NutrientVector)[]).map((store): Held => ({ name: STORES[store], value: `${percent(fills[store])} full`, mark: 'store', level: clamped(fills[store]) })),
+      ...(Object.keys(STORES) as (keyof NutrientVector)[]).map((store): Held => ({ name: STORES[store], ...(fills[store] > OVER_FULL ? { value: 'more than it can use', isWords: true } : { value: `${percent(fills[store])} full` }), level: clamped(fills[store]) })),
       { name: 'Standing', value: `${sayLength(light.heightCm)} tall` },
       { name: 'Plantlet', value: `${percent(built)} built`, mark: 'brood', level: built },
     ],

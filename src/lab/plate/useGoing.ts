@@ -2,7 +2,8 @@ import { startTransition, useCallback, useEffect, useRef, useState, type RefObje
 import { useLocation } from 'wouter';
 import type { PresetId } from '../../presets/index.js';
 import type { PageHandle } from '../page/Page.js';
-import { headOf, lensAt, type Place } from '../page/places.js';
+import { lensAt, type Place } from '../page/places.js';
+import type { LensId } from '../lenses/lenses.js';
 import { useLab } from '../tank/context.js';
 
 /** Milliseconds after a tank opens its page is laid out, out of sight, so that going in finds it ready. */
@@ -27,7 +28,7 @@ export interface Going {
  * for. One that is not here, or is no longer, stands for the head of its lens.
  * `isRead` is false while something else is over the page.
  */
-export function useGoing(id: PresetId, asked: Place | null, isHere: (place: Place) => boolean, isRead: boolean): Going {
+export function useGoing(id: PresetId, asked: Place | null, isHere: (place: Place) => boolean, headOf: (lens: LensId) => Place, isRead: boolean): Going {
   const [, navigate] = useLocation();
   const follow = useLab((lab) => lab.follow);
   const page = useRef<PageHandle>(null);

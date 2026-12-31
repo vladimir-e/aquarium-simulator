@@ -23,13 +23,13 @@ import {
   type VitalityResult,
 } from '../../index.js';
 import { PRESETS } from '../../presets/index.js';
-import type { Side } from '../bands/bands.js';
+import { isOut, type Side } from '../bands/bands.js';
 import { drawCleared, type Organ } from '../draw/anatomy.js';
 import { ANIMALS, PLANTS, isAnimal, type AnimalSpecies, type Species } from '../draw/catalogue.js';
 import { drawClearedPlant, type LeafPlace } from '../draw/foliage.js';
 import { freshTank } from '../grow/fresh.js';
 import { carryOn, lifeOf } from '../hands/keeping.js';
-import { memberOf, tollOn } from '../lenses/condition.js';
+import { hungerOf, memberOf, tollOn } from '../lenses/condition.js';
 import { HARM_AT, LEAF_PLACES, ORGANS } from '../lenses/harms.js';
 import { isEdged, lightOf, limitsOf, type Limit } from '../lenses/limits.js';
 import { speciesHeld } from '../lenses/species.js';
@@ -42,7 +42,8 @@ import { aboutSpecies } from './about.js';
 import { movedPoints } from './balance.js';
 import { STORES, bodyOf } from './holds.js';
 import { reachesOf } from './Limits.js';
-import { lightSteps } from './Organism.js';
+import { lightSteps } from './Planted.js';
+import { leadersOn } from './parts.js';
 import { stretchesOf } from './places.js';
 
 const FISH = Object.keys(FISH_SPECIES_DATA) as (keyof typeof FISH_SPECIES_DATA)[];
@@ -70,9 +71,11 @@ const channels = (): { animals: VitalityResult[]; plants: VitalityResult[] } => 
 const keysOf = (results: readonly VitalityResult[], side: 'stressors' | 'benefits'): string[] => [...new Set(results.flatMap(({ breakdown }) => breakdown[side].map(({ key }) => key)))];
 
 describe('a section for every species', () => {
-  it('is on the page of every tank that has one, after how the fish are', () => {
+  it('is on the page of every tank that has one, and Life opens on it', () => {
     for (const tank of TANKS) {
       const { places } = stretchesOf(tank).find(({ lens }) => lens === 'life')!;
+      const [first] = speciesHeld(tank);
+      if (first) expect(places[0]).toBe(first.species);
       for (const { species } of speciesHeld(tank)) {
         expect(places).toContain(species);
         expect(aboutSpecies(species, tank)).toMatch(/^[A-Z0-9].*\.$/);
@@ -105,7 +108,7 @@ describe('every channel the engine moves a condition by', () => {
       (harm) => `The harm '${harm}' has no words: add \`${harm}: '…'\` to HARMS in src/lab/lenses/tolls.ts.`
     );
     missing(
-      onAnimals.filter((harm) => !HARM_AT[harm]?.organ),
+      onAnimals.filter((harm) => harm !== 'age' && !HARM_AT[harm]?.organ),
       (harm) => `The harm '${harm}' has no place on an animal: add \`${harm}: { reading, organ }\` to HARM_AT in src/lab/lenses/harms.ts.`
     );
     missing(
@@ -166,12 +169,26 @@ describe('the cleared organism', () => {
     }
   });
 
+  it('has a leader to its gut, its reserve and its gills, and to where it is stained', () => {
+    for (const tank of TANKS) {
+      for (const { species } of speciesHeld(tank)) {
+        if (!isAnimal(species)) continue;
+        const leaders = leadersOn(species, tank, bodyOf(tank, species)!);
+        expect(Object.keys(leaders)).toEqual(expect.arrayContaining(['aside', 'gills', 'gut', 'reserve']));
+        for (const { title, line } of Object.values(leaders)) expect(`${title} ${line}`).not.toMatch(/undefined|NaN/);
+        expect(Object.values(leaders).some(({ isWrong }) => isWrong)).toBe(bodyOf(tank, species)!.levels.stain !== null || isOut(hungerOf(tank, species)));
+      }
+    }
+  });
+
   it('is stained where its worst harm is done, and nowhere where nothing harms it', () => {
     const { state } = labTankOf(tankOf({}, ...fishOf(3, 'neon_tetra'), { type: 'addPlant', species: 'anubias', initialSize: 40 }));
     const stained = (harm: string, species: Species): unknown => bodyOf(labTankOf(state, { day: livedDay(state, () => ({ costs: { [harm]: 0.3, gh: 0.1 } })) }), species)!.levels.stain;
     expect(stained('nitrite', 'neon_tetra')).toBe('gills');
     expect(stained('temperature', 'neon_tetra')).toBe('body');
     expect(stained('light', 'anubias')).toBe('crown');
+    expect(bodyOf(labTankOf(state, { day: livedDay(state, () => ({ costs: { age: 0.3 } })) }), 'neon_tetra')!.levels.stain).toBeNull();
+    expect(bodyOf(labTankOf(state, { day: livedDay(state, () => ({ costs: { age: 0.3, nitrite: 0.1 } })) }), 'neon_tetra')!.levels.stain).toBe('gills');
     expect(bodyOf(labTankOf(state, { day: livedDay(state, () => ({ earned: 0.1 })) }), 'neon_tetra')!.levels.stain).toBeNull();
   });
 

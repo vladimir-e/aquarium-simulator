@@ -15,7 +15,7 @@ const pressed =
 
 function Vessel({ vessel, scale, isBare, onGo }: { vessel: PlacedVessel; scale: number; isBare: boolean; onGo: () => void }): ReactElement {
   const clip = useId();
-  const { x, y, radius: r, value, unit, name, severity, fill, ticks, nameBox } = vessel;
+  const { id, x, y, radius: r, value, unit, name, severity, fill, ticks, nameBox } = vessel;
   const surface = fill === null ? null : y + r - 2 * r * fill;
   const across = (level: number): number => Math.sqrt(Math.max(9, r * r - (level - y) ** 2));
   return (
@@ -33,6 +33,11 @@ function Vessel({ vessel, scale, isBare, onGo }: { vessel: PlacedVessel; scale: 
       <text className="value" x={x} y={y + (isBare ? 6 * scale : unit ? 2.5 : 6)} textAnchor="middle" style={{ fontSize: (value.length > 5 ? 14 : r > 28 * scale ? 18 : 16) * scale }}>
         {value}
       </text>
+      {isBare && id === 'light' && (
+        <text className="unit" x={x} y={y + 19 * scale} textAnchor="middle" style={{ fontSize: 11 * scale }}>
+          {unit}
+        </text>
+      )}
       {!isBare && (
         <>
           <text className="unit" x={x} y={y + 15} textAnchor="middle">

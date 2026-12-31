@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import { useId, type ReactElement } from 'react';
 import type { ReadingId } from '../../readings/index.js';
 import { drawingOf, proportion, type Species } from '../draw/catalogue.js';
 import { capital } from '../figures.js';
@@ -9,6 +9,8 @@ import type { Place } from './places.js';
 import { Portrait } from './Portrait.js';
 
 const TRACK = 6;
+/** Pixels a bar fades out over where its limit lies past the scale. */
+const RUNS_ON = 16;
 
 /** The scale some limits share: from the least any of them runs to, to the most. */
 function scaleOf(limits: readonly Limit[]): readonly [number, number] {
@@ -32,37 +34,52 @@ function Range({ limit, scale: [least, most], width, height, isShared = false }:
   const { kept, harmed, stands, carried } = limit;
   const [low, high] = [harmed.low === undefined ? 0 : x(harmed.low), harmed.high === undefined ? width : x(harmed.high)];
   const [from, to] = kept ? [kept.low === undefined ? low : x(kept.low), kept.high === undefined ? high : x(kept.high)] : [low, high];
+  const [clip, runsOn] = [useId(), harmed.high !== undefined && harmed.high > most];
   const bar = (is: string, a: number, b: number): ReactElement | null => (b - a > 1 ? <rect data-zone={is} x={a} y={y - TRACK / 2} width={b - a} height={TRACK} rx={TRACK / 2} /> : null);
   return (
     <svg className="range" width={width} height={height} aria-hidden="true">
-      {bar('past', 0, low - 1.5)}
-      {bar('past', high + 1.5, width)}
-      {bar('near', low, high)}
-      {bar('kept', from, to)}
+      {runsOn && (
+        <mask id={clip}>
+          <linearGradient id={`${clip}-out`}>
+            <stop offset={1 - RUNS_ON / width} stopColor="#fff" />
+            <stop offset="1" stopColor="#000" />
+          </linearGradient>
+          <rect width={width} height={height} fill={`url(#${clip}-out)`} />
+        </mask>
+      )}
+      <g {...(runsOn && { mask: `url(#${clip})` })}>
+        {bar('past', 0, low - 1.5)}
+        {bar('past', high + 1.5, width)}
+        {bar('near', low, high)}
+        {bar('kept', from, to)}
+      </g>
       {!isShared && <path className="water" data-past={isPast(limit) || undefined} d={`M${x(stands)} ${y - 8}v16`} />}
       {carried !== undefined && <circle cx={Math.max(5, Math.min(width - 5, x(carried)))} cy={y} r="4.6" data-past={isHarming(limit) || undefined} />}
     </svg>
   );
 }
 
-/** Everything in the water a species has a limit for, each on its own scale and leading to its reading. */
-export function Stands({ limits, onGo }: { limits: Limit[]; onGo: (place: Place) => void }): ReactElement {
+const BEST = 'The dark part is where it does best.';
+const hasBest = (limits: readonly Limit[]): boolean => limits.some(({ kept }) => kept !== undefined);
+
+/** Everything in the water a species has a limit for, each on its own scale and leading to its reading. In brief, as a column, its edges are drawn and not written. */
+export function Stands({ limits, isBrief, onGo }: { limits: Limit[]; isBrief: boolean; onGo: (place: Place) => void }): ReactElement {
   const hasLoads = limits.some(({ carried }) => carried !== undefined);
   return (
-    <div className="stands">
+    <div className="stands" data-brief={isBrief || undefined}>
       <h3>What it can stand</h3>
       <p className="label">
-        The line is where the water stands{hasLoads && <>, the dot <i className="dot" /> what its body has taken up</>}.
+        The line <i className="line" /> is the water{hasLoads && <>, the dot <i className="dot" /> what its body has taken up</>}.{!isBrief && hasBest(limits) && ` ${BEST}`}
       </p>
       {limits.map((limit) => (
-        <button key={limit.name} className="limit" data-to={limit.reading} data-past={isPast(limit) || isHarming(limit) || undefined} onClick={() => onGo(limit.reading)}>
+        <button key={limit.name} className="limit" data-to={limit.reading} data-past={isPast(limit) || isHarming(limit) || undefined} {...(isBrief && { title: sayLimit(limit) })} onClick={() => onGo(limit.reading)}>
           <span>{limit.name}</span>
-          <Range limit={limit} scale={scaleOf([limit])} width={160} height={22} />
+          <Range limit={limit} scale={scaleOf([limit])} width={isBrief ? 96 : 232} height={22} />
           <b className="figure">
             {limit.says(limit.stands)}
             <span className="label"> {limit.unit}</span>
           </b>
-          <span className="label">{sayLimit(limit)}</span>
+          {!isBrief && <span className="label">{sayLimit(limit)}</span>}
         </button>
       ))}
     </div>
@@ -70,6 +87,8 @@ export function Stands({ limits, onGo }: { limits: Limit[]; onGo: (place: Place)
 }
 
 const FACE = 30;
+/** Pixels across for the scale several species share. */
+const SHARED = 300;
 
 /** The limits of a reading everyone here has, one to a species: the one that harms, of two. */
 export const reachesOf = (reading: ReadingId, tank: LabTank): { species: Species; limit: Limit }[] =>
@@ -93,7 +112,7 @@ export function Reaches({ reading, tank, onGo }: { reading: ReadingId; tank: Lab
       <h3>What it reaches</h3>
       <p className="label">
         {carried === undefined ? (
-          `${isShared ? 'The line is where the water stands.' : 'Each line is what reaches the top of one.'} Harm begins where the red does.`
+          `${isShared ? 'The line is where the water stands.' : 'Each line is what reaches the top of one.'} Harm begins where the red does.${hasBest(rows.map(({ limit }) => limit)) ? ` ${BEST}` : ''}`
         ) : (
           <>
             Harm follows what a body has taken up <i className="dot" />, which trails the water <i className="line" />.
@@ -105,7 +124,7 @@ export function Reaches({ reading, tank, onGo }: { reading: ReadingId; tank: Lab
           <button key={species} className="limit" data-to={species} data-past={isHarming(limit) || undefined} onClick={() => onGo(species)}>
             <Portrait species={species} width={Math.min(FACE, 22 * proportion(species))} height={22} />
             <span>{capital(drawingOf(species).many)}</span>
-            <Range limit={limit} scale={scale} width={212} height={24} isShared={isShared} />
+            <Range limit={limit} scale={scale} width={SHARED} height={24} isShared={isShared} />
             <span className="label">{sayLimit(limit)}</span>
           </button>
         ))}

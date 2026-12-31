@@ -4,7 +4,7 @@
   top: 286px;
   width: 372px;
   height: 534px;
-  padding: 0 10px 12px;
+  padding: 0 10px;
   background: #f8fafb;
   border-right: 1px solid var(--hairline);
   overflow-y: auto;
@@ -12,13 +12,25 @@
   scrollbar-width: none;
 }
 
+.index::after {
+  content: '';
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: block;
+  height: 20px;
+  margin: 0 -10px;
+  background: linear-gradient(rgba(248, 250, 251, 0), var(--foot, #f8fafb));
+  pointer-events: none;
+}
+
 .index section {
   border-top: 1px solid var(--row-rule);
 }
 
 .index section[data-open] {
-  margin: 2px 0 4px;
-  padding-bottom: 5px;
+  margin: 2px 0;
+  padding-bottom: 4px;
   background: var(--plate);
   border: 1px solid var(--hairline);
   border-radius: var(--round);
@@ -29,6 +41,7 @@
 }
 
 .index .lens-name {
+  position: relative;
   display: grid;
   grid-template-columns: auto 1fr auto;
   gap: 8px;
@@ -37,6 +50,14 @@
   height: 44px;
   padding: 0 10px;
   line-height: 44px;
+}
+
+.index section[data-open] .lens-name {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  border-radius: var(--round) var(--round) 0 0;
+  background: var(--plate);
 }
 
 .index .lens-name b {
@@ -112,10 +133,6 @@
   white-space: nowrap;
 }
 
-.index .row .level[data-unbanded] i {
-  background: var(--ink-3);
-}
-
 .index .row[data-under] {
   padding-left: 20px;
   font-size: 13.5px;
@@ -154,11 +171,11 @@
 }
 
 .index [data-out],
-.index .row b:has(.stain) {
+.index .stain {
   color: var(--alizarin);
 }
 
-.index .row:has(.stain) .level i {
+.index .row:has([data-out]) .level i {
   background: var(--alizarin);
 }
 
@@ -218,7 +235,7 @@
   letter-spacing: -0.014em;
 }
 
-.page h3:not(.label) {
+.page h3 {
   font: 640 15px/1.2 var(--sans);
   letter-spacing: -0.003em;
 }
@@ -278,22 +295,23 @@
   text-wrap: pretty;
 }
 
-.reading[data-lead] h2 {
+:is(.reading, .species)[data-lead] h2 {
   font: 660 32px/1.1 var(--sans);
   letter-spacing: -0.02em;
 }
 
-.reading[data-lead] .value {
+:is(.reading, .species)[data-lead] .value {
   font-size: 38px;
   line-height: 1;
   letter-spacing: -0.02em;
+  font-variant-numeric: proportional-nums;
 }
 
 .reading[data-lead] .stand .value {
   color: var(--ink);
 }
 
-.reading[data-lead] .value .label {
+:is(.reading, .species)[data-lead] .value .label {
   font-size: 16px;
 }
 
@@ -507,60 +525,14 @@
   fill: var(--alizarin);
 }
 
-.closing {
-  margin: 4px 0 0 106px;
+.none {
+  margin-top: 14px;
+  font-size: 15.5px;
+  font-weight: 600;
 }
 
-.under {
-  display: grid;
-  grid-template-columns: 1fr 236px;
-  gap: 36px;
-  margin-top: 18px;
-}
-
-.under > :first-child {
-  min-width: 0;
-}
-
-.under .ledger {
-  max-width: 400px;
-}
-
-.ledger h3 {
-  margin-bottom: 4px;
-}
-
-.ledger dl > div {
-  display: grid;
-  grid-template-columns: 1fr 104px;
-  align-items: center;
-  height: 21.5px;
-  font-size: 14.5px;
-}
-
-.ledger dt {
-  white-space: nowrap;
-}
-
-.ledger dd {
-  display: grid;
-  grid-template-columns: 50px 1fr;
-  align-items: center;
-}
-
-.ledger dd i {
-  height: 8px;
-  border-radius: 2px 4px 4px 2px;
-  background: #8c9ba3;
-}
-
-.ledger [data-side='drains'] dd i {
-  background: var(--alcian);
-}
-
-.ledger dd b {
-  text-align: right;
-  font-weight: 620;
+:is(.stands, .reaches, .remedies) {
+  margin-top: 20px;
 }
 
 .behind {
@@ -577,17 +549,26 @@
   line-height: 1.3;
 }
 
+.remedies {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px 8px;
+}
+
+.remedies :is(h3, p) {
+  grid-column: 1 / -1;
+}
+
 .remedies p {
-  margin-top: 4px;
+  margin-top: -2px;
   line-height: 1.3;
 }
 
 .remedies button {
-  display: block;
-  width: 100%;
-  min-height: 48px;
-  margin-top: 6px;
-  padding: 7px 11px 8px;
+  display: flex;
+  flex-direction: column;
+  min-height: 52px;
+  padding: 8px 12px 9px;
   border-radius: 10px;
   background: var(--alcian-wash);
 }
@@ -606,23 +587,15 @@
 
 .remedies span {
   display: block;
-  margin-top: 1px;
-  font: 500 13px/1.2 var(--condensed);
-  color: #33637a;
+  margin-top: 2px;
+  font: 500 13px/1.25 var(--condensed);
+  color: #2b586e;
+  text-wrap: pretty;
 }
 
-.across {
-  margin-top: 16px;
-}
-
-.across .remedies {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 2px 8px;
-}
-
-.across .remedies :is(h3, p) {
-  grid-column: 1 / -1;
+.remedies .cost {
+  font-weight: 600;
+  color: var(--alizarin);
 }
 
 .moves {
@@ -650,6 +623,10 @@
   background: #cfe8f1;
 }
 
+.species .stand .verdict {
+  margin-bottom: 0;
+}
+
 .species h2 i {
   margin-left: 6px;
   font: italic 400 18px/1.2 var(--latin);
@@ -657,51 +634,139 @@
   color: var(--ink-3);
 }
 
-.species .value {
-  font-size: 27px;
+.laid {
+  margin-top: 10px;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: 218px 1fr 186px;
+  gap: 22px;
+  padding-top: 16px;
+  border-top: 1px solid var(--row-rule);
+}
+
+.columns > * {
+  margin-top: 0;
+  min-width: 0;
 }
 
 .organism {
   display: grid;
-  grid-template-columns: 252px 1fr 190px;
+  grid-template-columns: 252px 1fr 196px;
   gap: 28px;
   margin-top: 14px;
 }
 
+.organism .laid {
+  height: 212px;
+  margin-top: 0;
+}
+
 .organism figcaption {
-  margin-top: 4px;
+  margin-top: 8px;
   line-height: 1.3;
   text-wrap: pretty;
 }
 
-.planted {
+.specimen {
   position: relative;
+  display: block;
+  width: 752px;
 }
 
-.planted :is(canvas, svg) {
+.specimen :is(canvas, svg) {
   position: absolute;
   inset: 0;
 }
 
-.planted text {
+.specimen svg {
+  pointer-events: none;
+}
+
+.specimen text {
   font: 500 13px var(--condensed);
   fill: var(--ink-3);
 }
 
-.planted .par {
+.specimen.small g:not(.light-step) text {
+  font: 620 13px var(--sans);
+  fill: var(--ink);
+}
+
+.specimen g[data-wrong] text {
+  fill: var(--alizarin);
+}
+
+.specimen .par {
   font: 640 14px var(--sans);
   font-variant-numeric: tabular-nums;
   fill: var(--ink);
 }
 
-.planted path {
+.specimen .light-step path {
   stroke: var(--lamp);
+}
+
+.specimen g:not(.light-step) path {
+  stroke: var(--ink-2);
+  stroke-width: 1;
+}
+
+.specimen g:not(.light-step) path.halo {
+  stroke: #fff;
+  stroke-opacity: 0.72;
+  stroke-width: 3.5;
+}
+
+.specimen circle {
+  fill: #fff;
+  stroke: var(--ink-2);
+  stroke-width: 1.5;
+}
+
+.specimen g[data-wrong] path:not(.halo),
+.specimen g[data-wrong] circle {
+  stroke: var(--alizarin);
+}
+
+.told {
+  position: absolute;
+  height: 40px;
+  padding: 3px 10px 0;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  background: var(--leader, rgba(255, 255, 255, 0.95));
+  white-space: nowrap;
+}
+
+.told b {
+  display: block;
+  font: 620 13.5px/17px var(--sans);
+}
+
+.told span {
+  display: block;
+  font: 500 13px/15px var(--condensed);
+  color: var(--ink-2);
+}
+
+button.told:is(:hover, :active) {
+  border-color: #a9b6bd;
+}
+
+.told[data-wrong] {
+  border-color: #e583a8;
+}
+
+.told[data-wrong] b {
+  color: var(--alizarin);
 }
 
 .moved > :is(div, button) {
   display: grid;
-  grid-template-columns: 1fr 66px 38px;
-  gap: 8px;
+  grid-template-columns: 1fr 58px 36px;
+  gap: 6px;
   align-items: center;
   width: 100%;
   height: 28px;
@@ -735,6 +800,14 @@
 
 .moved [data-side='hurts'] b {
   color: var(--alizarin);
+}
+
+.moved [data-harm='age'] i {
+  background: var(--ink-3);
+}
+
+.moved [data-harm='age'] b {
+  color: inherit;
 }
 
 .moved .net {
@@ -775,34 +848,43 @@
 }
 
 .holds dl i {
-  --dye: #8fa9b5;
   position: absolute;
   left: 0;
   right: 0;
   bottom: 1px;
   height: 2.5px;
   border-radius: 2px;
-  background: linear-gradient(to right, var(--dye) calc(var(--level) * 100%), var(--row-rule) 0);
+  background: linear-gradient(to right, #8fa9b5 calc(var(--level) * 100%), var(--row-rule) 0);
 }
 
-.holds [data-mark='gut'] i {
+.holds [data-mark] dt::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--dye);
+}
+
+.holds [data-mark='gut'] {
   --dye: #c28f33;
 }
 
-.holds [data-mark='reserve'] i {
-  --dye: #e9b545;
+.holds [data-mark='reserve'] {
+  --dye: #efc565;
 }
 
-.holds [data-mark='brood'] i {
+.holds [data-mark='brood'] {
   --dye: #d98a4e;
 }
 
-.holds [data-mark='taken'] i {
+.holds [data-mark='taken'] {
   --dye: var(--alcian);
 }
 
 .range [data-zone='near'] {
-  fill: #e0e7ea;
+  fill: var(--near, #dbe3e7);
 }
 
 .range [data-zone='kept'] {
@@ -846,7 +928,7 @@
   background: var(--alcian);
 }
 
-.reaches .line {
+:is(.stands, .reaches) .line {
   display: inline-block;
   width: 2px;
   height: 12px;
@@ -858,18 +940,22 @@
   display: grid;
   align-items: center;
   width: 100%;
-  height: 25px;
+  height: 28px;
   border-radius: 6px;
   font-size: 14.5px;
 }
 
 .stands .limit {
-  grid-template-columns: 116px 160px 82px 1fr;
-  gap: 8px;
-  height: 24px;
+  grid-template-columns: 132px 232px 92px 1fr;
+  gap: 12px;
 }
 
-.stands .limit .label {
+.stands[data-brief] .limit {
+  grid-template-columns: 1fr 96px 74px;
+  gap: 8px;
+}
+
+.stands .limit span {
   white-space: nowrap;
 }
 
@@ -892,7 +978,7 @@
 }
 
 .reached .limit {
-  grid-template-columns: 30px 108px 212px 1fr;
+  grid-template-columns: 30px 124px 300px 1fr;
   gap: 8px;
 }
 
@@ -906,7 +992,7 @@
 
 .reached .stands-at {
   position: absolute;
-  left: calc(154px + var(--at) * 212px);
+  left: calc(170px + var(--at) * 300px);
   top: -3px;
   bottom: -3px;
   width: 1.6px;
@@ -918,4 +1004,3 @@
 .reached .stands-at[data-past] {
   background: var(--alizarin);
 }
-

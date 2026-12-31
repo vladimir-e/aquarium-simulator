@@ -46,6 +46,8 @@ export const Strip = memo(function Strip({ course, tick: now, height, hour, acro
     foot: low === undefined ? height : within(y(low)),
   }));
   const values = points.flat();
+  const first = held.find(({ isBanded }) => isBanded);
+  const began = values[0] && x(values[0].tick);
   const hasBeenOut = (side: 'low' | 'high'): boolean =>
     bands.some(({ from, until, [side]: edge }) => edge !== undefined && values.some(({ tick, value }) => tick >= from && tick <= until && (side === 'low' ? value < edge : value > edge)));
   const sides = [
@@ -54,6 +56,7 @@ export const Strip = memo(function Strip({ course, tick: now, height, hour, acro
   ] as const;
   return (
     <g className="strip" transform={`translate(${across} 0)`}>
+      {first && began !== undefined && began < first.from && <rect x={began} y={first.top} width={first.from - began} height={Math.max(0, first.foot - first.top)} fill="var(--band)" />}
       {held.map(({ from, width, isBanded, top, foot }) => isBanded && <rect key={from} x={from} y={top} width={width} height={Math.max(0, foot - top)} fill="var(--band)" />)}
       <path className="ink" d={line} />
       {sides.map(

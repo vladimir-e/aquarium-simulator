@@ -69,6 +69,13 @@
     visibility 0s;
 }
 
+.plate:not([data-in]) :is(.finding, .systems) {
+  transition:
+    opacity 0.22s 0.2s,
+    transform var(--move),
+    visibility 0s;
+}
+
 .plate[data-in] :is(.finding, .systems, .keeper-line, .unsaved) {
   opacity: 0;
   visibility: hidden;
@@ -107,12 +114,13 @@
   gap: 14px;
 }
 
-.plate[data-in] :is(.mark-name, .maker .rule) {
-  opacity: 0;
+:is(.mark-name, .maker .rule) {
+  transition: opacity 0.22s 0.3s;
 }
 
-:is(.mark-name, .maker .rule) {
-  transition: opacity 0.22s;
+.plate[data-in] :is(.mark-name, .maker .rule) {
+  opacity: 0;
+  transition: opacity 0.08s;
 }
 
 .tank-name {
@@ -127,8 +135,8 @@
   opacity: 0;
   visibility: hidden;
   transition:
-    opacity 0.2s,
-    visibility 0s 0.2s;
+    opacity 0.12s,
+    visibility 0s 0.12s;
 }
 
 .plate[data-in] .index {
@@ -193,6 +201,16 @@
   }
 }
 
+.waterline {
+  animation: appear 0.2s;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
 .flyer {
   position: absolute;
   left: 0;
@@ -230,7 +248,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .plate :is(.camera, .large, .corner, .finding, .systems, .keeper-line, .unsaved, .mark-name, .rule, .tank-name, .index, .page, .whole-tank, .act-band) {
+  .plate :is(.camera, .large, .corner, .finding, .systems, .keeper-line, .unsaved, .mark-name, .rule, .tank-name, .index, .page, .whole-tank, .act-band, .waterline) {
     transition: none !important;
     animation: none !important;
   }

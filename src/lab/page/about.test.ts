@@ -58,9 +58,9 @@ describe('what is said of a fish', () => {
   it('tells what fits its mouth from what the engine lets it catch', () => {
     const tank = big(big(tankOf({ tankCapacity: 100 }, ...fishOf(1, 'angelfish'), ...fishOf(2, 'neon_tetra')), 'angelfish'), 'neon_tetra');
     const hourly = (state: SimulationState): number => Math.max(...runHour(state, DEFAULT_CONFIG).livestock.hunted);
-    expect(aboutSpecies('angelfish', without(tank))).toContain('the neons would fit but are too quick for it');
+    expect(aboutSpecies('angelfish', without(tank))).toContain('the neon tetras would fit but are too quick for it');
     const small = { ...tank, fish: tank.fish.map((one) => (one.species === 'neon_tetra' ? { ...one, budget: { ...one.budget, structure: one.budget.structure * 0.1 } } : one)) };
-    expect(aboutSpecies('angelfish', without(small))).toMatch(/here that is the (neons|fry)/);
+    expect(aboutSpecies('angelfish', without(small))).toMatch(/here that is the (neon tetras|fry)/);
     expect(hourly(small)).toBeGreaterThan(100 * hourly(tank));
   });
 

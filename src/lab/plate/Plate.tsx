@@ -5,7 +5,7 @@ import type { WaterChange } from '../hands/care.js';
 import { HANDS } from '../hands/index.js';
 import { gaugeOf, type GaugeId } from '../bands/gauges.js';
 import type { Remedy } from '../page/remedies.js';
-import { fittedTo } from '../hands/record.js';
+import { fittedTo } from '../hands/fitted.js';
 import { findingOf, type Finding as Found } from '../lenses/finding.js';
 import { lensOf, type LensId } from '../lenses/lenses.js';
 import { useHeld, useStill } from '../page/held.js';
@@ -90,7 +90,7 @@ export function Plate({ id, asked }: { id: PresetId; asked: Place | null }): Rea
   const failed = useLab((lab) => lab.failed === id);
   const now = kept ?? freshTank(id);
   const isHere = (there: Place): boolean => !isSpecies(there) || speciesHeld(now).some(({ species }) => species === there);
-  const { page, isLaidOut, at, place, goIn, goOut, onReach } = useGoing(id, asked, isHere, band === null);
+  const { page, isLaidOut, at, place, goIn, goOut, onReach } = useGoing(id, asked, isHere, (lens) => headOf(lens, now), band === null);
   const isIn = place !== null && band === null;
   const isMoving = useMoving(isIn);
   const isAway = isIn === isMoving;
@@ -144,11 +144,13 @@ export function Plate({ id, asked }: { id: PresetId; asked: Place | null }): Rea
   const chips = useMemo(() => chipsFor(speciesHeld(seen.tank)), [seen.tank]);
   const hadSystems = useRef(!isIn && !band);
   const hasSystems = band === null && (!isIn || hadSystems.current);
-  useFocus(main, isIn, place !== null, isLaidOut);
+  useFocus(main, isIn, place !== null, isAway, isLaidOut);
   useFlight(main, isIn, hasSystems && hadSystems.current !== false);
   useEffect(() => {
     hadSystems.current = hasSystems;
   });
+
+  const placeOfFinding = ({ at: found, lens: of }: Found): Place => found?.species ?? (found ? placeOf(found.gauge, tank.state) : headOf(of ?? seen.lens, tank));
 
   const read = useDeferredValue(useStill(useHeld(tank, isIn), isMoving));
   const goAt = useCallback((there: Place): void => goIn(there), [goIn]);
@@ -179,7 +181,7 @@ export function Plate({ id, asked }: { id: PresetId; asked: Place | null }): Rea
         </p>
       )}
       <div className="finding">
-        {!failed && !change && <Finding finding={seen.finding} into={lensOf(seen.finding.lens ?? seen.lens).name} onGo={() => goIn(seen.finding.at ? placeOf(seen.finding.at.gauge, tank.state) : headOf(seen.finding.lens ?? seen.lens))} />}
+        {!failed && !change && <Finding finding={seen.finding} into={lensOf(seen.finding.lens ?? seen.lens).name} onGo={() => goIn(placeOfFinding(seen.finding))} />}
         {failed && !change && (
           <div role="alert">
             <h1>Time stopped here</h1>

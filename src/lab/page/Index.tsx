@@ -1,17 +1,16 @@
 import { memo, useLayoutEffect, useRef, type ReactElement } from 'react';
 import type { ReadingId } from '../../readings/index.js';
-import { OUT_IS, isOut, severityOf } from '../bands/bands.js';
+import { OUT_IS, isOut, severityOf, worst } from '../bands/bands.js';
 import { GAUGES, gaugeOf, say } from '../bands/gauges.js';
-import { DAY, capital } from '../figures.js';
+import { capital } from '../figures.js';
 import { drawingOf, type Species } from '../draw/catalogue.js';
 import { conditionsOf } from '../lenses/condition.js';
 import { lensOf, type LensId } from '../lenses/lenses.js';
 import { measureOf } from '../lenses/picture.js';
 import { speciesHeld } from '../lenses/species.js';
-import { recordOf, standingOf } from '../lenses/standing.js';
-import { RECORDED_DAYS } from '../run/sampling.js';
+import { standingOf } from '../lenses/standing.js';
 import type { LabTank } from '../terms.js';
-import { headOf, isSpecies, parentOf, stretchesOf, type Place } from './places.js';
+import { isSpecies, parentOf, stretchesOf, type Place } from './places.js';
 import { STRETCHES } from './words.js';
 
 function Mark({ severity }: { severity: 'watch' | 'alert' }): ReactElement {
@@ -20,25 +19,12 @@ function Mark({ severity }: { severity: 'watch' | 'alert' }): ReactElement {
 
 const filled = (share: number): number => Math.max(0.02, Math.min(1, share));
 
-/** The most a figure has stood at in its thirty days. */
-function mostOf(reading: ReadingId, { state, history }: LabTank): number {
-  const read = recordOf(gaugeOf(reading), history);
-  return history.ticks.reduce((most, tick, sample) => (tick >= state.tick - RECORDED_DAYS * DAY ? Math.max(most, read(sample) ?? 0) : most), GAUGES[gaugeOf(reading)].read(state) ?? 0);
-}
-
-/** How full a reading's strip is: against its band, with a tick where it ends, or for one with none against the most it has stood at in its thirty days, in ink. */
-function Level({ reading, value, tank }: { reading: ReadingId; value: number; tank: LabTank }): ReactElement {
+/** How full a reading's strip is: against its band, with a tick where that ends. One with no band has none: nothing says how much of it is enough. */
+function Level({ reading, value, tank }: { reading: ReadingId; value: number; tank: LabTank }): ReactElement | null {
   const gauge = gaugeOf(reading);
   const { edges } = standingOf(tank);
   const measure = severityOf(gauge, value, edges) && measureOf(gauge, edges);
-  if (!measure) {
-    const most = mostOf(reading, tank);
-    return (
-      <span className="level" data-unbanded>
-        <i style={{ width: `${most > 0 ? filled(value / most) * 100 : 0}%` }} />
-      </span>
-    );
-  }
+  if (!measure) return null;
   const { low, high } = edges[gauge] ?? {};
   return (
     <span className="level">
@@ -51,18 +37,21 @@ function Level({ reading, value, tank }: { reading: ReadingId; value: number; ta
   );
 }
 
-function Reading({ reading, name, tank }: { reading: ReadingId; name: string; tank: LabTank }): ReactElement {
+/** `under` is what is folded away under it: its row takes the stain of the worst of them. */
+function Reading({ reading, name, under, tank }: { reading: ReadingId; name: string; under: readonly ReadingId[]; tank: LabTank }): ReactElement {
   const gauge = gaugeOf(reading);
   const { reads, edges } = standingOf(tank);
   const value = GAUGES[gauge].read(tank.state) === null ? null : reads[gauge];
   const severity = severityOf(gauge, value, edges);
+  const hidden = worst(under.map((each) => severityOf(gaugeOf(each), reads[gaugeOf(each)], edges)));
+  const stain = worst([severity, hidden]);
   const { unit } = GAUGES[gauge];
   return (
     <>
       <span className="name">{name}</span>
       {value !== null && <Level reading={reading} value={value} tank={tank} />}
-      <b className="figure">
-        {isOut(severity) && <Mark severity={severity} />}
+      <b className="figure" data-out={isOut(severity) || undefined}>
+        {isOut(stain) && <Mark severity={stain} />}
         {say(gauge, value)}
         {unit && value !== null && <span className="label"> {unit}</span>}
       </b>
@@ -94,9 +83,10 @@ interface Row {
   under: Place[];
 }
 
-/** A lens's places as its rows: what is a share of another folded under it, and what this tank has none of apart. */
+/** A lens's places as its rows: what is a share of another folded under it, and what this tank has none of apart, as the counts of fish are where there are no fish. */
 function rowsOf(places: readonly Place[], tank: LabTank): { rows: Row[]; absent: Place[] } {
-  const isAbsent = (place: Place): boolean => !isSpecies(place) && GAUGES[gaugeOf(place)].read(tank.state) === null;
+  const isNull = (place: Place): boolean => !isSpecies(place) && GAUGES[gaugeOf(place)].read(tank.state) === null;
+  const isAbsent = (place: Place): boolean => isNull(place) || (['fish', 'fry', 'plants', 'plant_size', 'plants_died'].includes(place) && isNull(parentOf(place)!.of) && !standingOf(tank).reads[gaugeOf(place as ReadingId)]);
   const here = places.filter((place) => !isAbsent(place));
   const own = here.filter((place) => !here.includes(parentOf(place)?.of ?? place) || parentOf(place) === null);
   return { rows: own.map((place) => ({ place, under: here.filter((other) => parentOf(other)?.of === place) })), absent: places.filter(isAbsent) };
@@ -110,14 +100,14 @@ export const Index = memo(function Index({ tank, lens, at, onGo }: { tank: LabTa
   useLayoutEffect(() => {
     const [all, row] = [list.current!, list.current!.querySelector<HTMLElement>('[aria-current]')];
     if (!row) return;
-    const [top, foot] = [row.offsetTop - 60, row.offsetTop + row.offsetHeight + 40];
+    const [top, foot] = [row.offsetTop - 60, row.offsetTop + row.offsetHeight + 20];
     if (top < all.scrollTop) all.scrollTop = top;
     else if (foot > all.scrollTop + all.clientHeight) all.scrollTop = foot - all.clientHeight;
   }, [at, lens]);
 
-  const line = (place: Place, { name, isUnder = false, fold }: { name?: string; isUnder?: boolean; fold?: boolean } = {}): ReactElement => (
+  const line = (place: Place, { name, isUnder = false, fold, under = [] }: { name?: string; isUnder?: boolean; fold?: boolean; under?: readonly Place[] } = {}): ReactElement => (
     <button key={place} className="row" data-row={place} data-under={isUnder || undefined} aria-expanded={fold} aria-current={place === at || undefined} onClick={() => onGo(place, false)}>
-      {isSpecies(place) ? <Kind species={place} tank={tank} /> : <Reading reading={place} name={name ?? GAUGES[gaugeOf(place)].name} tank={tank} />}
+      {isSpecies(place) ? <Kind species={place} tank={tank} /> : <Reading reading={place} name={name ?? GAUGES[gaugeOf(place)].name} under={fold === false ? under.filter((each): each is ReadingId => !isSpecies(each)) : []} tank={tank} />}
     </button>
   );
 
@@ -129,7 +119,7 @@ export const Index = memo(function Index({ tank, lens, at, onGo }: { tank: LabTa
         const isIn = (all: readonly Place[]): boolean => at !== null && all.includes(at);
         return (
           <section key={id} data-open={id === lens || undefined}>
-            <button className="lens-name" aria-expanded={id === lens} aria-label={lensOf(id).name} onClick={() => onGo(headOf(id), true)}>
+            <button className="lens-name" aria-expanded={id === lens} aria-label={lensOf(id).name} onClick={() => onGo(places[0]!, true)}>
               <b data-lens-name={id}>{lensOf(id).name}</b>
               <span className="label">{STRETCHES[id].about}</span>
               {head && (
@@ -141,7 +131,7 @@ export const Index = memo(function Index({ tank, lens, at, onGo }: { tank: LabTa
             {id === lens &&
               rows.flatMap(({ place, under }) => {
                 const isOpen = isIn([place, ...under]);
-                return [line(place, under.length > 0 ? { fold: isOpen } : {}), ...(isOpen ? under.map((each) => line(each, { name: parentOf(each)!.name, isUnder: true })) : [])];
+                return [line(place, under.length > 0 ? { fold: isOpen, under } : {}), ...(isOpen ? under.map((each) => line(each, { name: parentOf(each)!.name, isUnder: true })) : [])];
               })}
             {id === lens && absent.length > 0 && (
               <>

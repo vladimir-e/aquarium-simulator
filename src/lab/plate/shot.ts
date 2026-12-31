@@ -17,8 +17,11 @@ export const ROOM: Room = {
 /** What the picture is shrunk to in the corner. */
 export const CORNER_SCALE = 0.4672;
 
+/** What of it the corner has room for. */
+const CORNER = { x: 284, y: 28, width: 764, height: 476 } as const;
+
 /** The same picture shrunk into the corner: its glasses drawn larger to be read there, and nothing written beside them. */
-export const CORNER_ROOM: Room = { edges: { x: 0, y: 0, ...PICTURE }, taken: [], row: [0, 0], scale: 1.42, isBare: true };
+export const CORNER_ROOM: Room = { edges: CORNER, taken: [], row: [0, 0], scale: 1.42, isBare: true };
 
 const GLASS = { width: 586, height: 246 } as const;
 

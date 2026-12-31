@@ -1,28 +1,36 @@
 import { memo, type ReactElement } from 'react';
 import { isColonySpecies, type PlantSpecies } from '../../index.js';
+import { isOut } from '../bands/bands.js';
 import { drawingOf, isAnimal, type Species } from '../draw/catalogue.js';
 import { DAY, capital } from '../figures.js';
-import { conditionsOf, judgeOf, memberOf, tollOn, type Course } from '../lenses/condition.js';
+import { conditionsOf, hungerOf, judgeOf, memberOf, tollOn, type Course } from '../lenses/condition.js';
 import { HARM_AT, LEAF_PLACES, ORGANS, readingBehind } from '../lenses/harms.js';
-import { isEdged, limitsOf, sayPast } from '../lenses/limits.js';
+import { limitsOf } from '../lenses/limits.js';
 import { speciesHeld, type Counted } from '../lenses/species.js';
 import { HARMS, sayPoints } from '../lenses/tolls.js';
 import type { LabTank } from '../terms.js';
 import { aboutSpecies } from './about.js';
 import { Advised } from './Advised.js';
-import { movedPoints, type Entry } from './balance.js';
-import { bodyOf, worstHarm, type Held } from './holds.js';
+import { movedPoints, nameOfHarm } from './balance.js';
+import { STAINS, bodyOf, worstHarm, type Body, type Held } from './holds.js';
 import { Stands } from './Limits.js';
-import { Planted, SPECIMEN, Specimen } from './Organism.js';
+import { Moved } from './Moved.js';
+import { leadersOn } from './parts.js';
 import type { Place } from './places.js';
+import { LARGE, PlantSpecimen, SmallPlant } from './Planted.js';
 import type { SectionProps } from './Section.js';
+import { SmallSpecimen, Specimen, stageOf } from './Specimen.js';
 
 const SAFELY: Record<Course, string> = { mending: 'Mending', settling: 'Settling', steady: 'Doing well', falling: 'Falling' };
+const HUNGER = { watch: 'Hungry', alert: 'Starving' } as const;
 
-function verdictOn({ severity }: Counted, course: Course | null, isHarmed: boolean): string {
+function verdictOn({ severity, species }: Counted, tank: LabTank): string {
+  const course = judgeOf(tank, species)?.toll.course ?? null;
+  const hunger = hungerOf(tank, species);
+  if (isOut(hunger) && hunger === severity) return HUNGER[hunger];
   if (severity === 'alert') return 'In danger';
   if (severity === 'watch') return course === 'falling' ? 'Falling' : 'Low';
-  return course === 'steady' && isHarmed ? 'Holding steady' : course ? SAFELY[course] : 'Doing well';
+  return course === 'steady' && worstHarm(tank, species) !== null ? 'Holding steady' : course ? SAFELY[course] : 'Doing well';
 }
 
 /** Which of them its condition is. */
@@ -37,71 +45,33 @@ function whose(species: Species, tank: LabTank, count: number): string {
 /** Points of condition missing under which one is whole. */
 const WHOLE = 0.5;
 
-const WIDEST = 66;
+const GOES: Record<Course, string> = { falling: 'and falling', settling: 'and settling lower', steady: 'and holding there', mending: 'and climbing' };
 
 /** Its last day by channel, what helped against what hurt, and what they came to. */
-function Moved({ species, tank, onGo }: { species: Species; tank: LabTank; onGo: (place: Place) => void }): ReactElement {
-  const id = memberOf(tank, species)!;
-  const toll = tollOn(tank, species, id);
-  const nameOf = (harm: string): string => {
-    const limit = limitsOf(tank, species).find((each) => each.harm === harm && isEdged(each));
-    return limit ? sayPast(limit) : HARMS[harm]!;
-  };
-  const entries = toll ? movedPoints(toll.gains.map(({ by, points }) => [by, points] as const), toll.costs.map(({ by, points }) => [by, points] as const), nameOf) : [];
-  const most = Math.max(1, ...entries.map(({ amount }) => Math.abs(amount)));
+function Day({ species, tank, onGo }: { species: Species; tank: LabTank; onGo: (place: Place) => void }): ReactElement {
+  const toll = tollOn(tank, species, memberOf(tank, species)!);
+  if (!toll) return <Moved heading="What moves its condition, a day" entries={[]}><p className="label">No hour has passed over it here yet.</p></Moved>;
+  const pairs = (side: 'gains' | 'costs'): (readonly [string, number])[] => toll[side].map(({ by, points }) => [by, points] as const);
+  const entries = movedPoints(pairs('gains'), pairs('costs'), (harm) => nameOfHarm(harm, [species], tank));
   const missing = 100 - (judgeOf(tank, species)?.condition ?? 100);
-  const row = ({ name, amount, harm }: Entry): ReactElement => {
-    const reading = harm === undefined ? null : readingBehind(harm, species, tank);
-    const inside = (
-      <>
-        <span>{name}</span>
-        <i style={{ width: Math.max(3, (Math.abs(amount) / most) * WIDEST) }} />
-        <b className="figure">
-          {amount > 0 ? '+' : '−'}
-          {sayPoints(Math.abs(amount))}
-        </b>
-      </>
-    );
-    const side = amount > 0 ? 'helps' : 'hurts';
-    return reading ? (
-      <button key={name} data-side={side} data-harm={harm} onClick={() => onGo(reading)}>
-        {inside}
-      </button>
-    ) : (
-      <div key={name} data-side={side} data-harm={harm}>
-        {inside}
-      </div>
-    );
-  };
+  const net = sayPoints(Math.abs(toll.net));
   return (
-    <div className="moved">
-      <h3 className="label">{!toll || toll.hours >= DAY ? 'What moves its condition, a day' : `What moved its condition in ${toll.hours} h`}</h3>
-      {entries.map(row)}
-      {toll && (
-        <p className="net" data-side={toll.net < 0 ? 'hurts' : undefined}>
-          {entries.length === 0 ? 'Nothing moved it.' : `${sayPoints(Math.abs(toll.net)) === '0.0' ? 'No change' : `${toll.net > 0 ? 'Up' : 'Down'} ${sayPoints(Math.abs(toll.net))}`} in all.`}
-        </p>
-      )}
-      <p className="label">
-        {!toll
-          ? 'No hour has passed over it here yet.'
-          : missing < WHOLE
-            ? 'It is whole. Help mends only what is missing, so there is nothing for it to earn.'
-            : `Help mends only what is missing, ${sayPoints(missing)} points now. ${toll.course === 'falling' ? 'While harm outruns that, it falls.' : 'It settles where help meets harm.'}`}
-      </p>
-    </div>
+    <Moved heading={toll.hours >= DAY ? 'What moves its condition, a day' : `What moved its condition in ${toll.hours} h`} entries={entries} leadsTo={(harm) => readingBehind(harm, species, tank)} onGo={onGo}>
+      {entries.length > 0 && <p className="net">{net === '0.0' ? 'Even, all told.' : `${toll.net > 0 ? 'Up' : 'Down'} ${net} all told.`}</p>}
+      <p className="label">{missing < WHOLE ? 'At full condition, with nothing to repair.' : `${missing.toFixed(0)} short of full${toll.course ? `, ${GOES[toll.course]}` : ''}.`}</p>
+    </Moved>
   );
 }
 
 function Holds({ rows }: { rows: Held[] }): ReactElement {
   return (
     <div className="holds">
-      <h3 className="label">What it holds</h3>
+      <h3>What it holds</h3>
       <dl>
-        {rows.map(({ name, value, mark, level }) => (
+        {rows.map(({ name, value, isWords, mark, level }) => (
           <div key={name} data-mark={mark}>
             <dt>{name}</dt>
-            <dd className="figure">{value}</dd>
+            <dd className={isWords ? 'label' : 'figure'}>{value}</dd>
             {level !== undefined && <i style={{ ['--level' as string]: level }} />}
           </div>
         ))}
@@ -110,7 +80,7 @@ function Holds({ rows }: { rows: Held[] }): ReactElement {
   );
 }
 
-/** What is drawn, and where it is stained and by what. */
+/** What is drawn small, and where it is stained and by what. */
 function caption(species: Species, tank: LabTank): string {
   const id = memberOf(tank, species);
   const sex = tank.state.fish.find((one) => one.id === id)?.sex;
@@ -118,20 +88,46 @@ function caption(species: Species, tank: LabTank): string {
   const { organ, leaf } = HARM_AT[harm ?? ''] ?? {};
   const place = isAnimal(species) ? organ && ORGANS[organ] : leaf && LEAF_PLACES[leaf];
   const drawn = sex ? `A ${sex}, cleared` : 'Cleared';
-  return harm && place ? `${drawn}. Stained where ${HARMS[harm]} takes it: ${place}.` : `${drawn} to show what the engine keeps inside.`;
+  if (harm && place) return `${drawn}. The stain is ${HARMS[harm]}, at ${place}.`;
+  const isOld = (id && tollOn(tank, species, id)?.costs.some(({ by, points }) => by === 'age' && points >= STAINS)) || false;
+  return isOld ? `${drawn}. Old age, nothing to treat.` : `${drawn} to show what is inside.`;
 }
 
+interface Shown {
+  species: Species;
+  tank: LabTank;
+  body: Body;
+  label: string;
+  onGo: (place: Place) => void;
+}
+
+const heightOf = (species: Species): number => (isAnimal(species) ? stageOf(species).height : LARGE.height);
+
+function Large({ species, tank, body, label, onGo }: Shown): ReactElement {
+  if (body.kind === 'plant') return <PlantSpecimen species={species as PlantSpecies} {...{ tank, body, label, onGo }} />;
+  return isAnimal(species) ? <Specimen species={species} levels={body.levels} leaders={leadersOn(species, tank, body)} {...{ label, onGo }} /> : <></>;
+}
+
+function Small({ species, tank, body, label, onGo }: Shown): ReactElement {
+  const onOpen = (): void => onGo(species);
+  if (body.kind === 'plant') return <SmallPlant species={species as PlantSpecies} {...{ tank, body, label, onOpen }} />;
+  return isAnimal(species) ? <SmallSpecimen species={species} levels={body.levels} leaders={leadersOn(species, tank, body)} {...{ label, onOpen }} /> : <></>;
+}
+
+/** A species: the one it is read on, cleared, with what helps it and hurts it, what it can stand, what it holds, and what to do. The first of Life and any that is gone into is drawn large. */
 export const SpeciesSection = memo(
-  function SpeciesSection({ species, tank, isNear, isRunning, tried, doing }: Omit<SectionProps, 'reading' | 'isLead'> & { species: Species }): ReactElement | null {
+  function SpeciesSection({ species, tank, isNear, isRunning, isLead, isLarge, tried, doing }: Omit<SectionProps, 'reading'> & { species: Species; isLarge: boolean }): ReactElement | null {
     const held = speciesHeld(tank).find((one) => one.species === species);
     const body = bodyOf(tank, species);
     if (!held || !body) return null;
     const { many, latin } = drawingOf(species);
-    const judge = judgeOf(tank, species);
-    const condition = judge?.condition ?? Math.min(...conditionsOf(tank.state, species));
+    const condition = judgeOf(tank, species)?.condition ?? Math.min(...conditionsOf(tank.state, species));
     const label = `One of the ${many}, cleared: ${body.rows.map(({ name, value }) => `${name} ${value}`).join(', ')}`;
+    const shown = { species, tank, body, label, onGo: doing.go };
+    const day = <Day species={species} tank={tank} onGo={doing.go} />;
+    const stands = <Stands limits={limitsOf(tank, species)} isBrief={isLarge} onGo={doing.go} />;
     return (
-      <article className="species" data-place={species} aria-labelledby={`about-${species}`}>
+      <article className="species" data-place={species} data-lead={isLead || undefined} data-large={isLarge || undefined} aria-labelledby={`about-${species}`}>
         <header>
           <div>
             <h2 id={`about-${species}`}>
@@ -146,32 +142,39 @@ export const SpeciesSection = memo(
             </p>
             <span className="verdict" data-severity={held.severity}>
               <i />
-              {verdictOn(held, judge?.toll.course ?? null, worstHarm(tank, species) !== null)}
+              {verdictOn(held, tank)}
             </span>
             <p className="label against">{whose(species, tank, held.count)}</p>
           </div>
         </header>
-        <div className="organism">
-          <figure>
-            <div style={{ height: SPECIMEN.height }}>
-              {isNear &&
-                (body.kind === 'plant' ? (
-                  <Planted species={species as PlantSpecies} state={tank.state} at={tank.state.plants.findIndex(({ id }) => id === memberOf(tank, species))} levels={body.levels} label={label} />
-                ) : (
-                  isAnimal(species) && <Specimen species={species} levels={body.levels} label={label} />
-                ))}
+        {isLarge ? (
+          <>
+            <div className="laid" style={{ height: heightOf(species) }}>
+              {isNear && <Large {...shown} />}
             </div>
-            <figcaption className="label">{caption(species, tank)}</figcaption>
-          </figure>
-          <Moved species={species} tank={tank} onGo={doing.go} />
-          <Holds rows={body.rows} />
-        </div>
-        <div className="under">
-          <Stands limits={limitsOf(tank, species)} onGo={doing.go} />
-          <Advised place={species} {...{ tank, isNear, isRunning, tried }} act={doing.act} />
-        </div>
+            <div className="columns">
+              {day}
+              {stands}
+              <Holds rows={body.rows} />
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="organism">
+              <figure>
+                <div className="laid small">{isNear && <Small {...shown} />}</div>
+                <figcaption className="label">{caption(species, tank)}</figcaption>
+              </figure>
+              {day}
+              <Holds rows={body.rows} />
+            </div>
+            {stands}
+          </>
+        )}
+        <Advised place={species} {...{ tank, isNear, isRunning, tried }} act={doing.act} />
       </article>
     );
   },
-  (was, is) => was.isNear === is.isNear && was.species === is.species && (!is.isNear || (was.tank === is.tank && was.tried === is.tried && was.isRunning === is.isRunning))
+  (was, is) =>
+    was.isNear === is.isNear && was.species === is.species && was.isLarge === is.isLarge && was.isLead === is.isLead && (!is.isNear || (was.tank === is.tank && was.tried === is.tried && was.isRunning === is.isRunning))
 );

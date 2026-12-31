@@ -1,9 +1,12 @@
 import { isColonySpecies } from '../../index.js';
 import type { ReadingId } from '../../readings/index.js';
-import { DAY, capital, lasting, uncapital } from '../figures.js';
+import { DAY, capital, uncapital } from '../figures.js';
 import { HANDS } from '../hands/index.js';
 import { AMOUNTS, sayFigure } from '../lenses/amounts.js';
 import { ROWS, causeOf } from '../lenses/causes.js';
+import { limitsOf, isEdged, sayPast } from '../lenses/limits.js';
+import type { Lived } from '../lenses/condition.js';
+import { speciesHeld } from '../lenses/species.js';
 import { once } from '../once.js';
 import { HELPS, HARMS } from '../lenses/tolls.js';
 import { stepBegan, type Causes, type Tallied } from '../run/days.js';
@@ -44,13 +47,11 @@ const isStock = (of: Tallied): of is Stock => (STOCKS as readonly string[]).incl
 /** Billions of cells to one of the engine's units, for the bacteria. */
 const PER_CELL = 1 / 1000;
 
-const IN_WORDS: Partial<Record<Stock, string>> = { temperature: '°F of warmth', water: 'gallons' };
-
 /** What an amount of a stock is told in, and how many of those one of the engine's comes to. */
-export function unitOf(of: Tallied, liters: number): { unit: string; inWords: string; per: number } {
-  if (!isStock(of)) return { unit: 'bn', inWords: 'billion cells', per: PER_CELL };
-  const { unit, per, by } = AMOUNTS[of];
-  return { unit, inWords: IN_WORDS[of] ?? unit, per: per(liters) / (by === 'day' ? DAY : 1) };
+export function unitOf(of: Tallied, liters: number): { unit: string; as?: string; per: number } {
+  if (!isStock(of)) return { unit: 'bn', per: PER_CELL };
+  const { unit, as, per, by } = AMOUNTS[of];
+  return { unit, ...(as && { as }), per: per(liters) / (by === 'day' ? DAY : 1) };
 }
 
 const DEEDS: Partial<Record<string, string>> = {
@@ -107,17 +108,13 @@ export interface DeedDone {
 /** What fed a reading and what drained it, over the days on record. */
 export interface Balance extends Record<Side, Part[]> {
   unit: string;
-  /** The same as a pace: "mg N an hour". */
+  /** The same as a pace, and what of it is weighed where that is not all: "mg an hour, as nitrogen". */
   paceUnit: string;
-  /** The same in a sentence. */
-  inWords: string;
+  as?: string;
   per: 'hour' | 'day';
   /** Where each step began and ended. */
   spans: { from: number; until: number }[];
   deeds: DeedDone[];
-  /** All that came and all that went, deeds among it. */
-  came: number;
-  went: number;
 }
 
 /** Causes told apart on a side. The rest are gathered into one. */
@@ -225,19 +222,16 @@ export function balanceOf(reading: ReadingId, tank: LabTank): Balance | null {
         )
       )
   );
-  const all = (of: Side): number => Object.values(moved[of]).reduce((sum, column) => sum + total(column), 0);
   const told = unitOf(stocks[0]!, state.tank.capacity);
   return {
     unit: told.unit,
-    inWords: told.inWords,
     paceUnit: `${told.unit} ${per === 'day' ? 'a day' : 'an hour'}`,
+    ...(told.as && { as: told.as }),
     per,
     feeds: side('feeds'),
     drains: side('drains'),
     spans,
     deeds: deeds.sort((a, b) => a.tick - b.tick),
-    came: all('feeds'),
-    went: all('drains'),
   };
 }
 
@@ -245,42 +239,8 @@ export interface Entry {
   name: string;
   /** The engine's name for what harmed, where it is a harm. */
   harm?: string;
-  /** Over 0 where it fed. */
+  /** Over 0 where it helped. */
   amount: number;
-}
-
-/** The hour as a short list, or the day for what is told by the day. */
-export interface Ledgered {
-  heading: string;
-  entries: Entry[];
-}
-
-const ENTRIES = 8;
-
-/** Its rows are those of the days behind it, so none comes or goes with the hour of the day. */
-export function thisHour(reading: ReadingId, tank: LabTank): Ledgered | null {
-  const stocks = HOLDS[reading];
-  const { days } = tank;
-  if (!stocks || days.ticks.length === 0) return null;
-  const [first] = stocks;
-  const { inWords } = unitOf(first!, tank.state.tank.capacity);
-  const moved = movedFor(tank, reading);
-  const weight = (cause: string): number => total(moved.feeds[cause] ?? []) + total(moved.drains[cause] ?? []);
-  const causes = [...new Set([...Object.keys(moved.feeds), ...Object.keys(moved.drains)])].filter((cause) => weight(cause) > 0).sort((a, b) => weight(b) - weight(a));
-  const isHourly = perOf(stocks) === 'hour' && stocks.every(isStock);
-  const spans = spansOf(days);
-  const lasted = recordedIn(spans);
-  const lastDay = (cause: string): number => overLastDay(moved.feeds[cause], spans, isDeed(cause)) - overLastDay(moved.drains[cause], spans, isDeed(cause));
-  const amounts = isHourly ? thisHoursPaces(stocks, tank) : new Map(causes.map((cause) => [cause, lastDay(cause)]));
-  const entries = causes.filter((cause) => !isDeed(cause)).map((cause): Entry => ({ name: rowName(cause), amount: amounts.get(cause) ?? 0 }));
-  const isLong = entries.length > ENTRIES;
-  const rest = isLong ? entries.slice(ENTRIES - 1) : [];
-  const doneBy = (who: string): string[] => causes.filter((cause) => cause === who || cause.startsWith(`${who}/`));
-  const deeds = ['keeper', HAND].filter((who) => doneBy(who).length > 0).map((who): Entry => ({ name: ROWS[who]!, amount: isHourly ? (amounts.get(who) ?? 0) : total(doneBy(who).map((cause) => amounts.get(cause) ?? 0)) }));
-  return {
-    heading: isHourly ? `This hour, ${AMOUNTS[first as Stock].unit} an hour` : `${lasted < DAY ? `The last ${lasting(lasted)}` : 'The last day'}, in ${isStock(first!) ? inWords : 'billions of cells'}`,
-    entries: [...(isLong ? entries.slice(0, ENTRIES - 1) : entries), ...(isLong ? [{ name: `${rest.length} others`, amount: rest.reduce((sum, { amount }) => sum + amount, 0) }] : []), ...deeds],
-  };
 }
 
 const CONDITION: Partial<Record<ReadingId, (species: Species) => boolean>> = {
@@ -298,8 +258,15 @@ export const isConditionOf = (reading: ReadingId): ((species: Species) => boolea
 /** Points in a day for a row of its own. What is less goes in with the rest, so the rows add up to what the day did. */
 const LEAST = 0.05;
 
+/** What a harm is called to some species: by the edge it is past where they share one. */
+export function nameOfHarm(harm: string, kinds: readonly Species[], tank: Lived): string {
+  const said = new Set(kinds.flatMap((species) => limitsOf(tank, species).filter((limit) => limit.harm === harm && isEdged(limit)).map(sayPast)));
+  const [only] = said;
+  return said.size === 1 ? only! : harm in HELPS ? `${HARMS[harm]!}, out of range` : HARMS[harm]!;
+}
+
 /** What helped a condition and what hurt it, the most telling first on each side. */
-export function movedPoints(gains: Iterable<readonly [by: string, points: number]>, costs: Iterable<readonly [by: string, points: number]>, nameOf = (harm: string): string => (harm in HELPS ? `${HARMS[harm]!}, out of range` : (HARMS[harm] ?? harm))): Entry[] {
+export function movedPoints(gains: Iterable<readonly [by: string, points: number]>, costs: Iterable<readonly [by: string, points: number]>, nameOf = (harm: string): string => HARMS[harm] ?? harm): Entry[] {
   const [helps, hurts] = [
     [...gains].map(([by, points]): Entry => ({ name: capital(HELPS[by] ?? by), amount: points })),
     [...costs].map(([by, points]): Entry => ({ name: capital(nameOf(by)), harm: by, amount: -points })),
@@ -310,10 +277,11 @@ export function movedPoints(gains: Iterable<readonly [by: string, points: number
   return Math.abs(rest) >= LEAST ? [...told, { name: 'All the rest', amount: rest }] : told;
 }
 
-/** The last day of a condition by what gave to it and what took from it, an average one of them. Null for a reading that is no condition. */
-export function thisDay(reading: ReadingId, { day, state }: LabTank): Ledgered | null {
+/** What an average one of those a condition is of went through in its last day, by what helped it and what hurt it. Null for a reading that is no condition. */
+export function thisDay(reading: ReadingId, tank: LabTank): Entry[] | null {
+  const { day, state } = tank;
   const isOne = CONDITION[reading];
-  if (!isOne || day.length === 0) return null;
+  if (!isOne) return null;
   const [gains, costs] = [new Map<string, number>(), new Map<string, number>()];
   for (const { fares } of day.filter(({ tick }) => tick > state.tick - DAY)) {
     const lived = Object.entries(fares).flatMap(([species, all]) => (isOne(species as Species) ? Object.values(all) : []));
@@ -325,5 +293,6 @@ export function thisDay(reading: ReadingId, { day, state }: LabTank): Ledgered |
       share(costs, fare.costs);
     }
   }
-  return { heading: 'Since yesterday, in points', entries: movedPoints(gains, costs) };
+  const paid = (harm: string): Species[] => speciesHeld(tank).flatMap(({ species }) => (isOne(species) && day.some(({ fares }) => Object.values(fares[species] ?? {}).some(({ costs: own }) => (own[harm] ?? 0) > 0)) ? [species] : []));
+  return movedPoints(gains, costs, (harm) => nameOfHarm(harm, paid(harm), tank));
 }

@@ -4,10 +4,13 @@ import { PRESETS, openPreset } from '../../presets/index.js';
 import { LENSES, LENS_IDS } from '../lenses/lenses.js';
 import { plateShot } from '../plate/shot.js';
 import { camera } from '../scene/camera.js';
+import { PLANTS } from '../draw/catalogue.js';
 import { layScene } from '../scene/scene.js';
 import { LIVED_IN, act, open } from './tanks.js';
 
 const TANK = 'community';
+/** Who its stretch of Life opens on. */
+const FIRST = layScene(openPreset(TANK).state).animals.some(({ species }) => species === 'neon_tetra') ? 'neon_tetra' : 'guppy';
 
 const book = (page: Page): Locator => page.getByRole('region', { name: 'Every reading' });
 const sectionOf = (page: Page, place: string): Locator => page.locator(`.page [data-place="${place}"]`);
@@ -131,15 +134,16 @@ test('inside, a lens’s name jumps to its stretch, a row to its section and a l
   await page.getByRole('button', { name: /^Go into nitrite/ }).click();
   for (const id of LENS_IDS) {
     await page.locator('.index').getByRole('button', { name: LENSES[id].name, exact: true }).click();
-    await isAt(page, LENSES[id].readings[0]);
+    await isAt(page, id === 'life' ? FIRST : LENSES[id].readings[0]);
     await expect(page.getByRole('heading', { name: LENSES[id].name, level: 1 })).toBeInViewport();
-    await expect(page.locator('.corner').getByRole('group')).toHaveAccessibleName(`${LENSES[id].name}, on the tank`);
+    if (id !== 'life') await expect(page.locator('.corner').getByRole('group')).toHaveAccessibleName(`${LENSES[id].name}, on the tank`);
   }
   await page.locator('.index').getByRole('button', { name: 'Buffer', exact: true }).click();
   await page.locator('.index [data-row="gh"]').click();
   await isAt(page, 'gh');
-  await sectionOf(page, 'gh').getByRole('navigation', { name: 'It moves' }).getByRole('button', { name: 'Plant condition' }).click();
-  await isAt(page, 'plant_cond');
+  await sectionOf(page, 'gh').getByRole('navigation', { name: 'It moves' }).getByRole('button').last().click();
+  await expect(page.locator('.page .species[data-large]')).toHaveCount(2);
+  await expect(page).toHaveURL(new RegExp(`/(${Object.keys(PLANTS).join('|')})$`));
 });
 
 test('the lens follows the page, and the whole tank comes back on it', async ({ page }) => {
@@ -267,8 +271,109 @@ test('the keyboard goes in with the reader, and comes back to what opened the pa
   await page.keyboard.press('Enter');
   await expect(page.locator('.act-band')).toBeVisible();
   await page.keyboard.press('Escape');
-  await isAt(page, 'no3');
   await expect(change).toBeFocused();
+  await expect(change).toBeInViewport();
+
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.page > div')).toHaveAttribute('inert');
+  await page.keyboard.press('Escape');
+  await expect(change).toBeFocused();
+  await expect(change).toBeInViewport();
+});
+
+interface Flown {
+  at: number;
+  isFlying: boolean;
+  flyer: [x: number, y: number] | null;
+  index: [x: number, y: number];
+}
+
+test('the names fly into the index and out of it, and land where they stay', async ({ page }) => {
+  await open(page, TANK);
+  await expect(page.locator('.page')).toHaveCount(1);
+  const flown = (by: string): Promise<Flown[]> =>
+    page.evaluate(
+      (selector) =>
+        new Promise<Flown[]>((done) => {
+          const seen: Flown[] = [];
+          const began = performance.now();
+          const words = (element: ReturnType<typeof document.querySelector>): [number, number] | null => {
+            if (!element) return null;
+            const range = document.createRange();
+            range.selectNodeContents(element);
+            const { left, top } = range.getBoundingClientRect();
+            return [left, top];
+          };
+          document.querySelector(selector)!.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+          const look = (): void => {
+            const at = performance.now() - began;
+            seen.push({ at, isFlying: document.querySelector('main')!.dataset.flying !== undefined, flyer: words(document.querySelector('.flyer')), index: words(document.querySelector('.index [data-lens-name="cycle"]'))! });
+            if (at < 900) requestAnimationFrame(look);
+            else done(seen);
+          };
+          requestAnimationFrame(look);
+        }),
+      by
+    );
+  const apart = ([ax, ay]: [number, number], [bx, by]: [number, number]): number => Math.hypot(ax - bx, ay - by);
+  const landing = (await flown('.recorder .trace')).filter(({ flyer }) => flyer !== null).at(-1)!;
+  expect(apart(landing.flyer!, landing.index)).toBeLessThan(1);
+  await isAt(page, 'no2');
+  const leaving = (await flown('.whole-tank')).find(({ flyer }) => flyer !== null)!;
+  expect(apart(leaving.flyer!, leaving.index)).toBeLessThan(40);
+  await isOut(page);
+});
+
+test('the index has every lens in sight on Cycle, and the open one’s name stays when its rows are scrolled', async ({ page }) => {
+  await page.goto(`/#/tank/${TANK}/no2`);
+  await isAt(page, 'no2');
+  const index = page.locator('.index');
+  expect(await index.evaluate((all) => all.scrollHeight <= all.clientHeight)).toBe(true);
+  await index.getByRole('button', { name: 'Life', exact: true }).click();
+  await isAt(page, FIRST);
+  await index.locator('[data-row="fish_health"]').click();
+  await isAt(page, 'fish_health');
+  await index.evaluate((all) => all.scrollTo(0, all.scrollHeight));
+  const [name, box] = [(await index.locator('[data-lens-name="life"]').boundingBox())!, (await index.boundingBox())!];
+  expect(name.y).toBeGreaterThanOrEqual(box.y);
+  expect(name.y).toBeLessThan(box.y + box.height - 40);
+});
+
+test('a filter that was stopped is what to start, first, wherever its stop is drawn', async ({ page }) => {
+  await open(page, TANK);
+  await page.getByRole('button', { name: /^Filter: / }).click();
+  await page.getByRole('group', { name: 'Power' }).getByRole('button', { name: 'off' }).click();
+  await page.getByRole('button', { name: 'Switch it off' }).click();
+  await page.getByRole('button', { name: 'Forward 1 day' }).click();
+  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 30_000 });
+  await page.getByRole('button', { name: /^Go into nitrite/ }).click();
+  await isAt(page, 'no2');
+  for (const place of ['no2', 'filter_flow'] as const) {
+    if (place === 'filter_flow') {
+      await page.locator('.index').getByRole('button', { name: 'Water', exact: true }).click();
+      await page.locator('.index [data-row="filter_flow"]').click();
+      await isAt(page, place);
+    }
+    await expect(sectionOf(page, place).locator('.stopped')).not.toHaveCount(0);
+    await expect(sectionOf(page, place).locator('.remedies button').first()).toContainText('Start the filter', { timeout: 30_000 });
+  }
+});
+
+test('a species nobody feeds is marked starving on its chip, in the index and on its section', async ({ page }) => {
+  test.setTimeout(120_000);
+  await open(page, 'overcrowded');
+  await page.getByRole('button', { name: /^Keeper/ }).click();
+  await page.locator('.chores [role=switch]').filter({ hasText: /Feed/ }).click();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Forward 30 days' }).click();
+  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 60_000 });
+  const chips = page.getByRole('list', { name: 'What lives here' }).getByRole('button').filter({ has: page.locator('.stain') });
+  await chips.first().click();
+  await expect(page.locator('main[data-in]')).toHaveCount(1);
+  const place = (await page.locator('.index [aria-current]').getAttribute('data-row'))!;
+  await expect(page.locator(`.index [data-row="${place}"] .stain`)).toBeVisible();
+  await expect(sectionOf(page, place).locator('.verdict')).toHaveText(/Starving|Hungry/);
+  await expect(sectionOf(page, place).locator('.told[data-part="reserve"]')).toHaveAttribute('data-wrong', 'true');
 });
 
 test('a tank gone into before its page is laid out has it all the same, and a page nobody is in takes no keys', async ({ page }) => {
@@ -285,7 +390,7 @@ test('a tank gone into before its page is laid out has it all the same, and a pa
 
 test('the address of a species that is not here opens Life, and says so', async ({ page }) => {
   await page.goto(`/#/tank/${TANK}/betta`);
-  await isAt(page, 'fish_health');
+  await isAt(page, FIRST);
   await expect(page.getByRole('heading', { name: 'Life', level: 1 })).toBeInViewport();
   await page.goBack();
   await expect(page).not.toHaveURL(/betta/);
@@ -312,20 +417,23 @@ test('an act asked for on the page is done on the large tank, and returns to the
   await isAt(page, 'no3');
   const section = sectionOf(page, 'no3');
   const change = section.getByRole('button', { name: /^Change \d+% of the water/ });
-  await expect(change).toContainText('In two days', { timeout: 30_000 });
-  const stood = await topOf(page, 'no3');
-
+  await expect(change).toContainText('in two days', { timeout: 30_000 });
   await change.click();
+  const stood = await topOf(page, 'no3');
+  const isBack = async (): Promise<void> => {
+    await expect(page.locator('main[data-in]')).toHaveCount(1);
+    await expect(page).toHaveURL(/\/no3$/);
+    await expect.poll(async () => Math.abs((await topOf(page, 'no3')) - stood)).toBeLessThan(1);
+  };
   await expect(page.locator('main[data-in]')).toHaveCount(0);
   await expect(page.locator('tr[data-followed]')).toContainText('Nitrate');
-  await page.getByRole('button', { name: 'Leave it' }).click();
-  await isAt(page, 'no3');
-  await expect.poll(async () => Math.abs((await topOf(page, 'no3')) - stood)).toBeLessThan(1);
+  await page.getByRole('button', { name: 'Leave it', exact: true }).click();
+  await isBack();
 
   await change.click();
   const after = await page.getByRole('row', { name: /Nitrate/ }).getByRole('cell').nth(1).innerText();
   await page.getByRole('button', { name: 'Change the water', exact: true }).click();
-  await isAt(page, 'no3');
+  await expect(page.locator('main[data-in]')).toHaveCount(1);
   await expect(section.locator('.value')).toContainText(after);
   await expect(section.locator('.at-once [data-by="hand"]')).toHaveCount(1);
 });
@@ -351,13 +459,13 @@ for (const { id, name } of PRESETS) {
       const section = sectionOf(page, reading);
       await expect(section).toHaveCount(1);
       await section.evaluate((element) => element.scrollIntoView({ block: 'start' }));
-      if ((await section.getAttribute('data-absent')) === null) await expect(section.locator('.figure-days')).toBeVisible();
+      if ((await section.getAttribute('data-absent')) === null) await expect(section.locator('.figure-days, .none')).toBeVisible();
       expect([reading, await overflows()]).toEqual([reading, []]);
     }
     for (const species of await page.locator('.species').evaluateAll((all) => all.map((each) => (each as HTMLElement).dataset.place!))) {
       const section = sectionOf(page, species);
       await section.evaluate((element) => element.scrollIntoView({ block: 'start' }));
-      await expect(section.locator('.organism canvas')).toBeVisible();
+      await expect(section.locator('.laid canvas')).toBeVisible();
       expect([species, await overflows()]).toEqual([species, []]);
       const cut = await section.locator('.moved span:not(.label), .holds dt, .limit span').evaluateAll((all) => all.filter((each) => each.scrollWidth > each.clientWidth + 1 && window.getComputedStyle(each).overflow === 'hidden').map(({ textContent }) => textContent));
       expect([species, cut]).toEqual([species, []]);
