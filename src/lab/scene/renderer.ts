@@ -135,24 +135,28 @@ export class TankRenderer {
     return { pen, at: this.project, inch, scene: this.scene, fine: inch >= 6 };
   }
 
+  /** All that the painter of a layer reads off the scene, as finely as it shows. */
   private seenOf(name: LayerName): string {
-    const { waterline, hardscape, plants, blooms, kit, mulm, bed } = this.scene;
+    const { box, waterline, hardscape, plants, blooms, kit, mulm, bed } = this.scene;
     const level = round(waterline, 0.15).toFixed(2);
-    const green = round(blooms.greenWater, 1);
-    const standing = (): string =>
-      [...hardscape.map(({ id }) => id), ...plants.filter(({ form }) => form === 'carpet').map((p) => `${p.id}:${round(p.fullness, 0.1).toFixed(1)}`)].join();
-    switch (name) {
-      case 'ground':
-        return [bed, level, green, kit.filter?.type].join();
-      case 'back':
-        return [bed, level, green, standing(), kit.filter?.type, ...Object.entries(kit.devices).flatMap(([device, fitted]) => (fitted ? [device] : []))].join();
-      case 'front':
-        return [bed, standing()].join();
-      case 'glass':
-        return [bed, level, green, round(blooms.film, blooms.film < 5 ? 0.5 : 2), round(mulm, 0.1), kit.filter?.type, kit.filter?.running, kit.lamp, kit.lid].join();
-      default:
-        return [bed, level].join();
-    }
+    const water = [level, round(blooms.greenWater, 1)];
+    const ground = [box.width, box.height, box.depth, bed];
+    const standing = (): unknown[] => [
+      hardscape.map(({ type, x, y, z, seed, scale, flipped }) => [type, x, y, z, seed, scale, flipped]),
+      plants.filter(({ form }) => form === 'carpet').map(({ species, x, z, seed, fullness }) => [species, x, z, seed, round(fullness, 0.1).toFixed(1)]),
+    ];
+    const seen: Record<LayerName, () => unknown[]> = {
+      ground: () => [ground, water, kit.filter?.type],
+      lightBehind: () => [ground, level],
+      back: () => [ground, water, standing(), kit.filter?.type, Object.entries(kit.devices).flatMap(([device, fitted]) => (fitted ? [device] : []))],
+      front: () => [ground, standing()],
+      glass: () => [ground, water, round(blooms.film, blooms.film < 5 ? 0.5 : 2), round(mulm, 0.1), kit.filter, kit.lamp, kit.lid],
+      lampLight: () => [ground, level],
+      shaftsA: () => [ground, level],
+      shaftsB: () => [ground, level],
+      night: () => [ground, level],
+    };
+    return JSON.stringify(seen[name]());
   }
 
   private layer(name: LayerName, paint: Paint): HTMLCanvasElement {
@@ -182,7 +186,7 @@ export class TankRenderer {
       const [x, y, scale] = this.project(plant.x, plant.y, plant.z);
       const drawing = PLANTS[plant.species];
       const inch = (round(plant.height, 0.4) / drawing.height) * scale * shot.inch;
-      const of = `${inch.toFixed(2)} ${round(plant.fullness, 0.07).toFixed(2)}`;
+      const of = `${plant.species} ${plant.seed} ${inch.toFixed(2)} ${round(plant.fullness, 0.07).toFixed(2)}`;
       const was = this.plants.get(plant.id);
       const standing = { x, y, near: isNear(this.scene, plant) };
       if (was?.of === of) {

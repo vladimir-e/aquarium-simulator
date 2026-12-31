@@ -6,7 +6,7 @@ import { PICTURE, plateShot } from '../plate/shot.js';
 import { fishOf, tankOf, testPen, type TestPen } from '../testing.js';
 import type { Spot3 } from './camera.js';
 import { TankRenderer, type View } from './renderer.js';
-import { layScene, type Scene } from './scene.js';
+import { layScene, type Fitted, type Piece, type Planted, type Scene } from './scene.js';
 
 let pens: Map<HTMLCanvasElement, TestPen>;
 
@@ -110,6 +110,73 @@ describe('what a tank keeps painted', () => {
     const dropped = before.filter((image) => !after.includes(image));
     expect(dropped).toHaveLength(SCENE.plants.length);
     for (const { width, height } of dropped) expect([width, height]).toEqual([0, 0]);
+  });
+});
+
+describe('a layer kept painted', () => {
+  const planted = tankOf(
+    { light: { enabled: true }, substrate: { type: 'sand' } },
+    { type: 'addPlant', species: 'dwarf_hairgrass', initialSize: 40 },
+    { type: 'addPlant', species: 'java_fern', initialSize: 40 }
+  );
+  const laid = layScene(planted, DEVICE_IDS);
+  const [near, far] = [laid.box.depth * 0.2, laid.box.depth * 0.8];
+  const piece = (z: number, own: Partial<Piece> = {}): Piece => ({ id: 'piece-0', type: 'driftwood', x: 0, y: 1, z, seed: 4, scale: 1, flipped: false, ...own });
+  const still: Scene = { ...laid, hardscape: [piece(near), piece(far, { id: 'piece-1' })], blooms: { ...laid.blooms, film: 10, greenWater: 10 }, mulm: 0.3 };
+  const { kit } = still;
+  const LAYERS = ['ground', 'lightBehind', 'back', 'fern', 'front', 'shaftsA', 'shaftsB', 'glass', 'lampLight'] as const;
+  type Painted = (typeof LAYERS)[number];
+  const ALL = LAYERS.filter((name) => name !== 'fern');
+
+  function repaintedFor(change: Partial<Scene>): Painted[] {
+    const view = viewOf(planted);
+    const canvas = document.createElement('canvas');
+    const renderer = new TankRenderer(canvas, still, { ...view, shot: { ...view.shot, inch: 8 } });
+    renderer.draw();
+    const { pictures } = pens.get(canvas)!;
+    expect(pictures).toHaveLength(LAYERS.length);
+    const marks = (): Map<HTMLCanvasElement, number> => new Map([...pens].map(([each, pen]) => [each, pen.marks()]));
+    const before = marks();
+    pictures.length = 0;
+    renderer.look({ ...still, ...change });
+    renderer.draw();
+    const after = marks();
+    return LAYERS.filter((_, i) => {
+      const { image } = pictures[i]!;
+      return after.get(image) !== before.get(image);
+    });
+  }
+
+  const pieces = (own: Partial<Piece>): Partial<Scene> => ({ hardscape: still.hardscape.map((one) => ({ ...one, ...own })) });
+  const plants = (form: 'carpet' | 'other', own: Partial<Planted>): Partial<Scene> => ({ plants: still.plants.map((plant) => ((plant.form === 'carpet') === (form === 'carpet') ? { ...plant, ...own } : plant)) });
+  const fitted = (own: Partial<Scene['kit']>): Partial<Scene> => ({ kit: { ...kit, ...own } });
+
+  it.each<[string, Partial<Scene>, readonly Painted[]]>([
+    ['nothing', {}, []],
+    ['the size of the tank', { box: { ...still.box, width: still.box.width + 2 } }, LAYERS],
+    ['another bed', { bed: 'gravel' }, ALL],
+    ['no bed', { bed: null }, ALL],
+    ['the waterline', { waterline: still.waterline - 1 }, ALL.filter((name) => name !== 'front')],
+    ['stone under the id of wood', pieces({ type: 'neutral_rock' }), ['back', 'front']],
+    ['one stone for another', { hardscape: [still.hardscape[0]!, { ...still.hardscape[1]!, type: 'calcite_rock' }] }, ['back', 'front']],
+    ['where a piece stands', pieces({ x: 3 }), ['back', 'front']],
+    ['which way a piece faces', pieces({ flipped: true }), ['back', 'front']],
+    ['the size of a piece', pieces({ scale: 0.5 }), ['back', 'front']],
+    ['a carpet under the id of another', plants('carpet', { species: 'monte_carlo' }), ['back', 'front']],
+    ['how full a carpet is', plants('carpet', { fullness: 1 }), ['back', 'front']],
+    ['a plant under the id of another', plants('other', { species: 'anubias' }), ['fern']],
+    ['the shape of a plant', plants('other', { seed: 500 }), ['fern']],
+    ['how full a plant is', plants('other', { fullness: 1 }), ['fern']],
+    ['green water', { blooms: { ...still.blooms, greenWater: 40 } }, ['ground', 'back', 'glass']],
+    ['film', { blooms: { ...still.blooms, film: 40 } }, ['glass']],
+    ['mulm', { mulm: 0.9 }, ['glass']],
+    ['a canister', fitted({ filter: { type: 'canister', running: true } }), ['ground', 'back', 'glass']],
+    ['no filter', fitted({ filter: null }), ['ground', 'back', 'glass']],
+    ['a filter switched', fitted({ filter: { ...kit.filter!, running: !kit.filter!.running } }), ['glass']],
+    ['no lid', fitted({ lid: !kit.lid }), ['glass']],
+    ...(Object.keys(kit.devices) as Fitted[]).map((device): [string, Partial<Scene>, Painted[]] => [`no ${device}`, fitted({ devices: { ...kit.devices, [device]: null } }), ['back']]),
+  ])('is painted again for %s, where it shows', (_, change, layers) => {
+    expect(repaintedFor(change)).toEqual(layers);
   });
 });
 
