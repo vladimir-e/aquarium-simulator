@@ -7,7 +7,7 @@ import {
   type PlantVitalityContext,
 } from './plant-vitality.js';
 import { maxReserveDensity, repairPrice } from './reserve.js';
-import { toleranceFactor } from '../livestock/tolerance.js';
+import { toleranceFactor } from '../livestock/lethal.js';
 import { plantsDefaults } from '../config/plants.js';
 import { getGhMass, getMassFromPpm } from '../resources/helpers.js';
 import type { Plant, Resources } from '../state.js';

@@ -16,6 +16,7 @@ import { clutchOrganics, developmentRate, developClutch, embryoShortfallRate } f
 import { calculateO2Saturation } from '../core/gases.js';
 import { oxygenPace } from '../systems/reserve.js';
 import { fishRecord, holdingEggs } from '../tests/fish.js';
+import { toxinEdges } from './tolerance.js';
 import { ofFood } from '../tests/organics.js';
 import { NO_ORGANICS } from '../core/organics.js';
 import { ZERO_TOXINS } from '../config/livestock.js';
@@ -195,9 +196,11 @@ describe('processBodies', () => {
     expect(bodyLeft(dying([brood, second])) - bodyLeft(dying([]))).toBeCloseTo(17 * egg('guppy', 0.5), 12);
   });
 
+  const past = Math.E * toxinEdges(FISH_SPECIES_DATA.guppy.hardiness, FISH_SPECIES_DATA.guppy.toxinEdges).nitrite;
+
   it('thins a carried brood by its mother’s own hardiness, a hardier mother keeping more', () => {
     const left = (hardinessOffset: number): number => {
-      const mother = mkFish({ id: 'mother', hardinessOffset, load: { ...ZERO_TOXINS, nitrite: 20 } });
+      const mother = mkFish({ id: 'mother', hardinessOffset, load: { ...ZERO_TOXINS, nitrite: past } });
       const brood: Clutch = { id: 'c', species: 'guppy', eggs: 10_000, development: 0, motherId: 'mother' };
       return breed(withTank([mother], [brood])).state.clutches[0].eggs;
     };
@@ -215,8 +218,8 @@ describe('processBodies', () => {
       });
       return breed(state).state.clutches[0].eggs;
     };
-    expect(left(ZERO_TOXINS, 5)).toBe(left(ZERO_TOXINS, 0));
-    expect(left({ ...ZERO_TOXINS, nitrite: 5 }, 5)).toBeLessThan(left(ZERO_TOXINS, 5));
+    expect(left(ZERO_TOXINS, past)).toBe(left(ZERO_TOXINS, 0));
+    expect(left({ ...ZERO_TOXINS, nitrite: past }, past)).toBeLessThan(left(ZERO_TOXINS, past));
   });
 
   it('thins a laid clutch on the water, not the load of the fish beside it', () => {

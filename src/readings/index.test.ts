@@ -1,5 +1,15 @@
 import { describe, it, expect } from 'vitest';
-import { DEFAULT_CONFIG, applyAction, createSimulation, freeAmmoniaPpm, getMassFromPpm, tick } from '../simulation/index.js';
+import {
+  DEFAULT_CONFIG,
+  NO_ORGANICS,
+  applyAction,
+  createSimulation,
+  freeAmmoniaPpm,
+  getMassFromPpm,
+  tick,
+  type Organics,
+  type SimulationState,
+} from '../simulation/index.js';
 import { READINGS, READING_IDS } from './index.js';
 
 const config = DEFAULT_CONFIG;
@@ -24,6 +34,26 @@ describe('a reading', () => {
     const dying = { ...cut, plants: cut.plants.map((plant) => ({ ...plant, condition: 0, budget: { ...plant.budget, reserve: 0 } })) };
     const after = tick(dying);
     expect([READINGS.plants.read(after), READINGS.plants_died.read(after)]).toEqual([0, 1]);
+  });
+
+  it('reads as rotting the food, waste, mulm and filter debris, not the bodies nor what the bed has bound', () => {
+    const { resources, equipment } = empty;
+    const grams = (amount: number): Organics => ({ ...NO_ORGANICS, grams: amount });
+    const littered: SimulationState = {
+      ...empty,
+      resources: { ...resources, food: grams(1), waste: grams(2), carrion: grams(100) },
+      equipment: {
+        ...equipment,
+        substrate: {
+          type: 'gravel',
+          organicReserve: grams(4),
+          khReserve: 100,
+          nutrients: { ...equipment.substrate.nutrients, phosphate: 100, iron: 100 },
+        },
+        filter: { ...equipment.filter, debris: grams(8) },
+      },
+    };
+    expect(READINGS.rotting.read(littered)).toBe(15);
   });
 
   it('counts fry among the fish', () => {

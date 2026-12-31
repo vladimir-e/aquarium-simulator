@@ -24,12 +24,16 @@ export interface Life {
   tallies: History['tallies'];
   /** The day the first fish was lost, Infinity where none was. */
   firstLoss: number;
+  /** The hour of the run it was last read with no fish lost yet, its last where none was. */
+  intactUntil: number;
   /** How many of a species live at 14:00 of a day, 0 of one the tank never held. */
   alive: (species: FishSpecies | PlantSpecies | ColonySpecies, day: number) => number;
   /** Mean health of a species' fish at 14:00 of a day, %; NaN where none lived. */
   health: (species: FishSpecies, day: number) => number;
   /** At 14:00 of a day. */
   at: (id: ReadingId, day: number) => number;
+  /** At an hour of the run, counted from its opening. */
+  atHour: (id: ReadingId, hour: number) => Moment;
   /** The highest and the lowest it stood from one day through another, the whole run when left out. */
   peak: (id: ReadingId, from?: number, to?: number) => Moment;
   low: (id: ReadingId, from?: number, to?: number) => Moment;
@@ -69,12 +73,14 @@ export function lifeOf(opened: Pick<SimulationState, 'tick'>, lines: ToxinVector
     lines,
     tallies,
     firstLoss: lost < 0 ? Infinity : dayAt(ticks[lost]!),
+    intactUntil: ticks.at(lost < 0 ? -1 : lost - 1)! - opened.tick,
     alive: (species, day) => (alive[species] === undefined ? 0 : at(alive[species], day)),
     health: (species, day): number => {
       const fish = (shoals.get(tickOf(opened, day)) ?? []).filter((each) => each.species === species);
       return fish.reduce((sum, { health }) => sum + health, 0) / fish.length;
     },
     at: (id, day) => at(readings[id], day),
+    atHour: (id, hour) => ({ value: readings[id][ticks.indexOf(opened.tick + hour)] ?? NaN, day: dayOf(hour) }),
     peak: extreme((a, b) => a > b),
     low: extreme((a, b) => a < b),
     mean: (id, from, to): number => {

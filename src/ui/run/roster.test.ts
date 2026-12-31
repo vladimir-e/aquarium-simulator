@@ -191,11 +191,11 @@ describe('rosterTables', () => {
     expect(fry.count).toBe(1);
   });
 
-  it('reads a group by its hungry members, even at full condition', () => {
+  it('reads a group by its hungry members, even where none of them is losing ground', () => {
     const school = [
       makeFish({ id: 'fish_a_1' }),
-      hungry(makeFish({ id: 'fish_a_2', gut: NO_ORGANICS })),
-      hungry(makeFish({ id: 'fish_a_3', gut: NO_ORGANICS })),
+      hungry(makeFish({ id: 'fish_a_2', gut: NO_ORGANICS, health: 95 })),
+      hungry(makeFish({ id: 'fish_a_3', gut: NO_ORGANICS, health: 95 })),
     ];
     const [group] = tables(tank(school), [], HEALED).fish as SpeciesRosterRow[];
 

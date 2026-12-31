@@ -175,7 +175,7 @@ describe('the reading behind a fish', () => {
   });
 
   it('reads a starving fish whose benefits still outrun its hunger at the tone the need asks in', () => {
-    const lean = atReserve(makeFish({ id: 'a', health: 100, gut: NO_ORGANICS }), 0.32);
+    const lean = atReserve(makeFish({ id: 'a', health: 85, gut: NO_ORGANICS }), 0.32);
     const [member] = species(tank([lean]))[0].members;
 
     expect(member.sick).toBe(false);

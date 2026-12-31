@@ -42,7 +42,7 @@ export const PRESET_BANDS: Record<PresetId, BandOverrides> = {
         until: 30,
         green: [0, 1.5],
         amber: [0, 3],
-        why: 'two weeks old with fish in, it is in its nitrite spike: left alone it passes 5 ppm, and a third of the water new every other day holds it near one',
+        why: 'two weeks old with fish in, it is in its nitrite spike: left alone it peaks near 4.5 ppm, and a third of the water new every other day holds it near one',
       },
     ],
     fish: { green: [0.6, Infinity], amber: [0.5, Infinity], why: 'cycling a tank on six fish usually costs one or two' },

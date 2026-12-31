@@ -23,17 +23,54 @@ function input(partial: Partial<VitalityInput> & Pick<VitalityInput, 'condition'
 }
 
 describe('computeVitality', () => {
-  it('adds benefits and the repair healed, and subtracts stressors, from condition', () => {
+  it('subtracts stressors as charged and adds the repair healed, the benefits earning their share of the deficit', () => {
     const result = computeVitality(
       input({ stressors: [stressor('temp', 1.0)], benefits: [benefit('food', 0.4)], condition: 80, healed: 0.3 })
     );
-    expect(result.newCondition).toBeCloseTo(79.7, 12);
-    expect(result.breakdown.net).toBeCloseTo(-0.6, 12);
+    expect(result.breakdown.damageRate).toBeCloseTo(1.0, 12);
+    expect(result.breakdown.benefitRate).toBeCloseTo(0.4 * 0.2, 12);
+    expect(result.breakdown.net).toBeCloseTo(0.08 - 1.0, 12);
     expect(result.breakdown.healed).toBe(0.3);
+    expect(result.newCondition).toBeCloseTo(80 - 1.0 + 0.08 + 0.3, 12);
   });
 
-  it('loses condition past 100', () => {
-    expect(computeVitality(input({ benefits: [benefit('b', 5)], condition: 99 })).newCondition).toBe(100);
+  it('earns a benefit in proportion to the deficit, and nothing at full condition', () => {
+    const earns = (condition: number): number =>
+      computeVitality(input({ benefits: [benefit('b', 5)], condition })).breakdown.benefitRate;
+    expect(earns(100)).toBe(0);
+    expect(earns(50)).toBeCloseTo(earns(0) / 2, 12);
+    expect(earns(0)).toBeCloseTo(5, 12);
+  });
+
+  it('settles where the damage meets what the deficit earns, however long it runs', () => {
+    const damage = 1.0;
+    const peak = 4.0;
+    let condition = 100;
+    for (let hour = 0; hour < 5000; hour++) {
+      condition = computeVitality(
+        input({ stressors: [stressor('s', damage)], benefits: [benefit('b', peak)], condition })
+      ).newCondition;
+    }
+    expect(condition).toBeCloseTo(100 * (1 - damage / peak), 6);
+  });
+
+  it('never settles where the damage outruns every benefit at a whole deficit', () => {
+    let condition = 100;
+    for (let hour = 0; hour < 500; hour++) {
+      condition = computeVitality(
+        input({ stressors: [stressor('s', 2)], benefits: [benefit('b', 1.5)], condition })
+      ).newCondition;
+    }
+    expect(condition).toBe(0);
+  });
+
+  it('brings condition toward 100 on a benefit alone, and never past it', () => {
+    let condition = 99;
+    for (let hour = 0; hour < 2000; hour++) {
+      condition = computeVitality(input({ benefits: [benefit('b', 5)], condition })).newCondition;
+      expect(condition).toBeLessThanOrEqual(100);
+    }
+    expect(condition).toBeCloseTo(100, 6);
   });
 
   it('floors condition at 0', () => {
@@ -45,8 +82,9 @@ describe('computeVitality', () => {
       input({ stressors: [stressor('a', 1), stressor('quiet', 0)], benefits: [benefit('c', 3)], condition: 80 })
     );
     expect(result.breakdown.stressors.map((f) => f.key)).toEqual(['a', 'quiet']);
+    expect(result.breakdown.benefits.map((f) => f.key)).toEqual(['c']);
     expect(result.breakdown.damageRate).toBe(1);
-    expect(result.breakdown.benefitRate).toBe(3);
+    expect(result.breakdown.benefitRate).toBeCloseTo(0.6, 12);
   });
 });
 

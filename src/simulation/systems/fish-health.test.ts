@@ -27,15 +27,14 @@ import { getGhMass } from '../resources/helpers.js';
 import {
   CO2_EDGE,
   FREE_AMMONIA_EDGE,
-  HARDY_TOLERANCE,
   NITRATE_EDGE,
   NITRITE_EDGE,
   OXYGEN_COMFORT,
   OXYGEN_EDGE,
   OXYGEN_LOG_OFFSET,
   speciesHardiness,
-  toleranceFactor,
 } from '../livestock/tolerance.js';
+import { HARDY_TOLERANCE, toleranceFactor } from '../livestock/lethal.js';
 import { freeAmmoniaPpm } from './nitrogen-cycle.js';
 import { waterToxins } from './toxicokinetics.js';
 import { TOXINS, ZERO_TOXINS } from '../config/livestock.js';
@@ -61,6 +60,7 @@ const STRESSORS = [
 const stressorAmount = (v: VitalityResult, key: string): number =>
   v.breakdown.stressors.find((s) => s.key === key)?.amount ?? 0;
 
+/** A benefit's peak, as the breakdown reports it: what it gives at a whole deficit. */
 const benefitAmount = (v: VitalityResult, key: string): number =>
   v.breakdown.benefits.find((b) => b.key === key)?.amount ?? 0;
 
@@ -148,6 +148,10 @@ function vitality(
     config
   );
 }
+
+/** The same fish read at condition 0, where every benefit earns the peak it was built at. */
+const atWholeDeficit = (...[fish = {}, ...rest]: Parameters<typeof vitality>): VitalityResult =>
+  vitality({ ...fish, health: 0 }, ...rest);
 
 /** `processHealth` over these fish, the survivors fed on their kills. */
 function health(
@@ -312,7 +316,7 @@ describe('water quality', () => {
   });
 
   it('raises the oxygen benefit from nothing at the edge to full at comfort', () => {
-    const benefit = (oxygen: number): number => benefitAmount(vitality({}, { oxygen }), 'oxygen');
+    const benefit = (oxygen: number): number => benefitAmount(atWholeDeficit({}, { oxygen }), 'oxygen');
     const peak = livestockDefaults.oxygenBenefitPeak;
     expect(benefit(OXYGEN_EDGE * 0.9)).toBe(0);
     expect(benefit(OXYGEN_EDGE)).toBe(0);
@@ -334,15 +338,29 @@ describe('water quality', () => {
   const budget = (key: string): number =>
     livestockDefaults.phBenefitPeak + (key === 'oxygen' ? 0 : livestockDefaults.oxygenBenefitPeak);
 
-  it.each(channels)('breaks a fish even on %s where its charge meets the clean-tank budget', (key, edge, severity) => {
+  /** Where the channel's charge meets the most a whole deficit can earn back: past it nothing settles. */
+  const breakEven = (key: string, edge: number, severity: number): number => {
     const ratio = Math.exp(budget(key) / severity);
-    const breakEven =
-      key === 'oxygen'
-        ? (edge / neonTolerance + OXYGEN_LOG_OFFSET) / ratio - OXYGEN_LOG_OFFSET
-        : edge * neonTolerance * ratio;
-    const v = atBandCentre(key, breakEven);
-    expect(v.breakdown.benefitRate).toBeCloseTo(budget(key), 10);
-    expect(v.breakdown.net).toBeCloseTo(0, 10);
+    return key === 'oxygen'
+      ? (edge / neonTolerance + OXYGEN_LOG_OFFSET) / ratio - OXYGEN_LOG_OFFSET
+      : edge * neonTolerance * ratio;
+  };
+
+  it.each(channels)('leaves a fish nowhere to settle on %s past where its charge meets a whole deficit', (key, edge, severity) => {
+    const level = breakEven(key, edge, severity);
+    const whole = atBandCentre(key, level, { health: 0 });
+    expect(whole.breakdown.benefitRate).toBeCloseTo(budget(key), 10);
+    expect(whole.breakdown.net).toBeCloseTo(0, 10);
+    for (const health of [25, 50, 75, 100]) expect(atBandCentre(key, level, { health }).breakdown.net).toBeLessThan(0);
+  });
+
+  it.each(channels)('settles a fish short of full, and alive, on %s under that level', (key, edge, severity) => {
+    const own = key === 'oxygen' ? edge / neonTolerance : edge * neonTolerance;
+    const level = Math.sqrt(own * breakEven(key, edge, severity));
+    const charged = stressorAmount(atBandCentre(key, level), key);
+    expect(charged).toBeGreaterThan(0);
+    expect(atBandCentre(key, level, { health: 100 }).breakdown.net).toBeLessThan(0);
+    expect(atBandCentre(key, level, { health: 0 }).breakdown.net).toBeGreaterThan(0);
   });
 
   const alertOn: Record<string, Alert> = {
@@ -363,8 +381,8 @@ describe('water quality', () => {
     expect(stressorAmount(atBandCentre(key, reading, { hardinessOffset: -1 }), key)).toBe(0);
   });
 
-  it.each(channels)('still harms the hardiest fish on %s where hardiness 1 would start', (key, edge) => {
-    const hardiest = atBandCentre(key, past(key, edge, HARDY_TOLERANCE), { species: 'guppy', hardinessOffset: 1 });
+  it.each(channels)('still harms the hardiest fish the clamp allows on %s, where hardiness 1 would start', (key, edge) => {
+    const hardiest = atBandCentre(key, past(key, edge, HARDY_TOLERANCE), { species: 'neon_tetra', hardinessOffset: 1 });
     expect(stressorAmount(hardiest, key)).toBeGreaterThan(0);
   });
 });
@@ -462,7 +480,7 @@ describe('benefits', () => {
 
   it('grades the pH benefit from nothing at the edge to its peak at the band centre', () => {
     const [lo, hi] = FISH_SPECIES_DATA.neon_tetra.phRange;
-    const earned = (ph: number): number => benefitAmount(vitality({}, { ph }), 'ph');
+    const earned = (ph: number): number => benefitAmount(atWholeDeficit({}, { ph }), 'ph');
     expect(earned(hi)).toBe(0);
     expect(stressorAmount(vitality({}, { ph: hi }), 'ph')).toBe(0);
     expect(earned((lo + hi) / 2)).toBeCloseTo(livestockDefaults.phBenefitPeak, 12);
@@ -471,7 +489,7 @@ describe('benefits', () => {
 });
 
 describe('plant-presence benefit', () => {
-  const net = (plants: Plant[]): number => vitality({}, {}, { plants }).breakdown.net;
+  const net = (plants: Plant[]): number => atWholeDeficit({}, {}, { plants }).breakdown.net;
   const baseline = net([]);
   const lift = (plants: Plant[]): number => net(plants) - baseline;
   const plants = (count: number, overrides: Partial<Omit<Plant, 'budget'>> & { size?: number } = {}): Plant[] =>
@@ -656,8 +674,8 @@ describe('starvation', () => {
   it('earns its benefits on its reserve density: in full on a full reserve, none on an empty one', () => {
     const full = fishRecord();
     const empty = { ...full, budget: { ...full.budget, reserve: 0 } };
-    expect(vitality(full).breakdown.benefitRate).toBeGreaterThan(0);
-    expect(vitality(empty).breakdown.benefitRate).toBe(0);
+    expect(atWholeDeficit(full).breakdown.benefitRate).toBeGreaterThan(0);
+    expect(atWholeDeficit(empty).breakdown.benefitRate).toBe(0);
   });
 });
 

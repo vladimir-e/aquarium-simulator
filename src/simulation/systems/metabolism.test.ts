@@ -37,11 +37,11 @@ describe('oxygenPace', () => {
 
 const guppy = fishRecord({ species: 'guppy' });
 const loadedWith = (load: Partial<ToxinVector>, fish: Fish = guppy): Fish => ({ ...fish, load: { ...ZERO_TOXINS, ...load } });
-const edges = toxinEdges(fishHardiness(guppy));
+const edges = toxinEdges(fishHardiness(guppy), FISH_SPECIES_DATA.guppy.toxinEdges);
 const WATER = { temperature: 26, oxygen: SATURATED };
 
 const stressOf = (fish: Pick<Fish, 'species' | 'hardinessOffset' | 'load'>): DebStress =>
-  loadStress(fish.load, fishHardiness(fish), config);
+  loadStress(fish.load, fishHardiness(fish), config, FISH_SPECIES_DATA[fish.species].toxinEdges);
 
 describe('loadStress', () => {
   it('is no stress at all on a fish carrying nothing', () => {

@@ -200,6 +200,14 @@ describe('a life', () => {
     expect(over(10, { fish: () => 6 }).firstLoss).toBe(Infinity);
   });
 
+  it('is read at the last sample before a fish was lost, or the last of the run where none was', () => {
+    const tan = (tick: number): number => tick - OPENED.tick;
+    const lost = over(10, { tan, fish: (tick) => (dayIn(tick) < 4.75 ? 6 : 5) });
+    expect(lost.atHour('tan', lost.intactUntil)).toEqual({ value: 113, day: 5 });
+    const whole = over(10, { tan, fish: () => 6 });
+    expect(whole.atHour('tan', whole.intactUntil)).toEqual({ value: 239, day: 10 });
+  });
+
   it('counts a species by the day, 0 of one the tank never held', () => {
     const history = { ...historyOver(hours(OPENED.tick, OPENED.tick + 23)), alive: { neon_tetra: hours(0, 23) } };
     const life = lifeOf(OPENED, LINES, history);

@@ -11,6 +11,7 @@ import type { Fish, SimulationState } from '../state.js';
 import { mapToxins, type ToxinVector } from '../config/livestock.js';
 import { eFoldsPast } from '../systems/vitality.js';
 import { COLONY_SPECIES_DATA } from './colonies/species.js';
+import { toleranceFactor } from './lethal.js';
 import { FISH_SPECIES_DATA, type AnimalTraits, type FishSpecies } from './species.js';
 
 /** Free (unionized) NH₃, ppm. */
@@ -33,14 +34,6 @@ export const OXYGEN_COMFORT = 6;
 
 /** mg/L added to both sides of the oxygen log, keeping harm finite at zero. */
 export const OXYGEN_LOG_OFFSET = 0.1;
-
-/** How far past the edge an organism of hardiness 1 tolerates. */
-export const HARDY_TOLERANCE = 2;
-
-/** How far out an organism of this hardiness carries each edge: × for a toxin, ÷ for oxygen. */
-export function toleranceFactor(hardiness: number): number {
-  return HARDY_TOLERANCE ** hardiness;
-}
 
 /**
  * Hardiness clamped to [0.1, 0.95], so no offset makes an organism

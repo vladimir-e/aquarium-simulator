@@ -38,7 +38,7 @@ function withAlerts(
 function stocked(e: number, fish: Partial<Fish> = {}): SimulationState {
   let state = base;
   for (let i = 0; i < 3; i++) state = applyAction(state, { type: 'addFish', species: 'neon_tetra' }).state;
-  return { ...state, fish: state.fish.map((f) => ({ ...atReserve(f, e), gut: NO_ORGANICS, health: 100, ...fish })) };
+  return { ...state, fish: state.fish.map((f) => ({ ...atReserve(f, e), gut: NO_ORGANICS, health: 95, ...fish })) };
 }
 
 const HUNGRY = 0.6;
@@ -83,9 +83,9 @@ describe('activeNeeds', () => {
     ]);
   });
 
-  it('stays quiet while fish are fed, or hungry on what they still earn', () => {
+  it('stays quiet while fish are fed, or hungry and settled on what they still earn', () => {
     expect(needs(stocked(HUNGRY))).toEqual([]);
-    expect(needs(stocked(1))).toEqual([]);
+    expect(needs(stocked(1, { health: 100 }))).toEqual([]);
   });
 
   it('warns of starving fish their benefits and repair still hold up', () => {
