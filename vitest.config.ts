@@ -1,8 +1,9 @@
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
+import { grownTanks } from './src/lab/grow/plugin.js';
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), grownTanks()],
   test: {
     include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
     environment: 'happy-dom',
@@ -18,6 +19,7 @@ export default defineConfig({
         'src/**/*.test.tsx',
         'src/**/index.ts',
         'src/ui/**/*',
+        'src/lab/**/*',
         // Verification cases, not library source: `npm run validate` runs them, in a CI job of its own.
         'src/cli/validate/stories.ts',
       ],

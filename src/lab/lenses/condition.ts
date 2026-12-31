@@ -1,0 +1,107 @@
+import type { SimulationState } from '../../index.js';
+import type { Species } from '../draw/catalogue.js';
+import { DAY } from '../figures.js';
+import { lostIn } from '../run/day.js';
+import type { LabTank } from '../terms.js';
+
+/** Points a condition has to gain or lose in a day to be going anywhere. */
+const GOING = 1;
+
+export type Lived = Pick<LabTank, 'state' | 'day'>;
+
+interface One {
+  id: string;
+  condition: number;
+}
+
+/** Everyone of a species, a colony as one. */
+const onesOf = ({ fish, colonies, plants }: SimulationState, species: Species): One[] => [
+  ...fish.filter((one) => one.species === species).map(({ id, health }) => ({ id, condition: health })),
+  ...colonies.filter((one) => one.species === species).map(({ condition }) => ({ id: species, condition })),
+  ...plants.filter((one) => one.species === species).map(({ id, condition }) => ({ id, condition })),
+];
+
+export const conditionsOf = (state: SimulationState, species: Species): number[] => onesOf(state, species).map(({ condition }) => condition);
+
+export interface Cost {
+  /** The engine's name for what took it. */
+  by: string;
+  points: number;
+}
+
+/** What the last day took from the condition of one, and what it gave back, in points. */
+export interface Toll {
+  /** Hours since its record begins: a day, or fewer for one that came later. */
+  hours: number;
+  /** Largest first. */
+  costs: Cost[];
+  earned: number;
+  /** What it earned less all it lost. */
+  net: number;
+  course: Course | null;
+}
+
+export type Course = 'falling' | 'settling' | 'steady' | 'mending';
+
+/** Which way its hours took one. Less than a day of them shows a fall and no more: the rest may be the hour of the day. */
+function wayOf(hours: number, net: number, isFalling: boolean): Course | null {
+  if (isFalling) return 'falling';
+  if (hours < DAY) return null;
+  return net <= -GOING ? 'settling' : net >= GOING ? 'mending' : 'steady';
+}
+
+/** Null for one no hour has passed over. */
+export function tollOn({ state, day }: Lived, species: Species, id: string): Toll | null {
+  const lived = day.flatMap(({ tick, fares }) => {
+    const fare = tick > state.tick - DAY ? fares[species]?.[id] : undefined;
+    return fare ? [{ tick, ...fare }] : [];
+  });
+  const [first] = lived;
+  if (!first) return null;
+  const costs = new Map<string, number>();
+  for (const hour of lived) for (const [by, points] of Object.entries(hour.costs)) costs.set(by, (costs.get(by) ?? 0) + points);
+  const hours = state.tick - first.tick + 1;
+  const net = lived.reduce((sum, hour) => sum + hour.earned - lostIn(hour), 0);
+  return {
+    hours,
+    costs: [...costs].map(([by, points]) => ({ by, points })).sort((a, b) => b.points - a.points),
+    earned: lived.reduce((sum, { earned }) => sum + earned, 0),
+    net,
+    course: wayOf(hours, net, lived.at(-1)!.isFalling),
+  };
+}
+
+/** What each of a species went through, weakest first; null for one no hour has passed over. */
+export const tollsOf = (tank: Lived, species: Species): (Toll | null)[] =>
+  onesOf(tank.state, species)
+    .sort((a, b) => a.condition - b.condition)
+    .map(({ id }) => tollOn(tank, species, id));
+
+/** The one a species is judged by. */
+export interface Judge extends One {
+  toll: Toll;
+  isWeakest: boolean;
+}
+
+/**
+ * The weakest of those falling; where nobody is, the weakest whose course can be
+ * told, by its own hours, so nobody who comes or goes moves it; where none can,
+ * the weakest with an hour on record.
+ */
+export function judgeOf(tank: Lived, species: Species): Judge | null {
+  const all = onesOf(tank.state, species).sort((a, b) => a.condition - b.condition);
+  const judges = all.flatMap((one, i): Judge[] => {
+    const toll = tollOn(tank, species, one.id);
+    return toll ? [{ ...one, toll, isWeakest: i === 0 || one.condition === all[0]!.condition }] : [];
+  });
+  return judges.find(({ toll }) => toll.course === 'falling') ?? judges.find(({ toll }) => toll.course !== null) ?? judges[0] ?? null;
+}
+
+export const courseOf = (tank: Lived, species: Species): Course | null => judgeOf(tank, species)?.toll.course ?? null;
+
+/** How many of a species are falling. One no hour has passed over is not. */
+export function fallingAmong(tank: Lived, species: Species): 'one' | 'some' | 'all' {
+  const tolls = tollsOf(tank, species);
+  const falling = tolls.filter((toll) => toll?.course === 'falling').length;
+  return falling === tolls.length ? 'all' : falling === 1 ? 'one' : 'some';
+}

@@ -24,6 +24,8 @@
     "node_modules",
     "dist",
     "dist-ui",
-    "src/ui"
+    "dist-lab",
+    "src/ui",
+    "src/lab"
   ]
 }

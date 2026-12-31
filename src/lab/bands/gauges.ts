@@ -1,0 +1,148 @@
+import { DEFAULT_CONFIG, calculateEvaporationRatePerDay, dailyLightIntegral, getSubstrateKhReserve, headCount, totalFishMass, type SimulationState } from '../../index.js';
+import { READINGS, type ReadingId } from '../../readings/index.js';
+import { fahrenheit, inGallons, uncapital } from '../figures.js';
+
+/** One figure a hand on the tank moves, as a keeper reads it: gallons, °F, and no engine words. */
+export interface Gauge {
+  name: string;
+  unit: string;
+  digits: number;
+  read: (state: SimulationState) => number | null;
+  /** The engine's own reading behind it, and what turns that into this. */
+  of?: ReadingId;
+  convert?: (value: number) => number;
+  /** The engine's reading whose band it is held to, where that is not its own. */
+  heldTo?: ReadingId;
+}
+
+/** Engine units to a billion cells. */
+const CELLS_PER_BILLION = 1000;
+
+export const bandedBy = ({ heldTo, of }: Gauge): ReadingId | undefined => heldTo ?? of;
+
+const reading = (id: ReadingId, name: string, unit: string, digits: number, convert = (v: number): number => v): Gauge => ({
+  name,
+  unit,
+  digits,
+  of: id,
+  convert,
+  read: (state): number | null => {
+    const value = READINGS[id].read(state, DEFAULT_CONFIG);
+    return value === null ? null : convert(value);
+  },
+});
+
+const figure = (name: string, unit: string, digits: number, read: (state: SimulationState) => number): Gauge => ({ name, unit, digits, read });
+
+const weakest = (name: string, heldTo: ReadingId, conditions: (state: SimulationState) => number[]): Gauge => ({
+  name,
+  unit: '%',
+  digits: 0,
+  heldTo,
+  read: (state): number | null => {
+    const all = conditions(state);
+    return all.length === 0 ? null : Math.min(...all);
+  },
+});
+
+const inBed = (name: string, nutrient: 'nitrate' | 'phosphate' | 'potassium' | 'iron'): Gauge =>
+  figure(name, 'mg', 0, ({ equipment }) => equipment.substrate.nutrients[nutrient]);
+
+export const billions = (units: number): number => units / CELLS_PER_BILLION;
+
+export const GAUGES = {
+  ammonia: reading('tan', 'Ammonia', 'ppm', 2),
+  freeAmmonia: reading('nh3', 'Free ammonia', 'ppm', 3),
+  nitrite: reading('no2', 'Nitrite', 'ppm', 2),
+  nitrate: reading('no3', 'Nitrate', 'ppm', 1),
+  phosphate: reading('po4', 'Phosphate', 'ppm', 2),
+  potassium: reading('k', 'Potassium', 'ppm', 1),
+  iron: reading('fe', 'Iron', 'ppm', 2),
+  ammoniaBacteria: reading('aob', 'Ammonia bacteria', 'bn', 1, billions),
+  nitriteBacteria: reading('nob', 'Nitrite bacteria', 'bn', 1, billions),
+  oxygen: reading('o2', 'Oxygen', 'mg/L', 1),
+  co2: reading('co2', 'CO₂', 'mg/L', 1),
+  ph: reading('ph', 'pH', '', 2),
+  kh: reading('kh', 'KH', 'dKH', 1),
+  gh: reading('gh', 'GH', 'dGH', 1),
+  soilReserve: {
+    name: 'Soil reserve',
+    unit: '%',
+    digits: 0,
+    read: ({ equipment: { substrate }, tank }): number | null => {
+      const fresh = getSubstrateKhReserve(substrate.type, tank.capacity);
+      return fresh > 0 ? (100 * substrate.khReserve) / fresh : null;
+    },
+  },
+  temperature: reading('temp', 'Temperature', '°F', 1, fahrenheit),
+  level: reading('level', 'Water level', '%', 1),
+  water: figure('Water', 'gal', 1, ({ resources }) => inGallons(resources.water)),
+  evaporation: figure('Evaporates', 'gal/day', 2, (state) =>
+    inGallons((calculateEvaporationRatePerDay(state, DEFAULT_CONFIG.evaporation) / 100) * state.resources.water)
+  ),
+  flow: figure('Flow', 'gal/h', 0, ({ resources }) => inGallons(resources.flow)),
+  light: reading('light', 'Light at the bed', 'PAR', 0),
+  dailyLight: figure('Daily light', 'mol/m²', 1, ({ resources }) => dailyLightIntegral(resources.lightByHour)),
+  food: reading('food', 'Food in the water', 'g', 2),
+  waste: reading('waste', 'Waste', 'g', 2),
+  bodies: reading('bodies', 'Bodies', 'g', 2),
+  mulm: reading('mulm', 'Mulm in the bed', 'g', 1),
+  debris: reading('debris', 'Dirt in the filter', 'g', 1),
+  rotting: reading('rotting', 'Left to rot', 'g', 1),
+  bedNitrate: inBed('Bed nitrate', 'nitrate'),
+  bedPhosphate: inBed('Bed phosphate', 'phosphate'),
+  bedPotassium: inBed('Bed potassium', 'potassium'),
+  bedIron: inBed('Bed iron', 'iron'),
+  film: reading('film', 'Film', '%', 1),
+  greenWater: reading('green_water', 'Green water', '%', 1),
+  fish: reading('fish', 'Fish', '', 0),
+  fry: reading('fry', 'Fry', '', 0),
+  fishWeight: figure('Fish, together', 'g', 1, ({ fish }) => totalFishMass(fish)),
+  fishCondition: reading('fish_health', 'Fish condition', '%', 0),
+  weakestFish: weakest('Weakest fish', 'fish_health', ({ fish }) => fish.map(({ health }) => health)),
+  fishFed: reading('fish_reserve', 'Fish well fed', '%', 0),
+  crawlers: figure('Snails and shrimp', '', 0, ({ colonies }) => colonies.reduce((sum, colony) => sum + headCount(colony), 0)),
+  crawlerCondition: {
+    ...reading('cherry_shrimp_condition', 'Snail and shrimp condition', '%', 0),
+    read: ({ colonies }): number | null => (colonies.length === 0 ? null : Math.min(...colonies.map(({ condition }) => condition))),
+  },
+  plants: reading('plants', 'Plants', '', 0),
+  plantSize: figure('Plants, full grown', '', 1, (state) => READINGS.plant_size.read(state) / 100),
+  plantCondition: reading('plant_cond', 'Plant condition', '%', 0),
+  weakestPlant: weakest('Weakest plant', 'plant_cond', ({ plants }) => plants.map(({ condition }) => condition)),
+  cover: reading('cover', 'Floor covered', '%', 0, (share) => share * 100),
+  pieces: figure('Stone and wood', '', 0, ({ equipment }) => equipment.hardscape.items.length),
+} satisfies Record<string, Gauge>;
+
+export type GaugeId = keyof typeof GAUGES;
+export const GAUGE_IDS = Object.keys(GAUGES) as GaugeId[];
+
+export type Reads = Record<GaugeId, number | null>;
+
+export const readAll = (state: SimulationState): Reads =>
+  Object.fromEntries(GAUGE_IDS.map((id) => [id, GAUGES[id].read(state)])) as Reads;
+
+/** A figure as it is shown and judged: at its gauge's precision. */
+export const shown = (id: GaugeId, value: number): number => Number(value.toFixed(GAUGES[id].digits));
+
+/** A figure at its gauge's precision, without its unit. */
+export function say(id: GaugeId, value: number | null | undefined): string {
+  if (value === null || value === undefined) return '–';
+  const { digits } = GAUGES[id];
+  const text = value.toFixed(digits);
+  return Number(text) === 0 ? (0).toFixed(digits) : text.replace('-', '−');
+}
+
+export function sayWithUnit(id: GaugeId, value: number | null): string {
+  const { unit } = GAUGES[id];
+  if (value === null || unit === '') return say(id, value);
+  return `${say(id, value)}${unit === '%' ? '' : ' '}${unit}`;
+}
+
+/** A gauge's name inside a sentence. */
+export const inSentence = (id: GaugeId): string => uncapital(GAUGES[id].name);
+
+/** The edge of a band: 0.50, 8.0 and 40, with no more noughts than it is spoken with. */
+export const sayEdge = (id: GaugeId, value: number): string => say(id, value).replace(/^([1-9]\.\d)0$/, '$1').replace(/^(\d{2,})\.0+$/, '$1');
+
+export const sayEdgeWithUnit = (id: GaugeId, value: number): string => sayWithUnit(id, value).replace(say(id, value), sayEdge(id, value));

@@ -1,0 +1,522 @@
+.plate {
+  position: absolute;
+  inset: 0;
+  background: var(--bench);
+}
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+}
+
+.backdrop.day {
+  bottom: auto;
+  height: 520px;
+  background:
+    radial-gradient(ellipse 60% 70% at 52% 30%, #fff 0, #fff 30%, rgba(255, 255, 255, 0) 100%),
+    linear-gradient(#fafcfc, #f1f5f6 55%, #e2e9ec 86%, var(--bench));
+}
+
+.backdrop.night {
+  background:
+    radial-gradient(ellipse 52% 46% at 55% 34%, rgba(88, 122, 148, 0.5), rgba(88, 122, 148, 0)),
+    linear-gradient(#17222e, #22313f 60%, var(--night-low));
+  opacity: 0;
+  transition: opacity 0.7s linear;
+}
+
+.plate[data-night] .backdrop.night {
+  opacity: 1;
+}
+
+.plate > canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+
+.bar {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 20px;
+}
+
+.bar,
+.bar :is(.tank-name span, .clock span) {
+  transition: color 0.4s linear;
+}
+
+.bar .rule {
+  width: 1px;
+  height: 22px;
+  background: var(--hairline);
+}
+
+.tank-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 6px;
+}
+
+.tank-name b {
+  font-weight: 640;
+  font-size: 15.5px;
+}
+
+.tank-name span {
+  color: var(--ink-3);
+  font-size: 14px;
+}
+
+.tank-name svg {
+  color: var(--ink-3);
+}
+
+.clock {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-left: auto;
+}
+
+.clock b {
+  font-weight: 640;
+}
+
+.clock span {
+  color: var(--ink-2);
+  min-width: 62px;
+}
+
+.transport {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.transport > button {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+}
+
+.transport > button:disabled {
+  opacity: 0.35;
+}
+
+.transport .play {
+  background: var(--ink);
+  color: #fff;
+}
+
+.speeds {
+  display: flex;
+  height: 36px;
+  padding: 3px;
+  border: 1px solid var(--hairline);
+  border-radius: 22px;
+  background: var(--plate);
+}
+
+.speeds button {
+  position: relative;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 14px;
+  font: 540 14px/28px var(--sans);
+  color: var(--ink-2);
+}
+
+.speeds button::after,
+.forwards button::after {
+  content: '';
+  position: absolute;
+  inset: -8px 0;
+}
+
+.speeds button[aria-pressed='true'] {
+  background: var(--alcian-wash);
+  color: var(--alcian-deep);
+}
+
+.finding {
+  position: absolute;
+  left: 28px;
+  top: 74px;
+  width: 252px;
+}
+
+.band {
+  position: absolute;
+  left: 20px;
+  top: 506px;
+  width: 872px;
+  height: 298px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.chips {
+  display: flex;
+  gap: 6px;
+}
+
+.chips li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: 1 1 auto;
+  max-width: 220px;
+  height: 44px;
+  padding: 0 10px 0 7px;
+  background: var(--plate);
+  border: 1px solid var(--hairline);
+  border-radius: var(--round);
+}
+
+.chips li > span {
+  display: flex;
+  flex-direction: column;
+}
+
+.chips b {
+  font-weight: 660;
+  line-height: 1.05;
+}
+
+.chips .label {
+  white-space: nowrap;
+}
+
+.chips[data-few] li {
+  flex: 0 0 auto;
+  padding-right: 16px;
+}
+
+.chips[data-few] li:has(.stain) {
+  padding-right: 24px;
+}
+
+.chips[data-rows='2'] {
+  flex-wrap: wrap;
+}
+
+.chips[data-rows='2'] li {
+  flex: 0 0 calc((100% - (var(--across) - 1) * 6px) / var(--across));
+  max-width: none;
+  gap: 8px;
+  padding: 0 6px;
+}
+
+.recorder {
+  position: relative;
+  flex: 1;
+  --names: 214px;
+  --head: 34px;
+}
+
+.recorder h2 {
+  position: absolute;
+  left: 14px;
+  top: 9px;
+}
+
+.recorder .rows {
+  position: absolute;
+  inset: var(--head) 0 auto;
+  list-style: none;
+}
+
+.recorder .rows li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 98px 35px 1fr;
+  align-items: center;
+}
+
+.recorder .rows li + li::before {
+  content: '';
+  position: absolute;
+  inset: 0 12px auto;
+  border-top: 1px solid var(--row-rule);
+}
+
+.recorder .rows button {
+  position: relative;
+  align-self: stretch;
+  width: 91px;
+  padding-left: 14px;
+  border-radius: 0 9px 9px 0;
+  font-weight: 640;
+  font-size: 15.5px;
+}
+
+.recorder .rows button[aria-pressed='true'] {
+  background: var(--alcian-wash);
+  box-shadow: inset 4px 0 0 var(--alcian);
+}
+
+.recorder .rows button:not([aria-pressed='true']):is(:hover, :active) {
+  background: var(--bench);
+}
+
+.recorder .rows b {
+  font-weight: 640;
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+.recorder .rows b[data-out] {
+  color: var(--alizarin);
+}
+
+.clock-face {
+  position: absolute;
+  inset: 0 14px 6px var(--names);
+}
+
+.verdict {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  margin-bottom: 10px;
+  padding: 1px 10px 0 7px;
+  border-radius: 12px;
+  font: 600 13.5px/1 var(--sans);
+  color: var(--alizarin);
+  background: var(--alizarin-wash);
+}
+
+.verdict[data-severity='alert'] {
+  background: var(--alizarin);
+  color: #fff;
+}
+
+.verdict[data-severity='safe'] {
+  padding-left: 0;
+  background: none;
+  color: var(--ink-3);
+}
+
+.plate[data-night] .verdict[data-severity='safe'] {
+  color: var(--night-text-2);
+}
+
+:is(.verdict i, .stain) {
+  width: 11px;
+  height: 11px;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+}
+
+:is(.verdict i, .stain)[data-severity='watch'],
+.verdict[data-severity='watch'] i {
+  background: linear-gradient(0deg, currentColor 50%, transparent 50%);
+}
+
+.verdict[data-severity='alert'] i,
+.stain[data-severity='alert'] {
+  background: currentColor;
+}
+
+.stain {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  color: var(--alizarin);
+}
+
+.clock-face .ago {
+  position: absolute;
+  top: 11px;
+  transform: translateX(-50%);
+}
+
+.clock-face .ago[data-first] {
+  transform: none;
+}
+
+.clock-face .ago::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 17px;
+  height: 5px;
+  border-left: 1px solid #a9b6bd;
+}
+
+.clock-face .ago[data-first]::after {
+  left: 0;
+}
+
+.clock-face .stop {
+  position: absolute;
+  top: 11px;
+  transform: translateX(-50%);
+  font-weight: 640;
+  color: var(--alizarin);
+}
+
+.record {
+  position: absolute;
+  left: 0;
+  top: 26px;
+}
+
+.record .ink {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.15;
+}
+
+.record .stained {
+  fill: none;
+  stroke: var(--alizarin);
+  stroke-width: 1.9;
+}
+
+.record .born {
+  stroke: #a9b6bd;
+  stroke-dasharray: 1.5 3;
+}
+
+.record .stopped rect {
+  fill: var(--alizarin);
+  fill-opacity: 0.075;
+}
+
+.record .stopped path {
+  stroke: var(--alizarin);
+  stroke-opacity: 0.5;
+  stroke-width: 0.8;
+  stroke-dasharray: 2 2.5;
+}
+
+.record .deed path {
+  stroke: #a9b6bd;
+}
+
+.record .deed[data-by='hand'] path {
+  stroke: var(--alcian);
+  stroke-opacity: 0.45;
+}
+
+.record .deed circle {
+  fill: var(--alcian);
+}
+
+.ahead {
+  position: absolute;
+  right: 0;
+  top: 26px;
+  bottom: 0;
+  border-left: 1.4px solid var(--ink);
+}
+
+.ahead::before {
+  content: '';
+  position: absolute;
+  inset: 5px 0 0;
+  background: #f3f6f7;
+  mix-blend-mode: multiply;
+}
+
+.ahead::after {
+  content: '';
+  position: absolute;
+  left: -5px;
+  top: -4px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+.forwards {
+  position: absolute;
+  left: 9px;
+  top: -23px;
+  display: flex;
+}
+
+.forwards button {
+  position: relative;
+  height: 28px;
+  min-width: 44px;
+  padding: 0 7px;
+  text-align: center;
+  border-radius: 14px;
+  font: 600 13.5px/28px var(--sans);
+  color: var(--alcian-deep);
+  white-space: nowrap;
+}
+
+.forwards button:not(:disabled):is(:hover, :active) {
+  background: var(--alcian-wash);
+}
+
+.forwards button:disabled {
+  color: var(--ink-3);
+}
+
+.hands {
+  left: 904px;
+  top: 506px;
+  width: 256px;
+  height: 298px;
+  padding: 10px 12px 12px;
+  display: flex;
+  flex-direction: column;
+}
+
+.hands h2 {
+  margin-left: 4px;
+}
+
+.plate[data-night] {
+  --ink-3: #56656e;
+  --band: #d9e3e8;
+  --row-rule: #d2dbdf;
+}
+
+.plate[data-night] .bar {
+  color: var(--night-text);
+}
+
+.plate[data-night] :is(.tank-name span, .tank-name svg, .clock span) {
+  color: var(--night-text-2);
+}
+
+.plate[data-night] .bar .rule {
+  background: #4a5d6c;
+}
+
+.plate[data-night] :is(.panel, .chips li) {
+  background: var(--night-plate);
+  border-color: var(--night-plate);
+}
+
+.plate[data-night] .transport .play {
+  background: var(--alcian);
+}
+
+.plate[data-night] .speeds {
+  color: var(--ink);
+}
+
+.plate[data-night] .ahead::before {
+  background: #f0f3f5;
+}
