@@ -32,12 +32,10 @@ const STIFLED = stop(crowd(), 'filter');
 const planting = { type: 'addPlant', species: 'amazon_sword', initialSize: 60 } as const;
 
 describe('what was wrong with it before', () => {
-  it('C1: fish are to be fed however little they have left, on the plate, in their own section and in their reserve’s', () => {
-    for (const percent of [12, 3]) {
-      const tank = drained(labTankOf(tankOf(HOME, ...fishOf(8, 'neon_tetra'))), percent, () => true);
-      expect(leadFor(tank)).toMatchObject({ reach: { hand: 'feed' }, species: 'neon_tetra' });
-      for (const place of ['neon_tetra', 'fish_reserve', 'fish_health'] as const) expect([percent, place, handsIn(place, tank)[0]]).toEqual([percent, place, 'feed']);
-    }
+  it.each([12, 3])('C1: fish are to be fed with %i in 100 left, on the plate, in their own section and in their reserve’s', (percent) => {
+    const tank = drained(labTankOf(tankOf(HOME, ...fishOf(8, 'neon_tetra'))), percent, () => true);
+    expect(leadFor(tank)).toMatchObject({ reach: { hand: 'feed' }, species: 'neon_tetra' });
+    for (const place of ['neon_tetra', 'fish_reserve', 'fish_health'] as const) expect([place, handsIn(place, tank)[0]]).toEqual([place, 'feed']);
   }, TIME);
 
   it('C2: a body that rots a little slower is no reason to leave the starving unfed', () => {
@@ -57,14 +55,21 @@ describe('what was wrong with it before', () => {
     expect(adviceFor('co2', tank).answers.length > 0 || /Start the CO₂.*(condition, not|die of it)/.test(adviceFor('co2', tank).says!)).toBe(true);
   }, TIME);
 
+  const neverSaysStart = (tank: LabTank): void => {
+    for (const place of placesOf(tank)) expect([place, adviceFor(place, tank).says ?? '']).toEqual([place, expect.not.stringContaining('Start the lamp')]);
+  };
+
   it('W1: a lamp the plate leads with is what every plant’s section it helps says to start', () => {
     const lit = { ...HOME, light: { enabled: true }, substrate: { type: 'gravel' as const } };
     const tank = livedOn(stop(livedOn(labTankOf(tankOf(lit, planting, planting, { type: 'addPlant', species: 'java_fern', initialSize: 60 })), DAY), 'light'), 9 * DAY);
     const lead = leadFor(tank);
     expect(lead).toMatchObject({ reach: { hand: 'light' }, result: expect.stringMatching(/^Left off, /) });
     expect(handsIn(placeOfLead(lead, tank), tank)[0]).toBe('light');
-    const stocked = tanksWith(both(LIT, planted, ({ fish }) => fish.length > 0), 1).map((id) => livedOn(stop(opened(id), 'light'), 5 * DAY));
-    for (const each of [tank, ...stocked]) for (const place of placesOf(each)) expect([place, adviceFor(place, each).says ?? '']).toEqual([place, expect.not.stringContaining('Start the lamp')]);
+    neverSaysStart(tank);
+  }, TIME);
+
+  it.each(tanksWith(both(LIT, planted, ({ fish }) => fish.length > 0), 1))('W1: nor is the lamp of %s refused anywhere, with fish in it', (id) => {
+    neverSaysStart(livedOn(stop(opened(id), 'light'), 5 * DAY));
   }, TIME);
 
   it('W2: the condition of the fish offers what their own sections do', () => {
@@ -86,7 +91,7 @@ describe('what was wrong with it before', () => {
     const { high } = edgesOf(tank.state).nitrite!;
     if (done.nitrite.at(-1)! > high!.watch * 1.2 && left.nitrite.at(-1)! < high!.watch) expect(cost!.says).not.toContain('first');
     for (const [id, says] of [[-DAY, 'first'], [-1, 'and']] as const) {
-      const spike = done.nitrite.map((_, hour) => (hour > 0 && (id === -1 || hour < DAY - 2) ? high!.alert * 3 : 0));
+      const spike = done.nitrite.map((_, hour) => (hour > 0 && (id === -1 || hour < DAY - 2) ? Math.max(high!.alert, ...left.nitrite.map(Number)) * 3 : 0));
       const runs = { ...Object.fromEntries(rows.map((row) => [runName(row.reach), { ...left, nitrite: spike }])), [LEFT]: left };
       expect(tableOf({ ...tank }, runs)!.rows[0]!.cost!.says).toMatch(new RegExp(`^Nitrite climbs to .* ${says}`));
     }

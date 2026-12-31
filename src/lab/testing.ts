@@ -10,7 +10,7 @@ import { hourOf, type LastHour } from './run/hour.js';
 import type { Species } from './draw/catalogue.js';
 import type { Pen } from './draw/pen.js';
 import { candidatesFor } from './hands/candidates.js';
-import { forecast, type Forecast } from './hands/forecast.js';
+import { forecastOf, twoDaysOf, type Forecast } from './hands/forecast.js';
 import { HANDS } from './hands/index.js';
 import { carryOn, lifeOf } from './hands/keeping.js';
 import { LEFT, runName, tableOf, type Table } from './lenses/advice.js';
@@ -19,7 +19,7 @@ import { createLab, type Lab } from './tank/lab.js';
 import { carried, handled } from './tank/tank.js';
 import type { RunTank } from './tank/runner.js';
 import { freshTank, openFresh } from './grow/fresh.js';
-import type { DeviceId, LabTank } from './terms.js';
+import type { DeviceId, LabTank, Reach } from './terms.js';
 
 await Promise.all(PRESETS.map(({ id }) => openFresh(id)));
 
@@ -110,12 +110,31 @@ export function livedDay(state: SimulationState, deal: (ago: number, who: { spec
   return recordedDay([], day.reverse());
 }
 
+/** Two days of a tank, by what came of them. */
+interface Ahead {
+  told: Forecast;
+  /** The tank as they leave it. */
+  ends: SimulationState;
+  takenOut: ReadonlySet<string>;
+}
+
+const runsOf = once((_: LabTank) => new Map<string, Ahead>());
+
+/** The two days ahead of a tank, left alone or with an act done, lived once however often they are asked for. */
+export function ahead(tank: LabTank, reach?: Reach): Ahead {
+  const [runs, name] = [runsOf(tank), reach ? runName(reach) : LEFT];
+  const known = runs.get(name);
+  if (known) return known;
+  const lived = twoDaysOf(lifeOf(reach ? handled(tank, reach) : tank));
+  const run = { told: forecastOf(lived), ends: lived.hours.at(-1)!, takenOut: new Set([...lived.takenOut.values()].flat()) };
+  runs.set(name, run);
+  return run;
+}
+
 /** Every act on a tank tried two days ahead, once however often it is asked for. */
-export const tableFor = once((tank: LabTank): Table => {
-  const runs: Record<string, Forecast> = { [LEFT]: forecast(lifeOf(tank)) };
-  for (const reach of candidatesFor(tank)) runs[runName(reach)] = forecast(lifeOf(handled(tank, reach)));
-  return tableOf(tank, runs)!;
-});
+export const tableFor = once((tank: LabTank): Table =>
+  tableOf(tank, { [LEFT]: ahead(tank).told, ...Object.fromEntries(candidatesFor(tank).map((reach) => [runName(reach), ahead(tank, reach).told])) })!
+);
 
 /** A tank some hours on, under its keeper. */
 export const livedOn = (tank: LabTank, hours: number): LabTank => (hours === 0 ? tank : carried(tank, carryOn(lifeOf(tank), tank.state.tick + hours)));

@@ -120,6 +120,7 @@ export const concernsOf = once((tank: LabTank, left: Forecast): Concern[] => {
   const inLife = speciesHeld(tank).flatMap(({ species, severity }): Concern[] => {
     const gauge = conditionGauge(state, species) as Judged;
     const hours = hoursOf({ gauge, species }, left);
+    if (hours.length === 0) return [];
     const out = gravest(gauge, hours, edges);
     const hungry = isAnimal(species) ? gravest('fishFed', hoursOf({ gauge: 'fishFed', species }, left), edges) : null;
     const falls = hours[0]! - hours.at(-1)! > HARM || (isOut(severity) && !hungry);

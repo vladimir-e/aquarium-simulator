@@ -1,18 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { frySize, totalFishMass } from '../../index.js';
-import { PRESETS } from '../../presets/index.js';
 import { DAY } from '../figures.js';
-import { freshTank } from '../grow/fresh.js';
 import { handled } from '../tank/tank.js';
 import type { LabTank } from '../terms.js';
 import { fishOf, labTankOf, livedDay, livedOn, tankOf } from '../testing.js';
-import { HEATED, animals, both, drained, holdsOn, opened, tanksWith, unfed } from '../sweep.js';
+import { HEATED, OPENING, animals, both, drained, holdsOn, opened, tanksWith, unfed } from '../sweep.js';
 
 const TIME = 240_000;
 
 describe('the advice holds against the engine', () => {
-  it.each(PRESETS.map(({ id }) => id))('on %s as it opens', (id) => {
-    holdsOn(freshTank(id));
+  it.each(OPENING)('on $id as it opens', ({ tank }) => {
+    holdsOn(tank);
   }, TIME);
 
   it.each([21, 28])('after %i days in which nobody feeds it', (days) => {

@@ -6,7 +6,7 @@ import { reached } from '../hands/index.js';
 import { stop } from '../sweep.js';
 import { handled } from '../tank/tank.js';
 import type { LabTank } from '../terms.js';
-import { BUSY, fishOf, labTankOf, setTo, tableFor, tankOf } from '../testing.js';
+import { fishOf, labTankOf, setTo, tableFor, tankOf } from '../testing.js';
 import { endangers, type Row } from './advice.js';
 import { calmLead, leadAtOnce, leadOf as leadFrom, type Lead } from './lead.js';
 import { wrongsOf } from './judging.js';
@@ -91,9 +91,11 @@ describe('what comes first where something is wrong', () => {
   });
 
   it('is the dead while there are any', () => {
-    expect(leadOf(BUSY).reach?.hand).toBe('removeBodies');
-    const { state } = BUSY;
-    expect(leadOf({ ...BUSY, state: { ...state, fish: [], colonies: [], plants: [] } }).reach?.hand).toBe('removeBodies');
+    const { food: body } = tankOf({}, { type: 'feed', amount: 1 }).resources;
+    const tank = kept(holding(nitriteAt(heated(WARM), 0.8), { carrion: body }));
+    expect(wrongsOf(tank).map(({ gauge }) => gauge)).toEqual(expect.arrayContaining(['bodies', 'nitrite']));
+    expect(leadOf(tank).reach?.hand).toBe('removeBodies');
+    expect(leadOf({ ...tank, state: { ...tank.state, fish: [] } }).reach?.hand).toBe('removeBodies');
   });
 });
 

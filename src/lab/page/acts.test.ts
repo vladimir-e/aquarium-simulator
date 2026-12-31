@@ -93,16 +93,18 @@ function runOf(tank: LabTank, name: string, state: SimulationState): Forecast {
   return run;
 }
 
-/** By how much each way of an act moves a figure in the hour it moves it most, by the least of it that is told. */
-function movesOf(gauge: GaugeId, act: Act, tank: LabTank): number[] {
+/** Whether some way of an act moves a figure in the hour it moves it most, by the least of it that is told. */
+function isMoved(gauge: GaugeId, act: Act, tank: LabTank): boolean {
+  const ways = candidatesFor(tank).filter((reach) => isAsked(reach, act));
+  if (ways.length === 0) return false;
   const left = runOf(tank, 'left', tank.state)[gauge];
-  return candidatesFor(tank).filter((reach) => isAsked(reach, act)).map((reach) => {
+  return ways.some((reach) => {
     const done = runOf(tank, JSON.stringify(reach), reached(tank.state, reach))[gauge];
-    return Math.max(...left.map((value, hour) => Math.abs((done[hour] ?? 0) - (value ?? 0)) * 10 ** GAUGES[gauge].digits));
+    return left.some((value, hour) => Math.abs((done[hour] ?? 0) - (value ?? 0)) * 10 ** GAUGES[gauge].digits >= 1);
   });
 }
 
-it('every act listed for a reading moves it, in some tank', () => {
-  const idle = READING_IDS.flatMap((id) => WORDS[id].acts.filter((act) => !TANKS.some((tank) => movesOf(gaugeOf(id), act, tank).some((most) => most >= 1))).map((act) => `${id}: ${JSON.stringify(act)}`));
+it.each(READING_IDS.filter((id) => WORDS[id].acts.length > 0))('every act listed for %s moves it, in some tank', (id) => {
+  const idle = WORDS[id].acts.filter((act) => !TANKS.some((tank) => isMoved(gaugeOf(id), act, tank))).map((act) => `${id}: ${JSON.stringify(act)}`);
   expect(idle, 'An act that moves nothing: take it out of `acts` in WORDS, src/lab/page/words.ts.').toEqual([]);
 }, 240_000);
