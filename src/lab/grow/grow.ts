@@ -21,9 +21,7 @@ export interface GrownTank {
 /** Digits a recorded figure is kept to. More than any screen shows, and a third of the bytes. */
 const DIGITS = 6;
 
-const kept = (value: number, digits = DIGITS): number => Number(value.toPrecision(digits));
-/** A step's total is only ever added up and drawn. */
-const TOTAL_DIGITS = 5;
+const kept = (value: number): number => Number(value.toPrecision(DIGITS));
 
 const rounded = ({ readings, ...history }: History): History => ({
   ...history,
@@ -59,7 +57,7 @@ export function grow(id: PresetId): GrownTank {
     state: day.state,
     history: rounded(lastSamples(joinHistory(life.history, day.history), (RECORDED_DAYS * DAY) / SAMPLE_EVERY + 1)),
     hour: hourOf(last!),
-    days: roundedDays(days, (amount) => kept(amount, TOTAL_DIGITS)),
+    days: roundedDays(days),
     day: roundedDay(recordedDay([], [...past.opens.map((state) => faredFrom(state, { schedule: preset.life })), ...opens.map((state) => faredFrom(state, preset.keeper))])),
   };
 }

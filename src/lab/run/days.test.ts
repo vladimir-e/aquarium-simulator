@@ -14,7 +14,8 @@ import { passForward } from './forward.js';
 import { MOVED_DAYS, SAMPLE_EVERY } from './sampling.js';
 
 /** The reading each stock of the water is recorded under, and what one of the stock comes to in it. */
-const READ_AS: Partial<Record<Tallied, { as: ReadingId; per: (water: number) => number }>> = {
+const READ_AS: Partial<Record<Tallied, { as: ReadingId; per: (water: number, capacity: number) => number }>> = {
+  water: { as: 'level', per: (_, capacity) => 100 / capacity },
   temperature: { as: 'temp', per: () => 1 },
   oxygen: { as: 'o2', per: () => 1 },
   co2: { as: 'co2', per: () => 1 },
@@ -35,6 +36,7 @@ const READ_AS: Partial<Record<Tallied, { as: ReadingId; per: (water: number) => 
   mediaAob: { as: 'media_aob', per: () => 1 },
   nob: { as: 'nob', per: () => 1 },
   mediaNob: { as: 'media_nob', per: () => 1 },
+  mulm: { as: 'mulm', per: () => 1 },
 };
 
 const sum = (causes: Causes, from: number): number => Object.values(causes).reduce((all, column) => all + column.slice(from).reduce((a, b) => a + b, 0), 0);
@@ -77,7 +79,7 @@ function closes({ state, history, days }: LabTank): void {
   const last = history.ticks.length - 1;
   expect(history.ticks[last]).toBe(days.ticks.at(-1));
   for (const [of, { as, per }] of Object.entries(READ_AS) as [Tallied, NonNullable<(typeof READ_AS)[Tallied]>][]) {
-    const stood = (at: number): number => (history.readings[as][at] as number) / per((history.readings.level[at]! * state.tank.capacity) / 100);
+    const stood = (at: number): number => (history.readings[as][at] as number) / per((history.readings.level[at]! * state.tank.capacity) / 100, state.tank.capacity);
     const { feeds, drains } = days.moved[of];
     const [came, went] = [sum(feeds, begin), sum(drains, begin)];
     const off = came - went - (stood(last) - stood(sample));
@@ -127,7 +129,12 @@ describe('what fed and drained each stock, sample by sample', () => {
   it('is the same however the hours are run', () => {
     const [once, often] = [on(BUILT, 30), on(BUILT, 1, 1, 7, 12, 9)];
     expect(often.days.ticks).toEqual(once.days.ticks);
-    for (const [cause, column] of Object.entries(once.days.moved.oxygen.drains)) column.forEach((amount, i) => expect(often.days.moved.oxygen.drains[cause]![i]).toBeCloseTo(amount, 9));
+    for (const [cause, column] of Object.entries(once.days.moved.oxygen.drains)) column.forEach((amount, i) => expect(Math.abs(often.days.moved.oxygen.drains[cause]![i]! - amount)).toBeLessThanOrEqual(1e-4 * amount));
+  });
+
+  it('keeps no more digits of a day lived here than of one a tank came with', () => {
+    const { moved } = on(BUILT, 30, 1, 1).days;
+    for (const of of TALLIED) for (const side of ['feeds', 'drains'] as const) for (const column of Object.values(moved[of][side])) for (const amount of column) expect(amount).toBe(Number(amount.toPrecision(5)));
   });
 
   it('counts a cell that moves house as neither born nor dead', () => {

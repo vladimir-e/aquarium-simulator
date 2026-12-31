@@ -52,6 +52,11 @@ export const stepBegan = (tick: number): number => (stepOf(tick) - 1) * SAMPLE_E
 
 const SIDES = ['feeds', 'drains'] as const;
 
+/** Digits a step's total is kept to: it is only ever added up and drawn. */
+const DIGITS = 5;
+
+const kept = (amount: number): number => Number(amount.toPrecision(DIGITS));
+
 function openStep({ ticks, moved }: Days, tick: number): void {
   const last = ticks.at(-1);
   if (last !== undefined && stepOf(last) === stepOf(tick)) {
@@ -126,12 +131,12 @@ export function joinDays(earlier: Days, later: Days): Days {
   const [end, start] = [earlier.ticks.at(-1), later.ticks[0]];
   if (start === undefined) return earlier;
   const meet = end !== undefined && stepOf(end) === stepOf(start) ? 1 : 0;
-  const kept = earlier.ticks.length - meet;
-  const ticks = [...earlier.ticks.slice(0, kept), ...later.ticks];
+  const before = earlier.ticks.length - meet;
+  const ticks = [...earlier.ticks.slice(0, before), ...later.ticks];
   const from = Math.max(0, ticks.length - KEPT_STEPS);
   const joined = (a: number[], b: number[]): number[] => {
-    const column = [...a.slice(0, kept), ...b];
-    if (meet) column[kept]! += a[kept]!;
+    const column = [...a.slice(0, before), ...b];
+    if (meet) column[before] = kept(column[before]! + a[before]!);
     return column.slice(from);
   };
   return {
@@ -150,7 +155,8 @@ export function handedDays(days: Days, before: SimulationState, after: Simulatio
   const act = noDays();
   openStep(act, before.tick);
   enter(act, doneBetween(before, after, `${HAND}/${hand}`));
-  return joinDays(days, act);
+  return joinDays(days, roundedDays(act));
 }
 
-export const roundedDays = (days: Days, rounded: (amount: number) => number): Days => ({ ...days, moved: eachSide((of, side) => Object.fromEntries(Object.entries(days.moved[of][side]).map(([name, column]) => [name, column.map(rounded)]))) });
+/** A record as it is kept. */
+export const roundedDays = (days: Days): Days => ({ ...days, moved: eachSide((of, side) => Object.fromEntries(Object.entries(days.moved[of][side]).map(([name, column]) => [name, column.map(kept)]))) });
