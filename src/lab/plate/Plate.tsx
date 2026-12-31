@@ -36,6 +36,7 @@ import { SpeciesChips } from './SpeciesChips.js';
 import { CORNER_ROOM, CORNER_SCALE, PICTURE, ROOM, plateShot } from './shot.js';
 import { Waterline } from './Waterline.js';
 import { useFlight, useMoving } from './useFlight.js';
+import { useFocus } from './useFocus.js';
 import { useGoing } from './useGoing.js';
 import '../page/page.css';
 import './plate.css';
@@ -77,8 +78,8 @@ function useFollowed(tank: LabTank): { lens: LensId; finding: Found } {
   return { lens, finding };
 }
 
-/** The large tank with its systems under it; and gone in at a `place`, the same tank in the corner with the page beside it. An act is done on the large one, whichever it was asked for from. */
-export function Plate({ id, place }: { id: PresetId; place: Place | null }): ReactElement {
+/** The large tank with its systems under it; and gone in at the place `asked` for, the same tank in the corner with the page beside it. An act is done on the large one, whichever it was asked for from. */
+export function Plate({ id, asked }: { id: PresetId; asked: Place | null }): ReactElement {
   const { pause, show, act, reach: hold } = useLab((lab) => lab);
   const kept = useLab((lab) => lab.tanks[id]);
   const band = useLab((lab) => lab.band);
@@ -87,10 +88,12 @@ export function Plate({ id, place }: { id: PresetId; place: Place | null }): Rea
   const nightShows = useLab(({ running, speed }) => showsNight(running, speed));
   const unsaved = useLab((lab) => lab.unsaved);
   const failed = useLab((lab) => lab.failed === id);
-  const { page, isLaidOut, at, goIn, goOut, onReach } = useGoing(id, place, band === null);
+  const now = kept ?? freshTank(id);
+  const isHere = (there: Place): boolean => !isSpecies(there) || speciesHeld(now).some(({ species }) => species === there);
+  const { page, isLaidOut, at, place, goIn, goOut, onReach } = useGoing(id, asked, isHere, band === null);
   const isIn = place !== null && band === null;
   const isMoving = useMoving(isIn);
-  const tank = useStill(kept ?? freshTank(id), isMoving);
+  const tank = useStill(now, isMoving);
   const main = useRef<HTMLElement>(null);
   const { lens, finding } = useFollowed(tank);
   const ready = !opening;
@@ -140,6 +143,7 @@ export function Plate({ id, place }: { id: PresetId; place: Place | null }): Rea
   const chips = useMemo(() => chipsFor(speciesHeld(seen.tank)), [seen.tank]);
   const hadSystems = useRef(!isIn && !band);
   const hasSystems = band === null && (!isIn || hadSystems.current);
+  useFocus(main, isIn, place !== null);
   useFlight(main, isIn, hasSystems && hadSystems.current !== false);
   useEffect(() => {
     hadSystems.current = hasSystems;
@@ -151,7 +155,7 @@ export function Plate({ id, place }: { id: PresetId; place: Place | null }): Rea
   const glassOf = { onVessel: (gauge: GaugeId): void => goIn(placeOf(gauge, tank.state)), onLeader: (leader: PlacedLeader): void => goIn(placeOfLeader(leader)) };
 
   return (
-    <main ref={main} className="plate" data-in={isIn || undefined} data-left={(place !== null && band !== null) || undefined} data-night={dark || undefined} data-band={band?.shows}>
+    <main ref={main} tabIndex={-1} className="plate" data-in={isIn || undefined} data-left={(place !== null && band !== null) || undefined} data-night={dark || undefined} data-band={band?.shows}>
       <div className="backdrop day" />
       <div className="backdrop night" />
       <div className="camera" onClick={isIn ? ({ target }): void => void ((target as HTMLElement).closest('[role=button]') ?? goOut()) : undefined}>

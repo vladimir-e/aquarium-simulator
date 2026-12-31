@@ -5,7 +5,7 @@ import { LENSES, LENS_IDS } from '../lenses/lenses.js';
 import { plateShot } from '../plate/shot.js';
 import { camera } from '../scene/camera.js';
 import { layScene } from '../scene/scene.js';
-import { LIVED_IN, open } from './tanks.js';
+import { LIVED_IN, act, open } from './tanks.js';
 
 const TANK = 'community';
 
@@ -23,7 +23,7 @@ async function isAt(page: Page, place: string): Promise<void> {
   await expect
     .poll(async () => {
       const top = await topOf(page, place);
-      return top >= -2 && top < 140 ? 'in sight' : top;
+      return top >= -2 && top < 160 ? 'in sight' : top;
     })
     .toBe('in sight');
 }
@@ -189,6 +189,108 @@ test('a reload returns to the place', async ({ page }) => {
   await page.reload();
   await isAt(page, 'media_nob');
   await expect(page.locator('.corner').getByRole('group')).toHaveAccessibleName('Cycle, on the tank');
+});
+
+const wheeled = async (page: Page, by: number): Promise<void> => {
+  const stood = await book(page).evaluate((all) => all.scrollTop);
+  await page.mouse.wheel(0, by);
+  await expect.poll(() => book(page).evaluate((all) => all.scrollTop)).not.toBe(stood);
+};
+
+test('the browser’s back right after a scroll stays out', async ({ page }) => {
+  await open(page, TANK);
+  await page.getByRole('button', { name: /^Go into nitrite/ }).click();
+  await isAt(page, 'no2');
+  await book(page).hover();
+  await page.mouse.wheel(0, 2500);
+  await expect(page.locator('.index [data-row="no2"]')).not.toHaveAttribute('aria-current', 'true');
+  await page.goBack();
+  await page.waitForTimeout(600);
+  await expect(page).toHaveURL(new RegExp(`/tank/${TANK}$`));
+  await isOut(page);
+});
+
+test('the browser’s forward opens the page on its own lens, whatever was picked meanwhile', async ({ page }) => {
+  await open(page, TANK);
+  await page.getByRole('button', { name: /^Go into oxygen/ }).click();
+  await isAt(page, 'o2');
+  await page.goBack();
+  await isOut(page);
+  await page.locator('.recorder').getByRole('button', { name: 'Cycle', exact: true }).click();
+  await expect(page.getByRole('group', { name: 'Cycle, on the tank' })).toBeVisible();
+  await page.goForward();
+  await isAt(page, 'o2');
+  await expect(page.locator('.index [data-open] .lens-name')).toHaveAccessibleName('Breath');
+  await expect(page.locator('.corner').getByRole('group')).toHaveAccessibleName('Breath, on the tank');
+});
+
+test('the smallest scroll leaves the page at the section it landed on, the shortest and the last among them', async ({ page }) => {
+  await page.goto('/#/tank/bare/no2');
+  await isAt(page, 'no2');
+  const stubs = await page.locator('.page [data-absent]').evaluateAll((all) => (all as HTMLElement[]).sort((a, b) => a.offsetHeight - b.offsetHeight).map((each) => each.dataset.place!));
+  const last = await page.locator('.page [data-place]').last().getAttribute('data-place');
+  expect(stubs.length).toBeGreaterThan(4);
+  for (const place of [stubs[0]!, stubs[1]!, stubs.at(-1)!, last!]) {
+    for (const by of [2, -2]) {
+      await page.goto(`/#/tank/bare/${place}`);
+      const row = page.locator(`.index [data-row="${place}"]`);
+      await expect(row).toHaveAttribute('aria-current', 'true');
+      await page.waitForTimeout(200);
+      await book(page).hover();
+      const canMove = await book(page).evaluate((all, step) => (step < 0 ? all.scrollTop > 2 : all.scrollTop + all.clientHeight < all.scrollHeight - 2), by);
+      if (!canMove) continue;
+      await wheeled(page, by);
+      await page.waitForTimeout(400);
+      await expect(row).toHaveAttribute('aria-current', 'true');
+      await expect(page).toHaveURL(new RegExp(`/${place}$`));
+    }
+  }
+});
+
+test('the keyboard goes in with the reader, and comes back to what opened the page', async ({ page }) => {
+  await open(page, TANK);
+  const trace = page.getByRole('button', { name: /^Go into nitrite/ });
+  await trace.focus();
+  await page.keyboard.press('Enter');
+  await isAt(page, 'no2');
+  await expect(book(page)).toBeFocused();
+  await page.keyboard.press('PageDown');
+  await expect.poll(() => book(page).evaluate((all) => all.scrollTop)).toBeGreaterThan(300);
+  await page.keyboard.press('Escape');
+  await isOut(page);
+  await expect(trace).toBeFocused();
+
+  await page.goto(`/#/tank/${TANK}/no3`);
+  await isAt(page, 'no3');
+  const change = sectionOf(page, 'no3').getByRole('button', { name: /^Change \d+% of the water/ });
+  await change.focus({ timeout: 30_000 });
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.act-band')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await isAt(page, 'no3');
+  await expect(change).toBeFocused();
+});
+
+test('the address of a species that is not here opens Life, and says so', async ({ page }) => {
+  await page.goto(`/#/tank/${TANK}/betta`);
+  await isAt(page, 'fish_health');
+  await expect(page.getByRole('heading', { name: 'Life', level: 1 })).toBeInViewport();
+  await page.goBack();
+  await expect(page).not.toHaveURL(/betta/);
+});
+
+test('one put in a moment ago is gone in at, and once it is taken out its address is Life’s', async ({ page }) => {
+  await open(page, 'bare');
+  await act(page, 'Add fish', 'Put them in');
+  await page.getByRole('list', { name: 'What lives here' }).getByRole('button', { name: /neon/ }).click();
+  await isAt(page, 'neon_tetra');
+  await wholeTank(page);
+  await page.goto('/#/');
+  await page.getByRole('button', { name: 'Start over' }).click();
+  await page.getByRole('button', { name: /^Put it back/ }).click();
+  await page.goto('/#/tank/bare/neon_tetra');
+  await isAt(page, 'fish_health');
+  await expect(sectionOf(page, 'neon_tetra')).toHaveCount(0);
 });
 
 test('an act asked for on the page is done on the large tank, and returns to the page', async ({ page }) => {

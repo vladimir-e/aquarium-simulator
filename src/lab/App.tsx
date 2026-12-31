@@ -14,7 +14,7 @@ import './opening.css';
 /** A tank, on its plate or gone into, once its record is here. */
 function Opened({ id, place }: { id: PresetId; place: Place | null }): ReactElement {
   const fresh = useFresh(id);
-  if (fresh !== 'lost' && fresh !== null) return <Plate id={id} place={place} />;
+  if (fresh !== 'lost' && fresh !== null) return <Plate id={id} asked={place} />;
   return (
     <main className="opening" aria-busy={fresh === null}>
       {fresh === 'lost' && (

@@ -18,8 +18,10 @@ export interface PageHandle {
   land: (place: Place, landing?: Landing) => void;
 }
 
-/** Pixels under its top edge a section has to have come to be the one that is read. */
-const READ_AT = 150;
+/** Pixels of a section left under the page's top edge for as long as it is the one that is read. */
+const LEFT_TO_READ = 60;
+/** Pixels the page may be moved by and still stand where it landed: near its foot a section never comes up to the top. */
+const NUDGED = 24;
 /** Pixels past the page's edges its sections are drawn before they are seen. */
 const AHEAD = 700;
 /** Farther than this a jump goes most of the way at once: what lies between would only blur. */
@@ -28,6 +30,11 @@ const GLIDES = 900;
 const ARRIVES = 900;
 
 const holdsStill = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const footOf = ({ scrollHeight, clientHeight }: HTMLElement): number => scrollHeight - clientHeight;
+
+/** Whether nobody has moved the page from where it was left by more than so much: one that grew shorter moves up by itself. */
+const isLeftAt = (page: HTMLElement, at: number, slack: number): boolean => Math.abs(page.scrollTop - at) <= slack || (page.scrollTop < at && page.scrollTop >= footOf(page) - 1);
 
 /** One long scroll through all six lenses, every reading at its place. `opensAt` is where it stands when it is first laid out. */
 export const Page = forwardRef<
@@ -48,6 +55,10 @@ export const Page = forwardRef<
   const anchor = useRef<{ section: HTMLElement; top: number } | null>(null);
   /** What it is gliding to, to be sent there again where what lies between changes on the way. */
   const goal = useRef<HTMLElement | null>(null);
+  /** What it landed on by itself, what it brought to its top edge for that, and where that left it. */
+  const landed = useRef<{ section: HTMLElement; target: HTMLElement; at: number } | null>(null);
+  /** Asked for before it was on the page, which is behind its tank while nobody reads it. */
+  const awaited = useRef<Place | null>(null);
   const [near, setNear] = useState<ReadonlySet<string>>(new Set());
   const stretches = useMemo(() => stretchesOf(tank), [tank]);
   const order = stretches.flatMap(({ places }) => places);
@@ -57,6 +68,7 @@ export const Page = forwardRef<
     const from = page.current!;
     const at = (there: Place): HTMLElement | null => from.querySelector(`[data-place="${there}"]`);
     const section = at(place) ?? at(headOf(lensAt(place)))!;
+    awaited.current = at(place) ? null : place;
     const isFirst = section.previousElementSibling?.matches('.stretch-head') === true;
     const target = atHead && isFirst ? section.parentElement! : section;
     const top = Math.max(0, target.offsetTop);
@@ -67,19 +79,33 @@ export const Page = forwardRef<
     from.scrollTo({ top, behavior: isGliding ? 'smooth' : 'auto' });
     anchor.current = { section, top: section.offsetTop };
     goal.current = isGliding ? target : null;
+    landed.current = { section, target, at: Math.min(top, footOf(from)) };
   }, []);
   useImperativeHandle(ref, () => ({ land }), [land]);
 
   useLayoutEffect(() => {
     if (!anchor.current) return;
     const { section, top } = anchor.current;
+    const all = page.current!;
+    const isGliding = goal.current !== null && performance.now() < heldUntil.current;
     anchor.current.top = section.offsetTop;
-    if (section.offsetTop === top || !section.isConnected) return;
-    if (goal.current && performance.now() < heldUntil.current) {
+    if (!section.isConnected) return;
+    if (!isGliding && landed.current && isLeftAt(all, landed.current.at, 1)) {
+      all.scrollTop = landed.current.target.offsetTop;
+      landed.current.at = all.scrollTop;
+      return;
+    }
+    if (section.offsetTop === top) return;
+    if (isGliding) {
       heldUntil.current = performance.now() + ARRIVES;
-      page.current!.scrollTo({ top: goal.current.offsetTop, behavior: 'smooth' });
-    } else page.current!.scrollTop += section.offsetTop - top;
+      all.scrollTo({ top: goal.current!.offsetTop, behavior: 'smooth' });
+    } else all.scrollTop += section.offsetTop - top;
+    if (landed.current) landed.current.at += section.offsetTop - top;
   });
+
+  useLayoutEffect(() => {
+    if (awaited.current && page.current!.querySelector(`[data-place="${awaited.current}"]`)) land(awaited.current);
+  }, [layout, land]);
 
   const opened = useRef(opensAt);
   useLayoutEffect(() => {
@@ -108,10 +134,12 @@ export const Page = forwardRef<
     let last: string | undefined;
     const read = (): void => {
       frame = 0;
-      if (performance.now() < heldUntil.current) return;
+      if (awaited.current || performance.now() < heldUntil.current) return;
       const sections = [...scrolled.querySelectorAll<HTMLElement>('[data-place]')];
-      const isAtFoot = scrolled.scrollTop + scrolled.clientHeight > scrolled.scrollHeight - 4;
-      const at = isAtFoot ? sections.at(-1) : (sections.filter(({ offsetTop }) => offsetTop <= scrolled.scrollTop + READ_AT).at(-1) ?? sections[0]);
+      const isNudged = landed.current?.section.isConnected === true && isLeftAt(scrolled, landed.current.at, NUDGED);
+      if (!isNudged) landed.current = null;
+      const isAtFoot = scrolled.scrollTop > footOf(scrolled) - 4;
+      const at = isNudged ? landed.current!.section : isAtFoot ? sections.at(-1) : sections.find(({ offsetTop, offsetHeight }) => offsetTop + offsetHeight > scrolled.scrollTop + LEFT_TO_READ);
       const place = at?.dataset.place;
       if (place === undefined || place === last) return;
       anchor.current = { section: at!, top: at!.offsetTop };
@@ -123,6 +151,7 @@ export const Page = forwardRef<
     };
     const taken = (): void => {
       goal.current = null;
+      awaited.current = null;
       heldUntil.current = 0;
       last = undefined;
     };

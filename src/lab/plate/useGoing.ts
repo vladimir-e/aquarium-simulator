@@ -2,7 +2,7 @@ import { startTransition, useCallback, useEffect, useRef, useState, type RefObje
 import { useLocation } from 'wouter';
 import type { PresetId } from '../../presets/index.js';
 import type { PageHandle } from '../page/Page.js';
-import { lensAt, type Place } from '../page/places.js';
+import { headOf, lensAt, type Place } from '../page/places.js';
 import { useLab } from '../tank/context.js';
 
 /** Milliseconds after a tank opens its page is laid out, out of sight, so that going in finds it ready. */
@@ -15,20 +15,29 @@ export interface Going {
   isLaidOut: boolean;
   /** The section being read, or the last one that was. */
   at: Place | null;
+  /** Where a reader is in at; null on the plate. */
+  place: Place | null;
   goIn: (place: Place, atHead?: boolean) => void;
   goOut: () => void;
   onReach: (place: Place) => void;
 }
 
-/** Where a reader is, kept in the address: on the plate, or in at a `place`. `isRead` is false while something else is over the page. */
-export function useGoing(id: PresetId, place: Place | null, isRead: boolean): Going {
+/**
+ * Where a reader is, kept in the address: on the plate, or in at the place `asked`
+ * for. One that is not here, or is no longer, stands for the head of its lens.
+ * `isRead` is false while something else is over the page.
+ */
+export function useGoing(id: PresetId, asked: Place | null, isHere: (place: Place) => boolean, isRead: boolean): Going {
   const [, navigate] = useLocation();
   const follow = useLab((lab) => lab.follow);
   const page = useRef<PageHandle>(null);
+  const isAstray = asked !== null && !isHere(asked);
+  const place = isAstray ? headOf(lensAt(asked)) : asked;
   const [isLaidOut, setLaidOut] = useState(place !== null);
   const [at, setAt] = useState(place);
   /** The section the page stands at, by whichever way it got there. */
   const stands = useRef(place);
+  const last = useRef<Place | null>(null);
   const isIn = useRef(place !== null);
   const resting = useRef<ReturnType<typeof setTimeout>>();
   isIn.current = place !== null && isRead;
@@ -44,13 +53,17 @@ export function useGoing(id: PresetId, place: Place | null, isRead: boolean): Go
   );
 
   useEffect(() => {
-    if (place === null || place === stands.current) return;
-    arrive(place);
-    page.current?.land(place);
-  }, [place, arrive]);
+    const [isThere, isComingIn] = [place === stands.current, last.current === null];
+    last.current = place;
+    if (place === null) clearTimeout(resting.current);
+    else if (isAstray || isComingIn || !isThere) {
+      arrive(place);
+      if (isAstray || !isThere) page.current?.land(place, { atHead: isAstray });
+      if (isAstray) navigate(`/tank/${id}/${place}`, { replace: true });
+    }
+  }, [place, isAstray, arrive, navigate, id]);
 
   useEffect(() => {
-    if (place !== null) follow(lensAt(place));
     if (isLaidOut) return undefined;
     const due = setTimeout(() => startTransition(() => setLaidOut(true)), LAID_OUT);
     return (): void => clearTimeout(due);
@@ -82,5 +95,5 @@ export function useGoing(id: PresetId, place: Place | null, isRead: boolean): Go
     [arrive, navigate, id]
   );
 
-  return { page, isLaidOut, at, goIn, goOut, onReach };
+  return { page, isLaidOut, at, place, goIn, goOut, onReach };
 }
