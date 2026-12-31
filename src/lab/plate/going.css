@@ -78,6 +78,11 @@
     visibility 0s 0.4s;
 }
 
+.plate[data-in] :is(.finding, .systems > *, .keeper-line, .unsaved),
+.plate:not([data-in]) :is(.index, .page, .whole-tank) {
+  pointer-events: none;
+}
+
 .plate[data-in] .finding {
   transform: translateX(-40px);
 }
