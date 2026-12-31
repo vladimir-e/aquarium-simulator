@@ -32,12 +32,12 @@ export {
   ledger,
   passHour,
   replay,
-  type Act,
+  type BeforeHour,
   type Ledger,
   type LedgerRow,
+  type LedgerStock,
   type PassedHour,
   type ReplayOptions,
-  type Stock,
 } from './ledger.js';
 
 /** One figure read off a tank, in the engine's units; null where the tank has nothing to read it off. */

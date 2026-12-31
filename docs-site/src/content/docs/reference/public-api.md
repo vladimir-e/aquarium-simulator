@@ -42,7 +42,7 @@ for (let hour = 0; hour < 24; hour++) {
 |---|---|---|
 | Read any figure | `READINGS`, `READING_IDS`, `Reading`, `ReadingId` | Each reading's name, unit and how it is read off a state and its config: in the engine's units, unrounded, null where the tank has nothing to read it off — no fish, no plants, no water |
 | Find a bloom's | `BLOOM_READING` | The reading each kind of bloom goes by |
-| Account for an hour | `ledger`, `Ledger`, `LedgerRow`, `Stock`, `passHour`, `PassedHour`, `Act` | One stock's hour as `feeds` and `drains` by cause and part, in the stock's unit, with anything left `unaccounted`; and a tick that keeps its transfers, whatever is done to the tank first told apart from them |
+| Account for an hour | `ledger`, `Ledger`, `LedgerRow`, `LedgerStock`, `passHour`, `PassedHour`, `BeforeHour` | One stock's hour as `feeds` and `drains` by cause and part, in the stock's unit, with anything left `unaccounted`; and a tick that keeps its transfers, whatever is done to the tank first told apart from them |
 | Go back over past hours | `replay`, `ReplayOptions` | The hours between two ticks run again off the nearest stored state, one at a time, each ready for a ledger |
 
 ## Carrying a tank forward

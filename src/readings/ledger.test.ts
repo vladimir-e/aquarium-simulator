@@ -26,10 +26,10 @@ describe('a ledger', () => {
   });
 
   it('leaves in the open what no transfer names', () => {
-    const { before, transfers, after } = passHour(start, config);
-    const missing = transfers.filter(({ source }) => source !== 'gill-excretion');
-    const { unaccounted } = ledger('ammonia', { before, transfers: missing, after });
-    const gills = total(ledger('ammonia', { before, transfers, after }).feeds.filter(({ cause }) => cause === 'gill-excretion'));
+    const hour = passHour(start, config);
+    const missing = hour.transfers.filter(({ source }) => source !== 'gill-excretion');
+    const { unaccounted } = ledger('ammonia', { ...hour, transfers: missing });
+    const gills = total(ledger('ammonia', hour).feeds.filter(({ cause }) => cause === 'gill-excretion'));
     expect(unaccounted).toBeCloseTo(gills, 10);
   });
 });

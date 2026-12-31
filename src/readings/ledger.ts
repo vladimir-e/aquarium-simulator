@@ -23,9 +23,9 @@ const BED = {
 type BedStock = keyof typeof BED;
 
 /** Everything a ledger can be drawn up for: what the water holds, the nitrifiers, the organic pools and the bed's nutrients. */
-export type Stock = Exclude<ResourceKey, 'surface' | 'flow' | 'light'> | BedStock;
+export type LedgerStock = Exclude<ResourceKey, 'surface' | 'flow' | 'light'> | BedStock;
 
-const isBed = (stock: Stock): stock is BedStock => stock in BED;
+const isBed = (stock: LedgerStock): stock is BedStock => stock in BED;
 
 /** An hour a tank went through, and what moved in it. */
 export interface PassedHour {
@@ -33,6 +33,8 @@ export interface PassedHour {
   /** The tank the hour ran on, where it was acted on first. */
   opened?: SimulationState;
   transfers: readonly Effect[];
+  /** The bed's nutrients as the flora met them and as it left them: what roots take, no transfer carries. */
+  bed: { met: NutrientVector; left: NutrientVector };
   after: SimulationState;
 }
 
@@ -46,7 +48,7 @@ export interface LedgerRow {
 
 /** One stock's hour: `feeds` less `drains`, with what is `unaccounted`, is `after` less `before`. */
 export interface Ledger {
-  stock: Stock;
+  stock: LedgerStock;
   unit: string;
   before: number;
   after: number;
@@ -57,25 +59,28 @@ export interface Ledger {
   unaccounted: number;
 }
 
-const unitOf = (stock: Stock): string => {
+const unitOf = (stock: LedgerStock): string => {
   if (isBed(stock)) return 'mg';
   return isOrganicPool(stock) ? 'g' : ResourceRegistry[stock].unit;
 };
 
-function held(state: SimulationState, stock: Stock): number {
+function held(state: SimulationState, stock: LedgerStock): number {
   if (isBed(stock)) return state.equipment.substrate.nutrients[BED[stock]];
   return isOrganicPool(stock) ? organicPool(state, stock).grams : state.resources[stock];
 }
 
-/** What a transfer moves a stock by. The bed's leak is written as what the water gains by it. */
-function movedBy({ resource, source, delta }: Effect, stock: Stock): number {
+/** The bed's own mechanisms are named for it, and trade with the water alone: what one gives the water, the bed gives up. */
+const BED_SOURCE = 'substrate-';
+
+/** What a transfer moves a stock by. */
+function movedBy({ resource, source, delta }: Effect, stock: LedgerStock): number {
   const amount = typeof delta === 'number' ? delta : delta.grams;
-  if (isBed(stock)) return resource === BED[stock] && source === 'substrate-leak' ? -amount : 0;
+  if (isBed(stock)) return resource === BED[stock] && source.startsWith(BED_SOURCE) ? -amount : 0;
   return resource === stock ? amount : 0;
 }
 
 /** What fed one stock over an hour and what drained it, by cause. */
-export function ledger(stock: Stock, { before, opened = before, transfers, after }: PassedHour): Ledger {
+export function ledger(stock: LedgerStock, { before, opened = before, transfers, bed, after }: PassedHour): Ledger {
   const rows = new Map<string, LedgerRow>();
   const enter = (amount: number, cause: string, part?: EffectPart): void => {
     if (amount === 0) return;
@@ -87,14 +92,14 @@ export function ledger(stock: Stock, { before, opened = before, transfers, after
 
   const [start, open, end] = [before, opened, after].map((state) => held(state, stock)) as [number, number, number];
   enter(open - start, 'keeper');
-  let moved = 0;
+  const rooted = isBed(stock) ? bed.left[BED[stock]] - bed.met[BED[stock]] : 0;
+  enter(rooted, 'root-uptake');
+  let moved = rooted;
   for (const transfer of transfers) {
     const amount = movedBy(transfer, stock);
     moved += amount;
     enter(amount, transfer.source, transfer.part);
   }
-  const rest = end - open - moved;
-  if (isBed(stock)) enter(rest, 'root-uptake');
 
   const side = (sign: 1 | -1): LedgerRow[] =>
     [...rows.values()]
@@ -108,20 +113,21 @@ export function ledger(stock: Stock, { before, opened = before, transfers, after
     after: end,
     feeds: side(1),
     drains: side(-1),
-    unaccounted: isBed(stock) ? 0 : rest,
+    unaccounted: end - open - moved,
   };
 }
 
 /** Whatever is done to a tank before an hour runs. */
-export type Act = (state: SimulationState) => SimulationState;
+export type BeforeHour = (state: SimulationState) => SimulationState;
 
-const untouched: Act = (state) => state;
+const untouched: BeforeHour = (state) => state;
 
-/** One tick of a tank, `act` done to it first, with what moved. */
-export function passHour(before: SimulationState, config: TunableConfig, act: Act = untouched): PassedHour {
-  const opened = act(before);
-  const { end, transfers } = runHour(opened, config);
-  return { before, opened, transfers, after: raiseAlerts(end, config) };
+/** One tick of a tank, `beforeHour` done to it first, with what moved. */
+export function passHour(before: SimulationState, config: TunableConfig, beforeHour: BeforeHour = untouched): PassedHour {
+  const opened = beforeHour(before);
+  const { settled, planted, transfers, end } = runHour(opened, config);
+  const bed = { met: settled.equipment.substrate.nutrients, left: planted.equipment.substrate.nutrients };
+  return { before, opened, transfers, bed, after: raiseAlerts(end, config) };
 }
 
 export interface ReplayOptions {
@@ -131,7 +137,7 @@ export interface ReplayOptions {
   until: number;
   config: TunableConfig;
   /** What was done to the tank before each hour, as it was done the first time. */
-  act?: Act;
+  beforeHour?: BeforeHour;
 }
 
 /**
@@ -141,7 +147,7 @@ export interface ReplayOptions {
  */
 export function* replay(
   stored: Iterable<SimulationState>,
-  { from, until, config, act }: ReplayOptions
+  { from, until, config, beforeHour }: ReplayOptions
 ): Generator<PassedHour, void, undefined> {
   let nearest: SimulationState | undefined;
   for (const state of stored) {
@@ -149,7 +155,7 @@ export function* replay(
   }
   if (nearest === undefined) throw new RangeError(`replay: no stored state at or before tick ${from}`);
   for (let state = nearest; state.tick < until; ) {
-    const hour = passHour(state, config, act);
+    const hour = passHour(state, config, beforeHour);
     if (state.tick >= from) yield hour;
     state = hour.after;
   }
