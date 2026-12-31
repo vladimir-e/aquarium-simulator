@@ -69,10 +69,10 @@ function laid(tank: LabTank, ...reaches: Reach[]): LabTank {
   }, tank);
 }
 
-/** What stood at the start of the first step on record, and all that came less all that went since, is what stands now. */
+/** What stood at the start of the first step on record that began on a sample, and all that came less all that went since, is what stands now. */
 function closes({ state, history, days }: LabTank): void {
   const begin = days.ticks.findIndex((tick) => history.ticks.includes(stepBegan(tick)));
-  if (begin < 0) return;
+  expect(begin, 'no step on record began on a sample').toBeGreaterThanOrEqual(0);
   const sample = history.ticks.indexOf(stepBegan(days.ticks[begin]!));
   const last = history.ticks.length - 1;
   expect(history.ticks[last]).toBe(days.ticks.at(-1));
@@ -138,8 +138,8 @@ describe('what fed and drained each stock, sample by sample', () => {
 
 it('hours told in full are the hours the keeper’s own run passes', () => {
   const { state, keeper } = freshTank('community');
-  const options = { keeper, config: DEFAULT_CONFIG, days: 8, sampleEvery: 3 };
+  const options = { keeper, config: DEFAULT_CONFIG, days: 8 };
   let hours = 0;
-  expect(passForward(state, options, () => hours++)).toEqual(runForward(state, options));
+  expect(passForward(state, options, () => hours++)).toEqual(runForward(state, { ...options, sampleEvery: SAMPLE_EVERY }));
   expect(hours).toBe(8 * DAY);
 });

@@ -3,7 +3,7 @@ import { KEEPER_HOUR, SAMPLE_HOUR, doChore, lastDue, type Keeper } from '../../k
 import { ledger, type LedgerRow, type LedgerStock, type PassedHour } from '../../readings/index.js';
 import { DAY } from '../figures.js';
 import type { HandId } from '../terms.js';
-import { HAND, STOCKS, type Stock } from './hour.js';
+import { HAND, STOCKS, actAsHour, type Stock } from './hour.js';
 import { MOVED_DAYS, SAMPLE_EVERY } from './sampling.js';
 
 /** The bacteria as they are read, each the sum of what the engine keeps by where it lives. */
@@ -20,10 +20,10 @@ export type Bacteria = keyof typeof BACTERIA;
 /** Everything a step is totalled for. */
 export type Tallied = Stock | Bacteria;
 
-const MADE_OF: Record<Tallied, readonly LedgerStock[]> = { ...(Object.fromEntries(STOCKS.map((stock) => [stock, [stock]])) as unknown as Record<Stock, readonly [Stock]>), ...BACTERIA };
+const LEDGERS_OF: Record<Tallied, readonly LedgerStock[]> = { ...(Object.fromEntries(STOCKS.map((stock) => [stock, [stock]])) as unknown as Record<Stock, readonly [Stock]>), ...BACTERIA };
 
-export const TALLIED = Object.keys(MADE_OF) as Tallied[];
-const LEDGERS = [...new Set(Object.values(MADE_OF).flat())];
+export const TALLIED = Object.keys(LEDGERS_OF) as Tallied[];
+const LEDGERS = [...new Set(Object.values(LEDGERS_OF).flat())];
 
 /** Amounts by cause and part, a column of steps each, in the engine's unit and never under 0. */
 export type Causes = Record<string, number[]>;
@@ -75,8 +75,7 @@ const ledgersOf = (passed: PassedHour): Moved =>
 
 /** What one thing done to a tank moved, under the name it goes by. */
 function doneBetween(before: SimulationState, after: SimulationState, cause: string): Moved {
-  const { nutrients } = before.equipment.substrate;
-  const done = ledgersOf({ before, opened: after, transfers: [], bed: { met: nutrients, left: nutrients }, after });
+  const done = ledgersOf(actAsHour(before, after));
   return new Map([...done].map(([stock, rows]) => [stock, rows.map((row) => ({ ...row, cause }))]));
 }
 
@@ -84,7 +83,7 @@ function doneBetween(before: SimulationState, after: SimulationState, cause: str
 function enter({ ticks, moved: totals }: Days, moved: Moved): void {
   for (const of of TALLIED) {
     const signed = new Map<string, number>();
-    for (const stock of MADE_OF[of]) {
+    for (const stock of LEDGERS_OF[of]) {
       for (const { cause, part, amount } of moved.get(stock)!) {
         const name = part ? `${cause}/${part}` : cause;
         signed.set(name, (signed.get(name) ?? 0) + amount);

@@ -1,8 +1,8 @@
 import { isColonySpecies } from '../../index.js';
 import type { ReadingId } from '../../readings/index.js';
-import { DAY, capital, uncapital } from '../figures.js';
+import { DAY, capital, lasting, uncapital } from '../figures.js';
 import { HANDS } from '../hands/index.js';
-import { AMOUNTS } from '../lenses/amounts.js';
+import { AMOUNTS, sayFigure } from '../lenses/amounts.js';
 import { ROWS, causeOf } from '../lenses/causes.js';
 import { once } from '../lenses/once.js';
 import { HELPS, HARMS } from '../lenses/tolls.js';
@@ -12,8 +12,8 @@ import { SAMPLE_EVERY } from '../run/sampling.js';
 import type { HandId, LabTank } from '../terms.js';
 import { isAnimal, type Species } from '../draw/catalogue.js';
 
-/** What each reading that is a stock is, or is made of. One not here holds nothing of its own. */
-export const MADE_OF: Partial<Record<ReadingId, readonly Tallied[]>> = {
+/** The stocks each reading adds up. One not here holds nothing of its own. */
+export const HOLDS: Partial<Record<ReadingId, readonly Tallied[]>> = {
   tan: ['ammonia'],
   no2: ['nitrite'],
   no3: ['nitrate'],
@@ -48,7 +48,7 @@ const PER_CELL = 1 / 1000;
 const IN_WORDS: Partial<Record<Stock, string>> = { temperature: '°F of warmth', water: 'gallons' };
 
 /** What an amount of a stock is told in, and how many of those one of the engine's comes to. */
-function unitOf(of: Tallied, liters: number): { unit: string; inWords: string; per: number } {
+export function unitOf(of: Tallied, liters: number): { unit: string; inWords: string; per: number } {
   if (!isStock(of)) return { unit: 'bn', inWords: 'billion cells', per: PER_CELL };
   const { unit, per, by } = AMOUNTS[of];
   return { unit, inWords: IN_WORDS[of] ?? unit, per: per(liters) / (by === 'day' ? DAY : 1) };
@@ -152,7 +152,7 @@ function movedBy(stocks: readonly Tallied[], { days, state }: LabTank): Record<S
   return sides;
 }
 
-const movedFor = once((tank: LabTank, reading: ReadingId): Record<Side, Causes> => movedBy(MADE_OF[reading]!, tank));
+const movedFor = once((tank: LabTank, reading: ReadingId): Record<Side, Causes> => movedBy(HOLDS[reading]!, tank));
 
 /** The share of a side a cause has to have for a place in it. */
 const COUNTS = 0.002;
@@ -183,7 +183,7 @@ const perOf = (stocks: readonly Tallied[]): Balance['per'] => (stocks.every(isSt
 
 /** Null for a reading that holds no stock, or that no hour has passed over yet. */
 export function balanceOf(reading: ReadingId, tank: LabTank): Balance | null {
-  const stocks = MADE_OF[reading];
+  const stocks = HOLDS[reading];
   const { days, state } = tank;
   if (!stocks || days.ticks.length === 0) return null;
   const spans = days.ticks.map((until) => ({ from: Math.max(0, stepBegan(until)), until }));
@@ -226,14 +226,6 @@ export function balanceOf(reading: ReadingId, tank: LabTank): Balance | null {
   };
 }
 
-/** A figure of an amount: two that say something, and never a nought that is not one. */
-export function sayFigure(value: number): string {
-  if (value >= 9.95) return Math.round(value).toLocaleString('en-US');
-  if (value === 0) return '0';
-  const text = value.toFixed(value >= 0.995 ? 1 : value >= 0.0995 ? 2 : 3);
-  return Number(text) === 0 ? '0' : text;
-}
-
 export interface Entry {
   name: string;
   /** The engine's name for what harmed, where it is a harm. */
@@ -252,7 +244,7 @@ const ENTRIES = 8;
 
 /** Its rows are those of the days behind it, so none comes or goes with the hour of the day. */
 export function thisHour(reading: ReadingId, tank: LabTank): Ledgered | null {
-  const stocks = MADE_OF[reading];
+  const stocks = HOLDS[reading];
   const { days } = tank;
   if (!stocks || days.ticks.length === 0) return null;
   const [first] = stocks;
@@ -260,6 +252,7 @@ export function thisHour(reading: ReadingId, tank: LabTank): Ledgered | null {
   const weight = (cause: string): number => total(moved.feeds[cause] ?? []) + total(moved.drains[cause] ?? []);
   const causes = [...new Set([...Object.keys(moved.feeds), ...Object.keys(moved.drains)])].filter((cause) => weight(cause) > 0).sort((a, b) => weight(b) - weight(a));
   const isHourly = stocks.every(isStock);
+  const lasted = days.ticks.at(-1)! - Math.max(0, stepBegan(days.ticks[0]!));
   const lastDay = (column: readonly number[] = []): number => total(column.slice(-DAY / SAMPLE_EVERY));
   const amounts = isHourly ? thisHoursPaces(stocks, tank) : new Map(causes.map((cause) => [cause, lastDay(moved.feeds[cause]) - lastDay(moved.drains[cause])]));
   const own = isHourly ? causes.filter((cause) => !isDeed(cause)) : causes;
@@ -270,7 +263,7 @@ export function thisHour(reading: ReadingId, tank: LabTank): Ledgered | null {
     ? []
     : ['keeper', HAND].filter((who) => causes.some((cause) => cause === who || cause.startsWith(`${who}/`))).map((who) => ({ name: ROWS[who]!, amount: (amounts.get(who) ?? 0) / (AMOUNTS[first as Stock].by === 'day' ? DAY : 1) }));
   return {
-    heading: isHourly ? `This hour, ${sayRate(first as Stock)}` : 'The last day, in billions of cells',
+    heading: isHourly ? `This hour, ${sayRate(first as Stock)}` : `${lasted < DAY ? `The last ${lasting(lasted)}` : 'The last day'}, in billions of cells`,
     entries: [...(isLong ? entries.slice(0, ENTRIES - 1) : entries), ...(isLong ? [{ name: `${rest.length} others`, amount: rest.reduce((sum, { amount }) => sum + amount, 0) }] : []), ...deeds],
   };
 }

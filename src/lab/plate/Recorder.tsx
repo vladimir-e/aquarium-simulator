@@ -6,6 +6,7 @@ import { DAY } from '../figures.js';
 import { LENS_IDS, lensOf, type LensId } from '../lenses/lenses.js';
 import { filterStops, marksOf, traceOf, type Trace } from '../lenses/record.js';
 import { placeOf, type Place } from '../page/places.js';
+import { Marked, Stopped, longestOf } from '../page/Marks.js';
 import { Strip } from '../page/Strip.js';
 import { RECORDED_DAYS } from '../run/sampling.js';
 import { useLab } from '../tank/context.js';
@@ -40,6 +41,8 @@ function Head({ id, trace, isFollowed, height, onGo }: { id: LensId; trace: Trac
 }
 
 const STOP_LABEL = 52;
+/** Pixels over the rows, for what was done. */
+const HEAD = 8;
 
 /** One row a lens on one clock: thirty days behind the line, fourteen ahead of it. `rowHeight` is what the chips above leave each. */
 export const Recorder = memo(function Recorder({ id, tank, followed, rowHeight, onGo }: { id: PresetId; tank: LabTank; followed: LensId; rowHeight: number; onGo: (place: Place) => void }): ReactElement {
@@ -51,7 +54,7 @@ export const Recorder = memo(function Recorder({ id, tank, followed, rowHeight, 
   const marks = useMemo(() => marksOf(tank), [tank]);
   const stops = useMemo(() => filterStops(tank), [tank]);
   const height = rowHeight * LENS_IDS.length;
-  const longest = stops.reduce<(typeof stops)[number] | null>((a, b) => (a && a.until - a.from >= b.until - b.from ? a : b), null);
+  const longest = longestOf(stops);
   const stopAt = longest && Math.max(STOP_LABEL / 2, Math.min(NOW - STOP_LABEL / 2 - 4, (x(longest.from) + x(longest.until)) / 2));
   const born = tank.history.ticks[0] ?? now;
   const isYoung = now - born < (RECORDED_DAYS - 1) * DAY;
@@ -75,34 +78,17 @@ export const Recorder = memo(function Recorder({ id, tank, followed, rowHeight, 
             filter off
           </span>
         )}
-        <svg className="record" width={WIDTH} height={height + 8} role="img" aria-label="The last thirty days">
-          <g transform="translate(0 8)">
+        <svg className="record" width={WIDTH} height={height + HEAD} role="img" aria-label="The last thirty days">
+          <g transform={`translate(0 ${HEAD})`}>
             {isYoung && <path className="born" d={`M${x(born).toFixed(1)} 0V${height}`} />}
             {traces.map(({ lens, trace }, i) => (
               <g key={lens} transform={`translate(0 ${i * rowHeight + 1})`}>
                 {trace && <Strip course={trace} tick={now} height={rowHeight - 4} hour={HOUR} across={NOW} />}
               </g>
             ))}
-            {stops.map(({ from, until }) => (
-              <g key={from} className="stopped" data-stop>
-                <rect x={x(from)} width={Math.max(1, x(until) - x(from))} height={height} />
-                <path d={`M${x(from)} 0V${height}M${x(until)} 0V${height}`} />
-              </g>
-            ))}
           </g>
-          {marks.map(({ tick, by, titles }) => (
-            <g key={`${by} ${tick}`} className="deed" data-by={by}>
-              <title>{titles.join(', ')}</title>
-              {by === 'hand' ? (
-                <>
-                  <path d={`M${x(tick).toFixed(1)} 8V${height + 8}`} />
-                  <circle cx={x(tick).toFixed(1)} cy="4" r="3.2" />
-                </>
-              ) : (
-                <path d={`M${x(tick).toFixed(1)} 4v4`} />
-              )}
-            </g>
-          ))}
+          <Stopped stops={stops} {...{ x, top: HEAD, foot: height + HEAD }} />
+          <Marked marks={marks} {...{ x, top: HEAD, foot: height + HEAD }} keeperAt={HEAD / 2} isDotted />
         </svg>
         <div className="ahead" style={{ left: NOW }}>
           <div className="forwards" role="group" aria-label="Carry on under its keeper">

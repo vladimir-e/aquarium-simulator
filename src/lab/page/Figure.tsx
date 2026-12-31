@@ -4,39 +4,31 @@ import { isOut } from '../bands/bands.js';
 import { GAUGES, gaugeOf, say, sayEdge, sayWithUnit } from '../bands/gauges.js';
 import { DAY, uncapital } from '../figures.js';
 import { dayOf } from '../../keeper/index.js';
+import { sayFigure } from '../lenses/amounts.js';
 import { courseFor, filterStops, marksOf, type Course } from '../lenses/record.js';
 import { standingOf } from '../lenses/standing.js';
 import { MOVED_DAYS, RECORDED_DAYS } from '../run/sampling.js';
 import type { LabTank } from '../terms.js';
-import { sayFigure, type Balance, type Part, type Side } from './balance.js';
+import type { Balance, Part, Side } from './balance.js';
+import { Marked, Stopped, longestOf } from './Marks.js';
 import { Strip, levelIn } from './Strip.js';
 
 /** What a filter that stood still and a hand laid on the tank leave on some days, from top to foot. */
 function Happened({ tank, days, hour, across, top, foot, isTold = false }: { tank: LabTank; days: number; hour: number; across: number; top: number; foot: number; isTold?: boolean }): ReactElement {
   const x = (tick: number): number => across + (tick - tank.state.tick) * hour;
   const [stops, marks] = [filterStops(tank, days), marksOf(tank, days)];
-  const longest = stops.reduce<(typeof stops)[number] | null>((a, b) => (a && a.until - a.from >= b.until - b.from ? a : b), null);
+  const longest = longestOf(stops);
   const last = marks.filter(({ by }) => by === 'hand').at(-1);
   const isLate = last !== undefined && x(last.tick) > across - (days * DAY * hour) / 2;
   return (
     <>
-      {stops.map(({ from, until }) => (
-        <g key={from} className="stopped" data-stop>
-          <rect x={x(from)} y={top} width={Math.max(1, x(until) - x(from))} height={foot - top} />
-          <path d={`M${x(from)} ${top}V${foot}M${x(until)} ${top}V${foot}`} />
-        </g>
-      ))}
+      <Stopped stops={stops} {...{ x, top, foot }} />
       {longest && (
         <text className="stop" x={Math.max(across - days * DAY * hour + 26, Math.min(across - 26, (x(longest.from) + x(longest.until)) / 2))} y={top + 12} textAnchor="middle">
           filter off
         </text>
       )}
-      {marks.map(({ tick, by, titles }) => (
-        <g key={`${by} ${tick}`} className="deed" data-by={by}>
-          <title>{titles.join(', ')}</title>
-          {by === 'hand' ? <path d={`M${x(tick)} ${top}V${foot}`} /> : <path d={`M${x(tick)} ${foot}v5`} />}
-        </g>
-      ))}
+      <Marked marks={marks} {...{ x, top, foot }} keeperAt={foot} />
       {isTold && last && (
         <text className="done" x={x(last.tick) + (isLate ? -5 : 5)} y={foot - 6} textAnchor={isLate ? 'end' : 'start'}>
           {uncapital(last.titles[0]!)}

@@ -6,7 +6,6 @@ import { faredFrom, watchLastHours, type FaredHour } from '../run/day.js';
 import { noDays, tallyInto, type Days } from '../run/days.js';
 import { passForward } from '../run/forward.js';
 import { hourOf, type LastHour } from '../run/hour.js';
-import { SAMPLE_EVERY } from '../run/sampling.js';
 import type { HandId, LabTank } from '../terms.js';
 import { HANDS } from './index.js';
 
@@ -42,7 +41,7 @@ export function idle({ type }: Chore, state: SimulationState): string | null {
 export const busyWith = ({ schedule }: Keeper, state: SimulationState): ScheduleEntry[] => schedule.filter(({ action }) => idle(action, state) === null);
 
 /** Carries a tank on under its keeper, who at each visit leaves alone what has nothing there to act on. */
-export function live({ state, keeper }: Life, options: Pick<RunOptions, 'observe' | 'sampleEvery'> & { untilTick: number }, run: (from: SimulationState, options: RunOptions) => Run = runForward): Run {
+export function live({ state, keeper }: Life, options: Pick<RunOptions, 'observe'> & { untilTick: number }, run: (from: SimulationState, options: RunOptions) => Run = runForward): Run {
   const { hour = KEEPER_HOUR } = keeper;
   const toNextVisit = (from: SimulationState): Run => {
     const visit = from.tick + ((hour - (from.tick % DAY) + DAY) % DAY || DAY);
@@ -73,7 +72,7 @@ export function carryOn({ state, keeper }: Life, untilTick: number): Lived {
   const { opens, observe } = watchLastHours(state, untilTick);
   const days = noDays();
   let last: PassedHour;
-  const run = live({ state, keeper }, { untilTick, sampleEvery: SAMPLE_EVERY, observe }, (from, options) =>
+  const run = live({ state, keeper }, { untilTick, observe }, (from, options) =>
     passForward(from, options, (passed) => {
       tallyInto(days, passed, options.keeper);
       last = passed;

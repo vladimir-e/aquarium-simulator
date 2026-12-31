@@ -1,10 +1,12 @@
 import type { StoreApi } from 'zustand';
 import { DEFAULT_CONFIG, applyAction, bloomCoverage, createSimulation, frySize, type Action, type SimulationConfig, type SimulationState } from '../index.js';
-import { historyOf } from '../keeper/index.js';
+import { historyOf, openKeeper, type Keeper } from '../keeper/index.js';
 import { PRESETS, type PresetId } from '../presets/index.js';
+import { passHour } from '../readings/index.js';
 import { DAY } from './figures.js';
 import { REPAIR, recordedDay, type Fare, type FaredHour, type JudgedHour } from './run/day.js';
 import { noDays } from './run/days.js';
+import { hourOf, type LastHour } from './run/hour.js';
 import type { Species } from './draw/catalogue.js';
 import type { Pen } from './draw/pen.js';
 import { createLab, type Lab } from './tank/lab.js';
@@ -100,6 +102,9 @@ export function livedDay(state: SimulationState, deal: (ago: number, who: { spec
   }
   return recordedDay([], day.reverse());
 }
+
+/** The hour that opens from a tank, its keeper seeing to it first. */
+export const hourFrom = (state: SimulationState, keeper: Keeper): LastHour => hourOf(passHour(state, DEFAULT_CONFIG, openKeeper(state, keeper, DEFAULT_CONFIG)));
 
 export const BUSY_ID: PresetId = 'overcrowded';
 

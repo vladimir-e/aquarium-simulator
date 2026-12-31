@@ -137,10 +137,16 @@ export function marksOf(tank: Pick<LabTank, 'state' | 'history' | 'done'>, days:
   return marks;
 }
 
-/** The stretches the filter stood still in, where it ever ran. */
-export function filterStops({ state, history: { ticks, readings } }: Pick<LabTank, 'state' | 'history'>, days: number = RECORDED_DAYS): { from: number; until: number }[] {
+/** A stretch of hours the filter stood still in. */
+export interface Stop {
+  from: number;
+  until: number;
+}
+
+/** All of them, where it ever ran. */
+export function filterStops({ state, history: { ticks, readings } }: Pick<LabTank, 'state' | 'history'>, days: number = RECORDED_DAYS): Stop[] {
   const flows = [...ticks.map((tick, i) => ({ tick, runs: readings.filter_flow[i]! > 0 })), { tick: state.tick, runs: state.equipment.filter.enabled }].filter(({ tick }) => tick >= state.tick - days * DAY);
-  const stops: { from: number; until: number }[] = [];
+  const stops: Stop[] = [];
   flows.forEach(({ tick, runs }, i) => {
     if (runs) return;
     const last = stops.at(-1);

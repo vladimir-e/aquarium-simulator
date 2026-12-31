@@ -41,11 +41,15 @@ export const AMOUNTS: Record<Stock, Amount> = {
   debris: GRAMS,
 };
 
-/** Two figures of it, or all of its whole ones, and nothing past the second decimal. */
-function sayFigure(value: number): string {
-  if (value >= 9.95) return value.toFixed(0);
-  return value.toFixed(value >= 0.995 ? 1 : 2);
+/** A figure of an amount, wherever one is told: two that say something, or all of its whole ones, and never a nought that is not one. */
+export function sayFigure(value: number): string {
+  if (value >= 9.95) return Math.round(value).toLocaleString('en-US');
+  const text = value.toFixed(value >= 0.995 ? 1 : value >= 0.0995 ? 2 : 3);
+  return Number(text) === 0 ? '0' : text;
 }
+
+/** What an hour moved that is worth a word of its own. */
+const WORTH_A_WORD = 0.005;
 
 /** What was done in one go keeps no pace, and is read as all it came to. */
 export interface Done {
@@ -55,8 +59,8 @@ export interface Done {
 /** The figure for what an hour moved; null where it is too little for one. */
 export function sayAmount(stock: Stock, amount: number, liters: number, { isOnce }: Done = {}): string | null {
   const { per, by } = AMOUNTS[stock];
-  const said = sayFigure((amount * per(liters)) / (isOnce && by === 'day' ? DAY : 1));
-  return Number(said) === 0 ? null : said;
+  const told = (amount * per(liters)) / (isOnce && by === 'day' ? DAY : 1);
+  return told < WORTH_A_WORD ? null : sayFigure(told);
 }
 
 export const rateUnit = (stock: Stock, { isOnce }: Done = {}): string => `${AMOUNTS[stock].unit}${isOnce ? '' : AMOUNTS[stock].by === 'hour' ? '/h' : '/day'}`;

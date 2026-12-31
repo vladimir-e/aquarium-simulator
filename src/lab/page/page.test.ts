@@ -17,9 +17,10 @@ import { STOCKS } from '../run/hour.js';
 import { carried, handled } from '../tank/tank.js';
 import type { LabTank } from '../terms.js';
 import { BUSY, fishOf, labTankOf, livedDay, tankOf } from '../testing.js';
-import { MADE_OF, balanceOf, rowName, thisDay, thisHour } from './balance.js';
+import { HOLDS, balanceOf, unitOf, rowName, thisDay, thisHour } from './balance.js';
 import { headOf, isPlace, lensAt, parentOf, placeOf, stretchesOf, type Place } from './places.js';
 import { adviceOn, remediesFor, type Remedy, type Tried } from './remedies.js';
+import { shownFor } from './Section.js';
 import { SETS } from './sets.js';
 import { STRETCHES, WORDS } from './words.js';
 
@@ -65,8 +66,8 @@ describe('every reading the engine records', () => {
   it('has a balance, or says what sets it', () => {
     const conditions = READING_IDS.filter((id) => thisDay(id, BUSY) !== null);
     missing(
-      READING_IDS.filter((id) => !MADE_OF[id] && !SETS[id] && !conditions.includes(id)),
-      (id) => `Nothing stands behind the reading '${id}': name the stocks it is made of in MADE_OF, src/lab/page/balance.ts, or say what sets it in SETS, src/lab/page/sets.ts.`
+      READING_IDS.filter((id) => !HOLDS[id] && !SETS[id] && !conditions.includes(id)),
+      (id) => `Nothing stands behind the reading '${id}': name the stocks it is made of in HOLDS, src/lab/page/balance.ts, or say what sets it in SETS, src/lab/page/sets.ts.`
     );
   });
 
@@ -110,9 +111,24 @@ it('every cause has the head of its row', () => {
 describe('a balance', () => {
   const sum = (column: number[]): number => column.reduce((all, amount) => all + amount, 0);
 
+  /** All a reading's stocks gained or lost on record, straight off it, less what one of them handed another in the same step. */
+  const recorded = (id: ReadingId, side: 'feeds' | 'drains', { days, state }: LabTank): number => {
+    const stocks = HOLDS[id]!;
+    const other = side === 'feeds' ? 'drains' : 'feeds';
+    const causes = [...new Set(stocks.flatMap((of) => Object.keys(days.moved[of][side])))];
+    return sum(
+      causes.flatMap((cause) =>
+        days.ticks.map((_, step) => {
+          const all = (on: typeof side): number => sum(stocks.map((of) => (days.moved[of][on][cause]?.[step] ?? 0) * unitOf(of, state.tank.capacity).per));
+          return Math.max(0, stocks.length > 1 ? all(side) - Math.min(all(side), all(other)) : all(side));
+        })
+      )
+    );
+  };
+
   it('draws every step of what came and what went, and tells apart what was done in one go', () => {
     for (const tank of TANKS) {
-      for (const id of Object.keys(MADE_OF) as ReadingId[]) {
+      for (const id of Object.keys(HOLDS) as ReadingId[]) {
         const balance = balanceOf(id, tank);
         if (!balance) continue;
         const { feeds, drains, spans, deeds, came, went, per } = balance;
@@ -127,6 +143,7 @@ describe('a balance', () => {
         const done = (side: 'feeds' | 'drains'): number => sum(deeds.filter((deed) => deed.side === side).map(({ amount }) => amount));
         for (const [side, parts, all] of [['feeds', feeds, came], ['drains', drains, went]] as const) {
           const told = drawn(parts) + done(side);
+          expect([id, side, Math.abs(all - recorded(id, side, tank)) <= 1e-9 * (1 + all)]).toEqual([id, side, true]);
           expect([id, side, told <= all * 1.0001 + 1e-9, all - told < 0.02 * all + 0.1]).toEqual([id, side, true, true]);
         }
       }
@@ -144,6 +161,15 @@ describe('a balance', () => {
     const tank = freshTank('community');
     const next = carried(tank, carryOn(lifeOf(tank), tank.state.tick + 1));
     for (const id of ['no2', 'o2', 'kh', 'aob'] as const) expect(new Set(thisHour(id, next)!.entries.map(({ name }) => name))).toEqual(new Set(thisHour(id, tank)!.entries.map(({ name }) => name)));
+  });
+
+  it('calls no part of a day a whole one', () => {
+    const young = labTankOf(tankOf({ filter: { enabled: true } }, { type: 'doseAmmonia', ppm: 2 }));
+    const lived = (hours: number): LabTank => carried(young, carryOn(lifeOf(young), young.state.tick + hours));
+    expect(thisHour('aob', lived(6))!.heading).toBe('The last 6 hours, in billions of cells');
+    expect(shownFor(balanceOf('tan', lived(30))!)).toBe('30 hours');
+    expect(shownFor(balanceOf('tan', freshTank('community'))!)).toBe('ten days');
+    expect(thisHour('aob', lived(30))!.heading).toBe('The last day, in billions of cells');
   });
 
   it('has a hand laid on the tank as something done in one go', () => {

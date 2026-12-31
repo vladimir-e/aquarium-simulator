@@ -1,6 +1,5 @@
-import { DEFAULT_CONFIG, type SimulationState } from '../../index.js';
-import { openKeeper, type Keeper } from '../../keeper/index.js';
-import { ledger, passHour, type Ledger, type LedgerRow, type LedgerStock, type PassedHour } from '../../readings/index.js';
+import type { SimulationState } from '../../index.js';
+import { ledger, type Ledger, type LedgerRow, type LedgerStock, type PassedHour } from '../../readings/index.js';
 
 /** Every stock with a ledger but the bacteria, which grow by the day. */
 export const STOCKS = [
@@ -36,8 +35,11 @@ const ledgersOf = (passed: PassedHour): LastHour['ledgers'] => Object.fromEntrie
 
 export const hourOf = (passed: PassedHour): LastHour => ({ tick: passed.after.tick, ledgers: ledgersOf(passed) });
 
-/** The hour that opens from a tank, its keeper seeing to it first. */
-export const hourFrom = (state: SimulationState, keeper: Keeper): LastHour => hourOf(passHour(state, DEFAULT_CONFIG, openKeeper(state, keeper, DEFAULT_CONFIG)));
+/** What was done to a tank between two hours, told as an hour in which nothing else happened. */
+export function actAsHour(before: SimulationState, after: SimulationState): PassedHour {
+  const { nutrients } = before.equipment.substrate;
+  return { before, opened: after, transfers: [], bed: { met: nutrients, left: nutrients }, after };
+}
 
 /** The cause of what a hand did, beside the keeper's own. */
 export const HAND = 'hand';
@@ -49,8 +51,7 @@ const signed = ({ feeds, drains }: Pick<Ledger, 'feeds' | 'drains'>, cause: stri
 
 /** The hour with what a hand then did to the tank it left, so that it ends on the tank as it stands. */
 export function handedOn(hour: LastHour, before: SimulationState, after: SimulationState): LastHour {
-  const { nutrients } = before.equipment.substrate;
-  const acts = ledgersOf({ before, opened: after, transfers: [], bed: { met: nutrients, left: nutrients }, after });
+  const acts = ledgersOf(actAsHour(before, after));
   const joined = STOCKS.map((stock): [Stock, Ledger] => {
     const [was, act] = [hour.ledgers[stock], acts[stock]];
     const amount = signed(was, HAND) + signed(act, 'keeper');

@@ -1,7 +1,7 @@
 import { DEFAULT_CONFIG, fishMass, headCount, isColonySpecies, sizeOf, totalFishMass, type ColonySpecies, type SimulationState } from '../../index.js';
 import { READINGS, type ReadingId } from '../../readings/index.js';
 import { GAUGES, say, sayWithUnit, type GaugeId } from '../bands/gauges.js';
-import { drawingOf, type Species } from '../draw/catalogue.js';
+import { drawingOf, isAnimal, type Species } from '../draw/catalogue.js';
 import { ago, hourName } from '../figures.js';
 import { lastDone } from '../hands/record.js';
 import { speciesHeld } from '../lenses/species.js';
@@ -28,8 +28,8 @@ const kinds = (tank: LabTank, isOne: (species: Species) => boolean): string[] =>
     .slice(0, 3)
     .map(({ species, count }) => counted(count, species));
 
-const isFish = (species: Species): boolean => 'level' in drawingOf(species) && !isColonySpecies(species);
-const isPlant = (species: Species): boolean => !('level' in drawingOf(species));
+const isFish = (species: Species): boolean => isAnimal(species) && !isColonySpecies(species);
+const isPlant = (species: Species): boolean => !isAnimal(species);
 
 const colony = (species: ColonySpecies) => ({ state }: LabTank): string[] => {
   const held = state.colonies.find((one) => one.species === species);

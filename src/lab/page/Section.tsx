@@ -4,12 +4,13 @@ import { READINGS, type ReadingId } from '../../readings/index.js';
 import { isOut, severityOf } from '../bands/bands.js';
 import { GAUGES, gaugeOf, say, sayEdge, type GaugeId } from '../bands/gauges.js';
 import { drawingOf, type Species } from '../draw/catalogue.js';
-import { DAY, capital } from '../figures.js';
+import { DAY, capital, lasting } from '../figures.js';
+import { sayFigure } from '../lenses/amounts.js';
 import { recordOf, standingOf } from '../lenses/standing.js';
-import { RECORDED_DAYS } from '../run/sampling.js';
+import { MOVED_DAYS, RECORDED_DAYS } from '../run/sampling.js';
 import type { LabTank } from '../terms.js';
 import { Advised } from './Advised.js';
-import { balanceOf, sayFigure, thisDay, thisHour, type Ledgered } from './balance.js';
+import { balanceOf, thisDay, thisHour, type Balance, type Ledgered } from './balance.js';
 import { BALANCE_HEIGHT, BalanceFigure, PlainFigure } from './Figure.js';
 import { Reaches, reachesOf } from './Limits.js';
 import type { Place } from './places.js';
@@ -17,6 +18,12 @@ import type { Remedy, Tried } from './remedies.js';
 import { Ruler } from './Ruler.js';
 import { SETS } from './sets.js';
 import { WORDS } from './words.js';
+
+/** How long a balance runs over: ten days, or as many as a younger tank has. */
+export function shownFor({ spans }: Pick<Balance, 'spans'>): string {
+  const hours = spans.at(-1)!.until - spans[0]!.from;
+  return hours > (MOVED_DAYS - 1) * DAY ? 'ten days' : lasting(hours);
+}
 
 /** What the page can do for a section. */
 export interface Doing {
@@ -133,7 +140,7 @@ const OnePart = ({ reading, tank, isNear, tried, isRunning, doing }: SectionProp
           {isNear && <BalanceFigure reading={reading} tank={tank} balance={balance} />}
         </div>
         <p className="label closing">
-          In the ten days shown {sayFigure(balance.came)} {balance.inWords} came in and {sayFigure(balance.went)} went out.
+          In the {shownFor(balance)} shown {sayFigure(balance.came)} {balance.inWords} came in and {sayFigure(balance.went)} went out.
         </p>
         <div className="under">
           {reaches || <Entries {...hour} />}
