@@ -11,7 +11,7 @@ Format: - **Feature name** (#PR) - One short sentence (under ~150 chars)
 
 ## Unreleased
 
-- **Harm at its real pace** (#95) - a benefit earns on the condition deficit, so no stressor hides under a flat income; the toxin severities are rated from the cardinal tetra's lethal limits, and a species with literature of its own carries its own edges; a flora repairs at its own growth rate and sheds by the cube of its deficit; breaking (v38).
+- **Harm at its real pace** (#95) - benefits earn on the condition deficit, and toxins are rated from published lethal limits; breaking (v38).
 - **The hour's transfers are public** (#94) - `runHour` returns every transfer by cause and part; `/readings` adds a `ledger` per stock and a `replay` of past hours.
 - **What the bed and a body hold** (#93) - the dead lie whole, rot and are eaten; filters clog and are grazed; airless rot owes oxygen; beds bind phosphate and iron; breaking.
 - **Plants and their floor** (#92) - a unit stands on the floor its size takes; slow plants owe more upkeep; film smothers leaves; breaking.

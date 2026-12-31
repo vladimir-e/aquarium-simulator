@@ -281,22 +281,22 @@ export const STORIES: readonly Story[] = [
     check: ({ rationed, overfed: fouled, aired }) => {
       const least = fouled.low('o2');
       // The sentence runs overfeed → waste piles up → the water fouls → the
-      // fish die, so what it is about is read on the last day before any of
-      // them does, in both tanks at once.
-      const before = Math.min(fouled.firstLoss, rationed.firstLoss) - 1;
-      const [piled, cleared] = [fouled.at('rotting', before), rationed.at('rotting', before)];
+      // fish die, so what it is about is read at the last sample with every
+      // fish in both tanks still alive.
+      const intact = Math.min(fouled.intactUntil, rationed.intactUntil);
+      const [piled, cleared] = [fouled.atHour('rotting', intact), rationed.atHour('rotting', intact)];
       const [nh3, held] = [fouled.peak('nh3'), rationed.peak('nh3')];
       const [no2, stood] = [fouled.peak('no2'), rationed.peak('no2')];
       const [left, kept] = [fouled.at('fish', 21) / fouled.at('fish', 1), rationed.at('fish', 21) / rationed.at('fish', 1)];
       return [
         says(
           'waste piles up',
-          piled > 5 * cleared,
-          `${fixed(piled, 1)} g rotting on day ${before}, against ${fixed(cleared, 1)}`,
+          piled.value > 5 * cleared.value,
+          `${fixed(piled.value, 1)} g rotting on day ${piled.day}, against ${fixed(cleared.value, 1)}`,
           {
             asks: 'can three days of five times the food lay down five times the rot, against a bed and a filter already holding six months of it?',
             excuses: 'over twice the ration’s rotting by then',
-            within: piled > 2 * cleared,
+            within: piled.value > 2 * cleared.value,
           }
         ),
         says(

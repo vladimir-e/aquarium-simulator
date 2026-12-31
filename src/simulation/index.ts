@@ -76,7 +76,7 @@ export {
   OXYGEN_EDGE,
   OXYGEN_COMFORT,
 } from './livestock/tolerance.js';
-export { toleranceFactor, lc50FromToxinEdge } from './livestock/lethal.js';
+export { toleranceFactor } from './livestock/lethal.js';
 
 // Configuration
 export type {

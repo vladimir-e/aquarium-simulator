@@ -183,8 +183,9 @@ export const FISH_SPECIES_DATA: Record<FishSpecies, FishSpeciesData> = {
     maxTurnover: 13, // Hardy, tolerates a lot
     // Its own: 1.17 ppm free NH₃ (42.45 total) in Forneck et al., Acta Biol.
     // Colomb. 28:57, 2023; 30.2 ppm NO₂⁻ at 19 ppm chloride in Doleželová et
-    // al., Acta Vet. Brno 80:309, 2011, which puts the guppy with the trout
-    // and the zebrafish with the carp.
+    // al., Acta Vet. Brno 80:309, 2011. The shared anchor's 1.1 ppm is a
+    // chloride-poor figure and the engine carries no chloride, so part of the
+    // gap between a guppy and a neon in one tank may be water, not species.
     toxinEdges: fromLC50(0.8, { ammonia: 1.17, nitrite: 30.2 }),
     gape: 0.45,
     // Livebearer: the female carries the clutch through its gestation, out
@@ -206,8 +207,8 @@ export const FISH_SPECIES_DATA: Record<FishSpecies, FishSpeciesData> = {
     // Nearest kin: the two cichlids of Souza-Bastos et al. (Hydrobiologia
     // 789:143, 2017) run 0.050 mM NH₃ (Apistogramma agassizii) and 0.103
     // (Astronotus ocellatus); their geometric mean, 0.0718 mM, is 1.22 ppm.
-    // The same study reads the cardinal tetra at 0.019 mM, 0.32 ppm, which is
-    // the anchor's own 0.36 over again.
+    // The same study reads the cardinal tetra at 0.019 mM, 0.32 ppm, close to
+    // the anchor's own 0.36.
     toxinEdges: fromLC50(0.4, { ammonia: 1.22 }),
     gape: 0.25,
     // Substrate-spawner: a pair cleans a leaf and fans and guards the eggs together.

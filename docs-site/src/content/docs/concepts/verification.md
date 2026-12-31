@@ -105,7 +105,7 @@ The test suite pins what holds regardless of tuning:
 A test never pins a whole-tank outcome or a coefficient's value; those move
 every time a mechanic lands. The one place that states outcomes is the presets'
 own tests, and it states them as relations: the starter kit's fish live under its
-keeper and die without the water changes.
+keeper, and without the water changes its nitrate climbs to several times as much.
 
 ## Source
 

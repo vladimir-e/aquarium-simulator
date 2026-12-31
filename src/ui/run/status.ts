@@ -17,7 +17,7 @@ export function conditionStatus(condition: number): Status {
 export function conditionWord(condition: number): string {
   if (condition < 10) return 'dying';
   if (condition < 30) return 'struggling';
-  if (condition < 60) return 'fair';
+  if (condition < HEALTHY_CONDITION) return 'fair';
   if (condition < 80) return 'good';
   return 'thriving';
 }
