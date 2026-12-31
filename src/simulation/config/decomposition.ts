@@ -50,6 +50,8 @@ export const decompositionDefaults: DecompositionConfig = {
   // sediment does: a fifth of the aerobic pace.
   anaerobicShare: 0.2,
   settlingRate: 0.1,
+  // Set by hand, and it decides whether a sunny window goes green: overfed and
+  // fertilised, one is 64 % covered inside eight weeks at 2, 39 at 4 and 3 at 8.
   settlingHalfTurnover: 4,
   // Most droppings lie on the floor and only drift past the intake. Set by hand,
   // so that a canister catches about as much as settles into the bed under it.

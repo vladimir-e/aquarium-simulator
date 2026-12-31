@@ -1,13 +1,16 @@
 import type { FishSpecies, HardscapeType, SimulationState } from '../../simulation/index.js';
 import { nitrogenCycleDefaults } from '../../simulation/config/index.js';
 import { COLONY_KEYS, HABITATS } from '../../simulation/resources/index.js';
+import { BLOOM_COVERAGE_LINE } from '../../simulation/alerts/bloom.js';
 import { OXYGEN_EDGE } from '../../simulation/livestock/tolerance.js';
 import type { Schedule } from '../../keeper/index.js';
 import {
   COMMUNITY,
   NANO_SHRIMP,
   OVERCROWDED,
+  RATION,
   change,
+  daily,
   dose,
   fish,
   heated,
@@ -24,7 +27,7 @@ import {
 } from '../../presets/authoring.js';
 import { BETTA_NANO, breedingPair, GUPPY_PAIR, HOT, LONG_DAYS_PLANTED, LONG_DAYS_SPARSE, LOW_FLOW, OLD_TANK, SNAIL_BOOM, cycled } from '../scenarios/recipes.js';
 import { overfed, setup, type Setup } from '../scenarios/setups.js';
-import type { Life } from './life.js';
+import type { Life, Moment } from './life.js';
 import { first, fixed, hasFallen, lastMonth, levelsOff, on, percent, says, story, uncut, withDay, without, type Story } from './telling.js';
 
 /** A 20 gal like the low-flow tank with a tap or a scape of its own, `life` days in and kept by `schedule` from there. */
@@ -187,6 +190,37 @@ const fishOver = (type: 'gravel' | 'aqua_soil'): Setup =>
 const airless = (id: string, ...first: Schedule): Setup =>
   plainTank(id, { filter: { enabled: false } }, 0, [...first, ...[1, 4, 7, 10].map((on) => ({ on, action: { type: 'feed', amount: 10 } }) as const), topOff]);
 
+const WINDOW = lit(150, 12);
+const LAMP = lit(40, 8);
+/** A 20 gal filled today with six guppies in this evening, in the light it stands in, fed so many times its ration. */
+const freshUnder = (id: string, light: typeof WINDOW, fed: number, ...planting: Schedule): Setup =>
+  plainTank(id, { light, filter: { enabled: true, type: 'hob' } }, 0, [
+    ...planting,
+    ...fish(1, 'guppy', GUPPIES, { sex: 'male' }),
+    weekly(change(0.25)),
+    scrub,
+    topOff,
+    ration(fed * RATION),
+  ]);
+const THICKET: Schedule = [...plant(1, 'amazon_sword', 2), ...plant(1, 'dwarf_hairgrass', 4), dose(2), ...trim];
+
+const NANO = { tankCapacity: 19, filter: { enabled: true, type: 'sponge' } } as const;
+const BIG = { tankCapacity: 285, filter: { enabled: true, type: 'canister' } } as const;
+/** Six guppies into it the evening it is filled. */
+const rushed = (id: string, tank: Partial<Recipe['tank']>): Setup =>
+  plainTank(id, tank, 0, [...fish(1, 'guppy', GUPPIES, { sex: 'male' }), weekly(change(0.25)), scrub, topOff, ration()]);
+const inColdRoom = (id: string, tank: Partial<Recipe['tank']>, watts: number): Setup =>
+  withDay(plainTank(id, { ...tank, roomTemperature: 15, heater: heated(25, watts) }, 0, [topOff]), { on: FAILS, action: { type: 'switchOff', device: 'heater' } });
+
+const LEFTOVERS = 10;
+/** That many grams of food let lie in a tank with nothing to eat it. */
+const leftToRot = (id: string, temperature: number): Setup =>
+  plainTank(id, { initialTemperature: temperature, roomTemperature: temperature, heater: { enabled: false } }, 0, [{ on: 1, action: { type: 'feed', amount: LEFTOVERS } }, topOff]);
+
+const FRESH_SOIL = { substrate: { type: 'aqua_soil' } } as const;
+const neonsFrom = (day: number): Schedule => [...fish(day, 'neon_tetra', TETRAS, { sex: 'female' }), { ...ration(), from: day }, topOff];
+const SOIL_WAIT = 43;
+
 export const STORIES: readonly Story[] = [
   story({
     id: 'new-tank-cycles',
@@ -328,12 +362,7 @@ export const STORIES: readonly Story[] = [
         says(
           'free ammonia passes its alert line, and on the ration never does',
           nh3.value > fouled.lines.ammonia && held.value < rationed.lines.ammonia,
-          `${on(nh3, 3, 'ppm')} against ${held.value.toFixed(3)}, the line ${fouled.lines.ammonia.toFixed(3)}`,
-          {
-            asks: 'how fast does a small fish’s body rot: half gone in three days at 25 °C, a pace set from large carcasses in cool water, or faster, as fifty small fish dead in a warm tank may?',
-            excuses: 'within a quarter of its line, and on the ration under it',
-            within: nh3.value > 0.75 * fouled.lines.ammonia && held.value < rationed.lines.ammonia,
-          }
+          `${on(nh3, 3, 'ppm')} against ${held.value.toFixed(3)}, the line ${fouled.lines.ammonia.toFixed(3)}`
         ),
         says(
           'oxygen sags under what fish need, and on the ration never does',
@@ -366,11 +395,7 @@ export const STORIES: readonly Story[] = [
           no2.value > fouled.lines.nitrite && stood.value < rationed.lines.nitrite,
           `${on(no2, 2, 'ppm')} against ${stood.value.toFixed(2)}, the line ${fouled.lines.nitrite.toFixed(2)}`
         ),
-        says('the fish sicken or die', health < 80 || alive < 0.9, `${percent(alive)} alive, health never under ${health.toFixed(0)} %`, {
-          asks: 'do four days over the nitrite line, in two months on five times the food, leave a community tank’s fish untouched?',
-          excuses: 'no fish lost',
-          within: fouled.firstLoss === Infinity,
-        }),
+        says('the fish sicken or die', health < 80 || alive < 0.9, `${percent(alive)} alive, health never under ${health.toFixed(0)} %`),
       ];
     },
   }),
@@ -387,6 +412,7 @@ export const STORIES: readonly Story[] = [
       const held = planted.at('plant_size', 60) / planted.at('plant_size', 1);
       return [
         says('the sparse tank ends far more covered in algae', open > 3 * shaded, `coverage ${open.toFixed(0)} against ${shaded.toFixed(0)}, film and green water together`),
+        says('the planted one’s water stays clear', planted.peak('green_water').value < 5, `green water to ${planted.peak('green_water').value.toFixed(2)} %`),
         says('the planting holds', held > 0.8 && planted.at('plant_cond', 60) > 80, `${percent(held)} of its size, condition ${planted.at('plant_cond', 60).toFixed(0)} %`),
       ];
     },
@@ -841,6 +867,146 @@ export const STORIES: readonly Story[] = [
           rationed.alive('pest_snail', 120) >= 1,
           `${rationed.alive('pest_snail', 1)} → ${rationed.alive('pest_snail', 14)} in two weeks → ${rationed.alive('pest_snail', 120)}`
         ),
+      ];
+    },
+  }),
+  story({
+    id: 'window-goes-green',
+    tells: 'A new tank in a sunny window goes green, its fish overfed and nothing planted to use the fertiliser; under an ordinary lamp it stays clear, and plants hold it off',
+    days: 120,
+    sampleEvery: 24,
+    tanks: {
+      dosed: freshUnder('window-dosed', WINDOW, 3, dose(2)),
+      undosed: freshUnder('window-undosed', WINDOW, 3),
+      rationed: freshUnder('window-rationed', WINDOW, 1),
+      lamp: freshUnder('lamp-dosed', LAMP, 3, dose(2)),
+      planted: freshUnder('window-planted', WINDOW, 3, ...THICKET),
+    },
+    check: ({ dosed, undosed, rationed, lamp, planted }) => {
+      const worst = (tank: Life): number => tank.peak('green_water').value;
+      const early = dosed.peak('green_water', 1, 56);
+      const [held, open] = [planted.at('green_water', 56), dosed.at('green_water', 56)];
+      return [
+        says('in the window the water goes green inside its first eight weeks', early.value > BLOOM_COVERAGE_LINE, `coverage ${on(early, 0, '%')}, the line ${BLOOM_COVERAGE_LINE}`),
+        says('and without the fertiliser inside four months', worst(undosed) > BLOOM_COVERAGE_LINE, `coverage ${on(undosed.peak('green_water'), 0, '%')}`, {
+          asks: 'how much potassium and iron does a real tap bring a bloom, where ours brings none and the food alone feeds it?',
+          excuses: 'over half the line by then',
+          within: worst(undosed) > BLOOM_COVERAGE_LINE / 2,
+        }),
+        says('fed its ration that one stays clearer', worst(rationed) < worst(undosed) / 2, `${worst(rationed).toFixed(1)} % at most`),
+        says('under the lamp it stays clear', worst(lamp) < 5, `${worst(lamp).toFixed(2)} % at most`),
+        says('and over swords and hairgrass in the window', worst(planted) < 5, `${held.toFixed(1)} % at eight weeks against ${open.toFixed(0)}, ${worst(planted).toFixed(0)} at most`, {
+          asks: 'do two swords and a little hairgrass, short of CO₂ in bare gravel, keep a sunny window clear for four months, or only slow the bloom, as ours do?',
+          excuses: 'a tenth of the bare window’s at eight weeks, and never green in the four months',
+          within: held < open / 10 && worst(planted) < BLOOM_COVERAGE_LINE,
+        }),
+      ];
+    },
+  }),
+  story({
+    id: 'small-water-forgives-less',
+    tells: 'Small water forgives less, keepers say: of a new nano and a new 75 gal given the same six fish, the nano’s cycle should peak several times higher and sicken them',
+    days: 60,
+    tanks: { nano: rushed('nano-rushed', NANO), big: rushed('big-rushed', BIG) },
+    check: ({ nano, big }) => {
+      const [tan, thin] = [nano.peak('tan'), big.peak('tan')];
+      const [no2, trace] = [nano.peak('no2'), big.peak('no2')];
+      const [sick, well] = [nano, big].map((tank) => tank.low('fish_health', 2, 60).value) as [number, number];
+      const asks = 'how much of a new tank’s ammonia does a washed bag of gravel bring: as much a litre as six guppies in fifteen times the water, as ours does?';
+      return [
+        says('ammonia peaks several times higher in the nano', tan.value > 3 * thin.value, `total ${on(tan, 2, 'ppm')} against ${thin.value.toFixed(2)}`, {
+          asks,
+          excuses: 'a quarter higher and more',
+          within: tan.value > 1.25 * thin.value,
+        }),
+        says('and nitrite', no2.value > 3 * trace.value, `${on(no2, 2, 'ppm')} against ${trace.value.toFixed(2)}`, { asks, excuses: 'twice as high and more', within: no2.value > 2 * trace.value }),
+        says('the nano’s fish sicken', sick < 80, `health down to ${fixed(sick, 0)} %`, {
+          asks: 'do guppies sicken through three weeks of a nano’s nitrite at a ppm or two, or are they as hardy as ours?',
+          excuses: 'health under 97 % at its lowest, with nitrite over twice their alert line',
+          within: sick < 97 && no2.value > 2 * nano.lines.nitrite,
+        }),
+        says('and the big tank’s do not', well > 90, `health never under ${fixed(well, 0)} %`),
+      ];
+    },
+  }),
+  story({
+    id: 'big-water-holds-its-heat',
+    tells: 'A heater dies in a cold room: a nano has lost half its warmth in hours, and a 75 gal holds it more than twice as long',
+    days: FAILS + 7,
+    tanks: { nano: inColdRoom('nano-cold', NANO, 100), big: inColdRoom('big-cold', BIG, 500) },
+    check: ({ nano, big }) => {
+      const eve = (FAILS - 1) * 24;
+      const halved = (tank: Life): number => Array.from({ length: 7 * 24 }, (_, i) => i + 1).find((hour) => tank.atHour('temp', eve + hour).value < 20) ?? Infinity;
+      const stopped = (tank: Life): number => Array.from({ length: 7 * 24 }, (_, i) => i + 1).find((hour) => tank.atHour('temp', eve + hour).value < 24.5) ?? Infinity;
+      const [small, large] = [nano, big].map((tank) => halved(tank) - stopped(tank)) as [number, number];
+      return [
+        says('the nano is halfway to the room by morning', small < 12, `${small} hours from 24.5 °C to 20, the room at 15`),
+        says('and the big tank takes more than twice as long', large > 2 * small, `${large} hours`),
+      ];
+    },
+  }),
+  story({
+    id: 'still-water-starves',
+    tells: 'A crowded tank whose filter stops is short of oxygen by morning, though nothing in it has changed but the current',
+    days: 2,
+    tanks: {
+      running: crowd,
+      stopped: withDay(crowd, { on: 1, action: { type: 'switchOff', device: 'filter' } }),
+      bubbled: withDay({ ...crowd, befalls: airPumped }, { on: 1, action: { type: 'switchOff', device: 'filter' } }),
+    },
+    check: ({ running, stopped, bubbled }) => {
+      const [kept, least, aired] = [running, stopped, bubbled].map((tank) => tank.low('o2')) as [Moment, Moment, Moment];
+      return [
+        says('with the filter running the fish have the oxygen they need', kept.value > OXYGEN_EDGE, `never under ${kept.value.toFixed(1)} mg/L`),
+        says('with it stopped they do not', least.value < OXYGEN_EDGE, `down to ${on(least, 1, 'mg/L')}`),
+        says('and an air stone makes up for it', aired.value > OXYGEN_EDGE, `never under ${aired.value.toFixed(1)} mg/L`),
+      ];
+    },
+  }),
+  story({
+    id: 'cold-slows-rot',
+    tells: 'Food left lying fouls a cold tank more slowly than a warm one, half as fast for ten degrees',
+    days: 7,
+    tanks: { cold: leftToRot('rot-cold', 18), warm: leftToRot('rot-warm', 28) },
+    check: ({ cold, warm }) => {
+      const [gone, lost] = [cold, warm].map((tank) => LEFTOVERS - tank.at('rotting', 2)) as [number, number];
+      const [thin, foul] = [cold, warm].map((tank) => tank.at('tan', 2)) as [number, number];
+      return [
+        says('by the next afternoon the warm tank has rotted half again as much of it and more', lost > 1.5 * gone, `${lost.toFixed(1)} g against ${gone.toFixed(1)} of ${LEFTOVERS}`),
+        says('and stands at half again as much ammonia', foul > 1.5 * thin, `total ${foul.toFixed(1)} ppm against ${thin.toFixed(1)}`),
+      ];
+    },
+  }),
+  story({
+    id: 'fresh-soil-leaches',
+    tells: 'Fresh aqua soil leaches ammonia for weeks: neons put in on its first day die, and after six weeks of big water changes they live',
+    days: 90,
+    tanks: {
+      empty: plainTank('soil-empty', FRESH_SOIL, 0, [topOff]),
+      gravel: plainTank('gravel-empty', {}, 0, [topOff]),
+      rushed: plainTank('soil-rushed', FRESH_SOIL, 0, [...neonsFrom(1), scrub]),
+      waited: plainTank('soil-waited', FRESH_SOIL, 0, [
+        { ...daily(change(0.5, 0)), until: 7 },
+        { every: 2, from: 9, until: SOIL_WAIT, action: change(0.5, 0) },
+        { ...weekly(change(0.25)), from: SOIL_WAIT + 7 },
+        ...neonsFrom(SOIL_WAIT),
+        scrub,
+      ]),
+    },
+    check: ({ empty, gravel, rushed: poisoned, waited }) => {
+      const [leached, none] = [empty.peak('tan', 1, 21), gravel.peak('tan').value];
+      const nitrite = poisoned.peak('no2');
+      return [
+        says('with nothing in it, ammonia passes 1 ppm in its first three weeks', leached.value > 1, `total ${on(leached, 2, 'ppm')}`),
+        says('and over gravel there is none', none < 0.05, `total ${none.toFixed(2)} ppm`, {
+          asks: 'does a washed bag of gravel carry anything that rots? The gram in 75 litres that ours does is standing in for what small fish eat and excrete, and the next question is the ration: without it ten neons on 1 % of their weight a day all live through a new tank, and on 2 % none do',
+          excuses: 'under a third of the soil’s',
+          within: none < leached.value / 3,
+        }),
+        says('it is gone inside two months', empty.peak('tan', 60).value < 0.25, `${empty.peak('tan', 60).value.toFixed(3)} ppm at most from day 60`),
+        says('never changed, nitrite stands many times its line', nitrite.value > 5 * poisoned.lines.nitrite, `${on(nitrite, 1, 'ppm')}, the line ${poisoned.lines.nitrite.toFixed(2)}`),
+        says('the neons put in on day 1 die', poisoned.at('fish', 90) < TETRAS / 2, `${poisoned.at('fish', 90)} of ${TETRAS} left, ${first(poisoned.firstLoss)}`),
+        says('and those that waited live', waited.at('fish', 90) === TETRAS && waited.peak('no2', SOIL_WAIT + 1).value < waited.lines.nitrite, `${waited.at('fish', 90)} of ${TETRAS}, nitrite to ${waited.peak('no2', SOIL_WAIT + 1).value.toFixed(2)} ppm`),
       ];
     },
   }),

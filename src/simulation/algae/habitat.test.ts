@@ -4,7 +4,9 @@ import { bloomCoverage, columnGain, habitatPlaces, habitatSize, coverageOf, name
 import { ALGAE, ALGAE_KINDS, clearPlace, coverageAt, EMPTY_BLOOM, habitatGain, waterExtinction } from './index.js';
 import { createSimulation } from '../state.js';
 import { calculateFloorArea, calculateTankGlassSurface, calculateTankHeight } from '../core/geometry.js';
+import { DEFAULT_CONFIG } from '../config/index.js';
 import { opticsDefaults } from '../config/optics.js';
+import { settlingRate } from '../systems/decomposition.js';
 import { floorShade } from '../plants/canopy.js';
 import { createHardscapeItem, HARDSCAPE_SURFACE } from '../equipment/hardscape.js';
 import { liftHardscape, placeHardscape } from '../equipment/index.js';
@@ -200,16 +202,27 @@ describe('clearPlace', () => {
 });
 
 describe('sunkShare', () => {
-  const rate = (litres: number, sinkingSpeed: number): number =>
-    -Math.log1p(-sunkShare({ sinkingSpeed }, createSimulation({ tankCapacity: litres })));
+  const { decomposition } = DEFAULT_CONFIG;
+  const rate = (litres: number, sinkingSpeed: number, turnover = 0): number => {
+    const { tank, resources } = createSimulation({ tankCapacity: litres });
+    return -Math.log1p(-sunkShare({ sinkingSpeed }, { tank, resources: { ...resources, flow: turnover * litres } }, decomposition));
+  };
 
   it('is a rate of speed over depth: twice as fast in cells that sink twice as fast, half in a column twice as deep', () => {
     expect(rate(100, 0.2) / rate(100, 0.1)).toBeCloseTo(2, 10);
     expect(rate(100, 0.1) / rate(800, 0.1)).toBeCloseTo(2, 10);
   });
 
+  it('slackens as a current lifts cells back up, on the law droppings settle by', () => {
+    const { settlingHalfTurnover } = decomposition;
+    expect(rate(100, 0.1, settlingHalfTurnover) / rate(100, 0.1)).toBeCloseTo(1 / 2, 10);
+    const droppings = (turnover: number): number =>
+      settlingRate({ resources: { water: 100, flow: 100 * turnover }, equipment: { substrate: { type: 'gravel' } } });
+    expect(rate(100, 0.1, 7) / rate(100, 0.1)).toBeCloseTo(droppings(7) / droppings(0), 10);
+  });
+
   it('takes nothing of a film', () => {
-    expect(sunkShare(ALGAE.film, tank)).toBe(0);
-    expect(sunkShare(ALGAE.greenWater, tank)).toBeGreaterThan(0);
+    expect(sunkShare(ALGAE.film, tank, decomposition)).toBe(0);
+    expect(sunkShare(ALGAE.greenWater, tank, decomposition)).toBeGreaterThan(0);
   });
 });
