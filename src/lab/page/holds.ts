@@ -38,6 +38,7 @@ import { DAY } from '../figures.js';
 import { memberOf, tollOn, type Lived } from '../lenses/condition.js';
 import { HARM_AT } from '../lenses/harms.js';
 import { limitsOf, lightOf, type Limit } from '../lenses/limits.js';
+import { once } from '../lenses/once.js';
 import { sayGrams, sayLength } from './about.js';
 
 /** What of an organism's a row tells, by the mark it is drawn with. */
@@ -163,18 +164,13 @@ function ofPlant(state: SimulationState, at: number, stain: PlantLevels['stain']
   };
 }
 
-const known = new WeakMap<Lived, Map<Species, Body | null>>();
-
 /** Null for a species with nobody left. */
-export function bodyOf(tank: Lived, species: Species): Body | null {
-  const kept = known.get(tank) ?? new Map<Species, Body | null>();
-  known.set(tank, kept);
-  if (kept.has(species)) return kept.get(species)!;
+export const bodyOf = once((tank: Lived, species: Species): Body | null => {
   const { state } = tank;
   const id = memberOf(tank, species);
   const { organ = null, leaf = null } = HARM_AT[worstHarm(tank, species) ?? ''] ?? {};
   const [fish, colony, at] = [state.fish.find((one) => one.id === id), state.colonies.find((one) => one.species === species), state.plants.findIndex((one) => one.id === id)];
-  const body = colony ? ofColony(tank, colony, limitsOf(tank, species), organ) : fish ? ofFish(tank, fish, limitsOf(tank, species), organ) : at >= 0 ? ofPlant(state, at, leaf) : null;
-  kept.set(species, body);
-  return body;
-}
+  if (colony) return ofColony(tank, colony, limitsOf(tank, species), organ);
+  if (fish) return ofFish(tank, fish, limitsOf(tank, species), organ);
+  return at >= 0 ? ofPlant(state, at, leaf) : null;
+});

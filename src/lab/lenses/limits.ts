@@ -21,6 +21,7 @@ import { GAUGES, say, sayEdge, type Gauge, type GaugeId } from '../bands/gauges.
 import { isAnimal, type AnimalSpecies, type Species } from '../draw/catalogue.js';
 import { inGallons } from '../figures.js';
 import { memberOf, type Lived } from './condition.js';
+import { once } from './once.js';
 
 export interface Ends {
   low?: number;
@@ -152,30 +153,16 @@ function ofPlant(state: SimulationState, id: string): Limit[] {
   ];
 }
 
-const known = new WeakMap<Lived, Map<Species, Limit[]>>();
-
 /** Everything in the water this species has a limit for, read on the one it is judged by. */
-export function limitsOf(tank: Lived, species: Species): Limit[] {
-  const kept = known.get(tank) ?? new Map<Species, Limit[]>();
-  known.set(tank, kept);
-  const found = kept.get(species);
-  if (found) return found;
+export const limitsOf = once((tank: Lived, species: Species): Limit[] => {
   const { state } = tank;
   const id = memberOf(tank, species);
   const colony = state.colonies.find((one) => one.species === species);
   const fish = state.fish.find((one) => one.id === id);
-  const limits = !id
-    ? []
-    : colony
-      ? ofAnimal(colony.species, state, COLONY_SPECIES_DATA[colony.species].hardiness, colony.load)
-      : fish
-        ? ofAnimal(fish.species, state, fishHardiness(fish), fish.load)
-        : isAnimal(species)
-          ? []
-          : ofPlant(state, id);
-  kept.set(species, limits);
-  return limits;
-}
+  if (colony) return ofAnimal(colony.species, state, COLONY_SPECIES_DATA[colony.species].hardiness, colony.load);
+  if (fish) return ofAnimal(fish.species, state, fishHardiness(fish), fish.load);
+  return id && !isAnimal(species) ? ofPlant(state, id) : [];
+});
 
 /** A harm by the edge it is past, or the nearer of two it comes and goes over. */
 export function sayPast({ name, past = [`${name} under`, `${name} past`], harmed: { low, high }, stands, carried = stands, edge }: Limit): string {

@@ -157,7 +157,7 @@ describe('what to do', () => {
   it('is an act the lab has, and one the tank takes and is changed by', () => {
     for (const tank of TANKS) {
       for (const place of PLACES(tank)) {
-        for (const { hand, reach } of remediesFor(place, tank)) {
+        for (const { hand, reach } of remediesFor(tank, place)) {
           expect(HANDS).toHaveProperty(hand);
           expect([place, hand, handled(tank, reach) !== tank]).toEqual([place, hand, true]);
         }

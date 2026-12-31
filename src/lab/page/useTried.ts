@@ -36,7 +36,7 @@ export function useTried(tank: LabTank, places: readonly Place[], isTrying: bool
             ),
           ];
     const due = setTimeout(() => {
-      const acts = new Map((wanted.split(',') as Place[]).flatMap((place) => remediesFor(place, tank)).map((remedy) => [keyOf(remedy), remedy]));
+      const acts = new Map((wanted.split(',') as Place[]).flatMap((place) => remediesFor(tank, place)).map((remedy) => [keyOf(remedy), remedy]));
       foresee([...(acts.size > 0 ? ask('left', () => tank) : []), ...[...acts].flatMap(([key, { reach }]) => ask(key, () => handled(tank, reach)))]);
     }, SETTLES);
     return (): void => clearTimeout(due);

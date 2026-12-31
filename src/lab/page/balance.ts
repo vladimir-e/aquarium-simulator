@@ -4,6 +4,7 @@ import { DAY, capital, uncapital } from '../figures.js';
 import { HANDS } from '../hands/index.js';
 import { AMOUNTS } from '../lenses/amounts.js';
 import { ROWS, causeOf } from '../lenses/causes.js';
+import { once } from '../lenses/once.js';
 import { HELPS, HARMS } from '../lenses/tolls.js';
 import { stepBegan, type Causes, type Tallied } from '../run/days.js';
 import { HAND, STOCKS, type Stock } from '../run/hour.js';
@@ -151,15 +152,7 @@ function movedBy(stocks: readonly Tallied[], { days, state }: LabTank): Record<S
   return sides;
 }
 
-const moves = new WeakMap<LabTank, Map<ReadingId, Record<Side, Causes>>>();
-
-function movedFor(reading: ReadingId, stocks: readonly Tallied[], tank: LabTank): Record<Side, Causes> {
-  const known = moves.get(tank) ?? new Map<ReadingId, Record<Side, Causes>>();
-  moves.set(tank, known);
-  const moved = known.get(reading) ?? movedBy(stocks, tank);
-  known.set(reading, moved);
-  return moved;
-}
+const movedFor = once((tank: LabTank, reading: ReadingId): Record<Side, Causes> => movedBy(MADE_OF[reading]!, tank));
 
 /** The share of a side a cause has to have for a place in it. */
 const COUNTS = 0.002;
@@ -195,7 +188,7 @@ export function balanceOf(reading: ReadingId, tank: LabTank): Balance | null {
   if (!stocks || days.ticks.length === 0) return null;
   const spans = days.ticks.map((until) => ({ from: Math.max(0, stepBegan(until)), until }));
   const lasted = spans.map(({ from, until }) => Math.max(1, until - from));
-  const moved = movedFor(reading, stocks, tank);
+  const moved = movedFor(tank, reading);
   const per = perOf(stocks);
   const hours = per === 'day' ? DAY : 1;
   const paces = stocks.every(isStock) ? thisHoursPaces(stocks, tank) : null;
@@ -263,7 +256,7 @@ export function thisHour(reading: ReadingId, tank: LabTank): Ledgered | null {
   const { days } = tank;
   if (!stocks || days.ticks.length === 0) return null;
   const [first] = stocks;
-  const moved = movedFor(reading, stocks, tank);
+  const moved = movedFor(tank, reading);
   const weight = (cause: string): number => total(moved.feeds[cause] ?? []) + total(moved.drains[cause] ?? []);
   const causes = [...new Set([...Object.keys(moved.feeds), ...Object.keys(moved.drains)])].filter((cause) => weight(cause) > 0).sort((a, b) => weight(b) - weight(a));
   const isHourly = stocks.every(isStock);

@@ -3,6 +3,7 @@ import type { Species } from '../draw/catalogue.js';
 import { DAY } from '../figures.js';
 import { gainedIn, lostIn } from '../run/day.js';
 import type { LabTank } from '../terms.js';
+import { once } from './once.js';
 
 /** Points a condition has to gain or lose in a day to be going anywhere. */
 const GOING = 1;
@@ -52,8 +53,7 @@ function wayOf(hours: number, net: number, isFalling: boolean): Course | null {
   return net <= -GOING ? 'settling' : net >= GOING ? 'mending' : 'steady';
 }
 
-/** Null for one no hour has passed over. */
-export function tollOn({ state, day }: Lived, species: Species, id: string): Toll | null {
+function weighed({ state, day }: Lived, species: Species, id: string): Toll | null {
   const lived = day.flatMap(({ tick, fares }) => {
     const fare = tick > state.tick - DAY ? fares[species]?.[id] : undefined;
     return fare ? [{ tick, ...fare }] : [];
@@ -77,6 +77,11 @@ export function tollOn({ state, day }: Lived, species: Species, id: string): Tol
   };
 }
 
+const tolls = once((tank: Lived, species: Species) => once((_: Lived, id: string) => weighed(tank, species, id)));
+
+/** Null for one no hour has passed over. */
+export const tollOn = (tank: Lived, species: Species, id: string): Toll | null => tolls(tank, species)(tank, id);
+
 /** What each of a species went through, weakest first; null for one no hour has passed over. */
 export const tollsOf = (tank: Lived, species: Species): (Toll | null)[] =>
   onesOf(tank.state, species)
@@ -94,14 +99,14 @@ export interface Judge extends One {
  * told, by its own hours, so nobody who comes or goes moves it; where none can,
  * the weakest with an hour on record.
  */
-export function judgeOf(tank: Lived, species: Species): Judge | null {
+export const judgeOf = once((tank: Lived, species: Species): Judge | null => {
   const all = onesOf(tank.state, species).sort((a, b) => a.condition - b.condition);
   const judges = all.flatMap((one, i): Judge[] => {
     const toll = tollOn(tank, species, one.id);
     return toll ? [{ ...one, toll, isWeakest: i === 0 || one.condition === all[0]!.condition }] : [];
   });
   return judges.find(({ toll }) => toll.course === 'falling') ?? judges.find(({ toll }) => toll.course !== null) ?? judges[0] ?? null;
-}
+});
 
 export const courseOf = (tank: Lived, species: Species): Course | null => judgeOf(tank, species)?.toll.course ?? null;
 

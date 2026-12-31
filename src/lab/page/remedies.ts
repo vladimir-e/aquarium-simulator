@@ -10,6 +10,7 @@ import { HANDS, reached, titleOf } from '../hands/index.js';
 import { outcome, verdict } from '../hands/verdict.js';
 import { memberOf, tollOn } from '../lenses/condition.js';
 import { HARM_AT } from '../lenses/harms.js';
+import { once } from '../lenses/once.js';
 import { speciesHeld } from '../lenses/species.js';
 import { standingOf } from '../lenses/standing.js';
 import type { DeviceId, HandId, LabTank, Reach } from '../terms.js';
@@ -86,19 +87,11 @@ function handsFor(species: Species, tank: LabTank): readonly HandId[] {
   return [...new Set(hands)];
 }
 
-const found = new WeakMap<LabTank, Map<Place, Remedy[]>>();
-
 /** Every act that might move a reading, or ease what harms a species: whether it does is for the engine to say. */
-export function remediesFor(place: Place, tank: LabTank): Remedy[] {
-  const kept = found.get(tank) ?? new Map<Place, Remedy[]>();
-  found.set(tank, kept);
-  const known = kept.get(place);
-  if (known) return known;
+export const remediesFor = once((tank: LabTank, place: Place): Remedy[] => {
   const hands = isSpecies(place) ? handsFor(place, tank) : WORDS[place].acts;
-  const remedies = hands.flatMap((hand) => waysOf(hand, tank).map((reach): Remedy => ({ hand, reach, title: titleOf(reach, tank.state) })));
-  kept.set(place, remedies);
-  return remedies;
-}
+  return hands.flatMap((hand) => waysOf(hand, tank).map((reach): Remedy => ({ hand, reach, title: titleOf(reach, tank.state) })));
+});
 
 /** The two days ahead with an act and without it: null where they could not be run, and nothing at all where they have not been yet. */
 export interface Tried {
@@ -157,7 +150,7 @@ function easing(species: Species, left: Forecast, done: Forecast): { effect: num
 }
 
 const isWrong = (place: Place, tank: LabTank): boolean => {
-  if (isSpecies(place)) return remediesFor(place, tank).length > 0 || isOut(speciesHeld(tank).find(({ species }) => species === place)?.severity);
+  if (isSpecies(place)) return remediesFor(tank, place).length > 0 || isOut(speciesHeld(tank).find(({ species }) => species === place)?.severity);
   const { reads, edges } = standingOf(tank);
   return sideOut(gaugeOf(place), reads[gaugeOf(place)], edges) !== null;
 };
@@ -167,7 +160,7 @@ export function adviceOn(place: Place, tank: LabTank, isRunning: boolean, tried:
   const wrong = isWrong(place, tank);
   const heading = wrong || isSpecies(place) ? 'What to do' : 'What would move it';
   if (isSpecies(place) && !wrong) return { heading, says: costsOf(place, tank).length > 0 ? 'Nothing. Only its age is costing it.' : 'Nothing. No harm here is costing it anything.', answers: [] };
-  const remedies = remediesFor(place, tank);
+  const remedies = remediesFor(tank, place);
   const none = { heading, answers: [], says: wrong ? 'Nothing a hand does here puts it right within two days.' : 'Nothing is wrong, and nothing a hand does here moves it within two days.' };
   if (remedies.length === 0) return none;
   if (isRunning) return { heading, says: `Pause to see what ${wrong ? 'helps' : 'moves it'}.`, answers: [] };

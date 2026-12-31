@@ -37,7 +37,7 @@ function severityOfSpecies(tank: Lived, species: Species): Severity {
   return isOut(own) ? own : courseOf(tank, species) === 'falling' ? 'watch' : 'safe';
 }
 
-export function speciesHeld(tank: Lived): Counted[] {
+const countIn = (tank: Lived): Counted[] => {
   const { fish, colonies, plants } = tank.state;
   const counts = new Map<Species, number>();
   for (const { species } of [...fish, ...plants]) counts.set(species, (counts.get(species) ?? 0) + 1);
@@ -46,6 +46,15 @@ export function speciesHeld(tank: Lived): Counted[] {
     const count = counts.get(species) ?? 0;
     return count > 0 ? [named(species, count, severityOfSpecies(tank, species))] : [];
   });
+};
+
+const held = new WeakMap<Lived, Counted[]>();
+
+/** Every species that lives in a tank, animals first, in the order they are drawn in. */
+export function speciesHeld(tank: Lived): Counted[] {
+  const known = held.get(tank) ?? countIn(tank);
+  held.set(tank, known);
+  return known;
 }
 
 export function chipsFor(held: Counted[]): Counted[] {
