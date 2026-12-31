@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { SimulationState } from '../../index.js';
 import { fishOf, tankOf } from '../testing.js';
 import { HOURS_AHEAD, type Forecast } from './forecast.js';
-import { edgesOf, limitOf, severityOf, type Edges } from './bands.js';
-import { GAUGE_IDS, readAll, sayWithUnit, type GaugeId } from './gauges.js';
+import { edgesOf, limitOf, severityOf, type Edges } from '../bands/bands.js';
+import { GAUGE_IDS, readAll, sayWithUnit, type GaugeId } from '../bands/gauges.js';
 import { reached } from './index.js';
 import { outcome, verdict, type Stand, type Verdict } from './verdict.js';
 

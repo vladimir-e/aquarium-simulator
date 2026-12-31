@@ -15,6 +15,11 @@
   flex: none;
 }
 
+.lead[data-calm] {
+  background: var(--bench);
+  color: var(--ink-2);
+}
+
 .lead > span {
   display: flex;
   flex-direction: column;
@@ -27,7 +32,10 @@
 }
 
 .lead > span span {
+  overflow: hidden;
   font: 500 13.5px/1.25 var(--condensed);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .verbs {

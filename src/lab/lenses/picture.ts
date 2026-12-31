@@ -1,8 +1,8 @@
 import { DEFAULT_CONFIG } from '../../index.js';
 import { READINGS } from '../../readings/index.js';
 import type { Point } from '../draw/pen.js';
-import { edgesOf, severityOf, type Edge, type Edges, type Severity } from '../hands/bands.js';
-import { GAUGES, say, type Gauge, type GaugeId } from '../hands/gauges.js';
+import { severityOf, sideOut, worst, type Edge, type Edges, type Severity } from '../bands/bands.js';
+import { GAUGES, GAUGE_IDS, say, type Gauge, type GaugeId, type Reads } from '../bands/gauges.js';
 import { anchors } from '../scene/anchors.js';
 import { camera, type Shot, type Spot3 } from '../scene/camera.js';
 import { FILTERS } from '../scene/devices.js';
@@ -12,7 +12,7 @@ import { AMOUNTS, sayAmount, sayAmountWithUnit, shows } from './amounts.js';
 import { flowsOf, widthsOf, type Flow, type Rest } from './flows.js';
 import { isMediaAtFault, leadersOf, type Leader, type VesselStates } from './leaders.js';
 import type { End, Lens, PlaceId, VesselSpec } from './lenses.js';
-import { recordOf } from './record.js';
+import { recordOf, standingOf } from './standing.js';
 import { alongPath, bowed, rimOf, type Path } from './path.js';
 
 /** The width of a line of text, in pixels, in one of the overlay's own hands. */
@@ -47,7 +47,7 @@ export interface PlacedVessel {
 }
 
 /** An end of a ribbon that goes where some animals go. */
-export interface Trailing {
+interface Trailing {
   end: 'from' | 'to';
   ids: string[];
   /** Where it is laid out from: the middle of their places. */
@@ -97,9 +97,18 @@ const NAME_HEIGHT = 19;
 const REST_HEIGHT = 15;
 const LEADER_HEIGHT = 38;
 const RADIUS = { usual: 27, large: 31 } as const;
-/** The picture's own edges for a label, and the corner of it the finding has. */
-const ROOM: Box = { x: 12, y: 58, width: 1156, height: 424 };
-const FINDING: Box = { x: 0, y: 0, width: 288, height: 356 };
+
+/** What of a picture a lens may write on, and how large. */
+export interface Room {
+  /** The edges a label keeps inside. */
+  edges: Box;
+  /** What something else has of it already. */
+  taken: readonly Box[];
+  /** Where the row of leaders under the tank starts and ends. */
+  row: readonly [from: number, to: number];
+  /** Its glasses and the room about them, to those of the large tank. */
+  scale: number;
+}
 
 const overlap = (a: Box, b: Box): number =>
   Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y));
@@ -121,23 +130,28 @@ function measureOf(id: GaugeId, edges: Edges, record: number): (value: number) =
   return (value) => value / (high.alert * PLENTY);
 }
 
-const mostOnRecord = (id: GaugeId, { history }: LabTank, now: number): number => recordOf(id, history).reduce<number>((most, value) => Math.max(most, value ?? most), now);
+const mostOnRecord = (id: GaugeId, { history }: LabTank, now: number): number => {
+  const read = recordOf(id, history);
+  return history.ticks.reduce((most, _, sample) => Math.max(most, read(sample) ?? most), now);
+};
 
 const HANGING: Partial<Record<string, string>> = { '%': 'of 100' };
 
 interface Ground {
+  /** Pixels here for so many on the large tank. */
+  px: (large: number) => number;
   scene: Scene;
   at: (spot: Spot3) => Point;
 }
 
-function placeVessel(spec: VesselSpec, { scene, at }: Ground): { at: Point; across: number } {
+function placeVessel(spec: VesselSpec, { scene, at, px }: Ground): { at: Point; across: number } {
   const { box, kit } = scene;
   const isBeside = kit.filter !== null && FILTERS[kit.filter.type].stands === 'beside';
   if (spec.overFilter && isBeside) {
     const media = FILTERS[kit.filter!.type].media(scene);
     const [x] = at(media);
     const [, top] = at([media[0], media[1] / 0.48, media[2]]);
-    return { at: [x + 6, top - 46], across: 0.5 };
+    return { at: [x + px(6), top - px(46)], across: 0.5 };
   }
   const [across, up] = (!isBeside && spec.crowded) || spec.at;
   return { at: at([across * box.width, up * box.height, box.depth * 0.11]), across };
@@ -169,13 +183,13 @@ function plantOf({ plants, box }: Scene): Scene['plants'][number] | null {
 }
 
 /** Where each place stands on the picture; null for one the tank does not have. */
-function placesOf({ scene, at }: Ground): Places {
+function placesOf({ scene, at, px }: Ground): Places {
   const { box, waterline, hardscape } = scene;
   const { filter, heater, diffuser, bed, glass } = anchors(scene);
-  const spot = (place: Spot3 | null, dx = 0, dy = 0): { at: Point } | null => {
+  const spot = (place: Spot3 | null, dx = 0): { at: Point } | null => {
     if (!place) return null;
     const [x, y] = at(place);
-    return { at: [x + dx, y + dy] };
+    return { at: [x + dx, y] };
   };
   const piece = (isIt: (type: string) => boolean): { at: Point } | null => {
     const found = hardscape.find(({ type }) => isIt(type));
@@ -186,8 +200,8 @@ function placesOf({ scene, at }: Ground): Places {
   const beside: Places['beside'] = (place, across) => {
     const x = Math.max(-0.46, Math.min(0.46, across)) * box.width;
     if (place === 'bed') return at([x, bedHeight(scene, x, 0), 0]);
-    const [px, py] = at(place === 'air' ? [x, waterline, box.depth * 0.5] : [x, box.height, box.depth * 0.4]);
-    return [px, py - (place === 'air' ? 46 : 34)];
+    const [ax, ay] = at(place === 'air' ? [x, waterline, box.depth * 0.5] : [x, box.height, box.depth * 0.4]);
+    return [ax, ay - px(place === 'air' ? 46 : 34)];
   };
   return {
     animals: crowd.length > 0 ? { at: middleOf(crowd.map(({ x, y, z }) => at([x, y, z]))), animals: crowd.map(({ id }) => id) } : null,
@@ -200,7 +214,7 @@ function placesOf({ scene, at }: Ground): Places {
     air: { at: beside('air', 0) },
     rim: { at: beside('rim', 0) },
     heater: spot(heater),
-    room: spot([-box.width / 2, box.height * 0.55, 0], -30, 0),
+    room: spot([-box.width / 2, box.height * 0.55, 0], -px(30)),
     wood: piece((type) => type === 'driftwood'),
     stone: piece((type) => type === 'calcite_rock'),
     diffuser: spot(diffuser),
@@ -209,13 +223,13 @@ function placesOf({ scene, at }: Ground): Places {
 }
 
 /** Over the rim and down the hoses to a filter that stands beside the tank. */
-function overRim(from: Point, { scene, at }: Ground, media: Point): Path {
+function overRim(from: Point, { scene, at, px }: Ground, media: Point): Path {
   const { box } = scene;
   const rim = at([box.width / 2 + 2.2, box.height + 2.6, box.depth * 0.44]);
-  const [x, y] = [media[0] - 30, media[1]];
+  const [x, y] = [media[0] - px(30), media[1]];
   return [
-    [from, [from[0] + 90, from[1] - 70], [rim[0] - 60, rim[1] - 16], rim],
-    [rim, [rim[0] + 60, rim[1] + 16], [x - 6, y - 150], [x, y]],
+    [from, [from[0] + px(90), from[1] - px(70)], [rim[0] - px(60), rim[1] - px(16)], rim],
+    [rim, [rim[0] + px(60), rim[1] + px(16)], [x - px(6), y - px(150)], [x, y]],
   ];
 }
 
@@ -230,8 +244,8 @@ const STANDS = {
   to: outFrom(0.38),
 } as const;
 
-function roomiest(boxes: { share: number; box: Box }[], taken: readonly Box[]): { share: number; box: Box } {
-  const cost = (box: Box): number => outside(box, ROOM) + taken.reduce((sum, other) => sum + overlap(box, other), 0);
+function roomiest(boxes: { share: number; box: Box }[], edges: Box, taken: readonly Box[]): { share: number; box: Box } {
+  const cost = (box: Box): number => outside(box, edges) + taken.reduce((sum, other) => sum + overlap(box, other), 0);
   let best = boxes[0]!;
   for (const each of boxes) if (cost(each.box) < cost(best.box)) best = each;
   return best;
@@ -254,9 +268,8 @@ function pickAnimals(leaders: Leader[], { animals, box }: Scene): Map<Leader, An
 }
 
 /** Leaders in a row under the tank, in the order of what they name, none over another. */
-function inRow(leaders: { leader: Leader; at: Point; width: number }[], y: number): Map<Leader, Box> {
+function inRow(leaders: { leader: Leader; at: Point; width: number }[], [left, right]: Room['row'], y: number): Map<Leader, Box> {
   const GAP = 10;
-  const [left, right] = [250, 904];
   const row = [...leaders].sort((a, b) => a.at[0] - b.at[0]);
   const xs: number[] = [];
   let from = left;
@@ -277,34 +290,30 @@ export interface Subject {
   tank: LabTank;
   scene: Scene;
   shot: Shot;
+  room: Room;
   measure: Measure;
 }
 
-/** Everything a lens lays over the large tank, worked out from the tank alone: the same tank looks the same every time. */
-export function pictureOf({ lens, tank, scene, shot, measure }: Subject): Picture {
+/** Everything a lens lays over a tank, worked out from the tank alone: the same tank looks the same every time. */
+export function pictureOf({ lens, tank, scene, shot, room, measure }: Subject): Picture {
   const { state, hour } = tank;
   const project = camera(scene.box, shot);
-  const ground: Ground = { scene, at: (spot) => project(...spot).slice(0, 2) as unknown as Point };
-  const { at } = ground;
+  const ground: Ground = { px: (large) => large * room.scale, scene, at: (spot) => project(...spot).slice(0, 2) as unknown as Point };
+  const { at, px } = ground;
   const places = placesOf(ground);
-  const edges = edgesOf(state);
-  const read = Object.fromEntries(lens.vessels.map(({ id }) => [id, GAUGES[id].read(state)])) as Partial<Record<GaugeId, number | null>>;
+  const { edges, reads: read } = standingOf(tank);
   const here = lens.vessels.filter(({ id }) => read[id] !== null);
-  const states: VesselStates = {
-    ...Object.fromEntries(here.map(({ id }) => [id, severityOf(id, read[id], edges)])),
-    film: severityOf('film', GAUGES.film.read(state), edges) ?? 'safe',
-    greenWater: severityOf('greenWater', GAUGES.greenWater.read(state), edges) ?? 'safe',
-  };
+  const states = statesOf(read, edges);
   const { flows, rest } = hour ? flowsOf({ ...lens, vessels: here }, hour) : { flows: [], rest: [] };
 
   const vessels = here.map((spec): PlacedVessel => {
     const { id, name = GAUGES[id].name } = spec;
     const { at: [x, y], across } = placeVessel(spec, ground);
-    const radius = spec.large ? RADIUS.large : RADIUS.usual;
+    const radius = px(spec.large ? RADIUS.large : RADIUS.usual);
     const value = read[id]!;
     const measured = measureOf(id, edges, mostOnRecord(id, tank, value));
     const { low, high } = edges[id] ?? {};
-    const severity = severityOf(id, value, edges);
+    const severity = states[id] ?? null;
     const width = measure(name, 'name') + (severity && severity !== 'safe' ? 30 : 14);
     const { unit }: Gauge = GAUGES[id];
     return {
@@ -326,11 +335,13 @@ export function pictureOf({ lens, tank, scene, shot, measure }: Subject): Pictur
   const vesselOf = (id: GaugeId): PlacedVessel | undefined => vessels.find((one) => one.id === id);
 
   const taken: Box[] = [
-    FINDING,
+    ...room.taken,
     ...vessels.flatMap(({ x, y, radius, nameBox, rest: left }) => [{ x: x - radius, y: y - radius, width: 2 * radius, height: 2 * radius }, nameBox, ...(left ? [left.box] : [])]),
   ];
 
-  const floor = Math.min(ROOM.y + ROOM.height - LEADER_HEIGHT, at([0, 0, 0])[1] + 16);
+  const { edges: walls } = room;
+  const foot = walls.y + walls.height - LEADER_HEIGHT;
+  const floor = Math.min(foot, at([0, 0, 0])[1] + px(16));
   const [edge] = at([scene.box.width / 2, 0, scene.box.depth]);
   const texts = leadersOf(lens.leaders, tank, states);
   const chosen = pickAnimals(texts, scene);
@@ -342,15 +353,15 @@ export function pictureOf({ lens, tank, scene, shot, measure }: Subject): Pictur
     const width = Math.max(measure(leader.title, 'title'), measure(leader.line, 'line')) + 18;
     return [{ leader, at: point, animal: animal?.id ?? null, width, atFilter: 'place' in names && names.place === 'filter' }];
   });
-  const row = inRow(named.filter(({ atFilter }) => !atFilter), floor);
+  const row = inRow(named.filter(({ atFilter }) => !atFilter), room.row, floor);
   const leaders = named.map(({ leader, at: point, animal, width, atFilter }): PlacedLeader => {
     const { id, title, line, isWrong } = leader;
     const isBeside = point[0] > edge;
     const box = !atFilter
       ? row.get(leader)!
       : isBeside
-        ? { x: Math.min(ROOM.x + ROOM.width - width, point[0] - 98), y: Math.min(ROOM.y + ROOM.height - LEADER_HEIGHT, at([scene.box.width / 2, 0, 0])[1] - 4), width, height: LEADER_HEIGHT }
-        : { x: Math.min(ROOM.x + ROOM.width - width, edge + 26), y: Math.min(floor - 60, point[1] + 20), width, height: LEADER_HEIGHT };
+        ? { x: Math.min(walls.x + walls.width - width, point[0] - px(98)), y: Math.min(foot, at([scene.box.width / 2, 0, 0])[1] - px(4)), width, height: LEADER_HEIGHT }
+        : { x: Math.min(walls.x + walls.width - width, edge + px(26)), y: Math.min(floor - px(60), point[1] + px(20)), width, height: LEADER_HEIGHT };
     return { id, title, line, isWrong, at: point, animal, box };
   });
   taken.push(...leaders.map(({ box }) => box));
@@ -375,7 +386,7 @@ export function pictureOf({ lens, tank, scene, shot, measure }: Subject): Pictur
         const [x, y] = alongPath(path, share);
         return { share, box: { x: x - long / 2, y: y - LABEL_HEIGHT / 2, width: long, height: LABEL_HEIGHT } };
       });
-      const { share, box } = roomiest(spots, taken);
+      const { share, box } = roomiest(spots, walls, taken);
       taken.push(box);
       return [{ id: spec.id, path, width, isWrong: pushing.has(flow), trailing, label: { text, share, width: long }, says: `${spec.says}: ${sayAmount(spec.stock, amount)} ${unit} in the last hour` }];
     });
@@ -390,6 +401,13 @@ export function pictureOf({ lens, tank, scene, shot, measure }: Subject): Pictur
   };
 }
 
+/** How every figure stands. A glass holds what is dissolved of its stock in every form, and is as wrong as the worst of them. */
+function statesOf(read: Reads, edges: Edges): VesselStates {
+  const states: VesselStates = Object.fromEntries(GAUGE_IDS.map((id) => [id, severityOf(id, read[id], edges)]));
+  if (states.ammonia) states.ammonia = worst([states.ammonia, states.freeAmmonia ?? null]);
+  return states;
+}
+
 /** Under this share of its side the rest is told, and not written on the tank. */
 const SHOWN_SHARE = 0.02;
 
@@ -402,12 +420,11 @@ function restOf(rest: Rest[], [x, y]: Point, measure: Measure): PlacedVessel['re
 }
 
 /** The largest flow on the side that pushes each vessel out of its band. */
-function pushingFlows(vessels: PlacedVessel[], flows: Flow[], edges: Edges, read: Partial<Record<GaugeId, number | null>>): Set<Flow> {
+function pushingFlows(vessels: PlacedVessel[], flows: Flow[], edges: Edges, read: Reads): Set<Flow> {
   const out = vessels.filter(({ severity }) => severity === 'watch' || severity === 'alert');
   return new Set(
     out.flatMap(({ id }) => {
-      const { high } = edges[id]!;
-      const isHigh = high !== undefined && read[id]! > high.watch;
+      const isHigh = sideOut(id, read[id], edges) !== 'low';
       const pushes = flows.filter(({ spec }) => {
         const end = isHigh ? spec.to : spec.from;
         return !isPlace(end) && end.vessel === id;
@@ -437,11 +454,11 @@ function pathOf({ spec }: Flow, vesselOf: (id: GaugeId) => PlacedVessel | undefi
 
   if (isBeside && end.place === 'filter' && start.vessel) {
     const { x, y, radius } = start.vessel;
-    return { path: overRim([x + radius, y - 8], ground, end.at), trailing: null };
+    return { path: overRim([x + radius, y - ground.px(8)], ground, end.at), trailing: null };
   }
   if (isBeside && start.place === 'filter' && end.vessel) {
     const { x, y, radius } = end.vessel;
-    return { path: bowed([x + 2, start.at[1]], [x + 2, y + radius], 0), trailing: null };
+    return { path: bowed([x + ground.px(2), start.at[1]], [x + ground.px(2), y + radius], 0), trailing: null };
   }
 
   const [[, , bendFrom, last]] = bowed(start.at, end.at, bow) as [readonly [Point, Point, Point, Point]];
@@ -456,12 +473,12 @@ function pathOf({ spec }: Flow, vesselOf: (id: GaugeId) => PlacedVessel | undefi
 }
 
 /** What the lamp gives, and what of it gets down to the bed, in the open and under the leaves. */
-function lampNotes({ state }: LabTank, { scene, at }: Ground, measure: Measure): Note[] {
+function lampNotes({ state }: LabTank, { scene, at, px }: Ground, measure: Measure): Note[] {
   if (!lampLit(state)) return [];
   const { box } = scene;
   const note = (text: string, spot: Spot3, dy: number): Note => {
     const [x, y] = at(spot);
-    return { text, x, y: y + dy, width: measure(text, 'amount') + 12 };
+    return { text, x, y: y + px(dy), width: measure(text, 'amount') + 12 };
   };
   const under = READINGS.floor_par.read(state, DEFAULT_CONFIG);
   return [

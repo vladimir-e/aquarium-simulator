@@ -1,26 +1,10 @@
-import { COLONY_SPECIES } from '../../index.js';
-import type { History } from '../../keeper/index.js';
-import { edgesOf, severityOf, type Edges, type Severity } from '../hands/bands.js';
+import { severityOf, sideOut, type Edges, type Severity } from '../bands/bands.js';
 import { deedsOf, type Deed } from '../hands/record.js';
-import { GAUGES, say, type Gauge, type GaugeId } from '../hands/gauges.js';
+import { GAUGES, say, shown, type Gauge, type GaugeId } from '../bands/gauges.js';
 import type { LabTank } from '../terms.js';
 import type { Lens } from './lenses.js';
+import { RECORDED_DAYS, recordOf, standingOf } from './standing.js';
 
-type Column = (number | null)[];
-
-/** What a tank's history holds of a gauge, in the gauge's unit. */
-export function recordOf(id: GaugeId, { readings, ticks }: History): Column {
-  if (id === 'crawlerCondition') {
-    return ticks.map((_, i) => {
-      const held = COLONY_SPECIES.map((species) => readings[`${species}_condition`][i] ?? null).filter((value) => value !== null);
-      return held.length > 0 ? Math.min(...held) : null;
-    });
-  }
-  const { of, convert = (v): number => v }: Gauge = GAUGES[id];
-  return of ? readings[of].map((value) => (value === null ? null : convert(value))) : [];
-}
-
-export const RECORDED_DAYS = 30;
 const HOURS = RECORDED_DAYS * 24;
 
 export interface Trace {
@@ -33,8 +17,18 @@ export interface Trace {
   points: { tick: number; value: number }[][];
   /** The figures its row runs between, foot to head. */
   domain: readonly [number, number];
-  /** Where its band ends, where it does. */
-  band: { low?: number; high?: number };
+  /** Where its band ends, where it does, for as long as the same lived here. */
+  bands: Band[];
+}
+
+interface Ends {
+  low?: number;
+  high?: number;
+}
+
+export interface Band extends Ends {
+  from: number;
+  until: number;
 }
 
 /** A condition is drawn from here up: nothing alive stands much lower for long. */
@@ -44,7 +38,7 @@ const LEAST_OF_BAND = 0.25;
 /** How far past what was recorded, by its own span, an edge is still drawn in. */
 const IN_REACH = 1.5;
 
-function domainOf(id: GaugeId, values: number[], { low, high }: Trace['band']): readonly [number, number] {
+function domainOf(id: GaugeId, values: number[], { low, high }: Ends): readonly [number, number] {
   const { unit }: Gauge = GAUGES[id];
   let [least, most] = [Math.min(...values), Math.max(...values)];
   if (unit === '%') return [Math.min(least, POOR), 104];
@@ -58,29 +52,48 @@ function domainOf(id: GaugeId, values: number[], { low, high }: Trace['band']): 
   return [least - air, most + air];
 }
 
-export function bandIn(id: GaugeId, edges: Edges): Trace['band'] {
+function endsOf(id: GaugeId, edges: Edges): Ends {
   const { low, high } = edges[id] ?? {};
-  return { ...(low && { low: low.watch }), ...(high && { high: high.watch }) };
+  return { ...(low && { low: shown(id, low.watch) }), ...(high && { high: shown(id, high.watch) }) };
 }
 
-/** The last thirty days of the first of a lens's figures the tank has; null where it has none of them. */
-export function traceOf(lens: Pick<Lens, 'trace'>, { state, history }: Pick<LabTank, 'state' | 'history'>): Trace | null {
-  const found = lens.trace.find(({ gauge }) => GAUGES[gauge].read(state) !== null);
+/** A figure as its row draws it: one that reads as in its band, by however little it is past the end, stands on it. */
+function drawn(id: GaugeId, value: number, { low, high }: Ends, edges: Edges): number {
+  const past = low !== undefined && value < low ? low : high !== undefined && value > high ? high : null;
+  return past === null || sideOut(id, value, edges) ? value : past;
+}
+
+/** The last thirty days of the first of a lens's figures the tank has, or had until it died; null where it has none of them. */
+export function traceOf(lens: Pick<Lens, 'trace'>, tank: Pick<LabTank, 'state' | 'history' | 'done'>): Trace | null {
+  const { state, history } = tank;
+  const { reads, edges, past, lost } = standingOf(tank);
+  const found = lens.trace.find(({ gauge }) => reads[gauge] !== null);
   if (!found) return null;
   const { gauge, label, unit = GAUGES[gauge].unit } = found;
-  const edges = edgesOf(state);
-  const now = GAUGES[gauge].read(state)!;
+  const now = reads[gauge]!;
+  const died = now === 0 ? lost.find(({ gauges }) => gauges.includes(gauge)) : undefined;
   const from = state.tick - HOURS;
   const points: Trace['points'] = [[]];
-  recordOf(gauge, history).forEach((value, i) => {
-    const tick = history.ticks[i]!;
+  const bands: Band[] = [];
+  let ends: Ends = {};
+  let by: Edges | null = null;
+  const hold = (tick: number, held: Edges): void => {
+    if (held !== by) [by, ends] = [held, endsOf(gauge, held)];
+    const last = bands.at(-1);
+    if (last) last.until = tick;
+    if (!last || last.low !== ends.low || last.high !== ends.high) bands.push({ ...ends, from: tick, until: tick });
+  };
+  const read = recordOf(gauge, history);
+  history.ticks.forEach((tick, i) => {
     if (tick < from || tick >= state.tick) return;
-    if (value !== null) points.at(-1)!.push({ tick, value });
+    hold(tick, past[i]!);
+    const value = died && i > died.sample ? 0 : read(i);
+    if (value !== null) points.at(-1)!.push({ tick, value: drawn(gauge, value, ends, past[i]!) });
     else if (points.at(-1)!.length > 0) points.push([]);
   });
-  points.at(-1)!.push({ tick: state.tick, value: now });
-  const band = bandIn(gauge, edges);
-  return { gauge, label, unit, value: say(gauge, now), severity: severityOf(gauge, now, edges), points, domain: domainOf(gauge, points.flat().map(({ value }) => value), band), band };
+  hold(state.tick, edges);
+  points.at(-1)!.push({ tick: state.tick, value: drawn(gauge, now, ends, edges) });
+  return { gauge, label, unit, value: say(gauge, now), severity: severityOf(gauge, now, edges), points, domain: domainOf(gauge, points.flat().map(({ value }) => value), ends), bands };
 }
 
 /** Deeds done in one hour by one of the two, as one mark on the clock. */

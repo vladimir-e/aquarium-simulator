@@ -1,16 +1,16 @@
 import type { PresetId } from '../../presets/index.js';
 
-/** What a tank is called on its label, and the one thing to know about how it is kept. */
-export const CAPTIONS: Record<PresetId, { name: string; line: string }> = {
-  bare: { name: 'Bare tank', line: 'Tap water and nothing else' },
-  'starter-kit': { name: 'Starter kit', line: 'Stocked on its second day' },
-  'nano-shrimp': { name: 'Shrimp nano', line: 'Cherry shrimp among the ferns' },
-  'low-tech-planted': { name: 'Low-tech planted', line: 'Soil, swords, a modest light' },
-  'aquascape-start': { name: 'New aquascape', line: 'Just planted, no fish yet' },
-  'high-tech': { name: 'High-tech planted', line: 'CO₂, bright light and a carpet' },
-  community: { name: 'Community tank', line: 'Settled, forgives a missed week' },
-  overcrowded: { name: 'Overcrowded', line: 'Three tanks of fish in one' },
-  'daily-changes': { name: 'Too clean', line: 'Half its water new every day' },
+/** What a tank is called on its label. */
+export const NAMES: Record<PresetId, string> = {
+  bare: 'Bare tank',
+  'starter-kit': 'Starter kit',
+  'nano-shrimp': 'Shrimp nano',
+  'low-tech-planted': 'Low-tech planted',
+  'aquascape-start': 'New aquascape',
+  'high-tech': 'High-tech planted',
+  community: 'Community tank',
+  overcrowded: 'Overcrowded',
+  'daily-changes': 'Too clean',
 };
 
 export const SHELVES: readonly { board: number; gap: number; tanks: readonly PresetId[] }[] = [

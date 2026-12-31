@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { getHourOfDay } from '../../index.js';
 import type { Forecast } from '../hands/forecast.js';
-import { edgesOf, severityOf, type Severity } from '../hands/bands.js';
-import { GAUGES, readAll, say, sayWithUnit, type GaugeId } from '../hands/gauges.js';
+import { edgesOf, severityOf, type Severity } from '../bands/bands.js';
+import { GAUGES, readAll, say, sayWithUnit, type GaugeId } from '../bands/gauges.js';
 import { HANDS, titleOf } from '../hands/index.js';
 import { lifeOf } from '../hands/keeping.js';
 import { outcome, verdict, type Stand } from '../hands/verdict.js';
 import { useLab } from '../tank/context.js';
-import type { Asked } from '../tank/runner.js';
-import { handled } from '../tank/tank.js';
+import { asking, type Asked } from '../tank/runner.js';
+import { handled, nameOf } from '../tank/tank.js';
 import type { LabTank, Reach } from '../terms.js';
 import { Controls } from './Controls.js';
 import { TwoDays } from './TwoDays.js';
@@ -17,15 +17,6 @@ const MANY_CONTROLS = 3;
 /** The two days after an act, by how it is set; null where they could not be run. */
 type Runs = Record<string, Forecast | null>;
 const NONE: Runs = {};
-
-const names = new WeakMap<LabTank, string>();
-let named = 0;
-/** Tells a tank as it stands from every other, and from itself at any other time. */
-function nameOf(tank: LabTank): string {
-  const name = names.get(tank) ?? `${named++}`;
-  names.set(tank, name);
-  return name;
-}
 
 interface Ahead {
   /** The two days with nothing done; none where the act starts a new tank, which has nothing to be held against. */
@@ -51,11 +42,11 @@ function useAhead(tank: LabTank, after: LabTank, reach: Reach): Ahead {
       name in seen
         ? []
         : [
-            {
-              key: `${nameOf(tank)} ${name}`,
-              life: () => lifeOf(ahead()),
-              seen: (run): void => setRuns((kept) => ({ of: tank, runs: { ...(kept.of === tank ? kept.runs : NONE), [name]: run } })),
-            },
+            asking(
+              `${nameOf(tank)} ${name}`,
+              async (runner) => runner.forecast(lifeOf(ahead())),
+              (run): void => setRuns((kept) => ({ of: tank, runs: { ...(kept.of === tank ? kept.runs : NONE), [name]: run } }))
+            ),
           ];
     const near = HANDS[reach.hand].nearby?.(reach.settings) ?? [];
     foresee([
@@ -79,12 +70,13 @@ const standOf = ({ state }: LabTank): Stand => ({ reads: readAll(state), edges: 
 
 const SAYS: Record<Severity, string | undefined> = { safe: undefined, watch: 'out of its band', alert: 'past its alert line' };
 
-export function ActBand({ tank, after, reach, onAct }: { tank: LabTank; after: LabTank; reach: Reach; onAct: () => void }): ReactElement {
+/** `heldFor` is the figure the act was opened for, where it was for one. */
+export function ActBand({ tank, after, reach, heldFor, onAct }: { tank: LabTank; after: LabTank; reach: Reach; heldFor?: GaugeId | undefined; onAct: () => void }): ReactElement {
   const { show, reach: hold } = useLab((lab) => lab);
   const { state } = tank;
   const hand = HANDS[reach.hand];
   const taken = after !== tank;
-  const [picked, setPicked] = useState<GaugeId | null>(null);
+  const [picked, setPicked] = useState<GaugeId | null>(heldFor ?? null);
   const { left, done, isCatchingUp, isLost } = useAhead(tank, after, reach);
 
   const ahead = taken ? done : left;
@@ -94,6 +86,7 @@ export function ActBand({ tank, after, reach, onAct }: { tank: LabTank; after: L
     [taken, hand, now, then, left, done, isCatchingUp]
   );
   const gauge = picked ?? hand.follow(reach.settings, state);
+  const moves = heldFor && !hand.moves.includes(heldFor) ? [heldFor, ...hand.moves.slice(0, -1)] : hand.moves;
   const controls = hand.controls(reach.settings, state);
   const isWide = controls.length >= MANY_CONTROLS || controls.some((control) => control.kind === 'pick' && control.options.length > 4);
   const note = taken ? hand.note(reach.settings, state) : (hand.refusal?.(state, reach.settings) ?? 'The tank does not take that.');
@@ -139,7 +132,7 @@ export function ActBand({ tank, after, reach, onAct }: { tank: LabTank; after: L
           </tr>
         </thead>
         <tbody>
-          {hand.moves.map((each) => {
+          {moves.map((each) => {
             const cell = (value: number | null | undefined, { edges }: Stand, isMoved: boolean): ReactElement => {
               const severity = severityOf(each, value, edges);
               return (

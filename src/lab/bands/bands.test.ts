@@ -3,7 +3,8 @@ import { FISH_SPECIES_DATA, alertLines } from '../../index.js';
 import { TABLE } from '../../cli/scenarios/readings.js';
 import { fahrenheit } from '../figures.js';
 import { fishOf, tankOf } from '../testing.js';
-import { edgesOf, limitOf, severityOf } from './bands.js';
+import { edgesOf, kin, limitOf, severityOf } from './bands.js';
+import { readAll } from './gauges.js';
 
 const NEONS = tankOf({}, ...fishOf(6, 'neon_tetra'));
 const rowOf = (id: string): { band: { green: readonly [number, number]; amber: readonly [number, number] } } => TABLE.find((row) => row.id === id) as never;
@@ -31,6 +32,26 @@ describe('the bands of a tank', () => {
     expect([temperature!.low!.watch, temperature!.high!.watch]).toEqual([Math.max(...low!), Math.min(...high!)]);
     expect(limitOf(temperature!.low!)).toBe(temperature!.low!.watch);
     expect(severityOf('temperature', temperature!.high!.watch + 0.5, edgesOf(mixed))).toBe('watch');
+  });
+
+  it('name every species that shares the tightest end', () => {
+    const { phRange } = FISH_SPECIES_DATA.neon_tetra;
+    const alike = (Object.keys(FISH_SPECIES_DATA) as (keyof typeof FISH_SPECIES_DATA)[]).filter((species) => FISH_SPECIES_DATA[species].phRange[1] >= phRange[1]);
+    const held = edgesOf(tankOf({ tankCapacity: 1000 }, ...alike.flatMap((species) => fishOf(1, species)))).ph!.high!;
+    expect([...held.who!].sort()).toEqual(alike.filter((species) => FISH_SPECIES_DATA[species].phRange[1] === held.watch).sort());
+    expect(kin(['neon_tetra'])).toBe('neons');
+    expect(kin(['neon_tetra', 'corydoras'])).toBe('neons and corydoras');
+    expect(kin(['neon_tetra', 'corydoras', 'guppy'])).toBe('three of the species here');
+  });
+
+  it('let a cycle run without animals be: what only harms them is no alarm', () => {
+    const plant = { type: 'addPlant' as const, species: 'java_fern' as const, initialSize: 50 };
+    const planted = tankOf({}, plant);
+    const poisoned = { ...planted, resources: { ...planted.resources, ammonia: planted.resources.water * 60, nitrite: planted.resources.water * 4, oxygen: 1, co2: 60 } };
+    const severities = (state: typeof planted): (string | null)[] => (['ammonia', 'freeAmmonia', 'nitrite', 'co2', 'oxygen'] as const).map((id) => severityOf(id, readAll(state)[id], edgesOf(state)));
+    expect(severities(poisoned).filter((severity) => severity === 'watch' || severity === 'alert')).toEqual([]);
+    const stocked = tankOf({}, plant, ...fishOf(1, 'neon_tetra'));
+    expect(severities({ ...stocked, resources: poisoned.resources })).toEqual(['alert', 'alert', 'alert', 'alert', 'alert']);
   });
 
   it('bind nothing but the waterline where nobody lives', () => {

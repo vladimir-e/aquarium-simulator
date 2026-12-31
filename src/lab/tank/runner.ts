@@ -1,5 +1,4 @@
 import { wrap, type Remote } from 'comlink';
-import type { Forecast } from '../hands/forecast.js';
 import type { Life, Lived } from '../hands/keeping.js';
 import type { Runner } from './runner.worker.js';
 
@@ -42,10 +41,12 @@ export function startRunner(): RunTank {
 export interface Asked {
   /** What tells it from every other asked for. */
   key: string;
-  life: () => Life;
-  /** Told once, with null where the days could not be run. */
-  seen: (forecast: Forecast | null) => void;
+  run: (runner: Remote<Runner>) => Promise<unknown>;
+  /** Told once, with null where it could not be run. */
+  seen: (answer: unknown) => void;
 }
+
+export const asking = <T>(key: string, run: (runner: Remote<Runner>) => Promise<T>, seen: (answer: T | null) => void): Asked => ({ key, run, seen: seen as Asked['seen'] });
 
 /**
  * Runs what is asked for ahead of its time, first asked first run. Asking again
@@ -71,16 +72,16 @@ export function startForesight(start: () => Thread = startThread, most: number =
       }
       const thread = idle.pop();
       if (!thread) return;
-      const { key, life, seen } = waiting.shift()!;
+      const { key, run, seen } = waiting.shift()!;
       running.set(key, seen);
-      void thread(async (runner) => runner.forecast(life()))
+      void thread(async (runner) => run(runner))
         .catch(() => null)
-        .then((forecast) => {
+        .then((answer) => {
           const tell = running.get(key)!;
           running.delete(key);
           idle.push(thread);
           next();
-          tell(forecast);
+          tell(answer);
         });
     }
   };

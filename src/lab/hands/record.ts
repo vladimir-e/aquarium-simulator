@@ -1,6 +1,6 @@
-import type { SimulationState } from '../../index.js';
 import type { Chore } from '../../keeper/index.js';
-import { openPreset, type PresetId } from '../../presets/index.js';
+import type { PresetId } from '../../presets/index.js';
+import { freshState } from '../tank/tank.js';
 import type { DeviceId, HandId, LabTank } from '../terms.js';
 import { DEVICES, DEVICE_IDS, isRunning } from './devices.js';
 import { HANDS } from './index.js';
@@ -39,13 +39,6 @@ export function deedsOf({ history, done }: Pick<LabTank, 'history' | 'done'>): D
   ].sort((a, b) => a.tick - b.tick);
 }
 
-const opened = new Map<PresetId, SimulationState>();
-function openedAs(id: PresetId): SimulationState {
-  const state = opened.get(id) ?? openPreset(id).state;
-  opened.set(id, state);
-  return state;
-}
-
 /** The tick a verb was last done at, by hand or by the keeper; null where the record does not go back to it. */
 export const lastDone = (tank: LabTank, hand: HandId): number | null => deedsOf(tank).filter((deed) => deed.hand === hand).at(-1)?.tick ?? null;
 
@@ -55,4 +48,4 @@ export const lastDone = (tank: LabTank, hand: HandId): number | null => deedsOf(
  * when the tank was opened, or since by hand.
  */
 export const fittedTo = (id: PresetId, { state, done }: Pick<LabTank, 'state' | 'done'>): DeviceId[] =>
-  DEVICE_IDS.filter((device) => isRunning(state, device) || isRunning(openedAs(id), device) || done.some(({ hand }) => hand === device));
+  DEVICE_IDS.filter((device) => isRunning(state, device) || isRunning(freshState(id), device) || done.some(({ hand }) => hand === device));

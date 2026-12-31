@@ -71,8 +71,6 @@ function paintLabel(pen: Pen, [x, y]: Point, text: string, width: number, color:
   pen.beginPath();
   pen.roundRect(x - width / 2, y - LABEL_HEIGHT / 2, width, LABEL_HEIGHT, LABEL_HEIGHT / 2);
   pen.fill();
-  pen.font = TYPE.amount;
-  pen.textAlign = 'center';
   pen.fillStyle = color;
   pen.fillText(text, x, y + 4.5);
 }
@@ -154,6 +152,8 @@ export const painter =
         const [x, y] = place ? bench.at(...place) : leader.at;
         paintLeader(pen, leader, [x, y]);
       }
+      pen.font = TYPE.amount;
+      pen.textAlign = 'center';
       for (const { ribbon, path } of runs) paintLabel(pen, alongPath(path, ribbon.label.share), ribbon.label.text, ribbon.label.width, (ribbon.isWrong ? ALIZARIN : ALCIAN).text);
       for (const { x, y, text, width } of notes) paintLabel(pen, [x, y], text, width, LAMP_TEXT);
     });

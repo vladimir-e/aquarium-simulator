@@ -3,6 +3,7 @@ import { SAMPLE_HOUR, type Chore } from '../../keeper/index.js';
 import type { PresetId } from '../../presets/index.js';
 import { HANDS } from '../hands/index.js';
 import { lifeOf } from '../hands/keeping.js';
+import type { GaugeId } from '../bands/gauges.js';
 import type { LensId } from '../lenses/lenses.js';
 import type { HandId, LabTank, Reach } from '../terms.js';
 import type { Foresee, RunTank } from './runner.js';
@@ -26,7 +27,7 @@ const FORWARD_STEPS = 30;
 export type Running = { id: PresetId; kind: 'open' | 'step' | 'play' | 'forward' } | null;
 
 /** What the band under the large tank is given over to, where it is not showing the tank's systems. */
-export type Band = { shows: 'act'; reach: Reach } | { shows: 'verbs' | 'devices' | 'keeper' } | null;
+export type Band = { shows: 'act'; reach: Reach; gauge?: GaugeId } | { shows: 'verbs' | 'devices' | 'keeper' } | null;
 
 export interface Lab {
   /** Tanks in progress. One not here still stands as it was grown. */
@@ -37,8 +38,8 @@ export interface Lab {
   /** The browser would not keep the tanks as they stood when last written: they last as long as the page does. */
   unsaved: boolean;
   speed: Speed;
-  /** The system being followed: its row on the recorder and its stain on the tank. */
-  lens: LensId;
+  /** The system the reader picked to follow; none until they do, and what is most wrong with a tank picks it. */
+  lens: LensId | null;
   band: Band;
   foresee: Foresee;
   play: (id: PresetId) => Promise<void>;
@@ -47,8 +48,8 @@ export interface Lab {
   pause: () => void;
   setSpeed: (speed: Speed) => void;
   follow: (lens: LensId) => void;
-  /** Holds a hand over a tank, or changes how it is held. The clock stops for it. */
-  reach: (reach: Reach) => void;
+  /** Holds a hand over a tank, or changes how it is held. The clock stops for it. `gauge` is the figure it is held for, kept while the hand is. */
+  reach: (reach: Reach, gauge?: GaugeId) => void;
   /** Holds one over a tank as it opens there; nothing where it has nothing to do. */
   reachFor: (id: PresetId, hand: HandId) => void;
   show: (band: Exclude<Band, { shows: 'act' }>) => void;
@@ -114,7 +115,7 @@ export function createLab(run: RunTank, foresee: Foresee, saves: Saves, saved: S
       failed: null,
       unsaved: false,
       speed: 6,
-      lens: 'cycle',
+      lens: null,
       band: null,
       foresee,
       play: (id) => carry('play', id, Infinity, () => playing(get().speed)),
@@ -129,7 +130,11 @@ export function createLab(run: RunTank, foresee: Foresee, saves: Saves, saved: S
       pause: () => set({ running: null, failed: null }),
       setSpeed: (speed) => set({ speed }),
       follow: (lens) => set({ lens }),
-      reach: (reach) => set({ band: { shows: 'act', reach }, running: null }),
+      reach: (reach, gauge): void =>
+        set(({ band }) => {
+          const isFor = gauge ?? (band?.shows === 'act' && band.reach.hand === reach.hand ? band.gauge : undefined);
+          return { band: { shows: 'act', reach, ...(isFor && { gauge: isFor }) }, running: null };
+        }),
       reachFor: (id, hand): void => {
         if (get().running?.kind === 'open') return;
         const tank = tankOf(id);

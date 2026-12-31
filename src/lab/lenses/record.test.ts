@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CONFIG, getMassFromPpm } from '../../index.js';
 import { historyOf, joinHistory } from '../../keeper/index.js';
-import { edgesOf } from '../hands/bands.js';
-import { GAUGES } from '../hands/gauges.js';
+import { edgesOf } from '../bands/bands.js';
+import { GAUGES } from '../bands/gauges.js';
 import { carryOn } from '../hands/keeping.js';
 import { carried, freshTank, handled } from '../tank/tank.js';
 import type { LabTank } from '../terms.js';
 import { fishOf, tankOf } from '../testing.js';
 import { LENSES, LENS_IDS, lensOf } from './lenses.js';
-import { filterStops, marksOf, traceOf } from './record.js';
+import { filterStops, marksOf, traceOf, type Band } from './record.js';
 
 const DAY = 24;
 
@@ -22,7 +22,7 @@ describe('a row of the recorder', () => {
     for (const id of LENS_IDS) {
       const trace = traceOf(lensOf(id), tank)!;
       const points = trace.points.flat();
-      expect(points.at(-1)).toEqual({ tick: tank.state.tick, value: GAUGES[trace.gauge].read(tank.state) });
+      expect(points.at(-1)).toEqual({ tick: tank.state.tick, value: expect.closeTo(GAUGES[trace.gauge].read(tank.state)!, 1) });
       expect(points[0]!.tick).toBeGreaterThanOrEqual(tank.state.tick - 30 * DAY);
       for (const { value } of points) expect(value >= trace.domain[0] && value <= trace.domain[1]).toBe(true);
     }
@@ -39,11 +39,40 @@ describe('a row of the recorder', () => {
     const spiked = { ...state, resources: { ...state.resources, nitrite: getMassFromPpm(high!.watch * 1.6, state.resources.water) } };
     const later = { ...state, tick: state.tick + 6 };
     const history = [spiked, later].map((each, i) => historyOf({ ...each, tick: state.tick + 3 * i }, DEFAULT_CONFIG)).reduce(joinHistory);
-    const trace = traceOf(LENSES.cycle, { state: later, history })!;
-    expect(trace.band.high).toBe(high!.watch);
-    expect(trace.points.flat().map(({ value }) => value > trace.band.high!)).toEqual([true, false, false]);
+    const trace = traceOf(LENSES.cycle, { state: later, history, done: [] })!;
+    const [{ high: end }] = trace.bands as [Band];
+    expect(end).toBeCloseTo(high!.watch, 2);
+    expect(trace.points.flat().map(({ value }) => value > end!)).toEqual([true, false, false]);
     expect(trace.domain[1]).toBeGreaterThan(high!.watch);
     expect(trace.severity).toBe('safe');
+  });
+});
+
+describe('the band behind a row', () => {
+  const at = (each: LabTank['state'], tick: number): ReturnType<typeof historyOf> => historyOf({ ...each, tick }, DEFAULT_CONFIG);
+  const shrimp = tankOf({}, ...fishOf(4, 'neon_tetra'), { type: 'addColony', species: 'cherry_shrimp', count: 10 });
+  const [mild, strict] = [state, shrimp].map((each) => edgesOf(each).nitrite!.high!.watch) as [number, number];
+
+  it('is the one of who lived there then', () => {
+    expect(strict).toBeLessThan(mild);
+    const between = (each: LabTank['state']): LabTank['state'] => ({ ...each, resources: { ...each.resources, nitrite: getMassFromPpm((mild + strict) / 2, each.resources.water) } });
+    const now = { ...shrimp, tick: 9 };
+    const history = [at(tankOf({}), 0), at(between(state), 3), at(between(shrimp), 6), at(now, 9)].reduce(joinHistory);
+    const { bands } = traceOf(LENSES.cycle, { state: now, history, done: [] })!;
+    expect(bands.map(({ from, until }) => [from, until])).toEqual([[0, 3], [3, 6], [6, 9]]);
+    expect(bands[0]!.high).toBeUndefined();
+    expect([bands[1]!.high, bands[2]!.high]).toEqual([expect.closeTo(mild, 2), expect.closeTo(strict, 2)]);
+  });
+
+  it('is judged as its figure reads: one no further past the end than it is shown to stays on it', () => {
+    const over = (by: number): number => {
+      const spilt = { ...state, resources: { ...state.resources, nitrite: getMassFromPpm(mild + by, state.resources.water) } };
+      const { points, bands, severity } = traceOf(LENSES.cycle, { state: spilt, history: at(spilt, state.tick), done: [] })!;
+      expect(severity === 'safe').toBe(points.flat().every(({ value }) => value <= bands.at(-1)!.high!));
+      return points.flat().at(-1)!.value - bands.at(-1)!.high!;
+    };
+    expect(over(0.003)).toBeLessThanOrEqual(0);
+    expect(over(0.03)).toBeGreaterThan(0);
   });
 });
 

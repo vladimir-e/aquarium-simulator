@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { fishOf, tankOf } from '../testing.js';
+import { edgesOf } from '../bands/bands.js';
+import { hourFrom } from '../tank/hour.js';
+import { fishOf, labTankOf, tankOf } from '../testing.js';
 import { ROW_OF_CHIPS, chipsFor, speciesHeld, type Counted } from './species.js';
 
 const chip = (species: Counted['species'], count: number, name: string, severity: Counted['severity'] = 'safe'): Counted => ({ species, count, name, severity });
@@ -12,7 +14,7 @@ it('counts everything alive by its species', () => {
     { type: 'addColony', species: 'nerite', count: 3 },
     { type: 'addPlant', species: 'anubias', initialSize: 40 }
   );
-  expect(speciesHeld(state)).toEqual([chip('neon_tetra', 4, 'neons'), chip('betta', 1, 'betta'), chip('nerite', 3, 'nerites'), chip('anubias', 1, 'anubias')]);
+  expect(speciesHeld(labTankOf(state))).toEqual([chip('neon_tetra', 4, 'neons'), chip('betta', 1, 'betta'), chip('nerite', 3, 'nerites'), chip('anubias', 1, 'anubias')]);
 });
 
 describe('chipsFor', () => {
@@ -42,5 +44,28 @@ describe('chipsFor', () => {
       chip('anubias', 9, 'on wood'),
       chip('dwarf_hairgrass', 8, 'carpets'),
     ]);
+  });
+});
+
+describe('the stain on a chip', () => {
+  const cold = tankOf({ initialTemperature: 15 }, ...fishOf(3, 'neon_tetra'), ...fishOf(1, 'betta'));
+  const severities = (tank: Parameters<typeof speciesHeld>[0]): Record<string, string> => Object.fromEntries(speciesHeld(tank).map(({ species, severity }) => [species, severity]));
+
+  it('is not for water out of a range that its animals stand unharmed', () => {
+    expect(edgesOf(cold).temperature!.low!.watch).toBeGreaterThan(15 * 1.8 + 32);
+    expect(severities(labTankOf(cold))).toEqual({ neon_tetra: 'safe', betta: 'safe' });
+  });
+
+  it('is for the worst of its species, by its own condition', () => {
+    const { alert } = edgesOf(cold).weakestFish!.low!;
+    const [first, ...others] = cold.fish;
+    expect(severities(labTankOf({ ...cold, fish: [{ ...first!, health: alert / 2 }, ...others] }))).toEqual({ neon_tetra: 'alert', betta: 'safe' });
+  });
+
+  it('is for a condition that falls, once it no longer stands whole', () => {
+    const hurt = { ...cold, fish: cold.fish.map((fish) => ({ ...fish, health: 90, load: { ...fish.load, ammonia: 1, nitrite: 30 } })) };
+    const hour = hourFrom(hurt, { schedule: [] });
+    expect(hour.falling).toEqual(expect.arrayContaining(['neon_tetra', 'betta']));
+    expect(severities(labTankOf(hurt, { hour }))).toEqual({ neon_tetra: 'watch', betta: 'watch' });
   });
 });

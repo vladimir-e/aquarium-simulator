@@ -1,7 +1,7 @@
 import { hourName } from '../figures.js';
 import { HOURS_AHEAD, type Forecast } from './forecast.js';
-import { kin, limitOf, pastEdge, type Edge, type Edges, type Side } from './bands.js';
-import { GAUGES, say, sayWithUnit, type GaugeId, type Reads } from './gauges.js';
+import { limitOf, pastEdge, theKin, type Edge, type Edges, type Side } from '../bands/bands.js';
+import { GAUGES, say, sayWithUnit, type GaugeId, type Reads } from '../bands/gauges.js';
 
 export interface Verdict {
   harm: boolean;
@@ -58,6 +58,8 @@ function lookAt(id: Watched, side: Side, hours: Hours, edges: Edges): Look | nul
   };
 }
 
+const capital = (text: string): string => text[0]!.toUpperCase() + text.slice(1);
+
 const counted = (hours: number): string => (hours === 1 ? 'an hour' : `${hours} hours`);
 const moves = (side: Side): string => (side === 'low' ? 'drops' : 'rises');
 
@@ -65,13 +67,13 @@ function past(id: Watched, side: Side, edge: Edge): string {
   const { who } = edge;
   const at = limitOf(edge);
   const where = side === 'low' ? 'under' : 'over';
-  return who ? `${where} the ${sayWithUnit(id, at)} the ${kin(who)} ${side === 'low' ? 'need' : 'can take'}` : `${where} the safe ${sayWithUnit(id, at)}`;
+  return who ? `${where} the ${sayWithUnit(id, at)} ${theKin(who)} ${side === 'low' ? 'need' : 'can take'}` : `${where} the safe ${sayWithUnit(id, at)}`;
 }
 
 function inside(id: Watched, side: Side, edge: Edge): string {
   const { who } = edge;
   const at = limitOf(edge);
-  if (who) return `The ${kin(who)} ${side === 'low' ? 'need' : 'can take'} ${sayWithUnit(id, at)}.`;
+  if (who) return `${capital(theKin(who))} ${side === 'low' ? 'need' : 'can take'} ${sayWithUnit(id, at)}.`;
   return `It is safe ${side === 'low' ? 'down' : 'up'} to ${sayWithUnit(id, at)}.`;
 }
 

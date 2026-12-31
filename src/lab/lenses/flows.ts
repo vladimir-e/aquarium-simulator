@@ -1,5 +1,5 @@
 import type { LedgerRow } from '../../readings/index.js';
-import type { GaugeId } from '../hands/gauges.js';
+import type { GaugeId } from '../bands/gauges.js';
 import type { LastHour, Stock } from '../tank/hour.js';
 import { shows } from './amounts.js';
 import { causeOf, sayCause } from './causes.js';

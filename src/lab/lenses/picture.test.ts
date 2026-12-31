@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { PRESETS } from '../../presets/index.js';
-import { GAUGES, say } from '../hands/gauges.js';
-import { edgesOf, severityOf } from '../hands/bands.js';
-import { plateShot } from '../plate/shot.js';
+import { GAUGES, say } from '../bands/gauges.js';
+import { edgesOf, severityOf, worst } from '../bands/bands.js';
+import { ROOM, plateShot } from '../plate/shot.js';
+import { boxOf } from '../scene/box.js';
 import { layScene } from '../scene/scene.js';
 import { freshTank } from '../tank/tank.js';
 import type { LabTank } from '../terms.js';
@@ -10,10 +11,10 @@ import { BUSY, fishOf, tankOf } from '../testing.js';
 import { sayAmount } from './amounts.js';
 import { flowsOf } from './flows.js';
 import { LENS_IDS, lensOf, type LensId } from './lenses.js';
-import { pictureOf, type Box, type Picture } from './picture.js';
+import { pictureOf, type Box, type Picture, type Room } from './picture.js';
 
-const draw = (id: LensId, tank: LabTank): Picture =>
-  pictureOf({ lens: lensOf(id), tank, scene: layScene(tank.state), shot: plateShot(tank.state.tank.capacity), measure: (text) => text.length * 6.5 });
+const draw = (id: LensId, tank: LabTank, shot = plateShot(tank.state.tank.capacity), room = ROOM): Picture =>
+  pictureOf({ lens: lensOf(id), tank, scene: layScene(tank.state), shot, room, measure: (text) => text.length * 6.5 });
 
 const TANKS: LabTank[] = [BUSY, ...PRESETS.map(({ id }) => freshTank(id))];
 
@@ -28,7 +29,8 @@ describe.each(LENS_IDS)('the %s lens on a tank', (id) => {
       for (const vessel of vessels) {
         const value = GAUGES[vessel.id].read(tank.state);
         expect(vessel.value).toBe(say(vessel.id, value));
-        expect(vessel.severity).toBe(severityOf(vessel.id, value, edges));
+        const severity = severityOf(vessel.id, value, edges);
+        expect(vessel.severity).toBe(vessel.id === 'ammonia' && severity ? worst([severity, severityOf('freeAmmonia', GAUGES.freeAmmonia.read(tank.state), edges)]) : severity);
       }
     }
   });
@@ -52,6 +54,21 @@ describe.each(LENS_IDS)('the %s lens on a tank', (id) => {
       boxes.forEach((box, i) => boxes.slice(i + 1).forEach((other) => expect(meet(box, other)).toBe(false)));
     }
   });
+});
+
+it('lays a lens out over a tank as small as the room it is given', () => {
+  const room: Room = { edges: { x: 4, y: 4, width: 364, height: 278 }, taken: [], row: [4, 368], scale: 0.45 };
+  for (const tank of TANKS) {
+    const { width, height } = boxOf(tank.state.tank.capacity);
+    const shot = { ...plateShot(tank.state.tank.capacity), cx: 175, cy: 160, inch: Math.min(230 / width, 130 / height) };
+    for (const id of LENS_IDS) {
+      const { vessels, ribbons } = draw(id, tank, shot, room);
+      expect(vessels.map((vessel) => vessel.id)).toEqual(draw(id, tank).vessels.map((vessel) => vessel.id));
+      for (const { x, y, radius } of vessels) expect([x - radius >= 0, x + radius <= 372, y - radius >= 0, y + radius <= 286]).toEqual([true, true, true, true]);
+      for (const { path } of ribbons) for (const [x, y] of path.flat()) expect([x > -20 && x < 392, y > -20 && y < 306]).toEqual([true, true]);
+      vessels.forEach((a, i) => vessels.slice(i + 1).forEach((b) => expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(a.radius + b.radius)));
+    }
+  }
 });
 
 describe('what is wrong', () => {

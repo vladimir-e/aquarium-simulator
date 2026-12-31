@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Forecast } from '../hands/forecast.js';
 import type { Life } from '../hands/keeping.js';
 import { tankOf } from '../testing.js';
-import { startForesight, startRunner, type Asked, type Foresee, type Thread } from './runner.js';
+import { asking, startForesight, startRunner, type Asked, type Foresee, type Thread } from './runner.js';
 
 const LIFE: Life = { state: tankOf({}), keeper: { schedule: [] } };
 
@@ -48,7 +48,7 @@ describe('a worker that breaks', () => {
   it('says which two days it could not run, and goes on to the next', async () => {
     const foresee = startForesight(undefined, 1);
     const seen = vi.fn();
-    const ask = (key: string): Asked => ({ key, life: () => LIFE, seen: (run) => seen(key, run) });
+    const ask = (key: string): Asked => asking(key, (runner) => runner.forecast(LIFE), (run) => seen(key, run));
     foresee([ask('first'), ask('second')]);
     breakLast();
     await vi.waitFor(() => expect(seen).toHaveBeenCalledWith('first', null));
@@ -88,7 +88,7 @@ describe('foresight', () => {
   }
 
   const forecastOf = (key: string): Forecast => ({ key }) as unknown as Forecast;
-  const ask = (key: string, seen: Asked['seen'] = vi.fn()): Asked => ({ key, life: () => ({ ...LIFE, key }), seen });
+  const ask = (key: string, seen: Asked['seen'] = vi.fn()): Asked => asking(key, (runner) => runner.forecast({ ...LIFE, key } as Life), seen);
 
   it('tells whoever asked last for a run already on its way, and runs it once', async () => {
     const { foresee, asked, finish } = threads(1);
@@ -125,7 +125,7 @@ describe('foresight', () => {
   it('says null for a run that fails, and for a tank that cannot be made ready, and goes on', async () => {
     const { foresee, asked, finish } = threads(1);
     const seen = vi.fn();
-    const breaks: Asked = { key: 'breaks', life: () => { throw new Error('no such tank'); }, seen: (run) => seen('breaks', run) };
+    const breaks = asking('breaks', () => { throw new Error('no such tank'); }, (run) => seen('breaks', run));
     foresee([ask('a', (run) => seen('a', run)), breaks, ask('b')]);
     await finish('a', 'fails');
     expect(seen.mock.calls).toEqual([['a', null], ['breaks', null]]);

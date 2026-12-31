@@ -1,17 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { getMassFromPpm, type SimulationState } from '../../index.js';
-import { PRESETS } from '../../presets/index.js';
-import { edgesOf, limitOf, type Edges } from '../hands/bands.js';
-import { GAUGE_IDS, readAll, sayWithUnit, type GaugeId, type Reads } from '../hands/gauges.js';
-import { leadFor } from '../hands/lead.js';
+import { DEFAULT_CONFIG, getMassFromPpm, type LogEntry, type SimulationState } from '../../index.js';
+import { historyOf, joinHistory, type History } from '../../keeper/index.js';
+import { edgesOf, limitOf, type Edges } from '../bands/bands.js';
+import { GAUGE_IDS, say, sayWithUnit, type GaugeId, type Reads } from '../bands/gauges.js';
 import { hourFrom } from '../tank/hour.js';
-import { freshTank } from '../tank/tank.js';
-import { fishOf, tankOf } from '../testing.js';
+import { freshTank, handled } from '../tank/tank.js';
+import type { LabTank } from '../terms.js';
+import { fishOf, labTankOf, tankOf } from '../testing.js';
 import { sayAmountWithUnit } from './amounts.js';
 import { sayCause } from './causes.js';
-import { findingOf, isTold, mostWrong } from './finding.js';
+import { findingOf } from './finding.js';
+import { outsOf, type Out } from './judging.js';
+import { LENSES, LENS_IDS } from './lenses.js';
+import { pictureOf } from './picture.js';
+import { traceOf } from './record.js';
+import { speciesHeld } from './species.js';
+import { layScene } from '../scene/scene.js';
+import { ROOM, plateShot } from '../plate/shot.js';
 
-const NEONS = tankOf({ initialTemperature: 24, filter: { enabled: true } }, ...fishOf(6, 'neon_tetra'));
+const NEONS = tankOf({ initialTemperature: 24, filter: { enabled: true }, light: { enabled: true } }, ...fishOf(6, 'neon_tetra'));
 const EDGES = edgesOf(NEONS);
 
 /** Every figure in the middle of its band. */
@@ -22,14 +29,19 @@ const CALM = Object.fromEntries(
   })
 ) as Reads;
 
-const wrong = (written: Partial<Record<GaugeId, number>>): ReturnType<typeof mostWrong> => mostWrong({ ...CALM, ...written }, EDGES);
+const mostWrong = (reads: Reads, edges: Edges): Out | null => outsOf(reads, edges)[0] ?? null;
+const wrong = (written: Partial<Record<GaugeId, number>>): Out | null => mostWrong({ ...CALM, ...written }, EDGES);
 /** So far from the edge of a band toward its alert line, and past it. */
 const out = (id: GaugeId, side: 'low' | 'high', far: number): number => {
   const { watch, alert } = EDGES[id]![side]!;
   return watch + (alert - watch) * far;
 };
 
-const withNitrite = (ppm: number): SimulationState => ({ ...NEONS, resources: { ...NEONS.resources, nitrite: getMassFromPpm(ppm, NEONS.resources.water) } });
+const holding = (state: SimulationState, resources: Partial<SimulationState['resources']>): SimulationState => ({ ...state, resources: { ...state.resources, ...resources } });
+const withNitrite = (ppm: number): SimulationState => holding(NEONS, { nitrite: getMassFromPpm(ppm, NEONS.resources.water) });
+
+/** The record of a tank that stood so at each of these ticks. */
+const recorded = (stands: [tick: number, state: SimulationState][]): History => stands.map(([tick, state]) => historyOf({ ...state, tick }, DEFAULT_CONFIG)).reduce(joinHistory);
 
 describe('the figure furthest out of its band', () => {
   it('is none in a calm tank', () => {
@@ -51,10 +63,15 @@ describe('the figure furthest out of its band', () => {
     expect(mostWrong({ ...CALM, nitrite: 3, nitrate: 30 }, even)?.gauge).toBe('nitrite');
   });
 
-  it('has a sentence for every band there is', () => {
-    const states = [NEONS, ...PRESETS.map(({ id }) => freshTank(id).state)];
-    for (const state of states) {
-      for (const [id, sides] of Object.entries(edgesOf(state)) as [GaugeId, Edges[GaugeId]][]) for (const side of Object.keys(sides!)) expect([id, side, isTold(id, side as 'low')]).toEqual([id, side, true]);
+  it('can be any with a band, on either side of it', () => {
+    const planted = edgesOf(tankOf({}, ...fishOf(1, 'neon_tetra'), { type: 'addColony', species: 'nerite', count: 2 }, { type: 'addPlant', species: 'anubias', initialSize: 40 }));
+    const byMean = ['fishCondition', 'plantCondition'];
+    for (const [id, sides] of Object.entries(planted) as [GaugeId, NonNullable<Edges[GaugeId]>][]) {
+      if (byMean.includes(id)) continue;
+      for (const [side, { watch, alert }] of Object.entries(sides)) {
+        const past = alert + (alert - watch || (side === 'low' ? -1 : 1) * Math.abs(alert));
+        expect(outsOf({ ...CALM, [id]: past }, planted).map(({ gauge, side: on }) => [gauge, on])).toContainEqual([id, side]);
+      }
     }
   });
 });
@@ -66,33 +83,137 @@ describe('the finding', () => {
     const state = withNitrite((watch + alert) / 2);
     const hour = hourFrom(state, { schedule: [] });
     const { feeds, drains } = hour.ledgers.nitrite;
-    const { severity, chip, sentence, lines } = findingOf(state, hour);
-    expect([severity, chip]).toEqual(['watch', `Watch, over ${watch.toFixed(2)}`]);
+    const { severity, chip, sentence, lines, lens, at } = findingOf(labTankOf(state, { hour }));
+    expect([severity, chip]).toEqual(['watch', `Watch, over ${say('nitrite', watch)}`]);
+    expect([lens, at]).toEqual(['cycle', { gauge: 'nitrite', side: 'high' }]);
     expect(sentence).toBe(`Nitrite is standing at ${sayWithUnit('nitrite', (watch + alert) / 2)}`);
-    expect(lines[0]).toBe(`Its band ends at ${sayWithUnit('nitrite', watch)}. It alerts past ${alert.toFixed(2)}.`);
+    expect(lines[0]).toBe(`Its band ends at ${sayWithUnit('nitrite', watch)}. It alerts past ${say('nitrite', alert)}.`);
     const said = (rows: typeof feeds): string => (rows[0] ? `${sayCause(rows[0])}, ${sayAmountWithUnit('nitrite', rows[0].amount)}` : 'Nothing');
     expect(lines[1]).toContain(said(feeds));
     expect(lines[2]).toContain(said(drains));
   });
 
   it('says an alert past the alert line', () => {
-    expect(findingOf(withNitrite(alert * 2), null)).toMatchObject({ severity: 'alert', chip: `Alert, over ${alert.toFixed(2)}`, lines: [expect.any(String)] });
+    expect(findingOf(labTankOf(withNitrite(alert * 2)))).toMatchObject({ severity: 'alert', chip: `Alert, over ${say('nitrite', alert)}`, lines: [expect.any(String)] });
   });
 
   it('names who a range belongs to', () => {
     const cold = tankOf({ initialTemperature: 18, filter: { enabled: true } }, ...fishOf(6, 'neon_tetra'));
-    expect(findingOf(cold, null).lines[0]).toBe(`Neons need at least ${sayWithUnit('temperature', limitOf(edgesOf(cold).temperature!.low!))}.`);
+    expect(findingOf(labTankOf(cold)).lines[0]).toBe(`Neons need at least ${sayWithUnit('temperature', limitOf(edgesOf(cold).temperature!.low!))}.`);
   });
 
   it('is calm where nothing is out, and says so of nobody', () => {
-    expect(mostWrong(readAll(NEONS), EDGES)).toBeNull();
-    expect(findingOf(NEONS, null)).toMatchObject({ severity: 'safe', sentence: 'Nothing is out of its band', lines: [expect.stringContaining('6 fish')] });
-    expect(findingOf(tankOf({}), null).sentence).toBe('Nobody lives here yet');
+    expect(findingOf(labTankOf(NEONS))).toMatchObject({ lens: null, at: null, severity: 'safe', sentence: 'Nothing is out of its band', lines: [expect.stringContaining('6 fish')] });
+    expect(findingOf(labTankOf(tankOf({}))).sentence).toBe('Nobody lives here yet');
   });
 
-  it('is what the first verb puts right', () => {
-    expect(leadFor(withNitrite(alert * 2), { schedule: [] })).toMatchObject({ reach: { hand: 'waterChange' }, result: expect.stringMatching(/^nitrite /) });
-    const off = { ...withNitrite(alert * 2), equipment: { ...NEONS.equipment, filter: { ...NEONS.equipment.filter, enabled: false } } };
-    expect(leadFor(off, { schedule: [] })).toMatchObject({ reach: { hand: 'filter' }, result: expect.stringMatching(/^nitrite is at /) });
+  it('is of the weakest, whatever the mean of them, and its chip stands with it', () => {
+    const [first, ...others] = NEONS.fish;
+    const tank = labTankOf({ ...NEONS, fish: [{ ...first!, health: 5 }, ...others] });
+    expect(findingOf(tank)).toMatchObject({ lens: 'life', at: { gauge: 'weakestFish', side: 'low' }, severity: 'alert', sentence: 'The weakest neon is down to 5% of its condition' });
+    expect(speciesHeld(tank).map(({ severity }) => severity)).toEqual(['alert']);
+  });
+
+  it('tells of a condition that falls inside its band, as its chip does', () => {
+    const hurt = { ...NEONS, fish: NEONS.fish.map((fish) => ({ ...fish, health: 90, load: { ...fish.load, ammonia: 1, nitrite: 30 } })) };
+    const tank = labTankOf(hurt, { hour: hourFrom(hurt, { schedule: [] }) });
+    expect(findingOf(tank, 'life')).toMatchObject({ severity: 'watch', sentence: 'The neons are losing condition' });
+    expect(speciesHeld(tank).map(({ severity }) => severity)).toEqual(['watch']);
+  });
+
+  it('blames the hand for what the hand did', () => {
+    const tank = labTankOf(NEONS, { hour: hourFrom({ ...NEONS, tick: NEONS.tick - 1 }, { schedule: [] }) });
+    const chilled = handled({ ...tank, state: { ...NEONS, environment: { ...NEONS.environment, tapWaterTemperature: 5 } } }, { hand: 'waterChange', settings: { share: 0.5, vacuum: 0 } });
+    const { at, lines } = findingOf(chilled);
+    expect(at).toEqual({ gauge: 'temperature', side: 'low' });
+    expect(lines[1]).toMatch(/^Largest drain in the last hour: your hands, /);
+  });
+});
+
+describe('each lens', () => {
+  it('has its own finding, and the most wrong of them is the tank’s', () => {
+    const { nitrite, oxygen } = EDGES;
+    const state = holding(withNitrite(nitrite!.high!.alert * 3), { oxygen: (oxygen!.low!.watch + oxygen!.low!.alert) / 2 });
+    const tank = labTankOf(state);
+    expect(findingOf(tank)).toMatchObject({ lens: 'cycle', at: { gauge: 'nitrite' } });
+    expect(findingOf(tank, 'cycle')).toEqual(findingOf(tank));
+    expect(findingOf(tank, 'breath')).toMatchObject({ lens: 'breath', at: { gauge: 'oxygen', side: 'low' }, severity: 'watch' });
+    expect(findingOf(tank, 'water')).toMatchObject({ lens: 'water', at: null, severity: 'safe', lines: [expect.stringContaining('Temperature at')] });
+  });
+
+  it('is out or calm as its glasses are stained or not', () => {
+    const measure = (text: string): number => text.length * 6;
+    const tanks = [labTankOf(withNitrite(5)), labTankOf(holding(NEONS, { ammonia: NEONS.resources.water * 0.2, kh: NEONS.resources.kh * 6 })), freshTank('community'), freshTank('nano-shrimp')];
+    for (const tank of tanks) {
+      for (const lens of LENS_IDS) {
+        const { vessels, leaders } = pictureOf({ lens: LENSES[lens], tank, scene: layScene(tank.state), shot: plateShot(tank.state.tank.capacity), room: ROOM, measure });
+        const isStained = vessels.some(({ severity }) => severity === 'watch' || severity === 'alert') || leaders.some(({ isWrong }) => isWrong);
+        if (isStained) expect([lens, findingOf(tank, lens).severity]).not.toEqual([lens, 'safe']);
+      }
+    }
+  });
+});
+
+describe('a tank calm now', () => {
+  const low = (EDGES.oxygen!.low!.watch + EDGES.oxygen!.low!.alert) / 2;
+  const short = holding(NEONS, { oxygen: low });
+  const now = 20 * 24 + 14;
+  /** Every third hour of so many days, short of air in the hours told. */
+  const breathing = (days: number, isShort: (hour: number, back: number) => boolean): LabTank => {
+    const ticks = Array.from({ length: days * 8 + 1 }, (_, i) => now - (days * 8 - i) * 3);
+    return labTankOf({ ...NEONS, tick: now }, { history: recorded(ticks.map((tick) => [tick, isShort(tick % 24, now - tick) ? short : NEONS])) });
+  };
+
+  it('says what left its band every night, from its record', () => {
+    const { startHour } = NEONS.equipment.light.schedule;
+    const { lens, at, severity, sentence, lines } = findingOf(breathing(7, (hour) => hour < startHour));
+    expect([lens, at, severity]).toEqual(['breath', { gauge: 'oxygen', side: 'low' }, 'safe']);
+    expect(sentence).toBe('Oxygen drops under its band every night');
+    expect(lines[0]).toContain(sayWithUnit('oxygen', low));
+  });
+
+  it('says the hour of what left it once, and nothing of the days before the last', () => {
+    expect(findingOf(breathing(7, (hour, back) => hour === 5 && back < 24)).sentence).toBe('Oxygen was under its band at 5 am');
+    expect(findingOf(breathing(7, (_, back) => back > 24)).sentence).toBe('Nothing is out of its band');
+  });
+
+  it('holds none of it to those who came after', () => {
+    const empty = { ...short, fish: [] };
+    const history = recorded([[now - 6, empty], [now - 3, empty], [now, NEONS]]);
+    expect(findingOf(labTankOf({ ...NEONS, tick: now }, { history })).sentence).toBe('Nothing is out of its band');
+  });
+});
+
+describe('a tank everyone has died in', () => {
+  const now = 12 * 24;
+  const foul = withNitrite(9);
+  const failing = { ...foul, fish: foul.fish.map((fish) => ({ ...fish, health: 12 })) };
+  const emptied = { ...foul, fish: [], tick: now };
+  const history = recorded([[now - 9, failing], [now - 6, failing], [now - 3, emptied], [now, emptied]]);
+  const died: LogEntry = { tick: now - 4, source: 'simulation', severity: 'warning', message: 'a neon died', event: 'fish-died' };
+  const dead = labTankOf({ ...emptied, logs: [died] }, { history });
+
+  it('says who died and when, first of all and in its Life', () => {
+    for (const finding of [findingOf(dead), findingOf(dead, 'life')]) {
+      expect(finding).toMatchObject({ lens: 'life', severity: 'alert', sentence: 'Everything here has died' });
+      expect(finding.lines).toEqual(['The last of the neons died on day 12, 4 h ago.', `Nitrite stood at ${sayWithUnit('nitrite', 9)} in the day before.`]);
+    }
+  });
+
+  it('runs its Life down to nothing, and keeps the bands of its last on the record', () => {
+    const life = traceOf(LENSES.life, dead)!;
+    expect(life).toMatchObject({ gauge: 'fishCondition', value: '0', severity: 'alert' });
+    expect(life.points.map((run) => run.map(({ value }) => value))).toEqual([[12, 12, 0, 0]]);
+    const cycle = traceOf(LENSES.cycle, dead)!;
+    expect(cycle.bands).toEqual([{ high: EDGES.nitrite!.high!.watch, from: now - 9, until: now }]);
+    expect(cycle.severity).toBe('alert');
+  });
+
+  it('is not one whose fish were taken out alive', () => {
+    const stocked = labTankOf({ ...NEONS, tick: now }, { history: recorded([[now - 3, NEONS], [now, NEONS]]) });
+    const moved = handled(stocked, { hand: 'removeFish', settings: { species: 'neon_tetra', count: 6, first: 'largest' } });
+    expect(moved.state.fish).toEqual([]);
+    expect(findingOf(moved)).toMatchObject({ severity: 'safe', sentence: 'Nobody lives here' });
+    expect(traceOf(LENSES.life, moved)).toBeNull();
   });
 });

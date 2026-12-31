@@ -1,8 +1,9 @@
 import type { LedgerRow } from '../../readings/index.js';
 
 /** What the engine calls a cause and its part, in a reader's words. */
-const WORDS: Record<string, string> = {
+export const CAUSES: Record<string, string> = {
   keeper: 'the keeper',
+  hand: 'your hands',
   'gill-excretion/fish': 'the fish, at the gills',
   'gill-excretion/colonies': 'snails and shrimp, at the gills',
   'decomposition/food': 'food rotting',
@@ -65,6 +66,4 @@ const WORDS: Record<string, string> = {
 
 export const causeOf = ({ cause, part }: Pick<LedgerRow, 'cause' | 'part'>): string => (part ? `${cause}/${part}` : cause);
 
-export const knowsCause = (row: Pick<LedgerRow, 'cause' | 'part'>): boolean => causeOf(row) in WORDS;
-
-export const sayCause = (row: Pick<LedgerRow, 'cause' | 'part'>): string => WORDS[causeOf(row)] ?? row.cause.replaceAll('-', ' ');
+export const sayCause = (row: Pick<LedgerRow, 'cause' | 'part'>): string => CAUSES[causeOf(row)] ?? row.cause.replaceAll('-', ' ');

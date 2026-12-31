@@ -3,7 +3,7 @@ import type { ReactElement } from 'react';
 import { Link } from 'wouter';
 import { getHourOfDay, type SimulationState } from '../../index.js';
 import type { PresetId } from '../../presets/index.js';
-import { CAPTIONS } from '../shelf/captions.js';
+import { NAMES } from '../shelf/captions.js';
 import { useLab } from '../tank/context.js';
 import { age, clockTime, day, gallons } from '../figures.js';
 import { SPEEDS, type Speed } from '../tank/lab.js';
@@ -24,8 +24,8 @@ export function Bar({ id, state, ready }: { id: PresetId; state: SimulationState
     <header className="bar">
       <Mark />
       <i className="rule" />
-      <Link href="/" className="tank-name" aria-label={`${CAPTIONS[id].name}, back to the shelf`}>
-        <b>{CAPTIONS[id].name}</b>
+      <Link href="/" className="tank-name" aria-label={`${NAMES[id]}, back to the shelf`}>
+        <b>{NAMES[id]}</b>
         <span>
           {gallons(state.tank.capacity)}, {old === 'new' ? old : `${old} old`}
         </span>

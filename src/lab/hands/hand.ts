@@ -1,7 +1,7 @@
 import { DEFAULT_CONFIG, applyAction, type Action, type SimulationState } from '../../index.js';
 import type { Chore, Keeper } from '../../keeper/index.js';
 import type { Species } from '../draw/catalogue.js';
-import type { GaugeId } from './gauges.js';
+import type { GaugeId } from '../bands/gauges.js';
 
 /** One thing about an act a reader can set. Setting it hands back the act's settings with that changed. */
 export type Control<S> =

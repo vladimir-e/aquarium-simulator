@@ -27,7 +27,7 @@ import {
 } from '../../index.js';
 import { celsius, fahrenheit, hourName } from '../figures.js';
 import type { DeviceId } from '../terms.js';
-import { sayWithUnit } from './gauges.js';
+import { sayWithUnit } from '../bands/gauges.js';
 import { hand, picks, withCurrent, type Control, type Hand } from './hand.js';
 
 /** Whether the filter has media to open: one never fitted has neither dirt nor bacteria on it. */

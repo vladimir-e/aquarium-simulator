@@ -47,7 +47,6 @@ test('an act left while its two days run and taken up again still gets them', as
 
 test('the water can always be changed, off the tank itself or the panel', async ({ page }) => {
   await open(page, 'bare');
-  await expect(page.getByRole('button', { name: /^Change \d+% of the water/ })).toHaveCount(0);
   const line = page.getByRole('slider', { name: 'Waterline' });
   await line.focus();
   await page.keyboard.press('ArrowDown');
@@ -105,14 +104,34 @@ test('a water change is dragged on the waterline', async ({ page }) => {
   const after = await page.getByRole('row', { name: /Nitrate/ }).getByRole('cell').nth(1).innerText();
   await expect(page.getByRole('img', { name: /over the next two days/ }).locator('path')).toHaveCount(3);
   await page.getByRole('button', { name: 'Change the water', exact: true }).click();
-  await expect(page.getByRole('button', { name: `nitrate ${after} to` })).toBeVisible();
+  await page.getByRole('button', { name: 'Cycle', exact: true }).click();
+  await expect(page.getByRole('img', { name: `Nitrate, ${after} ppm` })).toBeVisible();
+});
+
+test('nothing is pushed on a tank with nothing wrong, and what mends one opens on the figure it is for', async ({ page }) => {
+  await open(page, 'bare');
+  await expect(page.getByRole('button', { name: /^Start the filter/ })).toBeVisible();
+  await act(page, 'Add snails or shrimp', 'Put them in');
+  const hands = page.getByRole('region', { name: 'Your hands' });
+  await expect(hands.locator('button.lead')).toHaveCount(0);
+
+  await page.getByRole('button', { name: /more$/ }).click();
+  await page.getByRole('button', { name: /^Dose ammonia/ }).click();
+  await page.getByRole('slider', { name: 'Ammonia' }).fill('5');
+  await page.getByRole('button', { name: 'Dose it', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'What stands out' })).toContainText('your hands');
+  await expect(hands.locator('button.lead')).toContainText('mmonia', { timeout: 20_000 });
+  const figure = (await hands.locator('button.lead .figure').innerText()).match(/^(free )?ammonia/)![0];
+  await hands.locator('button.lead').click();
+  await expect(page.locator('tr[data-followed]')).toContainText(new RegExp(`^${figure}`, 'i'));
 });
 
 test('a finger drags it too', async ({ browser }) => {
   const context = await browser.newContext({ hasTouch: true, viewport: { width: 1180, height: 820 } });
   const page = await context.newPage();
   await openStocked(page);
-  await page.getByRole('button', { name: /^Change \d+% of the water/ }).tap();
+  await page.getByRole('button', { name: /more$/ }).tap();
+  await page.getByRole('button', { name: /^Change water/ }).tap();
   await expect(page.getByRole('heading', { name: /^Change \d+% of the water/ })).toBeVisible();
   const line = page.getByRole('slider', { name: 'Waterline' });
   const from = Number(await line.getAttribute('aria-valuenow'));

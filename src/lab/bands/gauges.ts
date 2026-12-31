@@ -11,10 +11,14 @@ export interface Gauge {
   /** The engine's own reading behind it, and what turns that into this. */
   of?: ReadingId;
   convert?: (value: number) => number;
+  /** The engine's reading whose band it is held to, where that is not its own. */
+  heldTo?: ReadingId;
 }
 
 /** Engine units to a billion cells. */
 const CELLS_PER_BILLION = 1000;
+
+export const bandedBy = ({ heldTo, of }: Gauge): ReadingId | undefined => heldTo ?? of;
 
 const reading = (id: ReadingId, name: string, unit: string, digits: number, convert = (v: number): number => v): Gauge => ({
   name,
@@ -30,10 +34,21 @@ const reading = (id: ReadingId, name: string, unit: string, digits: number, conv
 
 const figure = (name: string, unit: string, digits: number, read: (state: SimulationState) => number): Gauge => ({ name, unit, digits, read });
 
+const weakest = (name: string, heldTo: ReadingId, conditions: (state: SimulationState) => number[]): Gauge => ({
+  name,
+  unit: '%',
+  digits: 0,
+  heldTo,
+  read: (state): number | null => {
+    const all = conditions(state);
+    return all.length === 0 ? null : Math.min(...all);
+  },
+});
+
 const inBed = (name: string, nutrient: 'nitrate' | 'phosphate' | 'potassium' | 'iron'): Gauge =>
   figure(name, 'mg', 0, ({ equipment }) => equipment.substrate.nutrients[nutrient]);
 
-const billions = (units: number): number => units / CELLS_PER_BILLION;
+export const billions = (units: number): number => units / CELLS_PER_BILLION;
 const gallonsOf = (liters: number): number => liters / LITERS_PER_GALLON;
 
 export const GAUGES = {
@@ -84,6 +99,7 @@ export const GAUGES = {
   fry: reading('fry', 'Fry', '', 0),
   fishWeight: figure('Fish, together', 'g', 1, ({ fish }) => totalFishMass(fish)),
   fishCondition: reading('fish_health', 'Fish condition', '%', 0),
+  weakestFish: weakest('Weakest fish', 'fish_health', ({ fish }) => fish.map(({ health }) => health)),
   fishFed: reading('fish_reserve', 'Fish well fed', '%', 0),
   crawlers: figure('Snails and shrimp', '', 0, ({ colonies }) => colonies.reduce((sum, colony) => sum + headCount(colony), 0)),
   crawlerCondition: {
@@ -93,6 +109,7 @@ export const GAUGES = {
   plants: reading('plants', 'Plants', '', 0),
   plantSize: figure('Plants, full grown', '', 1, (state) => READINGS.plant_size.read(state) / 100),
   plantCondition: reading('plant_cond', 'Plant condition', '%', 0),
+  weakestPlant: weakest('Weakest plant', 'plant_cond', ({ plants }) => plants.map(({ condition }) => condition)),
   cover: reading('cover', 'Floor covered', '%', 0, (share) => share * 100),
   pieces: figure('Stone and wood', '', 0, ({ equipment }) => equipment.hardscape.items.length),
 } satisfies Record<string, Gauge>;
@@ -104,6 +121,9 @@ export type Reads = Record<GaugeId, number | null>;
 
 export const readAll = (state: SimulationState): Reads =>
   Object.fromEntries(GAUGE_IDS.map((id) => [id, GAUGES[id].read(state)])) as Reads;
+
+/** A figure as it is shown and judged: at its gauge's precision. */
+export const shown = (id: GaugeId, value: number): number => Number(value.toFixed(GAUGES[id].digits));
 
 /** A figure at its gauge's precision, without its unit. */
 export function say(id: GaugeId, value: number | null | undefined): string {

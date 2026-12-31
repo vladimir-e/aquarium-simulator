@@ -4,14 +4,16 @@ import { READING_IDS } from '../../readings/index.js';
 import { openKeeper } from '../../keeper/index.js';
 import { PRESETS } from '../../presets/index.js';
 import { ledger, passHour } from '../../readings/index.js';
-import { GAUGES } from '../hands/gauges.js';
+import { GAUGES } from '../bands/gauges.js';
 import { STOCKS, hourFrom, type LastHour } from '../tank/hour.js';
 import { freshTank } from '../tank/tank.js';
 import type { LabTank } from '../terms.js';
 import { BUSY } from '../testing.js';
-import { causeOf, knowsCause } from './causes.js';
+import { AMOUNTS } from './amounts.js';
+import { CAUSES, causeOf } from './causes.js';
 import { flowsOf, widthsOf } from './flows.js';
-import { LENSES, LENS_IDS, lensOf } from './lenses.js';
+import { JUDGED } from './judging.js';
+import { LENSES, LENS_IDS, lensFor, lensOf } from './lenses.js';
 
 const TANKS: LabTank[] = [BUSY, ...PRESETS.map(({ id }) => freshTank(id))];
 
@@ -30,8 +32,24 @@ it('every reading the engine records belongs to one lens', () => {
   expect([...claimed].sort()).toEqual([...READING_IDS].sort());
 });
 
+it('every figure that can be wrong is wrong in one lens', () => {
+  expect(JUDGED.map((gauge) => [gauge, LENS_IDS.includes(lensFor(gauge))])).toEqual(JUDGED.map((gauge) => [gauge, true]));
+});
+
+it('nitrogen is told by its own weight: what leaves one of its forms is what the next takes in', () => {
+  const amount = (hour: LastHour, stock: 'ammonia' | 'nitrite' | 'nitrate', side: 'feeds' | 'drains', guild: string): number =>
+    sum(hour.ledgers[stock][side].filter(({ cause }) => cause === `nitrogen-cycle-${guild}`).map((row) => row.amount)) * AMOUNTS[stock].per;
+  const burning = HOURS.filter(({ hour }) => amount(hour, 'nitrite', 'drains', 'nob') > 0);
+  expect(burning.length).toBeGreaterThan(0);
+  for (const { hour } of burning) {
+    expect(amount(hour, 'nitrate', 'feeds', 'nob') / amount(hour, 'nitrite', 'drains', 'nob')).toBeCloseTo(1, 6);
+    const made = amount(hour, 'nitrite', 'feeds', 'aob') + amount(hour, 'nitrate', 'feeds', 'aob');
+    expect(made / amount(hour, 'ammonia', 'drains', 'aob')).toBeCloseTo(1, 6);
+  }
+});
+
 it('every cause has its words', () => {
-  const unknown = HOURS.flatMap(({ hour }) => STOCKS.flatMap((stock) => [...hour.ledgers[stock].feeds, ...hour.ledgers[stock].drains])).filter((row) => !knowsCause(row));
+  const unknown = HOURS.flatMap(({ hour }) => STOCKS.flatMap((stock) => [...hour.ledgers[stock].feeds, ...hour.ledgers[stock].drains])).filter((row) => !(causeOf(row) in CAUSES));
   expect([...new Set(unknown.map(causeOf))]).toEqual([]);
 });
 

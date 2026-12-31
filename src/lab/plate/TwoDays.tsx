@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react';
-import { limitOf, type Edges } from '../hands/bands.js';
-import { GAUGES, say, type GaugeId } from '../hands/gauges.js';
+import { limitOf, type Edges } from '../bands/bands.js';
+import { GAUGES, say, type GaugeId } from '../bands/gauges.js';
 import { HOURS_AHEAD } from '../hands/forecast.js';
 import { hourName } from '../figures.js';
 

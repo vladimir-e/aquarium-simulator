@@ -83,6 +83,17 @@
   color: var(--ink-2);
 }
 
+.shelf-label .line:not([data-severity='safe']) {
+  color: var(--alizarin);
+}
+
+.shelf-label .stain {
+  position: static;
+  display: inline-block;
+  margin-right: 5px;
+  vertical-align: -1px;
+}
+
 .shelf-tank a:is(:hover, :active) b {
   color: var(--alcian-deep);
 }

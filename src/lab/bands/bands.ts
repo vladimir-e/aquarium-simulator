@@ -7,18 +7,20 @@ import {
   OXYGEN_EDGE,
   alertLines,
   waterLevelAlertLine,
+  type Colony,
+  type Fish,
   type SimulationState,
 } from '../../index.js';
 import { TABLE, bandOf, shareOf, type TableReading } from '../../cli/scenarios/readings.js';
 import { ANIMALS, type AnimalSpecies } from '../draw/catalogue.js';
 import { fahrenheit } from '../figures.js';
-import { GAUGES, GAUGE_IDS, type Gauge, type GaugeId } from './gauges.js';
+import { GAUGES, GAUGE_IDS, bandedBy, shown, type Gauge, type GaugeId } from './gauges.js';
 
-/** One end of a figure's band: worth watching past `watch`, past `alert` in trouble. `who` it is the range of, where it is a species' own. */
+/** One end of a figure's band: worth watching past `watch`, past `alert` in trouble. `who` it is the range of, where it is a species' own: all of them that share it. */
 export interface Edge {
   watch: number;
   alert: number;
-  who?: AnimalSpecies;
+  who?: readonly AnimalSpecies[];
 }
 
 export type Side = 'low' | 'high';
@@ -26,6 +28,18 @@ export type Edges = Partial<Record<GaugeId, { [S in Side]?: Edge }>>;
 
 /** Where something in the tank starts to be harmed: a species past its own range at once, a reading at its alert line. */
 export const limitOf = ({ watch, alert, who }: Edge): number => (who ? watch : alert);
+
+/** Who a tank's figures are judged for, and what else a band is worked out from. */
+export interface Kept {
+  fish: readonly Pick<Fish, 'species' | 'hardinessOffset'>[];
+  colonies: readonly Pick<Colony, 'species'>[];
+  plants: number;
+  liters: number;
+}
+
+const keptIn = ({ fish, colonies, plants, tank }: SimulationState): Kept => ({ fish, colonies, plants: plants.length, liters: tank.capacity });
+
+const linesFor = ({ fish, colonies }: Kept): ReturnType<typeof alertLines> => alertLines({ fish, colonies } as SimulationState);
 
 type Range = readonly [number, number];
 
@@ -36,10 +50,10 @@ const FULL = 100;
 const LEVEL_WATCHED = 0.2;
 
 /** A band as the table has it, turned from the unit it prints into a gauge's. */
-function ofTable(row: TableReading, { convert = (v): number => v, unit }: Gauge, state: SimulationState): { [S in Side]?: Edge } {
-  const band = bandOf(row, alertLines(state));
+function ofTable(row: TableReading, { convert = (v): number => v, unit }: Gauge, kept: Kept): { [S in Side]?: Edge } {
+  const band = bandOf(row, linesFor(kept));
   if (!band || shareOf(row)) return {};
-  const printed = (value: number): number => row.shown?.(value, state.tank.capacity) ?? value;
+  const printed = (value: number): number => row.shown?.(value, kept.liters) ?? value;
   const [origin, step] = [printed(0), printed(1) - printed(0)];
   const own = (edge: number): number => convert((edge - origin) / step);
   const [[low, high], [lowest, highest]] = [band.green, band.amber];
@@ -53,8 +67,8 @@ function ofTable(row: TableReading, { convert = (v): number => v, unit }: Gauge,
 function shared(species: AnimalSpecies[], range: (of: AnimalSpecies) => Range, table: { [S in Side]?: Edge }): { [S in Side]?: Edge } {
   if (species.length === 0) return {};
   const tightest = (end: 0 | 1, sign: 1 | -1): Edge => {
-    const who = species.reduce((a, b) => (sign * range(b)[end] > sign * range(a)[end] ? b : a));
-    const watch = range(who)[end];
+    const watch = sign * Math.max(...species.map((of) => sign * range(of)[end]));
+    const who = species.filter((of) => range(of)[end] === watch);
     const alert = table[end === 0 ? 'low' : 'high']?.alert ?? watch;
     return { watch, alert: sign === 1 ? Math.min(watch, alert) : Math.max(watch, alert), who };
   };
@@ -72,8 +86,8 @@ export const RANGES = {
 } satisfies Partial<Record<GaugeId, (of: AnimalSpecies) => Range>>;
 
 /** The engine raises its own alarm at these, whatever a table calls amber. */
-function alarms(state: SimulationState): Partial<Record<GaugeId, { side: Side; at: number }>> {
-  const lines = alertLines(state);
+function alarms(kept: Kept): Partial<Record<GaugeId, { side: Side; at: number }>> {
+  const lines = linesFor(kept);
   const over = (at: number): { side: Side; at: number } => ({ side: 'high', at });
   return {
     freeAmmonia: over(lines.ammonia),
@@ -93,43 +107,60 @@ const levelBand = (): { low: Edge } => {
 };
 
 const inTable = (id: GaugeId): TableReading | undefined => {
-  const { of }: Gauge = GAUGES[id];
+  const of = bandedBy(GAUGES[id]);
   return TABLE.find((row) => row.id === of);
 };
 
 /** Banded for a planted floor the keeper means to fill, which nothing in a tank says. */
 const UNJUDGED: readonly GaugeId[] = ['cover'];
 
+/** What harms animals and feeds plants, or that plants make for themselves: a cycle run without fish is no alarm. */
+const ANIMALS_MIND: readonly (readonly [GaugeId, Side])[] = [
+  ['ammonia', 'high'],
+  ['freeAmmonia', 'high'],
+  ['nitrite', 'high'],
+  ['co2', 'high'],
+  ['oxygen', 'low'],
+];
+
 /**
- * Where each figure of this tank leaves its band, for what lives in it. An empty
+ * Where each figure of a tank leaves its band, for who is kept in it. An empty
  * tank has nobody to be out of a band for, and is judged by its waterline alone.
  */
-export function edgesOf(state: SimulationState): Edges {
-  const species = [...new Set([...state.fish, ...state.colonies].map((one) => one.species))];
+export function edgesFor(kept: Kept): Edges {
+  const species = [...new Set([...kept.fish, ...kept.colonies].map((one) => one.species))];
   const edges: Edges = { level: levelBand() };
-  if (species.length + state.plants.length === 0) return edges;
+  if (species.length + kept.plants === 0) return edges;
 
   for (const id of GAUGE_IDS) {
     const row = inTable(id);
-    if (row && !UNJUDGED.includes(id)) edges[id] = ofTable(row, GAUGES[id], state);
+    if (row && !UNJUDGED.includes(id)) edges[id] = ofTable(row, GAUGES[id], kept);
   }
   for (const [id, range] of Object.entries(RANGES) as [keyof typeof RANGES, (of: AnimalSpecies) => Range][]) {
     edges[id] = shared(species, range, edges[id] ?? {});
   }
-  for (const [id, { side, at }] of Object.entries(alarms(state)) as [GaugeId, { side: Side; at: number }][]) {
+  for (const [id, { side, at }] of Object.entries(alarms(kept)) as [GaugeId, { side: Side; at: number }][]) {
     const watch = edges[id]?.[side]?.watch ?? at;
     edges[id] = { ...edges[id], [side]: { watch: side === 'low' ? Math.max(watch, at) : Math.min(watch, at), alert: at } };
   }
+  if (species.length === 0) for (const [id, side] of ANIMALS_MIND) delete edges[id]?.[side];
+  return edges;
+}
+
+const known = new WeakMap<SimulationState, Edges>();
+
+export function edgesOf(state: SimulationState): Edges {
+  const edges = known.get(state) ?? edgesFor(keptIn(state));
+  known.set(state, edges);
   return edges;
 }
 
 /** Which side of its band a figure stands past, by the line `of` each edge, judged at the precision it is shown to. */
 function sidePast(id: GaugeId, value: number | null | undefined, edges: Edges, of: (edge: Edge) => number): Side | null {
   if (value === null || value === undefined) return null;
-  const rounded = (n: number): number => Number(n.toFixed(GAUGES[id].digits));
   const { low, high } = edges[id] ?? {};
-  if (low && rounded(value) < rounded(of(low))) return 'low';
-  return high && rounded(value) > rounded(of(high)) ? 'high' : null;
+  if (low && shown(id, value) < shown(id, of(low))) return 'low';
+  return high && shown(id, value) > shown(id, of(high)) ? 'high' : null;
 }
 
 /** Which side of what lives here can stand a figure is past. */
@@ -150,10 +181,18 @@ export function severityOf(id: GaugeId, value: number | null | undefined, edges:
 
 const RANK: Record<Severity, number> = { safe: 0, watch: 1, alert: 2 };
 
+const COUNTS: Partial<Record<number, string>> = { 3: 'three', 4: 'four', 5: 'five', 6: 'six', 7: 'seven' };
+
 export const worst = (severities: Iterable<Severity | null>): Severity => {
   let found: Severity = 'safe';
   for (const each of severities) if (each && RANK[each] > RANK[found]) found = each;
   return found;
 };
 
-export const kin = (species: AnimalSpecies): string => ANIMALS[species].many;
+/** Some species together, as the subject of what they all need. */
+export function kin(species: readonly AnimalSpecies[]): string {
+  const names = species.map((one) => ANIMALS[one].many);
+  return names.length > 2 ? `${COUNTS[names.length] ?? names.length} of the species here` : names.join(' and ');
+}
+
+export const theKin = (species: readonly AnimalSpecies[]): string => (species.length > 2 ? kin(species) : `the ${kin(species)}`);

@@ -31,7 +31,7 @@ export async function act(page: Page, name: string, confirm: string): Promise<vo
   await page.getByRole('button', { name: confirm, exact: true }).click();
 }
 
-/** An empty tank with fish just put in it. Nothing is wrong with it yet, so a water change is what it wants first. */
+/** An empty tank with fish just put in it. */
 export async function openStocked(page: Page): Promise<void> {
   await open(page, 'bare');
   await act(page, 'Add fish', 'Put them in');

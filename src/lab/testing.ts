@@ -1,11 +1,14 @@
 import type { StoreApi } from 'zustand';
 import { DEFAULT_CONFIG, applyAction, bloomCoverage, createSimulation, frySize, type Action, type SimulationConfig, type SimulationState } from '../index.js';
-import type { PresetId } from '../presets/index.js';
+import { historyOf } from '../keeper/index.js';
+import { PRESETS, type PresetId } from '../presets/index.js';
 import type { Pen } from './draw/pen.js';
 import { createLab, type Lab } from './tank/lab.js';
 import type { RunTank } from './tank/runner.js';
-import { freshTank } from './tank/tank.js';
+import { freshTank, openFresh } from './tank/tank.js';
 import type { LabTank } from './terms.js';
+
+await Promise.all(PRESETS.map(({ id }) => openFresh(id)));
 
 /** Where a canvas throws: at which arguments of a call it takes no number under nothing. */
 const RADII: Record<string, readonly number[]> = { arc: [2], ellipse: [2, 3], arcTo: [4], createRadialGradient: [2, 5], roundRect: [4] };
@@ -56,6 +59,17 @@ const acted = (tank: SimulationState, ...actions: Action[]): SimulationState =>
 
 export const fishOf = (count: number, species: Extract<Action, { type: 'addFish' }>['species']): Action[] =>
   Array.from({ length: count }, () => ({ type: 'addFish', species, size: 60 }));
+
+/** A tank as the lab holds it, from its state and as much of its record as a test writes. */
+export const labTankOf = (state: SimulationState, own: Partial<LabTank> = {}): LabTank => ({
+  state,
+  keeper: { schedule: [] },
+  taken: [],
+  history: historyOf(state, DEFAULT_CONFIG),
+  hour: null,
+  done: [],
+  ...own,
+});
 
 export const BUSY_ID: PresetId = 'overcrowded';
 

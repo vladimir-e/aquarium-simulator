@@ -61,6 +61,25 @@ test('each system can be followed on the tank, and stays followed on the next', 
   await expect(page.getByRole('button', { name: LENSES.life.name, exact: true })).toHaveAttribute('aria-pressed', 'true');
 });
 
+test('a tank opens on the lens of what the shelf says of it, until another is picked', async ({ page }) => {
+  await page.goto('/');
+  const labels = page.locator('.shelf-label .line');
+  await expect(labels).toHaveCount(PRESETS.length);
+  const finding = page.getByRole('region', { name: 'What stands out' });
+  for (const { id } of PRESETS.slice(0, 4)) {
+    const link = page.locator(`a[href$="/tank/${id}"]`);
+    const says = await link.locator('.line').innerText();
+    await link.click();
+    await expect(finding.getByRole('heading')).toHaveText(says);
+    await page.getByRole('link', { name: /back to the shelf/ }).click();
+  }
+  await open(page, LIVED_IN);
+  for (const id of LENS_IDS) {
+    await page.getByRole('button', { name: LENSES[id].name, exact: true }).click();
+    await expect(finding).toHaveAttribute('data-lens', id);
+  }
+});
+
 test('an opened tank has its thirty days on the recorder and says what stands out', async ({ page }) => {
   await open(page, 'community');
   const traces = page.getByRole('img', { name: 'The last thirty days' }).locator('.ink');
@@ -128,6 +147,12 @@ test('says so where the hours cannot be run, and carries on once they can', asyn
   await expect(page.getByText('3:00 pm')).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled();
+});
+
+test('says so where a tank’s record does not load', async ({ page }) => {
+  await page.route(new RegExp(`/${LIVED_IN}-[^/]*\\.js$`), (route) => route.abort());
+  await page.goto(`/#/tank/${LIVED_IN}`);
+  await expect(page.getByRole('alert')).toContainText('did not load');
 });
 
 test('a tank that holds still goes dark with its lamp', async ({ browser }) => {

@@ -1,5 +1,5 @@
 import type { ReadingId } from '../../readings/index.js';
-import type { GaugeId } from '../hands/gauges.js';
+import { GAUGES, bandedBy, type GaugeId } from '../bands/gauges.js';
 import type { Stock } from '../tank/hour.js';
 
 /** Where in or about the tank a flow comes from or goes to. */
@@ -80,6 +80,8 @@ const ANIMALS_BREATHE = ['fish-respiration', 'fish-digestion', 'fish-broods', 'c
 const changed = (stock: Stock): FlowSpec[] => [
   { id: `${stock}-brought`, says: 'What the keeper brought', tag: 'the keeper', stock, side: 'feeds', of: ['keeper'], from: ['rim'], to: { vessel: gaugeOf(stock) } },
   { id: `${stock}-changed`, says: 'What the keeper took out', tag: 'changed out', stock, side: 'drains', of: ['keeper'], from: { vessel: gaugeOf(stock) }, to: ['rim'] },
+  { id: `${stock}-given`, says: 'What your hands brought', tag: 'your hands', stock, side: 'feeds', of: ['hand'], from: ['rim'], to: { vessel: gaugeOf(stock) } },
+  { id: `${stock}-taken`, says: 'What your hands took out', tag: 'your hands', stock, side: 'drains', of: ['hand'], from: { vessel: gaugeOf(stock) }, to: ['rim'] },
 ];
 
 const GAUGE_OF = {
@@ -189,7 +191,7 @@ export const LENSES = {
       { id: 'soilReserve', at: [0.3, 0.2] },
     ],
     flows: [
-      { id: 'kh-animals', says: 'What fish, snails and shrimp breathe out', stock: 'kh', side: 'feeds', of: ['gill-excretion'], from: ['animals'], to: { vessel: 'kh' }, bow: 0.2 },
+      { id: 'kh-animals', says: 'Ammonia off the gills of fish, snails and shrimp, which adds carbonate', stock: 'kh', side: 'feeds', of: ['gill-excretion'], from: ['animals'], to: { vessel: 'kh' }, bow: 0.2 },
       { id: 'kh-rot', says: 'Rot', tag: 'rot', stock: 'kh', side: 'feeds', of: ['decomposition'], from: ['bed'], to: { vessel: 'kh' }, bow: -0.1 },
       { id: 'kh-plants', says: 'Plants taking nitrate', tag: 'plants taking nitrate', stock: 'kh', side: 'feeds', of: ['uptake'], from: TO_PLANTS, to: { vessel: 'kh' }, bow: 0.16 },
       { id: 'kh-given', says: 'Out of the soil', tag: 'out of the soil', stock: 'kh', side: 'feeds', of: ['substrate-buffer'], from: ['bed'], to: { vessel: 'kh' }, bow: -0.1 },
@@ -265,21 +267,22 @@ export const LENSES = {
     ],
     vessels: [
       { id: 'food', stock: 'food', at: [-0.34, 0.82], name: 'Food' },
-      { id: 'fishCondition', at: [-0.1, 0.82] },
+      { id: 'weakestFish', at: [-0.1, 0.82] },
       { id: 'crawlerCondition', at: [0.12, 0.82], name: 'Snails, shrimp' },
-      { id: 'plantCondition', at: [0.33, 0.78] },
+      { id: 'weakestPlant', at: [0.33, 0.78] },
     ],
     flows: [
       { id: 'fed', says: 'What the keeper fed', tag: 'fed', stock: 'food', side: 'feeds', of: ['keeper', 'auto-feeder'], from: ['rim'], to: { vessel: 'food' } },
+      { id: 'food-given', says: 'What your hands fed', tag: 'your hands', stock: 'food', side: 'feeds', of: ['hand'], from: ['rim'], to: { vessel: 'food' } },
       { id: 'eaten', says: 'Eaten', tag: 'eaten', stock: 'food', side: 'drains', of: ['feeding'], from: { vessel: 'food' }, to: ['animals'], bow: 0.16 },
       { id: 'left', says: 'Left to settle and rot', tag: 'left to rot', stock: 'food', side: 'drains', of: ['decomposition', 'settling', 'filter'], from: { vessel: 'food' }, to: ['bed'], bow: 0.14 },
     ],
     leaders: ['species'],
     most: 2,
     trace: [
-      { gauge: 'fishCondition', label: 'Fish', unit: 'condition' },
+      { gauge: 'fishCondition', label: 'Fish', unit: 'average' },
       { gauge: 'crawlerCondition', label: 'Crew', unit: 'condition' },
-      { gauge: 'plantCondition', label: 'Plants', unit: 'condition' },
+      { gauge: 'plantCondition', label: 'Plants', unit: 'average' },
     ],
   },
 } as const satisfies Record<string, Lens>;
@@ -287,3 +290,9 @@ export const LENSES = {
 export type LensId = keyof typeof LENSES;
 export const LENS_IDS = Object.keys(LENSES) as LensId[];
 export const lensOf = (id: LensId): Lens => LENSES[id];
+
+/** The lens a banded figure is read in. */
+export function lensFor(gauge: GaugeId): LensId {
+  const reading = bandedBy(GAUGES[gauge])!;
+  return LENS_IDS.find((id) => lensOf(id).readings.includes(reading))!;
+}

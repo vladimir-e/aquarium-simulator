@@ -4,12 +4,13 @@ import { DEFAULT_CONFIG } from '../../index.js';
 import { SAMPLE_HOUR, runForward } from '../../keeper/index.js';
 import { READINGS } from '../../readings/index.js';
 import { PRESETS, openPreset } from '../../presets/index.js';
-import { readAll } from '../hands/gauges.js';
+import { readAll } from '../bands/gauges.js';
 import { carryOn } from '../hands/keeping.js';
 import { createLab, showsNight, type Lab } from './lab.js';
 import type { RunTank } from './runner.js';
 import { SAMPLE_EVERY } from './sampling.js';
 import type { SavedTanks, Saves } from './saves.js';
+import '../testing.js';
 import { KEPT_LOGS, carried, fromSave, freshTank, toSave } from './tank.js';
 
 const ID = 'starter-kit';

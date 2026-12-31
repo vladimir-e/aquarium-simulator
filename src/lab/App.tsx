@@ -1,10 +1,22 @@
 import type { ReactElement } from 'react';
 import { Redirect, Route, Router, Switch } from 'wouter';
 import { useHashLocation } from 'wouter/use-hash-location';
-import { PRESETS } from '../presets/index.js';
+import { PRESETS, type PresetId } from '../presets/index.js';
 import { Plate } from './plate/Plate.js';
 import { Shelf } from './shelf/Shelf.js';
+import { useFresh } from './tank/useFresh.js';
 import { Stage } from './theme/Stage.js';
+
+/** A tank's plate, once its record is here. */
+function Opened({ id }: { id: PresetId }): ReactElement {
+  const fresh = useFresh(id);
+  if (fresh !== 'lost' && fresh !== null) return <Plate id={id} />;
+  return (
+    <main className="opening" aria-busy={fresh === null}>
+      {fresh === 'lost' && <p role="alert">This tank did not load. Reload the page to try again.</p>}
+    </main>
+  );
+}
 
 export function App(): ReactElement {
   return (
@@ -15,7 +27,7 @@ export function App(): ReactElement {
           <Route path="/tank/:id">
             {({ id }) => {
               const preset = PRESETS.find((known) => known.id === id);
-              return preset ? <Plate key={preset.id} id={preset.id} /> : <Redirect to="/" />;
+              return preset ? <Opened key={preset.id} id={preset.id} /> : <Redirect to="/" />;
             }}
           </Route>
           <Route>

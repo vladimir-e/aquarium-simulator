@@ -1,4 +1,4 @@
-import { GAUGE_IDS, readAll, type GaugeId, type Reads } from './gauges.js';
+import { GAUGE_IDS, readAll, type GaugeId, type Reads } from '../bands/gauges.js';
 import { live, type Life } from './keeping.js';
 
 /** How far past an act its consequences are run. */

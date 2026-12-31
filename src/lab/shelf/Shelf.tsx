@@ -6,10 +6,13 @@ import type { Shot } from '../scene/camera.js';
 import { TankView } from '../scene/TankView.js';
 import { useLab } from '../tank/context.js';
 import { age, day, gallons } from '../figures.js';
-import { freshTank } from '../tank/tank.js';
+import { findingOf } from '../lenses/finding.js';
+import { freshState } from '../tank/tank.js';
+import { useFresh } from '../tank/useFresh.js';
+import type { LabTank } from '../terms.js';
 import { Mark } from '../theme/Mark.js';
 import { fittedTo } from '../hands/record.js';
-import { CAPTIONS, SHELVES } from './captions.js';
+import { NAMES, SHELVES } from './captions.js';
 import './shelf.css';
 
 /** Pixels to the inch, for every tank here and everything in them. */
@@ -68,16 +71,32 @@ function StartOver({ id, from }: { id: PresetId; from: number }): ReactElement {
   );
 }
 
+/** What stands out in a tank, with the fill of how badly. */
+function Told({ tank }: { tank: LabTank }): ReactElement {
+  const { severity, sentence } = useMemo(() => findingOf(tank), [tank]);
+  return (
+    <span className="label line" data-severity={severity}>
+      {severity !== 'safe' && <i className="stain" data-severity={severity} />}
+      {sentence}
+    </span>
+  );
+}
+
+const NOTHING_DONE: LabTank['done'] = [];
+
 function ShelfTank({ id, spot }: { id: PresetId; spot: Spot }): ReactElement {
   const kept = useLab((lab) => lab.tanks[id]);
-  const grown = useMemo(() => freshTank(id), [id]);
-  const { state, done } = kept ?? grown;
-  const { name, line } = CAPTIONS[id];
-  const carriedOn = done.length > 0 || state.tick - grown.state.tick >= 24;
+  const grown = freshState(id);
+  const fresh = useFresh(id);
+  const tank = kept ?? (fresh === 'lost' ? null : fresh);
+  const state = kept?.state ?? grown;
+  const done = kept?.done ?? NOTHING_DONE;
+  const name = NAMES[id];
+  const carriedOn = done.length > 0 || state.tick - grown.tick >= 24;
   const fitted = useMemo(() => fittedTo(id, { state, done }), [id, state, done]);
   const shot = useMemo(() => {
     const box = boxOf(state.tank.capacity);
-    const outgrown = box.width / boxOf(grown.state.tank.capacity).width;
+    const outgrown = box.width / boxOf(grown.tank.capacity).width;
     return standing(box, spot.picture.height, INCH / Math.max(1, outgrown));
   }, [spot, state.tank.capacity, grown]);
   return (
@@ -89,12 +108,12 @@ function ShelfTank({ id, spot }: { id: PresetId; spot: Spot }): ReactElement {
           <span className="label">
             {gallons(state.tank.capacity)}, {carriedOn ? `day ${day(state)}` : age(state.tick)}
           </span>
-          {!carriedOn && <span className="label line">{line}</span>}
+          {tank && <Told tank={tank} />}
         </span>
       </Link>
       {carriedOn && (
-        <span className="shelf-again" style={{ top: spot.picture.height + 16 }}>
-          <StartOver id={id} from={day(grown.state)} />
+        <span className="shelf-again" style={{ top: spot.picture.height + 30 }}>
+          <StartOver id={id} from={day(grown)} />
         </span>
       )}
     </li>
@@ -109,7 +128,7 @@ export function Shelf(): ReactElement {
         const spots = spotsOn(
           shelf,
           shelf.tanks.map((id) => {
-            const { tank, equipment } = freshTank(id).state;
+            const { tank, equipment } = freshState(id);
             return { capacity: tank.capacity, beside: equipment.filter.enabled && equipment.filter.type === 'canister' };
           })
         );

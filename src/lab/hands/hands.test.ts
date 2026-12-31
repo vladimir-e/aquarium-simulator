@@ -5,11 +5,10 @@ import type { HandId, LabTank, Reach } from '../terms.js';
 import { BUSY as TANK, BUSY_ID as ID, fishOf, labWith, tankOf } from '../testing.js';
 import { DEVICE_IDS } from './devices.js';
 import { HOURS_AHEAD, forecast, type Forecast } from './forecast.js';
-import { GAUGES, GAUGE_IDS, readAll, sayWithUnit, type GaugeId } from './gauges.js';
+import { GAUGES, GAUGE_IDS, readAll, sayWithUnit, type GaugeId } from '../bands/gauges.js';
 import type { Control } from './hand.js';
 import { DAILY_VERBS, HANDS, MORE_VERBS, reached } from './index.js';
 import { carryOn, dueIn, lifeOf, live } from './keeping.js';
-import { leadFor } from './lead.js';
 
 const optionsOf = (control: Control<object>): object[] => {
   if (control.kind === 'pick') return control.options.map(({ to }) => to);
@@ -164,27 +163,3 @@ describe('a hand laid on a tank', () => {
     for (const entry of keeper.schedule) if ('every' in entry) expect(dueIn(entry, state.tick)).toBeLessThanOrEqual((entry.every + 1) * 24);
   });
 });
-
-describe('what comes first', () => {
-  const clean = tankOf({}, ...fishOf(6, 'neon_tetra'));
-  const keeper = { schedule: [{ every: 7, action: { type: 'waterChange' as const, amount: 0.25 } }] };
-
-  it('is a water change while nothing is wrong, with what it does to nitrate', () => {
-    expect(leadFor(clean, keeper)).toMatchObject({ reach: { hand: 'waterChange' }, title: 'Change 25% of the water', result: expect.stringMatching(/^nitrate /) });
-  });
-
-  it('is the dead while there are any', () => {
-    expect(leadFor(TANK.state, TANK.keeper)?.reach.hand).toBe('removeBodies');
-  });
-
-  it('is a filter for a tank with nothing in it', () => {
-    expect(leadFor(tankOf({ filter: { enabled: false } }), { schedule: [] })?.reach.hand).toBe('filter');
-  });
-
-  it('is bottled ammonia for a filter with nobody in the tank, until there is some in it', () => {
-    const cycling = tankOf({ filter: { enabled: true, type: 'sponge' } });
-    expect(leadFor(cycling, { schedule: [] })?.reach.hand).toBe('doseAmmonia');
-    expect(leadFor(reached(cycling, { hand: 'doseAmmonia', settings: { ppm: 1 } }), { schedule: [] })).toBeNull();
-  });
-});
-

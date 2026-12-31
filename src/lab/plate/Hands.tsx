@@ -2,12 +2,12 @@ import { useMemo, type ReactElement } from 'react';
 import type { PresetId } from '../../presets/index.js';
 import { CHIP, DEVICES, DEVICE_IDS, isRunning } from '../hands/devices.js';
 import { DAILY_VERBS, HANDS, MORE_VERBS } from '../hands/index.js';
-import { leadFor } from '../hands/lead.js';
 import { fittedTo, lastDone } from '../hands/record.js';
 import { useLab } from '../tank/context.js';
 import { ago } from '../figures.js';
 import type { DeviceId, HandId, LabTank } from '../terms.js';
 import { Icon } from './Icon.js';
+import { useLead } from './useLead.js';
 
 /** Chips the panel has room for; past them the last one counts the rest. */
 const MOST_CHIPS = 8;
@@ -42,7 +42,8 @@ export function rack(id: PresetId, tank: LabTank): { device: DeviceId; reads: st
 
 export function Hands({ id, tank, ready }: { id: PresetId; tank: LabTank; ready: boolean }): ReactElement {
   const { reach, reachFor, show } = useLab((lab) => lab);
-  const lead = useMemo(() => leadFor(tank.state, tank.keeper), [tank.state, tank.keeper]);
+  const lead = useLead(tank);
+  const { reach: advised, gauge, title, result } = lead;
   const verbs = useMemo(() => DAILY_VERBS.map((verb) => ({ verb, ...standing(tank, verb) })), [tank]);
   const devices = useMemo(() => rack(id, tank), [id, tank]);
   const shown = devices.length > MOST_CHIPS ? devices.slice(0, MOST_CHIPS - 1) : devices;
@@ -51,14 +52,21 @@ export function Hands({ id, tank, ready }: { id: PresetId; tank: LabTank; ready:
   return (
     <section className="panel hands" aria-label="Your hands">
       <h2>Your hands</h2>
-      {lead && (
-        <button className="lead" disabled={!ready} onClick={() => reach(lead.reach)}>
-          <Icon of={lead.reach.hand} size={26} />
+      {advised ? (
+        <button className="lead" disabled={!ready} onClick={() => reach(advised, gauge ?? undefined)}>
+          <Icon of={advised.hand} size={26} />
           <span>
-            <b>{lead.title}</b>
-            <span className="figure">{lead.result}</span>
+            <b>{title}</b>
+            <span className="figure">{result}</span>
           </span>
         </button>
+      ) : (
+        <p className="lead" data-calm>
+          <span>
+            <b>{title}</b>
+            <span>{result}</span>
+          </span>
+        </p>
       )}
       <div className="verbs">
         {verbs.map(({ verb, can, says }) => (

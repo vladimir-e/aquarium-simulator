@@ -1,7 +1,8 @@
 import { memo, useId, useMemo, type ReactElement } from 'react';
 import type { PresetId } from '../../presets/index.js';
 import { LENS_IDS, lensOf, type LensId } from '../lenses/lenses.js';
-import { RECORDED_DAYS, filterStops, marksOf, traceOf, type Trace } from '../lenses/record.js';
+import { filterStops, marksOf, traceOf, type Trace } from '../lenses/record.js';
+import { RECORDED_DAYS } from '../lenses/standing.js';
 import { useLab } from '../tank/context.js';
 import { FORWARDS } from '../tank/lab.js';
 import type { LabTank } from '../terms.js';
@@ -15,68 +16,80 @@ const PAD = 3;
 
 const AXIS = [30, 20, 10];
 
-/** A trace as it is drawn, laid out from its last sample so that the hours since only shift it. */
-function lined(points: Trace['points'], from: number, y: (value: number) => number): string {
-  return points.map((run) => run.map(({ tick, value }, i) => `${i === 0 ? 'M' : 'L'}${((tick - from) * HOUR).toFixed(1)} ${y(value).toFixed(1)}`).join('')).join('');
-}
+const tenth = (pixels: number): number => Math.round(pixels * 10) / 10;
+
+type At = (point: { tick: number; value: number }) => string;
+
+const lined = (points: Trace['points'], at: At): string => points.map((run) => `M${run.map(at).join('L')}`).join('');
+
+/** Each run of a trace closed along one level. */
+const filled = (points: Trace['points'], at: At, x: (tick: number) => number, level: number): string =>
+  points.flatMap((run) => (run.length > 0 ? [`M${run.map(at).join('L')}V${level}H${tenth(x(run[0]!.tick))}z`] : [])).join('');
 
 const Strip = memo(function Strip({ trace, now, height }: { trace: Trace; now: number; height: number }): ReactElement {
   const clip = useId();
-  const { gauge, points, domain, band } = trace;
+  const { gauge, points, domain, bands } = trace;
   const [least, most] = domain;
+  const x = (tick: number): number => (tick - now) * HOUR;
   const y = (value: number): number => height - PAD - ((value - least) / (most - least)) * (height - 2 * PAD);
   const within = (level: number): number => Math.max(0, Math.min(height, level));
-  const line = lined(points, now, y);
-  const first = points.find((run) => run.length > 0)![0]!;
-  const start = (first.tick - now) * HOUR;
-  const [top, foot] = [band.high === undefined ? 0 : within(y(band.high)), band.low === undefined ? height : within(y(band.low))];
+  const at: At = ({ tick, value }) => `${tenth(x(tick))} ${tenth(y(value))}`;
+  const line = lined(points, at);
 
   if (gauge === 'light') {
     return (
       <g transform={`translate(${NOW} 0)`}>
-        <path d={`${line}V${height - PAD}H${start}z`} fill="var(--lamp)" fillOpacity=".34" />
+        <path d={filled(points, at, x, height - PAD)} fill="var(--lamp)" fillOpacity=".34" />
         <path d={line} fill="none" stroke="#a77b16" />
       </g>
     );
   }
-  const out = [
-    { id: `${clip}-high`, from: 0, to: top, edge: top },
-    { id: `${clip}-low`, from: foot, to: height, edge: foot },
-  ].filter(({ from, to }) => to - from >= 1);
+
+  const held = bands.map(({ from, until, low, high }) => ({
+    from: x(from),
+    width: x(until) - x(from),
+    isBanded: low !== undefined || high !== undefined,
+    top: high === undefined ? 0 : within(y(high)),
+    foot: low === undefined ? height : within(y(low)),
+  }));
+  const values = points.flat();
+  const isOut = (side: 'low' | 'high'): boolean =>
+    bands.some(({ from, until, [side]: edge }) => edge !== undefined && values.some(({ tick, value }) => tick >= from && tick <= until && (side === 'low' ? value < edge : value > edge)));
+  const sides = [
+    { side: 'high', level: height, past: held.map(({ top, ...band }) => ({ ...band, y: 0, height: top })) },
+    { side: 'low', level: 0, past: held.map(({ foot, ...band }) => ({ ...band, y: foot, height: height - foot })) },
+  ] as const;
   return (
     <g transform={`translate(${NOW} 0)`}>
-      {(band.high !== undefined || band.low !== undefined) && <rect x={-NOW} y={top} width={NOW} height={Math.max(0, foot - top)} fill="var(--band)" />}
+      {held.map(({ from, width, isBanded, top, foot }) => isBanded && <rect key={from} x={from} y={top} width={width} height={Math.max(0, foot - top)} fill="var(--band)" />)}
       <path className="ink" d={line} />
-      {out.map(({ id, from, to, edge }) => (
-        <g key={id} data-out={edge === top && from === 0 ? 'high' : 'low'}>
-          <clipPath id={id}>
-            <rect x={-NOW} y={from} width={NOW} height={to - from} />
-          </clipPath>
-          <g clipPath={`url(#${id})`}>
-            <path d={`${line}V${edge}H${start}z`} fill="var(--alizarin)" fillOpacity=".2" />
-            <path className="stained" d={line} />
-          </g>
-        </g>
-      ))}
+      {sides.map(
+        ({ side, level, past }) =>
+          isOut(side) && (
+            <g key={side} data-out={side}>
+              <clipPath id={`${clip}-${side}`}>
+                {past.map((each) => (
+                  <rect key={each.from} x={each.from} y={each.y} width={each.width} height={each.height} />
+                ))}
+              </clipPath>
+              <g clipPath={`url(#${clip}-${side})`}>
+                <path d={filled(points, at, x, level)} fill="var(--alizarin)" fillOpacity=".2" />
+                <path className="stained" d={line} />
+              </g>
+            </g>
+          )
+      )}
     </g>
   );
 });
 
-function Row({ id, tank, height, top }: { id: LensId; tank: LabTank; height: number; top: number }): ReactElement {
-  const trace = useMemo(() => traceOf(lensOf(id), tank), [id, tank]);
-  return <g transform={`translate(0 ${top + 1})`}>{trace && <Strip trace={trace} now={tank.state.tick} height={height - 4} />}</g>;
-}
-
-function Head({ id, tank, height }: { id: LensId; tank: LabTank; height: number }): ReactElement {
+function Head({ id, trace, isFollowed, height }: { id: LensId; trace: Trace | null; isFollowed: boolean; height: number }): ReactElement {
   const follow = useLab((lab) => lab.follow);
-  const isFollowed = useLab(({ lens }) => lens === id);
-  const lens = lensOf(id);
-  const trace = useMemo(() => traceOf(lens, tank), [lens, tank]);
   const isOut = trace?.severity === 'watch' || trace?.severity === 'alert';
   return (
     <li style={{ height }}>
       <button aria-pressed={isFollowed} onClick={() => follow(id)}>
-        {lens.name}
+        {lensOf(id).name}
       </button>
       {trace && (
         <>
@@ -94,11 +107,12 @@ function Head({ id, tank, height }: { id: LensId; tank: LabTank; height: number 
 const STOP_LABEL = 52;
 
 /** One row a lens on one clock: thirty days behind the line, fourteen ahead of it. `rowHeight` is what the chips above leave each. */
-export function Recorder({ id, tank, rowHeight }: { id: PresetId; tank: LabTank; rowHeight: number }): ReactElement {
+export function Recorder({ id, tank, followed, rowHeight }: { id: PresetId; tank: LabTank; followed: LensId; rowHeight: number }): ReactElement {
   const forward = useLab((lab) => lab.forward);
   const ready = useLab((lab) => lab.running?.kind !== 'forward' && lab.running?.kind !== 'open');
   const now = tank.state.tick;
   const x = (tick: number): number => NOW + (tick - now) * HOUR;
+  const traces = useMemo(() => LENS_IDS.map((lens) => ({ lens, trace: traceOf(lensOf(lens), tank) })), [tank]);
   const marks = useMemo(() => marksOf(tank), [tank]);
   const stops = useMemo(() => filterStops(tank), [tank]);
   const height = rowHeight * LENS_IDS.length;
@@ -111,8 +125,8 @@ export function Recorder({ id, tank, rowHeight }: { id: PresetId; tank: LabTank;
     <section className="panel recorder" aria-label="Systems">
       <h2>Systems</h2>
       <ol className="rows">
-        {LENS_IDS.map((lens) => (
-          <Head key={lens} id={lens} tank={tank} height={rowHeight} />
+        {traces.map(({ lens, trace }) => (
+          <Head key={lens} id={lens} trace={trace} isFollowed={lens === followed} height={rowHeight} />
         ))}
       </ol>
       <div className="clock-face">
@@ -129,8 +143,10 @@ export function Recorder({ id, tank, rowHeight }: { id: PresetId; tank: LabTank;
         <svg className="record" width={WIDTH} height={height + 8} role="img" aria-label="The last thirty days">
           <g transform="translate(0 8)">
             {isYoung && <path className="born" d={`M${x(born).toFixed(1)} 0V${height}`} />}
-            {LENS_IDS.map((lens, i) => (
-              <Row key={lens} id={lens} tank={tank} height={rowHeight} top={i * rowHeight} />
+            {traces.map(({ lens, trace }, i) => (
+              <g key={lens} transform={`translate(0 ${i * rowHeight + 1})`}>
+                {trace && <Strip trace={trace} now={now} height={rowHeight - 4} />}
+              </g>
             ))}
             {stops.map(({ from, until }) => (
               <g key={from} className="stopped" data-stop>

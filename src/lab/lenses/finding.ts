@@ -1,15 +1,20 @@
 import type { SimulationState } from '../../index.js';
-import { edgesOf, kin, severityOf, sideOut, type Edge, type Edges, type Severity, type Side } from '../hands/bands.js';
-import { readAll, say, sayWithUnit, type GaugeId, type Reads } from '../hands/gauges.js';
+import { kin, theKin, type Severity, type Side } from '../bands/bands.js';
+import { GAUGES, say, sayWithUnit, type GaugeId } from '../bands/gauges.js';
+import { drawingOf, isAnimal, type Species } from '../draw/catalogue.js';
+import { ago, hourName } from '../figures.js';
+import { dayOf } from '../../keeper/index.js';
 import type { LastHour } from '../tank/hour.js';
+import type { LabTank } from '../terms.js';
 import { sayAmountWithUnit } from './amounts.js';
 import { sayCause } from './causes.js';
-import { stockOf } from './lenses.js';
+import { habitOf, swingsIn, swingsOf, wrongsOf, type Judged, type Out, type Swing, type Wrong } from './judging.js';
+import { lensFor, lensOf, stockOf, type LensId } from './lenses.js';
+import { standingOf } from './standing.js';
 
 /** What each figure is said to be doing once it is out of its band on a side. */
 type Says = { [S in Side]?: (value: string) => string };
 
-/** Every figure with a band, gravest first: of two as far out, the first is the finding. */
 const SENTENCES = {
   bodies: { high: (v) => `There are ${v} of bodies in the tank` },
   freeAmmonia: { high: (v) => `Free ammonia is standing at ${v}` },
@@ -21,9 +26,9 @@ const SENTENCES = {
   ph: { low: (v) => `pH has fallen to ${v}`, high: (v) => `pH has climbed to ${v}` },
   nitrate: { high: (v) => `Nitrate has gathered to ${v}` },
   level: { low: (v) => `The water is down to ${v} of the tank` },
-  fishCondition: { low: (v) => `The fish are down to ${v} of their condition` },
+  weakestFish: { low: (v) => `The weakest fish is down to ${v} of its condition` },
   crawlerCondition: { low: (v) => `Snails and shrimp are down to ${v} of their condition` },
-  plantCondition: { low: (v) => `The plants are down to ${v} of their condition` },
+  weakestPlant: { low: (v) => `The weakest plant is down to ${v} of its condition` },
   fishFed: { low: (v) => `The fish are down to ${v} of their reserve` },
   kh: { low: (v) => `The carbonate is down to ${v}`, high: (v) => `The carbonate is up at ${v}` },
   gh: { low: (v) => `Hardness is down to ${v}`, high: (v) => `Hardness is up at ${v}` },
@@ -32,44 +37,13 @@ const SENTENCES = {
   mulm: { high: (v) => `There are ${v} of mulm in the bed` },
   greenWater: { high: (v) => `Green water has reached ${v}` },
   film: { high: (v) => `Film covers ${v} of the glass` },
-} as const satisfies Partial<Record<GaugeId, Says>>;
-
-export type Judged = keyof typeof SENTENCES;
-export const JUDGED = Object.keys(SENTENCES) as Judged[];
-
-export interface Out {
-  gauge: Judged;
-  side: Side;
-  severity: Exclude<Severity, 'safe'>;
-  value: number;
-  edge: Edge;
-  /** 0 at the edge of its band, 1 at its alert line, and on past it by the same measure. */
-  far: number;
-}
-
-/** How far out of its band a figure stands, by the width of the watch it keeps; by its own size where it alerts at once. */
-function farOut(value: number, { watch, alert }: Edge): number {
-  const span = Math.abs(alert - watch);
-  return span > 0 ? Math.abs(value - watch) / span : 1 + Math.abs(value - alert) / Math.abs(alert);
-}
-
-function outOf(gauge: Judged, reads: Reads, edges: Edges): Out | null {
-  const value = reads[gauge];
-  const side = sideOut(gauge, value, edges);
-  const severity = severityOf(gauge, value, edges);
-  if (value === null || side === null || severity === null || severity === 'safe') return null;
-  const edge = edges[gauge]![side]!;
-  return { gauge, side, severity, value, edge, far: farOut(value, edge) };
-}
-
-/** The figure furthest out of its band. An alert comes before any watch, and of two as far out the graver. */
-export function mostWrong(reads: Reads, edges: Edges): Out | null {
-  const out = JUDGED.flatMap((gauge) => outOf(gauge, reads, edges) ?? []);
-  const first = (severity: Severity): Out | null => out.filter((one) => one.severity === severity).reduce<Out | null>((a, b) => (a && a.far >= b.far ? a : b), null);
-  return first('alert') ?? first('watch');
-}
+} as const satisfies Record<Judged, Says>;
 
 export interface Finding {
+  /** The lens it belongs to; none for a tank with nothing to say of one. */
+  lens: LensId | null;
+  /** The figure it is about, and the side it is out on. */
+  at: { gauge: GaugeId; side: Side } | null;
   severity: Severity;
   chip: string;
   sentence: string;
@@ -78,11 +52,12 @@ export interface Finding {
 }
 
 const capital = (text: string): string => text[0]!.toUpperCase() + text.slice(1);
+const listed = (parts: string[]): string => (parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : (parts[0] ?? ''));
 
-function bandOf({ gauge, side, edge: { watch, alert, who } }: Out): string {
+function bandOf({ gauge, side, edge: { watch, alert, who } }: Pick<Out, 'gauge' | 'side' | 'edge'>): string {
   const [low, at] = [side === 'low', sayWithUnit(gauge, watch)];
   if (who) return `${capital(kin(who))} ${low ? 'need at least' : 'can take up to'} ${at}.`;
-  if (watch === alert) return `It alerts ${low ? 'under' : 'past'} ${at}.`;
+  if (say(gauge, watch) === say(gauge, alert)) return `It alerts ${low ? 'under' : 'past'} ${at}.`;
   return `Its band ${low ? 'starts' : 'ends'} at ${at}. It alerts ${low ? 'under' : 'past'} ${say(gauge, alert)}.`;
 }
 
@@ -98,29 +73,102 @@ function balanceOf({ gauge, side }: Out, hour: LastHour | null): string[] {
   return isFedOut ? [fed, drained] : [drained, fed];
 }
 
-const counted = (n: number, one: string, many: string): string[] => (n === 0 ? [] : [`${n} ${n === 1 ? one : many}`]);
+const manyOf = (species: Species[]): string => listed(species.map((one) => drawingOf(one).many));
 
-function calm({ fish, plants, colonies }: SimulationState): Finding {
-  const living = [...counted(fish.length, 'fish', 'fish'), ...counted(plants.length, 'plant', 'plants'), ...(colonies.length > 0 ? ['a crew of snails and shrimp'] : [])];
-  if (living.length === 0) {
-    return { severity: 'safe', chip: 'Nothing to judge', sentence: 'Nobody lives here yet', lines: ['Add fish or plants, and every reading is held to what they need.'] };
-  }
-  const listed = living.length > 1 ? `${living.slice(0, -1).join(', ')} and ${living.at(-1)}` : living[0]!;
-  return { severity: 'safe', chip: 'In band', sentence: 'Nothing is out of its band', lines: [`${capital(listed)}, with every reading where they need it.`] };
-}
+const DAY = 24;
+const day = (tick: number): string => `day ${dayOf(tick)}`;
 
-export function findingOf(state: SimulationState, hour: LastHour | null): Finding {
-  const out = mostWrong(readAll(state), edgesOf(state));
-  if (!out) return calm(state);
-  const { gauge, side, severity, value, edge } = out;
-  const says = (SENTENCES[gauge] as Says)[side]!;
+/** What a tank calm now went through in the day behind it. */
+function swung(tank: LabTank, swing: Swing): Finding {
+  const { gauge, side, value, tick } = swing;
+  const { name } = GAUGES[gauge];
+  const [low, habit, hour] = [side === 'low', habitOf(tank, swing), hourName(tick % DAY)];
   return {
-    severity,
-    chip: `${severity === 'alert' ? 'Alert' : 'Watch'}, ${side === 'low' ? 'under' : 'over'} ${say(gauge, edge[severity])}`,
-    sentence: says(sayWithUnit(gauge, value)),
-    lines: [bandOf(out), ...balanceOf(out, hour)],
+    lens: lensFor(gauge),
+    at: { gauge, side },
+    severity: 'safe',
+    chip: 'In band now',
+    sentence: habit ? `${name} ${low ? 'drops under' : 'climbs over'} its band every ${habit}` : `${name} was ${low ? 'under' : 'over'} its band at ${hour}`,
+    lines: [`${low ? 'Down to' : 'Up to'} ${sayWithUnit(gauge, value)}${habit ? ` at ${hour}` : ' then'}, ${sayWithUnit(gauge, standingOf(tank).reads[gauge])} now.`, bandOf(swing)],
   };
 }
 
-/** Whether a gauge has a sentence, and so can be a finding, on a side. */
-export const isTold = (gauge: GaugeId, side: Side): boolean => gauge in SENTENCES && side in SENTENCES[gauge as Judged];
+const counted = (n: number, one: string, many: string): string[] => (n === 0 ? [] : [`${n} ${n === 1 ? one : many}`]);
+
+const NOBODY: Omit<Finding, 'sentence' | 'lines'> = { lens: null, at: null, severity: 'safe', chip: 'Nothing to judge' };
+
+function calm(tank: LabTank, lens: LensId | null): Finding {
+  const { state: { fish, plants, colonies }, history } = tank;
+  const { reads, isEmpty, lost: gone } = standingOf(tank);
+  if (isEmpty) {
+    const isNew = (history.ticks[0] ?? 0) <= DAY && Object.keys(history.alive).length === 0;
+    return { ...NOBODY, sentence: `Nobody lives here${isNew ? ' yet' : gone.length > 0 ? ' any more' : ''}`, lines: ['Add fish or plants, and every reading is held to what they need.'] };
+  }
+  const living = [...counted(fish.length, 'fish', 'fish'), ...counted(plants.length, 'plant', 'plants'), ...(colonies.length > 0 ? ['a crew of snails and shrimp'] : [])];
+  const standsAt = (lens ? lensOf(lens).vessels : []).flatMap(({ id, name = GAUGES[id].name }) => (reads[id] === null ? [] : [`${name} at ${sayWithUnit(id, reads[id])}`]));
+  return {
+    lens,
+    at: null,
+    severity: 'safe',
+    chip: 'In band',
+    sentence: lens ? `${lensOf(lens).name}: nothing is out of its band` : 'Nothing is out of its band',
+    lines: standsAt.length > 0 ? [`${listed(standsAt)}.`] : [`${capital(listed(living))}, with every reading where they need it.`],
+  };
+}
+
+function lost(tank: LabTank): Finding {
+  const { lost: all, isEmpty } = standingOf(tank);
+  const { tick: now } = tank.state;
+  const [first] = [...all].sort((a, b) => b.tick - a.tick);
+  const [worst] = swingsIn(tank, first!.tick - DAY, first!.tick).filter(({ gauge }) => !all.some(({ gauges }) => gauges.includes(gauge)));
+  return {
+    lens: 'life',
+    at: { gauge: first!.gauges[0]!, side: 'low' },
+    severity: 'alert',
+    chip: 'Died out',
+    sentence: isEmpty ? 'Everything here has died' : `${capital(listed(all.map(({ species }) => `the ${manyOf(species)}`)))} have died`,
+    lines: [
+      ...all.map(({ species, tick }) => `The last of the ${manyOf(species)} died on ${day(tick)}, ${ago(now - tick)}.`),
+      ...(worst ? [`${GAUGES[worst.gauge].name} stood at ${sayWithUnit(worst.gauge, worst.value)} in the day before.`] : []),
+    ],
+  };
+}
+
+/** The weakest of some, and what the rest of them stand at. */
+function weakest({ fish, plants }: SimulationState, { gauge }: Wrong): { species: Species; rest: string[] } | null {
+  const all: { species: Species; condition: number }[] = gauge === 'weakestFish' ? fish.map(({ species, health }) => ({ species, condition: health })) : gauge === 'weakestPlant' ? plants : [];
+  if (all.length === 0) return null;
+  const { species } = all.reduce((a, b) => (b.condition < a.condition ? b : a));
+  const mean = all.reduce((sum, { condition }) => sum + condition, 0) / all.length;
+  return { species, rest: all.length > 1 ? [`All ${all.length} ${gauge === 'weakestFish' ? 'fish' : 'plants'} average ${mean.toFixed(0)}%.`] : [] };
+}
+
+function wrong(tank: LabTank, out: Wrong): Finding {
+  const { gauge, side, severity, value, edge, falling } = out;
+  if (out.lost) return lost(tank);
+  const about = { lens: lensFor(gauge), at: { gauge, side }, severity };
+  const least = weakest(tank.state, out);
+  if (falling) {
+    return { ...about, chip: 'Watch, falling', sentence: `${capital(falling.every(isAnimal) ? theKin(falling) : `the ${manyOf(falling)}`)} are losing condition`, lines: [`The weakest stands at ${sayWithUnit(gauge, value)}. ${bandOf(out)}`] };
+  }
+  const says = (SENTENCES[gauge] as Says)[side]!;
+  return {
+    ...about,
+    chip: `${severity === 'alert' ? 'Alert' : 'Watch'}, ${side === 'low' ? 'under' : 'over'} ${say(gauge, edge[severity])}`,
+    sentence: least ? `The weakest ${drawingOf(least.species).one} is down to ${sayWithUnit(gauge, value)} of its condition` : says(sayWithUnit(gauge, value)),
+    lines: [bandOf(out), ...(least?.rest ?? []), ...balanceOf(out, tank.hour)],
+  };
+}
+
+const isIn =
+  (lens: LensId | undefined) =>
+  ({ gauge }: { gauge: GaugeId }): boolean =>
+    lens === undefined || lensFor(gauge) === lens;
+
+/** What is most wrong with a tank, or with what one lens reads of it; where nothing is, what the day behind it went through. */
+export function findingOf(tank: LabTank, lens?: LensId): Finding {
+  const [first] = wrongsOf(tank).filter(isIn(lens));
+  if (first) return wrong(tank, first);
+  const [swing] = swingsOf(tank).filter(isIn(lens));
+  return swing ? swung(tank, swing) : calm(tank, lens ?? null);
+}

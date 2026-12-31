@@ -6,7 +6,7 @@ import { ROW_OF_CHIPS, type Counted } from '../lenses/species.js';
 const HEIGHT = 36;
 const NARROWEST = 32;
 
-const SAYS = { watch: 'something here is out of its band for them', alert: 'something here is harming them' } as const;
+const SAYS = { watch: 'their condition is down or falling', alert: 'their condition is past its alert line' } as const;
 
 export function SpeciesChips({ chips }: { chips: Counted[] }): ReactElement | null {
   if (chips.length === 0) return null;
