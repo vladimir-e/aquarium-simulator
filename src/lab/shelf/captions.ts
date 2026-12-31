@@ -14,6 +14,6 @@ export const NAMES: Record<PresetId, string> = {
 };
 
 export const SHELVES: readonly { board: number; gap: number; tanks: readonly PresetId[] }[] = [
-  { board: 238, gap: 108, tanks: ['bare', 'starter-kit', 'nano-shrimp', 'low-tech-planted', 'aquascape-start'] },
-  { board: 430, gap: 32, tanks: ['high-tech', 'community', 'overcrowded', 'daily-changes'] },
+  { board: 310, gap: 108, tanks: ['bare', 'starter-kit', 'nano-shrimp', 'low-tech-planted', 'aquascape-start'] },
+  { board: 580, gap: 32, tanks: ['high-tech', 'community', 'overcrowded', 'daily-changes'] },
 ];

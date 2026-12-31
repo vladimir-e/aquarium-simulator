@@ -5,10 +5,8 @@ import {
   Fish,
   FishOff,
   FlaskConical,
-  Gem,
   Layers,
   Mountain,
-  PackageMinus,
   Pill,
   RefreshCw,
   Ruler,
@@ -22,7 +20,7 @@ import {
 import type { ReactElement } from 'react';
 import type { HandId } from '../terms.js';
 
-type Drawn = 'more' | 'change' | 'feed' | 'top' | 'dose' | 'scrub' | 'trim' | 'filter' | 'air' | 'heat' | 'lamp' | 'lid' | 'bubbles' | 'doser';
+type Drawn = 'more' | 'change' | 'feed' | 'top' | 'dose' | 'scrub' | 'trim' | 'filter' | 'air' | 'heat' | 'lamp' | 'lid' | 'bubbles' | 'doser' | 'net' | 'stone';
 
 const DRAWN: Record<Drawn, ReactElement> = {
   more: <path d="M5 6h14M5 12h14M5 18h9" />,
@@ -79,6 +77,18 @@ const DRAWN: Record<Drawn, ReactElement> = {
       <circle cx="10" cy="4.5" r="1.3" />
     </>
   ),
+  net: (
+    <>
+      <path d="M3 5h12M15 5l6-2M4 5c0 7 1.6 12 5 14 3.4-2 5-7 5-14" />
+      <path d="M4.6 10h8.8M6 14.5h6M7.4 5.2 9 18.6M10.6 5.2 9 18.6" strokeWidth="1.1" />
+    </>
+  ),
+  stone: (
+    <>
+      <path d="M3 19 5 11l5-5 6 1.5L20 13l1 6z" />
+      <path d="m10 6 1.5 6L5 11M11.5 12l8.5 1M11.5 12 10 19" strokeWidth="1.1" />
+    </>
+  ),
   doser: <path d="M4 7h16v13H4zM8 7V4h2v3M14 7V4h2v3M8 12h8M8 16h5" />,
 };
 
@@ -90,7 +100,7 @@ const ICONS: Record<HandId, Drawn | LucideIcon> = {
   scrubAlgae: 'scrub',
   trimPlants: 'trim',
   addFish: Fish,
-  removeFish: PackageMinus,
+  removeFish: 'net',
   sellFry: Egg,
   removeBodies: FishOff,
   addColony: Snail,
@@ -102,7 +112,7 @@ const ICONS: Record<HandId, Drawn | LucideIcon> = {
   mediaSwap: RefreshCw,
   doseAmmonia: FlaskConical,
   placeHardscape: Mountain,
-  liftHardscape: Gem,
+  liftHardscape: 'stone',
   bed: Layers,
   size: Ruler,
   filter: 'filter',

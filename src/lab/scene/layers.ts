@@ -107,7 +107,9 @@ export const ground =
           const [px, py, near] = at(x, bedHeight(scene, x, z), z);
           pen.fillStyle = next() > 0.5 ? 'rgba(255,250,235,.5)' : 'rgba(80,60,36,.28)';
           const size = (0.5 + next() * 1.1) * near * (inch / 13 + 0.3);
-          pen.fillRect(px, py, size * 1.4, size * 0.7);
+          pen.beginPath();
+          pen.ellipse(px, py, size * 0.8, size * 0.45, 0, 0, TAU);
+          pen.fill();
         });
       });
     }
@@ -365,7 +367,7 @@ export const glass: Paint = (bench) => {
 
 export function lampAt({ box: { width, height, depth } }: Scene): { y: number; half: number; thick: number; front: number; back: number } {
   return {
-    y: height + Math.max(3.2, height * 0.21),
+    y: height + Math.max(2.4, height * 0.21),
     half: width * 0.4,
     thick: Math.max(0.5, (0.62 * width) / 48),
     front: depth * 0.34,

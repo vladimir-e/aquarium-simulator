@@ -31,9 +31,10 @@ import './plate.css';
 import './hands.css';
 import './lens.css';
 
-/** Pixels to a row of the recorder, under one row of chips and under two. */
+/** Pixels to a row of the recorder, under one row of chips, under two and under none. */
 const ROW = 35;
 const SHORT_ROW = 26.5;
+const TALL_ROW = 42;
 
 /** The overlay's type measured: again once its fonts have come. */
 function useMeasure(): Measure {
@@ -127,16 +128,16 @@ export function Plate({ id }: { id: PresetId }): ReactElement {
       <KeeperLine tank={tank} ready={ready} />
       {unsaved && (
         <p className="unsaved" role="status">
-          This browser is not saving the tank. It lasts until you close the page.
+          This browser is not saving the tank. It is gone once you close the page.
         </p>
       )}
       <div className="finding">
-        {!failed && !reach && <Finding finding={finding} />}
-        {failed && !reach && (
+        {!failed && !change && <Finding finding={finding} />}
+        {failed && !change && (
           <div role="alert">
             <h1>Time stopped here</h1>
             <p>
-              What comes next could not be worked out. The tank stands as it did at {clockTime(tank.state)}, and nothing is lost. Press play to try again.
+              The next hour did not run. The tank is as it was at {clockTime(tank.state)}, and nothing is lost. Press play to try again.
             </p>
           </div>
         )}
@@ -144,7 +145,7 @@ export function Plate({ id }: { id: PresetId }): ReactElement {
           <>
             <h1>Drag the waterline down</h1>
             <p>
-              What goes out takes its share of everything dissolved with it. Tap water comes in at {fahrenheit(tank.state.environment.tapWaterTemperature).toFixed(0)} °F.
+              What goes out takes its share of everything dissolved in it. Tap water comes in at {fahrenheit(tank.state.environment.tapWaterTemperature).toFixed(0)} °F.
             </p>
           </>
         )}
@@ -161,7 +162,7 @@ export function Plate({ id }: { id: PresetId }): ReactElement {
         <>
           <div className="band">
             <SpeciesChips chips={chips} />
-            <Recorder id={id} tank={tank} followed={lens} rowHeight={chips.length > ROW_OF_CHIPS ? SHORT_ROW : ROW} />
+            <Recorder id={id} tank={tank} followed={lens} rowHeight={chips.length > ROW_OF_CHIPS ? SHORT_ROW : chips.length === 0 ? TALL_ROW : ROW} />
           </div>
           <Hands id={id} tank={tank} ready={ready} />
         </>

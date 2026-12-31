@@ -9,7 +9,7 @@ import type { DeviceId, HandId, LabTank } from '../terms.js';
 import { Icon } from './Icon.js';
 import { useLead } from './useLead.js';
 
-/** Chips the panel has room for; past them the last one counts the rest. */
+/** Chips the panel has room for. The last counts the devices not shown, and those the tank could have. */
 const MOST_CHIPS = 8;
 
 const AUTOMATIC: Partial<Record<HandId, DeviceId>> = { feed: 'autoFeeder', topOff: 'ato', dose: 'autoDoser' };
@@ -46,7 +46,8 @@ export function Hands({ id, tank, ready }: { id: PresetId; tank: LabTank; ready:
   const { reach: advised, gauge, title, result } = lead;
   const verbs = useMemo(() => DAILY_VERBS.map((verb) => ({ verb, ...standing(tank, verb) })), [tank]);
   const devices = useMemo(() => rack(id, tank), [id, tank]);
-  const shown = devices.length > MOST_CHIPS ? devices.slice(0, MOST_CHIPS - 1) : devices;
+  const fitted = devices.filter(({ is }) => is !== 'absent');
+  const shown = fitted.slice(0, MOST_CHIPS - 1);
   const more = MORE_VERBS.reduce((sum, { verbs: { length } }) => sum + length, 0);
 
   return (
@@ -91,7 +92,7 @@ export function Hands({ id, tank, ready }: { id: PresetId; tank: LabTank; ready:
         ))}
         {shown.length < devices.length && (
           <button className="rest" disabled={!ready} aria-label="All devices" onClick={() => show({ shows: 'devices' })}>
-            +{devices.length - shown.length}
+            {shown.length === 0 ? 'Fit a device' : `+${devices.length - shown.length}`}
           </button>
         )}
       </div>

@@ -120,7 +120,7 @@ function ShelfTank({ id, spot }: { id: PresetId; spot: Spot }): ReactElement {
   );
 }
 
-/** Every visit starts here. The room under the tanks is the stories'. */
+/** Every visit starts here. */
 export function Shelf(): ReactElement {
   const shelves = useMemo(
     () =>

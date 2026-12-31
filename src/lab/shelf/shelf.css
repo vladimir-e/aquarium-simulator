@@ -76,11 +76,8 @@
 }
 
 .shelf-label .label {
-  line-height: 1.2;
-}
-
-.shelf-label .line {
   color: var(--ink-2);
+  line-height: 1.2;
 }
 
 .shelf-label .line:not([data-severity='safe']) {

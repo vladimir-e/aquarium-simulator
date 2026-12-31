@@ -6,14 +6,14 @@ import { ROW_OF_CHIPS, type Counted } from '../lenses/species.js';
 const HEIGHT = 36;
 const NARROWEST = 32;
 
-const SAYS = { watch: 'their condition is down or falling', alert: 'their condition is past its alert line' } as const;
+const SAYS = { watch: 'losing condition', alert: 'close to dying' } as const;
 
 export function SpeciesChips({ chips }: { chips: Counted[] }): ReactElement | null {
   if (chips.length === 0) return null;
   const crowded = chips.length > ROW_OF_CHIPS;
   const widest = crowded ? 34 : 44;
   return (
-    <ul className="chips" aria-label="What lives here" data-rows={crowded ? 2 : 1}>
+    <ul className="chips" aria-label="What lives here" data-rows={crowded ? 2 : 1} data-few={chips.length < 5 || undefined} style={{ ['--across' as string]: Math.ceil(chips.length / 2) }}>
       {chips.map(({ species, count, name, severity }) => (
         <li key={species}>
           <Portrait species={species} width={Math.max(NARROWEST, Math.min(widest, HEIGHT * proportion(species)))} height={HEIGHT} />
