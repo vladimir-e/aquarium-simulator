@@ -121,6 +121,7 @@ export default [
     files: ['src/lab/**/*.{ts,tsx}'],
     languageOptions: {
       globals: {
+        AbortController: 'readonly',
         CanvasGradient: 'readonly',
         CanvasRenderingContext2D: 'readonly',
         Event: 'readonly',

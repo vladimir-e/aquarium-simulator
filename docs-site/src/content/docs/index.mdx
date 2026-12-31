@@ -18,20 +18,20 @@ never writes a stock of its own.
 ## Five first-class parts
 
 The repository holds the engine, the readings taken off a tank, the keeper that
-carries one forward, the presets grown by it, and the dashboard that drives a
-tank by hand. All five are maintained here; all but the dashboard are published.
+carries one forward, the presets grown by it, and the lab that shows a tank
+alive. All five are maintained here; all but the lab are published.
 
-| | Engine | Readings | Keeper | Presets | Dashboard |
+| | Engine | Readings | Keeper | Presets | Lab |
 |---|---|---|---|---|---|
-| What it is | The simulation itself — pure TypeScript, no framework, no rendering | Every figure read off a tank, defined once: a name, a unit and how it is read | A schedule of maintenance and the runner that lives it | Recipes, and the tanks the engine grew from them | A React app that runs one tank and exposes every number in it |
-| Lives in | `src/simulation/` | `src/readings/` | `src/keeper/` | `src/presets/` | `src/ui/` |
+| What it is | The simulation itself — pure TypeScript, no framework, no rendering | Every figure read off a tank, defined once: a name, a unit and how it is read | A schedule of maintenance and the runner that lives it | Recipes, and the tanks the engine grew from them | A React app that draws a tank alive and shows what stands behind every number in it |
+| Lives in | `src/simulation/` | `src/readings/` | `src/keeper/` | `src/presets/` | `src/lab/` |
 | Ships as | `aquarium-simulator` on npm, MIT | `aquarium-simulator/readings`, in the same package | `aquarium-simulator/keeper`, likewise | `aquarium-simulator/presets`, likewise | Deployed to [engine.fishroom.app](https://engine.fishroom.app) |
-| Reads as | A library any host advances one hour at a time | A test kit, a thermometer and a head count, in one table | [A tank some days on](/concepts/the-keeper/), and how it got there | [A tank with a life behind it](/reference/presets/), and who keeps it | A dashboard — step, inspect, act, and edit the tunables live |
+| Reads as | A library any host advances one hour at a time | A test kit, a thermometer and a head count, in one table | [A tank some days on](/concepts/the-keeper/), and how it got there | [A tank with a life behind it](/reference/presets/), and who keeps it | [A demo](/ui/) — pick a tank, act on it, and read the causes |
 
 A tank from the engine is always new: filled at the tap and empty.
 
-The dashboard is not a demo. It is how a tank gets read by hand, which is what
-makes a mechanic arguable before it is a constant.
+The lab is how a tank gets read by hand, which is what makes a mechanic arguable
+before it is a constant.
 
 ## The engine
 
@@ -42,7 +42,7 @@ makes a mechanic arguable before it is a constant.
 | Tick | One hour |
 | Resolution | Three tiers per tick: immediate → active → passive |
 | Randomness | Seeded and serializable; `Math.random` appears nowhere in `src/` |
-| Published surface | The built `dist/` only — the dashboard and the CLI stay in the repo |
+| Published surface | The built `dist/` only — the lab and the CLI stay in the repo |
 
 ```bash
 npm install aquarium-simulator
@@ -69,7 +69,7 @@ lighting — falls back to a default.
 |---|---|
 | **Concepts** | The four ideas every subsystem is built on, and the keeper that runs a tank on them. Read these first. |
 | **Subsystems** | One page per mechanism, each in the same fixed anatomy. |
-| **UI** | What the dashboard shows, and how it is laid out. |
+| **UI** | What the lab shows, and how it is laid out. |
 | **Reference** | Lookup tables: constants, presets, exported surface. |
 
 Every subsystem page carries the same five sections, in this order, and closes
