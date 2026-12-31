@@ -77,7 +77,7 @@ export interface HardscapeDrawing {
 
 const FISH: Record<FishSpecies, AnimalDrawing> = {
   neon_tetra: {
-    one: 'neon', many: 'neons', latin: 'Paracheirodon innesi', role: 'tetras',
+    one: 'neon tetra', many: 'neon tetras', latin: 'Paracheirodon innesi', role: 'tetras',
     draw: neonTetra, body: TETRA, level: 'school', frame: [-0.24, -0.32, 1.06, 0.28], bends: true,
   },
   betta: {
@@ -89,7 +89,7 @@ const FISH: Record<FishSpecies, AnimalDrawing> = {
     draw: guppy, body: FANTAIL, level: 'surface', frame: [-0.78, -0.4, 1.04, 0.4], bends: true,
   },
   corydoras: {
-    one: 'corydoras', many: 'corydoras', latin: 'Corydoras', role: 'corydoras',
+    one: 'corydoras', many: 'corydoras', latin: 'Corydoras paleatus', role: 'corydoras',
     draw: corydoras, body: CORY, level: 'bed', frame: [-0.3, -0.5, 1.1, 0.3], bends: true,
   },
   angelfish: {
@@ -129,7 +129,7 @@ export const PLANTS: Record<PlantSpecies, PlantDrawing> = {
     draw: anubias, height: 6.6, spread: 14, stand: 'by wood', sway: 0.012,
   },
   amazon_sword: {
-    one: 'sword', many: 'swords', latin: 'Echinodorus grisebachii', role: 'rosettes',
+    one: 'amazon sword', many: 'amazon swords', latin: 'Echinodorus grisebachii', role: 'rosettes',
     draw: amazonSword, height: 13.5, spread: 26, stand: 'back', sway: 0.03,
   },
   dwarf_hairgrass: {

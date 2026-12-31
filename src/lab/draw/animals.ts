@@ -7,9 +7,13 @@ import { TAU, disc, linear, outline, radial, scatter, spline, within, type Pen, 
 export type Detail = 'whole' | 'far' | 'speck';
 export type AnimalDraw = (pen: Pen, detail: Detail) => void;
 
-type Edge = readonly [Point, Point];
+/** A fin by where it leaves the body and the points its free edge runs through. */
+export type FinShape = readonly [edge: readonly [Point, Point], tips: readonly Point[]];
 
-function fin(pen: Pen, [front, back]: Edge, tips: readonly Point[], fill: string | CanvasGradient, rays?: string, count = 9, width = 0.004): void {
+/** A line by its two ends and the point it is drawn toward between them. */
+type Bend = readonly [from: Point, through: Point, to: Point];
+
+export function fin(pen: Pen, [[front, back], tips]: FinShape, fill: string | CanvasGradient, rays?: string, count = 9, width = 0.004): void {
   const edge = [front, ...tips, back];
   pen.beginPath();
   spline(pen, edge);
@@ -36,7 +40,7 @@ function fin(pen: Pen, [front, back]: Edge, tips: readonly Point[], fill: string
   });
 }
 
-function eye(pen: Pen, x: number, y: number, r: number, iris: string): void {
+export function eye(pen: Pen, x: number, y: number, r: number, iris: string): void {
   disc(pen, x, y, r * 1.12, 'rgba(20,30,40,.35)');
   disc(pen, x, y, r, iris);
   disc(pen, x, y, r * 0.62, '#0b1117');
@@ -86,7 +90,7 @@ function strokeOutline(pen: Pen, body: readonly Point[], color: string, width: n
   pen.stroke();
 }
 
-function curve(pen: Pen, from: Point, through: Point, to: Point): void {
+export function curve(pen: Pen, from: Point, through: Point, to: Point): void {
   pen.beginPath();
   pen.moveTo(...from);
   pen.quadraticCurveTo(...through, ...to);
@@ -97,6 +101,18 @@ export const TETRA: readonly Point[] = [
   [1, 0.004], [0.965, -0.042], [0.9, -0.075], [0.8, -0.105], [0.66, -0.13], [0.5, -0.13], [0.3, -0.098], [0.12, -0.056], [0, -0.044],
   [0, 0.042], [0.12, 0.058], [0.27, 0.1], [0.42, 0.138], [0.6, 0.148], [0.76, 0.125], [0.88, 0.085], [0.96, 0.045],
 ];
+
+export const TETRA_FINS = {
+  tail: [[[0.02, -0.036], [0.02, 0.036]], [[-0.07, -0.1], [-0.19, -0.165], [-0.2, -0.13], [-0.115, -0.02], [-0.1, 0], [-0.115, 0.02], [-0.2, 0.135], [-0.19, 0.17], [-0.07, 0.1]]],
+  dorsal: [[[0.56, -0.125], [0.42, -0.118]], [[0.5, -0.24], [0.42, -0.29], [0.36, -0.25], [0.36, -0.18]]],
+  adipose: [[[0.19, -0.075], [0.15, -0.066]], [[0.16, -0.12], [0.12, -0.12]]],
+  anal: [[[0.4, 0.13], [0.14, 0.06]], [[0.36, 0.24], [0.28, 0.21], [0.18, 0.13]]],
+  pelvic: [[[0.58, 0.143], [0.53, 0.143]], [[0.55, 0.23], [0.48, 0.24]]],
+  pectoral: [[[0.76, 0.045], [0.735, 0.085]], [[0.66, 0.1], [0.62, 0.15], [0.7, 0.125]]],
+} as const satisfies Record<string, FinShape>;
+
+export const NEON_RED: readonly Point[] = [[0.62, 0.02], [0.4, -0.005], [0.15, -0.02], [-0.02, -0.03], [-0.02, 0.06], [0.14, 0.075], [0.3, 0.12], [0.45, 0.16], [0.55, 0.13]];
+export const NEON_BLUE: readonly Point[] = [[1.02, -0.005], [0.93, -0.035], [0.75, -0.056], [0.5, -0.066], [0.3, -0.062], [0.14, -0.052], [0.12, -0.03], [0.3, -0.018], [0.5, -0.004], [0.75, 0.004], [0.93, 0.012]];
 
 export const neonTetra: AnimalDraw = (pen, detail) => {
   const membrane = 'rgba(190,206,212,.34)';
@@ -113,9 +129,9 @@ export const neonTetra: AnimalDraw = (pen, detail) => {
     return;
   }
   if (detail === 'far') {
-    fin(pen, [[0.02, -0.036], [0.02, 0.036]], [[-0.07, -0.1], [-0.2, -0.16], [-0.12, 0], [-0.2, 0.16], [-0.07, 0.1]], 'rgba(196,212,218,.55)');
-    fin(pen, [[0.56, -0.12], [0.42, -0.115]], [[0.5, -0.24], [0.4, -0.27], [0.36, -0.18]], 'rgba(196,212,218,.5)');
-    fin(pen, [[0.4, 0.12], [0.14, 0.05]], [[0.34, 0.23], [0.2, 0.15]], 'rgba(196,212,218,.5)');
+    fin(pen, [[[0.02, -0.036], [0.02, 0.036]], [[-0.07, -0.1], [-0.2, -0.16], [-0.12, 0], [-0.2, 0.16], [-0.07, 0.1]]], 'rgba(196,212,218,.55)');
+    fin(pen, [[[0.56, -0.12], [0.42, -0.115]], [[0.5, -0.24], [0.4, -0.27], [0.36, -0.18]]], 'rgba(196,212,218,.5)');
+    fin(pen, [[[0.4, 0.12], [0.14, 0.05]], [[0.34, 0.23], [0.2, 0.15]]], 'rgba(196,212,218,.5)');
     inside(pen, TETRA, () => {
       pen.fillStyle = '#EEF3F0';
       pen.fillRect(-0.1, -0.3, 1.3, 0.6);
@@ -130,20 +146,20 @@ export const neonTetra: AnimalDraw = (pen, detail) => {
     return;
   }
 
-  fin(pen, [[0.02, -0.036], [0.02, 0.036]], [[-0.07, -0.1], [-0.19, -0.165], [-0.2, -0.13], [-0.115, -0.02], [-0.1, 0], [-0.115, 0.02], [-0.2, 0.135], [-0.19, 0.17], [-0.07, 0.1]], membrane, ray, 16);
-  fin(pen, [[0.56, -0.125], [0.42, -0.118]], [[0.5, -0.24], [0.42, -0.29], [0.36, -0.25], [0.36, -0.18]], membrane, ray, 8);
-  fin(pen, [[0.19, -0.075], [0.15, -0.066]], [[0.16, -0.12], [0.12, -0.12]], membrane);
-  fin(pen, [[0.4, 0.13], [0.14, 0.06]], [[0.36, 0.24], [0.28, 0.21], [0.18, 0.13]], membrane, ray, 12);
-  fin(pen, [[0.58, 0.143], [0.53, 0.143]], [[0.55, 0.23], [0.48, 0.24]], membrane, ray, 5);
+  fin(pen, TETRA_FINS.tail, membrane, ray, 16);
+  fin(pen, TETRA_FINS.dorsal, membrane, ray, 8);
+  fin(pen, TETRA_FINS.adipose, membrane);
+  fin(pen, TETRA_FINS.anal, membrane, ray, 12);
+  fin(pen, TETRA_FINS.pelvic, membrane, ray, 5);
   inside(pen, TETRA, () => {
     pen.fillStyle = linear(pen, [0, -0.13], [0, 0.15], [[0, '#6d7550'], [0.3, '#c9d3cb'], [0.62, '#f4f3ec'], [1, '#f4f3ec']]);
     pen.fillRect(-0.1, -0.3, 1.3, 0.6);
     pen.fillStyle = linear(pen, [0.62, 0], [0.05, 0], [[0, 'rgba(227,52,47,0)'], [0.25, red], [1, red]]);
     pen.globalAlpha = 0.92;
-    outline(pen, [[0.62, 0.02], [0.4, -0.005], [0.15, -0.02], [-0.02, -0.03], [-0.02, 0.06], [0.14, 0.075], [0.3, 0.12], [0.45, 0.16], [0.55, 0.13]]);
+    outline(pen, NEON_RED);
     pen.fill();
     pen.globalAlpha = 1;
-    outline(pen, [[1.02, -0.005], [0.93, -0.035], [0.75, -0.056], [0.5, -0.066], [0.3, -0.062], [0.14, -0.052], [0.12, -0.03], [0.3, -0.018], [0.5, -0.004], [0.75, 0.004], [0.93, 0.012]]);
+    outline(pen, NEON_BLUE);
     pen.fillStyle = linear(pen, [1, 0], [0.1, 0], [[0, '#37d9f5'], [0.35, '#12b7ee'], [0.75, '#2a86ea'], [1, '#12b7ee']]);
     pen.fill();
     pen.strokeStyle = 'rgba(255,255,255,.75)';
@@ -161,7 +177,7 @@ export const neonTetra: AnimalDraw = (pen, detail) => {
   pen.arc(0.8, 0.012, 0.085, -1.15, 1.2);
   pen.stroke();
   sheen(pen, TETRA, -0.13, -0.05, 0.28);
-  fin(pen, [[0.76, 0.045], [0.735, 0.085]], [[0.66, 0.1], [0.62, 0.15], [0.7, 0.125]], 'rgba(225,235,238,.5)', ray, 4);
+  fin(pen, TETRA_FINS.pectoral, 'rgba(225,235,238,.5)', ray, 4);
   strokeOutline(pen, TETRA, 'rgba(50,62,58,.45)', 0.006);
   curve(pen, [1, 0.006], [0.975, 0.022], [0.955, 0.02]);
   eye(pen, 0.905, -0.018, 0.045, '#bfe9f4');
@@ -172,28 +188,37 @@ export const ANGEL: readonly Point[] = [
   [0, 0.095], [0.08, 0.13], [0.2, 0.27], [0.36, 0.42], [0.52, 0.46], [0.68, 0.38], [0.83, 0.22], [0.94, 0.1],
 ];
 
-const ANGEL_BARS: readonly (readonly Point[])[] = [
+export const ANGEL_BARS: readonly (readonly Point[])[] = [
   [[0.885, -0.16], [0.915, -0.1], [0.905, 0.02], [0.895, 0.16], [0.865, 0.2], [0.855, 0.02], [0.86, -0.14]],
   [[0.6, -0.4], [0.63, -0.2], [0.62, 0.1], [0.6, 0.43], [0.545, 0.47], [0.535, 0.1], [0.54, -0.2], [0.55, -0.44]],
   [[0.2, -0.62], [0.24, -0.4], [0.26, 0], [0.24, 0.42], [0.18, 0.7], [0.13, 0.66], [0.175, 0.3], [0.175, -0.3], [0.13, -0.66]],
   [[0.045, -0.1], [0.05, 0], [0.045, 0.1], [-0.01, 0.1], [-0.015, 0], [-0.01, -0.1]],
 ];
 
+export const ANGEL_FINS = {
+  dorsal: [[[0.66, -0.37], [0.1, -0.13]], [[0.5, -0.62], [0.27, -0.92], [0.06, -1.1], [0.02, -1.06], [0.1, -0.74], [0.1, -0.42]]],
+  anal: [[[0.6, 0.43], [0.1, 0.14]], [[0.46, 0.68], [0.24, 0.98], [0.06, 1.12], [0.02, 1.07], [0.1, 0.76], [0.1, 0.44]]],
+  tail: [[[0.02, -0.09], [0.02, 0.09]], [[-0.1, -0.17], [-0.32, -0.3], [-0.25, -0.12], [-0.23, 0], [-0.25, 0.12], [-0.32, 0.3], [-0.1, 0.17]]],
+  pectoral: [[[0.7, 0.06], [0.68, 0.14]], [[0.56, 0.06], [0.5, 0.14], [0.6, 0.18]]],
+} as const satisfies Record<string, FinShape>;
+
+/** The two long rays an angelfish trails under it. */
+export const ANGEL_FEELERS: readonly [Bend, Bend] = [[[0.62, 0.42], [0.5, 0.8], [0.26, 1.2]], [[0.6, 0.42], [0.44, 0.78], [0.17, 1.1]]];
+
 export const angelfish: AnimalDraw = (pen, detail) => {
   const ray = 'rgba(70,80,90,.28)';
   pen.lineCap = 'round';
   pen.strokeStyle = 'rgba(235,235,226,.95)';
   pen.lineWidth = 0.016;
-  curve(pen, [0.62, 0.42], [0.5, 0.8], [0.26, 1.2]);
-  curve(pen, [0.6, 0.42], [0.44, 0.78], [0.17, 1.1]);
+  for (const feeler of ANGEL_FEELERS) curve(pen, ...feeler);
   pen.strokeStyle = 'rgba(70,80,90,.35)';
   pen.lineWidth = 0.005;
-  curve(pen, [0.62, 0.42], [0.5, 0.8], [0.26, 1.2]);
+  curve(pen, ...ANGEL_FEELERS[0]);
   const dorsal = linear(pen, [0.4, -1], [0.4, -0.2], [[0, 'rgba(232,232,222,.62)'], [1, 'rgba(240,238,226,.98)']]);
   const anal = linear(pen, [0.4, 1.05], [0.4, 0.2], [[0, 'rgba(232,232,222,.55)'], [1, 'rgba(240,238,226,.98)']]);
-  fin(pen, [[0.66, -0.37], [0.1, -0.13]], [[0.5, -0.62], [0.27, -0.92], [0.06, -1.1], [0.02, -1.06], [0.1, -0.74], [0.1, -0.42]], dorsal, ray, 20, 0.005);
-  fin(pen, [[0.6, 0.43], [0.1, 0.14]], [[0.46, 0.68], [0.24, 0.98], [0.06, 1.12], [0.02, 1.07], [0.1, 0.76], [0.1, 0.44]], anal, ray, 20, 0.005);
-  fin(pen, [[0.02, -0.09], [0.02, 0.09]], [[-0.1, -0.17], [-0.32, -0.3], [-0.25, -0.12], [-0.23, 0], [-0.25, 0.12], [-0.32, 0.3], [-0.1, 0.17]], 'rgba(236,236,226,.72)', ray, 14, 0.005);
+  fin(pen, ANGEL_FINS.dorsal, dorsal, ray, 20, 0.005);
+  fin(pen, ANGEL_FINS.anal, anal, ray, 20, 0.005);
+  fin(pen, ANGEL_FINS.tail, 'rgba(236,236,226,.72)', ray, 14, 0.005);
   inside(pen, ANGEL, () => {
     pen.fillStyle = linear(pen, [0.4, -0.45], [0.5, 0.48], [[0, '#cfc6a4'], [0.3, '#f7f4ea'], [0.7, '#ffffff'], [1, '#d9d6c6']]);
     pen.fillRect(-0.1, -0.6, 1.2, 1.2);
@@ -220,7 +245,7 @@ export const angelfish: AnimalDraw = (pen, detail) => {
   pen.stroke();
   strokeOutline(pen, ANGEL, 'rgba(60,70,80,.5)', 0.007);
   curve(pen, [1, 0.03], [0.965, 0.055], [0.945, 0.05]);
-  fin(pen, [[0.7, 0.06], [0.68, 0.14]], [[0.56, 0.06], [0.5, 0.14], [0.6, 0.18]], 'rgba(240,244,246,.55)', 'rgba(70,80,90,.25)', 6);
+  fin(pen, ANGEL_FINS.pectoral, 'rgba(240,244,246,.55)', 'rgba(70,80,90,.25)', 6);
   eye(pen, 0.875, -0.035, 0.05, '#d9483b');
 };
 
@@ -228,6 +253,15 @@ export const FANTAIL: readonly Point[] = [
   [1, -0.012], [0.95, -0.05], [0.84, -0.09], [0.68, -0.115], [0.5, -0.115], [0.3, -0.1], [0.1, -0.075], [0, -0.07],
   [0, 0.07], [0.1, 0.075], [0.3, 0.1], [0.5, 0.135], [0.68, 0.14], [0.84, 0.1], [0.95, 0.04],
 ];
+
+export const FANTAIL_FINS = {
+  tail: [[[0.02, -0.066], [0.02, 0.066]], [[-0.16, -0.16], [-0.42, -0.3], [-0.66, -0.34], [-0.72, -0.2], [-0.69, 0], [-0.72, 0.2], [-0.66, 0.34], [-0.42, 0.3], [-0.16, 0.16]]],
+  longDorsal: [[[0.5, -0.11], [0.16, -0.085]], [[0.42, -0.3], [0.14, -0.42], [-0.12, -0.36], [0.04, -0.2]]],
+  longAnal: [[[0.6, 0.13], [0.06, 0.07]], [[0.46, 0.3], [0.16, 0.42], [-0.14, 0.38], [-0.04, 0.2]]],
+  dorsal: [[[0.42, -0.108], [0.26, -0.095]], [[0.32, -0.24], [0.12, -0.33], [-0.02, -0.3], [0.12, -0.2]]],
+  anal: [[[0.44, 0.12], [0.32, 0.1]], [[0.34, 0.2], [0.26, 0.17]]],
+  pectoral: [[[0.72, 0.02], [0.7, 0.07]], [[0.6, 0.04], [0.58, 0.1]]],
+} as const satisfies Record<string, FinShape>;
 
 interface FantailLivery {
   tail: readonly [middle: string, root: string, edge: string];
@@ -240,7 +274,7 @@ const fantail =
   ({ tail, body, spot, longFins }: FantailLivery): AnimalDraw =>
   (pen, detail) => {
     const ray = 'rgba(120,30,10,.32)';
-    fin(pen, [[0.02, -0.066], [0.02, 0.066]], [[-0.16, -0.16], [-0.42, -0.3], [-0.66, -0.34], [-0.72, -0.2], [-0.69, 0], [-0.72, 0.2], [-0.66, 0.34], [-0.42, 0.3], [-0.16, 0.16]],
+    fin(pen, FANTAIL_FINS.tail,
       linear(pen, [0, 0], [-0.7, 0], [[0, tail[1]], [0.45, tail[0]], [0.86, tail[0]], [1, tail[2]]]), ray, 26, 0.006);
     if (detail === 'whole') {
       pen.fillStyle = 'rgba(20,28,60,.5)';
@@ -253,11 +287,11 @@ const fantail =
     }
     const flowing = linear(pen, [0.3, -0.1], [0, -0.3], [[0, tail[1]], [1, tail[0]]]);
     if (longFins) {
-      fin(pen, [[0.5, -0.11], [0.16, -0.085]], [[0.42, -0.3], [0.14, -0.42], [-0.12, -0.36], [0.04, -0.2]], flowing, ray, 12, 0.006);
-      fin(pen, [[0.6, 0.13], [0.06, 0.07]], [[0.46, 0.3], [0.16, 0.42], [-0.14, 0.38], [-0.04, 0.2]], flowing, ray, 16, 0.006);
+      fin(pen, FANTAIL_FINS.longDorsal, flowing, ray, 12, 0.006);
+      fin(pen, FANTAIL_FINS.longAnal, flowing, ray, 16, 0.006);
     } else {
-      fin(pen, [[0.42, -0.108], [0.26, -0.095]], [[0.32, -0.24], [0.12, -0.33], [-0.02, -0.3], [0.12, -0.2]], flowing, ray, 8, 0.006);
-      fin(pen, [[0.44, 0.12], [0.32, 0.1]], [[0.34, 0.2], [0.26, 0.17]], 'rgba(200,205,200,.5)');
+      fin(pen, FANTAIL_FINS.dorsal, flowing, ray, 8, 0.006);
+      fin(pen, FANTAIL_FINS.anal, 'rgba(200,205,200,.5)');
     }
     inside(pen, FANTAIL, () => {
       pen.fillStyle = linear(pen, [0, -0.12], [0, 0.14], [[0, longFins ? '#2f3778' : '#7e8570'], [0.35, body], [1, longFins ? body : '#f1efe4']]);
@@ -281,7 +315,7 @@ const fantail =
       sheen(pen, FANTAIL, -0.11, -0.03, 0.3);
     }
     strokeOutline(pen, FANTAIL, 'rgba(50,62,58,.45)', 0.008);
-    fin(pen, [[0.72, 0.02], [0.7, 0.07]], [[0.6, 0.04], [0.58, 0.1]], 'rgba(235,240,238,.6)', 'rgba(110,130,140,.4)', 4);
+    fin(pen, FANTAIL_FINS.pectoral, 'rgba(235,240,238,.6)', 'rgba(110,130,140,.4)', 4);
     eye(pen, 0.9, -0.022, 0.045, '#d7dcc9');
   };
 
@@ -293,12 +327,22 @@ export const CORY: readonly Point[] = [
   [0, 0.06], [0.14, 0.095], [0.35, 0.135], [0.58, 0.155], [0.8, 0.15], [0.94, 0.125],
 ];
 
+export const CORY_FINS = {
+  tail: [[[0.02, -0.07], [0.02, 0.056]], [[-0.1, -0.13], [-0.27, -0.2], [-0.24, -0.09], [-0.18, 0], [-0.23, 0.09], [-0.26, 0.19], [-0.1, 0.12]]],
+  dorsal: [[[0.68, -0.23], [0.46, -0.195]], [[0.62, -0.42], [0.55, -0.46], [0.44, -0.36], [0.42, -0.24]]],
+  adipose: [[[0.2, -0.11], [0.13, -0.09]], [[0.15, -0.18], [0.1, -0.16]]],
+  anal: [[[0.3, 0.13], [0.2, 0.11]], [[0.22, 0.22], [0.14, 0.19]]],
+  pectoral: [[[0.76, 0.12], [0.7, 0.14]], [[0.62, 0.17], [0.5, 0.25], [0.6, 0.24]]],
+} as const satisfies Record<string, FinShape>;
+
+export const CORY_BARBELS: readonly [Bend, Bend] = [[[0.985, 0.09], [1.03, 0.13], [1.05, 0.19]], [[0.97, 0.1], [0.99, 0.16], [1, 0.2]]];
+
 export const corydoras: AnimalDraw = (pen, detail) => {
   const ray = 'rgba(80,80,60,.5)';
-  fin(pen, [[0.02, -0.07], [0.02, 0.056]], [[-0.1, -0.13], [-0.27, -0.2], [-0.24, -0.09], [-0.18, 0], [-0.23, 0.09], [-0.26, 0.19], [-0.1, 0.12]], 'rgba(214,206,182,.72)', ray, 12);
-  fin(pen, [[0.68, -0.23], [0.46, -0.195]], [[0.62, -0.42], [0.55, -0.46], [0.44, -0.36], [0.42, -0.24]], 'rgba(200,192,164,.75)', ray, 8, 0.006);
-  fin(pen, [[0.2, -0.11], [0.13, -0.09]], [[0.15, -0.18], [0.1, -0.16]], 'rgba(200,192,164,.7)');
-  fin(pen, [[0.3, 0.13], [0.2, 0.11]], [[0.22, 0.22], [0.14, 0.19]], 'rgba(214,206,182,.7)', ray, 4);
+  fin(pen, CORY_FINS.tail, 'rgba(214,206,182,.72)', ray, 12);
+  fin(pen, CORY_FINS.dorsal, 'rgba(200,192,164,.75)', ray, 8, 0.006);
+  fin(pen, CORY_FINS.adipose, 'rgba(200,192,164,.7)');
+  fin(pen, CORY_FINS.anal, 'rgba(214,206,182,.7)', ray, 4);
   inside(pen, CORY, () => {
     pen.fillStyle = linear(pen, [0, -0.24], [0, 0.16], [[0, '#6e6b52'], [0.35, '#8a7f5e'], [0.62, '#c0b89a'], [0.8, '#eadcc0'], [1, '#fbf5e6']]);
     pen.fillRect(-0.1, -0.4, 1.3, 0.7);
@@ -331,9 +375,8 @@ export const corydoras: AnimalDraw = (pen, detail) => {
   pen.stroke();
   pen.lineWidth = 0.011;
   pen.strokeStyle = '#b9ab86';
-  curve(pen, [0.985, 0.09], [1.03, 0.13], [1.05, 0.19]);
-  curve(pen, [0.97, 0.1], [0.99, 0.16], [1, 0.2]);
-  fin(pen, [[0.76, 0.12], [0.7, 0.14]], [[0.62, 0.17], [0.5, 0.25], [0.6, 0.24]], 'rgba(222,212,186,.85)', ray, 5);
+  for (const barbel of CORY_BARBELS) curve(pen, ...barbel);
+  fin(pen, CORY_FINS.pectoral, 'rgba(222,212,186,.85)', ray, 5);
   eye(pen, 0.865, -0.075, 0.036, '#d9b25c');
 };
 
@@ -375,9 +418,11 @@ const shrimp =
 export const cherryShrimp = shrimp('#d9322c', '#f07a66', 'rgba(120,10,10,.4)');
 export const amanoShrimp = shrimp('rgba(150,140,120,.9)', 'rgba(226,220,204,.9)', 'rgba(96,84,60,.45)');
 
+export const SNAIL_FOOT: readonly Point[] = [[1, 0.24], [0.8, 0.16], [0.3, 0.16], [0, 0.24], [0.2, 0.28], [0.9, 0.28]];
+
 function snailFoot(pen: Pen): void {
   pen.fillStyle = 'rgba(120,110,90,.9)';
-  outline(pen, [[1, 0.24], [0.8, 0.16], [0.3, 0.16], [0, 0.24], [0.2, 0.28], [0.9, 0.28]]);
+  outline(pen, SNAIL_FOOT);
   pen.fill();
 }
 
