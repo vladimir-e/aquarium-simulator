@@ -1,0 +1,68 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, type ReactElement } from 'react';
+import type { SimulationState } from '../../index.js';
+import { useStageScale } from '../theme/Stage.js';
+import type { Shot } from './camera.js';
+import type { Footing } from './layers.js';
+import { onFrame } from './loop.js';
+import { TankRenderer } from './renderer.js';
+import { layScene } from './scene.js';
+
+interface TankViewProps {
+  state: SimulationState;
+  shot: Shot;
+  width: number;
+  height: number;
+  footing: Footing;
+  /** The lamp out and the room dark. */
+  dark?: boolean;
+  label: string;
+}
+
+const SHARPEST = 2.5;
+const pixelRatio = (scale: number): number => Math.min(SHARPEST, Math.max(1, Math.min(2, window.devicePixelRatio) * scale));
+
+const holdsStill = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** One living tank: the engine's state in, the picture out. It stops and unloads while it is off the screen. */
+export function TankView({ state, shot, width, height, footing, dark = false, label }: TankViewProps): ReactElement {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const renderer = useRef<TankRenderer | null>(null);
+  const scale = useStageScale();
+  const scene = useMemo(() => layScene(state), [state]);
+  const view = useMemo(() => ({ width, height, shot, footing, ratio: pixelRatio(scale) }), [width, height, shot, footing, scale]);
+
+  useLayoutEffect(() => {
+    if (renderer.current) renderer.current.look(scene, view);
+    else renderer.current = new TankRenderer(canvas.current!, scene, view);
+    renderer.current.setDark(dark);
+    if (holdsStill()) {
+      renderer.current.step(1);
+      renderer.current.draw();
+    }
+  }, [scene, view, dark]);
+
+  useEffect(() => {
+    if (holdsStill()) return undefined;
+    let stop: (() => void) | null = null;
+    const start = performance.now() / 1000;
+    const watch = new IntersectionObserver(([entry]) => {
+      stop?.();
+      stop = null;
+      if (entry!.isIntersecting) {
+        stop = onFrame((now) => {
+          renderer.current?.step(now - start);
+          renderer.current?.draw();
+        });
+      } else renderer.current?.release();
+    });
+    watch.observe(canvas.current!);
+    return (): void => {
+      watch.disconnect();
+      stop?.();
+      renderer.current?.release();
+      renderer.current = null;
+    };
+  }, []);
+
+  return <canvas ref={canvas} style={{ width, height }} role="img" aria-label={label} />;
+}

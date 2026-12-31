@@ -1,0 +1,311 @@
+import { PLANTS } from '../draw/catalogue.js';
+import { TAU, disc, within, type Pen } from '../draw/pen.js';
+import { camera, type Project, type Shot } from './camera.js';
+import { bubbling, canisterBody, heaterElement, type Bench } from './devices.js';
+import { glass, ground, insideGlass, isNear, lampLight, lightBehind, nightfall, settled, shafts, type Footing, type Paint } from './layers.js';
+import { drift } from './motion.js';
+import { drawAnimal, surface } from './sprites.js';
+import { bedHeight, type Animal, type Scene } from './scene.js';
+
+export interface View {
+  width: number;
+  height: number;
+  shot: Shot;
+  footing: Footing;
+  /** Device pixels to one of the picture's. */
+  ratio: number;
+}
+
+type LayerName = 'ground' | 'lightBehind' | 'back' | 'front' | 'glass' | 'lampLight' | 'shaftsA' | 'shaftsB' | 'night';
+
+interface Layer {
+  canvas: HTMLCanvasElement;
+  of: string;
+}
+
+interface PlantSprite {
+  canvas: HTMLCanvasElement;
+  of: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  near: boolean;
+  seed: number;
+  sway: number;
+}
+
+interface Swimming extends Animal {
+  /** Where it was seen before its place moved, fading to nothing. */
+  lag: { x: number; y: number };
+  face: number;
+  lastX: number | null;
+}
+
+const round = (value: number, step: number): number => Math.round(value / step) * step;
+
+/** Seconds a fish takes to settle into a new place, and the dark to fall. */
+const SETTLE = 0.9;
+const DUSK = 0.7;
+
+/**
+ * Draws one tank on one canvas. What stands still is painted once onto layers
+ * and painted again only when the part of the scene it shows has changed enough
+ * to see; what lives is drawn every frame between them.
+ */
+export class TankRenderer {
+  private readonly pen: Pen;
+  private readonly layers = new Map<LayerName, Layer>();
+  private readonly plants = new Map<string, PlantSprite>();
+  private animals: Swimming[] = [];
+  private time = 0;
+  private dark: number | null = null;
+  private isDark = false;
+  private project: Project;
+
+  constructor(
+    private readonly canvas: HTMLCanvasElement,
+    private scene: Scene,
+    private view: View
+  ) {
+    this.pen = canvas.getContext('2d')!;
+    this.project = camera(scene.box, view.shot);
+    this.look(scene, view);
+  }
+
+  /** Shows another state of the tank, or the same one from elsewhere. */
+  look(scene: Scene, view: View = this.view): void {
+    if (view !== this.view) this.release();
+    this.scene = scene;
+    this.view = view;
+    this.project = camera(scene.box, view.shot);
+    const [width, height] = [Math.round(view.width * view.ratio), Math.round(view.height * view.ratio)];
+    if (this.canvas.width !== width || this.canvas.height !== height) {
+      this.canvas.width = width;
+      this.canvas.height = height;
+    }
+    const before = new Map(this.animals.map((animal) => [animal.id, animal]));
+    this.animals = scene.animals
+      .map((animal): Swimming => {
+        const was = before.get(animal.id);
+        return {
+          ...animal,
+          lag: was ? { x: was.x + was.lag.x - animal.x, y: was.y + was.lag.y - animal.y } : { x: 0, y: 0 },
+          face: was?.face ?? animal.facing,
+          facing: was?.facing ?? animal.facing,
+          lastX: was?.lastX ?? null,
+        };
+      })
+      .sort((a, b) => b.z - a.z);
+    this.keepPlants();
+  }
+
+  /** The lamp out and the room dark. The first call sets it; the ones after fade there. */
+  setDark(isDark: boolean): void {
+    this.isDark = isDark;
+    this.dark ??= isDark ? 1 : 0;
+  }
+
+  /** Gives back the memory of a tank nobody is looking at; the next frame paints it again. */
+  release(): void {
+    for (const { canvas } of [...this.layers.values(), ...this.plants.values()]) canvas.width = canvas.height = 0;
+    this.layers.clear();
+    this.plants.clear();
+  }
+
+  private bench(pen: Pen): Bench {
+    const { inch } = this.view.shot;
+    return { pen, at: this.project, inch, scene: this.scene, fine: inch >= 6 };
+  }
+
+  private seenOf(name: LayerName): string {
+    const { waterline, hardscape, plants, blooms, kit, mulm, bed } = this.scene;
+    const level = round(waterline, 0.15).toFixed(2);
+    const green = round(blooms.greenWater, 1);
+    const standing = (): string =>
+      [...hardscape.map(({ id }) => id), ...plants.filter(({ form }) => form === 'carpet').map((p) => `${p.id}:${round(p.fullness, 0.1).toFixed(1)}`)].join();
+    switch (name) {
+      case 'ground':
+        return [bed, level, green, kit.filter?.type].join();
+      case 'back':
+        return [bed, level, green, standing(), JSON.stringify({ ...kit, heater: kit.heater !== null, co2: kit.co2 !== null })].join();
+      case 'front':
+        return [bed, standing()].join();
+      case 'glass':
+        return [bed, level, green, round(blooms.film, blooms.film < 5 ? 0.5 : 2), round(mulm, 0.1), kit.filter?.type, kit.filter?.running, kit.lamp, kit.lid].join();
+      default:
+        return [bed, level].join();
+    }
+  }
+
+  private layer(name: LayerName, paint: Paint): HTMLCanvasElement {
+    const of = this.seenOf(name);
+    const kept = this.layers.get(name);
+    if (kept?.of === of) return kept.canvas;
+    const { width, height, ratio } = this.view;
+    const { canvas, pen } = kept ? { canvas: kept.canvas, pen: kept.canvas.getContext('2d')! } : surface(width * ratio, height * ratio);
+    pen.setTransform(1, 0, 0, 1, 0, 0);
+    pen.clearRect(0, 0, canvas.width, canvas.height);
+    within(pen, () => {
+      pen.scale(ratio, ratio);
+      pen.lineJoin = 'round';
+      paint(this.bench(pen));
+    });
+    this.layers.set(name, { canvas, of });
+    return canvas;
+  }
+
+  private keepPlants(): void {
+    const { plants } = this.scene;
+    const { ratio, shot } = this.view;
+    const seen = new Set<string>();
+    for (const plant of plants) {
+      if (plant.form === 'carpet') continue;
+      seen.add(plant.id);
+      const [x, y, scale] = this.project(plant.x, plant.y, plant.z);
+      const drawing = PLANTS[plant.species];
+      const inch = (round(plant.height, 0.4) / drawing.height) * scale * shot.inch;
+      const of = `${inch.toFixed(2)} ${round(plant.fullness, 0.07).toFixed(2)}`;
+      const was = this.plants.get(plant.id);
+      const standing = { x, y, near: isNear(this.scene, plant) };
+      if (was?.of === of) {
+        Object.assign(was, standing);
+        continue;
+      }
+      const [width, height] = [drawing.spread * inch * 1.1, drawing.height * inch * 1.2 + 6];
+      const { canvas, pen } = surface(width * ratio, height * ratio);
+      pen.scale(ratio, ratio);
+      pen.translate(width / 2, height - 4);
+      drawing.draw(pen, inch, plant.seed, plant.fullness);
+      this.plants.set(plant.id, { ...standing, canvas, of, width, height, seed: plant.seed, sway: plant.species === 'anubias' ? 0.012 : 0.03 });
+    }
+    for (const id of this.plants.keys()) if (!seen.has(id)) this.plants.delete(id);
+  }
+
+  /** Moves the tank on to `time`, in seconds. */
+  step(time: number): void {
+    const passed = Math.max(0, Math.min(0.2, time - this.time));
+    this.time = time;
+    const goal = this.isDark ? 1 : 0;
+    const dark = this.dark ?? goal;
+    this.dark = dark + Math.sign(goal - dark) * Math.min(Math.abs(goal - dark), passed / DUSK);
+    const { box } = this.scene;
+    const settle = Math.exp((-passed * 3) / SETTLE);
+    for (const animal of this.animals) {
+      animal.lag.x *= settle;
+      animal.lag.y *= settle;
+      const x = animal.x + animal.lag.x + drift(animal, time, box)[0];
+      if (animal.lastX !== null && Math.abs(x - animal.lastX) > 0.0015) animal.facing = x > animal.lastX ? 1 : -1;
+      animal.face += (animal.facing - animal.face) * Math.min(1, passed * 2.8);
+      animal.lastX = x;
+    }
+  }
+
+  draw(): void {
+    if (this.plants.size === 0) this.keepPlants();
+    const { pen, scene, time } = this;
+    const { width, height, ratio, footing, shot } = this.view;
+    const dark = this.dark ?? 0;
+    const lit = scene.kit.lamp ? 1 - dark : 0;
+    const blit = (name: LayerName, paint: Paint, alpha = 1): void => {
+      if (alpha <= 0) return;
+      pen.globalAlpha = alpha;
+      pen.drawImage(this.layer(name, paint), 0, 0, width, height);
+      pen.globalAlpha = 1;
+    };
+    const bench = this.bench(pen);
+
+    pen.setTransform(ratio, 0, 0, ratio, 0, 0);
+    pen.clearRect(0, 0, width, height);
+    blit('ground', ground(footing));
+    blit('lightBehind', lightBehind(footing), lit);
+    blit('back', settled(false));
+    if (scene.kit.heater) heaterElement(bench, scene.kit.heater.heating);
+    this.drawPlants(false);
+    this.drawAnimals(false);
+    blit('front', settled(true));
+    this.drawPlants(true);
+    this.drawAnimals(true);
+    this.drawBubbles();
+    const swell = 0.5 + 0.5 * Math.sin(time * 0.35);
+    if (shot.inch >= 6) {
+      blit('shaftsA', shafts(0), lit * (0.35 + 0.65 * swell));
+      blit('shaftsB', shafts(1), lit * (1 - 0.65 * swell));
+    }
+    blit('glass', glass);
+    blit('night', nightfall, dark);
+    blit('lampLight', lampLight, lit);
+    if (dark > 0 && scene.kit.filter?.type === 'canister') this.dimCanister(bench, dark);
+  }
+
+  private drawPlants(near: boolean): void {
+    const { pen, time } = this;
+    within(pen, () => {
+      insideGlass(this.bench(pen));
+      for (const plant of this.plants.values()) {
+        if (plant.near !== near) continue;
+        const lean = Math.sin(time * 0.7 + plant.seed) * plant.sway;
+        within(pen, () => {
+          pen.translate(plant.x, plant.y);
+          pen.transform(1, 0, -lean, 1, 0, 0);
+          pen.drawImage(plant.canvas, -plant.width / 2, 4 - plant.height, plant.width, plant.height);
+        });
+      }
+    });
+  }
+
+  private drawAnimals(near: boolean): void {
+    const { scene, time } = this;
+    const { box, waterline } = scene;
+    for (const animal of this.animals) {
+      if (isNear(scene, animal) !== near) continue;
+      const [dx, dy] = drift(animal, time, box);
+      const room = Math.max(0, box.width / 2 - animal.length * 0.75);
+      const x = Math.max(-room, Math.min(room, animal.x + animal.lag.x + dx));
+      const y = animal.level === 'bed' ? bedHeight(scene, x, animal.z) + animal.length * 0.16 : Math.min(waterline, animal.y + animal.lag.y + dy);
+      const [px, py, scale] = this.project(x, y, animal.z);
+      const { face } = animal;
+      drawAnimal(
+        this.pen,
+        animal.species,
+        {
+          x: px,
+          y: py,
+          length: animal.length * this.view.shot.inch * scale,
+          facing: Math.abs(face) < 0.12 ? (face < 0 ? -0.12 : 0.12) : face,
+          phase: (animal.seed % 628) / 100 + time * (6 + (animal.seed % 24) / 10),
+          alpha: 1 - (animal.z / box.depth) * 0.16,
+        },
+        this.view.ratio
+      );
+    }
+  }
+
+  private drawBubbles(): void {
+    const { scene, pen, time, project } = this;
+    const { inch } = this.view.shot;
+    for (const { from, count } of bubbling(scene)) {
+      for (let i = 0; i < count; i++) {
+        const along = (time * 0.32 + i / count + i * 0.13) % 1;
+        const rise = scene.waterline - from[1];
+        const [x, y] = project(from[0] + Math.sin(along * 9 + i) * 0.35, from[1] + along * rise, from[2]);
+        disc(pen, x, y, ((1 + (i % 3) * 0.5) * inch) / 11, 'rgba(255,255,255,.55)');
+        pen.strokeStyle = 'rgba(120,180,196,.8)';
+        pen.lineWidth = 0.6;
+        pen.stroke();
+      }
+    }
+  }
+
+  private dimCanister(bench: Bench, dark: number): void {
+    const { cx, base, top, radius } = canisterBody(bench);
+    const { pen } = this;
+    pen.fillStyle = `rgba(18,34,56,${0.46 * dark})`;
+    pen.beginPath();
+    pen.ellipse(cx, top, radius, radius * 0.2, 0, Math.PI, TAU);
+    pen.lineTo(cx + radius, base - radius * 0.1);
+    pen.ellipse(cx, base - radius * 0.1, radius, radius * 0.2, 0, 0, Math.PI);
+    pen.closePath();
+    pen.fill();
+  }
+}
