@@ -4,7 +4,7 @@ import { ledger, type LedgerRow, type LedgerStock, type PassedHour } from '../..
 import { DAY } from '../figures.js';
 import type { HandId } from '../terms.js';
 import { HAND, STOCKS, type Stock } from './hour.js';
-import { RECORDED_DAYS } from './sampling.js';
+import { MOVED_DAYS, SAMPLE_EVERY } from './sampling.js';
 
 /** The bacteria as they are read, each the sum of what the engine keeps by where it lives. */
 const BACTERIA = {
@@ -17,7 +17,7 @@ const BACTERIA = {
 
 export type Bacteria = keyof typeof BACTERIA;
 
-/** Everything a day is totalled for. */
+/** Everything a step is totalled for. */
 export type Tallied = Stock | Bacteria;
 
 const MADE_OF: Record<Tallied, readonly LedgerStock[]> = { ...(Object.fromEntries(STOCKS.map((stock) => [stock, [stock]])) as unknown as Record<Stock, readonly [Stock]>), ...BACTERIA };
@@ -25,13 +25,13 @@ const MADE_OF: Record<Tallied, readonly LedgerStock[]> = { ...(Object.fromEntrie
 export const TALLIED = Object.keys(MADE_OF) as Tallied[];
 const LEDGERS = [...new Set(Object.values(MADE_OF).flat())];
 
-/** Amounts by cause and part, a column of days each, in the engine's unit and never under 0. */
+/** Amounts by cause and part, a column of steps each, in the engine's unit and never under 0. */
 export type Causes = Record<string, number[]>;
 
 /**
- * What fed and drained every stock, day by day, oldest first. A day runs from
- * one 2 pm to the next: it ends as the test kit is read, and has one visit of
- * the keeper in it.
+ * What fed and drained every stock over the last days, step by step, oldest
+ * first. A step runs from one sample of the history to the next, so what came
+ * less what went in it is what the reading moved by.
  */
 export interface Days {
   /** The tick each ended at. The last may still be going. */
@@ -41,20 +41,20 @@ export interface Days {
 
 export const noDays = (): Days => ({ ticks: [], moved: Object.fromEntries(TALLIED.map((of) => [of, { feeds: {}, drains: {} }])) as Days['moved'] });
 
-/** The days shown, and the one still going. */
-const KEPT_DAYS = RECORDED_DAYS + 1;
+/** The steps shown, and the one still going. */
+const KEPT_STEPS = (MOVED_DAYS * DAY) / SAMPLE_EVERY + 1;
 
-/** Which day the hour that ends at a tick is in. */
-const dayOfHour = (tick: number): number => Math.ceil((tick - SAMPLE_HOUR) / DAY);
+/** Which step the hour that ends at a tick is in. */
+const stepOf = (tick: number): number => Math.ceil((tick - SAMPLE_HOUR) / SAMPLE_EVERY);
 
-/** The tick the day an hour is in began at. */
-export const dayBegan = (tick: number): number => (dayOfHour(tick) - 1) * DAY + SAMPLE_HOUR;
+/** The tick the step an hour is in began at: a sample's. */
+export const stepBegan = (tick: number): number => (stepOf(tick) - 1) * SAMPLE_EVERY + SAMPLE_HOUR;
 
 const SIDES = ['feeds', 'drains'] as const;
 
-function openDay({ ticks, moved }: Days, tick: number): void {
+function openStep({ ticks, moved }: Days, tick: number): void {
   const last = ticks.at(-1);
-  if (last !== undefined && dayOfHour(last) === dayOfHour(tick)) {
+  if (last !== undefined && stepOf(last) === stepOf(tick)) {
     ticks[ticks.length - 1] = tick;
     return;
   }
@@ -80,7 +80,7 @@ function doneBetween(before: SimulationState, after: SimulationState, cause: str
   return new Map([...done].map(([stock, rows]) => [stock, rows.map((row) => ({ ...row, cause }))]));
 }
 
-/** Enters what was moved into the day going on. What passed between the places of one stock comes to nothing. */
+/** Enters what was moved into the step going on. What passed between the places of one stock comes to nothing. */
 function enter({ ticks, moved: totals }: Days, moved: Moved): void {
   for (const of of TALLIED) {
     const signed = new Map<string, number>();
@@ -110,9 +110,9 @@ function* visit({ before, opened }: PassedHour, { schedule, hour = KEEPER_HOUR }
   yield doneBetween(at, opened, 'keeper');
 }
 
-/** Totals an hour into the days of a run, each chore of its keeper's under its own name. */
+/** Totals an hour into the steps of a run, each chore of its keeper's under its own name. */
 export function tallyInto(days: Days, passed: PassedHour, keeper: Keeper): void {
-  openDay(days, passed.after.tick);
+  openStep(days, passed.after.tick);
   if (passed.opened !== passed.before) for (const done of visit(passed, keeper)) enter(days, done);
   enter(days, ledgersOf({ ...passed, before: passed.opened }));
 }
@@ -122,14 +122,14 @@ const eachSide = (make: (of: Tallied, side: (typeof SIDES)[number]) => Causes): 
 
 const zeros = (length: number): number[] => Array.from({ length }, () => 0);
 
-/** The last of a record's days with those lived since. The day they meet in is one. */
+/** The last of a record's steps with those lived since. The step they meet in is one. */
 export function joinDays(earlier: Days, later: Days): Days {
   const [end, start] = [earlier.ticks.at(-1), later.ticks[0]];
   if (start === undefined) return earlier;
-  const meet = end !== undefined && dayOfHour(end) === dayOfHour(start) ? 1 : 0;
+  const meet = end !== undefined && stepOf(end) === stepOf(start) ? 1 : 0;
   const kept = earlier.ticks.length - meet;
   const ticks = [...earlier.ticks.slice(0, kept), ...later.ticks];
-  const from = Math.max(0, ticks.length - KEPT_DAYS);
+  const from = Math.max(0, ticks.length - KEPT_STEPS);
   const joined = (a: number[], b: number[]): number[] => {
     const column = [...a.slice(0, kept), ...b];
     if (meet) column[kept]! += a[kept]!;
@@ -146,10 +146,10 @@ export function joinDays(earlier: Days, later: Days): Days {
   };
 }
 
-/** The record with what a hand did to the tank it ends on, in the day it ends with. */
+/** The record with what a hand did to the tank it ends on, in the step it ends with. */
 export function handedDays(days: Days, before: SimulationState, after: SimulationState, hand: HandId): Days {
   const act = noDays();
-  openDay(act, before.tick);
+  openStep(act, before.tick);
   enter(act, doneBetween(before, after, `${HAND}/${hand}`));
   return joinDays(days, act);
 }

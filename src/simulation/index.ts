@@ -75,6 +75,8 @@ export {
   NITRATE_EDGE,
   OXYGEN_EDGE,
   OXYGEN_COMFORT,
+  fishHardiness,
+  toxinEdges,
 } from './livestock/tolerance.js';
 export { toleranceFactor } from './livestock/lethal.js';
 
@@ -511,7 +513,7 @@ export { offshootShare, offshootStructure } from './plants/create-plant.js';
 export { processLivestock, tankPaces } from './livestock/index.js';
 export { processBodies } from './livestock/bodies.js';
 export type { ColonyHour, ColonyLosses } from './livestock/colonies/index.js';
-export { COLONY_SPECIES, COLONY_SPECIES_DATA, animalLength, colonyParams, isColonySpecies } from './livestock/colonies/species.js';
+export { COLONY_SPECIES, COLONY_SPECIES_DATA, animalLength, colonyParams, colonyThermalPace, isColonySpecies } from './livestock/colonies/species.js';
 export type { ColonyFood, ColonySpecies, ColonySpeciesData } from './livestock/colonies/species.js';
 export {
   colonyHabitat,
@@ -519,6 +521,7 @@ export {
   colonyOrganics,
   habitatFill,
   headCount,
+  meanAnimal,
   stockColony,
 } from './livestock/colonies/body.js';
 export { isStockableSize, MAX_STOCKED_SIZE, shopSize } from './livestock/create-fish.js';
@@ -550,7 +553,8 @@ export {
 } from './systems/fish-body.js';
 export { readyToBrood, paysTowardBrood } from './systems/brood.js';
 export { clutchMass, clutchesWithMothers } from './systems/clutch.js';
-export { appetite, fullPaceLine, gutCapacity, ration, reserveYield, type Pace } from './systems/digestion.js';
+export { appetite, fullPaceLine, gutCapacity, ration, reserveYield, roomPast, type Pace } from './systems/digestion.js';
+export { loadStress } from './systems/metabolism.js';
 export type { FishHour } from './systems/metabolism.js';
 export { waterToxins } from './systems/toxicokinetics.js';
 export { mature, type DebState, type DebParams } from './systems/deb.js';

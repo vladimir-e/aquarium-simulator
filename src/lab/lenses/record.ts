@@ -7,9 +7,7 @@ import { DAY } from '../figures.js';
 import { RECORDED_DAYS } from '../run/sampling.js';
 import { recordOf, standingOf } from './standing.js';
 
-const HOURS = RECORDED_DAYS * DAY;
-
-/** A figure over the last thirty days. */
+/** A figure over the days behind a tank: thirty of them, or the last few. */
 export interface Course {
   gauge: GaugeId;
   value: string;
@@ -81,14 +79,14 @@ export function traceOf({ trace }: Pick<Lens, 'trace'>, tank: Recorded): Trace |
   return null;
 }
 
-/** The last thirty days of a figure; null where the tank has none of it. */
-export function courseFor(gauge: GaugeId, tank: Recorded): Course | null {
+/** The last days of a figure; null where the tank has none of it. */
+export function courseFor(gauge: GaugeId, tank: Recorded, days: number = RECORDED_DAYS): Course | null {
   const { state, history } = tank;
   const { reads, edges, past, lost } = standingOf(tank);
   const now = reads[gauge];
   if (now === null) return null;
   const died = now === 0 ? lost.find(({ gauges }) => gauges.includes(gauge)) : undefined;
-  const from = state.tick - HOURS;
+  const from = state.tick - days * DAY;
   const points: Course['points'] = [[]];
   const bands: Band[] = [];
   let ends: Ends = {};
@@ -128,10 +126,10 @@ function notable(tank: Pick<LabTank, 'history' | 'done'>): Deed[] {
   return deeds.filter(({ by, hand, tick }) => by === 'hand' || !deeds.some((other) => other.by === 'keeper' && other.hand === hand && other.tick !== tick && Math.abs(other.tick - tick) < RARE));
 }
 
-export function marksOf(tank: Pick<LabTank, 'state' | 'history' | 'done'>): Mark[] {
+export function marksOf(tank: Pick<LabTank, 'state' | 'history' | 'done'>, days: number = RECORDED_DAYS): Mark[] {
   const marks: Mark[] = [];
   for (const { tick, by, title } of notable(tank)) {
-    if (tick < tank.state.tick - HOURS) continue;
+    if (tick < tank.state.tick - days * DAY) continue;
     const same = marks.find((mark) => mark.tick === tick && mark.by === by);
     if (!same) marks.push({ tick, by, titles: [title] });
     else if (!same.titles.includes(title)) same.titles.push(title);
@@ -140,8 +138,8 @@ export function marksOf(tank: Pick<LabTank, 'state' | 'history' | 'done'>): Mark
 }
 
 /** The stretches the filter stood still in, where it ever ran. */
-export function filterStops({ state, history: { ticks, readings } }: Pick<LabTank, 'state' | 'history'>): { from: number; until: number }[] {
-  const flows = [...ticks.map((tick, i) => ({ tick, runs: readings.filter_flow[i]! > 0 })), { tick: state.tick, runs: state.equipment.filter.enabled }].filter(({ tick }) => tick >= state.tick - HOURS);
+export function filterStops({ state, history: { ticks, readings } }: Pick<LabTank, 'state' | 'history'>, days: number = RECORDED_DAYS): { from: number; until: number }[] {
+  const flows = [...ticks.map((tick, i) => ({ tick, runs: readings.filter_flow[i]! > 0 })), { tick: state.tick, runs: state.equipment.filter.enabled }].filter(({ tick }) => tick >= state.tick - days * DAY);
   const stops: { from: number; until: number }[] = [];
   flows.forEach(({ tick, runs }, i) => {
     if (runs) return;

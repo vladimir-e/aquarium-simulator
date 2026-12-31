@@ -93,7 +93,7 @@ function curve(pen: Pen, from: Point, through: Point, to: Point): void {
   pen.stroke();
 }
 
-const TETRA: readonly Point[] = [
+export const TETRA: readonly Point[] = [
   [1, 0.004], [0.965, -0.042], [0.9, -0.075], [0.8, -0.105], [0.66, -0.13], [0.5, -0.13], [0.3, -0.098], [0.12, -0.056], [0, -0.044],
   [0, 0.042], [0.12, 0.058], [0.27, 0.1], [0.42, 0.138], [0.6, 0.148], [0.76, 0.125], [0.88, 0.085], [0.96, 0.045],
 ];
@@ -167,7 +167,7 @@ export const neonTetra: AnimalDraw = (pen, detail) => {
   eye(pen, 0.905, -0.018, 0.045, '#bfe9f4');
 };
 
-const ANGEL: readonly Point[] = [
+export const ANGEL: readonly Point[] = [
   [1, 0.02], [0.94, -0.07], [0.83, -0.21], [0.68, -0.36], [0.52, -0.43], [0.36, -0.38], [0.2, -0.24], [0.08, -0.12], [0, -0.095],
   [0, 0.095], [0.08, 0.13], [0.2, 0.27], [0.36, 0.42], [0.52, 0.46], [0.68, 0.38], [0.83, 0.22], [0.94, 0.1],
 ];
@@ -224,7 +224,7 @@ export const angelfish: AnimalDraw = (pen, detail) => {
   eye(pen, 0.875, -0.035, 0.05, '#d9483b');
 };
 
-const FANTAIL: readonly Point[] = [
+export const FANTAIL: readonly Point[] = [
   [1, -0.012], [0.95, -0.05], [0.84, -0.09], [0.68, -0.115], [0.5, -0.115], [0.3, -0.1], [0.1, -0.075], [0, -0.07],
   [0, 0.07], [0.1, 0.075], [0.3, 0.1], [0.5, 0.135], [0.68, 0.14], [0.84, 0.1], [0.95, 0.04],
 ];
@@ -288,7 +288,7 @@ const fantail =
 export const guppy = fantail({ tail: ['#ff8a1f', '#f2542b', '#2f63d8'], body: '#b9c0b4', spot: '#e8492c', longFins: false });
 export const betta = fantail({ tail: ['#3b49c9', '#8a2fb0', '#1f9fd0'], body: '#4c56b8', spot: '#8a2fb0', longFins: true });
 
-const CORY: readonly Point[] = [
+export const CORY: readonly Point[] = [
   [1, 0.055], [0.965, -0.02], [0.89, -0.12], [0.78, -0.2], [0.64, -0.235], [0.48, -0.2], [0.3, -0.135], [0.12, -0.09], [0, -0.075],
   [0, 0.06], [0.14, 0.095], [0.35, 0.135], [0.58, 0.155], [0.8, 0.15], [0.94, 0.125],
 ];
@@ -390,7 +390,7 @@ export const nerite: AnimalDraw = (pen, detail) => {
   pen.stroke();
 };
 
-const BLADDER: readonly Point[] = [[0.98, 0.04], [0.86, -0.14], [0.62, -0.22], [0.3, -0.16], [0.02, 0.02], [0.24, 0.14], [0.6, 0.2], [0.9, 0.18]];
+export const BLADDER: readonly Point[] = [[0.98, 0.04], [0.86, -0.14], [0.62, -0.22], [0.3, -0.16], [0.02, 0.02], [0.24, 0.14], [0.6, 0.2], [0.9, 0.18]];
 
 export const bladderSnail: AnimalDraw = (pen, detail) => {
   snailFoot(pen);

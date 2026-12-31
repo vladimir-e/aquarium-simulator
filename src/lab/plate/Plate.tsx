@@ -3,7 +3,7 @@ import { Maximize2 } from 'lucide-react';
 import type { PresetId } from '../../presets/index.js';
 import type { WaterChange } from '../hands/care.js';
 import { HANDS } from '../hands/index.js';
-import type { GaugeId } from '../bands/gauges.js';
+import { gaugeOf, type GaugeId } from '../bands/gauges.js';
 import type { Remedy } from '../page/remedies.js';
 import { fittedTo } from '../hands/record.js';
 import { findingOf, type Finding as Found } from '../lenses/finding.js';
@@ -11,10 +11,10 @@ import { lensOf, type LensId } from '../lenses/lenses.js';
 import { useHeld, useStill } from '../page/held.js';
 import { Index } from '../page/Index.js';
 import { Page } from '../page/Page.js';
-import { headOf, placeOf, placeOfLeader, type Place } from '../page/places.js';
-import { measureIn, painter } from '../lenses/paint.js';
+import { headOf, isSpecies, placeOf, placeOfLeader, type Place } from '../page/places.js';
+import { measureIn, painter, ringer } from '../lenses/paint.js';
 import { pictureOf, type Measure, type Picture, type PlacedLeader } from '../lenses/picture.js';
-import { ROW_OF_CHIPS, chipsFor, speciesHeld } from '../lenses/species.js';
+import { ROW_OF_CHIPS, chipsFor, conditionGauge, speciesHeld } from '../lenses/species.js';
 import { lampLit, layScene } from '../scene/scene.js';
 import { TankView } from '../scene/TankView.js';
 import { NAMES } from '../shelf/captions.js';
@@ -33,7 +33,7 @@ import { LensGlass } from './LensGlass.js';
 import { DevicesBand, KeeperBand, VerbsBand } from './ListBands.js';
 import { Recorder } from './Recorder.js';
 import { SpeciesChips } from './SpeciesChips.js';
-import { CORNER_ROOM, PICTURE, ROOM, plateShot } from './shot.js';
+import { CORNER_ROOM, CORNER_SCALE, PICTURE, ROOM, plateShot } from './shot.js';
 import { Waterline } from './Waterline.js';
 import { useFlight, useMoving } from './useFlight.js';
 import { useGoing } from './useGoing.js';
@@ -128,11 +128,12 @@ export function Plate({ id, place }: { id: PresetId; place: Place | null }): Rea
   const dark = nightShows && state.equipment.light.enabled && !lampLit({ ...state, tick: tank.state.tick });
 
   const measure = useMeasure();
+  const ringed = isIn && at !== null && isSpecies(at) ? at : null;
   const picture = useMemo(
-    () => (reach ? null : pictureOf({ lens: lensOf(lens), tank, scene: layScene(tank.state, fitted), shot, room: isIn ? CORNER_ROOM : ROOM, measure })),
-    [reach, lens, tank, fitted, shot, isIn, measure]
+    () => (reach || ringed ? null : pictureOf({ lens: lensOf(lens), tank, scene: layScene(tank.state, fitted), shot, room: isIn ? CORNER_ROOM : ROOM, measure })),
+    [reach, ringed, lens, tank, fitted, shot, isIn, measure]
   );
-  const over = useMemo(() => picture && painter(picture), [picture]);
+  const over = useMemo(() => (ringed ? ringer(ringed, layScene(tank.state, fitted), CORNER_SCALE) : picture && painter(picture)), [ringed, tank, fitted, picture]);
   const glasses = { large: useHeld<Picture | null>(isIn ? null : picture, !isIn), corner: useHeld<Picture | null>(isIn ? picture : null, isIn) };
 
   const seen = useHeld({ tank, lens, finding }, !isIn);
@@ -146,7 +147,7 @@ export function Plate({ id, place }: { id: PresetId; place: Place | null }): Rea
 
   const read = useDeferredValue(useStill(useHeld(tank, isIn), isMoving));
   const goAt = useCallback((there: Place): void => goIn(there), [goIn]);
-  const onAct = useCallback(({ reach: asked }: Remedy, gauge: GaugeId): void => hold(asked, gauge), [hold]);
+  const onAct = useCallback(({ reach: asked }: Remedy, from: Place): void => hold(asked, isSpecies(from) ? conditionGauge(tank.state, from) : gaugeOf(from)), [hold, tank.state]);
   const glassOf = { onVessel: (gauge: GaugeId): void => goIn(placeOf(gauge, tank.state)), onLeader: (leader: PlacedLeader): void => goIn(placeOfLeader(leader)) };
 
   return (
@@ -154,7 +155,7 @@ export function Plate({ id, place }: { id: PresetId; place: Place | null }): Rea
       <div className="backdrop day" />
       <div className="backdrop night" />
       <div className="camera" onClick={isIn ? ({ target }): void => void ((target as HTMLElement).closest('[role=button]') ?? goOut()) : undefined}>
-        <TankView state={state} fitted={fitted} shot={shot} {...PICTURE} footing="bench" dark={dark} {...(over && { over })} label={NAMES[id]} />
+        <TankView state={state} fitted={fitted} shot={shot} {...PICTURE} footing="bench" dark={dark} {...(over && { over })} {...(!isIn && !band && ready && { onPick: goAt })} label={NAMES[id]} />
         <div className="large">{glasses.large && <LensGlass picture={glasses.large} name={lensOf(seen.lens).name} {...glassOf} />}</div>
         <div className="corner">{glasses.corner && <LensGlass picture={glasses.corner} name={lensOf(lens).name} isBare scale={CORNER_ROOM.scale} {...glassOf} />}</div>
       </div>

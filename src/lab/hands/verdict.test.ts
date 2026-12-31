@@ -22,7 +22,7 @@ function days(edges: Edges, written: Written): Forecast {
       const value = written[id] ?? calm(id);
       return [id, hours(typeof value === 'number' ? (): number => value : value)];
     })
-  ) as Forecast;
+  ) as unknown as Forecast;
 }
 
 const standOf = (state: SimulationState): Stand => ({ reads: readAll(state), edges: edgesOf(state) });

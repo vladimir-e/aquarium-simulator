@@ -14,6 +14,9 @@ export const ROOM: Room = {
   handle: 34,
 };
 
+/** What the picture is shrunk to in the corner. */
+export const CORNER_SCALE = 0.4672;
+
 /** The same picture shrunk into the corner: its glasses drawn larger to be read there, and nothing written beside them. */
 export const CORNER_ROOM: Room = { edges: { x: 0, y: 0, ...PICTURE }, taken: [], row: [0, 0], scale: 1.42, isBare: true };
 

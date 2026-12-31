@@ -1,10 +1,7 @@
 import type { ReactElement } from 'react';
-import { RANGES, isOut, severityOf, type Edges } from '../bands/bands.js';
-import { GAUGES, say, sayEdge, type GaugeId } from '../bands/gauges.js';
-import { drawingOf, isAnimal, type AnimalSpecies } from '../draw/catalogue.js';
-import { capital } from '../figures.js';
+import { isOut, severityOf, type Edges } from '../bands/bands.js';
+import { GAUGES, sayEdge, type GaugeId } from '../bands/gauges.js';
 import { measureOf } from '../lenses/picture.js';
-import type { LabTank } from '../terms.js';
 
 const WIDTH = 200;
 const TRACK = 9;
@@ -41,44 +38,5 @@ export function Ruler({ gauge, value, edges, ranged }: { gauge: GaugeId; value: 
         </text>
       ))}
     </svg>
-  );
-}
-
-const [NAMES, BARS] = [132, 250];
-
-/** Who lives here on one scale, each with the range it is kept in, and the water across them all. */
-export function Kinds({ gauge, value, state }: { gauge: keyof typeof RANGES; value: number; state: LabTank['state'] }): ReactElement | null {
-  const kinds = [...new Set([...state.fish, ...state.colonies].map(({ species }) => species))].filter((species): species is AnimalSpecies => isAnimal(species));
-  if (kinds.length === 0) return null;
-  const ranges = kinds.map((species) => ({ species, range: RANGES[gauge](species) }));
-  const all = [value, ...ranges.flatMap(({ range }) => range)];
-  const [least, most] = [Math.min(...all), Math.max(...all)];
-  const x = (at: number): number => NAMES + ((at - least) / (most - least)) * BARS;
-  const height = ranges.length * 23 + 4;
-  return (
-    <div className="kinds">
-      <h3>What each can live in</h3>
-      <svg width={NAMES + BARS + 96} height={height} role="img" aria-label="The range each species is kept in">
-        {ranges.map(({ species, range: [low, high] }, i) => {
-          const y = 12 + i * 23;
-          const isPast = value < low || value > high;
-          return (
-            <g key={species}>
-              <text className="kind" y={y + 5}>
-                {capital(drawingOf(species).many)}
-              </text>
-              <path d={`M${NAMES + 3} ${y}H${NAMES + BARS - 3}`} className="scale" />
-              <path d={`M${x(low) + 3} ${y}H${x(high) - 3}`} className="range" />
-              <text x={NAMES + BARS + 14} y={y + 4.5} data-out={isPast || undefined}>
-                {sayEdge(gauge, low)} to {sayEdge(gauge, high)}
-              </text>
-            </g>
-          );
-        })}
-        <path className="water" d={`M${x(value)} 0V${height}`}>
-          <title>{say(gauge, value)}</title>
-        </path>
-      </svg>
-    </div>
   );
 }

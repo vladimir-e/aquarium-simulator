@@ -26,7 +26,8 @@ function named(species: Species, count: number, severity: Severity): Counted {
 
 type Lived = Pick<LabTank, 'state' | 'day'>;
 
-const conditionGauge = ({ fish, colonies }: SimulationState, species: Species): GaugeId =>
+/** The figure a species' condition is judged as. */
+export const conditionGauge = ({ fish, colonies }: SimulationState, species: Species): GaugeId =>
   fish.some((one) => one.species === species) ? 'weakestFish' : colonies.some((one) => one.species === species) ? 'crawlerCondition' : 'weakestPlant';
 
 /** How the worst off of one species stands: by its own condition, or by its falling over the day. Water out of its range stains the water's figure, and no animal that stands it. */

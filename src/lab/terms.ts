@@ -32,7 +32,7 @@ export interface LabTank {
   hour: LastHour | null;
   /** How everyone in it came through its last day, hour by hour. */
   day: JudgedHour[];
-  /** What fed and drained each of its stocks, day by day. */
+  /** What fed and drained each of its stocks over its last days. */
   days: Days;
   /** Everything done to it by hand, oldest first. */
   done: Done[];

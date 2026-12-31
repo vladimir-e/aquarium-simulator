@@ -5,23 +5,23 @@ import { isOut, severityOf } from '../bands/bands.js';
 import { GAUGES, gaugeOf, say, sayEdge, type GaugeId } from '../bands/gauges.js';
 import { drawingOf, type Species } from '../draw/catalogue.js';
 import { DAY, capital } from '../figures.js';
-import { conditionsOf } from '../lenses/condition.js';
-import { speciesHeld } from '../lenses/species.js';
 import { recordOf, standingOf } from '../lenses/standing.js';
 import { RECORDED_DAYS } from '../run/sampling.js';
 import type { LabTank } from '../terms.js';
+import { Advised } from './Advised.js';
 import { balanceOf, sayFigure, thisDay, thisHour, type Ledgered } from './balance.js';
 import { BALANCE_HEIGHT, BalanceFigure, PlainFigure } from './Figure.js';
+import { Reaches, reachesOf } from './Limits.js';
 import type { Place } from './places.js';
-import { countOfRemedies, remediesFor, resultOf, type Remedy, type Tried } from './remedies.js';
-import { Kinds, Ruler } from './Ruler.js';
+import type { Remedy, Tried } from './remedies.js';
+import { Ruler } from './Ruler.js';
 import { SETS } from './sets.js';
 import { WORDS } from './words.js';
 
 /** What the page can do for a section. */
 export interface Doing {
   go: (place: Place) => void;
-  act: (remedy: Remedy, gauge: GaugeId) => void;
+  act: (remedy: Remedy, place: Place) => void;
 }
 
 function rangedOver(gauge: GaugeId, { state, history }: LabTank): readonly [number, number] | null {
@@ -78,24 +78,6 @@ function Behind({ says }: { says: string[] }): ReactElement | null {
   );
 }
 
-function Remedies({ reading, tank, tried, isRunning, act }: { reading: ReadingId; tank: LabTank; tried: (remedy: Remedy) => Tried; isRunning: boolean; act: Doing['act'] }): ReactElement | null {
-  const remedies = remediesFor(reading, tank);
-  if (remedies.length === 0) return null;
-  return (
-    <div className="remedies">
-      <h3>What to do</h3>
-      <div>
-        {remedies.map((remedy) => (
-          <button key={remedy.hand} onClick={() => act(remedy, gaugeOf(reading))}>
-            <b>{remedy.title}</b>
-            <span>{resultOf(reading, remedy, tank, tried(remedy), isRunning)}</span>
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 function Standing({ reading, tank }: { reading: ReadingId; tank: LabTank }): ReactElement {
   const gauge = gaugeOf(reading);
   const { reads, edges } = standingOf(tank);
@@ -138,18 +120,12 @@ export interface SectionProps {
   doing: Doing;
 }
 
-/** Pixels what to do takes: its heading, and each of its buttons with the room over it. */
-const HEADING = 18;
-const BUTTON = 68;
-
 const OnePart = ({ reading, tank, isNear, tried, isRunning, doing }: SectionProps): ReactElement => {
-  const gauge = gaugeOf(reading);
-  const value = GAUGES[gauge].read(tank.state)!;
   const balance = balanceOf(reading, tank);
   const hour = thisHour(reading, tank);
   const beside = thisDay(reading, tank);
-  const count = countOfRemedies(reading, tank);
-  const remedies = isNear && <Remedies {...{ reading, tank, tried, isRunning }} act={doing.act} />;
+  const advised = <Advised place={reading} {...{ tank, isNear, isRunning, tried }} act={doing.act} />;
+  const reaches = reachesOf(reading, tank).length > 0 && <Reaches reading={reading} tank={tank} onGo={doing.go} />;
   if (balance && hour) {
     return (
       <>
@@ -157,14 +133,11 @@ const OnePart = ({ reading, tank, isNear, tried, isRunning, doing }: SectionProp
           {isNear && <BalanceFigure reading={reading} tank={tank} balance={balance} />}
         </div>
         <p className="label closing">
-          In the days shown {sayFigure(balance.came)} {balance.inWords} came in and {sayFigure(balance.went)} went out.
+          In the ten days shown {sayFigure(balance.came)} {balance.inWords} came in and {sayFigure(balance.went)} went out.
         </p>
         <div className="under">
-          <div>
-            <Entries {...hour} />
-            {reading === 'temp' && <Kinds gauge="temperature" value={value} state={tank.state} />}
-          </div>
-          <div style={{ minHeight: count > 0 ? HEADING + count * BUTTON : 0 }}>{remedies}</div>
+          {reaches || <Entries {...hour} />}
+          {advised}
         </div>
       </>
     );
@@ -175,8 +148,14 @@ const OnePart = ({ reading, tank, isNear, tried, isRunning, doing }: SectionProp
         <div>{isNear && <PlainFigure reading={reading} tank={tank} />}</div>
         {beside ? <Entries {...beside} /> : <Behind says={SETS[reading]?.(tank) ?? []} />}
       </div>
-      {reading === 'ph' && <Kinds gauge="ph" value={value} state={tank.state} />}
-      {count > 0 && <div className="across" style={{ minHeight: HEADING + BUTTON }}>{remedies}</div>}
+      {reaches ? (
+        <div className="under">
+          {reaches}
+          {advised}
+        </div>
+      ) : (
+        <div className="across">{advised}</div>
+      )}
     </>
   );
 };
@@ -212,23 +191,3 @@ export const Section = memo(
   },
   (was, is) => was.isNear === is.isNear && was.reading === is.reading && (!is.isNear || (was.tank === is.tank && was.tried === is.tried && was.isRunning === is.isRunning))
 );
-
-/** A species' place on the page, by its name and how many there are. */
-export const SpeciesHeading = memo(function SpeciesHeading({ species, tank }: { species: Species; tank: LabTank }): ReactElement {
-  const { many, latin } = drawingOf(species);
-  const held = speciesHeld(tank).find((one) => one.species === species);
-  const least = Math.min(...conditionsOf(tank.state, species));
-  return (
-    <article className="species" data-place={species}>
-      <h2>
-        {capital(many)} <i>{latin}</i>
-      </h2>
-      {held && (
-        <p className="value figure">
-          {held.count}
-          <span className="label"> {held.count === 1 ? 'at' : 'the weakest at'} {least.toFixed(0)}% condition</span>
-        </p>
-      )}
-    </article>
-  );
-});

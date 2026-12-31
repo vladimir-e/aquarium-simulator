@@ -8,7 +8,7 @@ import { tollOn } from '../lenses/condition.js';
 import { carried, handled } from '../tank/tank.js';
 import type { LabTank } from '../terms.js';
 import { fishOf, labTankOf, tankOf } from '../testing.js';
-import { WELL, recordedDay, type Fare, type FaredHour } from './day.js';
+import { REPAIR, WELL, gainedIn, lostIn, recordedDay, type Fare, type FaredHour } from './day.js';
 
 
 const TANK = labTankOf(
@@ -30,7 +30,7 @@ const standing = ({ fish, colonies, plants }: SimulationState): Map<string, { sp
     ...colonies.map(({ species, condition }) => [species, { species, condition }] as const),
     ...plants.map(({ id, species, condition }) => [id, { species, condition }] as const),
   ]);
-const net = ({ earned, costs }: Fare): number => earned - Object.values(costs).reduce((sum, points) => sum + points, 0);
+const net = (fare: Fare): number => gainedIn(fare) - lostIn(fare);
 
 describe('the day a tank carries', () => {
   const after = on(TANK, 8);
@@ -88,7 +88,7 @@ describe('a fall', () => {
     const run = Array.from({ length: hours }, (_, hour): FaredHour => {
       const [costs, earned] = [{ ph: cost(hour) }, GAIN * (100 - condition)];
       condition += earned - costs.ph;
-      return { tick: hour + 1, fares: { neon_tetra: { fish: { condition, costs, earned } } } };
+      return { tick: hour + 1, fares: { neon_tetra: { fish: { condition, costs, gains: { [REPAIR]: earned } } } } };
     });
     const falling: boolean[] = [];
     let day: ReturnType<typeof recordedDay> = [];
@@ -132,7 +132,7 @@ describe('a fall', () => {
   });
 
   it('is judged the same however the hours are joined', () => {
-    const hours = Array.from({ length: 4 * DAY }, (_, hour): FaredHour => ({ tick: hour + 1, fares: { neon_tetra: { fish: { condition: 100 - hour / 10, costs: { ph: 0.1 }, earned: 0 } } } }));
+    const hours = Array.from({ length: 4 * DAY }, (_, hour): FaredHour => ({ tick: hour + 1, fares: { neon_tetra: { fish: { condition: 100 - hour / 10, costs: { ph: 0.1 }, gains: {} } } } }));
     expect(hours.reduce((day, hour) => recordedDay(day, [hour]), recordedDay([], []))).toEqual(recordedDay(recordedDay([], hours.slice(0, 30)), hours.slice(30)));
   });
 });

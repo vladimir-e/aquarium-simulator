@@ -9,9 +9,9 @@ import { carryOn, lifeOf } from '../hands/keeping.js';
 import { carried, handled } from '../tank/tank.js';
 import type { LabTank, Reach } from '../terms.js';
 import { fishOf, labTankOf, tankOf } from '../testing.js';
-import { TALLIED, dayBegan, type Causes, type Tallied } from './days.js';
+import { TALLIED, stepBegan, type Causes, type Tallied } from './days.js';
 import { passForward } from './forward.js';
-import { RECORDED_DAYS } from './sampling.js';
+import { MOVED_DAYS, SAMPLE_EVERY } from './sampling.js';
 
 /** The reading each stock of the water is recorded under, and what one of the stock comes to in it. */
 const READ_AS: Partial<Record<Tallied, { as: ReadingId; per: (water: number) => number }>> = {
@@ -69,11 +69,11 @@ function laid(tank: LabTank, ...reaches: Reach[]): LabTank {
   }, tank);
 }
 
-/** What stood at the start of the first whole day on record, and all that came less all that went since, is what stands now. */
+/** What stood at the start of the first step on record, and all that came less all that went since, is what stands now. */
 function closes({ state, history, days }: LabTank): void {
-  const begin = days.ticks.findIndex((tick) => history.ticks.includes(dayBegan(tick)));
+  const begin = days.ticks.findIndex((tick) => history.ticks.includes(stepBegan(tick)));
   if (begin < 0) return;
-  const sample = history.ticks.indexOf(dayBegan(days.ticks[begin]!));
+  const sample = history.ticks.indexOf(stepBegan(days.ticks[begin]!));
   const last = history.ticks.length - 1;
   expect(history.ticks[last]).toBe(days.ticks.at(-1));
   for (const [of, { as, per }] of Object.entries(READ_AS) as [Tallied, NonNullable<(typeof READ_AS)[Tallied]>][]) {
@@ -85,11 +85,13 @@ function closes({ state, history, days }: LabTank): void {
   }
 }
 
-describe('what fed and drained each stock, day by day', () => {
-  it.each(PRESETS.map(({ id }) => id))('closes to the history of %s as it opens, thirty days of it', (id) => {
+const STEPS = (MOVED_DAYS * DAY) / SAMPLE_EVERY;
+
+describe('what fed and drained each stock, sample by sample', () => {
+  it.each(PRESETS.map(({ id }) => id))('closes to the history of %s as it opens, ten days of it', (id) => {
     const tank = freshTank(id);
     closes(tank);
-    if (tank.state.tick > RECORDED_DAYS * DAY) expect(tank.days.ticks).toHaveLength(RECORDED_DAYS);
+    if (tank.state.tick > MOVED_DAYS * DAY) expect(tank.days.ticks).toHaveLength(STEPS);
   });
 
   it('closes after thirty hours, acts and all', () => {
@@ -107,10 +109,10 @@ describe('what fed and drained each stock, day by day', () => {
     closes(on(laid(freshTank('overcrowded'), ...acts), 24));
   });
 
-  it('closes after ninety days, and keeps thirty and the one going on', () => {
+  it('closes after ninety days, and keeps ten', () => {
     const tank = on(BUILT, ...Array.from({ length: 30 }, () => 3 * DAY));
     closes(tank);
-    expect(tank.days.ticks.length).toBeLessThanOrEqual(RECORDED_DAYS + 1);
+    expect(tank.days.ticks.length).toBeLessThanOrEqual(STEPS + 1);
     for (const of of TALLIED) for (const side of ['feeds', 'drains'] as const) for (const column of Object.values(tank.days.moved[of][side])) expect(column).toHaveLength(tank.days.ticks.length);
   });
 

@@ -7,7 +7,7 @@ import { faredFrom, recordedDay, watchLastHours, type JudgedHour } from '../run/
 import { noDays, roundedDays, tallyInto, type Days } from '../run/days.js';
 import { passForward } from '../run/forward.js';
 import { hourOf, type LastHour } from '../run/hour.js';
-import { RECORDED_DAYS, SAMPLE_EVERY } from '../run/sampling.js';
+import { MOVED_DAYS, RECORDED_DAYS, SAMPLE_EVERY } from '../run/sampling.js';
 
 /** A preset as the lab opens it: in the afternoon of the day it was handed over, with the last of its own life on record. */
 export interface GrownTank {
@@ -22,7 +22,7 @@ export interface GrownTank {
 const DIGITS = 6;
 
 const kept = (value: number, digits = DIGITS): number => Number(value.toPrecision(digits));
-/** A day's total is only ever added up and drawn. */
+/** A step's total is only ever added up and drawn. */
 const TOTAL_DIGITS = 5;
 
 const rounded = ({ readings, ...history }: History): History => ({
@@ -46,7 +46,7 @@ export function grow(id: PresetId): GrownTank {
   const tallied =
     (keeper: Keeper) =>
     (passed: PassedHour): void => {
-      if (passed.after.tick > afternoon - RECORDED_DAYS * DAY) tallyInto(days, passed, keeper);
+      if (passed.after.tick > afternoon - MOVED_DAYS * DAY) tallyInto(days, passed, keeper);
       last = passed;
     };
   const past = watchLastHours(seed, seed.tick + preset.age * DAY);

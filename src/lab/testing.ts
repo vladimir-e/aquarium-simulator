@@ -3,7 +3,7 @@ import { DEFAULT_CONFIG, applyAction, bloomCoverage, createSimulation, frySize, 
 import { historyOf } from '../keeper/index.js';
 import { PRESETS, type PresetId } from '../presets/index.js';
 import { DAY } from './figures.js';
-import { recordedDay, type Fare, type FaredHour, type JudgedHour } from './run/day.js';
+import { REPAIR, recordedDay, type Fare, type FaredHour, type JudgedHour } from './run/day.js';
 import { noDays } from './run/days.js';
 import type { Species } from './draw/catalogue.js';
 import type { Pen } from './draw/pen.js';
@@ -78,7 +78,7 @@ export const labTankOf = (state: SimulationState, own: Partial<LabTank> = {}): L
 });
 
 /** One hour done to someone, as a test writes it: where it left them is worked out. */
-type Dealt = Partial<Omit<Fare, 'condition'>>;
+type Dealt = Partial<Pick<Fare, 'costs'>> & { earned?: number };
 
 /** The last hours of a tank as a test writes them, by who went through them and how many hours ago each ended: they end on the tank as it stands. One dealt a whole day held still through the day before it. */
 export function livedDay(state: SimulationState, deal: (ago: number, who: { species: Species; id: string }) => Dealt | null, hours = DAY): JudgedHour[] {
@@ -94,7 +94,7 @@ export function livedDay(state: SimulationState, deal: (ago: number, who: { spec
       const dealt = ago < hours ? deal(ago, { species, id }) : hours === DAY && deal(DAY - 1, { species, id }) ? {} : null;
       if (!dealt) return;
       const { costs = {}, earned = 0 } = dealt;
-      (fares[species] ??= {})[id] = { condition: left, costs, earned };
+      (fares[species] ??= {})[id] = { condition: left, costs, gains: { [REPAIR]: earned } };
       left += Object.values(costs).reduce((sum, points) => sum + points, 0) - earned;
     });
   }

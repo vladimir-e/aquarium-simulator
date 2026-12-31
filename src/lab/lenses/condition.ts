@@ -1,7 +1,7 @@
 import type { SimulationState } from '../../index.js';
 import type { Species } from '../draw/catalogue.js';
 import { DAY } from '../figures.js';
-import { lostIn } from '../run/day.js';
+import { gainedIn, lostIn } from '../run/day.js';
 import type { LabTank } from '../terms.js';
 
 /** Points a condition has to gain or lose in a day to be going anywhere. */
@@ -35,6 +35,8 @@ export interface Toll {
   hours: number;
   /** Largest first. */
   costs: Cost[];
+  /** What gave it back, largest first, by the names a fare has them under. */
+  gains: Cost[];
   earned: number;
   /** What it earned less all it lost. */
   net: number;
@@ -58,14 +60,18 @@ export function tollOn({ state, day }: Lived, species: Species, id: string): Tol
   });
   const [first] = lived;
   if (!first) return null;
-  const costs = new Map<string, number>();
-  for (const hour of lived) for (const [by, points] of Object.entries(hour.costs)) costs.set(by, (costs.get(by) ?? 0) + points);
+  const summed = (side: 'costs' | 'gains'): Cost[] => {
+    const all = new Map<string, number>();
+    for (const hour of lived) for (const [by, points] of Object.entries(hour[side])) all.set(by, (all.get(by) ?? 0) + points);
+    return [...all].map(([by, points]) => ({ by, points })).sort((a, b) => b.points - a.points);
+  };
   const hours = state.tick - first.tick + 1;
-  const net = lived.reduce((sum, hour) => sum + hour.earned - lostIn(hour), 0);
+  const net = lived.reduce((sum, hour) => sum + gainedIn(hour) - lostIn(hour), 0);
   return {
     hours,
-    costs: [...costs].map(([by, points]) => ({ by, points })).sort((a, b) => b.points - a.points),
-    earned: lived.reduce((sum, { earned }) => sum + earned, 0),
+    costs: summed('costs'),
+    gains: summed('gains'),
+    earned: lived.reduce((sum, hour) => sum + gainedIn(hour), 0),
     net,
     course: wayOf(hours, net, lived.at(-1)!.isFalling),
   };
@@ -105,3 +111,7 @@ export function fallingAmong(tank: Lived, species: Species): 'one' | 'some' | 'a
   const falling = tolls.filter((toll) => toll?.course === 'falling').length;
   return falling === tolls.length ? 'all' : falling === 1 ? 'one' : 'some';
 }
+
+/** The one a species is read on: the one it is judged by, or its weakest where no hour has passed over any; null where none of it lives here. */
+export const memberOf = (tank: Lived, species: Species): string | null =>
+  judgeOf(tank, species)?.id ?? onesOf(tank.state, species).reduce<One | null>((a, b) => (a && a.condition <= b.condition ? a : b), null)?.id ?? null;

@@ -1,10 +1,11 @@
 import { TAU, disc, linear, polygon, within, type Pen, type Point } from '../draw/pen.js';
 import { flat } from '../scene/camera.js';
+import { ANIMALS, PLANTS, isAnimal, type Species } from '../draw/catalogue.js';
 import type { Bench } from '../scene/devices.js';
 import { FILTERS } from '../scene/devices.js';
 import { lampAt } from '../scene/layers.js';
 import type { Over, OverFrame } from '../scene/renderer.js';
-import { bedHeight } from '../scene/scene.js';
+import { bedHeight, type Scene } from '../scene/scene.js';
 import { carriedBy, rimOf, type Path } from './path.js';
 import { OPEN_BEAM, SHADED_BEAM, type Hand, type Measure, type Picture, type PlacedLeader, type Ribbon } from './picture.js';
 
@@ -155,3 +156,49 @@ export const painter =
       }
     });
   };
+
+/** More of a kind than this are ringed together where they school, and not one by one. */
+const A_FEW = 8;
+/** Of a crowd, how many are ringed. */
+const MOST_RINGED = 40;
+
+/** Rings every one of a species where it swims or stands, a school in one. `scale` is what the picture is shrunk by, so that a ring is as wide on the small tank as on any. */
+export function ringer(species: Species, scene: Scene, scale: number): Over {
+  const animals = scene.animals.filter((one) => one.species === species).slice(0, MOST_RINGED);
+  const plants = scene.plants.filter((one) => one.species === species).slice(0, MOST_RINGED);
+  const isCrowd = animals.length + plants.length > A_FEW;
+  const isSchool = isAnimal(species) && ANIMALS[species].level === 'school' && animals.length > A_FEW;
+  const line = (isCrowd && !isSchool ? 1.5 : 2.4) / scale;
+  return ({ bench: { pen, at, inch }, whereIs }) => {
+    const ring = (x: number, y: number, across: number, up: number): void => {
+      pen.beginPath();
+      pen.ellipse(x, y, across, up, 0, 0, TAU);
+      pen.strokeStyle = 'rgba(255,255,255,.85)';
+      pen.lineWidth = line * 2;
+      pen.stroke();
+      pen.strokeStyle = DYE.alcian;
+      pen.lineWidth = line;
+      pen.stroke();
+    };
+    const swum = animals.flatMap(({ id, length }) => {
+      const place = whereIs(id);
+      if (!place) return [];
+      const [x, y, near] = at(...place);
+      return [{ x, y, r: Math.max((isCrowd ? 5 : 9) / scale, length * inch * near * 0.72) }];
+    });
+    within(pen, () => {
+      if (isSchool && swum.length > 0) {
+        const ends = (of: (one: (typeof swum)[number]) => [number, number]): [number, number] => [Math.min(...swum.map((one) => of(one)[0])), Math.max(...swum.map((one) => of(one)[1]))];
+        const [[left, right], [top, foot]] = [ends(({ x, r }) => [x - r, x + r]), ends(({ y, r }) => [y - r, y + r])];
+        ring((left + right) / 2, (top + foot) / 2, (right - left) / 2 + 6 / scale, (foot - top) / 2 + 6 / scale);
+      } else for (const { x, y, r } of swum) ring(x, y, r, r);
+      for (const { x, y, z, height } of plants) {
+        const [px, py, near] = at(x, y, z);
+        const drawing = PLANTS[species as keyof typeof PLANTS];
+        const tall = height * inch * near;
+        const half = (tall / drawing.height) * drawing.spread * (isCrowd ? 0.17 : 0.32);
+        ring(px, py - tall * 0.42, Math.max(6 / scale, half), Math.max(5 / scale, tall * (isCrowd ? 0.36 : 0.52)));
+      }
+    });
+  };
+}

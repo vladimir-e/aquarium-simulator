@@ -1,7 +1,7 @@
 import { memo, type ReactElement } from 'react';
 import { isOut } from '../bands/bands.js';
 import { proportion, type Species } from '../draw/catalogue.js';
-import { Portrait } from './Portrait.js';
+import { Portrait } from '../page/Portrait.js';
 import { ROW_OF_CHIPS, type Counted } from '../lenses/species.js';
 
 const HEIGHT = 36;

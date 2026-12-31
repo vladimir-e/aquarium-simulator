@@ -20,11 +20,39 @@ export const lensAt = (place: Place): LensId => (isSpecies(place) ? 'life' : LEN
 /** The reading a lens's stretch of the page opens on. */
 export const headOf = (lens: LensId): ReadingId => lensOf(lens).readings[0]!;
 
-/** The page from top to bottom, stretch by stretch: who lives here comes after how the fish are, and before the rest of Life. */
+/** The readings told under another, each a share of it, and what each is called there. */
+const SHARES: Partial<Record<ReadingId, { of: ReadingId; name: string }>> = {
+  nitrosomonas: { of: 'aob', name: 'the quick kind' },
+  comammox: { of: 'aob', name: 'the slow kind' },
+  media_aob: { of: 'aob', name: 'in the filter' },
+  media_nob: { of: 'nob', name: 'in the filter' },
+};
+
+/** The readings a colony has of its own. */
+const OF_COLONY = /^(.+)_(mass|condition)$/;
+const colonyIn = (reading: ReadingId): Species | null => {
+  const species = OF_COLONY.exec(reading)?.[1];
+  return species !== undefined && isSpecies(species) ? species : null;
+};
+
+/** What a row is folded under in the index: the reading it is a share of, or the colony it is read off. */
+export function parentOf(place: Place): { of: Place; name: string } | null {
+  if (isSpecies(place)) return null;
+  const species = colonyIn(place);
+  return species ? { of: species, name: place.endsWith('_mass') ? 'weight' : 'condition' } : (SHARES[place] ?? null);
+}
+
+/** The page from top to bottom, stretch by stretch. Who lives here comes after how the fish are and before the rest of Life, a colony's own readings after it, and those of colonies nobody keeps here last. */
 export const stretchesOf = (tank: LabTank): { lens: LensId; places: Place[] }[] =>
   LENS_IDS.map((lens) => {
     const [head, ...rest] = lensOf(lens).readings;
-    return { lens, places: [head!, ...(lens === 'life' ? speciesHeld(tank).map(({ species }) => species) : []), ...rest] };
+    if (lens !== 'life') return { lens, places: [head!, ...rest] };
+    const held = speciesHeld(tank).map(({ species }) => species);
+    const isAbsent = (reading: ReadingId): boolean => colonyIn(reading) !== null && !held.includes(colonyIn(reading)!);
+    return {
+      lens,
+      places: [head!, ...held.flatMap((species) => [species, ...rest.filter((reading) => colonyIn(reading) === species)]), ...rest.filter((reading) => colonyIn(reading) === null), ...rest.filter(isAbsent)],
+    };
   });
 
 /** Where a figure is read on the page: its own section, or for one the engine does not record that of what it stands beside. */

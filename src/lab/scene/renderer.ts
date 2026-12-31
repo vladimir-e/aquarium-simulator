@@ -1,4 +1,4 @@
-import { PLANTS } from '../draw/catalogue.js';
+import { ANIMALS, PLANTS, type Species } from '../draw/catalogue.js';
 import { TAU, disc, within, type Pen } from '../draw/pen.js';
 import { camera, type Project, type Shot, type Spot3 } from './camera.js';
 import { bubbling, canisterBody, heaterElement, type Bench } from './devices.js';
@@ -25,6 +25,12 @@ export interface OverFrame {
 }
 
 export type Over = (frame: OverFrame) => void;
+
+/** How far a finger may land from an animal or a plant and still mean it, in pixels of the picture. */
+export const REACH = 22;
+
+/** How far a point is from an upright box; 0 within it. */
+const fromBox = (x: number, y: number, [left, top, right, bottom]: readonly [number, number, number, number]): number => Math.hypot(Math.max(left - x, 0, x - right), Math.max(top - y, 0, y - bottom));
 
 type LayerName = 'ground' | 'lightBehind' | 'back' | 'front' | 'glass' | 'lampLight' | 'shaftsA' | 'shaftsB' | 'night';
 
@@ -231,6 +237,29 @@ export class TankRenderer {
   settle(): void {
     this.dark = this.isDark ? 1 : 0;
     for (const animal of this.animals) animal.lag = { x: 0, y: 0 };
+  }
+
+  /** The species a finger at this place on the picture means: the nearest body within reach, one in front before one behind, and an animal before the leaves it swims among. */
+  whoIsAt(x: number, y: number): Species | null {
+    const { inch } = this.view.shot;
+    const animals = this.animals.map((animal) => {
+      const [px, py, scale] = this.project(...this.whereabouts(animal));
+      const [, top, , bottom] = ANIMALS[animal.species].frame;
+      const length = animal.length * inch * scale;
+      const tall = Math.min(0.3, (bottom - top) / 2) * length;
+      return { species: animal.species as Species, z: animal.z, away: fromBox(x, y, [px - length / 2, py - tall, px + length / 2, py + tall]) };
+    });
+    const plants = this.scene.plants.map((plant) => {
+      const [px, py, scale] = this.project(plant.x, plant.y, plant.z);
+      const { height, spread } = PLANTS[plant.species];
+      const tall = plant.height * inch * scale;
+      const half = (tall / height) * spread * 0.36;
+      return { species: plant.species as Species, z: plant.z, away: fromBox(x, y, [px - half, py - tall * 0.9, px + half, py]) };
+    });
+    const nearest = (all: typeof animals): (typeof animals)[number] | null => all.reduce<(typeof animals)[number] | null>((a, b) => (b.away <= REACH && (!a || b.away < a.away || (b.away === a.away && b.z < a.z)) ? b : a), null);
+    const [animal, plant] = [nearest(animals), nearest(plants)];
+    if (!animal || !plant) return (animal ?? plant)?.species ?? null;
+    return (animal.away <= plant.away + REACH / 3 ? animal : plant).species;
   }
 
   private whereIs(id: string): Spot3 | null {

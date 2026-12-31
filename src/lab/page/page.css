@@ -81,7 +81,8 @@
 }
 
 .index .row .level {
-  position: relative;
+  position: absolute;
+  left: 138px;
   width: 104px;
   height: 5px;
   border-radius: 3px;
@@ -109,6 +110,40 @@
   text-align: right;
   font-weight: 600;
   white-space: nowrap;
+}
+
+.index .row .level[data-unbanded] i {
+  background: var(--ink-3);
+}
+
+.index .row[data-under] {
+  padding-left: 20px;
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+
+.index .row[data-under] .name {
+  font-weight: inherit;
+}
+
+.index .row.absent {
+  color: var(--ink-3);
+}
+
+.index .row[aria-expanded] .name::after {
+  content: '';
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin: 0 0 2px 8px;
+  border: solid var(--ink-3);
+  border-width: 0 1.4px 1.4px 0;
+  transform: rotate(-45deg);
+}
+
+.index .row[aria-expanded='true'] .name::after {
+  margin-bottom: 4px;
+  transform: rotate(45deg);
 }
 
 .index .row .stain {
@@ -188,15 +223,15 @@
   letter-spacing: -0.003em;
 }
 
-.reading > header {
+:is(.reading, .species) > header {
   display: flex;
   justify-content: space-between;
   gap: 28px;
-  min-height: 108px;
+  min-height: 96px;
 }
 
-.reading > header p:not(.label, .value) {
-  max-width: 66ch;
+:is(.reading, .species) > header p:not(.label, .value) {
+  max-width: 62ch;
   margin-top: 6px;
   font-size: 15.5px;
   line-height: 1.45;
@@ -303,7 +338,7 @@
   fill: var(--alizarin);
 }
 
-:is(.ruler, .figure-days, .kinds) text {
+:is(.ruler, .figure-days) text {
   font: 500 13px var(--condensed);
   fill: var(--ink-3);
   font-variant-numeric: tabular-nums;
@@ -372,11 +407,43 @@
 
 .deed[data-by='hand'] path {
   stroke: var(--alcian);
-  stroke-opacity: 0.45;
+  stroke-dasharray: 1.5 3;
 }
 
-.deed circle {
-  fill: var(--alcian);
+.figure-days text.done {
+  fill: var(--ink-3);
+  paint-order: stroke;
+  stroke: #fff;
+  stroke-width: 3;
+}
+
+.figure-days text.done[data-by='hand'] {
+  fill: var(--alcian-deep);
+}
+
+.at-once path {
+  stroke: var(--ink-2);
+  stroke-width: 1;
+}
+
+.at-once circle {
+  fill: var(--ink-2);
+  stroke: #fff;
+}
+
+.at-once [data-by='hand'] path {
+  stroke: var(--alcian-deep);
+}
+
+.at-once [data-by='hand'] circle {
+  fill: var(--alcian-deep);
+}
+
+.figure-days .at-once text {
+  fill: var(--ink-2);
+  paint-order: stroke;
+  stroke: #fff;
+  stroke-width: 3;
 }
 
 .figure-days text.stop {
@@ -413,7 +480,17 @@
   fill: var(--ink-2);
 }
 
-.figure-days .part text.sum {
+.figure-days .part[data-side='drains'] text {
+  fill: var(--alcian-deep);
+}
+
+.figure-days text.net {
+  font: 660 13px var(--sans);
+  fill: var(--ink);
+}
+
+
+.figure-days .part[data-side] text.sum {
   font: 640 13px var(--sans);
   fill: var(--ink);
 }
@@ -443,6 +520,10 @@
   grid-template-columns: 1fr 236px;
   gap: 36px;
   margin-top: 18px;
+}
+
+.under > :first-child {
+  min-width: 0;
 }
 
 .under .ledger {
@@ -500,12 +581,17 @@
   line-height: 1.3;
 }
 
+.remedies p {
+  margin-top: 4px;
+  line-height: 1.3;
+}
+
 .remedies button {
   display: block;
   width: 100%;
-  height: 62px;
+  min-height: 48px;
   margin-top: 6px;
-  padding: 7px 11px;
+  padding: 7px 11px 8px;
   border-radius: 10px;
   background: var(--alcian-wash);
 }
@@ -530,13 +616,17 @@
 }
 
 .across {
-  margin-top: 12px;
+  margin-top: 16px;
 }
 
-.across .remedies > div {
+.across .remedies {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
+  gap: 2px 8px;
+}
+
+.across .remedies :is(h3, p) {
+  grid-column: 1 / -1;
 }
 
 .moves {
@@ -564,51 +654,271 @@
   background: #cfe8f1;
 }
 
-.kinds {
-  margin-top: 18px;
-}
-
-.kinds svg {
-  display: block;
-  margin-top: 8px;
-}
-
-.kinds text.kind {
-  font: 600 14px var(--sans);
-  fill: var(--ink);
-}
-
-.kinds text[data-out] {
-  fill: var(--alizarin);
-}
-
-.kinds :is(.scale, .range) {
-  stroke-width: 7;
-  stroke-linecap: round;
-}
-
-.kinds .scale {
-  stroke: var(--row-rule);
-}
-
-.kinds .range {
-  stroke: #b9cbd3;
-}
-
-.kinds .water {
-  stroke: var(--ink);
-  stroke-width: 1.6;
-}
-
-.species {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-}
-
 .species h2 i {
   margin-left: 6px;
-  font: italic 400 16px/1.2 var(--latin);
+  font: italic 400 18px/1.2 var(--latin);
   letter-spacing: 0;
   color: var(--ink-3);
 }
+
+.species .value {
+  font-size: 27px;
+}
+
+.organism {
+  display: grid;
+  grid-template-columns: 252px 1fr 190px;
+  gap: 28px;
+  margin-top: 14px;
+}
+
+.organism figcaption {
+  margin-top: 4px;
+  line-height: 1.3;
+  text-wrap: pretty;
+}
+
+.planted {
+  position: relative;
+}
+
+.planted :is(canvas, svg) {
+  position: absolute;
+  inset: 0;
+}
+
+.planted text {
+  font: 500 13px var(--condensed);
+  fill: var(--ink-3);
+}
+
+.planted .par {
+  font: 640 14px var(--sans);
+  font-variant-numeric: tabular-nums;
+  fill: var(--ink);
+}
+
+.planted path {
+  stroke: var(--lamp);
+}
+
+.moved > :is(div, button) {
+  display: grid;
+  grid-template-columns: 1fr 66px 38px;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  height: 28px;
+  font-size: 14.5px;
+}
+
+.moved > h3 + * {
+  margin-top: 5px;
+}
+
+.moved span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.moved i {
+  height: 9px;
+  border-radius: 2px 5px 5px 2px;
+  background: var(--alcian);
+}
+
+.moved b {
+  text-align: right;
+  font-weight: 620;
+}
+
+.moved [data-side='hurts'] i {
+  background: var(--alizarin);
+}
+
+.moved [data-side='hurts'] b {
+  color: var(--alizarin);
+}
+
+.moved .net {
+  margin: 6px 0 5px;
+  padding-top: 7px;
+  border-top: 1px solid var(--row-rule);
+  font-weight: 620;
+  font-size: 14.5px;
+}
+
+.moved p.label {
+  line-height: 1.32;
+  text-wrap: pretty;
+}
+
+.holds dl {
+  margin-top: 5px;
+}
+
+.holds dl > div {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  height: 28px;
+  padding-top: 4px;
+  font-size: 14.5px;
+}
+
+.holds dt {
+  white-space: nowrap;
+}
+
+.holds dd {
+  font-weight: 620;
+  white-space: nowrap;
+}
+
+.holds dl i {
+  --dye: #8fa9b5;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 1px;
+  height: 2.5px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--dye) calc(var(--level) * 100%), var(--row-rule) 0);
+}
+
+.holds [data-mark='gut'] i {
+  --dye: #c28f33;
+}
+
+.holds [data-mark='reserve'] i {
+  --dye: #e9b545;
+}
+
+.holds [data-mark='brood'] i {
+  --dye: #d98a4e;
+}
+
+.holds [data-mark='taken'] i {
+  --dye: var(--alcian);
+}
+
+.range [data-zone='near'] {
+  fill: #e0e7ea;
+}
+
+.range [data-zone='kept'] {
+  fill: #b9cbd3;
+}
+
+.range [data-zone='past'] {
+  fill: #e583a8;
+}
+
+.range circle {
+  fill: var(--alcian);
+  stroke: #fff;
+  stroke-width: 1.5;
+}
+
+.range circle[data-past] {
+  fill: var(--alizarin);
+}
+
+.range .water {
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+
+.range .water[data-past] {
+  stroke: var(--alizarin);
+}
+
+:is(.stands, .reaches) > p {
+  margin: 3px 0 7px;
+  line-height: 1.3;
+  color: var(--ink-2);
+}
+
+:is(.stands, .reaches) .dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--alcian);
+}
+
+.reaches .line {
+  display: inline-block;
+  width: 2px;
+  height: 12px;
+  vertical-align: -2px;
+  background: var(--ink);
+}
+
+.limit {
+  display: grid;
+  align-items: center;
+  width: 100%;
+  height: 25px;
+  border-radius: 6px;
+  font-size: 14.5px;
+}
+
+.stands .limit {
+  grid-template-columns: 116px 160px 82px 1fr;
+  gap: 8px;
+  height: 24px;
+}
+
+.stands .limit .label {
+  white-space: nowrap;
+}
+
+.stands .limit b {
+  text-align: right;
+  font-weight: 620;
+  white-space: nowrap;
+}
+
+.limit[data-past] b {
+  color: var(--alizarin);
+}
+
+.limit:is(:hover, :active) {
+  background: var(--bench);
+}
+
+.reached {
+  position: relative;
+}
+
+.reached .limit {
+  grid-template-columns: 30px 108px 212px 1fr;
+  gap: 8px;
+}
+
+.reached .limit canvas {
+  justify-self: center;
+}
+
+.reached .limit .label {
+  margin-left: 8px;
+}
+
+.reached .stands-at {
+  position: absolute;
+  left: calc(154px + var(--at) * 212px);
+  top: -3px;
+  bottom: -3px;
+  width: 1.6px;
+  margin-left: -0.8px;
+  background: var(--ink);
+  pointer-events: none;
+}
+
+.reached .stands-at[data-past] {
+  background: var(--alizarin);
+}
+

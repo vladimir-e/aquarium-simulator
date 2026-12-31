@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CONFIG, applyAction, type SimulationState } from '../../index.js';
 import { carryOn, lifeOf } from '../hands/keeping.js';
-import { lostIn } from '../run/day.js';
+import { gainedIn, lostIn } from '../run/day.js';
 import { carried } from '../tank/tank.js';
 import type { LabTank } from '../terms.js';
 import { fishOf, labTankOf, livedDay, tankOf } from '../testing.js';
@@ -76,7 +76,7 @@ describe('under the engine', () => {
     const judge = judgeOf(tank, 'neon_tetra')!;
     expect(judge).toMatchObject({ toll: { course: 'falling', hours: 24, costs: expect.arrayContaining([expect.objectContaining({ by: 'ph' })]) } });
     const [first] = tank.day.map(({ fares }) => fares.neon_tetra![judge.id]!);
-    expect(first!.condition - first!.earned + lostIn(first!) + judge.toll.net).toBeCloseTo(judge.condition, 6);
+    expect(first!.condition - gainedIn(first!) + lostIn(first!) + judge.toll.net).toBeCloseTo(judge.condition, 6);
     const others = { ...tank, state: { ...tank.state, fish: tank.state.fish.filter(({ id }) => id !== judge.id) } };
     expect(course(others)).toBe('falling');
     expect(course(on(others, 1))).toBe('falling');

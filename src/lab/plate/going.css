@@ -217,6 +217,7 @@
 .plate[data-night] :is(.index, .page) {
   --plate: var(--night-plate);
   --bench: #d9e3e8;
+  --alcian-wash: #c8e3ed;
   background: var(--night-plate);
 }
 

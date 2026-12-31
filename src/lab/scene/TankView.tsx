@@ -1,5 +1,6 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, type ReactElement } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, type MouseEvent, type ReactElement } from 'react';
 import type { SimulationState } from '../../index.js';
+import type { Species } from '../draw/catalogue.js';
 import type { DeviceId } from '../terms.js';
 import { useStageScale } from '../theme/Stage.js';
 import type { Shot } from './camera.js';
@@ -19,6 +20,8 @@ interface TankViewProps {
   dark?: boolean;
   /** Painted over every frame. */
   over?: Over;
+  /** Told whom a tap on the tank is on or near; nobody is a tap like any other. */
+  onPick?: (species: Species) => void;
   label: string;
 }
 
@@ -28,7 +31,7 @@ const pixelRatio = (scale: number): number => Math.min(SHARPEST, Math.max(1, Mat
 const holdsStill = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** One living tank: the engine's state in, the picture out. It stops and unloads while it is off the screen. */
-export function TankView({ state, fitted, shot, width, height, footing, dark = false, over, label }: TankViewProps): ReactElement {
+export function TankView({ state, fitted, shot, width, height, footing, dark = false, over, onPick, label }: TankViewProps): ReactElement {
   const canvas = useRef<HTMLCanvasElement>(null);
   const renderer = useRef<TankRenderer | null>(null);
   const painted = useRef(over);
@@ -73,5 +76,12 @@ export function TankView({ state, fitted, shot, width, height, footing, dark = f
     };
   }, []);
 
-  return <canvas ref={canvas} style={{ width, height }} role="img" aria-label={label} />;
+  const picked = (event: MouseEvent<HTMLCanvasElement>): void => {
+    const box = event.currentTarget.getBoundingClientRect();
+    const [x, y] = [((event.clientX - box.left) / box.width) * width, ((event.clientY - box.top) / box.height) * height];
+    const species = renderer.current?.whoIsAt(x, y);
+    if (species) onPick?.(species);
+  };
+
+  return <canvas ref={canvas} style={{ width, height }} role="img" aria-label={label} onClick={onPick && picked} />;
 }

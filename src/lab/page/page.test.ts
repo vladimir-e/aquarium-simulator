@@ -5,6 +5,7 @@ import { READING_IDS, type ReadingId } from '../../readings/index.js';
 import { edgesOf } from '../bands/bands.js';
 import { GAUGES, GAUGE_IDS, gaugeOf, type Gauge } from '../bands/gauges.js';
 import { freshTank } from '../grow/fresh.js';
+import { forecast } from '../hands/forecast.js';
 import { HANDS } from '../hands/index.js';
 import { carryOn, lifeOf } from '../hands/keeping.js';
 import { ROWS, causeOf } from '../lenses/causes.js';
@@ -15,8 +16,8 @@ import { carried, handled } from '../tank/tank.js';
 import type { LabTank } from '../terms.js';
 import { BUSY, fishOf, labTankOf, tankOf } from '../testing.js';
 import { MADE_OF, balanceOf, rowName, thisDay, thisHour } from './balance.js';
-import { headOf, isPlace, lensAt, placeOf, stretchesOf } from './places.js';
-import { remediesFor } from './remedies.js';
+import { headOf, isPlace, lensAt, parentOf, placeOf, stretchesOf, type Place } from './places.js';
+import { adviceOn, remediesFor, type Remedy, type Tried } from './remedies.js';
 import { SETS } from './sets.js';
 import { STRETCHES, WORDS } from './words.js';
 
@@ -107,19 +108,25 @@ it('every cause has the head of its row', () => {
 describe('a balance', () => {
   const sum = (column: number[]): number => column.reduce((all, amount) => all + amount, 0);
 
-  it('draws all that came and all that went, but for what is too little to say', () => {
+  it('draws every step of what came and what went, and tells apart what was done in one go', () => {
     for (const tank of TANKS) {
       for (const id of Object.keys(MADE_OF) as ReadingId[]) {
         const balance = balanceOf(id, tank);
         if (!balance) continue;
-        const { feeds, drains, spans } = balance;
+        const { feeds, drains, spans, deeds, came, went, per } = balance;
         for (const part of [...feeds, ...drains]) {
-          expect(part.days).toHaveLength(spans.length);
-          expect(Math.min(...part.days)).toBeGreaterThanOrEqual(0);
-          expect(sum(part.days)).toBeGreaterThan(0);
+          expect(part.pace).toHaveLength(spans.length);
+          expect(Math.min(part.now, ...part.pace)).toBeGreaterThanOrEqual(0);
         }
-        expect(feeds.length).toBeLessThanOrEqual(5);
-        expect(drains.length).toBeLessThanOrEqual(5);
+        expect(feeds.length).toBeLessThanOrEqual(4);
+        expect(drains.length).toBeLessThanOrEqual(4);
+        const hours = per === 'day' ? 24 : 1;
+        const drawn = (parts: typeof feeds): number => sum(parts.flatMap(({ pace }) => pace.map((each, step) => (each * Math.max(1, spans[step]!.until - spans[step]!.from)) / hours)));
+        const done = (side: 'feeds' | 'drains'): number => sum(deeds.filter((deed) => deed.side === side).map(({ amount }) => amount));
+        for (const [side, parts, all] of [['feeds', feeds, came], ['drains', drains, went]] as const) {
+          const told = drawn(parts) + done(side);
+          expect([id, side, told <= all * 1.0001 + 1e-9, all - told < 0.02 * all + 0.1]).toEqual([id, side, true, true]);
+        }
       }
     }
   });
@@ -137,24 +144,70 @@ describe('a balance', () => {
     for (const id of ['no2', 'o2', 'kh', 'aob'] as const) expect(new Set(thisHour(id, next)!.entries.map(({ name }) => name))).toEqual(new Set(thisHour(id, tank)!.entries.map(({ name }) => name)));
   });
 
-  it('has a hand laid on the tank as a row of its own', () => {
+  it('has a hand laid on the tank as something done in one go', () => {
     const tank = handled(freshTank('community'), { hand: 'waterChange', settings: { share: 0.5, vacuum: 0 } });
-    expect(balanceOf('no3', tank)!.drains.map(({ name }) => name)).toContain('You: water change');
+    expect(balanceOf('no3', tank)!.deeds).toContainEqual(expect.objectContaining({ name: 'You: water change', by: 'hand', side: 'drains', tick: tank.state.tick }));
     expect(thisHour('no3', tank)!.entries.find(({ name }) => name === ROWS.hand)!.amount).toBeLessThan(0);
   });
 });
 
-describe('what to do about a reading', () => {
-  it('is an act the lab has, and one the tank takes', () => {
+const PLACES = (tank: LabTank): Place[] => stretchesOf(tank).flatMap(({ places }) => places);
+
+describe('what to do', () => {
+  it('is an act the lab has, and one the tank takes and is changed by', () => {
     for (const tank of TANKS) {
-      for (const id of READING_IDS) {
-        for (const { hand, reach, stands } of remediesFor(id, tank)) {
+      for (const place of PLACES(tank)) {
+        for (const { hand, reach } of remediesFor(place, tank)) {
           expect(HANDS).toHaveProperty(hand);
-          if (!stands) expect([id, hand, handled(tank, reach) !== tank]).toEqual([id, hand, true]);
+          expect([place, hand, handled(tank, reach) !== tank]).toEqual([place, hand, true]);
         }
       }
     }
   });
+
+  const FOUL = labTankOf(tankOf({ filter: { enabled: true } }, ...fishOf(4, 'neon_tetra'), { type: 'doseAmmonia', ppm: 2 }));
+  const run = (tank: LabTank) => {
+    const left = forecast(lifeOf(tank));
+    return ({ reach }: Remedy): Tried => ({ left, done: forecast(lifeOf(handled(tank, reach))) });
+  };
+
+  it('lists only what moves a reading toward its band, most first', () => {
+    const tried = run(FOUL);
+    const { heading, answers } = adviceOn('tan', FOUL, false, tried);
+    expect(heading).toBe('What to do');
+    expect(answers.map(({ remedy }) => remedy.hand)).toContain('waterChange');
+    const falls = answers.map(({ remedy }) => {
+      const { left, done } = tried(remedy);
+      return left!.ammonia.reduce<number>((sum, value, hour) => sum + value! - done!.ammonia[hour]!, 0);
+    });
+    expect(Math.min(...falls)).toBeGreaterThan(0);
+    expect(falls).toEqual([...falls].sort((a, b) => b - a));
+  });
+
+  it('leaves out an act that changes nothing, and says so where none is left', () => {
+    const left = forecast(lifeOf(FOUL));
+    expect(adviceOn('tan', FOUL, false, () => ({ left, done: left }))).toMatchObject({ answers: [], says: expect.stringContaining('Nothing') as string });
+  });
+
+  it('waits for every act to be tried, and for the clock to stop', () => {
+    expect(adviceOn('tan', FOUL, false, () => ({ left: undefined, done: undefined })).says).toMatch(/^Trying/);
+    expect(adviceOn('tan', FOUL, true, () => ({ left: undefined, done: undefined })).says).toMatch(/^Pause/);
+  });
+
+  it('has nothing to do for one that nothing harms', () => {
+    const well = labTankOf(tankOf({}, ...fishOf(1, 'betta')));
+    expect(adviceOn('betta', well, false, () => ({ left: undefined, done: undefined }))).toMatchObject({ answers: [], says: expect.stringContaining('Nothing') as string });
+  });
+});
+
+it('a row is folded only under one that is there', () => {
+  for (const tank of TANKS) {
+    const places = PLACES(tank);
+    for (const place of places) {
+      const parent = parentOf(place)?.of;
+      if (parent && places.includes(parent)) expect(places.indexOf(parent)).toBeLessThan(places.indexOf(place));
+    }
+  }
 });
 
 it('a species has its place for as long as one of it lives here', () => {

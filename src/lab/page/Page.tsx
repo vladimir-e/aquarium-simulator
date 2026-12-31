@@ -1,11 +1,10 @@
 import { forwardRef, startTransition, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { ReadingId } from '../../readings/index.js';
-import type { GaugeId } from '../bands/gauges.js';
 import { lensOf } from '../lenses/lenses.js';
 import type { LabTank } from '../terms.js';
 import { headOf, isSpecies, lensAt, stretchesOf, type Place } from './places.js';
 import type { Remedy } from './remedies.js';
-import { Section, SpeciesHeading } from './Section.js';
+import { Section } from './Section.js';
+import { SpeciesSection } from './Species.js';
 import { useTried } from './useTried.js';
 import { STRETCHES } from './words.js';
 
@@ -40,7 +39,7 @@ export const Page = forwardRef<
     opensAt: Place | null;
     onReach: (place: Place) => void;
     onGo: (place: Place) => void;
-    onAct: (remedy: Remedy, gauge: GaugeId) => void;
+    onAct: (remedy: Remedy, place: Place) => void;
   }
 >(function Page({ tank, isOpen, isRunning, opensAt, onReach, onGo, onAct }, ref) {
   const page = useRef<HTMLDivElement>(null);
@@ -129,7 +128,7 @@ export const Page = forwardRef<
     };
   }, [onReach]);
 
-  const inSight = order.filter((place): place is ReadingId => near.has(place) && !isSpecies(place));
+  const inSight = order.filter((place) => near.has(place));
   const tried = useTried(tank, inSight, isOpen && !isRunning);
   const doing = useMemo(() => ({ go: onGo, act: onAct }), [onGo, onAct]);
 
@@ -143,7 +142,7 @@ export const Page = forwardRef<
           </header>
           {places.map((place, i) =>
             isSpecies(place) ? (
-              <SpeciesHeading key={place} species={place} tank={tank} />
+              <SpeciesSection key={place} species={place} tank={tank} isNear={near.has(place)} {...{ isRunning, tried, doing }} />
             ) : (
               <Section key={place} reading={place} tank={tank} isNear={near.has(place)} isLead={i === 0} {...{ isRunning, tried, doing }} />
             )
