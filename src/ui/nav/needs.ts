@@ -72,6 +72,14 @@ const ALERTS: readonly AlertSpec[] = [
     to: '/gear',
   },
   {
+    id: 'deadBody',
+    section: 'water',
+    text: 'A body in the tank',
+    reading: 'bodies',
+    act: 'removeBodies',
+    to: '/water',
+  },
+  {
     id: 'highCo2',
     section: 'water',
     text: 'CO₂ high',

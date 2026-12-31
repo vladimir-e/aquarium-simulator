@@ -26,6 +26,7 @@ export const RECORDED = {
   co2: 'co2',
   food: 'food',
   waste: 'waste',
+  bodies: 'bodies',
   ...BLOOM_READING,
 } as const satisfies Record<string, ReadingId>;
 

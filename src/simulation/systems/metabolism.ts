@@ -19,7 +19,7 @@ import { drawBroodBuffer, stepDeb, type DebFluxes, type DebParams, type DebState
 import { NO_STRESS, oxygenPace, totalBurned, type DebStress } from './reserve.js';
 import { FISH_COMPOSITION, fishParams } from './fish-body.js';
 import { digest, reserveYield, type Pace } from './digestion.js';
-import { ammoniaIn } from './nitrogen-cycle.js';
+import { ammoniaIn } from './ammonia.js';
 
 type Loaded = Pick<Fish, 'species' | 'hardinessOffset' | 'load'>;
 

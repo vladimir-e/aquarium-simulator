@@ -10,7 +10,7 @@ import type { ActionResult, WaterChangeAction } from './types.js';
 import { NO_ORGANICS, portion, scaleOrganics } from '../core/organics.js';
 import { LEAN, organicsCloseTo } from '../tests/organics.js';
 
-const DISSOLVED = ['ammonia', 'nitrite', 'nitrate', 'phosphate', 'potassium', 'iron'] as const;
+const DISSOLVED = ['ammonia', 'nitrite', 'nitrate', 'phosphate', 'potassium', 'iron', 'oxygenOwed'] as const;
 
 function tank({
   water = 100,

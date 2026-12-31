@@ -11,6 +11,8 @@ const CELL = 'py-0.5 text-right font-medium text-ink';
 
 const percent = (share: number): string => (share * 100).toFixed(1);
 
+const hangs = ({ key }: PoolRot): boolean => key === 'food' || key === 'waste';
+
 function PoolRow({ pool }: { pool: PoolRot }): React.JSX.Element {
   return (
     <tr>
@@ -19,7 +21,8 @@ function PoolRow({ pool }: { pool: PoolRot }): React.JSX.Element {
       </th>
       <td className={CELL}>{pool.grams.toFixed(3)}</td>
       <td className={CELL}>{percent(pool.rots)}</td>
-      <td className={CELL}>{pool.key === 'mulm' ? '—' : percent(pool.settles)}</td>
+      <td className={CELL}>{hangs(pool) ? percent(pool.settles) : '—'}</td>
+      <td className={CELL}>{hangs(pool) ? percent(pool.traps) : '—'}</td>
       <td className={CELL}>{pool.oxygen.toFixed(3)}</td>
     </tr>
   );
@@ -28,7 +31,7 @@ function PoolRow({ pool }: { pool: PoolRot }): React.JSX.Element {
 /**
  * The pool the cycle starts in: what stands in the tank and what the producers
  * put into it each hour, then every organic pool the hour rots — how fast, how
- * much of it settles into the bed, and the oxygen its rot takes.
+ * much of it settles into the bed or stays in the filter, and the oxygen its rot takes.
  */
 export function WasteWidget({
   book,
@@ -74,6 +77,9 @@ export function WasteWidget({
               </th>
               <th scope="col" className={HEAD}>
                 settles %/h
+              </th>
+              <th scope="col" className={HEAD}>
+                traps %/h
               </th>
               <th scope="col" className={HEAD}>
                 O₂ mg/L/h

@@ -2,11 +2,15 @@ import { describe, it, expect } from 'vitest';
 import { produce } from 'immer';
 import { applyAction } from './index.js';
 import { filterClean, mediaSwap } from './filter-media.js';
+import { filterFlow } from '../equipment/filter.js';
 import type { RinseWater } from './types.js';
+import { ofFood } from '../tests/organics.js';
 import { createSimulation, type SimulationState } from '../state.js';
 
 const running = (): SimulationState =>
   produce(createSimulation({ tankCapacity: 100, filter: { enabled: true, type: 'hob' } }), (draft) => {
+    draft.equipment.filter.debris = ofFood(10);
+    draft.equipment.filter.septic = ofFood(1);
     Object.assign(draft.resources, { surfaceComammox: 1000, surfaceNob: 500, bedComammox: 100, bedNob: 50, mediaComammox: 800, mediaNob: 400 });
   });
 
@@ -44,7 +48,7 @@ describe('mediaSwap', () => {
 });
 
 describe('both', () => {
-  it('take each guild alike and touch nothing but the media’s stocks', () => {
+  it('take each guild alike, bring the flow back up, and touch nothing but what the filter holds', () => {
     const state = running();
     for (const action of [
       { type: 'filterClean', water: 'tap' },
@@ -53,7 +57,18 @@ describe('both', () => {
       const after = applyAction(state, action).state;
       expect(after.resources.mediaNob / 400).toBeCloseTo(kept(after), 12);
       const { mediaComammox, mediaNob } = state.resources;
-      expect({ ...after, logs: state.logs, resources: { ...after.resources, mediaComammox, mediaNob } }).toEqual(state);
+      const { debris, septic } = after.equipment.filter;
+      expect(debris.grams).toBeLessThan(10);
+      expect(septic.grams).toBe(0);
+      expect(filterFlow(after.equipment.filter, 100)).toBeGreaterThan(filterFlow(state.equipment.filter, 100));
+      const { filter } = state.equipment;
+      const { flow } = state.resources;
+      expect({
+        ...after,
+        logs: state.logs,
+        equipment: { ...after.equipment, filter },
+        resources: { ...after.resources, mediaComammox, mediaNob, flow },
+      }).toEqual(state);
     }
   });
 });

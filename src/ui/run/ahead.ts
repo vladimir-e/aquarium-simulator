@@ -13,6 +13,7 @@ import {
   dailyLightIntegral,
   debParams,
   decomposePools,
+  filterFlush,
   foodRecipe,
   mapKinds,
   ration,
@@ -30,10 +31,12 @@ import {
   type VitalityResult,
 } from '../../simulation/index.js';
 import { getPh } from '../../simulation/core/carbonate.js';
+import type { FishMeal } from '../../simulation/livestock/index.js';
 import { GILL_EXCRETION } from '../../simulation/livestock/release.js';
 import { runHour } from '../../simulation/tick.js';
 import type { FormVector, TunableConfig } from '../../simulation/config/index.js';
-import { mapPools, type OrganicResourceKey } from '../../simulation/resources/index.js';
+import { nitrifyTank } from '../../simulation/systems/index.js';
+import { mapPools, type OrganicPool } from '../../simulation/resources/index.js';
 import { NO_ORGANICS } from '../../simulation/core/organics.js';
 import { sum } from '../../simulation/core/sum.js';
 import { TICKS_PER_DAY } from '../utils/clock.js';
@@ -53,6 +56,8 @@ export interface FishAhead {
   vitality: VitalityResult;
   /** Its budget's hour: its pace, what it digested, what the budget did. */
   hour: FishHour;
+  /** What it eats of the food and of the bodies. */
+  eaten: FishMeal;
   /** The rate an hour the larger fish take it at. */
   hunted: number;
   /** Whether it spawns or fathers a brood over the hour. */
@@ -82,10 +87,10 @@ export interface HourAhead {
   bloomWaste: Organics;
   /** What sinks of the blooms into the bed. */
   bloomMulm: Organics;
-  /** Waste the fish and the colonies pass, their clutches and young leave, and the colonies shed — apart from a death's one-off lump. */
+  /** Waste the fish and the colonies pass, and what their clutches and young come to: the dead are bodies, and no waste. */
   livestockWaste: Organics;
   /** Grams of each organic pool the colonies eat, before the hour's rot meets it. */
-  grazed: Record<OrganicResourceKey, number>;
+  grazed: Record<OrganicPool, number>;
   /** mg of NH₃ the livestock excrete through their gills. */
   gillAmmonia: number;
   /** Grams of food a day that would pay the fish's upkeep at the hour's pace; null when no amount of it would. */
@@ -97,7 +102,9 @@ export interface HourAhead {
   /** pH the hour's nitrifiers feed at. */
   ph: number;
   /** What the hour's decomposition does to each organic pool as it meets it, the fish fed and the hour's waste shed. */
-  rot: Record<OrganicResourceKey, PoolHour>;
+  rot: Record<OrganicPool, PoolHour>;
+  /** What of the filter's rot its flow carries out into the water. */
+  flushed: Organics;
   /** mg of each form the plants' stores take up from the water. */
   waterUptake: FormVector;
 }
@@ -118,6 +125,7 @@ export function readHourAhead(state: SimulationState, config: TunableConfig): Ho
   const food = foodRecipe(config);
   const sunk = addOrganics(...ALGAE_KINDS.map((kind) => flora.algae[kind].settled));
   const bare = state.equipment.substrate.type === 'none';
+  const rot = decomposePools(living, oxygen, nitrifyTank(living, config, oxygen).oxygen.media, config.decomposition);
   const daily = TICKS_PER_DAY * sum(livestock.hours.map((hour) => ration(debParams(hour.fish.species), hour.fluxes.owed, food)));
 
   return {
@@ -131,6 +139,7 @@ export function readHourAhead(state: SimulationState, config: TunableConfig): Ho
     fish: state.fish.map((fish, i) => ({
       vitality: livestock.vitalities[i],
       hour: livestock.hours[i],
+      eaten: livestock.eaten[i],
       hunted: livestock.hunted[i],
       broods: bodies.bred.has(fish.id),
     })),
@@ -156,7 +165,7 @@ export function readHourAhead(state: SimulationState, config: TunableConfig): Ho
     livestockWaste: addOrganics(
       livestock.feces,
       bodies.waste,
-      ...livestock.colonies.flatMap(({ feces, lost, shedding }) => [feces, lost, shedding])
+      ...livestock.colonies.flatMap(({ feces, lost }) => [feces, lost])
     ),
     grazed: mapPools((pool) => sum(livestock.colonies.map(({ eaten }) => eaten[pool].grams))),
     gillAmmonia: gillAmmonia(livestock.effects),
@@ -164,7 +173,8 @@ export function readHourAhead(state: SimulationState, config: TunableConfig): Ho
     water: living.resources.water,
     oxygen,
     ph: getPh(living.resources),
-    rot: decomposePools(living, oxygen, config.decomposition),
+    rot,
+    flushed: filterFlush(living, rot.debris).flushed,
     waterUptake: flora.waterUptake,
   };
 }

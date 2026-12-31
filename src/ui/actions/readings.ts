@@ -359,6 +359,18 @@ const PREVIEW_ROWS: PreviewSpec[] = [
     band: none,
     note: none,
   },
+  {
+    key: 'bodies',
+    label: 'Bodies',
+    read: ({ state }) => READINGS.bodies.read(state),
+    unit: () => 'g',
+    display: same,
+    decimals: WasteResource.precision,
+    status: quiet,
+    at: (value) => onScale(DISPLAY_CEILING.waste, value),
+    band: none,
+    note: none,
+  },
   ...ALGAE_KINDS.map(
     (kind): PreviewSpec => ({
       key: kind,

@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { ORGANIC_POOLS } from '../../simulation/resources/index.js';
 import { searchTunables, tunableSections } from './tunables.js';
 import {
   DEFAULT_CONFIG,
@@ -75,7 +76,7 @@ describe('tunableSections', () => {
     ]);
   });
 
-  it('splits decomposition into what paces every rot, each pool’s rate, and settling', () => {
+  it('splits decomposition into what paces every rot, each pool’s rate, and what settles or is trapped', () => {
     const decomposition = sections().find((section) => section.key === 'decomposition')!;
     const paths = (fields: { path: string }[]): string[] => fields.map((field) => field.path);
 
@@ -84,8 +85,8 @@ describe('tunableSections', () => {
       'decomposition.anaerobicShare',
     ]);
     expect(decomposition.groups.map((group) => [group.label, paths(group.fields)])).toEqual([
-      ['Rot rates', ['decomposition.rate.food', 'decomposition.rate.waste', 'decomposition.rate.mulm']],
-      ['Settling', ['decomposition.settlingRate', 'decomposition.settlingHalfTurnover']],
+      ['Rot rates', ORGANIC_POOLS.map((pool) => `decomposition.rate.${pool}`)],
+      ['Settling and trapping', ['decomposition.settlingRate', 'decomposition.settlingHalfTurnover', 'decomposition.trappedShare']],
     ]);
   });
 
@@ -107,13 +108,14 @@ describe('searchTunables', () => {
   it('keeps only the fields a term names, and the sections holding them', () => {
     const found = searchTunables(sections(), 'iron');
 
-    expect(found.map((section) => section.key)).toEqual(['plants', 'nutrients']);
-    expect(found[0].fields).toEqual([]);
-    expect(found[0].groups.flatMap((group) => group.fields.map((field) => field.path))).toEqual([
+    expect(found.map((section) => section.key)).toEqual(['waterChemistry', 'plants', 'nutrients']);
+    expect(found[0].fields.map((field) => field.path)).toContain('waterChemistry.ironOxidationRate');
+    expect(found[1].fields).toEqual([]);
+    expect(found[1].groups.flatMap((group) => group.fields.map((field) => field.path))).toEqual([
       'plants.quotaMin.iron',
       'plants.quotaMax.iron',
     ]);
-    expect(found[1].groups[0].fields.map((field) => field.path)).toEqual([
+    expect(found[2].groups[0].fields.map((field) => field.path)).toEqual([
       'nutrients.fertilizerFormula.iron',
     ]);
   });

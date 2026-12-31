@@ -1,9 +1,12 @@
 /**
- * Filter equipment for biological filtration and water flow.
+ * Filter equipment for biological filtration, water flow and the debris the
+ * media strain out of it.
  *
  * Flow rates scale with tank size to achieve target turnover rates.
  * Each filter type has a maximum tank capacity it can realistically handle.
  */
+
+import { NO_ORGANICS, scaleOrganics, type Organics } from '../core/organics.js';
 
 export type FilterType = 'sponge' | 'hob' | 'canister' | 'sump';
 
@@ -12,11 +15,17 @@ export interface Filter {
   enabled: boolean;
   /** Filter type determines flow and surface area */
   type: FilterType;
+  /** What the media have trapped, rotting where it sits */
+  debris: Organics;
+  /** What has rotted airless in there and no flow has carried out yet: all its carbon owes its oxygen */
+  septic: Organics;
 }
 
 export const DEFAULT_FILTER: Filter = {
   enabled: true,
   type: 'sponge',
+  debris: NO_ORGANICS,
+  septic: NO_ORGANICS,
 };
 
 /** Filter types in the order a picker offers them, smallest first. */
@@ -97,11 +106,41 @@ export function getFilterSurface(type: FilterType): number {
 }
 
 /**
- * Gets the flow rate for a filter type scaled to tank capacity (L/h).
+ * Gets the flow rate for a filter type scaled to tank capacity (L/h), its media clean.
  * Flow = tankCapacity * targetTurnover, capped at maxFlowLph.
  */
 export function getFilterFlow(type: FilterType, tankCapacityLiters: number): number {
   const spec = FILTER_SPECS[type];
   const calculatedFlow = tankCapacityLiters * spec.targetTurnover;
   return Math.min(calculatedFlow, spec.maxFlowLph);
+}
+
+/** cm² of media a litre of it offers: 500 m²/m³, inside the 300–1,000 the surfaces above were set on. */
+const MEDIA_SURFACE_PER_LITER = 5000;
+
+/** Litres the media fill. */
+export const mediaVolume = (type: FilterType): number => FILTER_SURFACE[type] / MEDIA_SURFACE_PER_LITER;
+
+/**
+ * Grams of trapped debris a litre of media holds with half its flow gone. Set
+ * by hand: at some 3 % solids it is a fifteenth of the media's room, and leaves
+ * an ordinary canister nobody opens slower within months, never stopped.
+ */
+const CLOGGING_LOAD = 2;
+
+/**
+ * Share of the trapped debris an animal in the tank can get at. Set by hand: a
+ * sponge hangs in the water and holds most of its load on its face, a small
+ * animal finds its way into a hang-on box or down a sump's overflow now and
+ * then, and a canister is shut.
+ */
+const EXPOSED_DEBRIS: Record<FilterType, number> = { sponge: 0.8, hob: 0.1, canister: 0, sump: 0.1 };
+
+/** What of its debris lies within the reach of what grazes in the tank. */
+export const exposedDebris = ({ type, debris }: Pick<Filter, 'type' | 'debris'>): Organics => scaleOrganics(debris, EXPOSED_DEBRIS[type]);
+
+/** L/h a filter moves as it stands: none switched off, and less than its rating the more debris its media hold. */
+export function filterFlow({ enabled, type, debris }: Omit<Filter, 'septic'>, tankCapacityLiters: number): number {
+  if (!enabled) return 0;
+  return getFilterFlow(type, tankCapacityLiters) / (1 + debris.grams / (CLOGGING_LOAD * mediaVolume(type)));
 }

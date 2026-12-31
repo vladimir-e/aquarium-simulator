@@ -85,6 +85,7 @@ function foundNothing(state: SimulationState, chore: Chore): boolean {
     case 'scrubAlgae':
     case 'topOff':
     case 'sellFry':
+    case 'removeBodies':
     case 'thinPlanting':
     case 'rescape':
       return true;

@@ -2,8 +2,8 @@
  * Livestock processing — every fish's hour: its loads follow the water, its
  * budget runs on what its gut digests, it eats, and its health moves; the
  * dead leave the tank. Every clutch develops an hour, laid or carried. The
- * colonies live theirs beside them, all of them eating from the food at once,
- * and the fish eat what they catch of them.
+ * colonies live theirs beside them, all of them eating from the food at once and
+ * picking at the bodies of the dead, and the fish eat what they catch of them.
  *
  * Called during ACTIVE tier processing in tick.ts (after plants). Returns the
  * updated state, the effects of what the fish ate, passed, burned and left,
@@ -11,9 +11,10 @@
  */
 
 import { produce } from 'immer';
-import type { SimulationState } from '../state.js';
+import type { Resources, SimulationState } from '../state.js';
 import type { Effect } from '../core/effects.js';
 import type { TunableConfig } from '../config/index.js';
+import type { LivestockConfig } from '../config/livestock.js';
 import { fishPace, processMetabolism, type FishHour } from '../systems/metabolism.js';
 import { processHealth } from '../systems/fish-health.js';
 import { coverSurface, devour, survivorsCatch } from '../systems/predation.js';
@@ -24,6 +25,7 @@ import { gutRoom, type Pace } from '../systems/digestion.js';
 import { serve } from '../systems/foraging.js';
 import { calculateO2Saturation } from '../core/gases.js';
 import { createLog } from '../core/logging.js';
+import { monodFactor } from '../core/kinetics.js';
 import { sum } from '../core/sum.js';
 import { addOrganics, NO_ORGANICS, scaleOrganics, type Organics } from '../core/organics.js';
 import { clutchOrganics, clutchesWithMothers, developClutch } from '../systems/clutch.js';
@@ -32,12 +34,19 @@ import { speciesPace } from './species.js';
 import { openColonies, type ColonyHour } from './colonies/index.js';
 import { burnEffects, excretionEffects, poolEffect } from './release.js';
 
+export interface FishMeal {
+  food: Organics;
+  carrion: Organics;
+}
+
 export interface LivestockProcessingResult {
   state: SimulationState;
   /** Effects for resource changes (food, waste, O2, CO2, ammonia, minerals) */
   effects: Effect[];
   /** Each fish's budget hour, in `state.fish` order, the dead included */
   hours: FishHour[];
+  /** What each fish ate of the food and of the bodies, in the same order. */
+  eaten: FishMeal[];
   /** Each fish's vitality this tick, in `state.fish` order, the dead included */
   vitalities: VitalityResult[];
   /** The rate an hour the larger fish take each fish at, in the same order. */
@@ -62,6 +71,10 @@ export function tankPaces(
   return state.fish.map((fish) => fishPace(fish, water, saturation, config.livestock));
 }
 
+/** Share of its room a fish finds in the bodies lying in the tank. */
+export const peckedShare = ({ carrion, water }: Pick<Resources, 'carrion' | 'water'>, livestock: LivestockConfig): number =>
+  water > 0 ? monodFactor(carrion.grams / water, livestock.carrionHalfSaturation) : 0;
+
 /** The livestock's hour on one level of oxygen. */
 export interface LivestockBreath {
   /** What the livestock eat, pass, excrete and burn, and what the embryos burn. */
@@ -85,7 +98,8 @@ export function openLivestock(
   config: TunableConfig
 ): (oxygen: number) => LivestockBreath {
   const livestock = config.livestock;
-  const { water, temperature } = state.resources;
+  const { water, temperature, food, carrion } = state.resources;
+  const pecked = peckedShare(state.resources, livestock);
   const levels = waterToxins(state.resources);
   const saturation = calculateO2Saturation(temperature);
   const fish = state.fish.map((f) =>
@@ -101,11 +115,16 @@ export function openLivestock(
     const metabolism = processMetabolism(fish, paces, healing, livestock);
     const crowd = colonies(omega);
     const fishAsks = metabolism.hours.map((hour) => ({ room: gutRoom(hour.fish, hour.pace), share: 1 }));
-    const meals = serve([...fishAsks, ...crowd.foodAsks], state.resources.food);
+    const meals = serve([...fishAsks, ...crowd.foodAsks], food);
+    const picks = serve(
+      [...fishAsks.map(({ room }, i) => ({ room: Math.max(0, room - meals[i].grams), share: pecked })), ...crowd.carrionAsks],
+      carrion
+    );
     const embryos = state.clutches.map((clutch) => developClutch(clutch, temperature, omega));
     const developed = sum(embryos.map(({ burned }) => burned));
     const effects: Effect[] = [
       ...poolEffect('food', scaleOrganics(addOrganics(...meals), -1), 'feeding'),
+      ...poolEffect('carrion', scaleOrganics(addOrganics(...picks), -1), 'scavenging'),
       ...poolEffect('waste', metabolism.feces, 'fish-metabolism'),
       ...excretionEffects(metabolism.excreted, water, 'fish-digestion'),
       ...burnEffects(metabolism.burned, water, 'fish-respiration'),
@@ -124,7 +143,7 @@ export function openLivestock(
       const health = processHealth({
         fish: state.fish,
         hours: metabolism.hours,
-        fed: metabolism.hours.map((hour, i) => ({ ...hour.fish, gut: addOrganics(hour.fish.gut, meals[i]) })),
+        fed: metabolism.hours.map((hour, i) => ({ ...hour.fish, gut: addOrganics(hour.fish.gut, meals[i], picks[i]) })),
         resources: breathed,
         plants: planted.plants,
         tankCapacity: planted.tank.capacity,
@@ -132,7 +151,7 @@ export function openLivestock(
         config: livestock,
         carried: state.fish.map((f) => carried.get(f.id) ?? 0),
       });
-      const crowded = crowd.settle(planted, breathed, meals.slice(state.fish.length));
+      const crowded = crowd.settle(planted, breathed, meals.slice(state.fish.length), picks.slice(state.fish.length));
       const catches = crowded.catches.map((carcass) => survivorsCatch(carcass, health.living));
       const { hunters: fedHunters, left } = devour(
         health.survivingFish,
@@ -151,11 +170,12 @@ export function openLivestock(
         }),
         effects: [
           ...effects,
-          ...poolEffect('waste', addOrganics(health.deathWaste, ...killsLeft), 'fish-death'),
+          ...poolEffect('carrion', addOrganics(health.remains, ...killsLeft), 'fish-death'),
           ...crowded.effects,
-          ...poolEffect('waste', addOrganics(NO_ORGANICS, ...catchesLeft, ...catches.map(({ forfeited }) => forfeited)), 'colony-death'),
+          ...poolEffect('carrion', addOrganics(NO_ORGANICS, ...catchesLeft, ...catches.map(({ forfeited }) => forfeited)), 'colony-death'),
         ],
         hours: metabolism.hours,
+        eaten: state.fish.map((_, i) => ({ food: meals[i], carrion: picks[i] })),
         vitalities: health.vitalities,
         hunted: health.hunted,
         colonies: crowded.hours,

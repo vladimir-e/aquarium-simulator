@@ -10,7 +10,7 @@ import { clearance, huntedRate, type Hunter } from '../../systems/predation.js';
 import { HOURS_PER_DAY } from '../../core/clock.js';
 import { sum } from '../../core/sum.js';
 import { thermalPace, type ThermalPace } from '../../core/kinetics.js';
-import type { OrganicResourceKey } from '../../resources/index.js';
+import type { OrganicPool } from '../../resources/index.js';
 import { LIFESPAN_HAZARD } from '../amp.js';
 import { bandMiddle, readAnimal, type AnimalReading, type AnimalTraits } from '../species.js';
 import { Palaemonetes_varians } from '../amp/entries/Palaemonetes_varians.js';
@@ -19,8 +19,8 @@ import { Theodoxus_fluviatilis } from '../amp/entries/Theodoxus_fluviatilis.js';
 
 export type ColonySpecies = 'pest_snail' | 'nerite' | 'cherry_shrimp' | 'amano_shrimp';
 
-/** What a colony feeds on: every organic pool, and the film. */
-export type ColonyFood = OrganicResourceKey | 'film';
+/** What a colony feeds on: every pool lying about the tank, what it can reach of the filter's debris, and the film. */
+export type ColonyFood = OrganicPool | 'film';
 
 export interface ColonySpeciesData extends AnimalTraits {
   /** Size of the colony's mean animal, % of its species' grown length: every animal in it is counted at this size. */
@@ -61,6 +61,9 @@ const SHRIMP = {
  * need brackish water, so its `recruitment` is 0 too. The collection holds
  * neither, nor any relative of theirs but the grass shrimp both are rescaled
  * from.
+ *
+ * Snails and shrimp take a body as readily as leftover food; a nerite leaves it.
+ * The filter's debris is the mulm's own stuff, and every one of them takes it so.
  */
 export const COLONY_SPECIES_DATA: Record<ColonySpecies, ColonySpeciesData> = {
   pest_snail: {
@@ -74,7 +77,7 @@ export const COLONY_SPECIES_DATA: Record<ColonySpecies, ColonySpeciesData> = {
     meanSize: 50,
     recruitment: 1,
     habitatDensity: 0.1,
-    diet: { food: 4e-4, film: 1.5e-4, waste: 1e-2, mulm: 5e-4 },
+    diet: { food: 4e-4, carrion: 4e-4, film: 1.5e-4, waste: 1e-2, mulm: 5e-4, debris: 5e-4 },
     preyExposure: 0.05,
     budget: { kind: 'entry', entry: Physella_acuta },
   },
@@ -89,7 +92,7 @@ export const COLONY_SPECIES_DATA: Record<ColonySpecies, ColonySpeciesData> = {
     meanSize: 80,
     recruitment: 0,
     habitatDensity: 0.01,
-    diet: { food: 4e-3, film: 3e-5, waste: 4e-2, mulm: 4e-2 },
+    diet: { food: 4e-3, carrion: 4e-2, film: 3e-5, waste: 4e-2, mulm: 4e-2, debris: 4e-2 },
     preyExposure: 0.02,
     budget: {
       kind: 'proxy',
@@ -108,7 +111,7 @@ export const COLONY_SPECIES_DATA: Record<ColonySpecies, ColonySpeciesData> = {
     meanSize: 45,
     recruitment: 1,
     habitatDensity: 0.02,
-    diet: { food: 5e-5, film: 1e-4, waste: 5e-4, mulm: 5e-4 },
+    diet: { food: 5e-5, carrion: 5e-5, film: 1e-4, waste: 5e-4, mulm: 5e-4, debris: 5e-4 },
     budget: {
       kind: 'proxy',
       base: Palaemonetes_varians,
@@ -126,7 +129,7 @@ export const COLONY_SPECIES_DATA: Record<ColonySpecies, ColonySpeciesData> = {
     meanSize: 80,
     recruitment: 0,
     habitatDensity: 0.003,
-    diet: { food: 5e-5, film: 6e-5, waste: 5e-4, mulm: 5e-4 },
+    diet: { food: 5e-5, carrion: 5e-5, film: 6e-5, waste: 5e-4, mulm: 5e-4, debris: 5e-4 },
     budget: {
       kind: 'proxy',
       base: Palaemonetes_varians,

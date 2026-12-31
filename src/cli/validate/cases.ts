@@ -16,13 +16,6 @@ export const OPEN_READINGS: Record<string, OpenReadings> = {
       excused: [0.01, 1.1],
     },
   },
-  'old-tank': {
-    po4: {
-      asks: 'does phosphate climb past 6 ppm in three months on a tenth changed a month, or does a real bed bind what ours leaves in the water?',
-      answered: [0, 6],
-      excused: [0, 10],
-    },
-  },
 };
 
 type Case = (config: TunableConfig) => Outcome;

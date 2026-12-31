@@ -41,6 +41,8 @@ function makeResources(overrides: ResourceOverrides = {}): Resources {
     airFlow: 60,
     food: NO_ORGANICS,
     waste: NO_ORGANICS,
+    carrion: NO_ORGANICS,
+    oxygenOwed: 0,
     ammonia: 0,
     nitrite: 0,
     nitrate: getMassFromPpm(15, 100),
