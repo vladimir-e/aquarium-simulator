@@ -4,7 +4,7 @@
 
 import { produce } from 'immer';
 import type { SimulationState } from './state.js';
-import { applyEffects, type Effect, type EffectTier } from './core/effects.js';
+import { applyEffects, isOrganicEffect, type Effect, type EffectTier } from './core/effects.js';
 import { consistentHour } from './core/kinetics.js';
 import { coreSystems } from './systems/index.js';
 import { gasHours, hourEnd, isGasEffect, netSource, surfaceExchange, type Gas } from './systems/gas-exchange.js';
@@ -38,13 +38,13 @@ export interface Settled {
 /**
  * Whether an effect waits for the end of the hour: what moves the gases, but
  * for the immediate tier's, which blend in with the water they came in, and
- * what the living leave as waste, which starts to rot the hour after. What
+ * what the living leave as waste and bodies, which starts to rot the hour after. What
  * they eat of it is gone before the hour's rot meets it.
  */
 const landsLast = (effect: Effect): boolean =>
   isGasEffect(effect)
     ? effect.tier !== 'immediate'
-    : (effect.resource === 'waste' || effect.resource === 'mulm') && effect.tier === 'active' && effect.delta.grams > 0;
+    : isOrganicEffect(effect) && effect.resource !== 'food' && effect.tier === 'active' && effect.delta.grams > 0;
 
 /** `effects` applied to the tank, but for those that land last, which it holds. */
 function applyHeld(tank: Settled, effects: Effect[], config: TunableConfig): Settled {

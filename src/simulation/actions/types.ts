@@ -22,6 +22,7 @@ export type ActionType =
   | 'mediaSwap'
   | 'addFish'
   | 'removeFish'
+  | 'removeBodies'
   | 'sellFry'
   | 'addColony'
   | 'removeColony';
@@ -125,6 +126,11 @@ export interface RemoveFishAction extends BaseAction {
   fishId: string;
 }
 
+export interface RemoveBodiesAction extends BaseAction {
+  type: 'removeBodies';
+  // No parameters - nets out every dead animal in the tank
+}
+
 export interface SellFryAction extends BaseAction {
   type: 'sellFry';
   // No parameters - removes every fry in the tank
@@ -159,6 +165,7 @@ export type Action =
   | MediaSwapAction
   | AddFishAction
   | RemoveFishAction
+  | RemoveBodiesAction
   | SellFryAction
   | AddColonyAction
   | RemoveColonyAction;

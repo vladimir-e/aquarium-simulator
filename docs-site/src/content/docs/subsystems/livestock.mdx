@@ -41,6 +41,7 @@ young that hatch. Snails and shrimp run on the same kernel pooled into
 | Tolerance-band benefits | <Badge text="settled" variant="success" /> | Graded to zero at every edge; damage starts at the edge. |
 | Clutches | <Badge text="settled" variant="success" /> | A stock of eggs thinned by water harm, predation and the upkeep its embryos cannot meet outside their band, developing at the species' age at birth under the supply pace. |
 | Predation | <Badge text="scaffolding" variant="caution" /> | One law for eggs, fry and colonies: Add-my-Pet's searching rate, a gape, and whole animals lost first order. A corydoras's and an angelfish's gape, and how a fish outgrows the chase, are set by hand. |
+| Picking at the dead | <Badge text="scaffolding" variant="caution" /> | One rule for every species, fitted by hand to keepers' day or two for a dead neon in a community. |
 | Egg finding | <Badge text="scaffolding" variant="caution" /> | Set by hand: how much more easily a laid egg is found than a fry, and how far each species' clutch is out of reach of any fish — a corydoras's stuck on glass and leaves, a betta's in its nest. |
 | Guarding | <Badge text="scaffolding" variant="caution" /> | Not to be seen in any tank yet: only bettas and angelfish guard, and neither ever gathers a clutch to lay. Guards eat none of their clutch. They stop guarding when it hatches, so they hunt their own fry, and they drive nobody off but by the clutch's exposure. |
 | Shop age | <Badge text="scaffolding" variant="caution" /> | Seven months for every species, set by hand: a farm begins to harvest livebearers at four to six months and egg-layers at three to four, which one age for all does not follow. At five months every check that holds still holds, but several open ones read differently: a new tank's nitrate reaches 0.5 ppm where it reads 0.7, past its excuse; the overfed community loses a fish (97 % alive); all 21 hardy fish live through the old tank's rescue, where none do at seven; and the old tank's phosphate stays under its line. |
@@ -358,8 +359,10 @@ it. A death the survival threshold fired, or mostly of age damage, is logged as
 old age, or as eaten where its hunters wore it more than its age; one mostly of
 starvation as starved.
 Its remains — body and any carried brood at the fish's composition, and its gut
-— go to waste, less what its surviving hunters eat of one they caught, by the water
-each clears of its like, as room allows.
+— are left lying as a body, less what its surviving hunters eat of one they
+caught, by the water each clears of its like, as room allows. The others pick at a
+body with whatever room the food left in their guts, more of it the more lies
+there (`carrionHalfSaturation`).
 
 ## Key tunables
 
@@ -370,7 +373,7 @@ the food's minerals under [Nutrients](/reference/tunables/#nutrients).
 
 | Neighbour | Read | Written |
 |---|---|---|
-| [Nitrogen cycle](/subsystems/nitrogen-cycle/) | `ammonia`, `nitrite` and `nitrate`, which each fish's loads follow and a laid clutch reads past its edge | `food` eaten; `ammonia`, `phosphate`, `potassium` and `iron` through the gills on every gram burned and a meal's excess; `waste` as feces, dead bodies, dead eggs and milt |
+| [Nitrogen cycle](/subsystems/nitrogen-cycle/) | `ammonia`, `nitrite` and `nitrate`, which each fish's loads follow and a laid clutch reads past its edge | `food` eaten; `ammonia`, `phosphate`, `potassium` and `iron` through the gills on every gram burned and a meal's excess; `waste` as feces, dead eggs and milt; `carrion` as the dead, and eaten |
 | [Water & gases](/subsystems/water-and-gases/) | `oxygen` against saturation as the oxygen pace ω, a stressor and a benefit; `co2`, which a load follows; pH, from `co2` and `kh`, and `gh`, as tolerance bands | `oxygen` drawn and `co2` exhaled on every gram the fish and their embryos burn and a meal's excess, `kh` returned on the gill ammonia |
 | [Environment](/subsystems/environment/) | `temperature` through each species' thermal performance curve; `water` for every ppm and the water-level stressor | — |
 | [Equipment](/subsystems/equipment/) | `flow`, divided by standing water into a turnover; `food` the feeder drops | — |

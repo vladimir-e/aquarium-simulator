@@ -84,7 +84,7 @@ A history is a table of plain data: a row a sample, a column a reading.
 | Part | What it holds |
 |---|---|
 | `ticks` | When each sample was taken |
-| `readings` | A column for each reading: temperature, the nitrogen forms, gases, pH and hardness, nutrients, water level, light, food, waste and mulm, both guilds of bacteria, the planting, the fish, each colony and each bloom. Null where the tank has nothing to read it off |
+| `readings` | A column for each reading: temperature, the nitrogen forms, gases, pH and hardness, nutrients, water level, light, food, waste, bodies and mulm, the filter's flow and its debris, both guilds of bacteria, the planting, the fish, each colony and each bloom. Null where the tank has nothing to read it off |
 | `alive` | How many of each species stood at each sample, snails and shrimp by their head count |
 | `chores` | Each chore that changed the tank, on the tick the keeper came to it |
 | `refusals` | Each chore the tank would not take, when, and the reason |

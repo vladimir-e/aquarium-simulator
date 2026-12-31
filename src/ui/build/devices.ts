@@ -4,12 +4,12 @@
  */
 
 import {
-  getFilterFlow,
   POWERHEAD_FLOW_LPH,
   type Equipment,
   type FilterType,
   type SimulationState,
 } from '../../simulation/index.js';
+import { READINGS } from '../../readings/index.js';
 import { SurfaceResource } from '../../simulation/resources/index.js';
 import { cycleWord, type BacteriaReadout } from '../run/index.js';
 import {
@@ -98,12 +98,11 @@ export function buildDeviceList(equipment: Equipment): DeviceRow[] {
 
 /** The right-hand figure on a device row: its setting, or `off`. */
 function deviceSummary(id: DeviceId, state: SimulationState, units: UnitSystem): string {
-  const { equipment, tank } = state;
+  const { equipment } = state;
   switch (id) {
     case 'filter': {
       const f = equipment.filter;
-      const flow = getFilterFlow(f.type, tank.capacity);
-      return f.enabled ? `${f.type} · ${formatDeliveredFlow(flow, units)}` : 'off';
+      return f.enabled ? `${f.type} · ${formatDeliveredFlow(READINGS.filter_flow.read(state), units)}` : 'off';
     }
     case 'heater': {
       const h = equipment.heater;

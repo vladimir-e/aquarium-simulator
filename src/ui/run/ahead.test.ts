@@ -192,13 +192,14 @@ describe('readHourAhead', () => {
         [flora, livestock, bodies]
           .flatMap(({ effects }) => effects.filter((effect) => effect.resource === pool))
           .reduce((sum, effect) => sum + deltaOf(effect), 0);
-      const left = mapPools((pool) => rot[pool].met.grams - rot[pool].rotted.grams - rot[pool].settled.grams);
+      const left = mapPools((pool) => rot[pool].met.grams - rot[pool].rotted.grams - rot[pool].settled.grams - rot[pool].trapped.grams);
       expect(next.resources.food.grams).toBeCloseTo(left.food, 12);
       expect(next.resources.waste.grams).toBeCloseTo(left.waste + landed('waste'), 12);
       expect(next.equipment.substrate.organicReserve.grams).toBeCloseTo(
         left.mulm + rot.food.settled.grams + rot.waste.settled.grams + landed('mulm'),
         12
       );
+      expect(next.equipment.filter.debris.grams).toBeCloseTo(left.debris + rot.food.trapped.grams + rot.waste.trapped.grams, 12);
     };
 
     for (const { state, next } of hours) {

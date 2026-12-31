@@ -128,7 +128,7 @@ const PLANTS = grouped(plantsConfigMeta, [
 
 const DECOMPOSITION = grouped(decompositionConfigMeta, [
   { path: 'rate', label: 'Rot rates', meta: rotRateMeta },
-  { label: 'Settling', keys: ['settlingRate', 'settlingHalfTurnover'] },
+  { label: 'Settling and trapping', keys: ['settlingRate', 'settlingHalfTurnover', 'trappedShare'] },
 ]);
 
 const OPTICS = grouped(opticsConfigMeta, [

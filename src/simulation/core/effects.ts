@@ -45,7 +45,7 @@ type OrganicEffect = EffectOn<OrganicResourceKey, Organics>;
 
 export type Effect = ScalarEffect | OrganicEffect;
 
-const isOrganicEffect = (effect: Effect): effect is OrganicEffect => isOrganicPool(effect.resource);
+export const isOrganicEffect = (effect: Effect): effect is OrganicEffect => isOrganicPool(effect.resource);
 
 const isScalarEffect = (effect: Effect): effect is ScalarEffect => !isOrganicEffect(effect);
 
@@ -68,17 +68,20 @@ function byResource<R extends ResourceKey, D>(effects: readonly EffectOn<R, D>[]
   return deltas;
 }
 
-/** A pool where the tank holds it: food and waste in the water, mulm in the bed. */
+/** Organic matter where the tank holds it: food, waste and bodies in the water, mulm in the bed, debris and what rots of it in the filter. */
 export function organicPool(
   tank: Pick<SimulationState, 'resources' | 'equipment'>,
   pool: OrganicResourceKey
 ): Organics {
-  return pool === 'mulm' ? tank.equipment.substrate.organicReserve : tank.resources[pool];
+  if (pool === 'mulm') return tank.equipment.substrate.organicReserve;
+  if (pool === 'debris' || pool === 'septic') return tank.equipment.filter[pool];
+  return tank.resources[pool];
 }
 
 function addToPool(draft: SimulationState, pool: OrganicResourceKey, deltas: readonly Organics[]): void {
   const added = addOrganics(organicPool(draft, pool), ...deltas);
   if (pool === 'mulm') draft.equipment.substrate.organicReserve = added;
+  else if (pool === 'debris' || pool === 'septic') draft.equipment.filter[pool] = added;
   else draft.resources[pool] = added;
 }
 

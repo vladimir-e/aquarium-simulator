@@ -85,6 +85,7 @@ export function waterChange(
     draft.resources.phosphate *= 1 - amount;
     draft.resources.potassium *= 1 - amount;
     draft.resources.iron *= 1 - amount;
+    draft.resources.oxygenOwed *= 1 - amount;
     draft.algae = clearPlace(state, 'column', amount);
 
     // 2. The old water takes its share of the hardness, and the tap fills the tank back up

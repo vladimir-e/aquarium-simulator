@@ -149,6 +149,8 @@ export function buildAction(type: string, args: string[]): Action {
     case 'trimPlants': {
       return { type: 'trimPlants', targetSize: Number(args[0] ?? '85') };
     }
+    case 'removeBodies':
+      return { type: 'removeBodies' };
     case 'sellFry': {
       return { type: 'sellFry' };
     }
@@ -218,7 +220,7 @@ function printHelp(): void {
       '  config set <dotted.path> <value>',
       '  action <type> [args...]   (feed 2.5, waterChange 40, dose 1, rootTab 2,',
       '                             doseAmmonia 2, filterClean tank|tap, mediaSwap 0.5,',
-      '                             topOff, scrubAlgae, trimPlants 85, sellFry)',
+      '                             topOff, scrubAlgae, trimPlants 85, sellFry, removeBodies)',
       '  smoke',
       '  scenarios [<setup>...] [--days=<n>] [--json[=<file>]] [--diff=<file>] [--trace=<day>] [--bands]',
       '      [--plant=<species>:<n>[:<size>]] [--fish=<species>:<n>|off] [--colony=<species>:<n>] [--light=<factor>]',
@@ -227,7 +229,7 @@ function printHelp(): void {
       '      [--root-tab=<n>tab[/<period>]]',
       '      [--filter-clean=<period|day>:<tank|tap>] [--media-swap=<day>[:<n>%]]',
       '      [--ammonia=<day>:<n>ppm]',
-      '      [--trim[=<period>]] [--scrub[=<period>]] [--top-off[=<period>]]',
+      '      [--trim[=<period>]] [--scrub[=<period>]] [--top-off[=<period>]] [--net-dead[=<period>]]',
       '                            (<period> is <n>d or <n>w; overrides the keeper; =off drops a chore)',
       '                            (grown tanks run headless, readings banded G/A/R; no session)',
       '',

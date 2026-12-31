@@ -178,21 +178,21 @@ describe('processBodies', () => {
     expect(events(out.state, 'eggs-laid')).toHaveLength(0);
   });
 
-  it('a carried brood dies with its mother, every egg to waste when nothing eats her', () => {
+  it('a carried brood dies with its mother, every egg left lying with her when nothing eats her', () => {
     const dying = (clutches: Clutch[]): SimulationState =>
       produce(withTank([mkFish({ id: 'mother', health: 0.01 })], clutches), (draft) => {
         draft.resources.oxygen = 0;
       });
     const brood: Clutch = { id: 'c', species: 'guppy', eggs: 12, development: 0.5, motherId: 'mother' };
-    const deathWaste = (state: SimulationState): number => {
+    const bodyLeft = (state: SimulationState): number => {
       const out = processLivestock(state, DEFAULT_CONFIG);
       expect(out.state.fish).toHaveLength(0);
       expect(out.state.clutches).toHaveLength(0);
       return deltaOf(out.effects.find((e) => e.source === 'fish-death')!);
     };
-    expect(deathWaste(dying([brood])) - deathWaste(dying([]))).toBeCloseTo(12 * egg('guppy', 0.5), 12);
+    expect(bodyLeft(dying([brood])) - bodyLeft(dying([]))).toBeCloseTo(12 * egg('guppy', 0.5), 12);
     const second: Clutch = { ...brood, id: 'd', eggs: 5 };
-    expect(deathWaste(dying([brood, second])) - deathWaste(dying([]))).toBeCloseTo(17 * egg('guppy', 0.5), 12);
+    expect(bodyLeft(dying([brood, second])) - bodyLeft(dying([]))).toBeCloseTo(17 * egg('guppy', 0.5), 12);
   });
 
   it('thins a carried brood by its mother’s own hardiness, a hardier mother keeping more', () => {

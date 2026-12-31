@@ -20,6 +20,7 @@ import {
 import { habitatPlaces, namePlaces } from '../../simulation/algae/index.js';
 import {
   ammoniaAlertLine,
+  BODY_LINE,
   BLOOM_COVERAGE_LINE,
   PLANT_LIGHT_LINE,
   waterLevelAlertLine,
@@ -102,6 +103,7 @@ import {
 
 export type ReadingViewId =
   | 'waste'
+  | 'bodies'
   | 'ammonia'
   | 'nitrite'
   | 'nitrate'
@@ -271,6 +273,7 @@ function tapeOf(state: SimulationState, history: History, units: UnitSystem): Ta
 /** Fixed precision per reading — the one place a reading's decimals are set. */
 export const DECIMALS: Record<ReadingViewId, number> = {
   waste: 3,
+  bodies: 3,
   ammonia: WATER_DECIMALS.ammonia,
   nitrite: WATER_DECIMALS.nitrite,
   nitrate: WATER_DECIMALS.nitrate,
@@ -598,24 +601,40 @@ export function readTank({ state, config, history, units }: TankInput): ReadingB
       tone: 'ink',
       trend: '',
       sentence:
-        'A pool with no safe line: it levels off where what is eaten, rots and settles out matches what falls in.',
-      net: netPerHour(waste.perHour - waste.rotted - waste.settled - waste.grazed, 'g'),
+        'A pool with no safe line: it levels off where what is eaten, rots, settles out and is strained out matches what falls in.',
+      net: netPerHour(waste.perHour - waste.drained, 'g'),
       fills: waste.sources
         .filter((source) => source.gramsPerHour > 0)
         .map((source) => ({ label: source.label, rate: ratePerHour(source.gramsPerHour, 'g') })),
       drains: [
         { label: 'Rotting', rate: ratePerHour(-waste.rotted, 'g') },
         { label: 'Settling into the bed', rate: ratePerHour(-waste.settled, 'g') },
+        ...(waste.trapped > 0 ? [{ label: 'Trapped in the filter', rate: ratePerHour(-waste.trapped, 'g') }] : []),
         ...(waste.grazed > 0 ? [{ label: 'Eaten by the colonies', rate: ratePerHour(-waste.grazed, 'g') }] : []),
       ],
       series: tape.seriesOf('waste'),
+    },
+    bodies: {
+      id: 'bodies',
+      name: 'Bodies',
+      value: state.resources.carrion.grams.toFixed(DECIMALS.bodies),
+      unit: 'g',
+      at: wasteAt(state.resources.carrion.grams),
+      band: null,
+      tone: state.alertState.deadBody ? 'warn' : 'ink',
+      trend: '',
+      sentence: `Dead animals lie whole for a day or so and rot into ammonia over a week; others eat what they can. Over ${BODY_LINE} g the engine alerts.`,
+      net: null,
+      fills: [],
+      drains: [],
+      series: tape.seriesOf('bodies'),
     },
     ammonia: fromWater('ammonia', tape, {
       reading: read('ammonia'),
       sentence: `Safe at or under ${said('ammonia', ammoniaAlertLine(state))} ppm at this pH and temperature — where free NH₃ reaches the ${lines.ammonia.toFixed(3)} ppm the engine alerts on.`,
       net: netPerHour(rates.netAmmonia, 'ppm'),
       fills: [
-        { label: 'Waste and mulm rotting', rate: ratePerHour(rates.wasteToAmmonia, 'ppm') },
+        { label: 'Waste, mulm and bodies rotting', rate: ratePerHour(rates.wasteToAmmonia, 'ppm') },
         { label: 'Livestock gills', rate: ratePerHour(rates.gillsToAmmonia, 'ppm') },
         { label: 'Food rotting', rate: ratePerHour(rates.foodToAmmonia, 'ppm') },
       ],

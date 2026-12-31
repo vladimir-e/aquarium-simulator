@@ -103,7 +103,7 @@ describe('processLivestock', () => {
     expect(result.state.fish[0].budget).not.toEqual(fish.budget);
   });
 
-  it('removes dead fish, logs the death and leaves their remains as waste', () => {
+  it('removes dead fish, logs the death and leaves their bodies', () => {
     const state = produce(makeState([makeFish({ health: 1 })]), (draft) => {
       draft.resources.oxygen = 0;
     });
@@ -111,7 +111,7 @@ describe('processLivestock', () => {
 
     expect(result.state.fish).toHaveLength(0);
     expect(result.state.logs.filter((l) => l.event === 'fish-died')).toHaveLength(1);
-    expect(effectOf(result, 'waste', 'fish-death')).toBeGreaterThan(0);
+    expect(effectOf(result, 'carrion', 'fish-death')).toBeGreaterThan(0);
   });
 });
 

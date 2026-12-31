@@ -71,6 +71,7 @@ describe('the Act palette', () => {
       'rootTab',
       'trimPlants',
       'scrubAlgae',
+      'removeBodies',
       'addFish',
       'addPlant',
       'addHardscape',

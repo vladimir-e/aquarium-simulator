@@ -161,7 +161,7 @@ function mediaNote(state: SimulationState): string {
 
 function filterReadings({ state, units }: DeviceReadingInput): DeviceReading[] {
   const { filter } = state.equipment;
-  const lph = getFilterFlow(filter.type, state.tank.capacity);
+  const lph = READINGS.filter_flow.read(state);
   const media = FILTER_SURFACE[filter.type];
 
   return [
@@ -453,13 +453,13 @@ export function deviceHint(
       const current = tooMuchCurrent('filter', state);
       const spec = FILTER_SPECS[equipment.filter.type];
       // Only a deficit test because `getFilterFlow` caps at `maxFlowLph`:
-      // delivered ≤ wanted always, so this never reads a surplus as a shortfall.
-      const delivered = getFilterFlow(equipment.filter.type, tank.capacity);
+      // rated ≤ wanted always, so this never reads a surplus as a shortfall.
+      const rated = getFilterFlow(equipment.filter.type, tank.capacity);
       const wanted = tank.capacity * spec.targetTurnover;
-      if (delivered < wanted) {
+      if (rated < wanted) {
         return (
           current ?? {
-            text: `Undersized for this tank — ${formatDeliveredFlow(delivered, units)} against the ${formatRequiredFlow(wanted, units)} a ${spec.targetTurnover} × turnover here would take.`,
+            text: `Undersized for this tank — at best ${formatDeliveredFlow(rated, units)} against the ${formatRequiredFlow(wanted, units)} a ${spec.targetTurnover} × turnover here would take.`,
             tone: 'warn',
           }
         );

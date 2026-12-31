@@ -37,7 +37,7 @@ it was handed, so the state a tick began with is still readable when it ends.
 |---|---|
 | `tick` | Hours since the tank was built. One tick is one hour |
 | `tank` | Capacity and hardscape slots — the only physical constants |
-| `resources` | Every stock: water, temperature, the passives, food and waste, the nitrogen chain, the nutrients, the two gases, KH and GH, each guild's colonies — pH is derived, never stored |
+| `resources` | Every stock: water, temperature, the passives, food, waste and bodies, the nitrogen chain, the nutrients, the two gases, KH and GH, each guild's colonies — pH is derived, never stored |
 | `environment` | Room temperature, tap temperature, tap KH and GH — what the tank sits in |
 | `equipment` | Eleven fixtures, each with its own settings and schedule |
 | `plants` · `fish` · `clutches` | The organisms, as arrays of individuals. A plant carries its lineage — `parentId`, `familyId` — its `age` and its `vigour` beside its condition and its `budget` — reserve, tissue, the plantlet's buffer and the stores, its size read off the tissue ([Plants](/subsystems/plants/#lineage-family-age-and-vigour)) |
@@ -47,8 +47,8 @@ it was handed, so the state a tick began with is still readable when it ends.
 | `logs` | The event stream |
 | `alertState` | One latched flag per warning condition |
 
-Organic matter — food and waste in `resources`, a fish's or a colony's `gut`, the bed's mulm
-in its `organicReserve` — is an `Organics`: grams of dry mass, the grams of
+Organic matter — food, waste and `carrion` in `resources`, a fish's or a colony's `gut`, the bed's mulm
+in its `organicReserve`, the filter's `debris` and `septic` — is an `Organics`: grams of dry mass, the grams of
 carbon in them, and the mg of each nutrient, nitrogen counted as the nitrate it
 ends up as. Whatever enters a pool brings its composition, and whatever leaves
 takes its share.

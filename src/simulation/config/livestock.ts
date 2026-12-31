@@ -126,6 +126,8 @@ export interface LivestockConfig {
   // Predation
   /** Litres an hour a hunter searches at 20 °C for each cm² of its structural length squared: DEB's {F_m}. */
   searchRate: number;
+  /** Grams of dead bodies a litre of water at which fish picking at them would half-fill the room in their guts in an hour. */
+  carrionHalfSaturation: number;
   /** How steeply prey grows too quick to catch: vulnerability is `(1 − size / 100)` to this power. */
   preyVulnerabilityExponent: number;
   /** Newborn fry a cm² of hardscape and leaf hides; a bigger fish finds fewer places. */
@@ -233,6 +235,9 @@ export const livestockDefaults: LivestockConfig = {
   // {F_m} is 6.5 L/d·cm², Add-my-Pet's default and the value of every entry on
   // the roster.
   searchRate: 6.5 / 24,
+  // Fitted by hand to what keepers find: a dead neon in a community tank is
+  // picked clean in a day or two.
+  carrionHalfSaturation: 0.002,
   // Hand-set.
   preyVulnerabilityExponent: 4,
   // Both hand-set. A place for one newborn in every 100 cm² of rock and leaf: a
@@ -336,6 +341,7 @@ export const livestockConfigMeta: LivestockConfigMeta[] = [
   { key: 'eggFinding', label: 'Egg Finding', unit: '×', min: 0, max: 100, step: 1 },
   // Predation
   { key: 'searchRate', label: 'Search Rate', unit: 'L/cm²/hr at 20 °C', min: 0, max: 5, step: 0.01 },
+  { key: 'carrionHalfSaturation', label: 'Carrion Half-Saturation', unit: 'g/L', min: 0.0005, max: 0.1, step: 0.0005 },
   { key: 'preyVulnerabilityExponent', label: 'Prey Vulnerability Exponent', unit: '', min: 1, max: 10, step: 0.5 },
   { key: 'fryHiding', label: 'Fry Hiding Places', unit: '/cm² of cover', min: 0, max: 0.2, step: 0.005 },
   { key: 'colonyHiding', label: 'Colony Hiding Places', unit: 'per animal it holds', min: 0, max: 10, step: 0.1 },

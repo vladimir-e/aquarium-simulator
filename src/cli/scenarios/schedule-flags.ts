@@ -80,6 +80,7 @@ const SCHEDULE_FLAGS: Record<string, ScheduleFlag> = {
   'media-swap': { type: 'mediaSwap', read: readMediaSwap },
   trim: { every: WEEKLY, chore: { type: 'trimPlants', targetSize: TRIM_TARGET } },
   scrub: { every: WEEKLY, chore: { type: 'scrubAlgae' } },
+  'net-dead': { every: DAILY, chore: { type: 'removeBodies' } },
   'top-off': { every: DAILY, chore: { type: 'topOff' } },
 };
 

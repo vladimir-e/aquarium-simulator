@@ -1,4 +1,7 @@
 import { describe, it, expect } from 'vitest';
+import { produce } from 'immer';
+import { READINGS } from '../../readings/index.js';
+import { ofFood } from '../../simulation/tests/organics.js';
 import { colonised } from '../../simulation/tests/stocking.js';
 import { createSimulation, type SimulationState } from '../../simulation/index.js';
 import { DEFAULT_CONFIG } from '../../simulation/config/index.js';
@@ -66,6 +69,14 @@ describe('equipmentRows', () => {
     expect(summary(metricRows, 'powerhead')).toBe(`${POWERHEAD_FLOW_LPH[400]} L/h`);
     expect(summary(imperialRows, 'filter')).toMatch(/^sponge · \d+ GPH$/);
     expect(summary(imperialRows, 'powerhead')).toBe('400 GPH');
+  });
+
+  it('gives a clogged filter the flow it delivers', () => {
+    const clogged = produce(base, (draft) => void (draft.equipment.filter.debris = ofFood(5)));
+    const flow = READINGS.filter_flow.read(clogged);
+    expect(flow).toBeLessThan(getFilterFlow('sponge', 40) / 2);
+    const summary = equipmentRows(clogged, readout(clogged), 'metric').find(({ id }) => id === 'filter')?.summary;
+    expect(summary).toBe(`sponge · ${Math.round(flow)} L/h`);
   });
 
   it('marks the biofilter on once it is cycled, and says so', () => {

@@ -9,7 +9,7 @@ import { hourlyDraw, monodFactor } from '../core/kinetics.js';
 import { sum } from '../core/sum.js';
 import { calculateO2Saturation } from '../core/gases.js';
 import { exchangeRates, gasHours, hourEnd } from '../systems/gas-exchange.js';
-import { decompositionSystem, poolShares } from '../systems/decomposition.js';
+import { decomposition, poolShares } from '../systems/decomposition.js';
 import { ALGAE_KINDS } from '../algae/index.js';
 import { spawnsAt } from '../systems/brood.js';
 import { OXYGEN_EDGE } from '../livestock/tolerance.js';
@@ -89,7 +89,7 @@ describe('the oxygen an hour breathes', () => {
     const hour = runHour(tank, SEALED);
     expect(drawn(hour)).toBeGreaterThan(0.99 * tank.resources.oxygen);
 
-    const rot = (oxygen: number): number => -oxygenOf(decompositionSystem.update(hour.living, SEALED, oxygen));
+    const rot = (oxygen: number): number => -oxygenOf(decomposition(hour.living, SEALED, oxygen, oxygen));
     const { oxygenHalfSaturation } = SEALED.decomposition;
     const aerobic = (oxygen: number): number => monodFactor(oxygen, oxygenHalfSaturation);
     expect(rot(hour.oxygen) / rot(2 * hour.oxygen)).toBeCloseTo(aerobic(hour.oxygen) / aerobic(2 * hour.oxygen), 1);
