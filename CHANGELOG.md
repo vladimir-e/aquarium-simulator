@@ -11,6 +11,7 @@ Format: - **Feature name** (#PR) - One short sentence (under ~150 chars)
 
 ## Unreleased
 
+- **The hour's transfers are public** (#94) - `runHour` returns every transfer by cause and part; `/readings` adds a `ledger` per stock and a `replay` of past hours.
 - **What the bed and a body hold** (#93) - the dead lie whole, rot and are eaten; filters clog and are grazed; airless rot owes oxygen; beds bind phosphate and iron; breaking.
 - **Plants and their floor** (#92) - a unit stands on the floor its size takes; slow plants owe more upkeep; film smothers leaves; breaking.
 - **Populations find their level** (#91) - fish hunt eggs, fry and colonies by search and gape; shop fish are seven months old; rationed snails live on mulm; breaking.

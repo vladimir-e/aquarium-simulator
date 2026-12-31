@@ -123,12 +123,14 @@ export function openLivestock(
     const embryos = state.clutches.map((clutch) => developClutch(clutch, temperature, omega));
     const developed = sum(embryos.map(({ burned }) => burned));
     const effects: Effect[] = [
-      ...poolEffect('food', scaleOrganics(addOrganics(...meals), -1), 'feeding'),
-      ...poolEffect('carrion', scaleOrganics(addOrganics(...picks), -1), 'scavenging'),
+      ...poolEffect('food', scaleOrganics(addOrganics(NO_ORGANICS, ...meals.slice(0, fishAsks.length)), -1), 'feeding', 'fish'),
+      ...poolEffect('food', scaleOrganics(addOrganics(NO_ORGANICS, ...meals.slice(fishAsks.length)), -1), 'feeding', 'colonies'),
+      ...poolEffect('carrion', scaleOrganics(addOrganics(NO_ORGANICS, ...picks.slice(0, fishAsks.length)), -1), 'scavenging', 'fish'),
+      ...poolEffect('carrion', scaleOrganics(addOrganics(NO_ORGANICS, ...picks.slice(fishAsks.length)), -1), 'scavenging', 'colonies'),
       ...poolEffect('waste', metabolism.feces, 'fish-metabolism'),
-      ...excretionEffects(metabolism.excreted, water, 'fish-digestion'),
-      ...burnEffects(metabolism.burned, water, 'fish-respiration'),
-      ...burnEffects(developed, water, 'fish-broods'),
+      ...excretionEffects(metabolism.excreted, water, 'fish-digestion', 'fish'),
+      ...burnEffects(metabolism.burned, water, 'fish-respiration', 'fish'),
+      ...burnEffects(developed, water, 'fish-broods', 'fish'),
       ...crowd.effects,
     ];
 
