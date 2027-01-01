@@ -66,7 +66,7 @@ the part of it where several share one:
 What passes between the bed and the water is two transfers under one cause, one
 on each side; what roots take is the bed's alone.
 
-A **ledger** reads one stock's hour off them: what fed it and what drained it, by
+A **ledger** reads any [stock](/concepts/rates-into-stocks/#a-stock-is-declared-once)'s hour off them: what fed it and what drained it, by
 cause, closing on what the stock moved by. What a keeper did before the hour ran
 no transfer carries: it is read as a difference, on a row of its own.
 

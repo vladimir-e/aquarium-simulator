@@ -208,7 +208,7 @@ belongs to [Plants](/subsystems/plants/#uptake).
 | `nutrients` | A bed swap: NO₃ · PO₄ · K · Fe at `50` · `5` · `20` · `1` mg/L × capacity of aqua soil, none for inert beds; root tabs; phosphate and iron out of the water | `BED_LEAK_RATE` of what remains per tick, into the water, but for the phosphate and iron; root feeders' stores; phosphate as the water runs low of it, iron as it runs low of oxygen | mg of each |
 | `debris` | Food and waste trapped by the flow | Rot, at `ROT_RATE.debris`; snails and shrimp; a rinse, a media swap, a filter swap | g, with its content |
 | `septic` | What rots of the debris without air | The flow, next to all of it an hour; opening the filter | g, with its content |
-| `tannins` | A new driftwood piece: `1,700` mg; none for other pieces | `TANNIN_LEACH_RATE` of what remains per tick at the share the pH lets dissociate, out of `kh` | mg CaCO₃ |
+| `tannins` | A new driftwood piece: `1,700` mg; none for other pieces | `TANNIN_LEACH_RATE` of what remains per tick at the share the pH lets dissociate, out of `kh`; kept by the piece, every one giving up the same share | mg CaCO₃ |
 | `dosedToday` | Firing the dose | The midnight reset | flag |
 | `outUntil` | A [power cut](/subsystems/actions/#cutting-a-devices-power), on any device but the lid | The end of its last hour, at that tick, or a cut of 0 hours | tick |
 

@@ -46,6 +46,8 @@ ESLint holds the first four and the lab to it, dynamic imports barred; nothing l
 
 **Every transfer names its cause from one list** — `CAUSES` in `src/simulation/core/causes.ts`, each with the parts it is told by; anything that matches on a cause is typed against it, never a bare string.
 
+**A stock is declared once** — its record in `STOCKS` (`src/simulation/resources/stocks.ts`) is what the state's shape, `applyEffects`, the ledger, the readings' names and the conservation tests are built from, and none of them lists stocks by hand. To add one: its record, the rate that moves it, and `npm run presets`, since a saved tank lacks it; bump `STATE_VERSION`. A pool that rots also needs its `ROT_RATE` and its place in the colonies' diets. The readings show it only once it has an entry there, the lab once it is in `STOCKS` of `src/lab/run/hour.ts`, and the typecheck then names each table that wants its words. What the equipment sets afresh each hour (surface, flow, air, light) is no stock.
+
 **One word per idea** (the split is deliberate — don't unify it):
 - `offshoot` in identifiers; "plantlet" only as the reader's word in labels and prose
 - `allelopathy` in code; "exudates" in prose
