@@ -14,7 +14,7 @@ import { calculateTankHeight } from './core/geometry.js';
 import { ALGAE, bloomLight, habitatMean, lightLoss, mapKinds, placeGains, type AlgaeKind, type BloomLight, type LightLoss } from './algae/index.js';
 import { getAirPumpFlow, getAirPumpOutput } from './equipment/air-pump.js';
 import { filterFlow, isFilterAirDriven } from './equipment/filter.js';
-import { calculateParAtDepth, dailyLightIntegral, getLightOutput, scheduledLightByHour } from './equipment/light.js';
+import { dailyLightIntegral, getLightOutput, lampOutput, parAtFloor, scheduledLightByHour } from './equipment/light.js';
 import { isPowered } from './equipment/power.js';
 import { getPowerheadFlow } from './equipment/powerhead.js';
 import { calculateSurface } from './equipment/surface.js';
@@ -25,6 +25,8 @@ import { gasSaturation, type Gas } from './systems/gas-exchange.js';
 export interface TankLight {
   /** At the floor, under no leaf. */
   floor: FloorLight;
+  /** PAR there while the lamp burns, whatever the hour. */
+  lamp: number;
   /** What the water and the blooms take from it on the way down. */
   loss: LightLoss;
   /** At each plant's height, in `plants` order. */
@@ -36,7 +38,10 @@ export interface TankLight {
 export interface Conditions {
   /** Colonisable cm² of the open surfaces: the glass, the floor or the bed's top, and the hardscape; the bed's grains and the filter media stand apart. */
   surface: number;
-  /** L/h moving through the tank: the filter, the powerhead and the uplift of the air pump's bubbles, whichever run. */
+  /**
+   * L/h moving through the tank: the filter, the powerhead and the uplift of the air pump's bubbles, whichever run.
+   * The filter's part is at the debris the hour opens on; what its media pass is read off the tank mid-hour.
+   */
   flow: number;
   /** L/h of air bubbling through the water: a pump for the stone and another to lift an air-driven filter, whichever run. */
   airFlow: number;
@@ -47,11 +52,11 @@ export interface Conditions {
 
 type Lit = Pick<SimulationState, 'tick' | 'tank' | 'equipment' | 'algae'>;
 
-const parAtFloor = ({ tick, tank, equipment }: Lit, { extinction }: LightLoss): number =>
-  calculateParAtDepth(getLightOutput(equipment.light, getHourOfDay({ tick })), calculateTankHeight(tank.capacity), extinction);
+const parNow = ({ tick, tank, equipment }: Lit, { extinction }: LightLoss): number =>
+  parAtFloor(getLightOutput(equipment.light, getHourOfDay({ tick })), tank.capacity, extinction);
 
 /** PAR at the floor under no leaf, at the tank's hour: none with the lamp off. */
-export const floorPar = (state: Lit): number => parAtFloor(state, lightLoss(state));
+export const floorPar = (state: Lit): number => parNow(state, lightLoss(state));
 
 /** The light history of a tank that has run its fixture's schedule all along, through its water as it stands. */
 export const scheduledLightHistory = (state: Omit<Lit, 'tick'>): number[] =>
@@ -59,10 +64,11 @@ export const scheduledLightHistory = (state: Omit<Lit, 'tick'>): number[] =>
 
 function tankLight(state: SimulationState): TankLight {
   const loss = lightLoss(state);
-  const floor = { par: parAtFloor(state, loss), dailyLight: dailyLightIntegral(state.lightByHour) };
+  const floor = { par: parNow(state, loss), dailyLight: dailyLightIntegral(state.lightByHour) };
   const gains = placeGains(state, loss);
   return {
     floor,
+    lamp: parAtFloor(lampOutput(state.equipment.light), state.tank.capacity, loss.extinction),
     loss,
     plants: readPlantLight(state, floor, loss),
     blooms: mapKinds((kind) => bloomLight(floor, habitatMean(ALGAE[kind].habitat, state, gains), ALGAE[kind])),

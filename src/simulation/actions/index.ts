@@ -1,5 +1,5 @@
-import type { SimulationState } from '../state.js';
 import { produce } from 'immer';
+import type { SimulationState } from '../state.js';
 import { scheduledLightHistory } from '../conditions.js';
 import type { Action, ActionResult } from './types.js';
 import { topOff } from './top-off.js';

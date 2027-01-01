@@ -4,8 +4,6 @@ import {
   OXYGEN_EDGE,
   PLANT_SPECIES_DATA,
   calciteSaturation,
-  calculateParAtDepth,
-  calculateTankHeight,
   dailyLightEdge,
   dailyLightIntegral,
   fishHardiness,
@@ -13,8 +11,6 @@ import {
   isPowered,
   plantNitrateEdge,
   plantTraits,
-  readPlantLight,
-  tankConditions,
   toleranceFactor,
   toxinEdges,
   WATER_LEVEL_STRESS_THRESHOLD,
@@ -27,6 +23,7 @@ import {
 import type { ReadingId } from '../../readings/index.js';
 import type { Side } from '../bands/bands.js';
 import { GAUGES, say, sayEdge, type Gauge, type GaugeId } from '../bands/gauges.js';
+import { surroundingsOf } from '../bands/surroundings.js';
 import { isAnimal, type AnimalSpecies, type Species } from '../draw/catalogue.js';
 import { inGallons } from '../figures.js';
 import { once } from '../once.js';
@@ -124,17 +121,15 @@ function ofAnimal(species: AnimalSpecies, state: SimulationState, hardiness: num
     ...(Object.keys(TOXIN) as Toxin[]).flatMap((toxin) => onGauge(...TOXIN[toxin], toxin, state, { ...(toxin === 'ammonia' && { past: ['Ammonia under', 'Ammonia past'] as const }), harmed: { high: edges[toxin] }, carried: load[toxin] })),
     ...(water <= 0
       ? []
-      : [{ reading: 'filter_flow' as const, harm: 'flow', name: 'Current', unit: 'gal/h', harmed: { high: strongest }, stands: inGallons(tankConditions(state).flow), ...plainly(0), scale: [0, strongest * 1.35] as const }]),
+      : [{ reading: 'filter_flow' as const, harm: 'flow', name: 'Current', unit: 'gal/h', harmed: { high: strongest }, stands: inGallons(surroundingsOf(state).flow), ...plainly(0), scale: [0, strongest * 1.35] as const }]),
     ...onGauge('level', 'level', 'waterLevel', state, { harmed: { low: WATER_LEVEL_STRESS_THRESHOLD }, scale: [0, 100] }),
   ];
 }
 
 /** The light every plant stands in while the lamp is on, whatever the hour, in the order the tank has them. */
 export const lightOf = once((state: SimulationState): PlantLight[] => {
-  const { tank, equipment, lightByHour } = state;
-  const { loss } = tankConditions(state).light;
-  const par = calculateParAtDepth(isPowered(equipment.light) ? equipment.light.par : 0, calculateTankHeight(tank.capacity), loss.extinction);
-  return readPlantLight(state, { par, dailyLight: dailyLightIntegral(lightByHour) }, loss);
+  const { lamp, plants } = surroundingsOf(state).light;
+  return plants.map((light) => ({ ...light, par: lamp * light.leaf, crownPar: lamp * light.top }));
 });
 
 /** The PAR that comes to the day of light a plant is rated to live on, under this lamp for as long as it burns; the care sheet's own under none. */

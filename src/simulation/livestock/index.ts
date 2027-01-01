@@ -23,7 +23,6 @@ import { filling, gutRoom, type Pace } from '../systems/digestion.js';
 import { serve } from '../systems/foraging.js';
 import { countDeath } from '../core/deaths.js';
 import { createLog } from '../core/logging.js';
-import { calculateO2Saturation } from '../core/gases.js';
 import { monodFactor } from '../core/kinetics.js';
 import { sum } from '../core/sum.js';
 import { addOrganics, NO_ORGANICS, scaleOrganics, sumOrganics, type Organics } from '../core/organics.js';
@@ -65,8 +64,11 @@ export interface LivestockProcessingResult {
 }
 
 /** The pace every fish in the tank runs at on the oxygen in its water, in `fish` order. */
-export function tankPaces({ fish, resources }: Pick<SimulationState, 'fish' | 'resources'>): Pace[] {
-  const omega = animalOxygenPace(resources.oxygen, calculateO2Saturation(resources.temperature));
+export function tankPaces(
+  { fish, resources }: Pick<SimulationState, 'fish' | 'resources'>,
+  { saturation }: Pick<Conditions, 'saturation'>
+): Pace[] {
+  const omega = animalOxygenPace(resources.oxygen, saturation.oxygen);
   return fish.map((f) => ({ ...fishPace(f, resources.temperature), omega }));
 }
 

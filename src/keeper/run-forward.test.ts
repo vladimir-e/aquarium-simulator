@@ -3,9 +3,9 @@ import {
   applyAction,
   createSimulation,
   tick,
+  tankConditions,
   totalFishMass,
   type SimulationConfig,
-  tankConditions,
   type SimulationState,
 } from '../simulation/index.js';
 import { KEEPER_HOUR, SAMPLE_HOUR, dayOf, joinHistory, runForward, type Run, type RunLength, type Schedule } from './index.js';

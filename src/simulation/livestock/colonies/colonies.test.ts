@@ -81,7 +81,10 @@ describe('a colony’s budget hour', () => {
 
   it('has room in its empty guts for what they hold full, and its guts hold less in water that slows it', () => {
     const colony = { ...stockColony('cherry_shrimp', 12), gut: NO_ORGANICS };
-    const holds = (recipe?: (draft: SimulationState) => void, load = colony.load): number => colonyGutCapacity({ ...colony, load }, tank([colony], recipe));
+    const holds = (recipe?: (draft: SimulationState) => void, load = colony.load): number => {
+      const state = tank([colony], recipe);
+      return colonyGutCapacity({ ...colony, load }, state, tankConditions(state));
+    };
     const { resources } = tank([colony]);
     expect(holds()).toBeCloseTo(liveColonyHour(openColonyHour(colony, { ...PACE, ...colonyPace(colony, resources.temperature) }, OPEN), 1).room, 12);
     expect(holds((draft) => void (draft.resources.oxygen = 1))).toBeLessThan(holds());

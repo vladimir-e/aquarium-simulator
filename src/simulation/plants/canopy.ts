@@ -26,8 +26,7 @@
 import type { Plant, SimulationState } from '../state.js';
 import { calculateFloorArea, calculateTankHeight } from '../core/geometry.js';
 import { sum } from '../core/sum.js';
-import { calculateParAtDepth } from '../equipment/light.js';
-import { isPowered } from '../equipment/power.js';
+import { lampOutput, parAtFloor } from '../equipment/light.js';
 import { growthFormOf, plantTraits, type PlantSpecies } from './species.js';
 import { dailyLightEdge, TISSUE_PER_RATE_UNIT } from '../systems/flora.js';
 import type { AlgaeKind } from '../algae/traits.js';
@@ -203,7 +202,7 @@ export interface FloorLight {
 }
 
 /** The light one plant stands in, at its own height. */
-export interface PlantLight {
+export interface PlantLight extends CanopyLight {
   /** PAR at its mean leaf, µmol/m²/s. */
   par: number;
   /** PAR at the top of its crown, what the light-high stressor reads. */
@@ -215,7 +214,6 @@ export interface PlantLight {
   /** The day's light at the substrate that leaves its leaf on the species edge. */
   substrateEdge: number;
   heightCm: number;
-  path: LightPath;
 }
 
 /** A plant's light at its place in the canopy, on this light at the floor. */
@@ -228,13 +226,13 @@ export function lightAtHeight(
   const dailyLight = floor.dailyLight * canopy.leaf;
   const edge = dailyLightEdge(plantTraits(plant.species));
   return {
+    ...canopy,
     par: floor.par * canopy.leaf,
     crownPar: floor.par * canopy.top,
     dailyLight,
     needShare: dailyLight / edge,
     substrateEdge: edge / canopy.leaf,
     heightCm: plantHeight(plant, waterDepth),
-    path: canopy.path,
   };
 }
 
@@ -263,10 +261,8 @@ export function floorShade(plants: readonly Planted[], capacity: number): number
  * water as it stands, less the canopy's floor shade.
  */
 export function floorLight(state: Pick<SimulationState, 'plants' | 'tank' | 'equipment' | 'algae'>): number {
-  const { light } = state.equipment;
-  const depth = calculateTankHeight(state.tank.capacity);
-  const landed = calculateParAtDepth(isPowered(light) ? light.par : 0, depth, waterExtinction(state));
-  return landed * (1 - floorShade(state.plants, state.tank.capacity));
+  const { capacity } = state.tank;
+  return parAtFloor(lampOutput(state.equipment.light), capacity, waterExtinction(state)) * (1 - floorShade(state.plants, capacity));
 }
 
 /**

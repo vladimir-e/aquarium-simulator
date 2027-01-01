@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { produce } from 'immer';
 import { bloomCoverage, columnGain, habitatPlaces, habitatSize, coverageOf, namePlaces, placeShare, sunkShare, type HabitatPlace } from './habitat.js';
-import { ALGAE, ALGAE_KINDS, clearPlace, coverageAt, EMPTY_BLOOM, habitatMean, lightLoss, placeGains, waterExtinction } from './index.js';
+import { ALGAE, ALGAE_KINDS, clearPlace, coverageAt, EMPTY_BLOOM, habitatMean, lightLoss, placeGains } from './index.js';
+import { waterExtinction } from './light-loss.js';
 import { createSimulation } from '../create-simulation.js';
 import type { SimulationState } from '../state.js';
 import type { AlgaeHabitat } from './traits.js';

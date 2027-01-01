@@ -63,13 +63,13 @@ export function processBodies(state: SimulationState, conditions: Pick<Condition
 }
 
 /** The hour's losses from every clutch, those developed hatching: the grams of egg left as waste. */
-function tendClutches(draft: SimulationState, { saturation }: Pick<Conditions, 'saturation'>): number {
+function tendClutches(draft: SimulationState, conditions: Pick<Conditions, 'saturation'>): number {
   if (draft.clutches.length === 0) return 0;
 
   const { resources } = draft;
   const { temperature, water } = resources;
-  const omega = animalOxygenPace(resources.oxygen, saturation.oxygen);
-  const paces = tankPaces(draft);
+  const omega = animalOxygenPace(resources.oxygen, conditions.saturation.oxygen);
+  const paces = tankPaces(draft, conditions);
   const mothers = new Map(draft.fish.map((fish) => [fish.id, fish]));
   const hunters = draft.fish.map((fish, i) => hunterOf(fish, paces[i]));
   const shares = draft.fish.map(() => 0);

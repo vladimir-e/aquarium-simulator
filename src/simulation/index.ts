@@ -6,7 +6,7 @@
 // The tank and its hour
 export { createSimulation, type SimulationConfig } from './create-simulation.js';
 export { STATE_VERSION } from './state.js';
-export { tankConditions } from './conditions.js';
+export { floorPar, tankConditions } from './conditions.js';
 export { raiseAlerts, runHour, tick, type Hour } from './tick.js';
 export { HOURS_PER_DAY, getHourOfDay } from './core/clock.js';
 
@@ -91,7 +91,6 @@ export { colonisableSurface } from './equipment/surface.js';
 
 // Figures off a tank: plants and the blooms
 export { floorCover, floorLight, floorShade, isOvergrown, plantHeight, sizeOf } from './plants/canopy.js';
-export { readPlantLight } from './plants/index.js';
 export { offshootShare } from './plants/create-plant.js';
 export { plantNitrateEdge } from './systems/plant-vitality.js';
 export { plantParams, unitParams } from './flora/params.js';

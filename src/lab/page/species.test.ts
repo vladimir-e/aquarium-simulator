@@ -12,6 +12,7 @@ import {
   isColonySpecies,
   runHour,
   applyAction,
+  tankConditions,
   tankPaces,
   FOOD_RECIPE,
   mapNutrients,
@@ -213,7 +214,7 @@ describe('what an organism holds', () => {
   const rowOf = (state: SimulationState, name: RegExp): string => bodyOf(labTankOf(state), 'angelfish')!.rows.find((row) => name.test(row.name))!.value;
   const { state } = labTankOf(tankOf({}, ...fishOf(1, 'angelfish')));
   const [fish] = state.fish;
-  const holding = (times: number): SimulationState => ({ ...state, fish: [{ ...fish!, gut: meal(times * gutCapacity(fish!, tankPaces(state)[0]!)) }] });
+  const holding = (times: number): SimulationState => ({ ...state, fish: [{ ...fish!, gut: meal(times * gutCapacity(fish!, tankPaces(state, tankConditions(state))[0]!)) }] });
 
   it('is a gut told as fuller than full where it holds more than it has room for', () => {
     expect(rowOf(holding(0.4), /Gut/)).toBe('40% full');

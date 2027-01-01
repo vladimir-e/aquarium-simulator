@@ -15,7 +15,6 @@ import {
   plantParams,
   sizeOf,
   storeFill,
-  tankConditions,
   tankPaces,
   wellFed,
   worthInFish,
@@ -24,6 +23,7 @@ import {
   type NutrientVector,
   type SimulationState,
 } from '../../index.js';
+import { surroundingsOf } from '../bands/surroundings.js';
 import type { Levels } from '../draw/anatomy.js';
 import type { Species } from '../draw/catalogue.js';
 import type { PlantLevels } from '../draw/foliage.js';
@@ -98,7 +98,7 @@ function mealRow(tank: Lived, fish: Fish): Held[] {
 
 function ofFish(tank: Lived, fish: Fish, limits: Limit[], stain: Levels['stain']): Body {
   const { state } = tank;
-  const pace = tankPaces(state)[state.fish.indexOf(fish)]!;
+  const pace = tankPaces(state, surroundingsOf(state))[state.fish.indexOf(fish)]!;
   const gut = worthInFish(fish.gut) / (gutCapacity(fish, pace) || 1);
   const reserve = reserveOf(tank, fish.species)! / 100;
   const [brood, taken] = [broodOf(fish, state), takenUp(limits)];
@@ -119,10 +119,10 @@ function ofFish(tank: Lived, fish: Fish, limits: Limit[], stain: Levels['stain']
 
 function ofColony(tank: Lived, colony: Colony, limits: Limit[], stain: Levels['stain']): Body {
   const { state } = tank;
-  const gut = worthInFish(colony.gut) / (colonyGutCapacity(colony, state) || 1);
+  const gut = worthInFish(colony.gut) / (colonyGutCapacity(colony, state, surroundingsOf(state)) || 1);
   const reserve = wellFed(colony.budget, colonyParams(colony.species));
   const taken = takenUp(limits);
-  const fill = habitatFill(colony, colonyHabitat(tankConditions(state), state.plants)) / 100;
+  const fill = habitatFill(colony, colonyHabitat(surroundingsOf(state), state.plants)) / 100;
   return {
     kind: 'animal',
     rows: [gutRow(gut), reserveRow(reserve), ...(taken ? [taken.row] : []), { name: 'Room it fills', value: percent(fill), level: clamped(fill) }],

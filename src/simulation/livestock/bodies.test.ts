@@ -41,6 +41,7 @@ function withTank(fish: Fish[], clutches: Clutch[] = [], seed = 1): SimulationSt
   });
 }
 
+const pacesIn = (state: SimulationState): ReturnType<typeof tankPaces> => tankPaces(state, tankConditions(state));
 const breed = (state: SimulationState): ReturnType<typeof processBodies> => processBodies(state, tankConditions(state));
 /** The tank with every clutch an hour of development on. */
 const developed = (state: SimulationState): SimulationState =>
@@ -306,7 +307,7 @@ describe('processBodies', () => {
 
   it('feeds eaten eggs to a gut only as far as it has room, the rest to waste', () => {
     const full = mkFish({ id: 'full', species: 'angelfish', sex: 'male' });
-    const [pace] = tankPaces(withTank([full]));
+    const [pace] = pacesIn(withTank([full]));
     const stuffed = { ...full, gut: portion(FISH_COMPOSITION, gutCapacity(full, pace)) };
     const clutch: Clutch = { id: 'c', species: 'neon_tetra', eggs: 40, development: 0 };
     const out = breed(withTank([stuffed], [clutch]));
@@ -327,7 +328,7 @@ describe('processBodies', () => {
     const eaten = (clutch.eggs - out.state.clutches[0].eggs) * egg('neon_tetra');
     expect(bigAfter.gut.grams + smallAfter.gut.grams + wasteOf(out)).toBeCloseTo(eaten, 12);
     expect(bigAfter.gut.carbon + smallAfter.gut.carbon + out.waste.carbon).toBeCloseTo(eaten * FISH_COMPOSITION.carbon, 12);
-    const paces = tankPaces(withTank([big, small]));
+    const paces = pacesIn(withTank([big, small]));
     const [clears, clearsLess] = [big, small].map((fish, i) =>
       clearance(eggLength('neon_tetra'), hunterOf(fish, paces[i]))
     );

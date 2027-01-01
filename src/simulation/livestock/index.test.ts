@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { deltaOf } from '../tests/effects.js';
+import { tankConditions } from '../conditions.js';
 import { tankPaces } from './index.js';
 import { burnEffects, excretionEffects } from './release.js';
 import { createSimulation } from '../create-simulation.js';
@@ -52,7 +53,7 @@ describe('the livestock’s hour', () => {
   it('paces every fish on its species and the tank’s water', () => {
     const state = makeState([makeFish({ species: 'guppy' }), makeFish({ species: 'angelfish' })]);
     const omega = animalOxygenPace(state.resources.oxygen, calculateO2Saturation(state.resources.temperature));
-    expect(tankPaces(state)).toEqual(
+    expect(tankPaces(state, tankConditions(state))).toEqual(
       state.fish.map((f) => ({ ...fishPace(f, state.resources.temperature), omega }))
     );
   });
@@ -160,7 +161,7 @@ describe('toxin loads', () => {
     const loaded = stepped(state);
     const paces = livestockHour(state).hours.map((hour) => hour.pace);
 
-    expect(paces).toEqual(tankPaces({ ...state, fish: loaded }));
+    expect(paces).toEqual(tankPaces({ ...state, fish: loaded }, tankConditions(state)));
     for (const pace of paces) expect(pace.stress.assimilation).toBeLessThan(1);
   });
 

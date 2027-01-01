@@ -1163,7 +1163,7 @@ describe('nitrifyAtRest', () => {
 });
 
 describe('nitrification', () => {
-  const passive = (state: SimulationState, surface = calculateSurface(state)): Effect[] => {
+  const nitrifiersHour = (state: SimulationState, surface = calculateSurface(state)): Effect[] => {
     const conditions = { ...tankConditions(state), surface };
     const hour = nitrifyTank(state, conditions, state.resources.oxygen);
     return [...oxidation(hour, state.resources.water), ...turnover(openNitrifiers(state.resources, state.resources, colonyQuarters(state, conditions)), hour)];
@@ -1202,7 +1202,7 @@ describe('nitrification', () => {
   describe('AOB Processing', () => {
     it('processes ammonia mass when AOB present', () => {
       const state = createTestState({ ammonia: ppmToMass(1.0), surfaceComammox: 100 });
-      const effects = passive(state);
+      const effects = nitrifiersHour(state);
 
       const ammoniaEffect = effects.find(
         (e) => e.resource === 'ammonia' && e.cause === 'nitrogen-cycle-aob'
@@ -1220,7 +1220,7 @@ describe('nitrification', () => {
 
     it('spends two equivalents of KH per mole of ammonia it oxidises', () => {
       const state = createTestState({ ammonia: ppmToMass(1.0), surfaceComammox: 100 });
-      const effects = passive(state);
+      const effects = nitrifiersHour(state);
 
       const ammonia = effects.find((e) => e.resource === 'ammonia' && e.cause === 'nitrogen-cycle-aob');
       const kh = effects.filter((e) => e.resource === 'kh');
@@ -1231,7 +1231,7 @@ describe('nitrification', () => {
 
     it('does not process ammonia when AOB is 0', () => {
       const state = createTestState({ ammonia: ppmToMass(1.0), surfaceComammox: 0 });
-      const effects = passive(state);
+      const effects = nitrifiersHour(state);
 
       const ammoniaEffect = effects.find(
         (e) => e.resource === 'ammonia' && e.cause === 'nitrogen-cycle-aob'
@@ -1243,7 +1243,7 @@ describe('nitrification', () => {
   describe('NOB Processing', () => {
     it('processes nitrite mass when NOB present', () => {
       const state = createTestState({ nitrite: ppmToMass(1.0), surfaceNob: 100 });
-      const effects = passive(state);
+      const effects = nitrifiersHour(state);
 
       const nitriteEffect = effects.find(
         (e) => e.resource === 'nitrite' && e.cause === 'nitrogen-cycle-nob'
@@ -1261,7 +1261,7 @@ describe('nitrification', () => {
 
     it('does not process nitrite when NOB is 0', () => {
       const state = createTestState({ nitrite: ppmToMass(1.0), surfaceNob: 0 });
-      const effects = passive(state);
+      const effects = nitrifiersHour(state);
 
       const nitriteEffect = effects.find(
         (e) => e.resource === 'nitrite' && e.cause === 'nitrogen-cycle-nob'
@@ -1273,7 +1273,7 @@ describe('nitrification', () => {
   describe('A drained tank', () => {
     const COLONY = 1000;
     const dry = (): Effect[] =>
-      passive(createTestState({ ammonia: 100, nitrite: 100, surfaceComammox: COLONY, surfaceNob: COLONY, water: 0 }));
+      nitrifiersHour(createTestState({ ammonia: 100, nitrite: 100, surfaceComammox: COLONY, surfaceNob: COLONY, water: 0 }));
 
     it('oxidises neither the ammonia nor the nitrite standing in it', () => {
       expect(dry().filter((e) => e.cause === 'nitrogen-cycle-aob')).toEqual([]);
@@ -1294,7 +1294,7 @@ describe('nitrification', () => {
   describe('Seeding', () => {
     const gain = (state: SimulationState, resource: ColonyKey, surface?: number): number =>
       sum(
-        passive(state, surface)
+        nitrifiersHour(state, surface)
           .filter((e) => e.resource === resource && ['nitrogen-cycle-growth', 'nitrogen-cycle-drift'].includes(e.cause))
           .map(deltaOf)
       );
@@ -1344,7 +1344,7 @@ describe('nitrification', () => {
     const ROOMY = 100000;
 
     function growth(resource: ColonyKey, state: SimulationState): number | undefined {
-      const effect = passive(state, ROOMY)
+      const effect = nitrifiersHour(state, ROOMY)
         .find((e) => e.resource === resource && e.cause === 'nitrogen-cycle-growth');
       return effect && deltaOf(effect);
     }
@@ -1365,7 +1365,7 @@ describe('nitrification', () => {
       const aob = 100;
       const state = createTestState({ ammonia: aob * BACTERIA_PROCESSING_RATE, surfaceComammox: aob });
 
-      const effects = passive(state, ROOMY);
+      const effects = nitrifiersHour(state, ROOMY);
       const consumed = effects.find(
         (e) => e.resource === 'ammonia' && e.cause === 'nitrogen-cycle-aob'
       )!.delta;
@@ -1404,7 +1404,7 @@ describe('nitrification', () => {
 
   describe('Bacteria Death (unconditional maintenance)', () => {
     const thinned = (state: SimulationState): number =>
-      deltaOf(passive(state).find((e) => e.resource === 'surfaceComammox' && e.cause === 'nitrogen-cycle-death')!);
+      deltaOf(nitrifiersHour(state).find((e) => e.resource === 'surfaceComammox' && e.cause === 'nitrogen-cycle-death')!);
 
     it('thins the colony at the rate the oxygen the hour leaves where it sits gives it, fed or starving', () => {
       for (const ammonia of [0, ppmToMass(5)]) {
@@ -1456,7 +1456,7 @@ describe('nitrification', () => {
 
     it('settles cells on the media only as water reaches them', () => {
       const bare = (enabled: boolean): number =>
-        passive(createSimulation({ tankCapacity: 100, filter: { enabled, type: 'canister' } }))
+        nitrifiersHour(createSimulation({ tankCapacity: 100, filter: { enabled, type: 'canister' } }))
           .filter((e) => e.resource === 'mediaComammox' && e.cause === 'nitrogen-cycle-drift')
           .reduce((sum, e) => sum + deltaOf(e), 0);
       expect(bare(false)).toBe(0);

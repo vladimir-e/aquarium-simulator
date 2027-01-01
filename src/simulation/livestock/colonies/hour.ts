@@ -7,9 +7,9 @@
  * never hatch, are waste.
  */
 
+import type { Conditions } from '../../conditions.js';
 import type { Colony, SimulationState } from '../../state.js';
 import { ANIMAL_REPAIR } from '../../systems/animal-health.js';
-import { calculateO2Saturation } from '../../core/gases.js';
 import { NO_ORGANICS, portion, scaleOrganics, type Organics } from '../../core/organics.js';
 import { hatchling, organics, type DebFluxes, type DebState } from '../../systems/deb.js';
 import { roomPast, type OpenPace, type Pace } from '../../systems/digestion.js';
@@ -27,8 +27,12 @@ export function colonyPace({ species, load }: Pick<Colony, 'species' | 'load'>, 
 }
 
 /** What a whole colony's guts hold full in this tank, in grams of fish: a fish's gut on its mean animal's budget, once a head. */
-export function colonyGutCapacity(colony: Colony, { resources }: Pick<SimulationState, 'resources'>): number {
-  const pace = { ...colonyPace(colony, resources.temperature), omega: animalOxygenPace(resources.oxygen, calculateO2Saturation(resources.temperature)) };
+export function colonyGutCapacity(
+  colony: Colony,
+  { resources }: Pick<SimulationState, 'resources'>,
+  { saturation }: Pick<Conditions, 'saturation'>
+): number {
+  const pace = { ...colonyPace(colony, resources.temperature), omega: animalOxygenPace(resources.oxygen, saturation.oxygen) };
   return headCount(colony) * roomPast(NO_ORGANICS, meanAnimal(colony), colonyParams(colony.species), pace);
 }
 

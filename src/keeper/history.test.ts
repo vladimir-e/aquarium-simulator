@@ -48,6 +48,18 @@ describe('a history', () => {
     expect(history.refusals.map(({ tick, type }) => [tick, type])).toEqual([[eveningOf(2), 'dose']]);
   });
 
+  it('reads each sample as the tank stands: a lamp its outage gives back reads lit on the hour it last ran dark', () => {
+    const lit = createSimulation({ tankCapacity: 60, light: { enabled: true, par: 40, schedule: { startHour: 0, duration: 24 } } }, 1);
+    const out: Schedule = [{ on: 1, action: { type: 'cutPower', device: 'light', hours: 3 } }];
+    const { ticks, readings } = hourly(lit, out, 48).history;
+    const at = (hour: number): number => readings.light[ticks.indexOf(eveningOf(1) + hour)]!;
+    const last = runForward(lit, { keeper: { schedule: out }, untilTick: eveningOf(1) + 3 }).state;
+    expect([at(1), at(2)]).toEqual([0, 0]);
+    expect(at(3)).toBe(at(4));
+    expect(at(3)).toBeGreaterThan(0);
+    expect(last.lightByHour[last.tick % 24]).toBe(0);
+  });
+
   it('marks no chore that found nothing to do', () => {
     const idle = hourly(empty, [{ every: 1, action: { type: 'topOff' } }, { every: 1, action: { type: 'scrubAlgae' } }], KEEPER_HOUR);
     expect(idle.history).toMatchObject({ chores: [], refusals: [] });

@@ -8,7 +8,8 @@ import { tankConditions } from '../conditions.js';
 import { HOURS_PER_DAY } from '../core/clock.js';
 import { calculateTankHeight } from '../core/geometry.js';
 import { calculateParAtDepth } from '../equipment/light.js';
-import { ALGAE_KINDS, waterExtinction, type AlgaeKind } from '../algae/index.js';
+import { ALGAE_KINDS, type AlgaeKind } from '../algae/index.js';
+import { waterExtinction } from '../algae/light-loss.js';
 import { CARE_SHEET_PHOTOPERIOD } from '../systems/flora.js';
 import {
   buyOffshoot,
