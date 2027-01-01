@@ -25,7 +25,6 @@ export const CAUSES = {
   'substrate-leak': ALONE,
   'substrate-binding': ALONE,
   'substrate-buffer': ALONE,
-  /** What roots take from the bed, which no transfer carries. */
   'root-uptake': ALONE,
 
   uptake: FLORA,

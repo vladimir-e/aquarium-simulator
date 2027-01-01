@@ -1,8 +1,9 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { produce } from 'immer';
-import { applyEffects, type Effect } from './effects.js';
+import { applyEffects, stockHeld, type Effect } from './effects.js';
 import { createSimulation, type SimulationState } from '../state.js';
 import { getDkh, getGhMass, getKhMass } from '../resources/helpers.js';
+import { BED_NUTRIENT_KEYS } from '../resources/index.js';
 import { ofFood, organicsCloseTo } from '../tests/organics.js';
 
 describe('applyEffects', () => {
@@ -140,6 +141,15 @@ describe('applyEffects', () => {
       expect(newState.resources.phosphate).toBe(0);
       expect(newState.resources.potassium).toBe(0);
       expect(newState.resources.iron).toBe(0);
+    });
+
+    it('keeps the bed’s stocks in the bed, apart from the water’s', () => {
+      const stocks = [...BED_NUTRIENT_KEYS, 'khReserve'] as const;
+      const filled = applyEffects(initialState, stocks.map((resource, i): Effect => ({ tier: 'active', resource, delta: i + 1, cause: 'keeper' })));
+
+      expect(filled.equipment.substrate).toMatchObject({ nutrients: { nitrate: 1, phosphate: 2, potassium: 3, iron: 4 }, khReserve: 5 });
+      expect(stocks.map((stock) => stockHeld(filled, stock))).toEqual([1, 2, 3, 4, 5]);
+      expect(filled.resources).toEqual(initialState.resources);
     });
 
     it('applies multiple nutrient effects together', () => {

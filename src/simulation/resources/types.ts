@@ -2,6 +2,7 @@
  * Resource type definitions for the unified resource model.
  */
 
+import type { Nutrient } from '../core/nutrients.js';
 import { sum } from '../core/sum.js';
 
 /**
@@ -50,7 +51,8 @@ export type ResourceKey =
   | 'co2'
   | 'kh'
   | 'gh'
-  | ColonyKey;
+  | ColonyKey
+  | BedKey;
 
 /** The nitrifiers by the work they do: ammonia-oxidising and nitrite-oxidising bacteria. */
 export const GUILDS = ['aob', 'nob'] as const;
@@ -79,6 +81,21 @@ export const COLONY_KEYS = {
 } as const satisfies Record<Habitat, Record<Nitrifier, string>>;
 export type ColonyKey = (typeof COLONY_KEYS)[Habitat][Nitrifier];
 export type Colonies = Record<ColonyKey, number>;
+
+/** The stock the bed keeps of each nutrient. */
+export const BED_NUTRIENTS = {
+  bedNitrate: 'nitrate',
+  bedPhosphate: 'phosphate',
+  bedPotassium: 'potassium',
+  bedIron: 'iron',
+} as const satisfies Record<string, Nutrient>;
+export type BedNutrientKey = keyof typeof BED_NUTRIENTS;
+export const BED_NUTRIENT_KEYS = Object.keys(BED_NUTRIENTS) as BedNutrientKey[];
+
+/** The bed's stocks, its mulm apart. */
+export type BedKey = BedNutrientKey | 'khReserve';
+
+export const isBedNutrient = (resource: ResourceKey): resource is BedNutrientKey => resource in BED_NUTRIENTS;
 
 export const mapHabitats = <T>(value: (habitat: Habitat) => T): Record<Habitat, T> => ({
   surface: value('surface'),

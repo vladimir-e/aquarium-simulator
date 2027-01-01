@@ -130,7 +130,7 @@ export { calciteSaturation, carbonatePh, getPh, inorganicCarbon, usableCarbon } 
 
 export { CAUSES, type Cause, type Caused, type EffectPart, type LoneCause, type PartOf } from './core/causes.js';
 export type { Effect, EffectTier } from './core/effects.js';
-export { applyEffects, organicPool } from './core/effects.js';
+export { applyEffects, organicPool, stockHeld } from './core/effects.js';
 export {
   NO_ORGANICS,
   addOrganics,

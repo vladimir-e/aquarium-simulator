@@ -62,10 +62,7 @@ const ledgersOf = (passed: PassedHour): LastHour['ledgers'] => Object.fromEntrie
 export const hourOf = (passed: PassedHour): LastHour => ({ tick: passed.after.tick, ledgers: ledgersOf(passed) });
 
 /** What was done to a tank between two hours, told as an hour in which nothing else happened. */
-export function actAsHour(before: SimulationState, after: SimulationState): PassedHour {
-  const { nutrients } = before.equipment.substrate;
-  return { before, opened: after, transfers: [], bed: { met: nutrients, left: nutrients }, after };
-}
+export const actAsHour = (before: SimulationState, after: SimulationState): PassedHour => ({ before, opened: after, transfers: [], after });
 
 const signed = ({ feeds, drains }: HourLedger, cause: ToldCause): number => {
   const amount = (rows: Row[]): number => rows.find((row) => row.cause === cause)?.amount ?? 0;

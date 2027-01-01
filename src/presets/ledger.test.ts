@@ -189,10 +189,37 @@ describe('a ledger of the bed', () => {
       const bed = ledger(stock, hour);
       const drawn = settled.equipment.substrate.nutrients[nutrient] - planted.equipment.substrate.nutrients[nutrient];
       expect(drawn).toBeGreaterThan(0);
-      expect(amount(bed.drains, 'root-uptake')).toBe(drawn);
+      expect(amount(bed.drains, 'root-uptake')).toBeCloseTo(drawn, 10);
       expect(amount(bed.drains, 'substrate-leak')).toBe(amount(ledger(nutrient, hour).feeds, 'substrate-leak'));
       expect(gap(bed)).toBeLessThan(1e-12);
     }
+  });
+
+  it.each(['low-tech-planted', 'aquascape-start', 'community'] as const)('closes on every stock of the bed over a month of %s, tabs pushed in on the way', (id) => {
+    const { state, keeper } = openPreset(id);
+    const moved = new Map<LedgerStock, number>();
+    const { state: end } = runForward(state, {
+      keeper: { ...keeper, schedule: [...keeper.schedule, { every: 10, action: { type: 'rootTab', count: 2 } }] },
+      days: 30,
+      observe: (hour) => {
+        for (const stock of ['bedNitrate', 'bedPhosphate', 'bedPotassium', 'bedIron', 'khReserve'] as const) {
+          const read = ledger(stock, hour);
+          expect(gap(read)).toBeLessThan(1e-12);
+          moved.set(stock, (moved.get(stock) ?? 0) + net(read));
+        }
+      },
+    });
+    for (const [stock, amount] of moved) {
+      const [stood, stands] = [state, end].map((tank) => ledger(stock, { before: tank, opened: tank, transfers: [], after: tank }).after) as [number, number];
+      expect(Math.abs(amount - (stands - stood))).toBeLessThan(1e-9 * Math.max(1, stood, stands));
+    }
+  });
+
+  it('spends the soil’s reserve on the hardness it takes out of the water', () => {
+    const hour = passHour(bare);
+    const reserve = ledger('khReserve', hour);
+    expect(reserve).toMatchObject({ unit: 'mg', feeds: [], drains: [{ cause: 'substrate-buffer' }] });
+    for (const stock of ['kh', 'gh'] as const) expect(amount(ledger(stock, hour).drains, 'substrate-buffer')).toBe(reserve.drains[0]!.amount);
   });
 
   const bare = createSimulation({ tankCapacity: 60, substrate: { type: 'aqua_soil' } }, 1);

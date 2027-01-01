@@ -11,7 +11,8 @@ import { ANOXIC_DEATH_RATE, NITRIFIER_THERMAL } from '../systems/nitrifiers.js';
 import { ROOT_TAB } from '../actions/root-tab.js';
 import { NUTRIENT_HALF_SATURATION } from '../systems/nutrients.js';
 import { mapNutrients, NUTRIENTS, WASTE_NUTRIENTS, type NutrientVector, type WasteNutrient } from '../core/nutrients.js';
-import { GUILDS, guildPopulation } from '../resources/index.js';
+import { BED_NUTRIENT_KEYS, GUILDS, guildPopulation } from '../resources/index.js';
+import { stockHeld } from '../core/effects.js';
 import { getDkh } from '../resources/helpers.js';
 import { totalCarbon, getPh } from '../core/carbonate.js';
 import { arrheniusFactor } from '../core/kinetics.js';
@@ -639,6 +640,57 @@ describe('mineral mass', () => {
 
     expect(end.fish).toHaveLength(3);
     expectConserved(start, end);
+  });
+});
+
+describe('a bed and the water over it', () => {
+  const DAYS = 40;
+  const TABBED_ON = 15;
+
+  /** Rooted plants and fish over this bed, in water soft enough to drop no scale. */
+  const planted = (type: 'sand' | 'gravel' | 'aqua_soil'): SimulationState =>
+    soft(
+      produce(cycledTank(), (draft) => {
+        draft.equipment.substrate = freshSubstrate(type, draft.tank.capacity);
+        draft.plants = (['amazon_sword', 'monte_carlo', 'java_fern'] as const).map((species) => plantRecord({ id: species, species, size: 40 }));
+        draft.fish = [tetra('a'), tetra('b'), tetra('c')];
+        draft.resources.food = ofFood(1);
+        for (const n of NUTRIENTS) draft.resources[n] = 50 * NUTRIENT_HALF_SATURATION[n] * draft.resources.water;
+      })
+    );
+
+  it.each(['sand', 'gravel', 'aqua_soil'] as const)('conserve N, P, K and Fe each hour and over weeks on %s, roots feeding and tabs pushed in, and every move of the bed’s is a transfer', (type) => {
+    let rooted = 0;
+    let hardnessTaken = 0;
+    let state = planted(type);
+    const start = state;
+    const [nitrogen, minerals] = [nitrogenInPools(start), mapNutrients((n) => (n === 'nitrate' ? 0 : mineralsInPools(start, n)))];
+    const acid = (tank: SimulationState): number => stockHeld(tank, 'khReserve');
+    let tabs = 0;
+    for (let hour = 0; hour < DAYS * 24; hour++) {
+      if (hour === TABBED_ON * 24) {
+        tabs = 2;
+        state = applyAction(state, { type: 'rootTab', count: tabs }).state;
+      }
+      const { end, transfers } = runHour(state);
+      for (const stock of [...BED_NUTRIENT_KEYS, 'khReserve'] as const) {
+        const moves = transfers.flatMap((transfer) => (transfer.resource === stock ? [transfer.delta as number] : []));
+        expect(Math.abs(stockHeld(end, stock) - sum([stockHeld(state, stock), ...moves]))).toBeLessThanOrEqual(1e-12 * stockHeld(state, stock));
+      }
+      for (const { resource, cause, delta } of transfers) {
+        if (cause === 'root-uptake' && resource === 'bedNitrate') rooted -= delta as number;
+        if (cause === 'uptake' && resource === 'gh') hardnessTaken -= delta as number;
+      }
+      state = end;
+      expect(nitrogenInPools(state) / (nitrogen + nitrogenOfNitrate(tabs * ROOT_TAB.nitrate))).toBeCloseTo(1, 10);
+      for (const n of WASTE_NUTRIENTS) expect(mineralsInPools(state, n) / (minerals[n] + tabs * ROOT_TAB[n])).toBeCloseTo(1, 10);
+    }
+
+    expect(rooted).toBeGreaterThan(0);
+    const tabbed = (tabs * ROOT_TAB.nitrate * CACO3_PER_EQUIVALENT) / MW_NO3;
+    expect(alkalinityNetOfNitrogen(state) - acid(state)).toBeCloseTo(alkalinityNetOfNitrogen(start) - acid(start) + tabbed, 6);
+    expect(state.resources.gh - acid(state) + hardnessTaken).toBeCloseTo(start.resources.gh - acid(start), 6);
+    if (type === 'aqua_soil') expect(acid(state)).toBeLessThan(acid(start));
   });
 });
 

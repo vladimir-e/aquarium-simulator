@@ -22,7 +22,9 @@ import {
 } from './substrate.js';
 import { createSimulation, type Resources, type SimulationState } from '../state.js';
 import { getKhMass } from '../resources/helpers.js';
+import { BED_NUTRIENT_KEYS, BED_NUTRIENTS, type ResourceKey } from '../resources/index.js';
 import type { Cause } from '../core/causes.js';
+import { applyEffects, stockHeld } from '../core/effects.js';
 import { mapNutrients, NUTRIENTS, ZERO_NUTRIENTS } from '../core/nutrients.js';
 import { sum } from '../core/sum.js';
 import { deltaOf } from '../tests/effects.js';
@@ -110,35 +112,33 @@ describe('substrateUpdate', () => {
     const state = produce(soilTank(), (draft) => {
       draft.resources.waste = portion(LEAN, 2);
     });
-    const { state: next, effects } = substrateUpdate(state);
+    const effects = substrateUpdate(state);
 
+    expect(effects.length).toBeGreaterThan(0);
     expect(effects.some((effect) => ['food', 'waste', 'mulm'].includes(effect.resource))).toBe(false);
-    expect(next.equipment.substrate.organicReserve).toBe(state.equipment.substrate.organicReserve);
   });
 
   it('does nothing at all on a bare bottom', () => {
-    const state = createSimulation({ tankCapacity: 100 });
-    const result = substrateUpdate(state);
-
-    expect(result.effects).toEqual([]);
-    expect(result.state).toBe(state);
+    expect(substrateUpdate(createSimulation({ tankCapacity: 100 }))).toEqual([]);
   });
 
-  it('leaks the bed’s nutrients into the water, mg for mg', () => {
-    const state = soilTank();
-    const { state: next, effects } = substrateUpdate(state);
+  it('leaks and binds nutrients mg for mg, what leaves the bed landing in the water and back', () => {
+    const state = produce(soilTank(), (draft) => {
+      draft.resources.phosphate = 500;
+      draft.resources.iron = 50;
+    });
+    const effects = substrateUpdate(state);
     const leaked = calculateBedLeak(state.equipment.substrate.nutrients);
+    const moved = (resource: ResourceKey, cause: Cause): number =>
+      sum(effects.flatMap((effect) => (effect.resource === resource && effect.cause === cause ? [deltaOf(effect)] : [])));
 
-    for (const n of NUTRIENTS) {
-      const moved = (cause: Cause): number =>
-        sum(effects.flatMap((effect) => (effect.resource === n && effect.cause === cause ? [deltaOf(effect)] : [])));
-      expect(moved('substrate-leak')).toBe(leaked[n]);
-      expect(next.equipment.substrate.nutrients[n]).toBeCloseTo(
-        state.equipment.substrate.nutrients[n] - moved('substrate-leak') - moved('substrate-binding'),
-        12
-      );
+    for (const stock of BED_NUTRIENT_KEYS) {
+      const n = BED_NUTRIENTS[stock];
+      expect(moved(n, 'substrate-leak')).toBe(leaked[n]);
+      for (const cause of ['substrate-leak', 'substrate-binding'] as const) expect(moved(stock, cause) + moved(n, cause)).toBe(0);
     }
     for (const n of ['nitrate', 'potassium'] as const) expect(leaked[n]).toBeGreaterThan(0);
+    for (const stock of ['bedPhosphate', 'bedIron'] as const) expect(moved(stock, 'substrate-binding')).toBeGreaterThan(0);
   });
 
   it('leaks nothing once the store is empty', () => {
@@ -146,7 +146,7 @@ describe('substrateUpdate', () => {
       for (const n of NUTRIENTS) draft.equipment.substrate.nutrients[n] = 0;
     });
 
-    expect(substrateUpdate(spent).effects.some((effect) => effect.cause === 'substrate-leak')).toBe(false);
+    expect(substrateUpdate(spent).some((effect) => effect.cause === 'substrate-leak')).toBe(false);
   });
 });
 
@@ -181,7 +181,7 @@ describe('calculateBedLeak', () => {
         draft.equipment.substrate.nutrients.iron = 100;
         draft.resources.oxygen = oxygen;
       });
-      return 100 - substrateUpdate(state).state.equipment.substrate.nutrients.iron;
+      return 100 - stockHeld(applyEffects(state, substrateUpdate(state)), 'bedIron');
     };
     expect(rusted(1e9)).toBeCloseTo(0, 6);
     expect(rusted(0)).toBeCloseTo(-calculateIronRusted({ iron: 0, oxygen: 0 }, 100), 12);
@@ -250,20 +250,17 @@ describe('substrateUpdate on alkalinity', () => {
     createSimulation({ tankCapacity: 100, tapKh: 4, substrate: { type: 'aqua_soil' } });
 
   it('moves the KH it takes out of the water into the bed’s spent reserve', () => {
-    const state = soilTank();
-    const { state: next, effects } = substrateUpdate(state);
-    const kh = effects.filter((effect) => effect.resource === 'kh');
+    const effects = substrateUpdate(soilTank());
+    const [kh, reserve] = (['kh', 'khReserve'] as const).map((stock) => effects.filter(({ resource }) => resource === stock));
 
     expect(kh).toHaveLength(1);
+    expect(reserve).toHaveLength(1);
     expect(deltaOf(kh[0])).toBeLessThan(0);
-    expect(next.equipment.substrate.khReserve).toBeCloseTo(
-      state.equipment.substrate.khReserve + deltaOf(kh[0]),
-      10
-    );
+    expect(reserve[0].delta).toBe(kh[0].delta);
   });
 
   it('exchanges GH for the KH it spends, mg for mg', () => {
-    const { effects } = substrateUpdate(soilTank());
+    const effects = substrateUpdate(soilTank());
     const kh = effects.find((effect) => effect.resource === 'kh')!;
     const gh = effects.find((effect) => effect.resource === 'gh')!;
 
@@ -273,14 +270,7 @@ describe('substrateUpdate on alkalinity', () => {
   it('settles soft water above zero, every mg it took still in the bed', () => {
     const start = createSimulation({ tankCapacity: 100, tapKh: 4, tapGh: 3, substrate: { type: 'aqua_soil' } });
     let state = start;
-    for (let hour = 0; hour < 24 * 60; hour++) {
-      const { state: next, effects } = substrateUpdate(state);
-      state = produce(next, (draft) => {
-        for (const effect of effects) {
-          if (effect.resource === 'kh' || effect.resource === 'gh') draft.resources[effect.resource] += deltaOf(effect);
-        }
-      });
-    }
+    for (let hour = 0; hour < 24 * 60; hour++) state = applyEffects(state, substrateUpdate(state));
 
     const took = start.equipment.substrate.khReserve - state.equipment.substrate.khReserve;
     expect(took).toBeGreaterThan(0);
@@ -313,7 +303,7 @@ describe('substrateUpdate on alkalinity', () => {
     const drained = produce(soilTank(), (draft) => {
       draft.resources.water = 0;
     });
-    expect(substrateUpdate(drained).effects.some((effect) => effect.resource === 'kh')).toBe(false);
+    expect(substrateUpdate(drained).some((effect) => effect.resource === 'kh')).toBe(false);
   });
 });
 

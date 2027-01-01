@@ -205,9 +205,7 @@ export function processEquipment(state: SimulationState): {
   const toppedOff = atoUpdate(state);
   let updatedState = applyEffects(state, toppedOff);
 
-  const substrateResult = substrateUpdate(updatedState);
-  effects.push(...substrateResult.effects);
-  updatedState = substrateResult.state;
+  effects.push(...substrateUpdate(updatedState));
 
   const hardscapeResult = hardscapeUpdate(updatedState);
   effects.push(...hardscapeResult.effects);

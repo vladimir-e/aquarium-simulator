@@ -8,6 +8,8 @@
 import { produce } from 'immer';
 import type { SimulationState } from '../state.js';
 import {
+  BED_NUTRIENTS,
+  isBedNutrient,
   isOrganicPool,
   ResourceRegistry,
   type OrganicResourceKey,
@@ -79,6 +81,20 @@ function addToPool(draft: SimulationState, pool: OrganicResourceKey, deltas: rea
   else draft.resources[pool] = added;
 }
 
+/** How much of a stock the tank holds, where it holds it: what is the bed's in the bed, all else with the water. */
+export function stockHeld({ resources, equipment }: Pick<SimulationState, 'resources' | 'equipment'>, stock: ScalarResourceKey): number {
+  const { substrate } = equipment;
+  if (stock === 'khReserve') return substrate.khReserve;
+  return isBedNutrient(stock) ? substrate.nutrients[BED_NUTRIENTS[stock]] : resources[stock];
+}
+
+function holdStock({ resources, equipment }: SimulationState, stock: ScalarResourceKey, held: number): void {
+  const { substrate } = equipment;
+  if (stock === 'khReserve') substrate.khReserve = held;
+  else if (isBedNutrient(stock)) substrate.nutrients[BED_NUTRIENTS[stock]] = held;
+  else resources[stock] = held;
+}
+
 /**
  * Applies a batch of effects, each resource's deltas netted across the batch
  * before its bounds hold it, so no effect's place in the batch decides what the
@@ -98,7 +114,7 @@ export function applyEffects(state: SimulationState, effects: Effect[]): Simulat
     }
     for (const [resource, deltas] of byResource(effects.filter(isScalarEffect))) {
       const { min, max } = bounds(draft, resource);
-      draft.resources[resource] = clamp(sum([draft.resources[resource], ...deltas]), min, max);
+      holdStock(draft, resource, clamp(sum([stockHeld(draft, resource), ...deltas]), min, max));
     }
   });
 }

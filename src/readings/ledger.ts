@@ -4,28 +4,15 @@ import {
   organicPool,
   raiseAlerts,
   runHour,
-  type Cause,
+  stockHeld,
   type Caused,
   type Effect,
-  type NutrientVector,
   type ResourceKey,
   type SimulationState,
 } from '../simulation/index.js';
 
-/** The bed's nutrients, which its roots and its leak draw on: none of the resources an effect moves. */
-const BED = {
-  bedNitrate: 'nitrate',
-  bedPhosphate: 'phosphate',
-  bedPotassium: 'potassium',
-  bedIron: 'iron',
-} as const satisfies Record<string, keyof NutrientVector>;
-
-type BedStock = keyof typeof BED;
-
-/** Everything a ledger can be drawn up for: what the water holds, the nitrifiers, the organic pools and the bed's nutrients. */
-export type LedgerStock = Exclude<ResourceKey, 'surface' | 'flow' | 'light'> | BedStock;
-
-const isBed = (stock: LedgerStock): stock is BedStock => stock in BED;
+/** Everything a ledger can be drawn up for: what the water holds, the nitrifiers, the organic pools, and the bed's nutrients and its reserve. */
+export type LedgerStock = Exclude<ResourceKey, 'surface' | 'flow' | 'light'>;
 
 /** An hour a tank went through, and what moved in it. */
 export interface PassedHour {
@@ -33,12 +20,10 @@ export interface PassedHour {
   /** The tank the hour ran on, where it was acted on first. */
   opened: SimulationState;
   transfers: readonly Effect[];
-  /** The bed's nutrients as the flora met them and as it left them: what roots take, no transfer carries. */
-  bed: { met: NutrientVector; left: NutrientVector };
   after: SimulationState;
 }
 
-/** What one cause moved: its transfers, or for `keeper` what was done to the tank before the hour ran, and for `root-uptake` what roots took from the bed. */
+/** What one cause moved: its transfers, or for `keeper` what was done to the tank before the hour ran. */
 export type LedgerRow = Caused & {
   /** In the stock's unit, over 0 on either side. */
   amount: number;
@@ -57,28 +42,13 @@ export interface Ledger {
   unaccounted: number;
 }
 
-const unitOf = (stock: LedgerStock): string => {
-  if (isBed(stock)) return 'mg';
-  return isOrganicPool(stock) ? 'g' : ResourceRegistry[stock].unit;
-};
+const unitOf = (stock: LedgerStock): string => (isOrganicPool(stock) ? 'g' : ResourceRegistry[stock].unit);
 
-function held(state: SimulationState, stock: LedgerStock): number {
-  if (isBed(stock)) return state.equipment.substrate.nutrients[BED[stock]];
-  return isOrganicPool(stock) ? organicPool(state, stock).grams : state.resources[stock];
-}
-
-/** What trades the bed's nutrients with the water, and with nothing else: what one gives the water, the bed gives up. */
-const BED_TRADES: ReadonlySet<Cause> = new Set(['substrate-leak', 'substrate-binding']);
-
-/** What a transfer moves a stock by. */
-function movedBy({ resource, cause, delta }: Effect, stock: LedgerStock): number {
-  const amount = typeof delta === 'number' ? delta : delta.grams;
-  if (isBed(stock)) return resource === BED[stock] && BED_TRADES.has(cause) ? -amount : 0;
-  return resource === stock ? amount : 0;
-}
+const held = (state: SimulationState, stock: LedgerStock): number =>
+  isOrganicPool(stock) ? organicPool(state, stock).grams : stockHeld(state, stock);
 
 /** What fed one stock over an hour and what drained it, by cause. */
-export function ledger(stock: LedgerStock, { before, opened, transfers, bed, after }: PassedHour): Ledger {
+export function ledger(stock: LedgerStock, { before, opened, transfers, after }: PassedHour): Ledger {
   const rows = new Map<string, LedgerRow>();
   const enter = (amount: number, { cause, part }: Caused): void => {
     if (amount === 0) return;
@@ -90,11 +60,10 @@ export function ledger(stock: LedgerStock, { before, opened, transfers, bed, aft
 
   const [start, open, end] = [before, opened, after].map((state) => held(state, stock)) as [number, number, number];
   enter(open - start, { cause: 'keeper' });
-  const rooted = isBed(stock) ? bed.left[BED[stock]] - bed.met[BED[stock]] : 0;
-  enter(rooted, { cause: 'root-uptake' });
-  let moved = rooted;
+  let moved = 0;
   for (const transfer of transfers) {
-    const amount = movedBy(transfer, stock);
+    if (transfer.resource !== stock) continue;
+    const amount = typeof transfer.delta === 'number' ? transfer.delta : transfer.delta.grams;
     moved += amount;
     enter(amount, transfer);
   }
@@ -123,9 +92,8 @@ const untouched: BeforeHour = (state) => state;
 /** One tick of a tank, `beforeHour` done to it first, with what moved. */
 export function passHour(before: SimulationState, beforeHour: BeforeHour = untouched): PassedHour {
   const opened = beforeHour(before);
-  const { settled, planted, transfers, end } = runHour(opened);
-  const bed = { met: settled.equipment.substrate.nutrients, left: planted.equipment.substrate.nutrients };
-  return { before, opened, transfers, bed, after: raiseAlerts(end) };
+  const { transfers, end } = runHour(opened);
+  return { before, opened, transfers, after: raiseAlerts(end) };
 }
 
 export interface ReplayOptions {

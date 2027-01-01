@@ -3,14 +3,14 @@
  * store of nutrients a root feeder draws on.
  */
 
-import { produce } from 'immer';
 import type { LoneCause } from '../core/causes.js';
 import type { Effect } from '../core/effects.js';
 import type { Resources, SimulationState } from '../state.js';
-import { mapNutrients, NUTRIENTS, ZERO_NUTRIENTS, type Nutrient, type NutrientVector } from '../core/nutrients.js';
+import { mapNutrients, ZERO_NUTRIENTS, type Nutrient, type NutrientVector } from '../core/nutrients.js';
 import { MG_PER_G, N_TO_NO3_MASS_RATIO } from '../core/chemistry.js';
 import { hourlyDraw, monodFactor } from '../core/kinetics.js';
 import { getKhMass, getMassFromPpm } from '../resources/helpers.js';
+import { BED_NUTRIENT_KEYS, BED_NUTRIENTS, type BedKey } from '../resources/types.js';
 import { NO_ORGANICS, portion, type Organics } from '../core/organics.js';
 
 /** Fraction of what the water holds that a bed with every site free takes up per hour: hardness on aqua soil, phosphate on any. */
@@ -282,20 +282,16 @@ export function calculateIronRusted(
   return iron * hourlyDraw(IRON_OXIDATION_RATE * oxic) - held * hourlyDraw(IRON_REDUCTION_RATE * (1 - oxic));
 }
 
-export interface SubstrateUpdateResult {
-  state: SimulationState;
-  effects: Effect[];
-}
-
 /**
- * The bed buffers by cation exchange: every mg of Ca²⁺ and Mg²⁺ it holds on to
- * gives up the H⁺ that spends as much carbonate, so KH and GH move together,
- * and back again. Phosphate trades with its sites by the same law, iron rusts
- * out onto it, and the rest of its nutrient store leaks into the water.
+ * What the bed trades with the water this tick, out of one and into the other.
+ *
+ * It buffers by cation exchange: every mg of Ca²⁺ and Mg²⁺ it holds on to gives
+ * up the H⁺ that spends as much carbonate, so KH, GH and the reserve they are
+ * spent from move together, and back again. Phosphate trades with its sites by
+ * the same law, iron rusts out onto it, and the rest of its nutrient store leaks
+ * into the water. Each is no more than the side it leaves holds.
  */
-export function substrateUpdate(state: SimulationState): SubstrateUpdateResult {
-  const { resources, tank } = state;
-  const { substrate } = state.equipment;
+export function substrateUpdate({ resources, equipment: { substrate }, tank }: SimulationState): Effect[] {
   const wet = resources.water > 0;
   const uptake = wet ? calculateSoilExchange(resources, substrate, tank.capacity) : 0;
   const bound: Partial<NutrientVector> = wet
@@ -306,24 +302,19 @@ export function substrateUpdate(state: SimulationState): SubstrateUpdateResult {
     : {};
   const leaked = calculateBedLeak(substrate.nutrients);
 
-  const effects: Effect[] = [];
-  const push = (resource: 'kh' | 'gh' | Nutrient, delta: number, cause: LoneCause): void => {
-    if (delta !== 0) effects.push({ tier: 'immediate', resource, delta, cause });
-  };
-  for (const n of NUTRIENTS) {
-    push(n, leaked[n], 'substrate-leak');
-    push(n, -(bound[n] ?? 0), 'substrate-binding');
-  }
-  push('kh', -uptake, 'substrate-buffer');
-  push('gh', -uptake, 'substrate-buffer');
-  if (effects.length === 0) return { state, effects };
-
-  return {
-    state: produce(state, (draft) => {
-      const bed = draft.equipment.substrate;
-      bed.khReserve -= uptake;
-      for (const n of NUTRIENTS) bed.nutrients[n] += (bound[n] ?? 0) - leaked[n];
+  const moved = (resource: 'kh' | 'gh' | Nutrient | BedKey, delta: number, cause: LoneCause): Effect[] =>
+    delta !== 0 ? [{ tier: 'immediate', resource, delta, cause }] : [];
+  return [
+    ...BED_NUTRIENT_KEYS.flatMap((stock) => {
+      const n = BED_NUTRIENTS[stock];
+      const taken = bound[n] ?? 0;
+      return [
+        ...moved(n, leaked[n], 'substrate-leak'),
+        ...moved(stock, -leaked[n], 'substrate-leak'),
+        ...moved(n, -taken, 'substrate-binding'),
+        ...moved(stock, taken, 'substrate-binding'),
+      ];
     }),
-    effects,
-  };
+    ...(['kh', 'gh', 'khReserve'] as const).flatMap((stock) => moved(stock, -uptake, 'substrate-buffer')),
+  ];
 }

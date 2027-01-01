@@ -11,7 +11,7 @@ import { floraNutrients, floraOrganics, type FloraFluxes } from '../systems/flor
 import { totalBurned } from '../systems/reserve.js';
 import { shedShare, FLORA_MAX_SHEDDING_RATE } from '../systems/flora.js';
 import { deltaOf } from '../tests/effects.js';
-import { getPpm } from '../resources/index.js';
+import { BED_NUTRIENT_KEYS, BED_NUTRIENTS, getPpm } from '../resources/index.js';
 import type { Plant, SimulationState } from '../state.js';
 import {
   ALGAE,
@@ -156,25 +156,26 @@ describe('processFlora — uptake', () => {
   it('takes out of the water and the bed exactly what the flora gained and shed', () => {
     const state = bedded([hungry('amazon_sword'), hungry('monte_carlo'), hungry('java_fern')]);
     const result = floraHour(state);
-    const after = result.state;
     const fromWater = mapNutrients((n) => -total(result.effects, n, 'uptake'));
     const nitrogenFromAmmonia = nutrientsIn({ ammonia: -total(result.effects, 'ammonia', 'uptake'), nitrate: 0, phosphate: 0, potassium: 0, iron: 0 }).nitrate;
-    for (const n of NUTRIENTS) {
-      const bed = state.equipment.substrate.nutrients[n] - after.equipment.substrate.nutrients[n];
+    for (const stock of BED_NUTRIENT_KEYS) {
+      const n = BED_NUTRIENTS[stock];
+      const bed = -total(result.effects, stock, 'root-uptake');
       const water = fromWater[n] + (n === 'nitrate' ? nitrogenFromAmmonia : 0);
       const shed = result.effects.reduce((sum, e) => (e.resource === 'waste' ? sum + e.delta.nutrients[n] : sum), 0);
-      const gained = floraHeld(after)[n] - floraHeld(state)[n];
+      const gained = floraHeld(result.state)[n] - floraHeld(state)[n];
       expect(water + bed).toBeCloseTo(gained + shed, 9);
     }
   });
 
   it('draws a fern from the water alone, and a sword and a carpet from the bed at their root shares', () => {
     for (const species of ['java_fern', 'amazon_sword', 'monte_carlo'] as const) {
-      const state = bedded([hungry(species)]);
-      const after = floraHour(state).state;
-      const bed = state.equipment.substrate.nutrients.potassium - after.equipment.substrate.nutrients.potassium;
-      if (growthFormOf(species).rootShare === 0) expect(bed).toBe(0);
-      else expect(bed).toBeGreaterThan(0);
+      const taken = floraHour(bedded([hungry(species)])).effects.filter(({ cause }) => cause === 'root-uptake');
+      if (growthFormOf(species).rootShare === 0) expect(taken).toEqual([]);
+      else {
+        expect(taken.map(({ resource }) => resource)).toEqual(BED_NUTRIENT_KEYS);
+        for (const effect of taken) expect(deltaOf(effect)).toBeLessThan(0);
+      }
     }
   });
 

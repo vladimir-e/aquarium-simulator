@@ -8,6 +8,8 @@
 
 export type {
   AmmoniaOxidiser,
+  BedKey,
+  BedNutrientKey,
   Colonies,
   ColonyKey,
   TankPool,
@@ -22,12 +24,15 @@ export type {
 } from './types.js';
 export {
   AMMONIA_OXIDISERS,
+  BED_NUTRIENT_KEYS,
+  BED_NUTRIENTS,
   COLONY_KEYS,
   TANK_POOLS,
   guildIn,
   GUILDS,
   guildPopulation,
   HABITATS,
+  isBedNutrient,
   isOrganicPool,
   kindPopulation,
   KINDS,
@@ -61,6 +66,7 @@ export { Co2Resource } from './co2.js';
 export { KhResource } from './kh.js';
 export { GhResource } from './gh.js';
 export { COLONY_RESOURCES } from './colonies.js';
+export { BED_RESOURCES } from './bed.js';
 
 // Import for registry
 import type { ResourceDefinition, ResourceKey, ScalarResourceKey } from './types.js';
@@ -81,6 +87,7 @@ import { Co2Resource } from './co2.js';
 import { KhResource } from './kh.js';
 import { GhResource } from './gh.js';
 import { COLONY_RESOURCES } from './colonies.js';
+import { BED_RESOURCES } from './bed.js';
 
 /**
  * Registry of every scalar resource indexed by key.
@@ -104,4 +111,5 @@ export const ResourceRegistry: Record<ScalarResourceKey, ResourceDefinition<Reso
   kh: KhResource,
   gh: GhResource,
   ...COLONY_RESOURCES,
+  ...BED_RESOURCES,
 };
