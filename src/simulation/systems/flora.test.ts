@@ -6,7 +6,6 @@ import {
   floraRepair,
   growthTaper,
   loseFlora,
-  metabolicRateUnits,
   saturationIrradiance,
   shedShare,
   SATURATION_IRRADIANCE_FACTOR,
@@ -86,15 +85,6 @@ describe('growthTaper', () => {
     expect(growthTaper(130)).toBe(0);
     expect(growthTaper(25)).toBe(0.75);
     expect(growthTaper(75)).toBe(0.25);
-  });
-});
-
-describe('metabolicRateUnits', () => {
-  it('runs the rate units its tissue is at its growth rate, a plant’s as a bloom’s', () => {
-    for (const traits of [...ROSTER.map(plantTraits), ...Object.values(ALGAE)]) {
-      expect(metabolicRateUnits(3, traits)).toBe(3 * traits.growthRate);
-      expect(metabolicRateUnits(3, { ...traits, growthRate: 2 * traits.growthRate })).toBe(2 * metabolicRateUnits(3, traits));
-    }
   });
 });
 

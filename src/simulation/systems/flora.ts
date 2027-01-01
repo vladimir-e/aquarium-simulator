@@ -105,11 +105,6 @@ export function floraRepair({ growthRate }: Pick<FloraTraits, 'growthRate'>): Re
   return { healingRate: healingRate * growthRate, healingCost };
 }
 
-/** Rate units it fixes carbon at: the rate units its tissue is, at its growth rate. */
-export function metabolicRateUnits(tissueRateUnits: number, traits: FloraTraits): number {
-  return tissueRateUnits * traits.growthRate;
-}
-
 /**
  * Share of itself an organism without individuals sheds in an hour at this
  * condition — a plant's tissue, a bloom's, a colony's animals: the cube of its

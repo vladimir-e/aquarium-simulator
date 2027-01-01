@@ -1,21 +1,29 @@
 import { describe, it, expect } from 'vitest';
-import { bloomParams, plantParams, unitParams, UPKEEP_EXPONENT, BASE_RESPIRATION_RATE, RESERVE_CAPACITY } from './params.js';
+import {
+  bloomParams,
+  plantParams,
+  unitParams,
+  UPKEEP_EXPONENT,
+  BASE_PHOTOSYNTHESIS_RATE,
+  BASE_RESPIRATION_RATE,
+  CO2_PER_RATE_UNIT,
+  RESERVE_CAPACITY,
+} from './params.js';
 import { NUTRIENTS } from '../core/nutrients.js';
 import { CO2_TO_CH2O_MASS_RATIO } from '../core/chemistry.js';
 import { maxReserveDensity, structureOrganics } from '../systems/reserve.js';
-import { carbonCapacity, offerCarbon, photosynthateOf, plantFixer, CO2_PER_RATE_UNIT } from '../systems/photosynthesis.js';
+import { offerCarbon, photosynthateOf, plantFixer } from '../systems/photosynthesis.js';
 import { HOURS_PER_DAY } from '../core/clock.js';
 import { lightSaturationFactor, monodFactor } from '../core/kinetics.js';
 import {
   CARE_SHEET_PHOTOPERIOD,
-  metabolicRateUnits,
   saturationIrradiance,
   TISSUE_PER_RATE_UNIT,
 } from '../systems/flora.js';
 import { floraStressors } from '../systems/flora-vitality.js';
 import { rateUnits, tissueMass } from '../plants/canopy.js';
 import { getCo2HalfSaturation, PLANT_SPECIES_DATA, plantTraits, type PlantSpecies } from '../plants/species.js';
-import { ALGAE, ALGAE_KINDS, bloomRateUnits, bloomTissue } from '../algae/index.js';
+import { ALGAE, ALGAE_KINDS, bloomTissue } from '../algae/index.js';
 import { plantRecord } from '../tests/plant.js';
 import { freeCarbon } from '../tests/carbon.js';
 import { droopFactor, fullDroopFactor, stocked, type FloraParams } from '../systems/flora-budget.js';
@@ -30,14 +38,14 @@ const units = [
     name: species,
     p: plantParams(species),
     grams: tissueMass(species, 60),
-    rated: metabolicRateUnits(rateUnits({ species, size: 60 }), plantTraits(species)),
+    rated: rateUnits({ species, size: 60 }) * plantTraits(species).growthRate,
     owing: rateUnits({ species, size: 60 }) * plantTraits(species).growthRate ** UPKEEP_EXPONENT,
   })),
   ...ALGAE_KINDS.map((kind) => ({
     name: kind,
     p: bloomParams(kind),
     grams: bloomTissue(40, 120, ALGAE[kind]),
-    rated: bloomRateUnits(bloomTissue(40, 120, ALGAE[kind]), ALGAE[kind]),
+    rated: (bloomTissue(40, 120, ALGAE[kind]) / TISSUE_PER_RATE_UNIT) * ALGAE[kind].growthRate,
     owing: (bloomTissue(40, 120, ALGAE[kind]) / TISSUE_PER_RATE_UNIT) * ALGAE[kind].upkeepRate,
   })),
 ];
@@ -48,8 +56,7 @@ const close = (a: number, b: number): boolean => Math.abs(a - b) <= 1e-9 * Math.
 
 describe.each(units)('$name', ({ p, grams, rated, owing }) => {
   it('assimilates at saturation the photosynthate its rate units fix', () => {
-    const [offered] = offerCarbon([{ capacity: carbonCapacity(rated, 1, PACE), co2HalfSaturation: 0, bicarbonateAffinity: 0 }], freeCarbon(1e9), 100);
-    expect(close(PACE.supply * p.pAm * grams, photosynthateOf(offered))).toBe(true);
+    expect(close(p.pAm * grams, photosynthateOf(rated * BASE_PHOTOSYNTHESIS_RATE * CO2_PER_RATE_UNIT))).toBe(true);
   });
 
   it('owes in maintenance the base respiration rate on the rate units it owes on', () => {
@@ -129,7 +136,7 @@ describe('vigour', () => {
 
   it('is offered at saturation the photosynthate its own ceiling holds', () => {
     const unit = plantRecord({ id: 'sword', species: 'amazon_sword', size: 60, vigour });
-    const [offered] = offerCarbon([{ ...plantFixer(unit, 1e9, PACE), co2HalfSaturation: 0, bicarbonateAffinity: 0 }], freeCarbon(1e9), 100);
+    const [offered] = offerCarbon([{ ...plantFixer(unit, own, 1e9, PACE), co2HalfSaturation: 0, bicarbonateAffinity: 0 }], freeCarbon(1e9), 100);
     expect(close(PACE.supply * own.pAm * unit.budget.structure, photosynthateOf(offered))).toBe(true);
   });
 });

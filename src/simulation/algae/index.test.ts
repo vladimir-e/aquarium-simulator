@@ -6,7 +6,6 @@ import {
   bloomFeeder,
   bloomFixer,
   bloomLight,
-  bloomRateUnits,
   bloomTissue,
   EMPTY_BLOOM,
   landSpores,
@@ -18,7 +17,7 @@ import {
 } from './index.js';
 import { mapNutrients, NUTRIENTS } from '../core/nutrients.js';
 import { dailyLightIntegral } from '../equipment/light.js';
-import { dailyLightEdge, TISSUE_PER_RATE_UNIT } from '../systems/flora.js';
+import { dailyLightEdge } from '../systems/flora.js';
 import { formHalfSaturations, poolDraws, NUTRIENT_DEMAND } from '../systems/nutrients.js';
 import { floraNutrients, stocked, type FloraState } from '../systems/flora-budget.js';
 import type { CarbonFixer } from '../systems/photosynthesis.js';
@@ -53,14 +52,6 @@ describe.each(ALGAE_KINDS)('%s', (kind) => {
     it('reads backwards as coverageOf, and no habitat holds any coverage', () => {
       for (const coverage of [0, 0.3, 42, 100]) expect(coverageOf(bloomTissue(coverage, 284, traits), 284, traits)).toBeCloseTo(coverage, 12);
       expect(coverageOf(1, 0, traits)).toBe(0);
-    });
-  });
-
-  describe('bloomRateUnits', () => {
-    it('rates its tissue on the plants’ relation, at its growth rate', () => {
-      const units = bloomRateUnits(4, traits);
-      expect(units).toBeCloseTo((4 / TISSUE_PER_RATE_UNIT) * traits.growthRate, 12);
-      expect(bloomRateUnits(4, { ...traits, growthRate: 2 * traits.growthRate })).toBeCloseTo(2 * units, 12);
     });
   });
 
@@ -150,7 +141,7 @@ describe.each(ALGAE_KINDS)('%s', (kind) => {
     it('fixes to the share of its ceiling its allelopathy leaves it, and draws as far', () => {
       const bloom = { budget: stocked(2, p), condition: 100 };
       const light = { par: 30, dailyLight: 1, needShare: 1 };
-      const fixer = (left: number): CarbonFixer => bloomFixer(bloom, light, { supply: 1 }, left, traits);
+      const fixer = (left: number): CarbonFixer => bloomFixer(bloom, p, light, { supply: 1 }, left, traits);
       expect(fixer(0.4).capacity / fixer(1).capacity).toBeCloseTo(0.4, 12);
       expect(fixer(0.4).co2HalfSaturation).toBe(fixer(1).co2HalfSaturation);
     });

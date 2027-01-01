@@ -11,7 +11,7 @@ import { calculateTankHeight } from '../core/geometry.js';
 import { lightSaturationFactor, type ThermalPace } from '../core/kinetics.js';
 import { formHalfSaturations, NUTRIENT_DEMAND, type Feeder } from '../systems/nutrients.js';
 import { carbonCapacity, carbonGases, type CarbonFixer } from '../systems/photosynthesis.js';
-import { metabolicRateUnits, saturationIrradiance, TISSUE_PER_RATE_UNIT } from '../systems/flora.js';
+import { saturationIrradiance } from '../systems/flora.js';
 import { floraNutrients, scaleFlora, type FloraParams, type FloraState } from '../systems/flora-budget.js';
 import { getPlantPower } from '../systems/plant-power.js';
 import { floorShade } from '../plants/canopy.js';
@@ -34,11 +34,6 @@ import { EMPTY_BLOOM, mapKinds } from './blooms.js';
 // few easy plants take a quarter.
 export const ALLELOPATHY_SEVERITY = 10;
 
-/** Rate units a bloom's metabolism runs at: its tissue's, on the plants' own relation, at its growth rate. */
-export function bloomRateUnits(structure: number, traits: AlgaeTraits): number {
-  return metabolicRateUnits(structure / TISSUE_PER_RATE_UNIT, traits);
-}
-
 /** A bloom feeds from the water alone, on its own nitrogen and phosphorus affinities and its demand tier for the rest. */
 export function bloomFeeder(traits: AlgaeTraits): Feeder {
   return {
@@ -54,7 +49,8 @@ export function bloomFeeder(traits: AlgaeTraits): Feeder {
 
 /** A bloom as photosynthesis reads it: it fixes to the share of its ceiling its `allelopathy` leaves it, and draws on the carbon as far. */
 export function bloomFixer(
-  bloom: AlgaeState,
+  { budget }: Pick<AlgaeState, 'budget'>,
+  { pAm }: Pick<FloraParams, 'pAm'>,
   light: BloomLight,
   pace: Pick<ThermalPace, 'supply'>,
   allelopathy: number,
@@ -62,7 +58,7 @@ export function bloomFixer(
 ): CarbonFixer {
   return {
     capacity: carbonCapacity(
-      allelopathy * bloomRateUnits(bloom.budget.structure, traits),
+      allelopathy * pAm * budget.structure,
       lightSaturationFactor(light.par, saturationIrradiance(traits)),
       pace
     ),

@@ -8,6 +8,7 @@ import {
   plantFixer,
   plantParams,
   plantTraits,
+  unitParams,
   usableCarbon,
   type CarbonFixer,
   type NutrientVector,
@@ -38,7 +39,7 @@ function hungersFor(state: SimulationState, at: number): ReadingId {
   const { co2, kh, water, temperature } = state.resources;
   const day = dailyLightIntegral(lightByHour);
   const passes = day > 0 ? lightOf(state)[at]!.dailyLight / day : 0;
-  const fixer = (par: number): CarbonFixer => plantFixer(plant, par, { supply: 1 });
+  const fixer = (par: number): CarbonFixer => plantFixer(plant, unitParams(plant), par, { supply: 1 });
   const { capacity, co2HalfSaturation, bicarbonateAffinity } = fixer(Number.MAX_VALUE);
   const lit = lightByHour.reduce((sum, par) => sum + fixer(par * passes).capacity / capacity, 0);
   const carbon = water > 0 ? usableCarbon(inorganicCarbon(co2, getDkh(kh, water)), bicarbonateAffinity) : 0;

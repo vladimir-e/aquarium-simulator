@@ -87,7 +87,7 @@ export function plantUnits(
       p,
       pace,
       room: growthTaper(sizeOf(found)),
-      fixer: plantFixer(found, light[i].par, pace),
+      fixer: plantFixer(found, p, light[i].par, pace),
       request: { asked: storeRequest(found.budget, p, pace.supply), draws },
     };
   });
@@ -114,7 +114,7 @@ export function bloomUnits(state: SimulationState, light: TankLight['blooms'], p
       p,
       pace,
       room,
-      fixer: bloomFixer(found, light[kind], pace, left, traits),
+      fixer: bloomFixer(found, p, light[kind], pace, left, traits),
       request: { asked: storeRequest(found.budget, p, pace.supply), draws },
       sporing: { fixer: sporeFixer(spores, traits), request: { asked: mapNutrients((n) => p.qMin[n] * spores), draws } },
     };
