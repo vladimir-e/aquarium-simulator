@@ -4,7 +4,14 @@ import { applyAction } from './index.js';
 import type { Action, DeviceId } from './types.js';
 import { createSimulation, type SimulationState } from '../state.js';
 import { logText, type LogEntry } from '../core/logging.js';
-import { settlePassiveResources } from '../equipment/index.js';
+import {
+  BUBBLE_RATE_OPTIONS,
+  DOSE_AMOUNT_OPTIONS,
+  MAX_FEED_G,
+  MAX_LIGHT_PAR,
+  MIN_FEED_G,
+  settlePassiveResources,
+} from '../equipment/index.js';
 
 const tank = createSimulation(
   {
@@ -14,6 +21,8 @@ const tank = createSimulation(
   },
   1
 );
+
+const device = (device: string, settings: unknown): Action => ({ type: 'setDevice', device: device as DeviceId, settings }) as Action;
 
 const last = ({ logs }: SimulationState): LogEntry => logs.at(-1)!;
 
@@ -70,25 +79,31 @@ describe('a setting', () => {
       { type: 'setRoom', settings: { roomCo2: tank.environment.roomCo2 } },
       { type: 'setTap', settings: {} },
     ];
-    for (const action of idle) expect(applyAction(tank, action).state).toBe(tank);
+    for (const action of idle) expect(applyAction(tank, action)).toMatchObject({ state: tank, outcome: 'idle' });
   });
 
   it('no device, room or tap could have is refused, whatever comes with it', () => {
-    const device = (device: string, settings: object): Action => ({ type: 'setDevice', device: device as DeviceId, settings }) as Action;
     const nonsense: Action[] = [
       device('skimmer', { enabled: true }),
       device('substrate', { type: 'sand' }),
-      device('heater', { par: 50 }),
-      device('heater', { isOn: true }),
-      device('filter', { debris: {} }),
+      device('heater', { targetTemperature: 27, par: 50 }),
+      device('heater', { targetTemperature: 27, isOn: true }),
+      device('filter', { enabled: false, debris: {} }),
+      device('heater', undefined),
+      device('heater', null),
+      { type: 'setRoom' } as Action,
+      { type: 'setTap' } as Action,
       device('heater', { targetTemperature: 27, wattage: -1 }),
       device('heater', { targetTemperature: NaN }),
-      device('heater', { enabled: 'no' }),
+      ...['off', 'on', 'TRUE', 1, 0, null].map((enabled) => device('heater', { enabled })),
       device('lid', { type: 'velvet' }),
       device('filter', { type: 'bucket' }),
       device('powerhead', { flowRateGPH: 500 }),
       device('light', { par: Infinity }),
-      device('light', { schedule: { startHour: 24, duration: 8 } }),
+      device('light', { schedule: null }),
+      device('light', { schedule: {} }),
+      device('light', { schedule: { startHour: 9, duration: '8' } }),
+      device('light', { schedule: { startHour: '9', duration: 8 } }),
       device('co2Generator', { schedule: { startHour: 8, duration: 0 } }),
       device('co2Generator', { bubbleRate: -1 }),
       device('autoDoser', { startHour: 7.5 }),
@@ -97,10 +112,48 @@ describe('a setting', () => {
       { type: 'setTap', settings: { tapGh: -1 } },
     ];
     for (const action of nonsense) {
-      const { state, message } = applyAction(tank, action);
+      const { state, outcome, message } = applyAction(tank, action);
       expect(state, JSON.stringify(action)).toBe(tank);
+      expect(outcome, JSON.stringify(action)).toBe('refused');
       expect(message.length).toBeGreaterThan(0);
     }
+  });
+
+  const hours = [0, 23, 1] as const;
+  const runs = (name: string) => (startHour: number): Action => device(name, { schedule: { startHour, duration: 8 } });
+  const lasts = (name: string) => (duration: number): Action => device(name, { schedule: { startHour: 8, duration } });
+  const ends = (steps: readonly number[]): [number, number, number] => [Math.min(...steps), Math.max(...steps), 0.01];
+  it.each<[string, (value: number) => Action, readonly [low: number, high: number, over: number]]>([
+    ['the heater’s target', (targetTemperature): Action => device('heater', { targetTemperature }), [0, 100, 0.01]],
+    ['the heater’s wattage', (wattage): Action => device('heater', { wattage }), [0, Number.MAX_VALUE, 0.01]],
+    ['the lamp’s output', (par): Action => device('light', { par }), [0, MAX_LIGHT_PAR, 0.01]],
+    ['the lamp’s start', runs('light'), hours],
+    ['the lamp’s hours', lasts('light'), [0.01, 24, 0.01]],
+    ['the CO2’s rate', (bubbleRate): Action => device('co2Generator', { bubbleRate }), ends(BUBBLE_RATE_OPTIONS)],
+    ['the CO2’s start', runs('co2Generator'), hours],
+    ['the CO2’s hours', lasts('co2Generator'), [0.01, 24, 0.01]],
+    ['the doser’s dose', (doseAmountMl): Action => device('autoDoser', { doseAmountMl }), ends(DOSE_AMOUNT_OPTIONS)],
+    ['the doser’s hour', (startHour): Action => device('autoDoser', { startHour }), hours],
+    ['the feeder’s ration', (amount): Action => device('autoFeeder', { amount }), [MIN_FEED_G, MAX_FEED_G, 0.01]],
+    ['the feeder’s hour', (startHour): Action => device('autoFeeder', { startHour }), hours],
+    ['the room’s temperature', (roomTemperature): Action => ({ type: 'setRoom', settings: { roomTemperature } }), [0, 100, 0.01]],
+    ['the room’s CO2', (roomCo2): Action => ({ type: 'setRoom', settings: { roomCo2 } }), [0, 1e6, 0.01]],
+    ['the room’s humidity', (roomHumidity): Action => ({ type: 'setRoom', settings: { roomHumidity } }), [0, 100, 0.01]],
+    ['the tap’s temperature', (tapWaterTemperature): Action => ({ type: 'setTap', settings: { tapWaterTemperature } }), [0, 100, 0.01]],
+    ['the tap’s KH', (tapKh): Action => ({ type: 'setTap', settings: { tapKh } }), [0, Number.MAX_VALUE, 0.01]],
+    ['the tap’s GH', (tapGh): Action => ({ type: 'setTap', settings: { tapGh } }), [0, Number.MAX_VALUE, 0.01]],
+  ])('%s goes to its edges and no further', (_, set, [low, high, over]) => {
+    const isRefused = (value: number): boolean => applyAction(tank, set(value)).outcome === 'refused';
+    const past = high === Number.MAX_VALUE ? Infinity : high + over;
+    expect([low, high].map(isRefused)).toEqual([false, false]);
+    expect([low - over, past].map(isRefused)).toEqual([true, true]);
+  });
+
+  it('keeps of a schedule only its start and its hours', () => {
+    const { state } = applyAction(tank, device('light', { schedule: { startHour: 9, duration: 8, dimmed: true } }));
+    expect(state.equipment.light.schedule).toEqual({ startHour: 9, duration: 8 });
+    expect(last(state)).toMatchObject({ changes: [{ to: { startHour: 9, duration: 8 } }] });
+    expect(applyAction(state, device('light', { schedule: { dimmed: true, duration: 8, startHour: 9 } })).outcome).toBe('idle');
   });
 });
 

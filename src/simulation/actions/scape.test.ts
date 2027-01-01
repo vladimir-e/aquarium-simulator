@@ -34,10 +34,14 @@ describe('building', () => {
       [tank, wood('rock')],
       [tank, { type: 'placeHardscape', item: { id: 'x', type: 'lava' as 'driftwood' } }],
       [tank, { type: 'liftHardscape', id: 'gone' }],
-      [tank, { type: 'layBed', bed: 'gravel' }],
       [tank, { type: 'layBed', bed: 'mud' as 'sand' }],
-      [createSimulation({ tankCapacity: 4 }, 1), { type: 'resetHardscape' }],
     ];
-    for (const [state, action] of refused) expect(act(state, action), JSON.stringify(action)).toBe(state);
+    for (const [state, action] of refused) expect(applyAction(state, action), JSON.stringify(action)).toMatchObject({ state, outcome: 'refused' });
+  });
+
+  it('finds nothing to do for the bed there already, or with no piece to reset', () => {
+    const bare = createSimulation({ tankCapacity: 4 }, 1);
+    expect(applyAction(tank, { type: 'layBed', bed: 'gravel' })).toMatchObject({ state: tank, outcome: 'idle' });
+    expect(applyAction(bare, { type: 'resetHardscape' })).toMatchObject({ state: bare, outcome: 'idle' });
   });
 });

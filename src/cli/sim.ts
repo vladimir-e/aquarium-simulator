@@ -66,21 +66,39 @@ function applyAndRecord(session: Session, action: Action): { session: Session; m
   return { session: changeSession(session, state), message };
 }
 
-/** `setting=value` pairs, a schedule's value as `<start hour>:<hours>`. What the values may be is the action's to say. */
-function parseSettings(type: string, pairs: string[]): object {
+const POWER: Record<string, boolean> = { on: true, true: true, off: false, false: false };
+
+function parsePower(value: string): boolean {
+  if (!Object.hasOwn(POWER, value)) throw new Error(`enabled is on or off, got "${value}".`);
+  return POWER[value];
+}
+
+function parseSchedule(value: string): { startHour: number; duration: number } {
+  const [, startHour, duration] = /^(\d+):(\d+(?:\.\d+)?)$/.exec(value) ?? [];
+  if (startHour === undefined || duration === undefined) throw new Error(`schedule is <start hour>:<hours>, got "${value}".`);
+  return { startHour: Number(startHour), duration: Number(duration) };
+}
+
+/** `setting=value` pairs. What the values may be is the action's to say. */
+function parseSettings(type: string, pairs: string[]): Record<string, unknown> {
   if (pairs.length === 0) throw new Error(`${type} requires what to set, as <setting>=<value>.`);
   return Object.fromEntries(
     pairs.map((pair) => {
-      const [, name, value] = /^(\w+)=(.+)$/.exec(pair) ?? [];
+      const [, name, value] = /^(\w+)=(\S+)$/.exec(pair) ?? [];
       if (name === undefined || value === undefined) throw new Error(`${type} takes <setting>=<value>, got "${pair}".`);
-      if (value === 'true' || value === 'false') return [name, value === 'true'];
-      if (name === 'schedule') {
-        const [startHour, duration] = value.split(':').map(Number);
-        return [name, { startHour, duration }];
-      }
+      if (name === 'enabled') return [name, parsePower(value)];
+      if (name === 'schedule') return [name, parseSchedule(value)];
       return [name, Number.isNaN(Number(value)) ? value : Number(value)];
     })
   );
+}
+
+/** The words an action takes, by position: each of `names`, and nothing after them. */
+function parseWords(type: string, names: string[], args: string[]): string[] {
+  if (args.length !== names.length || args.includes('')) {
+    throw new Error(`${type} takes ${names.map((name) => `<${name}>`).join(' ') || 'nothing'}, got "${args.join(' ')}".`);
+  }
+  return args;
 }
 
 /** Build an Action from `action <type> [args...]`. Throws on invalid input. */
@@ -107,7 +125,12 @@ export function buildAction(type: string, args: string[]): Action {
       if (frac > 1) {
         throw new Error('waterChange amount must be ≤ 100% of tank volume.');
       }
-      return { type: 'waterChange', amount: frac };
+      if (args.length < 2) return { type, amount: frac };
+      const { tapKh, ...others } = parseSettings(type, args.slice(1));
+      if (typeof tapKh !== 'number' || Object.keys(others).length > 0) {
+        throw new Error('waterChange takes, beside its amount, only tapKh=<dKH>.');
+      }
+      return { type, amount: frac, tapKh };
     }
     case 'dose': {
       // Accept either `dose <ml>` or `dose <name> <ml>` for convenience.
@@ -158,6 +181,21 @@ export function buildAction(type: string, args: string[]): Action {
     case 'setRoom':
     case 'setTap':
       return { type, settings: parseSettings(type, args) };
+    case 'layBed': {
+      const [bed] = parseWords(type, ['substrate'], args);
+      return { type, bed } as Action;
+    }
+    case 'placeHardscape': {
+      const [piece, id] = parseWords(type, ['type', 'id'], args);
+      return { type, item: { type: piece, id } } as Action;
+    }
+    case 'liftHardscape': {
+      const [id] = parseWords(type, ['id'], args);
+      return { type, id };
+    }
+    case 'resetHardscape':
+      parseWords(type, [], args);
+      return { type };
     default:
       throw new Error(`Unknown action type "${type}".`);
   }
@@ -219,12 +257,14 @@ function printHelp(): void {
       '  tick <duration>           (e.g. 5d, 48h, 1)',
       '  observe',
       '  trace --fields=<csv> [--last=<duration>] [--every=<duration>]',
-      '  action <type> [args...]   (feed 2.5, waterChange 40, dose 1, rootTab 2,',
+      '  action <type> [args...]   (feed 2.5, waterChange 40, waterChange 40 tapKh=8, dose 1, rootTab 2,',
       '                             doseAmmonia 2, filterClean tank|tap, mediaSwap 0.5,',
       '                             topOff, scrubAlgae, trimPlants 85, sellFry, removeBodies,',
       '                             setDevice heater targetTemperature=27 wattage=200,',
-      '                             setDevice light enabled=false, setDevice light schedule=10:8,',
-      '                             setRoom roomTemperature=18, setTap tapKh=6)',
+      '                             setDevice light enabled=off, setDevice light schedule=10:8,',
+      '                             setRoom roomTemperature=18, setTap tapKh=6,',
+      '                             layBed aqua_soil, placeHardscape driftwood my-wood,',
+      '                             liftHardscape my-wood, resetHardscape)',
       '  smoke',
       '  scenarios [<setup>...] [--days=<n>] [--json[=<file>]] [--diff=<file>] [--trace=<day>] [--bands]',
       '      [--plant=<species>:<n>[:<size>]] [--fish=<species>:<n>|off] [--colony=<species>:<n>] [--light=<factor>]',

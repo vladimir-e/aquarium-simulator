@@ -9,8 +9,8 @@ import { Badge } from '@astrojs/starlight/components';
 
 Everything the keeper does to the tank between hours. An action takes the state
 and returns a new one plus a human-readable message, applied immediately rather
-than queued for the next tick. A refused action returns the state it was handed,
-unchanged, with the message explaining why.
+than queued for the next tick, and says what came of it. One that changes nothing
+returns the state it was handed, with the message explaining why.
 
 ## Status
 
@@ -34,11 +34,18 @@ unchanged, with the message explaining why.
 ### The shape of a verb
 
 ```
-applyAction(state, action) → { state, message }
+applyAction(state, action) → { state, outcome, message }
 ```
 
+| `outcome` | What happened |
+|---|---|
+| `done` | The tank changed, and its log says how |
+| `idle` | The tank stands as asked already: clean glass to scrub, a full tank to top off, a heater set so |
+| `refused` | The tank would not take it: a value out of range, an id that names nothing, no room |
+
 Immediate, pure, and outside the tick loop entirely — an action never advances
-the clock. The passive readings — light, flow, surface, air flow — are settled
+the clock. It is the only way to act on a tank: the verbs are not called on their
+own. The passive readings — light, flow, surface, air flow — are settled
 off the tank it leaves, so a water change that carries green water out reads
 brighter at once. Past hour zero the day's light history keeps the hours the
 tick recorded; at hour zero, with no day lived yet, the whole day is re-read
@@ -51,7 +58,7 @@ diverge the moment their keepers act differently.
 
 ### The verbs
 
-| Verb | Input | What it moves | Refused when |
+| Verb | Input | What it moves | Changes nothing when |
 |---|---|---|---|
 | Feed | grams | `food` up by the amount, at the food's composition | non-finite or not positive |
 | Top off | — | `water` set to capacity | already at capacity |
@@ -134,8 +141,9 @@ what moved: "Set the heater: target 25.0°C → 27.0°C, wattage 100 W → 200 W
 | Room | 0–100 °C; CO₂ up to 1,000,000 ppm; humidity of 0–100 % |
 | Tap | 0–100 °C; KH and GH of 0 or more |
 
-A value that stands already is not checked again, so a tank built outside these
-can still be switched off. A filter that is off leaves the media's colonies idle
+Every setting named is checked, one that stands already among them, and one that is
+refused takes the rest of its action with it. A setting left out is not checked, so a
+device built outside these can still be switched off by its power alone. A filter that is off leaves the media's colonies idle
 and dying back. The day's light catches up with a new lamp as
 [Light](/subsystems/light/#the-days-light) describes.
 
@@ -171,7 +179,7 @@ the ceiling and simply lock further stocking out.
 | [Livestock](/subsystems/livestock/) | `fish` for the mass ceiling and the fry count | The array; `food` for the fish to eat next tick |
 | [Algae](/subsystems/algae/) | Each bloom's coverage, and the share of its habitat on the glass and in the column | The film's budget, down by the walls' share into `waste` and the water; green water's, by the share of water changed |
 | [Equipment](/subsystems/equipment/) | `substrate.type` — whether there is a bed to tab | `substrate.nutrients`, raised by a root tab; every device's settings, the bed and the hardscape |
-| [Alerts & logging](/subsystems/alerts-and-logging/) | — | Every applied action appends a `user` entry; a scrub files itself under `scrub`. A refusal logs nothing |
+| [Alerts & logging](/subsystems/alerts-and-logging/) | — | Every applied action appends a `user` entry; a scrub files itself under `scrub`. One that changes nothing logs nothing |
 | [State & persistence](/subsystems/state-and-persistence/) | The draw stream, for every new organism's id | The advanced stream position |
 
 ## Source

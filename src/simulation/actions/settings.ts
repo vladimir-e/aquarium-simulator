@@ -20,6 +20,7 @@ import {
   swapFilter,
 } from '../equipment/index.js';
 import { LID_TRANSMISSION } from '../systems/evaporation.js';
+import { done, idle, refused } from './result.js';
 import type {
   ActionResult,
   Alteration,
@@ -33,12 +34,14 @@ import type {
   TapSettings,
 } from './types.js';
 
-/** One thing that can be set: what the log calls it, what it takes, and how its values read. Two values that read alike are one. */
+/** One thing that can be set: what the log calls it, what it takes, and how its values read. */
 interface Dial<T> {
   name: string;
   takes: (value: T) => boolean;
   needs: string;
   reads: (value: T) => string | LogQuantity;
+  /** The value as the tank keeps it, where more may come with it. */
+  keeps?: (value: T) => T;
 }
 
 type Dials<S> = { [K in keyof S]-?: Dial<S[K]> };
@@ -85,6 +88,7 @@ const schedule: Dial<DailySchedule> = {
   takes: isValidSchedule,
   needs: 'a whole start hour from 0 to 23, and above 0 and up to 24 hours',
   reads: ({ startHour, duration }) => `${startHour}:00 for ${duration} h`,
+  keeps: ({ startHour, duration }) => ({ startHour, duration }),
 };
 
 const ends = (steps: readonly number[]): readonly [number, number] => [Math.min(...steps), Math.max(...steps)];
@@ -120,59 +124,60 @@ interface Turn {
   text: LogText;
 }
 
-/** What asking for these settings comes to, or why nothing does. */
-function turn(name: string, dials: object, was: object, to: object): Turn | string {
+/** What asking for these settings comes to, or the tank as it was and why. */
+function turn(state: SimulationState, name: string, dials: object, was: object, to: unknown): Turn | ActionResult {
+  if (typeof to !== 'object' || to === null) return refused(state, `Name the settings of the ${name} to change`);
   const [known, before] = [dials as Record<string, Dial<unknown>>, was as Record<string, unknown>];
   const changes: Turn['changes'] = [];
   let lead = `Set the ${name}`;
   let told: LogText | null = null;
-  for (const [key, value] of Object.entries(to)) {
-    if (value === undefined) continue;
-    if (!Object.hasOwn(known, key)) return `The ${name} has no ${key} to set`;
+  for (const [key, asked] of Object.entries(to)) {
+    if (asked === undefined) continue;
+    if (!Object.hasOwn(known, key)) return refused(state, `The ${name} has no ${key} to set`);
     const dial = known[key]!;
-    const [from, next] = [dial.reads(before[key]), dial.reads(value)];
+    if (!dial.takes(asked)) return refused(state, `The ${name}'s ${dial.name} is ${dial.needs}`);
+    const [from, next] = [before[key], asked].map((value) => dial.keeps?.(value) ?? value);
     if (JSON.stringify(from) === JSON.stringify(next)) continue;
-    if (!dial.takes(value)) return `The ${name}'s ${dial.name} is ${dial.needs}`;
-    changes.push({ setting: key, from: before[key], to: value });
-    if (dial === power) lead = `Switched the ${name} ${next}`;
+    changes.push({ setting: key, from, to: next });
+    if (dial === power) lead = `Switched the ${name} ${dial.reads(next)}`;
     else {
-      const change = measured`${dial.name} ${from} → ${next}`;
+      const change = measured`${dial.name} ${dial.reads(from)} → ${dial.reads(next)}`;
       told = told ? measured`${told}, ${change}` : change;
     }
   }
-  if (changes.length === 0) return `The ${name} is set so already`;
+  if (changes.length === 0) return idle(state, `The ${name} is set so already`);
   return { changes, text: told ? measured`${lead}: ${told}` : { message: lead } };
 }
 
 /** The tank with what moved written into `place`, and on its log the line that says so. */
 function written(state: SimulationState, { changes, text }: Turn, altered: Alteration, place: (draft: SimulationState) => object): ActionResult {
-  return {
-    state: produce(state, (draft) => {
+  return done(
+    produce(state, (draft) => {
       Object.assign(place(draft), Object.fromEntries(changes.map(({ setting, to }) => [setting, to])));
       draft.logs.push(createLog(draft.tick, 'user', 'info', text, altered));
     }),
-    message: logText(text),
-  };
+    logText(text)
+  );
 }
 
 /** A filter of another type is another filter, which comes with fresh media. */
 export function setDevice(state: SimulationState, { device, settings }: SetDeviceAction): ActionResult {
-  if (!Object.hasOwn(DEVICES, device)) return { state, message: `No such device: one of ${Object.keys(DEVICES).join(', ')}` };
+  if (!Object.hasOwn(DEVICES, device)) return refused(state, `No such device: one of ${Object.keys(DEVICES).join(', ')}`);
   const { name, dials } = DEVICES[device];
-  const turned = turn(name, dials, state.equipment[device], settings);
-  if (typeof turned === 'string') return { state, message: turned };
+  const turned = turn(state, name, dials, state.equipment[device], settings);
+  if ('outcome' in turned) return turned;
   const fitted = device === 'filter' ? swapFilter(state, settings.type ?? state.equipment.filter.type) : state;
   const altered = { event: 'device-set', device, changes: turned.changes } as DeviceSet;
   return written(fitted, turned, altered, ({ equipment }) => equipment[device]);
 }
 
-function setAround(state: SimulationState, event: 'room-set' | 'tap-set', turned: Turn | string): ActionResult {
-  if (typeof turned === 'string') return { state, message: turned };
+function setAround(state: SimulationState, event: 'room-set' | 'tap-set', turned: Turn | ActionResult): ActionResult {
+  if ('outcome' in turned) return turned;
   return written(state, turned, { event, changes: turned.changes } as Alteration, ({ environment }) => environment);
 }
 
 export const setRoom = (state: SimulationState, { settings }: SetRoomAction): ActionResult =>
-  setAround(state, 'room-set', turn('room', ROOM, state.environment, settings));
+  setAround(state, 'room-set', turn(state, 'room', ROOM, state.environment, settings));
 
 export const setTap = (state: SimulationState, { settings }: SetTapAction): ActionResult =>
-  setAround(state, 'tap-set', turn('tap', TAP, state.environment, settings));
+  setAround(state, 'tap-set', turn(state, 'tap', TAP, state.environment, settings));

@@ -6,6 +6,7 @@ import { produce } from 'immer';
 import type { SimulationState } from '../state.js';
 import { createLog } from '../core/logging.js';
 import type { NutrientVector } from '../core/nutrients.js';
+import { done, refused } from './result.js';
 import type { ActionResult, DoseAction } from './types.js';
 
 /** Nutrients provided per 1 ml of all-in-one fertilizer, mg. */
@@ -64,31 +65,19 @@ export function dose(state: SimulationState, action: DoseAction): ActionResult {
   const { amountMl } = action;
 
   if (!Number.isFinite(amountMl)) {
-    return {
-      state,
-      message: 'Dose amount must be a number',
-    };
+    return refused(state, 'Dose amount must be a number');
   }
 
   if (amountMl <= 0) {
-    return {
-      state,
-      message: 'Cannot dose 0 or negative amount',
-    };
+    return refused(state, 'Cannot dose 0 or negative amount');
   }
 
   if (amountMl < MIN_DOSE_ML) {
-    return {
-      state,
-      message: `Minimum dose is ${MIN_DOSE_ML}ml`,
-    };
+    return refused(state, `Minimum dose is ${MIN_DOSE_ML}ml`);
   }
 
   if (amountMl > MAX_DOSE_ML) {
-    return {
-      state,
-      message: `Maximum dose is ${MAX_DOSE_ML}ml to prevent accidents`,
-    };
+    return refused(state, `Maximum dose is ${MAX_DOSE_ML}ml to prevent accidents`);
   }
 
   // Calculate nutrients to add
@@ -112,8 +101,5 @@ export function dose(state: SimulationState, action: DoseAction): ActionResult {
     );
   });
 
-  return {
-    state: newState,
-    message: `Dosed ${amountMl.toFixed(1)}ml fertilizer`,
-  };
+  return done(newState, `Dosed ${amountMl.toFixed(1)}ml fertilizer`);
 }

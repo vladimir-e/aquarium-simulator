@@ -79,7 +79,7 @@ emitted per hour, and nothing is written unless something happened.
 | Source | Written when |
 |---|---|
 | `simulation` | The tank is built; a fish or plant dies; a brood laid, a hatch or a birth; an offshoot |
-| `user` | Any applied action — a refused one logs nothing |
+| `user` | Any action that changes the tank — one refused or with nothing to do logs nothing |
 | `scrub` | The scrub action, filed under its own channel |
 | `evaporation` · `nitrogen-cycle` · `gas-exchange` · `algae` | The alert lines, each under the system whose reading tripped |
 
@@ -97,6 +97,7 @@ everything else is `info`.
 | `quantities` | Present where a line states a volume, a temperature, a weight or a bloom's coverage, kept in litres, °C, grams and its 0–100 mass |
 | `event` | Present only on the moments a caller reacts to: every lifecycle one, a water change, a feeding, and whatever a keeper sets or builds |
 | `device` · `changes` · `pieces` · `from`, `to` | Present where a keeper set or built something, by its event |
+| `tapKh` | Present on a water change: the KH of the water it was filled with, dKH |
 | `count` | Present where one entry accounts for many organisms |
 
 A figure the reader has a unit for — a water change's volumes, the tank and room
@@ -106,7 +107,7 @@ unless handed a format.
 
 Eleven typed events tell what happened in the tank: `eggs-laid`, `eggs-hatched`, `fry-born`,
 `fish-died`, `colony-died`, `plant-died`, `plant-propagated`, `algae-died`,
-`fry-sold`, `water-changed`, whose first quantity is the volume taken out, and
+`fry-sold`, `water-changed`, whose first quantity is the volume taken out and `tapKh` the KH of what went in, and
 `fed`, whose first is the food put in by hand.
 Four of them carry a count — a laying, a hatch, a live birth and a fry sale —
 because the number is the point. Deaths, offshoots and a bloom's or a colony's dying out are one entry per

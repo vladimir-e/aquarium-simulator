@@ -17,6 +17,7 @@ import { clearPlace } from '../algae/index.js';
 import { createLog, liters, logText, measured, type LogText } from '../core/logging.js';
 import { addTapWater } from '../core/blending.js';
 import { scaleOrganics } from '../core/organics.js';
+import { done, refused } from './result.js';
 import type { ActionResult, WaterChangeAction } from './types.js';
 
 /**
@@ -41,16 +42,13 @@ export function waterChange(
 
   // Validate amount
   if (!Number.isFinite(amount) || amount <= 0 || amount > 1) {
-    return {
-      state,
-      message: 'Invalid water change amount',
-    };
+    return refused(state, 'Invalid water change amount');
   }
   if (!Number.isFinite(vacuum) || vacuum < 0 || vacuum > 1) {
-    return { state, message: 'Invalid gravel vac share' };
+    return refused(state, 'Invalid gravel vac share');
   }
   if (tapKh !== undefined && (!Number.isFinite(tapKh) || tapKh < 0)) {
-    return { state, message: 'Water comes at a hardness of 0 dKH or more' };
+    return refused(state, 'Water comes at a hardness of 0 dKH or more');
   }
 
   const currentWater = state.resources.water;
@@ -58,10 +56,7 @@ export function waterChange(
 
   // Nothing to change if tank is empty
   if (currentWater <= 0) {
-    return {
-      state,
-      message: 'No water to change',
-    };
+    return refused(state, 'No water to change');
   }
 
   // Calculate water dynamics:
@@ -100,8 +95,8 @@ export function waterChange(
     draft.equipment.substrate.organicReserve = scaleOrganics(draft.equipment.substrate.organicReserve, 1 - vacuum);
 
     // 4. Log the action
-    draft.logs.push(createLog(draft.tick, 'user', 'info', line(`Water change: ${percent}`), 'water-changed'));
+    draft.logs.push(createLog(draft.tick, 'user', 'info', line(`Water change: ${percent}`), { event: 'water-changed', tapKh: source.tapKh }));
   });
 
-  return { state: newState, message: logText(line(`Changed ${percent} water`)) };
+  return done(newState, logText(line(`Changed ${percent} water`)));
 }

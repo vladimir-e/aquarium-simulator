@@ -197,13 +197,15 @@ export type DeviceSet = {
   [D in DeviceId]: { event: 'device-set'; device: D; changes: Turned<DeviceSettings[D]>[] };
 }[DeviceId];
 
-/** What a keeper set or built, as its log entry tells it: the event and what goes with it. */
+/** What a keeper set, built or poured in, as its log entry tells it: the event and what goes with it. */
 export type Alteration =
   | DeviceSet
   | { event: 'room-set'; changes: Turned<RoomSettings>[] }
   | { event: 'tap-set'; changes: Turned<TapSettings>[] }
   | { event: 'hardscape-placed' | 'hardscape-lifted' | 'hardscape-reset'; pieces: HardscapeItemSpec[] }
-  | { event: 'bed-laid'; from: SubstrateType; to: SubstrateType };
+  | { event: 'bed-laid'; from: SubstrateType; to: SubstrateType }
+  /** At the KH of the water brought, dKH. The volume taken out is the line's first quantity. */
+  | { event: 'water-changed'; tapKh: number };
 
 export interface PlaceHardscapeAction extends BaseAction {
   type: 'placeHardscape';
@@ -253,11 +255,15 @@ export type Action =
   | ResetHardscapeAction
   | LayBedAction;
 
+/** What came of an action: the tank changed, it stood as asked already, or it would not take it. */
+export type ActionOutcome = 'done' | 'idle' | 'refused';
+
 /**
  * Result of applying an action to simulation state.
  */
 export interface ActionResult {
-  /** Updated simulation state */
+  outcome: ActionOutcome;
+  /** The tank after it; the very state handed in unless the outcome is `done` */
   state: SimulationState;
   /** Human-readable message describing what happened */
   message: string;

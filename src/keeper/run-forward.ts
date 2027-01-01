@@ -69,8 +69,8 @@ export function openKeeper(
         message: result.message,
         ...(set && { set: { event: set.event, device: set.device, changes: set.changes } as DeviceSet }),
       };
-      if (result.state !== state) onChore(mark, false);
-      else if (result.refused && !alreadyOut) onChore(mark, true);
+      if (result.outcome === 'done') onChore(mark, false);
+      else if (result.outcome === 'refused' && !alreadyOut) onChore(mark, true);
       state = result.state;
     }
     return state;

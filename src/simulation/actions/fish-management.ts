@@ -18,6 +18,7 @@ import { colonyMass } from '../livestock/colonies/body.js';
 import { countFry, fishLifeStage, fishMass } from '../systems/fish-body.js';
 import { sum } from '../core/sum.js';
 import { clutchesWithMothers } from '../systems/clutch.js';
+import { done, idle, refused } from './result.js';
 import type { ActionResult, AddFishAction, RemoveFishAction } from './types.js';
 
 /**
@@ -120,12 +121,12 @@ export function addFish(state: SimulationState, action: AddFishAction): ActionRe
   const { species, sex } = action;
 
   if (sex !== undefined && !FISH_SEXES.includes(sex)) {
-    return { state, message: `Unknown sex: ${sex} (must be ${FISH_SEXES.join(' or ')})` };
+    return refused(state, `Unknown sex: ${sex} (must be ${FISH_SEXES.join(' or ')})`);
   }
 
   const capacity = checkFishCapacity(state, species, action.size);
   if (!capacity.ok) {
-    return { state, message: capacity.message };
+    return refused(state, capacity.message);
   }
   const size = action.size ?? shopSize(species);
   const speciesData = FISH_SPECIES_DATA[species];
@@ -144,10 +145,7 @@ export function addFish(state: SimulationState, action: AddFishAction): ActionRe
     );
   });
 
-  return {
-    state: newState,
-    message: `Added ${speciesData.name}`,
-  };
+  return done(newState, `Added ${speciesData.name}`);
 }
 
 /**
@@ -162,10 +160,7 @@ export function removeFish(
   // Find the fish
   const fishIndex = state.fish.findIndex((f) => f.id === fishId);
   if (fishIndex === -1) {
-    return {
-      state,
-      message: 'Fish not found',
-    };
+    return refused(state, 'Fish not found');
   }
 
   const fish = state.fish[fishIndex];
@@ -185,10 +180,7 @@ export function removeFish(
     );
   });
 
-  return {
-    state: newState,
-    message: `Removed ${speciesData.name}`,
-  };
+  return done(newState, `Removed ${speciesData.name}`);
 }
 
 /**
@@ -202,10 +194,7 @@ export function sellFry(state: SimulationState): ActionResult {
   const fryCount = countFry(state.fish);
 
   if (fryCount === 0) {
-    return {
-      state,
-      message: 'No fry to sell',
-    };
+    return idle(state, 'No fry to sell');
   }
 
   const newState = produce(state, (draft) => {
@@ -224,8 +213,5 @@ export function sellFry(state: SimulationState): ActionResult {
     );
   });
 
-  return {
-    state: newState,
-    message: `Sold ${fryCount} fry`,
-  };
+  return done(newState, `Sold ${fryCount} fry`);
 }

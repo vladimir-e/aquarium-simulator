@@ -50,8 +50,8 @@ export const stockingOf = ({ life }: Recipe): Recipe['life'] => life.filter(({ a
 const stockedAtOnce = (recipe: Recipe): Grown =>
   stockingOf(recipe).reduce<Grown>(
     ({ state, refusals }, { action }) => {
-      const { state: next, message, refused } = doChore(state, action);
-      return { state: next, refusals: refused ? [...refusals, { tick: 0, type: action.type, message }] : refusals };
+      const { state: next, message, outcome } = doChore(state, action);
+      return { state: next, refusals: outcome === 'refused' ? [...refusals, { tick: 0, type: action.type, message }] : refusals };
     },
     { state: emptyTank(recipe), refusals: [] }
   );

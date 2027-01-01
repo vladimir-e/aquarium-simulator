@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import type { Session } from '../session.js';
-import { main } from '../sim.js';
+import { buildAction, main } from '../sim.js';
 
 const store = vi.hoisted((): { session?: unknown } => ({}));
 
@@ -54,6 +54,61 @@ describe('a session on the command line', () => {
       { event: 'room-set', changes: [{ setting: 'roomTemperature', to: 18 }] },
       { event: 'tap-set', changes: [{ setting: 'tapKh', to: 9 }] },
     ]);
+  });
+
+  it('switches a device by the word', () => {
+    const isOn = (): boolean => session().state.equipment.heater.enabled;
+    for (const [word, on] of [['off', false], ['on', true], ['false', false], ['true', true]] as const) {
+      sim(`action setDevice heater enabled=${word}`);
+      expect(isOn()).toBe(on);
+    }
+    for (const word of ['TRUE', '1', 'no']) expect(() => sim(`action setDevice heater enabled=${word}`)).toThrow(/on or off/);
+  });
+
+  it('builds the tank, and changes its water with water of its own', () => {
+    sim('action layBed aqua_soil');
+    sim('action placeHardscape driftwood wood');
+    sim('action placeHardscape neutral_rock rock');
+    sim('action liftHardscape rock');
+    sim('action resetHardscape');
+    sim('action waterChange 40 tapKh=17');
+    const { equipment, logs } = session().state;
+    expect(equipment.substrate.type).toBe('aqua_soil');
+    expect(equipment.hardscape.items).toMatchObject([{ id: 'wood', type: 'driftwood' }]);
+    expect(logs.slice(-6)).toMatchObject([
+      { event: 'bed-laid', to: 'aqua_soil' },
+      { event: 'hardscape-placed', pieces: [{ id: 'wood', type: 'driftwood' }] },
+      { event: 'hardscape-placed', pieces: [{ id: 'rock', type: 'neutral_rock' }] },
+      { event: 'hardscape-lifted', pieces: [{ id: 'rock' }] },
+      { event: 'hardscape-reset', pieces: [{ id: 'wood' }] },
+      { event: 'water-changed', tapKh: 17 },
+    ]);
+    expect(sim('action liftHardscape rock')).toMatch(/wood/);
+  });
+
+  it.each([
+    'setDevice light schedule=:8',
+    'setDevice light schedule=10:',
+    'setDevice light schedule=10:8:5',
+    'setDevice light schedule=10',
+    'setDevice heater wattage=',
+    'waterChange 40 8',
+    'waterChange 40 tapGh=8',
+    'waterChange 40 tapKh=8 vacuum=1',
+    'waterChange 40 tapKh=hard',
+    'layBed',
+    'layBed sand gravel',
+    'placeHardscape driftwood',
+    'liftHardscape',
+    'resetHardscape wood',
+  ])('takes no %s', (line) => {
+    const { state } = session();
+    expect(() => sim(`action ${line}`)).toThrow();
+    expect(session().state).toBe(state);
+  });
+
+  it('takes no blank for a number', () => {
+    expect(() => buildAction('setDevice', ['heater', 'wattage= '])).toThrow(/setting/);
   });
 
   it('leaves the tank as it was where a setting makes no sense', () => {

@@ -23,7 +23,6 @@ export type Happening =
   | 'plant-propagated' // its offshoot buffer bought a new unit — a runner, plantlet or rhizome branch
   | 'algae-died' // a bloom there was any of to see died back at condition 0, stating the coverage it took
   | 'fry-sold' // the sell-fry action removed every fry at once
-  | 'water-changed' // a water change, the volume taken out its first quantity
   | 'fed'; // a feeding by hand, the food put in its first quantity
 
 /** Every event, those of an `Alteration` among them: their entries carry what was altered as data. */
@@ -79,7 +78,7 @@ export function measured(
     quantities.push(value);
     return `${text}{${quantities.length - 1}}${part}`;
   });
-  return { message, quantities };
+  return quantities.length > 0 ? { message, quantities } : { message };
 }
 
 export type QuantityFormat = (quantity: LogQuantity) => string;

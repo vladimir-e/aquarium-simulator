@@ -7,6 +7,7 @@ import { produce } from 'immer';
 import type { SimulationState } from '../state.js';
 import { createLog } from '../core/logging.js';
 import { NUTRIENTS, type NutrientVector } from '../core/nutrients.js';
+import { done, refused } from './result.js';
 import type { ActionResult, RootTabAction } from './types.js';
 
 /** mg of each nutrient one root tab pushes into the bed. */
@@ -33,13 +34,13 @@ export function rootTab(state: SimulationState, action: RootTabAction): ActionRe
   const { count } = action;
 
   if (!Number.isInteger(count) || count < 1) {
-    return { state, message: 'Root tabs go in whole: push 1 or more' };
+    return refused(state, 'Root tabs go in whole: push 1 or more');
   }
   if (count > MAX_ROOT_TABS) {
-    return { state, message: `Maximum is ${MAX_ROOT_TABS} tabs at once to prevent accidents` };
+    return refused(state, `Maximum is ${MAX_ROOT_TABS} tabs at once to prevent accidents`);
   }
   if (!canRootTab(state)) {
-    return { state, message: 'No bed to push a root tab into' };
+    return refused(state, 'No bed to push a root tab into');
   }
 
   const tabs = `${count} root tab${count === 1 ? '' : 's'}`;
@@ -48,5 +49,5 @@ export function rootTab(state: SimulationState, action: RootTabAction): ActionRe
     draft.logs.push(createLog(draft.tick, 'user', 'info', `Pushed ${tabs} into the bed`));
   });
 
-  return { state: newState, message: `Pushed ${tabs}` };
+  return done(newState, `Pushed ${tabs}`);
 }

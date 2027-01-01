@@ -155,7 +155,7 @@ describe('tallies', () => {
 
   it('adds up the volume every change took out', () => {
     const change = (volume: number): LogEntry =>
-      createLog(1, 'user', 'info', measured`Water change (removed ${liters(volume)}, added ${liters(99)})`, 'water-changed');
+      createLog(1, 'user', 'info', measured`Water change (removed ${liters(volume)}, added ${liters(99)})`, { event: 'water-changed', tapKh: 4 });
     expect(tallied(change(10), change(2.5)).waterChangedL).toBe(12.5);
   });
 

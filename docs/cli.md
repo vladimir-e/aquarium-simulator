@@ -115,17 +115,23 @@ npx tsx src/cli/sim.ts trace --fields=temp,ph,kh,gh,tan,no3 --every=1d
 
 npx tsx src/cli/sim.ts action feed 0.5
 npx tsx src/cli/sim.ts action waterChange 40
+npx tsx src/cli/sim.ts action waterChange 40 tapKh=8  # with water of its own KH, the tap left as it is
 npx tsx src/cli/sim.ts action dose 1
 npx tsx src/cli/sim.ts action rootTab 2
 npx tsx src/cli/sim.ts action doseAmmonia 2      # ppm of total ammonia
 npx tsx src/cli/sim.ts action filterClean tap    # or tank
 npx tsx src/cli/sim.ts action mediaSwap 0.5      # share of the media, all of them by default
 
-npx tsx src/cli/sim.ts action setDevice filter enabled=false
+npx tsx src/cli/sim.ts action setDevice filter enabled=off    # or on
 npx tsx src/cli/sim.ts action setDevice heater targetTemperature=27 wattage=200
 npx tsx src/cli/sim.ts action setDevice light schedule=10:8    # from 10:00 for 8 h
 npx tsx src/cli/sim.ts action setRoom roomTemperature=18 roomHumidity=40
 npx tsx src/cli/sim.ts action setTap tapKh=6 tapGh=8
+
+npx tsx src/cli/sim.ts action layBed aqua_soil                   # none leaves bare glass
+npx tsx src/cli/sim.ts action placeHardscape driftwood my-wood   # its type, and an id to lift it by
+npx tsx src/cli/sim.ts action liftHardscape my-wood              # an id it does not have names those it has
+npx tsx src/cli/sim.ts action resetHardscape                     # every piece lifted and set back fresh
 
 npx tsx src/cli/sim.ts smoke   # end-to-end wiring check
 ```

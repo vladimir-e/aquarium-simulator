@@ -96,6 +96,13 @@ describe('waterChange', () => {
     expect(after.resources.nitrate).toBeCloseTo(before.resources.nitrate * 0.75, 10);
   });
 
+  it('logs the KH of the water it was filled with: the tap’s, or its own', () => {
+    const before = tank();
+    const filledAt = (tapKh?: number): unknown => waterChange(before, { type: 'waterChange', amount: 0.25, tapKh }).state.logs.at(-1);
+    expect(filledAt()).toMatchObject({ event: 'water-changed', tapKh: before.environment.tapKh });
+    expect(filledAt(17)).toMatchObject({ event: 'water-changed', tapKh: 17 });
+  });
+
   it('logs and reports the share and both volumes', () => {
     const result = change(tank({ water: 90 }), 0.25);
     const log = result.state.logs.find((l) => l.source === 'user' && l.message.includes('Water change'));
