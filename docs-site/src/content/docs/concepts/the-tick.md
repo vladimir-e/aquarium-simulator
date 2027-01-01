@@ -63,10 +63,12 @@ the part of it where several share one:
 | Rot, the oxygen airless rot owes, settling and what the filter traps | Food, waste, bodies, mulm, filter debris — the pool it came out of |
 | Feeding, scavenging | Fish, colonies |
 
+What passes between the bed and the water is two transfers under one cause, one
+on each side; what roots take is the bed's alone.
+
 A **ledger** reads one stock's hour off them: what fed it and what drained it, by
-cause, closing on what the stock moved by. What no transfer carries it reads as a
-difference, and names from the same list: what a keeper did before the hour ran
-has a row of its own, and so has what roots took from the bed.
+cause, closing on what the stock moved by. What a keeper did before the hour ran
+no transfer carries: it is read as a difference, on a row of its own.
 
 Transfers are not kept in a history. A state holds its own draws, so the hours
 after a stored one are replayed from it, given the same acts,
