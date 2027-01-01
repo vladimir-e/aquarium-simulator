@@ -18,12 +18,13 @@ const sectionOf = (page: Page, place: string): Locator => page.locator(`.page [d
 /** Where a section's top stands under the page's own. */
 const topOf = async (page: Page, place: string): Promise<number> => (await sectionOf(page, place).boundingBox())!.y - (await book(page).boundingBox())!.y;
 
-async function isAt(page: Page, place: string): Promise<void> {
-  await expect(page.locator('main[data-in]')).toHaveCount(1);
-  await expect.poll(async () => (await book(page).boundingBox())!.x).toBe(372);
-  await expect(page.locator(`.index [data-row="${place}"]`)).toHaveAttribute('aria-current', 'true');
-  await expect(page).toHaveURL(new RegExp(`/${place}$`));
-  await expect
+async function isAt(page: Page, place: string, timeout?: number): Promise<void> {
+  const settles = timeout === undefined ? expect : expect.configure({ timeout });
+  await settles(page.locator('main[data-in]')).toHaveCount(1);
+  await settles.poll(async () => (await book(page).boundingBox())!.x).toBe(372);
+  await settles(page.locator(`.index [data-row="${place}"]`)).toHaveAttribute('aria-current', 'true');
+  await settles(page).toHaveURL(new RegExp(`/${place}$`));
+  await settles
     .poll(async () => {
       const top = await topOf(page, place);
       return top >= -2 && top < 160 ? 'in sight' : top;
@@ -151,12 +152,23 @@ const slowed = async (page: Page, rate: number): Promise<void> => {
   await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate });
 };
 
-/** What a jump was aimed at is at the page's top edge, and stays there. */
+/** What a slowed machine has to end a move in, ms. */
+const SLOW = 20_000;
+
+/** What a jump was aimed at comes to the page's top edge, and stays there for a second. */
 async function endsAt(page: Page, target: Locator): Promise<void> {
-  const off = async (): Promise<number> => Math.round(Math.abs((await target.boundingBox())!.y - (await book(page).boundingBox())!.y));
-  await expect.poll(off, { timeout: 20_000 }).toBe(0);
-  await page.waitForTimeout(1200);
-  expect(await off()).toBe(0);
+  let since: number | null = null;
+  await expect
+    .poll(
+      async () => {
+        const off = Math.round(Math.abs((await target.boundingBox())!.y - (await book(page).boundingBox())!.y));
+        since = off === 0 ? (since ?? Date.now()) : null;
+        if (since === null) return `${off} px off`;
+        return Date.now() - since < 1000 ? 'just there' : 'there';
+      },
+      { timeout: SLOW, intervals: [100] }
+    )
+    .toBe('there');
 }
 
 const stretchOf = (page: Page, lens: string): Locator => page.locator(`.page [data-stretch="${lens}"]`);
@@ -164,7 +176,7 @@ const stretchOf = (page: Page, lens: string): Locator => page.locator(`.page [da
 test('on a slow machine a lens’s name, a row deep in Life and a link each end at the top of the page', async ({ page }) => {
   test.setTimeout(180_000);
   await page.goto(`/#/tank/${TANK}/no2`);
-  await isAt(page, 'no2');
+  await isAt(page, 'no2', SLOW);
   await slowed(page, 8);
   const index = page.locator('.index');
   for (const id of ['life', 'cycle', 'water'] as const) {
@@ -175,15 +187,15 @@ test('on a slow machine a lens’s name, a row deep in Life and a link each end 
   await index.getByRole('button', { name: 'Life', exact: true }).click();
   await index.locator('[data-row="plant_cond"]').click();
   await endsAt(page, sectionOf(page, 'plant_cond'));
-  await isAt(page, 'plant_cond');
+  await isAt(page, 'plant_cond', SLOW);
   await index.getByRole('button', { name: 'Buffer', exact: true }).click();
   await index.locator('[data-row="gh"]').click();
   await endsAt(page, sectionOf(page, 'gh'));
   await sectionOf(page, 'gh').getByRole('navigation', { name: 'It moves' }).getByRole('button').last().click();
-  await expect(page).toHaveURL(new RegExp(`/(${Object.keys(PLANTS).join('|')})$`), { timeout: 20_000 });
+  await expect(page).toHaveURL(new RegExp(`/(${Object.keys(PLANTS).join('|')})$`), { timeout: SLOW });
   const plant = page.url().split('/').at(-1)!;
   await endsAt(page, sectionOf(page, plant));
-  await isAt(page, plant);
+  await isAt(page, plant, SLOW);
 });
 
 test('a jump the machine stalls on, for longer than a glide takes, still ends where it was aimed', async ({ page }) => {
