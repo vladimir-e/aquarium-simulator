@@ -2,7 +2,7 @@ import { performance } from 'node:perf_hooks';
 import { dayOf } from '../../keeper/index.js';
 import { growPreset, type Grown, type Recipe } from '../../presets/authoring.js';
 import { invokedDirectly } from '../entry.js';
-import { CACHED_RECIPES, driftFrom, readSaved, save, stampOf } from './cache.js';
+import { CACHED_RECIPES, driftFrom, dropSourcesStamp, readSaved, save, sourcesStand, stampOf, stampSources } from './cache.js';
 
 const out = (text: string): void => {
   process.stdout.write(`${text}\n`);
@@ -22,35 +22,39 @@ const refusalsOf = ({ refusals }: Grown): string[] => [
 ];
 
 /** What parts a recipe's saved tank from the one it grows today. */
-function staleness(recipe: Recipe, grown: Grown): string[] {
-  const saved = readSaved(recipe.id);
+function staleness(recipe: Recipe, grown: Grown, src?: string): string[] {
+  const saved = readSaved(recipe.id, src);
   if (saved === undefined) return ['was never grown'];
-  if (saved.stamp !== stampOf(recipe)) return ['was saved for another recipe, state version or engine'];
+  if (saved.stamp !== stampOf(recipe)) return ['was saved for another recipe or state version'];
   const moved = driftFrom(saved, grown.state);
   return moved.length === 0 ? [] : [`grows differently now, in ${moved.length} place(s): ${moved.slice(0, 3).join('; ')}`];
 }
 
 /** Grows a recipe, to save it or to hold it against the one saved, and answers what was done and what is wrong. */
-export function growOne(recipe: Recipe, checking: boolean): { done: string; faults: string[] } {
+export function growOne(recipe: Recipe, checking: boolean, src?: string): { done: string; faults: string[] } {
   const grown = growPreset(recipe);
   const refusals = refusalsOf(grown);
-  if (checking) return { done: 'as saved', faults: [...staleness(recipe, grown), ...refusals] };
+  if (checking) return { done: 'as saved', faults: [...staleness(recipe, grown, src), ...refusals] };
   return refusals.length > 0
     ? { done: 'not saved', faults: refusals }
-    : { done: `${(save(recipe, grown.state) / 1024).toFixed(0)} KB`, faults: [] };
+    : { done: `${(save(recipe, grown.state, src) / 1024).toFixed(0)} KB`, faults: [] };
 }
 
-export function presetsCommand(argv: string[]): void {
+export function presetsCommand(argv: string[], src?: string): void {
   const flags = argv.filter((arg) => arg.startsWith('--'));
   if (flags.some((flag) => flag !== '--check')) throw new Error(`presets takes --check and recipe ids, got ${flags.join(' ')}.`);
   const checking = flags.length > 0;
   const recipes = pick(argv.filter((arg) => !arg.startsWith('--')));
 
+  const stood = sourcesStand(src);
+  // Dropped before the first tank is saved, so a run that stops half way leaves no stamp a mixed shelf could be trusted by.
+  if (!stood && !checking) dropSourcesStamp(src);
+
   const started = performance.now();
   let failed = 0;
   for (const recipe of recipes) {
     const from = performance.now();
-    const { done, faults } = growOne(recipe, checking);
+    const { done, faults } = growOne(recipe, checking, src);
     const told = faults.length > 0 ? faults.join('\n  ') : done;
     if (faults.length > 0) failed++;
     out(`${recipe.id.padEnd(18)}${`${recipe.age} d`.padStart(6)}${((performance.now() - from) / 1000).toFixed(1).padStart(7)} s  ${told}`);
@@ -59,6 +63,10 @@ export function presetsCommand(argv: string[]): void {
   if (failed > 0) {
     throw new Error(`${failed} tank(s) ${checking ? 'out of date, or refusing their recipe. Run "npm run presets"' : 'refuse their recipe'}.`);
   }
+  if (stood) return;
+  if (checking) throw new Error('The saved tanks are stamped for other sources. Run "npm run presets".');
+  if (recipes.length === CACHED_RECIPES.length) stampSources(src);
+  else out('The other tanks are still of other sources: run "npm run presets" to grow and stamp them all.');
 }
 
 if (invokedDirectly(import.meta.url)) {

@@ -1,13 +1,20 @@
-import { describe, it, expect } from 'vitest';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { PRESETS } from '../../presets/index.js';
-import { CACHED_RECIPES, openGrown, readSaved, stampOf } from '../presets/cache.js';
+import { CACHED_RECIPES, SOURCES_STAMP, openGrown, readSaved, save, sourcesStand, stampOf, stampSources } from '../presets/cache.js';
 import { growOne, presetsCommand } from '../presets/command.js';
 import { drift } from '../presets/drift.js';
 
 const [bare] = PRESETS;
 
 describe('the saved tanks', () => {
-  it.each(CACHED_RECIPES.map((recipe) => [recipe.id, recipe] as const))('hold %s as its recipe and the engine stand', (id, recipe) => {
+  it('are of the sources as they stand', () => {
+    expect(sourcesStand(), 'the engine has changed since the saved tanks were grown: run npm run presets').toBe(true);
+  });
+
+  it.each(CACHED_RECIPES.map((recipe) => [recipe.id, recipe] as const))('hold %s as its recipe stands', (id, recipe) => {
     expect(readSaved(id)?.stamp, `${id} is out of date: run npm run presets`).toBe(stampOf(recipe));
   });
 
@@ -33,10 +40,53 @@ describe('a stamp', () => {
   });
 });
 
-describe('openGrown', () => {
-  it('reads the saved tank, and grows one the saved tank is not of', () => {
-    expect(openGrown(bare!).state).toEqual(readSaved('bare')!.state);
-    expect(openGrown({ ...bare!, age: 1 }).state.tick).toBe(24);
+describe('on a shelf of its own', () => {
+  const CONFLICT = '<<<<<<< HEAD\nours\n=======\ntheirs\n>>>>>>> other\n';
+  let src: string;
+  const write = (path: string, text: string): void => {
+    mkdirSync(dirname(join(src, path)), { recursive: true });
+    writeFileSync(join(src, path), text);
+  };
+
+  beforeEach(() => {
+    src = mkdtempSync(join(tmpdir(), 'presets-'));
+    vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    rmSync(src, { recursive: true, force: true });
+  });
+
+  it('a saved tank is opened under its own recipe and sources, and grown under any other', () => {
+    const marked = { ...readSaved('bare')!.state, tick: 7 };
+    save(bare!, marked, src);
+    expect(openGrown(bare!, src).state.tick).toBe(0);
+
+    stampSources(src);
+    expect(openGrown(bare!, src).state).toEqual(marked);
+    expect(openGrown({ ...bare!, age: 1 }, src).state.tick).toBe(24);
+
+    write(SOURCES_STAMP, CONFLICT);
+    expect(openGrown(bare!, src).state.tick).toBe(0);
+  });
+
+  it('a tank in conflict is grown over, and read by nothing else', () => {
+    write('presets/grown/bare.json', CONFLICT);
+    stampSources(src);
+    expect(() => readSaved('bare', src)).toThrow(SyntaxError);
+    expect(() => presetsCommand(['bare', '--check'], src)).toThrow(SyntaxError);
+
+    presetsCommand(['bare'], src);
+    expect(readSaved('bare', src)).toEqual(readSaved('bare'));
+    expect(sourcesStand(src)).toBe(true);
+  });
+
+  it('growing some of the tanks for other sources leaves none of them stamped', () => {
+    write(SOURCES_STAMP, CONFLICT);
+    presetsCommand(['bare'], src);
+    expect(() => readFileSync(join(src, SOURCES_STAMP))).toThrow(/ENOENT/);
+    expect(() => presetsCommand(['bare', '--check'], src)).toThrow(/other sources/);
   });
 });
 

@@ -4,9 +4,9 @@
 
 ## Presets
 
-`npm run presets` grows every recipe — the presets, and the scenarios' own tanks — from an empty tank to its age and saves it, in about half a minute. Each is stamped with its recipe, the state version and a hash of the sources that grew it; one that grows as it was saved takes the new stamp and nothing else. `npm run presets:check` grows them all again and fails if one no longer matches; two builds of Node may differ in a float's last bits, so it lets a part in a billion go. Either fails on a life that asks for a chore its tank refuses. Both take recipe ids: `npm run presets -- community hot`.
+`npm run presets` grows every recipe — the presets, and the scenarios' own tanks — from an empty tank to its age and saves it, in about half a minute. Each is stamped with its recipe and the state version, and `src/presets/grown.stamp` holds one hash of the sources they were all grown under; a tank that grows as it was saved is left as it is. `npm run presets:check` grows them all again and fails if one no longer matches; two builds of Node may differ in a float's last bits, so it lets a part in a billion go. Either fails on a life that asks for a chore its tank refuses. Both take recipe ids: `npm run presets -- community hot`.
 
-Run it after any edit to the engine, the readings, the keeper or the presets, and commit what it saves: the unit tests fail until it is run.
+Run it after any edit to the engine, the readings, the keeper or the presets, and commit what it saves: the unit tests fail until it is run. Name no recipe then, as only a run of them all writes the sources' hash. A merge conflict in that file or in a saved tank is resolved by running it again.
 
 ## Validation
 

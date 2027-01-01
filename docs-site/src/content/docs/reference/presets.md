@@ -66,10 +66,11 @@ the chores of its life the tank refused.
 | `npm run presets` | Grows every recipe and saves its tank. Name some to grow only those |
 | `npm run presets:check` | Grows every recipe again and compares it with the tank saved |
 
-A saved tank is stamped with its recipe, the version of its state and a hash of
-the code that grew it, and the test suite fails when a stamp no longer matches.
-Any edit to the engine breaks it, a changed constant among them, and growing
-the presets again mends it. The check proves the saved states too: it grows
+A saved tank is stamped with its recipe and the version of its state, and one
+hash kept beside them all covers the code that grew them. The test suite fails
+when either no longer matches. Any edit to the engine breaks the hash, a changed
+constant among them, and growing every preset again mends it; a tank that grows
+the same keeps its file. The check proves the saved states too: it grows
 each tank and compares.
 Both commands fail on a life that asks for a chore its tank refuses.
 
