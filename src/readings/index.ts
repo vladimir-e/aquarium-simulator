@@ -29,6 +29,24 @@ import {
   type TunableConfig,
 } from '../simulation/index.js';
 
+export {
+  DEPLETED_PPM,
+  EMPTY_TABS,
+  SICK_LOSS_PER_DAY,
+  bandsFor,
+  comfortRange,
+  edgesFor,
+  type AnimalSpecies,
+  type Band,
+  type Bands,
+  type ComfortEnd,
+  type ComfortReading,
+  type Edge,
+  type Edges,
+  type Household,
+  type Range,
+  type Side,
+} from './bands.js';
 export { isCycled } from './biofilter.js';
 export { plantingStores, type LowestStore, type PlantingStores, type PoolStores } from './stores.js';
 export {

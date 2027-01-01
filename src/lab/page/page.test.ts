@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { COLONY_SPECIES, DEFAULT_CONFIG, applyAction, fishLifeStage, fishSize, freeAmmoniaPpm, getDkh, getPh } from '../../index.js';
-import { TABLE, bandOf, type Band } from '../../cli/scenarios/readings.js';
 import { PRESETS } from '../../presets/index.js';
-import { READINGS, READING_IDS, type ReadingId } from '../../readings/index.js';
+import { READINGS, READING_IDS, bandsFor, type ReadingId } from '../../readings/index.js';
 import { edgesOf } from '../bands/bands.js';
 import { GAUGES, GAUGE_IDS, gaugeOf, type Gauge } from '../bands/gauges.js';
 import { drawingOf } from '../draw/catalogue.js';
@@ -121,9 +120,9 @@ it('the figures in its words that no species has are the engine’s own', () => 
   const [young] = tankOf({}, { type: 'addFish', species: 'angelfish', size: 30 }).fish;
   const at = (size: number): typeof young & object => ({ ...young!, budget: { ...young!.budget, structure: young!.budget.structure * (size / fishSize(young!)) ** 3 } });
   expect([49, 51].map((size) => fishLifeStage(at(size)))).toEqual(['fry', 'juvenile']);
-  const band = (id: ReadingId): Band => bandOf(TABLE.find((row) => row.id === id)!, { ammonia: 0, nitrite: 0, nitrate: 0, co2: 0 })!;
-  expect(WORDS.shade.against).toContain(`${100 * band('shade').green[1]}%`);
-  expect(WORDS.floor_par.against).toContain(`under ${band('floor_par').amber[0]} the floor is dark`);
+  const bands = bandsFor(tankOf({}), DEFAULT_CONFIG);
+  expect(WORDS.shade.against).toContain(`${100 * bands.shade!.green[1]}%`);
+  expect(WORDS.floor_par.against).toContain(`under ${bands.floor_par!.amber[0]} the floor is dark`);
 });
 
 it('what a reading moves leads to a creature that is here, or to a reading this tank has', () => {

@@ -15,8 +15,5 @@ export const Co2Resource: ResourceDefinition<'co2'> = {
   defaultValue: 0, // Filled in balance with the room's air at its starting temperature
   precision: 1,
   format: (value: number) => `${value.toFixed(1)} mg/L`,
-  // Safe range: optimal for planted tanks without harming fish
-  safeRange: { min: 10, max: 30 },
   // Stress range: low CO2 (plants struggle) or high (fish stress)
-  stressRange: { min: 5, max: 10 },
 };

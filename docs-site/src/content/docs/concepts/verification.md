@@ -124,6 +124,7 @@ keeper, and without the water changes its nitrate climbs to several times as muc
 
 ## Source
 
-The scenario table and its bands live under `src/cli/scenarios/`, the validation
-cases under `src/cli/validate/`, the invariant tests under
-`src/simulation/tests/`, and the constants under `src/simulation/config/`.
+The bands live under `src/readings/`, the scenario table and what each preset
+asks over them under `src/cli/scenarios/`, the validation cases under
+`src/cli/validate/`, the invariant tests under `src/simulation/tests/`, and the
+constants under `src/simulation/config/`.

@@ -1,6 +1,6 @@
 import type { TunableConfig } from '../../simulation/config/index.js';
-import { READINGS } from '../../readings/index.js';
-import { TABLE, banded, labelOf, shareOf, within, type Grade, type Range, type TableId } from '../scenarios/readings.js';
+import { READINGS, type Range } from '../../readings/index.js';
+import { TABLE, banded, labelOf, shareOf, within, type Grade, type TableId } from '../scenarios/readings.js';
 import type { ScenarioResult } from '../scenarios/run.js';
 import { faultOf, type Check } from './check.js';
 import { faultsIn } from './life.js';

@@ -1,16 +1,10 @@
 import { alertLines, canRootTab, getPpm, plantNitrateEdge, type SimulationState } from '../simulation/index.js';
 import { FORMS_OF, NUTRIENTS, type Nutrient, type TunableConfig } from '../simulation/config/index.js';
-import { READINGS, type PlantingStores, type PoolStores, type ReadingId } from '../readings/index.js';
+import { DEPLETED_PPM, EMPTY_TABS, READINGS, type PlantingStores, type PoolStores, type ReadingId } from '../readings/index.js';
 
 const READING_OF = { nitrate: 'no3', phosphate: 'po4', potassium: 'k', iron: 'fe' } as const satisfies Record<Nutrient, ReadingId>;
 
 const nameOf = (nutrient: Nutrient): string => READINGS[READING_OF[nutrient]].name;
-
-/** Under this the water holds none of a nutrient: masses drain toward zero and never onto it. */
-const DEPLETED_PPM = 0.001;
-
-/** Root tabs' worth under which a bed is empty. */
-const EMPTY_TABS = 0.05;
 
 function waterShortage({ resources }: SimulationState, stores: PoolStores): string | null {
   const isDepleted = (n: Nutrient): boolean => FORMS_OF[n].every((form) => getPpm(resources[form], resources.water) <= DEPLETED_PPM);

@@ -1,9 +1,8 @@
 import type { SimulationState } from '../../simulation/index.js';
-import type { ToxinVector, TunableConfig } from '../../simulation/config/index.js';
-import { alertLines } from '../../simulation/livestock/tolerance.js';
+import type { TunableConfig } from '../../simulation/config/index.js';
 import { SAMPLE_HOUR, dayOf, historyOf, joinHistory, runForward, type History, type Mark, type RunLength, type RunOptions } from '../../keeper/index.js';
 import { toFahrenheit } from '../units.js';
-import { TABLE, gradeReading, type Grade, type TableId, type TableReading } from './readings.js';
+import { TABLE, gradeReading, round, tableBands, type Grade, type TableBands, type TableId, type TableReading } from './readings.js';
 import { isWatched } from './schedule-flags.js';
 import { keeperOf, openTank, type Setup } from './setups.js';
 
@@ -61,11 +60,6 @@ export function sampleDays(days: number, events: readonly number[] = []): number
   return [...marks].sort((a, b) => a - b);
 }
 
-const round = (value: number, digits: number): number => {
-  const factor = 10 ** digits;
-  return Math.round(value * factor) / factor;
-};
-
 /** Opens a setup's tank and carries it forward under its keeper, for as long and as closely read as `options` say of the tank it opens. */
 export function keepTank(
   setup: Setup,
@@ -95,7 +89,7 @@ export function runScenario(setup: Setup, options: ScenarioOptions): ScenarioRes
   const traceTicksOf = (opened: SimulationState): number[] =>
     traceDay === undefined ? [] : Array.from({ length: HOURS }, (_, hour) => tickOf(opened, traceDay, hour));
 
-  const lines = new Map<number, ToxinVector>();
+  const bands = new Map<number, TableBands>();
   const { opened, ended, history, refusals } = keepTank(setup, config, (tank) => {
     const readTicks = marks.map((day) => tickOf(tank, day));
     const traceTicks = traceTicksOf(tank);
@@ -103,7 +97,7 @@ export function runScenario(setup: Setup, options: ScenarioOptions): ScenarioRes
       untilTick: Math.max(...readTicks, ...traceTicks),
       sampleAt: traceTicks,
       observe: (state): void => {
-        if (readTicks.includes(state.tick)) lines.set(state.tick, alertLines(state));
+        if (readTicks.includes(state.tick)) bands.set(state.tick, tableBands(state, config));
       },
     };
   });
@@ -123,7 +117,7 @@ export function runScenario(setup: Setup, options: ScenarioOptions): ScenarioRes
         day,
         cycled: !setup.uncycled,
         start: start === null ? null : shown(start),
-        lines: lines.get(readTicks[i]!)!,
+        bands: bands.get(readTicks[i]!)!,
         overrides: setup.bands,
       });
       return { value, grade };

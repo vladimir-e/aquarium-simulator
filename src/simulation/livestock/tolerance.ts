@@ -7,7 +7,7 @@
  * whichever comes first, so it leads them all.
  */
 
-import type { Fish, SimulationState } from '../state.js';
+import type { Colony, Fish } from '../state.js';
 import { mapToxins, type ToxinVector } from '../config/livestock.js';
 import { eFoldsPast } from '../systems/vitality.js';
 import { COLONY_SPECIES_DATA } from './colonies/species.js';
@@ -61,7 +61,13 @@ export function toxinEdges(hardiness: number, own: Partial<ToxinVector> = {}): T
 }
 
 /** ppm at which each toxin alerts in this tank: the table's edge, or the most sensitive animal's here where that is lower. */
-export function alertLines({ fish, colonies }: Pick<SimulationState, 'fish' | 'colonies'>): ToxinVector {
+export function alertLines({
+  fish,
+  colonies,
+}: {
+  fish: readonly Pick<Fish, 'species' | 'hardinessOffset'>[];
+  colonies: readonly Pick<Colony, 'species'>[];
+}): ToxinVector {
   const edgesOf = (traits: AnimalTraits, hardiness: number): ToxinVector => toxinEdges(hardiness, traits.toxinEdges);
   const edges = [
     TOXIN_EDGES,

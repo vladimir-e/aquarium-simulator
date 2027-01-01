@@ -14,7 +14,7 @@ const boundary = (...patterns) => ({
 
 const labBoundary = (...patterns) =>
   boundary(
-    { regex: '/ui(/|$)|/cli(?!/scenarios/readings\\.js$)(/|$)', message: "The lab imports nothing from the old console, and of the CLI only its readings' bands." },
+    { regex: '/(ui|cli)(/|$)', message: 'The lab imports nothing from the old console or the CLI.' },
     {
       regex: '/simulation(/|$)|/(readings|keeper|presets)(?!/index\\.js$)(/|$)',
       message: "Import the engine through its public entries: 'index.js', and the readings', the keeper's and the presets' own.",

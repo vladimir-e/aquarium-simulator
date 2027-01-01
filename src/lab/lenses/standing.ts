@@ -110,8 +110,8 @@ function edgesThrough({ state, history: { ticks, alive } }: Recorded, lost: Loss
     const edges = edgesFor({
       fish: here.filter(isFish).map((species) => ({ species, hardinessOffset: 0 })),
       colonies: here.filter(isColonySpecies).map((species) => ({ species })),
-      plants: here.filter(KINDS.plants.isOne).length,
-      liters: state.tank.capacity,
+      plants: here.filter(KINDS.plants.isOne),
+      tank: state.tank,
     });
     byWho.set(who, edges);
     return edges;

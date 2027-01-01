@@ -26,7 +26,7 @@ import { nutrientAlert } from './nutrients.js';
 import type { Session } from './session.js';
 import { cellCount } from './units.js';
 import type { History } from '../keeper/index.js';
-import { BLOOM_READING, READINGS, READING_IDS, isCycled, plantingStores, type Reading, type ReadingId } from '../readings/index.js';
+import { BLOOM_READING, READINGS, READING_IDS, SICK_LOSS_PER_DAY, isCycled, plantingStores, type Reading, type ReadingId } from '../readings/index.js';
 
 function round(value: number, digits = 2): number {
   const factor = 10 ** digits;
@@ -37,9 +37,6 @@ const marker = (flagged: boolean): string => (flagged ? ' !' : '');
 
 /** A share as a percentage, rounded down, so it never reads a line it has not reached. */
 const sharePercent = (share: number): number => Math.floor(share * 100);
-
-/** Points of condition a day an organism has to be losing to count as sick. */
-const SICK_LOSS_PER_DAY = 0.05;
 
 /** How many lose condition over the hour ahead. */
 function sick(conditions: readonly number[], ahead: readonly VitalityResult[]): string {

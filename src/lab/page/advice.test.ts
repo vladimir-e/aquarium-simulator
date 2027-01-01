@@ -397,7 +397,7 @@ describe('a device', () => {
 });
 
 describe('what to do about a place', () => {
-  const SOFT = labTankOf(tankOf({ ...HOME, tankCapacity: 20, tapKh: 0.6, tapGh: 1 }, ...fishOf(1, 'neon_tetra')));
+  const SOFT = labTankOf(tankOf({ ...HOME, tankCapacity: 20, tapKh: 0.6, tapGh: 1 }, ...fishOf(1, 'betta')));
 
   it('is limestone for soft water, and not the wood that softens it', () => {
     for (const reading of ['kh', 'gh'] as const) {

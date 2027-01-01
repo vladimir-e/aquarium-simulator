@@ -1,10 +1,9 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { performance } from 'node:perf_hooks';
 import { DEFAULT_CONFIG } from '../../simulation/config/index.js';
-import { alertLines } from '../../simulation/livestock/tolerance.js';
 import { renderDiff, type Snapshot } from './diff.js';
 import { flagOf } from './schedule-flags.js';
-import { TABLE, bandOf, dayBands, labelOf, shareOf, type DayBand, type TableReading } from './readings.js';
+import { TABLE, dayBands, labelOf, shareOf, tableBands, type DayBand, type TableReading } from './readings.js';
 import { renderHourly, renderTable, toJson } from './report.js';
 import { refusalsOf, runScenario } from './run.js';
 import { SETUPS, findSetup, type Setup } from './setups.js';
@@ -69,9 +68,9 @@ function renderBands(setups: Setup[]): string {
     const share = shareOf(r);
     return `${labelOf(r).padEnd(14)} G ${range(green)}  A ${range(amber)}${share === undefined ? '' : ` (${share})`}${until === undefined ? '' : ` to day ${until}`}  — ${why}`;
   };
-  const unstocked = alertLines({ fish: [], colonies: [] });
+  const bands = tableBands({ fish: [], colonies: [], plants: [], tank: { capacity: 1 } }, DEFAULT_CONFIG);
   const defaults = TABLE.flatMap((r) => {
-    const band = bandOf(r, unstocked);
+    const band = bands[r.id];
     return band === undefined ? [] : [line(r, band)];
   });
   const overrides = setups.flatMap((setup) => {
