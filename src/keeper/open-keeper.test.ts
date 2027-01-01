@@ -1,8 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { DEFAULT_CONFIG, createSimulation } from '../simulation/index.js';
+import { createSimulation } from '../simulation/index.js';
 import { KEEPER_HOUR, openKeeper, type Schedule } from './index.js';
-
-const config = DEFAULT_CONFIG;
 const tank = { ...createSimulation({ tankCapacity: 60 }, 1), tick: KEEPER_HOUR };
 const schedule: Schedule = [
   { on: 1, action: { type: 'dose', amountMl: 1 } },
@@ -12,7 +10,7 @@ const schedule: Schedule = [
 describe('openKeeper', () => {
   it('tells each chore with whether the tank refused it', () => {
     const onChore = vi.fn();
-    openKeeper(tank, { schedule }, config, onChore)(tank);
+    openKeeper(tank, { schedule }, onChore)(tank);
     expect(onChore.mock.calls).toEqual([
       [expect.objectContaining({ tick: KEEPER_HOUR, type: 'dose' }), false],
       [expect.objectContaining({ tick: KEEPER_HOUR, type: 'waterChange' }), true],
@@ -20,18 +18,18 @@ describe('openKeeper', () => {
   });
 
   it('does the same chores with nobody to tell', () => {
-    const tended = openKeeper(tank, { schedule }, config)(tank);
+    const tended = openKeeper(tank, { schedule })(tank);
     expect(tended.resources.nitrate).toBeGreaterThan(tank.resources.nitrate);
-    expect(tended.resources).toEqual(openKeeper(tank, { schedule }, config, vi.fn())(tank).resources);
+    expect(tended.resources).toEqual(openKeeper(tank, { schedule }, vi.fn())(tank).resources);
   });
 
   it('refuses an hour no day has', () => {
-    for (const hour of [-1, 24, 7.5, NaN]) expect(() => openKeeper(tank, { schedule, hour }, config)).toThrow(RangeError);
+    for (const hour of [-1, 24, 7.5, NaN]) expect(() => openKeeper(tank, { schedule, hour })).toThrow(RangeError);
   });
 
   it('refuses a period no chore can keep', () => {
     for (const every of [0, -7, 1.5, NaN]) {
-      expect(() => openKeeper(tank, { schedule: [{ every, action: { type: 'topOff' } }] }, config)).toThrow(RangeError);
+      expect(() => openKeeper(tank, { schedule: [{ every, action: { type: 'topOff' } }] })).toThrow(RangeError);
     }
   });
 });

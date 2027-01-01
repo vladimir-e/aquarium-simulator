@@ -21,7 +21,13 @@ import { hatchling, size, stepDeb, type DebState } from '../systems/deb.js';
 import { appetite } from '../systems/digestion.js';
 import { NO_STRESS } from '../systems/reserve.js';
 import { frySize } from '../systems/fish-body.js';
-import { livestockDefaults, ZERO_TOXINS, type LivestockConfig, type ToxinVector } from '../config/livestock.js';
+import { ZERO_TOXINS, type ToxinVector } from './toxins.js';
+
+/** Days from hatching the shop sells a fish at. */
+// Farms begin to harvest livebearers at four to six months and egg-layers at
+// three to four (Leingang, "An introduction to ornamental aquaculture: part
+// II", The Fish Site). The rest is hand-set, one age for every species.
+export const SHOP_AGE_DAYS = 210;
 
 /** Per-fish hardiness offset span as a fraction of species baseline. */
 export const HARDINESS_OFFSET_SPAN = 0.15;
@@ -71,16 +77,15 @@ export function raise(species: FishSpecies, target: number, temperatureC: number
   return rear(species, temperatureC, (budget) => size(budget, p) >= target);
 }
 
-const shopSizes = new Map<string, number>();
+const shopSizes = new Map<FishSpecies, number>();
 
-/** The size a species is stocked at when none is named, in whole % of its grown length: what it reaches by `shopAgeDays`. */
-export function shopSize(species: FishSpecies, { shopAgeDays }: Pick<LivestockConfig, 'shopAgeDays'> = livestockDefaults): number {
-  const key = `${species}:${shopAgeDays}`;
-  let reached = shopSizes.get(key);
+/** The size a species is stocked at when none is named, in whole % of its grown length: what it reaches by `SHOP_AGE_DAYS`. */
+export function shopSize(species: FishSpecies): number {
+  let reached = shopSizes.get(species);
   if (reached === undefined) {
-    const { budget } = rear(species, midRangeTemperature(species), (_, hours) => hours >= shopAgeDays * HOURS_PER_DAY);
+    const { budget } = rear(species, midRangeTemperature(species), (_, hours) => hours >= SHOP_AGE_DAYS * HOURS_PER_DAY);
     reached = Math.round(size(budget, debParams(species)));
-    shopSizes.set(key, reached);
+    shopSizes.set(species, reached);
   }
   return reached;
 }

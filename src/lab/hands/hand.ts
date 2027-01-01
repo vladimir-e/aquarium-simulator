@@ -1,4 +1,4 @@
-import { DEFAULT_CONFIG, applyAction, type Action, type SimulationState } from '../../index.js';
+import { applyAction, type Action, type SimulationState } from '../../index.js';
 import type { Chore, Keeper } from '../../keeper/index.js';
 import type { Species } from '../draw/catalogue.js';
 import type { GaugeId } from '../bands/gauges.js';
@@ -49,7 +49,7 @@ export const hand = <S extends object>(made: Hand<S>): Hand => made;
 export function actAll(state: SimulationState, actions: readonly Action[]): SimulationState {
   let next = state;
   for (const action of actions) {
-    const { state: after } = applyAction(next, action, DEFAULT_CONFIG);
+    const { state: after } = applyAction(next, action);
     if (after === next) return state;
     next = after;
   }

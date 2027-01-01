@@ -1,5 +1,13 @@
 import type { StoreApi } from 'zustand';
-import { DEFAULT_CONFIG, applyAction, bloomCoverage, createSimulation, frySize, type Action, type SimulationConfig, type SimulationState } from '../index.js';
+import {
+  applyAction,
+  bloomCoverage,
+  createSimulation,
+  frySize,
+  type Action,
+  type SimulationConfig,
+  type SimulationState,
+} from '../index.js';
 import { historyOf, openKeeper, type Keeper } from '../keeper/index.js';
 import { PRESETS, type PresetId } from '../presets/index.js';
 import { passHour } from '../readings/index.js';
@@ -65,7 +73,7 @@ export function tankOf(kit: Partial<SimulationConfig>, ...actions: Action[]): Si
 
 const acted = (tank: SimulationState, ...actions: Action[]): SimulationState =>
   actions.reduce((state, action) => {
-    const { state: after } = applyAction(state, action, DEFAULT_CONFIG);
+    const { state: after } = applyAction(state, action);
     if (after === state) throw new Error(`The tank does not take ${JSON.stringify(action)}`);
     return after;
   }, tank);
@@ -78,7 +86,7 @@ export const labTankOf = (state: SimulationState, own: Partial<LabTank> = {}): L
   state,
   keeper: { schedule: [] },
   taken: [],
-  history: historyOf(state, DEFAULT_CONFIG),
+  history: historyOf(state),
   hour: null,
   day: [],
   days: noDays(),
@@ -143,7 +151,7 @@ export const livedOn = (tank: LabTank, hours: number): LabTank => (hours === 0 ?
 export const setTo = (tank: LabTank, device: DeviceId, settings: object): LabTank => handled(tank, { hand: device, settings: { ...(HANDS[device].start(tank.state, tank.keeper) as object), ...settings } });
 
 /** The hour that opens from a tank, its keeper seeing to it first. */
-export const hourFrom = (state: SimulationState, keeper: Keeper): LastHour => hourOf(passHour(state, DEFAULT_CONFIG, openKeeper(state, keeper, DEFAULT_CONFIG)));
+export const hourFrom = (state: SimulationState, keeper: Keeper): LastHour => hourOf(passHour(state, openKeeper(state, keeper)));
 
 export const BUSY_ID: PresetId = 'overcrowded';
 

@@ -4,17 +4,19 @@ import {
   buildPlantStressors,
   buildPlantBenefits,
   computePlantVitality,
+  PLANT_NITRATE_EDGE,
+  PLANT_NITRATE_STRESS_SEVERITY,
   type PlantVitalityContext,
 } from './plant-vitality.js';
 import { maxReserveDensity, repairPrice } from './reserve.js';
 import { toleranceFactor } from '../livestock/lethal.js';
-import { plantsDefaults } from '../config/plants.js';
+import { FLORA_STARVATION_SEVERITY, NUTRIENT_DEFICIENCY_SEVERITY, DROOP_EDGE, FLORA_REPAIR } from './flora.js';
 import { getGhMass, getMassFromPpm } from '../resources/helpers.js';
 import type { Plant, Resources } from '../state.js';
 import { lightAtHeight, unitOf, type CanopyLight } from '../plants/canopy.js';
 import type { VitalityFactor } from './vitality.js';
 import { withPh, type ResourceOverrides } from '../tests/resources.js';
-import { PLANT_SPECIES_DATA, type PlantSpecies } from '../plants/species.js';
+import { PLANT_SPECIES_DATA, getCo2HalfSaturation, type PlantSpecies } from '../plants/species.js';
 import { monodFactor } from '../core/kinetics.js';
 import { plantRecord, withBudget, withStores } from '../tests/plant.js';
 import { mapKinds } from '../algae/blooms.js';
@@ -88,11 +90,10 @@ function ctx(
 ): PlantVitalityContext {
   return {
     plant,
-    params: plantParams(plant.species, plantsDefaults),
+    params: plantParams(plant.species),
     fluxes,
     resources,
     waterVolume: resources.water,
-    plantsConfig: plantsDefaults,
     light: lightAtHeight(unitOf(plant), canopy, resources, 50),
   };
 }
@@ -101,7 +102,7 @@ const factor = (factors: VitalityFactor[], key: string): number => factors.find(
 
 /** The plant with its reserve at this density. */
 function fedAt(plant: Plant, e: number): Plant {
-  const p = plantParams(plant.species, plantsDefaults);
+  const p = plantParams(plant.species);
   return withBudget(plant, { reserve: e * maxReserveDensity(p) * plant.budget.structure });
 }
 
@@ -130,24 +131,24 @@ describe('buildPlantStressors', () => {
       factor(buildPlantStressors(ctx(plant, makeResources(), { ...PAID, shortfall })), 'starvation');
     expect(starved(0)).toBe(0);
     expect(starved(0.5)).toBeCloseTo(
-      0.5 * plantsDefaults.starvationSeverity * (1 - PLANT_SPECIES_DATA.monte_carlo.hardiness),
+      0.5 * FLORA_STARVATION_SEVERITY * (1 - PLANT_SPECIES_DATA.monte_carlo.hardiness),
       12
     );
   });
 
   it('charges deficiency on its stores’ Droop limit under the edge, whatever the water holds', () => {
-    const p = plantParams('monte_carlo', plantsDefaults);
+    const p = plantParams('monte_carlo');
     const charged = (fill: number, resources: ResourceOverrides = {}): number =>
       factor(buildPlantStressors(ctx(withStores(makePlant('monte_carlo'), fill), makeResources(resources))), 'nutrients');
     expect(charged(1, { potassium: 0 })).toBe(0);
     const empty = charged(0);
     expect(empty).toBeCloseTo(
-      plantsDefaults.nutrientDeficiencySeverity * (1 - PLANT_SPECIES_DATA.monte_carlo.hardiness),
+      NUTRIENT_DEFICIENCY_SEVERITY * (1 - PLANT_SPECIES_DATA.monte_carlo.hardiness),
       12
     );
     const lean = withStores(makePlant('monte_carlo'), 0.05);
     const droop = droopFactor(lean.budget, p);
-    const edge = plantsDefaults.droopEdge * fullDroopFactor(p);
+    const edge = DROOP_EDGE * fullDroopFactor(p);
     expect(droop).toBeLessThan(edge);
     expect(charged(0.05)).toBeCloseTo(empty * (1 - droop / edge), 12);
   });
@@ -156,12 +157,12 @@ describe('buildPlantStressors', () => {
     const at = (species: PlantSpecies, ppm: number): number =>
       amount(species, 'nitrate', { nitrate: getMassFromPpm(ppm, 100) });
     const edge = (species: PlantSpecies): number =>
-      plantsDefaults.nitrateEdge * toleranceFactor(PLANT_SPECIES_DATA[species].hardiness);
+      PLANT_NITRATE_EDGE * toleranceFactor(PLANT_SPECIES_DATA[species].hardiness);
 
     it('is zero up to the edge and adds the same for every doubling past it', () => {
       const e = edge('amazon_sword');
       expect(at('amazon_sword', e)).toBe(0);
-      expect(at('amazon_sword', 2 * e)).toBeCloseTo(plantsDefaults.nitrateStressSeverity * Math.LN2, 10);
+      expect(at('amazon_sword', 2 * e)).toBeCloseTo(PLANT_NITRATE_STRESS_SEVERITY * Math.LN2, 10);
       expect(at('amazon_sword', 4 * e) - at('amazon_sword', 2 * e)).toBeCloseTo(at('amazon_sword', 2 * e), 10);
     });
 
@@ -193,7 +194,7 @@ describe('buildPlantBenefits', () => {
 
   it('earns on its reserve density and its stores’ Droop limit, and nothing on a burned reserve', () => {
     const plant = makePlant('amazon_sword');
-    const p = plantParams('amazon_sword', plantsDefaults);
+    const p = plantParams('amazon_sword');
     expect(total(fedAt(plant, 0.5))).toBeCloseTo(total(plant) / 2, 12);
     expect(total(fedAt(plant, 0))).toBe(0);
     const lean = withStores(plant, 0.2);
@@ -210,7 +211,7 @@ describe('buildPlantBenefits', () => {
     expect(co2Benefit('monte_carlo', 25)).toBeGreaterThan(co2Benefit('monte_carlo', 4));
     expect(co2Benefit('monte_carlo', 4)).toBeLessThan(co2Benefit('anubias', 4));
     expect(co2Benefit('monte_carlo', 4) / co2Benefit('monte_carlo', 25)).toBeCloseTo(
-      monodFactor(4, plantsDefaults.highCo2HalfSaturation) / monodFactor(25, plantsDefaults.highCo2HalfSaturation),
+      monodFactor(4, getCo2HalfSaturation('monte_carlo')) / monodFactor(25, getCo2HalfSaturation('monte_carlo')),
       12
     );
   });
@@ -223,7 +224,7 @@ describe('computePlantVitality', () => {
 
   it('heals the points its reserve paid for, at its price per point', () => {
     const plant = makePlant('amazon_sword', { condition: 50 });
-    const price = repairPrice(plant.budget, plantParams('amazon_sword', plantsDefaults), plantsDefaults);
+    const price = repairPrice(plant.budget, plantParams('amazon_sword'), FLORA_REPAIR);
     const paid = { ...PAID, burned: { ...PAID.burned, healing: 3 * price } };
     const healed = computePlantVitality(ctx(plant, makeResources({ light: 0 }), paid));
     expect(healed.breakdown.healed).toBeCloseTo(3, 12);

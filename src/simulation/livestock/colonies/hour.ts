@@ -8,7 +8,7 @@
  */
 
 import type { Colony } from '../../state.js';
-import type { LivestockConfig } from '../../config/livestock.js';
+import { ANIMAL_REPAIR } from '../../systems/animal-health.js';
 import { portion, scaleOrganics, type Organics } from '../../core/organics.js';
 import { hatchling, organics, type DebFluxes } from '../../systems/deb.js';
 import { roomPast, type Pace } from '../../systems/digestion.js';
@@ -45,18 +45,13 @@ export interface Nursery {
 }
 
 /** An hour of a colony's budget, its young raised into this nursery. */
-export function liveColonyHour(
-  colony: Colony,
-  pace: Pace,
-  { fill, hunted }: Nursery,
-  config: LivestockConfig
-): ColonyBudgetHour {
+export function liveColonyHour(colony: Colony, pace: Pace, { fill, hunted }: Nursery): ColonyBudgetHour {
   const { species, gut, condition } = colony;
   const p = colonyParams(species);
   const heads = headCount(colony);
   const animal = meanAnimal(colony);
-  const healing = repairAsked(animal, p, condition, pace.supply, config);
-  const hour = budgetHour(scaleOrganics(gut, heads > 0 ? 1 / heads : 0), animal, p, pace, healing, config);
+  const healing = repairAsked(animal, p, condition, pace.supply, ANIMAL_REPAIR);
+  const hour = budgetHour(scaleOrganics(gut, heads > 0 ? 1 / heads : 0), animal, p, pace, healing);
   const { budget, fluxes } = hour;
 
   const raised = COLONY_SPECIES_DATA[species].recruitment * growthTaper(fill);

@@ -1,5 +1,6 @@
 import { alertLines, canRootTab, type SimulationState } from '../simulation/index.js';
-import { FORMS_OF, NUTRIENTS, type Nutrient, type NutrientForm, type TunableConfig } from '../simulation/config/index.js';
+import { ROOT_TAB } from '../simulation/actions/root-tab.js';
+import { FORMS_OF, NUTRIENTS, type Nutrient, type NutrientForm } from '../simulation/core/nutrients.js';
 import { DEPLETED_PPM, EMPTY_TABS, READINGS, type PlantingStores, type PoolStores, type ReadingId } from '../readings/index.js';
 
 const READING_OF = { ammonia: 'tan', nitrate: 'no3', phosphate: 'po4', potassium: 'k', iron: 'fe' } as const satisfies Record<NutrientForm, ReadingId>;
@@ -15,17 +16,17 @@ function waterShortage(state: SimulationState, stores: PoolStores): string | nul
   return `${what} ${lacking.some((n) => stores[n].short) ? 'short' : 'depleted'}`;
 }
 
-function bedShortage(state: SimulationState, stores: PoolStores, { nutrients: { rootTab } }: TunableConfig): string | null {
+function bedShortage(state: SimulationState, stores: PoolStores): string | null {
   if (!canRootTab(state)) return 'no bed';
   const held = state.equipment.substrate.nutrients;
-  const tabs = Math.min(...NUTRIENTS.filter((n) => rootTab[n] > 0).map((n) => held[n] / rootTab[n]));
+  const tabs = Math.min(...NUTRIENTS.filter((n) => ROOT_TAB[n] > 0).map((n) => held[n] / ROOT_TAB[n]));
   if (tabs < EMPTY_TABS) return 'bed empty';
   return NUTRIENTS.some((n) => stores[n].short) ? 'bed short' : null;
 }
 
 /** The one thing to say about a planted tank's nutrients: nitrate past its alert's line before what the plants lack, in the water and then in the bed. */
-export function nutrientAlert(state: SimulationState, { water, bed }: PlantingStores, config: TunableConfig): string | null {
+export function nutrientAlert(state: SimulationState, { water, bed }: PlantingStores): string | null {
   if ((READINGS.no3.read(state) ?? 0) > alertLines(state).nitrate) return `${nameOf('nitrate')} high`;
-  const shortages = [water && waterShortage(state, water), bed && bedShortage(state, bed, config)].filter((said) => said !== null);
+  const shortages = [water && waterShortage(state, water), bed && bedShortage(state, bed)].filter((said) => said !== null);
   return shortages.length > 0 ? shortages.join(' · ') : null;
 }

@@ -10,25 +10,26 @@ import {
   nutrientsIn,
   plantFeeder,
   poolDraws,
+  formHalfSaturations,
   speciesDemand,
   tankPools,
   uptakeAlkalinity,
+  NUTRIENT_HALF_SATURATION,
+  NUTRIENT_DEMAND,
   type NutrientRequest,
   type TankPools,
 } from './nutrients.js';
 import {
-  demandMeta,
   FORMS_OF,
   mapForms,
   mapNutrients,
   NUTRIENT_FORMS,
   NUTRIENT_OF,
   NUTRIENTS,
-  nutrientsDefaults,
   ZERO_FORMS,
   type FormVector,
   type NutrientVector,
-} from '../config/nutrients.js';
+} from '../core/nutrients.js';
 import { CACO3_PER_EQUIVALENT, MW_NH3, MW_NO3, NO2_TO_NO3_MASS_RATIO } from '../core/chemistry.js';
 import { nitrify } from './nitrogen-cycle.js';
 import { monodUptake } from '../core/kinetics.js';
@@ -75,15 +76,15 @@ function resourcesAt(ppm: Partial<FormVector>): Resources {
 
 /** Every nutrient at this multiple of its full half-saturation, and no ammonia. */
 const multiplesOfHalfSaturation = (multiple: number): NutrientVector =>
-  mapNutrients((n) => nutrientsDefaults.halfSaturation[n] * multiple);
+  mapNutrients((n) => NUTRIENT_HALF_SATURATION[n] * multiple);
 
 /** ppm at which a species takes a form at half its need for the nutrient the form carries. */
 const halfSaturation = (species: PlantSpecies, form: (typeof NUTRIENT_FORMS)[number]): number =>
   plantFeeder(species).halfSaturation[form];
 
 /** Share of a species' need for each form's nutrient that this water's forms each meet on their own. */
-const sharesIn = (water: Resources, species: PlantSpecies, config = nutrientsDefaults): FormVector =>
-  formShares({ stock: water, volume: water.water }, plantFeeder(species, config));
+const sharesIn = (water: Resources, species: PlantSpecies): FormVector =>
+  formShares({ stock: water, volume: water.water }, plantFeeder(species));
 
 describe('a feeder’s half-saturations', () => {
   it('meets half the need at the species half-saturation', () => {
@@ -101,20 +102,18 @@ describe('a feeder’s half-saturations', () => {
   it('scales every form’s half-saturation by the species’ demand for the nutrient it carries', () => {
     for (const f of NUTRIENT_FORMS) {
       expect(halfSaturation('amazon_sword', f)).toBeCloseTo(
-        speciesDemand('amazon_sword')[NUTRIENT_OF[f]] * nutrientsDefaults.halfSaturation[f],
+        speciesDemand('amazon_sword')[NUTRIENT_OF[f]] * NUTRIENT_HALF_SATURATION[f],
         12
       );
     }
   });
 
   it('has no cliff as demand falls to its floor: the same trace meets a smaller need more fully, and none meets none', () => {
-    const at = (ppm: number, iron: number): number =>
-      sharesIn(resourcesAt({ iron: ppm }), 'monte_carlo', {
-        ...nutrientsDefaults,
-        demand: { ...nutrientsDefaults.demand, high: { ...nutrientsDefaults.demand.high, iron } },
-      }).iron;
-    const floor = demandMeta.find((m) => m.key === 'iron')!.min;
-    const demands = [1, 0.3, 0.1, 0.03, floor];
+    const at = (ppm: number, iron: number): number => {
+      const halfSaturation = formHalfSaturations({ ...NUTRIENT_DEMAND.high, iron });
+      return formShares({ stock: resourcesAt({ iron: ppm }), volume: WATER }, { halfSaturation, rootShare: 0 }).iron;
+    };
+    const demands = [1, 0.3, 0.1, 0.03, 0.01];
     const shares = demands.map((demand) => at(0.001, demand));
     for (let i = 1; i < shares.length; i++) expect(shares[i]).toBeGreaterThan(shares[i - 1]);
     expect(shares[shares.length - 1]).toBeLessThan(1);
@@ -310,7 +309,7 @@ describe('drawNutrients', () => {
   });
 
   it('meets two feeders short of the same nutrient at the same fraction of their shares', () => {
-    const water = resourcesAt({ ...multiplesOfHalfSaturation(100), phosphate: 0.05 * nutrientsDefaults.halfSaturation.phosphate });
+    const water = resourcesAt({ ...multiplesOfHalfSaturation(100), phosphate: 0.05 * NUTRIENT_HALF_SATURATION.phosphate });
     const pools: TankPools = [mirroredPools(water)[0], { stock: ZERO_FORMS, volume: WATER }];
     const requests = [request('monte_carlo', pools, 50), request('anubias', pools, 50)];
     const [a, b] = drawNutrients(requests, pools).delivered.map((delivered, i) => met(delivered, requests[i]).phosphate);

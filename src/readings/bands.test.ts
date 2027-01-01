@@ -3,7 +3,6 @@ import {
   ALGAE_KINDS,
   COLONY_SPECIES,
   COLONY_SPECIES_DATA,
-  DEFAULT_CONFIG,
   FISH_SPECIES_DATA,
   OXYGEN_EDGE,
   alertLines,
@@ -20,7 +19,7 @@ const home = (animals: readonly AnimalSpecies[], plants = 0): Household => ({
   tank: { capacity: 100 },
 });
 
-const edges = (household: Household): ReturnType<typeof edgesFor> => edgesFor(household, DEFAULT_CONFIG);
+const edges = (household: Household): ReturnType<typeof edgesFor> => edgesFor(household);
 
 describe('the comfort range', () => {
   it('is a shrimp’s own where only shrimp live', () => {
@@ -46,7 +45,7 @@ describe('the comfort range', () => {
 describe('the bands', () => {
   it('end where the engine does, for the most sensitive animal here', () => {
     for (const household of [home([]), home(['neon_tetra']), home(['cherry_shrimp']), home(['angelfish', 'guppy'])]) {
-      const [bands, lines] = [bandsFor(household, DEFAULT_CONFIG), alertLines(household)];
+      const [bands, lines] = [bandsFor(household), alertLines(household)];
       expect([bands.nh3!.alarm, bands.no2!.amber[1], bands.no3!.amber[1], bands.co2!.amber[1]]).toEqual([lines.ammonia, lines.nitrite, lines.nitrate, lines.co2]);
       expect(bands.o2!.amber[0]).toBe(OXYGEN_EDGE);
     }
@@ -54,7 +53,7 @@ describe('the bands', () => {
 
   it('keep green inside amber, and an alarm between their ends', () => {
     for (const household of [home([]), home([...FISH, ...COLONY_SPECIES])]) {
-      for (const { green, amber, alarm = amber[1] } of Object.values(bandsFor(household, DEFAULT_CONFIG))) {
+      for (const { green, amber, alarm = amber[1] } of Object.values(bandsFor(household))) {
         const ends = [amber[0], green[0], green[1], alarm, amber[1]];
         expect(ends).toEqual([...ends].sort((a, b) => a - b));
       }
@@ -76,7 +75,7 @@ describe('the edges of a tank', () => {
   it('alert to a bloom where the engine does', () => {
     for (const kind of ALGAE_KINDS) {
       const id = BLOOM_READING[kind];
-      expect(edges(home(['guppy']))[id]!.high!.alert).toBe(bandsFor(home(['guppy']), DEFAULT_CONFIG)[id]!.alarm);
+      expect(edges(home(['guppy']))[id]!.high!.alert).toBe(bandsFor(home(['guppy']))[id]!.alarm);
     }
   });
 

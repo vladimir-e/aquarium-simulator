@@ -26,7 +26,7 @@ const refusalsOf = ({ refusals }: Grown): string[] => [
 function staleness(recipe: Recipe, grown: Grown): string[] {
   const saved = readSaved(recipe.id);
   if (saved === undefined) return ['was never grown'];
-  if (saved.stamp !== stampOf(recipe)) return ['was grown from another recipe, or under other constants'];
+  if (saved.stamp !== stampOf(recipe)) return ['was grown from another recipe, or at another state version'];
   const moved = drift(saved.state, JSON.parse(JSON.stringify(grown.state)));
   return moved.length === 0 ? [] : [`grows differently now, in ${moved.length} place(s): ${moved.slice(0, 3).join('; ')}`];
 }

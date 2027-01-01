@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
 import {
-  DEFAULT_CONFIG,
   getDkh,
   getMassFromPpm,
   getPpm,
@@ -17,7 +16,7 @@ import { PRESETS, growPreset, openPreset, type PresetId, type Recipe } from './i
 import { presetOf } from './roster.js';
 
 const run = (state: SimulationState, keeper: Keeper, days: number): SimulationState =>
-  runForward(state, { keeper, config: DEFAULT_CONFIG, days }).state;
+  runForward(state, { keeper, days }).state;
 
 const stopping = ({ schedule }: Keeper, ...types: Chore['type'][]): Keeper => ({
   schedule: schedule.filter(({ action }) => !types.includes(action.type)),
@@ -30,7 +29,7 @@ const stocked = ({ life }: Recipe): number => life.filter(({ action }) => action
 const nitrifiers = ({ resources }: SimulationState): number =>
   guildPopulation(resources, 'aob') + guildPopulation(resources, 'nob');
 
-const cycled = (state: SimulationState): boolean => isCycled(state, runHour(state), DEFAULT_CONFIG);
+const cycled = (state: SimulationState): boolean => isCycled(state, runHour(state));
 
 describe('a recipe', () => {
   it('is plain data, the same after a trip through JSON', () => {
@@ -120,7 +119,7 @@ describe('what each preset promises', () => {
   it.each(['community', 'low-tech-planted', 'nano-shrimp', 'overcrowded'] as const)('the %s tank stays cycled every hour of a week', (id) => {
     const { state, keeper } = openPreset(id);
     const verdicts = [cycled(state)];
-    runForward(state, { keeper, config: DEFAULT_CONFIG, days: 7, observe: (hour) => verdicts.push(cycled(hour)) });
+    runForward(state, { keeper, days: 7, observe: (hour) => verdicts.push(cycled(hour)) });
     expect(verdicts).not.toContain(false);
   });
 

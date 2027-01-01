@@ -1,14 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import { produce } from 'immer';
 import {
-  DEFAULT_CONFIG,
   alertLines,
   createSimulation,
   getSubstrateNutrients,
   type PlantSpecies,
   type SimulationState,
 } from '../../simulation/index.js';
-import type { Nutrient } from '../../simulation/config/index.js';
+import type { Nutrient } from '../../simulation/core/nutrients.js';
 import { withStores } from '../../simulation/tests/plant.js';
 import { stock } from '../../simulation/tests/stocking.js';
 import { plantingStores } from '../../readings/index.js';
@@ -45,7 +44,7 @@ function planted({ species = 'java_fern', water = RICH, bed = 1, stores = {}, am
 
 const said = (tank: Planted): string | null => {
   const state = planted(tank);
-  return nutrientAlert(state, plantingStores(state, DEFAULT_CONFIG), DEFAULT_CONFIG);
+  return nutrientAlert(state, plantingStores(state));
 };
 
 describe('what is said of the nutrients', () => {

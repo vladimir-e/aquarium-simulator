@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
 import { addOrganics, portion } from '../core/organics.js';
-import { livestockDefaults } from '../config/livestock.js';
 import { FISH_SPECIES_DATA } from '../livestock/species.js';
 import { createSimulation, type Fish } from '../state.js';
 import { fishRecord } from '../tests/fish.js';
@@ -19,6 +18,7 @@ import {
   openFish,
   openShare,
   preyVulnerability,
+  FRY_HIDING,
   type Hunter,
 } from './predation.js';
 import { NO_STRESS } from './reserve.js';
@@ -29,14 +29,14 @@ describe('a hunter', () => {
   it('searches by its surface: twice the length, four times the water', () => {
     const fish = fishRecord();
     const twice = { ...fish, budget: { ...fish.budget, structure: 8 * fish.budget.structure } };
-    const [one, two] = [fish, twice].map((f) => hunterOf(f, REFERENCE, livestockDefaults));
+    const [one, two] = [fish, twice].map((f) => hunterOf(f, REFERENCE));
     expect(two.search / one.search).toBeCloseTo(4, 10);
     expect(two.reach / one.reach).toBeCloseTo(2, 10);
     expect(one.reach).toBeCloseTo(FISH_SPECIES_DATA[fish.species].gape * fishLength(fish), 12);
   });
 
   it('searches at the pace its appetite runs at, and not at all without oxygen', () => {
-    const search = (pace: { supply: number; omega: number }): number => hunterOf(fishRecord(), pace, livestockDefaults).search;
+    const search = (pace: { supply: number; omega: number }): number => hunterOf(fishRecord(), pace).search;
     expect(search({ supply: 2, omega: 0.5 })).toBeCloseTo(search(REFERENCE), 12);
     expect(search({ supply: 1, omega: 0 })).toBe(0);
   });
@@ -51,7 +51,7 @@ describe('a hunter', () => {
   it('eats no fish of its own size, so equals never hunt each other', () => {
     for (const species of ['neon_tetra', 'betta', 'guppy', 'angelfish', 'corydoras'] as const) {
       const fish = fishRecord({ species });
-      expect(clearance(fishLength(fish), hunterOf(fish, REFERENCE, livestockDefaults))).toBe(0);
+      expect(clearance(fishLength(fish), hunterOf(fish, REFERENCE))).toBe(0);
     }
   });
 });
@@ -79,7 +79,7 @@ describe('huntedRate', () => {
 
 describe('a fish outgrowing its hunters', () => {
   it('falls smoothly with its size, from whole at none to nothing grown', () => {
-    const exposure = [0, 5, 20, 35, 50, 75, 99, 100].map((size) => preyVulnerability(size, livestockDefaults));
+    const exposure = [0, 5, 20, 35, 50, 75, 99, 100].map((size) => preyVulnerability(size));
     expect(exposure[0]).toBe(1);
     expect(exposure.at(-1)).toBe(0);
     for (let i = 1; i < exposure.length; i++) expect(exposure[i]).toBeLessThan(exposure[i - 1]);
@@ -99,16 +99,16 @@ describe('cover', () => {
     const shoal = (count: number, size: number): Fish[] =>
       Array.from({ length: count }, (_, i) => fishRecord({ id: `f${i}`, size }));
     const cover = 1000;
-    const spots = (size: number): number => livestockDefaults.fryHiding * cover * preyVulnerability(size, livestockDefaults);
+    const spots = (size: number): number => FRY_HIDING * cover * preyVulnerability(size);
     for (const size of [15, 40, 80]) {
       for (const count of [1, 10, 200]) {
         const fish = shoal(count, size);
         const places = spots(fishSize(fish[0]));
-        for (const share of openFish(fish, cover, livestockDefaults)) expect(share).toBeCloseTo(openShare(count, places), 10);
-        expect(openFish(fish, 0, livestockDefaults)[0]).toBe(1);
+        for (const share of openFish(fish, cover)) expect(share).toBeCloseTo(openShare(count, places), 10);
+        expect(openFish(fish, 0)[0]).toBe(1);
       }
     }
-    const [young, grown] = openFish([...shoal(1, 15), fishRecord({ id: 'grown', size: 90 })], cover, livestockDefaults);
+    const [young, grown] = openFish([...shoal(1, 15), fishRecord({ id: 'grown', size: 90 })], cover);
     expect(young).toBeLessThan(grown);
     expect(grown).toBeGreaterThan(0.99);
   });

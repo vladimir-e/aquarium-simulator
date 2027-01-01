@@ -1,6 +1,5 @@
 import {
   BUBBLE_RATE_OPTIONS,
-  DEFAULT_CONFIG,
   DOSE_AMOUNT_OPTIONS,
   FILTER_TYPES,
   HEATER_WATTAGE_OPTIONS,
@@ -45,7 +44,7 @@ function set<D extends DeviceId>(state: SimulationState, device: D, settings: Pa
   const was = state.equipment[device];
   if (changed({ ...was, ...settings }, was).length === 0) return state;
   const equipment = { ...state.equipment, [device]: { ...was, ...settings } };
-  return settlePassiveResources({ ...state, equipment }, DEFAULT_CONFIG.optics);
+  return settlePassiveResources({ ...state, equipment });
 }
 
 type Settings<D extends DeviceId> = D extends 'filter'

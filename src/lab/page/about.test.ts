@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_CONFIG, fishLifeStage, fishSize, frySize, growthFormOf, isColonySpecies, runHour, tick, type ColonyFood, type ColonySpecies, type FishSpecies, type SimulationState } from '../../index.js';
+import {
+  fishLifeStage,
+  fishSize,
+  frySize,
+  growthFormOf,
+  isColonySpecies,
+  runHour,
+  tick,
+  type ColonyFood,
+  type ColonySpecies,
+  type FishSpecies,
+  type SimulationState,
+} from '../../index.js';
 import { freshTank } from '../grow/fresh.js';
 import { DAY } from '../figures.js';
 import { carryOn, lifeOf } from '../hands/keeping.js';
@@ -22,7 +34,7 @@ describe('what the fish here eat', () => {
   const [hunted, safe] = [fishOf(3, 'angelfish'), []].map((hunters) => on(labTankOf(tankOf(HOME, ...hunters, ...fry, shrimp)), 6)) as [LabTank, LabTank];
 
   it('is a loss of whole animals by the engine’s own pace, told of who is eaten and in no harm', () => {
-    const { livestock } = runHour(hunted.state, DEFAULT_CONFIG);
+    const { livestock } = runHour(hunted.state);
     expect(Math.max(...livestock.hunted, ...livestock.colonies.map(({ losses }) => losses.caught))).toBeGreaterThan(0);
     expect(aboutSpecies('guppy', hunted)).toMatch(/Larger fish here eat about .* whole/);
     expect(aboutSpecies('cherry_shrimp', hunted)).toMatch(/The fish here eat about .* whole/);
@@ -82,13 +94,13 @@ describe('what is said of a fish', () => {
     expect(aboutSpecies('angelfish', HUNTED)).not.toContain('fry');
     const withFry = without(tankOf({ tankCapacity: 100 }, ...fishOf(1, 'angelfish'), { type: 'addFish', species: 'guppy', size: frySize('guppy') + 1 }));
     expect(aboutSpecies('angelfish', withFry)).toContain('here that is the fry');
-    const hunted = runHour(withFry.state, DEFAULT_CONFIG).livestock.hunted;
+    const hunted = runHour(withFry.state).livestock.hunted;
     expect(hunted[withFry.state.fish.findIndex((one) => fishLifeStage(one) === 'fry')]).toBeGreaterThan(0);
   });
 
   it('tells what fits its mouth from what the engine lets it catch', () => {
     const tank = big(big(tankOf({ tankCapacity: 100 }, ...fishOf(1, 'angelfish'), ...fishOf(2, 'neon_tetra')), 'angelfish'), 'neon_tetra');
-    const hourly = (state: SimulationState): number => Math.max(...runHour(state, DEFAULT_CONFIG).livestock.hunted);
+    const hourly = (state: SimulationState): number => Math.max(...runHour(state).livestock.hunted);
     expect(aboutSpecies('angelfish', without(tank))).toContain('the neon tetras would fit but are too quick for it');
     const small = { ...tank, fish: tank.fish.map((one) => (one.species === 'neon_tetra' ? { ...one, budget: { ...one.budget, structure: one.budget.structure * 0.1 } } : one)) };
     expect(aboutSpecies('angelfish', without(small))).toMatch(/here that is the (neon tetras|fry)/);
@@ -114,9 +126,9 @@ describe('what is said of a colony', () => {
       let { state } = tank;
       const ate = new Map<ColonyFood, number>();
       for (let hour = 0; hour < DAY; hour++) {
-        const { colonies } = runHour(state, DEFAULT_CONFIG).livestock;
+        const { colonies } = runHour(state).livestock;
         for (const [food, { grams }] of Object.entries(colonies[0]!.eaten) as [ColonyFood, { grams: number }][]) ate.set(food, (ate.get(food) ?? 0) + grams);
-        state = tick(state, DEFAULT_CONFIG);
+        state = tick(state);
       }
       const [most] = [...ate].sort((a, b) => b[1] - a[1])[0]!;
       const least = [...ate].filter(([, grams]) => grams < 0.01 * [...ate.values()].reduce((a, b) => a + b, 0));
@@ -155,7 +167,7 @@ describe('the reading behind what harms a plant', () => {
   const gains = (state: SimulationState, holds: readonly Fix[]): number => {
     const hold = (now: SimulationState): SimulationState => holds.reduce((held, fix) => fix(held), now);
     let now = hold(state);
-    for (let hour = 0; hour < DAY; hour++) now = hold(tick(now, DEFAULT_CONFIG));
+    for (let hour = 0; hour < DAY; hour++) now = hold(tick(now));
     const mass = ({ plants }: SimulationState): number => plants[0]!.budget.reserve + plants[0]!.budget.structure;
     return mass(now) - mass(state);
   };
@@ -167,7 +179,7 @@ describe('the reading behind what harms a plant', () => {
     ['temp', warm(37)],
   ] as const)('is %s for one that is hungry for want of it, and putting that right feeds it best', (want, lack) => {
     let state = lack(lit);
-    for (let hour = 0; hour < DAY; hour++) state = lack(tick(state, DEFAULT_CONFIG));
+    for (let hour = 0; hour < DAY; hour++) state = lack(tick(state));
     expect(readingBehind('starvation', 'amazon_sword', labTankOf(state))).toBe(want);
     const gained = Object.entries(FIXES).map(([of, fix]) => [of, gains(state, [lack, fix])] as const);
     expect(gained.reduce((a, b) => (b[1] > a[1] ? b : a))[0]).toBe(want);
@@ -177,7 +189,7 @@ describe('the reading behind what harms a plant', () => {
     const [plant] = lit.plants;
     for (const [store, reading] of [['nitrate', 'no3'], ['phosphate', 'po4'], ['potassium', 'k'], ['iron', 'fe']] as const) {
       const stored = (left: number): SimulationState => ({ ...lit, plants: [{ ...plant!, budget: { ...plant!.budget, stores: { ...plant!.budget.stores, [store]: plant!.budget.stores[store] * left } } }] });
-      const charged = (state: SimulationState): number => runHour(state, DEFAULT_CONFIG).flora.vitalities[0]!.breakdown.stressors.find(({ key }) => key === 'nutrients')!.amount;
+      const charged = (state: SimulationState): number => runHour(state).flora.vitalities[0]!.breakdown.stressors.find(({ key }) => key === 'nutrients')!.amount;
       expect([charged(stored(1)), charged(stored(0.02)) > 0]).toEqual([0, true]);
       expect(readingBehind('nutrients', 'amazon_sword', labTankOf(stored(0.02)))).toBe(reading);
     }

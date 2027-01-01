@@ -7,13 +7,13 @@
  */
 
 import type { Fish, Resources } from '../state.js';
-import type { LivestockConfig, ToxinVector } from '../config/livestock.js';
+import type { ToxinVector } from '../livestock/toxins.js';
+import { WASTE_NUTRIENTS, type MineralVector } from '../core/nutrients.js';
 import { C_TO_CO2_MASS_RATIO, C_TO_O2_MASS_RATIO, MG_PER_G, O2_PER_RESERVE_BURNED } from '../core/chemistry.js';
-import { WASTE_NUTRIENTS, type MineralVector } from '../config/nutrients.js';
 import { hourlyDraw } from '../core/kinetics.js';
 import { addOrganics, portion, scaleOrganics, sumOrganics, type Organics } from '../core/organics.js';
 import { sum } from '../core/sum.js';
-import { FISH_SPECIES_DATA, speciesPace } from '../livestock/species.js';
+import { FISH_SPECIES_DATA, speciesPace, type FishSex } from '../livestock/species.js';
 import { fishHardiness, toxinEFolds } from '../livestock/tolerance.js';
 import { drawBroodBuffer, stepDeb, type DebFluxes, type DebParams, type DebState } from './deb.js';
 import { NO_STRESS, oxygenPace, totalBurned, type DebStress } from './reserve.js';
@@ -21,34 +21,49 @@ import { FISH_COMPOSITION, fishParams } from './fish-body.js';
 import { digest, energyYield, reserveYield, type Pace } from './digestion.js';
 import { ammoniaIn } from './ammonia.js';
 
+/** Dissolved O2 (mg/L) at which an animal's oxygen pace ω, the share of its metabolism it runs, is half what saturated water gives. */
+// A fish regulates its uptake until the water falls past its critical oxygen
+// tension, which for warm-water teleosts sits around 1–2 mg/L; half its
+// saturated pace at 1.0 puts the taper across that band.
+export const ANIMAL_OXYGEN_HALF_SATURATION = 1.0;
+
+/** How hard an animal's load, in e-folds past its own edges summed, lowers its assimilation ceiling. */
+// Tune's: at one e-fold past its edge a fish eats a third less.
+export const LOAD_ASSIMILATION_SEVERITY = 0.5;
+
+/** First-order rate, per hour at 20 °C, a fish burns the brood buffer it has not spent at: a male on courtship and gametes, a female on the eggs she resorbs. */
+export const BUFFER_TURNOVER: Record<FishSex, number> = {
+  // A male holds about a week of the buffer he fills: enough to father a
+  // livebearer's month-long brood at a fifth of its cost.
+  male: 0.006,
+  // Hand-set. Ripe eggs keep for months where milt keeps for days: at a male's
+  // rate no egg-layer ever gathers a clutch, at this one an unmated neon holds
+  // about three.
+  female: 0.0003,
+};
+
 type Loaded = Pick<Fish, 'species' | 'hardinessOffset' | 'load'>;
 
 /**
  * DEBtox's assimilation mode for an animal carrying `load`: every toxin's
  * e-folds past its own edge, summed, lower its assimilation ceiling by
- * hyperbolic inhibition at `loadAssimilationSeverity`.
+ * hyperbolic inhibition at `LOAD_ASSIMILATION_SEVERITY`.
  */
-export function loadStress(
-  load: ToxinVector,
-  hardiness: number,
-  config: LivestockConfig,
-  ownEdges?: Partial<ToxinVector>
-): DebStress {
+export function loadStress(load: ToxinVector, hardiness: number, ownEdges?: Partial<ToxinVector>): DebStress {
   const folds = sum(Object.values(toxinEFolds(load, hardiness, ownEdges)));
-  return { ...NO_STRESS, assimilation: 1 / (1 + config.loadAssimilationSeverity * folds) };
+  return { ...NO_STRESS, assimilation: 1 / (1 + LOAD_ASSIMILATION_SEVERITY * folds) };
 }
 
 /** The pace a fish runs at in this water, `saturation` the O2 it holds saturated. */
 export function fishPace(
   fish: Loaded,
   water: Pick<Resources, 'temperature' | 'oxygen'>,
-  saturation: number,
-  config: LivestockConfig
+  saturation: number
 ): Pace {
   return {
     ...speciesPace(fish.species, water.temperature),
-    omega: oxygenPace(water.oxygen, saturation, config.oxygenHalfSaturation),
-    stress: loadStress(fish.load, fishHardiness(fish), config, FISH_SPECIES_DATA[fish.species].toxinEdges),
+    omega: oxygenPace(water.oxygen, saturation, ANIMAL_OXYGEN_HALF_SATURATION),
+    stress: loadStress(fish.load, fishHardiness(fish), FISH_SPECIES_DATA[fish.species].toxinEdges),
   };
 }
 
@@ -95,10 +110,9 @@ export function budgetHour(
   budget: DebState,
   p: DebParams,
   pace: Pace,
-  healing: number,
-  config: LivestockConfig
+  healing: number
 ): BudgetHour {
-  const digested = digest(gut, pace.supply, config);
+  const digested = digest(gut, pace.supply);
   const { state, fluxes } = stepDeb(budget, p, {
     fromGut: digested.grams,
     reserveYield: reserveYield(digested, p),
@@ -132,13 +146,13 @@ export interface FishHour extends Pick<BudgetHour, 'digested' | 'feces' | 'excre
 }
 
 /** Rate, per hour at 20 °C, a fish burns the brood buffer it has not spent at. */
-export const bufferTurnover = ({ species, sex }: Pick<Fish, 'species' | 'sex'>, config: LivestockConfig): number =>
-  (sex === 'female' ? FISH_SPECIES_DATA[species].breeding.roeTurnover : undefined) ?? config[`${sex}BufferTurnover`];
+export const bufferTurnover = ({ species, sex }: Pick<Fish, 'species' | 'sex'>): number =>
+  (sex === 'female' ? FISH_SPECIES_DATA[species].breeding.roeTurnover : undefined) ?? BUFFER_TURNOVER[sex];
 
 /** An hour of one fish's budget on what its gut digests, `healing` the grams of repair it asks of its reserve. */
-export function liveHour(fish: Fish, pace: Pace, healing: number, config: LivestockConfig): FishHour {
-  const { gut, budget, ...hour } = budgetHour(fish.gut, fish.budget, fishParams(fish), pace, healing, config);
-  const turned = budget.broodBuffer * hourlyDraw(bufferTurnover(fish, config) * pace.tau * pace.omega);
+export function liveHour(fish: Fish, pace: Pace, healing: number): FishHour {
+  const { gut, budget, ...hour } = budgetHour(fish.gut, fish.budget, fishParams(fish), pace, healing);
+  const turned = budget.broodBuffer * hourlyDraw(bufferTurnover(fish) * pace.tau * pace.omega);
   return {
     ...hour,
     fish: {
@@ -165,10 +179,9 @@ export interface MetabolismResult {
 export function processMetabolism(
   fish: readonly Fish[],
   paces: readonly Pace[],
-  healing: readonly number[],
-  config: LivestockConfig
+  healing: readonly number[]
 ): MetabolismResult {
-  const hours = fish.map((f, i) => liveHour(f, paces[i], healing[i], config));
+  const hours = fish.map((f, i) => liveHour(f, paces[i], healing[i]));
   return {
     hours,
     feces: sumOrganics(...hours.map((hour) => hour.feces)),

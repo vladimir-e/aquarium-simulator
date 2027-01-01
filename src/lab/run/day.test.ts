@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_CONFIG, HEALTHY_CONDITION, applyAction, type SimulationState } from '../../index.js';
+import { HEALTHY_CONDITION, applyAction, type SimulationState } from '../../index.js';
 import { runForward } from '../../keeper/index.js';
 import type { Species } from '../draw/catalogue.js';
 import { DAY, total } from '../figures.js';
@@ -38,7 +38,7 @@ describe('the day a tank carries', () => {
   it('has each one as the tank had it at that hour', () => {
     expect(after.day.map(({ tick }) => tick)).toEqual(Array.from({ length: 8 }, (_, i) => TANK.state.tick + 1 + i));
     for (const { tick, fares } of after.day) {
-      const held = standing(runForward(TANK.state, { keeper: TANK.keeper, config: DEFAULT_CONFIG, untilTick: tick }).state);
+      const held = standing(runForward(TANK.state, { keeper: TANK.keeper, untilTick: tick }).state);
       expect(Object.values(fares).flatMap((all) => Object.keys(all)).sort()).toEqual([...held.keys()].sort());
       for (const [id, { species, condition }] of held) expect(fares[species]![id]!.condition).toBeCloseTo(condition, 9);
     }
@@ -83,7 +83,7 @@ describe('the day a tank carries', () => {
   });
 
   it('has a fish from the hour it was put in', () => {
-    const { state } = applyAction(after.state, fishOf(1, 'neon_tetra')[0]!, DEFAULT_CONFIG);
+    const { state } = applyAction(after.state, fishOf(1, 'neon_tetra')[0]!);
     const { id } = state.fish.find((fish) => !after.state.fish.some((one) => one.id === fish.id))!;
     const { day } = on({ ...after, state }, 3);
     expect(day.filter(({ fares }) => fares.neon_tetra![id]).map(({ tick }) => tick)).toEqual([1, 2, 3].map((hour) => after.state.tick + hour));

@@ -1,6 +1,5 @@
 import {
   COLONY_SPECIES_DATA,
-  DEFAULT_CONFIG,
   FISH_SPECIES_DATA,
   OXYGEN_EDGE,
   PLANT_SPECIES_DATA,
@@ -17,6 +16,7 @@ import {
   toleranceFactor,
   toxinEdges,
   waterExtinction,
+  WATER_LEVEL_STRESS_THRESHOLD,
   type PlantLight,
   type PlantSpecies,
   type SimulationState,
@@ -112,7 +112,6 @@ function ofAnimal(species: AnimalSpecies, state: SimulationState, hardiness: num
   const edges = toxinEdges(hardiness, own);
   const { water, flow } = state.resources;
   const strongest = inGallons(maxTurnover * water);
-  const { waterLevelStressThreshold: lowest } = DEFAULT_CONFIG.livestock;
   return [
     ...onGauge('temperature', 'temp', 'temperature', state, { past: ['Colder than', 'Hotter than'], kept: ends(temperatureRange), harmed: ends(thermalEdges), scale: [thermalEdges[0] - 4, thermalEdges[1] + 4] }),
     ...onGauge('ph', 'ph', 'ph', state, { harmed: ends(phRange), scale: round(phRange) }),
@@ -125,15 +124,15 @@ function ofAnimal(species: AnimalSpecies, state: SimulationState, hardiness: num
     ...(water <= 0
       ? []
       : [{ reading: 'filter_flow' as const, harm: 'flow', name: 'Current', unit: 'gal/h', harmed: { high: strongest }, stands: inGallons(flow), ...plainly(0), scale: [0, strongest * 1.35] as const }]),
-    ...onGauge('level', 'level', 'waterLevel', state, { harmed: { low: lowest }, scale: [0, 100] }),
+    ...onGauge('level', 'level', 'waterLevel', state, { harmed: { low: WATER_LEVEL_STRESS_THRESHOLD }, scale: [0, 100] }),
   ];
 }
 
 /** The light every plant stands in while the lamp is on, whatever the hour, in the order the tank has them. */
 export const lightOf = once((state: SimulationState): PlantLight[] => {
   const { tank, equipment, resources } = state;
-  const atBed = calculateParAtDepth(equipment.light.enabled ? equipment.light.par : 0, calculateTankHeight(tank.capacity), waterExtinction(state, DEFAULT_CONFIG.optics));
-  return readPlantLight({ ...state, resources: { ...resources, light: atBed } }, DEFAULT_CONFIG);
+  const atBed = calculateParAtDepth(equipment.light.enabled ? equipment.light.par : 0, calculateTankHeight(tank.capacity), waterExtinction(state));
+  return readPlantLight({ ...state, resources: { ...resources, light: atBed } });
 });
 
 /** The PAR that comes to the day of light a plant is rated to live on, under this lamp for as long as it burns; the care sheet's own under none. */
@@ -154,7 +153,7 @@ function ofPlant(state: SimulationState, id: string): Limit[] {
     ...onGauge('temperature', 'temp', 'starvation', state, { kept: ends(tolerableTemp), harmed: {}, scale: round(tolerableTemp) }),
     ...onGauge('ph', 'ph', 'ph', state, { harmed: ends(tolerablePH), scale: round(tolerablePH) }),
     ...onGauge('gh', 'gh', 'gh', state, { harmed: ends(tolerableGH), scale: round(tolerableGH) }),
-    ...onGauge('nitrate', 'no3', 'nitrate', state, { harmed: { high: plantNitrateEdge(species, DEFAULT_CONFIG.plants) } }),
+    ...onGauge('nitrate', 'no3', 'nitrate', state, { harmed: { high: plantNitrateEdge(species) } }),
   ];
 }
 

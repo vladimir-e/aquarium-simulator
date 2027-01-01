@@ -3,7 +3,6 @@ import { PLANT_SPECIES_DATA, growthFormOf, type GrowthForm, type PlantSpecies } 
 import { sizeOf, tissueMass } from './canopy.js';
 import { MIN_PLANTABLE_SIZE, offshootStructure } from './create-plant.js';
 import { plantParams } from '../flora/params.js';
-import { plantsDefaults } from '../config/plants.js';
 import { HOURS_PER_DAY } from '../core/clock.js';
 import { stocked, type FloraParams, type FloraState } from '../systems/flora-budget.js';
 import { growthTaper } from '../systems/flora.js';
@@ -37,7 +36,7 @@ const OFFSHOOT_DAYS: Record<GrowthForm, readonly [number, number]> = {
 
 const alike = (values: readonly number[]): boolean => Math.max(...values) / Math.min(...values) < 1.1;
 
-const p = (species: PlantSpecies): FloraParams => plantParams(species, plantsDefaults);
+const p = (species: PlantSpecies): FloraParams => plantParams(species);
 
 const sizeIn = (species: PlantSpecies, budget: FloraState): number => sizeOf({ species, budget });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_CONFIG, getDgh, getDkh, getPpm } from '../../index.js';
+import { getDgh, getDkh, getPpm } from '../../index.js';
 import { runForward, type Keeper } from '../../keeper/index.js';
 import { PRESETS } from '../../presets/index.js';
 import type { ReadingId } from '../../readings/index.js';
@@ -146,7 +146,7 @@ describe('what fed and drained each stock, sample by sample', () => {
 
 it('hours told in full are the hours the keeper’s own run passes', () => {
   const { state, keeper } = freshTank('community');
-  const options = { keeper, config: DEFAULT_CONFIG, days: 8 };
+  const options = { keeper, days: 8 };
   let hours = 0;
   expect(passForward(state, options, () => hours++)).toEqual(runForward(state, { ...options, sampleEvery: SAMPLE_EVERY }));
   expect(hours).toBe(8 * DAY);

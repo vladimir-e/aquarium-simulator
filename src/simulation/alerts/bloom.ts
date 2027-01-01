@@ -6,7 +6,6 @@
 
 import type { Alert, AlertResult } from './types.js';
 import type { SimulationState } from '../state.js';
-import type { TunableConfig } from '../config/index.js';
 import { ALGAE, ALGAE_KINDS, bloomCoverage, REMOVED_BY, type AlgaeKind, type BloomRemoval } from '../algae/index.js';
 import { plantLightTaken } from '../plants/canopy.js';
 import { ceiled, latch } from './latch.js';
@@ -52,9 +51,9 @@ export function bloomAlert(kind: AlgaeKind): Alert {
   return {
     id: `bloom-${kind}`,
 
-    check(state: SimulationState, config: TunableConfig): AlertResult {
+    check(state: SimulationState): AlertResult {
       const coverage = bloomCoverage(state, kind);
-      const taken = plantLightTaken(state, config.optics)[kind] * 100;
+      const taken = plantLightTaken(state)[kind] * 100;
       const { level, leads } = bloomLevel(coverage, taken);
       return latch(
         state,

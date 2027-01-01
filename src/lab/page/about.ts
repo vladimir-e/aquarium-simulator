@@ -1,6 +1,5 @@
 import {
   COLONY_SPECIES_DATA,
-  DEFAULT_CONFIG,
   FISH_SPECIES_DATA,
   PLANT_SPECIES_DATA,
   animalLength,
@@ -68,7 +67,7 @@ const CAUGHT = 0.01;
 function preyOf(species: FishSpecies, reach: number, { fish, colonies }: SimulationState): { caught: string[]; quick: string[] } {
   const fits = fish.filter((one) => fishLength(one) < reach);
   const isFry = (one: Fish): boolean => fishLifeStage(one) === 'fry';
-  const isCaught = (one: Fish): boolean => preyVulnerability(fishSize(one), DEFAULT_CONFIG.livestock) >= CAUGHT;
+  const isCaught = (one: Fish): boolean => preyVulnerability(fishSize(one)) >= CAUGHT;
   const named = (some: readonly Fish[]): string[] => [...new Set(some.map((one) => (one.species === species ? 'the smaller of their own' : `the ${drawingOf(one.species).many}`)))];
   const older = fits.filter((one) => !isFry(one));
   const crews = colonies.filter((one) => animalLength(one.species, COLONY_SPECIES_DATA[one.species].meanSize) < reach).map((one) => `the ${drawingOf(one.species).many}`);

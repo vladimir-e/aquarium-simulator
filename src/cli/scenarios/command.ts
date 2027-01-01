@@ -1,6 +1,5 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { performance } from 'node:perf_hooks';
-import { DEFAULT_CONFIG } from '../../simulation/config/index.js';
 import { renderDiff, type Snapshot } from './diff.js';
 import { flagOf } from './schedule-flags.js';
 import { TABLE, dayBands, labelOf, shareOf, tableBands, type DayBand, type TableReading } from './readings.js';
@@ -68,7 +67,7 @@ function renderBands(setups: Setup[]): string {
     const share = shareOf(r);
     return `${labelOf(r).padEnd(14)} G ${range(green)}  A ${range(amber)}${share === undefined ? '' : ` (${share})`}${until === undefined ? '' : ` to day ${until}`}  — ${why}`;
   };
-  const bands = tableBands({ fish: [], colonies: [], plants: [], tank: { capacity: 1 } }, DEFAULT_CONFIG);
+  const bands = tableBands({ fish: [], colonies: [], plants: [], tank: { capacity: 1 } });
   const defaults = TABLE.flatMap((r) => {
     const band = bands[r.id];
     return band === undefined ? [] : [line(r, band)];
@@ -105,7 +104,7 @@ export function scenariosCommand(argv: string[]): void {
   const started = performance.now();
   const results = tanks.map(({ label, setup }) => ({
     label,
-    result: runScenario(setup, { days: args.days, config: DEFAULT_CONFIG, traceDay: args.traceDay }),
+    result: runScenario(setup, { days: args.days, traceDay: args.traceDay }),
   }));
   const seconds = (performance.now() - started) / 1000;
 

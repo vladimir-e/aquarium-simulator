@@ -15,7 +15,6 @@ import {
   type ResourceKey,
   type ScalarResourceKey,
 } from '../resources/index.js';
-import type { TunableConfig } from '../config/index.js';
 import { addOrganics, type Organics } from './organics.js';
 import { sum } from './sum.js';
 
@@ -92,15 +91,8 @@ function addToPool(draft: SimulationState, pool: OrganicResourceKey, deltas: rea
  *
  * @param state - Current simulation state
  * @param effects - Effects to apply
- * @param config - Optional tunable config (reserved for future
- *   resource-specific bounds; currently only the static
- *   `ResourceRegistry` bounds are consulted).
  */
-export function applyEffects(
-  state: SimulationState,
-  effects: Effect[],
-  _config?: TunableConfig
-): SimulationState {
+export function applyEffects(state: SimulationState, effects: Effect[]): SimulationState {
   if (effects.length === 0) {
     return state;
   }

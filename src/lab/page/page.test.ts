@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COLONY_SPECIES, DEFAULT_CONFIG, applyAction, fishLifeStage, fishSize, freeAmmoniaPpm, getDkh, getPh } from '../../index.js';
+import { COLONY_SPECIES, applyAction, fishLifeStage, fishSize, freeAmmoniaPpm, getDkh, getPh } from '../../index.js';
 import { PRESETS } from '../../presets/index.js';
 import { READINGS, READING_IDS, bandsFor, type ReadingId } from '../../readings/index.js';
 import { edgesOf } from '../bands/bands.js';
@@ -102,7 +102,7 @@ it('every lens opens on the reading its trace follows, and Life on who lives her
 it('says of a reading a tank has none of who or what is missing', () => {
   for (const species of COLONY_SPECIES) for (const id of [`${species}_mass`, `${species}_condition`] as const) expect(absent(id)).toBe(`No ${drawingOf(species).many} live here.`);
   const empty = tankOf({});
-  const untold = READING_IDS.filter((id) => READINGS[id].read(empty, DEFAULT_CONFIG) === null && absent(id).includes('water'));
+  const untold = READING_IDS.filter((id) => READINGS[id].read(empty) === null && absent(id).includes('water'));
   missing(untold, (id) => `A tank full of water has no '${id}', and is told it has no water: say what is missing in \`absent\`, src/lab/page/Section.tsx.`);
 });
 
@@ -120,7 +120,7 @@ it('the figures in its words that no species has are the engine’s own', () => 
   const [young] = tankOf({}, { type: 'addFish', species: 'angelfish', size: 30 }).fish;
   const at = (size: number): typeof young & object => ({ ...young!, budget: { ...young!.budget, structure: young!.budget.structure * (size / fishSize(young!)) ** 3 } });
   expect([49, 51].map((size) => fishLifeStage(at(size)))).toEqual(['fry', 'juvenile']);
-  const bands = bandsFor(tankOf({}), DEFAULT_CONFIG);
+  const bands = bandsFor(tankOf({}));
   expect(WORDS.shade.against).toContain(`${100 * bands.shade!.green[1]}%`);
   expect(WORDS.floor_par.against).toContain(`under ${bands.floor_par!.amber[0]} the floor is dark`);
 });
@@ -261,6 +261,6 @@ it('a species has its place for as long as one of it lives here', () => {
   const tank = labTankOf(tankOf({}, ...fishOf(1, 'betta')));
   const places = (state: LabTank['state']): string[] => stretchesOf({ ...tank, state }).flatMap(({ places: all }) => all);
   expect(places(tank.state)).toContain('betta');
-  const gone = applyAction(tank.state, { type: 'removeFish', fishId: tank.state.fish[0]!.id }, DEFAULT_CONFIG).state;
+  const gone = applyAction(tank.state, { type: 'removeFish', fishId: tank.state.fish[0]!.id }).state;
   expect(places(gone)).not.toContain('betta');
 });

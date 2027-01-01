@@ -1,4 +1,4 @@
-import { ALGAE_KINDS, COLONY_SPECIES, type AlgaeKind, type ColonySpecies, type TunableConfig } from '../../simulation/index.js';
+import { ALGAE_KINDS, COLONY_SPECIES, type AlgaeKind, type ColonySpecies } from '../../simulation/index.js';
 import { BLOOM_READING, READINGS, bandsFor, type Band, type Household, type Range, type ReadingId } from '../../readings/index.js';
 import { toFahrenheit } from '../units.js';
 
@@ -120,8 +120,8 @@ export function classify(value: number, band: Band): Grade {
 }
 
 /** The table's band for each reading of a tank, in the unit it prints and to the digits. */
-export function tableBands(household: Household, config: TunableConfig): TableBands {
-  const bands = bandsFor(household, config);
+export function tableBands(household: Household): TableBands {
+  const bands = bandsFor(household);
   return Object.fromEntries(
     TABLE.flatMap(({ id, digits, shown, share }) => {
       const band = share ?? bands[id];

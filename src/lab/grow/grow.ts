@@ -1,4 +1,4 @@
-import { DEFAULT_CONFIG, type SimulationState } from '../../index.js';
+import type { SimulationState } from '../../index.js';
 import { SAMPLE_HOUR, joinHistory, lastSamples, type History, type Keeper } from '../../keeper/index.js';
 import { PRESETS, emptyTank, type PresetId } from '../../presets/index.js';
 import type { PassedHour } from '../../readings/index.js';
@@ -36,7 +36,7 @@ const roundedDay = (day: JudgedHour[]): JudgedHour[] => JSON.parse(JSON.stringif
  */
 export function grow(id: PresetId): GrownTank {
   const preset = PRESETS.find((each) => each.id === id)!;
-  const options = { config: DEFAULT_CONFIG, sampleEvery: SAMPLE_EVERY };
+  const options = { sampleEvery: SAMPLE_EVERY };
   const seed = emptyTank(preset);
   const afternoon = seed.tick + preset.age * DAY + SAMPLE_HOUR;
   const days = noDays();

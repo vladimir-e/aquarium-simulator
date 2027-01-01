@@ -3,7 +3,6 @@ import { bloomAt } from '../tests/blooms.js';
 import { applyAction } from './index';
 import type { Action } from './types';
 import { createSimulation, type SimulationState } from '../state';
-import { DEFAULT_CONFIG } from '../config/index.js';
 import { calculatePassiveResources, scheduledLightHistory } from '../equipment/index.js';
 import { tick } from '../tick.js';
 import { produce } from 'immer';
@@ -53,29 +52,25 @@ describe('applyAction', () => {
     }
   });
 
-  describe('the light a water change leaves, settled under the optics of the config it is handed', () => {
-    const config = produce(DEFAULT_CONFIG, (draft) => {
-      draft.optics.waterAttenuationPerCm *= 2;
-    });
+  describe('the light a water change leaves', () => {
     const greenTank = (): SimulationState =>
       produce(
         createSimulation({
           tankCapacity: 100,
           light: { enabled: true, par: 100, schedule: { startHour: 0, duration: 24 } },
-          optics: config.optics,
         }),
         (draft) => {
           draft.algae.greenWater = bloomAt(draft, 'greenWater', 60);
         }
       );
     const changed = (state: SimulationState): SimulationState =>
-      applyAction(state, { type: 'waterChange', amount: 0.5 }, config).state;
+      applyAction(state, { type: 'waterChange', amount: 0.5 }).state;
 
     it('reads through the cleared water, and leaves the day the tank has lived to the tick', () => {
-      const lit = tick(greenTank(), config);
+      const lit = tick(greenTank());
       const after = changed(lit);
 
-      expect(after.resources.light).toBe(calculatePassiveResources(after, config.optics).light);
+      expect(after.resources.light).toBe(calculatePassiveResources(after).light);
       expect(after.resources.light).toBeGreaterThan(lit.resources.light);
       expect(after.resources.lightByHour).toEqual(lit.resources.lightByHour);
     });
@@ -83,20 +78,9 @@ describe('applyAction', () => {
     it('reads the day through the cleared water at hour zero, the tank having lived none', () => {
       const after = changed(greenTank());
 
-      expect(after.resources.lightByHour).toEqual(scheduledLightHistory(after, config.optics));
+      expect(after.resources.lightByHour).toEqual(scheduledLightHistory(after));
       expect(after.resources.light).toBe(after.resources.lightByHour[0]);
     });
-  });
-
-  it('mixes a dose to the formula the config carries', () => {
-    const tuned = produce(DEFAULT_CONFIG, (draft) => {
-      draft.nutrients.fertilizerFormula.nitrate = 10;
-    });
-    const state = createSimulation({ tankCapacity: 100 });
-
-    const result = applyAction(state, { type: 'dose', amountMl: 1 }, tuned);
-
-    expect(result.state.resources.nitrate - state.resources.nitrate).toBe(10);
   });
 
   it('dispatches sellFry action to correct handler', () => {

@@ -16,18 +16,16 @@
 
 import type { Resources, SimulationState } from '../state.js';
 import type { PlantSpecies } from '../plants/species.js';
-import { PLANT_SPECIES_DATA, growthFormOf } from '../plants/species.js';
+import { PLANT_SPECIES_DATA, growthFormOf, type NutrientDemand } from '../plants/species.js';
 import {
   FORMS_OF,
   mapForms,
   mapNutrients,
   NUTRIENT_OF,
   NUTRIENTS,
-  nutrientsDefaults,
   type FormVector,
-  type NutrientsConfig,
   type NutrientVector,
-} from '../config/nutrients.js';
+} from '../core/nutrients.js';
 import {
   alkalinityMoved,
   MW_NH3,
@@ -38,6 +36,35 @@ import {
 import { monodFactor, monodUptake } from '../core/kinetics.js';
 import { sum } from '../core/sum.js';
 import { getMassFromPpm, getPpm } from '../resources/index.js';
+
+/**
+ * ppm at which a full-demand plant takes each form at half its need for the
+ * nutrient it carries — total ammonia, as NH₃, for its nitrogen beside nitrate.
+ */
+// A tenth or so of the ppm hobbyists dose a high-tech tank to, so a pool at
+// 15 NO₃ / 1 PO₄ / 10 K / 0.2 Fe meets ~90 % of a carpet's need on every one.
+// Ammonia goes straight into amino acids where nitrate has to be reduced
+// first, so plants take it at a fraction of the concentration: 0.1 ppm is
+// 0.08 mg/L of nitrogen against nitrate's 0.45, inside the 0.02–0.2 the
+// macrophyte literature gives for ammonium.
+export const NUTRIENT_HALF_SATURATION: FormVector = {
+  ammonia: 0.1,
+  nitrate: 2.0,
+  phosphate: 0.1,
+  potassium: 1.0,
+  iron: 0.02,
+};
+
+/**
+ * Share of a full-demand plant's need, per nutrient, for each species tier:
+ * it scales the half-saturation of every form that nutrient comes in, so a
+ * lean species makes do on thinner water.
+ */
+export const NUTRIENT_DEMAND: Record<NutrientDemand, NutrientVector> = {
+  low: { nitrate: 0.3, phosphate: 0.3, potassium: 0.05, iron: 0.05 },
+  medium: { nitrate: 0.6, phosphate: 0.6, potassium: 0.15, iron: 0.15 },
+  high: { nitrate: 1, phosphate: 1, potassium: 1, iron: 1 },
+};
 
 /**
  * mg of GH, as CaCO3, a plant takes up per mg of nitrogen its tissue takes,
@@ -60,19 +87,13 @@ const FORM_MASS: Readonly<FormVector> = {
 };
 
 /** Share of a full-demand plant's need this species has, per nutrient. */
-export function speciesDemand(
-  species: PlantSpecies,
-  config: NutrientsConfig = nutrientsDefaults
-): NutrientVector {
-  return config.demand[PLANT_SPECIES_DATA[species].nutrientDemand];
+export function speciesDemand(species: PlantSpecies): NutrientVector {
+  return NUTRIENT_DEMAND[PLANT_SPECIES_DATA[species].nutrientDemand];
 }
 
 /** ppm at which a feeder of this demand takes each form at half its need for the nutrient the form carries. */
-export function formHalfSaturations(
-  demand: NutrientVector,
-  config: NutrientsConfig = nutrientsDefaults
-): FormVector {
-  return mapForms((f) => demand[NUTRIENT_OF[f]] * config.halfSaturation[f]);
+export function formHalfSaturations(demand: NutrientVector): FormVector {
+  return mapForms((f) => demand[NUTRIENT_OF[f]] * NUTRIENT_HALF_SATURATION[f]);
 }
 
 /** A stock feeders draw on: mg of each form, and the litres it reads against. */
@@ -109,9 +130,9 @@ export interface Feeder {
   rootShare: number;
 }
 
-export function plantFeeder(species: PlantSpecies, config: NutrientsConfig = nutrientsDefaults): Feeder {
+export function plantFeeder(species: PlantSpecies): Feeder {
   return {
-    halfSaturation: formHalfSaturations(speciesDemand(species, config), config),
+    halfSaturation: formHalfSaturations(speciesDemand(species)),
     rootShare: growthFormOf(species).rootShare,
   };
 }

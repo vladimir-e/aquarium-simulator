@@ -5,7 +5,6 @@ import { hourlyDraw, meanOfExp } from '../core/kinetics.js';
 import type { ActionType } from '../actions/types.js';
 import { calculateHardscapeTotalSurface } from '../equipment/hardscape.js';
 import { dailyLightIntegral } from '../equipment/light.js';
-import type { DecompositionConfig } from '../config/decomposition.js';
 import { lyingShare } from '../systems/decomposition.js';
 import { dailyLightEdge } from '../systems/flora.js';
 import { ALGAE, type AlgaeHabitat, type AlgaeKind, type AlgaeTraits } from './traits.js';
@@ -105,11 +104,10 @@ const CM_PER_M = 100;
 /** Share of a bloom that sinks out of a mixed column over an hour, first order: its cells' speed over the depth they fall through, on the share of them the current leaves lying. */
 export function sunkShare(
   { sinkingSpeed }: Pick<AlgaeTraits, 'sinkingSpeed'>,
-  { tank, resources }: Pick<SimulationState, 'tank' | 'resources'>,
-  config: DecompositionConfig
+  { tank, resources }: Pick<SimulationState, 'tank' | 'resources'>
 ): number {
   const falling = (sinkingSpeed * CM_PER_M) / HOURS_PER_DAY / calculateTankHeight(tank.capacity);
-  return hourlyDraw(falling * lyingShare(resources, config));
+  return hourlyDraw(falling * lyingShare(resources));
 }
 
 /** The share of a habitat that lies at this place, 0–1: none where the habitat has no piece there. */

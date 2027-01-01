@@ -1,4 +1,12 @@
-import { DEFAULT_CONFIG, HEALTHY_CONDITION, headCount, runHour, type ColonyFood, type Organics, type SimulationState, type VitalityResult } from '../../index.js';
+import {
+  HEALTHY_CONDITION,
+  headCount,
+  runHour,
+  type ColonyFood,
+  type Organics,
+  type SimulationState,
+  type VitalityResult,
+} from '../../index.js';
 import { openKeeper, type Keeper } from '../../keeper/index.js';
 import type { Species } from '../draw/catalogue.js';
 import { DAY } from '../figures.js';
@@ -107,8 +115,8 @@ const ateOf = (eaten: Partial<Record<ColonyFood, Organics>>): Fare['ate'] => Obj
 
 /** The hour that opens from a tank, its keeper seeing to it first. */
 export function faredFrom(state: SimulationState, keeper: Keeper): FaredHour {
-  const opened = openKeeper(state, keeper, DEFAULT_CONFIG)(state);
-  const { livestock, flora } = runHour(opened, DEFAULT_CONFIG);
+  const opened = openKeeper(state, keeper)(state);
+  const { livestock, flora } = runHour(opened);
   const fares: FaredHour['fares'] = {};
   const fared = (species: Species, id: string, result: VitalityResult, own: Pick<Fare, 'grew' | 'ate' | 'preyed'> = {}): void => {
     (fares[species] ??= {})[id] = { ...fareOf(result), ...own };

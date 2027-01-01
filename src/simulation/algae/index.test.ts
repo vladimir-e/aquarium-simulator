@@ -14,12 +14,12 @@ import {
   sporesBuilt,
   sporesUptake,
   thrivingPlantDensity,
+  ALLELOPATHY_SEVERITY,
 } from './index.js';
-import { DEFAULT_CONFIG } from '../config/index.js';
-import { mapNutrients, NUTRIENTS, ZERO_FORMS } from '../config/nutrients.js';
+import { mapNutrients, NUTRIENTS, ZERO_FORMS } from '../core/nutrients.js';
 import { dailyLightIntegral } from '../equipment/light.js';
 import { dailyLightEdge, TISSUE_PER_RATE_UNIT } from '../systems/flora.js';
-import { formHalfSaturations, poolDraws } from '../systems/nutrients.js';
+import { formHalfSaturations, poolDraws, NUTRIENT_DEMAND } from '../systems/nutrients.js';
 import { floraNutrients, stocked, type FloraState } from '../systems/flora-budget.js';
 import type { CarbonFixer } from '../systems/photosynthesis.js';
 import { bloomParams } from '../flora/params.js';
@@ -29,11 +29,9 @@ import { NO_STRESS } from '../systems/reserve.js';
 import { plantRecord } from '../tests/plant.js';
 import type { Plant } from '../state.js';
 
-const config = DEFAULT_CONFIG;
-
 describe.each(ALGAE_KINDS)('%s', (kind) => {
   const traits = ALGAE[kind];
-  const p = bloomParams(kind, config.plants);
+  const p = bloomParams(kind);
 
   it('lives in any water a plant does: its temperature and pH bands hold every species’ own', () => {
     for (const plant of (Object.keys(PLANT_SPECIES_DATA) as PlantSpecies[]).map(plantTraits)) {
@@ -79,16 +77,16 @@ describe.each(ALGAE_KINDS)('%s', (kind) => {
 
   describe('bloomFeeder', () => {
     it('feeds from the water alone', () => {
-      expect(bloomFeeder(traits, config.nutrients).rootShare).toBe(0);
+      expect(bloomFeeder(traits).rootShare).toBe(0);
       const water = { stock: { ammonia: 1, nitrate: 100, phosphate: 10, potassium: 100, iron: 1 }, volume: 10 };
-      const [fromWater, fromBed] = poolDraws([water, water], bloomFeeder(traits, config.nutrients));
+      const [fromWater, fromBed] = poolDraws([water, water], bloomFeeder(traits));
       expect(fromWater.weight).toBe(1);
       expect(fromBed.weight).toBe(0);
     });
 
     it('takes nitrogen and phosphorus on its own affinities, and every other nutrient as a plant of its demand tier does', () => {
-      expect(bloomFeeder(traits, config.nutrients).halfSaturation).toEqual({
-        ...formHalfSaturations(config.nutrients.demand[traits.nutrientDemand], config.nutrients),
+      expect(bloomFeeder(traits).halfSaturation).toEqual({
+        ...formHalfSaturations(NUTRIENT_DEMAND[traits.nutrientDemand]),
         ammonia: traits.ammoniaHalfSaturation,
         nitrate: traits.nitrateHalfSaturation,
         phosphate: traits.phosphateHalfSaturation,
@@ -153,7 +151,7 @@ describe.each(ALGAE_KINDS)('%s', (kind) => {
       const bloom = { budget: stocked(2, p), condition: 100 };
       const light = { par: 30, dailyLight: 1, needShare: 1 };
       const fixer = (assimilation: number): CarbonFixer =>
-        bloomFixer(bloom, light, { supply: 1 }, { ...NO_STRESS, assimilation }, traits, config.plants);
+        bloomFixer(bloom, light, { supply: 1 }, { ...NO_STRESS, assimilation }, traits);
       expect(fixer(0.4).capacity / fixer(1).capacity).toBeCloseTo(0.4, 12);
       expect(fixer(0.4).co2HalfSaturation).toBe(fixer(1).co2HalfSaturation);
     });
@@ -190,8 +188,8 @@ describe('allelopathy', () => {
   const LITRES = 100;
   const sword = (condition: number, id = `s${condition}`): Plant =>
     plantRecord({ id, species: 'amazon_sword', size: 100, condition });
-  const assimilation = (plants: Plant[], litres = LITRES, severity = config.algae.allelopathySeverity): number =>
-    allelopathy(plants, litres, { allelopathySeverity: severity }).assimilation;
+  const assimilation = (plants: Plant[], litres = LITRES): number =>
+    allelopathy(plants, litres).assimilation;
 
   it('doses the water with thriving plant per litre: a dying one adds nothing, a half-well one half', () => {
     expect(thrivingPlantDensity([sword(100)], LITRES)).toBeCloseTo(getPlantPower([sword(100)]) / LITRES, 12);
@@ -201,7 +199,7 @@ describe('allelopathy', () => {
   });
 
   it('lowers assimilation alone, from 1 with no plants, falling with the dose and never reaching 0', () => {
-    const one = allelopathy([sword(100)], LITRES, config.algae);
+    const one = allelopathy([sword(100)], LITRES);
     expect({ ...one, assimilation: 1 }).toEqual(NO_STRESS);
     expect(assimilation([])).toBe(1);
     const doses = [1, 2, 4, 8, 64].map((n) => assimilation(Array.from({ length: n }, (_, i) => sword(100, `s${i}`))));
@@ -209,12 +207,11 @@ describe('allelopathy', () => {
     expect(doses.at(-1)).toBeGreaterThan(0);
   });
 
-  it('inhibits hyperbolically with the dose: halved where severity × dose is 1, and nothing at severity 0', () => {
-    const dose = thrivingPlantDensity([sword(100)], LITRES);
-    expect(assimilation([sword(100)], LITRES, 1 / dose)).toBeCloseTo(0.5, 12);
-    expect(assimilation([sword(100)], LITRES, 3 / dose)).toBeCloseTo(0.25, 12);
-    expect(assimilation([sword(100)], LITRES, 0)).toBe(1);
-    expect(assimilation([sword(100)], 2 * LITRES)).toBeGreaterThan(assimilation([sword(100)]));
+  it('inhibits hyperbolically with the dose: halved where severity × dose is 1, and less in more water', () => {
+    const halving = ALLELOPATHY_SEVERITY * getPlantPower([sword(100)]);
+    expect(assimilation([sword(100)], halving)).toBeCloseTo(0.5, 12);
+    expect(assimilation([sword(100)], halving / 3)).toBeCloseTo(0.25, 12);
+    expect(assimilation([sword(100)], 2 * halving)).toBeGreaterThan(0.5);
   });
 });
 

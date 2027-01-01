@@ -9,7 +9,6 @@
 
 import type { Fish, SimulationState } from '../state.js';
 import { FISH_SPECIES_DATA } from '../livestock/species.js';
-import type { LivestockConfig } from '../config/livestock.js';
 import { monodFactor } from '../core/kinetics.js';
 import { addOrganics, portion, scaleOrganics, type Organics } from '../core/organics.js';
 import { sum } from '../core/sum.js';
@@ -19,6 +18,20 @@ import { shareOut, swallow, type Pace } from './digestion.js';
 import { structuralLength } from './deb.js';
 import { fishLength, fishSize } from './fish-body.js';
 
+/** Litres an hour a hunter searches at 20 °C for each cm² of its structural length squared: DEB's {F_m}. */
+// {F_m} is 6.5 L/d·cm², Add-my-Pet's default and the value of every entry on
+// the roster.
+export const SEARCH_RATE = 6.5 / 24;
+
+/** How steeply prey grows too quick to catch: vulnerability is `(1 − size / 100)` to this power. */
+// Hand-set.
+export const PREY_VULNERABILITY_EXPONENT = 4;
+
+/** Newborn fry a cm² of hardscape and leaf hides; a bigger fish finds fewer places. */
+// Hand-set. A place for one newborn in every 100 cm² of rock and leaf: a
+// well-planted 30 gal hides tens, a bare one none.
+export const FRY_HIDING = 0.01;
+
 export interface Hunter {
   /** The longest prey its mouth has room for, cm. */
   reach: number;
@@ -26,10 +39,10 @@ export interface Hunter {
   search: number;
 }
 
-export function hunterOf(fish: Pick<Fish, 'species' | 'budget'>, pace: Pick<Pace, 'supply' | 'omega'>, config: LivestockConfig): Hunter {
+export function hunterOf(fish: Pick<Fish, 'species' | 'budget'>, pace: Pick<Pace, 'supply' | 'omega'>): Hunter {
   return {
     reach: FISH_SPECIES_DATA[fish.species].gape * fishLength(fish),
-    search: config.searchRate * structuralLength(fish.budget) ** 2 * pace.supply * pace.omega,
+    search: SEARCH_RATE * structuralLength(fish.budget) ** 2 * pace.supply * pace.omega,
   };
 }
 
@@ -65,8 +78,8 @@ export function clearances(preyLengths: readonly number[], hunters: readonly Hun
 }
 
 /** How easily a fish of this size is caught as it learns to swim off: whole at no size, falling smoothly to none grown. */
-export function preyVulnerability(size: number, config: LivestockConfig): number {
-  return Math.max(0, 1 - size / 100) ** config.preyVulnerabilityExponent;
+export function preyVulnerability(size: number): number {
+  return Math.max(0, 1 - size / 100) ** PREY_VULNERABILITY_EXPONENT;
 }
 
 /** What the tank's hunters find of an animal, a fish or one of a colony. */
@@ -96,10 +109,10 @@ export const openShare = (prey: number, spots: number): number => monodFactor(pr
  * Each fish's `openShare` of its tank's `cover`. Its vulnerability is squared
  * so that N equal fish read `openShare(N, places × share)`.
  */
-export function openFish(fish: readonly Fish[], cover: number, config: LivestockConfig): number[] {
-  const vulnerable = fish.map((f) => preyVulnerability(fishSize(f), config));
+export function openFish(fish: readonly Fish[], cover: number): number[] {
+  const vulnerable = fish.map((f) => preyVulnerability(fishSize(f)));
   const prey = sum(vulnerable);
-  return vulnerable.map((share) => openShare(prey, config.fryHiding * cover * share ** 2));
+  return vulnerable.map((share) => openShare(prey, FRY_HIDING * cover * share ** 2));
 }
 
 /** Bodies to eat, and each hunter's weight on them. */

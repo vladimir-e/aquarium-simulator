@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
 import {
-  DEFAULT_CONFIG,
   applyAction,
   createSimulation,
   tick,
@@ -9,8 +8,6 @@ import {
   type SimulationState,
 } from '../simulation/index.js';
 import { KEEPER_HOUR, SAMPLE_HOUR, dayOf, joinHistory, runForward, type Run, type RunLength, type Schedule } from './index.js';
-
-const config = DEFAULT_CONFIG;
 
 const tank = (kit: Partial<SimulationConfig> = {}): SimulationState =>
   createSimulation({ tankCapacity: 60, ...kit }, 1);
@@ -21,12 +18,12 @@ const stocked = Array.from({ length: 6 }).reduce<SimulationState>(
 );
 
 const run = (state: SimulationState, schedule: Schedule, length: RunLength): Run =>
-  runForward(state, { keeper: { schedule }, config, ...length });
+  runForward(state, { keeper: { schedule }, ...length });
 
 /** The state every tick of a run leaves, by its tick. */
 function hourly(state: SimulationState, schedule: Schedule, days: number): Map<number, SimulationState> {
   const hours = new Map<number, SimulationState>();
-  runForward(state, { keeper: { schedule }, config, days, observe: (next) => hours.set(next.tick, next) });
+  runForward(state, { keeper: { schedule }, days, observe: (next) => hours.set(next.tick, next) });
   return hours;
 }
 
@@ -62,7 +59,7 @@ describe('a schedule', () => {
 
   it('is done at the hour its keeper names, and refuses one no day has', () => {
     const at = (hour: number): Run =>
-      runForward(tank(), { keeper: { schedule: [{ on: 2, action: { type: 'dose', amountMl: 1 } }], hour }, config, days: 3 });
+      runForward(tank(), { keeper: { schedule: [{ on: 2, action: { type: 'dose', amountMl: 1 } }], hour }, days: 3 });
     expect(at(7).state.logs.filter(({ message }) => /dosed/i.test(String(message))).map(({ tick: when }) => when)).toEqual([24 + 7]);
     for (const hour of [-1, 24, 7.5, NaN]) expect(() => at(hour)).toThrow(RangeError);
   });
@@ -72,8 +69,7 @@ describe('a schedule', () => {
     const schedule: Schedule = [{ every: 1, action: { type: 'feed', shareOfStock: share } }];
     const evening = run(stocked, [], { untilTick: eveningOf(1) }).state;
     const byHand = tick(
-      applyAction(evening, { type: 'feed', amount: share * totalFishMass(evening.fish) }, config).state,
-      config
+      applyAction(evening, { type: 'feed', amount: share * totalFishMass(evening.fish) }).state
     );
 
     expect(run(evening, schedule, { untilTick: evening.tick + 1 }).state).toStrictEqual(byHand);
@@ -145,10 +141,10 @@ describe('runForward', () => {
     let state = stocked;
     for (let hour = 0; hour < 4 * 24; hour++) {
       if (hour % 24 === KEEPER_HOUR) {
-        state = applyAction(state, { type: 'feed', amount: 0.05 }, config).state;
-        if (dayOf(hour) === 3) state = applyAction(state, { type: 'waterChange', amount: 0.3 }, config).state;
+        state = applyAction(state, { type: 'feed', amount: 0.05 }).state;
+        if (dayOf(hour) === 3) state = applyAction(state, { type: 'waterChange', amount: 0.3 }).state;
       }
-      state = tick(state, config);
+      state = tick(state);
     }
     const kept = run(
       stocked,
@@ -181,13 +177,13 @@ describe('runForward', () => {
   });
 
   it('samples the tank once a day, and at any tick asked for but the first', () => {
-    const { history } = runForward(stocked, { keeper: { schedule: [] }, config, days: 3, sampleAt: [0, 30, 38] });
+    const { history } = runForward(stocked, { keeper: { schedule: [] }, days: 3, sampleAt: [0, 30, 38] });
     expect(history.ticks).toEqual([SAMPLE_HOUR, 30, 24 + SAMPLE_HOUR, 48 + SAMPLE_HOUR]);
   });
 
   it('samples as often as it is asked, the daily sample always among them, and refuses a rate no clock keeps', () => {
     const at = (sampleEvery?: number): number[] =>
-      runForward(stocked, { keeper: { schedule: [] }, config, days: 2, sampleEvery }).history.ticks;
+      runForward(stocked, { keeper: { schedule: [] }, days: 2, sampleEvery }).history.ticks;
     expect(at(1)).toEqual(Array.from({ length: 48 }, (_, hour) => hour + 1));
     expect(at(6)).toEqual([2, 8, 14, 20, 26, 32, 38, 44]);
     expect(at()).toEqual([SAMPLE_HOUR, 24 + SAMPLE_HOUR]);

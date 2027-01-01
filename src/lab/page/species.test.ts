@@ -3,7 +3,6 @@ import {
   ALGAE,
   COLONY_SPECIES,
   COLONY_SPECIES_DATA,
-  DEFAULT_CONFIG,
   FISH_SPECIES_DATA,
   PLANT_SPECIES_DATA,
   POWERHEAD_FLOW_RATES,
@@ -71,7 +70,7 @@ const meal = (grams: number): Organics => ({ ...NO_ORGANICS, grams, carbon: gram
 const missing = (names: readonly string[], line: (name: string) => string): void => expect(names, names.map(line).join('\n')).toEqual([]);
 
 const channels = (): { animals: VitalityResult[]; plants: VitalityResult[] } => {
-  const { livestock, flora } = runHour(ARK.state, DEFAULT_CONFIG);
+  const { livestock, flora } = runHour(ARK.state);
   return { animals: [...livestock.vitalities, ...livestock.colonies.map(({ vitality }) => vitality)], plants: flora.vitalities };
 };
 const keysOf = (results: readonly VitalityResult[], side: 'stressors' | 'benefits'): string[] => [...new Set(results.flatMap(({ breakdown }) => breakdown[side].map(({ key }) => key)))];
@@ -213,7 +212,7 @@ describe('what an organism holds', () => {
   const rowOf = (state: SimulationState, name: RegExp): string => bodyOf(labTankOf(state), 'angelfish')!.rows.find((row) => name.test(row.name))!.value;
   const { state } = labTankOf(tankOf({}, ...fishOf(1, 'angelfish')));
   const [fish] = state.fish;
-  const holding = (times: number): SimulationState => ({ ...state, fish: [{ ...fish!, gut: meal(times * gutCapacity(fish!, tankPaces(state, DEFAULT_CONFIG)[0]!)) }] });
+  const holding = (times: number): SimulationState => ({ ...state, fish: [{ ...fish!, gut: meal(times * gutCapacity(fish!, tankPaces(state)[0]!)) }] });
 
   it('is a gut told as fuller than full where it holds more than it has room for', () => {
     expect(rowOf(holding(0.4), /Gut/)).toBe('40% full');
@@ -227,7 +226,7 @@ describe('what an organism holds', () => {
       const nitrite = share * high!;
       const loaded = { ...state, resources: { ...state.resources, nitrite: getMassFromPpm(nitrite, state.resources.water) }, fish: [{ ...fish!, load: { ...fish!.load, nitrite } }] };
       expect(rowOf(loaded, /Nitrite taken up, of what harms it/)).toBe(`${100 * share}%`);
-      expect(runHour(loaded, DEFAULT_CONFIG).livestock.vitalities[0]!.breakdown.stressors.find(({ key }) => key === 'nitrite')!.amount > 0).toBe(isCharged);
+      expect(runHour(loaded).livestock.vitalities[0]!.breakdown.stressors.find(({ key }) => key === 'nitrite')!.amount > 0).toBe(isCharged);
     }
   });
 });
@@ -270,7 +269,7 @@ describe('what a species can stand', () => {
     nitrite: { from: 1e-3, to: 1e6, at: (state, nitrite) => wet(state, { nitrite }) },
     nitrate: { from: 1e-3, to: 1e6, at: (state, nitrate) => wet(state, { nitrate }) },
     co2: { from: 1e-3, to: 1e3, at: (state, co2) => wet(state, { co2 }) },
-    flow: { from: 1e-4, to: 1, at: (state, thin) => settlePassiveResources({ ...wet(state, { water: 1 / thin }), equipment: { ...state.equipment, powerhead: { enabled: true, flowRateGPH: POWERHEAD_FLOW_RATES[0]! } } }, DEFAULT_CONFIG.optics) },
+    flow: { from: 1e-4, to: 1, at: (state, thin) => settlePassiveResources({ ...wet(state, { water: 1 / thin }), equipment: { ...state.equipment, powerhead: { enabled: true, flowRateGPH: POWERHEAD_FLOW_RATES[0]! } } }) },
     waterLevel: { from: 1, to: 1000, at: (state, water) => wet(state, { water }) },
     light: { from: 1, to: 5000, at: (state, par) => ({ ...state, equipment: { ...state.equipment, light: { ...state.equipment.light, par: par as LightPar } } }) },
   };
@@ -285,7 +284,7 @@ describe('what a species can stand', () => {
     const far = (much: number): number => {
       const there = at(state, much);
       const { stands, harmed } = limitIn(there, species, harm);
-      return (harm === 'oxygen' ? runHour(there, DEFAULT_CONFIG).oxygen : stands) / harmed[side]!;
+      return (harm === 'oxygen' ? runHour(there).oxygen : stands) / harmed[side]!;
     };
     for (let i = 0; i < 40; i++) {
       const middle = Math.sqrt(from * to);
@@ -302,7 +301,7 @@ describe('what a species can stand', () => {
 
   /** What the engine charges the one that lives there for a harm, in the hour that opens from a tank. */
   function charged(state: SimulationState, harm: string): number {
-    const { livestock, flora } = runHour(state, DEFAULT_CONFIG);
+    const { livestock, flora } = runHour(state);
     const [one] = [...livestock.vitalities, ...livestock.colonies.map(({ vitality }) => vitality), ...(state.plants.length > 0 ? flora.vitalities : [])];
     return one!.breakdown.stressors.find(({ key }) => key === harm)!.amount;
   }

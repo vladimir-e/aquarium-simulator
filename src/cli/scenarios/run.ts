@@ -1,5 +1,4 @@
 import type { SimulationState } from '../../simulation/index.js';
-import type { TunableConfig } from '../../simulation/config/index.js';
 import { SAMPLE_HOUR, dayOf, historyOf, joinHistory, runForward, type History, type Mark, type RunLength, type RunOptions } from '../../keeper/index.js';
 import { toFahrenheit } from '../units.js';
 import { TABLE, gradeReading, round, tableBands, type Grade, type TableBands, type TableId, type TableReading } from './readings.js';
@@ -49,7 +48,7 @@ export interface ScenarioResult extends Omit<Kept, 'history'> {
 }
 
 /** A run of so many days read on the standard ones, or one read on the days named. */
-type ScenarioOptions = { config: TunableConfig; traceDay?: number } & (
+type ScenarioOptions = { traceDay?: number } & (
   | { days: number; checkIns?: never }
   | { checkIns: readonly number[]; days?: never }
 );
@@ -63,12 +62,11 @@ export function sampleDays(days: number, events: readonly number[] = []): number
 /** Opens a setup's tank and carries it forward under its keeper, for as long and as closely read as `options` say of the tank it opens. */
 export function keepTank(
   setup: Setup,
-  config: TunableConfig,
   options: (opened: SimulationState) => RunLength & Pick<RunOptions, 'observe' | 'sampleEvery' | 'sampleAt'>
 ): Kept {
-  const { state: opened, refusals } = openTank(setup, config);
-  const { state: ended, history } = runForward(opened, { ...options(opened), keeper: keeperOf(setup, opened), config });
-  return { opened, ended, history: joinHistory(historyOf(opened, config), history), refusals: [...refusals, ...history.refusals] };
+  const { state: opened, refusals } = openTank(setup);
+  const { state: ended, history } = runForward(opened, { ...options(opened), keeper: keeperOf(setup, opened) });
+  return { opened, ended, history: joinHistory(historyOf(opened), history), refusals: [...refusals, ...history.refusals] };
 }
 
 /** A line a chore the tank refused, by the first day it did, on the run's days or the life's where it was still being grown. */
@@ -84,20 +82,20 @@ export function refusalsOf(label: string, { opened, refusals }: Pick<Kept, 'open
 export const tickOf = ({ tick }: Pick<SimulationState, 'tick'>, day: number, hour = SAMPLE_HOUR): number => tick + (day - 1) * HOURS + hour;
 
 export function runScenario(setup: Setup, options: ScenarioOptions): ScenarioResult {
-  const { config, traceDay } = options;
+  const { traceDay } = options;
   const marks = options.days === undefined ? [...options.checkIns] : sampleDays(options.days, setup.keeper.schedule.filter(isWatched).map(({ on }) => on));
   const traceTicksOf = (opened: SimulationState): number[] =>
     traceDay === undefined ? [] : Array.from({ length: HOURS }, (_, hour) => tickOf(opened, traceDay, hour));
 
   const bands = new Map<number, TableBands>();
-  const { opened, ended, history, refusals } = keepTank(setup, config, (tank) => {
+  const { opened, ended, history, refusals } = keepTank(setup, (tank) => {
     const readTicks = marks.map((day) => tickOf(tank, day));
     const traceTicks = traceTicksOf(tank);
     return {
       untilTick: Math.max(...readTicks, ...traceTicks),
       sampleAt: traceTicks,
       observe: (state): void => {
-        if (readTicks.includes(state.tick)) bands.set(state.tick, tableBands(state, config));
+        if (readTicks.includes(state.tick)) bands.set(state.tick, tableBands(state));
       },
     };
   });

@@ -4,19 +4,19 @@ import { DAY } from '../figures.js';
 import { SAMPLE_EVERY } from './sampling.js';
 
 /** `runForward` with the lab's own samples, and with each hour it passes told in full: what moved in it, and not only the tank it left. */
-export function passForward(start: Run['state'], { keeper, config, observe, ...length }: RunLength & Pick<RunOptions, 'keeper' | 'config' | 'observe'>, onHour: (passed: PassedHour) => void): Run {
+export function passForward(start: Run['state'], { keeper, observe, ...length }: RunLength & Pick<RunOptions, 'keeper' | 'observe'>, onHour: (passed: PassedHour) => void): Run {
   const end = length.days === undefined ? length.untilTick : start.tick + length.days * DAY;
   const history = emptyHistory();
-  const tend = openKeeper(start, keeper, config, (mark, refused) => {
+  const tend = openKeeper(start, keeper, (mark, refused) => {
     (refused ? history.refusals : history.chores).push(mark);
   });
   let state = start;
   while (state.tick < end) {
-    const passed = passHour(state, config, tend);
+    const passed = passHour(state, tend);
     state = passed.after;
     onHour(passed);
     observe?.(state);
-    if (state.tick % SAMPLE_EVERY === SAMPLE_HOUR % SAMPLE_EVERY) sampleInto(history, state, config);
+    if (state.tick % SAMPLE_EVERY === SAMPLE_HOUR % SAMPLE_EVERY) sampleInto(history, state);
   }
   history.tallies = tally(state.logs.slice(start.logs.length), state.tick - start.tick);
   return { state, history };

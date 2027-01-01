@@ -6,7 +6,6 @@
  */
 
 import type { Plant } from '../state.js';
-import type { PlantsConfig } from '../config/plants.js';
 import { draw, drawId, type RngState } from '../core/rng.js';
 import { stocked, type FloraState } from '../systems/flora-budget.js';
 import { plantParams } from '../flora/params.js';
@@ -50,19 +49,18 @@ export interface CreatePlantParams {
   size?: number;
   /** The tank's draw stream — the vigour and the id come off it. */
   rng: RngState;
-  plantsConfig: PlantsConfig;
 }
 
 /** A planted plant, fed and stocked as a shop sells it: the founder of its own family. */
 export function createPlant(params: CreatePlantParams): Plant {
-  const { species, size = DEFAULT_PLANT_SIZE, rng, plantsConfig } = params;
+  const { species, size = DEFAULT_PLANT_SIZE, rng } = params;
   const vigour = drawVigour(rng);
   const id = drawId(rng, 'plant');
 
   return {
     id,
     species,
-    budget: stocked(tissueMass(species, size), plantParams(species, plantsConfig)),
+    budget: stocked(tissueMass(species, size), plantParams(species)),
     condition: 100,
     parentId: null,
     familyId: id,

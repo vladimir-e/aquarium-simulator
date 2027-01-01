@@ -4,9 +4,8 @@ import { bloomCoverage, columnGain, habitatPlaces, habitatSize, coverageOf, name
 import { ALGAE, ALGAE_KINDS, clearPlace, coverageAt, EMPTY_BLOOM, habitatGain, waterExtinction } from './index.js';
 import { createSimulation } from '../state.js';
 import { calculateFloorArea, calculateTankGlassSurface, calculateTankHeight } from '../core/geometry.js';
-import { DEFAULT_CONFIG } from '../config/index.js';
-import { opticsDefaults } from '../config/optics.js';
-import { settlingRate } from '../systems/decomposition.js';
+import { WATER_ATTENUATION_PER_CM } from './light-loss.js';
+import { settlingRate, SETTLING_HALF_TURNOVER } from '../systems/decomposition.js';
 import { floorShade } from '../plants/canopy.js';
 import { createHardscapeItem, HARDSCAPE_SURFACE } from '../equipment/hardscape.js';
 import { liftHardscape, placeHardscape } from '../equipment/index.js';
@@ -21,12 +20,12 @@ const planted = produce(tank, (draft) => {
   ];
 });
 const rocked = placeHardscape(tank, createHardscapeItem('rock', 'neutral_rock'));
-const K_W = opticsDefaults.waterAttenuationPerCm;
+const K_W = WATER_ATTENUATION_PER_CM;
 
 describe('columnGain', () => {
   it('is the mean of Beer–Lambert over the column, over the PAR at its floor', () => {
     const depth = 40;
-    const k = opticsDefaults.waterAttenuationPerCm;
+    const k = WATER_ATTENUATION_PER_CM;
     const steps = 10_000;
     let sum = 0;
     for (let i = 0; i < steps; i++) sum += Math.exp(k * (depth - ((i + 0.5) / steps) * depth));
@@ -40,7 +39,7 @@ describe('the column', () => {
   it('is the tank’s litres, lit at the column’s mean whatever stands in it', () => {
     expect(habitatSize('column', tank)).toBe(100);
     for (const state of [tank, planted, rocked]) {
-      expect(habitatGain('column', state, opticsDefaults)).toBe(columnGain(calculateTankHeight(100), K_W));
+      expect(habitatGain('column', state)).toBe(columnGain(calculateTankHeight(100), K_W));
     }
   });
 });
@@ -50,11 +49,11 @@ describe('under green water', () => {
     produce(tank, (draft) => void (draft.algae.greenWater = bloomAt(draft, 'greenWater', coverage)));
   const depth = calculateTankHeight(100);
   const ofLamp = (state: typeof tank, habitat: 'column' | 'surfaces'): number =>
-    habitatGain(habitat, state, opticsDefaults) * Math.exp(-waterExtinction(state, opticsDefaults) * depth);
+    habitatGain(habitat, state) * Math.exp(-waterExtinction(state) * depth);
 
   it('reads the column’s mean through the water as it stands', () => {
-    expect(habitatGain('column', green(40), opticsDefaults)).toBe(
-      columnGain(depth, waterExtinction(green(40), opticsDefaults))
+    expect(habitatGain('column', green(40))).toBe(
+      columnGain(depth, waterExtinction(green(40)))
     );
   });
 
@@ -77,14 +76,14 @@ describe('the surfaces', () => {
     const glass = calculateTankGlassSurface(100);
     const floor = calculateFloorArea(100);
     const column = columnGain(calculateTankHeight(100), K_W);
-    const underCanopy = 1 - floorShade(planted.plants, 100, opticsDefaults);
+    const underCanopy = 1 - floorShade(planted.plants, 100);
 
-    expect(habitatGain('surfaces', tank, opticsDefaults)).toBeCloseTo(((glass - floor) * column + floor) / glass, 12);
-    expect(habitatGain('surfaces', planted, opticsDefaults)).toBeCloseTo(
+    expect(habitatGain('surfaces', tank)).toBeCloseTo(((glass - floor) * column + floor) / glass, 12);
+    expect(habitatGain('surfaces', planted)).toBeCloseTo(
       ((glass - floor) * column + floor * underCanopy) / glass,
       12
     );
-    expect(habitatGain('surfaces', planted, opticsDefaults)).toBeLessThan(habitatGain('surfaces', tank, opticsDefaults));
+    expect(habitatGain('surfaces', planted)).toBeLessThan(habitatGain('surfaces', tank));
   });
 });
 
@@ -202,10 +201,9 @@ describe('clearPlace', () => {
 });
 
 describe('sunkShare', () => {
-  const { decomposition } = DEFAULT_CONFIG;
   const rate = (litres: number, sinkingSpeed: number, turnover = 0): number => {
     const { tank, resources } = createSimulation({ tankCapacity: litres });
-    return -Math.log1p(-sunkShare({ sinkingSpeed }, { tank, resources: { ...resources, flow: turnover * litres } }, decomposition));
+    return -Math.log1p(-sunkShare({ sinkingSpeed }, { tank, resources: { ...resources, flow: turnover * litres } }));
   };
 
   it('is a rate of speed over depth: twice as fast in cells that sink twice as fast, half in a column twice as deep', () => {
@@ -214,15 +212,14 @@ describe('sunkShare', () => {
   });
 
   it('slackens as a current lifts cells back up, on the law droppings settle by', () => {
-    const { settlingHalfTurnover } = decomposition;
-    expect(rate(100, 0.1, settlingHalfTurnover) / rate(100, 0.1)).toBeCloseTo(1 / 2, 10);
+    expect(rate(100, 0.1, SETTLING_HALF_TURNOVER) / rate(100, 0.1)).toBeCloseTo(1 / 2, 10);
     const droppings = (turnover: number): number =>
       settlingRate({ resources: { water: 100, flow: 100 * turnover }, equipment: { substrate: { type: 'gravel' } } });
     expect(rate(100, 0.1, 7) / rate(100, 0.1)).toBeCloseTo(droppings(7) / droppings(0), 10);
   });
 
   it('takes nothing of a film', () => {
-    expect(sunkShare(ALGAE.film, tank, decomposition)).toBe(0);
-    expect(sunkShare(ALGAE.greenWater, tank, decomposition)).toBeGreaterThan(0);
+    expect(sunkShare(ALGAE.film, tank)).toBe(0);
+    expect(sunkShare(ALGAE.greenWater, tank)).toBeGreaterThan(0);
   });
 });

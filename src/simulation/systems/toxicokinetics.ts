@@ -9,10 +9,18 @@
  */
 
 import type { Fish, Resources } from '../state.js';
-import { mapToxins, type ToxinVector } from '../config/livestock.js';
+import { mapToxins, type ToxinVector } from '../livestock/toxins.js';
 import { getPpm } from '../resources/index.js';
 import { freeAmmoniaPpm } from './nitrogen-cycle.js';
 import { structuralLength } from './deb.js';
+
+/** Dominant rate constant, per hour at 20 °C, a fish of 1 cm structural length loads and clears each toxin at. */
+export const LOAD_RATE: Readonly<ToxinVector> = {
+  ammonia: 0.015, // half-time ~2 d at 1 cm: NH₃ crosses the gill in hours, repair sets it; 96 h LC50 well under the 24 h one
+  nitrite: 0.03, // half-time ~1 d at 1 cm: methaemoglobin's turnover sets it; 96 h LC50 under 24 h
+  nitrate: 0.004, // half-time ~1 wk at 1 cm: the gill barely passes it; acute LC50 thousands of ppm, chronic tens over weeks
+  co2: 0.25, // half-time ~3 h at 1 cm: the gas crosses the gill freely, and the blood's acid follows it within hours
+};
 
 /** What the water holds of each toxin, ppm: the unionized share of its ammonia, its nitrite, its nitrate and its CO₂. */
 export function waterToxins(

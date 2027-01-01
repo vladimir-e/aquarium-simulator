@@ -80,18 +80,11 @@ export {
 } from './livestock/tolerance.js';
 export { toleranceFactor } from './livestock/lethal.js';
 
-// Configuration
-export type {
-  TunableConfig,
-  FertilizerFormula,
-  Nutrient,
-  NutrientVector,
-  NutrientForm,
-  FormVector,
-  Toxin,
-  ToxinVector,
-} from './config/index.js';
-export { DEFAULT_CONFIG, TOXINS, mapNutrients } from './config/index.js';
+// Nutrients and toxins
+export type { Nutrient, NutrientVector, NutrientForm, FormVector } from './core/nutrients.js';
+export { mapNutrients } from './core/nutrients.js';
+export type { Toxin, ToxinVector } from './livestock/toxins.js';
+export { TOXINS } from './livestock/toxins.js';
 
 // Resources
 export type { Nitrifier, ResourceDefinition, ResourceKey } from './resources/index.js';
@@ -145,10 +138,9 @@ export {
   NO_ORGANICS,
   addOrganics,
   atRecipe,
-  foodRecipe,
+  FOOD_RECIPE,
   scaleOrganics,
   type Organics,
-  type RecipeConfig,
 } from './core/organics.js';
 
 export { raiseAlerts, runHour, tick, type Hour } from './tick.js';
@@ -194,6 +186,7 @@ export {
 } from './systems/index.js';
 
 export { freeAmmoniaPpm } from './systems/nitrogen-cycle.js';
+export { BACTERIA_PER_CM2 } from './systems/nitrifiers.js';
 
 // Equipment
 export {
@@ -310,7 +303,6 @@ export {
   bloomAlerts,
   bloomLevel,
   bloomShows,
-  waterLevelAlertLine,
   BLOOM_COVERAGE_LINE,
   BLOOM_VISIBLE_LINE,
   PLANT_LIGHT_LINE,
@@ -381,6 +373,7 @@ export {
   stockedMass,
 } from './actions/index.js';
 export type { WaterChangeAmount, TrimTargetSize } from './actions/index.js';
+export { ROOT_TAB } from './actions/root-tab.js';
 
 // Flora — plants and the blooms in one pass, on one law
 export { processFlora } from './flora/index.js';
@@ -394,6 +387,7 @@ export {
   TISSUE_PER_RATE_UNIT,
   shedShare,
 } from './systems/flora.js';
+export { DROOP_EDGE } from './systems/flora.js';
 export type { FloraTraits, FloraLoss } from './systems/flora.js';
 export {
   droopFactor,
@@ -519,7 +513,7 @@ export {
   meanAnimal,
   stockColony,
 } from './livestock/colonies/body.js';
-export { isStockableSize, MAX_STOCKED_SIZE, shopSize } from './livestock/create-fish.js';
+export { isStockableSize, MAX_STOCKED_SIZE, SHOP_AGE_DAYS, shopSize } from './livestock/create-fish.js';
 export { computeFishVitality } from './systems/fish-health.js';
 export {
   clearance,
@@ -550,7 +544,8 @@ export {
 export { readyToBrood, paysTowardBrood } from './systems/brood.js';
 export { clutchMass, clutchesWithMothers } from './systems/clutch.js';
 export { appetite, dayOfFood, energyYield, gutCapacity, reserveYield, roomPast, type Pace } from './systems/digestion.js';
-export { loadStress } from './systems/metabolism.js';
+export { ANIMAL_OXYGEN_HALF_SATURATION, loadStress } from './systems/metabolism.js';
+export { WATER_LEVEL_STRESS_THRESHOLD } from './systems/animal-health.js';
 export type { FishHour } from './systems/metabolism.js';
 export { waterToxins } from './systems/toxicokinetics.js';
 export { mature, type DebState, type DebParams } from './systems/deb.js';

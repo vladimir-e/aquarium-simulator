@@ -6,7 +6,6 @@
  */
 
 import type { Resources } from '../state.js';
-import type { PlantsConfig } from '../config/plants.js';
 import { getPh, inorganicCarbon, usableCarbon } from '../core/carbonate.js';
 import { getDkh } from '../resources/helpers.js';
 import { monodFactor, thermalPace, type ThermalPace, type ThermalParams } from '../core/kinetics.js';
@@ -22,8 +21,64 @@ import {
   type FloraParams,
   type FloraState,
 } from './flora-budget.js';
-import { starvation, wellFed } from './reserve.js';
+import { starvation, wellFed, type RepairTerms } from './reserve.js';
 import { bandComfort, outsideBand, shortfall, type VitalityFactor } from './vitality.js';
+
+/**
+ * Multiple of a species' `tolerableLight` lower bound at which it saturates.
+ * The product is the `Ik` of the Jassby–Platt curve, in PAR: a species'
+ * saturating irradiance is a fixed multiple of where its daily light edge
+ * sits. At 2.0 a plant at the bottom of its band runs at 46 % of its rate.
+ */
+// A species saturates at twice the PAR its band starts at. What that reads
+// across the roster, and why it lands where the literature does, is in
+// `plants/species.ts`.
+export const SATURATION_IRRADIANCE_FACTOR = 2.0;
+
+/** A leaf's repair at growth rate 1: the share of its condition deficit it closes an hour at the reference temperature, and the hours of its maintenance a point costs its reserve. */
+// A flora mends a hurt leaf by growing past it, so its repair runs at its own
+// tissue's pace: this is a leaf at growth rate 1, scaled by the species'. Such
+// a plant beaten down to condition 40 stands near full again a fortnight on,
+// which is what keepers wait; an anubias takes a month of it and the film a
+// few days. A point costs it an hour of its upkeep at 25 °C.
+export const FLORA_REPAIR: RepairTerms = { healingRate: 0.005, healingCost: 1.4 };
+
+/** Damage, %/h before hardiness, with the hour's whole upkeep unpaid, in proportion to the share unpaid. */
+// A flora whose upkeep goes wholly unpaid loses 0.5 %/h before hardiness,
+// what a fish does: a plant that has burned its reserve in the dark melts
+// over a week or two.
+export const FLORA_STARVATION_SEVERITY = 0.5;
+
+/** Damage, %/h before hardiness, per pH unit outside the species' tolerable range. */
+export const FLORA_PH_STRESS_SEVERITY = 3.0;
+
+/** Damage, %/h before hardiness, at a Droop limit of 0, falling linearly to nothing at the Droop edge. */
+export const NUTRIENT_DEFICIENCY_SEVERITY = 0.3;
+
+/** Share of its full stores' Droop limit under which a flora takes deficiency harm. */
+// A plant's full stores reach a Droop limit of 33/45 on nitrogen, the least
+// of the four. Harm starts at 0.41 of that, a limit of 0.3007, where its
+// nitrogen store has fallen to about a sixth of full — a quota near the
+// critical 1.3 % of Gerloff & Krombholz 1966.
+export const DROOP_EDGE = 0.41;
+
+// The benefit peaks, %/h, each at the best its factor gets, earned on reserve
+// density times the stores' share of the Droop limit full stores reach: good
+// water is worth nothing to a flora that has burned its reserve or run its
+// stores dry. Sum at a full reserve, full stores and band centre: 0.25 %/h.
+
+/** CO2, earned in proportion to the species' carbon Monod, %/h. */
+export const CO2_BENEFIT_PEAK = 0.125;
+
+/** pH at the centre of the tolerable band, falling to 0 at its edges, %/h. */
+export const FLORA_PH_BENEFIT_PEAK = 0.125;
+
+/** Share of itself a flora sheds per hour at condition 0, falling with the cube of the condition deficit to nothing at 100. */
+// 2 %/h is the melt of a plant at condition 0, an e-fold every two days.
+// Cubed in the deficit it is 0.25 %/h at condition 50 and 0.016 %/h at 80, so
+// a plant relit before its condition collapses keeps most of itself, and one
+// merely short of food drops a leaf now and then rather than melting.
+export const FLORA_MAX_SHEDDING_RATE = 0.02;
 
 /** Hours a day the care-sheet PAR bands assume the lamps are on. */
 export const CARE_SHEET_PHOTOPERIOD = 8;
@@ -55,10 +110,10 @@ export const TISSUE_PER_RATE_UNIT = 3;
 
 /**
  * The PAR it stops answering more of — `Ik` of the Jassby–Platt curve its
- * photosynthesis runs on: `saturationIrradianceFactor × lowLight`.
+ * photosynthesis runs on: `SATURATION_IRRADIANCE_FACTOR × lowLight`.
  */
-export function saturationIrradiance(traits: FloraTraits, plantsConfig: PlantsConfig): number {
-  return plantsConfig.saturationIrradianceFactor * traits.lowLight;
+export function saturationIrradiance(traits: FloraTraits): number {
+  return SATURATION_IRRADIANCE_FACTOR * traits.lowLight;
 }
 
 /**
@@ -81,13 +136,11 @@ export function growthTaper(fill: number): number {
 /**
  * What repair costs a flora and how fast it asks for it: a flora mends a hurt
  * leaf by growing past it, so its deficit closes at its own tissue's pace —
- * `healingRate`, which is a leaf at growth rate 1, on the species' own. An
+ * `FLORA_REPAIR`'s, which is a leaf at growth rate 1, on the species' own. An
  * anubias takes a month of it where a bloom takes days.
  */
-export function floraRepair(
-  { growthRate }: Pick<FloraTraits, 'growthRate'>,
-  { healingRate, healingCost }: Pick<PlantsConfig, 'healingRate' | 'healingCost'>
-): { healingRate: number; healingCost: number } {
+export function floraRepair({ growthRate }: Pick<FloraTraits, 'growthRate'>): RepairTerms {
+  const { healingRate, healingCost } = FLORA_REPAIR;
   return { healingRate: healingRate * growthRate, healingCost };
 }
 
@@ -102,7 +155,7 @@ export function metabolicRateUnits(tissueRateUnits: number, traits: FloraTraits)
  * deficit, at `maxSheddingRate`. One merely unhappy drops an old leaf now and
  * then where a melting one goes wholesale.
  */
-export function shedShare(condition: number, { maxSheddingRate }: Pick<PlantsConfig, 'maxSheddingRate'>): number {
+export function shedShare(condition: number, maxSheddingRate: number): number {
   const deficit = Math.max(0, Math.min(1, 1 - condition / 100));
   return maxSheddingRate * deficit * deficit * deficit;
 }
@@ -122,14 +175,8 @@ export interface FloraLoss {
  * Low condition sheds its `shedShare` of the structure, `sunk` is the share of
  * what is left that sinks out of the water, 0–1, and condition 0 kills the rest.
  */
-export function loseFlora(
-  state: FloraState,
-  p: FloraParams,
-  condition: number,
-  plantsConfig: PlantsConfig,
-  sunk = 0
-): FloraLoss {
-  const shedding = shed(state, p, shedShare(condition, plantsConfig) * state.structure);
+export function loseFlora(state: FloraState, p: FloraParams, condition: number, sunk = 0): FloraLoss {
+  const shedding = shed(state, p, shedShare(condition, FLORA_MAX_SHEDDING_RATE) * state.structure);
   const settled = remains(scaleFlora(shedding.state, sunk), p);
   const left = scaleFlora(shedding.state, 1 - sunk);
   if (condition > 0) return { survivor: left, shed: shedding.waste, settled, died: NO_ORGANICS };
@@ -140,7 +187,6 @@ export function loseFlora(
 export interface FloraVitalityInput {
   traits: FloraTraits;
   resources: Resources;
-  plantsConfig: PlantsConfig;
   /** Its reserve density as the hour starts, 0–1. */
   wellFed: number;
   /** Its stores' Droop limit as the hour starts, 0–1. */
@@ -158,7 +204,7 @@ export function floraVitalityInput(
   budget: FloraState,
   p: FloraParams,
   fluxes: FloraFluxes,
-  reads: Pick<FloraVitalityInput, 'traits' | 'resources' | 'plantsConfig' | 'co2HalfSaturation'>
+  reads: Pick<FloraVitalityInput, 'traits' | 'resources' | 'co2HalfSaturation'>
 ): FloraVitalityInput {
   return {
     ...reads,
@@ -171,25 +217,25 @@ export function floraVitalityInput(
 
 /** The harms both have, unhardened. */
 export function floraStressors(input: FloraVitalityInput): VitalityFactor[] {
-  const { traits, resources, plantsConfig, droop, fullDroop, starvation } = input;
+  const { traits, resources, droop, fullDroop, starvation } = input;
   return [
-    { key: 'starvation', label: 'Starvation', amount: plantsConfig.starvationSeverity * starvation },
+    { key: 'starvation', label: 'Starvation', amount: FLORA_STARVATION_SEVERITY * starvation },
     {
       key: 'ph',
       label: 'pH',
-      amount: plantsConfig.phStressSeverity * outsideBand(getPh(resources), traits.tolerablePH),
+      amount: FLORA_PH_STRESS_SEVERITY * outsideBand(getPh(resources), traits.tolerablePH),
     },
     {
       key: 'nutrients',
       label: 'Nutrient deficiency',
-      amount: plantsConfig.nutrientDeficiencySeverity * shortfall(droop, plantsConfig.droopEdge * fullDroop),
+      amount: NUTRIENT_DEFICIENCY_SEVERITY * shortfall(droop, DROOP_EDGE * fullDroop),
     },
   ];
 }
 
 /** Income, every channel earned on its reserve density and its stores' share of the Droop limit full stores reach. */
 export function floraBenefits(input: FloraVitalityInput): VitalityFactor[] {
-  const { traits, resources, plantsConfig, wellFed, droop, fullDroop, co2HalfSaturation } = input;
+  const { traits, resources, wellFed, droop, fullDroop, co2HalfSaturation } = input;
   const carbon = inorganicCarbon(resources.co2, getDkh(resources.kh, resources.water));
   const earning = (wellFed * droop) / fullDroop;
   return [
@@ -198,13 +244,13 @@ export function floraBenefits(input: FloraVitalityInput): VitalityFactor[] {
       label: 'CO₂',
       amount:
         earning *
-        plantsConfig.co2BenefitPeak *
+        CO2_BENEFIT_PEAK *
         monodFactor(usableCarbon(carbon, traits.bicarbonateAffinity), co2HalfSaturation),
     },
     {
       key: 'ph',
       label: 'pH',
-      amount: earning * plantsConfig.phBenefitPeak * bandComfort(getPh(resources), traits.tolerablePH),
+      amount: earning * FLORA_PH_BENEFIT_PEAK * bandComfort(getPh(resources), traits.tolerablePH),
     },
   ];
 }

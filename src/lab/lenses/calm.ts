@@ -1,4 +1,4 @@
-import { DEFAULT_CONFIG, HEALTHY_CONDITION, headCount, isColonySpecies, type SimulationState } from '../../index.js';
+import { HEALTHY_CONDITION, headCount, isColonySpecies, type SimulationState } from '../../index.js';
 import { READINGS } from '../../readings/index.js';
 import { GAUGES, say, sayEdge, sayEdgeWithUnit, sayWithUnit, type GaugeId, type Reads } from '../bands/gauges.js';
 import { drawingOf, type Species } from '../draw/catalogue.js';
@@ -119,7 +119,7 @@ function light(tank: LabTank): Told {
   const bed = BEDS[substrate.type];
   const isLit = lampLit(state);
   const best = Math.max(0, ...state.resources.lightByHour);
-  const [reach, under] = [state.resources.light, READINGS.floor_par.read(state, DEFAULT_CONFIG)];
+  const [reach, under] = [state.resources.light, READINGS.floor_par.read(state)];
   const taken = Math.round(100 * (1 - reach / lamp.par));
   const gone = FOODS.filter((id) => Number(say(id, reads[id])) === 0).map((id) => GAUGES[id].name.toLowerCase());
   const food = `Phosphate is at ${say('phosphate', reads.phosphate)}, potassium at ${say('potassium', reads.potassium)} and iron at ${sayWithUnit('iron', reads.iron)}.`;

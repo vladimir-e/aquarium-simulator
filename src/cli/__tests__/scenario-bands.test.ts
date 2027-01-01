@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { DEFAULT_CONFIG, alertLines, createSimulation, stockColony } from '../../simulation/index.js';
+import { alertLines, createSimulation, stockColony } from '../../simulation/index.js';
 import type { Band } from '../../readings/index.js';
 import { TABLE, classify, gradeReading, tableBands, type TableId, type TableReading } from '../scenarios/readings.js';
 
 const band: Band = { green: [0, 40], amber: [0, 80], why: '' };
 const EMPTY = createSimulation({ tankCapacity: 60 }, 1);
-const BANDS = tableBands(EMPTY, DEFAULT_CONFIG);
+const BANDS = tableBands(EMPTY);
 const reading = (id: TableId): TableReading<TableId> => TABLE.find((r) => r.id === id)!;
 
 describe('band classification', () => {
@@ -73,7 +73,7 @@ describe('band classification', () => {
 
   it('grades each toxin against the alert lines of the tank it stands in', () => {
     const shrimpTank = { ...EMPTY, colonies: [stockColony('cherry_shrimp', 5)] };
-    const [lines, tight, shrimp] = [alertLines(EMPTY), alertLines(shrimpTank), tableBands(shrimpTank, DEFAULT_CONFIG)];
+    const [lines, tight, shrimp] = [alertLines(EMPTY), alertLines(shrimpTank), tableBands(shrimpTank)];
     const context = { day: 7, cycled: true, start: null };
     const between = (toxin: 'ammonia' | 'nitrite'): number => (tight[toxin] + lines[toxin]) / 2;
     expect(gradeReading(reading('nh3'), between('ammonia'), { ...context, bands: BANDS })).toBe('G');
@@ -86,7 +86,7 @@ describe('band classification', () => {
 
   it('prints its bands in the units and to the digits of its rows, whatever the size of the tank', () => {
     const printed = (tankCapacity: number): unknown => {
-      const { temp, waste, mulm } = tableBands(createSimulation({ tankCapacity }, 1), DEFAULT_CONFIG);
+      const { temp, waste, mulm } = tableBands(createSimulation({ tankCapacity }, 1));
       return [temp, waste, mulm].map((each) => [each!.green, each!.amber]);
     };
     for (const litres of [19, 75.7, 378.5]) expect(printed(litres)).toEqual([[[74, 82], [70, 86]], [[0, 10], [0, 50]], [[0, 100], [0, 500]]]);

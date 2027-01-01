@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
 import {
-  DEFAULT_CONFIG,
   NO_ORGANICS,
   applyAction,
   createSimulation,
@@ -11,8 +10,6 @@ import {
   type SimulationState,
 } from '../simulation/index.js';
 import { READINGS, READING_IDS } from './index.js';
-
-const config = DEFAULT_CONFIG;
 const empty = createSimulation({ tankCapacity: 60 }, 1);
 const stocked = applyAction(empty, { type: 'addFish', species: 'neon_tetra' }).state;
 
@@ -65,13 +62,13 @@ describe('a reading', () => {
 
   it('is null where the tank has nothing to read it off', () => {
     for (const id of ['plant_cond', 'cover', 'fish_health', 'cherry_shrimp_mass'] as const) {
-      expect(READINGS[id].read(empty, config)).toBeNull();
+      expect(READINGS[id].read(empty)).toBeNull();
     }
   });
 
   it('is null for everything of the water in a dry tank, and for nothing else it read when wet', () => {
     const dry = { ...empty, resources: { ...empty.resources, water: 0 } };
-    const lost = READING_IDS.filter((id) => READINGS[id].read(empty, config) !== null && READINGS[id].read(dry, config) === null);
+    const lost = READING_IDS.filter((id) => READINGS[id].read(empty) !== null && READINGS[id].read(dry) === null);
     expect(lost).toEqual(['nh3', 'tan', 'no2', 'no3', 'po4', 'k', 'fe', 'o2', 'co2', 'ph', 'kh', 'gh']);
   });
 });

@@ -5,14 +5,14 @@ import {
   applyHeaterStateChange,
 } from './heater.js';
 import { createSimulation } from '../state.js';
-import { temperatureDefaults } from '../config/temperature.js';
+import { REFERENCE_VOLUME, VOLUME_EXPONENT } from '../systems/temperature-drift.js';
 
 describe('calculateHeatingRate', () => {
   it('follows expected formula at reference volume', () => {
     const wattage = 100;
-    const rate = calculateHeatingRate(wattage, temperatureDefaults.referenceVolume);
+    const rate = calculateHeatingRate(wattage, REFERENCE_VOLUME);
 
-    const expected = wattage / temperatureDefaults.referenceVolume;
+    const expected = wattage / REFERENCE_VOLUME;
     expect(rate).toBeCloseTo(expected, 6);
   });
 
@@ -21,7 +21,7 @@ describe('calculateHeatingRate', () => {
     const volume = 50;
     const rate = calculateHeatingRate(wattage, volume);
 
-    const volumeScale = Math.pow(temperatureDefaults.referenceVolume / volume, temperatureDefaults.volumeExponent);
+    const volumeScale = Math.pow(REFERENCE_VOLUME / volume, VOLUME_EXPONENT);
     const expected = (wattage / volume) * volumeScale;
     expect(rate).toBeCloseTo(expected, 6);
   });

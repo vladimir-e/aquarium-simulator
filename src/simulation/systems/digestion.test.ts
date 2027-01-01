@@ -9,20 +9,19 @@ import {
   gutRoom,
   reserveYield,
   swallow,
+  DIGESTION_RATE,
   type Pace,
 } from './digestion.js';
-import { livestockDefaults as config } from '../config/livestock.js';
+import { NUTRIENTS } from '../core/nutrients.js';
 import { hourlyDraw } from '../core/kinetics.js';
 import { HOURS_PER_DAY } from '../core/clock.js';
 import { assimilationCeiling, maxStructuralLength, stepDeb } from './deb.js';
 import { maxReserveDensity, NO_STRESS } from './reserve.js';
 import { debParams, FISH_SPECIES_DATA, midRangeTemperature, speciesPace, type FishSpecies } from '../livestock/species.js';
-import { DEFAULT_CONFIG, withTunable } from '../config/index.js';
-import { NUTRIENTS } from '../config/nutrients.js';
 import { FISH_COMPOSITION } from './fish-body.js';
 import { fishRecord } from '../tests/fish.js';
 import { LEAN, meal, ofFood, organicsCloseTo } from '../tests/organics.js';
-import { foodRecipe, NO_ORGANICS, portion, scaleOrganics } from '../core/organics.js';
+import { FOOD_RECIPE, NO_ORGANICS, portion, scaleOrganics } from '../core/organics.js';
 import type { Fish } from '../state.js';
 
 const REFERENCE: Pace = { tau: 1, supply: 1, omega: 1, stress: NO_STRESS };
@@ -81,13 +80,13 @@ describe('reserveYield', () => {
 
   it.each(Object.keys(FISH_SPECIES_DATA) as FishSpecies[])('builds a %s all its energy allows on the default flake', (species) => {
     const params = debParams(species);
-    const flake = foodRecipe(DEFAULT_CONFIG);
+    const flake = FOOD_RECIPE;
     expect(reserveYield(flake, params)).toBe(energyYield(flake, params));
   });
 });
 
 describe('a day of food', () => {
-  const flake = foodRecipe(DEFAULT_CONFIG);
+  const flake = FOOD_RECIPE;
 
   it.each(Object.keys(FISH_SPECIES_DATA) as FishSpecies[])('holds a grown %s as it is, and grows a young one', (species) => {
     const p = debParams(species);
@@ -108,7 +107,7 @@ describe('a day of food', () => {
   });
 
   it('is more of a leaner food', () => {
-    const lean = foodRecipe(withTunable(DEFAULT_CONFIG, 'livestock.foodCarbonFraction', 0.4));
+    const lean = { ...FOOD_RECIPE, carbon: 0.9 * FOOD_RECIPE.carbon };
     expect(dayOfFood(guppy(50), 25, lean)).toBeGreaterThan(dayOfFood(guppy(50), 25, flake));
   });
 });
@@ -131,12 +130,12 @@ describe('the gut', () => {
   });
 
   it('digests first order at τ: the same share of whatever it holds, every part of it', () => {
-    expect(digest(ofFood(1), 1, config).grams).toBeCloseTo(hourlyDraw(config.digestionRate), 12);
-    expect(digest(ofFood(2), 1.5, config).grams).toBeCloseTo(2 * hourlyDraw(1.5 * config.digestionRate), 12);
-    expect(digest(ofFood(1), 0, config)).toEqual(NO_ORGANICS);
-    expect(digest(ofFood(1), 1e6, config).grams).toBeLessThanOrEqual(1);
+    expect(digest(ofFood(1), 1).grams).toBeCloseTo(hourlyDraw(DIGESTION_RATE), 12);
+    expect(digest(ofFood(2), 1.5).grams).toBeCloseTo(2 * hourlyDraw(1.5 * DIGESTION_RATE), 12);
+    expect(digest(ofFood(1), 0)).toEqual(NO_ORGANICS);
+    expect(digest(ofFood(1), 1e6).grams).toBeLessThanOrEqual(1);
     const mixed = portion(LEAN, 2);
-    expect(digest(mixed, 1, config)).toEqual(organicsCloseTo(scaleOrganics(mixed, hourlyDraw(config.digestionRate)), 15));
+    expect(digest(mixed, 1)).toEqual(organicsCloseTo(scaleOrganics(mixed, hourlyDraw(DIGESTION_RATE)), 15));
   });
 });
 

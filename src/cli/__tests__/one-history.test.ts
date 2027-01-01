@@ -1,5 +1,4 @@
 import { describe, it, expect } from 'vitest';
-import { DEFAULT_CONFIG } from '../../simulation/index.js';
 import { SAMPLE_HOUR, historyOf, joinHistory, runForward, type Run } from '../../keeper/index.js';
 import { openPreset } from '../../presets/index.js';
 import { TABLE } from '../scenarios/readings.js';
@@ -11,13 +10,13 @@ const DAYS = 7;
 describe('a preset carried forward a day at a time and in the scenarios', () => {
   it('records in the one what the other prints', () => {
     const { state, keeper } = openPreset('community');
-    let run: Run = { state, history: historyOf(state, DEFAULT_CONFIG) };
+    let run: Run = { state, history: historyOf(state) };
     for (let day = 1; day <= DAYS; day++) {
-      const next = runForward(run.state, { keeper, config: DEFAULT_CONFIG, untilTick: state.tick + day * 24, sampleEvery: 1 });
+      const next = runForward(run.state, { keeper, untilTick: state.tick + day * 24, sampleEvery: 1 });
       run = { state: next.state, history: joinHistory(run.history, next.history) };
     }
     const { ticks, readings, alive } = run.history;
-    const table = runScenario(findSetup('community'), { days: DAYS, config: DEFAULT_CONFIG });
+    const table = runScenario(findSetup('community'), { days: DAYS });
 
     table.days.forEach((day, column) => {
       const at = ticks.indexOf(state.tick + (day - 1) * 24 + SAMPLE_HOUR);

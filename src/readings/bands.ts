@@ -9,13 +9,12 @@ import {
   OXYGEN_EDGE,
   alertLines,
   isColonySpecies,
-  waterLevelAlertLine,
+  WATER_LEVEL_STRESS_THRESHOLD,
   type Colony,
   type ColonySpecies,
   type Fish,
   type FishSpecies,
   type SimulationState,
-  type TunableConfig,
 } from '../simulation/index.js';
 import type { ReadingId } from './index.js';
 
@@ -70,9 +69,8 @@ const colonyConditions: Bands = Object.fromEntries(COLONY_SPECIES.map((species) 
  * A figure the engine harms or alerts at is the engine's, for the most
  * sensitive animal here; a reading left out has no size that is right or wrong.
  */
-export function bandsFor(household: Household, config: TunableConfig): Bands {
+export function bandsFor(household: Household): Bands {
   const lines = alertLines(household);
-  const levelLine = waterLevelAlertLine(config);
   const grams = (mgPerLitre: number): number => (mgPerLitre * household.tank.capacity) / MG_PER_G;
   return {
     temp: {
@@ -116,8 +114,8 @@ export function bandsFor(household: Household, config: TunableConfig): Bands {
     kh: { green: [1, 12], amber: [0.3, 18], why: 'soft soil tanks sit near 1, hard tap near 12; a crash to 0 lets pH fall' },
     gh: { green: [2, 18], amber: [1, 25], why: 'community fish are kept from ~3 to 15; soft-water species go lower, livebearers higher' },
     level: {
-      green: [levelLine + (100 - levelLine) * LEVEL_WATCHED, ANY],
-      amber: [levelLine, ANY],
+      green: [WATER_LEVEL_STRESS_THRESHOLD + (100 - WATER_LEVEL_STRESS_THRESHOLD) * LEVEL_WATCHED, ANY],
+      amber: [WATER_LEVEL_STRESS_THRESHOLD, ANY],
       why: 'a tank is topped off long before its animals take harm, where the engine alerts',
     },
     waste: {
@@ -217,8 +215,8 @@ const edgesIn = ({ green, amber, alarm }: Band): { [S in Side]?: Edge } => ({
  * lines. An empty tank has nobody to be out of a band for, and is judged by its
  * waterline alone.
  */
-export function edgesFor(household: Household, config: TunableConfig): Edges {
-  const bands = bandsFor(household, config);
+export function edgesFor(household: Household): Edges {
+  const bands = bandsFor(household);
   const hasAnimals = household.fish.length + household.colonies.length > 0;
   if (!hasAnimals && household.plants.length === 0) return { level: edgesIn(bands.level!) };
 

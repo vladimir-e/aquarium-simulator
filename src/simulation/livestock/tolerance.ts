@@ -2,13 +2,13 @@
  * The water-quality edges the alerts fire at, and how far hardiness carries an
  * organism's own edge past one. An animal's edge sits past the table's, or past
  * its species' own where it stands less, by `toleranceFactor(hardiness)`; a
- * plant's nitrate edge moves out from `nitrateEdge` the same way. An alert
+ * plant's nitrate edge moves out from `PLANT_NITRATE_EDGE` the same way. An alert
  * fires at the table's edge or the most sensitive animal's in the tank,
  * whichever comes first, so it leads them all.
  */
 
 import type { Colony, Fish } from '../state.js';
-import { mapToxins, type ToxinVector } from '../config/livestock.js';
+import { mapToxins, type ToxinVector } from './toxins.js';
 import { eFoldsPast } from '../systems/vitality.js';
 import { COLONY_SPECIES_DATA } from './colonies/species.js';
 import { toleranceFactor } from './lethal.js';

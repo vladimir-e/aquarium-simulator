@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
 import {
-  DEFAULT_CONFIG,
   applyAction,
   createHardscapeItem,
   createSimulation,
@@ -13,7 +12,7 @@ import {
 } from '../simulation/index.js';
 import { doChore, type Chore, type Device } from './index.js';
 
-const act = (state: SimulationState, chore: Chore): SimulationState => doChore(state, chore, DEFAULT_CONFIG).state;
+const act = (state: SimulationState, chore: Chore): SimulationState => doChore(state, chore).state;
 
 const adding = (tank: SimulationState, count: number, action: Action): SimulationState =>
   Array.from({ length: count }, () => action).reduce((state, added) => applyAction(state, added).state, tank);
@@ -44,14 +43,14 @@ describe('a water change with water of another hardness', () => {
   });
 
   it('hands back the tank untouched, with the reason, when the engine refuses', () => {
-    const refused = doChore(tank, { type: 'waterChange', amount: 0, tapKh: 20 }, DEFAULT_CONFIG);
+    const refused = doChore(tank, { type: 'waterChange', amount: 0, tapKh: 20 });
     expect(refused.state).toBe(tank);
     expect(refused.message).toMatch(/water change/i);
   });
 
   it('refuses a hardness no water has', () => {
     for (const tapKh of [-5, NaN, Infinity]) {
-      const { state, refused } = doChore(tank, { type: 'waterChange', amount: 0.5, tapKh }, DEFAULT_CONFIG);
+      const { state, refused } = doChore(tank, { type: 'waterChange', amount: 0.5, tapKh });
       expect([state, refused]).toEqual([tank, true]);
     }
   });
@@ -69,7 +68,7 @@ describe('a thinning', () => {
     const crowded = planted(40);
     expect(isOvergrown(crowded)).toBe(true);
 
-    const { state: after, message } = doChore(crowded, { type: 'thinPlanting' }, DEFAULT_CONFIG);
+    const { state: after, message } = doChore(crowded, { type: 'thinPlanting' });
     const kept = new Set(after.plants.map(({ id }) => id));
     const pulled = crowded.plants.filter(({ id }) => !kept.has(id));
     expect(floorCover(after.plants, after.tank.capacity)).toBeLessThanOrEqual(1);
@@ -112,7 +111,7 @@ describe('a chore that changes nothing', () => {
   const stocked = adding(createSimulation({ tankCapacity: 75 }, 1), 4, { type: 'addFish', species: 'neon_tetra' });
   const empty = createSimulation({ tankCapacity: 75 }, 1);
   const refused = (state: SimulationState, chore: Chore): boolean => {
-    const result = doChore(state, chore, DEFAULT_CONFIG);
+    const result = doChore(state, chore);
     expect(result.state).toBe(state);
     expect(result.message.length).toBeGreaterThan(0);
     return result.refused;

@@ -4,7 +4,6 @@ import { ALGAE_KINDS, bloomCoverage } from './index.js';
 import { bloomParams } from '../flora/params.js';
 import { applyAction } from '../actions/index.js';
 import { BLOOM_VISIBLE_LINE } from '../alerts/bloom.js';
-import { DEFAULT_CONFIG } from '../config/index.js';
 import { HOURS_PER_DAY } from '../core/clock.js';
 import { sum } from '../core/sum.js';
 import { stocked } from '../systems/flora-budget.js';
@@ -12,14 +11,12 @@ import type { Plant, SimulationState } from '../state.js';
 import { DARK, floraTank, grow, litDay, runFlora } from '../tests/flora.js';
 import { plantRecord } from '../tests/plant.js';
 
-const config = DEFAULT_CONFIG;
-
 const planting = (): Plant[] =>
   [0, 1].map((i) => plantRecord({ id: `sword${i}`, species: 'amazon_sword', size: 50 }));
 
 describe.each(ALGAE_KINDS)('%s on its energy budget', (kind) => {
   it('puts everything its reserve releases past maintenance into structure, keeping no buffer', () => {
-    const p = bloomParams(kind, config.plants);
+    const p = bloomParams(kind);
     const { states, fluxes } = grow(p, stocked(1, p), HOURS_PER_DAY);
     expect(states.every(({ offshootBuffer }) => offshootBuffer === 0)).toBe(true);
     for (const f of fluxes) expect(f.mobilised).toBeCloseTo(f.burned.maintenance + f.burned.growth + f.toStructure, 12);
@@ -59,7 +56,7 @@ describe.each(ALGAE_KINDS)('%s on its energy budget', (kind) => {
 describe('film on the glass of a planted tank', () => {
   const WEEK = 7 * HOURS_PER_DAY;
   const scrubbedWeekly = (state: SimulationState, hour: number): SimulationState =>
-    (hour + 1) % WEEK === 0 ? applyAction(state, { type: 'scrubAlgae' }, config).state : state;
+    (hour + 1) % WEEK === 0 ? applyAction(state, { type: 'scrubAlgae' }).state : state;
   const coverage = (weeks: number, keep?: typeof scrubbedWeekly): number[] =>
     runFlora(floraTank({ plants: planting() }), weeks * WEEK, litDay(60), { keep }).hours.map(({ state }) =>
       bloomCoverage(state, 'film')

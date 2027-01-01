@@ -9,7 +9,6 @@ import {
   type NutrientVector,
   type ResourceKey,
   type SimulationState,
-  type TunableConfig,
 } from '../simulation/index.js';
 
 /** The bed's nutrients, which its roots and its leak draw on: none of the resources an effect moves. */
@@ -123,11 +122,11 @@ export type BeforeHour = (state: SimulationState) => SimulationState;
 const untouched: BeforeHour = (state) => state;
 
 /** One tick of a tank, `beforeHour` done to it first, with what moved. */
-export function passHour(before: SimulationState, config: TunableConfig, beforeHour: BeforeHour = untouched): PassedHour {
+export function passHour(before: SimulationState, beforeHour: BeforeHour = untouched): PassedHour {
   const opened = beforeHour(before);
-  const { settled, planted, transfers, end } = runHour(opened, config);
+  const { settled, planted, transfers, end } = runHour(opened);
   const bed = { met: settled.equipment.substrate.nutrients, left: planted.equipment.substrate.nutrients };
-  return { before, opened, transfers, bed, after: raiseAlerts(end, config) };
+  return { before, opened, transfers, bed, after: raiseAlerts(end) };
 }
 
 export interface ReplayOptions {
@@ -135,7 +134,6 @@ export interface ReplayOptions {
   from: number;
   /** The tick the last one ends at. */
   until: number;
-  config: TunableConfig;
   /** What was done to the tank before each hour, as it was done the first time. */
   beforeHour?: BeforeHour;
 }
@@ -147,7 +145,7 @@ export interface ReplayOptions {
  */
 export function* replay(
   stored: Iterable<SimulationState>,
-  { from, until, config, beforeHour }: ReplayOptions
+  { from, until, beforeHour }: ReplayOptions
 ): Generator<PassedHour, void, undefined> {
   let nearest: SimulationState | undefined;
   for (const state of stored) {
@@ -155,7 +153,7 @@ export function* replay(
   }
   if (nearest === undefined) throw new RangeError(`replay: no stored state at or before tick ${from}`);
   for (let state = nearest; state.tick < until; ) {
-    const hour = passHour(state, config, beforeHour);
+    const hour = passHour(state, beforeHour);
     if (state.tick >= from) yield hour;
     state = hour.after;
   }

@@ -13,7 +13,6 @@ import { openFlora, type FloraBreath, type FloraProcessingResult } from './flora
 import { openLivestock, type LivestockBreath, type LivestockProcessingResult } from './livestock/index.js';
 import { processBodies, type BodiesProcessingResult } from './livestock/bodies.js';
 import { checkAlerts } from './alerts/index.js';
-import { type TunableConfig, DEFAULT_CONFIG } from './config/index.js';
 
 /**
  * Collects effects from core systems for a given tier.
@@ -21,10 +20,9 @@ import { type TunableConfig, DEFAULT_CONFIG } from './config/index.js';
 function collectSystemEffects(
   state: SimulationState,
   tier: EffectTier,
-  config: TunableConfig,
   oxygen = state.resources.oxygen
 ): Effect[] {
-  return coreSystems.filter((system) => system.tier === tier).flatMap((system) => system.update(state, config, oxygen));
+  return coreSystems.filter((system) => system.tier === tier).flatMap((system) => system.update(state, oxygen));
 }
 
 /** The tank partway through its hour, and the effects still to land at its end. */
@@ -47,9 +45,9 @@ const landsLast = (effect: Effect): boolean =>
     : isOrganicEffect(effect) && effect.resource !== 'food' && effect.tier === 'active' && effect.delta.grams > 0;
 
 /** `effects` applied to the tank, but for those that land last, which it holds. */
-function applyHeld(tank: Settled, effects: Effect[], config: TunableConfig): Settled {
+function applyHeld(tank: Settled, effects: Effect[]): Settled {
   return {
-    state: applyEffects(tank.state, effects.filter((effect) => !landsLast(effect)), config),
+    state: applyEffects(tank.state, effects.filter((effect) => !landsLast(effect))),
     held: [...tank.held, ...effects.filter(landsLast)],
     transfers: [...tank.transfers, ...effects],
   };
@@ -66,18 +64,17 @@ function applyHeld(tank: Settled, effects: Effect[], config: TunableConfig): Set
  * did to them has to read. It is a pure function of `state`, so a measurement
  * can rebuild it from the same input and get the hour the tick actually ran.
  */
-export function settleEnvironment(state: SimulationState, config: TunableConfig = DEFAULT_CONFIG): Settled {
+export function settleEnvironment(state: SimulationState): Settled {
   const opened = produce(state, (draft) => {
     draft.tick += 1;
-    writePassiveResources(draft, config.optics);
+    writePassiveResources(draft);
     draft.resources.lightByHour[draft.tick % 24] = draft.resources.light;
   });
-  const drift = collectSystemEffects(opened, 'immediate', config);
-  const equipment = processEquipment(applyEffects(opened, drift, config), config);
+  const drift = collectSystemEffects(opened, 'immediate');
+  const equipment = processEquipment(applyEffects(opened, drift));
   return applyHeld(
     { state: equipment.state, held: [], transfers: [...drift, ...equipment.toppedOff] },
-    equipment.effects,
-    config
+    equipment.effects
   );
 }
 
@@ -122,20 +119,20 @@ interface Breath extends Pick<Hour, 'oxygen' | 'source'> {
  * and waits for its end, the dead for the next hour's rot, and the clutches and
  * broods for the tank it leaves.
  */
-export function runHour(state: SimulationState, config: TunableConfig = DEFAULT_CONFIG): Hour {
-  const settled = settleEnvironment(state, config);
-  const air = gasHours(settled.state, config.gasExchange);
+export function runHour(state: SimulationState): Hour {
+  const settled = settleEnvironment(state);
+  const air = gasHours(settled.state);
   const co2 = { ...air.co2, source: netSource(settled.held).co2 };
 
-  const flora = openFlora(settled.state, config, co2);
-  const fed = applyHeld(settled, flora.uptake, config);
-  const livestock = openLivestock(fed.state, config);
+  const flora = openFlora(settled.state, co2);
+  const fed = applyHeld(settled, flora.uptake);
+  const livestock = openLivestock(fed.state);
 
   const breathing = (oxygen: number): Breath => {
     const grown = flora.breathe(oxygen);
     const lived = livestock(oxygen);
-    const { state: water, held } = applyHeld(fed, [...grown.gases, ...lived.effects], config);
-    const passive = collectSystemEffects(water, 'passive', config, oxygen);
+    const { state: water, held } = applyHeld(fed, [...grown.gases, ...lived.effects]);
+    const passive = collectSystemEffects(water, 'passive', oxygen);
     return { oxygen, grown, lived, passive, source: netSource([...held, ...passive]) };
   };
   const { oxygen, grown, lived, passive, source } = consistentHour(settled.state.resources.oxygen, breathing, (breath) =>
@@ -143,13 +140,13 @@ export function runHour(state: SimulationState, config: TunableConfig = DEFAULT_
   );
 
   const flourished = grown.settle();
-  const planted = applyHeld({ ...settled, state: flourished.state }, flourished.effects, config);
+  const planted = applyHeld({ ...settled, state: flourished.state }, flourished.effects);
   const kept = lived.settle(planted.state);
-  const living = applyHeld({ ...planted, state: kept.state }, kept.effects, config);
-  const rested = applyHeld(living, passive, config);
+  const living = applyHeld({ ...planted, state: kept.state }, kept.effects);
+  const rested = applyHeld(living, passive);
   const exchange = surfaceExchange(rested.state.resources, air, source);
-  const breathed = applyEffects(rested.state, [...rested.held, ...exchange], config);
-  const bodies = processBodies(breathed, config);
+  const breathed = applyEffects(rested.state, [...rested.held, ...exchange]);
+  const bodies = processBodies(breathed);
   return {
     settled: settled.state,
     oxygen,
@@ -160,13 +157,13 @@ export function runHour(state: SimulationState, config: TunableConfig = DEFAULT_
     source,
     bodies,
     transfers: [...rested.transfers, ...exchange, ...bodies.effects],
-    end: applyEffects(bodies.state, bodies.effects, config),
+    end: applyEffects(bodies.state, bodies.effects),
   };
 }
 
 /** The tank an hour left with its alerts checked: each crossing latched and logged. */
-export function raiseAlerts(state: SimulationState, config: TunableConfig = DEFAULT_CONFIG): SimulationState {
-  const { alertState, logs } = checkAlerts(state, config);
+export function raiseAlerts(state: SimulationState): SimulationState {
+  const { alertState, logs } = checkAlerts(state);
   return produce(state, (draft) => {
     draft.alertState = alertState;
     if (logs.length > 0) draft.logs.push(...logs);
@@ -178,11 +175,7 @@ export function raiseAlerts(state: SimulationState, config: TunableConfig = DEFA
  * adds any triggered logs. Returns a new state object (immutable).
  *
  * @param state - Current simulation state
- * @param config - Tunable configuration (defaults to DEFAULT_CONFIG)
  */
-export function tick(
-  state: SimulationState,
-  config: TunableConfig = DEFAULT_CONFIG
-): SimulationState {
-  return raiseAlerts(runHour(state, config).end, config);
+export function tick(state: SimulationState): SimulationState {
+  return raiseAlerts(runHour(state).end);
 }

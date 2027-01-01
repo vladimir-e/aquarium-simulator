@@ -1,6 +1,5 @@
 import { produce } from 'immer';
 import { applyAction, type Action } from '../actions/index.js';
-import { DEFAULT_CONFIG } from '../config/index.js';
 import { COLONY_KEYS, HABITATS, type Nitrifier } from '../resources/index.js';
 import type { SimulationState } from '../state.js';
 import { colonyQuarters } from '../systems/nitrogen-cycle.js';
@@ -9,7 +8,7 @@ export const times = (count: number, action: Action): Action[] => Array.from({ l
 
 /** The tank with these done to it, one after another. */
 export function stock(tank: SimulationState, ...actions: Action[]): SimulationState {
-  return actions.reduce((state, action) => applyAction(state, action, DEFAULT_CONFIG).state, tank);
+  return actions.reduce((state, action) => applyAction(state, action).state, tank);
 }
 
 /** The kinds that hold a filter long settled. */

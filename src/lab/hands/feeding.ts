@@ -1,4 +1,4 @@
-import { DEFAULT_CONFIG, type SimulationState } from '../../index.js';
+import type { SimulationState } from '../../index.js';
 import { dayRation, foodIn, type Chore, type Keeper } from '../../keeper/index.js';
 import { keptAs } from './hand.js';
 
@@ -11,10 +11,10 @@ export const PINCH: Feeding = { type: 'feed', pinches: 1 };
 /** What a tank's keeper feeds it, or a pinch where nobody does. */
 export const feedingOf = (keeper: Keeper): Feeding => keptAs(keeper, 'feed') ?? PINCH;
 
-export const gramsOf = (feeding: Feeding, state: SimulationState): number => foodIn(feeding, state, DEFAULT_CONFIG);
+export const gramsOf = (feeding: Feeding, state: SimulationState): number => foodIn(feeding, state);
 
 /** Grams some fish of a tank eat in a day, or all of them. */
-export const rationOf = (state: SimulationState, fish: SimulationState['fish'] = state.fish): number => dayRation({ ...state, fish }, DEFAULT_CONFIG);
+export const rationOf = (state: SimulationState, fish: SimulationState['fish'] = state.fish): number => dayRation({ ...state, fish });
 
 /** Grams as food is weighed: a few small fish eat milligrams. */
 export function sayFood(grams: number): string {

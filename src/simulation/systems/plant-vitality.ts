@@ -13,11 +13,10 @@ import type { Plant, Resources } from '../state.js';
 import type { PlantLight } from '../plants/canopy.js';
 import { PLANT_SPECIES_DATA, getCo2HalfSaturation, plantTraits, type PlantSpecies } from '../plants/species.js';
 import { toleranceFactor } from '../livestock/lethal.js';
-import type { PlantsConfig } from '../config/plants.js';
 import { getDgh, getPpm } from '../resources/index.js';
 import type { FloraFluxes, FloraParams } from './flora-budget.js';
 import { pointsHealed } from './reserve.js';
-import { floraBenefits, floraStressors, floraVitalityInput, type FloraVitalityInput } from './flora.js';
+import { floraBenefits, floraStressors, floraVitalityInput, FLORA_REPAIR, type FloraVitalityInput } from './flora.js';
 import {
   computeVitality,
   eFoldsPast,
@@ -27,6 +26,23 @@ import {
   type VitalityResult,
 } from './vitality.js';
 
+/** Damage, %/h before hardiness, per PAR unit above the species' tolerable upper bound. */
+// %/h per PAR unit over the species band: 10 PAR over costs 0.15 %/h
+// pre-hardiness.
+export const LIGHT_EXCESSIVE_SEVERITY = 0.015;
+
+/** Damage, %/h before hardiness, per dGH outside the species' tolerable range. */
+export const PLANT_GH_STRESS_SEVERITY = 0.1;
+
+/** Damage, %/h, per e-fold of NO3 past the plant's nitrate edge. */
+// Plants take nitrate far past where fish do: the edge sits at 100 ppm, so
+// only a runaway doser reaches it, and each e-fold past it costs what one
+// costs a fish.
+export const PLANT_NITRATE_STRESS_SEVERITY = 1.0;
+
+/** NO3 (ppm) where a plant of hardiness 0 starts taking harm; hardiness carries it out by `toleranceFactor`, as it does a fish's. */
+export const PLANT_NITRATE_EDGE = 100;
+
 export interface PlantVitalityContext {
   /** The plant as the hour found it. */
   plant: Plant;
@@ -35,22 +51,20 @@ export interface PlantVitalityContext {
   fluxes: FloraFluxes;
   resources: Resources;
   waterVolume: number;
-  plantsConfig: PlantsConfig;
   /** The light at this plant's height, from the tick's one canopy pass. */
   light: PlantLight;
 }
 
-const vitalityInput = ({ plant, params, fluxes, resources, plantsConfig }: PlantVitalityContext): FloraVitalityInput =>
+const vitalityInput = ({ plant, params, fluxes, resources }: PlantVitalityContext): FloraVitalityInput =>
   floraVitalityInput(plant.budget, params, fluxes, {
     traits: plantTraits(plant.species),
     resources,
-    plantsConfig,
-    co2HalfSaturation: getCo2HalfSaturation(plant.species, plantsConfig),
+    co2HalfSaturation: getCo2HalfSaturation(plant.species),
   });
 
 /** Nitrate ppm a species takes harm past: the plant edge, carried out by its hardiness. */
-export function plantNitrateEdge(species: PlantSpecies, plantsConfig: PlantsConfig): number {
-  return plantsConfig.nitrateEdge * toleranceFactor(PLANT_SPECIES_DATA[species].hardiness);
+export function plantNitrateEdge(species: PlantSpecies): number {
+  return PLANT_NITRATE_EDGE * toleranceFactor(PLANT_SPECIES_DATA[species].hardiness);
 }
 
 /**
@@ -59,7 +73,7 @@ export function plantNitrateEdge(species: PlantSpecies, plantsConfig: PlantsConf
  * it moves instead.
  */
 export function buildPlantStressors(ctx: PlantVitalityContext): VitalityFactor[] {
-  const { plant, resources, waterVolume, plantsConfig, light } = ctx;
+  const { plant, resources, waterVolume, light } = ctx;
   const species = PLANT_SPECIES_DATA[plant.species];
 
   return [
@@ -69,12 +83,12 @@ export function buildPlantStressors(ctx: PlantVitalityContext): VitalityFactor[]
         {
           key: 'light',
           label: 'Light high',
-          amount: plantsConfig.lightExcessiveSeverity * Math.max(0, light.crownPar - species.tolerableLight[1]),
+          amount: LIGHT_EXCESSIVE_SEVERITY * Math.max(0, light.crownPar - species.tolerableLight[1]),
         },
         {
           key: 'gh',
           label: 'GH',
-          amount: plantsConfig.ghStressSeverity * outsideBand(getDgh(resources.gh, waterVolume), species.tolerableGH),
+          amount: PLANT_GH_STRESS_SEVERITY * outsideBand(getDgh(resources.gh, waterVolume), species.tolerableGH),
         },
       ],
       species.hardiness
@@ -83,8 +97,8 @@ export function buildPlantStressors(ctx: PlantVitalityContext): VitalityFactor[]
       key: 'nitrate',
       label: 'Nitrate',
       amount:
-        plantsConfig.nitrateStressSeverity *
-        eFoldsPast(getPpm(resources.nitrate, waterVolume), plantNitrateEdge(plant.species, plantsConfig)),
+        PLANT_NITRATE_STRESS_SEVERITY *
+        eFoldsPast(getPpm(resources.nitrate, waterVolume), plantNitrateEdge(plant.species)),
     },
   ];
 }
@@ -99,6 +113,6 @@ export function computePlantVitality(ctx: PlantVitalityContext): VitalityResult 
     stressors: buildPlantStressors(ctx),
     benefits: buildPlantBenefits(ctx),
     condition: ctx.plant.condition,
-    healed: pointsHealed(ctx.fluxes.burned.healing, ctx.plant.budget, ctx.params, ctx.plantsConfig),
+    healed: pointsHealed(ctx.fluxes.burned.healing, ctx.plant.budget, ctx.params, FLORA_REPAIR),
   });
 }

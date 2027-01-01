@@ -1,6 +1,5 @@
 import {
   CARE_SHEET_PHOTOPERIOD,
-  DEFAULT_CONFIG,
   dailyLightIntegral,
   droopLimits,
   floraPace,
@@ -38,7 +37,7 @@ function hungersFor(state: SimulationState, at: number): ReadingId {
   const { co2, kh, water, lightByHour, temperature } = state.resources;
   const day = dailyLightIntegral(lightByHour);
   const passes = day > 0 ? lightOf(state)[at]!.dailyLight / day : 0;
-  const fixer = (par: number): CarbonFixer => plantFixer(plant, par, { supply: 1 }, DEFAULT_CONFIG.plants);
+  const fixer = (par: number): CarbonFixer => plantFixer(plant, par, { supply: 1 });
   const { capacity, co2HalfSaturation, bicarbonateAffinity } = fixer(Number.MAX_VALUE);
   const lit = lightByHour.reduce((sum, par) => sum + fixer(par * passes).capacity / capacity, 0);
   const carbon = water > 0 ? usableCarbon(inorganicCarbon(co2, getDkh(kh, water)), bicarbonateAffinity) : 0;
@@ -51,7 +50,7 @@ const READ_AS: Record<keyof NutrientVector, ReadingId> = { nitrate: 'no3', phosp
 /** The plant food whose store rules its growth: the one its leaf runs shortest of. */
 function lacks({ plants }: SimulationState, at: number): ReadingId {
   const { budget, species } = plants[at]!;
-  const limits = droopLimits(budget, plantParams(species, DEFAULT_CONFIG.plants));
+  const limits = droopLimits(budget, plantParams(species));
   return least(Object.fromEntries((Object.keys(READ_AS) as (keyof NutrientVector)[]).map((store) => [READ_AS[store], limits[store]])));
 }
 

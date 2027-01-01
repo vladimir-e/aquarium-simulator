@@ -9,10 +9,10 @@ import {
   storeGap,
   tankPools,
   unitParams,
+  DROOP_EDGE,
   type Nutrient,
   type NutrientVector,
   type SimulationState,
-  type TunableConfig,
 } from '../simulation/index.js';
 
 /** The store of one nutrient that runs its plant's Droop limit lowest, of the plants that feed from a pool. */
@@ -52,15 +52,15 @@ function poolStores(plants: readonly Feeder[], held: NutrientVector): PoolStores
   });
 }
 
-export function plantingStores(state: SimulationState, config: TunableConfig): PlantingStores {
+export function plantingStores(state: SimulationState): PlantingStores {
   const pools = tankPools(state);
   const plants = state.plants.map((plant) => {
-    const params = unitParams(plant, config.plants);
+    const params = unitParams(plant);
     return {
-      draws: poolDraws(pools, plantFeeder(plant.species, config.nutrients)),
+      draws: poolDraws(pools, plantFeeder(plant.species)),
       fill: storeFill(plant.budget, params),
       limits: droopLimits(plant.budget, params),
-      edge: fillAtDroop(params, config.plants.droopEdge),
+      edge: fillAtDroop(params, DROOP_EDGE),
       gap: storeGap(plant.budget, params),
     };
   });

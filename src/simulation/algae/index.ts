@@ -5,12 +5,10 @@
  */
 
 import type { AlgaeState, Blooms, Plant, SimulationState } from '../state.js';
-import type { AlgaeConfig, NutrientsConfig, PlantsConfig } from '../config/index.js';
-import type { OpticsConfig } from '../config/optics.js';
-import { mapForms, mapNutrients, NUTRIENT_OF, NUTRIENTS, type FormVector, type NutrientVector } from '../config/nutrients.js';
+import { mapForms, mapNutrients, NUTRIENT_OF, NUTRIENTS, type FormVector, type NutrientVector } from '../core/nutrients.js';
 import { calculateTankHeight } from '../core/geometry.js';
 import { lightSaturationFactor, type ThermalPace } from '../core/kinetics.js';
-import { formHalfSaturations, type Feeder } from '../systems/nutrients.js';
+import { formHalfSaturations, NUTRIENT_DEMAND, type Feeder } from '../systems/nutrients.js';
 import { carbonCapacity, carbonGases, type CarbonFixer } from '../systems/photosynthesis.js';
 import { metabolicRateUnits, saturationIrradiance, TISSUE_PER_RATE_UNIT } from '../systems/flora.js';
 import { floraNutrients, scaleFlora, type FloraParams, type FloraState } from '../systems/flora-budget.js';
@@ -30,16 +28,23 @@ import { waterExtinction } from './light-loss.js';
 import { ALGAE, type AlgaeHabitat, type AlgaeKind, type AlgaeTraits } from './traits.js';
 import { EMPTY_BLOOM, mapKinds } from './blooms.js';
 
+/** Litres per rate unit of thriving plant: the allelochemicals a healthy planting leaks halve a bloom's assimilation at a dose of its inverse. */
+// Set by hand: extracts of water plants slow algae in the lab, and nobody has shown
+// them to in a lake (Gross et al. 2007, Hydrobiologia 584:77). A well-planted tank's
+// 0.1 rate units a litre halves what a bloom assimilates, and a 75 gal community's
+// few easy plants take a quarter.
+export const ALLELOPATHY_SEVERITY = 10;
+
 /** Rate units a bloom's metabolism runs at: its tissue's, on the plants' own relation, at its growth rate. */
 export function bloomRateUnits(structure: number, traits: AlgaeTraits): number {
   return metabolicRateUnits(structure / TISSUE_PER_RATE_UNIT, traits);
 }
 
 /** A bloom feeds from the water alone, on its own nitrogen and phosphorus affinities and its demand tier for the rest. */
-export function bloomFeeder(traits: AlgaeTraits, config: NutrientsConfig): Feeder {
+export function bloomFeeder(traits: AlgaeTraits): Feeder {
   return {
     halfSaturation: {
-      ...formHalfSaturations(config.demand[traits.nutrientDemand], config),
+      ...formHalfSaturations(NUTRIENT_DEMAND[traits.nutrientDemand]),
       ammonia: traits.ammoniaHalfSaturation,
       nitrate: traits.nitrateHalfSaturation,
       phosphate: traits.phosphateHalfSaturation,
@@ -54,15 +59,13 @@ export function bloomFixer(
   light: BloomLight,
   pace: Pick<ThermalPace, 'supply'>,
   stress: Readonly<DebStress>,
-  traits: AlgaeTraits,
-  plantsConfig: PlantsConfig
+  traits: AlgaeTraits
 ): CarbonFixer {
   return {
     capacity: carbonCapacity(
       stress.assimilation * bloomRateUnits(bloom.budget.structure, traits),
-      lightSaturationFactor(light.par, saturationIrradiance(traits, plantsConfig)),
-      pace,
-      plantsConfig
+      lightSaturationFactor(light.par, saturationIrradiance(traits)),
+      pace
     ),
     co2HalfSaturation: traits.co2HalfSaturation,
     bicarbonateAffinity: traits.bicarbonateAffinity,
@@ -83,10 +86,10 @@ export function thrivingPlantDensity(plants: readonly Plant[], litres: number): 
 /**
  * What thriving plants' exudates do to a bloom's budget: they lower its
  * assimilation ceiling by hyperbolic inhibition, falling from 1 with the dose,
- * halved where `allelopathySeverity × dose` is 1.
+ * halved where `ALLELOPATHY_SEVERITY × dose` is 1.
  */
-export function allelopathy(plants: readonly Plant[], litres: number, config: AlgaeConfig): DebStress {
-  return { ...NO_STRESS, assimilation: 1 / (1 + config.allelopathySeverity * thrivingPlantDensity(plants, litres)) };
+export function allelopathy(plants: readonly Plant[], litres: number): DebStress {
+  return { ...NO_STRESS, assimilation: 1 / (1 + ALLELOPATHY_SEVERITY * thrivingPlantDensity(plants, litres)) };
 }
 
 /**
@@ -97,11 +100,10 @@ export function allelopathy(plants: readonly Plant[], litres: number, config: Al
  */
 export function habitatGain(
   habitat: AlgaeHabitat,
-  tank: Pick<SimulationState, 'tank' | 'equipment' | 'plants' | 'algae'>,
-  optics: OpticsConfig
+  tank: Pick<SimulationState, 'tank' | 'equipment' | 'plants' | 'algae'>
 ): number {
-  const column = columnGain(calculateTankHeight(tank.tank.capacity), waterExtinction(tank, optics));
-  const underCanopy = 1 - floorShade(tank.plants, tank.tank.capacity, optics);
+  const column = columnGain(calculateTankHeight(tank.tank.capacity), waterExtinction(tank));
+  const underCanopy = 1 - floorShade(tank.plants, tank.tank.capacity);
   return habitatMean(habitat, tank, { column, walls: column, floor: underCanopy, hardscape: underCanopy });
 }
 

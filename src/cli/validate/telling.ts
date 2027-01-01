@@ -1,6 +1,5 @@
 /** What the stories are told with: how a check is put, and how a tank is changed for one. */
 
-import type { TunableConfig } from '../../simulation/index.js';
 import type { Device, ScheduleEntry } from '../../keeper/index.js';
 import { withEvent } from '../scenarios/schedule-flags.js';
 import type { Setup } from '../scenarios/setups.js';
@@ -15,7 +14,7 @@ export interface Told {
 export interface Story {
   id: string;
   tells: string;
-  tell: (config: TunableConfig) => Told;
+  tell: () => Told;
 }
 
 interface Telling<Tank extends string> extends Omit<Story, 'tell'> {
@@ -46,9 +45,9 @@ export function onEverySeed(told: readonly Check[]): Check {
 export function story<Tank extends string>({ days, sampleEvery = 1, seeds = 1, tanks, check, ...rest }: Telling<Tank>): Story {
   return {
     ...rest,
-    tell: (config): Told => {
+    tell: (): Told => {
       const told = Array.from({ length: seeds }, (_, past): Told => {
-        const lived = (Object.entries(tanks) as [Tank, Setup][]).map(([tank, kept]) => [tank, live(onSeed(kept, past), days, sampleEvery, config)] as const);
+        const lived = (Object.entries(tanks) as [Tank, Setup][]).map(([tank, kept]) => [tank, live(onSeed(kept, past), days, sampleEvery)] as const);
         const lives = Object.fromEntries(lived.map(([tank, { life }]) => [tank, life])) as Record<Tank, Life>;
         return { checks: check(lives), faults: lived.flatMap(([, { faults }]) => faults) };
       });

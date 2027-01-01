@@ -8,7 +8,7 @@
 import type { Colony, SimulationState } from '../../state.js';
 import { addOrganics, NO_ORGANICS, portion, scaleOrganics, type Organics } from '../../core/organics.js';
 import { drawWhole, type RngState } from '../../core/rng.js';
-import { ZERO_TOXINS, mapToxins } from '../../config/livestock.js';
+import { ZERO_TOXINS, mapToxins } from '../toxins.js';
 import { leafSurface } from '../../plants/canopy.js';
 import { maxStructuralLength, organics, wetMass, type DebState } from '../../systems/deb.js';
 import { FISH_COMPOSITION } from '../../systems/fish-body.js';

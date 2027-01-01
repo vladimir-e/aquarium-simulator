@@ -9,7 +9,6 @@
  */
 
 import type { Fish } from '../state.js';
-import type { LivestockConfig } from '../config/livestock.js';
 import { HOURS_PER_DAY } from '../core/clock.js';
 import { hourlyDraw } from '../core/kinetics.js';
 import { buildable, portion, scaleOrganics, type Organics } from '../core/organics.js';
@@ -17,6 +16,11 @@ import { sum } from '../core/sum.js';
 import { speciesPace } from '../livestock/species.js';
 import { assimilationCeiling, type DebHour, type DebParams, type DebState } from './deb.js';
 import { FISH_COMPOSITION, fishParams, worthInFish } from './fish-body.js';
+
+/** First-order rate, per hour, a gut digests at 20 °C; the species' supply pace scales it. */
+// Half a gut digests in about 7 h at 25 °C and 95 % in 30 h; ten degrees
+// colder roughly halves the pace.
+export const DIGESTION_RATE = 0.07;
 
 /** The pace a fish's budget runs at this hour: τ, its supply's, ω and its load's stress on it. */
 export type Pace = Required<Pick<DebHour, 'tau' | 'supply' | 'omega' | 'stress'>>;
@@ -88,6 +92,6 @@ export function swallow(
 }
 
 /** What a gut digests over the hour at its supply pace. */
-export function digest(gut: Organics, supply: number, config: LivestockConfig): Organics {
-  return scaleOrganics(gut, hourlyDraw(config.digestionRate * supply));
+export function digest(gut: Organics, supply: number): Organics {
+  return scaleOrganics(gut, hourlyDraw(DIGESTION_RATE * supply));
 }

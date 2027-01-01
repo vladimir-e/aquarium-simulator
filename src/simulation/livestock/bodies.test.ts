@@ -6,7 +6,8 @@ import { processLivestock, tankPaces } from './index.js';
 import { createSimulation, type SimulationState, type Fish, type Clutch } from '../state.js';
 import { debParams, FISH_SPECIES_DATA, type FishSpecies } from '../livestock/species.js';
 import type { LogEntry } from '../core/logging.js';
-import { DEFAULT_CONFIG } from '../config/index.js';
+import { ANIMAL_OXYGEN_HALF_SATURATION } from '../systems/metabolism.js';
+import { ZERO_TOXINS } from './toxins.js';
 import { hatchling, organics } from '../systems/deb.js';
 import { eggLength, eggMass, eggOrganics, FISH_COMPOSITION, fishMass, fishOrganics } from '../systems/fish-body.js';
 import { clearance, hunterOf } from '../systems/predation.js';
@@ -19,7 +20,6 @@ import { fishRecord, holdingEggs } from '../tests/fish.js';
 import { toxinEdges } from './tolerance.js';
 import { ofFood } from '../tests/organics.js';
 import { NO_ORGANICS, portion } from '../core/organics.js';
-import { ZERO_TOXINS } from '../config/livestock.js';
 import { waterToxins } from '../systems/toxicokinetics.js';
 
 let idSeq = 0;
@@ -38,12 +38,12 @@ function withTank(fish: Fish[], clutches: Clutch[] = [], seed = 1): SimulationSt
   });
 }
 
-const breed = (state: SimulationState): ReturnType<typeof processBodies> => processBodies(state, DEFAULT_CONFIG);
+const breed = (state: SimulationState): ReturnType<typeof processBodies> => processBodies(state);
 /** The tank with every clutch an hour of development on. */
 const developed = (state: SimulationState): SimulationState =>
   produce(state, (draft) => {
     const { temperature, oxygen } = draft.resources;
-    const omega = oxygenPace(oxygen, calculateO2Saturation(temperature), DEFAULT_CONFIG.livestock.oxygenHalfSaturation);
+    const omega = oxygenPace(oxygen, calculateO2Saturation(temperature), ANIMAL_OXYGEN_HALF_SATURATION);
     draft.clutches = draft.clutches.map((clutch) => developClutch(clutch, temperature, omega).clutch);
   });
 const born = (before: Fish[], after: Fish[]): Fish[] => after.slice(before.length);
@@ -186,7 +186,7 @@ describe('processBodies', () => {
       });
     const brood: Clutch = { id: 'c', species: 'guppy', eggs: 12, development: 0.5, motherId: 'mother' };
     const bodyLeft = (state: SimulationState): number => {
-      const out = processLivestock(state, DEFAULT_CONFIG);
+      const out = processLivestock(state);
       expect(out.state.fish).toHaveLength(0);
       expect(out.state.clutches).toHaveLength(0);
       return deltaOf(out.effects.find((e) => e.source === 'fish-death')!);
@@ -303,7 +303,7 @@ describe('processBodies', () => {
 
   it('feeds eaten eggs to a gut only as far as it has room, the rest to waste', () => {
     const full = mkFish({ id: 'full', species: 'angelfish', sex: 'male' });
-    const [pace] = tankPaces(withTank([full]), DEFAULT_CONFIG);
+    const [pace] = tankPaces(withTank([full]));
     const stuffed = { ...full, gut: portion(FISH_COMPOSITION, gutCapacity(full, pace)) };
     const clutch: Clutch = { id: 'c', species: 'neon_tetra', eggs: 40, development: 0 };
     const out = breed(withTank([stuffed], [clutch]));
@@ -324,9 +324,9 @@ describe('processBodies', () => {
     const eaten = (clutch.eggs - out.state.clutches[0].eggs) * egg('neon_tetra');
     expect(bigAfter.gut.grams + smallAfter.gut.grams + wasteOf(out)).toBeCloseTo(eaten, 12);
     expect(bigAfter.gut.carbon + smallAfter.gut.carbon + out.waste.carbon).toBeCloseTo(eaten * FISH_COMPOSITION.carbon, 12);
-    const paces = tankPaces(withTank([big, small]), DEFAULT_CONFIG);
+    const paces = tankPaces(withTank([big, small]));
     const [clears, clearsLess] = [big, small].map((fish, i) =>
-      clearance(eggLength('neon_tetra'), hunterOf(fish, paces[i], DEFAULT_CONFIG.livestock))
+      clearance(eggLength('neon_tetra'), hunterOf(fish, paces[i]))
     );
     expect(bigAfter.gut.grams / smallAfter.gut.grams).toBeCloseTo(clears / clearsLess, 8);
   });
@@ -374,7 +374,7 @@ describe('typed log events', () => {
       draft.fish = [mkFish({ health: 1 })];
       draft.resources.oxygen = 0;
     });
-    const out = processLivestock(state, DEFAULT_CONFIG);
+    const out = processLivestock(state);
     expect(out.state.fish).toHaveLength(0);
     expect(events(out.state, 'fish-died')).toHaveLength(1);
   });

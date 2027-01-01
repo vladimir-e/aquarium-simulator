@@ -1,16 +1,19 @@
 import { describe, it, expect } from 'vitest';
 import { NO_ORGANICS, addOrganics, portion, scaleOrganics, type Organics } from '../core/organics.js';
-import {
-  computeFishVitality,
-  processHealth,
-} from './fish-health.js';
+import { computeFishVitality, processHealth, HAZARD_SEVERITY } from './fish-health.js';
 import { clearance, clearances, devour, huntedRate, hunterOf, openShare, preyVulnerability } from './predation.js';
 import { NO_STRESS, repairAsked, repairPrice, starvation } from './reserve.js';
 import { FISH_COMPOSITION, fishLength, fishOrganics, fishParams, fishSize } from './fish-body.js';
 import type { VitalityResult } from './vitality.js';
-import { livestockDefaults } from '../config/livestock.js';
+import {
+  ANIMAL_REPAIR,
+  OXYGEN_BENEFIT_PEAK,
+  OXYGEN_STRESS_SEVERITY,
+  ANIMAL_PH_BENEFIT_PEAK,
+  ANIMAL_STARVATION_SEVERITY,
+} from './animal-health.js';
+import { TOXINS, ZERO_TOXINS } from '../livestock/toxins.js';
 import { hourlyDraw } from '../core/kinetics.js';
-import { configRange, DEFAULT_CONFIG } from '../config/index.js';
 import { debParams, FISH_SPECIES_DATA, type FishSpecies } from '../livestock/species.js';
 import { createSimulation, type Fish, type Plant, type Resources, type SimulationState } from '../state.js';
 import {
@@ -34,10 +37,9 @@ import {
   OXYGEN_LOG_OFFSET,
   speciesHardiness,
 } from '../livestock/tolerance.js';
-import { HARDY_TOLERANCE, toleranceFactor } from '../livestock/lethal.js';
+import { HARDY_TOLERANCE, toleranceFactor, TOXIN_STRESS_SEVERITY } from '../livestock/lethal.js';
 import { freeAmmoniaPpm } from './nitrogen-cycle.js';
 import { waterToxins } from './toxicokinetics.js';
-import { TOXINS, ZERO_TOXINS } from '../config/livestock.js';
 import { plantRecord } from '../tests/plant.js';
 import { gutCapacity, type Pace } from './digestion.js';
 import { liveHour, type FishHour } from './metabolism.js';
@@ -107,21 +109,19 @@ function makePlant(overrides: Partial<Omit<Plant, 'budget'>> & { size?: number }
   return plantRecord({ id: 'plant_1', species: 'java_fern', size: 100, ...overrides });
 }
 
-/** The defaults with no age damage and no paid repair: a young fish in clean water takes no damage, a sick one stays sick. */
-const AGELESS = { ...livestockDefaults, hazardSeverity: 0, healingRate: 0 };
-const HEALING = { ...AGELESS, healingRate: livestockDefaults.healingRate };
-
 const REFERENCE: Pace = { tau: 1, supply: 1, omega: 1, stress: NO_STRESS };
 
 /** Grams of reserve a fish asks to repair at this pace. */
-const asked = (fish: Fish, pace: Pace, config = livestockDefaults): number =>
-  repairAsked(fish.budget, fishParams(fish), fish.health, pace.supply, config);
+const asked = (fish: Fish, pace: Pace): number =>
+  repairAsked(fish.budget, fishParams(fish), fish.health, pace.supply, ANIMAL_REPAIR);
 
-/** A fish's hour of budget on a full reserve and an empty gut, repairing what it asks. */
-const hourOf = (fish: Fish, config = AGELESS): FishHour =>
-  liveHour(fish, REFERENCE, asked(fish, REFERENCE, config), config);
+/** A fish's hour of budget on a full reserve and an empty gut, repairing the grams it is given to. */
+const hourOf = (fish: Fish, healing = 0): FishHour => liveHour(fish, REFERENCE, healing);
 
-/** A fish's vitality in this water, carrying the water's toxin levels as its load unless it names one. */
+/** The same fish with no hazard on it: a young fish in clean water takes no damage. */
+const ageless = (fish: Fish): Fish => ({ ...fish, budget: { ...fish.budget, hazard: 0 } });
+
+/** A fish's vitality in this water, carrying the water's toxin levels as its load unless it names one, harmed by age and repairing only where told to. */
 function vitality(
   fish: Partial<Fish> = {},
   resources: ResourceOverrides = {},
@@ -129,24 +129,26 @@ function vitality(
     plants = [],
     water = resources.water ?? 100,
     capacity = 100,
-    config = AGELESS,
+    repairs = false,
+    ages = false,
   } = {} as {
     plants?: Plant[];
     water?: number;
     capacity?: number;
-    config?: typeof livestockDefaults;
+    repairs?: boolean;
+    ages?: boolean;
   }
 ): VitalityResult {
   const tank = makeResources(resources);
-  const record = fish.load ? fishRecord(fish) : saturated({ resources: tank, fish: [fishRecord(fish)] }).fish[0];
+  const found = fish.load ? fishRecord(fish) : saturated({ resources: tank, fish: [fishRecord(fish)] }).fish[0];
+  const record = ages ? found : ageless(found);
   return computeFishVitality(
     record,
-    hourOf(record, config),
+    hourOf(record, repairs ? asked(record, REFERENCE) : 0),
     tank,
     plants,
     water,
-    capacity,
-    config
+    capacity
   );
 }
 
@@ -159,10 +161,9 @@ function health(
   fish: Fish[],
   resources: ResourceOverrides = {},
   plants: Plant[] = [],
-  carried: number[] = fish.map(() => 0),
-  config = AGELESS
+  carried: number[] = fish.map(() => 0)
 ): ReturnType<typeof processHealth> {
-  const hours = fish.map((f) => hourOf(f, config));
+  const hours = fish.map((f) => hourOf(f));
   const result = processHealth({
     fish,
     hours,
@@ -171,7 +172,6 @@ function health(
     plants,
     tankCapacity: 100,
     cover: 0,
-    config,
     carried,
   });
   const { hunters, left } = devour(result.survivingFish, result.living.map((i) => hours[i].pace), result.kills);
@@ -259,7 +259,7 @@ describe('stressors', () => {
         water: 30,
         flow: 600,
       },
-      { config: livestockDefaults }
+      { ages: true }
     );
     for (const key of STRESSORS) expect(stressorAmount(v, key)).toBeGreaterThan(0);
     const handSum = STRESSORS.reduce((sum, key) => sum + stressorAmount(v, key), 0);
@@ -342,7 +342,7 @@ describe('water quality', () => {
 
   it('raises the oxygen benefit from nothing at the edge to full at comfort', () => {
     const benefit = (oxygen: number): number => benefitAmount(atWholeDeficit({}, { oxygen }), 'oxygen');
-    const peak = livestockDefaults.oxygenBenefitPeak;
+    const peak = OXYGEN_BENEFIT_PEAK;
     expect(benefit(OXYGEN_EDGE * 0.9)).toBe(0);
     expect(benefit(OXYGEN_EDGE)).toBe(0);
     expect(benefit(Math.sqrt(OXYGEN_EDGE * OXYGEN_COMFORT))).toBeCloseTo(peak / 2, 10);
@@ -351,17 +351,17 @@ describe('water quality', () => {
   });
 
   const channels: [string, number, number][] = [
-    ['ammonia', FREE_AMMONIA_EDGE, livestockDefaults.ammoniaStressSeverity],
-    ['nitrite', NITRITE_EDGE, livestockDefaults.nitriteStressSeverity],
-    ['nitrate', NITRATE_EDGE, livestockDefaults.nitrateStressSeverity],
-    ['co2', CO2_EDGE, livestockDefaults.co2StressSeverity],
-    ['oxygen', OXYGEN_EDGE, livestockDefaults.oxygenStressSeverity],
+    ['ammonia', FREE_AMMONIA_EDGE, TOXIN_STRESS_SEVERITY.ammonia],
+    ['nitrite', NITRITE_EDGE, TOXIN_STRESS_SEVERITY.nitrite],
+    ['nitrate', NITRATE_EDGE, TOXIN_STRESS_SEVERITY.nitrate],
+    ['co2', CO2_EDGE, TOXIN_STRESS_SEVERITY.co2],
+    ['oxygen', OXYGEN_EDGE, OXYGEN_STRESS_SEVERITY],
   ];
   const past = (key: string, edge: number, factor: number): number =>
     key === 'oxygen' ? edge / factor : edge * factor;
 
   const budget = (key: string): number =>
-    livestockDefaults.phBenefitPeak + (key === 'oxygen' ? 0 : livestockDefaults.oxygenBenefitPeak);
+    ANIMAL_PH_BENEFIT_PEAK + (key === 'oxygen' ? 0 : OXYGEN_BENEFIT_PEAK);
 
   /** Where the channel's charge meets the most a whole deficit can earn back: past it nothing settles. */
   const breakEven = (key: string, edge: number, severity: number): number => {
@@ -402,7 +402,7 @@ describe('water quality', () => {
       ...createSimulation({ tankCapacity: 100 }),
       resources: makeResources(bandCentre(key, reading)),
     };
-    expect(alertOn[key].check(tank, DEFAULT_CONFIG).log).not.toBeNull();
+    expect(alertOn[key].check(tank).log).not.toBeNull();
     expect(stressorAmount(atBandCentre(key, reading, { hardinessOffset: -1 }), key)).toBe(0);
   });
 
@@ -508,8 +508,8 @@ describe('benefits', () => {
     const earned = (ph: number): number => benefitAmount(atWholeDeficit({}, { ph }), 'ph');
     expect(earned(hi)).toBe(0);
     expect(stressorAmount(vitality({}, { ph: hi }), 'ph')).toBe(0);
-    expect(earned((lo + hi) / 2)).toBeCloseTo(livestockDefaults.phBenefitPeak, 12);
-    expect(earned((lo + 3 * hi) / 4)).toBeCloseTo(0.75 * livestockDefaults.phBenefitPeak, 12);
+    expect(earned((lo + hi) / 2)).toBeCloseTo(ANIMAL_PH_BENEFIT_PEAK, 12);
+    expect(earned((lo + 3 * hi) / 4)).toBeCloseTo(0.75 * ANIMAL_PH_BENEFIT_PEAK, 12);
   });
 });
 
@@ -543,7 +543,7 @@ describe('processHealth', () => {
 
   it('recovers health in ideal conditions, capped at 100', () => {
     expect(health([fishRecord({ health: 80 })]).survivingFish[0].health).toBeGreaterThan(80);
-    expect(health([fishRecord({ health: 100 })]).survivingFish[0].health).toBe(100);
+    expect(health([ageless(fishRecord({ health: 100 }))]).survivingFish[0].health).toBe(100);
   });
 
   it('kills a fish whose health reaches 0 and leaves its whole body and its gut as waste', () => {
@@ -571,7 +571,7 @@ describe('processHealth', () => {
 
   it('labels a death mostly of age damage as old age too', () => {
     const frail = fishRecord({ health: 0.01, budget: { ...fishRecord().budget, hazard: 1e-3 } });
-    expect(health([frail], {}, [], [0], livestockDefaults).deadFishNames).toEqual(['Neon Tetra (old age)']);
+    expect(health([frail], {}, [], [0]).deadFishNames).toEqual(['Neon Tetra (old age)']);
   });
 
   it('labels a death mostly of starvation as starved', () => {
@@ -618,12 +618,12 @@ describe('a hunted fish', () => {
   it('loses survival at the rate its hunters take prey like it, and no health', () => {
     const hunter = guppy('hunter', 80);
     const { hunted, survivingFish, vitalities } = health([fry, hunter]);
-    const cleared = clearances([fishLength(fry)], [hunterOf(hunter, REFERENCE, livestockDefaults)])[0];
-    const young = preyVulnerability(fishSize(fry), livestockDefaults);
-    const crowd = young + preyVulnerability(fishSize(hunter), livestockDefaults);
+    const cleared = clearances([fishLength(fry)], [hunterOf(hunter, REFERENCE)])[0];
+    const young = preyVulnerability(fishSize(fry));
+    const crowd = young + preyVulnerability(fishSize(hunter));
     expect(hunted[0]).toBeCloseTo(huntedRate({ catchable: young, open: openShare(crowd, 0) }, cleared, 100), 12);
     expect(survivingFish[0].survival).toBeCloseTo(hourOf(fry).fish.survival * Math.exp(-hunted[0]), 12);
-    expect(totalStress(vitalities[0])).toBe(0);
+    expect(totalStress(vitalities[0])).toBe(stressorAmount(vitalities[0], 'age'));
     expect(hunted[1]).toBe(0);
   });
 
@@ -643,7 +643,7 @@ describe('a hunted fish', () => {
     expect(addOrganics(gained(result, big), gained(result, bigger))).toEqual(
       organicsCloseTo(scaleOrganics(remainsOf(prey), caught), 12)
     );
-    const clears = (hunter: Fish): number => clearance(fishLength(prey), hunterOf(hunter, REFERENCE, livestockDefaults));
+    const clears = (hunter: Fish): number => clearance(fishLength(prey), hunterOf(hunter, REFERENCE));
     expect(gained(result, bigger).grams / gained(result, big).grams).toBeCloseTo(clears(bigger) / clears(big), 8);
     expect(gained(result, tiny).grams).toBe(0);
   });
@@ -693,7 +693,7 @@ describe('starvation', () => {
   it('charges starvationSeverity at a wholly unpaid upkeep, before hardiness', () => {
     const empty = { ...fishRecord(), budget: { ...fishRecord().budget, reserve: 0 } };
     const charged = stressorAmount(vitality(empty), 'starvation');
-    expect(charged).toBeCloseTo(livestockDefaults.starvationSeverity * (1 - speciesHardiness('neon_tetra')), 12);
+    expect(charged).toBeCloseTo(ANIMAL_STARVATION_SEVERITY * (1 - speciesHardiness('neon_tetra')), 12);
   });
 
   it('earns its benefits on its reserve density: in full on a full reserve, none on an empty one', () => {
@@ -707,37 +707,28 @@ describe('starvation', () => {
 describe('repair', () => {
   it('asks its deficit closing first order at healingRate × its supply pace, at healingCost hours of its upkeep a point', () => {
     const fish = fishRecord({ health: 60 });
-    const price = repairPrice(fish.budget, fishParams(fish), livestockDefaults);
-    expect(price).toBeCloseTo(livestockDefaults.healingCost * debParams('neon_tetra').pM * fish.budget.structure, 15);
-    expect(asked(fish, { ...REFERENCE, supply: 1.5 }, livestockDefaults)).toBeCloseTo(
-      price * hourlyDraw(livestockDefaults.healingRate * 1.5) * 40,
+    const price = repairPrice(fish.budget, fishParams(fish), ANIMAL_REPAIR);
+    expect(price).toBeCloseTo(ANIMAL_REPAIR.healingCost * debParams('neon_tetra').pM * fish.budget.structure, 15);
+    expect(asked(fish, { ...REFERENCE, supply: 1.5 })).toBeCloseTo(
+      price * hourlyDraw(ANIMAL_REPAIR.healingRate * 1.5) * 40,
       15
     );
-    expect(asked(fishRecord(), REFERENCE, livestockDefaults)).toBe(0);
+    expect(asked(fishRecord(), REFERENCE)).toBe(0);
   });
 
   it('heals the points its reserve paid for, on top of what it earns', () => {
     const fish = fishRecord({ health: 60 });
-    const v = vitality(fish, {}, { config: HEALING });
-    expect(v.breakdown.healed).toBeCloseTo(hourlyDraw(livestockDefaults.healingRate) * 40, 9);
+    const v = vitality(fish, {}, { repairs: true });
+    expect(v.breakdown.healed).toBeCloseTo(hourlyDraw(ANIMAL_REPAIR.healingRate) * 40, 9);
     expect(v.newCondition).toBeCloseTo(60 + v.breakdown.net + v.breakdown.healed, 12);
-  });
-
-  it('repairs at the cheapest healing cost the config takes, which is never free', () => {
-    const cheapest = { ...HEALING, healingCost: configRange('livestock.healingCost')!.min };
-    expect(cheapest.healingCost).toBeGreaterThan(0);
-    expect(vitality({ health: 60 }, {}, { config: cheapest }).breakdown.healed).toBeCloseTo(
-      hourlyDraw(cheapest.healingRate) * 40,
-      9
-    );
   });
 
   it('heals nothing from an empty reserve, nor at no oxygen', () => {
     const fish = fishRecord({ health: 60 });
-    expect(vitality({ ...fish, budget: { ...fish.budget, reserve: 0 } }, {}, { config: HEALING }).breakdown.healed).toBe(0);
+    expect(vitality({ ...fish, budget: { ...fish.budget, reserve: 0 } }, {}, { repairs: true }).breakdown.healed).toBe(0);
     const record = fishRecord(fish);
-    const breathless = liveHour(record, { ...REFERENCE, omega: 0 }, asked(record, REFERENCE, HEALING), HEALING);
-    const v = computeFishVitality(record, breathless, makeResources(), [], 100, 100, HEALING);
+    const breathless = liveHour(record, { ...REFERENCE, omega: 0 }, asked(record, REFERENCE));
+    const v = computeFishVitality(record, breathless, makeResources(), [], 100, 100);
     expect(v.breakdown.healed).toBe(0);
   });
 });
@@ -745,9 +736,9 @@ describe('repair', () => {
 describe('age', () => {
   it('damages health at hazardSeverity times the hazard, shielded by no hardiness', () => {
     const fish = fishRecord({ budget: { ...fishRecord().budget, hazard: 2e-5 } });
-    const v = vitality(fish, {}, { config: livestockDefaults });
-    expect(stressorAmount(v, 'age')).toBeCloseTo(livestockDefaults.hazardSeverity * 2e-5, 15);
-    const hardy = vitality({ ...fish, hardinessOffset: 0.3 }, {}, { config: livestockDefaults });
+    const v = vitality(fish, {}, { ages: true });
+    expect(stressorAmount(v, 'age')).toBeCloseTo(HAZARD_SEVERITY * 2e-5, 15);
+    const hardy = vitality({ ...fish, hardinessOffset: 0.3 }, {}, { ages: true });
     expect(stressorAmount(hardy, 'age')).toBe(stressorAmount(v, 'age'));
   });
 });

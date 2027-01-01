@@ -1,4 +1,12 @@
-import { DEFAULT_CONFIG, fishMass, headCount, isColonySpecies, sizeOf, totalFishMass, type ColonySpecies, type SimulationState } from '../../index.js';
+import {
+  fishMass,
+  headCount,
+  isColonySpecies,
+  sizeOf,
+  totalFishMass,
+  type ColonySpecies,
+  type SimulationState,
+} from '../../index.js';
 import { READINGS, type ReadingId } from '../../readings/index.js';
 import { GAUGES, say, sayWithUnit, type GaugeId } from '../bands/gauges.js';
 import { drawingOf, isAnimal, type Species } from '../draw/catalogue.js';
@@ -52,7 +60,7 @@ const colony = (species: ColonySpecies) => (tank: LabTank): string[] => {
   const held = state.colonies.find((one) => one.species === species);
   if (!held) return [];
   const heads = headCount(held);
-  return [counted(Math.round(heads), species), `${((READINGS[`${species}_mass`].read(state, DEFAULT_CONFIG) ?? 0) / heads).toFixed(2)} g each`, ...eatenOf(tank, (each) => each === species)];
+  return [counted(Math.round(heads), species), `${((READINGS[`${species}_mass`].read(state) ?? 0) / heads).toFixed(2)} g each`, ...eatenOf(tank, (each) => each === species)];
 };
 
 /** What stands behind a reading that is no stock, off the tank as it stands. */

@@ -1,4 +1,4 @@
-import { DEFAULT_CONFIG, type SimulationState } from '../../index.js';
+import type { SimulationState } from '../../index.js';
 import { KEEPER_HOUR, joinHistory, lastDue, runForward, type Chore, type Keeper, type Run, type RunOptions, type ScheduleEntry } from '../../keeper/index.js';
 import type { PassedHour } from '../../readings/index.js';
 import { DAY } from '../figures.js';
@@ -47,7 +47,6 @@ export function live({ state, keeper }: Life, options: Pick<RunOptions, 'observe
     const visit = from.tick + ((hour - (from.tick % DAY) + DAY) % DAY || DAY);
     return run(from, {
       ...options,
-      config: DEFAULT_CONFIG,
       keeper: { ...keeper, schedule: busyWith(keeper, from) },
       untilTick: Math.min(options.untilTick, visit),
     });

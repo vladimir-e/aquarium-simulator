@@ -1,4 +1,4 @@
-import { DEFAULT_CONFIG, HARDSCAPE_TANNINS, fishSize, filterFlow, getFilterFlow, readPlantLight, type SimulationState } from '../../index.js';
+import { HARDSCAPE_TANNINS, fishSize, filterFlow, getFilterFlow, readPlantLight, type SimulationState } from '../../index.js';
 import { READINGS, type ReadingId } from '../../readings/index.js';
 import { drawingOf, isAnimal, type Species } from '../draw/catalogue.js';
 import { DAY, capital, hourName } from '../figures.js';
@@ -127,7 +127,7 @@ export function sayClogged({ equipment: { filter }, tank }: SimulationState): st
 const MAKE: Record<LeaderId, (tank: LabTank, states: VesselStates) => Leader[]> = {
   filterBacteria: ({ state, history }, states) => {
     const guilds = guildsWanted(states);
-    const now = guilds.reduce((sum, id) => sum + (READINGS[id].read(state, DEFAULT_CONFIG) ?? 0), 0);
+    const now = guilds.reduce((sum, id) => sum + (READINGS[id].read(state) ?? 0), 0);
     const record = history.ticks.map((_, i) => guilds.reduce((sum, id) => sum + (history.readings[id][i] ?? 0), 0));
     const clears = guilds.length > 1 ? '' : guilds[0] === 'media_nob' ? ' that clear nitrite' : ' that clear ammonia';
     return [{ id: 'filterBacteria', title: `Filter bacteria${clears}`, line: trend(now, record), names: { place: 'filter' }, isWrong: isMediaAtFault({ state, history }, states) }];
@@ -175,7 +175,7 @@ const MAKE: Record<LeaderId, (tank: LabTank, states: VesselStates) => Leader[]> 
   },
   plantLight: ({ state }) => {
     const { enabled, schedule } = state.equipment.light;
-    const lit = readPlantLight(state, DEFAULT_CONFIG).map(({ needShare }, i) => ({ plant: state.plants[i]!, needShare }));
+    const lit = readPlantLight(state).map(({ needShare }, i) => ({ plant: state.plants[i]!, needShare }));
     if (lit.length === 0) return [];
     const { plant: { species: kind }, needShare } = lit.reduce((a, b) => (b.needShare < a.needShare ? b : a));
     const kin = lit.filter(({ plant }) => plant.species === kind);

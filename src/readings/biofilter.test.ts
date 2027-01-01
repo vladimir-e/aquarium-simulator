@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { produce } from 'immer';
 import {
-  DEFAULT_CONFIG,
   alertLines,
   applyAction,
   atRecipe,
@@ -12,19 +11,18 @@ import {
   getPpm,
   nitrifyTank,
   runHour,
+  BACTERIA_PER_CM2,
   type Effect,
   type Hour,
   type Nitrifier,
   type SimulationState,
 } from '../simulation/index.js';
 import { isCycled } from './index.js';
-
-const config = DEFAULT_CONFIG;
 const empty = createSimulation({ tankCapacity: 200 }, 2026);
 const fedWith = (amount: number, state = empty): SimulationState => applyAction(state, { type: 'feed', amount }).state;
 const neon = applyAction(empty, { type: 'addFish', species: 'neon_tetra' }).state;
 
-const cycled = (state: SimulationState): boolean => isCycled(state, runHour(state, config), config);
+const cycled = (state: SimulationState): boolean => isCycled(state, runHour(state));
 
 interface Held extends Partial<Record<Nitrifier, number>> {
   ammonia?: number;
@@ -39,7 +37,7 @@ const KEYS = {
 
 /** A bare-bottomed tank with each kind at a share of what its glass and its media have room for, its toxins in ppm. */
 function holding(state: SimulationState, { ammonia = 0, nitrite = 0, ...kinds }: Held): SimulationState {
-  const rooms = [state.resources.surface, getFilterSurface(state.equipment.filter.type)].map((cm2) => cm2 * config.nitrogenCycle.bacteriaPerCm2);
+  const rooms = [state.resources.surface, getFilterSurface(state.equipment.filter.type)].map((cm2) => cm2 * BACTERIA_PER_CM2);
   return produce(state, ({ resources }) => {
     for (const [kind, share] of Object.entries(kinds) as [Nitrifier, number][]) {
       KEYS[kind].forEach((key, i) => void (resources[key] = share * rooms[i]!));
@@ -86,9 +84,9 @@ describe('a cycled tank', () => {
 
   it('is judged on a meal by the day it releases over, not by its first hour kept up', () => {
     const grown = (state: SimulationState): SimulationState => holding(state, { nitrosomonas: 0.4, nob: 0.5 });
-    const wasted = (grams: number): SimulationState => produce(empty, (draft) => void (draft.resources.waste = atRecipe(grams, config)));
+    const wasted = (grams: number): SimulationState => produce(empty, (draft) => void (draft.resources.waste = atRecipe(grams)));
     const released = (state: SimulationState): number =>
-      runHour(state, config).transfers.reduce((mg, { resource, source, delta }) => (resource === 'ammonia' && source === 'decomposition' ? mg + (delta as number) : mg), 0);
+      runHour(state).transfers.reduce((mg, { resource, source, delta }) => (resource === 'ammonia' && source === 'decomposition' ? mg + (delta as number) : mg), 0);
 
     const meal = fedWith(3);
     const lasting = wasted(released(meal) / released(wasted(1)));
@@ -121,31 +119,31 @@ describe('a cycled tank', () => {
 
   it('is judged on its load net of what the plants and the blooms take', () => {
     const fed = holding(fedWith(3), { comammox: 0.05, nob: 0.9 });
-    const hour = runHour(fed, config);
+    const hour = runHour(fed);
     const minted = hour.transfers.find(({ resource, part }) => resource === 'ammonia' && part === 'food')!;
     const taking = (share: number): Hour => ({
       ...hour,
       transfers: [...hour.transfers, { ...minted, source: 'flora', part: undefined, delta: -share * (minted.delta as number) } as Effect],
     });
-    expect(isCycled(fed, taking(0), config)).toBe(false);
-    expect(isCycled(fed, taking(1), config)).toBe(true);
-    expect(isCycled(fed, taking(2), config)).toBe(true);
+    expect(isCycled(fed, taking(0))).toBe(false);
+    expect(isCycled(fed, taking(1))).toBe(true);
+    expect(isCycled(fed, taking(2))).toBe(true);
   });
 
   it('is a Nitrosomonas-led one only where its nitrite comes to rest under the line', () => {
     const nitriteAtRest = (state: SimulationState): number => {
-      const { living, oxygen, transfers } = runHour(state, config);
+      const { living, oxygen, transfers } = runHour(state);
       const load = transfers.reduce((sum, { resource, source, delta }) => (resource === 'ammonia' && source !== 'nitrogen-cycle-aob' ? sum + (delta as number) : sum), 0);
       let [ammonia, nitrite] = [0, 0];
       for (let hour = 0; hour < 24 * 120; hour++) {
         ammonia += load;
-        const chain = nitrifyTank({ ...living, resources: { ...living.resources, ammonia, nitrite } }, config, oxygen);
+        const chain = nitrifyTank({ ...living, resources: { ...living.resources, ammonia, nitrite } }, oxygen);
         ammonia -= chain.ammoniaConsumed;
         nitrite += chain.nitriteProduced - chain.nitriteConsumed;
       }
       return getPpm(nitrite, living.resources.water);
     };
-    const fouled = produce(empty, (draft) => void (draft.resources.waste = atRecipe(0.5, config)));
+    const fouled = produce(empty, (draft) => void (draft.resources.waste = atRecipe(0.5)));
     const verdicts = [0.005, 0.01, 0.02, 0.04, 0.08, 0.16].map((nob) => {
       const state = holding(fouled, { nitrosomonas: 0.5, nob });
       return { cycled: cycled(state), rests: nitriteAtRest(state) < alertLines(state).nitrite };

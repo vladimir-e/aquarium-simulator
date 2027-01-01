@@ -6,9 +6,31 @@
  * content with it.
  */
 
-import { nitratePerGramOfFood, type LivestockConfig } from '../config/livestock.js';
-import { mapNutrients, NUTRIENTS, ZERO_NUTRIENTS, type NutrientsConfig, type NutrientVector } from '../config/nutrients.js';
+import { mapNutrients, NUTRIENTS, ZERO_NUTRIENTS, type MineralVector, type NutrientVector } from './nutrients.js';
+import { N_TO_NO3_MASS_RATIO } from './chemistry.js';
 import { sum } from './sum.js';
+
+/** Grams of nitrogen in a gram of food. */
+// A flake labelled 45–48 % crude protein as fed is about half protein dry,
+// and protein is 16 % N.
+export const FOOD_NITROGEN_FRACTION = 0.08;
+
+/** Grams of carbon in a gram of food. */
+// A flake on a dry basis: about half protein, a tenth fat, a quarter
+// carbohydrate and a tenth ash comes to 0.45–0.47 g C/g.
+export const FOOD_CARBON_FRACTION = 0.45;
+
+/** mg of each mineral in a gram of food. */
+// A flake carries 1.2 % P (37 mg PO₄/g), N:P ≈ 7 by mass against its 8 %
+// N, about 1 % K and a few hundred ppm Fe.
+export const FOOD_MINERAL_CONTENT: MineralVector = {
+  phosphate: 37,
+  potassium: 8,
+  iron: 0.2,
+};
+
+/** mg of NO₃ a gram of food's nitrogen makes once it is nitrate. */
+export const NITRATE_PER_GRAM_OF_FOOD = FOOD_NITROGEN_FRACTION * N_TO_NO3_MASS_RATIO * 1000;
 
 export interface Organics {
   grams: number;
@@ -18,21 +40,15 @@ export interface Organics {
 
 export const NO_ORGANICS: Readonly<Organics> = Object.freeze({ grams: 0, carbon: 0, nutrients: ZERO_NUTRIENTS });
 
-export interface RecipeConfig {
-  livestock: LivestockConfig;
-  nutrients: NutrientsConfig;
-}
+/** A gram of food. */
+export const FOOD_RECIPE: Readonly<Organics> = Object.freeze({
+  grams: 1,
+  carbon: FOOD_CARBON_FRACTION,
+  nutrients: { nitrate: NITRATE_PER_GRAM_OF_FOOD, ...FOOD_MINERAL_CONTENT },
+});
 
-export function foodRecipe({ livestock, nutrients }: RecipeConfig): Organics {
-  return {
-    grams: 1,
-    carbon: livestock.foodCarbonFraction,
-    nutrients: { nitrate: nitratePerGramOfFood(livestock), ...nutrients.foodMineralContent },
-  };
-}
-
-export function atRecipe(grams: number, config: RecipeConfig): Organics {
-  return portion(foodRecipe(config), grams);
+export function atRecipe(grams: number): Organics {
+  return portion(FOOD_RECIPE, grams);
 }
 
 export function scaleOrganics(pool: Organics, factor: number): Organics {

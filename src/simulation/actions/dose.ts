@@ -5,8 +5,17 @@
 import { produce } from 'immer';
 import type { SimulationState } from '../state.js';
 import { createLog } from '../core/logging.js';
+import type { NutrientVector } from '../core/nutrients.js';
 import type { ActionResult, DoseAction } from './types.js';
-import type { FertilizerFormula } from '../config/nutrients.js';
+
+/** Nutrients provided per 1 ml of all-in-one fertilizer, mg. */
+// 5ml in 40L: NO3 6.25ppm, PO4 0.625ppm, K 5ppm, Fe 0.125ppm
+export const FERTILIZER_FORMULA: NutrientVector = {
+  nitrate: 50.0,
+  phosphate: 5.0,
+  potassium: 40.0,
+  iron: 1.0,
+};
 
 /**
  * Minimum dose amount (ml)
@@ -22,18 +31,14 @@ export const MAX_DOSE_ML = 50;
  * Calculate nutrients added for a given dose amount.
  *
  * @param amountMl - Dose amount in milliliters
- * @param formula - Fertilizer formula (nutrients per ml)
  * @returns Object with nutrient amounts in mg
  */
-export function calculateDoseNutrients(
-  amountMl: number,
-  formula: FertilizerFormula
-): { nitrate: number; phosphate: number; potassium: number; iron: number } {
+export function calculateDoseNutrients(amountMl: number): NutrientVector {
   return {
-    nitrate: amountMl * formula.nitrate,
-    phosphate: amountMl * formula.phosphate,
-    potassium: amountMl * formula.potassium,
-    iron: amountMl * formula.iron,
+    nitrate: amountMl * FERTILIZER_FORMULA.nitrate,
+    phosphate: amountMl * FERTILIZER_FORMULA.phosphate,
+    potassium: amountMl * FERTILIZER_FORMULA.potassium,
+    iron: amountMl * FERTILIZER_FORMULA.iron,
   };
 }
 
@@ -53,14 +58,9 @@ export function canDose(state: SimulationState): boolean {
  *
  * @param state - Current simulation state
  * @param action - Dose action with amount in ml
- * @param formula - Fertilizer formula the dose is mixed to
  * @returns Action result with updated state and message
  */
-export function dose(
-  state: SimulationState,
-  action: DoseAction,
-  formula: FertilizerFormula
-): ActionResult {
+export function dose(state: SimulationState, action: DoseAction): ActionResult {
   const { amountMl } = action;
 
   if (!Number.isFinite(amountMl)) {
@@ -92,7 +92,7 @@ export function dose(
   }
 
   // Calculate nutrients to add
-  const nutrients = calculateDoseNutrients(amountMl, formula);
+  const nutrients = calculateDoseNutrients(amountMl);
 
   const newState = produce(state, (draft) => {
     // Add nutrients to resources

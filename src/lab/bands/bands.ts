@@ -1,4 +1,3 @@
-import { DEFAULT_CONFIG } from '../../index.js';
 import { edgesFor as edgesOfReadings, type Edge, type Edges as EdgesOf, type Household, type Side } from '../../readings/index.js';
 import { ANIMALS, type AnimalSpecies } from '../draw/catalogue.js';
 import { once } from '../once.js';
@@ -12,7 +11,7 @@ export const limitOf = ({ watch, alert, who }: Edge): number => (who ? watch : a
 
 /** Where each figure of a tank leaves its band, for who is kept in it: the readings' own, in the units of the figures. */
 export function edgesFor(household: Household): Edges {
-  const held = edgesOfReadings(household, DEFAULT_CONFIG);
+  const held = edgesOfReadings(household);
   return Object.fromEntries(
     GAUGE_IDS.flatMap((id) => {
       const gauge: Gauge = GAUGES[id];

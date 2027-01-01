@@ -1,5 +1,5 @@
 import type { FishSpecies, HardscapeType, SimulationState } from '../../simulation/index.js';
-import { nitrogenCycleDefaults } from '../../simulation/config/index.js';
+import { NITRIFIER_TRAITS } from '../../simulation/systems/nitrifiers.js';
 import { COLONY_KEYS, HABITATS } from '../../simulation/resources/index.js';
 import { BLOOM_COVERAGE_LINE } from '../../simulation/alerts/bloom.js';
 import type { Schedule } from '../../keeper/index.js';
@@ -103,7 +103,7 @@ const onStartersAlone = (tank: SimulationState): SimulationState => {
   const resources = { ...tank.resources };
   for (const habitat of HABITATS) {
     const { nitrosomonas, comammox } = COLONY_KEYS[habitat];
-    resources[nitrosomonas] += (resources[comammox] * nitrogenCycleDefaults.comammox.throughput) / nitrogenCycleDefaults.nitrosomonas.throughput;
+    resources[nitrosomonas] += (resources[comammox] * NITRIFIER_TRAITS.comammox.throughput) / NITRIFIER_TRAITS.nitrosomonas.throughput;
     resources[comammox] = 0;
   }
   return { ...tank, resources };

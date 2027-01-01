@@ -1,4 +1,4 @@
-import { DEFAULT_CONFIG, type SimulationState } from '../../index.js';
+import type { SimulationState } from '../../index.js';
 import { KEEPER_HOUR, SAMPLE_HOUR, doChore, lastDue, type Keeper } from '../../keeper/index.js';
 import { ledger, type LedgerRow, type LedgerStock, type PassedHour } from '../../readings/index.js';
 import { DAY } from '../figures.js';
@@ -107,7 +107,7 @@ function* visit({ before, opened }: PassedHour, { schedule, hour = KEEPER_HOUR }
   let at = before;
   for (const entry of schedule) {
     if (lastDue(entry, before.tick, hour) !== before.tick) continue;
-    const { state } = doChore(at, entry.action, DEFAULT_CONFIG);
+    const { state } = doChore(at, entry.action);
     if (state !== at) yield doneBetween(at, state, `keeper/${entry.action.type}`);
     at = state;
   }

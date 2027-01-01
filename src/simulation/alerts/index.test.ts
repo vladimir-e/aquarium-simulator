@@ -14,12 +14,10 @@ import {
   highNitriteAlert,
   lowOxygenAlert,
   waterLevelAlert,
-  waterLevelAlertLine,
   BLOOM_COVERAGE_LINE,
   PLANT_LIGHT_LINE,
   type Alert,
 } from './index.js';
-import { DEFAULT_CONFIG, configRange, type TunableConfig } from '../config/index.js';
 import { computeFishVitality } from '../systems/fish-health.js';
 import { stockColony } from '../livestock/colonies/body.js';
 import { fishRecord } from '../tests/fish.js';
@@ -37,10 +35,10 @@ import {
 import { createSimulation, type AlertState, type SimulationState } from '../state.js';
 import { getPh } from '../core/carbonate.js';
 import { ALGAE_KINDS, bloomCoverage, type AlgaeKind } from '../algae/index.js';
+import { WATER_LEVEL_STRESS_THRESHOLD } from '../systems/animal-health.js';
 
 const CAPACITY = 100;
-const config = DEFAULT_CONFIG;
-const LEVEL_LINE = waterLevelAlertLine(config);
+const LEVEL_LINE = WATER_LEVEL_STRESS_THRESHOLD;
 
 type Setter = (draft: Draft<SimulationState>, value: number) => void;
 
@@ -162,69 +160,61 @@ function tank({ set }: Case, value: number, triggered = false, tick = 0): Simula
 
 describe.each(CASES)('$alert.id', (c) => {
   it('fires one warning on crossing, stamped with the tick', () => {
-    const result = c.alert.check(tank(c, c.firing, false, 42), config);
+    const result = c.alert.check(tank(c, c.firing, false, 42));
 
     expect(result.log).toMatchObject({ severity: 'warning', source: c.source, tick: 42 });
     expect(result.alertState[c.flag]).toBe(true);
   });
 
   it('stays quiet while latched, and clears once the condition passes', () => {
-    const held = c.alert.check(tank(c, c.firing, true), config);
+    const held = c.alert.check(tank(c, c.firing, true));
     expect(held.log).toBeNull();
     expect(held.alertState[c.flag]).toBe(true);
 
-    const cleared = c.alert.check(tank(c, c.quiet, true), config);
+    const cleared = c.alert.check(tank(c, c.quiet, true));
     expect(cleared.log).toBeNull();
     expect(cleared.alertState[c.flag]).toBe(false);
   });
 
   it('treats the threshold itself as the documented side', () => {
-    expect(c.alert.check(tank(c, c.edge.value), config).log !== null).toBe(c.edge.fires);
+    expect(c.alert.check(tank(c, c.edge.value)).log !== null).toBe(c.edge.fires);
   });
 
   it('prints a reading just past its line on the harm side of it, never on the line', () => {
     const past = c.edge.value * (1 + Math.sign(c.firing - c.edge.value) * 1e-4);
-    const message = c.alert.check(tank(c, past), config).log!.message;
+    const message = c.alert.check(tank(c, past)).log!.message;
 
     expect(message).not.toContain(c.edge.value.toFixed(c.decimals));
   });
 });
 
-function tuned(waterLevelStressThreshold: number): TunableConfig {
-  return { ...config, livestock: { ...config.livestock, waterLevelStressThreshold } };
-}
-
 describe('waterLevelAlert', () => {
   it('stays quiet on an empty tank', () => {
-    expect(waterLevelAlert.check(tank(CASES[0]!, 0), config).log).toBeNull();
+    expect(waterLevelAlert.check(tank(CASES[0]!, 0)).log).toBeNull();
   });
 
   it('reports the level and the share of capacity', () => {
-    const message = waterLevelAlert.check(tank(CASES[0]!, 15), config).log!.message;
+    const message = waterLevelAlert.check(tank(CASES[0]!, 15)).log!.message;
     expect(message).toContain('15.0L');
     expect(message).toContain('15.0%');
   });
 
-  it('fires exactly where the water starts to harm livestock, wherever that is tuned', () => {
-    for (const line of [30, 50, 70]) {
-      const at = tuned(line);
-      for (const percent of [line - 5, line, line + 5]) {
+  it('fires exactly where the water starts to harm livestock', () => {
+    for (const percent of [LEVEL_LINE - 5, LEVEL_LINE, LEVEL_LINE + 5]) {
         const state = tank(CASES[0]!, percent);
         const fish = fishRecord();
-        const hour = liveHour(fish, { tau: 1, supply: 1, omega: 1, stress: NO_STRESS }, 0, at.livestock);
+        const hour = liveHour(fish, { tau: 1, supply: 1, omega: 1, stress: NO_STRESS }, 0);
         const { stressors } = computeFishVitality(
           fish,
           hour,
           state.resources,
           [],
           state.resources.water,
-          CAPACITY,
-          at.livestock
+          CAPACITY
         ).breakdown;
         const harmed = stressors.find((s) => s.key === 'waterLevel')!.amount > 0;
 
-        expect(waterLevelAlert.check(state, at).log !== null).toBe(harmed);
-      }
+        expect(waterLevelAlert.check(state).log !== null).toBe(harmed);
     }
   });
 });
@@ -246,58 +236,50 @@ describe('bloomAlert', () => {
       draft.algae[kind] = bloomAt(draft, kind, mass);
     });
   const unplanted = (kind: AlgaeKind, mass: number): SimulationState => ({ ...planted(kind, mass), plants: [] });
-  const attenuated = (end: 'min' | 'max'): TunableConfig => ({
-    ...config,
-    optics: {
-      ...config.optics,
-      algaeAbsorption: configRange('optics.algaeAbsorption')![end],
-    },
-  });
-  const fires = (kind: AlgaeKind, state: SimulationState, at = config): boolean => bloomAlert(kind).check(state, at).log !== null;
+  const fires = (kind: AlgaeKind, state: SimulationState): boolean => bloomAlert(kind).check(state).log !== null;
 
   it.each(ALGAE_KINDS)('fires for %s exactly where its level passes 1: coverage past its line, or the plants’ light it takes past its own', (kind) => {
     for (let mass = 5; mass <= 95; mass += 5) {
       for (const state of [planted(kind, mass), unplanted(kind, mass)]) {
-        const taken = plantLightTaken(state, config.optics)[kind] * 100;
+        const taken = plantLightTaken(state)[kind] * 100;
         expect(fires(kind, state)).toBe(bloomCoverage(state, kind) > BLOOM_COVERAGE_LINE || taken > PLANT_LIGHT_LINE);
       }
     }
   });
 
-  it.each(ALGAE_KINDS)('fires for %s at its coverage line on the light it takes alone, once that passes its line', (kind) => {
-    const dense = attenuated('max');
+  it('fires at the coverage line on the light a bloom takes alone, once that passes its line', () => {
+    const kind = 'greenWater';
     const state = planted(kind, ON_THE_LINE);
 
-    expect(plantLightTaken(state, dense.optics)[kind] * 100).toBeGreaterThan(PLANT_LIGHT_LINE);
-    expect(fires(kind, state, dense)).toBe(true);
-    expect(fires(kind, state, attenuated('min'))).toBe(false);
-    expect(fires(kind, unplanted(kind, ON_THE_LINE), dense)).toBe(false);
+    expect(plantLightTaken(state)[kind] * 100).toBeGreaterThan(PLANT_LIGHT_LINE);
+    expect(fires(kind, state)).toBe(true);
+    expect(fires(kind, unplanted(kind, ON_THE_LINE))).toBe(false);
   });
 
   it('is each kind’s own: one kind’s bloom raises its flag alone', () => {
     const state = produce(createSimulation({ tankCapacity: CAPACITY }), (draft) => {
       draft.algae.film = bloomAt(draft, 'film', BLOOM_COVERAGE_LINE + 10);
     });
-    const { alertState } = checkAlerts(state, config);
+    const { alertState } = checkAlerts(state);
     expect(alertState.film).toBe(true);
     expect(alertState.greenWater).toBe(false);
   });
 
-  it.each(ALGAE_KINDS)('names for %s the figure that leads its level', (kind) => {
-    const message = (state: SimulationState, at: TunableConfig): string => bloomAlert(kind).check(state, at).log!.message;
-    const dense = attenuated('max');
+  it('names the figure that leads its level', () => {
+    const kind = 'greenWater';
+    const message = (state: SimulationState): string => bloomAlert(kind).check(state).log!.message;
     const byLight = planted(kind, BLOOM_COVERAGE_LINE);
     const byCoverage = unplanted(kind, 2 * BLOOM_COVERAGE_LINE);
 
-    expect(bloomLevel(BLOOM_COVERAGE_LINE, plantLightTaken(byLight, dense.optics)[kind] * 100).leads).toBe('light');
-    expect(message(byLight, dense)).toContain("of the plants' light");
-    expect(message(byLight, dense)).not.toContain('coverage');
-    expect(message(byCoverage, config)).toContain('coverage');
-    expect(message(byCoverage, config)).not.toContain("plants' light");
+    expect(bloomLevel(BLOOM_COVERAGE_LINE, plantLightTaken(byLight)[kind] * 100).leads).toBe('light');
+    expect(message(byLight)).toContain("of the plants' light");
+    expect(message(byLight)).not.toContain('coverage');
+    expect(message(byCoverage)).toContain('coverage');
+    expect(message(byCoverage)).not.toContain("plants' light");
   });
 
   it('names the verb that takes its kind out', () => {
-    const message = (kind: AlgaeKind): string => bloomAlert(kind).check(planted(kind, 2 * BLOOM_COVERAGE_LINE), config).log!.message;
+    const message = (kind: AlgaeKind): string => bloomAlert(kind).check(planted(kind, 2 * BLOOM_COVERAGE_LINE)).log!.message;
     expect(message('greenWater')).toContain('water change');
     expect(message('film')).toContain('scrub');
   });
@@ -314,16 +296,16 @@ describe('highAmmoniaAlert', () => {
     const hard = at(0.5, 12);
 
     expect(getPh(hard.resources)).toBeGreaterThan(getPh(soft.resources));
-    expect(highAmmoniaAlert.check(hard, config).log).not.toBeNull();
-    expect(highAmmoniaAlert.check(soft, config).log).toBeNull();
+    expect(highAmmoniaAlert.check(hard).log).not.toBeNull();
+    expect(highAmmoniaAlert.check(soft).log).toBeNull();
   });
 
   it('fires at the first edge of a shrimp in the tank, short of the fish’s line', () => {
     const shrimp = { ...at(0, 5), colonies: [stockColony('cherry_shrimp', 10)] };
     const between = (ammoniaAlertLine(shrimp) + ammoniaAlertLine({ ...shrimp, colonies: [] })) / 2;
     const poisoned = produce(shrimp, (draft) => void (draft.resources.ammonia = between * draft.resources.water));
-    expect(highAmmoniaAlert.check(poisoned, config).log).not.toBeNull();
-    expect(highAmmoniaAlert.check({ ...poisoned, colonies: [] }, config).log).toBeNull();
+    expect(highAmmoniaAlert.check(poisoned).log).not.toBeNull();
+    expect(highAmmoniaAlert.check({ ...poisoned, colonies: [] }).log).toBeNull();
   });
 
   it('draws its total-ammonia line lower as pH climbs', () => {
@@ -338,7 +320,7 @@ describe('checkAlerts', () => {
   });
 
   it('is silent on a fresh tank', () => {
-    const result = checkAlerts(createSimulation({ tankCapacity: CAPACITY }), config);
+    const result = checkAlerts(createSimulation({ tankCapacity: CAPACITY }));
 
     expect(result.logs).toEqual([]);
     expect(Object.values(result.alertState).every((flag) => !flag)).toBe(true);
@@ -350,7 +332,7 @@ describe('checkAlerts', () => {
       draft.resources.co2 = CO2_EDGE + 5;
       draft.alertState.highCo2 = true;
     });
-    const result = checkAlerts(state, config);
+    const result = checkAlerts(state);
 
     expect(result.logs.map((l) => l.source)).toEqual(['evaporation']);
     expect(result.alertState.waterLevelCritical).toBe(true);

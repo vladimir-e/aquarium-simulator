@@ -4,7 +4,7 @@
 
 import type { Effect } from '../core/effects.js';
 import type { SimulationState } from '../state.js';
-import { atRecipe, type RecipeConfig } from '../core/organics.js';
+import { atRecipe } from '../core/organics.js';
 
 export interface AutoFeeder {
   enabled: boolean;
@@ -23,8 +23,8 @@ export const DEFAULT_AUTO_FEEDER: AutoFeeder = {
 export const MIN_FEED_G = 0.05;
 export const MAX_FEED_G = 2.0;
 
-export function autoFeederUpdate(state: SimulationState, config: RecipeConfig): Effect[] {
+export function autoFeederUpdate(state: SimulationState): Effect[] {
   const { autoFeeder } = state.equipment;
   if (!autoFeeder.enabled || state.tick % 24 !== autoFeeder.startHour) return [];
-  return [{ tier: 'active', resource: 'food', delta: atRecipe(autoFeeder.amount, config), source: 'auto-feeder' }];
+  return [{ tier: 'active', resource: 'food', delta: atRecipe(autoFeeder.amount), source: 'auto-feeder' }];
 }

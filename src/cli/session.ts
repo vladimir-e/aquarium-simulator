@@ -9,7 +9,6 @@
 import { mkdirSync, readFileSync, writeFileSync, existsSync, renameSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { clutchesWithMothers, STATE_VERSION, type SimulationState } from '../simulation/index.js';
-import { DEFAULT_CONFIG } from '../simulation/config/index.js';
 import { historyOf, joinHistory, lastSamples, runForward, type History } from '../keeper/index.js';
 
 export const DEFAULT_SESSION_PATH = resolve(process.cwd(), '.simstate/current.json');
@@ -71,7 +70,7 @@ export function createSession(state: SimulationState, name?: string): Session {
     createdAt: new Date().toISOString(),
     name,
     state,
-    history: historyOf(state, DEFAULT_CONFIG),
+    history: historyOf(state),
   };
 }
 
@@ -83,14 +82,13 @@ const extend = (history: History, later: History): History => lastSamples(joinHi
 /** The session with its tank changed by hand to `state`, its last hour read again so the trace has the change. */
 export function changeSession(session: Session, state: SimulationState): Session {
   const done = state.logs.slice(session.state.logs.length);
-  return { ...session, state, history: extend(session.history, historyOf(state, DEFAULT_CONFIG, done)) };
+  return { ...session, state, history: extend(session.history, historyOf(state, done)) };
 }
 
 /** The session so many hours on, under no keeper. */
 export function carrySession(session: Session, hours: number): Session {
   const { state, history } = runForward(session.state, {
     keeper: { schedule: [] },
-    config: DEFAULT_CONFIG,
     untilTick: session.state.tick + hours,
     sampleEvery: 1,
   });

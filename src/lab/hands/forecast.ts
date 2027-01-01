@@ -51,8 +51,8 @@ export function twoDaysOf(life: Life): TwoDays {
   const hours = [life.state];
   const takenOut = new Map<number, string[]>();
   live(life, { untilTick: tick + HOURS_AHEAD, observe: (tank) => void hours.push(tank) }, (from, options) => {
-    const { keeper, config } = options;
-    if (keeper.schedule.length > 0) takenOut.set(from.tick - tick, outOf(from, openKeeper(from, keeper, config)(from)));
+    const { keeper } = options;
+    if (keeper.schedule.length > 0) takenOut.set(from.tick - tick, outOf(from, openKeeper(from, keeper)(from)));
     return runForward(from, options);
   });
   return { hours, takenOut };

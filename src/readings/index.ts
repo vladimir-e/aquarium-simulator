@@ -26,7 +26,6 @@ import {
   type ColonySpecies,
   type Resources,
   type SimulationState,
-  type TunableConfig,
 } from '../simulation/index.js';
 
 export {
@@ -65,7 +64,7 @@ export {
 export interface Reading {
   name: string;
   unit: string;
-  read: (state: SimulationState, config: TunableConfig) => number | null;
+  read: (state: SimulationState) => number | null;
 }
 
 const mean = (values: number[]): number | null =>
@@ -174,10 +173,10 @@ export const READINGS = {
   shade: {
     name: 'floor shade',
     unit: '',
-    read: (s: SimulationState, { optics }: TunableConfig): number | null =>
-      s.plants.length === 0 ? null : floorShade(s.plants, s.tank.capacity, optics),
+    read: (s: SimulationState): number | null =>
+      s.plants.length === 0 ? null : floorShade(s.plants, s.tank.capacity),
   },
-  floor_par: { name: 'floor PAR', unit: 'PAR', read: (s: SimulationState, { optics }: TunableConfig): number => floorLight(s, optics) },
+  floor_par: { name: 'floor PAR', unit: 'PAR', read: (s: SimulationState): number => floorLight(s) },
   plant_cond: { name: 'plant cond', unit: '%', read: (s: SimulationState): number | null => mean(s.plants.map((p) => p.condition)) },
   /** Every fish, fry among them. */
   fish: { name: 'fish', unit: '#', read: (s: SimulationState): number => s.fish.length },

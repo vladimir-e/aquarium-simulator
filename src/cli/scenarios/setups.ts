@@ -1,4 +1,4 @@
-import type { SimulationState, TunableConfig } from '../../simulation/index.js';
+import type { SimulationState } from '../../simulation/index.js';
 import { doChore, type Keeper, type Schedule } from '../../keeper/index.js';
 import {
   COMMUNITY,
@@ -47,17 +47,17 @@ const STOCKING = new Set(['addPlant', 'addFish', 'addColony']);
 export const stockingOf = ({ life }: Recipe): Recipe['life'] => life.filter(({ action }) => STOCKING.has(action.type));
 
 /** The tank new, with everything its life ever puts in it there at once. */
-const stockedAtOnce = (recipe: Recipe, config: TunableConfig): Grown =>
+const stockedAtOnce = (recipe: Recipe): Grown =>
   stockingOf(recipe).reduce<Grown>(
     ({ state, refusals }, { action }) => {
-      const { state: next, message, refused } = doChore(state, action, config);
+      const { state: next, message, refused } = doChore(state, action);
       return { state: next, refusals: refused ? [...refusals, { tick: 0, type: action.type, message }] : refusals };
     },
-    { state: emptyTank(recipe, config), refusals: [] }
+    { state: emptyTank(recipe), refusals: [] }
   );
 
-export function openTank({ recipe, uncycled, befalls = (tank): SimulationState => tank }: Setup, config: TunableConfig): Grown {
-  const { state, refusals } = uncycled ? stockedAtOnce(recipe, config) : openGrown(recipe, config);
+export function openTank({ recipe, uncycled, befalls = (tank): SimulationState => tank }: Setup): Grown {
+  const { state, refusals } = uncycled ? stockedAtOnce(recipe) : openGrown(recipe);
   return { state: befalls(state), refusals };
 }
 

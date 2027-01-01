@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_CONFIG, FISH_SPECIES_DATA, HEALTHY_CONDITION, alertLines } from '../../index.js';
+import { FISH_SPECIES_DATA, HEALTHY_CONDITION, alertLines } from '../../index.js';
 import { edgesFor } from '../../readings/index.js';
 import { fahrenheit } from '../figures.js';
 import { fishOf, tankOf } from '../testing.js';
@@ -10,7 +10,7 @@ const NEONS = tankOf({}, ...fishOf(6, 'neon_tetra'));
 
 describe('the bands of a tank', () => {
   it('are the readings’, in the unit a figure is shown in', () => {
-    const [edges, held] = [edgesOf(NEONS), edgesFor(NEONS, DEFAULT_CONFIG)];
+    const [edges, held] = [edgesOf(NEONS), edgesFor(NEONS)];
     expect([edges.oxygen, edges.waste, edges.level]).toEqual([held.o2, held.waste, held.level]);
     expect(edges.temperature!.low).toEqual({ watch: fahrenheit(held.temp!.low!.watch), alert: fahrenheit(held.temp!.low!.alert), who: ['neon_tetra'] });
     expect(edges.weakestFish).toEqual(held.fish_health);

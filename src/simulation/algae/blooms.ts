@@ -4,7 +4,7 @@
 
 import type { AlgaeState, Blooms } from '../state.js';
 import { ALGAE_KINDS, type AlgaeKind } from './traits.js';
-import { ZERO_NUTRIENTS } from '../config/nutrients.js';
+import { ZERO_NUTRIENTS } from '../core/nutrients.js';
 
 const emptyBloom = (): AlgaeState => ({
   budget: { structure: 0, reserve: 0, offshootBuffer: 0, stores: { ...ZERO_NUTRIENTS } },

@@ -1,5 +1,4 @@
 import { describe, it, expect } from 'vitest';
-import { DEFAULT_CONFIG } from '../../simulation/index.js';
 import { PRESETS } from '../../presets/index.js';
 import { CACHED_RECIPES, openGrown, readSaved, stampOf } from '../presets/cache.js';
 import { growOne, presetsCommand } from '../presets/command.js';
@@ -19,14 +18,12 @@ describe('the saved tanks', () => {
 
 describe('a stamp', () => {
   it('moves with whatever the tank grew from', () => {
-    const { nutrients } = DEFAULT_CONFIG;
     const stamps = [
       stampOf(bare!),
       stampOf({ ...bare!, tank: { ...bare!.tank, tapKh: 9 } }),
       stampOf({ ...bare!, life: [{ on: 1, action: { type: 'topOff' } }] }),
       stampOf({ ...bare!, age: 1 }),
       stampOf({ ...bare!, rngSeed: 2 }),
-      stampOf(bare!, { ...DEFAULT_CONFIG, nutrients: { ...nutrients, rootTab: { ...nutrients.rootTab, iron: 99 } } }),
     ];
     expect(new Set(stamps).size).toBe(stamps.length);
   });
@@ -38,8 +35,8 @@ describe('a stamp', () => {
 
 describe('openGrown', () => {
   it('reads the saved tank, and grows one the saved tank is not of', () => {
-    expect(openGrown(bare!, DEFAULT_CONFIG).state).toEqual(readSaved('bare')!.state);
-    expect(openGrown({ ...bare!, age: 1 }, DEFAULT_CONFIG).state.tick).toBe(24);
+    expect(openGrown(bare!).state).toEqual(readSaved('bare')!.state);
+    expect(openGrown({ ...bare!, age: 1 }).state.tick).toBe(24);
   });
 });
 

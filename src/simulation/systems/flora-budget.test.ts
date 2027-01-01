@@ -33,15 +33,14 @@ import {
   type DebStress,
 } from './reserve.js';
 import { bloomParams, plantParams } from '../flora/params.js';
-import { plantsDefaults } from '../config/plants.js';
-import { mapNutrients, NUTRIENTS, ZERO_NUTRIENTS, type Nutrient, type NutrientVector } from '../config/nutrients.js';
+import { mapNutrients, NUTRIENTS, ZERO_NUTRIENTS, type Nutrient, type NutrientVector } from '../core/nutrients.js';
 import { hourlyDraw, hourlyInflowDraw, monodFactor } from '../core/kinetics.js';
 import { HOURS_PER_DAY } from '../core/clock.js';
 import { lampsOn } from '../tests/flora.js';
 
-const sword = plantParams('amazon_sword', plantsDefaults);
-const greenWater = bloomParams('greenWater', plantsDefaults);
-const film = bloomParams('film', plantsDefaults);
+const sword = plantParams('amazon_sword');
+const greenWater = bloomParams('greenWater');
+const film = bloomParams('film');
 const KINDS = [
   { name: 'a plant', p: sword },
   { name: 'green water', p: greenWater },

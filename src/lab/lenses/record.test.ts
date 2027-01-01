@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_CONFIG, getMassFromPpm } from '../../index.js';
+import { getMassFromPpm } from '../../index.js';
 import { historyOf, joinHistory } from '../../keeper/index.js';
 import { edgesOf } from '../bands/bands.js';
 import { GAUGES } from '../bands/gauges.js';
@@ -14,7 +14,7 @@ import { LENSES, LENS_IDS, lensOf } from './lenses.js';
 import { filterStops, marksOf, traceOf, type Band } from './record.js';
 
 const state = tankOf({ filter: { enabled: true }, light: { enabled: true } }, ...fishOf(4, 'neon_tetra'));
-const TANK: LabTank = { ...freshTank('bare'), state, history: historyOf(state, DEFAULT_CONFIG), hour: null, keeper: { schedule: [{ every: 1, action: { type: 'topOff' } }, { every: 1, action: { type: 'waterChange', amount: 0.1 } }] } };
+const TANK: LabTank = { ...freshTank('bare'), state, history: historyOf(state), hour: null, keeper: { schedule: [{ every: 1, action: { type: 'topOff' } }, { every: 1, action: { type: 'waterChange', amount: 0.1 } }] } };
 const on = (tank: LabTank, hours: number): LabTank => carried(tank, carryOn({ state: tank.state, keeper: tank.keeper }, tank.state.tick + hours));
 
 describe('a row of the recorder', () => {
@@ -39,7 +39,7 @@ describe('a row of the recorder', () => {
     const { high } = edgesOf(state).nitrite!;
     const spiked = { ...state, resources: { ...state.resources, nitrite: getMassFromPpm(high!.watch * 1.6, state.resources.water) } };
     const later = { ...state, tick: state.tick + 6 };
-    const history = [spiked, later].map((each, i) => historyOf({ ...each, tick: state.tick + 3 * i }, DEFAULT_CONFIG)).reduce(joinHistory);
+    const history = [spiked, later].map((each, i) => historyOf({ ...each, tick: state.tick + 3 * i })).reduce(joinHistory);
     const trace = traceOf(LENSES.cycle, { state: later, history, done: [] })!;
     const [{ high: end }] = trace.bands as [Band];
     expect(end).toBeCloseTo(high!.watch, 2);
@@ -50,7 +50,7 @@ describe('a row of the recorder', () => {
 });
 
 describe('the band behind a row', () => {
-  const at = (each: LabTank['state'], tick: number): ReturnType<typeof historyOf> => historyOf({ ...each, tick }, DEFAULT_CONFIG);
+  const at = (each: LabTank['state'], tick: number): ReturnType<typeof historyOf> => historyOf({ ...each, tick });
   const shrimp = tankOf({}, ...fishOf(4, 'neon_tetra'), { type: 'addColony', species: 'cherry_shrimp', count: 10 });
   const [mild, strict] = [state, shrimp].map((each) => edgesOf(each).nitrite!.high!.watch) as [number, number];
 
