@@ -17,11 +17,10 @@ npm install aquarium-simulator
 ## Usage
 
 ```ts
-import { applyAction, createSimulation, tick } from 'aquarium-simulator';
+import { applyAction, createSimulation, getPpm, LITERS_PER_GALLON, tick, toFahrenheit } from 'aquarium-simulator';
 
-const GALLON = 3.785; // the engine works in litres and °C
-
-let state = createSimulation({ tankCapacity: 20 * GALLON }); // new, filled at the tap, empty
+// The engine works in litres and °C. A new tank is filled at the tap, and empty.
+let state = createSimulation({ tankCapacity: 20 * LITERS_PER_GALLON });
 
 state = applyAction(state, { type: 'doseAmmonia', ppm: 2 }).state; // a fishless cycle
 for (let hour = 0; hour < 24 * 7; hour++) state = tick(state);
@@ -29,7 +28,7 @@ for (let hour = 0; hour < 24 * 7; hour++) state = tick(state);
 state = applyAction(state, { type: 'waterChange', amount: 0.25 }).state;
 
 const { nitrate, water, temperature } = state.resources;
-console.log(`NO₃ ${(nitrate / water).toFixed(1)} ppm at ${(temperature * 1.8 + 32).toFixed(1)} °F`);
+console.log(`NO₃ ${getPpm(nitrate, water).toFixed(1)} ppm at ${toFahrenheit(temperature).toFixed(1)} °F`);
 ```
 
 A tank that has already been lived in is a preset: grown by the engine from an

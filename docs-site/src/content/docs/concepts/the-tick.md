@@ -36,7 +36,7 @@ hour starts. Against the nitrifying colony the order does pick: the flora take
 their ammonia from what the colony left, and the colony oxidises what they
 leave beside the hour's gill excretion.
 
-Inside a stage the opposite rule holds. Systems in the same tier all read the
+Inside a stage the opposite rule holds. Processes in the same stage all read the
 same state and their results are applied together, so two of them drawing on one
 pool in the same hour never see each other's withdrawal. Their shared stock is
 solved once for all of them instead, as the flora's pass solves its carbon. Oxygen
@@ -100,6 +100,6 @@ a schedule, day after day, is [the keeper's](/concepts/the-keeper/) job.
 
 ## Source
 
-`src/simulation/` — the tick and the system registry at its root, the core
-systems under `systems/`, the devices under `equipment/`, and the per-organism
+`src/simulation/` — the tick at its root, where the hour's order is written once,
+the core systems under `systems/`, the devices under `equipment/`, and the per-organism
 orchestrators under `flora/` — plants and the blooms — and `livestock/`.
