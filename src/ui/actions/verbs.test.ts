@@ -382,7 +382,7 @@ describe('the verbs', () => {
     ]);
   });
 
-  it('prices a feed against the ration the roster actually burns', () => {
+  it('prices a feed against what the roster actually burns', () => {
     const bare = tank();
     let stocked = bare;
     for (let i = 0; i < 8; i++) {
@@ -396,22 +396,22 @@ describe('the verbs', () => {
     const days = (state: SimulationState): number =>
       parseFloat(detail(state, 'feed').options[1].hint);
     expect(days(stocked)).toBeLessThan(days(lean));
-    expect(detail(stocked, 'feed').meta).toMatch(/^8 fish need \d+\.\d\d g a day$/);
+    expect(detail(stocked, 'feed').meta).toMatch(/^8 fish need \d+\.\d\d g a day for upkeep$/);
   });
 
-  it('prices a feed against the ration the fish burn in the water they are in', () => {
+  it('prices a feed against what the fish burn in the water they are in', () => {
     let warm = tank();
     for (let i = 0; i < 8; i++) warm = applyAction(warm, { type: 'addFish', species: 'corydoras' }).state;
     const cold = produce(warm, (draft) => {
       draft.resources.temperature -= 10;
     });
-    const need = readHourAhead(cold, DEFAULT_CONFIG).ration!;
+    const need = readHourAhead(cold, DEFAULT_CONFIG).upkeepFood!;
 
-    expect(need).toBeLessThan(readHourAhead(warm, DEFAULT_CONFIG).ration!);
-    expect(detail(cold, 'feed').meta).toBe(`8 fish need ${need.toFixed(FoodResource.precision)} g a day`);
+    expect(need).toBeLessThan(readHourAhead(warm, DEFAULT_CONFIG).upkeepFood!);
+    expect(detail(cold, 'feed').meta).toBe(`8 fish need ${need.toFixed(FoodResource.precision)} g a day for upkeep`);
   });
 
-  it('stops counting days once a ration would outlast the month', () => {
+  it('stops counting days once a feed would outlast the month', () => {
     const lean = applyAction(tank(), { type: 'addFish', species: 'neon_tetra' }).state;
     let crowded = tank();
     for (let i = 0; i < 8; i++) {
@@ -422,11 +422,11 @@ describe('the verbs', () => {
     expect(detail(crowded, 'feed').options[0].hint).toMatch(/^\d/);
   });
 
-  it('says a ration under the engine’s precision is under it, rather than zero', () => {
+  it('says an upkeep under the engine’s precision is under it, rather than zero', () => {
     const fry = applyAction(tank(), { type: 'addFish', species: 'neon_tetra' }).state;
     const tiny = { ...fry, fish: fry.fish.map((fish) => ({ ...fish, mass: 0.001 })) };
 
-    expect(detail(tiny, 'feed').meta).toBe('1 fish needs under 0.01 g a day');
+    expect(detail(tiny, 'feed').meta).toBe('1 fish needs under 0.01 g a day for upkeep');
   });
 
   it('asks for a richer food when no amount of the recipe pays the upkeep', () => {
@@ -434,7 +434,7 @@ describe('the verbs', () => {
     const config = withTunable(DEFAULT_CONFIG, 'nutrients.foodMineralContent.phosphate', 0);
     const ahead = readHourAhead(stocked, config);
 
-    expect(ahead.ration).toBeNull();
+    expect(ahead.upkeepFood).toBeNull();
     expect(verbDetail('feed', { state: stocked, settings: DEFAULT_SETTINGS, units: 'metric', config, ahead }).meta).toBe(
       '1 fish needs a richer food'
     );

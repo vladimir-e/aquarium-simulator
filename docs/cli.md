@@ -10,7 +10,7 @@ Run it after a mechanics change, before the scenarios, and commit what it saves.
 
 ## Validation
 
-`npm run validate` runs a fixed list of cases across the machine's cores, in about a minute and a half on eight of them and two to five on CI's runner, and exits non-zero naming whatever should hold and does not.
+`npm run validate` runs a fixed list of cases across the machine's cores, in about four minutes on eight of them and up to ten on CI's runner, and exits non-zero naming whatever should hold and does not.
 
 - **Presets** — each opened and kept by its own keeper, read at days 15, 30, 90, 180 and 300, and graded on the scenario table's bands with the preset's own over them. Red fails; amber is printed.
 - **Scenario tanks** — the tanks grown for the table below that are no preset, the same way at days 15, 30 and 90, on the bands the table holds them to.

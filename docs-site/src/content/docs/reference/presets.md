@@ -20,13 +20,14 @@ tap, and what it grows into is the preset.
 | `nano-shrimp` | 5 months | 38 L on a sponge filter, a cherry shrimp colony breeding among ferns and anubias |
 | `high-tech` | 6 months | 150 L of bright light, CO₂ and daily dosing. Its keeper feeds only what the fish eat, and its plants take the ammonia, so the filter holds almost no colony |
 | `overcrowded` | 6 months | 110 L holding over a gram of fish a litre, its angelfish bought grown. A change every third day keeps the hardness its nitrifiers spend; fed and otherwise left, the KH runs out, the pH falls under what its fish bear, the first bodies foul the water, and they are all dead inside seven weeks |
-| `daily-changes` | 6 months | 110 L with half its water changed every day, its bed vacuumed, its filter rinsed under the tap each week and its media replaced every month: tap water, a bare bed, and a colony a little over half the size its fish would feed |
+| `daily-changes` | 6 months | 110 L with half its water changed every day, its bed vacuumed, its filter rinsed under the tap each week and its media replaced every month: tap water, a bare bed, and next to no colony in its filter |
 
 ## Status
 
 | Tank | Status | Why |
 |---|---|---|
 | `starter-kit` | settled | It buys its guppies at the shop's seven months, about half their grown length, and on its water changes they live through the cycle |
+| `overcrowded` | settled | Its oxygen is the crowd's: under its own keeper it dips below the 4 mg/L alert, to 3.8 or 3.9, on about 17 days in 30, and the alert is raised. That is the tank; the first of its fish is harmed under 3.2 |
 | The rest | settled | Each grows into what its line promises, and the tests hold it to that |
 
 ## What a recipe holds

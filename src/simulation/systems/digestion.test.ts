@@ -8,9 +8,9 @@ import {
   filling,
   gutCapacity,
   gutRoom,
-  ration,
   reserveYield,
   swallow,
+  upkeepFood,
   type Pace,
 } from './digestion.js';
 import { livestockDefaults as config } from '../config/livestock.js';
@@ -88,7 +88,7 @@ describe('reserveYield', () => {
   });
 });
 
-describe('ration', () => {
+describe('the food that pays upkeep', () => {
   const fish = guppy(50);
   const p = debParams('guppy');
   const { owed } = stepDeb(fish.budget, p, { fromGut: 0, reserveYield: 0, ...REFERENCE }).fluxes;
@@ -97,7 +97,7 @@ describe('ration', () => {
 
   it('is the food whose assimilation pays the upkeep it owes, gram for gram, on any recipe', () => {
     for (const food of [flake, lean]) {
-      const fromGut = ration(fishParams(fish), owed, food);
+      const fromGut = upkeepFood(fishParams(fish), owed, food);
       const fed = stepDeb(fish.budget, p, { fromGut, reserveYield: reserveYield(food, p), ...REFERENCE });
       expect(fed.fluxes.assimilated).toBeCloseTo(owed, 15);
       expect(fed.fluxes.returned).toBe(0);
@@ -105,9 +105,9 @@ describe('ration', () => {
   });
 
   it('takes more of a leaner recipe, and no amount of one that builds nothing', () => {
-    expect(ration(fishParams(fish), owed, lean)).toBeGreaterThan(ration(fishParams(fish), owed, flake));
+    expect(upkeepFood(fishParams(fish), owed, lean)).toBeGreaterThan(upkeepFood(fishParams(fish), owed, flake));
     const unbuildable = foodRecipe(withTunable(DEFAULT_CONFIG, 'nutrients.foodMineralContent.phosphate', 0));
-    expect(ration(fishParams(fish), owed, unbuildable)).toBe(Infinity);
+    expect(upkeepFood(fishParams(fish), owed, unbuildable)).toBe(Infinity);
   });
 });
 

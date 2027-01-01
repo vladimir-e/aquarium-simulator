@@ -10,7 +10,7 @@ import {
   sizeOf,
   type SimulationState,
 } from '../simulation/index.js';
-import { dayRation, runForward, type Chore, type Keeper } from '../keeper/index.js';
+import { runForward, type Chore, type Keeper } from '../keeper/index.js';
 import { PRESETS, growPreset, openPreset, type PresetId, type Recipe } from './index.js';
 import { presetOf } from './roster.js';
 
@@ -147,12 +147,12 @@ describe('what each preset promises', () => {
     expect(run(state, feedingOnly(keeper), 49).fish).toEqual([]);
   });
 
-  it('the too-clean tank keeps a smaller colony to its fish than the community, a bare bed and tap water', () => {
+  it('the too-clean tank keeps next to nothing of a colony on its media, a bare bed and tap water', () => {
     const { state } = openPreset('daily-changes');
     const settled = openPreset('community').state;
-    const toTheirFood = (tank: SimulationState): number => nitrifiers(tank) / dayRation(tank, DEFAULT_CONFIG);
+    const onMedia = ({ resources }: SimulationState): number => resources.mediaNitrosomonas + resources.mediaComammox + resources.mediaNob;
     const mulm = ({ equipment, tank }: SimulationState): number => equipment.substrate.organicReserve.grams / tank.capacity;
-    expect(toTheirFood(state)).toBeLessThan((2 / 3) * toTheirFood(settled));
+    expect(onMedia(state)).toBeLessThan(onMedia(settled) / 100);
     expect(mulm(state)).toBeLessThan(mulm(settled) / 5);
     expect(getDkh(state.resources.kh, state.resources.water)).toBeCloseTo(state.environment.tapKh, 0);
   });

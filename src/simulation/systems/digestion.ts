@@ -29,8 +29,11 @@ const intakeCeiling = (budget: DebState, p: DebParams, pace: Pace): number => as
 /** What its budget can take up in an hour, in grams of fish. */
 export const appetite = (fish: Body, pace: Pace): number => intakeCeiling(fish.budget, fishParams(fish), pace);
 
+/** Grams of fish a gram of `food` is worth. */
+const worthPerGram = (food: Organics): number => (food.grams > 0 ? worthInFish(food) / food.grams : 0);
+
 /** Grams of reserve the energy in a gram of `food` builds: κ_X of it, the rest feces and the cost of digesting. */
-export const energyYield = (food: Organics, p: Pick<DebParams, 'kappaX'>): number => p.kappaX * worthInFish(portion(food, 1));
+export const energyYield = (food: Organics, p: Pick<DebParams, 'kappaX'>): number => p.kappaX * worthPerGram(food);
 
 /** Grams of reserve a gram of `food` builds: its energy's, or less where another element runs out. */
 export function reserveYield(food: Organics, p: Pick<DebParams, 'kappaX' | 'kappaP'>): number {
@@ -38,7 +41,7 @@ export function reserveYield(food: Organics, p: Pick<DebParams, 'kappaX' | 'kapp
 }
 
 /** Grams of `food` an hour whose assimilation pays `owed` grams of an animal's upkeep. */
-export function ration(p: Pick<DebParams, 'kappaX' | 'kappaP'>, owed: number, food: Organics): number {
+export function upkeepFood(p: Pick<DebParams, 'kappaX' | 'kappaP'>, owed: number, food: Organics): number {
   return owed / reserveYield(food, p);
 }
 
@@ -59,7 +62,7 @@ export const roomPast = (gut: Organics, budget: DebState, p: DebParams, pace: Pa
   Math.max(0, HOURS_PER_DAY * intakeCeiling(budget, p, pace) - worthInFish(gut));
 
 /** Grams of `food` that fill so much room. */
-export const filling = (room: number, food: Organics): number => (food.carbon > 0 ? room / worthInFish(portion(food, 1)) : 0);
+export const filling = (room: number, food: Organics): number => (food.carbon > 0 ? room / worthPerGram(food) : 0);
 
 /** What it would eat this hour, in grams of fish: the room left in its gut. */
 export const gutRoom = (fish: Body & Pick<Fish, 'gut'>, pace: Pace): number =>

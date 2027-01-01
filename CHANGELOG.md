@@ -11,7 +11,7 @@ Format: - **Feature name** (#PR) - One short sentence (under ~150 chars)
 
 ## Unreleased
 
-- **A true ration** (#99) - keepers feed a pinch, twice what each fish's own budget takes up; digesting costs; neons grow as zebrafish do, sized down; new gravel brings no rot; stories run on several seeds; breaking (v40).
+- **A true ration** (#99) - keepers feed a pinch, twice what the fish take up; neons grow as sized-down zebrafish; washed gravel brings no rot; `ration` is now `upkeepFood`; breaking (v40).
 - **The margins** (#98) - green water needs strong light and settles by flow as waste does; its sinking and the gas film are measured, its light and carbon curves fitted to cultures.
 - **The lab console** (#97) - `npm run lab`: a second demo app, a living tank with six lenses, a recorder, and every act shown before and after.
 - **Cold and heat injure** (#96) - past edges read from lethal temperatures, cold and heat harm animals directly, in days; breaking (v39).

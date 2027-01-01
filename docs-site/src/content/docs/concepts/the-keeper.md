@@ -77,12 +77,17 @@ rest settles and rots, which is what loads a new tank.
 | Merck's veterinary manual, grown fish · fry | 3 % · up to 5 % | 2 times a neon's, 4 a guppy's, 7 an angelfish's |
 
 How much of a pinch small fish reach before it sinks was found measured nowhere, nor
-what a pinch weighs. The figure is good to a factor of two either way:
+what a pinch weighs. So the figure is hand-set, and the tanks lean on it: the
+presets, grown and kept on two, are healthy on that number, and half as much again
+is already too much for the fullest of them. Grown and kept on others, by
+[the stories](/concepts/verification/#whole-tanks-validation):
 
 | Rations a day | What it does |
 |---|---|
 | 1, a careful keeper | Nineteen twentieths is eaten. A few small fish make too little ammonia to cycle a tank or to harm one another, and snails dwindle |
+| 1.5 | Every preset stays well. Two checks fail, and two open ones run past their excuse: an uncycled tank's free ammonia stops at 0.018 ppm, short of its line; an ordinary tank on five times its food keeps every fish; an old tank's angelfish outlast its acid; and an unfertilised window greens by less |
 | 2, the pinch | About half is eaten |
+| 3 | The overcrowded preset is red on oxygen at every check-in, near 3.8 mg/L by day and down to 2.1, and fourteen checks fail or run past their excuse: overfed, that tank's fish die even under an air pump; a dead neon takes more than two days to be picked clean; and most neons put into new soil after six weeks' wait die |
 | 4, near Merck's figure | About a quarter is eaten. The overcrowded tank's fish suffocate before it is handed over and neons put into new soil after six weeks' wait die, while the community tank keeps its fish |
 
 ## Running forward
