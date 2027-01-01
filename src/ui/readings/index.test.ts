@@ -15,7 +15,7 @@ import { withStores } from '../../simulation/tests/plant.js';
 import { ammoniaAlertLine } from '../../simulation/alerts/index.js';
 import { FREE_AMMONIA_EDGE, NITRITE_EDGE } from '../../simulation/livestock/tolerance.js';
 import { historyOf, joinHistory, type Run } from '../../keeper/index.js';
-import { historyOver, hours as ticksOf } from '../test/history';
+import { historyOver, hours as ticksOf } from '../../cli/__tests__/history.js';
 import { bare, fed } from '../test/run';
 import { logQuantityIn } from '../utils/units.js';
 

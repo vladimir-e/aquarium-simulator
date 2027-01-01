@@ -41,7 +41,7 @@ export type { LogEntry, LogSeverity, LogEvent, LogQuantity, LogText, QuantityFor
 export type { RngState } from './core/rng.js';
 
 // Temperature
-export { thermalPace, type ThermalPace, type ThermalParams } from './core/kinetics.js';
+export { consistentHour, thermalPace, type ThermalPace, type ThermalParams } from './core/kinetics.js';
 
 // Species
 export type {
@@ -84,17 +84,19 @@ export { toleranceFactor } from './livestock/lethal.js';
 export type {
   TunableConfig,
   FertilizerFormula,
+  Nutrient,
   NutrientVector,
   NutrientForm,
   FormVector,
   Toxin,
   ToxinVector,
 } from './config/index.js';
-export { DEFAULT_CONFIG, TOXINS } from './config/index.js';
+export { DEFAULT_CONFIG, TOXINS, mapNutrients } from './config/index.js';
 
 // Resources
-export type { ResourceDefinition, ResourceKey } from './resources/index.js';
+export type { Nitrifier, ResourceDefinition, ResourceKey } from './resources/index.js';
 export {
+  AMMONIA_OXIDISERS,
   getPpm,
   getMassFromPpm,
   guildIn,
@@ -153,7 +155,7 @@ export {
 } from './core/organics.js';
 
 export { raiseAlerts, runHour, tick, type Hour } from './tick.js';
-export { getHourOfDay, getDayNumber } from './core/clock.js';
+export { HOURS_PER_DAY, getHourOfDay, getDayNumber } from './core/clock.js';
 
 // Systems
 export type { System } from './systems/index.js';
@@ -181,6 +183,8 @@ export {
   filterFlush,
   owedPaid,
   nitrifyTank,
+  secondStep,
+  unionizedAmmoniaFraction,
   type PoolShares,
   type PoolHour,
   type FilterFlush,

@@ -8,7 +8,7 @@ import { PersistenceProvider } from '../../persistence/index.js';
 import { UnitsProvider } from '../../hooks/useUnits';
 import { TRACKS, TRACK_PAIRS } from '../../review';
 import { lastSamples, type History } from '../../../keeper/index.js';
-import { historyOver, hours } from '../../test/history';
+import { historyOver, hours } from '../../../cli/__tests__/history.js';
 import { stubMatchMedia, viewport, type MatchMediaStub } from '../../test/matchMedia';
 import { DEFAULT_SETTINGS } from '../../actions';
 import { DEFAULT_CONFIG } from '../../../simulation/config/index.js';

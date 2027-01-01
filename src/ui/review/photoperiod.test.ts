@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { photoperiodSpans } from './photoperiod';
 import type { History } from '../../keeper/index.js';
-import { historyOver, hours } from '../test/history';
+import { historyOver, hours } from '../../cli/__tests__/history.js';
 
 function buffer(from: number, count: number, lit: (tick: number) => boolean): History {
   return historyOver(hours(from, from + count - 1), { light: (tick) => (lit(tick) ? 40 : 0) });

@@ -7,7 +7,7 @@ import { PRESETS } from '../../presets/authoring.js';
 import { DEFAULT_CONFIG } from '../../simulation/config/index.js';
 import { createSimulation } from '../../simulation/index.js';
 import { stock, times } from '../../simulation/tests/stocking.js';
-import { hours, historyOver } from '../../ui/test/history.js';
+import { hours, historyOver } from './history.js';
 import { TABLE, type Grade, type TableId } from '../scenarios/readings.js';
 import type { Cell } from '../scenarios/run.js';
 import { SETUPS, findSetup, setup } from '../scenarios/setups.js';

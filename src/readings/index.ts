@@ -29,6 +29,8 @@ import {
   type TunableConfig,
 } from '../simulation/index.js';
 
+export { isCycled } from './biofilter.js';
+export { plantingStores, type LowestStore, type PlantingStores, type PoolStores } from './stores.js';
 export {
   ledger,
   passHour,

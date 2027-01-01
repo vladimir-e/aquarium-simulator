@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { DEFAULT_CONFIG, applyAction, createSimulation } from '../../simulation/index.js';
-import { historyOver } from '../test/history';
+import { historyOver } from '../../cli/__tests__/history.js';
 import { RUN_HISTORY_CAP, carryRun, changeRun, openRun, recorded, retuneRun } from './history.js';
 
 const nobody = { schedule: [] };

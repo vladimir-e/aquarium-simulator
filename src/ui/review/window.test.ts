@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { sliceHistory, windowRange, sliceLogs, WINDOW_TICKS } from './window';
 import type { History } from '../../keeper/index.js';
-import { historyOver, hours } from '../test/history';
+import { historyOver, hours } from '../../cli/__tests__/history.js';
 import { createLog, type LogEntry } from '../../simulation/index.js';
 
 const history = (last: number): History => historyOver(hours(0, last));
