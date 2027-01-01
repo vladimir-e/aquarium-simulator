@@ -27,8 +27,7 @@ import {
 } from './vitality.js';
 
 /** Damage, %/h before hardiness, per PAR unit above the species' tolerable upper bound. */
-// %/h per PAR unit over the species band: 10 PAR over costs 0.15 %/h
-// pre-hardiness.
+// 10 PAR over costs 0.15 %/h.
 export const LIGHT_EXCESSIVE_SEVERITY = 0.015;
 
 /** Damage, %/h before hardiness, per dGH outside the species' tolerable range. */

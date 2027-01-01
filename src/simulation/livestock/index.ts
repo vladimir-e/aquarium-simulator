@@ -28,7 +28,7 @@ import { monodFactor } from '../core/kinetics.js';
 import { sum } from '../core/sum.js';
 import { addOrganics, NO_ORGANICS, scaleOrganics, type Organics } from '../core/organics.js';
 import { clutchOrganics, clutchesWithMothers, developClutch } from '../systems/clutch.js';
-import { loadFish, waterToxins, LOAD_RATE } from '../systems/toxicokinetics.js';
+import { loadFish, waterToxins } from '../systems/toxicokinetics.js';
 import { speciesPace } from './species.js';
 import { openColonies, type ColonyHour } from './colonies/index.js';
 import { burnEffects, excretionEffects, poolEffect } from './release.js';
@@ -101,7 +101,7 @@ export function openLivestock(state: SimulationState): (oxygen: number) => Lives
   const levels = waterToxins(state.resources);
   const saturation = calculateO2Saturation(temperature);
   const fish = state.fish.map((f) =>
-    loadFish(f, levels, speciesPace(f.species, temperature).tau, LOAD_RATE)
+    loadFish(f, levels, speciesPace(f.species, temperature).tau)
   );
   const opening = tankPaces({ ...state, fish });
   const healing = fish.map((f, i) => repairAsked(f.budget, fishParams(f), f.health, opening[i].supply, ANIMAL_REPAIR));

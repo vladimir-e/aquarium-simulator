@@ -979,8 +979,10 @@ describe('nitrifierAcidFactor', () => {
 
   it('holds a colony back in acid water the free-NH\u2083 curve alone would feed', () => {
     const glut = getMassFromPpm(50, W);
+    const fed = (ph: number): number => monodFactor(50, totalAmmoniaHalfSaturation('comammox', ph, REF));
     const [slowed, open] = [6, 8].map((ph) => ammoniaHour(glut, 1000, { ph }));
 
+    expect(fed(6) / fed(8)).toBeGreaterThan(0.9);
     expect(slowed.capacity.comammox.surface / open.capacity.comammox.surface).toBeCloseTo(
       nitrifierAcidFactor('comammox', 6) / nitrifierAcidFactor('comammox', 8),
       12

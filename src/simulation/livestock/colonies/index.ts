@@ -26,7 +26,7 @@ import { shedShare } from '../../systems/flora.js';
 import { remains, scaleFlora } from '../../systems/flora-budget.js';
 import { forageShares, serve, type Ask } from '../../systems/foraging.js';
 import { pointsHealed, starvation, wellFed } from '../../systems/reserve.js';
-import { stepLoads, LOAD_RATE } from '../../systems/toxicokinetics.js';
+import { stepLoads } from '../../systems/toxicokinetics.js';
 import { computeVitality, type VitalityResult } from '../../systems/vitality.js';
 import { burnEffects, excretionEffects, poolEffect } from '../release.js';
 import {
@@ -147,7 +147,7 @@ export function openColonies(
   const hunters = tank.colonies.length > 0 ? tank.fish.map((fish, i) => hunterOf(fish, { ...paces[i], omega: 1 })) : [];
 
   const opened = tank.colonies.map((found) => {
-    const load = stepLoads(found.load, levels, colonyThermalPace(found.species, temperature).tau, meanLength(found.species), LOAD_RATE);
+    const load = stepLoads(found.load, levels, colonyThermalPace(found.species, temperature).tau, meanLength(found.species));
     const fill = habitatFill(found, habitat);
     const cleared = hunters.map((hunter) => colonyClearance(found.species, hunter));
     return {

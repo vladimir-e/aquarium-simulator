@@ -11,6 +11,7 @@ Format: - **Feature name** (#PR) - One short sentence (under ~150 chars)
 
 ## Unreleased
 
+- **The old console and the config layer are gone** (#101) - nothing takes a config, `sim config` and `--set` went, `observe` gets the whole hour, the entries export less; breaking.
 - **Going in** (#100) - every reading and every species has its page in the lab, with what feeds and drains it and what to do; the lab is the demo at engine.fishroom.app.
 - **A true ration** (#99) - keepers feed a pinch, twice what the fish take up; neons grow as sized-down zebrafish; washed gravel brings no rot; breaking (v40).
 - **The margins** (#98) - green water needs strong light and settles by flow as waste does; its sinking and the gas film are measured, its light and carbon curves fitted to cultures.

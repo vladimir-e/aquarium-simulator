@@ -30,9 +30,8 @@ import { bandComfort, outsideBand, shortfall, type VitalityFactor } from './vita
  * saturating irradiance is a fixed multiple of where its daily light edge
  * sits. At 2.0 a plant at the bottom of its band runs at 46 % of its rate.
  */
-// A species saturates at twice the PAR its band starts at. What that reads
-// across the roster, and why it lands where the literature does, is in
-// `plants/species.ts`.
+// What it reads across the roster, and why it lands where the literature
+// does, is in `plants/species.ts`.
 export const SATURATION_IRRADIANCE_FACTOR = 2.0;
 
 /** A leaf's repair at growth rate 1: the share of its condition deficit it closes an hour at the reference temperature, and the hours of its maintenance a point costs its reserve. */

@@ -18,6 +18,7 @@ import {
   type SimulationState,
 } from '../simulation/index.js';
 import { isCycled } from './index.js';
+
 const empty = createSimulation({ tankCapacity: 200 }, 2026);
 const fedWith = (amount: number, state = empty): SimulationState => applyAction(state, { type: 'feed', amount }).state;
 const neon = applyAction(empty, { type: 'addFish', species: 'neon_tetra' }).state;

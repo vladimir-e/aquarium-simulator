@@ -20,6 +20,7 @@ import { plantRecord } from '../tests/plant.js';
 import { freeCarbon } from '../tests/carbon.js';
 import { droopFactor, fullDroopFactor, stocked, type FloraParams } from '../systems/flora-budget.js';
 import { createSimulation } from '../state.js';
+
 const SPECIES = Object.keys(PLANT_SPECIES_DATA) as PlantSpecies[];
 
 /** A unit's tissue in grams, and the rate units it fixes at and owes its upkeep on. */

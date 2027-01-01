@@ -201,20 +201,20 @@ describe('waterLevelAlert', () => {
 
   it('fires exactly where the water starts to harm livestock', () => {
     for (const percent of [LEVEL_LINE - 5, LEVEL_LINE, LEVEL_LINE + 5]) {
-        const state = tank(CASES[0]!, percent);
-        const fish = fishRecord();
-        const hour = liveHour(fish, { tau: 1, supply: 1, omega: 1, stress: NO_STRESS }, 0);
-        const { stressors } = computeFishVitality(
-          fish,
-          hour,
-          state.resources,
-          [],
-          state.resources.water,
-          CAPACITY
-        ).breakdown;
-        const harmed = stressors.find((s) => s.key === 'waterLevel')!.amount > 0;
+      const state = tank(CASES[0]!, percent);
+      const fish = fishRecord();
+      const hour = liveHour(fish, { tau: 1, supply: 1, omega: 1, stress: NO_STRESS }, 0);
+      const { stressors } = computeFishVitality(
+        fish,
+        hour,
+        state.resources,
+        [],
+        state.resources.water,
+        CAPACITY
+      ).breakdown;
+      const harmed = stressors.find((s) => s.key === 'waterLevel')!.amount > 0;
 
-        expect(waterLevelAlert.check(state).log !== null).toBe(harmed);
+      expect(waterLevelAlert.check(state).log !== null).toBe(harmed);
     }
   });
 });

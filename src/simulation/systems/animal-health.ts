@@ -62,7 +62,7 @@ export const ANIMAL_GH_STRESS_SEVERITY = 0.1;
 export const SHELL_STRESS_SEVERITY = 0.7;
 
 /** Damage, %/h, per e-fold of dissolved oxygen under the animal's own edge, both read `OXYGEN_LOG_OFFSET` higher. */
-// Hand-set on the same rating, from the middle of the 1–2 mg/L critical
+// Hand-set on the rating of `TOXIN_STRESS_SEVERITY`, from the middle of the 1–2 mg/L critical
 // oxygen tension of warm-water teleosts that `ANIMAL_OXYGEN_HALF_SATURATION` is read
 // off. No tank is ever found holding it: the hour's solve lifts water pinned
 // at 1.5 back to about 2.95 before the fish are charged, so the anchor is a
@@ -70,12 +70,11 @@ export const SHELL_STRESS_SEVERITY = 0.7;
 export const OXYGEN_STRESS_SEVERITY = 2.68; // LC50 ≈ 1.5 mg/L O₂
 
 /** Damage, %/h before hardiness, per turnover (tank volumes an hour) above species tolerance. */
-// 0.3 %/h per turnover above species tolerance. A 150 L on a canister
-// plus a 240 GPH powerhead runs 14×, so a neon is 4 over and pays
-// 0.61 %/h after hardiness, which against the 1.4 %/h its deficit earns
-// settles it at 56 — worn and never still, but alive while the powerhead
-// runs. The same powerhead alone in a 20 L is 45×, 5.3 %/h, past everything
-// the tank gives back and dead inside a day.
+// A 150 L on a canister plus a 240 GPH powerhead runs 14×, so a neon is 4
+// over and pays 0.61 %/h after hardiness, which against the 1.4 %/h its
+// deficit earns settles it at 56 — worn and never still, but alive while the
+// powerhead runs. The same powerhead alone in a 20 L is 45×, 5.3 %/h, past
+// everything the tank gives back and dead inside a day.
 export const FLOW_STRESS_SEVERITY = 0.3;
 
 /** Water below this % of capacity harms an animal. */
@@ -89,12 +88,13 @@ export const WATER_LEVEL_STRESS_SEVERITY = 0.2;
 // seventeen days from full health.
 export const ANIMAL_STARVATION_SEVERITY = 0.5;
 
-/** pH at the centre of the species range, falling to 0 at its edges, %/h of the health deficit. */
-// Benefit peaks (%/h of the health deficit), each scaled by reserve density.
+// The benefit peaks (%/h of the health deficit), each scaled by reserve density.
 // Sum at all-good in a bare tank, pH at its band centre: pH 0.4 + O2 0.3 =
 // 0.7 %/h. With a saturating planting (see `PLANT_BENEFIT_SATURATION_POINT`):
 // +0.2 → 0.9 %/h. With the repair its reserve pays for beside them, half a
 // deficit mends in two to two and a half days.
+
+/** pH at the centre of the species range, falling to 0 at its edges. */
 export const ANIMAL_PH_BENEFIT_PEAK = 0.4;
 
 /** Oxygen, rising on log scale from `OXYGEN_EDGE` to full at `OXYGEN_COMFORT`. */

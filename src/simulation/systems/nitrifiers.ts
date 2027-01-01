@@ -82,11 +82,10 @@ export interface NitrifierTraits {
 
 type Having<K extends keyof NitrifierTraits> = NitrifierTraits & Required<Pick<NitrifierTraits, K>>;
 
-/** mg NH₃ processed per bacteria unit per tick at 20 °C. */
-// mg NH₃ one bacteria unit (10⁶ cells) oxidises per tick at a `throughput` of 1,
-// a comammox cell's: 1.25×10⁻¹³ g/cell/h in air-saturated water at 20 °C. No
-// comammox figure stands behind it. Nitrosomonas are the kind measured per cell,
-// at 10⁻¹⁴–10⁻¹³, and theirs here works at 3×10⁻¹³, three times the top of that.
+/** mg NH₃ one bacteria unit oxidises per tick at 20 °C and a `throughput` of 1, a comammox cell's. */
+// 1.25×10⁻¹³ g/cell/h in air-saturated water. No comammox figure stands behind
+// it. Nitrosomonas are the kind measured per cell, at 10⁻¹⁴–10⁻¹³, and theirs
+// here works at 3×10⁻¹³, three times the top of that.
 export const BACTERIA_PROCESSING_RATE = 0.000125 / monodFactor(AIR_SATURATED_O2, COMAMMOX_OXYGEN_HALF_SATURATION);
 
 /** Bacteria units reaching the tank per litre of water per tick, each kind. */
@@ -94,21 +93,22 @@ export const BACTERIA_PROCESSING_RATE = 0.000125 / monodFactor(AIR_SATURATED_O2,
 // an hour. See `calculateSeeding` for why it is counted in litres.
 //
 // Everything after the first cells is doublings, so this is the clock, and
-// the one constant here read off the cycling timeline rather than pinned to a
-// measurement.
+// the one constant in this file read off the cycling timeline rather than
+// pinned to a measurement.
 export const SEEDING_RATE = 0.0001;
 
 /** Max bacteria units per cm² surface, each guild. */
 // Carrying capacity in 10⁶ cells per cm² of biofilm — 10⁷ cells/cm², mid-range
 // for mature nitrifying media. The kinds of one guild share it.
 //
-// This constant is the units convention rather than a fitted value. The three
-// constants above and here — throughput R, ceiling density K, seeding rate s —
-// carry an exact gauge symmetry with the biomass demand D: (R → αR, K → K/α,
-// s → s/α, D → αD) produces identical trajectories, because a population only
-// ever enters the model multiplied by R or D or divided by K. Four numbers,
-// three physical degrees of freedom. Pinning K to a real biofilm density spends the spare
-// one on meaning, and gives the literature cross-check on R something to
+// This constant is the units convention rather than a fitted value. Three
+// constants — throughput R (`BACTERIA_PROCESSING_RATE`), this ceiling density K
+// and the seeding rate s (`SEEDING_RATE`) — carry an exact gauge symmetry with
+// the biomass demand D (`BACTERIA_OXYGEN_DEMAND`): (R → αR, K → K/α, s → s/α,
+// D → αD) produces identical trajectories, because a population only ever
+// enters the model multiplied by R or D or divided by K. Four numbers, three
+// physical degrees of freedom. Pinning K to a real biofilm density spends the
+// spare one on meaning, and gives the literature cross-check on R something to
 // check against.
 export const BACTERIA_PER_CM2 = 10;
 
@@ -134,7 +134,7 @@ export const DETACHMENT_RATE = 0.03 / 24;
 
 /** Dissolved O2 (mg/L) at which death stands halfway between the two. */
 // Staying alive takes far less oxygen than growing does: 0.3 µM, the order of
-// a terminal oxidase's affinity, ten times under the lowest growth constant below.
+// a terminal oxidase's affinity, ten times under the lowest growth constant above.
 // A tank short of air slows its colony long before it kills any of it.
 export const SURVIVAL_OXYGEN_HALF_SATURATION = 0.01;
 

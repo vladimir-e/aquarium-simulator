@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createSimulation } from '../simulation/index.js';
 import { KEEPER_HOUR, openKeeper, type Schedule } from './index.js';
+
 const tank = { ...createSimulation({ tankCapacity: 60 }, 1), tick: KEEPER_HOUR };
 const schedule: Schedule = [
   { on: 1, action: { type: 'dose', amountMl: 1 } },

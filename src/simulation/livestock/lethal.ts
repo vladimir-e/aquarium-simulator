@@ -49,7 +49,7 @@ export const HEAT_STRESS_SEVERITY = 1.4;
 /** Damage, %/h, per e-fold of each toxin past the animal's own edge. */
 // Each is rated so that the 96-hour LC50 below is the level whose e-folds
 // past the edge empty a whole condition over those 96 hours, against the
-// 1 %/h of its deficit a clean, fed tank earns back (`lethal.ts`). The
+// 1 %/h of its deficit a clean, fed tank earns back (`RATED_INCOME`). The
 // engine gives no two fish of a kind different tolerances, so what the
 // literature calls the level half of them die at is here the level all of
 // them die at: fish held there last four to seven days, and the channel

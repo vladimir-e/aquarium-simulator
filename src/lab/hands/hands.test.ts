@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { SHOP_AGE_DAYS, frySize } from '../../index.js';
+import { applyAction, frySize, type FishSpecies } from '../../index.js';
 import { freshTank } from '../grow/fresh.js';
 import { handled } from '../tank/tank.js';
 import type { HandId, LabTank, Reach } from '../terms.js';
@@ -14,10 +14,10 @@ import { dueIn, lifeOf, live, type Life } from './keeping.js';
 import { titleOf } from './record.js';
 
 it('fish go in at the age the engine’s shop sells them at', () => {
-  const start = HANDS.addFish.start(tankOf({}), { schedule: [] }) as object;
-  const after = reached(tankOf({}), { hand: 'addFish', settings: start });
-  const days = after.fish[0]!.age / 24;
-  expect(Math.abs(days - SHOP_AGE_DAYS) / SHOP_AGE_DAYS).toBeLessThan(0.1);
+  const empty = tankOf({});
+  const settings = HANDS.addFish.start(empty, { schedule: [] }) as { species: FishSpecies };
+  const bought = applyAction(empty, { type: 'addFish', species: settings.species }).state;
+  expect(reached(empty, { hand: 'addFish', settings }).fish[0]!.age).toBe(bought.fish[0]!.age);
 });
 
 const optionsOf = (control: Control<object>): object[] => {

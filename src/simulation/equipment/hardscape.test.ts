@@ -177,7 +177,7 @@ describe('calcite', () => {
 
     const end = after(bare, scapeHour(bare, pieces('calcite_rock', 1e5)));
     expect(calciteSaturation(end)).toBeGreaterThanOrEqual(1);
-    expect(calciteSaturation(end)).toBeLessThan(calciteSaturation(bare));
+    expect(calciteSaturation(end)).toBeLessThan(2);
     expect(getPh(end)).toBeLessThan(getPh(bare));
   });
 

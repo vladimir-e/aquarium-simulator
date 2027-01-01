@@ -327,7 +327,7 @@ export function writePassiveResources(draft: SimulationState): void {
   });
 }
 
-/** The tank with its passive readings settled under `optics`: the same state when none moved. */
+/** The tank with its passive readings settled: the same state when none moved. */
 export function settlePassiveResources(state: SimulationState): SimulationState {
   return produce(state, (draft) => writePassiveResources(draft));
 }

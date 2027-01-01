@@ -11,6 +11,7 @@ import {
 } from '../simulation/index.js';
 import { KEEPER_HOUR, historyOf, joinHistory, lastSamples, runForward, type History, type Schedule, type Tallies } from './index.js';
 import { READINGS, READING_IDS } from '../readings/index.js';
+
 const empty = createSimulation({ tankCapacity: 60 }, 1);
 const add = (state: SimulationState, species: 'neon_tetra' | 'guppy'): SimulationState =>
   applyAction(state, { type: 'addFish', species }).state;

@@ -10,7 +10,7 @@ export interface Recipe {
   name: string;
   blurb: string;
   /** The empty tank on day 1: its size, kit, scape, tap and room. */
-  tank: Omit<SimulationConfig, 'optics'>;
+  tank: SimulationConfig;
   /** Everything done to it from day 1 to its age: planted, cycled, stocked and kept. */
   life: Schedule;
   /** Days the life runs before the tank is handed over. */
@@ -28,7 +28,7 @@ export interface Grown {
 
 /** The recipe's tank, brand new and empty. */
 export const emptyTank = ({ tank, rngSeed }: Recipe): SimulationState =>
-  createSimulation({ ...tank }, rngSeed);
+  createSimulation(tank, rngSeed);
 
 /** The tank a recipe grows into, lived hour by hour from an empty one. It is handed over on a clean log. */
 export function growPreset(recipe: Recipe): Grown {

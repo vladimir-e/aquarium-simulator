@@ -44,12 +44,12 @@ export function stepLoad(load: number, level: number, rate: number): number {
   return level + (load - level) * Math.exp(-rate);
 }
 
-/** The loads of an animal `length` cm long an hour on in water holding `levels`, at pace τ, `rates` each toxin's at 1 cm. */
-export function stepLoads(load: ToxinVector, levels: ToxinVector, tau: number, length: number, rates: ToxinVector): ToxinVector {
-  return mapToxins((t) => stepLoad(load[t], levels[t], loadRate(rates[t], tau, length)));
+/** The loads of an animal `length` cm long an hour on in water holding `levels`, at pace τ. */
+export function stepLoads(load: ToxinVector, levels: ToxinVector, tau: number, length: number): ToxinVector {
+  return mapToxins((t) => stepLoad(load[t], levels[t], loadRate(LOAD_RATE[t], tau, length)));
 }
 
 /** A fish an hour on in water holding `levels`: every load stepped. */
-export function loadFish(fish: Fish, levels: ToxinVector, tau: number, rates: ToxinVector): Fish {
-  return { ...fish, load: stepLoads(fish.load, levels, tau, structuralLength(fish.budget), rates) };
+export function loadFish(fish: Fish, levels: ToxinVector, tau: number): Fish {
+  return { ...fish, load: stepLoads(fish.load, levels, tau, structuralLength(fish.budget)) };
 }

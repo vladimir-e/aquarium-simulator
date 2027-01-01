@@ -16,7 +16,7 @@ import { carrying, fishRecord, saturated } from '../tests/fish.js';
 import { waterStressors } from '../systems/animal-health.js';
 import { fishHardiness } from './tolerance.js';
 import { FISH_SPECIES_DATA, speciesPace } from './species.js';
-import { loadFish, waterToxins, LOAD_RATE } from '../systems/toxicokinetics.js';
+import { loadFish, waterToxins } from '../systems/toxicokinetics.js';
 import type { VitalityResult } from '../systems/vitality.js';
 
 function makeFish(overrides: Partial<Fish> & { size?: number } = {}): Fish {
@@ -127,7 +127,7 @@ describe('toxin loads', () => {
   const stepped = (state: SimulationState): Fish[] => {
     const levels = waterToxins(state.resources);
     return state.fish.map((fish) =>
-      loadFish(fish, levels, speciesPace(fish.species, state.resources.temperature).tau, LOAD_RATE)
+      loadFish(fish, levels, speciesPace(fish.species, state.resources.temperature).tau)
     );
   };
 
