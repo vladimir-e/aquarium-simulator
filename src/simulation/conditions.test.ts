@@ -5,7 +5,7 @@ import { bloomAt } from './tests/blooms.js';
 import { plantRecord } from './tests/plant.js';
 import { createSimulation, type SimulationConfig } from './create-simulation.js';
 import type { SimulationState } from './state.js';
-import { runHour } from './tick.js';
+import { runHour, tick } from './tick.js';
 import { waterExtinction, WATER_ATTENUATION_PER_CM } from './algae/light-loss.js';
 import { calculateTankHeight } from './core/geometry.js';
 import { getFilterFlow } from './equipment/filter.js';
@@ -138,11 +138,20 @@ describe('the light at the floor', () => {
 
   it('is the one light every plant and bloom reads theirs off, now and over the day', () => {
     const { floor, plants, blooms } = tankConditions(planted).light;
-    expect(floor.par).toBe(floorPar(planted));
-    expect(floor.dailyLight).toBe(dailyLightIntegral([floor.par, ...planted.lightByHour.slice(1)]));
+    expect(floor).toEqual({ par: floorPar(planted), dailyLight: dailyLightIntegral(planted.lightByHour) });
     for (const { par, dailyLight } of [...Object.values(plants), ...Object.values(blooms)]) {
       expect(par / floor.par).toBeCloseTo(dailyLight / floor.dailyLight, 12);
     }
+  });
+
+  it('goes at once with the lamp switched off, and out of the day’s only as the hours are lived', () => {
+    const lived = tick(planted);
+    const off = produce(lived, (draft) => void (draft.equipment.light.enabled = false));
+    const [before, after] = [lived, off].map((state) => tankConditions(state).light);
+    expect(before.floor.par).toBeGreaterThan(0);
+    expect(after.floor).toEqual({ par: 0, dailyLight: before.floor.dailyLight });
+    for (const id of Object.keys(before.plants)) expect(after.plants[id].dailyLight).toBe(before.plants[id].dailyLight);
+    expect(tankConditions(tick(off)).light.floor.dailyLight).toBeLessThan(before.floor.dailyLight);
   });
 });
 

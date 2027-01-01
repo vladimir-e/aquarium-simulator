@@ -197,7 +197,7 @@ export function canopyLight(planted: readonly Planted[], capacity: number, loss:
 export interface FloorLight {
   /** PAR, µmol/m²/s: 0 with the lamp off. */
   par: number;
-  /** The last 24 hours of it, this one at `par`, mol/m²/d. */
+  /** The last 24 hours of it, mol/m²/d. */
   dailyLight: number;
 }
 

@@ -52,21 +52,27 @@ export interface Conditions {
 
 type Lit = Pick<SimulationState, 'tick' | 'tank' | 'equipment' | 'algae'>;
 
-const parNow = ({ tick, tank, equipment }: Lit, { extinction }: LightLoss): number =>
-  parAtFloor(getLightOutput(equipment.light, getHourOfDay({ tick })), tank.capacity, extinction);
+/** What the lamp gives at the tank's hour. */
+export interface LampLight {
+  /** At the floor, under no leaf. */
+  par: number;
+  loss: LightLoss;
+}
+
+export function lampLight(state: Lit): LampLight {
+  const loss = lightLoss(state);
+  return { par: parAtFloor(getLightOutput(state.equipment.light, getHourOfDay(state)), state.tank.capacity, loss.extinction), loss };
+}
 
 /** PAR at the floor under no leaf, at the tank's hour: none with the lamp off. */
-export const floorPar = (state: Lit): number => parNow(state, lightLoss(state));
+export const floorPar = (state: Lit): number => lampLight(state).par;
 
 /** The light history of a tank that has run its fixture's schedule all along, through its water as it stands. */
 export const scheduledLightHistory = (state: Omit<Lit, 'tick'>): number[] =>
   scheduledLightByHour(state.equipment.light, calculateTankHeight(state.tank.capacity), lightLoss(state).extinction);
 
-function tankLight(state: SimulationState): TankLight {
-  const loss = lightLoss(state);
-  const now = getHourOfDay(state);
-  const par = parNow(state, loss);
-  const floor = { par, dailyLight: dailyLightIntegral(state.lightByHour.map((was, hour) => (hour === now ? par : was))) };
+function tankLight(state: SimulationState, { par, loss }: LampLight): TankLight {
+  const floor = { par, dailyLight: dailyLightIntegral(state.lightByHour) };
   const gains = placeGains(state, loss);
   return {
     floor,
@@ -90,13 +96,16 @@ function bubbling({ tank, equipment: { airPump, filter } }: SimulationState): nu
   return pumps * getAirPumpOutput(tank.capacity);
 }
 
-/** A tank's conditions as it stands. */
-export function tankConditions(state: SimulationState): Conditions {
+/** A tank's conditions under this light from its lamp. */
+export function conditionsUnder(lamp: LampLight, state: SimulationState): Conditions {
   return {
     surface: calculateSurface(state),
     flow: circulation(state),
     airFlow: bubbling(state),
     saturation: gasSaturation(state.resources.temperature, state.environment.roomCo2),
-    light: tankLight(state),
+    light: tankLight(state, lamp),
   };
 }
+
+/** A tank's conditions as it stands. */
+export const tankConditions = (state: SimulationState): Conditions => conditionsUnder(lampLight(state), state);

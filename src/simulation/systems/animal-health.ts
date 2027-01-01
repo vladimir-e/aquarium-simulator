@@ -31,7 +31,7 @@
  */
 
 import type { Conditions } from '../conditions.js';
-import type { Resources, SimulationState } from '../state.js';
+import type { Resources, SimulationState, Tank } from '../state.js';
 import { calciteSaturation, getPh } from '../core/carbonate.js';
 import type { AnimalTraits } from '../livestock/species.js';
 import { getDgh } from '../resources/index.js';
@@ -167,7 +167,7 @@ export interface AnimalTank extends AnimalWater {
 
 export const animalTank = (
   resources: Resources,
-  { plants, tank }: Pick<SimulationState, 'plants' | 'tank'>,
+  { plants, tank }: Pick<SimulationState, 'plants'> & { tank: Pick<Tank, 'capacity'> },
   { flow }: Pick<Conditions, 'flow'>
 ): AnimalTank => ({ ...animalWater(resources), flow, plantPower: getPlantPower(plants), capacity: tank.capacity });
 
@@ -310,14 +310,14 @@ function animalBenefits({ traits, wellFed }: AnimalExposure, { resources, ph, pl
 }
 
 /** An animal as the hour found it: a fish, or the mean animal of a colony. */
-export interface FoundAnimal extends Pick<AnimalExposure, 'traits' | 'hardiness'> {
+interface FoundAnimal extends Pick<AnimalExposure, 'traits' | 'hardiness'> {
   budget: DebState;
   params: DebParams;
   condition: number;
 }
 
 /** What its hour came to: what its budget did, and what it carries of each toxin after it. */
-export interface AnimalHour {
+interface AnimalHour {
   fluxes: DebFluxes;
   load: ToxinVector;
 }

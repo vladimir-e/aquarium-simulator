@@ -9,7 +9,7 @@ import type { SimulationState } from '../state.js';
 import type { Levels, Opened } from '../system.js';
 import { decomposition, rotIn, type MicrobeTank } from './decomposition.js';
 import { turnover } from './nitrifier-colonies.js';
-import { nitrifyBeside, onFilterFlow, openMicrobes, oxidation, type Nitrified, type OpenMicrobes } from './nitrogen-cycle.js';
+import { nitrifyIn, onFilterFlow, openMicrobes, oxidation, type Nitrified, type OpenMicrobes } from './nitrogen-cycle.js';
 
 /** What the microbes meet at one trial of the hour's balance. */
 export interface MicrobeLevels extends Levels {
@@ -35,7 +35,7 @@ export const open = ({ tank: { state }, conditions }: Opened): OpenMicrobes => o
 
 export function respond(ready: OpenMicrobes, { oxygen, afterBreath }: MicrobeLevels): MicrobesResponse {
   const rot = rotIn(ready.rot, afterBreath);
-  const nitrified = nitrifyBeside(ready.nitrifiers, rot, afterBreath, oxygen);
+  const nitrified = nitrifyIn(ready.nitrifiers, rot, afterBreath, oxygen);
   return {
     effects: [...decomposition(rot, afterBreath, oxygen, nitrified.inside.media), ...oxidation(nitrified, ready.nitrifiers.water)],
     filterFlow: rot.filterFlow,

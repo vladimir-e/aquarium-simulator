@@ -106,7 +106,7 @@ function colonyMaximum(kind: Nitrifier, population: number, temperature: number)
 const NITRITE_OXIDISERS = ['nob', 'comammox'] as const;
 type NitriteOxidiser = (typeof NITRITE_OXIDISERS)[number];
 
-/** Each kind's place in a list of them, which is where whatever is worked out along that list keeps its figure. */
+/** Each kind's index in a list of them, for reading a result worked out along that list. */
 const placesIn = <K extends string>(kinds: readonly K[]): Record<K, number> =>
   Object.fromEntries(kinds.map((kind, place) => [kind, place])) as Record<K, number>;
 const AMMONIA_PLACES = placesIn(AMMONIA_OXIDISERS);
@@ -425,7 +425,7 @@ export const onFilterFlow = (opened: OpenNitrifiers, flow: number): Nitrifiers =
 });
 
 /** The nitrifiers in this tank, sharing the media's oxygen with the rot there. */
-export const nitrifyBeside = (opened: OpenNitrifiers, rot: Rot, { resources, equipment }: MicrobeTank, oxygen: number): Nitrified =>
+export const nitrifyIn = (opened: OpenNitrifiers, rot: Rot, { resources, equipment }: MicrobeTank, oxygen: number): Nitrified =>
   nitrifyAt(
     onFilterFlow(opened, rot.filterFlow),
     { ammonia: resources.ammonia, nitrite: resources.nitrite, ph: getPh(resources) },
@@ -447,7 +447,7 @@ export const openMicrobes = (state: SimulationState, conditions: Pick<Conditions
 /** The nitrifiers' hour on a whole tank as it stands. */
 export function nitrifyTank(state: SimulationState, conditions: Pick<Conditions, 'surface' | 'flow'>, oxygen: number): Nitrified {
   const { nitrifiers, rot } = openMicrobes(state, conditions);
-  return nitrifyBeside(nitrifiers, rotIn(rot, state), state, oxygen);
+  return nitrifyIn(nitrifiers, rotIn(rot, state), state, oxygen);
 }
 
 /**
@@ -468,7 +468,7 @@ export function nitrifyAtRest(
     0,
     (standing) => ({
       standing,
-      ...nitrifyBeside(ready.nitrifiers, rot, { resources: { ...resources, ammonia: standing + load }, equipment }, oxygen),
+      ...nitrifyIn(ready.nitrifiers, rot, { resources: { ...resources, ammonia: standing + load }, equipment }, oxygen),
     }),
     ({ standing, ammoniaConsumed }) => standing + load - ammoniaConsumed,
     () => load

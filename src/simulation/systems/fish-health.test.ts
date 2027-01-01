@@ -120,7 +120,7 @@ function vitality(
   return computeFishVitality(
     record,
     hourOf(record, repairs ? asked(record, REFERENCE) : 0),
-    animalTank(tank, { plants, tank: { capacity, hardscapeSlots: 0 } }, { flow })
+    animalTank(tank, { plants, tank: { capacity } }, { flow })
   );
 }
 
@@ -528,7 +528,7 @@ describe('repair', () => {
     expect(vitality({ ...fish, budget: { ...fish.budget, reserve: 0 } }, {}, { repairs: true }).breakdown.healed).toBe(0);
     const record = fishRecord(fish);
     const breathless = liveHour(record, { ...REFERENCE, omega: 0 }, asked(record, REFERENCE));
-    const v = computeFishVitality(record, breathless, animalTank(makeResources(), { plants: [], tank: { capacity: 100, hardscapeSlots: 0 } }, { flow: 100 }));
+    const v = computeFishVitality(record, breathless, animalTank(makeResources(), { plants: [], tank: { capacity: 100 } }, { flow: 100 }));
     expect(v.breakdown.healed).toBe(0);
   });
 });
