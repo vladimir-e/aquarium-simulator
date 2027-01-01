@@ -6,7 +6,7 @@
  * the breath (`excrete`, `burn`).
  */
 
-import type { Fish, Resources } from '../state.js';
+import type { Fish } from '../state.js';
 import type { ToxinVector } from '../livestock/toxins.js';
 import { WASTE_NUTRIENTS, type MineralVector } from '../core/nutrients.js';
 import { C_TO_CO2_MASS_RATIO, C_TO_O2_MASS_RATIO, MG_PER_G, O2_PER_RESERVE_BURNED } from '../core/chemistry.js';
@@ -20,7 +20,6 @@ import { NO_STRESS, oxygenPace, totalBurned, type DebStress } from './reserve.js
 import { FISH_COMPOSITION, fishParams } from './fish-body.js';
 import { digest, energyYield, reserveYield, type OpenPace, type Pace } from './digestion.js';
 import { ammoniaIn } from './ammonia.js';
-import { calculateO2Saturation } from '../core/gases.js';
 
 /** Dissolved O2 (mg/L) at which an animal's oxygen pace ω, the share of its metabolism it runs, is half what saturated water gives. */
 // A fish regulates its uptake until the water falls past its critical oxygen
@@ -55,9 +54,9 @@ export function loadStress(load: ToxinVector, hardiness: number, ownEdges?: Part
   return { ...NO_STRESS, assimilation: 1 / (1 + LOAD_ASSIMILATION_SEVERITY * folds) };
 }
 
-/** ω, the pace every animal runs at on this water's oxygen. */
-export const animalOxygenPace = ({ oxygen, temperature }: Pick<Resources, 'oxygen' | 'temperature'>): number =>
-  oxygenPace(oxygen, calculateO2Saturation(temperature), ANIMAL_OXYGEN_HALF_SATURATION);
+/** ω, the pace every animal runs at on `oxygen` mg/L, in water that holds `saturation` of it. */
+export const animalOxygenPace = (oxygen: number, saturation: number): number =>
+  oxygenPace(oxygen, saturation, ANIMAL_OXYGEN_HALF_SATURATION);
 
 /** The pace a fish runs at in water this warm, before its oxygen. */
 export function fishPace(fish: Loaded, temperature: number): OpenPace {

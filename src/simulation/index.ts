@@ -6,6 +6,7 @@
 // The tank and its hour
 export { createSimulation, type SimulationConfig } from './create-simulation.js';
 export { STATE_VERSION } from './state.js';
+export { tankConditions } from './conditions.js';
 export { raiseAlerts, runHour, tick, type Hour } from './tick.js';
 export { HOURS_PER_DAY, getHourOfDay } from './core/clock.js';
 
@@ -74,7 +75,8 @@ export { getDgh, getDkh, getGhMass, getKhMass, getMassFromPpm, getPpm, kitDkh } 
 // Figures off a tank: the water
 export { guildIn, guildPopulation, kindPopulation, stockHeld } from './resources/index.js';
 export { calciteSaturation, getPh, inorganicCarbon, usableCarbon } from './core/carbonate.js';
-export { freeAmmoniaPpm, nitrifyAtRest, nitrifyTank, secondStep, unionizedAmmoniaFraction } from './systems/nitrogen-cycle.js';
+export { freeAmmoniaPpm, unionizedAmmoniaFraction } from './core/acid-base.js';
+export { nitrifyAtRest, nitrifyTank, secondStep } from './systems/nitrogen-cycle.js';
 export { lostShare, poolShares } from './systems/decomposition.js';
 export { calculateEvaporationRatePerDay } from './systems/evaporation.js';
 export { alertLines } from './livestock/tolerance.js';
@@ -85,8 +87,7 @@ export { isPowered } from './equipment/power.js';
 export { filterFlow, getFilterFlow } from './equipment/filter.js';
 export { calculateParAtDepth, dailyLightIntegral, getLightOutput } from './equipment/light.js';
 export { hardnessSites } from './equipment/substrate.js';
-export { calculatePassiveResources, colonisableSurface } from './equipment/passive.js';
-export { waterExtinction } from './algae/light-loss.js';
+export { colonisableSurface } from './equipment/surface.js';
 
 // Figures off a tank: plants and the blooms
 export { floorCover, floorLight, floorShade, isOvergrown, plantHeight, sizeOf } from './plants/canopy.js';
@@ -211,6 +212,7 @@ export type { Cause, Caused, LoneCause, PartOf } from './core/causes.js';
 export type { Effect } from './core/effects.js';
 
 // Types: what an hour reads back
+export type { Conditions, TankLight } from './conditions.js';
 export type { VitalityResult } from './systems/vitality.js';
 export type { PlantLight } from './plants/canopy.js';
 export type { CarbonFixer } from './systems/photosynthesis.js';

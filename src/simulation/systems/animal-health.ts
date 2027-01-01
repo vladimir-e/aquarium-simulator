@@ -132,6 +132,8 @@ export interface AnimalExposure {
 
 export interface AnimalTank {
   resources: Resources;
+  /** L/h moving through it. */
+  flow: number;
   plants: Plant[];
   waterVolume: number;
   tankCapacity: number;
@@ -212,7 +214,7 @@ export function waterStressors(
  */
 export function animalStressors(
   { traits, hardiness, load, starvation }: AnimalExposure,
-  { resources, waterVolume, tankCapacity }: AnimalTank
+  { resources, flow, waterVolume, tankCapacity }: AnimalTank
 ): VitalityFactor[] {
   // Water level stress (below the threshold of capacity)
   let waterLevelStress = 0;
@@ -224,7 +226,7 @@ export function animalStressors(
   // A drained tank has no circulation to feel — the water-level
   // stressor owns that one.
   let flowStress = 0;
-  const turnover = waterVolume > 0 ? resources.flow / waterVolume : 0;
+  const turnover = waterVolume > 0 ? flow / waterVolume : 0;
   if (turnover > traits.maxTurnover) {
     flowStress = FLOW_STRESS_SEVERITY * (turnover - traits.maxTurnover);
   }

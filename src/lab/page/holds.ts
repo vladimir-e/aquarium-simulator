@@ -15,6 +15,7 @@ import {
   plantParams,
   sizeOf,
   storeFill,
+  tankConditions,
   tankPaces,
   wellFed,
   worthInFish,
@@ -121,7 +122,7 @@ function ofColony(tank: Lived, colony: Colony, limits: Limit[], stain: Levels['s
   const gut = worthInFish(colony.gut) / (colonyGutCapacity(colony, state) || 1);
   const reserve = wellFed(colony.budget, colonyParams(colony.species));
   const taken = takenUp(limits);
-  const fill = habitatFill(colony, colonyHabitat(state)) / 100;
+  const fill = habitatFill(colony, colonyHabitat(tankConditions(state), state.plants)) / 100;
   return {
     kind: 'animal',
     rows: [gutRow(gut), reserveRow(reserve), ...(taken ? [taken.row] : []), { name: 'Room it fills', value: percent(fill), level: clamped(fill) }],

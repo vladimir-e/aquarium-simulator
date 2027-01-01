@@ -79,11 +79,11 @@ describe('renderObserve', () => {
 
   it('prints the day of light the plants starve on, marked where it is short of what the worst-lit needs', () => {
     const planted = applyAction(createSimulation({ tankCapacity: 100 }), { type: 'addPlant', species: 'java_fern' }).state;
-    const dark = produce(planted, (draft) => void draft.resources.lightByHour.fill(0));
+    const dark = produce(planted, (draft) => void draft.lightByHour.fill(0));
     const light = (state: SimulationState): string => line(observe(state), '**Light**');
-    const { opened, flora } = runHour(planted);
-    const day = dailyLightIntegral(opened.resources.lightByHour);
-    const need = flora.light[0].substrateEdge;
+    const { opened, conditions } = runHour(planted);
+    const day = dailyLightIntegral(opened.lightByHour);
+    const need = conditions.light.plants[0].substrateEdge;
 
     expect(day).toBeGreaterThan(need);
     expect(light(planted)).toContain(`daily ${day.toFixed(2)} mol/m²/d (need ${need.toFixed(2)})`);

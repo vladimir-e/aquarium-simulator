@@ -14,6 +14,7 @@
 
 import type { LoneCause } from '../core/causes.js';
 import type { Effect } from '../core/effects.js';
+import type { Conditions } from '../conditions.js';
 import type { Resources, SimulationState } from '../state.js';
 import { CM3_PER_LITER, filmVelocity, type Film } from '../core/film.js';
 import { calculateCo2Saturation, calculateO2Saturation, co2Enhancement, co2PerLitreOfAir, o2PerLitreOfAir } from '../core/gases.js';
@@ -68,13 +69,14 @@ function bubbleExchange(transfer: number, perLitreOfAir: number): number {
  * bubbles, gone before it can.
  */
 export function exchangeRates(
-  { resources, tank }: Pick<SimulationState, 'resources' | 'tank'>
+  { resources, tank }: Pick<SimulationState, 'resources' | 'tank'>,
+  { flow, airFlow }: Pick<Conditions, 'flow' | 'airFlow'>
 ): Record<Gas, number> {
   if (resources.water <= 0) return { oxygen: 0, co2: 0 };
-  const velocity = filmVelocity(resources.flow / tank.capacity, SURFACE_FILM);
+  const velocity = filmVelocity(flow / tank.capacity, SURFACE_FILM);
   const surface = (velocity * calculateWaterSurface(tank.capacity)) / CM3_PER_LITER;
   const rate = (velocityRatio: number, perLitreOfAir: number, enhancement = 1): number =>
-    (enhancement * velocityRatio * surface + resources.airFlow * bubbleExchange(velocityRatio * BUBBLE_TRANSFER, perLitreOfAir)) /
+    (enhancement * velocityRatio * surface + airFlow * bubbleExchange(velocityRatio * BUBBLE_TRANSFER, perLitreOfAir)) /
     resources.water;
   return {
     oxygen: rate(1, o2PerLitreOfAir(resources.temperature)),
@@ -144,10 +146,10 @@ export interface GasHours {
 
 /** The hour a tank's gases start on. */
 export function gasHours(
-  { resources, tank, environment }: Pick<SimulationState, 'resources' | 'tank' | 'environment'>
+  { resources, tank }: Pick<SimulationState, 'resources' | 'tank'>,
+  { saturation, ...moving }: Pick<Conditions, 'flow' | 'airFlow' | 'saturation'>
 ): GasHours {
-  const rates = exchangeRates({ resources, tank });
-  const saturation = gasSaturation(resources.temperature, environment.roomCo2);
+  const rates = exchangeRates({ resources, tank }, moving);
   return {
     oxygen: gasHour(rates.oxygen, resources.oxygen, saturation.oxygen),
     co2: {

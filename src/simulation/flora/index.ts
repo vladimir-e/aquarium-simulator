@@ -8,6 +8,7 @@
  */
 
 import { produce } from 'immer';
+import type { Conditions } from '../conditions.js';
 import type { SimulationState, Plant } from '../state.js';
 import type { Caused, LoneCause, PartOf } from '../core/causes.js';
 import type { Effect } from '../core/effects.js';
@@ -16,9 +17,7 @@ import { coverage, createLog, measured, type Happening, type LogSeverity, type L
 import { mapForms, mapNutrients, NUTRIENT_FORMS, type FormVector, type NutrientForm } from '../core/nutrients.js';
 import { BED_NUTRIENT_KEYS, getPpm, STOCKS, type BedNutrientKey } from '../resources/index.js';
 import { PLANT_SPECIES_DATA, growthFormOf, plantTraits, type PlantSpecies } from '../plants/species.js';
-import type { PlantLight } from '../plants/canopy.js';
 import { sizeOf } from '../plants/canopy.js';
-import { readPlantLight } from '../plants/index.js';
 import { createOffshoot, offshootStructure } from '../plants/create-plant.js';
 import {
   ALGAE,
@@ -26,9 +25,7 @@ import {
   allelopathy,
   bloomFeeder,
   bloomFixer,
-  bloomLight,
   bloomTissue,
-  habitatGain,
   habitatSize,
   landSpores,
   mapKinds,
@@ -38,7 +35,6 @@ import {
   sporesUptake,
   sunkShare,
   type AlgaeKind,
-  type BloomLight,
 } from '../algae/index.js';
 import { bloomShows } from '../alerts/bloom.js';
 import { computeAlgaeVitality } from '../systems/algae-vitality.js';
@@ -56,7 +52,6 @@ import { computePlantVitality } from '../systems/plant-vitality.js';
 import { buyOffshoot, stepFlora, storeRequest, takeUp, type FloraFluxes, type FloraStep } from '../systems/flora-budget.js';
 import { floraPace, floraRepair, growthTaper, loseFlora } from '../systems/flora.js';
 import { NO_STRESS, oxygenPace, repairAsked, totalBurned } from '../systems/reserve.js';
-import { calculateO2Saturation } from '../core/gases.js';
 import type { VitalityResult } from '../systems/vitality.js';
 import { sum } from '../core/sum.js';
 import { addOrganics, isNoFlow, type Organics } from '../core/organics.js';
@@ -79,7 +74,6 @@ export const FLORA_OXYGEN_HALF_SATURATION = 0.5;
 /** A bloom's hour in the pass. */
 export interface BloomHour {
   vitality: VitalityResult;
-  light: BloomLight;
   /** What its budget did over the hour. */
   fluxes: FloraFluxes;
   /** Waste shed, apart from a die-back's one-off lump. */
@@ -100,8 +94,6 @@ export interface FloraProcessingResult {
   effects: Effect[];
   /** Each plant's vitality this tick, in the handed `state.plants` order. */
   vitalities: VitalityResult[];
-  /** The light each plant stood in this tick, in the same order. */
-  light: PlantLight[];
   /** What each plant's budget did over the hour, in the same order. */
   fluxes: FloraFluxes[];
   /** Waste the plants shed this tick, apart from a death's one-off lump. */
@@ -153,13 +145,12 @@ function perSpecies<T>(read: (species: PlantSpecies) => T): (species: PlantSpeci
   };
 }
 
-export function openFlora(state: SimulationState, carbon: CarbonHour): FloraHour {
+export function openFlora(state: SimulationState, conditions: Conditions, carbon: CarbonHour): FloraHour {
   const { resources } = state;
   const waterVolume = resources.water;
 
-  // 1. Light, the hour's pace, and where each one feeds.
-  const light = readPlantLight(state);
-  const saturation = calculateO2Saturation(resources.temperature);
+  // 1. The hour's pace, and where each one feeds.
+  const { light, saturation } = conditions;
   const pools = tankPools(state);
   const bloomStress = allelopathy(state.plants, waterVolume);
   const speciesHour = perSpecies((species) => ({
@@ -177,7 +168,7 @@ export function openFlora(state: SimulationState, carbon: CarbonHour): FloraHour
       draws,
       room: growthTaper(sizeOf(plant)),
       pace,
-      fixer: plantFixer(plant, light[i].par, pace),
+      fixer: plantFixer(plant, light.plants[i].par, pace),
       stress: NO_STRESS,
     };
   });
@@ -185,7 +176,6 @@ export function openFlora(state: SimulationState, carbon: CarbonHour): FloraHour
     const traits = ALGAE[kind];
     const { budget, condition } = state.algae[kind];
     const habitat = habitatSize(traits.habitat, state);
-    const lit = bloomLight(resources, habitatGain(traits.habitat, state), traits);
     const room = growthTaper(coverageOf(budget.structure, habitat, traits));
     const pace = floraPace(traits, resources.temperature);
     return {
@@ -194,13 +184,12 @@ export function openFlora(state: SimulationState, carbon: CarbonHour): FloraHour
       budget,
       condition,
       habitat,
-      light: lit,
       p: bloomParams(kind),
       draws: poolDraws(pools, bloomFeeder(traits)),
       room,
       spores: bloomTissue(traits.sporeRate * room, habitat, traits),
       pace,
-      fixer: bloomFixer(state.algae[kind], lit, pace, bloomStress, traits),
+      fixer: bloomFixer(state.algae[kind], light.blooms[kind], pace, bloomStress, traits),
       stress: bloomStress,
     };
   });
@@ -269,7 +258,7 @@ export function openFlora(state: SimulationState, carbon: CarbonHour): FloraHour
 
   // 4. Each budget's hour on what it is offered.
   const breathe = (oxygen: number): FloraBreath => {
-    const omega = oxygenPace(oxygen, saturation, FLORA_OXYGEN_HALF_SATURATION);
+    const omega = oxygenPace(oxygen, saturation.oxygen, FLORA_OXYGEN_HALF_SATURATION);
     const steps = budgets.map(({ fed, hour }, i) => stepFlora(fed, flora[i].p, { ...hour, omega }));
     const fixed = carbonGases(sum(steps.map(({ fluxes }) => fluxes.assimilated)));
     const respired = carbonGases(sum(steps.map(({ fluxes }) => totalBurned(fluxes))));
@@ -293,7 +282,7 @@ export function openFlora(state: SimulationState, carbon: CarbonHour): FloraHour
         fluxes: steps[i].fluxes,
         resources,
         waterVolume,
-        light: light[i],
+        light: light.plants[i],
       })
     );
     const bloomVitalities = blooms.map((b, k) =>
@@ -305,12 +294,12 @@ export function openFlora(state: SimulationState, carbon: CarbonHour): FloraHour
         resources,
       })
     );
-    const conditions = [...vitalities, ...bloomVitalities].map((vitality) => vitality.newCondition);
+    const nextConditions = [...vitalities, ...bloomVitalities].map((vitality) => vitality.newCondition);
 
     // 6. Losses: low condition sheds, suspended cells sink, condition 0 kills.
-    const plantLosses = plants.map(({ p }, i) => loseFlora(steps[i].state, p, conditions[i]));
+    const plantLosses = plants.map(({ p }, i) => loseFlora(steps[i].state, p, nextConditions[i]));
     const bloomLosses = blooms.map(({ p, traits }, k) =>
-      loseFlora(steps[plantCount + k].state, p, conditions[plantCount + k], sunkShare(traits, state))
+      loseFlora(steps[plantCount + k].state, p, nextConditions[plantCount + k], sunkShare(traits, state, conditions))
     );
     const plantShedding = addOrganics(...plantLosses.map((loss) => loss.shed));
     const effects = [
@@ -352,7 +341,7 @@ export function openFlora(state: SimulationState, carbon: CarbonHour): FloraHour
         const parent: Plant = {
           ...plant,
           budget: bought?.parent ?? survivor,
-          condition: conditions[i],
+          condition: nextConditions[i],
           age: plant.age + 1,
         };
         survivors.push(parent);
@@ -365,7 +354,7 @@ export function openFlora(state: SimulationState, carbon: CarbonHour): FloraHour
 
       blooms.forEach(({ kind, traits, habitat }, k) => {
         const { survivor } = bloomLosses[k];
-        const condition = conditions[plantCount + k];
+        const condition = nextConditions[plantCount + k];
         const lost = coverageOf(steps[plantCount + k].state.structure, habitat, traits);
         if (survivor === null && bloomShows(lost)) {
           countDeath(draft, 'blooms');
@@ -379,13 +368,11 @@ export function openFlora(state: SimulationState, carbon: CarbonHour): FloraHour
       state: newState,
       effects,
       vitalities,
-      light,
       fluxes: steps.slice(0, plantCount).map(({ fluxes }) => fluxes),
       shedding: plantShedding,
       waterUptake: plantUptake,
       algae: mapKinds((_, k) => ({
         vitality: bloomVitalities[k],
-        light: blooms[k].light,
         fluxes: steps[plantCount + k].fluxes,
         shedding: bloomLosses[k].shed,
         settled: bloomLosses[k].settled,

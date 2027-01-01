@@ -55,7 +55,7 @@ describe('tap water', () => {
     const injecting = produce(low, (draft) => {
       draft.equipment.co2Generator = { enabled: true, bubbleRate: 2, isOn: false, schedule: { startHour: 0, duration: 24 } };
     });
-    const { state, held } = openHour(injecting);
+    const { state, held } = openHour(injecting).tank;
     expect(state.resources.water).toBe(100);
     expect(netSource(held).co2 * state.resources.water).toBeCloseTo(2 * CO2_MASS_RATE, 9);
   });

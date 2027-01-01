@@ -1,4 +1,4 @@
-import { HARDSCAPE_TANNINS, fishSize, filterFlow, getFilterFlow, isPowered, readPlantLight, type SimulationState } from '../../index.js';
+import { HARDSCAPE_TANNINS, fishSize, filterFlow, getFilterFlow, isPowered, tankConditions, type SimulationState } from '../../index.js';
 import { READINGS, type ReadingId } from '../../readings/index.js';
 import { drawingOf, isAnimal, type Species } from '../draw/catalogue.js';
 import { DAY, capital, hourName } from '../figures.js';
@@ -177,7 +177,7 @@ const MAKE: Record<LeaderId, (tank: LabTank, states: VesselStates) => Leader[]> 
   plantLight: ({ state }) => {
     const { light } = state.equipment;
     const { schedule } = light;
-    const lit = readPlantLight(state).map(({ needShare }, i) => ({ plant: state.plants[i]!, needShare }));
+    const lit = tankConditions(state).light.plants.map(({ needShare }, i) => ({ plant: state.plants[i]!, needShare }));
     if (lit.length === 0) return [];
     const { plant: { species: kind }, needShare } = lit.reduce((a, b) => (b.needShare < a.needShare ? b : a));
     const kin = lit.filter(({ plant }) => plant.species === kind);

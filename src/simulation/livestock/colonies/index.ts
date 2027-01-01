@@ -9,6 +9,7 @@
  */
 
 import { produce } from 'immer';
+import type { Conditions } from '../../conditions.js';
 import type { Colony, Resources, SimulationState } from '../../state.js';
 import type { ToxinVector } from '../toxins.js';
 import type { Effect } from '../../core/effects.js';
@@ -126,9 +127,10 @@ const exposure = (colony: Colony, hour: ColonyBudgetHour): AnimalExposure => ({
 function computeColonyVitality(
   colony: Colony,
   hour: ColonyBudgetHour,
-  { resources, plants, tank }: Pick<SimulationState, 'resources' | 'plants' | 'tank'>
+  { resources, plants, tank }: Pick<SimulationState, 'resources' | 'plants' | 'tank'>,
+  { flow }: Pick<Conditions, 'flow'>
 ): VitalityResult {
-  const surroundings = { resources, plants, waterVolume: resources.water, tankCapacity: tank.capacity };
+  const surroundings = { resources, flow, plants, waterVolume: resources.water, tankCapacity: tank.capacity };
   return computeVitality({
     stressors: animalStressors(exposure(colony, hour), surroundings),
     benefits: animalBenefits(exposure(colony, hour), surroundings),
@@ -144,11 +146,12 @@ function computeColonyVitality(
  */
 export function openColonies(
   tank: LivingTank,
+  conditions: Pick<Conditions, 'surface' | 'flow'>,
   paces: readonly OpenPace[],
   levels: ToxinVector
 ): (omega: number) => ColoniesBreath {
   const { temperature, water } = tank.resources;
-  const habitat = colonyHabitat(tank);
+  const habitat = colonyHabitat(conditions, tank.plants);
   const pools: Record<ColonyFood, Organics> = {
     ...mapPools((pool) => stockHeld(tank, pool)),
     debris: exposedDebris(tank.equipment.filter),
@@ -200,7 +203,7 @@ export function openColonies(
           film: scaleOrganics(standing, filmShares[i]),
         };
         const fed = { ...hour.colony, gut: addOrganics(hour.colony.gut, ...Object.values(eaten)) };
-        const vitality = computeColonyVitality(tank.colonies[i], hour, { ...planted, resources: breathed });
+        const vitality = computeColonyVitality(tank.colonies[i], hour, { ...planted, resources: breathed }, conditions);
         const condition = vitality.newCondition;
         const { species } = fed;
         const [shed, aged, caught] = hourlyDraws([

@@ -39,7 +39,7 @@ import {
   speciesHardiness,
 } from '../livestock/tolerance.js';
 import { HARDY_TOLERANCE, toleranceFactor, TOXIN_STRESS_SEVERITY } from '../livestock/lethal.js';
-import { freeAmmoniaPpm } from './nitrogen-cycle.js';
+import { freeAmmoniaPpm } from '../core/acid-base.js';
 import { waterToxins } from './toxicokinetics.js';
 import { plantRecord } from '../tests/plant.js';
 import { gutCapacity, type Pace } from './digestion.js';
@@ -76,11 +76,6 @@ function makeResources(overrides: ResourceOverrides = {}): Resources {
     ...emptyOf('water'),
     water: 100,
     temperature: 25,
-    surface: 1000,
-    flow: 100,
-    light: 0,
-    lightByHour: new Array(24).fill(0),
-    airFlow: 60,
     food: ofFood(1),
     oxygen: 8.0,
     co2: 4.0,
@@ -112,12 +107,14 @@ function vitality(
     plants = [],
     water = resources.water ?? 100,
     capacity = 100,
+    flow = 100,
     repairs = false,
     ages = false,
   } = {} as {
     plants?: Plant[];
     water?: number;
     capacity?: number;
+    flow?: number;
     repairs?: boolean;
     ages?: boolean;
   }
@@ -129,6 +126,7 @@ function vitality(
     record,
     hourOf(record, repairs ? asked(record, REFERENCE) : 0),
     tank,
+    flow,
     plants,
     water,
     capacity
@@ -152,6 +150,7 @@ function health(
     hours,
     fed: hours.map((hour) => hour.fish),
     resources: makeResources(resources),
+    flow: 100,
     plants,
     tankCapacity: 100,
     cover: 0,
@@ -168,7 +167,7 @@ interface Circulating {
 }
 
 const flowStressOf = (species: FishSpecies, { flow, water, capacity = water }: Circulating): number =>
-  stressorAmount(vitality({ species }, { flow, water }, { water, capacity }), 'flow');
+  stressorAmount(vitality({ species }, { water }, { water, capacity, flow }), 'flow');
 
 describe('stressors', () => {
   it('are all zero in ideal water', () => {
@@ -221,7 +220,7 @@ describe('stressors', () => {
   });
 
   it('charges no toxin or flow in a drained tank', () => {
-    const v = vitality({}, { ammonia: 1000, nitrite: 1000, nitrate: 1000, flow: 1000, water: 0 });
+    const v = vitality({}, { ammonia: 1000, nitrite: 1000, nitrate: 1000, water: 0 }, { flow: 1000 });
     for (const key of ['ammonia', 'nitrite', 'nitrate', 'flow']) expect(stressorAmount(v, key)).toBe(0);
     expect(stressorAmount(v, 'waterLevel')).toBeGreaterThan(0);
   });
@@ -240,9 +239,8 @@ describe('stressors', () => {
         oxygen: 2,
         temperature: 17,
         water: 30,
-        flow: 600,
       },
-      { ages: true }
+      { ages: true, flow: 600 }
     );
     for (const key of STRESSORS) expect(stressorAmount(v, key)).toBeGreaterThan(0);
     const handSum = STRESSORS.reduce((sum, key) => sum + stressorAmount(v, key), 0);
@@ -711,7 +709,7 @@ describe('repair', () => {
     expect(vitality({ ...fish, budget: { ...fish.budget, reserve: 0 } }, {}, { repairs: true }).breakdown.healed).toBe(0);
     const record = fishRecord(fish);
     const breathless = liveHour(record, { ...REFERENCE, omega: 0 }, asked(record, REFERENCE));
-    const v = computeFishVitality(record, breathless, makeResources(), [], 100, 100);
+    const v = computeFishVitality(record, breathless, makeResources(), 100, [], 100, 100);
     expect(v.breakdown.healed).toBe(0);
   });
 });

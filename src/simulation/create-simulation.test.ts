@@ -4,7 +4,7 @@ import { createSimulation, DEFAULT_HEATER } from './create-simulation.js';
 import { calculateTankHeight } from './core/geometry.js';
 import { WATER_ATTENUATION_PER_CM } from './algae/light-loss.js';
 import { DEFAULT_FILTER } from './equipment/filter.js';
-import { settlePassiveResources } from './equipment/passive.js';
+import { tankConditions } from './conditions.js';
 import {
   calculateParAtDepth,
   dailyLightIntegral,
@@ -62,8 +62,8 @@ describe('createSimulation', () => {
 
   it('gives a bigger tank more glass to colonise, in whole cm²', () => {
     const bare = { filter: { enabled: false }, substrate: { type: 'none' as const } };
-    const small = createSimulation({ tankCapacity: 75, ...bare }).resources.surface;
-    const large = createSimulation({ tankCapacity: 200, ...bare }).resources.surface;
+    const small = tankConditions(createSimulation({ tankCapacity: 75, ...bare })).surface;
+    const large = tankConditions(createSimulation({ tankCapacity: 200, ...bare })).surface;
 
     expect(Number.isInteger(small)).toBe(true);
     expect(large).toBeGreaterThan(small);
@@ -72,10 +72,12 @@ describe('createSimulation', () => {
 
 describe('createSimulation - the light a tank opens on', () => {
   const lit = (startHour: number): number =>
-    createSimulation({
-      tankCapacity: 40,
-      light: { enabled: true, par: 90, schedule: { startHour, duration: 12 } },
-    }).resources.light;
+    tankConditions(
+      createSimulation({
+        tankCapacity: 40,
+        light: { enabled: true, par: 90, schedule: { startHour, duration: 12 } },
+      })
+    ).light.floor.par;
 
   it('reads what the fixture lands at hour 0, not zero', () => {
     expect(lit(0)).toBeCloseTo(calculateParAtDepth(90, calculateTankHeight(40), WATER_ATTENUATION_PER_CM), 10);
@@ -85,13 +87,13 @@ describe('createSimulation - the light a tank opens on', () => {
     expect(lit(8)).toBe(0);
   });
 
-  it('agrees with the first tick, which recalculates the same hour', () => {
+  it('agrees with the first tick, which lights the same hour', () => {
     const state = createSimulation({
       tankCapacity: 40,
       light: { enabled: true, par: 90, schedule: { startHour: 0, duration: 24 } },
     });
 
-    expect(tick(state).resources.light).toBeCloseTo(state.resources.light, 10);
+    expect(tankConditions(tick(state)).light.floor.par).toBeCloseTo(tankConditions(state).light.floor.par, 10);
   });
 
   it('opens on a full day of the schedule', () => {
@@ -105,20 +107,18 @@ describe('createSimulation - the light a tank opens on', () => {
       WATER_ATTENUATION_PER_CM
     );
 
-    expect(createSimulation(config).resources.lightByHour).toEqual(expected);
+    expect(createSimulation(config).lightByHour).toEqual(expected);
     expect(dailyLightIntegral(expected)).toBeGreaterThan(0);
   });
 
-  it('opens on the day of light a day of running it leaves, and one a settle leaves alone', () => {
+  it('opens on the day of light a day of running it leaves', () => {
     const opened = createSimulation({
       tankCapacity: 40,
       light: { enabled: true, par: 90, schedule: { startHour: 8, duration: 12 } },
     });
-    expect(settlePassiveResources(opened).resources).toEqual(opened.resources);
-
     let state = opened;
     for (let hour = 0; hour < 24; hour++) state = tick(state);
-    expect(dailyLightIntegral(state.resources.lightByHour)).toBeCloseTo(dailyLightIntegral(opened.resources.lightByHour), 10);
+    expect(dailyLightIntegral(state.lightByHour)).toBeCloseTo(dailyLightIntegral(opened.lightByHour), 10);
   });
 });
 

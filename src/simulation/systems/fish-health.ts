@@ -35,6 +35,8 @@ export interface HealthInput {
   hours: readonly FishHour[];
   fed: readonly Fish[];
   resources: Resources;
+  /** L/h moving through the tank. */
+  flow: number;
   plants: Plant[];
   tankCapacity: number;
   /** cm² of `coverSurface` the fish hide in. */
@@ -92,6 +94,7 @@ export function computeFishVitality(
   fish: Fish,
   hour: FishHour,
   resources: Resources,
+  flow: number,
   plants: Plant[],
   waterVolume: number,
   tankCapacity: number
@@ -99,7 +102,7 @@ export function computeFishVitality(
   const ctx: FishFactorContext = {
     fish,
     hour,
-    tank: { resources, plants, waterVolume, tankCapacity },
+    tank: { resources, flow, plants, waterVolume, tankCapacity },
     hardiness: fishHardiness(fish),
   };
   return computeVitality({
@@ -130,6 +133,7 @@ export function processHealth({
   hours,
   fed,
   resources,
+  flow,
   plants,
   tankCapacity,
   cover,
@@ -147,7 +151,7 @@ export function processHealth({
     huntedRate({ catchable: preyVulnerability(fishSize(f)), open: open[i] }, cleared[i], waterVolume)
   );
   const vitalities = fish.map((f, i) =>
-    computeFishVitality(f, hours[i], resources, plants, waterVolume, tankCapacity)
+    computeFishVitality(f, hours[i], resources, flow, plants, waterVolume, tankCapacity)
   );
   const survival = fed.map((f, i) => f.survival * Math.exp(-hunted[i]));
   const worn = fed.map((f, i) => survival[i] < f.survivalDraw);

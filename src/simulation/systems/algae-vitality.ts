@@ -23,18 +23,19 @@ export interface AlgaeVitalityContext {
 const vitalityInput = ({ bloom, fluxes, traits, params, resources }: AlgaeVitalityContext): FloraVitalityInput =>
   floraVitalityInput(bloom.budget, params, fluxes, { traits, resources, co2HalfSaturation: traits.co2HalfSaturation });
 
-export function buildAlgaeStressors(ctx: AlgaeVitalityContext): VitalityFactor[] {
-  return hardened(floraStressors(vitalityInput(ctx)), ctx.traits.hardiness);
+export function buildAlgaeStressors(ctx: AlgaeVitalityContext, input = vitalityInput(ctx)): VitalityFactor[] {
+  return hardened(floraStressors(input), ctx.traits.hardiness);
 }
 
-export function buildAlgaeBenefits(ctx: AlgaeVitalityContext): VitalityFactor[] {
-  return floraBenefits(vitalityInput(ctx));
+export function buildAlgaeBenefits(ctx: AlgaeVitalityContext, input = vitalityInput(ctx)): VitalityFactor[] {
+  return floraBenefits(input);
 }
 
 export function computeAlgaeVitality(ctx: AlgaeVitalityContext): VitalityResult {
+  const input = vitalityInput(ctx);
   return computeVitality({
-    stressors: buildAlgaeStressors(ctx),
-    benefits: buildAlgaeBenefits(ctx),
+    stressors: buildAlgaeStressors(ctx, input),
+    benefits: buildAlgaeBenefits(ctx, input),
     condition: ctx.bloom.condition,
     healed: pointsHealed(ctx.fluxes.burned.healing, ctx.bloom.budget, ctx.params, FLORA_REPAIR),
   });

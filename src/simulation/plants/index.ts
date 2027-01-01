@@ -5,17 +5,20 @@
 
 import type { SimulationState } from '../state.js';
 import { calculateTankHeight } from '../core/geometry.js';
-import { canopyLight, lightAtHeight, unitOf, type PlantLight } from './canopy.js';
+import type { LightLoss } from '../algae/light-loss.js';
+import { canopyLight, lightAtHeight, unitOf, type FloorLight, type PlantLight } from './canopy.js';
 
 /**
- * Every plant's light, in `state.plants` order — the readings vitality runs on.
- * One O(N²) canopy pass.
+ * Every plant's light, in `plants` order, where this much of it lands at the
+ * floor through water and blooms that take this `loss`. One O(N²) canopy pass.
  */
-export function readPlantLight(state: SimulationState): PlantLight[] {
-  const depth = calculateTankHeight(state.tank.capacity);
-  return canopyLight(state.plants, state).map((canopy, i) =>
-    lightAtHeight(unitOf(state.plants[i]), canopy, state.resources, depth)
-  );
+export function readPlantLight(
+  { plants, tank: { capacity } }: Pick<SimulationState, 'plants' | 'tank'>,
+  floor: FloorLight,
+  loss: LightLoss
+): PlantLight[] {
+  const depth = calculateTankHeight(capacity);
+  return canopyLight(plants, capacity, loss).map((canopy, i) => lightAtHeight(unitOf(plants[i]), canopy, floor, depth));
 }
 
 export { offerCarbon, plantFixer } from '../systems/photosynthesis.js';
@@ -34,7 +37,7 @@ export {
   floorLight,
   isOvergrown,
 } from './canopy.js';
-export type { CanopyLight, LightPath, PlantLight, Planted, Unit } from './canopy.js';
+export type { CanopyLight, FloorLight, LightPath, PlantLight, Planted, Unit } from './canopy.js';
 export { MIN_PLANTABLE_SIZE, isPlantableSize } from './create-plant.js';
 export {
   speciesDemand,

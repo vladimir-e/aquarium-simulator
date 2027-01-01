@@ -142,7 +142,7 @@ describe('tallies', () => {
       fish: stocked.fish.map((fish) => ({ ...fish, health: 0.01, load })),
       colonies: stocked.colonies.map((colony) => ({ ...colony, condition: 0.01, load })),
       algae: { ...stocked.algae, film },
-      resources: { ...stocked.resources, oxygen: 0, ammonia: 1e6, kh: 0, gh: 0, light: 0 },
+      resources: { ...stocked.resources, oxygen: 0, ammonia: 1e6, kh: 0, gh: 0 },
     };
     const { state, history } = hourly(doomed, [], 1);
     expect(Object.values(state.deaths).map(({ count }) => count)).toEqual([neons.fish.length, 1, 1, 1]);

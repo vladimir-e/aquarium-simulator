@@ -20,9 +20,10 @@ import { plantRecord } from './plant.js';
 import { LEAN, ofFood } from './organics.js';
 import { airless, underAir } from './air.js';
 import type * as GasExchange from '../systems/gas-exchange.js';
+import type { Conditions } from '../conditions.js';
 vi.mock('../systems/gas-exchange.js', async (original) => {
   const actual = await original<typeof GasExchange>();
-  return { ...actual, gasHours: (tank: SimulationState): GasExchange.GasHours => underAir(tank, actual.gasHours(tank)) };
+  return { ...actual, gasHours: (tank: SimulationState, conditions: Conditions): GasExchange.GasHours => underAir(tank, actual.gasHours(tank, conditions)) };
 });
 
 /** A dark, crowded, unfiltered tank with food rotting in it: fish, plants, blooms, rot and both guilds all breathing. */
@@ -62,7 +63,7 @@ describe('the oxygen an hour breathes', () => {
       for (const food of [1, 50, 500]) {
         const tank = crowded(start, food);
         const hour = runHour(tank);
-        const left = hourEnd(gasHours(hour.opened).oxygen, -drawn(hour));
+        const left = hourEnd(gasHours(hour.opened, hour.conditions).oxygen, -drawn(hour));
         expect(left).toBeGreaterThanOrEqual(0);
         expect(hour.end.resources.oxygen).toBeCloseTo(left, 12);
       }
@@ -89,7 +90,7 @@ describe('the oxygen an hour breathes', () => {
     const hour = airless(() => runHour(tank));
     expect(drawn(hour)).toBeGreaterThan(0.99 * tank.resources.oxygen);
 
-    const rot = (oxygen: number): number => -oxygenOf(decomposition(hour.balanced, oxygen, oxygen));
+    const rot = (oxygen: number): number => -oxygenOf(decomposition(hour.balanced, hour.conditions, oxygen, oxygen));
     const aerobic = (oxygen: number): number => monodFactor(oxygen, ROT_OXYGEN_HALF_SATURATION);
     expect(rot(hour.oxygen) / rot(2 * hour.oxygen)).toBeCloseTo(aerobic(hour.oxygen) / aerobic(2 * hour.oxygen), 1);
     expect(hour.livestock.hours[0]!.pace.omega).toBeLessThan(monodFactor(hour.oxygen, 0.5));
@@ -120,8 +121,8 @@ describe('the oxygen an hour breathes', () => {
       else high = mid;
     }
     const steady = runHour(at(low));
-    const { opened } = steady;
-    const { oxygen: rate } = exchangeRates(opened);
+    const { opened, conditions } = steady;
+    const { oxygen: rate } = exchangeRates(opened, conditions);
     const saturation = calculateO2Saturation(opened.resources.temperature);
 
     expect(hourlyDraw(rate)).toBeGreaterThan(0.6);
@@ -187,8 +188,8 @@ describe('the oxygen an hour breathes', () => {
 
   it('rots on what it could not get aerobically at the anaerobic share, more of it the harder the pools press', () => {
     const anaerobicPart = (food: number): number => {
-      const { balanced, oxygen } = runHour(crowded(8, food));
-      const shares = poolShares('food', { temperature: balanced.resources.temperature, oxygen }, balanced);
+      const { balanced, conditions, oxygen } = runHour(crowded(8, food));
+      const shares = poolShares('food', { temperature: balanced.resources.temperature, oxygen }, balanced, conditions);
       return shares.anaerobic / (shares.aerobic + shares.anaerobic);
     };
     expect(anaerobicPart(500)).toBeGreaterThan(anaerobicPart(20));

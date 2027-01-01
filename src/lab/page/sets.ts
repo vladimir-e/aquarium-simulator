@@ -81,7 +81,7 @@ export const SETS: Partial<Record<ReadingId, (tank: LabTank) => string[]>> = {
   },
   light: ({ state }) => {
     const { light } = state.equipment;
-    const best = Math.max(0, ...state.resources.lightByHour);
+    const best = Math.max(0, ...state.lightByHour);
     return [`${light.par} PAR at the lamp`, ...(isPowered(light) && best > 0 ? [`${share(light.par - best, light.par)} lost on the way down`] : []), lampSays(state)];
   },
   floor_par: ({ state }) => [`${state.equipment.light.par} PAR at the lamp`, state.plants.length > 0 ? `leaves take ${reads('shade', state)} of what the water leaves` : 'no leaves in the way'],

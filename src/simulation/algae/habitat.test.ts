@@ -1,8 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { produce } from 'immer';
 import { bloomCoverage, columnGain, habitatPlaces, habitatSize, coverageOf, namePlaces, placeShare, sunkShare, type HabitatPlace } from './habitat.js';
-import { ALGAE, ALGAE_KINDS, clearPlace, coverageAt, EMPTY_BLOOM, habitatGain, waterExtinction } from './index.js';
+import { ALGAE, ALGAE_KINDS, clearPlace, coverageAt, EMPTY_BLOOM, habitatMean, lightLoss, placeGains, waterExtinction } from './index.js';
 import { createSimulation } from '../create-simulation.js';
+import type { SimulationState } from '../state.js';
+import type { AlgaeHabitat } from './traits.js';
 import { calculateFloorArea, calculateTankGlassSurface, calculateTankHeight } from '../core/geometry.js';
 import { WATER_ATTENUATION_PER_CM } from './light-loss.js';
 import { settlingRate, SETTLING_HALF_TURNOVER } from '../systems/decomposition.js';
@@ -34,6 +36,8 @@ describe('columnGain', () => {
     expect(columnGain(depth, 0)).toBe(1);
   });
 });
+
+const habitatGain = (habitat: AlgaeHabitat, state: SimulationState): number => habitatMean(habitat, state, placeGains(state, lightLoss(state)));
 
 describe('the column', () => {
   it('is the tank’s litres, lit at the column’s mean whatever stands in it', () => {
@@ -203,7 +207,7 @@ describe('clearPlace', () => {
 describe('sunkShare', () => {
   const rate = (litres: number, sinkingSpeed: number, turnover = 0): number => {
     const { tank, resources } = createSimulation({ tankCapacity: litres });
-    return -Math.log1p(-sunkShare({ sinkingSpeed }, { tank, resources: { ...resources, flow: turnover * litres } }));
+    return -Math.log1p(-sunkShare({ sinkingSpeed }, { tank, resources }, { flow: turnover * litres }));
   };
 
   it('is a rate of speed over depth: twice as fast in cells that sink twice as fast, half in a column twice as deep', () => {
@@ -214,12 +218,12 @@ describe('sunkShare', () => {
   it('slackens as a current lifts cells back up, on the law droppings settle by', () => {
     expect(rate(100, 0.1, SETTLING_HALF_TURNOVER) / rate(100, 0.1)).toBeCloseTo(1 / 2, 10);
     const droppings = (turnover: number): number =>
-      settlingRate({ resources: { water: 100, flow: 100 * turnover }, equipment: { substrate: { type: 'gravel' } } });
+      settlingRate({ resources: { water: 100 }, equipment: { substrate: { type: 'gravel' } } }, 100 * turnover);
     expect(rate(100, 0.1, 7) / rate(100, 0.1)).toBeCloseTo(droppings(7) / droppings(0), 10);
   });
 
   it('takes nothing of a film', () => {
-    expect(sunkShare(ALGAE.film, tank)).toBe(0);
-    expect(sunkShare(ALGAE.greenWater, tank)).toBeGreaterThan(0);
+    expect(sunkShare(ALGAE.film, tank, { flow: 0 })).toBe(0);
+    expect(sunkShare(ALGAE.greenWater, tank, { flow: 0 })).toBeGreaterThan(0);
   });
 });

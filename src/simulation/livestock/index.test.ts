@@ -20,6 +20,7 @@ import { fishHardiness } from './tolerance.js';
 import { FISH_SPECIES_DATA, speciesPace } from './species.js';
 import { loadFish, waterToxins } from '../systems/toxicokinetics.js';
 import type { VitalityResult } from '../systems/vitality.js';
+import { calculateO2Saturation } from '../core/gases.js';
 
 function makeFish(overrides: Partial<Fish> & { size?: number } = {}): Fish {
   return fishRecord({ gut: ofFood(0.001), ...overrides });
@@ -50,7 +51,7 @@ describe('the livestock’s hour', () => {
 
   it('paces every fish on its species and the tank’s water', () => {
     const state = makeState([makeFish({ species: 'guppy' }), makeFish({ species: 'angelfish' })]);
-    const omega = animalOxygenPace(state.resources);
+    const omega = animalOxygenPace(state.resources.oxygen, calculateO2Saturation(state.resources.temperature));
     expect(tankPaces(state)).toEqual(
       state.fish.map((f) => ({ ...fishPace(f, state.resources.temperature), omega }))
     );

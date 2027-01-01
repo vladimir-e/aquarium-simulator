@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest';
 import { produce } from 'immer';
 import { type BloomHour, type FloraProcessingResult } from './index.js';
 import { bloomParams, plantParams } from './params.js';
-import { readPlantLight } from '../plants/index.js';
 import { floorCover, sizeOf } from '../plants/canopy.js';
 import { offshootStructure } from '../plants/create-plant.js';
 import { nutrientsIn, uptakeAlkalinity } from '../systems/nutrients.js';
@@ -19,7 +18,9 @@ import {
   allelopathy,
   bloomCoverage,
   bloomTissue,
-  habitatGain,
+  habitatMean,
+  lightLoss,
+  placeGains,
   habitatSize,
   type AlgaeKind,
 } from '../algae/index.js';
@@ -35,6 +36,7 @@ import { HOURS_PER_DAY } from '../core/clock.js';
 import type { Cause } from '../core/causes.js';
 import type { Effect } from '../core/effects.js';
 import { C_TO_CO2_MASS_RATIO, CH2O_TO_C_MASS_RATIO, MG_PER_G } from '../core/chemistry.js';
+import { tankConditions } from '../conditions.js';
 const LITRES = 100;
 
 /** Twice the light the neediest species is rated to live on. */
@@ -314,12 +316,6 @@ describe('the flora’s hour — plants', () => {
     expect(second.plants.map((p) => p.parentId)).toEqual([null, 'fern', 'fern']);
   });
 
-  it('reads every plant’s light off the one canopy pass', () => {
-    const plants = [sword(), plantRecord({ id: 'carpet', species: 'monte_carlo', size: 60 })];
-    const state = floraTank({ plants, ...LIT });
-    expect(floraHour(state).light).toEqual(readPlantLight(state));
-  });
-
   it('runs a size-0 unit and a dark tank without a NaN, and leaves the state it was handed alone', () => {
     const state = floraTank({ plants: [sword({ size: 0 }), sword({ id: 'b' })], ...UNLIT });
     const frozen = JSON.stringify(state);
@@ -372,7 +368,7 @@ describe.each(ALGAE_KINDS)('the flora’s hour — %s', (kind) => {
     const state = floraTank({ algae: { [kind]: 10 }, ...LIT });
     const result = floraHour(state);
     expect(bloomCoverage(result.state, kind)).toBeGreaterThan(bloomCoverage(state, kind));
-    expect(result.algae[kind].light.par).toBeCloseTo(60 * habitatGain(traits.habitat, state), 12);
+    expect(tankConditions(state).light.blooms[kind].par).toBeCloseTo(60 * habitatMean(traits.habitat, state, placeGains(state, lightLoss(state))), 12);
   });
 
   it('draws its stores from the water, never the bed', () => {

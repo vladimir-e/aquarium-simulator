@@ -23,6 +23,7 @@ import { ofFood } from '../tests/organics.js';
 import { livestockHour } from '../tests/livestock.js';
 import { NO_ORGANICS, portion } from '../core/organics.js';
 import { waterToxins } from '../systems/toxicokinetics.js';
+import { tankConditions } from '../conditions.js';
 
 let idSeq = 0;
 function mkFish(o: Partial<Fish> = {}): Fish {
@@ -40,7 +41,7 @@ function withTank(fish: Fish[], clutches: Clutch[] = [], seed = 1): SimulationSt
   });
 }
 
-const breed = (state: SimulationState): ReturnType<typeof processBodies> => processBodies(state);
+const breed = (state: SimulationState): ReturnType<typeof processBodies> => processBodies(state, tankConditions(state));
 /** The tank with every clutch an hour of development on. */
 const developed = (state: SimulationState): SimulationState =>
   produce(state, (draft) => {

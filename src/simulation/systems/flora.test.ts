@@ -30,6 +30,7 @@ import { ALGAE } from '../algae/traits.js';
 import { getKhMass } from '../resources/helpers.js';
 import { createSimulation } from '../create-simulation.js';
 import { floraOrganics } from '../tests/flora.js';
+import { getPh } from '../core/carbonate.js';
 const ROSTER = Object.keys(PLANT_SPECIES_DATA) as PlantSpecies[];
 
 describe('saturationIrradiance', () => {
@@ -170,6 +171,7 @@ describe('the channels a plant and a bloom share', () => {
   const input = (overrides: Partial<FloraVitalityInput> = {}): FloraVitalityInput => ({
     traits: plantTraits('amazon_sword'),
     resources,
+    ph: getPh(overrides.resources ?? resources),
     wellFed: 1,
     droop: 1,
     fullDroop: 1,

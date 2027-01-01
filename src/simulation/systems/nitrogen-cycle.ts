@@ -36,6 +36,7 @@
 
 import type { Caused } from '../core/causes.js';
 import type { Effect } from '../core/effects.js';
+import type { Conditions } from '../conditions.js';
 import type { Resources, SimulationState } from '../state.js';
 import {
   NITRIFIER_TRAITS,
@@ -56,7 +57,6 @@ import {
 import {
   consistentHour,
   hourlyDraw,
-  KELVIN,
   levelInside,
   monodFactor,
   monodUptakes,
@@ -67,9 +67,7 @@ import {
 import { sum } from '../core/sum.js';
 import {
   alkalinityMoved,
-  MW_HNO2,
   MW_NH3,
-  MW_NO2,
   NH3_TO_NO2_MASS_RATIO,
   NO2_TO_NO3_MASS_RATIO,
   O2_PER_NH3_OXIDIZED,
@@ -98,49 +96,9 @@ import { CM3_PER_LITER, filmVelocity } from '../core/film.js';
 import { calculateFloorArea } from '../core/geometry.js';
 import { filterFlow, getFilterSurface } from '../equipment/filter.js';
 import { getSubstrateSurface } from '../equipment/substrate.js';
+import { nitrousAcidPpm, unionizedAmmoniaFraction } from '../core/acid-base.js';
 import { getPh } from '../core/carbonate.js';
 import { debrisBreath } from './decomposition.js';
-
-/**
- * Fraction of total ammonia (TAN = NH3 + NH4⁺) that exists as unionized
- * NH3 at the given pH and temperature. The unionized form is what
- * actually crosses gills and poisons fish; NH4⁺ is one to two orders
- * of magnitude less toxic.
- *
- * Emerson et al. (1975): pKa = 0.09018 + 2729.92 / T_K.
- *   f_NH3 = 1 / (1 + 10^(pKa - pH))
- *
- * This is chemistry, not calibration. Reference values
- * at 25 °C: pH 6.5 → 0.18 %; pH 7.0 → 0.56 %; pH 7.5 → 1.77 %;
- * pH 8.0 → 5.37 %; pH 8.5 → 15.3 %. A tank running at pH 6.5 carries
- * ~30× less toxic NH3 than the same TAN at pH 8.0.
- */
-export function unionizedAmmoniaFraction(ph: number, temperatureC: number): number {
-  const tempK = temperatureC + KELVIN;
-  const pKa = 0.09018 + 2729.92 / tempK;
-  return 1 / (1 + Math.pow(10, pKa - ph));
-}
-
-/**
- * Share of nitrite standing as nitrous acid, HNO₂, at this pH and temperature:
- * tenfold more for each unit the pH falls, 0.05 % at pH 6.5 and 0.7 % at 5.5.
- *
- * Anthonisen et al. (1976): Ka = exp(−2300 / T_K), a pKa of 3.35 at 25 °C.
- */
-export function nitrousAcidFraction(ph: number, temperatureC: number): number {
-  const pKa = 2300 / (temperatureC + KELVIN) / Math.LN10;
-  return 1 / (1 + Math.pow(10, ph - pKa));
-}
-
-/** Unionized NH₃ in the water right now, ppm — the share of total ammonia that poisons. */
-export function freeAmmoniaPpm(
-  resources: Pick<Resources, 'ammonia' | 'water' | 'temperature' | 'co2' | 'kh'>
-): number {
-  return (
-    getPpm(resources.ammonia, resources.water) *
-    unionizedAmmoniaFraction(getPh(resources), resources.temperature)
-  );
-}
 
 /**
  * The paces nitrifiers live at in water this warm: `supply`, what they oxidise
@@ -245,19 +203,20 @@ export interface Quarters {
 
 /** The open surfaces are fed across their boundary layer, the bed through its porewater, the media by the filter's flow. */
 export function colonyQuarters(
-  state: Pick<SimulationState, 'resources' | 'equipment' | 'tank'>
+  state: Pick<SimulationState, 'resources' | 'equipment' | 'tank'>,
+  { surface, flow }: Pick<Conditions, 'surface' | 'flow'>
 ): Record<Habitat, Quarters> {
-  const { resources, equipment, tank } = state;
+  const { equipment, tank } = state;
   const { filter, substrate } = equipment;
   const { capacity } = tank;
-  const turnover = resources.flow / capacity;
+  const turnover = flow / capacity;
   const grains = getSubstrateSurface(substrate.type, capacity);
   const media = getFilterSurface(filter.type);
   return {
     surface: {
-      surface: resources.surface,
-      ceiling: calculateMaxBacteria(resources.surface),
-      flow: (filmVelocity(turnover, COLONY_FILM) * resources.surface) / CM3_PER_LITER,
+      surface,
+      ceiling: calculateMaxBacteria(surface),
+      flow: (filmVelocity(turnover, COLONY_FILM) * surface) / CM3_PER_LITER,
     },
     bed: {
       surface: grains,
@@ -268,7 +227,7 @@ export function colonyQuarters(
       surface: media,
       ceiling: calculateMaxBacteria(media),
       flow: filterFlow(filter, capacity),
-      rot: debrisBreath(state),
+      rot: debrisBreath(state, { flow }),
     },
   };
 }
@@ -523,11 +482,6 @@ export interface NitrifierWater {
   water: number;
   temperature: number;
   ph: number;
-}
-
-/** The part of the nitrite standing as nitrous acid, ppm of HNO₂. */
-export function nitrousAcidPpm({ nitrite, water, temperature, ph }: Omit<NitrifierWater, 'ammonia'>): number {
-  return getPpm(nitrite, water) * (MW_HNO2 / MW_NO2) * nitrousAcidFraction(ph, temperature);
 }
 
 export interface Nitrified {
@@ -794,8 +748,9 @@ const nitrifierWater = (resources: Resources): NitrifierWater => ({
 /** `nitrify` on a whole tank as it stands. */
 export const nitrifyTank = (
   state: SimulationState,
+  conditions: Pick<Conditions, 'surface' | 'flow'>,
   oxygen: number,
-  quarters = colonyQuarters(state)
+  quarters = colonyQuarters(state, conditions)
 ): Nitrified => nitrify(nitrifierWater(state.resources), state.resources, quarters, oxygen);
 
 /**
@@ -803,13 +758,18 @@ export const nitrifyTank = (
  * of it arriving each hour, and standing at the level where they take just that.
  * They have to be able to, or it never does.
  */
-export function nitrifyAtRest(state: SimulationState, load: number, oxygen: number): Nitrified {
-  const quarters = colonyQuarters(state);
+export function nitrifyAtRest(
+  state: SimulationState,
+  conditions: Pick<Conditions, 'surface' | 'flow'>,
+  load: number,
+  oxygen: number
+): Nitrified {
+  const quarters = colonyQuarters(state, conditions);
   return consistentHour(
     0,
     (standing) => ({
       standing,
-      ...nitrifyTank({ ...state, resources: { ...state.resources, ammonia: standing + load } }, oxygen, quarters),
+      ...nitrifyTank({ ...state, resources: { ...state.resources, ammonia: standing + load } }, conditions, oxygen, quarters),
     }),
     ({ standing, ammoniaConsumed }) => standing + load - ammoniaConsumed,
     () => load

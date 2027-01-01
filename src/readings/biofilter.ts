@@ -22,9 +22,9 @@ const sum = (values: readonly number[]): number => values.reduce((total, value) 
 const LEAST_TURNOVER_PPM = 0.1 / HOURS_PER_DAY;
 
 /** What a standing meal releases an hour over the day ahead, as a share of what it releases in this one. */
-function mealOverDay({ balanced, oxygen }: Hour): number {
+function mealOverDay({ balanced, conditions, oxygen }: Hour): number {
   const { temperature } = balanced.resources;
-  const lost = lostShare(poolShares('food', { temperature, oxygen }, balanced));
+  const lost = lostShare(poolShares('food', { temperature, oxygen }, balanced, conditions));
   return lost > 0 ? (1 - (1 - lost) ** HOURS_PER_DAY) / (lost * HOURS_PER_DAY) : 1;
 }
 
@@ -52,9 +52,9 @@ export function isCycled(state: SimulationState, hour: Hour): boolean {
   const lines = alertLines(state);
   if (freeAmmoniaPpm(resources) >= lines.ammonia || getPpm(resources.nitrite, resources.water) >= lines.nitrite) return false;
 
-  const { balanced, oxygen } = hour;
+  const { balanced, conditions, oxygen } = hour;
   const { water, temperature } = balanced.resources;
-  const { capacity } = nitrifyTank(balanced, oxygen);
+  const { capacity } = nitrifyTank(balanced, conditions, oxygen);
   const turnover = (kind: Nitrifier): number => getPpm(sum(Object.values(capacity[kind])), water);
   const ofAmmonia = sum(AMMONIA_OXIDISERS.map(turnover));
   const ofNitrite = turnover('nob') + sum(AMMONIA_OXIDISERS.map((kind) => turnover(kind) * secondStep(kind)));
@@ -66,8 +66,8 @@ export function isCycled(state: SimulationState, hour: Hour): boolean {
     ...balanced,
     resources: { ...balanced.resources, ammonia, nitrite: lines.nitrite * water },
   });
-  if (nitrifyTank(standingAt(ammoniaLine + load), oxygen).ammoniaConsumed < load) return false;
+  if (nitrifyTank(standingAt(ammoniaLine + load), conditions, oxygen).ammoniaConsumed < load) return false;
 
-  const { nitriteConsumed, nitriteProduced } = nitrifyAtRest(standingAt(0), load, oxygen);
+  const { nitriteConsumed, nitriteProduced } = nitrifyAtRest(standingAt(0), conditions, load, oxygen);
   return nitriteConsumed >= nitriteProduced;
 }

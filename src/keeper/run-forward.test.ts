@@ -5,6 +5,7 @@ import {
   tick,
   totalFishMass,
   type SimulationConfig,
+  tankConditions,
   type SimulationState,
 } from '../simulation/index.js';
 import { KEEPER_HOUR, SAMPLE_HOUR, dayOf, joinHistory, runForward, type Run, type RunLength, type Schedule } from './index.js';
@@ -102,7 +103,7 @@ describe('a device out', () => {
   const out = (on: number, hours: number): Schedule[number] => ({ on, action: { type: 'cutPower', device: 'light', hours } });
   const turned = (on: number, enabled: boolean): Schedule[number] => ({ on, action: { type: 'setDevice', device: 'light', settings: { enabled } } });
   const darkAt = (schedule: Schedule, days: number, start = lit): number[] =>
-    [...hourly(start, schedule, days).values()].filter(({ resources }) => resources.light === 0).map((state) => state.tick);
+    [...hourly(start, schedule, days).values()].filter(({ tick: at, lightByHour }) => lightByHour[at % 24] === 0).map((state) => state.tick);
   const hoursFrom = (start: number, hours: number): number[] => Array.from({ length: hours }, (_, hour) => start + 1 + hour);
 
   it('runs again once its hours are up, whatever hour that is', () => {
@@ -118,11 +119,11 @@ describe('a device out', () => {
 
   it('stays off where it is set so, before the outage or during it', () => {
     const failed = run(lit, [turned(1, false), out(2, 6)], { days: 4 });
-    expect(failed.state.resources.light).toBe(0);
+    expect(tankConditions(failed.state).light.floor.par).toBe(0);
     expect(failed.history.refusals.map(({ tick: at, type }) => [at, type])).toEqual([[eveningOf(2), 'cutPower']]);
 
     const during = run(lit, [out(1, 30), turned(2, false)], { days: 5 }).state;
-    expect([during.equipment.light, during.resources.light]).toEqual([{ ...lit.equipment.light, enabled: false }, 0]);
+    expect([during.equipment.light, tankConditions(during).light.floor.par]).toEqual([{ ...lit.equipment.light, enabled: false }, 0]);
   });
 
   it('comes back in a run that brought the device in, or mended it', () => {

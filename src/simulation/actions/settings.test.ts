@@ -10,7 +10,7 @@ import { BUBBLE_RATE_OPTIONS } from '../equipment/co2-generator.js';
 import { DOSE_AMOUNT_OPTIONS } from '../equipment/auto-doser.js';
 import { MAX_FEED_G, MIN_FEED_G } from '../equipment/auto-feeder.js';
 import { MAX_LIGHT_PAR } from '../equipment/light.js';
-import { settlePassiveResources } from '../equipment/passive.js';
+import { tankConditions } from '../conditions.js';
 
 const tank = createSimulation(
   {
@@ -158,15 +158,14 @@ describe('a setting', () => {
   });
 });
 
-describe('the passive readings after a setting', () => {
+describe('the conditions after a setting', () => {
   it('are those of the tank as it is then set', () => {
     const still = applyAction(tank, { type: 'setDevice', device: 'filter', settings: { enabled: false } }).state;
-    expect([tank.resources.flow > 0, still.resources.flow]).toEqual([true, 0]);
+    expect([tankConditions(tank).flow > 0, tankConditions(still).flow]).toEqual([true, 0]);
     const bright = applyAction(tank, { type: 'setDevice', device: 'light', settings: { par: 100 } }).state;
-    expect(bright.resources.light).toBeCloseTo(2 * tank.resources.light, 10);
+    expect(tankConditions(bright).light.floor.par).toBeCloseTo(2 * tankConditions(tank).light.floor.par, 10);
     const airy = applyAction(tank, { type: 'setDevice', device: 'airPump', settings: { enabled: true } }).state;
-    expect(airy.resources.airFlow).toBeGreaterThan(tank.resources.airFlow);
-    for (const state of [still, bright, airy]) expect(settlePassiveResources(state)).toBe(state);
+    expect(tankConditions(airy).airFlow).toBeGreaterThan(tankConditions(tank).airFlow);
   });
 });
 

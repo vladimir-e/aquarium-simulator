@@ -186,6 +186,8 @@ export function loseFlora(state: FloraState, p: FloraParams, condition: number, 
 export interface FloraVitalityInput {
   traits: FloraTraits;
   resources: Resources;
+  /** The water's pH. */
+  ph: number;
   /** Its reserve density as the hour starts, 0–1. */
   wellFed: number;
   /** Its stores' Droop limit as the hour starts, 0–1. */
@@ -207,6 +209,7 @@ export function floraVitalityInput(
 ): FloraVitalityInput {
   return {
     ...reads,
+    ph: getPh(reads.resources),
     wellFed: wellFed(budget, p),
     droop: droopFactor(budget, p),
     fullDroop: fullDroopFactor(p),
@@ -216,13 +219,13 @@ export function floraVitalityInput(
 
 /** The harms both have, unhardened. */
 export function floraStressors(input: FloraVitalityInput): VitalityFactor[] {
-  const { traits, resources, droop, fullDroop, starvation } = input;
+  const { traits, ph, droop, fullDroop, starvation } = input;
   return [
     { key: 'starvation', label: 'Starvation', amount: FLORA_STARVATION_SEVERITY * starvation },
     {
       key: 'ph',
       label: 'pH',
-      amount: FLORA_PH_STRESS_SEVERITY * outsideBand(getPh(resources), traits.tolerablePH),
+      amount: FLORA_PH_STRESS_SEVERITY * outsideBand(ph, traits.tolerablePH),
     },
     {
       key: 'nutrients',
@@ -234,7 +237,7 @@ export function floraStressors(input: FloraVitalityInput): VitalityFactor[] {
 
 /** Income, every channel earned on its reserve density and its stores' share of the Droop limit full stores reach. */
 export function floraBenefits(input: FloraVitalityInput): VitalityFactor[] {
-  const { traits, resources, wellFed, droop, fullDroop, co2HalfSaturation } = input;
+  const { traits, resources, ph, wellFed, droop, fullDroop, co2HalfSaturation } = input;
   const carbon = inorganicCarbon(resources.co2, getDkh(resources.kh, resources.water));
   const earning = (wellFed * droop) / fullDroop;
   return [
@@ -249,7 +252,7 @@ export function floraBenefits(input: FloraVitalityInput): VitalityFactor[] {
     {
       key: 'ph',
       label: 'pH',
-      amount: earning * FLORA_PH_BENEFIT_PEAK * bandComfort(getPh(resources), traits.tolerablePH),
+      amount: earning * FLORA_PH_BENEFIT_PEAK * bandComfort(ph, traits.tolerablePH),
     },
   ];
 }

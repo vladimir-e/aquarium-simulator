@@ -11,6 +11,7 @@
  */
 
 import { produce } from 'immer';
+import type { Conditions } from '../conditions.js';
 import type { Resources, SimulationState } from '../state.js';
 import type { Effect } from '../core/effects.js';
 import { ANIMAL_REPAIR } from '../systems/animal-health.js';
@@ -24,6 +25,7 @@ import { filling, gutRoom, type Pace } from '../systems/digestion.js';
 import { serve } from '../systems/foraging.js';
 import { countDeath } from '../core/deaths.js';
 import { createLog } from '../core/logging.js';
+import { calculateO2Saturation } from '../core/gases.js';
 import { monodFactor } from '../core/kinetics.js';
 import { sum } from '../core/sum.js';
 import { addOrganics, NO_ORGANICS, scaleOrganics, type Organics } from '../core/organics.js';
@@ -67,7 +69,7 @@ export interface LivestockProcessingResult {
 /** The pace every fish in the tank runs at on the oxygen in its water, or on this ω, in `fish` order. */
 export function tankPaces(
   { fish, resources }: Pick<SimulationState, 'fish' | 'resources'>,
-  omega = animalOxygenPace(resources)
+  omega = animalOxygenPace(resources.oxygen, calculateO2Saturation(resources.temperature))
 ): Pace[] {
   return fish.map((f) => ({ ...fishPace(f, resources.temperature), omega }));
 }
@@ -85,7 +87,7 @@ export interface LivestockBreath {
 }
 
 /** The livestock's hour up to where it breathes, on the water the flora fed from: its loads stepped. */
-export function openLivestock(state: SimulationState): (oxygen: number) => LivestockBreath {
+export function openLivestock(state: SimulationState, conditions: Conditions): (oxygen: number) => LivestockBreath {
   const { water, temperature, food, carrion } = state.resources;
   const pecked = peckedShare(state.resources);
   const levels = waterToxins(state.resources);
@@ -96,10 +98,10 @@ export function openLivestock(state: SimulationState): (oxygen: number) => Lives
   const opened = fish.map((f, i) =>
     openFish(f, opening[i], repairAsked(f.budget, fishParams(f), f.health, opening[i].supply, ANIMAL_REPAIR))
   );
-  const colonies = openColonies(state, opening, levels);
+  const colonies = openColonies(state, conditions, opening, levels);
 
   return (oxygen) => {
-    const omega = animalOxygenPace({ oxygen, temperature });
+    const omega = animalOxygenPace(oxygen, conditions.saturation.oxygen);
     const metabolism = processMetabolism(opened, omega);
     const crowd = colonies(omega);
     const rooms = metabolism.hours.map((hour) => gutRoom(hour.fish, hour.pace));
@@ -134,6 +136,7 @@ export function openLivestock(state: SimulationState): (oxygen: number) => Lives
         hours: metabolism.hours,
         fed: metabolism.hours.map((hour, i) => ({ ...hour.fish, gut: addOrganics(hour.fish.gut, meals[i], picks[i]) })),
         resources: breathed,
+        flow: conditions.flow,
         plants: planted.plants,
         tankCapacity: planted.tank.capacity,
         cover: coverSurface(planted),

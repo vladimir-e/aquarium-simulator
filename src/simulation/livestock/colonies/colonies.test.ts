@@ -42,6 +42,7 @@ import {
   huntedColony,
   type ColonySpecies,
 } from './species.js';
+import { tankConditions } from '../../conditions.js';
 const PACE = { tau: 1, supply: 1, omega: 1, stress: NO_STRESS };
 const OPEN = { fill: 0, hunted: { grown: 0, young: 0 } };
 
@@ -439,8 +440,10 @@ describe('fish hunting a colony', () => {
 
   it('feeds each catch to the fish that cleared it: the grown to the angelfish, the young to the neon beside it too', () => {
     const [angel, neon] = [fishRecord({ id: 'angel', species: 'angelfish' }), fishRecord({ id: 'neon' })];
+    const hunted = tank([fed('cherry_shrimp', 60)], (draft) => void (draft.fish = [angel, neon]));
     const { catches } = openColonies(
-      tank([fed('cherry_shrimp', 60)], (draft) => void (draft.fish = [angel, neon])),
+      hunted,
+      tankConditions(hunted),
       [PACE, PACE],
       ZERO_TOXINS
     )(1).close(tank([]), tank([]).resources, [NO_ORGANICS], [NO_ORGANICS]);
@@ -628,8 +631,8 @@ describe('adding and removing a colony', () => {
   it('reads its weight and how full its habitat is off its budget', () => {
     const state = tank([stockColony('pest_snail', 12)]);
     const [colony] = state.colonies;
-    const full = COLONY_SPECIES_DATA.pest_snail.habitatDensity * colonyHabitat(state);
-    expect(habitatFill(colony, colonyHabitat(state))).toBeCloseTo((100 * 12) / full, 10);
+    const full = COLONY_SPECIES_DATA.pest_snail.habitatDensity * colonyHabitat(tankConditions(state), state.plants);
+    expect(habitatFill(colony, colonyHabitat(tankConditions(state), state.plants))).toBeCloseTo((100 * 12) / full, 10);
     expect(colonyMass(stockColony('pest_snail', 24)) / colonyMass(colony)).toBeCloseTo(2, 12);
   });
 });

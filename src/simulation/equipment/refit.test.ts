@@ -3,7 +3,8 @@ import { bloomAt } from '../tests/blooms.js';
 import { addOrganics, NO_ORGANICS, portion, scaleOrganics } from '../core/organics.js';
 import { LEAN, organicsCloseTo } from '../tests/organics.js';
 import { produce } from 'immer';
-import { calculateSurface, calculatePassiveResources } from './passive.js';
+import { tankConditions, type Conditions } from '../conditions.js';
+import { calculateSurface } from './surface.js';
 import { swapFilter, disturbBed, liftHardscape, placeHardscape, rescape, resetHardscape } from './refit.js';
 import { createSimulation } from '../create-simulation.js';
 import type { SimulationState } from '../state.js';
@@ -66,14 +67,12 @@ describe('swapFilter', () => {
     expect(resources).toMatchObject({ surfaceComammox: 1000, surfaceNob: 500, mediaNitrosomonas: 0, mediaComammox: 0, mediaNob: 0 });
   });
 
-  it('settles the flow and air the new filter drives', () => {
+  it('leaves the water moving and aired as the new filter drives it', () => {
     const state = running();
-    const swapped = swapFilter(state, 'sponge').state;
-    const { flow, airFlow } = calculatePassiveResources(swapped);
-    expect(swapped.resources).toMatchObject({ flow, airFlow });
-    expect(swapped.resources.flow).not.toBe(state.resources.flow);
-    expect(state.resources.airFlow).toBe(0);
-    expect(swapped.resources.airFlow).toBeGreaterThan(0);
+    const [before, after] = [state, swapFilter(state, 'sponge').state].map(tankConditions) as [Conditions, Conditions];
+    expect(after.flow).not.toBe(before.flow);
+    expect(before.airFlow).toBe(0);
+    expect(after.airFlow).toBeGreaterThan(0);
   });
 
   it('leaves a filter of the same type where it is', () => {
@@ -151,8 +150,7 @@ describe('hardscape moves', () => {
     const placed = placeHardscape(state, createHardscapeItem('wood', 'driftwood')).state;
 
     expect(placed.resources.surfaceComammox).toBe(1000);
-    expect(placed.resources.surface).toBe(calculateSurface(placed));
-    expect(placed.resources.surface).toBeGreaterThan(calculateSurface(state));
+    expect(calculateSurface(placed)).toBeGreaterThan(calculateSurface(state));
   });
 
   it('refuses a piece the tank has no slot for', () => {
@@ -166,9 +164,8 @@ describe('hardscape moves', () => {
     const lifted = liftHardscape(state, ['rock']).state;
 
     expect(lifted.equipment.hardscape.items).toEqual([]);
-    expect(lifted.resources.surface).toBe(calculateSurface(lifted));
     expect(lifted.resources.surfaceComammox).toBeCloseTo(
-      1000 * (lifted.resources.surface / calculateSurface(state)) * (1 - stirred),
+      1000 * (calculateSurface(lifted) / calculateSurface(state)) * (1 - stirred),
       9
     );
     expect(lifted.resources.waste.grams).toBeGreaterThan(state.resources.waste.grams);
@@ -194,7 +191,6 @@ describe('hardscape moves', () => {
         createHardscapeItem(`rock-${i}`, i === 0 ? 'driftwood' : 'neutral_rock')
       );
       draft.equipment.hardscape.items[0]!.tannins = 0;
-      draft.resources.surface = calculateSurface(draft);
     });
 
   it('stirs one slot of the bed as it stood for each piece lifted together', () => {
@@ -215,7 +211,6 @@ describe('hardscape moves', () => {
     );
     expect(reset.equipment.hardscape.items[0]!.tannins).toBeGreaterThan(0);
     expect(reset.equipment.substrate.organicReserve).toEqual(NO_ORGANICS);
-    expect(reset.resources.surface).toBe(calculateSurface(reset));
     expect(reset.resources.surfaceComammox).toBeLessThan(state.resources.surfaceComammox);
   });
 

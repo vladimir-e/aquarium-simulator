@@ -20,6 +20,7 @@ import { plantRecord } from '../tests/plant.js';
 import { freeCarbon } from '../tests/carbon.js';
 import { droopFactor, fullDroopFactor, stocked, type FloraParams } from '../systems/flora-budget.js';
 import { createSimulation } from '../create-simulation.js';
+import { getPh } from '../core/carbonate.js';
 
 const SPECIES = Object.keys(PLANT_SPECIES_DATA) as PlantSpecies[];
 
@@ -136,9 +137,11 @@ describe('vigour', () => {
 describe('quotas', () => {
   it.each(SPECIES)('leave %s with full stores unharmed at the Droop edge', (species) => {
     const p = plantParams(species);
+    const { resources } = createSimulation({ tankCapacity: 100 });
     const harm = floraStressors({
       traits: plantTraits(species),
-      resources: createSimulation({ tankCapacity: 100 }).resources,
+      resources,
+      ph: getPh(resources),
       wellFed: 1,
       droop: droopFactor(stocked(1, p), p),
       fullDroop: fullDroopFactor(p),

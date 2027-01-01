@@ -1,4 +1,5 @@
 import { produce } from 'immer';
+import { tankConditions } from '../conditions.js';
 import { applyAction, type Action } from '../actions/index.js';
 import { COLONY_KEYS, HABITATS, type Nitrifier } from '../resources/index.js';
 import type { SimulationState } from '../state.js';
@@ -16,7 +17,7 @@ const SETTLED: readonly Nitrifier[] = ['comammox', 'nob'];
 
 /** The tank with both guilds of nitrifiers at a share of what each habitat has room for, as a long-settled one holds them. */
 export function colonised(tank: SimulationState, share = 0.1): SimulationState {
-  const quarters = colonyQuarters(tank);
+  const quarters = colonyQuarters(tank, tankConditions(tank));
   return produce(tank, ({ resources }) => {
     for (const habitat of HABITATS) {
       for (const kind of SETTLED) resources[COLONY_KEYS[habitat][kind]] = share * quarters[habitat].ceiling;

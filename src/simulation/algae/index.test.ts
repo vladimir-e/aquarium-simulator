@@ -69,7 +69,7 @@ describe.each(ALGAE_KINDS)('%s', (kind) => {
     it('reads the day and the hour through its habitat’s gain, and its need against its own edge', () => {
       const lightByHour = Array.from({ length: 24 }, (_, hour) => (hour < 8 ? 40 : 0));
       const gain = 0.8;
-      const light = bloomLight({ light: 40, lightByHour }, gain, traits);
+      const light = bloomLight({ par: 40, dailyLight: dailyLightIntegral(lightByHour) }, gain, traits);
       expect(light.par).toBeCloseTo(40 * gain, 12);
       expect(light.dailyLight).toBeCloseTo(dailyLightIntegral(lightByHour) * gain, 12);
       expect(light.needShare).toBeCloseTo(light.dailyLight / dailyLightEdge(traits), 12);

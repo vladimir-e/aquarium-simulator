@@ -9,6 +9,7 @@
  */
 
 import type { Effect } from '../core/effects.js';
+import type { Conditions } from '../conditions.js';
 import type { Resources, SimulationState } from '../state.js';
 import type { Filter } from '../equipment/filter.js';
 import type { Substrate } from '../equipment/substrate.js';
@@ -67,7 +68,7 @@ export const SETTLING_HALF_TURNOVER = 4;
 export const TRAPPED_SHARE = 0.005;
 
 type DecomposingTank = Pick<SimulationState, 'resources' | 'equipment' | 'tank'>;
-type SettlingTank = { resources: Pick<Resources, 'water' | 'flow'>; equipment: { substrate: Pick<Substrate, 'type'> } };
+type SettlingTank = { resources: Pick<Resources, 'water'>; equipment: { substrate: Pick<Substrate, 'type'> } };
 type StrainedTank = SettlingTank & Pick<SimulationState, 'tank'> & { equipment: { filter: Filter } };
 
 /** How fast rot runs at this temperature, against the reference its rates are quoted at. */
@@ -90,7 +91,7 @@ export function rotRates(
  * alike: a current lifts the rest back into the water, half of it at
  * `SETTLING_HALF_TURNOVER` tank turnovers an hour.
  */
-export function lyingShare({ water, flow }: Pick<Resources, 'water' | 'flow'>): number {
+export function lyingShare(water: number, flow: number): number {
   return water > 0 ? 1 / (1 + flow / water / SETTLING_HALF_TURNOVER) : 0;
 }
 
@@ -99,8 +100,8 @@ export function lyingShare({ water, flow }: Pick<Resources, 'water' | 'flow'>): 
  * fall centimetres a second, so no depth holds them up: what paces them is
  * working into the bed. Nothing settles without a bed, or without water.
  */
-export function settlingRate(tank: SettlingTank): number {
-  return tank.equipment.substrate.type === 'none' ? 0 : SETTLING_RATE * lyingShare(tank.resources);
+export function settlingRate(tank: SettlingTank, flow: number): number {
+  return tank.equipment.substrate.type === 'none' ? 0 : SETTLING_RATE * lyingShare(tank.resources.water, flow);
 }
 
 /** The rate, per hour, the filter strains it out: a share of what each turnover of the tank through it carries past. */
@@ -122,10 +123,11 @@ const isSuspended = (pool: OrganicPool): pool is SuspendedPool => (SUSPENDED_POO
 export function poolShares(
   pool: OrganicPool,
   water: Pick<Resources, 'temperature' | 'oxygen'>,
-  tank: StrainedTank
+  tank: StrainedTank,
+  { flow }: Pick<Conditions, 'flow'>
 ): PoolShares {
   const { aerobic, anaerobic } = rotRates(pool, water);
-  const [settling, trapping] = isSuspended(pool) ? [settlingRate(tank), trappingRate(tank)] : [0, 0];
+  const [settling, trapping] = isSuspended(pool) ? [settlingRate(tank, flow), trappingRate(tank)] : [0, 0];
   const [oxic, anoxic, settled, trapped] = hourlyDraws([aerobic, anaerobic, settling, trapping]);
   return { aerobic: oxic, anaerobic: anoxic, settling: settled, trapping: trapped };
 }
@@ -164,22 +166,23 @@ export function decompose(organics: Organics, shares: PoolShares): PoolHour {
 }
 
 /** mg of O₂ the filter's debris breathes in an hour, by the mg/L of it inside. */
-export function debrisBreath(tank: DecomposingTank): (inside: number) => number {
+export function debrisBreath(tank: DecomposingTank, conditions: Pick<Conditions, 'flow'>): (inside: number) => number {
   const { equipment: { filter: { debris } }, resources: { temperature } } = tank;
   if (debris.carbon <= 0) return () => 0;
-  return (oxygen) => oxygenFor(debris, poolShares('debris', { temperature, oxygen }, tank).aerobic);
+  return (oxygen) => oxygenFor(debris, poolShares('debris', { temperature, oxygen }, tank, conditions).aerobic);
 }
 
 /** Every pool's hour on water the hour leaves at `oxygen` mg/L, and the filter's media at `inFilter`. */
 export function decomposePools(
   tank: DecomposingTank,
+  conditions: Pick<Conditions, 'flow'>,
   oxygen: number,
   inFilter: number
 ): Record<OrganicPool, PoolHour> {
   const { temperature } = tank.resources;
   return mapPools((pool) => {
     const reached = pool === 'debris' ? inFilter : oxygen;
-    return decompose(stockHeld(tank, pool), poolShares(pool, { temperature, oxygen: reached }, tank));
+    return decompose(stockHeld(tank, pool), poolShares(pool, { temperature, oxygen: reached }, tank, conditions));
   });
 }
 
@@ -246,9 +249,9 @@ function poolEffects(pool: OrganicPool, { rotted, settled, trapped, oxygen }: Po
 }
 
 /** The hour's rot, the filter's media standing at `inFilter` mg/L of O₂. */
-export function decomposition(state: SimulationState, oxygen: number, inFilter: number): Effect[] {
+export function decomposition(state: SimulationState, conditions: Pick<Conditions, 'flow'>, oxygen: number, inFilter: number): Effect[] {
   const { water } = state.resources;
-  const hours = decomposePools(state, oxygen, inFilter);
+  const hours = decomposePools(state, conditions, oxygen, inFilter);
   const { septic } = state.equipment.filter;
   const { flushed, held, owed: washedOut } = filterFlush(state, hours.debris);
   const effects = ORGANIC_POOLS.flatMap((pool) => (hours[pool].met.grams > 0 ? poolEffects(pool, hours[pool], water) : []));

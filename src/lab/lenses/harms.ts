@@ -34,7 +34,8 @@ const least = (shares: Partial<Record<ReadingId, number>>): ReadingId => (Object
 /** What a hungry plant has the smallest share of its fill of: the light of its day, the carbon in the water, or warmth it can feed in. */
 function hungersFor(state: SimulationState, at: number): ReadingId {
   const plant = state.plants[at]!;
-  const { co2, kh, water, lightByHour, temperature } = state.resources;
+  const { lightByHour } = state;
+  const { co2, kh, water, temperature } = state.resources;
   const day = dailyLightIntegral(lightByHour);
   const passes = day > 0 ? lightOf(state)[at]!.dailyLight / day : 0;
   const fixer = (par: number): CarbonFixer => plantFixer(plant, par, { supply: 1 });

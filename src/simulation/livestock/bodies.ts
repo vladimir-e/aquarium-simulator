@@ -8,6 +8,7 @@
  */
 
 import { produce } from 'immer';
+import type { Conditions } from '../conditions.js';
 import type { SimulationState, Clutch, Fish } from '../state.js';
 import type { LoneCause } from '../core/causes.js';
 import type { Effect } from '../core/effects.js';
@@ -38,7 +39,7 @@ export interface BodiesProcessingResult {
 }
 
 /** The clutches and broods of the tank an hour leaves, on the water it leaves them in. */
-export function processBodies(state: SimulationState): BodiesProcessingResult {
+export function processBodies(state: SimulationState, conditions: Pick<Conditions, 'saturation'>): BodiesProcessingResult {
   const bred = new Set<string>();
   if (state.fish.length === 0 && state.clutches.length === 0) {
     return { state, effects: [], waste: NO_ORGANICS, bred };
@@ -47,7 +48,7 @@ export function processBodies(state: SimulationState): BodiesProcessingResult {
   let deadEggs = 0;
   let milt = 0;
   const newState = produce(state, (draft) => {
-    deadEggs = tendClutches(draft);
+    deadEggs = tendClutches(draft, conditions);
     milt = layBroods(draft, bred);
   });
 
@@ -62,12 +63,12 @@ export function processBodies(state: SimulationState): BodiesProcessingResult {
 }
 
 /** The hour's losses from every clutch, those developed hatching: the grams of egg left as waste. */
-function tendClutches(draft: SimulationState): number {
+function tendClutches(draft: SimulationState, { saturation }: Pick<Conditions, 'saturation'>): number {
   if (draft.clutches.length === 0) return 0;
 
   const { resources } = draft;
   const { temperature, water } = resources;
-  const omega = animalOxygenPace(resources);
+  const omega = animalOxygenPace(resources.oxygen, saturation.oxygen);
   const paces = tankPaces(draft, omega);
   const mothers = new Map(draft.fish.map((fish) => [fish.id, fish]));
   const hunters = draft.fish.map((fish, i) => hunterOf(fish, paces[i]));

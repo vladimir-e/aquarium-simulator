@@ -19,14 +19,13 @@ import { floorShade } from '../plants/canopy.js';
 import {
   bloomCoverage,
   columnGain,
-  habitatMean,
   placeShare,
   type BloomLight,
   type HabitatPlace,
   type HabitatTank,
 } from './habitat.js';
-import { waterExtinction } from './light-loss.js';
-import { ALGAE, type AlgaeHabitat, type AlgaeKind, type AlgaeTraits } from './traits.js';
+import type { LightLoss } from './light-loss.js';
+import { ALGAE, type AlgaeKind, type AlgaeTraits } from './traits.js';
 import { EMPTY_BLOOM, mapKinds } from './blooms.js';
 
 /** Litres per rate unit of thriving plant: the allelochemicals a healthy planting leaks halve a bloom's assimilation at a dose of its inverse. */
@@ -94,18 +93,19 @@ export function allelopathy(plants: readonly Plant[], litres: number): DebStress
 }
 
 /**
- * The mean PAR over a habitat as a multiple of the PAR at the substrate: the
- * column's mean through the column and on the walls that span it, what the
- * canopy leaves on the floor and the hardscape. The column's mean is read
- * through the water as it stands, so a bloom in it shades itself and the walls.
+ * The mean PAR at each place a bloom can live as a multiple of the PAR at the
+ * floor under no leaf: the column's mean through the column and on the walls
+ * that span it, what the canopy leaves on the floor and the hardscape. The
+ * column's mean is read through the water as it stands, so a bloom in it shades
+ * itself and the walls.
  */
-export function habitatGain(
-  habitat: AlgaeHabitat,
-  tank: Pick<SimulationState, 'tank' | 'equipment' | 'plants' | 'algae'>
-): number {
-  const column = columnGain(calculateTankHeight(tank.tank.capacity), waterExtinction(tank));
-  const underCanopy = 1 - floorShade(tank.plants, tank.tank.capacity);
-  return habitatMean(habitat, tank, { column, walls: column, floor: underCanopy, hardscape: underCanopy });
+export function placeGains(
+  { plants, tank: { capacity } }: Pick<SimulationState, 'plants' | 'tank'>,
+  { extinction }: Pick<LightLoss, 'extinction'>
+): Record<HabitatPlace, number> {
+  const column = columnGain(calculateTankHeight(capacity), extinction);
+  const underCanopy = 1 - floorShade(plants, capacity);
+  return { column, walls: column, floor: underCanopy, hardscape: underCanopy };
 }
 
 /**
@@ -201,7 +201,7 @@ export {
   sunkShare,
 } from './habitat.js';
 export type { BloomLight, BloomRemoval, HabitatPlace, HabitatTank } from './habitat.js';
-export { bloomPass, waterExtinction } from './light-loss.js';
-export type { BloomTank } from './light-loss.js';
+export { bloomPass, lightLoss, waterExtinction } from './light-loss.js';
+export type { BloomTank, LightLoss } from './light-loss.js';
 export { computeAlgaeVitality, buildAlgaeStressors, buildAlgaeBenefits } from '../systems/algae-vitality.js';
 export type { AlgaeVitalityContext } from '../systems/algae-vitality.js';

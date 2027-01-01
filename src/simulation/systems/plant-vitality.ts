@@ -71,14 +71,14 @@ export function plantNitrateEdge(species: PlantSpecies): number {
  * its crown top and GH, and hardiness scales every one of them; nitrate's edge
  * it moves instead.
  */
-export function buildPlantStressors(ctx: PlantVitalityContext): VitalityFactor[] {
+export function buildPlantStressors(ctx: PlantVitalityContext, input = vitalityInput(ctx)): VitalityFactor[] {
   const { plant, resources, waterVolume, light } = ctx;
   const species = PLANT_SPECIES_DATA[plant.species];
 
   return [
     ...hardened(
       [
-        ...floraStressors(vitalityInput(ctx)),
+        ...floraStressors(input),
         {
           key: 'light',
           label: 'Light high',
@@ -102,15 +102,16 @@ export function buildPlantStressors(ctx: PlantVitalityContext): VitalityFactor[]
   ];
 }
 
-export function buildPlantBenefits(ctx: PlantVitalityContext): VitalityFactor[] {
-  return floraBenefits(vitalityInput(ctx));
+export function buildPlantBenefits(ctx: PlantVitalityContext, input = vitalityInput(ctx)): VitalityFactor[] {
+  return floraBenefits(input);
 }
 
 /** A plant's condition over the hour its budget ran, its reserve paying for the repair. Stateless. */
 export function computePlantVitality(ctx: PlantVitalityContext): VitalityResult {
+  const input = vitalityInput(ctx);
   return computeVitality({
-    stressors: buildPlantStressors(ctx),
-    benefits: buildPlantBenefits(ctx),
+    stressors: buildPlantStressors(ctx, input),
+    benefits: buildPlantBenefits(ctx, input),
     condition: ctx.plant.condition,
     healed: pointsHealed(ctx.fluxes.burned.healing, ctx.plant.budget, ctx.params, FLORA_REPAIR),
   });

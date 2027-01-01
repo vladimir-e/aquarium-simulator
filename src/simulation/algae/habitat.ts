@@ -1,10 +1,11 @@
-import type { Resources, SimulationState } from '../state.js';
+import type { Conditions } from '../conditions.js';
+import type { SimulationState } from '../state.js';
 import { HOURS_PER_DAY } from '../core/clock.js';
 import { calculateFloorArea, calculateTankGlassSurface, calculateTankHeight } from '../core/geometry.js';
 import { hourlyDraw, meanOfExp } from '../core/kinetics.js';
 import type { ActionType } from '../actions/types.js';
 import { calculateHardscapeTotalSurface } from '../equipment/hardscape.js';
-import { dailyLightIntegral } from '../equipment/light.js';
+import type { FloorLight } from '../plants/canopy.js';
 import { lyingShare } from '../systems/decomposition.js';
 import { dailyLightEdge } from '../systems/flora.js';
 import { ALGAE, type AlgaeHabitat, type AlgaeKind, type AlgaeTraits } from './traits.js';
@@ -104,10 +105,11 @@ const CM_PER_M = 100;
 /** Share of a bloom that sinks out of a mixed column over an hour, first order: its cells' speed over the depth they fall through, on the share of them the current leaves lying. */
 export function sunkShare(
   { sinkingSpeed }: Pick<AlgaeTraits, 'sinkingSpeed'>,
-  { tank, resources }: Pick<SimulationState, 'tank' | 'resources'>
+  { tank, resources }: Pick<SimulationState, 'tank' | 'resources'>,
+  { flow }: Pick<Conditions, 'flow'>
 ): number {
   const falling = (sinkingSpeed * CM_PER_M) / HOURS_PER_DAY / calculateTankHeight(tank.capacity);
-  return hourlyDraw(falling * lyingShare(resources));
+  return hourlyDraw(falling * lyingShare(resources.water, flow));
 }
 
 /** The share of a habitat that lies at this place, 0–1: none where the habitat has no piece there. */
@@ -133,13 +135,13 @@ export interface BloomLight {
 }
 
 export function bloomLight(
-  resources: Pick<Resources, 'light' | 'lightByHour'>,
+  floor: FloorLight,
   gain: number,
   traits: AlgaeTraits
 ): BloomLight {
-  const dailyLight = dailyLightIntegral(resources.lightByHour) * gain;
+  const dailyLight = floor.dailyLight * gain;
   return {
-    par: resources.light * gain,
+    par: floor.par * gain,
     dailyLight,
     needShare: dailyLight / dailyLightEdge(traits),
   };

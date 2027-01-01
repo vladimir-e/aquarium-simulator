@@ -38,7 +38,7 @@ const unit = (species: PlantSpecies, size = 100): Unit => ({ species, size });
 const planted = (units: readonly Unit[]): Plant[] =>
   units.map(({ species, size }, i) => plantRecord({ id: `u${i}`, species, size }));
 const light = (plants: Unit[]): CanopyLight[] =>
-  canopyLight(planted(plants), BARE);
+  canopyLight(planted(plants), CAPACITY, lightLoss(BARE));
 
 const A_FEW_PERCENT = 3;
 const MIXED: Unit[] = [
@@ -211,7 +211,7 @@ describe('under the blooms', () => {
       draft.algae.greenWater = bloomAt(draft, 'greenWater', greenWater);
       draft.algae.film = bloomAt(draft, 'film', film);
     });
-  const under = (plants: Unit[], tank: SimulationState): CanopyLight[] => canopyLight(planted(plants), tank);
+  const under = (plants: Unit[], tank: SimulationState): CanopyLight[] => canopyLight(planted(plants), CAPACITY, lightLoss(tank));
   const TWO: Unit[] = [unit('monte_carlo', 80), unit('amazon_sword', 80)];
 
   it('carries the lamp to each leaf along its path: the path is the leaf’s share of the lamp', () => {
@@ -269,7 +269,7 @@ describe('plantLightTaken', () => {
   it('is each kind’s take along the canopy’s own path to every leaf, weighted by leaf area', () => {
     const plants = planted(MIXED);
     const state = tank(plants, 40, 30);
-    const paths = canopyLight(plants, state).map(({ path }) => path);
+    const paths = canopyLight(plants, CAPACITY, lightLoss(state)).map(({ path }) => path);
     const leaf = plants.reduce((sum, p) => sum + leafOf(p), 0);
     const taken = plantLightTaken(state);
     for (const kind of ALGAE_KINDS) {

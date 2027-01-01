@@ -4,7 +4,7 @@ import { applyAction } from './index';
 import type { Action, ActionType } from './types';
 import { createSimulation } from '../create-simulation.js';
 import type { SimulationState } from '../state.js';
-import { calculatePassiveResources, scheduledLightHistory } from '../equipment/passive.js';
+import { scheduledLightHistory, tankConditions } from '../conditions.js';
 import { tick } from '../tick.js';
 import { produce } from 'immer';
 import { fishRecord } from '../tests/fish.js';
@@ -156,16 +156,15 @@ describe('applyAction', () => {
       const lit = tick(greenTank());
       const after = changed(lit);
 
-      expect(after.resources.light).toBe(calculatePassiveResources(after).light);
-      expect(after.resources.light).toBeGreaterThan(lit.resources.light);
-      expect(after.resources.lightByHour).toEqual(lit.resources.lightByHour);
+      expect(tankConditions(after).light.floor.par).toBeGreaterThan(tankConditions(lit).light.floor.par);
+      expect(after.lightByHour).toEqual(lit.lightByHour);
     });
 
     it('reads the day through the cleared water at hour zero, the tank having lived none', () => {
       const after = changed(greenTank());
 
-      expect(after.resources.lightByHour).toEqual(scheduledLightHistory(after));
-      expect(after.resources.light).toBe(after.resources.lightByHour[0]);
+      expect(after.lightByHour).toEqual(scheduledLightHistory(after));
+      expect(tankConditions(after).light.floor.par).toBe(after.lightByHour[0]);
     });
   });
 

@@ -21,14 +21,11 @@ import { plantRecord, withBudget, withStores } from '../tests/plant.js';
 import { mapKinds } from '../algae/blooms.js';
 import { plantParams } from '../flora/params.js';
 import { droopFactor, fullDroopFactor, type FloraFluxes } from './flora-budget.js';
+import type { FloorLight } from '../plants/canopy.js';
+import { parHoursToDli } from '../equipment/light.js';
 
 function makePlant(species: PlantSpecies, overrides: Partial<Omit<Plant, 'budget'>> = {}): Plant {
   return plantRecord({ id: `plant_${species}`, species, size: 50, ...overrides });
-}
-
-/** A day of `hours` lit at `par`, the rest dark. */
-function litDay(par: number, hours: number): number[] {
-  return Array.from({ length: 24 }, (_, hour) => (hour < hours ? par : 0));
 }
 
 function makeResources(overrides: ResourceOverrides = {}): Resources {
@@ -36,11 +33,6 @@ function makeResources(overrides: ResourceOverrides = {}): Resources {
     ...emptyOf('water'),
     water: 100,
     temperature: 25,
-    surface: 1000,
-    flow: 100,
-    light: 40,
-    lightByHour: litDay(40, 8),
-    airFlow: 60,
     nitrate: getMassFromPpm(15, 100),
     phosphate: getMassFromPpm(1, 100),
     potassium: getMassFromPpm(7, 100),
@@ -52,6 +44,9 @@ function makeResources(overrides: ResourceOverrides = {}): Resources {
 }
 
 const FULL_LIGHT: CanopyLight = { leaf: 1, top: 1, path: { water: 1, canopy: 1, blooms: mapKinds(() => 1) } };
+
+/** The floor under this much PAR now, on a day of eight hours at 40. */
+const under = (par: number): FloorLight => ({ par, dailyLight: parHoursToDli(40, 8) });
 
 /** An hour its budget paid in full and repaired nothing. */
 const PAID: FloraFluxes = {
@@ -70,7 +65,8 @@ function ctx(
   plant: Plant,
   resources: Resources,
   fluxes: FloraFluxes = PAID,
-  canopy: CanopyLight = FULL_LIGHT
+  canopy: CanopyLight = FULL_LIGHT,
+  floor = under(40)
 ): PlantVitalityContext {
   return {
     plant,
@@ -78,7 +74,7 @@ function ctx(
     fluxes,
     resources,
     waterVolume: resources.water,
-    light: lightAtHeight(unitOf(plant), canopy, resources, 50),
+    light: lightAtHeight(unitOf(plant), canopy, floor, 50),
   };
 }
 
@@ -99,7 +95,6 @@ describe('buildPlantStressors', () => {
   });
 
   it.each<[string, PlantSpecies, (gap: number) => ResourceOverrides]>([
-    ['light', 'anubias', (gap): Partial<Resources> => ({ light: PLANT_SPECIES_DATA.anubias.tolerableLight[1] + gap })],
     ['ph', 'monte_carlo', (gap): ResourceOverrides => ({ ph: PLANT_SPECIES_DATA.monte_carlo.tolerablePH[1] + gap / 4 })],
     ['gh', 'amazon_sword', (gap): Partial<Resources> => ({ gh: getGhMass(PLANT_SPECIES_DATA.amazon_sword.tolerableGH[1] + gap, 100) })],
   ])('charges %s on %s in proportion to the gap outside its range', (key, species, at) => {
@@ -164,17 +159,18 @@ describe('buildPlantStressors', () => {
     const plant = makePlant('amazon_sword');
     const edge = PLANT_SPECIES_DATA.amazon_sword.tolerableLight[1];
     const burnt = (light: number, canopy: Pick<CanopyLight, 'leaf' | 'top'>): number =>
-      factor(buildPlantStressors(ctx(plant, makeResources({ light }), PAID, { ...FULL_LIGHT, ...canopy })), 'light');
+      factor(buildPlantStressors(ctx(plant, makeResources(), PAID, { ...FULL_LIGHT, ...canopy }, under(light))), 'light');
 
     expect(burnt(edge, { leaf: 2, top: 1 })).toBe(0);
+    expect(burnt(edge + 2, { leaf: 1, top: 1 })).toBeCloseTo(2 * burnt(edge + 1, { leaf: 1, top: 1 }), 10);
     expect(burnt(edge, { leaf: 0.5, top: 1.2 })).toBeCloseTo(burnt(edge * 1.2, { leaf: 1, top: 1 }), 12);
     expect(burnt(edge, { leaf: 0.5, top: 1.2 })).toBeCloseTo(burnt(edge, { leaf: 3, top: 1.2 }), 12);
   });
 });
 
 describe('buildPlantBenefits', () => {
-  const total = (plant: Plant, resources = makeResources()): number =>
-    buildPlantBenefits(ctx(plant, resources)).reduce((sum, f) => sum + f.amount, 0);
+  const total = (plant: Plant, resources = makeResources(), floor = under(40)): number =>
+    buildPlantBenefits(ctx(plant, resources, PAID, FULL_LIGHT, floor)).reduce((sum, f) => sum + f.amount, 0);
 
   it('earns on its reserve density and its stores’ Droop limit, and nothing on a burned reserve', () => {
     const plant = makePlant('amazon_sword');
@@ -186,7 +182,7 @@ describe('buildPlantBenefits', () => {
   });
 
   it('earns the same in the dark as in the light: the reserve carries the day', () => {
-    expect(total(makePlant('anubias'), makeResources({ light: 0 }))).toBeCloseTo(total(makePlant('anubias')), 12);
+    expect(total(makePlant('anubias'), makeResources(), under(0))).toBeCloseTo(total(makePlant('anubias')), 12);
   });
 
   it('earns the CO2 channel on the species carbon Monod, so a carpet earns less of it', () => {
@@ -210,15 +206,15 @@ describe('computePlantVitality', () => {
     const plant = makePlant('amazon_sword', { condition: 50 });
     const price = repairPrice(plant.budget, plantParams('amazon_sword'), FLORA_REPAIR);
     const paid = { ...PAID, burned: { ...PAID.burned, healing: 3 * price } };
-    const healed = computePlantVitality(ctx(plant, makeResources({ light: 0 }), paid));
+    const healed = computePlantVitality(ctx(plant, makeResources(), paid));
     expect(healed.breakdown.healed).toBeCloseTo(3, 12);
-    const unhealed = computePlantVitality(ctx(plant, makeResources({ light: 0 })));
+    const unhealed = computePlantVitality(ctx(plant, makeResources()));
     expect(healed.newCondition - unhealed.newCondition).toBeCloseTo(3, 12);
   });
 
   it('costs a fed plant nothing through a scheduled night', () => {
-    const night = makeResources({ light: 0, lightByHour: litDay(90, 12) });
-    const result = computePlantVitality(ctx(makePlant('monte_carlo'), night));
+    const night = { par: 0, dailyLight: parHoursToDli(90, 12) };
+    const result = computePlantVitality(ctx(makePlant('monte_carlo'), makeResources(), PAID, FULL_LIGHT, night));
     expect(result.breakdown.damageRate).toBe(0);
     expect(result.newCondition).toBe(100);
   });

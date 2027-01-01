@@ -65,10 +65,11 @@ import { colonyOrganics, headCount, stockColony } from '../livestock/colonies/bo
 import { airless, underAir } from './air.js';
 import { floraOrganics } from './flora.js';
 import type * as GasExchange from '../systems/gas-exchange.js';
+import type { Conditions } from '../conditions.js';
 
 vi.mock('../systems/gas-exchange.js', async (original) => {
   const actual = await original<typeof GasExchange>();
-  return { ...actual, gasHours: (tank: SimulationState): GasExchange.GasHours => underAir(tank, actual.gasHours(tank)) };
+  return { ...actual, gasHours: (tank: SimulationState, conditions: Conditions): GasExchange.GasHours => underAir(tank, actual.gasHours(tank, conditions)) };
 });
 
 function run(state: SimulationState, hours: number): SimulationState {
@@ -1063,8 +1064,8 @@ describe('carbon mass', () => {
 
     it('trades with the air exactly the CO2 gas exchange moves', () => {
       const opened = openHour(inert);
-      const { state } = opened;
-      const crossing = surfaceExchange(state.resources, gasHours(state), netSource(opened.held));
+      const { state, held } = opened.tank;
+      const crossing = surfaceExchange(state.resources, gasHours(state, opened.conditions), netSource(held));
       const exchanged = netSource(crossing.filter((effect) => effect.cause === 'gas-exchange-co2')).co2;
       expect(exchanged).toBeLessThan(0);
       expect(carbonIn(tick(inert)) - carbonIn(inert)).toBeCloseTo((exchanged * inert.resources.water) / C_TO_CO2_MASS_RATIO / 1000, 12);

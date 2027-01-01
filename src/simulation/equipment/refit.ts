@@ -10,7 +10,7 @@ import { COLONY_KEYS, STOCK_KEYS, stockHeld, STOCKS, type Habitat } from '../res
 import type { SimulationState } from '../state.js';
 import type { FilterType } from './filter.js';
 import { calculateHardscapeTotalSurface, checkHardscapeCapacity, createHardscapeItem, getHardscapeSurface, type HardscapeItem } from './hardscape.js';
-import { calculateAirFlow, calculateCirculation, calculateSurface } from './passive.js';
+import { calculateSurface } from './surface.js';
 import { DEFAULT_SUBSTRATE, replaceSubstrate, type Substrate, type SubstrateType } from './substrate.js';
 
 /** This share of every colony in a habitat. */
@@ -68,8 +68,6 @@ export function swapFilter(state: SimulationState, type: FilterType): Acted {
   const { state: opened, transfers } = openMedia(state, 'setDevice', { biofilm: 1, debris: 1 });
   const fitted = produce(opened, (draft) => {
     draft.equipment.filter.type = type;
-    draft.resources.flow = calculateCirculation(draft);
-    draft.resources.airFlow = calculateAirFlow(draft);
   });
   return { state: fitted, transfers };
 }
@@ -99,7 +97,6 @@ export function placeHardscape(state: SimulationState, item: HardscapeItem): Act
   }
   const placed = produce(state, (draft) => {
     draft.equipment.hardscape.items.push(item);
-    draft.resources.surface = calculateSurface(draft);
   });
   return { state: placed, transfers: book('placeHardscape', 'tannins', tanninsIn([item])) };
 }
@@ -124,7 +121,6 @@ export function liftHardscape(state: SimulationState, ids: readonly string[], ac
     draft.equipment.hardscape.items = draft.equipment.hardscape.items.filter(
       (i) => !ids.includes(i.id)
     );
-    draft.resources.surface = calculateSurface(draft);
   });
   const out = { state: bared, transfers: book(act, 'tannins', -tanninsIn(lifted)) };
   const scraped = andThen(out, () => moveTo(act, bared, thinned(state, 'surface', kept)));
@@ -143,7 +139,6 @@ export function resetHardscape(state: SimulationState): Acted {
   return andThen(liftHardscape(state, items.map((i) => i.id), 'resetHardscape'), (lifted) => ({
     state: produce(lifted, (draft) => {
       draft.equipment.hardscape.items = fresh;
-      draft.resources.surface = calculateSurface(draft);
     }),
     transfers: book('resetHardscape', 'tannins', tanninsIn(fresh)),
   }));
