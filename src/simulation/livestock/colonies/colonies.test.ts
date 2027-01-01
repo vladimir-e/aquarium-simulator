@@ -22,7 +22,7 @@ import { livestockHour } from '../../tests/livestock.js';
 import { growthRate, hatchling, size, stepDeb } from '../../systems/deb.js';
 import { structureOrganics } from '../../systems/reserve.js';
 import { clearance, hunterOf, type Hunter } from '../../systems/predation.js';
-import { waterStressors } from '../../systems/animal-health.js';
+import { animalTank, animalWater, waterStressors } from '../../systems/animal-health.js';
 import { applyAction } from '../../actions/index.js';
 import { filterFlow, type FilterType } from '../../equipment/filter.js';
 import { colonyHabitat, colonyMass, colonyOrganics, habitatFill, headCount, joinColonies, meanAnimal, stockColony, wholeLoss } from './body.js';
@@ -222,7 +222,7 @@ describe('a colony in the tank', () => {
     expect(oxygen).toBeLessThan(start.resources.oxygen / 2);
     const charged = hour.colonies[0].vitality.breakdown.stressors.find(({ key }) => key === 'oxygen')!.amount;
     const { hardiness } = COLONY_SPECIES_DATA.pest_snail;
-    const inWater = waterStressors(COLONY_SPECIES_DATA.pest_snail, hardiness, ZERO_TOXINS, { ...afterUptake.resources, oxygen }, 80);
+    const inWater = waterStressors(COLONY_SPECIES_DATA.pest_snail, hardiness, ZERO_TOXINS, animalWater({ ...afterUptake.resources, oxygen }));
     expect(charged).toBeGreaterThan(0);
     expect(charged).toBeCloseTo(inWater.find(({ key }) => key === 'oxygen')!.amount, 12);
   });
@@ -247,7 +247,7 @@ describe('a shell', () => {
     gh: getGhMass(gh, 80),
   });
   const wear = (resources: SimulationState['resources'], species: ColonySpecies): number =>
-    waterStressors(COLONY_SPECIES_DATA[species], 0.5, ZERO_TOXINS, resources, 80).find(({ key }) => key === 'shell')!.amount;
+    waterStressors(COLONY_SPECIES_DATA[species], 0.5, ZERO_TOXINS, animalWater(resources)).find(({ key }) => key === 'shell')!.amount;
 
   it('holds in hard buffered water and wears faster the softer, the less buffered and the more acid the water', () => {
     expect(calciteSaturation(water(5, 7))).toBeGreaterThan(1);
@@ -453,7 +453,8 @@ describe('fish hunting a colony', () => {
     const hunted = tank([fed('cherry_shrimp', 60)], (draft) => void (draft.fish = [angel, neon]));
     const opened = openColonies(hunted, tankConditions(hunted), hunted.fish.map((fish) => fishHunter(fish, REFERENCE)), ZERO_TOXINS);
     const fasting = respondColonies(opened, 1).colonies.map((colony) => ({ ...colony, food: NO_ORGANICS, carrion: NO_ORGANICS }));
-    const { catches } = closeColonies(tank([]), opened, fasting, tank([]).resources);
+    const bare = tank([]);
+    const { catches } = closeColonies(bare, opened, fasting, animalTank(bare.resources, bare, { flow: 0 }));
     const [young, grown] = catches.map(({ bites }) => Object.fromEntries(bites.map(({ hunter, litres }) => [hunter, litres])));
     expect(young.angel).toBeGreaterThan(0);
     expect(young.neon).toBeGreaterThan(0);
@@ -576,7 +577,7 @@ describe('fish hunting a colony', () => {
 describe('a shrimp in the water', () => {
   const charge = (species: ColonySpecies, key: string, resources: SimulationState['resources'], load = ZERO_TOXINS): number => {
     const traits = COLONY_SPECIES_DATA[species];
-    return waterStressors(traits, traits.hardiness, load, resources, 80).find((f) => f.key === key)!.amount;
+    return waterStressors(traits, traits.hardiness, load, animalWater(resources)).find((f) => f.key === key)!.amount;
   };
   const atGh = (gh: number): SimulationState['resources'] => ({ ...tank([]).resources, gh: getGhMass(gh, 80) });
 

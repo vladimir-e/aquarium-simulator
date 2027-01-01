@@ -4,6 +4,7 @@ import {
   computePlantVitality,
   floraBenefits,
   floraStressors,
+  floraWater,
   CO2_BENEFIT_PEAK,
   DROOP_EDGE,
   FLORA_STARVATION_SEVERITY,
@@ -19,7 +20,6 @@ import { maxReserveDensity, repairPrice } from './reserve.js';
 import type { VitalityFactor, VitalityResult } from './vitality.js';
 import { ALGAE, ALGAE_KINDS } from '../algae/traits.js';
 import { mapKinds } from '../algae/blooms.js';
-import { getPh } from '../core/carbonate.js';
 import { monodFactor } from '../core/kinetics.js';
 import { createSimulation } from '../create-simulation.js';
 import { parHoursToDli } from '../equipment/light.js';
@@ -34,10 +34,9 @@ import { withPh, type ResourceOverrides } from '../tests/resources.js';
 
 describe('the channels a plant and a bloom share', () => {
   const resources = { ...createSimulation({ tankCapacity: 100 }).resources, temperature: 25, co2: 4 };
-  const input = (overrides: Partial<FloraExposure> = {}): FloraExposure => ({
+  const input = (overrides: Partial<FloraExposure> = {}, water = resources): FloraExposure => ({
     traits: plantTraits('amazon_sword'),
-    resources,
-    ph: getPh(overrides.resources ?? resources),
+    ...floraWater(water),
     wellFed: 1,
     droop: 1,
     fullDroop: 1,
@@ -66,7 +65,7 @@ describe('the channels a plant and a bloom share', () => {
   it('earns on reserve density and the share of its full stores’ Droop limit, and CO₂ on the feeder’s own half-saturation', () => {
     const acid = { ...resources, kh: -1e15 };
     const earned = (overrides: Partial<FloraExposure>): number =>
-      amount(floraBenefits(input({ resources: acid, ...overrides })), 'co2');
+      amount(floraBenefits(input(overrides, acid)), 'co2');
     expect(earned({})).toBeCloseTo(CO2_BENEFIT_PEAK * monodFactor(4, 3), 12);
     expect(earned({ wellFed: 0.5, droop: 0.6 })).toBeCloseTo(earned({}) * 0.5 * 0.6, 12);
     for (const full of [0.57, 0.73]) {
@@ -81,7 +80,10 @@ describe('the channels a plant and a bloom share', () => {
     const earned = (bicarbonateAffinity: number, dkh: number): number =>
       amount(
         floraBenefits(
-          input({ traits: { ...plantTraits('amazon_sword'), bicarbonateAffinity }, resources: { ...resources, kh: getKhMass(dkh, resources.water) } })
+          input(
+            { traits: { ...plantTraits('amazon_sword'), bicarbonateAffinity } },
+            { ...resources, kh: getKhMass(dkh, resources.water) }
+          )
         ),
         'co2'
       );
@@ -131,7 +133,7 @@ const lived = (
   canopy: CanopyLight = FULL_LIGHT,
   floor = under(40)
 ): VitalityResult =>
-  computePlantVitality(plant, { params: plantParams(plant.species), fluxes, resources }, lightAtHeight(unitOf(plant), canopy, floor, 50));
+  computePlantVitality(plant, { params: plantParams(plant.species), fluxes, ...floraWater(resources) }, lightAtHeight(unitOf(plant), canopy, floor, 50));
 
 const stressors = (...hour: Parameters<typeof lived>): VitalityFactor[] => lived(...hour).breakdown.stressors;
 const benefits = (...hour: Parameters<typeof lived>): VitalityFactor[] => lived(...hour).breakdown.benefits;
@@ -289,7 +291,7 @@ describe.each(ALGAE_KINDS)('the condition of %s', (kind) => {
   const fed: AlgaeState = { budget: stocked(2, params), condition: 100 };
   const water = { ...createSimulation({ tankCapacity: 100 }).resources, temperature: 25, co2: 4 };
   const lived = (bloom = fed, { fluxes = PAID, resources = water }: Partial<FloraHour> = {}): VitalityResult =>
-    computeBloomVitality(bloom, { params, fluxes, resources }, traits);
+    computeBloomVitality(bloom, { params, fluxes, ...floraWater(resources) }, traits);
 
   const sum = (factors: { amount: number }[]): number => factors.reduce((total, f) => total + f.amount, 0);
 

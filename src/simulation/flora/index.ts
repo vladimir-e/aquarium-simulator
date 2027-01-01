@@ -15,6 +15,7 @@ import { sum } from '../core/sum.js';
 import { ALGAE, sunkShare } from '../algae/index.js';
 import { getPpm } from '../resources/index.js';
 import { stepFlora } from '../systems/flora-budget.js';
+import { floraWater } from '../systems/flora-vitality.js';
 import { netSource } from '../systems/gas-exchange.js';
 import { tankPools } from '../systems/nutrients.js';
 import { carbonGases } from '../systems/photosynthesis.js';
@@ -130,8 +131,9 @@ export function respond(ready: OpenFlora, { oxygen }: Levels): FloraResponse {
 
 /** Condition moves, tissue is shed, the dead go, offshoots are cut loose and spores land. */
 export function close(tank: SimulationState, { resources }: OpenFlora, response: FloraResponse): FloraProcessingResult {
-  const plants = response.plants.map((unit) => judgePlant(unit, resources));
-  const blooms = response.blooms.map((unit) => judgeBloom(unit, resources));
+  const water = floraWater(resources);
+  const plants = response.plants.map((unit) => judgePlant(unit, water));
+  const blooms = response.blooms.map((unit) => judgeBloom(unit, water));
   return {
     state: produce(tank, (draft) => {
       replant(draft, plants);

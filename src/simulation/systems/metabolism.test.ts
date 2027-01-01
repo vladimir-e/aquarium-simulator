@@ -16,7 +16,7 @@ import { appetite, digest, energyYield, gutCapacity, type Pace } from './digesti
 import { TOXINS, ZERO_TOXINS, type ToxinVector } from '../livestock/toxins.js';
 import { NUTRIENTS, WASTE_NUTRIENTS } from '../core/nutrients.js';
 import { fishHardiness, toxinEdges } from '../livestock/tolerance.js';
-import { waterStressors } from './animal-health.js';
+import { animalWater, waterStressors } from './animal-health.js';
 import { createSimulation } from '../create-simulation.js';
 import type { Fish } from '../state.js';
 import { MW_C, MW_CO2, MW_NH3, MW_NO3, MW_O2, O2_PER_RESERVE_BURNED } from '../core/chemistry.js';
@@ -91,7 +91,7 @@ describe('loadStress', () => {
       loadedWith(load, fishRecord({ species: 'angelfish', hardinessOffset: 0.1 })),
     ];
     for (const fish of fishes) {
-      const charged = waterStressors(FISH_SPECIES_DATA[fish.species], fishHardiness(fish), fish.load, resources, resources.water);
+      const charged = waterStressors(FISH_SPECIES_DATA[fish.species], fishHardiness(fish), fish.load, animalWater(resources));
       const folds = sum(
         TOXINS.map((t) => charged.find((factor) => factor.key === t)!.amount / TOXIN_STRESS_SEVERITY[t])
       );
@@ -164,7 +164,6 @@ describe('liveHour', () => {
     for (const fish of [...guts, { ...fed, health: 40 }]) {
       const hour = liveHour(fish, REFERENCE, 1e-5);
       expect(hour.feces.grams).toBeCloseTo(hour.fluxes.feces, 15);
-      expect(hour.excreted.grams).toBeCloseTo(hour.fluxes.excreted, 15);
       expect(addOrganics(held(hour.fish), hour.feces, hour.excreted, portion(FISH_COMPOSITION, hour.burned))).toEqual(
         organicsCloseTo(held(fish), 12)
       );

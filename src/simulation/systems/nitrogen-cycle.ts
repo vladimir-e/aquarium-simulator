@@ -65,7 +65,7 @@ import {
   type Habitat,
   type Nitrifier,
 } from '../resources/index.js';
-import { debrisBreath, openRot, rotIn, type OpenRot, type Pools, type Rot } from './decomposition.js';
+import { debrisBreath, openRot, rotIn, type MicrobeTank, type OpenRot, type Rot } from './decomposition.js';
 import {
   besideAcid,
   besideAmmonia,
@@ -105,6 +105,12 @@ function colonyMaximum(kind: Nitrifier, population: number, temperature: number)
 /** Every kind that draws on the nitrite: NOB, and the ammonia oxidiser that finishes its own. */
 const NITRITE_OXIDISERS = ['nob', 'comammox'] as const;
 type NitriteOxidiser = (typeof NITRITE_OXIDISERS)[number];
+
+/** Each kind's place in a list of them, which is where whatever is worked out along that list keeps its figure. */
+const placesIn = <K extends string>(kinds: readonly K[]): Record<K, number> =>
+  Object.fromEntries(kinds.map((kind, place) => [kind, place])) as Record<K, number>;
+const AMMONIA_PLACES = placesIn(AMMONIA_OXIDISERS);
+const NITRITE_PLACES = placesIn(NITRITE_OXIDISERS);
 
 /** ppm of nitrite at which each runs at half rate. */
 const NITRITE_HALF_SATURATION: Record<NitriteOxidiser, number> = {
@@ -195,17 +201,18 @@ function drawAt({ flow, maxima, ammoniaHalves, nitriteHalves }: Vigour, tank: Su
   capacity.nob *= besideAmmonia('nob', freeAmmonia);
   // The comammox's second step runs on the same cells as their first and so at the same pace.
   const clearing: Record<NitriteOxidiser, number> = { nob: capacity.nob, comammox: capacity.comammox * SECOND_STEP.comammox };
-  const [nob, comammox] = monodUptakes(
+  const finished = monodUptakes(
     tank.nob * flow + ammonia * NH3_TO_NO2_MASS_RATIO,
     NITRITE_OXIDISERS.map((kind) => clearing[kind]),
     nitriteHalves
   );
+  const cleared = { nob: finished[NITRITE_PLACES.nob], comammox: finished[NITRITE_PLACES.comammox] };
   return {
     capacity,
-    oxidised: { nitrosomonas: taken[0], comammox: taken[1] },
+    oxidised: { nitrosomonas: taken[AMMONIA_PLACES.nitrosomonas], comammox: taken[AMMONIA_PLACES.comammox] },
     ammonia,
-    cleared: { nob, comammox },
-    nitrite: nob + comammox,
+    cleared,
+    nitrite: cleared.nob + cleared.comammox,
     freeAmmonia,
   };
 }
@@ -270,10 +277,10 @@ export interface Nitrified {
   nitriteProduced: number;
   /** mg NO₂⁻, what both the ammonia oxidisers and the nitrite oxidisers took */
   nitriteConsumed: number;
-  /** The colonies of each habitat apart: what they took of the ammonia, the nitrite and the oxygen. */
-  taken: Record<Habitat, Pick<Draw, 'ammonia' | 'cleared'> & { oxygen: Breath }>;
+  /** The colonies of each habitat apart: what they took of the ammonia, the nitrite, and the oxygen they breathed. */
+  taken: Record<Habitat, Pick<Draw, 'ammonia' | 'cleared'> & { breathed: Breath }>;
   /** mg/L of O₂ where each colony sits, and what rots beside it. */
-  oxygen: Record<Habitat, number>;
+  inside: Record<Habitat, number>;
   /** What slowed each colony where it sits. */
   inhibitors: Record<Habitat, Inhibitors>;
   /** mg each colony could have put through on the oxygen it had, beside those inhibitors. */
@@ -402,9 +409,9 @@ export function nitrifyAt(
     nitriteConsumed: acrossHabitats(hour, 'nitrite'),
     taken: mapHabitats((habitat) => {
       const { draw, inside } = hour[habitat];
-      return { ammonia: draw.ammonia, cleared: draw.cleared, oxygen: breathOf(draw, crews[habitat].upkeep, inside) };
+      return { ammonia: draw.ammonia, cleared: draw.cleared, breathed: breathOf(draw, crews[habitat].upkeep, inside) };
     }),
-    oxygen: mapHabitats((habitat) => hour[habitat].inside),
+    inside: mapHabitats((habitat) => hour[habitat].inside),
     inhibitors: mapHabitats((habitat) => ({ freeAmmonia: hour[habitat].draw.freeAmmonia, nitrousAcid: hourWater.nitrousAcid, ph })),
     capacity: mapNitrifiers((kind) => mapHabitats((habitat) => hour[habitat].draw.capacity[kind])),
     utilization: mapNitrifiers((kind) => mapHabitats((habitat) => utilization[habitat][kind])),
@@ -417,8 +424,8 @@ export const onFilterFlow = (opened: OpenNitrifiers, flow: number): Nitrifiers =
   quarters: { ...opened.quarters, media: { ...opened.quarters.media, flow } },
 });
 
-/** The nitrifiers on a tank's `pools`, sharing the media's oxygen with the rot there. */
-export const nitrifyPools = (opened: OpenNitrifiers, rot: Rot, { resources, equipment }: Pools, oxygen: number): Nitrified =>
+/** The nitrifiers in this tank, sharing the media's oxygen with the rot there. */
+export const nitrifyBeside = (opened: OpenNitrifiers, rot: Rot, { resources, equipment }: MicrobeTank, oxygen: number): Nitrified =>
   nitrifyAt(
     onFilterFlow(opened, rot.filterFlow),
     { ammonia: resources.ammonia, nitrite: resources.nitrite, ph: getPh(resources) },
@@ -440,7 +447,7 @@ export const openMicrobes = (state: SimulationState, conditions: Pick<Conditions
 /** The nitrifiers' hour on a whole tank as it stands. */
 export function nitrifyTank(state: SimulationState, conditions: Pick<Conditions, 'surface' | 'flow'>, oxygen: number): Nitrified {
   const { nitrifiers, rot } = openMicrobes(state, conditions);
-  return nitrifyPools(nitrifiers, rotIn(rot, state), state, oxygen);
+  return nitrifyBeside(nitrifiers, rotIn(rot, state), state, oxygen);
 }
 
 /**
@@ -461,7 +468,7 @@ export function nitrifyAtRest(
     0,
     (standing) => ({
       standing,
-      ...nitrifyPools(ready.nitrifiers, rot, { resources: { ...resources, ammonia: standing + load }, equipment }, oxygen),
+      ...nitrifyBeside(ready.nitrifiers, rot, { resources: { ...resources, ammonia: standing + load }, equipment }, oxygen),
     }),
     ({ standing, ammoniaConsumed }) => standing + load - ammoniaConsumed,
     () => load
@@ -471,19 +478,19 @@ export function nitrifyAtRest(
 /** What an hour's oxidising takes from `water` litres and leaves in them. */
 export const oxidation = ({ taken }: Pick<Nitrified, 'taken'>, water: number): Effect[] =>
   HABITATS.flatMap((habitat) => {
-    const { ammonia, cleared, oxygen } = taken[habitat];
+    const { ammonia, cleared, breathed } = taken[habitat];
     const aob = { cause: 'nitrogen-cycle-aob', part: habitat } as const;
     return [
       ...moved('ammonia', -ammonia, aob),
       ...moved('nitrite', ammonia * NH3_TO_NO2_MASS_RATIO, aob),
-      ...moved('oxygen', -getPpm(oxygen.aob, water), aob),
+      ...moved('oxygen', -getPpm(breathed.aob, water), aob),
       ...moved('kh', alkalinityMoved(ammonia / MW_NH3, PROTONS_PER_N.nitrify), aob),
       ...NITRITE_OXIDISERS.flatMap((kind) => {
         const by = { cause: `nitrogen-cycle-${kind}`, part: habitat } as const;
         return [
           ...moved('nitrite', -cleared[kind], by),
           ...moved('nitrate', cleared[kind] * NO2_TO_NO3_MASS_RATIO, by),
-          ...moved('oxygen', -getPpm(oxygen[kind], water), by),
+          ...moved('oxygen', -getPpm(breathed[kind], water), by),
         ];
       }),
     ];

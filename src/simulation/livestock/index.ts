@@ -17,7 +17,7 @@ import { monodFactor } from '../core/kinetics.js';
 import { createLog } from '../core/logging.js';
 import { addOrganics, NO_ORGANICS, scaleOrganics, sumOrganics } from '../core/organics.js';
 import { sum } from '../core/sum.js';
-import { ANIMAL_REPAIR, type AnimalTank } from '../systems/animal-health.js';
+import { ANIMAL_REPAIR, animalTank } from '../systems/animal-health.js';
 import { clutchesWithMothers, developClutch } from '../systems/clutch.js';
 import { filling, gutRoom } from '../systems/digestion.js';
 import { fishParams, worthInFish } from '../systems/fish-body.js';
@@ -141,21 +141,12 @@ export function respond(ready: OpenLivestock, { oxygen }: Levels): LivestockResp
  * what they caught of the fish and of the colonies.
  */
 export function close(afterFlora: SimulationState, ready: OpenLivestock, response: LivestockResponse): LivestockProcessingResult {
-  const { conditions } = ready;
-  const breathed = { ...ready.resources, oxygen: response.oxygen };
-  const { water } = breathed;
-  const surroundings: AnimalTank = {
-    resources: breathed,
-    flow: conditions.flow,
-    plants: afterFlora.plants,
-    waterVolume: water,
-    tankCapacity: afterFlora.tank.capacity,
-  };
+  const surroundings = animalTank({ ...ready.resources, oxygen: response.oxygen }, afterFlora, ready.conditions);
 
   const hunters = response.fish.map(({ found, hour }) => fishHunter(found, hour.pace));
-  const fish = stalk(response.fish, hunters, coverSurface(afterFlora), water).map((one) => judgeFish(one, surroundings));
+  const fish = stalk(response.fish, hunters, coverSurface(afterFlora), ready.resources.water).map((one) => judgeFish(one, surroundings));
   const [alive, dead] = [fish.filter(({ isDead }) => !isDead), fish.filter(({ isDead }) => isDead)];
-  const crowded = closeColonies(afterFlora, ready.colonies, response.colonies, breathed);
+  const crowded = closeColonies(afterFlora, ready.colonies, response.colonies, surroundings);
 
   const living = new Set(alive.map(({ found }) => found.id));
   const broods = broodsCarried(response.clutches);

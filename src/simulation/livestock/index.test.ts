@@ -15,7 +15,7 @@ import { FISH_COMPOSITION } from '../systems/fish-body.js';
 import { ofFood } from '../tests/organics.js';
 import { carrying, fishRecord, saturated } from '../tests/fish.js';
 import { livestockHour } from '../tests/livestock.js';
-import { waterStressors } from '../systems/animal-health.js';
+import { animalWater, waterStressors } from '../systems/animal-health.js';
 import { fishHardiness } from './tolerance.js';
 import { FISH_SPECIES_DATA, speciesPace } from './species.js';
 import { loadFish, waterToxins } from '../systems/toxicokinetics.js';
@@ -146,7 +146,7 @@ describe('toxin loads', () => {
     expect(result.state.fish.map((fish) => fish.load)).toEqual(loaded.map((fish) => fish.load));
     const { resources } = state;
     loaded.forEach((fish, i) => {
-      const read = waterStressors(FISH_SPECIES_DATA[fish.species], fishHardiness(fish), fish.load, resources, resources.water);
+      const read = waterStressors(FISH_SPECIES_DATA[fish.species], fishHardiness(fish), fish.load, animalWater(resources));
       for (const toxin of TOXINS) {
         expect(charge(result.fish[i].vitality, toxin)).toBe(read.find((factor) => factor.key === toxin)!.amount);
       }

@@ -4,6 +4,7 @@ import { repairAsked, repairPrice, starvation } from './reserve.js';
 import { fishParams } from './fish-body.js';
 import type { VitalityResult } from './vitality.js';
 import {
+  animalTank,
   ANIMAL_REPAIR,
   OXYGEN_BENEFIT_PEAK,
   OXYGEN_STRESS_SEVERITY,
@@ -101,14 +102,12 @@ function vitality(
   resources: ResourceOverrides = {},
   {
     plants = [],
-    water = resources.water ?? 100,
     capacity = 100,
     flow = 100,
     repairs = false,
     ages = false,
   } = {} as {
     plants?: Plant[];
-    water?: number;
     capacity?: number;
     flow?: number;
     repairs?: boolean;
@@ -121,7 +120,7 @@ function vitality(
   return computeFishVitality(
     record,
     hourOf(record, repairs ? asked(record, REFERENCE) : 0),
-    { resources: tank, flow, plants, waterVolume: water, tankCapacity: capacity }
+    animalTank(tank, { plants, tank: { capacity, hardscapeSlots: 0 } }, { flow })
   );
 }
 
@@ -136,7 +135,7 @@ interface Circulating {
 }
 
 const flowStressOf = (species: FishSpecies, { flow, water, capacity = water }: Circulating): number =>
-  stressorAmount(vitality({ species }, { water }, { water, capacity, flow }), 'flow');
+  stressorAmount(vitality({ species }, { water }, { capacity, flow }), 'flow');
 
 describe('stressors', () => {
   it('are all zero in ideal water', () => {
@@ -529,7 +528,7 @@ describe('repair', () => {
     expect(vitality({ ...fish, budget: { ...fish.budget, reserve: 0 } }, {}, { repairs: true }).breakdown.healed).toBe(0);
     const record = fishRecord(fish);
     const breathless = liveHour(record, { ...REFERENCE, omega: 0 }, asked(record, REFERENCE));
-    const v = computeFishVitality(record, breathless, { resources: makeResources(), flow: 100, plants: [], waterVolume: 100, tankCapacity: 100 });
+    const v = computeFishVitality(record, breathless, animalTank(makeResources(), { plants: [], tank: { capacity: 100, hardscapeSlots: 0 } }, { flow: 100 }));
     expect(v.breakdown.healed).toBe(0);
   });
 });

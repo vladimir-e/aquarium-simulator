@@ -106,8 +106,8 @@ export function landCells(
   return mapHabitats((habitat) => (open > 0 ? room[habitat] * hourlyDraw((adrift * reach[habitat]) / open) : 0));
 }
 
-/** What the colonies' turnover reads of the nitrifiers. */
-type Settled = Pick<Nitrifiers, 'water' | 'temperature' | 'colonies' | 'quarters'>;
+/** The colonies in the quarters they live in, and the water between them. */
+type QuarteredColonies = Pick<Nitrifiers, 'water' | 'temperature' | 'colonies' | 'quarters'>;
 
 /** One colony's hour, in bacteria units. */
 export interface NitrifierHour {
@@ -125,8 +125,8 @@ export interface NitrifierHour {
  * its share of what is adrift.
  */
 export function colonyHour(
-  { oxygen, inhibitors, utilization }: Pick<Nitrified, 'oxygen' | 'inhibitors' | 'utilization'>,
-  { water, temperature, colonies, quarters }: Settled
+  { inside, inhibitors, utilization }: Pick<Nitrified, 'inside' | 'inhibitors' | 'utilization'>,
+  { water, temperature, colonies, quarters }: QuarteredColonies
 ): NitrifierHour[] {
   const seeding = calculateSeeding(water);
   return GUILDS.flatMap((guild) => {
@@ -151,7 +151,7 @@ export function colonyHour(
           ...calculateColonyFlows(
             colonies[key],
             utilization[kind][habitat],
-            colonyRates(kind, temperature, oxygen[habitat], inhibitors[habitat]),
+            colonyRates(kind, temperature, inside[habitat], inhibitors[habitat]),
             quarters[habitat].ceiling,
             held[habitat] - colonies[key]
           ),
@@ -162,7 +162,7 @@ export function colonyHour(
 }
 
 /** What every colony gains and loses over the hour it oxidised so. */
-export const turnover = (nitrifiers: Settled, hour: Nitrified): Effect[] =>
+export const turnover = (nitrifiers: QuarteredColonies, hour: Nitrified): Effect[] =>
   colonyHour(hour, nitrifiers).flatMap(({ key, growth, death, drift }) => [
     ...moved(key, growth, { cause: 'nitrogen-cycle-growth' }),
     ...moved(key, -death, { cause: 'nitrogen-cycle-death' }),

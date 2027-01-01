@@ -77,7 +77,7 @@ const carriedIn = ({ taken }: Nitrified, habitat: Habitat): number => taken[habi
 
 /** mg of O₂ a guild breathed, its upkeep and its oxidation together. */
 const breathedBy = ({ taken }: Nitrified, guild: Guild): number =>
-  sum(HABITATS.map((habitat) => taken[habitat].oxygen[guild] + (guild === 'aob' ? taken[habitat].oxygen.comammox : 0)));
+  sum(HABITATS.map((habitat) => taken[habitat].breathed[guild] + (guild === 'aob' ? taken[habitat].breathed.comammox : 0)));
 
 /** What the hour moved of a stock. */
 const movedOf = (hour: Nitrified, resource: ScalarStock): number =>
@@ -168,9 +168,9 @@ describe('a habitat on a finite delivery', () => {
         const spent =
           sum(NITRIFIERS.map((kind) => drawn(hour, kind, 'media') * OXYGEN_PER[kind])) +
           carriedIn(hour, 'media') * O2_PER_NO2_OXIDIZED +
-          upkeep(colonies.mediaComammox + colonies.mediaNob, hour.oxygen.media);
+          upkeep(colonies.mediaComammox + colonies.mediaNob, hour.inside.media);
         expect(spent).toBeGreaterThan(0);
-        expect((flow * (AMPLE_O2 - hour.oxygen.media)) / spent).toBeCloseTo(1, 4);
+        expect((flow * (AMPLE_O2 - hour.inside.media)) / spent).toBeCloseTo(1, 4);
       }
     }
   });
@@ -178,7 +178,7 @@ describe('a habitat on a finite delivery', () => {
   it('smothers a colony without a step as its flow runs down to none, fed or idle', () => {
     for (const ammonia of [0, 50]) {
       const at = (flow: number): { oxygen: number; death: number } => {
-        const oxygen = on(flow, { ammonia }).oxygen.media;
+        const oxygen = on(flow, { ammonia }).inside.media;
         return { oxygen, death: colonyRates('comammox', REF, oxygen).deathRate };
       };
       const still = at(0);
@@ -202,7 +202,7 @@ describe('a habitat on a finite delivery', () => {
   });
 
   it('holds less oxygen inside than the tank, climbing toward it with the flow', () => {
-    const inside = FLOWS.map((flow) => on(flow, { ammonia: 500 }).oxygen.media);
+    const inside = FLOWS.map((flow) => on(flow, { ammonia: 500 }).inside.media);
     expect(inside.every((level, i) => level < AMPLE_O2 && (i === 0 || level > inside[i - 1]!))).toBe(true);
   });
 
@@ -264,17 +264,17 @@ describe('habitats on one water', () => {
     };
     for (const habitat of HABITATS) {
       const { flow } = quarters[habitat];
-      const { ammonia: ammoniaTaken, oxygen: breathedHere } = hour.taken[habitat];
+      const { ammonia: ammoniaTaken, breathed: breathedHere } = hour.taken[habitat];
       expect(ammoniaTaken / (took('nitrosomonas', habitat) + took('comammox', habitat))).toBeCloseTo(1, 10);
-      expect((flow * (AMPLE_O2 - hour.oxygen[habitat])) / sum(Object.values(breathedHere))).toBeCloseTo(1, 6);
+      expect((flow * (AMPLE_O2 - hour.inside[habitat])) / sum(Object.values(breathedHere))).toBeCloseTo(1, 6);
       const breathed =
         sum(
           NITRIFIERS.map(
-            (kind) => took(kind, habitat) * OXYGEN_PER[kind] + upkeep(everywhere[COLONY_KEYS[habitat][kind]], hour.oxygen[habitat])
+            (kind) => took(kind, habitat) * OXYGEN_PER[kind] + upkeep(everywhere[COLONY_KEYS[habitat][kind]], hour.inside[habitat])
           )
         ) + carriedIn(hour, habitat) * O2_PER_NO2_OXIDIZED;
       expect(took('comammox', habitat)).toBeGreaterThan(0);
-      expect((flow * (AMPLE_O2 - hour.oxygen[habitat])) / breathed).toBeCloseTo(1, 6);
+      expect((flow * (AMPLE_O2 - hour.inside[habitat])) / breathed).toBeCloseTo(1, 6);
 
       const ammonia = getPpm(water.ammonia - hour.ammoniaConsumed, W);
       const nitrite = getPpm(water.nitrite + hour.nitriteProduced - hour.nitriteConsumed, W);
@@ -1172,13 +1172,13 @@ describe('nitrification', () => {
       for (const ammonia of [0, ppmToMass(5)]) {
         const state = createTestState({ ammonia, surfaceComammox: 100 });
         const { temperature, water } = state.resources;
-        const { oxygen } = nitrify(
+        const { inside } = nitrify(
           { ammonia, nitrite: 0, water, temperature, ph: getPh(state.resources) },
           state.resources,
           quartersIn(state, tankConditions(state)),
           state.resources.oxygen
         );
-        expect(thinned(state)).toBeCloseTo(-100 * colonyRates('comammox', temperature, oxygen.surface).deathRate, 12);
+        expect(thinned(state)).toBeCloseTo(-100 * colonyRates('comammox', temperature, inside.surface).deathRate, 12);
       }
     });
   });

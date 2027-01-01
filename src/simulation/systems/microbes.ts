@@ -7,14 +7,14 @@
 import type { Effect } from '../core/effects.js';
 import type { SimulationState } from '../state.js';
 import type { Levels, Opened } from '../system.js';
-import { decomposition, rotIn, type Pools } from './decomposition.js';
+import { decomposition, rotIn, type MicrobeTank } from './decomposition.js';
 import { turnover } from './nitrifier-colonies.js';
-import { nitrifyPools, onFilterFlow, openMicrobes, oxidation, type Nitrified, type OpenMicrobes } from './nitrogen-cycle.js';
+import { nitrifyBeside, onFilterFlow, openMicrobes, oxidation, type Nitrified, type OpenMicrobes } from './nitrogen-cycle.js';
 
 /** What the microbes meet at one trial of the hour's balance. */
 export interface MicrobeLevels extends Levels {
-  /** As the living have eaten from them and excreted into them at that oxygen. */
-  pools: Pools;
+  /** The tank the living have eaten, excreted and breathed in at that oxygen. */
+  afterBreath: MicrobeTank;
 }
 
 export interface MicrobesResponse {
@@ -33,11 +33,11 @@ export interface MicrobesProcessingResult {
 
 export const open = ({ tank: { state }, conditions }: Opened): OpenMicrobes => openMicrobes(state, conditions);
 
-export function respond(ready: OpenMicrobes, { oxygen, pools }: MicrobeLevels): MicrobesResponse {
-  const rot = rotIn(ready.rot, pools);
-  const nitrified = nitrifyPools(ready.nitrifiers, rot, pools, oxygen);
+export function respond(ready: OpenMicrobes, { oxygen, afterBreath }: MicrobeLevels): MicrobesResponse {
+  const rot = rotIn(ready.rot, afterBreath);
+  const nitrified = nitrifyBeside(ready.nitrifiers, rot, afterBreath, oxygen);
   return {
-    effects: [...decomposition(rot, pools, oxygen, nitrified.oxygen.media), ...oxidation(nitrified, ready.nitrifiers.water)],
+    effects: [...decomposition(rot, afterBreath, oxygen, nitrified.inside.media), ...oxidation(nitrified, ready.nitrifiers.water)],
     filterFlow: rot.filterFlow,
     nitrified,
   };

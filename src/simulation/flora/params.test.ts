@@ -20,7 +20,7 @@ import {
   saturationIrradiance,
   TISSUE_PER_RATE_UNIT,
 } from '../systems/flora.js';
-import { floraStressors } from '../systems/flora-vitality.js';
+import { floraStressors, floraWater } from '../systems/flora-vitality.js';
 import { rateUnits, tissueMass } from '../plants/canopy.js';
 import { getCo2HalfSaturation, PLANT_SPECIES_DATA, plantTraits, type PlantSpecies } from '../plants/species.js';
 import { ALGAE, ALGAE_KINDS, bloomTissue } from '../algae/index.js';
@@ -28,7 +28,6 @@ import { plantRecord } from '../tests/plant.js';
 import { freeCarbon } from '../tests/carbon.js';
 import { droopFactor, fullDroopFactor, stocked, type FloraParams } from '../systems/flora-budget.js';
 import { createSimulation } from '../create-simulation.js';
-import { getPh } from '../core/carbonate.js';
 
 const SPECIES = Object.keys(PLANT_SPECIES_DATA) as PlantSpecies[];
 
@@ -147,8 +146,7 @@ describe('quotas', () => {
     const { resources } = createSimulation({ tankCapacity: 100 });
     const harm = floraStressors({
       traits: plantTraits(species),
-      resources,
-      ph: getPh(resources),
+      ...floraWater(resources),
       wellFed: 1,
       droop: droopFactor(stocked(1, p), p),
       fullDroop: fullDroopFactor(p),

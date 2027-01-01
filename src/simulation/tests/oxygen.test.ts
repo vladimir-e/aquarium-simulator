@@ -191,7 +191,7 @@ describe('the oxygen an hour breathes', () => {
   it('rots on what it could not get aerobically at the anaerobic share, more of it the harder the pools press', () => {
     const anaerobicPart = (food: number): number => {
       const { afterBreath, conditions, oxygen } = runHour(crowded(8, food));
-      const shares = poolShares('food', { temperature: afterBreath.resources.temperature, oxygen }, afterBreath, conditions);
+      const shares = poolShares('food', afterBreath, conditions, oxygen);
       return shares.anaerobic / (shares.aerobic + shares.anaerobic);
     };
     expect(anaerobicPart(500)).toBeGreaterThan(anaerobicPart(20));

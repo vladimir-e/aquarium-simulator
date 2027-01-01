@@ -13,32 +13,22 @@
 import type { Fish } from '../state.js';
 import { FISH_SPECIES_DATA } from '../livestock/species.js';
 import { fishHardiness } from '../livestock/tolerance.js';
-import { animalBenefits, animalStressors, ANIMAL_REPAIR, type AnimalExposure, type AnimalTank } from './animal-health.js';
+import { computeAnimalVitality, type AnimalTank } from './animal-health.js';
 import { fishParams } from './fish-body.js';
 import type { FishHour } from './metabolism.js';
-import { pointsHealed, starvation, wellFed } from './reserve.js';
-import { computeVitality, type VitalityResult } from './vitality.js';
+import type { VitalityResult } from './vitality.js';
 
 /** Damage, %/h, per unit of DEB hazard (per hour): what age does to health. */
 // Hazard at the species lifespan runs 2–9 × 10⁻⁵ /h, so 0.1–0.5 %/h there.
 export const HAZARD_SEVERITY = 5000;
 
-/** What an animal reads of a fish: as the hour found it, and as the hour its budget ran left it. */
-const exposure = (fish: Fish, hour: FishHour): AnimalExposure => ({
-  traits: FISH_SPECIES_DATA[fish.species],
-  hardiness: fishHardiness(fish),
-  load: hour.fish.load,
-  starvation: starvation(hour),
-  wellFed: wellFed(fish.budget, fishParams(fish)),
-});
-
 /** A fish's health over the hour its budget ran, without applying it: `fish` as the hour found it, in the water it breathed. */
-export function computeFishVitality(fish: Fish, hour: FishHour, tank: AnimalTank): VitalityResult {
-  const exposed = exposure(fish, hour);
-  return computeVitality({
-    stressors: [...animalStressors(exposed, tank), { key: 'age', label: 'Age', amount: HAZARD_SEVERITY * fish.budget.hazard }],
-    benefits: animalBenefits(exposed, tank),
-    condition: fish.health,
-    healed: pointsHealed(hour.fluxes.burned.healing, fish.budget, fishParams(fish), ANIMAL_REPAIR),
-  });
+export function computeFishVitality(fish: Fish, { fluxes, fish: { load } }: FishHour, tank: AnimalTank): VitalityResult {
+  const { species, budget, health } = fish;
+  return computeAnimalVitality(
+    { traits: FISH_SPECIES_DATA[species], hardiness: fishHardiness(fish), budget, params: fishParams(fish), condition: health },
+    { fluxes, load },
+    tank,
+    [{ key: 'age', label: 'Age', amount: HAZARD_SEVERITY * budget.hazard }]
+  );
 }

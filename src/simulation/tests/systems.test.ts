@@ -89,7 +89,7 @@ function runThrough<Ready, Response extends { effects: Effect[] }, Closed extend
 describe('a system', () => {
   const tank = lively();
   const levels = ALL_LEVELS.map((oxygen) => ({ oxygen }));
-  /** The tank's pools as grazers leave them: this share of its waste, its ammonia and its filter's debris. */
+  /** The tank as grazers leave it: this share of its waste, its ammonia and its filter's debris. */
   const grazedTo = (share: number): SimulationState =>
     produce(tank, ({ resources, equipment: { filter } }) => {
       resources.waste = scaleOrganics(resources.waste, share);
@@ -100,14 +100,14 @@ describe('a system', () => {
   it('answers a level alike whenever it is asked, and moves nothing it is handed from its open to its close', () => {
     runThrough(flora, tank, levels);
     runThrough(livestock, tank, levels);
-    runThrough(microbes, tank, levels.map((level, i) => ({ ...level, pools: grazedTo(1 / (i + 1)) })));
+    runThrough(microbes, tank, levels.map((level, i) => ({ ...level, afterBreath: grazedTo(1 / (i + 1)) })));
   });
 
   it('of the microbes, runs the filter by the debris the grazers leave in it, not by what it opened clogged with', () => {
     const clogged = produce(lively(), (draft) => void (draft.equipment.filter.debris = portion(LEAN, 200)));
     const grazed = produce(clogged, (draft) => void (draft.equipment.filter.debris = portion(LEAN, 20)));
-    const trapped = (opening: SimulationState, pools: SimulationState): number => {
-      const { effects } = microbes.respond(microbes.open({ ...openedOn(clogged), tank: { state: opening, held: [], transfers: [] } }), { oxygen: 8, pools });
+    const trapped = (opening: SimulationState, afterBreath: SimulationState): number => {
+      const { effects } = microbes.respond(microbes.open({ ...openedOn(clogged), tank: { state: opening, held: [], transfers: [] } }), { oxygen: 8, afterBreath });
       return sum(effects.filter(({ resource, cause }) => resource === 'debris' && cause === 'filter').map((effect) => deltaOf(effect)));
     };
     expect(trapped(clogged, grazed)).toBeGreaterThan(trapped(clogged, clogged));
@@ -118,7 +118,7 @@ describe('a system', () => {
 describe('a close', () => {
   it('moves no gas: whatever does is in the balance and the air’s answer', () => {
     const hour = runHour(lively());
-    const levels = { oxygen: hour.oxygen, pools: hour.afterBreath };
+    const levels = { oxygen: hour.oxygen, afterBreath: hour.afterBreath };
     const ready = microbes.open({ ...openedOn(hour.opened), tank: { state: hour.afterUptake, held: [], transfers: [] } });
     const ofMicrobes = microbes.close(hour.afterBreath, ready, microbes.respond(ready, levels));
     for (const { effects } of [hour.flora, hour.livestock, ofMicrobes]) expect(effects.length).toBeGreaterThan(0);

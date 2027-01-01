@@ -41,7 +41,7 @@ it.each([
     return {
       ammonia: hour.ammoniaConsumed,
       nitrite: hour.nitriteConsumed,
-      oxygen: sum(Object.values(hour.taken).map(({ oxygen }) => oxygen.aob + oxygen.comammox)),
+      oxygen: sum(Object.values(hour.taken).map(({ breathed }) => breathed.aob + breathed.comammox)),
       gained: sum(cells.map(({ growth, death, drift }) => growth - death + drift)),
     };
   };

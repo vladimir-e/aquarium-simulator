@@ -3,7 +3,7 @@
  */
 
 import { produce } from 'immer';
-import { tankConditions, floorPar, type Conditions } from './conditions.js';
+import { tankConditions, type Conditions } from './conditions.js';
 import type { SimulationState } from './state.js';
 import type { Booked, Opened, System } from './system.js';
 import { applyEffects, type Effect } from './core/effects.js';
@@ -53,10 +53,10 @@ const groups = { flora, livestock, microbes } satisfies {
 };
 
 /**
- * The hour as the living meet it: the clock advanced and its light put on the
- * tank's record, the room's drift and evaporation applied, the water topped
- * off, the equipment's response to what they left, and the conditions all that
- * makes and the air over it, read here once. Evaporation and the top-off change
+ * The hour as the living meet it: the clock advanced, the room's drift and
+ * evaporation applied, the water topped off, the equipment's response to what
+ * they left, and the conditions all that makes and the air over it, read here
+ * once, the light at the floor put on the tank's record. Evaporation and the top-off change
  * how much water there is, so the gases they concentrate and dilute land with
  * them, and only what the equipment does to a gas is held.
  *
@@ -67,14 +67,13 @@ const groups = { flora, livestock, microbes } satisfies {
  * and get the hour the tick actually ran.
  */
 export function openHour(state: SimulationState): Opened {
-  const clocked = produce(state, (draft) => {
-    draft.tick += 1;
-    draft.lightByHour[getHourOfDay(draft)] = floorPar(draft);
-  });
+  const clocked = produce(state, (draft) => void (draft.tick += 1));
   const afterRoom = book({ state: clocked, held: [], transfers: [] }, [...temperatureDrift(clocked), ...evaporation(clocked)]);
   const afterTopOff = book(afterRoom, atoUpdate(afterRoom.state));
-  const tank = moveOn(afterTopOff, processEquipment(afterTopOff.state));
-  const conditions = tankConditions(tank.state);
+  const equipped = moveOn(afterTopOff, processEquipment(afterTopOff.state));
+  const conditions = tankConditions(equipped.state);
+  const lit = produce(equipped.state, (draft) => void (draft.lightByHour[getHourOfDay(draft)] = conditions.light.floor.par));
+  const tank = { ...equipped, state: lit };
   return { tank, conditions, air: gasHours(tank.state, conditions) };
 }
 
@@ -129,7 +128,7 @@ function balanceHour(opened: Opened): Balance {
       flora: grown,
       livestock: lived,
       afterBreath,
-      microbes: groups.microbes.respond(ready.microbes, { oxygen, pools: afterBreath.state }),
+      microbes: groups.microbes.respond(ready.microbes, { oxygen, afterBreath: afterBreath.state }),
     };
   };
   const oxygenLeft = ({ afterBreath, microbes: { effects } }: Response): number =>

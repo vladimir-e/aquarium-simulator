@@ -23,8 +23,7 @@ const LEAST_TURNOVER_PPM = 0.1 / HOURS_PER_DAY;
 
 /** What a standing meal releases an hour over the day ahead, as a share of what it releases in this one. */
 function mealOverDay({ afterBreath, conditions, oxygen }: Hour): number {
-  const { temperature } = afterBreath.resources;
-  const lost = lostShare(poolShares('food', { temperature, oxygen }, afterBreath, conditions));
+  const lost = lostShare(poolShares('food', afterBreath, conditions, oxygen));
   return lost > 0 ? (1 - (1 - lost) ** HOURS_PER_DAY) / (lost * HOURS_PER_DAY) : 1;
 }
 

@@ -17,6 +17,7 @@ import {
   PLANT_LIGHT_LINE,
   type Alert,
 } from './index.js';
+import { animalTank } from '../systems/animal-health.js';
 import { computeFishVitality } from '../systems/fish-health.js';
 import { stockColony } from '../livestock/colonies/body.js';
 import { fishRecord, liveHour, REFERENCE } from '../tests/fish.js';
@@ -208,7 +209,7 @@ describe('waterLevelAlert', () => {
       const { stressors } = computeFishVitality(
         fish,
         hour,
-        { resources: state.resources, flow: 0, plants: [], waterVolume: state.resources.water, tankCapacity: CAPACITY }
+        animalTank(state.resources, state, { flow: 0 })
       ).breakdown;
       const harmed = stressors.find((s) => s.key === 'waterLevel')!.amount > 0;
 

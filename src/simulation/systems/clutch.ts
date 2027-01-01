@@ -3,14 +3,14 @@
  * one stock of eggs, which dies by whole eggs.
  */
 
-import type { Clutch, Fish, Resources } from '../state.js';
+import type { Clutch, Fish } from '../state.js';
 import type { FishSpecies } from '../livestock/species.js';
 import { FISH_SPECIES_DATA, incubation, speciesPace } from '../livestock/species.js';
 import type { ToxinVector } from '../livestock/toxins.js';
 import { hourlyDraw } from '../core/kinetics.js';
 import { drawWhole, type RngState } from '../core/rng.js';
 import { sum } from '../core/sum.js';
-import { waterStressors } from './animal-health.js';
+import { waterStressors, type AnimalWater } from './animal-health.js';
 import { eggOrganics } from './fish-body.js';
 
 /** How many times harder the water harms a laid egg than a fish loaded to that water; an egg's harm is the share of the clutch lost an hour. */
@@ -48,10 +48,9 @@ export function eggHarmRate(
   clutch: Pick<Clutch, 'species' | 'motherId'>,
   hardiness: number,
   toxins: ToxinVector,
-  resources: Resources,
-  waterVolume: number
+  water: AnimalWater
 ): number {
-  const stressors = waterStressors(FISH_SPECIES_DATA[clutch.species], hardiness, toxins, resources, waterVolume);
+  const stressors = waterStressors(FISH_SPECIES_DATA[clutch.species], hardiness, toxins, water);
   const damage = sum(stressors.map((f) => f.amount));
   const sensitivity = clutch.motherId === undefined ? EGG_SENSITIVITY : 1;
   return (sensitivity * damage) / 100;

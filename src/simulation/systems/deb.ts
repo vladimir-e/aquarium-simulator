@@ -101,11 +101,7 @@ export interface DebFluxes {
   returned: number;
   assimilated: number;
   feces: number;
-  /** Digested and not built into reserve: the meal's excess, released as it is assimilated. */
-  excreted: number;
-  mobilised: number;
   toStructure: number;
-  fromStructure: number;
   burned: DebBurned;
   /** Maintenance due over the hour, somatic and maturity: what a shortfall is a share of. */
   owed: number;
@@ -198,10 +194,7 @@ export function stepDeb(state: DebState, p: DebParams, hour: DebHour): DebStep {
       returned: fromGut - intake,
       assimilated,
       feces,
-      excreted: intake - assimilated - feces,
-      mobilised,
       toStructure,
-      fromStructure,
       burned: {
         maintenance: somaticPaid,
         development: upkept + reproduction - toBuffer,

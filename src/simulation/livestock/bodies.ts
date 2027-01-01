@@ -19,6 +19,7 @@ import { createLog } from '../core/logging.js';
 import { addOrganics, portion } from '../core/organics.js';
 import { drawId } from '../core/rng.js';
 import { sum } from '../core/sum.js';
+import { animalWater } from '../systems/animal-health.js';
 import { brood, paysTowardBrood, readyToBrood } from '../systems/brood.js';
 import { gutRoom, shareOut } from '../systems/digestion.js';
 import { eggLength, eggOrganics, FISH_COMPOSITION } from '../systems/fish-body.js';
@@ -63,6 +64,7 @@ function tendClutches(draft: SimulationState, conditions: Pick<Conditions, 'satu
   const hunters = draft.fish.map((fish) => fishHunter(fish, paces.get(fish.id)!));
   const served = new Map<string, number>();
   const levels = waterToxins(resources);
+  const surroundings = animalWater(resources);
   let waste = 0;
 
   const developing: Clutch[] = [];
@@ -79,7 +81,7 @@ function tendClutches(draft: SimulationState, conditions: Pick<Conditions, 'satu
     const toxins = mother ? mother.load : levels;
     const { eggs, eaten, spoiled } = thinClutch(
       clutch.eggs,
-      eggHarmRate(clutch, hardiness, toxins, resources, water) +
+      eggHarmRate(clutch, hardiness, toxins, surroundings) +
         embryoShortfallRate(clutch.species, temperature, omega),
       eggPredationRate(clutch, sum(weights), water),
       draft.rng

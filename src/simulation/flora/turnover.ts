@@ -4,7 +4,7 @@
  * that land.
  */
 
-import type { Plant, Resources, SimulationState } from '../state.js';
+import type { Plant, SimulationState } from '../state.js';
 import { countDeath } from '../core/deaths.js';
 import type { LoneCause } from '../core/causes.js';
 import { movedOrganics, type Effect } from '../core/effects.js';
@@ -16,7 +16,7 @@ import { createOffshoot, offshootStructure } from '../plants/create-plant.js';
 import { growthFormOf, PLANT_SPECIES_DATA } from '../plants/species.js';
 import { loseFlora, type FloraLoss } from '../systems/flora.js';
 import { buyOffshoot, type FloraStep } from '../systems/flora-budget.js';
-import { computeBloomVitality, computePlantVitality } from '../systems/flora-vitality.js';
+import { computeBloomVitality, computePlantVitality, type FloraWater } from '../systems/flora-vitality.js';
 import type { VitalityResult } from '../systems/vitality.js';
 import type { OpenBloom, OpenPlant } from './feeding.js';
 
@@ -32,17 +32,17 @@ type JudgedPlant = Lived<OpenPlant> & Judged & { bought: ReturnType<typeof buyOf
 type JudgedBloom = Lived<OpenBloom> & Judged;
 
 /** A plant's condition over the hour, what it loses to it, and the unit a buffer that holds one cuts loose. */
-export function judgePlant(unit: Lived<OpenPlant>, resources: Resources): JudgedPlant {
+export function judgePlant(unit: Lived<OpenPlant>, water: FloraWater): JudgedPlant {
   const { found, light, p, step } = unit;
-  const vitality = computePlantVitality(found, { params: p, fluxes: step.fluxes, resources }, light);
+  const vitality = computePlantVitality(found, { params: p, fluxes: step.fluxes, ...water }, light);
   const loss = loseFlora(step.state, p, vitality.newCondition);
   return { ...unit, vitality, loss, bought: loss.survivor && buyOffshoot(loss.survivor, p, offshootStructure(found.species)) };
 }
 
 /** A bloom's condition over the hour, and what it loses to it and to the bottom. */
-export function judgeBloom(unit: Lived<OpenBloom>, resources: Resources): JudgedBloom {
+export function judgeBloom(unit: Lived<OpenBloom>, water: FloraWater): JudgedBloom {
   const { kind, found, p, step, sinking } = unit;
-  const vitality = computeBloomVitality(found, { params: p, fluxes: step.fluxes, resources }, ALGAE[kind]);
+  const vitality = computeBloomVitality(found, { params: p, fluxes: step.fluxes, ...water }, ALGAE[kind]);
   return { ...unit, vitality, loss: loseFlora(step.state, p, vitality.newCondition, sinking) };
 }
 

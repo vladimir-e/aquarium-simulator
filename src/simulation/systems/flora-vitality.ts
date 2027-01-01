@@ -10,7 +10,7 @@
 
 import type { AlgaeState, Plant, Resources } from '../state.js';
 import type { AlgaeTraits } from '../algae/traits.js';
-import { getPh, inorganicCarbon, usableCarbon } from '../core/carbonate.js';
+import { getPh, inorganicCarbon, usableCarbon, type InorganicCarbon } from '../core/carbonate.js';
 import { monodFactor } from '../core/kinetics.js';
 import { toleranceFactor } from '../livestock/lethal.js';
 import type { PlantLight } from '../plants/canopy.js';
@@ -76,12 +76,22 @@ export const PLANT_NITRATE_STRESS_SEVERITY = 1.0;
 /** NO3 (ppm) where a plant of hardiness 0 starts taking harm; hardiness carries it out by `toleranceFactor`, as it does a fish's. */
 export const PLANT_NITRATE_EDGE = 100;
 
-/** One of the flora's hour, as the channels a plant and a bloom share read it. */
-export interface FloraExposure {
-  traits: FloraTraits;
+/** Water the flora are judged in, with what all of them read of it worked out once. */
+export interface FloraWater {
   resources: Resources;
-  /** The water's pH. */
   ph: number;
+  carbon: InorganicCarbon;
+}
+
+export const floraWater = (resources: Resources): FloraWater => ({
+  resources,
+  ph: getPh(resources),
+  carbon: inorganicCarbon(resources.co2, getDkh(resources.kh, resources.water)),
+});
+
+/** One of the flora's hour, as the channels a plant and a bloom share read it. */
+export interface FloraExposure extends Pick<FloraWater, 'ph' | 'carbon'> {
+  traits: FloraTraits;
   /** Its reserve density as the hour starts, 0–1. */
   wellFed: number;
   /** Its stores' Droop limit as the hour starts, 0–1. */
@@ -114,8 +124,7 @@ export function floraStressors(exposure: FloraExposure): VitalityFactor[] {
 
 /** Income, every channel earned on its reserve density and its stores' share of the Droop limit full stores reach. */
 export function floraBenefits(exposure: FloraExposure): VitalityFactor[] {
-  const { traits, resources, ph, wellFed, droop, fullDroop, co2HalfSaturation } = exposure;
-  const carbon = inorganicCarbon(resources.co2, getDkh(resources.kh, resources.water));
+  const { traits, ph, carbon, wellFed, droop, fullDroop, co2HalfSaturation } = exposure;
   const earning = (wellFed * droop) / fullDroop;
   return [
     {
@@ -135,25 +144,24 @@ export function floraBenefits(exposure: FloraExposure): VitalityFactor[] {
 }
 
 /** The hour one of them ran, and the water it ran it in. */
-export interface FloraHour {
+export interface FloraHour extends FloraWater {
   params: FloraParams;
   /** What its budget did over the hour. */
   fluxes: FloraFluxes;
-  resources: Resources;
 }
 
 /** The condition of one of the flora over its hour, its reserve paying for the repair: `found` as the hour found it, `ownHarms` what only its kind is charged, hardened. */
 function computeFloraVitality(
   { budget, condition }: Pick<Plant | AlgaeState, 'budget' | 'condition'>,
-  { params, fluxes, resources }: FloraHour,
+  { params, fluxes, ph, carbon }: FloraHour,
   traits: FloraTraits & Pick<AlgaeTraits, 'hardiness' | 'co2HalfSaturation'>,
   ownHarms: readonly VitalityFactor[] = []
 ): VitalityResult {
   const exposure: FloraExposure = {
     traits,
-    resources,
+    ph,
+    carbon,
     co2HalfSaturation: traits.co2HalfSaturation,
-    ph: getPh(resources),
     wellFed: wellFed(budget, params),
     droop: droopFactor(budget, params),
     fullDroop: fullDroopFactor(params),

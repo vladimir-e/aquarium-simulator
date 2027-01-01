@@ -218,8 +218,8 @@ describe('sunkShare', () => {
 
   it('slackens as a current lifts cells back up, on the law droppings settle by', () => {
     expect(rate(100, 0.1, SETTLING_HALF_TURNOVER) / rate(100, 0.1)).toBeCloseTo(1 / 2, 10);
-    const droppings = (turnover: number): number =>
-      settlingRate({ resources: { water: 100 }, equipment: { substrate: { type: 'gravel' } } }, 100 * turnover);
+    const bedded = createSimulation({ tankCapacity: 100, substrate: { type: 'gravel' } });
+    const droppings = (turnover: number): number => settlingRate(bedded, turnover * bedded.resources.water);
     expect(rate(100, 0.1, 7) / rate(100, 0.1)).toBeCloseTo(droppings(7) / droppings(0), 10);
   });
 

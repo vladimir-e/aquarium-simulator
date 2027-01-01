@@ -10,7 +10,7 @@ import { FISH_SPECIES_DATA, type FishSpecies } from './species.js';
 import { COLONY_SPECIES_DATA } from './colonies/species.js';
 import { ZERO_TOXINS, type Toxin } from './toxins.js';
 import { createSimulation } from '../create-simulation.js';
-import { waterStressors } from '../systems/animal-health.js';
+import { animalWater, waterStressors } from '../systems/animal-health.js';
 import { computeVitality } from '../systems/vitality.js';
 
 const { resources } = createSimulation({ tankCapacity: 100 });
@@ -18,7 +18,7 @@ const { resources } = createSimulation({ tankCapacity: 100 });
 /** What the water charges a fish of the species for carrying this much of one toxin, %/h. */
 const chargeAt = (species: FishSpecies, toxin: Toxin, ppm: number): number => {
   const traits = FISH_SPECIES_DATA[species];
-  const charged = waterStressors(traits, traits.hardiness, { ...ZERO_TOXINS, [toxin]: ppm }, resources, 100);
+  const charged = waterStressors(traits, traits.hardiness, { ...ZERO_TOXINS, [toxin]: ppm }, animalWater(resources));
   return charged.find(({ key }) => key === toxin)!.amount;
 };
 

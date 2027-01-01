@@ -64,7 +64,9 @@ export const scheduledLightHistory = (state: Omit<Lit, 'tick'>): number[] =>
 
 function tankLight(state: SimulationState): TankLight {
   const loss = lightLoss(state);
-  const floor = { par: parNow(state, loss), dailyLight: dailyLightIntegral(state.lightByHour) };
+  const now = getHourOfDay(state);
+  const par = parNow(state, loss);
+  const floor = { par, dailyLight: dailyLightIntegral(state.lightByHour.map((was, hour) => (hour === now ? par : was))) };
   const gains = placeGains(state, loss);
   return {
     floor,
