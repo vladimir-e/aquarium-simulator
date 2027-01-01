@@ -11,7 +11,7 @@ import { ANOXIC_DEATH_RATE, NITRIFIER_THERMAL } from '../systems/nitrifiers.js';
 import { ROOT_TAB } from '../actions/root-tab.js';
 import { NUTRIENT_HALF_SATURATION } from '../systems/nutrients.js';
 import { mapNutrients, NUTRIENTS, WASTE_NUTRIENTS, type Nutrient, type NutrientVector, type WasteNutrient } from '../core/nutrients.js';
-import { BED_NUTRIENT_KEYS, GUILDS, guildPopulation, isOrganicStock, STOCK_KEYS, stockHeld, STOCKS, type StockRecord } from '../resources/index.js';
+import { BED_NUTRIENT_KEYS, DISSOLVED_STOCKS, GUILDS, guildPopulation, isOrganicStock, STOCK_KEYS, stockHeld, STOCKS, type StockKey, type StockRecord } from '../resources/index.js';
 import { getDkh } from '../resources/helpers.js';
 import { totalCarbon, getPh } from '../core/carbonate.js';
 import { arrheniusFactor } from '../core/kinetics.js';
@@ -88,9 +88,9 @@ const pooled = (state: SimulationState): Organics =>
   addOrganics(livestockOrganics(state), ...STOCK_KEYS.filter(isOrganicStock).map((stock) => stockHeld(state, stock)));
 
 /** mg of a nutrient in every stock whose record says it carries it, whatever the form, nitrogen as nitrate. */
-const mineral = (state: SimulationState, n: Nutrient): number =>
+const inStocks = (state: SimulationState, n: Nutrient, stocks: readonly StockKey[] = STOCK_KEYS): number =>
   sum(
-    STOCK_KEYS.map((stock) => {
+    stocks.map((stock) => {
       const { nutrient }: StockRecord = STOCKS[stock];
       return nutrient?.of === n && !isOrganicStock(stock) ? stockHeld(state, stock) / nutrient.per : 0;
     })
@@ -133,18 +133,15 @@ function sealedHours(start: SimulationState, hours: number): SimulationState {
   return state;
 }
 
-/** Nitrogen in the water column, dissolved, mg as N. */
-function dissolvedNitrogen({ resources }: SimulationState): number {
-  const { ammonia, nitrite, nitrate } = resources;
-  return (ammonia / MW_NH3 + nitrite / MW_NO2 + nitrate / MW_NO3) * MW_N;
-}
-
 /** Grams of nitrogen carried as `nitrate` mg of nitrate. */
 const nitrogenOfNitrate = (nitrate: number): number => (nitrate / MW_NO3) * MW_N / 1000;
 
+/** Nitrogen in the water column, dissolved, mg as N. */
+const dissolvedNitrogen = (state: SimulationState): number => 1000 * nitrogenOfNitrate(inStocks(state, 'nitrate', DISSOLVED_STOCKS));
+
 /** mg of a nutrient everywhere a tank holds it, nitrogen as nitrate. */
 const nutrientInPools = (state: SimulationState, n: Nutrient): number =>
-  mineral(state, n) + pooled(state).nutrients[n] + floraContent(state)[n];
+  inStocks(state, n) + pooled(state).nutrients[n] + floraContent(state)[n];
 
 const nitrogenInPools = (state: SimulationState): number => nitrogenOfNitrate(nutrientInPools(state, 'nitrate'));
 
@@ -719,7 +716,7 @@ describe('what a keeper takes out and puts in', () => {
     const before = loaded();
     const after = applyAction(before, { type: 'waterChange', amount: 0.4, vacuum: 0.5 }).state;
     const mulm = before.equipment.substrate.organicReserve;
-    const out = mapNutrients((n) => 0.4 * before.resources[n] + 0.5 * mulm.nutrients[n]);
+    const out = mapNutrients((n) => 0.4 * inStocks(before, n, DISSOLVED_STOCKS) + 0.5 * mulm.nutrients[n]);
     const nitrogen = (0.4 * dissolvedNitrogen(before)) / 1000 + 0.5 * nitrogenOfNitrate(mulm.nutrients.nitrate);
 
     expect(after.equipment.substrate.nutrients).toEqual(before.equipment.substrate.nutrients);
