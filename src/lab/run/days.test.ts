@@ -1,5 +1,6 @@
+import { produce } from 'immer';
 import { describe, expect, it } from 'vitest';
-import { getDgh, getDkh, getPpm } from '../../index.js';
+import { getDgh, getDkh, getPpm, isOvergrown } from '../../index.js';
 import type { Keeper } from '../../keeper/index.js';
 import { PRESETS } from '../../presets/index.js';
 import type { ReadingId } from '../../readings/index.js';
@@ -112,6 +113,24 @@ describe('what fed and drained each stock, sample by sample', () => {
     closes(tank);
     const named = new Set(Object.values(tank.days.moved).flatMap(({ feeds, drains }) => [...Object.keys(feeds), ...Object.keys(drains)]));
     for (const chore of ['waterChange', 'layBed']) expect(named).toContain(`keeper/${chore}`);
+    if (freshTank(id).state.equipment.hardscape.items.length > 0) expect(named).toContain('keeper/rescape');
+    for (const act of ['resetHardscape', 'removePlant']) expect(named).not.toContain(`keeper/${act}`);
+  });
+
+  it('names a chore of several acts as the chore, never as the acts', () => {
+    const carpeted = tankOf(
+      { substrate: { type: 'aqua_soil' } },
+      ...Array.from({ length: 2 }, () => ({ type: 'addPlant', species: 'amazon_sword', initialSize: 40 }) as const)
+    );
+    const overgrown = produce(carpeted, (draft) => {
+      const [sword] = draft.plants;
+      while (!isOvergrown(draft)) draft.plants.push({ ...sword!, id: `sword-${draft.plants.length}` });
+    });
+    const tank = on(labTankOf(overgrown, { keeper: { schedule: [{ every: 1, action: { type: 'thinPlanting' } }] } }), DAY);
+    expect(tank.state.plants.length).toBeLessThan(overgrown.plants.length);
+    const named = Object.values(tank.days.moved).flatMap(({ feeds, drains }) => [...Object.keys(feeds), ...Object.keys(drains)]);
+    expect(named).toContain('keeper/thinPlanting');
+    expect(named).not.toContain('keeper/removePlant');
   });
 
   it('closes after thirty hours, acts and all', () => {

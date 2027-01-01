@@ -113,12 +113,12 @@ it('says how long ago the last death was, and of a single one no more than that'
   for (const [reading, kinds] of [['animals_died', ['fish', 'colonies']], ['plants_died', ['plants']]] as const) {
     for (const kind of kinds) {
       const none = sayAgainst(reading, died(kind, 0, 0)).replace('No band here. ', '');
-      expect(sayAgainst(reading, died(kind, 1, 92 * DAY))).toBe('No band here. The only one died 92 days ago.');
-      expect(sayAgainst(reading, died(kind, 3, 5))).toBe(`No band here. The last one died 5 h ago. ${none}`);
+      expect(sayAgainst(reading, died(kind, 1, 92 * DAY))).toBe('No band here. The one death was 92 days ago.');
+      expect(sayAgainst(reading, died(kind, 3, 5))).toBe(`No band here. The last death was 5 h ago. ${none}`);
     }
   }
   const both = { ...died('fish', 1, 9), deaths: { ...state.deaths, fish: { count: 1, last: now - 9 }, colonies: { count: 1, last: now - 3 * DAY } } };
-  expect(sayAgainst('animals_died', both)).toContain('The last one died 9 h ago.');
+  expect(sayAgainst('animals_died', both)).toContain('The last death was 9 h ago.');
 });
 
 it('the figures in its words that no species has are the engine’s own', () => {

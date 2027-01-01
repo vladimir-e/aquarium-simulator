@@ -35,13 +35,13 @@ const [LIGHTEST, HEAVIEST] = endsOf(Object.keys(FISH_SPECIES_DATA) as FishSpecie
 
 const TURNOVERS = Object.values(FILTER_SPECS).map(({ targetTurnover }) => targetTurnover);
 
-/** When the last of some kinds died, and what would be too many: of one death there is no more to say than when it was. */
+/** When the last death among some kinds was, and what would be too many: of one there is no more to say than when it was. */
 const sinceDeaths =
   (kinds: readonly Mortal[], tooMany: string) =>
   ({ deaths, tick }: SimulationState): string => {
     const count = total(kinds.map((kind) => deaths[kind].count));
     const when = ago(tick - Math.max(...kinds.map((kind) => deaths[kind].last ?? 0)));
-    return ['No band here.', ...(count === 0 ? [tooMany] : count === 1 ? [`The only one died ${when}.`] : [`The last one died ${when}.`, tooMany])].join(' ');
+    return ['No band here.', ...(count === 0 ? [tooMany] : count === 1 ? [`The one death was ${when}.`] : [`The last death was ${when}.`, tooMany])].join(' ');
   };
 
 const CREW_MOVES = ['film', 'mulm', 'tan'] as const satisfies readonly ReadingId[];
