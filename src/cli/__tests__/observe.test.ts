@@ -54,7 +54,7 @@ describe('renderObserve', () => {
     });
     const { livestock, flora } = runHour(failing);
     expect(livestock.vitalities.every(({ newCondition }, i) => newCondition < failing.fish[i].health - 1)).toBe(true);
-    expect(flora.vitalities.every(({ newCondition }, i) => newCondition < failing.plants[i].condition - 0.01)).toBe(true);
+    expect(flora.plants.every(({ found, vitality }) => vitality.newCondition < found.condition - 0.01)).toBe(true);
 
     const text = observe(failing);
     expect(line(text, '**Fish')).toMatch(/% · 2 sick$/);

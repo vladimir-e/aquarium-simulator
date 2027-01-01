@@ -60,7 +60,8 @@ export { CAUSES } from './core/causes.js';
 export { CO2_EDGE, OXYGEN_COMFORT, OXYGEN_EDGE } from './livestock/tolerance.js';
 export { WATER_LEVEL_STRESS_THRESHOLD } from './systems/animal-health.js';
 export { HEALTHY_CONDITION } from './systems/vitality.js';
-export { CARE_SHEET_PHOTOPERIOD, DROOP_EDGE } from './systems/flora.js';
+export { CARE_SHEET_PHOTOPERIOD } from './systems/flora.js';
+export { DROOP_EDGE } from './systems/flora-vitality.js';
 export { BLOOM_COVERAGE_LINE } from './alerts/bloom.js';
 export { BODY_LINE } from './alerts/dead-body.js';
 export { BACTERIA_PER_CM2 } from './systems/nitrifiers.js';
@@ -92,7 +93,7 @@ export { colonisableSurface } from './equipment/surface.js';
 // Figures off a tank: plants and the blooms
 export { floorCover, floorLight, floorShade, isOvergrown, plantHeight, sizeOf } from './plants/canopy.js';
 export { offshootShare } from './plants/create-plant.js';
-export { plantNitrateEdge } from './systems/plant-vitality.js';
+export { plantNitrateEdge } from './systems/flora-vitality.js';
 export { plantParams, unitParams } from './flora/params.js';
 export { dailyLightEdge, floraPace } from './systems/flora.js';
 export { droopLimits, fillAtDroop, scaleFlora, storeFill, storeGap } from './systems/flora-budget.js';

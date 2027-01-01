@@ -13,12 +13,9 @@ import { CH2O_TO_C_MASS_RATIO } from '../core/chemistry.js';
 import { addOrganics, portion, type Organics } from '../core/organics.js';
 import { leastNutrient, mapNutrients, NUTRIENTS, ZERO_NUTRIENTS, type Nutrient, type NutrientVector } from '../core/nutrients.js';
 import {
-  hourSlices,
   integrateHour,
   maxReserveDensity,
-  NO_STRESS,
   spend,
-  type DebStress,
   type ReserveHour,
   type ReserveParams,
   type ReserveSlice,
@@ -62,7 +59,6 @@ export interface FloraBudgetHour {
   tau: number;
   omega: number;
   room: number;
-  stress?: Readonly<DebStress>;
   healing?: number;
 }
 
@@ -74,19 +70,12 @@ interface FloraBurned {
 }
 
 export interface FloraFluxes {
-  /** Photosynthate offered that the reserve had no room for. */
-  returned: number;
+  /** Photosynthate its reserve had room for. */
   assimilated: number;
-  /** Reserve spent: what growth and the buffer turn back stays in reserve. */
-  mobilised: number;
-  toStructure: number;
-  fromStructure: number;
   burned: FloraBurned;
   owed: number;
   /** Maintenance its κ share could not pay. */
   shortfall: number;
-  /** The Droop limit, the least store ruling, mean over the hour's slices. */
-  droopLimit: number;
 }
 
 export interface FloraStep {
@@ -156,8 +145,7 @@ function sliceFlora(
   p: FloraParams,
   room: number,
   released: number,
-  { inflow, healing, tau, omega }: Readonly<ReserveHour>,
-  droopLimit: number
+  { inflow, healing, tau, omega }: Readonly<ReserveHour>
 ): ReserveSlice<FloraState, FloraFluxes> {
   const { structure: V, reserve: E, offshootBuffer: B, stores } = state;
   const upkeep = p.pM * V * tau;
@@ -199,11 +187,7 @@ function sliceFlora(
       stores: mapNutrients((n) => stores[n] + p.qMin[n] * (fromStructure - grown)),
     },
     fluxes: {
-      returned: inflow - assimilated,
       assimilated,
-      mobilised,
-      toStructure: grown,
-      fromStructure,
       burned: {
         maintenance: somaticPaid,
         growth: invested - grown + (p.EG - 1) * toBuffer,
@@ -212,7 +196,6 @@ function sliceFlora(
       },
       owed: upkeep,
       shortfall: somaticUnpaid,
-      droopLimit,
     },
     turnedBack: released - mobilised,
   };
@@ -220,21 +203,17 @@ function sliceFlora(
 
 /**
  * One hour of the budget: τ paces upkeep and v; ω scales what it mobilises,
- * burns and heals, and maintenance is owed regardless. Stress raises its maintenance and the
- * price of structure; its assimilation ceiling is the carbon fixer's to lower.
+ * burns and heals, and maintenance is owed regardless.
  */
 export function stepFlora(state: FloraState, p: FloraParams, hour: FloraBudgetHour): FloraStep {
-  const { offered, tau, omega, room, stress = NO_STRESS, healing = 0 } = hour;
-  const stressed = { ...p, pM: p.pM * stress.maintenance, EG: p.EG * stress.growthCost };
-  const growthLimit = (at: FloraState): number => room * droopFactor(at, stressed);
-  const share = 1 / hourSlices(stressed, tau);
+  const { offered, tau, omega, room, healing = 0 } = hour;
   return integrateHour(
     state,
-    stressed,
+    p,
     { inflow: offered, healing: omega * healing, tau, omega },
     {
-      growthLimit,
-      slice: (at, released, slice) => sliceFlora(at, stressed, room, released, slice, share * droopFactor(at, stressed)),
+      growthLimit: (at) => room * droopFactor(at, p),
+      slice: (at, released, slice) => sliceFlora(at, p, room, released, slice),
       add: addFluxes,
     }
   );

@@ -13,7 +13,6 @@ import { formHalfSaturations, NUTRIENT_DEMAND, type Feeder } from '../systems/nu
 import { carbonCapacity, carbonGases, type CarbonFixer } from '../systems/photosynthesis.js';
 import { metabolicRateUnits, saturationIrradiance, TISSUE_PER_RATE_UNIT } from '../systems/flora.js';
 import { floraNutrients, scaleFlora, type FloraParams, type FloraState } from '../systems/flora-budget.js';
-import { NO_STRESS, type DebStress } from '../systems/reserve.js';
 import { getPlantPower } from '../systems/plant-power.js';
 import { floorShade } from '../plants/canopy.js';
 import {
@@ -53,17 +52,17 @@ export function bloomFeeder(traits: AlgaeTraits): Feeder {
   };
 }
 
-/** A bloom as photosynthesis reads it: its stress lowers the ceiling it fixes to, and so its draw on the carbon. */
+/** A bloom as photosynthesis reads it: it fixes to the share of its ceiling its `allelopathy` leaves it, and draws on the carbon as far. */
 export function bloomFixer(
   bloom: AlgaeState,
   light: BloomLight,
   pace: Pick<ThermalPace, 'supply'>,
-  stress: Readonly<DebStress>,
+  allelopathy: number,
   traits: AlgaeTraits
 ): CarbonFixer {
   return {
     capacity: carbonCapacity(
-      stress.assimilation * bloomRateUnits(bloom.budget.structure, traits),
+      allelopathy * bloomRateUnits(bloom.budget.structure, traits),
       lightSaturationFactor(light.par, saturationIrradiance(traits)),
       pace
     ),
@@ -84,12 +83,12 @@ export function thrivingPlantDensity(plants: readonly Plant[], litres: number): 
 }
 
 /**
- * What thriving plants' exudates do to a bloom's budget: they lower its
- * assimilation ceiling by hyperbolic inhibition, falling from 1 with the dose,
- * halved where `ALLELOPATHY_SEVERITY × dose` is 1.
+ * Share of its assimilation ceiling thriving plants' exudates leave a bloom:
+ * hyperbolic inhibition, falling from 1 with the dose, halved where
+ * `ALLELOPATHY_SEVERITY × dose` is 1.
  */
-export function allelopathy(plants: readonly Plant[], litres: number): DebStress {
-  return { ...NO_STRESS, assimilation: 1 / (1 + ALLELOPATHY_SEVERITY * thrivingPlantDensity(plants, litres)) };
+export function allelopathy(plants: readonly Plant[], litres: number): number {
+  return 1 / (1 + ALLELOPATHY_SEVERITY * thrivingPlantDensity(plants, litres));
 }
 
 /**
@@ -203,5 +202,3 @@ export {
 export type { BloomLight, BloomRemoval, HabitatPlace, HabitatTank } from './habitat.js';
 export { bloomPass, lightLoss } from './light-loss.js';
 export type { BloomTank, LightLoss } from './light-loss.js';
-export { computeAlgaeVitality, buildAlgaeStressors, buildAlgaeBenefits } from '../systems/algae-vitality.js';
-export type { AlgaeVitalityContext } from '../systems/algae-vitality.js';

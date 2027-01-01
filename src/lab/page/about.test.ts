@@ -189,7 +189,7 @@ describe('the reading behind what harms a plant', () => {
     const [plant] = lit.plants;
     for (const [store, reading] of [['nitrate', 'no3'], ['phosphate', 'po4'], ['potassium', 'k'], ['iron', 'fe']] as const) {
       const stored = (left: number): SimulationState => ({ ...lit, plants: [{ ...plant!, budget: { ...plant!.budget, stores: { ...plant!.budget.stores, [store]: plant!.budget.stores[store] * left } } }] });
-      const charged = (state: SimulationState): number => runHour(state).flora.vitalities[0]!.breakdown.stressors.find(({ key }) => key === 'nutrients')!.amount;
+      const charged = (state: SimulationState): number => runHour(state).flora.plants[0]!.vitality.breakdown.stressors.find(({ key }) => key === 'nutrients')!.amount;
       expect([charged(stored(1)), charged(stored(0.02)) > 0]).toEqual([0, true]);
       expect(readingBehind('nutrients', 'amazon_sword', labTankOf(stored(0.02)))).toBe(reading);
     }

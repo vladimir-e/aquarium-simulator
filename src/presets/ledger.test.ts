@@ -65,14 +65,15 @@ describe('a ledger, over two days of the community tank', () => {
   });
 
   it('gives plants what they took from the water, and algae what every bloom did', () => {
-    const { flora } = runHour(start);
+    const { transfers } = runHour(start);
     const hour = passHour(start);
-    const blooms = Object.values(flora.algae);
     for (const form of ['ammonia', 'nitrate', 'phosphate', 'potassium', 'iron'] as const) {
       const taken = (part: string): number | undefined =>
         ledger(form, hour).drains.find((row) => row.cause === 'uptake' && row.part === part)?.amount;
-      expect(taken('plants')! / flora.waterUptake[form]).toBeCloseTo(1, 12);
-      expect(taken('algae')! / blooms.reduce((sum, { waterUptake }) => sum + waterUptake[form], 0)).toBeCloseTo(1, 12);
+      for (const part of ['plants', 'algae']) {
+        const [moved] = transfers.filter((effect) => effect.cause === 'uptake' && effect.part === part && effect.resource === form);
+        expect(taken(part)! / -(moved!.delta as number)).toBeCloseTo(1, 12);
+      }
     }
   });
 

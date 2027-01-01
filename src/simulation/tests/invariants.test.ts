@@ -63,6 +63,7 @@ import { totalFishMass } from '../actions/fish-management.js';
 import { fishRecord, holdingEggs } from './fish.js';
 import { colonyOrganics, headCount, stockColony } from '../livestock/colonies/body.js';
 import { airless, underAir } from './air.js';
+import { deltaOf } from './effects.js';
 import { floraOrganics } from './flora.js';
 import type * as GasExchange from '../systems/gas-exchange.js';
 import type { Conditions } from '../conditions.js';
@@ -1263,16 +1264,16 @@ describe('a bloom fed on ammonia', () => {
       const over = produce(start, (draft) => {
         draft.equipment.substrate = freshSubstrate(type, draft.tank.capacity);
       });
-      const { settled } = runHour(over).flora.algae.greenWater;
+      const settled = runHour(over).transfers.reduce((sum, effect) => (effect.cause === 'algae-settling' ? sum + deltaOf(effect) : sum), 0);
       const still = runHour(produce(over, (draft) => void (draft.algae.greenWater = bloomAt(draft, 'greenWater', 0)))).end;
       const end = tick(over);
       const gained = (pool: (state: SimulationState) => Organics): number => pool(end).grams - pool(still).grams;
       const mulm = gained(({ equipment }) => equipment.substrate.organicReserve);
       const waste = gained(({ resources }) => resources.waste);
 
-      expect(settled.grams).toBeGreaterThan(0);
-      expect((type === 'none' ? waste : mulm) / settled.grams).toBeCloseTo(1, 2);
-      expect((type === 'none' ? mulm : waste) / settled.grams).toBeCloseTo(0, 2);
+      expect(settled).toBeGreaterThan(0);
+      expect((type === 'none' ? waste : mulm) / settled).toBeCloseTo(1, 2);
+      expect((type === 'none' ? mulm : waste) / settled).toBeCloseTo(0, 2);
     }
   });
 });

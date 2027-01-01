@@ -73,7 +73,7 @@ const missing = (names: readonly string[], line: (name: string) => string): void
 
 const channels = (): { animals: VitalityResult[]; plants: VitalityResult[] } => {
   const { livestock, flora } = runHour(ARK.state);
-  return { animals: [...livestock.vitalities, ...livestock.colonies.map(({ vitality }) => vitality)], plants: flora.vitalities };
+  return { animals: [...livestock.vitalities, ...livestock.colonies.map(({ vitality }) => vitality)], plants: flora.plants.map(({ vitality }) => vitality) };
 };
 const keysOf = (results: readonly VitalityResult[], side: 'stressors' | 'benefits'): string[] => [...new Set(results.flatMap(({ breakdown }) => breakdown[side].map(({ key }) => key)))];
 
@@ -304,7 +304,7 @@ describe('what a species can stand', () => {
   /** What the engine charges the one that lives there for a harm, in the hour that opens from a tank. */
   function charged(state: SimulationState, harm: string): number {
     const { livestock, flora } = runHour(state);
-    const [one] = [...livestock.vitalities, ...livestock.colonies.map(({ vitality }) => vitality), ...(state.plants.length > 0 ? flora.vitalities : [])];
+    const [one] = [...livestock.vitalities, ...livestock.colonies.map(({ vitality }) => vitality), ...flora.plants.map(({ vitality }) => vitality)];
     return one!.breakdown.stressors.find(({ key }) => key === harm)!.amount;
   }
 

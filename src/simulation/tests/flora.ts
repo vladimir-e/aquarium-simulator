@@ -3,7 +3,7 @@ import { createSimulation } from '../create-simulation.js';
 import type { Plant, Resources, SimulationState } from '../state.js';
 import { NUTRIENT_HALF_SATURATION } from '../systems/nutrients.js';
 import { NUTRIENTS } from '../core/nutrients.js';
-import { close, open, respond, type FloraProcessingResult } from '../flora/index.js';
+import { close, open, respond, type FloraProcessingResult, type FloraResponse } from '../flora/index.js';
 import { tankConditions } from '../conditions.js';
 import { HOURS_PER_DAY } from '../core/clock.js';
 import { calculateTankHeight } from '../core/geometry.js';
@@ -121,9 +121,14 @@ export function litDay(par: number): Lighting {
   return { par: (hour) => day[hour % 24], day };
 }
 
+/** The pass's hour, with the response it closed on. */
+export interface PassHour extends FloraProcessingResult {
+  response: FloraResponse;
+}
+
 export interface FloraRun {
   state: SimulationState;
-  hours: FloraProcessingResult[];
+  hours: PassHour[];
 }
 
 export interface RunTerms {
@@ -132,11 +137,11 @@ export interface RunTerms {
 }
 
 /** The flora pass, with every effect of it, breathing on the oxygen its water holds. */
-export function floraHour(state: SimulationState): FloraProcessingResult {
+export function floraHour(state: SimulationState): PassHour {
   const opened = open({ state, held: [] }, tankConditions(state));
   const response = respond(opened, state.resources);
   const closed = close(state, opened, response);
-  return { ...closed, effects: [...opened.uptake, ...response.effects, ...closed.effects] };
+  return { ...closed, response, effects: [...opened.uptake, ...response.effects, ...closed.effects] };
 }
 
 /**

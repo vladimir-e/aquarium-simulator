@@ -130,7 +130,7 @@ export function faredFrom(state: SimulationState, keeper: Keeper): FaredHour {
     const { vitality, eaten, losses } = livestock.colonies[i]!;
     fared(species, species, vitality, { ate: ateOf(eaten), preyed: losses.caught * headCount(colony) });
   });
-  opened.plants.forEach(({ species, id }, i) => fared(species, id, flora.vitalities[i]!));
+  for (const { found: { species, id }, vitality } of flora.plants) fared(species, id, vitality);
   return { tick: state.tick + 1, fares };
 }
 

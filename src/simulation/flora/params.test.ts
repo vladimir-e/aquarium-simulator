@@ -8,11 +8,11 @@ import { HOURS_PER_DAY } from '../core/clock.js';
 import { lightSaturationFactor, monodFactor } from '../core/kinetics.js';
 import {
   CARE_SHEET_PHOTOPERIOD,
-  floraStressors,
   metabolicRateUnits,
   saturationIrradiance,
   TISSUE_PER_RATE_UNIT,
 } from '../systems/flora.js';
+import { floraStressors } from '../systems/flora-vitality.js';
 import { rateUnits, tissueMass } from '../plants/canopy.js';
 import { getCo2HalfSaturation, PLANT_SPECIES_DATA, plantTraits, type PlantSpecies } from '../plants/species.js';
 import { ALGAE, ALGAE_KINDS, bloomRateUnits, bloomTissue } from '../algae/index.js';
