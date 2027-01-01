@@ -35,6 +35,8 @@ it('hands over each hour with what its keeper moved, chore by chore', () => {
     { every: 1, action: { type: 'feed', pinches: 1 } },
     { every: 2, action: { type: 'waterChange', amount: 0.3 } },
     { every: 2, action: { type: 'dose', amountMl: 1 } },
+    { every: 1, action: { type: 'dose', amountMl: 1000 } },
+    { every: 1, action: { type: 'sellFry' } },
   ];
   const visits: string[][] = [];
   runForward(stocked, {

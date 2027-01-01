@@ -59,7 +59,7 @@ import { NO_STRESS, oxygenPace, repairAsked, totalBurned } from '../systems/rese
 import { calculateO2Saturation } from '../core/gases.js';
 import type { VitalityResult } from '../systems/vitality.js';
 import { sum } from '../core/sum.js';
-import { addOrganics, type Organics } from '../core/organics.js';
+import { addOrganics, isNoFlow, type Organics } from '../core/organics.js';
 import type { CarbonHour } from '../systems/gas-exchange.js';
 import { bloomParams, unitParams } from './params.js';
 
@@ -118,7 +118,7 @@ const moved = (resource: NutrientForm | BedNutrientKey | 'oxygen' | 'co2' | 'gh'
   delta !== 0 ? [{ tier: 'active', resource, delta, ...by }] : [];
 
 const wasted = (waste: Organics, cause: LoneCause, resource: 'waste' | 'mulm' = 'waste'): Effect[] =>
-  waste.grams !== 0 ? [{ tier: 'active', resource, delta: waste, cause }] : [];
+  isNoFlow(waste) ? [] : [{ tier: 'active', resource, delta: waste, cause }];
 
 /** The gases the flora's hour runs on. */
 export interface FloraGases {

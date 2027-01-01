@@ -6,7 +6,7 @@
  */
 
 import { produce } from 'immer';
-import type { LidType, SimulationState } from '../state.js';
+import { ENVIRONMENT_BOUNDS, type LidType, type SimulationState } from '../state.js';
 import { unmoved, type Acted } from '../core/acts.js';
 import { celsius, createLog, logText, measured, type LogQuantity, type LogText } from '../core/logging.js';
 import { isValidSchedule, type DailySchedule } from '../core/schedule.js';
@@ -21,7 +21,6 @@ import {
   swapFilter,
 } from '../equipment/index.js';
 import { POWERED_NAMES } from '../equipment/power.js';
-import { STOCKS } from '../resources/index.js';
 import { LID_TRANSMISSION } from '../systems/evaporation.js';
 import { done, idle, refused } from './result.js';
 import type {
@@ -68,10 +67,6 @@ const oneOf = <T extends string | number>(name: string, options: readonly T[], u
   reads: (value) => `${value}${unit}`,
 });
 
-const { min: COLDEST, max: HOTTEST } = STOCKS.temperature.bounds;
-/** What the tank is filled from or stands in: no warmer and no colder than its water can be held at. */
-const surrounding: Dial<number> = within('temperature', '°C', [COLDEST, HOTTEST], celsius);
-
 const power: Dial<boolean> = {
   name: 'power',
   takes: (value) => typeof value === 'boolean',
@@ -97,6 +92,7 @@ const schedule: Dial<DailySchedule> = {
 const ends = (steps: readonly number[]): readonly [number, number] => [Math.min(...steps), Math.max(...steps)];
 
 const DEVICES: { [D in DeviceId]: Dials<DeviceSettings[D]> } = {
+  // The target is a setpoint, not water: one past what water can be held at is a heater stuck on.
   heater: { enabled: power, targetTemperature: within('target', '°C', [0, 100], celsius), wattage: within('wattage', 'W', [0, Infinity]) },
   lid: { type: oneOf('type', Object.keys(LID_TRANSMISSION) as LidType[]) },
   ato: { enabled: power },
@@ -112,15 +108,15 @@ const DEVICES: { [D in DeviceId]: Dials<DeviceSettings[D]> } = {
 const NAMES: Record<DeviceId, string> = { ...POWERED_NAMES, lid: 'lid' };
 
 const ROOM: Dials<RoomSettings> = {
-  roomTemperature: surrounding,
-  roomCo2: within('CO2', 'ppm', [0, 1e6]),
-  roomHumidity: within('humidity', '%', [0, 100]),
+  roomTemperature: within('temperature', '°C', ENVIRONMENT_BOUNDS.roomTemperature, celsius),
+  roomCo2: within('CO2', 'ppm', ENVIRONMENT_BOUNDS.roomCo2),
+  roomHumidity: within('humidity', '%', ENVIRONMENT_BOUNDS.roomHumidity),
 };
 
 const TAP: Dials<TapSettings> = {
-  tapWaterTemperature: surrounding,
-  tapKh: within('KH', 'dKH', [0, Infinity]),
-  tapGh: within('GH', 'dGH', [0, Infinity]),
+  tapWaterTemperature: within('temperature', '°C', ENVIRONMENT_BOUNDS.tapWaterTemperature, celsius),
+  tapKh: within('KH', 'dKH', ENVIRONMENT_BOUNDS.tapKh),
+  tapGh: within('GH', 'dGH', ENVIRONMENT_BOUNDS.tapGh),
 };
 
 /** Settings that move, each from what to what, and the line that says so. */

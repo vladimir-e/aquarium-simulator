@@ -80,6 +80,9 @@ export function elements(pool: Organics): Record<OrganicElement, number> {
   return { carbon: pool.carbon, ...pool.nutrients };
 }
 
+/** Whether a flow carries nothing: one of no weight may still trade one make-up for another. */
+export const isNoFlow = (flow: Organics): boolean => flow.grams === 0 && Object.values(elements(flow)).every((amount) => amount === 0);
+
 function sufficiency(pool: Organics, of: Organics): Record<OrganicElement, number> {
   const held = elements(pool);
   const needed = elements(of);

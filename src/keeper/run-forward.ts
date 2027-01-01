@@ -8,7 +8,7 @@ import { tally } from './tallies.js';
 /** Mid-afternoon, lights on — when a keeper reaches for the test kit, before the day's chores. */
 export const SAMPLE_HOUR = 14;
 
-/** An hour of a run, and what each chore its keeper did ahead of it moved, in the order they were done. */
+/** An hour of a run, and what each chore done ahead of it moved, in the order they were done. One refused or idle did nothing, and is not among them. */
 export interface TendedHour extends PassedHour {
   chores: readonly { type: Chore['type']; transfers: ActionResult['transfers'] }[];
 }
@@ -17,7 +17,7 @@ export type RunLength = { days: number; untilTick?: never } | { untilTick: numbe
 
 export type RunOptions = RunLength & {
   keeper: Keeper;
-  /** Called with every hour of the run as it passes: the tank before and after it, and what moved. */
+  /** Called with every hour of the run as it passes: the tank before and after it, what moved, and the chores done ahead of it. */
   observe?: (hour: TendedHour) => void;
   /** Hours between the samples the history takes, whole and 1 or more; once a day when left out. `SAMPLE_HOUR` is always among them where the day divides evenly. */
   sampleEvery?: number;
@@ -87,7 +87,11 @@ export function runForward(start: SimulationState, options: RunOptions): Run {
   const history = emptyHistory();
   let chores: TendedHour['chores'] = [];
   const tend = openKeeper(keeper, (mark, { outcome, transfers }) => {
-    (outcome === 'refused' ? history.refusals : history.chores).push(mark);
+    if (outcome === 'refused') {
+      history.refusals.push(mark);
+      return;
+    }
+    history.chores.push(mark);
     chores = [...chores, { type: mark.type, transfers }];
   });
 

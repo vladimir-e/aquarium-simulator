@@ -16,7 +16,7 @@ import { WASTE_NUTRIENTS } from '../core/nutrients.js';
 import { mapPools, ORGANIC_POOLS, stockHeld, SUSPENDED_POOLS, type OrganicPool, type SuspendedPool } from '../resources/index.js';
 import { arrheniusFactor, hourlyDraw, hourlyDraws, monodFactor } from '../core/kinetics.js';
 import { C_TO_CO2_MASS_RATIO, C_TO_O2_MASS_RATIO, MG_PER_G } from '../core/chemistry.js';
-import { addOrganics, scaleOrganics, sumOrganics, type Organics } from '../core/organics.js';
+import { addOrganics, isNoFlow, scaleOrganics, sumOrganics, type Organics } from '../core/organics.js';
 import { filterFlow, mediaVolume } from '../equipment/filter.js';
 import { getPpm } from '../resources/helpers.js';
 import { ammoniaIn, mintAmmonia } from './ammonia.js';
@@ -253,7 +253,7 @@ export function decomposition(state: SimulationState, oxygen: number, inFilter: 
   const { flushed, held, owed: washedOut } = filterFlush(state, hours.debris);
   const effects = ORGANIC_POOLS.flatMap((pool) => (hours[pool].met.grams > 0 ? poolEffects(pool, hours[pool], water) : []));
   const kept = sumOrganics(held, scaleOrganics(septic, -1));
-  if (kept.grams !== 0) effects.push({ tier: 'passive', resource: 'septic', delta: kept, cause: 'filter', part: 'debris' });
+  if (!isNoFlow(kept)) effects.push({ tier: 'passive', resource: 'septic', delta: kept, cause: 'filter', part: 'debris' });
   for (const pool of ORGANIC_POOLS) {
     const [released, owed] = pool === 'debris' ? [flushed, washedOut] : [hours[pool].rotted, hours[pool].owed];
     if (released.grams > 0) effects.push(...mineralise(pool, released, water));

@@ -8,7 +8,7 @@ import { loseFlora } from '../systems/flora.js';
 import { disturbBed, rescape, swapFilter } from '../equipment/index.js';
 import { applyAction, type Action, type ActionResult, type ActionType } from '../actions/index.js';
 import { CAUSES, type Cause } from '../core/causes.js';
-import { isOrganicEffect, type Effect } from '../core/effects.js';
+import type { Effect } from '../core/effects.js';
 import { createHardscapeItem } from '../equipment/hardscape.js';
 import { ANOXIC_DEATH_RATE, NITRIFIER_THERMAL } from '../systems/nitrifiers.js';
 import { ROOT_TAB } from '../actions/root-tab.js';
@@ -44,6 +44,7 @@ import {
   addOrganics,
   atRecipe,
   portion,
+  scaleOrganics,
   FOOD_MINERAL_CONTENT,
   FOOD_NITROGEN_FRACTION,
   FOOD_RECIPE,
@@ -1536,18 +1537,19 @@ describe('everything a keeper does', () => {
   type Content = Record<(typeof ELEMENTS_HELD)[number], number>;
   const contentOf = (value: (element: (typeof ELEMENTS_HELD)[number]) => number): Content => Object.fromEntries(ELEMENTS_HELD.map((each) => [each, value(each)])) as Content;
 
-  /** What a transfer moves of each element: of carbon only what is organic. */
-  function movedBy(transfers: readonly Effect[]): Content {
-    return contentOf((element) =>
+  /** What amounts of stocks come to of each element: of carbon only what is organic. */
+  const contentIn = (amounts: readonly (readonly [StockKey, number | Organics])[]): Content =>
+    contentOf((element) =>
       sum(
-        transfers.map((transfer) => {
-          if (isOrganicEffect(transfer)) return element === 'carbon' ? transfer.delta.carbon : transfer.delta.nutrients[element];
-          const { nutrient }: StockRecord = STOCKS[transfer.resource];
-          return nutrient && nutrient.of === element ? (transfer.delta as number) / nutrient.per : 0;
+        amounts.map(([stock, amount]) => {
+          if (typeof amount !== 'number') return element === 'carbon' ? amount.carbon : amount.nutrients[element];
+          const { nutrient }: StockRecord = STOCKS[stock];
+          return nutrient && nutrient.of === element ? amount / nutrient.per : 0;
         })
       )
     );
-  }
+  const movedBy = (transfers: readonly Effect[]): Content => contentIn(transfers.map(({ resource, delta }) => [resource, delta]));
+  const inStocks = (state: SimulationState): Content => contentIn(STOCK_KEYS.map((stock) => [stock, stockHeld(state, stock)]));
   function living(state: SimulationState): Content {
     const [animals, flora] = [livestockOrganics(state), floraContent(state)];
     return contentOf((element) => (element === 'carbon' ? animals.carbon + floraCarbon(state) : animals.nutrients[element] + flora[element]));
@@ -1563,7 +1565,7 @@ describe('everything a keeper does', () => {
     return contentOf((element) => (type === 'scrubAlgae' ? 0 : (STIRS.includes(type) ? 0 : moved[element]) + is[element] - was[element]));
   }
 
-  /** The law of an act's books: the transfers it hands back come to what it changed, of every stock, always. */
+  /** The law of an act's books: the transfers it hands back come to what it changed, of every stock and of every element in them, always. */
   function balances(before: SimulationState, { state, transfers }: ActionResult): void {
     for (const stock of STOCK_KEYS) {
       const amounts = (held: number | Organics): number[] => (typeof held === 'number' ? [held] : [held.grams, held.carbon, ...Object.values(held.nutrients)]);
@@ -1574,6 +1576,8 @@ describe('everything a keeper does', () => {
         expect(Math.abs(is[i]! - held - moved), stock).toBeLessThanOrEqual(1e-12 * Math.max(1, Math.abs(held), Math.abs(is[i]!)));
       });
     }
+    const [was, is, moved] = [inStocks(before), inStocks(state), movedBy(transfers)];
+    for (const element of ELEMENTS_HELD) expect(Math.abs(is[element] - was[element] - moved[element]), element).toBeLessThanOrEqual(1e-12 * Math.max(was[element], is[element]));
   }
 
   it.each(TYPES)('%s moves every stock by the transfers it hands back, and by nothing else', (type) => {
@@ -1587,15 +1591,27 @@ describe('everything a keeper does', () => {
     balances(before, result);
   });
 
-  it.each(['waterChange', 'topOff'] as const)('%s books what landed where a bound stops it', (type) => {
+  it('a bed changed for one of as much mulm books the old make-up out and the new in', () => {
+    const before = produce(full(), (draft) => {
+      const { grams } = freshSubstrate('aqua_soil', draft.tank.capacity).organicReserve;
+      draft.equipment.substrate = { ...freshSubstrate('gravel', draft.tank.capacity), organicReserve: portion(LEAN, grams) };
+    });
+    const result = act(before, 'layBed');
+    const [was, is] = [before, result.state].map(({ equipment }) => equipment.substrate.organicReserve) as [Organics, Organics];
+
+    expect(is.grams).toBeCloseTo(was.grams, 12);
+    expect(is.nutrients.nitrate).not.toBeCloseTo(was.nutrients.nitrate, 0);
+    expect(result.transfers.filter(({ resource }) => resource === 'mulm').map(({ delta }) => delta)).toEqual([scaleOrganics(was, -1), is]);
+    balances(before, result);
+  });
+
+  it.each(['waterChange', 'topOff'] as const)('%s throws on a tap no keeper could set, where it would leave water no tank can hold', (type) => {
     const { max } = STOCKS.temperature.bounds;
     const scalding = produce(full(), (draft) => {
       draft.resources.temperature = max - 1;
       draft.environment.tapWaterTemperature = 2 * max;
     });
-    const result = act(scalding, type);
-    expect(result.state.resources.temperature).toBe(max);
-    balances(scalding, result);
+    expect(() => act(scalding, type)).toThrow(RangeError);
   });
 
   it.each(TYPES)('%s changes what the tank holds of each element by what crosses its glass', (type) => {

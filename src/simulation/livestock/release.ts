@@ -3,7 +3,7 @@
 import type { Caused, LoneCause, PartOf } from '../core/causes.js';
 import type { Effect } from '../core/effects.js';
 import { WASTE_NUTRIENTS } from '../core/nutrients.js';
-import type { Organics } from '../core/organics.js';
+import { isNoFlow, type Organics } from '../core/organics.js';
 import { getPpm, type OrganicStock } from '../resources/index.js';
 import { FISH_COMPOSITION } from '../systems/fish-body.js';
 import { burn, excrete, type Release } from '../systems/metabolism.js';
@@ -33,4 +33,4 @@ export const excretionEffects = (excess: Organics, water: number, cause: LoneCau
   releaseEffects(excrete(excess), water, cause, animal);
 
 export const poolEffect = (resource: OrganicStock, organics: Organics, by: Caused): Effect[] =>
-  organics.grams !== 0 ? [{ tier: 'active', resource, delta: organics, ...by }] : [];
+  isNoFlow(organics) ? [] : [{ tier: 'active', resource, delta: organics, ...by }];

@@ -6,7 +6,7 @@ import { holdStock } from '../resources/held.js';
 import { stockHeld, type Held, type StockKey } from '../resources/index.js';
 import type { PartOf } from './causes.js';
 import type { Effect } from './effects.js';
-import { scaleOrganics, sumOrganics, type Organics } from './organics.js';
+import { elements, isNoFlow, scaleOrganics, sumOrganics, type Organics } from './organics.js';
 
 /** An act that moves a stock, as its transfers name it. */
 export type MovingAct = PartOf<'keeper'>;
@@ -30,21 +30,38 @@ export function andThen({ state, transfers }: Acted, act: (state: SimulationStat
 
 /** What an act moved of a stock, under 0 where it left, as the transfer that says so. */
 export function book(act: MovingAct, stock: StockKey, moved: Held): Effect[] {
-  const amount = typeof moved === 'number' ? moved : moved.grams;
-  return amount === 0 ? [] : [{ tier: 'immediate', resource: stock, delta: moved, cause: 'keeper', part: act } as Effect];
+  return (typeof moved === 'number' ? moved === 0 : isNoFlow(moved)) ? [] : [{ tier: 'immediate', resource: stock, delta: moved, cause: 'keeper', part: act } as Effect];
 }
 
 const plus = (held: Held, more: Held): Held => (typeof held === 'number' ? held + (more as number) : sumOrganics(held, more as Organics));
 const less = (held: Held, was: Held): Held => (typeof held === 'number' ? held - (was as number) : sumOrganics(held, scaleOrganics(was as Organics, -1)));
 
+const amountsIn = (held: Held): number[] => (typeof held === 'number' ? [held] : [held.grams, ...Object.values(elements(held))]);
+
+/** The share of a level that rounding may put it past a bound by. */
+const ROUNDING = 1e-9;
+
+/** Whether a stock ended where an act asked, but for rounding. */
+function isAsAsked(landed: Held, asked: Held, was: Held): boolean {
+  const [ends, before] = [amountsIn(landed), amountsIn(was)];
+  return amountsIn(asked).every((level, i) => Math.abs(ends[i]! - level) <= ROUNDING * Math.max(Math.abs(level), Math.abs(before[i]!)));
+}
+
 const entriesOf = (amounts: Amounts): [StockKey, Held][] => Object.entries(amounts) as [StockKey, Held][];
 
-/** Writes the levels an act leaves stocks at, as far as their bounds let it, and books what each changed by. */
+/** Writes the levels an act leaves stocks at, and books what each changed by. A level past its stock's bounds is the act's mistake, and throws. */
 export function moveTo(act: MovingAct, state: SimulationState, levels: Amounts): Acted {
   const landed = produce(state, (draft) => {
     for (const [stock, level] of entriesOf(levels)) holdStock(draft, stock, level);
   });
-  return { state: landed, transfers: entriesOf(levels).flatMap(([stock]) => book(act, stock, less(stockHeld(landed, stock), stockHeld(state, stock)))) };
+  return {
+    state: landed,
+    transfers: entriesOf(levels).flatMap(([stock, level]) => {
+      const [was, is] = [stockHeld(state, stock), stockHeld(landed, stock)];
+      if (!isAsAsked(is, level, was)) throw new RangeError(`${act}: no tank can hold ${stock} at ${JSON.stringify(level)}`);
+      return book(act, stock, less(is, was));
+    }),
+  };
 }
 
 /** What an act puts into stocks, or under 0 takes out of them. */

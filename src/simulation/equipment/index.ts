@@ -344,10 +344,15 @@ function scrapedBed(state: SimulationState, share: number): Amounts {
 
 const BED_STOCKS = STOCK_KEYS.filter((stock) => STOCKS[stock].at === 'bed' || STOCKS[stock].at === 'bedNutrients');
 
+/** What a bed holds of every stock kept in it. */
+const heldInBed = (state: SimulationState, substrate: Substrate): Amounts =>
+  Object.fromEntries(BED_STOCKS.map((stock) => [stock, stockHeld({ ...state, equipment: { ...state.equipment, substrate } }, stock)]));
+
 /**
  * Pull the bed out and lay a different one in its place: all it held, the
  * biofilm that lived on it and the film on the floor go out with it, and the
- * new bed arrives sterile and bare, with what is in the bag.
+ * new bed arrives sterile and bare, with what is in the bag. Both are booked,
+ * the one out and the other in.
  *
  * Returns the same state when the bed is already of that type.
  */
@@ -356,13 +361,12 @@ export function rescape(state: SimulationState, type: SubstrateType): Acted {
   const laid = replaceSubstrate(bed, type, state.tank.capacity);
   if (laid === bed) return unmoved(state);
 
-  const bag = { ...state, equipment: { ...state.equipment, substrate: laid } };
-  const levels: Amounts = { ...scrapedBed(state, 1), ...Object.fromEntries(BED_STOCKS.map((stock) => [stock, stockHeld(bag, stock)])) };
   const swapped = produce(state, (draft) => {
     draft.equipment.substrate.type = type;
     draft.algae = clearPlace(state, 'floor');
   });
-  return moveTo('layBed', swapped, levels);
+  const cleared = moveTo('layBed', swapped, { ...scrapedBed(state, 1), ...heldInBed(state, DEFAULT_SUBSTRATE) });
+  return andThen(cleared, (bare) => moveTo('layBed', bare, heldInBed(state, laid)));
 }
 
 /** Take a share of the media's biofilm and one of the debris in them, 0–1 each. Whoever opens a filter pours its water out, and what has rotted in it with that. */
@@ -399,7 +403,7 @@ export function disturbBed(state: SimulationState, act: MovingAct, share: number
   return andThen(scraped, (bed) => moveBy(act, bed, { mulm: scaleOrganics(released, -1), waste: released }));
 }
 
-/** A piece carries its own tannins in and out of the tank, so what moves of them is booked beside it, not landed. */
+/** A piece carries its own tannins in and out of the tank, so they move with it, and are only put on the books here. */
 const tanninsIn = (items: readonly HardscapeItem[]): number => sum(items.map(({ tannins }) => tannins));
 
 /**

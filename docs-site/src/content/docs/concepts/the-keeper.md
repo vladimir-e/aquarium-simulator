@@ -160,8 +160,9 @@ back join into the history of the one run. A tick both sampled reads as the late
 has it, which is how a change made by hand between ticks is read; histories that
 overlap by more throw, since what was done in both would count twice. `lastSamples`
 keeps the end of a history. A run hands no raw states back: `observe` is called
-with each hour as it passes: the tank before and after it, and every transfer that
-moved, the keeper's among them.
+with each hour as it passes: the tank before and after it, every transfer that
+moved, the keeper's among them, and the chores done ahead of it, each with its own
+transfers. A chore refused or with nothing to do is not one of them.
 
 ## Source
 
