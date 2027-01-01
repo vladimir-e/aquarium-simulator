@@ -102,32 +102,6 @@ export function checkHardscapeCapacity(
   return { ok, message: ok ? '' : `Tank at hardscape capacity (${slots} slots max)` };
 }
 
-/**
- * Get human-readable name for hardscape type.
- */
-export function getHardscapeName(type: HardscapeType): string {
-  const names: Record<HardscapeType, string> = {
-    neutral_rock: 'Neutral Rock',
-    calcite_rock: 'Calcite Rock',
-    driftwood: 'Driftwood',
-    plastic_decoration: 'Plastic Decoration',
-  };
-  return names[type];
-}
-
-/**
- * What a piece does to the water's hardness, in words.
- */
-export function getHardscapeHardnessEffect(type: HardscapeType): string | null {
-  const effects: Record<HardscapeType, string | null> = {
-    neutral_rock: null,
-    calcite_rock: 'Adds KH and GH to soft water, takes a little from hard',
-    driftwood: 'Spends KH',
-    plastic_decoration: null,
-  };
-  return effects[type];
-}
-
 type ScapeWater = Pick<Resources, 'co2' | 'kh' | 'gh' | 'water'>;
 
 /** Share of the tannic acid that gives up its proton at this pH. */

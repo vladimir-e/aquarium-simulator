@@ -3,7 +3,6 @@ import { deltaOf } from '../tests/effects.js';
 import { produce } from 'immer';
 import {
   calculateCo2Injection,
-  formatCo2Rate,
   co2GeneratorUpdate,
   applyCo2GeneratorStateChange,
   CO2_MASS_RATE,
@@ -49,12 +48,6 @@ describe('calculateCo2Injection', () => {
     expect(calculateCo2Injection(0, 100)).toBe(0);
     expect(calculateCo2Injection(1, 0)).toBe(0);
     expect(calculateCo2Injection(1, -100)).toBe(0);
-  });
-});
-
-describe('formatCo2Rate', () => {
-  it('prints the injection as a signed rate to one decimal', () => {
-    expect(formatCo2Rate(1, 100)).toBe(`+${calculateCo2Injection(1, 100).toFixed(1)} mg/L/h`);
   });
 });
 

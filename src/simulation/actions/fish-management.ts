@@ -81,7 +81,7 @@ export interface FishCapacityResult {
 /**
  * Single source of truth for whether {@link addFish} stocks a fish — a known
  * species, a stockable size, room under the ceiling — and its rejection
- * message. Both the action (via {@link canAddFish}) and the demo UI call
+ * message. Both the action (via {@link canAddFish}) and a host's preflight call
  * this, so the math and the message can't drift apart. Mirrors {@link checkPlantFootprint}'s floor budget.
  */
 export function checkFishCapacity(

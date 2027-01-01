@@ -74,10 +74,3 @@ export function getAirPumpFlow(tankCapacityLiters: number): number {
   // Bubble uplift creates ~10% of air volume as water movement
   return Math.round(airOutput * AIR_PUMP_SPEC.flowPerAirLph);
 }
-
-/**
- * Checks if an air pump is undersized for the given tank capacity.
- */
-export function isAirPumpUndersized(tankCapacityLiters: number): boolean {
-  return tankCapacityLiters > AIR_PUMP_SPEC.maxCapacityLiters;
-}

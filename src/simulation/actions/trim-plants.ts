@@ -26,11 +26,6 @@ export function canTrimPlants(state: SimulationState, scope: TrimScope): boolean
   return isPlantableSize(scope.targetSize) && state.plants.some(cuts(scope));
 }
 
-/** Plants a trim of the whole tank to `targetSize` cuts. */
-export function getPlantsToTrimCount(state: SimulationState, targetSize: number): number {
-  return state.plants.filter(cuts({ targetSize })).length;
-}
-
 /**
  * Trim plants action.
  *

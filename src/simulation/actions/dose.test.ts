@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { calculateDoseNutrients, canDose, dose, getDosePreview, MAX_DOSE_ML } from './dose.js';
+import { calculateDoseNutrients, canDose, dose, MAX_DOSE_ML } from './dose.js';
 import { createSimulation } from '../state.js';
 import { NUTRIENTS, type FertilizerFormula } from '../config/nutrients.js';
 import { plantRecord } from '../tests/plant.js';
@@ -71,24 +71,5 @@ describe('dose', () => {
     expect(log!.severity).toBe('info');
     for (const token of ['2.5ml', 'NO3', 'PO4', 'K', 'Fe']) expect(log!.message).toContain(token);
     expect(result.message).toContain('2.5ml');
-  });
-});
-
-describe('getDosePreview', () => {
-  it('is the dose’s mass over the water, in ppm', () => {
-    const preview = getDosePreview(2, 50, FORMULA);
-    expect(preview.nitratePpm).toBeCloseTo((2 * FORMULA.nitrate) / 50, 10);
-    expect(preview.ironPpm).toBeCloseTo((2 * FORMULA.iron) / 50, 10);
-  });
-
-  it('is zero with no water', () => {
-    for (const water of [0, -10]) {
-      expect(getDosePreview(1, water, FORMULA)).toEqual({
-        nitratePpm: 0,
-        phosphatePpm: 0,
-        potassiumPpm: 0,
-        ironPpm: 0,
-      });
-    }
   });
 });

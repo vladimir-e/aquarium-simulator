@@ -61,7 +61,6 @@ import {
   co2GeneratorUpdate,
   applyCo2GeneratorStateChange,
   calculateCo2Injection,
-  formatCo2Rate,
   CO2_MASS_RATE,
   BUBBLE_RATE_OPTIONS,
   type BubbleRate,
@@ -80,7 +79,6 @@ import {
 import {
   getAirPumpOutput,
   getAirPumpFlow,
-  isAirPumpUndersized,
   type AirPump,
   DEFAULT_AIR_PUMP,
   AIR_PUMP_SPEC,
@@ -97,7 +95,6 @@ import {
   autoFeederUpdate,
   type AutoFeeder,
   DEFAULT_AUTO_FEEDER,
-  FEED_AMOUNT_OPTIONS,
   MIN_FEED_G,
   MAX_FEED_G,
 } from './auto-feeder.js';
@@ -142,7 +139,6 @@ export {
   co2GeneratorUpdate,
   applyCo2GeneratorStateChange,
   calculateCo2Injection,
-  formatCo2Rate,
   CO2_MASS_RATE,
   BUBBLE_RATE_OPTIONS,
   type BubbleRate,
@@ -161,7 +157,6 @@ export {
 export {
   getAirPumpOutput,
   getAirPumpFlow,
-  isAirPumpUndersized,
   type AirPump,
   DEFAULT_AIR_PUMP,
   AIR_PUMP_SPEC,
@@ -178,7 +173,6 @@ export {
   autoFeederUpdate,
   type AutoFeeder,
   DEFAULT_AUTO_FEEDER,
-  FEED_AMOUNT_OPTIONS,
   MIN_FEED_G,
   MAX_FEED_G,
 };

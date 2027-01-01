@@ -180,7 +180,7 @@ export function clearPlace(
 }
 
 export { ALGAE, ALGAE_KINDS } from './traits.js';
-export { EMPTY_BLOOM, emptyBlooms, isAlgaeKind, mapKinds } from './blooms.js';
+export { EMPTY_BLOOM, emptyBlooms, mapKinds } from './blooms.js';
 export type { AlgaeHabitat, AlgaeKind, AlgaeTraits } from './traits.js';
 export {
   bloomLight,

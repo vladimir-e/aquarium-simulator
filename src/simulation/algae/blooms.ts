@@ -18,10 +18,6 @@ export function emptyBlooms(): Blooms {
   return mapKinds(emptyBloom);
 }
 
-export function isAlgaeKind(key: string): key is AlgaeKind {
-  return (ALGAE_KINDS as readonly string[]).includes(key);
-}
-
 /** A record over the kinds, each entry built from its kind and its place in `ALGAE_KINDS`. */
 export function mapKinds<T>(fn: (kind: AlgaeKind, index: number) => T): Record<AlgaeKind, T> {
   return Object.fromEntries(ALGAE_KINDS.map((kind, index) => [kind, fn(kind, index)])) as Record<AlgaeKind, T>;

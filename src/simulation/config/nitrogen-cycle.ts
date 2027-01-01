@@ -247,9 +247,9 @@ interface TraitMeta<K extends string> {
 export type NitrogenCycleConfigMeta = TraitMeta<Exclude<keyof NitrogenCycleConfig, 'nitrosomonas' | 'comammox' | 'nob'>>;
 export type NitrifierMeta = TraitMeta<keyof NitrifierTraits>;
 
-// `step` is the tunables drawer's spinner increment. The rates above are derived
+// `step` is how far a nudge moves one. The rates above are derived
 // from doubling times, so no decimal grid contains them: each step is fine
-// enough that a click nudges its value instead of snapping it to a round one.
+// enough that it nudges its value instead of snapping it to a round one.
 export const nitrogenCycleConfigMeta: NitrogenCycleConfigMeta[] = [
   { key: 'bacteriaProcessingRate', label: 'Bacteria Processing Rate', unit: 'mg/unit/tick at 20 °C', step: 0.00005 },
   { key: 'seedingRate', label: 'Seeding Rate', unit: 'units/L/tick', step: 0.00001 },

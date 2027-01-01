@@ -26,8 +26,6 @@ it was handed, so the state a tick began with is still readable when it ends.
 | Versioned saves | <Badge text="settled" variant="success" /> | One integer for a stored tank, no migration shims. A mismatch discards the stored tank rather than reading old numbers under new meanings. |
 | Nitrogen-cycle bounds | <Badge text="scaffolding" variant="caution" /> | The one section with unbounded leaves: only its half-saturation constants, NOB's ammonia inhibition and the delivery, shedding and upkeep-oxygen constants declare a range, so a writer asking for any of the others gets nothing to hold them to. |
 | Unnamed streams | <Badge text="scaffolding" variant="caution" /> | A tank with no named seed takes one off the clock plus a count of streams opened in this process. Two tanks in separate processes have only the millisecond between them. |
-| Section recovery on load | <Badge text="scaffolding" variant="caution" /> | Sections validate independently, but a refused config section is replaced wholesale rather than leaf by leaf — so one bad number costs every tuned constant in the file. |
-| Log persistence | <Badge text="missing" variant="danger" /> | Logs are outside the persisted shape. A reload returns the tank's whole biology and none of its history. |
 
 ## How it works
 
@@ -111,11 +109,8 @@ that only partly does: its four half-saturation constants are measured
 concentrations and carry a range, while the other eight leaves were never given
 bounds, so a writer asking for a range there gets nothing back.
 
-| Writer | Checks against |
-|---|---|
-| The CLI's `config set` | the declared range, plus a finite-number and known-path check |
-| The tunables drawer | the same declared range, as the field's own bounds |
-| The save schema | a second, independent set of bounds written into the schema itself |
+The CLI's `config set` checks a value against the declared range, and that it is
+a finite number on a known path.
 
 Addressing is by dotted path, and a path that does not already name a number is
 refused — a stored key nothing reads is a setting the operator only believes
@@ -125,32 +120,20 @@ tick after it infinite.
 
 ### Save and load
 
-The persisted shape is a subset of the tree with the logs dropped and the
-current preset id added, wrapped alongside the tunable config and the host's UI
-preferences. Two integers version it: the engine's, for the tank and its
-tunables, and the host's own, for what it wraps around them.
+`SimulationState` is plain data, and storing it belongs to the host: a stringify
+writes a tank whole, and the parsed tree ticks on from the hour it was saved at.
 
-| Step | Behaviour |
-|---|---|
-| Version check | A mismatch of the host's version discards everything; of the engine's, the tank and its tunables, and the preferences stay. There are no migration shims — a save format change is breaking on purpose |
-| Full validation | A strict schema that rejects unknown keys as well as bad values |
-| Section recovery | If the whole fails, simulation, config and preferences are each retried alone |
-| Config merge | A config that validates is overlaid on the defaults. The schema requires every leaf, though, so a save written before a tunable was added fails it outright and the whole config reloads as defaults rather than the one new leaf filling in |
-| Write | Debounced, with an explicit flush for page unload |
-
-The save surface itself is not part of the engine. `SimulationState` is plain
-data and the host decides where it goes; the shipped implementation puts it in
-browser storage.
+The one thing a host has to check is the engine's version, stored beside the
+tank. A tank saved at another version is discarded: there are no migration
+shims, so a change to the tree, or to what a number in it means, is breaking on
+purpose.
 
 ## Key tunables
 
 | Constant | Meaning | Value |
 |---|---|---|
 | `STATE_VERSION` | The one integer a stored tank is checked against, moved whenever its shape or what a number in it means does | integer |
-| `PERSISTENCE_VERSION` | The console's own, for its envelope and preferences | integer |
-| Save debounce | Delay before a state change reaches storage | `2000` ms |
 | `HARDINESS_OFFSET_SPAN` | Per-individual hardiness spread, as a fraction of the species baseline | `0.15` |
-| Tank capacity bounds | What the save schema will accept as a tank | `1`–`10000` L |
 
 ## Seams
 
@@ -161,10 +144,9 @@ browser storage.
 | [Water & gases](/subsystems/water-and-gases/) | `tapKh`, `tapGh` and the room's CO₂ | The hardness a new tank is filled at, and its gases in balance with the air |
 | [Environment](/subsystems/environment/) | — | The room and the tap, as the tank was built in them |
 | [Actions](/subsystems/actions/) | — | Supplies the draw stream for ids, and takes back the advanced position |
-| [Alerts & logging](/subsystems/alerts-and-logging/) | — | `alertState` crosses a save; `logs` do not |
+| [Alerts & logging](/subsystems/alerts-and-logging/) | — | `alertState` and `logs` are on the tree, and cross a save with it |
 
 ## Source
 
 `src/simulation/` — the state shape, construction and the draw stream;
-`src/simulation/config/` — declared ranges and the lookup all three writers
-share; `src/ui/persistence/` — the versioned save format and its schema.
+`src/simulation/config/` — declared ranges and the lookup `config set` checks against.

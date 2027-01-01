@@ -56,8 +56,6 @@ npm install
 npm run lab   # the same, on your machine
 ```
 
-`npm run ui` runs the older console, with every constant of the engine open to edit.
-
 ## Validation and scenarios
 
 `npm run validate` runs every preset for 300 days and the classic hobby stories,

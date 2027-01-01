@@ -117,31 +117,3 @@ export function dose(
     message: `Dosed ${amountMl.toFixed(1)}ml fertilizer`,
   };
 }
-
-/**
- * Get a preview of what dosing a given amount would add.
- * Useful for UI to show expected effect before dosing.
- *
- * @param amountMl - Dose amount in ml
- * @param waterVolume - Current water volume in liters
- * @param formula - Fertilizer formula
- * @returns Preview object with ppm increases
- */
-export function getDosePreview(
-  amountMl: number,
-  waterVolume: number,
-  formula: FertilizerFormula
-): { nitratePpm: number; phosphatePpm: number; potassiumPpm: number; ironPpm: number } {
-  if (waterVolume <= 0) {
-    return { nitratePpm: 0, phosphatePpm: 0, potassiumPpm: 0, ironPpm: 0 };
-  }
-
-  const nutrients = calculateDoseNutrients(amountMl, formula);
-
-  return {
-    nitratePpm: nutrients.nitrate / waterVolume,
-    phosphatePpm: nutrients.phosphate / waterVolume,
-    potassiumPpm: nutrients.potassium / waterVolume,
-    ironPpm: nutrients.iron / waterVolume,
-  };
-}

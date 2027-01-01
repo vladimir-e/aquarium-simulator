@@ -49,7 +49,6 @@ export { SurfaceResource } from './surface.js';
 export { FlowResource } from './flow.js';
 export { LightResource } from './light.js';
 export { FoodResource } from './food.js';
-export { WasteResource } from './waste.js';
 export { AmmoniaResource } from './ammonia.js';
 export { NitriteResource } from './nitrite.js';
 export { NitrateResource } from './nitrate.js';

@@ -12,6 +12,8 @@ import {
   getPpm,
   nitrifyTank,
   runHour,
+  type Effect,
+  type Hour,
   type Nitrifier,
   type SimulationState,
 } from '../simulation/index.js';
@@ -101,6 +103,33 @@ describe('a cycled tank', () => {
     expect(cycled(holding(empty, colonies))).toBe(true);
     expect(cycled(holding(fed, colonies))).toBe(false);
     expect(cycled(holding(fed, { comammox: 0.9, nob: 0.9 }))).toBe(true);
+  });
+
+  it('is not one whose colonies sit where too little of the load is delivered to them', () => {
+    const grown = holding(fedWith(3), { comammox: 0.9, nob: 0.9 });
+    const buried = produce(grown, ({ equipment, resources }) => {
+      equipment.substrate.type = 'gravel';
+      for (const key of ['Comammox', 'Nob'] as const) {
+        resources[`bed${key}`] = resources[`media${key}`] + resources[`surface${key}`];
+        resources[`media${key}`] = 0;
+        resources[`surface${key}`] = 0;
+      }
+    });
+    expect(cycled(grown)).toBe(true);
+    expect(cycled(buried)).toBe(false);
+  });
+
+  it('is judged on its load net of what the plants and the blooms take', () => {
+    const fed = holding(fedWith(3), { comammox: 0.05, nob: 0.9 });
+    const hour = runHour(fed, config);
+    const minted = hour.transfers.find(({ resource, part }) => resource === 'ammonia' && part === 'food')!;
+    const taking = (share: number): Hour => ({
+      ...hour,
+      transfers: [...hour.transfers, { ...minted, source: 'flora', part: undefined, delta: -share * (minted.delta as number) } as Effect],
+    });
+    expect(isCycled(fed, taking(0), config)).toBe(false);
+    expect(isCycled(fed, taking(1), config)).toBe(true);
+    expect(isCycled(fed, taking(2), config)).toBe(true);
   });
 
   it('is a Nitrosomonas-led one only where its nitrite comes to rest under the line', () => {

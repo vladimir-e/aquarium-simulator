@@ -77,12 +77,6 @@ export function buildable(pool: Organics, of: Organics): number {
   return of.grams * Math.min(...Object.values(sufficiency(pool, of)));
 }
 
-/** The element `pool` runs out of first building `of`'s composition. */
-export function scarcest(pool: Organics, of: Organics): OrganicElement {
-  const held = sufficiency(pool, of);
-  return ELEMENTS.reduce((least, e) => (held[e] < held[least] ? e : least));
-}
-
 /** Pools summed into one: no element held below zero, and nothing held at no grams. */
 export function addOrganics(...pools: readonly Organics[]): Organics {
   const total = sumOrganics(...pools);

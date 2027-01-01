@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest';
 import {
   appetite,
   digest,
-  fullPaceLine,
   dayOfFood,
   energyYield,
   filling,
@@ -10,7 +9,6 @@ import {
   gutRoom,
   reserveYield,
   swallow,
-  upkeepFood,
   type Pace,
 } from './digestion.js';
 import { livestockDefaults as config } from '../config/livestock.js';
@@ -21,7 +19,7 @@ import { maxReserveDensity, NO_STRESS } from './reserve.js';
 import { debParams, FISH_SPECIES_DATA, midRangeTemperature, speciesPace, type FishSpecies } from '../livestock/species.js';
 import { DEFAULT_CONFIG, withTunable } from '../config/index.js';
 import { NUTRIENTS } from '../config/nutrients.js';
-import { FISH_COMPOSITION, fishParams } from './fish-body.js';
+import { FISH_COMPOSITION } from './fish-body.js';
 import { fishRecord } from '../tests/fish.js';
 import { LEAN, meal, ofFood, organicsCloseTo } from '../tests/organics.js';
 import { foodRecipe, NO_ORGANICS, portion, scaleOrganics } from '../core/organics.js';
@@ -88,29 +86,6 @@ describe('reserveYield', () => {
   });
 });
 
-describe('the food that pays upkeep', () => {
-  const fish = guppy(50);
-  const p = debParams('guppy');
-  const { owed } = stepDeb(fish.budget, p, { fromGut: 0, reserveYield: 0, ...REFERENCE }).fluxes;
-  const flake = foodRecipe(DEFAULT_CONFIG);
-  const lean = foodRecipe(withTunable(DEFAULT_CONFIG, 'livestock.foodCarbonFraction', 0.4));
-
-  it('is the food whose assimilation pays the upkeep it owes, gram for gram, on any recipe', () => {
-    for (const food of [flake, lean]) {
-      const fromGut = upkeepFood(fishParams(fish), owed, food);
-      const fed = stepDeb(fish.budget, p, { fromGut, reserveYield: reserveYield(food, p), ...REFERENCE });
-      expect(fed.fluxes.assimilated).toBeCloseTo(owed, 15);
-      expect(fed.fluxes.returned).toBe(0);
-    }
-  });
-
-  it('takes more of a leaner recipe, and no amount of one that builds nothing', () => {
-    expect(upkeepFood(fishParams(fish), owed, lean)).toBeGreaterThan(upkeepFood(fishParams(fish), owed, flake));
-    const unbuildable = foodRecipe(withTunable(DEFAULT_CONFIG, 'nutrients.foodMineralContent.phosphate', 0));
-    expect(upkeepFood(fishParams(fish), owed, unbuildable)).toBe(Infinity);
-  });
-});
-
 describe('a day of food', () => {
   const flake = foodRecipe(DEFAULT_CONFIG);
 
@@ -162,17 +137,6 @@ describe('the gut', () => {
     expect(digest(ofFood(1), 1e6, config).grams).toBeLessThanOrEqual(1);
     const mixed = portion(LEAN, 2);
     expect(digest(mixed, 1, config)).toEqual(organicsCloseTo(scaleOrganics(mixed, hourlyDraw(config.digestionRate)), 15));
-  });
-
-  it('draws the full-pace line where a gut that full digests what the budget can take up in the hour', () => {
-    for (const supply of [1, 1.6]) {
-      const fish = guppy(50);
-      const pace = { ...REFERENCE, supply };
-      const line = fullPaceLine(supply, config) * gutCapacity(fish, pace);
-      expect(digest(ofFood(line), supply, config).grams).toBeCloseTo(appetite(fish, pace), 12);
-    }
-    expect(fullPaceLine(0.5, config)).toBe(1);
-    expect(fullPaceLine(0, config)).toBe(1);
   });
 });
 

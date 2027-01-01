@@ -116,7 +116,6 @@ export {
   FlowResource,
   LightResource,
   FoodResource,
-  WasteResource,
   KhResource,
   GhResource,
   PhosphateResource,
@@ -126,7 +125,7 @@ export {
 
 // Schedule
 export type { DailySchedule } from './core/schedule.js';
-export { isScheduleActive, isValidSchedule, formatSchedule } from './core/schedule.js';
+export { isScheduleActive, isValidSchedule } from './core/schedule.js';
 
 // Logging
 export { celsius, coverage, createLog, grams, liters, logText, measured, metricQuantity } from './core/logging.js';
@@ -148,8 +147,6 @@ export {
   atRecipe,
   foodRecipe,
   scaleOrganics,
-  scarcest,
-  type OrganicElement,
   type Organics,
   type RecipeConfig,
 } from './core/organics.js';
@@ -259,7 +256,6 @@ export {
   type BubbleRate,
   getAirPumpOutput,
   getAirPumpFlow,
-  isAirPumpUndersized,
   type AirPump,
   DEFAULT_AIR_PUMP,
   AIR_PUMP_SPEC,
@@ -271,7 +267,6 @@ export {
   type AutoDoser,
   autoFeederUpdate,
   DEFAULT_AUTO_FEEDER,
-  FEED_AMOUNT_OPTIONS,
   MIN_FEED_G,
   MAX_FEED_G,
   type AutoFeeder,
@@ -290,8 +285,6 @@ export {
 export {
   getHardscapeSurface,
   calculateHardscapeTotalSurface,
-  getHardscapeName,
-  getHardscapeHardnessEffect,
   checkHardscapeCapacity,
   createHardscapeItem,
   scapeHour,
@@ -356,17 +349,14 @@ export {
   scrubAlgae,
   onTheGlass,
   waterChange,
-  WATER_CHANGE_AMOUNTS,
   trimPlants,
   canTrimPlants,
-  getPlantsToTrimCount,
   addPlant,
   removePlant,
   canAddPlant,
   checkPlantFootprint,
   dose,
   canDose,
-  getDosePreview,
   calculateDoseNutrients,
   MAX_DOSE_ML,
   doseAmmonia,
@@ -425,7 +415,6 @@ export {
   ALGAE_KINDS,
   EMPTY_BLOOM,
   emptyBlooms,
-  isAlgaeKind,
   mapKinds,
   bloomLight,
   bloomCoverage,
@@ -560,7 +549,7 @@ export {
 } from './systems/fish-body.js';
 export { readyToBrood, paysTowardBrood } from './systems/brood.js';
 export { clutchMass, clutchesWithMothers } from './systems/clutch.js';
-export { appetite, dayOfFood, energyYield, fullPaceLine, gutCapacity, reserveYield, roomPast, upkeepFood, type Pace } from './systems/digestion.js';
+export { appetite, dayOfFood, energyYield, gutCapacity, reserveYield, roomPast, type Pace } from './systems/digestion.js';
 export { loadStress } from './systems/metabolism.js';
 export type { FishHour } from './systems/metabolism.js';
 export { waterToxins } from './systems/toxicokinetics.js';

@@ -26,7 +26,6 @@ afterwards.
 | Behaviour on a drained tank | <Badge text="scaffolding" variant="caution" /> | Concentrations read 0 when there is no water and the water-level check requires `water > 0`, so the alert layer goes silent exactly when the tank is empty. Fish loads follow the same zeroes, so a drained tank clears them as clean water would and charges no flow — its water-level stressor carries it. |
 | Clearing | <Badge text="missing" variant="danger" /> | A condition resolving writes nothing. The log records that a tank got into trouble and never that it got out. |
 | Retention | <Badge text="missing" variant="danger" /> | The array is appended to and never trimmed, so a long-running tank grows its log without bound. |
-| Log persistence | <Badge text="missing" variant="danger" /> | Logs are not saved. A reload starts a fresh history while the latch flags survive it, so an alert already tripped never re-fires its line for the same episode. |
 
 ## How it works
 
@@ -125,10 +124,9 @@ timeline of everything the tank did. It is also the only such record: the
 state is a snapshot of one hour, carrying no more past than the last day's
 light.
 
-That makes two absences load-bearing. The array is never trimmed, so it grows
-for as long as the tank runs. And it is not part of the persisted state, so
-saving and reloading gives a tank with its full biology intact and no memory of
-how it got there.
+The array is never trimmed, so it grows for as long as the tank runs. It is part
+of the state, so a host that saves a tank keeps its history with it, or cuts it
+to the lines it has room for.
 
 ## Key tunables
 
@@ -161,7 +159,7 @@ fish tolerance edges, defined with [Livestock](/subsystems/livestock/#water-qual
 | [Algae](/subsystems/algae/) | — | Receives an `algae-died` entry per die-back of a bloom that showed, naming the kind and stating the coverage it took |
 | [Livestock](/subsystems/livestock/) | — | Receives death entries and one per brood laid, hatch or birth |
 | [Actions](/subsystems/actions/) | — | Receives one entry per applied action |
-| [State & persistence](/subsystems/state-and-persistence/) | — | `alertState` is persisted; `logs` are not |
+| [State & persistence](/subsystems/state-and-persistence/) | — | `alertState` and `logs`, both on the tree and saved with it |
 
 ## Source
 

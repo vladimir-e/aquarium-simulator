@@ -40,11 +40,6 @@ export function reserveYield(food: Organics, p: Pick<DebParams, 'kappaX' | 'kapp
   return Math.min(energyYield(food, p), (1 - p.kappaP) * buildable(portion(food, 1), FISH_COMPOSITION));
 }
 
-/** Grams of `food` an hour whose assimilation pays `owed` grams of an animal's upkeep. */
-export function upkeepFood(p: Pick<DebParams, 'kappaX' | 'kappaP'>, owed: number, food: Organics): number {
-  return owed / reserveYield(food, p);
-}
-
 /** Grams of `food` a healthy fish of this size takes up in a day of airy water this warm: a grown one's upkeep, and a young one's growth besides. */
 export function dayOfFood(fish: Body, temperatureC: number, food: Organics): number {
   const p = fishParams(fish);
@@ -90,12 +85,6 @@ export function swallow(
 ): Shared {
   const taken = shares.map((share, i) => Math.min(gutRoom(eaters[i], paces[i]), share));
   return { taken, overflow: sum(shares.map((share, i) => share - taken[i])) };
-}
-
-/** Share of a full gut under which it digests less in an hour than its budget can take up. */
-export function fullPaceLine(supply: number, config: LivestockConfig): number {
-  const draw = hourlyDraw(config.digestionRate * supply);
-  return draw > 0 ? Math.min(1, 1 / (HOURS_PER_DAY * draw)) : 1;
 }
 
 /** What a gut digests over the hour at its supply pace. */

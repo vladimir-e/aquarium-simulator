@@ -20,8 +20,6 @@ export const DEFAULT_AUTO_FEEDER: AutoFeeder = {
   startHour: 9,
 };
 
-export const FEED_AMOUNT_OPTIONS = [0.05, 0.1, 0.2, 0.3, 0.5, 1.0, 2.0] as const;
-
 export const MIN_FEED_G = 0.05;
 export const MAX_FEED_G = 2.0;
 

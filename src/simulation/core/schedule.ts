@@ -63,14 +63,3 @@ export function isValidSchedule(schedule: DailySchedule): boolean {
     schedule.duration <= 24
   );
 }
-
-/**
- * Format schedule as human-readable string
- * @example "8:00 - 18:00 (10h)"
- */
-export function formatSchedule(schedule: DailySchedule): string {
-  const startTime = `${schedule.startHour}:00`;
-  const endHour = (schedule.startHour + schedule.duration) % 24;
-  const endTime = `${endHour}:00`;
-  return `${startTime} - ${endTime} (${schedule.duration}h)`;
-}

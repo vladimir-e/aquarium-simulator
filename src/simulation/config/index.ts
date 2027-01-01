@@ -273,8 +273,7 @@ function leafOwner(
 }
 
 /**
- * The number a path names, the way `config set` and the tunables drawer
- * address one, or `undefined` where the path names nothing numeric.
+ * The number a path names, the way `config set` addresses one, or `undefined` where the path names nothing numeric.
  */
 export function tunableAt(config: TunableConfig, path: string): number | undefined {
   const found = leafOwner(config, path);

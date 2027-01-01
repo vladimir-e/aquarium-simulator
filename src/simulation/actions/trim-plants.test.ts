@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { sizeOf } from '../plants/canopy.js';
-import { canTrimPlants, getPlantsToTrimCount, trimPlants } from './trim-plants.js';
+import { canTrimPlants, trimPlants } from './trim-plants.js';
 import { createSimulation, type SimulationState, type Plant } from '../state.js';
 import { MIN_PLANTABLE_SIZE } from '../plants/create-plant.js';
 import { produce } from 'immer';
@@ -28,18 +28,6 @@ describe('canTrimPlants', () => {
         expect(canTrimPlants(state, action)).toBe(trimmed);
       }
     }
-  });
-});
-
-describe('getPlantsToTrimCount', () => {
-  it('counts plants strictly above the target', () => {
-    const state = tankWith(60, 85, 90, 97);
-
-    expect(getPlantsToTrimCount(tankWith(), 50)).toBe(0);
-    expect(getPlantsToTrimCount(state, 50)).toBe(4);
-    expect(getPlantsToTrimCount(state, 85)).toBe(2);
-    expect(getPlantsToTrimCount(state, 95)).toBe(1);
-    expect(getPlantsToTrimCount(state, 100)).toBe(0);
   });
 });
 
