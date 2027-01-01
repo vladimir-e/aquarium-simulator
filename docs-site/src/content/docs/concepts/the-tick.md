@@ -72,8 +72,7 @@ alone.
 A **ledger** reads any [stock](/concepts/rates-into-stocks/#a-stock-is-declared-once)'s hour off them: what fed it and what drained it, by
 cause, closing on what the stock moved by. What a keeper did before the hour ran
 comes first among its transfers: an [act](/subsystems/actions/#what-an-act-moves)
-books what it moves as the hour does, so nothing in a ledger is read as a
-difference.
+books what it moves as the hour does.
 
 Transfers are not kept in a history. A state holds its own draws, so the hours
 after a stored one are replayed from it, given the same acts,

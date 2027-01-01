@@ -11,7 +11,7 @@ Format: - **Feature name** (#PR) - One short sentence (under ~150 chars)
 
 ## Unreleased
 
-- **The books hold everything** (#103) - each stock is declared once in `STOCKS`, transfers name a cause from `CAUSES`, the bed and acts move by them, and deaths are counted in the state; breaking (v43).
+- **The books hold everything** (#103) - stocks and causes are declared once, acts move by transfers, deaths are counted; the lab shows losses; breaking.
 - **One door for every change** (#102) - devices, room, tap, bed and hardscape change by action, and `applyAction` is the only way to act on a tank; an outage is the act `cutPower`, and the `switchOff` chore is gone; breaking.
 - **The old console and the config layer are gone** (#101) - nothing takes a config; `sim config` and `--set` went; `observe` gets the whole hour; breaking.
 - **Going in** (#100) - every reading and every species has its page in the lab, with what feeds and drains it and what to do; the lab is the demo at engine.fishroom.app.
