@@ -122,14 +122,12 @@ export function faredFrom(state: SimulationState, keeper: Keeper): FaredHour {
   const fared = (species: Species, id: string, result: VitalityResult, own: Pick<Fare, 'grew' | 'ate' | 'preyed'> = {}): void => {
     (fares[species] ??= {})[id] = { ...fareOf(result), ...own };
   };
-  opened.fish.forEach(({ species, id, budget }, i) =>
-    fared(species, id, livestock.vitalities[i]!, { grew: livestock.hours[i]!.fish.budget.structure / budget.structure - 1, ate: ateOf(livestock.eaten[i]!), preyed: -Math.expm1(-livestock.hunted[i]!) })
-  );
-  opened.colonies.forEach((colony, i) => {
-    const { species } = colony;
-    const { vitality, eaten, losses } = livestock.colonies[i]!;
-    fared(species, species, vitality, { ate: ateOf(eaten), preyed: losses.caught * headCount(colony) });
-  });
+  for (const { found: { species, id, budget }, hour, food, carrion, vitality, hunted } of livestock.fish) {
+    fared(species, id, vitality, { grew: hour.fish.budget.structure / budget.structure - 1, ate: ateOf({ food, carrion }), preyed: -Math.expm1(-hunted) });
+  }
+  for (const { found, vitality, eaten, losses } of livestock.colonies) {
+    fared(found.species, found.species, vitality, { ate: ateOf(eaten), preyed: losses.caught * headCount(found) });
+  }
   for (const { found: { species, id }, vitality } of flora.plants) fared(species, id, vitality);
   return { tick: state.tick + 1, fares };
 }

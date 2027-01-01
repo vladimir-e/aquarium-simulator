@@ -16,21 +16,23 @@ import type { Effect } from '../../core/effects.js';
 import { answersTo } from '../../core/answers.js';
 import { countDeath } from '../../core/deaths.js';
 import { createLog } from '../../core/logging.js';
-import { addOrganics, NO_ORGANICS, portion, scaleOrganics, type Organics } from '../../core/organics.js';
+import { addOrganics, portion, scaleOrganics, type Organics } from '../../core/organics.js';
 import { hourlyDraws } from '../../core/kinetics.js';
+import type { RngState } from '../../core/rng.js';
 import { sum } from '../../core/sum.js';
 import { bloomParams } from '../../flora/params.js';
 import { exposedDebris } from '../../equipment/filter.js';
 import { mapPools, stockHeld } from '../../resources/index.js';
 import { animalBenefits, animalStressors, ANIMAL_REPAIR, type AnimalExposure } from '../../systems/animal-health.js';
-import { filling, type OpenPace } from '../../systems/digestion.js';
-import { hunterOf, openShare, type Carcass } from '../../systems/predation.js';
+import { filling } from '../../systems/digestion.js';
+import { openShare } from '../../systems/predation.js';
 import { shedShare } from '../../systems/flora.js';
 import { remains, scaleFlora } from '../../systems/flora-budget.js';
 import { forageShares, serve, type Ask } from '../../systems/foraging.js';
 import { pointsHealed, starvation, wellFed } from '../../systems/reserve.js';
 import { stepLoads } from '../../systems/toxicokinetics.js';
 import { computeVitality, type VitalityResult } from '../../systems/vitality.js';
+import type { FishHunter, Kill } from '../hunt.js';
 import { burnEffects, excretionEffects, poolEffect } from '../release.js';
 import {
   colonyHabitat,
@@ -56,6 +58,8 @@ export const COLONY_MAX_SHEDDING_RATE = 0.02;
 
 /** A colony's hour, for whatever reads what it did. */
 export interface ColonyHour extends ColonyBudgetHour {
+  /** As the hour found it. */
+  found: Colony;
   vitality: VitalityResult;
   /** What it ate of each food. */
   eaten: Record<ColonyFood, Organics>;
@@ -83,8 +87,8 @@ export interface ColoniesResult {
   effects: Effect[];
   /** In `state.colonies` order, the dead included. */
   hours: ColonyHour[];
-  /** What the fish caught of each colony, its young and its grown apart, weighted by what each fish of the tank cleared of them. */
-  catches: Carcass[];
+  /** What the fish caught of each colony, its young and its grown apart. */
+  catches: Kill[];
 }
 
 /** How colonies come by each food: grazed here, by them alone, or shared with the fish and served to both in one call. */
@@ -133,8 +137,8 @@ export interface OpenColony {
   /** As the hour found it. */
   found: Colony;
   hour: OpenColonyHour;
-  /** What each fish of the tank clears of it, in `fish` order, with all the oxygen it can use. */
-  cleared: Hunted[];
+  /** What each hunter of the tank clears of it, with all the oxygen it can use. */
+  cleared: ({ hunter: FishHunter['id'] } & Hunted)[];
   hunted: Hunted;
   /** Share of its room it fills from each food. */
   shares: Record<ColonyFood, number>;
@@ -168,41 +172,43 @@ export interface FedColony extends ColonyResponse {
 const graze = (of: (food: Grazed) => Organics): Record<Grazed, Organics> =>
   Object.fromEntries(GRAZED.map((food) => [food, of(food)])) as Record<Grazed, Organics>;
 
+/** What the tank holds of each food. */
+const larder = (tank: LivingTank): Record<ColonyFood, Organics> => ({
+  ...mapPools((pool) => stockHeld(tank, pool)),
+  debris: exposedDebris(tank.equipment.filter),
+  film: filmOrganics(tank),
+});
+
 /**
  * The colonies' hour opened: their loads stepped, `levels` what the water
- * holds of each toxin, how full each one's habitat is and what the fish, at
- * their `paces`, hunt of it.
+ * holds of each toxin, how full each one's habitat is and what the `hunters`,
+ * on all the oxygen they can use, take of it.
  */
 export function openColonies(
   tank: LivingTank,
   conditions: Pick<Conditions, 'surface' | 'flow'>,
-  paces: readonly OpenPace[],
+  hunters: readonly FishHunter[],
   levels: ToxinVector
 ): OpenColonies {
   const { temperature, water } = tank.resources;
   const habitat = colonyHabitat(conditions, tank.plants);
-  const pools: Record<ColonyFood, Organics> = {
-    ...mapPools((pool) => stockHeld(tank, pool)),
-    debris: exposedDebris(tank.equipment.filter),
-    film: filmOrganics(tank),
-  };
+  const pools = larder(tank);
   const density = (food: ColonyFood): number => (habitat > 0 ? pools[food].grams / habitat : 0);
   const densities = { ...mapPools(density), film: density('film') };
 
-  const hunters = tank.colonies.length > 0 ? tank.fish.map((fish, i) => hunterOf(fish, { ...paces[i], omega: 1 })) : [];
-
   const colonies = tank.colonies.map((found): OpenColony => {
-    const load = stepLoads(found.load, levels, colonyThermalPace(found.species, temperature).tau, meanLength(found.species));
+    const { species } = found;
+    const load = stepLoads(found.load, levels, colonyThermalPace(species, temperature).tau, meanLength(species));
     const colony = { ...found, load };
     const fill = habitatFill(found, habitat);
-    const cleared = hunters.map((hunter) => colonyClearance(found.species, hunter));
-    const hunted = huntedColony(found.species, cleared, openShare(fill / 100, COLONY_HIDING), water);
+    const cleared = hunters.map((hunter) => ({ hunter: hunter.id, ...colonyClearance(species, hunter) }));
+    const hunted = huntedColony(species, cleared, openShare(fill / 100, COLONY_HIDING), water);
     return {
       found,
       hour: openColonyHour(colony, colonyPace(colony, temperature), { fill, hunted }),
       cleared,
       hunted,
-      shares: forageShares(densities, COLONY_SPECIES_DATA[found.species].diet),
+      shares: forageShares(densities, COLONY_SPECIES_DATA[species].diet),
     };
   });
   return { colonies, pools, water, flow: conditions.flow };
@@ -236,6 +242,54 @@ export function respondColonies(
   };
 }
 
+/** A colony's hour lived out, with the bodies it leaves lying and those the fish caught. */
+interface ClosedColony {
+  hour: ColonyHour;
+  remains: Organics;
+  catches: Kill[];
+}
+
+/** One colony closed: fed, its condition moved, and thinned by whole animals, `film` its share of the film. */
+function closeColony(
+  { found, hour, cleared, hunted, grazed, food, carrion }: FedColony,
+  film: Organics,
+  tank: Pick<SimulationState, 'resources' | 'plants' | 'tank'>,
+  conditions: Pick<Conditions, 'flow'>,
+  rng: RngState
+): ClosedColony {
+  const eaten = { food, carrion, ...grazed, film };
+  const fed = { ...hour.colony, gut: addOrganics(hour.colony.gut, ...Object.values(eaten)) };
+  const vitality = computeColonyVitality(found, hour, tank, conditions);
+  const condition = vitality.newCondition;
+  const [shed, aged, caught] = hourlyDraws([
+    shedShare(condition, COLONY_MAX_SHEDDING_RATE),
+    ageingRate(fed.species, hour.pace.tau),
+    hour.pace.omega * hunted.grown,
+  ]);
+  const due = shed + aged + caught;
+  const lost = wholeLoss(headCount(fed), due, rng);
+  const taken = due > 0 ? (lost * caught) / due : 0;
+  const kept = condition > 0 && headCount(fed) > 0 ? 1 - lost : 0;
+  const held = colonyOrganics(fed);
+  const catchOf = (stage: keyof Hunted, bodies: Organics): Kill => ({
+    bodies,
+    bites: cleared.map((clears) => ({ hunter: clears.hunter, litres: clears[stage] })),
+  });
+  return {
+    hour: {
+      ...hour,
+      found,
+      vitality,
+      eaten,
+      losses: { shed, aged, caught },
+      shedding: portion(held, (shed + aged) * held.grams),
+      next: kept > 0 ? { ...scaleColony(fed, kept), condition } : null,
+    },
+    remains: portion(held, (1 - kept - taken) * held.grams),
+    catches: [catchOf('young', hour.taken), catchOf('grown', portion(held, taken * held.grams))],
+  };
+}
+
 /** The colonies' hour lived out in the tank the microbes' work has landed in and the flora have closed on, and in the water it `breathed`. */
 export function closeColonies(
   afterFlora: SimulationState,
@@ -248,54 +302,26 @@ export function closeColonies(
   const standing = filmOrganics(afterFlora);
   const filmShare = ({ grazed }: ColonyResponse): number => (pools.film.grams > 0 ? grazed.film.grams / pools.film.grams : 0);
   const rng = { ...afterFlora.rng };
-  const closed = colonies.map((colony): ColonyHour & { remains: Organics; catches: Carcass[] } => {
-    const { found, hour, cleared, hunted, grazed, food, carrion } = colony;
-    const eaten = { food, carrion, ...grazed, film: scaleOrganics(standing, filmShare(colony)) };
-    const fed = { ...hour.colony, gut: addOrganics(hour.colony.gut, ...Object.values(eaten)) };
-    const vitality = computeColonyVitality(found, hour, { ...afterFlora, resources: breathed }, { flow });
-    const condition = vitality.newCondition;
-    const { species } = fed;
-    const [shed, aged, caught] = hourlyDraws([
-      shedShare(condition, COLONY_MAX_SHEDDING_RATE),
-      ageingRate(species, hour.pace.tau),
-      hour.pace.omega * hunted.grown,
-    ]);
-    const due = shed + aged + caught;
-    const lost = wholeLoss(headCount(fed), due, rng);
-    const taken = due > 0 ? (lost * caught) / due : 0;
-    const kept = condition > 0 && headCount(fed) > 0 ? 1 - lost : 0;
-    const held = colonyOrganics(fed);
-    return {
-      ...hour,
-      vitality,
-      eaten,
-      losses: { shed, aged, caught },
-      shedding: portion(held, (shed + aged) * held.grams),
-      next: kept > 0 ? { ...scaleColony(fed, kept), condition } : null,
-      remains: portion(held, (1 - kept - taken) * held.grams),
-      catches: [
-        { bodies: hour.taken, weights: cleared.map(({ young }) => young) },
-        { bodies: portion(held, taken * held.grams), weights: cleared.map(({ grown }) => grown) },
-      ],
-    };
-  });
+  const tank = { ...afterFlora, resources: breathed };
+  const closed = colonies.map((colony) => closeColony(colony, scaleOrganics(standing, filmShare(colony)), tank, { flow }, rng));
+  const hours = closed.map(({ hour }) => hour);
   return {
     state: produce(afterFlora, (draft) => {
       draft.rng = rng;
       draft.algae.film.budget = scaleFlora(afterFlora.algae.film.budget, 1 - sum(colonies.map(filmShare)));
-      draft.colonies = closed.flatMap(({ next }) => next ?? []);
-      for (const { next, colony } of closed) {
+      draft.colonies = hours.flatMap(({ next }) => next ?? []);
+      for (const { next, found } of hours) {
         if (next !== null) continue;
-        const { name } = COLONY_SPECIES_DATA[colony.species];
+        const { name } = COLONY_SPECIES_DATA[found.species];
         countDeath(draft, 'colonies');
         draft.logs.push(createLog(draft.tick, 'simulation', 'warning', `${name} colony died out`, 'colony-died'));
       }
     }),
     effects: [
-      ...closed.flatMap(({ feces, lost }) => poolEffect('waste', addOrganics(feces, lost), { cause: 'colony-metabolism' })),
-      ...poolEffect('carrion', addOrganics(NO_ORGANICS, ...closed.map(({ remains }) => remains)), { cause: 'colony-death' }),
+      ...hours.flatMap(({ feces, lost }) => poolEffect('waste', addOrganics(feces, lost), { cause: 'colony-metabolism' })),
+      ...poolEffect('carrion', addOrganics(...closed.map(({ remains }) => remains)), { cause: 'colony-death' }),
     ],
-    hours: closed,
+    hours,
     catches: closed.flatMap(({ catches }) => catches),
   };
 }

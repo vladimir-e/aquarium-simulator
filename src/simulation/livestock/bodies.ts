@@ -13,53 +13,42 @@ import type { SimulationState, Clutch, Fish } from '../state.js';
 import type { LoneCause } from '../core/causes.js';
 import type { Effect } from '../core/effects.js';
 import { FISH_SPECIES_DATA } from '../livestock/species.js';
-import { animalOxygenPace } from '../systems/metabolism.js';
+import { animalOxygenPace, fishPaceIn } from '../systems/metabolism.js';
 import type { ToxinVector } from './toxins.js';
 import { createLog } from '../core/logging.js';
-import { addOrganics, NO_ORGANICS, portion, type Organics } from '../core/organics.js';
+import { addOrganics, portion } from '../core/organics.js';
 import { drawId } from '../core/rng.js';
 import { sum } from '../core/sum.js';
 import { brood, paysTowardBrood, readyToBrood } from '../systems/brood.js';
-import { shareOut, swallow } from '../systems/digestion.js';
+import { gutRoom, shareOut } from '../systems/digestion.js';
 import { eggLength, eggOrganics, FISH_COMPOSITION } from '../systems/fish-body.js';
-import { clearance, hunterOf } from '../systems/predation.js';
+import { clearance } from '../systems/predation.js';
 import { fishHardiness, speciesHardiness } from './tolerance.js';
 import { eggHarmRate, eggPredationRate, embryoShortfallRate, thinClutch } from '../systems/clutch.js';
 import { waterToxins } from '../systems/toxicokinetics.js';
 import { hatchFish } from './create-fish.js';
-import { tankPaces } from './index.js';
+import { bitesOf, fishHunter } from './hunt.js';
 
 export interface BodiesProcessingResult {
   state: SimulationState;
+  /** The dead eggs and the milt the hour left, as waste. */
   effects: Effect[];
-  /** The dead eggs and the milt the hour left as waste. */
-  waste: Organics;
-  /** Ids of the females that laid and the males that fathered. */
-  bred: ReadonlySet<string>;
 }
 
 /** The clutches and broods of the tank an hour leaves, on the water it leaves them in. */
 export function processBodies(state: SimulationState, conditions: Pick<Conditions, 'saturation'>): BodiesProcessingResult {
-  const bred = new Set<string>();
-  if (state.fish.length === 0 && state.clutches.length === 0) {
-    return { state, effects: [], waste: NO_ORGANICS, bred };
-  }
+  if (state.fish.length === 0 && state.clutches.length === 0) return { state, effects: [] };
 
   let deadEggs = 0;
   let milt = 0;
   const newState = produce(state, (draft) => {
     deadEggs = tendClutches(draft, conditions);
-    milt = layBroods(draft, bred);
+    milt = layBroods(draft);
   });
 
   const waste = (grams: number, cause: LoneCause): Effect[] =>
     grams > 0 ? [{ resource: 'waste', delta: portion(FISH_COMPOSITION, grams), cause }] : [];
-  return {
-    state: newState,
-    effects: [...waste(deadEggs, 'dead-eggs'), ...waste(milt, 'fish-milt')],
-    waste: portion(FISH_COMPOSITION, deadEggs + milt),
-    bred,
-  };
+  return { state: newState, effects: [...waste(deadEggs, 'dead-eggs'), ...waste(milt, 'fish-milt')] };
 }
 
 /** The hour's losses from every clutch, those developed hatching: the grams of egg left as waste. */
@@ -69,10 +58,10 @@ function tendClutches(draft: SimulationState, conditions: Pick<Conditions, 'satu
   const { resources } = draft;
   const { temperature, water } = resources;
   const omega = animalOxygenPace(resources.oxygen, conditions.saturation.oxygen);
-  const paces = tankPaces(draft, conditions);
   const mothers = new Map(draft.fish.map((fish) => [fish.id, fish]));
-  const hunters = draft.fish.map((fish, i) => hunterOf(fish, paces[i]));
-  const shares = draft.fish.map(() => 0);
+  const paces = new Map(draft.fish.map((fish) => [fish.id, fishPaceIn(fish, draft, conditions)]));
+  const hunters = draft.fish.map((fish) => fishHunter(fish, paces.get(fish.id)!));
+  const served = new Map<string, number>();
   const levels = waterToxins(resources);
   let waste = 0;
 
@@ -81,10 +70,9 @@ function tendClutches(draft: SimulationState, conditions: Pick<Conditions, 'satu
   for (const clutch of draft.clutches) {
     const egg = eggLength(clutch.species);
     const spared = new Set(clutch.guardIds);
-    const weights =
-      clutch.motherId === undefined
-        ? hunters.map((hunter, i) => (spared.has(draft.fish[i].id) ? 0 : clearance(egg, hunter)))
-        : [];
+    const bites =
+      clutch.motherId === undefined ? bitesOf(hunters, (hunter) => (spared.has(hunter.id) ? 0 : clearance(egg, hunter))) : [];
+    const weights = bites.map(({ litres }) => litres);
     const mother = clutch.motherId === undefined ? undefined : mothers.get(clutch.motherId);
     const hardiness = mother ? fishHardiness(mother) : speciesHardiness(clutch.species);
     // A laid clutch loads in the fast limit of the same law, a carried brood with its mother.
@@ -99,23 +87,23 @@ function tendClutches(draft: SimulationState, conditions: Pick<Conditions, 'satu
 
     const grams = eggOrganics(clutch.species, clutch.development);
     const meal = shareOut(weights, eaten * grams);
-    meal.taken.forEach((taken, i) => {
-      shares[i] += taken;
-    });
+    bites.forEach(({ hunter }, i) => served.set(hunter, (served.get(hunter) ?? 0) + meal.taken[i]));
     waste += spoiled * grams + meal.overflow;
     if (eggs === 0) continue;
     const left = { ...clutch, eggs };
     if (clutch.development < 1) developing.push(left);
     else developed.push([left, toxins]);
   }
-  const swallowed = swallow(draft.fish, paces, shares);
-  draft.fish.forEach((fish, i) => {
-    fish.gut = addOrganics(fish.gut, portion(FISH_COMPOSITION, swallowed.taken[i]));
+  const overflow = draft.fish.map((fish) => {
+    const share = served.get(fish.id) ?? 0;
+    const taken = Math.min(gutRoom(fish, paces.get(fish.id)!), share);
+    fish.gut = addOrganics(fish.gut, portion(FISH_COMPOSITION, taken));
+    return share - taken;
   });
 
   draft.clutches = developing;
   for (const [clutch, toxins] of developed) hatch(draft, clutch, toxins);
-  return waste + swallowed.overflow;
+  return waste + sum(overflow);
 }
 
 /** Each egg becomes a hatchling carrying the `toxins` its clutch read. */
@@ -130,8 +118,8 @@ function hatch(draft: SimulationState, clutch: Clutch, toxins: ToxinVector): voi
   );
 }
 
-/** The ready females of each species spawn together, fathered by the males of their species; those that bred join `bred`. The grams of milt shed. */
-function layBroods(draft: SimulationState, bred: Set<string>): number {
+/** The ready females of each species spawn together, fathered by the males of their species. The grams of milt shed. */
+function layBroods(draft: SimulationState): number {
   const ready = draft.fish.filter((f) => readyToBrood(f, draft.clutches));
   let milt = 0;
 
@@ -141,13 +129,10 @@ function layBroods(draft: SimulationState, bred: Set<string>): number {
     const result = brood(females, males);
     if (sum(result.offspring) === 0) continue;
     const fathers = males.filter(paysTowardBrood);
-    for (const father of fathers) bred.add(father.id);
 
     females.forEach((female, i) => {
       female.budget = result.females[i];
-      if (result.offspring[i] === 0) return;
-      bred.add(female.id);
-      layClutch(draft, female, fathers, result.offspring[i]);
+      if (result.offspring[i] > 0) layClutch(draft, female, fathers, result.offspring[i]);
     });
     males.forEach((male, i) => {
       male.budget = result.males[i];

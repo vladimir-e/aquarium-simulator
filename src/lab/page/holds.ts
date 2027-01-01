@@ -7,6 +7,7 @@ import {
   colonyParams,
   fishLength,
   fishMass,
+  fishPaceIn,
   fishParams,
   gutCapacity,
   habitatFill,
@@ -15,7 +16,6 @@ import {
   plantParams,
   sizeOf,
   storeFill,
-  tankPaces,
   wellFed,
   worthInFish,
   type Colony,
@@ -98,7 +98,7 @@ function mealRow(tank: Lived, fish: Fish): Held[] {
 
 function ofFish(tank: Lived, fish: Fish, limits: Limit[], stain: Levels['stain']): Body {
   const { state } = tank;
-  const pace = tankPaces(state, surroundingsOf(state))[state.fish.indexOf(fish)]!;
+  const pace = fishPaceIn(fish, state, surroundingsOf(state));
   const gut = worthInFish(fish.gut) / (gutCapacity(fish, pace) || 1);
   const reserve = reserveOf(tank, fish.species)! / 100;
   const [brood, taken] = [broodOf(fish, state), takenUp(limits)];

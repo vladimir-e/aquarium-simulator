@@ -53,7 +53,7 @@ describe('renderObserve', () => {
       for (const plant of draft.plants) plant.budget.reserve = 0;
     });
     const { livestock, flora } = runHour(failing);
-    expect(livestock.vitalities.every(({ newCondition }, i) => newCondition < failing.fish[i].health - 1)).toBe(true);
+    expect(livestock.fish.every(({ found, vitality }) => vitality.newCondition < found.health - 1)).toBe(true);
     expect(flora.plants.every(({ found, vitality }) => vitality.newCondition < found.condition - 0.01)).toBe(true);
 
     const text = observe(failing);

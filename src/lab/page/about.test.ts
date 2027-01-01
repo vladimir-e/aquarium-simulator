@@ -35,7 +35,7 @@ describe('what the fish here eat', () => {
 
   it('is a loss of whole animals by the engine’s own pace, told of who is eaten and in no harm', () => {
     const { livestock } = runHour(hunted.state);
-    expect(Math.max(...livestock.hunted, ...livestock.colonies.map(({ losses }) => losses.caught))).toBeGreaterThan(0);
+    expect(Math.max(...livestock.fish.map(({ hunted }) => hunted), ...livestock.colonies.map(({ losses }) => losses.caught))).toBeGreaterThan(0);
     expect(aboutSpecies('guppy', hunted)).toMatch(/Larger fish here eat about .* whole/);
     expect(aboutSpecies('cherry_shrimp', hunted)).toMatch(/The fish here eat about .* whole/);
     for (const reading of ['fry', 'fish'] as const) expect(SETS[reading]!(hunted).join()).toContain('larger fish eat about');
@@ -94,13 +94,12 @@ describe('what is said of a fish', () => {
     expect(aboutSpecies('angelfish', HUNTED)).not.toContain('fry');
     const withFry = without(tankOf({ tankCapacity: 100 }, ...fishOf(1, 'angelfish'), { type: 'addFish', species: 'guppy', size: frySize('guppy') + 1 }));
     expect(aboutSpecies('angelfish', withFry)).toContain('here that is the fry');
-    const hunted = runHour(withFry.state).livestock.hunted;
-    expect(hunted[withFry.state.fish.findIndex((one) => fishLifeStage(one) === 'fry')]).toBeGreaterThan(0);
+    expect(runHour(withFry.state).livestock.fish.find(({ found }) => fishLifeStage(found) === 'fry')!.hunted).toBeGreaterThan(0);
   });
 
   it('tells what fits its mouth from what the engine lets it catch', () => {
     const tank = big(big(tankOf({ tankCapacity: 100 }, ...fishOf(1, 'angelfish'), ...fishOf(2, 'neon_tetra')), 'angelfish'), 'neon_tetra');
-    const hourly = (state: SimulationState): number => Math.max(...runHour(state).livestock.hunted);
+    const hourly = (state: SimulationState): number => Math.max(...runHour(state).livestock.fish.map(({ hunted }) => hunted));
     expect(aboutSpecies('angelfish', without(tank))).toContain('the neon tetras would fit but are too quick for it');
     const small = { ...tank, fish: tank.fish.map((one) => (one.species === 'neon_tetra' ? { ...one, budget: { ...one.budget, structure: one.budget.structure * 0.1 } } : one)) };
     expect(aboutSpecies('angelfish', without(small))).toMatch(/here that is the (neon tetras|fry)/);

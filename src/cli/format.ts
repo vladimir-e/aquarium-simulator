@@ -106,7 +106,7 @@ export function renderObserve({ state, name: title }: Session): string {
     ).join(' · ')} · food ${shown('food', 2)}g · bodies ${shown('bodies', 2)}g · filter ${shown('filter_flow', 0)} L/h, ${shown('debris', 2)}g trapped`,
     '',
     `**Fish (${state.fish.length})** ${state.fish.length ? `avg health ${shown('fish_health', 0)}%` : '—'}${sick(
-      state.fish.map(({ health }, i) => health - ahead.livestock.vitalities[i].newCondition)
+      ahead.livestock.fish.map(({ found, vitality }) => found.health - vitality.newCondition)
     )}`,
     ...state.colonies.map(
       (colony) =>

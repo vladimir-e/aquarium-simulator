@@ -12,8 +12,8 @@ import {
   isColonySpecies,
   runHour,
   applyAction,
+  fishPaceIn,
   tankConditions,
-  tankPaces,
   FOOD_RECIPE,
   mapNutrients,
   toxinEdges,
@@ -73,7 +73,7 @@ const missing = (names: readonly string[], line: (name: string) => string): void
 
 const channels = (): { animals: VitalityResult[]; plants: VitalityResult[] } => {
   const { livestock, flora } = runHour(ARK.state);
-  return { animals: [...livestock.vitalities, ...livestock.colonies.map(({ vitality }) => vitality)], plants: flora.plants.map(({ vitality }) => vitality) };
+  return { animals: [...livestock.fish.map(({ vitality }) => vitality), ...livestock.colonies.map(({ vitality }) => vitality)], plants: flora.plants.map(({ vitality }) => vitality) };
 };
 const keysOf = (results: readonly VitalityResult[], side: 'stressors' | 'benefits'): string[] => [...new Set(results.flatMap(({ breakdown }) => breakdown[side].map(({ key }) => key)))];
 
@@ -214,7 +214,7 @@ describe('what an organism holds', () => {
   const rowOf = (state: SimulationState, name: RegExp): string => bodyOf(labTankOf(state), 'angelfish')!.rows.find((row) => name.test(row.name))!.value;
   const { state } = labTankOf(tankOf({}, ...fishOf(1, 'angelfish')));
   const [fish] = state.fish;
-  const holding = (times: number): SimulationState => ({ ...state, fish: [{ ...fish!, gut: meal(times * gutCapacity(fish!, tankPaces(state, tankConditions(state))[0]!)) }] });
+  const holding = (times: number): SimulationState => ({ ...state, fish: [{ ...fish!, gut: meal(times * gutCapacity(fish!, fishPaceIn(fish!, state, tankConditions(state)))) }] });
 
   it('is a gut told as fuller than full where it holds more than it has room for', () => {
     expect(rowOf(holding(0.4), /Gut/)).toBe('40% full');
@@ -228,7 +228,7 @@ describe('what an organism holds', () => {
       const nitrite = share * high!;
       const loaded = { ...state, resources: { ...state.resources, nitrite: getMassFromPpm(nitrite, state.resources.water) }, fish: [{ ...fish!, load: { ...fish!.load, nitrite } }] };
       expect(rowOf(loaded, /Nitrite taken up, of what harms it/)).toBe(`${100 * share}%`);
-      expect(runHour(loaded).livestock.vitalities[0]!.breakdown.stressors.find(({ key }) => key === 'nitrite')!.amount > 0).toBe(isCharged);
+      expect(runHour(loaded).livestock.fish[0]!.vitality.breakdown.stressors.find(({ key }) => key === 'nitrite')!.amount > 0).toBe(isCharged);
     }
   });
 });
@@ -304,7 +304,7 @@ describe('what a species can stand', () => {
   /** What the engine charges the one that lives there for a harm, in the hour that opens from a tank. */
   function charged(state: SimulationState, harm: string): number {
     const { livestock, flora } = runHour(state);
-    const [one] = [...livestock.vitalities, ...livestock.colonies.map(({ vitality }) => vitality), ...flora.plants.map(({ vitality }) => vitality)];
+    const [one] = [...livestock.fish.map(({ vitality }) => vitality), ...livestock.colonies.map(({ vitality }) => vitality), ...flora.plants.map(({ vitality }) => vitality)];
     return one!.breakdown.stressors.find(({ key }) => key === harm)!.amount;
   }
 

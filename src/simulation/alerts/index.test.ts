@@ -209,11 +209,7 @@ describe('waterLevelAlert', () => {
       const { stressors } = computeFishVitality(
         fish,
         hour,
-        state.resources,
-        0,
-        [],
-        state.resources.water,
-        CAPACITY
+        { resources: state.resources, flow: 0, plants: [], waterVolume: state.resources.water, tankCapacity: CAPACITY }
       ).breakdown;
       const harmed = stressors.find((s) => s.key === 'waterLevel')!.amount > 0;
 

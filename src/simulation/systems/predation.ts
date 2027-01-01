@@ -7,16 +7,14 @@
  * a share of itself, and a fish carries it on the survival its age wears down.
  */
 
-import { answersTo } from '../core/answers.js';
 import { HOURS_PER_DAY } from '../core/clock.js';
 import type { Fish, SimulationState } from '../state.js';
 import { FISH_SPECIES_DATA } from '../livestock/species.js';
 import { monodFactor } from '../core/kinetics.js';
-import { addOrganics, portion, scaleOrganics, type Organics } from '../core/organics.js';
 import { sum } from '../core/sum.js';
 import { calculateHardscapeTotalSurface } from '../equipment/hardscape.js';
 import { leafSurface } from '../plants/canopy.js';
-import { shareOut, swallow, type Pace } from './digestion.js';
+import type { Pace } from './digestion.js';
 import { structuralLength } from './deb.js';
 import { fishLength, fishSize } from './fish-body.js';
 
@@ -115,40 +113,4 @@ export function openFish(fish: readonly Fish[], cover: number): number[] {
   const vulnerable = fish.map((f) => preyVulnerability(fishSize(f)));
   const prey = sum(vulnerable);
   return vulnerable.map((share) => openShare(prey, FRY_HIDING * cover * share ** 2));
-}
-
-/** Bodies to eat, and each hunter's weight on them. */
-export interface Carcass {
-  bodies: Organics;
-  weights: readonly number[];
-}
-
-/** A catch once some of its hunters have died: what the `living` took of it, weighted in their order, and what the dead did, which nobody eats. */
-export function survivorsCatch({ bodies, weights }: Carcass, living: readonly number[]): { caught: Carcass; forfeited: Organics } {
-  const left = living.map((i) => weights[i]);
-  const share = sum(weights) > 0 ? sum(left) / sum(weights) : 0;
-  return { caught: { bodies: scaleOrganics(bodies, share), weights: left }, forfeited: scaleOrganics(bodies, 1 - share) };
-}
-
-/**
- * All the hour's prey its hunters eat, each body shared by their weights on it
- * and each hunter fed as far as its gut has room, evenly off everything it was
- * offered: the hunters fed, and what they leave of any of the prey.
- */
-export function devour(
-  hunters: readonly Fish[],
-  paces: readonly Pace[],
-  prey: readonly Carcass[]
-): { hunters: Fish[]; leftOf: (prey: Carcass) => Organics } {
-  const offers = prey.map(({ bodies, weights }) => shareOut(weights, bodies.grams).taken);
-  const offered = hunters.map((_, i) => sum(offers.map((offer) => offer[i])));
-  const room = swallow(hunters, paces, offered).taken.map((taken, i) => (offered[i] > 0 ? taken / offered[i] : 0));
-  const eaten = offers.map((offer) => offer.map((grams, i) => room[i] * grams));
-  return {
-    hunters: hunters.map((hunter, i) => ({
-      ...hunter,
-      gut: addOrganics(hunter.gut, ...prey.map(({ bodies }, k) => portion(bodies, eaten[k][i]))),
-    })),
-    leftOf: answersTo(prey, () => prey.map(({ bodies }, k) => portion(bodies, Math.max(0, bodies.grams - sum(eaten[k]))))),
-  };
 }

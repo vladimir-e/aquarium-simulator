@@ -162,7 +162,7 @@ describe('a ledger of what rots, is trapped and is eaten', () => {
     const { livestock } = runHour(littered);
     const { drains } = ledger(pool, hour);
     const [colony] = livestock.colonies;
-    const ate = livestock.eaten.reduce((sum, eaten) => sum + eaten[pool].grams, 0);
+    const ate = livestock.fish.reduce((sum, fish) => sum + fish[pool].grams, 0);
     // The fish may take nothing of a pool in an hour their guts are already
     // full, so read the grams against each other rather than as a ratio.
     expect(amount(drains, cause, 'fish')).toBeCloseTo(ate, 12);

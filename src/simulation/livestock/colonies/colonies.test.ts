@@ -26,6 +26,7 @@ import { applyAction } from '../../actions/index.js';
 import { filterFlow, type FilterType } from '../../equipment/filter.js';
 import { colonyHabitat, colonyMass, colonyOrganics, habitatFill, headCount, joinColonies, meanAnimal, stockColony, wholeLoss } from './body.js';
 import { FISH_SPECIES_DATA, readAnimal } from '../species.js';
+import { fishHunter } from '../hunt.js';
 import { toxinEdges } from '../tolerance.js';
 import { gutCapacity } from '../../systems/digestion.js';
 import { fishOrganics } from '../../systems/fish-body.js';
@@ -318,7 +319,7 @@ describe('animals dying whole', () => {
         effect.cause === 'colony-death' && effect.resource === 'carrion' ? [effect.delta.grams] : []
       )
     );
-    const fishGut = end.fish[0].gut.grams - hour.hours[0].fish.gut.grams;
+    const fishGut = end.fish[0].gut.grams - hour.fish[0].hour.fish.gut.grams;
     expect(colonyOrganics(next!).grams + bodies + fishGut).toBeCloseTo(fed, 10);
   });
 
@@ -444,13 +445,14 @@ describe('fish hunting a colony', () => {
   it('feeds each catch to the fish that cleared it: the grown to the angelfish, the young to the neon beside it too', () => {
     const [angel, neon] = [fishRecord({ id: 'angel', species: 'angelfish' }), fishRecord({ id: 'neon' })];
     const hunted = tank([fed('cherry_shrimp', 60)], (draft) => void (draft.fish = [angel, neon]));
-    const opened = openColonies(hunted, tankConditions(hunted), [PACE, PACE], ZERO_TOXINS);
+    const opened = openColonies(hunted, tankConditions(hunted), hunted.fish.map((fish) => fishHunter(fish, PACE)), ZERO_TOXINS);
     const fasting = respondColonies(opened, 1).colonies.map((colony) => ({ ...colony, food: NO_ORGANICS, carrion: NO_ORGANICS }));
     const { catches } = closeColonies(tank([]), opened, fasting, tank([]).resources);
-    const [young, grown] = catches;
-    expect(young.weights.every((weight) => weight > 0)).toBe(true);
-    expect(grown.weights[0]).toBeGreaterThan(0);
-    expect(grown.weights[1]).toBe(0);
+    const [young, grown] = catches.map(({ bites }) => Object.fromEntries(bites.map(({ hunter, litres }) => [hunter, litres])));
+    expect(young.angel).toBeGreaterThan(0);
+    expect(young.neon).toBeGreaterThan(0);
+    expect(grown.angel).toBeGreaterThan(0);
+    expect(grown.neon).toBe(0);
   });
 
   it('is hunted on the oxygen of the hour, not the level it opened at', () => {
@@ -498,15 +500,15 @@ describe('fish hunting a colony', () => {
     expect(end.fish.map(({ id }) => id)).toEqual(['neon']);
 
     const [{ colony, eaten, taken, next }] = hour.colonies;
-    const cleared = hour.hours.map(({ pace }, i) => colonyClearance('cherry_shrimp', hunterOf(fish[i], pace)).young);
-    const swallowed = end.fish[0].gut.grams - hour.hours[0].fish.gut.grams;
+    const cleared = hour.fish.map(({ found, hour: { pace } }) => colonyClearance('cherry_shrimp', hunterOf(found, pace)).young);
+    const swallowed = end.fish[0].gut.grams - hour.fish[0].hour.fish.gut.grams;
     expect(swallowed).toBeGreaterThan(0);
     expect(swallowed).toBeCloseTo((taken.grams * cleared[0]) / sum(cleared), 12);
 
     const left = sum(
       hour.effects.flatMap((e) => (e.resource === 'carrion' && ['fish-death', 'colony-death'].includes(e.cause) ? [e.delta.grams] : []))
     );
-    const bodies = sum(hour.hours.slice(1).map(({ fish: dead }) => fishOrganics(dead) + dead.gut.grams));
+    const bodies = sum(hour.fish.slice(1).map(({ hour: { fish: dead } }) => fishOrganics(dead) + dead.gut.grams));
     const colonyLost = addOrganics(colonyOrganics(colony), taken, ...Object.values(eaten)).grams - colonyOrganics(next!).grams;
     expect(colonyLost).toBeGreaterThan(taken.grams);
     expect(swallowed + left).toBeCloseTo(bodies + colonyLost, 10);
@@ -528,8 +530,8 @@ describe('fish hunting a colony', () => {
       const wasted = (cause: Cause): number =>
         sum(hour.effects.flatMap((e) => (e.cause === cause && e.resource === 'carrion' ? [e.delta.grams] : [])));
       const found = {
-        swallowed: end.fish[0].gut.grams - hour.hours[0].fish.gut.grams,
-        fry: fishOrganics(hour.hours[1].fish),
+        swallowed: end.fish[0].gut.grams - hour.fish[0].hour.fish.gut.grams,
+        fry: fishOrganics(hour.fish[1].hour.fish),
         fryLeft: wasted('fish-death'),
         colonyLeft: wasted('colony-death'),
       };

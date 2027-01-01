@@ -109,7 +109,7 @@ export { totalFishMass } from './actions/fish-management.js';
 export { mature } from './systems/deb.js';
 export { wellFed } from './systems/reserve.js';
 export { dayOfFood, gutCapacity } from './systems/digestion.js';
-export { tankPaces } from './livestock/index.js';
+export { fishPaceIn } from './systems/metabolism.js';
 export { fishHardiness, oxygenEdge, toxinEdges } from './livestock/tolerance.js';
 export { toleranceFactor } from './livestock/lethal.js';
 export { preyVulnerability } from './systems/predation.js';

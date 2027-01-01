@@ -6,7 +6,8 @@
  * the breath (`excrete`, `burn`).
  */
 
-import type { Fish } from '../state.js';
+import type { Conditions } from '../conditions.js';
+import type { Fish, SimulationState } from '../state.js';
 import type { ToxinVector } from '../livestock/toxins.js';
 import { WASTE_NUTRIENTS, type MineralVector } from '../core/nutrients.js';
 import { C_TO_CO2_MASS_RATIO, C_TO_O2_MASS_RATIO, MG_PER_G, O2_PER_RESERVE_BURNED } from '../core/chemistry.js';
@@ -66,6 +67,13 @@ export function fishPace(fish: Loaded, temperature: number): OpenPace {
   };
 }
 
+/** The pace it runs at in a tank as it stands. */
+export const fishPaceIn = (
+  fish: Loaded,
+  { resources: { temperature, oxygen } }: Pick<SimulationState, 'resources'>,
+  { saturation }: Pick<Conditions, 'saturation'>
+): Pace => ({ ...fishPace(fish, temperature), omega: animalOxygenPace(oxygen, saturation.oxygen) });
+
 /** What an animal's burn or excretion leaves in and takes from the water, all in mg. */
 export interface Release {
   ammonia: number;
@@ -97,7 +105,6 @@ export interface BudgetHour {
   /** Its gut digested and handed back what the budget left. */
   gut: Organics;
   budget: DebState;
-  digested: Organics;
   feces: Organics;
   excreted: Organics;
   fluxes: DebFluxes;
@@ -140,7 +147,6 @@ export function liveBudget({ gut, budget, p, pace, digested, offer }: OpenBudget
   return {
     gut: addOrganics(gut, scaleOrganics(taken, -1)),
     budget: state,
-    digested,
     feces,
     excreted: sumOrganics(
       taken,
@@ -152,8 +158,8 @@ export function liveBudget({ gut, budget, p, pace, digested, offer }: OpenBudget
 }
 
 /** One fish's hour of budget, before it eats and before its health moves. */
-export interface FishHour extends Pick<BudgetHour, 'digested' | 'feces' | 'excreted' | 'fluxes'> {
-  /** Its gut digested and handed back what the budget left, its budget stepped, its age and survival moved on. */
+export interface FishHour extends Pick<BudgetHour, 'feces' | 'excreted' | 'fluxes'> {
+  /** Its gut digested and handed back what the budget left, its budget stepped, its age moved on. */
   fish: Fish;
   pace: Pace;
   /** Grams burned: its budget's, and what its brood buffer turned over. */
@@ -166,7 +172,7 @@ export const bufferTurnover = ({ species, sex }: Pick<Fish, 'species' | 'sex'>):
 
 /** One fish's hour of budget, up to the ω it runs on. */
 export interface OpenFishHour {
-  /** The fish an hour older, its survival worn by its age. */
+  /** The fish an hour older. */
   aged: Fish;
   /** The rate it burns the brood buffer it has not spent at, at the hour's pace. */
   turnover: number;
@@ -175,7 +181,7 @@ export interface OpenFishHour {
 
 /** `healing` the grams of repair it asks of its reserve. */
 export const openFishHour = (fish: Fish, pace: OpenPace, healing: number): OpenFishHour => ({
-  aged: { ...fish, age: fish.age + 1, survival: fish.survival * Math.exp(-fish.budget.hazard) },
+  aged: { ...fish, age: fish.age + 1 },
   turnover: bufferTurnover(fish) * pace.tau,
   budget: openBudget(fish.gut, fish.budget, fishParams(fish), pace, healing),
 });

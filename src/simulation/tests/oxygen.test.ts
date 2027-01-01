@@ -93,16 +93,18 @@ describe('the oxygen an hour breathes', () => {
     const rot = (oxygen: number): number => -oxygenOf(decomposition(rotIn(openRot(hour.afterBreath, hour.conditions), hour.afterBreath), hour.afterBreath, oxygen, oxygen));
     const aerobic = (oxygen: number): number => monodFactor(oxygen, ROT_OXYGEN_HALF_SATURATION);
     expect(rot(hour.oxygen) / rot(2 * hour.oxygen)).toBeCloseTo(aerobic(hour.oxygen) / aerobic(2 * hour.oxygen), 1);
-    expect(hour.livestock.hours[0]!.pace.omega).toBeLessThan(monodFactor(hour.oxygen, 0.5));
+    expect(hour.livestock.fish[0]!.hour.pace.omega).toBeLessThan(monodFactor(hour.oxygen, 0.5));
   });
 
   it('burns nothing in anyone without any', () => {
     const hour = airless(() => runHour(crowded(0)));
     expect(hour.oxygen).toBe(0);
     expect(drawn(hour)).toBeCloseTo(0, 15);
-    expect(hour.livestock.burned).toBe(0);
-    for (const { fluxes } of hour.livestock.hours) expect(fluxes.shortfall).toBeCloseTo(fluxes.owed, 15);
-    for (const { newCondition } of hour.livestock.vitalities) expect(newCondition).toBeLessThan(100);
+    expect(hour.transfers.filter(({ cause }) => cause === 'fish-respiration' || cause === 'fish-broods')).toEqual([]);
+    for (const { hour: { fluxes }, vitality } of hour.livestock.fish) {
+      expect(fluxes.shortfall).toBeCloseTo(fluxes.owed, 15);
+      expect(vitality.newCondition).toBeLessThan(100);
+    }
   });
 
   it('holds a steady tank where it stands, though the air turns it over more than once an hour', () => {
@@ -180,7 +182,7 @@ describe('the oxygen an hour breathes', () => {
   it('charges a fish for the air it breathed the hour on, not the water it opened on', () => {
     const { livestock, oxygen } = airless(() => runHour(crowded(8, 500)));
     expect(oxygen).toBeLessThan(OXYGEN_EDGE / 4);
-    for (const { breakdown } of livestock.vitalities) {
+    for (const { vitality: { breakdown } } of livestock.fish) {
       expect(breakdown.stressors.find(({ key }) => key === 'oxygen')!.amount).toBeGreaterThan(0);
       expect(breakdown.benefits.find(({ key }) => key === 'oxygen')!.amount).toBe(0);
     }
