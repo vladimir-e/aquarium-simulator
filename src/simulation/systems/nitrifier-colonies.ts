@@ -10,7 +10,7 @@ import { COLONY_KEYS, GUILDS, guildIn, HABITATS, KINDS, mapHabitats, type Colony
 import { nitrifierGrowthInhibition, nitrifierOxygenFactor, nitrifierPace, survivalOxygenFactor, UNINHIBITED, type Inhibitors } from './nitrifier-pace.js';
 import { accessibleShare, shear, type Quarters } from './nitrifier-quarters.js';
 import { ANOXIC_DEATH_RATE, BACTERIA_DEATH_RATE, DETACHMENT_RATE, NITRIFIER_TRAITS, SEEDING_RATE } from './nitrifiers.js';
-import type { Nitrified, OpenNitrifiers } from './nitrogen-cycle.js';
+import type { Nitrified, Nitrifiers } from './nitrogen-cycle.js';
 
 /**
  * Nitrifiers reaching the tank each tick, in the water and from the air
@@ -106,6 +106,9 @@ export function landCells(
   return mapHabitats((habitat) => (open > 0 ? room[habitat] * hourlyDraw((adrift * reach[habitat]) / open) : 0));
 }
 
+/** What the colonies' turnover reads of the nitrifiers. */
+type Settled = Pick<Nitrifiers, 'water' | 'temperature' | 'colonies' | 'quarters'>;
+
 /** One colony's hour, in bacteria units. */
 export interface ColonyHour {
   key: ColonyKey;
@@ -123,7 +126,7 @@ export interface ColonyHour {
  */
 export function colonyHour(
   { oxygen, inhibitors, utilization }: Pick<Nitrified, 'oxygen' | 'inhibitors' | 'utilization'>,
-  { water, temperature, colonies, quarters }: Pick<OpenNitrifiers, 'water' | 'temperature' | 'colonies' | 'quarters'>
+  { water, temperature, colonies, quarters }: Settled
 ): ColonyHour[] {
   const seeding = calculateSeeding(water);
   return GUILDS.flatMap((guild) => {
@@ -159,8 +162,8 @@ export function colonyHour(
 }
 
 /** What every colony gains and loses over the hour it oxidised so. */
-export const turnover = (opened: OpenNitrifiers, hour: Nitrified): Effect[] =>
-  colonyHour(hour, opened).flatMap(({ key, growth, death, drift }) => [
+export const turnover = (nitrifiers: Settled, hour: Nitrified): Effect[] =>
+  colonyHour(hour, nitrifiers).flatMap(({ key, growth, death, drift }) => [
     ...moved(key, growth, { cause: 'nitrogen-cycle-growth' }),
     ...moved(key, -death, { cause: 'nitrogen-cycle-death' }),
     ...moved(key, drift, { cause: 'nitrogen-cycle-drift' }),

@@ -36,7 +36,6 @@
 
 import type { Conditions } from '../conditions.js';
 import type { SimulationState } from '../state.js';
-import type { Levels } from '../system.js';
 import { nitrousAcidPpm, unionizedAmmoniaFraction } from '../core/acid-base.js';
 import { getPh } from '../core/carbonate.js';
 import {
@@ -67,7 +66,7 @@ import {
   type Habitat,
   type Nitrifier,
 } from '../resources/index.js';
-import { debrisBreath, openRot, rotIn, type Rot } from './decomposition.js';
+import { debrisBreath, openRot, rotIn, type Pools, type Rot } from './decomposition.js';
 import {
   besideAcid,
   besideAmmonia,
@@ -78,7 +77,7 @@ import {
   totalAmmoniaHalfSaturation,
   type Inhibitors,
 } from './nitrifier-pace.js';
-import { accessibleShare, colonyQuarters, type Quarters } from './nitrifier-quarters.js';
+import { accessibleShare, colonyQuarters, type OpenQuarters, type Quarters } from './nitrifier-quarters.js';
 import { BACTERIA_DEATH_RATE, BACTERIA_OXYGEN_DEMAND, BACTERIA_PROCESSING_RATE, NITRIFIER_TRAITS, type NitrifierTraits } from './nitrifiers.js';
 
 /**
@@ -120,7 +119,7 @@ interface HourWater {
 }
 
 /** One habitat's colonies as the hour finds them. */
-export interface Crew {
+interface Crew {
   /** mg an hour each kind could oxidise, at no shortage of oxygen and beside nothing that slows it. */
   maxima: Record<Nitrifier, number>;
   /** mg of O₂ an hour each guild breathes to stay alive. */
@@ -310,14 +309,19 @@ function balancedHour(
   return atNitrite(nitriteLeft / water);
 }
 
-/** The nitrifiers of a tank ready for its hour. */
+/** The nitrifiers of a tank ready for its hour, up to the flow its filter runs at. */
 export interface OpenNitrifiers {
   /** L */
   water: number;
   temperature: number;
   colonies: Colonies;
-  quarters: Record<Habitat, Quarters>;
+  quarters: OpenQuarters;
   crews: Record<Habitat, Crew>;
+}
+
+/** Those nitrifiers with their filter running. */
+export interface Nitrifiers extends OpenNitrifiers {
+  quarters: Record<Habitat, Quarters>;
 }
 
 const guildOf = (kind: Nitrifier): Guild => (kind === 'nob' ? 'nob' : 'aob');
@@ -326,7 +330,7 @@ const guildOf = (kind: Nitrifier): Guild => (kind === 'nob' ? 'nob' : 'aob');
 export function openNitrifiers(
   { water, temperature }: Pick<NitrifierWater, 'water' | 'temperature'>,
   colonies: Colonies,
-  quarters: Record<Habitat, Quarters>
+  quarters: OpenQuarters
 ): OpenNitrifiers {
   const crews = mapHabitats((habitat): Crew => {
     const working = (kind: Nitrifier): number =>
@@ -353,7 +357,7 @@ export function openNitrifiers(
  * of O₂ an hour it breathes, at this many mg/L inside.
  */
 export function nitrifyAt(
-  { water, temperature, quarters, crews }: OpenNitrifiers,
+  { water, temperature, quarters, crews }: Nitrifiers,
   { ammonia, nitrite, ph }: Pick<NitrifierWater, 'ammonia' | 'nitrite' | 'ph'>,
   oxygen: number,
   rotting: (inside: number) => number = restful
@@ -410,16 +414,16 @@ export function nitrifyAt(
   };
 }
 
-/** The same nitrifiers, their filter running at this many L/h. */
-export const onFilterFlow = (opened: OpenNitrifiers, flow: number): OpenNitrifiers => ({
+/** The nitrifiers, their filter running at this many L/h. */
+export const onFilterFlow = (opened: OpenNitrifiers, flow: number): Nitrifiers => ({
   ...opened,
   quarters: { ...opened.quarters, media: { ...opened.quarters.media, flow } },
 });
 
 /** The nitrifiers on a tank's `pools`, sharing the media's oxygen with the rot there. */
-export const nitrifyPools = (opened: OpenNitrifiers, rot: Rot, { resources, equipment }: Levels['pools'], oxygen: number): Nitrified =>
+export const nitrifyPools = (opened: OpenNitrifiers, rot: Rot, { resources, equipment }: Pools, oxygen: number): Nitrified =>
   nitrifyAt(
-    opened,
+    onFilterFlow(opened, rot.filterFlow),
     { ammonia: resources.ammonia, nitrite: resources.nitrite, ph: getPh(resources) },
     oxygen,
     debrisBreath(rot, equipment.filter.debris)

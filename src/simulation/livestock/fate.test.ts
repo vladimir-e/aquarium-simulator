@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
 import { produce } from 'immer';
-import { tankConditions } from '../conditions.js';
 import { createSimulation } from '../create-simulation.js';
 import { addOrganics, NO_ORGANICS, portion, scaleOrganics, type Organics } from '../core/organics.js';
 import { emptyOf, getGhMass } from '../resources/index.js';
@@ -13,6 +12,7 @@ import { clearance, clearances, huntedRate, hunterOf, openShare, preyVulnerabili
 import { NO_STRESS } from '../systems/reserve.js';
 import type { VitalityResult } from '../systems/vitality.js';
 import { fishRecord, liveHour } from '../tests/fish.js';
+import { openedOn } from '../tests/open.js';
 import { ofFood, organicsCloseTo } from '../tests/organics.js';
 import { withPh, type ResourceOverrides } from '../tests/resources.js';
 import { close, open } from './index.js';
@@ -49,7 +49,8 @@ function health(fish: Fish[], water: ResourceOverrides = {}, clutches: Clutch[] 
       { ph: 7, ...water }
     );
   });
-  const opened = open({ state: tank }, { ...tankConditions(tank), flow: 100 });
+  const standing = openedOn(tank);
+  const opened = open({ ...standing, conditions: { ...standing.conditions, flow: 100 } });
   const { state, effects, fish: lived } = close(tank, opened, {
     effects: [],
     oxygen: tank.resources.oxygen,

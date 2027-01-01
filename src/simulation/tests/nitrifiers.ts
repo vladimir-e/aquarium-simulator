@@ -1,8 +1,11 @@
+import type { Conditions } from '../conditions.js';
 import { REFERENCE_TEMPERATURE } from '../core/kinetics.js';
+import { filterFlow } from '../equipment/filter.js';
 import type { Colonies, Habitat } from '../resources/index.js';
-import type { Quarters } from '../systems/nitrifier-quarters.js';
+import type { SimulationState } from '../state.js';
+import { colonyQuarters, type Quarters } from '../systems/nitrifier-quarters.js';
 import { BACTERIA_PER_CM2 } from '../systems/nitrifiers.js';
-import { nitrifyAt, openNitrifiers, type Nitrified, type NitrifierWater } from '../systems/nitrogen-cycle.js';
+import { nitrifyAt, onFilterFlow, openNitrifiers, type Nitrified, type NitrifierWater } from '../systems/nitrogen-cycle.js';
 
 /** Oxygen no kind runs short of, mg/L. */
 export const AMPLE_O2 = 8;
@@ -18,6 +21,12 @@ export const quartersOf = (ceiling: number, flow: number): Quarters => ({ surfac
 /** Surfaces the tank's water reaches freely, and nowhere else to live. */
 export const OPEN: Record<Habitat, Quarters> = { surface: quartersOf(1e12, 1e12), bed: quartersOf(0, 0), media: quartersOf(0, 0) };
 
+/** A tank's quarters with its filter running as it stands. */
+export function quartersIn(state: SimulationState, conditions: Pick<Conditions, 'surface' | 'flow'>): Record<Habitat, Quarters> {
+  const open = colonyQuarters(state, conditions);
+  return { ...open, media: { ...open.media, flow: filterFlow(state.equipment.filter, state.tank.capacity) } };
+}
+
 /** The hour of these colonies in this water, which it leaves at `oxygen` mg/L. */
 export const nitrify = (
   water: NitrifierWater,
@@ -25,4 +34,4 @@ export const nitrify = (
   quarters: Record<Habitat, Quarters>,
   oxygen: number,
   rotting?: (inside: number) => number
-): Nitrified => nitrifyAt(openNitrifiers(water, colonies, quarters), water, oxygen, rotting);
+): Nitrified => nitrifyAt(onFilterFlow(openNitrifiers(water, colonies, quarters), quarters.media.flow), water, oxygen, rotting);

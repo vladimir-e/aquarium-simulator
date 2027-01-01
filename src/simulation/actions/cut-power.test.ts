@@ -6,7 +6,8 @@ import { swapFilter } from '../equipment/refit.js';
 import { floorLight } from '../plants/canopy.js';
 import { createSimulation } from '../create-simulation.js';
 import type { SimulationState } from '../state.js';
-import { openHour, tick, type Opened } from '../tick.js';
+import type { Opened } from '../system.js';
+import { openHour, tick } from '../tick.js';
 import { applyAction } from './index.js';
 import type { ActionResult } from './types.js';
 

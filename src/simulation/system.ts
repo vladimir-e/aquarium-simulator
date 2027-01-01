@@ -8,6 +8,7 @@
 import type { Conditions } from './conditions.js';
 import type { Effect } from './core/effects.js';
 import type { SimulationState } from './state.js';
+import type { GasHours } from './systems/gas-exchange.js';
 
 /** A tank on its way through the hour, with the hour's books. */
 export interface Booked {
@@ -18,20 +19,33 @@ export interface Booked {
   transfers: Effect[];
 }
 
+/** An hour opened. */
+export interface Opened {
+  /** The tank it runs in. */
+  tank: Booked;
+  /** What stands for the whole of it. */
+  conditions: Conditions;
+  /** Each gas's hour under the air, on the water the hour opened on. */
+  air: GasHours;
+}
+
 /** The stocks that turn over within the hour, as they stand at one trial of its balance. */
 export interface Levels {
   /** Dissolved O₂, mg/L. */
   oxygen: number;
-  /** The pools at that oxygen: to the microbes, as the living have eaten from them and excreted into them. */
-  pools: Pick<SimulationState, 'resources' | 'equipment'>;
 }
 
 /** One group through the hour. Everything it hands from one step to the next is plain data, in what the step returns. */
-export interface System<Opened, Response extends { effects: Effect[] }, Closed extends { state: SimulationState; effects: Effect[] }> {
+export interface System<
+  Ready,
+  Response extends { effects: Effect[] },
+  Closed extends { state: SimulationState; effects: Effect[] },
+  L extends Levels = Levels,
+> {
   /** All of its hour that does not turn on the fast levels. */
-  open: (tank: Pick<Booked, 'state' | 'held'>, conditions: Conditions) => Opened;
+  open: (opened: Opened) => Ready;
   /** What it would do at these levels, and the transfers that is. It moves nothing, so the balance runs it as often as it needs. */
-  respond: (opened: Opened, levels: Levels) => Response;
+  respond: (ready: Ready, levels: L) => Response;
   /** Its organisms' own state moved on in the tank the accepted response has landed in, and what that leaves, no gas among it. */
-  close: (tank: SimulationState, opened: Opened, response: Response) => Closed;
+  close: (tank: SimulationState, ready: Ready, response: Response) => Closed;
 }

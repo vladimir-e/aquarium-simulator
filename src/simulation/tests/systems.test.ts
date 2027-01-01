@@ -1,22 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { produce } from 'immer';
 import { createSimulation } from '../create-simulation.js';
-import { tankConditions } from '../conditions.js';
 import type { Effect } from '../core/effects.js';
 import { sum } from '../core/sum.js';
 import * as flora from '../flora/index.js';
 import * as livestock from '../livestock/index.js';
 import * as microbes from '../systems/microbes.js';
-import type { System } from '../system.js';
+import type { Levels, System } from '../system.js';
 import type { SimulationState } from '../state.js';
 import { NUTRIENTS } from '../core/nutrients.js';
-import { portion } from '../core/organics.js';
+import { portion, scaleOrganics } from '../core/organics.js';
 import { stockColony } from '../livestock/colonies/body.js';
 import { isGasEffect } from '../systems/gas-exchange.js';
 import { runHour } from '../tick.js';
 import { bloomAt } from './blooms.js';
 import { deltaOf } from './effects.js';
 import { fishRecord } from './fish.js';
+import { openedOn } from './open.js';
 import { LEAN, ofFood } from './organics.js';
 import { plantRecord } from './plant.js';
 import { colonised } from './stocking.js';
@@ -58,35 +58,56 @@ const lively = (): SimulationState =>
 
 const ALL_LEVELS = [0, 0.5, 8];
 
-/** The system opened on this tank: its responses at every level, asked for twice over, against a copy of all it was handed. */
-function asked<Opened, Response extends { effects: Effect[] }, Closed extends { state: SimulationState; effects: Effect[] }>(
-  { open, respond }: System<Opened, Response, Closed>,
-  state: SimulationState
-): void {
-  const tank = globalThis.structuredClone({ state, held: [] });
-  const opened = open(tank, tankConditions(state));
-  const before = globalThis.structuredClone({ tank, opened });
-  const responses = (): Response[] => ALL_LEVELS.map((oxygen) => respond(opened, { oxygen, pools: tank.state }));
+const copyOf = <T>(value: T): T => globalThis.structuredClone(value);
 
-  const first = globalThis.structuredClone(responses());
-  expect(responses()).toStrictEqual(first);
-  expect({ tank, opened }).toStrictEqual(before);
-  expect(new Set(first.map(({ effects }) => JSON.stringify(effects))).size).toBe(ALL_LEVELS.length);
+/** The system taken through an hour on this tank, each step against a copy of all it was handed: its responses at every level, asked for forwards and then back. */
+function runThrough<Ready, Response extends { effects: Effect[] }, Closed extends { state: SimulationState; effects: Effect[] }, L extends Levels>(
+  { open, respond, close }: System<Ready, Response, Closed, L>,
+  state: SimulationState,
+  levels: readonly L[]
+): void {
+  const opened = copyOf(openedOn(state));
+  const asOpened = copyOf(opened);
+  const ready = open(opened);
+  expect(opened).toStrictEqual(asOpened);
+
+  const asReady = copyOf(ready);
+  const asLevels = copyOf(levels);
+  const first = copyOf(levels.map((level) => respond(ready, level)));
+  const back = [...levels].reverse().map((level) => respond(ready, level));
+  expect(back.reverse()).toStrictEqual(first);
+  expect({ opened, ready, levels }).toStrictEqual({ opened: asOpened, ready: asReady, levels: asLevels });
+  expect(new Set(first.map(({ effects }) => JSON.stringify(effects))).size).toBe(levels.length);
+
+  for (const response of back) {
+    const asAnswered = copyOf(response);
+    close(opened.tank.state, ready, response);
+    expect({ opened, ready, response }).toStrictEqual({ opened: asOpened, ready: asReady, response: asAnswered });
+  }
 }
 
-describe('a response', () => {
-  it('is the same transfers however often it is asked for at a level, and moves neither the tank nor what was opened', () => {
-    const tank = lively();
-    asked(flora, tank);
-    asked(livestock, tank);
-    asked(microbes, tank);
+describe('a system', () => {
+  const tank = lively();
+  const levels = ALL_LEVELS.map((oxygen) => ({ oxygen }));
+  /** The tank's pools as grazers leave them: this share of its waste, its ammonia and its filter's debris. */
+  const grazedTo = (share: number): SimulationState =>
+    produce(tank, ({ resources, equipment: { filter } }) => {
+      resources.waste = scaleOrganics(resources.waste, share);
+      resources.ammonia *= share;
+      filter.debris = scaleOrganics(filter.debris, share);
+    });
+
+  it('answers a level alike whenever it is asked, and moves nothing it is handed from its open to its close', () => {
+    runThrough(flora, tank, levels);
+    runThrough(livestock, tank, levels);
+    runThrough(microbes, tank, levels.map((level, i) => ({ ...level, pools: grazedTo(1 / (i + 1)) })));
   });
 
-  it('of the microbes runs the filter by the debris the grazers leave in it, not by what it opened clogged with', () => {
+  it('of the microbes, runs the filter by the debris the grazers leave in it, not by what it opened clogged with', () => {
     const clogged = produce(lively(), (draft) => void (draft.equipment.filter.debris = portion(LEAN, 200)));
     const grazed = produce(clogged, (draft) => void (draft.equipment.filter.debris = portion(LEAN, 20)));
     const trapped = (opening: SimulationState, pools: SimulationState): number => {
-      const { effects } = microbes.respond(microbes.open({ state: opening }, tankConditions(clogged)), { oxygen: 8, pools });
+      const { effects } = microbes.respond(microbes.open({ ...openedOn(clogged), tank: { state: opening, held: [], transfers: [] } }), { oxygen: 8, pools });
       return sum(effects.filter(({ resource, cause }) => resource === 'debris' && cause === 'filter').map((effect) => deltaOf(effect)));
     };
     expect(trapped(clogged, grazed)).toBeGreaterThan(trapped(clogged, clogged));
@@ -98,7 +119,7 @@ describe('a close', () => {
   it('moves no gas: whatever does is in the balance and the air’s answer', () => {
     const hour = runHour(lively());
     const levels = { oxygen: hour.oxygen, pools: hour.afterBreath };
-    const opened = microbes.open({ state: hour.afterUptake }, hour.conditions);
+    const opened = microbes.open({ ...openedOn(hour.opened), tank: { state: hour.afterUptake, held: [], transfers: [] } });
     const ofMicrobes = microbes.close(hour.afterBreath, opened, microbes.respond(opened, levels));
     for (const { effects } of [hour.flora, hour.livestock, ofMicrobes]) expect(effects.length).toBeGreaterThan(0);
     for (const { effects } of [hour.flora, hour.livestock, ofMicrobes, hour.bodies]) expect(effects.filter(isGasEffect)).toEqual([]);

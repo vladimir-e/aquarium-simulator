@@ -9,7 +9,7 @@
 import { produce } from 'immer';
 import type { Conditions } from '../conditions.js';
 import type { Clutch, Fish, Resources, SimulationState } from '../state.js';
-import type { Booked, Levels } from '../system.js';
+import type { Levels, Opened } from '../system.js';
 import { answersTo } from '../core/answers.js';
 import { countDeath } from '../core/deaths.js';
 import type { Effect } from '../core/effects.js';
@@ -51,7 +51,7 @@ export interface LivestockProcessingResult {
 }
 
 /** Share of its room a fish finds in the bodies lying in the tank. */
-export const peckedShare = ({ carrion, water }: Pick<Resources, 'carrion' | 'water'>): number =>
+const peckedShare = ({ carrion, water }: Pick<Resources, 'carrion' | 'water'>): number =>
   water > 0 ? monodFactor(carrion.grams / water, CARRION_HALF_SATURATION) : 0;
 
 /** The livestock's hour up to the oxygen it breathes. */
@@ -59,6 +59,8 @@ export interface OpenLivestock {
   /** The water it opens on. */
   resources: Resources;
   conditions: Conditions;
+  /** `peckedShare` of it. */
+  pecked: number;
   fish: { found: Fish; hour: OpenFishHour }[];
   clutches: Clutch[];
   colonies: OpenColonies;
@@ -77,36 +79,35 @@ export interface LivestockResponse {
 }
 
 /** The livestock opened on the water the flora have fed from: their loads stepped, their guts digested. */
-export function open({ state }: Pick<Booked, 'state'>, conditions: Conditions): OpenLivestock {
+export function open({ tank: { state }, conditions }: Opened): OpenLivestock {
   const { resources, clutches } = state;
-  const levels = waterToxins(resources);
+  const toxins = waterToxins(resources);
   const fish = state.fish.map((found) => {
-    const loaded = loadFish(found, levels, speciesPace(found.species, resources.temperature).tau);
+    const loaded = loadFish(found, toxins, speciesPace(found.species, resources.temperature).tau);
     const pace = fishPace(loaded, resources.temperature);
     const healing = repairAsked(loaded.budget, fishParams(loaded), loaded.health, pace.supply, ANIMAL_REPAIR);
     return { found, hour: openFishHour(loaded, pace, healing) };
   });
   const hunters = fish.map(({ found, hour }) => fishHunter(found, { ...hour.budget.pace, omega: 1 }));
-  const colonies = openColonies(state, conditions, hunters, levels);
-  return { resources, conditions, fish, clutches, colonies };
+  const colonies = openColonies(state, conditions, hunters, toxins);
+  return { resources, conditions, pecked: peckedShare(resources), fish, clutches, colonies };
 }
 
 /** What they eat is served to the fish and the colonies at once, each finding it on its own curve. */
-export function respond(opened: OpenLivestock, { oxygen }: Pick<Levels, 'oxygen'>): LivestockResponse {
+export function respond(opened: OpenLivestock, { oxygen }: Levels): LivestockResponse {
   const { water, temperature, food, carrion } = opened.resources;
   const omega = animalOxygenPace(oxygen, opened.conditions.saturation.oxygen);
-  const pecked = peckedShare(opened.resources);
   const crowd = respondColonies(opened.colonies, omega);
 
-  const hungry = opened.fish.map(({ found, hour: open }) => {
-    const hour = liveFishHour(open, omega);
+  const hungry = opened.fish.map(({ found, hour: opening }) => {
+    const hour = liveFishHour(opening, omega);
     const room = gutRoom(hour.fish, hour.pace);
     return { found, hour, room, ask: { room: filling(room, food), share: 1 } };
   });
   const mealOf = answersTo([...hungry.map(({ ask }) => ask), ...crowd.colonies.map(({ asks }) => asks.food)], (asks) => serve(asks, food));
   const pecking = hungry.map(({ found, hour, room, ask }) => {
     const meal = mealOf(ask);
-    return { found, hour, food: meal, ask: { room: filling(Math.max(0, room - worthInFish(meal)), carrion), share: pecked } };
+    return { found, hour, food: meal, ask: { room: filling(Math.max(0, room - worthInFish(meal)), carrion), share: opened.pecked } };
   });
   const pickOf = answersTo([...pecking.map(({ ask }) => ask), ...crowd.colonies.map(({ asks }) => asks.carrion)], (asks) => serve(asks, carrion));
   const fish = pecking.map(({ ask, ...fed }): FishResponse => ({ ...fed, carrion: pickOf(ask) }));

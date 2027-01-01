@@ -68,6 +68,9 @@ describe('the livestock’s hour', () => {
     const { water } = makeState().resources;
     const burnt = burn(hours[0].burned + hours[1].burned, FISH_COMPOSITION);
     const excreted = excrete(sumOrganics(...hours.map((hour) => hour.excreted)));
+    const oxygenBy = (cause: Cause): number => effectOf(result, 'oxygen', cause);
+    expect(oxygenBy('fish-respiration')).toBeCloseTo(-getPpm(burnt.oxygen, water), 15);
+    expect(oxygenBy('fish-digestion')).toBeCloseTo(-getPpm(excreted.oxygen, water), 15);
     expect(effectOf(result, 'oxygen')).toBeCloseTo(-getPpm(burnt.oxygen + excreted.oxygen, water), 15);
     expect(effectOf(result, 'co2')).toBeCloseTo(getPpm(burnt.co2 + excreted.co2, water), 15);
     expect(effectOf(result, 'ammonia')).toBeCloseTo(burnt.ammonia + excreted.ammonia, 15);

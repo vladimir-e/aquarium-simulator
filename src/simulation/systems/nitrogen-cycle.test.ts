@@ -39,7 +39,7 @@ import {
 } from '../resources/index.js';
 import type { SimulationState } from '../state.js';
 import { deltaOf } from '../tests/effects.js';
-import { AMPLE_O2, nitrify, NO_COLONIES, OPEN, quartersOf, WATER } from '../tests/nitrifiers.js';
+import { AMPLE_O2, nitrify, NO_COLONIES, OPEN, quartersIn, quartersOf, WATER } from '../tests/nitrifiers.js';
 import { LEAN } from '../tests/organics.js';
 import { colonised } from '../tests/stocking.js';
 import { tick } from '../tick.js';
@@ -53,7 +53,7 @@ import {
   totalAmmoniaHalfSaturation,
   type Inhibitors,
 } from './nitrifier-pace.js';
-import { colonyQuarters, type Quarters } from './nitrifier-quarters.js';
+import type { Quarters } from './nitrifier-quarters.js';
 import {
   ACID_SLOPE,
   AIR_SATURATED_O2,
@@ -63,7 +63,7 @@ import {
   NITRIFIER_TRAITS,
   SURVIVAL_OXYGEN_HALF_SATURATION,
 } from './nitrifiers.js';
-import { nitrifyAtRest, nitrifyTank, openNitrifiers, oxidation, type Nitrified, type NitrifierWater } from './nitrogen-cycle.js';
+import { nitrifyAtRest, nitrifyTank, oxidation, type Nitrified, type NitrifierWater } from './nitrogen-cycle.js';
 
 interface HourOptions {
   oxygen?: number;
@@ -928,7 +928,7 @@ describe('nitrification', () => {
   const nitrifiersHour = (state: SimulationState, surface = calculateSurface(state)): Effect[] => {
     const conditions = { ...tankConditions(state), surface };
     const hour = nitrifyTank(state, conditions, state.resources.oxygen);
-    return [...oxidation(hour, state.resources.water), ...turnover(openNitrifiers(state.resources, state.resources, colonyQuarters(state, conditions)), hour)];
+    return [...oxidation(hour, state.resources.water), ...turnover({ ...state.resources, colonies: state.resources, quarters: quartersIn(state, conditions) }, hour)];
   };
 
   function createTestState(
@@ -1175,7 +1175,7 @@ describe('nitrification', () => {
         const { oxygen } = nitrify(
           { ammonia, nitrite: 0, water, temperature, ph: getPh(state.resources) },
           state.resources,
-          colonyQuarters(state, tankConditions(state)),
+          quartersIn(state, tankConditions(state)),
           state.resources.oxygen
         );
         expect(thinned(state)).toBeCloseTo(-100 * colonyRates('comammox', temperature, oxygen.surface).deathRate, 12);
@@ -1226,7 +1226,7 @@ describe('nitrification', () => {
     });
 
     it('slackens the delivery to every open surface, and stops it to the media alone', () => {
-      const [on, off] = [settled(true), settled(false)].map((state) => colonyQuarters(state, tankConditions(state))) as [Record<Habitat, Quarters>, Record<Habitat, Quarters>];
+      const [on, off] = [settled(true), settled(false)].map((state) => quartersIn(state, tankConditions(state))) as [Record<Habitat, Quarters>, Record<Habitat, Quarters>];
       expect(off.media).toEqual({ ...on.media, flow: 0 });
       expect(off.surface.flow).toBeLessThan(on.surface.flow);
       expect(off.surface.flow).toBeGreaterThan(0);

@@ -11,15 +11,13 @@
 import type { Effect } from '../core/effects.js';
 import type { Conditions } from '../conditions.js';
 import type { Resources, SimulationState } from '../state.js';
-import type { Levels } from '../system.js';
-import type { Filter } from '../equipment/filter.js';
 import type { Substrate } from '../equipment/substrate.js';
 import { WASTE_NUTRIENTS } from '../core/nutrients.js';
 import { mapPools, ORGANIC_POOLS, stockHeld, SUSPENDED_POOLS, type OrganicPool, type SuspendedPool } from '../resources/index.js';
 import { arrheniusFactor, hourlyDraw, hourlyDraws, monodFactor } from '../core/kinetics.js';
 import { C_TO_CO2_MASS_RATIO, C_TO_O2_MASS_RATIO, MG_PER_G } from '../core/chemistry.js';
 import { addOrganics, isNoFlow, scaleOrganics, sumOrganics, type Organics } from '../core/organics.js';
-import { filterFlow, mediaVolume } from '../equipment/filter.js';
+import { filterFlow, mediaVolume, type Filter, type FilterType } from '../equipment/filter.js';
 import { getPpm } from '../resources/helpers.js';
 import { ammoniaIn, mintAmmonia } from './ammonia.js';
 
@@ -70,7 +68,9 @@ export const TRAPPED_SHARE = 0.005;
 
 type SettlingTank = { resources: Pick<Resources, 'water'>; equipment: { substrate: Pick<Substrate, 'type'> } };
 type StrainedTank = SettlingTank & Pick<SimulationState, 'tank'> & { equipment: { filter: Filter } };
-type Pools = Levels['pools'];
+
+/** What rot and the nitrifiers work on: the pools, and the filter with what lies in it. */
+export type Pools = Pick<SimulationState, 'resources' | 'equipment'>;
 
 /** How fast rot runs at this temperature, against the reference its rates are quoted at. */
 export function rotPace(temperature: number): number {
@@ -102,9 +102,9 @@ export function settlingRate(tank: SettlingTank, flow: number): number {
   return tank.equipment.substrate.type === 'none' ? 0 : SETTLING_RATE * lyingShare(tank.resources.water, flow);
 }
 
-/** The rate, per hour, the filter strains it out: a share of what each turnover of the tank through it carries past. */
-export function trappingRate({ resources, equipment, tank }: StrainedTank): number {
-  return resources.water > 0 ? (TRAPPED_SHARE * filterFlow(equipment.filter, tank.capacity)) / resources.water : 0;
+/** The rate, per hour, the filter running at this many L/h strains it out: a share of what each turnover of the tank through it carries past. */
+export function trappingRate(water: number, flow: number): number {
+  return water > 0 ? (TRAPPED_SHARE * flow) / water : 0;
 }
 
 /** The shares of a pool the hour takes along each path — the aerobic rot, the anaerobic rot, settling and the filter — drawing on it together, each first order. */
@@ -149,12 +149,10 @@ export interface Rot extends OpenRot {
 }
 
 /** The filter runs by the debris it still holds: it clogs on that, and what the colonies graze of it in the hour frees it. */
-export const rotIn = (opened: OpenRot, { resources, equipment }: Pools): Rot => ({
-  ...opened,
-  filterFlow: filterFlow(equipment.filter, opened.tank.capacity),
-  trapping: trappingRate({ resources, equipment, tank: opened.tank }),
-  flushed: flushedShare({ equipment, tank: opened.tank }),
-});
+export function rotIn(opened: OpenRot, { equipment: { filter } }: Pools): Rot {
+  const flow = filterFlow(filter, opened.tank.capacity);
+  return { ...opened, filterFlow: flow, trapping: trappingRate(opened.water, flow), flushed: flushedShare(filter.type, flow) };
+}
 
 /** A pool's shares of an hour it stands at `oxygen` mg/L for. */
 function sharesAt(pool: OrganicPool, { pace, settling, trapping }: Pick<Rot, 'pace' | 'settling' | 'trapping'>, oxygen: number): PoolShares {
@@ -171,7 +169,8 @@ export function poolShares(
   tank: StrainedTank,
   { flow }: Pick<Conditions, 'flow'>
 ): PoolShares {
-  const paces = { pace: rotPace(water.temperature), settling: settlingRate(tank, flow), trapping: trappingRate(tank) };
+  const trapping = trappingRate(tank.resources.water, filterFlow(tank.equipment.filter, tank.tank.capacity));
+  const paces = { pace: rotPace(water.temperature), settling: settlingRate(tank, flow), trapping };
   return sharesAt(pool, paces, water.oxygen);
 }
 
@@ -218,9 +217,8 @@ export function debrisBreath(rot: Rot, debris: Organics): (inside: number) => nu
 export const decomposePools = (rot: Rot, pools: Pools, oxygen: number, inFilter: number): Record<OrganicPool, PoolHour> =>
   mapPools((pool) => decompose(stockHeld(pools, pool), sharesAt(pool, rot, pool === 'debris' ? inFilter : oxygen)));
 
-/** Share of what has rotted airless in the filter its flow carries out over the hour: next to all of it while it runs. */
-export const flushedShare = ({ equipment: { filter }, tank }: Pick<SimulationState, 'equipment' | 'tank'>): number =>
-  hourlyDraw(filterFlow(filter, tank.capacity) / mediaVolume(filter.type));
+/** Share of what has rotted airless in a filter its flow, L/h, carries out over the hour: next to all of it while it runs. */
+export const flushedShare = (type: FilterType, flow: number): number => hourlyDraw(flow / mediaVolume(type));
 
 /** What the filter's flow carries out over the hour of all that has rotted in it, and what stays. */
 export interface FilterFlush {

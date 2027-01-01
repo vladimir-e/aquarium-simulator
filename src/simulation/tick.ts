@@ -5,15 +5,15 @@
 import { produce } from 'immer';
 import { tankConditions, floorPar, type Conditions } from './conditions.js';
 import type { SimulationState } from './state.js';
-import type { Booked } from './system.js';
+import type { Booked, Opened, System } from './system.js';
 import { applyEffects, type Effect } from './core/effects.js';
 import { consistentHour } from './core/kinetics.js';
 import { getHourOfDay } from './core/clock.js';
 import { temperatureDrift } from './systems/temperature-drift.js';
 import { evaporation } from './systems/evaporation.js';
 import * as microbes from './systems/microbes.js';
-import type { MicrobesResponse, OpenMicrobes } from './systems/microbes.js';
-import { gasHours, hourEnd, isGasEffect, netSource, surfaceExchange, type Gas, type GasHours } from './systems/gas-exchange.js';
+import type { MicrobeLevels, MicrobesProcessingResult, MicrobesResponse, OpenMicrobes } from './systems/microbes.js';
+import { gasHours, hourEnd, isGasEffect, netSource, surfaceExchange, type Gas } from './systems/gas-exchange.js';
 import { atoUpdate } from './equipment/ato.js';
 import { endOutages } from './equipment/power.js';
 import { processEquipment } from './equipment/hour.js';
@@ -44,17 +44,18 @@ const moveOn = (tank: Booked, { state, effects }: { state: SimulationState; effe
 /** What the hour held booked, with the air's answer to it. */
 const release = (tank: Booked, answer: readonly Effect[]): Booked => book({ ...tank, held: [] }, [...tank.held, ...answer]);
 
-/** An hour opened: the tank it runs in, and the conditions that stand for the whole of it. */
-export interface Opened {
-  tank: Booked;
-  conditions: Conditions;
-}
+/** The groups that share the hour. */
+const groups = { flora, livestock, microbes } satisfies {
+  flora: System<OpenFlora, FloraResponse, FloraProcessingResult>;
+  livestock: System<OpenLivestock, LivestockResponse, LivestockProcessingResult>;
+  microbes: System<OpenMicrobes, MicrobesResponse, MicrobesProcessingResult, MicrobeLevels>;
+};
 
 /**
  * The hour as the living meet it: the clock advanced and its light put on the
  * tank's record, the room's drift and evaporation applied, the water topped
  * off, the equipment's response to what they left, and the conditions all that
- * makes, read here once. Evaporation and the top-off change how much water
+ * makes and the air over it, read here once. Evaporation and the top-off change how much water
  * there is, so the gases they concentrate and dilute land with them, and only
  * what the equipment does to a gas is held.
  *
@@ -71,7 +72,8 @@ export function openHour(state: SimulationState): Opened {
   const afterRoom = book({ state: clocked, held: [], transfers: [] }, [...temperatureDrift(clocked), ...evaporation(clocked)]);
   const afterTopOff = book(afterRoom, atoUpdate(afterRoom.state));
   const tank = moveOn(afterTopOff, processEquipment(afterTopOff.state));
-  return { tank, conditions: tankConditions(tank.state) };
+  const conditions = tankConditions(tank.state);
+  return { tank, conditions, air: gasHours(tank.state, conditions) };
 }
 
 /** What every group does on one level of oxygen. */
@@ -87,7 +89,7 @@ interface Response {
 
 interface Balance extends Response {
   /** The groups as they opened. */
-  opened: { flora: OpenFlora; livestock: OpenLivestock; microbes: OpenMicrobes };
+  ready: { flora: OpenFlora; livestock: OpenLivestock; microbes: OpenMicrobes };
   /** The tank the flora have taken their nutrients from, which the livestock and the microbes open on. */
   afterUptake: Booked;
 }
@@ -106,31 +108,32 @@ interface Balance extends Response {
  * with the equipment's and the air's; what is breathed out over the hour is
  * there for them in the next.
  */
-function balanceHour({ tank, conditions }: Opened, air: GasHours): Balance {
-  const ofFlora = flora.open(tank, conditions);
-  const afterUptake = land(tank, ofFlora.uptake);
-  const opened = {
+function balanceHour(opened: Opened): Balance {
+  const ofFlora = groups.flora.open(opened);
+  const afterUptake = land(opened.tank, ofFlora.uptake);
+  const fedFrom = { ...opened, tank: afterUptake };
+  const ready = {
     flora: ofFlora,
-    livestock: livestock.open(afterUptake, conditions),
-    microbes: microbes.open(afterUptake, conditions),
+    livestock: groups.livestock.open(fedFrom),
+    microbes: groups.microbes.open(fedFrom),
   };
 
   const respond = (oxygen: number): Response => {
-    const grown = flora.respond(opened.flora, { oxygen });
-    const lived = livestock.respond(opened.livestock, { oxygen });
+    const grown = groups.flora.respond(ready.flora, { oxygen });
+    const lived = groups.livestock.respond(ready.livestock, { oxygen });
     const afterBreath = land(afterUptake, [...grown.effects, ...lived.effects]);
     return {
       oxygen,
       flora: grown,
       livestock: lived,
       afterBreath,
-      microbes: microbes.respond(opened.microbes, { oxygen, pools: afterBreath.state }),
+      microbes: groups.microbes.respond(ready.microbes, { oxygen, pools: afterBreath.state }),
     };
   };
   const oxygenLeft = ({ afterBreath, microbes: { effects } }: Response): number =>
-    hourEnd(air.oxygen, netSource([...afterBreath.held, ...effects]).oxygen);
+    hourEnd(opened.air.oxygen, netSource([...afterBreath.held, ...effects]).oxygen);
 
-  return { ...consistentHour(tank.state.resources.oxygen, respond, oxygenLeft), opened, afterUptake };
+  return { ...consistentHour(opened.tank.state.resources.oxygen, respond, oxygenLeft), ready, afterUptake };
 }
 
 /** Every step of an hour, in the order it ran, for whatever reads what it did. */
@@ -157,21 +160,19 @@ export interface Hour {
 }
 
 /**
- * The balanced hour landed: what the microbes did, then each group lived out —
- * the microbes, the flora and the livestock, their waste and their dead for the
- * next hour's rot — then the gases with the air's exchange over them, then the
- * eggs and broods.
+ * The balanced hour landed: the microbes' work, then each group closed in turn,
+ * the living leaving their waste and their dead for the next hour's rot, then
+ * the gases with the air's exchange over them, then the eggs and broods.
  */
 function closeHour(
-  { opened, afterBreath, ...response }: Balance,
-  conditions: Conditions,
-  air: GasHours
+  { conditions, air }: Opened,
+  { ready, afterBreath, ...response }: Balance
 ): Pick<Hour, 'flora' | 'livestock' | 'source' | 'bodies' | 'transfers' | 'end'> {
   const afterWork = land(afterBreath, response.microbes.effects);
-  const afterMicrobes = moveOn(afterWork, microbes.close(afterWork.state, opened.microbes, response.microbes));
-  const grown = flora.close(afterMicrobes.state, opened.flora, response.flora);
+  const afterMicrobes = moveOn(afterWork, groups.microbes.close(afterWork.state, ready.microbes, response.microbes));
+  const grown = groups.flora.close(afterMicrobes.state, ready.flora, response.flora);
   const afterFlora = moveOn(afterMicrobes, grown);
-  const lived = livestock.close(afterFlora.state, opened.livestock, response.livestock);
+  const lived = groups.livestock.close(afterFlora.state, ready.livestock, response.livestock);
   const afterLivestock = moveOn(afterFlora, lived);
   const source = netSource(afterLivestock.held);
   const afterAir = release(afterLivestock, surfaceExchange(afterLivestock.state.resources, air, source));
@@ -183,15 +184,14 @@ function closeHour(
 /** One hour, run without its alerts: opened, balanced and closed. */
 export function runHour(state: SimulationState): Hour {
   const opened = openHour(state);
-  const air = gasHours(opened.tank.state, opened.conditions);
-  const balance = balanceHour(opened, air);
+  const balance = balanceHour(opened);
   return {
     opened: opened.tank.state,
     conditions: opened.conditions,
     afterUptake: balance.afterUptake.state,
     oxygen: balance.oxygen,
     afterBreath: balance.afterBreath.state,
-    ...closeHour(balance, opened.conditions, air),
+    ...closeHour(opened, balance),
   };
 }
 

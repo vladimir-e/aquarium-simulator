@@ -2,9 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { tankConditions } from '../conditions.js';
 import { createSimulation } from '../create-simulation.js';
 import type { SubstrateType } from '../equipment/substrate.js';
-import type { Habitat } from '../resources/index.js';
 import { quartersOf } from '../tests/nitrifiers.js';
-import { calculateMaxBacteria, colonyQuarters, shear, type Quarters } from './nitrifier-quarters.js';
+import { calculateMaxBacteria, colonyQuarters, shear, type OpenQuarters } from './nitrifier-quarters.js';
 import { BACTERIA_PER_CM2 } from './nitrifiers.js';
 
 describe('calculateMaxBacteria', () => {
@@ -38,7 +37,7 @@ describe('shear', () => {
 
 describe('quarters', () => {
   it('feed the bed far less per cm² than the open surfaces, and a bare floor has none', () => {
-    const bedded = (type: SubstrateType): Record<Habitat, Quarters> => {
+    const bedded = (type: SubstrateType): OpenQuarters => {
       const state = createSimulation({ tankCapacity: 100, substrate: { type } });
       return colonyQuarters(state, tankConditions(state));
     };

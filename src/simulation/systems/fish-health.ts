@@ -1,10 +1,9 @@
 /**
  * Fish health — the damage axis of a fish whose body is its energy budget.
  *
- * Benefits raise health and damage lowers it; on top, the fish
- * repairs a share of its deficit at `ANIMAL_REPAIR`'s rate, paying its cost in hours
- * of upkeep a point from its reserve inside the budget step. Health above 100
- * is lost.
+ * Benefits raise health and damage lowers it; on top, the fish repairs a share
+ * of its deficit at `ANIMAL_REPAIR`'s rate, paying its cost in hours of upkeep a
+ * point from its reserve inside the budget step. Health above 100 is lost.
  *
  * A fish is charged and benefits as every animal is (`animal-health.ts`), and
  * one harm is its own: age, the DEB hazard at `HAZARD_SEVERITY`, which no

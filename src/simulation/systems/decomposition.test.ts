@@ -33,12 +33,11 @@ import {
   openRot,
   rotIn,
 } from './decomposition.js';
-import { colonyQuarters } from './nitrifier-quarters.js';
 import { nitrifyTank, oxidation } from './nitrogen-cycle.js';
-import { nitrify } from '../tests/nitrifiers.js';
+import { nitrify, quartersIn } from '../tests/nitrifiers.js';
 import { microbesHour } from '../tests/microbes.js';
 import { applyAction, type Action } from '../actions/index.js';
-import { FILTER_TYPES } from '../equipment/filter.js';
+import { FILTER_TYPES, filterFlow } from '../equipment/filter.js';
 import { colonised } from '../tests/stocking.js';
 import { REFERENCE_TEMPERATURE } from '../core/kinetics.js';
 import { tankConditions } from '../conditions.js';
@@ -50,6 +49,10 @@ const STILL = { flow: 0 };
 function graveled(change: (draft: SimulationState) => void = () => {}): SimulationState {
   return produce(createSimulation({ tankCapacity: 100, substrate: { type: 'gravel' } }), change);
 }
+
+const flowIn = ({ equipment, tank }: SimulationState): number => filterFlow(equipment.filter, tank.capacity);
+const trappingIn = (state: SimulationState): number => trappingRate(state.resources.water, flowIn(state));
+const flushedIn = (state: SimulationState): number => flushedShare(state.equipment.filter.type, flowIn(state));
 
 const water = (temperature: number, oxygen: number): Pick<Resources, 'temperature' | 'oxygen'> => ({ temperature, oxygen });
 const totalRate = (rates: { aerobic: number; anaerobic: number }): number => rates.aerobic + rates.anaerobic;
@@ -131,7 +134,7 @@ describe('poolShares', () => {
       const rates = rotRates(pool, rotPace(tank.resources.temperature), tank.resources.oxygen);
       const hangs = pool === 'food' || pool === 'waste';
       const settling = hangs ? settlingRate(tank, STILL.flow) : 0;
-      const trapping = hangs ? trappingRate(tank) : 0;
+      const trapping = hangs ? trappingIn(tank) : 0;
       const shares = poolShares(pool, tank.resources, tank, STILL);
       const total = rates.aerobic + rates.anaerobic + settling + trapping;
       const perRate = (1 - Math.exp(-total)) / total;
@@ -158,7 +161,7 @@ describe('poolShares', () => {
     for (const pool of ['food', 'waste'] as const) {
       const [settling, trapping] = paths(pool);
       expect(settling).toBeCloseTo(settlingRate(tank, STILL.flow), 12);
-      expect(trapping).toBeCloseTo(trappingRate(tank), 12);
+      expect(trapping).toBeCloseTo(trappingIn(tank), 12);
       expect(settling).toBeGreaterThan(0);
       expect(trapping).toBeGreaterThan(0);
     }
@@ -224,7 +227,7 @@ describe('the filter’s debris', () => {
     for (const oxygen of [0.1, 1, 8]) {
       const tank = sponge(20);
       const conditions = tankConditions(tank);
-      const quartered = colonyQuarters(tank, conditions);
+      const quartered = quartersIn(tank, conditions);
       const alone = { ...tank.resources, surfaceNitrosomonas: 0, surfaceComammox: 0, surfaceNob: 0, bedNitrosomonas: 0, bedComammox: 0, bedNob: 0 };
       const rot = rotIn(openRot(tank, conditions), tank);
       const beside = (rotting?: (inside: number) => number): ReturnType<typeof nitrify> =>
@@ -287,13 +290,13 @@ describe('the filter’s debris', () => {
     const shares = { aerobic: 0.1, anaerobic: 0, settling: 0, trapping: 0 };
     for (const type of FILTER_TYPES) {
       const state = createSimulation({ tankCapacity: 1, filter: { enabled: true, type } });
-      expect(flushedShare(state)).toBeGreaterThan(0);
-      const { flushed, held, owed } = filterFlush(NO_ORGANICS, flushedShare(state), { met: portion(LEAN, 200), shares });
+      expect(flushedIn(state)).toBeGreaterThan(0);
+      const { flushed, held, owed } = filterFlush(NO_ORGANICS, flushedIn(state), { met: portion(LEAN, 200), shares });
       expect(flushed.grams).toBeCloseTo(20, 12);
       expect(held.grams).toBe(0);
       expect(owed).toBe(0);
     }
-    expect(flushedShare(createSimulation({ tankCapacity: 1, filter: { enabled: true, type: 'sump' } }))).toBeLessThan(0.9);
+    expect(flushedIn(createSimulation({ tankCapacity: 1, filter: { enabled: true, type: 'sump' } }))).toBeLessThan(0.9);
   });
 
   it('accounts for every mg airless rot owes in a clogged filter, through a stop, a restart, a water change and a rinse', () => {
@@ -302,7 +305,7 @@ describe('the filter’s debris', () => {
     let state = produce(createSimulation({ tankCapacity: 10, filter: { enabled: true, type: 'sponge' } }), (draft) => {
       draft.equipment.filter.debris = portion(LEAN, 80);
     });
-    expect(flushedShare(state)).toBeLessThan(0.75);
+    expect(flushedIn(state)).toBeLessThan(0.75);
     let [accrued, paid, removed] = [0, 0, 0];
     const live = (hours: number, oxygen: number): void => {
       for (let hour = 0; hour < hours; hour++) {
@@ -347,7 +350,7 @@ describe('the filter’s debris', () => {
 
   it('gathers more the faster the filter turns the tank over, and none in one switched off', () => {
     const trapping = (type: 'sponge' | 'canister', enabled = true): number =>
-      trappingRate(createSimulation({ tankCapacity: 60, filter: { enabled, type } }));
+      trappingIn(createSimulation({ tankCapacity: 60, filter: { enabled, type } }));
     expect(trapping('canister')).toBeGreaterThan(trapping('sponge'));
     expect(trapping('sponge')).toBeGreaterThan(0);
     expect(trapping('canister', false)).toBe(0);

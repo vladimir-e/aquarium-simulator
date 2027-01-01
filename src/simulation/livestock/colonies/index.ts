@@ -133,7 +133,7 @@ function computeColonyVitality(
 }
 
 /** A colony ready for its hour. */
-export interface OpenColony {
+interface OpenColony {
   /** As the hour found it. */
   found: Colony;
   hour: OpenColonyHour;
@@ -155,7 +155,7 @@ export interface OpenColonies {
 }
 
 /** A colony's hour on one ω. */
-export interface ColonyResponse extends Omit<OpenColony, 'hour' | 'shares'> {
+interface ColonyResponse extends Omit<OpenColony, 'hour' | 'shares'> {
   hour: ColonyBudgetHour;
   /** What it asks of each food. */
   asks: Record<ColonyFood, Ask>;
@@ -180,15 +180,15 @@ const larder = (tank: LivingTank): Record<ColonyFood, Organics> => ({
 });
 
 /**
- * The colonies' hour opened: their loads stepped, `levels` what the water
- * holds of each toxin, how full each one's habitat is and what the `hunters`,
+ * The colonies' hour opened: their loads stepped, `toxins` what the water
+ * holds of each, how full each one's habitat is and what the `hunters`,
  * on all the oxygen they can use, take of it.
  */
 export function openColonies(
   tank: LivingTank,
   conditions: Pick<Conditions, 'surface' | 'flow'>,
   hunters: readonly FishHunter[],
-  levels: ToxinVector
+  toxins: ToxinVector
 ): OpenColonies {
   const { temperature, water } = tank.resources;
   const habitat = colonyHabitat(conditions, tank.plants);
@@ -198,7 +198,7 @@ export function openColonies(
 
   const colonies = tank.colonies.map((found): OpenColony => {
     const { species } = found;
-    const load = stepLoads(found.load, levels, colonyThermalPace(species, temperature).tau, meanLength(species));
+    const load = stepLoads(found.load, toxins, colonyThermalPace(species, temperature).tau, meanLength(species));
     const colony = { ...found, load };
     const fill = habitatFill(found, habitat);
     const cleared = hunters.map((hunter) => ({ hunter: hunter.id, ...colonyClearance(species, hunter) }));
@@ -219,8 +219,8 @@ export function respondColonies(
   { colonies: opened, pools, water }: OpenColonies,
   omega: number
 ): { colonies: ColonyResponse[]; effects: Effect[] } {
-  const asking = opened.map(({ hour: open, shares, ...colony }) => {
-    const hour = liveColonyHour(open, omega);
+  const asking = opened.map(({ hour: opening, shares, ...colony }) => {
+    const hour = liveColonyHour(opening, omega);
     const ask = (food: ColonyFood): Ask => ({ room: filling(hour.room, pools[food]), share: shares[food] });
     return { ...colony, hour, asks: { ...mapPools(ask), film: ask('film') } };
   });

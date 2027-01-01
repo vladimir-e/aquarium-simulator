@@ -4,7 +4,6 @@ import type { Plant, Resources, SimulationState } from '../state.js';
 import { NUTRIENT_HALF_SATURATION } from '../systems/nutrients.js';
 import { NUTRIENTS } from '../core/nutrients.js';
 import { close, open, respond, type FloraProcessingResult, type FloraResponse } from '../flora/index.js';
-import { tankConditions } from '../conditions.js';
 import { HOURS_PER_DAY } from '../core/clock.js';
 import { calculateTankHeight } from '../core/geometry.js';
 import { calculateParAtDepth } from '../equipment/light.js';
@@ -20,7 +19,9 @@ import {
   type FloraParams,
   type FloraState,
 } from '../systems/flora-budget.js';
+import type { GasHours } from '../systems/gas-exchange.js';
 import { bloomAt } from './blooms.js';
+import { openedOn } from './open.js';
 
 export const lampsOn = (hour: number, photoperiod = CARE_SHEET_PHOTOPERIOD): boolean => hour % 24 < photoperiod;
 
@@ -136,9 +137,9 @@ export interface RunTerms {
   until?: (run: FloraRun) => boolean;
 }
 
-/** The flora pass, with every effect of it, breathing on the oxygen its water holds. */
-export function floraHour(state: SimulationState): PassHour {
-  const opened = open({ state, held: [] }, tankConditions(state));
+/** The flora pass, with every effect of it, breathing on the oxygen its water holds, under its own air but for the gases `air` names. */
+export function floraHour(state: SimulationState, air: Partial<GasHours> = {}): PassHour {
+  const opened = open(openedOn(state, air));
   const response = respond(opened, state.resources);
   const closed = close(state, opened, response);
   return { ...closed, response, effects: [...opened.uptake, ...response.effects, ...closed.effects] };

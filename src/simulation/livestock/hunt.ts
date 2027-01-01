@@ -88,13 +88,15 @@ export interface Eater {
  * the kills.
  */
 export function devour(hunters: readonly Eater[], kills: readonly Kill[]): { fed: Fish[]; leftOf: (kill: Kill) => Organics } {
-  const offers = kills.map(({ bodies, bites }) => {
-    const { taken } = shareOut(bites.map(({ litres }) => litres), bodies.grams);
-    return { bodies, offered: new Map(bites.map(({ hunter }, i) => [hunter, taken[i]])) };
-  });
+  const offeredOf = answersTo(kills, (asked) =>
+    asked.map(({ bodies, bites }) => {
+      const { taken } = shareOut(bites.map(({ litres }) => litres), bodies.grams);
+      return new Map(bites.map(({ hunter }, i) => [hunter, taken[i]]));
+    })
+  );
   const roomOf = new Map(
     hunters.map(({ fish, pace }) => {
-      const offered = sum(offers.map((offer) => offer.offered.get(fish.id) ?? 0));
+      const offered = sum(kills.map((kill) => offeredOf(kill).get(fish.id) ?? 0));
       return [fish.id, offered > 0 ? Math.min(gutRoom(fish, pace), offered) / offered : 0];
     })
   );
@@ -102,12 +104,11 @@ export function devour(hunters: readonly Eater[], kills: readonly Kill[]): { fed
   return {
     fed: hunters.map(({ fish }) => ({
       ...fish,
-      gut: addOrganics(fish.gut, ...offers.map(({ bodies, offered }) => portion(bodies, eaten(fish.id, offered.get(fish.id) ?? 0)))),
+      gut: addOrganics(fish.gut, ...kills.map((kill) => portion(kill.bodies, eaten(fish.id, offeredOf(kill).get(fish.id) ?? 0)))),
     })),
-    leftOf: answersTo(kills, () =>
-      offers.map(({ bodies, offered }) =>
-        portion(bodies, Math.max(0, bodies.grams - sum([...offered].map(([hunter, grams]) => eaten(hunter, grams)))))
-      )
-    ),
+    leftOf: (kill): Organics => {
+      const gone = sum([...offeredOf(kill)].map(([hunter, grams]) => eaten(hunter, grams)));
+      return portion(kill.bodies, Math.max(0, kill.bodies.grams - gone));
+    },
   };
 }

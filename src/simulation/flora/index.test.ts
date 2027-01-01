@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { produce } from 'immer';
 import type { FloraResponse } from './index.js';
 import { bloomParams, plantParams } from './params.js';
@@ -29,20 +29,14 @@ import { mapForms, mapNutrients, NUTRIENTS, type NutrientForm, type NutrientVect
 import { PLANT_SPECIES_DATA, growthFormOf, type PlantSpecies } from '../plants/species.js';
 import { getSubstrateNutrients } from '../equipment/substrate.js';
 import { plantRecord, withBudget, withStores } from '../tests/plant.js';
-import { airless, underAir } from '../tests/air.js';
+import { freeCarbon } from '../tests/carbon.js';
 import { nonFinitePaths } from '../../leaves.js';
 import { floraHour, floraTank, hoursUntil, litDay, runFlora, floraOrganics, type PassHour } from '../tests/flora.js';
 import { HOURS_PER_DAY } from '../core/clock.js';
 import type { Cause, PartOf } from '../core/causes.js';
 import type { Effect } from '../core/effects.js';
 import { C_TO_CO2_MASS_RATIO, CH2O_TO_C_MASS_RATIO, MG_PER_G } from '../core/chemistry.js';
-import { tankConditions, type Conditions } from '../conditions.js';
-import type * as GasExchange from '../systems/gas-exchange.js';
-
-vi.mock('../systems/gas-exchange.js', async (original) => {
-  const actual = await original<typeof GasExchange>();
-  return { ...actual, gasHours: (tank: SimulationState, conditions: Conditions): GasExchange.GasHours => underAir(tank, actual.gasHours(tank, conditions)) };
-});
+import { tankConditions } from '../conditions.js';
 
 const LITRES = 100;
 
@@ -459,8 +453,6 @@ describe('the flora’s hour — the spores', () => {
 });
 
 describe('the flora’s hour — the spores’ carbon', () => {
-  /** Water so acid it holds no bicarbonate: the CO₂ is all its carbon. */
-  const soured = (state: SimulationState): SimulationState => produce(state, (draft) => void (draft.resources.kh = -1e9 * draft.resources.water));
   const landed = ({ response }: PassHour): number => response.blooms.reduce((sum, { spores }) => sum + spores.structure, 0);
   const everyKind = (coverage: number): Partial<Record<AlgaeKind, number>> =>
     Object.fromEntries(ALGAE_KINDS.map((kind) => [kind, coverage]));
@@ -468,7 +460,7 @@ describe('the flora’s hour — the spores’ carbon', () => {
   it('never lets the fixers and the spores draw more CO2 than the water holds', () => {
     const swords = Array.from({ length: 6 }, (_, i) => sword({ id: `s${i}`, size: 100 }));
     for (const co2 of [0.05, 1, 30]) {
-      const { effects } = airless(() => floraHour(soured(floraTank({ plants: swords, algae: everyKind(40), ...LIT, co2 }))));
+      const { effects } = floraHour(floraTank({ plants: swords, algae: everyKind(40), ...LIT }), { co2: freeCarbon(co2) });
       const drawn = -(total(effects, 'co2', 'photosynthesis') + total(effects, 'co2', 'spores'));
       expect(drawn).toBeGreaterThan(0);
       expect(drawn).toBeLessThanOrEqual(co2);
@@ -476,9 +468,9 @@ describe('the flora’s hour — the spores’ carbon', () => {
   });
 
   it('lands no spores in water without CO2', () => {
-    const result = airless(() => floraHour(soured(floraTank({ ...LIT, co2: 0 }))));
-    expect(landed(result)).toBeCloseTo(0, 15);
-    expect(total(result.effects, 'co2', 'spores')).toBeCloseTo(0, 15);
+    const result = floraHour(floraTank({ ...LIT }), { co2: freeCarbon(0) });
+    expect(landed(result)).toBe(0);
+    expect(total(result.effects, 'co2', 'spores')).toBe(0);
   });
 
   it('books under the spores the CO2 the carbon of the structure they landed was', () => {

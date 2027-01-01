@@ -8,7 +8,7 @@ import type { SimulationState } from '../state.js';
 import { CM3_PER_LITER, filmVelocity } from '../core/film.js';
 import { calculateFloorArea } from '../core/geometry.js';
 import { monodFactor } from '../core/kinetics.js';
-import { filterFlow, getFilterSurface } from '../equipment/filter.js';
+import { getFilterSurface } from '../equipment/filter.js';
 import { getSubstrateSurface } from '../equipment/substrate.js';
 import type { Habitat } from '../resources/index.js';
 import { BACTERIA_PER_CM2, COLONY_FILM, POREWATER_EXCHANGE } from './nitrifiers.js';
@@ -20,21 +20,28 @@ export function calculateMaxBacteria(surface: number): number {
   return surface * BACTERIA_PER_CM2;
 }
 
-/** The room one habitat gives its nitrifiers, and the water it gives them. */
-export interface Quarters {
+/** The room one habitat gives its nitrifiers. */
+export interface Room {
   /** cm² */
   surface: number;
   /** Bacteria units each guild can hold on its surface. */
   ceiling: number;
+}
+
+/** That room, and the water it gives them. */
+export interface Quarters extends Room {
   /** L/h of the tank's water it trades with. */
   flow: number;
 }
 
-/** The open surfaces are fed across their boundary layer, the bed through its porewater, the media by the filter's flow. */
+/** Every habitat's quarters, the media's short of the flow its filter brings: that turns on the debris it holds as the living leave it. */
+export type OpenQuarters = Record<Exclude<Habitat, 'media'>, Quarters> & Record<'media', Room>;
+
+/** The open surfaces are fed across their boundary layer, the bed through its porewater. */
 export function colonyQuarters(
   state: Pick<SimulationState, 'resources' | 'equipment' | 'tank'>,
   { surface, flow }: Pick<Conditions, 'surface' | 'flow'>
-): Record<Habitat, Quarters> {
+): OpenQuarters {
   const { equipment, tank } = state;
   const { filter, substrate } = equipment;
   const { capacity } = tank;
@@ -55,7 +62,6 @@ export function colonyQuarters(
     media: {
       surface: media,
       ceiling: calculateMaxBacteria(media),
-      flow: filterFlow(filter, capacity),
     },
   };
 }

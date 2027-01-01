@@ -8,15 +8,14 @@
  */
 
 import { produce } from 'immer';
-import type { Conditions } from '../conditions.js';
 import type { Plant, Resources, SimulationState } from '../state.js';
-import type { Booked, Levels } from '../system.js';
+import type { Levels, Opened } from '../system.js';
 import { moved, type Effect } from '../core/effects.js';
 import { sum } from '../core/sum.js';
 import { ALGAE, sunkShare } from '../algae/index.js';
 import { getPpm } from '../resources/index.js';
 import { stepFlora } from '../systems/flora-budget.js';
-import { gasHours, netSource } from '../systems/gas-exchange.js';
+import { netSource } from '../systems/gas-exchange.js';
 import { tankPools } from '../systems/nutrients.js';
 import { carbonGases } from '../systems/photosynthesis.js';
 import { oxygenPace, totalBurned } from '../systems/reserve.js';
@@ -75,11 +74,11 @@ export interface FloraProcessingResult {
   plants: PlantHour[];
 }
 
-export function open({ state, held }: Pick<Booked, 'state' | 'held'>, conditions: Conditions): OpenFlora {
+export function open({ tank: { state, held }, conditions, air }: Opened): OpenFlora {
   const { resources } = state;
   const { light, saturation } = conditions;
   const pools = tankPools(state);
-  const carbon = { ...gasHours(state, conditions).co2, source: netSource(held).co2 };
+  const carbon = { ...air.co2, source: netSource(held).co2 };
   const plantsAsking = plantUnits(state, light.plants, pools);
   const bloomsAsking = bloomUnits(state, light.blooms, pools);
   const servedTo = serveAll(
@@ -103,7 +102,7 @@ export function open({ state, held }: Pick<Booked, 'state' | 'held'>, conditions
 }
 
 /** Each budget's hour on what it is offered, and the spores landed beside them. */
-export function respond(opened: OpenFlora, { oxygen }: Pick<Levels, 'oxygen'>): FloraResponse {
+export function respond(opened: OpenFlora, { oxygen }: Levels): FloraResponse {
   const omega = oxygenPace(oxygen, opened.saturation, FLORA_OXYGEN_HALF_SATURATION);
   const live = <Unit extends OpenPlant | OpenBloom>(unit: Unit): Lived<Unit> => ({
     ...unit,
