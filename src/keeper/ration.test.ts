@@ -9,7 +9,7 @@ import {
   type FishSpecies,
   type SimulationState,
 } from '../simulation/index.js';
-import { dayRation, doChore, runForward, type Chore } from './index.js';
+import { KEEPER_HOUR, dayRation, doChore, runForward, type Chore, type Schedule } from './index.js';
 
 const holding = (...species: FishSpecies[]): SimulationState =>
   species.reduce((state, each) => applyAction(state, { type: 'addFish', species: each, sex: 'male' }).state, createSimulation({ tankCapacity: 200, heater: { enabled: false } }, 1));
@@ -43,6 +43,20 @@ describe('a day’s ration', () => {
     ).state;
     expect(weighed(at(heated, 21))).toBe(weighed(heated));
     expect(weighed(at(heated, 27))).toBeGreaterThan(weighed(heated));
+  });
+
+  it('is weighed for the water as it cools while the heater is out, and as ever for the chores of the hour its power is back', () => {
+    const heated = { ...createSimulation({ tankCapacity: 40, initialTemperature: 25, roomTemperature: 15, heater: { enabled: true, targetTemperature: 25 } }, 1), tick: KEEPER_HOUR };
+    const tank = applyAction(heated, { type: 'addFish', species: 'guppy' }).state;
+    const fedAfter = (hours: number, ...schedule: Schedule): number =>
+      runForward(tank, { keeper: { schedule: [...schedule, { on: hours / 24 + 1, action: { type: 'feed', rations: 1 } }] }, untilTick: KEEPER_HOUR + hours + 1 }).history.tallies.foodFedG;
+    const out: Schedule[number] = { on: 1, action: { type: 'cutPower', device: 'heater', hours: 48 } };
+    const off: Schedule[number] = { on: 1, action: { type: 'setDevice', device: 'heater', settings: { enabled: false } } };
+    const on: Schedule[number] = { on: 3, action: { type: 'setDevice', device: 'heater', settings: { enabled: true } } };
+    expect(fedAfter(24, out)).toBe(fedAfter(24, off));
+    expect(fedAfter(24, out)).toBeLessThan(0.8 * fedAfter(24));
+    expect(fedAfter(48, out)).toBe(fedAfter(48, off, on));
+    expect(fedAfter(48, out)).toBeGreaterThan(1.2 * fedAfter(48, off));
   });
 
   it.each(['neon_tetra', 'guppy', 'betta', 'corydoras', 'angelfish'] as const)('is eaten by a %s, which keeps its weight and its reserve on it', (species) => {

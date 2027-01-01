@@ -95,8 +95,8 @@ everything else is `info`.
 | `severity` | `info` or `warning` |
 | `message` | Free text, for humans only; `{0}`, `{1}`… stand for its quantities |
 | `quantities` | Present where a line states a volume, a temperature, a weight or a bloom's coverage, kept in litres, °C, grams and its 0–100 mass |
-| `event` | Present only on the moments a caller reacts to: every lifecycle one, a water change, a feeding, and whatever a keeper sets or builds |
-| `device` · `changes` · `pieces` · `from`, `to` | Present where a keeper set or built something, by its event |
+| `event` | Present only on the moments a caller reacts to: every lifecycle one, a water change, a feeding, whatever a keeper sets or builds, and a device's power going and coming back |
+| `device` · `changes` · `pieces` · `from`, `to` | Present where something was set or built, or a device's power went or came back, by its event |
 | `tapKh` | Present on a water change: the KH of the water it was filled with, dKH |
 | `count` | Present where one entry accounts for many organisms |
 
@@ -116,13 +116,14 @@ a reader can weigh a crash against a thin bloom fading. Only a bloom there was
 any of to see logs one: spores starving in a dark tank die back as dust,
 unlogged.
 
-Nine more are what a keeper sets, cuts the power of and builds, and carry it as data:
+Nine more tell what was set or built, and when a device lost its power and got it back,
+and carry it as data:
 
 | Event | With it |
 |---|---|
 | `device-set` | The `device`, and its `changes`: each `setting` with the value it went `from` and `to`. A switch is `enabled` going over |
 | `power-cut` | The `device`, and the tick it is out `until` |
-| `power-restored` | The `device`, at the tick its outage ends: the one of these the engine writes |
+| `power-restored` | The `device`. The engine writes it at the tick an outage ends, and a cut of 0 hours at once |
 | `room-set` · `tap-set` | The `changes` |
 | `hardscape-placed` · `hardscape-lifted` · `hardscape-reset` | The `pieces`, each its id and type |
 | `bed-laid` | The bed it went `from` and `to` |

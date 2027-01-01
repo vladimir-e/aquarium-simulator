@@ -208,7 +208,7 @@ belongs to [Plants](/subsystems/plants/#uptake).
 | `septic` | What rots of the debris without air | The flow, next to all of it an hour; opening the filter | g, with its content |
 | `tannins` | A new driftwood piece: `1,700` mg; none for other pieces | `TANNIN_LEACH_RATE` of what remains per tick at the share the pH lets dissociate, out of `kh` | mg CaCO₃ |
 | `dosedToday` | Firing the dose | The midnight reset | flag |
-| `outUntil` | A [power cut](/subsystems/actions/#cutting-a-devices-power), on any device but the lid | The hour that starts at it, or a cut of 0 hours | tick |
+| `outUntil` | A [power cut](/subsystems/actions/#cutting-a-devices-power), on any device but the lid | The end of its last hour, at that tick, or a cut of 0 hours | tick |
 
 Everything else on this page is either recomputed from nothing each tick or
 pushed straight out as an effect. Equipment holds almost no state, which is what

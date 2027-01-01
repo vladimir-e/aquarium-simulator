@@ -4,7 +4,7 @@ import { parseScenarioArgs, scenariosCommand } from '../scenarios/command.js';
 import type { Chore, Schedule, ScheduleEntry } from '../../keeper/index.js';
 import { emptyTank } from '../../presets/index.js';
 import { stampOf } from '../presets/cache.js';
-import { parseScheduleFlag } from '../scenarios/schedule-flags.js';
+import { flagOf, isWatched, parseScheduleFlag, withEvent } from '../scenarios/schedule-flags.js';
 import { findSetup, type Setup } from '../scenarios/setups.js';
 import { applyTweaks, parseTweak } from '../scenarios/tweaks.js';
 
@@ -246,6 +246,16 @@ describe('what befalls a tank once', () => {
       { on: 9, action: { type: 'cutPower', device: 'filter', hours: 1 } },
       ...chores,
     ]);
+  });
+
+  it('is not a device set another way', () => {
+    const set = (settings: { enabled?: boolean; targetTemperature?: number }): ScheduleEntry => ({ on: 3, action: { type: 'setDevice', device: 'heater', settings } });
+    expect([set({ enabled: false }), set({ targetTemperature: 28 }), set({ enabled: true })].map((entry) => [flagOf(entry), isWatched(entry)])).toEqual([
+      ['heater-off', false],
+      ['setDevice', true],
+      ['setDevice', true],
+    ]);
+    expect(withEvent([set({ targetTemperature: 28 })], set({ enabled: false }))).toEqual([set({ enabled: false }), set({ targetTemperature: 28 })]);
   });
 
   it('outlives a change to the routine water changes', () => {

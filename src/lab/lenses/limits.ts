@@ -10,6 +10,7 @@ import {
   dailyLightIntegral,
   fishHardiness,
   isColonySpecies,
+  isPowered,
   plantNitrateEdge,
   plantTraits,
   readPlantLight,
@@ -131,13 +132,13 @@ function ofAnimal(species: AnimalSpecies, state: SimulationState, hardiness: num
 /** The light every plant stands in while the lamp is on, whatever the hour, in the order the tank has them. */
 export const lightOf = once((state: SimulationState): PlantLight[] => {
   const { tank, equipment, resources } = state;
-  const atBed = calculateParAtDepth(equipment.light.enabled ? equipment.light.par : 0, calculateTankHeight(tank.capacity), waterExtinction(state));
+  const atBed = calculateParAtDepth(isPowered(equipment.light) ? equipment.light.par : 0, calculateTankHeight(tank.capacity), waterExtinction(state));
   return readPlantLight({ ...state, resources: { ...resources, light: atBed } });
 });
 
 /** The PAR that comes to the day of light a plant is rated to live on, under this lamp for as long as it burns; the care sheet's own under none. */
 export function livesOn(species: PlantSpecies, { equipment: { light } }: SimulationState): number {
-  const day = dailyLightIntegral([light.enabled ? light.schedule.duration : 0]);
+  const day = dailyLightIntegral([isPowered(light) ? light.schedule.duration : 0]);
   return day > 0 ? dailyLightEdge(plantTraits(species)) / day : PLANT_SPECIES_DATA[species].tolerableLight[0];
 }
 

@@ -54,7 +54,7 @@ function applyHeld(tank: Settled, effects: Effect[]): Settled {
 }
 
 /**
- * The hour as the living tier meets it: the outages that are up ended, the clock advanced, the passive
+ * The hour as the living tier meets it: the clock advanced, the passive
  * resources recalculated off the new hour — light among them — the
  * environment's own drift and evaporation applied, and the equipment's response
  * to what they left.
@@ -66,7 +66,6 @@ function applyHeld(tank: Settled, effects: Effect[]): Settled {
  */
 export function settleEnvironment(state: SimulationState): Settled {
   const opened = produce(state, (draft) => {
-    endOutages(draft);
     draft.tick += 1;
     writePassiveResources(draft);
     draft.resources.lightByHour[draft.tick % 24] = draft.resources.light;
@@ -95,7 +94,7 @@ export interface Hour {
   bodies: BodiesProcessingResult;
   /** Every effect the hour applied, in the order it ran, each with its cause. */
   transfers: Effect[];
-  /** The tank the hour leaves. */
+  /** The tank the hour leaves, each device its outage ends for running again in the next. */
   end: SimulationState;
 }
 
@@ -158,7 +157,7 @@ export function runHour(state: SimulationState): Hour {
     source,
     bodies,
     transfers: [...rested.transfers, ...exchange, ...bodies.effects],
-    end: applyEffects(bodies.state, bodies.effects),
+    end: endOutages(applyEffects(bodies.state, bodies.effects)),
   };
 }
 

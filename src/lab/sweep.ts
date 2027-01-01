@@ -7,6 +7,7 @@ import { GAUGES, reserveIn, type GaugeId } from './bands/gauges.js';
 import { isAnimal } from './draw/catalogue.js';
 import { DAY } from './figures.js';
 import { freshTank } from './grow/fresh.js';
+import { isRunning } from './hands/devices.js';
 import { isFitting } from './hands/record.js';
 import { calmLead, leadAtOnce, leadOf, type Lead } from './lenses/lead.js';
 import { standingOf } from './lenses/standing.js';
@@ -151,7 +152,7 @@ const smallFirst = [...GROWN, ...BUILT].sort((a, b) => peopleIn(a.tank.state) - 
 /** Every tank to open: each preset, but for the largest where the sweep is not run whole. */
 export const OPENING = [...PRESETS.map(({ id }) => ({ id: id as string, tank: freshTank(id) })).filter(({ tank }) => isFull || peopleIn(tank.state) <= LARGE), ...BUILT];
 
-const running = (device: DeviceId): Held => ({ equipment }) => (equipment[device] as { enabled?: boolean }).enabled === true;
+const running = (device: DeviceId): Held => (state) => isRunning(state, device);
 export const [FILTERED, HEATED, LIT] = [running('filter'), running('heater'), running('light')];
 export const both = (...held: Held[]): Held => (state) => held.every((each) => each(state));
 export const animals: Held = ({ fish, colonies }) => fish.length + colonies.length > 0;

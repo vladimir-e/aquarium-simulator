@@ -2,7 +2,7 @@ import type { SimulationState } from '../../index.js';
 import type { Chore, Schedule, ScheduleEntry } from '../../keeper/index.js';
 import { DAY, uncapital } from '../figures.js';
 import type { DeviceId, HandId } from '../terms.js';
-import { DEVICES, switchOff } from './devices.js';
+import { DEVICES, cutPower, restorePower, switchOff } from './devices.js';
 import { sayFeeding } from './feeding.js';
 import { HANDS } from './index.js';
 import { percent } from './hand.js';
@@ -52,7 +52,7 @@ export function choreSays(chore: Chore, state: SimulationState): string {
     case 'setDevice':
       return setsDevice(chore.device, 'enabled' in chore.settings && chore.settings.enabled === false);
     case 'cutPower':
-      return setsDevice(chore.device, true);
+      return (chore.hours === 0 ? restorePower : cutPower)(DEVICES[chore.device].name);
     case 'scrubAlgae':
       return 'Scrub the glass';
     default:

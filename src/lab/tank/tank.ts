@@ -1,7 +1,7 @@
 import { COLONY_SPECIES, STATE_VERSION, type ColonySpecies, type SimulationState } from '../../index.js';
 import { historyOf, joinHistory, lastSamples, type History, type Keeper } from '../../keeper/index.js';
 import type { LivedOn } from '../hands/keeping.js';
-import { DEVICES, switchOff } from '../hands/devices.js';
+import { DEVICES, lacksPower, switchOff } from '../hands/devices.js';
 import { HANDS, reached } from '../hands/index.js';
 import { stoppedIn, titleOf } from '../hands/record.js';
 import type { Done, LabTank, Reach } from '../terms.js';
@@ -46,7 +46,7 @@ const remade = (before: SimulationState, after: SimulationState): ColonySpecies[
 };
 
 /** What stands switched off comes along to a new tank so, and is still the tank's to start again. */
-const broughtAlong = (tank: LabTank, tick: number): Done[] => stoppedIn(tank).map((device) => ({ tick, hand: device, settings: {}, title: switchOff(DEVICES[device].name) }));
+const broughtAlong = (tank: LabTank, tick: number): Done[] => stoppedIn(tank).filter((device) => !lacksPower(tank.state, device)).map((device) => ({ tick, hand: device, settings: {}, title: switchOff(DEVICES[device].name) }));
 
 /** The tank after a hand has been laid on it, with that on its record: the same tank where it did not take it. */
 export function handled(tank: LabTank, reach: Reach): LabTank {

@@ -1,3 +1,4 @@
+import { produce } from 'immer';
 import { createLog } from '../core/logging.js';
 import type { Equipment, SimulationState } from '../state.js';
 
@@ -5,7 +6,7 @@ import type { Equipment, SimulationState } from '../state.js';
 export interface Powered {
   /** Whether its keeper has it switched on */
   enabled: boolean;
-  /** The tick its power comes back at, there only while it is cut */
+  /** The tick its power comes back at, there only while it is cut: gone from the tank that tick opens on */
   outUntil?: number;
 }
 
@@ -32,15 +33,20 @@ export const POWERED_DEVICES = Object.keys(POWERED_NAMES) as PoweredDevice[];
 /** Whether a device can run this hour: switched on, and its power not cut. */
 export const isPowered = ({ enabled, outUntil }: Powered): boolean => enabled && outUntil === undefined;
 
+/** What a device getting its power back comes to. */
+export const saysRestored = ({ equipment }: SimulationState, device: PoweredDevice): string =>
+  `The ${POWERED_NAMES[device]} has power again${equipment[device].enabled ? '' : ', and is switched off'}`;
+
 /** Gives a device its power back, and logs it. */
 export function restorePower(draft: SimulationState, device: PoweredDevice, source: string): void {
   delete draft.equipment[device].outUntil;
-  draft.logs.push(createLog(draft.tick, source, 'info', `The ${POWERED_NAMES[device]} has power again`, { event: 'power-restored', device }));
+  draft.logs.push(createLog(draft.tick, source, 'info', saysRestored(draft, device), { event: 'power-restored', device }));
 }
 
-/** Ends every outage whose hours are up, as the hour that starts at the tank's tick opens. */
-export function endOutages(draft: SimulationState): void {
-  for (const device of POWERED_DEVICES) {
-    if ((draft.equipment[device].outUntil ?? Infinity) <= draft.tick) restorePower(draft, device, 'power');
-  }
-}
+/** The tank with every outage ended whose hours are up, as an hour leaves it: whoever comes to it next finds the device running. */
+export const endOutages = (state: SimulationState): SimulationState =>
+  produce(state, (draft) => {
+    for (const device of POWERED_DEVICES) {
+      if ((draft.equipment[device].outUntil ?? Infinity) <= draft.tick) restorePower(draft, device, 'power');
+    }
+  });

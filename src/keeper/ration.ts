@@ -1,11 +1,11 @@
-import { dayOfFood, FOOD_RECIPE, totalFishMass, type SimulationState } from '../simulation/index.js';
+import { dayOfFood, FOOD_RECIPE, isPowered, totalFishMass, type SimulationState } from '../simulation/index.js';
 import type { Chore } from './schedule.js';
 
 type Tank = Pick<SimulationState, 'fish' | 'resources' | 'equipment'>;
 
 /** °C the water stands at, or its heater is bringing it back to after a change. */
 const heldAt = ({ resources: { temperature }, equipment: { heater } }: Tank): number =>
-  heater.enabled ? Math.max(temperature, heater.targetTemperature) : temperature;
+  isPowered(heater) ? Math.max(temperature, heater.targetTemperature) : temperature;
 
 /** Grams of food a day's appetite of these fish comes to: what a careful keeper finds eaten, and no more. */
 export function dayRation(tank: Tank): number {

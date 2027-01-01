@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { produce } from 'immer';
-import { POWERED_DEVICES, type PoweredDevice } from '../equipment/index.js';
+import { POWERED_DEVICES, calculatePassiveResources, isPowered, swapFilter, type PoweredDevice } from '../equipment/index.js';
+import { floorLight } from '../plants/canopy.js';
 import { createSimulation, type SimulationState } from '../state.js';
 import { settleEnvironment, tick, type Settled } from '../tick.js';
 import { applyAction } from './index.js';
@@ -46,9 +47,19 @@ describe('a device whose power is cut', () => {
     expect(hour(settleEnvironment(out))).not.toEqual(hour(settleEnvironment(tank)));
   });
 
-  it('runs again in the hour that starts at the tick its outage ends, and the log says so', () => {
+  it('leaves the floor dark without the lamp, and an air-driven filter no bubbles', () => {
+    expect([floorLight(tank) > 0, floorLight(cut(tank, 'light', 2).state)]).toEqual([true, 0]);
+    const sponged = off(swapFilter(tank, 'sponge'), 'airPump');
+    expect(calculatePassiveResources(sponged).airFlow).toBeGreaterThan(0);
+    expect(calculatePassiveResources(cut(sponged, 'filter', 2).state).airFlow).toBe(0);
+  });
+
+  it('is out for exactly its hours, and has its power for whoever comes to the tank at the tick they end', () => {
     const last = ticked(cut(tank, 'filter', 3).state, 3);
-    expect([last.tick, last.resources.flow < tank.resources.flow]).toEqual([tank.tick + 3, true]);
+    expect(last.tick).toBe(tank.tick + 3);
+    expect(last.resources.flow).toBe(ticked(off(tank, 'filter'), 3).resources.flow);
+    expect(isPowered(ticked(cut(tank, 'filter', 3).state, 2).equipment.filter)).toBe(false);
+    expect(isPowered(last.equipment.filter)).toBe(true);
     const back = tick(last);
     expect(back.resources.flow).toBeCloseTo(tick(tank).resources.flow, 0);
     expect(back.equipment.filter).not.toHaveProperty('outUntil');
@@ -62,7 +73,10 @@ describe('a device whose power is cut', () => {
     const out = cut(tank, 'filter', 6).state;
     expect(cut(out, 'filter', 4)).toMatchObject({ state: out, outcome: 'idle' });
     expect(cut(out, 'filter', 8).state.equipment.filter.outUntil).toBe(tank.tick + 8);
-    const back = cut(out, 'filter', 0).state;
+    const { state: back, message } = cut(out, 'filter', 0);
+    expect(message).toBe('The filter has power again');
+    expect(cut(off(out, 'filter'), 'filter', 0).message).toBe('The filter has power again, and is switched off');
+    expect(cut(off(tank, 'filter'), 'filter', 0)).toMatchObject({ outcome: 'idle', message: "The filter's power is not cut" });
     expect([back.equipment, back.resources]).toEqual([tank.equipment, tank.resources]);
   });
 
@@ -70,6 +84,7 @@ describe('a device whose power is cut', () => {
     const after = ticked(off(cut(tank, 'filter', 2).state, 'filter'), 4);
     expect(after.equipment.filter).toMatchObject({ enabled: false });
     expect(after.resources.flow).toBe(ticked(off(tank, 'filter'), 4).resources.flow);
+    expect(after.logs.find(({ event }) => event === 'power-restored')!.message).toBe('The filter has power again, and is switched off');
   });
 
   it('has its power in a tank built from its settings', () => {

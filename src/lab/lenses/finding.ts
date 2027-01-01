@@ -1,9 +1,10 @@
-import { isColonySpecies, type SimulationState } from '../../index.js';
+import { isColonySpecies, isPowered, type SimulationState } from '../../index.js';
 import { dayOf } from '../../keeper/index.js';
 import { kin, theKin, type Severity, type Side } from '../bands/bands.js';
 import { GAUGES, inSentence, sayEdge, sayEdgeWithUnit, sayWithUnit, type GaugeId } from '../bands/gauges.js';
 import { drawingOf, isAnimal, type Species } from '../draw/catalogue.js';
 import { DAY, capital, fahrenheit, hourName, lasting, listed } from '../figures.js';
+import { lacksPower } from '../hands/devices.js';
 import { feedingOf, gramsOf } from '../hands/feeding.js';
 import type { LabTank } from '../terms.js';
 import { pushed } from './movers.js';
@@ -74,7 +75,8 @@ const REMEMBERED = 5 * DAY;
 function filterSays(tank: LabTank): string | null {
   const { tick, equipment } = tank.state;
   const stop = filterStops(tank).at(-1);
-  if (!stop || (equipment.filter.enabled && tick - stop.until > REMEMBERED)) return null;
+  if (!stop || (isPowered(equipment.filter) && tick - stop.until > REMEMBERED)) return null;
+  if (lacksPower(tank.state, 'filter')) return tick === stop.from ? 'The filter just lost its power.' : `The filter has had no power for ${lasting(tick - stop.from)}.`;
   if (!equipment.filter.enabled) return tick === stop.from ? 'The filter was just switched off.' : `The filter has been off for ${lasting(tick - stop.from)}.`;
   return `The filter was off for ${lasting(stop.until - stop.from)}, until ${lasting(tick - stop.until)} ago.`;
 }
@@ -88,7 +90,7 @@ function pointsAt({ gauge, side }: Out, tank: LabTank): string[] {
   return [
     ...(FILTERED.includes(gauge) ? [filterSays(tank)] : []),
     isFouled ? `${sayWithUnit('food', uneaten)} of food lies uneaten.` : null,
-    gauge === 'temperature' ? (side === 'low' && !equipment.heater.enabled ? `No heater is running, and the room is at ${room}.` : `The room is at ${room}.`) : null,
+    gauge === 'temperature' ? (side === 'low' && !isPowered(equipment.heater) ? `${lacksPower(tank.state, 'heater') ? 'The heater has no power' : 'No heater is running'}, and the room is at ${room}.` : `The room is at ${room}.`) : null,
   ].filter((says) => says !== null);
 }
 
@@ -111,7 +113,7 @@ function roundOf({ gauge, side }: Swing, { plants, equipment }: SimulationState)
   if (turn === 'oxygen low') return ['Everything here breathes all night, and with the lamp off only the surface lets oxygen in.'];
   if (plants.length === 0) return [];
   if (turn === 'ph high') return ['By day the plants strip the CO₂ and pH climbs. At night everyone breathes it back.'];
-  if (turn === 'ph low' && equipment.co2Generator.enabled) return ['By day the CO₂ system pulls pH down. It climbs back once that stops.'];
+  if (turn === 'ph low' && isPowered(equipment.co2Generator)) return ['By day the CO₂ system pulls pH down. It climbs back once that stops.'];
   if (turn === 'oxygen high') return ['By day the plants make oxygen faster than the surface can let it out.'];
   return turn === 'co2 low' ? ['By day the plants take CO₂ faster than it comes in.'] : [];
 }
@@ -143,7 +145,7 @@ function lost(tank: LabTank): Finding {
   const [first] = [...all].sort((a, b) => b.tick - a.tick);
   const isOfPlants = first!.gauges.includes('weakestPlant');
   const [worst] = isOfPlants ? [] : swingsIn(tank, first!.tick - DAY, first!.tick).filter(({ gauge }) => KILLS.includes(gauge));
-  const cause = isOfPlants ? (tank.state.equipment.light.enabled ? null : 'No lamp is burning, and no plant lives long in the dark.') : filterSays(tank);
+  const cause = isOfPlants ? (isPowered(tank.state.equipment.light) ? null : `${lacksPower(tank.state, 'light') ? 'The lamp has no power' : 'No lamp is burning'}, and no plant lives long in the dark.`) : filterSays(tank);
   return {
     lens: 'life',
     at: { gauge: first!.gauges[0]!, side: 'low' },

@@ -1,4 +1,4 @@
-import type { SimulationState } from '../../index.js';
+import { isPowered, type SimulationState } from '../../index.js';
 import { KEEPER_HOUR } from '../../keeper/index.js';
 import type { Side } from '../bands/bands.js';
 import { GAUGES, inSentence, say, sayWithUnit, type GaugeId } from '../bands/gauges.js';
@@ -91,7 +91,7 @@ const EATEN = 0.25;
 /** What a tank nobody has lived in yet wants next. */
 function setup(tank: LabTank): Lead | null {
   const { state, keeper } = tank;
-  const next = !state.equipment.filter.enabled
+  const next = !isPowered(state.equipment.filter)
     ? ({ hand: 'filter', gauge: 'flow' } as const)
     : (GAUGES.ammonia.read(state) ?? Infinity) < EATEN
       ? ({ hand: 'doseAmmonia', gauge: 'ammonia' } as const)

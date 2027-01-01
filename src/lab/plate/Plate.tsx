@@ -1,5 +1,6 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { Maximize2 } from 'lucide-react';
+import { isPowered } from '../../index.js';
 import type { PresetId } from '../../presets/index.js';
 import type { WaterChange } from '../hands/care.js';
 import { HANDS } from '../hands/index.js';
@@ -128,7 +129,7 @@ export function Plate({ id, asked }: { id: PresetId; asked: Place | null }): Rea
   const { state } = change ? tank : after;
   const shot = useMemo(() => plateShot(state.tank.capacity), [state.tank.capacity]);
   const fitted = useMemo(() => fittedTo(id, tank), [id, tank]);
-  const dark = nightShows && state.equipment.light.enabled && !lampLit({ ...state, tick: tank.state.tick });
+  const dark = nightShows && isPowered(state.equipment.light) && !lampLit({ ...state, tick: tank.state.tick });
 
   const measure = useMeasure();
   const ringed = isIn && at !== null && isSpecies(at) ? at : null;

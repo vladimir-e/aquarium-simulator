@@ -37,7 +37,7 @@ outage on a device that is off is a mistake in the schedule, counted among the r
 
 A ration is what the fish eat: the dry food a healthy one of its size takes up in
 a day, off its own [budget](/subsystems/livestock/#feeding-and-the-gut), in water
-as warm as the heater holds it. A grown fish pays its upkeep with it and a young
+as warm as the heater holds it, or as it stands while no heater runs. A grown fish pays its upkeep with it and a young
 one grows. In the tank they find some nineteen twentieths of it before it rots.
 
 | Fish, at 26 °C | Share of its weight a day |

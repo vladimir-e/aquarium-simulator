@@ -1,7 +1,7 @@
 import type { Chore, Mark } from '../../keeper/index.js';
 import type { DeviceId, HandId, LabTank, Reach } from '../terms.js';
 import { KEEPERS_OWN, setsDevice, type Filed } from './chores.js';
-import { DEVICE_IDS, isRunning } from './devices.js';
+import { DEVICES, DEVICE_IDS, cutPower, lacksPower, isRunning, restorePower } from './devices.js';
 import { HANDS } from './index.js';
 
 export interface Deed {
@@ -14,11 +14,13 @@ export interface Deed {
 const named = (type: Chore['type']): { hand: Filed; title: string } =>
   type in KEEPERS_OWN ? KEEPERS_OWN[type as keyof typeof KEEPERS_OWN] : { hand: type as HandId, title: HANDS[type as HandId].name };
 
-const isSwitchOff = (set: NonNullable<Mark['set']>): boolean =>
-  set.event === 'power-cut' || (set.event === 'device-set' && set.changes.some(({ setting, to }) => setting === 'enabled' && !to));
+function titleOfSet(set: NonNullable<Mark['set']>): string {
+  if (set.event === 'device-set') return setsDevice(set.device, set.changes.some(({ setting, to }) => setting === 'enabled' && !to));
+  return (set.event === 'power-cut' ? cutPower : restorePower)(DEVICES[set.device].name);
+}
 
 const filed = ({ type, set }: Mark): { hand: Filed; title: string } =>
-  set ? { hand: set.device, title: setsDevice(set.device, isSwitchOff(set)) } : named(type);
+  set ? { hand: set.device, title: titleOfSet(set) } : named(type);
 
 /** Everything on record as done to a tank, by either, oldest first. */
 export function deedsOf({ history, done }: Pick<LabTank, 'history' | 'done'>): Deed[] {
@@ -33,10 +35,10 @@ export const lastDone = (tank: LabTank, hand: HandId): number | null => deedsOf(
 
 type Recorded = Pick<LabTank, 'state' | 'history' | 'done'>;
 
-/** The devices that ran here and were switched off since, by hand or by the keeper. */
+/** The devices this tank has that stand still: out, or switched off since they ran here, by hand or by the keeper. */
 export const stoppedIn = (tank: Recorded): DeviceId[] => {
   const handled = new Set<Filed>(deedsOf(tank).map(({ hand }) => hand));
-  return DEVICE_IDS.filter((device) => handled.has(device) && !isRunning(tank.state, device));
+  return DEVICE_IDS.filter((device) => lacksPower(tank.state, device) || (handled.has(device) && !isRunning(tank.state, device)));
 };
 
 /** Whether an act fits a device the tank does not have: one that neither runs nor ever ran here. */

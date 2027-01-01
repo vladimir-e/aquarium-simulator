@@ -5,7 +5,7 @@ import { freshTank } from '../grow/fresh.js';
 import { handled } from '../tank/tank.js';
 import type { HandId, LabTank } from '../terms.js';
 import { BUSY as TANK, BUSY_ID as ID, fishOf, labWith, tankOf } from '../testing.js';
-import { DEVICE_IDS, isRunning } from './devices.js';
+import { DEVICES, DEVICE_IDS, cutPower, isRunning } from './devices.js';
 import { HANDS } from './index.js';
 import { carryOn, dueIn, idle, lifeOf, live } from './keeping.js';
 import { fittedTo } from './fitted.js';
@@ -48,13 +48,13 @@ describe('the record', () => {
     expect(lastDone(tank, 'heater')).toBe(start);
   });
 
-  it('files a device the keeper switches off under that device', () => {
+  it('files a device the keeper cuts the power of under that device', () => {
     for (const device of DEVICE_IDS) {
       if (device === 'lid') continue;
       const { equipment } = TANK.state;
       const state = { ...TANK.state, equipment: { ...equipment, [device]: { ...equipment[device], enabled: true } } };
       const { history } = runForward(state, { keeper: { schedule: [{ on: dayOf(state.tick), action: { type: 'cutPower', device, hours: 1 } }] }, days: 1 });
-      expect(deedsOf({ history, done: [] })[0]!.hand).toBe(device);
+      expect(deedsOf({ history, done: [] })[0]).toMatchObject({ hand: device, title: cutPower(DEVICES[device].name) });
     }
   });
 

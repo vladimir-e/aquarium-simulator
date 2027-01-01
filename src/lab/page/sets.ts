@@ -2,6 +2,7 @@ import {
   fishMass,
   headCount,
   isColonySpecies,
+  isPowered,
   sizeOf,
   totalFishMass,
   type ColonySpecies,
@@ -11,6 +12,7 @@ import { READINGS, type ReadingId } from '../../readings/index.js';
 import { GAUGES, say, sayWithUnit, type GaugeId } from '../bands/gauges.js';
 import { drawingOf, isAnimal, type Species } from '../draw/catalogue.js';
 import { ago, hourName, total } from '../figures.js';
+import { lacksPower } from '../hands/devices.js';
 import { rationOf, sayFood } from '../hands/feeding.js';
 import { lastDone } from '../hands/record.js';
 import { lastAte, preyedOn, sayPreyed } from '../lenses/condition.js';
@@ -28,7 +30,10 @@ function since(tank: LabTank, hand: HandId, says: string): string[] {
   return last === null ? [] : [`${says} ${ago(tank.state.tick - last)}`];
 }
 
-const lampSays = ({ equipment: { light } }: SimulationState): string => (light.enabled ? `the lamp burns ${hourName(light.schedule.startHour)} to ${hourName(light.schedule.startHour + light.schedule.duration)}` : 'no lamp is burning');
+const lampSays = (state: SimulationState): string => {
+  const { light } = state.equipment;
+  return isPowered(light) ? `the lamp burns ${hourName(light.schedule.startHour)} to ${hourName(light.schedule.startHour + light.schedule.duration)}` : lacksPower(state, 'light') ? 'the lamp has no power' : 'no lamp is burning';
+};
 
 const plantFood = (state: SimulationState): string => `${reads('nitrate', state)} of nitrate and ${reads('phosphate', state)} of phosphate`;
 
@@ -72,12 +77,12 @@ export const SETS: Partial<Record<ReadingId, (tank: LabTank) => string[]>> = {
   ph: ({ state }) => [`${reads('co2', state)} of CO₂ pulls it down`, `${reads('kh', state)} of carbonate holds it up`],
   filter_flow: ({ state }) => {
     const [{ filter }, clogged] = [state.equipment, sayClogged(state)];
-    return filter.enabled ? [`turns the tank over ${(READINGS.filter_flow.read(state) / state.tank.capacity).toFixed(1)} times an hour`, `${reads('debris', state)} of dirt in its media ${clogged ? `holds back ${clogged} of its rating` : 'hardly slows it'}`] : ['the filter is off'];
+    return isPowered(filter) ? [`turns the tank over ${(READINGS.filter_flow.read(state) / state.tank.capacity).toFixed(1)} times an hour`, `${reads('debris', state)} of dirt in its media ${clogged ? `holds back ${clogged} of its rating` : 'hardly slows it'}`] : [lacksPower(state, 'filter') ? 'the filter has no power' : 'the filter is off'];
   },
   light: ({ state }) => {
     const { light } = state.equipment;
     const best = Math.max(0, ...state.resources.lightByHour);
-    return [`${light.par} PAR at the lamp`, ...(light.enabled && best > 0 ? [`${share(light.par - best, light.par)} lost on the way down`] : []), lampSays(state)];
+    return [`${light.par} PAR at the lamp`, ...(isPowered(light) && best > 0 ? [`${share(light.par - best, light.par)} lost on the way down`] : []), lampSays(state)];
   },
   floor_par: ({ state }) => [`${state.equipment.light.par} PAR at the lamp`, state.plants.length > 0 ? `leaves take ${reads('shade', state)} of what the water leaves` : 'no leaves in the way'],
   shade: ({ state }) => [`${state.plants.length} ${state.plants.length === 1 ? 'plant' : 'plants'} over ${floorSays(state)}`],

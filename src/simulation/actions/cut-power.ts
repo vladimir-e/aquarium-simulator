@@ -1,6 +1,6 @@
 import { produce } from 'immer';
 import { createLog } from '../core/logging.js';
-import { POWERED_NAMES, restorePower } from '../equipment/power.js';
+import { POWERED_NAMES, restorePower, saysRestored } from '../equipment/power.js';
 import type { SimulationState } from '../state.js';
 import { done, idle, refused } from './result.js';
 import type { ActionResult, CutPowerAction } from './types.js';
@@ -16,8 +16,8 @@ export function cutPower(state: SimulationState, { device, hours }: CutPowerActi
   if (!Number.isInteger(hours) || hours < 0) return refused(state, `The ${name} loses power for whole hours, 0 or more`);
   const { enabled, outUntil } = state.equipment[device];
   if (hours === 0) {
-    if (outUntil === undefined) return idle(state, `The ${name} has its power`);
-    return done(produce(state, (draft) => restorePower(draft, device, 'user')), `The ${name} has power again`);
+    if (outUntil === undefined) return idle(state, `The ${name}'s power is not cut`);
+    return done(produce(state, (draft) => restorePower(draft, device, 'user')), saysRestored(state, device));
   }
   if (!enabled) return refused(state, `The ${name} is switched off already`);
   const until = state.tick + hours;

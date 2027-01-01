@@ -11,6 +11,7 @@ import {
   alertLines,
   isPowered,
   type AutoFeeder,
+  type CutPowerAction,
   type DailySchedule,
   type DeviceSettings,
   type Equipment,
@@ -25,7 +26,7 @@ import {
 import { capital, celsius, fahrenheit, hourName, uncapital } from '../figures.js';
 import type { DeviceId } from '../terms.js';
 import { sayEdgeWithUnit } from '../bands/gauges.js';
-import { act, hand, picks, stepped, withCurrent, type Control, type Hand } from './hand.js';
+import { actAll, hand, picks, stepped, withCurrent, type Control, type Hand } from './hand.js';
 
 /** Whether the filter has media to open: one never fitted has neither dirt nor bacteria on it. */
 export const hasMedia = ({ equipment: { filter }, resources }: SimulationState): boolean =>
@@ -36,6 +37,18 @@ const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.str
 function changed<S extends object>(was: S, now: S): (keyof S)[] {
   return (Object.keys(now) as (keyof S)[]).filter((key) => !same(was[key], now[key]));
 }
+
+/** Whether a device runs as the tank stands: switched on and not out, or a lid that covers anything. */
+export const isRunning = ({ equipment }: SimulationState, device: DeviceId): boolean => {
+  const fitted = equipment[device];
+  return 'enabled' in fitted ? isPowered(fitted) : fitted.type !== 'none';
+};
+
+/** Whether a device stands still only for want of power: switched on, and out. */
+export const lacksPower = ({ equipment }: SimulationState, device: DeviceId): boolean => {
+  const fitted = equipment[device];
+  return 'enabled' in fitted && fitted.enabled && !isPowered(fitted);
+};
 
 type Running = { enabled: boolean };
 
@@ -52,9 +65,12 @@ interface Fitting<D extends DeviceId> {
 }
 
 const isOff = (settings: object): boolean => 'enabled' in settings && !(settings as Running).enabled;
+const isOn = (settings: object): boolean => 'enabled' in settings && (settings as Running).enabled;
 
 /** What switching a device off is called, whoever does it. */
 export const switchOff = (name: string): string => `Switch the ${uncapital(name)} off`;
+export const cutPower = (name: string): string => `Cut the power to the ${uncapital(name)}`;
+export const restorePower = (name: string): string => `Restore power to the ${uncapital(name)}`;
 
 function fitting<D extends DeviceId>(device: D, { name, one = `a ${name}`, read, says, note, settings, moves, follow }: Fitting<D>): Hand {
   const fit = (to: DeviceSettings[D]): string => `Fit ${typeof one === 'string' ? one : one(to)}`;
@@ -63,7 +79,11 @@ function fitting<D extends DeviceId>(device: D, { name, one = `a ${name}`, read,
   return hand<DeviceSettings[D]>({
     name: capital(name),
     start: (state) => (isOff(read(state)) ? { ...read(state), enabled: true } : read(state)),
-    do: (state, to) => act(state, { type: 'setDevice', device, settings: to } as SetDeviceAction),
+    do: (state, to) =>
+      actAll(state, [
+        { type: 'setDevice', device, settings: to } as SetDeviceAction,
+        ...(isOn(to) ? [{ type: 'cutPower', device, hours: 0 } as CutPowerAction] : []),
+      ]),
     stands: (state) => says(read(state)),
     refusal: (_, to) => (isOff(to) ? 'Switch it on to see what it does.' : 'This is how it is set. Change it to see what that does.'),
     title: (to, state, isNew) => {
@@ -71,14 +91,16 @@ function fitting<D extends DeviceId>(device: D, { name, one = `a ${name}`, read,
       if (isOff(was) && isOff(to)) return stays(isNew);
       if (isOff(to)) return switchOff(name);
       if (isOff(was)) return changed({ ...was, enabled: true }, to).length === 0 ? begin(to, isNew) : `${begin(to, isNew)}, ${says(to)}`;
+      if (lacksPower(state, device)) return changed(was, to).length === 0 ? restorePower(name) : `${restorePower(name)}, ${says(to)}`;
       return changed(was, to).length === 0 ? `The ${name}, ${says(to)}` : isNew ? fit(to) : `Set the ${name} to ${says(to)}`;
     },
     heading: (to, state, isNew) => {
       const was = read(state);
       if (isOff(to) || isOff(was)) return isOff(to) ? (isOff(was) ? stays(isNew) : switchOff(name)) : begin(to, isNew);
+      if (lacksPower(state, device)) return restorePower(name);
       return changed(was, to).length === 0 ? `The ${name}` : isNew ? fit(to) : `Set the ${name}`;
     },
-    button: (to, state, isNew) => (isNew ? 'Fit it' : isOff(to) ? 'Switch it off' : isOff(read(state)) ? 'Start it' : 'Set it so'),
+    button: (to, state, isNew) => (isNew ? 'Fit it' : isOff(to) ? 'Switch it off' : isOff(read(state)) ? 'Start it' : lacksPower(state, device) ? 'Restore power' : 'Set it so'),
     note: (_, state) => (typeof note === 'string' ? note : note(state)),
     controls: (to, state) => [
       ...('enabled' in to
@@ -289,8 +311,3 @@ export const CHIP: Record<DeviceId, (equipment: Equipment) => string> = {
 };
 
 export const DEVICE_IDS = Object.keys(DEVICES) as DeviceId[];
-
-export const isRunning = ({ equipment }: SimulationState, device: DeviceId): boolean => {
-  const fitted = equipment[device];
-  return 'enabled' in fitted ? isPowered(fitted) : fitted.type !== 'none';
-};
