@@ -118,6 +118,53 @@ describe('a device switched off', () => {
     expect(refusals).toHaveLength(2);
   });
 
+  it('comes back in a run that brought the device in', () => {
+    const kept: Schedule = [{ on: 1, action: { type: 'setDevice', device: 'filter', settings: { enabled: true } } }, { on: 2, action: { type: 'switchOff', device: 'filter', hours: 3 } }];
+    const unfiltered = tank({ filter: { enabled: false } });
+    const hours = hourly(unfiltered, kept, 4);
+    const running = [...hours.values()].filter(({ equipment }) => equipment.filter.enabled).map((state) => state.tick);
+    const out = [1, 2, 3].map((hour) => eveningOf(2) + hour);
+    expect(running).toEqual(Array.from({ length: 4 * 24 - eveningOf(1) }, (_, hour) => eveningOf(1) + 1 + hour).filter((tick) => !out.includes(tick)));
+    expect(run(unfiltered, kept, { days: 4 }).history.refusals).toEqual([]);
+  });
+
+  const turned = (on: number, enabled: boolean): Schedule[number] => ({ on, action: { type: 'setDevice', device: 'light', settings: { enabled } } });
+
+  it('comes back from its own outage, whatever failure was mended before it', () => {
+    expect(darkHours([off(1), turned(3, true), off(5, 6)], 8)).toBe(2 * 24 + 6);
+  });
+
+  it('stays off where it was set so, by the schedule or by hand, and its outage is refused', () => {
+    const { state, history: { refusals } } = run(lit, [turned(1, false), off(2, 6)], { days: 4 });
+    expect(state.equipment.light.enabled).toBe(false);
+    expect(refusals.map(({ tick: at, type }) => [at, type])).toEqual([[eveningOf(2), 'switchOff']]);
+
+    const schedule = [off(1, 48)];
+    const byHand = [true, false].reduce(
+      (at, enabled) => applyAction(tick(at), { type: 'setDevice', device: 'light', settings: { enabled } }).state,
+      run(lit, schedule, { untilTick: eveningOf(1) + 3 }).state
+    );
+    expect(run(byHand, schedule, { days: 4 }).state.equipment.light.enabled).toBe(false);
+  });
+
+  it('is the same life however the run is split', () => {
+    const schedules: Schedule[] = [
+      [turned(1, false), turned(2, true), off(3, 6)],
+      [turned(1, false), off(2, 30)],
+      [off(1), turned(2, true), off(3, 6)],
+      [off(1, 30), off(2, 30)],
+    ];
+    for (const schedule of schedules) {
+      const whole = run(lit, schedule, { days: 4 });
+      for (const join of [eveningOf(1) + 3, 24, eveningOf(2) + 1, 48, eveningOf(3) + 3, eveningOf(3) + 6]) {
+        const first = run(lit, schedule, { untilTick: join });
+        const second = run(first.state, schedule, { untilTick: 4 * 24 });
+        expect(second.state).toStrictEqual(whole.state);
+        expect(joinHistory(first.history, second.history)).toStrictEqual(whole.history);
+      }
+    }
+  });
+
   it('comes back at the join of two runs where its hours end there', () => {
     const schedule = [off(1, 6)];
     const first = run(lit, schedule, { untilTick: eveningOf(1) + 6 });

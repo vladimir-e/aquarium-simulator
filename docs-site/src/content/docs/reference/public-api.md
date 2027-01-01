@@ -59,7 +59,7 @@ for (let hour = 0; hour < 24; hour++) {
 | Read a run back | `History`, `Mark`, `Tallies`, `historyOf`, `joinHistory`, `lastSamples` | Every reading over time as columns of plain numbers, the chores done and refused on the timeline, and what the run added up to; histories opened, joined and cut |
 | Weigh out food | `dayRation`, `RATIONS_PER_PINCH`, `foodIn` | What a tank's fish eat in a day, how many of those a keeper's pinch is, and the grams any feed chore puts in for them |
 | Tend a tank hour by hour | `openKeeper` | What a keeper does to a tank before each hour, for a host that runs the hours itself or replays them |
-| Do one chore | `doChore` | A chore done now, answered as `applyAction` answers |
+| Do one chore | `doChore` | A chore done now, answered as `applyAction` answers: switching off a device that is off already is `idle`, and only a keeper, who knows their own outages, counts it a refusal |
 | Read its clock | `KEEPER_HOUR`, `SAMPLE_HOUR`, `dayOf`, `lastDue` | The hours chores fall at for a keeper who names none and samples always do, the day a tick falls on, from 1, and the last tick an entry of a schedule was due at |
 
 ## Opening a grown tank

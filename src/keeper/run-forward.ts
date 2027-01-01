@@ -1,8 +1,8 @@
 import { passHour, type PassedHour } from '../readings/index.js';
-import { HOURS_PER_DAY, type DeviceSet, type SimulationState } from '../simulation/index.js';
+import { HOURS_PER_DAY, type DeviceSet, type LogEntry, type SimulationState } from '../simulation/index.js';
 import { doChore, switchOn } from './chores.js';
 import { emptyHistory, sampleInto, type History, type Mark } from './history.js';
-import { KEEPER_HOUR, isDue, isOut, isOutage, switchedDevices, type Keeper } from './schedule.js';
+import { KEEPER_HOUR, isDue, isOut, switchedDevices, type Device, type Keeper } from './schedule.js';
 import { tally } from './tallies.js';
 
 /** Mid-afternoon, lights on — when a keeper reaches for the test kit, before the day's chores. */
@@ -25,13 +25,21 @@ export interface Run {
   history: History;
 }
 
+const isSwitchOf = (device: Device, entry: LogEntry): boolean =>
+  entry.event === 'device-set' && entry.device === device && entry.changes.some(({ setting }) => setting === 'enabled');
+
+/** The tick a device was last switched at, by whoever did it, as far back as the tank's log goes. */
+const lastSwitched = ({ logs }: SimulationState, device: Device): number | undefined =>
+  logs.filter((entry) => isSwitchOf(device, entry)).at(-1)?.tick;
+
 /**
  * A keeper taking on a tank as it stands at `start`: what they do to it before
- * each hour runs, each chore told to `onChore` with whether the tank refused it.
+ * each hour runs, each chore told to `onChore` with whether it was refused.
  *
- * A device off at the start with no outage in the schedule to account for it is
- * one the tank does not run: switching it off is refused and nothing switches
- * it on.
+ * They bring back the devices their own outages switched off, which the tank's
+ * log tells; one off since before its log begins is theirs if the schedule has
+ * it out as they start. An outage on a device off for any other reason is a
+ * mistake in the schedule: it is told as refused, and ends without switching it on.
  */
 export function openKeeper(
   start: SimulationState,
@@ -47,21 +55,25 @@ export function openKeeper(
       throw new RangeError(`keeper: a ${entry.action.type} comes round every so many whole days, 1 or more, got ${entry.every}`);
     }
   }
-  const outages = switchedDevices(keeper).filter(
-    (device) => start.equipment[device].enabled || isOut(keeper, device, start.tick - 1, hour)
-  );
+  const devices = switchedDevices(keeper);
+  const outAtStart = new Set(devices.filter((device) => !start.equipment[device].enabled && isOut(keeper, device, start.tick - 1, hour)));
+
+  const isOurs = (state: SimulationState, device: Device): boolean => {
+    const since = lastSwitched(state, device);
+    return since === undefined ? outAtStart.has(device) : isOut(keeper, device, since, hour, since);
+  };
 
   return (found) => {
     let state = found;
-    for (const device of outages) {
-      if (!state.equipment[device].enabled && !isOut(keeper, device, state.tick, hour)) state = switchOn(state, device);
+    for (const device of devices) {
+      if (state.equipment[device].enabled || !isOurs(state, device)) continue;
+      if (!isOut(keeper, device, state.tick, hour, lastSwitched(state, device))) state = switchOn(state, device);
     }
     for (const entry of keeper.schedule) {
       if (!isDue(entry, state.tick, hour)) continue;
       const { action } = entry;
       const result = doChore(state, action);
-      const alreadyOut =
-        action.type === 'switchOff' && outages.includes(action.device) && !state.equipment[action.device].enabled && isOutage(action.hours);
+      const isMistaken = action.type === 'switchOff' && result.outcome === 'idle' && !isOurs(state, action.device);
       const set = result.state.logs.slice(state.logs.length).find((entry) => entry.event === 'device-set');
       const mark: Mark = {
         tick: state.tick,
@@ -70,7 +82,7 @@ export function openKeeper(
         ...(set && { set: { event: set.event, device: set.device, changes: set.changes } as DeviceSet }),
       };
       if (result.outcome === 'done') onChore(mark, false);
-      else if (result.outcome === 'refused' && !alreadyOut) onChore(mark, true);
+      else if (result.outcome === 'refused' || isMistaken) onChore(mark, true);
       state = result.state;
     }
     return state;

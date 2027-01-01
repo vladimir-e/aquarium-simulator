@@ -105,4 +105,3 @@ export const ResourceRegistry: Record<ScalarResourceKey, ResourceDefinition<Reso
   gh: GhResource,
   ...COLONY_RESOURCES,
 };
-

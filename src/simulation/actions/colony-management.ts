@@ -10,8 +10,7 @@ import { done, refused } from './result.js';
 import type { ActionResult, AddColonyAction, RemoveColonyAction } from './types.js';
 
 export function addColony(state: SimulationState, { species, count }: AddColonyAction): ActionResult {
-  const data = COLONY_SPECIES_DATA[species];
-  if (!data) return refused(state, `Unknown colony species: ${species}`);
+  if (!Object.hasOwn(COLONY_SPECIES_DATA, species)) return refused(state, `Unknown colony species: ${species}`);
   if (!Number.isInteger(count) || count < 1) return refused(state, 'Animals go in as a whole number, 1 or more');
 
   const added = stockColony(species, count);
@@ -20,7 +19,7 @@ export function addColony(state: SimulationState, { species, count }: AddColonyA
     return refused(state, `Tank at livestock capacity (~${Math.floor(ceiling)}g max)`);
   }
 
-  const message = `Added ${count} ${data.name}`;
+  const message = `Added ${count} ${COLONY_SPECIES_DATA[species].name}`;
   return done(
     produce(state, (draft) => {
       const at = draft.colonies.findIndex((colony) => colony.species === species);

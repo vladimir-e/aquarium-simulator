@@ -12,6 +12,7 @@ import {
   COLONY_SPECIES,
   isColonySpecies,
   type Action,
+  type ActionOutcome,
   type ColonySpecies,
   type SimulationState,
 } from '../simulation/index.js';
@@ -61,9 +62,17 @@ export function startingTank(
   return emptyTank({ ...preset, tank: { ...preset.tank, tankCapacity: capacity ?? preset.tank.tankCapacity } });
 }
 
-function applyAndRecord(session: Session, action: Action): { session: Session; message: string } {
-  const { state, message } = applyAction(session.state, action);
-  return { session: changeSession(session, state), message };
+function applyAndRecord(session: Session, action: Action): { session: Session; message: string; outcome: ActionOutcome } {
+  const { state, message, outcome } = applyAction(session.state, action);
+  return { session: changeSession(session, state), message, outcome };
+}
+
+/** One action done to the saved tank. A refusal throws, so a script driving it stops there. */
+function carryOut(session: Session, action: Action): void {
+  const res = applyAndRecord(session, action);
+  if (res.outcome === 'refused') throw new Error(res.message);
+  saveSession(res.session);
+  process.stdout.write(`${res.message}\n`);
 }
 
 const POWER: Record<string, boolean> = { on: true, true: true, off: false, false: false };
@@ -82,15 +91,16 @@ function parseSchedule(value: string): { startHour: number; duration: number } {
 /** `setting=value` pairs. What the values may be is the action's to say. */
 function parseSettings(type: string, pairs: string[]): Record<string, unknown> {
   if (pairs.length === 0) throw new Error(`${type} requires what to set, as <setting>=<value>.`);
-  return Object.fromEntries(
-    pairs.map((pair) => {
-      const [, name, value] = /^(\w+)=(\S+)$/.exec(pair) ?? [];
-      if (name === undefined || value === undefined) throw new Error(`${type} takes <setting>=<value>, got "${pair}".`);
-      if (name === 'enabled') return [name, parsePower(value)];
-      if (name === 'schedule') return [name, parseSchedule(value)];
-      return [name, Number.isNaN(Number(value)) ? value : Number(value)];
-    })
-  );
+  const settings = new Map<string, unknown>();
+  for (const pair of pairs) {
+    const [, name, value] = /^(\w+)=(\S+)$/.exec(pair) ?? [];
+    if (name === undefined || value === undefined) throw new Error(`${type} takes <setting>=<value>, got "${pair}".`);
+    if (settings.has(name)) throw new Error(`${type} takes each setting once, got ${name} again.`);
+    if (name === 'enabled') settings.set(name, parsePower(value));
+    else if (name === 'schedule') settings.set(name, parseSchedule(value));
+    else settings.set(name, Number.isNaN(Number(value)) ? value : Number(value));
+  }
+  return Object.fromEntries(settings);
 }
 
 /** The words an action takes, by position: each of `names`, and nothing after them. */
@@ -315,17 +325,12 @@ function cmdAdd(sub: string, flags: Record<string, string>): void {
     let added = 0;
     let rejection = '';
     for (let i = 0; i < count; i++) {
-      const before = working.state.fish.length;
       const res = applyAndRecord(working, {
         type: 'addFish',
         species: species as Action extends { type: 'addFish'; species: infer S } ? S : never,
         size,
       } as Action);
-      // addFish returns the state unchanged (no fish appended) when it
-      // rejects — species unknown, size out of range, or the tank at its
-      // physical stocking ceiling. Stop on the first rejection rather than
-      // spinning no-ops and overstating the count.
-      if (res.session.state.fish.length === before) {
+      if (res.outcome !== 'done') {
         rejection = res.message;
         break;
       }
@@ -333,32 +338,25 @@ function cmdAdd(sub: string, flags: Record<string, string>): void {
       added++;
     }
     saveSession(working);
-    const summary =
-      rejection && added < count
-        ? `Added ${added} of ${count} ${species} (stopped: ${rejection}).`
-        : `Added ${added} ${species}.`;
-    process.stdout.write(`${summary}\n`);
+    if (rejection) throw new Error(`Added ${added} of ${count} ${species} (stopped: ${rejection}).`);
+    process.stdout.write(`Added ${added} ${species}.\n`);
     return;
   }
   if (sub === 'plant') {
     const species = flags.species;
     if (!species) throw new Error('add plant requires --species=<id>.');
     const initialSize = flags.size !== undefined ? Number(flags.size) : undefined;
-    const res = applyAndRecord(session, {
+    carryOut(session, {
       type: 'addPlant',
       species: species as Action extends { type: 'addPlant'; species: infer S } ? S : never,
       initialSize,
     } as Action);
-    saveSession(res.session);
-    process.stdout.write(`${res.message}\n`);
     return;
   }
   if (sub === 'colony') {
     const { species, count } = flags;
     if (!isColonySpecies(species ?? '')) throw new Error(`add colony requires --species=<${COLONY_SPECIES.join('|')}>.`);
-    const res = applyAndRecord(session, { type: 'addColony', species: species as ColonySpecies, count: Number(count ?? '1') });
-    saveSession(res.session);
-    process.stdout.write(`${res.message}\n`);
+    carryOut(session, { type: 'addColony', species: species as ColonySpecies, count: Number(count ?? '1') });
     return;
   }
   throw new Error(`Unknown add target "${sub}". Expected "fish", "plant" or "colony".`);
@@ -368,22 +366,16 @@ function cmdRemove(sub: string, id: string | undefined, share?: string): void {
   if (!id) throw new Error(`remove ${sub} requires an id.`);
   const session = loadSession();
   if (sub === 'fish') {
-    const res = applyAndRecord(session, { type: 'removeFish', fishId: id });
-    saveSession(res.session);
-    process.stdout.write(`${res.message}\n`);
+    carryOut(session, { type: 'removeFish', fishId: id });
     return;
   }
   if (sub === 'plant') {
-    const res = applyAndRecord(session, { type: 'removePlant', plantId: id });
-    saveSession(res.session);
-    process.stdout.write(`${res.message}\n`);
+    carryOut(session, { type: 'removePlant', plantId: id });
     return;
   }
   if (sub === 'colony') {
     if (!isColonySpecies(id)) throw new Error(`remove colony requires a species: ${COLONY_SPECIES.join(', ')}.`);
-    const res = applyAndRecord(session, { type: 'removeColony', species: id, share: Number(share ?? '1') });
-    saveSession(res.session);
-    process.stdout.write(`${res.message}\n`);
+    carryOut(session, { type: 'removeColony', species: id, share: Number(share ?? '1') });
     return;
   }
   throw new Error(`Unknown remove target "${sub}". Expected "fish", "plant" or "colony".`);
@@ -419,10 +411,7 @@ function cmdTrace(flags: Record<string, string>): void {
 function cmdAction(type: string | undefined, args: string[]): void {
   if (!type) throw new Error('action requires a type.');
   const session = loadSession();
-  const action = buildAction(type, args);
-  const res = applyAndRecord(session, action);
-  saveSession(res.session);
-  process.stdout.write(`${res.message}\n`);
+  carryOut(session, buildAction(type, args));
 }
 
 function cmdSmoke(): void {

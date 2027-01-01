@@ -57,13 +57,13 @@ export const isDue = (entry: ScheduleEntry, tick: number, hour: number): boolean
 
 export const isOutage = (hours: number | undefined): boolean => hours === undefined || (Number.isInteger(hours) && hours >= 1);
 
-/** Whether the schedule has a device switched off through the hour `tick` begins. */
-export function isOut({ schedule }: Keeper, device: Device, tick: number, hour: number): boolean {
+/** Whether the schedule has a device switched off through the hour `tick` begins, by an outage that fell due no earlier than `since`. */
+export function isOut({ schedule }: Keeper, device: Device, tick: number, hour: number, since = -Infinity): boolean {
   return schedule.some((entry) => {
     const { action } = entry;
     if (action.type !== 'switchOff' || action.device !== device || !isOutage(action.hours)) return false;
-    const since = lastDue(entry, tick, hour);
-    return since !== null && tick - since < (action.hours ?? Infinity);
+    const due = lastDue(entry, tick, hour);
+    return due !== null && due >= since && tick - due < (action.hours ?? Infinity);
   });
 }
 

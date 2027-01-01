@@ -21,10 +21,11 @@ const logged = (state: SimulationState, message: string, altered: Alteration): A
     message
   );
 
-export function placePiece(state: SimulationState, { item: { id, type } }: PlaceHardscapeAction): ActionResult {
+export function placePiece(state: SimulationState, { item }: PlaceHardscapeAction): ActionResult {
   const { items } = state.equipment.hardscape;
-  if (!Object.hasOwn(HARDSCAPE_SURFACE, type)) return refused(state, `Hardscape is one of ${Object.keys(HARDSCAPE_SURFACE).join(', ')}`);
-  if (items.some((item) => item.id === id)) return refused(state, `A piece called ${id} is in the tank already`);
+  if (!item || !Object.hasOwn(HARDSCAPE_SURFACE, item.type)) return refused(state, `Hardscape is one of ${Object.keys(HARDSCAPE_SURFACE).join(', ')}`);
+  const { id, type } = item;
+  if (items.some((piece) => piece.id === id)) return refused(state, `A piece called ${id} is in the tank already`);
   const { ok, message } = checkHardscapeCapacity(items, state.tank.hardscapeSlots);
   if (!ok) return refused(state, message);
   return logged(placeHardscape(state, createHardscapeItem(id, type)), `Placed hardscape: ${spoken(type)}`, { event: 'hardscape-placed', pieces: [{ id, type }] });

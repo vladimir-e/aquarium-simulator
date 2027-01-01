@@ -7,7 +7,7 @@ import { BUSY as TANK, BUSY_ID as ID, fishOf, labWith, tankOf } from '../testing
 import { DEVICE_IDS } from './devices.js';
 import { HOURS_AHEAD, forecast, type Forecast } from './forecast.js';
 import { GAUGES, GAUGE_IDS, readAll, sayWithUnit, type GaugeId } from '../bands/gauges.js';
-import type { Control } from './hand.js';
+import { actAll, type Control } from './hand.js';
 import { DAILY_VERBS, HANDS, MORE_VERBS, reached } from './index.js';
 import { noDays } from '../run/days.js';
 import { dueIn, lifeOf, live, type Life } from './keeping.js';
@@ -18,6 +18,21 @@ it('fish go in at the age the engine’s shop sells them at', () => {
   const settings = HANDS.addFish.start(empty, { schedule: [] }) as { species: FishSpecies };
   const bought = applyAction(empty, { type: 'addFish', species: settings.species }).state;
   expect(reached(empty, { hand: 'addFish', settings }).fish[0]!.age).toBe(bought.fish[0]!.age);
+});
+
+describe('acts one after another', () => {
+  const state = tankOf({});
+  const topOff = { type: 'topOff' } as const;
+  const feed = { type: 'feed', amount: 1 } as const;
+
+  it('carry on past one with nothing to do', () => {
+    expect(applyAction(state, topOff).outcome).toBe('idle');
+    expect(actAll(state, [topOff, feed])).toEqual(applyAction(state, feed).state);
+  });
+
+  it('are none of them done where the tank refuses one', () => {
+    expect(actAll(state, [feed, { type: 'feed', amount: 0 }])).toBe(state);
+  });
 });
 
 const optionsOf = (control: Control<object>): object[] => {

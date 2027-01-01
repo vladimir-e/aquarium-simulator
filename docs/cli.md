@@ -97,7 +97,7 @@ Periods are `<n>d` or `<n>w`; without one, feeding and top-off are daily, root t
 
 ## Interactive session
 
-The session lives in `.simstate/current.json`; every command acts on it until a new one is created.
+The session lives in `.simstate/current.json`; every command acts on it until a new one is created. A command that makes no sense, or asks for what the tank refuses, says why on stderr and exits 1; one that finds nothing to do exits 0.
 
 ```bash
 npx tsx src/cli/sim.ts new --preset=community --name=my-run    # the preset as it was grown

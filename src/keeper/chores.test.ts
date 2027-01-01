@@ -156,6 +156,7 @@ describe('a chore that changes nothing', () => {
       { type: 'removeBodies' },
       { type: 'resetHardscape' },
       { type: 'setRoom', settings: { roomTemperature: empty.environment.roomTemperature } },
+      { type: 'switchOff', device: 'co2Generator', hours: 6 },
     ];
     expect(idle.filter((chore) => refused(empty, chore))).toEqual([]);
   });

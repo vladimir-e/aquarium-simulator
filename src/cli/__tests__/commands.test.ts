@@ -83,7 +83,7 @@ describe('a session on the command line', () => {
       { event: 'hardscape-reset', pieces: [{ id: 'wood' }] },
       { event: 'water-changed', tapKh: 17 },
     ]);
-    expect(sim('action liftHardscape rock')).toMatch(/wood/);
+    expect(() => sim('action liftHardscape rock')).toThrow(/wood/);
   });
 
   it.each([
@@ -92,6 +92,8 @@ describe('a session on the command line', () => {
     'setDevice light schedule=10:8:5',
     'setDevice light schedule=10',
     'setDevice heater wattage=',
+    'setDevice heater enabled=on enabled=off',
+    'setDevice heater wattage=100 wattage=100',
     'waterChange 40 8',
     'waterChange 40 tapGh=8',
     'waterChange 40 tapKh=8 vacuum=1',
@@ -113,10 +115,26 @@ describe('a session on the command line', () => {
 
   it('leaves the tank as it was where a setting makes no sense', () => {
     const { state } = session();
-    expect(sim('action setDevice heater wattage=lots')).toMatch(/wattage/);
-    expect(sim('action setDevice skimmer enabled=true')).toMatch(/No such device/);
+    expect(() => sim('action setDevice heater wattage=lots')).toThrow(/wattage/);
+    expect(() => sim('action setDevice skimmer enabled=true')).toThrow(/No such device/);
     expect(session().state).toBe(state);
     expect(() => sim('action setTap 9')).toThrow(/setting/);
+  });
+
+  it('fails on what the tank refuses, and not on what stands so already', () => {
+    for (const line of ['action dose 1000', 'add plant --species=toString', 'remove fish gone', 'add colony --species=nerite --count=0']) {
+      const { state } = session();
+      expect(() => sim(line), line).toThrow();
+      expect(session().state).toBe(state);
+    }
+    expect(sim('action topOff')).toMatch(/already at capacity/);
+  });
+
+  it('keeps the fish that went in before the one refused, and says how many', () => {
+    expect(sim('add fish --species=guppy --count=2')).toMatch(/Added 2 guppy/);
+    expect(() => sim('add fish --species=angelfish --count=100000')).toThrow(/Added \d+ of 100000 angelfish \(stopped: .*capacity/);
+    expect(session().state.fish.length).toBeGreaterThan(2);
+    expect(() => sim('add fish --species=toString')).toThrow(/Added 0 of 1 .*Unknown/);
   });
 
   it('traces a day a row where no spacing is asked for', () => {

@@ -40,7 +40,7 @@ applyAction(state, action) → { state, outcome, message }
 | `outcome` | What happened |
 |---|---|
 | `done` | The tank changed, and its log says how |
-| `idle` | The tank stands as asked already: clean glass to scrub, a full tank to top off, a heater set so |
+| `idle` | The tank stands as asked already: clean glass to scrub, a full tank to top off, a heater set so, a family with no plants left to trim |
 | `refused` | The tank would not take it: a value out of range, an id that names nothing, no room |
 
 Immediate, pure, and outside the tick loop entirely — an action never advances
@@ -143,9 +143,9 @@ what moved: "Set the heater: target 25.0°C → 27.0°C, wattage 100 W → 200 W
 
 Every setting named is checked, one that stands already among them, and one that is
 refused takes the rest of its action with it. A setting left out is not checked, so a
-device built outside these can still be switched off by its power alone. A filter that is off leaves the media's colonies idle
-and dying back. The day's light catches up with a new lamp as
-[Light](/subsystems/light/#the-days-light) describes.
+device built outside these can still be switched off by its power alone. A filter that
+is off leaves the media's colonies idle and dying back. The day's light catches up
+with a new lamp as [Light](/subsystems/light/#the-days-light) describes.
 
 ## Key constants
 

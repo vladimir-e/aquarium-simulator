@@ -1,12 +1,14 @@
 import { describe, it, expect } from 'vitest';
 import { bloomAt } from '../tests/blooms.js';
 import { applyAction } from './index';
-import type { Action } from './types';
+import type { Action, ActionType } from './types';
 import { createSimulation, type SimulationState } from '../state';
 import { calculatePassiveResources, scheduledLightHistory } from '../equipment/index.js';
 import { tick } from '../tick.js';
 import { produce } from 'immer';
 import { fishRecord } from '../tests/fish.js';
+import { ofFood } from '../tests/organics.js';
+import { stock } from '../tests/stocking.js';
 
 describe('applyAction', () => {
   it('dispatches topOff action to correct handler', () => {
@@ -20,6 +22,84 @@ describe('applyAction', () => {
     const result = applyAction(state, { type: 'topOff' });
 
     expect(result.state.resources.water).toBe(100);
+  });
+
+  describe('what it says came of an act', () => {
+    const bare = createSimulation({ tankCapacity: 100 }, 1);
+    const lived = produce(
+      stock(
+        createSimulation({ tankCapacity: 100, substrate: { type: 'gravel' }, hardscape: { items: [{ id: 'rock', type: 'neutral_rock' }] } }, 1),
+        { type: 'addPlant', species: 'java_fern', initialSize: 80 },
+        { type: 'addColony', species: 'nerite', count: 2 }
+      ),
+      (draft) => {
+        draft.resources.water = 80;
+        draft.resources.carrion = ofFood(0.5);
+        draft.algae.film = bloomAt(draft, 'film', 50);
+        draft.fish.push(fishRecord({ id: 'fry', species: 'guppy', size: 20, sex: 'female' }));
+      }
+    );
+    const plantId = lived.plants[0].id;
+    const { targetTemperature } = bare.equipment.heater;
+    const { roomTemperature, tapKh } = bare.environment;
+    const wrong = <T>(value: unknown): T => value as T;
+
+    /** Acts done to and refused by a tank lived in, and those a new, empty one finds nothing to do for. */
+    const acts: { [T in ActionType]: Record<'done' | 'idle' | 'refused', Omit<Extract<Action, { type: T }>, 'type'>[]> } = {
+      topOff: { done: [{}], idle: [{}], refused: [] },
+      feed: { done: [{ amount: 1 }], idle: [], refused: [{ amount: 0 }] },
+      scrubAlgae: { done: [{}], idle: [{}], refused: [] },
+      waterChange: { done: [{ amount: 0.5 }], idle: [], refused: [{ amount: 2 }, { amount: 0.5, vacuum: 2 }, { amount: 0.5, tapKh: -1 }] },
+      trimPlants: {
+        done: [{ targetSize: 50 }, { targetSize: 50, plantId }],
+        idle: [{ targetSize: 50 }, { targetSize: 50, familyId: 'gone' }],
+        refused: [{ targetSize: 0 }, { targetSize: 50, plantId: 'gone' }],
+      },
+      addPlant: {
+        done: [{ species: 'anubias' }],
+        idle: [],
+        refused: [{ species: 'anubias', initialSize: 0 }, { species: wrong('kelp') }, { species: wrong('toString') }],
+      },
+      removePlant: { done: [{ plantId }], idle: [], refused: [{ plantId: 'gone' }] },
+      dose: { done: [{ amountMl: 1 }], idle: [], refused: [{ amountMl: 0 }, { amountMl: 1000 }] },
+      doseAmmonia: { done: [{ ppm: 1 }], idle: [], refused: [{ ppm: 0 }] },
+      rootTab: { done: [{ count: 1 }], idle: [], refused: [{ count: 0.5 }, { count: 1000 }] },
+      filterClean: { done: [{ water: 'tank' }], idle: [], refused: [{ water: wrong('rain') }] },
+      mediaSwap: { done: [{}], idle: [], refused: [{ share: 0 }] },
+      addFish: {
+        done: [{ species: 'guppy' }],
+        idle: [],
+        refused: [{ species: 'guppy', size: 1000 }, { species: 'guppy', sex: wrong('both') }, { species: wrong('kraken') }, { species: wrong('constructor') }],
+      },
+      removeFish: { done: [{ fishId: 'fry' }], idle: [], refused: [{ fishId: 'gone' }] },
+      removeBodies: { done: [{}], idle: [{}], refused: [] },
+      sellFry: { done: [{}], idle: [{}], refused: [] },
+      addColony: { done: [{ species: 'nerite', count: 1 }], idle: [], refused: [{ species: 'nerite', count: 0 }, { species: wrong('toString'), count: 1 }] },
+      removeColony: { done: [{ species: 'nerite' }], idle: [], refused: [{ species: 'nerite', share: 0 }, { species: wrong('toString') }] },
+      setDevice: {
+        done: [{ device: 'heater', settings: { targetTemperature: targetTemperature + 1 } }],
+        idle: [{ device: 'heater', settings: { targetTemperature } }],
+        refused: [{ device: 'heater', settings: { targetTemperature: NaN } }, { device: wrong('toString'), settings: {} }, wrong({ device: 'heater' })],
+      },
+      setRoom: { done: [{ settings: { roomTemperature: roomTemperature + 1 } }], idle: [{ settings: { roomTemperature } }], refused: [{ settings: { roomHumidity: 101 } }] },
+      setTap: { done: [{ settings: { tapKh: tapKh + 1 } }], idle: [{ settings: { tapKh } }], refused: [{ settings: { tapGh: -1 } }] },
+      placeHardscape: { done: [{ item: { id: 'wood', type: 'driftwood' } }], idle: [], refused: [{ item: { id: 'rock', type: 'driftwood' } }, wrong({})] },
+      liftHardscape: { done: [{ id: 'rock' }], idle: [], refused: [{ id: 'gone' }] },
+      resetHardscape: { done: [{}], idle: [{}], refused: [] },
+      layBed: { done: [{ bed: 'sand' }], idle: [{ bed: 'none' }], refused: [{ bed: wrong('mud') }] },
+    };
+
+    it.each(Object.entries(acts))('%s hands back the very tank unless it was done', (type, cases) => {
+      for (const outcome of ['done', 'idle', 'refused'] as const) {
+        const state = outcome === 'idle' ? bare : lived;
+        for (const asked of cases[outcome]) {
+          const result = applyAction(state, { type, ...asked } as Action);
+          expect(result.outcome, JSON.stringify(asked)).toBe(outcome);
+          expect(result.state === state).toBe(outcome !== 'done');
+          expect(result.message).not.toBe('');
+        }
+      }
+    });
   });
 
   describe('a number the tank could not recover from', () => {

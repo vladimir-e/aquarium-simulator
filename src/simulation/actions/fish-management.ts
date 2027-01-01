@@ -89,7 +89,7 @@ export function checkFishCapacity(
   species: FishSpecies,
   asked?: number
 ): FishCapacityResult {
-  if (!FISH_SPECIES_DATA[species]) {
+  if (!Object.hasOwn(FISH_SPECIES_DATA, species)) {
     return { ok: false, message: `Unknown fish species: ${species}` };
   }
   const size = asked ?? shopSize(species);

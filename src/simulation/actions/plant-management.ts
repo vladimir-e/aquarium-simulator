@@ -59,7 +59,7 @@ export function addPlant(state: SimulationState, action: AddPlantAction): Action
   const { species, initialSize = DEFAULT_PLANT_SIZE } = action;
 
   // Validate species
-  if (!PLANT_SPECIES_DATA[species]) {
+  if (!Object.hasOwn(PLANT_SPECIES_DATA, species)) {
     return refused(state, `Unknown plant species: ${species}`);
   }
 

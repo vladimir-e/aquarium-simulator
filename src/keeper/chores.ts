@@ -7,11 +7,9 @@ import {
 import { askedOf, foodIn } from './ration.js';
 import { isOutage, type Chore, type Device, type SwitchOff } from './schedule.js';
 
-/** A device off already is not one the tank runs, so there is nothing for an outage to take away. */
 function switchOff(state: SimulationState, { device, hours }: SwitchOff): ActionResult {
   if (!isOutage(hours)) return { state, outcome: 'refused', message: `The ${device} goes off for whole hours, 1 or more` };
-  const result = applyAction(state, { type: 'setDevice', device, settings: { enabled: false } });
-  return result.outcome === 'idle' ? { ...result, outcome: 'refused' } : result;
+  return applyAction(state, { type: 'setDevice', device, settings: { enabled: false } });
 }
 
 export const switchOn = (state: SimulationState, device: Device): SimulationState =>

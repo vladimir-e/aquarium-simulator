@@ -33,6 +33,7 @@ describe('building', () => {
       [full, wood('more')],
       [tank, wood('rock')],
       [tank, { type: 'placeHardscape', item: { id: 'x', type: 'lava' as 'driftwood' } }],
+      [tank, { type: 'placeHardscape' } as Action],
       [tank, { type: 'liftHardscape', id: 'gone' }],
       [tank, { type: 'layBed', bed: 'mud' as 'sand' }],
     ];

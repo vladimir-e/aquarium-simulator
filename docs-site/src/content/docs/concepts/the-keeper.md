@@ -30,11 +30,16 @@ listed, before that hour is simulated.
 | A switch-off | Turns a device off and back on when its hours, whole and 1 or more, are up — a filter outage, a blackout — or for good, as a heater that fails |
 
 A device stays off while any of its switch-offs lasts, so overlapping outages end
-with the last of them and nothing brings back one that failed. Switching off a
-device the tank does not run is refused, and does not bring it on. A run knows
-such a device by finding it off at the start with no outage in the schedule to
-account for it, so one must not begin inside the hours of an outage the tank
-never had.
+with the last of them, and one that failed stays off until something else switches
+it on. An outage brings back only what an outage switched off: on a device the tank
+is not running, or one set off for good, it is a mistake in the schedule, counted
+among the refusals, and does not bring the device on.
+
+The keeper tells the two apart by the tank's log, which has every switch and its
+hour, so a run split in two restores what one straight through does. Where the log
+no longer goes back to the switch, a device off at the start is taken to be out if
+the schedule has it out then, so such a run must not begin inside the hours of an
+outage the tank never had.
 
 ### A day's ration
 
@@ -155,7 +160,7 @@ it stands. 300 days of hours come to a few megabytes.
 
 A chore with nothing to do — a scrub of clean glass, a feed with no fish, a sale
 with no fry — leaves no mark; one that asks for what cannot be done is always
-refused.
+refused, and so is an outage on a device that was off already for another reason.
 
 `joinHistory` puts two histories end to end, and the histories of two runs back to
 back join into the history of the one run. A tick both sampled reads as the later
