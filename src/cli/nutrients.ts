@@ -1,5 +1,4 @@
-import { alertLines, canRootTab, type SimulationState } from '../simulation/index.js';
-import { ROOT_TAB } from '../simulation/actions/root-tab.js';
+import { ROOT_TAB, alertLines, canRootTab, type SimulationState } from '../simulation/index.js';
 import { FORMS_OF, NUTRIENTS, type Nutrient, type NutrientForm } from '../simulation/core/nutrients.js';
 import { DEPLETED_PPM, EMPTY_TABS, READINGS, type PlantingStores, type PoolStores, type ReadingId } from '../readings/index.js';
 

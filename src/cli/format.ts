@@ -3,6 +3,7 @@
  */
 
 import {
+  BACTERIA_PER_CM2,
   ALGAE,
   ALGAE_KINDS,
   COLONY_SPECIES_DATA,
@@ -21,7 +22,6 @@ import {
   type SimulationState,
   type VitalityResult,
 } from '../simulation/index.js';
-import { BACTERIA_PER_CM2 } from '../simulation/systems/nitrifiers.js';
 import { nutrientAlert } from './nutrients.js';
 import type { Session } from './session.js';
 import { cellCount } from './units.js';
