@@ -8,6 +8,7 @@ import { calculateFloorArea } from '../core/geometry.js';
 import type { PlantSpecies } from '../plants/species.js';
 import { PLANT_SPECIES_DATA, growthFormOf } from '../plants/species.js';
 import { claimedFloor, floorShare, unitOf } from '../plants/canopy.js';
+import { unmoved } from '../core/acts.js';
 import { createLog } from '../core/logging.js';
 import { createPlant, DEFAULT_PLANT_SIZE, isPlantableSize, MIN_PLANTABLE_SIZE } from '../plants/create-plant.js';
 import { disturbBed } from '../equipment/index.js';
@@ -87,7 +88,7 @@ export function addPlant(state: SimulationState, action: AddPlantAction): Action
     );
   });
 
-  return done(newState, `Added ${plantData.name}`);
+  return done(unmoved(newState), `Added ${plantData.name}`);
 }
 
 /**
@@ -111,9 +112,6 @@ export function removePlant(
 
   const newState = produce(state, (draft) => {
     draft.plants.splice(plantIndex, 1);
-    if (plantData.growthForm !== 'attached') {
-      disturbBed(draft, floorShare(unitOf(plant), draft.tank.capacity));
-    }
 
     draft.logs.push(
       createLog(
@@ -125,5 +123,7 @@ export function removePlant(
     );
   });
 
-  return done(newState, `Removed ${plantData.name}`);
+  const isRooted = plantData.growthForm !== 'attached';
+  const pulled = isRooted ? disturbBed(newState, 'removePlant', floorShare(unitOf(plant), state.tank.capacity)) : unmoved(newState);
+  return done(pulled, `Removed ${plantData.name}`);
 }

@@ -77,12 +77,12 @@ describe('a ledger, over two days of the community tank', () => {
     expect(parts(ledger('ammonia', hour).feeds, 'decomposition')).toEqual(expect.arrayContaining(['mulm', 'waste']));
   });
 
-  it('puts what the keeper did on a row of its own', () => {
+  it('puts what the keeper did on a row of its own, by the act', () => {
     const fed = hours.filter(({ before, opened }) => opened !== before);
     expect(fed.length).toBeGreaterThan(0);
     for (const hour of fed) {
       const { feeds } = ledger('food', hour);
-      expect(feeds.find(({ cause }) => cause === 'keeper')?.amount).toBeCloseTo(
+      expect(feeds.find(({ cause, part }) => cause === 'keeper' && part === 'feed')?.amount).toBeCloseTo(
         hour.opened.resources.food.grams - hour.before.resources.food.grams,
         12
       );

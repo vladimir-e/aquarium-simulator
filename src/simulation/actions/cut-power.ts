@@ -1,4 +1,5 @@
 import { produce } from 'immer';
+import { unmoved } from '../core/acts.js';
 import { createLog } from '../core/logging.js';
 import { POWERED_NAMES, restorePower, saysRestored } from '../equipment/power.js';
 import type { SimulationState } from '../state.js';
@@ -17,7 +18,7 @@ export function cutPower(state: SimulationState, { device, hours }: CutPowerActi
   const { enabled, outUntil } = state.equipment[device];
   if (hours === 0) {
     if (outUntil === undefined) return idle(state, `The ${name}'s power is not cut`);
-    return done(produce(state, (draft) => restorePower(draft, device, 'user')), saysRestored(state, device));
+    return done(unmoved(produce(state, (draft) => restorePower(draft, device, 'user'))), saysRestored(state, device));
   }
   if (!enabled) return refused(state, `The ${name} is switched off already`);
   const until = state.tick + hours;
@@ -25,10 +26,10 @@ export function cutPower(state: SimulationState, { device, hours }: CutPowerActi
 
   const message = `The ${name} loses power for ${hours} h`;
   return done(
-    produce(state, (draft) => {
+    unmoved(produce(state, (draft) => {
       draft.equipment[device].outUntil = until;
       draft.logs.push(createLog(draft.tick, 'user', 'info', message, { event: 'power-cut', device, until }));
-    }),
+    })),
     message
   );
 }

@@ -5,6 +5,7 @@
 
 import { produce } from 'immer';
 import type { SimulationState } from '../state.js';
+import type { Acted } from '../core/acts.js';
 import { createLog } from '../core/logging.js';
 import { checkHardscapeCapacity, createHardscapeItem, HARDSCAPE_SURFACE } from '../equipment/hardscape.js';
 import { liftHardscape, placeHardscape, rescape, resetHardscape, SUBSTRATE_SURFACE_PER_LITER } from '../equipment/index.js';
@@ -13,13 +14,8 @@ import type { ActionResult, Alteration, LayBedAction, LiftHardscapeAction, Place
 
 const spoken = (type: string): string => type.replaceAll('_', ' ');
 
-const logged = (state: SimulationState, message: string, altered: Alteration): ActionResult =>
-  done(
-    produce(state, (draft) => {
-      draft.logs.push(createLog(draft.tick, 'user', 'info', message, altered));
-    }),
-    message
-  );
+const logged = ({ state, transfers }: Acted, message: string, altered: Alteration): ActionResult =>
+  done({ state: produce(state, (draft) => void draft.logs.push(createLog(draft.tick, 'user', 'info', message, altered))), transfers }, message);
 
 export function placePiece(state: SimulationState, { item }: PlaceHardscapeAction): ActionResult {
   const { items } = state.equipment.hardscape;
@@ -35,7 +31,7 @@ export function liftPiece(state: SimulationState, { id }: LiftHardscapeAction): 
   const { items } = state.equipment.hardscape;
   const piece = items.find((item) => item.id === id);
   if (!piece) return refused(state, `No piece called ${id}: the tank has ${items.map((item) => item.id).join(', ') || 'none'}`);
-  return logged(liftHardscape(state, id), `Lifted hardscape out: ${spoken(piece.type)}`, { event: 'hardscape-lifted', pieces: [{ id, type: piece.type }] });
+  return logged(liftHardscape(state, [id]), `Lifted hardscape out: ${spoken(piece.type)}`, { event: 'hardscape-lifted', pieces: [{ id, type: piece.type }] });
 }
 
 export function resetPieces(state: SimulationState): ActionResult {

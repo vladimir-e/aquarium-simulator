@@ -1,5 +1,5 @@
-import { passHour, type PassedHour } from '../readings/index.js';
-import { HOURS_PER_DAY, type DeviceSet, type LogEntry, type PowerChange, type SimulationState } from '../simulation/index.js';
+import { passHour, type BeforeHour, type PassedHour } from '../readings/index.js';
+import { HOURS_PER_DAY, andThen, unmoved, type DeviceSet, type LogEntry, type PowerChange, type SimulationState } from '../simulation/index.js';
 import { doChore } from './chores.js';
 import { emptyHistory, sampleInto, type History, type Mark } from './history.js';
 import { KEEPER_HOUR, isDue, type Keeper } from './schedule.js';
@@ -38,11 +38,11 @@ function deviceChange(entry: LogEntry | undefined): DeviceSet | PowerChange | un
   return undefined;
 }
 
-/** A keeper at work: what they do to a tank before each hour runs, each chore told to `onChore` with whether it was refused. */
+/** A keeper at work: what they do to a tank before each hour runs and what it moves, each chore told to `onChore` with whether it was refused. */
 export function openKeeper(
   keeper: Keeper,
   onChore: (mark: Mark, refused: boolean) => void = (): void => {}
-): (state: SimulationState) => SimulationState {
+): BeforeHour {
   const { hour = KEEPER_HOUR } = keeper;
   if (!Number.isInteger(hour) || hour < 0 || hour >= HOURS_PER_DAY) {
     throw new RangeError(`keeper: a keeper's hour is a whole one from 0 to 23, got ${hour}`);
@@ -53,17 +53,18 @@ export function openKeeper(
     }
   }
   return (found) => {
-    let state = found;
+    let tended = unmoved(found);
     for (const entry of keeper.schedule) {
+      const { state } = tended;
       if (!isDue(entry, state.tick, hour)) continue;
       const { action } = entry;
       const result = doChore(state, action);
       const set = deviceChange(result.state.logs.slice(state.logs.length).at(-1));
       const mark: Mark = { tick: state.tick, type: action.type, message: result.message, ...(set && { set }) };
       if (result.outcome !== 'idle') onChore(mark, result.outcome === 'refused');
-      state = result.state;
+      tended = andThen(tended, () => result);
     }
-    return state;
+    return tended;
   };
 }
 

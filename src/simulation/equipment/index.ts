@@ -3,14 +3,15 @@
  */
 
 import { produce } from 'immer';
+import { andThen, land, moveBy, moveTo, unmoved, type Acted, type MovingAct } from '../core/acts.js';
 import { applyEffects, type Effect } from '../core/effects.js';
 import type { SimulationState } from '../state.js';
 import { calculateFloorArea, calculateTankHeight, calculateTankGlassSurface } from '../core/geometry.js';
 import { boundCarbon } from '../core/carbonate.js';
 import { sum } from '../core/sum.js';
 import { getDkh } from '../resources/helpers.js';
-import { COLONY_KEYS, type Habitat } from '../resources/index.js';
-import { addOrganics, NO_ORGANICS, scaleOrganics } from '../core/organics.js';
+import { COLONY_KEYS, isOrganicStock, STOCK_KEYS, stockHeld, STOCKS, type Habitat } from '../resources/index.js';
+import { NO_ORGANICS, scaleOrganics } from '../core/organics.js';
 import {
   heaterUpdate,
   applyHeaterStateChange,
@@ -330,44 +331,54 @@ export function settlePassiveResources(state: SimulationState): SimulationState 
   return produce(state, (draft) => writePassiveResources(draft));
 }
 
-/** Leave this share of every colony in a habitat. */
-function thin({ resources }: SimulationState, habitat: Habitat, kept: number): void {
-  for (const key of Object.values(COLONY_KEYS[habitat])) resources[key] *= kept;
+/** What leaves this share of every colony in a habitat. */
+const thin = (state: SimulationState, act: MovingAct, habitat: Habitat, kept: number): Effect[] =>
+  Object.values(COLONY_KEYS[habitat]).flatMap((colony) => moveTo(act, state, colony, state.resources[colony] * kept));
+
+/** What takes a share of the bed's biofilm, 0–1: what lives among its grains and what coats its top. A bare floor gives up none. */
+function scrapeBed(state: SimulationState, act: MovingAct, share: number): Effect[] {
+  if (state.equipment.substrate.type === 'none') return [];
+  const topKept = 1 - (share * calculateFloorArea(state.tank.capacity)) / calculateSurface(state);
+  return [...thin(state, act, 'surface', topKept), ...thin(state, act, 'bed', 1 - share)];
 }
 
-/** Take a share of the bed's biofilm, 0–1: what lives among its grains and what coats its top. A bare floor gives up none. */
-function scrapeBed(draft: SimulationState, share: number): void {
-  if (draft.equipment.substrate.type === 'none') return;
-  const topKept = 1 - (share * calculateFloorArea(draft.tank.capacity)) / calculateSurface(draft);
-  thin(draft, 'surface', topKept);
-  thin(draft, 'bed', 1 - share);
-}
+const BED_STOCKS = STOCK_KEYS.filter((stock) => STOCKS[stock].at === 'bed' || STOCKS[stock].at === 'bedNutrients');
 
 /**
- * Pull the bed out and lay a different one in its place: the biofilm that
- * lived on it and the film on the floor go out with it, and the new bed
- * arrives sterile and bare.
+ * Pull the bed out and lay a different one in its place: all it held, the
+ * biofilm that lived on it and the film on the floor go out with it, and the
+ * new bed arrives sterile and bare, with what is in the bag.
  *
  * Returns the same state when the bed is already of that type.
  */
-export function rescape(state: SimulationState, type: SubstrateType): SimulationState {
+export function rescape(state: SimulationState, type: SubstrateType): Acted {
   const bed = state.equipment.substrate;
   const laid = replaceSubstrate(bed, type, state.tank.capacity);
-  if (laid === bed) return state;
+  if (laid === bed) return unmoved(state);
 
-  return produce(state, (draft) => {
-    scrapeBed(draft, 1);
-    draft.equipment.substrate = laid;
+  const bag = { ...state, equipment: { ...state.equipment, substrate: laid } };
+  const moves = [
+    ...scrapeBed(state, 'layBed', 1),
+    ...BED_STOCKS.flatMap((stock) => [
+      ...moveTo('layBed', state, stock, isOrganicStock(stock) ? NO_ORGANICS : 0),
+      ...moveBy('layBed', stock, stockHeld(bag, stock)),
+    ]),
+  ];
+  const swapped = produce(state, (draft) => {
+    draft.equipment.substrate.type = type;
     draft.algae = clearPlace(state, 'floor');
   });
+  return land(swapped, moves);
 }
 
 /** Take a share of the media's biofilm and one of the debris in them, 0–1 each. Whoever opens a filter pours its water out, and what has rotted in it with that. */
-export function openMedia(draft: SimulationState, taken: { biofilm: number; debris: number }): void {
-  const { filter } = draft.equipment;
-  thin(draft, 'media', 1 - taken.biofilm);
-  filter.debris = addOrganics(scaleOrganics(filter.debris, 1 - taken.debris));
-  filter.septic = NO_ORGANICS;
+export function openMedia(state: SimulationState, act: MovingAct, taken: { biofilm: number; debris: number }): Acted {
+  const { debris } = state.equipment.filter;
+  return land(state, [
+    ...thin(state, act, 'media', 1 - taken.biofilm),
+    ...moveTo(act, state, 'debris', scaleOrganics(debris, 1 - taken.debris)),
+    ...moveTo(act, state, 'septic', NO_ORGANICS),
+  ]);
 }
 
 /**
@@ -376,46 +387,48 @@ export function openMedia(draft: SimulationState, taken: { biofilm: number; debr
  *
  * Returns the same state when the filter is already of that type.
  */
-export function swapFilter(state: SimulationState, type: FilterType): SimulationState {
-  if (state.equipment.filter.type === type) return state;
-  return produce(state, (draft) => {
+export function swapFilter(state: SimulationState, type: FilterType): Acted {
+  if (state.equipment.filter.type === type) return unmoved(state);
+  const { state: opened, transfers } = openMedia(state, 'setDevice', { biofilm: 1, debris: 1 });
+  const fitted = produce(opened, (draft) => {
     draft.equipment.filter.type = type;
-    openMedia(draft, { biofilm: 1, debris: 1 });
     draft.resources.flow = calculateCirculation(draft);
     draft.resources.airFlow = calculateAirFlow(draft);
   });
+  return { state: fitted, transfers };
 }
 
 /**
  * Stir up a share of the bed, 0–1: the organics that share still holds come
  * loose into the water as waste, and the biofilm on it is scraped off.
- *
- * Mutates a draft, so every move that digs into the bed can charge for it
- * inside its own `produce`.
  */
-export function disturbBed(draft: SimulationState, share: number): void {
+export function disturbBed(state: SimulationState, act: MovingAct, share: number): Acted {
   const stirred = Math.max(0, Math.min(1, share));
-  const bed = draft.equipment.substrate;
-  const released = scaleOrganics(bed.organicReserve, stirred);
-  bed.organicReserve = addOrganics(bed.organicReserve, scaleOrganics(released, -1));
-  draft.resources.waste = addOrganics(draft.resources.waste, released);
-
-  scrapeBed(draft, stirred);
+  const released = scaleOrganics(state.equipment.substrate.organicReserve, stirred);
+  return land(state, [
+    ...moveBy(act, 'mulm', scaleOrganics(released, -1)),
+    ...moveBy(act, 'waste', released),
+    ...scrapeBed(state, act, stirred),
+  ]);
 }
+
+/** A piece carries its own tannins in and out of the tank, so what moves of them is booked beside it, not landed. */
+const tanninsIn = (items: readonly HardscapeItem[]): number => sum(items.map(({ tannins }) => tannins));
 
 /**
  * Set a piece on the bed. It arrives sterile and bare, so a bloom on the
  * surfaces spreads its tissue over more of them, and a tank with no slot left
  * refuses it.
  */
-export function placeHardscape(state: SimulationState, item: HardscapeItem): SimulationState {
+export function placeHardscape(state: SimulationState, item: HardscapeItem): Acted {
   if (!checkHardscapeCapacity(state.equipment.hardscape.items, state.tank.hardscapeSlots).ok) {
-    return state;
+    return unmoved(state);
   }
-  return produce(state, (draft) => {
+  const placed = produce(state, (draft) => {
     draft.equipment.hardscape.items.push(item);
     draft.resources.surface = calculateSurface(draft);
   });
+  return { state: placed, transfers: moveBy('placeHardscape', 'tannins', tanninsIn([item])) };
 }
 
 /**
@@ -424,36 +437,41 @@ export function placeHardscape(state: SimulationState, item: HardscapeItem): Sim
  *
  * Returns the same state when no piece has any of those ids.
  */
-export function liftHardscape(state: SimulationState, ...ids: string[]): SimulationState {
+export function liftHardscape(state: SimulationState, ids: readonly string[], act: 'liftHardscape' | 'resetHardscape' = 'liftHardscape'): Acted {
   const lifted = state.equipment.hardscape.items.filter((i) => ids.includes(i.id));
-  if (lifted.length === 0) return state;
+  if (lifted.length === 0) return unmoved(state);
 
   const surface = calculateSurface(state);
   const liftedSurface = lifted.reduce((sum, i) => sum + getHardscapeSurface(i.type), 0);
   const kept = surface > 0 ? 1 - liftedSurface / surface : 1;
   const hardscape = calculateHardscapeTotalSurface(state.equipment.hardscape.items);
 
-  return produce(state, (draft) => {
+  const bared = produce(state, (draft) => {
     draft.algae = clearPlace(state, 'hardscape', hardscape > 0 ? liftedSurface / hardscape : 0);
-    thin(draft, 'surface', kept);
     draft.equipment.hardscape.items = draft.equipment.hardscape.items.filter(
       (i) => !ids.includes(i.id)
     );
     draft.resources.surface = calculateSurface(draft);
-    if (state.tank.hardscapeSlots > 0) disturbBed(draft, lifted.length / state.tank.hardscapeSlots);
   });
+  const out = { state: bared, transfers: moveBy(act, 'tannins', -tanninsIn(lifted)) };
+  const scraped = andThen(out, () => land(bared, thin(state, act, 'surface', kept)));
+  const { hardscapeSlots } = state.tank;
+  return hardscapeSlots > 0 ? andThen(scraped, (left) => disturbBed(left, act, lifted.length / hardscapeSlots)) : scraped;
 }
 
 /**
  * Lift every piece at once and set each back fresh and sterile. A swap, so no
  * slot is asked for: a tank carrying more pieces than slots keeps them all.
  */
-export function resetHardscape(state: SimulationState): SimulationState {
+export function resetHardscape(state: SimulationState): Acted {
   const { items } = state.equipment.hardscape;
-  const lifted = liftHardscape(state, ...items.map((i) => i.id));
-  if (lifted === state) return state;
-  return produce(lifted, (draft) => {
-    draft.equipment.hardscape.items = items.map((i) => createHardscapeItem(i.id, i.type));
-    draft.resources.surface = calculateSurface(draft);
-  });
+  if (items.length === 0) return unmoved(state);
+  const fresh = items.map((i) => createHardscapeItem(i.id, i.type));
+  return andThen(liftHardscape(state, items.map((i) => i.id), 'resetHardscape'), (lifted) => ({
+    state: produce(lifted, (draft) => {
+      draft.equipment.hardscape.items = fresh;
+      draft.resources.surface = calculateSurface(draft);
+    }),
+    transfers: moveBy('resetHardscape', 'tannins', tanninsIn(fresh)),
+  }));
 }

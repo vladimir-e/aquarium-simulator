@@ -1,3 +1,4 @@
+import type { Acted } from '../core/acts.js';
 import type { Environment, Equipment, SimulationState } from '../state.js';
 import type { HardscapeItemSpec } from '../equipment/hardscape.js';
 import type { PoweredDevice } from '../equipment/power.js';
@@ -277,7 +278,7 @@ export type ActionOutcome = 'done' | 'idle' | 'refused';
 /**
  * Result of applying an action to simulation state.
  */
-export interface ActionResult {
+export interface ActionResult extends Acted {
   outcome: ActionOutcome;
   /** The tank after it; the very state handed in unless the outcome is `done` */
   state: SimulationState;

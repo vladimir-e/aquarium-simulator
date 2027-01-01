@@ -145,7 +145,7 @@ describe('applyEffects', () => {
 
     it('keeps the bed’s stocks in the bed, apart from the water’s', () => {
       const stocks = [...BED_NUTRIENT_KEYS, 'bedHardness'] as const;
-      const filled = applyEffects(initialState, stocks.map((resource, i): Effect => ({ tier: 'active', resource, delta: i + 1, cause: 'keeper' })));
+      const filled = applyEffects(initialState, stocks.map((resource, i): Effect => ({ tier: 'active', resource, delta: i + 1, cause: 'keeper', part: 'rootTab' })));
 
       expect(filled.equipment.substrate).toMatchObject({ nutrients: { nitrate: 1, phosphate: 2, potassium: 3, iron: 4 }, hardness: 5 });
       expect(stocks.map((stock) => stockHeld(filled, stock))).toEqual([1, 2, 3, 4, 5]);

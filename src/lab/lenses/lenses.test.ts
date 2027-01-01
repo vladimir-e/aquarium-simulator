@@ -4,7 +4,7 @@ import { openKeeper } from '../../keeper/index.js';
 import { PRESETS } from '../../presets/index.js';
 import { ledger, passHour } from '../../readings/index.js';
 import { GAUGES } from '../bands/gauges.js';
-import { STOCKS, causeOf, type LastHour } from '../run/hour.js';
+import { STOCKS, causeOf, type LastHour, type Row } from '../run/hour.js';
 import { freshTank } from '../grow/fresh.js';
 import type { LabTank } from '../terms.js';
 import { BUSY, hourFrom } from '../testing.js';
@@ -57,7 +57,7 @@ describe.each(LENS_IDS)('the %s lens', (id) => {
     for (const { hour, ledgerOf } of HOURS) {
       const { flows, rest } = flowsOf(lens, hour);
       for (const { spec, amount } of flows) {
-        const rows = ledgerOf(spec.stock)[spec.side].filter((row) => spec.of.includes(row.cause) || spec.of.includes(causeOf(row)));
+        const rows = ledgerOf(spec.stock)[spec.side].filter((row) => spec.of.includes(row.cause) || spec.of.includes(causeOf(row as Row)));
         expect(amount).toBe(sum(rows.map((row) => row.amount)));
         expect(amount).toBeGreaterThan(0);
       }

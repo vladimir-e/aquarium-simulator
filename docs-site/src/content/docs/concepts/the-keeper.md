@@ -99,7 +99,8 @@ tick — and returns two things.
 An hour no day has, or a period under a day, throws: no tank could run it.
 
 `openKeeper` is the keeper alone, for a host that runs the hours itself: given a
-keeper, it answers with what they do to a tank before each hour.
+keeper, it answers with the tank they leave before each hour and the transfers
+they left it by.
 
 ```ts
 import { createSimulation } from 'aquarium-simulator';
@@ -160,7 +161,7 @@ has it, which is how a change made by hand between ticks is read; histories that
 overlap by more throw, since what was done in both would count twice. `lastSamples`
 keeps the end of a history. A run hands no raw states back: `observe` is called
 with each hour as it passes: the tank before and after it, and every transfer that
-moved.
+moved, the keeper's among them.
 
 ## Source
 

@@ -124,6 +124,7 @@ export { calciteSaturation, carbonatePh, getPh, inorganicCarbon, usableCarbon } 
 
 export { CAUSES, type Cause, type Caused, type LoneCause, type PartOf } from './core/causes.js';
 export type { Effect, EffectTier } from './core/effects.js';
+export { andThen, unmoved, type Acted, type MovingAct } from './core/acts.js';
 export { applyEffects } from './core/effects.js';
 export {
   NO_ORGANICS,

@@ -1,4 +1,4 @@
-import type { Cause, Caused, SimulationState, StockKey } from '../../index.js';
+import type { Cause, Caused, Effect, SimulationState, StockKey } from '../../index.js';
 import { ledger, type Ledger, type LedgerRow, type PassedHour } from '../../readings/index.js';
 
 /** Every stock with a ledger but the bacteria, which grow by the day. */
@@ -27,8 +27,11 @@ export type Stock = (typeof STOCKS)[number];
 /** The cause of what a hand did, beside the keeper's own. */
 export const HAND = 'hand';
 
-/** What an hour is told by: the engine's causes, and a hand. */
-export type Told = Caused | { cause: typeof HAND; part?: undefined };
+/** Who acts on a tank: in an hour all that one of them did is told as one. */
+type Actor = 'keeper' | typeof HAND;
+
+/** What an hour is told by: the engine's causes, and those who act. */
+export type Told = Exclude<Caused, { cause: 'keeper' }> | { cause: Actor; part?: undefined };
 export type ToldCause = Told['cause'];
 
 type InFull<T extends Told> = T extends { cause: infer C extends Cause; part: infer P extends string } ? `${C}/${P}` : T['cause'];
@@ -57,28 +60,39 @@ export interface LastHour {
   ledgers: Record<Stock, HourLedger>;
 }
 
-const ledgersOf = (passed: PassedHour): LastHour['ledgers'] => Object.fromEntries(STOCKS.map((stock) => [stock, ledger(stock, passed)])) as LastHour['ledgers'];
+const LARGEST_FIRST = (a: Row, b: Row): number => b.amount - a.amount;
 
-export const hourOf = (passed: PassedHour): LastHour => ({ tick: passed.after.tick, ledgers: ledgersOf(passed) });
+type Sides = Record<'feeds' | 'drains', readonly (Row | LedgerRow)[]>;
 
-/** What was done to a tank between two hours, told as an hour in which nothing else happened. */
-export const actAsHour = (before: SimulationState, after: SimulationState): PassedHour => ({ before, opened: after, transfers: [], after });
+/** What an actor put in on both sides, less what they took out. */
+function netOf({ feeds, drains }: Sides, actor: Actor): number {
+  const of = (rows: Sides['feeds']): number => rows.reduce((sum, { cause, amount }) => (cause === actor ? sum + amount : sum), 0);
+  return of(feeds) - of(drains);
+}
 
-const signed = ({ feeds, drains }: HourLedger, cause: ToldCause): number => {
-  const amount = (rows: Row[]): number => rows.find((row) => row.cause === cause)?.amount ?? 0;
-  return amount(feeds) - amount(drains);
-};
+/** The sides with all an actor did in one row, on the side it comes to. */
+function told({ feeds, drains }: Sides, actor: Actor, net: number): Pick<HourLedger, 'feeds' | 'drains'> {
+  const side = (rows: Sides['feeds'], sign: 1 | -1): Row[] =>
+    [...rows.filter(({ cause }) => cause !== actor), ...(sign * net > 0 ? [{ cause: actor, amount: Math.abs(net) }] : [])].map((row) => row as Row).sort(LARGEST_FIRST);
+  return { feeds: side(feeds, 1), drains: side(drains, -1) };
+}
+
+const mapStocks = <T>(value: (stock: Stock) => T): Record<Stock, T> => Object.fromEntries(STOCKS.map((stock) => [stock, value(stock)])) as Record<Stock, T>;
+
+export const hourOf = (passed: PassedHour): LastHour => ({
+  tick: passed.after.tick,
+  ledgers: mapStocks((stock) => {
+    const read = ledger(stock, passed);
+    return { ...read, ...told(read, 'keeper', netOf(read, 'keeper')) };
+  }),
+});
 
 /** The hour with what a hand then did to the tank it left, so that it ends on the tank as it stands. */
-export function handedOn(hour: LastHour, before: SimulationState, after: SimulationState): LastHour {
-  const acts = ledgersOf(actAsHour(before, after));
-  const joined = STOCKS.map((stock): [Stock, HourLedger] => {
-    const [was, act] = [hour.ledgers[stock], acts[stock]];
-    const amount = signed(was, HAND) + signed(act, 'keeper');
-    const byHand: Row = { cause: HAND, amount: Math.abs(amount) };
-    const side = (rows: Row[], sign: 1 | -1): Row[] =>
-      [...rows.filter(({ cause }) => cause !== HAND), ...(sign * amount > 0 ? [byHand] : [])].sort((a, b) => b.amount - a.amount);
-    return [stock, { ...was, after: act.after, feeds: side(was.feeds, 1), drains: side(was.drains, -1) }];
-  });
-  return { ...hour, ledgers: Object.fromEntries(joined) as LastHour['ledgers'] };
-}
+export const handedOn = (hour: LastHour, after: SimulationState, transfers: readonly Effect[]): LastHour => ({
+  ...hour,
+  ledgers: mapStocks((stock) => {
+    const was = hour.ledgers[stock];
+    const act = ledger(stock, { before: after, transfers, after });
+    return { ...was, after: act.after, ...told(was, HAND, netOf(was, HAND) + netOf(act, 'keeper')) };
+  }),
+});

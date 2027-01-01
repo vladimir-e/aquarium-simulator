@@ -19,9 +19,9 @@ describe('openKeeper', () => {
   });
 
   it('does the same chores with nobody to tell', () => {
-    const tended = openKeeper({ schedule })(tank);
+    const { state: tended } = openKeeper({ schedule })(tank);
     expect(tended.resources.nitrate).toBeGreaterThan(tank.resources.nitrate);
-    expect(tended.resources).toEqual(openKeeper({ schedule }, vi.fn())(tank).resources);
+    expect(tended.resources).toEqual(openKeeper({ schedule }, vi.fn())(tank).state.resources);
   });
 
   it('refuses an hour no day has', () => {

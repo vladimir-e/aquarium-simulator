@@ -5,7 +5,7 @@
 
 import { produce } from 'immer';
 import type { SimulationState } from '../state.js';
-import { applyEffects, type Effect } from '../core/effects.js';
+import { land, moveBy } from '../core/acts.js';
 import { createLog } from '../core/logging.js';
 import type { NutrientVector } from '../core/nutrients.js';
 import { BED_NUTRIENT_KEYS, STOCKS } from '../resources/index.js';
@@ -46,12 +46,10 @@ export function rootTab(state: SimulationState, action: RootTabAction): ActionRe
   }
 
   const tabs = `${count} root tab${count === 1 ? '' : 's'}`;
-  const newState = produce(state, (draft) => {
+  const logged = produce(state, (draft) => {
     draft.logs.push(createLog(draft.tick, 'user', 'info', `Pushed ${tabs} into the bed`));
   });
 
-  const effects = BED_NUTRIENT_KEYS.map(
-    (stock): Effect => ({ tier: 'active', resource: stock, delta: count * ROOT_TAB[STOCKS[stock].nutrient.of], cause: 'keeper' })
-  );
-  return done(applyEffects(newState, effects), `Pushed ${tabs}`);
+  const moves = BED_NUTRIENT_KEYS.flatMap((stock) => moveBy('rootTab', stock, count * ROOT_TAB[STOCKS[stock].nutrient.of]));
+  return done(land(logged, moves), `Pushed ${tabs}`);
 }

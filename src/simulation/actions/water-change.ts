@@ -12,9 +12,10 @@
  */
 
 import { produce } from 'immer';
-import { DISSOLVED_STOCKS } from '../resources/index.js';
-import type { Resources, SimulationState } from '../state.js';
+import { DISSOLVED_STOCKS, type KeptIn } from '../resources/index.js';
+import type { SimulationState } from '../state.js';
 import { clearPlace } from '../algae/index.js';
+import { land, moveTo } from '../core/acts.js';
 import { createLog, liters, logText, measured, type LogText } from '../core/logging.js';
 import { addTapWater } from '../core/blending.js';
 import { scaleOrganics } from '../core/organics.js';
@@ -26,6 +27,8 @@ import type { ActionResult, WaterChangeAction } from './types.js';
  * Runtime bounds are enforced in `waterChange` below.
  */
 export type WaterChangeAmount = number;
+
+type Dissolved = (typeof DISSOLVED_STOCKS)[number];
 
 /**
  * Perform a water change: remove old water (with dissolved compounds)
@@ -75,19 +78,18 @@ export function waterChange(
 
   const source = tapKh === undefined ? state.environment : { ...state.environment, tapKh };
 
+  // The old water takes its share of all that is dissolved in it, the tap fills the tank back up, and the gravel vac pulls mulm out with the water.
+  const left = Object.fromEntries(DISSOLVED_STOCKS.map((stock) => [stock, state.resources[stock] * (1 - amount)])) as Pick<KeptIn<'water'>, Dissolved>;
+  const filled = { ...left, ...addTapWater({ ...state.resources, ...left, water: remainingWater }, source, waterAdded), water: capacity };
+  const moves = [
+    ...(Object.keys(filled) as (keyof typeof filled)[]).flatMap((stock) => moveTo('waterChange', state, stock, filled[stock])),
+    ...(vacuumed ? moveTo('waterChange', state, 'mulm', scaleOrganics(state.equipment.substrate.organicReserve, 1 - vacuum)) : []),
+  ];
+
   const newState = produce(state, (draft) => {
-    // 1. The old water takes its share of all that is dissolved in it, and the tap fills the tank back up
-    const left = Object.fromEntries(DISSOLVED_STOCKS.map((stock) => [stock, state.resources[stock] * (1 - amount)])) as Pick<Resources, (typeof DISSOLVED_STOCKS)[number]>;
-    const topped = addTapWater({ ...state.resources, ...left, water: remainingWater }, source, waterAdded);
-    Object.assign(draft.resources, left, topped, { water: capacity });
     draft.algae = clearPlace(state, 'column', amount);
-
-    // 2. The gravel vac pulls mulm out with the water
-    draft.equipment.substrate.organicReserve = scaleOrganics(draft.equipment.substrate.organicReserve, 1 - vacuum);
-
-    // 3. Log the action
     draft.logs.push(createLog(draft.tick, 'user', 'info', line(`Water change: ${percent}`), { event: 'water-changed', tapKh: source.tapKh }));
   });
 
-  return done(newState, logText(line(`Changed ${percent} water`)));
+  return done(land(newState, moves), logText(line(`Changed ${percent} water`)));
 }

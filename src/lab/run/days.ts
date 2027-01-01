@@ -1,9 +1,9 @@
-import type { SimulationState, StockKey } from '../../index.js';
+import type { Effect, StockKey } from '../../index.js';
 import { KEEPER_HOUR, SAMPLE_HOUR, doChore, lastDue, type Chore, type Keeper } from '../../keeper/index.js';
-import { ledger, type PassedHour } from '../../readings/index.js';
+import type { PassedHour } from '../../readings/index.js';
 import { DAY } from '../figures.js';
 import type { HandId } from '../terms.js';
-import { HAND, STOCKS, actAsHour, causeOf, type CauseName, type Stock } from './hour.js';
+import { HAND, STOCKS, causeOf, type Told, type CauseName, type Stock } from './hour.js';
 import { MOVED_DAYS, SAMPLE_EVERY } from './sampling.js';
 
 /** The bacteria as they are read, each the sum of what the engine keeps by where it lives. */
@@ -23,7 +23,6 @@ export type Tallied = Stock | Bacteria;
 const LEDGERS_OF: Record<Tallied, readonly StockKey[]> = { ...(Object.fromEntries(STOCKS.map((stock) => [stock, [stock]])) as unknown as Record<Stock, readonly [Stock]>), ...BACTERIA };
 
 export const TALLIED = Object.keys(LEDGERS_OF) as Tallied[];
-const LEDGERS = [...new Set(Object.values(LEDGERS_OF).flat())];
 
 /** Something done to a tank, by whoever did it. */
 export type DeedName = `keeper/${Chore['type']}` | `${typeof HAND}/${HandId}`;
@@ -75,30 +74,27 @@ function openStep({ ticks, moved }: Days, tick: number): void {
   for (const sides of Object.values(moved)) for (const side of SIDES) for (const column of Object.values(sides[side])) column.push(0);
 }
 
-/** What moved each stock, a drain's amount under 0. */
-type Moved = Map<StockKey, { name: Entered; amount: number }[]>;
+/** What was moved of each stock under each name, what left it under 0. */
+type Moved = Map<StockKey, Map<Entered, number>>;
 
-const ledgersOf = (passed: PassedHour): Moved =>
-  new Map(
-    LEDGERS.map((stock) => {
-      const { feeds, drains } = ledger(stock, passed);
-      return [stock, [...feeds.map((row) => ({ name: causeOf(row), amount: row.amount })), ...drains.map((row) => ({ name: causeOf(row), amount: -row.amount }))]];
-    })
-  );
+const add = <K>(into: Map<K, number>, key: K, amount: number): void => void into.set(key, (into.get(key) ?? 0) + amount);
 
-/** What one thing done to a tank moved, under the name it goes by. */
-function doneBetween(before: SimulationState, after: SimulationState, name: Entered): Moved {
-  const done = ledgersOf(actAsHour(before, after));
-  return new Map([...done].map(([stock, rows]) => [stock, rows.map(({ amount }) => ({ name, amount }))]));
+function movedBy(transfers: readonly Effect[], nameOf: (transfer: Effect) => Entered): Moved {
+  const moved: Moved = new Map();
+  for (const transfer of transfers) {
+    const { resource, delta } = transfer;
+    const names = moved.get(resource) ?? new Map<Entered, number>();
+    add(names, nameOf(transfer), typeof delta === 'number' ? delta : delta.grams);
+    moved.set(resource, names);
+  }
+  return moved;
 }
 
 /** Enters what was moved into the step going on. What passed between the places of one stock comes to nothing. */
 function enter({ ticks, moved: totals }: Days, moved: Moved): void {
   for (const of of TALLIED) {
     const signed = new Map<Entered, number>();
-    for (const stock of LEDGERS_OF[of]) {
-      for (const { name, amount } of moved.get(stock)!) signed.set(name, (signed.get(name) ?? 0) + amount);
-    }
+    for (const stock of LEDGERS_OF[of]) for (const [name, amount] of moved.get(stock) ?? []) add(signed, name, amount);
     for (const [name, amount] of signed) {
       if (amount === 0) continue;
       const column = (totals[of][amount > 0 ? 'feeds' : 'drains'][name] ??= ticks.map(() => 0));
@@ -107,23 +103,22 @@ function enter({ ticks, moved: totals }: Days, moved: Moved): void {
   }
 }
 
-/** The keeper's visit before an hour, chore by chore as `openKeeper` does them. */
-function* visit({ before, opened }: PassedHour, { schedule, hour = KEEPER_HOUR }: Keeper): Generator<Moved> {
+/** The keeper's visit before an hour, chore by chore as `openKeeper` does them: one chore may be several of the engine's acts, and goes by its own name. */
+function* visit(before: PassedHour['before'], { schedule, hour = KEEPER_HOUR }: Keeper): Generator<Moved> {
   let at = before;
   for (const entry of schedule) {
     if (lastDue(entry, before.tick, hour) !== before.tick) continue;
-    const { state } = doChore(at, entry.action);
-    if (state !== at) yield doneBetween(at, state, `keeper/${entry.action.type}`);
+    const { state, transfers } = doChore(at, entry.action);
+    yield movedBy(transfers, () => `keeper/${entry.action.type}`);
     at = state;
   }
-  yield doneBetween(at, opened, 'keeper');
 }
 
 /** Totals an hour into the steps of a run, each chore of its keeper's under its own name. */
-export function tallyInto(days: Days, passed: PassedHour, keeper: Keeper): void {
-  openStep(days, passed.after.tick);
-  if (passed.opened !== passed.before) for (const done of visit(passed, keeper)) enter(days, done);
-  enter(days, ledgersOf({ ...passed, before: passed.opened }));
+export function tallyInto(days: Days, { before, opened, transfers, after }: PassedHour, keeper: Keeper): void {
+  openStep(days, after.tick);
+  if (opened !== before) for (const done of visit(before, keeper)) enter(days, done);
+  enter(days, movedBy(transfers.filter(({ cause }) => cause !== 'keeper'), (transfer) => causeOf(transfer as Told)));
 }
 
 const eachSide = (make: (of: Tallied, side: (typeof SIDES)[number]) => Causes): Days['moved'] =>
@@ -156,10 +151,10 @@ export function joinDays(earlier: Days, later: Days): Days {
 }
 
 /** The record with what a hand did to the tank it ends on, in the step it ends with. */
-export function handedDays(days: Days, before: SimulationState, after: SimulationState, hand: HandId): Days {
+export function handedDays(days: Days, tick: number, transfers: readonly Effect[], hand: HandId): Days {
   const act = noDays();
-  openStep(act, before.tick);
-  enter(act, doneBetween(before, after, `${HAND}/${hand}`));
+  openStep(act, tick);
+  enter(act, movedBy(transfers, () => `${HAND}/${hand}`));
   return joinDays(days, roundedDays(act));
 }
 

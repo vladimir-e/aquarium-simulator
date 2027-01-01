@@ -2,7 +2,7 @@ import type { Cause, LoneCause, PartOf } from '../../index.js';
 import type { HAND, Told, ToldCause } from '../run/hour.js';
 
 /** Words for every cause, and for each of its parts where it is never told without one. */
-type Words = { [C in LoneCause | typeof HAND]: string } & { [C in Exclude<Cause, LoneCause>]: Record<PartOf<C>, string> };
+type Words = { [C in LoneCause | 'keeper' | typeof HAND]: string } & { [C in Exclude<Cause, LoneCause | 'keeper'>]: Record<PartOf<C>, string> };
 
 /** What the engine calls a cause and its part, in a reader's words. */
 const WHO: Words = {

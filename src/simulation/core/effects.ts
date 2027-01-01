@@ -57,7 +57,7 @@ function byResource<R extends StockKey, D>(effects: readonly EffectOn<R, D>[]): 
  * @param state - Current simulation state
  * @param effects - Effects to apply
  */
-export function applyEffects(state: SimulationState, effects: Effect[]): SimulationState {
+export function applyEffects(state: SimulationState, effects: readonly Effect[]): SimulationState {
   if (effects.length === 0) {
     return state;
   }

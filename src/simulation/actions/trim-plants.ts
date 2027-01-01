@@ -6,6 +6,7 @@
 import { produce } from 'immer';
 import type { Plant, SimulationState } from '../state.js';
 import { PLANT_SPECIES_DATA } from '../plants/species.js';
+import { unmoved } from '../core/acts.js';
 import { createLog } from '../core/logging.js';
 import { isPlantableSize, MIN_PLANTABLE_SIZE } from '../plants/create-plant.js';
 import { sizeOf } from '../plants/canopy.js';
@@ -79,7 +80,7 @@ function trimBulk(state: SimulationState, targetSize: number, familyId?: string)
     );
   });
 
-  return done(newState, `Trimmed ${plantsToTrim.length} plant(s) to ${targetSize}%`);
+  return done(unmoved(newState), `Trimmed ${plantsToTrim.length} plant(s) to ${targetSize}%`);
 }
 
 function trimSingle(
@@ -114,5 +115,5 @@ function trimSingle(
     );
   });
 
-  return done(newState, `Trimmed ${speciesName} to ${targetSize}% (${removed.toFixed(0)}% removed)`);
+  return done(unmoved(newState), `Trimmed ${speciesName} to ${targetSize}% (${removed.toFixed(0)}% removed)`);
 }

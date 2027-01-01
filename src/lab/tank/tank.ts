@@ -2,7 +2,7 @@ import { COLONY_SPECIES, STATE_VERSION, type ColonySpecies, type SimulationState
 import { historyOf, joinHistory, lastSamples, type History, type Keeper } from '../../keeper/index.js';
 import type { LivedOn } from '../hands/keeping.js';
 import { DEVICES, lacksPower, switchOff } from '../hands/devices.js';
-import { HANDS, reached } from '../hands/index.js';
+import { HANDS, laidOn } from '../hands/index.js';
 import { stoppedIn, titleOf } from '../hands/record.js';
 import type { Done, LabTank, Reach } from '../terms.js';
 import { recordedDay, without } from '../run/day.js';
@@ -51,7 +51,7 @@ const broughtAlong = (tank: LabTank, tick: number): Done[] => stoppedIn(tank).fi
 /** The tank after a hand has been laid on it, with that on its record: the same tank where it did not take it. */
 export function handled(tank: LabTank, reach: Reach): LabTank {
   const { state: before, history } = tank;
-  const state = reached(before, reach);
+  const { state, transfers } = laidOn(before, reach);
   if (state === before) return tank;
   const entry: Done = { tick: state.tick, ...reach, title: titleOf(reach, tank) };
   if (HANDS[reach.hand].leavesBehind) return { ...tank, state, keeper: fromDayOne(tank.keeper), history: historyOf(state), hour: null, day: [], days: noDays(), done: [...broughtAlong(tank, state.tick), entry] };
@@ -60,9 +60,9 @@ export function handled(tank: LabTank, reach: Reach): LabTank {
     ...tank,
     state,
     history: recorded(history, now),
-    hour: tank.hour && handedOn(tank.hour, before, state),
+    hour: tank.hour && handedOn(tank.hour, state, transfers),
     day: without(tank.day, remade(before, state)),
-    days: handedDays(tank.days, before, state, reach.hand),
+    days: handedDays(tank.days, state.tick, transfers, reach.hand),
     done: [...tank.done, entry],
   };
 }

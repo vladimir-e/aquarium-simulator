@@ -1,7 +1,11 @@
 import {
+  andThen,
   applyAction,
   isOvergrown,
+  unmoved,
+  type Acted,
   type ActionResult,
+  type Plant,
   type SimulationState,
 } from '../simulation/index.js';
 import { askedOf, foodIn } from './ration.js';
@@ -9,29 +13,28 @@ import type { Chore } from './schedule.js';
 
 function feed(state: SimulationState, chore: Extract<Chore, { type: 'feed' }>): ActionResult {
   return !('amount' in chore) && state.fish.length === 0
-    ? { state, outcome: askedOf(chore) > 0 ? 'idle' : 'refused', message: 'No fish to feed' }
+    ? { ...unmoved(state), outcome: askedOf(chore) > 0 ? 'idle' : 'refused', message: 'No fish to feed' }
     : applyAction(state, { type: 'feed', amount: foodIn(chore, state) });
 }
 
+const pull = (state: SimulationState, { id }: Plant): Acted => applyAction(state, { type: 'removePlant', plantId: id });
+
 function rescape(state: SimulationState): ActionResult {
   const uprooted = state.plants.filter((_, i) => i % 2 === 0);
-  const next = uprooted.reduce(
-    (scape, plant) => applyAction(scape, { type: 'removePlant', plantId: plant.id }).state,
-    applyAction(state, { type: 'resetHardscape' }).state
-  );
-  return next === state ? { state, outcome: 'idle', message: 'Nothing to rescape' } : { state: next, outcome: 'done', message: 'Rescaped the tank' };
+  const next = uprooted.reduce((scape, plant) => andThen(scape, (left) => pull(left, plant)), andThen(unmoved(state), (found) => applyAction(found, { type: 'resetHardscape' })));
+  return next.state === state ? { ...unmoved(state), outcome: 'idle', message: 'Nothing to rescape' } : { ...next, outcome: 'done', message: 'Rescaped the tank' };
 }
 
 function thinPlanting(state: SimulationState): ActionResult {
-  let next = state;
-  while (isOvergrown(next)) {
-    const youngest = next.plants.reduce((a, b) => (b.age <= a.age ? b : a));
-    next = applyAction(next, { type: 'removePlant', plantId: youngest.id }).state;
+  let next = unmoved(state);
+  while (isOvergrown(next.state)) {
+    const youngest = next.state.plants.reduce((a, b) => (b.age <= a.age ? b : a));
+    next = andThen(next, (left) => pull(left, youngest));
   }
-  const pulled = state.plants.length - next.plants.length;
+  const pulled = state.plants.length - next.state.plants.length;
   return pulled === 0
-    ? { state, outcome: 'idle', message: 'The planting fits its floor' }
-    : { state: next, outcome: 'done', message: `Pulled ${pulled} plant(s) to fit the floor` };
+    ? { ...unmoved(state), outcome: 'idle', message: 'The planting fits its floor' }
+    : { ...next, outcome: 'done', message: `Pulled ${pulled} plant(s) to fit the floor` };
 }
 
 /** One chore done to a tank. One that changes nothing hands back the same state with the reason. */

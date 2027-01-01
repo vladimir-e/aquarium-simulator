@@ -4,6 +4,7 @@ import {
   calculateHardscapeSlots,
   HARDSCAPE_SURFACE,
   SUBSTRATE_SURFACE_PER_LITER,
+  unmoved,
   type HardscapeType,
   type SimulationState,
   type SubstrateType,
@@ -124,7 +125,7 @@ export const BUILDING: Record<BuildId, Hand> = {
   size: hand<{ gallons: number }>({
     name: 'Change the size',
     start: (state) => ({ gallons: SIZES.find((size) => size > sizeNow(state)) ?? SIZES.at(-2)! }),
-    do: (state, { gallons }) => (gallons === sizeNow(state) ? state : refit(state, gallons)),
+    do: (state, { gallons }) => unmoved(gallons === sizeNow(state) ? state : refit(state, gallons)),
     refusal: (_, { gallons }) => `The tank holds ${gallons} gallons already.`,
     title: ({ gallons }) => `Start a ${gallons} gallon tank`,
     button: () => 'Start the new tank',

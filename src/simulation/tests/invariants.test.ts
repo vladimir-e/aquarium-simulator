@@ -6,7 +6,10 @@ import { gasHours, gasSaturation, netSource, surfaceExchange } from '../systems/
 import { CO2_MASS_RATE } from '../equipment/co2-generator.js';
 import { loseFlora } from '../systems/flora.js';
 import { disturbBed, rescape, swapFilter } from '../equipment/index.js';
-import { applyAction } from '../actions/index.js';
+import { applyAction, type Action, type ActionResult, type ActionType } from '../actions/index.js';
+import { CAUSES, type Cause } from '../core/causes.js';
+import { isOrganicEffect, type Effect } from '../core/effects.js';
+import { createHardscapeItem } from '../equipment/hardscape.js';
 import { ANOXIC_DEATH_RATE, NITRIFIER_THERMAL } from '../systems/nitrifiers.js';
 import { ROOT_TAB } from '../actions/root-tab.js';
 import { NUTRIENT_HALF_SATURATION } from '../systems/nutrients.js';
@@ -725,7 +728,7 @@ describe('what a keeper takes out and puts in', () => {
 
   it('is all the old bed holds on a swap, against what the new one arrives with', () => {
     const before = loaded();
-    const after = rescape(before, 'aqua_soil');
+    const after = rescape(before, 'aqua_soil').state;
     const bag = inBed({ ...before, equipment: { ...before.equipment, substrate: freshSubstrate('aqua_soil', before.tank.capacity) } });
     const out = mapNutrients((n) => inBed(before)[n] - bag[n]);
     const carbon = before.equipment.substrate.organicReserve.carbon - after.equipment.substrate.organicReserve.carbon;
@@ -738,7 +741,7 @@ describe('what a keeper takes out and puts in', () => {
     const before = loaded();
     const { debris, septic } = before.equipment.filter;
     const held = addOrganics(debris, septic);
-    const after = swapFilter(before, 'canister');
+    const after = swapFilter(before, 'canister').state;
 
     expect(septic.grams).toBeGreaterThan(0);
     expect(after.equipment.filter.debris.grams + after.equipment.filter.septic.grams).toBe(0);
@@ -1034,9 +1037,7 @@ describe('carbon mass', () => {
       ),
       48
     );
-    const stirred = produce(settled, (draft) => {
-      disturbBed(draft, 0.4);
-    });
+    const stirred = disturbBed(settled, 'removePlant', 0.4).state;
 
     expect(stirred.resources.waste.carbon).toBeGreaterThan(settled.resources.waste.carbon);
     expect(carbonIn(stirred) / carbonIn(settled)).toBeCloseTo(1, 12);
@@ -1473,5 +1474,142 @@ describe('an offshoot bought out of the buffer and the stores', () => {
   it('conserves nitrogen and every mineral through the purchase', () => {
     expect(nitrogenInPools(budded) / nitrogenInPools(start)).toBeCloseTo(1, 10);
     for (const n of WASTE_NUTRIENTS) expect(mineralsInPools(budded, n) / mineralsInPools(start, n)).toBeCloseTo(1, 10);
+  });
+});
+
+describe('everything a keeper does', () => {
+  /** A tank with something in every stock for an act to move, and somebody of every kind in it. */
+  const full = (): SimulationState =>
+    run(
+      produce(createSimulation({ tankCapacity: 150, autoDoser: { enabled: true }, autoFeeder: { enabled: true }, substrate: { type: 'aqua_soil' } }, 1), (draft) => {
+        Object.assign(draft, colonised(draft, 0.5));
+        draft.equipment.hardscape.items = [createHardscapeItem('wood', 'driftwood'), createHardscapeItem('rock', 'neutral_rock')];
+        draft.equipment.filter.debris = portion(LEAN, 4);
+        draft.equipment.substrate.organicReserve = portion(LEAN, 20);
+        draft.resources.carrion = portion(LEAN, 2);
+        draft.resources.waste = portion(LEAN, 2);
+        for (const n of NUTRIENTS) draft.resources[n] = 2 * draft.resources.water;
+        draft.resources.water *= 0.9;
+        draft.fish = [tetra('a'), tetra('b'), fishRecord({ id: 'fry', species: 'guppy', size: 20 })];
+        draft.colonies = [stockColony('nerite', 6)];
+        draft.plants = (['amazon_sword', 'java_fern'] as const).map((species) => plantRecord({ id: species, species, size: 70 }));
+        for (const kind of ALGAE_KINDS) draft.algae[kind] = bloomAt(draft, kind, 30);
+      }),
+      3
+    );
+
+  const ACTS: { [T in ActionType]: (state: SimulationState) => Omit<Extract<Action, { type: T }>, 'type'> } = {
+    feed: () => ({ amount: 0.5 }),
+    topOff: () => ({}),
+    waterChange: () => ({ amount: 0.3, vacuum: 0.4 }),
+    dose: () => ({ amountMl: 5 }),
+    doseAmmonia: () => ({ ppm: 0.2 }),
+    rootTab: () => ({ count: 2 }),
+    scrubAlgae: () => ({}),
+    filterClean: () => ({ water: 'tap' }),
+    mediaSwap: () => ({ share: 0.5 }),
+    trimPlants: () => ({ targetSize: 40 }),
+    addPlant: () => ({ species: 'anubias' }),
+    removePlant: ({ plants }) => ({ plantId: plants[0]?.id ?? 'none' }),
+    addFish: () => ({ species: 'neon_tetra' }),
+    removeFish: ({ fish }) => ({ fishId: fish[0]?.id ?? 'none' }),
+    sellFry: () => ({}),
+    addColony: () => ({ species: 'cherry_shrimp', count: 5 }),
+    removeColony: () => ({ species: 'nerite', share: 0.5 }),
+    removeBodies: () => ({}),
+    setDevice: ({ equipment }) => ({ device: 'filter', settings: { type: equipment.filter.type === 'hob' ? 'canister' : 'hob' } }),
+    cutPower: () => ({ device: 'heater', hours: 3 }),
+    setRoom: ({ environment }) => ({ settings: { roomTemperature: environment.roomTemperature === 21 ? 22 : 21 } }),
+    setTap: ({ environment }) => ({ settings: { tapKh: environment.tapKh === 3 ? 4 : 3 } }),
+    placeHardscape: ({ tick: at }) => ({ item: { id: `wood-${at}`, type: 'driftwood' } }),
+    liftHardscape: ({ equipment }) => ({ id: equipment.hardscape.items[0]?.id ?? 'none' }),
+    resetHardscape: () => ({}),
+    layBed: ({ equipment }) => ({ bed: equipment.substrate.type === 'gravel' ? 'aqua_soil' : 'gravel' }),
+  };
+  const TYPES = Object.keys(ACTS) as ActionType[];
+  const act = (state: SimulationState, type: ActionType): ActionResult => applyAction(state, { type, ...ACTS[type](state) } as Action);
+
+  const ELEMENTS_HELD = ['carbon', ...NUTRIENTS] as const;
+  type Content = Record<(typeof ELEMENTS_HELD)[number], number>;
+  const contentOf = (value: (element: (typeof ELEMENTS_HELD)[number]) => number): Content => Object.fromEntries(ELEMENTS_HELD.map((each) => [each, value(each)])) as Content;
+
+  /** What a transfer moves of each element: of carbon only what is organic. */
+  function movedBy(transfers: readonly Effect[]): Content {
+    return contentOf((element) =>
+      sum(
+        transfers.map((transfer) => {
+          if (isOrganicEffect(transfer)) return element === 'carbon' ? transfer.delta.carbon : transfer.delta.nutrients[element];
+          const { nutrient }: StockRecord = STOCKS[transfer.resource];
+          return nutrient && nutrient.of === element ? (transfer.delta as number) / nutrient.per : 0;
+        })
+      )
+    );
+  }
+  function living(state: SimulationState): Content {
+    const [animals, flora] = [livestockOrganics(state), floraContent(state)];
+    return contentOf((element) => (element === 'carbon' ? animals.carbon + floraCarbon(state) : animals.nutrients[element] + flora[element]));
+  }
+  const total = (state: SimulationState): Content => contentOf((element) => (element === 'carbon' ? carbonInPools(state) : nutrientInPools(state, element)));
+
+  /** Acts that stir matter from one place in the tank to another, and put none of their own in. */
+  const STIRS: readonly ActionType[] = ['removePlant', 'liftHardscape', 'resetHardscape'];
+
+  /** What crosses the glass with an act: what its transfers bring and take, and who goes in or comes out. A scrub carries nothing past it. */
+  function crossing(type: ActionType, before: SimulationState, { state, transfers }: ActionResult): Content {
+    const [moved, was, is] = [movedBy(transfers), living(before), living(state)];
+    return contentOf((element) => (type === 'scrubAlgae' ? 0 : (STIRS.includes(type) ? 0 : moved[element]) + is[element] - was[element]));
+  }
+
+  it.each(TYPES)('%s moves every stock by the transfers it hands back, and by nothing else', (type) => {
+    const before = full();
+    const { state, outcome, transfers } = act(before, type);
+    const parts: readonly ActionType[] = CAUSES.keeper;
+
+    expect(outcome).toBe('done');
+    expect(transfers.length > 0).toBe(parts.includes(type));
+    for (const { cause, part } of transfers) expect([cause, part]).toEqual(['keeper', type]);
+    for (const stock of STOCK_KEYS) {
+      const amounts = (held: number | Organics): number[] => (typeof held === 'number' ? [held] : [held.grams, held.carbon, ...Object.values(held.nutrients)]);
+      const [was, is] = [before, state].map((tank) => amounts(stockHeld(tank, stock))) as [number[], number[]];
+      const moves = transfers.filter(({ resource }) => resource === stock).map(({ delta }) => amounts(delta));
+      was.forEach((held, i) => {
+        const moved = sum(moves.map((each) => each[i]!));
+        expect(Math.abs(is[i]! - held - moved), stock).toBeLessThanOrEqual(1e-12 * Math.max(1, Math.abs(held), Math.abs(is[i]!)));
+      });
+    }
+  });
+
+  it.each(TYPES)('%s changes what the tank holds of each element by what crosses its glass', (type) => {
+    const before = full();
+    const result = act(before, type);
+    const [was, is, crossed] = [total(before), total(result.state), crossing(type, before, result)];
+    for (const element of ELEMENTS_HELD) expect((is[element] - crossed[element]) / was[element], element).toBeCloseTo(1, 12);
+  });
+
+  it('leaves every nutrient on the books through weeks of hours with all of it done in between', () => {
+    const CROSSES: readonly Cause[] = ['auto-feeder', 'auto-doser'];
+    let state = full();
+    const books = total(state);
+    const done = new Set<ActionType>();
+    const enter = (crossed: Content): void => {
+      for (const n of NUTRIENTS) {
+        books[n] += crossed[n];
+        expect(total(state)[n] / books[n], n).toBeCloseTo(1, 10);
+      }
+    };
+    for (let hour = 0; hour < 21 * 24; hour++) {
+      const type = TYPES[hour % TYPES.length]!;
+      const before = state;
+      const result = act(before, type);
+      state = result.state;
+      if (result.outcome === 'done') {
+        done.add(type);
+        enter(crossing(type, before, result));
+      }
+      const { end, transfers } = runHour(state);
+      state = end;
+      enter(movedBy(transfers.filter(({ cause }) => CROSSES.includes(cause))));
+    }
+    expect([...done].sort()).toEqual([...TYPES].sort());
   });
 });

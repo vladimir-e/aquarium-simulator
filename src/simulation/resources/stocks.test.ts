@@ -9,7 +9,7 @@ describe('a stock', () => {
 
   it.each(STOCK_KEYS)('%s is moved where its record keeps it, and nothing else with it', (stock) => {
     const delta = stock === 'water' ? -1 : 1;
-    const moved = applyEffects(tank, [{ tier: 'active', resource: stock, delta: isOrganicStock(stock) ? ofFood(delta) : delta, cause: 'keeper' } as Effect]);
+    const moved = applyEffects(tank, [{ tier: 'active', resource: stock, delta: isOrganicStock(stock) ? ofFood(delta) : delta, cause: 'keeper', part: 'feed' } as Effect]);
     for (const other of STOCK_KEYS.filter((key) => key !== stock)) expect(stockHeld(moved, other), other).toEqual(stockHeld(tank, other));
     const [before, after] = [tank, moved].map((state) => stockHeld(state, stock)).map((held) => (typeof held === 'number' ? held : held.grams));
     expect(after! - before!).toBeCloseTo(delta, 9);

@@ -19,7 +19,7 @@ const planted = produce(tank, (draft) => {
     plantRecord({ id: 'b', species: 'java_fern', size: 100 }),
   ];
 });
-const rocked = placeHardscape(tank, createHardscapeItem('rock', 'neutral_rock'));
+const rocked = placeHardscape(tank, createHardscapeItem('rock', 'neutral_rock')).state;
 const K_W = WATER_ATTENUATION_PER_CM;
 
 describe('columnGain', () => {
@@ -143,7 +143,7 @@ describe('a habitat that changes size', () => {
   });
 
   it('moves the coverage and keeps the tissue when bare surface comes in', () => {
-    const placed = placeHardscape(coated, createHardscapeItem('rock', 'neutral_rock'));
+    const placed = placeHardscape(coated, createHardscapeItem('rock', 'neutral_rock')).state;
     for (const kind of ALGAE_KINDS) {
       const { habitat } = ALGAE[kind];
       const grown = habitatSize(habitat, placed) / habitatSize(habitat, coated);
@@ -154,10 +154,10 @@ describe('a habitat that changes size', () => {
   });
 
   it('takes the film on a lifted piece out with it, the coverage left as it was', () => {
-    const withRock = produce(placeHardscape(tank, createHardscapeItem('rock', 'neutral_rock')), (draft) => {
+    const withRock = produce(placeHardscape(tank, createHardscapeItem('rock', 'neutral_rock')).state, (draft) => {
       for (const kind of ALGAE_KINDS) draft.algae[kind] = bloomAt(draft, kind, 40);
     });
-    const lifted = liftHardscape(withRock, 'rock');
+    const lifted = liftHardscape(withRock, ['rock']).state;
     for (const kind of ALGAE_KINDS) expect(bloomCoverage(lifted, kind)).toBeCloseTo(40, 12);
     expect(kindTissue(lifted, 'film')).toBeLessThan(kindTissue(withRock, 'film'));
     expect(lifted.algae.greenWater).toEqual(withRock.algae.greenWater);

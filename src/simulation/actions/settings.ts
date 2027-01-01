@@ -7,6 +7,7 @@
 
 import { produce } from 'immer';
 import type { LidType, SimulationState } from '../state.js';
+import { unmoved, type Acted } from '../core/acts.js';
 import { celsius, createLog, logText, measured, type LogQuantity, type LogText } from '../core/logging.js';
 import { isValidSchedule, type DailySchedule } from '../core/schedule.js';
 import {
@@ -153,12 +154,15 @@ function turn(state: SimulationState, name: string, dials: object, was: object, 
 }
 
 /** The tank with what moved written into `place`, and on its log the line that says so. */
-function written(state: SimulationState, { changes, text }: Turn, altered: Alteration, place: (draft: SimulationState) => object): ActionResult {
+function written({ state, transfers }: Acted, { changes, text }: Turn, altered: Alteration, place: (draft: SimulationState) => object): ActionResult {
   return done(
-    produce(state, (draft) => {
-      Object.assign(place(draft), Object.fromEntries(changes.map(({ setting, to }) => [setting, to])));
-      draft.logs.push(createLog(draft.tick, 'user', 'info', text, altered));
-    }),
+    {
+      transfers,
+      state: produce(state, (draft) => {
+        Object.assign(place(draft), Object.fromEntries(changes.map(({ setting, to }) => [setting, to])));
+        draft.logs.push(createLog(draft.tick, 'user', 'info', text, altered));
+      }),
+    },
     logText(text)
   );
 }
@@ -168,14 +172,14 @@ export function setDevice(state: SimulationState, { device, settings }: SetDevic
   if (!Object.hasOwn(DEVICES, device)) return refused(state, `No such device: one of ${Object.keys(DEVICES).join(', ')}`);
   const turned = turn(state, NAMES[device], DEVICES[device], state.equipment[device], settings);
   if ('outcome' in turned) return turned;
-  const fitted = device === 'filter' ? swapFilter(state, settings.type ?? state.equipment.filter.type) : state;
+  const fitted = device === 'filter' ? swapFilter(state, settings.type ?? state.equipment.filter.type) : unmoved(state);
   const altered = { event: 'device-set', device, changes: turned.changes } as DeviceSet;
   return written(fitted, turned, altered, ({ equipment }) => equipment[device]);
 }
 
 function setAround(state: SimulationState, event: 'room-set' | 'tap-set', turned: Turn | ActionResult): ActionResult {
   if ('outcome' in turned) return turned;
-  return written(state, turned, { event, changes: turned.changes } as Alteration, ({ environment }) => environment);
+  return written(unmoved(state), turned, { event, changes: turned.changes } as Alteration, ({ environment }) => environment);
 }
 
 export const setRoom = (state: SimulationState, { settings }: SetRoomAction): ActionResult =>

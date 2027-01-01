@@ -3,6 +3,8 @@ import {
   raiseAlerts,
   runHour,
   stockHeld,
+  unmoved,
+  type Acted,
   type Caused,
   type Effect,
   type StockKey,
@@ -14,11 +16,12 @@ export interface PassedHour {
   before: SimulationState;
   /** The tank the hour ran on, where it was acted on first. */
   opened: SimulationState;
+  /** Every move from `before` to `after`: what was done to the tank first, then the hour's own. */
   transfers: readonly Effect[];
   after: SimulationState;
 }
 
-/** What one cause moved: its transfers, or for `keeper` what was done to the tank before the hour ran. */
+/** What one cause moved: its transfers, netted. */
 export type LedgerRow = Caused & {
   /** In the stock's unit, over 0 on either side. */
   amount: number;
@@ -43,7 +46,7 @@ const held = (state: SimulationState, stock: StockKey): number => {
 };
 
 /** What fed one stock over an hour and what drained it, by cause. */
-export function ledger(stock: StockKey, { before, opened, transfers, after }: PassedHour): Ledger {
+export function ledger(stock: StockKey, { before, transfers, after }: Omit<PassedHour, 'opened'>): Ledger {
   const rows = new Map<string, LedgerRow>();
   const enter = (amount: number, { cause, part }: Caused): void => {
     if (amount === 0) return;
@@ -53,8 +56,7 @@ export function ledger(stock: StockKey, { before, opened, transfers, after }: Pa
     else rows.set(key, { cause, ...(part && { part }), amount } as LedgerRow);
   };
 
-  const [start, open, end] = [before, opened, after].map((state) => held(state, stock)) as [number, number, number];
-  enter(open - start, { cause: 'keeper' });
+  const [start, end] = [held(before, stock), held(after, stock)];
   let moved = 0;
   for (const transfer of transfers) {
     if (transfer.resource !== stock) continue;
@@ -75,20 +77,18 @@ export function ledger(stock: StockKey, { before, opened, transfers, after }: Pa
     after: end,
     feeds: side(1),
     drains: side(-1),
-    unaccounted: end - open - moved,
+    unaccounted: end - start - moved,
   };
 }
 
 /** Whatever is done to a tank before an hour runs. */
-export type BeforeHour = (state: SimulationState) => SimulationState;
-
-const untouched: BeforeHour = (state) => state;
+export type BeforeHour = (state: SimulationState) => Acted;
 
 /** One tick of a tank, `beforeHour` done to it first, with what moved. */
-export function passHour(before: SimulationState, beforeHour: BeforeHour = untouched): PassedHour {
-  const opened = beforeHour(before);
+export function passHour(before: SimulationState, beforeHour: BeforeHour = unmoved): PassedHour {
+  const { state: opened, transfers: done } = beforeHour(before);
   const { transfers, end } = runHour(opened);
-  return { before, opened, transfers, after: raiseAlerts(end) };
+  return { before, opened, transfers: [...done, ...transfers], after: raiseAlerts(end) };
 }
 
 export interface ReplayOptions {

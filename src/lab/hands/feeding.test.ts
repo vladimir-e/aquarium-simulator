@@ -29,7 +29,7 @@ describe('a feeding', () => {
 
   it('puts in what the keeper weighs out for these fish', () => {
     for (const feeding of [PINCH, RATION]) {
-      const put = feed.do(SCHOOL, feeding).resources.food.grams - SCHOOL.resources.food.grams;
+      const put = feed.do(SCHOOL, feeding).state.resources.food.grams - SCHOOL.resources.food.grams;
       expect(put).toBeCloseTo(foodIn(feeding, SCHOOL), 9);
       expect(feed.controls(feeding, SCHOOL)).toMatchObject([{ says: `${sayFeeding(feeding, SCHOOL)}, ${sayFood(put)}` }]);
     }

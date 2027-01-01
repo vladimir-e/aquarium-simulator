@@ -6,6 +6,7 @@ import { produce } from 'immer';
 import type { SimulationState, Fish } from '../state.js';
 import type { FishSpecies } from '../livestock/species.js';
 import { FISH_SEXES, FISH_SPECIES_DATA } from '../livestock/species.js';
+import { unmoved } from '../core/acts.js';
 import { createLog } from '../core/logging.js';
 import {
   isStockableSize,
@@ -145,7 +146,7 @@ export function addFish(state: SimulationState, action: AddFishAction): ActionRe
     );
   });
 
-  return done(newState, `Added ${speciesData.name}`);
+  return done(unmoved(newState), `Added ${speciesData.name}`);
 }
 
 /**
@@ -180,7 +181,7 @@ export function removeFish(
     );
   });
 
-  return done(newState, `Removed ${speciesData.name}`);
+  return done(unmoved(newState), `Removed ${speciesData.name}`);
 }
 
 /**
@@ -213,5 +214,5 @@ export function sellFry(state: SimulationState): ActionResult {
     );
   });
 
-  return done(newState, `Sold ${fryCount} fry`);
+  return done(unmoved(newState), `Sold ${fryCount} fry`);
 }

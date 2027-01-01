@@ -1,13 +1,33 @@
+import type { ActionType } from '../actions/types.js';
 import { HABITATS, ORGANIC_POOLS, SUSPENDED_POOLS } from '../resources/index.js';
 
 const ALONE = [null] as const;
 const ANIMALS = ['fish', 'colonies'] as const;
 const FLORA = ['plants', 'algae'] as const;
+/** The acts that move a stock. What the rest add, take or set is in no stock: the living, and the settings. */
+const MOVING_ACTS = [
+  'feed',
+  'topOff',
+  'waterChange',
+  'dose',
+  'doseAmmonia',
+  'rootTab',
+  'scrubAlgae',
+  'filterClean',
+  'mediaSwap',
+  'removePlant',
+  'removeBodies',
+  'setDevice',
+  'placeHardscape',
+  'liftHardscape',
+  'resetHardscape',
+  'layBed',
+] as const satisfies readonly ActionType[];
 
 /** Everything that moves matter, each with the parts it is told by: who or where, of those that share it. Null is a transfer that names none. */
 export const CAUSES = {
-  /** What is done to a tank by action, between its hours. */
-  keeper: ALONE,
+  /** What is done to a tank between its hours, by the act that did it. */
+  keeper: MOVING_ACTS,
 
   heater: ALONE,
   'temperature-drift': ALONE,
