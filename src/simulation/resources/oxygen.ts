@@ -15,5 +15,4 @@ export const OxygenResource: ResourceDefinition<'oxygen'> = {
   defaultValue: 0, // Filled in balance with the air at its starting temperature
   precision: 1,
   format: (value: number) => `${value.toFixed(1)} mg/L`,
-  // Stress range: fish survive but stressed
 };

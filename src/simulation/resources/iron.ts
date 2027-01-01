@@ -20,5 +20,4 @@ export const IronResource: ResourceDefinition<'iron'> = {
     const ppm = getPpm(massInMg, waterLiters);
     return `${ppm.toFixed(2)} ppm`;
   },
-  // Optimal: 0.1-0.5 ppm for planted tanks
 };

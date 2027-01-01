@@ -66,8 +66,8 @@ const colonyConditions: Bands = Object.fromEntries(COLONY_SPECIES.map((species) 
 
 /**
  * What a fishkeeper would accept of each reading, in the reading's own unit.
- * A figure the engine harms or alerts at is the engine's, for the most
- * sensitive animal here; a reading left out has no size that is right or wrong.
+ * A figure the engine harms or alerts at is the engine's, a toxin's for who
+ * lives here; a reading left out has no size that is right or wrong.
  */
 export function bandsFor(household: Household): Bands {
   const lines = alertLines(household);
@@ -104,7 +104,7 @@ export function bandsFor(household: Household): Bands {
     co2: {
       green: [0.4, lines.co2],
       amber: [0.1, lines.co2],
-      why: 'a room’s air alone holds 1.2 and what breathes a little more; a planting draws it down by afternoon, and under a third of that has stripped the water; injected tanks aim 20–30, and over green it harms the most sensitive animal',
+      why: 'a room’s air alone holds 1.2 and what breathes a little more; a planting draws it down by afternoon, and under a third of that has stripped the water; injected tanks aim 20–30, and the engine alerts past green, sooner over more sensitive livestock',
     },
     ph: {
       green: [6, 8.2],
@@ -132,7 +132,7 @@ export function bandsFor(household: Household): Bands {
     cover: { green: [0.3, 1.2], amber: [0.1, 2], why: 'a planted floor is full, not stacked; a keeper thins past it' },
     shade: { green: [0, 0.8], amber: [0, 0.95], why: 'past this the understory is in the dark' },
     floor_par: { green: [8, ANY], amber: [2, ANY], why: 'the hardiest plant on the roster lives from 8 PAR; under 2 the floor is dark' },
-    plant_cond: { green: [60, ANY], amber: [30, ANY], why: 'healthy plants look healthy; under 30 they are melting' },
+    plant_cond: { green: [HEALTHY_CONDITION, ANY], amber: [30, ANY], why: 'healthy plants look healthy; under 30 they are melting' },
     fish_health: { green: [70, ANY], amber: [40, ANY], why: 'fish in a maintained tank look healthy' },
     fish_reserve: {
       green: [40, ANY],

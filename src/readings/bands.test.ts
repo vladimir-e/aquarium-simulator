@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   ALGAE_KINDS,
+  BLOOM_COVERAGE_LINE,
   COLONY_SPECIES,
   COLONY_SPECIES_DATA,
   FISH_SPECIES_DATA,
   OXYGEN_EDGE,
+  WATER_LEVEL_STRESS_THRESHOLD,
   alertLines,
   type FishSpecies,
 } from '../simulation/index.js';
@@ -74,8 +76,13 @@ describe('the edges of a tank', () => {
 
   it('alert to a bloom where the engine does', () => {
     for (const kind of ALGAE_KINDS) {
-      const id = BLOOM_READING[kind];
-      expect(edges(home(['guppy']))[id]!.high!.alert).toBe(bandsFor(home(['guppy']))[id]!.alarm);
+      expect(edges(home(['guppy']))[BLOOM_READING[kind]]!.high!.alert).toBe(BLOOM_COVERAGE_LINE);
+    }
+  });
+
+  it('alert to a falling waterline where the engine does, whoever lives there', () => {
+    for (const household of [home([]), home([], 3), home(['guppy'])]) {
+      expect(edges(household).level!.low!.alert).toBe(WATER_LEVEL_STRESS_THRESHOLD);
     }
   });
 

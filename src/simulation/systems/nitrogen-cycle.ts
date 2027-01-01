@@ -843,7 +843,8 @@ export function nitrifyAtRest(state: SimulationState, load: number, oxygen: numb
       standing,
       ...nitrifyTank({ ...state, resources: { ...state.resources, ammonia: standing + load } }, oxygen, quarters),
     }),
-    ({ standing, ammoniaConsumed }) => standing + load - ammoniaConsumed
+    ({ standing, ammoniaConsumed }) => standing + load - ammoniaConsumed,
+    () => load
   );
 }
 

@@ -116,11 +116,11 @@ export const SETUPS: Setup[] = [
   setup('hot', '20 gal planted community in a 90 °F room, no chiller', HOT, {
     temp: { green: [86, 94], amber: [82, 98], why: 'a hot room and no chiller: the heat is the point' },
     fish: { green: [0.2, 1], amber: [0.1, 1], why: 'weeks at 90 °F take the cool-water fish and leave the hardiest' },
-    fish_health: { green: [40, 100], amber: [20, 100], why: 'past their heat edge fish are injured, and short of it they starve with food before them' },
-    fish_reserve: { green: [15, 100], amber: [5, 100], why: 'upkeep outruns what a cooked fish can eat' },
+    fish_health: { green: [40, Infinity], amber: [20, Infinity], why: 'past their heat edge fish are injured, and short of it they starve with food before them' },
+    fish_reserve: { green: [15, Infinity], amber: [5, Infinity], why: 'upkeep outruns what a cooked fish can eat' },
     plants_died: { green: [0.3, Infinity], amber: [0.1, Infinity], why: 'a carpet melts in hot water; a fern hangs on' },
     plant_size: { green: [0.3, Infinity], amber: [0.1, Infinity], why: 'the same, by tissue' },
-    plant_cond: { green: [30, 100], amber: [15, 100], why: 'a melting carpet drags the mean down until it is gone' },
+    plant_cond: { green: [30, Infinity], amber: [15, Infinity], why: 'a melting carpet drags the mean down until it is gone' },
   }),
   setup(
     'old-tank',
@@ -133,7 +133,7 @@ export const SETUPS: Setup[] = [
       no3: { green: [0, 150], amber: [0, 250], why: 'a tenth changed a month lets a year of nitrate stand' },
       po4: { green: [0, 15], amber: [0, 25], why: 'and the tenth of it in phosphate that the same food brings' },
       fish: { green: [0.6, 1], amber: [0.3, 1], why: 'an old tank loses the fish that cannot take acid and keeps the ones that can' },
-      fish_health: { green: [50, 100], amber: [30, 100], why: 'acid past their range wears on the fish that hold on' },
+      fish_health: { green: [50, Infinity], amber: [30, Infinity], why: 'acid past their range wears on the fish that hold on' },
     }
   ),
   setup('guppy-pair', '30 gal, a guppy pair left to breed', GUPPY_PAIR, {

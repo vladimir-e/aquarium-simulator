@@ -1161,6 +1161,18 @@ describe('nitrifyAtRest', () => {
       }
     }
   });
+
+  it('takes it too on a few cells in acid water, where a small load rests on a great deal of ammonia', () => {
+    const tank = produce(colonised(createSimulation({ tankCapacity: 100 }), 1e-4), ({ resources }) => {
+      resources.kh = getKhMass(0.1, resources.water);
+    });
+    const holding = (ammonia: number): SimulationState => produce(tank, (draft) => void (draft.resources.ammonia = ammonia));
+    const consumed = (state: SimulationState): number => nitrifyTank(state, AIR_SATURATED_O2).ammoniaConsumed;
+    for (const ppm of [30, 100]) {
+      const load = consumed(holding(getMassFromPpm(ppm, tank.resources.water)));
+      expect(nitrifyAtRest(tank, load, AIR_SATURATED_O2).ammoniaConsumed / load).toBeCloseTo(1, 4);
+    }
+  });
 });
 
 describe('nitrification', () => {

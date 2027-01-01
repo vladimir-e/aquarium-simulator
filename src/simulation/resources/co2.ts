@@ -15,5 +15,4 @@ export const Co2Resource: ResourceDefinition<'co2'> = {
   defaultValue: 0, // Filled in balance with the room's air at its starting temperature
   precision: 1,
   format: (value: number) => `${value.toFixed(1)} mg/L`,
-  // Stress range: low CO2 (plants struggle) or high (fish stress)
 };

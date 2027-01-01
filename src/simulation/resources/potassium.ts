@@ -19,5 +19,4 @@ export const PotassiumResource: ResourceDefinition<'potassium'> = {
     const ppm = getPpm(massInMg, waterLiters);
     return `${ppm.toFixed(1)} ppm`;
   },
-  // Optimal: 5-20 ppm for planted tanks
 };

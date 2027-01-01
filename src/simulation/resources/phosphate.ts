@@ -19,5 +19,4 @@ export const PhosphateResource: ResourceDefinition<'phosphate'> = {
     const ppm = getPpm(massInMg, waterLiters);
     return `${ppm.toFixed(2)} ppm`;
   },
-  // Optimal: 0.5-2 ppm for planted tanks
 };

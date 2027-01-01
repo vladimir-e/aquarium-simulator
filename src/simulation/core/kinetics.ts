@@ -253,7 +253,7 @@ export function stockLeft(stock: number, draw: (left: number) => number, from = 
   return low;
 }
 
-/** How closely the level an hour ends at has to match the level it ran on, as a share of it. */
+/** How closely the level an hour ends at has to match the level it ran on, as a share of `of`. */
 const SETTLED = 1e-5;
 
 /** A level, in the stock's own unit, too low to tell from none. */
@@ -263,13 +263,19 @@ const NOTHING_LEFT = 1e-9;
  * The hour that ends on the level it ran on: `run` is the whole hour with
  * every draw on a stock read at one level, `left` the level it leaves. The
  * search opens at `from` and follows the hour's own answer, by secant, halving
- * its bracket when that stalls.
+ * its bracket when that stalls. The two match to a share `of` the level, or of
+ * the flow through it where that is what the hour is wanted for.
  *
  * Every draw has to run continuous in the level and take nothing from an empty
  * stock. Then there is always such an hour, and none returned leaves less than
  * nothing.
  */
-export function consistentHour<T>(from: number, run: (level: number) => T, left: (hour: T) => number): T {
+export function consistentHour<T>(
+  from: number,
+  run: (level: number) => T,
+  left: (hour: T) => number,
+  of: (level: number) => number = (level) => level
+): T {
   let low = 0;
   let high = Infinity;
   let under: T | null = null;
@@ -281,7 +287,7 @@ export function consistentHour<T>(from: number, run: (level: number) => T, left:
     const hour = run(probe);
     const end = left(hour);
     const excess = end - probe;
-    if (Math.abs(excess) <= SETTLED * probe) return hour;
+    if (Math.abs(excess) <= SETTLED * of(probe)) return hour;
     if (excess > 0) {
       low = probe;
       under = hour;
