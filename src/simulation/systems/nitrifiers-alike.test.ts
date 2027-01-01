@@ -3,8 +3,10 @@ import { REFERENCE_TEMPERATURE } from '../core/kinetics.js';
 import { sum } from '../core/sum.js';
 import type { Colonies, Habitat } from '../resources/index.js';
 import type * as Nitrifiers from './nitrifiers.js';
-import { BACTERIA_PER_CM2 } from './nitrifiers.js';
-import { colonyHour, nitrify, type NitrifierWater, type Quarters } from './nitrogen-cycle.js';
+import { AMPLE_O2, nitrify, quartersOf } from '../tests/nitrifiers.js';
+import { colonyHour } from './nitrifier-colonies.js';
+import type { Quarters } from './nitrifier-quarters.js';
+import type { NitrifierWater } from './nitrogen-cycle.js';
 
 /** Nitrosomonas given every trait of comammox, and neither a second step. */
 vi.mock('./nitrifiers.js', async (original) => {
@@ -14,8 +16,6 @@ vi.mock('./nitrifiers.js', async (original) => {
   return { ...actual, SEEDING_RATE: 0, NITRIFIER_TRAITS: { nitrosomonas: alike, comammox: alike, nob } };
 });
 
-const AMPLE_O2 = 8;
-const quartersOf = (ceiling: number, flow: number): Quarters => ({ surface: ceiling / BACTERIA_PER_CM2, ceiling, flow });
 const QUARTERS: Record<Habitat, Quarters> = { surface: quartersOf(1e4, 1e3), bed: quartersOf(0, 0), media: quartersOf(1e4, 100) };
 const WATER: NitrifierWater = { ammonia: 30, nitrite: 10, water: 100, temperature: REFERENCE_TEMPERATURE, ph: 7.6 };
 
@@ -37,11 +37,11 @@ it.each([
 ])('two kinds nothing sets apart are one colony of their size, %s their surface’s ceiling', (_, size) => {
   const hourOf = (colonies: Colonies): { ammonia: number; nitrite: number; oxygen: number; gained: number } => {
     const hour = nitrify(WATER, colonies, QUARTERS, AMPLE_O2);
-    const cells = colonyHour(hour, colonies, QUARTERS, WATER).filter(({ key }) => !key.endsWith('Nob'));
+    const cells = colonyHour(hour, { ...WATER, colonies, quarters: QUARTERS }).filter(({ key }) => !key.endsWith('Nob'));
     return {
       ammonia: hour.ammoniaConsumed,
       nitrite: hour.nitriteConsumed,
-      oxygen: hour.oxygenConsumed.aob,
+      oxygen: sum(Object.values(hour.taken).map(({ oxygen }) => oxygen.aob)),
       gained: sum(cells.map(({ growth, death, drift }) => growth - death + drift)),
     };
   };

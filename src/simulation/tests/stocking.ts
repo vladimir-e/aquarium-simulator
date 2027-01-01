@@ -3,7 +3,7 @@ import { tankConditions } from '../conditions.js';
 import { applyAction, type Action } from '../actions/index.js';
 import { COLONY_KEYS, HABITATS, type Nitrifier } from '../resources/index.js';
 import type { SimulationState } from '../state.js';
-import { colonyQuarters } from '../systems/nitrogen-cycle.js';
+import { colonyQuarters } from '../systems/nitrifier-quarters.js';
 
 export const times = (count: number, action: Action): Action[] => Array.from({ length: count }, () => action);
 

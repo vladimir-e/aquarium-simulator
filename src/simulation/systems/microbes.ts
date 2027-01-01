@@ -9,7 +9,9 @@ import type { Conditions } from '../conditions.js';
 import type { SimulationState } from '../state.js';
 import type { Booked, Levels } from '../system.js';
 import { decomposition, openRot, rotIn, type OpenRot } from './decomposition.js';
-import { colonyQuarters, nitrifyPools, onFilterFlow, openNitrifiers, oxidation, turnover, type Nitrified, type OpenNitrifiers } from './nitrogen-cycle.js';
+import { turnover } from './nitrifier-colonies.js';
+import { colonyQuarters } from './nitrifier-quarters.js';
+import { nitrifyPools, onFilterFlow, openNitrifiers, oxidation, type Nitrified, type OpenNitrifiers } from './nitrogen-cycle.js';
 
 export interface OpenMicrobes {
   nitrifiers: OpenNitrifiers;

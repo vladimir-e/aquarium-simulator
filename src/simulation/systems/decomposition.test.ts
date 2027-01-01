@@ -33,7 +33,9 @@ import {
   openRot,
   rotIn,
 } from './decomposition.js';
-import { colonyQuarters, nitrify, nitrifyTank, oxidation } from './nitrogen-cycle.js';
+import { colonyQuarters } from './nitrifier-quarters.js';
+import { nitrifyTank, oxidation } from './nitrogen-cycle.js';
+import { nitrify } from '../tests/nitrifiers.js';
 import { microbesHour } from '../tests/microbes.js';
 import { applyAction, type Action } from '../actions/index.js';
 import { FILTER_TYPES } from '../equipment/filter.js';
@@ -229,7 +231,7 @@ describe('the filter’s debris', () => {
         nitrify({ ...tank.resources, ph: 7.5 }, alone, quartered, oxygen, rotting);
       const hour = beside(debrisBreath(rot, tank.equipment.filter.debris));
       const breathed = decomposePools(rot, tank, oxygen, hour.oxygen.media).debris.oxygen;
-      const drawn = breathed + hour.oxygenConsumed.aob + hour.oxygenConsumed.nob;
+      const drawn = breathed + hour.taken.media.oxygen.aob + hour.taken.media.oxygen.nob;
       expect(breathed).toBeGreaterThan(0);
       expect(drawn).toBeLessThanOrEqual(quartered.media.flow * oxygen * (1 + 1e-9));
       expect(drawn / (quartered.media.flow * (oxygen - hour.oxygen.media))).toBeCloseTo(1, 6);
