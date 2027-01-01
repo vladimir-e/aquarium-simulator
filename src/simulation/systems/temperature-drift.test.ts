@@ -88,7 +88,7 @@ describe('temperatureDriftSystem', () => {
     expect(effects[0].tier).toBe('immediate');
     expect(effects[0].resource).toBe('temperature');
     expect(effects[0].delta).toBeLessThan(0);
-    expect(effects[0].source).toBe('temperature-drift');
+    expect(effects[0].cause).toBe('temperature-drift');
   });
 
   it('returns temperature effect when water is cooler than room', () => {

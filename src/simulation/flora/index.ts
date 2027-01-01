@@ -9,7 +9,8 @@
 
 import { produce } from 'immer';
 import type { SimulationState, Plant } from '../state.js';
-import type { Effect, EffectPart } from '../core/effects.js';
+import type { Caused, LoneCause, PartOf } from '../core/causes.js';
+import type { Effect } from '../core/effects.js';
 import { coverage, createLog, measured, type Happening, type LogSeverity, type LogText } from '../core/logging.js';
 import { mapForms, mapNutrients, NUTRIENT_FORMS, NUTRIENTS, type FormVector, type NutrientForm } from '../core/nutrients.js';
 import { getPpm } from '../resources/index.js';
@@ -112,11 +113,11 @@ export interface FloraProcessingResult {
 const sumForms = (vectors: readonly FormVector[]): FormVector =>
   mapForms((f) => sum(vectors.map((vector) => vector[f])));
 
-const moved = (resource: NutrientForm | 'oxygen' | 'co2' | 'gh' | 'kh', delta: number, source: string, part?: EffectPart): Effect[] =>
-  delta !== 0 ? [{ tier: 'active', resource, delta, source, part }] : [];
+const moved = (resource: NutrientForm | 'oxygen' | 'co2' | 'gh' | 'kh', delta: number, by: Caused): Effect[] =>
+  delta !== 0 ? [{ tier: 'active', resource, delta, ...by }] : [];
 
-const wasted = (waste: Organics, source: string, resource: 'waste' | 'mulm' = 'waste'): Effect[] =>
-  waste.grams !== 0 ? [{ tier: 'active', resource, delta: waste, source }] : [];
+const wasted = (waste: Organics, cause: LoneCause, resource: 'waste' | 'mulm' = 'waste'): Effect[] =>
+  waste.grams !== 0 ? [{ tier: 'active', resource, delta: waste, cause }] : [];
 
 /** The gases the flora's hour runs on. */
 export interface FloraGases {
@@ -240,11 +241,14 @@ export function openFlora(state: SimulationState, carbon: CarbonHour): FloraHour
   const fromBed = sumForms(taken.map(([, bed]) => bed));
   const nitrogen = nutrientsIn(sumForms([...fromWater, fromBed])).nitrate;
   const ghPerNitrogen = nitrogen > 0 ? ghDrawn(nitrogen, resources) / nitrogen : 0;
-  const uptakeBy = (part: EffectPart, drawn: FormVector, uptake: FormVector): Effect[] => [
-    ...NUTRIENT_FORMS.flatMap((f) => moved(f, -drawn[f], 'uptake', part)),
-    ...moved('gh', -ghPerNitrogen * nutrientsIn(uptake).nitrate, 'uptake', part),
-    ...moved('kh', uptakeAlkalinity(uptake), 'uptake', part),
-  ];
+  const uptakeBy = (part: PartOf<'uptake'>, drawn: FormVector, uptake: FormVector): Effect[] => {
+    const by = { cause: 'uptake', part } as const;
+    return [
+      ...NUTRIENT_FORMS.flatMap((f) => moved(f, -drawn[f], by)),
+      ...moved('gh', -ghPerNitrogen * nutrientsIn(uptake).nitrate, by),
+      ...moved('kh', uptakeAlkalinity(uptake), by),
+    ];
+  };
   const uptakeEffects = [
     ...uptakeBy('plants', plantUptake, sumForms([plantUptake, fromBed])),
     ...uptakeBy('algae', algaeUptake, algaeUptake),
@@ -272,12 +276,12 @@ export function openFlora(state: SimulationState, carbon: CarbonHour): FloraHour
     const fixed = carbonGases(sum(steps.map(({ fluxes }) => fluxes.assimilated)));
     const respired = carbonGases(sum(steps.map(({ fluxes }) => totalBurned(fluxes))));
     const gases = [
-      ...moved('co2', -getPpm(fixed.co2, waterVolume), 'photosynthesis'),
-      ...moved('oxygen', getPpm(fixed.oxygen, waterVolume), 'photosynthesis'),
-      ...moved('co2', -getPpm(landed.co2, waterVolume), 'spores'),
-      ...moved('oxygen', getPpm(landed.oxygen, waterVolume), 'spores'),
-      ...moved('co2', getPpm(respired.co2, waterVolume), 'respiration'),
-      ...moved('oxygen', -getPpm(respired.oxygen, waterVolume), 'respiration'),
+      ...moved('co2', -getPpm(fixed.co2, waterVolume), { cause: 'photosynthesis' }),
+      ...moved('oxygen', getPpm(fixed.oxygen, waterVolume), { cause: 'photosynthesis' }),
+      ...moved('co2', -getPpm(landed.co2, waterVolume), { cause: 'spores' }),
+      ...moved('oxygen', getPpm(landed.oxygen, waterVolume), { cause: 'spores' }),
+      ...moved('co2', getPpm(respired.co2, waterVolume), { cause: 'respiration' }),
+      ...moved('oxygen', -getPpm(respired.oxygen, waterVolume), { cause: 'respiration' }),
     ];
     return { gases, settle: () => settle(steps, gases) };
   };

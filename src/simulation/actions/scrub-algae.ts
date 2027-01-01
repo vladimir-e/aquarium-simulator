@@ -60,7 +60,7 @@ export function scrubAlgae(state: SimulationState): ActionResult {
     }
   });
 
-  const effects: Effect[] = [{ tier: 'active', resource: 'waste', delta: addOrganics(...scrubbed), source: 'scrub' }];
+  const effects: Effect[] = [{ tier: 'active', resource: 'waste', delta: addOrganics(...scrubbed), cause: 'keeper' }];
   const removed = scraped.map((kind) => `${glass[kind].toFixed(1)} ${ALGAE[kind].name.toLowerCase()}`);
   return done(applyEffects(newState, effects), `Scrubbed the glass: removed ${removed.join(', ')}`);
 }

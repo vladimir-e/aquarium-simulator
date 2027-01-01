@@ -10,11 +10,11 @@ import type { SimulationState } from '../state.js';
 import {
   isOrganicPool,
   ResourceRegistry,
-  type Habitat,
   type OrganicResourceKey,
   type ResourceKey,
   type ScalarResourceKey,
 } from '../resources/index.js';
+import type { Caused } from './causes.js';
 import { addOrganics, type Organics } from './organics.js';
 import { sum } from './sum.js';
 
@@ -23,9 +23,6 @@ export type { ResourceKey };
 
 export type EffectTier = 'immediate' | 'active' | 'passive';
 
-/** Who or where, of those that share a source: whose uptake, whose gills, which pool's rot, which habitat's nitrifiers. */
-export type EffectPart = 'plants' | 'algae' | 'fish' | 'colonies' | OrganicResourceKey | Habitat;
-
 interface EffectOn<R extends ResourceKey, D> {
   /** Processing tier determines when this effect is applied */
   tier: EffectTier;
@@ -33,15 +30,13 @@ interface EffectOn<R extends ResourceKey, D> {
   resource: R;
   /** Change amount (positive = increase, negative = decrease) */
   delta: D;
-  /** What produced this effect */
-  source: string;
-  part?: EffectPart;
 }
 
-type ScalarEffect = EffectOn<ScalarResourceKey, number>;
+type ScalarEffect = EffectOn<ScalarResourceKey, number> & Caused;
 
-type OrganicEffect = EffectOn<OrganicResourceKey, Organics>;
+type OrganicEffect = EffectOn<OrganicResourceKey, Organics> & Caused;
 
+/** A move of matter into or out of a stock, by what caused it. */
 export type Effect = ScalarEffect | OrganicEffect;
 
 export const isOrganicEffect = (effect: Effect): effect is OrganicEffect => isOrganicPool(effect.resource);

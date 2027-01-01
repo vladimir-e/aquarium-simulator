@@ -108,6 +108,10 @@ export const guildPopulation = (colonies: Colonies, guild: Guild): number =>
 export const TANK_POOLS = ['food', 'waste', 'carrion', 'mulm'] as const;
 export type TankPool = (typeof TANK_POOLS)[number];
 
+/** What hangs in the water, to settle or be strained out of it. */
+export const SUSPENDED_POOLS = ['food', 'waste'] as const;
+export type SuspendedPool = (typeof SUSPENDED_POOLS)[number];
+
 /** Every pool that rots: those, and the debris the filter has trapped. */
 export const ORGANIC_POOLS = [...TANK_POOLS, 'debris'] as const;
 export type OrganicPool = (typeof ORGANIC_POOLS)[number];

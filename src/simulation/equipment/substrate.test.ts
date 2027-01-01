@@ -22,6 +22,7 @@ import {
 } from './substrate.js';
 import { createSimulation, type Resources, type SimulationState } from '../state.js';
 import { getKhMass } from '../resources/helpers.js';
+import type { Cause } from '../core/causes.js';
 import { mapNutrients, NUTRIENTS, ZERO_NUTRIENTS } from '../core/nutrients.js';
 import { sum } from '../core/sum.js';
 import { deltaOf } from '../tests/effects.js';
@@ -129,8 +130,8 @@ describe('substrateUpdate', () => {
     const leaked = calculateBedLeak(state.equipment.substrate.nutrients);
 
     for (const n of NUTRIENTS) {
-      const moved = (source: string): number =>
-        sum(effects.flatMap((effect) => (effect.resource === n && effect.source === source ? [deltaOf(effect)] : [])));
+      const moved = (cause: Cause): number =>
+        sum(effects.flatMap((effect) => (effect.resource === n && effect.cause === cause ? [deltaOf(effect)] : [])));
       expect(moved('substrate-leak')).toBe(leaked[n]);
       expect(next.equipment.substrate.nutrients[n]).toBeCloseTo(
         state.equipment.substrate.nutrients[n] - moved('substrate-leak') - moved('substrate-binding'),
@@ -145,7 +146,7 @@ describe('substrateUpdate', () => {
       for (const n of NUTRIENTS) draft.equipment.substrate.nutrients[n] = 0;
     });
 
-    expect(substrateUpdate(spent).effects.some((effect) => effect.source === 'substrate-leak')).toBe(false);
+    expect(substrateUpdate(spent).effects.some((effect) => effect.cause === 'substrate-leak')).toBe(false);
   });
 });
 

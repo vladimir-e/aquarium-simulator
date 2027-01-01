@@ -413,7 +413,7 @@ describe('processEquipment', () => {
     });
 
     const nitrate = processEquipment(state).effects.find(
-      (effect) => effect.source === 'auto-doser' && effect.resource === 'nitrate'
+      (effect) => effect.cause === 'auto-doser' && effect.resource === 'nitrate'
     );
     expect(nitrate?.delta).toBe(2 * FERTILIZER_FORMULA.nitrate);
   });

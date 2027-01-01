@@ -9,7 +9,7 @@ import { carryOn, lifeOf } from '../hands/keeping.js';
 import { carried, handled } from '../tank/tank.js';
 import type { LabTank, Reach } from '../terms.js';
 import { fishOf, labTankOf, tankOf } from '../testing.js';
-import { TALLIED, stepBegan, type Causes, type Tallied } from './days.js';
+import { TALLIED, columnsOf, stepBegan, type Causes, type Tallied } from './days.js';
 import { MOVED_DAYS, SAMPLE_EVERY } from './sampling.js';
 
 /** The reading each stock of the water is recorded under, and what one of the stock comes to in it. */
@@ -128,7 +128,7 @@ describe('what fed and drained each stock, sample by sample', () => {
   it('is the same however the hours are run', () => {
     const [once, often] = [on(BUILT, 30), on(BUILT, 1, 1, 7, 12, 9)];
     expect(often.days.ticks).toEqual(once.days.ticks);
-    for (const [cause, column] of Object.entries(once.days.moved.oxygen.drains)) column.forEach((amount, i) => expect(Math.abs(often.days.moved.oxygen.drains[cause]![i]! - amount)).toBeLessThanOrEqual(1e-4 * amount));
+    for (const [cause, column] of columnsOf(once.days.moved.oxygen.drains)) column.forEach((amount, i) => expect(Math.abs(often.days.moved.oxygen.drains[cause]![i]! - amount)).toBeLessThanOrEqual(1e-4 * amount));
   });
 
   it('keeps no more digits of a day lived here than of one a tank came with', () => {

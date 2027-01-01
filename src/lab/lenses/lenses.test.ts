@@ -4,12 +4,11 @@ import { openKeeper } from '../../keeper/index.js';
 import { PRESETS } from '../../presets/index.js';
 import { ledger, passHour } from '../../readings/index.js';
 import { GAUGES } from '../bands/gauges.js';
-import { STOCKS, type LastHour } from '../run/hour.js';
+import { STOCKS, causeOf, type LastHour } from '../run/hour.js';
 import { freshTank } from '../grow/fresh.js';
 import type { LabTank } from '../terms.js';
 import { BUSY, hourFrom } from '../testing.js';
 import { AMOUNTS } from './amounts.js';
-import { CAUSES, causeOf } from './causes.js';
 import { flowsOf, widthsOf } from './flows.js';
 import { JUDGED } from './judging.js';
 import { LENSES, LENS_IDS, lensFor, lensOf } from './lenses.js';
@@ -40,7 +39,7 @@ it('every figure that can be wrong is wrong in one lens', () => {
 });
 
 it('nitrogen is told by its own weight: what leaves one of its forms is what the next takes in', () => {
-  const amount = (hour: LastHour, stock: 'ammonia' | 'nitrite' | 'nitrate', side: 'feeds' | 'drains', guild: string): number =>
+  const amount = (hour: LastHour, stock: 'ammonia' | 'nitrite' | 'nitrate', side: 'feeds' | 'drains', guild: 'aob' | 'nob'): number =>
     sum(hour.ledgers[stock][side].filter(({ cause }) => cause === `nitrogen-cycle-${guild}`).map((row) => row.amount)) * AMOUNTS[stock].per(1);
   const burning = HOURS.filter(({ hour }) => amount(hour, 'nitrite', 'drains', 'nob') > 0);
   expect(burning.length).toBeGreaterThan(0);
@@ -49,11 +48,6 @@ it('nitrogen is told by its own weight: what leaves one of its forms is what the
     const made = amount(hour, 'nitrite', 'feeds', 'aob') + amount(hour, 'nitrate', 'feeds', 'aob');
     expect(made / amount(hour, 'ammonia', 'drains', 'aob')).toBeCloseTo(1, 6);
   }
-});
-
-it('every cause has its words', () => {
-  const unknown = HOURS.flatMap(({ hour }) => STOCKS.flatMap((stock) => [...hour.ledgers[stock].feeds, ...hour.ledgers[stock].drains])).filter((row) => !(causeOf(row) in CAUSES));
-  expect([...new Set(unknown.map(causeOf))]).toEqual([]);
 });
 
 describe.each(LENS_IDS)('the %s lens', (id) => {

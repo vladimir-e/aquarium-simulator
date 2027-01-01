@@ -34,6 +34,7 @@
  * flow, whose oxygen they share with the debris rotting among them.
  */
 
+import type { Caused } from '../core/causes.js';
 import type { Effect } from '../core/effects.js';
 import type { Resources, SimulationState } from '../state.js';
 import {
@@ -856,25 +857,27 @@ export function nitrification(
 ): Effect[] {
   const { resources } = state;
   const effects: Effect[] = [];
-  const push = (source: string, resource: ScalarResourceKey, delta: number, part?: Habitat): void => {
-    if (delta !== 0) effects.push({ tier: 'passive', resource, delta, source, part });
+  const push = (by: Caused, resource: ScalarResourceKey, delta: number): void => {
+    if (delta !== 0) effects.push({ tier: 'passive', resource, delta, ...by });
   };
 
   for (const habitat of HABITATS) {
     const { ammonia, nitrite, oxygen } = hour.taken[habitat];
-    push('nitrogen-cycle-aob', 'ammonia', -ammonia, habitat);
-    push('nitrogen-cycle-aob', 'nitrite', ammonia * NH3_TO_NO2_MASS_RATIO, habitat);
-    push('nitrogen-cycle-aob', 'oxygen', -getPpm(oxygen.aob, resources.water), habitat);
-    push('nitrogen-cycle-aob', 'kh', alkalinityMoved(ammonia / MW_NH3, PROTONS_PER_N.nitrify), habitat);
-    push('nitrogen-cycle-nob', 'nitrite', -nitrite, habitat);
-    push('nitrogen-cycle-nob', 'nitrate', nitrite * NO2_TO_NO3_MASS_RATIO, habitat);
-    push('nitrogen-cycle-nob', 'oxygen', -getPpm(oxygen.nob, resources.water), habitat);
+    const aob = { cause: 'nitrogen-cycle-aob', part: habitat } as const;
+    const nob = { cause: 'nitrogen-cycle-nob', part: habitat } as const;
+    push(aob, 'ammonia', -ammonia);
+    push(aob, 'nitrite', ammonia * NH3_TO_NO2_MASS_RATIO);
+    push(aob, 'oxygen', -getPpm(oxygen.aob, resources.water));
+    push(aob, 'kh', alkalinityMoved(ammonia / MW_NH3, PROTONS_PER_N.nitrify));
+    push(nob, 'nitrite', -nitrite);
+    push(nob, 'nitrate', nitrite * NO2_TO_NO3_MASS_RATIO);
+    push(nob, 'oxygen', -getPpm(oxygen.nob, resources.water));
   }
 
   for (const { key, growth, death, drift } of colonyHour(hour, resources, quarters, resources)) {
-    push('nitrogen-cycle-growth', key, growth);
-    push('nitrogen-cycle-death', key, -death);
-    push('nitrogen-cycle-drift', key, drift);
+    push({ cause: 'nitrogen-cycle-growth' }, key, growth);
+    push({ cause: 'nitrogen-cycle-death' }, key, -death);
+    push({ cause: 'nitrogen-cycle-drift' }, key, drift);
   }
   return effects;
 }

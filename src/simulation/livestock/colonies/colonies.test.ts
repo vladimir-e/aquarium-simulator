@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { produce } from 'immer';
 import { createSimulation, type Colony, type Fish, type SimulationState } from '../../state.js';
 import { ZERO_TOXINS } from '../toxins.js';
+import type { Cause } from '../../core/causes.js';
 import { addOrganics, NO_ORGANICS, portion } from '../../core/organics.js';
 import { calciteSaturation } from '../../core/carbonate.js';
 import { getGhMass, getKhMass } from '../../resources/helpers.js';
@@ -194,7 +195,7 @@ describe('a colony in the tank', () => {
     const at = (condition: number): SimulationState =>
       tank([{ ...stockColony('pest_snail', 100), condition }], (draft) => void (draft.resources.kh = -100 * draft.resources.water));
     const thinned = runHour(at(30));
-    const bodies = thinned.livestock.effects.find((effect) => effect.source === 'colony-death');
+    const bodies = thinned.livestock.effects.find((effect) => effect.cause === 'colony-death');
     expect(heads(thinned.end)).toBeLessThan(100);
     expect(bodies).toMatchObject({ resource: 'carrion' });
 
@@ -309,7 +310,7 @@ describe('animals dying whole', () => {
     const fed = colonyOrganics(colony).grams + sum(Object.values(eaten).map(({ grams }) => grams));
     const bodies = sum(
       hour.effects.flatMap((effect) =>
-        effect.source === 'colony-death' && effect.resource === 'carrion' ? [effect.delta.grams] : []
+        effect.cause === 'colony-death' && effect.resource === 'carrion' ? [effect.delta.grams] : []
       )
     );
     const fishGut = end.fish[0].gut.grams - hour.hours[0].fish.gut.grams;
@@ -499,7 +500,7 @@ describe('fish hunting a colony', () => {
     expect(swallowed).toBeCloseTo((taken.grams * cleared[0]) / sum(cleared), 12);
 
     const left = sum(
-      hour.effects.flatMap((e) => (e.resource === 'carrion' && ['fish-death', 'colony-death'].includes(e.source) ? [e.delta.grams] : []))
+      hour.effects.flatMap((e) => (e.resource === 'carrion' && ['fish-death', 'colony-death'].includes(e.cause) ? [e.delta.grams] : []))
     );
     const bodies = sum(hour.hours.slice(1).map(({ fish: dead }) => fishOrganics(dead) + dead.gut.grams));
     const colonyLost = addOrganics(colonyOrganics(colony), taken, ...Object.values(eaten)).grams - colonyOrganics(next!).grams;
@@ -520,8 +521,8 @@ describe('fish hunting a colony', () => {
         })
       );
       expect(end.fish.map(({ id }) => id)).toEqual(['angel']);
-      const wasted = (source: string): number =>
-        sum(hour.effects.flatMap((e) => (e.source === source && e.resource === 'carrion' ? [e.delta.grams] : [])));
+      const wasted = (cause: Cause): number =>
+        sum(hour.effects.flatMap((e) => (e.cause === cause && e.resource === 'carrion' ? [e.delta.grams] : [])));
       const found = {
         swallowed: end.fish[0].gut.grams - hour.hours[0].fish.gut.grams,
         fry: fishOrganics(hour.hours[1].fish),

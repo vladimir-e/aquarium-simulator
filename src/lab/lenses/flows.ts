@@ -1,7 +1,6 @@
-import type { LedgerRow } from '../../readings/index.js';
 import type { GaugeId } from '../bands/gauges.js';
-import type { LastHour, Stock } from '../run/hour.js';
-import { causeOf, sayCause } from './causes.js';
+import { causeOf, type LastHour, type Row, type Stock } from '../run/hour.js';
+import { sayCause } from './causes.js';
 import type { FlowSpec, Lens, FlowSide } from './lenses.js';
 
 /** One ribbon: what the ledgers' rows it gathers come to, in the stock's own unit. */
@@ -28,15 +27,15 @@ export interface HourFlows {
 /** Under this share of a side a flow is folded into the rest of it. */
 const LEAST_SHARE = 0.1;
 
-const sum = (rows: readonly LedgerRow[]): number => rows.reduce((total, { amount }) => total + amount, 0);
+const sum = (rows: readonly Row[]): number => rows.reduce((total, { amount }) => total + amount, 0);
 
 /** What of one side of a ledger a flow gathers. */
-const gathers = ({ of }: FlowSpec, row: LedgerRow): boolean => of.includes(row.cause) || of.includes(causeOf(row));
+const gathers = ({ of }: FlowSpec, row: Row): boolean => of.includes(row.cause) || of.includes(causeOf(row));
 
 export const touches = (spec: FlowSpec, stock: Stock, side: FlowSide): boolean =>
   (spec.stock === stock && spec.side === side) || (spec.also?.stock === stock && spec.also.side === side);
 
-const amountOf = (spec: FlowSpec, rows: readonly LedgerRow[]): number => sum(rows.filter((row) => gathers(spec, row)));
+const amountOf = (spec: FlowSpec, rows: readonly Row[]): number => sum(rows.filter((row) => gathers(spec, row)));
 
 /** What a flow moved in an hour, whichever of its two stocks it is asked about: the figure on its ribbon. */
 export const flowIn = (spec: FlowSpec, { ledgers }: LastHour): Flow => ({ spec, amount: amountOf(spec, ledgers[spec.stock][spec.side]) });

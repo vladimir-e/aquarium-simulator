@@ -87,7 +87,7 @@ describe('a cycled tank', () => {
     const grown = (state: SimulationState): SimulationState => holding(state, { nitrosomonas: 0.4, nob: 0.5 });
     const wasted = (grams: number): SimulationState => produce(empty, (draft) => void (draft.resources.waste = atRecipe(grams)));
     const released = (state: SimulationState): number =>
-      runHour(state).transfers.reduce((mg, { resource, source, delta }) => (resource === 'ammonia' && source === 'decomposition' ? mg + (delta as number) : mg), 0);
+      runHour(state).transfers.reduce((mg, { resource, cause, delta }) => (resource === 'ammonia' && cause === 'decomposition' ? mg + (delta as number) : mg), 0);
 
     const meal = fedWith(3);
     const lasting = wasted(released(meal) / released(wasted(1)));
@@ -124,7 +124,7 @@ describe('a cycled tank', () => {
     const minted = hour.transfers.find(({ resource, part }) => resource === 'ammonia' && part === 'food')!;
     const taking = (share: number): Hour => ({
       ...hour,
-      transfers: [...hour.transfers, { ...minted, source: 'flora', part: undefined, delta: -share * (minted.delta as number) } as Effect],
+      transfers: [...hour.transfers, { ...minted, cause: 'uptake', part: 'plants', delta: -share * (minted.delta as number) } as Effect],
     });
     expect(isCycled(fed, taking(0))).toBe(false);
     expect(isCycled(fed, taking(1))).toBe(true);
@@ -134,7 +134,7 @@ describe('a cycled tank', () => {
   it('is a Nitrosomonas-led one only where its nitrite comes to rest under the line', () => {
     const nitriteAtRest = (state: SimulationState): number => {
       const { living, oxygen, transfers } = runHour(state);
-      const load = transfers.reduce((sum, { resource, source, delta }) => (resource === 'ammonia' && source !== 'nitrogen-cycle-aob' ? sum + (delta as number) : sum), 0);
+      const load = transfers.reduce((sum, { resource, cause, delta }) => (resource === 'ammonia' && cause !== 'nitrogen-cycle-aob' ? sum + (delta as number) : sum), 0);
       let [ammonia, nitrite] = [0, 0];
       for (let hour = 0; hour < 24 * 120; hour++) {
         ammonia += load;

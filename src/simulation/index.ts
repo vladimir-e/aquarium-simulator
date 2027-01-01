@@ -128,7 +128,8 @@ export { MW_N, MW_NH3, MW_NO2, MW_NO3 } from './core/chemistry.js';
 // Carbonate chemistry
 export { calciteSaturation, carbonatePh, getPh, inorganicCarbon, usableCarbon } from './core/carbonate.js';
 
-export type { Effect, EffectPart, EffectTier } from './core/effects.js';
+export { CAUSES, type Cause, type Caused, type EffectPart, type LoneCause, type PartOf } from './core/causes.js';
+export type { Effect, EffectTier } from './core/effects.js';
 export { applyEffects, organicPool } from './core/effects.js';
 export {
   NO_ORGANICS,

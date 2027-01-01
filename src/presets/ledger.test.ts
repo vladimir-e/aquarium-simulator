@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
+  type Cause,
   applyAction,
   atRecipe,
   createSimulation,
@@ -27,7 +28,7 @@ const net = ({ feeds, drains }: Ledger): number => total(feeds) - total(drains);
 /** How far a ledger is from closing, against the largest figure in it. */
 const gap = (read: Ledger): number =>
   Math.abs(net(read) - (read.after - read.before)) / Math.max(1, read.before, read.after, total(read.feeds), total(read.drains));
-const parts = (rows: readonly LedgerRow[], cause: string): (string | undefined)[] =>
+const parts = (rows: readonly LedgerRow[], cause: Cause): (string | undefined)[] =>
   rows.filter((row) => row.cause === cause).map(({ part }) => part).sort();
 
 const { state: start, keeper } = openPreset('community');
@@ -108,7 +109,7 @@ describe('a ledger of what rots, is trapped and is eaten', () => {
     ...state,
     equipment: { ...state.equipment, filter: { ...state.equipment.filter, enabled } },
   });
-  const amount = (rows: readonly LedgerRow[], cause: string, part?: string): number =>
+  const amount = (rows: readonly LedgerRow[], cause: Cause, part?: string): number =>
     rows.find((row) => row.cause === cause && row.part === part)?.amount ?? 0;
   const hour = passHour(littered);
 
@@ -177,7 +178,7 @@ describe('a ledger of what rots, is trapped and is eaten', () => {
 
 describe('a ledger of the bed', () => {
   const entries = Object.entries(BED_STOCKS) as [keyof typeof BED_STOCKS, (typeof BED_STOCKS)[keyof typeof BED_STOCKS]][];
-  const amount = (rows: readonly LedgerRow[], cause: string): number => rows.find((row) => row.cause === cause)?.amount ?? 0;
+  const amount = (rows: readonly LedgerRow[], cause: Cause): number => rows.find((row) => row.cause === cause)?.amount ?? 0;
 
   it('draws what the plants’ roots took, beside what leaked', () => {
     const { state } = openPreset('low-tech-planted');
@@ -220,7 +221,7 @@ describe('a ledger of the bed', () => {
 
   it('leaves in the open what nothing names', () => {
     const hour = passHour(bare);
-    const bed = ledger('bedPhosphate', { ...hour, transfers: hour.transfers.filter(({ source }) => source !== 'substrate-binding') });
+    const bed = ledger('bedPhosphate', { ...hour, transfers: hour.transfers.filter(({ cause }) => cause !== 'substrate-binding') });
     expect(bed.drains).toEqual([]);
     expect(bed.unaccounted).toBe(bed.after - bed.before);
   });

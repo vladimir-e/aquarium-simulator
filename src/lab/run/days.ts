@@ -1,9 +1,9 @@
 import type { SimulationState } from '../../index.js';
-import { KEEPER_HOUR, SAMPLE_HOUR, doChore, lastDue, type Keeper } from '../../keeper/index.js';
-import { ledger, type LedgerRow, type LedgerStock, type PassedHour } from '../../readings/index.js';
+import { KEEPER_HOUR, SAMPLE_HOUR, doChore, lastDue, type Chore, type Keeper } from '../../keeper/index.js';
+import { ledger, type LedgerStock, type PassedHour } from '../../readings/index.js';
 import { DAY } from '../figures.js';
 import type { HandId } from '../terms.js';
-import { HAND, STOCKS, actAsHour, type Stock } from './hour.js';
+import { HAND, STOCKS, actAsHour, causeOf, type CauseName, type Stock } from './hour.js';
 import { MOVED_DAYS, SAMPLE_EVERY } from './sampling.js';
 
 /** The bacteria as they are read, each the sum of what the engine keeps by where it lives. */
@@ -25,8 +25,16 @@ const LEDGERS_OF: Record<Tallied, readonly LedgerStock[]> = { ...(Object.fromEnt
 export const TALLIED = Object.keys(LEDGERS_OF) as Tallied[];
 const LEDGERS = [...new Set(Object.values(LEDGERS_OF).flat())];
 
+/** Something done to a tank, by whoever did it. */
+export type DeedName = `keeper/${Chore['type']}` | `${typeof HAND}/${HandId}`;
+
+/** What a step is totalled by. */
+export type Entered = CauseName | DeedName;
+
 /** Amounts by cause and part, a column of steps each, in the engine's unit and never under 0. */
-export type Causes = Record<string, number[]>;
+export type Causes = Partial<Record<Entered, number[]>>;
+
+export const columnsOf = (causes: Causes): [Entered, number[]][] => Object.entries(causes) as [Entered, number[]][];
 
 /**
  * What fed and drained every stock over the last days, step by step, oldest
@@ -67,32 +75,29 @@ function openStep({ ticks, moved }: Days, tick: number): void {
   for (const sides of Object.values(moved)) for (const side of SIDES) for (const column of Object.values(sides[side])) column.push(0);
 }
 
-/** Rows of each ledger, a drain's amount under 0. */
-type Moved = Map<LedgerStock, LedgerRow[]>;
+/** What moved each stock, a drain's amount under 0. */
+type Moved = Map<LedgerStock, { name: Entered; amount: number }[]>;
 
 const ledgersOf = (passed: PassedHour): Moved =>
   new Map(
     LEDGERS.map((stock) => {
       const { feeds, drains } = ledger(stock, passed);
-      return [stock, [...feeds, ...drains.map((row) => ({ ...row, amount: -row.amount }))]];
+      return [stock, [...feeds.map((row) => ({ name: causeOf(row), amount: row.amount })), ...drains.map((row) => ({ name: causeOf(row), amount: -row.amount }))]];
     })
   );
 
 /** What one thing done to a tank moved, under the name it goes by. */
-function doneBetween(before: SimulationState, after: SimulationState, cause: string): Moved {
+function doneBetween(before: SimulationState, after: SimulationState, name: Entered): Moved {
   const done = ledgersOf(actAsHour(before, after));
-  return new Map([...done].map(([stock, rows]) => [stock, rows.map((row) => ({ ...row, cause }))]));
+  return new Map([...done].map(([stock, rows]) => [stock, rows.map(({ amount }) => ({ name, amount }))]));
 }
 
 /** Enters what was moved into the step going on. What passed between the places of one stock comes to nothing. */
 function enter({ ticks, moved: totals }: Days, moved: Moved): void {
   for (const of of TALLIED) {
-    const signed = new Map<string, number>();
+    const signed = new Map<Entered, number>();
     for (const stock of LEDGERS_OF[of]) {
-      for (const { cause, part, amount } of moved.get(stock)!) {
-        const name = part ? `${cause}/${part}` : cause;
-        signed.set(name, (signed.get(name) ?? 0) + amount);
-      }
+      for (const { name, amount } of moved.get(stock)!) signed.set(name, (signed.get(name) ?? 0) + amount);
     }
     for (const [name, amount] of signed) {
       if (amount === 0) continue;
@@ -143,7 +148,7 @@ export function joinDays(earlier: Days, later: Days): Days {
     ticks: ticks.slice(from),
     moved: eachSide((of, side) => {
       const [a, b] = [earlier.moved[of][side], later.moved[of][side]];
-      const names = [...new Set([...Object.keys(a), ...Object.keys(b)])];
+      const names = [...new Set([...columnsOf(a), ...columnsOf(b)].map(([name]) => name))];
       const columns = names.map((name) => [name, joined(a[name] ?? zeros(earlier.ticks.length), b[name] ?? zeros(later.ticks.length))] as const);
       return Object.fromEntries(columns.filter(([, column]) => column.some((amount) => amount !== 0)));
     }),

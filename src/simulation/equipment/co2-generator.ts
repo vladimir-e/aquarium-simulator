@@ -92,7 +92,7 @@ export function co2GeneratorUpdate(state: SimulationState): Co2GeneratorUpdateRe
       tier: 'active',
       resource: 'co2',
       delta: co2Injection,
-      source: 'co2-generator',
+      cause: 'co2-generator',
     },
   ];
 

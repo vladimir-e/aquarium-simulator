@@ -60,7 +60,7 @@ describe('co2GeneratorUpdate', () => {
       expect.objectContaining({
         tier: 'active',
         resource: 'co2',
-        source: 'co2-generator',
+        cause: 'co2-generator',
         delta: calculateCo2Injection(2, 100),
       }),
     ]);

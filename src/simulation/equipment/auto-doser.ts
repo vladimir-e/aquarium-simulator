@@ -126,28 +126,28 @@ export function autoDoserUpdate(state: SimulationState): AutoDoserUpdateResult {
     tier: 'active',
     resource: 'nitrate',
     delta: nutrients.nitrate,
-    source: 'auto-doser',
+    cause: 'auto-doser',
   });
 
   effects.push({
     tier: 'active',
     resource: 'phosphate',
     delta: nutrients.phosphate,
-    source: 'auto-doser',
+    cause: 'auto-doser',
   });
 
   effects.push({
     tier: 'active',
     resource: 'potassium',
     delta: nutrients.potassium,
-    source: 'auto-doser',
+    cause: 'auto-doser',
   });
 
   effects.push({
     tier: 'active',
     resource: 'iron',
     delta: nutrients.iron,
-    source: 'auto-doser',
+    cause: 'auto-doser',
   });
 
   // Update state to mark as dosed today

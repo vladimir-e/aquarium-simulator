@@ -4,6 +4,7 @@
  */
 
 import { produce } from 'immer';
+import type { LoneCause } from '../core/causes.js';
 import type { Effect } from '../core/effects.js';
 import type { Resources, SimulationState } from '../state.js';
 import { mapNutrients, NUTRIENTS, ZERO_NUTRIENTS, type Nutrient, type NutrientVector } from '../core/nutrients.js';
@@ -306,8 +307,8 @@ export function substrateUpdate(state: SimulationState): SubstrateUpdateResult {
   const leaked = calculateBedLeak(substrate.nutrients);
 
   const effects: Effect[] = [];
-  const push = (resource: 'kh' | 'gh' | Nutrient, delta: number, source: string): void => {
-    if (delta !== 0) effects.push({ tier: 'immediate', resource, delta, source });
+  const push = (resource: 'kh' | 'gh' | Nutrient, delta: number, cause: LoneCause): void => {
+    if (delta !== 0) effects.push({ tier: 'immediate', resource, delta, cause });
   };
   for (const n of NUTRIENTS) {
     push(n, leaked[n], 'substrate-leak');

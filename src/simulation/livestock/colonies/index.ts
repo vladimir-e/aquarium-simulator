@@ -172,11 +172,11 @@ export function openColonies(
     const film = serve(asks('film'), pools.film);
 
     const effects = [
-      ...poolEffect('waste', scaleOrganics(addOrganics(...waste), -1), 'grazing'),
-      ...poolEffect('mulm', scaleOrganics(addOrganics(...mulm), -1), 'grazing'),
-      ...poolEffect('debris', scaleOrganics(addOrganics(...debris), -1), 'grazing'),
+      ...poolEffect('waste', scaleOrganics(addOrganics(...waste), -1), { cause: 'grazing' }),
+      ...poolEffect('mulm', scaleOrganics(addOrganics(...mulm), -1), { cause: 'grazing' }),
+      ...poolEffect('debris', scaleOrganics(addOrganics(...debris), -1), { cause: 'grazing' }),
       ...hours.flatMap(({ feces, lost, excreted, burned }) => [
-        ...poolEffect('waste', addOrganics(feces, lost), 'colony-metabolism'),
+        ...poolEffect('waste', addOrganics(feces, lost), { cause: 'colony-metabolism' }),
         ...excretionEffects(excreted, water, 'colony-digestion', 'colonies'),
         ...burnEffects(burned, water, 'colony-respiration', 'colonies'),
       ]),
@@ -229,7 +229,7 @@ export function openColonies(
             draft.logs.push(createLog(draft.tick, 'simulation', 'warning', `${name} colony died out`, 'colony-died'));
           }
         }),
-        effects: poolEffect('carrion', addOrganics(NO_ORGANICS, ...settled.map(({ remains }) => remains)), 'colony-death'),
+        effects: poolEffect('carrion', addOrganics(NO_ORGANICS, ...settled.map(({ remains }) => remains)), { cause: 'colony-death' }),
         hours: settled,
         catches: settled.flatMap(({ catches }) => catches),
       };

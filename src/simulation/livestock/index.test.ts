@@ -7,6 +7,7 @@ import { TOXINS, type Toxin } from './toxins.js';
 import { produce } from 'immer';
 import type { Fish } from '../state.js';
 import { burn, excrete, fishPace } from '../systems/metabolism.js';
+import type { Cause } from '../core/causes.js';
 import { portion } from '../core/organics.js';
 import { calculateO2Saturation } from '../core/gases.js';
 import { getPpm } from '../resources/index.js';
@@ -32,9 +33,9 @@ function makeState(fish: Fish[] = []): SimulationState {
   });
 }
 
-const effectOf = (result: ReturnType<typeof processLivestock>, resource: string, source?: string): number =>
+const effectOf = (result: ReturnType<typeof processLivestock>, resource: string, cause?: Cause): number =>
   result.effects
-    .filter((e) => e.resource === resource && (source === undefined || e.source === source))
+    .filter((e) => e.resource === resource && (cause === undefined || e.cause === cause))
     .reduce((sum, e) => sum + deltaOf(e), 0);
 
 describe('processLivestock', () => {
@@ -58,7 +59,7 @@ describe('processLivestock', () => {
     const result = processLivestock(makeState([makeFish({ id: 'a' }), makeFish({ id: 'b', size: 40 })]));
 
     expect(effectOf(result, 'food')).toBeLessThan(0);
-    expect(result.effects.find((e) => e.resource === 'waste' && e.source === 'fish-metabolism')?.delta).toEqual(result.feces);
+    expect(result.effects.find((e) => e.resource === 'waste' && e.cause === 'fish-metabolism')?.delta).toEqual(result.feces);
     expect(result.feces.grams).toBeGreaterThan(0);
     expect(result.excreted.grams).toBeGreaterThan(0);
     const { water } = makeState().resources;
@@ -72,8 +73,8 @@ describe('processLivestock', () => {
 
   it('turns a burn or a meal’s excess into gill ammonia, minerals, an oxygen draw and CO2', () => {
     for (const effects of [
-      burnEffects(0.01, 100, 'x', 'fish'),
-      excretionEffects(portion(FISH_COMPOSITION, 0.01), 100, 'x', 'fish'),
+      burnEffects(0.01, 100, 'fish-respiration', 'fish'),
+      excretionEffects(portion(FISH_COMPOSITION, 0.01), 100, 'fish-respiration', 'fish'),
     ]) {
       expect(effects.map((e) => e.resource)).toEqual(
         expect.arrayContaining(['ammonia', 'kh', 'phosphate', 'potassium', 'iron', 'oxygen', 'co2'])

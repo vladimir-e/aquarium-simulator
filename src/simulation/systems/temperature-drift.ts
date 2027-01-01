@@ -84,7 +84,7 @@ export const temperatureDriftSystem = {
         tier: 'immediate',
         resource: 'temperature',
         delta: drift,
-        source: 'temperature-drift',
+        cause: 'temperature-drift',
       },
     ];
   },

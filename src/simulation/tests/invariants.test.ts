@@ -1018,7 +1018,7 @@ describe('carbon mass', () => {
       const settled = settleEnvironment(inert);
       const { state } = settled;
       const crossing = surfaceExchange(state.resources, gasHours(state), netSource(settled.held));
-      const exchanged = netSource(crossing.filter((effect) => effect.source === 'gas-exchange-co2')).co2;
+      const exchanged = netSource(crossing.filter((effect) => effect.cause === 'gas-exchange-co2')).co2;
       expect(exchanged).toBeLessThan(0);
       expect(carbonIn(tick(inert)) - carbonIn(inert)).toBeCloseTo((exchanged * inert.resources.water) / C_TO_CO2_MASS_RATIO / 1000, 12);
     });

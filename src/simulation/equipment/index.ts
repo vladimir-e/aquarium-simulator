@@ -187,7 +187,7 @@ function bicarbonateFreed({ resources: { co2, kh, water } }: SimulationState, ef
   const moved = sum(effects.flatMap((effect) => (effect.resource === 'kh' ? [effect.delta] : [])));
   if (moved === 0) return [];
   const delta = boundCarbon(co2, getDkh(kh, water)) - boundCarbon(co2, getDkh(kh + moved, water));
-  return [{ tier: 'active', resource: 'co2', delta, source: 'bicarbonate' }];
+  return [{ tier: 'active', resource: 'co2', delta, cause: 'bicarbonate' }];
 }
 
 /**

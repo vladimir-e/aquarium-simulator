@@ -223,18 +223,18 @@ export function hardscapeUpdate(state: SimulationState): HardscapeUpdateResult {
   const effects: Effect[] = [];
   if (dissolved !== 0) {
     effects.push(
-      { tier: 'immediate', resource: 'kh', delta: dissolved, source: 'calcite' },
-      { tier: 'immediate', resource: 'gh', delta: dissolved, source: 'calcite' },
+      { tier: 'immediate', resource: 'kh', delta: dissolved, cause: 'calcite' },
+      { tier: 'immediate', resource: 'gh', delta: dissolved, cause: 'calcite' },
       {
         tier: 'active',
         resource: 'co2',
         delta: getPpm(dissolved * CO2_PER_CALCITE, state.resources.water),
-        source: 'calcite',
+        cause: 'calcite',
       }
     );
   }
   if (acid > 0) {
-    effects.push({ tier: 'immediate', resource: 'kh', delta: -acid, source: 'driftwood-acid' });
+    effects.push({ tier: 'immediate', resource: 'kh', delta: -acid, cause: 'driftwood-acid' });
   }
 
   return {

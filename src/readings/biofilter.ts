@@ -32,7 +32,7 @@ function mealOverDay({ living, oxygen }: Hour): number {
 function ammoniaLoad(hour: Hour): number {
   const meal = mealOverDay(hour);
   const arriving = hour.transfers.map((effect) => {
-    if (effect.resource !== 'ammonia' || effect.source === 'nitrogen-cycle-aob') return 0;
+    if (effect.resource !== 'ammonia' || effect.cause === 'nitrogen-cycle-aob') return 0;
     return effect.part === 'food' ? effect.delta * meal : effect.delta;
   });
   return Math.max(0, sum(arriving));

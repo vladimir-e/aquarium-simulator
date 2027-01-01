@@ -57,7 +57,7 @@ describe('autoDoserUpdate', () => {
     expect(result.state.equipment.autoDoser.dosedToday).toBe(true);
     for (const nutrient of NUTRIENTS) {
       const effect = result.effects.find((e) => e.resource === nutrient);
-      expect(effect).toMatchObject({ source: 'auto-doser', delta: 3 * FERTILIZER_FORMULA[nutrient] });
+      expect(effect).toMatchObject({ cause: 'auto-doser', delta: 3 * FERTILIZER_FORMULA[nutrient] });
     }
   });
 

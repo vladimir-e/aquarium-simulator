@@ -32,6 +32,7 @@ import { freeCarbon } from '../tests/carbon.js';
 import { nonFinitePaths } from '../tests/leaves.js';
 import { floraHour, floraTank, hoursUntil, litDay, runFlora } from '../tests/flora.js';
 import { HOURS_PER_DAY } from '../core/clock.js';
+import type { Cause } from '../core/causes.js';
 import type { Effect } from '../core/effects.js';
 import { C_TO_CO2_MASS_RATIO, CH2O_TO_C_MASS_RATIO, MG_PER_G } from '../core/chemistry.js';
 const LITRES = 100;
@@ -41,9 +42,9 @@ const LIT_PAR = 2 * Math.max(...Object.values(PLANT_SPECIES_DATA).map((species) 
 const LIT = { light: LIT_PAR, lightByHour: litDay(LIT_PAR).day };
 const UNLIT = { light: 0, lightByHour: new Array(24).fill(0) };
 
-const total = (effects: readonly Effect[], resource: string, source?: string): number =>
+const total = (effects: readonly Effect[], resource: string, cause?: Cause): number =>
   effects
-    .filter((e) => e.resource === resource && (source === undefined || e.source === source))
+    .filter((e) => e.resource === resource && (cause === undefined || e.cause === cause))
     .reduce((sum, e) => sum + deltaOf(e), 0);
 
 const sword = (o: Partial<Omit<Plant, 'budget'>> & { size?: number } = {}): Plant =>
@@ -245,7 +246,7 @@ describe('processFlora — plants', () => {
       draft.resources.nitrate = 100 * 1000 * LITRES;
     });
     const result = floraHour(state);
-    const [remains] = result.effects.flatMap((e) => (e.resource === 'waste' && e.source === 'plant-death' ? [e.delta] : []));
+    const [remains] = result.effects.flatMap((e) => (e.resource === 'waste' && e.cause === 'plant-death' ? [e.delta] : []));
     expect(result.state.plants).toHaveLength(0);
     expect(result.state.logs.at(-1)!.event).toBe('plant-died');
     expect(remains.nutrients.phosphate).toBeGreaterThan(

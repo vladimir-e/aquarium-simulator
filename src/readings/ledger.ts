@@ -4,8 +4,9 @@ import {
   organicPool,
   raiseAlerts,
   runHour,
+  type Cause,
+  type Caused,
   type Effect,
-  type EffectPart,
   type NutrientVector,
   type ResourceKey,
   type SimulationState,
@@ -37,13 +38,11 @@ export interface PassedHour {
   after: SimulationState;
 }
 
-export interface LedgerRow {
-  /** The transfers' source; `keeper` for what was done to the tank before the hour ran, `root-uptake` for what roots took from the bed. */
-  cause: string;
-  part?: EffectPart;
+/** What one cause moved: its transfers, or for `keeper` what was done to the tank before the hour ran, and for `root-uptake` what roots took from the bed. */
+export type LedgerRow = Caused & {
   /** In the stock's unit, over 0 on either side. */
   amount: number;
-}
+};
 
 /** One stock's hour: `feeds` less `drains`, with what is `unaccounted`, is `after` less `before`. */
 export interface Ledger {
@@ -68,36 +67,36 @@ function held(state: SimulationState, stock: LedgerStock): number {
   return isOrganicPool(stock) ? organicPool(state, stock).grams : state.resources[stock];
 }
 
-/** The bed's own mechanisms are named for it, and trade with the water alone: what one gives the water, the bed gives up. */
-const BED_SOURCE = 'substrate-';
+/** What trades the bed's nutrients with the water, and with nothing else: what one gives the water, the bed gives up. */
+const BED_TRADES: ReadonlySet<Cause> = new Set(['substrate-leak', 'substrate-binding']);
 
 /** What a transfer moves a stock by. */
-function movedBy({ resource, source, delta }: Effect, stock: LedgerStock): number {
+function movedBy({ resource, cause, delta }: Effect, stock: LedgerStock): number {
   const amount = typeof delta === 'number' ? delta : delta.grams;
-  if (isBed(stock)) return resource === BED[stock] && source.startsWith(BED_SOURCE) ? -amount : 0;
+  if (isBed(stock)) return resource === BED[stock] && BED_TRADES.has(cause) ? -amount : 0;
   return resource === stock ? amount : 0;
 }
 
 /** What fed one stock over an hour and what drained it, by cause. */
 export function ledger(stock: LedgerStock, { before, opened, transfers, bed, after }: PassedHour): Ledger {
   const rows = new Map<string, LedgerRow>();
-  const enter = (amount: number, cause: string, part?: EffectPart): void => {
+  const enter = (amount: number, { cause, part }: Caused): void => {
     if (amount === 0) return;
     const key = `${cause}/${part ?? ''}`;
     const row = rows.get(key);
     if (row) row.amount += amount;
-    else rows.set(key, { cause, ...(part && { part }), amount });
+    else rows.set(key, { cause, ...(part && { part }), amount } as LedgerRow);
   };
 
   const [start, open, end] = [before, opened, after].map((state) => held(state, stock)) as [number, number, number];
-  enter(open - start, 'keeper');
+  enter(open - start, { cause: 'keeper' });
   const rooted = isBed(stock) ? bed.left[BED[stock]] - bed.met[BED[stock]] : 0;
-  enter(rooted, 'root-uptake');
+  enter(rooted, { cause: 'root-uptake' });
   let moved = rooted;
   for (const transfer of transfers) {
     const amount = movedBy(transfer, stock);
     moved += amount;
-    enter(amount, transfer.source, transfer.part);
+    enter(amount, transfer);
   }
 
   const side = (sign: 1 | -1): LedgerRow[] =>

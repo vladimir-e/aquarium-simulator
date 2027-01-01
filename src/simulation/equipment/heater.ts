@@ -67,7 +67,7 @@ export function heaterUpdate(state: SimulationState): {
         tier: 'immediate',
         resource: 'temperature',
         delta,
-        source: 'heater',
+        cause: 'heater',
       },
     ],
     isOn: true,
