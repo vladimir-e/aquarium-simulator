@@ -141,7 +141,7 @@ export {
 } from './core/organics.js';
 
 export { raiseAlerts, runHour, tick, type Hour } from './tick.js';
-export { HOURS_PER_DAY, getHourOfDay, getDayNumber } from './core/clock.js';
+export { HOURS_PER_DAY, getHourOfDay } from './core/clock.js';
 
 // Systems
 export type { System } from './systems/index.js';
@@ -505,7 +505,7 @@ export {
   countFry,
 } from './systems/fish-body.js';
 export { readyToBrood, paysTowardBrood } from './systems/brood.js';
-export { clutchMass, clutchesWithMothers } from './systems/clutch.js';
+export { clutchesWithMothers } from './systems/clutch.js';
 export { appetite, dayOfFood, gutCapacity, type Pace } from './systems/digestion.js';
 export { WATER_LEVEL_STRESS_THRESHOLD } from './systems/animal-health.js';
 export type { FishHour } from './systems/metabolism.js';

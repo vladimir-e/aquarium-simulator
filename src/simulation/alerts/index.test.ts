@@ -8,7 +8,6 @@ import {
   bloomAlerts,
   bloomLevel,
   highAmmoniaAlert,
-  ammoniaAlertLine,
   highCo2Alert,
   highNitrateAlert,
   highNitriteAlert,
@@ -31,9 +30,11 @@ import {
   NITRATE_EDGE,
   NITRITE_EDGE,
   OXYGEN_EDGE,
+  alertLines,
 } from '../livestock/tolerance.js';
 import { createSimulation, type AlertState, type SimulationState } from '../state.js';
 import { getPh } from '../core/carbonate.js';
+import { unionizedAmmoniaFraction } from '../systems/nitrogen-cycle.js';
 import { ALGAE_KINDS, bloomCoverage, type AlgaeKind } from '../algae/index.js';
 import { WATER_LEVEL_STRESS_THRESHOLD } from '../systems/animal-health.js';
 
@@ -52,6 +53,10 @@ interface Case {
   edge: { value: number; fires: boolean };
   decimals: number;
 }
+
+const setFreeAmmonia: Setter = ({ resources }, free) => {
+  resources.ammonia = (free / unionizedAmmoniaFraction(getPh(resources), resources.temperature)) * resources.water;
+};
 
 const ppm =
   (resource: 'ammonia' | 'nitrite' | 'nitrate'): Setter =>
@@ -93,10 +98,7 @@ const CASES: Case[] = [
     alert: highAmmoniaAlert,
     flag: 'highAmmonia',
     source: 'nitrogen-cycle',
-    set: (draft, free): void => {
-      draft.resources.ammonia =
-        (free / FREE_AMMONIA_EDGE) * ammoniaAlertLine(draft) * draft.resources.water;
-    },
+    set: setFreeAmmonia,
     firing: FREE_AMMONIA_EDGE * 2,
     quiet: FREE_AMMONIA_EDGE / 2,
     edge: { value: FREE_AMMONIA_EDGE, fires: false },
@@ -302,14 +304,10 @@ describe('highAmmoniaAlert', () => {
 
   it('fires at the first edge of a shrimp in the tank, short of the fish’s line', () => {
     const shrimp = { ...at(0, 5), colonies: [stockColony('cherry_shrimp', 10)] };
-    const between = (ammoniaAlertLine(shrimp) + ammoniaAlertLine({ ...shrimp, colonies: [] })) / 2;
-    const poisoned = produce(shrimp, (draft) => void (draft.resources.ammonia = between * draft.resources.water));
+    const between = (alertLines(shrimp).ammonia + alertLines({ ...shrimp, colonies: [] }).ammonia) / 2;
+    const poisoned = produce(shrimp, (draft) => setFreeAmmonia(draft, between));
     expect(highAmmoniaAlert.check(poisoned).log).not.toBeNull();
     expect(highAmmoniaAlert.check({ ...poisoned, colonies: [] }).log).toBeNull();
-  });
-
-  it('draws its total-ammonia line lower as pH climbs', () => {
-    expect(ammoniaAlertLine(at(0, 12))).toBeLessThan(ammoniaAlertLine(at(0, 1)));
   });
 });
 

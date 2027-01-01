@@ -22,11 +22,6 @@ export function plantRecord({ size, ...fields }: PlantFields): Plant {
   };
 }
 
-/** The plant restocked at `size`, fed and full, every other field as it was. */
-export function atSize(plant: Plant, size: number): Plant {
-  return { ...plant, budget: plantRecord({ id: plant.id, species: plant.species, size }).budget };
-}
-
 /** The plant with these budget fields, every other as it was. */
 export function withBudget(plant: Plant, budget: Partial<FloraState>): Plant {
   return { ...plant, budget: { ...plant.budget, ...budget } };

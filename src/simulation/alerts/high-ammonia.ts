@@ -9,18 +9,9 @@
 
 import type { Alert, AlertResult } from './types.js';
 import type { SimulationState } from '../state.js';
-import { getPh } from '../core/carbonate.js';
-import { freeAmmoniaPpm, unionizedAmmoniaFraction } from '../systems/nitrogen-cycle.js';
+import { freeAmmoniaPpm } from '../systems/nitrogen-cycle.js';
 import { alertLines } from '../livestock/tolerance.js';
 import { ceiled, latch } from './latch.js';
-
-/** The total ammonia (ppm) at which free NH₃ reaches the alert line, at this pH and temperature. */
-export function ammoniaAlertLine(
-  tank: Pick<SimulationState, 'fish' | 'colonies' | 'resources'>
-): number {
-  const { resources } = tank;
-  return alertLines(tank).ammonia / unionizedAmmoniaFraction(getPh(resources), resources.temperature);
-}
 
 export const highAmmoniaAlert: Alert = {
   id: 'high-ammonia',

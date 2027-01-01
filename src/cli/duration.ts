@@ -24,8 +24,3 @@ export function parseDuration(input: string): number {
   const unit = (match[2] ?? 'h').toLowerCase();
   return unit === 'd' ? value * 24 : value;
 }
-
-export function formatDuration(ticks: number): string {
-  if (ticks % 24 === 0 && ticks !== 0) return `${ticks / 24}d`;
-  return `${ticks}h`;
-}

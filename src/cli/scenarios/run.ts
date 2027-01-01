@@ -1,7 +1,7 @@
 import type { SimulationState } from '../../simulation/index.js';
 import { SAMPLE_HOUR, dayOf, historyOf, joinHistory, runForward, type History, type Mark, type RunLength, type RunOptions } from '../../keeper/index.js';
-import { toFahrenheit } from '../units.js';
-import { TABLE, gradeReading, round, tableBands, type Grade, type TableBands, type TableId, type TableReading } from './readings.js';
+import { round, toFahrenheit } from '../units.js';
+import { TABLE, gradeReading, tableBands, type Grade, type TableBands, type TableId, type TableReading } from './readings.js';
 import { isWatched } from './schedule-flags.js';
 import { keeperOf, openTank, type Setup } from './setups.js';
 

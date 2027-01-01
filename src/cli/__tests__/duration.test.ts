@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseDuration, formatDuration } from '../duration.js';
+import { parseDuration } from '../duration.js';
 
 describe('parseDuration', () => {
   it('parses days', () => {
@@ -28,18 +28,5 @@ describe('parseDuration', () => {
     expect(() => parseDuration('abc')).toThrow(/Invalid duration/);
     expect(() => parseDuration('-3h')).toThrow(/Invalid duration/);
     expect(() => parseDuration('')).toThrow(/Invalid duration/);
-  });
-});
-
-describe('formatDuration', () => {
-  it('prefers day unit when exact multiple of 24', () => {
-    expect(formatDuration(48)).toBe('2d');
-    expect(formatDuration(24)).toBe('1d');
-  });
-
-  it('falls back to hours', () => {
-    expect(formatDuration(1)).toBe('1h');
-    expect(formatDuration(25)).toBe('25h');
-    expect(formatDuration(0)).toBe('0h');
   });
 });

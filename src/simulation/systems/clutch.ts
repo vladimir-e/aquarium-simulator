@@ -11,7 +11,7 @@ import { hourlyDraw } from '../core/kinetics.js';
 import { drawWhole, type RngState } from '../core/rng.js';
 import { sum } from '../core/sum.js';
 import { waterStressors } from './animal-health.js';
-import { eggMass, eggOrganics } from './fish-body.js';
+import { eggOrganics } from './fish-body.js';
 
 /** How many times harder the water harms a laid egg than a fish loaded to that water; an egg's harm is the share of the clutch lost an hour. */
 // Water at a fish's 96-hour LC50 costs a clutch about 5 %/h — most of a
@@ -31,11 +31,6 @@ export function clutchesWithMothers<C extends Pick<Clutch, 'motherId'>>(
 ): C[] {
   const mothers = new Set(fish.map((f) => f.id));
   return clutches.filter((clutch) => clutch.motherId === undefined || mothers.has(clutch.motherId));
-}
-
-/** Grams a clutch's eggs weigh. */
-export function clutchMass(clutch: Pick<Clutch, 'species' | 'eggs'>): number {
-  return clutch.eggs * eggMass(clutch.species);
 }
 
 /** Grams of organic matter a clutch's eggs hold. */

@@ -34,10 +34,6 @@ export function sessionPath(path?: string): string {
   return path ?? DEFAULT_SESSION_PATH;
 }
 
-export function hasSession(path?: string): boolean {
-  return existsSync(sessionPath(path));
-}
-
 export function loadSession(options: LoadOptions = {}): Session {
   const file = sessionPath(options.path);
   if (!existsSync(file)) {

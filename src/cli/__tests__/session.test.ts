@@ -12,7 +12,6 @@ import {
   carrySession,
   changeSession,
   createSession,
-  hasSession,
   HISTORY_CAP,
   loadSession,
   saveSession,
@@ -37,7 +36,6 @@ describe('session roundtrip', () => {
     const session = createSession(state, 'roundtrip');
     saveSession(session, { path });
 
-    expect(hasSession(path)).toBe(true);
     const loaded = loadSession({ path });
     expect(loaded.name).toBe('roundtrip');
     expect(loaded.state.tank.capacity).toBe(state.tank.capacity);

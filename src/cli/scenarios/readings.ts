@@ -1,6 +1,6 @@
 import { ALGAE_KINDS, COLONY_SPECIES, type AlgaeKind, type ColonySpecies } from '../../simulation/index.js';
 import { BLOOM_READING, READINGS, bandsFor, type Band, type Household, type Range, type ReadingId } from '../../readings/index.js';
-import { toFahrenheit } from '../units.js';
+import { round, toFahrenheit } from '../units.js';
 
 export type Grade = 'G' | 'A' | 'R';
 
@@ -86,11 +86,6 @@ export type TableId = (typeof DEFINITIONS)[number]['id'];
 
 /** The table's rows, in the order it prints them. */
 export const TABLE: readonly TableReading<TableId>[] = DEFINITIONS;
-
-export const round = (value: number, digits: number): number => {
-  const factor = 10 ** digits;
-  return Math.round(value * factor) / factor;
-};
 
 export const labelOf = ({ id }: Pick<TableReading, 'id'>): string => READINGS[id].name;
 

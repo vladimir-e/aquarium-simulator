@@ -24,14 +24,9 @@ import {
 } from '../simulation/index.js';
 import { nutrientAlert } from './nutrients.js';
 import type { Session } from './session.js';
-import { cellCount } from './units.js';
-import type { History } from '../keeper/index.js';
+import { cellCount, round } from './units.js';
+import { dayOf, type History } from '../keeper/index.js';
 import { BLOOM_READING, READINGS, READING_IDS, SICK_LOSS_PER_DAY, isCycled, plantingStores, type Reading, type ReadingId } from '../readings/index.js';
-
-function round(value: number, digits = 2): number {
-  const factor = 10 ** digits;
-  return Math.round(value * factor) / factor;
-}
 
 const marker = (flagged: boolean): string => (flagged ? ' !' : '');
 
@@ -69,7 +64,7 @@ function storesLine(state: SimulationState): string {
 
 /** Render a compact markdown snapshot of the current session. */
 export function renderObserve({ state, name: title }: Session): string {
-  const day = Math.floor(state.tick / HOURS_PER_DAY) + 1;
+  const day = dayOf(state.tick);
   const name = title ? `"${title}"` : '(unnamed)';
 
   const read = (id: ReadingId): number | null => {
