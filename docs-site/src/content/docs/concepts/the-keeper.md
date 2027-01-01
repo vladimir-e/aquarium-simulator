@@ -25,7 +25,6 @@ listed, before that hour is simulated.
 | A feed by pinches | Feeds as a keeper does [by eye](#a-pinch), so many times over: twice what the fish eat, so the food follows the stock as it grows, breeds and dies |
 | A feed by rations | Feeds so many times what the fish [eat in a day](#a-days-ration): one is a careful keeper's |
 | A feed by share of stock | Weighs the fish and feeds that share of their mass, big fish and small alike |
-| A water change with a hardness | Changes the water with water of that carbonate hardness, 0 dKH or more, and leaves the tap as it was |
 | A thinning | Pulls the youngest plants until the planting fits its floor. A trim cuts and pulls nothing |
 | A rescape | Lifts every piece of hardscape and sets it back fresh, and uproots every other plant |
 | A switch-off | Turns a device off and back on when its hours, whole and 1 or more, are up — a filter outage, a blackout — or for good, as a heater that fails |

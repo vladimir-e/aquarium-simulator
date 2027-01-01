@@ -42,6 +42,8 @@ ESLint holds the first four and the lab to it, dynamic imports barred; nothing l
 
 **A constant lives beside the system that uses it** — a plain exported `const` in that system's file, with its unit, its meaning and what it was read off; one several systems read lives with the system whose behaviour it is. Tuning is editing it: nothing overrides a constant at run time, and no object of them is handed down the hour.
 
+**Every change to a tank is an action** — a host moves a tank through `tick` and `applyAction` and nothing else, so the log tells its whole story; ESLint holds them off writing equipment, room and tap themselves.
+
 **One word per idea** (the split is deliberate — don't unify it):
 - `offshoot` in identifiers; "plantlet" only as the reader's word in labels and prose
 - `allelopathy` in code; "exudates" in prose

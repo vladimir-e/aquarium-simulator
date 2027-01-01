@@ -23,7 +23,6 @@ it was handed, so the state a tick began with is still readable when it ends.
 | A new tank | <Badge text="settled" variant="success" /> | Construction makes one thing: a tank fitted out, filled at the tap and empty. Life goes in by action, and an established tank is one that has been run. |
 | Construction refusal | <Badge text="settled" variant="success" /> | A non-finite number anywhere in what a tank is built from throws. Every threshold in the engine is a comparison and `NaN` fails all of them, so one that gets in is never noticed and never leaves. |
 | Versioned saves | <Badge text="settled" variant="success" /> | One integer for a stored tank, no migration shims. A mismatch discards the stored tank rather than reading old numbers under new meanings. |
-| Nitrogen-cycle bounds | <Badge text="scaffolding" variant="caution" /> | The one section with unbounded leaves: only its half-saturation constants, NOB's ammonia inhibition and the delivery, shedding and upkeep-oxygen constants declare a range, so a writer asking for any of the others gets nothing to hold them to. |
 | Unnamed streams | <Badge text="scaffolding" variant="caution" /> | A tank with no named seed takes one off the clock plus a count of streams opened in this process. Two tanks in separate processes have only the millisecond between them. |
 
 ## How it works
@@ -36,7 +35,7 @@ it was handed, so the state a tick began with is still readable when it ends.
 | `tank` | Capacity and hardscape slots — the only physical constants |
 | `resources` | Every stock: water, temperature, the passives, food, waste and bodies, the nitrogen chain, the nutrients, the two gases, KH and GH, each guild's colonies — pH is derived, never stored |
 | `environment` | Room temperature, tap temperature, tap KH and GH — what the tank sits in |
-| `equipment` | Eleven fixtures, each with its own settings and schedule |
+| `equipment` | Twelve fixtures, each with its own settings and schedule |
 | `plants` · `fish` · `clutches` | The organisms, as arrays of individuals. A plant carries its lineage — `parentId`, `familyId` — its `age` and its `vigour` beside its condition and its `budget` — reserve, tissue, the plantlet's buffer and the stores, its size read off the tissue ([Plants](/subsystems/plants/#lineage-family-age-and-vigour)) |
 | `colonies` | One entry per species of snail or shrimp present: its pooled `budget` — structure and reserve — `gut`, condition and toxin loads, its head count read off the structure ([Colonies](/subsystems/colonies/)) |
 | `algae` | One bloom per kind, keyed by kind — `greenWater`, `film` — each its condition and its `budget`, its coverage read off the tissue against its habitat: a population, not an array of individuals |

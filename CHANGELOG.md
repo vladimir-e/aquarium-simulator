@@ -11,6 +11,7 @@ Format: - **Feature name** (#PR) - One short sentence (under ~150 chars)
 
 ## Unreleased
 
+- **One door for every change** (#102) - devices, the room, the tap, the bed and the hardscape change by action, checked and logged like any other; `AllResources` is gone.
 - **The old console and the config layer are gone** (#101) - nothing takes a config; `sim config` and `--set` went; `observe` gets the whole hour; breaking.
 - **Going in** (#100) - every reading and every species has its page in the lab, with what feeds and drains it and what to do; the lab is the demo at engine.fishroom.app.
 - **A true ration** (#99) - keepers feed a pinch, twice what the fish take up; neons grow as sized-down zebrafish; washed gravel brings no rot; breaking (v40).
