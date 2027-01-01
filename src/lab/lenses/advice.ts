@@ -244,12 +244,14 @@ interface Offer {
 
 const harmless = (a: Offer, b: Offer): number => Number(a.row.harm !== null) - Number(b.row.harm !== null);
 const most = (a: Offer, b: Offer): number => b.by - a.by;
+const easier = (a: Offer, b: Offer): number => Number(a.row.cost !== null) - Number(b.row.cost !== null) || ASKS[`${a.row.starts}`] - ASKS[`${b.row.starts}`];
 
 /**
  * What to do for something, best first: each hand once, and by the most of it, or a
- * gentler way where that would bring something into danger. Of two as good, starting
- * again what was stopped comes first, and fitting something new last. Where all that
- * would help is refused, the best of that.
+ * gentler way where that would bring something into danger. Of two as good, one that
+ * costs nothing comes before one that does; then starting again what was stopped comes
+ * first, and fitting something new last. Where all that would help is refused, the best
+ * of that.
  */
 export function offersOf(rows: readonly Row[], by: (row: Row) => number): { offers: Offer[]; refused: Row | null } {
   const all = rows.map((row) => ({ row, by: by(row) })).filter((offer) => offer.by > 0).sort(most);
@@ -261,7 +263,7 @@ export function offersOf(rows: readonly Row[], by: (row: Row) => number): { offe
   });
   const best = Math.max(...ways.map((way) => way.by));
   const isLess = (offer: Offer): number => Number(offer.by < (1 - CLEAR) * best);
-  const offers = ways.sort((a, b) => harmless(a, b) || isLess(a) - isLess(b) || (isLess(a) === 0 ? ASKS[`${a.row.starts}`] - ASKS[`${b.row.starts}`] : 0) || most(a, b));
+  const offers = ways.sort((a, b) => harmless(a, b) || isLess(a) - isLess(b) || (isLess(a) === 0 ? easier(a, b) : 0) || most(a, b));
   return { offers, refused: offers.length > 0 ? null : (all[0]?.row ?? null) };
 }
 

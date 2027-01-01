@@ -296,6 +296,27 @@ describe('what the plate leads with', () => {
     expect(leadOf(tank, falling).title).toBe('Fit an air pump');
   }, TIME);
 
+  it('is, of what helps as well, an air pump that costs nothing before the heater off that chills the tank, and the section lists them so', () => {
+    const table = tabled({ ...steady, oxygen: level(alert * 0.8) }, (reach) => (reach.hand === 'airPump' ? breathed : isOff(reach) ? { ...breathed, ...chilled } : {}));
+    const lead = leadOf(tank, table);
+    expect([lead.title, lead.cost]).toEqual(['Fit an air pump', undefined]);
+    const { answers } = adviceOn('o2', tank, false, table);
+    expect(answers.map(({ title }) => title)).toEqual(['Fit an air pump', 'Switch the heater off']);
+    expect(answers.map(({ cost }) => cost)).toEqual([undefined, expect.stringMatching(/^Temperature drops to /)]);
+  }, TIME);
+
+  it('is, of what helps as well for nothing, what the tank has before what it would be fitted with', () => {
+    const table = tabled({ ...steady, oxygen: level(alert * 0.8) }, ({ hand }) => (hand === 'airPump' || hand === 'waterChange' ? breathed : {}));
+    expect(adviceOn('o2', tank, false, table).answers.map(({ reach }) => reach.hand)).toEqual(['waterChange', 'airPump']);
+  }, TIME);
+
+  it('is what costs against danger where nothing else helps, and the cost is told', () => {
+    const table = tabled({ ...steady, oxygen: level(alert * 0.8) }, (reach) => (isOff(reach) ? { ...breathed, ...chilled } : {}));
+    const costly = { title: 'Switch the heater off', cost: expect.stringMatching(/^Temperature drops to /) as string };
+    expect(leadOf(tank, table)).toMatchObject(costly);
+    expect(adviceOn('o2', tank, false, table).answers).toEqual([expect.objectContaining(costly)]);
+  }, TIME);
+
   it('is an air pump to be fitted against a dip that somebody dies in', () => {
     const [id, life] = Object.entries(left.lives)[0]!;
     const dying = { ...steady, lives: { ...left.lives, [id]: { ...life, condition: life.condition.map((value, hour) => (hour > DAY ? null : value)) } } };
@@ -313,7 +334,7 @@ describe('what the plate leads with', () => {
     const eased = { ph: level(high!.watch - 0.1) };
     const table = tabled({ ...steady, ph: level((high!.watch + high!.alert) / 2) }, ({ hand }) => (hand === 'co2Generator' ? eased : hand === 'waterChange' ? { ...eased, ...chilled } : {}));
     expect(leadOf(tank, table)).toMatchObject({ reach: null, gauge: 'ph', title: 'No quick fix' });
-    expect(adviceOn('ph', tank, false, table).answers.map(({ reach, cost }) => [reach.hand, cost !== undefined])).toEqual([['waterChange', true], ['co2Generator', false]]);
+    expect(adviceOn('ph', tank, false, table).answers.map(({ reach, cost }) => [reach.hand, cost !== undefined])).toEqual([['co2Generator', false], ['waterChange', true]]);
   }, TIME);
 });
 
