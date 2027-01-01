@@ -95,6 +95,25 @@ describe('what fed and drained each stock, sample by sample', () => {
     if (tank.state.tick > MOVED_DAYS * DAY) expect(tank.days.ticks).toHaveLength(STEPS);
   });
 
+  it.each(PRESETS.map(({ id }) => id))('closes on %s under a keeper never done with it, and names each chore', (id) => {
+    const busy: Keeper = {
+      schedule: [
+        { every: 1, action: { type: 'feed', pinches: 1 } },
+        { every: 2, action: { type: 'waterChange', amount: 0.4, vacuum: 0.5 } },
+        { every: 2, action: { type: 'scrubAlgae' } },
+        { every: 3, action: { type: 'filterClean', water: 'tap' } },
+        { every: 4, action: { type: 'thinPlanting' } },
+        { every: 5, action: { type: 'rescape' } },
+        { every: 10, action: { type: 'layBed', bed: 'aqua_soil' } },
+        { every: 10, action: { type: 'layBed', bed: 'gravel' } },
+      ],
+    };
+    const tank = on({ ...freshTank(id), keeper: busy }, 12 * DAY);
+    closes(tank);
+    const named = new Set(Object.values(tank.days.moved).flatMap(({ feeds, drains }) => [...Object.keys(feeds), ...Object.keys(drains)]));
+    for (const chore of ['waterChange', 'layBed']) expect(named).toContain(`keeper/${chore}`);
+  });
+
   it('closes after thirty hours, acts and all', () => {
     closes(on(BUILT, 24, 6, 18));
     const acts: Reach[] = [

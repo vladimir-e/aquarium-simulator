@@ -4,7 +4,7 @@
 
 import { produce } from 'immer';
 import type { SimulationState } from '../state.js';
-import { land, moveBy } from '../core/acts.js';
+import { moveBy } from '../core/acts.js';
 import { createLog, grams, measured } from '../core/logging.js';
 import { STOCKS } from '../resources/index.js';
 import { atRecipe } from '../core/organics.js';
@@ -26,5 +26,5 @@ export function feed(state: SimulationState, action: FeedAction): ActionResult {
     draft.logs.push(createLog(draft.tick, 'user', 'info', measured`Fed ${grams(amount)} of food`, 'fed'));
   });
 
-  return done(land(logged, moveBy('feed', 'food', atRecipe(amount))), `Added ${STOCKS.food.format(amount)} of food`);
+  return done(moveBy('feed', logged, { food: atRecipe(amount) }), `Added ${STOCKS.food.format(amount)} of food`);
 }

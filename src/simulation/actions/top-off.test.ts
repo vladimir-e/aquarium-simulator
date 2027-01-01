@@ -69,6 +69,14 @@ describe('topOff action', () => {
     expect(result.message).toBe('Water already at capacity (100L)');
   });
 
+  it('fills a tank to the brim from any level, so a second one finds nothing to add', () => {
+    const full = createSimulation({ tankCapacity: 75.7 });
+    for (let level = 1; level < 1000; level++) {
+      const low = produce(full, (draft) => void (draft.resources.water = (75.7 * level) / 1000));
+      expect(topOff(topOff(low).state).outcome, `from ${level} thousandths`).toBe('idle');
+    }
+  });
+
   it('does not modify original state (immutability)', () => {
     const state = produce(
       createSimulation({ tankCapacity: 100 }),

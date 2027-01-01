@@ -4,9 +4,9 @@
 
 import { produce } from 'immer';
 import type { SimulationState } from '../state.js';
-import { land, moveBy } from '../core/acts.js';
+import { moveBy } from '../core/acts.js';
 import { createLog } from '../core/logging.js';
-import { NUTRIENTS, type NutrientVector } from '../core/nutrients.js';
+import type { NutrientVector } from '../core/nutrients.js';
 import { done, refused } from './result.js';
 import type { ActionResult, DoseAction } from './types.js';
 
@@ -95,6 +95,5 @@ export function dose(state: SimulationState, action: DoseAction): ActionResult {
     );
   });
 
-  const moves = NUTRIENTS.flatMap((nutrient) => moveBy('dose', nutrient, nutrients[nutrient]));
-  return done(land(logged, moves), `Dosed ${amountMl.toFixed(1)}ml fertilizer`);
+  return done(moveBy('dose', logged, nutrients), `Dosed ${amountMl.toFixed(1)}ml fertilizer`);
 }

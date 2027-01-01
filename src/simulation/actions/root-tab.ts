@@ -5,7 +5,7 @@
 
 import { produce } from 'immer';
 import type { SimulationState } from '../state.js';
-import { land, moveBy } from '../core/acts.js';
+import { moveBy } from '../core/acts.js';
 import { createLog } from '../core/logging.js';
 import type { NutrientVector } from '../core/nutrients.js';
 import { BED_NUTRIENT_KEYS, STOCKS } from '../resources/index.js';
@@ -50,6 +50,6 @@ export function rootTab(state: SimulationState, action: RootTabAction): ActionRe
     draft.logs.push(createLog(draft.tick, 'user', 'info', `Pushed ${tabs} into the bed`));
   });
 
-  const moves = BED_NUTRIENT_KEYS.flatMap((stock) => moveBy('rootTab', stock, count * ROOT_TAB[STOCKS[stock].nutrient.of]));
-  return done(land(logged, moves), `Pushed ${tabs}`);
+  const pushed = Object.fromEntries(BED_NUTRIENT_KEYS.map((stock) => [stock, count * ROOT_TAB[STOCKS[stock].nutrient.of]]));
+  return done(moveBy('rootTab', logged, pushed), `Pushed ${tabs}`);
 }

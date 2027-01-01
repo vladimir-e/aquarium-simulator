@@ -1,9 +1,11 @@
 /** What a keeper's act moves, booked as the transfers an hour's own are. */
 
+import { produce } from 'immer';
 import type { SimulationState } from '../state.js';
-import { isOrganicStock, stockHeld, type Held, type StockKey } from '../resources/index.js';
+import { holdStock } from '../resources/held.js';
+import { stockHeld, type Held, type StockKey } from '../resources/index.js';
 import type { PartOf } from './causes.js';
-import { applyEffects, type Effect } from './effects.js';
+import type { Effect } from './effects.js';
 import { scaleOrganics, sumOrganics, type Organics } from './organics.js';
 
 /** An act that moves a stock, as its transfers name it. */
@@ -15,9 +17,10 @@ export interface Acted {
   transfers: readonly Effect[];
 }
 
-export const unmoved = (state: SimulationState): Acted => ({ state, transfers: [] });
+/** So much of each of some stocks. */
+export type Amounts = { [K in StockKey]?: Held<K> };
 
-export const land = (state: SimulationState, moves: readonly Effect[]): Acted => ({ state: applyEffects(state, moves), transfers: moves });
+export const unmoved = (state: SimulationState): Acted => ({ state, transfers: [] });
 
 /** What is done next to the tank an act left, booked after it. */
 export function andThen({ state, transfers }: Acted, act: (state: SimulationState) => Acted): Acted {
@@ -25,15 +28,25 @@ export function andThen({ state, transfers }: Acted, act: (state: SimulationStat
   return { state: next.state, transfers: [...transfers, ...next.transfers] };
 }
 
-/** What an act puts into a stock, or under 0 takes out of it. */
-export function moveBy<K extends StockKey>(act: MovingAct, stock: K, delta: Held<K>): Effect[] {
-  const amount = typeof delta === 'number' ? delta : delta.grams;
-  return amount === 0 ? [] : [{ tier: 'immediate', resource: stock, delta, cause: 'keeper', part: act } as Effect];
+/** What an act moved of a stock, under 0 where it left, as the transfer that says so. */
+export function book(act: MovingAct, stock: StockKey, moved: Held): Effect[] {
+  const amount = typeof moved === 'number' ? moved : moved.grams;
+  return amount === 0 ? [] : [{ tier: 'immediate', resource: stock, delta: moved, cause: 'keeper', part: act } as Effect];
 }
 
-/** What takes a stock to a level. */
-export function moveTo<K extends StockKey>(act: MovingAct, state: SimulationState, stock: K, level: Held<K>): Effect[] {
-  const held = stockHeld(state, stock);
-  const delta = isOrganicStock(stock) ? sumOrganics(level as Organics, scaleOrganics(held as Organics, -1)) : (level as number) - (held as number);
-  return moveBy(act, stock, delta as Held<K>);
+const plus = (held: Held, more: Held): Held => (typeof held === 'number' ? held + (more as number) : sumOrganics(held, more as Organics));
+const less = (held: Held, was: Held): Held => (typeof held === 'number' ? held - (was as number) : sumOrganics(held, scaleOrganics(was as Organics, -1)));
+
+const entriesOf = (amounts: Amounts): [StockKey, Held][] => Object.entries(amounts) as [StockKey, Held][];
+
+/** Writes the levels an act leaves stocks at, as far as their bounds let it, and books what each changed by. */
+export function moveTo(act: MovingAct, state: SimulationState, levels: Amounts): Acted {
+  const landed = produce(state, (draft) => {
+    for (const [stock, level] of entriesOf(levels)) holdStock(draft, stock, level);
+  });
+  return { state: landed, transfers: entriesOf(levels).flatMap(([stock]) => book(act, stock, less(stockHeld(landed, stock), stockHeld(state, stock)))) };
 }
+
+/** What an act puts into stocks, or under 0 takes out of them. */
+export const moveBy = (act: MovingAct, state: SimulationState, amounts: Amounts): Acted =>
+  moveTo(act, state, Object.fromEntries(entriesOf(amounts).map(([stock, amount]) => [stock, plus(stockHeld(state, stock), amount)])));

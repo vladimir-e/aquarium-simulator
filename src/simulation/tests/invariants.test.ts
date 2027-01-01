@@ -1563,14 +1563,8 @@ describe('everything a keeper does', () => {
     return contentOf((element) => (type === 'scrubAlgae' ? 0 : (STIRS.includes(type) ? 0 : moved[element]) + is[element] - was[element]));
   }
 
-  it.each(TYPES)('%s moves every stock by the transfers it hands back, and by nothing else', (type) => {
-    const before = full();
-    const { state, outcome, transfers } = act(before, type);
-    const parts: readonly ActionType[] = CAUSES.keeper;
-
-    expect(outcome).toBe('done');
-    expect(transfers.length > 0).toBe(parts.includes(type));
-    for (const { cause, part } of transfers) expect([cause, part]).toEqual(['keeper', type]);
+  /** The law of an act's books: the transfers it hands back come to what it changed, of every stock, always. */
+  function balances(before: SimulationState, { state, transfers }: ActionResult): void {
     for (const stock of STOCK_KEYS) {
       const amounts = (held: number | Organics): number[] => (typeof held === 'number' ? [held] : [held.grams, held.carbon, ...Object.values(held.nutrients)]);
       const [was, is] = [before, state].map((tank) => amounts(stockHeld(tank, stock))) as [number[], number[]];
@@ -1580,6 +1574,28 @@ describe('everything a keeper does', () => {
         expect(Math.abs(is[i]! - held - moved), stock).toBeLessThanOrEqual(1e-12 * Math.max(1, Math.abs(held), Math.abs(is[i]!)));
       });
     }
+  }
+
+  it.each(TYPES)('%s moves every stock by the transfers it hands back, and by nothing else', (type) => {
+    const before = full();
+    const result = act(before, type);
+    const parts: readonly ActionType[] = CAUSES.keeper;
+
+    expect(result.outcome).toBe('done');
+    expect(result.transfers.length > 0).toBe(parts.includes(type));
+    for (const { cause, part } of result.transfers) expect([cause, part]).toEqual(['keeper', type]);
+    balances(before, result);
+  });
+
+  it.each(['waterChange', 'topOff'] as const)('%s books what landed where a bound stops it', (type) => {
+    const { max } = STOCKS.temperature.bounds;
+    const scalding = produce(full(), (draft) => {
+      draft.resources.temperature = max - 1;
+      draft.environment.tapWaterTemperature = 2 * max;
+    });
+    const result = act(scalding, type);
+    expect(result.state.resources.temperature).toBe(max);
+    balances(scalding, result);
   });
 
   it.each(TYPES)('%s changes what the tank holds of each element by what crosses its glass', (type) => {

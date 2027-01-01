@@ -1,6 +1,5 @@
 import type { Effect, StockKey } from '../../index.js';
-import { KEEPER_HOUR, SAMPLE_HOUR, doChore, lastDue, type Chore, type Keeper } from '../../keeper/index.js';
-import type { PassedHour } from '../../readings/index.js';
+import { SAMPLE_HOUR, type Chore, type TendedHour } from '../../keeper/index.js';
 import { DAY } from '../figures.js';
 import type { HandId } from '../terms.js';
 import { HAND, TOLD_STOCKS, causeOf, type Told, type CauseName, type Stock } from './hour.js';
@@ -103,21 +102,10 @@ function enter({ ticks, moved: totals }: Days, moved: Moved): void {
   }
 }
 
-/** The keeper's visit before an hour, chore by chore as `openKeeper` does them: one chore may be several of the engine's acts, and goes by its own name. */
-function* visit(before: PassedHour['before'], { schedule, hour = KEEPER_HOUR }: Keeper): Generator<Moved> {
-  let at = before;
-  for (const entry of schedule) {
-    if (lastDue(entry, before.tick, hour) !== before.tick) continue;
-    const { state, transfers } = doChore(at, entry.action);
-    yield movedBy(transfers, () => `keeper/${entry.action.type}`);
-    at = state;
-  }
-}
-
-/** Totals an hour into the steps of a run, each chore of its keeper's under its own name. */
-export function tallyInto(days: Days, { before, opened, transfers, after }: PassedHour, keeper: Keeper): void {
+/** Totals an hour into the steps of a run, each chore of its keeper's under its own name: one may be several of the engine's acts. */
+export function tallyInto(days: Days, { chores, transfers, after }: TendedHour): void {
   openStep(days, after.tick);
-  if (opened !== before) for (const done of visit(before, keeper)) enter(days, done);
+  for (const { type, transfers: done } of chores) enter(days, movedBy(done, () => `keeper/${type}`));
   enter(days, movedBy(transfers.filter(({ cause }) => cause !== 'keeper'), (transfer) => causeOf(transfer as Told)));
 }
 

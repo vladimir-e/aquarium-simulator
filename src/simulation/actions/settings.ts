@@ -21,6 +21,7 @@ import {
   swapFilter,
 } from '../equipment/index.js';
 import { POWERED_NAMES } from '../equipment/power.js';
+import { STOCKS } from '../resources/index.js';
 import { LID_TRANSMISSION } from '../systems/evaporation.js';
 import { done, idle, refused } from './result.js';
 import type {
@@ -67,9 +68,9 @@ const oneOf = <T extends string | number>(name: string, options: readonly T[], u
   reads: (value) => `${value}${unit}`,
 });
 
-/** °C water stays water between. */
-const LIQUID = [0, 100] as const;
-const degrees = (name: string): Dial<number> => within(name, '°C', LIQUID, celsius);
+const { min: COLDEST, max: HOTTEST } = STOCKS.temperature.bounds;
+/** What the tank is filled from or stands in: no warmer and no colder than its water can be held at. */
+const surrounding: Dial<number> = within('temperature', '°C', [COLDEST, HOTTEST], celsius);
 
 const power: Dial<boolean> = {
   name: 'power',
@@ -96,7 +97,7 @@ const schedule: Dial<DailySchedule> = {
 const ends = (steps: readonly number[]): readonly [number, number] => [Math.min(...steps), Math.max(...steps)];
 
 const DEVICES: { [D in DeviceId]: Dials<DeviceSettings[D]> } = {
-  heater: { enabled: power, targetTemperature: degrees('target'), wattage: within('wattage', 'W', [0, Infinity]) },
+  heater: { enabled: power, targetTemperature: within('target', '°C', [0, 100], celsius), wattage: within('wattage', 'W', [0, Infinity]) },
   lid: { type: oneOf('type', Object.keys(LID_TRANSMISSION) as LidType[]) },
   ato: { enabled: power },
   filter: { enabled: power, type: oneOf('type', FILTER_TYPES) },
@@ -111,13 +112,13 @@ const DEVICES: { [D in DeviceId]: Dials<DeviceSettings[D]> } = {
 const NAMES: Record<DeviceId, string> = { ...POWERED_NAMES, lid: 'lid' };
 
 const ROOM: Dials<RoomSettings> = {
-  roomTemperature: degrees('temperature'),
+  roomTemperature: surrounding,
   roomCo2: within('CO2', 'ppm', [0, 1e6]),
   roomHumidity: within('humidity', '%', [0, 100]),
 };
 
 const TAP: Dials<TapSettings> = {
-  tapWaterTemperature: degrees('temperature'),
+  tapWaterTemperature: surrounding,
   tapKh: within('KH', 'dKH', [0, Infinity]),
   tapGh: within('GH', 'dGH', [0, Infinity]),
 };

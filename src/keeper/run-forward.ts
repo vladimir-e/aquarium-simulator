@@ -1,19 +1,24 @@
 import { passHour, type BeforeHour, type PassedHour } from '../readings/index.js';
-import { HOURS_PER_DAY, andThen, unmoved, type DeviceSet, type LogEntry, type PowerChange, type SimulationState } from '../simulation/index.js';
+import { HOURS_PER_DAY, andThen, unmoved, type ActionResult, type DeviceSet, type LogEntry, type PowerChange, type SimulationState } from '../simulation/index.js';
 import { doChore } from './chores.js';
 import { emptyHistory, sampleInto, type History, type Mark } from './history.js';
-import { KEEPER_HOUR, isDue, type Keeper } from './schedule.js';
+import { KEEPER_HOUR, isDue, type Chore, type Keeper } from './schedule.js';
 import { tally } from './tallies.js';
 
 /** Mid-afternoon, lights on — when a keeper reaches for the test kit, before the day's chores. */
 export const SAMPLE_HOUR = 14;
+
+/** An hour of a run, and what each chore its keeper did ahead of it moved, in the order they were done. */
+export interface TendedHour extends PassedHour {
+  chores: readonly { type: Chore['type']; transfers: ActionResult['transfers'] }[];
+}
 
 export type RunLength = { days: number; untilTick?: never } | { untilTick: number; days?: never };
 
 export type RunOptions = RunLength & {
   keeper: Keeper;
   /** Called with every hour of the run as it passes: the tank before and after it, and what moved. */
-  observe?: (hour: PassedHour) => void;
+  observe?: (hour: TendedHour) => void;
   /** Hours between the samples the history takes, whole and 1 or more; once a day when left out. `SAMPLE_HOUR` is always among them where the day divides evenly. */
   sampleEvery?: number;
   /** Ticks to sample beside those, the one the run starts from left out. */
@@ -38,10 +43,10 @@ function deviceChange(entry: LogEntry | undefined): DeviceSet | PowerChange | un
   return undefined;
 }
 
-/** A keeper at work: what they do to a tank before each hour runs and what it moves, each chore told to `onChore` with whether it was refused. */
+/** A keeper at work: what they do to a tank before each hour runs and what it moves, each chore but an idle one told to `onChore` with what came of it. */
 export function openKeeper(
   keeper: Keeper,
-  onChore: (mark: Mark, refused: boolean) => void = (): void => {}
+  onChore: (mark: Mark, result: ActionResult) => void = (): void => {}
 ): BeforeHour {
   const { hour = KEEPER_HOUR } = keeper;
   if (!Number.isInteger(hour) || hour < 0 || hour >= HOURS_PER_DAY) {
@@ -61,7 +66,7 @@ export function openKeeper(
       const result = doChore(state, action);
       const set = deviceChange(result.state.logs.slice(state.logs.length).at(-1));
       const mark: Mark = { tick: state.tick, type: action.type, message: result.message, ...(set && { set }) };
-      if (result.outcome !== 'idle') onChore(mark, result.outcome === 'refused');
+      if (result.outcome !== 'idle') onChore(mark, result);
       tended = andThen(tended, () => result);
     }
     return tended;
@@ -80,15 +85,18 @@ export function runForward(start: SimulationState, options: RunOptions): Run {
   const end = options.days === undefined ? options.untilTick : start.tick + options.days * HOURS_PER_DAY;
   const asked = new Set(options.sampleAt);
   const history = emptyHistory();
-  const tend = openKeeper(keeper, (mark, refused) => {
-    (refused ? history.refusals : history.chores).push(mark);
+  let chores: TendedHour['chores'] = [];
+  const tend = openKeeper(keeper, (mark, { outcome, transfers }) => {
+    (outcome === 'refused' ? history.refusals : history.chores).push(mark);
+    chores = [...chores, { type: mark.type, transfers }];
   });
 
   let state = start;
   while (state.tick < end) {
+    chores = [];
     const hour = passHour(state, tend);
     state = hour.after;
-    observe?.(hour);
+    observe?.({ ...hour, chores });
     if (state.tick % sampleEvery === SAMPLE_HOUR % sampleEvery || asked.has(state.tick)) sampleInto(history, state);
   }
   history.tallies = tally(start, state);

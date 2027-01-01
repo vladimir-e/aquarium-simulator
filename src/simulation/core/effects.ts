@@ -3,9 +3,9 @@
 import { produce } from 'immer';
 import type { SimulationState } from '../state.js';
 import { holdStock } from '../resources/held.js';
-import { isOrganicStock, stockHeld, STOCKS, type OrganicStock, type ScalarStock, type StockKey } from '../resources/index.js';
+import { isOrganicStock, stockHeld, type OrganicStock, type ScalarStock, type StockKey } from '../resources/index.js';
 import type { Caused } from './causes.js';
-import { addOrganics, type Organics } from './organics.js';
+import { sumOrganics, type Organics } from './organics.js';
 import { sum } from './sum.js';
 
 export type EffectTier = 'immediate' | 'active' | 'passive';
@@ -29,15 +29,6 @@ export type Effect = ScalarEffect | OrganicEffect;
 export const isOrganicEffect = (effect: Effect): effect is OrganicEffect => isOrganicStock(effect.resource);
 
 const isScalarEffect = (effect: Effect): effect is ScalarEffect => !isOrganicEffect(effect);
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, value));
-}
-
-function bounds(tank: SimulationState, resource: ScalarStock): { min: number; max: number } {
-  const { min, max } = STOCKS[resource].bounds;
-  return { min, max: max === 'capacity' ? tank.tank.capacity : max };
-}
 
 function byResource<R extends StockKey, D>(effects: readonly EffectOn<R, D>[]): Map<R, D[]> {
   const deltas = new Map<R, D[]>();
@@ -64,11 +55,10 @@ export function applyEffects(state: SimulationState, effects: readonly Effect[])
 
   return produce(state, (draft) => {
     for (const [pool, deltas] of byResource(effects.filter(isOrganicEffect))) {
-      holdStock(draft, pool, addOrganics(stockHeld(draft, pool), ...deltas));
+      holdStock(draft, pool, sumOrganics(stockHeld(draft, pool), ...deltas));
     }
     for (const [resource, deltas] of byResource(effects.filter(isScalarEffect))) {
-      const { min, max } = bounds(draft, resource);
-      holdStock(draft, resource, clamp(sum([stockHeld(draft, resource), ...deltas]), min, max));
+      holdStock(draft, resource, sum([stockHeld(draft, resource), ...deltas]));
     }
   });
 }

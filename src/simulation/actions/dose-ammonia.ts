@@ -6,7 +6,7 @@
 
 import { produce } from 'immer';
 import type { SimulationState } from '../state.js';
-import { land, moveBy } from '../core/acts.js';
+import { moveBy } from '../core/acts.js';
 import { createLog } from '../core/logging.js';
 import { getMassFromPpm } from '../resources/index.js';
 import { done, refused } from './result.js';
@@ -21,5 +21,5 @@ export function doseAmmonia(state: SimulationState, { ppm }: DoseAmmoniaAction):
   }
   const message = `Dosed ammonia: +${Number(ppm.toFixed(2))} ppm`;
   const logged = produce(state, (draft) => void draft.logs.push(createLog(draft.tick, 'user', 'info', message)));
-  return done(land(logged, moveBy('doseAmmonia', 'ammonia', getMassFromPpm(ppm, state.resources.water))), message);
+  return done(moveBy('doseAmmonia', logged, { ammonia: getMassFromPpm(ppm, state.resources.water) }), message);
 }
