@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { produce } from 'immer';
-import { createSimulation, type SimulationState } from '../state.js';
+import { createSimulation } from '../create-simulation.js';
+import type { SimulationState } from '../state.js';
 import { runHour, tick, type Hour } from '../tick.js';
 import type { Effect } from '../core/effects.js';
 import { portion } from '../core/organics.js';

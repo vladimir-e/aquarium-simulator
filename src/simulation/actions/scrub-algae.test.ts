@@ -1,12 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import { produce } from 'immer';
 import { onTheGlass, scrubAlgae } from './scrub-algae.js';
-import { createSimulation, type SimulationState } from '../state.js';
+import { createSimulation } from '../create-simulation.js';
+import type { SimulationState } from '../state.js';
 import { calculateFloorArea, calculateTankGlassSurface } from '../core/geometry.js';
 import { bloomCoverage, habitatSize, placeShare } from '../algae/index.js';
 import { bloomAt, bloomsTissue } from '../tests/blooms.js';
 import { createHardscapeItem } from '../equipment/hardscape.js';
-import { placeHardscape } from '../equipment/index.js';
+import { placeHardscape } from '../equipment/refit.js';
 import { NUTRIENTS } from '../core/nutrients.js';
 import { bloomParams } from '../flora/params.js';
 

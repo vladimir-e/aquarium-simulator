@@ -1,9 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { produce } from 'immer';
-import { createSimulation, type SimulationState } from '../state.js';
+import { createSimulation } from '../create-simulation.js';
+import type { SimulationState } from '../state.js';
 import { applyAction } from '../actions/index.js';
 import { atoUpdate } from '../equipment/ato.js';
-import { processEquipment } from '../equipment/index.js';
+import { processEquipment } from '../equipment/hour.js';
 import { CO2_MASS_RATE } from '../equipment/co2-generator.js';
 import { getDkh } from '../resources/helpers.js';
 import { netSource } from '../systems/gas-exchange.js';

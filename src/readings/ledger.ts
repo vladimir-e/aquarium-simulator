@@ -90,33 +90,3 @@ export function passHour(before: SimulationState, beforeHour: BeforeHour = unmov
   const { transfers, end } = runHour(opened);
   return { before, opened, transfers: [...done, ...transfers], after: raiseAlerts(end) };
 }
-
-export interface ReplayOptions {
-  /** The tick the first hour wanted starts at. */
-  from: number;
-  /** The tick the last one ends at. */
-  until: number;
-  /** What was done to the tank before each hour, as it was done the first time. */
-  beforeHour?: BeforeHour;
-}
-
-/**
- * The hours from one tick to another over again, one at a time, off the latest
- * of the `stored` states that is no later than the first. A tank draws its
- * chances off its own state, so an hour replayed is the hour that passed.
- */
-export function* replay(
-  stored: Iterable<SimulationState>,
-  { from, until, beforeHour }: ReplayOptions
-): Generator<PassedHour, void, undefined> {
-  let nearest: SimulationState | undefined;
-  for (const state of stored) {
-    if (state.tick <= from && (nearest === undefined || state.tick >= nearest.tick)) nearest = state;
-  }
-  if (nearest === undefined) throw new RangeError(`replay: no stored state at or before tick ${from}`);
-  for (let state = nearest; state.tick < until; ) {
-    const hour = passHour(state, beforeHour);
-    if (state.tick >= from) yield hour;
-    state = hour.after;
-  }
-}

@@ -1,8 +1,9 @@
 import { produce } from 'immer';
-import { createSimulation, type Plant, type Resources, type SimulationState } from '../state.js';
+import { createSimulation } from '../create-simulation.js';
+import type { Plant, Resources, SimulationState } from '../state.js';
 import { NUTRIENT_HALF_SATURATION } from '../systems/nutrients.js';
 import { NUTRIENTS } from '../core/nutrients.js';
-import { processFlora, type FloraGases, type FloraProcessingResult } from '../flora/index.js';
+import { openFlora, type FloraGases, type FloraProcessingResult } from '../flora/index.js';
 import { ALGAE_KINDS, type AlgaeKind } from '../algae/index.js';
 import { gasHours } from '../systems/gas-exchange.js';
 import { CARE_SHEET_PHOTOPERIOD } from '../systems/flora.js';
@@ -57,6 +58,9 @@ export function grow(p: FloraParams, start: FloraState, hours: number, terms: Gr
   }
   return growth;
 }
+
+/** Grams of tissue it holds, all told. */
+export const floraOrganics = ({ reserve, offshootBuffer, structure }: FloraState): number => reserve + offshootBuffer + structure;
 
 /** Hours until the first value that passes, Infinity where none does. */
 export function hoursUntil<T>(series: readonly T[], passes: (value: T) => boolean): number {
@@ -116,7 +120,7 @@ export function floraHour(
   state: SimulationState,
   gases: FloraGases = { oxygen: state.resources.oxygen, co2: gasHours(state).co2 }
 ): FloraProcessingResult {
-  return processFlora(state, gases);
+  return openFlora(state, gases.co2).breathe(gases.oxygen).settle();
 }
 
 /**

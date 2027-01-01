@@ -1,5 +1,5 @@
 import type { SimulationState } from '../state.js';
-import { settlePassiveResources } from '../equipment/index.js';
+import { settlePassiveResources } from '../equipment/passive.js';
 import type { Action, ActionResult } from './types.js';
 import { topOff } from './top-off.js';
 import { feed } from './feed.js';

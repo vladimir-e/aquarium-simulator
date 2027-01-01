@@ -7,6 +7,7 @@
  * they are.
  */
 
+import { LITERS_PER_GALLON } from '../core/units.js';
 import type { Effect } from '../core/effects.js';
 import type { Resources, SimulationState } from '../state.js';
 import { carbonAt, carbonateKh, saturationOf, totalCarbon } from '../core/carbonate.js';
@@ -230,4 +231,12 @@ export function hardscapeUpdate(state: SimulationState): Effect[] {
     );
   }
   return effects;
+}
+
+/** Litres a tank may fall short of a slot's share and still have it: gallons turned into litres, or read off a label, come back a rounding under. */
+const SLOT_ROUNDING = 0.002;
+
+/** Pieces of hardscape a tank this size takes: 2 a gallon, 8 at most. */
+export function calculateHardscapeSlots(capacityLiters: number): number {
+  return Math.min(8, Math.floor((2 * (capacityLiters + SLOT_ROUNDING)) / LITERS_PER_GALLON));
 }

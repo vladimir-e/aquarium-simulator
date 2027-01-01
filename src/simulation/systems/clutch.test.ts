@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { createSimulation, type Clutch, type Resources } from '../state.js';
+import { createSimulation } from '../create-simulation.js';
+import type { Clutch, Resources } from '../state.js';
 import { createRng } from '../core/rng.js';
 import { hourlyDraw } from '../core/kinetics.js';
 import { getMassFromPpm } from '../resources/index.js';

@@ -10,6 +10,8 @@ import {
   alertLines,
   isColonySpecies,
   WATER_LEVEL_STRESS_THRESHOLD,
+  MG_PER_G,
+  toCelsius,
   type Colony,
   type ColonySpecies,
   type Fish,
@@ -53,12 +55,8 @@ export const EMPTY_TABS = 0.05;
 
 const ANY = Infinity;
 
-const MG_PER_G = 1000;
-
 /** The share of the way from full down to the engine's alert line that a waterline is watched over. */
 const LEVEL_WATCHED = 0.2;
-
-const fromFahrenheit = (degrees: number): number => ((degrees - 32) * 5) / 9;
 
 const COLONY_CONDITION: Band = { green: [70, ANY], amber: [40, ANY], why: 'a colony under 100 thins, faster the lower it stands' };
 
@@ -74,8 +72,8 @@ export function bandsFor(household: Household): Bands {
   const grams = (mgPerLitre: number): number => (mgPerLitre * household.tank.capacity) / MG_PER_G;
   return {
     temp: {
-      green: [fromFahrenheit(74), fromFahrenheit(82)],
-      amber: [fromFahrenheit(70), fromFahrenheit(86)],
+      green: [toCelsius(74), toCelsius(82)],
+      amber: [toCelsius(70), toCelsius(86)],
       why: 'tropical community fish live at 74–82 °F',
     },
     nh3: {

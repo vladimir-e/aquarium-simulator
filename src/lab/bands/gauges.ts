@@ -7,12 +7,13 @@ import {
   headCount,
   totalFishMass,
   wellFed,
+  toFahrenheit,
   type Colony,
   type Fish,
   type SimulationState,
 } from '../../index.js';
 import { READINGS, type ReadingId } from '../../readings/index.js';
-import { fahrenheit, inGallons, uncapital } from '../figures.js';
+import { inGallons, uncapital } from '../figures.js';
 
 /** One figure a hand on the tank moves, as a keeper reads it: gallons, °F, and no engine words. */
 export interface Gauge {
@@ -95,7 +96,7 @@ export const GAUGES = {
       return sites > 0 ? 100 * (1 - substrate.hardness / sites) : null;
     },
   },
-  temperature: reading('temp', 'Temperature', '°F', 1, fahrenheit),
+  temperature: reading('temp', 'Temperature', '°F', 1, toFahrenheit),
   level: reading('level', 'Water level', '%', 1),
   water: figure('Water', 'gal', 1, ({ resources }) => inGallons(resources.water)),
   evaporation: figure('Evaporates', 'gal/day', 2, (state) =>

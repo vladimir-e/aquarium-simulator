@@ -16,7 +16,7 @@ const SETTING = `:matches([computed=false][property.name=${SETTINGS}], [property
 /** That member, or one reached through it, where `place` takes it. */
 const within = (place) => [`${place}${SETTING}`, `${place} MemberExpression${SETTING}`];
 
-/** How a host would write a tank's devices, room or tap itself: a copy of the state with others in it, a copy of its own, a write in place, immer, or the engine's own moves. */
+/** How a host would write a tank's devices, room or tap itself: a copy of the state with others in it, a copy of its own, a write in place, or immer. */
 const WRITING_A_TANK = [
   `ObjectExpression:has(> SpreadElement) > Property:matches([key.name=${SETTINGS}], [key.value=${SETTINGS}])`,
   `SpreadElement > MemberExpression${SETTING}`,
@@ -25,7 +25,6 @@ const WRITING_A_TANK = [
   ...within("UnaryExpression[operator='delete'] > MemberExpression.argument"),
   ...within("CallExpression[callee.object.name='Object'][callee.property.name='assign'] > MemberExpression.arguments:first-child"),
   "ImportDeclaration[source.value='immer']",
-  'ImportSpecifier[imported.name=/^(settlePassiveResources|swapFilter|rescape|placeHardscape|liftHardscape|resetHardscape|disturbBed)$/]',
 ].map((selector) => ({ selector, message: ONE_DOOR }));
 
 /** What a module may not import, a directory by its bare name included. Nothing is imported at run time, where these patterns cannot see it. */
@@ -42,6 +41,20 @@ const labBoundary = (...patterns) =>
       message: "Import the engine through its public entries: 'index.js', and the readings', the keeper's and the presets' own.",
     },
     ...patterns
+  );
+
+/** The CLI is a host like the lab. `readable` names what a tool may reach past the engine's entry. */
+const cliBoundary = (...readable) =>
+  boundary(
+    { regex: '/lab(/|$)', message: 'The CLI imports nothing from the lab.' },
+    {
+      regex: `/simulation(?!/(${['index\\.js$', ...readable].join('|')}))(/|$)|/(readings|keeper)(?!/index\\.js$)(/|$)`,
+      message: "Import the engine through its public entries: 'index.js', and the readings', the keeper's and the presets' own.",
+    },
+    {
+      regex: '/presets(?!/(index|authoring|cache|command|drift)\\.js$)(/|$)',
+      message: "Import the presets through 'presets/index.js' or 'presets/authoring.js'.",
+    }
   );
 
 /** The files at the lab's root its folders are built on; the rest there are built on the folders. */
@@ -88,6 +101,17 @@ export default [
         fetch: 'readonly',
       },
     },
+    rules: cliBoundary(),
+  },
+  {
+    // It writes the engine's own species entries, off Add-my-Pet's pages.
+    files: ['src/cli/amp/**/*.ts'],
+    rules: cliBoundary('livestock/amp\\.js$'),
+  },
+  {
+    // Its tests build tanks with the engine's own test helpers, and check the entries `amp` writes.
+    files: ['src/cli/**/*.test.ts'],
+    rules: cliBoundary('tests/', 'livestock/amp\\.js$'),
   },
   {
     files: ['src/simulation/**/*.ts'],
@@ -176,7 +200,7 @@ export default [
   {
     files: ['src/cli/**/*.ts'],
     ignores: ['**/*.test.ts'],
-    rules: { 'no-restricted-syntax': ['error', ...WRITING_A_TANK] },
+    rules: { 'no-restricted-syntax': ['error', ...NOTHING_AT_RUN_TIME, ...WRITING_A_TANK] },
   },
   {
     files: ['src/lab/playwright.config.ts'],

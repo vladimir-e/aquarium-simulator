@@ -4,16 +4,14 @@ import {
   HARDY_TOLERANCE,
   heatEdge,
   LETHAL_DAMAGE,
-  lc50FromToxinEdge,
   toleranceFactor,
-  toxinEdgeFromLC50,
   TOXIN_STRESS_SEVERITY,
 } from './lethal.js';
 import { toxinEdges } from './tolerance.js';
 import { FISH_SPECIES_DATA, type FishSpecies } from './species.js';
 import { COLONY_SPECIES_DATA } from './colonies/species.js';
 import { ZERO_TOXINS, type Toxin } from './toxins.js';
-import { createSimulation } from '../state.js';
+import { createSimulation } from '../create-simulation.js';
 import { waterStressors } from '../systems/animal-health.js';
 import { computeVitality } from '../systems/vitality.js';
 
@@ -26,6 +24,9 @@ const chargeAt = (species: FishSpecies, toxin: Toxin, ppm: number): number => {
   return charged.find(({ key }) => key === toxin)!.amount;
 };
 
+/** The 96-hour LC50, ppm, a severity puts on an organism that holds this edge. */
+const lc50Of = (edge: number, severity: number): number => edge * Math.exp(LETHAL_DAMAGE / severity);
+
 describe('toleranceFactor', () => {
   it('runs from the edge itself at hardiness 0 to the hardy span at 1', () => {
     expect(toleranceFactor(0)).toBe(1);
@@ -35,19 +36,10 @@ describe('toleranceFactor', () => {
 });
 
 describe('an LC50 and the edge it rates', () => {
-  it('reads back the level it came from, at any hardiness or severity', () => {
-    for (const hardiness of [0, 0.4, 0.8, 1]) {
-      for (const severity of [0.64, 3.67]) {
-        const edge = toxinEdgeFromLC50(1.1, hardiness, severity);
-        expect(lc50FromToxinEdge(edge, hardiness, severity)).toBeCloseTo(1.1, 10);
-      }
-    }
-  });
-
   it('puts the roster’s shared edges at the cardinal tetra’s published limits', () => {
     const neon = toxinEdges(FISH_SPECIES_DATA.neon_tetra.hardiness);
     const at = (t: Toxin): number =>
-      lc50FromToxinEdge(neon[t], 0, TOXIN_STRESS_SEVERITY[t]);
+      lc50Of(neon[t], TOXIN_STRESS_SEVERITY[t]);
 
     expect(at('ammonia')).toBeCloseTo(0.36, 2);
     expect(at('nitrite')).toBeCloseTo(1.1, 2);
@@ -76,7 +68,7 @@ describe.each(Object.entries(PUBLISHED))('%s', (species, published) => {
 
   it.each(Object.entries(published))('dies at its published %s LC50', (toxin, lc50) => {
     const severity = TOXIN_STRESS_SEVERITY[toxin as Toxin];
-    expect(lc50FromToxinEdge(edges[toxin as Toxin], 0, severity)).toBeCloseTo(lc50, 6);
+    expect(lc50Of(edges[toxin as Toxin], severity)).toBeCloseTo(lc50, 6);
   });
 
   it.each(Object.entries(published))('is charged the lethal damage held at its published %s LC50', (toxin, lc50) => {

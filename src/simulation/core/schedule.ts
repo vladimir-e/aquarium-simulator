@@ -1,3 +1,5 @@
+import { HOURS_PER_DAY } from './clock.js';
+
 /**
  * Centralized scheduling system for time-based equipment.
  * Supports daily photoperiod schedules (start hour + duration).
@@ -37,7 +39,7 @@ export function isScheduleActive(
   schedule: DailySchedule
 ): boolean {
   const { startHour, duration } = schedule;
-  const endHour = (startHour + duration) % 24;
+  const endHour = (startHour + duration) % HOURS_PER_DAY;
 
   // Handle schedule that wraps around midnight
   if (endHour <= startHour) {
@@ -64,6 +66,6 @@ export function isValidSchedule(schedule: unknown): schedule is DailySchedule {
     startHour <= 23 &&
     typeof duration === 'number' &&
     duration > 0 &&
-    duration <= 24
+    duration <= HOURS_PER_DAY
   );
 }

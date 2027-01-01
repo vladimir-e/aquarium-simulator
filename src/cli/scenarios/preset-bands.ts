@@ -1,4 +1,4 @@
-import { CO2_EDGE } from '../../simulation/livestock/tolerance.js';
+import { CO2_EDGE } from '../../simulation/index.js';
 import type { PresetId } from '../../presets/authoring.js';
 import type { Band } from '../../readings/index.js';
 import type { BandOverrides } from './readings.js';

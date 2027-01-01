@@ -124,9 +124,6 @@ export const fillAtDroop = (p: FloraParams, edge: number): NutrientVector => {
   return mapNutrients((n) => (p.qMin[n] * limit) / ((1 - limit) * storeMax(p, n)));
 };
 
-export const floraOrganics = (state: FloraState): number =>
-  state.reserve + state.offshootBuffer + state.structure;
-
 /** mg of each nutrient it holds: its structure at Q_min and its stores. */
 export const floraNutrients = (state: FloraState, p: FloraParams): NutrientVector =>
   mapNutrients((n) => p.qMin[n] * state.structure + state.stores[n]);

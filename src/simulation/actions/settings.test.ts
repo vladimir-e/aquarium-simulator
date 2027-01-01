@@ -2,17 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { produce } from 'immer';
 import { applyAction } from './index.js';
 import type { Action, DeviceId } from './types.js';
-import { createSimulation, type SimulationState } from '../state.js';
+import { createSimulation } from '../create-simulation.js';
+import type { SimulationState } from '../state.js';
 import { STOCKS } from '../resources/index.js';
 import { logText, type LogEntry } from '../core/logging.js';
-import {
-  BUBBLE_RATE_OPTIONS,
-  DOSE_AMOUNT_OPTIONS,
-  MAX_FEED_G,
-  MAX_LIGHT_PAR,
-  MIN_FEED_G,
-  settlePassiveResources,
-} from '../equipment/index.js';
+import { BUBBLE_RATE_OPTIONS } from '../equipment/co2-generator.js';
+import { DOSE_AMOUNT_OPTIONS } from '../equipment/auto-doser.js';
+import { MAX_FEED_G, MIN_FEED_G } from '../equipment/auto-feeder.js';
+import { MAX_LIGHT_PAR } from '../equipment/light.js';
+import { settlePassiveResources } from '../equipment/passive.js';
 
 const tank = createSimulation(
   {

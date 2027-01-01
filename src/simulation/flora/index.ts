@@ -144,10 +144,6 @@ export interface FloraHour {
   breathe: (oxygen: number) => FloraBreath;
 }
 
-export function processFlora(state: SimulationState, { oxygen, co2 }: FloraGases): FloraProcessingResult {
-  return openFlora(state, co2).breathe(oxygen).settle();
-}
-
 /** What every unit of a species shares this hour, worked out once for the species. */
 function perSpecies<T>(read: (species: PlantSpecies) => T): (species: PlantSpecies) => T {
   const known = new Map<PlantSpecies, T>();

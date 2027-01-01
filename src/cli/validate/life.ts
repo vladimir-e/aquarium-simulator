@@ -1,9 +1,7 @@
-import type { ColonySpecies, FishSpecies, PlantSpecies, SimulationState } from '../../simulation/index.js';
-import type { ToxinVector } from '../../simulation/livestock/toxins.js';
-import { alertLines, fishHardiness, oxygenEdge } from '../../simulation/livestock/tolerance.js';
+import { alertLines, fishHardiness, oxygenEdge, type ColonySpecies, type FishSpecies, type PlantSpecies, type SimulationState, type ToxinVector } from '../../simulation/index.js';
 import { dayOf, type History } from '../../keeper/index.js';
 import type { ReadingId } from '../../readings/index.js';
-import { nonFinitePaths } from '../../simulation/tests/leaves.js';
+import { nonFinitePaths } from '../../leaves.js';
 import { keepTank, refusalsOf, tickOf, type Kept } from '../scenarios/run.js';
 import type { Setup } from '../scenarios/setups.js';
 

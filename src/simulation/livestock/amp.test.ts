@@ -3,7 +3,6 @@ import {
   entryFitsItsData,
   FIT_FACTOR,
   fromAmP,
-  GENERALISED_ANIMAL,
   impliedFigures,
   proxyEntry,
   readEntry,
@@ -30,7 +29,7 @@ import { maxReserveDensity } from '../systems/reserve.js';
 import { arrheniusFactor } from '../core/kinetics.js';
 import { HOURS_PER_DAY } from '../core/clock.js';
 import { expectRelative, feastFromHatching, grown, medianDeathHour, pubertyHour } from '../tests/deb.js';
-import { ampFullGrownLifespanDays, ampPubertyDays, incubate } from '../tests/amp.js';
+import { ampFullGrownLifespanDays, ampPubertyDays, incubate, GENERALISED_ANIMAL } from '../tests/amp.js';
 
 const YEAR_DAYS = 365;
 

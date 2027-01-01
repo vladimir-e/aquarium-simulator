@@ -9,7 +9,7 @@ import {
   ROOM_DAILY_SWING,
   LIGHT_WARMING_PER_PAR,
 } from './temperature-drift.js';
-import { createSimulation } from '../state.js';
+import { createSimulation } from '../create-simulation.js';
 
 describe('calculateTemperatureDrift', () => {
   it('drifts toward room temp when water is warmer', () => {

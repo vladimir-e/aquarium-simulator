@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
 import {
-  NO_ORGANICS,
   applyAction,
   createSimulation,
   freeAmmoniaPpm,
@@ -51,7 +50,7 @@ describe('a reading', () => {
 
   it('reads as rotting the food, waste, mulm and filter debris, not the bodies nor what the bed has bound', () => {
     const { resources, equipment } = empty;
-    const grams = (amount: number): Organics => ({ ...NO_ORGANICS, grams: amount });
+    const grams = (amount: number): Organics => ({ ...resources.waste, grams: amount });
     const littered: SimulationState = {
       ...empty,
       resources: { ...resources, food: grams(1), waste: grams(2), carrion: grams(100) },

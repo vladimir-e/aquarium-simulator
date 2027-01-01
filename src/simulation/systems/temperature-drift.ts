@@ -10,7 +10,7 @@
 import type { Effect } from '../core/effects.js';
 import type { SimulationState } from '../state.js';
 import { getLightOutput } from '../equipment/light.js';
-import { getHourOfDay } from '../core/clock.js';
+import { getHourOfDay, HOURS_PER_DAY } from '../core/clock.js';
 
 /** °C/hr per °C of differential, at the reference volume. */
 export const COOLING_COEFFICIENT = 0.132;
@@ -40,7 +40,7 @@ export function ambientTemperature(state: SimulationState): number {
   const hour = getHourOfDay(state);
   const room =
     state.environment.roomTemperature +
-    ROOM_DAILY_SWING * Math.cos((2 * Math.PI * (hour - WARMEST_HOUR)) / 24);
+    ROOM_DAILY_SWING * Math.cos((2 * Math.PI * (hour - WARMEST_HOUR)) / HOURS_PER_DAY);
   return room + LIGHT_WARMING_PER_PAR * getLightOutput(state.equipment.light, hour);
 }
 

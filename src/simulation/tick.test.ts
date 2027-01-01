@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { produce } from 'immer';
 import { tick, settleEnvironment } from './tick.js';
-import { createSimulation, type SimulationConfig, type SimulationState } from './state.js';
+import { createSimulation, type SimulationConfig } from './create-simulation.js';
+import type { SimulationState } from './state.js';
 import { applyAction } from './actions/index.js';
 import { colonised, stock, times } from './tests/stocking.js';
 import { getSubstrateSurface } from './equipment/substrate.js';

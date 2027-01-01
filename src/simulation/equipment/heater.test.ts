@@ -4,7 +4,7 @@ import {
   heaterUpdate,
   applyHeaterStateChange,
 } from './heater.js';
-import { createSimulation } from '../state.js';
+import { createSimulation } from '../create-simulation.js';
 import { REFERENCE_VOLUME, VOLUME_EXPONENT } from '../systems/temperature-drift.js';
 
 describe('calculateHeatingRate', () => {

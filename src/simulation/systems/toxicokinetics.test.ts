@@ -3,7 +3,8 @@ import { loadRate, loadFish, stepLoad, waterToxins, LOAD_RATE } from './toxicoki
 import { freeAmmoniaPpm } from './nitrogen-cycle.js';
 import { structuralLength } from './deb.js';
 import { TOXINS, mapToxins, type Toxin, type ToxinVector } from '../livestock/toxins.js';
-import { createSimulation, type Fish } from '../state.js';
+import { createSimulation } from '../create-simulation.js';
+import type { Fish } from '../state.js';
 import { getMassFromPpm, getPpm } from '../resources/index.js';
 import { speciesPace } from '../livestock/species.js';
 import { fishRecord } from '../tests/fish.js';

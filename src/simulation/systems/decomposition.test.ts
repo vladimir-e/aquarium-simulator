@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { produce } from 'immer';
-import { createSimulation, type Resources, type SimulationState } from '../state.js';
+import { createSimulation } from '../create-simulation.js';
+import type { Resources, SimulationState } from '../state.js';
 import { WASTE_NUTRIENTS } from '../core/nutrients.js';
 import { ORGANIC_POOLS, stockHeld, type OrganicPool } from '../resources/index.js';
 import { C_TO_CO2_MASS_RATIO, C_TO_O2_MASS_RATIO, MW_N, MW_NH3, MW_NO3 } from '../core/chemistry.js';

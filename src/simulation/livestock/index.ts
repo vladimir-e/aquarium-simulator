@@ -87,14 +87,6 @@ export interface LivestockBreath {
   settle: (planted: SimulationState) => LivestockProcessingResult;
 }
 
-/** The livestock's hour, breathing on `oxygen` mg/L. */
-export function processLivestock(
-  state: SimulationState,
-  oxygen = state.resources.oxygen
-): LivestockProcessingResult {
-  return openLivestock(state)(oxygen).settle(state);
-}
-
 /** The livestock's hour up to where it breathes, on the water the flora fed from: its loads stepped. */
 export function openLivestock(state: SimulationState): (oxygen: number) => LivestockBreath {
   const { water, temperature, food, carrion } = state.resources;

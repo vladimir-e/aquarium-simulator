@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { FISH_SPECIES_DATA, HEALTHY_CONDITION, alertLines } from '../../index.js';
+import { FISH_SPECIES_DATA, HEALTHY_CONDITION, alertLines, toFahrenheit } from '../../index.js';
 import { edgesFor } from '../../readings/index.js';
-import { fahrenheit } from '../figures.js';
 import { fishOf, tankOf } from '../testing.js';
 import { edgesOf, isOut, kin, limitOf, severityOf, type Severity } from './bands.js';
 import { CONDITIONS, readAll, shown } from './gauges.js';
@@ -12,7 +11,7 @@ describe('the bands of a tank', () => {
   it('are the readings’, in the unit a figure is shown in', () => {
     const [edges, held] = [edgesOf(NEONS), edgesFor(NEONS)];
     expect([edges.oxygen, edges.waste, edges.level]).toEqual([held.o2, held.waste, held.level]);
-    expect(edges.temperature!.low).toEqual({ watch: fahrenheit(held.temp!.low!.watch), alert: fahrenheit(held.temp!.low!.alert), who: ['neon_tetra'] });
+    expect(edges.temperature!.low).toEqual({ watch: toFahrenheit(held.temp!.low!.watch), alert: toFahrenheit(held.temp!.low!.alert), who: ['neon_tetra'] });
     expect(edges.weakestFish).toEqual(held.fish_health);
   });
 
@@ -38,7 +37,7 @@ describe('the bands of a tank', () => {
 
   it('hold warmth and pH to the range the species here share', () => {
     const mixed = tankOf({}, ...fishOf(2, 'neon_tetra'), ...fishOf(1, 'angelfish'));
-    const [low, high] = [0, 1].map((end) => [FISH_SPECIES_DATA.neon_tetra, FISH_SPECIES_DATA.angelfish].map(({ temperatureRange }) => fahrenheit(temperatureRange[end as 0 | 1])));
+    const [low, high] = [0, 1].map((end) => [FISH_SPECIES_DATA.neon_tetra, FISH_SPECIES_DATA.angelfish].map(({ temperatureRange }) => toFahrenheit(temperatureRange[end as 0 | 1])));
     const { temperature } = edgesOf(mixed);
     expect([temperature!.low!.watch, temperature!.high!.watch]).toEqual([Math.max(...low!), Math.min(...high!)]);
     expect(limitOf(temperature!.low!)).toBe(temperature!.low!.watch);

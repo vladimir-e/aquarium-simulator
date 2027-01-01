@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyEffects, type Effect } from '../core/effects.js';
-import { createSimulation } from '../state.js';
+import { createSimulation } from '../create-simulation.js';
 import { ofFood } from '../tests/organics.js';
 import { getKhMass, isOrganicStock, STOCK_KEYS, stockHeld, STOCKS } from './index.js';
 

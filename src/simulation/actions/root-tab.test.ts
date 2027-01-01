@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { canRootTab, MAX_ROOT_TABS, rootTab, ROOT_TAB } from './root-tab.js';
 import { applyAction } from './index.js';
-import { createSimulation, type SimulationState } from '../state.js';
+import { createSimulation } from '../create-simulation.js';
+import type { SimulationState } from '../state.js';
 import { NUTRIENTS } from '../core/nutrients.js';
 import type { SubstrateType } from '../equipment/substrate.js';
 

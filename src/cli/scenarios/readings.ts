@@ -1,6 +1,6 @@
-import { ALGAE_KINDS, COLONY_SPECIES, type AlgaeKind, type ColonySpecies } from '../../simulation/index.js';
+import { ALGAE_KINDS, COLONY_SPECIES, MG_PER_G, toFahrenheit, type AlgaeKind, type ColonySpecies } from '../../simulation/index.js';
 import { BLOOM_READING, READINGS, bandsFor, type Band, type Household, type Range, type ReadingId } from '../../readings/index.js';
-import { round, toFahrenheit } from '../units.js';
+import { round } from '../units.js';
 
 export type Grade = 'G' | 'A' | 'R';
 
@@ -29,7 +29,6 @@ export interface TableReading<Id extends ReadingId = ReadingId> {
 
 const ANY = Infinity;
 
-const MG_PER_G = 1000;
 
 const mgPerLitre = (grams: number, litres: number): number => (grams * MG_PER_G) / litres;
 

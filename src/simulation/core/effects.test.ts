@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { produce } from 'immer';
 import { applyEffects, type Effect } from './effects.js';
-import { createSimulation, type SimulationState } from '../state.js';
+import { createSimulation } from '../create-simulation.js';
+import type { SimulationState } from '../state.js';
 import { getDkh, getGhMass, getKhMass } from '../resources/helpers.js';
 import { BED_NUTRIENT_KEYS, stockHeld } from '../resources/index.js';
 import { ofFood, organicsCloseTo } from '../tests/organics.js';

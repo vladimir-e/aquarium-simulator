@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { produce } from 'immer';
-import { NITRATE_EDGE, applyAction, createSimulation, dailyLightIntegral, runHour, type Action, type SimulationState } from '../../simulation/index.js';
+import { applyAction, createSimulation, dailyLightIntegral, runHour, alertLines, type Action, type SimulationState } from '../../simulation/index.js';
 import { renderObserve } from '../format.js';
 import { createSession } from '../session.js';
 import { withStores } from '../../simulation/tests/plant.js';
@@ -16,7 +16,8 @@ function line(text: string, prefix: string): string {
 describe('renderObserve', () => {
   it('marks a toxin past the line its alert fires at, and no sooner', () => {
     const tank = createSimulation({ tankCapacity: 100 });
-    for (const [nitrate, isMarked] of [[0, false], [0.9 * NITRATE_EDGE, false], [1.1 * NITRATE_EDGE, true]] as const) {
+    const edge = alertLines(tank).nitrate;
+    for (const [nitrate, isMarked] of [[0, false], [0.9 * edge, false], [1.1 * edge, true]] as const) {
       const text = observe(produce(tank, (draft) => void (draft.resources.nitrate = nitrate * tank.resources.water)));
       expect(line(text, '- NO3:').endsWith(' !')).toBe(isMarked);
     }

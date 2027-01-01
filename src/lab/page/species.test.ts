@@ -6,23 +6,24 @@ import {
   FISH_SPECIES_DATA,
   PLANT_SPECIES_DATA,
   POWERHEAD_FLOW_RATES,
-  TOXINS,
   getKhMass,
   getMassFromPpm,
-  NO_ORGANICS,
-  FISH_COMPOSITION,
   gutCapacity,
   isColonySpecies,
   runHour,
   applyAction,
   tankPaces,
+  FOOD_RECIPE,
+  mapNutrients,
+  toxinEdges,
+  worthInFish,
   type FishSpecies,
-  type LightPar,
   type Organics,
   type PlantSpecies,
   type SimulationState,
   type ToxinVector,
   type VitalityResult,
+  type Light,
 } from '../../index.js';
 import { PRESETS } from '../../presets/index.js';
 import { isOut, type Side } from '../bands/bands.js';
@@ -65,7 +66,7 @@ const LIVED = carried(ARK, carryOn(lifeOf(ARK), ARK.state.tick + 30));
 const TANKS: LabTank[] = [ARK, LIVED, ...PRESETS.map(({ id }) => freshTank(id))];
 
 /** So many grams of fish in a gut. */
-const meal = (grams: number): Organics => ({ ...NO_ORGANICS, grams, carbon: grams * FISH_COMPOSITION.carbon });
+const meal = (grams: number): Organics => ({ grams, carbon: (grams * FOOD_RECIPE.carbon) / worthInFish(FOOD_RECIPE), nutrients: mapNutrients(() => 0) });
 
 const missing = (names: readonly string[], line: (name: string) => string): void => expect(names, names.map(line).join('\n')).toEqual([]);
 
@@ -107,7 +108,7 @@ describe('every channel the engine moves a condition by', () => {
   it('that harms has its words, and its place on the body it is charged to', () => {
     const { animals, plants } = channels();
     const [onAnimals, onPlants] = [keysOf(animals, 'stressors'), keysOf(plants, 'stressors')];
-    expect(onAnimals).toEqual(expect.arrayContaining([...TOXINS, 'shell', 'age']));
+    expect(onAnimals).toEqual(expect.arrayContaining([...Object.keys(toxinEdges(0)), 'shell', 'age']));
     missing(
       [...new Set([...onAnimals, ...onPlants])].filter((harm) => !HARMS[harm]),
       (harm) => `The harm '${harm}' has no words: add \`${harm}: '…'\` to HARMS in src/lab/lenses/tolls.ts.`
@@ -271,7 +272,7 @@ describe('what a species can stand', () => {
     co2: { from: 1e-3, to: 1e3, at: (state, co2) => wet(state, { co2 }) },
     flow: { from: 1e-4, to: 1, at: (state, thin) => applyAction(wet(state, { water: 1 / thin }), { type: 'setDevice', device: 'powerhead', settings: { enabled: true, flowRateGPH: POWERHEAD_FLOW_RATES[0]! } }).state },
     waterLevel: { from: 1, to: 1000, at: (state, water) => wet(state, { water }) },
-    light: { from: 1, to: 5000, at: (state, par) => ({ ...state, equipment: { ...state.equipment, light: { ...state.equipment.light, par: par as LightPar } } }) },
+    light: { from: 1, to: 5000, at: (state, par) => ({ ...state, equipment: { ...state.equipment, light: { ...state.equipment.light, par: par as Light['par'] } } }) },
   };
 
   const limitIn = (state: SimulationState, species: Species, harm: string): Limit => limitsOf(labTankOf(state), species).find((limit) => limit.harm === harm && isEdged(limit))!;

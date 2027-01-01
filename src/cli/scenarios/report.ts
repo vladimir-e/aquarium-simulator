@@ -1,14 +1,13 @@
 import { TABLE, labelOf, unitOf, type Grade } from './readings.js';
 import type { Cell, ScenarioResult, TraceRow } from './run.js';
-import { headCount, type SimulationState } from '../../simulation/index.js';
-import { LITERS_PER_GALLON, toFahrenheit } from '../units.js';
+import { headCount, HOURS_PER_DAY, LITERS_PER_GALLON, toFahrenheit, type SimulationState } from '../../simulation/index.js';
 
 const ANSI: Record<Grade, string> = { G: '\x1b[32m', A: '\x1b[33m', R: '\x1b[31m' };
 const RESET = '\x1b[0m';
 
 function describe({ tick, tank, equipment, environment, plants, fish, colonies }: SimulationState): string {
   const { heater, filter, hardscape, light, co2Generator, autoDoser } = equipment;
-  const age = Math.round(tick / 24);
+  const age = Math.round(tick / HOURS_PER_DAY);
   return [
     `${Math.round(tank.capacity / LITERS_PER_GALLON)} gal`,
     heater.enabled

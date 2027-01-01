@@ -5,7 +5,8 @@ import { filterClean, mediaSwap } from './filter-media.js';
 import { filterFlow } from '../equipment/filter.js';
 import type { RinseWater } from './types.js';
 import { ofFood } from '../tests/organics.js';
-import { createSimulation, type SimulationState } from '../state.js';
+import { createSimulation } from '../create-simulation.js';
+import type { SimulationState } from '../state.js';
 
 const running = (): SimulationState =>
   produce(createSimulation({ tankCapacity: 100, filter: { enabled: true, type: 'hob' } }), (draft) => {

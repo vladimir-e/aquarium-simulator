@@ -23,6 +23,7 @@
  * indefinite limit falls just above the edge, by Gibson's "slightly above 32".
  */
 
+import { HOURS_PER_DAY } from '../core/clock.js';
 import { risingRoot } from '../core/kinetics.js';
 import type { ToxinVector } from './toxins.js';
 
@@ -92,11 +93,6 @@ export function toxinEdgeFromLC50(lc50: number, hardiness: number, severity: num
   return lc50 / (Math.exp(LETHAL_DAMAGE / severity) * toleranceFactor(hardiness));
 }
 
-/** The 96-hour LC50, ppm, a severity puts on an organism of this hardiness holding that edge. */
-export function lc50FromToxinEdge(edge: number, hardiness: number, severity: number): number {
-  return edge * Math.exp(LETHAL_DAMAGE / severity) * toleranceFactor(hardiness);
-}
-
 /** The trial a lethal temperature, °C, comes from. */
 export type ThermalFigure =
   /** Held there, half are dead in 96 hours. */
@@ -107,7 +103,7 @@ export type ThermalFigure =
   | { lives: number };
 
 /** °C an hour of a trial that moves a degree a day. */
-const RAMP = 1 / 24;
+const RAMP = 1 / HOURS_PER_DAY;
 
 /** Condition lost by water `degrees` past the edge, reached at that pace from it, at a damage of `severity` a degree. */
 function lostToRamp(degrees: number, severity: number): number {

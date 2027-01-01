@@ -11,7 +11,7 @@ import { claimedFloor, floorShare, unitOf } from '../plants/canopy.js';
 import { unmoved } from '../core/acts.js';
 import { createLog } from '../core/logging.js';
 import { createPlant, DEFAULT_PLANT_SIZE, isPlantableSize, MIN_PLANTABLE_SIZE } from '../plants/create-plant.js';
-import { disturbBed } from '../equipment/index.js';
+import { disturbBed } from '../equipment/refit.js';
 import { done, refused } from './result.js';
 import type { ActionResult, AddPlantAction, RemovePlantAction } from './types.js';
 

@@ -9,7 +9,7 @@ import { repairPrice } from './reserve.js';
 import { monodFactor } from '../core/kinetics.js';
 import { ALGAE, ALGAE_KINDS } from '../algae/traits.js';
 import { FLORA_STARVATION_SEVERITY, FLORA_REPAIR } from './flora.js';
-import { createSimulation } from '../state.js';
+import { createSimulation } from '../create-simulation.js';
 import { bloomParams } from '../flora/params.js';
 import { stocked, type FloraFluxes } from './flora-budget.js';
 const LITRES = 100;

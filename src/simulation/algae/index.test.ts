@@ -1,3 +1,4 @@
+import { ZERO_FORMS } from '../tests/pools.js';
 import { describe, it, expect } from 'vitest';
 import {
   ALGAE,
@@ -16,7 +17,7 @@ import {
   thrivingPlantDensity,
   ALLELOPATHY_SEVERITY,
 } from './index.js';
-import { mapNutrients, NUTRIENTS, ZERO_FORMS } from '../core/nutrients.js';
+import { mapNutrients, NUTRIENTS } from '../core/nutrients.js';
 import { dailyLightIntegral } from '../equipment/light.js';
 import { dailyLightEdge, TISSUE_PER_RATE_UNIT } from '../systems/flora.js';
 import { formHalfSaturations, poolDraws, NUTRIENT_DEMAND } from '../systems/nutrients.js';

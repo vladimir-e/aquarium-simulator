@@ -1,6 +1,8 @@
 import type { Resources } from '../state.js';
-import { mapForms, type NutrientForm } from '../core/nutrients.js';
+import { mapForms, type FormVector, type NutrientForm } from '../core/nutrients.js';
 import type { TankPools } from '../systems/nutrients.js';
+
+export const ZERO_FORMS: Readonly<FormVector> = Object.freeze(mapForms(() => 0));
 
 /** A tank whose bed holds a copy of what its water does: every plant reads the water's shares, wherever it feeds. */
 export function mirroredPools(water: Pick<Resources, NutrientForm | 'water'>): TankPools {

@@ -12,6 +12,7 @@
  * carries the rule and which constants in the engine follow it.
  */
 
+import { HOURS_PER_DAY } from '../core/clock.js';
 import { bandThermal, monodFactor, type ThermalParams } from '../core/kinetics.js';
 import { MW_HNO2, MW_N, MW_NH3, MW_NO2, NH3_TO_NO2_MASS_RATIO } from '../core/chemistry.js';
 import type { Film } from '../core/film.js';
@@ -28,7 +29,7 @@ const COMAMMOX_OXYGEN_HALF_SATURATION = 0.1;
 const NOB_OXYGEN_HALF_SATURATION = 0.54;
 
 /** Maintenance decay, per hour at 20 °C: see `BACTERIA_DEATH_RATE`. */
-const AEROBIC_DECAY = 0.08 / 24;
+const AEROBIC_DECAY = 0.08 / HOURS_PER_DAY;
 
 /**
  * The most a nitrifier grows an hour at 20 °C off the hours it doubles in there.
@@ -124,13 +125,13 @@ export const BACTERIA_DEATH_RATE = AEROBIC_DECAY;
 // 0.06 a day, from the same culture without oxygen. Every measurement has
 // nitrifiers decaying more slowly there than in air: sludge at half the pace or
 // less, and Manser et al. (2006) too little to detect.
-export const ANOXIC_DEATH_RATE = 0.06 / 24;
+export const ANOXIC_DEATH_RATE = 0.06 / HOURS_PER_DAY;
 
 /** Fraction of bacteria a tick sheds into the water under the hardest shear, to settle where there is room. */
 // Hand-set at 3 % a day, the middle of the 0.01–0.1 /day biofilms are seen to
 // detach at, where the water passes fastest. The current shears cells off, so
 // it slackens with the flow, to none in still media, and warmth does not pace it.
-export const DETACHMENT_RATE = 0.03 / 24;
+export const DETACHMENT_RATE = 0.03 / HOURS_PER_DAY;
 
 /** Dissolved O2 (mg/L) at which death stands halfway between the two. */
 // Staying alive takes far less oxygen than growing does: 0.3 µM, the order of

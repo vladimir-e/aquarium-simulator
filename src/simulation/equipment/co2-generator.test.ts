@@ -8,7 +8,8 @@ import {
   CO2_MASS_RATE,
   BUBBLE_RATE_OPTIONS,
 } from './co2-generator.js';
-import { createSimulation, type Co2Generator, type SimulationState } from '../state.js';
+import { createSimulation } from '../create-simulation.js';
+import type { Co2Generator, SimulationState } from '../state.js';
 
 function tank(
   generator: Partial<Co2Generator> = {},

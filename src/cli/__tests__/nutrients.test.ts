@@ -3,11 +3,10 @@ import { produce } from 'immer';
 import {
   alertLines,
   createSimulation,
-  getSubstrateNutrients,
   type PlantSpecies,
   type SimulationState,
+  type Nutrient,
 } from '../../simulation/index.js';
-import type { Nutrient } from '../../simulation/core/nutrients.js';
 import { withStores } from '../../simulation/tests/plant.js';
 import { stock } from '../../simulation/tests/stocking.js';
 import { plantingStores } from '../../readings/index.js';
@@ -29,7 +28,7 @@ interface Planted {
 
 function planted({ species = 'java_fern', water = RICH, bed = 1, stores = {}, ammonia = 0, isBare = false }: Planted): SimulationState {
   const tank = stock(createSimulation({ tankCapacity: 200, substrate: { type: 'aqua_soil' } }, 1), { type: 'addPlant', species });
-  const soil = getSubstrateNutrients('aqua_soil', 200);
+  const soil = tank.equipment.substrate.nutrients;
   return produce(tank, (draft) => {
     const { resources, equipment } = draft;
     for (const n of Object.keys(RICH) as Nutrient[]) {

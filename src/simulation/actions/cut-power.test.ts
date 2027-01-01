@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { produce } from 'immer';
-import { POWERED_DEVICES, calculatePassiveResources, isPowered, swapFilter, type PoweredDevice } from '../equipment/index.js';
+import { POWERED_DEVICES, isPowered, type PoweredDevice } from '../equipment/power.js';
+import { calculatePassiveResources } from '../equipment/passive.js';
+import { swapFilter } from '../equipment/refit.js';
 import { floorLight } from '../plants/canopy.js';
-import { createSimulation, type SimulationState } from '../state.js';
+import { createSimulation } from '../create-simulation.js';
+import type { SimulationState } from '../state.js';
 import { settleEnvironment, tick, type Settled } from '../tick.js';
 import { applyAction } from './index.js';
 import type { ActionResult } from './types.js';

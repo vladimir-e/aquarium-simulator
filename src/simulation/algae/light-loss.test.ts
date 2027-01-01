@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { produce } from 'immer';
 import { bloomPass, lightLoss, waterExtinction, WATER_ATTENUATION_PER_CM, ALGAE_ABSORPTION } from './light-loss.js';
-import { createSimulation, type SimulationState } from '../state.js';
+import { createSimulation } from '../create-simulation.js';
+import type { SimulationState } from '../state.js';
 import { bloomAt, kindTissue } from '../tests/blooms.js';
 import { ALGAE } from './traits.js';
 

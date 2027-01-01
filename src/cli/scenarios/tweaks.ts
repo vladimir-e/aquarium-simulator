@@ -1,11 +1,17 @@
-import { FISH_SPECIES_DATA, type FishSpecies } from '../../simulation/livestock/species.js';
-import { COLONY_SPECIES_DATA } from '../../simulation/livestock/colonies/species.js';
-import { isStockableSize, unstockableSizeMessage } from '../../simulation/livestock/create-fish.js';
-import { PLANT_SPECIES_DATA } from '../../simulation/plants/species.js';
-import { HARDSCAPE_SURFACE } from '../../simulation/equipment/hardscape.js';
+import {
+  COLONY_SPECIES_DATA,
+  FISH_SPECIES_DATA,
+  HARDSCAPE_SURFACE,
+  HOURS_PER_DAY,
+  isStockableSize,
+  LITERS_PER_GALLON,
+  PLANT_SPECIES_DATA,
+  toCelsius,
+  unstockableSizeMessage,
+  type FishSpecies,
+} from '../../simulation/index.js';
 import type { Chore, Schedule } from '../../keeper/index.js';
 import { PLANTING_SIZE, emptyTank, injected, lit, colony, fish, plant, type Recipe } from '../../presets/authoring.js';
-import { LITERS_PER_GALLON, toCelsius } from '../units.js';
 import { parseScheduleFlag, SCHEDULE_FLAG_NAMES, withEvent, withOverride, withVacuum } from './schedule-flags.js';
 import { stockingOf, type Setup } from './setups.js';
 
@@ -243,7 +249,7 @@ function tweakApply(flag: string, value: string | undefined): Tweak['apply'] {
       return onDay(count(day, 'blackout day'), {
         type: 'cutPower',
         device: 'light',
-        hours: count(days, 'blackout days') * 24,
+        hours: count(days, 'blackout days') * HOURS_PER_DAY,
       });
     }
     case 'rescue': {

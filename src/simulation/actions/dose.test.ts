@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { calculateDoseNutrients, canDose, dose, FERTILIZER_FORMULA, MAX_DOSE_ML } from './dose.js';
-import { createSimulation } from '../state.js';
+import { createSimulation } from '../create-simulation.js';
 import { NUTRIENTS } from '../core/nutrients.js';
 import { plantRecord } from '../tests/plant.js';
 

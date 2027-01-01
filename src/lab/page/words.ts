@@ -1,4 +1,4 @@
-import { FILTER_SPECS, FISH_SPECIES_DATA, MAX_STOCKED_SIZE, PLANT_SPECIES_DATA, stockedMass, type FishSpecies, type Mortal, type PlantSpecies, type SimulationState } from '../../index.js';
+import { FILTER_SPECS, FISH_SPECIES_DATA, grownMass, PLANT_SPECIES_DATA, type FishSpecies, type Mortal, type PlantSpecies, type SimulationState } from '../../index.js';
 import type { ReadingId } from '../../readings/index.js';
 import { drawingOf, type Species } from '../draw/catalogue.js';
 import { ago, total } from '../figures.js';
@@ -29,8 +29,6 @@ function endsOf<S extends Species>(species: readonly S[], of: (one: S) => number
 
 const [HARDIEST, HUNGRIEST] = endsOf(Object.keys(PLANT_SPECIES_DATA) as PlantSpecies[], (species) => PLANT_SPECIES_DATA[species].tolerableLight[0]);
 
-/** Grams of one full grown: its body grows as the cube of its length. */
-const grownMass = (species: FishSpecies): number => stockedMass(species, MAX_STOCKED_SIZE) / (MAX_STOCKED_SIZE / 100) ** 3;
 const [LIGHTEST, HEAVIEST] = endsOf(Object.keys(FISH_SPECIES_DATA) as FishSpecies[], grownMass);
 
 const TURNOVERS = Object.values(FILTER_SPECS).map(({ targetTurnover }) => targetTurnover);

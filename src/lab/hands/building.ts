@@ -5,11 +5,12 @@ import {
   HARDSCAPE_SURFACE,
   SUBSTRATE_SURFACE_PER_LITER,
   unmoved,
+  LITERS_PER_GALLON,
   type HardscapeType,
   type SimulationState,
   type SubstrateType,
 } from '../../index.js';
-import { LITERS_PER_GALLON, inGallons } from '../figures.js';
+import { inGallons } from '../figures.js';
 import { numberOf } from '../draw/random.js';
 import type { BuildId } from '../terms.js';
 import { act, hand, picks, stepped, withCurrent, type Hand } from './hand.js';

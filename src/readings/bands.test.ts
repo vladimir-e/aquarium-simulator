@@ -10,8 +10,8 @@ import {
   alertLines,
   type FishSpecies,
 } from '../simulation/index.js';
-import { comfortRange } from './bands.js';
-import { BLOOM_READING, bandsFor, edgesFor, type AnimalSpecies, type Household } from './index.js';
+import { comfortRange, type AnimalSpecies } from './bands.js';
+import { BLOOM_READING, bandsFor, edgesFor, type Household } from './index.js';
 
 const FISH = Object.keys(FISH_SPECIES_DATA) as FishSpecies[];
 

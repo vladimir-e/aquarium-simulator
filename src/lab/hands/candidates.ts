@@ -1,7 +1,6 @@
-import { COLONY_SPECIES, MAX_FEED_G, MIN_FEED_G, type SimulationState } from '../../index.js';
+import { COLONY_SPECIES, MAX_FEED_G, MIN_FEED_G, toCelsius, type SimulationState } from '../../index.js';
 import type { Keeper } from '../../keeper/index.js';
 import { edgesOf } from '../bands/bands.js';
-import { celsius } from '../figures.js';
 import { once } from '../once.js';
 import type { DeviceId, HandId, Reach } from '../terms.js';
 import type { WaterChange } from './care.js';
@@ -41,7 +40,7 @@ function besides(control: Control<object>): object[] {
 /** The middle of the warmth everyone here is at home in. */
 function midway(state: SimulationState): { targetTemperature: number }[] {
   const { low, high } = edgesOf(state).temperature ?? {};
-  return low && high ? [{ targetTemperature: celsius(Math.round((low.watch + high.watch) / 2)) }] : [];
+  return low && high ? [{ targetTemperature: toCelsius(Math.round((low.watch + high.watch) / 2)) }] : [];
 }
 
 /** Whether something here lives by a running device: bacteria by the filter, plants by the lamp, animals by the feeder. It is not tried without, for what that costs takes longer than two days to show. */

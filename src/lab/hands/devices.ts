@@ -10,6 +10,8 @@ import {
   POWERHEAD_FLOW_RATES,
   alertLines,
   isPowered,
+  toFahrenheit,
+  toCelsius,
   type AutoFeeder,
   type CutPowerAction,
   type DailySchedule,
@@ -23,7 +25,7 @@ import {
   type SetDeviceAction,
   type SimulationState,
 } from '../../index.js';
-import { capital, celsius, fahrenheit, hourName, uncapital } from '../figures.js';
+import { capital, hourName, uncapital } from '../figures.js';
 import type { DeviceId } from '../terms.js';
 import { sayEdgeWithUnit } from '../bands/gauges.js';
 import { actAll, hand, picks, stepped, withCurrent, type Control, type Hand } from './hand.js';
@@ -162,10 +164,10 @@ export const DEVICES: Record<DeviceId, Hand> = {
   heater: fitting('heater', {
     name: 'heater',
     read: ({ equipment: { heater } }) => ({ enabled: heater.enabled, targetTemperature: heater.targetTemperature, wattage: heater.wattage }),
-    says: ({ targetTemperature, wattage }) => `${fahrenheit(targetTemperature).toFixed(0)} °F, ${wattage} W`,
+    says: ({ targetTemperature, wattage }) => `${toFahrenheit(targetTemperature).toFixed(0)} °F, ${wattage} W`,
     note: 'Warm water holds less oxygen, and everything in it lives faster.',
     settings: (settings) => {
-      const degrees = Math.round(fahrenheit(settings.targetTemperature));
+      const degrees = Math.round(toFahrenheit(settings.targetTemperature));
       return [
         {
           kind: 'amount',
@@ -175,7 +177,7 @@ export const DEVICES: Record<DeviceId, Hand> = {
           max: 90,
           step: 1,
           says: `${degrees} °F`,
-          to: (value) => ({ ...settings, targetTemperature: celsius(value) }),
+          to: (value) => ({ ...settings, targetTemperature: toCelsius(value) }),
         },
         stepped('Power', withCurrent(HEATER_WATTAGE_OPTIONS, settings.wattage), settings.wattage, (watts) => `${watts} W`, (wattage) => ({ ...settings, wattage })),
       ];
@@ -299,7 +301,7 @@ export const DEVICES: Record<DeviceId, Hand> = {
 /** What a device's chip reads: its one setting worth knowing, or that it is off. */
 export const CHIP: Record<DeviceId, (equipment: Equipment) => string> = {
   filter: () => 'On',
-  heater: ({ heater }) => `${fahrenheit(heater.targetTemperature).toFixed(0)}°`,
+  heater: ({ heater }) => `${toFahrenheit(heater.targetTemperature).toFixed(0)}°`,
   light: ({ light }) => `${light.schedule.duration} h`,
   airPump: () => 'On',
   co2Generator: ({ co2Generator }) => `${co2Generator.bubbleRate}/s`,

@@ -15,7 +15,8 @@ import {
 import { TOXINS, ZERO_TOXINS } from '../livestock/toxins.js';
 import { hourlyDraw } from '../core/kinetics.js';
 import { debParams, FISH_SPECIES_DATA, type FishSpecies } from '../livestock/species.js';
-import { createSimulation, type Fish, type Plant, type Resources, type SimulationState } from '../state.js';
+import { createSimulation } from '../create-simulation.js';
+import type { Fish, Plant, Resources, SimulationState } from '../state.js';
 import {
   highAmmoniaAlert,
   highCo2Alert,

@@ -1,16 +1,11 @@
-import { getHourOfDay, type SimulationState } from '../index.js';
+import { getHourOfDay, HOURS_PER_DAY, LITERS_PER_GALLON, type SimulationState } from '../index.js';
 import { dayOf } from '../keeper/index.js';
 
 /** Hours in one. */
-export const DAY = 24;
-
-export const LITERS_PER_GALLON = 3.785412;
+export const DAY = HOURS_PER_DAY;
 
 export const inGallons = (liters: number): number => liters / LITERS_PER_GALLON;
 export const gallons = (liters: number, digits = 0): string => `${inGallons(liters).toFixed(digits)} gal`;
-
-export const fahrenheit = (celsius: number): number => (celsius * 9) / 5 + 32;
-export const celsius = (degrees: number): number => ((degrees - 32) * 5) / 9;
 
 const DAYS_PER_MONTH = 30.4;
 const counted = (n: number, unit: string): string => `${n} ${unit}${n === 1 ? '' : 's'}`;

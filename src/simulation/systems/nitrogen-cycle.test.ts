@@ -3,7 +3,6 @@ import { deltaOf } from '../tests/effects.js';
 import { produce } from 'immer';
 import {
   nitrifierGrowthInhibition,
-  nitrifierInhibition,
   nitrousAcidFraction,
   nitrousAcidPpm,
   type Inhibitors,
@@ -18,8 +17,6 @@ import {
   calculateSeeding,
   calculateColonyFlows,
   colonyRates,
-  sustainedColony,
-  colonyCapacity,
   colonyHour,
   settleCells,
   shear,
@@ -46,7 +43,8 @@ import {
   O2_PER_NO2_OXIDIZED,
   MW_NO3,
 } from '../core/chemistry.js';
-import { createSimulation, type SimulationState } from '../state.js';
+import { createSimulation } from '../create-simulation.js';
+import type { SimulationState } from '../state.js';
 import { type SubstrateType } from '../equipment/substrate.js';
 import { type Effect } from '../core/effects.js';
 import {
@@ -74,6 +72,7 @@ import {
   BACTERIA_DEATH_RATE,
   BACTERIA_OXYGEN_DEMAND,
   SURVIVAL_OXYGEN_HALF_SATURATION,
+  type NitrifierTraits,
 } from './nitrifiers.js';
 import { colonised } from '../tests/stocking.js';
 import { LEAN } from '../tests/organics.js';
@@ -123,6 +122,16 @@ const UNSOURED = { ph: Infinity };
 /** mg past any half-saturation. */
 const GLUTTED = 1e13;
 
+/** mg an hour a colony clears of all the substrate it can use, in water no acid reaches. */
+const colonyCapacity = (kind: Nitrifier, population: number, temperature: number, oxygen: number): number =>
+  population * BACTERIA_PROCESSING_RATE * NITRIFIER_TRAITS[kind].throughput * nitrifierPace(temperature).supply * nitrifierOxygenFactor(kind, oxygen);
+
+/** Share of its oxidising a kind keeps beside these. */
+const nitrifierInhibition = (kind: Nitrifier, { freeAmmonia, nitrousAcid, ph }: Inhibitors): number => {
+  const { nitrousAcidInhibition, ammoniaInhibition = Infinity }: NitrifierTraits = NITRIFIER_TRAITS[kind];
+  return nitrifierAcidFactor(kind, ph) / ((1 + nitrousAcid / nitrousAcidInhibition) * (1 + freeAmmonia / ammoniaInhibition));
+};
+
 describe('calculateMaxBacteria', () => {
   it('returns 0 for zero surface', () => {
     expect(calculateMaxBacteria(0)).toBe(0);
@@ -163,7 +172,6 @@ describe('nitrifierPace', () => {
         const relativeSupply = supply / nitrifierPace(REF).supply;
         expect(here.deathRate / reference.deathRate).toBeCloseTo(tau, 12);
         expect(here.growthRate / reference.growthRate).toBeCloseTo(relativeSupply, 12);
-        expect(colonyCapacity(stage, 100, t, AMPLE_O2) / colonyCapacity(stage, 100, REF, AMPLE_O2)).toBeCloseTo(relativeSupply, 12);
       }
     }
   });
@@ -227,18 +235,8 @@ describe('calculateColonyFlows', () => {
       population += growth - death;
       expect(population).toBeLessThan(CEILING);
     }
-    expect(population).toBeCloseTo(sustainedColony('comammox', REF, AIR_SATURATED_O2, CEILING), 6);
-  });
-});
-
-describe('sustainedColony', () => {
-  it('is where a glutted colony stops growing against all it loses, shedding and inhibitors counted', () => {
-    const [beside, shedRate] = [{ freeAmmonia: 0.1, nitrousAcid: 0.01, ph: PH }, 0.001];
-    const held = sustainedColony('nob', REF, AMPLE_O2, 1000, beside, shedRate);
-    const { growth, death } = calculateColonyFlows(held, 1, colonyRates('nob', REF, AMPLE_O2, beside), 1000);
-    expect(growth / (death + held * shedRate)).toBeCloseTo(1, 9);
-    expect(sustainedColony('nob', REF, AMPLE_O2, 1000, beside, 1)).toBe(0);
-    expect(sustainedColony('nob', 35, AMPLE_O2, 1000)).toBeLessThan(sustainedColony('nob', 25, AMPLE_O2, 1000));
+    const { growth, death } = flows(population, 1);
+    expect(growth / death).toBeCloseTo(1, 6);
   });
 });
 
@@ -696,24 +694,13 @@ describe('nitrify, ammonia to nitrite', () => {
   });
 });
 
-describe('colonyCapacity', () => {
-  it('is exactly what its stage saturates at, so a readout can speak for the engine', () => {
+describe('a colony’s capacity', () => {
+  it('is its cells’ throughput at the water’s warmth and air', () => {
     const glut = GLUTTED;
     const cold = 18;
 
     expect(ammoniaHour(glut, 250, { temperature: cold, ...UNSOURED }).ammoniaConsumed).toBeCloseTo(colonyCapacity('comammox', 250, cold, AMPLE_O2), 10);
     expect(nitriteHour(glut, 250, { temperature: cold, ...UNSOURED }).nitriteConsumed).toBeCloseTo(colonyCapacity('nob', 250, cold, AMPLE_O2), 10);
-  });
-
-  it('scales with the colony and with how fast the water lets it work', () => {
-    expect(colonyCapacity('comammox', 200, REF, AMPLE_O2)).toBeCloseTo(colonyCapacity('comammox', 100, REF, AMPLE_O2) * 2, 12);
-    expect(colonyCapacity('comammox', 100, 18, AMPLE_O2)).toBeLessThan(colonyCapacity('comammox', 100, REF, AMPLE_O2));
-    expect(colonyCapacity('comammox', 100, REF, 1)).toBeLessThan(colonyCapacity('comammox', 100, REF, AMPLE_O2));
-    expect(colonyCapacity('nob', 100, REF, AMPLE_O2) / colonyCapacity('comammox', 100, REF, AMPLE_O2)).toBeCloseTo(
-      (NITRIFIER_TRAITS.nob.throughput * nitrifierOxygenFactor('nob', AMPLE_O2)) /
-        nitrifierOxygenFactor('comammox', AMPLE_O2),
-      12
-    );
   });
 });
 
@@ -1032,28 +1019,9 @@ describe('the ammonia oxidisers\u2019 own second step', () => {
   });
 });
 
-describe('nitrifierInhibition', () => {
-  const { nitrosomonas, comammox, nob } = NITRIFIER_TRAITS;
-  const levels = [0, 0.001, 0.01, 0.1, 1, 10];
+describe('a colony’s inhibitors', () => {
   const ammonia = (freeAmmonia: number): Inhibitors => ({ freeAmmonia, nitrousAcid: 0, ph: Infinity });
   const acid = (nitrousAcid: number): Inhibitors => ({ freeAmmonia: 0, nitrousAcid, ph: Infinity });
-
-  it.each([
-    ['NOB by free NH₃', 'nob', ammonia, nob.ammoniaInhibition],
-    ['NOB by nitrous acid', 'nob', acid, nob.nitrousAcidInhibition],
-    ['Nitrosomonas by nitrous acid', 'nitrosomonas', acid, nitrosomonas.nitrousAcidInhibition],
-    ['comammox by nitrous acid', 'comammox', acid, comammox.nitrousAcidInhibition],
-  ] as const)('slows %s: not at all beside none, more the more there is, without a step', (_, kind, beside, halving) => {
-    const left = levels.map((level) => nitrifierInhibition(kind, beside(level)));
-    expect(left[0]).toBe(1);
-    expect(left.every((share, i) => share > 0 && (i === 0 || share < left[i - 1]!))).toBe(true);
-    expect(nitrifierInhibition(kind, beside(halving))).toBe(0.5);
-  });
-
-  it('leaves AOB alone beside free NH₃, and costs NOB more than AOB beside nitrous acid', () => {
-    for (const level of levels) expect(nitrifierInhibition('comammox', ammonia(level))).toBe(1);
-    expect(nitrifierInhibition('nob', acid(0.1))).toBeLessThan(nitrifierInhibition('comammox', acid(0.1)));
-  });
 
   it('stops the ammonia oxidisers growing at less nitrous acid than it stops them oxidising, and NOB at the same', () => {
     for (const kind of ['nitrosomonas', 'comammox'] as const) {

@@ -185,7 +185,12 @@ const UNINHIBITED: Inhibitors = { freeAmmonia: 0, nitrousAcid: 0, ph: Infinity }
 
 const kept = (level: number, halving: number): number => 1 / (1 + level / halving);
 
-/** Share of its oxidising a kind keeps in water this acid, on its cells and through the nitrous acid in it. */
+/**
+ * Share of its oxidising a kind keeps in water this acid, on its cells and
+ * through the nitrous acid in it. That and free NH₃ work non-competitively,
+ * lowering the maximum and leaving the half-saturation where it was: nitrous
+ * acid on all, NOB at far less of it, and free NH₃ on NOB alone.
+ */
 const besideAcid = (kind: Nitrifier, { nitrousAcid, ph }: Omit<Inhibitors, 'freeAmmonia'>): number =>
   nitrifierAcidFactor(kind, ph) * kept(nitrousAcid, NITRIFIER_TRAITS[kind].nitrousAcidInhibition);
 
@@ -195,17 +200,7 @@ function besideAmmonia(kind: Nitrifier, freeAmmonia: number): number {
   return ammoniaInhibition === undefined ? 1 : kept(freeAmmonia, ammoniaInhibition);
 }
 
-/**
- * Share of its oxidising a kind keeps beside these. The two toxins work
- * non-competitively, lowering the maximum and leaving the half-saturation where
- * it was: free NH₃ on NOB alone, nitrous acid on all, NOB at far less of it.
- * The acid works on the cells themselves and so on all.
- */
-export function nitrifierInhibition(kind: Nitrifier, inhibitors: Inhibitors): number {
-  return besideAcid(kind, inhibitors) * besideAmmonia(kind, inhibitors.freeAmmonia);
-}
-
-/** Share of its growth it keeps beside them, in place of the share of its oxidising: nitrous acid stops cells dividing before it stops them oxidising. */
+/** Share of its growth a kind keeps beside these, in place of the share of its oxidising: nitrous acid stops cells dividing before it stops them oxidising. */
 export function nitrifierGrowthInhibition(
   kind: Nitrifier,
   { freeAmmonia, nitrousAcid, ph }: Inhibitors
@@ -335,26 +330,6 @@ export function calculateColonyFlows(
   };
 }
 
-/**
- * The most substrate, in mg, a colony can put through in one tick — population ×
- * the throughput of a bacterium × how fast this temperature and this oxygen let
- * it work.
- * What a colony actually oxidises is a Monod share of this, set by how much
- * substrate the water holds.
- *
- * A property of the cells and the water they sit in, not of the tank's size:
- * the same colony clears the same mass in 10 L as in 1000 L, which is what
- * makes a ppm reading fall with volume the way it does in a real tank.
- */
-export function colonyCapacity(
-  kind: Nitrifier,
-  population: number,
-  temperature: number,
-  oxygen: number
-): number {
-  return colonyMaximum(kind, population, temperature) * nitrifierOxygenFactor(kind, oxygen);
-}
-
 /** Share of its aerobic pace a colony's upkeep runs at on this oxygen, mg/L; the rest of it dies at the anoxic pace. */
 const survivalOxygenFactor = (oxygen: number): number =>
   monodFactor(oxygen, SURVIVAL_OXYGEN_HALF_SATURATION);
@@ -367,7 +342,17 @@ function colonyUpkeep(population: number, temperature: number): number {
   return population * BACTERIA_DEATH_RATE * nitrifierPace(temperature).tau * BACTERIA_OXYGEN_DEMAND;
 }
 
-/** `colonyCapacity` at no shortage of oxygen. */
+/**
+ * The most substrate, in mg, a colony can put through in one tick — population ×
+ * the throughput of a bacterium × how fast this temperature lets it
+ * work, at no shortage of oxygen.
+ * What a colony actually oxidises is a Monod share of this, set by how much
+ * substrate the water holds.
+ *
+ * A property of the cells and the water they sit in, not of the tank's size:
+ * the same colony clears the same mass in 10 L as in 1000 L, which is what
+ * makes a ppm reading fall with volume the way it does in a real tank.
+ */
 function colonyMaximum(kind: Nitrifier, population: number, temperature: number): number {
   return population * BACTERIA_PROCESSING_RATE * NITRIFIER_TRAITS[kind].throughput * nitrifierPace(temperature).supply;
 }
@@ -723,24 +708,6 @@ export function colonyRates(
     deathRate: (BACTERIA_DEATH_RATE * alive + ANOXIC_DEATH_RATE * (1 - alive)) * tau,
     anoxicDeathRate: ANOXIC_DEATH_RATE * tau,
   };
-}
-
-/**
- * The most a colony holds in water this warm and this airy however much it is
- * fed: where its growth at full utilization, slowed by these inhibitors,
- * meets its death and the share it sheds, and none where they outrun it.
- */
-export function sustainedColony(
-  kind: Nitrifier,
-  temperature: number,
-  oxygen: number,
-  maxPopulation: number,
-  inhibitors: Inhibitors = UNINHIBITED,
-  shedRate = 0
-): number {
-  const { growthRate, deathRate } = colonyRates(kind, temperature, oxygen, inhibitors);
-  const lossRate = deathRate + shedRate;
-  return growthRate > lossRate ? maxPopulation * (1 - lossRate / growthRate) : 0;
 }
 
 /**
