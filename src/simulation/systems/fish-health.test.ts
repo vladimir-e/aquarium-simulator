@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { computeFishVitality, HAZARD_SEVERITY } from './fish-health.js';
-import { NO_STRESS, repairAsked, repairPrice, starvation } from './reserve.js';
+import { repairAsked, repairPrice, starvation } from './reserve.js';
 import { fishParams } from './fish-body.js';
 import type { VitalityResult } from './vitality.js';
 import {
@@ -42,7 +42,7 @@ import { waterToxins } from './toxicokinetics.js';
 import { plantRecord } from '../tests/plant.js';
 import type { Pace } from './digestion.js';
 import type { FishHour } from './metabolism.js';
-import { fishRecord, liveHour, saturated } from '../tests/fish.js';
+import { fishRecord, liveHour, REFERENCE, saturated } from '../tests/fish.js';
 
 const STRESSORS = [
   'ph',
@@ -84,8 +84,6 @@ function makeResources(overrides: ResourceOverrides = {}): Resources {
 function makePlant(overrides: Partial<Omit<Plant, 'budget'>> & { size?: number } = {}): Plant {
   return plantRecord({ id: 'plant_1', species: 'java_fern', size: 100, ...overrides });
 }
-
-const REFERENCE: Pace = { tau: 1, supply: 1, omega: 1, stress: NO_STRESS };
 
 /** Grams of reserve a fish asks to repair at this pace. */
 const asked = (fish: Fish, pace: Pace): number =>

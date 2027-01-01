@@ -12,7 +12,8 @@ import { getHourOfDay } from './core/clock.js';
 import { temperatureDrift } from './systems/temperature-drift.js';
 import { evaporation } from './systems/evaporation.js';
 import * as microbes from './systems/microbes.js';
-import type { MicrobeLevels, MicrobesProcessingResult, MicrobesResponse, OpenMicrobes } from './systems/microbes.js';
+import type { MicrobeLevels, MicrobesProcessingResult, MicrobesResponse } from './systems/microbes.js';
+import type { OpenMicrobes } from './systems/nitrogen-cycle.js';
 import { gasHours, hourEnd, isGasEffect, netSource, surfaceExchange, type Gas } from './systems/gas-exchange.js';
 import { atoUpdate } from './equipment/ato.js';
 import { endOutages } from './equipment/power.js';
@@ -55,14 +56,15 @@ const groups = { flora, livestock, microbes } satisfies {
  * The hour as the living meet it: the clock advanced and its light put on the
  * tank's record, the room's drift and evaporation applied, the water topped
  * off, the equipment's response to what they left, and the conditions all that
- * makes and the air over it, read here once. Evaporation and the top-off change how much water
- * there is, so the gases they concentrate and dilute land with them, and only
- * what the equipment does to a gas is held.
+ * makes and the air over it, read here once. Evaporation and the top-off change
+ * how much water there is, so the gases they concentrate and dilute land with
+ * them, and only what the equipment does to a gas is held.
  *
- * The flora and the livestock both run against this rather than against the state
- * the tick was handed, so this is also the state anything measuring what a tick
- * did to them has to read. It is a pure function of `state`, so a measurement
- * can rebuild it from the same input and get the hour the tick actually ran.
+ * The flora open on this rather than on the state the tick was handed, and the
+ * livestock and the microbes on it once the flora have fed, so this is also the
+ * state anything measuring what a tick did to them has to start from. It is a
+ * pure function of `state`, so a measurement can rebuild it from the same input
+ * and get the hour the tick actually ran.
  */
 export function openHour(state: SimulationState): Opened {
   const clocked = produce(state, (draft) => {

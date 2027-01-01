@@ -5,19 +5,16 @@ import { addOrganics, NO_ORGANICS, portion, scaleOrganics, type Organics } from 
 import { emptyOf, getGhMass } from '../resources/index.js';
 import type { Clutch, Fish } from '../state.js';
 import { clutchOrganics } from '../systems/clutch.js';
-import { gutCapacity, type Pace } from '../systems/digestion.js';
+import { gutCapacity } from '../systems/digestion.js';
 import { FISH_COMPOSITION, fishLength, fishOrganics, fishSize } from '../systems/fish-body.js';
 import type { FishHour } from '../systems/metabolism.js';
 import { clearance, clearances, huntedRate, hunterOf, openShare, preyVulnerability } from '../systems/predation.js';
-import { NO_STRESS } from '../systems/reserve.js';
 import type { VitalityResult } from '../systems/vitality.js';
-import { fishRecord, liveHour } from '../tests/fish.js';
+import { fishRecord, liveHour, REFERENCE } from '../tests/fish.js';
 import { openedOn } from '../tests/open.js';
 import { ofFood, organicsCloseTo } from '../tests/organics.js';
 import { withPh, type ResourceOverrides } from '../tests/resources.js';
 import { close, open } from './index.js';
-
-const REFERENCE: Pace = { tau: 1, supply: 1, omega: 1, stress: NO_STRESS };
 
 /** A fish's hour of budget on a full reserve and an empty gut. */
 const hourOf = (fish: Fish): FishHour => liveHour(fish, REFERENCE, 0);
@@ -50,8 +47,8 @@ function health(fish: Fish[], water: ResourceOverrides = {}, clutches: Clutch[] 
     );
   });
   const standing = openedOn(tank);
-  const opened = open({ ...standing, conditions: { ...standing.conditions, flow: 100 } });
-  const { state, effects, fish: lived } = close(tank, opened, {
+  const ready = open({ ...standing, conditions: { ...standing.conditions, flow: 100 } });
+  const { state, effects, fish: lived } = close(tank, ready, {
     effects: [],
     oxygen: tank.resources.oxygen,
     fish: fish.map((found) => ({ found, hour: hourOf(found), food: NO_ORGANICS, carrion: NO_ORGANICS })),

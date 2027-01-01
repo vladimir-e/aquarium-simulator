@@ -4,6 +4,7 @@ import { debParams } from '../livestock/species.js';
 import { ZERO_TOXINS, type ToxinVector } from '../livestock/toxins.js';
 import { liveFishHour, openFishHour, type FishHour } from '../systems/metabolism.js';
 import type { Pace } from '../systems/digestion.js';
+import { NO_STRESS } from '../systems/reserve.js';
 import { waterToxins } from '../systems/toxicokinetics.js';
 import { NO_ORGANICS } from '../core/organics.js';
 
@@ -46,6 +47,9 @@ export function saturated<S extends Pick<SimulationState, 'resources' | 'fish'>>
 export function poisoned<S extends Pick<SimulationState, 'resources' | 'fish'>>(state: S, ammoniaPpm: number): S {
   return saturated({ ...state, resources: { ...state.resources, ammonia: ammoniaPpm * state.resources.water } });
 }
+
+/** The pace of an animal at its reference temperature, on all the oxygen it can use and under no stress. */
+export const REFERENCE: Pace = { tau: 1, supply: 1, omega: 1, stress: NO_STRESS };
 
 /** A fish's hour of budget at this pace, `healing` the grams of repair it asks of its reserve. */
 export const liveHour = (fish: Fish, { omega, ...pace }: Pace, healing: number): FishHour => liveFishHour(openFishHour(fish, pace, healing), omega);

@@ -1,12 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { addOrganics, portion } from '../core/organics.js';
 import { gutCapacity } from '../systems/digestion.js';
-import { NO_STRESS } from '../systems/reserve.js';
-import { fishRecord } from '../tests/fish.js';
+import { fishRecord, REFERENCE } from '../tests/fish.js';
 import { LEAN, ofFood, organicsCloseTo } from '../tests/organics.js';
 import { devour, survivorsCatch } from './hunt.js';
-
-const REFERENCE = { tau: 1, supply: 1, omega: 1, stress: NO_STRESS };
 
 describe('devour', () => {
   const hunter = fishRecord({ id: 'angel', species: 'angelfish', size: 60 });

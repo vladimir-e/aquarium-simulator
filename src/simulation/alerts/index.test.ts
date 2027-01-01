@@ -19,8 +19,7 @@ import {
 } from './index.js';
 import { computeFishVitality } from '../systems/fish-health.js';
 import { stockColony } from '../livestock/colonies/body.js';
-import { fishRecord, liveHour } from '../tests/fish.js';
-import { NO_STRESS } from '../systems/reserve.js';
+import { fishRecord, liveHour, REFERENCE } from '../tests/fish.js';
 import { plantLightTaken } from '../plants/canopy.js';
 import { plantRecord } from '../tests/plant.js';
 import {
@@ -205,7 +204,7 @@ describe('waterLevelAlert', () => {
     for (const percent of [LEVEL_LINE - 5, LEVEL_LINE, LEVEL_LINE + 5]) {
       const state = tank(CASES[0]!, percent);
       const fish = fishRecord();
-      const hour = liveHour(fish, { tau: 1, supply: 1, omega: 1, stress: NO_STRESS }, 0);
+      const hour = liveHour(fish, REFERENCE, 0);
       const { stressors } = computeFishVitality(
         fish,
         hour,

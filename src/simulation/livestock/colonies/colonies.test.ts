@@ -16,11 +16,11 @@ import { bloomCoverage } from '../../algae/index.js';
 import { bloomAt } from '../../tests/blooms.js';
 import { nonFinitePaths } from '../../../leaves.js';
 import { LEAN, ofFood } from '../../tests/organics.js';
-import { fishRecord } from '../../tests/fish.js';
+import { fishRecord, REFERENCE } from '../../tests/fish.js';
 import { colonised } from '../../tests/stocking.js';
 import { livestockHour } from '../../tests/livestock.js';
 import { growthRate, hatchling, size, stepDeb } from '../../systems/deb.js';
-import { NO_STRESS, structureOrganics } from '../../systems/reserve.js';
+import { structureOrganics } from '../../systems/reserve.js';
 import { clearance, hunterOf, type Hunter } from '../../systems/predation.js';
 import { waterStressors } from '../../systems/animal-health.js';
 import { applyAction } from '../../actions/index.js';
@@ -45,7 +45,7 @@ import {
   type ColonySpecies,
 } from './species.js';
 import { tankConditions } from '../../conditions.js';
-const PACE = { tau: 1, supply: 1, omega: 1, stress: NO_STRESS };
+
 const OPEN = { fill: 0, hunted: { grown: 0, young: 0 } };
 
 function tank(colonies: Colony[], recipe: (draft: SimulationState) => void = () => {}): SimulationState {
@@ -70,8 +70,8 @@ const fed = (species: ColonySpecies, count: number): Colony => ({ ...stockColony
 
 describe('a colony’s budget hour', () => {
   it('is its mean animal’s, counted once a head: twice the animals take, burn and leave twice as much', () => {
-    const one = liveColonyHour(openColonyHour(fed('pest_snail', 10), PACE, OPEN), 1);
-    const two = liveColonyHour(openColonyHour(fed('pest_snail', 20), PACE, OPEN), 1);
+    const one = liveColonyHour(openColonyHour(fed('pest_snail', 10), REFERENCE, OPEN), 1);
+    const two = liveColonyHour(openColonyHour(fed('pest_snail', 20), REFERENCE, OPEN), 1);
     expect(two.burned / one.burned).toBeCloseTo(2, 10);
     expect(two.room / one.room).toBeCloseTo(2, 10);
     expect(two.colony.budget.structure / one.colony.budget.structure).toBeCloseTo(2, 10);
@@ -81,8 +81,8 @@ describe('a colony’s budget hour', () => {
   it('runs the fish’s kernel on that animal', () => {
     const colony = { ...stockColony('pest_snail', 7), gut: NO_ORGANICS };
     const p = colonyParams('pest_snail');
-    const { fluxes } = liveColonyHour(openColonyHour(colony, PACE, OPEN), 1);
-    expect(fluxes).toEqual(stepDeb(meanAnimal(colony), p, { fromGut: 0, reserveYield: 0, ...PACE, healing: 0 }).fluxes);
+    const { fluxes } = liveColonyHour(openColonyHour(colony, REFERENCE, OPEN), 1);
+    expect(fluxes).toEqual(stepDeb(meanAnimal(colony), p, { fromGut: 0, reserveYield: 0, ...REFERENCE, healing: 0 }).fluxes);
   });
 
   it('has room in its empty guts for what they hold full, and its guts hold less in water that slows it', () => {
@@ -92,7 +92,7 @@ describe('a colony’s budget hour', () => {
       return colonyGutCapacity({ ...colony, load }, state, tankConditions(state));
     };
     const { resources } = tank([colony]);
-    expect(holds()).toBeCloseTo(liveColonyHour(openColonyHour(colony, { ...PACE, ...colonyPace(colony, resources.temperature) }, OPEN), 1).room, 12);
+    expect(holds()).toBeCloseTo(liveColonyHour(openColonyHour(colony, { ...REFERENCE, ...colonyPace(colony, resources.temperature) }, OPEN), 1).room, 12);
     expect(holds((draft) => void (draft.resources.oxygen = 1))).toBeLessThan(holds());
     expect(holds(undefined, { ...ZERO_TOXINS, nitrite: 5 })).toBeLessThan(holds());
   });
@@ -100,7 +100,7 @@ describe('a colony’s budget hour', () => {
   it('raises fewer young the fuller its habitat, and none in a full one, what they would have been left as waste', () => {
     const colony = fed('pest_snail', 50);
     const grown = [0, 50, 90, 100, 150].map((fill) => {
-      const hour = liveColonyHour(openColonyHour(colony, PACE, { ...OPEN, fill }), 1);
+      const hour = liveColonyHour(openColonyHour(colony, REFERENCE, { ...OPEN, fill }), 1);
       return { heads: headCount(hour.colony) - 50, lost: hour.lost.grams };
     });
     expect(grown[0].heads).toBeGreaterThan(0);
@@ -113,7 +113,7 @@ describe('a colony’s budget hour', () => {
   });
 
   it('never adds a nerite, whose young are all lost in fresh water', () => {
-    const hour = liveColonyHour(openColonyHour(fed('nerite', 10), PACE, OPEN), 1);
+    const hour = liveColonyHour(openColonyHour(fed('nerite', 10), REFERENCE, OPEN), 1);
     expect(headCount(hour.colony)).toBeCloseTo(10, 12);
     expect(hour.lost.grams).toBeGreaterThan(0);
   });
@@ -352,7 +352,7 @@ describe('animals dying whole', () => {
 
 describe('fish hunting a colony', () => {
   const shoal = (count: number, size = 80, species: Fish['species'] = 'angelfish'): Hunter[] =>
-    Array.from({ length: count }, () => hunterOf(fishRecord({ species, size }), PACE));
+    Array.from({ length: count }, () => hunterOf(fishRecord({ species, size }), REFERENCE));
   const taken = (species: ColonySpecies, hunters: Hunter[], open = 0.5): ReturnType<typeof huntedColony> =>
     huntedColony(species, hunters.map((hunter) => colonyClearance(species, hunter)), open, 80);
 
@@ -406,7 +406,7 @@ describe('fish hunting a colony', () => {
   it('takes the young first: fewer join the harder the hunt, those taken and lost and joined all the colony raised', () => {
     const colony = fed('cherry_shrimp', 50);
     const [safe, hunted, hard] = [0, 0.5, 3].map((young) =>
-      liveColonyHour(openColonyHour(colony, PACE, { fill: 50, hunted: { grown: 0, young } }), 1)
+      liveColonyHour(openColonyHour(colony, REFERENCE, { fill: 50, hunted: { grown: 0, young } }), 1)
     );
     const joined = (hour: typeof safe): number => headCount(hour.colony) - 50;
     expect(safe.taken.grams).toBe(0);
@@ -451,7 +451,7 @@ describe('fish hunting a colony', () => {
   it('feeds each catch to the fish that cleared it: the grown to the angelfish, the young to the neon beside it too', () => {
     const [angel, neon] = [fishRecord({ id: 'angel', species: 'angelfish' }), fishRecord({ id: 'neon' })];
     const hunted = tank([fed('cherry_shrimp', 60)], (draft) => void (draft.fish = [angel, neon]));
-    const opened = openColonies(hunted, tankConditions(hunted), hunted.fish.map((fish) => fishHunter(fish, PACE)), ZERO_TOXINS);
+    const opened = openColonies(hunted, tankConditions(hunted), hunted.fish.map((fish) => fishHunter(fish, REFERENCE)), ZERO_TOXINS);
     const fasting = respondColonies(opened, 1).colonies.map((colony) => ({ ...colony, food: NO_ORGANICS, carrion: NO_ORGANICS }));
     const { catches } = closeColonies(tank([]), opened, fasting, tank([]).resources);
     const [young, grown] = catches.map(({ bites }) => Object.fromEntries(bites.map(({ hunter, litres }) => [hunter, litres])));
@@ -526,7 +526,7 @@ describe('fish hunting a colony', () => {
       const { livestock: hour, end } = runHour(
         tank([stockColony('cherry_shrimp', 2000)], (draft) => {
           draft.fish = [
-            { ...hunter, gut: ofFood(fullness * gutCapacity(hunter, PACE)) },
+            { ...hunter, gut: ofFood(fullness * gutCapacity(hunter, REFERENCE)) },
             fishRecord({ id: 'fry', size: 15, survivalDraw: 1 }),
           ];
           draft.resources.food = NO_ORGANICS;

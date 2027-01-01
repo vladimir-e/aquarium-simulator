@@ -1,7 +1,6 @@
 import {
   calculateEvaporationRatePerDay,
   colonyParams,
-  dailyLightIntegral,
   fishParams,
   hardnessSites,
   headCount,
@@ -108,7 +107,7 @@ export const GAUGES = {
   light: reading('light', 'Light at the bed', 'PAR', 0),
   floorLight: reading('floor_par', 'Light under leaves', 'PAR', 0),
   shade: reading('shade', 'Shade of the leaves', '%', 0, (share) => share * 100),
-  dailyLight: figure('Daily light', 'mol/m²', 1, ({ lightByHour }) => dailyLightIntegral(lightByHour)),
+  dailyLight: figure('Daily light', 'mol/m²', 1, (state) => surroundingsOf(state).light.floor.dailyLight),
   food: reading('food', 'Food in the water', 'g', 2),
   waste: reading('waste', 'Waste', 'g', 2),
   bodies: { ...reading('bodies', 'Bodies', 'g', 2), isCeiled: true },

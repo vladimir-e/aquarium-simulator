@@ -4,8 +4,8 @@ import { openedOn } from './open.js';
 
 /** The livestock's hour over a planting that stands still, breathing on `oxygen` mg/L, with every effect of it. */
 export function livestockHour(state: SimulationState, oxygen = state.resources.oxygen): LivestockProcessingResult {
-  const opened = open(openedOn(state));
-  const response = respond(opened, { oxygen });
-  const closed = close(state, opened, response);
+  const ready = open(openedOn(state));
+  const response = respond(ready, { oxygen });
+  const closed = close(state, ready, response);
   return { ...closed, effects: [...response.effects, ...closed.effects] };
 }

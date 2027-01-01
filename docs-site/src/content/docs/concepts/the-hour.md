@@ -11,7 +11,7 @@ stocks, fast stocks, conditions, and the three steps an hour runs in.
 
 | | What it is | For example | How the hour treats it |
 |---|---|---|---|
-| Slow stock | Barely moves in an hour | Hardness, mulm, a plant's tissue, a colony of bacteria | Read as the hour opened, then moved by [transfers](/concepts/the-tick/#what-an-hour-hands-back) |
+| Slow stock | Barely moves in an hour | Hardness, the bed's nutrients, a plant's tissue, a colony of bacteria | Read as the hour opened, then moved by [transfers](/concepts/the-tick/#what-an-hour-hands-back) |
 | Fast stock | Turns over many times in an hour | Oxygen, CO₂, a pool being grazed | Balanced: read at the level the hour leaves |
 | Condition | A fact that follows from the slow stocks and the equipment | Light at a height, flow, surface, how much oxygen the water holds at saturation | Read once as the hour opens, never written and never stored in the tank |
 
@@ -33,6 +33,7 @@ every one of them takes less, so together they never take more than there is.
 | CO₂ | Plants, blooms and the spores that land |
 | Each nutrient | Plants, blooms and spores |
 | Food and bodies | Fish and colonies |
+| Waste, mulm, filter debris and film | The colonies that graze them |
 | Ammonia and nitrite | Every kind of nitrifier, wherever it lives |
 
 Oxygen is the one level the whole hour shares. The others are each settled among
@@ -43,11 +44,12 @@ the takers named.
 | Step | What happens |
 |---|---|
 | Open | The clock advances, the room and the devices move the slow stocks, and the conditions are read |
-| Balance | The living and the microbes respond to the fast levels, as often as it takes to find the level they leave together |
-| Close | The transfers land, each organism's own state moves, the air answers for the gases, eggs hatch and are laid, and the alerts read the tank that is left |
+| Balance | The flora take up their nutrients, the livestock and the microbes open on the water that leaves, and all of them respond to the fast levels, as often as it takes to find the level they leave together |
+| Close | The rest of the transfers land, each organism's own state moves, the air answers for the gases, eggs hatch and are laid, and the alerts read the tank that is left |
 
 A response only says what would happen at a level. Nothing grows, dies or is
-eaten until the level is found, so trying one costs the tank nothing.
+eaten until the level is found, so trying one costs the tank nothing. The flora's
+uptake turns on no level of oxygen, so it lands once, before the trying starts.
 
 What happens by whole bodies waits for the close. A death, a hatch or a spawn
 burns no oxygen of its own, since a draw that switched on with an event could
@@ -64,7 +66,7 @@ Two things are never excused:
 - **A bias that repeats every hour.** It adds up, and the tank drifts.
 - **Matter taken that wasn't there.** The books have to close every hour.
 
-## What runs in an order today
+## What runs in an order
 
 | What | The order |
 |---|---|

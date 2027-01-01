@@ -7,20 +7,14 @@
 import type { Effect } from '../core/effects.js';
 import type { SimulationState } from '../state.js';
 import type { Levels, Opened } from '../system.js';
-import { decomposition, openRot, rotIn, type OpenRot, type Pools } from './decomposition.js';
+import { decomposition, rotIn, type Pools } from './decomposition.js';
 import { turnover } from './nitrifier-colonies.js';
-import { colonyQuarters } from './nitrifier-quarters.js';
-import { nitrifyPools, onFilterFlow, openNitrifiers, oxidation, type Nitrified, type OpenNitrifiers } from './nitrogen-cycle.js';
+import { nitrifyPools, onFilterFlow, openMicrobes, oxidation, type Nitrified, type OpenMicrobes } from './nitrogen-cycle.js';
 
 /** What the microbes meet at one trial of the hour's balance. */
 export interface MicrobeLevels extends Levels {
   /** As the living have eaten from them and excreted into them at that oxygen. */
   pools: Pools;
-}
-
-export interface OpenMicrobes {
-  nitrifiers: OpenNitrifiers;
-  rot: OpenRot;
 }
 
 export interface MicrobesResponse {
@@ -37,16 +31,13 @@ export interface MicrobesProcessingResult {
   effects: Effect[];
 }
 
-export const open = ({ tank: { state }, conditions }: Opened): OpenMicrobes => ({
-  nitrifiers: openNitrifiers(state.resources, state.resources, colonyQuarters(state, conditions)),
-  rot: openRot(state, conditions),
-});
+export const open = ({ tank: { state }, conditions }: Opened): OpenMicrobes => openMicrobes(state, conditions);
 
-export function respond(opened: OpenMicrobes, { oxygen, pools }: MicrobeLevels): MicrobesResponse {
-  const rot = rotIn(opened.rot, pools);
-  const nitrified = nitrifyPools(opened.nitrifiers, rot, pools, oxygen);
+export function respond(ready: OpenMicrobes, { oxygen, pools }: MicrobeLevels): MicrobesResponse {
+  const rot = rotIn(ready.rot, pools);
+  const nitrified = nitrifyPools(ready.nitrifiers, rot, pools, oxygen);
   return {
-    effects: [...decomposition(rot, pools, oxygen, nitrified.oxygen.media), ...oxidation(nitrified, opened.nitrifiers.water)],
+    effects: [...decomposition(rot, pools, oxygen, nitrified.oxygen.media), ...oxidation(nitrified, ready.nitrifiers.water)],
     filterFlow: rot.filterFlow,
     nitrified,
   };

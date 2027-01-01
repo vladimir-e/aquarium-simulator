@@ -7,9 +7,9 @@
 import type { Plant, Resources, SimulationState } from '../state.js';
 import { countDeath } from '../core/deaths.js';
 import type { LoneCause } from '../core/causes.js';
-import type { Effect } from '../core/effects.js';
+import { movedOrganics, type Effect } from '../core/effects.js';
 import { coverage, createLog, measured, type Happening, type LogSeverity, type LogText } from '../core/logging.js';
-import { addOrganics, isNoFlow, type Organics } from '../core/organics.js';
+import { addOrganics } from '../core/organics.js';
 import { bloomShows } from '../alerts/bloom.js';
 import { ALGAE, coverageOf, landSpores } from '../algae/index.js';
 import { createOffshoot, offshootStructure } from '../plants/create-plant.js';
@@ -48,10 +48,8 @@ export function judgeBloom(unit: Lived<OpenBloom>, resources: Resources): Judged
 
 /** What they shed and the dead, as waste, and what sank: into the bed's mulm or, over a `bare` floor, the waste. */
 export function lossEffects(plants: readonly JudgedPlant[], blooms: readonly JudgedBloom[], bare: boolean): Effect[] {
-  const left = (units: readonly Judged[], part: 'shed' | 'died' | 'settled', cause: LoneCause, resource: 'waste' | 'mulm' = 'waste'): Effect[] => {
-    const delta: Organics = addOrganics(...units.map(({ loss }) => loss[part]));
-    return isNoFlow(delta) ? [] : [{ resource, delta, cause }];
-  };
+  const left = (units: readonly Judged[], part: 'shed' | 'died' | 'settled', cause: LoneCause, resource: 'waste' | 'mulm' = 'waste'): Effect[] =>
+    movedOrganics(resource, addOrganics(...units.map(({ loss }) => loss[part])), { cause });
   return [
     ...left(plants, 'shed', 'plant-shedding'),
     ...left(plants, 'died', 'plant-death'),

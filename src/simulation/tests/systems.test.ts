@@ -119,8 +119,8 @@ describe('a close', () => {
   it('moves no gas: whatever does is in the balance and the air’s answer', () => {
     const hour = runHour(lively());
     const levels = { oxygen: hour.oxygen, pools: hour.afterBreath };
-    const opened = microbes.open({ ...openedOn(hour.opened), tank: { state: hour.afterUptake, held: [], transfers: [] } });
-    const ofMicrobes = microbes.close(hour.afterBreath, opened, microbes.respond(opened, levels));
+    const ready = microbes.open({ ...openedOn(hour.opened), tank: { state: hour.afterUptake, held: [], transfers: [] } });
+    const ofMicrobes = microbes.close(hour.afterBreath, ready, microbes.respond(ready, levels));
     for (const { effects } of [hour.flora, hour.livestock, ofMicrobes]) expect(effects.length).toBeGreaterThan(0);
     for (const { effects } of [hour.flora, hour.livestock, ofMicrobes, hour.bodies]) expect(effects.filter(isGasEffect)).toEqual([]);
   });

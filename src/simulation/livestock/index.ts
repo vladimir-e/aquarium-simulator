@@ -12,7 +12,7 @@ import type { Clutch, Fish, Resources, SimulationState } from '../state.js';
 import type { Levels, Opened } from '../system.js';
 import { answersTo } from '../core/answers.js';
 import { countDeath } from '../core/deaths.js';
-import type { Effect } from '../core/effects.js';
+import { movedOrganics, type Effect } from '../core/effects.js';
 import { monodFactor } from '../core/kinetics.js';
 import { createLog } from '../core/logging.js';
 import { addOrganics, NO_ORGANICS, scaleOrganics, sumOrganics } from '../core/organics.js';
@@ -29,7 +29,7 @@ import { loadFish, waterToxins } from '../systems/toxicokinetics.js';
 import { closeColonies, openColonies, respondColonies, type ColonyHour, type FedColony, type OpenColonies } from './colonies/index.js';
 import { broodsCarried, judgeFish, remainsOf, sayDead, type FishMeal, type FishResponse, type JudgedFish } from './fate.js';
 import { devour, fishHunter, stalk, survivorsCatch } from './hunt.js';
-import { burnEffects, excretionEffects, poolEffect } from './release.js';
+import { burnEffects, excretionEffects } from './release.js';
 import { speciesPace } from './species.js';
 
 /** Grams of dead bodies a litre of water at which fish picking at them would half-fill the room in their guts in an hour. */
@@ -94,12 +94,12 @@ export function open({ tank: { state }, conditions }: Opened): OpenLivestock {
 }
 
 /** What they eat is served to the fish and the colonies at once, each finding it on its own curve. */
-export function respond(opened: OpenLivestock, { oxygen }: Levels): LivestockResponse {
-  const { water, temperature, food, carrion } = opened.resources;
-  const omega = animalOxygenPace(oxygen, opened.conditions.saturation.oxygen);
-  const crowd = respondColonies(opened.colonies, omega);
+export function respond(ready: OpenLivestock, { oxygen }: Levels): LivestockResponse {
+  const { water, temperature, food, carrion } = ready.resources;
+  const omega = animalOxygenPace(oxygen, ready.conditions.saturation.oxygen);
+  const crowd = respondColonies(ready.colonies, omega);
 
-  const hungry = opened.fish.map(({ found, hour: opening }) => {
+  const hungry = ready.fish.map(({ found, hour: opening }) => {
     const hour = liveFishHour(opening, omega);
     const room = gutRoom(hour.fish, hour.pace);
     return { found, hour, room, ask: { room: filling(room, food), share: 1 } };
@@ -107,15 +107,15 @@ export function respond(opened: OpenLivestock, { oxygen }: Levels): LivestockRes
   const mealOf = answersTo([...hungry.map(({ ask }) => ask), ...crowd.colonies.map(({ asks }) => asks.food)], (asks) => serve(asks, food));
   const pecking = hungry.map(({ found, hour, room, ask }) => {
     const meal = mealOf(ask);
-    return { found, hour, food: meal, ask: { room: filling(Math.max(0, room - worthInFish(meal)), carrion), share: opened.pecked } };
+    return { found, hour, food: meal, ask: { room: filling(Math.max(0, room - worthInFish(meal)), carrion), share: ready.pecked } };
   });
   const pickOf = answersTo([...pecking.map(({ ask }) => ask), ...crowd.colonies.map(({ asks }) => asks.carrion)], (asks) => serve(asks, carrion));
   const fish = pecking.map(({ ask, ...fed }): FishResponse => ({ ...fed, carrion: pickOf(ask) }));
   const colonies = crowd.colonies.map((colony): FedColony => ({ ...colony, food: mealOf(colony.asks.food), carrion: pickOf(colony.asks.carrion) }));
 
-  const embryos = opened.clutches.map((clutch) => developClutch(clutch, temperature, omega));
+  const embryos = ready.clutches.map((clutch) => developClutch(clutch, temperature, omega));
   const eaten = (pool: keyof FishMeal, cause: 'feeding' | 'scavenging', part: 'fish' | 'colonies', eaters: readonly FishMeal[]): Effect[] =>
-    poolEffect(pool, scaleOrganics(addOrganics(NO_ORGANICS, ...eaters.map((eater) => eater[pool])), -1), { cause, part });
+    movedOrganics(pool, scaleOrganics(addOrganics(NO_ORGANICS, ...eaters.map((eater) => eater[pool])), -1), { cause, part });
 
   return {
     effects: [
@@ -140,9 +140,9 @@ export function respond(opened: OpenLivestock, { oxygen }: Levels): LivestockRes
  * the larger fish hunt the small; the dead leave, and the hunters that live eat
  * what they caught of the fish and of the colonies.
  */
-export function close(afterFlora: SimulationState, opened: OpenLivestock, response: LivestockResponse): LivestockProcessingResult {
-  const { conditions } = opened;
-  const breathed = { ...opened.resources, oxygen: response.oxygen };
+export function close(afterFlora: SimulationState, ready: OpenLivestock, response: LivestockResponse): LivestockProcessingResult {
+  const { conditions } = ready;
+  const breathed = { ...ready.resources, oxygen: response.oxygen };
   const { water } = breathed;
   const surroundings: AnimalTank = {
     resources: breathed,
@@ -155,7 +155,7 @@ export function close(afterFlora: SimulationState, opened: OpenLivestock, respon
   const hunters = response.fish.map(({ found, hour }) => fishHunter(found, hour.pace));
   const fish = stalk(response.fish, hunters, coverSurface(afterFlora), water).map((one) => judgeFish(one, surroundings));
   const [alive, dead] = [fish.filter(({ isDead }) => !isDead), fish.filter(({ isDead }) => isDead)];
-  const crowded = closeColonies(afterFlora, opened.colonies, response.colonies, breathed);
+  const crowded = closeColonies(afterFlora, ready.colonies, response.colonies, breathed);
 
   const living = new Set(alive.map(({ found }) => found.id));
   const broods = broodsCarried(response.clutches);
@@ -176,10 +176,10 @@ export function close(afterFlora: SimulationState, opened: OpenLivestock, respon
       }
     }),
     effects: [
-      ...poolEffect('waste', sumOrganics(...fish.map(({ hour }) => hour.feces)), { cause: 'fish-metabolism' }),
-      ...poolEffect('carrion', addOrganics(...bodies.map(({ rest }) => rest), ...bodies.map(({ kill }) => leftOf(kill))), { cause: 'fish-death' }),
+      ...movedOrganics('waste', sumOrganics(...fish.map(({ hour }) => hour.feces)), { cause: 'fish-metabolism' }),
+      ...movedOrganics('carrion', addOrganics(...bodies.map(({ rest }) => rest), ...bodies.map(({ kill }) => leftOf(kill))), { cause: 'fish-death' }),
       ...crowded.effects,
-      ...poolEffect('carrion', addOrganics(...catches.map(({ kill }) => leftOf(kill)), ...catches.map(({ forfeited }) => forfeited)), {
+      ...movedOrganics('carrion', addOrganics(...catches.map(({ kill }) => leftOf(kill)), ...catches.map(({ forfeited }) => forfeited)), {
         cause: 'colony-death',
       }),
     ],

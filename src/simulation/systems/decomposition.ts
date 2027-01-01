@@ -8,7 +8,7 @@
  * stopped filter keeps it all.
  */
 
-import type { Effect } from '../core/effects.js';
+import { movedOrganics, type Effect } from '../core/effects.js';
 import type { Conditions } from '../conditions.js';
 import type { Resources, SimulationState } from '../state.js';
 import type { Substrate } from '../equipment/substrate.js';
@@ -16,7 +16,7 @@ import { WASTE_NUTRIENTS } from '../core/nutrients.js';
 import { mapPools, ORGANIC_POOLS, stockHeld, SUSPENDED_POOLS, type OrganicPool, type SuspendedPool } from '../resources/index.js';
 import { arrheniusFactor, hourlyDraw, hourlyDraws, monodFactor } from '../core/kinetics.js';
 import { C_TO_CO2_MASS_RATIO, C_TO_O2_MASS_RATIO, MG_PER_G } from '../core/chemistry.js';
-import { addOrganics, isNoFlow, scaleOrganics, sumOrganics, type Organics } from '../core/organics.js';
+import { addOrganics, scaleOrganics, sumOrganics, type Organics } from '../core/organics.js';
 import { filterFlow, mediaVolume, type Filter, type FilterType } from '../equipment/filter.js';
 import { getPpm } from '../resources/helpers.js';
 import { ammoniaIn, mintAmmonia } from './ammonia.js';
@@ -279,7 +279,7 @@ export function decomposition(rot: Rot, pools: Pools, oxygen: number, inFilter: 
   const { flushed, held, owed: washedOut } = filterFlush(septic, rot.flushed, hours.debris);
   const effects = ORGANIC_POOLS.flatMap((pool) => (hours[pool].met.grams > 0 ? poolEffects(pool, hours[pool], water) : []));
   const kept = sumOrganics(held, scaleOrganics(septic, -1));
-  if (!isNoFlow(kept)) effects.push({ resource: 'septic', delta: kept, cause: 'filter', part: 'debris' });
+  effects.push(...movedOrganics('septic', kept, { cause: 'filter', part: 'debris' }));
   for (const pool of ORGANIC_POOLS) {
     const [released, owed] = pool === 'debris' ? [flushed, washedOut] : [hours[pool].rotted, hours[pool].owed];
     if (released.grams > 0) effects.push(...mineralise(pool, released, water));

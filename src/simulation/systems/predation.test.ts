@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { FISH_SPECIES_DATA } from '../livestock/species.js';
 import { createSimulation } from '../create-simulation.js';
 import type { Fish } from '../state.js';
-import { fishRecord } from '../tests/fish.js';
+import { fishRecord, REFERENCE } from '../tests/fish.js';
 import { plantRecord } from '../tests/plant.js';
 import { fishLength, fishSize } from './fish-body.js';
 import {
@@ -18,9 +18,6 @@ import {
   FRY_HIDING,
   type Hunter,
 } from './predation.js';
-import { NO_STRESS } from './reserve.js';
-
-const REFERENCE = { tau: 1, supply: 1, omega: 1, stress: NO_STRESS };
 
 describe('a hunter', () => {
   it('searches by its surface: twice the length, four times the water', () => {

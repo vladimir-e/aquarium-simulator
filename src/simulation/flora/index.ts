@@ -102,16 +102,16 @@ export function open({ tank: { state, held }, conditions, air }: Opened): OpenFl
 }
 
 /** Each budget's hour on what it is offered, and the spores landed beside them. */
-export function respond(opened: OpenFlora, { oxygen }: Levels): FloraResponse {
-  const omega = oxygenPace(oxygen, opened.saturation, FLORA_OXYGEN_HALF_SATURATION);
+export function respond(ready: OpenFlora, { oxygen }: Levels): FloraResponse {
+  const omega = oxygenPace(oxygen, ready.saturation, FLORA_OXYGEN_HALF_SATURATION);
   const live = <Unit extends OpenPlant | OpenBloom>(unit: Unit): Lived<Unit> => ({
     ...unit,
     step: stepFlora(unit.budget, unit.p, { ...unit.hour, omega }),
   });
-  const plants = opened.plants.map(live);
-  const blooms = opened.blooms.map(live);
+  const plants = ready.plants.map(live);
+  const blooms = ready.blooms.map(live);
 
-  const { water } = opened.resources;
+  const { water } = ready.resources;
   const fluxes = [...plants, ...blooms].map(({ step }) => step.fluxes);
   const fixed = carbonGases(sum(fluxes.map(({ assimilated }) => assimilated)));
   const respired = carbonGases(sum(fluxes.map(totalBurned)));
@@ -119,7 +119,7 @@ export function respond(opened: OpenFlora, { oxygen }: Levels): FloraResponse {
     effects: [
       ...moved('co2', -getPpm(fixed.co2, water), { cause: 'photosynthesis' }),
       ...moved('oxygen', getPpm(fixed.oxygen, water), { cause: 'photosynthesis' }),
-      ...opened.sporing,
+      ...ready.sporing,
       ...moved('co2', getPpm(respired.co2, water), { cause: 'respiration' }),
       ...moved('oxygen', -getPpm(respired.oxygen, water), { cause: 'respiration' }),
     ],

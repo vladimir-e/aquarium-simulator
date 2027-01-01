@@ -139,10 +139,10 @@ export interface RunTerms {
 
 /** The flora pass, with every effect of it, breathing on the oxygen its water holds, under its own air but for the gases `air` names. */
 export function floraHour(state: SimulationState, air: Partial<GasHours> = {}): PassHour {
-  const opened = open(openedOn(state, air));
-  const response = respond(opened, state.resources);
-  const closed = close(state, opened, response);
-  return { ...closed, response, effects: [...opened.uptake, ...response.effects, ...closed.effects] };
+  const ready = open(openedOn(state, air));
+  const response = respond(ready, state.resources);
+  const closed = close(state, ready, response);
+  return { ...closed, response, effects: [...ready.uptake, ...response.effects, ...closed.effects] };
 }
 
 /**

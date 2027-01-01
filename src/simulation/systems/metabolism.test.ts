@@ -24,12 +24,11 @@ import { ELEMENTS, NO_ORGANICS, addOrganics, elements, portion, FOOD_RECIPE, typ
 import { sum } from '../core/sum.js';
 import { FISH_SPECIES_DATA, speciesPace, type FishSpecies } from '../livestock/species.js';
 import { FISH_COMPOSITION, fishOrganics, fishParams } from './fish-body.js';
-import { fishRecord, holdingEggs, liveHour } from '../tests/fish.js';
+import { fishRecord, holdingEggs, liveHour, REFERENCE } from '../tests/fish.js';
 import { LEAN, meal, ofFood, organicsCloseTo } from '../tests/organics.js';
 import { TOXIN_STRESS_SEVERITY } from '../livestock/lethal.js';
 
 const SATURATED = 8;
-const REFERENCE: Pace = { tau: 1, supply: 1, omega: 1, stress: NO_STRESS };
 const RICH = meal(2, 'carbon', 1.1);
 const POOR = meal(0.4);
 

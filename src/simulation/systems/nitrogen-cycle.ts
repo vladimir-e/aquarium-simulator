@@ -59,12 +59,13 @@ import {
   KINDS,
   mapHabitats,
   mapNitrifiers,
+  type AmmoniaOxidiser,
   type Colonies,
   type Guild,
   type Habitat,
   type Nitrifier,
 } from '../resources/index.js';
-import { debrisBreath, openRot, rotIn, type Pools, type Rot } from './decomposition.js';
+import { debrisBreath, openRot, rotIn, type OpenRot, type Pools, type Rot } from './decomposition.js';
 import {
   besideAcid,
   besideAmmonia,
@@ -149,8 +150,8 @@ interface Vigour extends Crew {
 interface Draw {
   /** mg each kind could put through on that oxygen, beside what slows it: ammonia, and NOB's nitrite. */
   capacity: Record<Nitrifier, number>;
-  /** mg of NH₃ each ammonia oxidiser took, in `AMMONIA_OXIDISERS` order, and what they took together. */
-  oxidised: readonly number[];
+  /** mg of NH₃ each ammonia oxidiser took, and what they took together. */
+  oxidised: Record<AmmoniaOxidiser, number>;
   ammonia: number;
   /** mg of NO₂⁻ each kind cleared, and what they cleared together. */
   cleared: Record<NitriteOxidiser, number>;
@@ -172,7 +173,7 @@ interface HabitatHour {
 const STILL: HabitatHour = {
   draw: {
     capacity: mapNitrifiers(() => 0),
-    oxidised: AMMONIA_OXIDISERS.map(() => 0),
+    oxidised: { nitrosomonas: 0, comammox: 0 },
     ammonia: 0,
     cleared: { comammox: 0, nob: 0 },
     nitrite: 0,
@@ -188,8 +189,8 @@ const STILL: HabitatHour = {
  */
 function drawAt({ flow, maxima, ammoniaHalves, nitriteHalves }: Vigour, tank: Substrates, inside: number, freeShare: number): Draw {
   const capacity = mapNitrifiers((kind) => maxima[kind] * nitrifierOxygenFactor(kind, inside));
-  const oxidised = monodUptakes(tank.aob * flow, AMMONIA_OXIDISERS.map((kind) => capacity[kind]), ammoniaHalves);
-  const ammonia = sum(oxidised);
+  const taken = monodUptakes(tank.aob * flow, AMMONIA_OXIDISERS.map((kind) => capacity[kind]), ammoniaHalves);
+  const ammonia = sum(taken);
   const freeAmmonia = (tank.aob - ammonia / flow) * freeShare;
   capacity.nob *= besideAmmonia('nob', freeAmmonia);
   // The comammox's second step runs on the same cells as their first and so at the same pace.
@@ -199,7 +200,14 @@ function drawAt({ flow, maxima, ammoniaHalves, nitriteHalves }: Vigour, tank: Su
     NITRITE_OXIDISERS.map((kind) => clearing[kind]),
     nitriteHalves
   );
-  return { capacity, oxidised, ammonia, cleared: { nob, comammox }, nitrite: nob + comammox, freeAmmonia };
+  return {
+    capacity,
+    oxidised: { nitrosomonas: taken[0], comammox: taken[1] },
+    ammonia,
+    cleared: { nob, comammox },
+    nitrite: nob + comammox,
+    freeAmmonia,
+  };
 }
 
 /** What the colonies breathe on that draw at that level. */
@@ -215,8 +223,11 @@ function breathOf({ ammonia, cleared }: Draw, upkeep: Crew['upkeep'], inside: nu
 /** Share of its capacity each kind used. */
 function utilizationOf({ capacity, oxidised, cleared }: Draw): Record<Nitrifier, number> {
   const share = (used: number, kind: Nitrifier): number => (capacity[kind] > 0 ? used / capacity[kind] : 0);
-  const [nitrosomonas, comammox] = oxidised;
-  return { nitrosomonas: share(nitrosomonas, 'nitrosomonas'), comammox: share(comammox, 'comammox'), nob: share(cleared.nob, 'nob') };
+  return {
+    nitrosomonas: share(oxidised.nitrosomonas, 'nitrosomonas'),
+    comammox: share(oxidised.comammox, 'comammox'),
+    nob: share(cleared.nob, 'nob'),
+  };
 }
 
 /**
@@ -415,9 +426,22 @@ export const nitrifyPools = (opened: OpenNitrifiers, rot: Rot, { resources, equi
     debrisBreath(rot, equipment.filter.debris)
   );
 
+/** The nitrifiers, and the rot they share the media's oxygen with, ready for the hour. */
+export interface OpenMicrobes {
+  nitrifiers: OpenNitrifiers;
+  rot: OpenRot;
+}
+
+export const openMicrobes = (state: SimulationState, conditions: Pick<Conditions, 'surface' | 'flow'>): OpenMicrobes => ({
+  nitrifiers: openNitrifiers(state.resources, state.resources, colonyQuarters(state, conditions)),
+  rot: openRot(state, conditions),
+});
+
 /** The nitrifiers' hour on a whole tank as it stands. */
-export const nitrifyTank = (state: SimulationState, conditions: Pick<Conditions, 'surface' | 'flow'>, oxygen: number): Nitrified =>
-  nitrifyPools(openNitrifiers(state.resources, state.resources, colonyQuarters(state, conditions)), rotIn(openRot(state, conditions), state), state, oxygen);
+export function nitrifyTank(state: SimulationState, conditions: Pick<Conditions, 'surface' | 'flow'>, oxygen: number): Nitrified {
+  const { nitrifiers, rot } = openMicrobes(state, conditions);
+  return nitrifyPools(nitrifiers, rotIn(rot, state), state, oxygen);
+}
 
 /**
  * The hour of the tank's nitrifiers once its ammonia has come to rest: `load` mg
@@ -431,13 +455,13 @@ export function nitrifyAtRest(
   oxygen: number
 ): Nitrified {
   const { resources, equipment } = state;
-  const opened = openNitrifiers(resources, resources, colonyQuarters(state, conditions));
-  const rot = rotIn(openRot(state, conditions), state);
+  const ready = openMicrobes(state, conditions);
+  const rot = rotIn(ready.rot, state);
   return consistentHour(
     0,
     (standing) => ({
       standing,
-      ...nitrifyPools(opened, rot, { resources: { ...resources, ammonia: standing + load }, equipment }, oxygen),
+      ...nitrifyPools(ready.nitrifiers, rot, { resources: { ...resources, ammonia: standing + load }, equipment }, oxygen),
     }),
     ({ standing, ammoniaConsumed }) => standing + load - ammoniaConsumed,
     () => load

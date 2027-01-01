@@ -12,7 +12,7 @@ import { produce } from 'immer';
 import type { Conditions } from '../../conditions.js';
 import type { Colony, Resources, SimulationState } from '../../state.js';
 import type { ToxinVector } from '../toxins.js';
-import type { Effect } from '../../core/effects.js';
+import { movedOrganics, type Effect } from '../../core/effects.js';
 import { answersTo } from '../../core/answers.js';
 import { countDeath } from '../../core/deaths.js';
 import { createLog } from '../../core/logging.js';
@@ -33,7 +33,7 @@ import { pointsHealed, starvation, wellFed } from '../../systems/reserve.js';
 import { stepLoads } from '../../systems/toxicokinetics.js';
 import { computeVitality, type VitalityResult } from '../../systems/vitality.js';
 import type { FishHunter, Kill } from '../hunt.js';
-import { burnEffects, excretionEffects, poolEffect } from '../release.js';
+import { burnEffects, excretionEffects } from '../release.js';
 import {
   colonyHabitat,
   colonyOrganics,
@@ -220,7 +220,7 @@ export function respondColonies(
     colonies,
     effects: [
       ...GRAZED.flatMap((food) =>
-        food === 'film' ? [] : poolEffect(food, scaleOrganics(addOrganics(...colonies.map(({ grazed }) => grazed[food])), -1), { cause: 'grazing' })
+        food === 'film' ? [] : movedOrganics(food, scaleOrganics(addOrganics(...colonies.map(({ grazed }) => grazed[food])), -1), { cause: 'grazing' })
       ),
       ...colonies.flatMap(({ hour: { excreted, burned } }) => [
         ...excretionEffects(excreted, water, 'colony-digestion', 'colonies'),
@@ -305,8 +305,8 @@ export function closeColonies(
       }
     }),
     effects: [
-      ...hours.flatMap(({ feces, lost }) => poolEffect('waste', addOrganics(feces, lost), { cause: 'colony-metabolism' })),
-      ...poolEffect('carrion', addOrganics(...closed.map(({ remains }) => remains)), { cause: 'colony-death' }),
+      ...hours.flatMap(({ feces, lost }) => movedOrganics('waste', addOrganics(feces, lost), { cause: 'colony-metabolism' })),
+      ...movedOrganics('carrion', addOrganics(...closed.map(({ remains }) => remains)), { cause: 'colony-death' }),
     ],
     hours,
     catches: closed.flatMap(({ catches }) => catches),

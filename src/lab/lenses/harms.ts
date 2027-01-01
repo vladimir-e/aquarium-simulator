@@ -1,6 +1,5 @@
 import {
   CARE_SHEET_PHOTOPERIOD,
-  dailyLightIntegral,
   droopLimits,
   floraPace,
   getDkh,
@@ -16,6 +15,7 @@ import {
   type SimulationState,
 } from '../../index.js';
 import type { ReadingId } from '../../readings/index.js';
+import { surroundingsOf } from '../bands/surroundings.js';
 import type { Organ } from '../draw/anatomy.js';
 import { isAnimal, type Species } from '../draw/catalogue.js';
 import type { LeafPlace } from '../draw/foliage.js';
@@ -37,7 +37,7 @@ const least = (shares: Partial<Record<ReadingId, number>>): ReadingId => (Object
 function hungersFor(state: SimulationState, plant: Plant): ReadingId {
   const { lightByHour } = state;
   const { co2, kh, water, temperature } = state.resources;
-  const day = dailyLightIntegral(lightByHour);
+  const day = surroundingsOf(state).light.floor.dailyLight;
   const passes = day > 0 ? lightOn(state, plant.id).dailyLight / day : 0;
   const p = unitParams(plant);
   const fixer = (par: number): CarbonFixer => plantFixer(plant, p, par, { supply: 1 });

@@ -9,7 +9,6 @@ import {
   gutRoom,
   reserveYield,
   DIGESTION_RATE,
-  type Pace,
 } from './digestion.js';
 import { NUTRIENTS } from '../core/nutrients.js';
 import { hourlyDraw } from '../core/kinetics.js';
@@ -18,12 +17,11 @@ import { assimilationCeiling, maxStructuralLength, stepDeb } from './deb.js';
 import { maxReserveDensity, NO_STRESS } from './reserve.js';
 import { debParams, FISH_SPECIES_DATA, midRangeTemperature, speciesPace, type FishSpecies } from '../livestock/species.js';
 import { FISH_COMPOSITION } from './fish-body.js';
-import { fishRecord } from '../tests/fish.js';
+import { fishRecord, REFERENCE } from '../tests/fish.js';
 import { LEAN, meal, ofFood, organicsCloseTo } from '../tests/organics.js';
 import { FOOD_RECIPE, NO_ORGANICS, portion, scaleOrganics } from '../core/organics.js';
 import type { Fish } from '../state.js';
 
-const REFERENCE: Pace = { tau: 1, supply: 1, omega: 1, stress: NO_STRESS };
 const guppy = (size: number, gut = 0): Fish => fishRecord({ species: 'guppy', size, gut: portion(FISH_COMPOSITION, gut) });
 
 describe('appetite', () => {

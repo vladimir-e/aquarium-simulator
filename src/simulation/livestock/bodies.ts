@@ -11,7 +11,7 @@ import { produce } from 'immer';
 import type { Conditions } from '../conditions.js';
 import type { SimulationState, Clutch, Fish } from '../state.js';
 import type { LoneCause } from '../core/causes.js';
-import type { Effect } from '../core/effects.js';
+import { movedOrganics, type Effect } from '../core/effects.js';
 import { FISH_SPECIES_DATA } from '../livestock/species.js';
 import { animalOxygenPace, fishPaceIn } from '../systems/metabolism.js';
 import type { ToxinVector } from './toxins.js';
@@ -47,7 +47,7 @@ export function processBodies(state: SimulationState, conditions: Pick<Condition
   });
 
   const waste = (grams: number, cause: LoneCause): Effect[] =>
-    grams > 0 ? [{ resource: 'waste', delta: portion(FISH_COMPOSITION, grams), cause }] : [];
+    movedOrganics('waste', portion(FISH_COMPOSITION, grams), { cause });
   return { state: newState, effects: [...waste(deadEggs, 'dead-eggs'), ...waste(milt, 'fish-milt')] };
 }
 
