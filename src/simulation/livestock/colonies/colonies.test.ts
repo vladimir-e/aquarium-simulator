@@ -26,7 +26,7 @@ import { FISH_SPECIES_DATA, readAnimal } from '../species.js';
 import { toxinEdges } from '../tolerance.js';
 import { gutCapacity } from '../../systems/digestion.js';
 import { fishOrganics } from '../../systems/fish-body.js';
-import { liveColonyHour } from './hour.js';
+import { colonyGutCapacity, colonyPace, liveColonyHour } from './hour.js';
 import { openColonies } from './index.js';
 import { processLivestock } from '../index.js';
 import {
@@ -74,6 +74,15 @@ describe('a colony’s budget hour', () => {
     const p = colonyParams('pest_snail');
     const { fluxes } = liveColonyHour(colony, PACE, OPEN);
     expect(fluxes).toEqual(stepDeb(meanAnimal(colony), p, { fromGut: 0, reserveYield: 0, ...PACE, healing: 0 }).fluxes);
+  });
+
+  it('has room in its empty guts for what they hold full, and its guts hold less in water that slows it', () => {
+    const colony = { ...stockColony('cherry_shrimp', 12), gut: NO_ORGANICS };
+    const holds = (recipe?: (draft: SimulationState) => void, load = colony.load): number => colonyGutCapacity({ ...colony, load }, tank([colony], recipe));
+    const { resources } = tank([colony]);
+    expect(holds()).toBeCloseTo(liveColonyHour(colony, { ...PACE, ...colonyPace(colony, resources.temperature) }, OPEN).room, 12);
+    expect(holds((draft) => void (draft.resources.oxygen = 1))).toBeLessThan(holds());
+    expect(holds(undefined, { ...ZERO_TOXINS, nitrite: 5 })).toBeLessThan(holds());
   });
 
   it('raises fewer young the fuller its habitat, and none in a full one, what they would have been left as waste', () => {

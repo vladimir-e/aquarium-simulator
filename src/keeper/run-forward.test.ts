@@ -23,7 +23,7 @@ const run = (state: SimulationState, schedule: Schedule, length: RunLength): Run
 /** The state every tick of a run leaves, by its tick. */
 function hourly(state: SimulationState, schedule: Schedule, days: number): Map<number, SimulationState> {
   const hours = new Map<number, SimulationState>();
-  runForward(state, { keeper: { schedule }, days, observe: (next) => hours.set(next.tick, next) });
+  runForward(state, { keeper: { schedule }, days, observe: ({ after }) => hours.set(after.tick, after) });
   return hours;
 }
 

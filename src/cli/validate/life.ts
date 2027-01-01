@@ -103,7 +103,7 @@ export function live(setup: Setup, days: number, sampleEvery: number): Lived {
   const kept = keepTank(setup, (opened) => ({
     days,
     sampleEvery,
-    observe: ({ tick, fish }): void => {
+    observe: ({ after: { tick, fish } }): void => {
       if (tick === tickOf(opened, dayOf(tick - opened.tick))) shoals.set(tick, fish);
     },
   }));

@@ -200,7 +200,7 @@ export {
   sunkShare,
 } from './habitat.js';
 export type { BloomLight, BloomRemoval, HabitatPlace, HabitatTank } from './habitat.js';
-export { bloomPass, columnPass, lightLoss, waterExtinction } from './light-loss.js';
-export type { BloomLightLoss, BloomTank, LightLoss } from './light-loss.js';
+export { bloomPass, waterExtinction } from './light-loss.js';
+export type { BloomTank } from './light-loss.js';
 export { computeAlgaeVitality, buildAlgaeStressors, buildAlgaeBenefits } from '../systems/algae-vitality.js';
 export type { AlgaeVitalityContext } from '../systems/algae-vitality.js';

@@ -7,17 +7,31 @@
  * never hatch, are waste.
  */
 
-import type { Colony } from '../../state.js';
+import type { Colony, SimulationState } from '../../state.js';
+import { calculateO2Saturation } from '../../core/gases.js';
 import { ANIMAL_REPAIR } from '../../systems/animal-health.js';
-import { portion, scaleOrganics, type Organics } from '../../core/organics.js';
+import { NO_ORGANICS, portion, scaleOrganics, type Organics } from '../../core/organics.js';
 import { hatchling, organics, type DebFluxes } from '../../systems/deb.js';
 import { roomPast, type Pace } from '../../systems/digestion.js';
 import { FISH_COMPOSITION } from '../../systems/fish-body.js';
 import { growthTaper } from '../../systems/flora.js';
-import { budgetHour } from '../../systems/metabolism.js';
-import { repairAsked, structureOrganics, totalBurned } from '../../systems/reserve.js';
+import { ANIMAL_OXYGEN_HALF_SATURATION, budgetHour, loadStress } from '../../systems/metabolism.js';
+import { oxygenPace, repairAsked, structureOrganics, totalBurned } from '../../systems/reserve.js';
 import { headCount, meanAnimal } from './body.js';
-import { COLONY_SPECIES_DATA, colonyParams, type Hunted } from './species.js';
+import { COLONY_SPECIES_DATA, colonyParams, colonyThermalPace, type Hunted } from './species.js';
+
+/** The pace a colony runs at in water this warm, before its oxygen. */
+export function colonyPace({ species, load }: Pick<Colony, 'species' | 'load'>, temperature: number): Omit<Pace, 'omega'> {
+  const { hardiness, toxinEdges } = COLONY_SPECIES_DATA[species];
+  return { ...colonyThermalPace(species, temperature), stress: loadStress(load, hardiness, toxinEdges) };
+}
+
+/** What a whole colony's guts hold full in this tank, in grams of fish: a fish's gut on its mean animal's budget, once a head. */
+export function colonyGutCapacity(colony: Colony, { resources: { temperature, oxygen } }: Pick<SimulationState, 'resources'>): number {
+  const omega = oxygenPace(oxygen, calculateO2Saturation(temperature), ANIMAL_OXYGEN_HALF_SATURATION);
+  const pace = { ...colonyPace(colony, temperature), omega };
+  return headCount(colony) * roomPast(NO_ORGANICS, meanAnimal(colony), colonyParams(colony.species), pace);
+}
 
 export interface ColonyBudgetHour {
   /** The colony as its budget leaves it, before it eats and before its condition moves. */

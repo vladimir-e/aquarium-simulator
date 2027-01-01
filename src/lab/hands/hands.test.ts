@@ -126,7 +126,7 @@ describe('a hand laid on a tank', () => {
     let { state } = life;
     look(state, 0);
     while (still.size > 0 && state.tick < tick + HOURS_AHEAD) {
-      ({ state } = live({ ...life, state }, { untilTick: state.tick + STRETCH, observe: (at) => look(at, at.tick - tick) }));
+      ({ state } = live({ ...life, state }, { untilTick: state.tick + STRETCH, observe: ({ after }) => look(after, after.tick - tick) }));
     }
     return [...ids].filter((id) => !still.has(id));
   }
@@ -149,7 +149,7 @@ describe('a hand laid on a tank', () => {
     const shown = forecast(lifeOf(handled(tank, reach)));
     const hours = [readAll(handled(tank, reach).state)];
     const lab = labWith(tank, (life, untilTick) => {
-      const run = live(life, { untilTick, observe: (state) => hours.push(readAll(state)) });
+      const run = live(life, { untilTick, observe: ({ after }) => hours.push(readAll(after)) });
       return Promise.resolve({ ...run, hour: TANK.hour!, days: noDays(), hours: [] });
     });
     lab.getState().act(ID, reach);

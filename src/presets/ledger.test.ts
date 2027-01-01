@@ -231,8 +231,8 @@ describe('a replay of the community tank', () => {
     const { state: end } = runForward(start, {
       keeper,
       days: 2,
-      observe: (state) => {
-        if (state.tick === start.tick + 20) stored.push(state);
+      observe: ({ after }) => {
+        if (after.tick === start.tick + 20) stored.push(after);
       },
     });
     const from = start.tick + 30;

@@ -1,5 +1,4 @@
 import type { SimulationState } from '../../index.js';
-import { openKeeper, runForward } from '../../keeper/index.js';
 import { GAUGE_IDS, readAll, reserveIn, type GaugeId } from '../bands/gauges.js';
 import type { Species } from '../draw/catalogue.js';
 import { live, type Life } from './keeping.js';
@@ -45,15 +44,17 @@ function outOf(before: SimulationState, after: SimulationState): string[] {
   return idsIn(before).filter((id) => !kept.has(id));
 }
 
-/** The two days this tank has ahead of it, lived through by the engine. The keeper comes only as a stretch opens, so whom they take out is told apart there from those the hour then kills. */
+/** The two days this tank has ahead of it, lived through by the engine. Whom the keeper takes out before an hour is told apart from those the hour then kills. */
 export function twoDaysOf(life: Life): TwoDays {
   const { tick } = life.state;
   const hours = [life.state];
   const takenOut = new Map<number, string[]>();
-  live(life, { untilTick: tick + HOURS_AHEAD, observe: (tank) => void hours.push(tank) }, (from, options) => {
-    const { keeper } = options;
-    if (keeper.schedule.length > 0) takenOut.set(from.tick - tick, outOf(from, openKeeper(from, keeper)(from)));
-    return runForward(from, options);
+  live(life, {
+    untilTick: tick + HOURS_AHEAD,
+    observe: ({ before, opened, after }) => {
+      if (opened !== before) takenOut.set(before.tick - tick, outOf(before, opened));
+      hours.push(after);
+    },
   });
   return { hours, takenOut };
 }

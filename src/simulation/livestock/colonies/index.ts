@@ -25,7 +25,6 @@ import { hunterOf, openShare, type Carcass } from '../../systems/predation.js';
 import { shedShare } from '../../systems/flora.js';
 import { remains, scaleFlora } from '../../systems/flora-budget.js';
 import { forageShares, serve, type Ask } from '../../systems/foraging.js';
-import { loadStress } from '../../systems/metabolism.js';
 import { pointsHealed, starvation, wellFed } from '../../systems/reserve.js';
 import { stepLoads, LOAD_RATE } from '../../systems/toxicokinetics.js';
 import { computeVitality, type VitalityResult } from '../../systems/vitality.js';
@@ -40,7 +39,7 @@ import {
   scaleColony,
   wholeLoss,
 } from './body.js';
-import { liveColonyHour, type ColonyBudgetHour } from './hour.js';
+import { colonyPace, liveColonyHour, type ColonyBudgetHour } from './hour.js';
 import { ageingRate, colonyClearance, COLONY_SPECIES_DATA, colonyParams, colonyThermalPace, huntedColony, type ColonyFood } from './species.js';
 
 /** Animals of a colony its habitat hides, for each it holds full. */
@@ -148,18 +147,16 @@ export function openColonies(
   const hunters = tank.colonies.length > 0 ? tank.fish.map((fish, i) => hunterOf(fish, { ...paces[i], omega: 1 })) : [];
 
   const opened = tank.colonies.map((found) => {
-    const { hardiness, diet, toxinEdges } = COLONY_SPECIES_DATA[found.species];
-    const { tau, supply } = colonyThermalPace(found.species, temperature);
-    const load = stepLoads(found.load, levels, tau, meanLength(found.species), LOAD_RATE);
+    const load = stepLoads(found.load, levels, colonyThermalPace(found.species, temperature).tau, meanLength(found.species), LOAD_RATE);
     const fill = habitatFill(found, habitat);
     const cleared = hunters.map((hunter) => colonyClearance(found.species, hunter));
     return {
       colony: { ...found, load },
-      pace: { tau, supply, stress: loadStress(load, hardiness, toxinEdges) } satisfies Omit<Pace, 'omega'>,
+      pace: colonyPace({ ...found, load }, temperature),
       fill,
       cleared,
       hunted: huntedColony(found.species, cleared, openShare(fill / 100, COLONY_HIDING), water),
-      shares: forageShares(densities, diet),
+      shares: forageShares(densities, COLONY_SPECIES_DATA[found.species].diet),
     };
   });
 

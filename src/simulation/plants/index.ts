@@ -32,11 +32,10 @@ export {
   floorCover,
   floorShade,
   floorLight,
-  plantLightTaken,
   isOvergrown,
 } from './canopy.js';
 export type { CanopyLight, LightPath, PlantLight, Planted, Unit } from './canopy.js';
-export { VIGOUR_SPAN, MIN_PLANTABLE_SIZE, isPlantableSize } from './create-plant.js';
+export { MIN_PLANTABLE_SIZE, isPlantableSize } from './create-plant.js';
 export {
   speciesDemand,
   formHalfSaturations,

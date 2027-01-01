@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { getDgh, getDkh, getPpm } from '../../index.js';
-import { runForward, type Keeper } from '../../keeper/index.js';
+import type { Keeper } from '../../keeper/index.js';
 import { PRESETS } from '../../presets/index.js';
 import type { ReadingId } from '../../readings/index.js';
 import { DAY } from '../figures.js';
@@ -10,7 +10,6 @@ import { carried, handled } from '../tank/tank.js';
 import type { LabTank, Reach } from '../terms.js';
 import { fishOf, labTankOf, tankOf } from '../testing.js';
 import { TALLIED, stepBegan, type Causes, type Tallied } from './days.js';
-import { passForward } from './forward.js';
 import { MOVED_DAYS, SAMPLE_EVERY } from './sampling.js';
 
 /** The reading each stock of the water is recorded under, and what one of the stock comes to in it. */
@@ -142,12 +141,4 @@ describe('what fed and drained each stock, sample by sample', () => {
     expect(sum(nitrosomonas.feeds, 0)).toBeGreaterThan(0);
     expect(sum(mediaAob.feeds, 0)).toBeGreaterThan(0);
   });
-});
-
-it('hours told in full are the hours the keeper’s own run passes', () => {
-  const { state, keeper } = freshTank('community');
-  const options = { keeper, days: 8 };
-  let hours = 0;
-  expect(passForward(state, options, () => hours++)).toEqual(runForward(state, { ...options, sampleEvery: SAMPLE_EVERY }));
-  expect(hours).toBe(8 * DAY);
 });

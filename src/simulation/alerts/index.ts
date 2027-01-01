@@ -16,7 +16,6 @@ import { highCo2Alert } from './high-co2.js';
 import { deadBodyAlert } from './dead-body.js';
 
 export type { Alert, AlertResult } from './types.js';
-export type { BloomLevel } from './bloom.js';
 export { waterLevelAlert } from './water-level.js';
 export {
   bloomAlert,
@@ -24,7 +23,6 @@ export {
   bloomLevel,
   bloomShows,
   BLOOM_COVERAGE_LINE,
-  BLOOM_VISIBLE_LINE,
   PLANT_LIGHT_LINE,
 } from './bloom.js';
 export { highAmmoniaAlert, ammoniaAlertLine } from './high-ammonia.js';

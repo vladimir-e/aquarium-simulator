@@ -1,4 +1,5 @@
-import { HOURS_PER_DAY, tick, type SimulationState } from '../simulation/index.js';
+import { passHour, type PassedHour } from '../readings/index.js';
+import { HOURS_PER_DAY, type SimulationState } from '../simulation/index.js';
 import { doChore, switchOn } from './chores.js';
 import { emptyHistory, sampleInto, type History, type Mark } from './history.js';
 import { KEEPER_HOUR, isDue, isOut, isOutage, switchedDevices, type Keeper } from './schedule.js';
@@ -11,8 +12,8 @@ export type RunLength = { days: number; untilTick?: never } | { untilTick: numbe
 
 export type RunOptions = RunLength & {
   keeper: Keeper;
-  /** Called with the tank every hour of the run leaves, the one it starts from left out. */
-  observe?: (state: SimulationState) => void;
+  /** Called with every hour of the run as it passes: the tank before and after it, and what moved. */
+  observe?: (hour: PassedHour) => void;
   /** Hours between the samples the history takes, whole and 1 or more; once a day when left out. `SAMPLE_HOUR` is always among them where the day divides evenly. */
   sampleEvery?: number;
   /** Ticks to sample beside those, the one the run starts from left out. */
@@ -88,8 +89,9 @@ export function runForward(start: SimulationState, options: RunOptions): Run {
 
   let state = start;
   while (state.tick < end) {
-    state = tick(tend(state));
-    observe?.(state);
+    const hour = passHour(state, tend);
+    state = hour.after;
+    observe?.(hour);
     if (state.tick % sampleEvery === SAMPLE_HOUR % sampleEvery || asked.has(state.tick)) sampleInto(history, state);
   }
   history.tallies = tally(state.logs.slice(start.logs.length), state.tick - start.tick);

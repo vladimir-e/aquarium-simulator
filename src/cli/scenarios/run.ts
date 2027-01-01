@@ -94,8 +94,8 @@ export function runScenario(setup: Setup, options: ScenarioOptions): ScenarioRes
     return {
       untilTick: Math.max(...readTicks, ...traceTicks),
       sampleAt: traceTicks,
-      observe: (state): void => {
-        if (readTicks.includes(state.tick)) bands.set(state.tick, tableBands(state));
+      observe: ({ after }): void => {
+        if (readTicks.includes(after.tick)) bands.set(after.tick, tableBands(after));
       },
     };
   });

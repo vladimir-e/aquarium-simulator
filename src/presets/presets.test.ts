@@ -119,7 +119,7 @@ describe('what each preset promises', () => {
   it.each(['community', 'low-tech-planted', 'nano-shrimp', 'overcrowded'] as const)('the %s tank stays cycled every hour of a week', (id) => {
     const { state, keeper } = openPreset(id);
     const verdicts = [cycled(state)];
-    runForward(state, { keeper, days: 7, observe: (hour) => verdicts.push(cycled(hour)) });
+    runForward(state, { keeper, days: 7, observe: ({ after }) => verdicts.push(cycled(after)) });
     expect(verdicts).not.toContain(false);
   });
 

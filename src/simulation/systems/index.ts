@@ -7,7 +7,6 @@ export type { System } from './types.js';
 export {
   temperatureDriftSystem,
   calculateTemperatureDrift,
-  ambientTemperature,
 } from './temperature-drift.js';
 
 export {
@@ -19,17 +18,10 @@ export {
 
 export {
   decomposition,
-  rotPace,
   poolShares,
-  rotShare,
   lostShare,
-  decompose,
-  decomposePools,
-  filterFlush,
   owedPaid,
   type PoolShares,
-  type PoolHour,
-  type FilterFlush,
 } from './decomposition.js';
 
 export { offerCarbon } from './photosynthesis.js';
@@ -77,7 +69,6 @@ export {
 export {
   exchangeRates,
   gasHours,
-  gasSaturation,
   hourEnd,
   surfaceExchange,
   carbonLeft,
