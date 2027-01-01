@@ -14,7 +14,7 @@ import { scaleFlora } from '../systems/flora-budget.js';
 import { done, idle, refused } from './result.js';
 import type { ActionResult, TrimPlantsAction } from './types.js';
 
-export type TrimScope = Omit<TrimPlantsAction, 'type'>;
+type TrimScope = Omit<TrimPlantsAction, 'type'>;
 
 /** Whether a trim cuts this plant: over the target, and the plant or family it names if it names one. */
 function cuts({ targetSize, plantId, familyId }: TrimScope): (plant: Plant) => boolean {

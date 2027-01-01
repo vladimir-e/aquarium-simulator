@@ -34,7 +34,7 @@ export const LID_TRANSMISSION: Record<LidType, number> = {
 const CM2_PER_M2 = 1e4;
 const G_PER_L = 1000;
 
-export type EvaporatingTank = Pick<SimulationState, 'tank' | 'environment'> & {
+type EvaporatingTank = Pick<SimulationState, 'tank' | 'environment'> & {
   resources: Pick<SimulationState['resources'], 'water' | 'temperature'>;
   equipment: Pick<SimulationState['equipment'], 'lid'>;
 };

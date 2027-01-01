@@ -68,7 +68,7 @@ export const TRAPPED_SHARE = 0.005;
 
 type DecomposingTank = Pick<SimulationState, 'resources' | 'equipment' | 'tank'>;
 type SettlingTank = { resources: Pick<Resources, 'water' | 'flow'>; equipment: { substrate: Pick<Substrate, 'type'> } };
-export type StrainedTank = SettlingTank & Pick<SimulationState, 'tank'> & { equipment: { filter: Filter } };
+type StrainedTank = SettlingTank & Pick<SimulationState, 'tank'> & { equipment: { filter: Filter } };
 
 /** How fast rot runs at this temperature, against the reference its rates are quoted at. */
 export function rotPace(temperature: number): number {

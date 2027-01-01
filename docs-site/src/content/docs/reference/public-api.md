@@ -57,7 +57,7 @@ for (let hour = 0; hour < 24; hour++) {
 | Describe a keeper | `Keeper`, `Schedule`, `ScheduleEntry`, `Chore` | A schedule of recurring and one-off chores as plain data, and the hour they are done at |
 | Run it | `runForward`, `RunOptions`, `RunLength`, `Run`, `TendedHour` | The tank some days on and the history of the way there; `observe` is handed each hour as a `TendedHour`: a `PassedHour`, ready for a ledger, with what each chore ahead of it moved |
 | Read a run back | `History`, `Mark`, `Tallies`, `historyOf`, `joinHistory`, `lastSamples` | Every reading over time as columns of plain numbers, the chores done and refused on the timeline, and what the run added up to; histories opened, joined and cut |
-| Weigh out food | `dayRation`, `RATIONS_PER_PINCH`, `foodIn`, `FedTank` | What a tank's fish eat in a day, how many of those a keeper's pinch is, and the grams any feed chore puts in for them |
+| Weigh out food | `dayRation`, `RATIONS_PER_PINCH`, `foodIn` | What a tank's fish eat in a day, how many of those a keeper's pinch is, and the grams any feed chore puts in for them |
 | Tend a tank hour by hour | `openKeeper` | What a keeper does to a tank before each hour, with what it moved, each chore told with its `ActionResult`, for a host that runs the hours itself, or runs them again off a stored state |
 | Do one chore | `doChore` | A chore done now, answered as `applyAction` answers |
 | Read its clock | `KEEPER_HOUR`, `SAMPLE_HOUR`, `dayOf`, `lastDue` | The hours chores fall at for a keeper who names none and samples always do, the day a tick falls on, from 1, and the last tick an entry of a schedule was due at |
@@ -88,7 +88,7 @@ out by is not.
 |---|---|---|
 | Act on the tank | `applyAction`, `Action`, `ActionType`, `ActionResult`, `ActionOutcome`, `RinseWater`, `DeviceId`, `DeviceSettings` | [Everything a keeper does](/subsystems/actions/), through one call and no other. The result's `outcome` says whether the tank changed, stood so already or refused, and its `transfers` are every move of a stock the act made |
 | Chain acts | `Acted`, `unmoved`, `andThen` | A tank with the transfers that led to it: `unmoved` starts one, and `andThen` books what is done next after them |
-| Ask before acting | `canDose`, `canRootTab`, `canAddPlant`, `canAddFish`, `canTrimPlants`, `onTheGlass`, `checkPlantFootprint`, `PlantFootprintResult`, `checkFishCapacity`, `FishCapacityResult`, `TrimScope` | Whether the tank can be dosed, tabbed, planted, stocked or trimmed, and what a scrub would take off the glass, so a control greys rather than fails. The two checks answer with the refusal's own words |
+| Ask before acting | `canDose`, `canRootTab`, `canAddPlant`, `canAddFish`, `canTrimPlants`, `onTheGlass`, `checkPlantFootprint`, `PlantFootprintResult`, `checkFishCapacity`, `FishCapacityResult` | Whether the tank can be dosed, tabbed, planted, stocked or trimmed, and what a scrub would take off the glass, so a control greys rather than fails. The two checks answer with the refusal's own words |
 | Offer what an act takes | `isRinseWater`, `MAX_DOSE_ML`, `MAX_ROOT_TABS`, `MIN_PLANTABLE_SIZE`, `isPlantableSize`, `shopSize`, `MAX_STOCKED_SIZE`, `isStockableSize`, `unstockableSizeMessage`, `calculateHardscapeSlots`, `isValidSchedule` | The values an action legitimately takes |
 
 ### Catalogs
@@ -138,9 +138,6 @@ out by is not.
 | Stocks, causes and toxins | `StockKey`, `OrganicStock`, `OrganicPool`, `Nutrient`, `NutrientForm`, `NutrientVector`, `Toxin`, `ToxinVector`, `Effect`, `Cause`, `Caused`, `LoneCause`, `PartOf` |
 | Acts, each member of `Action` | `TopOffAction`, `FeedAction`, `ScrubAlgaeAction`, `WaterChangeAction`, `TrimPlantsAction`, `AddPlantAction`, `RemovePlantAction`, `DoseAction`, `DoseAmmoniaAction`, `RootTabAction`, `FilterCleanAction`, `MediaSwapAction`, `AddFishAction`, `RemoveFishAction`, `RemoveBodiesAction`, `SellFryAction`, `AddColonyAction`, `RemoveColonyAction`, `SetDeviceAction`, `CutPowerAction`, `SetRoomAction`, `SetTapAction`, `PlaceHardscapeAction`, `LiftHardscapeAction`, `ResetHardscapeAction`, `LayBedAction` |
 | What an hour reads back | `VitalityResult`, `PlantLight`, `CarbonFixer` |
-| What the water's figures take and give | `Holding`, `Held`, `InorganicCarbon`, `EvaporatingTank`, `Colonies`, `Guild`, `Habitat`, `Nitrified`, `StrainedTank`, `PoolShares`, `PassiveResourceValues`, `BloomTank`, `HabitatTank` |
-| What a flora's do | `Planted`, `Unit`, `FloraTraits`, `FloraParams`, `ThermalPace`, `NutrientPool`, `TankPools`, `PerPool`, `Feeder`, `PoolDraw`, `FormVector` |
-| What an animal's do | `FishBody`, `ColonyBody`, `DebParams`, `ReserveState`, `ReserveParams`, `Pace` |
 
 In the state, nitrogen compounds and nutrients are mass in mg, KH and GH mg of
 CaCO₃, and dissolved gases mg/L. Every draw comes off `rng`: serialize it with the

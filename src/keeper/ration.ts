@@ -1,15 +1,14 @@
 import { dayOfFood, FOOD_RECIPE, isPowered, totalFishMass, type SimulationState } from '../simulation/index.js';
 import type { Chore } from './schedule.js';
 
-/** What a ration is weighed off. */
-export type FedTank = Pick<SimulationState, 'fish' | 'resources' | 'equipment'>;
+type Tank = Pick<SimulationState, 'fish' | 'resources' | 'equipment'>;
 
 /** °C the water stands at, or its heater is bringing it back to after a change. */
-const heldAt = ({ resources: { temperature }, equipment: { heater } }: FedTank): number =>
+const heldAt = ({ resources: { temperature }, equipment: { heater } }: Tank): number =>
   isPowered(heater) ? Math.max(temperature, heater.targetTemperature) : temperature;
 
 /** Grams of food a day's appetite of these fish comes to: what a careful keeper finds eaten, and no more. */
-export function dayRation(tank: FedTank): number {
+export function dayRation(tank: Tank): number {
   const [food, temperature] = [FOOD_RECIPE, heldAt(tank)];
   return tank.fish.reduce((grams, fish) => grams + dayOfFood(fish, temperature, food), 0);
 }
@@ -31,7 +30,7 @@ export const askedOf = (chore: Weighed): number =>
   'pinches' in chore ? chore.pinches : 'rations' in chore ? chore.rations : chore.shareOfStock;
 
 /** Grams of food a feeding puts in a tank of these fish. */
-export function foodIn(chore: Extract<Chore, { type: 'feed' }>, tank: FedTank): number {
+export function foodIn(chore: Extract<Chore, { type: 'feed' }>, tank: Tank): number {
   if ('amount' in chore) return chore.amount;
   if ('shareOfStock' in chore) return chore.shareOfStock * totalFishMass(tank.fish);
   return ('pinches' in chore ? RATIONS_PER_PINCH * chore.pinches : chore.rations) * dayRation(tank);
