@@ -5,7 +5,7 @@ import type { HAND, Told, ToldCause } from '../run/hour.js';
 type Words = { [C in LoneCause | typeof HAND]: string } & { [C in Exclude<Cause, LoneCause>]: Record<PartOf<C>, string> };
 
 /** What the engine calls a cause and its part, in a reader's words. */
-const CAUSES: Words = {
+const WHO: Words = {
   keeper: 'the keeper',
   hand: 'your hands',
   'gill-excretion': { fish: 'the fish', colonies: 'the snails and shrimp' },
@@ -124,7 +124,7 @@ function wordsFor(words: Words, { cause, part }: Told): string {
   return typeof said === 'string' ? said : said[part!]!;
 }
 
-export const sayCause = (told: Told): string => wordsFor(CAUSES, told);
+export const sayCause = (told: Told): string => wordsFor(WHO, told);
 
 /** A cause as the head of its row on a side. */
 export const sayRow = (told: Told, side: 'feeds' | 'drains'): string => (side === 'feeds' && GIVING[told.cause]) || wordsFor(ROWS, told);

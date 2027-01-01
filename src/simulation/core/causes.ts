@@ -70,14 +70,10 @@ export const CAUSES = {
 export type Cause = keyof typeof CAUSES;
 
 /** The parts a cause is told by; never where it has none. */
-export type PartOf<C extends Cause> = C extends Cause ? NonNullable<(typeof CAUSES)[C][number]> : never;
-
-export type EffectPart = PartOf<Cause>;
+export type PartOf<C extends Cause> = NonNullable<(typeof CAUSES)[C][number]>;
 
 /** The causes a transfer may name without a part. */
 export type LoneCause = { [C in Cause]: null extends (typeof CAUSES)[C][number] ? C : never }[Cause];
 
-type PartedCause = { [C in Cause]: [PartOf<C>] extends [never] ? never : C }[Cause];
-
 /** A cause as a transfer names it: with one of its parts, or alone where it may be. */
-export type Caused = { cause: LoneCause; part?: undefined } | { [C in PartedCause]: { cause: C; part: PartOf<C> } }[PartedCause];
+export type Caused = { cause: LoneCause; part?: undefined } | { [C in Cause]: { cause: C; part: PartOf<C> } }[Cause];

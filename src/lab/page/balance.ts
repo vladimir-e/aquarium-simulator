@@ -73,7 +73,7 @@ const DEEDS: Partial<Record<HandId, string>> & Record<Exclude<ActId, HandId>, st
   trimPlants: 'Trim',
   thinPlanting: 'Thinning',
   rescape: 'Rescape',
-  resetHardscape: 'Hardscape reset',
+  resetHardscape: 'Stone and wood reset',
   layBed: 'New bed',
   removeBodies: 'Bodies out',
   setDevice: 'Device change',
