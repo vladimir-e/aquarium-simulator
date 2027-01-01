@@ -1,7 +1,7 @@
 import type { Chore, Mark } from '../../keeper/index.js';
 import type { DeviceId, HandId, LabTank, Reach } from '../terms.js';
 import { KEEPERS_OWN, setsDevice, type Filed } from './chores.js';
-import { DEVICES, DEVICE_IDS, isRunning, switchOff } from './devices.js';
+import { DEVICE_IDS, isRunning } from './devices.js';
 import { HANDS } from './index.js';
 
 export interface Deed {
@@ -14,8 +14,8 @@ export interface Deed {
 const named = (type: Chore['type']): { hand: Filed; title: string } =>
   type in KEEPERS_OWN ? KEEPERS_OWN[type as keyof typeof KEEPERS_OWN] : { hand: type as HandId, title: HANDS[type as HandId].name };
 
-const filed = ({ type, device }: Mark): { hand: Filed; title: string } =>
-  device ? { hand: device, title: type === 'switchOff' ? switchOff(DEVICES[device].name) : setsDevice(device) } : named(type);
+const filed = ({ type, set }: Mark): { hand: Filed; title: string } =>
+  set ? { hand: set.device, title: setsDevice(set.device, set.changes.some(({ setting, to }) => setting === 'enabled' && !to)) } : named(type);
 
 /** Everything on record as done to a tank, by either, oldest first. */
 export function deedsOf({ history, done }: Pick<LabTank, 'history' | 'done'>): Deed[] {

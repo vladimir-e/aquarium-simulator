@@ -81,7 +81,9 @@ describe('a hand laid on a tank', () => {
     const before = TANK.state;
     const after = ways(hand, TANK).map((settings) => reached(before, { hand, settings })).find((state) => state !== before)!;
     expect(after.logs).toHaveLength(before.logs.length + 1);
-    expect(after.logs.at(-1)).toMatchObject({ tick: before.tick, source: 'user' });
+    const entry = after.logs.at(-1)!;
+    expect(entry.tick).toBe(before.tick);
+    expect(entry.event === 'device-set' ? entry.device : entry.event).toBe({ placeHardscape: 'hardscape-placed', liftHardscape: 'hardscape-lifted', bed: 'bed-laid' }[hand as string] ?? hand);
   });
 
   it.each(HAND_IDS)('%s leaves the tank it showed, however it is set', (hand) => {

@@ -8,8 +8,6 @@ const tank = createSimulation({ tankCapacity: 4, substrate: { type: 'gravel' }, 
 const act = (state: SimulationState, action: Action): SimulationState => applyAction(state, action).state;
 const wood = (id: string): Action => ({ type: 'placeHardscape', item: { id, type: 'driftwood' } });
 
-const logged = (state: SimulationState): string[] => state.logs.slice(tank.logs.length).map(({ message }) => message);
-
 describe('building', () => {
   it('does what the equipment says each move costs, and logs it', () => {
     const placed = act(tank, wood('wood'));
@@ -20,11 +18,11 @@ describe('building', () => {
     expect(reset.equipment).toEqual(resetHardscape(lifted).equipment);
     const laid = act(reset, { type: 'layBed', bed: 'aqua_soil' });
     expect(laid.equipment).toEqual(rescape(reset, 'aqua_soil').equipment);
-    expect(logged(laid)).toEqual([
-      'Placed hardscape: driftwood',
-      'Lifted hardscape out: neutral rock',
-      'Lifted 1 piece(s) of hardscape and set them back fresh',
-      'Changed the bed: gravel → aqua soil',
+    expect(laid.logs.slice(tank.logs.length)).toMatchObject([
+      { event: 'hardscape-placed', pieces: [{ id: 'wood', type: 'driftwood' }] },
+      { event: 'hardscape-lifted', pieces: [{ id: 'rock', type: 'neutral_rock' }] },
+      { event: 'hardscape-reset', pieces: [{ id: 'wood', type: 'driftwood' }] },
+      { event: 'bed-laid', from: 'gravel', to: 'aqua_soil' },
     ]);
   });
 

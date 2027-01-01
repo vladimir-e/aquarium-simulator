@@ -21,7 +21,7 @@ export const KEEPERS_OWN = {
   setTap: { hand: 'tap', title: 'Change the tap water' },
 } as const satisfies Partial<Record<Chore['type'], { hand: Filed; title: string }>>;
 
-export const setsDevice = (device: DeviceId): string => `Set the ${uncapital(DEVICES[device].name)}`;
+export const setsDevice = (device: DeviceId, isOff: boolean): string => (isOff ? switchOff : (name: string): string => `Set the ${uncapital(name)}`)(DEVICES[device].name);
 
 export function choreSays(chore: Chore, state: SimulationState): string {
   switch (chore.type) {
@@ -50,9 +50,9 @@ export function choreSays(chore: Chore, state: SimulationState): string {
     case 'setTap':
       return KEEPERS_OWN[chore.type].title;
     case 'setDevice':
-      return 'enabled' in chore.settings && chore.settings.enabled === false ? switchOff(DEVICES[chore.device].name) : setsDevice(chore.device);
+      return setsDevice(chore.device, 'enabled' in chore.settings && chore.settings.enabled === false);
     case 'switchOff':
-      return switchOff(DEVICES[chore.device].name);
+      return setsDevice(chore.device, true);
     case 'scrubAlgae':
       return 'Scrub the glass';
     default:

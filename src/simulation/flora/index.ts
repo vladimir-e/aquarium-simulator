@@ -10,7 +10,7 @@
 import { produce } from 'immer';
 import type { SimulationState, Plant } from '../state.js';
 import type { Effect, EffectPart } from '../core/effects.js';
-import { coverage, createLog, measured, type LogEvent, type LogSeverity, type LogText } from '../core/logging.js';
+import { coverage, createLog, measured, type Happening, type LogSeverity, type LogText } from '../core/logging.js';
 import { mapForms, mapNutrients, NUTRIENT_FORMS, NUTRIENTS, type FormVector, type NutrientForm } from '../core/nutrients.js';
 import { getPpm } from '../resources/index.js';
 import { PLANT_SPECIES_DATA, growthFormOf, plantTraits, type PlantSpecies } from '../plants/species.js';
@@ -335,7 +335,7 @@ export function openFlora(state: SimulationState, carbon: CarbonHour): FloraHour
     // 8. Offshoots and spores join, the survivors age a tick. An offshoot's id and vigour come off the tank's stream.
     const newState = produce(state, (draft) => {
       for (const n of NUTRIENTS) draft.equipment.substrate.nutrients[n] -= fromBed[n];
-      const log = (severity: LogSeverity, text: string | LogText, event: LogEvent): void => {
+      const log = (severity: LogSeverity, text: string | LogText, event: Happening): void => {
         draft.logs.push(createLog(draft.tick, 'simulation', severity, text, event));
       };
 

@@ -189,6 +189,22 @@ export interface SetTapAction extends BaseAction {
   settings: Partial<TapSettings>;
 }
 
+/** What a setting went from and to. */
+type Turned<S> = { [K in keyof S]-?: { setting: K; from: S[K]; to: S[K] } }[keyof S];
+
+/** A device set by a keeper, as its log entry tells it: a switch is its `enabled` going over. */
+export type DeviceSet = {
+  [D in DeviceId]: { event: 'device-set'; device: D; changes: Turned<DeviceSettings[D]>[] };
+}[DeviceId];
+
+/** What a keeper set or built, as its log entry tells it: the event and what goes with it. */
+export type Alteration =
+  | DeviceSet
+  | { event: 'room-set'; changes: Turned<RoomSettings>[] }
+  | { event: 'tap-set'; changes: Turned<TapSettings>[] }
+  | { event: 'hardscape-placed' | 'hardscape-lifted' | 'hardscape-reset'; pieces: HardscapeItemSpec[] }
+  | { event: 'bed-laid'; from: SubstrateType; to: SubstrateType };
+
 export interface PlaceHardscapeAction extends BaseAction {
   type: 'placeHardscape';
   item: HardscapeItemSpec;

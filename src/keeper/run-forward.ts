@@ -1,5 +1,5 @@
 import { passHour, type PassedHour } from '../readings/index.js';
-import { HOURS_PER_DAY, type SimulationState } from '../simulation/index.js';
+import { HOURS_PER_DAY, type DeviceSet, type SimulationState } from '../simulation/index.js';
 import { doChore, switchOn } from './chores.js';
 import { emptyHistory, sampleInto, type History, type Mark } from './history.js';
 import { KEEPER_HOUR, isDue, isOut, isOutage, switchedDevices, type Keeper } from './schedule.js';
@@ -62,7 +62,13 @@ export function openKeeper(
       const result = doChore(state, action);
       const alreadyOut =
         action.type === 'switchOff' && outages.includes(action.device) && !state.equipment[action.device].enabled && isOutage(action.hours);
-      const mark: Mark = { tick: state.tick, type: action.type, message: result.message, ...('device' in action && { device: action.device }) };
+      const set = result.state.logs.slice(state.logs.length).find((entry) => entry.event === 'device-set');
+      const mark: Mark = {
+        tick: state.tick,
+        type: action.type,
+        message: result.message,
+        ...(set && { set: { event: set.event, device: set.device, changes: set.changes } as DeviceSet }),
+      };
       if (result.state !== state) onChore(mark, false);
       else if (result.refused && !alreadyOut) onChore(mark, true);
       state = result.state;

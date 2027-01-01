@@ -22,7 +22,9 @@ import {
 import { LID_TRANSMISSION } from '../systems/evaporation.js';
 import type {
   ActionResult,
+  Alteration,
   DeviceId,
+  DeviceSet,
   DeviceSettings,
   RoomSettings,
   SetDeviceAction,
@@ -112,10 +114,16 @@ const TAP: Dials<TapSettings> = {
   tapGh: within('GH', 'dGH', [0, Infinity]),
 };
 
-/** What asking for these settings comes to: those that move and the line that says so, or why none does. */
-function turn(name: string, dials: object, was: object, to: object): { moved: object; text: LogText } | string {
+/** Settings that move, each from what to what, and the line that says so. */
+interface Turn {
+  changes: { setting: string; from: unknown; to: unknown }[];
+  text: LogText;
+}
+
+/** What asking for these settings comes to, or why nothing does. */
+function turn(name: string, dials: object, was: object, to: object): Turn | string {
   const [known, before] = [dials as Record<string, Dial<unknown>>, was as Record<string, unknown>];
-  const moved: Record<string, unknown> = {};
+  const changes: Turn['changes'] = [];
   let lead = `Set the ${name}`;
   let told: LogText | null = null;
   for (const [key, value] of Object.entries(to)) {
@@ -125,23 +133,23 @@ function turn(name: string, dials: object, was: object, to: object): { moved: ob
     const [from, next] = [dial.reads(before[key]), dial.reads(value)];
     if (JSON.stringify(from) === JSON.stringify(next)) continue;
     if (!dial.takes(value)) return `The ${name}'s ${dial.name} is ${dial.needs}`;
-    moved[key] = value;
+    changes.push({ setting: key, from: before[key], to: value });
     if (dial === power) lead = `Switched the ${name} ${next}`;
     else {
       const change = measured`${dial.name} ${from} → ${next}`;
       told = told ? measured`${told}, ${change}` : change;
     }
   }
-  if (Object.keys(moved).length === 0) return `The ${name} is set so already`;
-  return { moved, text: told ? measured`${lead}: ${told}` : { message: lead } };
+  if (changes.length === 0) return `The ${name} is set so already`;
+  return { changes, text: told ? measured`${lead}: ${told}` : { message: lead } };
 }
 
-/** The tank with what moved written into `place`, and the line that says so on its log. */
-function written(state: SimulationState, { moved, text }: { moved: object; text: LogText }, place: (draft: SimulationState) => object): ActionResult {
+/** The tank with what moved written into `place`, and on its log the line that says so. */
+function written(state: SimulationState, { changes, text }: Turn, altered: Alteration, place: (draft: SimulationState) => object): ActionResult {
   return {
     state: produce(state, (draft) => {
-      Object.assign(place(draft), moved);
-      draft.logs.push(createLog(draft.tick, 'user', 'info', text));
+      Object.assign(place(draft), Object.fromEntries(changes.map(({ setting, to }) => [setting, to])));
+      draft.logs.push(createLog(draft.tick, 'user', 'info', text, altered));
     }),
     message: logText(text),
   };
@@ -154,15 +162,17 @@ export function setDevice(state: SimulationState, { device, settings }: SetDevic
   const turned = turn(name, dials, state.equipment[device], settings);
   if (typeof turned === 'string') return { state, message: turned };
   const fitted = device === 'filter' ? swapFilter(state, settings.type ?? state.equipment.filter.type) : state;
-  return written(fitted, turned, ({ equipment }) => equipment[device]);
+  const altered = { event: 'device-set', device, changes: turned.changes } as DeviceSet;
+  return written(fitted, turned, altered, ({ equipment }) => equipment[device]);
 }
 
-export function setRoom(state: SimulationState, { settings }: SetRoomAction): ActionResult {
-  const turned = turn('room', ROOM, state.environment, settings);
-  return typeof turned === 'string' ? { state, message: turned } : written(state, turned, ({ environment }) => environment);
+function setAround(state: SimulationState, event: 'room-set' | 'tap-set', turned: Turn | string): ActionResult {
+  if (typeof turned === 'string') return { state, message: turned };
+  return written(state, turned, { event, changes: turned.changes } as Alteration, ({ environment }) => environment);
 }
 
-export function setTap(state: SimulationState, { settings }: SetTapAction): ActionResult {
-  const turned = turn('tap', TAP, state.environment, settings);
-  return typeof turned === 'string' ? { state, message: turned } : written(state, turned, ({ environment }) => environment);
-}
+export const setRoom = (state: SimulationState, { settings }: SetRoomAction): ActionResult =>
+  setAround(state, 'room-set', turn('room', ROOM, state.environment, settings));
+
+export const setTap = (state: SimulationState, { settings }: SetTapAction): ActionResult =>
+  setAround(state, 'tap-set', turn('tap', TAP, state.environment, settings));

@@ -14,7 +14,7 @@ import {
   gutCapacity,
   isColonySpecies,
   runHour,
-  settlePassiveResources,
+  applyAction,
   tankPaces,
   type FishSpecies,
   type LightPar,
@@ -269,7 +269,7 @@ describe('what a species can stand', () => {
     nitrite: { from: 1e-3, to: 1e6, at: (state, nitrite) => wet(state, { nitrite }) },
     nitrate: { from: 1e-3, to: 1e6, at: (state, nitrate) => wet(state, { nitrate }) },
     co2: { from: 1e-3, to: 1e3, at: (state, co2) => wet(state, { co2 }) },
-    flow: { from: 1e-4, to: 1, at: (state, thin) => settlePassiveResources({ ...wet(state, { water: 1 / thin }), equipment: { ...state.equipment, powerhead: { enabled: true, flowRateGPH: POWERHEAD_FLOW_RATES[0]! } } }) },
+    flow: { from: 1e-4, to: 1, at: (state, thin) => applyAction(wet(state, { water: 1 / thin }), { type: 'setDevice', device: 'powerhead', settings: { enabled: true, flowRateGPH: POWERHEAD_FLOW_RATES[0]! } }).state },
     waterLevel: { from: 1, to: 1000, at: (state, water) => wet(state, { water }) },
     light: { from: 1, to: 5000, at: (state, par) => ({ ...state, equipment: { ...state.equipment, light: { ...state.equipment.light, par: par as LightPar } } }) },
   };

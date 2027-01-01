@@ -61,14 +61,15 @@ describe('the record', () => {
   it('files what else a keeper can set or build under a name of its own', () => {
     const chores: Chore[] = [
       { type: 'setDevice', device: 'heater', settings: { targetTemperature: 21 } },
+      { type: 'setDevice', device: 'filter', settings: { enabled: false } },
       { type: 'setRoom', settings: { roomTemperature: 15 } },
       { type: 'setTap', settings: { tapKh: 9 } },
       { type: 'layBed', bed: 'none' },
     ];
     const { history } = runForward(TANK.state, { keeper: { schedule: chores.map((action) => ({ every: 1, action })) }, days: 1 });
     const deeds = deedsOf({ history, done: [] });
-    expect(deeds.map(({ hand }) => hand)).toEqual(['heater', 'room', 'tap', 'bed']);
-    expect(deeds.every(({ title }) => title.length > 0)).toBe(true);
+    expect(deeds.map(({ hand }) => hand)).toEqual(['heater', 'filter', 'room', 'tap', 'bed']);
+    expect(deeds.slice(0, 2).map(({ title }) => title)).toEqual(['Set the heater', 'Switch the filter off']);
   });
 
   it('tells a device switched off from one never fitted', () => {

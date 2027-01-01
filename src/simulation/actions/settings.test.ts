@@ -3,7 +3,7 @@ import { produce } from 'immer';
 import { applyAction } from './index.js';
 import type { Action, DeviceId } from './types.js';
 import { createSimulation, type SimulationState } from '../state.js';
-import { logText } from '../core/logging.js';
+import { logText, type LogEntry } from '../core/logging.js';
 import { settlePassiveResources } from '../equipment/index.js';
 
 const tank = createSimulation(
@@ -15,31 +15,50 @@ const tank = createSimulation(
   1
 );
 
-const lastLine = ({ logs }: SimulationState): string => logText(logs.at(-1)!);
+const last = ({ logs }: SimulationState): LogEntry => logs.at(-1)!;
 
 describe('a setting', () => {
-  it('moves alone, and logs what went from what to what', () => {
+  it('moves alone, and logs what went from what to what, as its message says', () => {
     const { state, message } = applyAction(tank, { type: 'setDevice', device: 'heater', settings: { targetTemperature: 27, wattage: 200 } });
     expect(state.equipment).toEqual({ ...tank.equipment, heater: { ...tank.equipment.heater, targetTemperature: 27, wattage: 200 } });
     expect(state.logs).toHaveLength(tank.logs.length + 1);
-    expect(state.logs.at(-1)).toMatchObject({ tick: tank.tick, source: 'user', severity: 'info' });
-    expect(lastLine(state)).toBe('Set the heater: target 25.0°C → 27.0°C, wattage 100 W → 200 W');
-    expect(message).toBe(lastLine(state));
+    const { targetTemperature, wattage } = tank.equipment.heater;
+    expect(last(state)).toMatchObject({
+      tick: tank.tick,
+      source: 'user',
+      severity: 'info',
+      event: 'device-set',
+      device: 'heater',
+      changes: [
+        { setting: 'targetTemperature', from: targetTemperature, to: 27 },
+        { setting: 'wattage', from: wattage, to: 200 },
+      ],
+    });
+    expect(message).toBe(logText(last(state)));
   });
 
   it('says a device went on or off, and what changed with it', () => {
-    expect(lastLine(applyAction(tank, { type: 'setDevice', device: 'filter', settings: { enabled: false } }).state)).toBe('Switched the filter off');
+    const still = applyAction(tank, { type: 'setDevice', device: 'filter', settings: { enabled: false } }).state;
+    expect(last(still)).toMatchObject({ event: 'device-set', device: 'filter', changes: [{ setting: 'enabled', from: true, to: false }] });
     const pumped = applyAction(tank, { type: 'setDevice', device: 'powerhead', settings: { enabled: true, flowRateGPH: 600 } }).state;
-    expect(lastLine(pumped)).toBe('Switched the powerhead on: flow 400 GPH → 600 GPH');
+    expect(last(pumped)).toMatchObject({
+      event: 'device-set',
+      device: 'powerhead',
+      changes: [{ setting: 'enabled', from: false, to: true }, { setting: 'flowRateGPH', from: tank.equipment.powerhead.flowRateGPH, to: 600 }],
+    });
   });
 
   it('of the room and the tap leaves the other alone', () => {
     const room = applyAction(tank, { type: 'setRoom', settings: { roomTemperature: 15, roomHumidity: 30 } }).state;
     expect(room.environment).toEqual({ ...tank.environment, roomTemperature: 15, roomHumidity: 30 });
-    expect(lastLine(room)).toBe('Set the room: temperature 22.0°C → 15.0°C, humidity 50 % → 30 %');
+    const { roomTemperature, roomHumidity, tapKh } = tank.environment;
+    expect(last(room)).toMatchObject({
+      event: 'room-set',
+      changes: [{ setting: 'roomTemperature', from: roomTemperature, to: 15 }, { setting: 'roomHumidity', from: roomHumidity, to: 30 }],
+    });
     const tap = applyAction(tank, { type: 'setTap', settings: { tapKh: 9 } }).state;
     expect(tap.environment).toEqual({ ...tank.environment, tapKh: 9 });
-    expect(lastLine(tap)).toBe('Set the tap: KH 4 dKH → 9 dKH');
+    expect(last(tap)).toMatchObject({ event: 'tap-set', changes: [{ setting: 'tapKh', from: tapKh, to: 9 }] });
   });
 
   it('that stands so already changes and logs nothing', () => {

@@ -48,7 +48,12 @@ describe('a session on the command line', () => {
     expect(equipment.filter).toMatchObject({ enabled: true, type: 'canister' });
     expect(equipment.light.schedule).toEqual({ startHour: 10, duration: 6 });
     expect(environment).toMatchObject({ roomTemperature: 18, tapKh: 9 });
-    expect(logs.slice(-4).map(({ message }) => /filter|light|room|tap/.exec(message)?.[0])).toEqual(['filter', 'light', 'room', 'tap']);
+    expect(logs.slice(-4)).toMatchObject([
+      { event: 'device-set', device: 'filter' },
+      { event: 'device-set', device: 'light' },
+      { event: 'room-set', changes: [{ setting: 'roomTemperature', to: 18 }] },
+      { event: 'tap-set', changes: [{ setting: 'tapKh', to: 9 }] },
+    ]);
   });
 
   it('leaves the tank as it was where a setting makes no sense', () => {

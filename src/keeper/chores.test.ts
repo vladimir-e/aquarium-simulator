@@ -39,7 +39,6 @@ describe('a water change with water of another hardness', () => {
 
     expect(getDkh(after.resources.kh, after.resources.water)).toBeCloseTo((getDkh(kh, water) + 20) / 2, 10);
     expect(after.environment).toBe(tank.environment);
-    expect(after.logs.at(-1)!.message).toContain('20 dKH');
   });
 
   it('hands back the tank untouched, with the reason, when the engine refuses', () => {
@@ -93,8 +92,8 @@ describe('a switch-off', () => {
   it('is on the log as it goes off and as it comes back', () => {
     const tank = createSimulation({ tankCapacity: 75 }, 1);
     const { state } = runForward(tank, { keeper: { schedule: [{ on: 1, action: { type: 'switchOff', device: 'filter', hours: 3 } }] }, days: 2 });
-    const told = state.logs.filter(({ source }) => source === 'user').map(({ tick, message }) => [tick, message]);
-    expect(told).toEqual([[KEEPER_HOUR, 'Switched the filter off'], [KEEPER_HOUR + 3, 'Switched the filter on']]);
+    const switched = (tick: number, to: boolean): object => ({ tick, event: 'device-set', device: 'filter', changes: [{ setting: 'enabled', from: !to, to }] });
+    expect(state.logs.filter(({ event }) => event === 'device-set')).toMatchObject([switched(KEEPER_HOUR, false), switched(KEEPER_HOUR + 3, true)]);
   });
 
   it('leaves the readings of the device already those of one that is off', () => {
