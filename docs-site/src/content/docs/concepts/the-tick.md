@@ -63,12 +63,15 @@ the part of it where several share one:
 | Rot, the oxygen airless rot owes, settling and what the filter traps | Food, waste, bodies, mulm, filter debris — the pool it came out of |
 | Feeding, scavenging | Fish, colonies |
 
-What passes between the bed and the water is two transfers under one cause, one
-on each side; what roots take is the bed's alone.
+What passes between the bed and the water is a transfer on each side under one
+cause, so what one loses the other gains. Soil's buffer is three: the hardness the
+bed takes up leaves the water's KH and its GH alike. What roots take is the bed's
+alone.
 
 A **ledger** reads any [stock](/concepts/rates-into-stocks/#a-stock-is-declared-once)'s hour off them: what fed it and what drained it, by
-cause, closing on what the stock moved by. What a keeper did before the hour ran
-no transfer carries: it is read as a difference, on a row of its own.
+cause, closing on what the stock moved by. The hour's transfers do not include
+what a keeper did before it ran: that is read as a difference, on a row of its
+own.
 
 Transfers are not kept in a history. A state holds its own draws, so the hours
 after a stored one are replayed from it, given the same acts,

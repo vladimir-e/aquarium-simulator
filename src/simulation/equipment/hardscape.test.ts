@@ -209,7 +209,7 @@ describe('tannic acid', () => {
 
   it('cannot overshoot in an hour, however much wood', () => {
     const { acid } = scapeHour(soft(0), pieces('driftwood', 1000));
-    expect(getPh(after(soft(0), { dissolved: 0, acid, leached: 0 }))).toBeGreaterThan(3);
+    expect(getPh(after(soft(0), { dissolved: 0, acid }))).toBeGreaterThan(3);
   });
 });
 

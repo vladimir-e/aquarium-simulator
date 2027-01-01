@@ -12,7 +12,7 @@ import type { Resources, SimulationState } from '../state.js';
 import { carbonAt, carbonateKh, saturationOf, totalCarbon } from '../core/carbonate.js';
 import { CACO3_PER_DEGREE, MW_CACO3, MW_CO2 } from '../core/chemistry.js';
 import { risingRoot } from '../core/kinetics.js';
-import { getDkh, getPpm, stockHeld } from '../resources/index.js';
+import { getDkh, getPpm } from '../resources/index.js';
 
 /** mg of CaCO3 one calcite rock dissolves per hour at pH 7 in water holding none, and grows by at Ω 4 were it clean. */
 // Bare calcite at pH 7 dissolves some 0.045 mg/cm² an hour far from saturation
@@ -143,8 +143,6 @@ export interface ScapeHour {
   dissolved: number;
   /** mg of CaCO3 the tannins given up neutralise. */
   acid: number;
-  /** Share of every piece's tannins given up. */
-  leached: number;
 }
 
 const CO2_PER_CALCITE = MW_CO2 / MW_CACO3;
@@ -184,15 +182,14 @@ export function calciteDissolved(rocks: number, water: number, ph: number, satur
  * and carbonate both up, and the less dissolves: the two meet once.
  */
 export function scapeHour({ co2, kh, gh, water }: ScapeWater, items: readonly HardscapeItem[]): ScapeHour {
-  if (water <= 0) return { dissolved: 0, acid: 0, leached: 0 };
+  if (water <= 0) return { dissolved: 0, acid: 0 };
   const rocks = items.filter((item) => item.type === 'calcite_rock').length;
   const tannins = items.reduce((total, item) => total + item.tannins, 0);
   const carbon = totalCarbon(co2, getDkh(kh, water));
   const degree = water * CACO3_PER_DEGREE;
 
   const endingAt = (ph: number): ScapeHour & { taken: number } => {
-    const leached = TANNIN_LEACH_RATE * tanninDissociation(ph);
-    const acid = tannins * leached;
+    const acid = tannins * TANNIN_LEACH_RATE * tanninDissociation(ph);
     const uncarbonated = carbonateKh(0, ph);
     const perCarbon = carbonateKh(carbonAt(1, ph).co2, ph) - uncarbonated;
     const taken =
@@ -200,20 +197,19 @@ export function scapeHour({ co2, kh, gh, water }: ScapeWater, items: readonly Ha
     const { carbonate } = carbonAt(Math.max(0, carbon + getPpm(taken * CO2_PER_CALCITE, water)), ph);
     const hardness = Math.max(0, getPpm(gh + taken, water));
     const saturation = saturationOf(carbonate, hardness, getPpm(kh + taken - acid, water));
-    return { dissolved: calciteDissolved(rocks, water, ph, saturation), acid, leached, taken };
+    return { dissolved: calciteDissolved(rocks, water, ph, saturation), acid, taken };
   };
 
   const end = risingRoot((ph) => {
     const { taken, dissolved } = endingAt(ph);
     return taken - dissolved;
   }, ...PH_RANGE);
-  const { dissolved, acid, leached } = endingAt(end);
-  return { dissolved, acid, leached };
+  const { dissolved, acid } = endingAt(end);
+  return { dissolved, acid };
 }
 
 export function hardscapeUpdate(state: SimulationState): Effect[] {
-  const { dissolved, acid, leached } = scapeHour(state.resources, state.equipment.hardscape.items);
-  const tannins = stockHeld(state, 'tannins');
+  const { dissolved, acid } = scapeHour(state.resources, state.equipment.hardscape.items);
 
   const effects: Effect[] = [];
   if (dissolved !== 0) {
@@ -231,7 +227,7 @@ export function hardscapeUpdate(state: SimulationState): Effect[] {
   if (acid > 0) {
     effects.push(
       { tier: 'immediate', resource: 'kh', delta: -acid, cause: 'driftwood-acid' },
-      { tier: 'immediate', resource: 'tannins', delta: tannins * (1 - leached) - tannins, cause: 'driftwood-acid' }
+      { tier: 'immediate', resource: 'tannins', delta: -acid, cause: 'driftwood-acid' }
     );
   }
   return effects;

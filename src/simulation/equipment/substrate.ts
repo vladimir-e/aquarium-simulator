@@ -281,9 +281,10 @@ export function calculateIronRusted(
  *
  * It buffers by cation exchange: the Ca²⁺ and Mg²⁺ it holds on to are GH out of
  * the water, and the H⁺ they push off its sites spends as much KH. So what the
- * bed holds and the GH sum to the same, and what it holds and the KH do too. Phosphate trades with its sites by
- * the same law, iron rusts out onto it, and the rest of its nutrient store leaks
- * into the water. Each is no more than the side it leaves holds.
+ * bed holds and the GH keep their sum, and what it holds and the KH keep theirs.
+ * Phosphate trades with its sites by the same law, iron rusts out onto it, and
+ * the rest of its nutrient store leaks into the water. Each is no more than the
+ * side it leaves holds.
  */
 export function substrateUpdate({ resources, equipment: { substrate }, tank }: SimulationState): Effect[] {
   const wet = resources.water > 0;
