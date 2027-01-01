@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { produce } from 'immer';
-import { calculateEvaporation, evaporationSystem, LID_TRANSMISSION } from './evaporation.js';
-import { createSimulation, type LidType, type SimulationConfig, type SimulationState } from '../state.js';
+import { calculateEvaporation, evaporation, LID_TRANSMISSION } from './evaporation.js';
+import { createSimulation, type SimulationConfig } from '../create-simulation.js';
+import type { LidType, SimulationState } from '../state.js';
 import { totalCarbon } from '../core/carbonate.js';
 import { applyEffects } from '../core/effects.js';
 import { calculateWaterSurface } from '../core/geometry.js';
@@ -49,11 +50,11 @@ describe('calculateEvaporation', () => {
   });
 });
 
-describe('evaporationSystem', () => {
+describe('evaporation', () => {
   it('takes pure water: every solute and the oxygen stay, and concentrate', () => {
     const before = tank();
     const { resources: b } = before;
-    const { resources: a } = applyEffects(before, evaporationSystem.update(before));
+    const { resources: a } = applyEffects(before, evaporation(before));
     const shrink = b.water / a.water;
 
     expect(shrink).toBeGreaterThan(1);
@@ -73,7 +74,7 @@ describe('evaporationSystem', () => {
       Object.assign(resources, { co2, kh: getKhMass(dkh, resources.water) });
     });
     const carbon = ({ resources: r }: SimulationState): number => totalCarbon(r.co2, getDkh(r.kh, r.water)) * r.water;
-    const after = applyEffects(before, evaporationSystem.update(before));
+    const after = applyEffects(before, evaporation(before));
 
     expect(after.resources.water).toBeLessThan(before.resources.water);
     expect(carbon(after) / carbon(before)).toBeCloseTo(1, 10);
@@ -81,9 +82,9 @@ describe('evaporationSystem', () => {
 
   it('emits nothing from an empty or sealed tank, and dries a last drop without blowing its gases up', () => {
     const holding = (water: number): SimulationState => produce(tank(), (draft) => void (draft.resources.water = water));
-    expect(evaporationSystem.update(holding(0))).toHaveLength(0);
-    expect(evaporationSystem.update(tank({ lid: { type: 'sealed' } }))).toHaveLength(0);
-    const { resources } = applyEffects(holding(1e-6), evaporationSystem.update(holding(1e-6)));
+    expect(evaporation(holding(0))).toHaveLength(0);
+    expect(evaporation(tank({ lid: { type: 'sealed' } }))).toHaveLength(0);
+    const { resources } = applyEffects(holding(1e-6), evaporation(holding(1e-6)));
     expect(resources.water).toBe(0);
     expect(Number.isFinite(resources.oxygen + resources.co2)).toBe(true);
   });

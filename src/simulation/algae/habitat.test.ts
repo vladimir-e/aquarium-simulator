@@ -2,13 +2,13 @@ import { describe, it, expect } from 'vitest';
 import { produce } from 'immer';
 import { bloomCoverage, columnGain, habitatPlaces, habitatSize, coverageOf, namePlaces, placeShare, sunkShare, type HabitatPlace } from './habitat.js';
 import { ALGAE, ALGAE_KINDS, clearPlace, coverageAt, EMPTY_BLOOM, habitatGain, waterExtinction } from './index.js';
-import { createSimulation } from '../state.js';
+import { createSimulation } from '../create-simulation.js';
 import { calculateFloorArea, calculateTankGlassSurface, calculateTankHeight } from '../core/geometry.js';
 import { WATER_ATTENUATION_PER_CM } from './light-loss.js';
 import { settlingRate, SETTLING_HALF_TURNOVER } from '../systems/decomposition.js';
 import { floorShade } from '../plants/canopy.js';
 import { createHardscapeItem, HARDSCAPE_SURFACE } from '../equipment/hardscape.js';
-import { liftHardscape, placeHardscape } from '../equipment/index.js';
+import { liftHardscape, placeHardscape } from '../equipment/refit.js';
 import { plantRecord } from '../tests/plant.js';
 import { bloomAt, kindTissue } from '../tests/blooms.js';
 

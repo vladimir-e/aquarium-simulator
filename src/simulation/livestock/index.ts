@@ -5,7 +5,7 @@
  * colonies live theirs beside them, all of them eating from the food at once and
  * picking at the bodies of the dead, and the fish eat what they catch of them.
  *
- * Called during ACTIVE tier processing in tick.ts (after plants). Returns the
+ * Runs after the flora. Returns the
  * updated state, the effects of what the fish ate, passed, burned and left,
  * and each fish's hour for readouts.
  */
@@ -85,14 +85,6 @@ export interface LivestockBreath {
   effects: Effect[];
   /** The hour lived out in the tank as the flora left it: health moved, the dead gone. */
   settle: (planted: SimulationState) => LivestockProcessingResult;
-}
-
-/** The livestock's hour, breathing on `oxygen` mg/L. */
-export function processLivestock(
-  state: SimulationState,
-  oxygen = state.resources.oxygen
-): LivestockProcessingResult {
-  return openLivestock(state)(oxygen).settle(state);
 }
 
 /** The livestock's hour up to where it breathes, on the water the flora fed from: its loads stepped. */

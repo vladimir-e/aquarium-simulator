@@ -20,7 +20,8 @@ import {
   type Substrate,
   type SubstrateType,
 } from './substrate.js';
-import { createSimulation, type Resources, type SimulationState } from '../state.js';
+import { createSimulation } from '../create-simulation.js';
+import type { Resources, SimulationState } from '../state.js';
 import { getKhMass } from '../resources/helpers.js';
 import { BED_NUTRIENT_KEYS, stockHeld, STOCKS, type StockKey } from '../resources/index.js';
 import type { Cause } from '../core/causes.js';

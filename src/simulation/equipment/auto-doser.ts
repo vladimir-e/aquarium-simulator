@@ -9,6 +9,7 @@
  * Provides consistent daily nutrient replenishment for planted tanks.
  */
 
+import { getHourOfDay } from '../core/clock.js';
 import { produce } from 'immer';
 import type { Effect } from '../core/effects.js';
 import type { SimulationState } from '../state.js';
@@ -96,7 +97,7 @@ export interface AutoDoserUpdateResult {
  */
 export function autoDoserUpdate(state: SimulationState): AutoDoserUpdateResult {
   const { autoDoser } = state.equipment;
-  const hourOfDay = state.tick % 24;
+  const hourOfDay = getHourOfDay(state);
   const effects: Effect[] = [];
 
   // Start with potentially resetting dosedToday at midnight
@@ -123,28 +124,24 @@ export function autoDoserUpdate(state: SimulationState): AutoDoserUpdateResult {
 
   // Create effects for nutrient additions
   effects.push({
-    tier: 'active',
     resource: 'nitrate',
     delta: nutrients.nitrate,
     cause: 'auto-doser',
   });
 
   effects.push({
-    tier: 'active',
     resource: 'phosphate',
     delta: nutrients.phosphate,
     cause: 'auto-doser',
   });
 
   effects.push({
-    tier: 'active',
     resource: 'potassium',
     delta: nutrients.potassium,
     cause: 'auto-doser',
   });
 
   effects.push({
-    tier: 'active',
     resource: 'iron',
     delta: nutrients.iron,
     cause: 'auto-doser',

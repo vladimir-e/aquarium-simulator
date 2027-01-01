@@ -1,11 +1,10 @@
-import type { SimulationState } from '../../simulation/index.js';
+import { HOURS_PER_DAY, toFahrenheit, type SimulationState } from '../../simulation/index.js';
 import { SAMPLE_HOUR, dayOf, historyOf, joinHistory, runForward, type History, type Mark, type RunLength, type RunOptions } from '../../keeper/index.js';
-import { round, toFahrenheit } from '../units.js';
+import { round } from '../units.js';
 import { TABLE, gradeReading, tableBands, type Grade, type TableBands, type TableId, type TableReading } from './readings.js';
 import { isWatched } from './schedule-flags.js';
 import { keeperOf, openTank, type Setup } from './setups.js';
 
-const HOURS = 24;
 
 const STANDARD_DAYS = [1, 7, 30, 90, 300];
 
@@ -79,13 +78,13 @@ export function refusalsOf(label: string, { opened, refusals }: Pick<Kept, 'open
 }
 
 /** The tick a run's day is read at, or any other hour of it. */
-export const tickOf = ({ tick }: Pick<SimulationState, 'tick'>, day: number, hour = SAMPLE_HOUR): number => tick + (day - 1) * HOURS + hour;
+export const tickOf = ({ tick }: Pick<SimulationState, 'tick'>, day: number, hour = SAMPLE_HOUR): number => tick + (day - 1) * HOURS_PER_DAY + hour;
 
 export function runScenario(setup: Setup, options: ScenarioOptions): ScenarioResult {
   const { traceDay } = options;
   const marks = options.days === undefined ? [...options.checkIns] : sampleDays(options.days, setup.keeper.schedule.filter(isWatched).map(({ on }) => on));
   const traceTicksOf = (opened: SimulationState): number[] =>
-    traceDay === undefined ? [] : Array.from({ length: HOURS }, (_, hour) => tickOf(opened, traceDay, hour));
+    traceDay === undefined ? [] : Array.from({ length: HOURS_PER_DAY }, (_, hour) => tickOf(opened, traceDay, hour));
 
   const bands = new Map<number, TableBands>();
   const { opened, ended, history, refusals } = keepTank(setup, (tank) => {
@@ -136,7 +135,7 @@ export function runScenario(setup: Setup, options: ScenarioOptions): ScenarioRes
     trace: traceTicksOf(opened).map((tick) => {
       const at = ticks.indexOf(tick);
       return {
-        hour: tick % HOURS,
+        hour: tick % HOURS_PER_DAY,
         par: readings.light[at]!,
         tempF: toFahrenheit(readings.temp[at]!),
         o2: readings.o2[at]!,

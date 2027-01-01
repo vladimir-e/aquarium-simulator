@@ -115,10 +115,10 @@ const sumForms = (vectors: readonly FormVector[]): FormVector =>
   mapForms((f) => sum(vectors.map((vector) => vector[f])));
 
 const moved = (resource: NutrientForm | BedNutrientKey | 'oxygen' | 'co2' | 'gh' | 'kh', delta: number, by: Caused): Effect[] =>
-  delta !== 0 ? [{ tier: 'active', resource, delta, ...by }] : [];
+  delta !== 0 ? [{ resource, delta, ...by }] : [];
 
 const wasted = (waste: Organics, cause: LoneCause, resource: 'waste' | 'mulm' = 'waste'): Effect[] =>
-  isNoFlow(waste) ? [] : [{ tier: 'active', resource, delta: waste, cause }];
+  isNoFlow(waste) ? [] : [{ resource, delta: waste, cause }];
 
 /** The gases the flora's hour runs on. */
 export interface FloraGases {
@@ -142,10 +142,6 @@ export interface FloraHour {
   uptake: Effect[];
   /** Its budgets on `oxygen` mg/L. */
   breathe: (oxygen: number) => FloraBreath;
-}
-
-export function processFlora(state: SimulationState, { oxygen, co2 }: FloraGases): FloraProcessingResult {
-  return openFlora(state, co2).breathe(oxygen).settle();
 }
 
 /** What every unit of a species shares this hour, worked out once for the species. */

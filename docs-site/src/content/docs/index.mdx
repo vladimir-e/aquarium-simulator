@@ -15,18 +15,19 @@ integrates those rates into stocks.** A subsystem answers a biological question 
 how much of a compound this biomass moves in one hour — and returns a mass. It
 never writes a stock of its own.
 
-## Five first-class parts
+## Six first-class parts
 
 The repository holds the engine, the readings taken off a tank, the keeper that
-carries one forward, the presets grown by it, and the lab that shows a tank
-alive. All five are maintained here; all but the lab are published.
+carries one forward, the presets grown by it, the lab that shows a tank alive,
+and the command line that runs tanks headless. All six are maintained here; the
+first four are published, and the last two are hosts built on them.
 
-| | Engine | Readings | Keeper | Presets | Lab |
-|---|---|---|---|---|---|
-| What it is | The simulation itself — pure TypeScript, no framework, no rendering | Every figure read off a tank, defined once: a name, a unit and how it is read | A schedule of maintenance and the runner that lives it | Recipes, and the tanks the engine grew from them | A React app that draws a tank alive and shows what stands behind every number in it |
-| Lives in | `src/simulation/` | `src/readings/` | `src/keeper/` | `src/presets/` | `src/lab/` |
-| Ships as | `aquarium-simulator` on npm, MIT | `aquarium-simulator/readings`, in the same package | `aquarium-simulator/keeper`, likewise | `aquarium-simulator/presets`, likewise | Deployed to [engine.fishroom.app](https://engine.fishroom.app) |
-| Reads as | A library any host advances one hour at a time | A test kit, a thermometer and a head count, in one table | [A tank some days on](/concepts/the-keeper/), and how it got there | [A tank with a life behind it](/reference/presets/), and who keeps it | [A demo](/ui/) — pick a tank, act on it, and read the causes |
+| | Engine | Readings | Keeper | Presets | Lab | Command line |
+|---|---|---|---|---|---|---|
+| What it is | The simulation itself — pure TypeScript, no framework, no rendering | Every figure read off a tank, defined once: a name, a unit and how it is read | A schedule of maintenance and the runner that lives it | Recipes, and the tanks the engine grew from them | A React app that draws a tank alive and shows what stands behind every number in it | A session, the scenarios and the validation gate |
+| Lives in | `src/simulation/` | `src/readings/` | `src/keeper/` | `src/presets/` | `src/lab/` | `src/cli/` |
+| Ships as | `aquarium-simulator` on npm, MIT | `aquarium-simulator/readings`, in the same package | `aquarium-simulator/keeper`, likewise | `aquarium-simulator/presets`, likewise | Deployed to [engine.fishroom.app](https://engine.fishroom.app) | Not shipped: npm scripts of the repo |
+| Reads as | A library any host advances one hour at a time | A test kit, a thermometer and a head count, in one table | [A tank some days on](/concepts/the-keeper/), and how it got there | [A tank with a life behind it](/reference/presets/), and who keeps it | [A demo](/ui/) — pick a tank, act on it, and read the causes | [The gate](/concepts/verification/) a change has to pass |
 
 A tank from the engine is always new: filled at the tap and empty.
 
@@ -40,7 +41,7 @@ before it is a constant.
 | Package | `aquarium-simulator` — npm, MIT |
 | Entry point | `tick(state) → state`, pure and immutable |
 | Tick | One hour |
-| Resolution | Three tiers per tick: immediate → active → passive |
+| Resolution | One [order](/concepts/the-tick/) an hour: room, equipment, plants and blooms, livestock, rot and nitrifiers, air, eggs and broods |
 | Randomness | Seeded and serializable; `Math.random` appears nowhere in `src/` |
 | Published surface | The built `dist/` only — the lab and the CLI stay in the repo |
 

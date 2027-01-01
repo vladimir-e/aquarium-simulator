@@ -2,14 +2,14 @@ import { describe, it, expect } from 'vitest';
 import {
   ambientTemperature,
   calculateTemperatureDrift,
-  temperatureDriftSystem,
+  temperatureDrift,
   REFERENCE_VOLUME,
   COOLING_COEFFICIENT,
   VOLUME_EXPONENT,
   ROOM_DAILY_SWING,
   LIGHT_WARMING_PER_PAR,
 } from './temperature-drift.js';
-import { createSimulation } from '../state.js';
+import { createSimulation } from '../create-simulation.js';
 
 describe('calculateTemperatureDrift', () => {
   it('drifts toward room temp when water is warmer', () => {
@@ -74,7 +74,7 @@ describe('calculateTemperatureDrift', () => {
   });
 });
 
-describe('temperatureDriftSystem', () => {
+describe('temperatureDrift', () => {
   it('returns temperature effect when water is warmer than room', () => {
     const state = createSimulation({
       tankCapacity: 100,
@@ -82,10 +82,9 @@ describe('temperatureDriftSystem', () => {
       roomTemperature: 22,
     });
 
-    const effects = temperatureDriftSystem.update(state);
+    const effects = temperatureDrift(state);
 
     expect(effects).toHaveLength(1);
-    expect(effects[0].tier).toBe('immediate');
     expect(effects[0].resource).toBe('temperature');
     expect(effects[0].delta).toBeLessThan(0);
     expect(effects[0].cause).toBe('temperature-drift');
@@ -98,7 +97,7 @@ describe('temperatureDriftSystem', () => {
       roomTemperature: 22,
     });
 
-    const effects = temperatureDriftSystem.update(state);
+    const effects = temperatureDrift(state);
 
     expect(effects).toHaveLength(1);
     expect(effects[0].delta).toBeGreaterThan(0);
@@ -112,7 +111,7 @@ describe('temperatureDriftSystem', () => {
       roomTemperature: 22,
     });
 
-    const effects = temperatureDriftSystem.update(state);
+    const effects = temperatureDrift(state);
 
     expect(effects).toHaveLength(0);
   });

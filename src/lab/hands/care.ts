@@ -18,6 +18,7 @@ import {
   onTheGlass,
   shopSize,
   sizeOf,
+  toFahrenheit,
   type Acted,
   type Action,
   type Colony,
@@ -28,7 +29,7 @@ import {
   type RinseWater,
   type SimulationState,
 } from '../../index.js';
-import { fahrenheit, gallons, inGallons } from '../figures.js';
+import { gallons, inGallons } from '../figures.js';
 import { RATIONS_PER_PINCH } from '../../keeper/index.js';
 import { READINGS } from '../../readings/index.js';
 import { inches } from '../scene/box.js';
@@ -243,7 +244,7 @@ export const CARE: Record<CareId, Hand> = {
     title: (_, { resources, tank }) => `Top off with ${gallons(tank.capacity - resources.water, 1)}`,
     button: () => 'Top it off',
     note: (_, { environment }) =>
-      `Tap water at ${fahrenheit(environment.tapWaterTemperature).toFixed(0)} °F replaces what evaporated. Nothing dissolved leaves, it is only thinned.`,
+      `Tap water at ${toFahrenheit(environment.tapWaterTemperature).toFixed(0)} °F replaces what evaporated. Nothing dissolved leaves, it is only thinned.`,
     controls: () => [],
     moves: ['level', 'water', 'nitrate', 'gh', 'kh', 'temperature'],
     follow: () => 'level',

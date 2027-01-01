@@ -11,6 +11,7 @@ Format: - **Feature name** (#PR) - One short sentence (under ~150 chars)
 
 ## Unreleased
 
+- **The engine's front door** (#104) - the entry exports only what a host needs; effects lose their tier and `replay` is gone; breaking.
 - **The books hold everything** (#103) - stocks and causes are declared once, acts move by transfers, deaths are counted; the lab shows losses; breaking.
 - **One door for every change** (#102) - devices, room, tap, bed and hardscape change by action, and `applyAction` is the only way to act on a tank; an outage is the act `cutPower`, and the `switchOff` chore is gone; breaking.
 - **The old console and the config layer are gone** (#101) - nothing takes a config; `sim config` and `--set` went; `observe` gets the whole hour; breaking.

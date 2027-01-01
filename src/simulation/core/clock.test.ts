@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { getHourOfDay } from './clock.js';
-import { createSimulation } from '../state.js';
+import { createSimulation } from '../create-simulation.js';
 
 describe('getHourOfDay', () => {
   it.each([

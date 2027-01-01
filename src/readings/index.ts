@@ -41,7 +41,6 @@ export {
   SICK_LOSS_PER_DAY,
   bandsFor,
   edgesFor,
-  type AnimalSpecies,
   type Band,
   type Bands,
   type Edge,
@@ -51,16 +50,14 @@ export {
   type Side,
 } from './bands.js';
 export { isCycled } from './biofilter.js';
-export { plantingStores, type LowestStore, type PlantingStores, type PoolStores } from './stores.js';
+export { plantingStores, type PlantingStores, type PoolStores } from './stores.js';
 export {
   ledger,
   passHour,
-  replay,
   type BeforeHour,
   type Ledger,
   type LedgerRow,
   type PassedHour,
-  type ReplayOptions,
 } from './ledger.js';
 
 /** One figure read off a tank, in the engine's units; null where the tank has nothing to read it off. */

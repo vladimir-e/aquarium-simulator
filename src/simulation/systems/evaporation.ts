@@ -10,7 +10,6 @@
 
 import type { Effect } from '../core/effects.js';
 import type { SimulationState, LidType } from '../state.js';
-import type { System } from './types.js';
 import { freeCo2, totalCarbon } from '../core/carbonate.js';
 import { HOURS_PER_DAY } from '../core/clock.js';
 import { saturationVapourPressure, vapourDensity } from '../core/gases.js';
@@ -56,22 +55,17 @@ export function calculateEvaporationRatePerDay(tank: EvaporatingTank): number {
   return water > 0 ? (100 * HOURS_PER_DAY * calculateEvaporation(tank)) / water : 0;
 }
 
-export const evaporationSystem = {
-  id: 'evaporation',
-  tier: 'immediate',
-
-  update(state: SimulationState): Effect[] {
-    const { water, oxygen, co2, kh } = state.resources;
-    const lost = calculateEvaporation(state);
-    if (lost === 0) return [];
-    const left = water - lost;
-    const dried: Effect = { tier: 'immediate', resource: 'water', delta: -lost, cause: 'evaporation' };
-    if (left <= 0) return [dried];
-    const carbon = (totalCarbon(co2, getDkh(kh, water)) * water) / left;
-    return [
-      dried,
-      { tier: 'immediate', resource: 'oxygen', delta: (oxygen * lost) / left, cause: 'evaporation' },
-      { tier: 'immediate', resource: 'co2', delta: freeCo2(carbon, getDkh(kh, left)) - co2, cause: 'evaporation' },
-    ];
-  },
-} satisfies System;
+export function evaporation(state: SimulationState): Effect[] {
+  const { water, oxygen, co2, kh } = state.resources;
+  const lost = calculateEvaporation(state);
+  if (lost === 0) return [];
+  const left = water - lost;
+  const dried: Effect = { resource: 'water', delta: -lost, cause: 'evaporation' };
+  if (left <= 0) return [dried];
+  const carbon = (totalCarbon(co2, getDkh(kh, water)) * water) / left;
+  return [
+    dried,
+    { resource: 'oxygen', delta: (oxygen * lost) / left, cause: 'evaporation' },
+    { resource: 'co2', delta: freeCo2(carbon, getDkh(kh, left)) - co2, cause: 'evaporation' },
+  ];
+}

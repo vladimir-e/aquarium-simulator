@@ -21,14 +21,15 @@ import {
   type FloraVitalityInput,
 } from './flora.js';
 import { BAND_EDGE_LOSS, monodFactor, REFERENCE_TEMPERATURE } from '../core/kinetics.js';
-import { floraNutrients, floraOrganics, stocked } from './flora-budget.js';
+import { floraNutrients, stocked } from './flora-budget.js';
 import { plantParams } from '../flora/params.js';
 import { addOrganics } from '../core/organics.js';
 import { parHoursToDli } from '../equipment/light.js';
 import { PLANT_SPECIES_DATA, plantTraits, type PlantSpecies } from '../plants/species.js';
 import { ALGAE } from '../algae/traits.js';
 import { getKhMass } from '../resources/helpers.js';
-import { createSimulation } from '../state.js';
+import { createSimulation } from '../create-simulation.js';
+import { floraOrganics } from '../tests/flora.js';
 const ROSTER = Object.keys(PLANT_SPECIES_DATA) as PlantSpecies[];
 
 describe('saturationIrradiance', () => {

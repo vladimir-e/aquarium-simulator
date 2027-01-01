@@ -3,19 +3,19 @@ import { produce } from 'immer';
 import {
   alertLines,
   applyAction,
-  atRecipe,
   createSimulation,
-  getFilterSurface,
   getKhMass,
   getMassFromPpm,
   getPpm,
   nitrifyTank,
   runHour,
   BACTERIA_PER_CM2,
+  FILTER_SURFACE,
   type Effect,
   type Hour,
   type Nitrifier,
   type SimulationState,
+  type Organics,
 } from '../simulation/index.js';
 import { isCycled } from './index.js';
 
@@ -36,9 +36,12 @@ const KEYS = {
   nob: ['surfaceNob', 'mediaNob'],
 } as const satisfies Record<Nitrifier, readonly string[]>;
 
+/** So many grams of organic matter at food's recipe. */
+const ofFood = (amount: number): Organics => applyAction(empty, { type: 'feed', amount }).state.resources.food;
+
 /** A bare-bottomed tank with each kind at a share of what its glass and its media have room for, its toxins in ppm. */
 function holding(state: SimulationState, { ammonia = 0, nitrite = 0, ...kinds }: Held): SimulationState {
-  const rooms = [state.resources.surface, getFilterSurface(state.equipment.filter.type)].map((cm2) => cm2 * BACTERIA_PER_CM2);
+  const rooms = [state.resources.surface, FILTER_SURFACE[state.equipment.filter.type]].map((cm2) => cm2 * BACTERIA_PER_CM2);
   return produce(state, ({ resources }) => {
     for (const [kind, share] of Object.entries(kinds) as [Nitrifier, number][]) {
       KEYS[kind].forEach((key, i) => void (resources[key] = share * rooms[i]!));
@@ -85,7 +88,7 @@ describe('a cycled tank', () => {
 
   it('is judged on a meal by the day it releases over, not by its first hour kept up', () => {
     const grown = (state: SimulationState): SimulationState => holding(state, { nitrosomonas: 0.4, nob: 0.5 });
-    const wasted = (grams: number): SimulationState => produce(empty, (draft) => void (draft.resources.waste = atRecipe(grams)));
+    const wasted = (grams: number): SimulationState => produce(empty, (draft) => void (draft.resources.waste = ofFood(grams)));
     const released = (state: SimulationState): number =>
       runHour(state).transfers.reduce((mg, { resource, cause, delta }) => (resource === 'ammonia' && cause === 'decomposition' ? mg + (delta as number) : mg), 0);
 
@@ -144,7 +147,7 @@ describe('a cycled tank', () => {
       }
       return getPpm(nitrite, living.resources.water);
     };
-    const fouled = produce(empty, (draft) => void (draft.resources.waste = atRecipe(0.5)));
+    const fouled = produce(empty, (draft) => void (draft.resources.waste = ofFood(0.5)));
     const verdicts = [0.005, 0.01, 0.02, 0.04, 0.08, 0.16].map((nob) => {
       const state = holding(fouled, { nitrosomonas: 0.5, nob });
       return { cycled: cycled(state), rests: nitriteAtRest(state) < alertLines(state).nitrite };

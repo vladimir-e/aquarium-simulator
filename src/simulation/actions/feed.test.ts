@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { feed } from './feed.js';
-import { createSimulation } from '../state.js';
+import { createSimulation } from '../create-simulation.js';
 import { grams, logText } from '../core/logging.js';
 import { atRecipe } from '../core/organics.js';
 import { tick } from '../tick.js';

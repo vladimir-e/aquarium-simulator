@@ -5,7 +5,8 @@ import {
   autoDoserUpdate,
   type AutoDoser,
 } from './auto-doser.js';
-import { createSimulation, type SimulationState } from '../state.js';
+import { createSimulation } from '../create-simulation.js';
+import type { SimulationState } from '../state.js';
 import { FERTILIZER_FORMULA } from '../actions/dose.js';
 import { NUTRIENTS } from '../core/nutrients.js';
 

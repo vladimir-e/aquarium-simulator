@@ -1,8 +1,8 @@
-import { HEALTHY_CONDITION, calculatePassiveResources, headCount, isColonySpecies, isPowered, type SimulationState } from '../../index.js';
+import { HEALTHY_CONDITION, calculatePassiveResources, headCount, isColonySpecies, isPowered, toFahrenheit, type SimulationState } from '../../index.js';
 import { READINGS } from '../../readings/index.js';
 import { GAUGES, say, sayEdge, sayEdgeWithUnit, sayWithUnit, type GaugeId, type Reads } from '../bands/gauges.js';
 import { drawingOf, type Species } from '../draw/catalogue.js';
-import { DAY, fahrenheit, hourName, listed } from '../figures.js';
+import { DAY, hourName, listed } from '../figures.js';
 import { lacksPower } from '../hands/devices.js';
 import { lampLit } from '../scene/scene.js';
 import type { LabTank } from '../terms.js';
@@ -106,7 +106,7 @@ function water(tank: LabTank): Told {
   return said(
     isSteady ? `Steady at ${sayWithUnit('temperature', now)}` : dipped ? `Back up at ${sayWithUnit('temperature', now)}` : `The water is at ${sayWithUnit('temperature', now)}`,
     dipped ? `It dipped to ${sayWithUnit('temperature', least.value)} at ${hourName(least.tick % DAY)}.` : null,
-    isPowered(heater) ? hour && bothWays('temperature', hour, state) : `${lacksPower(state, 'heater') ? 'The heater has no power' : 'No heater here'}: the water follows the room, at ${fahrenheit(state.environment.roomTemperature).toFixed(0)} °F.`,
+    isPowered(heater) ? hour && bothWays('temperature', hour, state) : `${lacksPower(state, 'heater') ? 'The heater has no power' : 'No heater here'}: the water follows the room, at ${toFahrenheit(state.environment.roomTemperature).toFixed(0)} °F.`,
     low && high ? `${low.who ? 'Everyone here is' : 'It is'} fine from ${sayEdge('temperature', low.watch)} to ${sayEdgeWithUnit('temperature', high.watch)}.` : null,
   );
 }

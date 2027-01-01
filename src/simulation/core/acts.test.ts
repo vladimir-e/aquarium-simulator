@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { produce } from 'immer';
 import { STOCKS } from '../resources/index.js';
-import { createSimulation } from '../state.js';
+import { createSimulation } from '../create-simulation.js';
 import { LEAN } from '../tests/organics.js';
 import { moveBy, moveTo } from './acts.js';
 import { NO_ORGANICS, atRecipe, portion, scaleOrganics, sumOrganics } from './organics.js';

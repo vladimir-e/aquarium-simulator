@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { topOff } from './top-off';
 import { logText } from '../core/logging';
-import { createSimulation } from '../state';
+import { createSimulation } from '../create-simulation.js';
 import { produce } from 'immer';
 import { getDkh } from '../resources/helpers';
 

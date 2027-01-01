@@ -7,7 +7,7 @@ import { floorCover, sizeOf } from '../plants/canopy.js';
 import { offshootStructure } from '../plants/create-plant.js';
 import { nutrientsIn, uptakeAlkalinity } from '../systems/nutrients.js';
 import { carbonGases } from '../systems/photosynthesis.js';
-import { floraNutrients, floraOrganics, type FloraFluxes } from '../systems/flora-budget.js';
+import { floraNutrients, type FloraFluxes } from '../systems/flora-budget.js';
 import { totalBurned } from '../systems/reserve.js';
 import { shedShare, FLORA_MAX_SHEDDING_RATE } from '../systems/flora.js';
 import { deltaOf } from '../tests/effects.js';
@@ -29,8 +29,8 @@ import { PLANT_SPECIES_DATA, growthFormOf, type PlantSpecies } from '../plants/s
 import { getSubstrateNutrients } from '../equipment/substrate.js';
 import { plantRecord, withBudget, withStores } from '../tests/plant.js';
 import { freeCarbon } from '../tests/carbon.js';
-import { nonFinitePaths } from '../tests/leaves.js';
-import { floraHour, floraTank, hoursUntil, litDay, runFlora } from '../tests/flora.js';
+import { nonFinitePaths } from '../../leaves.js';
+import { floraHour, floraTank, hoursUntil, litDay, runFlora, floraOrganics } from '../tests/flora.js';
 import { HOURS_PER_DAY } from '../core/clock.js';
 import type { Cause } from '../core/causes.js';
 import type { Effect } from '../core/effects.js';
@@ -64,7 +64,7 @@ const allFluxes = (result: ReturnType<typeof floraHour>): FloraFluxes[] => [
   ...ALGAE_KINDS.map((k) => result.algae[k].fluxes),
 ];
 
-describe('processFlora — the gases', () => {
+describe('the flora’s hour — the gases', () => {
   it('fixes what the budgets assimilate and burns what they burn, on the one yield', () => {
     for (const lighting of [LIT, UNLIT]) {
       const state = floraTank({ plants: [sword()], ...lighting });
@@ -145,7 +145,7 @@ describe('processFlora — the gases', () => {
   });
 });
 
-describe('processFlora — uptake', () => {
+describe('the flora’s hour — uptake', () => {
   const bedded = (plants: Plant[]): SimulationState =>
     produce(floraTank({ plants, ...LIT }), (draft) => {
       draft.equipment.substrate = { ...draft.equipment.substrate, type: 'aqua_soil', nutrients: getSubstrateNutrients('aqua_soil', LITRES) };
@@ -205,7 +205,7 @@ describe('processFlora — uptake', () => {
   });
 });
 
-describe('processFlora — plants', () => {
+describe('the flora’s hour — plants', () => {
   it('grows a fed plant under the lamp and ages it a tick', () => {
     const before = sword();
     const after = floraHour(floraTank({ plants: [before], ...LIT })).state.plants[0];
@@ -337,7 +337,7 @@ describe('processFlora — plants', () => {
   });
 });
 
-describe('processFlora — heat', () => {
+describe('the flora’s hour — heat', () => {
   const at = (temperature: number, plants: Plant[]): SimulationState =>
     produce(floraTank({ plants, ...LIT }), (draft) => {
       draft.resources.temperature = temperature;
@@ -365,7 +365,7 @@ describe('processFlora — heat', () => {
   });
 });
 
-describe.each(ALGAE_KINDS)('processFlora — %s', (kind) => {
+describe.each(ALGAE_KINDS)('the flora’s hour — %s', (kind) => {
   const traits = ALGAE[kind];
 
   it('grows on its stores under the lamp, and reads the light over its own habitat', () => {
@@ -452,7 +452,7 @@ describe.each(ALGAE_KINDS)('processFlora — %s', (kind) => {
   });
 });
 
-describe('processFlora — the spores’ carbon', () => {
+describe('the flora’s hour — the spores’ carbon', () => {
   const landed = (result: FloraProcessingResult): number => ALGAE_KINDS.reduce((sum, k) => sum + result.algae[k].spores, 0);
   const everyKind = (coverage: number): Partial<Record<AlgaeKind, number>> =>
     Object.fromEntries(ALGAE_KINDS.map((kind) => [kind, coverage]));
@@ -481,7 +481,7 @@ describe('processFlora — the spores’ carbon', () => {
   });
 });
 
-describe('processFlora — one pool', () => {
+describe('the flora’s hour — one pool', () => {
   it('leaves each plant a smaller share of lean water beside a hungry bloom', () => {
     const lean = (algae: Partial<Record<AlgaeKind, number>>): SimulationState =>
       produce(floraTank({ plants: [withBudget(sword(), { stores: mapNutrients(() => 0) })], algae, ...LIT }), (draft) => {

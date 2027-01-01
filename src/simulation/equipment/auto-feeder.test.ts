@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { deltaOf } from '../tests/effects.js';
 import { autoFeederUpdate, type AutoFeeder } from './auto-feeder.js';
-import { processEquipment } from './index.js';
-import { createSimulation, type SimulationState } from '../state.js';
+import { processEquipment } from './hour.js';
+import { createSimulation } from '../create-simulation.js';
+import type { SimulationState } from '../state.js';
 import { atRecipe } from '../core/organics.js';
 
 function tankAt(tick: number, feeder: Partial<AutoFeeder> = {}): SimulationState {
@@ -16,7 +17,7 @@ describe('autoFeederUpdate', () => {
       const effects = autoFeederUpdate(tankAt(hour));
       expect(effects).toEqual(
         hour % 24 === startHour
-          ? [{ tier: 'active', resource: 'food', delta: atRecipe(0.3), cause: 'auto-feeder' }]
+          ? [{ resource: 'food', delta: atRecipe(0.3), cause: 'auto-feeder' }]
           : []
       );
     }

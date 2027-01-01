@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { bloomCoverage, getGhMass, getKhMass, getMassFromPpm, scaleOrganics, type AlgaeKind, type Organics, type SimulationState } from '../../index.js';
+import { bloomCoverage, getGhMass, getKhMass, getMassFromPpm, type AlgaeKind, type Organics, type SimulationState } from '../../index.js';
 import { READING_IDS } from '../../readings/index.js';
 import { GAUGES, gaugeOf, type GaugeId } from '../bands/gauges.js';
 import { candidatesFor } from '../hands/candidates.js';
@@ -25,8 +25,7 @@ const HOME = tankOf(
   { type: 'addPlant', species: 'monte_carlo', initialSize: 60 }
 );
 
-const { food } = tankOf({}, { type: 'feed', amount: 1 }).resources;
-const organics = (grams: number): Organics => scaleOrganics(food, grams);
+const organics = (grams: number): Organics => tankOf({}, { type: 'feed', amount: grams }).resources.food;
 
 type Put = { resources?: Partial<SimulationState['resources']>; equipment?: { [D in keyof SimulationState['equipment']]?: Partial<SimulationState['equipment'][D]> }; environment?: Partial<SimulationState['environment']> };
 

@@ -214,10 +214,9 @@ export function hardscapeUpdate(state: SimulationState): Effect[] {
   const effects: Effect[] = [];
   if (dissolved !== 0) {
     effects.push(
-      { tier: 'immediate', resource: 'kh', delta: dissolved, cause: 'calcite' },
-      { tier: 'immediate', resource: 'gh', delta: dissolved, cause: 'calcite' },
+      { resource: 'kh', delta: dissolved, cause: 'calcite' },
+      { resource: 'gh', delta: dissolved, cause: 'calcite' },
       {
-        tier: 'active',
         resource: 'co2',
         delta: getPpm(dissolved * CO2_PER_CALCITE, state.resources.water),
         cause: 'calcite',
@@ -226,9 +225,17 @@ export function hardscapeUpdate(state: SimulationState): Effect[] {
   }
   if (acid > 0) {
     effects.push(
-      { tier: 'immediate', resource: 'kh', delta: -acid, cause: 'driftwood-acid' },
-      { tier: 'immediate', resource: 'tannins', delta: -acid, cause: 'driftwood-acid' }
+      { resource: 'kh', delta: -acid, cause: 'driftwood-acid' },
+      { resource: 'tannins', delta: -acid, cause: 'driftwood-acid' }
     );
   }
   return effects;
+}
+
+/** Litres of tank to a slot: half a US gallon, rounded down so a size given in gallons or in rounded litres fills its last one. */
+const LITERS_PER_SLOT = 1.89;
+
+/** Pieces of hardscape a tank this size takes: one per 1.89 L, 8 at most. */
+export function calculateHardscapeSlots(capacityLiters: number): number {
+  return Math.min(8, Math.floor(capacityLiters / LITERS_PER_SLOT));
 }

@@ -11,6 +11,7 @@ import {
   isRinseWater,
   COLONY_SPECIES,
   isColonySpecies,
+  LITERS_PER_GALLON,
   type Action,
   type ActionOutcome,
   type ColonySpecies,
@@ -32,7 +33,6 @@ import { parseDuration } from './duration.js';
 import { renderObserve, renderTrace } from './format.js';
 import { runSmoke } from './smoke.js';
 import { SCENARIO_FLAGS, scenariosCommand } from './scenarios/command.js';
-import { LITERS_PER_GALLON } from './units.js';
 
 function parseFlags(args: string[]): { flags: Record<string, string>; rest: string[] } {
   const flags: Record<string, string> = {};

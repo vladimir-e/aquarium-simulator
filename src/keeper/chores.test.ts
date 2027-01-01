@@ -1,13 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import {
   applyAction,
-  createHardscapeItem,
   createSimulation,
   floorCover,
   getDkh,
   isOvergrown,
   type Action,
   type SimulationState,
+  type HardscapeItemSpec,
 } from '../simulation/index.js';
 import { doChore, type Chore } from './index.js';
 
@@ -18,13 +18,13 @@ const adding = (tank: SimulationState, count: number, action: Action): Simulatio
 
 describe('a rescape', () => {
   it('sets every piece back fresh and uproots every other plant', () => {
-    const items = [createHardscapeItem('rock', 'neutral_rock'), createHardscapeItem('wood', 'driftwood')];
+    const items: HardscapeItemSpec[] = [{ id: 'rock', type: 'neutral_rock' }, { id: 'wood', type: 'driftwood' }];
     const tank = createSimulation({ tankCapacity: 75, hardscape: { items } }, 1);
     const filmed = { ...tank, resources: { ...tank.resources, surfaceComammox: 1000 } };
     const scaped = adding(filmed, 5, { type: 'addPlant', species: 'java_fern' });
     const after = act(scaped, { type: 'rescape' });
 
-    expect(after.equipment.hardscape.items).toEqual(items);
+    expect(after.equipment.hardscape.items).toEqual(tank.equipment.hardscape.items);
     expect(after.plants.map(({ id }) => id)).toEqual([scaped.plants[1]!.id, scaped.plants[3]!.id]);
     expect(after.resources.surfaceComammox).toBeLessThan(scaped.resources.surfaceComammox);
   });

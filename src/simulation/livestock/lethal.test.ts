@@ -4,16 +4,12 @@ import {
   HARDY_TOLERANCE,
   heatEdge,
   LETHAL_DAMAGE,
-  lc50FromToxinEdge,
   toleranceFactor,
-  toxinEdgeFromLC50,
-  TOXIN_STRESS_SEVERITY,
 } from './lethal.js';
-import { toxinEdges } from './tolerance.js';
 import { FISH_SPECIES_DATA, type FishSpecies } from './species.js';
 import { COLONY_SPECIES_DATA } from './colonies/species.js';
 import { ZERO_TOXINS, type Toxin } from './toxins.js';
-import { createSimulation } from '../state.js';
+import { createSimulation } from '../create-simulation.js';
 import { waterStressors } from '../systems/animal-health.js';
 import { computeVitality } from '../systems/vitality.js';
 
@@ -26,6 +22,21 @@ const chargeAt = (species: FishSpecies, toxin: Toxin, ppm: number): number => {
   return charged.find(({ key }) => key === toxin)!.amount;
 };
 
+/** Hours an animal earning 1 %/h of its deficit lasts, charged this much each hour, %/h. */
+const lasts = (charge: (hour: number) => number): number => {
+  let condition = 100;
+  let hour = 0;
+  for (; condition > 0 && hour < 5000; hour++) {
+    condition = computeVitality({
+      stressors: [{ key: 'temperature', label: '', amount: charge(hour) }],
+      benefits: [{ key: 'all', label: '', amount: 1 }],
+      condition,
+      healed: 0,
+    }).newCondition;
+  }
+  return hour;
+};
+
 describe('toleranceFactor', () => {
   it('runs from the edge itself at hardiness 0 to the hardy span at 1', () => {
     expect(toleranceFactor(0)).toBe(1);
@@ -35,24 +46,6 @@ describe('toleranceFactor', () => {
 });
 
 describe('an LC50 and the edge it rates', () => {
-  it('reads back the level it came from, at any hardiness or severity', () => {
-    for (const hardiness of [0, 0.4, 0.8, 1]) {
-      for (const severity of [0.64, 3.67]) {
-        const edge = toxinEdgeFromLC50(1.1, hardiness, severity);
-        expect(lc50FromToxinEdge(edge, hardiness, severity)).toBeCloseTo(1.1, 10);
-      }
-    }
-  });
-
-  it('puts the roster’s shared edges at the cardinal tetra’s published limits', () => {
-    const neon = toxinEdges(FISH_SPECIES_DATA.neon_tetra.hardiness);
-    const at = (t: Toxin): number =>
-      lc50FromToxinEdge(neon[t], 0, TOXIN_STRESS_SEVERITY[t]);
-
-    expect(at('ammonia')).toBeCloseTo(0.36, 2);
-    expect(at('nitrite')).toBeCloseTo(1.1, 2);
-  });
-
   it.each([
     ['ammonia', 0.36],
     ['nitrite', 1.1],
@@ -71,12 +64,9 @@ const PUBLISHED: Partial<Record<FishSpecies, Partial<Record<Toxin, number>>>> = 
 };
 
 describe.each(Object.entries(PUBLISHED))('%s', (species, published) => {
-  const data = FISH_SPECIES_DATA[species as FishSpecies];
-  const edges = toxinEdges(data.hardiness, data.toxinEdges);
-
-  it.each(Object.entries(published))('dies at its published %s LC50', (toxin, lc50) => {
-    const severity = TOXIN_STRESS_SEVERITY[toxin as Toxin];
-    expect(lc50FromToxinEdge(edges[toxin as Toxin], 0, severity)).toBeCloseTo(lc50, 6);
+  it.each(Object.entries(published))('dies in 96 hours held at its published %s LC50', (toxin, lc50) => {
+    const charge = chargeAt(species as FishSpecies, toxin as Toxin, lc50);
+    expect(Math.abs(lasts(() => charge) - 96)).toBeLessThanOrEqual(1);
   });
 
   it.each(Object.entries(published))('is charged the lethal damage held at its published %s LC50', (toxin, lc50) => {
@@ -85,32 +75,20 @@ describe.each(Object.entries(PUBLISHED))('%s', (species, published) => {
 });
 
 describe('a lethal temperature and the edge it rates', () => {
-  /** Hours an animal earning 1 %/h of its deficit lasts, harmed by `severity` for each degree `past(hour)` stands beyond its edge. */
-  const lasts = (severity: number, past: (hour: number) => number): number => {
-    let condition = 100;
-    let hour = 0;
-    for (; condition > 0 && hour < 5000; hour++) {
-      condition = computeVitality({
-        stressors: [{ key: 'temperature', label: '', amount: severity * Math.max(0, past(hour)) }],
-        benefits: [{ key: 'all', label: '', amount: 1 }],
-        condition,
-        healed: 0,
-      }).newCondition;
-    }
-    return hour;
-  };
+  /** How long one lasts harmed by `severity` for each degree `past(hour)` stands beyond its edge. */
+  const lastsPast = (severity: number, past: (hour: number) => number): number => lasts((hour) => severity * Math.max(0, past(hour)));
 
   it.each([0.5, 1.16, 1.4, 3])('kills an animal held at it in 96 hours, at a severity of %s', (severity) => {
-    expect(Math.abs(lasts(severity, () => coldEdge({ held: 15 }, severity) - 15) - 96)).toBeLessThanOrEqual(1);
-    expect(Math.abs(lasts(severity, () => 34 - heatEdge({ held: 34 }, severity)) - 96)).toBeLessThanOrEqual(1);
+    expect(Math.abs(lastsPast(severity, () => coldEdge({ held: 15 }, severity) - 15) - 96)).toBeLessThanOrEqual(1);
+    expect(Math.abs(lastsPast(severity, () => 34 - heatEdge({ held: 34 }, severity)) - 96)).toBeLessThanOrEqual(1);
   });
 
   it.each([0.5, 1.16, 1.4, 3])('kills one in water moved a degree a day on reaching it, at a severity of %s', (severity) => {
     const cold = coldEdge({ ramped: 12 }, severity);
-    const cooled = 25 - lasts(severity, (hour) => cold - (25 - hour / 24)) / 24;
+    const cooled = 25 - lastsPast(severity, (hour) => cold - (25 - hour / 24)) / 24;
     expect(cooled).toBeCloseTo(12, 1);
     const heat = heatEdge({ ramped: 36 }, severity);
-    const warmed = 25 + lasts(severity, (hour) => 25 + hour / 24 - heat) / 24;
+    const warmed = 25 + lastsPast(severity, (hour) => 25 + hour / 24 - heat) / 24;
     expect(warmed).toBeCloseTo(36, 1);
   });
 

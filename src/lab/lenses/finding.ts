@@ -1,9 +1,9 @@
-import { isColonySpecies, isPowered, type SimulationState } from '../../index.js';
+import { isColonySpecies, isPowered, toFahrenheit, type SimulationState } from '../../index.js';
 import { dayOf } from '../../keeper/index.js';
 import { kin, theKin, type Severity, type Side } from '../bands/bands.js';
 import { GAUGES, inSentence, sayEdge, sayEdgeWithUnit, sayWithUnit, type GaugeId } from '../bands/gauges.js';
 import { drawingOf, isAnimal, type Species } from '../draw/catalogue.js';
-import { DAY, capital, fahrenheit, hourName, lasting, listed } from '../figures.js';
+import { DAY, capital, hourName, lasting, listed } from '../figures.js';
 import { lacksPower } from '../hands/devices.js';
 import { feedingOf, gramsOf } from '../hands/feeding.js';
 import type { LabTank } from '../terms.js';
@@ -86,7 +86,7 @@ function pointsAt({ gauge, side }: Out, tank: LabTank): string[] {
   const { equipment, environment, resources } = tank.state;
   const uneaten = resources.food.grams;
   const isFouled = ['freeAmmonia', 'ammonia', 'waste', 'oxygen'].includes(gauge) && uneaten > 0.1 && uneaten > gramsOf(feedingOf(tank.keeper), tank.state);
-  const room = `${fahrenheit(environment.roomTemperature).toFixed(0)} °F`;
+  const room = `${toFahrenheit(environment.roomTemperature).toFixed(0)} °F`;
   return [
     ...(FILTERED.includes(gauge) ? [filterSays(tank)] : []),
     isFouled ? `${sayWithUnit('food', uneaten)} of food lies uneaten.` : null,

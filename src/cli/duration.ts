@@ -1,3 +1,5 @@
+import { HOURS_PER_DAY } from '../simulation/index.js';
+
 /**
  * Duration parser for the headless CLI.
  *
@@ -22,5 +24,5 @@ export function parseDuration(input: string): number {
     throw new Error(`Invalid duration "${input}": must be a non-negative integer.`);
   }
   const unit = (match[2] ?? 'h').toLowerCase();
-  return unit === 'd' ? value * 24 : value;
+  return unit === 'd' ? value * HOURS_PER_DAY : value;
 }

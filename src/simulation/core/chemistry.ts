@@ -39,8 +39,6 @@ export const MW_P = 30.97;
 /** Phosphate, PO4³⁻ (g/mol). */
 export const MW_PO4 = 94.97;
 
-/** ≈ 1.216. */
-export const N_TO_NH3_MASS_RATIO = MW_NH3 / MW_N;
 /** ≈ 4.425. The nitrate that carries a gram of nitrogen, the unit every nitrogen content is counted in. */
 export const N_TO_NO3_MASS_RATIO = MW_NO3 / MW_N;
 /** ≈ 3.066. The phosphate that carries a gram of phosphorus. */

@@ -228,7 +228,7 @@ export function incubationDays(e: AmpReading): number {
   return (scaledAge * e.E_G) / e.p_M;
 }
 
-const withEgg = (e: Unlaid): AmpParameters => ({ ...e, E_0: birth(e).E_0 });
+export const withEgg = (e: Unlaid): AmpParameters => ({ ...e, E_0: birth(e).E_0 });
 
 const MAX_ACCELERATION = 500;
 
@@ -486,34 +486,3 @@ export function proxyEntry(base: AmpParameters, figures: HobbyFigures): AmpParam
   };
   return { ...paced, h_a: ageingAcceleration(readEntry(paced), lifespanDays * tau) };
 }
-
-/**
- * Kooijman's typical values (Dynamic Energy Budget Theory 2010, Table 8.1 at z = 1); δ_M 0.2 arbitrary; chemistry at
- * AmP's defaults.
- */
-export const GENERALISED_ANIMAL: AmpParameters = withEgg({
-  model: 'std',
-  p_Am: 22.5,
-  F_m: 6.5,
-  kap_X: 0.8,
-  kap_P: 0.1,
-  v: 0.02,
-  kap: 0.8,
-  kap_R: 0.95,
-  p_M: 18,
-  p_T: 0,
-  k_J: 0.002,
-  E_G: 2800,
-  E_Hb: 0.275,
-  E_Hp: 166,
-  h_a: 1e-6,
-  s_G: 1e-4,
-  T_A: 8000,
-  del_M: 0.2,
-  d_V: 0.1,
-  d_E: 0.1,
-  mu_V: 500_000,
-  mu_E: 550_000,
-  w_V: 23.9,
-  w_E: 23.9,
-});

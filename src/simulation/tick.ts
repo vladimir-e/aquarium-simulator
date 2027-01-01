@@ -4,26 +4,20 @@
 
 import { produce } from 'immer';
 import type { SimulationState } from './state.js';
-import { applyEffects, isOrganicEffect, type Effect, type EffectTier } from './core/effects.js';
+import { applyEffects, isOrganicEffect, type Effect } from './core/effects.js';
 import { consistentHour } from './core/kinetics.js';
-import { coreSystems } from './systems/index.js';
+import { getHourOfDay } from './core/clock.js';
+import { temperatureDrift } from './systems/temperature-drift.js';
+import { evaporation } from './systems/evaporation.js';
+import { microbes } from './systems/microbes.js';
 import { gasHours, hourEnd, isGasEffect, netSource, surfaceExchange, type Gas } from './systems/gas-exchange.js';
-import { endOutages, processEquipment, writePassiveResources } from './equipment/index.js';
+import { endOutages } from './equipment/power.js';
+import { processEquipment } from './equipment/hour.js';
+import { writePassiveResources } from './equipment/passive.js';
 import { openFlora, type FloraBreath, type FloraProcessingResult } from './flora/index.js';
 import { openLivestock, type LivestockBreath, type LivestockProcessingResult } from './livestock/index.js';
 import { processBodies, type BodiesProcessingResult } from './livestock/bodies.js';
 import { checkAlerts } from './alerts/index.js';
-
-/**
- * Collects effects from core systems for a given tier.
- */
-function collectSystemEffects(
-  state: SimulationState,
-  tier: EffectTier,
-  oxygen = state.resources.oxygen
-): Effect[] {
-  return coreSystems.filter((system) => system.tier === tier).flatMap((system) => system.update(state, oxygen));
-}
 
 /** The tank partway through its hour, and the effects still to land at its end. */
 export interface Settled {
@@ -33,31 +27,24 @@ export interface Settled {
   transfers: Effect[];
 }
 
-/**
- * Whether an effect waits for the end of the hour: what moves the gases, but
- * for the immediate tier's, which blend in with the water they came in, and
- * what the living leave as waste and bodies, which starts to rot the hour after. What
- * they eat of it is gone before the hour's rot meets it.
- */
-const landsLast = (effect: Effect): boolean =>
-  isGasEffect(effect)
-    ? effect.tier !== 'immediate'
-    : isOrganicEffect(effect) && effect.resource !== 'food' && effect.tier === 'active' && effect.delta.grams > 0;
-
-/** `effects` applied to the tank, but for those that land last, which it holds. */
-function applyHeld(tank: Settled, effects: Effect[]): Settled {
+/** `effects` applied to the tank, but for those that wait for the hour's end: whatever moves a gas, for the air to answer all of it together. */
+function land(tank: Settled, effects: Effect[], waits: (effect: Effect) => boolean = isGasEffect): Settled {
   return {
-    state: applyEffects(tank.state, effects.filter((effect) => !landsLast(effect))),
-    held: [...tank.held, ...effects.filter(landsLast)],
+    state: applyEffects(tank.state, effects.filter((effect) => !waits(effect))),
+    held: [...tank.held, ...effects.filter(waits)],
     transfers: [...tank.transfers, ...effects],
   };
 }
 
+/** What the living leave as waste and bodies waits too, and starts to rot the hour after. What they eat of it is gone before the hour's rot meets it. */
+const landLiving = (tank: Settled, effects: Effect[]): Settled =>
+  land(tank, effects, (effect) => isGasEffect(effect) || (isOrganicEffect(effect) && effect.resource !== 'food' && effect.delta.grams > 0));
+
 /**
- * The hour as the living tier meets it: the clock advanced, the passive
- * resources recalculated off the new hour — light among them — the
- * environment's own drift and evaporation applied, and the equipment's response
- * to what they left.
+ * The hour as the living meet it: the clock advanced, the passive resources
+ * recalculated off the new hour — light among them — the room's drift and
+ * evaporation applied, the gases evaporation concentrates with them, and the
+ * equipment's response to what they left.
  *
  * The flora and the livestock both run against this rather than against the state
  * the tick was handed, so this is also the state anything measuring what a tick
@@ -68,12 +55,12 @@ export function settleEnvironment(state: SimulationState): Settled {
   const opened = produce(state, (draft) => {
     draft.tick += 1;
     writePassiveResources(draft);
-    draft.resources.lightByHour[draft.tick % 24] = draft.resources.light;
+    draft.resources.lightByHour[getHourOfDay(draft)] = draft.resources.light;
   });
-  const drift = collectSystemEffects(opened, 'immediate');
-  const equipment = processEquipment(applyEffects(opened, drift));
-  return applyHeld(
-    { state: equipment.state, held: [], transfers: [...drift, ...equipment.toppedOff] },
+  const weather = [...temperatureDrift(opened), ...evaporation(opened)];
+  const equipment = processEquipment(applyEffects(opened, weather));
+  return land(
+    { state: equipment.state, held: [], transfers: [...weather, ...equipment.toppedOff] },
     equipment.effects
   );
 }
@@ -103,13 +90,14 @@ interface Breath extends Pick<Hour, 'oxygen' | 'source'> {
   grown: FloraBreath;
   lived: LivestockBreath;
   /** What rot and the nitrifiers do. */
-  passive: Effect[];
+  microbial: Effect[];
 }
 
 /**
- * One hour, run without its alerts, in three tiers: the environment and the
- * equipment; plants and the blooms in one pass, then livestock, which read the
- * planting as the flora leave it; then rot and the nitrifiers.
+ * One hour, run without its alerts, in the order it is written: the room, the
+ * equipment, plants and the blooms in one pass, livestock, which read the
+ * planting as the flora leave it, rot and the nitrifiers, the air, and the eggs
+ * and broods.
  *
  * What they do to the gases lands at the hour's end, with the air's exchange
  * over it. Everything that breathes does it on the one level of oxygen they all
@@ -125,25 +113,25 @@ export function runHour(state: SimulationState): Hour {
   const co2 = { ...air.co2, source: netSource(settled.held).co2 };
 
   const flora = openFlora(settled.state, co2);
-  const fed = applyHeld(settled, flora.uptake);
+  const fed = landLiving(settled, flora.uptake);
   const livestock = openLivestock(fed.state);
 
   const breathing = (oxygen: number): Breath => {
     const grown = flora.breathe(oxygen);
     const lived = livestock(oxygen);
-    const { state: water, held } = applyHeld(fed, [...grown.gases, ...lived.effects]);
-    const passive = collectSystemEffects(water, 'passive', oxygen);
-    return { oxygen, grown, lived, passive, source: netSource([...held, ...passive]) };
+    const { state: water, held } = landLiving(fed, [...grown.gases, ...lived.effects]);
+    const microbial = microbes(water, oxygen);
+    return { oxygen, grown, lived, microbial, source: netSource([...held, ...microbial]) };
   };
-  const { oxygen, grown, lived, passive, source } = consistentHour(settled.state.resources.oxygen, breathing, (breath) =>
+  const { oxygen, grown, lived, microbial, source } = consistentHour(settled.state.resources.oxygen, breathing, (breath) =>
     hourEnd(air.oxygen, breath.source.oxygen)
   );
 
   const flourished = grown.settle();
-  const planted = applyHeld({ ...settled, state: flourished.state }, flourished.effects);
+  const planted = landLiving({ ...settled, state: flourished.state }, flourished.effects);
   const kept = lived.settle(planted.state);
-  const living = applyHeld({ ...planted, state: kept.state }, kept.effects);
-  const rested = applyHeld(living, passive);
+  const living = landLiving({ ...planted, state: kept.state }, kept.effects);
+  const rested = land(living, microbial);
   const exchange = surfaceExchange(rested.state.resources, air, source);
   const breathed = applyEffects(rested.state, [...rested.held, ...exchange]);
   const bodies = processBodies(breathed);

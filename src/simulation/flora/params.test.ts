@@ -19,7 +19,7 @@ import { ALGAE, ALGAE_KINDS, bloomRateUnits, bloomTissue } from '../algae/index.
 import { plantRecord } from '../tests/plant.js';
 import { freeCarbon } from '../tests/carbon.js';
 import { droopFactor, fullDroopFactor, stocked, type FloraParams } from '../systems/flora-budget.js';
-import { createSimulation } from '../state.js';
+import { createSimulation } from '../create-simulation.js';
 
 const SPECIES = Object.keys(PLANT_SPECIES_DATA) as PlantSpecies[];
 

@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { produce } from 'immer';
 import { tick, settleEnvironment } from './tick.js';
-import { createSimulation, type SimulationConfig, type SimulationState } from './state.js';
+import { createSimulation, type SimulationConfig } from './create-simulation.js';
+import type { SimulationState } from './state.js';
 import { applyAction } from './actions/index.js';
 import { colonised, stock, times } from './tests/stocking.js';
 import { getSubstrateSurface } from './equipment/substrate.js';
@@ -116,7 +117,7 @@ describe('tick', () => {
     expect(dissolved.resources.gh).toBeGreaterThan(rock.resources.gh);
   });
 
-  it('raises alerts on the state the passive tier left behind', () => {
+  it('raises alerts on the state the hour left behind', () => {
     const state = produce(createSimulation({ tankCapacity: 100 }), (draft) => {
       draft.resources.water = 15;
     });

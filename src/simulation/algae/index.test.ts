@@ -16,7 +16,7 @@ import {
   thrivingPlantDensity,
   ALLELOPATHY_SEVERITY,
 } from './index.js';
-import { mapNutrients, NUTRIENTS, ZERO_FORMS } from '../core/nutrients.js';
+import { mapNutrients, NUTRIENTS } from '../core/nutrients.js';
 import { dailyLightIntegral } from '../equipment/light.js';
 import { dailyLightEdge, TISSUE_PER_RATE_UNIT } from '../systems/flora.js';
 import { formHalfSaturations, poolDraws, NUTRIENT_DEMAND } from '../systems/nutrients.js';
@@ -27,6 +27,7 @@ import { PLANT_SPECIES_DATA, plantTraits, type PlantSpecies } from '../plants/sp
 import { getPlantPower } from '../systems/plant-power.js';
 import { NO_STRESS } from '../systems/reserve.js';
 import { plantRecord } from '../tests/plant.js';
+import { ZERO_FORMS } from '../tests/pools.js';
 import type { Plant } from '../state.js';
 
 describe.each(ALGAE_KINDS)('%s', (kind) => {

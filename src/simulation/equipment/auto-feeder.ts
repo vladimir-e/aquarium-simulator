@@ -2,6 +2,7 @@
  * Auto feeder — drops a set ration into the tank once a day, at its hour.
  */
 
+import { getHourOfDay } from '../core/clock.js';
 import type { Effect } from '../core/effects.js';
 import type { SimulationState } from '../state.js';
 import { atRecipe } from '../core/organics.js';
@@ -25,6 +26,6 @@ export const MAX_FEED_G = 2.0;
 
 export function autoFeederUpdate(state: SimulationState): Effect[] {
   const { autoFeeder } = state.equipment;
-  if (!isPowered(autoFeeder) || state.tick % 24 !== autoFeeder.startHour) return [];
-  return [{ tier: 'active', resource: 'food', delta: atRecipe(autoFeeder.amount), cause: 'auto-feeder' }];
+  if (!isPowered(autoFeeder) || getHourOfDay(state) !== autoFeeder.startHour) return [];
+  return [{ resource: 'food', delta: atRecipe(autoFeeder.amount), cause: 'auto-feeder' }];
 }

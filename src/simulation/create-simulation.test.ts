@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { logText } from './core/logging.js';
-import { createSimulation, DEFAULT_HEATER } from './state.js';
+import { createSimulation, DEFAULT_HEATER } from './create-simulation.js';
 import { calculateTankHeight } from './core/geometry.js';
 import { WATER_ATTENUATION_PER_CM } from './algae/light-loss.js';
 import { DEFAULT_FILTER } from './equipment/filter.js';
-import { settlePassiveResources } from './equipment/index.js';
+import { settlePassiveResources } from './equipment/passive.js';
 import {
   calculateParAtDepth,
   dailyLightIntegral,

@@ -1,14 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import {
   applyAction,
-  createLog,
   createSimulation,
-  liters,
-  measured,
   type LogEntry,
   type SimulationState,
 } from '../simulation/index.js';
-import { KEEPER_HOUR, historyOf, joinHistory, lastSamples, runForward, type History, type Schedule, type Tallies } from './index.js';
+import { KEEPER_HOUR, historyOf, joinHistory, lastSamples, runForward, type History, type Schedule } from './index.js';
+import type { Tallies } from './tallies.js';
 import { READINGS, READING_IDS } from '../readings/index.js';
 
 const empty = createSimulation({ tankCapacity: 60 }, 1);
@@ -120,14 +118,15 @@ describe('the last samples of a history', () => {
 });
 
 describe('tallies', () => {
+  const line = (message: string): Pick<LogEntry, 'tick' | 'source' | 'severity' | 'message'> => ({ tick: 1, source: 'simulation', severity: 'info', message });
   const tallied = (...logs: LogEntry[]): Tallies => historyOf({ ...empty, logs: [...empty.logs, ...logs] }, empty).tallies;
 
   it('counts each organism an entry accounts for, one where it names no count', () => {
     expect(
       tallied(
-        createLog(1, 'simulation', 'info', 'gave birth to 4 fry', 'fry-born', 4),
-        createLog(2, 'simulation', 'info', '25 eggs hatched', 'eggs-hatched', 25),
-        createLog(2, 'simulation', 'info', 'Amazon Sword threw a plantlet', 'plant-propagated')
+        { ...line('gave birth to 4 fry'), event: 'fry-born', count: 4 },
+        { ...line('25 eggs hatched'), event: 'eggs-hatched', count: 25 },
+        { ...line('Amazon Sword threw a plantlet'), event: 'plant-propagated' }
       )
     ).toMatchObject({ births: 30, deaths: 0, alerts: 0 });
   });
@@ -153,7 +152,7 @@ describe('tallies', () => {
   });
 
   it('counts no sale and no routine entry', () => {
-    expect(tallied(createLog(1, 'user', 'info', 'Sold 25 fry', 'fry-sold', 25), createLog(1, 'user', 'info', 'Heater enabled'))).toMatchObject({
+    expect(tallied({ ...line('Sold 25 fry'), event: 'fry-sold', count: 25 }, line('Heater enabled'))).toMatchObject({
       deaths: 0,
       births: 0,
       alerts: 0,
@@ -161,8 +160,12 @@ describe('tallies', () => {
   });
 
   it('adds up the volume every change took out', () => {
-    const change = (volume: number): LogEntry =>
-      createLog(1, 'user', 'info', measured`Water change (removed ${liters(volume)}, added ${liters(99)})`, { event: 'water-changed', tapKh: 4 });
+    const change = (liters: number): LogEntry => ({
+      ...line('Water change (removed {0}, added {1})'),
+      quantities: [{ kind: 'volume', liters }, { kind: 'volume', liters: 99 }],
+      event: 'water-changed',
+      tapKh: 4,
+    });
     expect(tallied(change(10), change(2.5)).waterChangedL).toBe(12.5);
   });
 

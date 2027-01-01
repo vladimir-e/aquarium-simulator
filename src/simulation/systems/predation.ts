@@ -7,6 +7,7 @@
  * a share of itself, and a fish carries it on the survival its age wears down.
  */
 
+import { HOURS_PER_DAY } from '../core/clock.js';
 import type { Fish, SimulationState } from '../state.js';
 import { FISH_SPECIES_DATA } from '../livestock/species.js';
 import { monodFactor } from '../core/kinetics.js';
@@ -21,7 +22,7 @@ import { fishLength, fishSize } from './fish-body.js';
 /** Litres an hour a hunter searches at 20 °C for each cm² of its structural length squared: DEB's {F_m}. */
 // {F_m} is 6.5 L/d·cm², Add-my-Pet's default and the value of every entry on
 // the roster.
-export const SEARCH_RATE = 6.5 / 24;
+export const SEARCH_RATE = 6.5 / HOURS_PER_DAY;
 
 /** How steeply prey grows too quick to catch: vulnerability is `(1 − size / 100)` to this power. */
 // Hand-set.

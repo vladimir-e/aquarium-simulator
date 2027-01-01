@@ -40,8 +40,6 @@ export function mapForms(value: (f: NutrientForm) => number): FormVector {
   return { ammonia: value('ammonia'), ...mapNutrients(value) };
 }
 
-export const ZERO_FORMS: Readonly<FormVector> = Object.freeze(mapForms(() => 0));
-
 export const WASTE_NUTRIENTS = ['phosphate', 'potassium', 'iron'] as const;
 
 export type WasteNutrient = (typeof WASTE_NUTRIENTS)[number];

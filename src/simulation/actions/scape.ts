@@ -8,7 +8,8 @@ import type { SimulationState } from '../state.js';
 import type { Acted } from '../core/acts.js';
 import { createLog } from '../core/logging.js';
 import { checkHardscapeCapacity, createHardscapeItem, HARDSCAPE_SURFACE } from '../equipment/hardscape.js';
-import { liftHardscape, placeHardscape, rescape, resetHardscape, SUBSTRATE_SURFACE_PER_LITER } from '../equipment/index.js';
+import { liftHardscape, placeHardscape, rescape, resetHardscape } from '../equipment/refit.js';
+import { SUBSTRATE_SURFACE_PER_LITER } from '../equipment/substrate.js';
 import { done, idle, refused } from './result.js';
 import type { ActionResult, Alteration, LayBedAction, LiftHardscapeAction, PlaceHardscapeAction } from './types.js';
 

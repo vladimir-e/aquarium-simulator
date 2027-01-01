@@ -2,14 +2,15 @@ import { describe, it, expect } from 'vitest';
 import { deltaOf } from '../tests/effects.js';
 import { produce } from 'immer';
 import { processBodies } from './bodies.js';
-import { processLivestock, tankPaces } from './index.js';
-import { createSimulation, type SimulationState, type Fish, type Clutch } from '../state.js';
+import { tankPaces } from './index.js';
+import { createSimulation } from '../create-simulation.js';
+import type { SimulationState, Fish, Clutch } from '../state.js';
 import { debParams, FISH_SPECIES_DATA, type FishSpecies } from '../livestock/species.js';
 import type { LogEntry } from '../core/logging.js';
 import { ANIMAL_OXYGEN_HALF_SATURATION } from '../systems/metabolism.js';
 import { ZERO_TOXINS } from './toxins.js';
-import { hatchling, organics } from '../systems/deb.js';
-import { eggLength, eggMass, eggOrganics, FISH_COMPOSITION, fishMass, fishOrganics } from '../systems/fish-body.js';
+import { hatchling, organics, wetMass } from '../systems/deb.js';
+import { eggLength, eggOrganics, FISH_COMPOSITION, fishMass, fishOrganics } from '../systems/fish-body.js';
 import { clearance, hunterOf } from '../systems/predation.js';
 import { gutCapacity } from '../systems/digestion.js';
 import { spawnsAt } from '../systems/brood.js';
@@ -19,6 +20,7 @@ import { oxygenPace } from '../systems/reserve.js';
 import { fishRecord, holdingEggs } from '../tests/fish.js';
 import { toxinEdges } from './tolerance.js';
 import { ofFood } from '../tests/organics.js';
+import { livestockHour } from '../tests/livestock.js';
 import { NO_ORGANICS, portion } from '../core/organics.js';
 import { waterToxins } from '../systems/toxicokinetics.js';
 
@@ -186,7 +188,7 @@ describe('processBodies', () => {
       });
     const brood: Clutch = { id: 'c', species: 'guppy', eggs: 12, development: 0.5, motherId: 'mother' };
     const bodyLeft = (state: SimulationState): number => {
-      const out = processLivestock(state);
+      const out = livestockHour(state);
       expect(out.state.fish).toHaveLength(0);
       expect(out.state.clutches).toHaveLength(0);
       return deltaOf(out.effects.find((e) => e.cause === 'fish-death')!);
@@ -271,7 +273,7 @@ describe('processBodies', () => {
 
     expect(hatched.length + wasteOf(out) / egg('guppy', 1)).toBeCloseTo(clutch.eggs, 8);
     for (const f of hatched.slice(0, 50)) {
-      expect(fishMass(f)).toBe(eggMass('guppy'));
+      expect(fishMass(f)).toBe(wetMass(hatchling(debParams('guppy')), debParams('guppy')));
       expect(f.health).toBeGreaterThanOrEqual(95);
     }
     const males = hatched.filter((f) => f.sex === 'male').length / hatched.length;
@@ -374,7 +376,7 @@ describe('typed log events', () => {
       draft.fish = [mkFish({ health: 1 })];
       draft.resources.oxygen = 0;
     });
-    const out = processLivestock(state);
+    const out = livestockHour(state);
     expect(out.state.fish).toHaveLength(0);
     expect(events(out.state, 'fish-died')).toHaveLength(1);
   });

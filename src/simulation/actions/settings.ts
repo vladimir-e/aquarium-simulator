@@ -6,20 +6,18 @@
  */
 
 import { produce } from 'immer';
-import { ENVIRONMENT_BOUNDS, type LidType, type SimulationState } from '../state.js';
+import { ENVIRONMENT_BOUNDS } from '../create-simulation.js';
+import type { LidType, SimulationState } from '../state.js';
 import { unmoved, type Acted } from '../core/acts.js';
 import { celsius, createLog, logText, measured, type LogQuantity, type LogText } from '../core/logging.js';
 import { isValidSchedule, type DailySchedule } from '../core/schedule.js';
-import {
-  BUBBLE_RATE_OPTIONS,
-  DOSE_AMOUNT_OPTIONS,
-  FILTER_TYPES,
-  MAX_FEED_G,
-  MAX_LIGHT_PAR,
-  MIN_FEED_G,
-  POWERHEAD_FLOW_RATES,
-  swapFilter,
-} from '../equipment/index.js';
+import { BUBBLE_RATE_OPTIONS } from '../equipment/co2-generator.js';
+import { DOSE_AMOUNT_OPTIONS } from '../equipment/auto-doser.js';
+import { FILTER_TYPES } from '../equipment/filter.js';
+import { MAX_FEED_G, MIN_FEED_G } from '../equipment/auto-feeder.js';
+import { MAX_LIGHT_PAR } from '../equipment/light.js';
+import { POWERHEAD_FLOW_RATES } from '../equipment/powerhead.js';
+import { swapFilter } from '../equipment/refit.js';
 import { POWERED_NAMES } from '../equipment/power.js';
 import { LID_TRANSMISSION } from '../systems/evaporation.js';
 import { done, idle, refused } from './result.js';

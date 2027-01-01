@@ -1,6 +1,6 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { Maximize2 } from 'lucide-react';
-import { isPowered } from '../../index.js';
+import { isPowered, toFahrenheit } from '../../index.js';
 import type { PresetId } from '../../presets/index.js';
 import type { WaterChange } from '../hands/care.js';
 import { HANDS } from '../hands/index.js';
@@ -19,7 +19,7 @@ import { lampLit, layScene } from '../scene/scene.js';
 import { TankView } from '../scene/TankView.js';
 import { NAMES } from '../shelf/captions.js';
 import { useLab } from '../tank/context.js';
-import { clockTime, fahrenheit } from '../figures.js';
+import { clockTime } from '../figures.js';
 import { showsNight } from '../tank/lab.js';
 import { freshTank } from '../grow/fresh.js';
 import { handled } from '../tank/tank.js';
@@ -194,7 +194,7 @@ export function Plate({ id, asked }: { id: PresetId; asked: Place | null }): Rea
           <>
             <h1>Drag the waterline down</h1>
             <p>
-              What goes out takes its share of everything dissolved in it. Tap water comes in at {fahrenheit(tank.state.environment.tapWaterTemperature).toFixed(0)} °F.
+              What goes out takes its share of everything dissolved in it. Tap water comes in at {toFahrenheit(tank.state.environment.tapWaterTemperature).toFixed(0)} °F.
             </p>
           </>
         )}

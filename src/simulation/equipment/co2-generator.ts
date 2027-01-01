@@ -11,6 +11,7 @@
  * reaching equilibrium based on injection rate vs off-gassing rate.
  */
 
+import { getHourOfDay } from '../core/clock.js';
 import { produce } from 'immer';
 import type { Effect } from '../core/effects.js';
 import type { SimulationState } from '../state.js';
@@ -72,7 +73,7 @@ export interface Co2GeneratorUpdateResult {
  */
 export function co2GeneratorUpdate(state: SimulationState): Co2GeneratorUpdateResult {
   const { co2Generator } = state.equipment;
-  const hourOfDay = state.tick % 24;
+  const hourOfDay = getHourOfDay(state);
 
   if (!isPowered(co2Generator)) {
     return { effects: [], isOn: false };
@@ -89,7 +90,6 @@ export function co2GeneratorUpdate(state: SimulationState): Co2GeneratorUpdateRe
 
   const effects: Effect[] = [
     {
-      tier: 'active',
       resource: 'co2',
       delta: co2Injection,
       cause: 'co2-generator',

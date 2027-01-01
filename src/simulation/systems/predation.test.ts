@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { addOrganics, portion } from '../core/organics.js';
 import { FISH_SPECIES_DATA } from '../livestock/species.js';
-import { createSimulation, type Fish } from '../state.js';
+import { createSimulation } from '../create-simulation.js';
+import type { Fish } from '../state.js';
 import { fishRecord } from '../tests/fish.js';
 import { LEAN, ofFood, organicsCloseTo } from '../tests/organics.js';
 import { plantRecord } from '../tests/plant.js';

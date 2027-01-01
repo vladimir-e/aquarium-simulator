@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
   countFry,
-  eggMass,
   eggOrganics,
   FISH_COMPOSITION,
   FRY_UNTIL_SIZE,
@@ -28,9 +27,8 @@ describe.each(SPECIES)('a %s body', (species) => {
     expect(fishOrganics(fish)).toBe(organics(fish.budget, p));
   });
 
-  it('lays an egg of E_0 that weighs what its hatchling does, and hatches at the hatchling size', () => {
+  it('lays an egg of E_0, and hatches at the hatchling size', () => {
     expect(eggOrganics(species)).toBe(p.E0);
-    expect(eggMass(species)).toBe(wetMass(hatchling(p), p));
     expect(frySize(species)).toBe(size(hatchling(p), p));
   });
 

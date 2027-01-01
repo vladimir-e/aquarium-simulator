@@ -61,12 +61,6 @@ export function eggOrganics(species: FishSpecies, development = 0): number {
   return p.E0 - Math.min(1, development) * (p.E0 - organics(hatchling(p), p));
 }
 
-/** Grams an egg weighs: its hatchling's. */
-export function eggMass(species: FishSpecies): number {
-  const p = debParams(species);
-  return wetMass(hatchling(p), p);
-}
-
 /** An egg's length, cm: its hatchling's, curled up in it. */
 export function eggLength(species: FishSpecies): number {
   const p = debParams(species);

@@ -1,7 +1,4 @@
-import { applyAction, type FishSpecies, type HardscapeType, type SimulationState } from '../../simulation/index.js';
-import { NITRIFIER_TRAITS } from '../../simulation/systems/nitrifiers.js';
-import { COLONY_KEYS, HABITATS } from '../../simulation/resources/index.js';
-import { BLOOM_COVERAGE_LINE } from '../../simulation/alerts/bloom.js';
+import { applyAction, BLOOM_COVERAGE_LINE, COLONY_KEYS, HOURS_PER_DAY, NITRIFIER_TRAITS, type FishSpecies, type HardscapeType, type SimulationState } from '../../simulation/index.js';
 import type { Schedule } from '../../keeper/index.js';
 import {
   COMMUNITY,
@@ -98,8 +95,7 @@ const airPumped = (tank: SimulationState): SimulationState => applyAction(tank, 
 /** Its comammox gone, and in their place, where they sat, the Nitrosomonas that oxidise as much ammonia at full pace. */
 const onStartersAlone = (tank: SimulationState): SimulationState => {
   const resources = { ...tank.resources };
-  for (const habitat of HABITATS) {
-    const { nitrosomonas, comammox } = COLONY_KEYS[habitat];
+  for (const { nitrosomonas, comammox } of Object.values(COLONY_KEYS)) {
     resources[nitrosomonas] += (resources[comammox] * NITRIFIER_TRAITS.comammox.throughput) / NITRIFIER_TRAITS.nitrosomonas.throughput;
     resources[comammox] = 0;
   }
@@ -179,7 +175,7 @@ const RINSE_DAY = 40;
 const RINSE = { type: 'filterClean', water: 'tank' } as const;
 const wellFed = overfed(3, community);
 /** The filter off four days, the water kept airy by a pump. */
-const stoppedAired: Setup = withDay({ ...wellFed, befalls: airPumped }, { on: OUTAGE.on, action: { type: 'cutPower', device: 'filter', hours: OUTAGE.days * 24 } });
+const stoppedAired: Setup = withDay({ ...wellFed, befalls: airPumped }, { on: OUTAGE.on, action: { type: 'cutPower', device: 'filter', hours: OUTAGE.days * HOURS_PER_DAY } });
 
 const fishOver = (type: 'gravel' | 'aqua_soil'): Setup =>
   setup(`fish-over-${type}`, 'fish and no plants, a quarter changed a week', { ...LOW_FLOW, id: `fish-over-${type}`, tank: { ...LOW_FLOW.tank, substrate: { type } } });
@@ -507,7 +503,7 @@ export const STORIES: readonly Story[] = [
     id: 'blackout',
     tells: 'Plants sit out a week’s blackout, and left in the dark they go in the order they grow, over weeks',
     days: 90,
-    tanks: { week: withDay(allSorts, { on: 1, action: { type: 'cutPower', device: 'light', hours: 7 * 24 } }), dark: without('light', allSorts) },
+    tanks: { week: withDay(allSorts, { on: 1, action: { type: 'cutPower', device: 'light', hours: 7 * HOURS_PER_DAY } }), dark: without('light', allSorts) },
     check: ({ week, dark }) => {
       const gone = PLANTS.map((species) => Array.from({ length: 90 }, (_, i) => i + 1).find((day) => dark.alive(species, day) === 0) ?? Infinity);
       return [
@@ -690,7 +686,7 @@ export const STORIES: readonly Story[] = [
     days: 60,
     tanks: {
       running: community,
-      off: withDay(community, { on: OUTAGE.on, action: { type: 'cutPower', device: 'filter', hours: OUTAGE.days * 24 } }),
+      off: withDay(community, { on: OUTAGE.on, action: { type: 'cutPower', device: 'filter', hours: OUTAGE.days * HOURS_PER_DAY } }),
     },
     check: ({ running, off }) => {
       const share = (day: number): number => (off.at('media_aob', day) + off.at('media_nob', day)) / (running.at('media_aob', day) + running.at('media_nob', day));
@@ -939,9 +935,9 @@ export const STORIES: readonly Story[] = [
     days: FAILS + 7,
     tanks: { nano: inColdRoom('nano-cold', NANO, 100), big: inColdRoom('big-cold', BIG, 500) },
     check: ({ nano, big }) => {
-      const eve = (FAILS - 1) * 24;
-      const halved = (tank: Life): number => Array.from({ length: 7 * 24 }, (_, i) => i + 1).find((hour) => tank.atHour('temp', eve + hour).value < 20) ?? Infinity;
-      const stopped = (tank: Life): number => Array.from({ length: 7 * 24 }, (_, i) => i + 1).find((hour) => tank.atHour('temp', eve + hour).value < 24.5) ?? Infinity;
+      const eve = (FAILS - 1) * HOURS_PER_DAY;
+      const halved = (tank: Life): number => Array.from({ length: 7 * HOURS_PER_DAY }, (_, i) => i + 1).find((hour) => tank.atHour('temp', eve + hour).value < 20) ?? Infinity;
+      const stopped = (tank: Life): number => Array.from({ length: 7 * HOURS_PER_DAY }, (_, i) => i + 1).find((hour) => tank.atHour('temp', eve + hour).value < 24.5) ?? Infinity;
       const [small, large] = [nano, big].map((tank) => halved(tank) - stopped(tank)) as [number, number];
       return [
         says('the nano is halfway to the room by morning', small < 12, `${small} hours from 24.5 °C to 20, the room at 15`),

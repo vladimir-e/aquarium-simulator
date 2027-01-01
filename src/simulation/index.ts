@@ -1,516 +1,216 @@
 /**
- * Simulation module - core simulation engine exports.
+ * The engine's public entry: what a host needs to keep a tank, and nothing it
+ * is worked out by.
  */
 
-export type {
-  SimulationState,
-  SimulationConfig,
-  Tank,
-  Resources,
-  Environment,
-  Heater,
-  LidType,
-  Lid,
-  AutoTopOff,
-  Co2Generator,
-  Equipment,
-  AlertState,
-  Plant,
-  Fish,
-  Colony,
-  Clutch,
-  AlgaeState,
-  Blooms,
-} from './state.js';
-export {
-  STATE_VERSION,
-  createSimulation,
-  quietAlerts,
-  calculateHardscapeSlots,
-  DEFAULT_HEATER,
-  DEFAULT_LID,
-  DEFAULT_ATO,
-  DEFAULT_LIGHT,
-} from './state.js';
-export { calculateTankHeight, calculateFloorArea, calculateTankGlassSurface } from './core/geometry.js';
-
-export type { Deaths, Mortal } from './core/deaths.js';
-
-// Logging
-export type { LogEntry, LogSeverity, LogEvent, LogQuantity, LogText, QuantityFormat } from './core/logging.js';
-
-// Randomness — the stream is the state's to advance, so only its shape is public.
-export type { RngState } from './core/rng.js';
-
-// Temperature
-export type { ThermalPace, ThermalParams } from './core/kinetics.js';
-
-// Species
-export type {
-  PlantSpecies,
-  PlantSpeciesData,
-  NutrientDemand,
-  GrowthForm,
-  GrowthFormData,
-} from './plants/species.js';
-export {
-  PLANT_SPECIES_DATA,
-  GROWTH_FORMS,
-  growthFormOf,
-  plantTraits,
-} from './plants/species.js';
-export type {
-  FishSpecies,
-  FishSpeciesData,
-  FishSex,
-  FishLifeStage,
-  BreedingMode,
-  FishBreedingData,
-  SpeciesBudget,
-} from './livestock/species.js';
-export { FISH_SPECIES_DATA, grownLength, grownMass, incubation, lifespan, maturityAge } from './livestock/species.js';
-export {
-  alertLines,
-  FREE_AMMONIA_EDGE,
-  NITRITE_EDGE,
-  CO2_EDGE,
-  NITRATE_EDGE,
-  OXYGEN_EDGE,
-  OXYGEN_COMFORT,
-  fishHardiness,
-  toxinEdges,
-} from './livestock/tolerance.js';
-export { toleranceFactor } from './livestock/lethal.js';
-
-// Nutrients and toxins
-export type { Nutrient, NutrientVector, NutrientForm, FormVector } from './core/nutrients.js';
-export { mapNutrients } from './core/nutrients.js';
-export type { Toxin, ToxinVector } from './livestock/toxins.js';
-export { TOXINS } from './livestock/toxins.js';
-
-// Resources
-export type { Held, Nitrifier, OrganicPool, OrganicStock, ScalarStock, StockKey, StockRecord } from './resources/index.js';
-export {
-  AMMONIA_OXIDISERS,
-  getPpm,
-  getMassFromPpm,
-  guildIn,
-  guildPopulation,
-  kindPopulation,
-  getDkh,
-  kitDkh,
-  getKhMass,
-  getDgh,
-  getGhMass,
-  STOCKS,
-  STOCK_KEYS,
-  ORGANIC_POOLS,
-  isOrganicStock,
-  stockHeld,
-} from './resources/index.js';
-
-// Schedule
-export type { DailySchedule } from './core/schedule.js';
-export { isScheduleActive, isValidSchedule } from './core/schedule.js';
-
-// Logging
-export { celsius, coverage, createLog, grams, liters, logText, measured, metricQuantity } from './core/logging.js';
-
-// Molecular weights, g/mol: what turns a mass of one nitrogen compound into its nitrogen
-export { MW_N, MW_NH3, MW_NO2, MW_NO3 } from './core/chemistry.js';
-
-// Carbonate chemistry
-export { calciteSaturation, carbonatePh, getPh, inorganicCarbon, usableCarbon } from './core/carbonate.js';
-
-export { CAUSES, type Cause, type Caused, type LoneCause, type PartOf } from './core/causes.js';
-export type { Effect, EffectTier } from './core/effects.js';
-export { andThen, unmoved, type Acted, type MovingAct } from './core/acts.js';
-export { applyEffects } from './core/effects.js';
-export {
-  NO_ORGANICS,
-  addOrganics,
-  atRecipe,
-  FOOD_RECIPE,
-  scaleOrganics,
-  type Organics,
-} from './core/organics.js';
-
+// The tank and its hour
+export { createSimulation, type SimulationConfig } from './create-simulation.js';
+export { STATE_VERSION } from './state.js';
 export { raiseAlerts, runHour, tick, type Hour } from './tick.js';
 export { HOURS_PER_DAY, getHourOfDay } from './core/clock.js';
 
-// Systems
-export type { System } from './systems/index.js';
-export {
-  coreSystems,
-  temperatureDriftSystem,
-  evaporationSystem,
-  microbialSystem,
-  calculateTemperatureDrift,
-  calculateEvaporation,
-  calculateEvaporationRatePerDay,
-  exchangeRates,
-  gasHours,
-  hourEnd,
-  surfaceExchange,
-  carbonLeft,
-  poolShares,
-  lostShare,
-  owedPaid,
-  nitrifyAtRest,
-  nitrifyTank,
-  secondStep,
-  unionizedAmmoniaFraction,
-  type PoolShares,
-  type Nitrified,
-  type CarbonHour,
-  type GasHour,
-  type GasHours,
-  LID_TRANSMISSION,
-} from './systems/index.js';
+// Acts, and the checks made before them
+export { applyAction } from './actions/index.js';
+export { andThen, unmoved, type Acted } from './core/acts.js';
+export { canDose, MAX_DOSE_ML } from './actions/dose.js';
+export { canRootTab, MAX_ROOT_TABS } from './actions/root-tab.js';
+export { canAddPlant, checkPlantFootprint } from './actions/plant-management.js';
+export { canAddFish, checkFishCapacity } from './actions/fish-management.js';
+export { canTrimPlants } from './actions/trim-plants.js';
+export { onTheGlass } from './actions/scrub-algae.js';
+export { isRinseWater } from './actions/filter-media.js';
+export { isPlantableSize, MIN_PLANTABLE_SIZE } from './plants/create-plant.js';
+export { isStockableSize, MAX_STOCKED_SIZE, shopSize, unstockableSizeMessage } from './livestock/create-fish.js';
+export { calculateHardscapeSlots } from './equipment/hardscape.js';
+export { isValidSchedule } from './core/schedule.js';
 
-export { freeAmmoniaPpm } from './systems/nitrogen-cycle.js';
-export { BACTERIA_PER_CM2 } from './systems/nitrifiers.js';
+// Catalogs: species
+export { FISH_SPECIES_DATA, grownLength, grownMass, lifespan, maturityAge } from './livestock/species.js';
+export { animalLength, COLONY_SPECIES, COLONY_SPECIES_DATA, isColonySpecies } from './livestock/colonies/species.js';
+export { GROWTH_FORMS, growthFormOf, PLANT_SPECIES_DATA, plantTraits } from './plants/species.js';
+export { ALGAE, ALGAE_KINDS } from './algae/traits.js';
+export { NITRIFIER_TRAITS } from './systems/nitrifiers.js';
 
-// Equipment
+// Catalogs: devices, the bed and the scape
+export { FILTER_SPECS, FILTER_SURFACE, FILTER_TYPES } from './equipment/filter.js';
+export { POWERHEAD_FLOW_LPH, POWERHEAD_FLOW_RATES } from './equipment/powerhead.js';
+export { HEATER_WATTAGE_OPTIONS } from './equipment/heater.js';
+export { LIGHT_PAR_OPTIONS } from './equipment/light.js';
+export { BUBBLE_RATE_OPTIONS } from './equipment/co2-generator.js';
+export { AIR_PUMP_SPEC } from './equipment/air-pump.js';
+export { DOSE_AMOUNT_OPTIONS } from './equipment/auto-doser.js';
+export { MAX_FEED_G, MIN_FEED_G } from './equipment/auto-feeder.js';
+export { LID_TRANSMISSION } from './systems/evaporation.js';
 export {
-  processEquipment,
-  calculatePassiveResources,
-  colonisableSurface,
-  heaterUpdate,
-  applyHeaterStateChange,
-  calculateHeatingRate,
-  HEATER_WATTAGE_OPTIONS,
-  atoUpdate,
-  getFilterSurface,
-  getFilterFlow,
-  filterFlow,
-  type FilterType,
-  type Filter,
-  type FilterSpec,
-  DEFAULT_FILTER,
-  FILTER_TYPES,
-  FILTER_SURFACE,
-  FILTER_SPECS,
-  FILTER_AIR_DRIVEN,
-  getPowerheadFlow,
-  type PowerheadFlowRate,
-  type Powerhead,
-  DEFAULT_POWERHEAD,
-  POWERHEAD_FLOW_LPH,
-  POWERHEAD_FLOW_RATES,
-  getSubstrateSurface,
-  getSubstrateOrganicReserve,
-  getSubstrateNutrients,
-  freshSubstrate,
-  replaceSubstrate,
-  bedExchange,
-  calculateBedLeak,
-  calculateIronRusted,
-  calculatePhosphateExchange,
-  hardnessSites,
-  phosphateSites,
-  substrateUpdate,
-  type SubstrateType,
-  type Substrate,
-  DEFAULT_SUBSTRATE,
-  SUBSTRATE_SURFACE_PER_LITER,
-  SUBSTRATE_ORGANIC_PER_LITER,
   SUBSTRATE_HARDNESS_SITES_PER_LITER,
   SUBSTRATE_NUTRIENTS_PER_LITER,
+  SUBSTRATE_ORGANIC_PER_LITER,
   SUBSTRATE_PHOSPHATE_SITES_PER_LITER,
-  BUBBLE_RATE_OPTIONS,
-  type BubbleRate,
-  type AirPump,
-  DEFAULT_AIR_PUMP,
-  AIR_PUMP_SPEC,
-  autoDoserUpdate,
-  shouldDose,
-  DEFAULT_AUTO_DOSER,
-  DOSE_AMOUNT_OPTIONS,
-  type DoseAmount,
-  type AutoDoser,
-  autoFeederUpdate,
-  DEFAULT_AUTO_FEEDER,
-  MIN_FEED_G,
-  MAX_FEED_G,
-  type AutoFeeder,
-  getLightOutput,
-  calculateParAtDepth,
-  scheduledLightByHour,
-  scheduledLightHistory,
-  dailyLightIntegral,
-  LIGHT_PAR_OPTIONS,
-  type Light,
-  type LightPar,
-  isPowered,
-  type Powered,
-  type PoweredDevice,
-} from './equipment/index.js';
+  SUBSTRATE_SURFACE_PER_LITER,
+} from './equipment/substrate.js';
+export { HARDSCAPE_SURFACE, HARDSCAPE_TANNINS } from './equipment/hardscape.js';
 
-// Hardscape
-export {
-  calculateHardscapeTotalSurface,
-  createHardscapeItem,
-  tanninDissociation,
-  hardscapeUpdate,
-  DEFAULT_HARDSCAPE,
-  HARDSCAPE_SURFACE,
-  HARDSCAPE_TANNINS,
-  type HardscapeType,
-  type HardscapeItem,
-  type HardscapeItemSpec,
-  type Hardscape,
-} from './equipment/hardscape.js';
+// Catalogs: stocks and causes
+export { AMMONIA_OXIDISERS, COLONY_KEYS, ORGANIC_POOLS, STOCK_KEYS, STOCKS } from './resources/index.js';
+export { FORMS_OF, NUTRIENTS } from './core/nutrients.js';
+export { CAUSES } from './core/causes.js';
 
-// Alerts
-export type { Alert, AlertResult, CheckAlertsResult } from './alerts/index.js';
-export {
-  alerts,
-  checkAlerts,
-  waterLevelAlert,
-  bloomAlerts,
-  bloomShows,
-  BLOOM_COVERAGE_LINE,
-  BODY_LINE,
-} from './alerts/index.js';
-
-// Actions
-export type {
-  ActionType,
-  Action,
-  BaseAction,
-  TopOffAction,
-  FeedAction,
-  ScrubAlgaeAction,
-  WaterChangeAction,
-  TrimPlantsAction,
-  AddPlantAction,
-  RemovePlantAction,
-  DoseAction,
-  DoseAmmoniaAction,
-  RootTabAction,
-  RinseWater,
-  FilterCleanAction,
-  MediaSwapAction,
-  AddFishAction,
-  RemoveFishAction,
-  RemoveBodiesAction,
-  SellFryAction,
-  AddColonyAction,
-  RemoveColonyAction,
-  DeviceId,
-  DeviceSettings,
-  DeviceSet,
-  PowerChange,
-  Alteration,
-  SetDeviceAction,
-  CutPowerAction,
-  RoomSettings,
-  SetRoomAction,
-  TapSettings,
-  SetTapAction,
-  PlaceHardscapeAction,
-  LiftHardscapeAction,
-  ResetHardscapeAction,
-  LayBedAction,
-  ActionOutcome,
-  ActionResult,
-} from './actions/index.js';
-export {
-  applyAction,
-  onTheGlass,
-  canTrimPlants,
-  canAddPlant,
-  checkPlantFootprint,
-  canDose,
-  calculateDoseNutrients,
-  MAX_DOSE_ML,
-  canRootTab,
-  MAX_ROOT_TABS,
-  RINSE_KEEPS,
-  isRinseWater,
-  canAddFish,
-  checkFishCapacity,
-  getMaxFishMass,
-  livestockMass,
-  totalFishMass,
-  stockedMass,
-} from './actions/index.js';
-export type { WaterChangeAmount, TrimTargetSize } from './actions/index.js';
+// Constants a host reads: the lines harm and alerts start at, and what a keeper puts in
+export { CO2_EDGE, OXYGEN_COMFORT, OXYGEN_EDGE } from './livestock/tolerance.js';
+export { WATER_LEVEL_STRESS_THRESHOLD } from './systems/animal-health.js';
+export { HEALTHY_CONDITION } from './systems/vitality.js';
+export { CARE_SHEET_PHOTOPERIOD, DROOP_EDGE } from './systems/flora.js';
+export { BLOOM_COVERAGE_LINE } from './alerts/bloom.js';
+export { BODY_LINE } from './alerts/dead-body.js';
+export { BACTERIA_PER_CM2 } from './systems/nitrifiers.js';
+export { FOOD_RECIPE } from './core/organics.js';
 export { ROOT_TAB } from './actions/root-tab.js';
 
-// Flora — plants and the blooms in one pass, on one law
-export { processFlora } from './flora/index.js';
-export type { FloraProcessingResult, BloomHour } from './flora/index.js';
-export { plantParams, unitParams, bloomParams } from './flora/params.js';
-export {
-  CARE_SHEET_PHOTOPERIOD,
-  saturationIrradiance,
-  dailyLightEdge,
-  floraPace,
-  TISSUE_PER_RATE_UNIT,
-  shedShare,
-} from './systems/flora.js';
-export { DROOP_EDGE } from './systems/flora.js';
-export type { FloraTraits, FloraLoss } from './systems/flora.js';
-export {
-  droopFactor,
-  droopLimits,
-  fillAtDroop,
-  storeFill,
-  storeGap,
-  floraOrganics,
-  offshootReady,
-  stocked,
-  scaleFlora,
-} from './systems/flora-budget.js';
-export type { FloraState, FloraParams, FloraFluxes } from './systems/flora-budget.js';
+// Units and conversions
+export { LITERS_PER_GALLON, toCelsius, toFahrenheit } from './core/units.js';
+export { MG_PER_G, MW_N, MW_NH3, MW_NO2, MW_NO3 } from './core/chemistry.js';
+export { getDgh, getDkh, getGhMass, getKhMass, getMassFromPpm, getPpm, kitDkh } from './resources/index.js';
 
-// Algae
-export {
-  ALGAE,
-  ALGAE_KINDS,
-  EMPTY_BLOOM,
-  emptyBlooms,
-  mapKinds,
-  bloomLight,
-  bloomCoverage,
-  coverageOf,
-  columnGain,
-  waterExtinction,
-  bloomPass,
-  habitatSize,
-  habitatGain,
-  bloomTissue,
-  bloomRateUnits,
-  bloomFeeder,
-  bloomFixer,
-  sporesBuilt,
-  landSpores,
-  coverageAt,
-  clearPlace,
-  computeAlgaeVitality,
-  buildAlgaeStressors,
-  buildAlgaeBenefits,
-  thrivingPlantDensity,
-  allelopathy,
-} from './algae/index.js';
-export type {
-  AlgaeKind,
-  AlgaeHabitat,
-  AlgaeTraits,
-  BloomLight,
-  HabitatPlace,
-  HabitatTank,
-  BloomTank,
-  AlgaeVitalityContext,
-} from './algae/index.js';
+// Figures off a tank: the water
+export { guildIn, guildPopulation, kindPopulation, stockHeld } from './resources/index.js';
+export { calciteSaturation, getPh, inorganicCarbon, usableCarbon } from './core/carbonate.js';
+export { freeAmmoniaPpm, nitrifyAtRest, nitrifyTank, secondStep, unionizedAmmoniaFraction } from './systems/nitrogen-cycle.js';
+export { lostShare, poolShares } from './systems/decomposition.js';
+export { calculateEvaporationRatePerDay } from './systems/evaporation.js';
+export { alertLines } from './livestock/tolerance.js';
 
-// Plants
-export {
-  offerCarbon,
-  plantFixer,
-  speciesDemand,
-  formHalfSaturations,
-  formShares,
-  bedPool,
-  tankPools,
-  plantFeeder,
-  poolDraws,
-  nutrientsIn,
-  tissueMass,
-  sizeOf,
-  unitOf,
-  MIN_PLANTABLE_SIZE,
-  isPlantableSize,
-  computePlantVitality,
-  plantNitrateEdge,
-  buildPlantStressors,
-  buildPlantBenefits,
-  readPlantLight,
-  LEAF_AREA_PER_RATE_UNIT,
-  plantHeight,
-  leafArea,
-  rateUnits,
-  canopyLight,
-  floorCover,
-  floorShade,
-  floorLight,
-  isOvergrown,
-} from './plants/index.js';
-export type {
-  PlantLight,
-  CanopyLight,
-  LightPath,
-  Planted,
-  Unit,
-  CarbonFixer,
-  Feeder,
-  NutrientPool,
-  TankPools,
-  PoolDraw,
-} from './plants/index.js';
+// Figures off a tank: its equipment and its light
+export { calculateTankHeight } from './core/geometry.js';
+export { isPowered } from './equipment/power.js';
+export { filterFlow, getFilterFlow } from './equipment/filter.js';
+export { calculateParAtDepth, dailyLightIntegral, getLightOutput } from './equipment/light.js';
+export { hardnessSites } from './equipment/substrate.js';
+export { calculatePassiveResources, colonisableSurface } from './equipment/passive.js';
+export { waterExtinction } from './algae/light-loss.js';
+
+// Figures off a tank: plants and the blooms
+export { floorCover, floorLight, floorShade, isOvergrown, plantHeight, sizeOf } from './plants/canopy.js';
+export { readPlantLight } from './plants/index.js';
 export { offshootShare } from './plants/create-plant.js';
+export { plantNitrateEdge } from './systems/plant-vitality.js';
+export { plantParams, unitParams } from './flora/params.js';
+export { dailyLightEdge, floraPace } from './systems/flora.js';
+export { droopLimits, fillAtDroop, scaleFlora, storeFill, storeGap } from './systems/flora-budget.js';
+export { mapNutrients } from './core/nutrients.js';
+export { formShares, nutrientsIn, plantFeeder, poolDraws, tankPools } from './systems/nutrients.js';
+export { plantFixer } from './systems/photosynthesis.js';
+export { bloomCoverage } from './algae/habitat.js';
+export { bloomShows } from './alerts/bloom.js';
 
-// Livestock
-export { processLivestock, tankPaces } from './livestock/index.js';
-export { processBodies } from './livestock/bodies.js';
-export type { ColonyHour, ColonyLosses } from './livestock/colonies/index.js';
-export { colonyGutCapacity } from './livestock/colonies/hour.js';
-export { COLONY_SPECIES, COLONY_SPECIES_DATA, animalLength, colonyParams, isColonySpecies } from './livestock/colonies/species.js';
-export type { ColonyFood, ColonySpecies, ColonySpeciesData } from './livestock/colonies/species.js';
-export {
-  colonyHabitat,
-  colonyMass,
-  habitatFill,
-  headCount,
-  stockColony,
-} from './livestock/colonies/body.js';
-export { isStockableSize, MAX_STOCKED_SIZE, shopSize } from './livestock/create-fish.js';
-export { computeFishVitality } from './systems/fish-health.js';
-export {
-  clearance,
-  clearances,
-  coverSurface,
-  gapeShare,
-  huntedRate,
-  hunterOf,
-  openFish,
-  openShare,
-  preyVulnerability,
-  type Hunter,
-  type Prey,
-} from './systems/predation.js';
-export {
-  fishLength,
-  fishMass,
-  fishParams,
-  fishSize,
-  fishOrganics,
-  FISH_COMPOSITION,
-  worthInFish,
-  frySize,
-  eggMass,
-  fishLifeStage,
-  countFry,
-} from './systems/fish-body.js';
-export { readyToBrood, paysTowardBrood } from './systems/brood.js';
+// Figures off a tank: fish and colonies
+export { countFry, fishLength, fishLifeStage, fishMass, fishParams, fishSize, frySize, worthInFish } from './systems/fish-body.js';
+export { totalFishMass } from './actions/fish-management.js';
+export { mature } from './systems/deb.js';
+export { wellFed } from './systems/reserve.js';
+export { dayOfFood, gutCapacity } from './systems/digestion.js';
+export { tankPaces } from './livestock/index.js';
+export { fishHardiness, oxygenEdge, toxinEdges } from './livestock/tolerance.js';
+export { toleranceFactor } from './livestock/lethal.js';
+export { preyVulnerability } from './systems/predation.js';
 export { clutchesWithMothers } from './systems/clutch.js';
-export { appetite, dayOfFood, gutCapacity, type Pace } from './systems/digestion.js';
-export { WATER_LEVEL_STRESS_THRESHOLD } from './systems/animal-health.js';
-export type { FishHour } from './systems/metabolism.js';
-export { mature, type DebState, type DebParams } from './systems/deb.js';
+export { colonyHabitat, colonyMass, habitatFill, headCount } from './livestock/colonies/body.js';
+export { colonyGutCapacity } from './livestock/colonies/hour.js';
+export { colonyParams } from './livestock/colonies/species.js';
 
-// Energy budget — the reserve core every organism's budget runs on
-export { reserveDensity, wellFed, starvation, type DebStress } from './systems/reserve.js';
+// The log, read in the host's units
+export { logText } from './core/logging.js';
+export type { LogEntry, LogEvent, LogQuantity, LogSeverity, LogText, QuantityFormat } from './core/logging.js';
 
-// Vitality
-export {
-  computeVitality,
-  hardened,
-  HEALTHY_CONDITION,
-  type VitalityFactor,
-  type VitalityInput,
-  type VitalityResult,
-  type VitalityBreakdown,
-} from './systems/index.js';
+// Types: the state
+export type {
+  AlertState,
+  AlgaeState,
+  AutoTopOff,
+  Blooms,
+  Clutch,
+  Co2Generator,
+  Colony,
+  Environment,
+  Equipment,
+  Fish,
+  Heater,
+  Lid,
+  LidType,
+  Plant,
+  Resources,
+  SimulationState,
+  Tank,
+} from './state.js';
+export type { Powered, PoweredDevice } from './equipment/power.js';
+export type { Filter, FilterSpec, FilterType } from './equipment/filter.js';
+export type { Powerhead, PowerheadFlowRate } from './equipment/powerhead.js';
+export type { Light, LightPar } from './equipment/light.js';
+export type { BubbleRate } from './equipment/co2-generator.js';
+export type { AirPump } from './equipment/air-pump.js';
+export type { AutoDoser, DoseAmount } from './equipment/auto-doser.js';
+export type { AutoFeeder } from './equipment/auto-feeder.js';
+export type { Substrate, SubstrateType } from './equipment/substrate.js';
+export type { Hardscape, HardscapeItem, HardscapeItemSpec, HardscapeType } from './equipment/hardscape.js';
+export type { DailySchedule } from './core/schedule.js';
+export type { Deaths, Mortal } from './core/deaths.js';
+export type { RngState } from './core/rng.js';
+export type { Organics } from './core/organics.js';
+export type { DebState } from './systems/deb.js';
+export type { FloraState } from './systems/flora-budget.js';
+
+// Types: acts
+export type {
+  Action,
+  ActionOutcome,
+  ActionResult,
+  ActionType,
+  AddColonyAction,
+  AddFishAction,
+  AddPlantAction,
+  CutPowerAction,
+  DeviceId,
+  DeviceSet,
+  DeviceSettings,
+  DoseAction,
+  DoseAmmoniaAction,
+  FeedAction,
+  FilterCleanAction,
+  LayBedAction,
+  LiftHardscapeAction,
+  MediaSwapAction,
+  PlaceHardscapeAction,
+  PowerChange,
+  RemoveBodiesAction,
+  RemoveColonyAction,
+  RemoveFishAction,
+  RemovePlantAction,
+  ResetHardscapeAction,
+  RinseWater,
+  RootTabAction,
+  ScrubAlgaeAction,
+  SellFryAction,
+  SetDeviceAction,
+  SetRoomAction,
+  SetTapAction,
+  TopOffAction,
+  TrimPlantsAction,
+  WaterChangeAction,
+} from './actions/types.js';
+export type { PlantFootprintResult } from './actions/plant-management.js';
+export type { FishCapacityResult } from './actions/fish-management.js';
+
+// Types: species, stocks and causes
+export type { BreedingMode, FishLifeStage, FishSex, FishSpecies, FishSpeciesData } from './livestock/species.js';
+export type { ColonyFood, ColonySpecies, ColonySpeciesData } from './livestock/colonies/species.js';
+export type { GrowthForm, GrowthFormData, PlantSpecies, PlantSpeciesData } from './plants/species.js';
+export type { AlgaeKind } from './algae/traits.js';
+export type { Nutrient, NutrientForm, NutrientVector } from './core/nutrients.js';
+export type { Toxin, ToxinVector } from './livestock/toxins.js';
+export type { Nitrifier, OrganicPool, OrganicStock, StockKey } from './resources/index.js';
+export type { Cause, Caused, LoneCause, PartOf } from './core/causes.js';
+export type { Effect } from './core/effects.js';
+
+// Types: what an hour reads back
+export type { VitalityResult } from './systems/vitality.js';
+export type { PlantLight } from './plants/canopy.js';
+export type { CarbonFixer } from './systems/photosynthesis.js';

@@ -298,7 +298,7 @@ export function substrateUpdate({ resources, equipment: { substrate }, tank }: S
   const leaked = calculateBedLeak(substrate.nutrients);
 
   const moved = (resource: 'kh' | 'gh' | Nutrient | BedNutrientKey | 'bedHardness', delta: number, cause: LoneCause): Effect[] =>
-    delta !== 0 ? [{ tier: 'immediate', resource, delta, cause }] : [];
+    delta !== 0 ? [{ resource, delta, cause }] : [];
   return [
     ...BED_NUTRIENT_KEYS.flatMap((stock) => {
       const n = STOCKS[stock].nutrient.of;

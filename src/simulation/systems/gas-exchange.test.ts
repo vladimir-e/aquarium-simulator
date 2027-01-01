@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { produce } from 'immer';
-import { createSimulation, type SimulationConfig, type SimulationState } from '../state.js';
+import { createSimulation, type SimulationConfig } from '../create-simulation.js';
+import type { SimulationState } from '../state.js';
 import { applyEffects } from '../core/effects.js';
 import { boundCarbon, CO2_PER_DEGREE, getPh } from '../core/carbonate.js';
 import { filmVelocity } from '../core/film.js';

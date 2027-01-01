@@ -18,7 +18,8 @@ import {
   type Unit,
 } from './canopy.js';
 import { GROWTH_FORMS, growthFormOf, PLANT_SPECIES_DATA, type PlantSpecies } from './species.js';
-import { createSimulation, type Plant, type SimulationState } from '../state.js';
+import { createSimulation } from '../create-simulation.js';
+import type { Plant, SimulationState } from '../state.js';
 import { calculateFloorArea, calculateTankHeight } from '../core/geometry.js';
 import { ALGAE_KINDS } from '../algae/traits.js';
 import { lightLoss, waterExtinction, WATER_ATTENUATION_PER_CM } from '../algae/light-loss.js';

@@ -1,5 +1,4 @@
-import { ROOT_TAB, alertLines, canRootTab, type SimulationState } from '../simulation/index.js';
-import { FORMS_OF, NUTRIENTS, type Nutrient, type NutrientForm } from '../simulation/core/nutrients.js';
+import { FORMS_OF, NUTRIENTS, ROOT_TAB, alertLines, canRootTab, type Nutrient, type NutrientForm, type SimulationState } from '../simulation/index.js';
 import { DEPLETED_PPM, EMPTY_TABS, READINGS, type PlantingStores, type PoolStores, type ReadingId } from '../readings/index.js';
 
 const READING_OF = { ammonia: 'tan', nitrate: 'no3', phosphate: 'po4', potassium: 'k', iron: 'fe' } as const satisfies Record<NutrientForm, ReadingId>;

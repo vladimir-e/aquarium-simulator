@@ -24,7 +24,6 @@ import {
   mapNutrients,
   NUTRIENT_FORMS,
   NUTRIENTS,
-  ZERO_FORMS,
   type FormVector,
   type NutrientVector,
 } from '../core/nutrients.js';
@@ -32,9 +31,10 @@ import { CACO3_PER_EQUIVALENT, MW_NH3, MW_NO3, NO2_TO_NO3_MASS_RATIO } from '../
 import { nitrify } from './nitrogen-cycle.js';
 import { monodUptake } from '../core/kinetics.js';
 import { emptyOf, STOCKS } from '../resources/index.js';
-import { createSimulation, type Resources } from '../state.js';
+import { createSimulation } from '../create-simulation.js';
+import type { Resources } from '../state.js';
 import { growthFormOf, type PlantSpecies } from '../plants/species.js';
-import { mirroredPools } from '../tests/pools.js';
+import { mirroredPools, ZERO_FORMS } from '../tests/pools.js';
 
 const WATER = 40;
 

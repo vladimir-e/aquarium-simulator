@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { produce } from 'immer';
 import { applyAction } from './index.js';
-import { createSimulation, type SimulationState } from '../state.js';
+import { createSimulation } from '../create-simulation.js';
+import type { SimulationState } from '../state.js';
 import { checkAlerts } from '../alerts/index.js';
 import { NO_ORGANICS } from '../core/organics.js';
 import { ofFood } from '../tests/organics.js';

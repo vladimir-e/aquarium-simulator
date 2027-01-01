@@ -25,6 +25,6 @@ export function atoUpdate({ resources, environment, equipment, tank }: Simulatio
   const filled = addTapWater(resources, environment, refill);
   return BLENDED.flatMap((resource) => {
     const delta = filled[resource] - resources[resource];
-    return delta === 0 ? [] : [{ tier: 'immediate', resource, delta, cause: 'ato' }];
+    return delta === 0 ? [] : [{ resource, delta, cause: 'ato' }];
   });
 }

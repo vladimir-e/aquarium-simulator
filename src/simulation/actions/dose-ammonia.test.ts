@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { doseAmmonia } from './dose-ammonia.js';
-import { createSimulation } from '../state.js';
+import { createSimulation } from '../create-simulation.js';
 import { getPpm } from '../resources/index.js';
 
 describe('doseAmmonia', () => {

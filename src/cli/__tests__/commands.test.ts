@@ -1,16 +1,16 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
-import type { Session } from '../session.js';
+import type * as Sessions from '../session.js';
 import { buildAction, main } from '../sim.js';
 
 const store = vi.hoisted((): { session?: unknown } => ({}));
 
 vi.mock('../session.js', async (original) => ({
-  ...(await original<typeof import('../session.js')>()),
+  ...(await original<typeof Sessions>()),
   loadSession: (): unknown => store.session,
   saveSession: (session: unknown): void => void (store.session = session),
 }));
 
-const session = (): Session => store.session as Session;
+const session = (): Sessions.Session => store.session as Sessions.Session;
 
 /** What a command line prints. */
 function sim(line: string): string {

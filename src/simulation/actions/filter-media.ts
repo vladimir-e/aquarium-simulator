@@ -8,7 +8,7 @@ import { produce } from 'immer';
 import type { SimulationState } from '../state.js';
 import type { MovingAct } from '../core/acts.js';
 import { createLog } from '../core/logging.js';
-import { openMedia } from '../equipment/index.js';
+import { openMedia } from '../equipment/refit.js';
 import { done, refused } from './result.js';
 import type { ActionResult, FilterCleanAction, MediaSwapAction, RinseWater } from './types.js';
 

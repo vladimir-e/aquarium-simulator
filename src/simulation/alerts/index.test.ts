@@ -32,7 +32,8 @@ import {
   OXYGEN_EDGE,
   alertLines,
 } from '../livestock/tolerance.js';
-import { createSimulation, type AlertState, type SimulationState } from '../state.js';
+import { createSimulation } from '../create-simulation.js';
+import type { AlertState, SimulationState } from '../state.js';
 import { getPh } from '../core/carbonate.js';
 import { unionizedAmmoniaFraction } from '../systems/nitrogen-cycle.js';
 import { ALGAE_KINDS, bloomCoverage, type AlgaeKind } from '../algae/index.js';

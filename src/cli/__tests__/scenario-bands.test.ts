@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { alertLines, createSimulation, stockColony } from '../../simulation/index.js';
+import { alertLines, createSimulation, applyAction } from '../../simulation/index.js';
 import type { Band } from '../../readings/index.js';
 import { TABLE, classify, gradeReading, tableBands, type TableId, type TableReading } from '../scenarios/readings.js';
 
@@ -72,7 +72,7 @@ describe('band classification', () => {
   });
 
   it('grades each toxin against the alert lines of the tank it stands in', () => {
-    const shrimpTank = { ...EMPTY, colonies: [stockColony('cherry_shrimp', 5)] };
+    const shrimpTank = applyAction(EMPTY, { type: 'addColony', species: 'cherry_shrimp', count: 5 }).state;
     const [lines, tight, shrimp] = [alertLines(EMPTY), alertLines(shrimpTank), tableBands(shrimpTank)];
     const context = { day: 7, cycled: true, start: null };
     const between = (toxin: 'ammonia' | 'nitrite'): number => (tight[toxin] + lines[toxin]) / 2;

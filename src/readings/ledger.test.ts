@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyAction, createSimulation, tick, type Cause } from '../simulation/index.js';
-import { ledger, passHour, replay, type LedgerRow } from './index.js';
+import { ledger, passHour, type LedgerRow } from './index.js';
 
 const total = (rows: readonly LedgerRow[]): number => rows.reduce((sum, { amount }) => sum + amount, 0);
 const parts = (rows: readonly LedgerRow[], cause: Cause): (string | undefined)[] =>
@@ -32,20 +32,9 @@ describe('a ledger', () => {
   });
 });
 
-describe('a replay', () => {
+describe('an hour passed', () => {
   it('passes the hours a tick passes', () => {
     const { after } = passHour(start);
     expect(after).toEqual(tick(start));
-  });
-
-  it('gives only the hours asked for, off the nearest state before them', () => {
-    const later = tick(tick(start));
-    const ran = [...replay([later, start], { from: 3, until: 5 })];
-    expect(ran.map(({ before }) => before.tick)).toEqual([3, 4]);
-    expect(ran[0]!.before).toEqual(tick(later));
-  });
-
-  it('refuses hours before anything was stored', () => {
-    expect(() => replay([start], { from: start.tick - 1, until: start.tick }).next()).toThrow(RangeError);
   });
 });

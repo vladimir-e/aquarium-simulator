@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyEffects, type Effect } from '../core/effects.js';
-import { createSimulation } from '../state.js';
+import { createSimulation } from '../create-simulation.js';
 import { ofFood } from '../tests/organics.js';
 import { getKhMass, isOrganicStock, STOCK_KEYS, stockHeld, STOCKS } from './index.js';
 
@@ -9,14 +9,14 @@ describe('a stock', () => {
 
   it.each(STOCK_KEYS)('%s is moved where its record keeps it, and nothing else with it', (stock) => {
     const delta = stock === 'water' ? -1 : 1;
-    const moved = applyEffects(tank, [{ tier: 'active', resource: stock, delta: isOrganicStock(stock) ? ofFood(delta) : delta, cause: 'keeper', part: 'feed' } as Effect]);
+    const moved = applyEffects(tank, [{ resource: stock, delta: isOrganicStock(stock) ? ofFood(delta) : delta, cause: 'keeper', part: 'feed' } as Effect]);
     for (const other of STOCK_KEYS.filter((key) => key !== stock)) expect(stockHeld(moved, other), other).toEqual(stockHeld(tank, other));
     const [before, after] = [tank, moved].map((state) => stockHeld(state, stock)).map((held) => (typeof held === 'number' ? held : held.grams));
     expect(after! - before!).toBeCloseTo(delta, 9);
   });
 
   it('gives no tannins to a tank with no wood left to hold them, and says so', () => {
-    const rising: Effect = { tier: 'active', resource: 'tannins', delta: 5, cause: 'driftwood-acid' };
+    const rising: Effect = { resource: 'tannins', delta: 5, cause: 'driftwood-acid' };
     expect(() => applyEffects(createSimulation({ tankCapacity: 50 }), [rising])).toThrow(RangeError);
     expect(stockHeld(applyEffects(tank, [rising]), 'tannins')).toBeCloseTo(stockHeld(tank, 'tannins') + 5, 9);
   });

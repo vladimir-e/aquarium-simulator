@@ -2,16 +2,14 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import {
   type Cause,
   applyAction,
-  atRecipe,
   createSimulation,
   STOCKS,
   STOCK_KEYS,
   runHour,
-  scaleOrganics,
   stockHeld,
   type SimulationState,
 } from '../simulation/index.js';
-import { ledger, passHour, replay, type Ledger, type LedgerRow, type PassedHour } from '../readings/index.js';
+import { ledger, passHour, type Ledger, type LedgerRow, type PassedHour } from '../readings/index.js';
 import { openKeeper, runForward } from '../keeper/index.js';
 import { openPreset } from './index.js';
 
@@ -28,8 +26,16 @@ const parts = (rows: readonly LedgerRow[], cause: Cause): (string | undefined)[]
 const { state: start, keeper } = openPreset('community');
 let hours: PassedHour[];
 
+/** The hours a tank goes through under the community tank's keeper, to a tick. */
+function kept(from: SimulationState, until: number): PassedHour[] {
+  const tend = openKeeper(keeper);
+  const passed: PassedHour[] = [];
+  for (let state = from; state.tick < until; state = passed.at(-1)!.after) passed.push(passHour(state, tend));
+  return passed;
+}
+
 beforeAll(() => {
-  hours = [...replay([start], { from: start.tick, until: start.tick + HOURS, beforeHour: openKeeper(keeper) })];
+  hours = kept(start, start.tick + HOURS);
 });
 
 describe('a ledger, over two days of the community tank', () => {
@@ -93,10 +99,8 @@ describe('a ledger, over two days of the community tank', () => {
 describe('a ledger of what rots, is trapped and is eaten', () => {
   const POOLS = ['food', 'waste', 'carrion', 'mulm'] as const;
   const stocked = applyAction(start, { type: 'addColony', species: 'cherry_shrimp', count: 20 }).state;
-  const littered: SimulationState = {
-    ...stocked,
-    resources: { ...stocked.resources, food: atRecipe(1), carrion: scaleOrganics(stocked.resources.waste, 0.5) },
-  };
+  const fed = applyAction(stocked, { type: 'feed', amount: 1 }).state;
+  const littered: SimulationState = { ...fed, resources: { ...fed.resources, carrion: fed.resources.waste } };
   const filterSet = (state: SimulationState, enabled: boolean): SimulationState => ({
     ...state,
     equipment: { ...state.equipment, filter: { ...state.equipment.filter, enabled } },
@@ -239,19 +243,16 @@ describe('a ledger of the bed', () => {
   });
 });
 
-describe('a replay of the community tank', () => {
-  it('comes back through the tank a kept run left, off a state stored on the way', () => {
-    const stored: SimulationState[] = [start];
+describe('the community tank’s hours run again', () => {
+  it('come back to the tank a kept run left, off a state stored on the way', () => {
+    let stored = start;
     const { state: end } = runForward(start, {
       keeper,
       days: 2,
       observe: ({ after }) => {
-        if (after.tick === start.tick + 20) stored.push(after);
+        if (after.tick === start.tick + 20) stored = after;
       },
     });
-    const from = start.tick + 30;
-    const again = [...replay(stored, { from, until: end.tick, beforeHour: openKeeper(keeper) })];
-    expect(again.map(({ before }) => before.tick)).toEqual(Array.from({ length: 18 }, (_, i) => from + i));
-    expect(again[17]!.after).toEqual(end);
+    expect(kept(stored, end.tick).at(-1)!.after).toEqual(end);
   });
 });

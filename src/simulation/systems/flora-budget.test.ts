@@ -6,7 +6,6 @@ import {
   fillAtDroop,
   floraNutrients,
   fullDroopFactor,
-  floraOrganics,
   offshootReady,
   remains,
   scaleFlora,
@@ -36,7 +35,7 @@ import { bloomParams, plantParams } from '../flora/params.js';
 import { mapNutrients, NUTRIENTS, ZERO_NUTRIENTS, type Nutrient, type NutrientVector } from '../core/nutrients.js';
 import { hourlyDraw, hourlyInflowDraw, monodFactor } from '../core/kinetics.js';
 import { HOURS_PER_DAY } from '../core/clock.js';
-import { lampsOn } from '../tests/flora.js';
+import { lampsOn, floraOrganics } from '../tests/flora.js';
 
 const sword = plantParams('amazon_sword');
 const greenWater = bloomParams('greenWater');

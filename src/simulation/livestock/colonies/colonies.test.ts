@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { produce } from 'immer';
-import { createSimulation, type Colony, type Fish, type SimulationState } from '../../state.js';
+import { createSimulation } from '../../create-simulation.js';
+import type { Colony, Fish, SimulationState } from '../../state.js';
 import { ZERO_TOXINS } from '../toxins.js';
 import type { Cause } from '../../core/causes.js';
 import { addOrganics, NO_ORGANICS, portion } from '../../core/organics.js';
@@ -12,10 +13,11 @@ import { sum } from '../../core/sum.js';
 import { runHour, tick } from '../../tick.js';
 import { bloomCoverage } from '../../algae/index.js';
 import { bloomAt } from '../../tests/blooms.js';
-import { nonFinitePaths } from '../../tests/leaves.js';
+import { nonFinitePaths } from '../../../leaves.js';
 import { LEAN, ofFood } from '../../tests/organics.js';
 import { fishRecord } from '../../tests/fish.js';
 import { colonised } from '../../tests/stocking.js';
+import { livestockHour } from '../../tests/livestock.js';
 import { growthRate, hatchling, size, stepDeb } from '../../systems/deb.js';
 import { NO_STRESS, structureOrganics } from '../../systems/reserve.js';
 import { clearance, hunterOf, type Hunter } from '../../systems/predation.js';
@@ -29,7 +31,6 @@ import { gutCapacity } from '../../systems/digestion.js';
 import { fishOrganics } from '../../systems/fish-body.js';
 import { colonyGutCapacity, colonyPace, liveColonyHour } from './hour.js';
 import { openColonies } from './index.js';
-import { processLivestock } from '../index.js';
 import {
   ageingRate,
   animalLength,
@@ -450,8 +451,8 @@ describe('fish hunting a colony', () => {
   });
 
   it('is hunted on the oxygen of the hour, not the level it opened at', () => {
-    const at = (opening: number, breathed: number): ReturnType<typeof processLivestock>['colonies'][0] =>
-      processLivestock(
+    const at = (opening: number, breathed: number): ReturnType<typeof livestockHour>['colonies'][0] =>
+      livestockHour(
         tank([fed('cherry_shrimp', 60)], (draft) => {
           draft.fish = [fishRecord({ id: 'angel', species: 'angelfish' })];
           draft.resources.oxygen = opening;
@@ -469,7 +470,7 @@ describe('fish hunting a colony', () => {
 
   it('loses no smaller a share of its young in stale water, where they are longer growing up', () => {
     const [stale, thin, aired] = [2, 4, 8].map((oxygen) => {
-      const { taken, lost } = processLivestock(
+      const { taken, lost } = livestockHour(
         tank([fed('cherry_shrimp', 60)], (draft) => void (draft.fish = [fishRecord({ id: 'neon' })])),
         oxygen
       ).colonies[0];

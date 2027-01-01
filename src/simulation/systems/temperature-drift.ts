@@ -9,9 +9,8 @@
 
 import type { Effect } from '../core/effects.js';
 import type { SimulationState } from '../state.js';
-import type { System } from './types.js';
 import { getLightOutput } from '../equipment/light.js';
-import { getHourOfDay } from '../core/clock.js';
+import { getHourOfDay, HOURS_PER_DAY } from '../core/clock.js';
 
 /** °C/hr per °C of differential, at the reference volume. */
 export const COOLING_COEFFICIENT = 0.132;
@@ -41,7 +40,7 @@ export function ambientTemperature(state: SimulationState): number {
   const hour = getHourOfDay(state);
   const room =
     state.environment.roomTemperature +
-    ROOM_DAILY_SWING * Math.cos((2 * Math.PI * (hour - WARMEST_HOUR)) / 24);
+    ROOM_DAILY_SWING * Math.cos((2 * Math.PI * (hour - WARMEST_HOUR)) / HOURS_PER_DAY);
   return room + LIGHT_WARMING_PER_PAR * getLightOutput(state.equipment.light, hour);
 }
 
@@ -64,28 +63,8 @@ export function calculateTemperatureDrift(waterTemp: number, roomTemp: number, w
   return drift;
 }
 
-export const temperatureDriftSystem = {
-  id: 'temperature-drift',
-  tier: 'immediate',
-
-  update(state: SimulationState): Effect[] {
-    const drift = calculateTemperatureDrift(
-      state.resources.temperature,
-      ambientTemperature(state),
-      state.resources.water
-    );
-
-    if (drift === 0) {
-      return [];
-    }
-
-    return [
-      {
-        tier: 'immediate',
-        resource: 'temperature',
-        delta: drift,
-        cause: 'temperature-drift',
-      },
-    ];
-  },
-} satisfies System;
+export function temperatureDrift(state: SimulationState): Effect[] {
+  const { temperature, water } = state.resources;
+  const delta = calculateTemperatureDrift(temperature, ambientTemperature(state), water);
+  return delta === 0 ? [] : [{ resource: 'temperature', delta, cause: 'temperature-drift' }];
+}

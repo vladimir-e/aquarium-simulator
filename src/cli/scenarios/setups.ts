@@ -1,4 +1,4 @@
-import type { SimulationState } from '../../simulation/index.js';
+import { HOURS_PER_DAY, type SimulationState } from '../../simulation/index.js';
 import { doChore, type Keeper, type Schedule } from '../../keeper/index.js';
 import {
   COMMUNITY,
@@ -71,7 +71,7 @@ const shifted = (schedule: Schedule, days: number): Schedule =>
 /** The setup's keeper with the days of the run counted on the clock of the tank it opens. */
 export const keeperOf = ({ keeper }: Setup, { tick }: SimulationState): Keeper => ({
   ...keeper,
-  schedule: shifted(keeper.schedule, tick / 24),
+  schedule: shifted(keeper.schedule, tick / HOURS_PER_DAY),
 });
 
 /** A recipe's tank, kept on by the keeper its recipe hands it over with. */
