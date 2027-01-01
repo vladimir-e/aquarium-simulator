@@ -234,7 +234,7 @@ describe('the filter’s debris', () => {
         nitrify({ ...tank.resources, ph: 7.5 }, alone, quartered, oxygen, rotting);
       const hour = beside(debrisBreath(rot, tank.equipment.filter.debris));
       const breathed = decomposePools(rot, tank, oxygen, hour.oxygen.media).debris.oxygen;
-      const drawn = breathed + hour.taken.media.oxygen.aob + hour.taken.media.oxygen.nob;
+      const drawn = breathed + sum(Object.values(hour.taken.media.oxygen));
       expect(breathed).toBeGreaterThan(0);
       expect(drawn).toBeLessThanOrEqual(quartered.media.flow * oxygen * (1 + 1e-9));
       expect(drawn / (quartered.media.flow * (oxygen - hour.oxygen.media))).toBeCloseTo(1, 6);

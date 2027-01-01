@@ -78,7 +78,7 @@ import {
   type Inhibitors,
 } from './nitrifier-pace.js';
 import { accessibleShare, colonyQuarters, type OpenQuarters, type Quarters } from './nitrifier-quarters.js';
-import { BACTERIA_DEATH_RATE, BACTERIA_OXYGEN_DEMAND, BACTERIA_PROCESSING_RATE, NITRIFIER_TRAITS, type NitrifierTraits } from './nitrifiers.js';
+import { BACTERIA_DEATH_RATE, BACTERIA_OXYGEN_DEMAND, BACTERIA_PROCESSING_RATE, NITRIFIER_TRAITS } from './nitrifiers.js';
 
 /**
  * mg of O₂ an hour a colony breathes to stay alive, at no shortage of it: the
@@ -102,6 +102,10 @@ function colonyUpkeep(population: number, temperature: number): number {
 function colonyMaximum(kind: Nitrifier, population: number, temperature: number): number {
   return population * BACTERIA_PROCESSING_RATE * NITRIFIER_TRAITS[kind].throughput * nitrifierPace(temperature).supply;
 }
+
+/** Every kind that draws on the nitrite: NOB, and the ammonia oxidiser that finishes its own. */
+const NITRITE_OXIDISERS = ['nob', 'comammox'] as const;
+type NitriteOxidiser = (typeof NITRITE_OXIDISERS)[number];
 
 /** ppm of what each guild oxidises: total ammonia, and nitrite. */
 type Substrates = Record<Guild, number>;
@@ -132,7 +136,7 @@ interface Vigour extends Crew {
   flow: number;
   /** mg of its substrate the flow brings an hour at which each runs at half rate. */
   ammoniaHalves: Record<AmmoniaOxidiser, number>;
-  nitriteHalves: Record<Nitrifier, number>;
+  nitriteHalves: Record<NitriteOxidiser, number>;
   /** mg of O₂ an hour what rots beside them breathes, at this many mg/L inside. */
   rot: (inside: number) => number;
 }
@@ -145,10 +149,12 @@ interface Work {
   used: Record<Nitrifier, number>;
   /** mg of NH₃ the ammonia oxidisers took together. */
   ammonia: number;
-  /** mg of NO₂⁻ cleared, by NOB and by the ammonia oxidisers that finish their own. */
+  /** mg of NO₂⁻ cleared. */
   nitrite: number;
-  /** mg of O₂ each guild breathes, its upkeep and its oxidation together. */
-  oxygen: Record<Guild, number>;
+  /** mg of that each kind cleared. */
+  cleared: Record<NitriteOxidiser, number>;
+  /** mg of O₂ breathed: on the ammonia oxidisers' first step and their upkeep, on the comammox's second, and on NOB's work and theirs. */
+  oxygen: Record<'aob' | NitriteOxidiser, number>;
   /** Free NH₃ inside, ppm. */
   freeAmmonia: number;
 }
@@ -166,12 +172,10 @@ const STILL: Work = {
   used: mapNitrifiers(() => 0),
   ammonia: 0,
   nitrite: 0,
-  oxygen: { aob: 0, nob: 0 },
+  cleared: { comammox: 0, nob: 0 },
+  oxygen: { aob: 0, comammox: 0, nob: 0 },
   freeAmmonia: 0,
 };
-
-/** Every kind that draws on the nitrite. */
-const NITRITE_OXIDISERS = ['nob', ...AMMONIA_OXIDISERS] as const;
 
 /** What each of these kinds draws of one stock, on its own curve, and what they draw together. */
 function drawnBy<K extends Nitrifier>(
@@ -196,22 +200,23 @@ function workAt({ flow, maxima, ammoniaHalves, nitriteHalves, upkeep }: Vigour, 
   const { by: oxidised, total: ammonia } = drawnBy(AMMONIA_OXIDISERS, tank.aob * flow, oxidising, ammoniaHalves);
   const freeAmmonia = (tank.aob - ammonia / flow) * freeShare;
   const nob = maxima.nob * nitrifierOxygenFactor('nob', inside) * besideAmmonia('nob', freeAmmonia);
-  // The second step of a kind that finishes its own runs on the same cells and so at the same pace.
-  const { by: cleared, total } = drawnBy(
+  // The comammox's second step runs on the same cells as their first and so at the same pace.
+  const { by: cleared, total: nitrite } = drawnBy(
     NITRITE_OXIDISERS,
     tank.nob * flow + ammonia * NH3_TO_NO2_MASS_RATIO,
-    { nob, ...mapOxidisers((kind) => oxidising[kind] * secondStep(kind)) },
+    { nob, comammox: oxidising.comammox * secondStep('comammox') },
     nitriteHalves
   );
-  const carried = total - cleared.nob;
   const alive = survivalOxygenFactor(inside);
   return {
     capacity: { ...oxidising, nob },
     used: { ...oxidised, nob: cleared.nob },
     ammonia,
-    nitrite: cleared.nob + carried,
+    nitrite,
+    cleared,
     oxygen: {
-      aob: ammonia * O2_PER_NH3_OXIDIZED + carried * O2_PER_NO2_OXIDIZED + upkeep.aob * alive,
+      aob: ammonia * O2_PER_NH3_OXIDIZED + upkeep.aob * alive,
+      comammox: cleared.comammox * O2_PER_NO2_OXIDIZED,
       nob: cleared.nob * O2_PER_NO2_OXIDIZED + upkeep.nob * alive,
     },
     freeAmmonia,
@@ -239,7 +244,7 @@ function habitatHour(
     vigour.flow,
     (level) => {
       const { oxygen: breathed } = workAt(vigour, tank, level, freeShare);
-      return breathed.aob + breathed.nob + vigour.rot(level);
+      return breathed.aob + breathed.comammox + breathed.nob + vigour.rot(level);
     },
     from
   );
@@ -265,8 +270,8 @@ export interface Nitrified {
   nitriteProduced: number;
   /** mg NO₂⁻, what both the ammonia oxidisers and the nitrite oxidisers took */
   nitriteConsumed: number;
-  /** The colonies of each habitat apart: mg of NH₃, of NO₂⁻ and of each guild's O₂ they took. */
-  taken: Record<Habitat, Pick<Work, 'ammonia' | 'nitrite' | 'oxygen'>>;
+  /** The colonies of each habitat apart: what they took of the ammonia, the nitrite and the oxygen. */
+  taken: Record<Habitat, Pick<Work, 'ammonia' | 'cleared' | 'oxygen'>>;
   /** mg/L of O₂ where each colony sits, and what rots beside it. */
   oxygen: Record<Habitat, number>;
   /** What slowed each colony where it sits. */
@@ -368,10 +373,6 @@ export function nitrifyAt(
     ph,
   };
   const ammoniaHalves = mapOxidisers((kind) => totalAmmoniaHalfSaturation(kind, ph, temperature));
-  const nitriteHalves = {
-    ...mapOxidisers((kind) => (NITRIFIER_TRAITS[kind] as NitrifierTraits).nitriteHalfSaturation ?? 0),
-    nob: NITRIFIER_TRAITS.nob.halfSaturation,
-  };
   const vigour = mapHabitats((habitat): Vigour => {
     const { maxima, upkeep } = crews[habitat];
     const { flow } = quarters[habitat];
@@ -380,7 +381,7 @@ export function nitrifyAt(
       flow,
       maxima: mapNitrifiers((kind) => maxima[kind] * besideAcid(kind, hourWater)),
       ammoniaHalves: mapOxidisers((kind) => ammoniaHalves[kind] * flow),
-      nitriteHalves: mapNitrifiers((kind) => nitriteHalves[kind] * flow),
+      nitriteHalves: { comammox: NITRIFIER_TRAITS.comammox.nitriteHalfSaturation * flow, nob: NITRIFIER_TRAITS.nob.halfSaturation * flow },
       rot: habitat === 'media' ? rotting : restful,
     };
   });
@@ -399,8 +400,8 @@ export function nitrifyAt(
     nitriteProduced: ammoniaConsumed * NH3_TO_NO2_MASS_RATIO,
     nitriteConsumed: acrossHabitats(hour, 'nitrite'),
     taken: mapHabitats((habitat) => {
-      const { ammonia, nitrite, oxygen } = hour[habitat].work;
-      return { ammonia, nitrite, oxygen };
+      const { ammonia, cleared, oxygen } = hour[habitat].work;
+      return { ammonia, cleared, oxygen };
     }),
     oxygen: mapHabitats((habitat) => hour[habitat].inside),
     inhibitors: mapHabitats((habitat) => hour[habitat].inhibitors),
@@ -461,16 +462,20 @@ export function nitrifyAtRest(
 /** What an hour's oxidising takes from `water` litres and leaves in them. */
 export const oxidation = ({ taken }: Pick<Nitrified, 'taken'>, water: number): Effect[] =>
   HABITATS.flatMap((habitat) => {
-    const { ammonia, nitrite, oxygen } = taken[habitat];
+    const { ammonia, cleared, oxygen } = taken[habitat];
     const aob = { cause: 'nitrogen-cycle-aob', part: habitat } as const;
-    const nob = { cause: 'nitrogen-cycle-nob', part: habitat } as const;
     return [
       ...moved('ammonia', -ammonia, aob),
       ...moved('nitrite', ammonia * NH3_TO_NO2_MASS_RATIO, aob),
       ...moved('oxygen', -getPpm(oxygen.aob, water), aob),
       ...moved('kh', alkalinityMoved(ammonia / MW_NH3, PROTONS_PER_N.nitrify), aob),
-      ...moved('nitrite', -nitrite, nob),
-      ...moved('nitrate', nitrite * NO2_TO_NO3_MASS_RATIO, nob),
-      ...moved('oxygen', -getPpm(oxygen.nob, water), nob),
+      ...NITRITE_OXIDISERS.flatMap((kind) => {
+        const by = { cause: `nitrogen-cycle-${kind}`, part: habitat } as const;
+        return [
+          ...moved('nitrite', -cleared[kind], by),
+          ...moved('nitrate', cleared[kind] * NO2_TO_NO3_MASS_RATIO, by),
+          ...moved('oxygen', -getPpm(oxygen[kind], water), by),
+        ];
+      }),
     ];
   });

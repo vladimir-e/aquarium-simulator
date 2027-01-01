@@ -26,6 +26,10 @@ const parts = (rows: readonly LedgerRow[], cause: Cause): (string | undefined)[]
 const { state: start, keeper } = openPreset('community');
 let hours: PassedHour[];
 
+/** A kind's cells, wherever in the tank they live. */
+const cellsOf = (resources: SimulationState['resources'], kind: 'Comammox' | 'Nitrosomonas'): number =>
+  resources[`surface${kind}`] + resources[`bed${kind}`] + resources[`media${kind}`];
+
 /** The hours a tank goes through under the community tank's keeper, to a tick. */
 function kept(from: SimulationState, until: number): PassedHour[] {
   const tend = openKeeper(keeper);
@@ -55,6 +59,28 @@ describe('a ledger, over two days of the community tank', () => {
       expect(parts(nitrite.feeds, 'nitrogen-cycle-aob')).toEqual(['bed', 'media', 'surface']);
       expect(parts(nitrite.drains, 'nitrogen-cycle-nob')).toEqual(['bed', 'media', 'surface']);
     }
+  });
+
+  it('books the nitrite the comammox clear to them, and the nitrogen closes', () => {
+    const { state, keeper: tended } = openPreset('high-tech');
+    expect(cellsOf(state.resources, 'Comammox')).toBeGreaterThan(cellsOf(state.resources, 'Nitrosomonas'));
+    const without = (kind: 'Comammox' | 'Nob'): SimulationState => ({
+      ...state,
+      resources: { ...state.resources, [`surface${kind}`]: 0, [`bed${kind}`]: 0, [`media${kind}`]: 0 },
+    });
+    const cleared = (from: SimulationState, by: 'comammox' | 'nob'): { nitrite: number; nitrate: number } => {
+      const hour = passHour(from, openKeeper(tended));
+      for (const stock of ['ammonia', 'nitrite', 'nitrate'] as const) expect(gap(ledger(stock, hour)), stock).toBeLessThan(1e-12);
+      const of = (rows: readonly LedgerRow[]): number => total(rows.filter(({ cause }) => cause === `nitrogen-cycle-${by}`));
+      return { nitrite: of(ledger('nitrite', hour).drains), nitrate: of(ledger('nitrate', hour).feeds) };
+    };
+
+    const [theirs, nobs] = [cleared(state, 'comammox'), cleared(state, 'nob')];
+    expect(theirs.nitrite).toBeGreaterThan(0);
+    expect(theirs.nitrate / theirs.nitrite).toBeCloseTo(nobs.nitrate / nobs.nitrite, 10);
+    expect(cleared(without('Nob'), 'comammox').nitrite).toBeGreaterThan(0);
+    expect(cleared(without('Nob'), 'nob').nitrite).toBe(0);
+    expect(cleared(without('Comammox'), 'comammox').nitrite).toBe(0);
   });
 
   it('gives the media no row where no colony lives on them', () => {

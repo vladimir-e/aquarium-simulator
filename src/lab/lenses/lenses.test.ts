@@ -39,14 +39,15 @@ it('every figure that can be wrong is wrong in one lens', () => {
 });
 
 it('nitrogen is told by its own weight: what leaves one of its forms is what the next takes in', () => {
-  const amount = (hour: LastHour, stock: 'ammonia' | 'nitrite' | 'nitrate', side: 'feeds' | 'drains', guild: 'aob' | 'nob'): number =>
-    sum(hour.ledgers[stock][side].filter(({ cause }) => cause === `nitrogen-cycle-${guild}`).map((row) => row.amount)) * AMOUNTS[stock].per(1);
+  const amount = (hour: LastHour, stock: 'ammonia' | 'nitrite' | 'nitrate', side: 'feeds' | 'drains', by: 'aob' | 'comammox' | 'nob'): number =>
+    sum(hour.ledgers[stock][side].filter(({ cause }) => cause === `nitrogen-cycle-${by}`).map((row) => row.amount)) * AMOUNTS[stock].per(1);
   const burning = HOURS.filter(({ hour }) => amount(hour, 'nitrite', 'drains', 'nob') > 0);
   expect(burning.length).toBeGreaterThan(0);
   for (const { hour } of burning) {
-    expect(amount(hour, 'nitrate', 'feeds', 'nob') / amount(hour, 'nitrite', 'drains', 'nob')).toBeCloseTo(1, 6);
-    const made = amount(hour, 'nitrite', 'feeds', 'aob') + amount(hour, 'nitrate', 'feeds', 'aob');
-    expect(made / amount(hour, 'ammonia', 'drains', 'aob')).toBeCloseTo(1, 6);
+    for (const by of ['comammox', 'nob'] as const) {
+      expect(amount(hour, 'nitrate', 'feeds', by) / amount(hour, 'nitrite', 'drains', by)).toBeCloseTo(1, 6);
+    }
+    expect(amount(hour, 'nitrite', 'feeds', 'aob') / amount(hour, 'ammonia', 'drains', 'aob')).toBeCloseTo(1, 6);
   }
 });
 
