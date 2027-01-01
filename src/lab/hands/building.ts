@@ -1,12 +1,7 @@
 import {
   FILTER_SPECS,
-  createHardscapeItem,
   createSimulation,
   calculateHardscapeSlots,
-  liftHardscape,
-  placeHardscape,
-  rescape,
-  settlePassiveResources,
   HARDSCAPE_SURFACE,
   SUBSTRATE_SURFACE_PER_LITER,
   type HardscapeType,
@@ -16,7 +11,7 @@ import {
 import { LITERS_PER_GALLON, inGallons } from '../figures.js';
 import { numberOf } from '../draw/random.js';
 import type { BuildId } from '../terms.js';
-import { hand, picks, stepped, withCurrent, type Hand } from './hand.js';
+import { act, hand, picks, stepped, withCurrent, type Hand } from './hand.js';
 
 const PIECES = Object.keys(HARDSCAPE_SURFACE) as HardscapeType[];
 
@@ -52,7 +47,7 @@ function freeId(items: readonly { id: string }[]): string {
 function refit({ equipment, environment, resources, rng }: SimulationState, gallons: number): SimulationState {
   const tankCapacity = gallons * LITERS_PER_GALLON;
   const { filter, substrate, hardscape, autoDoser, heater, co2Generator, ...rest } = equipment;
-  const fresh = createSimulation(
+  return createSimulation(
     {
       ...rest,
       ...environment,
@@ -67,7 +62,6 @@ function refit({ equipment, environment, resources, rng }: SimulationState, gall
     },
     rng.seed
   );
-  return settlePassiveResources(fresh);
 }
 
 const pieceName = ({ equipment }: SimulationState, id: string): string => {
@@ -83,7 +77,7 @@ export const BUILDING: Record<BuildId, Hand> = {
   placeHardscape: hand<{ piece: HardscapeType }>({
     name: 'Add stone or wood',
     start: ({ equipment, tank }) => (equipment.hardscape.items.length < tank.hardscapeSlots ? { piece: 'driftwood' } : 'no room'),
-    do: (state, { piece }) => placeHardscape(state, createHardscapeItem(freeId(state.equipment.hardscape.items), piece)),
+    do: (state, { piece }) => act(state, { type: 'placeHardscape', item: { id: freeId(state.equipment.hardscape.items), type: piece } }),
     refusal: ({ tank }) => `This tank has room for ${tank.hardscapeSlots} pieces, and has them.`,
     title: ({ piece }) => `Add ${piece === 'driftwood' || piece === 'calcite_rock' ? '' : 'a '}${PIECE[piece].name}`,
     button: () => 'Put it in',
@@ -96,7 +90,7 @@ export const BUILDING: Record<BuildId, Hand> = {
   liftHardscape: hand<{ id: string }>({
     name: 'Lift stone or wood out',
     start: ({ equipment }) => (equipment.hardscape.items[0] ? { id: equipment.hardscape.items[0].id } : 'none in it'),
-    do: (state, { id }) => liftHardscape(state, id),
+    do: (state, { id }) => act(state, { type: 'liftHardscape', id }),
     title: ({ id }, state) => {
       const name = pieceName(state, id);
       return `Lift ${/\d$/.test(name) ? '' : 'the '}${name} out`;
@@ -117,7 +111,7 @@ export const BUILDING: Record<BuildId, Hand> = {
   bed: hand<{ type: SubstrateType }>({
     name: 'Change the bed',
     start: ({ equipment }) => ({ type: equipment.substrate.type === 'aqua_soil' ? 'gravel' : 'aqua_soil' }),
-    do: (state, { type }) => rescape(state, type),
+    do: (state, { type }) => act(state, { type: 'layBed', bed: type }),
     refusal: (_, { type }) => `The bed is ${BED[type].name} already.`,
     title: ({ type }) => (type === 'none' ? 'Take the bed out' : `Lay a bed of ${BED[type].name}`),
     button: ({ type }) => (type === 'none' ? 'Take it out' : 'Lay it'),

@@ -66,6 +66,23 @@ function applyAndRecord(session: Session, action: Action): { session: Session; m
   return { session: changeSession(session, state), message };
 }
 
+/** `setting=value` pairs, a schedule's value as `<start hour>:<hours>`. What the values may be is the action's to say. */
+function parseSettings(type: string, pairs: string[]): object {
+  if (pairs.length === 0) throw new Error(`${type} requires what to set, as <setting>=<value>.`);
+  return Object.fromEntries(
+    pairs.map((pair) => {
+      const [, name, value] = /^(\w+)=(.+)$/.exec(pair) ?? [];
+      if (name === undefined || value === undefined) throw new Error(`${type} takes <setting>=<value>, got "${pair}".`);
+      if (value === 'true' || value === 'false') return [name, value === 'true'];
+      if (name === 'schedule') {
+        const [startHour, duration] = value.split(':').map(Number);
+        return [name, { startHour, duration }];
+      }
+      return [name, Number.isNaN(Number(value)) ? value : Number(value)];
+    })
+  );
+}
+
 /** Build an Action from `action <type> [args...]`. Throws on invalid input. */
 export function buildAction(type: string, args: string[]): Action {
   switch (type) {
@@ -136,6 +153,11 @@ export function buildAction(type: string, args: string[]): Action {
     case 'sellFry': {
       return { type: 'sellFry' };
     }
+    case 'setDevice':
+      return { type, device: args[0], settings: parseSettings(type, args.slice(1)) } as Action;
+    case 'setRoom':
+    case 'setTap':
+      return { type, settings: parseSettings(type, args) };
     default:
       throw new Error(`Unknown action type "${type}".`);
   }
@@ -199,7 +221,10 @@ function printHelp(): void {
       '  trace --fields=<csv> [--last=<duration>] [--every=<duration>]',
       '  action <type> [args...]   (feed 2.5, waterChange 40, dose 1, rootTab 2,',
       '                             doseAmmonia 2, filterClean tank|tap, mediaSwap 0.5,',
-      '                             topOff, scrubAlgae, trimPlants 85, sellFry, removeBodies)',
+      '                             topOff, scrubAlgae, trimPlants 85, sellFry, removeBodies,',
+      '                             setDevice heater targetTemperature=27 wattage=200,',
+      '                             setDevice light enabled=false, setDevice light schedule=10:8,',
+      '                             setRoom roomTemperature=18, setTap tapKh=6)',
       '  smoke',
       '  scenarios [<setup>...] [--days=<n>] [--json[=<file>]] [--diff=<file>] [--trace=<day>] [--bands]',
       '      [--plant=<species>:<n>[:<size>]] [--fish=<species>:<n>|off] [--colony=<species>:<n>] [--light=<factor>]',

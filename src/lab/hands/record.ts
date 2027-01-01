@@ -1,34 +1,26 @@
-import type { Chore } from '../../keeper/index.js';
+import type { Chore, Mark } from '../../keeper/index.js';
 import type { DeviceId, HandId, LabTank, Reach } from '../terms.js';
-import { KEEPERS_OWN } from './chores.js';
+import { KEEPERS_OWN, setsDevice, type Filed } from './chores.js';
 import { DEVICES, DEVICE_IDS, isRunning, switchOff } from './devices.js';
 import { HANDS } from './index.js';
 
 export interface Deed {
   tick: number;
   by: 'hand' | 'keeper';
-  hand: HandId;
+  hand: Filed;
   title: string;
 }
 
-type ByName = Exclude<Chore['type'], 'switchOff'>;
-
-const named = (type: ByName): { hand: HandId; title: string } =>
+const named = (type: Chore['type']): { hand: Filed; title: string } =>
   type in KEEPERS_OWN ? KEEPERS_OWN[type as keyof typeof KEEPERS_OWN] : { hand: type as HandId, title: HANDS[type as HandId].name };
 
-const switchedOff = (device: DeviceId): { hand: HandId; title: string } => ({ hand: device, title: switchOff(DEVICES[device].name) });
-
-/** A keeper's mark names the device it switched off only in its message. */
-const deviceIn = (message: string): DeviceId => DEVICE_IDS.find((device) => message.split(' ').includes(device))!;
+const filed = ({ type, device }: Mark): { hand: Filed; title: string } =>
+  device ? { hand: device, title: type === 'switchOff' ? switchOff(DEVICES[device].name) : setsDevice(device) } : named(type);
 
 /** Everything on record as done to a tank, by either, oldest first. */
 export function deedsOf({ history, done }: Pick<LabTank, 'history' | 'done'>): Deed[] {
   return [
-    ...history.chores.map(({ tick, type, message }): Deed => ({
-      tick,
-      by: 'keeper',
-      ...(type === 'switchOff' ? switchedOff(deviceIn(message)) : named(type)),
-    })),
+    ...history.chores.map((mark): Deed => ({ tick: mark.tick, by: 'keeper', ...filed(mark) })),
     ...done.map(({ tick, hand, title }): Deed => ({ tick, by: 'hand', hand, title })),
   ].sort((a, b) => a.tick - b.tick);
 }
@@ -40,7 +32,7 @@ type Recorded = Pick<LabTank, 'state' | 'history' | 'done'>;
 
 /** The devices that ran here and were switched off since, by hand or by the keeper. */
 export const stoppedIn = (tank: Recorded): DeviceId[] => {
-  const handled = new Set(deedsOf(tank).map(({ hand }) => hand));
+  const handled = new Set<Filed>(deedsOf(tank).map(({ hand }) => hand));
   return DEVICE_IDS.filter((device) => handled.has(device) && !isRunning(tank.state, device));
 };
 

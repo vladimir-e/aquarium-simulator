@@ -55,15 +55,21 @@ export const celsius = (value: number): LogQuantity => ({ kind: 'temperature', c
 export const grams = (value: number): LogQuantity => ({ kind: 'mass', grams: value });
 export const coverage = (value: number): LogQuantity => ({ kind: 'coverage', percent: value });
 
-/** A log line whose figures stay quantities: measured`Topped off: +${liters(x)}`. */
+/** A log line whose figures stay quantities: measured`Topped off: +${liters(x)}`. A line put inside one brings its own. */
 export function measured(
   parts: TemplateStringsArray,
-  ...values: (string | number | LogQuantity)[]
+  ...values: (string | number | LogQuantity | LogText)[]
 ): LogText {
   const quantities: LogQuantity[] = [];
   const message = parts.reduce((text, part, i) => {
     const value = values[i - 1];
     if (typeof value !== 'object') return `${text}${value}${part}`;
+    if ('message' in value) {
+      const before = quantities.length;
+      quantities.push(...(value.quantities ?? []));
+      const inner = value.quantities ? value.message.replace(/\{(\d+)\}/g, (_, index: string) => `{${before + Number(index)}}`) : value.message;
+      return `${text}${inner}${part}`;
+    }
     quantities.push(value);
     return `${text}{${quantities.length - 1}}${part}`;
   });

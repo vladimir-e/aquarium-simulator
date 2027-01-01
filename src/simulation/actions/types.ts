@@ -1,4 +1,6 @@
-import type { SimulationState } from '../state.js';
+import type { Environment, Equipment, SimulationState } from '../state.js';
+import type { HardscapeItemSpec } from '../equipment/hardscape.js';
+import type { SubstrateType } from '../equipment/substrate.js';
 import type { PlantSpecies } from '../plants/species.js';
 import type { FishSex, FishSpecies } from '../livestock/species.js';
 import type { ColonySpecies } from '../livestock/colonies/species.js';
@@ -25,7 +27,14 @@ export type ActionType =
   | 'removeBodies'
   | 'sellFry'
   | 'addColony'
-  | 'removeColony';
+  | 'removeColony'
+  | 'setDevice'
+  | 'setRoom'
+  | 'setTap'
+  | 'placeHardscape'
+  | 'liftHardscape'
+  | 'resetHardscape'
+  | 'layBed';
 
 export interface BaseAction {
   type: ActionType;
@@ -52,6 +61,8 @@ export interface WaterChangeAction extends BaseAction {
   amount: WaterChangeAmount;
   /** Share of the bed's organic reserve the gravel vac pulls out, in [0, 1]. Off when absent. */
   vacuum?: number;
+  /** Carbonate hardness of water brought for this change alone, dKH. The tap's when absent. */
+  tapKh?: number;
 }
 
 export interface TrimPlantsAction extends BaseAction {
@@ -150,6 +161,55 @@ export interface RemoveColonyAction extends BaseAction {
   share?: number;
 }
 
+/** Everything fitted to a tank that has settings of its own. The bed and the hardscape are built instead. */
+export type DeviceId = Exclude<keyof Equipment, 'substrate' | 'hardscape'>;
+
+/** What the engine keeps on a device as it runs. */
+type KeptByEngine = 'isOn' | 'dosedToday' | 'debris' | 'septic';
+
+/** What a keeper can set on each device. */
+export type DeviceSettings = { [D in DeviceId]: Omit<Equipment[D], KeptByEngine> };
+
+/** Settings left out stay as they are, on a device, the room and the tap alike. */
+export type SetDeviceAction = {
+  [D in DeviceId]: BaseAction & { type: 'setDevice'; device: D; settings: Partial<DeviceSettings[D]> };
+}[DeviceId];
+
+export type RoomSettings = Pick<Environment, 'roomTemperature' | 'roomCo2' | 'roomHumidity'>;
+
+export interface SetRoomAction extends BaseAction {
+  type: 'setRoom';
+  settings: Partial<RoomSettings>;
+}
+
+export type TapSettings = Pick<Environment, 'tapWaterTemperature' | 'tapKh' | 'tapGh'>;
+
+export interface SetTapAction extends BaseAction {
+  type: 'setTap';
+  settings: Partial<TapSettings>;
+}
+
+export interface PlaceHardscapeAction extends BaseAction {
+  type: 'placeHardscape';
+  item: HardscapeItemSpec;
+}
+
+export interface LiftHardscapeAction extends BaseAction {
+  type: 'liftHardscape';
+  id: string;
+}
+
+export interface ResetHardscapeAction extends BaseAction {
+  type: 'resetHardscape';
+  // No parameters - lifts every piece and sets it back fresh
+}
+
+export interface LayBedAction extends BaseAction {
+  type: 'layBed';
+  /** The bed laid in place of the one there; `none` leaves bare glass */
+  bed: SubstrateType;
+}
+
 export type Action =
   | TopOffAction
   | FeedAction
@@ -168,7 +228,14 @@ export type Action =
   | RemoveBodiesAction
   | SellFryAction
   | AddColonyAction
-  | RemoveColonyAction;
+  | RemoveColonyAction
+  | SetDeviceAction
+  | SetRoomAction
+  | SetTapAction
+  | PlaceHardscapeAction
+  | LiftHardscapeAction
+  | ResetHardscapeAction
+  | LayBedAction;
 
 /**
  * Result of applying an action to simulation state.

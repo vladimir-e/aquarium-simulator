@@ -1,4 +1,4 @@
-import { HOURS_PER_DAY, type Action, type Equipment, type WaterChangeAction } from '../simulation/index.js';
+import { HOURS_PER_DAY, type Action, type Equipment } from '../simulation/index.js';
 
 /** The fittings a keeper can switch off. */
 export type Device = {
@@ -20,8 +20,6 @@ export type Chore =
   | { type: 'feed'; rations: number }
   /** The day's food as a share of the fish mass standing in the tank. */
   | { type: 'feed'; shareOfStock: number }
-  /** A change with water of its own carbonate hardness, dKH, in place of the tap's. */
-  | (WaterChangeAction & { tapKh: number })
   /** The youngest plants pulled until what is left fits its floor. */
   | { type: 'thinPlanting' }
   /** Every piece of hardscape lifted and set back fresh, every other plant uprooted. */

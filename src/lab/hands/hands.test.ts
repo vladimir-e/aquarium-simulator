@@ -77,6 +77,13 @@ describe('what a hand can do', () => {
 });
 
 describe('a hand laid on a tank', () => {
+  it.each([...DEVICE_IDS, 'placeHardscape', 'liftHardscape', 'bed'] as const)('%s leaves one line on the log', (hand) => {
+    const before = TANK.state;
+    const after = ways(hand, TANK).map((settings) => reached(before, { hand, settings })).find((state) => state !== before)!;
+    expect(after.logs).toHaveLength(before.logs.length + 1);
+    expect(after.logs.at(-1)).toMatchObject({ tick: before.tick, source: 'user' });
+  });
+
   it.each(HAND_IDS)('%s leaves the tank it showed, however it is set', (hand) => {
     let changed = 0;
     for (const settings of ways(hand, TANK)) {

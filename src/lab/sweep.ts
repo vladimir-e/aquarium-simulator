@@ -1,6 +1,6 @@
 import { env } from 'node:process';
 import { expect } from 'vitest';
-import { BODY_LINE, totalFishMass, type SimulationState } from '../index.js';
+import { BODY_LINE, applyAction, totalFishMass, type SimulationState } from '../index.js';
 import { PRESETS } from '../presets/index.js';
 import { edgesOf, severityOf } from './bands/bands.js';
 import { GAUGES, reserveIn, type GaugeId } from './bands/gauges.js';
@@ -161,7 +161,7 @@ export const planted: Held = ({ plants }) => plants.length > 0;
 export const tanksWith = (holds: Held, count: number): string[] => smallFirst.filter(({ tank }) => holds(tank.state)).slice(0, isFull ? undefined : count).map(({ id }) => id);
 export const opened = (id: string): LabTank => smallFirst.find((each) => each.id === id)!.tank;
 
-export const inRoom = (tank: LabTank, roomTemperature: number): LabTank => ({ ...tank, state: { ...tank.state, environment: { ...tank.state.environment, roomTemperature } } });
+export const inRoom = (tank: LabTank, roomTemperature: number): LabTank => ({ ...tank, state: applyAction(tank.state, { type: 'setRoom', settings: { roomTemperature } }).state });
 export const stop = (tank: LabTank, device: DeviceId): LabTank => setTo(tank, device, { enabled: false });
 export const unfed = (tank: LabTank, days: number): LabTank => livedOn({ ...tank, taken: ['feed'] }, days * DAY);
 export const gassed = (tank: LabTank): LabTank => livedOn(setTo(tank, 'co2Generator', { enabled: true, bubbleRate: 4, schedule: { startHour: 0, duration: DAY } }), DAY / 2);

@@ -37,7 +37,7 @@ export function waterChange(
   state: SimulationState,
   action: WaterChangeAction
 ): ActionResult {
-  const { amount, vacuum = 0 } = action;
+  const { amount, vacuum = 0, tapKh } = action;
 
   // Validate amount
   if (!Number.isFinite(amount) || amount <= 0 || amount > 1) {
@@ -48,6 +48,9 @@ export function waterChange(
   }
   if (!Number.isFinite(vacuum) || vacuum < 0 || vacuum > 1) {
     return { state, message: 'Invalid gravel vac share' };
+  }
+  if (tapKh !== undefined && (!Number.isFinite(tapKh) || tapKh < 0)) {
+    return { state, message: 'Water comes at a hardness of 0 dKH or more' };
   }
 
   const currentWater = state.resources.water;
@@ -70,8 +73,11 @@ export function waterChange(
   const percent = `${Math.round(amount * 100)}%`;
   const vacuumed = vacuum > 0 && state.equipment.substrate.organicReserve.grams > 0;
   const mulm = vacuumed ? `, vacuumed ${Math.round(vacuum * 100)}% of the bed's mulm` : '';
+  const brought = tapKh === undefined ? '' : `, with water of ${tapKh} dKH`;
   const line = (lead: string): LogText =>
-    measured`${lead} (removed ${liters(waterRemoved)}, added ${liters(waterAdded)})${mulm}`;
+    measured`${lead} (removed ${liters(waterRemoved)}, added ${liters(waterAdded)})${brought}${mulm}`;
+
+  const source = tapKh === undefined ? state.environment : { ...state.environment, tapKh };
 
   const newState = produce(state, (draft) => {
     // 1. Remove proportional dissolved compound mass
@@ -88,7 +94,7 @@ export function waterChange(
     // 2. The old water takes its share of the hardness, and the tap fills the tank back up
     const { kh, gh } = state.resources;
     const kept = { ...state.resources, water: remainingWater, kh: kh * (1 - amount), gh: gh * (1 - amount) };
-    Object.assign(draft.resources, addTapWater(kept, state.environment, waterAdded), { water: capacity });
+    Object.assign(draft.resources, addTapWater(kept, source, waterAdded), { water: capacity });
 
     // 3. The gravel vac pulls mulm out with the water
     draft.equipment.substrate.organicReserve = scaleOrganics(draft.equipment.substrate.organicReserve, 1 - vacuum);

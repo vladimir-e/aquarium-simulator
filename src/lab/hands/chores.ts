@@ -1,18 +1,27 @@
 import type { SimulationState } from '../../index.js';
 import type { Chore, Schedule, ScheduleEntry } from '../../keeper/index.js';
 import { DAY, uncapital } from '../figures.js';
-import type { HandId } from '../terms.js';
+import type { DeviceId, HandId } from '../terms.js';
 import { DEVICES, switchOff } from './devices.js';
 import { sayFeeding } from './feeding.js';
 import { HANDS } from './index.js';
 import { percent } from './hand.js';
 import { dueIn } from './keeping.js';
 
-/** What only a keeper does, and the hand it is filed under. */
+/** What an act is filed under: the hand that does it, or the room and the tap, which no hand reaches. */
+export type Filed = HandId | 'room' | 'tap';
+
+/** What a keeper does that goes by no hand's name, and what it is filed under. */
 export const KEEPERS_OWN = {
   thinPlanting: { hand: 'removePlant', title: 'Pull what overgrows the floor' },
   rescape: { hand: 'placeHardscape', title: 'Rescape the tank' },
-} as const satisfies Partial<Record<Chore['type'], { hand: HandId; title: string }>>;
+  resetHardscape: { hand: 'placeHardscape', title: 'Set the stone and wood back fresh' },
+  layBed: { hand: 'bed', title: 'Change the bed' },
+  setRoom: { hand: 'room', title: 'Change the room' },
+  setTap: { hand: 'tap', title: 'Change the tap water' },
+} as const satisfies Partial<Record<Chore['type'], { hand: Filed; title: string }>>;
+
+export const setsDevice = (device: DeviceId): string => `Set the ${uncapital(DEVICES[device].name)}`;
 
 export function choreSays(chore: Chore, state: SimulationState): string {
   switch (chore.type) {
@@ -35,7 +44,13 @@ export function choreSays(chore: Chore, state: SimulationState): string {
     case 'mediaSwap':
       return 'Replace the filter media';
     case 'rescape':
-      return KEEPERS_OWN.rescape.title;
+    case 'resetHardscape':
+    case 'layBed':
+    case 'setRoom':
+    case 'setTap':
+      return KEEPERS_OWN[chore.type].title;
+    case 'setDevice':
+      return 'enabled' in chore.settings && chore.settings.enabled === false ? switchOff(DEVICES[chore.device].name) : setsDevice(chore.device);
     case 'switchOff':
       return switchOff(DEVICES[chore.device].name);
     case 'scrubAlgae':

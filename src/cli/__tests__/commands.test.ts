@@ -39,6 +39,26 @@ describe('a session on the command line', () => {
     expect(rows.map((row) => Number(row.split(',')[1]))).toEqual([0, 0, 0, expect.closeTo(2, 1)]);
   });
 
+  it('sets a device, the room and the tap, each on the log', () => {
+    sim('action setDevice filter enabled=true type=canister');
+    sim('action setDevice light schedule=10:6');
+    sim('action setRoom roomTemperature=18');
+    sim('action setTap tapKh=9');
+    const { equipment, environment, logs } = session().state;
+    expect(equipment.filter).toMatchObject({ enabled: true, type: 'canister' });
+    expect(equipment.light.schedule).toEqual({ startHour: 10, duration: 6 });
+    expect(environment).toMatchObject({ roomTemperature: 18, tapKh: 9 });
+    expect(logs.slice(-4).map(({ message }) => /filter|light|room|tap/.exec(message)?.[0])).toEqual(['filter', 'light', 'room', 'tap']);
+  });
+
+  it('leaves the tank as it was where a setting makes no sense', () => {
+    const { state } = session();
+    expect(sim('action setDevice heater wattage=lots')).toMatch(/wattage/);
+    expect(sim('action setDevice skimmer enabled=true')).toMatch(/No such device/);
+    expect(session().state).toBe(state);
+    expect(() => sim('action setTap 9')).toThrow(/setting/);
+  });
+
   it('traces a day a row where no spacing is asked for', () => {
     sim('tick 2d');
     expect(sim('trace --fields=level').trim().split('\n').map((row) => row.split(',')[0])).toEqual(['tick', '0', '24', '48']);

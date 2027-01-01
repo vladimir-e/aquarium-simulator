@@ -1,4 +1,4 @@
-import type { FishSpecies, HardscapeType, SimulationState } from '../../simulation/index.js';
+import { applyAction, type FishSpecies, type HardscapeType, type SimulationState } from '../../simulation/index.js';
 import { NITRIFIER_TRAITS } from '../../simulation/systems/nitrifiers.js';
 import { COLONY_KEYS, HABITATS } from '../../simulation/resources/index.js';
 import { BLOOM_COVERAGE_LINE } from '../../simulation/alerts/bloom.js';
@@ -93,10 +93,7 @@ const careful: Setup = {
 /** Every fish in the tank has come to the end of its life: the engine finds it dead of old age within the hour. */
 const oldAge = (tank: SimulationState): SimulationState => ({ ...tank, fish: tank.fish.map((f) => ({ ...f, survivalDraw: 1 })) });
 
-const airPumped = (tank: SimulationState): SimulationState => ({
-  ...tank,
-  equipment: { ...tank.equipment, airPump: { ...tank.equipment.airPump, enabled: true } },
-});
+const airPumped = (tank: SimulationState): SimulationState => applyAction(tank, { type: 'setDevice', device: 'airPump', settings: { enabled: true } }).state;
 
 /** Its comammox gone, and in their place, where they sat, the Nitrosomonas that oxidise as much ammonia at full pace. */
 const onStartersAlone = (tank: SimulationState): SimulationState => {
@@ -109,7 +106,7 @@ const onStartersAlone = (tank: SimulationState): SimulationState => {
   return { ...tank, resources };
 };
 
-const inCoolRoom = (tank: SimulationState): SimulationState => ({ ...tank, environment: { ...tank.environment, roomTemperature: 25 } });
+const inCoolRoom = (tank: SimulationState): SimulationState => applyAction(tank, { type: 'setRoom', settings: { roomTemperature: 25 } }).state;
 
 const SCHOOL = { neon_tetra: 10, corydoras: 5, guppy: 6 } as const;
 const SCHOOLED = Object.keys(SCHOOL) as (keyof typeof SCHOOL)[];
@@ -126,10 +123,7 @@ const heaterOff = (hours?: number): Setup => withDay(coldRoom, { on: FAILS, acti
 
 const warmRoom = heatedTank('warm-room', 22, 200);
 /** Its thermostat's contacts have welded shut: it heats whatever the water stands at. */
-const stuckOn = (tank: SimulationState): SimulationState => ({
-  ...tank,
-  equipment: { ...tank.equipment, heater: { ...tank.equipment.heater, targetTemperature: 100 } },
-});
+const stuckOn = (tank: SimulationState): SimulationState => applyAction(tank, { type: 'setDevice', device: 'heater', settings: { targetTemperature: 100 } }).state;
 
 const jungle = uncut(setup('long-days-planted', 'a planted floor nobody cuts', LONG_DAYS_PLANTED));
 const cooked = setup('hot', 'a planted community in a 90 °F room', HOT);

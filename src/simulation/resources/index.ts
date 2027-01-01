@@ -106,7 +106,3 @@ export const ResourceRegistry: Record<ScalarResourceKey, ResourceDefinition<Reso
   ...COLONY_RESOURCES,
 };
 
-/**
- * Array of all resources for iteration.
- */
-export const AllResources: ResourceDefinition<ResourceKey>[] = Object.values(ResourceRegistry);

@@ -14,6 +14,8 @@ import { rootTab } from './root-tab.js';
 import { addFish, removeFish, sellFry } from './fish-management.js';
 import { removeBodies } from './remove-bodies.js';
 import { addColony, removeColony } from './colony-management.js';
+import { setDevice, setRoom, setTap } from './settings.js';
+import { layBed, liftPiece, placePiece, resetPieces } from './scape.js';
 
 export * from './types.js';
 export * from './top-off.js';
@@ -29,6 +31,8 @@ export * from './filter-media.js';
 export * from './fish-management.js';
 export * from './remove-bodies.js';
 export * from './colony-management.js';
+export * from './settings.js';
+export * from './scape.js';
 
 /**
  * Apply a user action to the simulation state.
@@ -83,5 +87,19 @@ function dispatch(state: SimulationState, action: Action): ActionResult {
       return addColony(state, action);
     case 'removeColony':
       return removeColony(state, action);
+    case 'setDevice':
+      return setDevice(state, action);
+    case 'setRoom':
+      return setRoom(state, action);
+    case 'setTap':
+      return setTap(state, action);
+    case 'placeHardscape':
+      return placePiece(state, action);
+    case 'liftHardscape':
+      return liftPiece(state, action);
+    case 'resetHardscape':
+      return resetPieces(state);
+    case 'layBed':
+      return layBed(state, action);
   }
 }

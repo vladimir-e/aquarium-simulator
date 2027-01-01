@@ -2,11 +2,8 @@ import {
   applyAction,
   isOvergrown,
   isPlantableSize,
-  resetHardscape,
-  settlePassiveResources,
   type ActionResult,
   type SimulationState,
-  type WaterChangeAction,
 } from '../simulation/index.js';
 import { askedOf, foodIn } from './ration.js';
 import { isOutage, type Chore, type Device, type SwitchOff } from './schedule.js';
@@ -16,20 +13,13 @@ export interface ChoreResult extends ActionResult {
   refused: boolean;
 }
 
-function switched(state: SimulationState, device: Device, enabled: boolean): SimulationState {
-  const equipment = { ...state.equipment, [device]: { ...state.equipment[device], enabled } };
-  return settlePassiveResources({ ...state, equipment });
-}
-
 function switchOff(state: SimulationState, { device, hours }: SwitchOff): ActionResult {
   if (!isOutage(hours)) return { state, message: `The ${device} goes off for whole hours, 1 or more` };
-  if (!state.equipment[device].enabled) return { state, message: `The ${device} is not running` };
-  return { state: switched(state, device, false), message: `Switched the ${device} off` };
+  return applyAction(state, { type: 'setDevice', device, settings: { enabled: false } });
 }
 
-export function switchOn(state: SimulationState, device: Device): SimulationState {
-  return switched(state, device, true);
-}
+export const switchOn = (state: SimulationState, device: Device): SimulationState =>
+  applyAction(state, { type: 'setDevice', device, settings: { enabled: true } }).state;
 
 function feed(state: SimulationState, chore: Extract<Chore, { type: 'feed' }>): ActionResult {
   return !('amount' in chore) && state.fish.length === 0
@@ -37,22 +27,11 @@ function feed(state: SimulationState, chore: Extract<Chore, { type: 'feed' }>): 
     : applyAction(state, { type: 'feed', amount: foodIn(chore, state) });
 }
 
-function changeWaterAt(
-  state: SimulationState,
-  { tapKh, ...action }: WaterChangeAction & { tapKh: number }
-): ActionResult {
-  if (!Number.isFinite(tapKh) || tapKh < 0) return { state, message: 'Water comes at a hardness of 0 dKH or more' };
-  const { environment } = state;
-  const carried = { ...state, environment: { ...environment, tapKh } };
-  const { state: changed, message } = applyAction(carried, action);
-  return { state: changed === carried ? state : { ...changed, environment }, message };
-}
-
 function rescape(state: SimulationState): ActionResult {
   const uprooted = state.plants.filter((_, i) => i % 2 === 0);
   const next = uprooted.reduce(
     (scape, plant) => applyAction(scape, { type: 'removePlant', plantId: plant.id }).state,
-    resetHardscape(state)
+    applyAction(state, { type: 'resetHardscape' }).state
   );
   return { state: next, message: next === state ? 'Nothing to rescape' : 'Rescaped the tank' };
 }
@@ -72,9 +51,12 @@ function perform(state: SimulationState, chore: Chore): ActionResult {
   if (chore.type === 'rescape') return rescape(state);
   if (chore.type === 'thinPlanting') return thinPlanting(state);
   if (chore.type === 'feed') return feed(state, chore);
-  if ('tapKh' in chore) return changeWaterAt(state, chore);
   return applyAction(state, chore);
 }
+
+/** Whether all of some settings stand as they are asked to already. */
+const standSo = (now: object, asked: object): boolean =>
+  Object.entries(asked).every(([key, value]) => JSON.stringify(value) === JSON.stringify((now as Record<string, unknown>)[key]));
 
 /** Whether a chore that left the tank as it was had nothing to do there, rather than being turned down. */
 function foundNothing(state: SimulationState, chore: Chore): boolean {
@@ -85,9 +67,15 @@ function foundNothing(state: SimulationState, chore: Chore): boolean {
     case 'removeBodies':
     case 'thinPlanting':
     case 'rescape':
+    case 'resetHardscape':
       return true;
     case 'trimPlants':
       return isPlantableSize(chore.targetSize) && (chore.plantId === undefined || state.plants.some(({ id }) => id === chore.plantId));
+    case 'setDevice':
+      return standSo(state.equipment[chore.device] ?? {}, chore.settings);
+    case 'setRoom':
+    case 'setTap':
+      return standSo(state.environment, chore.settings);
     case 'feed':
       return state.fish.length === 0 && !('amount' in chore) && askedOf(chore) > 0;
     default:

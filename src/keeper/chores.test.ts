@@ -6,11 +6,10 @@ import {
   floorCover,
   getDkh,
   isOvergrown,
-  resetHardscape,
   type Action,
   type SimulationState,
 } from '../simulation/index.js';
-import { doChore, type Chore, type Device } from './index.js';
+import { KEEPER_HOUR, doChore, runForward, type Chore, type Device } from './index.js';
 
 const act = (state: SimulationState, chore: Chore): SimulationState => doChore(state, chore).state;
 
@@ -25,7 +24,7 @@ describe('a rescape', () => {
     const scaped = adding(filmed, 5, { type: 'addPlant', species: 'java_fern' });
     const after = act(scaped, { type: 'rescape' });
 
-    expect(after.equipment.hardscape.items).toEqual(resetHardscape(scaped).equipment.hardscape.items);
+    expect(after.equipment.hardscape.items).toEqual(items);
     expect(after.plants.map(({ id }) => id)).toEqual([scaped.plants[1]!.id, scaped.plants[3]!.id]);
     expect(after.resources.surfaceComammox).toBeLessThan(scaped.resources.surfaceComammox);
   });
@@ -40,6 +39,7 @@ describe('a water change with water of another hardness', () => {
 
     expect(getDkh(after.resources.kh, after.resources.water)).toBeCloseTo((getDkh(kh, water) + 20) / 2, 10);
     expect(after.environment).toBe(tank.environment);
+    expect(after.logs.at(-1)!.message).toContain('20 dKH');
   });
 
   it('hands back the tank untouched, with the reason, when the engine refuses', () => {
@@ -90,6 +90,13 @@ describe('a thinning', () => {
 });
 
 describe('a switch-off', () => {
+  it('is on the log as it goes off and as it comes back', () => {
+    const tank = createSimulation({ tankCapacity: 75 }, 1);
+    const { state } = runForward(tank, { keeper: { schedule: [{ on: 1, action: { type: 'switchOff', device: 'filter', hours: 3 } }] }, days: 2 });
+    const told = state.logs.filter(({ source }) => source === 'user').map(({ tick, message }) => [tick, message]);
+    expect(told).toEqual([[KEEPER_HOUR, 'Switched the filter off'], [KEEPER_HOUR + 3, 'Switched the filter on']]);
+  });
+
   it('leaves the readings of the device already those of one that is off', () => {
     const lit = {
       ...createSimulation({
@@ -126,6 +133,8 @@ describe('a chore that changes nothing', () => {
     }
     expect(refused(empty, { type: 'trimPlants', targetSize: 0 })).toBe(true);
     expect(refused(empty, { type: 'trimPlants', targetSize: 50, plantId: 'gone' })).toBe(true);
+    expect(refused(empty, { type: 'setDevice', device: 'heater', settings: { wattage: -5 } })).toBe(true);
+    expect(refused(empty, { type: 'setTap', settings: { tapKh: NaN } })).toBe(true);
     for (const hours of [0, -1, 2.5, NaN]) expect(refused(empty, { type: 'switchOff', device: 'filter', hours })).toBe(true);
   });
 
@@ -140,6 +149,8 @@ describe('a chore that changes nothing', () => {
       { type: 'topOff' },
       { type: 'sellFry' },
       { type: 'rescape' },
+      { type: 'setDevice', device: 'heater', settings: { targetTemperature: empty.equipment.heater.targetTemperature } },
+      { type: 'setRoom', settings: { roomTemperature: empty.environment.roomTemperature } },
     ];
     expect(idle.filter((chore) => refused(empty, chore))).toEqual([]);
   });

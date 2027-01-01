@@ -1,13 +1,14 @@
-import type { ActionType, Equipment, SimulationState } from '../index.js';
+import type { ActionType, DeviceId, SimulationState } from '../index.js';
 import type { Chore, History, Keeper } from '../keeper/index.js';
 import type { JudgedHour } from './run/day.js';
 import type { Days } from './run/days.js';
 import type { LastHour } from './run/hour.js';
 
-/** Everything fitted to a tank that has settings of its own. The bed and the scape are built instead. */
-export type DeviceId = Exclude<keyof Equipment, 'substrate' | 'hardscape'>;
+export type { DeviceId };
 export type BuildId = 'placeHardscape' | 'liftHardscape' | 'bed' | 'size';
-export type VerbId = ActionType | BuildId;
+/** The verbs with a hand of the same name. The rest are a device's, a build's, or only a keeper's. */
+export type CareId = Exclude<ActionType, 'setDevice' | 'setRoom' | 'setTap' | 'placeHardscape' | 'liftHardscape' | 'resetHardscape' | 'layBed'>;
+export type VerbId = CareId | BuildId;
 export type HandId = VerbId | DeviceId;
 
 /** A hand held over the tank: what it is about to do, and how. Plain data. */

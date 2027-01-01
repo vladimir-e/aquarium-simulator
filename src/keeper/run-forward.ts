@@ -62,7 +62,7 @@ export function openKeeper(
       const result = doChore(state, action);
       const alreadyOut =
         action.type === 'switchOff' && outages.includes(action.device) && !state.equipment[action.device].enabled && isOutage(action.hours);
-      const mark = { tick: state.tick, type: action.type, message: result.message };
+      const mark: Mark = { tick: state.tick, type: action.type, message: result.message, ...('device' in action && { device: action.device }) };
       if (result.state !== state) onChore(mark, false);
       else if (result.refused && !alreadyOut) onChore(mark, true);
       state = result.state;

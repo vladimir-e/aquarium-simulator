@@ -18,6 +18,11 @@ describe('measured', () => {
     expect(text.message).toBe('Water change: 50% (removed {0}, added {1}) at {2}');
     expect(text.quantities).toEqual([liters(12), liters(12.5), celsius(20)]);
   });
+
+  it('takes in a line with its own quantities, read where they stood', () => {
+    const warmed = measured`${celsius(20)} → ${celsius(25)}`;
+    expect(logText(measured`${liters(1)}: ${warmed}, ${liters(2)}`)).toBe('1.0 L: 20.0°C → 25.0°C, 2.0 L');
+  });
 });
 
 describe('logText', () => {

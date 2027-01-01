@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { KEEPER_HOUR, SAMPLE_HOUR, doChore, historyOf, type Chore, type ScheduleEntry } from '../../keeper/index.js';
+import { KEEPER_HOUR, SAMPLE_HOUR, historyOf, runForward, type Chore, type ScheduleEntry } from '../../keeper/index.js';
 import { PRESETS } from '../../presets/index.js';
 import { freshTank } from '../grow/fresh.js';
 import { handled } from '../tank/tank.js';
@@ -53,10 +53,22 @@ describe('the record', () => {
       if (device === 'lid') continue;
       const { equipment } = TANK.state;
       const state = { ...TANK.state, equipment: { ...equipment, [device]: { ...equipment[device], enabled: true } } };
-      const { message } = doChore(state, { type: 'switchOff', device });
-      const history = { ...TANK.history, chores: [{ tick: 0, type: 'switchOff' as const, message }] };
+      const { history } = runForward(state, { keeper: { schedule: [{ every: 1, action: { type: 'switchOff', device } }] }, days: 1 });
       expect(deedsOf({ history, done: [] })[0]!.hand).toBe(device);
     }
+  });
+
+  it('files what else a keeper can set or build under a name of its own', () => {
+    const chores: Chore[] = [
+      { type: 'setDevice', device: 'heater', settings: { targetTemperature: 21 } },
+      { type: 'setRoom', settings: { roomTemperature: 15 } },
+      { type: 'setTap', settings: { tapKh: 9 } },
+      { type: 'layBed', bed: 'none' },
+    ];
+    const { history } = runForward(TANK.state, { keeper: { schedule: chores.map((action) => ({ every: 1, action })) }, days: 1 });
+    const deeds = deedsOf({ history, done: [] });
+    expect(deeds.map(({ hand }) => hand)).toEqual(['heater', 'room', 'tap', 'bed']);
+    expect(deeds.every(({ title }) => title.length > 0)).toBe(true);
   });
 
   it('tells a device switched off from one never fitted', () => {

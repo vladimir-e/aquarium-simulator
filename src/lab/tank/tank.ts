@@ -10,7 +10,7 @@ import { handedDays, joinDays, noDays } from '../run/days.js';
 import { handedOn } from '../run/hour.js';
 import { KEPT_SAMPLES } from '../run/sampling.js';
 
-/** Entries of the engine's log a tank is carried with. Nothing here reads them, and all of them cross to the worker and back with every beat. */
+/** Entries of the engine's log a tank is carried with. The lab and the readings find the deaths in them; all of them cross to the worker and back with every beat. */
 export const KEPT_LOGS = 100;
 
 const names = new WeakMap<LabTank, string>();
@@ -68,7 +68,7 @@ export function handled(tank: LabTank, reach: Reach): LabTank {
 }
 
 /** Bump when the shape of a saved tank changes. What the engine keeps in one has its own version beside it. */
-export const SAVE_VERSION = 13;
+export const SAVE_VERSION = 14;
 
 export interface SavedTank {
   save: number;
