@@ -41,7 +41,7 @@ export type { LogEntry, LogSeverity, LogEvent, LogQuantity, LogText, QuantityFor
 export type { RngState } from './core/rng.js';
 
 // Temperature
-export { consistentHour, thermalPace, type ThermalPace, type ThermalParams } from './core/kinetics.js';
+export { thermalPace, type ThermalPace, type ThermalParams } from './core/kinetics.js';
 
 // Species
 export type {
@@ -182,6 +182,7 @@ export {
   decomposePools,
   filterFlush,
   owedPaid,
+  nitrifyAtRest,
   nitrifyTank,
   secondStep,
   unionizedAmmoniaFraction,

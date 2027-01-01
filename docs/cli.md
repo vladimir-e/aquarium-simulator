@@ -132,7 +132,7 @@ The presets are `bare`, `starter-kit`, `aquascape-start`, `community` (the defau
 
 KH is stored signed, negative once acid has outrun the buffer: `observe` shows it as a test kit would, 0, while the `kh` trace field and the scenario reading keep the sign as diagnostics. A trace's fields are the readings a [history](https://docs.fishroom.app/concepts/the-keeper/#history) records, by id, in the engine's units.
 
-Durations accept `5d`, `48h`, or a bare integer (hours). `config set` holds a tunable to the range its `*ConfigMeta` declares. Where anything is planted, `observe` reads the planting's budget: its mean reserve on the Plants line, and on the Nutrients line the store running its Droop limit lowest, % full, with what the plants go short of in the water and the bed.
+Durations accept `5d`, `48h`, or a bare integer (hours). `config set` holds a tunable to the range its `*ConfigMeta` declares. Where anything is planted, `observe` reads the planting's budget: its mean reserve on the Plants line, and on the Nutrients line the store running its Droop limit lowest, % full, with nitrate once it stands past its alert's line, or else what the plants go short of in the water and the bed.
 
 ## Add-my-Pet entries
 

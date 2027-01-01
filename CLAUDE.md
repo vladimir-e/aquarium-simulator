@@ -20,7 +20,7 @@ This project follows documentation-driven development:
 | Module | What it is | Imports |
 |---|---|---|
 | `src/simulation` | The engine: state, a tick, actions. `createSimulation` makes one thing, a new empty tank; life goes in by action | nothing of the others |
-| `src/readings` | Every figure read off a tank, each defined once: a name, a unit, a function of state and config; and the bands they are judged by | the engine, through its `index.js` |
+| `src/readings` | Every figure read off a tank, each defined once: a name, a unit, a function of state and config; what they say together (a tank cycled, a planting short of something); and the bands they are judged by | the engine, through its `index.js` |
 | `src/keeper` | Carries a tank forward under a schedule, and records the history of its run | the engine and the readings, through theirs |
 | `src/presets` | The tanks to open: recipes the engine grows by running forward, and the grown states saved beside them | the engine and the keeper, through theirs |
 | `src/cli`, `src/ui` | Built on all four | anything below them, internals included |

@@ -7,10 +7,12 @@ import {
   guildPopulation,
   headCount,
   HEALTHY_CONDITION,
+  runHour,
   sizeOf,
   type SimulationState,
 } from '../simulation/index.js';
 import { runForward, type Chore, type Keeper } from '../keeper/index.js';
+import { isCycled } from '../readings/index.js';
 import { PRESETS, growPreset, openPreset, type PresetId, type Recipe } from './index.js';
 import { presetOf } from './roster.js';
 
@@ -27,6 +29,8 @@ const stocked = ({ life }: Recipe): number => life.filter(({ action }) => action
 
 const nitrifiers = ({ resources }: SimulationState): number =>
   guildPopulation(resources, 'aob') + guildPopulation(resources, 'nob');
+
+const cycled = (state: SimulationState): boolean => isCycled(state, runHour(state), DEFAULT_CONFIG);
 
 describe('a recipe', () => {
   it('is plain data, the same after a trip through JSON', () => {
@@ -112,6 +116,17 @@ describe('what each preset promises', () => {
       expect(resources.nitrite).toBeLessThan(trace);
     }
   );
+
+  it.each(['community', 'low-tech-planted', 'nano-shrimp', 'overcrowded'] as const)('the %s tank stays cycled every hour of a week', (id) => {
+    const { state, keeper } = openPreset(id);
+    const verdicts = [cycled(state)];
+    runForward(state, { keeper, config: DEFAULT_CONFIG, days: 7, observe: (hour) => verdicts.push(cycled(hour)) });
+    expect(verdicts).not.toContain(false);
+  });
+
+  it('the high-tech tank opens uncycled, its plants taking the ammonia first', () => {
+    expect(cycled(openPreset('high-tech').state)).toBe(false);
+  });
 
   it('the bare tank is new and empty', () => {
     const { tick, fish, plants, colonies } = openPreset('bare').state;

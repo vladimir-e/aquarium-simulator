@@ -44,6 +44,7 @@ import {
   nitrogenCycleDefaults,
 } from '../config/nitrogen-cycle.js';
 import {
+  consistentHour,
   hourlyDraw,
   KELVIN,
   levelInside,
@@ -853,6 +854,23 @@ export const nitrifyTank = (
   oxygen: number,
   quarters = colonyQuarters(state, config)
 ): Nitrified => nitrify(nitrifierWater(state.resources), state.resources, quarters, oxygen, config.nitrogenCycle);
+
+/**
+ * The hour of the tank's nitrifiers once its ammonia has come to rest: `load` mg
+ * of it arriving each hour, and standing at the level where they take just that.
+ * They have to be able to, or it never does.
+ */
+export function nitrifyAtRest(state: SimulationState, load: number, config: TunableConfig, oxygen: number): Nitrified {
+  const quarters = colonyQuarters(state, config);
+  return consistentHour(
+    0,
+    (standing) => ({
+      standing,
+      ...nitrifyTank({ ...state, resources: { ...state.resources, ammonia: standing + load } }, config, oxygen, quarters),
+    }),
+    ({ standing, ammoniaConsumed }) => standing + load - ammoniaConsumed
+  );
+}
 
 /** What the tank's nitrifiers do to it over this `hour` of theirs, in these `quarters`. */
 export function nitrification(

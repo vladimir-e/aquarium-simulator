@@ -12,6 +12,7 @@ import {
   freeAmmoniaPpm,
   unionizedAmmoniaFraction,
   nitrification,
+  nitrifyAtRest,
   nitrifyTank,
   nitrifierPace,
   calculateMaxBacteria,
@@ -1187,6 +1188,18 @@ describe('getMassFromPpm', () => {
     const water = 40;
     const ppm = getPpm(mass, water);
     expect(getMassFromPpm(ppm, water)).toBeCloseTo(mass, 10);
+  });
+});
+
+describe('nitrifyAtRest', () => {
+  it('is the hour that takes just what arrives, whatever ammonia the tank holds', () => {
+    const tank = colonised(createSimulation({ tankCapacity: 100 }));
+    for (const load of [0, 0.1, 1]) {
+      for (const ammonia of [0, 50]) {
+        const held = produce(tank, (draft) => void (draft.resources.ammonia = ammonia));
+        expect(nitrifyAtRest(held, load, DEFAULT_CONFIG, AIR_SATURATED_O2).ammoniaConsumed).toBeCloseTo(load, 4);
+      }
+    }
   });
 });
 

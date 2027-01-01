@@ -63,6 +63,7 @@ export {
   colonyHour,
   colonyRates,
   nitrify,
+  nitrifyAtRest,
   nitrifyTank,
   secondStep,
   shear,

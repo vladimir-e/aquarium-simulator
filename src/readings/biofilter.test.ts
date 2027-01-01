@@ -72,7 +72,30 @@ describe('a cycled tank', () => {
     expect(cycled(holding(empty, { comammox: 1e-9, nob: 1e-9 }))).toBe(false);
   });
 
-  it('is not one whose colonies take more than is harmless to clear its load', () => {
+  const keptAlkaline = (state: SimulationState): SimulationState =>
+    produce(state, ({ resources }) => void (resources.kh = getKhMass(15, resources.water)));
+
+  it('is not one whose colonies could take its load, but only off more ammonia than is harmless to what lives there', () => {
+    const shrimp = applyAction(empty, { type: 'addColony', species: 'cherry_shrimp', count: 10 }).state;
+    const fed = keptAlkaline(fedWith(3, shrimp));
+    expect(cycled(holding(fed, { nitrosomonas: 0.11, nob: 0.9 }))).toBe(false);
+    expect(cycled(holding(fed, { nitrosomonas: 0.3, nob: 0.9 }))).toBe(true);
+  });
+
+  it('is judged on a meal by the day it releases over, not by its first hour kept up', () => {
+    const grown = (state: SimulationState): SimulationState => holding(state, { nitrosomonas: 0.4, nob: 0.5 });
+    const wasted = (grams: number): SimulationState => produce(empty, (draft) => void (draft.resources.waste = atRecipe(grams, config)));
+    const released = (state: SimulationState): number =>
+      runHour(state, config).transfers.reduce((mg, { resource, source, delta }) => (resource === 'ammonia' && source === 'decomposition' ? mg + (delta as number) : mg), 0);
+
+    const meal = fedWith(3);
+    const lasting = wasted(released(meal) / released(wasted(1)));
+    expect(released(lasting)).toBeCloseTo(released(meal), 1);
+    expect(cycled(grown(meal))).toBe(true);
+    expect(cycled(grown(lasting))).toBe(false);
+  });
+
+  it('is not one whose colonies are too few for its load', () => {
     const fed = fedWith(5);
     const colonies = { comammox: 0.05, nob: 0.9 };
     expect(cycled(holding(empty, colonies))).toBe(true);

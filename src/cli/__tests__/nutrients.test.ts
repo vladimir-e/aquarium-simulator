@@ -1,6 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import { produce } from 'immer';
-import { DEFAULT_CONFIG, createSimulation, getSubstrateNutrients, type PlantSpecies, type SimulationState } from '../../simulation/index.js';
+import {
+  DEFAULT_CONFIG,
+  alertLines,
+  createSimulation,
+  getSubstrateNutrients,
+  type PlantSpecies,
+  type SimulationState,
+} from '../../simulation/index.js';
 import type { Nutrient } from '../../simulation/config/index.js';
 import { withStores } from '../../simulation/tests/plant.js';
 import { stock } from '../../simulation/tests/stocking.js';
@@ -65,11 +72,18 @@ describe('what is said of the nutrients', () => {
   it('says what the bed lacks beside what the water does, where something roots in it', () => {
     expect(said({ bed: 0 })).toBeNull();
     expect(said({ species: 'amazon_sword', bed: 0 })).toBe('bed empty');
+    expect(said({ species: 'amazon_sword', bed: 0.01, stores: { nitrate: 0 } })).toBe('bed short');
     expect(said({ species: 'amazon_sword', isBare: true })).toBe('no bed');
     expect(said({ species: 'amazon_sword', bed: 0, water: {} })).toBe('nothing dosed · bed empty');
   });
 
-  it('puts nitrate past the level that harms before any shortage', () => {
+  it('says nitrate is high before any shortage', () => {
     expect(said({ water: { nitrate: 1000 } })).toBe('NO₃ high');
+  });
+
+  it('calls nitrate high past the line its alert fires at', () => {
+    const line = alertLines({ fish: [], colonies: [] }).nitrate;
+    expect(said({ water: { ...RICH, nitrate: 0.99 * line } })).toBeNull();
+    expect(said({ water: { ...RICH, nitrate: 1.01 * line } })).toBe('NO₃ high');
   });
 });

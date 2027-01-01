@@ -2,17 +2,16 @@ import {
   AMMONIA_OXIDISERS,
   HOURS_PER_DAY,
   alertLines,
-  consistentHour,
   freeAmmoniaPpm,
   getPh,
   getPpm,
   lostShare,
+  nitrifyAtRest,
   nitrifyTank,
   poolShares,
   secondStep,
   unionizedAmmoniaFraction,
   type Hour,
-  type Nitrified,
   type Nitrifier,
   type SimulationState,
   type TunableConfig,
@@ -49,8 +48,9 @@ function ammoniaLoad(hour: Hour, config: TunableConfig): number {
  * A tank at its nitrite peak fails on the toxins, and one left unfed until its
  * bed is spent on the turnover. Nothing has to be arriving.
  */
-export function isCycled({ resources, ...tank }: SimulationState, hour: Hour, config: TunableConfig): boolean {
-  const lines = alertLines(tank);
+export function isCycled(state: SimulationState, hour: Hour, config: TunableConfig): boolean {
+  const { resources } = state;
+  const lines = alertLines(state);
   if (freeAmmoniaPpm(resources) >= lines.ammonia || getPpm(resources.nitrite, resources.water) >= lines.nitrite) return false;
 
   const { living, oxygen } = hour;
@@ -62,16 +62,13 @@ export function isCycled({ resources, ...tank }: SimulationState, hour: Hour, co
   if (Math.min(ofAmmonia, ofNitrite) < LEAST_TURNOVER_PPM) return false;
 
   const load = ammoniaLoad(hour, config);
-  const standingAt = (ammonia: number): Nitrified =>
-    nitrifyTank({ ...living, resources: { ...living.resources, ammonia: ammonia + load, nitrite: lines.nitrite * water } }, config, oxygen);
   const ammoniaLine = (lines.ammonia / unionizedAmmoniaFraction(getPh(living.resources), temperature)) * water;
-  if (standingAt(ammoniaLine).ammoniaConsumed < load) return false;
+  const standingAt = (ammonia: number): SimulationState => ({
+    ...living,
+    resources: { ...living.resources, ammonia, nitrite: lines.nitrite * water },
+  });
+  if (nitrifyTank(standingAt(ammoniaLine + load), config, oxygen).ammoniaConsumed < load) return false;
 
-  // Ammonia over the level the load is worked at would feed the nitrite oxidisers more than ever arrives.
-  const { nitriteConsumed, nitriteProduced } = consistentHour(
-    Math.min(resources.ammonia, ammoniaLine),
-    (ammonia) => ({ ammonia, ...standingAt(ammonia) }),
-    ({ ammonia, ammoniaConsumed }) => ammonia + load - ammoniaConsumed
-  );
+  const { nitriteConsumed, nitriteProduced } = nitrifyAtRest(standingAt(0), load, config, oxygen);
   return nitriteConsumed >= nitriteProduced;
 }

@@ -1,7 +1,7 @@
-import { tick, type SimulationState, type TunableConfig } from '../simulation/index.js';
+import { HOURS_PER_DAY, tick, type SimulationState, type TunableConfig } from '../simulation/index.js';
 import { doChore, switchOn } from './chores.js';
 import { emptyHistory, sampleInto, type History, type Mark } from './history.js';
-import { HOURS_PER_DAY, KEEPER_HOUR, isDue, isOut, isOutage, switchedDevices, type Keeper } from './schedule.js';
+import { KEEPER_HOUR, isDue, isOut, isOutage, switchedDevices, type Keeper } from './schedule.js';
 import { tally } from './tallies.js';
 
 /** Mid-afternoon, lights on — when a keeper reaches for the test kit, before the day's chores. */
