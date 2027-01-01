@@ -68,7 +68,7 @@ difference: what a keeper did before the hour ran has a row of its own, and so
 has what roots took from the bed.
 
 Transfers are not kept in a history. A state holds its own draws, so the hours
-after a stored one are replayed from it, given the same config and the same acts,
+after a stored one are replayed from it, given the same acts,
 and come out as they were with their transfers.
 
 ## The state is replaced, never edited

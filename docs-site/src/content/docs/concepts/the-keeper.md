@@ -92,7 +92,7 @@ is already too much for the fullest of them. Grown and kept on others, by
 
 ## Running forward
 
-`runForward` takes a tank, a keeper, a config and a length — some days, or until a
+`runForward` takes a tank, a keeper and a length — some days, or until a
 tick — and returns two things.
 
 | Returned | What it is |
@@ -106,7 +106,7 @@ An hour no day has, or a period under a day, throws: no tank could run it.
 tank they take on, it answers with what they do to it before each hour.
 
 ```ts
-import { createSimulation, DEFAULT_CONFIG } from 'aquarium-simulator';
+import { createSimulation } from 'aquarium-simulator';
 import { runForward, type Keeper } from 'aquarium-simulator/keeper';
 
 const keeper: Keeper = {
@@ -119,7 +119,6 @@ const keeper: Keeper = {
 
 const { state, history } = runForward(createSimulation({ tankCapacity: 60 }), {
   keeper,
-  config: DEFAULT_CONFIG,
   days: 90,
 });
 

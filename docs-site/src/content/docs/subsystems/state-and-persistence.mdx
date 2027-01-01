@@ -21,8 +21,7 @@ it was handed, so the state a tick began with is still readable when it ends.
 | The random seam | <Badge text="settled" variant="success" /> | Seed and counter as a pair rather than a generator, because a pair serializes. `Math.random` appears nowhere in the source. |
 | Tank-unique ids | <Badge text="settled" variant="success" /> | Cut from a stream position that is never revisited, so an id is unique within its tank by construction. |
 | A new tank | <Badge text="settled" variant="success" /> | Construction makes one thing: a tank fitted out, filled at the tap and empty. Life goes in by action, and an established tank is one that has been run. |
-| Construction refusal | <Badge text="settled" variant="success" /> | A non-finite number anywhere in the config throws. Every threshold in the engine is a comparison and `NaN` fails all of them, so one that gets in is never noticed and never leaves. |
-| Declared ranges | <Badge text="settled" variant="success" /> | Every tunable declares its bounds beside its label and unit, and a test walks every leaf — a new tunable without a range is a caught defect, not a silent one. |
+| Construction refusal | <Badge text="settled" variant="success" /> | A non-finite number anywhere in what a tank is built from throws. Every threshold in the engine is a comparison and `NaN` fails all of them, so one that gets in is never noticed and never leaves. |
 | Versioned saves | <Badge text="settled" variant="success" /> | One integer for a stored tank, no migration shims. A mismatch discards the stored tank rather than reading old numbers under new meanings. |
 | Nitrogen-cycle bounds | <Badge text="scaffolding" variant="caution" /> | The one section with unbounded leaves: only its half-saturation constants, NOB's ammonia inhibition and the delivery, shedding and upkeep-oxygen constants declare a range, so a writer asking for any of the others gets nothing to hold them to. |
 | Unnamed streams | <Badge text="scaffolding" variant="caution" /> | A tank with no named seed takes one off the clock plus a count of streams opened in this process. Two tanks in separate processes have only the millisecond between them. |
@@ -101,23 +100,6 @@ Changing the kit is the same act at any age. A new bed is a fresh one, a new
 filter brings clean media, and a retuned tap changes the next water to go in,
 not the water already there.
 
-### Config validation
-
-`TunableConfig` is numbers all the way to its leaves, and each leaf declares its
-own range alongside its label and unit. The nitrogen cycle is the one section
-that only partly does: its four half-saturation constants are measured
-concentrations and carry a range, while the other eight leaves were never given
-bounds, so a writer asking for a range there gets nothing back.
-
-The CLI's `config set` checks a value against the declared range, and that it is
-a finite number on a known path.
-
-Addressing is by dotted path, and a path that does not already name a number is
-refused — a stored key nothing reads is a setting the operator only believes
-they made. A coefficient outside its declared range is one the engine was never
-solved for: a negative attenuation turns Beer–Lambert into gain and every lit
-tick after it infinite.
-
 ### Save and load
 
 `SimulationState` is plain data, and storing it belongs to the host: a stringify
@@ -128,7 +110,7 @@ tank. A tank saved at another version is discarded: there are no migration
 shims, so a change to the tree, or to what a number in it means, is breaking on
 purpose.
 
-## Key tunables
+## Key constants
 
 | Constant | Meaning | Value |
 |---|---|---|
@@ -148,5 +130,4 @@ purpose.
 
 ## Source
 
-`src/simulation/` — the state shape, construction and the draw stream;
-`src/simulation/config/` — declared ranges and the lookup `config set` checks against.
+`src/simulation/` — the state shape, construction and the draw stream.

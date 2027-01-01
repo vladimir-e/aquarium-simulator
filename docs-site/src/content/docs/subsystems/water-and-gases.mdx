@@ -24,7 +24,7 @@ wherever something needs it, as is the carbon the KH binds as bicarbonate.
 | Oxygen limits every aerobic path | <Badge text="settled" variant="success" /> | One Monod factor per process, each quoting its own half-saturation, so demand falls with supply. Fish, eggs, flora, rot and both guilds share one solve, so together they never take more than the water and the air offer. A fish's and a flora's factor is its oxygen pace ω, which limits what it takes in and burns, never the upkeep it owes. |
 | Gas exchange | <Badge text="settled" variant="success" /> | Two-film theory: both gases cross at one law, either way, in proportion to their gap from saturation. The rate rises with flow at every turnover and never switches off, and the hour is integrated exactly, so a steady source levels off where it escapes as fast as it comes in, at any rate. |
 | Saturation vs temperature | <Badge text="settled" variant="success" /> | O₂ off the Benson & Krause fit to fresh water, CO₂ off Henry's law under air carrying the room's `roomCo2`; both fall with warmth. |
-| Film thickness and bubble transfer | <Badge text="scaffolding" variant="caution" /> | The film is measured, 1 cm/h across an aquarium nothing stirs and up to 10 under a slightly disturbed surface; which turnover stands for the top of it, `briskTurnover`, is set by hand at ten, and what overfeeding does turns on it: at 8 an overfed ordinary tank lasts 31 days before its first fish suffocates and at 15 it lasts 14, and the full tank on its usual food falls to 4.2 mg/L of oxygen and to 3.4, where the first of its fish is harmed under 3.2. The bubbles' transfer is hand-set too, between coarse bubbles' in aeration works and five times that for a fine stone's. Depth, bubble size, surface scum and the faster crossing of warm water don't enter. |
+| Film thickness and bubble transfer | <Badge text="scaffolding" variant="caution" /> | The film is measured, 1 cm/h across an aquarium nothing stirs and up to 10 under a slightly disturbed surface; which turnover stands for the top of it, `SURFACE_FILM.briskTurnover`, is set by hand at ten, and what overfeeding does turns on it: at 8 an overfed ordinary tank lasts 31 days before its first fish suffocates and at 15 it lasts 14, and the full tank on its usual food falls to 4.2 mg/L of oxygen and to 3.4, where the first of its fish is harmed under 3.2. The bubbles' transfer is hand-set too, between coarse bubbles' in aeration works and five times that for a fine stone's. Depth, bubble size, surface scum and the faster crossing of warm water don't enter. |
 | CO₂'s reactions in the film | <Badge text="settled" variant="success" /> | Hydroxide takes CO₂ inside the surface film, so water past pH 9 draws it in faster than diffusion alone would, more so under a still surface. |
 | Gases from carbon | <Badge text="settled" variant="success" /> | Both gases are read off the carbon a process moves: CO₂ at `44/12` of the carbon oxidised, oxygen at what its formula takes — `32/12` for carbohydrate's carbon, `1.456` mg a mg of a fish's reserve burned — and `0.727` mg released per mg of CO₂ fixed. Anaerobic rot breathes its carbon out without drawing any, and what it leaves dissolved takes that oxygen later. |
 | Carbon conservation | <Badge text="settled" variant="success" /> | Every organic pool, every body and the dissolved carbon — free CO₂, bicarbonate and carbonate — close per atom: carbon enters as food, injected CO₂, the tap's and the air's, dissolved rock, and stocked fish and plants, and leaves through the surface, water changes, the gravel vac and what is taken out. |
@@ -215,10 +215,10 @@ What moves KH:
 | Evaporation | concentrates | the mass stays, the water goes: topped off with tap water and a quarter changed a week, a tank settles about a tenth over its tap within the year |
 | Carbon fixed from bicarbonate | — | none: the carbon goes, its alkalinity stays |
 | Nitrogen | − or + | an equivalent, `CACO3_PER_EQUIVALENT` = `MW_CaCO3 / 2`, per proton — below |
-| Calcite rock | + or − | `calciteDissolutionRate` per rock, all but level above pH 6 and faster in acid, slowing to nothing at saturation. Past it the rock grows at `calciteGrowthShare` of that |
-| Scale | − | `calciteGrowthShare` of `calcitePrecipitationRate` per litre at twice saturation, by the square of how far past it the water stands, rock or no rock: next to nothing until several times past |
-| Driftwood | − | `tanninLeachRate` of the piece's remaining tannins per hour, at the share the pH lets dissociate around `tanninPka` |
-| Aqua soil | − or + | `bedExchangeRate` of the hardness per hour, toward an equilibrium the bed's load sets — below |
+| Calcite rock | + or − | `CALCITE_DISSOLUTION_RATE` per rock, all but level above pH 6 and faster in acid, slowing to nothing at saturation. Past it the rock grows at `CALCITE_GROWTH_SHARE` of that |
+| Scale | − | `CALCITE_GROWTH_SHARE` of `CALCITE_PRECIPITATION_RATE` per litre at twice saturation, by the square of how far past it the water stands, rock or no rock: next to nothing until several times past |
+| Driftwood | − | `TANNIN_LEACH_RATE` of the piece's remaining tannins per hour, at the share the pH lets dissociate around `TANNIN_PKA` |
+| Aqua soil | − or + | `BED_EXCHANGE_RATE` of the hardness per hour, toward an equilibrium the bed's load sets — below |
 
 Nitrogen moves KH by its charge: KH gains an equivalent for each proton a
 process takes from the water and loses one for each it releases.
@@ -241,7 +241,7 @@ past where it would come to rest.
 Aqua soil trades in the hardness KH and GH hold in common, the calcium and
 magnesium that stand with bicarbonate, so whichever runs short limits it. Free
 sites take that up and filled ones give it back. Over a fresh bed the balance
-sits near nothing, at half load at `aquaSoilHalfLoadHardness`, and it climbs
+sits near nothing, at half load at `AQUA_SOIL_HALF_LOAD_HARDNESS`, and it climbs
 past the tap as the bed fills. A bed that has loaded buffers the other way too:
 as a tank spends its KH, the soil returns some.
 
@@ -283,13 +283,6 @@ its KH keeps its GH.
 | `kh` | Tap water; calcite; a loaded soil bed; ammonia minted from organic nitrogen; nitrate the flora take | Nitrification; ammonia the flora take; driftwood; aqua soil; the old water a change removes | mg CaCO₃ |
 | `gh` | Tap water; calcite; a loaded soil bed | Aqua soil; plants; the old water a change removes | mg CaCO₃ |
 
-## Key tunables
-
-The tunables are listed in the reference under
-[Gas exchange](/reference/tunables/#gas-exchange) and
-[Water chemistry](/reference/tunables/#water-chemistry), and rot's pace and
-oxygen half-saturation under [Decomposition](/reference/tunables/#decomposition).
-
 ## Seams
 
 | Neighbour | Read | Written |
@@ -309,4 +302,4 @@ oxygen half-saturation under [Decomposition](/reference/tunables/#decomposition)
 `src/simulation/systems/` for gas exchange, `src/simulation/equipment/` for what
 the scape does to KH and GH, `src/simulation/core/` for the molecular weights,
 the saturations, the film law, the carbonate relation and the Monod and
-temperature shapes, `src/simulation/config/` for the tunables.
+temperature shapes.

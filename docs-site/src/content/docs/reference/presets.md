@@ -47,12 +47,11 @@ neglects it.
 ## Opening one
 
 ```ts
-import { DEFAULT_CONFIG } from 'aquarium-simulator';
 import { openPreset } from 'aquarium-simulator/presets';
 import { runForward } from 'aquarium-simulator/keeper';
 
 const { state, keeper } = openPreset('community');
-const later = runForward(state, { keeper, config: DEFAULT_CONFIG, days: 30 });
+const later = runForward(state, { keeper, days: 30 });
 ```
 
 Opening one reads a tank grown ahead of time and simulates nothing. It opens at

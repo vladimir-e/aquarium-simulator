@@ -36,12 +36,11 @@ A tank that has already been lived in is a preset: grown by the engine from an
 empty one, and handed over with the keeper that looks after it.
 
 ```ts
-import { DEFAULT_CONFIG } from 'aquarium-simulator';
 import { runForward } from 'aquarium-simulator/keeper';
 import { openPreset } from 'aquarium-simulator/presets';
 
 const { state, keeper } = openPreset('community');
-const later = runForward(state, { keeper, config: DEFAULT_CONFIG, days: 30 });
+const later = runForward(state, { keeper, days: 30 });
 ```
 
 ## Demo: the lab

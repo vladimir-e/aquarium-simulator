@@ -110,7 +110,7 @@ outlasts its parents. This harm takes weeks. The band is also the keeper's advic
 
 Further out, cold and heat injure a fish directly, and in days. Each species has
 an edge on either side, never inside its band, and a degree past one costs
-`coldStressSeverity` or `heatStressSeverity`. In the heat the two take turns:
+`COLD_STRESS_SEVERITY` or `HEAT_STRESS_SEVERITY`. In the heat the two take turns:
 but for the guppy's, every edge stands where supply is all but gone, so a warm
 fish starves and a hot one is injured. In the cold most fish are slowed for
 degrees before they are hurt; a neon is hurt as soon as it leaves its band.
@@ -163,7 +163,7 @@ gut holds a day of it, so a fry eats more for its weight than its parents. Both
 are counted by the energy in the food, so it eats more of a leaner one.
 Every fish wants the room left in its gut; when food runs short each takes the
 same share of its room. The gut digests first order at
-`digestionRate × σ`. A stocked fish and a hatchling arrive with empty guts and
+`DIGESTION_RATE × σ`. A stocked fish and a hatchling arrive with empty guts and
 full reserves.
 
 ### The ledger
@@ -264,7 +264,7 @@ load.
 
 Health runs the [vitality](/concepts/vitality/) step and the repair rule every
 organism shares: the fish asks a first-order share of its deficit at
-`healingRate` and its supply pace, priced at `healingCost` hours of its upkeep a point
+`ANIMAL_REPAIR.healingRate` and its supply pace, priced at `ANIMAL_REPAIR.healingCost` hours of its upkeep a point
 and paid from its reserve at the hour's oxygen; an empty reserve repairs
 nothing. A fish is sick while its damage outruns what its deficit earns and
 repairs, and it dies where that damage passes everything a whole deficit earns.
@@ -279,10 +279,10 @@ repairs, and it dies where that damage passes everything a whole deficit earns.
 | CO₂ | its load past the fish's own edge: the blood turns acid and gives up its oxygen less freely | e-fold over |
 | Oxygen | under the fish's own edge | e-fold under |
 | Temperature | under the species' cold edge or over its heat edge | °C |
-| Water level | below `waterLevelStressThreshold` of capacity | % under |
+| Water level | below `WATER_LEVEL_STRESS_THRESHOLD` of capacity | % under |
 | Flow | above the species `maxTurnover` | tank volumes/h over |
 | Starvation | maintenance the hour left unpaid, as a tank too warm or too cool leaves it | share of the hour's upkeep |
-| Age | always: `hazardSeverity × hazard` | — |
+| Age | always: `HAZARD_SEVERITY × hazard` | — |
 
 Hardiness scales stressors as `1 − hardiness`, except water quality, where it
 moves the edge, temperature, whose edges are the species' own already and only a
@@ -293,9 +293,9 @@ earns.
 
 | Benefit | Earns when | Peak |
 |---|---|---|
-| pH | inside the species range, most at its centre and nothing at its edges | `phBenefitPeak` |
-| Oxygen | rising on log scale from 4 mg/L, full from 6 | `oxygenBenefitPeak` |
-| Plants | plant power, saturating at `plantBenefitSaturationPoint` | `plantBenefitPeak` |
+| pH | inside the species range, most at its centre and nothing at its edges | `ANIMAL_PH_BENEFIT_PEAK` |
+| Oxygen | rising on log scale from 4 mg/L, full from 6 | `OXYGEN_BENEFIT_PEAK` |
+| Plants | plant power, saturating at `PLANT_BENEFIT_SATURATION_POINT` | `PLANT_BENEFIT_PEAK` |
 
 #### Water quality
 
@@ -391,7 +391,7 @@ they are born.
 
 Wear accrues with mobilisation, `dq = (q × V/V_m × s_G + h_a × τ²) ×
 mobilised / ([E_m] × V)`, and drives the hazard, `dh = q`, both diluted as
-the fish grows. The hazard damages health at `hazardSeverity`, so an old fish
+the fish grows. The hazard damages health at `HAZARD_SEVERITY`, so an old fish
 is frail and sickens first; and each hour survival keeps `e^−hazard` of
 itself. A fish dies of old age when its survival falls below the threshold it
 drew at creation, so a cohort follows its species' survival curve — half gone
@@ -405,7 +405,7 @@ hatched fish come from the same factory.
 
 A stocked fish was grown in the shop: stocking names a size in % of grown
 length — from its hatchling's up to 90, since grown length is an asymptote, and
-what its species reaches by `shopAgeDays`, seven months, where none is named — and its budget is the one its species reaches at that size fed
+what its species reaches by `SHOP_AGE_DAYS`, seven months, where none is named — and its budget is the one its species reaches at that size fed
 without limit at its mid-range temperature, its supply keeping up with its cost, its broods spent along the way. Its
 age, wear and survival are that upbringing's, whatever tank buys it. Its
 threshold is drawn under the survival it arrives with. A hatchling starts at L_b
@@ -425,8 +425,8 @@ buffer; what the males paid is milt, and goes to waste. A spawn and a hatch
 only move what the buffers and eggs hold, so neither draws any oxygen.
 
 Every buffer turns over, burned first order at its sex's rate × ω × τ. A male's
-`maleBufferTurnover` leaves him about a week of it, spent on courtship and
-gametes; a female's `femaleBufferTurnover` is far slower, and one who never
+`BUFFER_TURNOVER.male` leaves him about a week of it, spent on courtship and
+gametes; a female's `BUFFER_TURNOVER.female` is far slower, and one who never
 spawns levels off where she resorbs eggs as fast as she makes them. A neon, who
 makes many, resorbs them at a rate of her own, which leaves an unmated one an
 eighth of her weight in roe; a zebrafish carries 15 %. A starving
@@ -442,9 +442,9 @@ one rate develops it:
 
 | Rate | Per hour |
 |---|---|
-| Harm | `eggSensitivity × Σ water stressors / 100` at the species' hardiness, on the water's toxins; a carried brood's on its mother's hardiness and load, without `eggSensitivity` |
+| Harm | `EGG_SENSITIVITY × Σ water stressors / 100` at the species' hardiness, on the water's toxins; a carried brood's on its mother's hardiness and load, without `EGG_SENSITIVITY` |
 | Unmet upkeep | `(τ − ω × σ) / incubation`, laid or carried: next to nothing mid-band in airy water, most of a clutch a few degrees past either edge |
-| Predation | `eggFinding × exposure ×` the water the fish [clear](#predation) of prey an egg's length, over the tank's; none by the parents that guard it, none on a carried brood |
+| Predation | `EGG_FINDING × exposure ×` the water the fish [clear](#predation) of prey an egg's length, over the tank's; none by the parents that guard it, none on a carried brood |
 | Development | `ω × σ / incubation`, the species' age at birth at 20 °C before cold slows it |
 
 The hour's loss is drawn: a fraction of an egg due is that chance of losing a
@@ -476,12 +476,7 @@ Its remains — body and any carried brood at the fish's composition, and its gu
 — are left lying as a body, less what its surviving hunters eat of one they
 caught, by the water each clears of its like, as room allows. The others pick at a
 body with whatever room the food left in their guts, more of it the more lies
-there (`carrionHalfSaturation`).
-
-## Key tunables
-
-The tunables are listed in the reference under [Livestock](/reference/tunables/#livestock),
-the food's minerals under [Nutrients](/reference/tunables/#nutrients).
+there (`CARRION_HALF_SATURATION`).
 
 ## Seams
 
@@ -501,5 +496,4 @@ the food's minerals under [Nutrients](/reference/tunables/#nutrients).
 `src/simulation/livestock/` — the roster and its Add-my-Pet entries,
 construction, the per-tick pipeline and the clutches' and broods' step after
 it; `src/simulation/systems/` — the energy budget, metabolism, digestion, fish
-health and broods; `src/simulation/config/` — the tunables and their
-declared ranges.
+health and broods.

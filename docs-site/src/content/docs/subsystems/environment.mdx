@@ -25,7 +25,7 @@ the room — and toward a lit fixture's warmth — and water leaves for the air.
 | Concentration by evaporation | <Badge text="settled" variant="success" /> | Only water leaves: solutes are stored as mass and so concentrate with no code, and the oxygen and carbon in it concentrate until the surface trades the difference. |
 | Air over the surface | <Badge text="scaffolding" variant="caution" /> | One hand-set transfer velocity, a still room's. A fan, a draught or the splash of an outflow speeds nothing, and a damp room never condenses onto cold water. |
 | Evaporative cooling | <Badge text="missing" variant="danger" /> | The heat the vapour carries off is not taken from the water. The cooling coefficient stands for every loss at once, so an open unheated tank settles at the room's temperature rather than a degree or two under it. |
-| Lid classes | <Badge text="scaffolding" variant="caution" /> | Four hand-set shares of the open surface's vapour, outside `config/`, so no tuning session can move them. |
+| Lid classes | <Badge text="scaffolding" variant="caution" /> | Four hand-set shares of the open surface's vapour. |
 | Geometry tracks standing water | <Badge text="missing" variant="danger" /> | Depth and glass area are both derived from *capacity*. A half-drained tank is lit and colonised as if it were full. |
 | The room's air | <Badge text="scaffolding" variant="caution" /> | One CO₂ level and one humidity, held all day. Nobody comes home, opens a window or sleeps beside the tank, and the tank's own CO₂ and vapour never reach the room. |
 | Seasons and weather | <Badge text="missing" variant="danger" /> | The room's mean and the tap are constants the caller sets at construction. |
@@ -127,12 +127,6 @@ the atmosphere exactly as freely as an open one.
 Evaporation removes water alone. Every dissolved mass stays exactly where it
 was, so every ppm rises: topped off with the tap's, KH and GH creep up.
 
-## Key tunables
-
-The tunables are listed in the reference under
-[Temperature](/reference/tunables/#temperature) and
-[Evaporation](/reference/tunables/#evaporation).
-
 ## Seams
 
 | Neighbour | Read | Written |
@@ -144,10 +138,10 @@ The tunables are listed in the reference under
 | [Plants](/subsystems/plants/) · [Livestock](/subsystems/livestock/) | — | `temperature` sets a fish's and a plant's cost and supply paces; plants stand in the box's depth and fill its floor |
 | [Algae](/subsystems/algae/) | — | Capacity, the litres green water fills and the box whose glass film coats; `temperature` for its cost and supply paces; depth, for the column's mean light |
 | [Actions](/subsystems/actions/) | — | Tap temperature, KH and GH are what a water change blends toward |
-| [Alerts & logging](/subsystems/alerts-and-logging/) | — | `water` below `waterLevelStressThreshold` of capacity raises the low water-level alert |
+| [Alerts & logging](/subsystems/alerts-and-logging/) | — | `water` below `WATER_LEVEL_STRESS_THRESHOLD` of capacity raises the low water-level alert |
 | [State & persistence](/subsystems/state-and-persistence/) | — | `tank.capacity` — what the fresh bed's per-litre stocks resolve against |
 
 ## Source
 
-`src/simulation/systems/` for drift and evaporation, `src/simulation/config/` for
-their tunables, `src/simulation/core/` for the box geometry.
+`src/simulation/systems/` for drift and evaporation, `src/simulation/core/` for the
+box geometry.

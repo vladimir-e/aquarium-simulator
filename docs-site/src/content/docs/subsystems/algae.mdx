@@ -62,7 +62,7 @@ wear its coverage but are not habitat.
 | CO₂ | income | Monod on dissolved carbon at its `co2HalfSaturation`, far under any plant's, bicarbonate counted at its affinity |
 | pH | income, then harm | The plants' band helper on its own band: comfort peaks mid-band, damage starts at the edge |
 | Starvation | harm | The share of the hour's upkeep its budget left unpaid: a bloom burns fast, so it starves fast |
-| Nutrient deficiency | harm | Its Droop limit under `droopEdge` of its full stores' |
+| Nutrient deficiency | harm | Its Droop limit under `DROOP_EDGE` of its full stores' |
 
 Every harm is hardened by the kind's hardiness; income, earned on its reserve
 and stores, runs through the night.
@@ -88,7 +88,7 @@ in a month.
 Green water's cells are heavier than water and sink, `sinkingSpeed` over the
 depth of the tank: a third of the bloom a day in 150 L of still water, more in a
 shallower tank. A current lifts back a share of what lands, as it does of
-droppings, half of it at `settlingHalfTurnover`, so a filter leaves a fifth. A
+droppings, half of it at `SETTLING_HALF_TURNOVER`, so a filter leaves a fifth. A
 bloom stands only where it grows faster than that, which takes bright light, long
 days, rich water and few plants: under an ordinary lamp it runs at half its pace,
 where a sunny window or the strongest fixture takes it near its best. What
@@ -99,7 +99,7 @@ bed's mulm, or over a bare floor into the waste, and rots there into ammonia.
 
 Thriving plants' exudates reach a bloom through its budget: they lower its
 assimilation ceiling by hyperbolic inhibition on thriving leaf per litre,
-halving it where `allelopathySeverity` times that dose is 1. A held-back bloom
+halving it where `ALLELOPATHY_SEVERITY` times that dose is 1. A held-back bloom
 fixes, draws CO₂ and earns less, and takes no damage. Plants hold green water
 back twice over: they draw on the same water and cut what it fixes.
 
@@ -143,8 +143,8 @@ uncertain numbers, the sinking speed and the hand-set turnover that halves settl
 
 | Number | Tried | Most coverage in its first eight weeks |
 |---|---|---|
-| `sinkingSpeed` | `0.128` · `0.16` shipped · `0.262`, the top of the measured range | 55 % · 36 % · none, and a tint of 10 % at four months |
-| `settlingHalfTurnover` | `2` · `4` shipped · `8` | 65 % · 36 % · 2 % |
+| `sinkingSpeed` | `0.128` · `0.16` in use · `0.262`, the top of the measured range | 55 % · 36 % · none, and a tint of 10 % at four months |
+| `SETTLING_HALF_TURNOVER` | `2` · `4` in use · `8` | 65 % · 36 % · 2 % |
 
 The tap brings neither potassium nor iron, so without fertiliser the food's trace
 of them holds it back for months.
@@ -164,10 +164,9 @@ turn, so the dust dies back every two weeks while the dark lasts, too thin to
 show: the keeper sees clear water, a clean glass and no more die-backs.
 Relit, film is back at 20 % within a month.
 
-## Key tunables and traits
+## Key constants and traits
 
-The tunables are listed in the reference under [Algae](/reference/tunables/#algae)
-and the bloom optics under [Optics](/reference/tunables/#optics). The table
+The blooms run on the plants' constants. The table
 holds each kind's traits, defined beside the plant species.
 
 | Name | Meaning | Green water | Film |
@@ -175,7 +174,7 @@ holds each kind's traits, defined beside the plant species.
 | `habitat` | Where it lives | column | surfaces |
 | `growthRate` · `upkeepRate` | The paces its tissue fixes and burns at, on the plants' scale | `10` · `10` | `4` · `4` |
 | `hardiness` | Scales every harm by `1 − hardiness` | `0.4` | `0.4` |
-| `lowLight` | PAR at the bottom of its band: its rated day over a care-sheet day, and `Ik` at `saturationIrradianceFactor ×` it | `43.7` PAR | `6` PAR |
+| `lowLight` | PAR at the bottom of its band: its rated day over a care-sheet day, and `Ik` at `SATURATION_IRRADIANCE_FACTOR ×` it | `43.7` PAR | `6` PAR |
 | `nutrientDemand` | Its demand tier for potassium and iron, as a plant's | low | low |
 | Temperature · pH bands | Where its intake keeps up with its upkeep, and where pH comfort peaks and harm starts; at least as wide as every plant's | `12–34` °C · `4.5–9.5` | `12–34` °C · `4.5–9.5` |
 | `co2HalfSaturation` | Free CO₂ it fixes at half rate on | `0.11` mg/L | `0.3` mg/L |
@@ -208,5 +207,4 @@ holds each kind's traits, defined beside the plant species.
 `src/simulation/algae/` holds the kinds, their traits and habitats,
 `src/simulation/systems/` their vitality and the flora law and budget they
 share with the plants, and `src/simulation/flora/` the pass that runs them
-beside the plants; `src/simulation/config/` holds the allelopathy tunable with
-the algae's and the bloom optics with the optics.
+beside the plants.
