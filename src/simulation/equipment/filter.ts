@@ -7,12 +7,11 @@
  */
 
 import { NO_ORGANICS, scaleOrganics, type Organics } from '../core/organics.js';
+import { isPowered, type Powered } from './power.js';
 
 export type FilterType = 'sponge' | 'hob' | 'canister' | 'sump';
 
-export interface Filter {
-  /** Whether filter is running */
-  enabled: boolean;
+export interface Filter extends Powered {
   /** Filter type determines flow and surface area */
   type: FilterType;
   /** What the media have trapped, rotting where it sits */
@@ -139,8 +138,9 @@ const EXPOSED_DEBRIS: Record<FilterType, number> = { sponge: 0.8, hob: 0.1, cani
 /** What of its debris lies within the reach of what grazes in the tank. */
 export const exposedDebris = ({ type, debris }: Pick<Filter, 'type' | 'debris'>): Organics => scaleOrganics(debris, EXPOSED_DEBRIS[type]);
 
-/** L/h a filter moves as it stands: none switched off, and less than its rating the more debris its media hold. */
-export function filterFlow({ enabled, type, debris }: Omit<Filter, 'septic'>, tankCapacityLiters: number): number {
-  if (!enabled) return 0;
+/** L/h a filter moves as it stands: none without power, and less than its rating the more debris its media hold. */
+export function filterFlow(filter: Omit<Filter, 'septic'>, tankCapacityLiters: number): number {
+  if (!isPowered(filter)) return 0;
+  const { type, debris } = filter;
   return getFilterFlow(type, tankCapacityLiters) / (1 + debris.grams / (CLOGGING_LOAD * mediaVolume(type)));
 }

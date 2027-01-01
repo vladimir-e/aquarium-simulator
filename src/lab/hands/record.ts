@@ -14,8 +14,11 @@ export interface Deed {
 const named = (type: Chore['type']): { hand: Filed; title: string } =>
   type in KEEPERS_OWN ? KEEPERS_OWN[type as keyof typeof KEEPERS_OWN] : { hand: type as HandId, title: HANDS[type as HandId].name };
 
+const isSwitchOff = (set: NonNullable<Mark['set']>): boolean =>
+  set.event === 'power-cut' || (set.event === 'device-set' && set.changes.some(({ setting, to }) => setting === 'enabled' && !to));
+
 const filed = ({ type, set }: Mark): { hand: Filed; title: string } =>
-  set ? { hand: set.device, title: setsDevice(set.device, set.changes.some(({ setting, to }) => setting === 'enabled' && !to)) } : named(type);
+  set ? { hand: set.device, title: setsDevice(set.device, isSwitchOff(set)) } : named(type);
 
 /** Everything on record as done to a tank, by either, oldest first. */
 export function deedsOf({ history, done }: Pick<LabTank, 'history' | 'done'>): Deed[] {

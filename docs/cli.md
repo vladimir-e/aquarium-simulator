@@ -125,6 +125,7 @@ npx tsx src/cli/sim.ts action mediaSwap 0.5      # share of the media, all of th
 npx tsx src/cli/sim.ts action setDevice filter enabled=off    # or on
 npx tsx src/cli/sim.ts action setDevice heater targetTemperature=27 wattage=200
 npx tsx src/cli/sim.ts action setDevice light schedule=10:8    # from 10:00 for 8 h
+npx tsx src/cli/sim.ts action cutPower filter 12               # out for 12 h, then back by itself; 0 gives it back now
 npx tsx src/cli/sim.ts action setRoom roomTemperature=18 roomHumidity=40
 npx tsx src/cli/sim.ts action setTap tapKh=6 tapGh=8
 

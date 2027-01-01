@@ -2,11 +2,11 @@
  * Powerhead equipment for additional water circulation.
  */
 
+import type { Powered } from './power.js';
+
 export type PowerheadFlowRate = 240 | 400 | 600 | 850;
 
-export interface Powerhead {
-  /** Whether powerhead is running */
-  enabled: boolean;
+export interface Powerhead extends Powered {
   /** Flow rate preset in GPH (gallons per hour) */
   flowRateGPH: PowerheadFlowRate;
 }

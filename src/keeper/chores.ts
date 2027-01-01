@@ -5,15 +5,7 @@ import {
   type SimulationState,
 } from '../simulation/index.js';
 import { askedOf, foodIn } from './ration.js';
-import { isOutage, type Chore, type Device, type SwitchOff } from './schedule.js';
-
-function switchOff(state: SimulationState, { device, hours }: SwitchOff): ActionResult {
-  if (!isOutage(hours)) return { state, outcome: 'refused', message: `The ${device} goes off for whole hours, 1 or more` };
-  return applyAction(state, { type: 'setDevice', device, settings: { enabled: false } });
-}
-
-export const switchOn = (state: SimulationState, device: Device): SimulationState =>
-  applyAction(state, { type: 'setDevice', device, settings: { enabled: true } }).state;
+import type { Chore } from './schedule.js';
 
 function feed(state: SimulationState, chore: Extract<Chore, { type: 'feed' }>): ActionResult {
   return !('amount' in chore) && state.fish.length === 0
@@ -44,7 +36,6 @@ function thinPlanting(state: SimulationState): ActionResult {
 
 /** One chore done to a tank. One that changes nothing hands back the same state with the reason. */
 export function doChore(state: SimulationState, chore: Chore): ActionResult {
-  if (chore.type === 'switchOff') return switchOff(state, chore);
   if (chore.type === 'rescape') return rescape(state);
   if (chore.type === 'thinPlanting') return thinPlanting(state);
   if (chore.type === 'feed') return feed(state, chore);

@@ -13,14 +13,13 @@ import { produce } from 'immer';
 import type { Effect } from '../core/effects.js';
 import type { SimulationState } from '../state.js';
 import { calculateDoseNutrients } from '../actions/dose.js';
+import { isPowered, type Powered } from './power.js';
 
 // ============================================================================
 // Types
 // ============================================================================
 
-export interface AutoDoser {
-  /** Whether auto dosing is enabled */
-  enabled: boolean;
+export interface AutoDoser extends Powered {
   /** Dose amount in milliliters */
   doseAmountMl: number;
   /** Hour of the day it doses at, 0–23. */
@@ -90,7 +89,7 @@ export interface AutoDoserUpdateResult {
 }
 
 /**
- * Process auto doser: if enabled and at scheduled time, add nutrients.
+ * Process auto doser: if powered and at scheduled time, add nutrients.
  * Returns updated state, effects, and whether dosing occurred.
  *
  * @param state - Current simulation state
@@ -109,7 +108,7 @@ export function autoDoserUpdate(state: SimulationState): AutoDoserUpdateResult {
   }
 
   // Check if should dose
-  if (!autoDoser.enabled) {
+  if (!isPowered(autoDoser)) {
     return { state: newState, effects, dosed: false };
   }
 

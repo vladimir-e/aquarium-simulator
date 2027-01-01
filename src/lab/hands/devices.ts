@@ -9,6 +9,7 @@ import {
   MIN_FEED_G,
   POWERHEAD_FLOW_RATES,
   alertLines,
+  isPowered,
   type AutoFeeder,
   type DailySchedule,
   type DeviceSettings,
@@ -163,7 +164,7 @@ export const DEVICES: Record<DeviceId, Hand> = {
 
   light: fitting('light', {
     name: 'lamp',
-    read: ({ equipment: { light } }) => light,
+    read: ({ equipment: { light: { enabled, par, schedule } } }) => ({ enabled, par, schedule }),
     says: ({ par, schedule }: Light) => `${par} PAR, ${hourly(schedule.startHour, schedule.duration)}`,
     note: 'Plants grow on it. What they cannot use, algae will.',
     settings: (settings) => [
@@ -177,7 +178,7 @@ export const DEVICES: Record<DeviceId, Hand> = {
   airPump: fitting('airPump', {
     name: 'air pump',
     one: 'an air pump',
-    read: ({ equipment }) => equipment.airPump,
+    read: ({ equipment: { airPump } }) => ({ enabled: airPump.enabled }),
     says: () => 'on',
     note: 'Bubbles stir the surface: oxygen comes in, CO₂ goes out.',
     settings: () => [],
@@ -218,7 +219,7 @@ export const DEVICES: Record<DeviceId, Hand> = {
 
   autoFeeder: fitting('autoFeeder', {
     name: 'feeder',
-    read: ({ equipment }) => equipment.autoFeeder,
+    read: ({ equipment: { autoFeeder: { enabled, amount, startHour } } }) => ({ enabled, amount, startHour }),
     says: ({ amount, startHour }: AutoFeeder) => `${amount.toFixed(2)} g at ${hourName(startHour)}`,
     note: 'It feeds every day, hungry or not, on top of what the keeper gives.',
     settings: (settings) => [
@@ -252,7 +253,7 @@ export const DEVICES: Record<DeviceId, Hand> = {
   ato: fitting('ato', {
     name: 'top-off',
     one: 'an automatic top-off',
-    read: ({ equipment }) => equipment.ato,
+    read: ({ equipment: { ato } }) => ({ enabled: ato.enabled }),
     says: () => 'on',
     note: 'It fills the tank from the tap whenever the level drops.',
     settings: () => [],
@@ -262,7 +263,7 @@ export const DEVICES: Record<DeviceId, Hand> = {
 
   powerhead: fitting('powerhead', {
     name: 'powerhead',
-    read: ({ equipment }) => equipment.powerhead,
+    read: ({ equipment: { powerhead: { enabled, flowRateGPH } } }) => ({ enabled, flowRateGPH }),
     says: ({ flowRateGPH }: Powerhead) => `${flowRateGPH} gal/h`,
     note: 'It stirs the tank and its surface. Fish from slow water tire against it.',
     settings: (settings) => [
@@ -291,5 +292,5 @@ export const DEVICE_IDS = Object.keys(DEVICES) as DeviceId[];
 
 export const isRunning = ({ equipment }: SimulationState, device: DeviceId): boolean => {
   const fitted = equipment[device];
-  return 'enabled' in fitted ? fitted.enabled : fitted.type !== 'none';
+  return 'enabled' in fitted ? isPowered(fitted) : fitted.type !== 'none';
 };

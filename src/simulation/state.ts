@@ -7,6 +7,7 @@ import { createRng, type RngState } from './core/rng.js';
 import { NO_ORGANICS, type Organics } from './core/organics.js';
 import { calculateCo2Saturation, calculateO2Saturation } from './core/gases.js';
 import type { DailySchedule } from './core/schedule.js';
+import { POWERED_DEVICES, type Powered } from './equipment/power.js';
 import type { Filter } from './equipment/filter.js';
 import { DEFAULT_FILTER } from './equipment/filter.js';
 import type { Powerhead } from './equipment/powerhead.js';
@@ -247,9 +248,7 @@ export interface Environment {
   tapGh: number;
 }
 
-export interface Heater {
-  /** Whether the heater is installed/mounted to tank */
-  enabled: boolean;
+export interface Heater extends Powered {
   /** Currently heating (system-controlled each tick) */
   isOn: boolean;
   /** Target temperature in °C */
@@ -265,17 +264,12 @@ export interface Lid {
   type: LidType;
 }
 
-export interface AutoTopOff {
-  /** Whether ATO is enabled */
-  enabled: boolean;
-}
+export type AutoTopOff = Powered;
 
-export interface Co2Generator {
-  /** Whether CO2 injection is enabled */
-  enabled: boolean;
+export interface Co2Generator extends Powered {
   /** Bubble rate in bubbles per second (0.5-5.0) */
   bubbleRate: number;
-  /** Currently injecting CO2 (based on schedule when enabled) */
+  /** Currently injecting CO2 (based on schedule when powered) */
   isOn: boolean;
   /** CO2 injection schedule (start hour + duration) */
   schedule: DailySchedule;
@@ -622,6 +616,8 @@ export function createSimulation(config: SimulationConfig, rngSeed?: number): Si
     autoDoser: autoDoserConfig,
     autoFeeder: autoFeederConfig,
   };
+  // An outage is timed by the clock of the tank it befell, and this one's starts anew.
+  for (const device of POWERED_DEVICES) delete equipment[device].outUntil;
 
   const state: SimulationState = {
     tick: 0,

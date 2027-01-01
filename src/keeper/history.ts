@@ -1,4 +1,4 @@
-import { headCount, type DeviceSet, type LogEntry, type SimulationState } from '../simulation/index.js';
+import { headCount, type DeviceSet, type LogEntry, type PowerChange, type SimulationState } from '../simulation/index.js';
 import { READINGS, READING_IDS, type ReadingId } from '../readings/index.js';
 import type { Chore } from './schedule.js';
 import { addTallies, tally, type Tallies } from './tallies.js';
@@ -8,8 +8,8 @@ export interface Mark {
   tick: number;
   type: Chore['type'];
   message: string;
-  /** What it set on a device, as the tank's log has it. */
-  set?: DeviceSet;
+  /** What it set on a device, or did to its power, as the tank's log has it. */
+  set?: DeviceSet | PowerChange;
 }
 
 /** A run as it is read back: a column a reading, sharing its index with `ticks`, oldest first. Plain data. */

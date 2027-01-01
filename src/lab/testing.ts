@@ -151,7 +151,7 @@ export const livedOn = (tank: LabTank, hours: number): LabTank => (hours === 0 ?
 export const setTo = (tank: LabTank, device: DeviceId, settings: object): LabTank => handled(tank, { hand: device, settings: { ...(HANDS[device].start(tank.state, tank.keeper) as object), ...settings } });
 
 /** The hour that opens from a tank, its keeper seeing to it first. */
-export const hourFrom = (state: SimulationState, keeper: Keeper): LastHour => hourOf(passHour(state, openKeeper(state, keeper)));
+export const hourFrom = (state: SimulationState, keeper: Keeper): LastHour => hourOf(passHour(state, openKeeper(keeper)));
 
 export const BUSY_ID: PresetId = 'overcrowded';
 

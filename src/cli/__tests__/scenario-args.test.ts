@@ -232,9 +232,9 @@ describe('what befalls a tank once', () => {
     const events = ['--rescape=2', '--heater-off=3', '--filter-off=4:5', '--blackout=6:2', '--rescue=7:50%:8'];
     expect(scheduleOf(tweaked(nano, ...events))).toEqual([
       { on: 2, action: { type: 'rescape' } },
-      { on: 3, action: { type: 'switchOff', device: 'heater' } },
-      { on: 4, action: { type: 'switchOff', device: 'filter', hours: 5 } },
-      { on: 6, action: { type: 'switchOff', device: 'light', hours: 48 } },
+      { on: 3, action: { type: 'setDevice', device: 'heater', settings: { enabled: false } } },
+      { on: 4, action: { type: 'cutPower', device: 'filter', hours: 5 } },
+      { on: 6, action: { type: 'cutPower', device: 'light', hours: 48 } },
       { on: 7, action: { type: 'waterChange', amount: 0.5, tapKh: 8 } },
       ...chores,
     ]);
@@ -242,8 +242,8 @@ describe('what befalls a tank once', () => {
 
   it('is replaced by the same flag given again, and by no other', () => {
     expect(scheduleOf(tweaked(nano, '--filter-off=4:5', '--heater-off=3', '--filter-off=9:1'))).toEqual([
-      { on: 3, action: { type: 'switchOff', device: 'heater' } },
-      { on: 9, action: { type: 'switchOff', device: 'filter', hours: 1 } },
+      { on: 3, action: { type: 'setDevice', device: 'heater', settings: { enabled: false } } },
+      { on: 9, action: { type: 'cutPower', device: 'filter', hours: 1 } },
       ...chores,
     ]);
   });

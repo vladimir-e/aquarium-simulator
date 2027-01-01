@@ -246,6 +246,9 @@ export {
   LIGHT_PAR_OPTIONS,
   type Light,
   type LightPar,
+  isPowered,
+  type Powered,
+  type PoweredDevice,
 } from './equipment/index.js';
 
 // Hardscape
@@ -302,8 +305,10 @@ export type {
   DeviceId,
   DeviceSettings,
   DeviceSet,
+  PowerChange,
   Alteration,
   SetDeviceAction,
+  CutPowerAction,
   RoomSettings,
   SetRoomAction,
   TapSettings,

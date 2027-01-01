@@ -9,7 +9,7 @@ import {
   type Action,
   type SimulationState,
 } from '../simulation/index.js';
-import { KEEPER_HOUR, doChore, runForward, type Chore, type Device } from './index.js';
+import { doChore, type Chore } from './index.js';
 
 const act = (state: SimulationState, chore: Chore): SimulationState => doChore(state, chore).state;
 
@@ -88,31 +88,6 @@ describe('a thinning', () => {
   });
 });
 
-describe('a switch-off', () => {
-  it('is on the log as it goes off and as it comes back', () => {
-    const tank = createSimulation({ tankCapacity: 75 }, 1);
-    const { state } = runForward(tank, { keeper: { schedule: [{ on: 1, action: { type: 'switchOff', device: 'filter', hours: 3 } }] }, days: 2 });
-    const switched = (tick: number, to: boolean): object => ({ tick, event: 'device-set', device: 'filter', changes: [{ setting: 'enabled', from: !to, to }] });
-    expect(state.logs.filter(({ event }) => event === 'device-set')).toMatchObject([switched(KEEPER_HOUR, false), switched(KEEPER_HOUR + 3, true)]);
-  });
-
-  it('leaves the readings of the device already those of one that is off', () => {
-    const lit = {
-      ...createSimulation({
-        tankCapacity: 75,
-        filter: { enabled: true, type: 'canister' },
-        light: { enabled: true, par: 60, schedule: { startHour: 0, duration: 24 } },
-      }),
-      tick: 36,
-    };
-    const readings: [Device, 'flow' | 'light'][] = [['filter', 'flow'], ['light', 'light']];
-    for (const [device, reading] of readings) {
-      expect(lit.resources[reading]).toBeGreaterThan(0);
-      expect(act(lit, { type: 'switchOff', device }).resources[reading]).toBe(0);
-    }
-  });
-});
-
 describe('a chore that changes nothing', () => {
   const stocked = adding(createSimulation({ tankCapacity: 75 }, 1), 4, { type: 'addFish', species: 'neon_tetra' });
   const empty = createSimulation({ tankCapacity: 75 }, 1);
@@ -135,7 +110,8 @@ describe('a chore that changes nothing', () => {
     expect(refused(empty, { type: 'trimPlants', targetSize: 50, plantId: 'gone' })).toBe(true);
     expect(refused(empty, { type: 'setDevice', device: 'heater', settings: { wattage: -5 } })).toBe(true);
     expect(refused(empty, { type: 'setTap', settings: { tapKh: NaN } })).toBe(true);
-    for (const hours of [0, -1, 2.5, NaN]) expect(refused(empty, { type: 'switchOff', device: 'filter', hours })).toBe(true);
+    for (const hours of [-1, 2.5, NaN]) expect(refused(empty, { type: 'cutPower', device: 'filter', hours })).toBe(true);
+    expect(refused(empty, { type: 'cutPower', device: 'co2Generator', hours: 6 })).toBe(true);
   });
 
   it('is not refused for finding nothing to do', () => {
@@ -156,7 +132,6 @@ describe('a chore that changes nothing', () => {
       { type: 'removeBodies' },
       { type: 'resetHardscape' },
       { type: 'setRoom', settings: { roomTemperature: empty.environment.roomTemperature } },
-      { type: 'switchOff', device: 'co2Generator', hours: 6 },
     ];
     expect(idle.filter((chore) => refused(empty, chore))).toEqual([]);
   });

@@ -8,7 +8,7 @@ import { applyEffects, isOrganicEffect, type Effect, type EffectTier } from './c
 import { consistentHour } from './core/kinetics.js';
 import { coreSystems } from './systems/index.js';
 import { gasHours, hourEnd, isGasEffect, netSource, surfaceExchange, type Gas } from './systems/gas-exchange.js';
-import { processEquipment, writePassiveResources } from './equipment/index.js';
+import { endOutages, processEquipment, writePassiveResources } from './equipment/index.js';
 import { openFlora, type FloraBreath, type FloraProcessingResult } from './flora/index.js';
 import { openLivestock, type LivestockBreath, type LivestockProcessingResult } from './livestock/index.js';
 import { processBodies, type BodiesProcessingResult } from './livestock/bodies.js';
@@ -54,7 +54,7 @@ function applyHeld(tank: Settled, effects: Effect[]): Settled {
 }
 
 /**
- * The hour as the living tier meets it: the clock advanced, the passive
+ * The hour as the living tier meets it: the outages that are up ended, the clock advanced, the passive
  * resources recalculated off the new hour — light among them — the
  * environment's own drift and evaporation applied, and the equipment's response
  * to what they left.
@@ -66,6 +66,7 @@ function applyHeld(tank: Settled, effects: Effect[]): Settled {
  */
 export function settleEnvironment(state: SimulationState): Settled {
   const opened = produce(state, (draft) => {
+    endOutages(draft);
     draft.tick += 1;
     writePassiveResources(draft);
     draft.resources.lightByHour[draft.tick % 24] = draft.resources.light;

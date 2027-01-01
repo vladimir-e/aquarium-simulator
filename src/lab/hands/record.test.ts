@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { KEEPER_HOUR, SAMPLE_HOUR, historyOf, runForward, type Chore, type ScheduleEntry } from '../../keeper/index.js';
+import { KEEPER_HOUR, SAMPLE_HOUR, dayOf, historyOf, runForward, type Chore, type ScheduleEntry } from '../../keeper/index.js';
 import { PRESETS } from '../../presets/index.js';
 import { freshTank } from '../grow/fresh.js';
 import { handled } from '../tank/tank.js';
@@ -33,7 +33,7 @@ describe('the record', () => {
   it('holds what a hand did beside what the keeper did, by the hour', async () => {
     const schedule: ScheduleEntry[] = [
       { every: 1, action: { type: 'waterChange', amount: 0.1 } },
-      { every: 1, action: { type: 'switchOff', device: 'light' } },
+      { every: 1, action: { type: 'setDevice', device: 'light', settings: { enabled: false } } },
     ];
     const lab = labWith({ ...freshTank(ID), keeper: { schedule } }, (by, untilTick) => Promise.resolve(carryOn(by, untilTick)));
     const start = lab.getState().tanks[ID]!.state.tick;
@@ -53,7 +53,7 @@ describe('the record', () => {
       if (device === 'lid') continue;
       const { equipment } = TANK.state;
       const state = { ...TANK.state, equipment: { ...equipment, [device]: { ...equipment[device], enabled: true } } };
-      const { history } = runForward(state, { keeper: { schedule: [{ every: 1, action: { type: 'switchOff', device } }] }, days: 1 });
+      const { history } = runForward(state, { keeper: { schedule: [{ on: dayOf(state.tick), action: { type: 'cutPower', device, hours: 1 } }] }, days: 1 });
       expect(deedsOf({ history, done: [] })[0]!.hand).toBe(device);
     }
   });

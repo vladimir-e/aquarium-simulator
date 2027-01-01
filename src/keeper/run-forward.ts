@@ -1,8 +1,8 @@
 import { passHour, type PassedHour } from '../readings/index.js';
-import { HOURS_PER_DAY, type DeviceSet, type LogEntry, type SimulationState } from '../simulation/index.js';
-import { doChore, switchOn } from './chores.js';
+import { HOURS_PER_DAY, type DeviceSet, type LogEntry, type PowerChange, type SimulationState } from '../simulation/index.js';
+import { doChore } from './chores.js';
 import { emptyHistory, sampleInto, type History, type Mark } from './history.js';
-import { KEEPER_HOUR, isDue, isOut, switchedDevices, type Device, type Keeper } from './schedule.js';
+import { KEEPER_HOUR, isDue, type Keeper } from './schedule.js';
 import { tally } from './tallies.js';
 
 /** Mid-afternoon, lights on — when a keeper reaches for the test kit, before the day's chores. */
@@ -25,24 +25,21 @@ export interface Run {
   history: History;
 }
 
-const isSwitchOf = (device: Device, entry: LogEntry): boolean =>
-  entry.event === 'device-set' && entry.device === device && entry.changes.some(({ setting }) => setting === 'enabled');
+/** What an act did to a device, off the line it logged. */
+function deviceChange(entry: LogEntry | undefined): DeviceSet | PowerChange | undefined {
+  switch (entry?.event) {
+    case 'device-set':
+      return { event: entry.event, device: entry.device, changes: entry.changes } as DeviceSet;
+    case 'power-cut':
+      return { event: entry.event, device: entry.device, until: entry.until };
+    case 'power-restored':
+      return { event: entry.event, device: entry.device };
+  }
+  return undefined;
+}
 
-/** The tick a device was last switched at, by whoever did it, as far back as the tank's log goes. */
-const lastSwitched = ({ logs }: SimulationState, device: Device): number | undefined =>
-  logs.filter((entry) => isSwitchOf(device, entry)).at(-1)?.tick;
-
-/**
- * A keeper taking on a tank as it stands at `start`: what they do to it before
- * each hour runs, each chore told to `onChore` with whether it was refused.
- *
- * They bring back the devices their own outages switched off, which the tank's
- * log tells; one off since before its log begins is theirs if the schedule has
- * it out as they start. An outage on a device off for any other reason is a
- * mistake in the schedule: it is told as refused, and ends without switching it on.
- */
+/** A keeper at work: what they do to a tank before each hour runs, each chore told to `onChore` with whether it was refused. */
 export function openKeeper(
-  start: SimulationState,
   keeper: Keeper,
   onChore: (mark: Mark, refused: boolean) => void = (): void => {}
 ): (state: SimulationState) => SimulationState {
@@ -55,34 +52,15 @@ export function openKeeper(
       throw new RangeError(`keeper: a ${entry.action.type} comes round every so many whole days, 1 or more, got ${entry.every}`);
     }
   }
-  const devices = switchedDevices(keeper);
-  const outAtStart = new Set(devices.filter((device) => !start.equipment[device].enabled && isOut(keeper, device, start.tick - 1, hour)));
-
-  const isOurs = (state: SimulationState, device: Device): boolean => {
-    const since = lastSwitched(state, device);
-    return since === undefined ? outAtStart.has(device) : isOut(keeper, device, since, hour, since);
-  };
-
   return (found) => {
     let state = found;
-    for (const device of devices) {
-      if (state.equipment[device].enabled || !isOurs(state, device)) continue;
-      if (!isOut(keeper, device, state.tick, hour, lastSwitched(state, device))) state = switchOn(state, device);
-    }
     for (const entry of keeper.schedule) {
       if (!isDue(entry, state.tick, hour)) continue;
       const { action } = entry;
       const result = doChore(state, action);
-      const isMistaken = action.type === 'switchOff' && result.outcome === 'idle' && !isOurs(state, action.device);
-      const set = result.state.logs.slice(state.logs.length).find((entry) => entry.event === 'device-set');
-      const mark: Mark = {
-        tick: state.tick,
-        type: action.type,
-        message: result.message,
-        ...(set && { set: { event: set.event, device: set.device, changes: set.changes } as DeviceSet }),
-      };
-      if (result.outcome === 'done') onChore(mark, false);
-      else if (result.outcome === 'refused' || isMistaken) onChore(mark, true);
+      const set = deviceChange(result.state.logs.slice(state.logs.length).at(-1));
+      const mark: Mark = { tick: state.tick, type: action.type, message: result.message, ...(set && { set }) };
+      if (result.outcome !== 'idle') onChore(mark, result.outcome === 'refused');
       state = result.state;
     }
     return state;
@@ -101,7 +79,7 @@ export function runForward(start: SimulationState, options: RunOptions): Run {
   const end = options.days === undefined ? options.untilTick : start.tick + options.days * HOURS_PER_DAY;
   const asked = new Set(options.sampleAt);
   const history = emptyHistory();
-  const tend = openKeeper(start, keeper, (mark, refused) => {
+  const tend = openKeeper(keeper, (mark, refused) => {
     (refused ? history.refusals : history.chores).push(mark);
   });
 

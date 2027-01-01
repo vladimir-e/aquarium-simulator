@@ -1,6 +1,7 @@
 /** What the stories are told with: how a check is put, and how a tank is changed for one. */
 
-import type { Device, ScheduleEntry } from '../../keeper/index.js';
+import type { Action, PoweredDevice } from '../../simulation/index.js';
+import type { ScheduleEntry } from '../../keeper/index.js';
 import { withEvent } from '../scenarios/schedule-flags.js';
 import type { Setup } from '../scenarios/setups.js';
 import type { Check, Open } from './check.js';
@@ -74,7 +75,10 @@ export const uncut = (kept: Setup): Setup => ({
   keeper: { ...kept.keeper, schedule: kept.keeper.schedule.filter(({ action: { type } }) => type !== 'trimPlants' && type !== 'thinPlanting') },
 });
 
-export const without = (device: Device, kept: Setup): Setup => withDay(kept, { on: 1, action: { type: 'switchOff', device } });
+/** A device switched off for good, as one that fails. */
+export const offForGood = (device: PoweredDevice): Action => ({ type: 'setDevice', device, settings: { enabled: false } });
+
+export const without = (device: PoweredDevice, kept: Setup): Setup => withDay(kept, { on: 1, action: offForGood(device) });
 
 /** Growth of a population over the last 60 days of a run, a month on the month before it. */
 export const lastMonth = (life: Life, id: 'fish' | 'cherry_shrimp_mass', days: number): number =>

@@ -51,7 +51,7 @@ export function choreSays(chore: Chore, state: SimulationState): string {
       return KEEPERS_OWN[chore.type].title;
     case 'setDevice':
       return setsDevice(chore.device, 'enabled' in chore.settings && chore.settings.enabled === false);
-    case 'switchOff':
+    case 'cutPower':
       return setsDevice(chore.device, true);
     case 'scrubAlgae':
       return 'Scrub the glass';

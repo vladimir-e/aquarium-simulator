@@ -5,9 +5,9 @@
 import type { Effect } from '../core/effects.js';
 import type { SimulationState } from '../state.js';
 import { atRecipe } from '../core/organics.js';
+import { isPowered, type Powered } from './power.js';
 
-export interface AutoFeeder {
-  enabled: boolean;
+export interface AutoFeeder extends Powered {
   /** Grams of food each feeding drops. */
   amount: number;
   /** Hour of the day it feeds at, 0–23. */
@@ -25,6 +25,6 @@ export const MAX_FEED_G = 2.0;
 
 export function autoFeederUpdate(state: SimulationState): Effect[] {
   const { autoFeeder } = state.equipment;
-  if (!autoFeeder.enabled || state.tick % 24 !== autoFeeder.startHour) return [];
+  if (!isPowered(autoFeeder) || state.tick % 24 !== autoFeeder.startHour) return [];
   return [{ tier: 'active', resource: 'food', delta: atRecipe(autoFeeder.amount), source: 'auto-feeder' }];
 }

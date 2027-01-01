@@ -1,16 +1,4 @@
-import { HOURS_PER_DAY, type Action, type Equipment } from '../simulation/index.js';
-
-/** The fittings a keeper can switch off. */
-export type Device = {
-  [K in keyof Equipment]: Equipment[K] extends { enabled: boolean } ? K : never;
-}[keyof Equipment];
-
-/** A device off, and on again when its hours, whole and 1 or more, are up; for good without them. */
-export interface SwitchOff {
-  type: 'switchOff';
-  device: Device;
-  hours?: number;
-}
+import { HOURS_PER_DAY, type Action } from '../simulation/index.js';
 
 export type Chore =
   | Action
@@ -23,8 +11,7 @@ export type Chore =
   /** The youngest plants pulled until what is left fits its floor. */
   | { type: 'thinPlanting' }
   /** Every piece of hardscape lifted and set back fresh, every other plant uprooted. */
-  | { type: 'rescape' }
-  | SwitchOff;
+  | { type: 'rescape' };
 
 /** A chore done on day `from`, a tank's first when left out, and every so many whole days after it, no later than `until`; or once, on one day. */
 export type ScheduleEntry = { action: Chore } & ({ every: number; from?: number; until?: number } | { on: number });
@@ -54,19 +41,3 @@ export function lastDue(entry: ScheduleEntry, tick: number, hour: number): numbe
 }
 
 export const isDue = (entry: ScheduleEntry, tick: number, hour: number): boolean => lastDue(entry, tick, hour) === tick;
-
-export const isOutage = (hours: number | undefined): boolean => hours === undefined || (Number.isInteger(hours) && hours >= 1);
-
-/** Whether the schedule has a device switched off through the hour `tick` begins, by an outage that fell due no earlier than `since`. */
-export function isOut({ schedule }: Keeper, device: Device, tick: number, hour: number, since = -Infinity): boolean {
-  return schedule.some((entry) => {
-    const { action } = entry;
-    if (action.type !== 'switchOff' || action.device !== device || !isOutage(action.hours)) return false;
-    const due = lastDue(entry, tick, hour);
-    return due !== null && due >= since && tick - due < (action.hours ?? Infinity);
-  });
-}
-
-export const switchedDevices = ({ schedule }: Keeper): Device[] => [
-  ...new Set(schedule.flatMap(({ action }) => (action.type === 'switchOff' ? [action.device] : []))),
-];

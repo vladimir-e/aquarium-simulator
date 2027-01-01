@@ -134,11 +134,11 @@ export function parseScheduleFlag(flag: string, value: string | undefined): Sche
 
 /** What befalls a tank once, as against a chore its keeper does. */
 const isEvent = ({ action }: ScheduleEntry): boolean =>
-  action.type === 'switchOff' || action.type === 'rescape' || 'tapKh' in action;
+  action.type === 'cutPower' || action.type === 'setDevice' || action.type === 'rescape' || 'tapKh' in action;
 
 /** The flag that sets an entry. */
 export function flagOf({ action }: ScheduleEntry): string {
-  if (action.type === 'switchOff') return action.device === 'light' ? 'blackout' : `${action.device}-off`;
+  if (action.type === 'cutPower' || action.type === 'setDevice') return action.device === 'light' ? 'blackout' : `${action.device}-off`;
   if ('tapKh' in action) return 'rescue';
   return (
     SCHEDULE_FLAG_NAMES.find((flag) => {
@@ -148,9 +148,9 @@ export function flagOf({ action }: ScheduleEntry): string {
   );
 }
 
-/** Whether the days after an entry are worth reading: a chore done once, or an outage with an end. */
+/** Whether the days after an entry are worth reading: a chore done once, or an outage. */
 export const isWatched = (entry: ScheduleEntry): entry is ScheduleEntry & { on: number } =>
-  'on' in entry && (!isEvent(entry) || (entry.action.type === 'switchOff' && entry.action.hours !== undefined));
+  'on' in entry && (!isEvent(entry) || entry.action.type === 'cutPower');
 
 /** The schedule with an event in it, ahead of the chores of its evening and in place of one the same flag set before. */
 export function withEvent(schedule: Schedule, event: ScheduleEntry): Schedule {

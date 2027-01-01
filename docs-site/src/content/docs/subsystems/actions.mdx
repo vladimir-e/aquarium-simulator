@@ -79,6 +79,7 @@ diverge the moment their keepers act differently.
 | Add colony | species, head count | that many fed snails or shrimp, joining a colony already there at the mean of the two conditions and loads | unknown species, not a whole number of 1 or more, or the physical mass ceiling reached |
 | Remove colony | species, a share in `(0, 1]`, all of it by default | that share of the colony picked out, taken from the tank | no such colony, or a share outside its range |
 | Set a device | which one, and the settings to change | those settings; a filter of another type comes with fresh media | no such device or setting, a value the device cannot have, or nothing to change |
+| Cut a device's power | which one, and whole hours | the device out for that long, its settings as they were | no such device, one switched off, hours not whole or under 0, or out for as long already |
 | Set the room · set the tap | the settings to change | `environment`: the room's temperature, CO₂ and humidity; the tap's temperature, KH and GH | a value out of range, or nothing to change |
 | Place hardscape | a piece's id and type | a fresh, sterile piece on the bed | unknown type, an id in use, or no slot left |
 | Lift hardscape · reset it | a piece's id · — | the piece out with the film and biofilm on it, and its patch of bed stirred · the same for every piece, each set back fresh | not found · none there |
@@ -146,6 +147,14 @@ refused takes the rest of its action with it. A setting left out is not checked,
 device built outside these can still be switched off by its power alone. A filter that
 is off leaves the media's colonies idle and dying back. The day's light catches up
 with a new lamp as [Light](/subsystems/light/#the-days-light) describes.
+
+### Cutting a device's power
+
+A power cut is an outage: the device is out for its hours and does nothing, as if
+switched off, and runs again in the hour that starts at the tick it ends, with no
+second act. What it is set to is not touched, so one switched off meanwhile stays
+off. A second cut lasts to the later of the two ends, and one of 0 hours gives the
+power back at once. A device that is switched off refuses one: there is nothing to cut.
 
 ## Key constants
 

@@ -15,6 +15,7 @@ import { addFish, removeFish, sellFry } from './fish-management.js';
 import { removeBodies } from './remove-bodies.js';
 import { addColony, removeColony } from './colony-management.js';
 import { setDevice, setRoom, setTap } from './settings.js';
+import { cutPower } from './cut-power.js';
 import { layBed, liftPiece, placePiece, resetPieces } from './scape.js';
 
 export * from './types.js';
@@ -32,6 +33,7 @@ export * from './fish-management.js';
 export * from './remove-bodies.js';
 export * from './colony-management.js';
 export * from './settings.js';
+export * from './cut-power.js';
 export * from './scape.js';
 
 /**
@@ -89,6 +91,8 @@ function dispatch(state: SimulationState, action: Action): ActionResult {
       return removeColony(state, action);
     case 'setDevice':
       return setDevice(state, action);
+    case 'cutPower':
+      return cutPower(state, action);
     case 'setRoom':
       return setRoom(state, action);
     case 'setTap':

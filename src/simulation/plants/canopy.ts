@@ -27,6 +27,7 @@ import type { Plant, Resources, SimulationState } from '../state.js';
 import { calculateFloorArea, calculateTankHeight } from '../core/geometry.js';
 import { sum } from '../core/sum.js';
 import { calculateParAtDepth, dailyLightIntegral } from '../equipment/light.js';
+import { isPowered } from '../equipment/power.js';
 import { growthFormOf, plantTraits, type PlantSpecies } from './species.js';
 import { dailyLightEdge, TISSUE_PER_RATE_UNIT } from '../systems/flora.js';
 import type { AlgaeKind } from '../algae/traits.js';
@@ -259,7 +260,7 @@ export function floorShade(plants: readonly Planted[], capacity: number): number
 export function floorLight(state: Pick<SimulationState, 'plants' | 'tank' | 'equipment' | 'algae'>): number {
   const { light } = state.equipment;
   const depth = calculateTankHeight(state.tank.capacity);
-  const landed = calculateParAtDepth(light.enabled ? light.par : 0, depth, waterExtinction(state));
+  const landed = calculateParAtDepth(isPowered(light) ? light.par : 0, depth, waterExtinction(state));
   return landed * (1 - floorShade(state.plants, state.tank.capacity));
 }
 

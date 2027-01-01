@@ -188,6 +188,10 @@ export function buildAction(type: string, args: string[]): Action {
     }
     case 'setDevice':
       return { type, device: args[0], settings: parseSettings(type, args.slice(1)) } as Action;
+    case 'cutPower': {
+      const [device, hours] = parseWords(type, ['device', 'hours'], args);
+      return { type, device, hours: Number(hours) } as Action;
+    }
     case 'setRoom':
     case 'setTap':
       return { type, settings: parseSettings(type, args) };
@@ -272,6 +276,7 @@ function printHelp(): void {
       '                             topOff, scrubAlgae, trimPlants 85, sellFry, removeBodies,',
       '                             setDevice heater targetTemperature=27 wattage=200,',
       '                             setDevice light enabled=off, setDevice light schedule=10:8,',
+      '                             cutPower filter 12,',
       '                             setRoom roomTemperature=18, setTap tapKh=6,',
       '                             layBed aqua_soil, placeHardscape driftwood my-wood,',
       '                             liftHardscape my-wood, resetHardscape)',

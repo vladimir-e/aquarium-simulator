@@ -27,19 +27,11 @@ listed, before that hour is simulated.
 | A feed by share of stock | Weighs the fish and feeds that share of their mass, big fish and small alike |
 | A thinning | Pulls the youngest plants until the planting fits its floor. A trim cuts and pulls nothing |
 | A rescape | Lifts every piece of hardscape and sets it back fresh, and uproots every other plant |
-| A switch-off | Turns a device off and back on when its hours, whole and 1 or more, are up — a filter outage, a blackout — or for good, as a heater that fails |
 
-A device stays off while any of its switch-offs lasts, so overlapping outages end
-with the last of them, and one that failed stays off until something else switches
-it on. An outage brings back only what an outage switched off: on a device the tank
-is not running, or one set off for good, it is a mistake in the schedule, counted
-among the refusals, and does not bring the device on.
-
-The keeper tells the two apart by the tank's log, which has every switch and its
-hour, so a run split in two restores what one straight through does. Where the log
-no longer goes back to the switch, a device off at the start is taken to be out if
-the schedule has it out then, so such a run must not begin inside the hours of an
-outage the tank never had.
+An outage — a filter left off overnight, a blackout — is the engine's own
+[power cut](/subsystems/actions/#cutting-a-devices-power), done once: the device comes
+back by itself. One that fails for good, as a heater does, is a device set off. An
+outage on a device that is off is a mistake in the schedule, counted among the refusals.
 
 ### A day's ration
 
@@ -106,8 +98,8 @@ tick — and returns two things.
 
 An hour no day has, or a period under a day, throws: no tank could run it.
 
-`openKeeper` is the keeper alone, for a host that runs the hours itself: given the
-tank they take on, it answers with what they do to it before each hour.
+`openKeeper` is the keeper alone, for a host that runs the hours itself: given a
+keeper, it answers with what they do to a tank before each hour.
 
 ```ts
 import { createSimulation } from 'aquarium-simulator';
@@ -117,7 +109,7 @@ const keeper: Keeper = {
   schedule: [
     { every: 1, action: { type: 'feed', pinches: 1 } },
     { every: 7, action: { type: 'waterChange', amount: 0.25 } },
-    { on: 30, action: { type: 'switchOff', device: 'filter', hours: 12 } },
+    { on: 30, action: { type: 'cutPower', device: 'filter', hours: 12 } },
   ],
 };
 
@@ -144,7 +136,7 @@ A history is a table of plain data: a row a sample, a column a reading.
 | `ticks` | When each sample was taken |
 | `readings` | A column for each reading: temperature, the nitrogen forms, gases, pH and hardness, nutrients, water level, light, food, waste, bodies and mulm, the filter's flow and its debris, both guilds of bacteria, the planting, the fish, each colony and each bloom. Null where the tank has nothing to read it off |
 | `alive` | How many of each species stood at each sample, snails and shrimp by their head count |
-| `chores` | Each chore that changed the tank, on the tick the keeper came to it, with what it set on a device |
+| `chores` | Each chore that changed the tank, on the tick the keeper came to it, with what it set on a device or did to its power |
 | `refusals` | Each chore the tank would not take, when, and the reason |
 | `tallies` | What the run added up to: its hours, deaths, births, alerts, litres of water changed, and grams of food put in by hand |
 
@@ -160,7 +152,7 @@ it stands. 300 days of hours come to a few megabytes.
 
 A chore with nothing to do — a scrub of clean glass, a feed with no fish, a sale
 with no fry — leaves no mark; one that asks for what cannot be done is always
-refused, and so is an outage on a device that was off already for another reason.
+refused.
 
 `joinHistory` puts two histories end to end, and the histories of two runs back to
 back join into the history of the one run. A tick both sampled reads as the later

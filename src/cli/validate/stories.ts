@@ -27,7 +27,7 @@ import {
 import { BETTA_NANO, breedingPair, GUPPY_PAIR, HOT, LONG_DAYS_PLANTED, LONG_DAYS_SPARSE, LOW_FLOW, OLD_TANK, SNAIL_BOOM, cycled } from '../scenarios/recipes.js';
 import { overfed, setup, type Setup } from '../scenarios/setups.js';
 import type { Life, Moment } from './life.js';
-import { first, fixed, hasFallen, lastMonth, levelsOff, on, percent, says, story, uncut, withDay, without, type Story } from './telling.js';
+import { first, fixed, hasFallen, lastMonth, levelsOff, offForGood, on, percent, says, story, uncut, withDay, without, type Story } from './telling.js';
 
 /** A 20 gal like the low-flow tank with a tap or a scape of its own, `life` days in and kept by `schedule` from there. */
 const plainTank = (id: string, tank: Partial<Recipe['tank']>, days: number, schedule: Schedule): Setup => ({
@@ -119,7 +119,7 @@ const heatedTank = (id: string, roomTemperature: number, watts: number): Setup =
 /** The evening the heater goes wrong. */
 const FAILS = 3;
 const coldRoom = heatedTank('cold-room', 15, 150);
-const heaterOff = (hours?: number): Setup => withDay(coldRoom, { on: FAILS, action: { type: 'switchOff', device: 'heater', ...(hours && { hours }) } });
+const heaterOff = (hours?: number): Setup => withDay(coldRoom, { on: FAILS, action: hours === undefined ? offForGood('heater') : { type: 'cutPower', device: 'heater', hours } });
 
 const warmRoom = heatedTank('warm-room', 22, 200);
 /** Its thermostat's contacts have welded shut: it heats whatever the water stands at. */
@@ -179,7 +179,7 @@ const RINSE_DAY = 40;
 const RINSE = { type: 'filterClean', water: 'tank' } as const;
 const wellFed = overfed(3, community);
 /** The filter off four days, the water kept airy by a pump. */
-const stoppedAired: Setup = withDay({ ...wellFed, befalls: airPumped }, { on: OUTAGE.on, action: { type: 'switchOff', device: 'filter', hours: OUTAGE.days * 24 } });
+const stoppedAired: Setup = withDay({ ...wellFed, befalls: airPumped }, { on: OUTAGE.on, action: { type: 'cutPower', device: 'filter', hours: OUTAGE.days * 24 } });
 
 const fishOver = (type: 'gravel' | 'aqua_soil'): Setup =>
   setup(`fish-over-${type}`, 'fish and no plants, a quarter changed a week', { ...LOW_FLOW, id: `fish-over-${type}`, tank: { ...LOW_FLOW.tank, substrate: { type } } });
@@ -209,7 +209,7 @@ const BIG = { tankCapacity: 285, filter: { enabled: true, type: 'canister' } } a
 const rushed = (id: string, tank: Partial<Recipe['tank']>, species: FishSpecies): Setup =>
   plainTank(id, tank, 0, [...fish(1, species, RUSHED, { sex: 'male' }), weekly(change(0.25)), scrub, topOff, feed()]);
 const inColdRoom = (id: string, tank: Partial<Recipe['tank']>, watts: number): Setup =>
-  withDay(plainTank(id, { ...tank, roomTemperature: 15, heater: heated(25, watts) }, 0, [topOff]), { on: FAILS, action: { type: 'switchOff', device: 'heater' } });
+  withDay(plainTank(id, { ...tank, roomTemperature: 15, heater: heated(25, watts) }, 0, [topOff]), { on: FAILS, action: offForGood('heater') });
 
 const LEFTOVERS = 10;
 /** That many grams of food let lie in a tank with nothing to eat it. */
@@ -507,7 +507,7 @@ export const STORIES: readonly Story[] = [
     id: 'blackout',
     tells: 'Plants sit out a week’s blackout, and left in the dark they go in the order they grow, over weeks',
     days: 90,
-    tanks: { week: withDay(allSorts, { on: 1, action: { type: 'switchOff', device: 'light', hours: 7 * 24 } }), dark: without('light', allSorts) },
+    tanks: { week: withDay(allSorts, { on: 1, action: { type: 'cutPower', device: 'light', hours: 7 * 24 } }), dark: without('light', allSorts) },
     check: ({ week, dark }) => {
       const gone = PLANTS.map((species) => Array.from({ length: 90 }, (_, i) => i + 1).find((day) => dark.alive(species, day) === 0) ?? Infinity);
       return [
@@ -690,7 +690,7 @@ export const STORIES: readonly Story[] = [
     days: 60,
     tanks: {
       running: community,
-      off: withDay(community, { on: OUTAGE.on, action: { type: 'switchOff', device: 'filter', hours: OUTAGE.days * 24 } }),
+      off: withDay(community, { on: OUTAGE.on, action: { type: 'cutPower', device: 'filter', hours: OUTAGE.days * 24 } }),
     },
     check: ({ running, off }) => {
       const share = (day: number): number => (off.at('media_aob', day) + off.at('media_nob', day)) / (running.at('media_aob', day) + running.at('media_nob', day));
@@ -955,8 +955,8 @@ export const STORIES: readonly Story[] = [
     days: 2,
     tanks: {
       running: crowd,
-      stopped: withDay(crowd, { on: 1, action: { type: 'switchOff', device: 'filter' } }),
-      bubbled: withDay({ ...crowd, befalls: airPumped }, { on: 1, action: { type: 'switchOff', device: 'filter' } }),
+      stopped: withDay(crowd, { on: 1, action: offForGood('filter') }),
+      bubbled: withDay({ ...crowd, befalls: airPumped }, { on: 1, action: offForGood('filter') }),
     },
     check: ({ running, stopped, bubbled }) => {
       const [kept, least, aired] = [running, stopped, bubbled].map((tank) => tank.low('o2')) as [Moment, Moment, Moment];

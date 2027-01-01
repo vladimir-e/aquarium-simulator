@@ -1,5 +1,6 @@
 import type { Environment, Equipment, SimulationState } from '../state.js';
 import type { HardscapeItemSpec } from '../equipment/hardscape.js';
+import type { PoweredDevice } from '../equipment/power.js';
 import type { SubstrateType } from '../equipment/substrate.js';
 import type { PlantSpecies } from '../plants/species.js';
 import type { FishSex, FishSpecies } from '../livestock/species.js';
@@ -29,6 +30,7 @@ export type ActionType =
   | 'addColony'
   | 'removeColony'
   | 'setDevice'
+  | 'cutPower'
   | 'setRoom'
   | 'setTap'
   | 'placeHardscape'
@@ -165,7 +167,7 @@ export interface RemoveColonyAction extends BaseAction {
 export type DeviceId = Exclude<keyof Equipment, 'substrate' | 'hardscape'>;
 
 /** What the engine keeps on a device as it runs. */
-type KeptByEngine = 'isOn' | 'dosedToday' | 'debris' | 'septic';
+type KeptByEngine = 'isOn' | 'dosedToday' | 'debris' | 'septic' | 'outUntil';
 
 /** What a keeper can set on each device. */
 export type DeviceSettings = { [D in DeviceId]: Omit<Equipment[D], KeptByEngine> };
@@ -174,6 +176,14 @@ export type DeviceSettings = { [D in DeviceId]: Omit<Equipment[D], KeptByEngine>
 export type SetDeviceAction = {
   [D in DeviceId]: BaseAction & { type: 'setDevice'; device: D; settings: Partial<DeviceSettings[D]> };
 }[DeviceId];
+
+/** A power cut, or a device left off for a while: it comes back by itself, set as it was. */
+export interface CutPowerAction extends BaseAction {
+  type: 'cutPower';
+  device: PoweredDevice;
+  /** Whole hours from now; 0 ends an outage early */
+  hours: number;
+}
 
 export type RoomSettings = Pick<Environment, 'roomTemperature' | 'roomCo2' | 'roomHumidity'>;
 
@@ -197,9 +207,13 @@ export type DeviceSet = {
   [D in DeviceId]: { event: 'device-set'; device: D; changes: Turned<DeviceSettings[D]>[] };
 }[DeviceId];
 
-/** What a keeper set, built or poured in, as its log entry tells it: the event and what goes with it. */
+/** A device's power cut until a tick, or back, as the log entry tells it. */
+export type PowerChange = { event: 'power-cut'; device: PoweredDevice; until: number } | { event: 'power-restored'; device: PoweredDevice };
+
+/** What a keeper set, built or poured in, and the power they cut, as its log entry tells it: the event and what goes with it. */
 export type Alteration =
   | DeviceSet
+  | PowerChange
   | { event: 'room-set'; changes: Turned<RoomSettings>[] }
   | { event: 'tap-set'; changes: Turned<TapSettings>[] }
   | { event: 'hardscape-placed' | 'hardscape-lifted' | 'hardscape-reset'; pieces: HardscapeItemSpec[] }
@@ -248,6 +262,7 @@ export type Action =
   | AddColonyAction
   | RemoveColonyAction
   | SetDeviceAction
+  | CutPowerAction
   | SetRoomAction
   | SetTapAction
   | PlaceHardscapeAction

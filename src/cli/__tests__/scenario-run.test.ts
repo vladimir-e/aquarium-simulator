@@ -103,12 +103,12 @@ describe('runScenario', () => {
   it('reports what the tank refused, in its making and in the run', () => {
     const nano = findSetup('nano');
     const refusing = { ...nano, recipe: { ...nano.recipe, age: 1, life: [{ on: 1, action: { type: 'dose', amountMl: 1000 } } as const] } };
-    const keeper = { schedule: [{ on: 1, action: { type: 'switchOff', device: 'co2Generator' } } as const] };
+    const keeper = { schedule: [{ on: 1, action: { type: 'cutPower', device: 'co2Generator', hours: 6 } } as const] };
     const refused = runScenario({ ...refusing, keeper }, { days: 2 });
-    expect(refused.refusals.map(({ type }) => type)).toEqual(['dose', 'switchOff']);
+    expect(refused.refusals.map(({ type }) => type)).toEqual(['dose', 'cutPower']);
     expect(refusalsOf('nano', refused)).toEqual([
       expect.stringMatching(/^nano, day 1 of its life: dose refused: /),
-      expect.stringMatching(/^nano, day 1: switchOff refused: /),
+      expect.stringMatching(/^nano, day 1: cutPower refused: /),
     ]);
   });
 

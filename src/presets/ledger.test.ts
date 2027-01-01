@@ -34,7 +34,7 @@ const { state: start, keeper } = openPreset('community');
 let hours: PassedHour[];
 
 beforeAll(() => {
-  hours = [...replay([start], { from: start.tick, until: start.tick + HOURS, beforeHour: openKeeper(start, keeper) })];
+  hours = [...replay([start], { from: start.tick, until: start.tick + HOURS, beforeHour: openKeeper(keeper) })];
 });
 
 describe('a ledger, over two days of the community tank', () => {
@@ -237,7 +237,7 @@ describe('a replay of the community tank', () => {
       },
     });
     const from = start.tick + 30;
-    const again = [...replay(stored, { from, until: end.tick, beforeHour: openKeeper(stored[1]!, keeper) })];
+    const again = [...replay(stored, { from, until: end.tick, beforeHour: openKeeper(keeper) })];
     expect(again.map(({ before }) => before.tick)).toEqual(Array.from({ length: 18 }, (_, i) => from + i));
     expect(again[17]!.after).toEqual(end);
   });

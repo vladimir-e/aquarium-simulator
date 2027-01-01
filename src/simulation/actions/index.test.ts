@@ -81,6 +81,11 @@ describe('applyAction', () => {
         idle: [{ device: 'heater', settings: { targetTemperature } }],
         refused: [{ device: 'heater', settings: { targetTemperature: NaN } }, { device: wrong('toString'), settings: {} }, wrong({ device: 'heater' })],
       },
+      cutPower: {
+        done: [{ device: 'filter', hours: 6 }],
+        idle: [{ device: 'filter', hours: 0 }],
+        refused: [{ device: 'filter', hours: -1 }, { device: 'filter', hours: 1.5 }, { device: 'filter', hours: NaN }, { device: 'airPump', hours: 6 }, { device: wrong('lid'), hours: 6 }, { device: wrong('toString'), hours: 6 }],
+      },
       setRoom: { done: [{ settings: { roomTemperature: roomTemperature + 1 } }], idle: [{ settings: { roomTemperature } }], refused: [{ settings: { roomHumidity: 101 } }] },
       setTap: { done: [{ settings: { tapKh: tapKh + 1 } }], idle: [{ settings: { tapKh } }], refused: [{ settings: { tapGh: -1 } }] },
       placeHardscape: { done: [{ item: { id: 'wood', type: 'driftwood' } }], idle: [], refused: [{ item: { id: 'rock', type: 'driftwood' } }, wrong({})] },

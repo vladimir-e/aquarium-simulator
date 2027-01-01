@@ -226,13 +226,13 @@ function tweakApply(flag: string, value: string | undefined): Tweak['apply'] {
     }
     case 'heater-off': {
       if (value === undefined) throw new Error('--heater-off takes the day the heater fails, e.g. --heater-off=30.');
-      return onDay(count(value, 'heater-off day'), { type: 'switchOff', device: 'heater' });
+      return onDay(count(value, 'heater-off day'), { type: 'setDevice', device: 'heater', settings: { enabled: false } });
     }
     case 'filter-off': {
       const [day, hours, ...extra] = (value ?? '').split(':');
       if (hours === undefined || extra.length > 0) throw new Error('--filter-off takes <day>:<hours>, e.g. --filter-off=30:12.');
       return onDay(count(day, 'filter-off day'), {
-        type: 'switchOff',
+        type: 'cutPower',
         device: 'filter',
         hours: count(hours, 'filter-off hours'),
       });
@@ -241,7 +241,7 @@ function tweakApply(flag: string, value: string | undefined): Tweak['apply'] {
       const [day, days, ...extra] = (value ?? '').split(':');
       if (days === undefined || extra.length > 0) throw new Error('--blackout takes <day>:<days>, e.g. --blackout=30:5.');
       return onDay(count(day, 'blackout day'), {
-        type: 'switchOff',
+        type: 'cutPower',
         device: 'light',
         hours: count(days, 'blackout days') * 24,
       });

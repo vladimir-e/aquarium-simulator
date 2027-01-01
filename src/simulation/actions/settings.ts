@@ -19,6 +19,7 @@ import {
   POWERHEAD_FLOW_RATES,
   swapFilter,
 } from '../equipment/index.js';
+import { POWERED_NAMES } from '../equipment/power.js';
 import { LID_TRANSMISSION } from '../systems/evaporation.js';
 import { done, idle, refused } from './result.js';
 import type {
@@ -93,18 +94,20 @@ const schedule: Dial<DailySchedule> = {
 
 const ends = (steps: readonly number[]): readonly [number, number] => [Math.min(...steps), Math.max(...steps)];
 
-const DEVICES: { [D in DeviceId]: { name: string; dials: Dials<DeviceSettings[D]> } } = {
-  heater: { name: 'heater', dials: { enabled: power, targetTemperature: degrees('target'), wattage: within('wattage', 'W', [0, Infinity]) } },
-  lid: { name: 'lid', dials: { type: oneOf('type', Object.keys(LID_TRANSMISSION) as LidType[]) } },
-  ato: { name: 'auto top-off', dials: { enabled: power } },
-  filter: { name: 'filter', dials: { enabled: power, type: oneOf('type', FILTER_TYPES) } },
-  powerhead: { name: 'powerhead', dials: { enabled: power, flowRateGPH: oneOf('flow', POWERHEAD_FLOW_RATES, ' GPH') } },
-  light: { name: 'light', dials: { enabled: power, par: within('output', 'PAR', [0, MAX_LIGHT_PAR]), schedule } },
-  co2Generator: { name: 'CO2 generator', dials: { enabled: power, bubbleRate: within('rate', 'bubbles/s', ends(BUBBLE_RATE_OPTIONS)), schedule } },
-  airPump: { name: 'air pump', dials: { enabled: power } },
-  autoDoser: { name: 'auto doser', dials: { enabled: power, doseAmountMl: within('dose', 'ml', ends(DOSE_AMOUNT_OPTIONS)), startHour: hour } },
-  autoFeeder: { name: 'auto feeder', dials: { enabled: power, amount: within('ration', 'g', [MIN_FEED_G, MAX_FEED_G]), startHour: hour } },
+const DEVICES: { [D in DeviceId]: Dials<DeviceSettings[D]> } = {
+  heater: { enabled: power, targetTemperature: degrees('target'), wattage: within('wattage', 'W', [0, Infinity]) },
+  lid: { type: oneOf('type', Object.keys(LID_TRANSMISSION) as LidType[]) },
+  ato: { enabled: power },
+  filter: { enabled: power, type: oneOf('type', FILTER_TYPES) },
+  powerhead: { enabled: power, flowRateGPH: oneOf('flow', POWERHEAD_FLOW_RATES, ' GPH') },
+  light: { enabled: power, par: within('output', 'PAR', [0, MAX_LIGHT_PAR]), schedule },
+  co2Generator: { enabled: power, bubbleRate: within('rate', 'bubbles/s', ends(BUBBLE_RATE_OPTIONS)), schedule },
+  airPump: { enabled: power },
+  autoDoser: { enabled: power, doseAmountMl: within('dose', 'ml', ends(DOSE_AMOUNT_OPTIONS)), startHour: hour },
+  autoFeeder: { enabled: power, amount: within('ration', 'g', [MIN_FEED_G, MAX_FEED_G]), startHour: hour },
 };
+
+const NAMES: Record<DeviceId, string> = { ...POWERED_NAMES, lid: 'lid' };
 
 const ROOM: Dials<RoomSettings> = {
   roomTemperature: degrees('temperature'),
@@ -163,8 +166,7 @@ function written(state: SimulationState, { changes, text }: Turn, altered: Alter
 /** A filter of another type is another filter, which comes with fresh media. */
 export function setDevice(state: SimulationState, { device, settings }: SetDeviceAction): ActionResult {
   if (!Object.hasOwn(DEVICES, device)) return refused(state, `No such device: one of ${Object.keys(DEVICES).join(', ')}`);
-  const { name, dials } = DEVICES[device];
-  const turned = turn(state, name, dials, state.equipment[device], settings);
+  const turned = turn(state, NAMES[device], DEVICES[device], state.equipment[device], settings);
   if ('outcome' in turned) return turned;
   const fitted = device === 'filter' ? swapFilter(state, settings.type ?? state.equipment.filter.type) : state;
   const altered = { event: 'device-set', device, changes: turned.changes } as DeviceSet;

@@ -245,7 +245,7 @@ describe('what a story is told with', () => {
     const types = ({ keeper }: typeof planted): string[] => keeper.schedule.map(({ action }) => action.type);
     expect(types(planted)).toEqual(expect.arrayContaining(['trimPlants', 'thinPlanting']));
     expect(types(uncut(planted))).toEqual(types(planted).filter((type) => type !== 'trimPlants' && type !== 'thinPlanting'));
-    expect(without('light', planted).keeper.schedule).toContainEqual({ on: 1, action: { type: 'switchOff', device: 'light' } });
+    expect(without('light', planted).keeper.schedule).toContainEqual({ on: 1, action: { type: 'setDevice', device: 'light', settings: { enabled: false } } });
   });
 
   it('keeps each of its tanks and checks them against each other, the faults of any its own', () => {

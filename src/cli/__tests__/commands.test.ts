@@ -65,6 +65,16 @@ describe('a session on the command line', () => {
     for (const word of ['TRUE', '1', 'no']) expect(() => sim(`action setDevice heater enabled=${word}`)).toThrow(/on or off/);
   });
 
+  it('cuts a device’s power for so many hours, and gives it back', () => {
+    sim('action setDevice filter enabled=on');
+    sim('action cutPower filter 5');
+    const { tick, equipment, logs } = session().state;
+    expect(equipment.filter).toMatchObject({ enabled: true, outUntil: tick + 5 });
+    expect(logs.at(-1)).toMatchObject({ event: 'power-cut', device: 'filter', until: tick + 5 });
+    sim('action cutPower filter 0');
+    expect(session().state.equipment.filter).not.toHaveProperty('outUntil');
+  });
+
   it('builds the tank, and changes its water with water of its own', () => {
     sim('action layBed aqua_soil');
     sim('action placeHardscape driftwood wood');
@@ -94,6 +104,9 @@ describe('a session on the command line', () => {
     'setDevice heater wattage=',
     'setDevice heater enabled=on enabled=off',
     'setDevice heater wattage=100 wattage=100',
+    'cutPower heater',
+    'cutPower heater soon',
+    'cutPower lid 5',
     'waterChange 40 8',
     'waterChange 40 tapGh=8',
     'waterChange 40 tapKh=8 vacuum=1',
