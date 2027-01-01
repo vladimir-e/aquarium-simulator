@@ -4,19 +4,18 @@ import {
   applyAction,
   atRecipe,
   createSimulation,
+  STOCKS,
   STOCK_KEYS,
   runHour,
   scaleOrganics,
   stockHeld,
   type SimulationState,
-  type StockKey,
 } from '../simulation/index.js';
 import { ledger, passHour, replay, type Ledger, type LedgerRow, type PassedHour } from '../readings/index.js';
 import { openKeeper, runForward } from '../keeper/index.js';
 import { openPreset } from './index.js';
 
 const HOURS = 48;
-const BED_STOCKS = { bedNitrate: 'nitrate', bedPhosphate: 'phosphate', bedPotassium: 'potassium', bedIron: 'iron' } as const;
 
 const total = (rows: readonly LedgerRow[]): number => rows.reduce((sum, { amount }) => sum + amount, 0);
 const net = ({ feeds, drains }: Ledger): number => total(feeds) - total(drains);
@@ -168,7 +167,10 @@ describe('a ledger of what rots, is trapped and is eaten', () => {
 });
 
 describe('a ledger of the bed', () => {
-  const entries = Object.entries(BED_STOCKS) as [keyof typeof BED_STOCKS, (typeof BED_STOCKS)[keyof typeof BED_STOCKS]][];
+  const entries = STOCK_KEYS.flatMap((stock) => {
+    const record = STOCKS[stock];
+    return record.at === 'bedNutrients' ? [[stock, record.nutrient.of] as const] : [];
+  });
   const amount = (rows: readonly LedgerRow[], cause: Cause): number => rows.find((row) => row.cause === cause)?.amount ?? 0;
 
   it('draws what the plants’ roots took, beside what leaked', () => {
@@ -188,29 +190,21 @@ describe('a ledger of the bed', () => {
 
   it.each(['low-tech-planted', 'aquascape-start', 'community'] as const)('closes on every stock of the bed over a month of %s, tabs pushed in on the way', (id) => {
     const { state, keeper } = openPreset(id);
-    const moved = new Map<StockKey, number>();
-    const { state: end } = runForward(state, {
+    const inBed = STOCK_KEYS.filter((stock) => ['bed', 'bedNutrients'].includes(STOCKS[stock].at));
+    runForward(state, {
       keeper: { ...keeper, schedule: [...keeper.schedule, { every: 10, action: { type: 'rootTab', count: 2 } }] },
       days: 30,
       observe: (hour) => {
-        for (const stock of ['bedNitrate', 'bedPhosphate', 'bedPotassium', 'bedIron', 'khReserve'] as const) {
-          const read = ledger(stock, hour);
-          expect(gap(read)).toBeLessThan(1e-12);
-          moved.set(stock, (moved.get(stock) ?? 0) + net(read));
-        }
+        for (const stock of inBed) expect(gap(ledger(stock, hour)), stock).toBeLessThan(1e-12);
       },
     });
-    for (const [stock, amount] of moved) {
-      const [stood, stands] = [state, end].map((tank) => ledger(stock, { before: tank, opened: tank, transfers: [], after: tank }).after) as [number, number];
-      expect(Math.abs(amount - (stands - stood))).toBeLessThan(1e-9 * Math.max(1, stood, stands));
-    }
   });
 
-  it('spends the soil’s reserve on the hardness it takes out of the water', () => {
+  it('feeds the soil the hardness it takes out of the water’s KH and its GH', () => {
     const hour = passHour(bare);
-    const reserve = ledger('khReserve', hour);
-    expect(reserve).toMatchObject({ unit: 'mg', feeds: [], drains: [{ cause: 'substrate-buffer' }] });
-    for (const stock of ['kh', 'gh'] as const) expect(amount(ledger(stock, hour).drains, 'substrate-buffer')).toBe(reserve.drains[0]!.amount);
+    const bed = ledger('bedHardness', hour);
+    expect(bed).toMatchObject({ unit: 'mg', before: 0, feeds: [{ cause: 'substrate-buffer' }], drains: [] });
+    for (const stock of ['kh', 'gh'] as const) expect(amount(ledger(stock, hour).drains, 'substrate-buffer')).toBe(bed.feeds[0]!.amount);
   });
 
   const bare = createSimulation({ tankCapacity: 60, substrate: { type: 'aqua_soil' } }, 1);

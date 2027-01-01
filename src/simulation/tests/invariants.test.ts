@@ -653,7 +653,7 @@ describe('a bed and the water over it', () => {
     let state = planted(type);
     const start = state;
     const [nitrogen, minerals] = [nitrogenInPools(start), mapNutrients((n) => (n === 'nitrate' ? 0 : mineralsInPools(start, n)))];
-    const acid = (tank: SimulationState): number => stockHeld(tank, 'khReserve');
+    const inBed = (tank: SimulationState): number => stockHeld(tank, 'bedHardness');
     let tabs = 0;
     for (let hour = 0; hour < DAYS * 24; hour++) {
       if (hour === TABBED_ON * 24) {
@@ -661,7 +661,7 @@ describe('a bed and the water over it', () => {
         state = applyAction(state, { type: 'rootTab', count: tabs }).state;
       }
       const { end, transfers } = runHour(state);
-      for (const stock of [...BED_NUTRIENT_KEYS, 'khReserve'] as const) {
+      for (const stock of [...BED_NUTRIENT_KEYS, 'bedHardness'] as const) {
         const moves = transfers.flatMap((transfer) => (transfer.resource === stock ? [transfer.delta as number] : []));
         expect(Math.abs(stockHeld(end, stock) - sum([stockHeld(state, stock), ...moves]))).toBeLessThanOrEqual(1e-12 * stockHeld(state, stock));
       }
@@ -676,9 +676,9 @@ describe('a bed and the water over it', () => {
 
     expect(rooted).toBeGreaterThan(0);
     const tabbed = (tabs * ROOT_TAB.nitrate * CACO3_PER_EQUIVALENT) / MW_NO3;
-    expect(alkalinityNetOfNitrogen(state) - acid(state)).toBeCloseTo(alkalinityNetOfNitrogen(start) - acid(start) + tabbed, 6);
-    expect(state.resources.gh - acid(state) + hardnessTaken).toBeCloseTo(start.resources.gh - acid(start), 6);
-    if (type === 'aqua_soil') expect(acid(state)).toBeLessThan(acid(start));
+    expect(alkalinityNetOfNitrogen(state) + inBed(state)).toBeCloseTo(alkalinityNetOfNitrogen(start) + inBed(start) + tabbed, 6);
+    expect(state.resources.gh + inBed(state) + hardnessTaken).toBeCloseTo(start.resources.gh + inBed(start), 6);
+    if (type === 'aqua_soil') expect(inBed(state)).toBeGreaterThan(0);
   });
 });
 

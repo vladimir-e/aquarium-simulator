@@ -7,7 +7,7 @@ import {
   calculatePhosphateExchange,
   calculateSoilExchange,
   freshSubstrate,
-  getSubstrateKhReserve,
+  hardnessSites,
   getSubstrateNutrients,
   getSubstrateOrganicReserve,
   getSubstrateSurface,
@@ -67,7 +67,7 @@ describe('replaceSubstrate', () => {
   const spent: Substrate = {
     ...freshSubstrate('aqua_soil', 100),
     organicReserve: atRecipe(0.4),
-    khReserve: 10,
+    hardness: 60_000,
     nutrients: { nitrate: 50, phosphate: 5, potassium: 20, iron: 1 },
   };
 
@@ -89,7 +89,7 @@ describe('replaceSubstrate', () => {
 
     expect(relaid).toEqual(freshSubstrate('aqua_soil', 100));
     expect(relaid.organicReserve.grams).toBeGreaterThan(spent.organicReserve.grams);
-    expect(relaid.khReserve).toBeGreaterThan(spent.khReserve);
+    expect(relaid.hardness).toBe(0);
     expect(relaid.nutrients.nitrate).toBeGreaterThan(spent.nutrients.nitrate);
   });
 
@@ -188,18 +188,18 @@ describe('calculateBedLeak', () => {
   });
 });
 
-describe('getSubstrateKhReserve', () => {
+describe('hardnessSites', () => {
   it('gives only aqua soil a buffer, scaled with the tank', () => {
     for (const type of ['none', 'sand', 'gravel'] as const) {
-      expect(getSubstrateKhReserve(type, 100)).toBe(0);
+      expect(hardnessSites(type, 100)).toBe(0);
     }
-    expect(getSubstrateKhReserve('aqua_soil', 200)).toBeCloseTo(2 * getSubstrateKhReserve('aqua_soil', 100), 10);
+    expect(hardnessSites('aqua_soil', 200)).toBeCloseTo(2 * hardnessSites('aqua_soil', 100), 10);
   });
 });
 
 describe('calculateSoilExchange', () => {
   const fresh = freshSubstrate('aqua_soil', 100);
-  const loaded = (share: number): Substrate => ({ ...fresh, khReserve: fresh.khReserve * (1 - share) });
+  const loaded = (share: number): Substrate => ({ ...fresh, hardness: hardnessSites('aqua_soil', 100) * share });
   const hardness = (kh: number, gh = kh): Pick<Resources, 'kh' | 'gh' | 'water'> => ({
     kh: getKhMass(kh, 100),
     gh: getKhMass(gh, 100),
@@ -249,14 +249,14 @@ describe('substrateUpdate on alkalinity', () => {
   const soilTank = (): SimulationState =>
     createSimulation({ tankCapacity: 100, tapKh: 4, substrate: { type: 'aqua_soil' } });
 
-  it('moves the KH it takes out of the water into the bed’s spent reserve', () => {
+  it('moves the KH it takes out of the water into the bed', () => {
     const effects = substrateUpdate(soilTank());
-    const [kh, reserve] = (['kh', 'khReserve'] as const).map((stock) => effects.filter(({ resource }) => resource === stock));
+    const [kh, bed] = (['kh', 'bedHardness'] as const).map((stock) => effects.filter(({ resource }) => resource === stock));
 
     expect(kh).toHaveLength(1);
-    expect(reserve).toHaveLength(1);
+    expect(bed).toHaveLength(1);
     expect(deltaOf(kh[0])).toBeLessThan(0);
-    expect(reserve[0].delta).toBe(kh[0].delta);
+    expect(deltaOf(bed[0])).toBe(-deltaOf(kh[0]));
   });
 
   it('exchanges GH for the KH it spends, mg for mg', () => {
@@ -267,12 +267,27 @@ describe('substrateUpdate on alkalinity', () => {
     expect(gh.delta).toBe(kh.delta);
   });
 
+  it.each([
+    ['taking up', 0, 8, 5],
+    ['giving back', 0.6, 0, 1],
+  ])('keeps the sum of the water’s KH and what the bed holds, and of its GH and that, while %s', (_, share, tapKh, tapGh) => {
+    const start = produce(createSimulation({ tankCapacity: 100, tapKh, tapGh, substrate: { type: 'aqua_soil' } }), (draft) => {
+      draft.equipment.substrate.hardness = share * hardnessSites('aqua_soil', 100);
+    });
+    let state = start;
+    for (let hour = 0; hour < 24 * 20; hour++) state = applyEffects(state, substrateUpdate(state));
+
+    const held = (tank: SimulationState): number => tank.equipment.substrate.hardness;
+    expect(Math.sign(held(state) - held(start))).toBe(share > 0 ? -1 : 1);
+    for (const stock of ['kh', 'gh'] as const) expect(state.resources[stock] + held(state)).toBeCloseTo(start.resources[stock] + held(start), 6);
+  });
+
   it('settles soft water above zero, every mg it took still in the bed', () => {
     const start = createSimulation({ tankCapacity: 100, tapKh: 4, tapGh: 3, substrate: { type: 'aqua_soil' } });
     let state = start;
     for (let hour = 0; hour < 24 * 60; hour++) state = applyEffects(state, substrateUpdate(state));
 
-    const took = start.equipment.substrate.khReserve - state.equipment.substrate.khReserve;
+    const took = state.equipment.substrate.hardness;
     expect(took).toBeGreaterThan(0);
     expect(state.resources.gh).toBeGreaterThan(0);
     expect(state.resources.gh).toBeCloseTo(start.resources.gh - took, 6);
@@ -283,20 +298,20 @@ describe('substrateUpdate on alkalinity', () => {
   it('wears out: a bed changed on hard water ends up holding the tap’s hardness', () => {
     const tap = getKhMass(6, 100);
     const { substrate: bed } = soilTank().equipment;
-    let khReserve = bed.khReserve;
+    let { hardness } = bed;
     const weekly: number[] = [];
     for (let week = 0; week < 200; week++) {
       let held = tap;
       for (let hour = 0; hour < 24 * 7; hour++) {
-        const taken = calculateSoilExchange({ kh: held, gh: held, water: 100 }, { ...bed, khReserve }, 100);
+        const taken = calculateSoilExchange({ kh: held, gh: held, water: 100 }, { ...bed, hardness }, 100);
         held -= taken;
-        khReserve -= taken;
+        hardness += taken;
       }
       weekly.push(held);
     }
     expect(weekly[0]).toBeLessThan(weekly.at(-1)!);
     expect(weekly.at(-1)).toBeCloseTo(tap, 0);
-    expect(khReserve).toBeGreaterThan(0);
+    expect(hardness).toBeLessThan(hardnessSites('aqua_soil', 100));
   });
 
   it('takes nothing from a drained tank', () => {

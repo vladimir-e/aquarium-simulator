@@ -45,7 +45,7 @@ describe('a reading', () => {
           ...equipment.substrate,
           type: 'gravel',
           organicReserve: grams(4),
-          khReserve: 100,
+          hardness: 100,
           nutrients: { ...equipment.substrate.nutrients, phosphate: 100, iron: 100 },
         },
         filter: { ...equipment.filter, debris: grams(8) },

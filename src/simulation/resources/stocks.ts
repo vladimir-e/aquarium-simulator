@@ -28,8 +28,6 @@ export interface StockRecord {
   nutrient?: { of: Nutrient; per: number };
   /** A mass dissolved in the water, which leaves with its share of it. */
   isDissolved?: true;
-  /** What is counted: what it holds, unless it is the room left for what it takes up, which falls as it fills. */
-  counts?: 'room';
   /** As a test kit or a scale shows it. */
   format: (held: number, waterLiters?: number) => string;
 }
@@ -126,8 +124,8 @@ export const STOCKS = {
   bedPotassium: bedStore('potassium', 'K in the bed'),
   /** Rusts out of the water, and dissolves back without oxygen. */
   bedIron: bedStore('iron', 'Fe in the bed'),
-  /** Hardness the bed can still take up, mg of CaCO₃: spent as it loads, regained as it gives some back. */
-  khReserve: { name: 'hardness the bed has room for', unit: 'mg', bounds: UP_FROM_NOTHING, at: 'bed', counts: 'room', format: inUnits(0, ' mg') },
+  /** Calcium and magnesium on the soil's sites, as mg of CaCO₃: traded with the water's GH, and its KH with it. */
+  bedHardness: { name: 'hardness in the bed', unit: 'mg', bounds: UP_FROM_NOTHING, at: 'bed', field: 'hardness', format: inUnits(0, ' mg') },
 
   /** What the filter's media have trapped, rotting where it sits. */
   debris: { ...organics('filter debris'), at: 'filter', organic: 'lying' },

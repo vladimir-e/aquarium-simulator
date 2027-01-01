@@ -276,7 +276,7 @@ export function quietAlerts(): AlertState {
  * `SimulationState`, or what a number stored in it means, changes: a state saved
  * under another is refused, not migrated.
  */
-export const STATE_VERSION = 41;
+export const STATE_VERSION = 42;
 
 export interface SimulationState {
   /** Current simulation tick (1 tick = 1 hour) */

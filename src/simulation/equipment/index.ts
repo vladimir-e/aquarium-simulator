@@ -25,7 +25,6 @@ import { getPowerheadFlow, type PowerheadFlowRate, type Powerhead, DEFAULT_POWER
 import {
   getSubstrateSurface,
   getSubstrateOrganicReserve,
-  getSubstrateKhReserve,
   getSubstrateNutrients,
   freshSubstrate,
   replaceSubstrate,
@@ -34,6 +33,7 @@ import {
   calculateIronRusted,
   calculatePhosphateExchange,
   calculateSoilExchange,
+  hardnessSites,
   phosphateSites,
   substrateUpdate,
   type SubstrateType,
@@ -41,7 +41,7 @@ import {
   DEFAULT_SUBSTRATE,
   SUBSTRATE_SURFACE_PER_LITER,
   SUBSTRATE_ORGANIC_PER_LITER,
-  SUBSTRATE_KH_RESERVE_PER_LITER,
+  SUBSTRATE_HARDNESS_SITES_PER_LITER,
   SUBSTRATE_NUTRIENTS_PER_LITER,
   SUBSTRATE_PHOSPHATE_SITES_PER_LITER,
 } from './substrate.js';
@@ -108,7 +108,6 @@ export { getPowerheadFlow, type PowerheadFlowRate, type Powerhead, DEFAULT_POWER
 export {
   getSubstrateSurface,
   getSubstrateOrganicReserve,
-  getSubstrateKhReserve,
   getSubstrateNutrients,
   freshSubstrate,
   replaceSubstrate,
@@ -117,6 +116,7 @@ export {
   calculateIronRusted,
   calculatePhosphateExchange,
   calculateSoilExchange,
+  hardnessSites,
   phosphateSites,
   substrateUpdate,
   type SubstrateType,
@@ -124,7 +124,7 @@ export {
   DEFAULT_SUBSTRATE,
   SUBSTRATE_SURFACE_PER_LITER,
   SUBSTRATE_ORGANIC_PER_LITER,
-  SUBSTRATE_KH_RESERVE_PER_LITER,
+  SUBSTRATE_HARDNESS_SITES_PER_LITER,
   SUBSTRATE_NUTRIENTS_PER_LITER,
   SUBSTRATE_PHOSPHATE_SITES_PER_LITER,
 };
