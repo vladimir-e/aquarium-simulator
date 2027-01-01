@@ -21,7 +21,7 @@ import {
   type SimulationState,
   type VitalityResult,
 } from '../simulation/index.js';
-import type { TunableConfig } from '../simulation/config/index.js';
+import { DEFAULT_CONFIG, type TunableConfig } from '../simulation/config/index.js';
 import { nutrientAlert } from './nutrients.js';
 import type { Session } from './session.js';
 import { cellCount } from './units.js';
@@ -68,13 +68,13 @@ function storesLine(state: SimulationState, config: TunableConfig): string {
 }
 
 /** Render a compact markdown snapshot of the current session. */
-export function renderObserve({ state, config, name: title }: Session): string {
+export function renderObserve({ state, name: title }: Session): string {
   const day = Math.floor(state.tick / HOURS_PER_DAY) + 1;
   const name = title ? `"${title}"` : '(unnamed)';
 
   const read = (id: ReadingId): number | null => {
     const { read }: Reading = READINGS[id];
-    const value = read(state, config);
+    const value = read(state, DEFAULT_CONFIG);
     return id === 'kh' && value !== null ? kitDkh(value) : value;
   };
   const shown = (id: ReadingId, digits: number): string => {
@@ -85,8 +85,8 @@ export function renderObserve({ state, config, name: title }: Session): string {
   const isOver = (id: ReadingId, line: number): boolean => (read(id) ?? 0) > line;
   const isAirless = (read('o2') ?? Infinity) < OXYGEN_EDGE;
 
-  const ahead = runHour(state, config);
-  const ceiling = colonisableSurface(state) * config.nitrogenCycle.bacteriaPerCm2;
+  const ahead = runHour(state, DEFAULT_CONFIG);
+  const ceiling = colonisableSurface(state) * DEFAULT_CONFIG.nitrogenCycle.bacteriaPerCm2;
   const colony = (guild: 'aob' | 'nob'): string => {
     const count = READINGS[guild].read(state);
     const filled = ceiling > 0 ? `${round(Math.min(100, (100 * count) / ceiling), 1)}% of ceiling` : 'no biofilm';
@@ -102,11 +102,11 @@ export function renderObserve({ state, config, name: title }: Session): string {
     `- NH3: ${shown('tan', 3)} ppm${marker(isOver('nh3', lines.ammonia))}`,
     `- NO2: ${shown('no2', 3)} ppm${marker(isOver('no2', lines.nitrite))}`,
     `- NO3: ${shown('no3', 2)} ppm${marker(isOver('no3', lines.nitrate))}`,
-    `- Biofilter: ${isCycled(state, ahead, config) ? 'cycled' : 'uncycled'} · AOB ${colony('aob')} · NOB ${colony('nob')}`,
+    `- Biofilter: ${isCycled(state, ahead, DEFAULT_CONFIG) ? 'cycled' : 'uncycled'} · AOB ${colony('aob')} · NOB ${colony('nob')}`,
     '',
     `**Gases** O2 ${shown('o2', 2)} · CO2 ${shown('co2', 2)} mg/L${marker(isAirless || isOver('co2', lines.co2))}`,
     `**Light** ${shown('light', 0)} PAR · ${dailyLight(ahead)}`,
-    `**Nutrients** PO4 ${shown('po4', 3)} · K ${shown('k', 2)} · Fe ${shown('fe', 3)} ppm${storesLine(state, config)}`,
+    `**Nutrients** PO4 ${shown('po4', 3)} · K ${shown('k', 2)} · Fe ${shown('fe', 3)} ppm${storesLine(state, DEFAULT_CONFIG)}`,
     `**Other** waste ${shown('waste', 2)}g · ${ALGAE_KINDS.map(
       (kind) =>
         `${ALGAE[kind].name.toLowerCase()} ${shown(BLOOM_READING[kind], 1)} (condition ${round(state.algae[kind].condition, 0)}%)`
@@ -121,7 +121,7 @@ export function renderObserve({ state, config, name: title }: Session): string {
         `**${COLONY_SPECIES_DATA[colony.species].name} (~${Math.round(headCount(colony))})** ${round(colonyMass(colony), 2)}g · condition ${round(colony.condition, 0)}%`
     ),
     `**Plants (${state.plants.length})** ${
-      state.plants.length ? `avg condition ${shown('plant_cond', 0)}% · reserve ${sharePercent(meanReserve(state, config))}%` : '—'
+      state.plants.length ? `avg condition ${shown('plant_cond', 0)}% · reserve ${sharePercent(meanReserve(state, DEFAULT_CONFIG))}%` : '—'
     }${sick(
       state.plants.map(({ condition }) => condition),
       ahead.flora.vitalities

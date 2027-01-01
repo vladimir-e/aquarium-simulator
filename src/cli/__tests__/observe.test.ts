@@ -1,13 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import { produce } from 'immer';
 import { NITRATE_EDGE, applyAction, createSimulation, dailyLightIntegral, runHour, type Action, type SimulationState } from '../../simulation/index.js';
-import { DEFAULT_CONFIG } from '../../simulation/config/index.js';
 import { renderObserve } from '../format.js';
 import { createSession } from '../session.js';
 import { withStores } from '../../simulation/tests/plant.js';
 
 function observe(state: SimulationState): string {
-  return renderObserve(createSession(state, DEFAULT_CONFIG));
+  return renderObserve(createSession(state));
 }
 
 function line(text: string, prefix: string): string {
@@ -52,7 +51,7 @@ describe('renderObserve', () => {
       draft.resources.temperature = 38;
       for (const plant of draft.plants) plant.budget.reserve = 0;
     });
-    const { livestock, flora } = runHour(failing, DEFAULT_CONFIG);
+    const { livestock, flora } = runHour(failing);
     expect(livestock.vitalities.every(({ newCondition }, i) => newCondition < failing.fish[i].health - 1)).toBe(true);
     expect(flora.vitalities.every(({ newCondition }, i) => newCondition < failing.plants[i].condition - 0.01)).toBe(true);
 
@@ -81,7 +80,7 @@ describe('renderObserve', () => {
     const planted = applyAction(createSimulation({ tankCapacity: 100 }), { type: 'addPlant', species: 'java_fern' }).state;
     const dark = produce(planted, (draft) => void draft.resources.lightByHour.fill(0));
     const light = (state: SimulationState): string => line(observe(state), '**Light**');
-    const { settled, flora } = runHour(planted, DEFAULT_CONFIG);
+    const { settled, flora } = runHour(planted);
     const day = dailyLightIntegral(settled.resources.lightByHour);
     const need = flora.light[0].substrateEdge;
 

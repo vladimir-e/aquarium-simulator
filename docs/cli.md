@@ -44,7 +44,7 @@ Setups: `nano`, `low-tech`, `high-tech`, `community`, `sword-gravel`, `low-flow`
 Tweaks apply to every setup in the run, and what one touches decides the tank it opens:
 
 - **The keeper** — chores, and what befalls the tank once: the saved tank is opened as it is, and the tweak begins with the run. Days count from the opening, and so do a tweak's periods: its chore is done on day 1 and every period after, whatever the tank's age. The routine the tank came with goes on, on the days it already falls on.
-- **How the tank came to be** — its size, kit, tap, room, planting, stock, or a tunable: no saved tank is that one, so it is grown again under the tweak, which takes seconds. A tank with `--light=1.5` has lived under that light since its first day.
+- **How the tank came to be** — its size, kit, tap, room, planting or stock: no saved tank is that one, so it is grown again under the tweak, which takes seconds. A tank with `--light=1.5` has lived under that light since its first day.
 - **`--uncycled`** opens the tank at age 0 instead, everything its life ever puts in it there at once.
 
 A saved tank whose recipe or constants have moved on is grown again the same way. A changed mechanic shows in neither, so run `npm run presets` after one.
@@ -90,7 +90,6 @@ A saved tank whose recipe or constants have moved on is grown again the same way
 | `--room-humidity=70` | Relative humidity of the room's air, %: 50 by default |
 | `--heater=90`, `--heater=off` | Heater target, °F, or no heater. The heater keeps its rated wattage, so drive a hot tank with `--room=95 --heater=off`, as the `hot` setup does at 90 °F |
 | `--uncycled` | Open the tank new, with no biofilter, and everything its life puts in it there at once |
-| `--set=path.to.tunable=value` | Override a tunable |
 
 Periods are `<n>d` or `<n>w`; without one, feeding and top-off are daily, root tabs monthly and every other chore weekly. A chore set for one day adds the days after it to the readings.
 
@@ -122,9 +121,6 @@ npx tsx src/cli/sim.ts action doseAmmonia 2      # ppm of total ammonia
 npx tsx src/cli/sim.ts action filterClean tap    # or tank
 npx tsx src/cli/sim.ts action mediaSwap 0.5      # share of the media, all of them by default
 
-npx tsx src/cli/sim.ts config get nitrogenCycle
-npx tsx src/cli/sim.ts config set nitrogenCycle.bacteriaPerCm2 260
-
 npx tsx src/cli/sim.ts smoke   # end-to-end wiring check
 ```
 
@@ -132,7 +128,7 @@ The presets are `bare`, `starter-kit`, `aquascape-start`, `community` (the defau
 
 KH is stored signed, negative once acid has outrun the buffer: `observe` shows it as a test kit would, 0, while the `kh` trace field and the scenario reading keep the sign as diagnostics. A trace's fields are the readings a [history](https://docs.fishroom.app/concepts/the-keeper/#history) records, by id, in the engine's units.
 
-Durations accept `5d`, `48h`, or a bare integer (hours). `config set` holds a tunable to the range its `*ConfigMeta` declares. Where anything is planted, `observe` reads the planting's budget: its mean reserve on the Plants line, and on the Nutrients line the store running its Droop limit lowest, % full, with nitrate once it stands past its alert's line, or else what the plants go short of in the water and the bed.
+Durations accept `5d`, `48h`, or a bare integer (hours). Where anything is planted, `observe` reads the planting's budget: its mean reserve on the Plants line, and on the Nutrients line the store running its Droop limit lowest, % full, with nitrate once it stands past its alert's line, or else what the plants go short of in the water and the bed.
 
 ## Add-my-Pet entries
 

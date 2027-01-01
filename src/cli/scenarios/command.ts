@@ -92,7 +92,7 @@ export function scenariosCommand(argv: string[]): void {
 
   const tanks = (args.setups.length > 0 ? args.setups : SETUPS).map((base) => ({
     label: [base.name, ...args.tweaks.map((t) => t.text)].join(' '),
-    ...applyTweaks({ setup: base, config: DEFAULT_CONFIG }, args.tweaks),
+    setup: applyTweaks(base, args.tweaks),
   }));
   const missed = new Set(
     tanks
@@ -103,9 +103,9 @@ export function scenariosCommand(argv: string[]): void {
   missed.forEach((text) => warn(text));
 
   const started = performance.now();
-  const results = tanks.map(({ label, setup, config }) => ({
+  const results = tanks.map(({ label, setup }) => ({
     label,
-    result: runScenario(setup, { days: args.days, config, traceDay: args.traceDay }),
+    result: runScenario(setup, { days: args.days, config: DEFAULT_CONFIG, traceDay: args.traceDay }),
   }));
   const seconds = (performance.now() - started) / 1000;
 

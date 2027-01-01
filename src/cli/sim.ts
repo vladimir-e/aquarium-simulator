@@ -11,13 +11,11 @@ import {
   isRinseWater,
   COLONY_SPECIES,
   isColonySpecies,
-  settlePassiveResources,
   type Action,
   type ColonySpecies,
   type SimulationState,
 } from '../simulation/index.js';
 import { dayOf } from '../keeper/index.js';
-import { DEFAULT_CONFIG } from '../simulation/config/index.js';
 import { presetOf } from '../presets/authoring.js';
 import { emptyTank, openPreset } from '../presets/index.js';
 import {
@@ -28,7 +26,6 @@ import {
   carrySession,
   type Session,
 } from './session.js';
-import { applyConfigSet } from './config-set.js';
 import { invokedDirectly } from './entry.js';
 import { parseDuration } from './duration.js';
 import { renderObserve, renderTrace } from './format.js';
@@ -65,23 +62,8 @@ export function startingTank(
 }
 
 function applyAndRecord(session: Session, action: Action): { session: Session; message: string } {
-  const { state, message } = applyAction(session.state, action, session.config);
+  const { state, message } = applyAction(session.state, action);
   return { session: changeSession(session, state), message };
-}
-
-/** The session with one config leaf set, its passive readings settled and its last hour read again under the config it will run on. */
-export function configureSession(session: Session, path: string, rawValue: string): Session {
-  const config = applyConfigSet(session.config, path, rawValue);
-  return changeSession({ ...session, config }, settlePassiveResources(session.state, config.optics));
-}
-
-function getByPath(obj: unknown, path: string[]): unknown {
-  let cur: unknown = obj;
-  for (const key of path) {
-    if (cur === null || typeof cur !== 'object') return undefined;
-    cur = (cur as Record<string, unknown>)[key];
-  }
-  return cur;
 }
 
 /** Build an Action from `action <type> [args...]`. Throws on invalid input. */
@@ -169,7 +151,6 @@ const COMMAND_FLAGS: Record<string, readonly string[]> = {
   tick: [],
   observe: [],
   trace: ['fields', 'last', 'every'],
-  config: [],
   action: [],
   smoke: [],
   scenarios: SCENARIO_FLAGS,
@@ -216,15 +197,13 @@ function printHelp(): void {
       '  tick <duration>           (e.g. 5d, 48h, 1)',
       '  observe',
       '  trace --fields=<csv> [--last=<duration>] [--every=<duration>]',
-      '  config get [<dotted.path>]',
-      '  config set <dotted.path> <value>',
       '  action <type> [args...]   (feed 2.5, waterChange 40, dose 1, rootTab 2,',
       '                             doseAmmonia 2, filterClean tank|tap, mediaSwap 0.5,',
       '                             topOff, scrubAlgae, trimPlants 85, sellFry, removeBodies)',
       '  smoke',
       '  scenarios [<setup>...] [--days=<n>] [--json[=<file>]] [--diff=<file>] [--trace=<day>] [--bands]',
       '      [--plant=<species>:<n>[:<size>]] [--fish=<species>:<n>|off] [--colony=<species>:<n>] [--light=<factor>]',
-      '      [--gal=<n>] [--set=<dotted.path>=<value>] [--uncycled]',
+      '      [--gal=<n>] [--uncycled]',
       '      [--feed=<n>g|<n>%[/<period>]] [--water-change=<n>%[/<period>]] [--dose=<n>ml[/<period>]]',
       '      [--root-tab=<n>tab[/<period>]]',
       '      [--filter-clean=<period|day>:<tank|tap>] [--media-swap=<day>[:<n>%]]',
@@ -250,7 +229,7 @@ function cmdNew(flags: Record<string, string>): void {
     throw new Error('new requires a positive tank size.');
   }
   const state = startingTank(presetId, { capacity, empty: flags.empty !== undefined });
-  const session = createSession(state, DEFAULT_CONFIG, flags.name ?? presetOf(presetId).name);
+  const session = createSession(state, flags.name ?? presetOf(presetId).name);
   saveSession(session);
   process.stdout.write(
     `Created session "${session.name}" (preset: ${presetId}, ${state.tank.capacity}L, day ${dayOf(state.tick)}).\n`
@@ -372,24 +351,6 @@ function cmdTrace(flags: Record<string, string>): void {
   process.stdout.write(renderTrace(session.history, { fields, every, last }) + '\n');
 }
 
-function cmdConfigGet(path: string | undefined): void {
-  const session = loadSession();
-  if (!path) {
-    process.stdout.write(JSON.stringify(session.config, null, 2) + '\n');
-    return;
-  }
-  const value = getByPath(session.config, path.split('.'));
-  process.stdout.write(JSON.stringify(value, null, 2) + '\n');
-}
-
-function cmdConfigSet(path: string | undefined, rawValue: string | undefined): void {
-  if (!path || rawValue === undefined) {
-    throw new Error('config set requires <dotted.path> <value>.');
-  }
-  saveSession(configureSession(loadSession(), path, rawValue));
-  process.stdout.write(`Set ${path} = ${rawValue}\n`);
-}
-
 function cmdAction(type: string | undefined, args: string[]): void {
   if (!type) throw new Error('action requires a type.');
   const session = loadSession();
@@ -433,18 +394,6 @@ export function main(argv: string[]): void {
     case 'trace':
       cmdTrace(flags);
       return;
-    case 'config': {
-      const sub = positional[0];
-      if (sub === 'get') {
-        cmdConfigGet(positional[1]);
-        return;
-      }
-      if (sub === 'set') {
-        cmdConfigSet(positional[1], positional.slice(2).join(' ') || undefined);
-        return;
-      }
-      throw new Error('config requires "get" or "set".');
-    }
     case 'action':
       cmdAction(positional[0], positional.slice(1));
       return;
