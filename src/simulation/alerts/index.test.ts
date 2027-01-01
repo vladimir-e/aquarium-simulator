@@ -17,11 +17,10 @@ import {
   PLANT_LIGHT_LINE,
   type Alert,
 } from './index.js';
+import { animalTank } from '../systems/animal-health.js';
 import { computeFishVitality } from '../systems/fish-health.js';
 import { stockColony } from '../livestock/colonies/body.js';
-import { fishRecord } from '../tests/fish.js';
-import { liveHour } from '../systems/metabolism.js';
-import { NO_STRESS } from '../systems/reserve.js';
+import { fishRecord, liveHour, REFERENCE } from '../tests/fish.js';
 import { plantLightTaken } from '../plants/canopy.js';
 import { plantRecord } from '../tests/plant.js';
 import {
@@ -35,7 +34,7 @@ import {
 import { createSimulation } from '../create-simulation.js';
 import type { AlertState, SimulationState } from '../state.js';
 import { getPh } from '../core/carbonate.js';
-import { unionizedAmmoniaFraction } from '../systems/nitrogen-cycle.js';
+import { unionizedAmmoniaFraction } from '../core/acid-base.js';
 import { ALGAE_KINDS, bloomCoverage, type AlgaeKind } from '../algae/index.js';
 import { WATER_LEVEL_STRESS_THRESHOLD } from '../systems/animal-health.js';
 
@@ -206,14 +205,11 @@ describe('waterLevelAlert', () => {
     for (const percent of [LEVEL_LINE - 5, LEVEL_LINE, LEVEL_LINE + 5]) {
       const state = tank(CASES[0]!, percent);
       const fish = fishRecord();
-      const hour = liveHour(fish, { tau: 1, supply: 1, omega: 1, stress: NO_STRESS }, 0);
+      const hour = liveHour(fish, REFERENCE, 0);
       const { stressors } = computeFishVitality(
         fish,
         hour,
-        state.resources,
-        [],
-        state.resources.water,
-        CAPACITY
+        animalTank(state.resources, state, { flow: 0 })
       ).breakdown;
       const harmed = stressors.find((s) => s.key === 'waterLevel')!.amount > 0;
 

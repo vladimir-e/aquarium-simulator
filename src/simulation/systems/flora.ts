@@ -1,28 +1,20 @@
 /**
  * The flora law — what a plant and a bloom share, written over the traits both
  * are described in: the light they saturate at, the pace their tissue lives
- * at, what low condition sheds, and the vitality channels both have. Each
- * caller adds the channels only it has and hardens the list itself.
+ * at, what its repair costs it and what low condition sheds.
  */
 
-import type { Resources } from '../state.js';
-import { getPh, inorganicCarbon, usableCarbon } from '../core/carbonate.js';
-import { getDkh } from '../resources/helpers.js';
-import { monodFactor, thermalPace, type ThermalPace, type ThermalParams } from '../core/kinetics.js';
+import { thermalPace, type ThermalPace, type ThermalParams } from '../core/kinetics.js';
 import { parHoursToDli } from '../equipment/light.js';
 import { NO_ORGANICS, type Organics } from '../core/organics.js';
 import {
-  droopFactor,
-  fullDroopFactor,
   remains,
   scaleFlora,
   shed,
-  type FloraFluxes,
   type FloraParams,
   type FloraState,
 } from './flora-budget.js';
-import { starvation, wellFed, type RepairTerms } from './reserve.js';
-import { bandComfort, outsideBand, shortfall, type VitalityFactor } from './vitality.js';
+import type { RepairTerms } from './reserve.js';
 
 /**
  * Multiple of a species' `tolerableLight` lower bound at which it saturates.
@@ -41,36 +33,6 @@ export const SATURATION_IRRADIANCE_FACTOR = 2.0;
 // which is what keepers wait; an anubias takes a month of it and the film a
 // few days. A point costs it an hour of its upkeep at 25 °C.
 export const FLORA_REPAIR: RepairTerms = { healingRate: 0.005, healingCost: 1.4 };
-
-/** Damage, %/h before hardiness, with the hour's whole upkeep unpaid, in proportion to the share unpaid. */
-// A flora whose upkeep goes wholly unpaid loses 0.5 %/h before hardiness,
-// what a fish does: a plant that has burned its reserve in the dark melts
-// over a week or two.
-export const FLORA_STARVATION_SEVERITY = 0.5;
-
-/** Damage, %/h before hardiness, per pH unit outside the species' tolerable range. */
-export const FLORA_PH_STRESS_SEVERITY = 3.0;
-
-/** Damage, %/h before hardiness, at a Droop limit of 0, falling linearly to nothing at the Droop edge. */
-export const NUTRIENT_DEFICIENCY_SEVERITY = 0.3;
-
-/** Share of its full stores' Droop limit under which a flora takes deficiency harm. */
-// A plant's full stores reach a Droop limit of 33/45 on nitrogen, the least
-// of the four. Harm starts at 0.41 of that, a limit of 0.3007, where its
-// nitrogen store has fallen to about a sixth of full — a quota near the
-// critical 1.3 % of Gerloff & Krombholz 1966.
-export const DROOP_EDGE = 0.41;
-
-// The benefit peaks, %/h, each at the best its factor gets, earned on reserve
-// density times the stores' share of the Droop limit full stores reach: good
-// water is worth nothing to a flora that has burned its reserve or run its
-// stores dry. Sum at a full reserve, full stores and band centre: 0.25 %/h.
-
-/** CO2, earned in proportion to the species' carbon Monod, %/h. */
-export const CO2_BENEFIT_PEAK = 0.125;
-
-/** pH at the centre of the tolerable band, falling to 0 at its edges, %/h. */
-export const FLORA_PH_BENEFIT_PEAK = 0.125;
 
 /** Share of itself a flora sheds per hour at condition 0, falling with the cube of the condition deficit to nothing at 100. */
 // 2 %/h is the melt of a plant at condition 0, an e-fold every two days.
@@ -143,11 +105,6 @@ export function floraRepair({ growthRate }: Pick<FloraTraits, 'growthRate'>): Re
   return { healingRate: healingRate * growthRate, healingCost };
 }
 
-/** Rate units it fixes carbon at: the rate units its tissue is, at its growth rate. */
-export function metabolicRateUnits(tissueRateUnits: number, traits: FloraTraits): number {
-  return tissueRateUnits * traits.growthRate;
-}
-
 /**
  * Share of itself an organism without individuals sheds in an hour at this
  * condition — a plant's tissue, a bloom's, a colony's animals: the cube of its
@@ -180,76 +137,4 @@ export function loseFlora(state: FloraState, p: FloraParams, condition: number, 
   const left = scaleFlora(shedding.state, 1 - sunk);
   if (condition > 0) return { survivor: left, shed: shedding.waste, settled, died: NO_ORGANICS };
   return { survivor: null, shed: shedding.waste, settled, died: remains(left, p) };
-}
-
-/** One feeder's hour, as the channels a plant and a bloom share read it. */
-export interface FloraVitalityInput {
-  traits: FloraTraits;
-  resources: Resources;
-  /** Its reserve density as the hour starts, 0–1. */
-  wellFed: number;
-  /** Its stores' Droop limit as the hour starts, 0–1. */
-  droop: number;
-  /** The Droop limit its full stores reach, 0–1. */
-  fullDroop: number;
-  /** Share of its upkeep the hour's budget left unpaid. */
-  starvation: number;
-  /** Free CO₂ (mg/L) it fixes at half rate on. */
-  co2HalfSaturation: number;
-}
-
-/** Its vitality input off its budget as the hour found it and what the hour's budget did. */
-export function floraVitalityInput(
-  budget: FloraState,
-  p: FloraParams,
-  fluxes: FloraFluxes,
-  reads: Pick<FloraVitalityInput, 'traits' | 'resources' | 'co2HalfSaturation'>
-): FloraVitalityInput {
-  return {
-    ...reads,
-    wellFed: wellFed(budget, p),
-    droop: droopFactor(budget, p),
-    fullDroop: fullDroopFactor(p),
-    starvation: starvation({ fluxes }),
-  };
-}
-
-/** The harms both have, unhardened. */
-export function floraStressors(input: FloraVitalityInput): VitalityFactor[] {
-  const { traits, resources, droop, fullDroop, starvation } = input;
-  return [
-    { key: 'starvation', label: 'Starvation', amount: FLORA_STARVATION_SEVERITY * starvation },
-    {
-      key: 'ph',
-      label: 'pH',
-      amount: FLORA_PH_STRESS_SEVERITY * outsideBand(getPh(resources), traits.tolerablePH),
-    },
-    {
-      key: 'nutrients',
-      label: 'Nutrient deficiency',
-      amount: NUTRIENT_DEFICIENCY_SEVERITY * shortfall(droop, DROOP_EDGE * fullDroop),
-    },
-  ];
-}
-
-/** Income, every channel earned on its reserve density and its stores' share of the Droop limit full stores reach. */
-export function floraBenefits(input: FloraVitalityInput): VitalityFactor[] {
-  const { traits, resources, wellFed, droop, fullDroop, co2HalfSaturation } = input;
-  const carbon = inorganicCarbon(resources.co2, getDkh(resources.kh, resources.water));
-  const earning = (wellFed * droop) / fullDroop;
-  return [
-    {
-      key: 'co2',
-      label: 'CO₂',
-      amount:
-        earning *
-        CO2_BENEFIT_PEAK *
-        monodFactor(usableCarbon(carbon, traits.bicarbonateAffinity), co2HalfSaturation),
-    },
-    {
-      key: 'ph',
-      label: 'pH',
-      amount: earning * FLORA_PH_BENEFIT_PEAK * bandComfort(getPh(resources), traits.tolerablePH),
-    },
-  ];
 }

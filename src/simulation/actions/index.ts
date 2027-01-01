@@ -1,5 +1,6 @@
+import { produce } from 'immer';
 import type { SimulationState } from '../state.js';
-import { settlePassiveResources } from '../equipment/passive.js';
+import { scheduledLightHistory } from '../conditions.js';
 import type { Action, ActionResult } from './types.js';
 import { topOff } from './top-off.js';
 import { feed } from './feed.js';
@@ -38,14 +39,15 @@ export * from './scape.js';
 
 /**
  * Apply a user action to the simulation state.
- * Actions are applied immediately (do not wait for tick), and the passive
- * readings are settled off the tank the action leaves.
+ * Actions are applied immediately (do not wait for tick). A tank at hour zero
+ * has lived no day yet, so its light history is the schedule the action leaves
+ * it on; past it, the history is the hours the tick recorded.
  * Returns new state and result message.
  */
 export function applyAction(state: SimulationState, action: Action): ActionResult {
   const result = dispatch(state, action);
-  if (result.state === state) return result;
-  return { ...result, state: settlePassiveResources(result.state) };
+  if (result.state === state || state.tick > 0) return result;
+  return { ...result, state: produce(result.state, (draft) => void (draft.lightByHour = scheduledLightHistory(result.state))) };
 }
 
 function dispatch(state: SimulationState, action: Action): ActionResult {

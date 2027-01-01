@@ -23,11 +23,10 @@
  * leaf never shades it.
  */
 
-import type { Plant, Resources, SimulationState } from '../state.js';
+import type { Plant, SimulationState } from '../state.js';
 import { calculateFloorArea, calculateTankHeight } from '../core/geometry.js';
 import { sum } from '../core/sum.js';
-import { calculateParAtDepth, dailyLightIntegral } from '../equipment/light.js';
-import { isPowered } from '../equipment/power.js';
+import { lampOutput, parAtFloor } from '../equipment/light.js';
 import { growthFormOf, plantTraits, type PlantSpecies } from './species.js';
 import { dailyLightEdge, TISSUE_PER_RATE_UNIT } from '../systems/flora.js';
 import type { AlgaeKind } from '../algae/traits.js';
@@ -37,7 +36,6 @@ import {
   lightLoss,
   waterExtinction,
   WATER_ATTENUATION_PER_CM,
-  type BloomTank,
   type LightLoss,
 } from '../algae/light-loss.js';
 
@@ -164,12 +162,10 @@ function overLeaf(plant: Unit, depth: number, loss: LightLoss): Pick<LightPath, 
  * gains self-shade relief, and in a shorter canopy the neighbours' shade takes
  * the relief back.
  */
-export function canopyLight(planted: readonly Planted[], tank: BloomTank): CanopyLight[] {
+export function canopyLight(planted: readonly Planted[], capacity: number, loss: LightLoss): CanopyLight[] {
   const plants = planted.map(unitOf);
-  const capacity = tank.tank.capacity;
   const depth = calculateTankHeight(capacity);
   const k = LEAF_ATTENUATION_PER_LAI;
-  const loss = lightLoss(tank);
   const { extinction, leafPass } = loss;
   const crowns = plants.map((plant) => crownOf(plant, depth, capacity));
 
@@ -197,8 +193,16 @@ export function canopyLight(planted: readonly Planted[], tank: BloomTank): Canop
   });
 }
 
+/** The light at the floor, under no leaf. */
+export interface FloorLight {
+  /** PAR, µmol/m²/s: 0 with the lamp off. */
+  par: number;
+  /** The last 24 hours of it, mol/m²/d. */
+  dailyLight: number;
+}
+
 /** The light one plant stands in, at its own height. */
-export interface PlantLight {
+export interface PlantLight extends CanopyLight {
   /** PAR at its mean leaf, µmol/m²/s. */
   par: number;
   /** PAR at the top of its crown, what the light-high stressor reads. */
@@ -210,27 +214,40 @@ export interface PlantLight {
   /** The day's light at the substrate that leaves its leaf on the species edge. */
   substrateEdge: number;
   heightCm: number;
-  path: LightPath;
 }
 
-/** A plant's light at its place in the canopy, on the tank's light as it stands. */
+/** A plant's light at its place in the canopy, on this light at the floor. */
 export function lightAtHeight(
   plant: Unit,
   canopy: CanopyLight,
-  resources: Pick<Resources, 'light' | 'lightByHour'>,
+  floor: FloorLight,
   waterDepth: number
 ): PlantLight {
-  const dailyLight = dailyLightIntegral(resources.lightByHour) * canopy.leaf;
+  const dailyLight = floor.dailyLight * canopy.leaf;
   const edge = dailyLightEdge(plantTraits(plant.species));
   return {
-    par: resources.light * canopy.leaf,
-    crownPar: resources.light * canopy.top,
+    ...canopy,
+    par: floor.par * canopy.leaf,
+    crownPar: floor.par * canopy.top,
     dailyLight,
     needShare: dailyLight / edge,
     substrateEdge: edge / canopy.leaf,
     heightCm: plantHeight(plant, waterDepth),
-    path: canopy.path,
   };
+}
+
+/**
+ * Every plant's light, by its id, where this much of it lands at the floor
+ * through water and blooms that take this `loss`. One O(N²) canopy pass.
+ */
+export function readPlantLight(
+  { plants, tank: { capacity } }: Pick<SimulationState, 'plants' | 'tank'>,
+  floor: FloorLight,
+  loss: LightLoss
+): Record<string, PlantLight> {
+  const depth = calculateTankHeight(capacity);
+  const canopies = canopyLight(plants, capacity, loss);
+  return Object.fromEntries(plants.map((plant, i) => [plant.id, lightAtHeight(unitOf(plant), canopies[i], floor, depth)]));
 }
 
 /** Floor the planting claims, cm²: the footprint every unit has once it is grown. */
@@ -258,10 +275,8 @@ export function floorShade(plants: readonly Planted[], capacity: number): number
  * water as it stands, less the canopy's floor shade.
  */
 export function floorLight(state: Pick<SimulationState, 'plants' | 'tank' | 'equipment' | 'algae'>): number {
-  const { light } = state.equipment;
-  const depth = calculateTankHeight(state.tank.capacity);
-  const landed = calculateParAtDepth(isPowered(light) ? light.par : 0, depth, waterExtinction(state));
-  return landed * (1 - floorShade(state.plants, state.tank.capacity));
+  const { capacity } = state.tank;
+  return parAtFloor(lampOutput(state.equipment.light), capacity, waterExtinction(state)) * (1 - floorShade(state.plants, capacity));
 }
 
 /**

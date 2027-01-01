@@ -11,7 +11,7 @@
 import type { Fish, Resources } from '../state.js';
 import { mapToxins, type ToxinVector } from '../livestock/toxins.js';
 import { getPpm } from '../resources/index.js';
-import { freeAmmoniaPpm } from './nitrogen-cycle.js';
+import { freeAmmoniaPpm } from '../core/acid-base.js';
 import { structuralLength } from './deb.js';
 
 /** Dominant rate constant, per hour at 20 °C, a fish of 1 cm structural length loads and clears each toxin at. */

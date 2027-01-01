@@ -12,8 +12,8 @@
  * with it, and it is the whole of the carbon that adds up.
  */
 
-import type { LoneCause } from '../core/causes.js';
-import type { Effect } from '../core/effects.js';
+import { moved, type Effect } from '../core/effects.js';
+import type { Conditions } from '../conditions.js';
 import type { Resources, SimulationState } from '../state.js';
 import { CM3_PER_LITER, filmVelocity, type Film } from '../core/film.js';
 import { calculateCo2Saturation, calculateO2Saturation, co2Enhancement, co2PerLitreOfAir, o2PerLitreOfAir } from '../core/gases.js';
@@ -68,13 +68,14 @@ function bubbleExchange(transfer: number, perLitreOfAir: number): number {
  * bubbles, gone before it can.
  */
 export function exchangeRates(
-  { resources, tank }: Pick<SimulationState, 'resources' | 'tank'>
+  { resources, tank }: Pick<SimulationState, 'resources' | 'tank'>,
+  { flow, airFlow }: Pick<Conditions, 'flow' | 'airFlow'>
 ): Record<Gas, number> {
   if (resources.water <= 0) return { oxygen: 0, co2: 0 };
-  const velocity = filmVelocity(resources.flow / tank.capacity, SURFACE_FILM);
+  const velocity = filmVelocity(flow / tank.capacity, SURFACE_FILM);
   const surface = (velocity * calculateWaterSurface(tank.capacity)) / CM3_PER_LITER;
   const rate = (velocityRatio: number, perLitreOfAir: number, enhancement = 1): number =>
-    (enhancement * velocityRatio * surface + resources.airFlow * bubbleExchange(velocityRatio * BUBBLE_TRANSFER, perLitreOfAir)) /
+    (enhancement * velocityRatio * surface + airFlow * bubbleExchange(velocityRatio * BUBBLE_TRANSFER, perLitreOfAir)) /
     resources.water;
   return {
     oxygen: rate(1, o2PerLitreOfAir(resources.temperature)),
@@ -139,15 +140,15 @@ export function carbonLeft(hour: CarbonHour, draw: (level: number) => number = (
 /** Each gas's hour under the air, on the water it opens on. */
 export interface GasHours {
   oxygen: GasHour;
-  co2: CarbonHour;
+  co2: Omit<CarbonHour, 'source'>;
 }
 
 /** The hour a tank's gases start on. */
 export function gasHours(
-  { resources, tank, environment }: Pick<SimulationState, 'resources' | 'tank' | 'environment'>
+  { resources, tank }: Pick<SimulationState, 'resources' | 'tank'>,
+  { saturation, ...moving }: Pick<Conditions, 'flow' | 'airFlow' | 'saturation'>
 ): GasHours {
-  const rates = exchangeRates({ resources, tank });
-  const saturation = gasSaturation(resources.temperature, environment.roomCo2);
+  const rates = exchangeRates({ resources, tank }, moving);
   return {
     oxygen: gasHour(rates.oxygen, resources.oxygen, saturation.oxygen),
     co2: {
@@ -155,7 +156,6 @@ export function gasHours(
       level: resources.co2,
       saturation: saturation.co2,
       dkh: getDkh(resources.kh, resources.water),
-      source: 0,
     },
   };
 }
@@ -167,13 +167,10 @@ export const isGasEffect = (effect: Effect): effect is GasEffect =>
 
 /** mg/L these effects put in each gas, net. */
 export const netSource = (effects: readonly Effect[]): Record<Gas, number> => {
-  const moved = effects.filter(isGasEffect);
-  const net = (gas: Gas): number => sum(moved.flatMap((effect) => (effect.resource === gas ? [effect.delta] : [])));
+  const crossing = effects.filter(isGasEffect);
+  const net = (gas: Gas): number => sum(crossing.flatMap((effect) => (effect.resource === gas ? [effect.delta] : [])));
   return { oxygen: net('oxygen'), co2: net('co2') };
 };
-
-const landed = (resource: Gas, delta: number, cause: LoneCause): Effect[] =>
-  delta === 0 ? [] : [{ resource, delta, cause }];
 
 /**
  * What crosses the surface over the hour the gases opened on, `hours`, whose
@@ -194,8 +191,8 @@ export function surfaceExchange(
   const end = carbonLeft({ ...hours.co2, dkh, source: source.co2 + freed });
   const released = opening - boundCarbon(end, dkh);
   return [
-    ...landed('oxygen', hourEnd(hours.oxygen, source.oxygen) - (oxygen + source.oxygen), 'gas-exchange-o2'),
-    ...landed('co2', end - (co2 + source.co2 + released), 'gas-exchange-co2'),
-    ...landed('co2', released, 'bicarbonate'),
+    ...moved('oxygen', hourEnd(hours.oxygen, source.oxygen) - (oxygen + source.oxygen), { cause: 'gas-exchange-o2' }),
+    ...moved('co2', end - (co2 + source.co2 + released), { cause: 'gas-exchange-co2' }),
+    ...moved('co2', released, { cause: 'bicarbonate' }),
   ];
 }

@@ -1,11 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { produce } from 'immer';
-import { tick, settleEnvironment } from './tick.js';
+import { tick, openHour, runHour } from './tick.js';
 import { createSimulation, type SimulationConfig } from './create-simulation.js';
 import type { SimulationState } from './state.js';
 import { applyAction } from './actions/index.js';
 import { colonised, stock, times } from './tests/stocking.js';
-import { getSubstrateSurface } from './equipment/substrate.js';
 import { POWERHEAD_FLOW_LPH } from './equipment/powerhead.js';
 import type { HardscapeType } from './equipment/hardscape.js';
 import { dailyLightIntegral } from './equipment/light.js';
@@ -13,6 +12,9 @@ import { holdingEggs } from './tests/fish.js';
 import { spawnsAt } from './systems/brood.js';
 import { ROOM_DAILY_SWING } from './systems/temperature-drift.js';
 import { bloomAt } from './tests/blooms.js';
+import { tankConditions, type Conditions } from './conditions.js';
+import { getFilterFlow } from './equipment/filter.js';
+import { calculateSurface } from './equipment/surface.js';
 
 describe('tick', () => {
   const still = (): SimulationState =>
@@ -66,7 +68,7 @@ describe('tick', () => {
     expect(run(true)).toBeGreaterThan(run(false));
   });
 
-  it('recalculates flow and surface from the equipment every tick', () => {
+  it('reads flow and surface off the equipment as each hour opens', () => {
     const state = createSimulation({
       tankCapacity: 100,
       filter: { enabled: true, type: 'canister' },
@@ -77,11 +79,10 @@ describe('tick', () => {
       draft.equipment.substrate.type = 'none';
       draft.equipment.powerhead.flowRateGPH = 850;
     });
-    const next = tick(changed);
+    const [before, after] = [state, changed].map((tank) => runHour(tank).conditions) as [Conditions, Conditions];
 
-    expect(tick(state).resources.surface).toBe(state.resources.surface);
-    expect(next.resources.flow).toBe(POWERHEAD_FLOW_LPH[850]);
-    expect(next.resources.surface).toBe(state.resources.surface - getSubstrateSurface(state.equipment.substrate.type, 100));
+    expect(before).toMatchObject({ flow: getFilterFlow('canister', 100) + POWERHEAD_FLOW_LPH[240], surface: calculateSurface(state) });
+    expect(after).toMatchObject({ flow: POWERHEAD_FLOW_LPH[850], surface: calculateSurface(state) });
   });
 
   it('lights the substrate through the water column as it stands', () => {
@@ -91,7 +92,7 @@ describe('tick', () => {
     });
     const green = produce(state, (draft) => void (draft.algae.greenWater = bloomAt(draft, 'greenWater', 60)));
 
-    expect(tick(green).resources.light).toBeLessThan(tick(state).resources.light);
+    expect(runHour(green).conditions.light.floor.par).toBeLessThan(runHour(state).conditions.light.floor.par);
   });
 
   it('runs the scape: driftwood spends its tannins and KH, calcite adds KH and GH', () => {
@@ -139,22 +140,23 @@ describe('the light history', () => {
 
   it('rewrites the slot for the hour of day each tick lands on, and only that one', () => {
     let state = produce(scheduled(), (draft) => {
-      draft.resources.lightByHour = new Array(24).fill(-1);
+      draft.lightByHour = new Array(24).fill(-1);
     });
     for (let hour = 1; hour <= 30; hour++) {
-      state = tick(state);
-      expect(state.resources.lightByHour[state.tick % 24]).toBe(state.resources.light);
-      expect(state.resources.lightByHour.filter((par) => par === -1)).toHaveLength(Math.max(0, 24 - hour));
+      const { conditions, end } = runHour(state);
+      state = end;
+      expect(state.lightByHour[state.tick % 24]).toBe(conditions.light.floor.par);
+      expect(state.lightByHour.filter((par) => par === -1)).toHaveLength(Math.max(0, 24 - hour));
     }
-    expect(state.resources.lightByHour.every((par) => par >= 0)).toBe(true);
+    expect(state.lightByHour.every((par) => par >= 0)).toBe(true);
   });
 
   it('holds the daily light integral constant through day and night under a steady schedule', () => {
     let state = scheduled();
-    const daily = dailyLightIntegral(state.resources.lightByHour);
+    const daily = dailyLightIntegral(state.lightByHour);
     for (let hour = 0; hour < 72; hour++) {
       state = tick(state);
-      expect(dailyLightIntegral(state.resources.lightByHour)).toBeCloseTo(daily, 10);
+      expect(dailyLightIntegral(state.lightByHour)).toBeCloseTo(daily, 10);
     }
   });
 
@@ -163,11 +165,11 @@ describe('the light history', () => {
       draft.equipment.light.enabled = false;
     });
     for (let hour = 0; hour < 24; hour++) state = tick(state);
-    expect(dailyLightIntegral(state.resources.lightByHour)).toBe(0);
+    expect(dailyLightIntegral(state.lightByHour)).toBe(0);
   });
 });
 
-describe('settleEnvironment', () => {
+describe('openHour', () => {
   it('lands the hour the tick runs, not the one it was handed', () => {
     let state = createSimulation({
       tankCapacity: 100,
@@ -175,12 +177,12 @@ describe('settleEnvironment', () => {
     });
     while (state.tick < 7) state = tick(state);
 
-    const settled = settleEnvironment(state).state;
+    const { tank: { state: opened }, conditions } = openHour(state);
 
-    expect(state.resources.light).toBe(0);
-    expect(settled.tick).toBe(8);
-    expect(settled.resources.light).toBeGreaterThan(0);
-    expect(tick(state).resources.light).toBe(settled.resources.light);
+    expect(tankConditions(state).light.floor.par).toBe(0);
+    expect(opened.tick).toBe(8);
+    expect(conditions.light.floor.par).toBeGreaterThan(0);
+    expect(tick(state).lightByHour[8]).toBe(conditions.light.floor.par);
   });
 });
 

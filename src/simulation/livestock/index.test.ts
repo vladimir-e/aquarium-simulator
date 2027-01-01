@@ -1,26 +1,26 @@
 import { describe, it, expect } from 'vitest';
 import { deltaOf } from '../tests/effects.js';
-import { tankPaces } from './index.js';
+import { tankConditions } from '../conditions.js';
 import { burnEffects, excretionEffects } from './release.js';
 import { createSimulation } from '../create-simulation.js';
 import type { SimulationState } from '../state.js';
 import { TOXINS, type Toxin } from './toxins.js';
 import { produce } from 'immer';
 import type { Fish } from '../state.js';
-import { burn, excrete, fishPace } from '../systems/metabolism.js';
+import { animalOxygenPace, burn, excrete, fishPace, fishPaceIn } from '../systems/metabolism.js';
 import type { Cause } from '../core/causes.js';
-import { portion } from '../core/organics.js';
-import { calculateO2Saturation } from '../core/gases.js';
+import { portion, sumOrganics } from '../core/organics.js';
 import { getPpm } from '../resources/index.js';
 import { FISH_COMPOSITION } from '../systems/fish-body.js';
 import { ofFood } from '../tests/organics.js';
 import { carrying, fishRecord, saturated } from '../tests/fish.js';
 import { livestockHour } from '../tests/livestock.js';
-import { waterStressors } from '../systems/animal-health.js';
+import { animalWater, waterStressors } from '../systems/animal-health.js';
 import { fishHardiness } from './tolerance.js';
 import { FISH_SPECIES_DATA, speciesPace } from './species.js';
 import { loadFish, waterToxins } from '../systems/toxicokinetics.js';
 import type { VitalityResult } from '../systems/vitality.js';
+import { calculateO2Saturation } from '../core/gases.js';
 
 function makeFish(overrides: Partial<Fish> & { size?: number } = {}): Fish {
   return fishRecord({ gut: ofFood(0.001), ...overrides });
@@ -51,22 +51,26 @@ describe('the livestock’s hour', () => {
 
   it('paces every fish on its species and the tank’s water', () => {
     const state = makeState([makeFish({ species: 'guppy' }), makeFish({ species: 'angelfish' })]);
-    const saturation = calculateO2Saturation(state.resources.temperature);
-    expect(tankPaces(state)).toEqual(
-      state.fish.map((f) => fishPace(f, state.resources, saturation))
-    );
+    const omega = animalOxygenPace(state.resources.oxygen, calculateO2Saturation(state.resources.temperature));
+    for (const fish of state.fish) {
+      expect(fishPaceIn(fish, state, tankConditions(state))).toEqual({ ...fishPace(fish, state.resources.temperature), omega });
+    }
   });
 
   it('eats, passes its feces as waste, excretes its meals’ excess and burns what its budget burned', () => {
     const result = livestockHour(makeState([makeFish({ id: 'a' }), makeFish({ id: 'b', size: 40 })]));
+    const hours = result.fish.map(({ hour }) => hour);
+    const feces = sumOrganics(...hours.map((hour) => hour.feces));
 
     expect(effectOf(result, 'food')).toBeLessThan(0);
-    expect(result.effects.find((e) => e.resource === 'waste' && e.cause === 'fish-metabolism')?.delta).toEqual(result.feces);
-    expect(result.feces.grams).toBeGreaterThan(0);
-    expect(result.excreted.grams).toBeGreaterThan(0);
+    expect(result.effects.find((e) => e.resource === 'waste' && e.cause === 'fish-metabolism')?.delta).toEqual(feces);
+    expect(feces.grams).toBeGreaterThan(0);
     const { water } = makeState().resources;
-    const burnt = burn(result.burned, FISH_COMPOSITION);
-    const excreted = excrete(result.excreted);
+    const burnt = burn(hours[0].burned + hours[1].burned, FISH_COMPOSITION);
+    const excreted = excrete(sumOrganics(...hours.map((hour) => hour.excreted)));
+    const oxygenBy = (cause: Cause): number => effectOf(result, 'oxygen', cause);
+    expect(oxygenBy('fish-respiration')).toBeCloseTo(-getPpm(burnt.oxygen, water), 15);
+    expect(oxygenBy('fish-digestion')).toBeCloseTo(-getPpm(excreted.oxygen, water), 15);
     expect(effectOf(result, 'oxygen')).toBeCloseTo(-getPpm(burnt.oxygen + excreted.oxygen, water), 15);
     expect(effectOf(result, 'co2')).toBeCloseTo(getPpm(burnt.co2 + excreted.co2, water), 15);
     expect(effectOf(result, 'ammonia')).toBeCloseTo(burnt.ammonia + excreted.ammonia, 15);
@@ -90,10 +94,9 @@ describe('the livestock’s hour', () => {
     });
     const result = livestockHour(state);
 
-    expect(result.hours.map((hour) => hour.fish.id)).toEqual(['f1', 'f2']);
-    expect(result.vitalities).toHaveLength(2);
-    expect(result.vitalities[1].newCondition).toBe(0);
-    expect(result.state.fish.map((fish) => [fish.id, fish.health])).toEqual([['f1', result.vitalities[0].newCondition]]);
+    expect(result.fish.map(({ hour }) => hour.fish.id)).toEqual(['f1', 'f2']);
+    expect(result.fish[1].vitality.newCondition).toBe(0);
+    expect(result.state.fish.map((fish) => [fish.id, fish.health])).toEqual([['f1', result.fish[0].vitality.newCondition]]);
   });
 
   it("moves each fish's gut, budget and age on", () => {
@@ -139,13 +142,13 @@ describe('toxin loads', () => {
     const loaded = stepped(state);
     const result = livestockHour(state);
 
-    expect(result.hours.map((hour) => hour.fish.load)).toEqual(loaded.map((fish) => fish.load));
+    expect(result.fish.map(({ hour }) => hour.fish.load)).toEqual(loaded.map((fish) => fish.load));
     expect(result.state.fish.map((fish) => fish.load)).toEqual(loaded.map((fish) => fish.load));
     const { resources } = state;
     loaded.forEach((fish, i) => {
-      const read = waterStressors(FISH_SPECIES_DATA[fish.species], fishHardiness(fish), fish.load, resources, resources.water);
+      const read = waterStressors(FISH_SPECIES_DATA[fish.species], fishHardiness(fish), fish.load, animalWater(resources));
       for (const toxin of TOXINS) {
-        expect(charge(result.vitalities[i], toxin)).toBe(read.find((factor) => factor.key === toxin)!.amount);
+        expect(charge(result.fish[i].vitality, toxin)).toBe(read.find((factor) => factor.key === toxin)!.amount);
       }
     });
   });
@@ -158,16 +161,16 @@ describe('toxin loads', () => {
       co2: 60,
     });
     const loaded = stepped(state);
-    const paces = livestockHour(state).hours.map((hour) => hour.pace);
+    const paces = livestockHour(state).fish.map(({ hour }) => hour.pace);
 
-    expect(paces).toEqual(tankPaces({ ...state, fish: loaded }));
+    expect(paces).toEqual(loaded.map((fish) => fishPaceIn(fish, state, tankConditions(state))));
     for (const pace of paces) expect(pace.stress.assimilation).toBeLessThan(1);
   });
 
   it('harms less in the first hour of a spike than the water read straight would', () => {
     const state = spiked(makeState([makeFish()]));
-    const fresh = livestockHour(state).vitalities[0];
-    const steeped = livestockHour(saturated(state)).vitalities[0];
+    const fresh = livestockHour(state).fish[0].vitality;
+    const steeped = livestockHour(saturated(state)).fish[0].vitality;
     for (const toxin of TOXINS) expect(charge(fresh, toxin)).toBeLessThan(charge(steeped, toxin));
   });
 
@@ -176,8 +179,8 @@ describe('toxin loads', () => {
     const first = livestockHour(state);
     const second = livestockHour(first.state);
     for (const toxin of TOXINS) {
-      expect(charge(first.vitalities[0], toxin)).toBeGreaterThan(0);
-      expect(charge(second.vitalities[0], toxin)).toBeLessThan(charge(first.vitalities[0], toxin));
+      expect(charge(first.fish[0].vitality, toxin)).toBeGreaterThan(0);
+      expect(charge(second.fish[0].vitality, toxin)).toBeLessThan(charge(first.fish[0].vitality, toxin));
     }
   });
 });

@@ -64,6 +64,14 @@ function live(from: DebState, hours: number, hour: DebHour): DebStep[] {
   return steps;
 }
 
+/** Grams the hour mobilised of the reserve `before` it, for all but repair. */
+const mobilised = (before: DebState, { state, fluxes }: DebStep): number =>
+  before.reserve + fluxes.assimilated - fluxes.burned.healing - state.reserve;
+
+/** Grams it took off the gut and neither built nor passed. */
+const excess = ({ fromGut }: Pick<DebHour, 'fromGut'>, { returned, assimilated, feces }: DebFluxes): number =>
+  fromGut - returned - assimilated - feces;
+
 const spawned = (s: DebState): DebState => drawBroodBuffer(s, eggsReady(s, animal) * E0).state;
 
 const last = <T,>(xs: readonly T[]): T => xs[xs.length - 1];
@@ -120,8 +128,8 @@ describe.each(lives)(
     it('closes the ledger every hour', () => {
       const open = hours.findIndex(({ before, state, fluxes }) => {
         const stored = organics(state, animal) - organics(before, animal);
-        const gap = hour.fromGut - fluxes.returned - (stored + totalBurned(fluxes) + fluxes.feces + fluxes.excreted);
-        return Math.abs(gap) > Math.max(1e-15, 1e-12 * (fluxes.assimilated + fluxes.mobilised));
+        const gap = fluxes.assimilated - (stored + totalBurned(fluxes));
+        return Math.abs(gap) > Math.max(1e-15, 1e-12 * (fluxes.assimilated + mobilised(before, { state, fluxes })));
       });
       expect(open).toBe(-1);
     });
@@ -158,7 +166,8 @@ describe('the hour', () => {
     const s = fish(0.6, 0.8);
     const [short, whole] = [0.3, 1.5].map((supply) => stepDeb(s, animal, { fromGut: FEAST, reserveYield: WHOLE, tau: 1.5, supply, omega: 1 }));
     expectNear(short.fluxes.assimilated, whole.fluxes.assimilated / 5);
-    for (const flux of ['owed', 'mobilised', 'shortfall'] as const) expect(short.fluxes[flux]).toBe(whole.fluxes[flux]);
+    for (const flux of ['owed', 'shortfall'] as const) expect(short.fluxes[flux]).toBe(whole.fluxes[flux]);
+    expectNear(mobilised(s, short), mobilised(s, whole));
     expect(short.state.wearLoad).toBe(whole.state.wearLoad);
   });
 
@@ -177,7 +186,7 @@ describe('the hour', () => {
     const scarce = stepDeb(s, animal, { ...hour, fromGut: taken }).fluxes;
     expectNear(scarce.assimilated, ceiling);
     expectNear(scarce.feces, animal.kappaP * taken);
-    expectNear(scarce.excreted, (1 - animal.kappaX - animal.kappaP) * taken);
+    expectNear(excess({ fromGut: taken }, scarce), (1 - animal.kappaX - animal.kappaP) * taken);
     expect(scarce.returned).toBe(0);
 
     const plenty = stepDeb(s, animal, { ...hour, fromGut: 100 * taken }).fluxes;
@@ -192,13 +201,13 @@ describe('the hour', () => {
     expectNear(lean.assimilated, 0.3 * whole.assimilated);
     expect(lean.returned).toBe(whole.returned);
     expect(lean.feces).toBe(whole.feces);
-    expectNear(lean.excreted, whole.excreted + 0.7 * whole.assimilated);
+    expectNear(excess(atReference(FEAST), lean), excess(atReference(FEAST), whole) + 0.7 * whole.assimilated);
   });
 
   it('never mobilises more reserve than it holds', () => {
     const speck = fish(1e-4, 1);
     const hours = [1, 5, 20].map((tau) => stepDeb(speck, animal, { fromGut: 0, reserveYield: WHOLE, tau, supply: tau, omega: 1 }));
-    expect(hours.every(({ state, fluxes }) => fluxes.mobilised <= speck.reserve && state.reserve >= 0)).toBe(true);
+    expect(hours.every(({ state }) => state.reserve >= 0)).toBe(true);
   });
 
   it('burns the growth overhead: a cm³ of structure costs [E_G] and holds κ_G·[E_G]', () => {
@@ -216,11 +225,11 @@ describe('the hour', () => {
 
   it('paces every cost by τ', () => {
     const s = fish(0.6, 0.8);
-    const slow = stepDeb(s, animal, { fromGut: 0, reserveYield: WHOLE, tau: 1, supply: 1, omega: 0.5 }).fluxes;
-    const fast = stepDeb(s, animal, { fromGut: 0, reserveYield: WHOLE, tau: 2, supply: 2, omega: 0.5 }).fluxes;
-    expectNear(fast.mobilised, 2 * slow.mobilised);
-    expectNear(fast.burned.maintenance, 2 * slow.burned.maintenance);
-    expectNear(fast.burned.development, 2 * slow.burned.development);
+    const slow = stepDeb(s, animal, { fromGut: 0, reserveYield: WHOLE, tau: 1, supply: 1, omega: 0.5 });
+    const fast = stepDeb(s, animal, { fromGut: 0, reserveYield: WHOLE, tau: 2, supply: 2, omega: 0.5 });
+    expectNear(mobilised(s, fast), 2 * mobilised(s, slow));
+    expectNear(fast.fluxes.burned.maintenance, 2 * slow.fluxes.burned.maintenance);
+    expectNear(fast.fluxes.burned.development, 2 * slow.fluxes.burned.development);
   });
 
   it('moves the flux each stress names', () => {
@@ -249,8 +258,8 @@ describe('the hour', () => {
       })
     );
     const minting = domain.findIndex(({ stress, ...hour }) => {
-      const { burned, excreted } = stepDeb(s, animal, { ...hour, stress }).fluxes;
-      return Object.values(burned).some((grams) => grams < 0) || excreted < 0;
+      const { fluxes } = stepDeb(s, animal, { ...hour, stress });
+      return Object.values(fluxes.burned).some((grams) => grams < 0) || excess(hour, fluxes) < 0;
     });
     expect(minting).toBe(-1);
   });
@@ -281,14 +290,14 @@ describe('oxygen', () => {
     const s = fish(0.8, 0.8);
     const tau = 1.5;
     const wholly = { ...animal, kappaR: 1 };
-    const [none, thin, full] = [0, 0.5, 1].map((omega) => stepDeb(s, wholly, { fromGut: FEAST, reserveYield: WHOLE, tau, supply: tau, omega }).fluxes);
-    expect(none.assimilated).toBe(0);
-    expectNear(thin.assimilated, full.assimilated / 2);
-    expect(none.mobilised).toBe(0);
-    expectNear(thin.mobilised, full.mobilised / 2);
+    const [none, thin, full] = [0, 0.5, 1].map((omega) => stepDeb(s, wholly, { fromGut: FEAST, reserveYield: WHOLE, tau, supply: tau, omega }));
+    expect(none.fluxes.assimilated).toBe(0);
+    expectNear(thin.fluxes.assimilated, full.fluxes.assimilated / 2);
+    expect(mobilised(s, none)).toBe(0);
+    expectNear(mobilised(s, thin), mobilised(s, full) / 2);
     const owed = (animal.pM * s.structure + animal.kJ * animal.EHp) * tau;
     const paidOrShort = [none, thin, full].map(
-      ({ burned, shortfall }) => burned.maintenance + burned.development + shortfall
+      ({ fluxes: { burned, shortfall } }) => burned.maintenance + burned.development + shortfall
     );
     expect(paidOrShort.every((total) => near(total, owed))).toBe(true);
   });
@@ -331,9 +340,10 @@ describe('oxygen', () => {
   });
 
   it('pays an upkeep its reserve covers out of nothing else, however short its oxygen leaves it', () => {
-    const { state, fluxes } = stepDeb(fish(Lm, 1, { broodBuffer: 1e-3 }), animal, { fromGut: 0, reserveYield: WHOLE, tau: 1, supply: 1, omega: 0.4 });
+    const grown = fish(Lm, 1, { broodBuffer: 1e-3 });
+    const { state, fluxes } = stepDeb(grown, animal, { fromGut: 0, reserveYield: WHOLE, tau: 1, supply: 1, omega: 0.4 });
     expect(fluxes.shortfall).toBeGreaterThan(0);
-    expect(fluxes.fromStructure).toBe(0);
+    expect(state.structure).toBeGreaterThanOrEqual(grown.structure);
     expect(state.broodBuffer).toBeGreaterThanOrEqual(1e-3);
   });
 
@@ -344,16 +354,21 @@ describe('oxygen', () => {
 });
 
 describe('maintenance priority', () => {
+  /** Grams of its own structure an hour that grew none of it burned. */
+  const shrunk = (before: DebState, { state }: DebStep): number =>
+    structureOrganics(animal) * (before.structure - state.structure);
+
   it('starving, draws the buffer first, then structure', () => {
     const before = spawned(stateAt(3 * YEAR));
     const fast = live(before, 3000, atReference(0));
 
-    expect(fast.findIndex(({ fluxes, state }) => fluxes.fromStructure > 0 && state.broodBuffer > 0)).toBe(-1);
+    const shrank = fast.map(({ state }, t) => state.structure < (t === 0 ? before : fast[t - 1].state).structure);
+
+    expect(fast.findIndex(({ state }, t) => shrank[t] && state.broodBuffer > 0)).toBe(-1);
 
     const bufferPays = fast.findIndex(({ fluxes }) => fluxes.shortfall > 0);
-    const shrinks = fast.findIndex(({ fluxes }) => fluxes.fromStructure > 0);
+    const shrinks = shrank.indexOf(true);
     expect(bufferPays).toBeGreaterThanOrEqual(0);
-    expect(fast[bufferPays].fluxes.fromStructure).toBe(0);
     expect(shrinks).toBeGreaterThan(bufferPays);
     expect(last(fast).state.structure).toBeLessThan(before.structure);
   });
@@ -374,19 +389,20 @@ describe('maintenance priority', () => {
   });
 
   it('counts unpaid maturity maintenance in the shortfall', () => {
-    const { fluxes } = stepDeb(fish(0.8 * Lm, 0.001), animal, atReference(0));
-    expect(fluxes.shortfall).toBeGreaterThan(fluxes.fromStructure);
+    const starving = fish(0.8 * Lm, 0.001);
+    const hour = stepDeb(starving, animal, atReference(0));
+    expect(hour.fluxes.shortfall).toBeGreaterThan(shrunk(starving, hour));
   });
 
   it('pays a somatic shortfall from the buffer before maturity maintenance, both as starvation', () => {
     const starving = fish(0.8 * Lm, 0.001);
-    const bare = stepDeb(starving, animal, atReference(0)).fluxes;
-    const somaticDue = bare.fromStructure;
-    const maturityDue = bare.shortfall - somaticDue;
+    const bare = stepDeb(starving, animal, atReference(0));
+    const somaticDue = shrunk(starving, bare);
+    const maturityDue = bare.fluxes.shortfall - somaticDue;
 
     const broodBuffer = somaticDue + maturityDue / 2;
     const buffered = stepDeb({ ...starving, broodBuffer }, animal, atReference(0));
-    expect(buffered.fluxes.fromStructure).toBe(0);
+    expect(buffered.state.structure).toBe(starving.structure);
     expect(buffered.state.broodBuffer).toBe(0);
     expectNear(buffered.fluxes.burned.starvation, broodBuffer);
   });
@@ -395,7 +411,7 @@ describe('maintenance priority', () => {
     const juvenile = fish(0.5 * Lm, 0.4, { maturity: animal.EHp / 10 });
     const { state, fluxes } = stepDeb(juvenile, animal, atReference(0));
     expect(fluxes.shortfall).toBeGreaterThan(0);
-    expect(fluxes.fromStructure).toBe(0);
+    expect(state.structure).toBeGreaterThanOrEqual(juvenile.structure);
     expectNear(fluxes.burned.starvation, fluxes.shortfall);
     expect(state.maturity).toBeGreaterThan(juvenile.maturity);
   });
@@ -448,8 +464,8 @@ describe('ageing', () => {
   it('accrues wear per gram mobilised at τ², whatever the oxygen', () => {
     const s = fish(0.6, 0.8);
     const wearPerGram = (tau: number, omega: number): number => {
-      const { state, fluxes } = stepDeb(s, animal, { fromGut: 0, reserveYield: WHOLE, tau, supply: tau, omega });
-      return (state.wearLoad * state.structure) / (s.structure * fluxes.mobilised);
+      const hour = stepDeb(s, animal, { fromGut: 0, reserveYield: WHOLE, tau, supply: tau, omega });
+      return (hour.state.wearLoad * hour.state.structure) / (s.structure * mobilised(s, hour));
     };
     expectNear(wearPerGram(1, 0.4), wearPerGram(1, 1));
     expectNear(wearPerGram(2, 1), 4 * wearPerGram(1, 1));
@@ -468,7 +484,7 @@ describe('ageing', () => {
     ).toBe(true);
 
     const starved = last(hours);
-    expect(starved.fluxes.mobilised).toBe(0);
+    expect(mobilised(starved.s, starved)).toBe(0);
     expectNear(starved.state.wearLoad, (starved.s.wearLoad * starved.s.structure) / starved.state.structure);
   });
 

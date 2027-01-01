@@ -2,33 +2,23 @@ import { describe, it, expect } from 'vitest';
 import {
   CARE_SHEET_PHOTOPERIOD,
   dailyLightEdge,
-  floraBenefits,
   floraPace,
   floraRepair,
-  floraStressors,
   growthTaper,
   loseFlora,
-  metabolicRateUnits,
   saturationIrradiance,
   shedShare,
   SATURATION_IRRADIANCE_FACTOR,
   FLORA_MAX_SHEDDING_RATE,
-  FLORA_STARVATION_SEVERITY,
-  DROOP_EDGE,
-  NUTRIENT_DEFICIENCY_SEVERITY,
-  CO2_BENEFIT_PEAK,
   FLORA_REPAIR,
-  type FloraVitalityInput,
 } from './flora.js';
-import { BAND_EDGE_LOSS, monodFactor, REFERENCE_TEMPERATURE } from '../core/kinetics.js';
+import { BAND_EDGE_LOSS, REFERENCE_TEMPERATURE } from '../core/kinetics.js';
 import { floraNutrients, stocked } from './flora-budget.js';
 import { plantParams } from '../flora/params.js';
 import { addOrganics } from '../core/organics.js';
 import { parHoursToDli } from '../equipment/light.js';
 import { PLANT_SPECIES_DATA, plantTraits, type PlantSpecies } from '../plants/species.js';
 import { ALGAE } from '../algae/traits.js';
-import { getKhMass } from '../resources/helpers.js';
-import { createSimulation } from '../create-simulation.js';
 import { floraOrganics } from '../tests/flora.js';
 const ROSTER = Object.keys(PLANT_SPECIES_DATA) as PlantSpecies[];
 
@@ -98,15 +88,6 @@ describe('growthTaper', () => {
   });
 });
 
-describe('metabolicRateUnits', () => {
-  it('runs the rate units its tissue is at its growth rate, a plant’s as a bloom’s', () => {
-    for (const traits of [...ROSTER.map(plantTraits), ...Object.values(ALGAE)]) {
-      expect(metabolicRateUnits(3, traits)).toBe(3 * traits.growthRate);
-      expect(metabolicRateUnits(3, { ...traits, growthRate: 2 * traits.growthRate })).toBe(2 * metabolicRateUnits(3, traits));
-    }
-  });
-});
-
 describe('shedShare', () => {
   const RATE = 0.02;
 
@@ -162,64 +143,6 @@ describe('loseFlora', () => {
     for (const n of ['nitrate', 'phosphate', 'potassium', 'iron'] as const) {
       expect(lost.nutrients[n]).toBeCloseTo(p.qMin[n] * budget.structure + budget.stores[n], 9);
     }
-  });
-});
-
-describe('the channels a plant and a bloom share', () => {
-  const resources = { ...createSimulation({ tankCapacity: 100 }).resources, temperature: 25, co2: 4 };
-  const input = (overrides: Partial<FloraVitalityInput> = {}): FloraVitalityInput => ({
-    traits: plantTraits('amazon_sword'),
-    resources,
-    wellFed: 1,
-    droop: 1,
-    fullDroop: 1,
-    starvation: 0,
-    co2HalfSaturation: 3,
-    ...overrides,
-  });
-  const amount = (factors: { key: string; amount: number }[], key: string): number =>
-    factors.find((f) => f.key === key)!.amount;
-
-  it('charges starvation in proportion to the share of upkeep unpaid', () => {
-    expect(amount(floraStressors(input()), 'starvation')).toBe(0);
-    expect(amount(floraStressors(input({ starvation: 0.4 })), 'starvation')).toBeCloseTo(0.4 * FLORA_STARVATION_SEVERITY, 15);
-  });
-
-  it('charges nutrient deficiency on the Droop limit under its edge’s share of full stores’, linear to full at an empty store', () => {
-    const full = 0.8;
-    const edge = DROOP_EDGE * full;
-    const charged = (droop: number): number => amount(floraStressors(input({ droop, fullDroop: full })), 'nutrients');
-    expect(charged(full)).toBe(0);
-    expect(charged(edge)).toBe(0);
-    expect(charged(edge / 2)).toBeCloseTo(NUTRIENT_DEFICIENCY_SEVERITY / 2, 15);
-    expect(charged(0)).toBeCloseTo(NUTRIENT_DEFICIENCY_SEVERITY, 15);
-  });
-
-  it('earns on reserve density and the share of its full stores’ Droop limit, and CO₂ on the feeder’s own half-saturation', () => {
-    const acid = { ...resources, kh: -1e15 };
-    const earned = (overrides: Partial<FloraVitalityInput>): number =>
-      amount(floraBenefits(input({ resources: acid, ...overrides })), 'co2');
-    expect(earned({})).toBeCloseTo(CO2_BENEFIT_PEAK * monodFactor(4, 3), 12);
-    expect(earned({ wellFed: 0.5, droop: 0.6 })).toBeCloseTo(earned({}) * 0.5 * 0.6, 12);
-    for (const full of [0.57, 0.73]) {
-      expect(earned({ droop: full, fullDroop: full })).toBeCloseTo(earned({}), 12);
-      expect(earned({ droop: full / 2, fullDroop: full })).toBeCloseTo(earned({}) / 2, 12);
-    }
-    expect(earned({ co2HalfSaturation: 0.3 })).toBeCloseTo((earned({}) * monodFactor(4, 0.3)) / monodFactor(4, 3), 12);
-    expect(earned({ wellFed: 0 })).toBe(0);
-  });
-
-  it('earns on bicarbonate at the feeder’s affinity for it, and a feeder without one on free CO₂ alone', () => {
-    const earned = (bicarbonateAffinity: number, dkh: number): number =>
-      amount(
-        floraBenefits(
-          input({ traits: { ...plantTraits('amazon_sword'), bicarbonateAffinity }, resources: { ...resources, kh: getKhMass(dkh, resources.water) } })
-        ),
-        'co2'
-      );
-    expect(earned(0, 10)).toBeCloseTo(earned(0, 0), 12);
-    expect(earned(0.05, 10)).toBeGreaterThan(earned(0.05, 2));
-    expect(earned(0.05, 2)).toBeGreaterThan(earned(0, 2));
   });
 });
 

@@ -3,9 +3,12 @@ import { createSimulation } from '../create-simulation.js';
 import type { Plant, Resources, SimulationState } from '../state.js';
 import { NUTRIENT_HALF_SATURATION } from '../systems/nutrients.js';
 import { NUTRIENTS } from '../core/nutrients.js';
-import { openFlora, type FloraGases, type FloraProcessingResult } from '../flora/index.js';
+import { close, open, respond, type FloraProcessingResult, type FloraResponse } from '../flora/index.js';
+import { HOURS_PER_DAY } from '../core/clock.js';
+import { calculateTankHeight } from '../core/geometry.js';
+import { calculateParAtDepth } from '../equipment/light.js';
 import { ALGAE_KINDS, type AlgaeKind } from '../algae/index.js';
-import { gasHours } from '../systems/gas-exchange.js';
+import { waterExtinction } from '../algae/light-loss.js';
 import { CARE_SHEET_PHOTOPERIOD } from '../systems/flora.js';
 import {
   buyOffshoot,
@@ -16,7 +19,9 @@ import {
   type FloraParams,
   type FloraState,
 } from '../systems/flora-budget.js';
+import type { GasHours } from '../systems/gas-exchange.js';
 import { bloomAt } from './blooms.js';
+import { openedOn } from './open.js';
 
 export const lampsOn = (hour: number, photoperiod = CARE_SHEET_PHOTOPERIOD): boolean => hour % 24 < photoperiod;
 
@@ -68,18 +73,28 @@ export function hoursUntil<T>(series: readonly T[], passes: (value: T) => boolea
   return hour < 0 ? Infinity : hour + 1;
 }
 
+/** The lamp set to land this much PAR at the floor round the clock, through the tank's water as it stands. */
+function lightFloor(draft: SimulationState, par: number): void {
+  const passed = calculateParAtDepth(1, calculateTankHeight(draft.tank.capacity), waterExtinction(draft));
+  draft.equipment.light = { enabled: par > 0, par: par / passed, schedule: { startHour: 0, duration: HOURS_PER_DAY } };
+}
+
 const RICH = 1000;
 
 export type TankTerms = {
   plants?: Plant[];
   algae?: Partial<Record<AlgaeKind, number>>;
-} & Partial<Pick<Resources, 'light' | 'lightByHour' | 'co2' | 'nitrate' | 'phosphate' | 'oxygen' | 'water'>>;
+  /** PAR at the floor. */
+  light?: number;
+  /** The day at the floor, by the hour. */
+  lightByHour?: number[];
+} & Partial<Pick<Resources, 'co2' | 'nitrate' | 'phosphate' | 'oxygen' | 'water'>>;
 
 /**
  * A mid-band 100 L tank on water rich in carbon and every nutrient, with this
- * planting, blooms at these coverages, and any resource it names.
+ * planting, blooms at these coverages, this light, and any resource it names.
  */
-export function floraTank({ plants = [], algae = {}, ...resources }: TankTerms = {}): SimulationState {
+export function floraTank({ plants = [], algae = {}, light, lightByHour, ...resources }: TankTerms = {}): SimulationState {
   return produce(createSimulation({ tankCapacity: 100 }, 1), (draft) => {
     const water = resources.water ?? draft.resources.water;
     for (const n of NUTRIENTS) draft.resources[n] = NUTRIENT_HALF_SATURATION[n] * RICH * water;
@@ -88,6 +103,8 @@ export function floraTank({ plants = [], algae = {}, ...resources }: TankTerms =
     Object.assign(draft.resources, resources);
     for (const kind of ALGAE_KINDS) draft.algae[kind] = bloomAt(draft, kind, algae[kind] ?? 0);
     draft.plants = plants;
+    if (light !== undefined) lightFloor(draft, light);
+    if (lightByHour !== undefined) draft.lightByHour = lightByHour;
   });
 }
 
@@ -105,9 +122,14 @@ export function litDay(par: number): Lighting {
   return { par: (hour) => day[hour % 24], day };
 }
 
+/** The pass's hour, with the response it closed on. */
+export interface PassHour extends FloraProcessingResult {
+  response: FloraResponse;
+}
+
 export interface FloraRun {
   state: SimulationState;
-  hours: FloraProcessingResult[];
+  hours: PassHour[];
 }
 
 export interface RunTerms {
@@ -115,12 +137,12 @@ export interface RunTerms {
   until?: (run: FloraRun) => boolean;
 }
 
-/** The flora pass on the gases the tank's own water and air offer, or on the ones handed it. */
-export function floraHour(
-  state: SimulationState,
-  gases: FloraGases = { oxygen: state.resources.oxygen, co2: gasHours(state).co2 }
-): FloraProcessingResult {
-  return openFlora(state, gases.co2).breathe(gases.oxygen).settle();
+/** The flora pass, with every effect of it, breathing on the oxygen its water holds, under its own air but for the gases `air` names. */
+export function floraHour(state: SimulationState, air: Partial<GasHours> = {}): PassHour {
+  const ready = open(openedOn(state, air));
+  const response = respond(ready, state.resources);
+  const closed = close(state, ready, response);
+  return { ...closed, response, effects: [...ready.uptake, ...response.effects, ...closed.effects] };
 }
 
 /**
@@ -132,8 +154,8 @@ export function runFlora(start: SimulationState, hours: number, lighting: Lighti
   const run: FloraRun = { state: start, hours: [] };
   for (let hour = 0; hour < hours; hour++) {
     const lit = produce(run.state, (draft) => {
-      draft.resources.light = lighting.par(hour);
-      draft.resources.lightByHour = lighting.day;
+      lightFloor(draft, lighting.par(hour));
+      draft.lightByHour = lighting.day;
     });
     const result = floraHour(lit);
     run.hours.push(result);

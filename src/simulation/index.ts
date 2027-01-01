@@ -6,6 +6,7 @@
 // The tank and its hour
 export { createSimulation, type SimulationConfig } from './create-simulation.js';
 export { STATE_VERSION } from './state.js';
+export { floorPar, tankConditions } from './conditions.js';
 export { raiseAlerts, runHour, tick, type Hour } from './tick.js';
 export { HOURS_PER_DAY, getHourOfDay } from './core/clock.js';
 
@@ -59,7 +60,8 @@ export { CAUSES } from './core/causes.js';
 export { CO2_EDGE, OXYGEN_COMFORT, OXYGEN_EDGE } from './livestock/tolerance.js';
 export { WATER_LEVEL_STRESS_THRESHOLD } from './systems/animal-health.js';
 export { HEALTHY_CONDITION } from './systems/vitality.js';
-export { CARE_SHEET_PHOTOPERIOD, DROOP_EDGE } from './systems/flora.js';
+export { CARE_SHEET_PHOTOPERIOD } from './systems/flora.js';
+export { DROOP_EDGE } from './systems/flora-vitality.js';
 export { BLOOM_COVERAGE_LINE } from './alerts/bloom.js';
 export { BODY_LINE } from './alerts/dead-body.js';
 export { BACTERIA_PER_CM2 } from './systems/nitrifiers.js';
@@ -74,7 +76,9 @@ export { getDgh, getDkh, getGhMass, getKhMass, getMassFromPpm, getPpm, kitDkh } 
 // Figures off a tank: the water
 export { guildIn, guildPopulation, kindPopulation, stockHeld } from './resources/index.js';
 export { calciteSaturation, getPh, inorganicCarbon, usableCarbon } from './core/carbonate.js';
-export { freeAmmoniaPpm, nitrifyAtRest, nitrifyTank, secondStep, unionizedAmmoniaFraction } from './systems/nitrogen-cycle.js';
+export { freeAmmoniaPpm, unionizedAmmoniaFraction } from './core/acid-base.js';
+export { nitrifyAtRest, nitrifyTank } from './systems/nitrogen-cycle.js';
+export { SECOND_STEP } from './systems/nitrifier-pace.js';
 export { lostShare, poolShares } from './systems/decomposition.js';
 export { calculateEvaporationRatePerDay } from './systems/evaporation.js';
 export { alertLines } from './livestock/tolerance.js';
@@ -85,14 +89,12 @@ export { isPowered } from './equipment/power.js';
 export { filterFlow, getFilterFlow } from './equipment/filter.js';
 export { calculateParAtDepth, dailyLightIntegral, getLightOutput } from './equipment/light.js';
 export { hardnessSites } from './equipment/substrate.js';
-export { calculatePassiveResources, colonisableSurface } from './equipment/passive.js';
-export { waterExtinction } from './algae/light-loss.js';
+export { colonisableSurface } from './equipment/surface.js';
 
 // Figures off a tank: plants and the blooms
 export { floorCover, floorLight, floorShade, isOvergrown, plantHeight, sizeOf } from './plants/canopy.js';
-export { readPlantLight } from './plants/index.js';
 export { offshootShare } from './plants/create-plant.js';
-export { plantNitrateEdge } from './systems/plant-vitality.js';
+export { plantNitrateEdge } from './systems/flora-vitality.js';
 export { plantParams, unitParams } from './flora/params.js';
 export { dailyLightEdge, floraPace } from './systems/flora.js';
 export { droopLimits, fillAtDroop, scaleFlora, storeFill, storeGap } from './systems/flora-budget.js';
@@ -108,7 +110,7 @@ export { totalFishMass } from './actions/fish-management.js';
 export { mature } from './systems/deb.js';
 export { wellFed } from './systems/reserve.js';
 export { dayOfFood, gutCapacity } from './systems/digestion.js';
-export { tankPaces } from './livestock/index.js';
+export { fishPaceIn } from './systems/metabolism.js';
 export { fishHardiness, oxygenEdge, toxinEdges } from './livestock/tolerance.js';
 export { toleranceFactor } from './livestock/lethal.js';
 export { preyVulnerability } from './systems/predation.js';
@@ -211,6 +213,7 @@ export type { Cause, Caused, LoneCause, PartOf } from './core/causes.js';
 export type { Effect } from './core/effects.js';
 
 // Types: what an hour reads back
+export type { Conditions, TankLight } from './conditions.js';
 export type { VitalityResult } from './systems/vitality.js';
 export type { PlantLight } from './plants/canopy.js';
 export type { CarbonFixer } from './systems/photosynthesis.js';

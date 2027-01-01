@@ -45,11 +45,21 @@ export function paysTowardBrood(male: Pick<Fish, 'sex' | 'species' | 'budget'>):
   return male.sex === 'male' && offspringFathered(male) > 0;
 }
 
-export interface Brood {
-  /** Fathered eggs each female lays as a clutch. */
-  offspring: number[];
-  females: DebState[];
-  males: DebState[];
+/** A parent once the bout is over, `budget` what it left of its own. */
+interface Spent<P extends Parent> {
+  parent: P;
+  budget: DebState;
+}
+
+/** A female once the bout is over. */
+interface Laid<P extends Parent> extends Spent<P> {
+  /** Fathered eggs she lays as a clutch. */
+  offspring: number;
+}
+
+export interface Brood<P extends Parent> {
+  females: Laid<P>[];
+  males: Spent<P>[];
   /** Grams the males shed fathering it. */
   milt: number;
 }
@@ -75,17 +85,20 @@ function apportion(females: readonly Parent[], eggs: readonly number[], fathered
  * their eggs as their buffers pay for between them, shared back to each female
  * in proportion to her eggs, each male paying the same share of what his could.
  */
-export function brood(females: readonly Parent[], males: readonly Parent[]): Brood {
+export function brood<P extends Parent>(females: readonly P[], males: readonly P[]): Brood<P> {
   const eggs = females.map((female) => eggsReady(female.budget, fishParams(female)));
   const fathering = sum(males.map(offspringFathered));
   const offspring = apportion(females, eggs, Math.min(sum(eggs), fathering));
   const paidShare = fathering > 0 ? sum(offspring) / fathering : 0;
-  const paid = males.map((male) => drawBroodBuffer(male.budget, paidShare * male.budget.broodBuffer));
+  const paid = males.map((parent) => ({ parent, ...drawBroodBuffer(parent.budget, paidShare * parent.budget.broodBuffer) }));
 
   return {
-    offspring,
-    females: females.map((female, i) => drawBroodBuffer(female.budget, offspring[i] * fishParams(female).E0).state),
-    males: paid.map((payment) => payment.state),
-    milt: sum(paid.map((payment) => payment.drawn)),
+    females: females.map((parent, i) => ({
+      parent,
+      offspring: offspring[i],
+      budget: drawBroodBuffer(parent.budget, offspring[i] * fishParams(parent).E0).state,
+    })),
+    males: paid.map(({ parent, state }) => ({ parent, budget: state })),
+    milt: sum(paid.map(({ drawn }) => drawn)),
   };
 }

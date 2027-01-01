@@ -137,22 +137,8 @@ export interface Tank {
   hardscapeSlots: number;
 }
 
-/** The stocks kept with the water, and the readings the equipment sets afresh each hour, which no transfer moves. */
-export interface Resources extends KeptIn<'water'> {
-  /** Colonisable area of the open surfaces (cm²): the glass, the floor or the bed's top, and the hardscape; the bed's grains and the filter media stand apart */
-  surface: number;
-  /** Total water flow from all equipment (L/h) */
-  flow: number;
-  /** PAR reaching the substrate in µmol/m²/s (0 when lights off) */
-  light: number;
-  /**
-   * PAR at the substrate for each hour of the day, slot `tick % 24` rewritten
-   * as each hour settles: the last 24 hours the tank was lit by.
-   */
-  lightByHour: number[];
-  /** Air bubbled through the water, L/h: the air pump's, and what lifts an air-driven filter */
-  airFlow: number;
-}
+/** The stocks kept with the water. */
+export type Resources = KeptIn<'water'>;
 
 export interface Environment {
   /** Room/ambient temperature in °C */
@@ -250,15 +236,20 @@ export interface AlertState extends Record<AlgaeKind, boolean> {
  * `SimulationState`, or what a number stored in it means, changes: a state saved
  * under another is refused, not migrated.
  */
-export const STATE_VERSION = 43;
+export const STATE_VERSION = 44;
 
 export interface SimulationState {
   /** Current simulation tick (1 tick = 1 hour) */
   tick: number;
   /** Tank physical properties (capacity and slots only) */
   tank: Tank;
-  /** All resource values */
+  /** The stocks kept with the water */
   resources: Resources;
+  /**
+   * PAR at the floor for each hour of the day, slot `tick % 24` rewritten as
+   * each hour opens: the last 24 hours the tank was lit by.
+   */
+  lightByHour: number[];
   /** External environment conditions */
   environment: Environment;
   /** Tank equipment */

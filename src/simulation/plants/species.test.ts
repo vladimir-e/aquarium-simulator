@@ -67,7 +67,7 @@ beforeAll(() => {
     });
     const plant = run.hours.map(({ state }) => state.plants.find(({ id }) => id === species));
     return {
-      upkeepShort: hoursUntil(run.hours, ({ fluxes: [unit] }) => unit.shortfall > 0) / HOURS_PER_DAY,
+      upkeepShort: hoursUntil(run.hours, ({ response: { plants: [unit] } }) => unit.step.fluxes.shortfall > 0) / HOURS_PER_DAY,
       conditionFalls: hoursUntil(plant, (it) => it !== undefined && it.condition < 100) / HOURS_PER_DAY,
       death: hoursUntil(plant, (it) => it === undefined) / HOURS_PER_DAY,
     };

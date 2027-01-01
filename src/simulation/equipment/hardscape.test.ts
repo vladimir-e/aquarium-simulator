@@ -24,6 +24,7 @@ import { LITERS_PER_GALLON } from '../core/units.js';
 import { getDkh, getGhMass, getKhMass, getPpm, stockHeld } from '../resources/index.js';
 import type { SimulationState } from '../state.js';
 import { createSimulation } from '../create-simulation.js';
+import { calculateSurface } from './surface.js';
 
 describe('calculateHardscapeTotalSurface', () => {
   it('sums each item’s surface', () => {
@@ -89,8 +90,8 @@ describe('createSimulation with hardscape', () => {
     const withHardscape = createSimulation({ ...bare, hardscape: { items } });
 
     expect(withHardscape.equipment.hardscape.items).toEqual(items);
-    expect(withHardscape.resources.surface).toBe(
-      createSimulation(bare).resources.surface + calculateHardscapeTotalSurface(items)
+    expect(calculateSurface(withHardscape)).toBe(
+      calculateSurface(createSimulation(bare)) + calculateHardscapeTotalSurface(items)
     );
   });
 });

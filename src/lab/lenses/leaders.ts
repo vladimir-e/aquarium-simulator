@@ -1,10 +1,11 @@
-import { HARDSCAPE_TANNINS, fishSize, filterFlow, getFilterFlow, isPowered, readPlantLight, type SimulationState } from '../../index.js';
+import { HARDSCAPE_TANNINS, fishSize, filterFlow, getFilterFlow, isPowered, type SimulationState } from '../../index.js';
 import { READINGS, type ReadingId } from '../../readings/index.js';
 import { drawingOf, isAnimal, type Species } from '../draw/catalogue.js';
 import { DAY, capital, hourName } from '../figures.js';
 import { lacksPower } from '../hands/devices.js';
 import { isOut, type Severity } from '../bands/bands.js';
 import { GAUGES, billions as inBillions, say, sayWithUnit, type GaugeId } from '../bands/gauges.js';
+import { surroundingsOf } from '../bands/surroundings.js';
 import { speciesHeld } from './species.js';
 import type { LabTank } from '../terms.js';
 import { sayAmount } from './amounts.js';
@@ -177,7 +178,7 @@ const MAKE: Record<LeaderId, (tank: LabTank, states: VesselStates) => Leader[]> 
   plantLight: ({ state }) => {
     const { light } = state.equipment;
     const { schedule } = light;
-    const lit = readPlantLight(state).map(({ needShare }, i) => ({ plant: state.plants[i]!, needShare }));
+    const lit = state.plants.map((plant) => ({ plant, needShare: surroundingsOf(state).light.plants[plant.id]!.needShare }));
     if (lit.length === 0) return [];
     const { plant: { species: kind }, needShare } = lit.reduce((a, b) => (b.needShare < a.needShare ? b : a));
     const kin = lit.filter(({ plant }) => plant.species === kind);

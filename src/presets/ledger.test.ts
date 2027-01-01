@@ -26,6 +26,10 @@ const parts = (rows: readonly LedgerRow[], cause: Cause): (string | undefined)[]
 const { state: start, keeper } = openPreset('community');
 let hours: PassedHour[];
 
+/** A kind's cells, wherever in the tank they live. */
+const cellsOf = (resources: SimulationState['resources'], kind: 'Comammox' | 'Nitrosomonas'): number =>
+  resources[`surface${kind}`] + resources[`bed${kind}`] + resources[`media${kind}`];
+
 /** The hours a tank goes through under the community tank's keeper, to a tick. */
 function kept(from: SimulationState, until: number): PassedHour[] {
   const tend = openKeeper(keeper);
@@ -57,6 +61,28 @@ describe('a ledger, over two days of the community tank', () => {
     }
   });
 
+  it('books the nitrite the comammox clear to them, and the nitrogen closes', () => {
+    const { state, keeper: tended } = openPreset('high-tech');
+    expect(cellsOf(state.resources, 'Comammox')).toBeGreaterThan(cellsOf(state.resources, 'Nitrosomonas'));
+    const without = (kind: 'Comammox' | 'Nob'): SimulationState => ({
+      ...state,
+      resources: { ...state.resources, [`surface${kind}`]: 0, [`bed${kind}`]: 0, [`media${kind}`]: 0 },
+    });
+    const cleared = (from: SimulationState, by: 'comammox' | 'nob'): { nitrite: number; nitrate: number } => {
+      const hour = passHour(from, openKeeper(tended));
+      for (const stock of ['ammonia', 'nitrite', 'nitrate'] as const) expect(gap(ledger(stock, hour)), stock).toBeLessThan(1e-12);
+      const of = (rows: readonly LedgerRow[]): number => total(rows.filter(({ cause }) => cause === `nitrogen-cycle-${by}`));
+      return { nitrite: of(ledger('nitrite', hour).drains), nitrate: of(ledger('nitrate', hour).feeds) };
+    };
+
+    const [theirs, nobs] = [cleared(state, 'comammox'), cleared(state, 'nob')];
+    expect(theirs.nitrite).toBeGreaterThan(0);
+    expect(theirs.nitrate / theirs.nitrite).toBeCloseTo(nobs.nitrate / nobs.nitrite, 10);
+    expect(cleared(without('Nob'), 'comammox').nitrite).toBeGreaterThan(0);
+    expect(cleared(without('Nob'), 'nob').nitrite).toBe(0);
+    expect(cleared(without('Comammox'), 'comammox').nitrite).toBe(0);
+  });
+
   it('gives the media no row where no colony lives on them', () => {
     const resources = { ...start.resources, mediaNitrosomonas: 0, mediaComammox: 0, mediaNob: 0 };
     const nitrite = ledger('nitrite', passHour({ ...start, resources }));
@@ -65,14 +91,15 @@ describe('a ledger, over two days of the community tank', () => {
   });
 
   it('gives plants what they took from the water, and algae what every bloom did', () => {
-    const { flora } = runHour(start);
+    const { transfers } = runHour(start);
     const hour = passHour(start);
-    const blooms = Object.values(flora.algae);
     for (const form of ['ammonia', 'nitrate', 'phosphate', 'potassium', 'iron'] as const) {
       const taken = (part: string): number | undefined =>
         ledger(form, hour).drains.find((row) => row.cause === 'uptake' && row.part === part)?.amount;
-      expect(taken('plants')! / flora.waterUptake[form]).toBeCloseTo(1, 12);
-      expect(taken('algae')! / blooms.reduce((sum, { waterUptake }) => sum + waterUptake[form], 0)).toBeCloseTo(1, 12);
+      for (const part of ['plants', 'algae']) {
+        const [moved] = transfers.filter((effect) => effect.cause === 'uptake' && effect.part === part && effect.resource === form);
+        expect(taken(part)! / -(moved!.delta as number)).toBeCloseTo(1, 12);
+      }
     }
   });
 
@@ -135,10 +162,10 @@ describe('a ledger of what rots, is trapped and is eaten', () => {
   });
 
   it('mints from each pool the ammonia its own nitrogen comes to', () => {
-    const { living } = runHour(littered);
+    const { afterBreath } = runHour(littered);
     const { feeds } = ledger('ammonia', hour);
     const perNitrogen = POOLS.map((pool) => {
-      const { grams, nutrients } = stockHeld(living, pool);
+      const { grams, nutrients } = stockHeld(afterBreath, pool);
       return amount(feeds, 'decomposition', pool) / ((amount(ledger(pool, hour).drains, 'decomposition', pool) * nutrients.nitrate) / grams);
     });
     for (const ratio of perNitrogen) expect(ratio / perNitrogen[0]!).toBeCloseTo(1, 10);
@@ -150,7 +177,7 @@ describe('a ledger of what rots, is trapped and is eaten', () => {
     const airless = (pool: string): number => amount(owed.feeds, 'airless-rot', pool) / amount(oxygen.drains, 'decomposition', pool);
     for (const pool of POOLS) expect(airless(pool) / airless('food')).toBeCloseTo(1, 10);
     expect(airless('debris')).toBeGreaterThan(airless('food'));
-    const { water } = runHour(littered).living.resources;
+    const { water } = runHour(littered).afterBreath.resources;
     expect(amount(owed.drains, 'airless-rot') / (amount(oxygen.drains, 'airless-rot') * water)).toBeCloseTo(1, 12);
   });
 
@@ -161,7 +188,7 @@ describe('a ledger of what rots, is trapped and is eaten', () => {
     const { livestock } = runHour(littered);
     const { drains } = ledger(pool, hour);
     const [colony] = livestock.colonies;
-    const ate = livestock.eaten.reduce((sum, eaten) => sum + eaten[pool].grams, 0);
+    const ate = livestock.fish.reduce((sum, fish) => sum + fish[pool].grams, 0);
     // The fish may take nothing of a pool in an hour their guts are already
     // full, so read the grams against each other rather than as a ratio.
     expect(amount(drains, cause, 'fish')).toBeCloseTo(ate, 12);
@@ -181,10 +208,10 @@ describe('a ledger of the bed', () => {
     const { state } = openPreset('low-tech-planted');
     const tabbed = applyAction(state, { type: 'rootTab', count: 1 }).state;
     const hour = passHour(tabbed);
-    const { settled, planted } = runHour(tabbed);
+    const { opened, afterUptake } = runHour(tabbed);
     for (const [stock, nutrient] of entries) {
       const bed = ledger(stock, hour);
-      const drawn = settled.equipment.substrate.nutrients[nutrient] - planted.equipment.substrate.nutrients[nutrient];
+      const drawn = opened.equipment.substrate.nutrients[nutrient] - afterUptake.equipment.substrate.nutrients[nutrient];
       expect(drawn).toBeGreaterThan(0);
       expect(amount(bed.drains, 'root-uptake')).toBeCloseTo(drawn, 10);
       expect(amount(bed.drains, 'substrate-leak')).toBe(amount(ledger(nutrient, hour).feeds, 'substrate-leak'));

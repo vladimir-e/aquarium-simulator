@@ -1,63 +1,44 @@
 ---
 title: The tick
-description: One tick is one simulated hour — the order that hour resolves in, and why the state is replaced rather than edited.
+description: One tick is one simulated hour — what it hands back, the transfers it is told by, and why the state is replaced rather than edited.
 ---
 
 ## One tick is one hour
 
-The engine advances in whole simulated hours. There are no partial ticks, no
-variable timesteps, no sub-hour ordering. Everything a tank does in an hour
-settles in one call, and the hour is the smallest thing that exists.
+The engine advances in whole simulated hours. There are no partial ticks and no
+variable timesteps. Everything a tank does in an hour settles in one call, and no
+host sees a tank partway through one. [The hour](/concepts/the-hour/) tells how
+it is worked out.
 
 The rest of time is derived from a single counter. Hour of day is that counter
 modulo 24 and day number is it divided by 24, so a photoperiod, a feeding routine
 and a month of cycling are all read off the same integer.
 
-## What an hour resolves in
-
-| Stage | What settles | Why here |
-|---|---|---|
-| Environment | The clock advances, the passive readings are recomputed — light, through the green water the hour starts with, flow, surface, air flow — and the hour's light is written into the day's history; then room-driven drift and evaporation apply | The hour has to exist before anything can read it |
-| Equipment | Top-off, substrate, hardscape, heater, CO₂ and doser act on the water they have just met | Equipment answers conditions, so it cannot run ahead of them |
-| Biology | Plants and the blooms in one pass, then the fish, the snail and shrimp colonies and the embryos developing in their clutches | Each reads the one before it; plants and the blooms draw on the water as one |
-| Resources | Rot runs on the pools and nitrification on the ammonia the living just made; then everything the hour did to the gases lands, with the air's exchange over it, and what the living shed, which rots from the next hour | The chemistry closes the hour's books on everything emitted above |
-| Eggs and broods | Clutches lose their dead and hatch, and females with a bout ready spawn | Whole eggs come and go once, on the tank the hour left |
-| Alerts | Thresholds are compared against the settled hour, and each crossing is logged once | An alert on a mid-tick number describes a state the tank was never in |
-
-## Order is a read graph, not a preference
-
-The sequence exists so that every reader sees a value that has already settled
-this hour. Plants and the blooms read the equipment's hour, livestock read a tank
-the flora has already been through. Reversing any pair would not break anything
-visibly — it would quietly make one of them an hour stale. Plants and the blooms
-share one pass because they share the water: they fill their stores in one
-call, so none gets first pick of the water, and each reads the others as the
-hour starts. Against the nitrifying colony the order does pick: the flora take
-their ammonia from what the colony left, and the colony oxidises what they
-leave beside the hour's gill excretion.
-
-Inside a stage the opposite rule holds. Processes in the same stage all read the
-same state and their results are applied together, so two of them drawing on one
-pool in the same hour never see each other's withdrawal. Their shared stock is
-solved once for all of them instead, as the flora's pass solves its carbon. Oxygen
-is shared by the whole hour: fish, colonies, flora, eggs, rot and both nitrifier guilds
-breathe on the one level they leave the water at together, each on its own
-curve. That is
-[rates into stocks](/concepts/rates-into-stocks/) doing the scheduling.
-
 ## What an hour hands back
 
 `tick` answers with the next state alone. `runHour` runs the same hour and
-returns it opened up: the tank each stage left, the tank at its end, before the
-alerts, and every transfer it applied, in the order it ran — the environment, the
-equipment, the living, rot, the nitrifiers and the air's exchange among them.
+returns it opened up: the tank each step left, the conditions it ran in, the
+oxygen level it settled at, what it did to each plant, fish and colony, the tank
+at its end, before the alerts, and every transfer it applied, in the order they
+landed.
+
+| Landed | Transfers |
+|---|---|
+| First | The room's drift and evaporation, the top-off, the other devices |
+| Then | What the flora take up, what the livestock eat and excrete, what rots, settles and is trapped, what the nitrifiers oxidise |
+| Then | What closing leaves: the bacteria's growth and losses, what the flora shed, droppings and bodies |
+| Then | Every move of oxygen and CO₂ from the devices on, whoever made it, with the air's exchange |
+| Last | Dead eggs and milt |
+
+Evaporation and the top-off change how much water there is, so the gases they
+concentrate and dilute land with them.
 
 A transfer names its cause, out of the one list of them the engine exports, and
 the part of it where several share one:
 
 | Cause | Its parts |
 |---|---|
-| Nitrification, each guild's | The open surfaces, the bed, the filter media |
+| Ammonia oxidised; nitrite cleared, the comammox's share apart from the nitrite oxidisers' | The open surfaces, the bed, the filter media |
 | Uptake from the water | Plants, algae |
 | Gill excretion | Fish, colonies |
 | Rot, the oxygen airless rot owes, settling and what the filter traps | Food, waste, bodies, mulm, filter debris — the pool it came out of |
@@ -100,6 +81,5 @@ a schedule, day after day, is [the keeper's](/concepts/the-keeper/) job.
 
 ## Source
 
-`src/simulation/` — the tick at its root, where the hour's order is written once,
-the core systems under `systems/`, the devices under `equipment/`, and the per-organism
-orchestrators under `flora/` — plants and the blooms — and `livestock/`.
+`src/simulation/` — the tick at its root, and the causes and transfers under
+`core/`.

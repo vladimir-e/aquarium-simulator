@@ -6,7 +6,6 @@ import {
   bloomFeeder,
   bloomFixer,
   bloomLight,
-  bloomRateUnits,
   bloomTissue,
   EMPTY_BLOOM,
   landSpores,
@@ -18,14 +17,13 @@ import {
 } from './index.js';
 import { mapNutrients, NUTRIENTS } from '../core/nutrients.js';
 import { dailyLightIntegral } from '../equipment/light.js';
-import { dailyLightEdge, TISSUE_PER_RATE_UNIT } from '../systems/flora.js';
+import { dailyLightEdge } from '../systems/flora.js';
 import { formHalfSaturations, poolDraws, NUTRIENT_DEMAND } from '../systems/nutrients.js';
 import { floraNutrients, stocked, type FloraState } from '../systems/flora-budget.js';
-import type { CarbonFixer } from '../systems/photosynthesis.js';
+import { photosynthateOf, type CarbonFixer } from '../systems/photosynthesis.js';
 import { bloomParams } from '../flora/params.js';
 import { PLANT_SPECIES_DATA, plantTraits, type PlantSpecies } from '../plants/species.js';
 import { getPlantPower } from '../systems/plant-power.js';
-import { NO_STRESS } from '../systems/reserve.js';
 import { plantRecord } from '../tests/plant.js';
 import { ZERO_FORMS } from '../tests/pools.js';
 import type { Plant } from '../state.js';
@@ -57,19 +55,11 @@ describe.each(ALGAE_KINDS)('%s', (kind) => {
     });
   });
 
-  describe('bloomRateUnits', () => {
-    it('rates its tissue on the plants’ relation, at its growth rate', () => {
-      const units = bloomRateUnits(4, traits);
-      expect(units).toBeCloseTo((4 / TISSUE_PER_RATE_UNIT) * traits.growthRate, 12);
-      expect(bloomRateUnits(4, { ...traits, growthRate: 2 * traits.growthRate })).toBeCloseTo(2 * units, 12);
-    });
-  });
-
   describe('the bloom’s light', () => {
     it('reads the day and the hour through its habitat’s gain, and its need against its own edge', () => {
       const lightByHour = Array.from({ length: 24 }, (_, hour) => (hour < 8 ? 40 : 0));
       const gain = 0.8;
-      const light = bloomLight({ light: 40, lightByHour }, gain, traits);
+      const light = bloomLight({ par: 40, dailyLight: dailyLightIntegral(lightByHour) }, gain, traits);
       expect(light.par).toBeCloseTo(40 * gain, 12);
       expect(light.dailyLight).toBeCloseTo(dailyLightIntegral(lightByHour) * gain, 12);
       expect(light.needShare).toBeCloseTo(light.dailyLight / dailyLightEdge(traits), 12);
@@ -148,13 +138,19 @@ describe.each(ALGAE_KINDS)('%s', (kind) => {
   });
 
   describe('bloomFixer', () => {
-    it('lowers the ceiling it fixes to by its assimilation stress, and with it its draw', () => {
+    it('fixes to the share of its ceiling its allelopathy leaves it, and draws as far', () => {
       const bloom = { budget: stocked(2, p), condition: 100 };
       const light = { par: 30, dailyLight: 1, needShare: 1 };
-      const fixer = (assimilation: number): CarbonFixer =>
-        bloomFixer(bloom, light, { supply: 1 }, { ...NO_STRESS, assimilation }, traits);
+      const fixer = (left: number): CarbonFixer => bloomFixer(bloom, p, light, { supply: 1 }, left, traits);
       expect(fixer(0.4).capacity / fixer(1).capacity).toBeCloseTo(0.4, 12);
       expect(fixer(0.4).co2HalfSaturation).toBe(fixer(1).co2HalfSaturation);
+    });
+
+    it('fixes at saturating light, with no exudates about it, the photosynthate its budget’s own ceiling holds', () => {
+      const bloom = { budget: stocked(2, p), condition: 100 };
+      const pace = { supply: 1.4 };
+      const { capacity } = bloomFixer(bloom, p, { par: 1e9, dailyLight: 1, needShare: 1 }, pace, 1, traits);
+      expect(photosynthateOf(capacity)).toBeCloseTo(pace.supply * p.pAm * bloom.budget.structure, 12);
     });
   });
 
@@ -189,8 +185,7 @@ describe('allelopathy', () => {
   const LITRES = 100;
   const sword = (condition: number, id = `s${condition}`): Plant =>
     plantRecord({ id, species: 'amazon_sword', size: 100, condition });
-  const assimilation = (plants: Plant[], litres = LITRES): number =>
-    allelopathy(plants, litres).assimilation;
+  const assimilation = (plants: Plant[], litres = LITRES): number => allelopathy(plants, litres);
 
   it('doses the water with thriving plant per litre: a dying one adds nothing, a half-well one half', () => {
     expect(thrivingPlantDensity([sword(100)], LITRES)).toBeCloseTo(getPlantPower([sword(100)]) / LITRES, 12);
@@ -199,9 +194,7 @@ describe('allelopathy', () => {
     expect(thrivingPlantDensity([sword(100)], 0)).toBe(0);
   });
 
-  it('lowers assimilation alone, from 1 with no plants, falling with the dose and never reaching 0', () => {
-    const one = allelopathy([sword(100)], LITRES);
-    expect({ ...one, assimilation: 1 }).toEqual(NO_STRESS);
+  it('leaves all of it with no plants, less as the dose rises, and never none', () => {
     expect(assimilation([])).toBe(1);
     const doses = [1, 2, 4, 8, 64].map((n) => assimilation(Array.from({ length: n }, (_, i) => sword(100, `s${i}`))));
     for (let i = 1; i < doses.length; i++) expect(doses[i]).toBeLessThan(doses[i - 1]);

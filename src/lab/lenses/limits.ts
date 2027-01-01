@@ -4,8 +4,6 @@ import {
   OXYGEN_EDGE,
   PLANT_SPECIES_DATA,
   calciteSaturation,
-  calculateParAtDepth,
-  calculateTankHeight,
   dailyLightEdge,
   dailyLightIntegral,
   fishHardiness,
@@ -13,11 +11,10 @@ import {
   isPowered,
   plantNitrateEdge,
   plantTraits,
-  readPlantLight,
   toleranceFactor,
   toxinEdges,
-  waterExtinction,
   WATER_LEVEL_STRESS_THRESHOLD,
+  type Plant,
   type PlantLight,
   type PlantSpecies,
   type SimulationState,
@@ -27,7 +24,8 @@ import {
 import type { ReadingId } from '../../readings/index.js';
 import type { Side } from '../bands/bands.js';
 import { GAUGES, say, sayEdge, type Gauge, type GaugeId } from '../bands/gauges.js';
-import { isAnimal, type AnimalSpecies, type Species } from '../draw/catalogue.js';
+import { surroundingsOf } from '../bands/surroundings.js';
+import type { AnimalSpecies, Species } from '../draw/catalogue.js';
 import { inGallons } from '../figures.js';
 import { once } from '../once.js';
 import { memberOf, type Lived } from './condition.js';
@@ -111,7 +109,7 @@ const ends = ([low, high]: readonly [number, number]): Ends => ({ low, high });
 function ofAnimal(species: AnimalSpecies, state: SimulationState, hardiness: number, load: ToxinVector): Limit[] {
   const { temperatureRange, thermalEdges, phRange, ghRange, maxTurnover, shellEdge, toxinEdges: own } = isColonySpecies(species) ? COLONY_SPECIES_DATA[species] : FISH_SPECIES_DATA[species];
   const edges = toxinEdges(hardiness, own);
-  const { water, flow } = state.resources;
+  const { water } = state.resources;
   const strongest = inGallons(maxTurnover * water);
   return [
     ...onGauge('temperature', 'temp', 'temperature', state, { past: ['Colder than', 'Hotter than'], kept: ends(temperatureRange), harmed: ends(thermalEdges), scale: [thermalEdges[0] - 4, thermalEdges[1] + 4] }),
@@ -124,16 +122,16 @@ function ofAnimal(species: AnimalSpecies, state: SimulationState, hardiness: num
     ...(Object.keys(TOXIN) as Toxin[]).flatMap((toxin) => onGauge(...TOXIN[toxin], toxin, state, { ...(toxin === 'ammonia' && { past: ['Ammonia under', 'Ammonia past'] as const }), harmed: { high: edges[toxin] }, carried: load[toxin] })),
     ...(water <= 0
       ? []
-      : [{ reading: 'filter_flow' as const, harm: 'flow', name: 'Current', unit: 'gal/h', harmed: { high: strongest }, stands: inGallons(flow), ...plainly(0), scale: [0, strongest * 1.35] as const }]),
+      : [{ reading: 'filter_flow' as const, harm: 'flow', name: 'Current', unit: 'gal/h', harmed: { high: strongest }, stands: inGallons(surroundingsOf(state).flow), ...plainly(0), scale: [0, strongest * 1.35] as const }]),
     ...onGauge('level', 'level', 'waterLevel', state, { harmed: { low: WATER_LEVEL_STRESS_THRESHOLD }, scale: [0, 100] }),
   ];
 }
 
-/** The light every plant stands in while the lamp is on, whatever the hour, in the order the tank has them. */
-export const lightOf = once((state: SimulationState): PlantLight[] => {
-  const { tank, equipment, resources } = state;
-  const atBed = calculateParAtDepth(isPowered(equipment.light) ? equipment.light.par : 0, calculateTankHeight(tank.capacity), waterExtinction(state));
-  return readPlantLight({ ...state, resources: { ...resources, light: atBed } });
+/** The light the plant of this id stands in while the lamp is on, whatever the hour. */
+export const lightOn = once((state: SimulationState, id: string): PlantLight => {
+  const { lamp, plants } = surroundingsOf(state).light;
+  const light = plants[id]!;
+  return { ...light, par: lamp * light.leaf, crownPar: lamp * light.top };
 });
 
 /** The PAR that comes to the day of light a plant is rated to live on, under this lamp for as long as it burns; the care sheet's own under none. */
@@ -142,11 +140,9 @@ export function livesOn(species: PlantSpecies, { equipment: { light } }: Simulat
   return day > 0 ? dailyLightEdge(plantTraits(species)) / day : PLANT_SPECIES_DATA[species].tolerableLight[0];
 }
 
-function ofPlant(state: SimulationState, id: string): Limit[] {
-  const at = state.plants.findIndex((plant) => plant.id === id);
-  const { species } = state.plants[at]!;
+function ofPlant(state: SimulationState, { id, species }: Plant): Limit[] {
   const { tolerableLight: [, bright], tolerableTemp, tolerablePH, tolerableGH } = PLANT_SPECIES_DATA[species];
-  const { par, crownPar } = lightOf(state)[at]!;
+  const { par, crownPar } = lightOn(state, id);
   const light = { reading: 'light', unit: 'PAR', ...plainly(0), scale: [0, bright * 1.25] } as const;
   return [
     { ...light, harm: 'starvation', name: 'Light on its leaves', kept: { low: livesOn(species, state) }, harmed: {}, stands: par },
@@ -164,9 +160,10 @@ export const limitsOf = once((tank: Lived, species: Species): Limit[] => {
   const id = memberOf(tank, species);
   const colony = state.colonies.find((one) => one.species === species);
   const fish = state.fish.find((one) => one.id === id);
+  const plant = state.plants.find((one) => one.id === id);
   if (colony) return ofAnimal(colony.species, state, COLONY_SPECIES_DATA[colony.species].hardiness, colony.load);
   if (fish) return ofAnimal(fish.species, state, fishHardiness(fish), fish.load);
-  return id && !isAnimal(species) ? ofPlant(state, id) : [];
+  return plant ? ofPlant(state, plant) : [];
 });
 
 /** The side a harm comes from: of the edge it is past, or the nearer of two it comes and goes over. */

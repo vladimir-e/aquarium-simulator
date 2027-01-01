@@ -166,7 +166,6 @@ export const mapPools = <T>(value: (pool: OrganicPool) => T): Record<OrganicPool
 export const DISSOLVED_STOCKS = stocksWith<{ isDissolved: true }>(({ isDissolved }) => isDissolved === true);
 
 /** The stock the bed keeps of each nutrient. */
-export type BedNutrientKey = StocksWith<{ at: 'bedNutrients' }>;
 export const BED_NUTRIENT_KEYS = stocksWith<{ at: 'bedNutrients' }>(({ at }) => at === 'bedNutrients');
 
 /** What a stock holds: organic matter with its content, or an amount in its unit. */

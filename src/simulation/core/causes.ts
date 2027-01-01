@@ -80,7 +80,10 @@ export const CAUSES = {
   /** What it strains out of the water, and the debris that rots airless inside it. */
   filter: [...SUSPENDED_POOLS, 'debris'],
 
+  /** Ammonia to nitrite, by every kind of ammonia oxidiser. */
   'nitrogen-cycle-aob': HABITATS,
+  /** Nitrite to nitrate, by who carries it there: the comammox, and NOB. */
+  'nitrogen-cycle-comammox': HABITATS,
   'nitrogen-cycle-nob': HABITATS,
   'nitrogen-cycle-growth': ALONE,
   'nitrogen-cycle-death': ALONE,

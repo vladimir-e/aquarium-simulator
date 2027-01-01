@@ -5,7 +5,6 @@ import { bloomParams } from '../flora/params.js';
 import { applyAction } from '../actions/index.js';
 import { BLOOM_VISIBLE_LINE } from '../alerts/bloom.js';
 import { HOURS_PER_DAY } from '../core/clock.js';
-import { sum } from '../core/sum.js';
 import { stocked } from '../systems/flora-budget.js';
 import type { Plant, SimulationState } from '../state.js';
 import { DARK, floraTank, grow, litDay, runFlora } from '../tests/flora.js';
@@ -17,14 +16,20 @@ const planting = (): Plant[] =>
 describe.each(ALGAE_KINDS)('%s on its energy budget', (kind) => {
   it('puts everything its reserve releases past maintenance into structure, keeping no buffer', () => {
     const p = bloomParams(kind);
-    const { states, fluxes } = grow(p, stocked(1, p), HOURS_PER_DAY);
+    const start = stocked(1, p);
+    const { states, fluxes } = grow(p, start, HOURS_PER_DAY);
     expect(states.every(({ offshootBuffer }) => offshootBuffer === 0)).toBe(true);
-    for (const f of fluxes) expect(f.mobilised).toBeCloseTo(f.burned.maintenance + f.burned.growth + f.toStructure, 12);
-    expect(sum(fluxes.map((f) => f.toStructure))).toBeGreaterThan(0);
+    fluxes.forEach(({ assimilated, burned }, i) => {
+      const before = states[i - 1] ?? start;
+      const released = before.reserve + assimilated - states[i].reserve;
+      expect(released).toBeCloseTo(burned.maintenance + burned.growth + states[i].structure - before.structure, 12);
+    });
+    expect(states.at(-1)!.structure).toBeGreaterThan(start.structure);
   });
 
+  /** A bloom that dies back starts afresh at 100 on its spores, which one in the dark never climbs to. */
   const dieBacks = ({ hours }: ReturnType<typeof runFlora>): number =>
-    hours.filter((hour) => hour.algae[kind].vitality.newCondition <= 0).length;
+    hours.filter(({ state, response: { blooms } }) => state.algae[kind].condition === 100 && blooms.find((bloom) => bloom.kind === kind)!.found.condition < 100).length;
   const logged = ({ state }: ReturnType<typeof runFlora>): number =>
     state.logs.filter((log) => log.event === 'algae-died').length;
 

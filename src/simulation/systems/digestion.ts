@@ -25,6 +25,9 @@ export const DIGESTION_RATE = 0.07;
 /** The pace a fish's budget runs at this hour: τ, its supply's, ω and its load's stress on it. */
 export type Pace = Required<Pick<DebHour, 'tau' | 'supply' | 'omega' | 'stress'>>;
 
+/** The same as the hour opens, before the oxygen it runs on is found. */
+export type OpenPace = Omit<Pace, 'omega'>;
+
 type Body = Pick<Fish, 'species' | 'budget'>;
 
 /** What a budget can take up in an hour, in grams of fish. */
@@ -79,16 +82,6 @@ export function shareOut(weights: readonly number[], amount: number): Shared {
   const total = sum(weights);
   if (amount <= 0 || total <= 0) return { taken: weights.map(() => 0), overflow: Math.max(0, amount) };
   return { taken: weights.map((w) => (w > 0 ? (amount * w) / total : 0)), overflow: 0 };
-}
-
-/** What each gut swallows of its share of prey, up to the room left in it, and the grams that overflow. */
-export function swallow(
-  eaters: readonly (Body & Pick<Fish, 'gut'>)[],
-  paces: readonly Pace[],
-  shares: readonly number[]
-): Shared {
-  const taken = shares.map((share, i) => Math.min(gutRoom(eaters[i], paces[i]), share));
-  return { taken, overflow: sum(shares.map((share, i) => share - taken[i])) };
 }
 
 /** What a gut digests over the hour at its supply pace. */

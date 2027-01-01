@@ -1,18 +1,14 @@
 import { describe, it, expect } from 'vitest';
-import { addOrganics, portion } from '../core/organics.js';
 import { FISH_SPECIES_DATA } from '../livestock/species.js';
 import { createSimulation } from '../create-simulation.js';
 import type { Fish } from '../state.js';
-import { fishRecord } from '../tests/fish.js';
-import { LEAN, ofFood, organicsCloseTo } from '../tests/organics.js';
+import { fishRecord, REFERENCE } from '../tests/fish.js';
 import { plantRecord } from '../tests/plant.js';
-import { gutCapacity } from './digestion.js';
 import { fishLength, fishSize } from './fish-body.js';
 import {
   clearance,
   clearances,
   coverSurface,
-  devour,
   gapeShare,
   huntedRate,
   hunterOf,
@@ -22,9 +18,6 @@ import {
   FRY_HIDING,
   type Hunter,
 } from './predation.js';
-import { NO_STRESS } from './reserve.js';
-
-const REFERENCE = { tau: 1, supply: 1, omega: 1, stress: NO_STRESS };
 
 describe('a hunter', () => {
   it('searches by its surface: twice the length, four times the water', () => {
@@ -121,18 +114,5 @@ describe('cover', () => {
     const planted = { ...bare, plants: [fern('one')] };
     expect(coverSurface(planted)).toBeGreaterThan(0);
     expect(coverSurface({ ...planted, plants: [fern('one'), fern('two')] })).toBeCloseTo(2 * coverSurface(planted), 10);
-  });
-});
-
-describe('devour', () => {
-  it('shares the room in a nearly full gut over everything caught, whichever comes first', () => {
-    const hunter = fishRecord({ species: 'angelfish', size: 60 });
-    const rich = { bodies: ofFood(100), weights: [1] };
-    const lean = { bodies: portion(LEAN, 50), weights: [2] };
-    const one = devour([hunter], [REFERENCE], [rich, lean]);
-    const other = devour([hunter], [REFERENCE], [lean, rich]);
-    expect(one.hunters[0].gut).toEqual(organicsCloseTo(other.hunters[0].gut, 12));
-    expect(addOrganics(...one.left, one.hunters[0].gut)).toEqual(organicsCloseTo(addOrganics(rich.bodies, lean.bodies, hunter.gut), 9));
-    expect(one.hunters[0].gut.grams).toBeCloseTo(gutCapacity(hunter, REFERENCE), 12);
   });
 });

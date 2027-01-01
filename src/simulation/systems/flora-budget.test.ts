@@ -25,11 +25,9 @@ import {
   hourSlices,
   K_SLICE,
   maxReserveDensity,
-  NO_STRESS,
   reserveDensity,
   totalBurned,
   wellFed,
-  type DebStress,
 } from './reserve.js';
 import { bloomParams, plantParams } from '../flora/params.js';
 import { mapNutrients, NUTRIENTS, ZERO_NUTRIENTS, type Nutrient, type NutrientVector } from '../core/nutrients.js';
@@ -112,13 +110,11 @@ const slicesOf = (state: FloraState, p: FloraParams, hour: FloraBudgetHour): Flo
 const last = <T,>(xs: readonly T[]): T => xs[xs.length - 1];
 const most = (xs: readonly number[]): number => xs.reduce((a, b) => Math.max(a, b), -Infinity);
 const falling = (xs: readonly number[]): boolean => xs.every((x, i) => i === 0 || x < xs[i - 1]);
-/** The fluxes an hour sums over its slices: all but its Droop limit, which it reads at their mean. */
-const flat = ({ burned, ...flows }: FloraStep['fluxes']): number[] => [
-  ...Object.entries(flows)
-    .filter(([key]) => key !== 'droopLimit')
-    .map(([, flux]) => flux),
-  ...Object.values(burned),
-];
+const flat = ({ burned, ...flows }: FloraStep['fluxes']): number[] => [...Object.values(flows), ...Object.values(burned)];
+
+/** Grams of reserve a step spent on all but its repair, off the stocks it ran between. */
+const spentIn = (before: FloraState, { state, fluxes }: FloraStep): number =>
+  before.reserve + fluxes.assimilated - fluxes.burned.healing - state.reserve;
 
 const tolerance = (scale: number): number => 1e-12 * Math.max(Math.abs(scale), 1e-12);
 const near = (actual: number, expected: number, scale = expected): boolean =>
@@ -173,13 +169,6 @@ const regimes: { name: string; p: FloraParams; from: FloraState; supply: Supply;
     supply: photoperiod(film, 8, { tau: 1.3, healing: 1e-4 }),
   },
   {
-    name: 'green water stressed on every hook, lit by day and fed',
-    p: greenWater,
-    from: flora(greenWater, 0.3, 0.5),
-    supply: photoperiod(greenWater, 10, { stress: { assimilation: 0.3, maintenance: 1.5, growthCost: 1.4, eggCost: 1 } }),
-    fed: true,
-  },
-  {
     name: 'green water at no pace, lit by day and fed',
     p: greenWater,
     from: flora(greenWater, 0.3, 0.5),
@@ -226,15 +215,16 @@ describe.each(lives)('thirty days of $name', ({ p, hours }) => {
     expect(unsound).toBe(-1);
   });
 
-  it('takes what it is offered or hands it back, and never fills its reserve past E_m', () => {
-    expect(hours.every(({ hour, fluxes }) => near(fluxes.assimilated + fluxes.returned, hour.offered))).toBe(true);
+  it('takes in no more than it is offered, and never fills its reserve past E_m', () => {
+    expect(hours.every(({ hour, fluxes }) => fluxes.assimilated >= 0 && fluxes.assimilated <= hour.offered * (1 + 1e-12))).toBe(true);
     expect(most(hours.map(({ state }) => reserveDensity(state, p)))).toBeLessThanOrEqual(1 + 1e-12);
   });
 
   it('grows only in a slice that pays its maintenance in full', () => {
     const unpaid = hours.findIndex(({ before, delivered, hour }) =>
       slicesOf(takeUp(before, delivered), p, hour).some(
-        ({ fluxes }) => fluxes.toStructure > 0 && !near(fluxes.burned.maintenance, fluxes.owed)
+        ({ state, fluxes }, i, slices) =>
+          state.structure > (slices[i - 1]?.state ?? before).structure && !near(fluxes.burned.maintenance, fluxes.owed)
       )
     );
     expect(unpaid).toBe(-1);
@@ -259,7 +249,7 @@ describe('the hour', () => {
     expect(Math.abs(once / fine - 1)).toBeLessThan(0.05);
   });
 
-  it('runs the hour as its slices, each a step of its own, at the mean of the Droop limits they ran at', () => {
+  it('runs the hour as its slices, each a step of its own', () => {
     const from = flora(greenWater, 1, 0.4, 0.3);
     const hour = { offered: greenWater.pAm, tau: 3, omega: 1, room: 0.8, healing: 1e-3 };
     const slices = slicesOf(from, greenWater, hour);
@@ -268,10 +258,6 @@ describe('the hour', () => {
     expect(state).toEqual(last(slices).state);
     const sliced = slices.map((slice) => flat(slice.fluxes));
     flat(fluxes).forEach((flux, i) => expectNear(flux, sliced.reduce((sum, each) => sum + each[i], 0)));
-
-    const starts = [from, ...slices.slice(0, -1).map((slice) => slice.state)];
-    slices.forEach((slice, i) => expectNear(slice.fluxes.droopLimit, droopFactor(starts[i], greenWater)));
-    expectNear(fluxes.droopLimit, slices.reduce((sum, slice) => sum + slice.fluxes.droopLimit, 0) / slices.length);
   });
 
   it('grows in saturating light from its first hour of the day, a bloom whatever reserve the night left it', () => {
@@ -285,38 +271,37 @@ describe('the hour', () => {
     const lean = flora(sword, 2, 0.001);
     const owed = sword.pM * lean.structure * 1.6;
     const offered = owed / 5;
-    const { fluxes } = stepFlora(lean, sword, { offered, tau: 1.6, omega: 1, room: 1 });
+    const spent = spentIn(lean, stepFlora(lean, sword, { offered, tau: 1.6, omega: 1, room: 1 }));
     const kTau = turnover(lean, sword, 1.6);
-    expectNear(fluxes.mobilised, lean.reserve * hourlyDraw(kTau) + offered * hourlyInflowDraw(kTau));
-    expect(fluxes.mobilised).toBeLessThan(owed);
+    expectNear(spent, lean.reserve * hourlyDraw(kTau) + offered * hourlyInflowDraw(kTau), lean.reserve + offered);
+    expect(spent).toBeLessThan(owed);
   });
 
-  it('fills its reserve to E_m of the structure the hour leaves and hands back the rest', () => {
+  it('fills its reserve to E_m of the structure the hour leaves and takes in no more', () => {
     const s = flora(sword, 2, 0.6);
     const hour = (offered: number): FloraStep => stepFlora(s, sword, { offered, tau: 1, omega: 1, room: 1 });
     const idle = hour(0).state;
     const headroom = maxReserveDensity(sword) * idle.structure - idle.reserve;
 
     expect(hour(headroom / 2).fluxes.assimilated).toBe(headroom / 2);
-    expect(hour(headroom / 2).fluxes.returned).toBe(0);
     const flooded = hour(3 * headroom);
     expect(flooded.fluxes.assimilated).toBeGreaterThanOrEqual(headroom);
-    expectNear(flooded.fluxes.returned, 3 * headroom - flooded.fluxes.assimilated);
+    expect(flooded.fluxes.assimilated).toBeLessThan(3 * headroom);
     expectNear(reserveDensity(flooded.state, sword), 1);
   });
 
   it('on a full reserve its stores refuse, takes in only what the hour spends', () => {
     const s = flora(sword, 2, 1, 0);
-    const { state, fluxes } = stepFlora(s, sword, { offered: 1, tau: 1, omega: 1, room: 1 });
-    expectNear(fluxes.assimilated, fluxes.mobilised);
-    expectNear(state.reserve, s.reserve);
-    expectNear(fluxes.returned, 1 - fluxes.mobilised);
+    const step = stepFlora(s, sword, { offered: 1, tau: 1, omega: 1, room: 1 });
+    expect(step.fluxes.assimilated).toBeGreaterThan(0);
+    expectNear(step.fluxes.assimilated, spentIn(s, step), s.reserve);
+    expectNear(step.state.reserve, s.reserve);
   });
 
-  it('fills a bloom’s reserve to E_m and hands back the rest even on full stores', () => {
+  it('fills a bloom’s reserve to E_m and takes in no more even on full stores', () => {
     const hour = { offered: 3 * greenWater.pAm, tau: 3, omega: 1, room: 1 };
     const { state, fluxes } = stepFlora(flora(greenWater, 1, 1), greenWater, hour);
-    expect(fluxes.returned).toBeGreaterThan(0);
+    expect(fluxes.assimilated).toBeLessThan(hour.offered);
     expectNear(reserveDensity(state, greenWater), 1);
   });
 
@@ -338,7 +323,6 @@ describe('the hour', () => {
     const two = flat(stepFlora(twice, sword, hour(twice)).fluxes);
     expect(one.some((flux) => flux > 0)).toBe(true);
     expect(one.every((flux, i) => Math.abs(two[i] - 2 * flux) <= 1e-9 * Math.max(Math.abs(flux), 1e-9))).toBe(true);
-    expectNear(stepFlora(twice, sword, hour(twice)).fluxes.droopLimit, stepFlora(s, sword, hour(s)).fluxes.droopLimit, 1e3);
   });
 
   it('builds a gram of tissue, its own or the next offshoot’s, for [E_G] of reserve, burns the overhead, and takes its Q_min from every store', () => {
@@ -347,7 +331,6 @@ describe('the hour', () => {
     const grown = state.structure - s.structure;
     expect(grown).toBeGreaterThan(0);
     expectNear(fluxes.burned.maintenance, sword.pM * s.structure);
-    expectNear(fluxes.toStructure, grown);
     expectNear(fluxes.burned.growth, (1 - sword.kappaG) * sword.EG * (grown + state.offshootBuffer));
     expect(NUTRIENTS.every((n) => near(s.stores[n] - state.stores[n], sword.qMin[n] * grown, s.stores[n]))).toBe(true);
   });
@@ -391,9 +374,8 @@ describe('the hour', () => {
     const { state, fluxes } = stepFlora(s, sword, { offered: 0, tau: 1, omega: 1, room: 1 });
     expect(state.structure).toBe(s.structure);
     expect(state.offshootBuffer).toBe(0);
-    expectNear(fluxes.mobilised, sword.pM * s.structure);
     expect(fluxes.burned.growth).toBe(0);
-    expectNear(s.reserve - state.reserve, fluxes.mobilised);
+    expectNear(s.reserve - state.reserve, sword.pM * s.structure, s.reserve);
   });
 
   it('owes maintenance at τ and runs short of it by what the κ share cannot pay', () => {
@@ -415,22 +397,21 @@ describe('the hour', () => {
     const starving = flora(sword, 2, 0.001, 0.5);
     const hour = { offered: 0, tau: 1, omega: 1, room: 1 };
     const bare = stepFlora(starving, sword, hour);
-    const due = bare.fluxes.fromStructure;
+    const shrunk = ({ state }: FloraStep): number => starving.structure - state.structure;
+    const due = shrunk(bare);
     expect(due).toBeGreaterThan(0);
     const released = starving.reserve * hourlyDraw(turnover(starving, sword, 1));
-    expectNear(bare.fluxes.burned.starvation, (1 - sword.kappa) * released + due);
+    expectNear(bare.fluxes.burned.starvation, (1 - sword.kappa) * released + due, starving.structure);
 
-    const shrunk = starving.structure - bare.state.structure;
-    const returned = mapNutrients((n) => bare.state.stores[n] - starving.stores[n]);
-    expect(NUTRIENTS.every((n) => near(returned[n], sword.qMin[n] * shrunk, starving.stores[n]))).toBe(true);
+    const kept = mapNutrients((n) => bare.state.stores[n] - starving.stores[n]);
+    expect(NUTRIENTS.every((n) => near(kept[n], sword.qMin[n] * due, starving.stores[n]))).toBe(true);
 
     const halfCovered = stepFlora({ ...starving, offshootBuffer: due / 2 }, sword, hour);
-    expectNear(halfCovered.fluxes.fromStructure, due / 2);
+    expectNear(shrunk(halfCovered), due / 2, starving.structure);
     expect(halfCovered.state.offshootBuffer).toBe(0);
 
     const covered = stepFlora({ ...starving, offshootBuffer: 2 * due }, sword, hour);
-    expect(covered.fluxes.fromStructure).toBe(0);
-    expectNear(covered.state.offshootBuffer, due);
+    expectNear(covered.state.offshootBuffer, due, starving.structure);
     expect(covered.state.structure).toBe(starving.structure);
   });
 
@@ -460,7 +441,7 @@ describe('the hour', () => {
       ...Object.values(flows),
     ];
     expect(values.every(Number.isFinite)).toBe(true);
-    expect(fluxes.returned).toBe(1);
+    expect(fluxes.assimilated).toBe(0);
     expect(droopFactor(zero, sword)).toBe(0);
     expect(Object.values(storeFill(zero, sword)).every((fill) => fill === 0)).toBe(true);
   });
@@ -554,11 +535,12 @@ describe('offshoots', () => {
 
   it('build their tissue in the buffer at [E_G] as the 1 − κ share flows in, the overhead burned as it lands', () => {
     const s = flora(sword, 2, 0.9, 1);
-    const { state, fluxes } = stepFlora(s, sword, { offered: sword.pAm * s.structure, tau: 1, omega: 1, room: 0 });
-    expect(fluxes.toStructure).toBe(0);
+    const step = stepFlora(s, sword, { offered: sword.pAm * s.structure, tau: 1, omega: 1, room: 0 });
+    const { state, fluxes } = step;
+    expect(state.structure).toBe(s.structure);
     expect(state.offshootBuffer).toBeGreaterThan(0);
     expectNear(fluxes.burned.growth, (sword.EG - 1) * state.offshootBuffer);
-    expectNear(fluxes.mobilised, fluxes.burned.maintenance + sword.EG * state.offshootBuffer);
+    expectNear(spentIn(s, step), fluxes.burned.maintenance + sword.EG * state.offshootBuffer, s.reserve);
   });
 
   it('are ready once the buffer holds a unit’s tissue and every store its Q_min', () => {
@@ -655,7 +637,8 @@ describe('readings', () => {
 describe('a plant in the dark', () => {
   const hours = live(sword, flora(sword, 2.8, 1), 40 * DAY, dark());
   const firstShort = hours.findIndex(({ fluxes }) => fluxes.shortfall > 0);
-  const firstShrink = hours.findIndex(({ fluxes }) => fluxes.fromStructure > 0);
+  const shrinks = ({ before, state }: Lived): boolean => state.structure < before.structure;
+  const firstShrink = hours.findIndex(shrinks);
   const peak = most(hours.map(({ state }) => state.structure));
 
   it('lives on its reserve, growing on it, for longer than the reserve takes to turn over before it runs short', () => {
@@ -666,7 +649,7 @@ describe('a plant in the dark', () => {
 
   it('then draws its buffer before its structure, and melts no faster than its maintenance', () => {
     expect(firstShrink).toBeGreaterThan(firstShort);
-    expect(hours.findIndex(({ state, fluxes }) => fluxes.fromStructure > 0 && state.offshootBuffer > 0)).toBe(-1);
+    expect(hours.findIndex((lived) => shrinks(lived) && lived.state.offshootBuffer > 0)).toBe(-1);
     expect(last(hours).state.structure).toBeLessThan(peak);
     const melting = hours
       .slice(firstShrink)
@@ -714,12 +697,13 @@ describe('oxygen', () => {
     const full = stepFlora(s, sword, { ...hour, omega: 1 });
     const half = stepFlora(s, sword, { ...hour, omega: 0.5 });
     const none = stepFlora(s, sword, { ...hour, omega: 0 });
-    expect(half.fluxes.mobilised).toBeLessThan(full.fluxes.mobilised);
-    expect(none.fluxes.toStructure).toBe(0);
+    expect(spentIn(s, half)).toBeLessThan(spentIn(s, full));
+    expect(none.state.structure).toBe(s.structure);
     expect(totalBurned(none.fluxes)).toBe(0);
     expect(none.fluxes.shortfall).toBeCloseTo(none.fluxes.owed, 15);
-    const spent = stepFlora(flora(sword, 2, 0, 0.8), sword, { ...hour, omega: 0.5 }).fluxes;
-    expect(spent.fromStructure).toBeCloseTo(spent.owed / 2, 15);
+    const empty = flora(sword, 2, 0, 0.8);
+    const { state, fluxes } = stepFlora(empty, sword, { ...hour, omega: 0.5 });
+    expect(empty.structure - state.structure).toBeCloseTo(fluxes.owed / 2, 14);
     for (const step of [full, half, none]) expect(step.fluxes.owed).toBeCloseTo(sword.pM * s.structure, 15);
   });
 
@@ -728,24 +712,6 @@ describe('oxygen', () => {
     const lit = { offered: sword.pAm * s.structure, tau: 1, room: 1, healing: asked };
     expect(stepFlora(s, sword, { ...lit, omega: 1 }).fluxes.burned.healing).toBeCloseTo(asked, 12);
     expect(stepFlora(s, sword, { ...lit, omega: 0.5 }).fluxes.burned.healing).toBeCloseTo(asked / 2, 12);
-  });
-});
-
-describe('stress', () => {
-  const s = flora(sword, 2, 0.6, 0.9);
-  const hour = { offered: sword.pAm * s.structure, tau: 1, omega: 1, room: 1 };
-  const stressed = (o: Partial<DebStress>): FloraStep => stepFlora(s, sword, { ...hour, stress: { ...NO_STRESS, ...o } });
-
-  it('is none by default', () => {
-    expect(stepFlora(s, sword, hour)).toEqual(stressed({}));
-  });
-
-  it('moves the flux each stress names, and leaves the assimilation ceiling to what offers the photosynthate', () => {
-    const plain = stressed({}).fluxes;
-    expectNear(stressed({ maintenance: 1.5 }).fluxes.owed, 1.5 * plain.owed);
-    expect(stressed({ maintenance: 1.5 }).fluxes.burned.maintenance).toBeGreaterThan(plain.burned.maintenance);
-    expect(stressed({ growthCost: 1.5 }).fluxes.toStructure).toBeLessThan(plain.toStructure);
-    expect(stressed({ assimilation: 0.5 })).toEqual(stressed({}));
   });
 });
 

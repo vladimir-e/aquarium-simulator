@@ -5,6 +5,7 @@
  * the kernel can run.
  */
 
+import type { Conditions } from '../../conditions.js';
 import type { Colony, SimulationState } from '../../state.js';
 import { addOrganics, NO_ORGANICS, portion, scaleOrganics, type Organics } from '../../core/organics.js';
 import { drawWhole, type RngState } from '../../core/rng.js';
@@ -94,8 +95,8 @@ export function joinColonies(a: Colony, b: Colony): Colony {
 }
 
 /** cm² a colony lives on: the glass, the hardscape, the floor or the bed's top, and the plants' leaves. */
-export const colonyHabitat = ({ resources, plants }: Pick<SimulationState, 'resources' | 'plants'>): number =>
-  resources.surface + leafSurface(plants);
+export const colonyHabitat = ({ surface }: Pick<Conditions, 'surface'>, plants: SimulationState['plants']): number =>
+  surface + leafSurface(plants);
 
 /** How full of its species a habitat of this many cm² stands, 0–100 and past it where more were stocked. */
 export const habitatFill = (colony: Body, habitat: number): number =>

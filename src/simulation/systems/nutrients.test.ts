@@ -28,12 +28,15 @@ import {
   type NutrientVector,
 } from '../core/nutrients.js';
 import { CACO3_PER_EQUIVALENT, MW_NH3, MW_NO3, NO2_TO_NO3_MASS_RATIO } from '../core/chemistry.js';
-import { nitrify } from './nitrogen-cycle.js';
+import { oxidation } from './nitrogen-cycle.js';
 import { monodUptake } from '../core/kinetics.js';
 import { emptyOf, STOCKS } from '../resources/index.js';
+import { sum } from '../core/sum.js';
 import { createSimulation } from '../create-simulation.js';
 import type { Resources } from '../state.js';
 import { growthFormOf, type PlantSpecies } from '../plants/species.js';
+import { deltaOf } from '../tests/effects.js';
+import { AMPLE_O2, nitrify, NO_COLONIES, OPEN, WATER as STILL_WATER } from '../tests/nitrifiers.js';
 import { mirroredPools, ZERO_FORMS } from '../tests/pools.js';
 
 const WATER = 40;
@@ -43,11 +46,6 @@ function resourcesAt(ppm: Partial<FormVector>): Resources {
     ...emptyOf('water'),
     water: WATER,
     temperature: 25,
-    surface: 1000,
-    flow: 100,
-    light: 0,
-    lightByHour: new Array(24).fill(0),
-    airFlow: 0,
     ammonia: (ppm.ammonia ?? 0) * WATER,
     nitrate: (ppm.nitrate ?? 0) * WATER,
     oxygen: 8,
@@ -395,16 +393,12 @@ describe('uptakeAlkalinity', () => {
   });
 
   it('moves as much on ammonia taken directly as on ammonia nitrified and taken as nitrate', () => {
-    const nitrified = nitrify(
-      { ammonia: 3, nitrite: 0, water: 100, temperature: 25, ph: 7.6 },
-      { surfaceNitrosomonas: 0, surfaceComammox: 1e6, surfaceNob: 0, bedNitrosomonas: 0, bedComammox: 0, bedNob: 0, mediaNitrosomonas: 0, mediaComammox: 0, mediaNob: 0 },
-      { surface: { surface: 1e6, ceiling: 1e7, flow: 1e6 }, bed: { surface: 0, ceiling: 0, flow: 0 }, media: { surface: 0, ceiling: 0, flow: 0 } },
-      8
-    );
+    const nitrified = nitrify({ ...STILL_WATER, ammonia: 3 }, { ...NO_COLONIES, surfaceComammox: 1e6 }, OPEN, AMPLE_O2);
     const nitrate = nitrified.nitriteProduced * NO2_TO_NO3_MASS_RATIO;
+    const kh = sum(oxidation(nitrified, STILL_WATER.water).filter(({ resource }) => resource === 'kh').map(deltaOf));
 
     expect(nitrified.ammoniaConsumed).toBeGreaterThan(0);
-    expect(uptakeAlkalinity({ ...ZERO_FORMS, nitrate }) + nitrified.alkalinityMoved).toBeCloseTo(
+    expect(uptakeAlkalinity({ ...ZERO_FORMS, nitrate }) + kh).toBeCloseTo(
       uptakeAlkalinity({ ...ZERO_FORMS, ammonia: nitrified.ammoniaConsumed }),
       10
     );

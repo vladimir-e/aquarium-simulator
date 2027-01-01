@@ -4,10 +4,9 @@ import {
   offerCarbon,
   photosynthateOf,
   plantFixer,
-  BASE_PHOTOSYNTHESIS_RATE,
-  CO2_PER_RATE_UNIT,
   type CarbonFixer,
 } from './photosynthesis.js';
+import { BASE_PHOTOSYNTHESIS_RATE, CO2_PER_RATE_UNIT, unitParams } from '../flora/params.js';
 import { carbonLeft, type CarbonHour } from './gas-exchange.js';
 import { boundCarbon, carbonatePh, inorganicCarbon } from '../core/carbonate.js';
 import { freeCarbon } from '../tests/carbon.js';
@@ -41,7 +40,7 @@ describe('offerCarbon', () => {
     }: { co2?: number; volume?: number; lightPar?: number; supply?: number; } = {}
   ): number[] {
     return offerCarbon(
-      plants.map((p) => plantFixer(p, lightPar, { supply })),
+      plants.map((p) => plantFixer(p, unitParams(p), lightPar, { supply })),
       freeCarbon(co2),
       volume
     );
@@ -101,7 +100,7 @@ describe('offerCarbon', () => {
 
   it('leaves CO₂ in the water however far above the air it starts and however fast it escapes', () => {
     const ferns = Array.from({ length: 200 }, (_, i) => ({ ...plant(100, 'java_fern'), id: `fern-${i}` }));
-    const fixers = ferns.map((fern) => plantFixer(fern, light, { supply: 1 }));
+    const fixers = ferns.map((fern) => plantFixer(fern, unitParams(fern), light, { supply: 1 }));
     for (const rate of [0, 1.32, 5]) {
       const hour = freeCarbon(10, { rate, saturation: 0.6 });
       const drawn = total(offerCarbon(fixers, hour, 40)) / 40;
@@ -139,8 +138,9 @@ describe('offerCarbon', () => {
   it('scales with leaf area at the species’ growth rate while the carbon is plentiful', () => {
     const at = (size: number): number => total(offered([plant(size)], { co2: PLENTIFUL_CO2 }));
     expect(at(80)).toBeCloseTo(2 * at(40), 9);
-    const fixer: CarbonFixer = plantFixer(plant(100, 'monte_carlo'), light, { supply: 1 });
-    expect(fixer.capacity).toBeCloseTo(expectedCapacity(plant(100, 'monte_carlo'), 100), 12);
+    const carpet = plant(100, 'monte_carlo');
+    const fixer: CarbonFixer = plantFixer(carpet, unitParams(carpet), light, { supply: 1 });
+    expect(fixer.capacity).toBeCloseTo(expectedCapacity(carpet, 100), 12);
   });
 });
 

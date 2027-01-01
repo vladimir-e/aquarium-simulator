@@ -1,7 +1,6 @@
 import {
   calculateEvaporationRatePerDay,
   colonyParams,
-  dailyLightIntegral,
   fishParams,
   hardnessSites,
   headCount,
@@ -14,6 +13,7 @@ import {
 } from '../../index.js';
 import { READINGS, type ReadingId } from '../../readings/index.js';
 import { inGallons, uncapital } from '../figures.js';
+import { surroundingsOf } from './surroundings.js';
 
 /** One figure a hand on the tank moves, as a keeper reads it: gallons, °F, and no engine words. */
 export interface Gauge {
@@ -102,12 +102,12 @@ export const GAUGES = {
   evaporation: figure('Evaporates', 'gal/day', 2, (state) =>
     inGallons((calculateEvaporationRatePerDay(state) / 100) * state.resources.water)
   ),
-  flow: figure('Flow', 'gal/h', 0, ({ resources }) => inGallons(resources.flow)),
+  flow: figure('Flow', 'gal/h', 0, (state) => inGallons(surroundingsOf(state).flow)),
   filterFlow: reading('filter_flow', 'Filter flow', 'gal/h', 0, inGallons),
   light: reading('light', 'Light at the bed', 'PAR', 0),
   floorLight: reading('floor_par', 'Light under leaves', 'PAR', 0),
   shade: reading('shade', 'Shade of the leaves', '%', 0, (share) => share * 100),
-  dailyLight: figure('Daily light', 'mol/m²', 1, ({ resources }) => dailyLightIntegral(resources.lightByHour)),
+  dailyLight: figure('Daily light', 'mol/m²', 1, (state) => surroundingsOf(state).light.floor.dailyLight),
   food: reading('food', 'Food in the water', 'g', 2),
   waste: reading('waste', 'Waste', 'g', 2),
   bodies: { ...reading('bodies', 'Bodies', 'g', 2), isCeiled: true },

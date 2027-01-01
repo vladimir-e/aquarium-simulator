@@ -14,6 +14,7 @@ import {
   type Effect,
   type Hour,
   type Nitrifier,
+  tankConditions,
   type SimulationState,
   type Organics,
 } from '../simulation/index.js';
@@ -41,7 +42,7 @@ const ofFood = (amount: number): Organics => applyAction(empty, { type: 'feed', 
 
 /** A bare-bottomed tank with each kind at a share of what its glass and its media have room for, its toxins in ppm. */
 function holding(state: SimulationState, { ammonia = 0, nitrite = 0, ...kinds }: Held): SimulationState {
-  const rooms = [state.resources.surface, FILTER_SURFACE[state.equipment.filter.type]].map((cm2) => cm2 * BACTERIA_PER_CM2);
+  const rooms = [tankConditions(state).surface, FILTER_SURFACE[state.equipment.filter.type]].map((cm2) => cm2 * BACTERIA_PER_CM2);
   return produce(state, ({ resources }) => {
     for (const [kind, share] of Object.entries(kinds) as [Nitrifier, number][]) {
       KEYS[kind].forEach((key, i) => void (resources[key] = share * rooms[i]!));
@@ -136,16 +137,16 @@ describe('a cycled tank', () => {
 
   it('is a Nitrosomonas-led one only where its nitrite comes to rest under the line', () => {
     const nitriteAtRest = (state: SimulationState): number => {
-      const { living, oxygen, transfers } = runHour(state);
+      const { afterBreath, conditions, oxygen, transfers } = runHour(state);
       const load = transfers.reduce((sum, { resource, cause, delta }) => (resource === 'ammonia' && cause !== 'nitrogen-cycle-aob' ? sum + (delta as number) : sum), 0);
       let [ammonia, nitrite] = [0, 0];
       for (let hour = 0; hour < 24 * 120; hour++) {
         ammonia += load;
-        const chain = nitrifyTank({ ...living, resources: { ...living.resources, ammonia, nitrite } }, oxygen);
+        const chain = nitrifyTank({ ...afterBreath, resources: { ...afterBreath.resources, ammonia, nitrite } }, conditions, oxygen);
         ammonia -= chain.ammoniaConsumed;
         nitrite += chain.nitriteProduced - chain.nitriteConsumed;
       }
-      return getPpm(nitrite, living.resources.water);
+      return getPpm(nitrite, afterBreath.resources.water);
     };
     const fouled = produce(empty, (draft) => void (draft.resources.waste = ofFood(0.5)));
     const verdicts = [0.005, 0.01, 0.02, 0.04, 0.08, 0.16].map((nob) => {

@@ -6,6 +6,7 @@
 import type { DailySchedule } from '../core/schedule.js';
 import { isScheduleActive } from '../core/schedule.js';
 import { HOURS_PER_DAY } from '../core/clock.js';
+import { calculateTankHeight } from '../core/geometry.js';
 import { isPowered, type Powered } from './power.js';
 
 export type LightPar = 25 | 50 | 90 | 150;
@@ -51,13 +52,11 @@ export const MAX_LIGHT_PAR = 2000;
  * @returns PAR at the water surface (µmol/m²/s)
  */
 export function getLightOutput(light: Light, hourOfDay: number): number {
-  if (!isPowered(light)) {
-    return 0;
-  }
-
-  const isActive = isScheduleActive(hourOfDay, light.schedule);
-  return isActive ? light.par : 0;
+  return isScheduleActive(hourOfDay, light.schedule) ? lampOutput(light) : 0;
 }
+
+/** PAR at the water surface while the lamp burns, whatever the hour: 0 with it off or out. */
+export const lampOutput = (light: Light): number => (isPowered(light) ? light.par : 0);
 
 /**
  * PAR surviving a given depth of water, Beer–Lambert.
@@ -72,6 +71,10 @@ export function calculateParAtDepth(surfacePar: number, depthCm: number, extinct
 
   return surfacePar * Math.exp(-extinction * Math.max(0, depthCm));
 }
+
+/** PAR at the floor of a tank of this many litres, under no leaf, `surfacePar` landing on its water. */
+export const parAtFloor = (surfacePar: number, capacity: number, extinction: number): number =>
+  calculateParAtDepth(surfacePar, calculateTankHeight(capacity), extinction);
 
 /** µmol/m²/s held for an hour, in mol/m². */
 const MOL_PER_PAR_HOUR = 3600 / 1e6;

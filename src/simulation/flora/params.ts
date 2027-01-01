@@ -5,7 +5,6 @@
  */
 
 import type { Plant } from '../state.js';
-import { CO2_PER_RATE_UNIT, BASE_PHOTOSYNTHESIS_RATE } from '../systems/photosynthesis.js';
 import { mapNutrients, type NutrientVector } from '../core/nutrients.js';
 import { CO2_TO_CH2O_MASS_RATIO, MG_PER_G, N_TO_NO3_MASS_RATIO, P_TO_PO4_MASS_RATIO } from '../core/chemistry.js';
 import { HOURS_PER_DAY } from '../core/clock.js';
@@ -13,6 +12,25 @@ import { TISSUE_PER_RATE_UNIT } from '../systems/flora.js';
 import type { FloraParams } from '../systems/flora-budget.js';
 import { plantTraits, type PlantSpecies } from '../plants/species.js';
 import { ALGAE, type AlgaeKind, type AlgaeTraits } from '../algae/traits.js';
+
+/** Photosynthesis rate per rate unit of leaf at growth rate 1, per hour. */
+// Quoted at 20 °C from 25 °C readings, 1.42× higher on the Arrhenius rise.
+export const BASE_PHOTOSYNTHESIS_RATE = 0.7;
+
+/**
+ * mg of CO2 carried by one rate unit — an hour of 500 cm² of leaf at growth
+ * rate 1 under saturating light and carbon at 25 °C. Photosynthesis fixes it into
+ * photosynthate and burning that releases it: one reaction run both ways, so
+ * one yield. The oxygen partner derives at `CO2_TO_O2_MASS_RATIO`.
+ */
+// Pinned against a grown-in planted 150 L — three
+// swords, four monte carlo patches, two java ferns and an anubias, all full:
+// 13.4 rate units of leaf, 13.3 at their growth rates — which makes 0.5–1
+// mg/L/h of gross oxygen through the photoperiod. A rate unit is an hour of
+// 500 cm² of leaf at growth rate 1, at 25 °C, full carbon *and* saturating
+// light.
+// Under the planted preset's 90 PAR and 0.5 bps that tank admits 14–32.
+export const CO2_PER_RATE_UNIT = 30.0;
 
 /** Respiration rate per rate unit of leaf at upkeep rate 1, per hour. */
 // Maintenance, owed 24/7 — 3 % of the rate at saturating light and carbon

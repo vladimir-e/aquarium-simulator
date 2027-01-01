@@ -8,9 +8,7 @@ import {
   gutCapacity,
   gutRoom,
   reserveYield,
-  swallow,
   DIGESTION_RATE,
-  type Pace,
 } from './digestion.js';
 import { NUTRIENTS } from '../core/nutrients.js';
 import { hourlyDraw } from '../core/kinetics.js';
@@ -19,12 +17,11 @@ import { assimilationCeiling, maxStructuralLength, stepDeb } from './deb.js';
 import { maxReserveDensity, NO_STRESS } from './reserve.js';
 import { debParams, FISH_SPECIES_DATA, midRangeTemperature, speciesPace, type FishSpecies } from '../livestock/species.js';
 import { FISH_COMPOSITION } from './fish-body.js';
-import { fishRecord } from '../tests/fish.js';
+import { fishRecord, REFERENCE } from '../tests/fish.js';
 import { LEAN, meal, ofFood, organicsCloseTo } from '../tests/organics.js';
 import { FOOD_RECIPE, NO_ORGANICS, portion, scaleOrganics } from '../core/organics.js';
 import type { Fish } from '../state.js';
 
-const REFERENCE: Pace = { tau: 1, supply: 1, omega: 1, stress: NO_STRESS };
 const guppy = (size: number, gut = 0): Fish => fishRecord({ species: 'guppy', size, gut: portion(FISH_COMPOSITION, gut) });
 
 describe('appetite', () => {
@@ -136,25 +133,5 @@ describe('the gut', () => {
     expect(digest(ofFood(1), 1e6).grams).toBeLessThanOrEqual(1);
     const mixed = portion(LEAN, 2);
     expect(digest(mixed, 1)).toEqual(organicsCloseTo(scaleOrganics(mixed, hourlyDraw(DIGESTION_RATE)), 15));
-  });
-});
-
-describe('swallow', () => {
-  const school = (): Fish[] => [guppy(30), guppy(60), guppy(50, gutCapacity(guppy(50), REFERENCE))];
-  const paces = [REFERENCE, REFERENCE, REFERENCE];
-
-  it('takes each share while the gut has room, leaving the eaters as they were', () => {
-    const eaters = Object.freeze(school().map((e) => Object.freeze(e)));
-    const shares = [1e-5, 3e-5, 0];
-    expect(swallow(eaters, paces, shares)).toEqual({ taken: shares, overflow: 0 });
-    expect(eaters.map((e) => e.gut.grams)).toEqual([0, 0, gutCapacity(guppy(50), REFERENCE)]);
-  });
-
-  it('takes no more than a gut has room for, the rest overflowing, every gram accounted for', () => {
-    const eaters = school();
-    const { taken, overflow } = swallow(eaters, paces, [5, 5, 5]);
-    eaters.forEach((e, i) => expect(e.gut.grams + taken[i]).toBeLessThanOrEqual(gutCapacity(e, REFERENCE) + 1e-15));
-    expect(overflow).toBeGreaterThan(0);
-    expect(taken.reduce((sum, g) => sum + g, 0) + overflow).toBeCloseTo(15, 12);
   });
 });

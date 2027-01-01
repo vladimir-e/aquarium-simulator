@@ -12,7 +12,6 @@ import {
   alertLines,
   colonisableSurface,
   colonyMass,
-  dailyLightIntegral,
   headCount,
   kitDkh,
   runHour,
@@ -20,7 +19,6 @@ import {
   wellFed,
   type Hour,
   type SimulationState,
-  type VitalityResult,
 } from '../simulation/index.js';
 import { nutrientAlert } from './nutrients.js';
 import type { Session } from './session.js';
@@ -33,9 +31,9 @@ const marker = (flagged: boolean): string => (flagged ? ' !' : '');
 /** A share as a percentage, rounded down, so it never reads a line it has not reached. */
 const sharePercent = (share: number): number => Math.floor(share * 100);
 
-/** How many lose condition over the hour ahead. */
-function sick(conditions: readonly number[], ahead: readonly VitalityResult[]): string {
-  const count = conditions.filter((condition, i) => (condition - ahead[i].newCondition) * HOURS_PER_DAY >= SICK_LOSS_PER_DAY).length;
+/** How many lose condition over the hour ahead, `losses` the points each does. */
+function sick(losses: readonly number[]): string {
+  const count = losses.filter((loss) => loss * HOURS_PER_DAY >= SICK_LOSS_PER_DAY).length;
   return count > 0 ? ` · ${count} sick` : '';
 }
 
@@ -46,10 +44,11 @@ function meanReserve(state: SimulationState): number {
 }
 
 /** The day of light at the bed, against what the plant furthest from its need would take there. */
-function dailyLight({ settled, flora }: Hour): string {
-  const day = `daily ${dailyLightIntegral(settled.resources.lightByHour).toFixed(2)} mol/m²/d`;
-  if (flora.light.length === 0) return day;
-  const worst = flora.light.reduce((a, b) => (b.substrateEdge > a.substrateEdge ? b : a));
+function dailyLight({ conditions: { light } }: Hour): string {
+  const day = `daily ${light.floor.dailyLight.toFixed(2)} mol/m²/d`;
+  const plants = Object.values(light.plants);
+  if (plants.length === 0) return day;
+  const worst = plants.reduce((a, b) => (b.substrateEdge > a.substrateEdge ? b : a));
   return `${day} (need ${worst.substrateEdge.toFixed(2)})${marker(worst.needShare < 1)}`;
 }
 
@@ -108,8 +107,7 @@ export function renderObserve({ state, name: title }: Session): string {
     ).join(' · ')} · food ${shown('food', 2)}g · bodies ${shown('bodies', 2)}g · filter ${shown('filter_flow', 0)} L/h, ${shown('debris', 2)}g trapped`,
     '',
     `**Fish (${state.fish.length})** ${state.fish.length ? `avg health ${shown('fish_health', 0)}%` : '—'}${sick(
-      state.fish.map(({ health }) => health),
-      ahead.livestock.vitalities
+      ahead.livestock.fish.map(({ found, vitality }) => found.health - vitality.newCondition)
     )}`,
     ...state.colonies.map(
       (colony) =>
@@ -118,8 +116,7 @@ export function renderObserve({ state, name: title }: Session): string {
     `**Plants (${state.plants.length})** ${
       state.plants.length ? `avg condition ${shown('plant_cond', 0)}% · reserve ${sharePercent(meanReserve(state))}%` : '—'
     }${sick(
-      state.plants.map(({ condition }) => condition),
-      ahead.flora.vitalities
+      ahead.flora.plants.map(({ found, vitality }) => found.condition - vitality.newCondition)
     )}`,
   ].join('\n');
 }

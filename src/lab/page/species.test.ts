@@ -12,7 +12,8 @@ import {
   isColonySpecies,
   runHour,
   applyAction,
-  tankPaces,
+  fishPaceIn,
+  tankConditions,
   FOOD_RECIPE,
   mapNutrients,
   toxinEdges,
@@ -34,7 +35,7 @@ import { freshTank } from '../grow/fresh.js';
 import { carryOn, lifeOf } from '../hands/keeping.js';
 import { hungerOf, memberOf, tollOn } from '../lenses/condition.js';
 import { HARM_AT, LEAF_PLACES, ORGANS } from '../lenses/harms.js';
-import { isEdged, lightOf, limitsOf, type Limit } from '../lenses/limits.js';
+import { isEdged, lightOn, limitsOf, type Limit } from '../lenses/limits.js';
 import { speciesHeld } from '../lenses/species.js';
 import { HARMS, HELPS } from '../lenses/tolls.js';
 import { REPAIR } from '../run/day.js';
@@ -72,7 +73,7 @@ const missing = (names: readonly string[], line: (name: string) => string): void
 
 const channels = (): { animals: VitalityResult[]; plants: VitalityResult[] } => {
   const { livestock, flora } = runHour(ARK.state);
-  return { animals: [...livestock.vitalities, ...livestock.colonies.map(({ vitality }) => vitality)], plants: flora.vitalities };
+  return { animals: [...livestock.fish.map(({ vitality }) => vitality), ...livestock.colonies.map(({ vitality }) => vitality)], plants: flora.plants.map(({ vitality }) => vitality) };
 };
 const keysOf = (results: readonly VitalityResult[], side: 'stressors' | 'benefits'): string[] => [...new Set(results.flatMap(({ breakdown }) => breakdown[side].map(({ key }) => key)))];
 
@@ -213,7 +214,7 @@ describe('what an organism holds', () => {
   const rowOf = (state: SimulationState, name: RegExp): string => bodyOf(labTankOf(state), 'angelfish')!.rows.find((row) => name.test(row.name))!.value;
   const { state } = labTankOf(tankOf({}, ...fishOf(1, 'angelfish')));
   const [fish] = state.fish;
-  const holding = (times: number): SimulationState => ({ ...state, fish: [{ ...fish!, gut: meal(times * gutCapacity(fish!, tankPaces(state)[0]!)) }] });
+  const holding = (times: number): SimulationState => ({ ...state, fish: [{ ...fish!, gut: meal(times * gutCapacity(fish!, fishPaceIn(fish!, state, tankConditions(state)))) }] });
 
   it('is a gut told as fuller than full where it holds more than it has room for', () => {
     expect(rowOf(holding(0.4), /Gut/)).toBe('40% full');
@@ -227,7 +228,7 @@ describe('what an organism holds', () => {
       const nitrite = share * high!;
       const loaded = { ...state, resources: { ...state.resources, nitrite: getMassFromPpm(nitrite, state.resources.water) }, fish: [{ ...fish!, load: { ...fish!.load, nitrite } }] };
       expect(rowOf(loaded, /Nitrite taken up, of what harms it/)).toBe(`${100 * share}%`);
-      expect(runHour(loaded).livestock.vitalities[0]!.breakdown.stressors.find(({ key }) => key === 'nitrite')!.amount > 0).toBe(isCharged);
+      expect(runHour(loaded).livestock.fish[0]!.vitality.breakdown.stressors.find(({ key }) => key === 'nitrite')!.amount > 0).toBe(isCharged);
     }
   });
 });
@@ -303,7 +304,7 @@ describe('what a species can stand', () => {
   /** What the engine charges the one that lives there for a harm, in the hour that opens from a tank. */
   function charged(state: SimulationState, harm: string): number {
     const { livestock, flora } = runHour(state);
-    const [one] = [...livestock.vitalities, ...livestock.colonies.map(({ vitality }) => vitality), ...(state.plants.length > 0 ? flora.vitalities : [])];
+    const [one] = [...livestock.fish.map(({ vitality }) => vitality), ...livestock.colonies.map(({ vitality }) => vitality), ...flora.plants.map(({ vitality }) => vitality)];
     return one!.breakdown.stressors.find(({ key }) => key === harm)!.amount;
   }
 
@@ -348,11 +349,11 @@ describe('what a species can stand', () => {
 
 it('the light on its way to a leaf ends at what the leaf stands in', () => {
   const { state } = ARK;
-  state.plants.forEach((_, at) => {
-    const steps = lightSteps(state, at);
+  state.plants.forEach(({ id }) => {
+    const steps = lightSteps(state, id);
     const lamp = state.equipment.light.par;
     expect(steps[0]!.par).toBe(lamp);
-    expect(Math.abs(steps.at(-1)!.par - lightOf(state)[at]!.par)).toBeLessThan(lamp * 0.03);
+    expect(Math.abs(steps.at(-1)!.par - lightOn(state, id).par)).toBeLessThan(lamp * 0.03);
   });
-  expect(Object.keys(lightOf(state)[0]!.path.blooms).sort()).toEqual(Object.keys(ALGAE).sort());
+  expect(Object.keys(lightOn(state, state.plants[0]!.id).path.blooms).sort()).toEqual(Object.keys(ALGAE).sort());
 });

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { brood, offspringFathered, paysTowardBrood, readyToBrood, spawnsAt } from './brood.js';
+import { brood, offspringFathered, paysTowardBrood, readyToBrood, spawnsAt, type Brood } from './brood.js';
 import { eggsReady, organics } from './deb.js';
 import { debParams, FISH_SPECIES_DATA, type FishSpecies } from '../livestock/species.js';
 import type { Fish } from '../state.js';
@@ -12,6 +12,8 @@ const SPECIES = Object.keys(FISH_SPECIES_DATA) as FishSpecies[];
 function parent(species: FishSpecies, sex: Fish['sex'], eggs: number, id = `${sex}-${eggs}`): Fish {
   return holdingEggs(fishRecord({ id, species, sex }), eggs);
 }
+
+const offspringOf = ({ females }: Brood<Fish>): number[] => females.map(({ offspring }) => offspring);
 
 describe('readyToBrood', () => {
   it.each(SPECIES)('readies a %s female once her buffer holds her bout, and not an egg short of it', (species) => {
@@ -62,11 +64,11 @@ describe.each(SPECIES)('a %s brood', (species) => {
   it('gives each female no more offspring than her eggs ready, and leaves her every egg not fathered', () => {
     for (const [females, males] of cases) {
       const result = brood(females, males);
-      result.females.forEach((after, i) => {
-        const { budget } = females[i];
-        expect(result.offspring[i]).toBeLessThanOrEqual(eggsReady(budget, p));
-        expect((budget.broodBuffer - after.broodBuffer) / p.E0).toBeCloseTo(result.offspring[i], 8);
-      });
+      expect(result.females.map(({ parent }) => parent)).toEqual(females);
+      for (const { parent, offspring, budget } of result.females) {
+        expect(offspring).toBeLessThanOrEqual(eggsReady(parent.budget, p));
+        expect((parent.budget.broodBuffer - budget.broodBuffer) / p.E0).toBeCloseTo(offspring, 8);
+      }
     }
   });
 
@@ -74,16 +76,16 @@ describe.each(SPECIES)('a %s brood', (species) => {
     for (const [females, males] of cases) {
       const ready = sum(females.map((f) => eggsReady(f.budget, p)));
       const fathering = sum(males.map(offspringFathered));
-      expect(sum(brood(females, males).offspring)).toBe(Math.floor(Math.min(ready, fathering)));
+      expect(sum(offspringOf(brood(females, males)))).toBe(Math.floor(Math.min(ready, fathering)));
     }
   });
 
   it('charges the males exactly the offspring they father, at their share, the same share of each', () => {
     for (const [females, males] of cases) {
       const result = brood(females, males);
-      const paid = males.map((m, i) => m.budget.broodBuffer - result.males[i].broodBuffer);
+      const paid = result.males.map(({ parent, budget }) => parent.budget.broodBuffer - budget.broodBuffer);
       const cost = FISH_SPECIES_DATA[species].breeding.maleShare * p.E0;
-      expect(sum(paid) / cost).toBeCloseTo(sum(result.offspring), 8);
+      expect(sum(paid) / cost).toBeCloseTo(sum(offspringOf(result)), 8);
       if (paid[1] > 0) expect(paid[0] / males[0].budget.broodBuffer).toBeCloseTo(paid[1] / males[1].budget.broodBuffer, 12);
     }
   });
@@ -92,16 +94,16 @@ describe.each(SPECIES)('a %s brood', (species) => {
     for (const [females, males] of cases) {
       const result = brood(females, males);
       const before = sum([...females, ...males].map((f) => organics(f.budget, p)));
-      const after = sum([...result.females, ...result.males].map((budget) => organics(budget, p)));
-      expect(before - after).toBeCloseTo(sum(result.offspring) * p.E0 + result.milt, 12);
+      const after = sum([...result.females, ...result.males].map(({ budget }) => organics(budget, p)));
+      expect(before - after).toBeCloseTo(sum(offspringOf(result)) * p.E0 + result.milt, 12);
       expect(result.milt).toBeGreaterThanOrEqual(0);
     }
   });
 
   it('settles the same whichever female was stocked first', () => {
     for (const [females, males] of cases) {
-      const forward = brood(females, males).offspring;
-      const backward = brood([...females].reverse(), males).offspring.reverse();
+      const forward = offspringOf(brood(females, males));
+      const backward = offspringOf(brood([...females].reverse(), males)).reverse();
       expect(backward).toEqual(forward);
     }
   });

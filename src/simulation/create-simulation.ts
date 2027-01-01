@@ -13,7 +13,7 @@ import { DEFAULT_LIGHT, MAX_LIGHT_PAR, type Light } from './equipment/light.js';
 import { DEFAULT_AIR_PUMP, type AirPump } from './equipment/air-pump.js';
 import { DEFAULT_AUTO_DOSER, type AutoDoser } from './equipment/auto-doser.js';
 import { DEFAULT_AUTO_FEEDER, type AutoFeeder } from './equipment/auto-feeder.js';
-import { writePassiveResources } from './equipment/passive.js';
+import { scheduledLightHistory } from './conditions.js';
 import { emptyBlooms, mapKinds } from './algae/blooms.js';
 import { emptyOf, getGhMass, getKhMass, STOCKS } from './resources/index.js';
 import type { AlertState, AutoTopOff, Co2Generator, Environment, Equipment, Heater, Lid, SimulationState, Tank } from './state.js';
@@ -279,7 +279,8 @@ export function createSimulation(config: SimulationConfig, rngSeed?: number): Si
   // An outage is timed by the clock of the tank it befell, and this one's starts anew.
   for (const device of POWERED_DEVICES) delete equipment[device].outUntil;
 
-  const state: SimulationState = {
+  const algae = emptyBlooms();
+  return {
     tick: 0,
     tank,
     resources: {
@@ -292,13 +293,8 @@ export function createSimulation(config: SimulationConfig, rngSeed?: number): Si
       // The tank is filled from the tap
       kh: getKhMass(effectiveTapKh, tankCapacity),
       gh: getGhMass(effectiveTapGh, tankCapacity),
-      // Settled once the tank is built
-      surface: 0,
-      flow: 0,
-      light: 0,
-      lightByHour: [],
-      airFlow: 0,
     },
+    lightByHour: scheduledLightHistory({ tank, equipment, algae }),
     environment: {
       roomTemperature: effectiveRoomTemp,
       roomCo2,
@@ -312,13 +308,10 @@ export function createSimulation(config: SimulationConfig, rngSeed?: number): Si
     fish: [],
     colonies: [],
     clutches: [],
-    algae: emptyBlooms(),
+    algae,
     rng: createRng(rngSeed),
     deaths: noDeaths(),
     logs: [initialLog],
     alertState: quietAlerts(),
   };
-
-  writePassiveResources(state);
-  return state;
 }

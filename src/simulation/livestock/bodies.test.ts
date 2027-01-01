@@ -2,12 +2,11 @@ import { describe, it, expect } from 'vitest';
 import { deltaOf } from '../tests/effects.js';
 import { produce } from 'immer';
 import { processBodies } from './bodies.js';
-import { tankPaces } from './index.js';
 import { createSimulation } from '../create-simulation.js';
 import type { SimulationState, Fish, Clutch } from '../state.js';
 import { debParams, FISH_SPECIES_DATA, type FishSpecies } from '../livestock/species.js';
 import type { LogEntry } from '../core/logging.js';
-import { ANIMAL_OXYGEN_HALF_SATURATION } from '../systems/metabolism.js';
+import { ANIMAL_OXYGEN_HALF_SATURATION, fishPaceIn } from '../systems/metabolism.js';
 import { ZERO_TOXINS } from './toxins.js';
 import { hatchling, organics, wetMass } from '../systems/deb.js';
 import { eggLength, eggOrganics, FISH_COMPOSITION, fishMass, fishOrganics } from '../systems/fish-body.js';
@@ -21,8 +20,9 @@ import { fishRecord, holdingEggs } from '../tests/fish.js';
 import { toxinEdges } from './tolerance.js';
 import { ofFood } from '../tests/organics.js';
 import { livestockHour } from '../tests/livestock.js';
-import { NO_ORGANICS, portion } from '../core/organics.js';
+import { addOrganics, NO_ORGANICS, portion, type Organics } from '../core/organics.js';
 import { waterToxins } from '../systems/toxicokinetics.js';
+import { tankConditions } from '../conditions.js';
 
 let idSeq = 0;
 function mkFish(o: Partial<Fish> = {}): Fish {
@@ -40,7 +40,7 @@ function withTank(fish: Fish[], clutches: Clutch[] = [], seed = 1): SimulationSt
   });
 }
 
-const breed = (state: SimulationState): ReturnType<typeof processBodies> => processBodies(state);
+const breed = (state: SimulationState): ReturnType<typeof processBodies> => processBodies(state, tankConditions(state));
 /** The tank with every clutch an hour of development on. */
 const developed = (state: SimulationState): SimulationState =>
   produce(state, (draft) => {
@@ -51,8 +51,8 @@ const developed = (state: SimulationState): SimulationState =>
 const born = (before: Fish[], after: Fish[]): Fish[] => after.slice(before.length);
 const events = (s: SimulationState, e: string): LogEntry[] => s.logs.filter((l) => l.event === e);
 const egg = eggOrganics;
-const wasteOf = (out: ReturnType<typeof processBodies>): number =>
-  out.effects.reduce((sum, e) => (e.resource === 'waste' ? sum + e.delta.grams : sum), 0);
+const wasteOf = ({ effects }: ReturnType<typeof processBodies>): Organics =>
+  addOrganics(...effects.flatMap((e) => (e.resource === 'waste' ? [e.delta] : [])));
 
 
 /** Grams of organics the fish and their clutches hold, guts included. */
@@ -96,7 +96,6 @@ describe('processBodies', () => {
     expect(out.state.clutches).toHaveLength(0);
     expect(out.state.fish).toEqual(tank.fish);
     expect(out.effects).toHaveLength(0);
-    expect(out.bred.size).toBe(0);
   });
 
   it('hatches a clutch when its development completes, not before', () => {
@@ -110,7 +109,7 @@ describe('processBodies', () => {
     expect(at.state.clutches).toHaveLength(0);
     const hatched = at.state.fish.length;
     expect(hatched).toBeGreaterThan(0);
-    expect(hatched + wasteOf(at) / egg('neon_tetra', 1)).toBeCloseTo(12, 10);
+    expect(hatched + wasteOf(at).grams / egg('neon_tetra', 1)).toBeCloseTo(12, 10);
     expect(events(at.state, 'eggs-hatched')[0].count).toBe(hatched);
   });
 
@@ -120,7 +119,7 @@ describe('processBodies', () => {
     const out = breed(withTank([mother], [brood]));
     const fry = born([mother], out.state.fish).length;
     expect(fry).toBeGreaterThan(0);
-    expect(fry + wasteOf(out) / egg('guppy', 1)).toBeCloseTo(8, 10);
+    expect(fry + wasteOf(out).grams / egg('guppy', 1)).toBeCloseTo(8, 10);
     expect(events(out.state, 'fry-born')[0].count).toBe(fry);
   });
 
@@ -157,7 +156,7 @@ describe('processBodies', () => {
     for (let hour = 0; hour < 500 && state.clutches.length > 0; hour++) {
       const out = breed(state);
       state = out.state;
-      waste += wasteOf(out);
+      waste += wasteOf(out).grams;
     }
     expect(state.clutches).toHaveLength(0);
     expect(state.fish).toHaveLength(1);
@@ -248,7 +247,7 @@ describe('processBodies', () => {
       expect(fry.age).toBe(0);
       expect(fry.survival).toBe(1);
     }
-    expect(wasteOf(out)).toBeCloseTo((clutch.eggs - hatched) * organics(hatchling(p), p), 15);
+    expect(wasteOf(out).grams).toBeCloseTo((clutch.eggs - hatched) * organics(hatchling(p), p), 15);
   });
 
   it('hatches fry carrying the load their clutch read: a laid clutch the water’s, a carried brood its mother’s', () => {
@@ -271,7 +270,7 @@ describe('processBodies', () => {
     const out = breed(withTank([], [clutch]));
     const hatched = out.state.fish;
 
-    expect(hatched.length + wasteOf(out) / egg('guppy', 1)).toBeCloseTo(clutch.eggs, 8);
+    expect(hatched.length + wasteOf(out).grams / egg('guppy', 1)).toBeCloseTo(clutch.eggs, 8);
     for (const f of hatched.slice(0, 50)) {
       expect(fishMass(f)).toBe(wetMass(hatchling(debParams('guppy')), debParams('guppy')));
       expect(f.health).toBeGreaterThanOrEqual(95);
@@ -297,15 +296,15 @@ describe('processBodies', () => {
     ];
     for (const tank of tanks) {
       const out = breed(tank);
-      expect(held(tank) - held(out.state)).toBeCloseTo(out.waste.grams, 15);
-      expect(heldCarbon(tank) - heldCarbon(out.state)).toBeCloseTo(out.waste.carbon, 15);
-      expect(wasteOf(out)).toBeCloseTo(out.waste.grams, 15);
+      expect(held(tank) - held(out.state)).toBeCloseTo(wasteOf(out).grams, 15);
+      expect(heldCarbon(tank) - heldCarbon(out.state)).toBeCloseTo(wasteOf(out).carbon, 15);
     }
   });
 
   it('feeds eaten eggs to a gut only as far as it has room, the rest to waste', () => {
     const full = mkFish({ id: 'full', species: 'angelfish', sex: 'male' });
-    const [pace] = tankPaces(withTank([full]));
+    const tank = withTank([full]);
+    const pace = fishPaceIn(full, tank, tankConditions(tank));
     const stuffed = { ...full, gut: portion(FISH_COMPOSITION, gutCapacity(full, pace)) };
     const clutch: Clutch = { id: 'c', species: 'neon_tetra', eggs: 40, development: 0 };
     const out = breed(withTank([stuffed], [clutch]));
@@ -313,7 +312,7 @@ describe('processBodies', () => {
     const eaten = (clutch.eggs - out.state.clutches[0].eggs) * egg('neon_tetra');
     expect(eaten).toBeGreaterThan(0);
     expect(out.state.fish[0].gut).toEqual(stuffed.gut);
-    expect(wasteOf(out)).toBeCloseTo(eaten, 12);
+    expect(wasteOf(out).grams).toBeCloseTo(eaten, 12);
   });
 
   it('feeds the eggs the fish eat to their guts by the water each clears of them, and nothing is lost on the way', () => {
@@ -324,11 +323,11 @@ describe('processBodies', () => {
 
     const [bigAfter, smallAfter] = out.state.fish;
     const eaten = (clutch.eggs - out.state.clutches[0].eggs) * egg('neon_tetra');
-    expect(bigAfter.gut.grams + smallAfter.gut.grams + wasteOf(out)).toBeCloseTo(eaten, 12);
-    expect(bigAfter.gut.carbon + smallAfter.gut.carbon + out.waste.carbon).toBeCloseTo(eaten * FISH_COMPOSITION.carbon, 12);
-    const paces = tankPaces(withTank([big, small]));
-    const [clears, clearsLess] = [big, small].map((fish, i) =>
-      clearance(eggLength('neon_tetra'), hunterOf(fish, paces[i]))
+    expect(bigAfter.gut.grams + smallAfter.gut.grams + wasteOf(out).grams).toBeCloseTo(eaten, 12);
+    expect(bigAfter.gut.carbon + smallAfter.gut.carbon + wasteOf(out).carbon).toBeCloseTo(eaten * FISH_COMPOSITION.carbon, 12);
+    const tank = withTank([big, small]);
+    const [clears, clearsLess] = tank.fish.map((fish) =>
+      clearance(eggLength('neon_tetra'), hunterOf(fish, fishPaceIn(fish, tank, tankConditions(tank))))
     );
     expect(bigAfter.gut.grams / smallAfter.gut.grams).toBeCloseTo(clears / clearsLess, 8);
   });
@@ -366,7 +365,7 @@ describe('processBodies', () => {
 
     expect(one.state.fish[0].gut.grams).toBeGreaterThan(fish[0].gut.grams);
     expect(other.state.fish.map((f) => f.gut)).toEqual(one.state.fish.map((f) => f.gut));
-    expect(wasteOf(other)).toBeCloseTo(wasteOf(one), 15);
+    expect(wasteOf(other).grams).toBeCloseTo(wasteOf(one).grams, 15);
   });
 });
 

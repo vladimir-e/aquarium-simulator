@@ -9,7 +9,7 @@
 
 import type { Alert, AlertResult } from './types.js';
 import type { SimulationState } from '../state.js';
-import { freeAmmoniaPpm } from '../systems/nitrogen-cycle.js';
+import { freeAmmoniaPpm } from '../core/acid-base.js';
 import { alertLines } from '../livestock/tolerance.js';
 import { ceiled, latch } from './latch.js';
 

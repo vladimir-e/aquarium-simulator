@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { loadRate, loadFish, stepLoad, waterToxins, LOAD_RATE } from './toxicokinetics.js';
-import { freeAmmoniaPpm } from './nitrogen-cycle.js';
+import { freeAmmoniaPpm } from '../core/acid-base.js';
 import { structuralLength } from './deb.js';
 import { TOXINS, mapToxins, type Toxin, type ToxinVector } from '../livestock/toxins.js';
 import { createSimulation } from '../create-simulation.js';

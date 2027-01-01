@@ -444,7 +444,7 @@ it took up comes back as ammonia and minerals as that waste rots.
 
 | Neighbour | Read | Written |
 |---|---|---|
-| [Light](/subsystems/light/) | `light` and `lightByHour`, read at each plant's own height through the canopy: PAR at the mean leaf drives photosynthesis, and the day's light there reads against its rated day; PAR at the crown top charges the light-high stressor | Every unit's crown, which shades the plants below it |
+| [Light](/subsystems/light/) | The hour's light and `lightByHour`, read at each plant's own height through the canopy: PAR at the mean leaf drives photosynthesis, and the day's light there reads against its rated day; PAR at the crown top charges the light-high stressor | Every unit's crown, which shades the plants below it |
 | [Water & gases](/subsystems/water-and-gases/) | `co2` and the bicarbonate `kh` holds for the carbon Monod, `oxygen` for the oxygen pace, pH and `gh` for the tolerance bands | `oxygen` and `co2`, both directions, on one carbon yield; `gh` drawn with the nutrients; `kh` by the form their nitrogen comes in |
 | [Nitrogen cycle](/subsystems/nitrogen-cycle/) | `ammonia` and `nitrate`, and the `phosphate`, `potassium` and `iron` rot releases beside the ammonia | `ammonia` first and `nitrate` for the rest, with the other three, into the stores — the ammonia from what the colony left; `waste` from shedding and death, a dead plant's stores with it |
 | [Environment](/subsystems/environment/) | `temperature` for the supply and cost paces of the budget, `water` for every ppm, the box's depth and floor | — |

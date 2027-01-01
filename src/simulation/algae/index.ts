@@ -11,22 +11,20 @@ import { calculateTankHeight } from '../core/geometry.js';
 import { lightSaturationFactor, type ThermalPace } from '../core/kinetics.js';
 import { formHalfSaturations, NUTRIENT_DEMAND, type Feeder } from '../systems/nutrients.js';
 import { carbonCapacity, carbonGases, type CarbonFixer } from '../systems/photosynthesis.js';
-import { metabolicRateUnits, saturationIrradiance, TISSUE_PER_RATE_UNIT } from '../systems/flora.js';
+import { saturationIrradiance } from '../systems/flora.js';
 import { floraNutrients, scaleFlora, type FloraParams, type FloraState } from '../systems/flora-budget.js';
-import { NO_STRESS, type DebStress } from '../systems/reserve.js';
 import { getPlantPower } from '../systems/plant-power.js';
 import { floorShade } from '../plants/canopy.js';
 import {
   bloomCoverage,
   columnGain,
-  habitatMean,
   placeShare,
   type BloomLight,
   type HabitatPlace,
   type HabitatTank,
 } from './habitat.js';
-import { waterExtinction } from './light-loss.js';
-import { ALGAE, type AlgaeHabitat, type AlgaeKind, type AlgaeTraits } from './traits.js';
+import type { LightLoss } from './light-loss.js';
+import { ALGAE, type AlgaeKind, type AlgaeTraits } from './traits.js';
 import { EMPTY_BLOOM, mapKinds } from './blooms.js';
 
 /** Litres per rate unit of thriving plant: the allelochemicals a healthy planting leaks halve a bloom's assimilation at a dose of its inverse. */
@@ -35,11 +33,6 @@ import { EMPTY_BLOOM, mapKinds } from './blooms.js';
 // 0.1 rate units a litre halves what a bloom assimilates, and a 75 gal community's
 // few easy plants take a quarter.
 export const ALLELOPATHY_SEVERITY = 10;
-
-/** Rate units a bloom's metabolism runs at: its tissue's, on the plants' own relation, at its growth rate. */
-export function bloomRateUnits(structure: number, traits: AlgaeTraits): number {
-  return metabolicRateUnits(structure / TISSUE_PER_RATE_UNIT, traits);
-}
 
 /** A bloom feeds from the water alone, on its own nitrogen and phosphorus affinities and its demand tier for the rest. */
 export function bloomFeeder(traits: AlgaeTraits): Feeder {
@@ -54,17 +47,18 @@ export function bloomFeeder(traits: AlgaeTraits): Feeder {
   };
 }
 
-/** A bloom as photosynthesis reads it: its stress lowers the ceiling it fixes to, and so its draw on the carbon. */
+/** A bloom as photosynthesis reads it: it fixes to the share of its ceiling its `allelopathy` leaves it, and draws on the carbon as far. */
 export function bloomFixer(
-  bloom: AlgaeState,
+  { budget }: Pick<AlgaeState, 'budget'>,
+  { pAm }: Pick<FloraParams, 'pAm'>,
   light: BloomLight,
   pace: Pick<ThermalPace, 'supply'>,
-  stress: Readonly<DebStress>,
+  allelopathy: number,
   traits: AlgaeTraits
 ): CarbonFixer {
   return {
     capacity: carbonCapacity(
-      stress.assimilation * bloomRateUnits(bloom.budget.structure, traits),
+      allelopathy * pAm * budget.structure,
       lightSaturationFactor(light.par, saturationIrradiance(traits)),
       pace
     ),
@@ -85,27 +79,28 @@ export function thrivingPlantDensity(plants: readonly Plant[], litres: number): 
 }
 
 /**
- * What thriving plants' exudates do to a bloom's budget: they lower its
- * assimilation ceiling by hyperbolic inhibition, falling from 1 with the dose,
- * halved where `ALLELOPATHY_SEVERITY × dose` is 1.
+ * Share of its assimilation ceiling thriving plants' exudates leave a bloom:
+ * hyperbolic inhibition, falling from 1 with the dose, halved where
+ * `ALLELOPATHY_SEVERITY × dose` is 1.
  */
-export function allelopathy(plants: readonly Plant[], litres: number): DebStress {
-  return { ...NO_STRESS, assimilation: 1 / (1 + ALLELOPATHY_SEVERITY * thrivingPlantDensity(plants, litres)) };
+export function allelopathy(plants: readonly Plant[], litres: number): number {
+  return 1 / (1 + ALLELOPATHY_SEVERITY * thrivingPlantDensity(plants, litres));
 }
 
 /**
- * The mean PAR over a habitat as a multiple of the PAR at the substrate: the
- * column's mean through the column and on the walls that span it, what the
- * canopy leaves on the floor and the hardscape. The column's mean is read
- * through the water as it stands, so a bloom in it shades itself and the walls.
+ * The mean PAR at each place a bloom can live as a multiple of the PAR at the
+ * floor under no leaf: the column's mean through the column and on the walls
+ * that span it, what the canopy leaves on the floor and the hardscape. The
+ * column's mean is read through the water as it stands, so a bloom in it shades
+ * itself and the walls.
  */
-export function habitatGain(
-  habitat: AlgaeHabitat,
-  tank: Pick<SimulationState, 'tank' | 'equipment' | 'plants' | 'algae'>
-): number {
-  const column = columnGain(calculateTankHeight(tank.tank.capacity), waterExtinction(tank));
-  const underCanopy = 1 - floorShade(tank.plants, tank.tank.capacity);
-  return habitatMean(habitat, tank, { column, walls: column, floor: underCanopy, hardscape: underCanopy });
+export function placeGains(
+  { plants, tank: { capacity } }: Pick<SimulationState, 'plants' | 'tank'>,
+  { extinction }: Pick<LightLoss, 'extinction'>
+): Record<HabitatPlace, number> {
+  const column = columnGain(calculateTankHeight(capacity), extinction);
+  const underCanopy = 1 - floorShade(plants, capacity);
+  return { column, walls: column, floor: underCanopy, hardscape: underCanopy };
 }
 
 /**
@@ -201,7 +196,5 @@ export {
   sunkShare,
 } from './habitat.js';
 export type { BloomLight, BloomRemoval, HabitatPlace, HabitatTank } from './habitat.js';
-export { bloomPass, waterExtinction } from './light-loss.js';
-export type { BloomTank } from './light-loss.js';
-export { computeAlgaeVitality, buildAlgaeStressors, buildAlgaeBenefits } from '../systems/algae-vitality.js';
-export type { AlgaeVitalityContext } from '../systems/algae-vitality.js';
+export { bloomPass, lightLoss } from './light-loss.js';
+export type { BloomTank, LightLoss } from './light-loss.js';

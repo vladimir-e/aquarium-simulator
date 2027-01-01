@@ -9,7 +9,7 @@ import {
   nitrifyAtRest,
   nitrifyTank,
   poolShares,
-  secondStep,
+  SECOND_STEP,
   unionizedAmmoniaFraction,
   type Hour,
   type Nitrifier,
@@ -22,9 +22,8 @@ const sum = (values: readonly number[]): number => values.reduce((total, value) 
 const LEAST_TURNOVER_PPM = 0.1 / HOURS_PER_DAY;
 
 /** What a standing meal releases an hour over the day ahead, as a share of what it releases in this one. */
-function mealOverDay({ living, oxygen }: Hour): number {
-  const { temperature } = living.resources;
-  const lost = lostShare(poolShares('food', { temperature, oxygen }, living));
+function mealOverDay({ afterBreath, conditions, oxygen }: Hour): number {
+  const lost = lostShare(poolShares('food', afterBreath, conditions, oxygen));
   return lost > 0 ? (1 - (1 - lost) ** HOURS_PER_DAY) / (lost * HOURS_PER_DAY) : 1;
 }
 
@@ -52,22 +51,22 @@ export function isCycled(state: SimulationState, hour: Hour): boolean {
   const lines = alertLines(state);
   if (freeAmmoniaPpm(resources) >= lines.ammonia || getPpm(resources.nitrite, resources.water) >= lines.nitrite) return false;
 
-  const { living, oxygen } = hour;
-  const { water, temperature } = living.resources;
-  const { capacity } = nitrifyTank(living, oxygen);
+  const { afterBreath, conditions, oxygen } = hour;
+  const { water, temperature } = afterBreath.resources;
+  const { capacity } = nitrifyTank(afterBreath, conditions, oxygen);
   const turnover = (kind: Nitrifier): number => getPpm(sum(Object.values(capacity[kind])), water);
   const ofAmmonia = sum(AMMONIA_OXIDISERS.map(turnover));
-  const ofNitrite = turnover('nob') + sum(AMMONIA_OXIDISERS.map((kind) => turnover(kind) * secondStep(kind)));
+  const ofNitrite = turnover('nob') + sum(AMMONIA_OXIDISERS.map((kind) => turnover(kind) * SECOND_STEP[kind]));
   if (Math.min(ofAmmonia, ofNitrite) < LEAST_TURNOVER_PPM) return false;
 
   const load = ammoniaLoad(hour);
-  const ammoniaLine = (lines.ammonia / unionizedAmmoniaFraction(getPh(living.resources), temperature)) * water;
+  const ammoniaLine = (lines.ammonia / unionizedAmmoniaFraction(getPh(afterBreath.resources), temperature)) * water;
   const standingAt = (ammonia: number): SimulationState => ({
-    ...living,
-    resources: { ...living.resources, ammonia, nitrite: lines.nitrite * water },
+    ...afterBreath,
+    resources: { ...afterBreath.resources, ammonia, nitrite: lines.nitrite * water },
   });
-  if (nitrifyTank(standingAt(ammoniaLine + load), oxygen).ammoniaConsumed < load) return false;
+  if (nitrifyTank(standingAt(ammoniaLine + load), conditions, oxygen).ammoniaConsumed < load) return false;
 
-  const { nitriteConsumed, nitriteProduced } = nitrifyAtRest(standingAt(0), load, oxygen);
+  const { nitriteConsumed, nitriteProduced } = nitrifyAtRest(standingAt(0), conditions, load, oxygen);
   return nitriteConsumed >= nitriteProduced;
 }

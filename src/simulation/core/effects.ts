@@ -5,7 +5,7 @@ import type { SimulationState } from '../state.js';
 import { holdStock } from '../resources/held.js';
 import { isOrganicStock, stockHeld, type OrganicStock, type ScalarStock, type StockKey } from '../resources/index.js';
 import type { Caused } from './causes.js';
-import { sumOrganics, type Organics } from './organics.js';
+import { isNoFlow, sumOrganics, type Organics } from './organics.js';
 import { sum } from './sum.js';
 
 interface EffectOn<R extends StockKey, D> {
@@ -22,7 +22,13 @@ type OrganicEffect = EffectOn<OrganicStock, Organics> & Caused;
 /** A move of matter into or out of a stock, by what caused it. */
 export type Effect = ScalarEffect | OrganicEffect;
 
-export const isOrganicEffect = (effect: Effect): effect is OrganicEffect => isOrganicStock(effect.resource);
+/** A scalar stock moved by this much, where that is anything. */
+export const moved = (resource: ScalarStock, delta: number, by: Caused): Effect[] => (delta === 0 ? [] : [{ resource, delta, ...by }]);
+
+/** An organic stock moved by this much, where that is anything. */
+export const movedOrganics = (resource: OrganicStock, delta: Organics, by: Caused): Effect[] => (isNoFlow(delta) ? [] : [{ resource, delta, ...by }]);
+
+const isOrganicEffect = (effect: Effect): effect is OrganicEffect => isOrganicStock(effect.resource);
 
 const isScalarEffect = (effect: Effect): effect is ScalarEffect => !isOrganicEffect(effect);
 

@@ -53,8 +53,8 @@ describe('renderObserve', () => {
       for (const plant of draft.plants) plant.budget.reserve = 0;
     });
     const { livestock, flora } = runHour(failing);
-    expect(livestock.vitalities.every(({ newCondition }, i) => newCondition < failing.fish[i].health - 1)).toBe(true);
-    expect(flora.vitalities.every(({ newCondition }, i) => newCondition < failing.plants[i].condition - 0.01)).toBe(true);
+    expect(livestock.fish.every(({ found, vitality }) => vitality.newCondition < found.health - 1)).toBe(true);
+    expect(flora.plants.every(({ found, vitality }) => vitality.newCondition < found.condition - 0.01)).toBe(true);
 
     const text = observe(failing);
     expect(line(text, '**Fish')).toMatch(/% · 2 sick$/);
@@ -79,11 +79,11 @@ describe('renderObserve', () => {
 
   it('prints the day of light the plants starve on, marked where it is short of what the worst-lit needs', () => {
     const planted = applyAction(createSimulation({ tankCapacity: 100 }), { type: 'addPlant', species: 'java_fern' }).state;
-    const dark = produce(planted, (draft) => void draft.resources.lightByHour.fill(0));
+    const dark = produce(planted, (draft) => void draft.lightByHour.fill(0));
     const light = (state: SimulationState): string => line(observe(state), '**Light**');
-    const { settled, flora } = runHour(planted);
-    const day = dailyLightIntegral(settled.resources.lightByHour);
-    const need = flora.light[0].substrateEdge;
+    const { opened, conditions } = runHour(planted);
+    const day = dailyLightIntegral(opened.lightByHour);
+    const need = conditions.light.plants[opened.plants[0].id].substrateEdge;
 
     expect(day).toBeGreaterThan(need);
     expect(light(planted)).toContain(`daily ${day.toFixed(2)} mol/m²/d (need ${need.toFixed(2)})`);

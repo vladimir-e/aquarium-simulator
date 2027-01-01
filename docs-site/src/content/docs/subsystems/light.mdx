@@ -27,7 +27,7 @@ each plant's day against.
 | The blooms | <Badge text="settled" variant="success" /> | Beer–Lambert on a bloom's tissue, one cross-section a gram. Green water joins the water's extinction by its grams a litre, so it shades itself, the film below it and each plant by its depth; film coats every leaf at its coverage. |
 | The day's light | <Badge text="settled" variant="success" /> | A 24-slot history, one slot rewritten each tick. Each plant's day is read against the day its species is rated to live on — the day, not the hour — and nothing starves on it. |
 | The day at height | <Badge text="scaffolding" variant="caution" /> | A plant's day is the substrate's day read through the canopy and the film as they stand now, so after a trim, a removal, a plantlet or a scrub the whole window is re-read at once rather than an hour at a time. |
-| Light taken, by the hour | <Badge text="scaffolding" variant="caution" /> | Light settles before the biology, off the blooms the hour starts with, so the light a bloom takes lags its growth by an hour, and each past slot of the day keeps the green water of its own hour. |
+| Light taken, by the hour | <Badge text="scaffolding" variant="caution" /> | Light is read before the biology, off the blooms the hour starts with, so the light a bloom takes lags its growth by an hour, and each past slot of the day keeps the green water of its own hour. |
 | Photoperiod shape | <Badge text="scaffolding" variant="caution" /> | A rectangular window: rated PAR or zero, with no ramp at either edge. |
 | Depth tracks standing water | <Badge text="scaffolding" variant="caution" /> | Attenuation runs over the height the *capacity* implies. A half-drained tank lights its substrate as if it were full. |
 | Crown placement | <Badge text="missing" variant="danger" /> | Crowns have no positions. Each falls at random over the floor and takes at most its floor share, so a tall crown shades what grows beneath it softer than in a real tank, and units a keeper spaces side by side, which would not overlap, shade each other. |
@@ -151,8 +151,8 @@ photosynthesis and vitality read the same one.
 ### The day's light
 
 ```
-// each tick, as the hour settles
-lightByHour[tick % 24] = light
+// each tick, as the hour opens
+lightByHour[tick % 24] = PAR at the substrate
 dli  = Σ lightByHour × 3600 / 10⁶                mol/m²/d
 edge = tolerableLight[0] × 8 × 3600 / 10⁶        mol/m²/d, per species
 ```
@@ -188,8 +188,8 @@ inside it reads the full attenuated rating.
 
 ### Stocks and rates
 
-Light is not a stock. It is recomputed from scratch every tick before anything
-reads it, and has no source and no drain — only a value. Its history is a record
+Light is not a stock but a [condition](/concepts/the-hour/): it is read afresh as
+each hour opens, and has no source and no drain — only a value. Its history is a record
 of those values, rewritten one hour at a time. The canopy is no stock either:
 it is derived from the planting every hour.
 

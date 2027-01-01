@@ -41,7 +41,7 @@ before it is a constant.
 | Package | `aquarium-simulator` — npm, MIT |
 | Entry point | `tick(state) → state`, pure and immutable |
 | Tick | One hour |
-| Resolution | One [order](/concepts/the-tick/) an hour: room, equipment, plants and blooms, livestock, rot and nitrifiers, air, eggs and broods |
+| Resolution | Three steps an [hour](/concepts/the-hour/): open on the room and the devices, balance everything alive on the oxygen it shares, close |
 | Randomness | Seeded and serializable; `Math.random` appears nowhere in `src/` |
 | Published surface | The built `dist/` only — the lab and the CLI stay in the repo |
 
@@ -68,7 +68,7 @@ lighting — falls back to a default.
 
 | Section | Answers |
 |---|---|
-| **Concepts** | The four ideas every subsystem is built on, and the keeper that runs a tank on them. Read these first. |
+| **Concepts** | The five ideas every subsystem is built on, and the keeper that runs a tank on them. Read these first. |
 | **Subsystems** | One page per mechanism, each in the same fixed anatomy. |
 | **UI** | What the lab shows, and how it is laid out. |
 | **Reference** | Lookup tables: constants, presets, exported surface. |

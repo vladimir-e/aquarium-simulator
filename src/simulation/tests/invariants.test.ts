@@ -2,7 +2,7 @@ import { beforeAll, describe, it, expect, vi } from 'vitest';
 import { produce } from 'immer';
 import { createSimulation } from '../create-simulation.js';
 import type { Fish, SimulationState } from '../state.js';
-import { runHour, settleEnvironment, tick } from '../tick.js';
+import { runHour, openHour, tick } from '../tick.js';
 import { gasHours, gasSaturation, netSource, surfaceExchange } from '../systems/gas-exchange.js';
 import { CO2_MASS_RATE } from '../equipment/co2-generator.js';
 import { loseFlora } from '../systems/flora.js';
@@ -24,6 +24,7 @@ import {
   CH2O_TO_C_MASS_RATIO,
   C_TO_CO2_MASS_RATIO,
   CO2_TO_O2_MASS_RATIO,
+  MG_PER_G,
   MW_C,
   MW_CACO3,
   MW_N,
@@ -63,12 +64,14 @@ import { totalFishMass } from '../actions/fish-management.js';
 import { fishRecord, holdingEggs } from './fish.js';
 import { colonyOrganics, headCount, stockColony } from '../livestock/colonies/body.js';
 import { airless, underAir } from './air.js';
+import { deltaOf } from './effects.js';
 import { floraOrganics } from './flora.js';
 import type * as GasExchange from '../systems/gas-exchange.js';
+import type { Conditions } from '../conditions.js';
 
 vi.mock('../systems/gas-exchange.js', async (original) => {
   const actual = await original<typeof GasExchange>();
-  return { ...actual, gasHours: (tank: SimulationState): GasExchange.GasHours => underAir(tank, actual.gasHours(tank)) };
+  return { ...actual, gasHours: (tank: SimulationState, conditions: Conditions): GasExchange.GasHours => underAir(tank, actual.gasHours(tank, conditions)) };
 });
 
 function run(state: SimulationState, hours: number): SimulationState {
@@ -469,24 +472,26 @@ describe('a pair breeding through a full cycle', () => {
     ];
   });
 
-  it('spends the brood buffers on hatchlings, their embryos’ burn, the eggs lost and the milt, to the gram', () => {
+  it('spends the brood buffers on hatchlings, their embryos’ burn, the eggs lost and the milt, to the gram of carbon', () => {
     let state = start;
-    let bodies = 0;
-    let burned = 0;
+    let breathed = 0;
     let left = 0;
     let hatched = 0;
     for (let hour = 0; hour < HOURS && hatched === 0; hour++) {
-      const { livestock, bodies: events, end } = runHour(state);
-      burned += livestock.burned;
-      left += events.waste.grams + livestock.feces.grams + livestock.excreted.grams;
+      const { opened, transfers, end } = runHour(state);
+      for (const effect of transfers) {
+        if (effect.resource === 'waste' && ['fish-metabolism', 'dead-eggs', 'fish-milt'].includes(effect.cause)) left += effect.delta.carbon;
+        if (effect.resource === 'co2' && ['fish-respiration', 'fish-broods', 'fish-digestion'].includes(effect.cause)) {
+          breathed += (effect.delta * opened.resources.water) / (C_TO_CO2_MASS_RATIO * MG_PER_G);
+        }
+      }
       hatched = end.fish.length - 2;
       state = end;
-      bodies = livestockOrganics(end).grams;
     }
     expect(hatched).toBeGreaterThan(0);
     expect(state.fish.slice(2).every((fry) => fishOrganics(fry) > 0)).toBe(true);
-    expect(burned).toBeGreaterThan(0);
-    expect(livestockOrganics(start).grams).toBeCloseTo(bodies + burned + left, 12);
+    expect(breathed).toBeGreaterThan(0);
+    expect(livestockOrganics(start).carbon).toBeCloseTo(livestockOrganics(state).carbon + breathed + left, 12);
     expect(nitrogenInPools(state) / nitrogenInPools(start)).toBeCloseTo(1, 10);
   });
 });
@@ -1062,9 +1067,9 @@ describe('carbon mass', () => {
     });
 
     it('trades with the air exactly the CO2 gas exchange moves', () => {
-      const settled = settleEnvironment(inert);
-      const { state } = settled;
-      const crossing = surfaceExchange(state.resources, gasHours(state), netSource(settled.held));
+      const opened = openHour(inert);
+      const { state, held } = opened.tank;
+      const crossing = surfaceExchange(state.resources, gasHours(state, opened.conditions), netSource(held));
       const exchanged = netSource(crossing.filter((effect) => effect.cause === 'gas-exchange-co2')).co2;
       expect(exchanged).toBeLessThan(0);
       expect(carbonIn(tick(inert)) - carbonIn(inert)).toBeCloseTo((exchanged * inert.resources.water) / C_TO_CO2_MASS_RATIO / 1000, 12);
@@ -1262,16 +1267,16 @@ describe('a bloom fed on ammonia', () => {
       const over = produce(start, (draft) => {
         draft.equipment.substrate = freshSubstrate(type, draft.tank.capacity);
       });
-      const { settled } = runHour(over).flora.algae.greenWater;
+      const settled = runHour(over).transfers.reduce((sum, effect) => (effect.cause === 'algae-settling' ? sum + deltaOf(effect) : sum), 0);
       const still = runHour(produce(over, (draft) => void (draft.algae.greenWater = bloomAt(draft, 'greenWater', 0)))).end;
       const end = tick(over);
       const gained = (pool: (state: SimulationState) => Organics): number => pool(end).grams - pool(still).grams;
       const mulm = gained(({ equipment }) => equipment.substrate.organicReserve);
       const waste = gained(({ resources }) => resources.waste);
 
-      expect(settled.grams).toBeGreaterThan(0);
-      expect((type === 'none' ? waste : mulm) / settled.grams).toBeCloseTo(1, 2);
-      expect((type === 'none' ? mulm : waste) / settled.grams).toBeCloseTo(0, 2);
+      expect(settled).toBeGreaterThan(0);
+      expect((type === 'none' ? waste : mulm) / settled).toBeCloseTo(1, 2);
+      expect((type === 'none' ? mulm : waste) / settled).toBeCloseTo(0, 2);
     }
   });
 });

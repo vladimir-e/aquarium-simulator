@@ -45,9 +45,9 @@ applyAction(state, action) → { state, outcome, message, transfers }
 
 Immediate, pure, and outside the tick loop entirely — an action never advances
 the clock. It is the only way to act on a tank: the verbs are not called on their
-own. The passive readings — light, flow, surface, air flow — are settled
-off the tank it leaves, so a water change that carries green water out reads
-brighter at once. Past hour zero the day's light history keeps the hours the
+own. The tank's [conditions](/concepts/the-hour/) — light, flow, surface, air flow —
+are read off the tank it leaves, so a water change that carries green water out
+reads brighter at once. Past hour zero the day's light history keeps the hours the
 tick recorded; at hour zero, with no day lived yet, the whole day is re-read
 through the water the verb leaves. The message is for the host to show; a
 refusal is not an exception.
@@ -139,7 +139,7 @@ leaving every gram of the material still feeding it.
 
 ### Setting a device, the room and the tap
 
-A setting left out stays as it is, and the passive readings settle with the
+A setting left out stays as it is, and the tank's conditions follow the
 change: a filter switched off moves no water from that moment. The log line names
 what moved: "Set the heater: target 25.0°C → 27.0°C, wattage 100 W → 200 W".
 

@@ -63,12 +63,11 @@ describe('both', () => {
       expect(septic.grams).toBe(0);
       expect(filterFlow(after.equipment.filter, 100)).toBeGreaterThan(filterFlow(state.equipment.filter, 100));
       const { filter } = state.equipment;
-      const { flow } = state.resources;
       expect({
         ...after,
         logs: state.logs,
         equipment: { ...after.equipment, filter },
-        resources: { ...after.resources, mediaComammox, mediaNob, flow },
+        resources: { ...after.resources, mediaComammox, mediaNob },
       }).toEqual(state);
     }
   });
