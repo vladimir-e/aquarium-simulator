@@ -187,14 +187,14 @@ const kept = (level: number, halving: number): number => 1 / (1 + level / halvin
 
 /**
  * Share of its oxidising a kind keeps in water this acid, on its cells and
- * through the nitrous acid in it. That and free NH₃ work non-competitively,
- * lowering the maximum and leaving the half-saturation where it was: nitrous
- * acid on all, NOB at far less of it, and free NH₃ on NOB alone.
+ * through the nitrous acid in it: all kinds lose by that, NOB at far less of it.
+ * It works non-competitively, lowering the maximum and leaving the
+ * half-saturation where it was.
  */
 const besideAcid = (kind: Nitrifier, { nitrousAcid, ph }: Omit<Inhibitors, 'freeAmmonia'>): number =>
   nitrifierAcidFactor(kind, ph) * kept(nitrousAcid, NITRIFIER_TRAITS[kind].nitrousAcidInhibition);
 
-/** Share of its pace a kind keeps beside this much free NH₃. */
+/** Share of its pace a kind keeps beside this much free NH₃, which works non-competitively too, and on NOB alone. */
 function besideAmmonia(kind: Nitrifier, freeAmmonia: number): number {
   const { ammoniaInhibition }: NitrifierTraits = NITRIFIER_TRAITS[kind];
   return ammoniaInhibition === undefined ? 1 : kept(freeAmmonia, ammoniaInhibition);

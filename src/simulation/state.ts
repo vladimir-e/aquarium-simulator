@@ -133,7 +133,7 @@ export interface Plant {
 export interface Tank {
   /** Maximum water capacity in liters */
   capacity: number;
-  /** Maximum hardscape items allowed (2 per gallon, max 8) */
+  /** Maximum hardscape items allowed (one per 1.89 L, max 8) */
   hardscapeSlots: number;
 }
 

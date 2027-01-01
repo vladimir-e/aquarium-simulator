@@ -1,4 +1,3 @@
-import { livestockHour } from '../../tests/livestock.js';
 import { describe, it, expect } from 'vitest';
 import { produce } from 'immer';
 import { createSimulation } from '../../create-simulation.js';
@@ -18,6 +17,7 @@ import { nonFinitePaths } from '../../../leaves.js';
 import { LEAN, ofFood } from '../../tests/organics.js';
 import { fishRecord } from '../../tests/fish.js';
 import { colonised } from '../../tests/stocking.js';
+import { livestockHour } from '../../tests/livestock.js';
 import { growthRate, hatchling, size, stepDeb } from '../../systems/deb.js';
 import { NO_STRESS, structureOrganics } from '../../systems/reserve.js';
 import { clearance, hunterOf, type Hunter } from '../../systems/predation.js';

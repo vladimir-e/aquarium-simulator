@@ -72,7 +72,6 @@ import {
   BACTERIA_DEATH_RATE,
   BACTERIA_OXYGEN_DEMAND,
   SURVIVAL_OXYGEN_HALF_SATURATION,
-  type NitrifierTraits,
 } from './nitrifiers.js';
 import { colonised } from '../tests/stocking.js';
 import { LEAN } from '../tests/organics.js';
@@ -122,15 +121,11 @@ const UNSOURED = { ph: Infinity };
 /** mg past any half-saturation. */
 const GLUTTED = 1e13;
 
-/** mg an hour a colony clears of all the substrate it can use, in water no acid reaches. */
-const colonyCapacity = (kind: Nitrifier, population: number, temperature: number, oxygen: number): number =>
-  population * BACTERIA_PROCESSING_RATE * NITRIFIER_TRAITS[kind].throughput * nitrifierPace(temperature).supply * nitrifierOxygenFactor(kind, oxygen);
-
-/** Share of its oxidising a kind keeps beside these. */
-const nitrifierInhibition = (kind: Nitrifier, { freeAmmonia, nitrousAcid, ph }: Inhibitors): number => {
-  const { nitrousAcidInhibition, ammoniaInhibition = Infinity }: NitrifierTraits = NITRIFIER_TRAITS[kind];
-  return nitrifierAcidFactor(kind, ph) / ((1 + nitrousAcid / nitrousAcidInhibition) * (1 + freeAmmonia / ammoniaInhibition));
-};
+/** mg an hour a kind could clear on surfaces the tank's water reaches freely, as the hour tells it. */
+const capacityOf = (
+  kind: Nitrifier,
+  { population = 100, oxygen = AMPLE_O2, ...water }: Partial<NitrifierWater> & HourOptions & { population?: number } = {}
+): number => nitrify({ ...WATER, ...water }, { ...NO_COLONIES, [COLONY_KEYS.surface[kind]]: population }, OPEN, oxygen).capacity[kind].surface;
 
 describe('calculateMaxBacteria', () => {
   it('returns 0 for zero surface', () => {
@@ -172,6 +167,7 @@ describe('nitrifierPace', () => {
         const relativeSupply = supply / nitrifierPace(REF).supply;
         expect(here.deathRate / reference.deathRate).toBeCloseTo(tau, 12);
         expect(here.growthRate / reference.growthRate).toBeCloseTo(relativeSupply, 12);
+        expect(capacityOf(stage, { temperature: t }) / capacityOf(stage)).toBeCloseTo(relativeSupply, 12);
       }
     }
   });
@@ -695,12 +691,19 @@ describe('nitrify, ammonia to nitrite', () => {
 });
 
 describe('a colony’s capacity', () => {
-  it('is its cells’ throughput at the water’s warmth and air', () => {
-    const glut = GLUTTED;
-    const cold = 18;
+  it('is 0.125 pg of ammonia an hour to a comammox cell at 20 °C in air-saturated water, and in proportion to the cells', () => {
+    const saturated = { oxygen: AIR_SATURATED_O2, ...UNSOURED };
 
-    expect(ammoniaHour(glut, 250, { temperature: cold, ...UNSOURED }).ammoniaConsumed).toBeCloseTo(colonyCapacity('comammox', 250, cold, AMPLE_O2), 10);
-    expect(nitriteHour(glut, 250, { temperature: cold, ...UNSOURED }).nitriteConsumed).toBeCloseTo(colonyCapacity('nob', 250, cold, AMPLE_O2), 10);
+    expect(capacityOf('comammox', { population: 1, ...saturated }) / 0.000125).toBeCloseTo(1, 3);
+    for (const kind of NITRIFIERS) expect(capacityOf(kind, { population: 250, ...saturated }) / capacityOf(kind, { population: 1, ...saturated })).toBeCloseTo(250, 9);
+  });
+
+  it('is what a glut has the colony clear, in cold water as in warm', () => {
+    for (const temperature of [18, REF]) {
+      const water = { temperature, ...UNSOURED };
+      expect(ammoniaHour(GLUTTED, 250, water).ammoniaConsumed).toBeCloseTo(capacityOf('comammox', { population: 250, ...water }), 10);
+      expect(nitriteHour(GLUTTED, 250, water).nitriteConsumed).toBeCloseTo(capacityOf('nob', { population: 250, ...water }), 10);
+    }
   });
 });
 
@@ -799,14 +802,14 @@ describe('substrate saturation', () => {
     {
       name: 'AOB on ammonia',
       k: totalAmmoniaHalfSaturation('comammox', Infinity, REF),
-      capacity: (bacteria: number): number => colonyCapacity('comammox', bacteria, REF, AMPLE_O2),
+      capacity: (bacteria: number): number => capacityOf('comammox', { population: bacteria, ...UNSOURED }),
       consumed: (mass: number, bacteria: number): number =>
         ammoniaHour(mass, bacteria, UNSOURED).ammoniaConsumed,
     },
     {
       name: 'NOB on nitrite',
       k: NITRIFIER_TRAITS.nob.halfSaturation,
-      capacity: (bacteria: number): number => colonyCapacity('nob', bacteria, REF, AMPLE_O2),
+      capacity: (bacteria: number): number => capacityOf('nob', { population: bacteria, ...UNSOURED }),
       consumed: (mass: number, bacteria: number): number =>
         nitriteHour(mass, bacteria, UNSOURED).nitriteConsumed,
     },
@@ -1010,7 +1013,7 @@ describe('the ammonia oxidisers\u2019 own second step', () => {
   });
 
   it('leaves less nitrite standing than a colony of the same capacity that hands it on', () => {
-    const same = (1000 * colonyCapacity('comammox', 1, REF, AMPLE_O2)) / colonyCapacity('nitrosomonas', 1, REF, AMPLE_O2);
+    const same = (1000 * capacityOf('comammox', UNSOURED)) / capacityOf('nitrosomonas', UNSOURED);
     const standing = (oxidisers: Partial<Colonies>): number => {
       const hour = nitrify({ ...WATER, ammonia: GLUT, nitrite: getMassFromPpm(1, W) }, { ...NO_COLONIES, ...oxidisers, surfaceNob: 200 }, OPEN, AMPLE_O2);
       return hour.nitriteProduced - hour.nitriteConsumed;
@@ -1023,6 +1026,39 @@ describe('a colony’s inhibitors', () => {
   const ammonia = (freeAmmonia: number): Inhibitors => ({ freeAmmonia, nitrousAcid: 0, ph: Infinity });
   const acid = (nitrousAcid: number): Inhibitors => ({ freeAmmonia: 0, nitrousAcid, ph: Infinity });
 
+  /** Water too alkaline to cost any kind its pace, where nitrous acid can still be made to stand. */
+  const ALKALINE = { ph: 9 };
+  const nitriteFor = (nitrousAcid: number): number => nitrousAcid / nitrousAcidPpm({ ...WATER, ...ALKALINE, nitrite: 1 });
+  const ammoniaFor = (freeAmmonia: number): number => getMassFromPpm(freeAmmonia / unionizedAmmoniaFraction(ALKALINE.ph, REF), W);
+  const keptBeside = (kind: Nitrifier, substrates: Partial<NitrifierWater>): number =>
+    capacityOf(kind, { ...ALKALINE, ...substrates }) / capacityOf(kind, UNSOURED);
+  const keptBesideAcid = (kind: Nitrifier, nitrousAcid: number): number => keptBeside(kind, { nitrite: nitriteFor(nitrousAcid) });
+  const keptBesideAmmonia = (kind: Nitrifier, freeAmmonia: number): number => keptBeside(kind, { ammonia: ammoniaFor(freeAmmonia) });
+  const LEVELS = [0, 0.001, 0.01, 0.1, 1, 10];
+  const falls = (shares: number[]): boolean => shares.every((share, i) => share > 0 && (i === 0 || share < shares[i - 1]!));
+
+  it.each(NITRIFIERS)('slows what %s oxidise by the nitrous acid: not at all at none, by half at the halving level, without a step', (kind) => {
+    expect(keptBesideAcid(kind, 0)).toBeCloseTo(1, 4);
+    expect(keptBesideAcid(kind, NITRIFIER_TRAITS[kind].nitrousAcidInhibition)).toBeCloseTo(0.5, 4);
+    expect(falls(LEVELS.map((level) => keptBesideAcid(kind, level)))).toBe(true);
+  });
+
+  it('costs the nitrite oxidisers more than the comammox beside the same nitrous acid', () => {
+    for (const level of LEVELS.slice(1)) expect(keptBesideAcid('nob', level)).toBeLessThan(keptBesideAcid('comammox', level));
+  });
+
+  it('slows the nitrite oxidisers by free NH₃, to half at the halving level, and the ammonia oxidisers not at all', () => {
+    expect(keptBesideAmmonia('nob', 0)).toBeCloseTo(1, 4);
+    expect(keptBesideAmmonia('nob', NITRIFIER_TRAITS.nob.ammoniaInhibition)).toBeCloseTo(0.5, 4);
+    expect(falls(LEVELS.map((level) => keptBesideAmmonia('nob', level)))).toBe(true);
+    for (const kind of ['nitrosomonas', 'comammox'] as const) {
+      for (const level of LEVELS) {
+        expect(keptBesideAmmonia(kind, level)).toBeCloseTo(1, 4);
+        expect(nitrifierGrowthInhibition(kind, ammonia(level))).toBe(1);
+      }
+    }
+  });
+
   it('stops the ammonia oxidisers growing at less nitrous acid than it stops them oxidising, and NOB at the same', () => {
     for (const kind of ['nitrosomonas', 'comammox'] as const) {
       const { nitrousAcidInhibition, nitrousAcidGrowthInhibition } = NITRIFIER_TRAITS[kind];
@@ -1030,28 +1066,21 @@ describe('a colony’s inhibitors', () => {
       expect(nitrifierGrowthInhibition(kind, acid(nitrousAcidGrowthInhibition))).toBe(0.5);
       const [clear, soured] = [0, 0.5].map((level) => colonyRates(kind, 25, AMPLE_O2, acid(level)).growthRate);
       expect(soured! / clear!).toBeCloseTo(nitrifierGrowthInhibition(kind, acid(0.5)), 12);
-      expect(soured! / clear!).toBeLessThan(nitrifierInhibition(kind, acid(0.5)));
+      expect(soured! / clear!).toBeLessThan(keptBesideAcid(kind, 0.5));
     }
-    expect(nitrifierGrowthInhibition('nob', acid(0.1))).toBe(nitrifierInhibition('nob', acid(0.1)));
+    expect(nitrifierGrowthInhibition('nob', acid(0.1))).toBeCloseTo(keptBesideAcid('nob', 0.1), 4);
   });
 
-  it('slows what a guild oxidises and what it grows by one factor beside free NH₃, and its death not at all', () => {
+  it('slows what the nitrite oxidisers grow by free NH₃ as it slows their oxidising, and their death not at all', () => {
+    const halving = NITRIFIER_TRAITS.nob.ammoniaInhibition;
     const clear = colonyRates('nob', 25, AMPLE_O2);
-    const beside = colonyRates('nob', 25, AMPLE_O2, ammonia(0.3));
-    const hour = nitriteHour(200, 100, { ammonia: 1000 });
-    const kept = nitrifierInhibition('nob', ammonia(hour.inhibitors.surface.freeAmmonia));
-    expect(kept).toBeLessThan(0.9);
-    expect(hour.capacity.nob.surface / nitriteHour(200, 100).capacity.nob.surface).toBeCloseTo(kept, 6);
-    expect(beside.growthRate / clear.growthRate).toBeCloseTo(nitrifierInhibition('nob', ammonia(0.3)), 12);
+    const beside = colonyRates('nob', 25, AMPLE_O2, ammonia(halving));
+    expect(beside.growthRate / clear.growthRate).toBeCloseTo(0.5, 12);
     expect(beside.deathRate).toBe(clear.deathRate);
   });
 
   it('stalls both stages on nitrite in acid water, and hardly in alkaline', () => {
-    const nitrite = getMassFromPpm(10, W);
-    const kept = (kind: Nitrifier, ph: number): number => {
-      const hour = nitrify({ ...WATER, ammonia: 100, nitrite, ph }, { ...NO_COLONIES, surfaceComammox: 100, surfaceNob: 100 }, OPEN, AMPLE_O2);
-      return nitrifierInhibition(kind, { ...hour.inhibitors.surface, freeAmmonia: 0 });
-    };
+    const kept = (kind: Nitrifier, ph: number): number => capacityOf(kind, { ph, nitrite: getMassFromPpm(10, W) }) / capacityOf(kind, { ph });
     expect(kept('nob', 5)).toBeLessThan(0.5);
     expect(kept('comammox', 5)).toBeLessThan(kept('comammox', 8));
     expect(kept('nob', 8)).toBeGreaterThan(0.99);
@@ -1308,7 +1337,7 @@ describe('nitrification', () => {
       const aob = 100;
       const state = createTestState({ surfaceComammox: aob, surface: 100000 });
       const { temperature, oxygen } = state.resources;
-      const capacity = colonyCapacity('comammox', aob, temperature, oxygen);
+      const capacity = capacityOf('comammox', { population: aob, temperature, oxygen, ...UNSOURED });
       const at = (ammonia: number): number =>
         gain(produce(state, (draft) => void (draft.resources.ammonia = ammonia)), 'surfaceComammox');
 

@@ -52,7 +52,7 @@ const cliBoundary = (...readable) =>
       message: "Import the engine through its public entries: 'index.js', and the readings', the keeper's and the presets' own.",
     },
     {
-      regex: '/presets(?!/(index|authoring|cache|command|drift)\\.js$)(/|$)',
+      regex: '/presets(?!/(index|authoring)\\.js$|(?<=^\\.\\.?/presets)/(cache|command|drift)\\.js$)(/|$)',
       message: "Import the presets through 'presets/index.js' or 'presets/authoring.js'.",
     }
   );

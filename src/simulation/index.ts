@@ -171,10 +171,34 @@ export type {
   DeviceId,
   DeviceSet,
   DeviceSettings,
+  DoseAction,
+  DoseAmmoniaAction,
+  FeedAction,
+  FilterCleanAction,
+  LayBedAction,
+  LiftHardscapeAction,
+  MediaSwapAction,
+  PlaceHardscapeAction,
   PowerChange,
+  RemoveBodiesAction,
+  RemoveColonyAction,
+  RemoveFishAction,
+  RemovePlantAction,
+  ResetHardscapeAction,
   RinseWater,
+  RootTabAction,
+  ScrubAlgaeAction,
+  SellFryAction,
   SetDeviceAction,
+  SetRoomAction,
+  SetTapAction,
+  TopOffAction,
+  TrimPlantsAction,
+  WaterChangeAction,
 } from './actions/types.js';
+export type { PlantFootprintResult } from './actions/plant-management.js';
+export type { FishCapacityResult } from './actions/fish-management.js';
+export type { TrimScope } from './actions/trim-plants.js';
 
 // Types: species, stocks and causes
 export type { BreedingMode, FishLifeStage, FishSex, FishSpecies, FishSpeciesData } from './livestock/species.js';
@@ -191,3 +215,25 @@ export type { Effect } from './core/effects.js';
 export type { VitalityResult } from './systems/vitality.js';
 export type { PlantLight } from './plants/canopy.js';
 export type { CarbonFixer } from './systems/photosynthesis.js';
+
+// Types: what the figures off a tank take and give
+export type { Colonies, Guild, Habitat, Held } from './resources/index.js';
+export type { Holding } from './resources/held.js';
+export type { InorganicCarbon } from './core/carbonate.js';
+export type { ThermalPace } from './core/kinetics.js';
+export type { FormVector } from './core/nutrients.js';
+export type { Nitrified } from './systems/nitrogen-cycle.js';
+export type { PoolShares, StrainedTank } from './systems/decomposition.js';
+export type { EvaporatingTank } from './systems/evaporation.js';
+export type { PassiveResourceValues } from './equipment/passive.js';
+export type { BloomTank } from './algae/light-loss.js';
+export type { HabitatTank } from './algae/habitat.js';
+export type { Planted, Unit } from './plants/canopy.js';
+export type { FloraTraits } from './systems/flora.js';
+export type { FloraParams } from './systems/flora-budget.js';
+export type { Feeder, NutrientPool, PerPool, PoolDraw, TankPools } from './systems/nutrients.js';
+export type { ReserveParams, ReserveState } from './systems/reserve.js';
+export type { DebParams } from './systems/deb.js';
+export type { Pace } from './systems/digestion.js';
+export type { FishBody } from './systems/fish-body.js';
+export type { ColonyBody } from './livestock/colonies/body.js';

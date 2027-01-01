@@ -1,4 +1,3 @@
-import { livestockHour } from '../tests/livestock.js';
 import { describe, it, expect } from 'vitest';
 import { deltaOf } from '../tests/effects.js';
 import { produce } from 'immer';
@@ -21,6 +20,7 @@ import { oxygenPace } from '../systems/reserve.js';
 import { fishRecord, holdingEggs } from '../tests/fish.js';
 import { toxinEdges } from './tolerance.js';
 import { ofFood } from '../tests/organics.js';
+import { livestockHour } from '../tests/livestock.js';
 import { NO_ORGANICS, portion } from '../core/organics.js';
 import { waterToxins } from '../systems/toxicokinetics.js';
 

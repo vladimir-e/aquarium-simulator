@@ -1,4 +1,3 @@
-import { floraOrganics } from './flora.js';
 import { beforeAll, describe, it, expect, vi } from 'vitest';
 import { produce } from 'immer';
 import { createSimulation } from '../create-simulation.js';
@@ -64,6 +63,7 @@ import { totalFishMass } from '../actions/fish-management.js';
 import { fishRecord, holdingEggs } from './fish.js';
 import { colonyOrganics, headCount, stockColony } from '../livestock/colonies/body.js';
 import { airless, underAir } from './air.js';
+import { floraOrganics } from './flora.js';
 import type * as GasExchange from '../systems/gas-exchange.js';
 
 vi.mock('../systems/gas-exchange.js', async (original) => {

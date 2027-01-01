@@ -15,7 +15,7 @@ import { buildable, portion, scaleOrganics, type Organics } from '../core/organi
 import { sum } from '../core/sum.js';
 import { speciesPace } from '../livestock/species.js';
 import { assimilationCeiling, type DebHour, type DebParams, type DebState } from './deb.js';
-import { FISH_COMPOSITION, fishParams, worthInFish } from './fish-body.js';
+import { FISH_COMPOSITION, fishParams, worthInFish, type FishBody } from './fish-body.js';
 
 /** First-order rate, per hour, a gut digests at 20 °C; the species' supply pace scales it. */
 // Half a gut digests in about 7 h at 25 °C and 95 % in 30 h; ten degrees
@@ -25,13 +25,11 @@ export const DIGESTION_RATE = 0.07;
 /** The pace a fish's budget runs at this hour: τ, its supply's, ω and its load's stress on it. */
 export type Pace = Required<Pick<DebHour, 'tau' | 'supply' | 'omega' | 'stress'>>;
 
-type Body = Pick<Fish, 'species' | 'budget'>;
-
 /** What a budget can take up in an hour, in grams of fish. */
 const intakeCeiling = (budget: DebState, p: DebParams, pace: Pace): number => assimilationCeiling(budget, p, pace) / p.kappaX;
 
 /** What its budget can take up in an hour, in grams of fish. */
-export const appetite = (fish: Body, pace: Pace): number => intakeCeiling(fish.budget, fishParams(fish), pace);
+export const appetite = (fish: FishBody, pace: Pace): number => intakeCeiling(fish.budget, fishParams(fish), pace);
 
 /** Grams of fish a gram of `food` is worth. */
 const worthPerGram = (food: Organics): number => (food.grams > 0 ? worthInFish(food) / food.grams : 0);
@@ -45,14 +43,14 @@ export function reserveYield(food: Organics, p: Pick<DebParams, 'kappaX' | 'kapp
 }
 
 /** Grams of `food` a healthy fish of this size takes up in a day of airy water this warm: a grown one's upkeep, and a young one's growth besides. */
-export function dayOfFood(fish: Body, temperatureC: number, food: Organics): number {
+export function dayOfFood(fish: FishBody, temperatureC: number, food: Organics): number {
   const p = fishParams(fish);
   const { supply } = speciesPace(fish.species, temperatureC);
   return (HOURS_PER_DAY * assimilationCeiling(fish.budget, p, { supply, omega: 1 })) / energyYield(food, p);
 }
 
 /** What a full gut holds, in grams of fish: a day of its appetite. */
-export function gutCapacity(fish: Body, pace: Pace): number {
+export function gutCapacity(fish: FishBody, pace: Pace): number {
   return HOURS_PER_DAY * appetite(fish, pace);
 }
 
@@ -64,7 +62,7 @@ export const roomPast = (gut: Organics, budget: DebState, p: DebParams, pace: Pa
 export const filling = (room: number, food: Organics): number => (food.carbon > 0 ? room / worthPerGram(food) : 0);
 
 /** What it would eat this hour, in grams of fish: the room left in its gut. */
-export const gutRoom = (fish: Body & Pick<Fish, 'gut'>, pace: Pace): number =>
+export const gutRoom = (fish: FishBody & Pick<Fish, 'gut'>, pace: Pace): number =>
   roomPast(fish.gut, fish.budget, fishParams(fish), pace);
 
 export interface Shared {
@@ -83,7 +81,7 @@ export function shareOut(weights: readonly number[], amount: number): Shared {
 
 /** What each gut swallows of its share of prey, up to the room left in it, and the grams that overflow. */
 export function swallow(
-  eaters: readonly (Body & Pick<Fish, 'gut'>)[],
+  eaters: readonly (FishBody & Pick<Fish, 'gut'>)[],
   paces: readonly Pace[],
   shares: readonly number[]
 ): Shared {

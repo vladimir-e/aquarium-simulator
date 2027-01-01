@@ -1,4 +1,3 @@
-import { livestockHour } from '../tests/livestock.js';
 import { describe, it, expect } from 'vitest';
 import { deltaOf } from '../tests/effects.js';
 import { tankPaces } from './index.js';
@@ -16,6 +15,7 @@ import { getPpm } from '../resources/index.js';
 import { FISH_COMPOSITION } from '../systems/fish-body.js';
 import { ofFood } from '../tests/organics.js';
 import { carrying, fishRecord, saturated } from '../tests/fish.js';
+import { livestockHour } from '../tests/livestock.js';
 import { waterStressors } from '../systems/animal-health.js';
 import { fishHardiness } from './tolerance.js';
 import { FISH_SPECIES_DATA, speciesPace } from './species.js';

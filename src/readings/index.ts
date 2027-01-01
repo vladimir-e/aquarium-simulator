@@ -42,6 +42,7 @@ export {
   bandsFor,
   edgesFor,
   type Band,
+  type Bands,
   type Edge,
   type Edges,
   type Household,

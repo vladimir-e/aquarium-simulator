@@ -1,4 +1,3 @@
-import { LITERS_PER_GALLON } from '../core/units.js';
 import { describe, it, expect } from 'vitest';
 import { deltaOf } from '../tests/effects.js';
 import { produce } from 'immer';
@@ -21,6 +20,7 @@ import {
 import { calciteSaturation, freeCo2, getPh, totalCarbon } from '../core/carbonate.js';
 import { MW_CACO3, MW_CO2 } from '../core/chemistry.js';
 import { applyEffects } from '../core/effects.js';
+import { LITERS_PER_GALLON } from '../core/units.js';
 import { getDkh, getGhMass, getKhMass, getPpm, stockHeld } from '../resources/index.js';
 import type { SimulationState } from '../state.js';
 import { createSimulation } from '../create-simulation.js';
@@ -44,8 +44,16 @@ describe('calculateHardscapeSlots', () => {
     const slots = [1, 3, 5, 10, 20, 40, 100, 1000].map(calculateHardscapeSlots);
     for (let i = 1; i < slots.length; i++) expect(slots[i]).toBeGreaterThanOrEqual(slots[i - 1]!);
     expect(slots[0]).toBe(0);
-    for (const gallons of [1, 1.5, 2, 2.5, 3, 3.5]) expect(calculateHardscapeSlots(gallons * LITERS_PER_GALLON)).toBe(calculateHardscapeSlots(LITERS_PER_GALLON) * gallons);
     expect(calculateHardscapeSlots(100)).toBe(calculateHardscapeSlots(1000));
+  });
+
+  it.each([1, 2, 3, 4, 5, 6, 7, 8, 9])('gives a tank of %s half-gallons a slot each up to the cap, its litres exact or rounded', (halves) => {
+    const liters = (halves / 2) * LITERS_PER_GALLON;
+    expect([liters, Number(liters.toFixed(2))].map(calculateHardscapeSlots)).toEqual([Math.min(8, halves), Math.min(8, halves)]);
+  });
+
+  it.each([[7.57, 4], [9.46, 5], [15.14, 8]])('gives %s L %s slots', (liters, slots) => {
+    expect(calculateHardscapeSlots(liters)).toBe(slots);
   });
 });
 

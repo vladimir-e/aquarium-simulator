@@ -1,4 +1,3 @@
-import { GENERALISED_ANIMAL } from '../tests/amp.js';
 import { describe, it, expect } from 'vitest';
 import {
   assimilationCeiling,
@@ -29,6 +28,7 @@ import {
 } from './reserve.js';
 import { fromAmP, readEntry } from '../livestock/amp.js';
 import { HOURS_PER_DAY } from '../core/clock.js';
+import { GENERALISED_ANIMAL } from '../tests/amp.js';
 
 const animal: DebParams = fromAmP(readEntry(GENERALISED_ANIMAL));
 const { E0 } = animal;

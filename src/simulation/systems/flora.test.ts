@@ -1,4 +1,3 @@
-import { floraOrganics } from '../tests/flora.js';
 import { describe, it, expect } from 'vitest';
 import {
   CARE_SHEET_PHOTOPERIOD,
@@ -30,6 +29,7 @@ import { PLANT_SPECIES_DATA, plantTraits, type PlantSpecies } from '../plants/sp
 import { ALGAE } from '../algae/traits.js';
 import { getKhMass } from '../resources/helpers.js';
 import { createSimulation } from '../create-simulation.js';
+import { floraOrganics } from '../tests/flora.js';
 const ROSTER = Object.keys(PLANT_SPECIES_DATA) as PlantSpecies[];
 
 describe('saturationIrradiance', () => {

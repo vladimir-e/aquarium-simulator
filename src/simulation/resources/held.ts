@@ -5,7 +5,7 @@ import { sum } from '../core/sum.js';
 import type { SimulationState } from '../state.js';
 import { STOCKS, type Held, type StockKey, type StockRecord } from './stocks.js';
 
-type Holding = Pick<SimulationState, 'resources' | 'equipment'>;
+export type Holding = Pick<SimulationState, 'resources' | 'equipment'>;
 
 interface Keeping {
   read: (tank: Holding, field: string) => Held;

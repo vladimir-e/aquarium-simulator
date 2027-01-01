@@ -1,4 +1,3 @@
-import { ZERO_FORMS } from '../tests/pools.js';
 import { describe, it, expect } from 'vitest';
 import {
   ALGAE,
@@ -28,6 +27,7 @@ import { PLANT_SPECIES_DATA, plantTraits, type PlantSpecies } from '../plants/sp
 import { getPlantPower } from '../systems/plant-power.js';
 import { NO_STRESS } from '../systems/reserve.js';
 import { plantRecord } from '../tests/plant.js';
+import { ZERO_FORMS } from '../tests/pools.js';
 import type { Plant } from '../state.js';
 
 describe.each(ALGAE_KINDS)('%s', (kind) => {

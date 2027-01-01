@@ -15,17 +15,17 @@ import { FISH_COMPOSITION } from '../../systems/fish-body.js';
 import { maxReserveDensity } from '../../systems/reserve.js';
 import { COLONY_SPECIES_DATA, colonyParams, type ColonySpecies } from './species.js';
 
-type Body = Pick<Colony, 'species' | 'budget'>;
+export type ColonyBody = Pick<Colony, 'species' | 'budget'>;
 
 /** Structural length, cm, of a colony's mean animal. */
 export const meanLength = (species: ColonySpecies): number =>
   (COLONY_SPECIES_DATA[species].meanSize / 100) * maxStructuralLength(colonyParams(species));
 
 /** How many animals a colony is, its young counted in as they grow: a readout of its structure, never a stock. */
-export const headCount = ({ species, budget }: Body): number => budget.structure / meanLength(species) ** 3;
+export const headCount = ({ species, budget }: ColonyBody): number => budget.structure / meanLength(species) ** 3;
 
 /** A colony's mean animal: grown past puberty, and unworn, since a colony keeps no ages. */
-export function meanAnimal(colony: Body): DebState {
+export function meanAnimal(colony: ColonyBody): DebState {
   const heads = headCount(colony);
   return {
     structure: meanLength(colony.species) ** 3,
@@ -38,13 +38,13 @@ export function meanAnimal(colony: Body): DebState {
 }
 
 /** Grams its mean animal weighs, its shell left out. */
-export const meanMass = (colony: Body): number => wetMass(meanAnimal(colony), colonyParams(colony.species));
+export const meanMass = (colony: ColonyBody): number => wetMass(meanAnimal(colony), colonyParams(colony.species));
 
 /** Grams a colony weighs, shells left out. */
-export const colonyMass = (colony: Body): number => headCount(colony) * meanMass(colony);
+export const colonyMass = (colony: ColonyBody): number => headCount(colony) * meanMass(colony);
 
 /** Everything a colony holds as organic matter: its bodies and what is in their guts. */
-export const colonyOrganics = (colony: Body & Pick<Colony, 'gut'>): Organics =>
+export const colonyOrganics = (colony: ColonyBody & Pick<Colony, 'gut'>): Organics =>
   addOrganics(
     portion(FISH_COMPOSITION, headCount(colony) * organics(meanAnimal(colony), colonyParams(colony.species))),
     colony.gut
@@ -98,5 +98,5 @@ export const colonyHabitat = ({ resources, plants }: Pick<SimulationState, 'reso
   resources.surface + leafSurface(plants);
 
 /** How full of its species a habitat of this many cm² stands, 0–100 and past it where more were stocked. */
-export const habitatFill = (colony: Body, habitat: number): number =>
+export const habitatFill = (colony: ColonyBody, habitat: number): number =>
   habitat > 0 ? (100 * headCount(colony)) / (COLONY_SPECIES_DATA[colony.species].habitatDensity * habitat) : 100;
