@@ -54,12 +54,16 @@ export function isScheduleActive(
  * @param schedule - Schedule to validate
  * @returns true if schedule is valid
  */
-export function isValidSchedule(schedule: DailySchedule): boolean {
+export function isValidSchedule(schedule: unknown): schedule is DailySchedule {
+  if (typeof schedule !== 'object' || schedule === null) return false;
+  const { startHour, duration } = schedule as Record<keyof DailySchedule, unknown>;
   return (
-    Number.isInteger(schedule.startHour) &&
-    schedule.startHour >= 0 &&
-    schedule.startHour <= 23 &&
-    schedule.duration > 0 &&
-    schedule.duration <= 24
+    typeof startHour === 'number' &&
+    Number.isInteger(startHour) &&
+    startHour >= 0 &&
+    startHour <= 23 &&
+    typeof duration === 'number' &&
+    duration > 0 &&
+    duration <= 24
   );
 }

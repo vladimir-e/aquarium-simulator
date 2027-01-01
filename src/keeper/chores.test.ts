@@ -6,11 +6,10 @@ import {
   floorCover,
   getDkh,
   isOvergrown,
-  resetHardscape,
   type Action,
   type SimulationState,
 } from '../simulation/index.js';
-import { doChore, type Chore, type Device } from './index.js';
+import { doChore, type Chore } from './index.js';
 
 const act = (state: SimulationState, chore: Chore): SimulationState => doChore(state, chore).state;
 
@@ -25,7 +24,7 @@ describe('a rescape', () => {
     const scaped = adding(filmed, 5, { type: 'addPlant', species: 'java_fern' });
     const after = act(scaped, { type: 'rescape' });
 
-    expect(after.equipment.hardscape.items).toEqual(resetHardscape(scaped).equipment.hardscape.items);
+    expect(after.equipment.hardscape.items).toEqual(items);
     expect(after.plants.map(({ id }) => id)).toEqual([scaped.plants[1]!.id, scaped.plants[3]!.id]);
     expect(after.resources.surfaceComammox).toBeLessThan(scaped.resources.surfaceComammox);
   });
@@ -50,8 +49,8 @@ describe('a water change with water of another hardness', () => {
 
   it('refuses a hardness no water has', () => {
     for (const tapKh of [-5, NaN, Infinity]) {
-      const { state, refused } = doChore(tank, { type: 'waterChange', amount: 0.5, tapKh });
-      expect([state, refused]).toEqual([tank, true]);
+      const { state, outcome } = doChore(tank, { type: 'waterChange', amount: 0.5, tapKh });
+      expect([state, outcome]).toEqual([tank, 'refused']);
     }
   });
 });
@@ -89,24 +88,6 @@ describe('a thinning', () => {
   });
 });
 
-describe('a switch-off', () => {
-  it('leaves the readings of the device already those of one that is off', () => {
-    const lit = {
-      ...createSimulation({
-        tankCapacity: 75,
-        filter: { enabled: true, type: 'canister' },
-        light: { enabled: true, par: 60, schedule: { startHour: 0, duration: 24 } },
-      }),
-      tick: 36,
-    };
-    const readings: [Device, 'flow' | 'light'][] = [['filter', 'flow'], ['light', 'light']];
-    for (const [device, reading] of readings) {
-      expect(lit.resources[reading]).toBeGreaterThan(0);
-      expect(act(lit, { type: 'switchOff', device }).resources[reading]).toBe(0);
-    }
-  });
-});
-
 describe('a chore that changes nothing', () => {
   const stocked = adding(createSimulation({ tankCapacity: 75 }, 1), 4, { type: 'addFish', species: 'neon_tetra' });
   const empty = createSimulation({ tankCapacity: 75 }, 1);
@@ -114,7 +95,8 @@ describe('a chore that changes nothing', () => {
     const result = doChore(state, chore);
     expect(result.state).toBe(state);
     expect(result.message.length).toBeGreaterThan(0);
-    return result.refused;
+    expect(result.outcome).not.toBe('done');
+    return result.outcome === 'refused';
   };
 
   it('is refused for what it asks, whatever its type', () => {
@@ -126,10 +108,14 @@ describe('a chore that changes nothing', () => {
     }
     expect(refused(empty, { type: 'trimPlants', targetSize: 0 })).toBe(true);
     expect(refused(empty, { type: 'trimPlants', targetSize: 50, plantId: 'gone' })).toBe(true);
-    for (const hours of [0, -1, 2.5, NaN]) expect(refused(empty, { type: 'switchOff', device: 'filter', hours })).toBe(true);
+    expect(refused(empty, { type: 'setDevice', device: 'heater', settings: { wattage: -5 } })).toBe(true);
+    expect(refused(empty, { type: 'setTap', settings: { tapKh: NaN } })).toBe(true);
+    for (const hours of [-1, 2.5, NaN]) expect(refused(empty, { type: 'cutPower', device: 'filter', hours })).toBe(true);
+    expect(refused(empty, { type: 'cutPower', device: 'co2Generator', hours: 6 })).toBe(true);
   });
 
   it('is not refused for finding nothing to do', () => {
+    const lamp = empty.equipment.light.schedule;
     const idle: Chore[] = [
       { type: 'feed', shareOfStock: 0.01 },
       { type: 'feed', rations: 1 },
@@ -140,6 +126,12 @@ describe('a chore that changes nothing', () => {
       { type: 'topOff' },
       { type: 'sellFry' },
       { type: 'rescape' },
+      { type: 'setDevice', device: 'heater', settings: { targetTemperature: empty.equipment.heater.targetTemperature } },
+      { type: 'setDevice', device: 'light', settings: { schedule: { duration: lamp.duration, startHour: lamp.startHour } } },
+      { type: 'layBed', bed: empty.equipment.substrate.type },
+      { type: 'removeBodies' },
+      { type: 'resetHardscape' },
+      { type: 'setRoom', settings: { roomTemperature: empty.environment.roomTemperature } },
     ];
     expect(idle.filter((chore) => refused(empty, chore))).toEqual([]);
   });

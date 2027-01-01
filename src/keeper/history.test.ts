@@ -27,7 +27,7 @@ describe('a history', () => {
     { every: 1, action: { type: 'feed', shareOfStock: 0.01 } },
     { on: 2, action: { type: 'waterChange', amount: 0.25 } },
     { on: 2, action: { type: 'dose', amountMl: 1000 } },
-    { on: 3, action: { type: 'switchOff', device: 'filter', hours: 6 } },
+    { on: 3, action: { type: 'cutPower', device: 'filter', hours: 6 } },
   ];
   const { state, history } = hourly(neons, schedule, 4 * 24);
 
@@ -45,7 +45,7 @@ describe('a history', () => {
       [eveningOf(2), 'feed'],
       [eveningOf(2), 'waterChange'],
       [eveningOf(3), 'feed'],
-      [eveningOf(3), 'switchOff'],
+      [eveningOf(3), 'cutPower'],
       [eveningOf(4), 'feed'],
     ]);
     expect(history.refusals.map(({ tick, type }) => [tick, type])).toEqual([[eveningOf(2), 'dose']]);
@@ -155,7 +155,7 @@ describe('tallies', () => {
 
   it('adds up the volume every change took out', () => {
     const change = (volume: number): LogEntry =>
-      createLog(1, 'user', 'info', measured`Water change (removed ${liters(volume)}, added ${liters(99)})`, 'water-changed');
+      createLog(1, 'user', 'info', measured`Water change (removed ${liters(volume)}, added ${liters(99)})`, { event: 'water-changed', tapKh: 4 });
     expect(tallied(change(10), change(2.5)).waterChangedL).toBe(12.5);
   });
 

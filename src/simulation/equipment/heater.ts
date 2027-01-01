@@ -11,6 +11,7 @@
 import { produce } from 'immer';
 import type { Effect } from '../core/effects.js';
 import type { SimulationState } from '../state.js';
+import { isPowered } from './power.js';
 import { REFERENCE_VOLUME, VOLUME_EXPONENT } from '../systems/temperature-drift.js';
 
 /**
@@ -45,8 +46,8 @@ export function heaterUpdate(state: SimulationState): {
   const currentTemp = state.resources.temperature;
   const waterVolume = state.resources.water;
 
-  // If disabled, do nothing
-  if (!heater.enabled) {
+  // Without power, do nothing
+  if (!isPowered(heater)) {
     return { effects: [], isOn: false };
   }
 

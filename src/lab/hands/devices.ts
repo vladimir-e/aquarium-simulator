@@ -9,25 +9,24 @@ import {
   MIN_FEED_G,
   POWERHEAD_FLOW_RATES,
   alertLines,
-  settlePassiveResources,
-  swapFilter,
-  type AutoDoser,
+  isPowered,
   type AutoFeeder,
-  type Co2Generator,
+  type CutPowerAction,
   type DailySchedule,
+  type DeviceSettings,
   type Equipment,
   type FilterType,
-  type Heater,
   type Lid,
   type LidType,
   type Light,
   type Powerhead,
+  type SetDeviceAction,
   type SimulationState,
 } from '../../index.js';
 import { capital, celsius, fahrenheit, hourName, uncapital } from '../figures.js';
 import type { DeviceId } from '../terms.js';
 import { sayEdgeWithUnit } from '../bands/gauges.js';
-import { hand, picks, stepped, withCurrent, type Control, type Hand } from './hand.js';
+import { actAll, hand, picks, stepped, withCurrent, type Control, type Hand } from './hand.js';
 
 /** Whether the filter has media to open: one never fitted has neither dirt nor bacteria on it. */
 export const hasMedia = ({ equipment: { filter }, resources }: SimulationState): boolean =>
@@ -39,52 +38,52 @@ function changed<S extends object>(was: S, now: S): (keyof S)[] {
   return (Object.keys(now) as (keyof S)[]).filter((key) => !same(was[key], now[key]));
 }
 
-/** The tank with a device set so, or the same tank where it stands so already. */
-function set<D extends DeviceId>(state: SimulationState, device: D, settings: Partial<Equipment[D]>): SimulationState {
-  const was = state.equipment[device];
-  if (changed({ ...was, ...settings }, was).length === 0) return state;
-  const equipment = { ...state.equipment, [device]: { ...was, ...settings } };
-  return settlePassiveResources({ ...state, equipment });
-}
+/** Whether a device runs as the tank stands: switched on and not out, or a lid that covers anything. */
+export const isRunning = ({ equipment }: SimulationState, device: DeviceId): boolean => {
+  const fitted = equipment[device];
+  return 'enabled' in fitted ? isPowered(fitted) : fitted.type !== 'none';
+};
 
-type Settings<D extends DeviceId> = D extends 'filter'
-  ? { enabled: boolean; type: FilterType }
-  : D extends 'heater'
-    ? Omit<Heater, 'isOn'>
-    : D extends 'co2Generator'
-      ? Omit<Co2Generator, 'isOn'>
-      : D extends 'autoDoser'
-        ? Omit<AutoDoser, 'dosedToday'>
-        : Equipment[D];
+/** Whether a device stands still only for want of power: switched on, and out. */
+export const lacksPower = ({ equipment }: SimulationState, device: DeviceId): boolean => {
+  const fitted = equipment[device];
+  return 'enabled' in fitted && fitted.enabled && !isPowered(fitted);
+};
 
 type Running = { enabled: boolean };
 
 interface Fitting<D extends DeviceId> {
   name: string;
   /** One of them as it is fitted, where that is not `a` and its name. */
-  one?: string | ((settings: Settings<D>) => string);
-  read: (state: SimulationState) => Settings<D>;
-  says: (settings: Settings<D>) => string;
+  one?: string | ((settings: DeviceSettings[D]) => string);
+  read: (state: SimulationState) => DeviceSettings[D];
+  says: (settings: DeviceSettings[D]) => string;
   note: string | ((state: SimulationState) => string);
-  set?: (state: SimulationState, settings: Settings<D>) => SimulationState;
-  settings: (settings: Settings<D>, state: SimulationState) => Control<Settings<D>>[];
+  settings: (settings: DeviceSettings[D], state: SimulationState) => Control<DeviceSettings[D]>[];
   moves: Hand['moves'];
   follow: Hand['moves'][number];
 }
 
 const isOff = (settings: object): boolean => 'enabled' in settings && !(settings as Running).enabled;
+const isOn = (settings: object): boolean => 'enabled' in settings && (settings as Running).enabled;
 
 /** What switching a device off is called, whoever does it. */
 export const switchOff = (name: string): string => `Switch the ${uncapital(name)} off`;
+export const cutPower = (name: string): string => `Cut the power to the ${uncapital(name)}`;
+export const restorePower = (name: string): string => `Restore power to the ${uncapital(name)}`;
 
-function fitting<D extends DeviceId>(device: D, { name, one = `a ${name}`, read, says, note, settings, moves, follow, ...own }: Fitting<D>): Hand {
-  const fit = (to: Settings<D>): string => `Fit ${typeof one === 'string' ? one : one(to)}`;
-  const begin = (to: Settings<D>, isNew?: boolean): string => (isNew ? fit(to) : `Start the ${name}`);
+function fitting<D extends DeviceId>(device: D, { name, one = `a ${name}`, read, says, note, settings, moves, follow }: Fitting<D>): Hand {
+  const fit = (to: DeviceSettings[D]): string => `Fit ${typeof one === 'string' ? one : one(to)}`;
+  const begin = (to: DeviceSettings[D], isNew?: boolean): string => (isNew ? fit(to) : `Start the ${name}`);
   const stays = (isNew?: boolean): string => (isNew ? `No ${name} fitted` : `The ${name} is off`);
-  return hand<Settings<D>>({
+  return hand<DeviceSettings[D]>({
     name: capital(name),
     start: (state) => (isOff(read(state)) ? { ...read(state), enabled: true } : read(state)),
-    do: (state, to) => (own.set ? own.set(state, to) : set(state, device, to as Partial<Equipment[D]>)),
+    do: (state, to) =>
+      actAll(state, [
+        { type: 'setDevice', device, settings: to } as SetDeviceAction,
+        ...(isOn(to) ? [{ type: 'cutPower', device, hours: 0 } as CutPowerAction] : []),
+      ]),
     stands: (state) => says(read(state)),
     refusal: (_, to) => (isOff(to) ? 'Switch it on to see what it does.' : 'This is how it is set. Change it to see what that does.'),
     title: (to, state, isNew) => {
@@ -92,14 +91,16 @@ function fitting<D extends DeviceId>(device: D, { name, one = `a ${name}`, read,
       if (isOff(was) && isOff(to)) return stays(isNew);
       if (isOff(to)) return switchOff(name);
       if (isOff(was)) return changed({ ...was, enabled: true }, to).length === 0 ? begin(to, isNew) : `${begin(to, isNew)}, ${says(to)}`;
+      if (lacksPower(state, device)) return changed(was, to).length === 0 ? restorePower(name) : `${restorePower(name)}, ${says(to)}`;
       return changed(was, to).length === 0 ? `The ${name}, ${says(to)}` : isNew ? fit(to) : `Set the ${name} to ${says(to)}`;
     },
     heading: (to, state, isNew) => {
       const was = read(state);
       if (isOff(to) || isOff(was)) return isOff(to) ? (isOff(was) ? stays(isNew) : switchOff(name)) : begin(to, isNew);
+      if (lacksPower(state, device)) return restorePower(name);
       return changed(was, to).length === 0 ? `The ${name}` : isNew ? fit(to) : `Set the ${name}`;
     },
-    button: (to, state, isNew) => (isNew ? 'Fit it' : isOff(to) ? 'Switch it off' : isOff(read(state)) ? 'Start it' : 'Set it so'),
+    button: (to, state, isNew) => (isNew ? 'Fit it' : isOff(to) ? 'Switch it off' : isOff(read(state)) ? 'Start it' : lacksPower(state, device) ? 'Restore power' : 'Set it so'),
     note: (_, state) => (typeof note === 'string' ? note : note(state)),
     controls: (to, state) => [
       ...('enabled' in to
@@ -151,7 +152,6 @@ export const DEVICES: Record<DeviceId, Hand> = {
     read: ({ equipment: { filter } }) => ({ enabled: filter.enabled, type: filter.type }),
     says: ({ type }) => `a ${FILTER[type]}`,
     note: 'The bacteria that clear ammonia live on its media. A new filter comes with none, and in one that is off they die.',
-    set: (state, { enabled, type }) => set(swapFilter(state, type), 'filter', { enabled }),
     settings: (settings) => [
       { kind: 'pick', label: 'Kind', options: picks(FILTER_TYPES, settings.type, (type) => FILTER[type], (type) => ({ ...settings, type })) },
     ],
@@ -186,7 +186,7 @@ export const DEVICES: Record<DeviceId, Hand> = {
 
   light: fitting('light', {
     name: 'lamp',
-    read: ({ equipment: { light } }) => light,
+    read: ({ equipment: { light: { enabled, par, schedule } } }) => ({ enabled, par, schedule }),
     says: ({ par, schedule }: Light) => `${par} PAR, ${hourly(schedule.startHour, schedule.duration)}`,
     note: 'Plants grow on it. What they cannot use, algae will.',
     settings: (settings) => [
@@ -200,7 +200,7 @@ export const DEVICES: Record<DeviceId, Hand> = {
   airPump: fitting('airPump', {
     name: 'air pump',
     one: 'an air pump',
-    read: ({ equipment }) => equipment.airPump,
+    read: ({ equipment: { airPump } }) => ({ enabled: airPump.enabled }),
     says: () => 'on',
     note: 'Bubbles stir the surface: oxygen comes in, CO₂ goes out.',
     settings: () => [],
@@ -241,7 +241,7 @@ export const DEVICES: Record<DeviceId, Hand> = {
 
   autoFeeder: fitting('autoFeeder', {
     name: 'feeder',
-    read: ({ equipment }) => equipment.autoFeeder,
+    read: ({ equipment: { autoFeeder: { enabled, amount, startHour } } }) => ({ enabled, amount, startHour }),
     says: ({ amount, startHour }: AutoFeeder) => `${amount.toFixed(2)} g at ${hourName(startHour)}`,
     note: 'It feeds every day, hungry or not, on top of what the keeper gives.',
     settings: (settings) => [
@@ -275,7 +275,7 @@ export const DEVICES: Record<DeviceId, Hand> = {
   ato: fitting('ato', {
     name: 'top-off',
     one: 'an automatic top-off',
-    read: ({ equipment }) => equipment.ato,
+    read: ({ equipment: { ato } }) => ({ enabled: ato.enabled }),
     says: () => 'on',
     note: 'It fills the tank from the tap whenever the level drops.',
     settings: () => [],
@@ -285,7 +285,7 @@ export const DEVICES: Record<DeviceId, Hand> = {
 
   powerhead: fitting('powerhead', {
     name: 'powerhead',
-    read: ({ equipment }) => equipment.powerhead,
+    read: ({ equipment: { powerhead: { enabled, flowRateGPH } } }) => ({ enabled, flowRateGPH }),
     says: ({ flowRateGPH }: Powerhead) => `${flowRateGPH} gal/h`,
     note: 'It stirs the tank and its surface. Fish from slow water tire against it.',
     settings: (settings) => [
@@ -311,8 +311,3 @@ export const CHIP: Record<DeviceId, (equipment: Equipment) => string> = {
 };
 
 export const DEVICE_IDS = Object.keys(DEVICES) as DeviceId[];
-
-export const isRunning = ({ equipment }: SimulationState, device: DeviceId): boolean => {
-  const fitted = equipment[device];
-  return 'enabled' in fitted ? fitted.enabled : fitted.type !== 'none';
-};

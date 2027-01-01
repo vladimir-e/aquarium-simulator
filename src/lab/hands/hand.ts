@@ -49,9 +49,9 @@ export const hand = <S extends object>(made: Hand<S>): Hand => made;
 export function actAll(state: SimulationState, actions: readonly Action[]): SimulationState {
   let next = state;
   for (const action of actions) {
-    const { state: after } = applyAction(next, action);
-    if (after === next) return state;
-    next = after;
+    const result = applyAction(next, action);
+    if (result.outcome === 'refused') return state;
+    next = result.state;
   }
   return next;
 }

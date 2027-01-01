@@ -19,6 +19,7 @@ import {
 } from './heater.js';
 import { clearPlace, waterExtinction } from '../algae/index.js';
 import { atoUpdate } from './ato.js';
+import { isPowered } from './power.js';
 import { getFilterSurface, getFilterFlow, filterFlow, isFilterAirDriven, type FilterType, type Filter, type FilterSpec, DEFAULT_FILTER, FILTER_TYPES, FILTER_SURFACE, FILTER_SPECS, FILTER_AIR_DRIVEN } from './filter.js';
 import { getPowerheadFlow, type PowerheadFlowRate, type Powerhead, DEFAULT_POWERHEAD, POWERHEAD_FLOW_LPH, POWERHEAD_FLOW_RATES } from './powerhead.js';
 import {
@@ -99,6 +100,7 @@ import {
 } from './auto-feeder.js';
 
 // Re-export equipment modules
+export { endOutages, isPowered, POWERED_DEVICES, type Powered, type PoweredDevice } from './power.js';
 export { heaterUpdate, applyHeaterStateChange, calculateHeatingRate, HEATER_WATTAGE_OPTIONS };
 export { atoUpdate };
 export { getFilterSurface, getFilterFlow, filterFlow, isFilterAirDriven, type FilterType, type Filter, type FilterSpec, DEFAULT_FILTER, FILTER_TYPES, FILTER_SURFACE, FILTER_SPECS, FILTER_AIR_DRIVEN };
@@ -261,12 +263,12 @@ export const colonisableSurface = (state: SimulationState): number =>
  * Called each tick to recalculate surface, flow, light, and air flow based on current state.
  *
  * Light sources:
- * - Light fixture (when enabled and schedule active), rated at the water
+ * - Light fixture (when powered and its schedule active), rated at the water
  *   surface and attenuated down the column to the substrate by the water and
  *   the blooms suspended in it
  *
  * Air flow sources:
- * - Air pump (when enabled)
+ * - Air pump (when powered)
  * - Air-driven filter (sponge filter), on a pump of its own
  */
 export function calculatePassiveResources(state: SimulationState): PassiveResourceValues {
@@ -288,14 +290,14 @@ export function calculatePassiveResources(state: SimulationState): PassiveResour
 export function calculateCirculation({ tank, equipment: { filter, powerhead, airPump } }: Pick<SimulationState, 'tank' | 'equipment'>): number {
   return (
     filterFlow(filter, tank.capacity) +
-    (powerhead.enabled ? getPowerheadFlow(powerhead.flowRateGPH) : 0) +
-    (airPump.enabled ? getAirPumpFlow(tank.capacity) : 0)
+    (isPowered(powerhead) ? getPowerheadFlow(powerhead.flowRateGPH) : 0) +
+    (isPowered(airPump) ? getAirPumpFlow(tank.capacity) : 0)
   );
 }
 
 /** L/h of air bubbling through the tank: a pump for the stone and another to lift an air-driven filter, whichever run. */
 function calculateAirFlow({ tank, equipment: { airPump, filter } }: SimulationState): number {
-  const pumps = [airPump.enabled, filter.enabled && isFilterAirDriven(filter.type)].filter(Boolean).length;
+  const pumps = [isPowered(airPump), isPowered(filter) && isFilterAirDriven(filter.type)].filter(Boolean).length;
   return pumps * getAirPumpOutput(tank.capacity);
 }
 

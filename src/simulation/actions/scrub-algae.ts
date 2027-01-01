@@ -26,6 +26,7 @@ import { remains, scaleFlora } from '../systems/flora-budget.js';
 import { applyEffects, type Effect } from '../core/effects.js';
 import { createLog } from '../core/logging.js';
 import { addOrganics } from '../core/organics.js';
+import { done, idle } from './result.js';
 import type { ActionResult } from './types.js';
 
 /** Each kind's coverage times the walls' share of its habitat — what a scrub takes off. */
@@ -36,7 +37,7 @@ export function onTheGlass(state: SimulationState): Record<AlgaeKind, number> {
 export function scrubAlgae(state: SimulationState): ActionResult {
   const glass = onTheGlass(state);
   const scraped = ALGAE_KINDS.filter((kind) => glass[kind] > 0);
-  if (scraped.length === 0) return { state, message: 'Nothing on the glass to scrub' };
+  if (scraped.length === 0) return idle(state, 'Nothing on the glass to scrub');
 
   const scrubbed = ALGAE_KINDS.map((kind) =>
     remains(
@@ -61,5 +62,5 @@ export function scrubAlgae(state: SimulationState): ActionResult {
 
   const effects: Effect[] = [{ tier: 'active', resource: 'waste', delta: addOrganics(...scrubbed), source: 'scrub' }];
   const removed = scraped.map((kind) => `${glass[kind].toFixed(1)} ${ALGAE[kind].name.toLowerCase()}`);
-  return { state: applyEffects(newState, effects), message: `Scrubbed the glass: removed ${removed.join(', ')}` };
+  return done(applyEffects(newState, effects), `Scrubbed the glass: removed ${removed.join(', ')}`);
 }

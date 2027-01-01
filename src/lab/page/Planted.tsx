@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import type { PlantSpecies, SimulationState } from '../../index.js';
+import { isPowered, type PlantSpecies, type SimulationState } from '../../index.js';
 import { PLANTS } from '../draw/catalogue.js';
 import { drawClearedPlant, type LeafPlace, type PlantLevels } from '../draw/foliage.js';
 import { linear, polygon, type Pen, type Point } from '../draw/pen.js';
@@ -25,7 +25,7 @@ interface Step {
 /** Whether the lamp is shown burning, as the tank beside it shows it: one carried on by the day would only flicker. */
 function useLit(state: SimulationState): boolean {
   const isNightShown = useLab(({ running, speed }) => showsNight(running, speed));
-  return !isNightShown || !state.equipment.light.enabled || lampLit(state);
+  return !isNightShown || !isPowered(state.equipment.light) || lampLit(state);
 }
 
 /** The least of the light something takes that is worth a step of its own. */
@@ -35,7 +35,7 @@ const TAKES = 0.01;
 export function lightSteps(state: SimulationState, at: number, isLit = true): Step[] {
   const { path } = lightOf(state)[at]!;
   const { light } = state.equipment;
-  let par = light.enabled ? light.par : 0;
+  let par = isPowered(light) ? light.par : 0;
   const steps: Step[] = [{ par, says: isLit ? 'PAR at the lamp' : 'PAR while it burns' }];
   const takers = [
     [path.water, 'past the water'],

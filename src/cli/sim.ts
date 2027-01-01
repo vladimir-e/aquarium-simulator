@@ -12,6 +12,7 @@ import {
   COLONY_SPECIES,
   isColonySpecies,
   type Action,
+  type ActionOutcome,
   type ColonySpecies,
   type SimulationState,
 } from '../simulation/index.js';
@@ -61,9 +62,53 @@ export function startingTank(
   return emptyTank({ ...preset, tank: { ...preset.tank, tankCapacity: capacity ?? preset.tank.tankCapacity } });
 }
 
-function applyAndRecord(session: Session, action: Action): { session: Session; message: string } {
-  const { state, message } = applyAction(session.state, action);
-  return { session: changeSession(session, state), message };
+function applyAndRecord(session: Session, action: Action): { session: Session; message: string; outcome: ActionOutcome } {
+  const { state, message, outcome } = applyAction(session.state, action);
+  return { session: changeSession(session, state), message, outcome };
+}
+
+/** One action done to the saved tank. A refusal throws, so a script driving it stops there. */
+function carryOut(session: Session, action: Action): void {
+  const res = applyAndRecord(session, action);
+  if (res.outcome === 'refused') throw new Error(res.message);
+  saveSession(res.session);
+  process.stdout.write(`${res.message}\n`);
+}
+
+const POWER: Record<string, boolean> = { on: true, true: true, off: false, false: false };
+
+function parsePower(value: string): boolean {
+  if (!Object.hasOwn(POWER, value)) throw new Error(`enabled is on or off, got "${value}".`);
+  return POWER[value];
+}
+
+function parseSchedule(value: string): { startHour: number; duration: number } {
+  const [, startHour, duration] = /^(\d+):(\d+(?:\.\d+)?)$/.exec(value) ?? [];
+  if (startHour === undefined || duration === undefined) throw new Error(`schedule is <start hour>:<hours>, got "${value}".`);
+  return { startHour: Number(startHour), duration: Number(duration) };
+}
+
+/** `setting=value` pairs. What the values may be is the action's to say. */
+function parseSettings(type: string, pairs: string[]): Record<string, unknown> {
+  if (pairs.length === 0) throw new Error(`${type} requires what to set, as <setting>=<value>.`);
+  const settings = new Map<string, unknown>();
+  for (const pair of pairs) {
+    const [, name, value] = /^(\w+)=(\S+)$/.exec(pair) ?? [];
+    if (name === undefined || value === undefined) throw new Error(`${type} takes <setting>=<value>, got "${pair}".`);
+    if (settings.has(name)) throw new Error(`${type} takes each setting once, got ${name} again.`);
+    if (name === 'enabled') settings.set(name, parsePower(value));
+    else if (name === 'schedule') settings.set(name, parseSchedule(value));
+    else settings.set(name, Number.isNaN(Number(value)) ? value : Number(value));
+  }
+  return Object.fromEntries(settings);
+}
+
+/** The words an action takes, by position: each of `names`, and nothing after them. */
+function parseWords(type: string, names: string[], args: string[]): string[] {
+  if (args.length !== names.length || args.includes('')) {
+    throw new Error(`${type} takes ${names.map((name) => `<${name}>`).join(' ') || 'nothing'}, got "${args.join(' ')}".`);
+  }
+  return args;
 }
 
 /** Build an Action from `action <type> [args...]`. Throws on invalid input. */
@@ -90,7 +135,12 @@ export function buildAction(type: string, args: string[]): Action {
       if (frac > 1) {
         throw new Error('waterChange amount must be ≤ 100% of tank volume.');
       }
-      return { type: 'waterChange', amount: frac };
+      if (args.length < 2) return { type, amount: frac };
+      const { tapKh, ...others } = parseSettings(type, args.slice(1));
+      if (typeof tapKh !== 'number' || Object.keys(others).length > 0) {
+        throw new Error('waterChange takes, beside its amount, only tapKh=<dKH>.');
+      }
+      return { type, amount: frac, tapKh };
     }
     case 'dose': {
       // Accept either `dose <ml>` or `dose <name> <ml>` for convenience.
@@ -136,6 +186,30 @@ export function buildAction(type: string, args: string[]): Action {
     case 'sellFry': {
       return { type: 'sellFry' };
     }
+    case 'setDevice':
+      return { type, device: args[0], settings: parseSettings(type, args.slice(1)) } as Action;
+    case 'cutPower': {
+      const [device, hours] = parseWords(type, ['device', 'hours'], args);
+      return { type, device, hours: Number(hours) } as Action;
+    }
+    case 'setRoom':
+    case 'setTap':
+      return { type, settings: parseSettings(type, args) };
+    case 'layBed': {
+      const [bed] = parseWords(type, ['substrate'], args);
+      return { type, bed } as Action;
+    }
+    case 'placeHardscape': {
+      const [piece, id] = parseWords(type, ['type', 'id'], args);
+      return { type, item: { type: piece, id } } as Action;
+    }
+    case 'liftHardscape': {
+      const [id] = parseWords(type, ['id'], args);
+      return { type, id };
+    }
+    case 'resetHardscape':
+      parseWords(type, [], args);
+      return { type };
     default:
       throw new Error(`Unknown action type "${type}".`);
   }
@@ -197,9 +271,15 @@ function printHelp(): void {
       '  tick <duration>           (e.g. 5d, 48h, 1)',
       '  observe',
       '  trace --fields=<csv> [--last=<duration>] [--every=<duration>]',
-      '  action <type> [args...]   (feed 2.5, waterChange 40, dose 1, rootTab 2,',
+      '  action <type> [args...]   (feed 2.5, waterChange 40, waterChange 40 tapKh=8, dose 1, rootTab 2,',
       '                             doseAmmonia 2, filterClean tank|tap, mediaSwap 0.5,',
-      '                             topOff, scrubAlgae, trimPlants 85, sellFry, removeBodies)',
+      '                             topOff, scrubAlgae, trimPlants 85, sellFry, removeBodies,',
+      '                             setDevice heater targetTemperature=27 wattage=200,',
+      '                             setDevice light enabled=off, setDevice light schedule=10:8,',
+      '                             cutPower filter 12,',
+      '                             setRoom roomTemperature=18, setTap tapKh=6,',
+      '                             layBed aqua_soil, placeHardscape driftwood my-wood,',
+      '                             liftHardscape my-wood, resetHardscape)',
       '  smoke',
       '  scenarios [<setup>...] [--days=<n>] [--json[=<file>]] [--diff=<file>] [--trace=<day>] [--bands]',
       '      [--plant=<species>:<n>[:<size>]] [--fish=<species>:<n>|off] [--colony=<species>:<n>] [--light=<factor>]',
@@ -250,17 +330,12 @@ function cmdAdd(sub: string, flags: Record<string, string>): void {
     let added = 0;
     let rejection = '';
     for (let i = 0; i < count; i++) {
-      const before = working.state.fish.length;
       const res = applyAndRecord(working, {
         type: 'addFish',
         species: species as Action extends { type: 'addFish'; species: infer S } ? S : never,
         size,
       } as Action);
-      // addFish returns the state unchanged (no fish appended) when it
-      // rejects — species unknown, size out of range, or the tank at its
-      // physical stocking ceiling. Stop on the first rejection rather than
-      // spinning no-ops and overstating the count.
-      if (res.session.state.fish.length === before) {
+      if (res.outcome !== 'done') {
         rejection = res.message;
         break;
       }
@@ -268,32 +343,25 @@ function cmdAdd(sub: string, flags: Record<string, string>): void {
       added++;
     }
     saveSession(working);
-    const summary =
-      rejection && added < count
-        ? `Added ${added} of ${count} ${species} (stopped: ${rejection}).`
-        : `Added ${added} ${species}.`;
-    process.stdout.write(`${summary}\n`);
+    if (rejection) throw new Error(`Added ${added} of ${count} ${species} (stopped: ${rejection}).`);
+    process.stdout.write(`Added ${added} ${species}.\n`);
     return;
   }
   if (sub === 'plant') {
     const species = flags.species;
     if (!species) throw new Error('add plant requires --species=<id>.');
     const initialSize = flags.size !== undefined ? Number(flags.size) : undefined;
-    const res = applyAndRecord(session, {
+    carryOut(session, {
       type: 'addPlant',
       species: species as Action extends { type: 'addPlant'; species: infer S } ? S : never,
       initialSize,
     } as Action);
-    saveSession(res.session);
-    process.stdout.write(`${res.message}\n`);
     return;
   }
   if (sub === 'colony') {
     const { species, count } = flags;
     if (!isColonySpecies(species ?? '')) throw new Error(`add colony requires --species=<${COLONY_SPECIES.join('|')}>.`);
-    const res = applyAndRecord(session, { type: 'addColony', species: species as ColonySpecies, count: Number(count ?? '1') });
-    saveSession(res.session);
-    process.stdout.write(`${res.message}\n`);
+    carryOut(session, { type: 'addColony', species: species as ColonySpecies, count: Number(count ?? '1') });
     return;
   }
   throw new Error(`Unknown add target "${sub}". Expected "fish", "plant" or "colony".`);
@@ -303,22 +371,16 @@ function cmdRemove(sub: string, id: string | undefined, share?: string): void {
   if (!id) throw new Error(`remove ${sub} requires an id.`);
   const session = loadSession();
   if (sub === 'fish') {
-    const res = applyAndRecord(session, { type: 'removeFish', fishId: id });
-    saveSession(res.session);
-    process.stdout.write(`${res.message}\n`);
+    carryOut(session, { type: 'removeFish', fishId: id });
     return;
   }
   if (sub === 'plant') {
-    const res = applyAndRecord(session, { type: 'removePlant', plantId: id });
-    saveSession(res.session);
-    process.stdout.write(`${res.message}\n`);
+    carryOut(session, { type: 'removePlant', plantId: id });
     return;
   }
   if (sub === 'colony') {
     if (!isColonySpecies(id)) throw new Error(`remove colony requires a species: ${COLONY_SPECIES.join(', ')}.`);
-    const res = applyAndRecord(session, { type: 'removeColony', species: id, share: Number(share ?? '1') });
-    saveSession(res.session);
-    process.stdout.write(`${res.message}\n`);
+    carryOut(session, { type: 'removeColony', species: id, share: Number(share ?? '1') });
     return;
   }
   throw new Error(`Unknown remove target "${sub}". Expected "fish", "plant" or "colony".`);
@@ -354,10 +416,7 @@ function cmdTrace(flags: Record<string, string>): void {
 function cmdAction(type: string | undefined, args: string[]): void {
   if (!type) throw new Error('action requires a type.');
   const session = loadSession();
-  const action = buildAction(type, args);
-  const res = applyAndRecord(session, action);
-  saveSession(res.session);
-  process.stdout.write(`${res.message}\n`);
+  carryOut(session, buildAction(type, args));
 }
 
 function cmdSmoke(): void {

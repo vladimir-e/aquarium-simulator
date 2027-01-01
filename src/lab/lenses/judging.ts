@@ -1,4 +1,4 @@
-import { getLightOutput } from '../../index.js';
+import { getLightOutput, isPowered } from '../../index.js';
 import { severityOf, sideOut, type Edge, type Edges, type Severity, type Side } from '../bands/bands.js';
 import type { GaugeId, Reads } from '../bands/gauges.js';
 import type { Species } from '../draw/catalogue.js';
@@ -175,7 +175,7 @@ export function habitOf(tank: LabTank, { gauge, side }: Swing): PartOfDay | 'day
   if (!days.every(({ hours, all }) => hours.length > 0 && hours.length < all)) return null;
   const { light } = state.equipment;
   const hours = days.flatMap((each) => each.hours);
-  if (light.enabled && hours.every((hour) => isByNight(hour) && getLightOutput(light, hour) === 0)) return 'night';
+  if (isPowered(light) && hours.every((hour) => isByNight(hour) && getLightOutput(light, hour) === 0)) return 'night';
   const [part, ...others] = new Set(hours.map(partOf));
   return others.length === 0 ? part! : 'day';
 }

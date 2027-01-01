@@ -1,8 +1,8 @@
 import { passHour, type PassedHour } from '../readings/index.js';
-import { HOURS_PER_DAY, type SimulationState } from '../simulation/index.js';
-import { doChore, switchOn } from './chores.js';
+import { HOURS_PER_DAY, type DeviceSet, type LogEntry, type PowerChange, type SimulationState } from '../simulation/index.js';
+import { doChore } from './chores.js';
 import { emptyHistory, sampleInto, type History, type Mark } from './history.js';
-import { KEEPER_HOUR, isDue, isOut, isOutage, switchedDevices, type Keeper } from './schedule.js';
+import { KEEPER_HOUR, isDue, type Keeper } from './schedule.js';
 import { tally } from './tallies.js';
 
 /** Mid-afternoon, lights on — when a keeper reaches for the test kit, before the day's chores. */
@@ -25,16 +25,21 @@ export interface Run {
   history: History;
 }
 
-/**
- * A keeper taking on a tank as it stands at `start`: what they do to it before
- * each hour runs, each chore told to `onChore` with whether the tank refused it.
- *
- * A device off at the start with no outage in the schedule to account for it is
- * one the tank does not run: switching it off is refused and nothing switches
- * it on.
- */
+/** What an act did to a device, off the line it logged. */
+function deviceChange(entry: LogEntry | undefined): DeviceSet | PowerChange | undefined {
+  switch (entry?.event) {
+    case 'device-set':
+      return { event: entry.event, device: entry.device, changes: entry.changes } as DeviceSet;
+    case 'power-cut':
+      return { event: entry.event, device: entry.device, until: entry.until };
+    case 'power-restored':
+      return { event: entry.event, device: entry.device };
+  }
+  return undefined;
+}
+
+/** A keeper at work: what they do to a tank before each hour runs, each chore told to `onChore` with whether it was refused. */
 export function openKeeper(
-  start: SimulationState,
   keeper: Keeper,
   onChore: (mark: Mark, refused: boolean) => void = (): void => {}
 ): (state: SimulationState) => SimulationState {
@@ -47,24 +52,15 @@ export function openKeeper(
       throw new RangeError(`keeper: a ${entry.action.type} comes round every so many whole days, 1 or more, got ${entry.every}`);
     }
   }
-  const outages = switchedDevices(keeper).filter(
-    (device) => start.equipment[device].enabled || isOut(keeper, device, start.tick - 1, hour)
-  );
-
   return (found) => {
     let state = found;
-    for (const device of outages) {
-      if (!state.equipment[device].enabled && !isOut(keeper, device, state.tick, hour)) state = switchOn(state, device);
-    }
     for (const entry of keeper.schedule) {
       if (!isDue(entry, state.tick, hour)) continue;
       const { action } = entry;
       const result = doChore(state, action);
-      const alreadyOut =
-        action.type === 'switchOff' && outages.includes(action.device) && !state.equipment[action.device].enabled && isOutage(action.hours);
-      const mark = { tick: state.tick, type: action.type, message: result.message };
-      if (result.state !== state) onChore(mark, false);
-      else if (result.refused && !alreadyOut) onChore(mark, true);
+      const set = deviceChange(result.state.logs.slice(state.logs.length).at(-1));
+      const mark: Mark = { tick: state.tick, type: action.type, message: result.message, ...(set && { set }) };
+      if (result.outcome !== 'idle') onChore(mark, result.outcome === 'refused');
       state = result.state;
     }
     return state;
@@ -83,7 +79,7 @@ export function runForward(start: SimulationState, options: RunOptions): Run {
   const end = options.days === undefined ? options.untilTick : start.tick + options.days * HOURS_PER_DAY;
   const asked = new Set(options.sampleAt);
   const history = emptyHistory();
-  const tend = openKeeper(start, keeper, (mark, refused) => {
+  const tend = openKeeper(keeper, (mark, refused) => {
     (refused ? history.refusals : history.chores).push(mark);
   });
 

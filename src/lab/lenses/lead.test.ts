@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getGhMass, getMassFromPpm, type SimulationState } from '../../index.js';
+import { applyAction, getGhMass, getMassFromPpm, type SimulationState } from '../../index.js';
 import type { Keeper } from '../../keeper/index.js';
 import { edgesOf } from '../bands/bands.js';
 import { reached } from '../hands/index.js';
@@ -74,7 +74,7 @@ describe('what comes first where something is wrong', () => {
     expect(is).toBeGreaterThan(not);
   });
 
-  it('is a device the tank never had where danger wants one, and that device once it has been stopped', () => {
+  it('is a device the tank never had where danger wants one, and that device once it has been stopped, or its power back once it is out', () => {
     const crowd = Array.from({ length: 6 }, () => ({ type: 'addFish', species: 'angelfish', size: 60 }) as const);
     const dense = tankOf({ initialTemperature: 28, roomTemperature: 28, filter: { enabled: false } }, ...crowd);
     const stuffed = kept(holding(dense, { food: { ...dense.resources.food, grams: 12, carbon: 5 } }));
@@ -82,6 +82,9 @@ describe('what comes first where something is wrong', () => {
     expect(tableFor(stuffed).rows.find(({ reach }) => reach === lead.reach)).toMatchObject({ starts: 'new', title: expect.stringMatching(/^Fit an? /) });
     const stopped = stop(setTo(stuffed, 'filter', { enabled: true }), 'filter');
     expect(leadOf(stopped)).toMatchObject({ reach: { hand: 'filter' }, title: expect.stringMatching(/^Start the filter/) });
+    const running = setTo(stuffed, 'filter', { enabled: true });
+    const out = { ...running, state: applyAction(running.state, { type: 'cutPower', device: 'filter', hours: 48 }).state };
+    expect(leadOf(out)).toMatchObject({ reach: { hand: 'filter' }, title: 'Restore power to the filter' });
   });
 
   it('is nothing for a figure that comes right by itself, and that is said', () => {

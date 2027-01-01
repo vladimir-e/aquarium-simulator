@@ -1,12 +1,13 @@
 import { env } from 'node:process';
 import { expect } from 'vitest';
-import { BODY_LINE, totalFishMass, type SimulationState } from '../index.js';
+import { BODY_LINE, applyAction, totalFishMass, type SimulationState } from '../index.js';
 import { PRESETS } from '../presets/index.js';
 import { edgesOf, severityOf } from './bands/bands.js';
 import { GAUGES, reserveIn, type GaugeId } from './bands/gauges.js';
 import { isAnimal } from './draw/catalogue.js';
 import { DAY } from './figures.js';
 import { freshTank } from './grow/fresh.js';
+import { isRunning } from './hands/devices.js';
 import { isFitting } from './hands/record.js';
 import { calmLead, leadAtOnce, leadOf, type Lead } from './lenses/lead.js';
 import { standingOf } from './lenses/standing.js';
@@ -151,7 +152,7 @@ const smallFirst = [...GROWN, ...BUILT].sort((a, b) => peopleIn(a.tank.state) - 
 /** Every tank to open: each preset, but for the largest where the sweep is not run whole. */
 export const OPENING = [...PRESETS.map(({ id }) => ({ id: id as string, tank: freshTank(id) })).filter(({ tank }) => isFull || peopleIn(tank.state) <= LARGE), ...BUILT];
 
-const running = (device: DeviceId): Held => ({ equipment }) => (equipment[device] as { enabled?: boolean }).enabled === true;
+const running = (device: DeviceId): Held => (state) => isRunning(state, device);
 export const [FILTERED, HEATED, LIT] = [running('filter'), running('heater'), running('light')];
 export const both = (...held: Held[]): Held => (state) => held.every((each) => each(state));
 export const animals: Held = ({ fish, colonies }) => fish.length + colonies.length > 0;
@@ -161,7 +162,7 @@ export const planted: Held = ({ plants }) => plants.length > 0;
 export const tanksWith = (holds: Held, count: number): string[] => smallFirst.filter(({ tank }) => holds(tank.state)).slice(0, isFull ? undefined : count).map(({ id }) => id);
 export const opened = (id: string): LabTank => smallFirst.find((each) => each.id === id)!.tank;
 
-export const inRoom = (tank: LabTank, roomTemperature: number): LabTank => ({ ...tank, state: { ...tank.state, environment: { ...tank.state.environment, roomTemperature } } });
+export const inRoom = (tank: LabTank, roomTemperature: number): LabTank => ({ ...tank, state: applyAction(tank.state, { type: 'setRoom', settings: { roomTemperature } }).state });
 export const stop = (tank: LabTank, device: DeviceId): LabTank => setTo(tank, device, { enabled: false });
 export const unfed = (tank: LabTank, days: number): LabTank => livedOn({ ...tank, taken: ['feed'] }, days * DAY);
 export const gassed = (tank: LabTank): LabTank => livedOn(setTo(tank, 'co2Generator', { enabled: true, bubbleRate: 4, schedule: { startHour: 0, duration: DAY } }), DAY / 2);

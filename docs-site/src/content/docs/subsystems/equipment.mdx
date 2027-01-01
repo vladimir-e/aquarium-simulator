@@ -52,7 +52,7 @@ instead: heat, water, CO₂, fertiliser, food, or the bed's own organics and nut
 |---|---|---|
 | `surface` | Tank glass and hardscape — the bed's grains and the filter media are counted apart | cm² |
 | `flow` | Filter, powerhead, air-pump bubble uplift | L/h |
-| `light` | The light fixture, if enabled and inside its schedule, attenuated to the substrate | µmol/m²/s |
+| `light` | The light fixture, if it has power and is inside its schedule, attenuated to the substrate | µmol/m²/s |
 | `airFlow` | The air pump, and the one that lifts an air-driven filter | L/h |
 
 All four are overwritten every tick before anything reads them, so they describe
@@ -208,10 +208,15 @@ belongs to [Plants](/subsystems/plants/#uptake).
 | `septic` | What rots of the debris without air | The flow, next to all of it an hour; opening the filter | g, with its content |
 | `tannins` | A new driftwood piece: `1,700` mg; none for other pieces | `TANNIN_LEACH_RATE` of what remains per tick at the share the pH lets dissociate, out of `kh` | mg CaCO₃ |
 | `dosedToday` | Firing the dose | The midnight reset | flag |
+| `outUntil` | A [power cut](/subsystems/actions/#cutting-a-devices-power), on any device but the lid | The end of its last hour, at that tick, or a cut of 0 hours | tick |
 
 Everything else on this page is either recomputed from nothing each tick or
 pushed straight out as an effect. Equipment holds almost no state, which is what
 makes its contribution reversible the instant a fitting is switched off.
+
+A device runs when it is `enabled`, which is its keeper's setting, and has no
+`outUntil`, which is the tank's own. `isPowered` asks both, and everything that
+reads whether a device runs asks it.
 
 ## Key constants
 
@@ -234,7 +239,7 @@ makes its contribution reversible the instant a fitting is switched off.
 | [Plants](/subsystems/plants/) | — | The doser writes `nitrate`, `phosphate`, `potassium` and `iron`; the bed's store feeds root feeders, leaks into the water, and takes phosphate and iron out of it |
 | [Livestock](/subsystems/livestock/) | — | The feeder writes `food`. Otherwise fish meet equipment through the water it conditions |
 | [Algae](/subsystems/algae/) | — | The glass, the floor and the hardscape are film's habitat; a piece set down thins its coverage, a piece lifted takes its share, and a swapped bed takes the floor's |
-| [Actions](/subsystems/actions/) | — | A root tab fills the bed's store; a filter clean and a media swap reach the colony on the media and the debris in them. Settings are plain fields the host writes, and a bed swap and a filter swap are equipment helpers of their own, since what lives on the substrate or the media leaves with it |
+| [Actions](/subsystems/actions/) | — | A root tab fills the bed's store; a filter clean and a media swap reach the colony on the media and the debris in them. Every setting, the bed and the hardscape change by action too, and what lives on the bed, the media or a piece leaves with it |
 | [State & persistence](/subsystems/state-and-persistence/) | — | Every fitting's settings serialise; the passive four are recomputed rather than stored |
 
 ## Source

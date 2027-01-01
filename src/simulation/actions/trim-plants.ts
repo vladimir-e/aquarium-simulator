@@ -10,6 +10,7 @@ import { createLog } from '../core/logging.js';
 import { isPlantableSize, MIN_PLANTABLE_SIZE } from '../plants/create-plant.js';
 import { sizeOf } from '../plants/canopy.js';
 import { scaleFlora } from '../systems/flora-budget.js';
+import { done, idle, refused } from './result.js';
 import type { ActionResult, TrimPlantsAction } from './types.js';
 
 type TrimScope = Omit<TrimPlantsAction, 'type'>;
@@ -39,10 +40,7 @@ export function trimPlants(state: SimulationState, action: TrimPlantsAction): Ac
   const { targetSize, plantId, familyId } = action;
 
   if (!isPlantableSize(targetSize)) {
-    return {
-      state,
-      message: `Invalid target size for trimming (must be a number in [${MIN_PLANTABLE_SIZE}, 100])`,
-    };
+    return refused(state, `Invalid target size for trimming (must be a number in [${MIN_PLANTABLE_SIZE}, 100])`);
   }
 
   return plantId === undefined
@@ -59,10 +57,7 @@ function trimBulk(state: SimulationState, targetSize: number, familyId?: string)
   const trims = cuts({ targetSize, familyId });
   const plantsToTrim = state.plants.filter(trims);
   if (plantsToTrim.length === 0) {
-    return {
-      state,
-      message: `No plants above ${targetSize}% to trim`,
-    };
+    return idle(state, `No plants above ${targetSize}% to trim`);
   }
 
   const totalTrimmed = plantsToTrim.reduce(
@@ -84,10 +79,7 @@ function trimBulk(state: SimulationState, targetSize: number, familyId?: string)
     );
   });
 
-  return {
-    state: newState,
-    message: `Trimmed ${plantsToTrim.length} plant(s) to ${targetSize}%`,
-  };
+  return done(newState, `Trimmed ${plantsToTrim.length} plant(s) to ${targetSize}%`);
 }
 
 function trimSingle(
@@ -97,14 +89,11 @@ function trimSingle(
 ): ActionResult {
   const plant = state.plants.find((p) => p.id === plantId);
   if (!plant) {
-    return { state, message: `Plant not found` };
+    return refused(state, `Plant not found`);
   }
   if (sizeOf(plant) <= targetSize) {
     const speciesName = PLANT_SPECIES_DATA[plant.species].name;
-    return {
-      state,
-      message: `${speciesName} is already at or below ${targetSize}%`,
-    };
+    return idle(state, `${speciesName} is already at or below ${targetSize}%`);
   }
 
   const speciesName = PLANT_SPECIES_DATA[plant.species].name;
@@ -125,8 +114,5 @@ function trimSingle(
     );
   });
 
-  return {
-    state: newState,
-    message: `Trimmed ${speciesName} to ${targetSize}% (${removed.toFixed(0)}% removed)`,
-  };
+  return done(newState, `Trimmed ${speciesName} to ${targetSize}% (${removed.toFixed(0)}% removed)`);
 }

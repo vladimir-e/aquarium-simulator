@@ -1,7 +1,7 @@
 import { ArrowRight } from 'lucide-react';
 import { memo, useMemo, type ReactElement } from 'react';
 import type { PresetId } from '../../presets/index.js';
-import { CHIP, DEVICES, DEVICE_IDS, isRunning } from '../hands/devices.js';
+import { CHIP, DEVICES, DEVICE_IDS, lacksPower, isRunning } from '../hands/devices.js';
 import { DAILY_VERBS, HANDS, MORE_VERBS } from '../hands/index.js';
 import { fittedTo } from '../hands/fitted.js';
 import { lastDone } from '../hands/record.js';
@@ -38,7 +38,7 @@ export function rack(id: PresetId, tank: LabTank): { device: DeviceId; reads: st
       return running
         ? { device, reads: CHIP[device](tank.state.equipment), is: 'running' }
         : fitted.includes(device)
-          ? { device, reads: device === 'lid' ? 'Open' : 'Off', is: 'off' }
+          ? { device, reads: device === 'lid' ? 'Open' : lacksPower(tank.state, device) ? 'Out' : 'Off', is: 'off' }
           : { device, reads: absent, is: 'absent' };
     });
 }

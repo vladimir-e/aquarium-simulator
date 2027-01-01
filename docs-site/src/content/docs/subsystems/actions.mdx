@@ -1,6 +1,6 @@
 ---
 title: Actions
-description: The keeper's verbs — fifteen discrete moves applied outside the tick, each writing a stock directly and returning a message rather than throwing.
+description: The keeper's verbs — every change a keeper makes to a tank, applied outside the tick, logged and returning a message rather than throwing.
 ---
 
 import { Badge } from '@astrojs/starlight/components';
@@ -9,8 +9,8 @@ import { Badge } from '@astrojs/starlight/components';
 
 Everything the keeper does to the tank between hours. An action takes the state
 and returns a new one plus a human-readable message, applied immediately rather
-than queued for the next tick. A refused action returns the state it was handed,
-unchanged, with the message explaining why.
+than queued for the next tick, and says what came of it. One that changes nothing
+returns the state it was handed, with the message explaining why.
 
 ## Status
 
@@ -27,18 +27,25 @@ unchanged, with the message explaining why.
 | Planting by floor | <Badge text="settled" variant="success" /> | A unit goes in when its form's full footprint, whatever its size, fits the floor the planting leaves free. |
 | Water-change shock | <Badge text="missing" variant="danger" /> | A 90 % change costs a fish nothing beyond the temperature, hardness and gases the blend leaves behind. |
 | Substrate vacuuming | <Badge text="settled" variant="success" /> | A water change can vacuum the bed, taking a share of its settled mulm out of the tank. The food and waste standing in the water are left behind. |
-| Equipment changes as actions | <Badge text="missing" variant="danger" /> | Equipment settings are plain fields the host writes directly. There is no action type, no validation and no log for them inside the engine. |
+| Devices, room and tap | <Badge text="settled" variant="success" /> | Set by action like everything else, each value checked and each change logged from what to what. Nothing but a tick and an action moves a tank. |
 
 ## How it works
 
 ### The shape of a verb
 
 ```
-applyAction(state, action) → { state, message }
+applyAction(state, action) → { state, outcome, message }
 ```
 
+| `outcome` | What happened |
+|---|---|
+| `done` | The tank changed, and its log says how |
+| `idle` | The tank stands as asked already: clean glass to scrub, a full tank to top off, a heater set so, a family with no plants left to trim |
+| `refused` | The tank would not take it: a value out of range, an id that names nothing, no room |
+
 Immediate, pure, and outside the tick loop entirely — an action never advances
-the clock. The passive readings — light, flow, surface, air flow — are settled
+the clock. It is the only way to act on a tank: the verbs are not called on their
+own. The passive readings — light, flow, surface, air flow — are settled
 off the tank it leaves, so a water change that carries green water out reads
 brighter at once. Past hour zero the day's light history keeps the hours the
 tick recorded; at hour zero, with no day lived yet, the whole day is re-read
@@ -51,11 +58,11 @@ diverge the moment their keepers act differently.
 
 ### The verbs
 
-| Verb | Input | What it moves | Refused when |
+| Verb | Input | What it moves | Changes nothing when |
 |---|---|---|---|
 | Feed | grams | `food` up by the amount, at the food's composition | non-finite or not positive |
 | Top off | — | `water` set to capacity | already at capacity |
-| Water change | a fraction in `(0, 1]`, optionally a vacuum share in `[0, 1]` | see below | either non-finite or outside its range, or the tank is empty |
+| Water change | a fraction in `(0, 1]`, optionally a vacuum share in `[0, 1]` and a KH of its own, dKH | see below | any of them non-finite or outside its range, or the tank is empty |
 | Dose | millilitres | the four nutrient pools, by the fertilizer ratio | non-finite, below the minimum or above the maximum |
 | Dose ammonia | ppm | `ammonia` up by that much, as ammonium chloride, so no KH moves with it — what feeds a cycle without fish | non-finite or not positive, or the tank is empty |
 | Root tab | a whole number of tabs | the bed's nutrient store, by `rootTab` per tab | not a whole number from 1 to `MAX_ROOT_TABS`, or no bed |
@@ -71,6 +78,12 @@ diverge the moment their keepers act differently.
 | Sell fry | — | every fish that reads as fry: short of puberty and under half its grown length. A juvenile — past half but short of puberty — and an adult stay | no fry in the tank |
 | Add colony | species, head count | that many fed snails or shrimp, joining a colony already there at the mean of the two conditions and loads | unknown species, not a whole number of 1 or more, or the physical mass ceiling reached |
 | Remove colony | species, a share in `(0, 1]`, all of it by default | that share of the colony picked out, taken from the tank | no such colony, or a share outside its range |
+| Set a device | which one, and the settings to change | those settings; a filter of another type comes with fresh media | no such device or setting, a value the device cannot have, or nothing to change |
+| Cut a device's power | which one, and whole hours | the device out for that long, its settings as they were | no such device, one switched off, hours not whole or under 0, or out for as long already |
+| Set the room · set the tap | the settings to change | `environment`: the room's temperature, CO₂ and humidity; the tap's temperature, KH and GH | a value out of range, or nothing to change |
+| Place hardscape | a piece's id and type | a fresh, sterile piece on the bed | unknown type, an id in use, or no slot left |
+| Lift hardscape · reset it | a piece's id · — | the piece out with the film and biofilm on it, and its patch of bed stirred · the same for every piece, each set back fresh | not found · none there |
+| Lay a bed | a substrate type, or none | the bed swapped, with the colonies in it and on its top and the floor's share of the film | unknown type, or that bed there already |
 
 Trimmed tissue leaves the system outright, its reserve and stores with it —
 the keeper carried it out of the room. Scrubbed film, stores and all, rots in
@@ -91,7 +104,7 @@ what a trim does to a plant.
 | Temperature | blended against tap by volume |
 | Oxygen | blended against tap water at saturation for the tap's temperature |
 | CO₂ | blended against what the air holds in tap-warm water |
-| KH | the refill brings `tapKh` per litre, so KH moves toward the tap by the share changed — and pH with it |
+| KH | the refill brings `tapKh` per litre, or the KH its water was brought at, so KH moves toward the tap by the share changed — and pH with it |
 | GH | the same, at `tapGh` |
 | Water | refilled to capacity, so a change is also a top-off |
 | Bed | with a vacuum share, the bed's mulm scaled by `1 − vacuum`; off by default |
@@ -111,22 +124,37 @@ leaving every gram of the material still feeding it.
 | Plant `size` | an absolute target, not a delta |
 | Organisms | one at a time, except selling fry, which is the whole cohort |
 
-### Equipment changes
+### Setting a device, the room and the tap
 
-Equipment settings — the heater's target, the lid, the light's schedule and
-rating, the filter and powerhead, the doser's amount and schedule — are ordinary
-fields on `state.equipment` that the host writes directly. They are not actions:
-no dispatch, no message, no refusal.
+A setting left out stays as it is, and the passive readings settle with the
+change: a filter switched off moves no water from that moment. The log line names
+what moved: "Set the heater: target 25.0°C → 27.0°C, wattage 100 W → 200 W".
 
-The engine ships three helpers for the changes with a consequence behind them.
-Swapping the bed takes the colonies in it and on its top, and the floor's share
-of the film. Swapping the filter takes the colonies on its media, and
-settles the flow and air the new one drives. Writing doser
-settings clamps the amount into the doser's own range. Every other setting is a
-plain assignment — the filter's switch too, which stops the flow and leaves the
-media's colonies idle and dying back. A light change reaches the substrate on the next
-tick, and the day's light catches up as
-[Light](/subsystems/light/#the-days-light) describes.
+| Setting | Takes |
+|---|---|
+| Power, on every device but the lid | on or off |
+| Heater | a target of 0–100 °C; a wattage of 0 or more |
+| Light | 0–`MAX_LIGHT_PAR` PAR |
+| Filter · lid · powerhead | one of its types, or of its flow rates |
+| CO₂ generator | `0.5`–`5` bubbles a second |
+| Light's and CO₂'s schedule | a whole start hour, 0–23, and above 0 and up to 24 hours |
+| Auto doser · auto feeder | `0.5`–`10` ml · `0.05`–`2` g; a whole hour, 0–23 |
+| Room | 0–100 °C; CO₂ up to 1,000,000 ppm; humidity of 0–100 % |
+| Tap | 0–100 °C; KH and GH of 0 or more |
+
+Every setting named is checked, one that stands already among them, and one that is
+refused takes the rest of its action with it. A setting left out is not checked, so a
+device built outside these can still be switched off by its power alone. A filter that
+is off leaves the media's colonies idle and dying back. The day's light catches up
+with a new lamp as [Light](/subsystems/light/#the-days-light) describes.
+
+### Cutting a device's power
+
+A power cut is an outage: the device is out for its hours and does nothing, as if
+switched off, and runs again in the hour that starts at the tick it ends, with no
+second act. What it is set to is not touched, so one switched off meanwhile stays
+off. A second cut lasts to the later of the two ends, and one of 0 hours gives the
+power back at once. A device that is switched off refuses one: there is nothing to cut.
 
 ## Key constants
 
@@ -155,15 +183,16 @@ the ceiling and simply lock further stocking out.
 |---|---|---|
 | [Water & gases](/subsystems/water-and-gases/) | `oxygen`, `co2`, `kh` and `gh` for the blend | All four on a water change and a top-off; `kh` on a scrub |
 | [Nitrogen cycle](/subsystems/nitrogen-cycle/) | — | `ammonia`, `nitrite` and `nitrate` diluted proportionally; `nitrate` raised by a dose, `ammonia` by an ammonia dose; every colony on the media cut by a filter clean or a media swap |
-| [Environment](/subsystems/environment/) | `tapWaterTemperature` and `tapKh` as the thing being blended toward; `water` and `tank.capacity` for every refill | `water` and `temperature` |
+| [Environment](/subsystems/environment/) | `tapWaterTemperature` and `tapKh` as the thing being blended toward; `water` and `tank.capacity` for every refill | `water` and `temperature`; the room's and the tap's settings |
 | [Plants](/subsystems/plants/) | `plants` for the floor budget, and the trim target and family | The array, and each budget directly |
 | [Livestock](/subsystems/livestock/) | `fish` for the mass ceiling and the fry count | The array; `food` for the fish to eat next tick |
 | [Algae](/subsystems/algae/) | Each bloom's coverage, and the share of its habitat on the glass and in the column | The film's budget, down by the walls' share into `waste` and the water; green water's, by the share of water changed |
-| [Equipment](/subsystems/equipment/) | `substrate.type` — whether there is a bed to tab | `substrate.nutrients`, raised by a root tab; settings are written by the host |
-| [Alerts & logging](/subsystems/alerts-and-logging/) | — | Every applied action appends a `user` entry; a scrub files itself under `scrub`. A refusal logs nothing |
+| [Equipment](/subsystems/equipment/) | `substrate.type` — whether there is a bed to tab | `substrate.nutrients`, raised by a root tab; every device's settings, the bed and the hardscape |
+| [Alerts & logging](/subsystems/alerts-and-logging/) | — | Every applied action appends a `user` entry; a scrub files itself under `scrub`. One that changes nothing logs nothing |
 | [State & persistence](/subsystems/state-and-persistence/) | The draw stream, for every new organism's id | The advanced stream position |
 
 ## Source
 
-`src/simulation/actions/` — the union, the dispatcher and one module per verb.
-The two equipment-side helpers live in `src/simulation/equipment/`.
+`src/simulation/actions/` — the union, the dispatcher and their modules.
+What a swap of the bed, the filter or the hardscape takes with it lives in
+`src/simulation/equipment/`.

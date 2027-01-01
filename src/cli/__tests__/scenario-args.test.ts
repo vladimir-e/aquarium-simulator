@@ -4,7 +4,7 @@ import { parseScenarioArgs, scenariosCommand } from '../scenarios/command.js';
 import type { Chore, Schedule, ScheduleEntry } from '../../keeper/index.js';
 import { emptyTank } from '../../presets/index.js';
 import { stampOf } from '../presets/cache.js';
-import { parseScheduleFlag } from '../scenarios/schedule-flags.js';
+import { flagOf, isWatched, parseScheduleFlag, withEvent } from '../scenarios/schedule-flags.js';
 import { findSetup, type Setup } from '../scenarios/setups.js';
 import { applyTweaks, parseTweak } from '../scenarios/tweaks.js';
 
@@ -232,9 +232,9 @@ describe('what befalls a tank once', () => {
     const events = ['--rescape=2', '--heater-off=3', '--filter-off=4:5', '--blackout=6:2', '--rescue=7:50%:8'];
     expect(scheduleOf(tweaked(nano, ...events))).toEqual([
       { on: 2, action: { type: 'rescape' } },
-      { on: 3, action: { type: 'switchOff', device: 'heater' } },
-      { on: 4, action: { type: 'switchOff', device: 'filter', hours: 5 } },
-      { on: 6, action: { type: 'switchOff', device: 'light', hours: 48 } },
+      { on: 3, action: { type: 'setDevice', device: 'heater', settings: { enabled: false } } },
+      { on: 4, action: { type: 'cutPower', device: 'filter', hours: 5 } },
+      { on: 6, action: { type: 'cutPower', device: 'light', hours: 48 } },
       { on: 7, action: { type: 'waterChange', amount: 0.5, tapKh: 8 } },
       ...chores,
     ]);
@@ -242,10 +242,20 @@ describe('what befalls a tank once', () => {
 
   it('is replaced by the same flag given again, and by no other', () => {
     expect(scheduleOf(tweaked(nano, '--filter-off=4:5', '--heater-off=3', '--filter-off=9:1'))).toEqual([
-      { on: 3, action: { type: 'switchOff', device: 'heater' } },
-      { on: 9, action: { type: 'switchOff', device: 'filter', hours: 1 } },
+      { on: 3, action: { type: 'setDevice', device: 'heater', settings: { enabled: false } } },
+      { on: 9, action: { type: 'cutPower', device: 'filter', hours: 1 } },
       ...chores,
     ]);
+  });
+
+  it('is not a device set another way', () => {
+    const set = (settings: { enabled?: boolean; targetTemperature?: number }): ScheduleEntry => ({ on: 3, action: { type: 'setDevice', device: 'heater', settings } });
+    expect([set({ enabled: false }), set({ targetTemperature: 28 }), set({ enabled: true })].map((entry) => [flagOf(entry), isWatched(entry)])).toEqual([
+      ['heater-off', false],
+      ['setDevice', true],
+      ['setDevice', true],
+    ]);
+    expect(withEvent([set({ targetTemperature: 28 })], set({ enabled: false }))).toEqual([set({ enabled: false }), set({ targetTemperature: 28 })]);
   });
 
   it('outlives a change to the routine water changes', () => {

@@ -2,6 +2,7 @@ import { produce } from 'immer';
 import type { SimulationState } from '../state.js';
 import { createLog, liters, measured } from '../core/logging.js';
 import { addTapWater } from '../core/blending.js';
+import { done, idle } from './result.js';
 import type { ActionResult } from './types.js';
 
 /** Top Off: refill the tank to capacity from the tap. */
@@ -11,10 +12,7 @@ export function topOff(state: SimulationState): ActionResult {
 
   // Already at capacity, no action needed
   if (waterLevel >= capacity) {
-    return {
-      state,
-      message: `Water already at capacity (${capacity}L)`,
-    };
+    return idle(state, `Water already at capacity (${capacity}L)`);
   }
 
   const amountAdded = capacity - waterLevel;
@@ -31,8 +29,5 @@ export function topOff(state: SimulationState): ActionResult {
     );
   });
 
-  return {
-    state: newState,
-    message: `Added ${amountAdded.toFixed(1)}L`,
-  };
+  return done(newState, `Added ${amountAdded.toFixed(1)}L`);
 }

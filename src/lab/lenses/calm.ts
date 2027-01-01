@@ -1,8 +1,9 @@
-import { HEALTHY_CONDITION, headCount, isColonySpecies, type SimulationState } from '../../index.js';
+import { HEALTHY_CONDITION, calculatePassiveResources, headCount, isColonySpecies, isPowered, type SimulationState } from '../../index.js';
 import { READINGS } from '../../readings/index.js';
 import { GAUGES, say, sayEdge, sayEdgeWithUnit, sayWithUnit, type GaugeId, type Reads } from '../bands/gauges.js';
 import { drawingOf, type Species } from '../draw/catalogue.js';
 import { DAY, fahrenheit, hourName, listed } from '../figures.js';
+import { lacksPower } from '../hands/devices.js';
 import { lampLit } from '../scene/scene.js';
 import type { LabTank } from '../terms.js';
 import { bothWays, moversOf } from './movers.js';
@@ -105,7 +106,7 @@ function water(tank: LabTank): Told {
   return said(
     isSteady ? `Steady at ${sayWithUnit('temperature', now)}` : dipped ? `Back up at ${sayWithUnit('temperature', now)}` : `The water is at ${sayWithUnit('temperature', now)}`,
     dipped ? `It dipped to ${sayWithUnit('temperature', least.value)} at ${hourName(least.tick % DAY)}.` : null,
-    heater.enabled ? hour && bothWays('temperature', hour, state) : `No heater here: the water follows the room, at ${fahrenheit(state.environment.roomTemperature).toFixed(0)} °F.`,
+    isPowered(heater) ? hour && bothWays('temperature', hour, state) : `${lacksPower(state, 'heater') ? 'The heater has no power' : 'No heater here'}: the water follows the room, at ${fahrenheit(state.environment.roomTemperature).toFixed(0)} °F.`,
     low && high ? `${low.who ? 'Everyone here is' : 'It is'} fine from ${sayEdge('temperature', low.watch)} to ${sayEdgeWithUnit('temperature', high.watch)}.` : null,
   );
 }
@@ -119,16 +120,16 @@ function light(tank: LabTank): Told {
   const bed = BEDS[substrate.type];
   const isLit = lampLit(state);
   const best = Math.max(0, ...state.resources.lightByHour);
-  const [reach, under] = [state.resources.light, READINGS.floor_par.read(state)];
+  const [reach, under] = [calculatePassiveResources(state).light, READINGS.floor_par.read(state)];
   const taken = Math.round(100 * (1 - reach / lamp.par));
   const gone = FOODS.filter((id) => Number(say(id, reads[id])) === 0).map((id) => GAUGES[id].name.toLowerCase());
   const food = `Phosphate is at ${say('phosphate', reads.phosphate)}, potassium at ${say('potassium', reads.potassium)} and iron at ${sayWithUnit('iron', reads.iron)}.`;
-  const sentence = !lamp.enabled ? 'No lamp is burning' : isLit ? `${reach.toFixed(0)} of the lamp’s ${lamp.par} PAR reach the ${bed}` : `The lamp is off until ${hourName(lamp.schedule.startHour)}`;
+  const sentence = lacksPower(state, 'light') ? 'The lamp has no power' : !lamp.enabled ? 'No lamp is burning' : isLit ? `${reach.toFixed(0)} of the lamp’s ${lamp.par} PAR reach the ${bed}` : `The lamp is off until ${hourName(lamp.schedule.startHour)}`;
   return said(
     sentence,
     isLit
       ? `Water takes ${taken}% on the way down.${state.plants.length > 0 ? ` Leaves shade ${Math.round(100 * (1 - under / reach))}% of the rest, so the ${bed} under them gets ${under.toFixed(0)}.` : ''}`
-      : lamp.enabled && best > 0
+      : isPowered(lamp) && best > 0
         ? `It burns ${lamp.schedule.duration} hours a day, and ${best.toFixed(0)} of its ${lamp.par} PAR reach the ${bed}.`
         : null,
     state.plants.length === 0 ? null : gone.length > 0 ? `There is no ${gone.length > 1 ? `${gone.slice(0, -1).join(', ')} or ${gone.at(-1)}` : gone[0]} left in the water. The plants live on what they have stored.` : food
@@ -166,7 +167,7 @@ function life(tank: LabTank): Told {
 
 function nobody({ state: { equipment }, history }: LabTank, hasLost: boolean): Told {
   const isNew = (history.ticks[0] ?? 0) <= DAY && Object.keys(history.alive).length === 0;
-  const next = equipment.filter.enabled
+  const next = isPowered(equipment.filter)
     ? 'Its bacteria are what fish need first. Give them ammonia until they clear it in a day.'
     : 'Start with the filter. Its bacteria need a few weeks before the first fish.';
   return { chip: 'Empty', sentence: `Nobody lives here${isNew ? ' yet' : hasLost ? ' any more' : ''}`, lines: [isNew ? next : 'Add fish or plants, and what they need decides what is safe here.'] };

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { KEEPER_HOUR, SAMPLE_HOUR, doChore, historyOf, type Chore, type ScheduleEntry } from '../../keeper/index.js';
+import { KEEPER_HOUR, SAMPLE_HOUR, dayOf, historyOf, runForward, type Chore, type ScheduleEntry } from '../../keeper/index.js';
 import { PRESETS } from '../../presets/index.js';
 import { freshTank } from '../grow/fresh.js';
 import { handled } from '../tank/tank.js';
 import type { HandId, LabTank } from '../terms.js';
 import { BUSY as TANK, BUSY_ID as ID, fishOf, labWith, tankOf } from '../testing.js';
-import { DEVICE_IDS, isRunning } from './devices.js';
+import { DEVICES, DEVICE_IDS, cutPower, isRunning } from './devices.js';
 import { HANDS } from './index.js';
 import { carryOn, dueIn, idle, lifeOf, live } from './keeping.js';
 import { fittedTo } from './fitted.js';
@@ -33,7 +33,7 @@ describe('the record', () => {
   it('holds what a hand did beside what the keeper did, by the hour', async () => {
     const schedule: ScheduleEntry[] = [
       { every: 1, action: { type: 'waterChange', amount: 0.1 } },
-      { every: 1, action: { type: 'switchOff', device: 'light' } },
+      { every: 1, action: { type: 'setDevice', device: 'light', settings: { enabled: false } } },
     ];
     const lab = labWith({ ...freshTank(ID), keeper: { schedule } }, (by, untilTick) => Promise.resolve(carryOn(by, untilTick)));
     const start = lab.getState().tanks[ID]!.state.tick;
@@ -48,15 +48,28 @@ describe('the record', () => {
     expect(lastDone(tank, 'heater')).toBe(start);
   });
 
-  it('files a device the keeper switches off under that device', () => {
+  it('files a device the keeper cuts the power of under that device', () => {
     for (const device of DEVICE_IDS) {
       if (device === 'lid') continue;
       const { equipment } = TANK.state;
       const state = { ...TANK.state, equipment: { ...equipment, [device]: { ...equipment[device], enabled: true } } };
-      const { message } = doChore(state, { type: 'switchOff', device });
-      const history = { ...TANK.history, chores: [{ tick: 0, type: 'switchOff' as const, message }] };
-      expect(deedsOf({ history, done: [] })[0]!.hand).toBe(device);
+      const { history } = runForward(state, { keeper: { schedule: [{ on: dayOf(state.tick), action: { type: 'cutPower', device, hours: 1 } }] }, days: 1 });
+      expect(deedsOf({ history, done: [] })[0]).toMatchObject({ hand: device, title: cutPower(DEVICES[device].name) });
     }
+  });
+
+  it('files what else a keeper can set or build under a name of its own', () => {
+    const chores: Chore[] = [
+      { type: 'setDevice', device: 'heater', settings: { targetTemperature: 21 } },
+      { type: 'setDevice', device: 'filter', settings: { enabled: false } },
+      { type: 'setRoom', settings: { roomTemperature: 15 } },
+      { type: 'setTap', settings: { tapKh: 9 } },
+      { type: 'layBed', bed: 'none' },
+    ];
+    const { history } = runForward(TANK.state, { keeper: { schedule: chores.map((action) => ({ every: 1, action })) }, days: 1 });
+    const deeds = deedsOf({ history, done: [] });
+    expect(deeds.map(({ hand }) => hand)).toEqual(['heater', 'filter', 'room', 'tap', 'bed']);
+    expect(deeds.slice(0, 2).map(({ title }) => title)).toEqual(['Set the heater', 'Switch the filter off']);
   });
 
   it('tells a device switched off from one never fitted', () => {

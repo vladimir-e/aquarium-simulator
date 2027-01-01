@@ -9,10 +9,9 @@
  * typical aquarium air pump capabilities.
  */
 
-export interface AirPump {
-  /** Whether air pump is running */
-  enabled: boolean;
-}
+import type { Powered } from './power.js';
+
+export type AirPump = Powered;
 
 export const DEFAULT_AIR_PUMP: AirPump = {
   enabled: false,

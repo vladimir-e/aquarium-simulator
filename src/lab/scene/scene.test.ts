@@ -1,12 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   HARDSCAPE_SURFACE,
-  createHardscapeItem,
+  applyAction,
   fishSize,
   grownLength,
   headCount,
-  liftHardscape,
-  placeHardscape,
   type HardscapeType,
   type PlantSpecies,
   type SimulationState,
@@ -28,7 +26,7 @@ const planting = tankOf(
   )
 );
 
-const wooded = placeHardscape(planting, createHardscapeItem('wood', 'driftwood'));
+const wooded = applyAction(planting, { type: 'placeHardscape', item: { id: 'wood', type: 'driftwood' } }).state;
 
 const standing = (state: SimulationState): Map<string, readonly number[]> => new Map(layScene(state).plants.map(({ id, x, y, z }) => [id, [x, y, z]]));
 
@@ -52,7 +50,7 @@ describe('layScene', () => {
     for (const tankCapacity of [19, 150, 681]) {
       const empty = tankOf({ tankCapacity });
       const slots = empty.tank.hardscapeSlots;
-      const full = Array.from({ length: slots }).reduce<SimulationState>((state, _, i) => placeHardscape(state, createHardscapeItem(`piece-${i}`, type)), empty);
+      const full = Array.from({ length: slots }).reduce<SimulationState>((state, _, i) => applyAction(state, { type: 'placeHardscape', item: { id: `piece-${i}`, type } }).state, empty);
       const { hardscape, box } = layScene(full);
       expect(hardscape).toHaveLength(slots);
       for (const { x, z, scale } of hardscape) {
@@ -77,7 +75,7 @@ describe('layScene', () => {
     const pieces = new Map(layScene(full).hardscape.map((piece) => [piece.id, piece]));
     expect(new Set([...pieces.values()].map(({ x, z }) => `${x.toFixed(2)} ${z.toFixed(2)}`)).size).toBe(pieces.size);
     for (const { id } of full.equipment.hardscape.items) {
-      const lifted = liftHardscape(full, id);
+      const lifted = applyAction(full, { type: 'liftHardscape', id }).state;
       expect(layScene(lifted).hardscape).toEqual([...pieces.values()].filter((piece) => piece.id !== id));
       const back = reached(lifted, { hand: 'placeHardscape', settings: { piece: type } });
       expect(layScene(back).hardscape).toHaveLength(pieces.size);

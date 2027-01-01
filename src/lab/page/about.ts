@@ -12,6 +12,7 @@ import {
   growthFormOf,
   headCount,
   isColonySpecies,
+  isPowered,
   plantFeeder,
   preyVulnerability,
   sizeOf,
@@ -175,7 +176,7 @@ function ofPlant(species: PlantSpecies, state: SimulationState): string {
   const count = sizes.length;
   const kind = dim <= SHADE ? 'A shade plant' : dim >= BRIGHT ? 'It wants a bright lamp' : 'It wants a middling lamp';
   const grown = Math.min(...sizes) >= GROWN ? 'full grown' : `${Math.round(mean(sizes))}% grown${count > 1 ? ' on average' : ''}`;
-  return `${inWords(count)} ${STANDS[growthForm][count === 1 ? 1 : 0]}, ${grown}. ${kind}: ${livesOn(species, state).toFixed(0)} PAR keeps it alive${state.equipment.light.enabled ? `, burning ${state.equipment.light.schedule.duration} hours a day` : ''}. ${feedsBy(species, state)}.`;
+  return `${inWords(count)} ${STANDS[growthForm][count === 1 ? 1 : 0]}, ${grown}. ${kind}: ${livesOn(species, state).toFixed(0)} PAR keeps it alive${isPowered(state.equipment.light) ? `, burning ${state.equipment.light.schedule.duration} hours a day` : ''}. ${feedsBy(species, state)}.`;
 }
 
 /** What a species is in this tank, in a few plain sentences off its state, its last day and the engine's own data on the species. */

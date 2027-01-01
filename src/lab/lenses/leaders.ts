@@ -1,7 +1,8 @@
-import { HARDSCAPE_TANNINS, fishSize, filterFlow, getFilterFlow, readPlantLight, type SimulationState } from '../../index.js';
+import { HARDSCAPE_TANNINS, fishSize, filterFlow, getFilterFlow, isPowered, readPlantLight, type SimulationState } from '../../index.js';
 import { READINGS, type ReadingId } from '../../readings/index.js';
 import { drawingOf, isAnimal, type Species } from '../draw/catalogue.js';
 import { DAY, capital, hourName } from '../figures.js';
+import { lacksPower } from '../hands/devices.js';
 import { isOut, type Severity } from '../bands/bands.js';
 import { GAUGES, billions as inBillions, say, sayWithUnit, type GaugeId } from '../bands/gauges.js';
 import { speciesHeld } from './species.js';
@@ -121,7 +122,7 @@ const LEFT_TO_ROT: readonly { of: GaugeId; is: string }[] = [
 /** The share of its rating the dirt in a filter's media holds back, in words; null where it is hardly any. */
 export function sayClogged({ equipment: { filter }, tank }: SimulationState): string | null {
   const percent = share(getFilterFlow(filter.type, tank.capacity) - filterFlow(filter, tank.capacity), getFilterFlow(filter.type, tank.capacity));
-  return filter.enabled && percent >= 1 ? `${percent}%` : null;
+  return isPowered(filter) && percent >= 1 ? `${percent}%` : null;
 }
 
 const MAKE: Record<LeaderId, (tank: LabTank, states: VesselStates) => Leader[]> = {
@@ -166,15 +167,16 @@ const MAKE: Record<LeaderId, (tank: LabTank, states: VesselStates) => Leader[]> 
     return [
       {
         id: 'filterFlow',
-        title: !filter.enabled ? 'Filter off' : clogged ? `Filter running, slowed ${clogged} by dirt` : 'Filter running',
-        line: filter.enabled ? `turns the tank over ${(flow / state.tank.capacity).toFixed(1)} times an hour` : 'no water passes through it',
+        title: lacksPower(state, 'filter') ? 'Filter without power' : !filter.enabled ? 'Filter off' : clogged ? `Filter running, slowed ${clogged} by dirt` : 'Filter running',
+        line: isPowered(filter) ? `turns the tank over ${(flow / state.tank.capacity).toFixed(1)} times an hour` : 'no water passes through it',
         names: { place: 'filter' },
         isWrong: false,
       },
     ];
   },
   plantLight: ({ state }) => {
-    const { enabled, schedule } = state.equipment.light;
+    const { light } = state.equipment;
+    const { schedule } = light;
     const lit = readPlantLight(state).map(({ needShare }, i) => ({ plant: state.plants[i]!, needShare }));
     if (lit.length === 0) return [];
     const { plant: { species: kind }, needShare } = lit.reduce((a, b) => (b.needShare < a.needShare ? b : a));
@@ -184,7 +186,7 @@ const MAKE: Record<LeaderId, (tank: LabTank, states: VesselStates) => Leader[]> 
         id: 'plantLight',
         species: kind,
         title: `${capital(kin.length === 1 ? drawingOf(kind).one : drawingOf(kind).many)}, ${Math.floor(100 * needShare)}% of the light they need`,
-        line: enabled ? `the lamp burns ${hourName(schedule.startHour)} to ${hourName(schedule.startHour + schedule.duration)}` : 'the lamp is off',
+        line: isPowered(light) ? `the lamp burns ${hourName(schedule.startHour)} to ${hourName(schedule.startHour + schedule.duration)}` : lacksPower(state, 'light') ? 'the lamp has no power' : 'the lamp is off',
         names: { ones: kin.map(({ plant }) => plant.id) },
         isWrong: false,
       },

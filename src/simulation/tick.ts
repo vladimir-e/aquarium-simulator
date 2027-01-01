@@ -8,7 +8,7 @@ import { applyEffects, isOrganicEffect, type Effect, type EffectTier } from './c
 import { consistentHour } from './core/kinetics.js';
 import { coreSystems } from './systems/index.js';
 import { gasHours, hourEnd, isGasEffect, netSource, surfaceExchange, type Gas } from './systems/gas-exchange.js';
-import { processEquipment, writePassiveResources } from './equipment/index.js';
+import { endOutages, processEquipment, writePassiveResources } from './equipment/index.js';
 import { openFlora, type FloraBreath, type FloraProcessingResult } from './flora/index.js';
 import { openLivestock, type LivestockBreath, type LivestockProcessingResult } from './livestock/index.js';
 import { processBodies, type BodiesProcessingResult } from './livestock/bodies.js';
@@ -94,7 +94,7 @@ export interface Hour {
   bodies: BodiesProcessingResult;
   /** Every effect the hour applied, in the order it ran, each with its cause. */
   transfers: Effect[];
-  /** The tank the hour leaves. */
+  /** The tank the hour leaves, each device its outage ends for running again in the next. */
   end: SimulationState;
 }
 
@@ -157,7 +157,7 @@ export function runHour(state: SimulationState): Hour {
     source,
     bodies,
     transfers: [...rested.transfers, ...exchange, ...bodies.effects],
-    end: applyEffects(bodies.state, bodies.effects),
+    end: endOutages(applyEffects(bodies.state, bodies.effects)),
   };
 }
 

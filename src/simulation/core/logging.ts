@@ -3,6 +3,8 @@
  * Provides types and helpers for creating log entries.
  */
 
+import type { Alteration } from '../actions/types.js';
+
 export type LogSeverity = 'info' | 'warning';
 
 /**
@@ -11,7 +13,7 @@ export type LogSeverity = 'info' | 'warning';
  * Absent on incidental logs; present on every lifecycle moment a
  * downstream system reacts to.
  */
-export type LogEvent =
+export type Happening =
   | 'fry-born' // a livebearer gave birth to the brood she carried — fry added
   | 'eggs-laid' // a brood — a clutch was laid or conceived
   | 'eggs-hatched' // a laid clutch finished developing — fry added
@@ -21,8 +23,10 @@ export type LogEvent =
   | 'plant-propagated' // its offshoot buffer bought a new unit — a runner, plantlet or rhizome branch
   | 'algae-died' // a bloom there was any of to see died back at condition 0, stating the coverage it took
   | 'fry-sold' // the sell-fry action removed every fry at once
-  | 'water-changed' // a water change, the volume taken out its first quantity
   | 'fed'; // a feeding by hand, the food put in its first quantity
+
+/** Every event, those of an `Alteration` among them: their entries carry what was altered as data. */
+export type LogEvent = Happening | Alteration['event'];
 
 /** A figure a log line states, kept in engine units so each reader renders it in its own. */
 export type LogQuantity =
@@ -31,7 +35,7 @@ export type LogQuantity =
   | { kind: 'mass'; grams: number }
   | { kind: 'coverage'; percent: number };
 
-export interface LogEntry {
+interface LogLine {
   /** Simulation tick when event occurred */
   tick: number;
   /** System/component emitting event (e.g., 'user', 'heater', 'evaporation') */
@@ -41,33 +45,40 @@ export interface LogEntry {
   /** Human-readable description; `{0}`, `{1}`… stand for its `quantities` — read it through `logText`. */
   message: string;
   quantities?: LogQuantity[];
-  /** Typed discriminator for consumers that detect events programmatically. */
-  event?: LogEvent;
   /** Organisms an event accounts for when it isn't one-per-entry (fry born,
    * eggs hatched, fry sold), so consumers get the magnitude, not just the kind. */
   count?: number;
 }
 
-export type LogText = Pick<LogEntry, 'message' | 'quantities'>;
+/** A line of the log, its `event` the typed discriminator for consumers that detect events programmatically. */
+export type LogEntry = LogLine & ({ event?: Happening } | Alteration);
+
+export type LogText = Pick<LogLine, 'message' | 'quantities'>;
 
 export const liters = (value: number): LogQuantity => ({ kind: 'volume', liters: value });
 export const celsius = (value: number): LogQuantity => ({ kind: 'temperature', celsius: value });
 export const grams = (value: number): LogQuantity => ({ kind: 'mass', grams: value });
 export const coverage = (value: number): LogQuantity => ({ kind: 'coverage', percent: value });
 
-/** A log line whose figures stay quantities: measured`Topped off: +${liters(x)}`. */
+/** A log line whose figures stay quantities: measured`Topped off: +${liters(x)}`. A line put inside one brings its own. */
 export function measured(
   parts: TemplateStringsArray,
-  ...values: (string | number | LogQuantity)[]
+  ...values: (string | number | LogQuantity | LogText)[]
 ): LogText {
   const quantities: LogQuantity[] = [];
   const message = parts.reduce((text, part, i) => {
     const value = values[i - 1];
     if (typeof value !== 'object') return `${text}${value}${part}`;
+    if ('message' in value) {
+      const before = quantities.length;
+      quantities.push(...(value.quantities ?? []));
+      const inner = value.quantities ? value.message.replace(/\{(\d+)\}/g, (_, index: string) => `{${before + Number(index)}}`) : value.message;
+      return `${text}${inner}${part}`;
+    }
     quantities.push(value);
     return `${text}{${quantities.length - 1}}${part}`;
   });
-  return { message, quantities };
+  return quantities.length > 0 ? { message, quantities } : { message };
 }
 
 export type QuantityFormat = (quantity: LogQuantity) => string;
@@ -102,7 +113,7 @@ export function createLog(
   source: string,
   severity: LogSeverity,
   text: string | LogText,
-  event?: LogEvent,
+  event?: Happening | Alteration,
   count?: number
 ): LogEntry {
   return {
@@ -110,7 +121,7 @@ export function createLog(
     source,
     severity,
     ...(typeof text === 'string' ? { message: text } : text),
-    ...(event ? { event } : {}),
+    ...(typeof event === 'string' ? { event } : event),
     ...(count !== undefined ? { count } : {}),
   };
 }

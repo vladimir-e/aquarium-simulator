@@ -19,7 +19,6 @@ import {
   shopSize,
   sizeOf,
   type Action,
-  type ActionType,
   type Colony,
   type ColonySpecies,
   type FishSex,
@@ -36,6 +35,7 @@ import { drawingOf, type Species } from '../draw/catalogue.js';
 import { feedingOf, gramsOf, rationOf, sayFeeding, sayFood, type Feeding } from './feeding.js';
 import { act, actAll, hand, keptAs, percent, picks, type Hand, type Option } from './hand.js';
 import { hasMedia } from './devices.js';
+import type { CareId } from '../terms.js';
 
 const counted = (species: Species, count: number): string => {
   const { one, many } = drawingOf(species);
@@ -141,7 +141,7 @@ const LEAST_FOOD_G = 0.01;
 /** So many rations, told as pinches from one on. */
 const inRations = (rations: number): Feeding => (rations < RATIONS_PER_PINCH ? { type: 'feed', rations } : { type: 'feed', pinches: rations / RATIONS_PER_PINCH });
 
-export const CARE: Record<ActionType, Hand> = {
+export const CARE: Record<CareId, Hand> = {
   feed: hand<Feeding>({
     name: 'Feed',
     start: (state, keeper) => {

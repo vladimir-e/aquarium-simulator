@@ -1,4 +1,4 @@
-import { isRinseWater, MAX_DOSE_ML, MAX_ROOT_TABS } from '../../simulation/index.js';
+import { isRinseWater, MAX_DOSE_ML, MAX_ROOT_TABS, type DeviceId } from '../../simulation/index.js';
 import type { Chore, Schedule, ScheduleEntry } from '../../keeper/index.js';
 import { DAILY, MONTHLY, TRIM_TARGET, VACUUM_SHARE, WEEKLY } from '../../presets/authoring.js';
 
@@ -132,13 +132,18 @@ export function parseScheduleFlag(flag: string, value: string | undefined): Sche
   };
 }
 
+/** The device an act stops, for some hours or for good. */
+const stoppedBy = (action: Chore): DeviceId | null =>
+  action.type === 'cutPower' || (action.type === 'setDevice' && 'enabled' in action.settings && action.settings.enabled === false) ? action.device : null;
+
 /** What befalls a tank once, as against a chore its keeper does. */
 const isEvent = ({ action }: ScheduleEntry): boolean =>
-  action.type === 'switchOff' || action.type === 'rescape' || 'tapKh' in action;
+  stoppedBy(action) !== null || action.type === 'rescape' || 'tapKh' in action;
 
 /** The flag that sets an entry. */
 export function flagOf({ action }: ScheduleEntry): string {
-  if (action.type === 'switchOff') return action.device === 'light' ? 'blackout' : `${action.device}-off`;
+  const stopped = stoppedBy(action);
+  if (stopped) return stopped === 'light' ? 'blackout' : `${stopped}-off`;
   if ('tapKh' in action) return 'rescue';
   return (
     SCHEDULE_FLAG_NAMES.find((flag) => {
@@ -148,9 +153,9 @@ export function flagOf({ action }: ScheduleEntry): string {
   );
 }
 
-/** Whether the days after an entry are worth reading: a chore done once, or an outage with an end. */
+/** Whether the days after an entry are worth reading: a chore done once, or an outage. */
 export const isWatched = (entry: ScheduleEntry): entry is ScheduleEntry & { on: number } =>
-  'on' in entry && (!isEvent(entry) || (entry.action.type === 'switchOff' && entry.action.hours !== undefined));
+  'on' in entry && (!isEvent(entry) || entry.action.type === 'cutPower');
 
 /** The schedule with an event in it, ahead of the chores of its evening and in place of one the same flag set before. */
 export function withEvent(schedule: Schedule, event: ScheduleEntry): Schedule {

@@ -19,6 +19,7 @@ import {
   type PlantSpecies,
   type SimulationState,
   type SubstrateType,
+  isPowered,
 } from '../../index.js';
 import { ANIMALS, HARDSCAPE, PLANTS, type AnimalSpecies, type Stand, type SwimLevel } from '../draw/catalogue.js';
 import { numberOf, random, seedOf, spread } from '../draw/random.js';
@@ -270,11 +271,11 @@ function fitKit({ equipment }: SimulationState, fitted: readonly DeviceId[]): Ki
   const has = (device: Fitted | 'filter'): boolean => equipment[device].enabled || fitted.includes(device);
   const fit = (device: Fitted): Kit['devices'][Fitted] => {
     const own = equipment[device];
-    return has(device) ? { running: own.enabled && (!('isOn' in own) || own.isOn) } : null;
+    return has(device) ? { running: isPowered(own) && (!('isOn' in own) || own.isOn) } : null;
   };
   return {
-    filter: has('filter') ? { type: filter.type, running: filter.enabled } : null,
-    lamp: light.enabled,
+    filter: has('filter') ? { type: filter.type, running: isPowered(filter) } : null,
+    lamp: isPowered(light),
     lid: lid.type !== 'none',
     devices: {
       heater: fit('heater'),

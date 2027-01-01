@@ -11,6 +11,7 @@ import { claimedFloor, floorShare, unitOf } from '../plants/canopy.js';
 import { createLog } from '../core/logging.js';
 import { createPlant, DEFAULT_PLANT_SIZE, isPlantableSize, MIN_PLANTABLE_SIZE } from '../plants/create-plant.js';
 import { disturbBed } from '../equipment/index.js';
+import { done, refused } from './result.js';
 import type { ActionResult, AddPlantAction, RemovePlantAction } from './types.js';
 
 export interface PlantFootprintResult {
@@ -58,23 +59,17 @@ export function addPlant(state: SimulationState, action: AddPlantAction): Action
   const { species, initialSize = DEFAULT_PLANT_SIZE } = action;
 
   // Validate species
-  if (!PLANT_SPECIES_DATA[species]) {
-    return {
-      state,
-      message: `Unknown plant species: ${species}`,
-    };
+  if (!Object.hasOwn(PLANT_SPECIES_DATA, species)) {
+    return refused(state, `Unknown plant species: ${species}`);
   }
 
   if (!isPlantableSize(initialSize)) {
-    return {
-      state,
-      message: `Invalid initial size: ${initialSize}% (must be ${MIN_PLANTABLE_SIZE}–100%)`,
-    };
+    return refused(state, `Invalid initial size: ${initialSize}% (must be ${MIN_PLANTABLE_SIZE}–100%)`);
   }
 
   const footprint = checkPlantFootprint(state.plants, species, state.tank.capacity);
   if (!footprint.ok) {
-    return { state, message: footprint.message };
+    return refused(state, footprint.message);
   }
 
   const plantData = PLANT_SPECIES_DATA[species];
@@ -92,10 +87,7 @@ export function addPlant(state: SimulationState, action: AddPlantAction): Action
     );
   });
 
-  return {
-    state: newState,
-    message: `Added ${plantData.name}`,
-  };
+  return done(newState, `Added ${plantData.name}`);
 }
 
 /**
@@ -111,10 +103,7 @@ export function removePlant(
   // Find the plant
   const plantIndex = state.plants.findIndex((p) => p.id === plantId);
   if (plantIndex === -1) {
-    return {
-      state,
-      message: 'Plant not found',
-    };
+    return refused(state, 'Plant not found');
   }
 
   const plant = state.plants[plantIndex];
@@ -136,8 +125,5 @@ export function removePlant(
     );
   });
 
-  return {
-    state: newState,
-    message: `Removed ${plantData.name}`,
-  };
+  return done(newState, `Removed ${plantData.name}`);
 }

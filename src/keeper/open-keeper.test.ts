@@ -11,7 +11,7 @@ const schedule: Schedule = [
 describe('openKeeper', () => {
   it('tells each chore with whether the tank refused it', () => {
     const onChore = vi.fn();
-    openKeeper(tank, { schedule }, onChore)(tank);
+    openKeeper({ schedule }, onChore)(tank);
     expect(onChore.mock.calls).toEqual([
       [expect.objectContaining({ tick: KEEPER_HOUR, type: 'dose' }), false],
       [expect.objectContaining({ tick: KEEPER_HOUR, type: 'waterChange' }), true],
@@ -19,18 +19,18 @@ describe('openKeeper', () => {
   });
 
   it('does the same chores with nobody to tell', () => {
-    const tended = openKeeper(tank, { schedule })(tank);
+    const tended = openKeeper({ schedule })(tank);
     expect(tended.resources.nitrate).toBeGreaterThan(tank.resources.nitrate);
-    expect(tended.resources).toEqual(openKeeper(tank, { schedule }, vi.fn())(tank).resources);
+    expect(tended.resources).toEqual(openKeeper({ schedule }, vi.fn())(tank).resources);
   });
 
   it('refuses an hour no day has', () => {
-    for (const hour of [-1, 24, 7.5, NaN]) expect(() => openKeeper(tank, { schedule, hour })).toThrow(RangeError);
+    for (const hour of [-1, 24, 7.5, NaN]) expect(() => openKeeper({ schedule, hour })).toThrow(RangeError);
   });
 
   it('refuses a period no chore can keep', () => {
     for (const every of [0, -7, 1.5, NaN]) {
-      expect(() => openKeeper(tank, { schedule: [{ every, action: { type: 'topOff' } }] })).toThrow(RangeError);
+      expect(() => openKeeper({ schedule: [{ every, action: { type: 'topOff' } }] })).toThrow(RangeError);
     }
   });
 });

@@ -15,6 +15,7 @@ import { produce } from 'immer';
 import type { Effect } from '../core/effects.js';
 import type { SimulationState } from '../state.js';
 import { isScheduleActive } from '../core/schedule.js';
+import { isPowered } from './power.js';
 import { getPpm } from '../resources/index.js';
 
 // ============================================================================
@@ -66,14 +67,14 @@ export interface Co2GeneratorUpdateResult {
 }
 
 /**
- * Process CO2 generator: if enabled and schedule is active, inject CO2.
+ * Process CO2 generator: if powered and schedule is active, inject CO2.
  * Returns effects and whether the generator is currently on.
  */
 export function co2GeneratorUpdate(state: SimulationState): Co2GeneratorUpdateResult {
   const { co2Generator } = state.equipment;
   const hourOfDay = state.tick % 24;
 
-  if (!co2Generator.enabled) {
+  if (!isPowered(co2Generator)) {
     return { effects: [], isOn: false };
   }
 

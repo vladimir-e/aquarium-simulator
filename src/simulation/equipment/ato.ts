@@ -5,6 +5,7 @@
 
 import type { Effect } from '../core/effects.js';
 import type { SimulationState } from '../state.js';
+import { isPowered } from './power.js';
 import { addTapWater, BLENDED } from '../core/blending.js';
 
 /**
@@ -14,8 +15,8 @@ import { addTapWater, BLENDED } from '../core/blending.js';
 export const WATER_LEVEL_THRESHOLD = 0.99;
 
 /** Litres the ATO adds this tick: back to full once the level has dropped past its threshold. */
-export function atoRefill({ enabled }: SimulationState['equipment']['ato'], water: number, capacity: number): number {
-  return enabled && water < capacity * WATER_LEVEL_THRESHOLD ? capacity - water : 0;
+export function atoRefill(ato: SimulationState['equipment']['ato'], water: number, capacity: number): number {
+  return isPowered(ato) && water < capacity * WATER_LEVEL_THRESHOLD ? capacity - water : 0;
 }
 
 export function atoUpdate({ resources, environment, equipment, tank }: SimulationState): Effect[] {

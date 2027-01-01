@@ -1,4 +1,4 @@
-import { HEALTHY_CONDITION } from '../../index.js';
+import { HEALTHY_CONDITION, isPowered } from '../../index.js';
 import { severityOf, sideOut, type Edges, type Severity } from '../bands/bands.js';
 import { deedsOf, type Deed } from '../hands/record.js';
 import { BACTERIA, CONDITIONS, GAUGES, say, shown, type GaugeId } from '../bands/gauges.js';
@@ -139,7 +139,7 @@ export function marksOf(tank: Pick<LabTank, 'state' | 'history' | 'done'>, days:
   return marks;
 }
 
-/** A stretch of hours the filter stood still in. */
+/** A stretch of hours the filter stood still in, until it ran again or to now. */
 export interface Stop {
   from: number;
   until: number;
@@ -150,13 +150,12 @@ export const FILTERED: readonly GaugeId[] = ['freeAmmonia', 'ammonia', 'nitrite'
 
 /** All of them, where it ever ran. */
 export function filterStops({ state, history: { ticks, readings } }: Pick<LabTank, 'state' | 'history'>, days: number = RECORDED_DAYS): Stop[] {
-  const flows = [...ticks.map((tick, i) => ({ tick, runs: readings.filter_flow[i]! > 0 })), { tick: state.tick, runs: state.equipment.filter.enabled }].filter(({ tick }) => tick >= state.tick - days * DAY);
+  const flows = [...ticks.map((tick, i) => ({ tick, runs: readings.filter_flow[i]! > 0 })), { tick: state.tick, runs: isPowered(state.equipment.filter) }].filter(({ tick }) => tick >= state.tick - days * DAY);
   const stops: Stop[] = [];
   flows.forEach(({ tick, runs }, i) => {
-    if (runs) return;
     const last = stops.at(-1);
     if (last && flows[i - 1] && !flows[i - 1]!.runs) last.until = tick;
-    else stops.push({ from: tick, until: tick });
+    else if (!runs) stops.push({ from: tick, until: tick });
   });
   return flows.some(({ runs }) => runs) ? stops : [];
 }
