@@ -3,14 +3,13 @@
  * store of nutrients a root feeder draws on.
  */
 
-import type { LoneCause } from '../core/causes.js';
-import type { Effect } from '../core/effects.js';
+import { moved, type Effect } from '../core/effects.js';
 import type { Resources, SimulationState } from '../state.js';
-import { mapNutrients, ZERO_NUTRIENTS, type Nutrient, type NutrientVector } from '../core/nutrients.js';
+import { mapNutrients, ZERO_NUTRIENTS, type NutrientVector } from '../core/nutrients.js';
 import { MG_PER_G, N_TO_NO3_MASS_RATIO } from '../core/chemistry.js';
 import { hourlyDraw, monodFactor } from '../core/kinetics.js';
 import { getKhMass, getMassFromPpm } from '../resources/helpers.js';
-import { BED_NUTRIENT_KEYS, emptyOf, STOCKS, type BedNutrientKey, type KeptIn } from '../resources/index.js';
+import { BED_NUTRIENT_KEYS, emptyOf, STOCKS, type KeptIn } from '../resources/index.js';
 import { portion, type Organics } from '../core/organics.js';
 
 /** Fraction of what the water holds that a bed with every site free takes up per hour: hardness on aqua soil, phosphate on any. */
@@ -296,22 +295,19 @@ export function substrateUpdate({ resources, equipment: { substrate }, tank }: S
       }
     : {};
   const leaked = calculateBedLeak(substrate.nutrients);
-
-  const moved = (resource: 'kh' | 'gh' | Nutrient | BedNutrientKey | 'bedHardness', delta: number, cause: LoneCause): Effect[] =>
-    delta !== 0 ? [{ resource, delta, cause }] : [];
   return [
     ...BED_NUTRIENT_KEYS.flatMap((stock) => {
       const n = STOCKS[stock].nutrient.of;
       const taken = bound[n] ?? 0;
       return [
-        ...moved(n, leaked[n], 'substrate-leak'),
-        ...moved(stock, -leaked[n], 'substrate-leak'),
-        ...moved(n, -taken, 'substrate-binding'),
-        ...moved(stock, taken, 'substrate-binding'),
+        ...moved(n, leaked[n], { cause: 'substrate-leak' }),
+        ...moved(stock, -leaked[n], { cause: 'substrate-leak' }),
+        ...moved(n, -taken, { cause: 'substrate-binding' }),
+        ...moved(stock, taken, { cause: 'substrate-binding' }),
       ];
     }),
-    ...moved('kh', -uptake, 'substrate-buffer'),
-    ...moved('gh', -uptake, 'substrate-buffer'),
-    ...moved('bedHardness', uptake, 'substrate-buffer'),
+    ...moved('kh', -uptake, { cause: 'substrate-buffer' }),
+    ...moved('gh', -uptake, { cause: 'substrate-buffer' }),
+    ...moved('bedHardness', uptake, { cause: 'substrate-buffer' }),
   ];
 }

@@ -110,7 +110,7 @@ export function landCells(
 type Settled = Pick<Nitrifiers, 'water' | 'temperature' | 'colonies' | 'quarters'>;
 
 /** One colony's hour, in bacteria units. */
-export interface ColonyHour {
+export interface NitrifierHour {
   key: ColonyKey;
   growth: number;
   death: number;
@@ -127,7 +127,7 @@ export interface ColonyHour {
 export function colonyHour(
   { oxygen, inhibitors, utilization }: Pick<Nitrified, 'oxygen' | 'inhibitors' | 'utilization'>,
   { water, temperature, colonies, quarters }: Settled
-): ColonyHour[] {
+): NitrifierHour[] {
   const seeding = calculateSeeding(water);
   return GUILDS.flatMap((guild) => {
     const held = mapHabitats((habitat) => guildIn(colonies, guild, habitat));

@@ -18,7 +18,7 @@ import { dailyLightIntegral, getLightOutput, lampOutput, parAtFloor, scheduledLi
 import { isPowered } from './equipment/power.js';
 import { getPowerheadFlow } from './equipment/powerhead.js';
 import { calculateSurface } from './equipment/surface.js';
-import { readPlantLight, type FloorLight, type PlantLight } from './plants/index.js';
+import { readPlantLight, type FloorLight, type PlantLight } from './plants/canopy.js';
 import { gasSaturation, type Gas } from './systems/gas-exchange.js';
 
 /** The light in the tank, from the lamp down to every leaf. */
@@ -29,8 +29,8 @@ export interface TankLight {
   lamp: number;
   /** What the water and the blooms take from it on the way down. */
   loss: LightLoss;
-  /** At each plant's height, in `plants` order. */
-  plants: PlantLight[];
+  /** At each plant's height, by the plant's id. */
+  plants: Record<string, PlantLight>;
   /** Over each bloom's habitat. */
   blooms: Record<AlgaeKind, BloomLight>;
 }

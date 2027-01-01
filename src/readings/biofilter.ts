@@ -9,7 +9,7 @@ import {
   nitrifyAtRest,
   nitrifyTank,
   poolShares,
-  secondStep,
+  SECOND_STEP,
   unionizedAmmoniaFraction,
   type Hour,
   type Nitrifier,
@@ -57,7 +57,7 @@ export function isCycled(state: SimulationState, hour: Hour): boolean {
   const { capacity } = nitrifyTank(afterBreath, conditions, oxygen);
   const turnover = (kind: Nitrifier): number => getPpm(sum(Object.values(capacity[kind])), water);
   const ofAmmonia = sum(AMMONIA_OXIDISERS.map(turnover));
-  const ofNitrite = turnover('nob') + sum(AMMONIA_OXIDISERS.map((kind) => turnover(kind) * secondStep(kind)));
+  const ofNitrite = turnover('nob') + sum(AMMONIA_OXIDISERS.map((kind) => turnover(kind) * SECOND_STEP[kind]));
   if (Math.min(ofAmmonia, ofNitrite) < LEAST_TURNOVER_PPM) return false;
 
   const load = ammoniaLoad(hour);

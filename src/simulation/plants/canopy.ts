@@ -236,6 +236,20 @@ export function lightAtHeight(
   };
 }
 
+/**
+ * Every plant's light, by its id, where this much of it lands at the floor
+ * through water and blooms that take this `loss`. One O(N²) canopy pass.
+ */
+export function readPlantLight(
+  { plants, tank: { capacity } }: Pick<SimulationState, 'plants' | 'tank'>,
+  floor: FloorLight,
+  loss: LightLoss
+): Record<string, PlantLight> {
+  const depth = calculateTankHeight(capacity);
+  const canopies = canopyLight(plants, capacity, loss);
+  return Object.fromEntries(plants.map((plant, i) => [plant.id, lightAtHeight(unitOf(plant), canopies[i], floor, depth)]));
+}
+
 /** Floor the planting claims, cm²: the footprint every unit has once it is grown. */
 export function claimedFloor(plants: readonly Pick<Plant, 'species'>[]): number {
   return plants.reduce((sum, plant) => sum + growthFormOf(plant.species).footprintCm2, 0);

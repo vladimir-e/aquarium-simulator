@@ -7,7 +7,7 @@
 import { NH3_TO_NO2_MASS_RATIO } from '../core/chemistry.js';
 import { monodFactor, thermalPace, type ThermalPace } from '../core/kinetics.js';
 import { unionizedAmmoniaFraction } from '../core/acid-base.js';
-import type { AmmoniaOxidiser, Nitrifier } from '../resources/index.js';
+import { mapNitrifiers, type AmmoniaOxidiser, type Nitrifier } from '../resources/index.js';
 import { ACID_SLOPE, NITRIFIER_THERMAL, NITRIFIER_TRAITS, SURVIVAL_OXYGEN_HALF_SATURATION, type NitrifierTraits } from './nitrifiers.js';
 
 /**
@@ -81,11 +81,11 @@ export function nitrifierGrowthInhibition(
 export const survivalOxygenFactor = (oxygen: number): number =>
   monodFactor(oxygen, SURVIVAL_OXYGEN_HALF_SATURATION);
 
-/** mg of NO₂⁻ a kind can carry on itself for each mg of NH₃ it can oxidise. */
-export function secondStep(kind: Nitrifier): number {
+/** mg of NO₂⁻ each kind can carry on itself for each mg of NH₃ it can oxidise. */
+export const SECOND_STEP: Readonly<Record<Nitrifier, number>> = mapNitrifiers((kind) => {
   const { nitriteShare = 0 }: NitrifierTraits = NITRIFIER_TRAITS[kind];
   return NH3_TO_NO2_MASS_RATIO * nitriteShare;
-}
+});
 
 /**
  * Total ammonia, ppm, at which a kind runs at half rate in water this acid and

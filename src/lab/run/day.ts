@@ -125,8 +125,8 @@ export function faredFrom(state: SimulationState, keeper: Keeper): FaredHour {
   for (const { found: { species, id, budget }, hour, food, carrion, vitality, hunted } of livestock.fish) {
     fared(species, id, vitality, { grew: hour.fish.budget.structure / budget.structure - 1, ate: ateOf({ food, carrion }), preyed: -Math.expm1(-hunted) });
   }
-  for (const { found, vitality, eaten, losses } of livestock.colonies) {
-    fared(found.species, found.species, vitality, { ate: ateOf(eaten), preyed: losses.caught * headCount(found) });
+  for (const { found, vitality, eaten, caught } of livestock.colonies) {
+    fared(found.species, found.species, vitality, { ate: ateOf(eaten), preyed: caught * headCount(found) });
   }
   for (const { found: { species, id }, vitality } of flora.plants) fared(species, id, vitality);
   return { tick: state.tick + 1, fares };

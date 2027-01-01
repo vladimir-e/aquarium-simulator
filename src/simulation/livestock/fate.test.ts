@@ -68,7 +68,7 @@ function health(fish: Fish[], water: ResourceOverrides = {}, clutches: Clutch[] 
 }
 
 /** What a fish leaves dead after the hour: its body and gut as the hour leaves them. */
-function remainsOf(fish: Fish): Organics {
+function leftOf(fish: Fish): Organics {
   const { fish: after } = hourOf(fish);
   return addOrganics(portion(FISH_COMPOSITION, fishOrganics(after)), after.gut);
 }
@@ -87,9 +87,9 @@ describe('a fish’s hour', () => {
 
     expect(light.survivingFish).toHaveLength(0);
     expect(light.deadFishNames).toHaveLength(1);
-    expect(light.remains).toEqual(organicsCloseTo(remainsOf(small), 12));
-    expect(heavy.remains).toEqual(organicsCloseTo(remainsOf(big), 12));
-    expect(full.remains).toEqual(organicsCloseTo(remainsOf(fed), 12));
+    expect(light.remains).toEqual(organicsCloseTo(leftOf(small), 12));
+    expect(heavy.remains).toEqual(organicsCloseTo(leftOf(big), 12));
+    expect(full.remains).toEqual(organicsCloseTo(leftOf(fed), 12));
     expect(full.remains.carbon).toBeGreaterThan(light.remains.carbon);
   });
 
@@ -109,7 +109,7 @@ describe('a fish’s hour', () => {
 
   it('labels a death mostly of age damage as old age too', () => {
     const frail = fishRecord({ health: 0.01, budget: { ...fishRecord().budget, hazard: 1e-3 } });
-    expect(health([frail], {}).deadFishNames).toEqual(['Neon Tetra (old age)']);
+    expect(health([frail]).deadFishNames).toEqual(['Neon Tetra (old age)']);
   });
 
   it('labels a death mostly of starvation as starved', () => {
@@ -129,8 +129,8 @@ describe('a fish’s hour', () => {
     const grown = fishRecord({ id: 'dying', health: 0.001, gut: ofFood(0.001), sex: 'female' });
     const dying = { ...grown, budget: { ...grown.budget, broodBuffer: 0.002 } };
     const result = health([dying], { oxygen: 0 }, [brood('dying', 30)]);
-    expect(result.remains).toEqual(organicsCloseTo(addOrganics(remainsOf(dying), portion(FISH_COMPOSITION, clutchOrganics(brood('dying', 30)))), 12));
-    expect(remainsOf(dying).grams).toBeGreaterThan(remainsOf(grown).grams + 0.0019);
+    expect(result.remains).toEqual(organicsCloseTo(addOrganics(leftOf(dying), portion(FISH_COMPOSITION, clutchOrganics(brood('dying', 30)))), 12));
+    expect(leftOf(dying).grams).toBeGreaterThan(leftOf(grown).grams + 0.0019);
   });
 });
 
@@ -168,7 +168,7 @@ describe('a hunted fish', () => {
 
     expect(result.deadFishNames).toEqual(['Neon Tetra (eaten)']);
     expect(addOrganics(gained(result, big), gained(result, bigger))).toEqual(
-      organicsCloseTo(scaleOrganics(remainsOf(prey), caught), 12)
+      organicsCloseTo(scaleOrganics(leftOf(prey), caught), 12)
     );
     const clears = (hunter: Fish): number => clearance(fishLength(prey), hunterOf(hunter, REFERENCE));
     expect(gained(result, bigger).grams / gained(result, big).grams).toBeCloseTo(clears(bigger) / clears(big), 8);
@@ -180,7 +180,7 @@ describe('a hunted fish', () => {
     const stuffed = { ...hungry, gut: ofFood(2 * gutCapacity(hungry, REFERENCE)) };
     const full = health([doomed, stuffed]);
     expect(full.survivingFish[0].gut).toEqual(hourOf(stuffed).fish.gut);
-    expect(full.remains).toEqual(organicsCloseTo(remainsOf(doomed), 12));
+    expect(full.remains).toEqual(organicsCloseTo(leftOf(doomed), 12));
   });
 
   it('feeds the brood an eaten mother carried to her hunters with her', () => {
@@ -199,13 +199,13 @@ describe('a hunted fish', () => {
     const result = health([doomed, dying, surviving]);
     expect(result.survivingFish.map(({ id }) => id)).toEqual(['surviving']);
     expect(gained(result, surviving).grams).toBeCloseTo(both, 12);
-    expect(gained(result, surviving).grams + result.remains.grams).toBeCloseTo(remainsOf(doomed).grams + remainsOf(dying).grams, 12);
+    expect(gained(result, surviving).grams + result.remains.grams).toBeCloseTo(leftOf(doomed).grams + leftOf(dying).grams, 12);
   });
 
   it('is left to rot whole when what kills it is not its hunters', () => {
     const starved = { ...fry, health: 0.001, budget: { ...fry.budget, reserve: 0 } };
     const result = health([starved, guppy('hunter', 80)]);
     expect(result.deadFishNames).toEqual(['Neon Tetra (starved)']);
-    expect(result.remains).toEqual(organicsCloseTo(remainsOf(starved), 12));
+    expect(result.remains).toEqual(organicsCloseTo(leftOf(starved), 12));
   });
 });

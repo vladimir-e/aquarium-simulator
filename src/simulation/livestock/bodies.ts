@@ -127,16 +127,14 @@ function layBroods(draft: SimulationState): number {
     const females = ready.filter((f) => f.species === species);
     const males = draft.fish.filter((f) => f.species === species && f.sex === 'male');
     const result = brood(females, males);
-    if (sum(result.offspring) === 0) continue;
+    if (result.females.every(({ offspring }) => offspring === 0)) continue;
     const fathers = males.filter(paysTowardBrood);
 
-    females.forEach((female, i) => {
-      female.budget = result.females[i];
-      if (result.offspring[i] > 0) layClutch(draft, female, fathers, result.offspring[i]);
-    });
-    males.forEach((male, i) => {
-      male.budget = result.males[i];
-    });
+    for (const { parent, budget, offspring } of result.females) {
+      parent.budget = budget;
+      if (offspring > 0) layClutch(draft, parent, fathers, offspring);
+    }
+    for (const { parent, budget } of result.males) parent.budget = budget;
     milt += result.milt;
   }
   return milt;

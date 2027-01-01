@@ -78,7 +78,7 @@ export { guildIn, guildPopulation, kindPopulation, stockHeld } from './resources
 export { calciteSaturation, getPh, inorganicCarbon, usableCarbon } from './core/carbonate.js';
 export { freeAmmoniaPpm, unionizedAmmoniaFraction } from './core/acid-base.js';
 export { nitrifyAtRest, nitrifyTank } from './systems/nitrogen-cycle.js';
-export { secondStep } from './systems/nitrifier-pace.js';
+export { SECOND_STEP } from './systems/nitrifier-pace.js';
 export { lostShare, poolShares } from './systems/decomposition.js';
 export { calculateEvaporationRatePerDay } from './systems/evaporation.js';
 export { alertLines } from './livestock/tolerance.js';

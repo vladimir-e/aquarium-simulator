@@ -35,7 +35,7 @@ import { freshTank } from '../grow/fresh.js';
 import { carryOn, lifeOf } from '../hands/keeping.js';
 import { hungerOf, memberOf, tollOn } from '../lenses/condition.js';
 import { HARM_AT, LEAF_PLACES, ORGANS } from '../lenses/harms.js';
-import { isEdged, lightOf, limitsOf, type Limit } from '../lenses/limits.js';
+import { isEdged, lightOn, limitsOf, type Limit } from '../lenses/limits.js';
 import { speciesHeld } from '../lenses/species.js';
 import { HARMS, HELPS } from '../lenses/tolls.js';
 import { REPAIR } from '../run/day.js';
@@ -349,11 +349,11 @@ describe('what a species can stand', () => {
 
 it('the light on its way to a leaf ends at what the leaf stands in', () => {
   const { state } = ARK;
-  state.plants.forEach((_, at) => {
-    const steps = lightSteps(state, at);
+  state.plants.forEach(({ id }) => {
+    const steps = lightSteps(state, id);
     const lamp = state.equipment.light.par;
     expect(steps[0]!.par).toBe(lamp);
-    expect(Math.abs(steps.at(-1)!.par - lightOf(state)[at]!.par)).toBeLessThan(lamp * 0.03);
+    expect(Math.abs(steps.at(-1)!.par - lightOn(state, id).par)).toBeLessThan(lamp * 0.03);
   });
-  expect(Object.keys(lightOf(state)[0]!.path.blooms).sort()).toEqual(Object.keys(ALGAE).sort());
+  expect(Object.keys(lightOn(state, state.plants[0]!.id).path.blooms).sort()).toEqual(Object.keys(ALGAE).sort());
 });

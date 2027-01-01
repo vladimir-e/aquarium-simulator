@@ -42,11 +42,6 @@ export const mapNitrifiers = <T>(value: (kind: Nitrifier) => T): Record<Nitrifie
   nob: value('nob'),
 });
 
-export const mapOxidisers = <T>(value: (kind: AmmoniaOxidiser) => T): Record<AmmoniaOxidiser, T> => ({
-  nitrosomonas: value('nitrosomonas'),
-  comammox: value('comammox'),
-});
-
 /** One kind's whole population, every habitat together. */
 export const kindPopulation = (colonies: Colonies, kind: Nitrifier): number =>
   sum(HABITATS.map((habitat) => colonies[COLONY_KEYS[habitat][kind]]));

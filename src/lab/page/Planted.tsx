@@ -6,7 +6,7 @@ import { linear, polygon, type Pen, type Point } from '../draw/pen.js';
 import { uncapital } from '../figures.js';
 import { memberOf } from '../lenses/condition.js';
 import { HARM_AT, readingBehind } from '../lenses/harms.js';
-import { lightOf, livesOn } from '../lenses/limits.js';
+import { lightOn, livesOn } from '../lenses/limits.js';
 import { lampLit } from '../scene/scene.js';
 import { useLab } from '../tank/context.js';
 import { showsNight } from '../tank/lab.js';
@@ -32,8 +32,8 @@ function useLit(state: SimulationState): boolean {
 const TAKES = 0.01;
 
 /** The lamp's light on its way to a leaf, by day or as it will be: what is left of it past everything that takes some. */
-export function lightSteps(state: SimulationState, at: number, isLit = true): Step[] {
-  const { path } = lightOf(state)[at]!;
+export function lightSteps(state: SimulationState, id: string, isLit = true): Step[] {
+  const { path } = lightOn(state, id);
   const { light } = state.equipment;
   let par = isPowered(light) ? light.par : 0;
   const steps: Step[] = [{ par, says: isLit ? 'PAR at the lamp' : 'PAR while it burns' }];
@@ -73,10 +73,10 @@ export const LARGE: Layout = { width: WIDE, height: 336, across: 390, ground: 26
 const UNLIT = 0.3;
 
 /** Its lamp and its light, spent on the way down, and the plant cleared in it. */
-function Scene({ species, state, at, levels, label, layout }: { species: PlantSpecies; state: SimulationState; at: number; levels: PlantLevels; label: string; layout: Layout }): ReactElement {
+function Scene({ species, state, id, levels, label, layout }: { species: PlantSpecies; state: SimulationState; id: string; levels: PlantLevels; label: string; layout: Layout }): ReactElement {
   const { width, height, across, ground, deep, lamp: { y: top, half: most }, steps: [first, apart], fine } = layout;
   const isLit = useLit(state);
-  const steps = lightSteps(state, at, isLit);
+  const steps = lightSteps(state, id, isLit);
   const lamp = steps[0]!.par;
   const inch = inchOf(species, layout);
   const crown = ground - PLANTS[species].height * inch * 0.86;
@@ -167,16 +167,14 @@ interface Plant {
   label: string;
 }
 
-const placeIn = (tank: LabTank, species: PlantSpecies): number => tank.state.plants.findIndex(({ id }) => id === memberOf(tank, species));
-
 /** A plant cleared, the width of the page, under its lamp. */
 export function PlantSpecimen({ species, tank, body, label, onGo }: Plant & { onGo: (place: Place) => void }): ReactElement {
-  const at = placeIn(tank, species);
+  const id = memberOf(tank, species)!;
   const isLit = useLit(tank.state);
   return (
     <div className="specimen" style={{ height: LARGE.height }}>
-      <Scene {...{ species, at, label }} state={tank.state} levels={body.levels} layout={LARGE} />
-      <Leaders told={namedOn(species, tank, body, body.levels, lightOf(tank.state)[at]!.par, isLit)} height={LARGE.height} onGo={onGo} />
+      <Scene {...{ species, id, label }} state={tank.state} levels={body.levels} layout={LARGE} />
+      <Leaders told={namedOn(species, tank, body, body.levels, lightOn(tank.state, id).par, isLit)} height={LARGE.height} onGo={onGo} />
     </div>
   );
 }
@@ -186,7 +184,7 @@ export function SmallPlant({ species, tank, body, label, onOpen }: Plant & { onO
   const reserve = body.rows.find(({ mark }) => mark === 'reserve')!;
   return (
     <button className="specimen small" style={{ width, height }} onClick={onOpen} aria-label={`${label}. Clear it large`}>
-      <Scene {...{ species, label }} at={placeIn(tank, species)} state={tank.state} levels={body.levels} layout={SMALL} />
+      <Scene {...{ species, label }} id={memberOf(tank, species)!} state={tank.state} levels={body.levels} layout={SMALL} />
       <svg width={width} height={height} aria-hidden="true">
         <g data-wrong={body.levels.stain === 'base' || undefined}>
           <path className="halo" d={`M${across} ${ground - 5}L78 ${height - 18}`} />

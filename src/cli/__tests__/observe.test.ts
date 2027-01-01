@@ -83,7 +83,7 @@ describe('renderObserve', () => {
     const light = (state: SimulationState): string => line(observe(state), '**Light**');
     const { opened, conditions } = runHour(planted);
     const day = dailyLightIntegral(opened.lightByHour);
-    const need = conditions.light.plants[0].substrateEdge;
+    const need = conditions.light.plants[opened.plants[0].id].substrateEdge;
 
     expect(day).toBeGreaterThan(need);
     expect(light(planted)).toContain(`daily ${day.toFixed(2)} mol/m²/d (need ${need.toFixed(2)})`);

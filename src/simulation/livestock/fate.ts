@@ -42,7 +42,7 @@ export interface JudgedFish extends FishResponse, Stalked {
 }
 
 /** One hour of a fish's health and survival: it dies when its health reaches 0 or its survival falls below its draw. */
-export function judgeFish<F extends FishResponse & Stalked>(fish: F, tank: AnimalTank): F & JudgedFish {
+export function judgeFish(fish: FishResponse & Stalked, tank: AnimalTank): JudgedFish {
   const { found, hour, food, carrion, hunted } = fish;
   const vitality = computeFishVitality(found, hour, tank);
   const after: Fish = {

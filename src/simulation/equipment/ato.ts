@@ -3,7 +3,7 @@
  * drops past a threshold.
  */
 
-import type { Effect } from '../core/effects.js';
+import { moved, type Effect } from '../core/effects.js';
 import type { SimulationState } from '../state.js';
 import { isPowered } from './power.js';
 import { addTapWater, BLENDED } from '../core/blending.js';
@@ -23,8 +23,5 @@ export function atoUpdate({ resources, environment, equipment, tank }: Simulatio
   const refill = atoRefill(equipment.ato, resources.water, tank.capacity);
   if (refill <= 0) return [];
   const filled = addTapWater(resources, environment, refill);
-  return BLENDED.flatMap((resource) => {
-    const delta = filled[resource] - resources[resource];
-    return delta === 0 ? [] : [{ resource, delta, cause: 'ato' }];
-  });
+  return BLENDED.flatMap((resource) => moved(resource, filled[resource] - resources[resource], { cause: 'ato' }));
 }

@@ -4,6 +4,7 @@ import { createSimulation } from '../../create-simulation.js';
 import type { Colony, Fish, SimulationState } from '../../state.js';
 import { ZERO_TOXINS } from '../toxins.js';
 import type { Cause } from '../../core/causes.js';
+import type { Effect } from '../../core/effects.js';
 import { addOrganics, NO_ORGANICS, portion } from '../../core/organics.js';
 import { calciteSaturation } from '../../core/carbonate.js';
 import { getGhMass, getKhMass } from '../../resources/helpers.js';
@@ -59,6 +60,10 @@ function run(state: SimulationState, hours: number): SimulationState {
   for (let hour = 0; hour < hours; hour++) running = tick(running);
   return running;
 }
+
+/** Grams of dead animals an hour left lying. */
+const bodiesIn = (effects: readonly Effect[]): number =>
+  sum(effects.flatMap((effect) => (effect.cause === 'colony-death' && effect.resource === 'carrion' ? [effect.delta.grams] : [])));
 
 const heads = (state: SimulationState): number => headCount(state.colonies[0]);
 const fed = (species: ColonySpecies, count: number): Colony => ({ ...stockColony(species, count), gut: ofFood(1e-4 * count) });
@@ -266,10 +271,15 @@ describe('old age', () => {
     expect(ageingRate('nerite', 2 * tau)).toBeCloseTo(2 * ageingRate('nerite', tau), 15);
   });
 
-  it('costs a colony of any size the same share', () => {
-    for (const count of [10, 1000]) {
-      const [{ losses, pace }] = runHour(tank([stockColony('amano_shrimp', count)])).livestock.colonies;
-      expect(losses.aged).toBeCloseTo(hourlyDraw(ageingRate('amano_shrimp', pace.tau)), 12);
+  it('leaves the same share of a colony of any size lying, to the nearest whole animals', () => {
+    for (const count of [1e4, 2e4]) {
+      const { colonies, effects } = runHour(tank([stockColony('pest_snail', count)])).livestock;
+      const [{ next, pace, vitality }] = colonies;
+      expect(vitality.newCondition).toBe(100);
+      const dead = (bodiesIn(effects) * headCount(next!)) / colonyOrganics(next!).grams;
+      const due = count * hourlyDraw(ageingRate('pest_snail', pace.tau));
+      expect(due).toBeGreaterThan(3);
+      expect(Math.abs(dead - due)).toBeLessThan(1);
     }
   });
 });
@@ -314,11 +324,7 @@ describe('animals dying whole', () => {
     expect(left).toBeLessThan(1000);
     expect(left).toBeCloseTo(Math.round(left), 8);
     const fed = colonyOrganics(colony).grams + sum(Object.values(eaten).map(({ grams }) => grams));
-    const bodies = sum(
-      hour.effects.flatMap((effect) =>
-        effect.cause === 'colony-death' && effect.resource === 'carrion' ? [effect.delta.grams] : []
-      )
-    );
+    const bodies = bodiesIn(hour.effects);
     const fishGut = end.fish[0].gut.grams - hour.fish[0].hour.fish.gut.grams;
     expect(colonyOrganics(next!).grams + bodies + fishGut).toBeCloseTo(fed, 10);
   });
@@ -436,8 +442,8 @@ describe('fish hunting a colony', () => {
         draft.resources.food = NO_ORGANICS;
       })
     );
-    const { taken, losses } = hour.colonies[0];
-    expect(losses.caught).toBe(0);
+    const { taken, caught } = hour.colonies[0];
+    expect(caught).toBe(0);
     expect(taken.grams).toBeGreaterThan(0);
     expect(end.fish[0].gut.grams).toBeCloseTo(taken.grams, 12);
   });
@@ -465,11 +471,11 @@ describe('fish hunting a colony', () => {
         breathed
       ).colonies[0];
     const [woken, aired, stifled] = [at(0, 8), at(8, 8), at(8, 0)];
-    expect(aired.losses.caught).toBeGreaterThan(0);
+    expect(aired.caught).toBeGreaterThan(0);
     expect(aired.taken.grams).toBeGreaterThan(0);
-    expect(woken.losses.caught).toBeCloseTo(aired.losses.caught, 12);
+    expect(woken.caught).toBeCloseTo(aired.caught, 12);
     expect(woken.taken.grams).toBeCloseTo(aired.taken.grams, 12);
-    expect(stifled.losses.caught).toBe(0);
+    expect(stifled.caught).toBe(0);
     expect(stifled.taken.grams).toBe(0);
   });
 

@@ -69,7 +69,7 @@ function perSpecies<T>(read: (species: PlantSpecies) => T): (species: PlantSpeci
 /** Every plant, in `plants` order. */
 export function plantUnits(
   { plants, resources }: { plants: readonly Plant[]; resources: Resources },
-  light: readonly PlantLight[],
+  light: TankLight['plants'],
   pools: TankPools
 ): PlantUnit[] {
   const speciesHour = perSpecies((species) => ({
@@ -77,17 +77,18 @@ export function plantUnits(
     pace: floraPace(plantTraits(species), resources.temperature),
     draws: poolDraws(pools, plantFeeder(species)),
   }));
-  return plants.map((found, i) => {
+  return plants.map((found) => {
     const { traits, pace, draws } = speciesHour(found.species);
     const p = unitParams(found);
+    const leafLight = light[found.id];
     return {
       found,
-      light: light[i],
+      light: leafLight,
       traits,
       p,
       pace,
       room: growthTaper(sizeOf(found)),
-      fixer: plantFixer(found, p, light[i].par, pace),
+      fixer: plantFixer(found, p, leafLight.par, pace),
       request: { asked: storeRequest(found.budget, p, pace.supply), draws },
     };
   });

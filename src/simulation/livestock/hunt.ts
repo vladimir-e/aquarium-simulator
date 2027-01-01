@@ -23,7 +23,7 @@ export interface FishHunter extends Hunter {
 export const fishHunter = (fish: Fish, pace: Pick<Pace, 'supply' | 'omega'>): FishHunter => ({ id: fish.id, ...hunterOf(fish, pace) });
 
 /** What one hunter clears of some prey in an hour: its weight on the catch. */
-export interface Bite {
+interface Bite {
   /** The fish's id. */
   hunter: string;
   /** L */
@@ -76,7 +76,7 @@ export function survivorsCatch({ bodies, bites }: Kill, living: ReadonlySet<stri
 }
 
 /** A fish with the pace its gut runs at. */
-export interface Eater {
+interface Eater {
   fish: Fish;
   pace: Pace;
 }

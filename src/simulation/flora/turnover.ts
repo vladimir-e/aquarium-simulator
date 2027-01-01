@@ -21,7 +21,7 @@ import type { VitalityResult } from '../systems/vitality.js';
 import type { OpenBloom, OpenPlant } from './feeding.js';
 
 /** One of them with its budget's hour run. */
-export type Lived<Opened extends OpenPlant | OpenBloom> = Opened & { step: FloraStep };
+export type Lived<Unit extends OpenPlant | OpenBloom> = Unit & { step: FloraStep };
 
 interface Judged {
   vitality: VitalityResult;

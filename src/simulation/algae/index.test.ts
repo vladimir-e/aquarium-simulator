@@ -20,7 +20,7 @@ import { dailyLightIntegral } from '../equipment/light.js';
 import { dailyLightEdge } from '../systems/flora.js';
 import { formHalfSaturations, poolDraws, NUTRIENT_DEMAND } from '../systems/nutrients.js';
 import { floraNutrients, stocked, type FloraState } from '../systems/flora-budget.js';
-import type { CarbonFixer } from '../systems/photosynthesis.js';
+import { photosynthateOf, type CarbonFixer } from '../systems/photosynthesis.js';
 import { bloomParams } from '../flora/params.js';
 import { PLANT_SPECIES_DATA, plantTraits, type PlantSpecies } from '../plants/species.js';
 import { getPlantPower } from '../systems/plant-power.js';
@@ -144,6 +144,13 @@ describe.each(ALGAE_KINDS)('%s', (kind) => {
       const fixer = (left: number): CarbonFixer => bloomFixer(bloom, p, light, { supply: 1 }, left, traits);
       expect(fixer(0.4).capacity / fixer(1).capacity).toBeCloseTo(0.4, 12);
       expect(fixer(0.4).co2HalfSaturation).toBe(fixer(1).co2HalfSaturation);
+    });
+
+    it('fixes at saturating light, with no exudates about it, the photosynthate its budget’s own ceiling holds', () => {
+      const bloom = { budget: stocked(2, p), condition: 100 };
+      const pace = { supply: 1.4 };
+      const { capacity } = bloomFixer(bloom, p, { par: 1e9, dailyLight: 1, needShare: 1 }, pace, 1, traits);
+      expect(photosynthateOf(capacity)).toBeCloseTo(pace.supply * p.pAm * bloom.budget.structure, 12);
     });
   });
 

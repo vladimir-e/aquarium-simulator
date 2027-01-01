@@ -139,7 +139,7 @@ describe('the light at the floor', () => {
   it('is the one light every plant and bloom reads theirs off, now and over the day', () => {
     const { floor, plants, blooms } = tankConditions(planted).light;
     expect(floor).toEqual({ par: floorPar(planted), dailyLight: dailyLightIntegral(planted.lightByHour) });
-    for (const { par, dailyLight } of [...plants, ...Object.values(blooms)]) {
+    for (const { par, dailyLight } of [...Object.values(plants), ...Object.values(blooms)]) {
       expect(par / floor.par).toBeCloseTo(dailyLight / floor.dailyLight, 12);
     }
   });

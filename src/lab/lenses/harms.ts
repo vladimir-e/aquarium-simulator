@@ -12,6 +12,7 @@ import {
   usableCarbon,
   type CarbonFixer,
   type NutrientVector,
+  type Plant,
   type SimulationState,
 } from '../../index.js';
 import type { ReadingId } from '../../readings/index.js';
@@ -19,12 +20,12 @@ import type { Organ } from '../draw/anatomy.js';
 import { isAnimal, type Species } from '../draw/catalogue.js';
 import type { LeafPlace } from '../draw/foliage.js';
 import { memberOf, type Lived } from './condition.js';
-import { lightOf } from './limits.js';
+import { lightOn } from './limits.js';
 
 /** Where a harm comes from and where it is done. */
 export interface Harm {
   /** The reading it is read under, for a plant what it runs shortest of; none for one nothing in the tank sets. */
-  reading: ReadingId | null | ((state: SimulationState, at: number) => ReadingId);
+  reading: ReadingId | null | ((state: SimulationState, plant: Plant) => ReadingId);
   /** The part of an animal it takes, and of a plant; left out where the engine never charges it to one, and for age, that is no fault of any part. */
   organ?: Organ;
   leaf?: LeafPlace;
@@ -33,13 +34,13 @@ export interface Harm {
 const least = (shares: Partial<Record<ReadingId, number>>): ReadingId => (Object.entries(shares) as [ReadingId, number][]).reduce((a, b) => (b[1] < a[1] ? b : a))[0];
 
 /** What a hungry plant has the smallest share of its fill of: the light of its day, the carbon in the water, or warmth it can feed in. */
-function hungersFor(state: SimulationState, at: number): ReadingId {
-  const plant = state.plants[at]!;
+function hungersFor(state: SimulationState, plant: Plant): ReadingId {
   const { lightByHour } = state;
   const { co2, kh, water, temperature } = state.resources;
   const day = dailyLightIntegral(lightByHour);
-  const passes = day > 0 ? lightOf(state)[at]!.dailyLight / day : 0;
-  const fixer = (par: number): CarbonFixer => plantFixer(plant, unitParams(plant), par, { supply: 1 });
+  const passes = day > 0 ? lightOn(state, plant.id).dailyLight / day : 0;
+  const p = unitParams(plant);
+  const fixer = (par: number): CarbonFixer => plantFixer(plant, p, par, { supply: 1 });
   const { capacity, co2HalfSaturation, bicarbonateAffinity } = fixer(Number.MAX_VALUE);
   const lit = lightByHour.reduce((sum, par) => sum + fixer(par * passes).capacity / capacity, 0);
   const carbon = water > 0 ? usableCarbon(inorganicCarbon(co2, getDkh(kh, water)), bicarbonateAffinity) : 0;
@@ -50,8 +51,7 @@ function hungersFor(state: SimulationState, at: number): ReadingId {
 const READ_AS: Record<keyof NutrientVector, ReadingId> = { nitrate: 'no3', phosphate: 'po4', potassium: 'k', iron: 'fe' };
 
 /** The plant food whose store rules its growth: the one its leaf runs shortest of. */
-function lacks({ plants }: SimulationState, at: number): ReadingId {
-  const { budget, species } = plants[at]!;
+function lacks(_: SimulationState, { budget, species }: Plant): ReadingId {
   const limits = droopLimits(budget, plantParams(species));
   return least(Object.fromEntries((Object.keys(READ_AS) as (keyof NutrientVector)[]).map((store) => [READ_AS[store], limits[store]])));
 }
@@ -78,9 +78,8 @@ export const HARM_AT: Record<string, Harm> = {
 /** The reading a harm to one of a species is put right by: its own, or for a plant's hunger and its lack of food whatever it runs shortest of. */
 export function readingBehind(harm: string, species: Species, tank: Lived): ReadingId | null {
   const id = memberOf(tank, species);
-  const at = tank.state.plants.findIndex((plant) => plant.id === id);
   const reading = harm === 'starvation' && !isAnimal(species) ? hungersFor : (HARM_AT[harm]?.reading ?? null);
-  return typeof reading === 'function' ? reading(tank.state, at) : reading;
+  return typeof reading === 'function' ? reading(tank.state, tank.state.plants.find((plant) => plant.id === id)!) : reading;
 }
 
 /** The parts, as they are named under the drawing. */

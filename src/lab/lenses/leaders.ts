@@ -178,7 +178,7 @@ const MAKE: Record<LeaderId, (tank: LabTank, states: VesselStates) => Leader[]> 
   plantLight: ({ state }) => {
     const { light } = state.equipment;
     const { schedule } = light;
-    const lit = surroundingsOf(state).light.plants.map(({ needShare }, i) => ({ plant: state.plants[i]!, needShare }));
+    const lit = state.plants.map((plant) => ({ plant, needShare: surroundingsOf(state).light.plants[plant.id]!.needShare }));
     if (lit.length === 0) return [];
     const { plant: { species: kind }, needShare } = lit.reduce((a, b) => (b.needShare < a.needShare ? b : a));
     const kin = lit.filter(({ plant }) => plant.species === kind);

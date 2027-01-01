@@ -12,8 +12,7 @@
  * with it, and it is the whole of the carbon that adds up.
  */
 
-import type { LoneCause } from '../core/causes.js';
-import type { Effect } from '../core/effects.js';
+import { moved, type Effect } from '../core/effects.js';
 import type { Conditions } from '../conditions.js';
 import type { Resources, SimulationState } from '../state.js';
 import { CM3_PER_LITER, filmVelocity, type Film } from '../core/film.js';
@@ -168,13 +167,10 @@ export const isGasEffect = (effect: Effect): effect is GasEffect =>
 
 /** mg/L these effects put in each gas, net. */
 export const netSource = (effects: readonly Effect[]): Record<Gas, number> => {
-  const moved = effects.filter(isGasEffect);
-  const net = (gas: Gas): number => sum(moved.flatMap((effect) => (effect.resource === gas ? [effect.delta] : [])));
+  const crossing = effects.filter(isGasEffect);
+  const net = (gas: Gas): number => sum(crossing.flatMap((effect) => (effect.resource === gas ? [effect.delta] : [])));
   return { oxygen: net('oxygen'), co2: net('co2') };
 };
-
-const landed = (resource: Gas, delta: number, cause: LoneCause): Effect[] =>
-  delta === 0 ? [] : [{ resource, delta, cause }];
 
 /**
  * What crosses the surface over the hour the gases opened on, `hours`, whose
@@ -195,8 +191,8 @@ export function surfaceExchange(
   const end = carbonLeft({ ...hours.co2, dkh, source: source.co2 + freed });
   const released = opening - boundCarbon(end, dkh);
   return [
-    ...landed('oxygen', hourEnd(hours.oxygen, source.oxygen) - (oxygen + source.oxygen), 'gas-exchange-o2'),
-    ...landed('co2', end - (co2 + source.co2 + released), 'gas-exchange-co2'),
-    ...landed('co2', released, 'bicarbonate'),
+    ...moved('oxygen', hourEnd(hours.oxygen, source.oxygen) - (oxygen + source.oxygen), { cause: 'gas-exchange-o2' }),
+    ...moved('co2', end - (co2 + source.co2 + released), { cause: 'gas-exchange-co2' }),
+    ...moved('co2', released, { cause: 'bicarbonate' }),
   ];
 }

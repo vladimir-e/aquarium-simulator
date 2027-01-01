@@ -63,22 +63,10 @@ export interface ColonyHour extends ColonyBudgetHour {
   vitality: VitalityResult;
   /** What it ate of each food. */
   eaten: Record<ColonyFood, Organics>;
-  /** What the hour costs it on average. */
-  losses: ColonyLosses;
-  /** What low condition and old age leave of it as bodies, on average. */
-  shedding: Organics;
+  /** Share of it the fish take, on average. */
+  caught: number;
   /** The colony the hour leaves, null where it died. */
   next: Colony | null;
-}
-
-/** Shares of a colony an hour takes, by what takes them. */
-export interface ColonyLosses {
-  /** By low condition. */
-  shed: number;
-  /** By old age. */
-  aged: number;
-  /** By the fish. */
-  caught: number;
 }
 
 export interface ColoniesResult {
@@ -281,8 +269,7 @@ function closeColony(
       found,
       vitality,
       eaten,
-      losses: { shed, aged, caught },
-      shedding: portion(held, (shed + aged) * held.grams),
+      caught,
       next: kept > 0 ? { ...scaleColony(fed, kept), condition } : null,
     },
     remains: portion(held, (1 - kept - taken) * held.grams),

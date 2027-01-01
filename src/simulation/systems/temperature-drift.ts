@@ -7,7 +7,7 @@
  * fixture puts into the surface.
  */
 
-import type { Effect } from '../core/effects.js';
+import { moved, type Effect } from '../core/effects.js';
 import type { SimulationState } from '../state.js';
 import { getLightOutput } from '../equipment/light.js';
 import { getHourOfDay, HOURS_PER_DAY } from '../core/clock.js';
@@ -65,6 +65,5 @@ export function calculateTemperatureDrift(waterTemp: number, roomTemp: number, w
 
 export function temperatureDrift(state: SimulationState): Effect[] {
   const { temperature, water } = state.resources;
-  const delta = calculateTemperatureDrift(temperature, ambientTemperature(state), water);
-  return delta === 0 ? [] : [{ resource: 'temperature', delta, cause: 'temperature-drift' }];
+  return moved('temperature', calculateTemperatureDrift(temperature, ambientTemperature(state), water), { cause: 'temperature-drift' });
 }

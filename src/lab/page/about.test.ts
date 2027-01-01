@@ -35,7 +35,7 @@ describe('what the fish here eat', () => {
 
   it('is a loss of whole animals by the engine’s own pace, told of who is eaten and in no harm', () => {
     const { livestock } = runHour(hunted.state);
-    expect(Math.max(...livestock.fish.map(({ hunted }) => hunted), ...livestock.colonies.map(({ losses }) => losses.caught))).toBeGreaterThan(0);
+    expect(Math.max(...livestock.fish.map(({ hunted }) => hunted), ...livestock.colonies.map(({ caught }) => caught))).toBeGreaterThan(0);
     expect(aboutSpecies('guppy', hunted)).toMatch(/Larger fish here eat about .* whole/);
     expect(aboutSpecies('cherry_shrimp', hunted)).toMatch(/The fish here eat about .* whole/);
     for (const reading of ['fry', 'fish'] as const) expect(SETS[reading]!(hunted).join()).toContain('larger fish eat about');
