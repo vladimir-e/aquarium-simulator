@@ -58,7 +58,6 @@ describe('co2GeneratorUpdate', () => {
     expect(isOn).toBe(true);
     expect(effects).toEqual([
       expect.objectContaining({
-        tier: 'active',
         resource: 'co2',
         cause: 'co2-generator',
         delta: calculateCo2Injection(2, 100),

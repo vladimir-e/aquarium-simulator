@@ -54,7 +54,7 @@ export function processBodies(state: SimulationState): BodiesProcessingResult {
   });
 
   const waste = (grams: number, cause: LoneCause): Effect[] =>
-    grams > 0 ? [{ tier: 'active', resource: 'waste', delta: portion(FISH_COMPOSITION, grams), cause }] : [];
+    grams > 0 ? [{ resource: 'waste', delta: portion(FISH_COMPOSITION, grams), cause }] : [];
   return {
     state: newState,
     effects: [...waste(deadEggs, 'dead-eggs'), ...waste(milt, 'fish-milt')],

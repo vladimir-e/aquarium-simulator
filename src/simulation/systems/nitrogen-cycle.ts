@@ -858,7 +858,7 @@ export function nitrification(
   const { resources } = state;
   const effects: Effect[] = [];
   const push = (by: Caused, resource: ScalarStock, delta: number): void => {
-    if (delta !== 0) effects.push({ tier: 'passive', resource, delta, ...by });
+    if (delta !== 0) effects.push({ resource, delta, ...by });
   };
 
   for (const habitat of HABITATS) {

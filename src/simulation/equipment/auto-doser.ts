@@ -123,28 +123,24 @@ export function autoDoserUpdate(state: SimulationState): AutoDoserUpdateResult {
 
   // Create effects for nutrient additions
   effects.push({
-    tier: 'active',
     resource: 'nitrate',
     delta: nutrients.nitrate,
     cause: 'auto-doser',
   });
 
   effects.push({
-    tier: 'active',
     resource: 'phosphate',
     delta: nutrients.phosphate,
     cause: 'auto-doser',
   });
 
   effects.push({
-    tier: 'active',
     resource: 'potassium',
     delta: nutrients.potassium,
     cause: 'auto-doser',
   });
 
   effects.push({
-    tier: 'active',
     resource: 'iron',
     delta: nutrients.iron,
     cause: 'auto-doser',

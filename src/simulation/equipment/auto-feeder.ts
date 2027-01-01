@@ -26,5 +26,5 @@ export const MAX_FEED_G = 2.0;
 export function autoFeederUpdate(state: SimulationState): Effect[] {
   const { autoFeeder } = state.equipment;
   if (!isPowered(autoFeeder) || state.tick % 24 !== autoFeeder.startHour) return [];
-  return [{ tier: 'active', resource: 'food', delta: atRecipe(autoFeeder.amount), cause: 'auto-feeder' }];
+  return [{ resource: 'food', delta: atRecipe(autoFeeder.amount), cause: 'auto-feeder' }];
 }

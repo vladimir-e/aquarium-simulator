@@ -8,11 +8,7 @@ import type { Caused } from './causes.js';
 import { sumOrganics, type Organics } from './organics.js';
 import { sum } from './sum.js';
 
-export type EffectTier = 'immediate' | 'active' | 'passive';
-
 interface EffectOn<R extends StockKey, D> {
-  /** Processing tier determines when this effect is applied */
-  tier: EffectTier;
   /** The stock it moves */
   resource: R;
   /** Change amount (positive = increase, negative = decrease) */

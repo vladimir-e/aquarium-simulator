@@ -116,7 +116,7 @@ describe('tick', () => {
     expect(dissolved.resources.gh).toBeGreaterThan(rock.resources.gh);
   });
 
-  it('raises alerts on the state the passive tier left behind', () => {
+  it('raises alerts on the state the hour left behind', () => {
     const state = produce(createSimulation({ tankCapacity: 100 }), (draft) => {
       draft.resources.water = 15;
     });

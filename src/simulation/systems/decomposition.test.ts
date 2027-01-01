@@ -30,7 +30,7 @@ import {
   filterFlush,
 } from './decomposition.js';
 import { colonyQuarters, nitrification, nitrify, nitrifyTank } from './nitrogen-cycle.js';
-import { microbialSystem } from './microbes.js';
+import { microbes } from './microbes.js';
 import { applyAction, type Action } from '../actions/index.js';
 import { FILTER_TYPES } from '../equipment/filter.js';
 import { colonised } from '../tests/stocking.js';
@@ -200,7 +200,7 @@ describe('the filter’s debris', () => {
       draft.equipment.filter.debris = portion(LEAN, grams);
     });
   const hourOf = (state: SimulationState): SimulationState =>
-    applyEffects(state, microbialSystem.update(state, state.resources.oxygen));
+    applyEffects(state, microbes(state, state.resources.oxygen));
 
   it('sits in a little less oxygen than the water while it runs, less the more there is, and in none once it stops', () => {
     const inside = (state: SimulationState): number => nitrifyTank(state, 8).oxygen.media;
@@ -303,7 +303,7 @@ describe('the filter’s debris', () => {
         const inFilter = nitrifyTank(state, oxygen).oxygen.media;
         accrued += sum(Object.values(decomposePools(state, oxygen, inFilter)).map(({ owed }) => owed));
         paid += owedPaid(state.resources, oxygen);
-        state = applyEffects(state, microbialSystem.update(state, oxygen));
+        state = applyEffects(state, microbes(state, oxygen));
       }
     };
     const act = (action: Action): void => {
@@ -360,10 +360,6 @@ describe('decomposition', () => {
   const pools = (state: SimulationState): Organics => addOrganics(state.equipment.filter.septic, ...ORGANIC_POOLS.map((pool) => stockHeld(state, pool)));
   const total = (resource: Effect['resource']): number =>
     sum(effects.filter((effect) => effect.resource === resource).map((effect) => effect.delta as number));
-
-  it('runs in the passive tier', () => {
-    expect(effects.every((effect) => effect.tier === 'passive')).toBe(true);
-  });
 
   it('rots every pool', () => {
     for (const pool of ORGANIC_POOLS) {

@@ -30,7 +30,7 @@ export function andThen({ state, transfers }: Acted, act: (state: SimulationStat
 
 /** What an act moved of a stock, under 0 where it left, as the transfer that says so. */
 export function book(act: MovingAct, stock: StockKey, moved: Held): Effect[] {
-  return (typeof moved === 'number' ? moved === 0 : isNoFlow(moved)) ? [] : [{ tier: 'immediate', resource: stock, delta: moved, cause: 'keeper', part: act } as Effect];
+  return (typeof moved === 'number' ? moved === 0 : isNoFlow(moved)) ? [] : [{ resource: stock, delta: moved, cause: 'keeper', part: act } as Effect];
 }
 
 const plus = (held: Held, more: Held): Held => (typeof held === 'number' ? held + (more as number) : sumOrganics(held, more as Organics));

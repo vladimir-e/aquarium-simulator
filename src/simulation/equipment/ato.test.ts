@@ -59,7 +59,6 @@ describe('atoUpdate', () => {
     expect(waterEffect).toBeDefined();
     expect(waterEffect!.delta).toBe(10);
     expect(waterEffect!.cause).toBe('ato');
-    expect(waterEffect!.tier).toBe('immediate');
   });
 
   it('returns correct water delta for different tank capacity', () => {
@@ -113,7 +112,6 @@ describe('atoUpdate temperature blending', () => {
     expect(tempEffect).toBeDefined();
     expect(tempEffect!.delta).toBeCloseTo(-0.6, 10);
     expect(tempEffect!.cause).toBe('ato');
-    expect(tempEffect!.tier).toBe('immediate');
   });
 
   it('does not include temperature effect when tap water equals tank temp', () => {

@@ -9,7 +9,6 @@
 
 import type { Effect } from '../core/effects.js';
 import type { SimulationState } from '../state.js';
-import type { System } from './types.js';
 import { getLightOutput } from '../equipment/light.js';
 import { getHourOfDay } from '../core/clock.js';
 
@@ -64,28 +63,8 @@ export function calculateTemperatureDrift(waterTemp: number, roomTemp: number, w
   return drift;
 }
 
-export const temperatureDriftSystem = {
-  id: 'temperature-drift',
-  tier: 'immediate',
-
-  update(state: SimulationState): Effect[] {
-    const drift = calculateTemperatureDrift(
-      state.resources.temperature,
-      ambientTemperature(state),
-      state.resources.water
-    );
-
-    if (drift === 0) {
-      return [];
-    }
-
-    return [
-      {
-        tier: 'immediate',
-        resource: 'temperature',
-        delta: drift,
-        cause: 'temperature-drift',
-      },
-    ];
-  },
-} satisfies System;
+export function temperatureDrift(state: SimulationState): Effect[] {
+  const { temperature, water } = state.resources;
+  const delta = calculateTemperatureDrift(temperature, ambientTemperature(state), water);
+  return delta === 0 ? [] : [{ resource: 'temperature', delta, cause: 'temperature-drift' }];
+}

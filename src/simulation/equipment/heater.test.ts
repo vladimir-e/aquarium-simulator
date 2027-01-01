@@ -54,7 +54,6 @@ describe('heaterUpdate', () => {
 
     expect(isOn).toBe(true);
     expect(effects).toHaveLength(1);
-    expect(effects[0].tier).toBe('immediate');
     expect(effects[0].resource).toBe('temperature');
     expect(effects[0].delta).toBeGreaterThan(0);
     expect(effects[0].cause).toBe('heater');

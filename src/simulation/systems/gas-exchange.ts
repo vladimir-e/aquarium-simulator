@@ -173,7 +173,7 @@ export const netSource = (effects: readonly Effect[]): Record<Gas, number> => {
 };
 
 const landed = (resource: Gas, delta: number, cause: LoneCause): Effect[] =>
-  delta === 0 ? [] : [{ tier: 'passive', resource, delta, cause }];
+  delta === 0 ? [] : [{ resource, delta, cause }];
 
 /**
  * What crosses the surface over the hour the gases opened on, `hours`, whose

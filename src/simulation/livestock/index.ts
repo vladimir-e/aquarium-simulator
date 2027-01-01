@@ -5,7 +5,7 @@
  * colonies live theirs beside them, all of them eating from the food at once and
  * picking at the bodies of the dead, and the fish eat what they catch of them.
  *
- * Called during ACTIVE tier processing in tick.ts (after plants). Returns the
+ * Runs after the flora. Returns the
  * updated state, the effects of what the fish ate, passed, burned and left,
  * and each fish's hour for readouts.
  */

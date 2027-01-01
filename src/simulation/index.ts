@@ -123,7 +123,7 @@ export { MW_N, MW_NH3, MW_NO2, MW_NO3 } from './core/chemistry.js';
 export { calciteSaturation, carbonatePh, getPh, inorganicCarbon, usableCarbon } from './core/carbonate.js';
 
 export { CAUSES, type Cause, type Caused, type LoneCause, type PartOf } from './core/causes.js';
-export type { Effect, EffectTier } from './core/effects.js';
+export type { Effect } from './core/effects.js';
 export { andThen, unmoved, type Acted, type MovingAct } from './core/acts.js';
 export { applyEffects } from './core/effects.js';
 export {
@@ -138,35 +138,11 @@ export {
 export { raiseAlerts, runHour, tick, type Hour } from './tick.js';
 export { HOURS_PER_DAY, getHourOfDay } from './core/clock.js';
 
-// Systems
-export type { System } from './systems/index.js';
-export {
-  coreSystems,
-  temperatureDriftSystem,
-  evaporationSystem,
-  microbialSystem,
-  calculateTemperatureDrift,
-  calculateEvaporation,
-  calculateEvaporationRatePerDay,
-  exchangeRates,
-  gasHours,
-  hourEnd,
-  surfaceExchange,
-  carbonLeft,
-  poolShares,
-  lostShare,
-  owedPaid,
-  nitrifyAtRest,
-  nitrifyTank,
-  secondStep,
-  unionizedAmmoniaFraction,
-  type PoolShares,
-  type Nitrified,
-  type CarbonHour,
-  type GasHour,
-  type GasHours,
-  LID_TRANSMISSION,
-} from './systems/index.js';
+export { calculateTemperatureDrift } from './systems/temperature-drift.js';
+export { calculateEvaporation, calculateEvaporationRatePerDay, LID_TRANSMISSION } from './systems/evaporation.js';
+export { exchangeRates, gasHours, hourEnd, surfaceExchange, carbonLeft, type CarbonHour, type GasHour, type GasHours } from './systems/gas-exchange.js';
+export { poolShares, lostShare, owedPaid, type PoolShares } from './systems/decomposition.js';
+export { nitrifyAtRest, nitrifyTank, secondStep, unionizedAmmoniaFraction, type Nitrified } from './systems/nitrogen-cycle.js';
 
 export { freeAmmoniaPpm } from './systems/nitrogen-cycle.js';
 export { BACTERIA_PER_CM2 } from './systems/nitrifiers.js';
@@ -513,4 +489,4 @@ export {
   type VitalityInput,
   type VitalityResult,
   type VitalityBreakdown,
-} from './systems/index.js';
+} from './systems/vitality.js';

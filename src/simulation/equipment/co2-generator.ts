@@ -89,7 +89,6 @@ export function co2GeneratorUpdate(state: SimulationState): Co2GeneratorUpdateRe
 
   const effects: Effect[] = [
     {
-      tier: 'active',
       resource: 'co2',
       delta: co2Injection,
       cause: 'co2-generator',

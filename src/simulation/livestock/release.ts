@@ -16,12 +16,12 @@ type Animal = PartOf<'gill-excretion'>;
 function releaseEffects(released: Release, water: number, cause: LoneCause, animal: Animal): Effect[] {
   const gills = { cause: 'gill-excretion', part: animal } as const;
   const effects: Effect[] = [
-    ...mintAmmonia(released.ammonia, 'active', gills),
+    ...mintAmmonia(released.ammonia, gills),
     ...WASTE_NUTRIENTS.map(
-      (nutrient): Effect => ({ tier: 'active', resource: nutrient, delta: released.minerals[nutrient], ...gills })
+      (nutrient): Effect => ({ resource: nutrient, delta: released.minerals[nutrient], ...gills })
     ),
-    { tier: 'active', resource: 'oxygen', delta: -getPpm(released.oxygen, water), cause },
-    { tier: 'active', resource: 'co2', delta: getPpm(released.co2, water), cause },
+    { resource: 'oxygen', delta: -getPpm(released.oxygen, water), cause },
+    { resource: 'co2', delta: getPpm(released.co2, water), cause },
   ];
   return effects.filter(({ delta }) => delta !== 0);
 }
@@ -33,4 +33,4 @@ export const excretionEffects = (excess: Organics, water: number, cause: LoneCau
   releaseEffects(excrete(excess), water, cause, animal);
 
 export const poolEffect = (resource: OrganicStock, organics: Organics, by: Caused): Effect[] =>
-  isNoFlow(organics) ? [] : [{ tier: 'active', resource, delta: organics, ...by }];
+  isNoFlow(organics) ? [] : [{ resource, delta: organics, ...by }];

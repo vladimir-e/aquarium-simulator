@@ -24,7 +24,7 @@ describe('applyEffects', () => {
 
   it('applies single temperature effect', () => {
     const effects: Effect[] = [
-      { tier: 'immediate', resource: 'temperature', delta: 2, cause: 'heater' },
+      { resource: 'temperature', delta: 2, cause: 'heater' },
     ];
 
     const newState = applyEffects(initialState, effects);
@@ -34,9 +34,9 @@ describe('applyEffects', () => {
 
   it('applies several effects in one batch', () => {
     const effects: Effect[] = [
-      { tier: 'immediate', resource: 'temperature', delta: 2, cause: 'heater' },
-      { tier: 'passive', resource: 'temperature', delta: -0.5, cause: 'temperature-drift' },
-      { tier: 'passive', resource: 'water', delta: -1, cause: 'evaporation' },
+      { resource: 'temperature', delta: 2, cause: 'heater' },
+      { resource: 'temperature', delta: -0.5, cause: 'temperature-drift' },
+      { resource: 'water', delta: -1, cause: 'evaporation' },
     ];
 
     const newState = applyEffects(initialState, effects);
@@ -47,7 +47,7 @@ describe('applyEffects', () => {
 
   it('does not mutate original state', () => {
     const effects: Effect[] = [
-      { tier: 'immediate', resource: 'temperature', delta: 5, cause: 'heater' },
+      { resource: 'temperature', delta: 5, cause: 'heater' },
     ];
 
     const newState = applyEffects(initialState, effects);
@@ -60,7 +60,7 @@ describe('applyEffects', () => {
   describe('clamping', () => {
     it('clamps temperature to maximum of 50°C', () => {
       const effects: Effect[] = [
-        { tier: 'immediate', resource: 'temperature', delta: 100, cause: 'heater' },
+        { resource: 'temperature', delta: 100, cause: 'heater' },
       ];
 
       const newState = applyEffects(initialState, effects);
@@ -70,7 +70,7 @@ describe('applyEffects', () => {
 
     it('clamps temperature to minimum of 0°C', () => {
       const effects: Effect[] = [
-        { tier: 'passive', resource: 'temperature', delta: -100, cause: 'temperature-drift' },
+        { resource: 'temperature', delta: -100, cause: 'temperature-drift' },
       ];
 
       const newState = applyEffects(initialState, effects);
@@ -80,7 +80,7 @@ describe('applyEffects', () => {
 
     it('clamps water level to maximum of tank capacity', () => {
       const effects: Effect[] = [
-        { tier: 'immediate', resource: 'water', delta: 50, cause: 'ato' },
+        { resource: 'water', delta: 50, cause: 'ato' },
       ];
 
       const newState = applyEffects(initialState, effects);
@@ -90,7 +90,7 @@ describe('applyEffects', () => {
 
     it('clamps water level to minimum of 0', () => {
       const effects: Effect[] = [
-        { tier: 'passive', resource: 'water', delta: -200, cause: 'evaporation' },
+        { resource: 'water', delta: -200, cause: 'evaporation' },
       ];
 
       const newState = applyEffects(initialState, effects);
@@ -108,14 +108,14 @@ describe('applyEffects', () => {
         draft.resources.waste = ofFood(2);
       });
       const effects: Effect[] = [
-        { tier: 'passive', resource: 'oxygen', delta: 10, cause: 'gas-exchange-o2' },
-        { tier: 'passive', resource: 'oxygen', delta: -8, cause: 'airless-rot' },
-        { tier: 'active', resource: 'nitrate', delta: -5, cause: 'uptake', part: 'plants' },
-        { tier: 'active', resource: 'nitrate', delta: 8, cause: 'auto-doser' },
-        { tier: 'immediate', resource: 'water', delta: 10, cause: 'ato' },
-        { tier: 'immediate', resource: 'water', delta: -8, cause: 'evaporation' },
-        { tier: 'passive', resource: 'waste', delta: ofFood(-5), cause: 'airless-rot' },
-        { tier: 'active', resource: 'waste', delta: ofFood(4), cause: 'plant-shedding' },
+        { resource: 'oxygen', delta: 10, cause: 'gas-exchange-o2' },
+        { resource: 'oxygen', delta: -8, cause: 'airless-rot' },
+        { resource: 'nitrate', delta: -5, cause: 'uptake', part: 'plants' },
+        { resource: 'nitrate', delta: 8, cause: 'auto-doser' },
+        { resource: 'water', delta: 10, cause: 'ato' },
+        { resource: 'water', delta: -8, cause: 'evaporation' },
+        { resource: 'waste', delta: ofFood(-5), cause: 'airless-rot' },
+        { resource: 'waste', delta: ofFood(4), cause: 'plant-shedding' },
       ];
 
       for (const batch of [effects, [...effects].reverse()]) {
@@ -131,9 +131,9 @@ describe('applyEffects', () => {
   describe('nutrient resources', () => {
     it('clamps nutrients to minimum of 0', () => {
       const effects: Effect[] = [
-        { tier: 'passive', resource: 'phosphate', delta: -100, cause: 'spores' },
-        { tier: 'passive', resource: 'potassium', delta: -100, cause: 'spores' },
-        { tier: 'passive', resource: 'iron', delta: -100, cause: 'spores' },
+        { resource: 'phosphate', delta: -100, cause: 'spores' },
+        { resource: 'potassium', delta: -100, cause: 'spores' },
+        { resource: 'iron', delta: -100, cause: 'spores' },
       ];
 
       const newState = applyEffects(initialState, effects);
@@ -145,7 +145,7 @@ describe('applyEffects', () => {
 
     it('keeps the bed’s stocks in the bed, apart from the water’s', () => {
       const stocks = [...BED_NUTRIENT_KEYS, 'bedHardness'] as const;
-      const filled = applyEffects(initialState, stocks.map((resource, i): Effect => ({ tier: 'active', resource, delta: i + 1, cause: 'keeper', part: 'rootTab' })));
+      const filled = applyEffects(initialState, stocks.map((resource, i): Effect => ({ resource, delta: i + 1, cause: 'keeper', part: 'rootTab' })));
 
       expect(filled.equipment.substrate).toMatchObject({ nutrients: { nitrate: 1, phosphate: 2, potassium: 3, iron: 4 }, hardness: 5 });
       expect(stocks.map((stock) => stockHeld(filled, stock))).toEqual([1, 2, 3, 4, 5]);
@@ -154,10 +154,10 @@ describe('applyEffects', () => {
 
     it('applies multiple nutrient effects together', () => {
       const effects: Effect[] = [
-        { tier: 'active', resource: 'nitrate', delta: 50, cause: 'auto-doser' },
-        { tier: 'active', resource: 'phosphate', delta: 5, cause: 'auto-doser' },
-        { tier: 'active', resource: 'potassium', delta: 40, cause: 'auto-doser' },
-        { tier: 'active', resource: 'iron', delta: 1, cause: 'auto-doser' },
+        { resource: 'nitrate', delta: 50, cause: 'auto-doser' },
+        { resource: 'phosphate', delta: 5, cause: 'auto-doser' },
+        { resource: 'potassium', delta: 40, cause: 'auto-doser' },
+        { resource: 'iron', delta: 1, cause: 'auto-doser' },
       ];
 
       const newState = applyEffects(initialState, effects);
@@ -175,8 +175,8 @@ describe('applyEffects', () => {
     const gh = getGhMass(30, 10000);
 
     const newState = applyEffects(tank, [
-      { tier: 'immediate', resource: 'kh', delta: kh, cause: 'calcite' },
-      { tier: 'immediate', resource: 'gh', delta: gh, cause: 'calcite' },
+      { resource: 'kh', delta: kh, cause: 'calcite' },
+      { resource: 'gh', delta: gh, cause: 'calcite' },
     ]);
 
     expect(newState.resources.kh).toBe(kh);
