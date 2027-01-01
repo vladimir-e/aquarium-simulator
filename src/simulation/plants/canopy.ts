@@ -26,13 +26,22 @@
 import type { Plant, Resources, SimulationState } from '../state.js';
 import { calculateFloorArea, calculateTankHeight } from '../core/geometry.js';
 import { sum } from '../core/sum.js';
-import type { OpticsConfig } from '../config/optics.js';
 import { calculateParAtDepth, dailyLightIntegral } from '../equipment/light.js';
 import { growthFormOf, plantTraits, type PlantSpecies } from './species.js';
 import { dailyLightEdge, TISSUE_PER_RATE_UNIT } from '../systems/flora.js';
 import type { AlgaeKind } from '../algae/traits.js';
 import { mapKinds } from '../algae/blooms.js';
-import { bloomPass, lightLoss, waterExtinction, type BloomTank, type LightLoss } from '../algae/light-loss.js';
+import {
+  bloomPass,
+  lightLoss,
+  waterExtinction,
+  WATER_ATTENUATION_PER_CM,
+  type BloomTank,
+  type LightLoss,
+} from '../algae/light-loss.js';
+
+/** Beer–Lambert extinction per unit of leaf area index, what a canopy takes from the light below it: broad-leaved canopies run 0.6–0.8 (Monsi & Saeki). */
+export const LEAF_ATTENUATION_PER_LAI = 0.7;
 
 /** A unit of a species at a size. */
 export interface Unit {
@@ -139,10 +148,10 @@ function shadeAt(crown: Crown, z: number, leafAttenuation: number): number {
   return crown.floorShare * (1 - Math.exp(-leafAttenuation * crown.leafAreaIndex * (1 - z / crown.height)));
 }
 
-function overLeaf(plant: Unit, depth: number, optics: OpticsConfig, loss: LightLoss): Pick<LightPath, 'water' | 'blooms'> {
+function overLeaf(plant: Unit, depth: number, loss: LightLoss): Pick<LightPath, 'water' | 'blooms'> {
   const below = depth - plantHeight(plant, depth) / 2;
   return {
-    water: Math.exp(-optics.waterAttenuationPerCm * below),
+    water: Math.exp(-WATER_ATTENUATION_PER_CM * below),
     blooms: mapKinds((kind) => bloomPass(loss.blooms[kind], below)),
   };
 }
@@ -154,16 +163,12 @@ function overLeaf(plant: Unit, depth: number, optics: OpticsConfig, loss: LightL
  * gains self-shade relief, and in a shorter canopy the neighbours' shade takes
  * the relief back.
  */
-export function canopyLight(
-  planted: readonly Planted[],
-  tank: BloomTank,
-  optics: OpticsConfig
-): CanopyLight[] {
+export function canopyLight(planted: readonly Planted[], tank: BloomTank): CanopyLight[] {
   const plants = planted.map(unitOf);
   const capacity = tank.tank.capacity;
   const depth = calculateTankHeight(capacity);
-  const k = optics.leafAttenuationPerLai;
-  const loss = lightLoss(tank, optics);
+  const k = LEAF_ATTENUATION_PER_LAI;
+  const loss = lightLoss(tank);
   const { extinction, leafPass } = loss;
   const crowns = plants.map((plant) => crownOf(plant, depth, capacity));
 
@@ -186,7 +191,7 @@ export function canopyLight(
     return {
       leaf: leafPass * Math.exp(extinction * meanLeaf + selfShadeRelief - aboveLeaf),
       top: leafPass * Math.exp(extinction * own.height - aboveTop),
-      path: { ...overLeaf(plant, depth, optics, loss), canopy: Math.exp(selfShadeRelief - aboveLeaf) },
+      path: { ...overLeaf(plant, depth, loss), canopy: Math.exp(selfShadeRelief - aboveLeaf) },
     };
   });
 }
@@ -238,10 +243,10 @@ export function floorCover(plants: readonly Planted[], capacity: number): number
 }
 
 /** Share of the substrate light the canopy takes before it reaches the floor. */
-export function floorShade(plants: readonly Planted[], capacity: number, optics: OpticsConfig): number {
+export function floorShade(plants: readonly Planted[], capacity: number): number {
   const depth = calculateTankHeight(capacity);
   const taken = plants.reduce(
-    (sum, plant) => sum + shadeAt(crownOf(unitOf(plant), depth, capacity), 0, optics.leafAttenuationPerLai),
+    (sum, plant) => sum + shadeAt(crownOf(unitOf(plant), depth, capacity), 0, LEAF_ATTENUATION_PER_LAI),
     0
   );
   return 1 - Math.exp(-taken);
@@ -251,14 +256,11 @@ export function floorShade(plants: readonly Planted[], capacity: number, optics:
  * PAR that reaches the floor while the lamp is on: its rating through the
  * water as it stands, less the canopy's floor shade.
  */
-export function floorLight(
-  state: Pick<SimulationState, 'plants' | 'tank' | 'equipment' | 'algae'>,
-  optics: OpticsConfig
-): number {
+export function floorLight(state: Pick<SimulationState, 'plants' | 'tank' | 'equipment' | 'algae'>): number {
   const { light } = state.equipment;
   const depth = calculateTankHeight(state.tank.capacity);
-  const landed = calculateParAtDepth(light.enabled ? light.par : 0, depth, waterExtinction(state, optics));
-  return landed * (1 - floorShade(state.plants, state.tank.capacity, optics));
+  const landed = calculateParAtDepth(light.enabled ? light.par : 0, depth, waterExtinction(state));
+  return landed * (1 - floorShade(state.plants, state.tank.capacity));
 }
 
 /**
@@ -267,13 +269,12 @@ export function floorLight(
  * planted it takes none.
  */
 export function plantLightTaken(
-  state: Pick<SimulationState, 'plants' | 'tank' | 'equipment' | 'algae'>,
-  optics: OpticsConfig
+  state: Pick<SimulationState, 'plants' | 'tank' | 'equipment' | 'algae'>
 ): Record<AlgaeKind, number> {
   const depth = calculateTankHeight(state.tank.capacity);
-  const loss = lightLoss(state, optics);
+  const loss = lightLoss(state);
   const units = state.plants.map(unitOf);
-  const passed = units.map((plant) => overLeaf(plant, depth, optics, loss).blooms);
+  const passed = units.map((plant) => overLeaf(plant, depth, loss).blooms);
   const leaf = units.reduce((sum, plant) => sum + leafArea(plant), 0);
   return mapKinds((kind) =>
     leaf > 0 ? units.reduce((sum, plant, i) => sum + leafArea(plant) * (1 - passed[i][kind]), 0) / leaf : 0

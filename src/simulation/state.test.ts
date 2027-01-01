@@ -2,8 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { logText } from './core/logging.js';
 import { createSimulation, DEFAULT_HEATER } from './state.js';
 import { calculateTankHeight } from './core/geometry.js';
-import { DEFAULT_CONFIG } from './config/index.js';
-import { opticsDefaults } from './config/optics.js';
+import { WATER_ATTENUATION_PER_CM } from './algae/light-loss.js';
 import { DEFAULT_FILTER } from './equipment/filter.js';
 import { settlePassiveResources } from './equipment/index.js';
 import {
@@ -78,7 +77,7 @@ describe('createSimulation - the light a tank opens on', () => {
     }).resources.light;
 
   it('reads what the fixture lands at hour 0, not zero', () => {
-    expect(lit(0)).toBeCloseTo(calculateParAtDepth(90, calculateTankHeight(40), opticsDefaults.waterAttenuationPerCm), 10);
+    expect(lit(0)).toBeCloseTo(calculateParAtDepth(90, calculateTankHeight(40), WATER_ATTENUATION_PER_CM), 10);
   });
 
   it('reads nothing when the photoperiod has not started', () => {
@@ -91,7 +90,7 @@ describe('createSimulation - the light a tank opens on', () => {
       light: { enabled: true, par: 90, schedule: { startHour: 0, duration: 24 } },
     });
 
-    expect(tick(state, DEFAULT_CONFIG).resources.light).toBeCloseTo(state.resources.light, 10);
+    expect(tick(state).resources.light).toBeCloseTo(state.resources.light, 10);
   });
 
   it('opens on a full day of the schedule', () => {
@@ -102,28 +101,23 @@ describe('createSimulation - the light a tank opens on', () => {
     const expected = scheduledLightByHour(
       { enabled: true, par: 90, schedule: { startHour: 8, duration: 12 } },
       calculateTankHeight(40),
-      opticsDefaults.waterAttenuationPerCm
+      WATER_ATTENUATION_PER_CM
     );
 
     expect(createSimulation(config).resources.lightByHour).toEqual(expected);
     expect(dailyLightIntegral(expected)).toBeGreaterThan(0);
   });
 
-  it('opens on the day its own optics give — the one a day of running them leaves, and a settle under them lands', () => {
-    const optics = { ...opticsDefaults, waterAttenuationPerCm: 3 * opticsDefaults.waterAttenuationPerCm };
-    const build = {
+  it('opens on the day of light a day of running it leaves, and one a settle leaves alone', () => {
+    const opened = createSimulation({
       tankCapacity: 40,
       light: { enabled: true, par: 90, schedule: { startHour: 8, duration: 12 } },
-    };
-    const opened = createSimulation({ ...build, optics });
-    const day = dailyLightIntegral(opened.resources.lightByHour);
-
-    expect(day).toBeLessThan(dailyLightIntegral(createSimulation(build).resources.lightByHour));
-    expect(settlePassiveResources(createSimulation(build), optics).resources).toEqual(opened.resources);
+    });
+    expect(settlePassiveResources(opened).resources).toEqual(opened.resources);
 
     let state = opened;
-    for (let hour = 0; hour < 24; hour++) state = tick(state, { ...DEFAULT_CONFIG, optics });
-    expect(dailyLightIntegral(state.resources.lightByHour)).toBeCloseTo(day, 10);
+    for (let hour = 0; hour < 24; hour++) state = tick(state);
+    expect(dailyLightIntegral(state.resources.lightByHour)).toBeCloseTo(dailyLightIntegral(opened.resources.lightByHour), 10);
   });
 });
 

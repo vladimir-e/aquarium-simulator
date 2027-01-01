@@ -1,7 +1,7 @@
 import { produce } from 'immer';
 import { createSimulation, type Plant, type Resources, type SimulationState } from '../state.js';
-import { DEFAULT_CONFIG, type TunableConfig } from '../config/index.js';
-import { NUTRIENTS, nutrientsDefaults } from '../config/nutrients.js';
+import { NUTRIENT_HALF_SATURATION } from '../systems/nutrients.js';
+import { NUTRIENTS } from '../core/nutrients.js';
 import { processFlora, type FloraGases, type FloraProcessingResult } from '../flora/index.js';
 import { ALGAE_KINDS, type AlgaeKind } from '../algae/index.js';
 import { gasHours } from '../systems/gas-exchange.js';
@@ -78,7 +78,7 @@ export type TankTerms = {
 export function floraTank({ plants = [], algae = {}, ...resources }: TankTerms = {}): SimulationState {
   return produce(createSimulation({ tankCapacity: 100 }, 1), (draft) => {
     const water = resources.water ?? draft.resources.water;
-    for (const n of NUTRIENTS) draft.resources[n] = nutrientsDefaults.halfSaturation[n] * RICH * water;
+    for (const n of NUTRIENTS) draft.resources[n] = NUTRIENT_HALF_SATURATION[n] * RICH * water;
     draft.resources.nitrate = 20 * water;
     draft.resources.co2 = 30;
     Object.assign(draft.resources, resources);
@@ -114,10 +114,9 @@ export interface RunTerms {
 /** The flora pass on the gases the tank's own water and air offer, or on the ones handed it. */
 export function floraHour(
   state: SimulationState,
-  config: TunableConfig,
-  gases: FloraGases = { oxygen: state.resources.oxygen, co2: gasHours(state, config.gasExchange).co2 }
+  gases: FloraGases = { oxygen: state.resources.oxygen, co2: gasHours(state).co2 }
 ): FloraProcessingResult {
-  return processFlora(state, config, gases);
+  return processFlora(state, gases);
 }
 
 /**
@@ -132,7 +131,7 @@ export function runFlora(start: SimulationState, hours: number, lighting: Lighti
       draft.resources.light = lighting.par(hour);
       draft.resources.lightByHour = lighting.day;
     });
-    const result = floraHour(lit, DEFAULT_CONFIG);
+    const result = floraHour(lit);
     run.hours.push(result);
     run.state = keep(result.state, hour);
     if (until(run)) break;

@@ -58,8 +58,8 @@ export function oxygenPace(oxygen: number, saturation: number, halfSaturation: n
   return saturated > 0 ? Math.min(1, monodFactor(oxygen, halfSaturation) / saturated) : 0;
 }
 
-/** What repair costs an organism and how fast it asks for it, off its own config. */
-interface RepairTerms {
+/** What repair costs an organism and how fast it asks for it. */
+export interface RepairTerms {
   healingCost: number;
   healingRate: number;
 }

@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import * as idb from 'idb-keyval';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { freshTank } from '../grow/fresh.js';

@@ -1,4 +1,4 @@
-import { beforeAll, describe, it, expect } from 'vitest';
+import { beforeAll, describe, it, expect, vi } from 'vitest';
 import { produce } from 'immer';
 import { createSimulation, type Fish, type SimulationState } from '../state.js';
 import { runHour, settleEnvironment, tick } from '../tick.js';
@@ -7,13 +7,14 @@ import { CO2_MASS_RATE } from '../equipment/co2-generator.js';
 import { loseFlora } from '../systems/flora.js';
 import { disturbBed, rescape, swapFilter } from '../equipment/index.js';
 import { applyAction } from '../actions/index.js';
-import { DEFAULT_CONFIG, configRange, withTunable, type TunableConfig } from '../config/index.js';
+import { ANOXIC_DEATH_RATE, NITRIFIER_THERMAL } from '../systems/nitrifiers.js';
+import { ROOT_TAB } from '../actions/root-tab.js';
+import { NUTRIENT_HALF_SATURATION } from '../systems/nutrients.js';
+import { mapNutrients, NUTRIENTS, WASTE_NUTRIENTS, type NutrientVector, type WasteNutrient } from '../core/nutrients.js';
 import { GUILDS, guildPopulation } from '../resources/index.js';
 import { getDkh } from '../resources/helpers.js';
 import { totalCarbon, getPh } from '../core/carbonate.js';
-import { NITRIFIER_THERMAL } from '../config/nitrogen-cycle.js';
 import { arrheniusFactor } from '../core/kinetics.js';
-import { mapNutrients, NUTRIENTS, WASTE_NUTRIENTS, type NutrientVector, type WasteNutrient } from '../config/nutrients.js';
 import {
   CACO3_PER_EQUIVALENT,
   CH2O_TO_C_MASS_RATIO,
@@ -36,26 +37,45 @@ import { FISH_COMPOSITION, fishOrganics, frySize } from '../systems/fish-body.js
 import { stockedBody } from '../livestock/create-fish.js';
 import { spawnsAt } from '../systems/brood.js';
 import { clutchOrganics } from '../systems/clutch.js';
-import { addOrganics, atRecipe, portion, type Organics } from '../core/organics.js';
+import {
+  addOrganics,
+  atRecipe,
+  portion,
+  FOOD_MINERAL_CONTENT,
+  FOOD_NITROGEN_FRACTION,
+  FOOD_RECIPE,
+  FOOD_CARBON_FRACTION,
+  type Organics,
+} from '../core/organics.js';
 import { sum } from '../core/sum.js';
 import { LEAN, ofFood } from './organics.js';
-import { freshSubstrate } from '../equipment/substrate.js';
+import { freshSubstrate, BED_LEAK_RATE } from '../equipment/substrate.js';
 import { plantRecord } from './plant.js';
 import { colonised, stock, times } from './stocking.js';
 import { bloomAt, bloomsTissue } from './blooms.js';
-import { leaves, nonFinitePaths } from './leaves.js';
+import { nonFinitePaths } from './leaves.js';
 import { totalFishMass } from '../actions/fish-management.js';
 import { fishRecord, holdingEggs } from './fish.js';
 import { colonyOrganics, headCount, stockColony } from '../livestock/colonies/body.js';
+import { airless, underAir } from './air.js';
+import type * as GasExchange from '../systems/gas-exchange.js';
 
-function run(state: SimulationState, hours: number, config = DEFAULT_CONFIG): SimulationState {
+vi.mock('../systems/gas-exchange.js', async (original) => {
+  const actual = await original<typeof GasExchange>();
+  return { ...actual, gasHours: (tank: SimulationState): GasExchange.GasHours => underAir(tank, actual.gasHours(tank)) };
+});
+
+function run(state: SimulationState, hours: number): SimulationState {
   let running = state;
-  for (let hour = 0; hour < hours; hour++) running = tick(running, config);
+  for (let hour = 0; hour < hours; hour++) running = tick(running);
   return running;
 }
 
-/** Water that drops no scale, for the ledgers of all that moves KH and carbon beside it. */
-const UNSCALED = withTunable(DEFAULT_CONFIG, 'waterChemistry.calcitePrecipitationRate', 0);
+/** Water too short of calcium to drop scale, for the ledgers of all that moves KH and carbon beside it. */
+const soft = (state: SimulationState): SimulationState =>
+  produce(state, (draft) => {
+    draft.resources.gh = 5 * draft.resources.water;
+  });
 
 /** The organic matter the livestock hold: the fish's budgets and every clutch, laid or carried, at their composition, their guts, and the colonies. */
 function livestockOrganics({ fish, clutches, colonies = [] }: Pick<SimulationState, 'fish' | 'clutches'> & Partial<Pick<SimulationState, 'colonies'>>): Organics {
@@ -80,8 +100,8 @@ function pooled(state: SimulationState): Organics {
 /** mg of each nutrient the plants and the blooms hold. */
 function floraContent({ plants, algae }: SimulationState): NutrientVector {
   const held = [
-    ...plants.map((plant) => floraNutrients(plant.budget, plantParams(plant.species, DEFAULT_CONFIG.plants))),
-    ...ALGAE_KINDS.map((kind) => floraNutrients(algae[kind].budget, bloomParams(kind, DEFAULT_CONFIG.plants))),
+    ...plants.map((plant) => floraNutrients(plant.budget, plantParams(plant.species))),
+    ...ALGAE_KINDS.map((kind) => floraNutrients(algae[kind].budget, bloomParams(kind))),
   ];
   return mapNutrients((n) => held.reduce((sum, content) => sum + content[n], 0));
 }
@@ -102,19 +122,15 @@ const dissolvedCarbon = ({ resources: { co2, kh, water } }: SimulationState): nu
   asCarbon(totalCarbon(co2, getDkh(kh, water)) * water);
 const carbonIn = (state: SimulationState): number => carbonInPools(state) + dissolvedCarbon(state);
 
-/** No gas crosses the surface; the lid is what keeps the water in. */
-const SEALED: TunableConfig = {
-  ...UNSCALED,
-  gasExchange: { ...DEFAULT_CONFIG.gasExchange, stillFilm: Number.MAX_VALUE, briskFilm: Number.MAX_VALUE, bubbleTransfer: 0 },
-};
+/** Soft water under a lid that keeps it in. */
 const sealed = (state: SimulationState): SimulationState =>
-  produce(state, (draft) => {
+  produce(soft(state), (draft) => {
     draft.equipment.lid.type = 'sealed';
   });
 
 function sealedHours(start: SimulationState, hours: number): SimulationState {
   let state = start;
-  for (let hour = 0; hour < hours; hour++) state = tick(state, SEALED);
+  for (let hour = 0; hour < hours; hour++) state = airless(() => tick(state));
   return state;
 }
 
@@ -191,7 +207,7 @@ describe('nitrogen mass', () => {
     const stopped = run(start, hours);
     const end = run(produce(stopped, (draft) => void (draft.equipment.filter.enabled = true)), 200);
 
-    const pace = DEFAULT_CONFIG.nitrogenCycle.anoxicDeathRate * arrheniusFactor(start.resources.temperature, NITRIFIER_THERMAL.arrheniusTemp);
+    const pace = ANOXIC_DEATH_RATE * arrheniusFactor(start.resources.temperature, NITRIFIER_THERMAL.arrheniusTemp);
     expect(stopped.resources.mediaComammox / start.resources.mediaComammox).toBeCloseTo(Math.exp(-pace * hours), 2);
     expect(stopped.resources.surfaceComammox).toBeGreaterThan(start.resources.surfaceComammox / 2);
     expect(nitrogenInPools(end) / nitrogenInPools(start)).toBeCloseTo(1, 10);
@@ -208,7 +224,7 @@ describe('nitrogen mass', () => {
 
   it('is conserved through waste rot and the chain', () => {
     const start = produce(cycledTank(), (draft) => {
-      draft.resources.waste = atRecipe(10, DEFAULT_CONFIG);
+      draft.resources.waste = atRecipe(10);
     });
     const end = run(start, 2000);
 
@@ -229,7 +245,7 @@ describe('nitrogen mass', () => {
   it('is conserved through the bed, as waste settles in and rots there', () => {
     const start = produce(cycledTank(), (draft) => {
       draft.equipment.substrate.type = 'gravel';
-      draft.resources.waste = atRecipe(10, DEFAULT_CONFIG);
+      draft.resources.waste = atRecipe(10);
     });
     const mid = run(start, 24);
     const end = run(mid, 2000);
@@ -347,8 +363,8 @@ describe('nitrogen mass', () => {
   });
 
   it('is conserved with every mineral as snails boom on food left lying and film, then starve in the dark, against the food alone', () => {
-    const { foodNitrogenFraction: n } = DEFAULT_CONFIG.livestock;
-    const minerals = DEFAULT_CONFIG.nutrients.foodMineralContent;
+    const n = FOOD_NITROGEN_FRACTION;
+    const minerals = FOOD_MINERAL_CONTENT;
     const start = produce(cycledTank(), (draft) => {
       draft.equipment.substrate.type = 'gravel';
       draft.colonies = [stockColony('pest_snail', 60), stockColony('nerite', 4)];
@@ -380,8 +396,8 @@ describe('nitrogen mass', () => {
   });
 
   it('is conserved with every mineral as fish hunt shrimp and snails that breed and age beside them, against the food alone', () => {
-    const { foodNitrogenFraction: n } = DEFAULT_CONFIG.livestock;
-    const minerals = DEFAULT_CONFIG.nutrients.foodMineralContent;
+    const n = FOOD_NITROGEN_FRACTION;
+    const minerals = FOOD_MINERAL_CONTENT;
     const start = produce(cycledTank(), (draft) => {
       draft.fish = [tetra('a'), tetra('b'), fishRecord({ id: 'angel', species: 'angelfish', size: 60 })];
       draft.colonies = [stockColony('cherry_shrimp', 400), stockColony('pest_snail', 40), stockColony('amano_shrimp', 5)];
@@ -404,8 +420,8 @@ describe('nitrogen mass', () => {
   });
 
   it('is conserved over a month of guppies breeding, hunting their fry, growing and wearing, against the food alone', () => {
-    const { foodNitrogenFraction: n } = DEFAULT_CONFIG.livestock;
-    const minerals = DEFAULT_CONFIG.nutrients.foodMineralContent;
+    const n = FOOD_NITROGEN_FRACTION;
+    const minerals = FOOD_MINERAL_CONTENT;
     const guppy = (id: string, sex: Fish['sex'], size: number): Fish => fishRecord({ id, species: 'guppy', size, sex });
     let state = produce(cycledTank(10), (draft) => {
       draft.clutches = [{ id: 'brood', species: 'guppy', eggs: 10, development: 0.8, motherId: 'mother' }];
@@ -428,7 +444,7 @@ describe('nitrogen mass', () => {
         fed += 0.02;
       }
       const before = state;
-      state = tick(state, DEFAULT_CONFIG);
+      state = tick(state);
       const logs = state.logs.slice(before.logs.length);
       eaten += logs.filter((log) => log.event === 'fish-died' && log.message.includes('(eaten)')).length;
       born += logs.filter((log) => log.event === 'fry-born').length;
@@ -462,7 +478,7 @@ describe('a pair breeding through a full cycle', () => {
     let left = 0;
     let hatched = 0;
     for (let hour = 0; hour < HOURS && hatched === 0; hour++) {
-      const { livestock, bodies: events, end } = runHour(state, DEFAULT_CONFIG);
+      const { livestock, bodies: events, end } = runHour(state);
       burned += livestock.burned;
       left += events.waste.grams + livestock.feces.grams + livestock.excreted.grams;
       hatched = end.fish.length - 2;
@@ -575,7 +591,7 @@ describe('mineral mass', () => {
   it('is conserved through the bed, as waste settles in and rots there', () => {
     const start = produce(cycledTank(), (draft) => {
       draft.equipment.substrate.type = 'gravel';
-      draft.resources.waste = atRecipe(10, DEFAULT_CONFIG);
+      draft.resources.waste = atRecipe(10);
     });
     const mid = run(start, 24);
     const end = run(mid, 2000);
@@ -765,7 +781,7 @@ describe('carbon mass', () => {
     ['water without KH', 0, 1.2],
   ])('is conserved as a month of evaporation draws down an open tank of %s', (_name, tapKh, co2) => {
     const start = produce(
-      createSimulation({ tankCapacity: 5, tapKh, substrate: { type: 'none' }, lid: { type: 'none' }, ato: { enabled: false } }),
+      createSimulation({ tankCapacity: 5, tapKh, tapGh: 0, substrate: { type: 'none' }, lid: { type: 'none' }, ato: { enabled: false } }),
       (draft) => {
         draft.resources.co2 = co2;
       }
@@ -785,7 +801,7 @@ describe('carbon mass', () => {
     let end = start;
     for (let hour = 0; hour < 48; hour++) {
       const { oxygen } = end.resources;
-      const next = runHour(end, SEALED);
+      const next = airless(() => runHour(end));
       end = next.end;
       expect(oxygen + next.source.oxygen).toBeCloseTo(end.resources.oxygen, 12);
       expect(oxygen + next.source.oxygen).toBeGreaterThanOrEqual(0);
@@ -801,14 +817,15 @@ describe('carbon mass', () => {
   ])(
     'is conserved with nitrogen and every mineral as fish eat a recipe %s in nitrogen and phosphorus than their bodies',
     (_name, nitrogen, phosphate) => {
-      const config = withTunable(withTunable(SEALED, 'livestock.foodNitrogenFraction', nitrogen), 'nutrients.foodMineralContent.phosphate', phosphate);
+      const nitrate = (FOOD_RECIPE.nutrients.nitrate * nitrogen) / FOOD_NITROGEN_FRACTION;
+      const recipe = { ...FOOD_RECIPE, nutrients: { ...FOOD_RECIPE.nutrients, nitrate, phosphate } };
       const start = sealed(
         produce(cycledTank(), (draft) => {
           draft.fish = [tetra('a'), fishRecord({ id: 'angel', species: 'angelfish', size: 40 })];
-          draft.resources.food = atRecipe(0.5, config);
+          draft.resources.food = portion(recipe, 0.5);
         })
       );
-      const end = run(start, 48, config);
+      const end = sealedHours(start, 48);
 
       expect(end.fish).toHaveLength(2);
       expect(end.resources.food.grams).toBeLessThan(start.resources.food.grams);
@@ -847,13 +864,11 @@ describe('carbon mass', () => {
     for (let hour = 0; hour < 60 * 24; hour++) {
       const meal = ofFood(hour % 24 === 0 ? 0.01 * totalFishMass(state.fish) : 0);
       fed = addOrganics(fed, meal);
-      state = tick(
-        produce(state, (draft) => {
-          draft.resources.food = addOrganics(draft.resources.food, meal);
-          draft.resources.oxygen = 8;
-        }),
-        SEALED
-      );
+      const aired = produce(state, (draft) => {
+        draft.resources.food = addOrganics(draft.resources.food, meal);
+        draft.resources.oxygen = 8;
+      });
+      state = airless(() => tick(aired));
     }
 
     expect(state.fish.length).toBeLessThan(start.fish.length);
@@ -897,20 +912,20 @@ describe('carbon mass', () => {
   });
 
   it('is conserved as aqua soil, driftwood and the nitrifiers spend bicarbonate, and grows by the carbonate a rock dissolves', () => {
-    const start = sealed(
-      produce(
-        createSimulation({
-          tankCapacity: 100,
-          tapKh: 5,
-          substrate: { type: 'aqua_soil' },
-          hardscape: { items: [{ id: 'wood', type: 'driftwood' }] },
-        }),
-        (draft) => {
-          draft.resources.ammonia = 200;
-          draft.resources.surfaceComammox = 5000;
-          draft.resources.surfaceNob = 5000;
-        }
-      )
+    const start = produce(
+      createSimulation({
+        tankCapacity: 100,
+        tapKh: 5,
+        tapGh: 3,
+        lid: { type: 'sealed' },
+        substrate: { type: 'aqua_soil' },
+        hardscape: { items: [{ id: 'wood', type: 'driftwood' }] },
+      }),
+      (draft) => {
+        draft.resources.ammonia = 200;
+        draft.resources.surfaceComammox = 5000;
+        draft.resources.surfaceNob = 5000;
+      }
     );
     const end = sealedHours(start, 48);
     expect(end.resources.kh).toBeLessThan(0.8 * start.resources.kh);
@@ -927,13 +942,10 @@ describe('carbon mass', () => {
   });
 
   it('leaves with the scale a sealed tank of hard water stripped of its CO₂ drops, a carbonate for each calcium', () => {
-    const scaling = { ...SEALED, waterChemistry: DEFAULT_CONFIG.waterChemistry };
-    const start = sealed(
-      produce(createSimulation({ tankCapacity: 100, tapKh: 10, tapGh: 12, substrate: { type: 'none' } }), (draft) => {
-        draft.resources.co2 = 0.01;
-      })
-    );
-    const end = run(start, 48, scaling);
+    const start = produce(createSimulation({ tankCapacity: 100, tapKh: 10, tapGh: 12, substrate: { type: 'none' }, lid: { type: 'sealed' } }), (draft) => {
+      draft.resources.co2 = 0.01;
+    });
+    const end = sealedHours(start, 48);
     const scale = start.resources.gh - end.resources.gh;
 
     expect(scale).toBeGreaterThan(0);
@@ -962,10 +974,10 @@ describe('carbon mass', () => {
 
   it('travels intact from the flora into what it sheds and what it leaves dead', () => {
     const sword = plantRecord({ id: 'sword', species: 'amazon_sword', size: 50 });
-    const p = plantParams('amazon_sword', DEFAULT_CONFIG.plants);
+    const p = plantParams('amazon_sword');
     const held = CH2O_TO_C_MASS_RATIO * floraOrganics(sword.budget);
     for (const condition of [40, 0]) {
-      const loss = loseFlora(sword.budget, p, condition, DEFAULT_CONFIG.plants);
+      const loss = loseFlora(sword.budget, p, condition);
       const kept = loss.survivor === null ? 0 : CH2O_TO_C_MASS_RATIO * floraOrganics(loss.survivor);
       expect(loss.shed.carbon).toBeGreaterThan(0);
       expect(kept + loss.shed.carbon + loss.died.carbon).toBeCloseTo(held, 12);
@@ -991,7 +1003,6 @@ describe('carbon mass', () => {
   });
 
   describe('as ledger entries', () => {
-    const { foodCarbonFraction } = DEFAULT_CONFIG.livestock;
     const inert = sealed(
       produce(createSimulation({ tankCapacity: 150 }), (draft) => {
         draft.resources.co2 = 20;
@@ -1000,13 +1011,13 @@ describe('carbon mass', () => {
 
     it('takes in exactly the carbon fed', () => {
       const fed = applyAction(inert, { type: 'feed', amount: 2 }).state;
-      expect(carbonIn(fed) - carbonIn(inert)).toBeCloseTo(2 * foodCarbonFraction, 12);
+      expect(carbonIn(fed) - carbonIn(inert)).toBeCloseTo(2 * FOOD_CARBON_FRACTION, 12);
     });
 
     it('trades with the air exactly the CO2 gas exchange moves', () => {
       const settled = settleEnvironment(inert);
       const { state } = settled;
-      const crossing = surfaceExchange(state.resources, gasHours(state, DEFAULT_CONFIG.gasExchange), netSource(settled.held));
+      const crossing = surfaceExchange(state.resources, gasHours(state), netSource(settled.held));
       const exchanged = netSource(crossing.filter((effect) => effect.source === 'gas-exchange-co2')).co2;
       expect(exchanged).toBeLessThan(0);
       expect(carbonIn(tick(inert)) - carbonIn(inert)).toBeCloseTo((exchanged * inert.resources.water) / C_TO_CO2_MASS_RATIO / 1000, 12);
@@ -1022,7 +1033,7 @@ describe('carbon mass', () => {
         };
       });
       const injected = (2 * CO2_MASS_RATE) / C_TO_CO2_MASS_RATIO / 1000;
-      expect(carbonIn(tick(injecting, SEALED)) - carbonIn(injecting)).toBeCloseTo(injected, 12);
+      expect(carbonIn(airless(() => tick(injecting))) - carbonIn(injecting)).toBeCloseTo(injected, 12);
     });
 
     it('lets a water change carry out its share of the CO2 and the green water and bring in the tap’s, bicarbonate and all, and the vacuum its share of the mulm', () => {
@@ -1094,7 +1105,7 @@ describe('a planting over a charged bed', () => {
 
   it('grows under the lamp, the sword drawing the bed down past its leak', () => {
     const leakedOnly =
-      start.equipment.substrate.nutrients.potassium * (1 - DEFAULT_CONFIG.nutrients.bedLeakRate) ** (GROWING_DAYS * 24);
+      start.equipment.substrate.nutrients.potassium * (1 - BED_LEAK_RATE) ** (GROWING_DAYS * 24);
     expect(tissue(growing)).toBeGreaterThan(tissue(start));
     expect(growing.equipment.substrate.nutrients.potassium).toBeLessThan(leakedOnly);
   });
@@ -1131,20 +1142,20 @@ describe('blooms and their crash', () => {
   let peakAmmonia = 0;
   let dieBacks = 0;
   beforeAll(() => {
-    start = produce(cycledTank(), (draft) => {
+    start = soft(produce(cycledTank(), (draft) => {
       for (const kind of ALGAE_KINDS) draft.algae[kind] = bloomAt(draft, kind, 1);
       draft.resources.nitrate = 10 * draft.resources.water;
       draft.resources.phosphate = 1 * draft.resources.water;
       draft.resources.potassium = 10 * draft.resources.water;
       draft.resources.iron = 0.2 * draft.resources.water;
-    });
-    bloomed = run(start, LIT_DAYS * 24, UNSCALED);
+    }));
+    bloomed = run(start, LIT_DAYS * 24);
     crashed = produce(bloomed, (draft) => {
       draft.equipment.light.enabled = false;
     });
     for (let hour = 0; hour < BLACKOUT_DAYS * 24; hour++) {
       const before = crashed;
-      crashed = tick(crashed, UNSCALED);
+      crashed = tick(crashed);
       peakAmmonia = Math.max(peakAmmonia, crashed.resources.ammonia);
       dieBacks += ALGAE_KINDS.filter((kind) => before.algae[kind].condition < 100 && crashed.algae[kind].condition === 100).length;
     }
@@ -1180,7 +1191,7 @@ describe('a bloom fed on ammonia', () => {
       draft.resources.potassium = 10 * draft.resources.water;
       draft.resources.iron = 0.2 * draft.resources.water;
     });
-    fed = run(start, 3 * 24, withTunable(DEFAULT_CONFIG, 'nitrogenCycle.seedingRate', 0));
+    fed = run(start, 12);
   });
 
   it('builds the ammonia the water loses into its tissue and what sinks of it, with no nitrate to take', () => {
@@ -1225,10 +1236,10 @@ describe('alkalinity around the nitrogen loop', () => {
   let lit: SimulationState;
   let dark: SimulationState;
   beforeAll(() => {
-    start = produce(cycledTank(), (draft) => {
+    start = soft(produce(cycledTank(), (draft) => {
       draft.equipment.substrate = {
         ...freshSubstrate('gravel', draft.tank.capacity),
-        nutrients: { ...DEFAULT_CONFIG.nutrients.rootTab },
+        nutrients: { ...ROOT_TAB },
       };
       draft.fish = [tetra('a'), tetra('b'), tetra('c')];
       draft.resources.food = ofFood(2);
@@ -1240,20 +1251,19 @@ describe('alkalinity around the nitrogen loop', () => {
       draft.resources.phosphate = 1 * draft.resources.water;
       draft.resources.potassium = 10 * draft.resources.water;
       draft.resources.iron = 0.2 * draft.resources.water;
-    });
-    lit = run(start, LIT_DAYS * 24, UNSCALED);
+    }));
+    lit = run(start, LIT_DAYS * 24);
     dark = run(
       produce(lit, (draft) => {
         draft.equipment.light.enabled = false;
       }),
-      BLACKOUT_DAYS * 24,
-      UNSCALED
+      BLACKOUT_DAYS * 24
     );
   });
 
   it('moves KH exactly as far as the charge on the inorganic nitrogen moves, through gills, growth from the water and the bed, shedding and rot', () => {
     const leakedOnly =
-      start.equipment.substrate.nutrients.nitrate * (1 - DEFAULT_CONFIG.nutrients.bedLeakRate) ** (LIT_DAYS * 24);
+      start.equipment.substrate.nutrients.nitrate * (1 - BED_LEAK_RATE) ** (LIT_DAYS * 24);
     expect(lit.equipment.substrate.nutrients.nitrate).toBeLessThan(leakedOnly);
 
     for (const state of [lit, dark]) {
@@ -1280,14 +1290,10 @@ describe('a tank whose KH has run out', () => {
   });
 });
 
-describe('blooms at every tunable’s maximum', () => {
-  const maxed = leaves(DEFAULT_CONFIG).flatMap(([path]): [string, TunableConfig][] => {
-    const range = configRange(path);
-    return range === undefined ? [] : [[path, withTunable(DEFAULT_CONFIG, path, range.max)]];
-  });
+describe('crowded blooms in water rich in everything', () => {
   const crowded = produce(cycledTank(), (draft) => {
     for (const kind of ALGAE_KINDS) draft.algae[kind] = bloomAt(draft, kind, 95);
-    for (const n of NUTRIENTS) draft.resources[n] = 1000 * DEFAULT_CONFIG.nutrients.halfSaturation[n] * draft.resources.water;
+    for (const n of NUTRIENTS) draft.resources[n] = 1000 * NUTRIENT_HALF_SATURATION[n] * draft.resources.water;
   });
   const planted = produce(crowded, (draft) => {
     draft.plants = (
@@ -1309,22 +1315,22 @@ describe('blooms at every tunable’s maximum', () => {
     }
   };
 
-  const keepBounded = (start: SimulationState, config: TunableConfig): SimulationState => {
+  const keepBounded = (start: SimulationState): SimulationState => {
     let state = start;
     for (let hour = 0; hour < 48; hour++) {
-      state = tick(state, config);
+      state = tick(state);
       for (const kind of ALGAE_KINDS) expectBounded(bloomCoverage(state, kind), state.algae[kind]);
       for (const plant of state.plants) expectBounded(sizeOf(plant), plant);
     }
     return state;
   };
 
-  it.each(maxed)('keep coverage within [0, 100], condition within [0, 100] and every pool of the budget ≥ 0 with %s at its max', (_path, config) => {
-    keepBounded(crowded, config);
+  it('keep coverage within [0, 100], condition within [0, 100] and every pool of the budget ≥ 0', () => {
+    keepBounded(crowded);
   });
 
-  it.each(maxed)('keep those bounds over a planting, every plant within a full unit, every figure finite, with %s at its max', (_path, config) => {
-    expect(nonFinitePaths(keepBounded(planted, config))).toEqual([]);
+  it('keep those bounds over a planting, every plant within a full unit, every figure finite', () => {
+    expect(nonFinitePaths(keepBounded(planted))).toEqual([]);
   });
 });
 
@@ -1340,7 +1346,7 @@ describe('the keeper’s hands on the blooms', () => {
     const share = 0.3;
     const changed = applyAction(coated, { type: 'waterChange', amount: share }).state;
     const greenWater =
-      (floraNutrients(coated.algae.greenWater.budget, bloomParams('greenWater', DEFAULT_CONFIG.plants)).nitrate / MW_NO3) *
+      (floraNutrients(coated.algae.greenWater.budget, bloomParams('greenWater')).nitrate / MW_NO3) *
       MW_N;
     const exported = share * (dissolvedNitrogen(coated) + greenWater);
 
@@ -1362,14 +1368,14 @@ describe('the keeper’s hands on the blooms', () => {
 });
 
 describe('a plant dying in the dark', () => {
-  const start = produce(cycledTank(), (draft) => {
+  const start = soft(produce(cycledTank(), (draft) => {
     const doomed = plantRecord({ id: 'sword', species: 'amazon_sword', size: 50, condition: 0.01 });
     doomed.budget.reserve = 0;
     draft.plants = [doomed];
     draft.equipment.light.enabled = false;
     draft.resources.nitrate = 20 * draft.resources.water;
-  });
-  const end = tick(start, UNSCALED);
+  }));
+  const end = tick(start);
 
   it('leaves its stores in the waste with its tissue, nitrogen and KH net of it conserved', () => {
     expect(end.plants).toHaveLength(0);

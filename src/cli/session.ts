@@ -1,21 +1,20 @@
 /**
  * Session persistence for the headless CLI.
  *
- * A session is a frozen snapshot of an ongoing simulation: the engine config,
- * the current `SimulationState`, and the history of its last days, read hourly.
- * It is stored as JSON at `.simstate/current.json` (gitignored).
+ * A session is a frozen snapshot of an ongoing simulation: the current
+ * `SimulationState` and the history of its last days, read hourly. It is stored
+ * as JSON at `.simstate/current.json` (gitignored).
  */
 
 import { mkdirSync, readFileSync, writeFileSync, existsSync, renameSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { clutchesWithMothers, STATE_VERSION, type SimulationState } from '../simulation/index.js';
-import { type TunableConfig, DEFAULT_CONFIG } from '../simulation/config/index.js';
 import { historyOf, joinHistory, lastSamples, runForward, type History } from '../keeper/index.js';
 
 export const DEFAULT_SESSION_PATH = resolve(process.cwd(), '.simstate/current.json');
 
 /** Bumped when what a session keeps around its tank changes shape: its history's readings among it. */
-export const SESSION_VERSION = 5;
+export const SESSION_VERSION = 6;
 
 export interface Session {
   version: number;
@@ -23,7 +22,6 @@ export interface Session {
   stateVersion: number;
   createdAt: string;
   name?: string;
-  config: TunableConfig;
   state: SimulationState;
   history: History;
 }
@@ -34,10 +32,6 @@ export interface LoadOptions {
 
 export function sessionPath(path?: string): string {
   return path ?? DEFAULT_SESSION_PATH;
-}
-
-export function hasSession(path?: string): boolean {
-  return existsSync(sessionPath(path));
 }
 
 export function loadSession(options: LoadOptions = {}): Session {
@@ -65,19 +59,14 @@ export function saveSession(session: Session, options: LoadOptions = {}): void {
   renameSync(tmp, file);
 }
 
-export function createSession(
-  state: SimulationState,
-  config: TunableConfig = DEFAULT_CONFIG,
-  name?: string
-): Session {
+export function createSession(state: SimulationState, name?: string): Session {
   return {
     version: SESSION_VERSION,
     stateVersion: STATE_VERSION,
     createdAt: new Date().toISOString(),
     name,
-    config,
     state,
-    history: historyOf(state, config),
+    history: historyOf(state),
   };
 }
 
@@ -89,14 +78,13 @@ const extend = (history: History, later: History): History => lastSamples(joinHi
 /** The session with its tank changed by hand to `state`, its last hour read again so the trace has the change. */
 export function changeSession(session: Session, state: SimulationState): Session {
   const done = state.logs.slice(session.state.logs.length);
-  return { ...session, state, history: extend(session.history, historyOf(state, session.config, done)) };
+  return { ...session, state, history: extend(session.history, historyOf(state, done)) };
 }
 
 /** The session so many hours on, under no keeper. */
 export function carrySession(session: Session, hours: number): Session {
   const { state, history } = runForward(session.state, {
     keeper: { schedule: [] },
-    config: session.config,
     untilTick: session.state.tick + hours,
     sampleEvery: 1,
   });

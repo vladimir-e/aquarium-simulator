@@ -1,11 +1,10 @@
-import { DEFAULT_CONFIG, type SimulationState } from '../../index.js';
-import { SAMPLE_HOUR, joinHistory, lastSamples, type History, type Keeper } from '../../keeper/index.js';
+import type { SimulationState } from '../../index.js';
+import { SAMPLE_HOUR, joinHistory, lastSamples, runForward, type History, type Keeper, type Run } from '../../keeper/index.js';
 import { PRESETS, emptyTank, type PresetId } from '../../presets/index.js';
 import type { PassedHour } from '../../readings/index.js';
 import { DAY } from '../figures.js';
-import { faredFrom, recordedDay, watchLastHours, type JudgedHour } from '../run/day.js';
+import { faredFrom, recordedDay, watchLastHours, type FaredHour, type JudgedHour } from '../run/day.js';
 import { noDays, roundedDays, tallyInto, type Days } from '../run/days.js';
-import { passForward } from '../run/forward.js';
 import { hourOf, type LastHour } from '../run/hour.js';
 import { MOVED_DAYS, RECORDED_DAYS, SAMPLE_EVERY } from '../run/sampling.js';
 
@@ -36,28 +35,34 @@ const roundedDay = (day: JudgedHour[]): JudgedHour[] => JSON.parse(JSON.stringif
  */
 export function grow(id: PresetId): GrownTank {
   const preset = PRESETS.find((each) => each.id === id)!;
-  const options = { config: DEFAULT_CONFIG, sampleEvery: SAMPLE_EVERY };
   const seed = emptyTank(preset);
   const afternoon = seed.tick + preset.age * DAY + SAMPLE_HOUR;
   const days = noDays();
   let last: PassedHour;
-  const tallied =
-    (keeper: Keeper) =>
-    (passed: PassedHour): void => {
-      if (passed.after.tick > afternoon - MOVED_DAYS * DAY) tallyInto(days, passed, keeper);
-      last = passed;
-    };
-  const past = watchLastHours(seed, seed.tick + preset.age * DAY);
-  const life = passForward(seed, { ...options, keeper: { schedule: preset.life }, days: preset.age, observe: past.observe }, tallied({ schedule: preset.life }));
+  const fares: FaredHour[] = [];
+  const recorded = (from: SimulationState, keeper: Keeper, untilTick: number): Run => {
+    const { opens, observe } = watchLastHours(untilTick);
+    const run = runForward(from, {
+      keeper,
+      untilTick,
+      sampleEvery: SAMPLE_EVERY,
+      observe: (passed) => {
+        observe(passed);
+        if (passed.after.tick > afternoon - MOVED_DAYS * DAY) tallyInto(days, passed, keeper);
+        last = passed;
+      },
+    });
+    fares.push(...opens.map((state) => faredFrom(state, keeper)));
+    return run;
+  };
+  const life = recorded(seed, { schedule: preset.life }, seed.tick + preset.age * DAY);
   const handedOver: SimulationState = { ...life.state, logs: [] };
-
-  const { opens, observe } = watchLastHours(handedOver, afternoon);
-  const day = passForward(handedOver, { ...options, keeper: preset.keeper, untilTick: afternoon, observe }, tallied(preset.keeper));
+  const day = recorded(handedOver, preset.keeper, afternoon);
   return {
     state: day.state,
     history: rounded(lastSamples(joinHistory(life.history, day.history), (RECORDED_DAYS * DAY) / SAMPLE_EVERY + 1)),
     hour: hourOf(last!),
     days: roundedDays(days),
-    day: roundedDay(recordedDay([], [...past.opens.map((state) => faredFrom(state, { schedule: preset.life })), ...opens.map((state) => faredFrom(state, preset.keeper))])),
+    day: roundedDay(recordedDay([], fares)),
   };
 }

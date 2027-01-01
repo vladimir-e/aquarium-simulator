@@ -4,10 +4,9 @@ import { join } from 'node:path';
 import { afterAll, afterEach, describe, it, expect, vi } from 'vitest';
 import { READINGS } from '../../readings/index.js';
 import { PRESETS } from '../../presets/authoring.js';
-import { DEFAULT_CONFIG } from '../../simulation/config/index.js';
 import { createSimulation } from '../../simulation/index.js';
 import { stock, times } from '../../simulation/tests/stocking.js';
-import { hours, historyOver } from '../../ui/test/history.js';
+import { hours, historyOver } from './history.js';
 import { TABLE, type Grade, type TableId } from '../scenarios/readings.js';
 import type { Cell } from '../scenarios/run.js';
 import { SETUPS, findSetup, setup } from '../scenarios/setups.js';
@@ -118,7 +117,7 @@ describe('a tank’s run graded', () => {
       TABLE.map(({ id }) => [id, (cells[id] ?? days.map(() => [null, null])).map(([value, grade]): Cell => ({ value, grade } as Cell))])
     ) as Record<TableId, Cell[]>,
   });
-  const graded = (cells: Parameters<typeof run>[0], open: OpenReadings = {}): TankOutcome => tankOutcome('scenario', run(cells), open, DEFAULT_CONFIG);
+  const graded = (cells: Parameters<typeof run>[0], open: OpenReadings = {}): TankOutcome => tankOutcome('scenario', run(cells), open);
   const cover = { cover: { asks: 'too fast?', answered: [0.3, 1.5], excused: [0.3, 2.5] } } as const;
   const faults = (cells: Parameters<typeof run>[0], open?: OpenReadings): string[] => faultsOf(graded(cells, open));
 
@@ -173,7 +172,7 @@ describe('a case that throws', () => {
     const fake = (): Outcome => {
       throw new Error('no such tank');
     };
-    const outcome = runCase('atlantis', DEFAULT_CONFIG, new Map([['atlantis', fake]]));
+    const outcome = runCase('atlantis', new Map([['atlantis', fake]]));
     expect(faultsOf(outcome)).toEqual(['atlantis: threw Error: no such tank']);
     expect(renderReport([outcome])).toMatch(/Failed\n {2}atlantis: threw/);
   });
@@ -258,7 +257,7 @@ describe('what a story is told with', () => {
       days: 1,
       tanks: { bare, refusing },
       check: (lives) => [says('it dries', lives.bare.at('level', 1) < 100, 'less')],
-    }).tell(DEFAULT_CONFIG);
+    }).tell();
     expect(checks).toEqual([{ says: 'it dries', holds: true, seen: 'less' }]);
     expect(faults).toEqual([expect.stringMatching(/^refusing, day 1: dose refused/)]);
   });
@@ -272,7 +271,7 @@ describe('what a story is told with', () => {
       seeds: 3,
       tanks: { bare: { ...setup('bare', 'an empty tank', PRESETS[0]!), befalls: (tank) => (seen.push(tank.rng.seed), tank) } },
       check: () => [says('it stands', true, 'so')],
-    }).tell(DEFAULT_CONFIG);
+    }).tell();
     expect(new Set(seen).size).toBe(3);
     expect(checks).toEqual([{ says: 'it stands', holds: true, seen: 'so; it holds on 3 of 3 seeds' }]);
   });

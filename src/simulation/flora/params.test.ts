@@ -1,13 +1,18 @@
 import { describe, it, expect } from 'vitest';
-import { bloomParams, plantParams, unitParams } from './params.js';
-import { plantsDefaults, quotaMaxMeta, quotaMinMeta, type PlantsConfig } from '../config/plants.js';
-import { NUTRIENTS, type Nutrient, type VectorMeta } from '../config/nutrients.js';
+import { bloomParams, plantParams, unitParams, UPKEEP_EXPONENT, BASE_RESPIRATION_RATE, RESERVE_CAPACITY } from './params.js';
+import { NUTRIENTS } from '../core/nutrients.js';
 import { CO2_TO_CH2O_MASS_RATIO } from '../core/chemistry.js';
 import { maxReserveDensity, structureOrganics } from '../systems/reserve.js';
-import { carbonCapacity, offerCarbon, photosynthateOf, plantFixer } from '../systems/photosynthesis.js';
+import { carbonCapacity, offerCarbon, photosynthateOf, plantFixer, CO2_PER_RATE_UNIT } from '../systems/photosynthesis.js';
 import { HOURS_PER_DAY } from '../core/clock.js';
 import { lightSaturationFactor, monodFactor } from '../core/kinetics.js';
-import { CARE_SHEET_PHOTOPERIOD, floraStressors, metabolicRateUnits, saturationIrradiance, TISSUE_PER_RATE_UNIT } from '../systems/flora.js';
+import {
+  CARE_SHEET_PHOTOPERIOD,
+  floraStressors,
+  metabolicRateUnits,
+  saturationIrradiance,
+  TISSUE_PER_RATE_UNIT,
+} from '../systems/flora.js';
 import { rateUnits, tissueMass } from '../plants/canopy.js';
 import { getCo2HalfSaturation, PLANT_SPECIES_DATA, plantTraits, type PlantSpecies } from '../plants/species.js';
 import { ALGAE, ALGAE_KINDS, bloomRateUnits, bloomTissue } from '../algae/index.js';
@@ -16,21 +21,20 @@ import { freeCarbon } from '../tests/carbon.js';
 import { droopFactor, fullDroopFactor, stocked, type FloraParams } from '../systems/flora-budget.js';
 import { createSimulation } from '../state.js';
 
-const config = plantsDefaults;
 const SPECIES = Object.keys(PLANT_SPECIES_DATA) as PlantSpecies[];
 
 /** A unit's tissue in grams, and the rate units it fixes at and owes its upkeep on. */
 const units = [
   ...SPECIES.map((species) => ({
     name: species,
-    p: plantParams(species, config),
+    p: plantParams(species),
     grams: tissueMass(species, 60),
     rated: metabolicRateUnits(rateUnits({ species, size: 60 }), plantTraits(species)),
-    owing: rateUnits({ species, size: 60 }) * plantTraits(species).growthRate ** config.upkeepExponent,
+    owing: rateUnits({ species, size: 60 }) * plantTraits(species).growthRate ** UPKEEP_EXPONENT,
   })),
   ...ALGAE_KINDS.map((kind) => ({
     name: kind,
-    p: bloomParams(kind, config),
+    p: bloomParams(kind),
     grams: bloomTissue(40, 120, ALGAE[kind]),
     rated: bloomRateUnits(bloomTissue(40, 120, ALGAE[kind]), ALGAE[kind]),
     owing: (bloomTissue(40, 120, ALGAE[kind]) / TISSUE_PER_RATE_UNIT) * ALGAE[kind].upkeepRate,
@@ -43,12 +47,12 @@ const close = (a: number, b: number): boolean => Math.abs(a - b) <= 1e-9 * Math.
 
 describe.each(units)('$name', ({ p, grams, rated, owing }) => {
   it('assimilates at saturation the photosynthate its rate units fix', () => {
-    const [offered] = offerCarbon([{ capacity: carbonCapacity(rated, 1, PACE, config), co2HalfSaturation: 0, bicarbonateAffinity: 0 }], freeCarbon(1e9), 100);
+    const [offered] = offerCarbon([{ capacity: carbonCapacity(rated, 1, PACE), co2HalfSaturation: 0, bicarbonateAffinity: 0 }], freeCarbon(1e9), 100);
     expect(close(PACE.supply * p.pAm * grams, photosynthateOf(offered))).toBe(true);
   });
 
   it('owes in maintenance the base respiration rate on the rate units it owes on', () => {
-    const fixed = owing * config.co2PerRateUnit * config.baseRespirationRate;
+    const fixed = owing * CO2_PER_RATE_UNIT * BASE_RESPIRATION_RATE;
     expect(close(p.pM * grams, (fixed * CO2_TO_CH2O_MASS_RATIO) / 1000)).toBe(true);
   });
 
@@ -63,8 +67,8 @@ describe.each(units)('$name', ({ p, grams, rated, owing }) => {
 });
 
 describe('pace', () => {
-  const slow = plantParams('anubias', config);
-  const fast = plantParams('monte_carlo', config);
+  const slow = plantParams('anubias');
+  const fast = plantParams('monte_carlo');
   const ratio = PLANT_SPECIES_DATA.monte_carlo.growthRate / PLANT_SPECIES_DATA.anubias.growthRate;
   const paced = ['pAm', 'v'] as const;
   const unpaced: readonly (keyof FloraParams)[] = ['kappa', 'EG', 'kappaG', 'qMin', 'qMax', 'storeFillRate'];
@@ -80,34 +84,28 @@ describe('pace', () => {
     expect(fast.pM / fast.pAm).toBeLessThan(slow.pM / slow.pAm);
   });
 
-  it('owes upkeep by the exponent: in step with its growth rate at 1, the same as any other at 0', () => {
-    const owedAt = (upkeepExponent: number): number =>
-      plantParams('monte_carlo', { ...config, upkeepExponent }).pM / plantParams('anubias', { ...config, upkeepExponent }).pM;
-    expect(owedAt(1)).toBeCloseTo(ratio, 10);
-    expect(owedAt(0)).toBeCloseTo(1, 10);
+  it('owes upkeep by its growth rate to the upkeep exponent', () => {
+    expect(fast.pM / slow.pM).toBeCloseTo(ratio ** UPKEEP_EXPONENT, 10);
   });
 
   it('fills every kind’s reserve to the plants’ E_m', () => {
-    const everyKind = (plantsConfig: PlantsConfig): FloraParams[] => [
-      plantParams('anubias', plantsConfig),
-      ...ALGAE_KINDS.map((kind) => bloomParams(kind, plantsConfig)),
+    const everyKind = (): FloraParams[] => [
+      plantParams('anubias'),
+      ...ALGAE_KINDS.map((kind) => bloomParams(kind)),
     ];
-    const fills = (plantsConfig: PlantsConfig): boolean =>
-      everyKind(plantsConfig).every((p) => close(maxReserveDensity(p), plantsConfig.reserveCapacity));
-    expect(fills(config)).toBe(true);
-    expect(fills({ ...config, reserveCapacity: 2 * config.reserveCapacity })).toBe(true);
+    expect(everyKind().every((p) => close(maxReserveDensity(p), RESERVE_CAPACITY))).toBe(true);
   });
 });
 
 describe.each(SPECIES)('%s breaking even', (species) => {
-  const p = plantParams(species, config);
+  const p = plantParams(species);
   const traits = plantTraits(species);
   /** What a care-sheet day fixes over what the whole day burns. */
   const dayPaid = (par: number, co2: number): number =>
     (CARE_SHEET_PHOTOPERIOD *
       p.pAm *
-      lightSaturationFactor(par, saturationIrradiance(traits, config)) *
-      monodFactor(co2, getCo2HalfSaturation(species, config))) /
+      lightSaturationFactor(par, saturationIrradiance(traits)) *
+      monodFactor(co2, getCo2HalfSaturation(species))) /
     (HOURS_PER_DAY * p.pM);
 
   it('pays its upkeep at the low end of its band on the CO₂ a room’s air alone holds, and not at a third of it', () => {
@@ -119,8 +117,8 @@ describe.each(SPECIES)('%s breaking even', (species) => {
 
 describe('vigour', () => {
   const vigour = 0.1;
-  const own = unitParams({ species: 'amazon_sword', vigour }, config);
-  const species = plantParams('amazon_sword', config);
+  const own = unitParams({ species: 'amazon_sword', vigour });
+  const species = plantParams('amazon_sword');
 
   it('lifts a unit’s assimilation ceiling by 1 + vigour, its reserve filling to the same E_m on the same upkeep', () => {
     expect(close(own.pAm, (1 + vigour) * species.pAm)).toBe(true);
@@ -130,62 +128,30 @@ describe('vigour', () => {
 
   it('is offered at saturation the photosynthate its own ceiling holds', () => {
     const unit = plantRecord({ id: 'sword', species: 'amazon_sword', size: 60, vigour });
-    const [offered] = offerCarbon([{ ...plantFixer(unit, 1e9, PACE, config), co2HalfSaturation: 0, bicarbonateAffinity: 0 }], freeCarbon(1e9), 100);
+    const [offered] = offerCarbon([{ ...plantFixer(unit, 1e9, PACE), co2HalfSaturation: 0, bicarbonateAffinity: 0 }], freeCarbon(1e9), 100);
     expect(close(PACE.supply * own.pAm * unit.budget.structure, photosynthateOf(offered))).toBe(true);
   });
 });
 
 describe('quotas', () => {
-  it('come off the plants’ config for a plant and off its kind for a bloom', () => {
-    const richer = { ...config, quotaMin: { ...config.quotaMin, nitrate: 2 * config.quotaMin.nitrate } };
-    expect(close(plantParams('anubias', richer).qMin.nitrate, 2 * plantParams('anubias', config).qMin.nitrate)).toBe(true);
-    expect(ALGAE_KINDS.every((kind) => bloomParams(kind, richer).qMin.nitrate === bloomParams(kind, config).qMin.nitrate)).toBe(
-      true
-    );
-  });
-
-  const range = (meta: VectorMeta<Nutrient>[], n: Nutrient): VectorMeta<Nutrient> => meta.find((m) => m.key === n)!;
-
-  it('leave a store room above Q_min at every setting: each floor’s range sits below its ceiling’s', () => {
-    expect(NUTRIENTS.every((n) => range(quotaMinMeta, n).max < range(quotaMaxMeta, n).min)).toBe(true);
-  });
-
-  it('leave full stores unharmed at the shipped Droop edge, at every corner of their bounds', () => {
-    const ends = (meta: VectorMeta<Nutrient>[], n: Nutrient): number[] => [range(meta, n).min, range(meta, n).max];
-    const corners = NUTRIENTS.reduce<PlantsConfig[]>(
-      (configs, n) =>
-        configs.flatMap((c) =>
-          ends(quotaMinMeta, n).flatMap((least) =>
-            ends(quotaMaxMeta, n).map((most) => ({
-              ...c,
-              quotaMin: { ...c.quotaMin, [n]: least },
-              quotaMax: { ...c.quotaMax, [n]: most },
-            }))
-          )
-        ),
-      [config]
-    );
-    const harm = (p: FloraParams, plantsConfig: PlantsConfig): number =>
-      floraStressors({
-        traits: plantTraits('amazon_sword'),
-        resources: createSimulation({ tankCapacity: 100 }).resources,
-        plantsConfig: plantsConfig,
-        wellFed: 1,
-        droop: droopFactor(stocked(1, p), p),
-        fullDroop: fullDroopFactor(p),
-        starvation: 0,
-        co2HalfSaturation: 0,
-      }).find(({ key }) => key === 'nutrients')!.amount;
-
-    expect(corners).toHaveLength(4 ** NUTRIENTS.length);
-    expect(corners.every((c) => SPECIES.every((species) => harm(plantParams(species, c), c) === 0))).toBe(true);
-    expect(Math.min(...corners.map((c) => fullDroopFactor(plantParams('amazon_sword', c))))).toBeLessThan(config.droopEdge);
+  it.each(SPECIES)('leave %s with full stores unharmed at the Droop edge', (species) => {
+    const p = plantParams(species);
+    const harm = floraStressors({
+      traits: plantTraits(species),
+      resources: createSimulation({ tankCapacity: 100 }).resources,
+      wellFed: 1,
+      droop: droopFactor(stocked(1, p), p),
+      fullDroop: fullDroopFactor(p),
+      starvation: 0,
+      co2HalfSaturation: 0,
+    }).find(({ key }) => key === 'nutrients')!.amount;
+    expect(harm).toBe(0);
   });
 });
 
 describe('the soma share', () => {
   it('leaves a plant a share for offshoots and a bloom none: its growth is its reproduction', () => {
-    expect(SPECIES.every((species) => plantParams(species, config).kappa < 1)).toBe(true);
-    expect(ALGAE_KINDS.every((kind) => bloomParams(kind, config).kappa === 1)).toBe(true);
+    expect(SPECIES.every((species) => plantParams(species).kappa < 1)).toBe(true);
+    expect(ALGAE_KINDS.every((kind) => bloomParams(kind).kappa === 1)).toBe(true);
   });
 });

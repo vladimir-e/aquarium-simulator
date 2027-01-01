@@ -1,5 +1,5 @@
-import type { NutrientVector } from '../config/nutrients.js';
-import { floraThermal } from '../config/plants.js';
+import type { NutrientVector } from '../core/nutrients.js';
+import { floraThermal } from '../flora/thermal.js';
 import type { NutrientDemand } from '../plants/species.js';
 import type { FloraTraits } from '../systems/flora.js';
 

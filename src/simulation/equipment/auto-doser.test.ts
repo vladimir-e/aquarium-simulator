@@ -6,9 +6,8 @@ import {
   type AutoDoser,
 } from './auto-doser.js';
 import { createSimulation, type SimulationState } from '../state.js';
-import { NUTRIENTS, nutrientsDefaults, type FertilizerFormula } from '../config/nutrients.js';
-
-const FORMULA = nutrientsDefaults.fertilizerFormula;
+import { FERTILIZER_FORMULA } from '../actions/dose.js';
+import { NUTRIENTS } from '../core/nutrients.js';
 
 function tankAt(tick: number, doser: Partial<AutoDoser> = {}): SimulationState {
   const state = createSimulation({ tankCapacity: 40 });
@@ -45,31 +44,30 @@ describe('shouldResetDosedToday', () => {
 
 describe('autoDoserUpdate', () => {
   it('does nothing when disabled', () => {
-    const result = autoDoserUpdate(createSimulation({ tankCapacity: 40 }), FORMULA);
+    const result = autoDoserUpdate(createSimulation({ tankCapacity: 40 }));
 
     expect(result.effects).toHaveLength(0);
     expect(result.dosed).toBe(false);
   });
 
   it('adds dose × formula of every nutrient at the scheduled hour and marks the day dosed', () => {
-    const formula: FertilizerFormula = { nitrate: 100, phosphate: 10, potassium: 50, iron: 2 };
-    const result = autoDoserUpdate(tankAt(8, { doseAmountMl: 3 }), formula);
+    const result = autoDoserUpdate(tankAt(8, { doseAmountMl: 3 }));
 
     expect(result.dosed).toBe(true);
     expect(result.state.equipment.autoDoser.dosedToday).toBe(true);
     for (const nutrient of NUTRIENTS) {
       const effect = result.effects.find((e) => e.resource === nutrient);
-      expect(effect).toMatchObject({ source: 'auto-doser', delta: 3 * formula[nutrient] });
+      expect(effect).toMatchObject({ source: 'auto-doser', delta: 3 * FERTILIZER_FORMULA[nutrient] });
     }
   });
 
   it('holds off outside its hour and after it has dosed', () => {
-    expect(autoDoserUpdate(tankAt(10), FORMULA).effects).toHaveLength(0);
-    expect(autoDoserUpdate(tankAt(8, { dosedToday: true }), FORMULA).effects).toHaveLength(0);
+    expect(autoDoserUpdate(tankAt(10)).effects).toHaveLength(0);
+    expect(autoDoserUpdate(tankAt(8, { dosedToday: true })).effects).toHaveLength(0);
   });
 
   it('clears the dosed flag at midnight', () => {
-    const result = autoDoserUpdate(tankAt(24, { dosedToday: true }), FORMULA);
+    const result = autoDoserUpdate(tankAt(24, { dosedToday: true }));
     expect(result.state.equipment.autoDoser.dosedToday).toBe(false);
   });
 });

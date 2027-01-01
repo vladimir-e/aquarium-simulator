@@ -5,7 +5,6 @@ import { applyAction } from '../actions/index.js';
 import { atoUpdate } from '../equipment/ato.js';
 import { processEquipment } from '../equipment/index.js';
 import { CO2_MASS_RATE } from '../equipment/co2-generator.js';
-import { DEFAULT_CONFIG, withTunable } from '../config/index.js';
 import { getDkh } from '../resources/helpers.js';
 import { netSource } from '../systems/gas-exchange.js';
 import { applyEffects } from './effects.js';
@@ -29,7 +28,7 @@ describe('blend', () => {
 describe('tap water', () => {
   const LEVEL = 80;
   const low = produce(
-    createSimulation({ tankCapacity: 100, tapKh: 6, tapWaterTemperature: 15, initialTemperature: 26, substrate: { type: 'none' }, ato: { enabled: true } }),
+    createSimulation({ tankCapacity: 100, tapKh: 6, tapGh: 0, tapWaterTemperature: 15, initialTemperature: 26, substrate: { type: 'none' }, ato: { enabled: true } }),
     (draft) => {
       Object.assign(draft.resources, { water: LEVEL, oxygen: 4, co2: 0.2 });
     }
@@ -55,7 +54,7 @@ describe('tap water', () => {
     const injecting = produce(low, (draft) => {
       draft.equipment.co2Generator = { enabled: true, bubbleRate: 2, isOn: false, schedule: { startHour: 0, duration: 24 } };
     });
-    const { state, effects } = processEquipment(injecting, withTunable(DEFAULT_CONFIG, 'waterChemistry.calcitePrecipitationRate', 0));
+    const { state, effects } = processEquipment(injecting);
     expect(state.resources.water).toBe(100);
     expect(netSource(effects).co2 * state.resources.water).toBeCloseTo(2 * CO2_MASS_RATE, 9);
   });

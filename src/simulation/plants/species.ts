@@ -1,5 +1,17 @@
-import { floraThermal, type PlantsConfig } from '../config/plants.js';
+import { floraThermal } from '../flora/thermal.js';
 import type { FloraTraits } from '../systems/flora.js';
+
+/** Dissolved CO2 (mg/L) at which a species of each need photosynthesises at half rate. */
+// Submerged plants that take only free CO2 half-saturate at roughly 2–9
+// mg/L. A low-need epiphyte runs at 44 % of its rate on the 1.2 mg/L a
+// room's air alone holds and a carpet at 19 %; at an injected 25 mg/L the two
+// read 94 % and 83 %. Each is set by hand, the epiphyte's a
+// little under that range and the other two inside it. What moves with
+// the carpet's is how far it gets without CO2: from 2 to 12 mg/L a carpet
+// under injection closes inside growers' 4–8 weeks whichever it is, and one
+// on a room's air alone covers from two thirds of its floor down to a quarter
+// in ten months.
+const CO2_HALF_SATURATION: Record<Co2Requirement, number> = { low: 1.5, medium: 3, high: 5 };
 
 /**
  * Plant species types.
@@ -78,7 +90,7 @@ export interface PlantSpeciesData {
    * about 0.01. Set by hand.
    */
   bicarbonateAffinity: number;
-  /** Relative growth rate: the pace its leaf fixes carbon at, and through `upkeepExponent` what it owes. */
+  /** Relative growth rate: the pace its leaf fixes carbon at, and through `UPKEEP_EXPONENT` what it owes. */
   growthRate: number;
   /** Nutrient demand tier */
   nutrientDemand: NutrientDemand;
@@ -211,7 +223,7 @@ const traits: Partial<Record<PlantSpecies, FloraTraits>> = {};
 /**
  * A species in the terms the flora law reads. The low end of its PAR band,
  * held over a care-sheet day, is the day it is rated to live on, and at
- * `saturationIrradianceFactor ×` it the `Ik` it saturates at: anubias 16, java
+ * `SATURATION_IRRADIANCE_FACTOR ×` it the `Ik` it saturates at: anubias 16, java
  * fern 20, amazon sword 40, dwarf hairgrass 50, monte carlo 60. That is inside
  * the published macrophyte range — shade species saturate at 10–30 µmol/m²/s,
  * sun species at 50–150 — and at the shipped factor a plant at its lower bound
@@ -219,13 +231,6 @@ const traits: Partial<Record<PlantSpecies, FloraTraits>> = {};
  */
 export const plantTraits = (species: PlantSpecies): Readonly<FloraTraits> => (traits[species] ??= readTraits(species));
 
-export function getCo2HalfSaturation(species: PlantSpecies, plantsConfig: PlantsConfig): number {
-  switch (PLANT_SPECIES_DATA[species].co2Requirement) {
-    case 'low':
-      return plantsConfig.lowCo2HalfSaturation;
-    case 'medium':
-      return plantsConfig.mediumCo2HalfSaturation;
-    case 'high':
-      return plantsConfig.highCo2HalfSaturation;
-  }
+export function getCo2HalfSaturation(species: PlantSpecies): number {
+  return CO2_HALF_SATURATION[PLANT_SPECIES_DATA[species].co2Requirement];
 }

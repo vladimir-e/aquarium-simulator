@@ -1,5 +1,4 @@
 import { describe, it, expect } from 'vitest';
-import { plantsDefaults } from '../config/plants.js';
 import { floorShare, sizeOf, unitOf } from '../plants/canopy.js';
 import {
   addPlant,
@@ -44,7 +43,7 @@ const add = (
   species: PlantSpecies,
   initialSize?: number
 ): ActionResult =>
-  addPlant(state, { type: 'addPlant', species, initialSize }, plantsDefaults);
+  addPlant(state, { type: 'addPlant', species, initialSize });
 
 describe('canAddPlant / checkPlantFootprint', () => {
   it('fits a unit while its footprint fits the floor left free', () => {

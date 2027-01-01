@@ -2,8 +2,8 @@
  * Molecular weights, the mass ratios derived from them, and the protons each
  * nitrogen process moves.
  *
- * These are measurements of the physical world, not tunables: nothing in
- * `config/` may restate one, and a system that converts between two compounds
+ * These are measurements of the physical world, not calibration: no other
+ * module may restate one, and a system that converts between two compounds
  * converts through this module so the whole engine agrees on the arithmetic.
  *
  * A ratio named `X_TO_Y_MASS_RATIO` is the mass of Y per unit mass of X in a

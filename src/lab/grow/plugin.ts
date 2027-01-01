@@ -1,5 +1,4 @@
 import { execFile } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { join, relative } from 'node:path';
@@ -7,6 +6,7 @@ import { execPath, version } from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import type { Plugin } from 'vite';
+import { GROWING, hashSources, isSourceOf } from '../../sources.js';
 import type { GrownTank } from './grow.js';
 import { shelved } from './shelf.js';
 
@@ -21,19 +21,9 @@ const RECORD = `${MODULE}/`;
 const RESOLVED = `\0${MODULE}`;
 
 /** All that a grown tank comes of: change a line of it and every tank is grown again. */
-const SOURCES = ['src/simulation', 'src/readings', 'src/keeper', 'src/presets', 'src/lab/grow', 'src/lab/run', 'src/lab/figures.ts'];
+const SOURCES = [...GROWING, 'src/lab/grow', 'src/lab/run', 'src/lab/figures.ts'];
 
-const isSource = (file: string): boolean =>
-  SOURCES.some((source) => file.startsWith(source)) && file.endsWith('.ts') && !file.endsWith('.test.ts') && !file.includes('/tests/');
-
-const filesIn = (source: string): string[] =>
-  source.endsWith('.ts') ? [source] : readdirSync(join(ROOT, source), { recursive: true, encoding: 'utf8' }).map((file) => `${source}/${file}`);
-
-function stamp(): string {
-  const hash = createHash('sha256').update(version);
-  for (const file of SOURCES.flatMap(filesIn).filter(isSource).sort()) hash.update(file).update(readFileSync(join(ROOT, file)));
-  return hash.digest('hex').slice(0, 16);
-}
+const stamp = (): string => `${version}-${hashSources(SOURCES)}`;
 
 const presetIds = (): string[] => readdirSync(join(ROOT, 'src/presets/grown')).map((file) => file.replace('.json', ''));
 
@@ -102,7 +92,7 @@ export function grownTanks(): Plugin {
       return `export const states = ${parsed(states)};export const records = {${records.join()}};`;
     },
     handleHotUpdate({ file, server }): void {
-      if (!isSource(relative(ROOT, file))) return;
+      if (!isSourceOf(SOURCES, relative(ROOT, file))) return;
       for (const [id, module] of server.moduleGraph.idToModuleMap) if (id.startsWith(RESOLVED)) server.moduleGraph.invalidateModule(module);
     },
   };

@@ -6,7 +6,6 @@
 import type { Alert } from './types.js';
 import type { LogEntry } from '../core/logging.js';
 import type { AlertState, SimulationState } from '../state.js';
-import type { TunableConfig } from '../config/index.js';
 import { waterLevelAlert } from './water-level.js';
 import { bloomAlerts } from './bloom.js';
 import { highAmmoniaAlert } from './high-ammonia.js';
@@ -17,18 +16,16 @@ import { highCo2Alert } from './high-co2.js';
 import { deadBodyAlert } from './dead-body.js';
 
 export type { Alert, AlertResult } from './types.js';
-export type { BloomLevel } from './bloom.js';
-export { waterLevelAlert, waterLevelAlertLine } from './water-level.js';
+export { waterLevelAlert } from './water-level.js';
 export {
   bloomAlert,
   bloomAlerts,
   bloomLevel,
   bloomShows,
   BLOOM_COVERAGE_LINE,
-  BLOOM_VISIBLE_LINE,
   PLANT_LIGHT_LINE,
 } from './bloom.js';
-export { highAmmoniaAlert, ammoniaAlertLine } from './high-ammonia.js';
+export { highAmmoniaAlert } from './high-ammonia.js';
 export { highNitriteAlert } from './high-nitrite.js';
 export { highNitrateAlert } from './high-nitrate.js';
 export { lowOxygenAlert } from './low-oxygen.js';
@@ -60,8 +57,8 @@ export interface CheckAlertsResult {
 /**
  * Check all alerts and return logs and updated alert state.
  */
-export function checkAlerts(state: SimulationState, config: TunableConfig): CheckAlertsResult {
-  const results = alerts.map((alert) => alert.check(state, config));
+export function checkAlerts(state: SimulationState): CheckAlertsResult {
+  const results = alerts.map((alert) => alert.check(state));
 
   // Collect all logs
   const logs = results.map((r) => r.log).filter((log): log is LogEntry => log !== null);

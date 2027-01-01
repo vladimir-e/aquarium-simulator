@@ -19,7 +19,7 @@ to keep earning.
 | Mechanic | Status | Why |
 |---|---|---|
 | Two kinds of ammonia oxidiser | <Badge text="settled" variant="success" /> | *Nitrosomonas* and comammox *Nitrospira*, two entries of one model on [their own measured traits](#two-kinds-of-ammonia-oxidiser). Which holds a filter is competition for the same ammonia, never a clock. Ammonia-oxidising archaea, the third kind filters carry, are not modelled. |
-| Three-stage chain | <Badge text="settled" variant="success" /> | Compound mass converts through the molecular weights in `src/simulation/core/`; no tunable restates one. |
+| Three-stage chain | <Badge text="settled" variant="success" /> | Compound mass converts through the molecular weights in `src/simulation/core/`; no constant restates one. |
 | Ammonia source | <Badge text="settled" variant="success" /> | Every organic pool rots — food, waste and the bodies of the dead in the water, the bed's mulm and the filter's debris where they lie — releasing what its composition holds. |
 | Processing capacity | <Badge text="settled" variant="success" /> | Population × per-cell throughput × supply × air, with no volume term — the same colony clears the same mass in a nano and a 300 L. |
 | Substrate limitation | <Badge text="settled" variant="success" /> | Monod on free NH₃ for AOB and on nitrite for NOB, so a cycled tank holds a trace in alkaline water and more as the pH falls, and a pulse stands until the colony works it down. *Nitrosomonas* run on our own fit to points read off a replotted growth figure; oxidation in the same lineage half-saturates anywhere from 0.5 to 4.4 µM, and at the top of that they would never start a tank. |
@@ -35,7 +35,7 @@ to keep earning.
 | Acid on the cells themselves | <Badge text="scaffolding" variant="caution" /> | One smooth limb per kind, on oxidation and growth alike, its slope hand-set: a tenth of the pace left half a unit below its midpoint. Comammox's midpoint, pH 6.5, lies among four cultures: two lake enrichments stop at pH 6 (Coon, 2024), *Nitrospira* sp. BO4 barely notices 6.3 (Ghimire, 2023), and *N. inopinata* grows at 6.5 at three fifths of its pace (Liu et al., 2026); it sets how high an old acid tank's ammonium stands. The other two are hand-set: *Nitrosomonas*'s 5.7 between G5-7, whose loss at pH 6 its thinner NH₃ accounts for (French et al., 2012), and *N. eutropha*, which stops at 5.4 (Fumasoli et al., 2015); NOB's 5.2 only on [a bound](#acid-water), no more acid-sensitive than *Nitrosomonas*. Two points from *N. acidotolerans*, a pond strain (Kim et al., 2025), fall inside it; *N. defluvii* (Wegen et al., 2019) and a sludge that stops at 6.5 (Jiménez et al., 2011) fall outside, which is open. Biofilms argue for lower midpoints: they nitrify hard near pH 4, with no milder water inside them, on kinds close to *N. oligotropha* and *Nitrospira* (Gieseke et al., 2006), and reactors at pH 4.3 and under run on *Nitrosomonas* at rates like those at their best pH (Tarre & Green, 2004). How far the midpoints should move for that is open. No alkaline limb, though G5-7 grows at half its best at 8.5. |
 | The nitrite the same cell carries | <Badge text="settled" variant="success" /> | Comammox run the second oxidation themselves, on their own measured nitrite curve — 12.5 µM and 0.71 of their ammonia throughput per atom of N ("Ca. N. kreftii", Sakoula et al., 2021). What escapes them is what their curve leaves, and it is the nitrite oxidisers' to clear, with every milligram *Nitrosomonas* make. |
 | Filter clean and media swap | <Badge text="scaffolding" variant="caution" /> | Each takes its share of the media's colony, and of the debris in them, at once, at hand-set shares. |
-| Shedding and resettling | <Badge text="scaffolding" variant="caution" /> | The water shears cells off every colony, harder the faster it passes, and they settle wherever there is room and flow, so fresh media are seeded by the rest of the tank. The rate is hand-set, and the flow that shears at half of it rides `briskFilm`, a tunable set for delivery. |
+| Shedding and resettling | <Badge text="scaffolding" variant="caution" /> | The water shears cells off every colony, harder the faster it passes, and they settle wherever there is room and flow, so fresh media are seeded by the rest of the tank. The rate is hand-set, and the flow that shears at half of it rides `COLONY_FILM.briskFilm`, a constant set for delivery. |
 | Temperature | <Badge text="settled" variant="success" /> | Oxidation and growth on one thermal performance curve, best just under 32 °C; decay on its Arrhenius rise alone. Heat past the optimum shrinks a colony. |
 | Seeding | <Badge text="settled" variant="success" /> | A trickle of each kind per litre of water that never stops, so every kind is always present and grows the moment it has feedstock — no concentration gate. |
 | Rot | <Badge text="settled" variant="success" /> | One first-order law for every pool, each at its own rate: an Arrhenius rise with temperature, a Monod on the oxygen there is, and a slow anaerobic path that runs without it. |
@@ -147,7 +147,7 @@ aquarium has been measured.
 | Doubles in, at 20 °C · 25 °C | 22 h · 14 h — the freshwater culture G5-7, *N. oligotropha* lineage (French et al., 2012) | 63 h · 39 h — three freshwater enrichments (Coon, 2024) | 57 h · 36 h |
 | Substrate `K` | `0.0058` ppm free NH₃ (0.34 µM) — our fit to G5-7's growth, read off a replotted figure | `0.00085` ppm (50 nM) — *N. kreftii* (Sakoula et al., 2021), *N. inopinata* (Kits et al., 2017) | `0.41` ppm NO₂⁻ (9 µM) — *N. moscoviensis* (Nowka et al., 2015), kin of the aquarium's (Hovanec et al., 1998) |
 | O₂ `K` | `0.3` mg/L — *N. europaea*, *N. mobilis*, activated sludge | `0.1` mg/L — two enrichments | `0.54` mg/L — Blackburne et al., 2007 |
-| Throughput of a cell, × `bacteriaProcessingRate` | `2.5` — hand-set: as many cells made of a milligram as comammox make. That is 3 × 10⁻¹³ g a cell an hour, three times the top of the 10⁻¹⁴–10⁻¹³ measured | `1` — unmeasured: 1.25 × 10⁻¹³ g a cell an hour | `2.84`, in NO₂⁻ — comammox's, atom for atom at air saturation |
+| Throughput of a cell, × `BACTERIA_PROCESSING_RATE` | `2.5` — hand-set: as many cells made of a milligram as comammox make. That is 3 × 10⁻¹³ g a cell an hour, three times the top of the 10⁻¹⁴–10⁻¹³ measured | `1` — unmeasured: 1.25 × 10⁻¹³ g a cell an hour | `2.84`, in NO₂⁻ — comammox's, atom for atom at air saturation |
 | Nitrite carried on itself | none | `0.71` of its ammonia throughput per atom of N, half of it at `0.58` ppm — *N. kreftii* | — |
 | Half pace at pH | `5.7` — hand-set between G5-7, at 5.8 or under, and *N. eutropha*, near 5.9 | `6.5` — two lake enrichments, *Nitrospira* sp. BO4, *N. inopinata* | `5.2` — hand-set under [a bound](#acid-water), *Nitrosomonas*'s own; two points of *N. acidotolerans* agree |
 | HNO₂-N that halves oxidation · growth | `0.5` · `0.25` mg/L — the second hand-set midway between where growth slows and where it stops | *Nitrosomonas*'s, unmeasured | `0.03` mg/L, both — a threshold, taken as half pace |
@@ -169,7 +169,7 @@ comammox the larger share of a pulse.
 
 Free NH₃ also inhibits NOB. It is not what they feed on, so it lowers their
 maximum rather than bending their substrate curve, and their growth falls with
-it: half of both are left at `nob.ammoniaInhibition`. They meet it where they sit,
+it: half of both are left at `NITRIFIER_TRAITS.nob.ammoniaInhibition`. They meet it where they sit,
 so beside a hard-working AOB colony they meet less of it than the tank holds. A
 rested tank's trace costs them next to nothing. A large dose holds them back until AOB have
 worked it down, so the nitrite it became stands longer.
@@ -193,11 +193,11 @@ balance.
 
 | Flow | Form | Gated on |
 |---|---|---|
-| Seeding | `water × seedingRate`, each kind, settling with the shed cells | Standing water |
-| Shedding | `pop × detachmentRate × shear`, into the water | Flow past the surface: shear saturates with it, so media in a stopped filter shed nothing and a bed next to nothing |
+| Seeding | `water × SEEDING_RATE`, each kind, settling with the shed cells | Standing water |
+| Shedding | `pop × DETACHMENT_RATE × shear`, into the water | Flow past the surface: shear saturates with it, so media in a stopped filter shed nothing and a bed next to nothing |
 | Settling | Every cell adrift lands within the hour, split among the habitats by `free room × share of the water reaching it` | Room and flow; a cell that finds neither is lost |
 | Growth | `pop × growthRate × supply × air × growth inhibition × utilization × (1 − guild/max)` | Utilization — nothing to oxidise means no growth |
-| Decay | `pop × deathRate × rise` | Nothing. It is unconditional |
+| Decay | `pop × BACTERIA_DEATH_RATE × rise` | Nothing. It is unconditional |
 | Suffocation | Growth stops, and decay slides to its slower anoxic pace, as the oxygen where the colony sits runs out | Oxygen inside the habitat under a few hundredths of a mg/L |
 | Crowding | Cells past what their surface holds lie buried: they neither work, breathe nor shed, and die at that same anoxic pace | A guild standing over its ceiling |
 | Disturbance | The disturbed share of the bed's colony scraped off; a lifted piece takes its own biofilm | A keeper digging into the bed |
@@ -205,7 +205,7 @@ balance.
 Seeding is how a colony starts: cells settle out of the fill water and the air
 every tick, so a kind is never absent and emerges on exponential growth the
 moment its feedstock appears. With nothing to eat, it idles at
-`seedingRate / deathRate` — about 19 cells/mL at 25 °C. The rate is the cycling clock,
+`SEEDING_RATE / BACTERIA_DEATH_RATE` — about 19 cells/mL at 25 °C. The rate is the cycling clock,
 and logarithmic in it: each tenfold cut adds five or six days.
 
 `air` scales oxidation and growth alike, because a colony cannot divide on a
@@ -216,7 +216,7 @@ Decay is maintenance loss, not starvation. An unfed colony halves in five or six
 days at 25 °C rather than collapsing when the meal ends, so a cycled tank has to be
 kept fed until its fish arrive. In oxygen
 that loss is the cells burning themselves, so a colony breathes a little,
-`bacteriaOxygenDemand` for each unit lost, whether or not it is fed.
+`BACTERIA_OXYGEN_DEMAND` for each unit lost, whether or not it is fed.
 
 ### Where the colony lives
 
@@ -383,12 +383,12 @@ climbs.
 
 Rot and the fish. Every organic pool rots on one law: first order on what it
 holds, faster with warmth and with no optimum inside tank range, aerobic on a
-Monod of the oxygen there is, and a slow anaerobic path, `anaerobicShare` of the
+Monod of the oxygen there is, and a slow anaerobic path, `ANAEROBIC_SHARE` of the
 pace, taking over as the oxygen runs out. What rots releases what the pool is
 made of — its nitrogen as ammonia, its phosphorus, potassium and iron to the
 water, its carbon as CO₂. Food and waste also settle into the bed as mulm,
 fastest in still water; a current lifts back half of what lands at
-`settlingHalfTurnover` tank turnovers an hour, set by hand, and of
+`SETTLING_HALF_TURNOVER` tank turnovers an hour, set by hand, and of
 [green water's cells](/subsystems/algae/#settling) with it. A bare bottom holds
 none. The filter [strains out](/subsystems/equipment/#debris)
 more of both the faster it turns the tank over. Every pool moves its content with its grams, so
@@ -445,11 +445,7 @@ so its colony grows to a smaller load, but it cycles on the same seeding clock.
 Every tank runs that clock from its first hour: a tank that opens with a colony
 is a [preset](/reference/presets/), whose colony grew.
 
-## Key tunables
-
-The tunables are listed in the reference under
-[Nitrogen cycle](/reference/tunables/#nitrogen-cycle), and rot and settling
-under [Decomposition](/reference/tunables/#decomposition).
+## Key constants
 
 | Constant | Meaning | Value |
 |---|---|---|
@@ -470,6 +466,6 @@ under [Decomposition](/reference/tunables/#decomposition).
 
 ## Source
 
-`src/simulation/systems/` — with tunables in `config/`, molecular weights and
+`src/simulation/systems/` — with their constants, molecular weights and
 rate shapes in `core/`, the mass ↔ ppm conversion in `resources/`, the bed in
 `equipment/`, and the cross-system accounting in `tests/`.

@@ -14,14 +14,36 @@
 
 import type { Effect } from '../core/effects.js';
 import type { Resources, SimulationState } from '../state.js';
-import type { GasExchangeConfig } from '../config/gas-exchange.js';
-import { CM3_PER_LITER, filmVelocity } from '../core/film.js';
+import { CM3_PER_LITER, filmVelocity, type Film } from '../core/film.js';
 import { calculateCo2Saturation, calculateO2Saturation, co2Enhancement, co2PerLitreOfAir, o2PerLitreOfAir } from '../core/gases.js';
 import { calculateWaterSurface } from '../core/geometry.js';
 import { hourlyDraw, meanOfExp, risingRoot } from '../core/kinetics.js';
 import { boundCarbon, getPh } from '../core/carbonate.js';
 import { getDkh } from '../resources/helpers.js';
 import { sum } from '../core/sum.js';
+
+/** The film under the open surface. */
+export const SURFACE_FILM: Film = {
+  // Film theory, k = D/δ. Downing & Truesdale (1956, Zoologica 41:129) reckon an
+  // aquarium nothing stirs at 1 cm/h, over the 0.2–0.5 of stagnant water for the
+  // fish and the draughts, and measure 1–10 in water stirred slowly, its surface
+  // slightly disturbed; at regular vortices, 10–50, no outlet leaves it.
+  stillFilm: 0.072,
+  briskFilm: 0.0072,
+  // Set by hand: the turnover that stands for the top of that. What
+  // overfeeding does turns on it: at 8 an overfed community lasts 31 days before
+  // its first fish suffocates, at 10 it lasts 22 and at 15 it lasts 14; and the
+  // full tank on its usual food falls to 4.2, 3.9 and 3.4 mg/L of oxygen, where
+  // the first of its fish is harmed under 3.2.
+  briskTurnover: 10,
+};
+
+/** Litres of water a litre of pumped air brings to equilibrium, before the bubble fills. */
+// A litre of air carries the oxygen 31 L of water holds in balance with it,
+// and a stone gives up some 2 % of it on the way up a tank and in breaking at
+// the top. Set by hand between the 0.3 of coarse bubbles in aeration works and
+// the 1.6 Downing & Truesdale reckon for a tank's stone at bubbles 2 mm across.
+export const BUBBLE_TRANSFER = 0.6;
 
 export const GASES = ['oxygen', 'co2'] as const;
 
@@ -45,14 +67,13 @@ function bubbleExchange(transfer: number, perLitreOfAir: number): number {
  * bubbles, gone before it can.
  */
 export function exchangeRates(
-  { resources, tank }: Pick<SimulationState, 'resources' | 'tank'>,
-  config: GasExchangeConfig
+  { resources, tank }: Pick<SimulationState, 'resources' | 'tank'>
 ): Record<Gas, number> {
   if (resources.water <= 0) return { oxygen: 0, co2: 0 };
-  const velocity = filmVelocity(resources.flow / tank.capacity, config);
+  const velocity = filmVelocity(resources.flow / tank.capacity, SURFACE_FILM);
   const surface = (velocity * calculateWaterSurface(tank.capacity)) / CM3_PER_LITER;
   const rate = (velocityRatio: number, perLitreOfAir: number, enhancement = 1): number =>
-    (enhancement * velocityRatio * surface + resources.airFlow * bubbleExchange(velocityRatio * config.bubbleTransfer, perLitreOfAir)) /
+    (enhancement * velocityRatio * surface + resources.airFlow * bubbleExchange(velocityRatio * BUBBLE_TRANSFER, perLitreOfAir)) /
     resources.water;
   return {
     oxygen: rate(1, o2PerLitreOfAir(resources.temperature)),
@@ -122,10 +143,9 @@ export interface GasHours {
 
 /** The hour a tank's gases start on. */
 export function gasHours(
-  { resources, tank, environment }: Pick<SimulationState, 'resources' | 'tank' | 'environment'>,
-  config: GasExchangeConfig
+  { resources, tank, environment }: Pick<SimulationState, 'resources' | 'tank' | 'environment'>
 ): GasHours {
-  const rates = exchangeRates({ resources, tank }, config);
+  const rates = exchangeRates({ resources, tank });
   const saturation = gasSaturation(resources.temperature, environment.roomCo2);
   return {
     oxygen: gasHour(rates.oxygen, resources.oxygen, saturation.oxygen),

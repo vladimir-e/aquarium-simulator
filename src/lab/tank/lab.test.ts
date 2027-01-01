@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { StoreApi } from 'zustand';
-import { DEFAULT_CONFIG } from '../../index.js';
 import { SAMPLE_HOUR, runForward } from '../../keeper/index.js';
 import { READINGS } from '../../readings/index.js';
 import { PRESETS, openPreset } from '../../presets/index.js';
@@ -31,7 +30,7 @@ describe('a preset as the lab opens it', () => {
     const { state, history, keeper, hour } = freshTank(id);
     const { state: grown } = openPreset(id);
     expect(state.tick).toBe(grown.tick + SAMPLE_HOUR);
-    const afternoon = runForward(grown, { keeper, config: DEFAULT_CONFIG, untilTick: state.tick }).state;
+    const afternoon = runForward(grown, { keeper, untilTick: state.tick }).state;
     expect(readAll(state)).toEqual(Object.fromEntries(Object.entries(readAll(afternoon)).map(([gauge, value]) => [gauge, value === null ? null : expect.closeTo(value, 6)])));
 
     const { ticks } = history;
@@ -49,7 +48,7 @@ describe('the lab', () => {
     const { state, keeper } = freshTank(ID);
     await store.getState().step(ID);
     await store.getState().forward(ID, 7);
-    const straight = runForward(state, { keeper, config: DEFAULT_CONFIG, untilTick: state.tick + 1 + 7 * 24 });
+    const straight = runForward(state, { keeper, untilTick: state.tick + 1 + 7 * 24 });
     expect(store.getState().tanks[ID]!.state).toEqual({ ...straight.state, logs: straight.state.logs.slice(-KEPT_LOGS) });
     expect(store.getState().running).toBeNull();
   });

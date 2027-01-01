@@ -1,21 +1,33 @@
 import { describe, it, expect } from 'vitest';
-import { bufferTurnover, burn, excrete, fishPace, liveHour, loadStress, processMetabolism } from './metabolism.js';
+import {
+  bufferTurnover,
+  burn,
+  excrete,
+  fishPace,
+  liveHour,
+  loadStress,
+  processMetabolism,
+  LOAD_ASSIMILATION_SEVERITY,
+  ANIMAL_OXYGEN_HALF_SATURATION,
+  BUFFER_TURNOVER,
+  budgetHour,
+} from './metabolism.js';
 import { hourlyDraw } from '../core/kinetics.js';
-import { NO_STRESS, oxygenPace, type DebStress } from './reserve.js';
+import { NO_STRESS, oxygenPace, totalBurned, type DebStress } from './reserve.js';
 import { appetite, energyYield, gutCapacity, type Pace } from './digestion.js';
-import { livestockDefaults as config, TOXINS, ZERO_TOXINS, type ToxinVector } from '../config/livestock.js';
+import { TOXINS, ZERO_TOXINS, type ToxinVector } from '../livestock/toxins.js';
+import { NUTRIENTS, WASTE_NUTRIENTS } from '../core/nutrients.js';
 import { fishHardiness, toxinEdges } from '../livestock/tolerance.js';
 import { waterStressors } from './animal-health.js';
 import { createSimulation, type Fish } from '../state.js';
-import { NUTRIENTS, WASTE_NUTRIENTS } from '../config/nutrients.js';
-import { DEFAULT_CONFIG, configRange, withTunable } from '../config/index.js';
 import { MW_C, MW_CO2, MW_NH3, MW_NO3, MW_O2, O2_PER_RESERVE_BURNED } from '../core/chemistry.js';
-import { ELEMENTS, NO_ORGANICS, addOrganics, atRecipe, elements, portion, type Organics } from '../core/organics.js';
+import { ELEMENTS, NO_ORGANICS, addOrganics, elements, portion, FOOD_RECIPE, type Organics } from '../core/organics.js';
 import { sum } from '../core/sum.js';
 import { FISH_SPECIES_DATA, speciesPace, type FishSpecies } from '../livestock/species.js';
 import { FISH_COMPOSITION, fishOrganics, fishParams } from './fish-body.js';
 import { fishRecord, holdingEggs } from '../tests/fish.js';
 import { LEAN, meal, ofFood, organicsCloseTo } from '../tests/organics.js';
+import { TOXIN_STRESS_SEVERITY } from '../livestock/lethal.js';
 
 const SATURATED = 8;
 const REFERENCE: Pace = { tau: 1, supply: 1, omega: 1, stress: NO_STRESS };
@@ -41,7 +53,7 @@ const edges = toxinEdges(fishHardiness(guppy), FISH_SPECIES_DATA.guppy.toxinEdge
 const WATER = { temperature: 26, oxygen: SATURATED };
 
 const stressOf = (fish: Pick<Fish, 'species' | 'hardinessOffset' | 'load'>): DebStress =>
-  loadStress(fish.load, fishHardiness(fish), config, FISH_SPECIES_DATA[fish.species].toxinEdges);
+  loadStress(fish.load, fishHardiness(fish), FISH_SPECIES_DATA[fish.species].toxinEdges);
 
 describe('loadStress', () => {
   it('is no stress at all on a fish carrying nothing', () => {
@@ -51,7 +63,7 @@ describe('loadStress', () => {
   it('holds the ceiling whole up to the fish’s own edge, and lowers it hyperbolically on the e-folds past it', () => {
     expect(stressOf(loadedWith({ nitrite: edges.nitrite })).assimilation).toBe(1);
     expect(stressOf(loadedWith({ nitrite: edges.nitrite * Math.E })).assimilation).toBeCloseTo(
-      1 / (1 + config.loadAssimilationSeverity),
+      1 / (1 + LOAD_ASSIMILATION_SEVERITY),
       12
     );
   });
@@ -82,11 +94,11 @@ describe('loadStress', () => {
       loadedWith(load, fishRecord({ species: 'angelfish', hardinessOffset: 0.1 })),
     ];
     for (const fish of fishes) {
-      const charged = waterStressors(FISH_SPECIES_DATA[fish.species], fishHardiness(fish), fish.load, resources, resources.water, config);
+      const charged = waterStressors(FISH_SPECIES_DATA[fish.species], fishHardiness(fish), fish.load, resources, resources.water);
       const folds = sum(
-        TOXINS.map((t) => charged.find((factor) => factor.key === t)!.amount / config[`${t}StressSeverity`])
+        TOXINS.map((t) => charged.find((factor) => factor.key === t)!.amount / TOXIN_STRESS_SEVERITY[t])
       );
-      expect(1 / stressOf(fish).assimilation - 1).toBeCloseTo(config.loadAssimilationSeverity * folds, 12);
+      expect(1 / stressOf(fish).assimilation - 1).toBeCloseTo(LOAD_ASSIMILATION_SEVERITY * folds, 12);
     }
   });
 
@@ -99,21 +111,21 @@ describe('loadStress', () => {
 describe('fishPace', () => {
   it('owes at its species’ Arrhenius pace and takes in on its thermal curve, runs on oxygen alone for ω, and on its load for stress', () => {
     const fish = loadedWith({ nitrite: 4 });
-    const pace = fishPace(fish, { temperature: 26, oxygen: 3 }, SATURATED, config);
+    const pace = fishPace(fish, { temperature: 26, oxygen: 3 }, SATURATED);
     expect(pace).toMatchObject(speciesPace('guppy', 26));
-    expect(pace.omega).toBe(oxygenPace(3, SATURATED, config.oxygenHalfSaturation));
+    expect(pace.omega).toBe(oxygenPace(3, SATURATED, ANIMAL_OXYGEN_HALF_SATURATION));
     expect(pace.stress).toEqual(stressOf(fish));
   });
 
   it('lowers a loaded fish’s hourly appetite below an unloaded one’s, and a full gut still bites', () => {
     const loaded = loadedWith({ nitrite: edges.nitrite * 4 });
-    const cleanPace = fishPace(guppy, WATER, SATURATED, config);
-    const loadedPace = fishPace(loaded, WATER, SATURATED, config);
+    const cleanPace = fishPace(guppy, WATER, SATURATED);
+    const loadedPace = fishPace(loaded, WATER, SATURATED);
     expect(appetite(loaded, loadedPace)).toBeLessThan(appetite(guppy, cleanPace));
 
     const gut = ofFood(gutCapacity(guppy, cleanPace));
     const assimilated = (fish: Fish, pace: Pace): number =>
-      liveHour({ ...fish, gut }, pace, 0, config).fluxes.assimilated;
+      liveHour({ ...fish, gut }, pace, 0).fluxes.assimilated;
     expect(assimilated(loaded, loadedPace)).toBeLessThan(assimilated(guppy, cleanPace));
   });
 });
@@ -154,7 +166,7 @@ describe('liveHour', () => {
   it('closes its ledger in grams, carbon and every nutrient: gut and body before are gut and body after, feces, excretion and burn', () => {
     const guts = [fed, preyed, rich, poor, { ...fed, gut: portion(LEAN, 0.003) }, { ...fed, gut: NO_ORGANICS }];
     for (const fish of [...guts, { ...fed, health: 40 }]) {
-      const hour = liveHour(fish, REFERENCE, 1e-5, config);
+      const hour = liveHour(fish, REFERENCE, 1e-5);
       expect(hour.feces.grams).toBeCloseTo(hour.fluxes.feces, 15);
       expect(hour.excreted.grams).toBeCloseTo(hour.fluxes.excreted, 15);
       expect(addOrganics(held(hour.fish), hour.feces, hour.excreted, portion(FISH_COMPOSITION, hour.burned))).toEqual(
@@ -165,7 +177,7 @@ describe('liveHour', () => {
 
   it('passes κ_P of what it takes at the meal’s own composition', () => {
     for (const fish of [fed, preyed, rich, poor]) {
-      const hour = liveHour(fish, REFERENCE, 0, config);
+      const hour = liveHour(fish, REFERENCE, 0);
       const taken = hour.digested.grams - hour.fluxes.returned;
       expect(hour.fluxes.feces).toBeCloseTo(fishParams(fish).kappaP * taken, 15);
       expect(hour.feces).toEqual(organicsCloseTo(portion(hour.digested, hour.fluxes.feces), 15));
@@ -173,7 +185,7 @@ describe('liveHour', () => {
   });
 
   it('builds κ_X of the energy in a meal richer than its body in every element and excretes the excess of each at the meal', () => {
-    const hour = liveHour(rich, REFERENCE, 0, config);
+    const hour = liveHour(rich, REFERENCE, 0);
     const taken = hour.digested.grams - hour.fluxes.returned;
     expect(hour.fluxes.assimilated).toBeCloseTo(energyYield(rich.gut, fishParams(rich)) * taken, 15);
     for (const amount of elementsOf(hour.excreted)) expect(amount).toBeGreaterThan(0);
@@ -182,8 +194,8 @@ describe('liveHour', () => {
   it('builds less of a meal leaner in any one nutrient, all of it kept and the others excreted', () => {
     for (const e of NUTRIENTS) {
       const fish = { ...fed, gut: portion(meal(1.5, e, 0.5), 0.003) };
-      const hour = liveHour(fish, REFERENCE, 0, config);
-      const whole = liveHour({ ...fish, gut: portion(meal(1.5), 0.003) }, REFERENCE, 0, config);
+      const hour = liveHour(fish, REFERENCE, 0);
+      const whole = liveHour({ ...fish, gut: portion(meal(1.5), 0.003) }, REFERENCE, 0);
       expect(hour.fluxes.assimilated).toBeLessThan(whole.fluxes.assimilated);
       ELEMENTS.forEach((other) =>
         other === e
@@ -194,71 +206,63 @@ describe('liveHour', () => {
   });
 
   it('respires what digesting cost it: the carbon of a meal neither passed nor built', () => {
-    const { excreted, digested, fluxes } = liveHour(fed, REFERENCE, 0, config);
+    const { excreted, digested, fluxes } = liveHour(fed, REFERENCE, 0);
     const eaten = portion(digested, digested.grams - fluxes.returned).carbon;
     const { kappaX, kappaP } = fishParams(fed);
     expect(excreted.carbon).toBeCloseTo((1 - kappaX - kappaP) * eaten, 15);
     expect(excrete(excreted).oxygen).toBeGreaterThan(0);
   });
 
-  it('passes and excretes nothing negative, at every species and the ends of every recipe tunable', () => {
-    const recipes = [
-      'livestock.foodCarbonFraction',
-      'livestock.foodNitrogenFraction',
-      'nutrients.foodMineralContent.phosphate',
-      'nutrients.foodMineralContent.potassium',
-      'nutrients.foodMineralContent.iron',
-    ];
-    for (const path of recipes) {
-      const { min, max } = configRange(path)!;
-      for (const value of [min, max]) {
-        const tuned = withTunable(DEFAULT_CONFIG, path, value);
-        for (const species of Object.keys(FISH_SPECIES_DATA) as FishSpecies[]) {
-          const fish = fishRecord({ species, gut: atRecipe(gutCapacity(fishRecord({ species }), REFERENCE), tuned) });
-          const hour = liveHour(fish, REFERENCE, 0, tuned.livestock);
-          expect(hour.feces.grams).toBeGreaterThan(0);
-          for (const amount of [...elementsOf(hour.feces), ...elementsOf(hour.excreted)]) {
-            expect(amount).toBeGreaterThanOrEqual(-1e-15);
-          }
+  it('passes and excretes nothing negative, at every species and on foods lean and rich in every element', () => {
+    const foods = [0.5, 1.5].flatMap((factor) => [
+      { ...FOOD_RECIPE, carbon: factor * FOOD_RECIPE.carbon },
+      ...NUTRIENTS.map((n) => ({ ...FOOD_RECIPE, nutrients: { ...FOOD_RECIPE.nutrients, [n]: factor * FOOD_RECIPE.nutrients[n] } })),
+    ]);
+    for (const food of foods) {
+      for (const species of Object.keys(FISH_SPECIES_DATA) as FishSpecies[]) {
+        const fish = fishRecord({ species, gut: portion(food, gutCapacity(fishRecord({ species }), REFERENCE)) });
+        const hour = liveHour(fish, REFERENCE, 0);
+        expect(hour.feces.grams).toBeGreaterThan(0);
+        for (const amount of [...elementsOf(hour.feces), ...elementsOf(hour.excreted)]) {
+          expect(amount).toBeGreaterThanOrEqual(-1e-15);
         }
       }
     }
   });
 
   it('digests at its supply pace and hands the gut back what the budget could not take up', () => {
-    const hour = liveHour(fed, REFERENCE, 0, config);
+    const hour = liveHour(fed, REFERENCE, 0);
     expect(hour.fish.gut.grams).toBeCloseTo(fed.gut.grams - hour.digested.grams + hour.fluxes.returned, 15);
-    expect(liveHour(fed, { ...REFERENCE, supply: 2 }, 0, config).digested.grams).toBeGreaterThan(hour.digested.grams);
+    expect(liveHour(fed, { ...REFERENCE, supply: 2 }, 0).digested.grams).toBeGreaterThan(hour.digested.grams);
   });
 
   it.each(['male', 'female'] as const)('burns a share of a %s’s brood buffer at its sex’s turnover, paced by τ and ω', (sex) => {
     const holding = holdingEggs({ ...fed, sex }, 50);
     const pace = { ...REFERENCE, tau: 1.5, omega: 0.5 };
-    const key = `${sex}BufferTurnover` as const;
-    const hour = liveHour(holding, pace, 0, config);
-    const kept = liveHour(holding, pace, 0, { ...config, [key]: 0 });
-    const turned = kept.fish.budget.broodBuffer * hourlyDraw(config[key] * 0.75);
+    const hour = liveHour(holding, pace, 0);
+    const kept = budgetHour(holding.gut, holding.budget, fishParams(holding), pace, 0);
+    const turned = kept.budget.broodBuffer * hourlyDraw(bufferTurnover(holding) * 0.75);
     expect(turned).toBeGreaterThan(0);
-    expect(kept.fish.budget.broodBuffer - hour.fish.budget.broodBuffer).toBeCloseTo(turned, 15);
-    expect(hour.burned - kept.burned).toBeCloseTo(turned, 15);
+    expect(kept.budget.broodBuffer - hour.fish.budget.broodBuffer).toBeCloseTo(turned, 15);
+    expect(hour.burned - totalBurned(kept.fluxes)).toBeCloseTo(turned, 15);
   });
 
   it('takes a species’ own turnover of roe over the table’s, and for its females alone', () => {
     const roe = FISH_SPECIES_DATA.neon_tetra.breeding.roeTurnover!;
-    expect(bufferTurnover({ species: 'neon_tetra', sex: 'female' }, config)).toBe(roe);
-    expect(bufferTurnover({ species: 'neon_tetra', sex: 'male' }, config)).toBe(config.maleBufferTurnover);
-    expect(bufferTurnover({ species: 'guppy', sex: 'female' }, config)).toBe(config.femaleBufferTurnover);
+    expect(bufferTurnover({ species: 'neon_tetra', sex: 'female' })).toBe(roe);
+    expect(bufferTurnover({ species: 'neon_tetra', sex: 'male' })).toBe(BUFFER_TURNOVER.male);
+    expect(bufferTurnover({ species: 'guppy', sex: 'female' })).toBe(BUFFER_TURNOVER.female);
   });
 
   it('settles a female’s brood buffer where a constant income meets its turnover, from either side', () => {
     const she = fishRecord({ species: 'guppy', sex: 'female' });
-    const { femaleBufferTurnover } = config;
-    const income = liveHour(she, REFERENCE, 0, { ...config, femaleBufferTurnover: 0 }).fish.budget.broodBuffer;
+    const femaleBufferTurnover = BUFFER_TURNOVER.female;
+    const income = budgetHour(she.gut, she.budget, fishParams(she), REFERENCE, 0).budget.broodBuffer;
     const level = income / femaleBufferTurnover;
     const settled = (start: number): number => {
       let broodBuffer = start;
       for (let hour = 0; hour < 12 / femaleBufferTurnover; hour++) {
-        broodBuffer = liveHour({ ...she, budget: { ...she.budget, broodBuffer } }, REFERENCE, 0, config).fish.budget.broodBuffer;
+        broodBuffer = liveHour({ ...she, budget: { ...she.budget, broodBuffer } }, REFERENCE, 0).fish.budget.broodBuffer;
       }
       return broodBuffer;
     };
@@ -268,7 +272,7 @@ describe('liveHour', () => {
 
   it('ages an hour and keeps exp(−h) of its survival', () => {
     const old = { ...fed, budget: { ...fed.budget, hazard: 1e-3 }, survival: 0.8 };
-    const hour = liveHour(old, REFERENCE, 0, config);
+    const hour = liveHour(old, REFERENCE, 0);
     expect(hour.fish.age).toBe(101);
     expect(hour.fish.survival).toBeCloseTo(0.8 * Math.exp(-1e-3), 15);
   });
@@ -281,11 +285,11 @@ describe('processMetabolism', () => {
   ];
 
   it('returns nothing for no fish', () => {
-    expect(processMetabolism([], [], [], config)).toEqual({ hours: [], feces: NO_ORGANICS, excreted: NO_ORGANICS, burned: 0 });
+    expect(processMetabolism([], [], [])).toEqual({ hours: [], feces: NO_ORGANICS, excreted: NO_ORGANICS, burned: 0 });
   });
 
   it('passes the hours’ feces, excretion and burn', () => {
-    const result = processMetabolism(school, [REFERENCE, REFERENCE], [0, 0], config);
+    const result = processMetabolism(school, [REFERENCE, REFERENCE], [0, 0]);
     expect(result.feces).toEqual(organicsCloseTo(addOrganics(...result.hours.map((hour) => hour.feces)), 15));
     expect(result.feces.grams).toBeCloseTo(sum(result.hours.map((hour) => hour.fluxes.feces)), 15);
     expect(result.excreted).toEqual(organicsCloseTo(addOrganics(...result.hours.map((hour) => hour.excreted)), 15));

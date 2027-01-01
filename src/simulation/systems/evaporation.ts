@@ -11,13 +11,18 @@
 import type { Effect } from '../core/effects.js';
 import type { SimulationState, LidType } from '../state.js';
 import type { System } from './types.js';
-import type { TunableConfig } from '../config/index.js';
-import { type EvaporationConfig, evaporationDefaults } from '../config/evaporation.js';
 import { freeCo2, totalCarbon } from '../core/carbonate.js';
 import { HOURS_PER_DAY } from '../core/clock.js';
 import { saturationVapourPressure, vapourDensity } from '../core/gases.js';
 import { calculateWaterSurface } from '../core/geometry.js';
 import { getDkh } from '../resources/helpers.js';
+
+/** Transfer velocity on the air side: metres of room air an hour the open surface trades its vapour with. */
+// Still indoor air over warm water moves by its own convection, some 2–3 mm/s;
+// the pool trade's figure for a surface nobody disturbs comes to about 10 m/h.
+// Over a warm tank in a room at 50 % that is 3 mm a day, inside the 2 to 5 keepers
+// report off open tops.
+export const AIR_TRANSFER = 10;
 
 /** Share of the open surface's vapour each lid lets past. */
 export const LID_TRANSMISSION: Record<LidType, number> = {
@@ -36,31 +41,28 @@ type EvaporatingTank = Pick<SimulationState, 'tank' | 'environment'> & {
 };
 
 /** Litres that leave over the hour. */
-export function calculateEvaporation(
-  { tank, resources, environment, equipment }: EvaporatingTank,
-  config: EvaporationConfig = evaporationDefaults
-): number {
+export function calculateEvaporation({ tank, resources, environment, equipment }: EvaporatingTank): number {
   const { water, temperature } = resources;
   const room = (environment.roomHumidity / 100) * saturationVapourPressure(environment.roomTemperature);
   const deficit = Math.max(0, saturationVapourPressure(temperature) - room);
   const surface = calculateWaterSurface(tank.capacity) / CM2_PER_M2;
-  const open = (config.airTransfer * surface * vapourDensity(deficit, temperature)) / G_PER_L;
+  const open = (AIR_TRANSFER * surface * vapourDensity(deficit, temperature)) / G_PER_L;
   return Math.min(Math.max(0, water), LID_TRANSMISSION[equipment.lid.type] * open);
 }
 
 /** The same as a percentage of the standing water a day. */
-export function calculateEvaporationRatePerDay(tank: EvaporatingTank, config: EvaporationConfig = evaporationDefaults): number {
+export function calculateEvaporationRatePerDay(tank: EvaporatingTank): number {
   const { water } = tank.resources;
-  return water > 0 ? (100 * HOURS_PER_DAY * calculateEvaporation(tank, config)) / water : 0;
+  return water > 0 ? (100 * HOURS_PER_DAY * calculateEvaporation(tank)) / water : 0;
 }
 
 export const evaporationSystem = {
   id: 'evaporation',
   tier: 'immediate',
 
-  update(state: SimulationState, config: TunableConfig): Effect[] {
+  update(state: SimulationState): Effect[] {
     const { water, oxygen, co2, kh } = state.resources;
-    const lost = calculateEvaporation(state, config.evaporation);
+    const lost = calculateEvaporation(state);
     if (lost === 0) return [];
     const left = water - lost;
     const dried: Effect = { tier: 'immediate', resource: 'water', delta: -lost, source: 'evaporation' };

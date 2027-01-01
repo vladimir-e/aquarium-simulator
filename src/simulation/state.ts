@@ -17,7 +17,7 @@ import type { Hardscape, HardscapeItemSpec } from './equipment/hardscape.js';
 import { DEFAULT_HARDSCAPE, createHardscapeItem } from './equipment/hardscape.js';
 import type { Light } from './equipment/light.js';
 import { DEFAULT_LIGHT, MAX_LIGHT_PAR } from './equipment/light.js';
-import { opticsDefaults, type OpticsConfig } from './config/optics.js';
+import type { ToxinVector } from './livestock/toxins.js';
 import type { AirPump } from './equipment/air-pump.js';
 import { DEFAULT_AIR_PUMP } from './equipment/air-pump.js';
 import type { AutoDoser } from './equipment/auto-doser.js';
@@ -34,7 +34,6 @@ import type { ColonySpecies } from './livestock/colonies/species.js';
 import type { DebState } from './systems/deb.js';
 import type { ReserveState } from './systems/reserve.js';
 import type { FloraState } from './systems/flora-budget.js';
-import type { ToxinVector } from './config/livestock.js';
 
 /**
  * Individual fish in the tank. Its body is its energy budget: mass, size and
@@ -315,7 +314,7 @@ export interface Equipment {
  * has its own, set while its `bloomLevel` is past 1.
  */
 export interface AlertState extends Record<AlgaeKind, boolean> {
-  /** Water is below `waterLevelAlertLine` % of capacity */
+  /** Water is below `WATER_LEVEL_STRESS_THRESHOLD` % of capacity */
   waterLevelCritical: boolean;
   /** Free NH₃ is above the tank's `alertLines` */
   highAmmonia: boolean;
@@ -347,8 +346,8 @@ export function quietAlerts(): AlertState {
 
 /**
  * The version of what a tank is saved as. Bump it whenever the shape of
- * `SimulationState` or `TunableConfig`, or what a number stored in them means,
- * changes: a state saved under another is refused, not migrated.
+ * `SimulationState`, or what a number stored in it means, changes: a state saved
+ * under another is refused, not migrated.
  */
 export const STATE_VERSION = 40;
 
@@ -422,8 +421,6 @@ export interface SimulationConfig {
   autoDoser?: Partial<AutoDoser>;
   /** Initial auto feeder configuration */
   autoFeeder?: Partial<AutoFeeder>;
-  /** Optics the tank will run on, which its first day of light is read through (defaults to the shipped optics) */
-  optics?: OpticsConfig;
 }
 
 const DEFAULT_TEMPERATURE = 25;
@@ -535,7 +532,6 @@ export function createSimulation(config: SimulationConfig, rngSeed?: number): Si
     airPump,
     autoDoser,
     autoFeeder,
-    optics,
   } = config;
 
   const heaterConfig: Heater = {
@@ -689,6 +685,6 @@ export function createSimulation(config: SimulationConfig, rngSeed?: number): Si
     alertState: quietAlerts(),
   };
 
-  writePassiveResources(state, optics ?? opticsDefaults);
+  writePassiveResources(state);
   return state;
 }

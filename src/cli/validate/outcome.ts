@@ -1,6 +1,5 @@
-import type { TunableConfig } from '../../simulation/config/index.js';
-import { READINGS } from '../../readings/index.js';
-import { TABLE, banded, labelOf, shareOf, within, type Grade, type Range, type TableId } from '../scenarios/readings.js';
+import { READINGS, type Range } from '../../readings/index.js';
+import { TABLE, banded, labelOf, shareOf, within, type Grade, type TableId } from '../scenarios/readings.js';
 import type { ScenarioResult } from '../scenarios/run.js';
 import { faultOf, type Check } from './check.js';
 import { faultsIn } from './life.js';
@@ -59,12 +58,12 @@ type TankRun = Pick<ScenarioResult, 'setup' | 'opened' | 'ended' | 'refusals' | 
 
 const rangeText = ([lo, hi]: Range): string => (hi === Infinity ? `${lo} or more` : lo === 0 ? `${hi} or less` : `${lo} to ${hi}`);
 
-function openChecks({ opened, days, cells }: TankRun, open: OpenReadings, config: TunableConfig): Check[] {
+function openChecks({ opened, days, cells }: TankRun, open: OpenReadings): Check[] {
   return TABLE.flatMap((reading): Check[] => {
     const question = open[reading.id];
     if (question === undefined) return [];
     const { asks, answered, excused } = question;
-    const start = READINGS[reading.diedOf ?? reading.id].read(opened, config);
+    const start = READINGS[reading.diedOf ?? reading.id].read(opened);
     const read = cells[reading.id].map(({ value }) => (value === null ? NaN : (banded(reading, value, start) ?? NaN)));
     const share = shareOf(reading);
     const told = (range: Range): string => (share === undefined ? rangeText(range) : `${rangeText(range)} ${share}`);
@@ -80,7 +79,7 @@ function openChecks({ opened, days, cells }: TankRun, open: OpenReadings, config
 }
 
 /** A tank's run graded, the readings left open held to their questions. */
-export function tankOutcome(kind: TankOutcome['kind'], run: TankRun, open: OpenReadings, config: TunableConfig): TankOutcome {
+export function tankOutcome(kind: TankOutcome['kind'], run: TankRun, open: OpenReadings): TankOutcome {
   const { setup, days, cells } = run;
   const findings = TABLE.flatMap((reading) =>
     cells[reading.id].flatMap(({ value, grade }, i): Finding[] =>
@@ -95,7 +94,7 @@ export function tankOutcome(kind: TankOutcome['kind'], run: TankRun, open: OpenR
     id: setup.name,
     counts: days.map((_, i) => ({ G: count(i, 'G'), A: count(i, 'A'), R: count(i, 'R') })),
     findings,
-    checks: openChecks(run, open, config),
+    checks: openChecks(run, open),
     faults: faultsIn(setup.name, run),
   };
 }

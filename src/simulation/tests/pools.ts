@@ -1,5 +1,5 @@
 import type { Resources } from '../state.js';
-import { mapForms, type NutrientForm } from '../config/nutrients.js';
+import { mapForms, type NutrientForm } from '../core/nutrients.js';
 import type { TankPools } from '../systems/nutrients.js';
 
 /** A tank whose bed holds a copy of what its water does: every plant reads the water's shares, wherever it feeds. */

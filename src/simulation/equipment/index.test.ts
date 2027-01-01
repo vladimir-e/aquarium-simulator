@@ -17,12 +17,12 @@ import {
   settlePassiveResources,
   type PassiveResourceValues,
 } from './index.js';
-import { DEFAULT_CONFIG } from '../config/index.js';
+import { WATER_ATTENUATION_PER_CM } from '../algae/light-loss.js';
+import { FERTILIZER_FORMULA } from '../actions/dose.js';
 import { getSubstrateSurface } from './substrate.js';
 import { createSimulation, type SimulationState, type SimulationConfig } from '../state.js';
 import { calculateFloorArea, calculateTankHeight } from '../core/geometry.js';
 import { calculateParAtDepth } from './light.js';
-import { opticsDefaults } from '../config/optics.js';
 import { FILTER_SURFACE, getFilterFlow } from './filter.js';
 import { POWERHEAD_FLOW_LPH } from './powerhead.js';
 import { calculateHardscapeTotalSurface, createHardscapeItem, type HardscapeItem } from './hardscape.js';
@@ -30,7 +30,7 @@ import { ALGAE, ALGAE_KINDS, placeShare, waterExtinction } from '../algae/index.
 import { bloomsTissue, kindTissue } from '../tests/blooms.js';
 
 const passive = (state: SimulationState): PassiveResourceValues =>
-  calculatePassiveResources(state, opticsDefaults);
+  calculatePassiveResources(state);
 
 const bare: SimulationConfig = {
   tankCapacity: 100,
@@ -105,7 +105,7 @@ describe('calculatePassiveResources', () => {
 
   describe('light', () => {
     const atSubstrate = (capacity: number, surfacePar: number): number =>
-      calculateParAtDepth(surfacePar, calculateTankHeight(capacity), opticsDefaults.waterAttenuationPerCm);
+      calculateParAtDepth(surfacePar, calculateTankHeight(capacity), WATER_ATTENUATION_PER_CM);
 
     const lit = (
       tick: number,
@@ -138,7 +138,7 @@ describe('calculatePassiveResources', () => {
       const { light } = green.equipment;
 
       expect(bloomed(50, 0)).toBeCloseTo(
-        calculateParAtDepth(light.par, calculateTankHeight(100), waterExtinction(green, opticsDefaults)),
+        calculateParAtDepth(light.par, calculateTankHeight(100), waterExtinction(green)),
         10
       );
       expect(bloomed(50, 0)).toBeLessThan(bloomed(0, 0));
@@ -174,7 +174,7 @@ describe('settlePassiveResources', () => {
       light: { enabled: true, par: 90, schedule: { startHour: 0, duration: 12 } },
     });
 
-    expect(settlePassiveResources(state, opticsDefaults)).toBe(state);
+    expect(settlePassiveResources(state)).toBe(state);
   });
 });
 
@@ -235,7 +235,7 @@ describe('swapFilter', () => {
   it('settles the flow and air the new filter drives', () => {
     const state = running();
     const swapped = swapFilter(state, 'sponge');
-    const { flow, airFlow } = calculatePassiveResources(swapped, DEFAULT_CONFIG.optics);
+    const { flow, airFlow } = calculatePassiveResources(swapped);
     expect(swapped.resources).toMatchObject({ flow, airFlow });
     expect(swapped.resources.flow).not.toBe(state.resources.flow);
     expect(state.resources.airFlow).toBe(0);
@@ -405,19 +405,16 @@ describe('hardscape moves', () => {
 });
 
 describe('processEquipment', () => {
-  it('fills the auto doser with the formula the config carries', () => {
-    const tuned = produce(DEFAULT_CONFIG, (draft) => {
-      draft.nutrients.fertilizerFormula.nitrate = 10;
-    });
+  it('runs the auto doser at its hour', () => {
     const state = produce(createSimulation({ tankCapacity: 100 }), (draft) => {
       draft.tick = draft.equipment.autoDoser.startHour;
       draft.equipment.autoDoser.enabled = true;
       draft.equipment.autoDoser.doseAmountMl = 2;
     });
 
-    const nitrate = processEquipment(state, tuned).effects.find(
+    const nitrate = processEquipment(state).effects.find(
       (effect) => effect.source === 'auto-doser' && effect.resource === 'nitrate'
     );
-    expect(nitrate?.delta).toBe(20);
+    expect(nitrate?.delta).toBe(2 * FERTILIZER_FORMULA.nitrate);
   });
 });

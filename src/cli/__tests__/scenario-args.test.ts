@@ -1,5 +1,4 @@
 import { describe, it, expect, vi } from 'vitest';
-import { DEFAULT_CONFIG } from '../../simulation/config/index.js';
 import { MAX_DOSE_ML, MAX_ROOT_TABS } from '../../simulation/index.js';
 import { parseScenarioArgs, scenariosCommand } from '../scenarios/command.js';
 import type { Chore, Schedule, ScheduleEntry } from '../../keeper/index.js';
@@ -10,7 +9,7 @@ import { findSetup, type Setup } from '../scenarios/setups.js';
 import { applyTweaks, parseTweak } from '../scenarios/tweaks.js';
 
 const tweaked = (setup: Setup, ...args: string[]): Setup =>
-  applyTweaks({ setup, config: DEFAULT_CONFIG }, parseScenarioArgs(args).tweaks).setup;
+  applyTweaks(setup, parseScenarioArgs(args).tweaks);
 
 const scheduleOf = (setup: Setup): Schedule => setup.keeper.schedule;
 

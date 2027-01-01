@@ -56,18 +56,6 @@ export function calculateCo2Injection(bubbleRate: number, waterVolume: number): 
   return getPpm(bubbleRate * CO2_MASS_RATE, waterVolume);
 }
 
-/**
- * Calculate expected CO2 rate for display.
- *
- * @param bubbleRate - Bubbles per second
- * @param waterVolume - Water actually in the tank, litres
- * @returns Formatted string showing expected rate
- */
-export function formatCo2Rate(bubbleRate: number, waterVolume: number): string {
-  const rate = calculateCo2Injection(bubbleRate, waterVolume);
-  return `+${rate.toFixed(1)} mg/L/h`;
-}
-
 // ============================================================================
 // Equipment Update
 // ============================================================================

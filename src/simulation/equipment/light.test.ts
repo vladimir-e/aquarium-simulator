@@ -6,7 +6,7 @@ import {
   LIGHT_PAR_OPTIONS,
   type Light,
 } from './light.js';
-import { opticsDefaults } from '../config/optics.js';
+import { WATER_ATTENUATION_PER_CM } from '../algae/light-loss.js';
 import { calculateTankHeight } from '../core/geometry.js';
 
 describe('light equipment', () => {
@@ -103,7 +103,7 @@ describe('light equipment', () => {
   });
 
   describe('calculateParAtDepth', () => {
-    const K = opticsDefaults.waterAttenuationPerCm;
+    const K = WATER_ATTENUATION_PER_CM;
 
     it('leaves the surface reading untouched at zero depth', () => {
       expect(calculateParAtDepth(90, 0, K)).toBe(90);

@@ -1,10 +1,4 @@
-import {
-  createSimulation,
-  DEFAULT_CONFIG,
-  type SimulationConfig,
-  type SimulationState,
-  type TunableConfig,
-} from '../simulation/index.js';
+import { createSimulation, type SimulationConfig, type SimulationState } from '../simulation/index.js';
 import { runForward, type Keeper, type Mark, type Schedule } from '../keeper/index.js';
 
 /**
@@ -16,7 +10,7 @@ export interface Recipe {
   name: string;
   blurb: string;
   /** The empty tank on day 1: its size, kit, scape, tap and room. */
-  tank: Omit<SimulationConfig, 'optics'>;
+  tank: SimulationConfig;
   /** Everything done to it from day 1 to its age: planted, cycled, stocked and kept. */
   life: Schedule;
   /** Days the life runs before the tank is handed over. */
@@ -33,14 +27,13 @@ export interface Grown {
 }
 
 /** The recipe's tank, brand new and empty. */
-export const emptyTank = ({ tank, rngSeed }: Recipe, { optics }: TunableConfig = DEFAULT_CONFIG): SimulationState =>
-  createSimulation({ ...tank, optics }, rngSeed);
+export const emptyTank = ({ tank, rngSeed }: Recipe): SimulationState =>
+  createSimulation(tank, rngSeed);
 
 /** The tank a recipe grows into, lived hour by hour from an empty one. It is handed over on a clean log. */
-export function growPreset(recipe: Recipe, config: TunableConfig = DEFAULT_CONFIG): Grown {
-  const { state, history } = runForward(emptyTank(recipe, config), {
+export function growPreset(recipe: Recipe): Grown {
+  const { state, history } = runForward(emptyTank(recipe), {
     keeper: { schedule: recipe.life },
-    config,
     days: recipe.age,
   });
   return { state: { ...state, logs: [] }, refusals: history.refusals };

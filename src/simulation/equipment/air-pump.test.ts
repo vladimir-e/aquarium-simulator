@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getAirPumpOutput, getAirPumpFlow, isAirPumpUndersized, AIR_PUMP_SPEC } from './air-pump.js';
+import { getAirPumpOutput, getAirPumpFlow, AIR_PUMP_SPEC } from './air-pump.js';
 
 const CAPACITIES = [10, 30, 40, 41, 100, 150, 151, 300, 400, 401, 1000];
 
@@ -18,14 +18,5 @@ describe('getAirPumpFlow', () => {
       expect(Number.isInteger(flow)).toBe(true);
       expect(flow).toBe(Math.round(getAirPumpOutput(capacity) * AIR_PUMP_SPEC.flowPerAirLph));
     }
-  });
-});
-
-describe('isAirPumpUndersized', () => {
-  it('flags only tanks past the pump’s capacity', () => {
-    const max = AIR_PUMP_SPEC.maxCapacityLiters;
-    expect(isAirPumpUndersized(max / 2)).toBe(false);
-    expect(isAirPumpUndersized(max)).toBe(false);
-    expect(isAirPumpUndersized(max + 1)).toBe(true);
   });
 });

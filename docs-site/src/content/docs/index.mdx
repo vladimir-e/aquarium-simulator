@@ -38,7 +38,7 @@ before it is a constant.
 | Property | Value |
 |---|---|
 | Package | `aquarium-simulator` — npm, MIT |
-| Entry point | `tick(state, config) → state`, pure and immutable |
+| Entry point | `tick(state) → state`, pure and immutable |
 | Tick | One hour |
 | Resolution | Three tiers per tick: immediate → active → passive |
 | Randomness | Seeded and serializable; `Math.random` appears nowhere in `src/` |
@@ -80,7 +80,7 @@ with a pointer to the directories it lives in.
 | What it models | Two or three sentences. The scope, and nothing else. |
 | Status | Each mechanic badged `settled`, `scaffolding` or `missing`, with one clause of why. |
 | How it works | Short subsections per mechanic. Stocks and rates as tables. |
-| Key tunables | A pointer to the page's tunables in the [reference](/reference/tunables/), and any module constants with their values. |
+| Key constants | Constants worth knowing by name, with their values. Every constant is defined beside the system that uses it, with what it was read off. |
 | Seams | What this subsystem reads and writes, and which neighbour owns the other end. |
 
 ## Status legend

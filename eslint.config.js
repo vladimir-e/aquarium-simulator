@@ -14,7 +14,7 @@ const boundary = (...patterns) => ({
 
 const labBoundary = (...patterns) =>
   boundary(
-    { regex: '/ui(/|$)|/cli(?!/scenarios/readings\\.js$)(/|$)', message: "The lab imports nothing from the old console, and of the CLI only its readings' bands." },
+    { regex: '/cli(/|$)', message: 'The lab imports nothing from the CLI.' },
     {
       regex: '/simulation(/|$)|/(readings|keeper|presets)(?!/index\\.js$)(/|$)',
       message: "Import the engine through its public entries: 'index.js', and the readings', the keeper's and the presets' own.",
@@ -30,7 +30,7 @@ const LAB_FOLDERS = ['theme', 'draw', 'run', 'grow', 'scene', 'bands', 'hands', 
 
 export default [
   {
-    ignores: ['dist/**', 'dist-ui/**', 'dist-lab/**', 'node_modules/**', '*.config.js', '*.config.ts'],
+    ignores: ['dist/**', 'dist-lab/**', 'node_modules/**', '*.config.js', '*.config.ts'],
   },
   {
     files: ['src/**/*.ts', 'src/**/*.tsx'],
@@ -44,21 +44,7 @@ export default [
         },
       },
       globals: {
-        window: 'readonly',
-        document: 'readonly',
-        HTMLElement: 'readonly',
-        HTMLButtonElement: 'readonly',
-        HTMLSelectElement: 'readonly',
-        HTMLDivElement: 'readonly',
-        SVGElement: 'readonly',
-        DOMRect: 'readonly',
-        KeyboardEvent: 'readonly',
-        PointerEvent: 'readonly',
-        clearInterval: 'readonly',
         console: 'readonly',
-        React: 'readonly',
-        ResizeObserver: 'readonly',
-        global: 'readonly',
       },
     },
     plugins: {
@@ -83,13 +69,13 @@ export default [
   },
   {
     files: ['src/simulation/**/*.ts'],
-    rules: boundary({ regex: '/(readings|keeper|presets|cli|ui|lab)(/|$)', message: 'The engine imports nothing built on it.' }),
+    rules: boundary({ regex: '/(readings|keeper|presets|cli|lab)(/|$)', message: 'The engine imports nothing built on it.' }),
   },
   {
     files: ['src/readings/**/*.ts'],
     rules: boundary(
       { regex: '/simulation(?!/index\\.js$)(/|$)', message: "Import the engine through its public entry, 'simulation/index.js'." },
-      { regex: '/(keeper|presets|cli|ui|lab)(/|$)', message: 'The readings import the engine and nothing else.' }
+      { regex: '/(keeper|presets|cli|lab)(/|$)', message: 'The readings import the engine and nothing else.' }
     ),
   },
   {
@@ -99,7 +85,7 @@ export default [
         regex: '/(simulation|readings)(?!/index\\.js$)(/|$)',
         message: "Import the engine and the readings through their public entries, 'simulation/index.js' and 'readings/index.js'.",
       },
-      { regex: '/(presets|cli|ui|lab)(/|$)', message: 'The keeper imports the engine and the readings and nothing else.' }
+      { regex: '/(presets|cli|lab)(/|$)', message: 'The keeper imports the engine and the readings and nothing else.' }
     ),
   },
   {
@@ -114,7 +100,7 @@ export default [
         regex: '/(simulation|readings|keeper)(?!/index\\.js$)(/|$)',
         message: "Import the engine, the readings and the keeper through their public entries, each one's 'index.js'.",
       },
-      { regex: '/(cli|ui|lab)(/|$)', message: 'Presets import the engine, the readings and the keeper and nothing else.' }
+      { regex: '/(cli|lab)(/|$)', message: 'Presets import the engine, the readings and the keeper and nothing else.' }
     ),
   },
   {
@@ -127,16 +113,22 @@ export default [
         Event: 'readonly',
         EventTarget: 'readonly',
         HTMLCanvasElement: 'readonly',
+        HTMLDivElement: 'readonly',
+        HTMLElement: 'readonly',
         IntersectionObserver: 'readonly',
+        KeyboardEvent: 'readonly',
+        SVGElement: 'readonly',
         URL: 'readonly',
         Worker: 'readonly',
         cancelAnimationFrame: 'readonly',
         clearTimeout: 'readonly',
+        document: 'readonly',
         indexedDB: 'readonly',
         performance: 'readonly',
         requestAnimationFrame: 'readonly',
         setTimeout: 'readonly',
         structuredClone: 'readonly',
+        window: 'readonly',
       },
     },
     rules: labBoundary(),

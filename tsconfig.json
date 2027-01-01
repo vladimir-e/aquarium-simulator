@@ -23,9 +23,7 @@
   "exclude": [
     "node_modules",
     "dist",
-    "dist-ui",
     "dist-lab",
-    "src/ui",
     "src/lab"
   ]
 }

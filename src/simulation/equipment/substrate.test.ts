@@ -15,14 +15,14 @@ import {
   substrateUpdate,
   SUBSTRATE_ORGANIC_COMPOSITION,
   SUBSTRATE_SURFACE_PER_LITER,
+  BED_LEAK_RATE,
+  AQUA_SOIL_HALF_LOAD_HARDNESS,
   type Substrate,
   type SubstrateType,
 } from './substrate.js';
 import { createSimulation, type Resources, type SimulationState } from '../state.js';
 import { getKhMass } from '../resources/helpers.js';
-import { waterChemistryDefaults } from '../config/water-chemistry.js';
-import { mapNutrients, NUTRIENTS, nutrientsDefaults, ZERO_NUTRIENTS } from '../config/nutrients.js';
-import { DEFAULT_CONFIG } from '../config/index.js';
+import { mapNutrients, NUTRIENTS, ZERO_NUTRIENTS } from '../core/nutrients.js';
 import { sum } from '../core/sum.js';
 import { deltaOf } from '../tests/effects.js';
 import { atRecipe, NO_ORGANICS, portion, scaleOrganics } from '../core/organics.js';
@@ -63,7 +63,7 @@ describe('getSubstrateOrganicReserve', () => {
 describe('replaceSubstrate', () => {
   const spent: Substrate = {
     type: 'aqua_soil',
-    organicReserve: atRecipe(0.4, DEFAULT_CONFIG),
+    organicReserve: atRecipe(0.4),
     khReserve: 10,
     nutrients: { nitrate: 50, phosphate: 5, potassium: 20, iron: 1 },
   };
@@ -125,8 +125,8 @@ describe('substrateUpdate', () => {
 
   it('leaks the bed’s nutrients into the water, mg for mg', () => {
     const state = soilTank();
-    const { state: next, effects } = substrateUpdate(state, waterChemistryDefaults, nutrientsDefaults);
-    const leaked = calculateBedLeak(state.equipment.substrate.nutrients, nutrientsDefaults);
+    const { state: next, effects } = substrateUpdate(state);
+    const leaked = calculateBedLeak(state.equipment.substrate.nutrients);
 
     for (const n of NUTRIENTS) {
       const moved = (source: string): number =>
@@ -166,7 +166,7 @@ describe('calculateBedLeak', () => {
     const full = getSubstrateNutrients('aqua_soil', 100);
     const half = mapNutrients((n) => full[n] / 2);
     for (const n of ['nitrate', 'potassium'] as const) {
-      expect(calculateBedLeak(full)[n]).toBeCloseTo(full[n] * nutrientsDefaults.bedLeakRate, 12);
+      expect(calculateBedLeak(full)[n]).toBeCloseTo(full[n] * BED_LEAK_RATE, 12);
       expect(calculateBedLeak(half)[n]).toBeCloseTo(calculateBedLeak(full)[n] / 2, 12);
     }
   });
@@ -217,9 +217,9 @@ describe('calculateSoilExchange', () => {
     expect(calculateSoilExchange(hardness(2, 8), fresh, 100)).toBe(calculateSoilExchange(hardness(2), fresh, 100));
   });
 
-  it('reverses across its equilibrium, which a half-loaded bed holds at the tunable', () => {
+  it('reverses across its equilibrium, which a half-loaded bed holds at its half-load hardness', () => {
     const half = loaded(0.5);
-    const { aquaSoilHalfLoadHardness: equilibrium } = waterChemistryDefaults;
+    const equilibrium = AQUA_SOIL_HALF_LOAD_HARDNESS;
     expect(calculateSoilExchange(hardness(equilibrium), half, 100)).toBeCloseTo(0, 10);
     expect(calculateSoilExchange(hardness(equilibrium + 1), half, 100)).toBeGreaterThan(0);
     expect(calculateSoilExchange(hardness(equilibrium - 1), half, 100)).toBeLessThan(0);

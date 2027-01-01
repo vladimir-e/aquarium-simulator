@@ -4,9 +4,9 @@
 
 ## Presets
 
-`npm run presets` grows every recipe — the presets, and the scenarios' own tanks — from an empty tank to its age and saves it, in about half a minute. Each is stamped with its recipe, the default constants and the state version. `npm run presets:check` grows them all again and fails if one no longer matches; two builds of Node may differ in a float's last bits, so it lets a part in a billion go. Either fails on a life that asks for a chore its tank refuses. Both take recipe ids: `npm run presets -- community hot`.
+`npm run presets` grows every recipe — the presets, and the scenarios' own tanks — from an empty tank to its age and saves it, in about half a minute. Each is stamped with its recipe and the state version, and `src/presets/grown.stamp` holds one hash of the sources they were all grown under; a tank that grows as it was saved is left as it is. `npm run presets:check` grows them all again and fails if one no longer matches; two builds of Node may differ in a float's last bits, so it lets a part in a billion go. Either fails on a life that asks for a chore its tank refuses. Both take recipe ids: `npm run presets -- community hot`.
 
-Run it after a mechanics change, before the scenarios, and commit what it saves.
+Run it after any edit to the engine, the readings, the keeper or the presets, and commit what it saves: the unit tests fail until it is run. Name no recipe then, as only a run of them all writes the sources' hash. A merge conflict in that file or in a saved tank is resolved by running it again.
 
 ## Validation
 
@@ -28,7 +28,7 @@ The presets go by their ids, the scenario tanks by their names in the table and 
 
 ## Scenarios
 
-`npm run scenarios` runs every setup headless — a grown tank, and a keeper for it — and prints its readings at days 1, 7, 30, 90 and 300 after it is opened, each graded green/amber/red against a plausibility band. A run is 90 days by default and any length with `--days`; the final day is always sampled. Beside the water chemistry, `waste` reads the organic waste standing in the water and `mulm` what the bed holds, both in mg per litre of tank — `—` over a bare bottom. `AOB` and `NOB` are the nitrifying bacteria in bacteria units, `on media` the part of each on the filter media, and `fish mass mean` is grams a fish, all ungraded; `fish reserve` is how full the fish's reserves run, which drains weeks before `fish health` falls. `plants died` counts the units that died since the tank was opened, never those the keeper pulled, and is graded as the share of the starting planting they leave; the `plants` head count is ungraded. Each species of snail or shrimp adds its mass in grams, 0 once it has died out, and its condition. A line under the table counts each species alive on every sample day, snails and shrimp by their head count.
+`npm run scenarios` runs every setup headless — a grown tank, and a keeper for it — and prints its readings at days 1, 7, 30, 90 and 300 after it is opened, each graded green/amber/red against a plausibility band — the readings' own, from `src/readings`, a toxin's off the alert lines of the tank as it stands that day. A run is 90 days by default and any length with `--days`; the final day is always sampled. Beside the water chemistry, `waste` reads the organic waste standing in the water and `mulm` what the bed holds, both in mg per litre of tank — `—` over a bare bottom. `AOB` and `NOB` are the nitrifying bacteria in bacteria units, `on media` the part of each on the filter media, and `fish mass mean` is grams a fish, all ungraded; `fish reserve` is how full the fish's reserves run, which drains weeks before `fish health` falls. `plants died` counts the units that died since the tank was opened, never those the keeper pulled, and is graded as the share of the starting planting they leave; the `plants` head count is ungraded. Each species of snail or shrimp adds its mass in grams, 0 once it has died out, and its condition. A line under the table counts each species alive on every sample day, snails and shrimp by their head count.
 
 ```bash
 npm run scenarios                                  # every setup, 90 days
@@ -44,10 +44,10 @@ Setups: `nano`, `low-tech`, `high-tech`, `community`, `sword-gravel`, `low-flow`
 Tweaks apply to every setup in the run, and what one touches decides the tank it opens:
 
 - **The keeper** — chores, and what befalls the tank once: the saved tank is opened as it is, and the tweak begins with the run. Days count from the opening, and so do a tweak's periods: its chore is done on day 1 and every period after, whatever the tank's age. The routine the tank came with goes on, on the days it already falls on.
-- **How the tank came to be** — its size, kit, tap, room, planting, stock, or a tunable: no saved tank is that one, so it is grown again under the tweak, which takes seconds. A tank with `--light=1.5` has lived under that light since its first day.
+- **How the tank came to be** — its size, kit, tap, room, planting or stock: no saved tank is that one, so it is grown again under the tweak, which takes seconds. A tank with `--light=1.5` has lived under that light since its first day.
 - **`--uncycled`** opens the tank at age 0 instead, everything its life ever puts in it there at once.
 
-A saved tank whose recipe or constants have moved on is grown again the same way. A changed mechanic shows in neither, so run `npm run presets` after one.
+A saved tank whose recipe or engine has moved on is grown again the same way, every run until `npm run presets` saves it.
 
 **The keeper**
 
@@ -90,7 +90,6 @@ A saved tank whose recipe or constants have moved on is grown again the same way
 | `--room-humidity=70` | Relative humidity of the room's air, %: 50 by default |
 | `--heater=90`, `--heater=off` | Heater target, °F, or no heater. The heater keeps its rated wattage, so drive a hot tank with `--room=95 --heater=off`, as the `hot` setup does at 90 °F |
 | `--uncycled` | Open the tank new, with no biofilter, and everything its life puts in it there at once |
-| `--set=path.to.tunable=value` | Override a tunable |
 
 Periods are `<n>d` or `<n>w`; without one, feeding and top-off are daily, root tabs monthly and every other chore weekly. A chore set for one day adds the days after it to the readings.
 
@@ -122,9 +121,6 @@ npx tsx src/cli/sim.ts action doseAmmonia 2      # ppm of total ammonia
 npx tsx src/cli/sim.ts action filterClean tap    # or tank
 npx tsx src/cli/sim.ts action mediaSwap 0.5      # share of the media, all of them by default
 
-npx tsx src/cli/sim.ts config get nitrogenCycle
-npx tsx src/cli/sim.ts config set nitrogenCycle.bacteriaPerCm2 260
-
 npx tsx src/cli/sim.ts smoke   # end-to-end wiring check
 ```
 
@@ -132,7 +128,7 @@ The presets are `bare`, `starter-kit`, `aquascape-start`, `community` (the defau
 
 KH is stored signed, negative once acid has outrun the buffer: `observe` shows it as a test kit would, 0, while the `kh` trace field and the scenario reading keep the sign as diagnostics. A trace's fields are the readings a [history](https://docs.fishroom.app/concepts/the-keeper/#history) records, by id, in the engine's units.
 
-Durations accept `5d`, `48h`, or a bare integer (hours). `config set` holds a tunable to the range its `*ConfigMeta` declares. Where anything is planted, `observe` reads the planting's budget: its mean reserve on the Plants line, and on the Nutrients line the store running its Droop limit lowest, % full, with the console's nutrient alert.
+Durations accept `5d`, `48h`, or a bare integer (hours). Where anything is planted, `observe` reads the planting's budget: its mean reserve on the Plants line, and on the Nutrients line the store running its Droop limit lowest, % full, with nitrate once it stands past its alert's line, or else what the plants go short of in the water and the bed.
 
 ## Add-my-Pet entries
 

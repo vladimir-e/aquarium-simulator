@@ -9,7 +9,6 @@
  */
 
 import type { Fish } from '../state.js';
-import type { LivestockConfig } from '../config/livestock.js';
 import { HOURS_PER_DAY } from '../core/clock.js';
 import { hourlyDraw } from '../core/kinetics.js';
 import { buildable, portion, scaleOrganics, type Organics } from '../core/organics.js';
@@ -17,6 +16,11 @@ import { sum } from '../core/sum.js';
 import { speciesPace } from '../livestock/species.js';
 import { assimilationCeiling, type DebHour, type DebParams, type DebState } from './deb.js';
 import { FISH_COMPOSITION, fishParams, worthInFish } from './fish-body.js';
+
+/** First-order rate, per hour, a gut digests at 20 °C; the species' supply pace scales it. */
+// Half a gut digests in about 7 h at 25 °C and 95 % in 30 h; ten degrees
+// colder roughly halves the pace.
+export const DIGESTION_RATE = 0.07;
 
 /** The pace a fish's budget runs at this hour: τ, its supply's, ω and its load's stress on it. */
 export type Pace = Required<Pick<DebHour, 'tau' | 'supply' | 'omega' | 'stress'>>;
@@ -38,11 +42,6 @@ export const energyYield = (food: Organics, p: Pick<DebParams, 'kappaX'>): numbe
 /** Grams of reserve a gram of `food` builds: its energy's, or less where another element runs out. */
 export function reserveYield(food: Organics, p: Pick<DebParams, 'kappaX' | 'kappaP'>): number {
   return Math.min(energyYield(food, p), (1 - p.kappaP) * buildable(portion(food, 1), FISH_COMPOSITION));
-}
-
-/** Grams of `food` an hour whose assimilation pays `owed` grams of an animal's upkeep. */
-export function upkeepFood(p: Pick<DebParams, 'kappaX' | 'kappaP'>, owed: number, food: Organics): number {
-  return owed / reserveYield(food, p);
 }
 
 /** Grams of `food` a healthy fish of this size takes up in a day of airy water this warm: a grown one's upkeep, and a young one's growth besides. */
@@ -92,13 +91,7 @@ export function swallow(
   return { taken, overflow: sum(shares.map((share, i) => share - taken[i])) };
 }
 
-/** Share of a full gut under which it digests less in an hour than its budget can take up. */
-export function fullPaceLine(supply: number, config: LivestockConfig): number {
-  const draw = hourlyDraw(config.digestionRate * supply);
-  return draw > 0 ? Math.min(1, 1 / (HOURS_PER_DAY * draw)) : 1;
-}
-
 /** What a gut digests over the hour at its supply pace. */
-export function digest(gut: Organics, supply: number, config: LivestockConfig): Organics {
-  return scaleOrganics(gut, hourlyDraw(config.digestionRate * supply));
+export function digest(gut: Organics, supply: number): Organics {
+  return scaleOrganics(gut, hourlyDraw(DIGESTION_RATE * supply));
 }

@@ -1,4 +1,4 @@
-import type { Action, Equipment, WaterChangeAction } from '../simulation/index.js';
+import { HOURS_PER_DAY, type Action, type Equipment, type WaterChangeAction } from '../simulation/index.js';
 
 /** The fittings a keeper can switch off. */
 export type Device = {
@@ -39,8 +39,6 @@ export interface Keeper {
   /** Hour of the day, 0–23, they do the day's chores at. `KEEPER_HOUR` when left out. */
   hour?: number;
 }
-
-export const HOURS_PER_DAY = 24;
 
 /** The evening hour the day's chores are done at by a keeper who names none. */
 export const KEEPER_HOUR = 19;

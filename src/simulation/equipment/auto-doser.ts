@@ -12,7 +12,6 @@
 import { produce } from 'immer';
 import type { Effect } from '../core/effects.js';
 import type { SimulationState } from '../state.js';
-import type { FertilizerFormula } from '../config/nutrients.js';
 import { calculateDoseNutrients } from '../actions/dose.js';
 
 // ============================================================================
@@ -95,12 +94,8 @@ export interface AutoDoserUpdateResult {
  * Returns updated state, effects, and whether dosing occurred.
  *
  * @param state - Current simulation state
- * @param formula - Fertilizer formula the doser is filled with
  */
-export function autoDoserUpdate(
-  state: SimulationState,
-  formula: FertilizerFormula
-): AutoDoserUpdateResult {
+export function autoDoserUpdate(state: SimulationState): AutoDoserUpdateResult {
   const { autoDoser } = state.equipment;
   const hourOfDay = state.tick % 24;
   const effects: Effect[] = [];
@@ -125,7 +120,7 @@ export function autoDoserUpdate(
   }
 
   // Calculate nutrients to add
-  const nutrients = calculateDoseNutrients(autoDoser.doseAmountMl, formula);
+  const nutrients = calculateDoseNutrients(autoDoser.doseAmountMl);
 
   // Create effects for nutrient additions
   effects.push({

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { produce } from 'immer';
 import { createSimulation, type SimulationConfig, type SimulationState } from '../state.js';
-import { gasExchangeDefaults } from '../config/gas-exchange.js';
 import { applyEffects } from '../core/effects.js';
 import { boundCarbon, CO2_PER_DEGREE, getPh } from '../core/carbonate.js';
 import { filmVelocity } from '../core/film.js';
@@ -20,6 +19,7 @@ import {
   gasSaturation,
   hourEnd,
   surfaceExchange,
+  SURFACE_FILM,
   type CarbonHour,
   type Gas,
   type GasHour,
@@ -34,7 +34,7 @@ const saturationIn = ({ resources, environment }: SimulationState): Record<Gas, 
   gasSaturation(resources.temperature, environment.roomCo2);
 
 const rate = (changes: Partial<SimulationState['resources']>): number =>
-  exchangeRates(tank(changes), gasExchangeDefaults).oxygen;
+  exchangeRates(tank(changes)).oxygen;
 
 function run(state: SimulationState, hours: number): SimulationState {
   let ran = state;
@@ -69,8 +69,8 @@ describe('exchangeRates', () => {
   it('moves CO₂ across the surface as its diffusion and its reactions in the film carry it, and slower in bubbles, which fill with it', () => {
     const ratio = (changes: Partial<SimulationState['resources']>): number => {
       const state = tank(changes);
-      const rates = exchangeRates(state, gasExchangeDefaults);
-      const velocity = CO2_VELOCITY_RATIO * filmVelocity(state.resources.flow / state.tank.capacity, gasExchangeDefaults);
+      const rates = exchangeRates(state);
+      const velocity = CO2_VELOCITY_RATIO * filmVelocity(state.resources.flow / state.tank.capacity, SURFACE_FILM);
       return rates.co2 / rates.oxygen / co2Enhancement(getPh(state.resources), velocity);
     };
     expect(ratio({})).toBeCloseTo(CO2_VELOCITY_RATIO, 12);
@@ -79,14 +79,12 @@ describe('exchangeRates', () => {
   });
 
   it('never carries out more CO₂ than the air it bubbles holds in balance', () => {
-    const aired = tank({ airFlow: 60 });
-    const carried = (bubbleTransfer: number): number =>
-      (exchangeRates(aired, { ...gasExchangeDefaults, bubbleTransfer }).co2 -
-        exchangeRates(aired, { ...gasExchangeDefaults, bubbleTransfer: 0 }).co2) *
-      aired.resources.water;
-    const most = 60 * co2PerLitreOfAir(aired.resources.temperature);
-    expect(carried(1)).toBeLessThan(most);
-    expect(carried(1000) / most).toBeCloseTo(1, 9);
+    const exchanged = (airFlow: number, litres: number): number => {
+      const state = produce(createSimulation({ tankCapacity: litres, filter: { enabled: false } }), (draft) => void (draft.resources.airFlow = airFlow));
+      return exchangeRates(state).co2 * state.resources.water;
+    };
+    const most = co2PerLitreOfAir(tank().resources.temperature);
+    for (const airFlow of [1, 60, 6000]) expect((exchanged(airFlow, 100) - exchanged(0, 100)) / airFlow).toBeLessThan(most);
   });
 });
 
@@ -129,7 +127,7 @@ describe('an hour under the air', () => {
 
 describe('surfaceExchange', () => {
   const crossed = (state: SimulationState, source: Record<Gas, number>): SimulationState =>
-    applyEffects(state, surfaceExchange(state.resources, gasHours(state, gasExchangeDefaults), source));
+    applyEffects(state, surfaceExchange(state.resources, gasHours(state), source));
 
   it('moves nothing at saturation, and nothing in a dry tank', () => {
     const still = { oxygen: 0, co2: 0 };
@@ -143,7 +141,7 @@ describe('surfaceExchange', () => {
     const state = tank({ flow: 500 });
     const source = { oxygen: 3, co2: 3 };
     const { oxygen, co2 } = crossed(state, source).resources;
-    const hours = gasHours(state, gasExchangeDefaults);
+    const hours = gasHours(state);
     expect(oxygen + 3).toBeCloseTo(hourEnd(hours.oxygen, 3), 12);
     expect(co2 + 3).toBeCloseTo(carbonLeft({ ...hours.co2, source: 3 }), 10);
   });
@@ -153,8 +151,9 @@ describe('surfaceExchange', () => {
     const { kh, water, co2 } = state.resources;
     const spent = produce(state, (draft) => void (draft.resources.kh -= getKhMass(1, water)));
     const none = { oxygen: 0, co2: 0 };
-    const sealed = { ...gasExchangeDefaults, stillFilm: Number.MAX_VALUE, briskFilm: Number.MAX_VALUE };
-    const after = applyEffects(spent, surfaceExchange(spent.resources, gasHours(state, sealed), none)).resources;
+    const open = gasHours(state);
+    const sealed = { oxygen: { untouched: state.resources.oxygen, kept: 1 }, co2: { ...open.co2, rate: 0 } };
+    const after = applyEffects(spent, surfaceExchange(spent.resources, sealed, none)).resources;
     expect(after.co2 - co2).toBeGreaterThan(0.9 * CO2_PER_DEGREE);
     expect(after.co2 + boundCarbon(after.co2, getDkh(after.kh, water))).toBeCloseTo(co2 + boundCarbon(co2, getDkh(kh, water)), 9);
   });
@@ -193,7 +192,7 @@ describe('an hour of CO₂', () => {
 describe('a tank under the air', () => {
   it('sits at saturation however hard a nano is aerated', () => {
     const nano = createSimulation({ tankCapacity: 5, airPump: { enabled: true }, powerhead: { enabled: true, flowRateGPH: 850 } });
-    expect(exchangeRates(nano, gasExchangeDefaults).oxygen).toBeGreaterThan(2);
+    expect(exchangeRates(nano).oxygen).toBeGreaterThan(2);
     let state = produce(nano, (draft) => void Object.assign(draft.resources, { oxygen: 30, co2: 60 }));
     for (let hour = 0; hour < 48; hour++) {
       const before = state;
@@ -238,7 +237,7 @@ describe('a tank under the air', () => {
 
   it('escapes at the plateau what the injector meters', () => {
     const state = createSimulation(BRISK);
-    const k = exchangeRates(state, gasExchangeDefaults).co2;
+    const k = exchangeRates(state).co2;
     const expected = CO2_MASS_RATE / 100 / k;
     expect((injected(1) - injected(0)) / expected).toBeCloseTo(1, 2);
   });

@@ -13,22 +13,22 @@ import {
   rateUnits,
   sizeOf,
   tissueMass,
+  LEAF_ATTENUATION_PER_LAI,
   type CanopyLight,
   type Unit,
 } from './canopy.js';
 import { GROWTH_FORMS, growthFormOf, PLANT_SPECIES_DATA, type PlantSpecies } from './species.js';
 import { createSimulation, type Plant, type SimulationState } from '../state.js';
 import { calculateFloorArea, calculateTankHeight } from '../core/geometry.js';
-import { opticsDefaults, type OpticsConfig } from '../config/optics.js';
 import { ALGAE_KINDS } from '../algae/traits.js';
-import { lightLoss, waterExtinction } from '../algae/light-loss.js';
+import { lightLoss, waterExtinction, WATER_ATTENUATION_PER_CM } from '../algae/light-loss.js';
 import { produce } from 'immer';
 import { plantRecord } from '../tests/plant.js';
 import { bloomAt } from '../tests/blooms.js';
 
 const CAPACITY = 150;
 const DEPTH = calculateTankHeight(CAPACITY);
-const K_W = opticsDefaults.waterAttenuationPerCm;
+const K_W = WATER_ATTENUATION_PER_CM;
 const SPECIES = Object.keys(PLANT_SPECIES_DATA) as PlantSpecies[];
 
 const BARE = createSimulation({ tankCapacity: CAPACITY });
@@ -36,8 +36,8 @@ const BARE = createSimulation({ tankCapacity: CAPACITY });
 const unit = (species: PlantSpecies, size = 100): Unit => ({ species, size });
 const planted = (units: readonly Unit[]): Plant[] =>
   units.map(({ species, size }, i) => plantRecord({ id: `u${i}`, species, size }));
-const light = (plants: Unit[], optics: OpticsConfig = opticsDefaults): CanopyLight[] =>
-  canopyLight(planted(plants), BARE, optics);
+const light = (plants: Unit[]): CanopyLight[] =>
+  canopyLight(planted(plants), BARE);
 
 const A_FEW_PERCENT = 3;
 const MIXED: Unit[] = [
@@ -92,15 +92,6 @@ describe('canopyLight', () => {
       expect(lone.leaf).toBeCloseTo(Math.exp((K_W * h) / 2), 12);
       expect(lone.top).toBeCloseTo(Math.exp(K_W * h), 12);
     }
-  });
-
-  it('with leaves that shade nothing, is the water alone for every plant, whatever the neighbours', () => {
-    const clear = { ...opticsDefaults, leafAttenuationPerLai: 0 };
-    light(MIXED, clear).forEach((at, i) => {
-      const h = plantHeight(MIXED[i], DEPTH);
-      expect(at.leaf).toBeCloseTo(Math.exp((K_W * h) / 2), 12);
-      expect(at.top).toBeCloseTo(Math.exp(K_W * h), 12);
-    });
   });
 
   it('lets a lone crown more light at its leaf as its own size falls, down to a few % of a unit', () => {
@@ -170,14 +161,12 @@ describe('canopyLight', () => {
     });
   });
 
-  it('stays finite for an empty tank, size-0 units and leaves that shade nothing', () => {
+  it('stays finite for an empty tank and size-0 units', () => {
     expect(light([])).toEqual([]);
     const seedlings = SPECIES.map((species) => unit(species, 0));
-    for (const optics of [opticsDefaults, { ...opticsDefaults, leafAttenuationPerLai: 0 }]) {
-      for (const at of light([...seedlings, ...MIXED], optics)) {
-        expect(Number.isFinite(at.leaf)).toBe(true);
-        expect(Number.isFinite(at.top)).toBe(true);
-      }
+    for (const at of light([...seedlings, ...MIXED])) {
+      expect(Number.isFinite(at.leaf)).toBe(true);
+      expect(Number.isFinite(at.top)).toBe(true);
     }
   });
 });
@@ -200,19 +189,18 @@ describe('floor cover and shade', () => {
   });
 
   it('shades nothing bare, shades more as the planting grows, and never the whole floor', () => {
-    expect(floorShade([], CAPACITY, opticsDefaults)).toBe(0);
+    expect(floorShade([], CAPACITY)).toBe(0);
     const young = planted(MIXED.map((p) => ({ ...p, size: p.size / 2 })));
-    expect(floorShade(young, CAPACITY, opticsDefaults)).toBeLessThan(floorShade(planted(MIXED), CAPACITY, opticsDefaults));
+    expect(floorShade(young, CAPACITY)).toBeLessThan(floorShade(planted(MIXED), CAPACITY));
     const jungle = planted(Array.from({ length: 40 }, () => unit('amazon_sword')));
-    expect(floorShade(jungle, CAPACITY, opticsDefaults)).toBeLessThan(1);
-    expect(floorShade(planted(MIXED), CAPACITY, { ...opticsDefaults, leafAttenuationPerLai: 0 })).toBe(0);
+    expect(floorShade(jungle, CAPACITY)).toBeLessThan(1);
   });
 
   it('is the shade the canopy casts on a leaf at the floor', () => {
     const [floorLeaf, ...planting] = [unit('amazon_sword', 0), ...MIXED];
     const [atFloor] = light([floorLeaf, ...planting]);
-    const relief = 0.5 * opticsDefaults.leafAttenuationPerLai * growthFormOf(floorLeaf.species).leafAreaIndex;
-    expect(atFloor.leaf * Math.exp(-relief)).toBeCloseTo(1 - floorShade(planted(planting), CAPACITY, opticsDefaults), 12);
+    const relief = 0.5 * LEAF_ATTENUATION_PER_LAI * growthFormOf(floorLeaf.species).leafAreaIndex;
+    expect(atFloor.leaf * Math.exp(-relief)).toBeCloseTo(1 - floorShade(planted(planting), CAPACITY), 12);
   });
 });
 
@@ -222,12 +210,12 @@ describe('under the blooms', () => {
       draft.algae.greenWater = bloomAt(draft, 'greenWater', greenWater);
       draft.algae.film = bloomAt(draft, 'film', film);
     });
-  const under = (plants: Unit[], tank: SimulationState): CanopyLight[] => canopyLight(planted(plants), tank, opticsDefaults);
+  const under = (plants: Unit[], tank: SimulationState): CanopyLight[] => canopyLight(planted(plants), tank);
   const TWO: Unit[] = [unit('monte_carlo', 80), unit('amazon_sword', 80)];
 
   it('carries the lamp to each leaf along its path: the path is the leaf’s share of the lamp', () => {
     const algae = blooms(40, 30);
-    const k = waterExtinction(algae, opticsDefaults);
+    const k = waterExtinction(algae);
     under(MIXED, algae).forEach(({ leaf, path }) => {
       const passed = Object.values(path.blooms).reduce((product, pass) => product * pass, path.water * path.canopy);
       expect(leaf * Math.exp(-k * DEPTH)).toBeCloseTo(passed, 12);
@@ -235,7 +223,7 @@ describe('under the blooms', () => {
   });
 
   it('dims every leaf and crown top by the share the film on it passes, wherever it stands', () => {
-    const { leafPass } = lightLoss(blooms(0, 60), opticsDefaults);
+    const { leafPass } = lightLoss(blooms(0, 60));
     const clear = under(MIXED, BARE);
     under(MIXED, blooms(0, 60)).forEach((coated, i) => {
       expect(coated.leaf).toBeCloseTo(clear[i].leaf * leafPass, 12);
@@ -245,7 +233,7 @@ describe('under the blooms', () => {
 
   it('takes green water’s share from a leaf by the depth above it, so a carpet loses more than a sword', () => {
     const green = blooms(60, 0);
-    const k = lightLoss(green, opticsDefaults).blooms.greenWater.extinction;
+    const k = lightLoss(green).blooms.greenWater.extinction;
     const clear = under(TWO, BARE);
     const [carpet, sword] = under(TWO, green).map((at, i) => (at.leaf * Math.exp(-k * DEPTH)) / clear[i].leaf);
 
@@ -267,22 +255,22 @@ describe('plantLightTaken', () => {
   const sword = plant('sword', 'amazon_sword');
 
   it('takes nothing with nothing planted', () => {
-    expect(plantLightTaken(tank([], 90, 90), opticsDefaults)).toEqual({ greenWater: 0, film: 0 });
+    expect(plantLightTaken(tank([], 90, 90))).toEqual({ greenWater: 0, film: 0 });
   });
 
   it('takes film’s coat from every planting alike', () => {
-    const { coat } = lightLoss(tank([], 0, 50), opticsDefaults).blooms.film;
+    const { coat } = lightLoss(tank([], 0, 50)).blooms.film;
     for (const plants of [[carpet], [sword], [carpet, sword]]) {
-      expect(plantLightTaken(tank(plants, 0, 50), opticsDefaults).film).toBeCloseTo(coat, 12);
+      expect(plantLightTaken(tank(plants, 0, 50)).film).toBeCloseTo(coat, 12);
     }
   });
 
   it('is each kind’s take along the canopy’s own path to every leaf, weighted by leaf area', () => {
     const plants = planted(MIXED);
     const state = tank(plants, 40, 30);
-    const paths = canopyLight(plants, state, opticsDefaults).map(({ path }) => path);
+    const paths = canopyLight(plants, state).map(({ path }) => path);
     const leaf = plants.reduce((sum, p) => sum + leafOf(p), 0);
-    const taken = plantLightTaken(state, opticsDefaults);
+    const taken = plantLightTaken(state);
     for (const kind of ALGAE_KINDS) {
       const alongPaths = plants.reduce((sum, p, i) => sum + leafOf(p) * (1 - paths[i].blooms[kind]), 0) / leaf;
       expect(taken[kind]).toBeGreaterThan(0);
@@ -291,7 +279,7 @@ describe('plantLightTaken', () => {
   });
 
   it('weighs green water’s take at each leaf by the leaf area there', () => {
-    const taken = (plants: Plant[]): number => plantLightTaken(tank(plants, 50, 0), opticsDefaults).greenWater;
+    const taken = (plants: Plant[]): number => plantLightTaken(tank(plants, 50, 0)).greenWater;
     const both = (leafOf(carpet) * taken([carpet]) + leafOf(sword) * taken([sword])) / (leafOf(carpet) + leafOf(sword));
     expect(taken([carpet])).toBeGreaterThan(taken([sword]));
     expect(taken([carpet, sword])).toBeCloseTo(both, 12);
@@ -304,11 +292,11 @@ describe('floorLight', () => {
       draft.plants = planted(MIXED);
       draft.algae.greenWater = bloomAt(draft, 'greenWater', 30);
     });
-    const k = waterExtinction(state, opticsDefaults);
-    expect(floorLight(state, opticsDefaults)).toBeCloseTo(
-      state.equipment.light.par * Math.exp(-k * DEPTH) * (1 - floorShade(state.plants, CAPACITY, opticsDefaults)),
+    const k = waterExtinction(state);
+    expect(floorLight(state)).toBeCloseTo(
+      state.equipment.light.par * Math.exp(-k * DEPTH) * (1 - floorShade(state.plants, CAPACITY)),
       12
     );
-    expect(floorLight(produce(state, (draft) => void (draft.equipment.light.enabled = false)), opticsDefaults)).toBe(0);
+    expect(floorLight(produce(state, (draft) => void (draft.equipment.light.enabled = false)))).toBe(0);
   });
 });

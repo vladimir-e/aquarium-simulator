@@ -5,16 +5,15 @@
 
 import type { SimulationState } from '../state.js';
 import { calculateTankHeight } from '../core/geometry.js';
-import type { TunableConfig } from '../config/index.js';
 import { canopyLight, lightAtHeight, unitOf, type PlantLight } from './canopy.js';
 
 /**
  * Every plant's light, in `state.plants` order — the readings vitality runs on.
  * One O(N²) canopy pass.
  */
-export function readPlantLight(state: SimulationState, config: TunableConfig): PlantLight[] {
+export function readPlantLight(state: SimulationState): PlantLight[] {
   const depth = calculateTankHeight(state.tank.capacity);
-  return canopyLight(state.plants, state, config.optics).map((canopy, i) =>
+  return canopyLight(state.plants, state).map((canopy, i) =>
     lightAtHeight(unitOf(state.plants[i]), canopy, state.resources, depth)
   );
 }
@@ -33,11 +32,10 @@ export {
   floorCover,
   floorShade,
   floorLight,
-  plantLightTaken,
   isOvergrown,
 } from './canopy.js';
 export type { CanopyLight, LightPath, PlantLight, Planted, Unit } from './canopy.js';
-export { VIGOUR_SPAN, MIN_PLANTABLE_SIZE, isPlantableSize } from './create-plant.js';
+export { MIN_PLANTABLE_SIZE, isPlantableSize } from './create-plant.js';
 export {
   speciesDemand,
   formHalfSaturations,

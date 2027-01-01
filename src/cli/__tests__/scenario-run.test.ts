@@ -1,6 +1,4 @@
 import { describe, it, expect } from 'vitest';
-import { DEFAULT_CONFIG } from '../../simulation/config/index.js';
-import { scheduledLightHistory } from '../../simulation/equipment/index.js';
 import { createLog } from '../../simulation/index.js';
 import { TABLE } from '../scenarios/readings.js';
 import { toJson } from '../scenarios/report.js';
@@ -25,7 +23,7 @@ describe('keeperOf', () => {
   it('counts the days of the run on the clock of the tank it opens', () => {
     const nano = findSetup('nano');
     const routine = { every: 7, action: { type: 'scrubAlgae' } } as const;
-    const { state } = openTank(nano, DEFAULT_CONFIG);
+    const { state } = openTank(nano);
     const { age } = nano.recipe;
     const schedule = [{ on: 2, action: { type: 'topOff' } } as const, routine, { ...routine, from: 3, until: 9 }];
     expect(keeperOf({ ...nano, keeper: { schedule, hour: 8 } }, state)).toEqual({
@@ -38,7 +36,7 @@ describe('keeperOf', () => {
 describe('a setup', () => {
   it('goes on with its recipe’s routine, and starts a chore given to the run on day 1', () => {
     const low = findSetup('low-tech');
-    const { state } = openTank(low, DEFAULT_CONFIG);
+    const { state } = openTank(low);
     expect(keeperOf(low, state)).toEqual(low.recipe.keeper);
 
     const fed: Setup = { ...low, keeper: { schedule: [{ every: 7, action: { type: 'topOff' } }] } };
@@ -47,17 +45,8 @@ describe('a setup', () => {
 });
 
 describe('openTank', () => {
-  it('opens on the day of light its tuned optics give, not the shipped ones', () => {
-    const { optics } = DEFAULT_CONFIG;
-    const config = { ...DEFAULT_CONFIG, optics: { ...optics, waterAttenuationPerCm: 2 * optics.waterAttenuationPerCm } };
-    const { state } = openTank({ ...findSetup('nano'), uncycled: true }, config);
-
-    expect(state.resources.lightByHour).toEqual(scheduledLightHistory(state, config.optics));
-    expect(state.resources.lightByHour).not.toEqual(scheduledLightHistory(state, optics));
-  });
-
   it('opens an uncycled tank new, with everything its life puts in it there at once', () => {
-    const { state, refusals } = openTank({ ...findSetup('shrimp-fish'), uncycled: true }, DEFAULT_CONFIG);
+    const { state, refusals } = openTank({ ...findSetup('shrimp-fish'), uncycled: true });
     expect([state.tick, state.resources.mediaComammox]).toEqual([0, 0]);
     expect([state.fish.length, state.plants.length, state.colonies.length]).toEqual([6, 6, 1]);
     expect(refusals).toEqual([]);
@@ -66,7 +55,7 @@ describe('openTank', () => {
 
 describe('keepTank', () => {
   it('lives a month of fish hunting a breeding colony the same way twice', () => {
-    const month = (): ReturnType<typeof keepTank> => keepTank(findSetup('shrimp-fish'), DEFAULT_CONFIG, () => ({ days: 30 }));
+    const month = (): ReturnType<typeof keepTank> => keepTank(findSetup('shrimp-fish'), () => ({ days: 30 }));
     const first = month();
     expect(first.ended.colonies).toHaveLength(1);
     expect(first.ended.colonies).not.toEqual(first.opened.colonies);
@@ -75,7 +64,7 @@ describe('keepTank', () => {
 });
 
 describe('runScenario', () => {
-  const result = runScenario(findSetup('nano'), { days: 2, config: DEFAULT_CONFIG, traceDay: 1 });
+  const result = runScenario(findSetup('nano'), { days: 2, traceDay: 1 });
 
   it('samples each reading once per sample day', () => {
     expect(result.days).toEqual([1, 2]);
@@ -85,7 +74,7 @@ describe('runScenario', () => {
   it('reads the days it is asked for and no other, a colony gone by then as none', () => {
     const shrimp = findSetup('shrimp-tank');
     const poisoned: Setup = { ...shrimp, befalls: (tank) => ({ ...tank, colonies: tank.colonies.map((colony) => ({ ...colony, condition: 1e-9 })), resources: { ...tank.resources, oxygen: 0, gh: 0, ammonia: 1e6 } }) };
-    const { days, cells } = runScenario(poisoned, { checkIns: [2, 3], config: DEFAULT_CONFIG });
+    const { days, cells } = runScenario(poisoned, { checkIns: [2, 3] });
     expect(days).toEqual([2, 3]);
     expect(cells.cherry_shrimp_mass).toEqual([{ value: 0, grade: 'R' }, { value: 0, grade: 'R' }]);
     expect(cells.cherry_shrimp_condition.map(({ value }) => value)).toEqual([null, null]);
@@ -94,7 +83,7 @@ describe('runScenario', () => {
   it('counts the dead from the tank’s opening, whatever its log already held', () => {
     const nano = findSetup('nano');
     const bereaved: Setup = { ...nano, befalls: (tank) => ({ ...tank, logs: [createLog(tank.tick, 'simulation', 'warning', 'Anubias died', 'plant-died')] }) };
-    const { cells } = runScenario(bereaved, { checkIns: [2], config: DEFAULT_CONFIG });
+    const { cells } = runScenario(bereaved, { checkIns: [2] });
     expect(cells.plants_died).toEqual([{ value: 0, grade: 'G' }]);
   });
 
@@ -108,14 +97,14 @@ describe('runScenario', () => {
 
   it('watches the days after a chore set for one day', () => {
     const setup: Setup = { ...findSetup('nano'), keeper: { schedule: [{ on: 2, action: { type: 'mediaSwap' } }] } };
-    expect(runScenario(setup, { days: 5, config: DEFAULT_CONFIG }).days).toEqual([1, 3, 4, 5]);
+    expect(runScenario(setup, { days: 5 }).days).toEqual([1, 3, 4, 5]);
   });
 
   it('reports what the tank refused, in its making and in the run', () => {
     const nano = findSetup('nano');
     const refusing = { ...nano, recipe: { ...nano.recipe, age: 1, life: [{ on: 1, action: { type: 'dose', amountMl: 1000 } } as const] } };
     const keeper = { schedule: [{ on: 1, action: { type: 'switchOff', device: 'co2Generator' } } as const] };
-    const refused = runScenario({ ...refusing, keeper }, { days: 2, config: DEFAULT_CONFIG });
+    const refused = runScenario({ ...refusing, keeper }, { days: 2 });
     expect(refused.refusals.map(({ type }) => type)).toEqual(['dose', 'switchOff']);
     expect(refusalsOf('nano', refused)).toEqual([
       expect.stringMatching(/^nano, day 1 of its life: dose refused: /),

@@ -1,5 +1,14 @@
-import { DEFAULT_CONFIG, HEALTHY_CONDITION, headCount, runHour, type ColonyFood, type Organics, type SimulationState, type VitalityResult } from '../../index.js';
+import {
+  HEALTHY_CONDITION,
+  headCount,
+  runHour,
+  type ColonyFood,
+  type Organics,
+  type SimulationState,
+  type VitalityResult,
+} from '../../index.js';
 import { openKeeper, type Keeper } from '../../keeper/index.js';
+import type { PassedHour } from '../../readings/index.js';
 import type { Species } from '../draw/catalogue.js';
 import { DAY } from '../figures.js';
 
@@ -107,8 +116,8 @@ const ateOf = (eaten: Partial<Record<ColonyFood, Organics>>): Fare['ate'] => Obj
 
 /** The hour that opens from a tank, its keeper seeing to it first. */
 export function faredFrom(state: SimulationState, keeper: Keeper): FaredHour {
-  const opened = openKeeper(state, keeper, DEFAULT_CONFIG)(state);
-  const { livestock, flora } = runHour(opened, DEFAULT_CONFIG);
+  const opened = openKeeper(state, keeper)(state);
+  const { livestock, flora } = runHour(opened);
   const fares: FaredHour['fares'] = {};
   const fared = (species: Species, id: string, result: VitalityResult, own: Pick<Fare, 'grew' | 'ate' | 'preyed'> = {}): void => {
     (fares[species] ??= {})[id] = { ...fareOf(result), ...own };
@@ -128,12 +137,11 @@ export function faredFrom(state: SimulationState, keeper: Keeper): FaredHour {
 /** The hours of a run that are watched, enough that none is missed in the longest beat a tank is carried on by. */
 const WATCHED = 3 * DAY;
 
-/** Watches a run from a tank to a tick for the states its last hours opened from. */
-export function watchLastHours(from: SimulationState, untilTick: number): { opens: SimulationState[]; observe: (state: SimulationState) => void } {
+/** Watches a run to a tick for the states its last hours opened from. */
+export function watchLastHours(untilTick: number): { opens: SimulationState[]; observe: (hour: PassedHour) => void } {
   const opens: SimulationState[] = [];
-  const observe = (state: SimulationState): void => {
-    if (state.tick >= untilTick - WATCHED && state.tick < untilTick) opens.push(state);
+  const observe = ({ before }: PassedHour): void => {
+    if (before.tick >= untilTick - WATCHED) opens.push(before);
   };
-  observe(from);
   return { opens, observe };
 }

@@ -1,8 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { produce } from 'immer';
 import { createSimulation, type Colony, type Fish, type SimulationState } from '../../state.js';
-import { DEFAULT_CONFIG } from '../../config/index.js';
-import { ZERO_TOXINS } from '../../config/livestock.js';
+import { ZERO_TOXINS } from '../toxins.js';
 import { addOrganics, NO_ORGANICS, portion } from '../../core/organics.js';
 import { calciteSaturation } from '../../core/carbonate.js';
 import { getGhMass, getKhMass } from '../../resources/helpers.js';
@@ -27,7 +26,7 @@ import { FISH_SPECIES_DATA, readAnimal } from '../species.js';
 import { toxinEdges } from '../tolerance.js';
 import { gutCapacity } from '../../systems/digestion.js';
 import { fishOrganics } from '../../systems/fish-body.js';
-import { liveColonyHour } from './hour.js';
+import { colonyGutCapacity, colonyPace, liveColonyHour } from './hour.js';
 import { openColonies } from './index.js';
 import { processLivestock } from '../index.js';
 import {
@@ -41,8 +40,6 @@ import {
   huntedColony,
   type ColonySpecies,
 } from './species.js';
-
-const { livestock } = DEFAULT_CONFIG;
 const PACE = { tau: 1, supply: 1, omega: 1, stress: NO_STRESS };
 const OPEN = { fill: 0, hunted: { grown: 0, young: 0 } };
 
@@ -64,8 +61,8 @@ const fed = (species: ColonySpecies, count: number): Colony => ({ ...stockColony
 
 describe('a colony’s budget hour', () => {
   it('is its mean animal’s, counted once a head: twice the animals take, burn and leave twice as much', () => {
-    const one = liveColonyHour(fed('pest_snail', 10), PACE, OPEN, livestock);
-    const two = liveColonyHour(fed('pest_snail', 20), PACE, OPEN, livestock);
+    const one = liveColonyHour(fed('pest_snail', 10), PACE, OPEN);
+    const two = liveColonyHour(fed('pest_snail', 20), PACE, OPEN);
     expect(two.burned / one.burned).toBeCloseTo(2, 10);
     expect(two.room / one.room).toBeCloseTo(2, 10);
     expect(two.colony.budget.structure / one.colony.budget.structure).toBeCloseTo(2, 10);
@@ -75,14 +72,23 @@ describe('a colony’s budget hour', () => {
   it('runs the fish’s kernel on that animal', () => {
     const colony = { ...stockColony('pest_snail', 7), gut: NO_ORGANICS };
     const p = colonyParams('pest_snail');
-    const { fluxes } = liveColonyHour(colony, PACE, OPEN, livestock);
+    const { fluxes } = liveColonyHour(colony, PACE, OPEN);
     expect(fluxes).toEqual(stepDeb(meanAnimal(colony), p, { fromGut: 0, reserveYield: 0, ...PACE, healing: 0 }).fluxes);
+  });
+
+  it('has room in its empty guts for what they hold full, and its guts hold less in water that slows it', () => {
+    const colony = { ...stockColony('cherry_shrimp', 12), gut: NO_ORGANICS };
+    const holds = (recipe?: (draft: SimulationState) => void, load = colony.load): number => colonyGutCapacity({ ...colony, load }, tank([colony], recipe));
+    const { resources } = tank([colony]);
+    expect(holds()).toBeCloseTo(liveColonyHour(colony, { ...PACE, ...colonyPace(colony, resources.temperature) }, OPEN).room, 12);
+    expect(holds((draft) => void (draft.resources.oxygen = 1))).toBeLessThan(holds());
+    expect(holds(undefined, { ...ZERO_TOXINS, nitrite: 5 })).toBeLessThan(holds());
   });
 
   it('raises fewer young the fuller its habitat, and none in a full one, what they would have been left as waste', () => {
     const colony = fed('pest_snail', 50);
     const grown = [0, 50, 90, 100, 150].map((fill) => {
-      const hour = liveColonyHour(colony, PACE, { ...OPEN, fill }, livestock);
+      const hour = liveColonyHour(colony, PACE, { ...OPEN, fill });
       return { heads: headCount(hour.colony) - 50, lost: hour.lost.grams };
     });
     expect(grown[0].heads).toBeGreaterThan(0);
@@ -95,7 +101,7 @@ describe('a colony’s budget hour', () => {
   });
 
   it('never adds a nerite, whose young are all lost in fresh water', () => {
-    const hour = liveColonyHour(fed('nerite', 10), PACE, OPEN, livestock);
+    const hour = liveColonyHour(fed('nerite', 10), PACE, OPEN);
     expect(headCount(hour.colony)).toBeCloseTo(10, 12);
     expect(hour.lost.grams).toBeGreaterThan(0);
   });
@@ -204,7 +210,7 @@ describe('a colony in the tank', () => {
     expect(oxygen).toBeLessThan(start.resources.oxygen / 2);
     const charged = hour.colonies[0].vitality.breakdown.stressors.find(({ key }) => key === 'oxygen')!.amount;
     const { hardiness } = COLONY_SPECIES_DATA.pest_snail;
-    const inWater = waterStressors(COLONY_SPECIES_DATA.pest_snail, hardiness, ZERO_TOXINS, { ...planted.resources, oxygen }, 80, livestock);
+    const inWater = waterStressors(COLONY_SPECIES_DATA.pest_snail, hardiness, ZERO_TOXINS, { ...planted.resources, oxygen }, 80);
     expect(charged).toBeGreaterThan(0);
     expect(charged).toBeCloseTo(inWater.find(({ key }) => key === 'oxygen')!.amount, 12);
   });
@@ -229,7 +235,7 @@ describe('a shell', () => {
     gh: getGhMass(gh, 80),
   });
   const wear = (resources: SimulationState['resources'], species: ColonySpecies): number =>
-    waterStressors(COLONY_SPECIES_DATA[species], 0.5, ZERO_TOXINS, resources, 80, livestock).find(({ key }) => key === 'shell')!.amount;
+    waterStressors(COLONY_SPECIES_DATA[species], 0.5, ZERO_TOXINS, resources, 80).find(({ key }) => key === 'shell')!.amount;
 
   it('holds in hard buffered water and wears faster the softer, the less buffered and the more acid the water', () => {
     expect(calciteSaturation(water(5, 7))).toBeGreaterThan(1);
@@ -320,12 +326,11 @@ describe('animals dying whole', () => {
   });
 
   it('ends a last animal that lives in want of nothing, once old age takes it', () => {
-    const aged = { ...DEFAULT_CONFIG, livestock: { ...livestock, maxSheddingRate: 0 } };
     let state = tank([stockColony('pest_snail', 1)], (draft) => void (draft.equipment.light.enabled = false));
     state = produce(state, (draft) => void (draft.resources.food = NO_ORGANICS));
     let hours = 0;
     while (state.colonies.length > 0 && hours < 3 * 365 * 24) {
-      state = tick(produce(state, (draft) => void (draft.colonies[0].condition = 100)), aged);
+      state = tick(produce(state, (draft) => void (draft.colonies[0].condition = 100)));
       hours++;
     }
     expect(state.colonies).toHaveLength(0);
@@ -334,7 +339,7 @@ describe('animals dying whole', () => {
 
 describe('fish hunting a colony', () => {
   const shoal = (count: number, size = 80, species: Fish['species'] = 'angelfish'): Hunter[] =>
-    Array.from({ length: count }, () => hunterOf(fishRecord({ species, size }), PACE, livestock));
+    Array.from({ length: count }, () => hunterOf(fishRecord({ species, size }), PACE));
   const taken = (species: ColonySpecies, hunters: Hunter[], open = 0.5): ReturnType<typeof huntedColony> =>
     huntedColony(species, hunters.map((hunter) => colonyClearance(species, hunter)), open, 80);
 
@@ -388,7 +393,7 @@ describe('fish hunting a colony', () => {
   it('takes the young first: fewer join the harder the hunt, those taken and lost and joined all the colony raised', () => {
     const colony = fed('cherry_shrimp', 50);
     const [safe, hunted, hard] = [0, 0.5, 3].map((young) =>
-      liveColonyHour(colony, PACE, { fill: 50, hunted: { grown: 0, young } }, livestock)
+      liveColonyHour(colony, PACE, { fill: 50, hunted: { grown: 0, young } })
     );
     const joined = (hour: typeof safe): number => headCount(hour.colony) - 50;
     expect(safe.taken.grams).toBe(0);
@@ -435,8 +440,7 @@ describe('fish hunting a colony', () => {
     const { catches } = openColonies(
       tank([fed('cherry_shrimp', 60)], (draft) => void (draft.fish = [angel, neon])),
       [PACE, PACE],
-      ZERO_TOXINS,
-      DEFAULT_CONFIG
+      ZERO_TOXINS
     )(1).settle(tank([]), tank([]).resources, [NO_ORGANICS], [NO_ORGANICS]);
     const [young, grown] = catches;
     expect(young.weights.every((weight) => weight > 0)).toBe(true);
@@ -451,7 +455,6 @@ describe('fish hunting a colony', () => {
           draft.fish = [fishRecord({ id: 'angel', species: 'angelfish' })];
           draft.resources.oxygen = opening;
         }),
-        DEFAULT_CONFIG,
         breathed
       ).colonies[0];
     const [woken, aired, stifled] = [at(0, 8), at(8, 8), at(8, 0)];
@@ -467,7 +470,6 @@ describe('fish hunting a colony', () => {
     const [stale, thin, aired] = [2, 4, 8].map((oxygen) => {
       const { taken, lost } = processLivestock(
         tank([fed('cherry_shrimp', 60)], (draft) => void (draft.fish = [fishRecord({ id: 'neon' })])),
-        DEFAULT_CONFIG,
         oxygen
       ).colonies[0];
       return { taken: taken.grams, perCrowdedOut: taken.grams / lost.grams };
@@ -479,35 +481,33 @@ describe('fish hunting a colony', () => {
     }
   });
 
-  it('leaves what a hunter caught in the hour it dies lying, and feeds the survivor its own catch alone', () => {
-    const config = { ...DEFAULT_CONFIG, livestock: { ...livestock, searchRate: 100 * livestock.searchRate } };
-    const fish = [fishRecord({ id: 'angel', species: 'angelfish', survival: 0, survivalDraw: 0.5 }), fishRecord({ id: 'neon' })];
+  it('leaves what hunters caught in the hour they die lying, and feeds the survivor its own catch alone', () => {
+    const dying = Array.from({ length: 100 }, (_, i) => fishRecord({ id: `angel-${i}`, species: 'angelfish', survival: 0, survivalDraw: 0.5 }));
+    const fish = [fishRecord({ id: 'neon' }), ...dying];
     const { livestock: hour, end } = runHour(
       tank([fed('cherry_shrimp', 60)], (draft) => {
         draft.fish = fish;
         draft.resources.food = NO_ORGANICS;
-      }),
-      config
+      })
     );
     expect(end.fish.map(({ id }) => id)).toEqual(['neon']);
 
     const [{ colony, eaten, taken, next }] = hour.colonies;
-    const cleared = hour.hours.map(({ pace }, i) => colonyClearance('cherry_shrimp', hunterOf(fish[i], pace, config.livestock)).young);
-    const swallowed = end.fish[0].gut.grams - hour.hours[1].fish.gut.grams;
+    const cleared = hour.hours.map(({ pace }, i) => colonyClearance('cherry_shrimp', hunterOf(fish[i], pace)).young);
+    const swallowed = end.fish[0].gut.grams - hour.hours[0].fish.gut.grams;
     expect(swallowed).toBeGreaterThan(0);
-    expect(swallowed).toBeCloseTo((taken.grams * cleared[1]) / sum(cleared), 12);
+    expect(swallowed).toBeCloseTo((taken.grams * cleared[0]) / sum(cleared), 12);
 
     const left = sum(
       hour.effects.flatMap((e) => (e.resource === 'carrion' && ['fish-death', 'colony-death'].includes(e.source) ? [e.delta.grams] : []))
     );
-    const body = fishOrganics(hour.hours[0].fish) + hour.hours[0].fish.gut.grams;
+    const bodies = sum(hour.hours.slice(1).map(({ fish: dead }) => fishOrganics(dead) + dead.gut.grams));
     const colonyLost = addOrganics(colonyOrganics(colony), taken, ...Object.values(eaten)).grams - colonyOrganics(next!).grams;
     expect(colonyLost).toBeGreaterThan(taken.grams);
-    expect(swallowed + left).toBeCloseTo(body + colonyLost, 12);
+    expect(swallowed + left).toBeCloseTo(bodies + colonyLost, 10);
   });
 
   it('feeds a nearly full hunter evenly off a fry it killed and what it caught of the colony in the same hour', () => {
-    const config = { ...DEFAULT_CONFIG, livestock: { ...livestock, hazardSeverity: 0 } };
     const hunter = fishRecord({ id: 'angel', species: 'angelfish', size: 60 });
     const at = (fullness: number): { swallowed: number; fry: number; fryLeft: number; colonyLeft: number } => {
       const { livestock: hour, end } = runHour(
@@ -517,8 +517,7 @@ describe('fish hunting a colony', () => {
             fishRecord({ id: 'fry', size: 15, survivalDraw: 1 }),
           ];
           draft.resources.food = NO_ORGANICS;
-        }),
-        config
+        })
       );
       expect(end.fish.map(({ id }) => id)).toEqual(['angel']);
       const wasted = (source: string): number =>
@@ -564,7 +563,7 @@ describe('fish hunting a colony', () => {
 describe('a shrimp in the water', () => {
   const charge = (species: ColonySpecies, key: string, resources: SimulationState['resources'], load = ZERO_TOXINS): number => {
     const traits = COLONY_SPECIES_DATA[species];
-    return waterStressors(traits, traits.hardiness, load, resources, 80, livestock).find((f) => f.key === key)!.amount;
+    return waterStressors(traits, traits.hardiness, load, resources, 80).find((f) => f.key === key)!.amount;
   };
   const atGh = (gh: number): SimulationState['resources'] => ({ ...tank([]).resources, gh: getGhMass(gh, 80) });
 

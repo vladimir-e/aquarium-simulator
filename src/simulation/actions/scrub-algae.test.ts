@@ -7,11 +7,8 @@ import { bloomCoverage, habitatSize, placeShare } from '../algae/index.js';
 import { bloomAt, bloomsTissue } from '../tests/blooms.js';
 import { createHardscapeItem } from '../equipment/hardscape.js';
 import { placeHardscape } from '../equipment/index.js';
-import { DEFAULT_CONFIG } from '../config/index.js';
-import { NUTRIENTS } from '../config/nutrients.js';
+import { NUTRIENTS } from '../core/nutrients.js';
 import { bloomParams } from '../flora/params.js';
-
-const config = DEFAULT_CONFIG.plants;
 
 /** A tank with this much film on its surfaces, and green water at `greenWater`. */
 function withAlgae(film: number, greenWater = 0): SimulationState {
@@ -42,21 +39,21 @@ describe('onTheGlass', () => {
 describe('scrubAlgae', () => {
   it('takes the film on the glass and leaves what the rest of its habitat holds', () => {
     const state = withAlgae(80, 40);
-    const scrubbed = scrubAlgae(state, config).state;
+    const scrubbed = scrubAlgae(state).state;
 
     expect(bloomCoverage(scrubbed, 'film')).toBeCloseTo(80 * (1 - placeShare('surfaces', 'walls', state)), 12);
     expect(scrubbed.algae.film.condition).toBe(state.algae.film.condition);
   });
 
   it('leaves green water in the column, however thick', () => {
-    expect(scrubAlgae(withAlgae(30, 90), config).state.algae.greenWater).toEqual(withAlgae(30, 90).algae.greenWater);
+    expect(scrubAlgae(withAlgae(30, 90)).state.algae.greenWater).toEqual(withAlgae(30, 90).algae.greenWater);
   });
 
   it('leaves what it takes in the water as waste: its tissue at Q_min, its reserve and its stores', () => {
     const state = withAlgae(80, 40);
-    const scrubbed = scrubAlgae(state, config).state;
+    const scrubbed = scrubAlgae(state).state;
     const film = (s: SimulationState): number => s.algae.film.budget.structure + s.algae.film.budget.reserve;
-    const p = bloomParams('film', config);
+    const p = bloomParams('film');
     const scraped = state.algae.film.budget.structure - scrubbed.algae.film.budget.structure;
 
     expect(scrubbed.resources.waste.grams).toBeCloseTo(state.resources.waste.grams + film(state) - film(scrubbed), 12);
@@ -72,15 +69,15 @@ describe('scrubAlgae', () => {
   });
 
   it('takes the same share again from what is left: a second scrub clears the glass of what the first left there', () => {
-    const once = scrubAlgae(withAlgae(80), config).state;
-    const twice = scrubAlgae(once, config).state;
+    const once = scrubAlgae(withAlgae(80)).state;
+    const twice = scrubAlgae(once).state;
     const kept = 1 - placeShare('surfaces', 'walls', once);
     expect(bloomCoverage(twice, 'film')).toBeCloseTo(80 * kept * kept, 12);
   });
 
   it('reports and logs what it removed and what is left', () => {
     const state = withAlgae(80);
-    const result = scrubAlgae(state, config);
+    const result = scrubAlgae(state);
     const log = result.state.logs.at(-1)!;
 
     expect(result.message).toContain(onTheGlass(state).film.toFixed(1));
@@ -90,7 +87,7 @@ describe('scrubAlgae', () => {
   });
 
   it('names where what is left lies: the places of the habitat off the glass', () => {
-    const logged = (state: SimulationState): string => scrubAlgae(state, config).state.logs.at(-1)!.message;
+    const logged = (state: SimulationState): string => scrubAlgae(state).state.logs.at(-1)!.message;
     const bare = withAlgae(80);
     const rocked = placeHardscape(bare, createHardscapeItem('rock', 'neutral_rock'));
 
@@ -100,19 +97,19 @@ describe('scrubAlgae', () => {
 
   it('draws nothing from the tank’s stream', () => {
     const state = withAlgae(80);
-    expect(scrubAlgae(state, config).state.rng).toEqual(state.rng);
+    expect(scrubAlgae(state).state.rng).toEqual(state.rng);
   });
 
   it('refuses a tank with nothing on the glass, and leaves it as it was', () => {
     const clean = withAlgae(0, 50);
-    const result = scrubAlgae(clean, config);
+    const result = scrubAlgae(clean);
     expect(result.state).toBe(clean);
     expect(result.message).toBe('Nothing on the glass to scrub');
   });
 
   it('does not modify the state it was given', () => {
     const state = withAlgae(100);
-    scrubAlgae(state, config);
+    scrubAlgae(state);
     expect(bloomCoverage(state, 'film')).toBeCloseTo(100, 12);
   });
 });

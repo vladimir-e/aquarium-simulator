@@ -11,6 +11,4 @@ export const TemperatureResource: ResourceDefinition<'temperature'> = {
   defaultValue: 25,
   precision: 1,
   format: (value: number) => `${value.toFixed(1)}°C`,
-  safeRange: { min: 22, max: 28 },
-  stressRange: { min: 18, max: 32 },
 };

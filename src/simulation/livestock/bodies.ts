@@ -11,8 +11,8 @@ import { produce } from 'immer';
 import type { SimulationState, Clutch, Fish } from '../state.js';
 import type { Effect } from '../core/effects.js';
 import { FISH_SPECIES_DATA } from '../livestock/species.js';
-import type { LivestockConfig, ToxinVector } from '../config/livestock.js';
-import type { TunableConfig } from '../config/index.js';
+import { ANIMAL_OXYGEN_HALF_SATURATION } from '../systems/metabolism.js';
+import type { ToxinVector } from './toxins.js';
 import { createLog } from '../core/logging.js';
 import { addOrganics, NO_ORGANICS, portion, type Organics } from '../core/organics.js';
 import { drawId } from '../core/rng.js';
@@ -39,7 +39,7 @@ export interface BodiesProcessingResult {
 }
 
 /** The clutches and broods of the tank an hour leaves, on the water it leaves them in. */
-export function processBodies(state: SimulationState, config: TunableConfig): BodiesProcessingResult {
+export function processBodies(state: SimulationState): BodiesProcessingResult {
   const bred = new Set<string>();
   if (state.fish.length === 0 && state.clutches.length === 0) {
     return { state, effects: [], waste: NO_ORGANICS, bred };
@@ -48,7 +48,7 @@ export function processBodies(state: SimulationState, config: TunableConfig): Bo
   let deadEggs = 0;
   let milt = 0;
   const newState = produce(state, (draft) => {
-    deadEggs = tendClutches(draft, config.livestock, tankPaces(draft, config));
+    deadEggs = tendClutches(draft, tankPaces(draft));
     milt = layBroods(draft, bred);
   });
 
@@ -63,14 +63,14 @@ export function processBodies(state: SimulationState, config: TunableConfig): Bo
 }
 
 /** The hour's losses from every clutch, those developed hatching: the grams of egg left as waste. */
-function tendClutches(draft: SimulationState, config: LivestockConfig, paces: readonly Pace[]): number {
+function tendClutches(draft: SimulationState, paces: readonly Pace[]): number {
   if (draft.clutches.length === 0) return 0;
 
   const { resources } = draft;
   const { oxygen, temperature, water } = resources;
-  const omega = oxygenPace(oxygen, calculateO2Saturation(temperature), config.oxygenHalfSaturation);
+  const omega = oxygenPace(oxygen, calculateO2Saturation(temperature), ANIMAL_OXYGEN_HALF_SATURATION);
   const mothers = new Map(draft.fish.map((fish) => [fish.id, fish]));
-  const hunters = draft.fish.map((fish, i) => hunterOf(fish, paces[i], config));
+  const hunters = draft.fish.map((fish, i) => hunterOf(fish, paces[i]));
   const shares = draft.fish.map(() => 0);
   const levels = waterToxins(resources);
   let waste = 0;
@@ -90,9 +90,9 @@ function tendClutches(draft: SimulationState, config: LivestockConfig, paces: re
     const toxins = mother ? mother.load : levels;
     const { eggs, eaten, spoiled } = thinClutch(
       clutch.eggs,
-      eggHarmRate(clutch, hardiness, toxins, resources, water, config) +
+      eggHarmRate(clutch, hardiness, toxins, resources, water) +
         embryoShortfallRate(clutch.species, temperature, omega),
-      eggPredationRate(clutch, sum(weights), water, config),
+      eggPredationRate(clutch, sum(weights), water),
       draft.rng
     );
 

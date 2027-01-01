@@ -11,15 +11,7 @@ import { produce } from 'immer';
 import type { SimulationState, Plant } from '../state.js';
 import type { Effect, EffectPart } from '../core/effects.js';
 import { coverage, createLog, measured, type LogEvent, type LogSeverity, type LogText } from '../core/logging.js';
-import {
-  mapForms,
-  mapNutrients,
-  NUTRIENT_FORMS,
-  NUTRIENTS,
-  type FormVector,
-  type NutrientForm,
-  type TunableConfig,
-} from '../config/index.js';
+import { mapForms, mapNutrients, NUTRIENT_FORMS, NUTRIENTS, type FormVector, type NutrientForm } from '../core/nutrients.js';
 import { getPpm } from '../resources/index.js';
 import { PLANT_SPECIES_DATA, growthFormOf, plantTraits, type PlantSpecies } from '../plants/species.js';
 import type { PlantLight } from '../plants/canopy.js';
@@ -68,6 +60,19 @@ import { sum } from '../core/sum.js';
 import { addOrganics, type Organics } from '../core/organics.js';
 import type { CarbonHour } from '../systems/gas-exchange.js';
 import { bloomParams, unitParams } from './params.js';
+
+/**
+ * Dissolved O2 (mg/L) half-saturating the oxygen pace ω, read against
+ * saturated water: it scales what a flora mobilises and burns, never the
+ * upkeep it owes nor what it fixes.
+ */
+// Submerged tissue takes its oxygen out of the water across a boundary layer
+// rather than out of air, so the limit a plant meets is diffusion into the
+// leaf and not the mitochondrion's own affinity — macrophyte tissue starts
+// losing respiratory rate below roughly 1–2 mg/L. Half rate at 0.5 leaves a
+// healthy tank untouched and only bites where the tank is already in
+// trouble.
+export const FLORA_OXYGEN_HALF_SATURATION = 0.5;
 
 /** A bloom's hour in the pass. */
 export interface BloomHour {
@@ -137,8 +142,8 @@ export interface FloraHour {
   breathe: (oxygen: number) => FloraBreath;
 }
 
-export function processFlora(state: SimulationState, config: TunableConfig, { oxygen, co2 }: FloraGases): FloraProcessingResult {
-  return openFlora(state, config, co2).breathe(oxygen).settle();
+export function processFlora(state: SimulationState, { oxygen, co2 }: FloraGases): FloraProcessingResult {
+  return openFlora(state, co2).breathe(oxygen).settle();
 }
 
 /** What every unit of a species shares this hour, worked out once for the species. */
@@ -150,20 +155,19 @@ function perSpecies<T>(read: (species: PlantSpecies) => T): (species: PlantSpeci
   };
 }
 
-export function openFlora(state: SimulationState, config: TunableConfig, carbon: CarbonHour): FloraHour {
-  const { plants: plantsConfig, nutrients: nutrientsConfig } = config;
+export function openFlora(state: SimulationState, carbon: CarbonHour): FloraHour {
   const { resources } = state;
   const waterVolume = resources.water;
 
   // 1. Light, the hour's pace, and where each one feeds.
-  const light = readPlantLight(state, config);
+  const light = readPlantLight(state);
   const saturation = calculateO2Saturation(resources.temperature);
   const pools = tankPools(state);
-  const bloomStress = allelopathy(state.plants, waterVolume, config.algae);
+  const bloomStress = allelopathy(state.plants, waterVolume);
   const speciesHour = perSpecies((species) => ({
     traits: plantTraits(species),
     pace: floraPace(plantTraits(species), resources.temperature),
-    draws: poolDraws(pools, plantFeeder(species, nutrientsConfig)),
+    draws: poolDraws(pools, plantFeeder(species)),
   }));
   const plants = state.plants.map((plant, i) => {
     const { traits, pace, draws } = speciesHour(plant.species);
@@ -171,11 +175,11 @@ export function openFlora(state: SimulationState, config: TunableConfig, carbon:
       traits,
       budget: plant.budget,
       condition: plant.condition,
-      p: unitParams(plant, plantsConfig),
+      p: unitParams(plant),
       draws,
       room: growthTaper(sizeOf(plant)),
       pace,
-      fixer: plantFixer(plant, light[i].par, pace, plantsConfig),
+      fixer: plantFixer(plant, light[i].par, pace),
       stress: NO_STRESS,
     };
   });
@@ -183,7 +187,7 @@ export function openFlora(state: SimulationState, config: TunableConfig, carbon:
     const traits = ALGAE[kind];
     const { budget, condition } = state.algae[kind];
     const habitat = habitatSize(traits.habitat, state);
-    const lit = bloomLight(resources, habitatGain(traits.habitat, state, config.optics), traits);
+    const lit = bloomLight(resources, habitatGain(traits.habitat, state), traits);
     const room = growthTaper(coverageOf(budget.structure, habitat, traits));
     const pace = floraPace(traits, resources.temperature);
     return {
@@ -193,12 +197,12 @@ export function openFlora(state: SimulationState, config: TunableConfig, carbon:
       condition,
       habitat,
       light: lit,
-      p: bloomParams(kind, plantsConfig),
-      draws: poolDraws(pools, bloomFeeder(traits, nutrientsConfig)),
+      p: bloomParams(kind),
+      draws: poolDraws(pools, bloomFeeder(traits)),
       room,
       spores: bloomTissue(traits.sporeRate * room, habitat, traits),
       pace,
-      fixer: bloomFixer(state.algae[kind], lit, pace, bloomStress, traits, plantsConfig),
+      fixer: bloomFixer(state.algae[kind], lit, pace, bloomStress, traits),
       stress: bloomStress,
     };
   });
@@ -255,7 +259,7 @@ export function openFlora(state: SimulationState, config: TunableConfig, carbon:
         tau: pace.tau,
         room,
         stress,
-        healing: repairAsked(fed, p, condition, pace.supply, floraRepair(traits, plantsConfig)),
+        healing: repairAsked(fed, p, condition, pace.supply, floraRepair(traits)),
       },
     };
   });
@@ -263,7 +267,7 @@ export function openFlora(state: SimulationState, config: TunableConfig, carbon:
 
   // 4. Each budget's hour on what it is offered.
   const breathe = (oxygen: number): FloraBreath => {
-    const omega = oxygenPace(oxygen, saturation, plantsConfig.oxygenHalfSaturation);
+    const omega = oxygenPace(oxygen, saturation, FLORA_OXYGEN_HALF_SATURATION);
     const steps = budgets.map(({ fed, hour }, i) => stepFlora(fed, flora[i].p, { ...hour, omega }));
     const fixed = carbonGases(sum(steps.map(({ fluxes }) => fluxes.assimilated)));
     const respired = carbonGases(sum(steps.map(({ fluxes }) => totalBurned(fluxes))));
@@ -287,7 +291,6 @@ export function openFlora(state: SimulationState, config: TunableConfig, carbon:
         fluxes: steps[i].fluxes,
         resources,
         waterVolume,
-        plantsConfig,
         light: light[i],
       })
     );
@@ -298,15 +301,14 @@ export function openFlora(state: SimulationState, config: TunableConfig, carbon:
         traits: b.traits,
         params: b.p,
         resources,
-        plantsConfig,
       })
     );
     const conditions = [...vitalities, ...bloomVitalities].map((vitality) => vitality.newCondition);
 
     // 6. Losses: low condition sheds, suspended cells sink, condition 0 kills.
-    const plantLosses = plants.map(({ p }, i) => loseFlora(steps[i].state, p, conditions[i], plantsConfig));
+    const plantLosses = plants.map(({ p }, i) => loseFlora(steps[i].state, p, conditions[i]));
     const bloomLosses = blooms.map(({ p, traits }, k) =>
-      loseFlora(steps[plantCount + k].state, p, conditions[plantCount + k], plantsConfig, sunkShare(traits, state, config.decomposition))
+      loseFlora(steps[plantCount + k].state, p, conditions[plantCount + k], sunkShare(traits, state))
     );
     const plantShedding = addOrganics(...plantLosses.map((loss) => loss.shed));
     const effects = [

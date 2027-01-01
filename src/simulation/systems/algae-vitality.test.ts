@@ -8,12 +8,10 @@ import {
 import { repairPrice } from './reserve.js';
 import { monodFactor } from '../core/kinetics.js';
 import { ALGAE, ALGAE_KINDS } from '../algae/traits.js';
-import { DEFAULT_CONFIG } from '../config/index.js';
+import { FLORA_STARVATION_SEVERITY, FLORA_REPAIR } from './flora.js';
 import { createSimulation } from '../state.js';
 import { bloomParams } from '../flora/params.js';
 import { stocked, type FloraFluxes } from './flora-budget.js';
-
-const { plants: plantsConfig } = DEFAULT_CONFIG;
 const LITRES = 100;
 
 const PAID: FloraFluxes = {
@@ -30,7 +28,7 @@ const PAID: FloraFluxes = {
 
 describe.each(ALGAE_KINDS)('%s', (kind) => {
   const traits = ALGAE[kind];
-  const params = bloomParams(kind, plantsConfig);
+  const params = bloomParams(kind);
 
   function context(overrides: Partial<AlgaeVitalityContext> = {}): AlgaeVitalityContext {
     const resources = { ...createSimulation({ tankCapacity: LITRES }).resources, temperature: 25, co2: 4 };
@@ -40,7 +38,6 @@ describe.each(ALGAE_KINDS)('%s', (kind) => {
       traits,
       params,
       resources,
-      plantsConfig,
       ...overrides,
     };
   }
@@ -71,13 +68,13 @@ describe.each(ALGAE_KINDS)('%s', (kind) => {
 
   it('starves on the share of its upkeep the hour left unpaid, hardened', () => {
     const starved = amount(buildAlgaeStressors(context({ fluxes: { ...PAID, shortfall: 1 } })), 'starvation');
-    expect(starved).toBeCloseTo(plantsConfig.starvationSeverity * (1 - traits.hardiness), 12);
+    expect(starved).toBeCloseTo(FLORA_STARVATION_SEVERITY * (1 - traits.hardiness), 12);
     expect(amount(buildAlgaeStressors(context()), 'starvation')).toBe(0);
   });
 
   it('heals the points its reserve paid for, and holds a fed bloom at full condition at 100', () => {
     const budget = stocked(2, params);
-    const price = repairPrice(budget, params, plantsConfig);
+    const price = repairPrice(budget, params, FLORA_REPAIR);
     const hurt = computeAlgaeVitality(
       context({ bloom: { budget, condition: 60 }, fluxes: { ...PAID, burned: { ...PAID.burned, healing: 2 * price } } })
     );

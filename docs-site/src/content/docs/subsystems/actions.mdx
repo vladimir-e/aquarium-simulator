@@ -27,14 +27,14 @@ unchanged, with the message explaining why.
 | Planting by floor | <Badge text="settled" variant="success" /> | A unit goes in when its form's full footprint, whatever its size, fits the floor the planting leaves free. |
 | Water-change shock | <Badge text="missing" variant="danger" /> | A 90 % change costs a fish nothing beyond the temperature, hardness and gases the blend leaves behind. |
 | Substrate vacuuming | <Badge text="settled" variant="success" /> | A water change can vacuum the bed, taking a share of its settled mulm out of the tank. The food and waste standing in the water are left behind. |
-| Config changes as actions | <Badge text="missing" variant="danger" /> | Equipment settings are plain fields the host writes directly. There is no action type, no validation and no log for them inside the engine. |
+| Equipment changes as actions | <Badge text="missing" variant="danger" /> | Equipment settings are plain fields the host writes directly. There is no action type, no validation and no log for them inside the engine. |
 
 ## How it works
 
 ### The shape of a verb
 
 ```
-applyAction(state, action, config?) → { state, message }
+applyAction(state, action) → { state, message }
 ```
 
 Immediate, pure, and outside the tick loop entirely — an action never advances
@@ -111,7 +111,7 @@ leaving every gram of the material still feeding it.
 | Plant `size` | an absolute target, not a delta |
 | Organisms | one at a time, except selling fry, which is the whole cohort |
 
-### Config changes
+### Equipment changes
 
 Equipment settings — the heater's target, the lid, the light's schedule and
 rating, the filter and powerhead, the doser's amount and schedule — are ordinary
@@ -128,15 +128,7 @@ media's colonies idle and dying back. A light change reaches the substrate on th
 tick, and the day's light catches up as
 [Light](/subsystems/light/#the-days-light) describes.
 
-Tunables are a separate surface again. `TunableConfig` is validated against each
-leaf's declared range — see
-[state & persistence](/subsystems/state-and-persistence/).
-
-## Key tunables
-
-The fertilizer formula and the root tab are listed in the reference under
-[Nutrients](/reference/tunables/#nutrients); the action bounds are
-[module constants](/reference/tunables/).
+## Key constants
 
 | Constant | Meaning | Value |
 |---|---|---|
@@ -146,11 +138,10 @@ The fertilizer formula and the root tab are listed in the reference under
 | Dose bounds, automatic | Floor and ceiling on a scheduled dose | `0.5`–`10` ml |
 | `MAX_ROOT_TABS` | Most tabs one push takes | `10` |
 | `MAX_FISH_VOLUME_FRACTION` | Share of the water stocked fish may occupy — a plausibility ceiling, not a husbandry one | `0.5` |
-| `shopSize` | Size a species is stocked at when the caller says nothing, in % of grown length: what it reaches by the `shopAgeDays` tunable | `51`–`79` % |
+| `shopSize` | Size a species is stocked at when the caller says nothing, in % of grown length: what it reaches by `SHOP_AGE_DAYS` | `51`–`79` % |
 | `MAX_STOCKED_SIZE` | Largest a shop sells: grown length is an asymptote no fish reaches | `90` % |
 | `MIN_PLANTABLE_SIZE` | Least a planting or a trim may name; the most is a full unit | `1` % |
 | `DEFAULT_PLANT_SIZE` | Size a plant goes in at when the caller says nothing | `50` % |
-| Water change presets | The steps a console may offer; the action itself takes any fraction | `0.1` · `0.25` · `0.5` · `0.9` |
 
 The stocking ceiling blocks the physically impossible rather than the unwise. A
 tank crammed far past its sane bioload is allowed, and the vitality engine plays

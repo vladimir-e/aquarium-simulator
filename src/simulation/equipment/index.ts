@@ -11,7 +11,6 @@ import { sum } from '../core/sum.js';
 import { getDkh } from '../resources/helpers.js';
 import { COLONY_KEYS, type Habitat } from '../resources/types.js';
 import { addOrganics, NO_ORGANICS, scaleOrganics } from '../core/organics.js';
-import { type OpticsConfig, type TunableConfig } from '../config/index.js';
 import {
   heaterUpdate,
   applyHeaterStateChange,
@@ -61,7 +60,6 @@ import {
   co2GeneratorUpdate,
   applyCo2GeneratorStateChange,
   calculateCo2Injection,
-  formatCo2Rate,
   CO2_MASS_RATE,
   BUBBLE_RATE_OPTIONS,
   type BubbleRate,
@@ -80,7 +78,6 @@ import {
 import {
   getAirPumpOutput,
   getAirPumpFlow,
-  isAirPumpUndersized,
   type AirPump,
   DEFAULT_AIR_PUMP,
   AIR_PUMP_SPEC,
@@ -97,7 +94,6 @@ import {
   autoFeederUpdate,
   type AutoFeeder,
   DEFAULT_AUTO_FEEDER,
-  FEED_AMOUNT_OPTIONS,
   MIN_FEED_G,
   MAX_FEED_G,
 } from './auto-feeder.js';
@@ -142,7 +138,6 @@ export {
   co2GeneratorUpdate,
   applyCo2GeneratorStateChange,
   calculateCo2Injection,
-  formatCo2Rate,
   CO2_MASS_RATE,
   BUBBLE_RATE_OPTIONS,
   type BubbleRate,
@@ -161,7 +156,6 @@ export {
 export {
   getAirPumpOutput,
   getAirPumpFlow,
-  isAirPumpUndersized,
   type AirPump,
   DEFAULT_AIR_PUMP,
   AIR_PUMP_SPEC,
@@ -178,7 +172,6 @@ export {
   autoFeederUpdate,
   type AutoFeeder,
   DEFAULT_AUTO_FEEDER,
-  FEED_AMOUNT_OPTIONS,
   MIN_FEED_G,
   MAX_FEED_G,
 };
@@ -199,10 +192,7 @@ function bicarbonateFreed({ resources: { co2, kh, water } }: SimulationState, ef
  * Collects effects from all equipment and applies equipment state changes.
  * Returns the updated state and collected effects.
  */
-export function processEquipment(
-  state: SimulationState,
-  config: TunableConfig
-): {
+export function processEquipment(state: SimulationState): {
   state: SimulationState;
   effects: Effect[];
   /** The top-off's, already in the state. */
@@ -213,11 +203,11 @@ export function processEquipment(
   const toppedOff = atoUpdate(state);
   let updatedState = applyEffects(state, toppedOff);
 
-  const substrateResult = substrateUpdate(updatedState, config.waterChemistry, config.nutrients);
+  const substrateResult = substrateUpdate(updatedState);
   effects.push(...substrateResult.effects);
   updatedState = substrateResult.state;
 
-  const hardscapeResult = hardscapeUpdate(updatedState, config.waterChemistry);
+  const hardscapeResult = hardscapeUpdate(updatedState);
   effects.push(...hardscapeResult.effects);
   updatedState = hardscapeResult.state;
   effects.push(...bicarbonateFreed(updatedState, effects));
@@ -233,11 +223,11 @@ export function processEquipment(
   updatedState = applyCo2GeneratorStateChange(updatedState, co2Result.isOn);
 
   // Process auto doser
-  const autoDoserResult = autoDoserUpdate(updatedState, config.nutrients.fertilizerFormula);
+  const autoDoserResult = autoDoserUpdate(updatedState);
   effects.push(...autoDoserResult.effects);
   updatedState = autoDoserResult.state;
 
-  effects.push(...autoFeederUpdate(updatedState, config));
+  effects.push(...autoFeederUpdate(updatedState));
 
   return { state: updatedState, effects, toppedOff };
 }
@@ -279,10 +269,7 @@ export const colonisableSurface = (state: SimulationState): number =>
  * - Air pump (when enabled)
  * - Air-driven filter (sponge filter), on a pump of its own
  */
-export function calculatePassiveResources(
-  state: SimulationState,
-  optics: OpticsConfig
-): PassiveResourceValues {
+export function calculatePassiveResources(state: SimulationState): PassiveResourceValues {
   const { tank, equipment, tick } = state;
   const hourOfDay = tick % 24;
 
@@ -291,7 +278,7 @@ export function calculatePassiveResources(
   const light = calculateParAtDepth(
     getLightOutput(equipment.light, hourOfDay),
     calculateTankHeight(tank.capacity),
-    waterExtinction(state, optics)
+    waterExtinction(state)
   );
 
   return { surface, light, flow: calculateCirculation(state), airFlow: calculateAirFlow(state) };
@@ -314,13 +301,12 @@ function calculateAirFlow({ tank, equipment: { airPump, filter } }: SimulationSt
 
 /** The light history of a tank that has run its fixture's schedule all along, through its water as it stands. */
 export function scheduledLightHistory(
-  state: Pick<SimulationState, 'tank' | 'equipment' | 'algae'>,
-  optics: OpticsConfig
+  state: Pick<SimulationState, 'tank' | 'equipment' | 'algae'>
 ): number[] {
   return scheduledLightByHour(
     state.equipment.light,
     calculateTankHeight(state.tank.capacity),
-    waterExtinction(state, optics)
+    waterExtinction(state)
   );
 }
 
@@ -329,21 +315,21 @@ export function scheduledLightHistory(
  * zero the tank has lived no day yet, so its light history is the schedule it
  * was lit to; past it, the history is the hours the tick recorded.
  */
-export function writePassiveResources(draft: SimulationState, optics: OpticsConfig): void {
-  const passive = calculatePassiveResources(draft, optics);
+export function writePassiveResources(draft: SimulationState): void {
+  const passive = calculatePassiveResources(draft);
   draft.resources.surface = passive.surface;
   draft.resources.flow = passive.flow;
   draft.resources.light = passive.light;
   draft.resources.airFlow = passive.airFlow;
   if (draft.tick !== 0) return;
-  scheduledLightHistory(draft, optics).forEach((par, hour) => {
+  scheduledLightHistory(draft).forEach((par, hour) => {
     draft.resources.lightByHour[hour] = par;
   });
 }
 
-/** The tank with its passive readings settled under `optics`: the same state when none moved. */
-export function settlePassiveResources(state: SimulationState, optics: OpticsConfig): SimulationState {
-  return produce(state, (draft) => writePassiveResources(draft, optics));
+/** The tank with its passive readings settled: the same state when none moved. */
+export function settlePassiveResources(state: SimulationState): SimulationState {
+  return produce(state, (draft) => writePassiveResources(draft));
 }
 
 /** Leave this share of every colony in a habitat. */

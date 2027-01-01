@@ -1,7 +1,7 @@
 /** What an animal's hour does to the water, as effects. */
 
 import type { Effect, EffectPart } from '../core/effects.js';
-import { WASTE_NUTRIENTS } from '../config/nutrients.js';
+import { WASTE_NUTRIENTS } from '../core/nutrients.js';
 import type { Organics } from '../core/organics.js';
 import { getPpm, type OrganicResourceKey } from '../resources/index.js';
 import { FISH_COMPOSITION } from '../systems/fish-body.js';

@@ -9,7 +9,7 @@ import { nutrientsIn, uptakeAlkalinity } from '../systems/nutrients.js';
 import { carbonGases } from '../systems/photosynthesis.js';
 import { floraNutrients, floraOrganics, type FloraFluxes } from '../systems/flora-budget.js';
 import { totalBurned } from '../systems/reserve.js';
-import { shedShare } from '../systems/flora.js';
+import { shedShare, FLORA_MAX_SHEDDING_RATE } from '../systems/flora.js';
 import { deltaOf } from '../tests/effects.js';
 import { getPpm } from '../resources/index.js';
 import type { Plant, SimulationState } from '../state.js';
@@ -24,8 +24,7 @@ import {
   type AlgaeKind,
 } from '../algae/index.js';
 import { createRng } from '../core/rng.js';
-import { DEFAULT_CONFIG } from '../config/index.js';
-import { mapNutrients, NUTRIENTS, type NutrientVector } from '../config/nutrients.js';
+import { mapNutrients, NUTRIENTS, type NutrientVector } from '../core/nutrients.js';
 import { PLANT_SPECIES_DATA, growthFormOf, type PlantSpecies } from '../plants/species.js';
 import { getSubstrateNutrients } from '../equipment/substrate.js';
 import { plantRecord, withBudget, withStores } from '../tests/plant.js';
@@ -35,8 +34,6 @@ import { floraHour, floraTank, hoursUntil, litDay, runFlora } from '../tests/flo
 import { HOURS_PER_DAY } from '../core/clock.js';
 import type { Effect } from '../core/effects.js';
 import { C_TO_CO2_MASS_RATIO, CH2O_TO_C_MASS_RATIO, MG_PER_G } from '../core/chemistry.js';
-
-const config = DEFAULT_CONFIG;
 const LITRES = 100;
 
 /** Twice the light the neediest species is rated to live on. */
@@ -55,8 +52,8 @@ const sword = (o: Partial<Omit<Plant, 'budget'>> & { size?: number } = {}): Plan
 /** mg of each nutrient every plant and bloom holds. */
 function floraHeld(state: SimulationState): NutrientVector {
   const all = [
-    ...state.plants.map((p) => floraNutrients(p.budget, plantParams(p.species, config.plants))),
-    ...ALGAE_KINDS.map((k) => floraNutrients(state.algae[k].budget, bloomParams(k, config.plants))),
+    ...state.plants.map((p) => floraNutrients(p.budget, plantParams(p.species))),
+    ...ALGAE_KINDS.map((k) => floraNutrients(state.algae[k].budget, bloomParams(k))),
   ];
   return mapNutrients((n) => all.reduce((sum, h) => sum + h[n], 0));
 }
@@ -70,7 +67,7 @@ describe('processFlora — the gases', () => {
   it('fixes what the budgets assimilate and burns what they burn, on the one yield', () => {
     for (const lighting of [LIT, UNLIT]) {
       const state = floraTank({ plants: [sword()], ...lighting });
-      const result = floraHour(state, config);
+      const result = floraHour(state);
       const fixed = carbonGases(result.fluxes.reduce((sum, f) => sum + f.assimilated, 0) + ALGAE_KINDS.reduce((s, k) => s + result.algae[k].fluxes.assimilated, 0));
       const burned = carbonGases(allFluxes(result).reduce((sum, f) => sum + totalBurned(f), 0));
       expect(total(result.effects, 'co2', 'photosynthesis')).toBeCloseTo(-getPpm(fixed.co2, LITRES), 12);
@@ -81,8 +78,8 @@ describe('processFlora — the gases', () => {
   });
 
   it('photosynthesises by day only and respires day and night', () => {
-    const day = floraHour(floraTank({ plants: [sword()], ...LIT }), config).effects;
-    const night = floraHour(floraTank({ plants: [sword()], ...UNLIT }), config).effects;
+    const day = floraHour(floraTank({ plants: [sword()], ...LIT })).effects;
+    const night = floraHour(floraTank({ plants: [sword()], ...UNLIT })).effects;
     expect(total(day, 'oxygen', 'photosynthesis')).toBeGreaterThan(0);
     expect(total(night, 'oxygen', 'photosynthesis')).toBe(0);
     expect(total(night, 'oxygen', 'respiration')).toBeLessThan(0);
@@ -90,12 +87,12 @@ describe('processFlora — the gases', () => {
 
   it('moves the concentration of a tank half the size twice as far', () => {
     const moved = (water: number): number =>
-      total(floraHour(floraTank({ plants: [sword()], ...LIT, co2: 1e6, water }), config).effects, 'oxygen');
+      total(floraHour(floraTank({ plants: [sword()], ...LIT, co2: 1e6, water })).effects, 'oxygen');
     expect(moved(LITRES / 2)).toBeCloseTo(2 * moved(LITRES), 6);
   });
 
   it('offers less carbon in water short of oxygen, the upkeep owed in full', () => {
-    const hour = (oxygen: number): FloraFluxes => floraHour(floraTank({ plants: [sword()], ...LIT, oxygen }), config).fluxes[0];
+    const hour = (oxygen: number): FloraFluxes => floraHour(floraTank({ plants: [sword()], ...LIT, oxygen })).fluxes[0];
     expect(hour(0.3).assimilated).toBeLessThan(hour(8).assimilated);
     expect(hour(0.3).owed).toBeCloseTo(hour(8).owed, 12);
   });
@@ -104,7 +101,7 @@ describe('processFlora — the gases', () => {
     const hungry = withBudget(withStores(plantRecord({ id: 'p', species: 'java_fern', size: 50 }), 0.2), { reserve: 0 });
     const hour = (temperature: number): FloraProcessingResult => {
       const tank = floraTank({ plants: [hungry], ...LIT });
-      return floraHour({ ...tank, resources: { ...tank.resources, temperature } }, config);
+      return floraHour({ ...tank, resources: { ...tank.resources, temperature } });
     };
     const [cold, warm] = [hour(16), hour(26)];
     expect(cold.fluxes[0].assimilated).toBeLessThan(warm.fluxes[0].assimilated);
@@ -113,13 +110,13 @@ describe('processFlora — the gases', () => {
   });
 
   it('emits no gas into a tank with no water in it', () => {
-    const { effects } = floraHour(floraTank({ plants: [sword()], ...LIT, water: 0 }), config);
+    const { effects } = floraHour(floraTank({ plants: [sword()], ...LIT, water: 0 }));
     expect(total(effects, 'oxygen', 'photosynthesis')).toBe(0);
   });
 
   describe('the compensation point', () => {
     const netOxygen = (species: PlantSpecies, light: number): number => {
-      const { effects } = floraHour(floraTank({ plants: [plantRecord({ id: 'p', species, size: 50 })], light, co2: 30 }), config);
+      const { effects } = floraHour(floraTank({ plants: [plantRecord({ id: 'p', species, size: 50 })], light, co2: 30 }));
       return total(effects, 'oxygen', 'photosynthesis') + total(effects, 'oxygen', 'respiration');
     };
 
@@ -157,7 +154,7 @@ describe('processFlora — uptake', () => {
 
   it('takes out of the water and the bed exactly what the flora gained and shed', () => {
     const state = bedded([hungry('amazon_sword'), hungry('monte_carlo'), hungry('java_fern')]);
-    const result = floraHour(state, config);
+    const result = floraHour(state);
     const after = result.state;
     const fromWater = mapNutrients((n) => -total(result.effects, n, 'uptake'));
     const nitrogenFromAmmonia = nutrientsIn({ ammonia: -total(result.effects, 'ammonia', 'uptake'), nitrate: 0, phosphate: 0, potassium: 0, iron: 0 }).nitrate;
@@ -173,7 +170,7 @@ describe('processFlora — uptake', () => {
   it('draws a fern from the water alone, and a sword and a carpet from the bed at their root shares', () => {
     for (const species of ['java_fern', 'amazon_sword', 'monte_carlo'] as const) {
       const state = bedded([hungry(species)]);
-      const after = floraHour(state, config).state;
+      const after = floraHour(state).state;
       const bed = state.equipment.substrate.nutrients.potassium - after.equipment.substrate.nutrients.potassium;
       if (growthFormOf(species).rootShare === 0) expect(bed).toBe(0);
       else expect(bed).toBeGreaterThan(0);
@@ -184,7 +181,7 @@ describe('processFlora — uptake', () => {
     const state = produce(floraTank({ plants: [hungry('java_fern')], ...LIT }), (draft) => {
       draft.resources.ammonia = 1 * LITRES;
     });
-    const { effects } = floraHour(state, config);
+    const { effects } = floraHour(state);
     const uptake = {
       ammonia: -total(effects, 'ammonia', 'uptake'),
       nitrate: -total(effects, 'nitrate', 'uptake'),
@@ -201,7 +198,7 @@ describe('processFlora — uptake', () => {
     const lean = produce(floraTank({ plants: crowd, ...LIT }), (draft) => {
       for (const n of NUTRIENTS) draft.resources[n] = 0.001 * LITRES;
     });
-    const { effects } = floraHour(lean, config);
+    const { effects } = floraHour(lean);
     for (const n of NUTRIENTS) expect(lean.resources[n] + total(effects, n)).toBeGreaterThanOrEqual(0);
   });
 });
@@ -209,33 +206,33 @@ describe('processFlora — uptake', () => {
 describe('processFlora — plants', () => {
   it('grows a fed plant under the lamp and ages it a tick', () => {
     const before = sword();
-    const after = floraHour(floraTank({ plants: [before], ...LIT }), config).state.plants[0];
+    const after = floraHour(floraTank({ plants: [before], ...LIT })).state.plants[0];
     expect(after.budget.structure).toBeGreaterThan(before.budget.structure);
     expect(after.age).toBe(before.age + 1);
   });
 
   it('holds a fed plant at full condition through a scheduled night', () => {
-    const night = floraHour(floraTank({ plants: [sword()], light: 0, lightByHour: LIT.lightByHour }), config);
+    const night = floraHour(floraTank({ plants: [sword()], light: 0, lightByHour: LIT.lightByHour }));
     expect(night.vitalities[0].newCondition).toBe(100);
   });
 
   it('starves a plant whose reserve cannot pay its upkeep, and repairs a hurt one out of its reserve', () => {
-    const starved = floraHour(floraTank({ plants: [withBudget(sword(), { reserve: 0, offshootBuffer: 0 })], ...UNLIT }), config);
+    const starved = floraHour(floraTank({ plants: [withBudget(sword(), { reserve: 0, offshootBuffer: 0 })], ...UNLIT }));
     expect(starved.fluxes[0].shortfall).toBeGreaterThan(0);
     expect(starved.vitalities[0].breakdown.stressors.find((f) => f.key === 'starvation')!.amount).toBeGreaterThan(0);
 
-    const hurt = floraHour(floraTank({ plants: [sword({ condition: 60 })], ...LIT }), config);
+    const hurt = floraHour(floraTank({ plants: [sword({ condition: 60 })], ...LIT }));
     expect(hurt.fluxes[0].burned.healing).toBeGreaterThan(0);
     expect(hurt.vitalities[0].breakdown.healed).toBeGreaterThan(0);
   });
 
   it('sheds a plant in poor condition as waste at Q_min with its reserve, keeping its stores', () => {
     const plant = sword({ condition: 30 });
-    const result = floraHour(floraTank({ plants: [plant], ...UNLIT }), config);
+    const result = floraHour(floraTank({ plants: [plant], ...UNLIT }));
     const shed = result.shedding;
-    const qMin = plantParams('amazon_sword', config.plants).qMin;
+    const qMin = plantParams('amazon_sword').qMin;
     const structure = shed.nutrients.phosphate / qMin.phosphate;
-    expect(shedShare(result.vitalities[0].newCondition, config.plants)).toBeGreaterThan(0);
+    expect(shedShare(result.vitalities[0].newCondition, FLORA_MAX_SHEDDING_RATE)).toBeGreaterThan(0);
     expect(structure).toBeGreaterThan(0);
     for (const n of NUTRIENTS) expect(shed.nutrients[n]).toBeCloseTo(qMin[n] * structure, 12);
     expect(shed.grams).toBeGreaterThan(structure);
@@ -247,19 +244,19 @@ describe('processFlora — plants', () => {
     const state = produce(floraTank({ plants: [doomed], ...UNLIT }), (draft) => {
       draft.resources.nitrate = 100 * 1000 * LITRES;
     });
-    const result = floraHour(state, config);
+    const result = floraHour(state);
     const [remains] = result.effects.flatMap((e) => (e.resource === 'waste' && e.source === 'plant-death' ? [e.delta] : []));
     expect(result.state.plants).toHaveLength(0);
     expect(result.state.logs.at(-1)!.event).toBe('plant-died');
     expect(remains.nutrients.phosphate).toBeGreaterThan(
-      doomed.budget.structure * plantParams('amazon_sword', config.plants).qMin.phosphate
+      doomed.budget.structure * plantParams('amazon_sword').qMin.phosphate
     );
   });
 
   it('cuts an offshoot loose when its buffer holds one: its growth form’s offshoot size, appended at age 0', () => {
     const fern = plantRecord({ id: 'fern', species: 'java_fern', size: 80 });
     const budding = withBudget(fern, { offshootBuffer: 1.01 * offshootStructure('java_fern') });
-    const result = floraHour(floraTank({ plants: [budding], ...LIT }), config);
+    const result = floraHour(floraTank({ plants: [budding], ...LIT }));
     const [parent, child] = result.state.plants;
     expect(result.state.plants).toHaveLength(2);
     expect(child.parentId).toBe('fern');
@@ -278,7 +275,7 @@ describe('processFlora — plants', () => {
     );
     const state = floraTank({ plants: crammed, ...LIT });
     expect(floorCover(state.plants, state.tank.capacity)).toBeGreaterThan(1);
-    expect(floraHour(state, config).state.plants).toHaveLength(24);
+    expect(floraHour(state).state.plants).toHaveLength(24);
   });
 
   it('buds a vigorous clone sooner than its twin beside it', () => {
@@ -297,8 +294,7 @@ describe('processFlora — plants', () => {
       floraHour(
         produce(floraTank({ plants: mothers, ...LIT }), (draft) => {
           draft.rng = createRng(rngSeed);
-        }),
-        config
+        })
       ).state.plants.slice(3);
     const lineage = (plants: Plant[]): unknown[] => plants.map(({ id, parentId, familyId, vigour }) => ({ id, parentId, familyId, vigour }));
 
@@ -310,8 +306,8 @@ describe('processFlora — plants', () => {
   it('cuts one offshoot loose an hour: a buffer holding two buys one, and the other the hour after', () => {
     const fern = plantRecord({ id: 'fern', species: 'java_fern', size: 80 });
     const budding = withBudget(fern, { offshootBuffer: 2.02 * offshootStructure('java_fern') });
-    const first = floraHour(floraTank({ plants: [budding], ...LIT }), config).state;
-    const second = floraHour(first, config).state;
+    const first = floraHour(floraTank({ plants: [budding], ...LIT })).state;
+    const second = floraHour(first).state;
     expect(first.plants.map((p) => p.parentId)).toEqual([null, 'fern']);
     expect(second.plants.map((p) => p.parentId)).toEqual([null, 'fern', 'fern']);
   });
@@ -319,13 +315,13 @@ describe('processFlora — plants', () => {
   it('reads every plant’s light off the one canopy pass', () => {
     const plants = [sword(), plantRecord({ id: 'carpet', species: 'monte_carlo', size: 60 })];
     const state = floraTank({ plants, ...LIT });
-    expect(floraHour(state, config).light).toEqual(readPlantLight(state, config));
+    expect(floraHour(state).light).toEqual(readPlantLight(state));
   });
 
   it('runs a size-0 unit and a dark tank without a NaN, and leaves the state it was handed alone', () => {
     const state = floraTank({ plants: [sword({ size: 0 }), sword({ id: 'b' })], ...UNLIT });
     const frozen = JSON.stringify(state);
-    const result = floraHour(state, config);
+    const result = floraHour(state);
     expect(nonFinitePaths(result.state)).toEqual([]);
     expect(JSON.stringify(state)).toBe(frozen);
   });
@@ -359,7 +355,7 @@ describe('processFlora — heat', () => {
     const edge = PLANT_SPECIES_DATA.java_fern.tolerableTemp[1];
     const fern = withStores(plantRecord({ id: 'p', species: 'java_fern', size: 50, condition: 50 }), 0.2);
     const sick = withBudget(fern, { reserve: fern.budget.reserve / 2 });
-    const [warm, hot] = [edge, edge + 5].map((temperature) => floraHour(at(temperature, [sick]), config));
+    const [warm, hot] = [edge, edge + 5].map((temperature) => floraHour(at(temperature, [sick])));
     expect(hot.waterUptake.nitrate).toBeLessThan(warm.waterUptake.nitrate);
     expect(hot.fluxes[0].burned.healing).toBeLessThan(warm.fluxes[0].burned.healing);
     expect(hot.fluxes[0].burned.healing).toBeGreaterThan(0);
@@ -372,9 +368,9 @@ describe.each(ALGAE_KINDS)('processFlora — %s', (kind) => {
 
   it('grows on its stores under the lamp, and reads the light over its own habitat', () => {
     const state = floraTank({ algae: { [kind]: 10 }, ...LIT });
-    const result = floraHour(state, config);
+    const result = floraHour(state);
     expect(bloomCoverage(result.state, kind)).toBeGreaterThan(bloomCoverage(state, kind));
-    expect(result.algae[kind].light.par).toBeCloseTo(60 * habitatGain(traits.habitat, state, config.optics), 12);
+    expect(result.algae[kind].light.par).toBeCloseTo(60 * habitatGain(traits.habitat, state), 12);
   });
 
   it('draws its stores from the water, never the bed', () => {
@@ -382,7 +378,7 @@ describe.each(ALGAE_KINDS)('processFlora — %s', (kind) => {
       draft.algae[kind].budget.stores = mapNutrients(() => 0);
       draft.equipment.substrate.nutrients = getSubstrateNutrients('aqua_soil', LITRES);
     });
-    const result = floraHour(state, config);
+    const result = floraHour(state);
     expect(result.state.equipment.substrate.nutrients).toEqual(state.equipment.substrate.nutrients);
     expect(result.algae[kind].waterUptake.phosphate).toBeGreaterThan(0);
   });
@@ -391,7 +387,7 @@ describe.each(ALGAE_KINDS)('processFlora — %s', (kind) => {
     const hurt = produce(floraTank({ algae: { [kind]: 10 }, ...LIT }), (draft) => {
       draft.algae[kind].condition = 60;
     });
-    const result = floraHour(hurt, config);
+    const result = floraHour(hurt);
     const hour = result.algae[kind];
     expect(hour.shedding.grams).toBeGreaterThan(0);
     expect(hour.spores).toBeGreaterThan(0);
@@ -404,7 +400,7 @@ describe.each(ALGAE_KINDS)('processFlora — %s', (kind) => {
   it('crowds out its own growth as it fills its habitat', () => {
     const grown = (coverage: number): number => {
       const state = floraTank({ algae: { [kind]: coverage }, ...LIT });
-      return floraHour(state, config).algae[kind].fluxes.toStructure / state.algae[kind].budget.structure;
+      return floraHour(state).algae[kind].fluxes.toStructure / state.algae[kind].budget.structure;
     };
     expect(grown(90)).toBeLessThan(grown(10));
   });
@@ -413,7 +409,7 @@ describe.each(ALGAE_KINDS)('processFlora — %s', (kind) => {
     const state = produce(floraTank({ algae: { [kind]: 20 }, ...UNLIT }), (draft) => {
       draft.algae[kind] = { ...draft.algae[kind], condition: 0.01, budget: { ...draft.algae[kind].budget, reserve: 0 } };
     });
-    const result = floraHour(state, config);
+    const result = floraHour(state);
     expect(total(result.effects, 'waste', 'algae-death')).toBeGreaterThan(0);
     expect(result.state.logs.some((log) => log.event === 'algae-died' && log.message.startsWith(traits.name))).toBe(true);
     expect(result.state.algae[kind].condition).toBe(100);
@@ -421,8 +417,8 @@ describe.each(ALGAE_KINDS)('processFlora — %s', (kind) => {
 
   it('lands spores every hour, even on an empty habitat, unfed, at Q_min and stores no fuller than full, out of exactly what the water lost', () => {
     const state = floraTank({ ...UNLIT });
-    const result = floraHour(state, config);
-    const p = bloomParams(kind, config.plants);
+    const result = floraHour(state);
+    const p = bloomParams(kind);
     const landed = result.state.algae[kind].budget;
     const held = floraNutrients(landed, p);
     const took = nutrientsIn(result.algae[kind].waterUptake);
@@ -436,18 +432,19 @@ describe.each(ALGAE_KINDS)('processFlora — %s', (kind) => {
   });
 
   it('is offered carbon to the ceiling thriving plants’ exudates leave it, the lower the more of them, and reports that ceiling', () => {
-    const planting = (count: number): Plant[] => Array.from({ length: count }, (_, i) => sword({ id: `s${i}` }));
-    const hour = (count: number, allelopathySeverity = config.algae.allelopathySeverity): BloomHour => {
-      const state = floraTank({ plants: planting(count), algae: { [kind]: 10 }, ...LIT, co2: 1e6 });
-      return floraHour(state, { ...config, algae: { ...config.algae, allelopathySeverity } }).algae[kind];
+    const planting = (count: number, condition = 100): Plant[] => Array.from({ length: count }, (_, i) => sword({ id: `s${i}`, condition }));
+    const hour = (count: number, condition?: number): BloomHour => {
+      const state = floraTank({ plants: planting(count, condition), algae: { [kind]: 10 }, ...LIT, co2: 1e6 });
+      return floraHour(state).algae[kind];
     };
-    const offered = (count: number, allelopathySeverity?: number): number => {
-      const { fluxes } = hour(count, allelopathySeverity);
+    const offered = (count: number, condition?: number): number => {
+      const { fluxes } = hour(count, condition);
       return fluxes.assimilated + fluxes.returned;
     };
+    /** Plants at condition 0 shade it as much and leak it nothing. */
     const ceiling = (count: number): number => offered(count) / offered(count, 0);
     expect(ceiling(0)).toBe(1);
-    expect(ceiling(1)).toBeCloseTo(allelopathy(planting(1), floraTank().resources.water, config.algae).assimilation, 5);
+    expect(ceiling(1)).toBeCloseTo(allelopathy(planting(1), floraTank().resources.water).assimilation, 5);
     expect(ceiling(2)).toBeLessThan(ceiling(1));
     for (const count of [0, 1, 2]) expect(hour(count).allelopathy).toBeCloseTo(ceiling(count), 5);
   });
@@ -461,7 +458,7 @@ describe('processFlora — the spores’ carbon', () => {
   it('never lets the fixers and the spores draw more CO2 than the water holds', () => {
     const swords = Array.from({ length: 6 }, (_, i) => sword({ id: `s${i}`, size: 100 }));
     for (const co2 of [0.05, 1, 30]) {
-      const { effects } = floraHour(floraTank({ plants: swords, algae: everyKind(40), ...LIT, co2 }), config, { oxygen: 8, co2: freeCarbon(co2) });
+      const { effects } = floraHour(floraTank({ plants: swords, algae: everyKind(40), ...LIT, co2 }), { oxygen: 8, co2: freeCarbon(co2) });
       const drawn = -(total(effects, 'co2', 'photosynthesis') + total(effects, 'co2', 'spores'));
       expect(drawn).toBeGreaterThan(0);
       expect(drawn).toBeLessThanOrEqual(co2);
@@ -469,13 +466,13 @@ describe('processFlora — the spores’ carbon', () => {
   });
 
   it('lands no spores in water without CO2', () => {
-    const result = floraHour(floraTank({ ...LIT, co2: 0 }), config, { oxygen: 8, co2: freeCarbon(0) });
+    const result = floraHour(floraTank({ ...LIT, co2: 0 }), { oxygen: 8, co2: freeCarbon(0) });
     expect(landed(result)).toBe(0);
     expect(total(result.effects, 'co2', 'spores')).toBe(0);
   });
 
   it('books under the spores the CO2 the carbon of the structure they landed was', () => {
-    const result = floraHour(floraTank({ ...UNLIT }), config);
+    const result = floraHour(floraTank({ ...UNLIT }));
     const carbon = landed(result) * CH2O_TO_C_MASS_RATIO * MG_PER_G;
     expect(carbon).toBeGreaterThan(0);
     expect(total(result.effects, 'co2', 'spores')).toBeCloseTo(-getPpm(carbon * C_TO_CO2_MASS_RATIO, LITRES), 12);
@@ -489,8 +486,8 @@ describe('processFlora — one pool', () => {
         draft.resources.phosphate = 0.05 * LITRES;
         draft.algae.greenWater.budget.stores = mapNutrients(() => 0);
       });
-    const alone = floraHour(lean({}), config).state.plants[0].budget.stores.phosphate;
-    const beside = floraHour(lean({ greenWater: 3 }), config).state.plants[0].budget.stores.phosphate;
+    const alone = floraHour(lean({})).state.plants[0].budget.stores.phosphate;
+    const beside = floraHour(lean({ greenWater: 3 })).state.plants[0].budget.stores.phosphate;
     expect(beside).toBeLessThan(alone);
   });
 });

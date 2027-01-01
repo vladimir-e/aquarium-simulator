@@ -10,7 +10,6 @@
 
 import { produce } from 'immer';
 import type { SimulationState } from '../state.js';
-import type { PlantsConfig } from '../config/plants.js';
 import {
   ALGAE,
   ALGAE_KINDS,
@@ -34,7 +33,7 @@ export function onTheGlass(state: SimulationState): Record<AlgaeKind, number> {
   return coverageAt(state, 'walls');
 }
 
-export function scrubAlgae(state: SimulationState, plantsConfig: PlantsConfig): ActionResult {
+export function scrubAlgae(state: SimulationState): ActionResult {
   const glass = onTheGlass(state);
   const scraped = ALGAE_KINDS.filter((kind) => glass[kind] > 0);
   if (scraped.length === 0) return { state, message: 'Nothing on the glass to scrub' };
@@ -42,7 +41,7 @@ export function scrubAlgae(state: SimulationState, plantsConfig: PlantsConfig): 
   const scrubbed = ALGAE_KINDS.map((kind) =>
     remains(
       scaleFlora(state.algae[kind].budget, placeShare(ALGAE[kind].habitat, 'walls', state)),
-      bloomParams(kind, plantsConfig)
+      bloomParams(kind)
     )
   );
   const newState = produce(state, (draft) => {

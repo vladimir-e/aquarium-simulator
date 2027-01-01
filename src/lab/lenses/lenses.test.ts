@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_CONFIG } from '../../index.js';
 import { READING_IDS } from '../../readings/index.js';
 import { openKeeper } from '../../keeper/index.js';
 import { PRESETS } from '../../presets/index.js';
@@ -20,7 +19,7 @@ const TANKS: LabTank[] = [BUSY, ...PRESETS.map(({ id }) => freshTank(id))];
 /** An hour of every tank by day and one its keeper comes in, with the ledgers read straight off the engine beside it. */
 const HOURS: { tank: LabTank; hour: LastHour; ledgerOf: (stock: (typeof STOCKS)[number]) => ReturnType<typeof ledger> }[] = TANKS.flatMap((tank) =>
   [tank.state, { ...tank.state, tick: tank.state.tick - (tank.state.tick % 24) + (tank.keeper.hour ?? 19) }].map((state) => {
-    const passed = passHour(state, DEFAULT_CONFIG, openKeeper(state, tank.keeper, DEFAULT_CONFIG));
+    const passed = passHour(state, openKeeper(state, tank.keeper));
     return { tank, hour: hourFrom(state, tank.keeper), ledgerOf: (stock) => ledger(stock, passed) };
   })
 );

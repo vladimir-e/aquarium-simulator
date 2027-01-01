@@ -10,8 +10,7 @@
 
 import { produce } from 'immer';
 import type { Colony, Resources, SimulationState } from '../../state.js';
-import type { TunableConfig } from '../../config/index.js';
-import type { LivestockConfig, ToxinVector } from '../../config/livestock.js';
+import type { ToxinVector } from '../toxins.js';
 import { organicPool, type Effect } from '../../core/effects.js';
 import { createLog } from '../../core/logging.js';
 import { addOrganics, NO_ORGANICS, portion, scaleOrganics, type Organics } from '../../core/organics.js';
@@ -20,13 +19,12 @@ import { sum } from '../../core/sum.js';
 import { bloomParams } from '../../flora/params.js';
 import { exposedDebris } from '../../equipment/filter.js';
 import { mapTankPools, mapPools } from '../../resources/index.js';
-import { animalBenefits, animalStressors, type AnimalExposure } from '../../systems/animal-health.js';
+import { animalBenefits, animalStressors, ANIMAL_REPAIR, type AnimalExposure } from '../../systems/animal-health.js';
 import { filling, type Pace } from '../../systems/digestion.js';
 import { hunterOf, openShare, type Carcass } from '../../systems/predation.js';
 import { shedShare } from '../../systems/flora.js';
 import { remains, scaleFlora } from '../../systems/flora-budget.js';
 import { forageShares, serve, type Ask } from '../../systems/foraging.js';
-import { loadStress } from '../../systems/metabolism.js';
 import { pointsHealed, starvation, wellFed } from '../../systems/reserve.js';
 import { stepLoads } from '../../systems/toxicokinetics.js';
 import { computeVitality, type VitalityResult } from '../../systems/vitality.js';
@@ -41,8 +39,17 @@ import {
   scaleColony,
   wholeLoss,
 } from './body.js';
-import { liveColonyHour, type ColonyBudgetHour } from './hour.js';
+import { colonyPace, liveColonyHour, type ColonyBudgetHour } from './hour.js';
 import { ageingRate, colonyClearance, COLONY_SPECIES_DATA, colonyParams, colonyThermalPace, huntedColony, type ColonyFood } from './species.js';
+
+/** Animals of a colony its habitat hides, for each it holds full. */
+// Hand-set. Half of a full habitat's animals are out, and next to none of a sparse one's.
+export const COLONY_HIDING = 1;
+
+/** Share of itself a colony loses per hour at condition 0, falling with the cube of the condition deficit to nothing at 100. */
+// The plants' and blooms' own rate: an e-fold every two days as condition
+// runs out, 0.25 %/h at 50.
+export const COLONY_MAX_SHEDDING_RATE = 0.02;
 
 /** A colony's hour, for whatever reads what it did. */
 export interface ColonyHour extends ColonyBudgetHour {
@@ -91,8 +98,8 @@ export interface ColoniesBreath {
 
 type LivingTank = Pick<SimulationState, 'fish' | 'colonies' | 'resources' | 'equipment' | 'plants' | 'algae'>;
 
-const filmOrganics = ({ algae }: Pick<SimulationState, 'algae'>, config: TunableConfig): Organics =>
-  remains(algae.film.budget, bloomParams('film', config.plants));
+const filmOrganics = ({ algae }: Pick<SimulationState, 'algae'>): Organics =>
+  remains(algae.film.budget, bloomParams('film'));
 
 const exposure = (colony: Colony, hour: ColonyBudgetHour): AnimalExposure => ({
   traits: COLONY_SPECIES_DATA[colony.species],
@@ -106,15 +113,14 @@ const exposure = (colony: Colony, hour: ColonyBudgetHour): AnimalExposure => ({
 function computeColonyVitality(
   colony: Colony,
   hour: ColonyBudgetHour,
-  { resources, plants, tank }: Pick<SimulationState, 'resources' | 'plants' | 'tank'>,
-  config: LivestockConfig
+  { resources, plants, tank }: Pick<SimulationState, 'resources' | 'plants' | 'tank'>
 ): VitalityResult {
   const surroundings = { resources, plants, waterVolume: resources.water, tankCapacity: tank.capacity };
   return computeVitality({
-    stressors: animalStressors(exposure(colony, hour), surroundings, config),
-    benefits: animalBenefits(exposure(colony, hour), surroundings, config),
+    stressors: animalStressors(exposure(colony, hour), surroundings),
+    benefits: animalBenefits(exposure(colony, hour), surroundings),
     condition: colony.condition,
-    healed: pointsHealed(hour.fluxes.burned.healing, meanAnimal(colony), colonyParams(colony.species), config),
+    healed: pointsHealed(hour.fluxes.burned.healing, meanAnimal(colony), colonyParams(colony.species), ANIMAL_REPAIR),
   });
 }
 
@@ -126,42 +132,38 @@ function computeColonyVitality(
 export function openColonies(
   tank: LivingTank,
   paces: readonly Pace[],
-  levels: ToxinVector,
-  config: TunableConfig
+  levels: ToxinVector
 ): (omega: number) => ColoniesBreath {
-  const { livestock } = config;
   const { temperature, water } = tank.resources;
   const habitat = colonyHabitat(tank);
   const pools: Record<ColonyFood, Organics> = {
     ...mapTankPools((pool) => organicPool(tank, pool)),
     debris: exposedDebris(tank.equipment.filter),
-    film: filmOrganics(tank, config),
+    film: filmOrganics(tank),
   };
   const density = (food: ColonyFood): number => (habitat > 0 ? pools[food].grams / habitat : 0);
   const densities = { ...mapPools(density), film: density('film') };
 
-  const hunters = tank.colonies.length > 0 ? tank.fish.map((fish, i) => hunterOf(fish, { ...paces[i], omega: 1 }, livestock)) : [];
+  const hunters = tank.colonies.length > 0 ? tank.fish.map((fish, i) => hunterOf(fish, { ...paces[i], omega: 1 })) : [];
 
   const opened = tank.colonies.map((found) => {
-    const { hardiness, diet, toxinEdges } = COLONY_SPECIES_DATA[found.species];
-    const { tau, supply } = colonyThermalPace(found.species, temperature);
-    const load = stepLoads(found.load, levels, tau, meanLength(found.species), livestock.loadRate);
+    const load = stepLoads(found.load, levels, colonyThermalPace(found.species, temperature).tau, meanLength(found.species));
     const fill = habitatFill(found, habitat);
     const cleared = hunters.map((hunter) => colonyClearance(found.species, hunter));
     return {
       colony: { ...found, load },
-      pace: { tau, supply, stress: loadStress(load, hardiness, livestock, toxinEdges) } satisfies Omit<Pace, 'omega'>,
+      pace: colonyPace({ ...found, load }, temperature),
       fill,
       cleared,
-      hunted: huntedColony(found.species, cleared, openShare(fill / 100, livestock.colonyHiding), water),
-      shares: forageShares(densities, diet),
+      hunted: huntedColony(found.species, cleared, openShare(fill / 100, COLONY_HIDING), water),
+      shares: forageShares(densities, COLONY_SPECIES_DATA[found.species].diet),
     };
   });
 
   return (omega) => {
     const hunts = opened.map(({ hunted }) => ({ ...hunted, grown: omega * hunted.grown }));
     const hours = opened.map(({ colony, pace, fill }, i) =>
-      liveColonyHour(colony, { ...pace, omega }, { fill, hunted: hunts[i] }, livestock)
+      liveColonyHour(colony, { ...pace, omega }, { fill, hunted: hunts[i] })
     );
     const asks = (food: ColonyFood): Ask[] => hours.map(({ room }, i) => ({ room: filling(room, pools[food]), share: opened[i].shares[food] }));
     const waste = serve(asks('waste'), pools.waste);
@@ -183,17 +185,17 @@ export function openColonies(
     const settle = (planted: SimulationState, breathed: Resources, food: readonly Organics[], carrion: readonly Organics[]): ColoniesResult => {
       if (tank.colonies.length === 0) return { state: planted, effects: [], hours: [], catches: [] };
       // The film grew over the hour the colonies asked in, so each takes its share of what stands now.
-      const standing = filmOrganics(planted, config);
+      const standing = filmOrganics(planted);
       const grazed = film.map(({ grams }) => (pools.film.grams > 0 ? grams / pools.film.grams : 0));
       const rng = { ...planted.rng };
       const settled = hours.map((hour, i): ColonyHour & { remains: Organics; catches: Carcass[] } => {
         const eaten = { food: food[i], carrion: carrion[i], waste: waste[i], mulm: mulm[i], debris: debris[i], film: scaleOrganics(standing, grazed[i]) };
         const fed = { ...hour.colony, gut: addOrganics(hour.colony.gut, ...Object.values(eaten)) };
-        const vitality = computeColonyVitality(tank.colonies[i], hour, { ...planted, resources: breathed }, livestock);
+        const vitality = computeColonyVitality(tank.colonies[i], hour, { ...planted, resources: breathed });
         const condition = vitality.newCondition;
         const { species } = fed;
         const [shed, aged, caught] = hourlyDraws([
-          shedShare(condition, livestock),
+          shedShare(condition, COLONY_MAX_SHEDDING_RATE),
           ageingRate(species, hour.pace.tau),
           hunts[i].grown,
         ]);

@@ -21,12 +21,11 @@ afterwards.
 | The latch | <Badge text="settled" variant="success" /> | One line per crossing, a flag that lives in state, and no repetition while the condition holds. It does exactly what it says. |
 | Log entry shape | <Badge text="settled" variant="success" /> | Free text for humans with its volumes, temperatures and coverages kept as quantities, a typed `event` discriminator for code, and a `count` wherever an entry accounts for more than one organism. |
 | Water-quality thresholds | <Badge text="settled" variant="success" /> | Free NH₃, nitrite, nitrate, CO₂ and oxygen alert at their tolerance edge, or at the first toxin edge of an animal in the tank that stands less; hardiness moves each fish's own harm edge out from it. Ammonia reads the free fraction, so the total it takes moves with pH and temperature. |
-| Water-level threshold | <Badge text="settled" variant="success" /> | Alerts where its harm starts, read off the tunable that starts it, so retuning the harm moves the alert with it. |
+| Water-level threshold | <Badge text="settled" variant="success" /> | Alerts where its harm starts, read off the constant that starts it, so the two move together. |
 | Bloom thresholds | <Badge text="settled" variant="success" /> | A bloom harms nothing; it takes light. Each kind alerts on its level ([The alerts](#the-alerts)), so the keeper is told which kind to answer and with which verb, and a bare tank alerts on coverage by the same rule. |
 | Behaviour on a drained tank | <Badge text="scaffolding" variant="caution" /> | Concentrations read 0 when there is no water and the water-level check requires `water > 0`, so the alert layer goes silent exactly when the tank is empty. Fish loads follow the same zeroes, so a drained tank clears them as clean water would and charges no flow — its water-level stressor carries it. |
 | Clearing | <Badge text="missing" variant="danger" /> | A condition resolving writes nothing. The log records that a tank got into trouble and never that it got out. |
 | Retention | <Badge text="missing" variant="danger" /> | The array is appended to and never trimmed, so a long-running tank grows its log without bound. |
-| Log persistence | <Badge text="missing" variant="danger" /> | Logs are not saved. A reload starts a fresh history while the latch flags survive it, so an alert already tripped never re-fires its line for the same episode. |
 
 ## How it works
 
@@ -35,7 +34,7 @@ afterwards.
 | Channel | Lives in | Shape | Survives a save |
 |---|---|---|---|
 | Alert flags | `state.alertState` | one boolean per condition | yes |
-| Log | `state.logs` | an append-only array of entries | no |
+| Log | `state.logs` | an append-only array of entries | yes |
 
 The flags are what make an alert stateful. The check compares the reading
 against its threshold, compares that against the flag, and emits a line only on
@@ -45,7 +44,7 @@ the transition into trouble.
 
 | Alert | Fires when | Where damage actually starts |
 |---|---|---|
-| Water level low | below `waterLevelStressThreshold` of capacity, and only while some water remains | at the line: fish take water-level damage below it |
+| Water level low | below `WATER_LEVEL_STRESS_THRESHOLD` of capacity, and only while some water remains | at the line: fish take water-level damage below it |
 | High ammonia | free NH₃ above 0.02 ppm, or the most sensitive animal's edge where lower: 0.011 over cherry shrimp | at the line for that animal, past it for every other, further out the hardier it is |
 | High nitrite | above 0.5 ppm, or the same: 0.21 over cherry shrimp | the same |
 | High nitrate | above 80 ppm, or the same: 42 over cherry shrimp | the same |
@@ -125,17 +124,15 @@ timeline of everything the tank did. It is also the only such record: the
 state is a snapshot of one hour, carrying no more past than the last day's
 light.
 
-That makes two absences load-bearing. The array is never trimmed, so it grows
-for as long as the tank runs. And it is not part of the persisted state, so
-saving and reloading gives a tank with its full biology intact and no memory of
-how it got there.
+The array is never trimmed, so it grows for as long as the tank runs. It is part
+of the state, so a host that saves a tank keeps its history with it, or cuts it
+to the lines it has room for.
 
-## Key tunables
+## Key constants
 
-`waterLevelAlertLine` fires at a tunable, `waterLevelStressThreshold`, listed
-under [Livestock](/reference/tunables/#livestock). The rest are
-[module constants](/reference/tunables/); the five water-quality lines are the
-fish tolerance edges, defined with [Livestock](/subsystems/livestock/#water-quality).
+The water-level alert fires at the livestock's `WATER_LEVEL_STRESS_THRESHOLD`. The
+five water-quality lines are the fish tolerance edges, defined with
+[Livestock](/subsystems/livestock/#water-quality).
 
 | Constant | Meaning | Value |
 |---|---|---|
@@ -154,14 +151,14 @@ fish tolerance edges, defined with [Livestock](/subsystems/livestock/#water-qual
 | [Water & gases](/subsystems/water-and-gases/) | `oxygen` and `co2`, as concentrations | — |
 | [Nitrogen cycle](/subsystems/nitrogen-cycle/) | `ammonia`, `nitrite` and `nitrate`, converted from mass to ppm against standing water | — |
 | [Environment](/subsystems/environment/) | `water` against `tank.capacity` | — |
-| [Livestock](/subsystems/livestock/) | `waterLevelStressThreshold`, the level's line | — |
+| [Livestock](/subsystems/livestock/) | `WATER_LEVEL_STRESS_THRESHOLD`, the level's line | — |
 | [Algae](/subsystems/algae/) | Every kind's mass directly — algae is an organism, not a resource | — |
 | [Plants](/subsystems/plants/) · [Light](/subsystems/light/) | The share of the planting's light each kind takes | — |
 | [Plants](/subsystems/plants/) | — | Receives a `plant-died` entry per plant lost and a `plant-propagated` entry per offshoot |
 | [Algae](/subsystems/algae/) | — | Receives an `algae-died` entry per die-back of a bloom that showed, naming the kind and stating the coverage it took |
 | [Livestock](/subsystems/livestock/) | — | Receives death entries and one per brood laid, hatch or birth |
 | [Actions](/subsystems/actions/) | — | Receives one entry per applied action |
-| [State & persistence](/subsystems/state-and-persistence/) | — | `alertState` is persisted; `logs` are not |
+| [State & persistence](/subsystems/state-and-persistence/) | — | `alertState` and `logs`, both on the tree and saved with it |
 
 ## Source
 

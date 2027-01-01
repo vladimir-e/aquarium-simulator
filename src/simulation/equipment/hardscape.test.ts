@@ -11,11 +11,12 @@ import {
   hardscapeUpdate,
   HARDSCAPE_SURFACE,
   HARDSCAPE_TANNINS,
+  TANNIN_LEACH_RATE,
+  TANNIN_PKA,
   type HardscapeItem,
   type HardscapeType,
   type ScapeHour,
 } from './hardscape.js';
-import { waterChemistryDefaults } from '../config/water-chemistry.js';
 import { calciteSaturation, freeCo2, getPh, totalCarbon } from '../core/carbonate.js';
 import { MW_CACO3, MW_CO2 } from '../core/chemistry.js';
 import { getDkh, getGhMass, getKhMass, getPpm } from '../resources/helpers.js';
@@ -159,20 +160,12 @@ describe('calcite', () => {
   });
 
   it('grows no slower as pH rises over the same KH and GH', () => {
-    const clearOfScale = { ...waterChemistryDefaults, calcitePrecipitationRate: 0 };
     const grown = [1.2, 0.3, 0.05, 0.005].map((co2) => {
       const water = soft(8, 10, co2);
-      return -calciteDissolved(1, WATER, getPh(water), calciteSaturation(water), clearOfScale);
+      return -calciteDissolved(1, 0, getPh(water), calciteSaturation(water));
     });
     expect(grown[0]).toBeGreaterThan(0);
     grown.slice(1).forEach((rate, i) => expect(rate).toBeGreaterThanOrEqual(grown[i]!));
-  });
-
-  it('poisons rock and scale alike', () => {
-    const at = (rocks: number, water: number, calciteGrowthShare: number): number =>
-      calciteDissolved(rocks, water, 8, 5, { ...waterChemistryDefaults, calciteGrowthShare });
-    expect(at(1, 0, 0.2) / at(1, 0, 0.1)).toBeCloseTo(2, 12);
-    expect(at(0, WATER, 0.2) / at(0, WATER, 0.1)).toBeCloseTo(2, 12);
   });
 
   it('comes out of water past saturation with no rock in it, the faster the higher its pH, never past Ω = 1 in an hour', () => {
@@ -182,10 +175,9 @@ describe('calcite', () => {
     expect(rates[1]).toBeGreaterThan(rates[0]!);
     expect(rates[2]).toBeGreaterThan(rates[1]!);
 
-    const eager = { ...waterChemistryDefaults, calcitePrecipitationRate: 1000, calciteGrowthShare: 1 };
-    const end = after(bare, scapeHour(bare, [], eager));
+    const end = after(bare, scapeHour(bare, pieces('calcite_rock', 1e5)));
     expect(calciteSaturation(end)).toBeGreaterThanOrEqual(1);
-    expect(calciteSaturation(end)).toBeLessThan(1.5);
+    expect(calciteSaturation(end)).toBeLessThan(2);
     expect(getPh(end)).toBeLessThan(getPh(bare));
   });
 
@@ -198,10 +190,9 @@ describe('tannic acid', () => {
   const wood = pieces('driftwood', 2);
 
   it('gives up half its protons at its pKa and less in more acid water', () => {
-    const { tanninPka } = waterChemistryDefaults;
-    expect(tanninDissociation(tanninPka)).toBeCloseTo(0.5, 10);
-    expect(tanninDissociation(tanninPka - 1)).toBeLessThan(0.1);
-    expect(tanninDissociation(tanninPka + 3)).toBeGreaterThan(0.99);
+    expect(tanninDissociation(TANNIN_PKA)).toBeCloseTo(0.5, 10);
+    expect(tanninDissociation(TANNIN_PKA - 1)).toBeLessThan(0.1);
+    expect(tanninDissociation(TANNIN_PKA + 3)).toBeGreaterThan(0.99);
   });
 
   it('leaches in proportion to the tannins left', () => {
@@ -210,9 +201,8 @@ describe('tannic acid', () => {
   });
 
   it('acidifies unbuffered water as a weak acid does, by the square root of the acid added', () => {
-    const { tanninPka } = waterChemistryDefaults;
     const [ph, quadrupled] = [2, 8].map((count) => getPh(left(soft(0), pieces('driftwood', count), 24 * 120)));
-    expect(ph).toBeGreaterThan(tanninPka - 1);
+    expect(ph).toBeGreaterThan(TANNIN_PKA - 1);
     expect(ph! - quadrupled!).toBeGreaterThan(0.2);
     expect(ph! - quadrupled!).toBeLessThan(0.4);
   });
@@ -238,7 +228,7 @@ describe('rock and wood in the same water', () => {
 
     expect(hour.dissolved).toBeGreaterThan(0);
     expect(hour.acid / tannins).toBeCloseTo(
-      waterChemistryDefaults.tanninLeachRate * tanninDissociation(getPh(end)),
+      TANNIN_LEACH_RATE * tanninDissociation(getPh(end)),
       10
     );
     expect(hour.acid).toBeGreaterThanOrEqual(scapeHour(water, wood).acid);

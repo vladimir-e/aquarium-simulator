@@ -1,4 +1,3 @@
-import { DEFAULT_CONFIG } from '../../index.js';
 import { READINGS } from '../../readings/index.js';
 import type { Point } from '../draw/pen.js';
 import { isOut, severityOf, sideOut, worst, type Edge, type Edges, type Severity } from '../bands/bands.js';
@@ -601,7 +600,7 @@ function lampNotes({ state }: LabTank, { scene, at, px }: Ground): { of: string;
       return [0, -14, 10].map((lift): Point => [left, top + px(dy + lift)]);
     });
   const bed = { none: 'the floor', sand: 'open sand', gravel: 'open gravel', aqua_soil: 'open soil' }[state.equipment.substrate.type];
-  const under = READINGS.floor_par.read(state, DEFAULT_CONFIG);
+  const under = READINGS.floor_par.read(state);
   return [
     { of: 'lamp', text: `${state.equipment.light.par} PAR at the lamp`, spots: near([box.width * OPEN_BEAM, box.height * 1.16, box.depth / 2], 18) },
     { of: 'bed', text: `${READINGS.light.read(state).toFixed(0)} on ${bed}`, spots: near([box.width * OPEN_BEAM, 0, 0], -26) },

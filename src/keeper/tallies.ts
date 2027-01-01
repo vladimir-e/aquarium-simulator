@@ -14,7 +14,7 @@ export interface Tallies {
 }
 
 /** A death is a life event, not an alert, so only a warning without one counts. */
-export const isAlert = ({ severity, event }: LogEntry): boolean => severity === 'warning' && event === undefined;
+const isAlert = ({ severity, event }: LogEntry): boolean => severity === 'warning' && event === undefined;
 
 /** `hours` of a run by what its log says happened in them. */
 export function tally(logs: readonly LogEntry[], hours: number): Tallies {

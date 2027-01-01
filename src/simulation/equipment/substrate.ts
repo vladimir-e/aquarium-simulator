@@ -6,20 +6,44 @@
 import { produce } from 'immer';
 import type { Effect } from '../core/effects.js';
 import type { Resources, SimulationState } from '../state.js';
-import { type WaterChemistryConfig, waterChemistryDefaults } from '../config/water-chemistry.js';
-import {
-  mapNutrients,
-  NUTRIENTS,
-  nutrientsDefaults,
-  ZERO_NUTRIENTS,
-  type Nutrient,
-  type NutrientsConfig,
-  type NutrientVector,
-} from '../config/nutrients.js';
+import { mapNutrients, NUTRIENTS, ZERO_NUTRIENTS, type Nutrient, type NutrientVector } from '../core/nutrients.js';
 import { MG_PER_G, N_TO_NO3_MASS_RATIO } from '../core/chemistry.js';
 import { hourlyDraw, monodFactor } from '../core/kinetics.js';
 import { getKhMass, getMassFromPpm } from '../resources/helpers.js';
 import { NO_ORGANICS, portion, type Organics } from '../core/organics.js';
+
+/** Fraction of what the water holds that a bed with every site free takes up per hour: hardness on aqua soil, phosphate on any. */
+// The water's own way through a bed sets the pace, whatever it trades.
+export const BED_EXCHANGE_RATE = 0.01;
+
+/** Hardness the water settles at over an aqua soil bed with half its sites filled, in degrees. */
+export const AQUA_SOIL_HALF_LOAD_HARDNESS = 3;
+
+/** Phosphate the water settles at over a bed with half its sites filled, ppm. */
+// Sands and soils half fill at some tenths of a mg/L of phosphorus. Set by hand.
+export const PHOSPHATE_HALF_LOAD = 1;
+
+/** mg of phosphate a mg of iron, rusted out in the bed, has sites for. */
+// One phosphate to five irons, set by hand: a fresh floc takes up to one to two,
+// and an ageing one ever less.
+export const PHOSPHATE_PER_IRON = 0.34;
+
+/** Fraction of the dissolved iron that rusts and drops out per hour in oxygenated water. */
+// Bare iron rusts within the hour at a tank's pH, and a chelate holds it for days.
+// Set by hand between them: half gone in two days, whatever the pH.
+export const IRON_OXIDATION_RATE = Math.LN2 / 48;
+
+/** Fraction of the bed's iron that dissolves back per hour under water with no oxygen. */
+// Half a bed's iron in a week without oxygen, set by hand.
+export const IRON_REDUCTION_RATE = 0.004;
+
+/** Dissolved O2 (mg/L) at which iron rusts at half its rate, and dissolves at half. */
+export const IRON_OXYGEN_HALF_SATURATION = 0.2;
+
+/** Share of each nutrient the bed holds that leaks into the water per hour, but for its phosphate and its iron. */
+// A half-life of about five months: soil and tabs give their store up
+// slowly, and a keeper re-tabs every month or two.
+export const BED_LEAK_RATE = 0.0002;
 
 export type SubstrateType = 'none' | 'sand' | 'gravel' | 'aqua_soil';
 
@@ -163,11 +187,8 @@ export function replaceSubstrate(
 }
 
 /** mg of each nutrient the bed leaks into the water this tick — a share of what it holds, but for its phosphate and its iron, which its sites and the oxygen hold on to. */
-export function calculateBedLeak(
-  nutrients: NutrientVector,
-  config: NutrientsConfig = nutrientsDefaults
-): NutrientVector {
-  return mapNutrients((n) => (n === 'phosphate' || n === 'iron' ? 0 : nutrients[n] * config.bedLeakRate));
+export function calculateBedLeak(nutrients: NutrientVector): NutrientVector {
+  return mapNutrients((n) => (n === 'phosphate' || n === 'iron' ? 0 : nutrients[n] * BED_LEAK_RATE));
 }
 
 interface Exchanging {
@@ -207,8 +228,7 @@ export function bedExchange({ dissolved, held, sites, halfLoad }: Exchanging, ra
 export function calculateSoilExchange(
   { kh, gh, water }: Pick<Resources, 'kh' | 'gh' | 'water'>,
   substrate: Substrate,
-  tankCapacity: number,
-  config: WaterChemistryConfig = waterChemistryDefaults
+  tankCapacity: number
 ): number {
   const sites = getSubstrateKhReserve(substrate.type, tankCapacity);
   if (sites <= 0) return 0;
@@ -217,36 +237,34 @@ export function calculateSoilExchange(
       dissolved: Math.max(0, Math.min(kh, gh)),
       held: sites - substrate.khReserve,
       sites,
-      halfLoad: getKhMass(config.aquaSoilHalfLoadHardness, water),
+      halfLoad: getKhMass(AQUA_SOIL_HALF_LOAD_HARDNESS, water),
     },
-    config.bedExchangeRate
+    BED_EXCHANGE_RATE
   );
 }
 
 /** mg of phosphate a bed has sites for: its grains', and the iron's that has rusted out among them. */
 export function phosphateSites(
   { type, nutrients }: Pick<Substrate, 'type' | 'nutrients'>,
-  tankCapacity: number,
-  config: WaterChemistryConfig = waterChemistryDefaults
+  tankCapacity: number
 ): number {
-  return SUBSTRATE_PHOSPHATE_SITES_PER_LITER[type] * tankCapacity + config.phosphatePerIron * nutrients.iron;
+  return SUBSTRATE_PHOSPHATE_SITES_PER_LITER[type] * tankCapacity + PHOSPHATE_PER_IRON * nutrients.iron;
 }
 
 /** mg of phosphate the bed takes out of the water this tick, below zero when it gives some back. */
 export function calculatePhosphateExchange(
   { phosphate, water }: Pick<Resources, 'phosphate' | 'water'>,
   substrate: Pick<Substrate, 'type' | 'nutrients'>,
-  tankCapacity: number,
-  config: WaterChemistryConfig = waterChemistryDefaults
+  tankCapacity: number
 ): number {
   return bedExchange(
     {
       dissolved: phosphate,
       held: substrate.nutrients.phosphate,
-      sites: phosphateSites(substrate, tankCapacity, config),
-      halfLoad: getMassFromPpm(config.phosphateHalfLoad, water),
+      sites: phosphateSites(substrate, tankCapacity),
+      halfLoad: getMassFromPpm(PHOSPHATE_HALF_LOAD, water),
     },
-    config.bedExchangeRate
+    BED_EXCHANGE_RATE
   );
 }
 
@@ -257,11 +275,10 @@ export function calculatePhosphateExchange(
  */
 export function calculateIronRusted(
   { iron, oxygen }: Pick<Resources, 'iron' | 'oxygen'>,
-  held: number,
-  config: WaterChemistryConfig = waterChemistryDefaults
+  held: number
 ): number {
-  const oxic = monodFactor(oxygen, config.ironOxygenHalfSaturation);
-  return iron * hourlyDraw(config.ironOxidationRate * oxic) - held * hourlyDraw(config.ironReductionRate * (1 - oxic));
+  const oxic = monodFactor(oxygen, IRON_OXYGEN_HALF_SATURATION);
+  return iron * hourlyDraw(IRON_OXIDATION_RATE * oxic) - held * hourlyDraw(IRON_REDUCTION_RATE * (1 - oxic));
 }
 
 export interface SubstrateUpdateResult {
@@ -275,22 +292,18 @@ export interface SubstrateUpdateResult {
  * and back again. Phosphate trades with its sites by the same law, iron rusts
  * out onto it, and the rest of its nutrient store leaks into the water.
  */
-export function substrateUpdate(
-  state: SimulationState,
-  chemistry: WaterChemistryConfig = waterChemistryDefaults,
-  nutrients: NutrientsConfig = nutrientsDefaults
-): SubstrateUpdateResult {
+export function substrateUpdate(state: SimulationState): SubstrateUpdateResult {
   const { resources, tank } = state;
   const { substrate } = state.equipment;
   const wet = resources.water > 0;
-  const uptake = wet ? calculateSoilExchange(resources, substrate, tank.capacity, chemistry) : 0;
+  const uptake = wet ? calculateSoilExchange(resources, substrate, tank.capacity) : 0;
   const bound: Partial<NutrientVector> = wet
     ? {
-        phosphate: calculatePhosphateExchange(resources, substrate, tank.capacity, chemistry),
-        iron: calculateIronRusted(resources, substrate.nutrients.iron, chemistry),
+        phosphate: calculatePhosphateExchange(resources, substrate, tank.capacity),
+        iron: calculateIronRusted(resources, substrate.nutrients.iron),
       }
     : {};
-  const leaked = calculateBedLeak(substrate.nutrients, nutrients);
+  const leaked = calculateBedLeak(substrate.nutrients);
 
   const effects: Effect[] = [];
   const push = (resource: 'kh' | 'gh' | Nutrient, delta: number, source: string): void => {

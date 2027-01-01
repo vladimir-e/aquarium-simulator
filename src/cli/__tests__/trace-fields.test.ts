@@ -1,11 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { createSimulation } from '../../simulation/index.js';
-import { DEFAULT_CONFIG } from '../../simulation/config/index.js';
 import { READING_IDS } from '../../readings/index.js';
 import { renderTrace, TRACE_FIELDS } from '../format.js';
 import { carrySession, createSession } from '../session.js';
 
-const { history } = carrySession(createSession(createSimulation({ tankCapacity: 40 }), DEFAULT_CONFIG), 48);
+const { history } = carrySession(createSession(createSimulation({ tankCapacity: 40 })), 48);
 
 describe('a trace', () => {
   it('offers the tick and every reading the history records', () => {

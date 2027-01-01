@@ -161,7 +161,7 @@ export const WORDS: Record<ReadingId, Words> = {
   },
   gh: {
     is: 'General hardness: the calcium and magnesium in the water.',
-    why: 'It comes with the tap and out of limestone. Plants take a little and fresh soil takes more. What evaporates leaves it behind. Shells and moults are built from it.',
+    why: 'It comes with the tap and out of limestone. Plants take a little and fresh soil takes more. What evaporates leaves it behind. Shells and moults are built from it. The narrowest range among the animals here sets its band.',
     moves: ['fish_health', 'cherry_shrimp_condition', 'pest_snail_condition', 'plant_cond'],
     acts: ['waterChange', 'topOff', LIMESTONE],
   },

@@ -6,8 +6,19 @@
 import { produce } from 'immer';
 import type { SimulationState } from '../state.js';
 import { createLog } from '../core/logging.js';
-import { NUTRIENTS, type NutrientVector } from '../config/nutrients.js';
+import { NUTRIENTS, type NutrientVector } from '../core/nutrients.js';
 import type { ActionResult, RootTabAction } from './types.js';
+
+/** mg of each nutrient one root tab pushes into the bed. */
+// A gel cap of controlled-release pellets: about 90 mg N, 20 mg P, 200 mg K
+// and 10 mg Fe — heavy on potassium and iron beside the water column's
+// all-in-one, with nitrogen and phosphorus enough to feed a sword's roots.
+export const ROOT_TAB: NutrientVector = {
+  nitrate: 400,
+  phosphate: 60,
+  potassium: 200,
+  iron: 10,
+};
 
 /** Most tabs one push takes — prevents accidents. */
 export const MAX_ROOT_TABS = 10;
@@ -17,8 +28,8 @@ export function canRootTab(state: SimulationState): boolean {
   return state.equipment.substrate.type !== 'none';
 }
 
-/** Push `count` tabs into the bed, each carrying `tab`'s mg of every nutrient. */
-export function rootTab(state: SimulationState, action: RootTabAction, tab: NutrientVector): ActionResult {
+/** Push `count` tabs into the bed, each carrying a `ROOT_TAB` of nutrients. */
+export function rootTab(state: SimulationState, action: RootTabAction): ActionResult {
   const { count } = action;
 
   if (!Number.isInteger(count) || count < 1) {
@@ -33,7 +44,7 @@ export function rootTab(state: SimulationState, action: RootTabAction, tab: Nutr
 
   const tabs = `${count} root tab${count === 1 ? '' : 's'}`;
   const newState = produce(state, (draft) => {
-    for (const n of NUTRIENTS) draft.equipment.substrate.nutrients[n] += count * tab[n];
+    for (const n of NUTRIENTS) draft.equipment.substrate.nutrients[n] += count * ROOT_TAB[n];
     draft.logs.push(createLog(draft.tick, 'user', 'info', `Pushed ${tabs} into the bed`));
   });
 

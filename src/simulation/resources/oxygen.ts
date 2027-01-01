@@ -15,8 +15,4 @@ export const OxygenResource: ResourceDefinition<'oxygen'> = {
   defaultValue: 0, // Filled in balance with the air at its starting temperature
   precision: 1,
   format: (value: number) => `${value.toFixed(1)} mg/L`,
-  // Safe range: healthy oxygen levels
-  safeRange: { min: 6, max: 14 },
-  // Stress range: fish survive but stressed
-  stressRange: { min: 4, max: 6 },
 };

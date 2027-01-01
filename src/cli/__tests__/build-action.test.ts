@@ -12,7 +12,7 @@ describe('buildAction waterChange', () => {
     expect(action).toEqual({ type: 'waterChange', amount: 0.4 });
   });
 
-  it('accepts the UI preset steps unchanged', () => {
+  it('takes the steps a keeper changes water by as percentages', () => {
     for (const pct of [10, 25, 50, 90]) {
       const action = buildAction('waterChange', [String(pct)]);
       expect(action).toEqual({ type: 'waterChange', amount: pct / 100 });

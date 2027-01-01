@@ -1,11 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_CONFIG, applyAction, createSimulation, fishMass, fishParams, totalFishMass, wellFed, type FishSpecies, type SimulationState } from '../simulation/index.js';
+import {
+  applyAction,
+  createSimulation,
+  fishMass,
+  fishParams,
+  totalFishMass,
+  wellFed,
+  type FishSpecies,
+  type SimulationState,
+} from '../simulation/index.js';
 import { dayRation, doChore, runForward, type Chore } from './index.js';
 
 const holding = (...species: FishSpecies[]): SimulationState =>
   species.reduce((state, each) => applyAction(state, { type: 'addFish', species: each, sex: 'male' }).state, createSimulation({ tankCapacity: 200, heater: { enabled: false } }, 1));
 
-const weighed = (tank: SimulationState): number => dayRation(tank, DEFAULT_CONFIG);
+const weighed = (tank: SimulationState): number => dayRation(tank);
 const share = (tank: SimulationState): number => weighed(tank) / totalFishMass(tank.fish);
 const at = (tank: SimulationState, temperature: number): SimulationState => ({ ...tank, resources: { ...tank.resources, temperature } });
 
@@ -44,17 +53,16 @@ describe('a day’s ration', () => {
     const tank = applyAction(water, { type: 'addFish', species, sex: 'male' }).state;
     const fed = runForward(tank, {
       keeper: { schedule: [{ every: 1, action: { type: 'feed', rations: 1 } }, { every: 3, action: { type: 'waterChange', amount: 0.5 } }, { every: 1, action: { type: 'topOff' } }] },
-      config: DEFAULT_CONFIG,
       days: 60,
     }).state;
     expect(fishMass(fed.fish[0]!)).toBeGreaterThan(0.95 * fishMass(tank.fish[0]!));
     expect(wellFed(fed.fish[0]!.budget, fishParams(fed.fish[0]!))).toBeGreaterThan(0.8);
-    expect(fed.resources.food.grams).toBeLessThan(dayRation(fed, DEFAULT_CONFIG) / 2);
+    expect(fed.resources.food.grams).toBeLessThan(dayRation(fed) / 2);
   });
 
   it('is fed as many times over as the chore says, and a pinch is more of it than the fish can eat', () => {
     const tank = holding('neon_tetra', 'corydoras');
-    const fed = (chore: Chore): number => doChore(tank, chore, DEFAULT_CONFIG).state.resources.food.grams;
+    const fed = (chore: Chore): number => doChore(tank, chore).state.resources.food.grams;
     const [ration, pinch] = [fed({ type: 'feed', rations: 1 }), fed({ type: 'feed', pinches: 1 })];
     expect(ration).toBeCloseTo(weighed(tank), 12);
     expect(fed({ type: 'feed', rations: 3 })).toBeCloseTo(3 * ration, 12);

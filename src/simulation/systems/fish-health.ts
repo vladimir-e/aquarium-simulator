@@ -2,13 +2,13 @@
  * Fish health — the damage axis of a fish whose body is its energy budget.
  *
  * Benefits raise health and damage lowers it; on top, the fish
- * repairs a share of its deficit at `healingRate`, paying `healingCost` hours
+ * repairs a share of its deficit at `ANIMAL_REPAIR`'s rate, paying its cost in hours
  * of upkeep a point from its reserve inside the budget step. Health above 100
  * is lost. A fish dies at 0, or of old age when its survival falls below the
  * threshold it drew.
  *
  * A fish is charged and benefits as every animal is (`animal-health.ts`), and
- * one harm is its own: age, the DEB hazard at `hazardSeverity`, which no
+ * one harm is its own: age, the DEB hazard at `HAZARD_SEVERITY`, which no
  * hardiness shields. The hazard also wears its survival, and so do the larger
  * fish that hunt it (`predation.ts`): two rates on one stock, and it dies when
  * that falls below its draw.
@@ -16,7 +16,6 @@
 
 import type { Fish, Plant, Resources } from '../state.js';
 import { FISH_SPECIES_DATA } from '../livestock/species.js';
-import type { LivestockConfig } from '../config/livestock.js';
 import { sum } from '../core/sum.js';
 import { addOrganics, NO_ORGANICS, portion, type Organics } from '../core/organics.js';
 import { pointsHealed, starvation, wellFed } from './reserve.js';
@@ -24,8 +23,12 @@ import { FISH_COMPOSITION, fishLength, fishOrganics, fishParams, fishSize } from
 import { clearance, clearances, huntedRate, hunterOf, openFish, preyVulnerability, type Carcass } from './predation.js';
 import type { FishHour } from './metabolism.js';
 import { fishHardiness } from '../livestock/tolerance.js';
-import { animalBenefits, animalStressors, type AnimalExposure, type AnimalTank } from './animal-health.js';
+import { animalBenefits, animalStressors, ANIMAL_REPAIR, type AnimalExposure, type AnimalTank } from './animal-health.js';
 import { computeVitality, type VitalityFactor, type VitalityResult } from './vitality.js';
+
+/** Damage, %/h, per unit of DEB hazard (per hour): what age does to health. */
+// Hazard at the species lifespan runs 2–9 × 10⁻⁵ /h, so 0.1–0.5 %/h there.
+export const HAZARD_SEVERITY = 5000;
 
 export interface HealthInput {
   fish: readonly Fish[];
@@ -36,7 +39,6 @@ export interface HealthInput {
   tankCapacity: number;
   /** cm² of `coverSurface` the fish hide in. */
   cover: number;
-  config: LivestockConfig;
   carried: readonly number[];
 }
 
@@ -60,16 +62,15 @@ interface FishFactorContext {
   fish: Fish;
   hour: FishHour;
   tank: AnimalTank;
-  config: LivestockConfig;
   hardiness: number;
 }
 
 /** What only a fish is charged beside what every animal is: its age. */
 function buildStressors(ctx: FishFactorContext): VitalityFactor[] {
-  const { fish, config } = ctx;
+  const { fish } = ctx;
   return [
-    ...animalStressors(exposure(ctx), ctx.tank, config),
-    { key: 'age', label: 'Age', amount: config.hazardSeverity * fish.budget.hazard },
+    ...animalStressors(exposure(ctx), ctx.tank),
+    { key: 'age', label: 'Age', amount: HAZARD_SEVERITY * fish.budget.hazard },
   ];
 }
 
@@ -93,21 +94,19 @@ export function computeFishVitality(
   resources: Resources,
   plants: Plant[],
   waterVolume: number,
-  tankCapacity: number,
-  config: LivestockConfig
+  tankCapacity: number
 ): VitalityResult {
   const ctx: FishFactorContext = {
     fish,
     hour,
     tank: { resources, plants, waterVolume, tankCapacity },
-    config,
     hardiness: fishHardiness(fish),
   };
   return computeVitality({
     stressors: buildStressors(ctx),
-    benefits: animalBenefits(exposure(ctx), ctx.tank, config),
+    benefits: animalBenefits(exposure(ctx), ctx.tank),
     condition: fish.health,
-    healed: pointsHealed(hour.fluxes.burned.healing, fish.budget, fishParams(fish), config),
+    healed: pointsHealed(hour.fluxes.burned.healing, fish.budget, fishParams(fish), ANIMAL_REPAIR),
   });
 }
 
@@ -134,7 +133,6 @@ export function processHealth({
   plants,
   tankCapacity,
   cover,
-  config,
   carried,
 }: HealthInput): HealthResult {
   const deadFishNames: string[] = [];
@@ -142,14 +140,14 @@ export function processHealth({
   let left: Organics = NO_ORGANICS;
   const waterVolume = resources.water;
   const lengths = fish.map(fishLength);
-  const hunters = fish.map((f, i) => hunterOf(f, hours[i].pace, config));
+  const hunters = fish.map((f, i) => hunterOf(f, hours[i].pace));
   const cleared = clearances(lengths, hunters);
-  const open = openFish(fish, cover, config);
+  const open = openFish(fish, cover);
   const hunted = fish.map((f, i) =>
-    huntedRate({ catchable: preyVulnerability(fishSize(f), config), open: open[i] }, cleared[i], waterVolume)
+    huntedRate({ catchable: preyVulnerability(fishSize(f)), open: open[i] }, cleared[i], waterVolume)
   );
   const vitalities = fish.map((f, i) =>
-    computeFishVitality(f, hours[i], resources, plants, waterVolume, tankCapacity, config)
+    computeFishVitality(f, hours[i], resources, plants, waterVolume, tankCapacity)
   );
   const survival = fed.map((f, i) => f.survival * Math.exp(-hunted[i]));
   const worn = fed.map((f, i) => survival[i] < f.survivalDraw);

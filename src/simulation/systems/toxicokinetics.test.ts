@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { loadRate, loadFish, stepLoad, waterToxins } from './toxicokinetics.js';
+import { loadRate, loadFish, stepLoad, waterToxins, LOAD_RATE } from './toxicokinetics.js';
 import { freeAmmoniaPpm } from './nitrogen-cycle.js';
 import { structuralLength } from './deb.js';
-import { livestockDefaults as config, TOXINS, mapToxins, type Toxin, type ToxinVector } from '../config/livestock.js';
+import { TOXINS, mapToxins, type Toxin, type ToxinVector } from '../livestock/toxins.js';
 import { createSimulation, type Fish } from '../state.js';
 import { getMassFromPpm, getPpm } from '../resources/index.js';
 import { speciesPace } from '../livestock/species.js';
@@ -67,20 +67,20 @@ describe('loadRate', () => {
 
 describe('loadFish', () => {
   const levels = waterToxins(tank);
-  const hourIn = (fish: Fish): ToxinVector => loadFish(fish, levels, 1, config.loadRate).load;
+  const hourIn = (fish: Fish): ToxinVector => loadFish(fish, levels, 1).load;
 
   it('steps every load at its own toxin’s rate, at the fish’s length and pace', () => {
     const fish = fishRecord({ load: mapToxins((t) => 3 * levels[t]) });
     const length = structuralLength(fish.budget);
     const { tau } = speciesPace(fish.species, 26);
-    expect(loadFish(fish, levels, tau, config.loadRate).load).toEqual(
-      mapToxins((t) => stepLoad(fish.load[t], levels[t], loadRate(config.loadRate[t], tau, length)))
+    expect(loadFish(fish, levels, tau).load).toEqual(
+      mapToxins((t) => stepLoad(fish.load[t], levels[t], loadRate(LOAD_RATE[t], tau, length)))
     );
   });
 
   it('leaves the rest of the fish as it was', () => {
     const fish = fishRecord();
-    expect({ ...loadFish(fish, levels, 1, config.loadRate), load: fish.load }).toEqual(fish);
+    expect({ ...loadFish(fish, levels, 1), load: fish.load }).toEqual(fish);
   });
 
   it('loads a shorter fish faster than a longer one', () => {
@@ -89,13 +89,13 @@ describe('loadFish', () => {
   });
 
   it('loads CO₂ within hours where the others take days', () => {
-    const hours = (t: Toxin): number => Math.LN2 / loadRate(config.loadRate[t], 1, structuralLength(fishRecord().budget));
+    const hours = (t: Toxin): number => Math.LN2 / loadRate(LOAD_RATE[t], 1, structuralLength(fishRecord().budget));
     expect(hours('co2')).toBeLessThan(6);
     for (const t of TOXINS) if (t !== 'co2') expect(hours(t)).toBeGreaterThan(2 * hours('co2'));
   });
 
   it('loads nothing from clean water into an unloaded fish but the CO₂ it holds', () => {
-    const { co2, ...others } = loadFish(fishRecord(), waterToxins(clean), 1, config.loadRate).load;
+    const { co2, ...others } = loadFish(fishRecord(), waterToxins(clean), 1).load;
     expect(others).toEqual({ ammonia: 0, nitrite: 0, nitrate: 0 });
     expect(co2).toBeLessThan(clean.co2);
   });

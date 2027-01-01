@@ -1,27 +1,18 @@
 import {
-  COLONY_SPECIES_DATA,
-  DEFAULT_CONFIG,
   FISH_SPECIES_DATA,
   GROWTH_FORMS,
-  NO_ORGANICS,
   PLANT_SPECIES_DATA,
+  colonyGutCapacity,
   colonyHabitat,
   colonyParams,
-  colonyThermalPace,
   fishLength,
   fishMass,
   fishParams,
-  gasSaturation,
   gutCapacity,
   habitatFill,
-  headCount,
-  loadStress,
   mature,
-  meanAnimal,
   offshootShare,
-  oxygenPace,
   plantParams,
-  roomPast,
   sizeOf,
   storeFill,
   tankPaces,
@@ -106,7 +97,7 @@ function mealRow(tank: Lived, fish: Fish): Held[] {
 
 function ofFish(tank: Lived, fish: Fish, limits: Limit[], stain: Levels['stain']): Body {
   const { state } = tank;
-  const pace = tankPaces(state, DEFAULT_CONFIG)[state.fish.indexOf(fish)]!;
+  const pace = tankPaces(state)[state.fish.indexOf(fish)]!;
   const gut = worthInFish(fish.gut) / (gutCapacity(fish, pace) || 1);
   const reserve = reserveOf(tank, fish.species)! / 100;
   const [brood, taken] = [broodOf(fish, state), takenUp(limits)];
@@ -125,21 +116,9 @@ function ofFish(tank: Lived, fish: Fish, limits: Limit[], stain: Levels['stain']
   };
 }
 
-/** What a whole colony's guts hold full, in grams of fish, each animal of it a fish's gut on the mean animal's budget. */
-function colonyGut({ species, budget, load }: Colony, { resources, environment }: SimulationState): number {
-  const { livestock } = DEFAULT_CONFIG;
-  const { hardiness, toxinEdges } = COLONY_SPECIES_DATA[species];
-  const pace = {
-    ...colonyThermalPace(species, resources.temperature),
-    omega: oxygenPace(resources.oxygen, gasSaturation(resources.temperature, environment.roomCo2).oxygen, livestock.oxygenHalfSaturation),
-    stress: loadStress(load, hardiness, livestock, toxinEdges),
-  };
-  return headCount({ species, budget }) * roomPast(NO_ORGANICS, meanAnimal({ species, budget }), colonyParams(species), pace);
-}
-
 function ofColony(tank: Lived, colony: Colony, limits: Limit[], stain: Levels['stain']): Body {
   const { state } = tank;
-  const gut = worthInFish(colony.gut) / (colonyGut(colony, state) || 1);
+  const gut = worthInFish(colony.gut) / (colonyGutCapacity(colony, state) || 1);
   const reserve = wellFed(colony.budget, colonyParams(colony.species));
   const taken = takenUp(limits);
   const fill = habitatFill(colony, colonyHabitat(state)) / 100;
@@ -156,7 +135,7 @@ export const STORES: Record<keyof NutrientVector, string> = { nitrate: 'Nitrogen
 function ofPlant(state: SimulationState, at: number, stain: PlantLevels['stain']): Body {
   const plant = state.plants[at]!;
   const light = lightOf(state)[at]!;
-  const params = plantParams(plant.species, DEFAULT_CONFIG.plants);
+  const params = plantParams(plant.species);
   const reserve = wellFed(plant.budget, params);
   const fills = storeFill(plant.budget, params);
   const built = offshootShare(plant);

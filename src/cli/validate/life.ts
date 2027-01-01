@@ -1,5 +1,5 @@
 import type { ColonySpecies, FishSpecies, PlantSpecies, SimulationState } from '../../simulation/index.js';
-import type { ToxinVector, TunableConfig } from '../../simulation/config/index.js';
+import type { ToxinVector } from '../../simulation/livestock/toxins.js';
 import { alertLines, fishHardiness, oxygenEdge } from '../../simulation/livestock/tolerance.js';
 import { dayOf, type History } from '../../keeper/index.js';
 import type { ReadingId } from '../../readings/index.js';
@@ -98,12 +98,12 @@ export function lifeOf(opened: Pick<SimulationState, 'tick'>, lines: Lines, hist
 }
 
 /** Keeps a tank for so many days, read every `sampleEvery` hours. */
-export function live(setup: Setup, days: number, sampleEvery: number, config: TunableConfig): Lived {
+export function live(setup: Setup, days: number, sampleEvery: number): Lived {
   const shoals = new Map<number, SimulationState['fish']>();
-  const kept = keepTank(setup, config, (opened) => ({
+  const kept = keepTank(setup, (opened) => ({
     days,
     sampleEvery,
-    observe: ({ tick, fish }): void => {
+    observe: ({ after: { tick, fish } }): void => {
       if (tick === tickOf(opened, dayOf(tick - opened.tick))) shoals.set(tick, fish);
     },
   }));

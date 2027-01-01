@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_CONFIG, type SimulationState } from '../../index.js';
+import type { SimulationState } from '../../index.js';
 import { RATIONS_PER_PINCH, dayRation, foodIn } from '../../keeper/index.js';
 import { fishOf, tankOf } from '../testing.js';
 import { choreSays } from './chores.js';
@@ -30,10 +30,10 @@ describe('a feeding', () => {
   it('puts in what the keeper weighs out for these fish', () => {
     for (const feeding of [PINCH, RATION]) {
       const put = feed.do(SCHOOL, feeding).resources.food.grams - SCHOOL.resources.food.grams;
-      expect(put).toBeCloseTo(foodIn(feeding, SCHOOL, DEFAULT_CONFIG), 9);
+      expect(put).toBeCloseTo(foodIn(feeding, SCHOOL), 9);
       expect(feed.controls(feeding, SCHOOL)).toMatchObject([{ says: `${sayFeeding(feeding, SCHOOL)}, ${sayFood(put)}` }]);
     }
-    expect(rationOf(SCHOOL)).toBe(dayRation(SCHOOL, DEFAULT_CONFIG));
+    expect(rationOf(SCHOOL)).toBe(dayRation(SCHOOL));
   });
 
   it('goes up by the ration, and is told in pinches from one on', () => {
@@ -42,7 +42,7 @@ describe('a feeding', () => {
     for (let rations = control.min; rations <= control.max; rations++) {
       const feeding = control.to(rations) as Feeding;
       expect('pinches' in feeding).toBe(rations >= RATIONS_PER_PINCH);
-      expect(foodIn(feeding, SCHOOL, DEFAULT_CONFIG)).toBeCloseTo(rations * rationOf(SCHOOL), 9);
+      expect(foodIn(feeding, SCHOOL)).toBeCloseTo(rations * rationOf(SCHOOL), 9);
       expect(feed.controls(feeding, SCHOOL)).toMatchObject([{ value: rations }]);
     }
   });

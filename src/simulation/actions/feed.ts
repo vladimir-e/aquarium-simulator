@@ -6,10 +6,10 @@ import { produce } from 'immer';
 import type { SimulationState } from '../state.js';
 import { createLog, grams, measured } from '../core/logging.js';
 import { FoodResource } from '../resources/index.js';
-import { addOrganics, atRecipe, type RecipeConfig } from '../core/organics.js';
+import { addOrganics, atRecipe } from '../core/organics.js';
 import type { ActionResult, FeedAction } from './types.js';
 
-export function feed(state: SimulationState, action: FeedAction, config: RecipeConfig): ActionResult {
+export function feed(state: SimulationState, action: FeedAction): ActionResult {
   const { amount } = action;
 
   if (!Number.isFinite(amount)) {
@@ -27,7 +27,7 @@ export function feed(state: SimulationState, action: FeedAction, config: RecipeC
   }
 
   const newState = produce(state, (draft) => {
-    draft.resources.food = addOrganics(draft.resources.food, atRecipe(amount, config));
+    draft.resources.food = addOrganics(draft.resources.food, atRecipe(amount));
     draft.logs.push(createLog(draft.tick, 'user', 'info', measured`Fed ${grams(amount)} of food`, 'fed'));
   });
 

@@ -1,5 +1,4 @@
 import type { SimulationState } from '../state.js';
-import { DEFAULT_CONFIG, type TunableConfig } from '../config/index.js';
 import { settlePassiveResources } from '../equipment/index.js';
 import type { Action, ActionResult } from './types.js';
 import { topOff } from './top-off.js';
@@ -37,17 +36,13 @@ export * from './colony-management.js';
  * readings are settled off the tank the action leaves.
  * Returns new state and result message.
  */
-export function applyAction(
-  state: SimulationState,
-  action: Action,
-  config: TunableConfig = DEFAULT_CONFIG
-): ActionResult {
-  const result = dispatch(state, action, config);
+export function applyAction(state: SimulationState, action: Action): ActionResult {
+  const result = dispatch(state, action);
   if (result.state === state) return result;
-  return { ...result, state: settlePassiveResources(result.state, config.optics) };
+  return { ...result, state: settlePassiveResources(result.state) };
 }
 
-function dispatch(state: SimulationState, action: Action, config: TunableConfig): ActionResult {
+function dispatch(state: SimulationState, action: Action): ActionResult {
   // Note: When adding new action types:
   // 1. Add the type to ActionType in types.ts
   // 2. Add a case here - TypeScript will error if missing
@@ -55,29 +50,29 @@ function dispatch(state: SimulationState, action: Action, config: TunableConfig)
     case 'topOff':
       return topOff(state);
     case 'feed':
-      return feed(state, action, config);
+      return feed(state, action);
     case 'scrubAlgae':
-      return scrubAlgae(state, config.plants);
+      return scrubAlgae(state);
     case 'waterChange':
       return waterChange(state, action);
     case 'trimPlants':
       return trimPlants(state, action);
     case 'addPlant':
-      return addPlant(state, action, config.plants);
+      return addPlant(state, action);
     case 'removePlant':
       return removePlant(state, action);
     case 'dose':
-      return dose(state, action, config.nutrients.fertilizerFormula);
+      return dose(state, action);
     case 'doseAmmonia':
       return doseAmmonia(state, action);
     case 'rootTab':
-      return rootTab(state, action, config.nutrients.rootTab);
+      return rootTab(state, action);
     case 'filterClean':
       return filterClean(state, action);
     case 'mediaSwap':
       return mediaSwap(state, action);
     case 'addFish':
-      return addFish(state, action, config.livestock);
+      return addFish(state, action);
     case 'removeFish':
       return removeFish(state, action);
     case 'removeBodies':

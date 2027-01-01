@@ -47,12 +47,11 @@ neglects it.
 ## Opening one
 
 ```ts
-import { DEFAULT_CONFIG } from 'aquarium-simulator';
 import { openPreset } from 'aquarium-simulator/presets';
 import { runForward } from 'aquarium-simulator/keeper';
 
 const { state, keeper } = openPreset('community');
-const later = runForward(state, { keeper, config: DEFAULT_CONFIG, days: 30 });
+const later = runForward(state, { keeper, days: 30 });
 ```
 
 Opening one reads a tank grown ahead of time and simulates nothing. It opens at
@@ -67,9 +66,12 @@ the chores of its life the tank refused.
 | `npm run presets` | Grows every recipe and saves its tank. Name some to grow only those |
 | `npm run presets:check` | Grows every recipe again and compares it with the tank saved |
 
-A saved tank is stamped with its recipe, the engine's constants and the version
-of its state, and the test suite fails when a stamp no longer matches. A stamp
-cannot see a change to a mechanic, so the check that can grows the tank again.
+A saved tank is stamped with its recipe and the version of its state, and one
+hash kept beside them all covers the code that grew them. The test suite fails
+when either no longer matches. Any edit to the engine breaks the hash, a changed
+constant among them, and growing every preset again mends it; a tank that grows
+the same keeps its file. The check proves the saved states too: it grows
+each tank and compares.
 Both commands fail on a life that asks for a chore its tank refuses.
 
 The [scenario tanks](/concepts/verification/#trying-things-the-scenario-table) are

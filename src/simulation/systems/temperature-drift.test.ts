@@ -3,10 +3,13 @@ import {
   ambientTemperature,
   calculateTemperatureDrift,
   temperatureDriftSystem,
+  REFERENCE_VOLUME,
+  COOLING_COEFFICIENT,
+  VOLUME_EXPONENT,
+  ROOM_DAILY_SWING,
+  LIGHT_WARMING_PER_PAR,
 } from './temperature-drift.js';
 import { createSimulation } from '../state.js';
-import { DEFAULT_CONFIG } from '../config/index.js';
-import { temperatureDefaults } from '../config/temperature.js';
 
 describe('calculateTemperatureDrift', () => {
   it('drifts toward room temp when water is warmer', () => {
@@ -52,9 +55,9 @@ describe('calculateTemperatureDrift', () => {
     const roomTemp = 22;
     const deltaT = waterTemp - roomTemp;
 
-    const drift = calculateTemperatureDrift(waterTemp, roomTemp, temperatureDefaults.referenceVolume);
+    const drift = calculateTemperatureDrift(waterTemp, roomTemp, REFERENCE_VOLUME);
 
-    const expectedRate = temperatureDefaults.coolingCoefficient * deltaT;
+    const expectedRate = COOLING_COEFFICIENT * deltaT;
     expect(drift).toBeCloseTo(-expectedRate, 6);
   });
 
@@ -65,8 +68,8 @@ describe('calculateTemperatureDrift', () => {
 
     const drift = calculateTemperatureDrift(waterTemp, roomTemp, volume);
 
-    const volumeScale = Math.pow(temperatureDefaults.referenceVolume / volume, temperatureDefaults.volumeExponent);
-    const expectedRate = temperatureDefaults.coolingCoefficient * 6 * volumeScale;
+    const volumeScale = Math.pow(REFERENCE_VOLUME / volume, VOLUME_EXPONENT);
+    const expectedRate = COOLING_COEFFICIENT * 6 * volumeScale;
     expect(drift).toBeCloseTo(-expectedRate, 6);
   });
 });
@@ -79,7 +82,7 @@ describe('temperatureDriftSystem', () => {
       roomTemperature: 22,
     });
 
-    const effects = temperatureDriftSystem.update(state, DEFAULT_CONFIG);
+    const effects = temperatureDriftSystem.update(state);
 
     expect(effects).toHaveLength(1);
     expect(effects[0].tier).toBe('immediate');
@@ -95,7 +98,7 @@ describe('temperatureDriftSystem', () => {
       roomTemperature: 22,
     });
 
-    const effects = temperatureDriftSystem.update(state, DEFAULT_CONFIG);
+    const effects = temperatureDriftSystem.update(state);
 
     expect(effects).toHaveLength(1);
     expect(effects[0].delta).toBeGreaterThan(0);
@@ -109,7 +112,7 @@ describe('temperatureDriftSystem', () => {
       roomTemperature: 22,
     });
 
-    const effects = temperatureDriftSystem.update(state, DEFAULT_CONFIG);
+    const effects = temperatureDriftSystem.update(state);
 
     expect(effects).toHaveLength(0);
   });
@@ -125,18 +128,15 @@ describe('ambientTemperature', () => {
     return ambientTemperature({ ...state, tick: hour });
   };
 
-  it('swings the room around its mean over the day, by the configured swing', () => {
+  it('swings the room around its mean over the day, by its daily swing', () => {
     const temps = Array.from({ length: 24 }, (_, hour) => at(hour));
     const mean = temps.reduce((sum, t) => sum + t, 0) / temps.length;
 
     expect(mean).toBeCloseTo(22, 10);
-    expect(Math.max(...temps) - Math.min(...temps)).toBeCloseTo(
-      2 * temperatureDefaults.roomDailySwing,
-      1
-    );
+    expect(Math.max(...temps) - Math.min(...temps)).toBeCloseTo(2 * ROOM_DAILY_SWING, 1);
   });
 
   it('adds warming in proportion to the fixture PAR while it is lit', () => {
-    expect(at(12, true) - at(12)).toBeCloseTo(100 * temperatureDefaults.lightWarmingPerPar, 10);
+    expect(at(12, true) - at(12)).toBeCloseTo(100 * LIGHT_WARMING_PER_PAR, 10);
   });
 });

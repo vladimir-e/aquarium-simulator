@@ -1,4 +1,4 @@
-import { COLONY_SPECIES, DEFAULT_CONFIG, STATE_VERSION, type ColonySpecies, type SimulationState } from '../../index.js';
+import { COLONY_SPECIES, STATE_VERSION, type ColonySpecies, type SimulationState } from '../../index.js';
 import { historyOf, joinHistory, lastSamples, type History, type Keeper } from '../../keeper/index.js';
 import type { LivedOn } from '../hands/keeping.js';
 import { DEVICES, switchOff } from '../hands/devices.js';
@@ -54,8 +54,8 @@ export function handled(tank: LabTank, reach: Reach): LabTank {
   const state = reached(before, reach);
   if (state === before) return tank;
   const entry: Done = { tick: state.tick, ...reach, title: titleOf(reach, tank) };
-  if (HANDS[reach.hand].leavesBehind) return { ...tank, state, keeper: fromDayOne(tank.keeper), history: historyOf(state, DEFAULT_CONFIG), hour: null, day: [], days: noDays(), done: [...broughtAlong(tank, state.tick), entry] };
-  const now = historyOf(state, DEFAULT_CONFIG, state.logs.slice(before.logs.length));
+  if (HANDS[reach.hand].leavesBehind) return { ...tank, state, keeper: fromDayOne(tank.keeper), history: historyOf(state), hour: null, day: [], days: noDays(), done: [...broughtAlong(tank, state.tick), entry] };
+  const now = historyOf(state, state.logs.slice(before.logs.length));
   return {
     ...tank,
     state,

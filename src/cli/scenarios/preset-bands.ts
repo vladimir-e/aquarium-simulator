@@ -1,6 +1,7 @@
 import { CO2_EDGE } from '../../simulation/livestock/tolerance.js';
 import type { PresetId } from '../../presets/authoring.js';
-import type { Band, BandOverrides } from './readings.js';
+import type { Band } from '../../readings/index.js';
+import type { BandOverrides } from './readings.js';
 
 const trace: Band = { green: [0, 0.1], amber: [0, 0.25], why: 'a settled filter leaves less than the first colour step of a test kit' };
 

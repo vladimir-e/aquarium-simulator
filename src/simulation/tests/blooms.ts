@@ -1,5 +1,4 @@
 import type { AlgaeState, SimulationState } from '../state.js';
-import { plantsDefaults } from '../config/plants.js';
 import { bloomParams } from '../flora/params.js';
 import { stocked } from '../systems/flora-budget.js';
 import { ALGAE, ALGAE_KINDS, bloomTissue, habitatSize, type AlgaeKind, type HabitatTank } from '../algae/index.js';
@@ -18,7 +17,7 @@ export function bloomsTissue(state: SimulationState): number {
 export function bloomAt(tank: HabitatTank, kind: AlgaeKind, coverage: number, condition = 100): AlgaeState {
   const traits = ALGAE[kind];
   return {
-    budget: stocked(bloomTissue(coverage, habitatSize(traits.habitat, tank), traits), bloomParams(kind, plantsDefaults)),
+    budget: stocked(bloomTissue(coverage, habitatSize(traits.habitat, tank), traits), bloomParams(kind)),
     condition,
   };
 }

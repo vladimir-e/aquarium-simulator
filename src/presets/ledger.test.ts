@@ -1,10 +1,17 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { DEFAULT_CONFIG, applyAction, atRecipe, createSimulation, organicPool, runHour, scaleOrganics, type SimulationState } from '../simulation/index.js';
+import {
+  applyAction,
+  atRecipe,
+  createSimulation,
+  organicPool,
+  runHour,
+  scaleOrganics,
+  type SimulationState,
+} from '../simulation/index.js';
 import { ledger, passHour, replay, type Ledger, type LedgerRow, type LedgerStock, type PassedHour } from '../readings/index.js';
 import { openKeeper, runForward } from '../keeper/index.js';
 import { openPreset } from './index.js';
 
-const config = DEFAULT_CONFIG;
 const HOURS = 48;
 const WATER_STOCKS = [
   'water', 'temperature', 'ammonia', 'nitrite', 'nitrate', 'phosphate', 'potassium', 'iron', 'oxygen', 'oxygenOwed', 'co2', 'kh', 'gh',
@@ -27,7 +34,7 @@ const { state: start, keeper } = openPreset('community');
 let hours: PassedHour[];
 
 beforeAll(() => {
-  hours = [...replay([start], { from: start.tick, until: start.tick + HOURS, config, beforeHour: openKeeper(start, keeper, config) })];
+  hours = [...replay([start], { from: start.tick, until: start.tick + HOURS, beforeHour: openKeeper(start, keeper) })];
 });
 
 describe('a ledger, over two days of the community tank', () => {
@@ -53,14 +60,14 @@ describe('a ledger, over two days of the community tank', () => {
 
   it('gives the media no row where no colony lives on them', () => {
     const resources = { ...start.resources, mediaNitrosomonas: 0, mediaComammox: 0, mediaNob: 0 };
-    const nitrite = ledger('nitrite', passHour({ ...start, resources }, config));
+    const nitrite = ledger('nitrite', passHour({ ...start, resources }));
     expect(parts(nitrite.feeds, 'nitrogen-cycle-aob')).toEqual(['bed', 'surface']);
     expect(parts(nitrite.drains, 'nitrogen-cycle-nob')).toEqual(['bed', 'surface']);
   });
 
   it('gives plants what they took from the water, and algae what every bloom did', () => {
-    const { flora } = runHour(start, config);
-    const hour = passHour(start, config);
+    const { flora } = runHour(start);
+    const hour = passHour(start);
     const blooms = Object.values(flora.algae);
     for (const form of ['ammonia', 'nitrate', 'phosphate', 'potassium', 'iron'] as const) {
       const taken = (part: string): number | undefined =>
@@ -92,10 +99,10 @@ describe('a ledger, over two days of the community tank', () => {
 
 describe('a ledger of what rots, is trapped and is eaten', () => {
   const POOLS = ['food', 'waste', 'carrion', 'mulm'] as const;
-  const stocked = applyAction(start, { type: 'addColony', species: 'cherry_shrimp', count: 20 }, config).state;
+  const stocked = applyAction(start, { type: 'addColony', species: 'cherry_shrimp', count: 20 }).state;
   const littered: SimulationState = {
     ...stocked,
-    resources: { ...stocked.resources, food: atRecipe(1, config), carrion: scaleOrganics(stocked.resources.waste, 0.5) },
+    resources: { ...stocked.resources, food: atRecipe(1), carrion: scaleOrganics(stocked.resources.waste, 0.5) },
   };
   const filterSet = (state: SimulationState, enabled: boolean): SimulationState => ({
     ...state,
@@ -103,13 +110,13 @@ describe('a ledger of what rots, is trapped and is eaten', () => {
   });
   const amount = (rows: readonly LedgerRow[], cause: string, part?: string): number =>
     rows.find((row) => row.cause === cause && row.part === part)?.amount ?? 0;
-  const hour = passHour(littered, config);
+  const hour = passHour(littered);
 
   it('closes on every pool as the filter runs, stands and is started again', () => {
     let state = littered;
     const septic: number[] = [];
     for (let h = 0; h < 36; h++) {
-      const passed = passHour(filterSet(state, h < 12 || h >= 24), config);
+      const passed = passHour(filterSet(state, h < 12 || h >= 24));
       for (const stock of ['food', 'waste', 'carrion', 'mulm', 'debris', 'septic', 'oxygenOwed'] as const) {
         expect(gap(ledger(stock, passed))).toBeLessThan(1e-12);
       }
@@ -133,7 +140,7 @@ describe('a ledger of what rots, is trapped and is eaten', () => {
   });
 
   it('mints from each pool the ammonia its own nitrogen comes to', () => {
-    const { living } = runHour(littered, config);
+    const { living } = runHour(littered);
     const { feeds } = ledger('ammonia', hour);
     const perNitrogen = POOLS.map((pool) => {
       const { grams, nutrients } = organicPool(living, pool);
@@ -148,7 +155,7 @@ describe('a ledger of what rots, is trapped and is eaten', () => {
     const airless = (pool: string): number => amount(owed.feeds, 'airless-rot', pool) / amount(oxygen.drains, 'decomposition', pool);
     for (const pool of POOLS) expect(airless(pool) / airless('food')).toBeCloseTo(1, 10);
     expect(airless('debris')).toBeGreaterThan(airless('food'));
-    const { water } = runHour(littered, config).living.resources;
+    const { water } = runHour(littered).living.resources;
     expect(amount(owed.drains, 'airless-rot') / (amount(oxygen.drains, 'airless-rot') * water)).toBeCloseTo(1, 12);
   });
 
@@ -156,7 +163,7 @@ describe('a ledger of what rots, is trapped and is eaten', () => {
     ['food', 'feeding'],
     ['carrion', 'scavenging'],
   ] as const)('tells what the fish ate of the %s from what the colonies did', (pool, cause) => {
-    const { livestock } = runHour(littered, config);
+    const { livestock } = runHour(littered);
     const { drains } = ledger(pool, hour);
     const [colony] = livestock.colonies;
     const ate = livestock.eaten.reduce((sum, eaten) => sum + eaten[pool].grams, 0);
@@ -174,9 +181,9 @@ describe('a ledger of the bed', () => {
 
   it('draws what the plants’ roots took, beside what leaked', () => {
     const { state } = openPreset('low-tech-planted');
-    const tabbed = applyAction(state, { type: 'rootTab', count: 1 }, config).state;
-    const hour = passHour(tabbed, config);
-    const { settled, planted } = runHour(tabbed, config);
+    const tabbed = applyAction(state, { type: 'rootTab', count: 1 }).state;
+    const hour = passHour(tabbed);
+    const { settled, planted } = runHour(tabbed);
     for (const [stock, nutrient] of entries) {
       const bed = ledger(stock, hour);
       const drawn = settled.equipment.substrate.nutrients[nutrient] - planted.equipment.substrate.nutrients[nutrient];
@@ -190,7 +197,7 @@ describe('a ledger of the bed', () => {
   const bare = createSimulation({ tankCapacity: 60, substrate: { type: 'aqua_soil' } }, 1);
 
   it('has no roots in an unplanted one, and closes on what it trades with the water', () => {
-    const hour = passHour(bare, config);
+    const hour = passHour(bare);
     for (const [stock, nutrient] of entries) {
       const bed = ledger(stock, hour);
       const trade = nutrient === 'phosphate' || nutrient === 'iron' ? 'substrate-binding' : 'substrate-leak';
@@ -202,7 +209,7 @@ describe('a ledger of the bed', () => {
 
   it('takes in the phosphate and the iron it binds from the water', () => {
     const dosed = { ...bare, resources: { ...bare.resources, phosphate: 500, iron: 50 } };
-    const hour = passHour(dosed, config);
+    const hour = passHour(dosed);
     for (const [stock, nutrient] of [['bedPhosphate', 'phosphate'], ['bedIron', 'iron']] as const) {
       const bed = ledger(stock, hour);
       expect(bed.feeds.map(({ cause }) => cause)).toEqual(['substrate-binding']);
@@ -212,7 +219,7 @@ describe('a ledger of the bed', () => {
   });
 
   it('leaves in the open what nothing names', () => {
-    const hour = passHour(bare, config);
+    const hour = passHour(bare);
     const bed = ledger('bedPhosphate', { ...hour, transfers: hour.transfers.filter(({ source }) => source !== 'substrate-binding') });
     expect(bed.drains).toEqual([]);
     expect(bed.unaccounted).toBe(bed.after - bed.before);
@@ -224,14 +231,13 @@ describe('a replay of the community tank', () => {
     const stored: SimulationState[] = [start];
     const { state: end } = runForward(start, {
       keeper,
-      config,
       days: 2,
-      observe: (state) => {
-        if (state.tick === start.tick + 20) stored.push(state);
+      observe: ({ after }) => {
+        if (after.tick === start.tick + 20) stored.push(after);
       },
     });
     const from = start.tick + 30;
-    const again = [...replay(stored, { from, until: end.tick, config, beforeHour: openKeeper(stored[1]!, keeper, config) })];
+    const again = [...replay(stored, { from, until: end.tick, beforeHour: openKeeper(stored[1]!, keeper) })];
     expect(again.map(({ before }) => before.tick)).toEqual(Array.from({ length: 18 }, (_, i) => from + i));
     expect(again[17]!.after).toEqual(end);
   });

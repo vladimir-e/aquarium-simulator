@@ -1,4 +1,4 @@
-import { headCount, type LogEntry, type SimulationState, type TunableConfig } from '../simulation/index.js';
+import { headCount, type LogEntry, type SimulationState } from '../simulation/index.js';
 import { READINGS, READING_IDS, type ReadingId } from '../readings/index.js';
 import type { Chore } from './schedule.js';
 import { addTallies, tally, type Tallies } from './tallies.js';
@@ -40,11 +40,11 @@ function countAlive({ fish, plants, colonies }: SimulationState): Map<string, nu
 }
 
 /** Reads the tank into `history` as its latest sample. */
-export function sampleInto(history: History, state: SimulationState, config: TunableConfig): void {
+export function sampleInto(history: History, state: SimulationState): void {
   const alive = countAlive(state);
   for (const species of alive.keys()) history.alive[species] ??= history.ticks.map(() => 0);
   for (const [species, counts] of Object.entries(history.alive)) counts.push(alive.get(species) ?? 0);
-  for (const id of READING_IDS) (history.readings[id] as (number | null)[]).push(READINGS[id].read(state, config));
+  for (const id of READING_IDS) (history.readings[id] as (number | null)[]).push(READINGS[id].read(state));
   history.ticks.push(state.tick);
 }
 
@@ -52,9 +52,9 @@ export function sampleInto(history: History, state: SimulationState, config: Tun
  * The tank read once, as it stands, with whatever `logs` say was just done to
  * it tallied. Joined to a run's history it opens it, or reads its last hour again.
  */
-export function historyOf(state: SimulationState, config: TunableConfig, logs: readonly LogEntry[] = []): History {
+export function historyOf(state: SimulationState, logs: readonly LogEntry[] = []): History {
   const history = { ...emptyHistory(), tallies: tally(logs, 0) };
-  sampleInto(history, state, config);
+  sampleInto(history, state);
   return history;
 }
 

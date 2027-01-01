@@ -3,7 +3,6 @@ import { produce } from 'immer';
 import { tick, settleEnvironment } from './tick.js';
 import { createSimulation, type SimulationConfig, type SimulationState } from './state.js';
 import { applyAction } from './actions/index.js';
-import { DEFAULT_CONFIG, type TunableConfig } from './config/index.js';
 import { colonised, stock, times } from './tests/stocking.js';
 import { getSubstrateSurface } from './equipment/substrate.js';
 import { POWERHEAD_FLOW_LPH } from './equipment/powerhead.js';
@@ -11,6 +10,8 @@ import type { HardscapeType } from './equipment/hardscape.js';
 import { dailyLightIntegral } from './equipment/light.js';
 import { holdingEggs } from './tests/fish.js';
 import { spawnsAt } from './systems/brood.js';
+import { ROOM_DAILY_SWING } from './systems/temperature-drift.js';
+import { bloomAt } from './tests/blooms.js';
 
 describe('tick', () => {
   const still = (): SimulationState =>
@@ -36,19 +37,14 @@ describe('tick', () => {
   });
 
   it('switches the heater on below target and off at it', () => {
-    const steadyRoom: TunableConfig = {
-      ...DEFAULT_CONFIG,
-      temperature: { ...DEFAULT_CONFIG.temperature, roomDailySwing: 0 },
-    };
     const heater = (initialTemperature: number, isOn: boolean): boolean =>
       tick(
         createSimulation({
           tankCapacity: 100,
           initialTemperature,
-          roomTemperature: initialTemperature,
+          roomTemperature: initialTemperature + ROOM_DAILY_SWING,
           heater: { enabled: true, isOn, targetTemperature: 25, wattage: 100 },
-        }),
-        steadyRoom
+        })
       ).equipment.heater.isOn;
 
     expect(heater(22, false)).toBe(true);
@@ -87,22 +83,14 @@ describe('tick', () => {
     expect(next.resources.surface).toBe(state.resources.surface - getSubstrateSurface(state.equipment.substrate.type, 100));
   });
 
-  it('lights the substrate through the water column the config describes', () => {
+  it('lights the substrate through the water column as it stands', () => {
     const state = createSimulation({
       tankCapacity: 100,
       light: { enabled: true, par: 150, schedule: { startHour: 0, duration: 24 } },
     });
-    const murky: TunableConfig = {
-      ...DEFAULT_CONFIG,
-      optics: {
-        ...DEFAULT_CONFIG.optics,
-        waterAttenuationPerCm: DEFAULT_CONFIG.optics.waterAttenuationPerCm * 4,
-      },
-    };
+    const green = produce(state, (draft) => void (draft.algae.greenWater = bloomAt(draft, 'greenWater', 60)));
 
-    expect(tick(state, murky).resources.light).toBeLessThan(
-      tick(state, DEFAULT_CONFIG).resources.light
-    );
+    expect(tick(green).resources.light).toBeLessThan(tick(state).resources.light);
   });
 
   it('runs the scape: driftwood spends its tannins and KH, calcite adds KH and GH', () => {
@@ -210,11 +198,6 @@ describe('tick determinism', () => {
     ...times(2, { type: 'addPlant', species: 'java_fern', initialSize: 90 }),
   ];
 
-  const UNEATEN_EGGS: TunableConfig = {
-    ...DEFAULT_CONFIG,
-    livestock: { ...DEFAULT_CONFIG.livestock, eggFinding: 0 },
-  };
-
   function fortnight(rngSeed: number): SimulationState {
     const stocked = stock(colonised(createSimulation(TANK, rngSeed)), ...ROSTER);
     let state: SimulationState = {
@@ -223,7 +206,7 @@ describe('tick determinism', () => {
     };
     for (let hour = 1; hour <= 14 * 24; hour++) {
       if (hour % 24 === 9) state = applyAction(state, { type: 'feed', amount: 0.15 }).state;
-      state = tick(state, UNEATEN_EGGS);
+      state = tick(state);
     }
     return state;
   }
@@ -232,7 +215,7 @@ describe('tick determinism', () => {
     const first = fortnight(2026);
     const second = fortnight(2026);
 
-    expect(first.fish.length).toBeGreaterThan(5);
+    expect(first.logs.map(({ event }) => event)).toContain('eggs-laid');
     expect(first).toEqual(second);
     expect(JSON.stringify(first)).toBe(JSON.stringify(second));
   }, 60_000);

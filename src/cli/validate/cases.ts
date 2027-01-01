@@ -1,4 +1,3 @@
-import type { TunableConfig } from '../../simulation/config/index.js';
 import { runScenario } from '../scenarios/run.js';
 import { PRESET_SETUPS, SCENARIO_SETUPS, type Setup } from '../scenarios/setups.js';
 import { tankOutcome, type OpenReadings, type Outcome, type TankOutcome } from './outcome.js';
@@ -10,17 +9,17 @@ export const CHECK_INS = { preset: [15, 30, 90, 180, 300], scenario: [15, 30, 90
 /** The readings known to run off their bands, by tank. */
 export const OPEN_READINGS: Record<string, OpenReadings> = {};
 
-type Case = (config: TunableConfig) => Outcome;
+type Case = () => Outcome;
 
 const tankCases = (kind: TankOutcome['kind'], setups: readonly Setup[]): [string, Case][] =>
   setups.map((setup) => [
     setup.name,
-    (config): Outcome => tankOutcome(kind, runScenario(setup, { checkIns: CHECK_INS[kind], config }), OPEN_READINGS[setup.name] ?? {}, config),
+    (): Outcome => tankOutcome(kind, runScenario(setup, { checkIns: CHECK_INS[kind] }), OPEN_READINGS[setup.name] ?? {}),
   ]);
 
 const CASES: ReadonlyMap<string, Case> = new Map([
   ...tankCases('preset', PRESET_SETUPS),
-  ...STORIES.map(({ tell, ...story }): [string, Case] => [story.id, (config): Outcome => ({ kind: 'story', ...story, ...tell(config) })]),
+  ...STORIES.map(({ tell, ...story }): [string, Case] => [story.id, (): Outcome => ({ kind: 'story', ...story, ...tell() })]),
   ...tankCases('scenario', SCENARIO_SETUPS),
 ]);
 
@@ -28,9 +27,9 @@ const CASES: ReadonlyMap<string, Case> = new Map([
 export const CASE_IDS: readonly string[] = [...CASES.keys()];
 
 /** What came of a case, lost where it threw. */
-export function runCase(id: string, config: TunableConfig, cases = CASES): Outcome {
+export function runCase(id: string, cases = CASES): Outcome {
   try {
-    return cases.get(id)!(config);
+    return cases.get(id)!();
   } catch (error) {
     return { kind: 'lost', id, faults: [`${id}: threw ${String(error)}`] };
   }

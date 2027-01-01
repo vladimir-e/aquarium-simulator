@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isScheduleActive, isValidSchedule, formatSchedule, type DailySchedule } from './schedule.js';
+import { isScheduleActive, isValidSchedule, type DailySchedule } from './schedule.js';
 
 describe('Schedule module', () => {
   describe('isScheduleActive', () => {
@@ -76,24 +76,6 @@ describe('Schedule module', () => {
 
     it('rejects invalid duration - too high', () => {
       expect(isValidSchedule({ startHour: 8, duration: 25 })).toBe(false);
-    });
-  });
-
-  describe('formatSchedule', () => {
-    it('formats normal schedule', () => {
-      expect(formatSchedule({ startHour: 8, duration: 10 })).toBe('8:00 - 18:00 (10h)');
-    });
-
-    it('formats midnight wrap-around', () => {
-      expect(formatSchedule({ startHour: 22, duration: 8 })).toBe('22:00 - 6:00 (8h)');
-    });
-
-    it('formats 24-hour schedule', () => {
-      expect(formatSchedule({ startHour: 0, duration: 24 })).toBe('0:00 - 0:00 (24h)');
-    });
-
-    it('formats schedule ending at midnight', () => {
-      expect(formatSchedule({ startHour: 18, duration: 6 })).toBe('18:00 - 0:00 (6h)');
     });
   });
 });

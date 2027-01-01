@@ -36,14 +36,24 @@
 
 import type { Effect } from '../core/effects.js';
 import type { Resources, SimulationState } from '../state.js';
-import { DEFAULT_CONFIG, type TunableConfig } from '../config/index.js';
 import {
+  NITRIFIER_TRAITS,
+  ACID_SLOPE,
+  BACTERIA_PER_CM2,
+  SEEDING_RATE,
+  COLONY_FILM,
+  POREWATER_EXCHANGE,
+  SURVIVAL_OXYGEN_HALF_SATURATION,
+  BACTERIA_DEATH_RATE,
+  BACTERIA_OXYGEN_DEMAND,
+  BACTERIA_PROCESSING_RATE,
+  ANOXIC_DEATH_RATE,
+  DETACHMENT_RATE,
   NITRIFIER_THERMAL,
   type NitrifierTraits,
-  type NitrogenCycleConfig,
-  nitrogenCycleDefaults,
-} from '../config/nitrogen-cycle.js';
+} from './nitrifiers.js';
 import {
+  consistentHour,
   hourlyDraw,
   KELVIN,
   levelInside,
@@ -99,7 +109,7 @@ import { debrisBreath } from './decomposition.js';
  * Emerson et al. (1975): pKa = 0.09018 + 2729.92 / T_K.
  *   f_NH3 = 1 / (1 + 10^(pKa - pH))
  *
- * Physics constant, not tunable — this is chemistry. Reference values
+ * This is chemistry, not calibration. Reference values
  * at 25 °C: pH 6.5 → 0.18 %; pH 7.0 → 0.56 %; pH 7.5 → 1.77 %;
  * pH 8.0 → 5.37 %; pH 8.5 → 15.3 %. A tank running at pH 6.5 carries
  * ~30× less toxic NH3 than the same TAN at pH 8.0.
@@ -146,12 +156,8 @@ export const nitrifierPace = (temperature: number): ThermalPace => thermalPace(t
  * Scales oxidation and growth alike — a colony cannot divide on a reaction it
  * cannot run. What it does to death is `colonyRates`' to say.
  */
-export function nitrifierOxygenFactor(
-  kind: Nitrifier,
-  oxygen: number,
-  config: NitrogenCycleConfig = nitrogenCycleDefaults
-): number {
-  return monodFactor(oxygen, config[kind].oxygenHalfSaturation);
+export function nitrifierOxygenFactor(kind: Nitrifier, oxygen: number): number {
+  return monodFactor(oxygen, NITRIFIER_TRAITS[kind].oxygenHalfSaturation);
 }
 
 /**
@@ -160,12 +166,8 @@ export function nitrifierOxygenFactor(
  * around them. A one-sided limb: no kind loses anything at the alkaline end of
  * what a tank reaches.
  */
-export function nitrifierAcidFactor(
-  kind: Nitrifier,
-  ph: number,
-  config: NitrogenCycleConfig = nitrogenCycleDefaults
-): number {
-  return 1 / (1 + Math.pow(10, config.acidSlope * (config[kind].acidHalfPh - ph)));
+export function nitrifierAcidFactor(kind: Nitrifier, ph: number): number {
+  return 1 / (1 + Math.pow(10, ACID_SLOPE * (NITRIFIER_TRAITS[kind].acidHalfPh - ph)));
 }
 
 /** What slows a colony that has food and air, where it sits. */
@@ -183,12 +185,12 @@ const UNINHIBITED: Inhibitors = { freeAmmonia: 0, nitrousAcid: 0, ph: Infinity }
 const kept = (level: number, halving: number): number => 1 / (1 + level / halving);
 
 /** Share of its oxidising a kind keeps in water this acid, on its cells and through the nitrous acid in it. */
-const besideAcid = (kind: Nitrifier, { nitrousAcid, ph }: Omit<Inhibitors, 'freeAmmonia'>, config: NitrogenCycleConfig): number =>
-  nitrifierAcidFactor(kind, ph, config) * kept(nitrousAcid, config[kind].nitrousAcidInhibition);
+const besideAcid = (kind: Nitrifier, { nitrousAcid, ph }: Omit<Inhibitors, 'freeAmmonia'>): number =>
+  nitrifierAcidFactor(kind, ph) * kept(nitrousAcid, NITRIFIER_TRAITS[kind].nitrousAcidInhibition);
 
 /** Share of its pace a kind keeps beside this much free NH₃. */
-function besideAmmonia(kind: Nitrifier, freeAmmonia: number, config: NitrogenCycleConfig): number {
-  const { ammoniaInhibition }: NitrifierTraits = config[kind];
+function besideAmmonia(kind: Nitrifier, freeAmmonia: number): number {
+  const { ammoniaInhibition }: NitrifierTraits = NITRIFIER_TRAITS[kind];
   return ammoniaInhibition === undefined ? 1 : kept(freeAmmonia, ammoniaInhibition);
 }
 
@@ -198,32 +200,24 @@ function besideAmmonia(kind: Nitrifier, freeAmmonia: number, config: NitrogenCyc
  * it was: free NH₃ on NOB alone, nitrous acid on all, NOB at far less of it.
  * The acid works on the cells themselves and so on all.
  */
-export function nitrifierInhibition(
-  kind: Nitrifier,
-  inhibitors: Inhibitors,
-  config: NitrogenCycleConfig = nitrogenCycleDefaults
-): number {
-  return besideAcid(kind, inhibitors, config) * besideAmmonia(kind, inhibitors.freeAmmonia, config);
+export function nitrifierInhibition(kind: Nitrifier, inhibitors: Inhibitors): number {
+  return besideAcid(kind, inhibitors) * besideAmmonia(kind, inhibitors.freeAmmonia);
 }
 
 /** Share of its growth it keeps beside them, in place of the share of its oxidising: nitrous acid stops cells dividing before it stops them oxidising. */
 export function nitrifierGrowthInhibition(
   kind: Nitrifier,
-  { freeAmmonia, nitrousAcid, ph }: Inhibitors,
-  config: NitrogenCycleConfig = nitrogenCycleDefaults
+  { freeAmmonia, nitrousAcid, ph }: Inhibitors
 ): number {
-  const { nitrousAcidInhibition, nitrousAcidGrowthInhibition = nitrousAcidInhibition }: NitrifierTraits = config[kind];
-  return nitrifierAcidFactor(kind, ph, config) * kept(nitrousAcid, nitrousAcidGrowthInhibition) * besideAmmonia(kind, freeAmmonia, config);
+  const { nitrousAcidInhibition, nitrousAcidGrowthInhibition = nitrousAcidInhibition }: NitrifierTraits = NITRIFIER_TRAITS[kind];
+  return nitrifierAcidFactor(kind, ph) * kept(nitrousAcid, nitrousAcidGrowthInhibition) * besideAmmonia(kind, freeAmmonia);
 }
 
 /**
  * Calculate maximum bacteria population based on surface area.
  */
-export function calculateMaxBacteria(
-  surface: number,
-  config: NitrogenCycleConfig = nitrogenCycleDefaults
-): number {
-  return surface * config.bacteriaPerCm2;
+export function calculateMaxBacteria(surface: number): number {
+  return surface * BACTERIA_PER_CM2;
 }
 
 /**
@@ -237,11 +231,8 @@ export function calculateMaxBacteria(
  * filter type, so a seed quoted per cm² would hand a nano nearly twice the head
  * start per litre a stock tank gets.
  */
-export function calculateSeeding(
-  water: number,
-  config: NitrogenCycleConfig = nitrogenCycleDefaults
-): number {
-  return Math.max(0, water) * config.seedingRate;
+export function calculateSeeding(water: number): number {
+  return Math.max(0, water) * SEEDING_RATE;
 }
 
 /** The room one habitat gives its nitrifiers, and the water it gives them. */
@@ -258,8 +249,7 @@ export interface Quarters {
 
 /** The open surfaces are fed across their boundary layer, the bed through its porewater, the media by the filter's flow. */
 export function colonyQuarters(
-  state: Pick<SimulationState, 'resources' | 'equipment' | 'tank'>,
-  { nitrogenCycle: config, decomposition }: Pick<TunableConfig, 'nitrogenCycle' | 'decomposition'> = DEFAULT_CONFIG
+  state: Pick<SimulationState, 'resources' | 'equipment' | 'tank'>
 ): Record<Habitat, Quarters> {
   const { resources, equipment, tank } = state;
   const { filter, substrate } = equipment;
@@ -270,19 +260,19 @@ export function colonyQuarters(
   return {
     surface: {
       surface: resources.surface,
-      ceiling: calculateMaxBacteria(resources.surface, config),
-      flow: (filmVelocity(turnover, config) * resources.surface) / CM3_PER_LITER,
+      ceiling: calculateMaxBacteria(resources.surface),
+      flow: (filmVelocity(turnover, COLONY_FILM) * resources.surface) / CM3_PER_LITER,
     },
     bed: {
       surface: grains,
-      ceiling: calculateMaxBacteria(grains, config),
-      flow: substrate.type === 'none' ? 0 : (config.porewaterExchange * calculateFloorArea(capacity)) / CM3_PER_LITER,
+      ceiling: calculateMaxBacteria(grains),
+      flow: substrate.type === 'none' ? 0 : (POREWATER_EXCHANGE * calculateFloorArea(capacity)) / CM3_PER_LITER,
     },
     media: {
       surface: media,
-      ceiling: calculateMaxBacteria(media, config),
+      ceiling: calculateMaxBacteria(media),
       flow: filterFlow(filter, capacity),
-      rot: debrisBreath(state, decomposition),
+      rot: debrisBreath(state),
     },
   };
 }
@@ -300,10 +290,10 @@ const accessibleShare = (guild: number, ceiling: number): number => (guild > cei
  * open surfaces that is the film's transfer velocity, which diffusion holds
  * above zero, so glass in still water goes on shedding a little.
  */
-export function shear({ surface, flow }: Quarters, config: NitrogenCycleConfig = nitrogenCycleDefaults): number {
+export function shear({ surface, flow }: Quarters): number {
   if (surface <= 0) return 0;
   const velocity = (flow * CM3_PER_LITER) / surface;
-  return monodFactor(velocity, filmVelocity(config.briskTurnover, config));
+  return monodFactor(velocity, filmVelocity(COLONY_FILM.briskTurnover, COLONY_FILM));
 }
 
 /** What a colony lives and dies at per cell per tick. */
@@ -359,32 +349,31 @@ export function colonyCapacity(
   kind: Nitrifier,
   population: number,
   temperature: number,
-  oxygen: number,
-  config: NitrogenCycleConfig = nitrogenCycleDefaults
+  oxygen: number
 ): number {
-  return colonyMaximum(kind, population, temperature, config) * nitrifierOxygenFactor(kind, oxygen, config);
+  return colonyMaximum(kind, population, temperature) * nitrifierOxygenFactor(kind, oxygen);
 }
 
 /** Share of its aerobic pace a colony's upkeep runs at on this oxygen, mg/L; the rest of it dies at the anoxic pace. */
-const survivalOxygenFactor = (oxygen: number, config: NitrogenCycleConfig): number =>
-  monodFactor(oxygen, config.survivalOxygenHalfSaturation);
+const survivalOxygenFactor = (oxygen: number): number =>
+  monodFactor(oxygen, SURVIVAL_OXYGEN_HALF_SATURATION);
 
 /**
  * mg of O₂ an hour a colony breathes to stay alive, at no shortage of it: the
  * cells its maintenance decay costs it, burned.
  */
-function colonyUpkeep(population: number, temperature: number, config: NitrogenCycleConfig): number {
-  return population * config.bacteriaDeathRate * nitrifierPace(temperature).tau * config.bacteriaOxygenDemand;
+function colonyUpkeep(population: number, temperature: number): number {
+  return population * BACTERIA_DEATH_RATE * nitrifierPace(temperature).tau * BACTERIA_OXYGEN_DEMAND;
 }
 
 /** `colonyCapacity` at no shortage of oxygen. */
-function colonyMaximum(kind: Nitrifier, population: number, temperature: number, config: NitrogenCycleConfig): number {
-  return population * config.bacteriaProcessingRate * config[kind].throughput * nitrifierPace(temperature).supply;
+function colonyMaximum(kind: Nitrifier, population: number, temperature: number): number {
+  return population * BACTERIA_PROCESSING_RATE * NITRIFIER_TRAITS[kind].throughput * nitrifierPace(temperature).supply;
 }
 
 /** mg of NO₂⁻ a kind can carry on itself for each mg of NH₃ it can oxidise. */
-export function secondStep(kind: Nitrifier, config: NitrogenCycleConfig = nitrogenCycleDefaults): number {
-  const { nitriteShare = 0 }: NitrifierTraits = config[kind];
+export function secondStep(kind: Nitrifier): number {
+  const { nitriteShare = 0 }: NitrifierTraits = NITRIFIER_TRAITS[kind];
   return NH3_TO_NO2_MASS_RATIO * nitriteShare;
 }
 
@@ -393,13 +382,8 @@ export function secondStep(kind: Nitrifier, config: NitrogenCycleConfig = nitrog
  * this warm. They take up the unionized form, so the less of the ammonia stands
  * as NH₃ the more of it has to stand to feed them as well.
  */
-export function totalAmmoniaHalfSaturation(
-  kind: AmmoniaOxidiser,
-  ph: number,
-  temperature: number,
-  config: NitrogenCycleConfig = nitrogenCycleDefaults
-): number {
-  return config[kind].halfSaturation / unionizedAmmoniaFraction(ph, temperature);
+export function totalAmmoniaHalfSaturation(kind: AmmoniaOxidiser, ph: number, temperature: number): number {
+  return NITRIFIER_TRAITS[kind].halfSaturation / unionizedAmmoniaFraction(ph, temperature);
 }
 
 /** ppm of what each guild oxidises: total ammonia, and nitrite. */
@@ -489,20 +473,19 @@ function breathe(
   { flow, oxidisers: maxima, nob: nobMaximum, ammoniaHalves, nitriteHalves, upkeep }: Vigour,
   tank: Substrates,
   inside: number,
-  freeShare: number,
-  config: NitrogenCycleConfig
+  freeShare: number
 ): Breath {
-  const oxidisers = maxima.map((maximum, i) => maximum * nitrifierOxygenFactor(AMMONIA_OXIDISERS[i]!, inside, config));
+  const oxidisers = maxima.map((maximum, i) => maximum * nitrifierOxygenFactor(AMMONIA_OXIDISERS[i]!, inside));
   const oxidised = monodUptakes(tank.aob * flow, oxidisers, ammoniaHalves);
   const ammonia = sum(oxidised);
   const freeAmmonia = (tank.aob - ammonia / flow) * freeShare;
-  const nob = nobMaximum * nitrifierOxygenFactor('nob', inside, config) * besideAmmonia('nob', freeAmmonia, config);
+  const nob = nobMaximum * nitrifierOxygenFactor('nob', inside) * besideAmmonia('nob', freeAmmonia);
   // The second step of a kind that finishes its own runs on the same cells and so at the same pace.
-  const carriers = oxidisers.map((capacity, i) => capacity * secondStep(AMMONIA_OXIDISERS[i]!, config));
+  const carriers = oxidisers.map((capacity, i) => capacity * secondStep(AMMONIA_OXIDISERS[i]!));
   const taken = monodUptakes(tank.nob * flow + ammonia * NH3_TO_NO2_MASS_RATIO, [nob, ...carriers], nitriteHalves);
   const cleared = taken[0]!;
   const carried = sum(taken) - cleared;
-  const alive = survivalOxygenFactor(inside, config);
+  const alive = survivalOxygenFactor(inside);
   return {
     oxidisers,
     nob,
@@ -529,7 +512,6 @@ function habitatHour(
   tank: Substrates,
   oxygen: number,
   { freeShare, nitrousAcid, ph }: HourWater,
-  config: NitrogenCycleConfig,
   from: number
 ): HabitatHour {
   if (vigour.flow <= 0) return { ...STILL, oxygen: 0, inhibitors: { freeAmmonia: 0, nitrousAcid, ph } };
@@ -537,12 +519,12 @@ function habitatHour(
     oxygen,
     vigour.flow,
     (level) => {
-      const { aobBreathed, nobBreathed } = breathe(vigour, tank, level, freeShare, config);
+      const { aobBreathed, nobBreathed } = breathe(vigour, tank, level, freeShare);
       return aobBreathed + nobBreathed + vigour.rot(level);
     },
     from
   );
-  const breath = breathe(vigour, tank, inside, freeShare, config);
+  const breath = breathe(vigour, tank, inside, freeShare);
   return { ...breath, oxygen: inside, inhibitors: { freeAmmonia: breath.freeAmmonia, nitrousAcid, ph } };
 }
 
@@ -636,36 +618,34 @@ export function nitrify(
   water: NitrifierWater,
   colonies: Colonies,
   quarters: Record<Habitat, Quarters>,
-  oxygen: number,
-  config: NitrogenCycleConfig = nitrogenCycleDefaults
+  oxygen: number
 ): Nitrified {
-  return nitrifying(water, colonies, quarters, config)(oxygen);
+  return nitrifying(water, colonies, quarters)(oxygen);
 }
 
 /** `nitrify` on this water and these colonies, for each oxygen the hour might leave. */
 function nitrifying(
   { ammonia, nitrite, water, temperature, ph }: NitrifierWater,
   colonies: Colonies,
-  quarters: Record<Habitat, Quarters>,
-  config: NitrogenCycleConfig
+  quarters: Record<Habitat, Quarters>
 ): (oxygen: number) => Nitrified {
   const hourWater: HourWater = {
     freeShare: unionizedAmmoniaFraction(ph, temperature),
     nitrousAcid: nitrousAcidPpm({ nitrite, water, temperature, ph }),
     ph,
   };
-  const ammoniaHalves = AMMONIA_OXIDISERS.map((kind) => totalAmmoniaHalfSaturation(kind, ph, temperature, config));
+  const ammoniaHalves = AMMONIA_OXIDISERS.map((kind) => totalAmmoniaHalfSaturation(kind, ph, temperature));
   const nitriteHalves = [
-    config.nob.halfSaturation,
-    ...AMMONIA_OXIDISERS.map((kind) => (config[kind] as NitrifierTraits).nitriteHalfSaturation ?? 0),
+    NITRIFIER_TRAITS.nob.halfSaturation,
+    ...AMMONIA_OXIDISERS.map((kind) => (NITRIFIER_TRAITS[kind] as NitrifierTraits).nitriteHalfSaturation ?? 0),
   ];
   const vigour = mapHabitats((habitat): Vigour => {
     const { ceiling, flow, rot = restful } = quarters[habitat];
     const working = (kind: Nitrifier, guild: Guild): number =>
       colonies[COLONY_KEYS[habitat][kind]] * accessibleShare(guildIn(colonies, guild, habitat), ceiling);
     const maximum = (kind: Nitrifier, guild: Guild): number =>
-      colonyMaximum(kind, working(kind, guild), temperature, config) * besideAcid(kind, hourWater, config);
-    const upkeep = (guild: Guild): number => colonyUpkeep(sum(KINDS[guild].map((kind) => working(kind, guild))), temperature, config);
+      colonyMaximum(kind, working(kind, guild), temperature) * besideAcid(kind, hourWater);
+    const upkeep = (guild: Guild): number => colonyUpkeep(sum(KINDS[guild].map((kind) => working(kind, guild))), temperature);
     return {
       flow,
       oxidisers: AMMONIA_OXIDISERS.map((kind) => maximum(kind, 'aob')),
@@ -679,7 +659,7 @@ function nitrifying(
   return (oxygen) => {
     const inside = mapHabitats(() => oxygen);
     const hourIn = (habitat: Habitat, tank: Substrates): HabitatHour => {
-      const hour = habitatHour(vigour[habitat], tank, oxygen, hourWater, config, inside[habitat]);
+      const hour = habitatHour(vigour[habitat], tank, oxygen, hourWater, inside[habitat]);
       inside[habitat] = hour.oxygen;
       return hour;
     };
@@ -729,19 +709,18 @@ export function colonyRates(
   kind: Nitrifier,
   temperature: number,
   oxygen: number,
-  inhibitors: Inhibitors = UNINHIBITED,
-  config: NitrogenCycleConfig = nitrogenCycleDefaults
+  inhibitors: Inhibitors = UNINHIBITED
 ): ColonyRates {
   const { tau, supply } = nitrifierPace(temperature);
-  const alive = survivalOxygenFactor(oxygen, config);
+  const alive = survivalOxygenFactor(oxygen);
   return {
     growthRate:
-      config[kind].growthRate *
+      NITRIFIER_TRAITS[kind].growthRate *
       supply *
-      nitrifierOxygenFactor(kind, oxygen, config) *
-      nitrifierGrowthInhibition(kind, inhibitors, config),
-    deathRate: (config.bacteriaDeathRate * alive + config.anoxicDeathRate * (1 - alive)) * tau,
-    anoxicDeathRate: config.anoxicDeathRate * tau,
+      nitrifierOxygenFactor(kind, oxygen) *
+      nitrifierGrowthInhibition(kind, inhibitors),
+    deathRate: (BACTERIA_DEATH_RATE * alive + ANOXIC_DEATH_RATE * (1 - alive)) * tau,
+    anoxicDeathRate: ANOXIC_DEATH_RATE * tau,
   };
 }
 
@@ -756,10 +735,9 @@ export function sustainedColony(
   oxygen: number,
   maxPopulation: number,
   inhibitors: Inhibitors = UNINHIBITED,
-  shedRate = 0,
-  config: NitrogenCycleConfig = nitrogenCycleDefaults
+  shedRate = 0
 ): number {
-  const { growthRate, deathRate } = colonyRates(kind, temperature, oxygen, inhibitors, config);
+  const { growthRate, deathRate } = colonyRates(kind, temperature, oxygen, inhibitors);
   const lossRate = deathRate + shedRate;
   return growthRate > lossRate ? maxPopulation * (1 - lossRate / growthRate) : 0;
 }
@@ -800,10 +778,9 @@ export function colonyHour(
   { oxygen, inhibitors, utilization }: Pick<Nitrified, 'oxygen' | 'inhibitors' | 'utilization'>,
   colonies: Colonies,
   quarters: Record<Habitat, Quarters>,
-  { water, temperature }: Pick<NitrifierWater, 'water' | 'temperature'>,
-  config: NitrogenCycleConfig = nitrogenCycleDefaults
+  { water, temperature }: Pick<NitrifierWater, 'water' | 'temperature'>
 ): ColonyHour[] {
-  const seeding = calculateSeeding(water, config);
+  const seeding = calculateSeeding(water);
   return GUILDS.flatMap((guild) => {
     const kinds = KINDS[guild];
     const held = mapHabitats((habitat) => guildIn(colonies, guild, habitat));
@@ -812,7 +789,7 @@ export function colonyHour(
     const shed = kinds.map((kind) =>
       mapHabitats(
         (habitat) =>
-          colonies[COLONY_KEYS[habitat][kind]] * share[habitat] * config.detachmentRate * shear(quarters[habitat], config)
+          colonies[COLONY_KEYS[habitat][kind]] * share[habitat] * DETACHMENT_RATE * shear(quarters[habitat])
       )
     );
     const adrift = shed.map((each) => seeding + sum(Object.values(each)));
@@ -828,7 +805,7 @@ export function colonyHour(
           ...calculateColonyFlows(
             colonies[key],
             utilization[kind][habitat],
-            colonyRates(kind, temperature, oxygen[habitat], inhibitors[habitat], config),
+            colonyRates(kind, temperature, oxygen[habitat], inhibitors[habitat]),
             quarters[habitat].ceiling,
             held[habitat] - colonies[key]
           ),
@@ -849,15 +826,31 @@ const nitrifierWater = (resources: Resources): NitrifierWater => ({
 /** `nitrify` on a whole tank as it stands. */
 export const nitrifyTank = (
   state: SimulationState,
-  config: TunableConfig,
   oxygen: number,
-  quarters = colonyQuarters(state, config)
-): Nitrified => nitrify(nitrifierWater(state.resources), state.resources, quarters, oxygen, config.nitrogenCycle);
+  quarters = colonyQuarters(state)
+): Nitrified => nitrify(nitrifierWater(state.resources), state.resources, quarters, oxygen);
+
+/**
+ * The hour of the tank's nitrifiers once its ammonia has come to rest: `load` mg
+ * of it arriving each hour, and standing at the level where they take just that.
+ * They have to be able to, or it never does.
+ */
+export function nitrifyAtRest(state: SimulationState, load: number, oxygen: number): Nitrified {
+  const quarters = colonyQuarters(state);
+  return consistentHour(
+    0,
+    (standing) => ({
+      standing,
+      ...nitrifyTank({ ...state, resources: { ...state.resources, ammonia: standing + load } }, oxygen, quarters),
+    }),
+    ({ standing, ammoniaConsumed }) => standing + load - ammoniaConsumed,
+    () => load
+  );
+}
 
 /** What the tank's nitrifiers do to it over this `hour` of theirs, in these `quarters`. */
 export function nitrification(
   state: SimulationState,
-  config: TunableConfig,
   hour: Nitrified,
   quarters: Record<Habitat, Quarters>
 ): Effect[] {
@@ -878,7 +871,7 @@ export function nitrification(
     push('nitrogen-cycle-nob', 'oxygen', -getPpm(oxygen.nob, resources.water), habitat);
   }
 
-  for (const { key, growth, death, drift } of colonyHour(hour, resources, quarters, resources, config.nitrogenCycle)) {
+  for (const { key, growth, death, drift } of colonyHour(hour, resources, quarters, resources)) {
     push('nitrogen-cycle-growth', key, growth);
     push('nitrogen-cycle-death', key, -death);
     push('nitrogen-cycle-drift', key, drift);

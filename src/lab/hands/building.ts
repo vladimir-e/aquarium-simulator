@@ -7,7 +7,6 @@ import {
   placeHardscape,
   rescape,
   settlePassiveResources,
-  DEFAULT_CONFIG,
   HARDSCAPE_SURFACE,
   SUBSTRATE_SURFACE_PER_LITER,
   type HardscapeType,
@@ -68,7 +67,7 @@ function refit({ equipment, environment, resources, rng }: SimulationState, gall
     },
     rng.seed
   );
-  return settlePassiveResources(fresh, DEFAULT_CONFIG.optics);
+  return settlePassiveResources(fresh);
 }
 
 const pieceName = ({ equipment }: SimulationState, id: string): string => {

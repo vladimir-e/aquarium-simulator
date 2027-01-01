@@ -117,7 +117,6 @@ export default defineConfig({
         {
           label: 'Reference',
           items: [
-            { label: 'Tunables', link: '/reference/tunables/' },
             { label: 'Presets', link: '/reference/presets/' },
             { label: 'Public API', link: '/reference/public-api/' },
           ],

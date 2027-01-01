@@ -25,9 +25,6 @@ import type { ActionResult, WaterChangeAction } from './types.js';
  */
 export type WaterChangeAmount = number;
 
-/** Preset step buttons shown in the UI. Not a constraint on the action itself. */
-export const WATER_CHANGE_AMOUNTS: readonly number[] = [0.1, 0.25, 0.5, 0.9];
-
 /**
  * Perform a water change: remove old water (with dissolved compounds)
  * and replace with fresh tap water at tap temperature.

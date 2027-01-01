@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { DEFAULT_CONFIG, frySize } from '../../index.js';
+import { applyAction, frySize, type FishSpecies } from '../../index.js';
 import { freshTank } from '../grow/fresh.js';
 import { handled } from '../tank/tank.js';
 import type { HandId, LabTank, Reach } from '../terms.js';
@@ -14,11 +14,10 @@ import { dueIn, lifeOf, live, type Life } from './keeping.js';
 import { titleOf } from './record.js';
 
 it('fish go in at the age the engine’s shop sells them at', () => {
-  const start = HANDS.addFish.start(tankOf({}), { schedule: [] }) as object;
-  const after = reached(tankOf({}), { hand: 'addFish', settings: start });
-  const days = after.fish[0]!.age / 24;
-  const { shopAgeDays } = DEFAULT_CONFIG.livestock;
-  expect(Math.abs(days - shopAgeDays) / shopAgeDays).toBeLessThan(0.1);
+  const empty = tankOf({});
+  const settings = HANDS.addFish.start(empty, { schedule: [] }) as { species: FishSpecies };
+  const bought = applyAction(empty, { type: 'addFish', species: settings.species }).state;
+  expect(reached(empty, { hand: 'addFish', settings }).fish[0]!.age).toBe(bought.fish[0]!.age);
 });
 
 const optionsOf = (control: Control<object>): object[] => {
@@ -127,7 +126,7 @@ describe('a hand laid on a tank', () => {
     let { state } = life;
     look(state, 0);
     while (still.size > 0 && state.tick < tick + HOURS_AHEAD) {
-      ({ state } = live({ ...life, state }, { untilTick: state.tick + STRETCH, observe: (at) => look(at, at.tick - tick) }));
+      ({ state } = live({ ...life, state }, { untilTick: state.tick + STRETCH, observe: ({ after }) => look(after, after.tick - tick) }));
     }
     return [...ids].filter((id) => !still.has(id));
   }
@@ -150,7 +149,7 @@ describe('a hand laid on a tank', () => {
     const shown = forecast(lifeOf(handled(tank, reach)));
     const hours = [readAll(handled(tank, reach).state)];
     const lab = labWith(tank, (life, untilTick) => {
-      const run = live(life, { untilTick, observe: (state) => hours.push(readAll(state)) });
+      const run = live(life, { untilTick, observe: ({ after }) => hours.push(readAll(after)) });
       return Promise.resolve({ ...run, hour: TANK.hour!, days: noDays(), hours: [] });
     });
     lab.getState().act(ID, reach);

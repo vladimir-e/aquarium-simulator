@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_CONFIG } from '../../index.js';
 import { KEEPER_HOUR, SAMPLE_HOUR, doChore, historyOf, type Chore, type ScheduleEntry } from '../../keeper/index.js';
 import { PRESETS } from '../../presets/index.js';
 import { freshTank } from '../grow/fresh.js';
@@ -28,7 +27,7 @@ describe('the record', () => {
   it('claims nothing its record no longer reaches', () => {
     const tank = freshTank(FED);
     const later = { ...tank.state, tick: tank.state.tick + 70 * 24 };
-    expect(lastDone({ ...tank, state: later, history: historyOf(later, DEFAULT_CONFIG) }, 'feed')).toBeNull();
+    expect(lastDone({ ...tank, state: later, history: historyOf(later) }, 'feed')).toBeNull();
   });
 
   it('holds what a hand did beside what the keeper did, by the hour', async () => {
@@ -54,7 +53,7 @@ describe('the record', () => {
       if (device === 'lid') continue;
       const { equipment } = TANK.state;
       const state = { ...TANK.state, equipment: { ...equipment, [device]: { ...equipment[device], enabled: true } } };
-      const { message } = doChore(state, { type: 'switchOff', device }, DEFAULT_CONFIG);
+      const { message } = doChore(state, { type: 'switchOff', device });
       const history = { ...TANK.history, chores: [{ tick: 0, type: 'switchOff' as const, message }] };
       expect(deedsOf({ history, done: [] })[0]!.hand).toBe(device);
     }

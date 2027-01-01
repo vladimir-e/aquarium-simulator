@@ -3,22 +3,15 @@ import { COLONY_SPECIES_DATA } from '../../simulation/livestock/colonies/species
 import { isStockableSize, unstockableSizeMessage } from '../../simulation/livestock/create-fish.js';
 import { PLANT_SPECIES_DATA } from '../../simulation/plants/species.js';
 import { HARDSCAPE_SURFACE } from '../../simulation/equipment/hardscape.js';
-import type { TunableConfig } from '../../simulation/config/index.js';
 import type { Chore, Schedule } from '../../keeper/index.js';
-import { applyConfigSet } from '../config-set.js';
 import { PLANTING_SIZE, emptyTank, injected, lit, colony, fish, plant, type Recipe } from '../../presets/authoring.js';
 import { LITERS_PER_GALLON, toCelsius } from '../units.js';
 import { parseScheduleFlag, SCHEDULE_FLAG_NAMES, withEvent, withOverride, withVacuum } from './schedule-flags.js';
 import { stockingOf, type Setup } from './setups.js';
 
-export interface Tank {
-  setup: Setup;
-  config: TunableConfig;
-}
-
 export interface Tweak {
   text: string;
-  apply: (tank: Tank) => Tank;
+  apply: (setup: Setup) => Setup;
 }
 
 export const TWEAK_FLAGS = [
@@ -36,7 +29,6 @@ export const TWEAK_FLAGS = [
   'room-co2',
   'room-humidity',
   'heater',
-  'set',
   'uncycled',
   'rescape',
   'heater-off',
@@ -95,20 +87,16 @@ export const warn = (text: string): void => {
   process.stderr.write(`warning: ${text}\n`);
 };
 
-const onSetup =
-  (change: (setup: Setup) => Setup) =>
-  ({ setup, config }: Tank): Tank => ({ setup: change(setup), config });
-
 /** A tweak to how the tank came to be: it is grown again, under the change. */
 const onRecipe = (change: (recipe: Recipe, name: string) => Recipe): Tweak['apply'] =>
-  onSetup((setup) => ({ ...setup, recipe: change(setup.recipe, setup.name) }));
+  (setup) => ({ ...setup, recipe: change(setup.recipe, setup.name) });
 
 const onKit = (kit: (tank: Recipe['tank'], name: string) => Partial<Recipe['tank']>): Tweak['apply'] =>
   onRecipe((recipe, name) => ({ ...recipe, tank: { ...recipe.tank, ...kit(recipe.tank, name) } }));
 
 /** A tweak to who looks after it: the tank opened is the same one. */
 const onSchedule = (change: (schedule: Schedule, name: string) => Schedule): Tweak['apply'] =>
-  onSetup((setup) => ({ ...setup, keeper: { ...setup.keeper, schedule: change(setup.keeper.schedule, setup.name) } }));
+  (setup) => ({ ...setup, keeper: { ...setup.keeper, schedule: change(setup.keeper.schedule, setup.name) } });
 
 const onDay = (on: number, action: Chore): Tweak['apply'] => onSchedule((schedule) => withEvent(schedule, { on, action }));
 
@@ -230,15 +218,8 @@ function tweakApply(flag: string, value: string | undefined): Tweak['apply'] {
         heater: { enabled: true, targetTemperature, wattage: heater?.wattage ?? tankCapacity * HEATER_WATTS_PER_LITER },
       }));
     }
-    case 'set': {
-      const eq = (value ?? '').indexOf('=');
-      if (eq <= 0) throw new Error(`set takes <dotted.path>=<value>, got "${value ?? ''}".`);
-      const path = value!.slice(0, eq);
-      const raw = value!.slice(eq + 1);
-      return ({ setup, config }) => ({ setup, config: applyConfigSet(config, path, raw) });
-    }
     case 'uncycled':
-      return onSetup((setup) => ({ ...setup, uncycled: true }));
+      return (setup) => ({ ...setup, uncycled: true });
     case 'rescape': {
       if (value === undefined) throw new Error('--rescape takes the day to rescape on, e.g. --rescape=30.');
       return onDay(count(value, 'rescape day'), { type: 'rescape' });
@@ -299,10 +280,10 @@ export function parseTweak(flag: string, value: string | undefined): Tweak {
   return { text: value === undefined ? `--${flag}` : `--${flag}=${value}`, apply: tweakApply(flag, value) };
 }
 
-/** The tank every tweak leaves, warned about once they have all landed, whatever order they came in. */
-export function applyTweaks(tank: Tank, tweaks: readonly Tweak[]): Tank {
-  const tweaked = tweaks.reduce((t, tweak) => tweak.apply(t), tank);
-  const { name, recipe, keeper } = tweaked.setup;
+/** The setup every tweak leaves, warned about once they have all landed, whatever order they came in. */
+export function applyTweaks(setup: Setup, tweaks: readonly Tweak[]): Setup {
+  const tweaked = tweaks.reduce((s, tweak) => tweak.apply(s), setup);
+  const { name, recipe, keeper } = tweaked;
   const does = (...types: Chore['type'][]): boolean => keeper.schedule.some(({ action }) => types.includes(action.type));
   const { hardscape, filter } = emptyTank(recipe).equipment;
   const planted = recipe.life.some(({ action }) => action.type === 'addPlant');

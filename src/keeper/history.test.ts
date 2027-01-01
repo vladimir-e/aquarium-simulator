@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
 import {
-  DEFAULT_CONFIG,
   applyAction,
   coverage,
   createLog,
@@ -13,14 +12,13 @@ import {
 import { KEEPER_HOUR, historyOf, joinHistory, lastSamples, runForward, type History, type Schedule, type Tallies } from './index.js';
 import { READINGS, READING_IDS } from '../readings/index.js';
 
-const config = DEFAULT_CONFIG;
 const empty = createSimulation({ tankCapacity: 60 }, 1);
 const add = (state: SimulationState, species: 'neon_tetra' | 'guppy'): SimulationState =>
   applyAction(state, { type: 'addFish', species }).state;
 const neons = add(add(empty, 'neon_tetra'), 'neon_tetra');
 
 const hourly = (start: SimulationState, schedule: Schedule, untilTick: number): { state: SimulationState; history: History } =>
-  runForward(start, { keeper: { schedule }, config, untilTick, sampleEvery: 1 });
+  runForward(start, { keeper: { schedule }, untilTick, sampleEvery: 1 });
 
 const eveningOf = (day: number): number => (day - 1) * 24 + KEEPER_HOUR;
 
@@ -36,7 +34,7 @@ describe('a history', () => {
   it('has a value of every reading at every sample, the last of them the tank’s own', () => {
     for (const id of READING_IDS) {
       expect(history.readings[id]).toHaveLength(history.ticks.length);
-      expect(history.readings[id].at(-1)).toBe(READINGS[id].read(state, config));
+      expect(history.readings[id].at(-1)).toBe(READINGS[id].read(state));
     }
     expect(history.alive).toEqual({ neon_tetra: history.ticks.map(() => 2) });
   });
@@ -77,8 +75,8 @@ describe('joining histories', () => {
 
   it('reads a tick both sampled as the later has it, and adds up what was done', () => {
     const before = hourly(neons, [], 3);
-    const { state } = applyAction(before.state, { type: 'waterChange', amount: 0.5 }, config);
-    const changed = joinHistory(before.history, historyOf(state, config, state.logs.slice(before.state.logs.length)));
+    const { state } = applyAction(before.state, { type: 'waterChange', amount: 0.5 });
+    const changed = joinHistory(before.history, historyOf(state, state.logs.slice(before.state.logs.length)));
 
     expect(changed.ticks).toEqual([1, 2, 3]);
     expect(changed.readings.tan).toEqual([...before.history.readings.tan.slice(0, 2), READINGS.tan.read(state)]);
@@ -96,9 +94,9 @@ describe('joining histories', () => {
     const { state: stood, history } = hourly(empty, [], 1);
     const added = add(stood, 'neon_tetra');
     const removed = applyAction(added, { type: 'removeFish', fishId: added.fish[0]!.id }).state;
-    const during = joinHistory(history, historyOf(added, config));
+    const during = joinHistory(history, historyOf(added));
     expect(during.alive).toEqual({ neon_tetra: [1] });
-    expect(joinHistory(during, historyOf(removed, config)).alive).toEqual({});
+    expect(joinHistory(during, historyOf(removed)).alive).toEqual({});
   });
 });
 
@@ -123,7 +121,7 @@ describe('the last samples of a history', () => {
 });
 
 describe('tallies', () => {
-  const tallied = (...logs: LogEntry[]): Tallies => historyOf(empty, config, logs).tallies;
+  const tallied = (...logs: LogEntry[]): Tallies => historyOf(empty, logs).tallies;
 
   it('counts each organism an entry accounts for, one where it names no count', () => {
     expect(

@@ -13,7 +13,7 @@ Review the documentation in @docs-site/src/content/docs/ against the implementat
 - Behaviour the code has that no page describes
 - Pages describing behaviour the code no longer has, or never had
 - Status rows naming a mechanic that has since been renamed or removed
-- Constants and bands quoted on a page that no longer match `src/simulation/config/`
+- Constants and bands quoted on a page that no longer match the code: constants live beside their systems in `src/simulation/`, bands in `src/readings/`
 
 **What NOT to do:**
 - Never add roadmap items, "not yet built" markers or planned features — absence goes in a Status row badged `missing`, or nowhere

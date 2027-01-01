@@ -11,6 +11,13 @@ import {
   metabolicRateUnits,
   saturationIrradiance,
   shedShare,
+  SATURATION_IRRADIANCE_FACTOR,
+  FLORA_MAX_SHEDDING_RATE,
+  FLORA_STARVATION_SEVERITY,
+  DROOP_EDGE,
+  NUTRIENT_DEFICIENCY_SEVERITY,
+  CO2_BENEFIT_PEAK,
+  FLORA_REPAIR,
   type FloraVitalityInput,
 } from './flora.js';
 import { BAND_EDGE_LOSS, monodFactor, REFERENCE_TEMPERATURE } from '../core/kinetics.js';
@@ -18,13 +25,10 @@ import { floraNutrients, floraOrganics, stocked } from './flora-budget.js';
 import { plantParams } from '../flora/params.js';
 import { addOrganics } from '../core/organics.js';
 import { parHoursToDli } from '../equipment/light.js';
-import { plantsDefaults } from '../config/plants.js';
 import { PLANT_SPECIES_DATA, plantTraits, type PlantSpecies } from '../plants/species.js';
 import { ALGAE } from '../algae/traits.js';
 import { getKhMass } from '../resources/helpers.js';
 import { createSimulation } from '../state.js';
-
-const config = plantsDefaults;
 const ROSTER = Object.keys(PLANT_SPECIES_DATA) as PlantSpecies[];
 
 describe('saturationIrradiance', () => {
@@ -32,18 +36,15 @@ describe('saturationIrradiance', () => {
     for (const one of ROSTER) {
       for (const other of ROSTER) {
         if (PLANT_SPECIES_DATA[one].tolerableLight[0] < PLANT_SPECIES_DATA[other].tolerableLight[0]) {
-          expect(saturationIrradiance(plantTraits(one), config)).toBeLessThan(saturationIrradiance(plantTraits(other), config));
+          expect(saturationIrradiance(plantTraits(one))).toBeLessThan(saturationIrradiance(plantTraits(other)));
         }
       }
     }
   });
 
-  it('is the tuned multiple of the low end of the band, for a bloom as for a plant', () => {
-    const at = (saturationIrradianceFactor: number): number =>
-      saturationIrradiance(plantTraits('java_fern'), { ...config, saturationIrradianceFactor });
-    expect(at(3)).toBeCloseTo(2 * at(1.5), 10);
+  it('is one multiple of the low end of the band, for a bloom as for a plant', () => {
     for (const traits of Object.values(ALGAE)) {
-      expect(saturationIrradiance(traits, config)).toBe(config.saturationIrradianceFactor * traits.lowLight);
+      expect(saturationIrradiance(traits)).toBe(SATURATION_IRRADIANCE_FACTOR * traits.lowLight);
     }
   });
 });
@@ -106,45 +107,46 @@ describe('metabolicRateUnits', () => {
 });
 
 describe('shedShare', () => {
-  it('is nothing at full condition and maxSheddingRate at 0', () => {
-    expect(shedShare(100, config)).toBe(0);
-    expect(shedShare(0, config)).toBe(config.maxSheddingRate);
+  const RATE = 0.02;
+
+  it('is nothing at full condition and its whole rate at 0', () => {
+    expect(shedShare(100, RATE)).toBe(0);
+    expect(shedShare(0, RATE)).toBe(RATE);
   });
 
   it('follows the cube of the condition deficit', () => {
-    expect(shedShare(50, config)).toBeCloseTo(shedShare(0, config) / 8, 12);
-    expect(shedShare(90, config)).toBeCloseTo(shedShare(0, config) / 1000, 12);
+    expect(shedShare(50, RATE)).toBeCloseTo(shedShare(0, RATE) / 8, 12);
+    expect(shedShare(90, RATE)).toBeCloseTo(shedShare(0, RATE) / 1000, 12);
   });
 
   it('leaves a flora merely short of food losing a thousandth of what a melting one does', () => {
-    expect(shedShare(80, config) / shedShare(0, config)).toBeLessThan(0.01);
+    expect(shedShare(80, RATE) / shedShare(0, RATE)).toBeLessThan(0.01);
   });
 
   it('is smooth in condition: no step anywhere, and flat as it leaves 100', () => {
-    const top = config.maxSheddingRate;
-    let previous = shedShare(100, config);
+    let previous = shedShare(100, RATE);
     for (let condition = 99.9; condition > 0; condition -= 0.1) {
-      const now = shedShare(condition, config);
+      const now = shedShare(condition, RATE);
       expect(now).toBeGreaterThan(previous);
-      expect(now - previous).toBeLessThan(top * 0.0031);
+      expect(now - previous).toBeLessThan(RATE * 0.0031);
       previous = now;
     }
-    expect(shedShare(99.9, config) / top).toBeLessThan(1e-5);
+    expect(shedShare(99.9, RATE) / RATE).toBeLessThan(1e-5);
   });
 });
 
 describe('loseFlora', () => {
-  const p = plantParams('java_fern', config);
+  const p = plantParams('java_fern');
   const budget = stocked(2, p);
 
   it('sheds nothing at full condition and its shedShare of the structure below it', () => {
-    expect(loseFlora(budget, p, 100, config).shed.grams).toBe(0);
-    const loss = loseFlora(budget, p, 50, config);
-    expect(loss.survivor!.structure).toBeCloseTo(2 * (1 - shedShare(50, config)), 15);
+    expect(loseFlora(budget, p, 100).shed.grams).toBe(0);
+    const loss = loseFlora(budget, p, 50);
+    expect(loss.survivor!.structure).toBeCloseTo(2 * (1 - shedShare(50, FLORA_MAX_SHEDDING_RATE)), 15);
   });
 
   it('sinks whole cells: their share of every pool, stores with it', () => {
-    const { survivor, settled, shed } = loseFlora(budget, p, 100, config, 0.25);
+    const { survivor, settled, shed } = loseFlora(budget, p, 100, 0.25);
     expect(shed.grams).toBe(0);
     expect(settled.grams).toBeCloseTo(0.25 * floraOrganics(budget), 12);
     expect(settled.nutrients.nitrate).toBeCloseTo(0.25 * floraNutrients(budget, p).nitrate, 12);
@@ -152,7 +154,7 @@ describe('loseFlora', () => {
   });
 
   it('kills at condition 0, leaving every gram and every store as waste', () => {
-    const loss = loseFlora(budget, p, 0, config);
+    const loss = loseFlora(budget, p, 0);
     const lost = addOrganics(loss.shed, loss.died);
     expect(loss.survivor).toBeNull();
     expect(lost.grams).toBeCloseTo(budget.structure + budget.reserve + budget.offshootBuffer, 12);
@@ -167,7 +169,6 @@ describe('the channels a plant and a bloom share', () => {
   const input = (overrides: Partial<FloraVitalityInput> = {}): FloraVitalityInput => ({
     traits: plantTraits('amazon_sword'),
     resources,
-    plantsConfig: config,
     wellFed: 1,
     droop: 1,
     fullDroop: 1,
@@ -180,24 +181,24 @@ describe('the channels a plant and a bloom share', () => {
 
   it('charges starvation in proportion to the share of upkeep unpaid', () => {
     expect(amount(floraStressors(input()), 'starvation')).toBe(0);
-    expect(amount(floraStressors(input({ starvation: 0.4 })), 'starvation')).toBeCloseTo(0.4 * config.starvationSeverity, 15);
+    expect(amount(floraStressors(input({ starvation: 0.4 })), 'starvation')).toBeCloseTo(0.4 * FLORA_STARVATION_SEVERITY, 15);
   });
 
   it('charges nutrient deficiency on the Droop limit under its edge’s share of full stores’, linear to full at an empty store', () => {
     const full = 0.8;
-    const edge = config.droopEdge * full;
+    const edge = DROOP_EDGE * full;
     const charged = (droop: number): number => amount(floraStressors(input({ droop, fullDroop: full })), 'nutrients');
     expect(charged(full)).toBe(0);
     expect(charged(edge)).toBe(0);
-    expect(charged(edge / 2)).toBeCloseTo(config.nutrientDeficiencySeverity / 2, 15);
-    expect(charged(0)).toBeCloseTo(config.nutrientDeficiencySeverity, 15);
+    expect(charged(edge / 2)).toBeCloseTo(NUTRIENT_DEFICIENCY_SEVERITY / 2, 15);
+    expect(charged(0)).toBeCloseTo(NUTRIENT_DEFICIENCY_SEVERITY, 15);
   });
 
   it('earns on reserve density and the share of its full stores’ Droop limit, and CO₂ on the feeder’s own half-saturation', () => {
     const acid = { ...resources, kh: -1e15 };
     const earned = (overrides: Partial<FloraVitalityInput>): number =>
       amount(floraBenefits(input({ resources: acid, ...overrides })), 'co2');
-    expect(earned({})).toBeCloseTo(config.co2BenefitPeak * monodFactor(4, 3), 12);
+    expect(earned({})).toBeCloseTo(CO2_BENEFIT_PEAK * monodFactor(4, 3), 12);
     expect(earned({ wellFed: 0.5, droop: 0.6 })).toBeCloseTo(earned({}) * 0.5 * 0.6, 12);
     for (const full of [0.57, 0.73]) {
       expect(earned({ droop: full, fullDroop: full })).toBeCloseTo(earned({}), 12);
@@ -223,20 +224,20 @@ describe('the channels a plant and a bloom share', () => {
 
 describe('floraRepair', () => {
   it('paces a flora’s repair by its own growth rate, keeping the price', () => {
-    const slow = floraRepair(plantTraits('anubias'), plantsDefaults);
-    const quick = floraRepair(plantTraits('monte_carlo'), plantsDefaults);
-    expect(slow.healingRate).toBeCloseTo(plantsDefaults.healingRate * PLANT_SPECIES_DATA.anubias.growthRate, 12);
+    const slow = floraRepair(plantTraits('anubias'));
+    const quick = floraRepair(plantTraits('monte_carlo'));
+    expect(slow.healingRate).toBeCloseTo(FLORA_REPAIR.healingRate * PLANT_SPECIES_DATA.anubias.growthRate, 12);
     expect(quick.healingRate / slow.healingRate).toBeCloseTo(
       PLANT_SPECIES_DATA.monte_carlo.growthRate / PLANT_SPECIES_DATA.anubias.growthRate,
       12
     );
-    expect(slow.healingCost).toBe(plantsDefaults.healingCost);
+    expect(slow.healingCost).toBe(FLORA_REPAIR.healingCost);
   });
 
   it('mends a bloom faster than any plant on the roster', () => {
     const fastest = Math.max(...Object.values(PLANT_SPECIES_DATA).map((species) => species.growthRate));
-    expect(floraRepair(ALGAE.film, plantsDefaults).healingRate).toBeGreaterThan(
-      floraRepair({ growthRate: fastest }, plantsDefaults).healingRate
+    expect(floraRepair(ALGAE.film).healingRate).toBeGreaterThan(
+      floraRepair({ growthRate: fastest }).healingRate
     );
   });
 });

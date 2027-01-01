@@ -1,5 +1,4 @@
 import { memo, type ReactElement } from 'react';
-import { DEFAULT_CONFIG } from '../../index.js';
 import { READINGS, type ReadingId } from '../../readings/index.js';
 import { isOut, severityOf } from '../bands/bands.js';
 import { GAUGES, gaugeOf, say, sayEdge, type GaugeId } from '../bands/gauges.js';
@@ -150,7 +149,7 @@ export const Section = memo(
   function Section(props: SectionProps): ReactElement {
     const { reading, tank, isLead, doing } = props;
     const { is, why } = WORDS[reading];
-    const isHere = READINGS[reading].read(tank.state, DEFAULT_CONFIG) !== null;
+    const isHere = READINGS[reading].read(tank.state) !== null;
     return (
       <article className="reading" data-place={reading} data-lead={isLead || undefined} data-absent={!isHere || undefined} aria-labelledby={`about-${reading}`}>
         <header>

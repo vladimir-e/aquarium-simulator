@@ -1,6 +1,14 @@
 import type { DebParams } from '../systems/deb.js';
-import { livestockDefaults, type Toxin, type ToxinVector } from '../config/livestock.js';
-import { coldEdge, heatEdge, toxinEdgeFromLC50, type ThermalFigure } from './lethal.js';
+import type { Toxin, ToxinVector } from './toxins.js';
+import {
+  coldEdge,
+  heatEdge,
+  toxinEdgeFromLC50,
+  TOXIN_STRESS_SEVERITY,
+  COLD_STRESS_SEVERITY,
+  HEAT_STRESS_SEVERITY,
+  type ThermalFigure,
+} from './lethal.js';
 import { HOURS_PER_DAY } from '../core/clock.js';
 import { bandThermal, thermalPace, type ThermalPace, type ThermalParams } from '../core/kinetics.js';
 import {
@@ -56,7 +64,7 @@ export type FishBreedingData = {
   guards?: readonly FishSex[];
   /** The male's share of an egg's cost, paid from his own brood buffer for every egg he fathers. */
   maleShare: number;
-  /** Rate, per hour at 20 °C, a female resorbs the eggs she has not laid at; `femaleBufferTurnover` where left out. */
+  /** Rate, per hour at 20 °C, a female resorbs the eggs she has not laid at; `BUFFER_TURNOVER`'s where left out. */
   roeTurnover?: number;
 } & (
   | { mode: 'livebearer' }
@@ -120,14 +128,14 @@ const fromLC50 = (hardiness: number, lc50: Partial<ToxinVector>): Partial<ToxinV
   Object.fromEntries(
     Object.entries(lc50).map(([toxin, level]) => [
       toxin,
-      toxinEdgeFromLC50(level, hardiness, livestockDefaults[`${toxin as Toxin}StressSeverity`]),
+      toxinEdgeFromLC50(level, hardiness, TOXIN_STRESS_SEVERITY[toxin as Toxin]),
     ])
   );
 
 /** A species' own thermal edges, read from the lethal temperatures published for it or for its nearest kin. */
 export const fromLethal = ({ cold, heat }: { cold: ThermalFigure; heat: ThermalFigure }): readonly [number, number] => [
-  coldEdge(cold, livestockDefaults.coldStressSeverity),
-  heatEdge(heat, livestockDefaults.heatStressSeverity),
+  coldEdge(cold, COLD_STRESS_SEVERITY),
+  heatEdge(heat, HEAT_STRESS_SEVERITY),
 ];
 
 /** °C past a neon's hand-set band that the cardinal tetra's LT50s, as read below, stand: how far past its own a species without a figure is given. */

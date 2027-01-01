@@ -12,16 +12,59 @@ import { organicPool, type Effect } from '../core/effects.js';
 import type { Resources, SimulationState } from '../state.js';
 import type { Filter } from '../equipment/filter.js';
 import type { Substrate } from '../equipment/substrate.js';
-import type { TunableConfig } from '../config/index.js';
+import { WASTE_NUTRIENTS } from '../core/nutrients.js';
 import { mapPools, ORGANIC_POOLS, type OrganicPool } from '../resources/types.js';
-import { decompositionDefaults, ROT_ARRHENIUS_TEMP, type DecompositionConfig } from '../config/decomposition.js';
-import { WASTE_NUTRIENTS } from '../config/nutrients.js';
 import { arrheniusFactor, hourlyDraw, hourlyDraws, monodFactor } from '../core/kinetics.js';
 import { C_TO_CO2_MASS_RATIO, C_TO_O2_MASS_RATIO, MG_PER_G } from '../core/chemistry.js';
 import { addOrganics, scaleOrganics, sumOrganics, type Organics } from '../core/organics.js';
 import { filterFlow, mediaVolume } from '../equipment/filter.js';
 import { getPpm } from '../resources/helpers.js';
 import { ammoniaIn, mintAmmonia } from './ammonia.js';
+
+/** T_A of rot, in kelvin: twice as fast at 30 °C as at 20. A mixed microbial community has no optimum inside tank range. */
+export const ROT_ARRHENIUS_TEMP = 6160;
+
+// What the labile share leaves behind: a half-life of two weeks, ten days at
+// 25 °C, the pace a fresh bag of soil's organics run down at.
+const MULM_RATE = Math.LN2 / 340;
+
+/** First-order rate each pool rots at, per hour, at the reference temperature in oxygenated water. */
+export const ROT_RATE: Record<OrganicPool, number> = {
+  // Uneaten flake fouls inside a day: half of it gone in about 20 h, 14 at 25 °C.
+  food: 0.035,
+  // Feces and soft shed tissue are labile: half gone in two days, a day and a half at 25 °C.
+  waste: Math.LN2 / 51,
+  // A body goes in days: half in four, three at 25 °C. Set by hand midway
+  // between large carcasses in lakes and streams, 0.05 to 0.07 a day at 11 °C
+  // or so (Glassic et al. 2023; Weaver et al. 2015), a tenth a day at 20, and the
+  // week to ten days keepers give a small fish in a warm tank.
+  carrion: Math.LN2 / 105,
+  mulm: MULM_RATE,
+  debris: MULM_RATE,
+};
+
+/** Dissolved O2 (mg/L) at which the aerobic path runs at half its rate. */
+// Aerobic heterotrophs are the least oxygen-fussy organisms in the tank —
+// ASM1 carries them at 0.2 mg/L, half the value it gives autotrophs.
+export const ROT_OXYGEN_HALF_SATURATION = 0.2;
+
+/** The anaerobic path's pace as a share of the aerobic one, in water with no oxygen. */
+// Anoxic sediment mineralises detritus several times slower than oxic
+// sediment does: a fifth of the aerobic pace.
+export const ANAEROBIC_SHARE = 0.2;
+
+/** First-order rate, per hour, food and standing waste settle into the bed in still water. */
+export const SETTLING_RATE = 0.1;
+
+/** Tank turnovers per hour at which flow halves settling. */
+// Set by hand, and it decides whether a sunny window goes green: overfed and
+// fertilised, one is 64 % covered inside eight weeks at 2, 39 at 4 and 3 at 8.
+export const SETTLING_HALF_TURNOVER = 4;
+
+/** Share of the food and standing waste a filter traps each time it turns the tank over. */
+// Most droppings lie on the floor and only drift past the intake. Set by hand,
+// so that a canister catches about as much as settles into the bed under it.
+export const TRAPPED_SHARE = 0.005;
 
 type DecomposingTank = Pick<SimulationState, 'resources' | 'equipment' | 'tank'>;
 type SettlingTank = { resources: Pick<Resources, 'water' | 'flow'>; equipment: { substrate: Pick<Substrate, 'type'> } };
@@ -35,21 +78,20 @@ export function rotPace(temperature: number): number {
 /** The rate, per hour, a pool rots at along each path: aerobic on the oxygen there is, anaerobic on the share it leaves. */
 export function rotRates(
   pool: OrganicPool,
-  water: Pick<Resources, 'temperature' | 'oxygen'>,
-  config: DecompositionConfig = decompositionDefaults
+  water: Pick<Resources, 'temperature' | 'oxygen'>
 ): { aerobic: number; anaerobic: number } {
-  const rate = config.rate[pool] * rotPace(water.temperature);
-  const oxic = monodFactor(water.oxygen, config.oxygenHalfSaturation);
-  return { aerobic: rate * oxic, anaerobic: rate * config.anaerobicShare * (1 - oxic) };
+  const rate = ROT_RATE[pool] * rotPace(water.temperature);
+  const oxic = monodFactor(water.oxygen, ROT_OXYGEN_HALF_SATURATION);
+  return { aerobic: rate * oxic, anaerobic: rate * ANAEROBIC_SHARE * (1 - oxic) };
 }
 
 /**
  * The share of what falls to the floor that stays there, droppings and cells
  * alike: a current lifts the rest back into the water, half of it at
- * `settlingHalfTurnover` tank turnovers an hour.
+ * `SETTLING_HALF_TURNOVER` tank turnovers an hour.
  */
-export function lyingShare({ water, flow }: Pick<Resources, 'water' | 'flow'>, config: DecompositionConfig = decompositionDefaults): number {
-  return water > 0 ? 1 / (1 + flow / water / config.settlingHalfTurnover) : 0;
+export function lyingShare({ water, flow }: Pick<Resources, 'water' | 'flow'>): number {
+  return water > 0 ? 1 / (1 + flow / water / SETTLING_HALF_TURNOVER) : 0;
 }
 
 /**
@@ -57,13 +99,13 @@ export function lyingShare({ water, flow }: Pick<Resources, 'water' | 'flow'>, c
  * fall centimetres a second, so no depth holds them up: what paces them is
  * working into the bed. Nothing settles without a bed, or without water.
  */
-export function settlingRate(tank: SettlingTank, config: DecompositionConfig = decompositionDefaults): number {
-  return tank.equipment.substrate.type === 'none' ? 0 : config.settlingRate * lyingShare(tank.resources, config);
+export function settlingRate(tank: SettlingTank): number {
+  return tank.equipment.substrate.type === 'none' ? 0 : SETTLING_RATE * lyingShare(tank.resources);
 }
 
 /** The rate, per hour, the filter strains it out: a share of what each turnover of the tank through it carries past. */
-export function trappingRate({ resources, equipment, tank }: StrainedTank, config: DecompositionConfig = decompositionDefaults): number {
-  return resources.water > 0 ? (config.trappedShare * filterFlow(equipment.filter, tank.capacity)) / resources.water : 0;
+export function trappingRate({ resources, equipment, tank }: StrainedTank): number {
+  return resources.water > 0 ? (TRAPPED_SHARE * filterFlow(equipment.filter, tank.capacity)) / resources.water : 0;
 }
 
 /** The shares of a pool the hour takes along each path — the aerobic rot, the anaerobic rot, settling and the filter — drawing on it together, each first order. */
@@ -81,11 +123,10 @@ const suspended = (pool: OrganicPool): boolean => pool === 'food' || pool === 'w
 export function poolShares(
   pool: OrganicPool,
   water: Pick<Resources, 'temperature' | 'oxygen'>,
-  tank: StrainedTank,
-  config: DecompositionConfig = decompositionDefaults
+  tank: StrainedTank
 ): PoolShares {
-  const { aerobic, anaerobic } = rotRates(pool, water, config);
-  const [settling, trapping] = suspended(pool) ? [settlingRate(tank, config), trappingRate(tank, config)] : [0, 0];
+  const { aerobic, anaerobic } = rotRates(pool, water);
+  const [settling, trapping] = suspended(pool) ? [settlingRate(tank), trappingRate(tank)] : [0, 0];
   const [oxic, anoxic, settled, trapped] = hourlyDraws([aerobic, anaerobic, settling, trapping]);
   return { aerobic: oxic, anaerobic: anoxic, settling: settled, trapping: trapped };
 }
@@ -124,23 +165,22 @@ export function decompose(organics: Organics, shares: PoolShares): PoolHour {
 }
 
 /** mg of O₂ the filter's debris breathes in an hour, by the mg/L of it inside. */
-export function debrisBreath(tank: DecomposingTank, config: DecompositionConfig = decompositionDefaults): (inside: number) => number {
+export function debrisBreath(tank: DecomposingTank): (inside: number) => number {
   const { equipment: { filter: { debris } }, resources: { temperature } } = tank;
   if (debris.carbon <= 0) return () => 0;
-  return (oxygen) => oxygenFor(debris, poolShares('debris', { temperature, oxygen }, tank, config).aerobic);
+  return (oxygen) => oxygenFor(debris, poolShares('debris', { temperature, oxygen }, tank).aerobic);
 }
 
 /** Every pool's hour on water the hour leaves at `oxygen` mg/L, and the filter's media at `inFilter`. */
 export function decomposePools(
   tank: DecomposingTank,
   oxygen: number,
-  inFilter: number,
-  config: DecompositionConfig = decompositionDefaults
+  inFilter: number
 ): Record<OrganicPool, PoolHour> {
   const { temperature } = tank.resources;
   return mapPools((pool) => {
     const reached = pool === 'debris' ? inFilter : oxygen;
-    return decompose(organicPool(tank, pool), poolShares(pool, { temperature, oxygen: reached }, tank, config));
+    return decompose(organicPool(tank, pool), poolShares(pool, { temperature, oxygen: reached }, tank));
   });
 }
 
@@ -174,10 +214,9 @@ export function filterFlush(
 /** mg of the owed oxygen the water pays in an hour it leaves at `oxygen` mg/L: what airless rot leaves is labile, and goes at the pace of waste. */
 export function owedPaid(
   { oxygenOwed, temperature }: Pick<Resources, 'oxygenOwed' | 'temperature'>,
-  oxygen: number,
-  config: DecompositionConfig = decompositionDefaults
+  oxygen: number
 ): number {
-  return oxygenOwed * hourlyDraw(rotRates('waste', { temperature, oxygen }, config).aerobic);
+  return oxygenOwed * hourlyDraw(rotRates('waste', { temperature, oxygen }).aerobic);
 }
 
 function mineralise(part: OrganicPool, organics: Organics, water: number): Effect[] {
@@ -207,9 +246,9 @@ function poolEffects(pool: OrganicPool, { rotted, settled, trapped, oxygen }: Po
 }
 
 /** The hour's rot, the filter's media standing at `inFilter` mg/L of O₂. */
-export function decomposition(state: SimulationState, config: TunableConfig, oxygen: number, inFilter: number): Effect[] {
+export function decomposition(state: SimulationState, oxygen: number, inFilter: number): Effect[] {
   const { water } = state.resources;
-  const hours = decomposePools(state, oxygen, inFilter, config.decomposition);
+  const hours = decomposePools(state, oxygen, inFilter);
   const { septic } = state.equipment.filter;
   const { flushed, held, owed: washedOut } = filterFlush(state, hours.debris);
   const effects = ORGANIC_POOLS.flatMap((pool) => (hours[pool].met.grams > 0 ? poolEffects(pool, hours[pool], water) : []));
@@ -221,7 +260,7 @@ export function decomposition(state: SimulationState, config: TunableConfig, oxy
     if (owed > 0) effects.push({ tier: 'passive', resource: 'oxygenOwed', delta: owed, source: 'airless-rot', part: pool });
   }
 
-  const paid = owedPaid(state.resources, oxygen, config.decomposition);
+  const paid = owedPaid(state.resources, oxygen);
   if (paid > 0) {
     effects.push(
       { tier: 'passive', resource: 'oxygenOwed', delta: -paid, source: 'airless-rot' },

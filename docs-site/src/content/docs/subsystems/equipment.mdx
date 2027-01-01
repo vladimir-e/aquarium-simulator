@@ -34,7 +34,7 @@ instead: heat, water, CO₂, fertiliser, food, or the bed's own organics and nut
 | Air pump sizing | <Badge text="scaffolding" variant="caution" /> | Four capacity bands, not a rate. A 151 L tank gets twice the air of a 150 L one on the far side of the same step. |
 | Air as a flow | <Badge text="settled" variant="success" /> | Every pump running adds its litres an hour, so the same air is worth more in a small tank than in a large one. |
 | Water moved by air | <Badge text="scaffolding" variant="caution" /> | Two hand-set ratios. A sponge's tube lifts several times its air's volume, all of it through the filter; an open stone's plume mostly rolls the water beside it, and a tenth of its air counts as circulation. |
-| Lid | <Badge text="scaffolding" variant="caution" /> | Four hand-set shares of the vapour it passes, outside `config/`, and they reach evaporation only. |
+| Lid | <Badge text="scaffolding" variant="caution" /> | Four hand-set shares of the vapour it passes, and they reach evaporation only. |
 | ATO trigger | <Badge text="scaffolding" variant="caution" /> | A switch at 99 % of capacity that refills to exactly 100 % in a single tick, however far it fell. |
 | The doser | <Badge text="settled" variant="success" /> | A set volume of one fertiliser formula, once a day. The plants fill their stores at their own composition rather than the bottle's ratio ([Plants](/subsystems/plants/#composition)), so the water drifts toward whatever the planting leaves behind. |
 | The feeder | <Badge text="settled" variant="success" /> | A set ration of food, once a day at its hour. What the fish don't eat rots and settles like any other feeding. |
@@ -83,7 +83,7 @@ tank's oxygen than the flow it comes with.
 
 ### Debris
 
-Each turnover of the tank through the filter leaves `trappedShare` of the food
+Each turnover of the tank through the filter leaves `TRAPPED_SHARE` of the food
 and waste hanging in the water in its media, so a canister catches about as much
 as settles into the bed under it. The debris rots there at the mulm's pace, on
 the oxygen the flow brings, which it shares with the bacteria on the media, so a
@@ -141,8 +141,8 @@ The rates live on [Water & gases](/subsystems/water-and-gases/).
 Below setpoint the heater delivers `wattage / water` °C per hour, scaled by the
 same volume term temperature drift uses — which is what makes an underpowered
 heater plateau below its target instead of asymptoting to it. At or above
-setpoint it emits nothing. It reads the shipped temperature constants directly,
-so a tuned volume exponent moves drift but not heating.
+setpoint it emits nothing. It reads drift's own volume constants, so the two scale
+together.
 
 ### Lid and ATO
 
@@ -186,9 +186,9 @@ mg for mg. That last reserve fills back only as far as the bed returns hardness
 it took.
 
 Every bed also holds phosphate: `10` mg per litre of tank on sand, `5` on gravel,
-`200` on aqua soil, and `phosphatePerIron` for each mg of iron in it. Free sites
+`200` on aqua soil, and `PHOSPHATE_PER_IRON` for each mg of iron in it. Free sites
 take it from the water, filled ones give it back, and the two balance at
-`phosphateHalfLoad` over a half-full bed. So soil keeps a fish tank's phosphate
+`PHOSPHATE_HALF_LOAD` over a half-full bed. So soil keeps a fish tank's phosphate
 low for a year or more, and gravel only delays its climb. Dissolved iron rusts out
 of airy water into the bed, or onto a bare floor, half in two days; under water
 with no oxygen it dissolves back, and the phosphate on it comes loose.
@@ -201,24 +201,19 @@ belongs to [Plants](/subsystems/plants/#uptake).
 
 | Stock | Fills it | Drains it | Unit |
 |---|---|---|---|
-| `organicReserve` | A bed swap, at the new type's rate × capacity; food and waste settling in | Rot, at `rate.mulm` — about a 10-day half-life at 25 °C; disturbance, into `waste`; the gravel vac | g, with its content |
+| `organicReserve` | A bed swap, at the new type's rate × capacity; food and waste settling in | Rot, at `ROT_RATE.mulm` — about a 10-day half-life at 25 °C; disturbance, into `waste`; the gravel vac | g, with its content |
 | `khReserve` | A bed swap: `700` mg/L × capacity of aqua soil, none for inert beds; what the bed gives back | Every mg of KH, and of GH, the bed takes out of the water | mg CaCO₃ |
-| `nutrients` | A bed swap: NO₃ · PO₄ · K · Fe at `50` · `5` · `20` · `1` mg/L × capacity of aqua soil, none for inert beds; root tabs; phosphate and iron out of the water | `bedLeakRate` of what remains per tick, into the water, but for the phosphate and iron; root feeders' stores; phosphate as the water runs low of it, iron as it runs low of oxygen | mg of each |
-| `debris` | Food and waste trapped by the flow | Rot, at `rate.debris`; snails and shrimp; a rinse, a media swap, a filter swap | g, with its content |
+| `nutrients` | A bed swap: NO₃ · PO₄ · K · Fe at `50` · `5` · `20` · `1` mg/L × capacity of aqua soil, none for inert beds; root tabs; phosphate and iron out of the water | `BED_LEAK_RATE` of what remains per tick, into the water, but for the phosphate and iron; root feeders' stores; phosphate as the water runs low of it, iron as it runs low of oxygen | mg of each |
+| `debris` | Food and waste trapped by the flow | Rot, at `ROT_RATE.debris`; snails and shrimp; a rinse, a media swap, a filter swap | g, with its content |
 | `septic` | What rots of the debris without air | The flow, next to all of it an hour; opening the filter | g, with its content |
-| `tannins` | A new driftwood piece: `1,700` mg; none for other pieces | `tanninLeachRate` of what remains per tick at the share the pH lets dissociate, out of `kh` | mg CaCO₃ |
+| `tannins` | A new driftwood piece: `1,700` mg; none for other pieces | `TANNIN_LEACH_RATE` of what remains per tick at the share the pH lets dissociate, out of `kh` | mg CaCO₃ |
 | `dosedToday` | Firing the dose | The midnight reset | flag |
 
 Everything else on this page is either recomputed from nothing each tick or
 pushed straight out as an effect. Equipment holds almost no state, which is what
 makes its contribution reversible the instant a fitting is switched off.
 
-## Key tunables
-
-The bed's tunables are listed in the reference under
-[Decomposition](/reference/tunables/#decomposition), [Water chemistry](/reference/tunables/#water-chemistry)
-and [Nutrients](/reference/tunables/#nutrients);
-every other number on this page is a [module constant](/reference/tunables/).
+## Key constants
 
 | Constant | Meaning | Value |
 |---|---|---|
@@ -244,5 +239,5 @@ every other number on this page is a [module constant](/reference/tunables/).
 
 ## Source
 
-`src/simulation/equipment/` for the fittings and the passive-resource
-collection; `src/simulation/config/` for the bed's tunables.
+`src/simulation/equipment/` for the fittings, the passive-resource
+collection and the constants of the bed and the scape.

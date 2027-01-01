@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_CONFIG, applyAction, type SimulationState } from '../../index.js';
+import { applyAction, type SimulationState } from '../../index.js';
 import { carryOn, lifeOf } from '../hands/keeping.js';
 import { gainedIn, lostIn } from '../run/day.js';
 import { carried } from '../tank/tank.js';
@@ -63,7 +63,7 @@ describe('under the engine', () => {
 
   it('fish put in among settled ones do not make them fall', () => {
     expect(course(lived)).not.toBe('falling');
-    let tank = { ...lived, state: [...fishOf(3, 'neon_tetra')].reduce((state, action) => applyAction(state, action, DEFAULT_CONFIG).state, lived.state) };
+    let tank = { ...lived, state: [...fishOf(3, 'neon_tetra')].reduce((state, action) => applyAction(state, action).state, lived.state) };
     for (let hour = 0; hour < 26; hour++) {
       expect(course(tank)).not.toBe('falling');
       tank = on(tank, 1);

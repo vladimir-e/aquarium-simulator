@@ -11,7 +11,7 @@
 import { hourlyDraw, monodFactor, monodUptake } from '../core/kinetics.js';
 import { CH2O_TO_C_MASS_RATIO } from '../core/chemistry.js';
 import { addOrganics, portion, type Organics } from '../core/organics.js';
-import { leastNutrient, mapNutrients, NUTRIENTS, ZERO_NUTRIENTS, type Nutrient, type NutrientVector } from '../config/nutrients.js';
+import { leastNutrient, mapNutrients, NUTRIENTS, ZERO_NUTRIENTS, type Nutrient, type NutrientVector } from '../core/nutrients.js';
 import {
   hourSlices,
   integrateHour,

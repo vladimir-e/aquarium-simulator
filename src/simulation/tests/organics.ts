@@ -1,6 +1,5 @@
 import { expect } from 'vitest';
-import { DEFAULT_CONFIG } from '../config/index.js';
-import { mapNutrients } from '../config/nutrients.js';
+import { mapNutrients } from '../core/nutrients.js';
 import { atRecipe, elements, type OrganicElement, type Organics } from '../core/organics.js';
 import { FISH_COMPOSITION } from '../systems/fish-body.js';
 
@@ -17,7 +16,7 @@ export function organicsCloseTo(expected: Organics, digits = 9): Organics {
 }
 
 /** `grams` of food at the default recipe. */
-export const ofFood = (grams: number): Organics => atRecipe(grams, DEFAULT_CONFIG);
+export const ofFood = (grams: number): Organics => atRecipe(grams);
 
 /** A gram of a fish's composition with every element `times` its own, `e` alone `eTimes`. */
 export function meal(times: number, e?: OrganicElement, eTimes = times): Organics {

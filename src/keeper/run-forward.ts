@@ -1,7 +1,8 @@
-import { tick, type SimulationState, type TunableConfig } from '../simulation/index.js';
+import { passHour, type PassedHour } from '../readings/index.js';
+import { HOURS_PER_DAY, type SimulationState } from '../simulation/index.js';
 import { doChore, switchOn } from './chores.js';
 import { emptyHistory, sampleInto, type History, type Mark } from './history.js';
-import { HOURS_PER_DAY, KEEPER_HOUR, isDue, isOut, isOutage, switchedDevices, type Keeper } from './schedule.js';
+import { KEEPER_HOUR, isDue, isOut, isOutage, switchedDevices, type Keeper } from './schedule.js';
 import { tally } from './tallies.js';
 
 /** Mid-afternoon, lights on — when a keeper reaches for the test kit, before the day's chores. */
@@ -11,9 +12,8 @@ export type RunLength = { days: number; untilTick?: never } | { untilTick: numbe
 
 export type RunOptions = RunLength & {
   keeper: Keeper;
-  config: TunableConfig;
-  /** Called with the tank every hour of the run leaves, the one it starts from left out. */
-  observe?: (state: SimulationState) => void;
+  /** Called with every hour of the run as it passes: the tank before and after it, and what moved. */
+  observe?: (hour: PassedHour) => void;
   /** Hours between the samples the history takes, whole and 1 or more; once a day when left out. `SAMPLE_HOUR` is always among them where the day divides evenly. */
   sampleEvery?: number;
   /** Ticks to sample beside those, the one the run starts from left out. */
@@ -36,7 +36,6 @@ export interface Run {
 export function openKeeper(
   start: SimulationState,
   keeper: Keeper,
-  config: TunableConfig,
   onChore: (mark: Mark, refused: boolean) => void = (): void => {}
 ): (state: SimulationState) => SimulationState {
   const { hour = KEEPER_HOUR } = keeper;
@@ -55,12 +54,12 @@ export function openKeeper(
   return (found) => {
     let state = found;
     for (const device of outages) {
-      if (!state.equipment[device].enabled && !isOut(keeper, device, state.tick, hour)) state = switchOn(state, device, config);
+      if (!state.equipment[device].enabled && !isOut(keeper, device, state.tick, hour)) state = switchOn(state, device);
     }
     for (const entry of keeper.schedule) {
       if (!isDue(entry, state.tick, hour)) continue;
       const { action } = entry;
-      const result = doChore(state, action, config);
+      const result = doChore(state, action);
       const alreadyOut =
         action.type === 'switchOff' && outages.includes(action.device) && !state.equipment[action.device].enabled && isOutage(action.hours);
       const mark = { tick: state.tick, type: action.type, message: result.message };
@@ -77,22 +76,23 @@ export function openKeeper(
  * clock, so a run in two halves lives the same life as one straight through.
  */
 export function runForward(start: SimulationState, options: RunOptions): Run {
-  const { keeper, config, observe, sampleEvery = HOURS_PER_DAY } = options;
+  const { keeper, observe, sampleEvery = HOURS_PER_DAY } = options;
   if (!Number.isInteger(sampleEvery) || sampleEvery < 1) {
     throw new RangeError(`runForward: samples come every so many whole hours, 1 or more, got ${sampleEvery}`);
   }
   const end = options.days === undefined ? options.untilTick : start.tick + options.days * HOURS_PER_DAY;
   const asked = new Set(options.sampleAt);
   const history = emptyHistory();
-  const tend = openKeeper(start, keeper, config, (mark, refused) => {
+  const tend = openKeeper(start, keeper, (mark, refused) => {
     (refused ? history.refusals : history.chores).push(mark);
   });
 
   let state = start;
   while (state.tick < end) {
-    state = tick(tend(state), config);
-    observe?.(state);
-    if (state.tick % sampleEvery === SAMPLE_HOUR % sampleEvery || asked.has(state.tick)) sampleInto(history, state, config);
+    const hour = passHour(state, tend);
+    state = hour.after;
+    observe?.(hour);
+    if (state.tick % sampleEvery === SAMPLE_HOUR % sampleEvery || asked.has(state.tick)) sampleInto(history, state);
   }
   history.tallies = tally(state.logs.slice(start.logs.length), state.tick - start.tick);
   return { state, history };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COLONY_SPECIES, DEFAULT_CONFIG, getMassFromPpm, type LogEntry, type SimulationState } from '../../index.js';
+import { COLONY_SPECIES, getMassFromPpm, type LogEntry, type SimulationState } from '../../index.js';
 import { historyOf, joinHistory, type History } from '../../keeper/index.js';
 import { PRESETS } from '../../presets/index.js';
 import { edgesOf, isOut, limitOf, type Edges } from '../bands/bands.js';
@@ -46,7 +46,7 @@ const holding = (state: SimulationState, resources: Partial<SimulationState['res
 const withNitrite = (ppm: number): SimulationState => holding(NEONS, { nitrite: getMassFromPpm(ppm, NEONS.resources.water) });
 
 /** The record of a tank that stood so at each of these ticks. */
-const recorded = (stands: [tick: number, state: SimulationState][]): History => stands.map(([tick, state]) => historyOf({ ...state, tick }, DEFAULT_CONFIG)).reduce(joinHistory);
+const recorded = (stands: [tick: number, state: SimulationState][]): History => stands.map(([tick, state]) => historyOf({ ...state, tick })).reduce(joinHistory);
 
 describe('the figure furthest out of its band', () => {
   it('is none in a calm tank', () => {

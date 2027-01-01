@@ -11,9 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { applyAction, scaleFlora, sizeOf, type SimulationState } from '../simulation/index.js';
-import { DEFAULT_CONFIG } from '../simulation/config/index.js';
 import { openPreset } from '../presets/index.js';
-import { applyConfigSet } from './config-set.js';
 import { carrySession, changeSession, createSession, loadSession, saveSession, sessionPath } from './session.js';
 import { renderObserve, renderTrace } from './format.js';
 import { parseDuration } from './duration.js';
@@ -43,7 +41,7 @@ export function runSmokeScenario(options: { path?: string; cleanup?: boolean } =
 
   step('new (bare preset)', () => {
     const { state } = openPreset('bare');
-    saveSession(createSession(state, DEFAULT_CONFIG, 'smoke-run'), { path });
+    saveSession(createSession(state, 'smoke-run'), { path });
     if (!existsSync(path)) throw new Error('session file not written');
   });
 
@@ -51,8 +49,7 @@ export function runSmokeScenario(options: { path?: string; cleanup?: boolean } =
     const session = loadSession({ path });
     const { state } = applyAction(
       session.state,
-      { type: 'addPlant', species: 'amazon_sword', initialSize: 50 },
-      session.config
+      { type: 'addPlant', species: 'amazon_sword', initialSize: 50 }
     );
     saveSession(changeSession(session, state), { path });
     if (state.plants.length !== session.state.plants.length + 1) throw new Error('plant not added');
@@ -61,7 +58,7 @@ export function runSmokeScenario(options: { path?: string; cleanup?: boolean } =
   step('add fish (neon tetra)', () => {
     const session = loadSession({ path });
     let state: SimulationState = session.state;
-    for (let i = 0; i < 3; i++) state = applyAction(state, { type: 'addFish', species: 'neon_tetra' }, session.config).state;
+    for (let i = 0; i < 3; i++) state = applyAction(state, { type: 'addFish', species: 'neon_tetra' }).state;
     saveSession(changeSession(session, state), { path });
     if (state.fish.length !== 3) throw new Error('fish not added');
   });
@@ -72,8 +69,7 @@ export function runSmokeScenario(options: { path?: string; cleanup?: boolean } =
     if (!target) throw new Error('no fish to remove');
     const { state } = applyAction(
       session.state,
-      { type: 'removeFish', fishId: target.id },
-      session.config
+      { type: 'removeFish', fishId: target.id }
     );
     saveSession(changeSession(session, state), { path });
     if (state.fish.length !== 2) throw new Error('remove fish no-op');
@@ -81,7 +77,7 @@ export function runSmokeScenario(options: { path?: string; cleanup?: boolean } =
 
   step('feed action', () => {
     const session = loadSession({ path });
-    const { state } = applyAction(session.state, { type: 'feed', amount: 0.5 }, session.config);
+    const { state } = applyAction(session.state, { type: 'feed', amount: 0.5 });
     saveSession(changeSession(session, state), { path });
     if (state.resources.food.grams <= 0) throw new Error('feed had no effect');
   });
@@ -96,7 +92,7 @@ export function runSmokeScenario(options: { path?: string; cleanup?: boolean } =
 
   step('dose action', () => {
     const session = loadSession({ path });
-    const { state } = applyAction(session.state, { type: 'dose', amountMl: 1 }, session.config);
+    const { state } = applyAction(session.state, { type: 'dose', amountMl: 1 });
     saveSession(changeSession(session, state), { path });
   });
 
@@ -104,8 +100,7 @@ export function runSmokeScenario(options: { path?: string; cleanup?: boolean } =
     const session = loadSession({ path });
     const { state } = applyAction(
       session.state,
-      { type: 'waterChange', amount: 0.25 },
-      session.config
+      { type: 'waterChange', amount: 0.25 }
     );
     saveSession(changeSession(session, state), { path });
     if (state.resources.water !== session.state.tank.capacity) {
@@ -115,7 +110,7 @@ export function runSmokeScenario(options: { path?: string; cleanup?: boolean } =
 
   step('topOff action', () => {
     const session = loadSession({ path });
-    const { state } = applyAction(session.state, { type: 'topOff' }, session.config);
+    const { state } = applyAction(session.state, { type: 'topOff' });
     saveSession(changeSession(session, state), { path });
   });
 
@@ -126,24 +121,13 @@ export function runSmokeScenario(options: { path?: string; cleanup?: boolean } =
       ...session.state,
       plants: session.state.plants.map((p) => ({ ...p, budget: scaleFlora(p.budget, 95 / sizeOf(p)) })),
     };
-    const { state } = applyAction(inflated, { type: 'trimPlants', targetSize: 85 }, session.config);
+    const { state } = applyAction(inflated, { type: 'trimPlants', targetSize: 85 });
     saveSession(changeSession(session, state), { path });
   });
 
   step('scrubAlgae action', () => {
     const session = loadSession({ path });
-    applyAction(session.state, { type: 'scrubAlgae' }, session.config);
-  });
-
-  step('config set (decomposition.rate.waste)', () => {
-    const session = loadSession({ path });
-    const raised = session.config.decomposition.rate.waste * 1.1;
-    const next = applyConfigSet(session.config, 'decomposition.rate.waste', String(raised));
-    saveSession({ ...session, config: next }, { path });
-    const reloaded = loadSession({ path });
-    if (JSON.stringify(reloaded.config) !== JSON.stringify(next)) {
-      throw new Error('config did not round-trip');
-    }
+    applyAction(session.state, { type: 'scrubAlgae' });
   });
 
   step('observe renders markdown', () => {

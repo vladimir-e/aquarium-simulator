@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest';
 import { createSimulation, type Clutch, type Resources } from '../state.js';
 import { createRng } from '../core/rng.js';
 import { hourlyDraw } from '../core/kinetics.js';
-import { DEFAULT_CONFIG } from '../config/index.js';
 import { getMassFromPpm } from '../resources/index.js';
 import { debParams, FISH_SPECIES_DATA, incubation, midRangeTemperature, speciesPace, type FishSpecies } from '../livestock/species.js';
 import {
@@ -13,6 +12,7 @@ import {
   eggPredationRate,
   embryoShortfallRate,
   thinClutch,
+  EGG_SENSITIVITY,
 } from './clutch.js';
 import { hatchling, organics } from './deb.js';
 import { waterStressors } from './animal-health.js';
@@ -20,7 +20,6 @@ import { speciesHardiness } from '../livestock/tolerance.js';
 import { waterToxins } from './toxicokinetics.js';
 
 const ROSTER = Object.keys(FISH_SPECIES_DATA) as FishSpecies[];
-const config = DEFAULT_CONFIG.livestock;
 const clean = createSimulation({ tankCapacity: 100, tapKh: 0.5 }).resources;
 const volume = clean.water;
 
@@ -29,7 +28,7 @@ const laid = { species: 'neon_tetra' } as const;
 const neon = speciesHardiness('neon_tetra');
 
 const harmIn = (water: Resources, clutch: Pick<Clutch, 'species' | 'motherId'> = laid, hardiness = neon): number =>
-  eggHarmRate(clutch, hardiness, waterToxins(water), water, volume, config);
+  eggHarmRate(clutch, hardiness, waterToxins(water), water, volume);
 
 describe('eggHarmRate', () => {
   it('is nothing in clean water', () => {
@@ -38,17 +37,17 @@ describe('eggHarmRate', () => {
 
   it('is the fish water channel at the species hardiness, eggSensitivity times as hard, as a share an hour', () => {
     const water = withNitrite(8);
-    const damage = waterStressors(FISH_SPECIES_DATA.neon_tetra, neon, waterToxins(water), water, volume, config).reduce(
+    const damage = waterStressors(FISH_SPECIES_DATA.neon_tetra, neon, waterToxins(water), water, volume).reduce(
       (sum, f) => sum + f.amount,
       0
     );
     expect(damage).toBeGreaterThan(0);
-    expect(harmIn(water)).toBeCloseTo((config.eggSensitivity * damage) / 100, 12);
+    expect(harmIn(water)).toBeCloseTo((EGG_SENSITIVITY * damage) / 100, 12);
   });
 
   it('harms a brood its mother carries as hard as her, at her hardiness', () => {
     const water = withNitrite(8);
-    const damage = waterStressors(FISH_SPECIES_DATA.guppy, speciesHardiness('guppy'), waterToxins(water), water, volume, config).reduce(
+    const damage = waterStressors(FISH_SPECIES_DATA.guppy, speciesHardiness('guppy'), waterToxins(water), water, volume).reduce(
       (sum, f) => sum + f.amount,
       0
     );
@@ -64,24 +63,24 @@ describe('eggHarmRate', () => {
 
 describe('eggPredationRate', () => {
   it('scales with the water the fish clear, per litre of the tank', () => {
-    const one = eggPredationRate(laid, 1, volume, config);
+    const one = eggPredationRate(laid, 1, volume);
     expect(one).toBeGreaterThan(0);
-    expect(eggPredationRate(laid, 3, volume, config)).toBeCloseTo(3 * one, 12);
-    expect(eggPredationRate(laid, 1, 2 * volume, config)).toBeCloseTo(one / 2, 12);
+    expect(eggPredationRate(laid, 3, volume)).toBeCloseTo(3 * one, 12);
+    expect(eggPredationRate(laid, 1, 2 * volume)).toBeCloseTo(one / 2, 12);
   });
 
   it('reaches a clutch in proportion to its exposure, and never a carried one', () => {
-    const open = eggPredationRate(laid, 5, volume, config);
-    expect(eggPredationRate({ species: 'betta' }, 5, volume, config)).toBeCloseTo(
+    const open = eggPredationRate(laid, 5, volume);
+    expect(eggPredationRate({ species: 'betta' }, 5, volume)).toBeCloseTo(
       open * FISH_SPECIES_DATA.betta.breeding.clutchExposure,
       12
     );
-    expect(eggPredationRate({ species: 'guppy', motherId: 'mother' }, 5, volume, config)).toBe(0);
+    expect(eggPredationRate({ species: 'guppy', motherId: 'mother' }, 5, volume)).toBe(0);
   });
 
   it('is nothing without fish or water', () => {
-    expect(eggPredationRate(laid, 0, volume, config)).toBe(0);
-    expect(eggPredationRate(laid, 5, 0, config)).toBe(0);
+    expect(eggPredationRate(laid, 0, volume)).toBe(0);
+    expect(eggPredationRate(laid, 5, 0)).toBe(0);
   });
 });
 

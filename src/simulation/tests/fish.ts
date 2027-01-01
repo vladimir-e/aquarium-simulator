@@ -1,7 +1,7 @@
 import type { Fish, SimulationState } from '../state.js';
 import { stockedBody } from '../livestock/create-fish.js';
 import { debParams } from '../livestock/species.js';
-import { ZERO_TOXINS, type ToxinVector } from '../config/livestock.js';
+import { ZERO_TOXINS, type ToxinVector } from '../livestock/toxins.js';
 import { waterToxins } from '../systems/toxicokinetics.js';
 import { NO_ORGANICS } from '../core/organics.js';
 

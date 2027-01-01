@@ -1,19 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { FISH_SPECIES_DATA, HEALTHY_CONDITION, alertLines } from '../../index.js';
-import { TABLE } from '../../cli/scenarios/readings.js';
+import { edgesFor } from '../../readings/index.js';
 import { fahrenheit } from '../figures.js';
 import { fishOf, tankOf } from '../testing.js';
 import { edgesOf, isOut, kin, limitOf, severityOf, type Severity } from './bands.js';
 import { CONDITIONS, readAll, shown } from './gauges.js';
 
 const NEONS = tankOf({}, ...fishOf(6, 'neon_tetra'));
-const rowOf = (id: string): { band: { green: readonly [number, number]; amber: readonly [number, number] } } => TABLE.find((row) => row.id === id) as never;
 
 describe('the bands of a tank', () => {
-  it('are the table’s, in the unit a figure is shown in', () => {
-    const { oxygen, waste, kh } = edgesOf(NEONS);
-    expect([oxygen!.low!.watch, kh!.low!.watch, kh!.high!.alert]).toEqual([rowOf('o2').band.green[0], rowOf('kh').band.green[0], rowOf('kh').band.amber[1]]);
-    expect((waste!.high!.watch * 1000) / NEONS.tank.capacity).toBeCloseTo(rowOf('waste').band.green[1], 9);
+  it('are the readings’, in the unit a figure is shown in', () => {
+    const [edges, held] = [edgesOf(NEONS), edgesFor(NEONS)];
+    expect([edges.oxygen, edges.waste, edges.level]).toEqual([held.o2, held.waste, held.level]);
+    expect(edges.temperature!.low).toEqual({ watch: fahrenheit(held.temp!.low!.watch), alert: fahrenheit(held.temp!.low!.alert), who: ['neon_tetra'] });
+    expect(edges.weakestFish).toEqual(held.fish_health);
   });
 
   it('alert where the engine does, with the most sensitive animal', () => {

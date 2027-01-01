@@ -3,7 +3,6 @@ import { produce } from 'immer';
 import { applyAction } from './index.js';
 import { createSimulation, type SimulationState } from '../state.js';
 import { checkAlerts } from '../alerts/index.js';
-import { DEFAULT_CONFIG } from '../config/index.js';
 import { NO_ORGANICS } from '../core/organics.js';
 import { ofFood } from '../tests/organics.js';
 
@@ -25,7 +24,7 @@ describe('removeBodies', () => {
 });
 
 describe('the dead-body alert', () => {
-  const raised = (state: SimulationState): boolean => checkAlerts(state, DEFAULT_CONFIG).alertState.deadBody;
+  const raised = (state: SimulationState): boolean => checkAlerts(state).alertState.deadBody;
 
   it('stands while a body lies there and clears once it is out', () => {
     const dead = holding(0.5);

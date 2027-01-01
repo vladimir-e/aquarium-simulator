@@ -1,5 +1,4 @@
 import {
-  DEFAULT_CONFIG,
   calculateEvaporationRatePerDay,
   colonyParams,
   dailyLightIntegral,
@@ -45,7 +44,7 @@ const reading = (id: ReadingId, name: string, unit: string, digits: number, conv
   of: id,
   convert,
   read: (state): number | null => {
-    const value = READINGS[id].read(state, DEFAULT_CONFIG);
+    const value = READINGS[id].read(state);
     return value === null ? null : convert(value);
   },
 });
@@ -100,7 +99,7 @@ export const GAUGES = {
   level: reading('level', 'Water level', '%', 1),
   water: figure('Water', 'gal', 1, ({ resources }) => inGallons(resources.water)),
   evaporation: figure('Evaporates', 'gal/day', 2, (state) =>
-    inGallons((calculateEvaporationRatePerDay(state, DEFAULT_CONFIG.evaporation) / 100) * state.resources.water)
+    inGallons((calculateEvaporationRatePerDay(state) / 100) * state.resources.water)
   ),
   flow: figure('Flow', 'gal/h', 0, ({ resources }) => inGallons(resources.flow)),
   filterFlow: reading('filter_flow', 'Filter flow', 'gal/h', 0, inGallons),

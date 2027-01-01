@@ -6,7 +6,6 @@ import {
   settlePassiveResources,
   type ActionResult,
   type SimulationState,
-  type TunableConfig,
   type WaterChangeAction,
 } from '../simulation/index.js';
 import { askedOf, foodIn } from './ration.js';
@@ -17,65 +16,64 @@ export interface ChoreResult extends ActionResult {
   refused: boolean;
 }
 
-function switched(state: SimulationState, device: Device, enabled: boolean, { optics }: TunableConfig): SimulationState {
+function switched(state: SimulationState, device: Device, enabled: boolean): SimulationState {
   const equipment = { ...state.equipment, [device]: { ...state.equipment[device], enabled } };
-  return settlePassiveResources({ ...state, equipment }, optics);
+  return settlePassiveResources({ ...state, equipment });
 }
 
-function switchOff(state: SimulationState, { device, hours }: SwitchOff, config: TunableConfig): ActionResult {
+function switchOff(state: SimulationState, { device, hours }: SwitchOff): ActionResult {
   if (!isOutage(hours)) return { state, message: `The ${device} goes off for whole hours, 1 or more` };
   if (!state.equipment[device].enabled) return { state, message: `The ${device} is not running` };
-  return { state: switched(state, device, false, config), message: `Switched the ${device} off` };
+  return { state: switched(state, device, false), message: `Switched the ${device} off` };
 }
 
-export function switchOn(state: SimulationState, device: Device, config: TunableConfig): SimulationState {
-  return switched(state, device, true, config);
+export function switchOn(state: SimulationState, device: Device): SimulationState {
+  return switched(state, device, true);
 }
 
-function feed(state: SimulationState, chore: Extract<Chore, { type: 'feed' }>, config: TunableConfig): ActionResult {
+function feed(state: SimulationState, chore: Extract<Chore, { type: 'feed' }>): ActionResult {
   return !('amount' in chore) && state.fish.length === 0
     ? { state, message: 'No fish to feed' }
-    : applyAction(state, { type: 'feed', amount: foodIn(chore, state, config) }, config);
+    : applyAction(state, { type: 'feed', amount: foodIn(chore, state) });
 }
 
 function changeWaterAt(
   state: SimulationState,
-  { tapKh, ...action }: WaterChangeAction & { tapKh: number },
-  config: TunableConfig
+  { tapKh, ...action }: WaterChangeAction & { tapKh: number }
 ): ActionResult {
   if (!Number.isFinite(tapKh) || tapKh < 0) return { state, message: 'Water comes at a hardness of 0 dKH or more' };
   const { environment } = state;
   const carried = { ...state, environment: { ...environment, tapKh } };
-  const { state: changed, message } = applyAction(carried, action, config);
+  const { state: changed, message } = applyAction(carried, action);
   return { state: changed === carried ? state : { ...changed, environment }, message };
 }
 
-function rescape(state: SimulationState, config: TunableConfig): ActionResult {
+function rescape(state: SimulationState): ActionResult {
   const uprooted = state.plants.filter((_, i) => i % 2 === 0);
   const next = uprooted.reduce(
-    (scape, plant) => applyAction(scape, { type: 'removePlant', plantId: plant.id }, config).state,
+    (scape, plant) => applyAction(scape, { type: 'removePlant', plantId: plant.id }).state,
     resetHardscape(state)
   );
   return { state: next, message: next === state ? 'Nothing to rescape' : 'Rescaped the tank' };
 }
 
-function thinPlanting(state: SimulationState, config: TunableConfig): ActionResult {
+function thinPlanting(state: SimulationState): ActionResult {
   let next = state;
   while (isOvergrown(next)) {
     const youngest = next.plants.reduce((a, b) => (b.age <= a.age ? b : a));
-    next = applyAction(next, { type: 'removePlant', plantId: youngest.id }, config).state;
+    next = applyAction(next, { type: 'removePlant', plantId: youngest.id }).state;
   }
   const pulled = state.plants.length - next.plants.length;
   return { state: next, message: pulled === 0 ? 'The planting fits its floor' : `Pulled ${pulled} plant(s) to fit the floor` };
 }
 
-function perform(state: SimulationState, chore: Chore, config: TunableConfig): ActionResult {
-  if (chore.type === 'switchOff') return switchOff(state, chore, config);
-  if (chore.type === 'rescape') return rescape(state, config);
-  if (chore.type === 'thinPlanting') return thinPlanting(state, config);
-  if (chore.type === 'feed') return feed(state, chore, config);
-  if ('tapKh' in chore) return changeWaterAt(state, chore, config);
-  return applyAction(state, chore, config);
+function perform(state: SimulationState, chore: Chore): ActionResult {
+  if (chore.type === 'switchOff') return switchOff(state, chore);
+  if (chore.type === 'rescape') return rescape(state);
+  if (chore.type === 'thinPlanting') return thinPlanting(state);
+  if (chore.type === 'feed') return feed(state, chore);
+  if ('tapKh' in chore) return changeWaterAt(state, chore);
+  return applyAction(state, chore);
 }
 
 /** Whether a chore that left the tank as it was had nothing to do there, rather than being turned down. */
@@ -98,7 +96,7 @@ function foundNothing(state: SimulationState, chore: Chore): boolean {
 }
 
 /** One chore done to a tank. One that changes nothing hands back the same state with the reason. */
-export function doChore(state: SimulationState, chore: Chore, config: TunableConfig): ChoreResult {
-  const result = perform(state, chore, config);
+export function doChore(state: SimulationState, chore: Chore): ChoreResult {
+  const result = perform(state, chore);
   return { ...result, refused: result.state === state && !foundNothing(state, chore) };
 }
