@@ -49,9 +49,17 @@ function fileOf(id: string, src: string): string | undefined {
   return shelf && join(src, shelf.folder, `${id}.json`);
 }
 
+class UnreadableTank extends Error {}
+
 export function readSaved(id: string, src = SRC): SavedTank | undefined {
   const file = fileOf(id, src);
-  return file !== undefined && existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as SavedTank) : undefined;
+  if (file === undefined || !existsSync(file)) return undefined;
+  const text = readFileSync(file, 'utf8');
+  try {
+    return JSON.parse(text) as SavedTank;
+  } catch (cause) {
+    throw new UnreadableTank(`${file} does not parse. Run "npm run presets" to grow it again.`, { cause });
+  }
 }
 
 /** The saved tank, or none where its file does not parse, as one in conflict does not. */
@@ -59,7 +67,7 @@ function salvage(id: string, src: string): SavedTank | undefined {
   try {
     return readSaved(id, src);
   } catch (error) {
-    if (error instanceof SyntaxError) return undefined;
+    if (error instanceof UnreadableTank) return undefined;
     throw error;
   }
 }

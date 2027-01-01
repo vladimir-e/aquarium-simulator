@@ -1,8 +1,9 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { PRESETS } from '../../presets/index.js';
+import type { Recipe } from '../../presets/authoring.js';
 import { CACHED_RECIPES, SOURCES_STAMP, openGrown, readSaved, save, sourcesStand, stampOf, stampSources } from '../presets/cache.js';
 import { growOne, presetsCommand } from '../presets/command.js';
 import { drift } from '../presets/drift.js';
@@ -74,18 +75,52 @@ describe('on a shelf of its own', () => {
   it('a tank in conflict is grown over, and read by nothing else', () => {
     write('presets/grown/bare.json', CONFLICT);
     stampSources(src);
-    expect(() => readSaved('bare', src)).toThrow(SyntaxError);
-    expect(() => presetsCommand(['bare', '--check'], src)).toThrow(SyntaxError);
+    const named = /bare\.json does not parse\. Run "npm run presets"/;
+    expect(() => readSaved('bare', src)).toThrow(named);
+    expect(() => openGrown(bare!, src)).toThrow(named);
+    expect(() => presetsCommand(['bare', '--check'], src)).toThrow(named);
 
     presetsCommand(['bare'], src);
     expect(readSaved('bare', src)).toEqual(readSaved('bare'));
     expect(sourcesStand(src)).toBe(true);
   });
 
+  it('a tank that grows otherwise is saved over the old one', () => {
+    const { state } = readSaved('bare')!;
+    save(bare!, { ...state, tick: 7 }, src);
+    save(bare!, state, src);
+    expect(readSaved('bare', src)!.state).toEqual(state);
+  });
+
+  it('growing every tank stamps them', () => {
+    presetsCommand([], src, [bare!]);
+    expect(sourcesStand(src)).toBe(true);
+  });
+
+  it('a recipe refused leaves them unstamped', () => {
+    const refusing: Recipe = { ...bare!, age: 1, life: [{ on: 1, action: { type: 'dose', amountMl: 1000 } }] };
+    expect(() => presetsCommand([], src, [refusing])).toThrow(/refuse their recipe/);
+    expect(existsSync(join(src, SOURCES_STAMP))).toBe(false);
+  });
+
+  it('a run that stops part way has dropped the stale stamp', () => {
+    write(SOURCES_STAMP, 'stale\n');
+    expect(() => presetsCommand([], src, [bare!, { ...bare!, id: 'atlantis' }])).toThrow(/No recipe "atlantis"/);
+    expect(readSaved('bare', src)).toBeDefined();
+    expect(existsSync(join(src, SOURCES_STAMP))).toBe(false);
+  });
+
+  it('a check faults a stale stamp and leaves it where it is', () => {
+    save(bare!, readSaved('bare')!.state, src);
+    write(SOURCES_STAMP, 'stale\n');
+    expect(() => presetsCommand(['--check'], src, [bare!])).toThrow(/other sources/);
+    expect(readFileSync(join(src, SOURCES_STAMP), 'utf8')).toBe('stale\n');
+  });
+
   it('growing some of the tanks for other sources leaves none of them stamped', () => {
     write(SOURCES_STAMP, CONFLICT);
     presetsCommand(['bare'], src);
-    expect(() => readFileSync(join(src, SOURCES_STAMP))).toThrow(/ENOENT/);
+    expect(existsSync(join(src, SOURCES_STAMP))).toBe(false);
     expect(() => presetsCommand(['bare', '--check'], src)).toThrow(/other sources/);
   });
 });

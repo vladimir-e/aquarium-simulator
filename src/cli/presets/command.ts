@@ -8,12 +8,12 @@ const out = (text: string): void => {
   process.stdout.write(`${text}\n`);
 };
 
-function pick(ids: string[]): readonly Recipe[] {
-  const unknown = ids.filter((id) => !CACHED_RECIPES.some((recipe) => recipe.id === id));
+function pick(ids: string[], shelf: readonly Recipe[]): readonly Recipe[] {
+  const unknown = ids.filter((id) => !shelf.some((recipe) => recipe.id === id));
   if (unknown.length > 0) {
-    throw new Error(`Unknown recipe ${unknown.join(', ')}. Known: ${CACHED_RECIPES.map(({ id }) => id).join(', ')}`);
+    throw new Error(`Unknown recipe ${unknown.join(', ')}. Known: ${shelf.map(({ id }) => id).join(', ')}`);
   }
-  return ids.length === 0 ? CACHED_RECIPES : CACHED_RECIPES.filter(({ id }) => ids.includes(id));
+  return ids.length === 0 ? shelf : shelf.filter(({ id }) => ids.includes(id));
 }
 
 /** The chores of a life its tank would not take: a recipe that asks for one is wrong. */
@@ -40,11 +40,11 @@ export function growOne(recipe: Recipe, checking: boolean, src?: string): { done
     : { done: `${(save(recipe, grown.state, src) / 1024).toFixed(0)} KB`, faults: [] };
 }
 
-export function presetsCommand(argv: string[], src?: string): void {
+export function presetsCommand(argv: string[], src?: string, shelf = CACHED_RECIPES): void {
   const flags = argv.filter((arg) => arg.startsWith('--'));
   if (flags.some((flag) => flag !== '--check')) throw new Error(`presets takes --check and recipe ids, got ${flags.join(' ')}.`);
   const checking = flags.length > 0;
-  const recipes = pick(argv.filter((arg) => !arg.startsWith('--')));
+  const recipes = pick(argv.filter((arg) => !arg.startsWith('--')), shelf);
 
   const stood = sourcesStand(src);
   // Dropped before the first tank is saved, so a run that stops half way leaves no stamp a mixed shelf could be trusted by.
@@ -65,7 +65,7 @@ export function presetsCommand(argv: string[], src?: string): void {
   }
   if (stood) return;
   if (checking) throw new Error('The saved tanks are stamped for other sources. Run "npm run presets".');
-  if (recipes.length === CACHED_RECIPES.length) stampSources(src);
+  if (recipes.length === shelf.length) stampSources(src);
   else out('The other tanks are still of other sources: run "npm run presets" to grow and stamp them all.');
 }
 
