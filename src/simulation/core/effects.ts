@@ -22,7 +22,7 @@ type OrganicEffect = EffectOn<OrganicStock, Organics> & Caused;
 /** A move of matter into or out of a stock, by what caused it. */
 export type Effect = ScalarEffect | OrganicEffect;
 
-export const isOrganicEffect = (effect: Effect): effect is OrganicEffect => isOrganicStock(effect.resource);
+const isOrganicEffect = (effect: Effect): effect is OrganicEffect => isOrganicStock(effect.resource);
 
 const isScalarEffect = (effect: Effect): effect is ScalarEffect => !isOrganicEffect(effect);
 

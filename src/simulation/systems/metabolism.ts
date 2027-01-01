@@ -151,10 +151,10 @@ export const bufferTurnover = ({ species, sex }: Pick<Fish, 'species' | 'sex'>):
   (sex === 'female' ? FISH_SPECIES_DATA[species].breeding.roeTurnover : undefined) ?? BUFFER_TURNOVER[sex];
 
 /** An hour of one fish's budget, up to the ω it runs on. */
-export type OpenFish = (omega: number) => FishHour;
+export type OpenFishHour = (omega: number) => FishHour;
 
 /** An hour of one fish's budget on what its gut digests, `healing` the grams of repair it asks of its reserve. */
-export function openFish(fish: Fish, pace: OpenPace, healing: number): OpenFish {
+export function openFishHour(fish: Fish, pace: OpenPace, healing: number): OpenFishHour {
   const live = openBudget(fish.gut, fish.budget, fishParams(fish), pace, healing);
   return (omega) => {
     const { gut, budget, ...hour } = live(omega);
@@ -183,7 +183,7 @@ export interface MetabolismResult {
 }
 
 /** One hour of every fish's budget on this ω, each on what its gut held coming into the hour. */
-export function processMetabolism(opened: readonly OpenFish[], omega: number): MetabolismResult {
+export function processMetabolism(opened: readonly OpenFishHour[], omega: number): MetabolismResult {
   const hours = opened.map((live) => live(omega));
   return {
     hours,

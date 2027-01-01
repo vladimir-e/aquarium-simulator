@@ -137,7 +137,7 @@ export interface Hour {
   /** Dissolved O₂, mg/L, everything in it breathed on. */
   oxygen: number;
   /** The tank the living have eaten, excreted and breathed in, as rot and the nitrifiers meet it. */
-  balanced: SimulationState;
+  afterBreath: SimulationState;
   flora: FloraProcessingResult;
   livestock: LivestockProcessingResult;
   /** mg/L the equipment, the living and the microbes put in each gas, net of what they took out: all the air answers. */
@@ -167,7 +167,7 @@ function closeHour(
   const source = netSource(afterLivestock.held);
   const afterAir = release(afterLivestock, surfaceExchange(afterLivestock.state.resources, air, source));
   const bodies = processBodies(afterAir.state, conditions);
-  const { state, transfers } = moveOn(afterAir, bodies);
+  const { state, transfers } = book({ ...afterAir, state: bodies.state }, bodies.effects);
   return { flora, livestock, source, bodies, transfers, end: endOutages(state) };
 }
 
@@ -181,7 +181,7 @@ export function runHour(state: SimulationState): Hour {
     conditions: opened.conditions,
     afterUptake: balance.afterUptake.state,
     oxygen: balance.oxygen,
-    balanced: balance.tank.state,
+    afterBreath: balance.tank.state,
     ...closeHour(balance, opened.conditions, air),
   };
 }

@@ -9,7 +9,7 @@ import {
   LOAD_ASSIMILATION_SEVERITY,
   BUFFER_TURNOVER,
   openBudget,
-  openFish,
+  openFishHour,
 } from './metabolism.js';
 import { hourlyDraw } from '../core/kinetics.js';
 import { NO_STRESS, oxygenPace, totalBurned, type DebStress } from './reserve.js';
@@ -287,7 +287,7 @@ describe('processMetabolism', () => {
   });
 
   it('passes the hours’ feces, excretion and burn', () => {
-    const result = processMetabolism(school.map((fish) => openFish(fish, REFERENCE, 0)), 1);
+    const result = processMetabolism(school.map((fish) => openFishHour(fish, REFERENCE, 0)), 1);
     expect(result.feces).toEqual(organicsCloseTo(addOrganics(...result.hours.map((hour) => hour.feces)), 15));
     expect(result.feces.grams).toBeCloseTo(sum(result.hours.map((hour) => hour.fluxes.feces)), 15);
     expect(result.excreted).toEqual(organicsCloseTo(addOrganics(...result.hours.map((hour) => hour.excreted)), 15));

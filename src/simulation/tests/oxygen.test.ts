@@ -90,7 +90,7 @@ describe('the oxygen an hour breathes', () => {
     const hour = airless(() => runHour(tank));
     expect(drawn(hour)).toBeGreaterThan(0.99 * tank.resources.oxygen);
 
-    const rot = (oxygen: number): number => -oxygenOf(decomposition(hour.balanced, hour.conditions, oxygen, oxygen));
+    const rot = (oxygen: number): number => -oxygenOf(decomposition(hour.afterBreath, hour.conditions, oxygen, oxygen));
     const aerobic = (oxygen: number): number => monodFactor(oxygen, ROT_OXYGEN_HALF_SATURATION);
     expect(rot(hour.oxygen) / rot(2 * hour.oxygen)).toBeCloseTo(aerobic(hour.oxygen) / aerobic(2 * hour.oxygen), 1);
     expect(hour.livestock.hours[0]!.pace.omega).toBeLessThan(monodFactor(hour.oxygen, 0.5));
@@ -188,8 +188,8 @@ describe('the oxygen an hour breathes', () => {
 
   it('rots on what it could not get aerobically at the anaerobic share, more of it the harder the pools press', () => {
     const anaerobicPart = (food: number): number => {
-      const { balanced, conditions, oxygen } = runHour(crowded(8, food));
-      const shares = poolShares('food', { temperature: balanced.resources.temperature, oxygen }, balanced, conditions);
+      const { afterBreath, conditions, oxygen } = runHour(crowded(8, food));
+      const shares = poolShares('food', { temperature: afterBreath.resources.temperature, oxygen }, afterBreath, conditions);
       return shares.anaerobic / (shares.aerobic + shares.anaerobic);
     };
     expect(anaerobicPart(500)).toBeGreaterThan(anaerobicPart(20));

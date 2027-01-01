@@ -69,7 +69,7 @@ function tendClutches(draft: SimulationState, { saturation }: Pick<Conditions, '
   const { resources } = draft;
   const { temperature, water } = resources;
   const omega = animalOxygenPace(resources.oxygen, saturation.oxygen);
-  const paces = tankPaces(draft, omega);
+  const paces = tankPaces(draft);
   const mothers = new Map(draft.fish.map((fish) => [fish.id, fish]));
   const hunters = draft.fish.map((fish, i) => hunterOf(fish, paces[i]));
   const shares = draft.fish.map(() => 0);

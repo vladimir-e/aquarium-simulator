@@ -4,10 +4,6 @@
  * dead leave the tank. Every clutch develops an hour, laid or carried. The
  * colonies live theirs beside them, all of them eating from the food at once and
  * picking at the bodies of the dead, and the fish eat what they catch of them.
- *
- * Runs after the flora. Returns the
- * updated state, the effects of what the fish ate, passed, burned and left,
- * and each fish's hour for readouts.
  */
 
 import { produce } from 'immer';
@@ -15,7 +11,7 @@ import type { Conditions } from '../conditions.js';
 import type { Resources, SimulationState } from '../state.js';
 import type { Effect } from '../core/effects.js';
 import { ANIMAL_REPAIR } from '../systems/animal-health.js';
-import { animalOxygenPace, fishPace, openFish, processMetabolism, type FishHour } from '../systems/metabolism.js';
+import { animalOxygenPace, fishPace, openFishHour, processMetabolism, type FishHour } from '../systems/metabolism.js';
 import { processHealth } from '../systems/fish-health.js';
 import { coverSurface, devour, survivorsCatch } from '../systems/predation.js';
 import { repairAsked } from '../systems/reserve.js';
@@ -66,11 +62,9 @@ export interface LivestockProcessingResult {
   burned: number;
 }
 
-/** The pace every fish in the tank runs at on the oxygen in its water, or on this ω, in `fish` order. */
-export function tankPaces(
-  { fish, resources }: Pick<SimulationState, 'fish' | 'resources'>,
-  omega = animalOxygenPace(resources.oxygen, calculateO2Saturation(resources.temperature))
-): Pace[] {
+/** The pace every fish in the tank runs at on the oxygen in its water, in `fish` order. */
+export function tankPaces({ fish, resources }: Pick<SimulationState, 'fish' | 'resources'>): Pace[] {
+  const omega = animalOxygenPace(resources.oxygen, calculateO2Saturation(resources.temperature));
   return fish.map((f) => ({ ...fishPace(f, resources.temperature), omega }));
 }
 
@@ -82,8 +76,8 @@ export const peckedShare = ({ carrion, water }: Pick<Resources, 'carrion' | 'wat
 export interface LivestockBreath {
   /** What the livestock eat, excrete and burn, and what the embryos burn. */
   effects: Effect[];
-  /** The hour lived out in the tank as the flora left it: health moved on the water it opened on and the oxygen it breathed, the dead gone. */
-  close: (planted: SimulationState) => LivestockProcessingResult;
+  /** The hour lived out in the tank the microbes' work has landed in and the flora have closed on: health moved on the water it opened on and the oxygen it breathed, the dead gone. */
+  close: (afterFlora: SimulationState) => LivestockProcessingResult;
 }
 
 /** The livestock's hour up to where it breathes, on the water the flora fed from: its loads stepped. */
@@ -96,7 +90,7 @@ export function openLivestock(state: SimulationState, conditions: Conditions): (
   );
   const opening = fish.map((f) => fishPace(f, temperature));
   const opened = fish.map((f, i) =>
-    openFish(f, opening[i], repairAsked(f.budget, fishParams(f), f.health, opening[i].supply, ANIMAL_REPAIR))
+    openFishHour(f, opening[i], repairAsked(f.budget, fishParams(f), f.health, opening[i].supply, ANIMAL_REPAIR))
   );
   const colonies = openColonies(state, conditions, opening, levels);
 
@@ -123,7 +117,7 @@ export function openLivestock(state: SimulationState, conditions: Conditions): (
       ...crowd.effects,
     ];
 
-    const close = (planted: SimulationState): LivestockProcessingResult => {
+    const close = (afterFlora: SimulationState): LivestockProcessingResult => {
       const clutches = embryos.map(({ clutch }) => clutch);
       const carried = new Map<string, number>();
       for (const clutch of clutches) {
@@ -137,12 +131,12 @@ export function openLivestock(state: SimulationState, conditions: Conditions): (
         fed: metabolism.hours.map((hour, i) => ({ ...hour.fish, gut: addOrganics(hour.fish.gut, meals[i], picks[i]) })),
         resources: breathed,
         flow: conditions.flow,
-        plants: planted.plants,
-        tankCapacity: planted.tank.capacity,
-        cover: coverSurface(planted),
+        plants: afterFlora.plants,
+        tankCapacity: afterFlora.tank.capacity,
+        cover: coverSurface(afterFlora),
         carried: state.fish.map((f) => carried.get(f.id) ?? 0),
       });
-      const crowded = crowd.close(planted, breathed, meals.slice(state.fish.length), picks.slice(state.fish.length));
+      const crowded = crowd.close(afterFlora, breathed, meals.slice(state.fish.length), picks.slice(state.fish.length));
       const catches = crowded.catches.map((carcass) => survivorsCatch(carcass, health.living));
       const { hunters: fedHunters, left } = devour(
         health.survivingFish,

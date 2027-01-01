@@ -135,10 +135,10 @@ describe('a ledger of what rots, is trapped and is eaten', () => {
   });
 
   it('mints from each pool the ammonia its own nitrogen comes to', () => {
-    const { balanced } = runHour(littered);
+    const { afterBreath } = runHour(littered);
     const { feeds } = ledger('ammonia', hour);
     const perNitrogen = POOLS.map((pool) => {
-      const { grams, nutrients } = stockHeld(balanced, pool);
+      const { grams, nutrients } = stockHeld(afterBreath, pool);
       return amount(feeds, 'decomposition', pool) / ((amount(ledger(pool, hour).drains, 'decomposition', pool) * nutrients.nitrate) / grams);
     });
     for (const ratio of perNitrogen) expect(ratio / perNitrogen[0]!).toBeCloseTo(1, 10);
@@ -150,7 +150,7 @@ describe('a ledger of what rots, is trapped and is eaten', () => {
     const airless = (pool: string): number => amount(owed.feeds, 'airless-rot', pool) / amount(oxygen.drains, 'decomposition', pool);
     for (const pool of POOLS) expect(airless(pool) / airless('food')).toBeCloseTo(1, 10);
     expect(airless('debris')).toBeGreaterThan(airless('food'));
-    const { water } = runHour(littered).balanced.resources;
+    const { water } = runHour(littered).afterBreath.resources;
     expect(amount(owed.drains, 'airless-rot') / (amount(oxygen.drains, 'airless-rot') * water)).toBeCloseTo(1, 12);
   });
 
