@@ -40,6 +40,7 @@ it was handed, so the state a tick began with is still readable when it ends.
 | `colonies` | One entry per species of snail or shrimp present: its pooled `budget` — structure and reserve — `gut`, condition and toxin loads, its head count read off the structure ([Colonies](/subsystems/colonies/)) |
 | `algae` | One bloom per kind, keyed by kind — `greenWater`, `film` — each its condition and its `budget`, its coverage read off the tissue against its habitat: a population, not an array of individuals |
 | `rng` | The seed and the stream position every draw comes off |
+| `deaths` | How many have died in the tank's life and the tick of the last, for fish, colonies, plants and blooms. The log may be cut; these stand |
 | `logs` | The event stream |
 | `alertState` | One latched flag per warning condition |
 

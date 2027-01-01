@@ -12,6 +12,7 @@ import { produce } from 'immer';
 import type { Colony, Resources, SimulationState } from '../../state.js';
 import type { ToxinVector } from '../toxins.js';
 import type { Effect } from '../../core/effects.js';
+import { countDeath } from '../../core/deaths.js';
 import { createLog } from '../../core/logging.js';
 import { addOrganics, NO_ORGANICS, portion, scaleOrganics, type Organics } from '../../core/organics.js';
 import { hourlyDraws } from '../../core/kinetics.js';
@@ -226,6 +227,7 @@ export function openColonies(
           for (const { next, colony } of settled) {
             if (next !== null) continue;
             const { name } = COLONY_SPECIES_DATA[colony.species];
+            countDeath(draft, 'colonies');
             draft.logs.push(createLog(draft.tick, 'simulation', 'warning', `${name} colony died out`, 'colony-died'));
           }
         }),

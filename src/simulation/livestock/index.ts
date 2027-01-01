@@ -23,6 +23,7 @@ import type { VitalityResult } from '../systems/vitality.js';
 import { filling, gutRoom, type Pace } from '../systems/digestion.js';
 import { serve } from '../systems/foraging.js';
 import { calculateO2Saturation } from '../core/gases.js';
+import { countDeath } from '../core/deaths.js';
 import { createLog } from '../core/logging.js';
 import { monodFactor } from '../core/kinetics.js';
 import { sum } from '../core/sum.js';
@@ -164,6 +165,7 @@ export function openLivestock(state: SimulationState): (oxygen: number) => Lives
           draft.fish = fedHunters;
           draft.clutches = clutchesWithMothers(clutches, draft.fish);
           for (const fishName of health.deadFishNames) {
+            countDeath(draft, 'fish');
             draft.logs.push(createLog(draft.tick, 'simulation', 'warning', `${fishName} died`, 'fish-died'));
           }
         }),

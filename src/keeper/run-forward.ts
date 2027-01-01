@@ -90,6 +90,6 @@ export function runForward(start: SimulationState, options: RunOptions): Run {
     observe?.(hour);
     if (state.tick % sampleEvery === SAMPLE_HOUR % sampleEvery || asked.has(state.tick)) sampleInto(history, state);
   }
-  history.tallies = tally(state.logs.slice(start.logs.length), state.tick - start.tick);
+  history.tallies = tally(start, state);
   return { state, history };
 }

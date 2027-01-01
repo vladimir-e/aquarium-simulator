@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COLONY_SPECIES, getMassFromPpm, type LogEntry, type SimulationState } from '../../index.js';
+import { COLONY_SPECIES, getMassFromPpm, type SimulationState } from '../../index.js';
 import { historyOf, joinHistory, type History } from '../../keeper/index.js';
 import { PRESETS } from '../../presets/index.js';
 import { edgesOf, isOut, limitOf, type Edges } from '../bands/bands.js';
@@ -234,13 +234,15 @@ describe('the finding', () => {
 
   it('says whom a figure out of its band hurt, and who died with it out', () => {
     const hard = { ...NEONS, tick: 14 + 5 * DAY, resources: { ...NEONS.resources, kh: NEONS.resources.kh * 2.4 } };
-    const history = recorded([[hard.tick - 3 * DAY, hard], [hard.tick, hard]]);
-    const costOf = (logs: LogEntry[], state: SimulationState = hard, past = history): string[] => findingOf(labTankOf({ ...state, logs }, { day: livedDay(state, () => ({})), history: past }), 'buffer').lines;
-    const died = (days: number): LogEntry => ({ tick: hard.tick - days * DAY, source: 'simulation', severity: 'warning', message: 'a neon died', event: 'fish-died' });
+    const diedBy = (count: number, state = hard): SimulationState => ({ ...state, deaths: { ...state.deaths, fish: { count, last: hard.tick - 2 * DAY } } });
+    const costOf = (...stands: [daysAgo: number, state: SimulationState][]): string[] => {
+      const history = recorded(stands.map(([days, state]) => [hard.tick - days * DAY, state]));
+      return findingOf(labTankOf(stands.at(-1)![1], { day: livedDay(hard, () => ({})), history }), 'buffer').lines;
+    };
     const range = sayEdgeWithUnit('ph', limitOf(edgesOf(hard).ph!.high!));
-    expect(costOf([])).toContain('It hurt nobody here in the last day.');
-    expect(costOf([died(3), died(2)])).toContain(`It hurt nobody here in the last day. 2 deaths on record came while it was over ${range}, the last 2 days ago.`);
-    expect(costOf([died(2)], hard, recorded([[hard.tick - 3 * DAY, NEONS], [hard.tick, hard]]))).toContain('It hurt nobody here in the last day.');
+    expect(costOf([3, hard], [0, hard])).toContain('It hurt nobody here in the last day.');
+    expect(costOf([4, diedBy(0)], [3, diedBy(1)], [1, diedBy(2)], [0, diedBy(2)])).toContain(`It hurt nobody here in the last day. 2 deaths on record came while it was over ${range}, the last 2 days ago.`);
+    expect(costOf([3, diedBy(0, NEONS)], [0, diedBy(1)])).toContain('It hurt nobody here in the last day.');
   });
 
   it('blames the hand for what the hand did', () => {
@@ -339,10 +341,9 @@ describe('a tank everyone has died in', () => {
   const now = 12 * 24;
   const foul = withNitrite(9);
   const failing = { ...foul, fish: foul.fish.map((fish) => ({ ...fish, health: 12 })) };
-  const emptied = { ...foul, fish: [], tick: now };
+  const emptied = { ...foul, fish: [], tick: now, deaths: { ...foul.deaths, fish: { count: foul.fish.length, last: now - 4 } } };
   const history = recorded([[now - 9, failing], [now - 6, failing], [now - 3, emptied], [now, emptied]]);
-  const died: LogEntry = { tick: now - 4, source: 'simulation', severity: 'warning', message: 'a neon died', event: 'fish-died' };
-  const dead = labTankOf({ ...emptied, logs: [died] }, { history });
+  const dead = labTankOf(emptied, { history });
 
   it('says who died and when, first of all and in its Life', () => {
     for (const finding of [findingOf(dead), findingOf(dead, 'life')]) {

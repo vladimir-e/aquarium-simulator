@@ -32,6 +32,7 @@ const SHARES: Partial<Record<ReadingId, { of: ReadingId; name: string }>> = {
   food: { of: 'fish_health', name: 'food in the water' },
   fish: { of: 'fish_health', name: 'how many' },
   fry: { of: 'fish_health', name: 'fry' },
+  animals_died: { of: 'fish_health', name: 'that died' },
   fish_mass: { of: 'fish_health', name: 'weight of one' },
   plants: { of: 'plant_cond', name: 'how many' },
   plant_size: { of: 'plant_cond', name: 'growth' },

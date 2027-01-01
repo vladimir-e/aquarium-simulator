@@ -11,6 +11,7 @@ import { produce } from 'immer';
 import type { SimulationState, Plant } from '../state.js';
 import type { Caused, LoneCause, PartOf } from '../core/causes.js';
 import type { Effect } from '../core/effects.js';
+import { countDeath } from '../core/deaths.js';
 import { coverage, createLog, measured, type Happening, type LogSeverity, type LogText } from '../core/logging.js';
 import { mapForms, mapNutrients, NUTRIENT_FORMS, type FormVector, type NutrientForm } from '../core/nutrients.js';
 import { BED_NUTRIENT_KEYS, getPpm, STOCKS, type BedNutrientKey } from '../resources/index.js';
@@ -349,6 +350,7 @@ export function openFlora(state: SimulationState, carbon: CarbonHour): FloraHour
         const species = PLANT_SPECIES_DATA[plant.species];
         const { survivor } = plantLosses[i];
         if (survivor === null) {
+          countDeath(draft, 'plants');
           log('warning', `${species.name} died from poor conditions`, 'plant-died');
           return;
         }
@@ -372,6 +374,7 @@ export function openFlora(state: SimulationState, carbon: CarbonHour): FloraHour
         const condition = conditions[plantCount + k];
         const lost = coverageOf(steps[plantCount + k].state.structure, habitat, traits);
         if (survivor === null && bloomShows(lost)) {
+          countDeath(draft, 'blooms');
           log('warning', measured`${traits.name} died back from ${coverage(lost)} coverage`, 'algae-died');
         }
         draft.algae[kind] = landSpores(survivor === null ? null : { budget: survivor, condition }, spores[k]);

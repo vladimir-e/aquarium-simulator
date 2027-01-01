@@ -4,6 +4,7 @@
 
 import { celsius, createLog, liters, measured, type LogEntry } from './core/logging.js';
 import { createRng, type RngState } from './core/rng.js';
+import { noDeaths, type Deaths, type Mortal } from './core/deaths.js';
 import type { Organics } from './core/organics.js';
 import { calculateCo2Saturation, calculateO2Saturation } from './core/gases.js';
 import type { DailySchedule } from './core/schedule.js';
@@ -276,7 +277,7 @@ export function quietAlerts(): AlertState {
  * `SimulationState`, or what a number stored in it means, changes: a state saved
  * under another is refused, not migrated.
  */
-export const STATE_VERSION = 42;
+export const STATE_VERSION = 43;
 
 export interface SimulationState {
   /** Current simulation tick (1 tick = 1 hour) */
@@ -301,6 +302,8 @@ export interface SimulationState {
   algae: Blooms;
   /** Seed and stream position every draw in this tank comes off. */
   rng: RngState;
+  /** What has died here since its first day */
+  deaths: Record<Mortal, Deaths>;
   /** In-memory log storage */
   logs: LogEntry[];
   /** Tracks active alert conditions for threshold-crossing detection */
@@ -587,6 +590,7 @@ export function createSimulation(config: SimulationConfig, rngSeed?: number): Si
     clutches: [],
     algae: emptyBlooms(),
     rng: createRng(rngSeed),
+    deaths: noDeaths(),
     logs: [initialLog],
     alertState: quietAlerts(),
   };

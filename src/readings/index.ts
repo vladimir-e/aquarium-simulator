@@ -162,11 +162,11 @@ export const READINGS = {
   },
   filter_flow: { name: 'filter flow', unit: 'L/h', read: ({ equipment, tank }: SimulationState): number => filterFlow(equipment.filter, tank.capacity) },
   plants: { name: 'plants', unit: '#', read: (s: SimulationState): number => s.plants.length },
-  /** Units that died since the tank's log began: not those pulled, nor what a trim took. */
+  /** Units that died in the tank's life: not those pulled, nor what a trim took. */
   plants_died: {
     name: 'plants died',
     unit: '#',
-    read: (s: SimulationState): number => s.logs.filter(({ event }) => event === 'plant-died').length,
+    read: ({ deaths }: SimulationState): number => deaths.plants.count,
   },
   plant_size: { name: 'plant size Σ', unit: '%', read: (s: SimulationState): number => s.plants.reduce((sum, p) => sum + sizeOf(p), 0) },
   cover: {
@@ -184,6 +184,12 @@ export const READINGS = {
   plant_cond: { name: 'plant cond', unit: '%', read: (s: SimulationState): number | null => mean(s.plants.map((p) => p.condition)) },
   /** Every fish, fry among them. */
   fish: { name: 'fish', unit: '#', read: (s: SimulationState): number => s.fish.length },
+  /** Fish that died in the tank's life, and colonies that died out: not those taken out. */
+  animals_died: {
+    name: 'animals died',
+    unit: '#',
+    read: ({ deaths }: SimulationState): number => deaths.fish.count + deaths.colonies.count,
+  },
   fry: { name: 'fry', unit: '#', read: (s: SimulationState): number => countFry(s.fish) },
   fish_health: { name: 'fish health', unit: '%', read: (s: SimulationState): number | null => mean(s.fish.map((f) => f.health)) },
   fish_mass: { name: 'fish mass mean', unit: 'g', read: (s: SimulationState): number | null => mean(s.fish.map(fishMass)) },

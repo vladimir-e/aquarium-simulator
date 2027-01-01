@@ -1,5 +1,4 @@
 import { describe, it, expect } from 'vitest';
-import { createLog } from '../../simulation/index.js';
 import { TABLE } from '../scenarios/readings.js';
 import { toJson } from '../scenarios/report.js';
 import { keepTank, refusalsOf, runScenario, sampleDays } from '../scenarios/run.js';
@@ -80,9 +79,9 @@ describe('runScenario', () => {
     expect(cells.cherry_shrimp_condition.map(({ value }) => value)).toEqual([null, null]);
   });
 
-  it('counts the dead from the tank’s opening, whatever its log already held', () => {
+  it('counts the dead from the tank’s opening, whatever had died in it before', () => {
     const nano = findSetup('nano');
-    const bereaved: Setup = { ...nano, befalls: (tank) => ({ ...tank, logs: [createLog(tank.tick, 'simulation', 'warning', 'Anubias died', 'plant-died')] }) };
+    const bereaved: Setup = { ...nano, befalls: (tank) => ({ ...tank, deaths: { ...tank.deaths, plants: { count: 3, last: tank.tick } } }) };
     const { cells } = runScenario(bereaved, { checkIns: [2] });
     expect(cells.plants_died).toEqual([{ value: 0, grade: 'G' }]);
   });

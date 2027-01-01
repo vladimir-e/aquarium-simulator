@@ -271,6 +271,7 @@ export const LENSES = {
       'food',
       'fish',
       'fry',
+      'animals_died',
       'fish_mass',
       'pest_snail_mass',
       'pest_snail_condition',

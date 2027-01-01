@@ -271,6 +271,13 @@ export const WORDS: Record<ReadingId, Words> = {
     moves: ['fish', 'bodies'],
     acts: [],
   },
+  animals_died: {
+    is: 'Fish that died here, whatever killed them, and colonies of snails or shrimp that died out. Those you took out are not counted.',
+    why: 'A body left in the tank rots, and what it gives off can take the next one with it.',
+    against: 'No band here. Age takes one now and then, and several in a week is something wrong.',
+    moves: ['bodies', 'tan', 'fish'],
+    acts: [],
+  },
   fish_mass: {
     is: 'What one fish here weighs, on average.',
     why: 'A fish grows on what its reserve can spare after its keep. The figure falls when small ones are born or large ones go.',

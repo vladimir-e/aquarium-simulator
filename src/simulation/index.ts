@@ -34,6 +34,8 @@ export {
 } from './state.js';
 export { calculateTankHeight, calculateFloorArea, calculateTankGlassSurface } from './core/geometry.js';
 
+export type { Deaths, Mortal } from './core/deaths.js';
+
 // Logging
 export type { LogEntry, LogSeverity, LogEvent, LogQuantity, LogText, QuantityFormat } from './core/logging.js';
 
