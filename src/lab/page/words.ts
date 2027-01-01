@@ -1,6 +1,7 @@
-import { FILTER_SPECS, FISH_SPECIES_DATA, MAX_STOCKED_SIZE, PLANT_SPECIES_DATA, stockedMass, type FishSpecies, type PlantSpecies } from '../../index.js';
+import { FILTER_SPECS, FISH_SPECIES_DATA, MAX_STOCKED_SIZE, PLANT_SPECIES_DATA, stockedMass, type FishSpecies, type Mortal, type PlantSpecies, type SimulationState } from '../../index.js';
 import type { ReadingId } from '../../readings/index.js';
 import { drawingOf, type Species } from '../draw/catalogue.js';
+import { ago, total } from '../figures.js';
 import { RATIONS_PER_PINCH } from '../../keeper/index.js';
 import { DRIFTWOOD, GRAVEL_VAC, LIMESTONE, RINSE, type Act } from '../hands/index.js';
 import type { LensId } from '../lenses/lenses.js';
@@ -12,8 +13,8 @@ export interface Words {
   is: string;
   /** Why it moves. */
   why: string;
-  /** What it is measured against, where no band holds it. */
-  against?: string;
+  /** What it is measured against, where no band holds it, or what says so of a tank. */
+  against?: string | ((state: SimulationState) => string);
   /** What it moves downstream, nearest first. */
   moves: readonly ReadingId[];
   /** The acts tried for it where nothing is wrong with it, as they may move it either way. A condition is advised on as its species is. */
@@ -33,6 +34,15 @@ const grownMass = (species: FishSpecies): number => stockedMass(species, MAX_STO
 const [LIGHTEST, HEAVIEST] = endsOf(Object.keys(FISH_SPECIES_DATA) as FishSpecies[], grownMass);
 
 const TURNOVERS = Object.values(FILTER_SPECS).map(({ targetTurnover }) => targetTurnover);
+
+/** When the last of some kinds died, and what would be too many: of one death there is no more to say than when it was. */
+const sinceDeaths =
+  (kinds: readonly Mortal[], tooMany: string) =>
+  ({ deaths, tick }: SimulationState): string => {
+    const count = total(kinds.map((kind) => deaths[kind].count));
+    const when = ago(tick - Math.max(...kinds.map((kind) => deaths[kind].last ?? 0)));
+    return ['No band here.', ...(count === 0 ? [tooMany] : count === 1 ? [`The only one died ${when}.`] : [`The last one died ${when}.`, tooMany])].join(' ');
+  };
 
 const CREW_MOVES = ['film', 'mulm', 'tan'] as const satisfies readonly ReadingId[];
 
@@ -274,7 +284,7 @@ export const WORDS: Record<ReadingId, Words> = {
   animals_died: {
     is: 'Fish that died here, whatever killed them, and colonies of snails or shrimp that died out. Those you took out are not counted.',
     why: 'A body left in the tank rots, and what it gives off can take the next one with it.',
-    against: 'No band here. Age takes one now and then, and several in a week is something wrong.',
+    against: sinceDeaths(['fish', 'colonies'], 'Age takes one now and then, and several in a week is something wrong.'),
     moves: ['bodies', 'tan', 'fish'],
     acts: [],
   },
@@ -353,7 +363,7 @@ export const WORDS: Record<ReadingId, Words> = {
   plants_died: {
     is: 'Plants that starved or were harmed to death here. Those you pulled are not counted.',
     why: 'A dead plant turns to waste all at once, and rots.',
-    against: 'No band here. The odd loss is normal, and half a planting is not.',
+    against: sinceDeaths(['plants'], 'The odd loss is normal, and half a planting is not.'),
     moves: ['waste', 'tan', 'plants'],
     acts: [],
   },
@@ -371,6 +381,12 @@ export const WORDS: Record<ReadingId, Words> = {
     acts: [],
   },
 };
+
+/** What a reading no band holds is measured against, as this tank has it. */
+export function sayAgainst(reading: ReadingId, state: SimulationState): string {
+  const { against = 'Nothing that lives here sets a band for it.' } = WORDS[reading];
+  return typeof against === 'string' ? against : against(state);
+}
 
 /** Each lens as its stretch of the page opens. */
 export const STRETCHES: Record<LensId, { about: string; says: string }> = {

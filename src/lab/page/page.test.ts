@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { COLONY_SPECIES, applyAction, fishLifeStage, fishSize, freeAmmoniaPpm, getDkh, getPh } from '../../index.js';
+import { COLONY_SPECIES, applyAction, fishLifeStage, fishSize, freeAmmoniaPpm, getDkh, getPh, type Mortal } from '../../index.js';
 import { PRESETS } from '../../presets/index.js';
 import { READINGS, READING_IDS, bandsFor, type ReadingId } from '../../readings/index.js';
 import { edgesOf } from '../bands/bands.js';
 import { GAUGES, GAUGE_IDS, gaugeOf, type Gauge } from '../bands/gauges.js';
 import { drawingOf } from '../draw/catalogue.js';
+import { DAY } from '../figures.js';
 import { freshTank } from '../grow/fresh.js';
 import { carryOn, lifeOf } from '../hands/keeping.js';
 import { GIVING, ROWS } from '../lenses/causes.js';
@@ -19,7 +20,7 @@ import { HOLDS, balanceOf, unitOf, rowName, thisDay } from './balance.js';
 import { headOf, isPlace, leadsTo, lensAt, parentOf, placeOf, stretchesOf, type Place } from './places.js';
 import { figureHeight, sayNone } from './Figure.js';
 import { SETS } from './sets.js';
-import { STRETCHES, WORDS } from './words.js';
+import { STRETCHES, WORDS, sayAgainst } from './words.js';
 
 const TANKS: LabTank[] = [BUSY, labTankOf(tankOf({}, ...fishOf(3, 'neon_tetra'))), ...PRESETS.map(({ id }) => freshTank(id))];
 
@@ -80,7 +81,7 @@ describe('every reading the engine records', () => {
 
   it('is told in no engine words', () => {
     const jargon = /\b(ticks?|AOB|NOB|TAN|stocks?|transfers?|litres?|liters?|°C|presets?|simulat\w+)\b/;
-    const says = [...READING_IDS.flatMap((id) => [WORDS[id].is, WORDS[id].why, WORDS[id].against ?? '']), ...Object.values(STRETCHES).flatMap(({ about, says: told }) => [about, told]), ...Object.values(ROWS).flatMap((row) => (typeof row === 'string' ? [row] : Object.values(row))), ...Object.values(GIVING)];
+    const says = [...READING_IDS.flatMap((id) => [WORDS[id].is, WORDS[id].why, sayAgainst(id, BUSY.state)]), ...Object.values(STRETCHES).flatMap(({ about, says: told }) => [about, told]), ...Object.values(ROWS).flatMap((row) => (typeof row === 'string' ? [row] : Object.values(row))), ...Object.values(GIVING)];
     expect(says.filter((text) => jargon.test(text))).toEqual([]);
   });
 });
@@ -103,6 +104,21 @@ it('says of a reading a tank has none of who or what is missing', () => {
   const empty = tankOf({});
   const untold = READING_IDS.filter((id) => READINGS[id].read(empty) === null && absent(id).includes('water'));
   missing(untold, (id) => `A tank full of water has no '${id}', and is told it has no water: say what is missing in \`absent\`, src/lab/page/Section.tsx.`);
+});
+
+it('says how long ago the last death was, and of a single one no more than that', () => {
+  const state = tankOf({});
+  const now = state.tick + 200 * DAY;
+  const died = (kind: Mortal, count: number, hoursAgo: number): typeof state => ({ ...state, tick: now, deaths: { ...state.deaths, [kind]: { count, last: count > 0 ? now - hoursAgo : null } } });
+  for (const [reading, kinds] of [['animals_died', ['fish', 'colonies']], ['plants_died', ['plants']]] as const) {
+    for (const kind of kinds) {
+      const none = sayAgainst(reading, died(kind, 0, 0)).replace('No band here. ', '');
+      expect(sayAgainst(reading, died(kind, 1, 92 * DAY))).toBe('No band here. The only one died 92 days ago.');
+      expect(sayAgainst(reading, died(kind, 3, 5))).toBe(`No band here. The last one died 5 h ago. ${none}`);
+    }
+  }
+  const both = { ...died('fish', 1, 9), deaths: { ...state.deaths, fish: { count: 1, last: now - 9 }, colonies: { count: 1, last: now - 3 * DAY } } };
+  expect(sayAgainst('animals_died', both)).toContain('The last one died 9 h ago.');
 });
 
 it('the figures in its words that no species has are the engine’s own', () => {

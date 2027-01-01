@@ -16,7 +16,7 @@ import { Moved } from './Moved.js';
 import { colonyIn, leadsTo, type Place } from './places.js';
 import { Ruler } from './Ruler.js';
 import { SETS } from './sets.js';
-import { WORDS } from './words.js';
+import { WORDS, sayAgainst } from './words.js';
 
 /** What the page can do for a section. */
 export interface Doing {
@@ -79,7 +79,7 @@ function Standing({ reading, tank }: { reading: ReadingId; tank: LabTank }): Rea
           <Ruler gauge={gauge} value={value} edges={edges} ranged={rangedOver(gauge, tank)} />
         </>
       ) : (
-        <p className="label against">{WORDS[reading].against ?? 'Nothing that lives here sets a band for it.'}</p>
+        <p className="label against">{sayAgainst(reading, tank.state)}</p>
       )}
     </div>
   );
