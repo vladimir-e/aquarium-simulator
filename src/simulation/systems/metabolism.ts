@@ -18,8 +18,9 @@ import { fishHardiness, toxinEFolds } from '../livestock/tolerance.js';
 import { drawBroodBuffer, stepDeb, type DebFluxes, type DebParams, type DebState } from './deb.js';
 import { NO_STRESS, oxygenPace, totalBurned, type DebStress } from './reserve.js';
 import { FISH_COMPOSITION, fishParams } from './fish-body.js';
-import { digest, energyYield, reserveYield, type Pace } from './digestion.js';
+import { digest, energyYield, reserveYield, type OpenPace, type Pace } from './digestion.js';
 import { ammoniaIn } from './ammonia.js';
+import { calculateO2Saturation } from '../core/gases.js';
 
 /** Dissolved O2 (mg/L) at which an animal's oxygen pace ω, the share of its metabolism it runs, is half what saturated water gives. */
 // A fish regulates its uptake until the water falls past its critical oxygen
@@ -54,15 +55,14 @@ export function loadStress(load: ToxinVector, hardiness: number, ownEdges?: Part
   return { ...NO_STRESS, assimilation: 1 / (1 + LOAD_ASSIMILATION_SEVERITY * folds) };
 }
 
-/** The pace a fish runs at in this water, `saturation` the O2 it holds saturated. */
-export function fishPace(
-  fish: Loaded,
-  water: Pick<Resources, 'temperature' | 'oxygen'>,
-  saturation: number
-): Pace {
+/** ω, the pace every animal runs at on this water's oxygen. */
+export const animalOxygenPace = ({ oxygen, temperature }: Pick<Resources, 'oxygen' | 'temperature'>): number =>
+  oxygenPace(oxygen, calculateO2Saturation(temperature), ANIMAL_OXYGEN_HALF_SATURATION);
+
+/** The pace a fish runs at in water this warm, before its oxygen. */
+export function fishPace(fish: Loaded, temperature: number): OpenPace {
   return {
-    ...speciesPace(fish.species, water.temperature),
-    omega: oxygenPace(water.oxygen, saturation, ANIMAL_OXYGEN_HALF_SATURATION),
+    ...speciesPace(fish.species, temperature),
     stress: loadStress(fish.load, fishHardiness(fish), FISH_SPECIES_DATA[fish.species].toxinEdges),
   };
 }
@@ -104,35 +104,37 @@ export interface BudgetHour {
   fluxes: DebFluxes;
 }
 
-/** An hour of an animal's budget, fish or colony, `healing` the grams of repair it asks of its reserve. */
-export function budgetHour(
+/** An hour of an animal's budget, fish or colony, its gut digested, up to the ω it runs on; `healing` the grams of repair it asks of its reserve. */
+export function openBudget(
   gut: Organics,
   budget: DebState,
   p: DebParams,
-  pace: Pace,
+  pace: OpenPace,
   healing: number
-): BudgetHour {
+): (omega: number) => BudgetHour {
   const digested = digest(gut, pace.supply);
-  const { state, fluxes } = stepDeb(budget, p, {
+  const offer = {
     fromGut: digested.grams,
     reserveYield: reserveYield(digested, p),
     energyYield: energyYield(digested, p),
-    ...pace,
     healing,
-  });
-  const taken = portion(digested, digested.grams - fluxes.returned);
-  const feces = portion(digested, fluxes.feces);
-  return {
-    gut: addOrganics(gut, scaleOrganics(taken, -1)),
-    budget: state,
-    digested,
-    feces,
-    excreted: sumOrganics(
-      taken,
-      scaleOrganics(feces, -1),
-      scaleOrganics(portion(FISH_COMPOSITION, fluxes.assimilated), -1)
-    ),
-    fluxes,
+  };
+  return (omega) => {
+    const { state, fluxes } = stepDeb(budget, p, { ...offer, ...pace, omega });
+    const taken = portion(digested, digested.grams - fluxes.returned);
+    const feces = portion(digested, fluxes.feces);
+    return {
+      gut: addOrganics(gut, scaleOrganics(taken, -1)),
+      budget: state,
+      digested,
+      feces,
+      excreted: sumOrganics(
+        taken,
+        scaleOrganics(feces, -1),
+        scaleOrganics(portion(FISH_COMPOSITION, fluxes.assimilated), -1)
+      ),
+      fluxes,
+    };
   };
 }
 
@@ -149,21 +151,27 @@ export interface FishHour extends Pick<BudgetHour, 'digested' | 'feces' | 'excre
 export const bufferTurnover = ({ species, sex }: Pick<Fish, 'species' | 'sex'>): number =>
   (sex === 'female' ? FISH_SPECIES_DATA[species].breeding.roeTurnover : undefined) ?? BUFFER_TURNOVER[sex];
 
+/** An hour of one fish's budget, up to the ω it runs on. */
+export type OpenFish = (omega: number) => FishHour;
+
 /** An hour of one fish's budget on what its gut digests, `healing` the grams of repair it asks of its reserve. */
-export function liveHour(fish: Fish, pace: Pace, healing: number): FishHour {
-  const { gut, budget, ...hour } = budgetHour(fish.gut, fish.budget, fishParams(fish), pace, healing);
-  const turned = budget.broodBuffer * hourlyDraw(bufferTurnover(fish) * pace.tau * pace.omega);
-  return {
-    ...hour,
-    fish: {
-      ...fish,
-      gut,
-      budget: drawBroodBuffer(budget, turned).state,
-      age: fish.age + 1,
-      survival: fish.survival * Math.exp(-fish.budget.hazard),
-    },
-    pace,
-    burned: totalBurned(hour.fluxes) + turned,
+export function openFish(fish: Fish, pace: OpenPace, healing: number): OpenFish {
+  const live = openBudget(fish.gut, fish.budget, fishParams(fish), pace, healing);
+  return (omega) => {
+    const { gut, budget, ...hour } = live(omega);
+    const turned = budget.broodBuffer * hourlyDraw(bufferTurnover(fish) * pace.tau * omega);
+    return {
+      ...hour,
+      fish: {
+        ...fish,
+        gut,
+        budget: drawBroodBuffer(budget, turned).state,
+        age: fish.age + 1,
+        survival: fish.survival * Math.exp(-fish.budget.hazard),
+      },
+      pace: { ...pace, omega },
+      burned: totalBurned(hour.fluxes) + turned,
+    };
   };
 }
 
@@ -175,13 +183,9 @@ export interface MetabolismResult {
   burned: number;
 }
 
-/** One hour of every fish's budget, each on what its gut held coming into the hour. */
-export function processMetabolism(
-  fish: readonly Fish[],
-  paces: readonly Pace[],
-  healing: readonly number[]
-): MetabolismResult {
-  const hours = fish.map((f, i) => liveHour(f, paces[i], healing[i]));
+/** One hour of every fish's budget on this ω, each on what its gut held coming into the hour. */
+export function processMetabolism(opened: readonly OpenFish[], omega: number): MetabolismResult {
+  const hours = opened.map((live) => live(omega));
   return {
     hours,
     feces: sumOrganics(...hours.map((hour) => hour.feces)),

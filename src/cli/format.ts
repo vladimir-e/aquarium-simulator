@@ -46,8 +46,8 @@ function meanReserve(state: SimulationState): number {
 }
 
 /** The day of light at the bed, against what the plant furthest from its need would take there. */
-function dailyLight({ settled, flora }: Hour): string {
-  const day = `daily ${dailyLightIntegral(settled.resources.lightByHour).toFixed(2)} mol/m²/d`;
+function dailyLight({ opened, flora }: Hour): string {
+  const day = `daily ${dailyLightIntegral(opened.resources.lightByHour).toFixed(2)} mol/m²/d`;
   if (flora.light.length === 0) return day;
   const worst = flora.light.reduce((a, b) => (b.substrateEdge > a.substrateEdge ? b : a));
   return `${day} (need ${worst.substrateEdge.toFixed(2)})${marker(worst.needShare < 1)}`;

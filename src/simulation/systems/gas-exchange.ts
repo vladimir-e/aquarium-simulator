@@ -139,7 +139,7 @@ export function carbonLeft(hour: CarbonHour, draw: (level: number) => number = (
 /** Each gas's hour under the air, on the water it opens on. */
 export interface GasHours {
   oxygen: GasHour;
-  co2: CarbonHour;
+  co2: Omit<CarbonHour, 'source'>;
 }
 
 /** The hour a tank's gases start on. */
@@ -155,7 +155,6 @@ export function gasHours(
       level: resources.co2,
       saturation: saturation.co2,
       dkh: getDkh(resources.kh, resources.water),
-      source: 0,
     },
   };
 }

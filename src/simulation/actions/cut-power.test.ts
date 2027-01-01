@@ -6,7 +6,7 @@ import { swapFilter } from '../equipment/refit.js';
 import { floorLight } from '../plants/canopy.js';
 import { createSimulation } from '../create-simulation.js';
 import type { SimulationState } from '../state.js';
-import { settleEnvironment, tick, type Settled } from '../tick.js';
+import { openHour, tick, type Booked } from '../tick.js';
 import { applyAction } from './index.js';
 import type { ActionResult } from './types.js';
 
@@ -38,7 +38,7 @@ const tank = produce(
 const cut = (state: SimulationState, device: PoweredDevice, hours: number): ActionResult => applyAction(state, { type: 'cutPower', device, hours });
 const off = (state: SimulationState, device: PoweredDevice): SimulationState => applyAction(state, { type: 'setDevice', device, settings: { enabled: false } }).state;
 const ticked = (state: SimulationState, hours: number): SimulationState => Array.from({ length: hours }).reduce<SimulationState>((at) => tick(at), state);
-const hour = ({ transfers, state: { resources } }: Settled): object => ({ transfers, resources });
+const hour = ({ held, transfers, state: { resources } }: Booked): object => ({ held, transfers, resources });
 
 describe('a device whose power is cut', () => {
   it.each(POWERED_DEVICES)('%s does what it does switched off, and stays set as it was', (device) => {
@@ -46,8 +46,8 @@ describe('a device whose power is cut', () => {
     const stopped = off(tank, device);
     expect(out.equipment[device]).toEqual({ ...tank.equipment[device], outUntil: tank.tick + 2 });
     expect(out.resources).toEqual(stopped.resources);
-    expect(hour(settleEnvironment(out))).toEqual(hour(settleEnvironment(stopped)));
-    expect(hour(settleEnvironment(out))).not.toEqual(hour(settleEnvironment(tank)));
+    expect(hour(openHour(out))).toEqual(hour(openHour(stopped)));
+    expect(hour(openHour(out))).not.toEqual(hour(openHour(tank)));
   });
 
   it('leaves the floor dark without the lamp, and an air-driven filter no bubbles', () => {

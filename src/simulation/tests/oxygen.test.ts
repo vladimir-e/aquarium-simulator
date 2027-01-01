@@ -62,7 +62,7 @@ describe('the oxygen an hour breathes', () => {
       for (const food of [1, 50, 500]) {
         const tank = crowded(start, food);
         const hour = runHour(tank);
-        const left = hourEnd(gasHours(hour.settled).oxygen, -drawn(hour));
+        const left = hourEnd(gasHours(hour.opened).oxygen, -drawn(hour));
         expect(left).toBeGreaterThanOrEqual(0);
         expect(hour.end.resources.oxygen).toBeCloseTo(left, 12);
       }
@@ -89,7 +89,7 @@ describe('the oxygen an hour breathes', () => {
     const hour = airless(() => runHour(tank));
     expect(drawn(hour)).toBeGreaterThan(0.99 * tank.resources.oxygen);
 
-    const rot = (oxygen: number): number => -oxygenOf(decomposition(hour.living, oxygen, oxygen));
+    const rot = (oxygen: number): number => -oxygenOf(decomposition(hour.balanced, oxygen, oxygen));
     const aerobic = (oxygen: number): number => monodFactor(oxygen, ROT_OXYGEN_HALF_SATURATION);
     expect(rot(hour.oxygen) / rot(2 * hour.oxygen)).toBeCloseTo(aerobic(hour.oxygen) / aerobic(2 * hour.oxygen), 1);
     expect(hour.livestock.hours[0]!.pace.omega).toBeLessThan(monodFactor(hour.oxygen, 0.5));
@@ -120,9 +120,9 @@ describe('the oxygen an hour breathes', () => {
       else high = mid;
     }
     const steady = runHour(at(low));
-    const { settled } = steady;
-    const { oxygen: rate } = exchangeRates(settled);
-    const saturation = calculateO2Saturation(settled.resources.temperature);
+    const { opened } = steady;
+    const { oxygen: rate } = exchangeRates(opened);
+    const saturation = calculateO2Saturation(opened.resources.temperature);
 
     expect(hourlyDraw(rate)).toBeGreaterThan(0.6);
     expect(steady.oxygen / low).toBeCloseTo(1, 5);
@@ -154,7 +154,7 @@ describe('the oxygen an hour breathes', () => {
     for (let hatched = false; !hatched; ) {
       const eggs = state.clutches[0].eggs;
       const hour = runHour(state);
-      drawnPerEgg.push(-oxygenOf(hour.livestock.effects) / eggs);
+      drawnPerEgg.push(-oxygenOf(hour.transfers.filter(({ cause }) => cause === 'fish-broods')) / eggs);
       state = hour.end;
       hatched = state.clutches.length === 0;
     }
@@ -187,8 +187,8 @@ describe('the oxygen an hour breathes', () => {
 
   it('rots on what it could not get aerobically at the anaerobic share, more of it the harder the pools press', () => {
     const anaerobicPart = (food: number): number => {
-      const { living, oxygen } = runHour(crowded(8, food));
-      const shares = poolShares('food', { temperature: living.resources.temperature, oxygen }, living);
+      const { balanced, oxygen } = runHour(crowded(8, food));
+      const shares = poolShares('food', { temperature: balanced.resources.temperature, oxygen }, balanced);
       return shares.anaerobic / (shares.aerobic + shares.anaerobic);
     };
     expect(anaerobicPart(500)).toBeGreaterThan(anaerobicPart(20));

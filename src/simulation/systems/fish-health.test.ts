@@ -43,8 +43,8 @@ import { freeAmmoniaPpm } from './nitrogen-cycle.js';
 import { waterToxins } from './toxicokinetics.js';
 import { plantRecord } from '../tests/plant.js';
 import { gutCapacity, type Pace } from './digestion.js';
-import { liveHour, type FishHour } from './metabolism.js';
-import { fishRecord, saturated } from '../tests/fish.js';
+import type { FishHour } from './metabolism.js';
+import { fishRecord, liveHour, saturated } from '../tests/fish.js';
 
 const STRESSORS = [
   'ph',

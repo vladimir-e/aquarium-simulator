@@ -96,7 +96,7 @@ export interface BloomHour {
 
 export interface FloraProcessingResult {
   state: SimulationState;
-  /** Resource changes: O2, CO2, the water's nutrients and the bed's, GH, KH, waste. */
+  /** What the hour left: tissue shed and the dead, as waste, and what sank. */
   effects: Effect[];
   /** Each plant's vitality this tick, in the handed `state.plants` order. */
   vitalities: VitalityResult[];
@@ -132,8 +132,8 @@ export interface FloraGases {
 export interface FloraBreath {
   /** What its budgets fix and burn. */
   gases: Effect[];
-  /** The hour lived out: condition moved, tissue shed, the dead gone, offshoots cut loose and spores landed. */
-  settle: () => FloraProcessingResult;
+  /** The hour lived out in the tank: condition moved, tissue shed, the dead gone, offshoots cut loose and spores landed. */
+  close: (tank: SimulationState) => FloraProcessingResult;
 }
 
 /** The flora's hour up to where it breathes: lit, fed, and offered its carbon. */
@@ -281,10 +281,10 @@ export function openFlora(state: SimulationState, carbon: CarbonHour): FloraHour
       ...moved('co2', getPpm(respired.co2, waterVolume), { cause: 'respiration' }),
       ...moved('oxygen', -getPpm(respired.oxygen, waterVolume), { cause: 'respiration' }),
     ];
-    return { gases, settle: () => settle(steps, gases) };
+    return { gases, close: (tank) => close(tank, steps) };
   };
 
-  const settle = (steps: readonly FloraStep[], gases: readonly Effect[]): FloraProcessingResult => {
+  const close = (tank: SimulationState, steps: readonly FloraStep[]): FloraProcessingResult => {
     // 5. Condition.
     const vitalities = state.plants.map((plant, i) =>
       computePlantVitality({
@@ -314,8 +314,6 @@ export function openFlora(state: SimulationState, carbon: CarbonHour): FloraHour
     );
     const plantShedding = addOrganics(...plantLosses.map((loss) => loss.shed));
     const effects = [
-      ...uptakeEffects,
-      ...gases,
       ...wasted(plantShedding, 'plant-shedding'),
       ...wasted(addOrganics(...plantLosses.map((loss) => loss.died)), 'plant-death'),
       ...wasted(addOrganics(...bloomLosses.map((loss) => loss.shed)), 'algae-shedding'),
@@ -335,7 +333,7 @@ export function openFlora(state: SimulationState, carbon: CarbonHour): FloraHour
     });
 
     // 8. Offshoots and spores join, the survivors age a tick. An offshoot's id and vigour come off the tank's stream.
-    const newState = produce(state, (draft) => {
+    const newState = produce(tank, (draft) => {
       const log = (severity: LogSeverity, text: string | LogText, event: Happening): void => {
         draft.logs.push(createLog(draft.tick, 'simulation', severity, text, event));
       };

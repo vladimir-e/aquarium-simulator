@@ -81,8 +81,8 @@ describe('renderObserve', () => {
     const planted = applyAction(createSimulation({ tankCapacity: 100 }), { type: 'addPlant', species: 'java_fern' }).state;
     const dark = produce(planted, (draft) => void draft.resources.lightByHour.fill(0));
     const light = (state: SimulationState): string => line(observe(state), '**Light**');
-    const { settled, flora } = runHour(planted);
-    const day = dailyLightIntegral(settled.resources.lightByHour);
+    const { opened, flora } = runHour(planted);
+    const day = dailyLightIntegral(opened.resources.lightByHour);
     const need = flora.light[0].substrateEdge;
 
     expect(day).toBeGreaterThan(need);

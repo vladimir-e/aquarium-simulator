@@ -7,10 +7,9 @@ import type { SimulationState } from '../state.js';
 import { TOXINS, type Toxin } from './toxins.js';
 import { produce } from 'immer';
 import type { Fish } from '../state.js';
-import { burn, excrete, fishPace } from '../systems/metabolism.js';
+import { animalOxygenPace, burn, excrete, fishPace } from '../systems/metabolism.js';
 import type { Cause } from '../core/causes.js';
 import { portion } from '../core/organics.js';
-import { calculateO2Saturation } from '../core/gases.js';
 import { getPpm } from '../resources/index.js';
 import { FISH_COMPOSITION } from '../systems/fish-body.js';
 import { ofFood } from '../tests/organics.js';
@@ -51,9 +50,9 @@ describe('the livestock’s hour', () => {
 
   it('paces every fish on its species and the tank’s water', () => {
     const state = makeState([makeFish({ species: 'guppy' }), makeFish({ species: 'angelfish' })]);
-    const saturation = calculateO2Saturation(state.resources.temperature);
+    const omega = animalOxygenPace(state.resources);
     expect(tankPaces(state)).toEqual(
-      state.fish.map((f) => fishPace(f, state.resources, saturation))
+      state.fish.map((f) => ({ ...fishPace(f, state.resources.temperature), omega }))
     );
   });
 

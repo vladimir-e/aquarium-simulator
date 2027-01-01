@@ -12,16 +12,14 @@ import type { SimulationState, Clutch, Fish } from '../state.js';
 import type { LoneCause } from '../core/causes.js';
 import type { Effect } from '../core/effects.js';
 import { FISH_SPECIES_DATA } from '../livestock/species.js';
-import { ANIMAL_OXYGEN_HALF_SATURATION } from '../systems/metabolism.js';
+import { animalOxygenPace } from '../systems/metabolism.js';
 import type { ToxinVector } from './toxins.js';
 import { createLog } from '../core/logging.js';
 import { addOrganics, NO_ORGANICS, portion, type Organics } from '../core/organics.js';
 import { drawId } from '../core/rng.js';
 import { sum } from '../core/sum.js';
-import { oxygenPace } from '../systems/reserve.js';
-import { calculateO2Saturation } from '../core/gases.js';
 import { brood, paysTowardBrood, readyToBrood } from '../systems/brood.js';
-import { shareOut, swallow, type Pace } from '../systems/digestion.js';
+import { shareOut, swallow } from '../systems/digestion.js';
 import { eggLength, eggOrganics, FISH_COMPOSITION } from '../systems/fish-body.js';
 import { clearance, hunterOf } from '../systems/predation.js';
 import { fishHardiness, speciesHardiness } from './tolerance.js';
@@ -49,7 +47,7 @@ export function processBodies(state: SimulationState): BodiesProcessingResult {
   let deadEggs = 0;
   let milt = 0;
   const newState = produce(state, (draft) => {
-    deadEggs = tendClutches(draft, tankPaces(draft));
+    deadEggs = tendClutches(draft);
     milt = layBroods(draft, bred);
   });
 
@@ -64,12 +62,13 @@ export function processBodies(state: SimulationState): BodiesProcessingResult {
 }
 
 /** The hour's losses from every clutch, those developed hatching: the grams of egg left as waste. */
-function tendClutches(draft: SimulationState, paces: readonly Pace[]): number {
+function tendClutches(draft: SimulationState): number {
   if (draft.clutches.length === 0) return 0;
 
   const { resources } = draft;
-  const { oxygen, temperature, water } = resources;
-  const omega = oxygenPace(oxygen, calculateO2Saturation(temperature), ANIMAL_OXYGEN_HALF_SATURATION);
+  const { temperature, water } = resources;
+  const omega = animalOxygenPace(resources);
+  const paces = tankPaces(draft, omega);
   const mothers = new Map(draft.fish.map((fish) => [fish.id, fish]));
   const hunters = draft.fish.map((fish, i) => hunterOf(fish, paces[i]));
   const shares = draft.fish.map(() => 0);

@@ -25,6 +25,9 @@ export const DIGESTION_RATE = 0.07;
 /** The pace a fish's budget runs at this hour: τ, its supply's, ω and its load's stress on it. */
 export type Pace = Required<Pick<DebHour, 'tau' | 'supply' | 'omega' | 'stress'>>;
 
+/** The same as the hour opens, before the oxygen it runs on is found. */
+export type OpenPace = Omit<Pace, 'omega'>;
+
 type Body = Pick<Fish, 'species' | 'budget'>;
 
 /** What a budget can take up in an hour, in grams of fish. */

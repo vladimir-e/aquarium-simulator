@@ -4,7 +4,7 @@ import { createSimulation } from '../create-simulation.js';
 import type { SimulationState } from '../state.js';
 import { applyAction } from '../actions/index.js';
 import { atoUpdate } from '../equipment/ato.js';
-import { processEquipment } from '../equipment/hour.js';
+import { openHour } from '../tick.js';
 import { CO2_MASS_RATE } from '../equipment/co2-generator.js';
 import { getDkh } from '../resources/helpers.js';
 import { netSource } from '../systems/gas-exchange.js';
@@ -55,8 +55,8 @@ describe('tap water', () => {
     const injecting = produce(low, (draft) => {
       draft.equipment.co2Generator = { enabled: true, bubbleRate: 2, isOn: false, schedule: { startHour: 0, duration: 24 } };
     });
-    const { state, effects } = processEquipment(injecting);
+    const { state, held } = openHour(injecting);
     expect(state.resources.water).toBe(100);
-    expect(netSource(effects).co2 * state.resources.water).toBeCloseTo(2 * CO2_MASS_RATE, 9);
+    expect(netSource(held).co2 * state.resources.water).toBeCloseTo(2 * CO2_MASS_RATE, 9);
   });
 });

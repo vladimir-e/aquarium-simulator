@@ -8,28 +8,26 @@
  */
 
 import type { Colony, SimulationState } from '../../state.js';
-import { calculateO2Saturation } from '../../core/gases.js';
 import { ANIMAL_REPAIR } from '../../systems/animal-health.js';
 import { NO_ORGANICS, portion, scaleOrganics, type Organics } from '../../core/organics.js';
 import { hatchling, organics, type DebFluxes } from '../../systems/deb.js';
-import { roomPast, type Pace } from '../../systems/digestion.js';
+import { roomPast, type OpenPace, type Pace } from '../../systems/digestion.js';
 import { FISH_COMPOSITION } from '../../systems/fish-body.js';
 import { growthTaper } from '../../systems/flora.js';
-import { ANIMAL_OXYGEN_HALF_SATURATION, budgetHour, loadStress } from '../../systems/metabolism.js';
-import { oxygenPace, repairAsked, structureOrganics, totalBurned } from '../../systems/reserve.js';
+import { animalOxygenPace, loadStress, openBudget } from '../../systems/metabolism.js';
+import { repairAsked, structureOrganics, totalBurned } from '../../systems/reserve.js';
 import { headCount, meanAnimal } from './body.js';
 import { COLONY_SPECIES_DATA, colonyParams, colonyThermalPace, type Hunted } from './species.js';
 
 /** The pace a colony runs at in water this warm, before its oxygen. */
-export function colonyPace({ species, load }: Pick<Colony, 'species' | 'load'>, temperature: number): Omit<Pace, 'omega'> {
+export function colonyPace({ species, load }: Pick<Colony, 'species' | 'load'>, temperature: number): OpenPace {
   const { hardiness, toxinEdges } = COLONY_SPECIES_DATA[species];
   return { ...colonyThermalPace(species, temperature), stress: loadStress(load, hardiness, toxinEdges) };
 }
 
 /** What a whole colony's guts hold full in this tank, in grams of fish: a fish's gut on its mean animal's budget, once a head. */
-export function colonyGutCapacity(colony: Colony, { resources: { temperature, oxygen } }: Pick<SimulationState, 'resources'>): number {
-  const omega = oxygenPace(oxygen, calculateO2Saturation(temperature), ANIMAL_OXYGEN_HALF_SATURATION);
-  const pace = { ...colonyPace(colony, temperature), omega };
+export function colonyGutCapacity(colony: Colony, { resources }: Pick<SimulationState, 'resources'>): number {
+  const pace = { ...colonyPace(colony, resources.temperature), omega: animalOxygenPace(resources) };
   return headCount(colony) * roomPast(NO_ORGANICS, meanAnimal(colony), colonyParams(colony.species), pace);
 }
 
@@ -58,40 +56,45 @@ export interface Nursery {
   hunted: Hunted;
 }
 
-/** An hour of a colony's budget, its young raised into this nursery. */
-export function liveColonyHour(colony: Colony, pace: Pace, { fill, hunted }: Nursery): ColonyBudgetHour {
+/** An hour of a colony's budget, its young raised into this nursery, up to the ω it runs on. */
+export function openColonyHour(colony: Colony, opening: OpenPace, { fill, hunted }: Nursery): (omega: number) => ColonyBudgetHour {
   const { species, gut, condition } = colony;
   const p = colonyParams(species);
   const heads = headCount(colony);
   const animal = meanAnimal(colony);
-  const healing = repairAsked(animal, p, condition, pace.supply, ANIMAL_REPAIR);
-  const hour = budgetHour(scaleOrganics(gut, heads > 0 ? 1 / heads : 0), animal, p, pace, healing);
-  const { budget, fluxes } = hour;
+  const healing = repairAsked(animal, p, condition, opening.supply, ANIMAL_REPAIR);
+  const live = openBudget(scaleOrganics(gut, heads > 0 ? 1 / heads : 0), animal, p, opening, healing);
 
   const raised = COLONY_SPECIES_DATA[species].recruitment * growthTaper(fill);
-  const joined = raised * Math.exp(-hunted.young / pace.tau);
+  const joined = raised * Math.exp(-hunted.young / opening.tau);
   const young = hatchling(p);
-  const hatched = (joined * budget.broodBuffer) / p.E0;
-  const spawned = heads * (fluxes.toStructure + budget.broodBuffer);
 
-  return {
-    colony: {
-      ...colony,
-      budget: {
-        structure:
-          heads *
-          (budget.structure - ((1 - joined) * fluxes.toStructure) / structureOrganics(p) + hatched * young.structure),
-        reserve: heads * (budget.reserve + hatched * young.reserve),
+  return (omega) => {
+    const pace = { ...opening, omega };
+    const hour = live(omega);
+    const { budget, fluxes } = hour;
+    const hatched = (joined * budget.broodBuffer) / p.E0;
+    const spawned = heads * (fluxes.toStructure + budget.broodBuffer);
+
+    return {
+      colony: {
+        ...colony,
+        budget: {
+          structure:
+            heads *
+            (budget.structure - ((1 - joined) * fluxes.toStructure) / structureOrganics(p) + hatched * young.structure),
+          reserve: heads * (budget.reserve + hatched * young.reserve),
+        },
+        gut: scaleOrganics(hour.gut, heads),
       },
-      gut: scaleOrganics(hour.gut, heads),
-    },
-    pace,
-    fluxes,
-    room: heads * roomPast(hour.gut, animal, p, pace),
-    feces: scaleOrganics(hour.feces, heads),
-    excreted: scaleOrganics(hour.excreted, heads),
-    burned: heads * (totalBurned(fluxes) + hatched * (p.E0 - organics(young, p))),
-    lost: portion(FISH_COMPOSITION, (1 - raised) * spawned),
-    taken: portion(FISH_COMPOSITION, (raised - joined) * spawned),
+      pace,
+      fluxes,
+      room: heads * roomPast(hour.gut, animal, p, pace),
+      feces: scaleOrganics(hour.feces, heads),
+      excreted: scaleOrganics(hour.excreted, heads),
+      burned: heads * (totalBurned(fluxes) + hatched * (p.E0 - organics(young, p))),
+      lost: portion(FISH_COMPOSITION, (1 - raised) * spawned),
+      taken: portion(FISH_COMPOSITION, (raised - joined) * spawned),
+    };
   };
 }

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { produce } from 'immer';
-import { tick, settleEnvironment } from './tick.js';
+import { tick, openHour } from './tick.js';
 import { createSimulation, type SimulationConfig } from './create-simulation.js';
 import type { SimulationState } from './state.js';
 import { applyAction } from './actions/index.js';
@@ -167,7 +167,7 @@ describe('the light history', () => {
   });
 });
 
-describe('settleEnvironment', () => {
+describe('openHour', () => {
   it('lands the hour the tick runs, not the one it was handed', () => {
     let state = createSimulation({
       tankCapacity: 100,
@@ -175,12 +175,12 @@ describe('settleEnvironment', () => {
     });
     while (state.tick < 7) state = tick(state);
 
-    const settled = settleEnvironment(state).state;
+    const opened = openHour(state).state;
 
     expect(state.resources.light).toBe(0);
-    expect(settled.tick).toBe(8);
-    expect(settled.resources.light).toBeGreaterThan(0);
-    expect(tick(state).resources.light).toBe(settled.resources.light);
+    expect(opened.tick).toBe(8);
+    expect(opened.resources.light).toBeGreaterThan(0);
+    expect(tick(state).resources.light).toBe(opened.resources.light);
   });
 });
 

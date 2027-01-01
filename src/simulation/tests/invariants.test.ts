@@ -2,7 +2,7 @@ import { beforeAll, describe, it, expect, vi } from 'vitest';
 import { produce } from 'immer';
 import { createSimulation } from '../create-simulation.js';
 import type { Fish, SimulationState } from '../state.js';
-import { runHour, settleEnvironment, tick } from '../tick.js';
+import { runHour, openHour, tick } from '../tick.js';
 import { gasHours, gasSaturation, netSource, surfaceExchange } from '../systems/gas-exchange.js';
 import { CO2_MASS_RATE } from '../equipment/co2-generator.js';
 import { loseFlora } from '../systems/flora.js';
@@ -1062,9 +1062,9 @@ describe('carbon mass', () => {
     });
 
     it('trades with the air exactly the CO2 gas exchange moves', () => {
-      const settled = settleEnvironment(inert);
-      const { state } = settled;
-      const crossing = surfaceExchange(state.resources, gasHours(state), netSource(settled.held));
+      const opened = openHour(inert);
+      const { state } = opened;
+      const crossing = surfaceExchange(state.resources, gasHours(state), netSource(opened.held));
       const exchanged = netSource(crossing.filter((effect) => effect.cause === 'gas-exchange-co2')).co2;
       expect(exchanged).toBeLessThan(0);
       expect(carbonIn(tick(inert)) - carbonIn(inert)).toBeCloseTo((exchanged * inert.resources.water) / C_TO_CO2_MASS_RATIO / 1000, 12);

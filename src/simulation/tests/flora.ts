@@ -115,12 +115,15 @@ export interface RunTerms {
   until?: (run: FloraRun) => boolean;
 }
 
-/** The flora pass on the gases the tank's own water and air offer, or on the ones handed it. */
+/** The flora pass, with every effect of it, on the gases the tank's own water and air offer, or on the ones handed it. */
 export function floraHour(
   state: SimulationState,
-  gases: FloraGases = { oxygen: state.resources.oxygen, co2: gasHours(state).co2 }
+  gases: FloraGases = { oxygen: state.resources.oxygen, co2: { ...gasHours(state).co2, source: 0 } }
 ): FloraProcessingResult {
-  return openFlora(state, gases.co2).breathe(gases.oxygen).settle();
+  const { uptake, breathe } = openFlora(state, gases.co2);
+  const breath = breathe(gases.oxygen);
+  const closed = breath.close(state);
+  return { ...closed, effects: [...uptake, ...breath.gases, ...closed.effects] };
 }
 
 /**

@@ -19,8 +19,7 @@ import {
 } from './index.js';
 import { computeFishVitality } from '../systems/fish-health.js';
 import { stockColony } from '../livestock/colonies/body.js';
-import { fishRecord } from '../tests/fish.js';
-import { liveHour } from '../systems/metabolism.js';
+import { fishRecord, liveHour } from '../tests/fish.js';
 import { NO_STRESS } from '../systems/reserve.js';
 import { plantLightTaken } from '../plants/canopy.js';
 import { plantRecord } from '../tests/plant.js';

@@ -1,12 +1,11 @@
 /** What every device, the bed and the scape do in an hour. */
 
-import { applyEffects, type Effect } from '../core/effects.js';
+import type { Effect } from '../core/effects.js';
 import { boundCarbon } from '../core/carbonate.js';
 import { sum } from '../core/sum.js';
 import { getDkh } from '../resources/helpers.js';
 import type { SimulationState } from '../state.js';
 import { heaterUpdate, applyHeaterStateChange } from './heater.js';
-import { atoUpdate } from './ato.js';
 import { substrateUpdate } from './substrate.js';
 import { hardscapeUpdate } from './hardscape.js';
 import { co2GeneratorUpdate, applyCo2GeneratorStateChange } from './co2-generator.js';
@@ -26,19 +25,16 @@ function bicarbonateFreed({ resources: { co2, kh, water } }: SimulationState, ef
 }
 
 /**
- * Collects effects from all equipment and applies equipment state changes.
+ * Collects effects from all equipment but the top-off, which is in the water
+ * before anything meters into it, and applies equipment state changes.
  * Returns the updated state and collected effects.
  */
 export function processEquipment(state: SimulationState): {
   state: SimulationState;
   effects: Effect[];
-  /** The top-off's, already in the state. */
-  toppedOff: Effect[];
 } {
   const effects: Effect[] = [];
-  // The top-off is in the water before anything meters into it.
-  const toppedOff = atoUpdate(state);
-  let updatedState = applyEffects(state, toppedOff);
+  let updatedState = state;
 
   effects.push(...substrateUpdate(updatedState));
 
@@ -62,5 +58,5 @@ export function processEquipment(state: SimulationState): {
 
   effects.push(...autoFeederUpdate(updatedState));
 
-  return { state: updatedState, effects, toppedOff };
+  return { state: updatedState, effects };
 }

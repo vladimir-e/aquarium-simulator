@@ -22,9 +22,9 @@ const sum = (values: readonly number[]): number => values.reduce((total, value) 
 const LEAST_TURNOVER_PPM = 0.1 / HOURS_PER_DAY;
 
 /** What a standing meal releases an hour over the day ahead, as a share of what it releases in this one. */
-function mealOverDay({ living, oxygen }: Hour): number {
-  const { temperature } = living.resources;
-  const lost = lostShare(poolShares('food', { temperature, oxygen }, living));
+function mealOverDay({ balanced, oxygen }: Hour): number {
+  const { temperature } = balanced.resources;
+  const lost = lostShare(poolShares('food', { temperature, oxygen }, balanced));
   return lost > 0 ? (1 - (1 - lost) ** HOURS_PER_DAY) / (lost * HOURS_PER_DAY) : 1;
 }
 
@@ -52,19 +52,19 @@ export function isCycled(state: SimulationState, hour: Hour): boolean {
   const lines = alertLines(state);
   if (freeAmmoniaPpm(resources) >= lines.ammonia || getPpm(resources.nitrite, resources.water) >= lines.nitrite) return false;
 
-  const { living, oxygen } = hour;
-  const { water, temperature } = living.resources;
-  const { capacity } = nitrifyTank(living, oxygen);
+  const { balanced, oxygen } = hour;
+  const { water, temperature } = balanced.resources;
+  const { capacity } = nitrifyTank(balanced, oxygen);
   const turnover = (kind: Nitrifier): number => getPpm(sum(Object.values(capacity[kind])), water);
   const ofAmmonia = sum(AMMONIA_OXIDISERS.map(turnover));
   const ofNitrite = turnover('nob') + sum(AMMONIA_OXIDISERS.map((kind) => turnover(kind) * secondStep(kind)));
   if (Math.min(ofAmmonia, ofNitrite) < LEAST_TURNOVER_PPM) return false;
 
   const load = ammoniaLoad(hour);
-  const ammoniaLine = (lines.ammonia / unionizedAmmoniaFraction(getPh(living.resources), temperature)) * water;
+  const ammoniaLine = (lines.ammonia / unionizedAmmoniaFraction(getPh(balanced.resources), temperature)) * water;
   const standingAt = (ammonia: number): SimulationState => ({
-    ...living,
-    resources: { ...living.resources, ammonia, nitrite: lines.nitrite * water },
+    ...balanced,
+    resources: { ...balanced.resources, ammonia, nitrite: lines.nitrite * water },
   });
   if (nitrifyTank(standingAt(ammoniaLine + load), oxygen).ammoniaConsumed < load) return false;
 
