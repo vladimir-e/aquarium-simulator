@@ -2,14 +2,28 @@ import eslint from '@eslint/js';
 import tseslint from '@typescript-eslint/eslint-plugin';
 import tsparser from '@typescript-eslint/parser';
 
+const NOTHING_AT_RUN_TIME = [
+  { selector: 'ImportExpression', message: 'Import it at the top of the file, where the module boundaries are checked.' },
+  { selector: 'TSImportType', message: 'Import the type at the top of the file, where the module boundaries are checked.' },
+];
+
+const SETTINGS = '/^(equipment|environment)$/';
+const ONE_DOOR = 'A tank changes through `tick` and `applyAction` alone.';
+
+/** How a host would write a tank's devices, room or tap itself: a copy of the state with others in it, a copy of its own, an assignment, immer, or the engine's own moves. */
+const WRITING_A_TANK = [
+  `ObjectExpression:has(> SpreadElement) > Property[key.name=${SETTINGS}]`,
+  `SpreadElement > MemberExpression[property.name=${SETTINGS}]`,
+  `AssignmentExpression > MemberExpression.left[property.name=${SETTINGS}]`,
+  `AssignmentExpression > MemberExpression.left MemberExpression[property.name=${SETTINGS}]`,
+  "ImportDeclaration[source.value='immer']",
+  'ImportSpecifier[imported.name=/^(settlePassiveResources|swapFilter|rescape|placeHardscape|liftHardscape|resetHardscape|disturbBed)$/]',
+].map((selector) => ({ selector, message: ONE_DOOR }));
+
 /** What a module may not import, a directory by its bare name included. Nothing is imported at run time, where these patterns cannot see it. */
 const boundary = (...patterns) => ({
   'no-restricted-imports': ['error', { patterns }],
-  'no-restricted-syntax': [
-    'error',
-    { selector: 'ImportExpression', message: 'Import it at the top of the file, where the module boundaries are checked.' },
-    { selector: 'TSImportType', message: 'Import the type at the top of the file, where the module boundaries are checked.' },
-  ],
+  'no-restricted-syntax': ['error', ...NOTHING_AT_RUN_TIME],
 });
 
 const labBoundary = (...patterns) =>
@@ -146,6 +160,16 @@ export default [
         : [])
     ),
   })),
+  {
+    files: ['src/{readings,keeper,presets,lab}/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.ts'],
+    rules: { 'no-restricted-syntax': ['error', ...NOTHING_AT_RUN_TIME, ...WRITING_A_TANK] },
+  },
+  {
+    files: ['src/cli/**/*.ts'],
+    ignores: ['**/*.test.ts'],
+    rules: { 'no-restricted-syntax': ['error', ...WRITING_A_TANK] },
+  },
   {
     files: ['src/lab/playwright.config.ts'],
     languageOptions: { globals: { process: 'readonly' } },
