@@ -28,7 +28,7 @@ This project follows documentation-driven development:
 
 ESLint holds the first four and the lab to it, dynamic imports barred; nothing lints how deep the CLI reaches. **The engine knows nothing about presets**, and no table of numbers stands in for a tank's past: an established tank is a preset, or in an engine test a state the test writes (`colonised`, `stock` in `src/simulation/tests/stocking.ts`).
 
-**After a mechanics change run `npm run presets`** and commit the grown tanks with it.
+**After any edit to the engine run `npm run presets`** and commit the grown tanks with it.
 
 ## Principles
 
@@ -84,7 +84,7 @@ Task briefs are provided by the maintainer or orchestrator per task — there's 
 2. Implement the task
 3. Write tests for new formulas and invariants — no coverage target
 4. Run `npm run lint` and fix any issues
-5. Run all unit tests and build to validate your work; after a mechanics change, `npm run presets` first and `npm run validate` after, and commit the grown tanks with it
+5. Run all unit tests and build to validate your work; after any edit to the engine, `npm run presets` first, and after a mechanics change `npm run validate` after; commit the grown tanks with it
 6. Update the docs pages your change touched (`docs-site/`); quirks go in code comments
 7. Commit with a short message and raise a PR
 8. Add its entry to `CHANGELOG.md`, tagged with the PR number
@@ -126,7 +126,7 @@ Task briefs are provided by the maintainer or orchestrator per task — there's 
 - **Nothing inherited may change on `.page` as the lab goes in** — `visibility`, `pointer-events` or `inert` on it, or a selector under `[data-in]` that ends in `*`, restyles its thousands of elements in the move's first frame. It waits off the plate's edge, and is made `inert` once the move is over.
 - **Two versions guard a save** — bump the engine's `STATE_VERSION` when the shape of the state, or what a number in it means, changes; the lab's `SAVE_VERSION` when the shape of what it keeps beside the state does. Presets, CLI sessions and the lab's saves check the first, and a session its own `SESSION_VERSION` beside it.
 - **Ids are tank-unique, not process-unique** — two tanks emit the same id sequence, so whatever is kept by organism id has to go with its tank; seeds are nameable and two tanks can share one.
-- **A saved tank goes stale silently when code changes** — its stamp covers the recipe and `STATE_VERSION`, so the unit tests catch those; a changed constant or formula moves neither, and only `npm run presets:check` (its own CI job) regrows and sees it. Run `npm run presets` after any change of mechanics or constants.
+- **Any edit to the engine makes the saved tanks stale** — a stamp covers the recipe, `STATE_VERSION` and a hash of every non-test source in `src/simulation`, `src/readings`, `src/keeper` and `src/presets` (`src/sources.ts`, which the lab's stamp shares), a comment or a word of a blurb included. Until `npm run presets` is run the unit tests fail, and `scenarios` and `validate` grow each tank again as they open it. A tank that grows as it was saved only takes the new stamp, so its diff is the stamp alone. `npm run presets:check` (its own CI job) is what proves the states themselves.
 - **`presets/authoring.js` loads no grown tank, `presets/index.js` loads them all** — the script that grows them imports the first, or a preset not grown yet stops it from starting.
 - **Releasing is automated** — bump version + GitHub Release → Actions publishes with provenance. `aquarium-simulator@0.1.x`, MIT, dist is the engine, the readings (`aquarium-simulator/readings`), the keeper (`aquarium-simulator/keeper`) and the presets (`aquarium-simulator/presets`), sole runtime dep immer.
 - **Two Vercel projects deploy this repo** — the lab off the root `vercel.json`, at engine.fishroom.app, and the docs off `docs-site/vercel.json`. Without its own file the docs project inherits the root one and runs the lab's build; both stay.

@@ -4,9 +4,9 @@
 
 ## Presets
 
-`npm run presets` grows every recipe — the presets, and the scenarios' own tanks — from an empty tank to its age and saves it, in about half a minute. Each is stamped with its recipe, the default constants and the state version. `npm run presets:check` grows them all again and fails if one no longer matches; two builds of Node may differ in a float's last bits, so it lets a part in a billion go. Either fails on a life that asks for a chore its tank refuses. Both take recipe ids: `npm run presets -- community hot`.
+`npm run presets` grows every recipe — the presets, and the scenarios' own tanks — from an empty tank to its age and saves it, in about half a minute. Each is stamped with its recipe, the state version and a hash of the sources that grew it; one that grows as it was saved takes the new stamp and nothing else. `npm run presets:check` grows them all again and fails if one no longer matches; two builds of Node may differ in a float's last bits, so it lets a part in a billion go. Either fails on a life that asks for a chore its tank refuses. Both take recipe ids: `npm run presets -- community hot`.
 
-Run it after a mechanics change, before the scenarios, and commit what it saves.
+Run it after any edit to the engine, the readings, the keeper or the presets, and commit what it saves: the unit tests fail until it is run.
 
 ## Validation
 
@@ -47,7 +47,7 @@ Tweaks apply to every setup in the run, and what one touches decides the tank it
 - **How the tank came to be** — its size, kit, tap, room, planting or stock: no saved tank is that one, so it is grown again under the tweak, which takes seconds. A tank with `--light=1.5` has lived under that light since its first day.
 - **`--uncycled`** opens the tank at age 0 instead, everything its life ever puts in it there at once.
 
-A saved tank whose recipe or constants have moved on is grown again the same way. A changed mechanic shows in neither, so run `npm run presets` after one.
+A saved tank whose recipe or engine has moved on is grown again the same way, every run until `npm run presets` saves it.
 
 **The keeper**
 

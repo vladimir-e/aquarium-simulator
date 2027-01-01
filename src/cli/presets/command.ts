@@ -2,8 +2,7 @@ import { performance } from 'node:perf_hooks';
 import { dayOf } from '../../keeper/index.js';
 import { growPreset, type Grown, type Recipe } from '../../presets/authoring.js';
 import { invokedDirectly } from '../entry.js';
-import { CACHED_RECIPES, readSaved, save, stampOf } from './cache.js';
-import { drift } from './drift.js';
+import { CACHED_RECIPES, driftFrom, readSaved, save, stampOf } from './cache.js';
 
 const out = (text: string): void => {
   process.stdout.write(`${text}\n`);
@@ -26,8 +25,8 @@ const refusalsOf = ({ refusals }: Grown): string[] => [
 function staleness(recipe: Recipe, grown: Grown): string[] {
   const saved = readSaved(recipe.id);
   if (saved === undefined) return ['was never grown'];
-  if (saved.stamp !== stampOf(recipe)) return ['was grown from another recipe, or at another state version'];
-  const moved = drift(saved.state, JSON.parse(JSON.stringify(grown.state)));
+  if (saved.stamp !== stampOf(recipe)) return ['was saved for another recipe, state version or engine'];
+  const moved = driftFrom(saved, grown.state);
   return moved.length === 0 ? [] : [`grows differently now, in ${moved.length} place(s): ${moved.slice(0, 3).join('; ')}`];
 }
 

@@ -10,6 +10,7 @@
     "dist-lab",
     "src/**/*.test.ts",
     "src/simulation/tests",
+    "src/sources.ts",
     "src/lab",
     "src/cli"
   ]
