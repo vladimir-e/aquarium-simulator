@@ -52,7 +52,8 @@ returns it opened up: the tank each stage left, the tank at its end, before the
 alerts, and every transfer it applied, in the order it ran — the environment, the
 equipment, the living, rot, the nitrifiers and the air's exchange among them.
 
-A transfer names its cause, and the part of it where several share one:
+A transfer names its cause, out of the one list of them the engine exports, and
+the part of it where several share one:
 
 | Cause | Its parts |
 |---|---|
@@ -64,8 +65,8 @@ A transfer names its cause, and the part of it where several share one:
 
 A **ledger** reads one stock's hour off them: what fed it and what drained it, by
 cause, closing on what the stock moved by. What no transfer carries it reads as a
-difference: what a keeper did before the hour ran has a row of its own, and so
-has what roots took from the bed.
+difference, and names from the same list: what a keeper did before the hour ran
+has a row of its own, and so has what roots took from the bed.
 
 Transfers are not kept in a history. A state holds its own draws, so the hours
 after a stored one are replayed from it, given the same acts,
