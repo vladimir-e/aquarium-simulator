@@ -352,10 +352,10 @@ fills the bed, whose porewater never carries oxygen enough.
 ### Who else takes the ammonia
 
 Plants and the blooms take their nitrogen as ammonia first
-([Plants](/subsystems/plants/#uptake)), and they run in the living tier,
-before the cycle: each hour they draw on what the colony left, and the colony
-meets what they leave beside the hour's gill excretion; what rots lands beside
-the colony's work and meets it the next hour. Each side draws through its own
+([Plants](/subsystems/plants/#uptake)), and before the bacteria: each hour they
+draw on what the colony left, and the colony meets what they leave beside the
+hour's gill excretion; what rots lands beside the colony's work and meets it the
+next hour. Each side draws through its own
 end-of-tick Monod, so neither overdraws the stock.
 
 Flora take ammonia only as their stores lack it, so beside a stocked tank's load
@@ -457,7 +457,7 @@ is a [preset](/reference/presets/), whose colony grew.
 |---|---|---|
 | [Water & gases](/subsystems/water-and-gases/) | `oxygen`, where the hour leaves it — rot's aerobic share and both guilds' oxidation and growth | `oxygen` — rot's draw, both oxidation steps' and the colonies' upkeep; `co2`, the carbon rot oxidises; `kh`, returned as rot mints ammonia and spent by ammonia oxidation |
 | [Environment](/subsystems/environment/) | `water` for ppm, `temperature` for the colonies' paces and rot's | — |
-| [Equipment](/subsystems/equipment/) | `surface` — the ceiling of the colony on the glass and hardscape; the bed's and the media's own surfaces; the circulation, which feeds the open surfaces, and the filter's flow, which feeds the media; the bed's mulm, rotting where it lies | Food and waste settle into the bed as mulm |
+| [Equipment](/subsystems/equipment/) | The open surface — the ceiling of the colony on the glass and hardscape; the bed's and the media's own surfaces; the circulation, which feeds the open surfaces, and the filter's flow, which feeds the media; the bed's mulm, rotting where it lies | Food and waste settle into the bed as mulm |
 | [Livestock](/subsystems/livestock/) | — | Fish eat `food`, write `ammonia` and the minerals through gill excretion, and `waste` as feces, dead bodies, dead eggs and milt |
 | [Plants](/subsystems/plants/) | — | Plants draw `ammonia` first and `nitrate` for the rest, with `phosphate`, `potassium` and `iron`, into their stores — the ammonia from what the colony left — and hand tissue back as `waste` when it is shed or dies, a dead plant's stores with it |
 | [Algae](/subsystems/algae/) | — | Each bloom draws the same forms from the water as plants do, ammonia first, and its shed, dead and scrubbed tissue comes back as `waste`, what settles of green water as mulm, a die-back's and a scrub's stores with it; green water a water change takes leaves the tank |

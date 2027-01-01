@@ -33,7 +33,8 @@ it was handed, so the state a tick began with is still readable when it ends.
 |---|---|
 | `tick` | Hours since the tank was built. One tick is one hour |
 | `tank` | Capacity and hardscape slots — the only physical constants |
-| `resources` | The stocks kept with the water, and the readings its equipment sets each hour: water, temperature, surface, flow and light, food, waste and bodies, the nitrogen chain, the nutrients, the two gases, KH and GH, each guild's colonies — pH is derived, never stored |
+| `resources` | The stocks kept with the water: water, temperature, food, waste and bodies, the nitrogen chain, the nutrients, the two gases, KH and GH, each guild's colonies — pH is derived, never stored |
+| `lightByHour` | The last day's light at the floor, a slot for each hour of the day |
 | `environment` | Room temperature, tap temperature, tap KH and GH — what the tank sits in |
 | `equipment` | Twelve fixtures, each with its own settings and schedule |
 | `plants` · `fish` · `clutches` | The organisms, as arrays of individuals. A plant carries its lineage — `parentId`, `familyId` — its `age` and its `vigour` beside its condition and its `budget` — reserve, tissue, the plantlet's buffer and the stores, its size read off the tissue ([Plants](/subsystems/plants/#lineage-family-age-and-vigour)) |
@@ -50,11 +51,10 @@ carbon in them, and the mg of each nutrient, nitrogen counted as the nitrate it
 ends up as. Whatever enters a pool brings its composition, and whatever leaves
 takes its share.
 
-Passive resources — surface, flow, light and air flow — are stored on the tree
-but derived: the tick recomputes all four from the equipment before anything
-reads them. `lightByHour` is the one with memory: 24 slots of substrate PAR, the
-tick rewriting the slot for its hour of the day, so the tree carries the last
-day's light. A new tank opens with the history of the schedule it was built on.
+What the tank's [conditions](/concepts/the-hour/) are — surface, flow, light and
+air flow — is never on the tree: each hour reads them off it as it opens. The
+light alone is remembered, in `lightByHour`: 24 slots of substrate PAR, the tick
+rewriting the slot for its hour of the day. A new tank opens with the history of the schedule it was built on.
 
 ### Randomness
 

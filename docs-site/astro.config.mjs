@@ -88,6 +88,7 @@ export default defineConfig({
           items: [
             { label: 'Rates into stocks', link: '/concepts/rates-into-stocks/' },
             { label: 'The tick', link: '/concepts/the-tick/' },
+            { label: 'The hour', link: '/concepts/the-hour/' },
             { label: 'Vitality', link: '/concepts/vitality/' },
             { label: 'The keeper', link: '/concepts/the-keeper/' },
             { label: 'Verification', link: '/concepts/verification/' },
