@@ -2,7 +2,7 @@ import type { Fish, SimulationState } from '../state.js';
 import { stockedBody } from '../livestock/create-fish.js';
 import { debParams } from '../livestock/species.js';
 import { ZERO_TOXINS, type ToxinVector } from '../livestock/toxins.js';
-import { openFishHour, type FishHour } from '../systems/metabolism.js';
+import { liveFishHour, openFishHour, type FishHour } from '../systems/metabolism.js';
 import type { Pace } from '../systems/digestion.js';
 import { waterToxins } from '../systems/toxicokinetics.js';
 import { NO_ORGANICS } from '../core/organics.js';
@@ -48,4 +48,4 @@ export function poisoned<S extends Pick<SimulationState, 'resources' | 'fish'>>(
 }
 
 /** A fish's hour of budget at this pace, `healing` the grams of repair it asks of its reserve. */
-export const liveHour = (fish: Fish, { omega, ...pace }: Pace, healing: number): FishHour => openFishHour(fish, pace, healing)(omega);
+export const liveHour = (fish: Fish, { omega, ...pace }: Pace, healing: number): FishHour => liveFishHour(openFishHour(fish, pace, healing), omega);

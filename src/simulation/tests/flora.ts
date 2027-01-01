@@ -3,13 +3,12 @@ import { createSimulation } from '../create-simulation.js';
 import type { Plant, Resources, SimulationState } from '../state.js';
 import { NUTRIENT_HALF_SATURATION } from '../systems/nutrients.js';
 import { NUTRIENTS } from '../core/nutrients.js';
-import { openFlora, type FloraGases, type FloraProcessingResult } from '../flora/index.js';
+import { close, open, respond, type FloraProcessingResult } from '../flora/index.js';
 import { tankConditions } from '../conditions.js';
 import { HOURS_PER_DAY } from '../core/clock.js';
 import { calculateTankHeight } from '../core/geometry.js';
 import { calculateParAtDepth } from '../equipment/light.js';
 import { ALGAE_KINDS, waterExtinction, type AlgaeKind } from '../algae/index.js';
-import { gasHours } from '../systems/gas-exchange.js';
 import { CARE_SHEET_PHOTOPERIOD } from '../systems/flora.js';
 import {
   buyOffshoot,
@@ -131,17 +130,12 @@ export interface RunTerms {
   until?: (run: FloraRun) => boolean;
 }
 
-/** The flora pass, with every effect of it, on the gases the tank's own water and air offer, or on the ones handed it. */
-export function floraHour(
-  state: SimulationState,
-  gases?: FloraGases
-): FloraProcessingResult {
-  const conditions = tankConditions(state);
-  const { oxygen, co2 } = gases ?? { oxygen: state.resources.oxygen, co2: { ...gasHours(state, conditions).co2, source: 0 } };
-  const { uptake, breathe } = openFlora(state, conditions, co2);
-  const breath = breathe(oxygen);
-  const closed = breath.close(state);
-  return { ...closed, effects: [...uptake, ...breath.gases, ...closed.effects] };
+/** The flora pass, with every effect of it, breathing on the oxygen its water holds. */
+export function floraHour(state: SimulationState): FloraProcessingResult {
+  const opened = open({ state, held: [] }, tankConditions(state));
+  const response = respond(opened, state.resources);
+  const closed = close(state, opened, response);
+  return { ...closed, effects: [...opened.uptake, ...response.effects, ...closed.effects] };
 }
 
 /**

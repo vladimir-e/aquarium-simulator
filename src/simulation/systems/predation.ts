@@ -7,6 +7,7 @@
  * a share of itself, and a fish carries it on the survival its age wears down.
  */
 
+import { answersTo } from '../core/answers.js';
 import { HOURS_PER_DAY } from '../core/clock.js';
 import type { Fish, SimulationState } from '../state.js';
 import { FISH_SPECIES_DATA } from '../livestock/species.js';
@@ -132,13 +133,13 @@ export function survivorsCatch({ bodies, weights }: Carcass, living: readonly nu
 /**
  * All the hour's prey its hunters eat, each body shared by their weights on it
  * and each hunter fed as far as its gut has room, evenly off everything it was
- * offered: the hunters fed, and what they leave of each prey.
+ * offered: the hunters fed, and what they leave of any of the prey.
  */
 export function devour(
   hunters: readonly Fish[],
   paces: readonly Pace[],
   prey: readonly Carcass[]
-): { hunters: Fish[]; left: Organics[] } {
+): { hunters: Fish[]; leftOf: (prey: Carcass) => Organics } {
   const offers = prey.map(({ bodies, weights }) => shareOut(weights, bodies.grams).taken);
   const offered = hunters.map((_, i) => sum(offers.map((offer) => offer[i])));
   const room = swallow(hunters, paces, offered).taken.map((taken, i) => (offered[i] > 0 ? taken / offered[i] : 0));
@@ -148,6 +149,6 @@ export function devour(
       ...hunter,
       gut: addOrganics(hunter.gut, ...prey.map(({ bodies }, k) => portion(bodies, eaten[k][i]))),
     })),
-    left: prey.map(({ bodies }, k) => portion(bodies, Math.max(0, bodies.grams - sum(eaten[k])))),
+    leftOf: answersTo(prey, () => prey.map(({ bodies }, k) => portion(bodies, Math.max(0, bodies.grams - sum(eaten[k]))))),
   };
 }

@@ -30,10 +30,19 @@ import { computeVitality, type VitalityFactor, type VitalityResult } from './vit
 // Hazard at the species lifespan runs 2–9 × 10⁻⁵ /h, so 0.1–0.5 %/h there.
 export const HAZARD_SEVERITY = 5000;
 
+/** One fish its budget has run for. */
+export interface HealthSubject {
+  /** As the hour found it. */
+  found: Fish;
+  hour: FishHour;
+  /** As its budget and its meals leave it. */
+  fed: Fish;
+  /** Grams of brood it carries. */
+  carried: number;
+}
+
 export interface HealthInput {
-  fish: readonly Fish[];
-  hours: readonly FishHour[];
-  fed: readonly Fish[];
+  fish: readonly HealthSubject[];
   resources: Resources;
   /** L/h moving through the tank. */
   flow: number;
@@ -41,7 +50,6 @@ export interface HealthInput {
   tankCapacity: number;
   /** cm² of `coverSurface` the fish hide in. */
   cover: number;
-  carried: readonly number[];
 }
 
 export interface HealthResult {
@@ -121,51 +129,47 @@ function damageShare(vitality: VitalityResult, key: string): number {
 }
 
 /**
- * One hour of health for every fish its budget ran for: `fish` as the hour
- * found them, `hours` their budgets' hours and `fed` them fed after. A fish
- * dies when its health reaches 0 or its survival falls below its draw, worn by
+ * One hour of health for every fish its budget ran for. A fish dies when its health reaches 0 or its survival falls below its draw, worn by
  * age and by its hunters. What the second leaves — its body and the brood it
  * carried, and its gut — is its surviving hunters' kill in the share of the
- * hour's wear they did, theirs to `devour`; the rest is left lying. `carried` is the grams of brood each carries.
+ * hour's wear they did, theirs to `devour`; the rest is left lying.
  */
 export function processHealth({
-  fish,
-  hours,
-  fed,
+  fish: subjects,
   resources,
   flow,
   plants,
   tankCapacity,
   cover,
-  carried,
 }: HealthInput): HealthResult {
   const deadFishNames: string[] = [];
   const kills: Carcass[] = [];
   let left: Organics = NO_ORGANICS;
   const waterVolume = resources.water;
+  const fish = subjects.map(({ found }) => found);
   const lengths = fish.map(fishLength);
-  const hunters = fish.map((f, i) => hunterOf(f, hours[i].pace));
+  const hunters = subjects.map(({ found, hour }) => hunterOf(found, hour.pace));
   const cleared = clearances(lengths, hunters);
   const open = openFish(fish, cover);
   const hunted = fish.map((f, i) =>
     huntedRate({ catchable: preyVulnerability(fishSize(f)), open: open[i] }, cleared[i], waterVolume)
   );
-  const vitalities = fish.map((f, i) =>
-    computeFishVitality(f, hours[i], resources, flow, plants, waterVolume, tankCapacity)
+  const vitalities = subjects.map(({ found, hour }) =>
+    computeFishVitality(found, hour, resources, flow, plants, waterVolume, tankCapacity)
   );
-  const survival = fed.map((f, i) => f.survival * Math.exp(-hunted[i]));
-  const worn = fed.map((f, i) => survival[i] < f.survivalDraw);
+  const survival = subjects.map(({ fed }, i) => fed.survival * Math.exp(-hunted[i]));
+  const worn = subjects.map(({ fed }, i) => survival[i] < fed.survivalDraw);
   const dies = vitalities.map((vitality, i) => vitality.newCondition <= 0 || worn[i]);
 
-  const living = fed.map((_, i) => i).filter((i) => !dies[i]);
-  const survivors = living.map((i) => ({ ...fed[i], health: vitalities[i].newCondition, survival: survival[i] }));
+  const living = subjects.map((_, i) => i).filter((i) => !dies[i]);
+  const survivors = living.map((i) => ({ ...subjects[i].fed, health: vitalities[i].newCondition, survival: survival[i] }));
 
-  fed.forEach((f, i) => {
+  subjects.forEach(({ found, fed, carried }, i) => {
     if (!dies[i]) return;
-    const remains = addOrganics(portion(FISH_COMPOSITION, fishOrganics(f) + carried[i]), f.gut);
+    const remains = addOrganics(portion(FISH_COMPOSITION, fishOrganics(fed) + carried), fed.gut);
     const weights = living.map((j) => clearance(lengths[i], hunters[j]));
     const surviving = cleared[i] > 0 ? Math.min(1, sum(weights) / cleared[i]) : 0;
-    const caught = worn[i] && hunted[i] > 0 ? hunted[i] / (hunted[i] + fish[i].budget.hazard) : 0;
+    const caught = worn[i] && hunted[i] > 0 ? hunted[i] / (hunted[i] + found.budget.hazard) : 0;
     const share = caught * surviving;
 
     kills.push({ bodies: portion(remains, share * remains.grams), weights });
@@ -179,7 +183,7 @@ export function processHealth({
           : damageShare(vitalities[i], 'starvation') > 0.5
             ? ' (starved)'
             : '';
-    deadFishNames.push(`${FISH_SPECIES_DATA[f.species].name}${cause}`);
+    deadFishNames.push(`${FISH_SPECIES_DATA[fed.species].name}${cause}`);
   });
 
   return { survivingFish: survivors, deadFishNames, kills, remains: left, vitalities, hunted, living };

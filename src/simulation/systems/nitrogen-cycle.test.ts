@@ -5,7 +5,9 @@ import {
   nitrifierGrowthInhibition,
   type Inhibitors,
   totalAmmoniaHalfSaturation,
-  nitrification,
+  openNitrifiers,
+  oxidation,
+  turnover,
   nitrifyAtRest,
   nitrifyTank,
   nitrifierPace,
@@ -14,7 +16,7 @@ import {
   calculateColonyFlows,
   colonyRates,
   colonyHour,
-  settleCells,
+  landCells,
   shear,
   colonyQuarters,
   nitrify,
@@ -480,42 +482,42 @@ describe('two kinds of ammonia oxidiser', () => {
   });
 });
 
-describe('settleCells', () => {
+describe('landCells', () => {
   const quarters: Record<Habitat, Quarters> = {
     surface: quartersOf(1e5, 20),
     bed: quartersOf(1e6, 0.5),
     media: quartersOf(1e5, 500),
   };
   const ROOM = { surface: 5e4, bed: 9e5, media: 5e4 };
-  const landed = (settled: Record<Habitat, number>): number => sum(Object.values(settled));
+  const landed = (cells: Record<Habitat, number>): number => sum(Object.values(cells));
 
   it('lands every cell where there is room for them all', () => {
-    expect(landed(settleCells(1, ROOM, quarters, W))).toBeCloseTo(1, 4);
+    expect(landed(landCells(1, ROOM, quarters, W))).toBeCloseTo(1, 4);
   });
 
   it('favours the habitat with more room, and of two alike the one more water reaches', () => {
-    const settled = settleCells(10, ROOM, quarters, W);
-    expect(settled.media).toBeGreaterThan(settled.surface);
-    const crowded = settleCells(10, { ...ROOM, media: 5e3 }, quarters, W);
-    expect(crowded.media).toBeLessThan(settled.media / 2);
-    expect(crowded.surface).toBeGreaterThan(settled.surface);
+    const cells = landCells(10, ROOM, quarters, W);
+    expect(cells.media).toBeGreaterThan(cells.surface);
+    const crowded = landCells(10, { ...ROOM, media: 5e3 }, quarters, W);
+    expect(crowded.media).toBeLessThan(cells.media / 2);
+    expect(crowded.surface).toBeGreaterThan(cells.surface);
   });
 
   it('lands none where no water reaches, nor where there is no room, and loses what finds nowhere', () => {
-    const still = settleCells(10, ROOM, { ...quarters, media: quartersOf(1e5, 0) }, W);
+    const still = landCells(10, ROOM, { ...quarters, media: quartersOf(1e5, 0) }, W);
     expect(still.media).toBe(0);
     expect(landed(still)).toBeCloseTo(10, 2);
-    expect(settleCells(10, { ...ROOM, media: 0 }, quarters, W).media).toBe(0);
-    expect(landed(settleCells(10, { surface: 0, bed: 0, media: 0 }, quarters, W))).toBe(0);
-    expect(landed(settleCells(10, ROOM, quarters, 0))).toBe(0);
+    expect(landCells(10, { ...ROOM, media: 0 }, quarters, W).media).toBe(0);
+    expect(landed(landCells(10, { surface: 0, bed: 0, media: 0 }, quarters, W))).toBe(0);
+    expect(landed(landCells(10, ROOM, quarters, 0))).toBe(0);
   });
 
   it('never fills a habitat past its room, and fades to none without a step as the room goes', () => {
-    const settled = [100, 10, 1, 0.1, 1e-3, 1e-6].map((room) => settleCells(50, { surface: room, bed: room, media: room }, quarters, W));
-    settled.forEach((each, i) => {
+    const fading = [100, 10, 1, 0.1, 1e-3, 1e-6].map((room) => landCells(50, { surface: room, bed: room, media: room }, quarters, W));
+    fading.forEach((each, i) => {
       const room = [100, 10, 1, 0.1, 1e-3, 1e-6][i]!;
       for (const habitat of HABITATS) expect(each[habitat]).toBeLessThanOrEqual(room);
-      expect(i === 0 || landed(each) < landed(settled[i - 1]!)).toBe(true);
+      expect(i === 0 || landed(each) < landed(fading[i - 1]!)).toBe(true);
     });
   });
 });
@@ -1163,7 +1165,8 @@ describe('nitrifyAtRest', () => {
 describe('nitrification', () => {
   const passive = (state: SimulationState, surface = calculateSurface(state)): Effect[] => {
     const conditions = { ...tankConditions(state), surface };
-    return nitrification(state, nitrifyTank(state, conditions, state.resources.oxygen), colonyQuarters(state, conditions));
+    const hour = nitrifyTank(state, conditions, state.resources.oxygen);
+    return [...oxidation(hour, state.resources.water), ...turnover(openNitrifiers(state.resources, state.resources, colonyQuarters(state, conditions)), hour)];
   };
 
   function createTestState(
@@ -1462,7 +1465,7 @@ describe('nitrification', () => {
 
     it('slackens the delivery to every open surface, and stops it to the media alone', () => {
       const [on, off] = [settled(true), settled(false)].map((state) => colonyQuarters(state, tankConditions(state))) as [Record<Habitat, Quarters>, Record<Habitat, Quarters>];
-      expect({ ...off.media, rot: undefined }).toEqual({ ...on.media, rot: undefined, flow: 0 });
+      expect(off.media).toEqual({ ...on.media, flow: 0 });
       expect(off.surface.flow).toBeLessThan(on.surface.flow);
       expect(off.surface.flow).toBeGreaterThan(0);
     });

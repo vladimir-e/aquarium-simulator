@@ -5,11 +5,10 @@ import {
   excrete,
   fishPace,
   loadStress,
-  processMetabolism,
   LOAD_ASSIMILATION_SEVERITY,
   BUFFER_TURNOVER,
+  liveBudget,
   openBudget,
-  openFishHour,
 } from './metabolism.js';
 import { hourlyDraw } from '../core/kinetics.js';
 import { NO_STRESS, oxygenPace, totalBurned, type DebStress } from './reserve.js';
@@ -238,7 +237,7 @@ describe('liveHour', () => {
     const holding = holdingEggs({ ...fed, sex }, 50);
     const pace = { ...REFERENCE, tau: 1.5, omega: 0.5 };
     const hour = liveHour(holding, pace, 0);
-    const kept = openBudget(holding.gut, holding.budget, fishParams(holding), pace, 0)(pace.omega);
+    const kept = liveBudget(openBudget(holding.gut, holding.budget, fishParams(holding), pace, 0), pace.omega);
     const turned = kept.budget.broodBuffer * hourlyDraw(bufferTurnover(holding) * 0.75);
     expect(turned).toBeGreaterThan(0);
     expect(kept.budget.broodBuffer - hour.fish.budget.broodBuffer).toBeCloseTo(turned, 15);
@@ -255,7 +254,7 @@ describe('liveHour', () => {
   it('settles a female’s brood buffer where a constant income meets its turnover, from either side', () => {
     const she = fishRecord({ species: 'guppy', sex: 'female' });
     const femaleBufferTurnover = BUFFER_TURNOVER.female;
-    const income = openBudget(she.gut, she.budget, fishParams(she), REFERENCE, 0)(1).budget.broodBuffer;
+    const income = liveBudget(openBudget(she.gut, she.budget, fishParams(she), REFERENCE, 0), 1).budget.broodBuffer;
     const level = income / femaleBufferTurnover;
     const settled = (start: number): number => {
       let broodBuffer = start;
@@ -273,25 +272,5 @@ describe('liveHour', () => {
     const hour = liveHour(old, REFERENCE, 0);
     expect(hour.fish.age).toBe(101);
     expect(hour.fish.survival).toBeCloseTo(0.8 * Math.exp(-1e-3), 15);
-  });
-});
-
-describe('processMetabolism', () => {
-  const school = [
-    fishRecord({ id: 'a', species: 'guppy', size: 30, gut: ofFood(0.01) }),
-    fishRecord({ id: 'b', species: 'guppy', size: 70, gut: ofFood(0.01) }),
-  ];
-
-  it('returns nothing for no fish', () => {
-    expect(processMetabolism([], 1)).toEqual({ hours: [], feces: NO_ORGANICS, excreted: NO_ORGANICS, burned: 0 });
-  });
-
-  it('passes the hours’ feces, excretion and burn', () => {
-    const result = processMetabolism(school.map((fish) => openFishHour(fish, REFERENCE, 0)), 1);
-    expect(result.feces).toEqual(organicsCloseTo(addOrganics(...result.hours.map((hour) => hour.feces)), 15));
-    expect(result.feces.grams).toBeCloseTo(sum(result.hours.map((hour) => hour.fluxes.feces)), 15);
-    expect(result.excreted).toEqual(organicsCloseTo(addOrganics(...result.hours.map((hour) => hour.excreted)), 15));
-    expect(result.burned).toBe(sum(result.hours.map((hour) => hour.burned)));
-    expect(result.feces.grams).toBeGreaterThan(0);
   });
 });

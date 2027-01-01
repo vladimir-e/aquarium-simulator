@@ -144,20 +144,20 @@ function health(
   plants: Plant[] = [],
   carried: number[] = fish.map(() => 0)
 ): ReturnType<typeof processHealth> {
-  const hours = fish.map((f) => hourOf(f));
+  const subjects = fish.map((found, i) => {
+    const hour = hourOf(found);
+    return { found, hour, fed: hour.fish, carried: carried[i]! };
+  });
   const result = processHealth({
-    fish,
-    hours,
-    fed: hours.map((hour) => hour.fish),
+    fish: subjects,
     resources: makeResources(resources),
     flow: 100,
     plants,
     tankCapacity: 100,
     cover: 0,
-    carried,
   });
-  const { hunters, left } = devour(result.survivingFish, result.living.map((i) => hours[i].pace), result.kills);
-  return { ...result, survivingFish: hunters, remains: addOrganics(result.remains, ...left) };
+  const { hunters, leftOf } = devour(result.survivingFish, result.living.map((i) => subjects[i].hour.pace), result.kills);
+  return { ...result, survivingFish: hunters, remains: addOrganics(result.remains, ...result.kills.map(leftOf)) };
 }
 
 interface Circulating {

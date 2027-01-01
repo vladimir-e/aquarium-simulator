@@ -37,7 +37,8 @@
 import type { Caused } from '../core/causes.js';
 import type { Effect } from '../core/effects.js';
 import type { Conditions } from '../conditions.js';
-import type { Resources, SimulationState } from '../state.js';
+import type { SimulationState } from '../state.js';
+import type { Levels } from '../system.js';
 import {
   NITRIFIER_TRAITS,
   ACID_SLOPE,
@@ -98,7 +99,7 @@ import { filterFlow, getFilterSurface } from '../equipment/filter.js';
 import { getSubstrateSurface } from '../equipment/substrate.js';
 import { nitrousAcidPpm, unionizedAmmoniaFraction } from '../core/acid-base.js';
 import { getPh } from '../core/carbonate.js';
-import { debrisBreath } from './decomposition.js';
+import { debrisBreath, openRot, rotIn, type Rot } from './decomposition.js';
 
 /**
  * The paces nitrifiers live at in water this warm: `supply`, what they oxidise
@@ -197,8 +198,6 @@ export interface Quarters {
   ceiling: number;
   /** L/h of the tank's water it trades with. */
   flow: number;
-  /** mg of O₂ an hour what rots beside them breathes, at this many mg/L inside. */
-  rot?: (inside: number) => number;
 }
 
 /** The open surfaces are fed across their boundary layer, the bed through its porewater, the media by the filter's flow. */
@@ -227,7 +226,6 @@ export function colonyQuarters(
       surface: media,
       ceiling: calculateMaxBacteria(media),
       flow: filterFlow(filter, capacity),
-      rot: debrisBreath(state, { flow }),
     },
   };
 }
@@ -334,7 +332,7 @@ export function totalAmmoniaHalfSaturation(kind: AmmoniaOxidiser, ph: number, te
 /** ppm of what each guild oxidises: total ammonia, and nitrite. */
 type Substrates = Record<Guild, number>;
 
-/** What every habitat's hour runs in and on, whatever the tank stands at. */
+/** What every habitat's hour runs in, whatever ammonia and nitrite the tank stands at. */
 interface HourWater {
   /** Share of the total ammonia standing as NH₃. */
   freeShare: number;
@@ -346,26 +344,28 @@ interface HourWater {
   ph: number;
 }
 
-/**
- * One habitat's colonies and the water reaching them. The ammonia oxidisers'
- * figures are in `AMMONIA_OXIDISERS`' order, the nitrite's in the same after NOB's.
- */
-interface Vigour {
-  /** L/h */
-  flow: number;
-  /** mg an hour each could oxidise in water this acid, at no shortage of oxygen. */
+/** One habitat's colonies as the hour finds them, the ammonia oxidisers' figures in `AMMONIA_OXIDISERS`' order. */
+export interface Crew {
+  /** mg an hour each could oxidise, at no shortage of oxygen and beside nothing that slows it. */
   oxidisers: number[];
   nob: number;
-  /** mg of its substrate the flow brings an hour at which each runs at half rate. */
-  ammoniaHalves: number[];
-  nitriteHalves: number[];
   /** mg of O₂ an hour each guild breathes to stay alive. */
   upkeep: Record<Guild, number>;
+}
+
+/** A crew in the water reaching it, its `oxidisers` and `nob` at what they could oxidise in water this acid. */
+interface Vigour extends Crew {
+  /** L/h */
+  flow: number;
+  /** mg of its substrate the flow brings an hour at which each runs at half rate: the nitrite's in the same order after NOB's. */
+  ammoniaHalves: number[];
+  nitriteHalves: number[];
+  /** mg of O₂ an hour what rots beside them breathes, at this many mg/L inside. */
   rot: (inside: number) => number;
 }
 
 /** What a habitat's colonies do in an hour at one level of the oxygen inside. */
-interface Breath {
+interface Work {
   /** mg each could put through on that oxygen, beside what slows it. */
   oxidisers: number[];
   nob: number;
@@ -383,21 +383,21 @@ interface Breath {
 }
 
 /** What one habitat's colonies do in an hour. */
-interface HabitatHour extends Breath {
+interface HabitatHour extends Work {
   /** mg/L of O₂ inside. */
   oxygen: number;
   inhibitors: Inhibitors;
 }
 
 /** mg of NO₂⁻ a habitat's hour clears, both the cells that finish their own and the ones that live on it. */
-const nitriteCleared = ({ cleared, carried }: Breath): number => cleared + carried;
+const nitriteCleared = ({ cleared, carried }: Work): number => cleared + carried;
 
 /** One kind's figure out of the ammonia oxidisers' and NOB's. */
 const ofKind = (kind: Nitrifier, oxidisers: number[], nob: number): number =>
   kind === 'nob' ? nob : oxidisers[AMMONIA_OXIDISERS.indexOf(kind)]!;
 
 const NONE = AMMONIA_OXIDISERS.map(() => 0);
-const STILL: Breath = {
+const STILL: Work = {
   oxidisers: NONE,
   nob: 0,
   oxidised: NONE,
@@ -414,12 +414,12 @@ const STILL: Breath = {
  * share the ammonia on the level they leave together, and NOB meet the nitrite made
  * beside them before it washes out.
  */
-function breathe(
+function workAt(
   { flow, oxidisers: maxima, nob: nobMaximum, ammoniaHalves, nitriteHalves, upkeep }: Vigour,
   tank: Substrates,
   inside: number,
   freeShare: number
-): Breath {
+): Work {
   const oxidisers = maxima.map((maximum, i) => maximum * nitrifierOxygenFactor(AMMONIA_OXIDISERS[i]!, inside));
   const oxidised = monodUptakes(tank.aob * flow, oxidisers, ammoniaHalves);
   const ammonia = sum(oxidised);
@@ -446,7 +446,7 @@ function breathe(
 
 /**
  * A habitat's hour in a tank standing at these levels. Oxygen, ammonia and
- * nitrite each settle inside where the flow pays what the colonies take, and of
+ * nitrite each balance inside where the flow pays what the colonies take, and of
  * the oxygen what rots beside them. The colonies' upkeep draws on the oxygen
  * whatever they are fed, so the level inside runs down to none with the flow, and
  * a habitat no water reaches is the end of that. The search for that level opens
@@ -464,13 +464,13 @@ function habitatHour(
     oxygen,
     vigour.flow,
     (level) => {
-      const { aobBreathed, nobBreathed } = breathe(vigour, tank, level, freeShare);
+      const { aobBreathed, nobBreathed } = workAt(vigour, tank, level, freeShare);
       return aobBreathed + nobBreathed + vigour.rot(level);
     },
     from
   );
-  const breath = breathe(vigour, tank, inside, freeShare);
-  return { ...breath, oxygen: inside, inhibitors: { freeAmmonia: breath.freeAmmonia, nitrousAcid, ph } };
+  const work = workAt(vigour, tank, inside, freeShare);
+  return { ...work, oxygen: inside, inhibitors: { freeAmmonia: work.freeAmmonia, nitrousAcid, ph } };
 }
 
 export interface NitrifierWater {
@@ -524,7 +524,7 @@ const acrossHabitats = (hour: Record<Habitat, HabitatHour>, of: (hour: HabitatHo
  * oxidisers make.
  * Each search opens where the last one ended.
  */
-function settledHour(
+function balancedHour(
   ammonia: number,
   nitrite: number,
   water: number,
@@ -543,6 +543,37 @@ function settledHour(
   return atNitrite(nitriteLeft / water);
 }
 
+/** The nitrifiers of a tank ready for its hour. */
+export interface OpenNitrifiers {
+  /** L */
+  water: number;
+  temperature: number;
+  colonies: Colonies;
+  quarters: Record<Habitat, Quarters>;
+  crews: Record<Habitat, Crew>;
+}
+
+/** What these colonies could do in these quarters, in this much water this warm. */
+export function openNitrifiers(
+  { water, temperature }: Pick<NitrifierWater, 'water' | 'temperature'>,
+  colonies: Colonies,
+  quarters: Record<Habitat, Quarters>
+): OpenNitrifiers {
+  const crews = mapHabitats((habitat): Crew => {
+    const { ceiling } = quarters[habitat];
+    const working = (kind: Nitrifier, guild: Guild): number =>
+      colonies[COLONY_KEYS[habitat][kind]] * accessibleShare(guildIn(colonies, guild, habitat), ceiling);
+    const maximum = (kind: Nitrifier, guild: Guild): number => colonyMaximum(kind, working(kind, guild), temperature);
+    const upkeep = (guild: Guild): number => colonyUpkeep(sum(KINDS[guild].map((kind) => working(kind, guild))), temperature);
+    return {
+      oxidisers: AMMONIA_OXIDISERS.map((kind) => maximum(kind, 'aob')),
+      nob: maximum('nob', 'nob'),
+      upkeep: { aob: upkeep('aob'), nob: upkeep('nob') },
+    };
+  });
+  return { water, temperature, colonies, quarters, crews };
+}
+
 /**
  * The hour's two oxidations on water the hour leaves at `oxygen` mg/L: the
  * ammonia oxidisers on the ammonia there is, NOB on the nitrite there is and what
@@ -552,23 +583,15 @@ function settledHour(
  * colony holds a trace rather than none, and a pulse stands until the colony
  * has worked it down. Ammonia oxidisers take free NH₃, but the ammonium around it refills it
  * as fast as it is drawn, so they draw on the whole pool. Nothing is oxidised
- * in a tank with no water.
+ * in a tank with no water. `rotting` is what rots on the media with them: the mg
+ * of O₂ an hour it breathes, at this many mg/L inside.
  */
-export function nitrify(
-  water: NitrifierWater,
-  colonies: Colonies,
-  quarters: Record<Habitat, Quarters>,
-  oxygen: number
+export function nitrifyAt(
+  { water, temperature, quarters, crews }: OpenNitrifiers,
+  { ammonia, nitrite, ph }: Pick<NitrifierWater, 'ammonia' | 'nitrite' | 'ph'>,
+  oxygen: number,
+  rotting: (inside: number) => number = restful
 ): Nitrified {
-  return nitrifying(water, colonies, quarters)(oxygen);
-}
-
-/** `nitrify` on this water and these colonies, for each oxygen the hour might leave. */
-function nitrifying(
-  { ammonia, nitrite, water, temperature, ph }: NitrifierWater,
-  colonies: Colonies,
-  quarters: Record<Habitat, Quarters>
-): (oxygen: number) => Nitrified {
   const hourWater: HourWater = {
     freeShare: unionizedAmmoniaFraction(ph, temperature),
     nitrousAcid: nitrousAcidPpm({ nitrite, water, temperature, ph }),
@@ -580,65 +603,68 @@ function nitrifying(
     ...AMMONIA_OXIDISERS.map((kind) => (NITRIFIER_TRAITS[kind] as NitrifierTraits).nitriteHalfSaturation ?? 0),
   ];
   const vigour = mapHabitats((habitat): Vigour => {
-    const { ceiling, flow, rot = restful } = quarters[habitat];
-    const working = (kind: Nitrifier, guild: Guild): number =>
-      colonies[COLONY_KEYS[habitat][kind]] * accessibleShare(guildIn(colonies, guild, habitat), ceiling);
-    const maximum = (kind: Nitrifier, guild: Guild): number =>
-      colonyMaximum(kind, working(kind, guild), temperature) * besideAcid(kind, hourWater);
-    const upkeep = (guild: Guild): number => colonyUpkeep(sum(KINDS[guild].map((kind) => working(kind, guild))), temperature);
+    const crew = crews[habitat];
+    const { flow } = quarters[habitat];
     return {
+      ...crew,
       flow,
-      oxidisers: AMMONIA_OXIDISERS.map((kind) => maximum(kind, 'aob')),
-      nob: maximum('nob', 'nob'),
+      oxidisers: crew.oxidisers.map((maximum, i) => maximum * besideAcid(AMMONIA_OXIDISERS[i]!, hourWater)),
+      nob: crew.nob * besideAcid('nob', hourWater),
       ammoniaHalves: ammoniaHalves.map((half) => half * flow),
       nitriteHalves: nitriteHalves.map((half) => half * flow),
-      upkeep: { aob: upkeep('aob'), nob: upkeep('nob') },
-      rot,
+      rot: habitat === 'media' ? rotting : restful,
     };
   });
-  return (oxygen) => {
-    const inside = mapHabitats(() => oxygen);
-    const hourIn = (habitat: Habitat, tank: Substrates): HabitatHour => {
-      const hour = habitatHour(vigour[habitat], tank, oxygen, hourWater, inside[habitat]);
-      inside[habitat] = hour.oxygen;
-      return hour;
-    };
-    const hourAt = (tank: Substrates): Record<Habitat, HabitatHour> => mapHabitats((habitat) => hourIn(habitat, tank));
-    const hour = water > 0 ? settledHour(ammonia, nitrite, water, hourAt) : hourAt({ aob: 0, nob: 0 });
+  const inside = mapHabitats(() => oxygen);
+  const hourIn = (habitat: Habitat, tank: Substrates): HabitatHour => {
+    const hour = habitatHour(vigour[habitat], tank, oxygen, hourWater, inside[habitat]);
+    inside[habitat] = hour.oxygen;
+    return hour;
+  };
+  const hourAt = (tank: Substrates): Record<Habitat, HabitatHour> => mapHabitats((habitat) => hourIn(habitat, tank));
+  const hour = water > 0 ? balancedHour(ammonia, nitrite, water, hourAt) : hourAt({ aob: 0, nob: 0 });
 
-    const ammoniaConsumed = acrossHabitats(hour, ({ ammonia }) => ammonia);
-    const nitriteProduced = ammoniaConsumed * NH3_TO_NO2_MASS_RATIO;
-    const nitriteConsumed = acrossHabitats(hour, nitriteCleared);
+  const ammoniaConsumed = acrossHabitats(hour, ({ ammonia }) => ammonia);
+  const nitriteProduced = ammoniaConsumed * NH3_TO_NO2_MASS_RATIO;
+  const nitriteConsumed = acrossHabitats(hour, nitriteCleared);
 
-    return {
-      ammoniaConsumed,
-      nitriteProduced,
-      nitriteConsumed,
-      carried: mapHabitats((habitat) => hour[habitat].carried),
-      nitrateProduced: nitriteConsumed * NO2_TO_NO3_MASS_RATIO,
-      oxygenConsumed: {
-        aob: acrossHabitats(hour, ({ aobBreathed }) => aobBreathed),
-        nob: acrossHabitats(hour, ({ nobBreathed }) => nobBreathed),
-      },
-      taken: mapHabitats((habitat) => ({
-        ammonia: hour[habitat].ammonia,
-        nitrite: nitriteCleared(hour[habitat]),
-        oxygen: { aob: hour[habitat].aobBreathed, nob: hour[habitat].nobBreathed },
-      })),
-      alkalinityMoved: alkalinityMoved(ammoniaConsumed / MW_NH3, PROTONS_PER_N.nitrify),
-      oxygen: mapHabitats((habitat) => hour[habitat].oxygen),
-      inhibitors: mapHabitats((habitat) => hour[habitat].inhibitors),
-      capacity: mapNitrifiers((kind) => mapHabitats((habitat) => ofKind(kind, hour[habitat].oxidisers, hour[habitat].nob))),
-      utilization: mapNitrifiers((kind) =>
-        mapHabitats((habitat) => {
-          const { oxidisers, nob, oxidised, cleared } = hour[habitat];
-          const capacity = ofKind(kind, oxidisers, nob);
-          return capacity > 0 ? ofKind(kind, oxidised, cleared) / capacity : 0;
-        })
-      ),
-    };
+  return {
+    ammoniaConsumed,
+    nitriteProduced,
+    nitriteConsumed,
+    carried: mapHabitats((habitat) => hour[habitat].carried),
+    nitrateProduced: nitriteConsumed * NO2_TO_NO3_MASS_RATIO,
+    oxygenConsumed: {
+      aob: acrossHabitats(hour, ({ aobBreathed }) => aobBreathed),
+      nob: acrossHabitats(hour, ({ nobBreathed }) => nobBreathed),
+    },
+    taken: mapHabitats((habitat) => ({
+      ammonia: hour[habitat].ammonia,
+      nitrite: nitriteCleared(hour[habitat]),
+      oxygen: { aob: hour[habitat].aobBreathed, nob: hour[habitat].nobBreathed },
+    })),
+    alkalinityMoved: alkalinityMoved(ammoniaConsumed / MW_NH3, PROTONS_PER_N.nitrify),
+    oxygen: mapHabitats((habitat) => hour[habitat].oxygen),
+    inhibitors: mapHabitats((habitat) => hour[habitat].inhibitors),
+    capacity: mapNitrifiers((kind) => mapHabitats((habitat) => ofKind(kind, hour[habitat].oxidisers, hour[habitat].nob))),
+    utilization: mapNitrifiers((kind) =>
+      mapHabitats((habitat) => {
+        const { oxidisers, nob, oxidised, cleared } = hour[habitat];
+        const capacity = ofKind(kind, oxidisers, nob);
+        return capacity > 0 ? ofKind(kind, oxidised, cleared) / capacity : 0;
+      })
+    ),
   };
 }
+
+/** `nitrifyAt` on colonies opened in the same water. */
+export const nitrify = (
+  water: NitrifierWater,
+  colonies: Colonies,
+  quarters: Record<Habitat, Quarters>,
+  oxygen: number,
+  rotting?: (inside: number) => number
+): Nitrified => nitrifyAt(openNitrifiers(water, colonies, quarters), water, oxygen, rotting);
 
 /**
  * A colony's per-cell rates at this temperature and oxygen, beside these
@@ -670,7 +696,7 @@ export function colonyRates(
  * They fill that room as they land, so ever fewer hold where little is left,
  * and those that find none are lost.
  */
-export function settleCells(
+export function landCells(
   adrift: number,
   room: Record<Habitat, number>,
   quarters: Record<Habitat, Quarters>,
@@ -686,14 +712,14 @@ export interface ColonyHour {
   key: ColonyKey;
   growth: number;
   death: number;
-  /** Cells that settled on it out of the water, less those it shed into it. */
+  /** Cells that landed on it out of the water, less those it shed into it. */
   drift: number;
 }
 
 /**
  * What every colony gains and loses over an hour that nitrified this much. Each
  * sheds what the current shears off it into the water, where the cells join the
- * ones seeding it and settle wherever in the tank its guild has room, each kind
+ * ones seeding it and land wherever in the tank its guild has room, each kind
  * its share of what is adrift.
  */
 export function colonyHour(
@@ -716,11 +742,11 @@ export function colonyHour(
     );
     const adrift = shed.map((each) => seeding + sum(Object.values(each)));
     const everyKind = sum(adrift);
-    const settled = settleCells(everyKind, room, quarters, water);
+    const landing = landCells(everyKind, room, quarters, water);
     return kinds.flatMap((kind, i) =>
       HABITATS.map((habitat) => {
         const key = COLONY_KEYS[habitat][kind];
-        const landed = everyKind > 0 ? (settled[habitat] * adrift[i]!) / everyKind : 0;
+        const landed = everyKind > 0 ? (landing[habitat] * adrift[i]!) / everyKind : 0;
         return {
           key,
           drift: landed - shed[i]![habitat],
@@ -737,21 +763,24 @@ export function colonyHour(
   });
 }
 
-const nitrifierWater = (resources: Resources): NitrifierWater => ({
-  ammonia: resources.ammonia,
-  nitrite: resources.nitrite,
-  water: resources.water,
-  temperature: resources.temperature,
-  ph: getPh(resources),
+/** The same nitrifiers, their filter running at this many L/h. */
+export const onFilterFlow = (opened: OpenNitrifiers, flow: number): OpenNitrifiers => ({
+  ...opened,
+  quarters: { ...opened.quarters, media: { ...opened.quarters.media, flow } },
 });
 
+/** The nitrifiers on a tank's `pools`, sharing the media's oxygen with the rot there. */
+export const nitrifyPools = (opened: OpenNitrifiers, rot: Rot, { resources, equipment }: Levels['pools'], oxygen: number): Nitrified =>
+  nitrifyAt(
+    opened,
+    { ammonia: resources.ammonia, nitrite: resources.nitrite, ph: getPh(resources) },
+    oxygen,
+    debrisBreath(rot, equipment.filter.debris)
+  );
+
 /** `nitrify` on a whole tank as it stands. */
-export const nitrifyTank = (
-  state: SimulationState,
-  conditions: Pick<Conditions, 'surface' | 'flow'>,
-  oxygen: number,
-  quarters = colonyQuarters(state, conditions)
-): Nitrified => nitrify(nitrifierWater(state.resources), state.resources, quarters, oxygen);
+export const nitrifyTank = (state: SimulationState, conditions: Pick<Conditions, 'surface' | 'flow'>, oxygen: number): Nitrified =>
+  nitrifyPools(openNitrifiers(state.resources, state.resources, colonyQuarters(state, conditions)), rotIn(openRot(state, conditions), state), state, oxygen);
 
 /**
  * The hour of the tank's nitrifiers once its ammonia has come to rest: `load` mg
@@ -764,47 +793,43 @@ export function nitrifyAtRest(
   load: number,
   oxygen: number
 ): Nitrified {
-  const quarters = colonyQuarters(state, conditions);
+  const { resources, equipment } = state;
+  const opened = openNitrifiers(resources, resources, colonyQuarters(state, conditions));
+  const rot = rotIn(openRot(state, conditions), state);
   return consistentHour(
     0,
     (standing) => ({
       standing,
-      ...nitrifyTank({ ...state, resources: { ...state.resources, ammonia: standing + load } }, conditions, oxygen, quarters),
+      ...nitrifyPools(opened, rot, { resources: { ...resources, ammonia: standing + load }, equipment }, oxygen),
     }),
     ({ standing, ammoniaConsumed }) => standing + load - ammoniaConsumed,
     () => load
   );
 }
 
-/** What the tank's nitrifiers do to it over this `hour` of theirs, in these `quarters`. */
-export function nitrification(
-  state: SimulationState,
-  hour: Nitrified,
-  quarters: Record<Habitat, Quarters>
-): Effect[] {
-  const { resources } = state;
-  const effects: Effect[] = [];
-  const push = (by: Caused, resource: ScalarStock, delta: number): void => {
-    if (delta !== 0) effects.push({ resource, delta, ...by });
-  };
+const moved = (by: Caused, resource: ScalarStock, delta: number): Effect[] => (delta === 0 ? [] : [{ resource, delta, ...by }]);
 
-  for (const habitat of HABITATS) {
-    const { ammonia, nitrite, oxygen } = hour.taken[habitat];
+/** What an hour's oxidising takes from `water` litres and leaves in them. */
+export const oxidation = ({ taken }: Pick<Nitrified, 'taken'>, water: number): Effect[] =>
+  HABITATS.flatMap((habitat) => {
+    const { ammonia, nitrite, oxygen } = taken[habitat];
     const aob = { cause: 'nitrogen-cycle-aob', part: habitat } as const;
     const nob = { cause: 'nitrogen-cycle-nob', part: habitat } as const;
-    push(aob, 'ammonia', -ammonia);
-    push(aob, 'nitrite', ammonia * NH3_TO_NO2_MASS_RATIO);
-    push(aob, 'oxygen', -getPpm(oxygen.aob, resources.water));
-    push(aob, 'kh', alkalinityMoved(ammonia / MW_NH3, PROTONS_PER_N.nitrify));
-    push(nob, 'nitrite', -nitrite);
-    push(nob, 'nitrate', nitrite * NO2_TO_NO3_MASS_RATIO);
-    push(nob, 'oxygen', -getPpm(oxygen.nob, resources.water));
-  }
+    return [
+      ...moved(aob, 'ammonia', -ammonia),
+      ...moved(aob, 'nitrite', ammonia * NH3_TO_NO2_MASS_RATIO),
+      ...moved(aob, 'oxygen', -getPpm(oxygen.aob, water)),
+      ...moved(aob, 'kh', alkalinityMoved(ammonia / MW_NH3, PROTONS_PER_N.nitrify)),
+      ...moved(nob, 'nitrite', -nitrite),
+      ...moved(nob, 'nitrate', nitrite * NO2_TO_NO3_MASS_RATIO),
+      ...moved(nob, 'oxygen', -getPpm(oxygen.nob, water)),
+    ];
+  });
 
-  for (const { key, growth, death, drift } of colonyHour(hour, resources, quarters, resources)) {
-    push({ cause: 'nitrogen-cycle-growth' }, key, growth);
-    push({ cause: 'nitrogen-cycle-death' }, key, -death);
-    push({ cause: 'nitrogen-cycle-drift' }, key, drift);
-  }
-  return effects;
-}
+/** What every colony gains and loses over the hour it oxidised so. */
+export const turnover = (opened: OpenNitrifiers, hour: Nitrified): Effect[] =>
+  colonyHour(hour, opened.colonies, opened.quarters, opened).flatMap(({ key, growth, death, drift }) => [
+    ...moved({ cause: 'nitrogen-cycle-growth' }, key, growth),
+    ...moved({ cause: 'nitrogen-cycle-death' }, key, -death),
+    ...moved({ cause: 'nitrogen-cycle-drift' }, key, drift),
+  ]);

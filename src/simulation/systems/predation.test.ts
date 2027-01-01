@@ -132,7 +132,7 @@ describe('devour', () => {
     const one = devour([hunter], [REFERENCE], [rich, lean]);
     const other = devour([hunter], [REFERENCE], [lean, rich]);
     expect(one.hunters[0].gut).toEqual(organicsCloseTo(other.hunters[0].gut, 12));
-    expect(addOrganics(...one.left, one.hunters[0].gut)).toEqual(organicsCloseTo(addOrganics(rich.bodies, lean.bodies, hunter.gut), 9));
+    expect(addOrganics(one.leftOf(rich), one.leftOf(lean), one.hunters[0].gut)).toEqual(organicsCloseTo(addOrganics(rich.bodies, lean.bodies, hunter.gut), 9));
     expect(one.hunters[0].gut.grams).toBeCloseTo(gutCapacity(hunter, REFERENCE), 12);
   });
 });
