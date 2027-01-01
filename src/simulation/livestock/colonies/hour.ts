@@ -25,7 +25,7 @@ export interface ColonyBudgetHour {
   pace: Pace;
   /** What the budget of its mean animal did. */
   fluxes: DebFluxes;
-  /** Grams the whole colony's guts have room for. */
+  /** What the whole colony's guts have room for, in grams of fish. */
   room: number;
   feces: Organics;
   excreted: Organics;
@@ -78,7 +78,7 @@ export function liveColonyHour(
     },
     pace,
     fluxes,
-    room: heads * roomPast(hour.gut.grams, animal, p, pace),
+    room: heads * roomPast(hour.gut, animal, p, pace),
     feces: scaleOrganics(hour.feces, heads),
     excreted: scaleOrganics(hour.excreted, heads),
     burned: heads * (totalBurned(fluxes) + hatched * (p.E0 - organics(young, p))),

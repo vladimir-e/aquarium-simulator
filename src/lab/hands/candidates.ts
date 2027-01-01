@@ -5,6 +5,7 @@ import { celsius } from '../figures.js';
 import { once } from '../once.js';
 import type { DeviceId, HandId, Reach } from '../terms.js';
 import type { WaterChange } from './care.js';
+import { PINCH, RATION, gramsOf, type Feeding } from './feeding.js';
 import { DEVICES, DEVICE_IDS, isRunning } from './devices.js';
 import type { Control } from './hand.js';
 import { DRIFTWOOD, GRAVEL_VAC, LIMESTONE, RINSE, opened, reached, type Act } from './index.js';
@@ -18,7 +19,7 @@ interface Kept {
 const STOCKING: readonly HandId[] = ['addFish', 'removeFish', 'sellFry', 'addColony', 'removeColony', 'addPlant', 'removePlant'];
 export const isStocking = ({ hand }: Reach): boolean => STOCKING.includes(hand);
 
-const CARE: readonly Act[] = ['feed', 'waterChange', GRAVEL_VAC, 'topOff', 'dose', 'rootTab', 'scrubAlgae', 'trimPlants', 'removeBodies', LIMESTONE, DRIFTWOOD];
+const CARE: readonly Act[] = ['waterChange', GRAVEL_VAC, 'topOff', 'dose', 'rootTab', 'scrubAlgae', 'trimPlants', 'removeBodies', LIMESTONE, DRIFTWOOD];
 
 /** A water change as the keeper makes it, and half as large. */
 function sizesOf(reach: Reach): Reach[] {
@@ -48,13 +49,13 @@ const isLivedBy = (device: DeviceId, { fish, colonies, plants }: SimulationState
   device === 'filter' || (device === 'light' && plants.length > 0) || (device === 'autoFeeder' && fish.length + colonies.length > 0);
 
 /** A device started, stopped, or set a step either way. Another filter comes without its bacteria, and is not tried. */
-function waysOf(device: DeviceId, { state, keeper }: Kept, ration: number | null): object[] {
+function waysOf(device: DeviceId, { state, keeper }: Kept, fed: Reach | null): object[] {
   const { settings } = opened({ state, keeper }, device)!;
   const own = device === 'heater' ? midway(state) : [];
   if (!isRunning(state, device) && device !== 'lid') {
     const isFeeder = device === 'autoFeeder';
-    if (isFeeder && ration === null) return [];
-    const start = isFeeder ? { ...settings, amount: Math.min(MAX_FEED_G, Math.max(MIN_FEED_G, ration!)) } : settings;
+    if (isFeeder && !fed) return [];
+    const start = isFeeder ? { ...settings, amount: Math.min(MAX_FEED_G, Math.max(MIN_FEED_G, gramsOf(fed!.settings as Feeding, state))) } : settings;
     return [start, ...own.map((each) => ({ ...start, ...each }))];
   }
   if (device === 'filter') return [];
@@ -70,14 +71,15 @@ export const candidatesFor = once((kept: Kept): Reach[] => {
     const reach = opened(kept, act);
     return !reach ? [] : reach.hand === 'waterChange' ? sizesOf(reach) : [reach];
   };
-  const [feed] = open('feed');
-  const ration = feed ? (feed.settings as { grams: number }).grams : null;
+  const fed = opened(kept, 'feed');
+  const feedings = !fed ? [] : fish.length === 0 ? [fed] : [fed, ...[RATION, PINCH].map((settings): Reach => ({ hand: 'feed', settings }))];
   const crews = COLONY_SPECIES.filter((species) => colonies.some((colony) => colony.species === species));
   const all = [
+    ...feedings,
     ...CARE.flatMap(open),
     ...(equipment.filter.enabled ? open(RINSE) : []),
     ...(fish.length + colonies.length === 0 ? open('doseAmmonia') : []),
-    ...DEVICE_IDS.flatMap((device) => waysOf(device, kept, ration).map((settings): Reach => ({ hand: device, settings }))),
+    ...DEVICE_IDS.flatMap((device) => waysOf(device, kept, fed).map((settings): Reach => ({ hand: device, settings }))),
     ...STOCKING.flatMap((hand) => (hand === 'addColony' || hand === 'removeColony' ? crews.flatMap((species) => open({ hand, settings: { species } })) : open(hand))),
   ];
   return [...new Map(all.map((reach) => [JSON.stringify(reach), reach])).values()].filter((reach) => reached(state, reach) !== state);

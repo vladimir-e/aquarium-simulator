@@ -22,7 +22,9 @@ listed, before that hour is simulated.
 | Chore | What it does |
 |---|---|
 | Any engine [action](/subsystems/actions/) | What the action does |
-| A feed by share of stock | Weighs the fish and feeds that share of their mass, so the ration follows the stock as it grows, breeds and dies |
+| A feed by pinches | Feeds as a keeper does [by eye](#a-pinch), so many times over: twice what the fish eat, so the food follows the stock as it grows, breeds and dies |
+| A feed by rations | Feeds so many times what the fish [eat in a day](#a-days-ration): one is a careful keeper's |
+| A feed by share of stock | Weighs the fish and feeds that share of their mass, big fish and small alike |
 | A water change with a hardness | Changes the water with water of that carbonate hardness, 0 dKH or more, and leaves the tap as it was |
 | A thinning | Pulls the youngest plants until the planting fits its floor. A trim cuts and pulls nothing |
 | A rescape | Lifts every piece of hardscape and sets it back fresh, and uproots every other plant |
@@ -34,6 +36,59 @@ device the tank does not run is refused, and does not bring it on. A run knows
 such a device by finding it off at the start with no outage in the schedule to
 account for it, so one must not begin inside the hours of an outage the tank
 never had.
+
+### A day's ration
+
+A ration is what the fish eat: the dry food a healthy one of its size takes up in
+a day, off its own [budget](/subsystems/livestock/#feeding-and-the-gut), in water
+as warm as the heater holds it. A grown fish pays its upkeep with it and a young
+one grows. In the tank they find some nineteen twentieths of it before it rots.
+
+| Fish, at 26 °C | Share of its weight a day |
+|---|---|
+| A neon from the shop, 0.21 g | 1.6 % |
+| A guppy from the shop, 0.15 g | 0.7 % |
+| A corydoras, 1.7 g | 0.9 % |
+| A betta, 1.5 g | 0.5 % |
+| A grown angelfish, 16 g | 0.45 % |
+
+No figure is set for it here, so it is as good as the budgets behind it, which
+breathe within two or three times of [what is measured](/subsystems/livestock/#against-a-real-fish).
+Extension services give pet fish 0.5–1.0 % to hold their weight. One trial of
+tropical fish (Pannevis and Earle, 1994, in the table of Sales and Janssens, 2003)
+puts a kribensis of 1 g under 1.0 %, a gourami of 1.9 g under 1.5 % and a danio of
+0.3 g under 2.4 %, which these agree with, and a neon of 0.18 g at 2.1 %, where ours
+takes 1.6.
+
+### A pinch
+
+Nobody weighs flake for six guppies. A keeper is told to feed what is gone in two
+or three minutes, once or twice a day, judges it by how the fish come up for it, and
+puts in more than they need. So a pinch is set as rations: two, and every preset and
+story is fed it but where its keeper is a careful one. The fish eat about half and the
+rest settles and rots, which is what loads a new tank.
+
+| What is given | Share of weight a day | Against what such a fish takes up here |
+|---|---|---|
+| Flake, to neons of 0.27 g in a trial meant to keep them well (Kasprzak et al., 2021) | 3–4 % | 2.6 times |
+| Dry feed, to grown zebrafish in laboratories (Licitra et al., 2024) | 5 % | 1.7 times |
+| A pinch here: a shop neon, a shop guppy, a corydoras, a grown angelfish | 3.1 · 1.4 · 1.8 · 0.9 % | 2 times |
+| Hobby guides, grown fish · young | 0.5–2 % · 2–5 % | |
+| Merck's veterinary manual, grown fish · fry | 3 % · up to 5 % | 2 times a neon's, 4 a guppy's, 7 an angelfish's |
+
+How much of a pinch small fish reach before it sinks was found measured nowhere, nor
+what a pinch weighs. So the figure is hand-set, and the tanks lean on it: the
+presets, grown and kept on two, are healthy on that number, and half as much again
+is already too much for the fullest of them. Grown and kept on others, by
+[the stories](/concepts/verification/#whole-tanks-validation):
+
+| Rations a day | What it does |
+|---|---|
+| 1, a careful keeper | Nineteen twentieths is eaten. A few small fish make too little ammonia to cycle a tank or to harm one another, and snails dwindle |
+| 1.5 | Every preset stays well. Two checks fail, and two open ones run past their excuse: an uncycled tank's free ammonia stops at 0.018 ppm, short of its line; an ordinary tank on five times its food keeps every fish; an old tank's angelfish outlast its acid; and an unfertilised window greens by less |
+| 2, the pinch | About half is eaten |
+| 3 | The overcrowded preset is red on oxygen at every check-in, near 3.8 mg/L by day and down to 2.1, and fourteen checks fail or run past their excuse: overfed, that tank's fish die even under an air pump; a dead neon takes more than two days to be picked clean; and most neons put into new soil after six weeks' wait die |
+| 4, near Merck's figure | About a quarter is eaten. The overcrowded tank's fish suffocate before it is handed over and neons put into new soil after six weeks' wait die, while the community tank keeps its fish |
 
 ## Running forward
 
@@ -56,7 +111,7 @@ import { runForward, type Keeper } from 'aquarium-simulator/keeper';
 
 const keeper: Keeper = {
   schedule: [
-    { every: 1, action: { type: 'feed', shareOfStock: 0.01 } },
+    { every: 1, action: { type: 'feed', pinches: 1 } },
     { every: 7, action: { type: 'waterChange', amount: 0.25 } },
     { on: 30, action: { type: 'switchOff', device: 'filter', hours: 12 } },
   ],

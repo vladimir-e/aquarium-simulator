@@ -43,7 +43,7 @@ const sum = (causes: Causes, from: number): number => Object.values(causes).redu
 
 const KEEPER: Keeper = {
   schedule: [
-    { every: 1, action: { type: 'feed', shareOfStock: 0.02 } },
+    { every: 1, action: { type: 'feed', pinches: 1 } },
     { every: 1, action: { type: 'topOff' } },
     { every: 7, action: { type: 'waterChange', amount: 0.3, vacuum: 0.3 } },
     { every: 7, action: { type: 'dose', amountMl: 2 } },
@@ -101,7 +101,7 @@ describe('what fed and drained each stock, sample by sample', () => {
     const acts: Reach[] = [
       { hand: 'waterChange', settings: { share: 0.3, vacuum: 0.5 } },
       { hand: 'dose', settings: { ml: 2 } },
-      { hand: 'feed', settings: { grams: 0.5 } },
+      { hand: 'feed', settings: { type: 'feed', amount: 0.5 } },
     ];
     const acted = laid(on(BUILT, 24), ...acts);
     closes(acted);

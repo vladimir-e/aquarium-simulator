@@ -10,6 +10,8 @@ import {
   TOXINS,
   getKhMass,
   getMassFromPpm,
+  NO_ORGANICS,
+  FISH_COMPOSITION,
   gutCapacity,
   isColonySpecies,
   runHour,
@@ -17,6 +19,7 @@ import {
   tankPaces,
   type FishSpecies,
   type LightPar,
+  type Organics,
   type PlantSpecies,
   type SimulationState,
   type ToxinVector,
@@ -61,6 +64,9 @@ const ARK = labTankOf(
 );
 const LIVED = carried(ARK, carryOn(lifeOf(ARK), ARK.state.tick + 30));
 const TANKS: LabTank[] = [ARK, LIVED, ...PRESETS.map(({ id }) => freshTank(id))];
+
+/** So many grams of fish in a gut. */
+const meal = (grams: number): Organics => ({ ...NO_ORGANICS, grams, carbon: grams * FISH_COMPOSITION.carbon });
 
 const missing = (names: readonly string[], line: (name: string) => string): void => expect(names, names.map(line).join('\n')).toEqual([]);
 
@@ -194,7 +200,7 @@ describe('the cleared organism', () => {
 
   it('holds what the engine holds: more food in the gut draws a fuller one, of a fish and of a colony', () => {
     const { state } = ARK;
-    const fuller = (grams: number): LabTank => labTankOf({ ...state, fish: state.fish.map((fish) => ({ ...fish, gut: { ...fish.gut, grams } })), colonies: state.colonies.map((colony) => ({ ...colony, gut: { ...colony.gut, grams } })) });
+    const fuller = (grams: number): LabTank => labTankOf({ ...state, fish: state.fish.map((fish) => ({ ...fish, gut: meal(grams) })), colonies: state.colonies.map((colony) => ({ ...colony, gut: meal(grams) })) });
     for (const species of ['neon_tetra', 'cherry_shrimp'] as const) {
       const [some, more] = [1e-4, 2e-4].map((grams) => (bodyOf(fuller(grams), species)!.levels as { gut: number }).gut) as [number, number];
       expect(some).toBeGreaterThan(0);
@@ -207,7 +213,7 @@ describe('what an organism holds', () => {
   const rowOf = (state: SimulationState, name: RegExp): string => bodyOf(labTankOf(state), 'angelfish')!.rows.find((row) => name.test(row.name))!.value;
   const { state } = labTankOf(tankOf({}, ...fishOf(1, 'angelfish')));
   const [fish] = state.fish;
-  const holding = (times: number): SimulationState => ({ ...state, fish: [{ ...fish!, gut: { ...fish!.gut, grams: times * gutCapacity(fish!, tankPaces(state, DEFAULT_CONFIG)[0]!) } }] });
+  const holding = (times: number): SimulationState => ({ ...state, fish: [{ ...fish!, gut: meal(times * gutCapacity(fish!, tankPaces(state, DEFAULT_CONFIG)[0]!)) }] });
 
   it('is a gut told as fuller than full where it holds more than it has room for', () => {
     expect(rowOf(holding(0.4), /Gut/)).toBe('40% full');

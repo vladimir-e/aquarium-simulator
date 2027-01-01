@@ -1,6 +1,4 @@
 import type { Chore } from '../../keeper/index.js';
-import { DAY } from '../figures.js';
-import { SAMPLE_EVERY } from '../run/sampling.js';
 import type { DeviceId, HandId, LabTank, Reach } from '../terms.js';
 import { KEEPERS_OWN } from './chores.js';
 import { DEVICES, DEVICE_IDS, isRunning, switchOff } from './devices.js';
@@ -37,21 +35,6 @@ export function deedsOf({ history, done }: Pick<LabTank, 'history' | 'done'>): D
 
 /** The tick a verb was last done at, by hand or by the keeper; null where the record does not go back to it. */
 export const lastDone = (tank: LabTank, hand: HandId): number | null => deedsOf(tank).filter((deed) => deed.hand === hand).at(-1)?.tick ?? null;
-
-/** The tick a feeder last dropped food at; null where none has in the days on record. */
-function feederFed({ state, days }: LabTank): number | null {
-  const [, column = []] = Object.entries(days.moved.food.feeds).find(([cause]) => cause.startsWith('auto-feeder')) ?? [];
-  const end = days.ticks[column.reduce((last, grams, step) => (grams > 0 ? step : last), -1)];
-  if (end === undefined) return null;
-  const since = (end - state.equipment.autoFeeder.startHour + DAY) % DAY;
-  return since < SAMPLE_EVERY ? end - since : end;
-}
-
-/** The tick food last went in at, whoever gave it; null where none has on record. */
-export function lastFed(tank: LabTank): number | null {
-  const fed = [lastDone(tank, 'feed'), feederFed(tank)].filter((tick) => tick !== null);
-  return fed.length > 0 ? Math.max(...fed) : null;
-}
 
 type Recorded = Pick<LabTank, 'state' | 'history' | 'done'>;
 

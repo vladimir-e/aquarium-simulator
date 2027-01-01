@@ -1,8 +1,9 @@
-import type { SimulationState } from '../../index.js';
+import type { Fish, SimulationState } from '../../index.js';
 import type { Species } from '../draw/catalogue.js';
 import { edgesOf, severityOf, type Severity } from '../bands/bands.js';
 import { reserveIn } from '../bands/gauges.js';
-import { DAY, mean } from '../figures.js';
+import { DAY, mean, total } from '../figures.js';
+import { rationOf } from '../hands/feeding.js';
 import { gainedIn, lostIn, type Fare } from '../run/day.js';
 import type { LabTank } from '../terms.js';
 import { once } from '../once.js';
@@ -63,6 +64,18 @@ export const lastDayOf = ({ state, day }: Lived, species: Species, id: string): 
     const fare = tick > state.tick - DAY ? fares[species]?.[id] : undefined;
     return fare ? [{ tick, ...fare }] : [];
   });
+
+/** What a fish ate in each hour of its last day on record, as a share of its day's ration. */
+export function mealsOf(tank: Lived, fish: Fish): { tick: number; share: number }[] {
+  const ration = rationOf(tank.state, [fish]);
+  return lastDayOf(tank, fish.species, fish.id).map(({ tick, ate = {} }) => ({ tick, share: total(Object.values(ate)) / ration }));
+}
+
+/** The share of its day's ration a fish has to find in an hour to have eaten in it. */
+const CRUMB = 0.01;
+
+/** The tick a fish last ate at, whoever fed it; null where it found nothing in its last day on record. */
+export const lastAte = (tank: Lived, fish: Fish): number | null => mealsOf(tank, fish).filter(({ share }) => share >= CRUMB).at(-1)?.tick ?? null;
 
 /** How many of a species the fish here eat in a day, by the pace of its last on record. */
 export function preyedOn({ state, day }: Lived, species: Species): number {

@@ -1,4 +1,4 @@
-import { DEFAULT_CONFIG, HEALTHY_CONDITION, headCount, runHour, type ColonyFood, type SimulationState, type VitalityResult } from '../../index.js';
+import { DEFAULT_CONFIG, HEALTHY_CONDITION, headCount, runHour, type ColonyFood, type Organics, type SimulationState, type VitalityResult } from '../../index.js';
 import { openKeeper, type Keeper } from '../../keeper/index.js';
 import type { Species } from '../draw/catalogue.js';
 import { DAY } from '../figures.js';
@@ -16,7 +16,7 @@ export interface Fare {
   preyed?: number;
   /** A fish's structure gained, or under 0 what it burned of itself to live, as a share of it. */
   grew?: number;
-  /** Grams a colony ate of each food. */
+  /** Grams an animal or a colony ate of each food. */
   ate?: Partial<Record<ColonyFood, number>>;
 }
 
@@ -103,6 +103,8 @@ const fareOf = ({ newCondition, breakdown: { stressors, benefits, earned, healed
   offered: benefits.reduce((sum, { amount }) => sum + amount, 0),
 });
 
+const ateOf = (eaten: Partial<Record<ColonyFood, Organics>>): Fare['ate'] => Object.fromEntries(Object.entries(eaten).flatMap(([food, { grams }]) => (grams > 0 ? [[food, grams]] : [])));
+
 /** The hour that opens from a tank, its keeper seeing to it first. */
 export function faredFrom(state: SimulationState, keeper: Keeper): FaredHour {
   const opened = openKeeper(state, keeper, DEFAULT_CONFIG)(state);
@@ -111,11 +113,13 @@ export function faredFrom(state: SimulationState, keeper: Keeper): FaredHour {
   const fared = (species: Species, id: string, result: VitalityResult, own: Pick<Fare, 'grew' | 'ate' | 'preyed'> = {}): void => {
     (fares[species] ??= {})[id] = { ...fareOf(result), ...own };
   };
-  opened.fish.forEach(({ species, id, budget }, i) => fared(species, id, livestock.vitalities[i]!, { grew: livestock.hours[i]!.fish.budget.structure / budget.structure - 1, preyed: -Math.expm1(-livestock.hunted[i]!) }));
+  opened.fish.forEach(({ species, id, budget }, i) =>
+    fared(species, id, livestock.vitalities[i]!, { grew: livestock.hours[i]!.fish.budget.structure / budget.structure - 1, ate: ateOf(livestock.eaten[i]!), preyed: -Math.expm1(-livestock.hunted[i]!) })
+  );
   opened.colonies.forEach((colony, i) => {
     const { species } = colony;
     const { vitality, eaten, losses } = livestock.colonies[i]!;
-    fared(species, species, vitality, { ate: Object.fromEntries(Object.entries(eaten).flatMap(([food, { grams }]) => (grams > 0 ? [[food, grams]] : []))), preyed: losses.caught * headCount(colony) });
+    fared(species, species, vitality, { ate: ateOf(eaten), preyed: losses.caught * headCount(colony) });
   });
   opened.plants.forEach(({ species, id }, i) => fared(species, id, flora.vitalities[i]!));
   return { tick: state.tick + 1, fares };

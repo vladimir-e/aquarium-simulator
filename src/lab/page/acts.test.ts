@@ -25,7 +25,8 @@ const HOME = tankOf(
   { type: 'addPlant', species: 'monte_carlo', initialSize: 60 }
 );
 
-const organics = (grams: number): Organics => scaleOrganics(HOME.equipment.substrate.organicReserve, grams / HOME.equipment.substrate.organicReserve.grams);
+const { food } = tankOf({}, { type: 'feed', amount: 1 }).resources;
+const organics = (grams: number): Organics => scaleOrganics(food, grams);
 
 type Put = { resources?: Partial<SimulationState['resources']>; equipment?: { [D in keyof SimulationState['equipment']]?: Partial<SimulationState['equipment'][D]> }; environment?: Partial<SimulationState['environment']> };
 

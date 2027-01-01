@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { BODY_LINE, frySize, getKhMass, getMassFromPpm, type SimulationState } from '../../index.js';
+import { BODY_LINE, MIN_FEED_G, frySize, getKhMass, getMassFromPpm, type SimulationState } from '../../index.js';
+import type { Keeper } from '../../keeper/index.js';
 import { PRESETS } from '../../presets/index.js';
 import { edgesOf } from '../bands/bands.js';
 import { BACTERIA, gaugeOf } from '../bands/gauges.js';
 import { DAY } from '../figures.js';
 import { freshTank } from '../grow/fresh.js';
 import { candidatesFor } from '../hands/candidates.js';
+import { PINCH, RATION, rationOf, type Feeding } from '../hands/feeding.js';
 import { forecast } from '../hands/forecast.js';
 import { lifeOf } from '../hands/keeping.js';
 import { HANDS, reached } from '../hands/index.js';
@@ -27,8 +29,8 @@ const TIME = 120_000;
 const HOME = { filter: { enabled: true }, initialTemperature: 25, roomTemperature: 25 };
 const holding = (state: SimulationState, resources: Partial<SimulationState['resources']>): SimulationState => ({ ...state, resources: { ...state.resources, ...resources } });
 const crowd = (): LabTank => opened(tanksWith(crowded, 1)[0]!);
-/** The crowd with its filter just stopped: one tank, so that its table is worked out once. */
-const STIFLED = stop(crowd(), 'filter');
+/** The crowd kept warm, with its filter just stopped: one tank, so that its table is worked out once. */
+const STIFLED = stop(livedOn(setTo(crowd(), 'heater', { enabled: true, targetTemperature: 27 }), DAY), 'filter');
 const planting = { type: 'addPlant', species: 'amazon_sword', initialSize: 60 } as const;
 
 describe('what was wrong with it before', () => {
@@ -133,20 +135,23 @@ describe('what was wrong with it before', () => {
     expect(handsIn('fish_reserve', tank)[0]).toBe('feed');
   }, TIME);
 
-  it('W7: the gut was last fed by whoever fed it last, the feeder among them', () => {
-    const stocked = labTankOf(tankOf(HOME, ...fishOf(6, 'neon_tetra')), { done: [{ tick: 0, hand: 'feed', settings: {}, title: 'Feed' }] });
+  it('W7: the gut tells when the fish last ate, whoever fed it, the feeder among them', () => {
+    const stocked = labTankOf(tankOf(HOME, ...fishOf(20, 'neon_tetra')), { done: [{ tick: 0, hand: 'feed', settings: {}, title: 'Feed' }] });
     const line = (tank: LabTank): string => leadersOn('neon_tetra', tank, bodyOf(tank, 'neon_tetra')!).gut!.line;
-    expect(line(livedOn(stocked, 4 * DAY))).toBe('fed 4 days ago');
-    const { startHour } = stocked.state.equipment.autoFeeder;
-    const kept = livedOn(setTo(stocked, 'autoFeeder', { enabled: true }), 4 * DAY);
-    expect(line(kept)).toBe(`fed ${(kept.state.tick - startHour) % DAY} h ago`);
+    expect(line(livedOn(stocked, 4 * DAY))).toBe('nothing eaten in 24 hours');
+    expect(line(stocked)).toBe('nothing eaten yet');
+    const kept = livedOn(setTo(stocked, 'autoFeeder', { enabled: true, amount: MIN_FEED_G }), 5 * DAY - 6);
+    const [fish] = kept.state.fish;
+    const ate = kept.day.filter(({ fares }) => (fares.neon_tetra![fish!.id]!.ate?.food ?? 0) > rationOf(kept.state, [fish!]) / 50);
+    expect(kept.state.tick - ate.at(-1)!.tick).toBeGreaterThan(0);
+    expect(line(kept)).toBe(`ate ${kept.state.tick - ate.at(-1)!.tick} h ago`);
   }, TIME);
 
   it('W8: a ration is the keeper’s, on the plate and on the page, whoever does the feeding', () => {
     const shrimp = tankOf(HOME, { type: 'addColony', species: 'cherry_shrimp', count: 40 });
     const hungry = { ...shrimp, colonies: shrimp.colonies.map((colony) => ({ ...colony, budget: { ...colony.budget, reserve: colony.budget.reserve * 0.1 } })) };
     const tank = labTankOf(hungry, { taken: ['feed'], keeper: { schedule: [{ every: 1, action: { type: 'feed', amount: 0.07 } }] } });
-    expect(leadFor(tank)).toMatchObject({ reach: { hand: 'feed', settings: { grams: 0.07 } } });
+    expect(leadFor(tank)).toMatchObject({ reach: { hand: 'feed', settings: { type: 'feed', amount: 0.07 } } });
     expect(adviceFor('cherry_shrimp', tank).answers[0]!.title).toBe(leadFor(tank).title);
     const feeder = candidatesFor(tank).find(({ hand }) => hand === 'autoFeeder')!;
     expect(feeder.settings).toMatchObject({ amount: 0.07 });
@@ -199,6 +204,14 @@ describe('the table', () => {
     expect(handsOn(labTankOf(tankOf(HOME)))).toContain('doseAmmonia');
     expect(handsOn(crowd())).toContain('filterClean');
     expect(handsOn(STIFLED)).not.toContain('filterClean');
+  });
+
+  it('tries what the fish eat, a pinch, and what the keeper feeds', () => {
+    const feedings = (keeper: Keeper): object[] => candidatesFor({ ...FOUL, keeper }).filter(({ hand }) => hand === 'feed').map(({ settings }) => settings);
+    const feeding = (action: Feeding): Keeper => ({ schedule: [{ every: 1, action }] });
+    for (const keeper of [{ schedule: [] }, feeding(PINCH), feeding(RATION)]) expect(feedings(keeper)).toEqual(expect.arrayContaining([RATION, PINCH]));
+    expect(feedings({ schedule: [] })).toHaveLength(2);
+    expect(feedings(feeding({ type: 'feed', pinches: 3 }))).toEqual([{ type: 'feed', pinches: 3 }, RATION, PINCH]);
   });
 
   it('never tries a tank without what something in it lives by', () => {

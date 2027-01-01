@@ -58,7 +58,7 @@ describe('the course of a species', () => {
 
 describe('under the engine', () => {
   const on = (tank: LabTank, hours: number): LabTank => carried(tank, carryOn(lifeOf(tank), tank.state.tick + hours));
-  const FED: Pick<LabTank, 'keeper'> = { keeper: { schedule: [{ every: 1, action: { type: 'feed', shareOfStock: 0.02 } }] } };
+  const FED: Pick<LabTank, 'keeper'> = { keeper: { schedule: [{ every: 1, action: { type: 'feed', pinches: 1 } }] } };
   const lived = on(labTankOf(tankOf({ filter: { enabled: true }, initialTemperature: 25, roomTemperature: 25 }, ...fishOf(4, 'neon_tetra')), FED), 72);
 
   it('fish put in among settled ones do not make them fall', () => {

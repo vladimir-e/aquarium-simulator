@@ -3,6 +3,7 @@ import {
   DEFAULT_CONFIG,
   FISH_SPECIES_DATA,
   GROWTH_FORMS,
+  NO_ORGANICS,
   PLANT_SPECIES_DATA,
   colonyHabitat,
   colonyParams,
@@ -25,6 +26,7 @@ import {
   storeFill,
   tankPaces,
   wellFed,
+  worthInFish,
   type Colony,
   type Fish,
   type NutrientVector,
@@ -34,8 +36,8 @@ import type { Levels } from '../draw/anatomy.js';
 import type { Species } from '../draw/catalogue.js';
 import type { PlantLevels } from '../draw/foliage.js';
 import { seedOf } from '../draw/random.js';
-import { DAY } from '../figures.js';
-import { memberOf, reserveOf, tollOn, type Lived } from '../lenses/condition.js';
+import { DAY, total } from '../figures.js';
+import { mealsOf, memberOf, reserveOf, tollOn, type Lived } from '../lenses/condition.js';
 import { HARM_AT } from '../lenses/harms.js';
 import { limitsOf, lightOf, type Limit } from '../lenses/limits.js';
 import { once } from '../once.js';
@@ -95,16 +97,24 @@ const OVER_FULL = 1.05;
 const gutRow = (share: number): Held => ({ name: 'Gut', value: share > OVER_FULL ? `${share.toFixed(1)}× its fill` : `${percent(Math.min(1, share))} full`, mark: 'gut', level: clamped(share) });
 const reserveRow = (share: number): Held => ({ name: 'Reserve', value: `${percent(share)} full`, mark: 'reserve', level: clamped(share) });
 
+/** What a fish ate over its last day, by what one of its size takes up in one. */
+function mealRow(tank: Lived, fish: Fish): Held[] {
+  const meals = mealsOf(tank, fish);
+  if (meals.length === 0) return [];
+  return [{ name: meals.length === DAY ? 'Ate in a day' : `Ate in ${meals.length} h`, value: `${percent(total(meals.map(({ share }) => share)))} of a ration` }];
+}
+
 function ofFish(tank: Lived, fish: Fish, limits: Limit[], stain: Levels['stain']): Body {
   const { state } = tank;
   const pace = tankPaces(state, DEFAULT_CONFIG)[state.fish.indexOf(fish)]!;
-  const gut = fish.gut.grams / (gutCapacity(fish, pace) || 1);
+  const gut = worthInFish(fish.gut) / (gutCapacity(fish, pace) || 1);
   const reserve = reserveOf(tank, fish.species)! / 100;
   const [brood, taken] = [broodOf(fish, state), takenUp(limits)];
   return {
     kind: 'animal',
     rows: [
       gutRow(gut),
+      ...mealRow(tank, fish),
       reserveRow(reserve),
       ...(brood ? [brood.row] : []),
       ...(taken ? [taken.row] : []),
@@ -115,7 +125,7 @@ function ofFish(tank: Lived, fish: Fish, limits: Limit[], stain: Levels['stain']
   };
 }
 
-/** Grams a whole colony's guts hold full, each animal of it a fish's gut on the mean animal's budget. */
+/** What a whole colony's guts hold full, in grams of fish, each animal of it a fish's gut on the mean animal's budget. */
 function colonyGut({ species, budget, load }: Colony, { resources, environment }: SimulationState): number {
   const { livestock } = DEFAULT_CONFIG;
   const { hardiness, toxinEdges } = COLONY_SPECIES_DATA[species];
@@ -124,12 +134,12 @@ function colonyGut({ species, budget, load }: Colony, { resources, environment }
     omega: oxygenPace(resources.oxygen, gasSaturation(resources.temperature, environment.roomCo2).oxygen, livestock.oxygenHalfSaturation),
     stress: loadStress(load, hardiness, livestock, toxinEdges),
   };
-  return headCount({ species, budget }) * roomPast(0, meanAnimal({ species, budget }), colonyParams(species), pace);
+  return headCount({ species, budget }) * roomPast(NO_ORGANICS, meanAnimal({ species, budget }), colonyParams(species), pace);
 }
 
 function ofColony(tank: Lived, colony: Colony, limits: Limit[], stain: Levels['stain']): Body {
   const { state } = tank;
-  const gut = colony.gut.grams / (colonyGut(colony, state) || 1);
+  const gut = worthInFish(colony.gut) / (colonyGut(colony, state) || 1);
   const reserve = wellFed(colony.budget, colonyParams(colony.species));
   const taken = takenUp(limits);
   const fill = habitatFill(colony, colonyHabitat(state)) / 100;

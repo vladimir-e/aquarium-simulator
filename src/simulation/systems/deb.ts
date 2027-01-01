@@ -80,6 +80,8 @@ export const wetMass = (state: DebState, p: DebParams): number =>
 export interface DebHour {
   fromGut: number;
   reserveYield: number;
+  /** Grams of reserve the energy in a gram of the meal builds, which its assimilation is capped on; κ_X where left out. */
+  energyYield?: number;
   tau: number;
   supply: number;
   omega: number;
@@ -128,7 +130,7 @@ export function assimilationCeiling(
 /** One hour of the budget: τ paces every rate but the assimilation ceiling, which runs at the supply pace; ω scales
  * everything it takes in, mobilises and burns, and nothing it owes. */
 export function stepDeb(state: DebState, p: DebParams, hour: DebHour): DebStep {
-  const { fromGut, reserveYield, tau, omega, stress = NO_STRESS, healing = 0 } = hour;
+  const { fromGut, reserveYield, energyYield = p.kappaX, tau, omega, stress = NO_STRESS, healing = 0 } = hour;
   const { structure: V, reserve: E, maturity: EH, broodBuffer: ER, wearLoad: q, hazard: h } = state;
   const pMStressed = p.pM * stress.maintenance;
   const EGStressed = p.EG * stress.growthCost;
@@ -136,7 +138,8 @@ export function stepDeb(state: DebState, p: DebParams, hour: DebHour): DebStep {
   const L = structuralLength(state);
   const adult = mature(state, p);
 
-  const intake = Math.min(fromGut, assimilationCeiling(state, p, hour) / p.kappaX);
+  const ceiling = assimilationCeiling(state, p, hour);
+  const intake = fromGut * energyYield > ceiling ? ceiling / energyYield : fromGut;
   const assimilated = reserveYield * intake;
   const feces = p.kappaP * intake;
   const mobilised =

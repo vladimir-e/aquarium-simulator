@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_CONFIG, HEALTHY_CONDITION, applyAction, type SimulationState } from '../../index.js';
 import { runForward } from '../../keeper/index.js';
 import type { Species } from '../draw/catalogue.js';
-import { DAY } from '../figures.js';
+import { DAY, total } from '../figures.js';
 import { carryOn, lifeOf } from '../hands/keeping.js';
 import { tollOn } from '../lenses/condition.js';
 import { carried, handled } from '../tank/tank.js';
@@ -19,7 +19,7 @@ const TANK = labTankOf(
     { type: 'addColony', species: 'nerite', count: 4 },
     { type: 'addPlant', species: 'java_fern', initialSize: 40 }
   ),
-  { keeper: { hour: 17, schedule: [{ every: 1, action: { type: 'feed', shareOfStock: 0.02 } }] } }
+  { keeper: { hour: 17, schedule: [{ every: 1, action: { type: 'feed', pinches: 1 } }] } }
 );
 
 const on = (tank: LabTank, ...beats: number[]): LabTank => beats.reduce((now, hours) => carried(now, carryOn(lifeOf(now), now.state.tick + hours)), tank);
@@ -62,6 +62,14 @@ describe('the day a tank carries', () => {
     expect(whole.offered).toBeGreaterThan(0);
     expect(used(whole)).toBe(0);
     expect(used(half)).toBeCloseTo(half.offered! / 2, 9);
+  });
+
+  it('has what each fish ate of what left the water, whoever put it there', () => {
+    const fed = on(handled(on(TANK, 3), { hand: 'feed', settings: { type: 'feed', pinches: 2 } }), 4);
+    const ate = fed.day.slice(-4).flatMap(({ fares }) => (['neon_tetra', 'angelfish'] as const).flatMap((species) => Object.values(fares[species]!).map(({ ate: { food = 0 } = {} }) => food)));
+    const gone = fed.days.moved.food.drains['feeding/fish']!;
+    expect(ate.every((grams) => grams > 0)).toBe(true);
+    expect(total(ate)).toBeCloseTo(total(gone), 4);
   });
 
   it('is the same however the hours are run', () => {

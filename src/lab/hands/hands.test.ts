@@ -34,7 +34,7 @@ function ways(hand: HandId, tank: LabTank): object[] {
   return [start, ...HANDS[hand].controls(start, tank.state).flatMap(optionsOf)];
 }
 
-/** What the busy tank is not: plants short of light and food, fish gone hungry, a crowd of fry, and a tap softer than the water. */
+/** What the busy tank is not: plants short of light and food, fish gone hungry, a crowd of fry, a tap softer than the water, and some of that dried up. */
 const LEAN: LabTank = ((): LabTank => {
   const kit = { tankCapacity: 40, tapGh: 1, tapKh: 1, light: { enabled: true, par: 15 }, substrate: { type: 'sand' as const }, filter: { enabled: true, type: 'sponge' as const } };
   const plants = (['amazon_sword', 'java_fern'] as const).map((species) => ({ type: 'addPlant' as const, species, initialSize: 60 }));
@@ -46,7 +46,7 @@ const LEAN: LabTank = ((): LabTank => {
     keeper: TANK.keeper,
     state: {
       ...stood,
-      resources: { ...resources, gh: resources.gh * 8, kh: resources.kh * 4, nitrate: resources.water * 10 },
+      resources: { ...resources, water: resources.water * 0.95, gh: resources.gh * 8, kh: resources.kh * 4, nitrate: resources.water * 10 },
       plants: stood.plants.map((plant) => ({ ...plant, condition: 50, budget: { ...plant.budget, stores: { nitrate: 0, phosphate: 0, potassium: 0, iron: 0 } } })),
       fish: stood.fish.map((fish) => ({ ...fish, budget: { ...fish.budget, reserve: fish.budget.reserve * 0.3 } })),
     },

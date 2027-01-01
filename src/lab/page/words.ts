@@ -1,6 +1,7 @@
 import { FILTER_SPECS, FISH_SPECIES_DATA, MAX_STOCKED_SIZE, PLANT_SPECIES_DATA, stockedMass, type FishSpecies, type PlantSpecies } from '../../index.js';
 import type { ReadingId } from '../../readings/index.js';
 import { drawingOf, type Species } from '../draw/catalogue.js';
+import { RATIONS_PER_PINCH } from '../../keeper/index.js';
 import { DRIFTWOOD, GRAVEL_VAC, LIMESTONE, RINSE, type Act } from '../hands/index.js';
 import type { LensId } from '../lenses/lenses.js';
 import { sayGrams } from './about.js';
@@ -246,7 +247,7 @@ export const WORDS: Record<ReadingId, Words> = {
   food: {
     is: 'What was fed and has not been eaten yet.',
     why: 'Fish find a meal at once, and snails and shrimp find the rest slowly. What is left after that sinks, or is caught by the filter, and rots.',
-    against: 'No band here. A meal the size of the fish is gone within hours.',
+    against: `No band here. A keeper’s pinch is ${RATIONS_PER_PINCH === 2 ? 'twice' : `${RATIONS_PER_PINCH} times`} what the fish eat in a day, so some of it is always left over.`,
     moves: ['fish_reserve', 'rotting', 'tan', 'pest_snail_mass'],
     acts: ['feed', 'autoFeeder'],
   },
@@ -314,7 +315,7 @@ export const WORDS: Record<ReadingId, Words> = {
     why: 'They breed until food or room runs out. Any fish that can swallow one will, the young first of all.',
     against: 'No band here. A breeding colony finds its own number.',
     moves: CREW_MOVES,
-    acts: [{ hand: 'addColony', settings: { species: 'cherry_shrimp' } }, { hand: 'removeColony', settings: { species: 'cherry_shrimp' } }, 'feed'],
+    acts: [{ hand: 'addColony', settings: { species: 'cherry_shrimp' } }, { hand: 'removeColony', settings: { species: 'cherry_shrimp' } }],
   },
   cherry_shrimp_condition: {
     is: 'The condition of the cherry shrimp, told for the colony as one.',

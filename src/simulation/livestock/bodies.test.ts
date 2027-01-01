@@ -18,7 +18,7 @@ import { oxygenPace } from '../systems/reserve.js';
 import { fishRecord, holdingEggs } from '../tests/fish.js';
 import { toxinEdges } from './tolerance.js';
 import { ofFood } from '../tests/organics.js';
-import { NO_ORGANICS } from '../core/organics.js';
+import { NO_ORGANICS, portion } from '../core/organics.js';
 import { ZERO_TOXINS } from '../config/livestock.js';
 import { waterToxins } from '../systems/toxicokinetics.js';
 
@@ -304,7 +304,7 @@ describe('processBodies', () => {
   it('feeds eaten eggs to a gut only as far as it has room, the rest to waste', () => {
     const full = mkFish({ id: 'full', species: 'angelfish', sex: 'male' });
     const [pace] = tankPaces(withTank([full]), DEFAULT_CONFIG);
-    const stuffed = { ...full, gut: ofFood(gutCapacity(full, pace)) };
+    const stuffed = { ...full, gut: portion(FISH_COMPOSITION, gutCapacity(full, pace)) };
     const clutch: Clutch = { id: 'c', species: 'neon_tetra', eggs: 40, development: 0 };
     const out = breed(withTank([stuffed], [clutch]));
 

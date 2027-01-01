@@ -184,7 +184,7 @@ function headroom(state: SimulationState): number {
   return Math.max(0, state.tank.capacity - state.resources.water);
 }
 
-/** A ration that outlasts a month says so rather than counting the years. */
+/** A feed that outlasts a month says so rather than counting the years. */
 const FOOD_HORIZON_DAYS = 30;
 
 function daysOfFood(days: number): string {
@@ -354,13 +354,13 @@ function rungsFor(
 
   switch (id) {
     case 'feed': {
-      const { ration } = ahead;
+      const { upkeepFood } = ahead;
       return {
         values: FEED_PRESETS,
         rung: (amount) => ({
           value: amount,
           label: `${amount} g`,
-          hint: ration !== null && ration > 0 ? daysOfFood(amount / ration) : '—',
+          hint: upkeepFood !== null && upkeepFood > 0 ? daysOfFood(amount / upkeepFood) : '—',
           disabled: false,
         }),
       };
@@ -471,7 +471,7 @@ function meta(
 
   switch (id) {
     case 'feed': {
-      const need = ahead.ration === null ? 'a richer food' : `${grams(ahead.ration)} a day`;
+      const need = ahead.upkeepFood === null ? 'a richer food' : `${grams(ahead.upkeepFood)} a day for upkeep`;
       const mouths =
         state.fish.length === 0
           ? 'no fish to feed'

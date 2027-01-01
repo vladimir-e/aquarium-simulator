@@ -10,7 +10,7 @@ Run it after a mechanics change, before the scenarios, and commit what it saves.
 
 ## Validation
 
-`npm run validate` runs a fixed list of cases across the machine's cores, in about a minute and a half on eight of them and two to five on CI's runner, and exits non-zero naming whatever should hold and does not.
+`npm run validate` runs a fixed list of cases across the machine's cores, in about four minutes on eight of them and up to fourteen on CI's runner, and exits non-zero naming whatever should hold and does not.
 
 - **Presets** — each opened and kept by its own keeper, read at days 15, 30, 90, 180 and 300, and graded on the scenario table's bands with the preset's own over them. Red fails; amber is printed.
 - **Scenario tanks** — the tanks grown for the table below that are no preset, the same way at days 15, 30 and 90, on the bands the table holds them to.
@@ -53,7 +53,7 @@ A saved tank whose recipe or constants have moved on is grown again the same way
 
 | Flag | Effect |
 | --- | --- |
-| `--feed=2g/1d`, `--feed=3%` | Feed grams, or a share of stocked fish mass; optional period |
+| `--feed=2g/1d`, `--feed=2x`, `--feed=3%` | Feed grams, so many of a keeper's pinches, or a share of stocked fish mass; optional period |
 | `--water-change=30%/1w` | Water-change share, optional period |
 | `--vac=15%`, `--vac=off` | Share of the bed's mulm vacuumed at every water change; setups vac 15 % |
 | `--dose=2ml/1w` | Fertilizer dose, up to the engine's per-dose cap, optional period |

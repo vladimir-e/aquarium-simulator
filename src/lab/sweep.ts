@@ -108,12 +108,14 @@ export function holdsOn(tank: LabTank): { offered: number } {
   return { offered: offered.size };
 }
 
-/** What a device's standing still costs those here, and what starting it saves. */
+/** Whether a device's standing still costs somebody here what starting it saves, and what the plate leads with leaves them clearly worse off than that. */
 export function isNeeded(tank: LabTank, device: DeviceId): boolean {
   const start = tableFor(tank).rows.find(({ reach, starts }) => reach.hand === device && starts === 'again');
   if (!start) return false;
-  const [now, left, done] = [conditionsById(tank.state), conditionsById(ahead(tank).ends), conditionsById(ahead(tank, start.reach).ends)];
-  return [...now].some(([id, was]) => (left.get(id) ?? 0) < was - 2 * WORSE && (done.get(id) ?? 0) > was - WORSE);
+  const { reach } = leadPastTheDead(tank);
+  const [now, left, done, led] = [tank.state, ahead(tank).ends, ahead(tank, start.reach).ends, ahead(tank, reach ?? undefined).ends].map(conditionsById) as [Map<string, number>, Map<string, number>, Map<string, number>, Map<string, number>];
+  const isSaved = (id: string, was: number): boolean => (done.get(id) ?? 0) > was - WORSE && (reach?.hand === device || (led.get(id) ?? 0) < done.get(id)! - WORSE);
+  return [...now].some(([id, was]) => (left.get(id) ?? 0) < was - 2 * WORSE && isSaved(id, was));
 }
 
 const isFull = env.SWEEP === 'all';

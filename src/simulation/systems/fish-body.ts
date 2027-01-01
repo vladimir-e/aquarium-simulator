@@ -52,6 +52,9 @@ export const FISH_COMPOSITION: Organics = {
   },
 };
 
+/** Grams of a fish's own stuff that hold the energy `pool` does, read off its carbon: what a gut and an appetite are counted in. */
+export const worthInFish = (pool: Organics): number => pool.carbon / FISH_COMPOSITION.carbon;
+
 /** Grams of organic matter an egg holds: E_0 laid, burned down to its hatchling's as its embryo develops. */
 export function eggOrganics(species: FishSpecies, development = 0): number {
   const p = debParams(species);

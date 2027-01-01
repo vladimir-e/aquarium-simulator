@@ -3,8 +3,9 @@ import { READINGS, type ReadingId } from '../../readings/index.js';
 import { GAUGES, say, sayWithUnit, type GaugeId } from '../bands/gauges.js';
 import { drawingOf, isAnimal, type Species } from '../draw/catalogue.js';
 import { ago, hourName, total } from '../figures.js';
+import { rationOf, sayFood } from '../hands/feeding.js';
 import { lastDone } from '../hands/record.js';
-import { preyedOn, sayPreyed } from '../lenses/condition.js';
+import { lastAte, preyedOn, sayPreyed } from '../lenses/condition.js';
 import { sayClogged } from '../lenses/leaders.js';
 import { speciesHeld } from '../lenses/species.js';
 import type { HandId, LabTank } from '../terms.js';
@@ -81,7 +82,11 @@ export const SETS: Partial<Record<ReadingId, (tank: LabTank) => string[]>> = {
     const heaviest = state.fish.reduce((a, b) => (fishMass(b) > fishMass(a) ? b : a));
     return [`${totalFishMass(state.fish).toFixed(1)} g between ${state.fish.length}`, `the heaviest, one of the ${drawingOf(heaviest.species).many}, ${fishMass(heaviest).toFixed(1)} g`];
   },
-  fish_reserve: (tank) => [...since(tank, 'feed', 'fed'), `${reads('food', tank.state)} of food still in the water`],
+  fish_reserve: (tank) => {
+    const { state } = tank;
+    const ate = state.fish.flatMap((fish) => lastAte(tank, fish) ?? []);
+    return [...(ate.length > 0 ? [`last ate ${ago(state.tick - Math.max(...ate))}`] : []), ...(state.fish.length > 0 ? [`a day’s ration for all of them is ${sayFood(rationOf(state))}`] : []), `${reads('food', state)} of food still in the water`];
+  },
   pest_snail_mass: colony('pest_snail'),
   nerite_mass: colony('nerite'),
   cherry_shrimp_mass: colony('cherry_shrimp'),

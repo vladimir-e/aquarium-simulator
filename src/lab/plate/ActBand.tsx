@@ -51,7 +51,7 @@ function useAhead(tank: LabTank, after: LabTank, reach: Reach): Ahead {
 
   if (!takes) shown.current = null;
   else if (key in seen) shown.current = seen[key]!;
-  return { left: seen.left ?? null, done: shown.current, isCatchingUp: takes && !(key in seen), isLost: seen.left === null || (takes && seen[key] === null) };
+  return { left: (compares && seen.left) || null, done: shown.current, isCatchingUp: takes && !(key in seen), isLost: (compares && seen.left === null) || (takes && seen[key] === null) };
 }
 
 const isTitled = (control: Control<object>): boolean => control.kind === 'pick' && control.isTitled === true;

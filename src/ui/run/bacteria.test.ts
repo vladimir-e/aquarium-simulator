@@ -39,7 +39,7 @@ import { monodFactor } from '../../simulation/core/kinetics.js';
 import { portion } from '../../simulation/core/organics.js';
 import { sum } from '../../simulation/core/sum.js';
 import { FISH_COMPOSITION } from '../../simulation/systems/fish-body.js';
-import type { SubstrateType } from '../../simulation/equipment/substrate.js';
+import { SUBSTRATE_ORGANIC_COMPOSITION, type SubstrateType } from '../../simulation/equipment/substrate.js';
 import type { HardscapeType } from '../../simulation/equipment/hardscape.js';
 import { readHourAhead, type HourAhead } from './ahead.js';
 
@@ -70,8 +70,11 @@ interface BedTank {
   tapKh?: number;
 }
 
+/** Mulm on an inert bed, which comes out of the bag with none: something for the cycle to run on. */
+const MULM_GRAMS = 2.6;
+
 function bedTank({ type = 'gravel', ato = false, lit = true, scape = [], tapKh }: BedTank = {}): SimulationState {
-  return createSimulation(
+  const fresh = createSimulation(
     {
       tankCapacity: 200,
       tapKh,
@@ -82,6 +85,8 @@ function bedTank({ type = 'gravel', ato = false, lit = true, scape = [], tapKh }
     },
     RNG_SEED
   );
+  if (type === 'aqua_soil') return fresh;
+  return produce(fresh, (draft) => void (draft.equipment.substrate.organicReserve = portion(SUBSTRATE_ORGANIC_COMPOSITION, MULM_GRAMS)));
 }
 
 /** Comammox at `aob` of their ceiling, Nitrosomonas at `starters` of it and NOB at `nob`. */

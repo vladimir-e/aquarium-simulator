@@ -114,6 +114,17 @@ describe('the finding', () => {
     expect(findingOf(labTankOf(cold)).lines[0]).toBe(`Neon tetras need at least ${sayEdgeWithUnit('temperature', limitOf(edgesOf(cold).temperature!.low!))}.`);
   });
 
+  it('says how near its danger a figure came in the last day, where that was clearly nearer than it stands', () => {
+    const { watch, alert } = EDGES.nitrite!.high!;
+    const at = (share: number): SimulationState => withNitrite(watch + (alert - watch) * share);
+    const after = (was: number): string => {
+      const now = { ...at(0.2), tick: 2 * DAY + 14 };
+      return findingOf(labTankOf(now, { history: recorded([[DAY + 20, at(was)], [now.tick, now]]) })).lines[0]!;
+    };
+    expect(after(0.8)).toContain(`It was up to ${sayWithUnit('nitrite', watch + (alert - watch) * 0.8)} at 8 pm.`);
+    expect(after(0.3)).not.toContain('It was');
+  });
+
   it('is calm where nothing is out, and says so of nobody', () => {
     expect(findingOf(labTankOf(NEONS))).toMatchObject({ lens: null, at: null, severity: 'safe', sentence: expect.stringMatching(/^6 fish, /) });
     expect(findingOf(labTankOf(tankOf({}))).sentence).toBe('Nobody lives here yet');

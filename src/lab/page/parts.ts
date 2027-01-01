@@ -3,9 +3,8 @@ import type { ReadingId } from '../../readings/index.js';
 import { isOut } from '../bands/bands.js';
 import type { Part } from '../draw/anatomy.js';
 import type { AnimalSpecies, Species } from '../draw/catalogue.js';
-import { DAY, ago, capital, uncapital } from '../figures.js';
-import { lastFed } from '../hands/record.js';
-import { hungerOf, memberOf, tollOn } from '../lenses/condition.js';
+import { DAY, ago, capital, lasting, uncapital } from '../figures.js';
+import { hungerOf, lastAte, mealsOf, memberOf, tollOn } from '../lenses/condition.js';
 import { HARM_AT, readingBehind } from '../lenses/harms.js';
 import { isEdged, limitsOf, nearerSide, type Limit } from '../lenses/limits.js';
 import { HARMS, sayPoints } from '../lenses/tolls.js';
@@ -45,13 +44,15 @@ function against(limit: Limit | undefined): string | null {
 
 const rowOf = ({ rows }: Body, mark: Held['mark']): Held | undefined => rows.find((row) => row.mark === mark);
 
-function gutOf(species: AnimalSpecies, tank: LabTank): string {
+function gutOf(species: AnimalSpecies, fish: Fish | undefined, tank: LabTank): string {
   if (isColonySpecies(species)) {
     const [most] = eatenBy(species, tank);
     return most ? `mostly ${EATS[most[0]]}` : 'nothing eaten yet';
   }
-  const fed = lastFed(tank);
-  return fed === null ? 'not fed on record' : `fed ${ago(tank.state.tick - fed)}`;
+  const hours = fish ? mealsOf(tank, fish).length : 0;
+  if (!fish || hours === 0) return 'nothing eaten yet';
+  const ate = lastAte(tank, fish);
+  return ate === null ? `nothing eaten in ${lasting(hours)}` : `ate ${ago(tank.state.tick - ate)}`;
 }
 
 function broodOf({ species }: Fish, row: Held): Pick<Told, 'title' | 'line'> {
@@ -95,6 +96,6 @@ export function leadersOn(species: AnimalSpecies, tank: LabTank, body: Body): On
       to: isColonySpecies(species) ? 'food' : 'fish_reserve',
       part: 'reserve',
     },
-    gut: { title: `Gut ${gut!.value}`, line: gutOf(species, tank), isWrong: false, to: 'food', part: 'gut' },
+    gut: { title: `Gut ${gut!.value}`, line: gutOf(species, fish, tank), isWrong: false, to: 'food', part: 'gut' },
   };
 }

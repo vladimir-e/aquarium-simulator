@@ -488,7 +488,7 @@ describe('a lone female fasting to her death', () => {
       draft.fish = [holdingEggs(she, 2)];
     });
     fasted = start;
-    for (let hour = 0; hour < 25 * 24; hour++) fasted = tick(fasted);
+    for (let hour = 0; hour < 30 * 24; hour++) fasted = tick(fasted);
     end = tick(
       produce(fasted, (draft) => {
         draft.fish[0].survivalDraw = draft.fish[0].survival;

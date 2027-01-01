@@ -4,12 +4,12 @@ import {
   isPlantableSize,
   resetHardscape,
   settlePassiveResources,
-  totalFishMass,
   type ActionResult,
   type SimulationState,
   type TunableConfig,
   type WaterChangeAction,
 } from '../simulation/index.js';
+import { askedOf, foodIn } from './ration.js';
 import { isOutage, type Chore, type Device, type SwitchOff } from './schedule.js';
 
 export interface ChoreResult extends ActionResult {
@@ -32,11 +32,10 @@ export function switchOn(state: SimulationState, device: Device, config: Tunable
   return switched(state, device, true, config);
 }
 
-function feedShare(state: SimulationState, shareOfStock: number, config: TunableConfig): ActionResult {
-  const stock = totalFishMass(state.fish);
-  return stock === 0
+function feed(state: SimulationState, chore: Extract<Chore, { type: 'feed' }>, config: TunableConfig): ActionResult {
+  return !('amount' in chore) && state.fish.length === 0
     ? { state, message: 'No fish to feed' }
-    : applyAction(state, { type: 'feed', amount: stock * shareOfStock }, config);
+    : applyAction(state, { type: 'feed', amount: foodIn(chore, state, config) }, config);
 }
 
 function changeWaterAt(
@@ -74,7 +73,7 @@ function perform(state: SimulationState, chore: Chore, config: TunableConfig): A
   if (chore.type === 'switchOff') return switchOff(state, chore, config);
   if (chore.type === 'rescape') return rescape(state, config);
   if (chore.type === 'thinPlanting') return thinPlanting(state, config);
-  if ('shareOfStock' in chore) return feedShare(state, chore.shareOfStock, config);
+  if (chore.type === 'feed') return feed(state, chore, config);
   if ('tapKh' in chore) return changeWaterAt(state, chore, config);
   return applyAction(state, chore, config);
 }
@@ -92,7 +91,7 @@ function foundNothing(state: SimulationState, chore: Chore): boolean {
     case 'trimPlants':
       return isPlantableSize(chore.targetSize) && (chore.plantId === undefined || state.plants.some(({ id }) => id === chore.plantId));
     case 'feed':
-      return 'shareOfStock' in chore && chore.shareOfStock > 0 && totalFishMass(state.fish) === 0;
+      return state.fish.length === 0 && !('amount' in chore) && askedOf(chore) > 0;
     default:
       return false;
   }

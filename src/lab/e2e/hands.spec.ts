@@ -8,7 +8,7 @@ import { LIVED_IN, act, dayFrom, open, openStocked } from './tanks.js';
 test('an act opens in the band, runs its two days, and is done to the tank', async ({ page }) => {
   await open(page, LIVED_IN);
   await page.getByRole('button', { name: /^Feed\b/ }).click();
-  await expect(page.getByRole('heading', { name: /^Feed \d\.\d\d g/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Feed \d+ mg$/ })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Systems' })).toHaveCount(0);
   await page.getByRole('slider', { name: 'Food' }).fill('0.2');
   await expect(page.getByRole('heading', { name: 'Feed 0.20 g' })).toBeVisible();
@@ -17,6 +17,18 @@ test('an act opens in the band, runs its two days, and is done to the tank', asy
   await expect(food.getByRole('cell').nth(2)).toHaveText(/\d/);
   await page.getByRole('button', { name: 'Feed them' }).click();
   await expect(page.getByRole('region', { name: 'Systems' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Feed\b/ })).toContainText('just now');
+});
+
+test('fish are fed by the ration and the pinch', async ({ page }) => {
+  await openStocked(page);
+  await page.getByRole('button', { name: /^Feed\b/ }).click();
+  await expect(page.getByRole('heading', { name: 'Feed a pinch' })).toBeVisible();
+  const food = page.getByRole('slider', { name: 'Food' });
+  await expect(food).toHaveAttribute('aria-valuetext', /^a pinch, \d+ mg$/);
+  await food.press('ArrowLeft');
+  await expect(page.getByRole('heading', { name: 'Feed a ration' })).toBeVisible();
+  await page.getByRole('button', { name: 'Feed them' }).click();
   await expect(page.getByRole('button', { name: /^Feed\b/ })).toContainText('just now');
 });
 

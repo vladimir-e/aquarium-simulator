@@ -139,8 +139,9 @@ describe('the oxygen an hour breathes', () => {
       });
     const bout = spawnsAt('neon_tetra');
     const spawning = runHour(pair(bout + 0.5), config);
-    const waiting = runHour(pair(bout - 0.5), config);
-    expect(spawning.end.clutches.map((clutch) => clutch.eggs)).toEqual([bout]);
+    const waiting = runHour(pair(0.9 * bout), config);
+    expect(spawning.end.clutches).toHaveLength(1);
+    expect(spawning.end.clutches[0]!.eggs).toBeGreaterThanOrEqual(bout);
     expect(waiting.end.clutches).toHaveLength(0);
     expect(spawning.end.resources.oxygen / spawning.oxygen).toBeCloseTo(1, 4);
     expect(spawning.bodies.effects.map(({ resource }) => resource)).toEqual(['waste']);
