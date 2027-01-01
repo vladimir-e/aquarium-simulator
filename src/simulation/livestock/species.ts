@@ -17,7 +17,7 @@ import {
 } from './amp.js';
 import { Betta_splendens } from './amp/entries/Betta_splendens.js';
 import { Corydoras_aeneus } from './amp/entries/Corydoras_aeneus.js';
-import { Paracheirodon_innesi } from './amp/entries/Paracheirodon_innesi.js';
+import { Danio_rerio } from './amp/entries/Danio_rerio.js';
 import { Poecilia_reticulata } from './amp/entries/Poecilia_reticulata.js';
 import { Pterophyllum_scalare } from './amp/entries/Pterophyllum_scalare.js';
 
@@ -56,6 +56,8 @@ export type FishBreedingData = {
   guards?: readonly FishSex[];
   /** The male's share of an egg's cost, paid from his own brood buffer for every egg he fathers. */
   maleShare: number;
+  /** Rate, per hour at 20 °C, a female resorbs the eggs she has not laid at; `femaleBufferTurnover` where left out. */
+  roeTurnover?: number;
 } & (
   | { mode: 'livebearer' }
   | {
@@ -67,8 +69,8 @@ export type FishBreedingData = {
 
 /**
  * Where a species' energy budget comes from: its Add-my-Pet entry used as it stands, a hobby adult length setting its
- * shape where the entry was fitted without length data; or, where no entry fits its own data, a base entry rescaled to
- * the keeper's figures, their ages read at the species' mid-range temperature.
+ * shape where the entry was fitted without length data; or, where no entry fits measured fish of its kind, a base entry
+ * rescaled to figures known for them, their ages read at the species' mid-range temperature.
  */
 export type SpeciesBudget =
   | { kind: 'entry'; entry: AmpEntry; shape?: Pick<HobbyFigures, 'adultLengthCm'> }
@@ -139,7 +141,8 @@ export const LETHAL_PAST_BAND = { cold: 1.4, heat: 6.7 } as const;
  * for every millimetre Barlow (1992) read guppies by, and what no better figure
  * is known for stands there. An angelfish's mouth is small for its tall body and
  * a corydoras's for its long one: both are set by hand, the first where a grown
- * one takes a small neon and leaves a grown guppy.
+ * one takes a small neon and leaves a grown guppy. A neon's stands at the low end
+ * of the range, where a grown cherry shrimp is left alone, as keepers find.
  */
 export const FISH_SPECIES_DATA: Record<FishSpecies, FishSpeciesData> = {
   neon_tetra: {
@@ -155,15 +158,29 @@ export const FISH_SPECIES_DATA: Record<FishSpecies, FishSpeciesData> = {
     phRange: [5.0, 8.0],
     ghRange: [1, 12],
     maxTurnover: 10, // Slow tributaries, but fine on a community canister
-    gape: 0.45,
+    gape: 0.32,
     // Egg-scatterer: sheds adhesive eggs over plants and leaves them to be eaten.
     breeding: {
       mode: 'egg-scatterer',
       clutchExposure: 1,
       maleShare: 0.2,
+      // Leaves one with no mate the 15 % of her weight in roe a zebrafish
+      // carries (Forbes et al., 2010, in its entry), on the eggs its budget makes.
+      roeTurnover: 0.006,
       clutchSize: 80,
     },
-    budget: { kind: 'entry', entry: Paracheirodon_innesi },
+    // Its own entry is guesses about a fish of 0.2 g; the zebrafish, the nearest
+    // small schooling fish grown and weighed for its entry, stands in. Neons of
+    // 0.27 g fed flake for 12 weeks at 25 °C came to 0.34–0.38, the largest
+    // near 0.5 (Kasprzak et al., Animals 11:3520, 2021), which FishBase's
+    // length–weight makes 3.4 cm. Maturity is the early end of the 5–6 months of
+    // Chapman et al. (1998), as others quote them: at it these grow as the trial's
+    // did and breathe within a zebrafish's range, and at the hobby's 12 weeks past it.
+    budget: {
+      kind: 'proxy',
+      base: Danio_rerio,
+      figures: { adultLengthCm: 3.4, adultMassGrams: 0.5, maturityAgeDays: 150, lifespanDays: 2190 },
+    },
   },
   betta: {
     name: 'Betta',

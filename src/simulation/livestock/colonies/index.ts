@@ -21,7 +21,7 @@ import { bloomParams } from '../../flora/params.js';
 import { exposedDebris } from '../../equipment/filter.js';
 import { mapTankPools, mapPools } from '../../resources/index.js';
 import { animalBenefits, animalStressors, type AnimalExposure } from '../../systems/animal-health.js';
-import type { Pace } from '../../systems/digestion.js';
+import { filling, type Pace } from '../../systems/digestion.js';
 import { hunterOf, openShare, type Carcass } from '../../systems/predation.js';
 import { shedShare } from '../../systems/flora.js';
 import { remains, scaleFlora } from '../../systems/flora-budget.js';
@@ -163,7 +163,7 @@ export function openColonies(
     const hours = opened.map(({ colony, pace, fill }, i) =>
       liveColonyHour(colony, { ...pace, omega }, { fill, hunted: hunts[i] }, livestock)
     );
-    const asks = (food: ColonyFood): Ask[] => hours.map(({ room }, i) => ({ room, share: opened[i].shares[food] }));
+    const asks = (food: ColonyFood): Ask[] => hours.map(({ room }, i) => ({ room: filling(room, pools[food]), share: opened[i].shares[food] }));
     const waste = serve(asks('waste'), pools.waste);
     const mulm = serve(asks('mulm'), pools.mulm);
     const debris = serve(asks('debris'), pools.debris);

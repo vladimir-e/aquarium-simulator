@@ -80,11 +80,11 @@ describe('an entry parsed from its cached pages', () => {
     expect(betta.zeroVariate.Wwi).toMatchObject({ observed: 4.7, predicted: 147.5 });
   });
 
-  it('reads every cached entry that gives a shape coefficient, and refuses the one that does not', () => {
-    for (const entry of CACHED.filter((name) => name !== 'Danio_rerio')) {
+  it('reads every cached entry, the zebrafish’s shape off its adult coefficient', () => {
+    for (const entry of CACHED) {
       expect(['std', 'abj']).toContain(parse(entry).parameters.model);
     }
-    expect(() => parse('Danio_rerio')).toThrow(/del_M/);
+    expect(parse('Danio_rerio').parameters.del_M).toBe(0.14246);
   });
 
   it('names the entry it refuses: an unread model, a primary in another unit, a budget the engine cannot run', () => {

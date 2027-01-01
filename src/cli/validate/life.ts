@@ -1,6 +1,6 @@
 import type { ColonySpecies, FishSpecies, PlantSpecies, SimulationState } from '../../simulation/index.js';
 import type { ToxinVector, TunableConfig } from '../../simulation/config/index.js';
-import { alertLines } from '../../simulation/livestock/tolerance.js';
+import { alertLines, fishHardiness, oxygenEdge } from '../../simulation/livestock/tolerance.js';
 import { dayOf, type History } from '../../keeper/index.js';
 import type { ReadingId } from '../../readings/index.js';
 import { nonFinitePaths } from '../../simulation/tests/leaves.js';
@@ -13,14 +13,21 @@ export interface Moment {
   day: number;
 }
 
+/** Of a tank as it was opened: the ppm its toxins alert at, and the mg/L of oxygen the first of its fish is harmed under. */
+export type Lines = ToxinVector & { oxygen: number };
+
+const linesOf = (opened: SimulationState): Lines => ({
+  ...alertLines(opened),
+  oxygen: Math.max(0, ...opened.fish.map((fish) => oxygenEdge(fishHardiness(fish)))),
+});
+
 /**
  * What a story's tank lived through, read by the days of the run. A figure the
  * tank had nothing to read off is NaN, and any span with one in it, so no
  * comparison with it holds.
  */
 export interface Life {
-  /** ppm the toxins alert at in the tank as it was opened. */
-  lines: ToxinVector;
+  lines: Lines;
   tallies: History['tallies'];
   /** The day the first fish was lost, Infinity where none was. */
   firstLoss: number;
@@ -56,7 +63,7 @@ export function faultsIn(name: string, kept: Pick<Kept, 'opened' | 'ended' | 're
 type Shoals = ReadonlyMap<number, SimulationState['fish']>;
 
 /** A run's history from where it `opened`, its toxins alerting at `lines` and its fish as `shoals` has them, as a story reads it. */
-export function lifeOf(opened: Pick<SimulationState, 'tick'>, lines: ToxinVector, history: History, shoals: Shoals = new Map()): Life {
+export function lifeOf(opened: Pick<SimulationState, 'tick'>, lines: Lines, history: History, shoals: Shoals = new Map()): Life {
   const { ticks, readings, alive, tallies } = history;
   const dayAt = (tick: number): number => dayOf(tick - opened.tick);
 
@@ -100,5 +107,5 @@ export function live(setup: Setup, days: number, sampleEvery: number, config: Tu
       if (tick === tickOf(opened, dayOf(tick - opened.tick))) shoals.set(tick, fish);
     },
   }));
-  return { life: lifeOf(kept.opened, alertLines(kept.opened), kept.history, shoals), faults: faultsIn(setup.name, kept) };
+  return { life: lifeOf(kept.opened, linesOf(kept.opened), kept.history, shoals), faults: faultsIn(setup.name, kept) };
 }

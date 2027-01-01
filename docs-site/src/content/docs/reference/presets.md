@@ -13,20 +13,21 @@ tap, and what it grows into is the preset.
 | Preset | Age | What it is |
 |---|---|---|
 | `bare` | new | 40 L of tap water, and no kit at all |
-| `starter-kit` | 2 weeks | 20 L on a sponge filter with no heater, six guppies in from the second day. Ammonia is past its worst and nitrite is on its way up. A water change every other day holds nitrite near 1 ppm; stop the changes and it peaks near 4.5, which the guppies live through, and nitrate climbs month after month with nothing to take it out |
+| `starter-kit` | 2 weeks | 20 L on a sponge filter with no heater, six guppies in from the second day. Ammonia stands near 0.1 ppm and nitrite is only starting. A water change every other day holds nitrite near 0.5 ppm; stop the changes and it peaks over 2, which the guppies live through, and nitrate climbs month after month with nothing to take it out |
 | `aquascape-start` | 3 weeks | 60 L on aqua soil under bright light and CO₂, two carpets and a fern just rooting. No fish, and hardly a nitrifier |
 | `community` | 7 months | 285 L on a canister: angelfish, neons, guppies and corydoras over easy plants |
 | `low-tech-planted` | 6 months | 75 L on aqua soil, swords and epiphytes under a modest light, neons and corydoras |
 | `nano-shrimp` | 5 months | 38 L on a sponge filter, a cherry shrimp colony breeding among ferns and anubias |
-| `high-tech` | 6 months | 150 L of bright light, CO₂ and daily dosing. Its plants take the ammonia, so the filter holds almost no colony |
+| `high-tech` | 6 months | 150 L of bright light, CO₂ and daily dosing. Its keeper feeds only what the fish eat, and its plants take the ammonia, so the filter holds almost no colony |
 | `overcrowded` | 6 months | 110 L holding over a gram of fish a litre, its angelfish bought grown. A change every third day keeps the hardness its nitrifiers spend; fed and otherwise left, the KH runs out, the pH falls under what its fish bear, the first bodies foul the water, and they are all dead inside seven weeks |
-| `daily-changes` | 6 months | 110 L with half its water changed every day, its bed vacuumed, its filter rinsed under the tap each week and its media replaced every month: tap water, a bare bed, and a colony half the size its fish would feed |
+| `daily-changes` | 6 months | 110 L with half its water changed every day, its bed vacuumed, its filter rinsed under the tap each week and its media replaced every month: tap water, a bare bed, and next to no colony in its filter |
 
 ## Status
 
 | Tank | Status | Why |
 |---|---|---|
 | `starter-kit` | settled | It buys its guppies at the shop's seven months, about half their grown length, and on its water changes they live through the cycle |
+| `overcrowded` | settled | Its oxygen is the crowd's: under its own keeper it dips below the 4 mg/L alert, to 3.8 or 3.9, on about 17 days in 30, and the alert is raised. That is the tank; the first of its fish is harmed under 3.2 |
 | The rest | settled | Each grows into what its line promises, and the tests hold it to that |
 
 ## What a recipe holds

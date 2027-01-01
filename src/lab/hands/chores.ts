@@ -1,5 +1,5 @@
-import { totalFishMass, type SimulationState } from '../../index.js';
-import type { Chore, Schedule, ScheduleEntry } from '../../keeper/index.js';
+import { DEFAULT_CONFIG, type SimulationState } from '../../index.js';
+import { foodIn, type Chore, type Schedule, type ScheduleEntry } from '../../keeper/index.js';
 import { DAY, uncapital } from '../figures.js';
 import type { HandId } from '../terms.js';
 import { DEVICES, switchOff } from './devices.js';
@@ -16,7 +16,7 @@ export const KEEPERS_OWN = {
 export function choreSays(chore: Chore, state: SimulationState): string {
   switch (chore.type) {
     case 'feed':
-      return 'amount' in chore ? `Feed ${chore.amount} g` : state.fish.length === 0 ? 'Feed the fish' : `Feed ${(chore.shareOfStock * totalFishMass(state.fish)).toFixed(2)} g`;
+      return 'amount' in chore ? `Feed ${chore.amount} g` : state.fish.length === 0 ? 'Feed the fish' : `Feed ${foodIn(chore, state, DEFAULT_CONFIG).toFixed(2)} g`;
     case 'waterChange':
       return `Change ${percent(chore.amount)} of the water${chore.vacuum ? ' and vacuum' : ''}`;
     case 'topOff':

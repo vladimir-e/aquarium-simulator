@@ -19,9 +19,9 @@ import { fishPace, processMetabolism, type FishHour } from '../systems/metabolis
 import { processHealth } from '../systems/fish-health.js';
 import { coverSurface, devour, survivorsCatch } from '../systems/predation.js';
 import { oxygenPace, repairAsked } from '../systems/reserve.js';
-import { fishParams } from '../systems/fish-body.js';
+import { fishParams, worthInFish } from '../systems/fish-body.js';
 import type { VitalityResult } from '../systems/vitality.js';
-import { gutRoom, type Pace } from '../systems/digestion.js';
+import { filling, gutRoom, type Pace } from '../systems/digestion.js';
 import { serve } from '../systems/foraging.js';
 import { calculateO2Saturation } from '../core/gases.js';
 import { createLog } from '../core/logging.js';
@@ -114,19 +114,19 @@ export function openLivestock(
     const paces = opening.map((pace) => ({ ...pace, omega }));
     const metabolism = processMetabolism(fish, paces, healing, livestock);
     const crowd = colonies(omega);
-    const fishAsks = metabolism.hours.map((hour) => ({ room: gutRoom(hour.fish, hour.pace), share: 1 }));
-    const meals = serve([...fishAsks, ...crowd.foodAsks], food);
+    const rooms = metabolism.hours.map((hour) => gutRoom(hour.fish, hour.pace));
+    const meals = serve([...rooms.map((room) => ({ room: filling(room, food), share: 1 })), ...crowd.foodAsks], food);
     const picks = serve(
-      [...fishAsks.map(({ room }, i) => ({ room: Math.max(0, room - meals[i].grams), share: pecked })), ...crowd.carrionAsks],
+      [...rooms.map((room, i) => ({ room: filling(Math.max(0, room - worthInFish(meals[i])), carrion), share: pecked })), ...crowd.carrionAsks],
       carrion
     );
     const embryos = state.clutches.map((clutch) => developClutch(clutch, temperature, omega));
     const developed = sum(embryos.map(({ burned }) => burned));
     const effects: Effect[] = [
-      ...poolEffect('food', scaleOrganics(addOrganics(NO_ORGANICS, ...meals.slice(0, fishAsks.length)), -1), 'feeding', 'fish'),
-      ...poolEffect('food', scaleOrganics(addOrganics(NO_ORGANICS, ...meals.slice(fishAsks.length)), -1), 'feeding', 'colonies'),
-      ...poolEffect('carrion', scaleOrganics(addOrganics(NO_ORGANICS, ...picks.slice(0, fishAsks.length)), -1), 'scavenging', 'fish'),
-      ...poolEffect('carrion', scaleOrganics(addOrganics(NO_ORGANICS, ...picks.slice(fishAsks.length)), -1), 'scavenging', 'colonies'),
+      ...poolEffect('food', scaleOrganics(addOrganics(NO_ORGANICS, ...meals.slice(0, rooms.length)), -1), 'feeding', 'fish'),
+      ...poolEffect('food', scaleOrganics(addOrganics(NO_ORGANICS, ...meals.slice(rooms.length)), -1), 'feeding', 'colonies'),
+      ...poolEffect('carrion', scaleOrganics(addOrganics(NO_ORGANICS, ...picks.slice(0, rooms.length)), -1), 'scavenging', 'fish'),
+      ...poolEffect('carrion', scaleOrganics(addOrganics(NO_ORGANICS, ...picks.slice(rooms.length)), -1), 'scavenging', 'colonies'),
       ...poolEffect('waste', metabolism.feces, 'fish-metabolism'),
       ...excretionEffects(metabolism.excreted, water, 'fish-digestion', 'fish'),
       ...burnEffects(metabolism.burned, water, 'fish-respiration', 'fish'),

@@ -42,7 +42,7 @@ function stocked(e: number, fish: Partial<Fish> = {}): SimulationState {
 }
 
 const HUNGRY = 0.6;
-const LEAN = 0.32;
+const LEAN = 0.25;
 
 describe('activeNeeds', () => {
   it('says nothing about a tank with nothing latched', () => {

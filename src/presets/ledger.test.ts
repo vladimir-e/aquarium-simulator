@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { DEFAULT_CONFIG, applyAction, createSimulation, organicPool, runHour, scaleOrganics, type SimulationState } from '../simulation/index.js';
+import { DEFAULT_CONFIG, applyAction, atRecipe, createSimulation, organicPool, runHour, scaleOrganics, type SimulationState } from '../simulation/index.js';
 import { ledger, passHour, replay, type Ledger, type LedgerRow, type LedgerStock, type PassedHour } from '../readings/index.js';
 import { openKeeper, runForward } from '../keeper/index.js';
 import { openPreset } from './index.js';
@@ -95,7 +95,7 @@ describe('a ledger of what rots, is trapped and is eaten', () => {
   const stocked = applyAction(start, { type: 'addColony', species: 'cherry_shrimp', count: 20 }, config).state;
   const littered: SimulationState = {
     ...stocked,
-    resources: { ...stocked.resources, carrion: scaleOrganics(stocked.resources.waste, 0.5) },
+    resources: { ...stocked.resources, food: atRecipe(1, config), carrion: scaleOrganics(stocked.resources.waste, 0.5) },
   };
   const filterSet = (state: SimulationState, enabled: boolean): SimulationState => ({
     ...state,

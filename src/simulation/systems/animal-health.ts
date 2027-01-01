@@ -35,7 +35,7 @@ import { calciteSaturation, getPh } from '../core/carbonate.js';
 import type { AnimalTraits } from '../livestock/species.js';
 import { getDgh } from '../resources/index.js';
 import { TOXIN_LABEL, TOXINS, type LivestockConfig, type ToxinVector } from '../config/livestock.js';
-import { OXYGEN_COMFORT, OXYGEN_EDGE, OXYGEN_LOG_OFFSET, toxinEFolds } from '../livestock/tolerance.js';
+import { OXYGEN_COMFORT, OXYGEN_EDGE, OXYGEN_LOG_OFFSET, oxygenEdge, toxinEFolds } from '../livestock/tolerance.js';
 import { toleranceFactor } from '../livestock/lethal.js';
 import { getPlantPower } from './plant-power.js';
 import { bandComfort, eFoldsPast, eFoldsUnder, hardened, outsideBand, type VitalityFactor } from './vitality.js';
@@ -98,8 +98,6 @@ export function waterStressors(
   waterVolume: number,
   config: LivestockConfig
 ): VitalityFactor[] {
-  const tolerance = toleranceFactor(hardiness);
-
   const phStress = config.phStressSeverity * outsideBand(getPh(resources), phRange);
   const dgh = getDgh(resources.gh, waterVolume);
   const ghStress = config.ghStressSeverity * outsideBand(dgh, ghRange) * (dgh < ghRange[0] ? softWaterSensitivity : 1);
@@ -119,7 +117,7 @@ export function waterStressors(
 
   const folds = toxinEFolds(toxins, hardiness, toxinEdges);
   const oxygenStress =
-    config.oxygenStressSeverity * eFoldsUnder(resources.oxygen, OXYGEN_EDGE / tolerance, OXYGEN_LOG_OFFSET);
+    config.oxygenStressSeverity * eFoldsUnder(resources.oxygen, oxygenEdge(hardiness), OXYGEN_LOG_OFFSET);
 
   return [
     ...hardened(

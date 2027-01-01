@@ -14,6 +14,10 @@ export interface SwitchOff {
 
 export type Chore =
   | Action
+  /** So many of the pinches a keeper feeds the fish standing in the tank by eye. */
+  | { type: 'feed'; pinches: number }
+  /** So many times the day's ration of those fish: what they eat. */
+  | { type: 'feed'; rations: number }
   /** The day's food as a share of the fish mass standing in the tank. */
   | { type: 'feed'; shareOfStock: number }
   /** A change with water of its own carbonate hardness, dKH, in place of the tap's. */

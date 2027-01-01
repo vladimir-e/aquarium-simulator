@@ -5,6 +5,7 @@ import {
   change,
   colony,
   dose,
+  feed,
   fish,
   fishlessCycle,
   heated,
@@ -12,7 +13,6 @@ import {
   lit,
   over,
   plant,
-  ration,
   rootTabs,
   scape,
   scrub,
@@ -24,7 +24,7 @@ import {
 
 const RNG_SEED = 1234;
 
-const kept: Schedule = [weekly(change(0.25)), scrub, topOff, ration()];
+const kept: Schedule = [weekly(change(0.25)), scrub, topOff, feed()];
 
 /** A tank cycled on bottled ammonia for so many days before any fish. */
 export const cycled = (days: number): Schedule => [...over(1, days, [topOff, scrub]), ...fishlessCycle(days)];
@@ -163,7 +163,7 @@ export const HOT = testTank('hot', {
 
 const neglect: Schedule = [
   ...over(91, undefined, [{ every: 28, action: change(0.1) }]),
-  ...over(43, undefined, [scrub, topOff, ration(), ...trim]),
+  ...over(43, undefined, [scrub, topOff, feed(), ...trim]),
 ];
 
 export const OLD_TANK = testTank('old-tank', {
@@ -217,7 +217,7 @@ export const breedingPair = (id: string, species: FishSpecies): Recipe =>
 export const GUPPY_PAIR = breedingPair('guppy-pair', 'guppy');
 export const NEON_PAIR = breedingPair('neon-pair', 'neon_tetra');
 
-const smallFishKeeper = over(43, undefined, [weekly(change(0.4)), scrub, topOff, ration(), dose(2), ...trim]);
+const smallFishKeeper = over(43, undefined, [weekly(change(0.4)), scrub, topOff, feed(), dose(2), ...trim]);
 
 export const SNAIL_BOOM = testTank('snail-boom', {
   tank: {
@@ -254,7 +254,7 @@ export const SHRIMP_FISH = testTank('shrimp-fish', {
 
 /** Twelve hours of bright light over soil and CO₂, the glass left alone once it is handed over. */
 const longDays = (id: string, plants: Schedule): Recipe => {
-  const routine: Schedule = [weekly(change(0.25)), topOff, ration(), dose(2), ...trim];
+  const routine: Schedule = [weekly(change(0.25)), topOff, feed(), dose(2), ...trim];
   return testTank(id, {
     tank: {
       tankCapacity: 75,

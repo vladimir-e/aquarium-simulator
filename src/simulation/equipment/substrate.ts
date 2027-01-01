@@ -53,19 +53,18 @@ export const SUBSTRATE_SURFACE_PER_LITER: Record<SubstrateType, number> = {
  * Organic matter a fresh bed holds per liter of tank (g/L).
  *
  * Distinct from `SUBSTRATE_SURFACE_PER_LITER`: surface is the colony
- * ceiling, this is the ammonia source. Set by hand: nothing measures what a
- * bag of inert gravel or sand carries that rots, and ours is most of the
- * ammonia a lightly stocked new tank cycles on.
+ * ceiling, this is the ammonia source. Soil's is set by hand. Washed gravel
+ * and sand carry none: no figure could be found for any that rots.
  */
 export const SUBSTRATE_ORGANIC_PER_LITER: Record<SubstrateType, number> = {
   none: 0,
-  sand: 0.011,
-  gravel: 0.013,
+  sand: 0,
+  gravel: 0,
   aqua_soil: 0.05,
 };
 
 /**
- * What a gram of a fresh bag's organic matter is made of, whatever the keeper
+ * What a gram of a fresh bag of soil's organic matter is made of, whatever the keeper
  * feeds: a lean food's 5 % N at Redfield's N:P, the bed's rot calibrated on it.
  */
 export const SUBSTRATE_ORGANIC_COMPOSITION: Organics = {

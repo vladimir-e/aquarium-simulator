@@ -11,9 +11,6 @@ export const TRIM_TARGET = 85;
 /** Share of the bed's mulm a gravel vac pulls at a water change. */
 export const VACUUM_SHARE = 0.15;
 
-/** The day's food as a share of the stock's mass that keeps fish fed without fouling the water. */
-export const RATION = 0.01;
-
 /** The size a plant comes from the shop at, % of a full unit. */
 export const PLANTING_SIZE = 50;
 
@@ -23,7 +20,9 @@ export const monthly = (action: Chore): ScheduleEntry => ({ every: MONTHLY, acti
 
 /** A water change with the gravel vac run over the bed. */
 export const change = (amount: number, vacuum = VACUUM_SHARE): Chore => ({ type: 'waterChange', amount, vacuum });
-export const ration = (shareOfStock = RATION): ScheduleEntry => daily({ type: 'feed', shareOfStock });
+export const feed = (pinches = 1): ScheduleEntry => daily({ type: 'feed', pinches });
+/** What the fish eat and no more: a careful keeper's feeding. */
+export const ration = daily({ type: 'feed', rations: 1 });
 export const topOff = daily({ type: 'topOff' });
 export const scrub = weekly({ type: 'scrubAlgae' });
 export const trim: Schedule = [weekly({ type: 'trimPlants', targetSize: TRIM_TARGET }), weekly({ type: 'thinPlanting' })];

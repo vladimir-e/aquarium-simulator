@@ -83,8 +83,8 @@ describe('ampCommand', () => {
   });
 
   it('lands neither the module nor the cache of an entry the engine cannot read', async () => {
-    const ws = workspace(servedFromCache);
-    await expect(ampCommand(['Danio_rerio'], ws)).rejects.toThrow(/^Danio_rerio: .*del_M/);
-    expect(landed(ws, 'Danio_rerio')).toEqual({ module: false, cache: false });
+    const ws = workspace(async (url) => (await servedFromCache(url)).replaceAll('del_M', 'del_X'));
+    await expect(ampCommand([GUPPY], ws)).rejects.toThrow(/^Poecilia_reticulata: .*del_M/);
+    expect(landed(ws, GUPPY)).toEqual({ module: false, cache: false });
   });
 });

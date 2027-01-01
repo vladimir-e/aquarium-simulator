@@ -1,6 +1,7 @@
 import {
   COLONY_SPECIES,
   COLONY_SPECIES_DATA,
+  DEFAULT_CONFIG,
   FISH_SPECIES_DATA,
   MAX_DOSE_ML,
   MAX_ROOT_TABS,
@@ -30,7 +31,7 @@ import {
   type SimulationState,
 } from '../../index.js';
 import { fahrenheit, gallons } from '../figures.js';
-import { RATION } from '../../presets/index.js';
+import { foodIn } from '../../keeper/index.js';
 import { READINGS } from '../../readings/index.js';
 import { inches } from '../scene/box.js';
 import { drawingOf, type Species } from '../draw/catalogue.js';
@@ -135,10 +136,9 @@ const addColony = (state: SimulationState, { species, count }: Crew): Simulation
 export const CARE: Record<ActionType, Hand> = {
   feed: hand<{ grams: number }>({
     name: 'Feed',
-    start: ({ fish, colonies }, keeper) => {
-      if (fish.length + colonies.length === 0) return 'nobody to feed';
-      const kept = keptAs(keeper, 'feed');
-      const daily = kept && 'amount' in kept ? kept.amount : totalFishMass(fish) * (kept?.shareOfStock ?? RATION);
+    start: (state, keeper) => {
+      if (state.fish.length + state.colonies.length === 0) return 'nobody to feed';
+      const daily = foodIn(keptAs(keeper, 'feed') ?? { type: 'feed', pinches: 1 }, state, DEFAULT_CONFIG);
       return { grams: Math.max(0.01, round(daily, 0.01)) };
     },
     do: (state, { grams }) => act(state, { type: 'feed', amount: grams }),
