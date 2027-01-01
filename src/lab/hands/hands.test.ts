@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { frySize } from '../../index.js';
+import { DEFAULT_CONFIG, frySize } from '../../index.js';
 import { freshTank } from '../grow/fresh.js';
 import { handled } from '../tank/tank.js';
 import type { HandId, LabTank, Reach } from '../terms.js';
@@ -9,7 +9,17 @@ import { HOURS_AHEAD, forecast, type Forecast } from './forecast.js';
 import { GAUGES, GAUGE_IDS, readAll, sayWithUnit, type GaugeId } from '../bands/gauges.js';
 import type { Control } from './hand.js';
 import { DAILY_VERBS, HANDS, MORE_VERBS, reached } from './index.js';
+import { noDays } from '../run/days.js';
 import { dueIn, lifeOf, live, type Life } from './keeping.js';
+import { titleOf } from './record.js';
+
+it('fish go in at the age the engine’s shop sells them at', () => {
+  const start = HANDS.addFish.start(tankOf({}), { schedule: [] }) as object;
+  const after = reached(tankOf({}), { hand: 'addFish', settings: start });
+  const days = after.fish[0]!.age / 24;
+  const { shopAgeDays } = DEFAULT_CONFIG.livestock;
+  expect(Math.abs(days - shopAgeDays) / shopAgeDays).toBeLessThan(0.1);
+});
 
 const optionsOf = (control: Control<object>): object[] => {
   if (control.kind === 'pick') return control.options.map(({ to }) => to);
@@ -85,7 +95,7 @@ describe('a hand laid on a tank', () => {
       changed++;
       expect(tank.state).toEqual(shown);
       expect(readAll(tank.state)).toEqual(readAll(shown));
-      expect(tank.done.at(-1)).toEqual({ tick: shown.tick, hand, settings, title: HANDS[hand].title(settings, TANK.state) });
+      expect(tank.done.at(-1)).toEqual({ tick: shown.tick, hand, settings, title: titleOf(reach, TANK) });
     }
     expect(changed).toBeGreaterThan(0);
   });
@@ -141,7 +151,7 @@ describe('a hand laid on a tank', () => {
     const hours = [readAll(handled(tank, reach).state)];
     const lab = labWith(tank, (life, untilTick) => {
       const run = live(life, { untilTick, observe: (state) => hours.push(readAll(state)) });
-      return Promise.resolve({ ...run, hour: TANK.hour!, hours: [] });
+      return Promise.resolve({ ...run, hour: TANK.hour!, days: noDays(), hours: [] });
     });
     lab.getState().act(ID, reach);
     await vi.waitUntil(() => lab.getState().running === null);

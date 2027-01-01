@@ -5,12 +5,12 @@ import { isOut, severityOf, sideOut, worst, type Edge, type Edges, type Severity
 import { GAUGES, GAUGE_IDS, say, type Gauge, type GaugeId, type Reads } from '../bands/gauges.js';
 import { anchors } from '../scene/anchors.js';
 import { camera, type Shot, type Spot3 } from '../scene/camera.js';
-import { PLANTS } from '../draw/catalogue.js';
+import { PLANTS, type Species } from '../draw/catalogue.js';
 import { FILTERS } from '../scene/devices.js';
 import { bedHeight, lampLit, waterlineOf, type Animal, type Scene } from '../scene/scene.js';
 import type { LabTank } from '../terms.js';
 import { rateUnit, sayAmount, sayAmountInWords, sayPeriod } from './amounts.js';
-import { inTank } from './balance.js';
+import { inTank } from './movers.js';
 import { flowsOf, widthsOf, type Flow } from './flows.js';
 import { isMediaAtFault, leadersOf, type Leader, type VesselStates } from './leaders.js';
 import type { End, FlowSpec, Lens, PlaceId, VesselSpec } from './lenses.js';
@@ -83,6 +83,8 @@ export interface PlacedLeader {
   isWrong: boolean;
   at: Point;
   animal: string | null;
+  /** Who it names, where it names some. */
+  species?: Species;
   box: Box;
 }
 
@@ -118,6 +120,8 @@ export interface Room {
   row: readonly [from: number, to: number];
   /** Its glasses and the room about them, to those of the large tank. */
   scale: number;
+  /** Too small for words: its glasses and its ribbons, and nothing written beside them. */
+  isBare?: true;
   /** Pixels across of the handle the waterline is dragged by, where it has one. */
   handle?: number;
 }
@@ -127,8 +131,8 @@ const overlap = (a: Box, b: Box): number =>
 
 const PLENTY = 1.2;
 
-/** How full a glass stands: against its band, from nothing where the band runs over many times its own foot. */
-function measureOf(id: GaugeId, edges: Edges): ((value: number) => number) | null {
+/** How full a glass stands: against its band, from nothing where the band runs over many times its own foot. None for a figure with no band. */
+export function measureOf(id: GaugeId, edges: Edges): ((value: number) => number) | null {
   const { unit }: Gauge = GAUGES[id];
   if (unit === '%') return (value) => value / 100;
   const { low, high } = edges[id] ?? {};
@@ -266,6 +270,15 @@ function clearest(boxes: readonly Box[], edges: Box, taken: readonly Box[]): Box
   return best;
 }
 
+/** Pixels a glass's ticks stand out of it. */
+const TICK = 6;
+
+/** A place as near as can be to where it was, so far from every edge. */
+const kept = ([x, y]: Point, room: number, edges: Box): Point => [
+  Math.max(edges.x + room, Math.min(edges.x + edges.width - room, x)),
+  Math.max(edges.y + room, Math.min(edges.y + edges.height - room, y)),
+];
+
 const boxAt = ([x, y]: Point, width: number): Box => ({ x: x - width / 2, y: y - LABEL_HEIGHT / 2, width, height: LABEL_HEIGHT });
 
 /** On a ribbon, and then to either side of it. */
@@ -388,13 +401,15 @@ export function pictureOf({ lens, tank, scene, shot, room, measure }: Subject): 
   const places = placesOf(ground);
   const { edges, reads: read } = standingOf(tank);
   const states = statesOf(read, edges);
-  const here = lens.vessels.filter(({ id, onlyOut }) => read[id] !== null && (!onlyOut || isOut(states[id])));
+  const here = lens.vessels.filter(({ id, onlyOut, only }) => read[id] !== null && (!onlyOut || isOut(states[id])) && (!only || only === (room.isBare ? 'small' : 'large')));
   const { flows, rest } = hour ? flowsOf({ ...lens, vessels: here }, hour) : { flows: [], rest: [] };
 
   const vessels = here.map((spec): PlacedVessel => {
     const { id, name = GAUGES[id].name } = spec;
-    const { at: [x, y], across } = placeVessel(spec, ground);
+    const placed = placeVessel(spec, ground);
+    const { across } = placed;
     const radius = px(spec.large ? RADIUS.large : RADIUS.usual);
+    const [x, y] = room.isBare ? kept(placed.at, radius + TICK, room.edges) : placed.at;
     const value = read[id]!;
     const measured = measureOf(id, edges);
     const { low, high } = edges[id] ?? {};
@@ -428,7 +443,7 @@ export function pictureOf({ lens, tank, scene, shot, room, measure }: Subject): 
   const foot = walls.y + walls.height - LEADER_HEIGHT;
   const floor = Math.min(foot, at([0, 0, 0])[1] + px(16));
   const [edge] = at([scene.box.width / 2, 0, scene.box.depth]);
-  const texts = leadersOf(lens.leaders, tank, states);
+  const texts = room.isBare ? [] : leadersOf(lens.leaders, tank, states);
   const chosen = pickOnes(texts, ground, shot.inch, taken);
   const named = texts.flatMap((leader) => {
     const { names } = leader;
@@ -440,20 +455,20 @@ export function pictureOf({ lens, tank, scene, shot, room, measure }: Subject): 
   });
   const row = inRow(named.filter(({ atFilter }) => !atFilter), room.row, floor);
   const leaders = named.map(({ leader, at: point, animal, width, atFilter }): PlacedLeader => {
-    const { id, title, line, isWrong } = leader;
+    const { id, title, line, isWrong, species } = leader;
     const isBeside = point[0] > edge;
     const box = !atFilter
       ? row.get(leader)!
       : isBeside
         ? { x: Math.min(walls.x + walls.width - width, point[0] - px(98)), y: Math.min(foot, at([scene.box.width / 2, 0, 0])[1] - px(4)), width, height: LEADER_HEIGHT }
         : { x: Math.min(walls.x + walls.width - width, edge + px(26)), y: Math.min(floor - px(60), point[1] + px(20)), width, height: LEADER_HEIGHT };
-    return { id, title, line, isWrong, at: point, animal, box };
+    return { id, title, line, isWrong, at: point, animal, ...(species && { species }), box };
   });
   taken.push(...leaders.map(({ box }) => box));
 
   const labels: Label[] = [];
   const write = (of: string, text: string, tone: Tone, boxes: readonly Box[]): void => {
-    const box = clearest(boxes, walls, taken);
+    const box = room.isBare ? null : clearest(boxes, walls, taken);
     if (!box) return;
     taken.push(box);
     labels.push({ of, text, tone, box });

@@ -23,10 +23,10 @@ const labBoundary = (...patterns) =>
   );
 
 /** The files at the lab's root its folders are built on; the rest there are built on the folders. */
-const LAB_ROOT = ['figures', 'terms'];
+const LAB_ROOT = ['figures', 'once', 'terms'];
 
 /** The lab's folders, each built on the ones before it. */
-const LAB_FOLDERS = ['theme', 'draw', 'run', 'grow', 'scene', 'bands', 'hands', 'lenses', 'tank', 'shelf', 'plate'];
+const LAB_FOLDERS = ['theme', 'draw', 'run', 'grow', 'scene', 'bands', 'hands', 'lenses', 'tank', 'shelf', 'page', 'plate'];
 
 export default [
   {
@@ -121,6 +121,7 @@ export default [
     files: ['src/lab/**/*.{ts,tsx}'],
     languageOptions: {
       globals: {
+        AbortController: 'readonly',
         CanvasGradient: 'readonly',
         CanvasRenderingContext2D: 'readonly',
         Event: 'readonly',
@@ -146,7 +147,7 @@ export default [
     rules: labBoundary(
       {
         regex: `(^(\\./)*\\.\\.|/lab)/(\\./)*(?!(${LAB_ROOT.join('|')})\\.js$)[^/]+$`,
-        message: `Of the files at the lab's root its folders import only ${LAB_ROOT.map((file) => `${file}.js`).join(' and ')}.`,
+        message: `Of the files at the lab's root its folders import only ${LAB_ROOT.map((file) => `${file}.js`).join(', ')}.`,
       },
       ...(i < LAB_FOLDERS.length - 1
         ? [{ regex: `(^|/)(${LAB_FOLDERS.slice(i + 1).join('|')})(/|$)`, message: `src/lab/${folder} imports only the folders under it: ${LAB_FOLDERS.join(', ')}, lowest first.` }]

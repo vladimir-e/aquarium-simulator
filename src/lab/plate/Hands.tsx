@@ -1,8 +1,11 @@
-import { useMemo, type ReactElement } from 'react';
+import { ArrowRight } from 'lucide-react';
+import { memo, useMemo, type ReactElement } from 'react';
 import type { PresetId } from '../../presets/index.js';
 import { CHIP, DEVICES, DEVICE_IDS, isRunning } from '../hands/devices.js';
 import { DAILY_VERBS, HANDS, MORE_VERBS } from '../hands/index.js';
-import { fittedTo, lastDone } from '../hands/record.js';
+import { fittedTo } from '../hands/fitted.js';
+import { lastDone } from '../hands/record.js';
+import { placeOfLead, type Place } from '../page/places.js';
 import { useLab } from '../tank/context.js';
 import { ago, uncapital } from '../figures.js';
 import type { DeviceId, HandId, LabTank } from '../terms.js';
@@ -40,10 +43,11 @@ export function rack(id: PresetId, tank: LabTank): { device: DeviceId; reads: st
     });
 }
 
-export function Hands({ id, tank, ready }: { id: PresetId; tank: LabTank; ready: boolean }): ReactElement {
+/** `isLive` is false while the page is over it, and nothing is worth trying ahead for it. */
+export const Hands = memo(function Hands({ id, tank, ready, isLive, onGo }: { id: PresetId; tank: LabTank; ready: boolean; isLive: boolean; onGo: (place: Place) => void }): ReactElement {
   const { reach, reachFor, show } = useLab((lab) => lab);
-  const lead = useLead(tank);
-  const { reach: advised, gauge, title, result } = lead;
+  const lead = useLead(tank, isLive);
+  const { reach: advised, gauge, title, result, cost } = lead;
   const verbs = useMemo(() => DAILY_VERBS.map((verb) => ({ verb, ...standing(tank, verb) })), [tank]);
   const devices = useMemo(() => rack(id, tank), [id, tank]);
   const fitted = devices.filter(({ is }) => is !== 'absent');
@@ -53,12 +57,13 @@ export function Hands({ id, tank, ready }: { id: PresetId; tank: LabTank; ready:
   return (
     <section className="panel hands" aria-label="Your hands">
       <h2>Your hands</h2>
-      {advised ? (
-        <button className="lead" disabled={!ready} onClick={() => reach(advised, gauge ?? undefined)}>
-          <Icon of={advised.hand} size={26} />
+      {advised || gauge ? (
+        <button className="lead" disabled={!ready} onClick={() => (advised ? reach(advised, gauge ?? undefined) : onGo(placeOfLead(lead, gauge!, tank)))}>
+          {advised ? <Icon of={advised.hand} size={26} /> : <ArrowRight size={26} strokeWidth={1.7} />}
           <span>
             <b>{title}</b>
             <span className="figure">{result}</span>
+            {cost && <span className="cost">{cost}</span>}
           </span>
         </button>
       ) : (
@@ -98,4 +103,4 @@ export function Hands({ id, tank, ready }: { id: PresetId; tank: LabTank; ready:
       </div>
     </section>
   );
-}
+});

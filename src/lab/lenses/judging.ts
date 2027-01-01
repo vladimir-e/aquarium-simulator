@@ -3,11 +3,12 @@ import { severityOf, sideOut, type Edge, type Edges, type Severity, type Side } 
 import type { GaugeId, Reads } from '../bands/gauges.js';
 import type { Species } from '../draw/catalogue.js';
 import { DAY } from '../figures.js';
+import { once } from '../once.js';
 import type { LabTank } from '../terms.js';
-import { courseOf } from './condition.js';
+import { courseOf, hungerOf, reserveOf } from './condition.js';
 import { recordOf, standingOf, type Loss } from './standing.js';
 
-/** Every figure with a band, gravest first: of two as far out, the first is the finding. The fish and the plants are judged by their weakest, and no mean of them is. */
+/** Every figure a tank is judged by, gravest first: of two as far out, the first is the finding. */
 export const JUDGED = [
   'bodies',
   'freeAmmonia',
@@ -34,6 +35,16 @@ export const JUDGED = [
 
 export type Judged = (typeof JUDGED)[number];
 
+/** The figures with a band that are judged as another: a condition by the weakest it is of. */
+export const JUDGED_AS = {
+  fishCondition: 'weakestFish',
+  bladderSnailCondition: 'crawlerCondition',
+  neriteCondition: 'crawlerCondition',
+  cherryShrimpCondition: 'crawlerCondition',
+  amanoShrimpCondition: 'crawlerCondition',
+  plantCondition: 'weakestPlant',
+} as const satisfies Partial<Record<GaugeId, Judged>>;
+
 export interface Out {
   gauge: Judged;
   side: Side;
@@ -59,14 +70,14 @@ export function outOf(gauge: Judged, value: number | null | undefined, edges: Ed
 }
 
 /** Furthest out first. An alert comes before any watch, and of two as far out the graver. */
-const byGravity = (a: Pick<Out, 'gauge' | 'severity' | 'far'>, b: Pick<Out, 'gauge' | 'severity' | 'far'>): number =>
+export const byGravity = (a: Pick<Out, 'gauge' | 'severity' | 'far'>, b: Pick<Out, 'gauge' | 'severity' | 'far'>): number =>
   Number(b.severity === 'alert') - Number(a.severity === 'alert') || b.far - a.far || JUDGED.indexOf(a.gauge) - JUDGED.indexOf(b.gauge);
 
 /** Every figure out of its band, the most wrong first. */
 export const outsOf = (reads: Reads, edges: Edges): Out[] => JUDGED.flatMap((gauge) => outOf(gauge, reads[gauge], edges) ?? []).sort(byGravity);
 
-/** Something wrong with a tank: a figure out of its band, somebody who died out, or some whose condition falls by the day inside its band. */
-export type Wrong = Out & { lost?: Loss; falling?: Species[] };
+/** Something wrong with a tank: a figure out of its band, somebody who died out, some whose condition falls by the day inside its band, or some who go hungrier than the fish together do. */
+export type Wrong = Out & { lost?: Loss; falling?: Species[]; hungry?: Species[] };
 
 function fallingIn(tank: LabTank): Wrong[] {
   const { fish, colonies, plants } = tank.state;
@@ -79,24 +90,31 @@ function fallingIn(tank: LabTank): Wrong[] {
   });
 }
 
-const found = new WeakMap<LabTank, Wrong[]>();
+function hungryIn(tank: LabTank): Wrong[] {
+  const { reads, edges } = standingOf(tank);
+  const edge = edges.fishFed?.low;
+  const all = outOf('fishFed', reads.fishFed, edges);
+  if (!edge || all?.severity === 'alert') return [];
+  const { fish, colonies } = tank.state;
+  const hungry = [...new Set([...fish, ...colonies].map(({ species }): Species => species))]
+    .filter((species) => hungerOf(tank, species) !== 'safe')
+    .sort((a, b) => reserveOf(tank, a)! - reserveOf(tank, b)!);
+  const out = hungry[0] && outOf('fishFed', reserveOf(tank, hungry[0]), edges);
+  return out && out.severity !== all?.severity ? [{ ...out, hungry: hungry.filter((species) => hungerOf(tank, species) === out.severity) }] : [];
+}
 
 /**
  * Everything wrong with a tank, the most wrong first. Where nobody is left the
  * dead come before all else; where somebody is, after whatever still harms them.
  */
-export function wrongsOf(tank: LabTank): Wrong[] {
-  const kept = found.get(tank);
-  if (kept) return kept;
+export const wrongsOf = once((tank: LabTank): Wrong[] => {
   const { reads, edges, lost, isEmpty } = standingOf(tank);
   const outs = outsOf(reads, edges).map((out): Wrong => {
     const loss = lost.find(({ gauges }) => gauges[0] === out.gauge);
     return loss ? { ...out, lost: loss, far: isEmpty ? Infinity : 1 } : out;
   });
-  const wrongs = [...outs, ...fallingIn(tank)].sort(byGravity);
-  found.set(tank, wrongs);
-  return wrongs;
-}
+  return [...outs, ...fallingIn(tank), ...hungryIn(tank)].sort(byGravity);
+});
 
 /** A figure out of its band at a sample, by the bands of who lived there then. */
 export interface Swing extends Out {
@@ -129,18 +147,12 @@ export function deathsWith({ state, history }: LabTank, { gauge, side, edge }: P
   return deaths.length > 0 ? { count: deaths.reduce((sum, { count = 1 }) => sum + count, 0), last: Math.max(...deaths.map(({ tick }) => tick)) } : null;
 }
 
-const swings = new WeakMap<LabTank, Swing[]>();
-
 /** What was out of its band in the day behind a tank, and would be for who lives here now. */
-export function swingsOf(tank: LabTank): Swing[] {
-  const kept = swings.get(tank);
-  if (kept) return kept;
+export const swingsOf = once((tank: LabTank): Swing[] => {
   const { tick } = tank.state;
   const { edges } = standingOf(tank);
-  const all = swingsIn(tank, tick - DAY, tick).filter(({ gauge, side, value }) => outOf(gauge, value, edges)?.side === side);
-  swings.set(tank, all);
-  return all;
-}
+  return swingsIn(tank, tick - DAY, tick).filter(({ gauge, side, value }) => outOf(gauge, value, edges)?.side === side);
+});
 
 /** Days running a figure has to leave its band and come back to be said to do it daily. */
 const A_HABIT = 3;

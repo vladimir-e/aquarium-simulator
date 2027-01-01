@@ -39,8 +39,8 @@ for (const { id, name } of PRESETS) {
     await page.evaluate(() => document.fonts.ready);
     await readable('day');
     const lead = page.locator('.lead > span > span');
-    await expect(lead).not.toHaveText(/^Trying/, { timeout: 30_000 });
-    expect(await lead.evaluate((line) => [line.textContent, line.scrollWidth <= line.clientWidth])).toEqual([await lead.textContent(), true]);
+    await expect(lead.first()).not.toHaveText(/^Trying/, { timeout: 30_000 });
+    expect(await lead.evaluateAll((lines) => lines.filter((line) => line.scrollWidth > line.clientWidth).map((line) => line.textContent))).toEqual([]);
     const { enabled, schedule } = openPreset(id).state.equipment.light;
     if (!enabled || (schedule.startHour + schedule.duration) % 24 === SAMPLE_HOUR) return;
     await stepUntilDark(page, id);

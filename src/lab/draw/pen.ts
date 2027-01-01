@@ -30,6 +30,19 @@ export function outline(pen: Pen, points: readonly Point[]): void {
   spline(pen, points, { closed: true });
 }
 
+/** How far a point is from an outline; 0 within it. */
+export function awayFrom([x, y]: Point, points: readonly Point[]): number {
+  let isWithin = false;
+  let nearest = Infinity;
+  points.forEach(([ax, ay], i) => {
+    const [bx, by] = points[(i + 1) % points.length]!;
+    if (ay > y !== by > y && x < ax + ((bx - ax) * (y - ay)) / (by - ay)) isWithin = !isWithin;
+    const along = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2 || 1)));
+    nearest = Math.min(nearest, Math.hypot(ax + (bx - ax) * along - x, ay + (by - ay) * along - y));
+  });
+  return isWithin ? 0 : nearest;
+}
+
 export function polygon(pen: Pen, points: readonly Point[]): void {
   polyline(pen, points);
   pen.closePath();

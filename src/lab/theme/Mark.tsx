@@ -8,7 +8,7 @@ export function Mark(): ReactElement {
         <path d="M2.3 10c3-1.7 5.3 1.7 8 0s5.3 1.7 8 0 3.6.9 5.4 0v9.6a2.1 2.1 0 0 1-2.1 2.1H4.4a2.1 2.1 0 0 1-2.1-2.1z" fill="#5FB3D1" />
         <circle cx="17" cy="16" r="2.7" fill="#C01E5C" />
       </svg>
-      aquarium-simulator
+      <span className="mark-name">aquarium-simulator</span>
     </span>
   );
 }

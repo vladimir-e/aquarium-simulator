@@ -4,9 +4,9 @@
   align-items: center;
   gap: 10px;
   flex: none;
-  height: 48px;
+  min-height: 48px;
   margin-top: 7px;
-  padding: 0 10px;
+  padding: 6px 10px;
   border-radius: 10px;
   background: var(--alcian);
   color: #fff;
@@ -29,14 +29,22 @@
 
 .lead b {
   font: 640 15px/1.15 var(--sans);
-  white-space: nowrap;
+  text-wrap: pretty;
 }
 
 .lead > span span {
-  overflow: hidden;
-  font: 400 13.5px/1.25 var(--sans);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font: 400 13.5px/1.2 var(--sans);
+  text-wrap: pretty;
+}
+
+.lead > span .cost {
+  align-self: flex-start;
+  margin-top: 3px;
+  padding: 1px 6px 2px;
+  border-radius: 5px;
+  background: var(--alizarin);
+  font: 560 13px/1.2 var(--condensed);
+  color: #fff;
 }
 
 .verbs {
@@ -55,6 +63,25 @@
   justify-content: center;
   min-height: 56px;
   border-radius: 10px;
+}
+
+/* A long piece of advice, over two rows of devices or with its cost, has the verbs make room. */
+.hands:is(:has(.cost), :has(button.lead):has(.device-chips > :nth-child(5))) .verbs {
+  margin: 4px 0;
+
+  & button {
+    flex-direction: row;
+    gap: 5px;
+    min-height: 28px;
+  }
+
+  & svg {
+    width: 18px;
+  }
+
+  & .label {
+    display: none;
+  }
 }
 
 .verbs svg {
@@ -736,6 +763,10 @@
   fill: none;
   stroke: transparent;
   stroke-width: 44;
+}
+
+.waterline:not([data-held]) path.reach {
+  stroke-width: 20;
 }
 
 .waterline circle:not(.reach) {

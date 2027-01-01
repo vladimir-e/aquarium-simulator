@@ -3,6 +3,7 @@ import type { GaugeId } from '../bands/gauges.js';
 import type { Side } from '../bands/bands.js';
 import { drawingOf, isAnimal, type Species } from '../draw/catalogue.js';
 import { DAY, capital, listed } from '../figures.js';
+import { REPAIR } from '../run/day.js';
 import { tollOn, tollsOf, type Cost, type Lived, type Toll } from './condition.js';
 
 /** What harms an organism, by the engine's name for it, as the subject of what it takes. */
@@ -22,6 +23,15 @@ export const HARMS: Record<string, string> = {
   age: 'age',
   light: 'too much light',
   nutrients: 'lack of plant food',
+};
+
+/** What gives condition back, by the engine's name for it and by the reserve's own. */
+export const HELPS: Record<string, string> = {
+  oxygen: 'oxygen',
+  ph: 'pH',
+  plants: 'plants around it',
+  co2: 'CO₂',
+  [REPAIR]: 'repair by reserve',
 };
 
 /** The harm a figure out of its band does. */

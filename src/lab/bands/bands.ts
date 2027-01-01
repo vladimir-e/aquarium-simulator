@@ -4,6 +4,7 @@ import {
   COLONY_SPECIES_DATA,
   DEFAULT_CONFIG,
   FISH_SPECIES_DATA,
+  HEALTHY_CONDITION,
   OXYGEN_EDGE,
   alertLines,
   waterLevelAlertLine,
@@ -14,7 +15,8 @@ import {
 import { TABLE, bandOf, shareOf, type TableReading } from '../../cli/scenarios/readings.js';
 import { ANIMALS, type AnimalSpecies } from '../draw/catalogue.js';
 import { fahrenheit } from '../figures.js';
-import { GAUGES, GAUGE_IDS, bandedBy, shown, type Gauge, type GaugeId } from './gauges.js';
+import { once } from '../once.js';
+import { CONDITIONS, GAUGES, GAUGE_IDS, bandedBy, shown, type Gauge, type GaugeId } from './gauges.js';
 
 /** One end of a figure's band: worth watching past `watch`, past `alert` in trouble. `who` it is the range of, where it is a species' own: all of them that share it. */
 export interface Edge {
@@ -111,8 +113,8 @@ const inTable = (id: GaugeId): TableReading | undefined => {
   return TABLE.find((row) => row.id === of);
 };
 
-/** Banded for a planted floor the keeper means to fill, which nothing in a tank says. */
-const UNJUDGED: readonly GaugeId[] = ['cover'];
+/** Banded for the floor a keeper means to plant and light, which nothing in a tank says: whoever goes short of light there shows it in its condition. */
+const UNJUDGED: readonly GaugeId[] = ['cover', 'shade', 'floorLight'];
 
 /** What harms animals and feeds plants, or that plants make for themselves: a cycle run without fish is no alarm. */
 const ANIMALS_MIND: readonly (readonly [GaugeId, Side])[] = [
@@ -136,6 +138,7 @@ export function edgesFor(kept: Kept): Edges {
     const row = inTable(id);
     if (row && !UNJUDGED.includes(id)) edges[id] = ofTable(row, GAUGES[id], kept);
   }
+  for (const id of CONDITIONS) edges[id] = { low: { watch: HEALTHY_CONDITION, alert: edges[id]!.low!.alert } };
   for (const [id, range] of Object.entries(RANGES) as [keyof typeof RANGES, (of: AnimalSpecies) => Range][]) {
     edges[id] = shared(species, range, edges[id] ?? {});
   }
@@ -147,13 +150,7 @@ export function edgesFor(kept: Kept): Edges {
   return edges;
 }
 
-const known = new WeakMap<SimulationState, Edges>();
-
-export function edgesOf(state: SimulationState): Edges {
-  const edges = known.get(state) ?? edgesFor(keptIn(state));
-  known.set(state, edges);
-  return edges;
-}
+export const edgesOf = once((state: SimulationState): Edges => edgesFor(keptIn(state)));
 
 /** Which side of its band a figure stands past, by the line `of` each edge, judged at the precision it is shown to. */
 function sidePast(id: GaugeId, value: number | null | undefined, edges: Edges, of: (edge: Edge) => number): Side | null {

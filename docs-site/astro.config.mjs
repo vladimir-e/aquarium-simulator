@@ -112,7 +112,7 @@ export default defineConfig({
         },
         {
           label: 'UI',
-          items: [{ label: 'The dashboard', link: '/ui/' }],
+          items: [{ label: 'The lab', link: '/ui/' }],
         },
         {
           label: 'Reference',

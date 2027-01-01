@@ -39,14 +39,22 @@ const presetIds = (): string[] => readdirSync(join(ROOT, 'src/presets/grown')).m
 
 const run = promisify(execFile);
 
+/** Milliseconds a tank has to grow in, many times what one takes: a build whose engine never comes to an end fails instead of waiting. */
+const GIVEN_UP = 5 * 60 * 1000;
+
 async function growInto(folder: string, ids: string[]): Promise<void> {
   const waiting = [...ids];
+  const stop = new AbortController();
   const hand = async (): Promise<void> => {
     for (let id = waiting.shift(); id !== undefined; id = waiting.shift()) {
-      await run(execPath, ['--import', 'tsx', COMMAND, id, join(folder, `${id}.json`)], { cwd: ROOT });
+      await run(execPath, ['--import', 'tsx', COMMAND, id, join(folder, `${id}.json`)], { cwd: ROOT, signal: stop.signal, timeout: GIVEN_UP, killSignal: 'SIGKILL' });
     }
   };
-  await Promise.all(Array.from({ length: Math.max(1, availableParallelism() - 1) }, hand));
+  try {
+    await Promise.all(Array.from({ length: Math.max(1, availableParallelism() - 1) }, hand));
+  } finally {
+    stop.abort();
+  }
 }
 
 function clearShelf(): void {
@@ -86,8 +94,8 @@ export function grownTanks(): Plugin {
       }
       const tanks = await growing;
       if (id !== RESOLVED) {
-        const { history, hour, day } = tanks[id.slice(`\0${RECORD}`.length)]!;
-        return `export default ${parsed({ history, hour, day })};`;
+        const { history, hour, day, days } = tanks[id.slice(`\0${RECORD}`.length)]!;
+        return `export default ${parsed({ history, hour, day, days })};`;
       }
       const states = Object.fromEntries(Object.entries(tanks).map(([each, { state }]) => [each, state]));
       const records = Object.keys(tanks).map((each) => `${JSON.stringify(each)}:()=>import(${JSON.stringify(RECORD + each)})`);

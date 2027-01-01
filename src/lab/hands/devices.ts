@@ -62,6 +62,8 @@ type Running = { enabled: boolean };
 
 interface Fitting<D extends DeviceId> {
   name: string;
+  /** One of them as it is fitted, where that is not `a` and its name. */
+  one?: string | ((settings: Settings<D>) => string);
   read: (state: SimulationState) => Settings<D>;
   says: (settings: Settings<D>) => string;
   note: string | ((state: SimulationState) => string);
@@ -76,26 +78,29 @@ const isOff = (settings: object): boolean => 'enabled' in settings && !(settings
 /** What switching a device off is called, whoever does it. */
 export const switchOff = (name: string): string => `Switch the ${uncapital(name)} off`;
 
-function fitting<D extends DeviceId>(device: D, { name, read, says, note, settings, moves, follow, ...own }: Fitting<D>): Hand {
+function fitting<D extends DeviceId>(device: D, { name, one = `a ${name}`, read, says, note, settings, moves, follow, ...own }: Fitting<D>): Hand {
+  const fit = (to: Settings<D>): string => `Fit ${typeof one === 'string' ? one : one(to)}`;
+  const begin = (to: Settings<D>, isNew?: boolean): string => (isNew ? fit(to) : `Start the ${name}`);
+  const stays = (isNew?: boolean): string => (isNew ? `No ${name} fitted` : `The ${name} is off`);
   return hand<Settings<D>>({
     name: capital(name),
     start: (state) => (isOff(read(state)) ? { ...read(state), enabled: true } : read(state)),
     do: (state, to) => (own.set ? own.set(state, to) : set(state, device, to as Partial<Equipment[D]>)),
     stands: (state) => says(read(state)),
     refusal: (_, to) => (isOff(to) ? 'Switch it on to see what it does.' : 'This is how it is set. Change it to see what that does.'),
-    title: (to, state) => {
+    title: (to, state, isNew) => {
       const was = read(state);
-      if (isOff(was) && isOff(to)) return `The ${name} is off`;
+      if (isOff(was) && isOff(to)) return stays(isNew);
       if (isOff(to)) return switchOff(name);
-      if (isOff(was)) return `Start the ${name}`;
-      return changed(was, to).length === 0 ? `The ${name}, ${says(to)}` : `Set the ${name} to ${says(to)}`;
+      if (isOff(was)) return changed({ ...was, enabled: true }, to).length === 0 ? begin(to, isNew) : `${begin(to, isNew)}, ${says(to)}`;
+      return changed(was, to).length === 0 ? `The ${name}, ${says(to)}` : isNew ? fit(to) : `Set the ${name} to ${says(to)}`;
     },
-    heading: (to, state) => {
+    heading: (to, state, isNew) => {
       const was = read(state);
-      if (isOff(to) || isOff(was)) return isOff(to) ? (isOff(was) ? `The ${name} is off` : switchOff(name)) : `Start the ${name}`;
-      return changed(was, to).length === 0 ? `The ${name}` : `Set the ${name}`;
+      if (isOff(to) || isOff(was)) return isOff(to) ? (isOff(was) ? stays(isNew) : switchOff(name)) : begin(to, isNew);
+      return changed(was, to).length === 0 ? `The ${name}` : isNew ? fit(to) : `Set the ${name}`;
     },
-    button: (to, state) => (isOff(to) ? 'Switch it off' : isOff(read(state)) ? 'Start it' : 'Set it so'),
+    button: (to, state, isNew) => (isNew ? 'Fit it' : isOff(to) ? 'Switch it off' : isOff(read(state)) ? 'Start it' : 'Set it so'),
     note: (_, state) => (typeof note === 'string' ? note : note(state)),
     controls: (to, state) => [
       ...('enabled' in to
@@ -195,6 +200,7 @@ export const DEVICES: Record<DeviceId, Hand> = {
 
   airPump: fitting('airPump', {
     name: 'air pump',
+    one: 'an air pump',
     read: ({ equipment }) => equipment.airPump,
     says: () => 'on',
     note: 'Bubbles stir the surface: oxygen comes in, CO₂ goes out.',
@@ -205,6 +211,7 @@ export const DEVICES: Record<DeviceId, Hand> = {
 
   co2Generator: fitting('co2Generator', {
     name: 'CO₂',
+    one: 'a CO₂ system',
     read: ({ equipment: { co2Generator } }) => ({
       enabled: co2Generator.enabled,
       bubbleRate: co2Generator.bubbleRate,
@@ -257,6 +264,7 @@ export const DEVICES: Record<DeviceId, Hand> = {
 
   lid: fitting('lid', {
     name: 'lid',
+    one: ({ type }) => `a ${LID[type]} lid`,
     read: ({ equipment }) => equipment.lid,
     says: ({ type }: Lid) => LID[type],
     note: 'The more it covers, the less water evaporates.',
@@ -267,6 +275,7 @@ export const DEVICES: Record<DeviceId, Hand> = {
 
   ato: fitting('ato', {
     name: 'top-off',
+    one: 'an automatic top-off',
     read: ({ equipment }) => equipment.ato,
     says: () => 'on',
     note: 'It fills the tank from the tap whenever the level drops.',

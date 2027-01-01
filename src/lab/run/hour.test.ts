@@ -7,7 +7,7 @@ import { handled } from '../tank/tank.js';
 import type { Reach } from '../terms.js';
 
 const change: Reach = { hand: 'waterChange', settings: { share: 0.5, vacuum: 0 } };
-const feed: Reach = { hand: 'feed', settings: { grams: 0.3 } };
+const feed: Reach = { hand: 'feed', settings: { type: 'feed', amount: 0.3 } };
 /** The tank whose last hour ends on it as it stands. */
 const TANK = ((): typeof BUSY => {
   const { hour } = BUSY;

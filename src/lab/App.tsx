@@ -2,6 +2,7 @@ import type { ReactElement } from 'react';
 import { Link, Redirect, Route, Router, Switch } from 'wouter';
 import { useHashLocation } from 'wouter/use-hash-location';
 import { PRESETS, type PresetId } from '../presets/index.js';
+import { isPlace, type Place } from './page/places.js';
 import { Plate } from './plate/Plate.js';
 import { NAMES } from './shelf/captions.js';
 import { Shelf } from './shelf/Shelf.js';
@@ -10,10 +11,10 @@ import { Mark } from './theme/Mark.js';
 import { Stage } from './theme/Stage.js';
 import './opening.css';
 
-/** A tank's plate, once its record is here. */
-function Opened({ id }: { id: PresetId }): ReactElement {
+/** A tank, on its plate or gone into, once its record is here. */
+function Opened({ id, place }: { id: PresetId; place: Place | null }): ReactElement {
   const fresh = useFresh(id);
-  if (fresh !== 'lost' && fresh !== null) return <Plate id={id} />;
+  if (fresh !== 'lost' && fresh !== null) return <Plate id={id} asked={place} />;
   return (
     <main className="opening" aria-busy={fresh === null}>
       {fresh === 'lost' && (
@@ -41,10 +42,10 @@ export function App(): ReactElement {
       <Router hook={useHashLocation}>
         <Switch>
           <Route path="/" component={Shelf} />
-          <Route path="/tank/:id">
-            {({ id }) => {
+          <Route path="/tank/:id/:place?">
+            {({ id, place }) => {
               const preset = PRESETS.find((known) => known.id === id);
-              return preset ? <Opened key={preset.id} id={preset.id} /> : <Redirect to="/" />;
+              return preset ? <Opened key={preset.id} id={preset.id} place={isPlace(place) ? place : null} /> : <Redirect to="/" />;
             }}
           </Route>
           <Route>

@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CONFIG, applyAction, type SimulationState } from '../../index.js';
 import { carryOn, lifeOf } from '../hands/keeping.js';
-import { lostIn } from '../run/day.js';
+import { gainedIn, lostIn } from '../run/day.js';
 import { carried } from '../tank/tank.js';
 import type { LabTank } from '../terms.js';
 import { fishOf, labTankOf, livedDay, tankOf } from '../testing.js';
 import { courseOf, judgeOf } from './condition.js';
 
 const NEONS = tankOf({ filter: { enabled: true } }, ...fishOf(4, 'neon_tetra'));
-/** The neons at these conditions. */
+/** The neon tetras at these conditions. */
 const at = (...healths: number[]): SimulationState => ({ ...NEONS, fish: healths.map((health, i) => ({ ...NEONS.fish[i]!, health })) });
 const less = (state: SimulationState, i: number): SimulationState => ({ ...state, fish: state.fish.filter((_, each) => each !== i) });
 const course = (tank: LabTank): string | null => courseOf(tank, 'neon_tetra');
@@ -58,7 +58,7 @@ describe('the course of a species', () => {
 
 describe('under the engine', () => {
   const on = (tank: LabTank, hours: number): LabTank => carried(tank, carryOn(lifeOf(tank), tank.state.tick + hours));
-  const FED: Pick<LabTank, 'keeper'> = { keeper: { schedule: [{ every: 1, action: { type: 'feed', shareOfStock: 0.02 } }] } };
+  const FED: Pick<LabTank, 'keeper'> = { keeper: { schedule: [{ every: 1, action: { type: 'feed', pinches: 1 } }] } };
   const lived = on(labTankOf(tankOf({ filter: { enabled: true }, initialTemperature: 25, roomTemperature: 25 }, ...fishOf(4, 'neon_tetra')), FED), 72);
 
   it('fish put in among settled ones do not make them fall', () => {
@@ -76,7 +76,7 @@ describe('under the engine', () => {
     const judge = judgeOf(tank, 'neon_tetra')!;
     expect(judge).toMatchObject({ toll: { course: 'falling', hours: 24, costs: expect.arrayContaining([expect.objectContaining({ by: 'ph' })]) } });
     const [first] = tank.day.map(({ fares }) => fares.neon_tetra![judge.id]!);
-    expect(first!.condition - first!.earned + lostIn(first!) + judge.toll.net).toBeCloseTo(judge.condition, 6);
+    expect(first!.condition - gainedIn(first!) + lostIn(first!) + judge.toll.net).toBeCloseTo(judge.condition, 6);
     const others = { ...tank, state: { ...tank.state, fish: tank.state.fish.filter(({ id }) => id !== judge.id) } };
     expect(course(others)).toBe('falling');
     expect(course(on(others, 1))).toBe('falling');

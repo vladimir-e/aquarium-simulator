@@ -5,20 +5,17 @@ import { OUT_IS, edgesOf, isOut, severityOf } from '../bands/bands.js';
 import { GAUGES, readAll, say, sayWithUnit, type GaugeId } from '../bands/gauges.js';
 import { uncapital } from '../figures.js';
 import type { Control } from '../hands/hand.js';
-import { HANDS, titleOf } from '../hands/index.js';
-import { lifeOf } from '../hands/keeping.js';
+import { HANDS } from '../hands/index.js';
+import { isFitting, titleOf } from '../hands/record.js';
 import { outcome, verdict, type Stand } from '../hands/verdict.js';
 import { useLab } from '../tank/context.js';
-import { asking, type Asked } from '../tank/runner.js';
-import { handled, nameOf } from '../tank/tank.js';
+import { handled } from '../tank/tank.js';
+import { askFor, useRuns } from '../tank/useRuns.js';
 import type { LabTank, Reach } from '../terms.js';
 import { Controls } from './Controls.js';
 import { TwoDays } from './TwoDays.js';
 
 const MANY_CONTROLS = 3;
-/** The two days after an act, by how it is set; null where they could not be run. */
-type Runs = Record<string, Forecast | null>;
-const NONE: Runs = {};
 
 interface Ahead {
   /** The two days with nothing done; none where the act starts a new tank, which has nothing to be held against. */
@@ -32,40 +29,29 @@ interface Ahead {
 /** The two days ahead with an act and without it, as far as they have been run. Every way it is set here is run once. */
 function useAhead(tank: LabTank, after: LabTank, reach: Reach): Ahead {
   const foresee = useLab((lab) => lab.foresee);
-  const [{ of, runs }, setRuns] = useState<{ of: LabTank; runs: Runs }>({ of: tank, runs: {} });
-  const seen = of === tank ? runs : NONE;
+  const seen = useRuns(tank);
   const shown = useRef<Forecast | null>(null);
   const key = JSON.stringify(reach);
   const takes = after !== tank;
   const compares = !HANDS[reach.hand].leavesBehind;
 
   useEffect(() => {
-    const ask = (name: string, ahead: () => LabTank): Asked[] =>
-      name in seen
-        ? []
-        : [
-            asking(
-              `${nameOf(tank)} ${name}`,
-              async (runner) => runner.forecast(lifeOf(ahead())),
-              (run): void => setRuns((kept) => ({ of: tank, runs: { ...(kept.of === tank ? kept.runs : NONE), [name]: run } }))
-            ),
-          ];
     const near = HANDS[reach.hand].nearby?.(reach.settings) ?? [];
     foresee([
-      ...(takes ? ask(key, () => after) : []),
-      ...(compares ? ask('left', () => tank) : []),
+      ...(takes ? askFor(tank, key, () => after) : []),
+      ...(compares ? askFor(tank, 'left', () => tank) : []),
       ...near.flatMap((settings) => {
         const way = { hand: reach.hand, settings };
-        return ask(JSON.stringify(way), () => handled(tank, way));
+        return askFor(tank, JSON.stringify(way), () => handled(tank, way));
       }),
     ]);
-  }, [foresee, tank, after, reach, key, takes, compares, seen]);
+  }, [foresee, tank, after, reach, key, takes, compares]);
 
   useEffect(() => (): void => foresee([]), [foresee]);
 
   if (!takes) shown.current = null;
   else if (key in seen) shown.current = seen[key]!;
-  return { left: seen.left ?? null, done: shown.current, isCatchingUp: takes && !(key in seen), isLost: seen.left === null || (takes && seen[key] === null) };
+  return { left: (compares && seen.left) || null, done: shown.current, isCatchingUp: takes && !(key in seen), isLost: (compares && seen.left === null) || (takes && seen[key] === null) };
 }
 
 const isTitled = (control: Control<object>): boolean => control.kind === 'pick' && control.isTitled === true;
@@ -73,10 +59,10 @@ const isTitled = (control: Control<object>): boolean => control.kind === 'pick' 
 /** Letters a curve has room for beside it. */
 const CURVE_NAME = 16;
 
-function curveOf(reach: Reach, state: LabTank['state']): string {
+function curveOf(reach: Reach, tank: LabTank): string {
   const hand = HANDS[reach.hand];
-  const title = titleOf(reach, state);
-  const name = hand.curve?.(reach.settings) ?? (title.length <= CURVE_NAME ? title : hand.button(reach.settings, state));
+  const title = titleOf(reach, tank);
+  const name = hand.curve?.(reach.settings) ?? (title.length <= CURVE_NAME ? title : hand.button(reach.settings, tank.state, isFitting(tank, reach)));
   return uncapital(name);
 }
 
@@ -88,6 +74,7 @@ export function ActBand({ tank, after, reach, heldFor, onAct }: { tank: LabTank;
   const { state } = tank;
   const hand = HANDS[reach.hand];
   const taken = after !== tank;
+  const [title, isNew] = useMemo(() => [titleOf(reach, tank), isFitting(tank, reach)] as const, [reach, tank]);
   const [picked, setPicked] = useState<GaugeId | null>(heldFor ?? null);
   const { left, done, isCatchingUp, isLost } = useAhead(tank, after, reach);
 
@@ -113,10 +100,10 @@ export function ActBand({ tank, after, reach, heldFor, onAct }: { tank: LabTank;
   };
 
   return (
-    <section className="panel act-band" data-wide={isWide || undefined} aria-label={titleOf(reach, state)} data-catching-up={isCatchingUp || undefined}>
+    <section className="panel act-band" data-wide={isWide || undefined} aria-label={title} data-catching-up={isCatchingUp || undefined}>
       <div className="act">
         <header>
-          <h2>{(isWide && hand.heading?.(reach.settings, state)) || titleOf(reach, state)}</h2>
+          <h2>{(isWide && hand.heading?.(reach.settings, state, isNew)) || title}</h2>
           {titled.length > 0 && <Controls controls={titled} onSet={set} />}
         </header>
         <p>
@@ -131,7 +118,7 @@ export function ActBand({ tank, after, reach, heldFor, onAct }: { tank: LabTank;
         {controls.length > 0 && <Controls controls={controls} onSet={set} />}
         <div className="act-buttons">
           <button className="do" disabled={!taken} onClick={onAct}>
-            {hand.button(reach.settings, state)}
+            {hand.button(reach.settings, state, isNew)}
           </button>
           <button className="leave" onClick={() => show(null)}>
             Leave it
@@ -182,7 +169,7 @@ export function ActBand({ tank, after, reach, heldFor, onAct }: { tank: LabTank;
       <div className="two-days">
         <h3>{GAUGES[gauge].name} over the next two days</h3>
         <p>{inTwoDays()}</p>
-        <TwoDays gauge={gauge} left={left?.[gauge] ?? null} done={done?.[gauge] ?? null} doing={curveOf(reach, state)} edges={then.edges} fromHour={fromHour} width={isWide ? 346 : 426} />
+        <TwoDays gauge={gauge} left={left?.[gauge] ?? null} done={done?.[gauge] ?? null} doing={curveOf(reach, tank)} edges={then.edges} fromHour={fromHour} width={isWide ? 346 : 426} />
       </div>
     </section>
   );

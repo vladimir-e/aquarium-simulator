@@ -53,7 +53,7 @@ test('each system can be followed on the tank, and stays followed on the next', 
     expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(34);
     await row.click();
     await expect(row).toHaveAttribute('aria-pressed', 'true');
-    const shown = page.getByRole('group', { name: `${name}, on the tank` }).getByRole('img');
+    const shown = page.getByRole('group', { name: `${name}, on the tank` }).locator('[data-vessel]');
     await expect(shown.first()).toBeVisible();
     expect(await shown.count()).toBeLessThanOrEqual(vessels.length);
   }
@@ -197,7 +197,7 @@ test('a tank that holds still goes dark with its lamp', async ({ browser }) => {
   const page = await context.newPage();
   await open(page, LIVED_IN);
   const brightness = (): Promise<number> =>
-    page.locator('main > canvas').evaluate((canvas: HTMLCanvasElement) => {
+    page.locator('.camera canvas').evaluate((canvas: HTMLCanvasElement) => {
       const { data } = canvas.getContext('2d')!.getImageData(canvas.width * 0.4, canvas.height * 0.35, canvas.width * 0.25, canvas.height * 0.2);
       return data.reduce((sum, value, i) => (i % 4 === 3 ? sum : sum + value), 0) / data.length;
     });
@@ -206,3 +206,20 @@ test('a tank that holds still goes dark with its lamp', async ({ browser }) => {
   expect(await brightness()).toBeLessThan(lit * 0.8);
   await context.close();
 });
+
+for (const [on, width, height] of [['a phone', 390, 844], ['a phone on its side', 844, 390], ['an iPad', 1180, 820], ['a desk', 1600, 900]] as const) {
+  test(`the whole stage fits on ${on}, with nothing to scroll sideways`, async ({ browser }) => {
+    const page = await browser.newPage({ viewport: { width, height }, isMobile: width < 1000, hasTouch: true });
+    for (const path of ['/', `/#/tank/${LIVED_IN}`, `/#/tank/${LIVED_IN}/o2`]) {
+      await page.goto(path);
+      const stage = page.locator('.stage');
+      await expect(stage.getByRole(path === '/' ? 'heading' : 'button').first()).toBeVisible();
+      const box = (await stage.boundingBox())!;
+      expect(Math.min(box.x, box.y)).toBeGreaterThanOrEqual(-0.5);
+      expect([box.x + box.width <= width + 0.5, box.y + box.height <= height + 0.5]).toEqual([true, true]);
+      expect(Math.max(box.width / width, box.height / height)).toBeCloseTo(1, 2);
+      expect(await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth])).toEqual([width, width]);
+    }
+    await page.close();
+  });
+}

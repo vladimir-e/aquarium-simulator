@@ -1,7 +1,6 @@
 import {
   COLONY_SPECIES,
   COLONY_SPECIES_DATA,
-  DEFAULT_CONFIG,
   FISH_SPECIES_DATA,
   MAX_DOSE_ML,
   MAX_ROOT_TABS,
@@ -19,7 +18,6 @@ import {
   onTheGlass,
   shopSize,
   sizeOf,
-  totalFishMass,
   type Action,
   type ActionType,
   type Colony,
@@ -30,11 +28,12 @@ import {
   type RinseWater,
   type SimulationState,
 } from '../../index.js';
-import { fahrenheit, gallons } from '../figures.js';
-import { foodIn } from '../../keeper/index.js';
+import { fahrenheit, gallons, inGallons } from '../figures.js';
+import { RATIONS_PER_PINCH } from '../../keeper/index.js';
 import { READINGS } from '../../readings/index.js';
 import { inches } from '../scene/box.js';
 import { drawingOf, type Species } from '../draw/catalogue.js';
+import { feedingOf, gramsOf, rationOf, sayFeeding, sayFood, type Feeding } from './feeding.js';
 import { act, actAll, hand, keptAs, percent, picks, type Hand, type Option } from './hand.js';
 import { hasMedia } from './devices.js';
 
@@ -51,6 +50,7 @@ const ofKind = <T extends { species: Species }>(held: readonly T[], species: Spe
 
 const them = (count: number): string => (count === 1 ? 'it' : 'them');
 const round = (value: number, step: number): number => Math.round(value / step) * step;
+const within = (value: number, min: number, max: number): number => Math.max(min, Math.min(max, value));
 
 const FISH = Object.keys(FISH_SPECIES_DATA) as FishSpecies[];
 const PLANTS = Object.keys(PLANT_SPECIES_DATA) as PlantSpecies[];
@@ -133,30 +133,53 @@ interface Crew {
 
 const addColony = (state: SimulationState, { species, count }: Crew): SimulationState => act(state, { type: 'addColony', species, count });
 
+/** Pinches a hand may put in at once: a tank on five times its usual food is on its way to a crash. */
+const MOST_PINCHES = 5;
+
+const LEAST_FOOD_G = 0.01;
+
+/** So many rations, told as pinches from one on. */
+const inRations = (rations: number): Feeding => (rations < RATIONS_PER_PINCH ? { type: 'feed', rations } : { type: 'feed', pinches: rations / RATIONS_PER_PINCH });
+
 export const CARE: Record<ActionType, Hand> = {
-  feed: hand<{ grams: number }>({
+  feed: hand<Feeding>({
     name: 'Feed',
     start: (state, keeper) => {
       if (state.fish.length + state.colonies.length === 0) return 'nobody to feed';
-      const daily = foodIn(keptAs(keeper, 'feed') ?? { type: 'feed', pinches: 1 }, state, DEFAULT_CONFIG);
-      return { grams: Math.max(0.01, round(daily, 0.01)) };
+      const kept = feedingOf(keeper);
+      const grams = gramsOf(kept, state);
+      if ('amount' in kept || state.fish.length === 0) return { type: 'feed', amount: Math.max(LEAST_FOOD_G, round(grams, LEAST_FOOD_G)) };
+      return inRations(within(Math.round(grams / rationOf(state)), 1, MOST_PINCHES * RATIONS_PER_PINCH));
     },
-    do: (state, { grams }) => act(state, { type: 'feed', amount: grams }),
-    title: ({ grams }) => `Feed ${grams.toFixed(2)} g`,
+    do: (state, feeding) => act(state, { type: 'feed', amount: gramsOf(feeding, state) }),
+    title: (feeding, state) => `Feed ${sayFeeding(feeding, state)}`,
     button: () => 'Feed them',
-    note: () => 'What nobody eats rots and comes back as ammonia.',
-    controls: ({ grams }, { fish }) => [
-      {
-        kind: 'amount',
-        label: 'Food',
-        value: grams,
-        min: 0.01,
-        max: Math.max(0.5, round(totalFishMass(fish) * 0.08, 0.1)),
-        step: 0.01,
-        says: `${grams.toFixed(2)} g`,
-        to: (value) => ({ grams: value }),
-      },
-    ],
+    note: (feeding, state) => {
+      const rots = 'What nobody eats rots and comes back as ammonia.';
+      if (state.fish.length === 0) return rots;
+      const rations = gramsOf(feeding, state) / rationOf(state);
+      if (rations <= 1) return 'No more than the fish eat in a day, so next to none of it is left to rot.';
+      return `${rations === 2 ? 'Twice' : `${rations.toFixed(Number.isInteger(rations) ? 0 : 1)} times`} what the fish eat in a day. ${rots}`;
+    },
+    controls: (feeding, state) => {
+      const grams = gramsOf(feeding, state);
+      if ('amount' in feeding) {
+        const most = Math.max(0.5, Math.ceil(10 * gramsOf({ type: 'feed', pinches: MOST_PINCHES }, state)) / 10);
+        return [{ kind: 'amount', label: 'Food', value: feeding.amount, min: LEAST_FOOD_G, max: most, step: LEAST_FOOD_G, says: sayFood(grams), to: (amount) => ({ type: 'feed', amount }) }];
+      }
+      return [
+        {
+          kind: 'amount',
+          label: 'Food',
+          value: 'pinches' in feeding ? feeding.pinches * RATIONS_PER_PINCH : 'rations' in feeding ? feeding.rations : 1,
+          min: 1,
+          max: MOST_PINCHES * RATIONS_PER_PINCH,
+          step: 1,
+          says: `${sayFeeding(feeding, state)}, ${sayFood(grams)}`,
+          to: inRations,
+        },
+      ];
+    },
     moves: ['food', 'fishFed', 'waste', 'ammonia', 'nitrite', 'oxygen'],
     follow: () => 'ammonia',
   }),
@@ -213,7 +236,7 @@ export const CARE: Record<ActionType, Hand> = {
 
   topOff: hand<object>({
     name: 'Top off',
-    start: ({ resources, tank }) => (resources.water / tank.capacity > 0.9995 ? 'full' : {}),
+    start: ({ resources, tank }) => (inGallons(tank.capacity - resources.water) < 0.05 ? 'full' : {}),
     do: (state) => act(state, { type: 'topOff' }),
     refusal: () => 'The tank is full to the brim.',
     title: (_, { resources, tank }) => `Top off with ${gallons(tank.capacity - resources.water, 1)}`,

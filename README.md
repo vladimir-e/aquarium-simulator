@@ -44,13 +44,19 @@ const { state, keeper } = openPreset('community');
 const later = runForward(state, { keeper, config: DEFAULT_CONFIG, days: 30 });
 ```
 
-## Demo UI
+## Demo: the lab
+
+[engine.fishroom.app](https://engine.fishroom.app) is a shelf of living tanks, each
+grown by the engine. Lay a hand on one and see its next two days with the act and
+without it; follow a system through the water; or go in, where every reading and
+every species has its page, with what feeds it, what drains it and what to do.
 
 ```bash
 npm install
-npm run ui    # the console
-npm run lab   # the lab: a living tank, and everything a keeper does to it
+npm run lab   # the same, on your machine
 ```
+
+`npm run ui` runs the older console, with every constant of the engine open to edit.
 
 ## Validation and scenarios
 

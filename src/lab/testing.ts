@@ -1,15 +1,25 @@
 import type { StoreApi } from 'zustand';
 import { DEFAULT_CONFIG, applyAction, bloomCoverage, createSimulation, frySize, type Action, type SimulationConfig, type SimulationState } from '../index.js';
-import { historyOf } from '../keeper/index.js';
+import { historyOf, openKeeper, type Keeper } from '../keeper/index.js';
 import { PRESETS, type PresetId } from '../presets/index.js';
+import { passHour } from '../readings/index.js';
 import { DAY } from './figures.js';
-import { recordedDay, type Fare, type FaredHour, type JudgedHour } from './run/day.js';
+import { REPAIR, recordedDay, type Fare, type FaredHour, type JudgedHour } from './run/day.js';
+import { noDays } from './run/days.js';
+import { hourOf, type LastHour } from './run/hour.js';
 import type { Species } from './draw/catalogue.js';
 import type { Pen } from './draw/pen.js';
+import { candidatesFor } from './hands/candidates.js';
+import { forecastOf, twoDaysOf, type Forecast } from './hands/forecast.js';
+import { HANDS } from './hands/index.js';
+import { carryOn, lifeOf } from './hands/keeping.js';
+import { LEFT, runName, tableOf, type Table } from './lenses/advice.js';
+import { once } from './once.js';
 import { createLab, type Lab } from './tank/lab.js';
+import { carried, handled } from './tank/tank.js';
 import type { RunTank } from './tank/runner.js';
 import { freshTank, openFresh } from './grow/fresh.js';
-import type { LabTank } from './terms.js';
+import type { DeviceId, LabTank, Reach } from './terms.js';
 
 await Promise.all(PRESETS.map(({ id }) => openFresh(id)));
 
@@ -71,12 +81,13 @@ export const labTankOf = (state: SimulationState, own: Partial<LabTank> = {}): L
   history: historyOf(state, DEFAULT_CONFIG),
   hour: null,
   day: [],
+  days: noDays(),
   done: [],
   ...own,
 });
 
 /** One hour done to someone, as a test writes it: where it left them is worked out. */
-type Dealt = Partial<Omit<Fare, 'condition'>>;
+type Dealt = Partial<Pick<Fare, 'costs'>> & { earned?: number };
 
 /** The last hours of a tank as a test writes them, by who went through them and how many hours ago each ended: they end on the tank as it stands. One dealt a whole day held still through the day before it. */
 export function livedDay(state: SimulationState, deal: (ago: number, who: { species: Species; id: string }) => Dealt | null, hours = DAY): JudgedHour[] {
@@ -92,12 +103,47 @@ export function livedDay(state: SimulationState, deal: (ago: number, who: { spec
       const dealt = ago < hours ? deal(ago, { species, id }) : hours === DAY && deal(DAY - 1, { species, id }) ? {} : null;
       if (!dealt) return;
       const { costs = {}, earned = 0 } = dealt;
-      (fares[species] ??= {})[id] = { condition: left, costs, earned };
+      (fares[species] ??= {})[id] = { condition: left, costs, gains: { [REPAIR]: earned } };
       left += Object.values(costs).reduce((sum, points) => sum + points, 0) - earned;
     });
   }
   return recordedDay([], day.reverse());
 }
+
+/** Two days of a tank, by what came of them. */
+interface Ahead {
+  told: Forecast;
+  /** The tank as they leave it. */
+  ends: SimulationState;
+  takenOut: ReadonlySet<string>;
+}
+
+const runsOf = once((_: LabTank) => new Map<string, Ahead>());
+
+/** The two days ahead of a tank, left alone or with an act done, lived once however often they are asked for. */
+export function ahead(tank: LabTank, reach?: Reach): Ahead {
+  const [runs, name] = [runsOf(tank), reach ? runName(reach) : LEFT];
+  const known = runs.get(name);
+  if (known) return known;
+  const lived = twoDaysOf(lifeOf(reach ? handled(tank, reach) : tank));
+  const run = { told: forecastOf(lived), ends: lived.hours.at(-1)!, takenOut: new Set([...lived.takenOut.values()].flat()) };
+  runs.set(name, run);
+  return run;
+}
+
+/** Every act on a tank tried two days ahead, once however often it is asked for. */
+export const tableFor = once((tank: LabTank): Table =>
+  tableOf(tank, { [LEFT]: ahead(tank).told, ...Object.fromEntries(candidatesFor(tank).map((reach) => [runName(reach), ahead(tank, reach).told])) })!
+);
+
+/** A tank some hours on, under its keeper. */
+export const livedOn = (tank: LabTank, hours: number): LabTank => (hours === 0 ? tank : carried(tank, carryOn(lifeOf(tank), tank.state.tick + hours)));
+
+/** A tank with a device set so by hand. */
+export const setTo = (tank: LabTank, device: DeviceId, settings: object): LabTank => handled(tank, { hand: device, settings: { ...(HANDS[device].start(tank.state, tank.keeper) as object), ...settings } });
+
+/** The hour that opens from a tank, its keeper seeing to it first. */
+export const hourFrom = (state: SimulationState, keeper: Keeper): LastHour => hourOf(passHour(state, DEFAULT_CONFIG, openKeeper(state, keeper, DEFAULT_CONFIG)));
 
 export const BUSY_ID: PresetId = 'overcrowded';
 

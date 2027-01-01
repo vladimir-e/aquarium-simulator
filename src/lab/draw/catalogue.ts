@@ -1,5 +1,12 @@
 import type { AlgaeKind, ColonySpecies, FishSpecies, HardscapeType, PlantSpecies } from '../../index.js';
 import {
+  ANGEL,
+  BLADDER,
+  CORY,
+  FANTAIL,
+  NERITE,
+  SHRIMP,
+  TETRA,
   amanoShrimp,
   angelfish,
   betta,
@@ -13,6 +20,7 @@ import {
 } from './animals.js';
 import { film, greenWater, type BloomDraw } from './blooms.js';
 import { calciteRock, driftwood, neutralRock, plasticDecoration, type HardscapeDraw } from './hardscape.js';
+import type { Point } from './pen.js';
 import { amazonSword, anubias, dwarfHairgrass, javaFern, monteCarlo, type PlantDraw } from './plants.js';
 
 /** `role` is what they are counted under in a crowded tank. */
@@ -42,6 +50,8 @@ export interface AnimalDrawing extends Named {
   level: SwimLevel;
   /** How far the drawing reaches round its one-unit body: left, top, right, bottom. */
   frame: readonly [number, number, number, number];
+  /** The outline of its body, fins and legs left off. */
+  body: readonly Point[];
   /** Whether its body bends as it moves. A snail's and a shrimp's do not. */
   bends: boolean;
 }
@@ -67,43 +77,43 @@ export interface HardscapeDrawing {
 
 const FISH: Record<FishSpecies, AnimalDrawing> = {
   neon_tetra: {
-    one: 'neon', many: 'neons', latin: 'Paracheirodon innesi', role: 'tetras',
-    draw: neonTetra, level: 'school', frame: [-0.24, -0.32, 1.06, 0.28], bends: true,
+    one: 'neon tetra', many: 'neon tetras', latin: 'Paracheirodon innesi', role: 'tetras',
+    draw: neonTetra, body: TETRA, level: 'school', frame: [-0.24, -0.32, 1.06, 0.28], bends: true,
   },
   betta: {
     one: 'betta', many: 'bettas', latin: 'Betta splendens', role: 'bettas',
-    draw: betta, level: 'surface', frame: [-0.78, -0.46, 1.04, 0.46], bends: true,
+    draw: betta, body: FANTAIL, level: 'surface', frame: [-0.78, -0.46, 1.04, 0.46], bends: true,
   },
   guppy: {
     one: 'guppy', many: 'guppies', latin: 'Poecilia reticulata', role: 'livebearers',
-    draw: guppy, level: 'surface', frame: [-0.78, -0.4, 1.04, 0.4], bends: true,
+    draw: guppy, body: FANTAIL, level: 'surface', frame: [-0.78, -0.4, 1.04, 0.4], bends: true,
   },
   corydoras: {
-    one: 'corydoras', many: 'corydoras', latin: 'Corydoras', role: 'corydoras',
-    draw: corydoras, level: 'bed', frame: [-0.3, -0.5, 1.1, 0.3], bends: true,
+    one: 'corydoras', many: 'corydoras', latin: 'Corydoras paleatus', role: 'corydoras',
+    draw: corydoras, body: CORY, level: 'bed', frame: [-0.3, -0.5, 1.1, 0.3], bends: true,
   },
   angelfish: {
     one: 'angelfish', many: 'angelfish', latin: 'Pterophyllum scalare', role: 'angelfish',
-    draw: angelfish, level: 'open', frame: [-0.36, -1.14, 1.06, 1.24], bends: true,
+    draw: angelfish, body: ANGEL, level: 'open', frame: [-0.36, -1.14, 1.06, 1.24], bends: true,
   },
 };
 
 const COLONIES: Record<ColonySpecies, AnimalDrawing> = {
   pest_snail: {
     one: 'bladder snail', many: 'bladder snails', latin: 'Physella acuta', role: 'snails',
-    draw: bladderSnail, level: 'glass', frame: [-0.05, -0.36, 1.05, 0.34], bends: false,
+    draw: bladderSnail, body: BLADDER, level: 'glass', frame: [-0.05, -0.36, 1.05, 0.34], bends: false,
   },
   nerite: {
     one: 'nerite', many: 'nerites', latin: 'Neritina natalensis', role: 'snails',
-    draw: nerite, level: 'glass', frame: [-0.05, -0.4, 1.05, 0.34], bends: false,
+    draw: nerite, body: NERITE, level: 'glass', frame: [-0.05, -0.4, 1.05, 0.34], bends: false,
   },
   cherry_shrimp: {
     one: 'cherry shrimp', many: 'cherry shrimp', latin: 'Neocaridina davidi', role: 'shrimp',
-    draw: cherryShrimp, level: 'bed', frame: [-0.2, -0.36, 1.44, 0.3], bends: false,
+    draw: cherryShrimp, body: SHRIMP, level: 'bed', frame: [-0.2, -0.36, 1.44, 0.3], bends: false,
   },
   amano_shrimp: {
     one: 'amano shrimp', many: 'amano shrimp', latin: 'Caridina multidentata', role: 'shrimp',
-    draw: amanoShrimp, level: 'bed', frame: [-0.2, -0.36, 1.44, 0.3], bends: false,
+    draw: amanoShrimp, body: SHRIMP, level: 'bed', frame: [-0.2, -0.36, 1.44, 0.3], bends: false,
   },
 };
 
@@ -119,7 +129,7 @@ export const PLANTS: Record<PlantSpecies, PlantDrawing> = {
     draw: anubias, height: 6.6, spread: 14, stand: 'by wood', sway: 0.012,
   },
   amazon_sword: {
-    one: 'sword', many: 'swords', latin: 'Echinodorus grisebachii', role: 'rosettes',
+    one: 'amazon sword', many: 'amazon swords', latin: 'Echinodorus grisebachii', role: 'rosettes',
     draw: amazonSword, height: 13.5, spread: 26, stand: 'back', sway: 0.03,
   },
   dwarf_hairgrass: {

@@ -1,4 +1,4 @@
-import { DEFAULT_CONFIG, HARDSCAPE_TANNINS, fishSize, readPlantLight, type SimulationState } from '../../index.js';
+import { DEFAULT_CONFIG, HARDSCAPE_TANNINS, fishSize, filterFlow, getFilterFlow, readPlantLight, type SimulationState } from '../../index.js';
 import { READINGS, type ReadingId } from '../../readings/index.js';
 import { drawingOf, isAnimal, type Species } from '../draw/catalogue.js';
 import { DAY, capital, hourName } from '../figures.js';
@@ -7,7 +7,7 @@ import { GAUGES, billions as inBillions, say, sayWithUnit, type GaugeId } from '
 import { speciesHeld } from './species.js';
 import type { LabTank } from '../terms.js';
 import { sayAmount } from './amounts.js';
-import { conditionsOf, judgeOf, tollsOf } from './condition.js';
+import { conditionsOf, hungerOf, judgeOf, reserveOf, tollsOf } from './condition.js';
 import { flowIn } from './flows.js';
 import { LENSES, type LeaderId, type PlaceId } from './lenses.js';
 import { HARMS, notableCost, sayHarms, sayPoints } from './tolls.js';
@@ -18,6 +18,8 @@ export interface Leader {
   line: string;
   /** What it names: a place, or one of these animals or plants. */
   names: { place: PlaceId } | { ones: string[] };
+  /** Who those are. */
+  species?: Species;
   isWrong: boolean;
 }
 
@@ -63,6 +65,8 @@ function growing(species: Species, { fish }: SimulationState): string | null {
 
 /** How a species has come through its last day, told of one where that is not the one its worst condition is of. */
 function faring(tank: LabTank, kind: Species): string {
+  const hunger = hungerOf(tank, kind);
+  if (isOut(hunger)) return `${hunger === 'alert' ? 'starving' : 'hungry'}, ${reserveOf(tank, kind)!.toFixed(0)}% of the reserve left`;
   const judge = judgeOf(tank, kind);
   if (!judge) return growing(kind, tank.state) ?? 'new here';
   const { toll, isWeakest } = judge;
@@ -93,6 +97,7 @@ function species(tank: LabTank): Leader[] {
       const low = stand === 'none under' ? Math.floor(least) : least.toFixed(0);
       return {
         id: kind,
+        species: kind,
         title: `${count} ${name}, ${stand} ${low}`,
         line: faring(tank, kind),
         names: { ones: isColony ? Array.from({ length: Math.min(count, 40) }, (_, i) => `${kind}_${i}`) : [...fish, ...plants].filter((one) => one.species === kind).map(({ id }) => id) },
@@ -112,6 +117,12 @@ const LEFT_TO_ROT: readonly { of: GaugeId; is: string }[] = [
   { of: 'mulm', is: 'mulm in the bed' },
   { of: 'debris', is: 'dirt in the filter' },
 ];
+
+/** The share of its rating the dirt in a filter's media holds back, in words; null where it is hardly any. */
+export function sayClogged({ equipment: { filter }, tank }: SimulationState): string | null {
+  const percent = share(getFilterFlow(filter.type, tank.capacity) - filterFlow(filter, tank.capacity), getFilterFlow(filter.type, tank.capacity));
+  return filter.enabled && percent >= 1 ? `${percent}%` : null;
+}
 
 const MAKE: Record<LeaderId, (tank: LabTank, states: VesselStates) => Leader[]> = {
   filterBacteria: ({ state, history }, states) => {
@@ -151,11 +162,11 @@ const MAKE: Record<LeaderId, (tank: LabTank, states: VesselStates) => Leader[]> 
   },
   filterFlow: ({ state }) => {
     const { filter } = state.equipment;
-    const flow = READINGS.filter_flow.read(state);
+    const [flow, clogged] = [READINGS.filter_flow.read(state), sayClogged(state)];
     return [
       {
         id: 'filterFlow',
-        title: filter.enabled ? 'Filter running' : 'Filter off',
+        title: !filter.enabled ? 'Filter off' : clogged ? `Filter running, slowed ${clogged} by dirt` : 'Filter running',
         line: filter.enabled ? `turns the tank over ${(flow / state.tank.capacity).toFixed(1)} times an hour` : 'no water passes through it',
         names: { place: 'filter' },
         isWrong: false,
@@ -171,6 +182,7 @@ const MAKE: Record<LeaderId, (tank: LabTank, states: VesselStates) => Leader[]> 
     return [
       {
         id: 'plantLight',
+        species: kind,
         title: `${capital(kin.length === 1 ? drawingOf(kind).one : drawingOf(kind).many)}, ${Math.floor(100 * needShare)}% of the light they need`,
         line: enabled ? `the lamp burns ${hourName(schedule.startHour)} to ${hourName(schedule.startHour + schedule.duration)}` : 'the lamp is off',
         names: { ones: kin.map(({ plant }) => plant.id) },

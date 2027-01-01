@@ -25,12 +25,13 @@ export interface Hand<S extends object = object> {
   do(state: SimulationState, settings: S): SimulationState;
   refusal?(state: SimulationState, settings: S): string;
   stands?(state: SimulationState): string;
-  title(settings: S, state: SimulationState): string;
+  /** `isNew` where it fits a device the tank does not have. */
+  title(settings: S, state: SimulationState, isNew?: boolean): string;
   /** The title without what its sliders already say, where it is long. */
-  heading?(settings: S, state: SimulationState): string;
+  heading?(settings: S, state: SimulationState, isNew?: boolean): string;
   /** What it is called on its curve, where neither its title nor its button is short enough. */
   curve?(settings: S): string;
-  button(settings: S, state: SimulationState): string;
+  button(settings: S, state: SimulationState, isNew?: boolean): string;
   note(settings: S, state: SimulationState): string;
   /** What a hand that starts a new tank leaves of this one for good. Only such a hand has it. */
   leavesBehind?: string;

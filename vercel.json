@@ -1,5 +1,5 @@
 {
-  "buildCommand": "npm run ui:build",
-  "outputDirectory": "dist-ui",
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+  "buildCommand": "npm run lab:build",
+  "outputDirectory": "dist-lab",
+  "redirects": [{ "source": "/:page(water|life|gear|history|setup)/:rest*", "destination": "/", "permanent": false }]
 }

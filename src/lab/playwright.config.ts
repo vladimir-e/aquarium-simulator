@@ -22,6 +22,6 @@ export default defineConfig({
     cwd: '../..',
     url: `http://localhost:${PORT}`,
     reuseExistingServer: false,
-    timeout: 180_000,
+    timeout: 300_000,
   },
 });

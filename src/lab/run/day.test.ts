@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_CONFIG, applyAction, type SimulationState } from '../../index.js';
+import { DEFAULT_CONFIG, HEALTHY_CONDITION, applyAction, type SimulationState } from '../../index.js';
 import { runForward } from '../../keeper/index.js';
 import type { Species } from '../draw/catalogue.js';
-import { DAY } from '../figures.js';
+import { DAY, total } from '../figures.js';
 import { carryOn, lifeOf } from '../hands/keeping.js';
 import { tollOn } from '../lenses/condition.js';
 import { carried, handled } from '../tank/tank.js';
 import type { LabTank } from '../terms.js';
 import { fishOf, labTankOf, tankOf } from '../testing.js';
-import { WELL, recordedDay, type Fare, type FaredHour } from './day.js';
+import { REPAIR, gainedIn, lostIn, recordedDay, type Fare, type FaredHour } from './day.js';
 
 
 const TANK = labTankOf(
@@ -19,7 +19,7 @@ const TANK = labTankOf(
     { type: 'addColony', species: 'nerite', count: 4 },
     { type: 'addPlant', species: 'java_fern', initialSize: 40 }
   ),
-  { keeper: { hour: 17, schedule: [{ every: 1, action: { type: 'feed', shareOfStock: 0.02 } }] } }
+  { keeper: { hour: 17, schedule: [{ every: 1, action: { type: 'feed', pinches: 1 } }] } }
 );
 
 const on = (tank: LabTank, ...beats: number[]): LabTank => beats.reduce((now, hours) => carried(now, carryOn(lifeOf(now), now.state.tick + hours)), tank);
@@ -30,7 +30,7 @@ const standing = ({ fish, colonies, plants }: SimulationState): Map<string, { sp
     ...colonies.map(({ species, condition }) => [species, { species, condition }] as const),
     ...plants.map(({ id, species, condition }) => [id, { species, condition }] as const),
   ]);
-const net = ({ earned, costs }: Fare): number => earned - Object.values(costs).reduce((sum, points) => sum + points, 0);
+const net = (fare: Fare): number => gainedIn(fare) - lostIn(fare);
 
 describe('the day a tank carries', () => {
   const after = on(TANK, 8);
@@ -50,6 +50,26 @@ describe('the day a tank carries', () => {
       const sum = after.day.reduce((all, { fares }) => all + net(fares[species]![id]!), 0);
       expect(sum).toBeCloseTo(condition - was.get(id)!.condition, 6);
     }
+  });
+
+  it('has what the surroundings offered beside what each could use of it, by what it is missing', () => {
+    const at = (health: number): Fare => {
+      const state = { ...TANK.state, fish: TANK.state.fish.map((fish) => ({ ...fish, health })) };
+      return Object.values(on({ ...TANK, state }, 1).day[0]!.fares.neon_tetra!)[0]!;
+    };
+    const used = ({ gains }: Fare): number => Object.entries(gains).reduce((sum, [by, points]) => (by === REPAIR ? sum : sum + points), 0);
+    const [whole, half] = [at(100), at(50)];
+    expect(whole.offered).toBeGreaterThan(0);
+    expect(used(whole)).toBe(0);
+    expect(used(half)).toBeCloseTo(half.offered! / 2, 9);
+  });
+
+  it('has what each fish ate of what left the water, whoever put it there', () => {
+    const fed = on(handled(on(TANK, 3), { hand: 'feed', settings: { type: 'feed', pinches: 2 } }), 4);
+    const ate = fed.day.slice(-4).flatMap(({ fares }) => (['neon_tetra', 'angelfish'] as const).flatMap((species) => Object.values(fares[species]!).map(({ ate: { food = 0 } = {} }) => food)));
+    const gone = fed.days.moved.food.drains['feeding/fish']!;
+    expect(ate.every((grams) => grams > 0)).toBe(true);
+    expect(total(ate)).toBeCloseTo(total(gone), 4);
   });
 
   it('is the same however the hours are run', () => {
@@ -88,7 +108,7 @@ describe('a fall', () => {
     const run = Array.from({ length: hours }, (_, hour): FaredHour => {
       const [costs, earned] = [{ ph: cost(hour) }, GAIN * (100 - condition)];
       condition += earned - costs.ph;
-      return { tick: hour + 1, fares: { neon_tetra: { fish: { condition, costs, earned } } } };
+      return { tick: hour + 1, fares: { neon_tetra: { fish: { condition, costs, gains: { [REPAIR]: earned } } } } };
     });
     const falling: boolean[] = [];
     let day: ReturnType<typeof recordedDay> = [];
@@ -110,10 +130,10 @@ describe('a fall', () => {
   });
 
   it('is one that settles under it, told within a day or so', () => {
-    const { falling, condition } = falls(settlesAt(WELL - 15));
+    const { falling, condition } = falls(settlesAt(HEALTHY_CONDITION - 15));
     const first = falling.indexOf(true);
     expect(first).toBeLessThan(DAY);
-    expect(condition[first]).toBeGreaterThan(WELL);
+    expect(condition[first]).toBeGreaterThan(HEALTHY_CONDITION);
   });
 
   it('is a harm that comes to one long settled, from its first point', () => {
@@ -127,12 +147,12 @@ describe('a fall', () => {
   it('is a slow slide in good health, and does not come and go', () => {
     const { falling, condition } = falls((hour) => settlesAt(98 - Math.max(0, hour - 4 * DAY) / 20, true)(hour), 14 * DAY);
     const first = falling.indexOf(true);
-    expect(condition[first]).toBeGreaterThan(WELL + 10);
+    expect(condition[first]).toBeGreaterThan(HEALTHY_CONDITION + 10);
     expect(falling.slice(first)).not.toContain(false);
   });
 
   it('is judged the same however the hours are joined', () => {
-    const hours = Array.from({ length: 4 * DAY }, (_, hour): FaredHour => ({ tick: hour + 1, fares: { neon_tetra: { fish: { condition: 100 - hour / 10, costs: { ph: 0.1 }, earned: 0 } } } }));
+    const hours = Array.from({ length: 4 * DAY }, (_, hour): FaredHour => ({ tick: hour + 1, fares: { neon_tetra: { fish: { condition: 100 - hour / 10, costs: { ph: 0.1 }, gains: {} } } } }));
     expect(hours.reduce((day, hour) => recordedDay(day, [hour]), recordedDay([], []))).toEqual(recordedDay(recordedDay([], hours.slice(0, 30)), hours.slice(30)));
   });
 });

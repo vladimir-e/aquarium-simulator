@@ -8,7 +8,7 @@ import { LIVED_IN, act, dayFrom, open, openStocked } from './tanks.js';
 test('an act opens in the band, runs its two days, and is done to the tank', async ({ page }) => {
   await open(page, LIVED_IN);
   await page.getByRole('button', { name: /^Feed\b/ }).click();
-  await expect(page.getByRole('heading', { name: /^Feed \d\.\d\d g/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Feed \d+ mg$/ })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Systems' })).toHaveCount(0);
   await page.getByRole('slider', { name: 'Food' }).fill('0.2');
   await expect(page.getByRole('heading', { name: 'Feed 0.20 g' })).toBeVisible();
@@ -17,6 +17,18 @@ test('an act opens in the band, runs its two days, and is done to the tank', asy
   await expect(food.getByRole('cell').nth(2)).toHaveText(/\d/);
   await page.getByRole('button', { name: 'Feed them' }).click();
   await expect(page.getByRole('region', { name: 'Systems' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Feed\b/ })).toContainText('just now');
+});
+
+test('fish are fed by the ration and the pinch', async ({ page }) => {
+  await openStocked(page);
+  await page.getByRole('button', { name: /^Feed\b/ }).click();
+  await expect(page.getByRole('heading', { name: 'Feed a pinch' })).toBeVisible();
+  const food = page.getByRole('slider', { name: 'Food' });
+  await expect(food).toHaveAttribute('aria-valuetext', /^a pinch, \d+ mg$/);
+  await food.press('ArrowLeft');
+  await expect(page.getByRole('heading', { name: 'Feed a ration' })).toBeVisible();
+  await page.getByRole('button', { name: 'Feed them' }).click();
   await expect(page.getByRole('button', { name: /^Feed\b/ })).toContainText('just now');
 });
 
@@ -41,7 +53,7 @@ test('an act left while its two days run and taken up again still gets them', as
     await expect(page.getByRole('heading', { name: /^Feed / })).toBeVisible();
     if (i < 2) await page.keyboard.press('Escape');
   }
-  await expect(page.getByText('Trying it two days ahead…')).toHaveCount(0, { timeout: 20_000 });
+  await expect(page.locator('.act-band').getByText('Trying it two days ahead…')).toHaveCount(0, { timeout: 20_000 });
   await expect(page.getByRole('row', { name: /Food in the water/ }).getByRole('cell').nth(2)).toHaveText(/\d/);
 });
 
@@ -105,12 +117,20 @@ test('a water change is dragged on the waterline', async ({ page }) => {
   await expect(page.getByRole('img', { name: /over the next two days/ }).locator('path')).toHaveCount(3);
   await page.getByRole('button', { name: 'Change the water', exact: true }).click();
   await page.getByRole('button', { name: 'Cycle', exact: true }).click();
-  await expect(page.getByRole('img', { name: `Nitrate, ${after} ppm` })).toBeVisible();
+  await expect(page.getByRole('button', { name: `Nitrate, ${after} ppm` })).toBeVisible();
+});
+
+test('a tank with nothing in it leads with fitting a filter, and fits none by itself', async ({ page }) => {
+  await open(page, 'bare');
+  await page.getByRole('button', { name: /^Fit a filter/ }).click();
+  await expect(page.getByRole('heading', { name: 'Fit a filter' })).toBeVisible();
+  await page.getByRole('button', { name: 'Fit it', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Filter: On' })).toBeVisible();
 });
 
 test('nothing is pushed on a tank with nothing wrong, and what mends one opens on the figure it is for', async ({ page }) => {
   await open(page, 'bare');
-  await expect(page.getByRole('button', { name: /^Start the filter/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Fit a filter/ })).toBeVisible();
   await act(page, 'Add snails or shrimp', 'Put them in');
   const hands = page.getByRole('region', { name: 'Your hands' });
   await expect(hands.locator('button.lead')).toHaveCount(0);
@@ -120,10 +140,10 @@ test('nothing is pushed on a tank with nothing wrong, and what mends one opens o
   await page.getByRole('slider', { name: 'Ammonia' }).fill('5');
   await page.getByRole('button', { name: 'Dose it', exact: true }).click();
   await expect(page.getByRole('region', { name: 'What stands out' })).toContainText('Your hands');
-  await expect(hands.locator('button.lead')).toContainText('mmonia', { timeout: 20_000 });
-  const figure = (await hands.locator('button.lead .figure').innerText()).match(/^(free )?ammonia/)![0];
+  await expect(hands.locator('button.lead')).toContainText(/^Change \d+% of the water/, { timeout: 20_000 });
+  const figure = (await hands.locator('button.lead .figure').innerText()).match(/free ammonia|ammonia|condition/)![0];
   await hands.locator('button.lead').click();
-  await expect(page.locator('tr[data-followed]')).toContainText(new RegExp(`^${figure}`, 'i'));
+  await expect(page.locator('tr[data-followed]')).toContainText(new RegExp(figure, 'i'));
 });
 
 test('a finger drags it too', async ({ browser }) => {
@@ -174,8 +194,8 @@ test('a tank is built from nothing', async ({ page }) => {
   await act(page, 'Change the size', 'Start the new tank');
   await expect(page.getByRole('link', { name: /back to the shelf/ })).not.toContainText(gallons(openPreset('bare').state.tank.capacity));
   await expect(page.getByText('2:00 pm')).toBeVisible();
-  await page.getByRole('button', { name: /Start the filter/ }).click();
-  await page.getByRole('button', { name: 'Start it' }).click();
+  await page.getByRole('button', { name: /^Fit a filter/ }).click();
+  await page.getByRole('button', { name: 'Fit it' }).click();
   await act(page, 'Change the bed', 'Lay it');
   await act(page, 'Add stone or wood', 'Put it in');
   await act(page, 'Plant', 'Plant it');

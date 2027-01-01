@@ -9,7 +9,8 @@ import { BUSY as TANK, BUSY_ID as ID, fishOf, labWith, tankOf } from '../testing
 import { DEVICE_IDS, isRunning } from './devices.js';
 import { HANDS } from './index.js';
 import { carryOn, dueIn, idle, lifeOf, live } from './keeping.js';
-import { deedsOf, fittedTo, lastDone } from './record.js';
+import { fittedTo } from './fitted.js';
+import { deedsOf, lastDone } from './record.js';
 
 const HAND_IDS = Object.keys(HANDS) as HandId[];
 

@@ -1,10 +1,11 @@
 import { TAU, disc, linear, polygon, within, type Pen, type Point } from '../draw/pen.js';
 import { flat } from '../scene/camera.js';
+import { ANIMALS, PLANTS, isAnimal, type Species } from '../draw/catalogue.js';
 import type { Bench } from '../scene/devices.js';
 import { FILTERS } from '../scene/devices.js';
 import { lampAt } from '../scene/layers.js';
 import type { Over, OverFrame } from '../scene/renderer.js';
-import { bedHeight } from '../scene/scene.js';
+import { bedHeight, type Scene } from '../scene/scene.js';
 import { carriedBy, rimOf, type Path } from './path.js';
 import { OPEN_BEAM, SHADED_BEAM, type Hand, type Measure, type Picture, type PlacedLeader, type Ribbon } from './picture.js';
 
@@ -155,3 +156,82 @@ export const painter =
       }
     });
   };
+
+/** More of a kind than this are ringed together, and not one by one. */
+const A_FEW = 8;
+/** Of a crowd, how many a ring is drawn about. */
+const MOST_RINGED = 40;
+/** How far across one ring over a crowd may reach, and how wide a gap ends it, of the tank's width. */
+const [REACHES, PARTS] = [0.42, 0.12];
+
+/** Some that live here in the crowds they are seen as, along the tank. A school is one, and a few are each their own. Where they swim to does not part them. */
+function crowdsOf<T extends { x: number }>(all: readonly T[], isSchool: boolean, width: number): T[][] {
+  if (all.length <= A_FEW) return all.map((one) => [one]);
+  if (isSchool) return [[...all]];
+  const crowds: T[][] = [];
+  for (const one of [...all].sort((a, b) => a.x - b.x)) {
+    const last = crowds.at(-1);
+    if (last && one.x - last[0]!.x <= REACHES * width && one.x - last.at(-1)!.x <= PARTS * width) last.push(one);
+    else crowds.push([one]);
+  }
+  return crowds;
+}
+
+interface Reached {
+  x: number;
+  y: number;
+  across: number;
+  up: number;
+}
+
+/** Rings every one of a species where it swims or stands, and a crowd of them in one. `scale` is what the picture is shrunk by, so that a ring is as wide on the small tank as on any. */
+export function ringer(species: Species, scene: Scene, scale: number): Over {
+  const own = <T extends { species: Species }>(all: readonly T[]): T[] => all.filter((one) => one.species === species).slice(0, MOST_RINGED);
+  const isSchool = isAnimal(species) && ANIMALS[species].level === 'school';
+  const [animals, plants] = [crowdsOf(own(scene.animals), isSchool, scene.box.width), crowdsOf(own(scene.plants), false, scene.box.width)];
+  const line = 2.4 / scale;
+  const room = 6 / scale;
+  return ({ bench: { pen, at, inch }, whereIs }) => {
+    const ring = ({ x, y, across, up }: Reached): void => {
+      pen.beginPath();
+      pen.ellipse(x, y, across, up, 0, 0, TAU);
+      pen.strokeStyle = 'rgba(255,255,255,.85)';
+      pen.lineWidth = line * 2;
+      pen.stroke();
+      pen.strokeStyle = DYE.alcian;
+      pen.lineWidth = line;
+      pen.stroke();
+    };
+    const about = (crowd: readonly Reached[]): void => {
+      const [first] = crowd;
+      if (!first) return;
+      if (crowd.length === 1) return ring(first);
+      const [left, right] = [Math.min(...crowd.map(({ x, across }) => x - across)), Math.max(...crowd.map(({ x, across }) => x + across))];
+      const [top, foot] = [Math.min(...crowd.map(({ y, up }) => y - up)), Math.max(...crowd.map(({ y, up }) => y + up))];
+      ring({ x: (left + right) / 2, y: (top + foot) / 2, across: (right - left) / 2 + room, up: (foot - top) / 2 + room });
+    };
+    within(pen, () => {
+      for (const crowd of animals) {
+        about(
+          crowd.flatMap(({ id, length }) => {
+            const place = whereIs(id);
+            if (!place) return [];
+            const [x, y, near] = at(...place);
+            const r = Math.max((crowd.length > 1 ? 5 : 9) / scale, length * inch * near * 0.72);
+            return [{ x, y, across: r, up: r }];
+          })
+        );
+      }
+      for (const crowd of plants) {
+        about(
+          crowd.map(({ x, y, z, height }) => {
+            const [px, py, near] = at(x, y, z);
+            const drawing = PLANTS[species as keyof typeof PLANTS];
+            const tall = height * inch * near;
+            return { x: px, y: py - tall * 0.42, across: Math.max(room, (tall / drawing.height) * drawing.spread * 0.32), up: Math.max(5 / scale, tall * 0.52) };
+          })
+        );
+      }
+    });
+  };
+}

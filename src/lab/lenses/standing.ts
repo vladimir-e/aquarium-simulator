@@ -4,6 +4,7 @@ import { edgesFor, edgesOf, type Edges } from '../bands/bands.js';
 import { GAUGES, readAll, type Gauge, type GaugeId, type Reads } from '../bands/gauges.js';
 import type { Species } from '../draw/catalogue.js';
 import { DAY } from '../figures.js';
+import { once } from '../once.js';
 import { RECORDED_DAYS } from '../run/sampling.js';
 import type { HandId, LabTank } from '../terms.js';
 
@@ -130,23 +131,17 @@ export interface Standing {
   isEmpty: boolean;
 }
 
-const known = new WeakMap<Recorded, Standing>();
-
-export function standingOf(tank: Recorded): Standing {
-  const found = known.get(tank);
-  if (found) return found;
+export const standingOf = once((tank: Recorded): Standing => {
   const { state } = tank;
   const isEmpty = Object.values(KINDS).every(({ count }) => count(state) === 0);
   const lost = lossesOf(tank, isEmpty);
   const past = edgesThrough(tank, lost);
   const gone = Object.fromEntries(lost.flatMap(({ gauges }) => gauges.map((gauge) => [gauge, 0])));
-  const standing: Standing = {
+  return {
     reads: { ...readAll(state), ...gone },
     edges: isEmpty && lost.length > 0 ? past.at(-1)! : edgesOf(state),
     past,
     lost,
     isEmpty,
   };
-  known.set(tank, standing);
-  return standing;
-}
+});

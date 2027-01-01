@@ -1,12 +1,11 @@
-import { DEFAULT_CONFIG, headCount, isColonySpecies, type SimulationState } from '../../index.js';
+import { DEFAULT_CONFIG, HEALTHY_CONDITION, headCount, isColonySpecies, type SimulationState } from '../../index.js';
 import { READINGS } from '../../readings/index.js';
 import { GAUGES, say, sayEdge, sayEdgeWithUnit, sayWithUnit, type GaugeId, type Reads } from '../bands/gauges.js';
 import { drawingOf, type Species } from '../draw/catalogue.js';
 import { DAY, fahrenheit, hourName, listed } from '../figures.js';
-import { WELL } from '../run/day.js';
 import { lampLit } from '../scene/scene.js';
 import type { LabTank } from '../terms.js';
-import { bothWays, moversOf } from './balance.js';
+import { bothWays, moversOf } from './movers.js';
 import { conditionsOf, judgeOf, tollsOf } from './condition.js';
 import type { Finding } from './finding.js';
 import type { LensId } from './lenses.js';
@@ -143,7 +142,7 @@ function everyone({ fish, plants, colonies }: SimulationState, reads: Reads): st
   const who = animals.length > 0 ? listed(animals.slice(0, 2)) : plants.length === 1 ? `One ${drawingOf(plants[0]!.species).one}` : `${plants.length} plants`;
   const least = Math.min(...(animals.length > 0 ? [reads.weakestFish, reads.crawlerCondition] : [reads.weakestPlant]).filter((value) => value !== null));
   const isOne = who.startsWith('One ') && animals.length <= 1;
-  if (least >= WELL) return `${who}, ${isOne ? '' : 'all '}in good health`;
+  if (least >= HEALTHY_CONDITION) return `${who}, ${isOne ? '' : 'all '}in good health`;
   return `${who}, ${isOne ? '' : 'the weakest '}at ${least.toFixed(0)}%`;
 }
 
@@ -158,7 +157,7 @@ function life(tank: LabTank): Told {
       return cost && cost.by !== 'age' ? [{ species, toll, points: cost.points }] : [];
     })
     .sort((a, b) => b.points - a.points);
-  const isThriving = [reads.weakestFish, reads.crawlerCondition, reads.weakestPlant].every((value) => value === null || value >= WELL);
+  const isThriving = [reads.weakestFish, reads.crawlerCondition, reads.weakestPlant].every((value) => value === null || value >= HEALTHY_CONDITION);
   const isUnharmed = held.flatMap((species) => tollsOf(tank, species)).every((toll) => toll && !notableCost(toll));
   const why = dearest ? sayToll(dearest.toll, ...sufferers(dearest.species, isColonySpecies(dearest.species) ? Infinity : conditionsOf(state, dearest.species).length)) : isUnharmed ? 'Nothing in the water is harming them.' : null;
   const fed = reads.fishFed === null ? null : `The fish are well fed, with their reserves ${say('fishFed', reads.fishFed)}% full.`;

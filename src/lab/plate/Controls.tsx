@@ -1,7 +1,7 @@
 import { Minus, Plus } from 'lucide-react';
 import type { ReactElement } from 'react';
 import type { Control } from '../hands/hand.js';
-import { Portrait } from './Portrait.js';
+import { Portrait } from '../page/Portrait.js';
 
 const within = (value: number, min: number, max: number): number => Math.max(min, Math.min(max, value));
 
