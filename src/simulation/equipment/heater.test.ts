@@ -57,7 +57,7 @@ describe('heaterUpdate', () => {
     expect(effects[0].tier).toBe('immediate');
     expect(effects[0].resource).toBe('temperature');
     expect(effects[0].delta).toBeGreaterThan(0);
-    expect(effects[0].source).toBe('heater');
+    expect(effects[0].cause).toBe('heater');
   });
 
   it('stops heating at target temperature', () => {

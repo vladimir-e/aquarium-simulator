@@ -120,7 +120,7 @@ export function floraHour(
 }
 
 /**
- * The flora pass hour by hour on water held as it stands, each hour's state
+ * The flora pass hour by hour on water and a bed held as they stand, each hour's state
  * handed to `keep` before the next, for `hours` or until it passes.
  */
 export function runFlora(start: SimulationState, hours: number, lighting: Lighting, terms: RunTerms = {}): FloraRun {

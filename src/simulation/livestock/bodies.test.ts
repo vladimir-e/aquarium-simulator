@@ -189,7 +189,7 @@ describe('processBodies', () => {
       const out = processLivestock(state);
       expect(out.state.fish).toHaveLength(0);
       expect(out.state.clutches).toHaveLength(0);
-      return deltaOf(out.effects.find((e) => e.source === 'fish-death')!);
+      return deltaOf(out.effects.find((e) => e.cause === 'fish-death')!);
     };
     expect(bodyLeft(dying([brood])) - bodyLeft(dying([]))).toBeCloseTo(12 * egg('guppy', 0.5), 12);
     const second: Clutch = { ...brood, id: 'd', eggs: 5 };

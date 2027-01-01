@@ -3,14 +3,15 @@
  * store of nutrients a root feeder draws on.
  */
 
-import { produce } from 'immer';
+import type { LoneCause } from '../core/causes.js';
 import type { Effect } from '../core/effects.js';
 import type { Resources, SimulationState } from '../state.js';
-import { mapNutrients, NUTRIENTS, ZERO_NUTRIENTS, type Nutrient, type NutrientVector } from '../core/nutrients.js';
+import { mapNutrients, ZERO_NUTRIENTS, type Nutrient, type NutrientVector } from '../core/nutrients.js';
 import { MG_PER_G, N_TO_NO3_MASS_RATIO } from '../core/chemistry.js';
 import { hourlyDraw, monodFactor } from '../core/kinetics.js';
 import { getKhMass, getMassFromPpm } from '../resources/helpers.js';
-import { NO_ORGANICS, portion, type Organics } from '../core/organics.js';
+import { BED_NUTRIENT_KEYS, emptyOf, STOCKS, type BedNutrientKey, type KeptIn } from '../resources/index.js';
+import { portion, type Organics } from '../core/organics.js';
 
 /** Fraction of what the water holds that a bed with every site free takes up per hour: hardness on aqua soil, phosphate on any. */
 // The water's own way through a bed sets the pace, whatever it trades.
@@ -47,22 +48,16 @@ export const BED_LEAK_RATE = 0.0002;
 
 export type SubstrateType = 'none' | 'sand' | 'gravel' | 'aqua_soil';
 
-export interface Substrate {
+export interface Substrate extends KeptIn<'bed'> {
   /** Substrate type affects surface area and plant rooting */
   type: SubstrateType;
-  /** The bed's mulm — filled by settling food and waste, drained by its rot */
-  organicReserve: Organics;
-  /** Hardness the bed can still take up, mg of CaCO3 — spent as it loads, regained as it gives some back */
-  khReserve: number;
-  /** mg of each nutrient the bed holds — filled by root tabs, drained by roots and the leak, but for its phosphate, which the bed's sites trade with the water, and its iron, which rusts out of the water and dissolves back without oxygen */
-  nutrients: NutrientVector;
+  nutrients: KeptIn<'bedNutrients'>;
 }
 
 export const DEFAULT_SUBSTRATE: Substrate = {
   type: 'none',
-  organicReserve: NO_ORGANICS,
-  khReserve: 0,
-  nutrients: ZERO_NUTRIENTS,
+  ...emptyOf('bed'),
+  nutrients: emptyOf('bedNutrients'),
 };
 
 /** Substrate bacteria surface per liter of tank (cm²/L) */
@@ -98,10 +93,10 @@ export const SUBSTRATE_ORGANIC_COMPOSITION: Organics = {
 };
 
 /**
- * Hardness a fresh bed can take up per liter of tank (mg CaCO3/L). Only
- * aqua soil buffers; inert beds leave KH alone.
+ * Hardness a bed has sites for per liter of tank (mg CaCO3/L). Only aqua soil
+ * buffers; inert beds leave KH alone.
  */
-export const SUBSTRATE_KH_RESERVE_PER_LITER: Record<SubstrateType, number> = {
+export const SUBSTRATE_HARDNESS_SITES_PER_LITER: Record<SubstrateType, number> = {
   none: 0,
   sand: 0,
   gravel: 0,
@@ -148,11 +143,6 @@ export function getSubstrateOrganicReserve(type: SubstrateType, tankCapacity: nu
   return portion(SUBSTRATE_ORGANIC_COMPOSITION, SUBSTRATE_ORGANIC_PER_LITER[type] * tankCapacity);
 }
 
-/** Gets the hardness a fresh bed of this type can take up (mg CaCO3). */
-export function getSubstrateKhReserve(type: SubstrateType, tankCapacity: number): number {
-  return SUBSTRATE_KH_RESERVE_PER_LITER[type] * tankCapacity;
-}
-
 /** mg of each nutrient a fresh bed of this type holds. */
 export function getSubstrateNutrients(type: SubstrateType, tankCapacity: number): NutrientVector {
   const perLiter = SUBSTRATE_NUTRIENTS_PER_LITER[type];
@@ -162,9 +152,9 @@ export function getSubstrateNutrients(type: SubstrateType, tankCapacity: number)
 /** A bed of this type straight out of the bag. */
 export function freshSubstrate(type: SubstrateType, tankCapacity: number): Substrate {
   return {
+    ...DEFAULT_SUBSTRATE,
     type,
     organicReserve: getSubstrateOrganicReserve(type, tankCapacity),
-    khReserve: getSubstrateKhReserve(type, tankCapacity),
     nutrients: getSubstrateNutrients(type, tankCapacity),
   };
 }
@@ -217,6 +207,11 @@ export function bedExchange({ dissolved, held, sites, halfLoad }: Exchanging, ra
   return (2 * c) / (b + Math.sqrt(Math.max(0, b * b - 4 * rate * c))) - held;
 }
 
+/** mg of CaCO3 of hardness a bed of this type has sites for. */
+export function hardnessSites(type: SubstrateType, tankCapacity: number): number {
+  return SUBSTRATE_HARDNESS_SITES_PER_LITER[type] * tankCapacity;
+}
+
 /**
  * mg of CaCO3 of hardness the bed takes out of the water this tick, below zero
  * when it gives some back.
@@ -227,15 +222,15 @@ export function bedExchange({ dissolved, held, sites, halfLoad }: Exchanging, ra
  */
 export function calculateSoilExchange(
   { kh, gh, water }: Pick<Resources, 'kh' | 'gh' | 'water'>,
-  substrate: Substrate,
+  { type, hardness }: Pick<Substrate, 'type' | 'hardness'>,
   tankCapacity: number
 ): number {
-  const sites = getSubstrateKhReserve(substrate.type, tankCapacity);
+  const sites = hardnessSites(type, tankCapacity);
   if (sites <= 0) return 0;
   return bedExchange(
     {
       dissolved: Math.max(0, Math.min(kh, gh)),
-      held: sites - substrate.khReserve,
+      held: hardness,
       sites,
       halfLoad: getKhMass(AQUA_SOIL_HALF_LOAD_HARDNESS, water),
     },
@@ -281,20 +276,17 @@ export function calculateIronRusted(
   return iron * hourlyDraw(IRON_OXIDATION_RATE * oxic) - held * hourlyDraw(IRON_REDUCTION_RATE * (1 - oxic));
 }
 
-export interface SubstrateUpdateResult {
-  state: SimulationState;
-  effects: Effect[];
-}
-
 /**
- * The bed buffers by cation exchange: every mg of Ca²⁺ and Mg²⁺ it holds on to
- * gives up the H⁺ that spends as much carbonate, so KH and GH move together,
- * and back again. Phosphate trades with its sites by the same law, iron rusts
- * out onto it, and the rest of its nutrient store leaks into the water.
+ * What the bed trades with the water this tick, out of one and into the other.
+ *
+ * It buffers by cation exchange: the Ca²⁺ and Mg²⁺ it holds on to are GH out of
+ * the water, and the H⁺ they push off its sites spends as much KH. So what the
+ * bed holds and the GH keep their sum, and what it holds and the KH keep theirs.
+ * Phosphate trades with its sites by the same law, iron rusts out onto it, and
+ * the rest of its nutrient store leaks into the water. Each is no more than the
+ * side it leaves holds.
  */
-export function substrateUpdate(state: SimulationState): SubstrateUpdateResult {
-  const { resources, tank } = state;
-  const { substrate } = state.equipment;
+export function substrateUpdate({ resources, equipment: { substrate }, tank }: SimulationState): Effect[] {
   const wet = resources.water > 0;
   const uptake = wet ? calculateSoilExchange(resources, substrate, tank.capacity) : 0;
   const bound: Partial<NutrientVector> = wet
@@ -305,24 +297,21 @@ export function substrateUpdate(state: SimulationState): SubstrateUpdateResult {
     : {};
   const leaked = calculateBedLeak(substrate.nutrients);
 
-  const effects: Effect[] = [];
-  const push = (resource: 'kh' | 'gh' | Nutrient, delta: number, source: string): void => {
-    if (delta !== 0) effects.push({ tier: 'immediate', resource, delta, source });
-  };
-  for (const n of NUTRIENTS) {
-    push(n, leaked[n], 'substrate-leak');
-    push(n, -(bound[n] ?? 0), 'substrate-binding');
-  }
-  push('kh', -uptake, 'substrate-buffer');
-  push('gh', -uptake, 'substrate-buffer');
-  if (effects.length === 0) return { state, effects };
-
-  return {
-    state: produce(state, (draft) => {
-      const bed = draft.equipment.substrate;
-      bed.khReserve -= uptake;
-      for (const n of NUTRIENTS) bed.nutrients[n] += (bound[n] ?? 0) - leaked[n];
+  const moved = (resource: 'kh' | 'gh' | Nutrient | BedNutrientKey | 'bedHardness', delta: number, cause: LoneCause): Effect[] =>
+    delta !== 0 ? [{ tier: 'immediate', resource, delta, cause }] : [];
+  return [
+    ...BED_NUTRIENT_KEYS.flatMap((stock) => {
+      const n = STOCKS[stock].nutrient.of;
+      const taken = bound[n] ?? 0;
+      return [
+        ...moved(n, leaked[n], 'substrate-leak'),
+        ...moved(stock, -leaked[n], 'substrate-leak'),
+        ...moved(n, -taken, 'substrate-binding'),
+        ...moved(stock, taken, 'substrate-binding'),
+      ];
     }),
-    effects,
-  };
+    ...moved('kh', -uptake, 'substrate-buffer'),
+    ...moved('gh', -uptake, 'substrate-buffer'),
+    ...moved('bedHardness', uptake, 'substrate-buffer'),
+  ];
 }

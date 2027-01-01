@@ -11,14 +11,15 @@
 import { produce } from 'immer';
 import type { Colony, Resources, SimulationState } from '../../state.js';
 import type { ToxinVector } from '../toxins.js';
-import { organicPool, type Effect } from '../../core/effects.js';
+import type { Effect } from '../../core/effects.js';
+import { countDeath } from '../../core/deaths.js';
 import { createLog } from '../../core/logging.js';
 import { addOrganics, NO_ORGANICS, portion, scaleOrganics, type Organics } from '../../core/organics.js';
 import { hourlyDraws } from '../../core/kinetics.js';
 import { sum } from '../../core/sum.js';
 import { bloomParams } from '../../flora/params.js';
 import { exposedDebris } from '../../equipment/filter.js';
-import { mapTankPools, mapPools } from '../../resources/index.js';
+import { mapPools, stockHeld } from '../../resources/index.js';
 import { animalBenefits, animalStressors, ANIMAL_REPAIR, type AnimalExposure } from '../../systems/animal-health.js';
 import { filling, type Pace } from '../../systems/digestion.js';
 import { hunterOf, openShare, type Carcass } from '../../systems/predation.js';
@@ -96,6 +97,18 @@ export interface ColoniesBreath {
   settle: (planted: SimulationState, breathed: Resources, food: readonly Organics[], carrion: readonly Organics[]) => ColoniesResult;
 }
 
+/** How colonies come by each food: grazed here, by them alone, or shared with the fish and served to both in one call. */
+const COMES_BY = {
+  food: 'shared',
+  carrion: 'shared',
+  waste: 'grazed',
+  mulm: 'grazed',
+  debris: 'grazed',
+  film: 'grazed',
+} as const satisfies Record<ColonyFood, 'shared' | 'grazed'>;
+type Grazed = { [F in ColonyFood]: (typeof COMES_BY)[F] extends 'grazed' ? F : never }[ColonyFood];
+const GRAZED = (Object.keys(COMES_BY) as ColonyFood[]).filter((food): food is Grazed => COMES_BY[food] === 'grazed');
+
 type LivingTank = Pick<SimulationState, 'fish' | 'colonies' | 'resources' | 'equipment' | 'plants' | 'algae'>;
 
 const filmOrganics = ({ algae }: Pick<SimulationState, 'algae'>): Organics =>
@@ -137,7 +150,7 @@ export function openColonies(
   const { temperature, water } = tank.resources;
   const habitat = colonyHabitat(tank);
   const pools: Record<ColonyFood, Organics> = {
-    ...mapTankPools((pool) => organicPool(tank, pool)),
+    ...mapPools((pool) => stockHeld(tank, pool)),
     debris: exposedDebris(tank.equipment.filter),
     film: filmOrganics(tank),
   };
@@ -166,17 +179,12 @@ export function openColonies(
       liveColonyHour(colony, { ...pace, omega }, { fill, hunted: hunts[i] })
     );
     const asks = (food: ColonyFood): Ask[] => hours.map(({ room }, i) => ({ room: filling(room, pools[food]), share: opened[i].shares[food] }));
-    const waste = serve(asks('waste'), pools.waste);
-    const mulm = serve(asks('mulm'), pools.mulm);
-    const debris = serve(asks('debris'), pools.debris);
-    const film = serve(asks('film'), pools.film);
+    const grazed = Object.fromEntries(GRAZED.map((food) => [food, serve(asks(food), pools[food])])) as Record<Grazed, Organics[]>;
 
     const effects = [
-      ...poolEffect('waste', scaleOrganics(addOrganics(...waste), -1), 'grazing'),
-      ...poolEffect('mulm', scaleOrganics(addOrganics(...mulm), -1), 'grazing'),
-      ...poolEffect('debris', scaleOrganics(addOrganics(...debris), -1), 'grazing'),
+      ...GRAZED.flatMap((food) => (food === 'film' ? [] : poolEffect(food, scaleOrganics(addOrganics(...grazed[food]), -1), { cause: 'grazing' }))),
       ...hours.flatMap(({ feces, lost, excreted, burned }) => [
-        ...poolEffect('waste', addOrganics(feces, lost), 'colony-metabolism'),
+        ...poolEffect('waste', addOrganics(feces, lost), { cause: 'colony-metabolism' }),
         ...excretionEffects(excreted, water, 'colony-digestion', 'colonies'),
         ...burnEffects(burned, water, 'colony-respiration', 'colonies'),
       ]),
@@ -186,10 +194,15 @@ export function openColonies(
       if (tank.colonies.length === 0) return { state: planted, effects: [], hours: [], catches: [] };
       // The film grew over the hour the colonies asked in, so each takes its share of what stands now.
       const standing = filmOrganics(planted);
-      const grazed = film.map(({ grams }) => (pools.film.grams > 0 ? grams / pools.film.grams : 0));
+      const filmShares = grazed.film.map(({ grams }) => (pools.film.grams > 0 ? grams / pools.film.grams : 0));
       const rng = { ...planted.rng };
       const settled = hours.map((hour, i): ColonyHour & { remains: Organics; catches: Carcass[] } => {
-        const eaten = { food: food[i], carrion: carrion[i], waste: waste[i], mulm: mulm[i], debris: debris[i], film: scaleOrganics(standing, grazed[i]) };
+        const eaten = {
+          food: food[i],
+          carrion: carrion[i],
+          ...(Object.fromEntries(GRAZED.map((each) => [each, grazed[each][i]])) as Record<Grazed, Organics>),
+          film: scaleOrganics(standing, filmShares[i]),
+        };
         const fed = { ...hour.colony, gut: addOrganics(hour.colony.gut, ...Object.values(eaten)) };
         const vitality = computeColonyVitality(tank.colonies[i], hour, { ...planted, resources: breathed });
         const condition = vitality.newCondition;
@@ -221,15 +234,16 @@ export function openColonies(
       return {
         state: produce(planted, (draft) => {
           draft.rng = rng;
-          draft.algae.film.budget = scaleFlora(planted.algae.film.budget, 1 - sum(grazed));
+          draft.algae.film.budget = scaleFlora(planted.algae.film.budget, 1 - sum(filmShares));
           draft.colonies = settled.flatMap(({ next }) => next ?? []);
           for (const { next, colony } of settled) {
             if (next !== null) continue;
             const { name } = COLONY_SPECIES_DATA[colony.species];
+            countDeath(draft, 'colonies');
             draft.logs.push(createLog(draft.tick, 'simulation', 'warning', `${name} colony died out`, 'colony-died'));
           }
         }),
-        effects: poolEffect('carrion', addOrganics(NO_ORGANICS, ...settled.map(({ remains }) => remains)), 'colony-death'),
+        effects: poolEffect('carrion', addOrganics(NO_ORGANICS, ...settled.map(({ remains }) => remains)), { cause: 'colony-death' }),
         hours: settled,
         catches: settled.flatMap(({ catches }) => catches),
       };

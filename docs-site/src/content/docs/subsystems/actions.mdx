@@ -19,7 +19,7 @@ returns the state it was handed, with the message explaining why.
 | Dispatch | <Badge text="settled" variant="success" /> | One exhaustive switch over a discriminated union, so a new verb that forgets its case fails to compile. |
 | Refusal discipline | <Badge text="settled" variant="success" /> | Every action taking a number refuses a non-finite one *before* its own bounds. A comparison against `NaN` is false, so an unguarded bound would write it into a resource nothing downstream ever clears. |
 | Water change | <Badge text="settled" variant="success" /> | Removes proportional dissolved mass, then blends temperature and both gases by volume against the tap and brings in the tap's KH and GH. The one verb with real physics in it. |
-| Feed · dose · root tab · stocking | <Badge text="settled" variant="success" /> | Bounded writes to a single stock, with the consequences left to the tick. |
+| Feed · dose · root tab · stocking | <Badge text="settled" variant="success" /> | Bounded moves into a stock or the array, with the consequences left to the tick. |
 | Filter clean · media swap | <Badge text="scaffolding" variant="caution" /> | Each takes a share of the media's colony and of the debris clogging them at once, so a clean buys flow back with bacteria. The shares are hand-set, and the tap's is the trade's lore: chlorine is slow to get into a biofilm, and one keeper's trial at 0.5–2 ppm found nothing lost, where ours leaves 0.15. |
 | Scrub | <Badge text="scaffolding" variant="caution" /> | Clears the walls' share of every bloom's habitat, read off the tank's geometry and hardscape. Coverage is one figure over the habitat, so what the floor and hardscape held spreads back over the glass at once, and a second scrub takes the walls' share of it again. |
 | Top-off | <Badge text="settled" variant="success" /> | Fills to capacity with tap water, which brings its temperature, gases, KH and GH as a water change's does. |
@@ -34,7 +34,7 @@ returns the state it was handed, with the message explaining why.
 ### The shape of a verb
 
 ```
-applyAction(state, action) → { state, outcome, message }
+applyAction(state, action) → { state, outcome, message, transfers }
 ```
 
 | `outcome` | What happened |
@@ -55,6 +55,19 @@ refusal is not an exception.
 Two verbs draw on the tank's random stream: stocking a fish or a plant draws
 its individual variation and its id from it. The keeper's hand is therefore part of the replay — two tanks on one seed
 diverge the moment their keepers act differently.
+
+### What an act moves
+
+Every act moves a stock the way an hour does, by transfers, and hands them back: they
+add up to exactly what it changed. Each names the cause `keeper` and the act as its part, so a host that
+keeps the books enters them beside the hour's.
+
+| What moves | How it is booked |
+|---|---|
+| Any stock: water, a nutrient, food, mulm, a colony on the media | A transfer, negative where it leaves |
+| Matter stirred from one place to another, as mulm a pulled plant lifts into the water | A transfer out of the one and into the other |
+| The tannins in a piece of wood | A transfer, as the piece that holds them goes in or comes out |
+| A fish, a colony, a plant, the blooms on a wall or in the water | None: what the living hold is in no stock |
 
 ### The verbs
 
@@ -80,10 +93,10 @@ diverge the moment their keepers act differently.
 | Remove colony | species, a share in `(0, 1]`, all of it by default | that share of the colony picked out, taken from the tank | no such colony, or a share outside its range |
 | Set a device | which one, and the settings to change | those settings; a filter of another type comes with fresh media | no such device or setting, a value the device cannot have, or nothing to change |
 | Cut a device's power | which one, and whole hours | the device out for that long, its settings as they were | no such device, one switched off, hours not whole or under 0, or out for as long already |
-| Set the room · set the tap | the settings to change | `environment`: the room's temperature, CO₂ and humidity; the tap's temperature, KH and GH | a value out of range, or nothing to change |
+| Set the room · set the tap | the settings to change | `environment`: the room's temperature, CO₂ and humidity; the tap's temperature, KH and GH | a value out of range, which a new tank refuses too, or nothing to change |
 | Place hardscape | a piece's id and type | a fresh, sterile piece on the bed | unknown type, an id in use, or no slot left |
 | Lift hardscape · reset it | a piece's id · — | the piece out with the film and biofilm on it, and its patch of bed stirred · the same for every piece, each set back fresh | not found · none there |
-| Lay a bed | a substrate type, or none | the bed swapped, with the colonies in it and on its top and the floor's share of the film | unknown type, or that bed there already |
+| Lay a bed | a substrate type, or none | the bed swapped: all the old one held goes out, its mulm with it, with the colonies in it and on its top and the floor's share of the film, and what the new bag holds comes in | unknown type, or that bed there already |
 
 Trimmed tissue leaves the system outright, its reserve and stores with it —
 the keeper carried it out of the room. Scrubbed film, stores and all, rots in
@@ -139,10 +152,11 @@ what moved: "Set the heater: target 25.0°C → 27.0°C, wattage 100 W → 200 W
 | CO₂ generator | `0.5`–`5` bubbles a second |
 | Light's and CO₂'s schedule | a whole start hour, 0–23, and above 0 and up to 24 hours |
 | Auto doser · auto feeder | `0.5`–`10` ml · `0.05`–`2` g; a whole hour, 0–23 |
-| Room | 0–100 °C; CO₂ up to 1,000,000 ppm; humidity of 0–100 % |
-| Tap | 0–100 °C; KH and GH of 0 or more |
+| Room | 0–50 °C; CO₂ up to 1,000,000 ppm; humidity of 0–100 % |
+| Tap | 0–50 °C; KH and GH of 0 or more |
 
-Every setting named is checked, one that stands already among them, and one that is
+The room and the tap are no warmer or colder than the water can be held at, by the
+[stock's](/concepts/rates-into-stocks/#a-stock-is-declared-once) own bounds. Every setting named is checked, one that stands already among them, and one that is
 refused takes the rest of its action with it. A setting left out is not checked, so a
 device built outside these can still be switched off by its power alone. A filter that
 is off leaves the media's colonies idle and dying back. The day's light catches up

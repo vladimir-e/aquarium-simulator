@@ -1,4 +1,4 @@
-import { applyAction, type Action, type SimulationState } from '../../index.js';
+import { andThen, applyAction, unmoved, type Acted, type Action, type SimulationState } from '../../index.js';
 import type { Chore, Keeper } from '../../keeper/index.js';
 import type { Species } from '../draw/catalogue.js';
 import type { GaugeId } from '../bands/gauges.js';
@@ -21,8 +21,8 @@ export interface Hand<S extends object = object> {
   name: string;
   /** How it opens on this tank, or the few words for why there is nothing for it to do. */
   start(state: SimulationState, keeper: Keeper): S | string;
-  /** The tank it leaves: the same one where the tank does not take it. */
-  do(state: SimulationState, settings: S): SimulationState;
+  /** The tank it leaves and what it moved: the same tank where it does not take it. */
+  do(state: SimulationState, settings: S): Acted;
   refusal?(state: SimulationState, settings: S): string;
   stands?(state: SimulationState): string;
   /** `isNew` where it fits a device the tank does not have. */
@@ -46,17 +46,17 @@ export interface Hand<S extends object = object> {
 export const hand = <S extends object>(made: Hand<S>): Hand => made;
 
 /** Actions one after another, and none of them where the tank turns one down. */
-export function actAll(state: SimulationState, actions: readonly Action[]): SimulationState {
-  let next = state;
+export function actAll(state: SimulationState, actions: readonly Action[]): Acted {
+  let next = unmoved(state);
   for (const action of actions) {
-    const result = applyAction(next, action);
-    if (result.outcome === 'refused') return state;
-    next = result.state;
+    const result = applyAction(next.state, action);
+    if (result.outcome === 'refused') return unmoved(state);
+    next = andThen(next, () => result);
   }
   return next;
 }
 
-export const act = (state: SimulationState, action: Action): SimulationState => actAll(state, [action]);
+export const act = (state: SimulationState, action: Action): Acted => actAll(state, [action]);
 
 type ChoreOf<T extends Chore['type']> = Extract<Chore, { type: T }>;
 

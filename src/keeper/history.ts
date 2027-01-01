@@ -1,7 +1,7 @@
-import { headCount, type DeviceSet, type LogEntry, type PowerChange, type SimulationState } from '../simulation/index.js';
+import { headCount, type DeviceSet, type PowerChange, type SimulationState } from '../simulation/index.js';
 import { READINGS, READING_IDS, type ReadingId } from '../readings/index.js';
 import type { Chore } from './schedule.js';
-import { addTallies, tally, type Tallies } from './tallies.js';
+import { NO_TALLIES, addTallies, tally, type Tallies } from './tallies.js';
 
 /** A chore on the timeline, at the tick the keeper came to it. */
 export interface Mark {
@@ -31,7 +31,7 @@ export const emptyHistory = (): History => ({
   alive: {},
   chores: [],
   refusals: [],
-  tallies: tally([], 0),
+  tallies: NO_TALLIES,
 });
 
 function countAlive({ fish, plants, colonies }: SimulationState): Map<string, number> {
@@ -51,11 +51,11 @@ export function sampleInto(history: History, state: SimulationState): void {
 }
 
 /**
- * The tank read once, as it stands, with whatever `logs` say was just done to
- * it tallied. Joined to a run's history it opens it, or reads its last hour again.
+ * The tank read once, as it stands, with what was done to it since it stood as
+ * `before` tallied. Joined to a run's history it opens it, or reads its last hour again.
  */
-export function historyOf(state: SimulationState, logs: readonly LogEntry[] = []): History {
-  const history = { ...emptyHistory(), tallies: tally(logs, 0) };
+export function historyOf(state: SimulationState, before: SimulationState = state): History {
+  const history = { ...emptyHistory(), tallies: tally(before, state) };
   sampleInto(history, state);
   return history;
 }

@@ -1,4 +1,4 @@
-import type { LogEntry } from '../simulation/index.js';
+import type { LogEntry, SimulationState } from '../simulation/index.js';
 
 /** What a run added up to. */
 export interface Tallies {
@@ -13,16 +13,19 @@ export interface Tallies {
   foodFedG: number;
 }
 
+export const NO_TALLIES: Readonly<Tallies> = { hours: 0, deaths: 0, births: 0, alerts: 0, waterChangedL: 0, foodFedG: 0 };
+
 /** A death is a life event, not an alert, so only a warning without one counts. */
 const isAlert = ({ severity, event }: LogEntry): boolean => severity === 'warning' && event === undefined;
 
-/** `hours` of a run by what its log says happened in them. */
-export function tally(logs: readonly LogEntry[], hours: number): Tallies {
-  const tallies: Tallies = { hours, deaths: 0, births: 0, alerts: 0, waterChangedL: 0, foodFedG: 0 };
-  for (const log of logs) {
+const died = ({ deaths }: SimulationState): number => Object.values(deaths).reduce((sum, { count }) => sum + count, 0);
+
+/** A run from the tank it started on to the one it left: its deaths off the state, the rest off the lines it logged on the way. */
+export function tally(start: SimulationState, end: SimulationState): Tallies {
+  const tallies: Tallies = { ...NO_TALLIES, hours: end.tick - start.tick, deaths: died(end) - died(start) };
+  for (const log of end.logs.slice(start.logs.length)) {
     const { event, count = 1 } = log;
-    if (event === 'fish-died' || event === 'plant-died' || event === 'algae-died' || event === 'colony-died') tallies.deaths += count;
-    else if (event === 'fry-born' || event === 'eggs-hatched' || event === 'plant-propagated') tallies.births += count;
+    if (event === 'fry-born' || event === 'eggs-hatched' || event === 'plant-propagated') tallies.births += count;
     else if (event === 'water-changed') {
       const removed = log.quantities?.[0];
       if (removed?.kind === 'volume') tallies.waterChangedL += removed.liters;

@@ -1,6 +1,6 @@
 import type { ReadingId } from '../../readings/index.js';
 import { GAUGES, bandedBy, type GaugeId } from '../bands/gauges.js';
-import type { Stock } from '../run/hour.js';
+import type { CauseName, Stock, ToldCause } from '../run/hour.js';
 
 /** Where in or about the tank a flow comes from or goes to. */
 export type PlaceId =
@@ -35,7 +35,7 @@ export interface FlowSpec {
   stock: Stock;
   side: FlowSide;
   /** The causes it gathers, each with a part or for all of its parts. */
-  of: readonly string[];
+  of: readonly (ToldCause | CauseName)[];
   from: End;
   to: End;
   /** A stock the same transfers move from the other side: what leaves nitrite arrives as nitrate. */
@@ -89,7 +89,7 @@ export interface Lens {
 
 const TO_PLANTS: readonly PlaceId[] = ['plants', 'glass'];
 const BY_FILTER: readonly PlaceId[] = ['filter', 'glass'];
-const ANIMALS_BREATHE = ['fish-respiration', 'fish-digestion', 'fish-broods', 'colony-respiration', 'colony-digestion'];
+const ANIMALS_BREATHE = ['fish-respiration', 'fish-digestion', 'fish-broods', 'colony-respiration', 'colony-digestion'] as const satisfies readonly ToldCause[];
 
 const changed = (stock: Stock): FlowSpec[] => [
   { id: `${stock}-brought`, who: 'the keeper', did: 'added', tag: 'the keeper', stock, side: 'feeds', of: ['keeper'], from: ['rim'], to: { vessel: gaugeOf(stock) }, isOnce: true },
@@ -271,6 +271,7 @@ export const LENSES = {
       'food',
       'fish',
       'fry',
+      'animals_died',
       'fish_mass',
       'pest_snail_mass',
       'pest_snail_condition',

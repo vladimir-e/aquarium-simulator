@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
   applyAction,
-  coverage,
   createLog,
   createSimulation,
   liters,
@@ -76,7 +75,7 @@ describe('joining histories', () => {
   it('reads a tick both sampled as the later has it, and adds up what was done', () => {
     const before = hourly(neons, [], 3);
     const { state } = applyAction(before.state, { type: 'waterChange', amount: 0.5 });
-    const changed = joinHistory(before.history, historyOf(state, state.logs.slice(before.state.logs.length)));
+    const changed = joinHistory(before.history, historyOf(state, before.state));
 
     expect(changed.ticks).toEqual([1, 2, 3]);
     expect(changed.readings.tan).toEqual([...before.history.readings.tan.slice(0, 2), READINGS.tan.read(state)]);
@@ -121,7 +120,7 @@ describe('the last samples of a history', () => {
 });
 
 describe('tallies', () => {
-  const tallied = (...logs: LogEntry[]): Tallies => historyOf(empty, logs).tallies;
+  const tallied = (...logs: LogEntry[]): Tallies => historyOf({ ...empty, logs: [...empty.logs, ...logs] }, empty).tallies;
 
   it('counts each organism an entry accounts for, one where it names no count', () => {
     expect(
@@ -134,15 +133,23 @@ describe('tallies', () => {
   });
 
   it('counts a death as a death and not an alert, whatever died', () => {
-    expect(
-      tallied(
-        createLog(1, 'simulation', 'warning', 'A died', 'fish-died'),
-        createLog(1, 'simulation', 'warning', 'Java Fern died', 'plant-died'),
-        createLog(1, 'simulation', 'warning', 'Nerite colony died out', 'colony-died'),
-        createLog(1, 'simulation', 'warning', measured`Algae died back from ${coverage(35)} coverage`, 'algae-died'),
-        createLog(2, 'nitrogen-cycle', 'warning', 'high ammonia')
-      )
-    ).toMatchObject({ deaths: 4, alerts: 1 });
+    const { plants } = applyAction(empty, { type: 'addPlant', species: 'java_fern' }).state;
+    const stocked = applyAction(neons, { type: 'addColony', species: 'nerite', count: 5 }).state;
+    const load = { ammonia: 1e4, nitrite: 1e4, nitrate: 1e4, co2: 0 };
+    const film = { ...stocked.algae.film, condition: 0, budget: { ...stocked.algae.film.budget, structure: 5 } };
+    const doomed: SimulationState = {
+      ...stocked,
+      plants: plants.map((plant) => ({ ...plant, condition: 0, budget: { ...plant.budget, reserve: 0 } })),
+      fish: stocked.fish.map((fish) => ({ ...fish, health: 0.01, load })),
+      colonies: stocked.colonies.map((colony) => ({ ...colony, condition: 0.01, load })),
+      algae: { ...stocked.algae, film },
+      resources: { ...stocked.resources, oxygen: 0, ammonia: 1e6, kh: 0, gh: 0, light: 0 },
+    };
+    const { state, history } = hourly(doomed, [], 1);
+    expect(Object.values(state.deaths).map(({ count }) => count)).toEqual([neons.fish.length, 1, 1, 1]);
+    expect(Object.values(state.deaths).map(({ last }) => last)).toEqual([1, 1, 1, 1]);
+    expect(history.tallies.deaths).toBe(neons.fish.length + 3);
+    expect(history.tallies.alerts).toBe(state.logs.filter(({ severity, event }) => severity === 'warning' && event === undefined).length);
   });
 
   it('counts no sale and no routine entry', () => {

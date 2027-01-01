@@ -23,7 +23,7 @@ import {
 } from '../algae/index.js';
 import { bloomParams } from '../flora/params.js';
 import { remains, scaleFlora } from '../systems/flora-budget.js';
-import { applyEffects, type Effect } from '../core/effects.js';
+import { moveBy } from '../core/acts.js';
 import { createLog } from '../core/logging.js';
 import { addOrganics } from '../core/organics.js';
 import { done, idle } from './result.js';
@@ -60,7 +60,6 @@ export function scrubAlgae(state: SimulationState): ActionResult {
     }
   });
 
-  const effects: Effect[] = [{ tier: 'active', resource: 'waste', delta: addOrganics(...scrubbed), source: 'scrub' }];
   const removed = scraped.map((kind) => `${glass[kind].toFixed(1)} ${ALGAE[kind].name.toLowerCase()}`);
-  return done(applyEffects(newState, effects), `Scrubbed the glass: removed ${removed.join(', ')}`);
+  return done(moveBy('scrubAlgae', newState, { waste: addOrganics(...scrubbed) }), `Scrubbed the glass: removed ${removed.join(', ')}`);
 }

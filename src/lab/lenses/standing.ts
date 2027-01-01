@@ -1,4 +1,4 @@
-import { COLONY_SPECIES, FISH_SPECIES_DATA, isColonySpecies, type FishSpecies, type LogEvent, type SimulationState } from '../../index.js';
+import { COLONY_SPECIES, FISH_SPECIES_DATA, isColonySpecies, type FishSpecies, type Mortal, type SimulationState } from '../../index.js';
 import type { Chore, History } from '../../keeper/index.js';
 import { edgesFor, edgesOf, type Edges } from '../bands/bands.js';
 import { GAUGES, readAll, type Gauge, type GaugeId, type Reads } from '../bands/gauges.js';
@@ -31,7 +31,7 @@ interface Kindred {
   count: (state: SimulationState) => number;
   /** Its conditions, as gauges: the one a loss is told by, and any beside it. */
   gauges: readonly GaugeId[];
-  dies: LogEvent;
+  dies: Mortal;
   /** What takes the last of them out alive. */
   takenBy: { hands: readonly HandId[]; chores: readonly Chore['type'][] };
 }
@@ -43,21 +43,21 @@ const KINDS = {
     isOne: isFish,
     count: ({ fish }) => fish.length,
     gauges: ['weakestFish', 'fishCondition'],
-    dies: 'fish-died',
+    dies: 'fish',
     takenBy: { hands: ['removeFish', 'sellFry'], chores: [] },
   },
   crew: {
     isOne: isColonySpecies,
     count: ({ colonies }) => colonies.length,
     gauges: ['crawlerCondition'],
-    dies: 'colony-died',
+    dies: 'colonies',
     takenBy: { hands: ['removeColony'], chores: [] },
   },
   plants: {
     isOne: (species) => !isFish(species) && !isColonySpecies(species),
     count: ({ plants }) => plants.length,
     gauges: ['weakestPlant', 'plantCondition'],
-    dies: 'plant-died',
+    dies: 'plants',
     takenBy: { hands: ['removePlant'], chores: ['thinPlanting', 'rescape'] },
   },
 } as const satisfies Record<string, Kindred>;
@@ -80,7 +80,8 @@ function diedOut({ state, history, done }: Recorded, { dies, takenBy }: Kindred,
   const [last, gone] = [history.ticks[sample]!, history.ticks[sample + 1] ?? state.tick];
   const isTaken = done.some(({ tick, hand }) => tick === gone && takenBy.hands.includes(hand)) || history.chores.some(({ tick, type }) => tick >= last && tick < gone && takenBy.chores.includes(type));
   if (isTaken) return null;
-  return state.logs.filter(({ event, tick }) => event === dies && tick > last && tick <= gone).at(-1)?.tick ?? gone;
+  const died = state.deaths[dies].last;
+  return died !== null && died > last && died <= gone ? died : gone;
 }
 
 /** Who died out here, while the days shown still hold it, or for as long as nobody is left. */

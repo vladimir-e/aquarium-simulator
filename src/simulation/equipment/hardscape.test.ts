@@ -10,7 +10,6 @@ import {
   createHardscapeItem,
   hardscapeUpdate,
   HARDSCAPE_SURFACE,
-  HARDSCAPE_TANNINS,
   TANNIN_LEACH_RATE,
   TANNIN_PKA,
   type HardscapeItem,
@@ -19,7 +18,8 @@ import {
 } from './hardscape.js';
 import { calciteSaturation, freeCo2, getPh, totalCarbon } from '../core/carbonate.js';
 import { MW_CACO3, MW_CO2 } from '../core/chemistry.js';
-import { getDkh, getGhMass, getKhMass, getPpm } from '../resources/helpers.js';
+import { applyEffects } from '../core/effects.js';
+import { getDkh, getGhMass, getKhMass, getPpm, stockHeld } from '../resources/index.js';
 import { calculateHardscapeSlots, createSimulation, type SimulationState } from '../state.js';
 
 describe('calculateHardscapeTotalSurface', () => {
@@ -209,7 +209,7 @@ describe('tannic acid', () => {
 
   it('cannot overshoot in an hour, however much wood', () => {
     const { acid } = scapeHour(soft(0), pieces('driftwood', 1000));
-    expect(getPh(after(soft(0), { dissolved: 0, acid, leached: 0 }))).toBeGreaterThan(3);
+    expect(getPh(after(soft(0), { dissolved: 0, acid }))).toBeGreaterThan(3);
   });
 });
 
@@ -249,7 +249,7 @@ describe('hardscapeUpdate', () => {
 
   const khDelta = (state: SimulationState): number =>
     hardscapeUpdate(state)
-      .effects.filter((effect) => effect.resource === 'kh')
+      .filter((effect) => effect.resource === 'kh')
       .reduce((sum, effect) => sum + deltaOf(effect), 0);
 
   it('leaves KH alone in an inert scape', () => {
@@ -262,7 +262,7 @@ describe('hardscapeUpdate', () => {
   });
 
   it('dissolves calcite as one flow that adds KH and GH in equal measure', () => {
-    const { effects } = hardscapeUpdate(tank(['calcite_rock', 'calcite_rock']));
+    const effects = hardscapeUpdate(tank(['calcite_rock', 'calcite_rock']));
     const kh = effects.filter((effect) => effect.resource === 'kh');
     const gh = effects.filter((effect) => effect.resource === 'gh');
 
@@ -273,20 +273,25 @@ describe('hardscapeUpdate', () => {
   });
 
   it('leaves GH alone for driftwood: tannic acid spends carbonate, not calcium', () => {
-    expect(hardscapeUpdate(tank(['driftwood'])).effects.some((e) => e.resource === 'gh')).toBe(false);
+    expect(hardscapeUpdate(tank(['driftwood'])).some((e) => e.resource === 'gh')).toBe(false);
   });
 
-  it('draws the acid it spends out of the piece', () => {
-    const state = tank(['driftwood']);
-    const next = hardscapeUpdate(state).state;
-    const spent = HARDSCAPE_TANNINS.driftwood - next.equipment.hardscape.items[0]!.tannins;
-    expect(spent).toBeCloseTo(-khDelta(state), 10);
+  it('draws the acid it spends out of the wood, every piece giving the same share of what it has left', () => {
+    const state = produce(tank(['driftwood', 'neutral_rock', 'driftwood']), (draft) => {
+      draft.equipment.hardscape.items[0]!.tannins /= 3;
+    });
+    const next = applyEffects(state, hardscapeUpdate(state));
+    expect(stockHeld(state, 'tannins') - stockHeld(next, 'tannins')).toBeCloseTo(-khDelta(state), 10);
+
+    const [worn, rock, fresh] = next.equipment.hardscape.items.map(({ tannins }) => tannins);
+    expect(rock).toBe(0);
+    expect(worn! / fresh!).toBeCloseTo(1 / 3, 12);
   });
 
   it('does nothing in a drained tank', () => {
     const drained = produce(tank(['calcite_rock', 'driftwood']), (draft) => {
       draft.resources.water = 0;
     });
-    expect(hardscapeUpdate(drained).effects).toEqual([]);
+    expect(hardscapeUpdate(drained)).toEqual([]);
   });
 });

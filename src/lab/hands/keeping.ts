@@ -77,7 +77,7 @@ export function carryOn({ state, keeper }: Life, untilTick: number): LivedOn {
     sampleEvery: SAMPLE_EVERY,
     observe: (passed) => {
       observe(passed);
-      tallyInto(days, passed, keeperAt(passed.before));
+      tallyInto(days, passed);
       last = passed;
     },
   });

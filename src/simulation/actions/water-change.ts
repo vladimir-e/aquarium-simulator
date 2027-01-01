@@ -2,7 +2,7 @@
  * Water Change action - removes old water and replaces with fresh tap water.
  *
  * Water change affects:
- * - Nitrogen compounds: removes proportional mass (ammonia, nitrite, nitrate)
+ * - Whatever is dissolved in the water: leaves by the same share
  * - Blooms in the water column: leave with the water, by the same share
  * - Temperature: blends toward tap water temperature
  * - Dissolved gases: O2 and CO2 blend with the tap's, in balance with the room's air
@@ -12,8 +12,10 @@
  */
 
 import { produce } from 'immer';
+import { DISSOLVED_STOCKS, type KeptIn } from '../resources/index.js';
 import type { SimulationState } from '../state.js';
 import { clearPlace } from '../algae/index.js';
+import { moveTo } from '../core/acts.js';
 import { createLog, liters, logText, measured, type LogText } from '../core/logging.js';
 import { addTapWater } from '../core/blending.js';
 import { scaleOrganics } from '../core/organics.js';
@@ -25,6 +27,8 @@ import type { ActionResult, WaterChangeAction } from './types.js';
  * Runtime bounds are enforced in `waterChange` below.
  */
 export type WaterChangeAmount = number;
+
+type Dissolved = (typeof DISSOLVED_STOCKS)[number];
 
 /**
  * Perform a water change: remove old water (with dissolved compounds)
@@ -74,29 +78,15 @@ export function waterChange(
 
   const source = tapKh === undefined ? state.environment : { ...state.environment, tapKh };
 
-  const newState = produce(state, (draft) => {
-    // 1. Remove proportional dissolved compound mass
-    // Water leaving carries dissolved compounds (nitrogen + nutrients)
-    draft.resources.ammonia *= 1 - amount;
-    draft.resources.nitrite *= 1 - amount;
-    draft.resources.nitrate *= 1 - amount;
-    draft.resources.phosphate *= 1 - amount;
-    draft.resources.potassium *= 1 - amount;
-    draft.resources.iron *= 1 - amount;
-    draft.resources.oxygenOwed *= 1 - amount;
+  // The old water takes its share of all that is dissolved in it, the tap fills the tank back up, and the gravel vac pulls mulm out with the water.
+  const left = Object.fromEntries(DISSOLVED_STOCKS.map((stock) => [stock, state.resources[stock] * (1 - amount)])) as Pick<KeptIn<'water'>, Dissolved>;
+  const filled = { ...left, ...addTapWater({ ...state.resources, ...left, water: remainingWater }, source, waterAdded), water: capacity };
+  const levels = { ...filled, ...(vacuumed && { mulm: scaleOrganics(state.equipment.substrate.organicReserve, 1 - vacuum) }) };
+
+  const logged = produce(state, (draft) => {
     draft.algae = clearPlace(state, 'column', amount);
-
-    // 2. The old water takes its share of the hardness, and the tap fills the tank back up
-    const { kh, gh } = state.resources;
-    const kept = { ...state.resources, water: remainingWater, kh: kh * (1 - amount), gh: gh * (1 - amount) };
-    Object.assign(draft.resources, addTapWater(kept, source, waterAdded), { water: capacity });
-
-    // 3. The gravel vac pulls mulm out with the water
-    draft.equipment.substrate.organicReserve = scaleOrganics(draft.equipment.substrate.organicReserve, 1 - vacuum);
-
-    // 4. Log the action
     draft.logs.push(createLog(draft.tick, 'user', 'info', line(`Water change: ${percent}`), { event: 'water-changed', tapKh: source.tapKh }));
   });
 
-  return done(newState, logText(line(`Changed ${percent} water`)));
+  return done(moveTo('waterChange', logged, levels), logText(line(`Changed ${percent} water`)));
 }

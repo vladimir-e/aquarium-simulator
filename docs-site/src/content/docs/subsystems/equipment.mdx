@@ -181,9 +181,12 @@ fertiliser, and fish the day's food, in the same tick it was metered.
 Substrate carries independent per-litre properties: colony surface; an organic
 reserve, mulm rotting in place, which fresh soil brings at a lean food's 5 %
 nitrogen and Redfield's N:P and washed sand and gravel start without; a nutrient
-store; and, in aqua soil only, the hardness the bed can still take up, KH and GH
-mg for mg. That last reserve fills back only as far as the bed returns hardness
-it took.
+store; and, in aqua soil only, the hardness it has taken up, none in a fresh bag.
+Each mg the bed holds is calcium and magnesium out of the GH, and the acid they
+displaced has spent a mg of KH, so what the bed holds and either one keep their
+sum. The nutrients and the hardness are stocks like the water's, moved by
+transfers and read by a ledger: `bedNitrate`, `bedPhosphate`, `bedPotassium`,
+`bedIron` and `bedHardness`.
 
 Every bed also holds phosphate: `10` mg per litre of tank on sand, `5` on gravel,
 `200` on aqua soil, and `PHOSPHATE_PER_IRON` for each mg of iron in it. Free sites
@@ -202,11 +205,11 @@ belongs to [Plants](/subsystems/plants/#uptake).
 | Stock | Fills it | Drains it | Unit |
 |---|---|---|---|
 | `organicReserve` | A bed swap, at the new type's rate × capacity; food and waste settling in | Rot, at `ROT_RATE.mulm` — about a 10-day half-life at 25 °C; disturbance, into `waste`; the gravel vac | g, with its content |
-| `khReserve` | A bed swap: `700` mg/L × capacity of aqua soil, none for inert beds; what the bed gives back | Every mg of KH, and of GH, the bed takes out of the water | mg CaCO₃ |
+| `hardness` | What the bed takes out of the water, a mg for each of KH and GH alike; aqua soil has sites for `700` mg/L × capacity, inert beds none | What it gives back as the water softens; a bed swap, to none | mg CaCO₃ |
 | `nutrients` | A bed swap: NO₃ · PO₄ · K · Fe at `50` · `5` · `20` · `1` mg/L × capacity of aqua soil, none for inert beds; root tabs; phosphate and iron out of the water | `BED_LEAK_RATE` of what remains per tick, into the water, but for the phosphate and iron; root feeders' stores; phosphate as the water runs low of it, iron as it runs low of oxygen | mg of each |
 | `debris` | Food and waste trapped by the flow | Rot, at `ROT_RATE.debris`; snails and shrimp; a rinse, a media swap, a filter swap | g, with its content |
 | `septic` | What rots of the debris without air | The flow, next to all of it an hour; opening the filter | g, with its content |
-| `tannins` | A new driftwood piece: `1,700` mg; none for other pieces | `TANNIN_LEACH_RATE` of what remains per tick at the share the pH lets dissociate, out of `kh` | mg CaCO₃ |
+| `tannins` | A new driftwood piece: `1,700` mg; none for other pieces | `TANNIN_LEACH_RATE` of what remains per tick at the share the pH lets dissociate, out of `kh`; kept by the piece, every one giving up the same share | mg CaCO₃ |
 | `dosedToday` | Firing the dose | The midnight reset | flag |
 | `outUntil` | A [power cut](/subsystems/actions/#cutting-a-devices-power), on any device but the lid | The end of its last hour, at that tick, or a cut of 0 hours | tick |
 

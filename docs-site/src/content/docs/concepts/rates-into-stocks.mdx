@@ -19,9 +19,26 @@ The two halves never blur. A subsystem that wrote a stock would be settling the
 tank's state from inside one mechanism, and the next mechanism to touch the same
 compound would be arguing with it rather than adding to it.
 
-Every transfer is a plain value: a resource, a signed amount, and the mechanism
-that produced it. Nothing the hour does changes what the water holds by any
-other route.
+Every transfer is a plain value: a stock, a signed amount, and the mechanism
+that produced it. Nothing the hour or a keeper does changes what the water, the
+bed, the filter or the wood holds without one.
+
+## A stock is declared once
+
+Each stock has one record, and everything that deals in stocks is built from it.
+
+| The record says | What follows from it |
+|---|---|
+| Its name and unit | How a ledger and the readings tell it |
+| Its bounds | What a transfer cannot take it past |
+| Where the tank keeps it — with the water, in the bed, in the filter, in the wood | Where a transfer lands, and the shape of the saved state |
+| Whether it is organic, and whether that hangs in the water, lies where it is or has rotted | Whether it moves with its carbon and nutrients, rots, settles and is strained out |
+| The nutrient it carries, if any | What counts toward that nutrient's mass, and what a feeder takes up |
+| Whether it is dissolved | What a water change carries off |
+
+What the equipment sets afresh each hour — surface, flow, air and light — is no
+stock: no transfer moves it, and it has no ledger. What is inside an organism,
+its tissue, its reserve and its gut, is the organism's own.
 
 ## Stocks hold the conserved quantity
 
@@ -86,5 +103,5 @@ genuinely a different thing.
 ## Source
 
 `src/simulation/systems/` and `src/simulation/core/` hold the rates and the
-shapes they are built from; `src/simulation/resources/` holds the stocks and
-their bounds.
+shapes they are built from; `src/simulation/resources/` holds the stocks'
+records.

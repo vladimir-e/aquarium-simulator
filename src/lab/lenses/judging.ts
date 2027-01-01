@@ -1,8 +1,9 @@
 import { getLightOutput, isPowered } from '../../index.js';
+import { READINGS } from '../../readings/index.js';
 import { severityOf, sideOut, type Edge, type Edges, type Severity, type Side } from '../bands/bands.js';
 import type { GaugeId, Reads } from '../bands/gauges.js';
 import type { Species } from '../draw/catalogue.js';
-import { DAY } from '../figures.js';
+import { DAY, total } from '../figures.js';
 import { once } from '../once.js';
 import type { LabTank } from '../terms.js';
 import { courseOf, hungerOf, reserveOf } from './condition.js';
@@ -137,14 +138,17 @@ export function swingsIn(tank: LabTank, from: number, until: number): Swing[] {
   }).sort(byGravity);
 }
 
-/** The deaths of animals on record that came with a figure as far out as this, and the tick of the last. */
+/** The deaths of animals on record that came with a figure as far out as this at the sample before, and the tick of the last, to the sample it was counted by. */
 export function deathsWith({ state, history }: LabTank, { gauge, side, edge }: Pick<Out, 'gauge' | 'side' | 'edge'>): { count: number; last: number } | null {
   const read = recordOf(gauge, history);
-  const deaths = state.logs.filter(({ event, tick }) => {
-    const sample = history.ticks.filter((each) => each <= tick).length - 1;
-    return (event === 'fish-died' || event === 'colony-died') && sample >= 0 && outOf(gauge, read(sample), { [gauge]: { [side]: edge } }) !== null;
+  const died = [...history.readings.animals_died, READINGS.animals_died.read(state)];
+  const until = [...history.ticks, state.tick];
+  const deaths = history.ticks.flatMap((_, sample) => {
+    const count = died[sample + 1]! - died[sample]!;
+    return count > 0 && outOf(gauge, read(sample), { [gauge]: { [side]: edge } }) !== null ? [{ count, by: until[sample + 1]! }] : [];
   });
-  return deaths.length > 0 ? { count: deaths.reduce((sum, { count = 1 }) => sum + count, 0), last: Math.max(...deaths.map(({ tick }) => tick)) } : null;
+  const latest = Math.max(state.deaths.fish.last ?? 0, state.deaths.colonies.last ?? 0);
+  return deaths.length > 0 ? { count: total(deaths.map(({ count }) => count)), last: Math.min(latest, deaths.at(-1)!.by) } : null;
 }
 
 /** What was out of its band in the day behind a tank, and would be for who lives here now. */

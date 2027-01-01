@@ -1,63 +1,36 @@
-/**
- * Effect system for resource modifications.
- *
- * Effects modify resources during tick processing. Bounds are fetched from
- * ResourceRegistry for consistency. Water has dynamic bounds (0 to tank.capacity).
- */
+/** Transfers of matter between stocks, and the one place they are applied. */
 
 import { produce } from 'immer';
 import type { SimulationState } from '../state.js';
-import {
-  isOrganicPool,
-  ResourceRegistry,
-  type Habitat,
-  type OrganicResourceKey,
-  type ResourceKey,
-  type ScalarResourceKey,
-} from '../resources/index.js';
-import { addOrganics, type Organics } from './organics.js';
+import { holdStock } from '../resources/held.js';
+import { isOrganicStock, stockHeld, type OrganicStock, type ScalarStock, type StockKey } from '../resources/index.js';
+import type { Caused } from './causes.js';
+import { sumOrganics, type Organics } from './organics.js';
 import { sum } from './sum.js';
-
-// Re-export ResourceKey for convenience
-export type { ResourceKey };
 
 export type EffectTier = 'immediate' | 'active' | 'passive';
 
-/** Who or where, of those that share a source: whose uptake, whose gills, which pool's rot, which habitat's nitrifiers. */
-export type EffectPart = 'plants' | 'algae' | 'fish' | 'colonies' | OrganicResourceKey | Habitat;
-
-interface EffectOn<R extends ResourceKey, D> {
+interface EffectOn<R extends StockKey, D> {
   /** Processing tier determines when this effect is applied */
   tier: EffectTier;
-  /** Which resource to modify */
+  /** The stock it moves */
   resource: R;
   /** Change amount (positive = increase, negative = decrease) */
   delta: D;
-  /** What produced this effect */
-  source: string;
-  part?: EffectPart;
 }
 
-type ScalarEffect = EffectOn<ScalarResourceKey, number>;
+type ScalarEffect = EffectOn<ScalarStock, number> & Caused;
 
-type OrganicEffect = EffectOn<OrganicResourceKey, Organics>;
+type OrganicEffect = EffectOn<OrganicStock, Organics> & Caused;
 
+/** A move of matter into or out of a stock, by what caused it. */
 export type Effect = ScalarEffect | OrganicEffect;
 
-export const isOrganicEffect = (effect: Effect): effect is OrganicEffect => isOrganicPool(effect.resource);
+export const isOrganicEffect = (effect: Effect): effect is OrganicEffect => isOrganicStock(effect.resource);
 
 const isScalarEffect = (effect: Effect): effect is ScalarEffect => !isOrganicEffect(effect);
 
-function clamp(value: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, value));
-}
-
-function bounds(tank: SimulationState, resource: ScalarResourceKey): { min: number; max: number } {
-  const { min, max } = ResourceRegistry[resource].bounds;
-  return { min, max: resource === 'water' ? tank.tank.capacity : max };
-}
-
-function byResource<R extends ResourceKey, D>(effects: readonly EffectOn<R, D>[]): Map<R, D[]> {
+function byResource<R extends StockKey, D>(effects: readonly EffectOn<R, D>[]): Map<R, D[]> {
   const deltas = new Map<R, D[]>();
   for (const { resource, delta } of effects) {
     const held = deltas.get(resource);
@@ -65,23 +38,6 @@ function byResource<R extends ResourceKey, D>(effects: readonly EffectOn<R, D>[]
     else deltas.set(resource, [delta]);
   }
   return deltas;
-}
-
-/** Organic matter where the tank holds it: food, waste and bodies in the water, mulm in the bed, debris and what rots of it in the filter. */
-export function organicPool(
-  tank: Pick<SimulationState, 'resources' | 'equipment'>,
-  pool: OrganicResourceKey
-): Organics {
-  if (pool === 'mulm') return tank.equipment.substrate.organicReserve;
-  if (pool === 'debris' || pool === 'septic') return tank.equipment.filter[pool];
-  return tank.resources[pool];
-}
-
-function addToPool(draft: SimulationState, pool: OrganicResourceKey, deltas: readonly Organics[]): void {
-  const added = addOrganics(organicPool(draft, pool), ...deltas);
-  if (pool === 'mulm') draft.equipment.substrate.organicReserve = added;
-  else if (pool === 'debris' || pool === 'septic') draft.equipment.filter[pool] = added;
-  else draft.resources[pool] = added;
 }
 
 /**
@@ -92,18 +48,17 @@ function addToPool(draft: SimulationState, pool: OrganicResourceKey, deltas: rea
  * @param state - Current simulation state
  * @param effects - Effects to apply
  */
-export function applyEffects(state: SimulationState, effects: Effect[]): SimulationState {
+export function applyEffects(state: SimulationState, effects: readonly Effect[]): SimulationState {
   if (effects.length === 0) {
     return state;
   }
 
   return produce(state, (draft) => {
     for (const [pool, deltas] of byResource(effects.filter(isOrganicEffect))) {
-      addToPool(draft, pool, deltas);
+      holdStock(draft, pool, sumOrganics(stockHeld(draft, pool), ...deltas));
     }
     for (const [resource, deltas] of byResource(effects.filter(isScalarEffect))) {
-      const { min, max } = bounds(draft, resource);
-      draft.resources[resource] = clamp(sum([draft.resources[resource], ...deltas]), min, max);
+      holdStock(draft, resource, sum([stockHeld(draft, resource), ...deltas]));
     }
   });
 }

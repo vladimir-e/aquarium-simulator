@@ -52,7 +52,8 @@ returns it opened up: the tank each stage left, the tank at its end, before the
 alerts, and every transfer it applied, in the order it ran — the environment, the
 equipment, the living, rot, the nitrifiers and the air's exchange among them.
 
-A transfer names its cause, and the part of it where several share one:
+A transfer names its cause, out of the one list of them the engine exports, and
+the part of it where several share one:
 
 | Cause | Its parts |
 |---|---|
@@ -61,11 +62,17 @@ A transfer names its cause, and the part of it where several share one:
 | Gill excretion | Fish, colonies |
 | Rot, the oxygen airless rot owes, settling and what the filter traps | Food, waste, bodies, mulm, filter debris — the pool it came out of |
 | Feeding, scavenging | Fish, colonies |
+| The keeper | The act: a feeding, a water change, a dose… |
 
-A **ledger** reads one stock's hour off them: what fed it and what drained it, by
-cause, closing on what the stock moved by. What no transfer carries it reads as a
-difference: what a keeper did before the hour ran has a row of its own, and so
-has what roots took from the bed.
+What passes between the bed and the water is a transfer on each side under one
+cause, so what one loses the other gains. Soil's buffer is three: the hardness the
+bed takes up leaves the water's KH and its GH alike. What roots take is the bed's
+alone.
+
+A **ledger** reads any [stock](/concepts/rates-into-stocks/#a-stock-is-declared-once)'s hour off them: what fed it and what drained it, by
+cause, closing on what the stock moved by. What a keeper did before the hour ran
+comes first among its transfers: an [act](/subsystems/actions/#what-an-act-moves)
+books what it moves as the hour does.
 
 Transfers are not kept in a history. A state holds its own draws, so the hours
 after a stored one are replayed from it, given the same acts,

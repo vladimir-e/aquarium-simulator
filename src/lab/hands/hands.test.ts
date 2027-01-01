@@ -27,11 +27,11 @@ describe('acts one after another', () => {
 
   it('carry on past one with nothing to do', () => {
     expect(applyAction(state, topOff).outcome).toBe('idle');
-    expect(actAll(state, [topOff, feed])).toEqual(applyAction(state, feed).state);
+    expect(actAll(state, [topOff, feed]).state).toEqual(applyAction(state, feed).state);
   });
 
   it('are none of them done where the tank refuses one', () => {
-    expect(actAll(state, [feed, { type: 'feed', amount: 0 }])).toBe(state);
+    expect(actAll(state, [feed, { type: 'feed', amount: 0 }]).state).toBe(state);
   });
 });
 

@@ -1,24 +1,21 @@
-import type { LedgerRow } from '../../readings/index.js';
+import type { Cause, LoneCause, PartOf } from '../../index.js';
+import type { HAND, Told, ToldCause } from '../run/hour.js';
+
+/** Words for every cause, and for each of its parts where it is never told without one. */
+type Words = { [C in LoneCause | 'keeper' | typeof HAND]: string } & { [C in Exclude<Cause, LoneCause | 'keeper'>]: Record<PartOf<C>, string> };
 
 /** What the engine calls a cause and its part, in a reader's words. */
-export const CAUSES: Record<string, string> = {
+const WHO: Words = {
   keeper: 'the keeper',
   hand: 'your hands',
-  'gill-excretion/fish': 'the fish',
-  'gill-excretion/colonies': 'the snails and shrimp',
-  'decomposition/food': 'rotting food',
-  'decomposition/waste': 'rotting waste',
-  'decomposition/carrion': 'rotting bodies',
-  'decomposition/mulm': 'rot in the bed',
-  'decomposition/debris': 'rot in the filter',
-  'nitrogen-cycle-aob/media': 'the bacteria in the filter',
-  'nitrogen-cycle-aob/surface': 'the bacteria on the glass',
-  'nitrogen-cycle-aob/bed': 'the bacteria in the bed',
-  'nitrogen-cycle-nob/media': 'the bacteria in the filter that clear nitrite',
-  'nitrogen-cycle-nob/surface': 'the bacteria on the glass that clear nitrite',
-  'nitrogen-cycle-nob/bed': 'the bacteria in the bed that clear nitrite',
-  'uptake/plants': 'the plants',
-  'uptake/algae': 'the algae',
+  'gill-excretion': { fish: 'the fish', colonies: 'the snails and shrimp' },
+  decomposition: { food: 'rotting food', waste: 'rotting waste', carrion: 'rotting bodies', mulm: 'rot in the bed', debris: 'rot in the filter' },
+  'nitrogen-cycle-aob': { media: 'the bacteria in the filter', surface: 'the bacteria on the glass', bed: 'the bacteria in the bed' },
+  'nitrogen-cycle-nob': { media: 'the bacteria in the filter that clear nitrite', surface: 'the bacteria on the glass that clear nitrite', bed: 'the bacteria in the bed that clear nitrite' },
+  'nitrogen-cycle-growth': 'bacteria growing',
+  'nitrogen-cycle-death': 'bacteria dying back',
+  'nitrogen-cycle-drift': 'bacteria settling and shedding',
+  uptake: { plants: 'the plants', algae: 'the algae' },
   photosynthesis: 'leaves in the light',
   spores: 'algae settling in',
   respiration: 'the breathing of plants and algae',
@@ -38,20 +35,17 @@ export const CAUSES: Record<string, string> = {
   'substrate-buffer': 'the soil',
   'substrate-leak': 'the bed',
   'substrate-binding': 'the bed',
+  'root-uptake': 'the roots',
   heater: 'the heater',
   'temperature-drift': 'the room',
   ato: 'the top-off',
   'auto-doser': 'the doser',
   'auto-feeder': 'the feeder',
-  'feeding/fish': 'the fish',
-  'feeding/colonies': 'the snails and shrimp',
-  'scavenging/fish': 'the fish',
-  'scavenging/colonies': 'the snails and shrimp',
+  feeding: { fish: 'the fish', colonies: 'the snails and shrimp' },
+  scavenging: { fish: 'the fish', colonies: 'the snails and shrimp' },
   grazing: 'grazing snails and shrimp',
-  'settling/food': 'food that sank',
-  'settling/waste': 'waste that sank',
-  'filter/food': 'food caught in the filter',
-  'filter/waste': 'waste caught in the filter',
+  settling: { food: 'food that sank', waste: 'waste that sank' },
+  filter: { food: 'food caught in the filter', waste: 'waste caught in the filter', debris: 'rot held in the filter' },
   'fish-metabolism': 'droppings from the fish',
   'colony-metabolism': 'droppings from snails and shrimp',
   'fish-milt': 'spawning fish',
@@ -60,32 +54,23 @@ export const CAUSES: Record<string, string> = {
   'plant-death': 'plants that died',
   'plant-shedding': 'leaves the plants shed',
   'algae-shedding': 'algae coming loose',
+  'algae-death': 'algae that died',
   'algae-settling': 'algae that sank',
   'dead-eggs': 'eggs that died',
 };
 
 /** The same as the head of a row, short enough to stand beside a chart. */
-export const ROWS: Record<string, string> = {
+export const ROWS: Words = {
   keeper: 'The keeper',
   hand: 'Your hands',
-  'gill-excretion/fish': 'Fish, at the gills',
-  'gill-excretion/colonies': 'Crew, at the gills',
-  'decomposition/food': 'Rotting food',
-  'decomposition/waste': 'Rotting waste',
-  'decomposition/carrion': 'Rotting bodies',
-  'decomposition/mulm': 'Rot in the bed',
-  'decomposition/debris': 'Rot in the filter',
-  'nitrogen-cycle-aob/media': 'Ammonia bacteria, filter',
-  'nitrogen-cycle-aob/surface': 'Ammonia bacteria, glass',
-  'nitrogen-cycle-aob/bed': 'Ammonia bacteria, bed',
-  'nitrogen-cycle-nob/media': 'Nitrite bacteria, filter',
-  'nitrogen-cycle-nob/surface': 'Nitrite bacteria, glass',
-  'nitrogen-cycle-nob/bed': 'Nitrite bacteria, bed',
+  'gill-excretion': { fish: 'Fish, at the gills', colonies: 'Crew, at the gills' },
+  decomposition: { food: 'Rotting food', waste: 'Rotting waste', carrion: 'Rotting bodies', mulm: 'Rot in the bed', debris: 'Rot in the filter' },
+  'nitrogen-cycle-aob': { media: 'Ammonia bacteria, filter', surface: 'Ammonia bacteria, glass', bed: 'Ammonia bacteria, bed' },
+  'nitrogen-cycle-nob': { media: 'Nitrite bacteria, filter', surface: 'Nitrite bacteria, glass', bed: 'Nitrite bacteria, bed' },
   'nitrogen-cycle-growth': 'Growth',
   'nitrogen-cycle-death': 'Dying back',
   'nitrogen-cycle-drift': 'Settling and shedding',
-  'uptake/plants': 'Plants, feeding',
-  'uptake/algae': 'Algae, feeding',
+  uptake: { plants: 'Plants, feeding', algae: 'Algae, feeding' },
   photosynthesis: 'Leaves in the light',
   spores: 'Algae settling in',
   respiration: 'Plants, breathing',
@@ -105,20 +90,17 @@ export const ROWS: Record<string, string> = {
   'substrate-buffer': 'The soil',
   'substrate-leak': 'Out of the bed',
   'substrate-binding': 'The bed, binding',
+  'root-uptake': 'Roots, feeding',
   heater: 'The heater',
   'temperature-drift': 'The room',
   ato: 'Automatic top-off',
   'auto-doser': 'The doser',
   'auto-feeder': 'The feeder',
-  'feeding/fish': 'Fish, eating',
-  'feeding/colonies': 'Crew, eating',
-  'scavenging/fish': 'Fish, scavenging',
-  'scavenging/colonies': 'Crew, scavenging',
+  feeding: { fish: 'Fish, eating', colonies: 'Crew, eating' },
+  scavenging: { fish: 'Fish, scavenging', colonies: 'Crew, scavenging' },
   grazing: 'Crew, grazing',
-  'settling/food': 'Food, sinking',
-  'settling/waste': 'Waste, sinking',
-  'filter/food': 'Food, caught by filter',
-  'filter/waste': 'Waste, caught by filter',
+  settling: { food: 'Food, sinking', waste: 'Waste, sinking' },
+  filter: { food: 'Food, caught by filter', waste: 'Waste, caught by filter', debris: 'Rot, held in the filter' },
   'fish-metabolism': 'Fish droppings',
   'colony-metabolism': 'Crew droppings',
   'fish-milt': 'Spawning fish',
@@ -127,15 +109,22 @@ export const ROWS: Record<string, string> = {
   'plant-death': 'Plants that died',
   'plant-shedding': 'Shed leaves',
   'algae-shedding': 'Algae coming loose',
+  'algae-death': 'Algae that died',
   'algae-settling': 'Algae, sinking',
   'dead-eggs': 'Eggs that died',
 };
 
 /** Causes that go both ways, as the head of the row they feed by: `ROWS` has them as they drain. */
-export const GIVING: Record<string, string> = {
+export const GIVING: Partial<Record<ToldCause, string>> = {
   'substrate-binding': 'The bed, letting go',
 };
 
-export const causeOf = ({ cause, part }: Pick<LedgerRow, 'cause' | 'part'>): string => (part ? `${cause}/${part}` : cause);
+function wordsFor(words: Words, { cause, part }: Told): string {
+  const said: string | Partial<Record<string, string>> = words[cause];
+  return typeof said === 'string' ? said : said[part!]!;
+}
 
-export const sayCause = (row: Pick<LedgerRow, 'cause' | 'part'>): string => CAUSES[causeOf(row)] ?? row.cause.replaceAll('-', ' ');
+export const sayCause = (told: Told): string => wordsFor(WHO, told);
+
+/** A cause as the head of its row on a side. */
+export const sayRow = (told: Told, side: 'feeds' | 'drains'): string => (side === 'feeds' && GIVING[told.cause]) || wordsFor(ROWS, told);

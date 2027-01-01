@@ -91,6 +91,7 @@ export const SETS: Partial<Record<ReadingId, (tank: LabTank) => string[]>> = {
   film: (tank) => [`${plantFood(tank.state)} to live on`, ...since(tank, 'scrubAlgae', 'scrubbed'), ...kinds(tank, (species) => isColonySpecies(species)).slice(0, 1).map((crew) => `${crew} to graze it`)],
   fish: (tank) => [...kinds(tank, isFish), ...eatenOf(tank, isFish)],
   fry: ({ state, day }) => [`${state.fish.length} fish in all`, ...eatenOf({ state, day }, isFish), state.plants.length > 0 ? `${floorSays(state)} planted to hide in` : 'no plants to hide in'],
+  animals_died: (tank) => kinds(tank, isAnimal).map((each) => `${each} living here now`),
   fish_mass: ({ state }) => {
     const heaviest = state.fish.reduce((a, b) => (fishMass(b) > fishMass(a) ? b : a));
     return [`${totalFishMass(state.fish).toFixed(1)} g between ${state.fish.length}`, `the heaviest, one of the ${drawingOf(heaviest.species).many}, ${fishMass(heaviest).toFixed(1)} g`];

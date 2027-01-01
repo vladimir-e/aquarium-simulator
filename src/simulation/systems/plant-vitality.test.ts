@@ -1,5 +1,4 @@
 import { describe, it, expect } from 'vitest';
-import { NO_ORGANICS } from '../core/organics.js';
 import {
   buildPlantStressors,
   buildPlantBenefits,
@@ -11,7 +10,7 @@ import {
 import { maxReserveDensity, repairPrice } from './reserve.js';
 import { toleranceFactor } from '../livestock/lethal.js';
 import { FLORA_STARVATION_SEVERITY, NUTRIENT_DEFICIENCY_SEVERITY, DROOP_EDGE, FLORA_REPAIR } from './flora.js';
-import { getGhMass, getMassFromPpm } from '../resources/helpers.js';
+import { emptyOf, getGhMass, getMassFromPpm } from '../resources/index.js';
 import type { Plant, Resources } from '../state.js';
 import { lightAtHeight, unitOf, type CanopyLight } from '../plants/canopy.js';
 import type { VitalityFactor } from './vitality.js';
@@ -34,6 +33,7 @@ function litDay(par: number, hours: number): number[] {
 
 function makeResources(overrides: ResourceOverrides = {}): Resources {
   return withPh({
+    ...emptyOf('water'),
     water: 100,
     temperature: 25,
     surface: 1000,
@@ -41,29 +41,13 @@ function makeResources(overrides: ResourceOverrides = {}): Resources {
     light: 40,
     lightByHour: litDay(40, 8),
     airFlow: 60,
-    food: NO_ORGANICS,
-    waste: NO_ORGANICS,
-    carrion: NO_ORGANICS,
-    oxygenOwed: 0,
-    ammonia: 0,
-    nitrite: 0,
     nitrate: getMassFromPpm(15, 100),
     phosphate: getMassFromPpm(1, 100),
     potassium: getMassFromPpm(7, 100),
     iron: getMassFromPpm(0.15, 100),
     oxygen: 8.0,
     co2: 20.0,
-    kh: 0,
     gh: getGhMass(6, 100),
-    surfaceNitrosomonas: 0,
-    surfaceComammox: 0,
-    surfaceNob: 0,
-    bedNitrosomonas: 0,
-    bedComammox: 0,
-    bedNob: 0,
-    mediaNitrosomonas: 0,
-    mediaComammox: 0,
-    mediaNob: 0,
   }, { ph: 6.8, ...overrides });
 }
 

@@ -5,8 +5,10 @@
 
 import { produce } from 'immer';
 import type { SimulationState } from '../state.js';
+import { moveBy } from '../core/acts.js';
 import { createLog } from '../core/logging.js';
-import { NUTRIENTS, type NutrientVector } from '../core/nutrients.js';
+import type { NutrientVector } from '../core/nutrients.js';
+import { BED_NUTRIENT_KEYS, STOCKS } from '../resources/index.js';
 import { done, refused } from './result.js';
 import type { ActionResult, RootTabAction } from './types.js';
 
@@ -44,10 +46,10 @@ export function rootTab(state: SimulationState, action: RootTabAction): ActionRe
   }
 
   const tabs = `${count} root tab${count === 1 ? '' : 's'}`;
-  const newState = produce(state, (draft) => {
-    for (const n of NUTRIENTS) draft.equipment.substrate.nutrients[n] += count * ROOT_TAB[n];
+  const logged = produce(state, (draft) => {
     draft.logs.push(createLog(draft.tick, 'user', 'info', `Pushed ${tabs} into the bed`));
   });
 
-  return done(newState, `Pushed ${tabs}`);
+  const pushed = Object.fromEntries(BED_NUTRIENT_KEYS.map((stock) => [stock, count * ROOT_TAB[STOCKS[stock].nutrient.of]]));
+  return done(moveBy('rootTab', logged, pushed), `Pushed ${tabs}`);
 }

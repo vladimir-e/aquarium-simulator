@@ -48,7 +48,7 @@ function isInDanger(tank: LabTank, { gauge, species }: Lead): boolean {
   return (
     tableFor(tank).concerns.some((concern) => concern.gauge === gauge && concern.species === species && concern.severity === 'alert') ||
     [...conditionsById(tank.state).keys()].some((id) => !alive.has(id) && !takenOut.has(id)) ||
-    ends.logs.some(({ event, tick }) => event === 'plant-died' && tick > tank.state.tick)
+    ends.deaths.plants.count > tank.state.deaths.plants.count
   );
 }
 

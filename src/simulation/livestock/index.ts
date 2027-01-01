@@ -23,6 +23,7 @@ import type { VitalityResult } from '../systems/vitality.js';
 import { filling, gutRoom, type Pace } from '../systems/digestion.js';
 import { serve } from '../systems/foraging.js';
 import { calculateO2Saturation } from '../core/gases.js';
+import { countDeath } from '../core/deaths.js';
 import { createLog } from '../core/logging.js';
 import { monodFactor } from '../core/kinetics.js';
 import { sum } from '../core/sum.js';
@@ -121,11 +122,11 @@ export function openLivestock(state: SimulationState): (oxygen: number) => Lives
     const embryos = state.clutches.map((clutch) => developClutch(clutch, temperature, omega));
     const developed = sum(embryos.map(({ burned }) => burned));
     const effects: Effect[] = [
-      ...poolEffect('food', scaleOrganics(addOrganics(NO_ORGANICS, ...meals.slice(0, rooms.length)), -1), 'feeding', 'fish'),
-      ...poolEffect('food', scaleOrganics(addOrganics(NO_ORGANICS, ...meals.slice(rooms.length)), -1), 'feeding', 'colonies'),
-      ...poolEffect('carrion', scaleOrganics(addOrganics(NO_ORGANICS, ...picks.slice(0, rooms.length)), -1), 'scavenging', 'fish'),
-      ...poolEffect('carrion', scaleOrganics(addOrganics(NO_ORGANICS, ...picks.slice(rooms.length)), -1), 'scavenging', 'colonies'),
-      ...poolEffect('waste', metabolism.feces, 'fish-metabolism'),
+      ...poolEffect('food', scaleOrganics(addOrganics(NO_ORGANICS, ...meals.slice(0, rooms.length)), -1), { cause: 'feeding', part: 'fish' }),
+      ...poolEffect('food', scaleOrganics(addOrganics(NO_ORGANICS, ...meals.slice(rooms.length)), -1), { cause: 'feeding', part: 'colonies' }),
+      ...poolEffect('carrion', scaleOrganics(addOrganics(NO_ORGANICS, ...picks.slice(0, rooms.length)), -1), { cause: 'scavenging', part: 'fish' }),
+      ...poolEffect('carrion', scaleOrganics(addOrganics(NO_ORGANICS, ...picks.slice(rooms.length)), -1), { cause: 'scavenging', part: 'colonies' }),
+      ...poolEffect('waste', metabolism.feces, { cause: 'fish-metabolism' }),
       ...excretionEffects(metabolism.excreted, water, 'fish-digestion', 'fish'),
       ...burnEffects(metabolism.burned, water, 'fish-respiration', 'fish'),
       ...burnEffects(developed, water, 'fish-broods', 'fish'),
@@ -164,14 +165,15 @@ export function openLivestock(state: SimulationState): (oxygen: number) => Lives
           draft.fish = fedHunters;
           draft.clutches = clutchesWithMothers(clutches, draft.fish);
           for (const fishName of health.deadFishNames) {
+            countDeath(draft, 'fish');
             draft.logs.push(createLog(draft.tick, 'simulation', 'warning', `${fishName} died`, 'fish-died'));
           }
         }),
         effects: [
           ...effects,
-          ...poolEffect('carrion', addOrganics(health.remains, ...killsLeft), 'fish-death'),
+          ...poolEffect('carrion', addOrganics(health.remains, ...killsLeft), { cause: 'fish-death' }),
           ...crowded.effects,
-          ...poolEffect('carrion', addOrganics(NO_ORGANICS, ...catchesLeft, ...catches.map(({ forfeited }) => forfeited)), 'colony-death'),
+          ...poolEffect('carrion', addOrganics(NO_ORGANICS, ...catchesLeft, ...catches.map(({ forfeited }) => forfeited)), { cause: 'colony-death' }),
         ],
         hours: metabolism.hours,
         eaten: state.fish.map((_, i) => ({ food: meals[i], carrion: picks[i] })),

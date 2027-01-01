@@ -1,16 +1,17 @@
 import { isColonySpecies } from '../../index.js';
-import type { ReadingId } from '../../readings/index.js';
+import type { Chore } from '../../keeper/index.js';
+import { ROTTING, type ReadingId } from '../../readings/index.js';
 import { DAY, capital, total, uncapital } from '../figures.js';
 import { HANDS } from '../hands/index.js';
 import { AMOUNTS, sayFigure } from '../lenses/amounts.js';
-import { GIVING, ROWS, causeOf } from '../lenses/causes.js';
+import { sayRow } from '../lenses/causes.js';
 import { limitsOf, isEdged, sayPast } from '../lenses/limits.js';
 import type { Lived } from '../lenses/condition.js';
 import { speciesHeld } from '../lenses/species.js';
 import { once } from '../once.js';
 import { HELPS, HARMS } from '../lenses/tolls.js';
-import { stepBegan, type Causes, type Tallied } from '../run/days.js';
-import { HAND, STOCKS, type Stock } from '../run/hour.js';
+import { columnsOf, stepBegan, type Causes, type DeedName, type Entered, type Tallied } from '../run/days.js';
+import { HAND, TOLD_STOCKS, causeOf, toldOf, type Stock } from '../run/hour.js';
 import type { HandId, LabTank } from '../terms.js';
 import { isAnimal, type Species } from '../draw/catalogue.js';
 
@@ -25,7 +26,7 @@ export const HOLDS: Partial<Record<ReadingId, readonly Tallied[]>> = {
   bodies: ['carrion'],
   mulm: ['mulm'],
   debris: ['debris'],
-  rotting: ['food', 'waste', 'mulm', 'debris'],
+  rotting: ROTTING,
   aob: ['nitrosomonas', 'comammox'],
   nitrosomonas: ['nitrosomonas'],
   comammox: ['comammox'],
@@ -44,7 +45,7 @@ export const HOLDS: Partial<Record<ReadingId, readonly Tallied[]>> = {
   food: ['food'],
 };
 
-const isStock = (of: Tallied): of is Stock => (STOCKS as readonly string[]).includes(of);
+const isStock = (of: Tallied): of is Stock => (TOLD_STOCKS as readonly string[]).includes(of);
 
 /** Billions of cells to one of the engine's units, for the bacteria. */
 const PER_CELL = 1 / 1000;
@@ -56,7 +57,10 @@ export function unitOf(of: Tallied, liters: number): { unit: string; as?: string
   return { unit, ...(as && { as }), per: per(liters) / (by === 'day' ? DAY : 1) };
 }
 
-const DEEDS: Partial<Record<string, string>> = {
+type ActId = HandId | Chore['type'];
+
+/** What was done, where its hand's own name does not do or no hand has it. */
+const DEEDS: Partial<Record<HandId, string>> & Record<Exclude<ActId, HandId>, string> = {
   waterChange: 'Water change',
   topOff: 'Top-off',
   feed: 'Feeding',
@@ -69,22 +73,24 @@ const DEEDS: Partial<Record<string, string>> = {
   trimPlants: 'Trim',
   thinPlanting: 'Thinning',
   rescape: 'Rescape',
+  resetHardscape: 'Stone and wood reset',
+  layBed: 'New bed',
   removeBodies: 'Bodies out',
+  setDevice: 'Device change',
+  cutPower: 'Power cut',
+  setRoom: 'Room change',
+  setTap: 'Tap change',
 };
 
-const BY_YOU = `${HAND}/`;
-const BY_KEEPER = 'keeper/';
-const isDeed = (cause: string): boolean => cause.startsWith(BY_YOU) || cause.startsWith(BY_KEEPER) || cause === 'keeper' || cause === HAND;
+const isAct = (name: Entered): name is DeedName => name.startsWith(`${HAND}/`) || name.startsWith('keeper/');
+const isDeed = (name: Entered): boolean => isAct(name) || name === 'keeper' || name === HAND;
 
-/** A cause as the head of its row on a side: what a keeper did under its own name, and what you did under yours. */
-export function rowName(cause: string, side: Side = 'drains'): string {
-  const deed = (by: string): string => {
-    const act = cause.slice(by.length);
-    return DEEDS[act] ?? HANDS[act as HandId]?.name ?? act;
-  };
-  if (cause.startsWith(BY_YOU)) return `You: ${uncapital(deed(BY_YOU))}`;
-  if (cause.startsWith(BY_KEEPER)) return deed(BY_KEEPER);
-  return (side === 'feeds' && GIVING[cause]) || (ROWS[cause] ?? cause);
+/** The head of a row on a side: a cause's, what a keeper did under its own name, and what you did under yours. */
+export function rowName(name: Entered, side: Side = 'drains'): string {
+  if (!isAct(name)) return sayRow(toldOf(name), side);
+  const [by, act] = name.split('/') as [string, ActId];
+  const deed = DEEDS[act] ?? HANDS[act as HandId].name;
+  return by === HAND ? `You: ${uncapital(deed)}` : deed;
 }
 
 /** One cause, or the smallest of them together, over the days shown. */
@@ -126,14 +132,14 @@ function movedBy(stocks: readonly Tallied[], { days, state }: LabTank): Record<S
   for (const of of stocks) {
     const { per } = unitOf(of, state.tank.capacity);
     for (const side of ['feeds', 'drains'] as const) {
-      for (const [cause, column] of Object.entries(days.moved[of][side])) {
+      for (const [cause, column] of columnsOf(days.moved[of][side])) {
         const into = (sides[side][cause] ??= days.ticks.map(() => 0));
         column.forEach((amount, step) => (into[step]! += amount * per));
       }
     }
   }
   if (stocks.length > 1) {
-    for (const [cause, fed] of Object.entries(sides.feeds)) {
+    for (const [cause, fed] of columnsOf(sides.feeds)) {
       const drained = sides.drains[cause];
       if (!drained) continue;
       fed.forEach((amount, step) => {
@@ -161,8 +167,8 @@ function gathered(all: Part[]): Part[] {
 }
 
 /** The hour's own pace of each cause, fed over 0. */
-function thisHoursPaces(stocks: readonly Stock[], { hour, state }: LabTank): Map<string, number> {
-  const paces = new Map<string, number>();
+function thisHoursPaces(stocks: readonly Stock[], { hour, state }: LabTank): Map<Entered, number> {
+  const paces = new Map<Entered, number>();
   if (!hour) return paces;
   for (const of of stocks) {
     const per = AMOUNTS[of].per(state.tank.capacity);
@@ -204,7 +210,7 @@ export function balanceOf(reading: ReadingId, tank: LabTank): Balance | null {
   const today = Math.max(1, recordedIn(spans));
   const side = (of: Side): Part[] =>
     gathered(
-      Object.entries(moved[of])
+      columnsOf(moved[of])
         .filter(([cause]) => !isDeed(cause))
         .map(([cause, column]) => {
           const pace = column.map((amount, step) => (amount * hours) / lasted[step]!);
@@ -212,7 +218,7 @@ export function balanceOf(reading: ReadingId, tank: LabTank): Balance | null {
         })
     );
   const deeds = (['feeds', 'drains'] as const).flatMap((of) =>
-    Object.entries(moved[of])
+    columnsOf(moved[of])
       .filter(([cause]) => isDeed(cause))
       .flatMap(([cause, column]) =>
         column.flatMap((amount, step): DeedDone[] =>

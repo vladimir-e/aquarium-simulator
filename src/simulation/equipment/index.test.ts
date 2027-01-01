@@ -195,7 +195,7 @@ describe('rescape', () => {
 
   it('lays the new bed in and takes the colony in the old one and on its top out with it', () => {
     const state = coated();
-    const swapped = rescape(state, 'sand');
+    const swapped = rescape(state, 'sand').state;
 
     expect(swapped.equipment.substrate.type).toBe('sand');
     expect(swapped.resources.bedComammox).toBe(0);
@@ -204,7 +204,7 @@ describe('rescape', () => {
 
   it('takes the floor’s share of every bloom out with the bed, keeping what the rest of its habitat holds', () => {
     const state = coated();
-    const swapped = rescape(state, 'sand');
+    const swapped = rescape(state, 'sand').state;
 
     for (const kind of ALGAE_KINDS) {
       const floor = placeShare(ALGAE[kind].habitat, 'floor', state);
@@ -216,7 +216,7 @@ describe('rescape', () => {
 
   it('leaves a bed of the same type where it is', () => {
     const state = coated();
-    expect(rescape(state, 'gravel')).toBe(state);
+    expect(rescape(state, 'gravel').state).toBe(state);
   });
 });
 
@@ -227,14 +227,14 @@ describe('swapFilter', () => {
     });
 
   it('takes the media’s colony out with the old filter and leaves the tank’s own', () => {
-    const { equipment, resources } = swapFilter(running(), 'canister');
+    const { equipment, resources } = swapFilter(running(), 'canister').state;
     expect(equipment.filter.type).toBe('canister');
     expect(resources).toMatchObject({ surfaceComammox: 1000, surfaceNob: 500, mediaNitrosomonas: 0, mediaComammox: 0, mediaNob: 0 });
   });
 
   it('settles the flow and air the new filter drives', () => {
     const state = running();
-    const swapped = swapFilter(state, 'sponge');
+    const swapped = swapFilter(state, 'sponge').state;
     const { flow, airFlow } = calculatePassiveResources(swapped);
     expect(swapped.resources).toMatchObject({ flow, airFlow });
     expect(swapped.resources.flow).not.toBe(state.resources.flow);
@@ -244,7 +244,7 @@ describe('swapFilter', () => {
 
   it('leaves a filter of the same type where it is', () => {
     const state = running();
-    expect(swapFilter(state, 'hob')).toBe(state);
+    expect(swapFilter(state, 'hob').state).toBe(state);
   });
 });
 
@@ -259,7 +259,7 @@ describe('disturbBed', () => {
       draft.equipment.substrate.organicReserve = portion(LEAN, 2);
     });
   const disturbed = (state: SimulationState, share: number): SimulationState =>
-    produce(state, (draft) => disturbBed(draft, share));
+    disturbBed(state, 'removePlant', share).state;
 
   it('moves that share of the bed’s organics into the water, its content pro rata, conserving them', () => {
     const state = settled();
@@ -314,7 +314,7 @@ describe('hardscape moves', () => {
 
   it('sets a piece sterile and grows the surface by its own', () => {
     const state = scaped();
-    const placed = placeHardscape(state, createHardscapeItem('wood', 'driftwood'));
+    const placed = placeHardscape(state, createHardscapeItem('wood', 'driftwood')).state;
 
     expect(placed.resources.surfaceComammox).toBe(1000);
     expect(placed.resources.surface).toBe(calculateSurface(placed));
@@ -323,13 +323,13 @@ describe('hardscape moves', () => {
 
   it('refuses a piece the tank has no slot for', () => {
     const full = produce(scaped(), (draft) => void (draft.tank.hardscapeSlots = 1));
-    expect(placeHardscape(full, createHardscapeItem('wood', 'driftwood'))).toBe(full);
+    expect(placeHardscape(full, createHardscapeItem('wood', 'driftwood')).state).toBe(full);
   });
 
   it('lifts a piece with its biofilm and stirs one slot of the bed', () => {
     const state = produce(scaped(), (draft) => void (draft.equipment.substrate.organicReserve = portion(LEAN, 5)));
     const stirred = calculateFloorArea(100) / state.tank.hardscapeSlots / calculateSurface(createSimulation({ tankCapacity: 100 }));
-    const lifted = liftHardscape(state, 'rock');
+    const lifted = liftHardscape(state, ['rock']).state;
 
     expect(lifted.equipment.hardscape.items).toEqual([]);
     expect(lifted.resources.surface).toBe(calculateSurface(lifted));
@@ -342,7 +342,7 @@ describe('hardscape moves', () => {
 
   it('stirs no bed on a tank with no slots', () => {
     const state = produce(scaped(), (draft) => void (draft.tank.hardscapeSlots = 0));
-    const lifted = liftHardscape(state, 'rock');
+    const lifted = liftHardscape(state, ['rock']).state;
 
     expect(Number.isFinite(lifted.resources.surfaceComammox)).toBe(true);
     expect(lifted.equipment.substrate.organicReserve).toBe(state.equipment.substrate.organicReserve);
@@ -350,7 +350,7 @@ describe('hardscape moves', () => {
 
   it('lifts nothing for an unknown id', () => {
     const state = scaped();
-    expect(liftHardscape(state, 'missing')).toBe(state);
+    expect(liftHardscape(state, ['missing']).state).toBe(state);
   });
 
   const crowded = (pieces: number, slots: number): SimulationState =>
@@ -366,7 +366,7 @@ describe('hardscape moves', () => {
   it('stirs one slot of the bed as it stood for each piece lifted together', () => {
     const state = crowded(4, 8);
     const reserve = state.equipment.substrate.organicReserve;
-    const lifted = liftHardscape(state, 'rock-0', 'rock-1', 'rock-2');
+    const lifted = liftHardscape(state, ['rock-0', 'rock-1', 'rock-2']).state;
 
     expect(lifted.equipment.hardscape.items.map((i) => i.id)).toEqual(['rock-3']);
     expect(lifted.equipment.substrate.organicReserve).toEqual(organicsCloseTo(scaleOrganics(reserve, 1 - 3 / 8)));
@@ -374,7 +374,7 @@ describe('hardscape moves', () => {
 
   it('sets every piece back fresh, stirring the whole bed they sat on', () => {
     const state = crowded(8, 8);
-    const reset = resetHardscape(state);
+    const reset = resetHardscape(state).state;
 
     expect(reset.equipment.hardscape.items).toEqual(
       state.equipment.hardscape.items.map((i) => createHardscapeItem(i.id, i.type))
@@ -389,7 +389,7 @@ describe('hardscape moves', () => {
     const state = produce(crowded(4, 8), (draft) => {
       for (const kind of ALGAE_KINDS) draft.algae[kind] = bloomAt(draft, kind, 40);
     });
-    const reset = resetHardscape(state);
+    const reset = resetHardscape(state).state;
 
     for (const kind of ALGAE_KINDS) {
       const lifted = placeShare(ALGAE[kind].habitat, 'hardscape', state);
@@ -400,7 +400,7 @@ describe('hardscape moves', () => {
 
   it('keeps every piece of a tank carrying more than its slots', () => {
     const state = crowded(5, 2);
-    expect(resetHardscape(state).equipment.hardscape.items).toHaveLength(5);
+    expect(resetHardscape(state).state.equipment.hardscape.items).toHaveLength(5);
   });
 });
 
@@ -413,7 +413,7 @@ describe('processEquipment', () => {
     });
 
     const nitrate = processEquipment(state).effects.find(
-      (effect) => effect.source === 'auto-doser' && effect.resource === 'nitrate'
+      (effect) => effect.cause === 'auto-doser' && effect.resource === 'nitrate'
     );
     expect(nitrate?.delta).toBe(2 * FERTILIZER_FORMULA.nitrate);
   });

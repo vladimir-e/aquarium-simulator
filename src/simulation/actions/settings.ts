@@ -6,7 +6,8 @@
  */
 
 import { produce } from 'immer';
-import type { LidType, SimulationState } from '../state.js';
+import { ENVIRONMENT_BOUNDS, type LidType, type SimulationState } from '../state.js';
+import { unmoved, type Acted } from '../core/acts.js';
 import { celsius, createLog, logText, measured, type LogQuantity, type LogText } from '../core/logging.js';
 import { isValidSchedule, type DailySchedule } from '../core/schedule.js';
 import {
@@ -66,10 +67,6 @@ const oneOf = <T extends string | number>(name: string, options: readonly T[], u
   reads: (value) => `${value}${unit}`,
 });
 
-/** °C water stays water between. */
-const LIQUID = [0, 100] as const;
-const degrees = (name: string): Dial<number> => within(name, '°C', LIQUID, celsius);
-
 const power: Dial<boolean> = {
   name: 'power',
   takes: (value) => typeof value === 'boolean',
@@ -95,7 +92,8 @@ const schedule: Dial<DailySchedule> = {
 const ends = (steps: readonly number[]): readonly [number, number] => [Math.min(...steps), Math.max(...steps)];
 
 const DEVICES: { [D in DeviceId]: Dials<DeviceSettings[D]> } = {
-  heater: { enabled: power, targetTemperature: degrees('target'), wattage: within('wattage', 'W', [0, Infinity]) },
+  // The target is a setpoint, not water: one past what water can be held at is a heater stuck on.
+  heater: { enabled: power, targetTemperature: within('target', '°C', [0, 100], celsius), wattage: within('wattage', 'W', [0, Infinity]) },
   lid: { type: oneOf('type', Object.keys(LID_TRANSMISSION) as LidType[]) },
   ato: { enabled: power },
   filter: { enabled: power, type: oneOf('type', FILTER_TYPES) },
@@ -110,15 +108,15 @@ const DEVICES: { [D in DeviceId]: Dials<DeviceSettings[D]> } = {
 const NAMES: Record<DeviceId, string> = { ...POWERED_NAMES, lid: 'lid' };
 
 const ROOM: Dials<RoomSettings> = {
-  roomTemperature: degrees('temperature'),
-  roomCo2: within('CO2', 'ppm', [0, 1e6]),
-  roomHumidity: within('humidity', '%', [0, 100]),
+  roomTemperature: within('temperature', '°C', ENVIRONMENT_BOUNDS.roomTemperature, celsius),
+  roomCo2: within('CO2', 'ppm', ENVIRONMENT_BOUNDS.roomCo2),
+  roomHumidity: within('humidity', '%', ENVIRONMENT_BOUNDS.roomHumidity),
 };
 
 const TAP: Dials<TapSettings> = {
-  tapWaterTemperature: degrees('temperature'),
-  tapKh: within('KH', 'dKH', [0, Infinity]),
-  tapGh: within('GH', 'dGH', [0, Infinity]),
+  tapWaterTemperature: within('temperature', '°C', ENVIRONMENT_BOUNDS.tapWaterTemperature, celsius),
+  tapKh: within('KH', 'dKH', ENVIRONMENT_BOUNDS.tapKh),
+  tapGh: within('GH', 'dGH', ENVIRONMENT_BOUNDS.tapGh),
 };
 
 /** Settings that move, each from what to what, and the line that says so. */
@@ -153,12 +151,15 @@ function turn(state: SimulationState, name: string, dials: object, was: object, 
 }
 
 /** The tank with what moved written into `place`, and on its log the line that says so. */
-function written(state: SimulationState, { changes, text }: Turn, altered: Alteration, place: (draft: SimulationState) => object): ActionResult {
+function written({ state, transfers }: Acted, { changes, text }: Turn, altered: Alteration, place: (draft: SimulationState) => object): ActionResult {
   return done(
-    produce(state, (draft) => {
-      Object.assign(place(draft), Object.fromEntries(changes.map(({ setting, to }) => [setting, to])));
-      draft.logs.push(createLog(draft.tick, 'user', 'info', text, altered));
-    }),
+    {
+      transfers,
+      state: produce(state, (draft) => {
+        Object.assign(place(draft), Object.fromEntries(changes.map(({ setting, to }) => [setting, to])));
+        draft.logs.push(createLog(draft.tick, 'user', 'info', text, altered));
+      }),
+    },
     logText(text)
   );
 }
@@ -168,14 +169,14 @@ export function setDevice(state: SimulationState, { device, settings }: SetDevic
   if (!Object.hasOwn(DEVICES, device)) return refused(state, `No such device: one of ${Object.keys(DEVICES).join(', ')}`);
   const turned = turn(state, NAMES[device], DEVICES[device], state.equipment[device], settings);
   if ('outcome' in turned) return turned;
-  const fitted = device === 'filter' ? swapFilter(state, settings.type ?? state.equipment.filter.type) : state;
+  const fitted = device === 'filter' ? swapFilter(state, settings.type ?? state.equipment.filter.type) : unmoved(state);
   const altered = { event: 'device-set', device, changes: turned.changes } as DeviceSet;
   return written(fitted, turned, altered, ({ equipment }) => equipment[device]);
 }
 
 function setAround(state: SimulationState, event: 'room-set' | 'tap-set', turned: Turn | ActionResult): ActionResult {
   if ('outcome' in turned) return turned;
-  return written(state, turned, { event, changes: turned.changes } as Alteration, ({ environment }) => environment);
+  return written(unmoved(state), turned, { event, changes: turned.changes } as Alteration, ({ environment }) => environment);
 }
 
 export const setRoom = (state: SimulationState, { settings }: SetRoomAction): ActionResult =>

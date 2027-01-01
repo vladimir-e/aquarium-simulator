@@ -4,9 +4,10 @@
 
 import { produce } from 'immer';
 import type { SimulationState } from '../state.js';
+import { moveBy } from '../core/acts.js';
 import { createLog, grams, measured } from '../core/logging.js';
-import { FoodResource } from '../resources/index.js';
-import { addOrganics, atRecipe } from '../core/organics.js';
+import { STOCKS } from '../resources/index.js';
+import { atRecipe } from '../core/organics.js';
 import { done, refused } from './result.js';
 import type { ActionResult, FeedAction } from './types.js';
 
@@ -21,10 +22,9 @@ export function feed(state: SimulationState, action: FeedAction): ActionResult {
     return refused(state, 'Cannot feed 0 or negative amount');
   }
 
-  const newState = produce(state, (draft) => {
-    draft.resources.food = addOrganics(draft.resources.food, atRecipe(amount));
+  const logged = produce(state, (draft) => {
     draft.logs.push(createLog(draft.tick, 'user', 'info', measured`Fed ${grams(amount)} of food`, 'fed'));
   });
 
-  return done(newState, `Added ${amount.toFixed(FoodResource.precision)}g of food`);
+  return done(moveBy('feed', logged, { food: atRecipe(amount) }), `Added ${STOCKS.food.format(amount)} of food`);
 }

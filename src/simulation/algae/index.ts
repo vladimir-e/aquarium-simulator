@@ -5,7 +5,8 @@
  */
 
 import type { AlgaeState, Blooms, Plant, SimulationState } from '../state.js';
-import { mapForms, mapNutrients, NUTRIENT_OF, NUTRIENTS, type FormVector, type NutrientVector } from '../core/nutrients.js';
+import { STOCKS } from '../resources/index.js';
+import { mapForms, mapNutrients, NUTRIENTS, type FormVector, type NutrientVector } from '../core/nutrients.js';
 import { calculateTankHeight } from '../core/geometry.js';
 import { lightSaturationFactor, type ThermalPace } from '../core/kinetics.js';
 import { formHalfSaturations, NUTRIENT_DEMAND, type Feeder } from '../systems/nutrients.js';
@@ -132,7 +133,7 @@ export function sporesUptake(
 ): FormVector {
   const held = floraNutrients(spores, p);
   return mapForms((f) => {
-    const n = NUTRIENT_OF[f];
+    const n = STOCKS[f].nutrient.of;
     return delivered[n] > 0 ? (uptake[f] * held[n]) / delivered[n] : 0;
   });
 }

@@ -9,10 +9,12 @@
 
 import { produce } from 'immer';
 import type { SimulationState, Plant } from '../state.js';
-import type { Effect, EffectPart } from '../core/effects.js';
+import type { Caused, LoneCause, PartOf } from '../core/causes.js';
+import type { Effect } from '../core/effects.js';
+import { countDeath } from '../core/deaths.js';
 import { coverage, createLog, measured, type Happening, type LogSeverity, type LogText } from '../core/logging.js';
-import { mapForms, mapNutrients, NUTRIENT_FORMS, NUTRIENTS, type FormVector, type NutrientForm } from '../core/nutrients.js';
-import { getPpm } from '../resources/index.js';
+import { mapForms, mapNutrients, NUTRIENT_FORMS, type FormVector, type NutrientForm } from '../core/nutrients.js';
+import { BED_NUTRIENT_KEYS, getPpm, STOCKS, type BedNutrientKey } from '../resources/index.js';
 import { PLANT_SPECIES_DATA, growthFormOf, plantTraits, type PlantSpecies } from '../plants/species.js';
 import type { PlantLight } from '../plants/canopy.js';
 import { sizeOf } from '../plants/canopy.js';
@@ -57,7 +59,7 @@ import { NO_STRESS, oxygenPace, repairAsked, totalBurned } from '../systems/rese
 import { calculateO2Saturation } from '../core/gases.js';
 import type { VitalityResult } from '../systems/vitality.js';
 import { sum } from '../core/sum.js';
-import { addOrganics, type Organics } from '../core/organics.js';
+import { addOrganics, isNoFlow, type Organics } from '../core/organics.js';
 import type { CarbonHour } from '../systems/gas-exchange.js';
 import { bloomParams, unitParams } from './params.js';
 
@@ -94,7 +96,7 @@ export interface BloomHour {
 
 export interface FloraProcessingResult {
   state: SimulationState;
-  /** Resource changes (O2, CO2, nutrients, GH, KH, waste); the bed's draw lands on the state. */
+  /** Resource changes: O2, CO2, the water's nutrients and the bed's, GH, KH, waste. */
   effects: Effect[];
   /** Each plant's vitality this tick, in the handed `state.plants` order. */
   vitalities: VitalityResult[];
@@ -112,11 +114,11 @@ export interface FloraProcessingResult {
 const sumForms = (vectors: readonly FormVector[]): FormVector =>
   mapForms((f) => sum(vectors.map((vector) => vector[f])));
 
-const moved = (resource: NutrientForm | 'oxygen' | 'co2' | 'gh' | 'kh', delta: number, source: string, part?: EffectPart): Effect[] =>
-  delta !== 0 ? [{ tier: 'active', resource, delta, source, part }] : [];
+const moved = (resource: NutrientForm | BedNutrientKey | 'oxygen' | 'co2' | 'gh' | 'kh', delta: number, by: Caused): Effect[] =>
+  delta !== 0 ? [{ tier: 'active', resource, delta, ...by }] : [];
 
-const wasted = (waste: Organics, source: string, resource: 'waste' | 'mulm' = 'waste'): Effect[] =>
-  waste.grams !== 0 ? [{ tier: 'active', resource, delta: waste, source }] : [];
+const wasted = (waste: Organics, cause: LoneCause, resource: 'waste' | 'mulm' = 'waste'): Effect[] =>
+  isNoFlow(waste) ? [] : [{ tier: 'active', resource, delta: waste, cause }];
 
 /** The gases the flora's hour runs on. */
 export interface FloraGases {
@@ -136,7 +138,7 @@ export interface FloraBreath {
 
 /** The flora's hour up to where it breathes: lit, fed, and offered its carbon. */
 export interface FloraHour {
-  /** What it takes up of the water's nutrients, hardness with them. */
+  /** What it takes up of the water's nutrients, hardness with them, and of the bed's. */
   uptake: Effect[];
   /** Its budgets on `oxygen` mg/L. */
   breathe: (oxygen: number) => FloraBreath;
@@ -240,14 +242,18 @@ export function openFlora(state: SimulationState, carbon: CarbonHour): FloraHour
   const fromBed = sumForms(taken.map(([, bed]) => bed));
   const nitrogen = nutrientsIn(sumForms([...fromWater, fromBed])).nitrate;
   const ghPerNitrogen = nitrogen > 0 ? ghDrawn(nitrogen, resources) / nitrogen : 0;
-  const uptakeBy = (part: EffectPart, drawn: FormVector, uptake: FormVector): Effect[] => [
-    ...NUTRIENT_FORMS.flatMap((f) => moved(f, -drawn[f], 'uptake', part)),
-    ...moved('gh', -ghPerNitrogen * nutrientsIn(uptake).nitrate, 'uptake', part),
-    ...moved('kh', uptakeAlkalinity(uptake), 'uptake', part),
-  ];
+  const uptakeBy = (part: PartOf<'uptake'>, drawn: FormVector, uptake: FormVector): Effect[] => {
+    const by = { cause: 'uptake', part } as const;
+    return [
+      ...NUTRIENT_FORMS.flatMap((f) => moved(f, -drawn[f], by)),
+      ...moved('gh', -ghPerNitrogen * nutrientsIn(uptake).nitrate, by),
+      ...moved('kh', uptakeAlkalinity(uptake), by),
+    ];
+  };
   const uptakeEffects = [
     ...uptakeBy('plants', plantUptake, sumForms([plantUptake, fromBed])),
     ...uptakeBy('algae', algaeUptake, algaeUptake),
+    ...BED_NUTRIENT_KEYS.flatMap((stock) => moved(stock, -fromBed[STOCKS[stock].nutrient.of], { cause: 'root-uptake' })),
   ];
 
   const budgets = flora.map(({ budget, condition, p, pace, room, stress, traits }, i) => {
@@ -272,12 +278,12 @@ export function openFlora(state: SimulationState, carbon: CarbonHour): FloraHour
     const fixed = carbonGases(sum(steps.map(({ fluxes }) => fluxes.assimilated)));
     const respired = carbonGases(sum(steps.map(({ fluxes }) => totalBurned(fluxes))));
     const gases = [
-      ...moved('co2', -getPpm(fixed.co2, waterVolume), 'photosynthesis'),
-      ...moved('oxygen', getPpm(fixed.oxygen, waterVolume), 'photosynthesis'),
-      ...moved('co2', -getPpm(landed.co2, waterVolume), 'spores'),
-      ...moved('oxygen', getPpm(landed.oxygen, waterVolume), 'spores'),
-      ...moved('co2', getPpm(respired.co2, waterVolume), 'respiration'),
-      ...moved('oxygen', -getPpm(respired.oxygen, waterVolume), 'respiration'),
+      ...moved('co2', -getPpm(fixed.co2, waterVolume), { cause: 'photosynthesis' }),
+      ...moved('oxygen', getPpm(fixed.oxygen, waterVolume), { cause: 'photosynthesis' }),
+      ...moved('co2', -getPpm(landed.co2, waterVolume), { cause: 'spores' }),
+      ...moved('oxygen', getPpm(landed.oxygen, waterVolume), { cause: 'spores' }),
+      ...moved('co2', getPpm(respired.co2, waterVolume), { cause: 'respiration' }),
+      ...moved('oxygen', -getPpm(respired.oxygen, waterVolume), { cause: 'respiration' }),
     ];
     return { gases, settle: () => settle(steps, gases) };
   };
@@ -334,7 +340,6 @@ export function openFlora(state: SimulationState, carbon: CarbonHour): FloraHour
 
     // 8. Offshoots and spores join, the survivors age a tick. An offshoot's id and vigour come off the tank's stream.
     const newState = produce(state, (draft) => {
-      for (const n of NUTRIENTS) draft.equipment.substrate.nutrients[n] -= fromBed[n];
       const log = (severity: LogSeverity, text: string | LogText, event: Happening): void => {
         draft.logs.push(createLog(draft.tick, 'simulation', severity, text, event));
       };
@@ -345,6 +350,7 @@ export function openFlora(state: SimulationState, carbon: CarbonHour): FloraHour
         const species = PLANT_SPECIES_DATA[plant.species];
         const { survivor } = plantLosses[i];
         if (survivor === null) {
+          countDeath(draft, 'plants');
           log('warning', `${species.name} died from poor conditions`, 'plant-died');
           return;
         }
@@ -368,6 +374,7 @@ export function openFlora(state: SimulationState, carbon: CarbonHour): FloraHour
         const condition = conditions[plantCount + k];
         const lost = coverageOf(steps[plantCount + k].state.structure, habitat, traits);
         if (survivor === null && bloomShows(lost)) {
+          countDeath(draft, 'blooms');
           log('warning', measured`${traits.name} died back from ${coverage(lost)} coverage`, 'algae-died');
         }
         draft.algae[kind] = landSpores(survivor === null ? null : { budget: survivor, condition }, spores[k]);

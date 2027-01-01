@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { COLONY_SPECIES, applyAction, fishLifeStage, fishSize, freeAmmoniaPpm, getDkh, getPh } from '../../index.js';
+import { COLONY_SPECIES, applyAction, fishLifeStage, fishSize, freeAmmoniaPpm, getDkh, getPh, type Mortal } from '../../index.js';
 import { PRESETS } from '../../presets/index.js';
 import { READINGS, READING_IDS, bandsFor, type ReadingId } from '../../readings/index.js';
 import { edgesOf } from '../bands/bands.js';
 import { GAUGES, GAUGE_IDS, gaugeOf, type Gauge } from '../bands/gauges.js';
 import { drawingOf } from '../draw/catalogue.js';
+import { DAY } from '../figures.js';
 import { freshTank } from '../grow/fresh.js';
 import { carryOn, lifeOf } from '../hands/keeping.js';
-import { GIVING, ROWS, causeOf } from '../lenses/causes.js';
+import { GIVING, ROWS } from '../lenses/causes.js';
 import { LENS_IDS, lensOf } from '../lenses/lenses.js';
 import { speciesHeld } from '../lenses/species.js';
-import { TALLIED } from '../run/days.js';
-import { STOCKS } from '../run/hour.js';
+import { columnsOf } from '../run/days.js';
 import { carried, handled } from '../tank/tank.js';
 import type { LabTank } from '../terms.js';
 import { BUSY, fishOf, labTankOf, tankOf } from '../testing.js';
@@ -20,7 +20,7 @@ import { HOLDS, balanceOf, unitOf, rowName, thisDay } from './balance.js';
 import { headOf, isPlace, leadsTo, lensAt, parentOf, placeOf, stretchesOf, type Place } from './places.js';
 import { figureHeight, sayNone } from './Figure.js';
 import { SETS } from './sets.js';
-import { STRETCHES, WORDS } from './words.js';
+import { STRETCHES, WORDS, sayAgainst } from './words.js';
 
 const TANKS: LabTank[] = [BUSY, labTankOf(tankOf({}, ...fishOf(3, 'neon_tetra'))), ...PRESETS.map(({ id }) => freshTank(id))];
 
@@ -81,7 +81,7 @@ describe('every reading the engine records', () => {
 
   it('is told in no engine words', () => {
     const jargon = /\b(ticks?|AOB|NOB|TAN|stocks?|transfers?|litres?|liters?|°C|presets?|simulat\w+)\b/;
-    const says = [...READING_IDS.flatMap((id) => [WORDS[id].is, WORDS[id].why, WORDS[id].against ?? '']), ...Object.values(STRETCHES).flatMap(({ about, says: told }) => [about, told]), ...Object.values(ROWS), ...Object.values(GIVING)];
+    const says = [...READING_IDS.flatMap((id) => [WORDS[id].is, WORDS[id].why, sayAgainst(id, BUSY.state)]), ...Object.values(STRETCHES).flatMap(({ about, says: told }) => [about, told]), ...Object.values(ROWS).flatMap((row) => (typeof row === 'string' ? [row] : Object.values(row))), ...Object.values(GIVING)];
     expect(says.filter((text) => jargon.test(text))).toEqual([]);
   });
 });
@@ -104,6 +104,21 @@ it('says of a reading a tank has none of who or what is missing', () => {
   const empty = tankOf({});
   const untold = READING_IDS.filter((id) => READINGS[id].read(empty) === null && absent(id).includes('water'));
   missing(untold, (id) => `A tank full of water has no '${id}', and is told it has no water: say what is missing in \`absent\`, src/lab/page/Section.tsx.`);
+});
+
+it('says how long ago the last death was, and of a single one no more than that', () => {
+  const state = tankOf({});
+  const now = state.tick + 200 * DAY;
+  const died = (kind: Mortal, count: number, hoursAgo: number): typeof state => ({ ...state, tick: now, deaths: { ...state.deaths, [kind]: { count, last: count > 0 ? now - hoursAgo : null } } });
+  for (const [reading, kinds] of [['animals_died', ['fish', 'colonies']], ['plants_died', ['plants']]] as const) {
+    for (const kind of kinds) {
+      const none = sayAgainst(reading, died(kind, 0, 0)).replace('No band here. ', '');
+      expect(sayAgainst(reading, died(kind, 1, 92 * DAY))).toBe('No band here. The one death was 92 days ago.');
+      expect(sayAgainst(reading, died(kind, 3, 5))).toBe(`No band here. The last death was 5 h ago. ${none}`);
+    }
+  }
+  const both = { ...died('fish', 1, 9), deaths: { ...state.deaths, fish: { count: 1, last: now - 9 }, colonies: { count: 1, last: now - 3 * DAY } } };
+  expect(sayAgainst('animals_died', both)).toContain('The last death was 9 h ago.');
 });
 
 it('the figures in its words that no species has are the engine’s own', () => {
@@ -142,16 +157,6 @@ it('every figure on a tank leads somewhere on the page', () => {
   for (const id of LENS_IDS) for (const { id: gauge } of lensOf(id).vessels) for (const { state } of TANKS) expect([gauge, isPlace(placeOf(gauge, state))]).toEqual([gauge, true]);
 });
 
-it('every cause has the head of its row', () => {
-  const lived = TANKS.map((tank) => carried(tank, carryOn(lifeOf(tank), tank.state.tick + 24)));
-  const causes = lived.flatMap(({ days, hour }) => [
-    ...TALLIED.flatMap((of) => [...Object.keys(days.moved[of].feeds), ...Object.keys(days.moved[of].drains)]),
-    ...STOCKS.flatMap((stock) => [...hour!.ledgers[stock].feeds, ...hour!.ledgers[stock].drains].map(causeOf)),
-  ]);
-  const bare = [...new Set(causes)].filter((cause) => rowName(cause) === cause || rowName(cause) === cause.split('/')[1]);
-  expect(bare, bare.map((cause) => `The cause '${cause}' has no name: add it to ROWS in src/lab/lenses/causes.ts.`).join('\n')).toEqual([]);
-});
-
 describe('a balance', () => {
   const sum = (column: number[]): number => column.reduce((all, amount) => all + amount, 0);
 
@@ -159,7 +164,7 @@ describe('a balance', () => {
   const recorded = (id: ReadingId, side: 'feeds' | 'drains', { days, state }: LabTank): number => {
     const stocks = HOLDS[id]!;
     const other = side === 'feeds' ? 'drains' : 'feeds';
-    const causes = [...new Set(stocks.flatMap((of) => Object.keys(days.moved[of][side])))];
+    const causes = [...new Set(stocks.flatMap((of) => columnsOf(days.moved[of][side]).map(([name]) => name)))];
     return sum(
       causes.flatMap((cause) =>
         days.ticks.map((_, step) => {
@@ -196,8 +201,8 @@ describe('a balance', () => {
   it('counts what one of its stocks hands another as neither come nor gone', () => {
     const tank = freshTank('community');
     const names = [...balanceOf('rotting', tank)!.feeds, ...balanceOf('rotting', tank)!.drains].map(({ name }) => name);
-    expect(names).not.toContain(ROWS['settling/waste']);
-    expect(balanceOf('mulm', tank)!.feeds.map(({ name }) => name)).toContain(ROWS['settling/waste']);
+    expect(names).not.toContain(rowName('settling/waste'));
+    expect(balanceOf('mulm', tank)!.feeds.map(({ name }) => name)).toContain(rowName('settling/waste'));
   });
 
   it('tells what goes by the day over the same day as its rows, and as the tank itself went', () => {

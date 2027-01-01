@@ -1,7 +1,9 @@
+import type { Acted } from '../core/acts.js';
 import type { Environment, Equipment, SimulationState } from '../state.js';
 import type { HardscapeItemSpec } from '../equipment/hardscape.js';
 import type { PoweredDevice } from '../equipment/power.js';
 import type { SubstrateType } from '../equipment/substrate.js';
+import type { KeptIn } from '../resources/index.js';
 import type { PlantSpecies } from '../plants/species.js';
 import type { FishSex, FishSpecies } from '../livestock/species.js';
 import type { ColonySpecies } from '../livestock/colonies/species.js';
@@ -167,7 +169,7 @@ export interface RemoveColonyAction extends BaseAction {
 export type DeviceId = Exclude<keyof Equipment, 'substrate' | 'hardscape'>;
 
 /** What the engine keeps on a device as it runs. */
-type KeptByEngine = 'isOn' | 'dosedToday' | 'debris' | 'septic' | 'outUntil';
+type KeptByEngine = 'isOn' | 'dosedToday' | 'outUntil' | keyof KeptIn<'filter'>;
 
 /** What a keeper can set on each device. */
 export type DeviceSettings = { [D in DeviceId]: Omit<Equipment[D], KeptByEngine> };
@@ -276,7 +278,7 @@ export type ActionOutcome = 'done' | 'idle' | 'refused';
 /**
  * Result of applying an action to simulation state.
  */
-export interface ActionResult {
+export interface ActionResult extends Acted {
   outcome: ActionOutcome;
   /** The tank after it; the very state handed in unless the outcome is `done` */
   state: SimulationState;

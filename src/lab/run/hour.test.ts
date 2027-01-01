@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { flowsOf } from '../lenses/flows.js';
 import { LENSES, LENS_IDS, lensOf } from '../lenses/lenses.js';
 import { BUSY } from '../testing.js';
-import { HAND, STOCKS, type LastHour } from './hour.js';
+import { HAND, TOLD_STOCKS, type LastHour } from './hour.js';
 import { handled } from '../tank/tank.js';
 import type { Reach } from '../terms.js';
 
@@ -12,12 +12,12 @@ const feed: Reach = { hand: 'feed', settings: { type: 'feed', amount: 0.3 } };
 const TANK = ((): typeof BUSY => {
   const { hour } = BUSY;
   const held = handled({ ...BUSY, hour }, change).hour!;
-  const ledgers = Object.fromEntries(STOCKS.map((stock) => [stock, { ...hour!.ledgers[stock], after: held.ledgers[stock].after }])) as LastHour['ledgers'];
+  const ledgers = Object.fromEntries(TOLD_STOCKS.map((stock) => [stock, { ...hour!.ledgers[stock], after: held.ledgers[stock].after }])) as LastHour['ledgers'];
   return { ...handled(BUSY, change), hour: { ...hour!, ledgers }, done: [] };
 })();
 
 const total = (rows: { amount: number }[]): number => rows.reduce((sum, { amount }) => sum + amount, 0);
-const handIn = (hour: LastHour, stock: (typeof STOCKS)[number]): number => {
+const handIn = (hour: LastHour, stock: (typeof TOLD_STOCKS)[number]): number => {
   const of = (side: 'feeds' | 'drains'): number => total(hour.ledgers[stock][side].filter(({ cause }) => cause === HAND));
   return of('feeds') - of('drains');
 };

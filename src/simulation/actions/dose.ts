@@ -4,6 +4,7 @@
 
 import { produce } from 'immer';
 import type { SimulationState } from '../state.js';
+import { moveBy } from '../core/acts.js';
 import { createLog } from '../core/logging.js';
 import type { NutrientVector } from '../core/nutrients.js';
 import { done, refused } from './result.js';
@@ -83,14 +84,7 @@ export function dose(state: SimulationState, action: DoseAction): ActionResult {
   // Calculate nutrients to add
   const nutrients = calculateDoseNutrients(amountMl);
 
-  const newState = produce(state, (draft) => {
-    // Add nutrients to resources
-    draft.resources.nitrate += nutrients.nitrate;
-    draft.resources.phosphate += nutrients.phosphate;
-    draft.resources.potassium += nutrients.potassium;
-    draft.resources.iron += nutrients.iron;
-
-    // Log the action
+  const logged = produce(state, (draft) => {
     draft.logs.push(
       createLog(
         draft.tick,
@@ -101,5 +95,5 @@ export function dose(state: SimulationState, action: DoseAction): ActionResult {
     );
   });
 
-  return done(newState, `Dosed ${amountMl.toFixed(1)}ml fertilizer`);
+  return done(moveBy('dose', logged, nutrients), `Dosed ${amountMl.toFixed(1)}ml fertilizer`);
 }

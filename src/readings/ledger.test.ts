@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { applyAction, createSimulation, tick } from '../simulation/index.js';
+import { applyAction, createSimulation, tick, type Cause } from '../simulation/index.js';
 import { ledger, passHour, replay, type LedgerRow } from './index.js';
 
 const total = (rows: readonly LedgerRow[]): number => rows.reduce((sum, { amount }) => sum + amount, 0);
-const parts = (rows: readonly LedgerRow[], cause: string): (string | undefined)[] =>
+const parts = (rows: readonly LedgerRow[], cause: Cause): (string | undefined)[] =>
   rows.filter((row) => row.cause === cause).map(({ part }) => part).sort();
 
 const start = applyAction(createSimulation({ tankCapacity: 60 }, 1), { type: 'addFish', species: 'neon_tetra' }).state;
@@ -25,7 +25,7 @@ describe('a ledger', () => {
 
   it('leaves in the open what no transfer names', () => {
     const hour = passHour(start);
-    const missing = hour.transfers.filter(({ source }) => source !== 'gill-excretion');
+    const missing = hour.transfers.filter(({ cause }) => cause !== 'gill-excretion');
     const { unaccounted } = ledger('ammonia', { ...hour, transfers: missing });
     const gills = total(ledger('ammonia', hour).feeds.filter(({ cause }) => cause === 'gill-excretion'));
     expect(unaccounted).toBeCloseTo(gills, 10);

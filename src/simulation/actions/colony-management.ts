@@ -2,6 +2,7 @@
 
 import { produce } from 'immer';
 import type { Colony, SimulationState } from '../state.js';
+import { unmoved } from '../core/acts.js';
 import { createLog } from '../core/logging.js';
 import { COLONY_SPECIES_DATA } from '../livestock/colonies/species.js';
 import { colonyMass, headCount, joinColonies, scaleColony, stockColony } from '../livestock/colonies/body.js';
@@ -21,12 +22,12 @@ export function addColony(state: SimulationState, { species, count }: AddColonyA
 
   const message = `Added ${count} ${COLONY_SPECIES_DATA[species].name}`;
   return done(
-    produce(state, (draft) => {
+    unmoved(produce(state, (draft) => {
       const at = draft.colonies.findIndex((colony) => colony.species === species);
       if (at === -1) draft.colonies.push(added);
       else draft.colonies[at] = joinColonies(state.colonies[at], added);
       draft.logs.push(createLog(draft.tick, 'user', 'info', message));
-    }),
+    })),
     message
   );
 }
@@ -39,10 +40,10 @@ export function removeColony(state: SimulationState, { species, share = 1 }: Rem
   const left = (c: Colony): Colony[] => (c.species !== species ? [c] : share < 1 ? [scaleColony(c, 1 - share)] : []);
   const message = `Removed ${Math.round(share * headCount(colony))} ${COLONY_SPECIES_DATA[species].name}`;
   return done(
-    produce(state, (draft) => {
+    unmoved(produce(state, (draft) => {
       draft.colonies = state.colonies.flatMap(left);
       draft.logs.push(createLog(draft.tick, 'user', 'info', message));
-    }),
+    })),
     message
   );
 }

@@ -1,4 +1,4 @@
-import type { SimulationState } from '../../index.js';
+import type { Acted, SimulationState } from '../../index.js';
 import type { Keeper } from '../../keeper/index.js';
 import type { HandId, Reach, VerbId } from '../terms.js';
 import { BUILDING } from './building.js';
@@ -19,8 +19,10 @@ export const MORE_VERBS: readonly { of: string; verbs: readonly VerbId[] }[] = [
   { of: 'The tank', verbs: ['placeHardscape', 'liftHardscape', 'bed', 'size'] },
 ];
 
-/** The tank a reach leaves: the same one where the tank does not take it. */
-export const reached = (state: SimulationState, { hand, settings }: Reach): SimulationState => HANDS[hand].do(state, settings);
+/** A reach laid on a tank: the tank it leaves, the same one where it is not taken, and what it moved. */
+export const laidOn = (state: SimulationState, { hand, settings }: Reach): Acted => HANDS[hand].do(state, settings);
+
+export const reached = (state: SimulationState, reach: Reach): SimulationState => laidOn(state, reach).state;
 
 /** A hand as a figure wants it laid on: as it opens, or with some of its settings its own. */
 export type Act = HandId | Reach;

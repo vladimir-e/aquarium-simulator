@@ -116,7 +116,7 @@ const ateOf = (eaten: Partial<Record<ColonyFood, Organics>>): Fare['ate'] => Obj
 
 /** The hour that opens from a tank, its keeper seeing to it first. */
 export function faredFrom(state: SimulationState, keeper: Keeper): FaredHour {
-  const opened = openKeeper(keeper)(state);
+  const opened = openKeeper(keeper)(state).state;
   const { livestock, flora } = runHour(opened);
   const fares: FaredHour['fares'] = {};
   const fared = (species: Species, id: string, result: VitalityResult, own: Pick<Fare, 'grew' | 'ate' | 'preyed'> = {}): void => {

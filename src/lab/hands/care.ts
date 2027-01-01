@@ -18,6 +18,7 @@ import {
   onTheGlass,
   shopSize,
   sizeOf,
+  type Acted,
   type Action,
   type Colony,
   type ColonySpecies,
@@ -123,7 +124,7 @@ interface Fishes {
   size: number;
 }
 
-const addFish = (state: SimulationState, { species, count, sex, size }: Fishes): SimulationState =>
+const addFish = (state: SimulationState, { species, count, sex, size }: Fishes): Acted =>
   actAll(state, Array.from({ length: count }, (): Action => ({ type: 'addFish', species, size, ...(sex && { sex }) })));
 
 interface Crew {
@@ -131,7 +132,7 @@ interface Crew {
   count: number;
 }
 
-const addColony = (state: SimulationState, { species, count }: Crew): SimulationState => act(state, { type: 'addColony', species, count });
+const addColony = (state: SimulationState, { species, count }: Crew): Acted => act(state, { type: 'addColony', species, count });
 
 /** Pinches a hand may put in at once: a tank on five times its usual food is on its way to a crash. */
 const MOST_PINCHES = 5;
@@ -316,7 +317,7 @@ export const CARE: Record<CareId, Hand> = {
     name: 'Add fish',
     start: () => ({ species: 'neon_tetra', count: 6, sex: null, size: shopSize('neon_tetra') }),
     do: addFish,
-    refusal: (state, settings) => tooMany(settings.count, (count) => addFish(state, { ...settings, count }) !== state),
+    refusal: (state, settings) => tooMany(settings.count, (count) => addFish(state, { ...settings, count }).state !== state),
     title: ({ species, count }) => `Add ${counted(species, count)}`,
     button: ({ count }) => `Put ${them(count)} in`,
     note: ({ count }) => `${count === 1 ? 'One more mouth' : `${count} more mouths`} the filter is not ready for. Its bacteria take days to catch up.`,
@@ -387,7 +388,7 @@ export const CARE: Record<CareId, Hand> = {
     name: 'Add snails or shrimp',
     start: () => ({ species: 'cherry_shrimp', count: 10 }),
     do: addColony,
-    refusal: (state, settings) => tooMany(settings.count, (count) => addColony(state, { ...settings, count }) !== state),
+    refusal: (state, settings) => tooMany(settings.count, (count) => addColony(state, { ...settings, count }).state !== state),
     title: ({ species, count }) => `Add ${counted(species, count)}`,
     button: ({ count }) => `Put ${them(count)} in`,
     note: ({ species }) =>

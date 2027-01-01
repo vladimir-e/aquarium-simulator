@@ -4,12 +4,11 @@ import { openKeeper } from '../../keeper/index.js';
 import { PRESETS } from '../../presets/index.js';
 import { ledger, passHour } from '../../readings/index.js';
 import { GAUGES } from '../bands/gauges.js';
-import { STOCKS, type LastHour } from '../run/hour.js';
+import { TOLD_STOCKS, causeOf, type LastHour, type Row } from '../run/hour.js';
 import { freshTank } from '../grow/fresh.js';
 import type { LabTank } from '../terms.js';
 import { BUSY, hourFrom } from '../testing.js';
 import { AMOUNTS } from './amounts.js';
-import { CAUSES, causeOf } from './causes.js';
 import { flowsOf, widthsOf } from './flows.js';
 import { JUDGED } from './judging.js';
 import { LENSES, LENS_IDS, lensFor, lensOf } from './lenses.js';
@@ -17,7 +16,7 @@ import { LENSES, LENS_IDS, lensFor, lensOf } from './lenses.js';
 const TANKS: LabTank[] = [BUSY, ...PRESETS.map(({ id }) => freshTank(id))];
 
 /** An hour of every tank by day and one its keeper comes in, with the ledgers read straight off the engine beside it. */
-const HOURS: { tank: LabTank; hour: LastHour; ledgerOf: (stock: (typeof STOCKS)[number]) => ReturnType<typeof ledger> }[] = TANKS.flatMap((tank) =>
+const HOURS: { tank: LabTank; hour: LastHour; ledgerOf: (stock: (typeof TOLD_STOCKS)[number]) => ReturnType<typeof ledger> }[] = TANKS.flatMap((tank) =>
   [tank.state, { ...tank.state, tick: tank.state.tick - (tank.state.tick % 24) + (tank.keeper.hour ?? 19) }].map((state) => {
     const passed = passHour(state, openKeeper(tank.keeper));
     return { tank, hour: hourFrom(state, tank.keeper), ledgerOf: (stock) => ledger(stock, passed) };
@@ -40,7 +39,7 @@ it('every figure that can be wrong is wrong in one lens', () => {
 });
 
 it('nitrogen is told by its own weight: what leaves one of its forms is what the next takes in', () => {
-  const amount = (hour: LastHour, stock: 'ammonia' | 'nitrite' | 'nitrate', side: 'feeds' | 'drains', guild: string): number =>
+  const amount = (hour: LastHour, stock: 'ammonia' | 'nitrite' | 'nitrate', side: 'feeds' | 'drains', guild: 'aob' | 'nob'): number =>
     sum(hour.ledgers[stock][side].filter(({ cause }) => cause === `nitrogen-cycle-${guild}`).map((row) => row.amount)) * AMOUNTS[stock].per(1);
   const burning = HOURS.filter(({ hour }) => amount(hour, 'nitrite', 'drains', 'nob') > 0);
   expect(burning.length).toBeGreaterThan(0);
@@ -51,11 +50,6 @@ it('nitrogen is told by its own weight: what leaves one of its forms is what the
   }
 });
 
-it('every cause has its words', () => {
-  const unknown = HOURS.flatMap(({ hour }) => STOCKS.flatMap((stock) => [...hour.ledgers[stock].feeds, ...hour.ledgers[stock].drains])).filter((row) => !(causeOf(row) in CAUSES));
-  expect([...new Set(unknown.map(causeOf))]).toEqual([]);
-});
-
 describe.each(LENS_IDS)('the %s lens', (id) => {
   const lens = lensOf(id);
 
@@ -63,7 +57,7 @@ describe.each(LENS_IDS)('the %s lens', (id) => {
     for (const { hour, ledgerOf } of HOURS) {
       const { flows, rest } = flowsOf(lens, hour);
       for (const { spec, amount } of flows) {
-        const rows = ledgerOf(spec.stock)[spec.side].filter((row) => spec.of.includes(row.cause) || spec.of.includes(causeOf(row)));
+        const rows = ledgerOf(spec.stock)[spec.side].filter((row) => spec.of.includes(row.cause) || spec.of.includes(causeOf(row as Row)));
         expect(amount).toBe(sum(rows.map((row) => row.amount)));
         expect(amount).toBeGreaterThan(0);
       }

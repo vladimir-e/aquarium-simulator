@@ -3,6 +3,7 @@ import { produce } from 'immer';
 import { applyAction } from './index.js';
 import type { Action, DeviceId } from './types.js';
 import { createSimulation, type SimulationState } from '../state.js';
+import { STOCKS } from '../resources/index.js';
 import { logText, type LogEntry } from '../core/logging.js';
 import {
   BUBBLE_RATE_OPTIONS,
@@ -120,6 +121,8 @@ describe('a setting', () => {
   });
 
   const hours = [0, 23, 1] as const;
+  const { min, max } = STOCKS.temperature.bounds;
+  const water = [min, max, 0.01] as const;
   const runs = (name: string) => (startHour: number): Action => device(name, { schedule: { startHour, duration: 8 } });
   const lasts = (name: string) => (duration: number): Action => device(name, { schedule: { startHour: 8, duration } });
   const ends = (steps: readonly number[]): [number, number, number] => [Math.min(...steps), Math.max(...steps), 0.01];
@@ -136,10 +139,10 @@ describe('a setting', () => {
     ['the doser’s hour', (startHour): Action => device('autoDoser', { startHour }), hours],
     ['the feeder’s ration', (amount): Action => device('autoFeeder', { amount }), [MIN_FEED_G, MAX_FEED_G, 0.01]],
     ['the feeder’s hour', (startHour): Action => device('autoFeeder', { startHour }), hours],
-    ['the room’s temperature', (roomTemperature): Action => ({ type: 'setRoom', settings: { roomTemperature } }), [0, 100, 0.01]],
+    ['the room’s temperature', (roomTemperature): Action => ({ type: 'setRoom', settings: { roomTemperature } }), water],
     ['the room’s CO2', (roomCo2): Action => ({ type: 'setRoom', settings: { roomCo2 } }), [0, 1e6, 0.01]],
     ['the room’s humidity', (roomHumidity): Action => ({ type: 'setRoom', settings: { roomHumidity } }), [0, 100, 0.01]],
-    ['the tap’s temperature', (tapWaterTemperature): Action => ({ type: 'setTap', settings: { tapWaterTemperature } }), [0, 100, 0.01]],
+    ['the tap’s temperature', (tapWaterTemperature): Action => ({ type: 'setTap', settings: { tapWaterTemperature } }), water],
     ['the tap’s KH', (tapKh): Action => ({ type: 'setTap', settings: { tapKh } }), [0, Number.MAX_VALUE, 0.01]],
     ['the tap’s GH', (tapGh): Action => ({ type: 'setTap', settings: { tapGh } }), [0, Number.MAX_VALUE, 0.01]],
   ])('%s goes to its edges and no further', (_, set, [low, high, over]) => {

@@ -6,25 +6,21 @@
  * Each filter type has a maximum tank capacity it can realistically handle.
  */
 
-import { NO_ORGANICS, scaleOrganics, type Organics } from '../core/organics.js';
+import { scaleOrganics, type Organics } from '../core/organics.js';
+import { emptyOf, type KeptIn } from '../resources/index.js';
 import { isPowered, type Powered } from './power.js';
 
 export type FilterType = 'sponge' | 'hob' | 'canister' | 'sump';
 
-export interface Filter extends Powered {
+export interface Filter extends Powered, KeptIn<'filter'> {
   /** Filter type determines flow and surface area */
   type: FilterType;
-  /** What the media have trapped, rotting where it sits */
-  debris: Organics;
-  /** What has rotted airless in there and no flow has carried out yet: all its carbon owes its oxygen */
-  septic: Organics;
 }
 
 export const DEFAULT_FILTER: Filter = {
   enabled: true,
   type: 'sponge',
-  debris: NO_ORGANICS,
-  septic: NO_ORGANICS,
+  ...emptyOf('filter'),
 };
 
 /** Filter types in the order a picker offers them, smallest first. */

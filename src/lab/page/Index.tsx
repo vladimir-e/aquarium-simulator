@@ -86,7 +86,7 @@ interface Row {
 /** A lens's places as its rows: what is a share of another folded under it, and what this tank has none of apart, as the counts of fish are where there are no fish. */
 function rowsOf(places: readonly Place[], tank: LabTank): { rows: Row[]; absent: Place[] } {
   const isNull = (place: Place): boolean => !isSpecies(place) && GAUGES[gaugeOf(place)].read(tank.state) === null;
-  const isAbsent = (place: Place): boolean => isNull(place) || (['fish', 'fry', 'plants', 'plant_size', 'plants_died'].includes(place) && isNull(parentOf(place)!.of) && !standingOf(tank).reads[gaugeOf(place as ReadingId)]);
+  const isAbsent = (place: Place): boolean => isNull(place) || (['fish', 'fry', 'animals_died', 'plants', 'plant_size', 'plants_died'].includes(place) && isNull(parentOf(place)!.of) && !standingOf(tank).reads[gaugeOf(place as ReadingId)]);
   const here = places.filter((place) => !isAbsent(place));
   const own = here.filter((place) => !here.includes(parentOf(place)?.of ?? place) || parentOf(place) === null);
   return { rows: own.map((place) => ({ place, under: here.filter((other) => parentOf(other)?.of === place) })), absent: places.filter(isAbsent) };

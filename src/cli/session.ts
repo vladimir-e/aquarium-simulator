@@ -14,7 +14,7 @@ import { historyOf, joinHistory, lastSamples, runForward, type History } from '.
 export const DEFAULT_SESSION_PATH = resolve(process.cwd(), '.simstate/current.json');
 
 /** Bumped when what a session keeps around its tank changes shape: its history's readings among it. */
-export const SESSION_VERSION = 6;
+export const SESSION_VERSION = 7;
 
 export interface Session {
   version: number;
@@ -77,8 +77,7 @@ const extend = (history: History, later: History): History => lastSamples(joinHi
 
 /** The session with its tank changed by hand to `state`, its last hour read again so the trace has the change. */
 export function changeSession(session: Session, state: SimulationState): Session {
-  const done = state.logs.slice(session.state.logs.length);
-  return { ...session, state, history: extend(session.history, historyOf(state, done)) };
+  return { ...session, state, history: extend(session.history, historyOf(state, session.state)) };
 }
 
 /** The session so many hours on, under no keeper. */

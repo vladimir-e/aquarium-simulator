@@ -30,6 +30,26 @@ function hourly(state: SimulationState, schedule: Schedule, days: number): Map<n
 /** The tick a keeper's chores of a day are done at. */
 const eveningOf = (day: number): number => (day - 1) * 24 + KEEPER_HOUR;
 
+it('hands over each hour with what its keeper moved, chore by chore', () => {
+  const schedule: Schedule = [
+    { every: 1, action: { type: 'feed', pinches: 1 } },
+    { every: 2, action: { type: 'waterChange', amount: 0.3 } },
+    { every: 2, action: { type: 'dose', amountMl: 1 } },
+    { every: 1, action: { type: 'dose', amountMl: 1000 } },
+    { every: 1, action: { type: 'sellFry' } },
+  ];
+  const visits: string[][] = [];
+  runForward(stocked, {
+    keeper: { schedule },
+    days: 3,
+    observe: ({ chores, transfers }) => {
+      if (chores.length > 0) visits.push(chores.map(({ type }) => type));
+      expect(chores.flatMap((chore) => chore.transfers)).toEqual(transfers.filter(({ cause }) => cause === 'keeper'));
+    },
+  });
+  expect(visits).toEqual([['feed', 'waterChange', 'dose'], ['feed'], ['feed', 'waterChange', 'dose']]);
+});
+
 describe('a schedule', () => {
   const doses = (schedule: Schedule, days: number): number[] =>
     run(tank(), schedule, { days })

@@ -58,7 +58,7 @@ describe('atoUpdate', () => {
     const waterEffect = effects.find((e) => e.resource === 'water');
     expect(waterEffect).toBeDefined();
     expect(waterEffect!.delta).toBe(10);
-    expect(waterEffect!.source).toBe('ato');
+    expect(waterEffect!.cause).toBe('ato');
     expect(waterEffect!.tier).toBe('immediate');
   });
 
@@ -112,7 +112,7 @@ describe('atoUpdate temperature blending', () => {
     const tempEffect = effects.find((e) => e.resource === 'temperature');
     expect(tempEffect).toBeDefined();
     expect(tempEffect!.delta).toBeCloseTo(-0.6, 10);
-    expect(tempEffect!.source).toBe('ato');
+    expect(tempEffect!.cause).toBe('ato');
     expect(tempEffect!.tier).toBe('immediate');
   });
 

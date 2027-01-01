@@ -49,7 +49,7 @@ describe('a device whose power is cut', () => {
 
   it('leaves the floor dark without the lamp, and an air-driven filter no bubbles', () => {
     expect([floorLight(tank) > 0, floorLight(cut(tank, 'light', 2).state)]).toEqual([true, 0]);
-    const sponged = off(swapFilter(tank, 'sponge'), 'airPump');
+    const sponged = off(swapFilter(tank, 'sponge').state, 'airPump');
     expect(calculatePassiveResources(sponged).airFlow).toBeGreaterThan(0);
     expect(calculatePassiveResources(cut(sponged, 'filter', 2).state).airFlow).toBe(0);
   });

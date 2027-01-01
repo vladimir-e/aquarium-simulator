@@ -134,9 +134,10 @@ reading a field that exists to be rewritten.
 ### The log as the tank's history
 
 Every line carries the tick it happened at, so the array is a reconstructable
-timeline of everything the tank did. It is also the only such record: the
-state is a snapshot of one hour, carrying no more past than the last day's
-light.
+timeline of everything the tank did. The rest of the state is a snapshot of one
+hour, carrying no more past than the last day's light and the count of what has
+died. Nothing in the engine or the readings is read off the log, so cutting it
+changes no figure.
 
 The array is never trimmed, so it grows for as long as the tank runs. It is part
 of the state, so a host that saves a tank keeps its history with it, or cuts it

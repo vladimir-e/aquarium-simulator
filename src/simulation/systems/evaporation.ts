@@ -65,13 +65,13 @@ export const evaporationSystem = {
     const lost = calculateEvaporation(state);
     if (lost === 0) return [];
     const left = water - lost;
-    const dried: Effect = { tier: 'immediate', resource: 'water', delta: -lost, source: 'evaporation' };
+    const dried: Effect = { tier: 'immediate', resource: 'water', delta: -lost, cause: 'evaporation' };
     if (left <= 0) return [dried];
     const carbon = (totalCarbon(co2, getDkh(kh, water)) * water) / left;
     return [
       dried,
-      { tier: 'immediate', resource: 'oxygen', delta: (oxygen * lost) / left, source: 'evaporation' },
-      { tier: 'immediate', resource: 'co2', delta: freeCo2(carbon, getDkh(kh, left)) - co2, source: 'evaporation' },
+      { tier: 'immediate', resource: 'oxygen', delta: (oxygen * lost) / left, cause: 'evaporation' },
+      { tier: 'immediate', resource: 'co2', delta: freeCo2(carbon, getDkh(kh, left)) - co2, cause: 'evaporation' },
     ];
   },
 } satisfies System;

@@ -15,9 +15,9 @@ describe('building', () => {
     const lifted = act(placed, { type: 'liftHardscape', id: 'rock' });
     expect(lifted.equipment.hardscape.items.map(({ id }) => id)).toEqual(['wood']);
     const reset = act(lifted, { type: 'resetHardscape' });
-    expect(reset.equipment).toEqual(resetHardscape(lifted).equipment);
+    expect(reset.equipment).toEqual(resetHardscape(lifted).state.equipment);
     const laid = act(reset, { type: 'layBed', bed: 'aqua_soil' });
-    expect(laid.equipment).toEqual(rescape(reset, 'aqua_soil').equipment);
+    expect(laid.equipment).toEqual(rescape(reset, 'aqua_soil').state.equipment);
     expect(laid.logs.slice(tank.logs.length)).toMatchObject([
       { event: 'hardscape-placed', pieces: [{ id: 'wood', type: 'driftwood' }] },
       { event: 'hardscape-lifted', pieces: [{ id: 'rock', type: 'neutral_rock' }] },

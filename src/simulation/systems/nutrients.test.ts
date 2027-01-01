@@ -1,5 +1,4 @@
 import { describe, it, expect } from 'vitest';
-import { NO_ORGANICS } from '../core/organics.js';
 import {
   bedPool,
   drawNutrients,
@@ -24,7 +23,6 @@ import {
   mapForms,
   mapNutrients,
   NUTRIENT_FORMS,
-  NUTRIENT_OF,
   NUTRIENTS,
   ZERO_FORMS,
   type FormVector,
@@ -33,6 +31,7 @@ import {
 import { CACO3_PER_EQUIVALENT, MW_NH3, MW_NO3, NO2_TO_NO3_MASS_RATIO } from '../core/chemistry.js';
 import { nitrify } from './nitrogen-cycle.js';
 import { monodUptake } from '../core/kinetics.js';
+import { emptyOf, STOCKS } from '../resources/index.js';
 import { createSimulation, type Resources } from '../state.js';
 import { growthFormOf, type PlantSpecies } from '../plants/species.js';
 import { mirroredPools } from '../tests/pools.js';
@@ -41,6 +40,7 @@ const WATER = 40;
 
 function resourcesAt(ppm: Partial<FormVector>): Resources {
   return {
+    ...emptyOf('water'),
     water: WATER,
     temperature: 25,
     surface: 1000,
@@ -48,26 +48,12 @@ function resourcesAt(ppm: Partial<FormVector>): Resources {
     light: 0,
     lightByHour: new Array(24).fill(0),
     airFlow: 0,
-    food: NO_ORGANICS,
-    waste: NO_ORGANICS,
-    carrion: NO_ORGANICS,
-    oxygenOwed: 0,
     ammonia: (ppm.ammonia ?? 0) * WATER,
-    nitrite: 0,
     nitrate: (ppm.nitrate ?? 0) * WATER,
     oxygen: 8,
     co2: 5,
-    kh: 0,
-    gh: 0,
-    surfaceNitrosomonas: 0,
     surfaceComammox: 1,
     surfaceNob: 1,
-    bedNitrosomonas: 0,
-    bedComammox: 0,
-    bedNob: 0,
-    mediaNitrosomonas: 0,
-    mediaComammox: 0,
-    mediaNob: 0,
     phosphate: (ppm.phosphate ?? 0) * WATER,
     potassium: (ppm.potassium ?? 0) * WATER,
     iron: (ppm.iron ?? 0) * WATER,
@@ -102,7 +88,7 @@ describe('a feeder’s half-saturations', () => {
   it('scales every form’s half-saturation by the species’ demand for the nutrient it carries', () => {
     for (const f of NUTRIENT_FORMS) {
       expect(halfSaturation('amazon_sword', f)).toBeCloseTo(
-        speciesDemand('amazon_sword')[NUTRIENT_OF[f]] * NUTRIENT_HALF_SATURATION[f],
+        speciesDemand('amazon_sword')[STOCKS[f].nutrient.of] * NUTRIENT_HALF_SATURATION[f],
         12
       );
     }

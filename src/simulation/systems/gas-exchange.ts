@@ -12,6 +12,7 @@
  * with it, and it is the whole of the carbon that adds up.
  */
 
+import type { LoneCause } from '../core/causes.js';
 import type { Effect } from '../core/effects.js';
 import type { Resources, SimulationState } from '../state.js';
 import { CM3_PER_LITER, filmVelocity, type Film } from '../core/film.js';
@@ -171,8 +172,8 @@ export const netSource = (effects: readonly Effect[]): Record<Gas, number> => {
   return { oxygen: net('oxygen'), co2: net('co2') };
 };
 
-const landed = (resource: Gas, delta: number, source: string): Effect[] =>
-  delta === 0 ? [] : [{ tier: 'passive', resource, delta, source }];
+const landed = (resource: Gas, delta: number, cause: LoneCause): Effect[] =>
+  delta === 0 ? [] : [{ tier: 'passive', resource, delta, cause }];
 
 /**
  * What crosses the surface over the hour the gases opened on, `hours`, whose

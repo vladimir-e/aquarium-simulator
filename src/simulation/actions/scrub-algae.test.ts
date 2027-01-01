@@ -30,7 +30,7 @@ describe('onTheGlass', () => {
 
   it('follows the hardscape: a piece on the bed leaves the walls a smaller share of the film', () => {
     const bare = withAlgae(80);
-    const rocked = placeHardscape(bare, createHardscapeItem('rock', 'neutral_rock'));
+    const rocked = placeHardscape(bare, createHardscapeItem('rock', 'neutral_rock')).state;
     expect(placeShare('surfaces', 'walls', rocked)).toBeLessThan(placeShare('surfaces', 'walls', bare));
     expect(onTheGlass(rocked).film / bloomCoverage(rocked, 'film')).toBeCloseTo(placeShare('surfaces', 'walls', rocked), 12);
   });
@@ -89,7 +89,7 @@ describe('scrubAlgae', () => {
   it('names where what is left lies: the places of the habitat off the glass', () => {
     const logged = (state: SimulationState): string => scrubAlgae(state).state.logs.at(-1)!.message;
     const bare = withAlgae(80);
-    const rocked = placeHardscape(bare, createHardscapeItem('rock', 'neutral_rock'));
+    const rocked = placeHardscape(bare, createHardscapeItem('rock', 'neutral_rock')).state;
 
     expect(logged(bare)).toMatch(/left on the floor$/);
     expect(logged(rocked)).toMatch(/left on the floor and the hardscape$/);

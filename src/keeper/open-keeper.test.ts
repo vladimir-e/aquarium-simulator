@@ -9,19 +9,20 @@ const schedule: Schedule = [
 ];
 
 describe('openKeeper', () => {
-  it('tells each chore with whether the tank refused it', () => {
+  it('tells each chore with what came of it, its own transfers among that', () => {
     const onChore = vi.fn();
-    openKeeper({ schedule }, onChore)(tank);
+    const { transfers } = openKeeper({ schedule }, onChore)(tank);
     expect(onChore.mock.calls).toEqual([
-      [expect.objectContaining({ tick: KEEPER_HOUR, type: 'dose' }), false],
-      [expect.objectContaining({ tick: KEEPER_HOUR, type: 'waterChange' }), true],
+      [expect.objectContaining({ tick: KEEPER_HOUR, type: 'dose' }), expect.objectContaining({ outcome: 'done', transfers })],
+      [expect.objectContaining({ tick: KEEPER_HOUR, type: 'waterChange' }), expect.objectContaining({ outcome: 'refused', transfers: [] })],
     ]);
+    expect(transfers.length).toBeGreaterThan(0);
   });
 
   it('does the same chores with nobody to tell', () => {
-    const tended = openKeeper({ schedule })(tank);
+    const { state: tended } = openKeeper({ schedule })(tank);
     expect(tended.resources.nitrate).toBeGreaterThan(tank.resources.nitrate);
-    expect(tended.resources).toEqual(openKeeper({ schedule }, vi.fn())(tank).resources);
+    expect(tended.resources).toEqual(openKeeper({ schedule }, vi.fn())(tank).state.resources);
   });
 
   it('refuses an hour no day has', () => {

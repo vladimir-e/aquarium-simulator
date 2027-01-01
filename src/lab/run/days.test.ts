@@ -1,5 +1,6 @@
+import { produce } from 'immer';
 import { describe, expect, it } from 'vitest';
-import { getDgh, getDkh, getPpm } from '../../index.js';
+import { getDgh, getDkh, getPpm, isOvergrown } from '../../index.js';
 import type { Keeper } from '../../keeper/index.js';
 import { PRESETS } from '../../presets/index.js';
 import type { ReadingId } from '../../readings/index.js';
@@ -9,7 +10,7 @@ import { carryOn, lifeOf } from '../hands/keeping.js';
 import { carried, handled } from '../tank/tank.js';
 import type { LabTank, Reach } from '../terms.js';
 import { fishOf, labTankOf, tankOf } from '../testing.js';
-import { TALLIED, stepBegan, type Causes, type Tallied } from './days.js';
+import { TALLIED, columnsOf, stepBegan, type Causes, type Tallied } from './days.js';
 import { MOVED_DAYS, SAMPLE_EVERY } from './sampling.js';
 
 /** The reading each stock of the water is recorded under, and what one of the stock comes to in it. */
@@ -95,6 +96,43 @@ describe('what fed and drained each stock, sample by sample', () => {
     if (tank.state.tick > MOVED_DAYS * DAY) expect(tank.days.ticks).toHaveLength(STEPS);
   });
 
+  it.each(PRESETS.map(({ id }) => id))('closes on %s under a keeper never done with it, and names each chore', (id) => {
+    const busy: Keeper = {
+      schedule: [
+        { every: 1, action: { type: 'feed', pinches: 1 } },
+        { every: 2, action: { type: 'waterChange', amount: 0.4, vacuum: 0.5 } },
+        { every: 2, action: { type: 'scrubAlgae' } },
+        { every: 3, action: { type: 'filterClean', water: 'tap' } },
+        { every: 4, action: { type: 'thinPlanting' } },
+        { every: 5, action: { type: 'rescape' } },
+        { every: 10, action: { type: 'layBed', bed: 'aqua_soil' } },
+        { every: 10, action: { type: 'layBed', bed: 'gravel' } },
+      ],
+    };
+    const tank = on({ ...freshTank(id), keeper: busy }, 12 * DAY);
+    closes(tank);
+    const named = new Set(Object.values(tank.days.moved).flatMap(({ feeds, drains }) => [...Object.keys(feeds), ...Object.keys(drains)]));
+    for (const chore of ['waterChange', 'layBed']) expect(named).toContain(`keeper/${chore}`);
+    if (freshTank(id).state.equipment.hardscape.items.length > 0) expect(named).toContain('keeper/rescape');
+    for (const act of ['resetHardscape', 'removePlant']) expect(named).not.toContain(`keeper/${act}`);
+  });
+
+  it('names a chore of several acts as the chore, never as the acts', () => {
+    const carpeted = tankOf(
+      { substrate: { type: 'aqua_soil' } },
+      ...Array.from({ length: 2 }, () => ({ type: 'addPlant', species: 'amazon_sword', initialSize: 40 }) as const)
+    );
+    const overgrown = produce(carpeted, (draft) => {
+      const [sword] = draft.plants;
+      while (!isOvergrown(draft)) draft.plants.push({ ...sword!, id: `sword-${draft.plants.length}` });
+    });
+    const tank = on(labTankOf(overgrown, { keeper: { schedule: [{ every: 1, action: { type: 'thinPlanting' } }] } }), DAY);
+    expect(tank.state.plants.length).toBeLessThan(overgrown.plants.length);
+    const named = Object.values(tank.days.moved).flatMap(({ feeds, drains }) => [...Object.keys(feeds), ...Object.keys(drains)]);
+    expect(named).toContain('keeper/thinPlanting');
+    expect(named).not.toContain('keeper/removePlant');
+  });
+
   it('closes after thirty hours, acts and all', () => {
     closes(on(BUILT, 24, 6, 18));
     const acts: Reach[] = [
@@ -128,7 +166,7 @@ describe('what fed and drained each stock, sample by sample', () => {
   it('is the same however the hours are run', () => {
     const [once, often] = [on(BUILT, 30), on(BUILT, 1, 1, 7, 12, 9)];
     expect(often.days.ticks).toEqual(once.days.ticks);
-    for (const [cause, column] of Object.entries(once.days.moved.oxygen.drains)) column.forEach((amount, i) => expect(Math.abs(often.days.moved.oxygen.drains[cause]![i]! - amount)).toBeLessThanOrEqual(1e-4 * amount));
+    for (const [cause, column] of columnsOf(once.days.moved.oxygen.drains)) column.forEach((amount, i) => expect(Math.abs(often.days.moved.oxygen.drains[cause]![i]! - amount)).toBeLessThanOrEqual(1e-4 * amount));
   });
 
   it('keeps no more digits of a day lived here than of one a tank came with', () => {

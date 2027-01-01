@@ -597,11 +597,11 @@ describe('cells drifting between habitats', () => {
 });
 
 describe('mintAmmonia', () => {
-  it('pairs the ammonia with an equivalent of KH per mole, on the tier and source it was minted at', () => {
-    const [ammonia, kh] = mintAmmonia(2 * MW_NH3, 'active', 'gill-excretion');
+  it('pairs the ammonia with an equivalent of KH per mole, on the tier and by the cause it was minted at', () => {
+    const [ammonia, kh] = mintAmmonia(2 * MW_NH3, 'active', { cause: 'gill-excretion', part: 'fish' });
 
-    expect(ammonia).toEqual({ tier: 'active', resource: 'ammonia', delta: 2 * MW_NH3, source: 'gill-excretion' });
-    expect(kh).toEqual({ tier: 'active', resource: 'kh', delta: 2 * CACO3_PER_EQUIVALENT, source: 'gill-excretion' });
+    expect(ammonia).toEqual({ tier: 'active', resource: 'ammonia', delta: 2 * MW_NH3, cause: 'gill-excretion', part: 'fish' });
+    expect(kh).toEqual({ tier: 'active', resource: 'kh', delta: 2 * CACO3_PER_EQUIVALENT, cause: 'gill-excretion', part: 'fish' });
   });
 });
 
@@ -1219,10 +1219,10 @@ describe('nitrification', () => {
       const effects = passive(state);
 
       const ammoniaEffect = effects.find(
-        (e) => e.resource === 'ammonia' && e.source === 'nitrogen-cycle-aob'
+        (e) => e.resource === 'ammonia' && e.cause === 'nitrogen-cycle-aob'
       );
       const nitriteEffect = effects.find(
-        (e) => e.resource === 'nitrite' && e.source === 'nitrogen-cycle-aob'
+        (e) => e.resource === 'nitrite' && e.cause === 'nitrogen-cycle-aob'
       );
 
       expect(ammoniaEffect).toBeDefined();
@@ -1236,7 +1236,7 @@ describe('nitrification', () => {
       const state = createTestState({ ammonia: ppmToMass(1.0), surfaceComammox: 100 });
       const effects = passive(state);
 
-      const ammonia = effects.find((e) => e.resource === 'ammonia' && e.source === 'nitrogen-cycle-aob');
+      const ammonia = effects.find((e) => e.resource === 'ammonia' && e.cause === 'nitrogen-cycle-aob');
       const kh = effects.filter((e) => e.resource === 'kh');
 
       expect(kh).toHaveLength(1);
@@ -1248,7 +1248,7 @@ describe('nitrification', () => {
       const effects = passive(state);
 
       const ammoniaEffect = effects.find(
-        (e) => e.resource === 'ammonia' && e.source === 'nitrogen-cycle-aob'
+        (e) => e.resource === 'ammonia' && e.cause === 'nitrogen-cycle-aob'
       );
       expect(ammoniaEffect).toBeUndefined();
     });
@@ -1260,10 +1260,10 @@ describe('nitrification', () => {
       const effects = passive(state);
 
       const nitriteEffect = effects.find(
-        (e) => e.resource === 'nitrite' && e.source === 'nitrogen-cycle-nob'
+        (e) => e.resource === 'nitrite' && e.cause === 'nitrogen-cycle-nob'
       );
       const nitrateEffect = effects.find(
-        (e) => e.resource === 'nitrate' && e.source === 'nitrogen-cycle-nob'
+        (e) => e.resource === 'nitrate' && e.cause === 'nitrogen-cycle-nob'
       );
 
       expect(nitriteEffect).toBeDefined();
@@ -1278,7 +1278,7 @@ describe('nitrification', () => {
       const effects = passive(state);
 
       const nitriteEffect = effects.find(
-        (e) => e.resource === 'nitrite' && e.source === 'nitrogen-cycle-nob'
+        (e) => e.resource === 'nitrite' && e.cause === 'nitrogen-cycle-nob'
       );
       expect(nitriteEffect).toBeUndefined();
     });
@@ -1290,16 +1290,16 @@ describe('nitrification', () => {
       passive(createTestState({ ammonia: 100, nitrite: 100, surfaceComammox: COLONY, surfaceNob: COLONY, water: 0 }));
 
     it('oxidises neither the ammonia nor the nitrite standing in it', () => {
-      expect(dry().filter((e) => e.source === 'nitrogen-cycle-aob')).toEqual([]);
-      expect(dry().filter((e) => e.source === 'nitrogen-cycle-nob')).toEqual([]);
+      expect(dry().filter((e) => e.cause === 'nitrogen-cycle-aob')).toEqual([]);
+      expect(dry().filter((e) => e.cause === 'nitrogen-cycle-nob')).toEqual([]);
     });
 
     it('grows no colony on work it did not do', () => {
-      expect(dry().filter((e) => e.source === 'nitrogen-cycle-growth')).toEqual([]);
+      expect(dry().filter((e) => e.cause === 'nitrogen-cycle-growth')).toEqual([]);
     });
 
     it('still thins both colonies — a dry bed dies off rather than waiting', () => {
-      const thinned = dry().filter((e) => e.source === 'nitrogen-cycle-death');
+      const thinned = dry().filter((e) => e.cause === 'nitrogen-cycle-death');
       expect(thinned.map((e) => e.resource)).toEqual(['surfaceComammox', 'surfaceNob']);
       for (const effect of thinned) expect(deltaOf(effect)).toBeLessThan(0);
     });
@@ -1309,7 +1309,7 @@ describe('nitrification', () => {
     const gain = (state: SimulationState, resource: ColonyKey): number =>
       sum(
         passive(state)
-          .filter((e) => e.resource === resource && ['nitrogen-cycle-growth', 'nitrogen-cycle-drift'].includes(e.source))
+          .filter((e) => e.resource === resource && ['nitrogen-cycle-growth', 'nitrogen-cycle-drift'].includes(e.cause))
           .map(deltaOf)
       );
 
@@ -1359,7 +1359,7 @@ describe('nitrification', () => {
 
     function growth(resource: ColonyKey, state: SimulationState): number | undefined {
       const effect = passive(state)
-        .find((e) => e.resource === resource && e.source === 'nitrogen-cycle-growth');
+        .find((e) => e.resource === resource && e.cause === 'nitrogen-cycle-growth');
       return effect && deltaOf(effect);
     }
 
@@ -1381,7 +1381,7 @@ describe('nitrification', () => {
 
       const effects = passive(state);
       const consumed = effects.find(
-        (e) => e.resource === 'ammonia' && e.source === 'nitrogen-cycle-aob'
+        (e) => e.resource === 'ammonia' && e.cause === 'nitrogen-cycle-aob'
       )!.delta;
 
       expect(consumed).toBeLessThan(0);
@@ -1418,7 +1418,7 @@ describe('nitrification', () => {
 
   describe('Bacteria Death (unconditional maintenance)', () => {
     const thinned = (state: SimulationState): number =>
-      deltaOf(passive(state).find((e) => e.resource === 'surfaceComammox' && e.source === 'nitrogen-cycle-death')!);
+      deltaOf(passive(state).find((e) => e.resource === 'surfaceComammox' && e.cause === 'nitrogen-cycle-death')!);
 
     it('thins the colony at the rate the oxygen the hour leaves where it sits gives it, fed or starving', () => {
       for (const ammonia of [0, ppmToMass(5)]) {
@@ -1471,7 +1471,7 @@ describe('nitrification', () => {
     it('settles cells on the media only as water reaches them', () => {
       const bare = (enabled: boolean): number =>
         passive(createSimulation({ tankCapacity: 100, filter: { enabled, type: 'canister' } }))
-          .filter((e) => e.resource === 'mediaComammox' && e.source === 'nitrogen-cycle-drift')
+          .filter((e) => e.resource === 'mediaComammox' && e.cause === 'nitrogen-cycle-drift')
           .reduce((sum, e) => sum + deltaOf(e), 0);
       expect(bare(false)).toBe(0);
       expect(bare(true)).toBeGreaterThan(0);

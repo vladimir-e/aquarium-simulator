@@ -48,7 +48,7 @@ export function grow(id: PresetId): GrownTank {
       sampleEvery: SAMPLE_EVERY,
       observe: (passed) => {
         observe(passed);
-        if (passed.after.tick > afternoon - MOVED_DAYS * DAY) tallyInto(days, passed, keeper);
+        if (passed.after.tick > afternoon - MOVED_DAYS * DAY) tallyInto(days, passed);
         last = passed;
       },
     });

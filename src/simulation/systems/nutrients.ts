@@ -21,7 +21,6 @@ import {
   FORMS_OF,
   mapForms,
   mapNutrients,
-  NUTRIENT_OF,
   NUTRIENTS,
   type FormVector,
   type NutrientVector,
@@ -30,12 +29,11 @@ import {
   alkalinityMoved,
   MW_NH3,
   MW_NO3,
-  NO3_TO_NH3_MASS_RATIO,
   PROTONS_PER_N,
 } from '../core/chemistry.js';
 import { monodFactor, monodUptake } from '../core/kinetics.js';
 import { sum } from '../core/sum.js';
-import { getMassFromPpm, getPpm } from '../resources/index.js';
+import { getMassFromPpm, getPpm, STOCKS } from '../resources/index.js';
 
 /**
  * ppm at which a full-demand plant takes each form at half its need for the
@@ -78,13 +76,7 @@ export const GH_PER_NITRATE_DRAWN = 0.28;
 export const GH_HALF_SATURATION = 1;
 
 /** mg of each form that carries a mg of its nutrient as the recipe counts it: ammonia holds nitrate's nitrogen at their weights' ratio. */
-const FORM_MASS: Readonly<FormVector> = {
-  ammonia: NO3_TO_NH3_MASS_RATIO,
-  nitrate: 1,
-  phosphate: 1,
-  potassium: 1,
-  iron: 1,
-};
+const FORM_MASS: Readonly<FormVector> = mapForms((f) => STOCKS[f].nutrient.per);
 
 /** Share of a full-demand plant's need this species has, per nutrient. */
 export function speciesDemand(species: PlantSpecies): NutrientVector {
@@ -93,7 +85,7 @@ export function speciesDemand(species: PlantSpecies): NutrientVector {
 
 /** ppm at which a feeder of this demand takes each form at half its need for the nutrient the form carries. */
 export function formHalfSaturations(demand: NutrientVector): FormVector {
-  return mapForms((f) => demand[NUTRIENT_OF[f]] * NUTRIENT_HALF_SATURATION[f]);
+  return mapForms((f) => demand[STOCKS[f].nutrient.of] * NUTRIENT_HALF_SATURATION[f]);
 }
 
 /** A stock feeders draw on: mg of each form, and the litres it reads against. */
@@ -196,7 +188,7 @@ export function drawNutrients<P extends readonly NutrientPool[]>(
     mapNutrients((n) => asked[n] * reach.reduce((total, pool) => total + FORMS_OF[n].reduce((met, f) => met + pool[i][f], 0), 0))
   );
   const uptake = requests.map(({ asked }, i) =>
-    pools.map((_, p) => mapForms((f) => asked[NUTRIENT_OF[f]] * reach[p][i][f] * FORM_MASS[f]))
+    pools.map((_, p) => mapForms((f) => asked[STOCKS[f].nutrient.of] * reach[p][i][f] * FORM_MASS[f]))
   ) as PerPool<P, FormVector>[];
   return { delivered, uptake };
 }

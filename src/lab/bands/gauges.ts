@@ -3,7 +3,7 @@ import {
   colonyParams,
   dailyLightIntegral,
   fishParams,
-  getSubstrateKhReserve,
+  hardnessSites,
   headCount,
   totalFishMass,
   wellFed,
@@ -91,8 +91,8 @@ export const GAUGES = {
     unit: '%',
     digits: 0,
     read: ({ equipment: { substrate }, tank }): number | null => {
-      const fresh = getSubstrateKhReserve(substrate.type, tank.capacity);
-      return fresh > 0 ? (100 * substrate.khReserve) / fresh : null;
+      const sites = hardnessSites(substrate.type, tank.capacity);
+      return sites > 0 ? 100 * (1 - substrate.hardness / sites) : null;
     },
   },
   temperature: reading('temp', 'Temperature', '°F', 1, fahrenheit),
@@ -121,6 +121,7 @@ export const GAUGES = {
   greenWater: reading('green_water', 'Green water', '%', 1),
   fish: reading('fish', 'Fish', '', 0),
   fry: reading('fry', 'Fry', '', 0),
+  animalsDied: reading('animals_died', 'Animals that died', '', 0),
   fishWeight: figure('Fish, together', 'g', 1, ({ fish }) => totalFishMass(fish)),
   fishSize: reading('fish_mass', 'Weight of a fish', 'g', 2),
   fishCondition: reading('fish_health', 'Fish condition', '%', 0),

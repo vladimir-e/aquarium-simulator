@@ -34,6 +34,8 @@ export {
 } from './state.js';
 export { calculateTankHeight, calculateFloorArea, calculateTankGlassSurface } from './core/geometry.js';
 
+export type { Deaths, Mortal } from './core/deaths.js';
+
 // Logging
 export type { LogEntry, LogSeverity, LogEvent, LogQuantity, LogText, QuantityFormat } from './core/logging.js';
 
@@ -87,7 +89,7 @@ export type { Toxin, ToxinVector } from './livestock/toxins.js';
 export { TOXINS } from './livestock/toxins.js';
 
 // Resources
-export type { Nitrifier, ResourceDefinition, ResourceKey } from './resources/index.js';
+export type { Held, Nitrifier, OrganicPool, OrganicStock, ScalarStock, StockKey, StockRecord } from './resources/index.js';
 export {
   AMMONIA_OXIDISERS,
   getPpm,
@@ -100,19 +102,11 @@ export {
   getKhMass,
   getDgh,
   getGhMass,
-  ResourceRegistry,
-  isOrganicPool,
-  TemperatureResource,
-  WaterResource,
-  SurfaceResource,
-  FlowResource,
-  LightResource,
-  FoodResource,
-  KhResource,
-  GhResource,
-  PhosphateResource,
-  PotassiumResource,
-  IronResource,
+  STOCKS,
+  STOCK_KEYS,
+  ORGANIC_POOLS,
+  isOrganicStock,
+  stockHeld,
 } from './resources/index.js';
 
 // Schedule
@@ -128,8 +122,10 @@ export { MW_N, MW_NH3, MW_NO2, MW_NO3 } from './core/chemistry.js';
 // Carbonate chemistry
 export { calciteSaturation, carbonatePh, getPh, inorganicCarbon, usableCarbon } from './core/carbonate.js';
 
-export type { Effect, EffectPart, EffectTier } from './core/effects.js';
-export { applyEffects, organicPool } from './core/effects.js';
+export { CAUSES, type Cause, type Caused, type LoneCause, type PartOf } from './core/causes.js';
+export type { Effect, EffectTier } from './core/effects.js';
+export { andThen, unmoved, type Acted, type MovingAct } from './core/acts.js';
+export { applyEffects } from './core/effects.js';
 export {
   NO_ORGANICS,
   addOrganics,
@@ -204,7 +200,6 @@ export {
   POWERHEAD_FLOW_RATES,
   getSubstrateSurface,
   getSubstrateOrganicReserve,
-  getSubstrateKhReserve,
   getSubstrateNutrients,
   freshSubstrate,
   replaceSubstrate,
@@ -212,6 +207,7 @@ export {
   calculateBedLeak,
   calculateIronRusted,
   calculatePhosphateExchange,
+  hardnessSites,
   phosphateSites,
   substrateUpdate,
   type SubstrateType,
@@ -219,7 +215,7 @@ export {
   DEFAULT_SUBSTRATE,
   SUBSTRATE_SURFACE_PER_LITER,
   SUBSTRATE_ORGANIC_PER_LITER,
-  SUBSTRATE_KH_RESERVE_PER_LITER,
+  SUBSTRATE_HARDNESS_SITES_PER_LITER,
   SUBSTRATE_NUTRIENTS_PER_LITER,
   SUBSTRATE_PHOSPHATE_SITES_PER_LITER,
   BUBBLE_RATE_OPTIONS,

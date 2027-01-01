@@ -16,7 +16,7 @@ describe('autoFeederUpdate', () => {
       const effects = autoFeederUpdate(tankAt(hour));
       expect(effects).toEqual(
         hour % 24 === startHour
-          ? [{ tier: 'active', resource: 'food', delta: atRecipe(0.3), source: 'auto-feeder' }]
+          ? [{ tier: 'active', resource: 'food', delta: atRecipe(0.3), cause: 'auto-feeder' }]
           : []
       );
     }
