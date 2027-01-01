@@ -35,12 +35,12 @@ beforeAll(() => {
 describe('a ledger, over two days of the community tank', () => {
   it('closes on every stock every hour', () => {
     expect(hours).toHaveLength(HOURS);
-    const moving = STOCK_KEYS.filter((stock) => {
+    const still = STOCK_KEYS.filter((stock) => {
       const ledgers = hours.map((hour) => ledger(stock, hour));
       for (const read of ledgers) expect(gap(read), stock).toBeLessThan(1e-12);
-      return ledgers.some(({ feeds, drains }) => feeds.length + drains.length > 0);
+      return ledgers.every(({ feeds, drains }) => feeds.length + drains.length === 0);
     });
-    expect(moving.length).toBeGreaterThan(STOCK_KEYS.length / 2);
+    expect(still, 'sand holds no hardness, and nothing rots airless in a filter that runs').toEqual(['bedHardness', 'septic']);
   });
 
   it('names the glass, the bed and the filter apart on nitrite, coming and going', () => {

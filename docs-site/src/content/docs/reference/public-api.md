@@ -41,6 +41,7 @@ for (let hour = 0; hour < 24; hour++) {
 | Capability | Exports of `aquarium-simulator/readings` | What it gives you |
 |---|---|---|
 | Read any figure | `READINGS`, `READING_IDS`, `Reading`, `ReadingId` | Each reading's name, unit and how it is read off a state: in the engine's units, unrounded, null where the tank has nothing to read it off — no fish, no plants, no water |
+| Know what rots | `ROTTING` | The pools the `rotting` reading adds up: all that rots but the bodies |
 | Find a bloom's | `BLOOM_READING` | The reading each kind of bloom goes by |
 | Ask whether it is cycled | `isCycled` | Whether both toxins stand under their alert lines on colonies that would hold them there, off the state and the `Hour` that `runHour` has ahead of it |
 | Judge a reading | `bandsFor`, `Band`, `Bands`, `Range`, `Household` | What a fishkeeper would accept of each reading, in its own unit: green, amber, why, and the engine's own alarm where that comes sooner. A toxin is judged by the line the engine alerts at over who lives there |

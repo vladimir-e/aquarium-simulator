@@ -15,6 +15,12 @@ describe('a stock', () => {
     expect(after! - before!).toBeCloseTo(delta, 9);
   });
 
+  it('gives no tannins to a tank with no wood left to hold them, and says so', () => {
+    const rising: Effect = { tier: 'active', resource: 'tannins', delta: 5, cause: 'driftwood-acid' };
+    expect(() => applyEffects(createSimulation({ tankCapacity: 50 }), [rising])).toThrow(RangeError);
+    expect(stockHeld(applyEffects(tank, [rising]), 'tannins')).toBeCloseTo(stockHeld(tank, 'tannins') + 5, 9);
+  });
+
   it('prints KH in degrees, 0 once acid has outrun the buffer', () => {
     expect(STOCKS.kh.format(getKhMass(4, 50), 50)).toBe('4.0 dKH');
     expect(STOCKS.kh.format(-getKhMass(4, 50), 50)).toBe('0.0 dKH');

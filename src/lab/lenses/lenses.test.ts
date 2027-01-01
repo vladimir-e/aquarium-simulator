@@ -4,7 +4,7 @@ import { openKeeper } from '../../keeper/index.js';
 import { PRESETS } from '../../presets/index.js';
 import { ledger, passHour } from '../../readings/index.js';
 import { GAUGES } from '../bands/gauges.js';
-import { STOCKS, causeOf, type LastHour, type Row } from '../run/hour.js';
+import { TOLD_STOCKS, causeOf, type LastHour, type Row } from '../run/hour.js';
 import { freshTank } from '../grow/fresh.js';
 import type { LabTank } from '../terms.js';
 import { BUSY, hourFrom } from '../testing.js';
@@ -16,7 +16,7 @@ import { LENSES, LENS_IDS, lensFor, lensOf } from './lenses.js';
 const TANKS: LabTank[] = [BUSY, ...PRESETS.map(({ id }) => freshTank(id))];
 
 /** An hour of every tank by day and one its keeper comes in, with the ledgers read straight off the engine beside it. */
-const HOURS: { tank: LabTank; hour: LastHour; ledgerOf: (stock: (typeof STOCKS)[number]) => ReturnType<typeof ledger> }[] = TANKS.flatMap((tank) =>
+const HOURS: { tank: LabTank; hour: LastHour; ledgerOf: (stock: (typeof TOLD_STOCKS)[number]) => ReturnType<typeof ledger> }[] = TANKS.flatMap((tank) =>
   [tank.state, { ...tank.state, tick: tank.state.tick - (tank.state.tick % 24) + (tank.keeper.hour ?? 19) }].map((state) => {
     const passed = passHour(state, openKeeper(tank.keeper));
     return { tank, hour: hourFrom(state, tank.keeper), ledgerOf: (stock) => ledger(stock, passed) };

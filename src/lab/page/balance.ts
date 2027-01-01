@@ -1,6 +1,6 @@
 import { isColonySpecies } from '../../index.js';
 import type { Chore } from '../../keeper/index.js';
-import type { ReadingId } from '../../readings/index.js';
+import { ROTTING, type ReadingId } from '../../readings/index.js';
 import { DAY, capital, total, uncapital } from '../figures.js';
 import { HANDS } from '../hands/index.js';
 import { AMOUNTS, sayFigure } from '../lenses/amounts.js';
@@ -11,7 +11,7 @@ import { speciesHeld } from '../lenses/species.js';
 import { once } from '../once.js';
 import { HELPS, HARMS } from '../lenses/tolls.js';
 import { columnsOf, stepBegan, type Causes, type DeedName, type Entered, type Tallied } from '../run/days.js';
-import { HAND, STOCKS, causeOf, toldOf, type Stock } from '../run/hour.js';
+import { HAND, TOLD_STOCKS, causeOf, toldOf, type Stock } from '../run/hour.js';
 import type { HandId, LabTank } from '../terms.js';
 import { isAnimal, type Species } from '../draw/catalogue.js';
 
@@ -26,7 +26,7 @@ export const HOLDS: Partial<Record<ReadingId, readonly Tallied[]>> = {
   bodies: ['carrion'],
   mulm: ['mulm'],
   debris: ['debris'],
-  rotting: ['food', 'waste', 'mulm', 'debris'],
+  rotting: ROTTING,
   aob: ['nitrosomonas', 'comammox'],
   nitrosomonas: ['nitrosomonas'],
   comammox: ['comammox'],
@@ -45,7 +45,7 @@ export const HOLDS: Partial<Record<ReadingId, readonly Tallied[]>> = {
   food: ['food'],
 };
 
-const isStock = (of: Tallied): of is Stock => (STOCKS as readonly string[]).includes(of);
+const isStock = (of: Tallied): of is Stock => (TOLD_STOCKS as readonly string[]).includes(of);
 
 /** Billions of cells to one of the engine's units, for the bacteria. */
 const PER_CELL = 1 / 1000;

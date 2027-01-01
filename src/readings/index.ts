@@ -28,6 +28,7 @@ import {
   type Colony,
   type ColonySpecies,
   type NutrientForm,
+  type OrganicPool,
   type OrganicStock,
   type Resources,
   type SimulationState,
@@ -87,6 +88,9 @@ const weight = (pool: OrganicStock): Reading & { read: (state: SimulationState) 
 
 /** A mass dissolved in the water, as its concentration. */
 const ppm = (stock: 'nitrite' | NutrientForm): Reading => ({ name: STOCKS[stock].name, unit: 'ppm', read: inWater((r) => getPpm(r[stock], r.water)) });
+
+/** What lies about the tank with rotting ahead of it, but for the bodies. */
+export const ROTTING = ORGANIC_POOLS.filter((pool): pool is Exclude<OrganicPool, 'carrion'> => pool !== 'carrion');
 
 type ColonyReadingId = `${ColonySpecies}_mass` | `${ColonySpecies}_condition`;
 
@@ -158,7 +162,7 @@ export const READINGS = {
     name: 'rotting',
     unit: 'g',
     read: (s: SimulationState): number =>
-      ORGANIC_POOLS.filter((pool) => pool !== 'carrion').reduce((sum, pool) => sum + grams(s, pool), 0),
+      ROTTING.reduce((sum, pool) => sum + grams(s, pool), 0),
   },
   filter_flow: { name: 'filter flow', unit: 'L/h', read: ({ equipment, tank }: SimulationState): number => filterFlow(equipment.filter, tank.capacity) },
   plants: { name: 'plants', unit: '#', read: (s: SimulationState): number => s.plants.length },

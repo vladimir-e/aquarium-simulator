@@ -14,7 +14,7 @@ import { ANOXIC_DEATH_RATE, NITRIFIER_THERMAL } from '../systems/nitrifiers.js';
 import { ROOT_TAB } from '../actions/root-tab.js';
 import { NUTRIENT_HALF_SATURATION } from '../systems/nutrients.js';
 import { mapNutrients, NUTRIENTS, WASTE_NUTRIENTS, type Nutrient, type NutrientVector, type WasteNutrient } from '../core/nutrients.js';
-import { BED_NUTRIENT_KEYS, DISSOLVED_STOCKS, GUILDS, guildPopulation, isOrganicStock, STOCK_KEYS, stockHeld, STOCKS, type StockKey, type StockRecord } from '../resources/index.js';
+import { BED_NUTRIENT_KEYS, GUILDS, guildPopulation, isOrganicStock, STOCK_KEYS, stockHeld, STOCKS, type StockKey, type StockRecord } from '../resources/index.js';
 import { getDkh } from '../resources/helpers.js';
 import { totalCarbon, getPh } from '../core/carbonate.js';
 import { arrheniusFactor } from '../core/kinetics.js';
@@ -139,8 +139,11 @@ function sealedHours(start: SimulationState, hours: number): SimulationState {
 /** Grams of nitrogen carried as `nitrate` mg of nitrate. */
 const nitrogenOfNitrate = (nitrate: number): number => (nitrate / MW_NO3) * MW_N / 1000;
 
+/** The forms a nutrient takes loose in the water, read off where each is kept: what a water change says leaves is not asked. */
+const FORMS_IN_WATER = STOCK_KEYS.filter((stock) => STOCKS[stock].at === 'water' && !isOrganicStock(stock));
+
 /** Nitrogen in the water column, dissolved, mg as N. */
-const dissolvedNitrogen = (state: SimulationState): number => 1000 * nitrogenOfNitrate(inStocks(state, 'nitrate', DISSOLVED_STOCKS));
+const dissolvedNitrogen = (state: SimulationState): number => 1000 * nitrogenOfNitrate(inStocks(state, 'nitrate', FORMS_IN_WATER));
 
 /** mg of a nutrient everywhere a tank holds it, nitrogen as nitrate. */
 const nutrientInPools = (state: SimulationState, n: Nutrient): number =>
@@ -719,7 +722,7 @@ describe('what a keeper takes out and puts in', () => {
     const before = loaded();
     const after = applyAction(before, { type: 'waterChange', amount: 0.4, vacuum: 0.5 }).state;
     const mulm = before.equipment.substrate.organicReserve;
-    const out = mapNutrients((n) => 0.4 * inStocks(before, n, DISSOLVED_STOCKS) + 0.5 * mulm.nutrients[n]);
+    const out = mapNutrients((n) => 0.4 * inStocks(before, n, FORMS_IN_WATER) + 0.5 * mulm.nutrients[n]);
     const nitrogen = (0.4 * dissolvedNitrogen(before)) / 1000 + 0.5 * nitrogenOfNitrate(mulm.nutrients.nitrate);
 
     expect(after.equipment.substrate.nutrients).toEqual(before.equipment.substrate.nutrients);

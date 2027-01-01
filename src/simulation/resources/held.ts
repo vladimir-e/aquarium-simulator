@@ -30,7 +30,10 @@ const PLACES: Record<StockRecord['at'], Keeping> = {
     read: woodTannins,
     write: (draft, _, held) => {
       const before = woodTannins(draft);
-      if (before <= 0) return;
+      if (before <= 0) {
+        if ((held as number) > 0) throw new RangeError('No wood in the tank holds tannins to add to: a piece brings its own');
+        return;
+      }
       for (const item of draft.equipment.hardscape.items) item.tannins = (held as number) * (item.tannins / before);
     },
   },

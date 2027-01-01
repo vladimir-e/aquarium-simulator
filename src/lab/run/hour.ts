@@ -1,8 +1,8 @@
 import type { Cause, Caused, Effect, SimulationState, StockKey } from '../../index.js';
 import { ledger, type Ledger, type LedgerRow, type PassedHour } from '../../readings/index.js';
 
-/** Every stock with a ledger but the bacteria, which grow by the day. */
-export const STOCKS = [
+/** The engine's stocks the lab tells of by the hour. The bacteria are told by the day, in `days.ts`; the nutrients and hardness in the bed, the wood's tannins, the septic debris and the oxygen owed are told nowhere. */
+export const TOLD_STOCKS = [
   'temperature',
   'water',
   'oxygen',
@@ -22,7 +22,7 @@ export const STOCKS = [
   'debris',
 ] as const satisfies readonly StockKey[];
 
-export type Stock = (typeof STOCKS)[number];
+export type Stock = (typeof TOLD_STOCKS)[number];
 
 /** The cause of what a hand did, beside the keeper's own. */
 export const HAND = 'hand';
@@ -77,7 +77,7 @@ function told({ feeds, drains }: Sides, actor: Actor, net: number): Pick<HourLed
   return { feeds: side(feeds, 1), drains: side(drains, -1) };
 }
 
-const mapStocks = <T>(value: (stock: Stock) => T): Record<Stock, T> => Object.fromEntries(STOCKS.map((stock) => [stock, value(stock)])) as Record<Stock, T>;
+const mapStocks = <T>(value: (stock: Stock) => T): Record<Stock, T> => Object.fromEntries(TOLD_STOCKS.map((stock) => [stock, value(stock)])) as Record<Stock, T>;
 
 export const hourOf = (passed: PassedHour): LastHour => ({
   tick: passed.after.tick,
