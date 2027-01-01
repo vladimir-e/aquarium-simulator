@@ -10,9 +10,8 @@ import { applyAction } from '../actions/index.js';
 import { ANOXIC_DEATH_RATE, NITRIFIER_THERMAL } from '../systems/nitrifiers.js';
 import { ROOT_TAB } from '../actions/root-tab.js';
 import { NUTRIENT_HALF_SATURATION } from '../systems/nutrients.js';
-import { mapNutrients, NUTRIENTS, WASTE_NUTRIENTS, type NutrientVector, type WasteNutrient } from '../core/nutrients.js';
-import { BED_NUTRIENT_KEYS, GUILDS, guildPopulation } from '../resources/index.js';
-import { stockHeld } from '../core/effects.js';
+import { mapNutrients, NUTRIENTS, WASTE_NUTRIENTS, type Nutrient, type NutrientVector, type WasteNutrient } from '../core/nutrients.js';
+import { BED_NUTRIENT_KEYS, GUILDS, guildPopulation, isOrganicStock, STOCK_KEYS, stockHeld, STOCKS, type StockRecord } from '../resources/index.js';
 import { getDkh } from '../resources/helpers.js';
 import { totalCarbon, getPh } from '../core/carbonate.js';
 import { arrheniusFactor } from '../core/kinetics.js';
@@ -84,19 +83,18 @@ function livestockOrganics({ fish, clutches, colonies = [] }: Pick<SimulationSta
   return addOrganics(portion(FISH_COMPOSITION, bodies), ...fish.map((f) => f.gut), ...colonies.map(colonyOrganics));
 }
 
-/** Every organic pool, whatever it was made of: food, the livestock's and their bodies, the standing waste, the bed's mulm and what the filter holds. */
-function pooled(state: SimulationState): Organics {
-  const { resources, equipment } = state;
-  return addOrganics(
-    resources.food,
-    livestockOrganics(state),
-    resources.waste,
-    resources.carrion,
-    equipment.substrate.organicReserve,
-    equipment.filter.debris,
-    equipment.filter.septic
+/** All organic matter, whatever it was made of: every stock that moves by organics, and the livestock's. */
+const pooled = (state: SimulationState): Organics =>
+  addOrganics(livestockOrganics(state), ...STOCK_KEYS.filter(isOrganicStock).map((stock) => stockHeld(state, stock)));
+
+/** mg of a nutrient in every stock whose record says it carries it, whatever the form, nitrogen as nitrate. */
+const mineral = (state: SimulationState, n: Nutrient): number =>
+  sum(
+    STOCK_KEYS.map((stock) => {
+      const { nutrient }: StockRecord = STOCKS[stock];
+      return nutrient?.of === n && !isOrganicStock(stock) ? stockHeld(state, stock) / nutrient.per : 0;
+    })
   );
-}
 
 /** mg of each nutrient the plants and the blooms hold. */
 function floraContent({ plants, algae }: SimulationState): NutrientVector {
@@ -144,20 +142,13 @@ function dissolvedNitrogen({ resources }: SimulationState): number {
 /** Grams of nitrogen carried as `nitrate` mg of nitrate. */
 const nitrogenOfNitrate = (nitrate: number): number => (nitrate / MW_NO3) * MW_N / 1000;
 
-function nitrogenInPools(state: SimulationState): number {
-  const { ammonia, nitrite, nitrate } = state.resources;
-  const bed = state.equipment.substrate.nutrients.nitrate;
-  return (
-    ((ammonia / MW_NH3 + nitrite / MW_NO2) * MW_N) / 1000 +
-    nitrogenOfNitrate(nitrate + bed + pooled(state).nutrients.nitrate + floraContent(state).nitrate)
-  );
-}
+/** mg of a nutrient everywhere a tank holds it, nitrogen as nitrate. */
+const nutrientInPools = (state: SimulationState, n: Nutrient): number =>
+  mineral(state, n) + pooled(state).nutrients[n] + floraContent(state)[n];
 
-function mineralsInPools(state: SimulationState, n: WasteNutrient): number {
-  return (
-    pooled(state).nutrients[n] + floraContent(state)[n] + state.resources[n] + state.equipment.substrate.nutrients[n]
-  );
-}
+const nitrogenInPools = (state: SimulationState): number => nitrogenOfNitrate(nutrientInPools(state, 'nitrate'));
+
+const mineralsInPools = (state: SimulationState, n: WasteNutrient): number => nutrientInPools(state, n);
 
 function alkalinityNetOfNitrogen({ resources, equipment }: SimulationState): number {
   const { kh, ammonia, nitrite, nitrate } = resources;

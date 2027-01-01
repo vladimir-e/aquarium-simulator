@@ -1,6 +1,6 @@
-import type { SimulationState } from '../../index.js';
+import type { SimulationState, StockKey } from '../../index.js';
 import { KEEPER_HOUR, SAMPLE_HOUR, doChore, lastDue, type Chore, type Keeper } from '../../keeper/index.js';
-import { ledger, type LedgerStock, type PassedHour } from '../../readings/index.js';
+import { ledger, type PassedHour } from '../../readings/index.js';
 import { DAY } from '../figures.js';
 import type { HandId } from '../terms.js';
 import { HAND, STOCKS, actAsHour, causeOf, type CauseName, type Stock } from './hour.js';
@@ -13,14 +13,14 @@ const BACTERIA = {
   mediaAob: ['mediaNitrosomonas', 'mediaComammox'],
   nob: ['surfaceNob', 'bedNob', 'mediaNob'],
   mediaNob: ['mediaNob'],
-} as const satisfies Record<string, readonly LedgerStock[]>;
+} as const satisfies Record<string, readonly StockKey[]>;
 
 export type Bacteria = keyof typeof BACTERIA;
 
 /** Everything a step is totalled for. */
 export type Tallied = Stock | Bacteria;
 
-const LEDGERS_OF: Record<Tallied, readonly LedgerStock[]> = { ...(Object.fromEntries(STOCKS.map((stock) => [stock, [stock]])) as unknown as Record<Stock, readonly [Stock]>), ...BACTERIA };
+const LEDGERS_OF: Record<Tallied, readonly StockKey[]> = { ...(Object.fromEntries(STOCKS.map((stock) => [stock, [stock]])) as unknown as Record<Stock, readonly [Stock]>), ...BACTERIA };
 
 export const TALLIED = Object.keys(LEDGERS_OF) as Tallied[];
 const LEDGERS = [...new Set(Object.values(LEDGERS_OF).flat())];
@@ -76,7 +76,7 @@ function openStep({ ticks, moved }: Days, tick: number): void {
 }
 
 /** What moved each stock, a drain's amount under 0. */
-type Moved = Map<LedgerStock, { name: Entered; amount: number }[]>;
+type Moved = Map<StockKey, { name: Entered; amount: number }[]>;
 
 const ledgersOf = (passed: PassedHour): Moved =>
   new Map(

@@ -13,7 +13,7 @@ import type { Caused, LoneCause, PartOf } from '../core/causes.js';
 import type { Effect } from '../core/effects.js';
 import { coverage, createLog, measured, type Happening, type LogSeverity, type LogText } from '../core/logging.js';
 import { mapForms, mapNutrients, NUTRIENT_FORMS, type FormVector, type NutrientForm } from '../core/nutrients.js';
-import { BED_NUTRIENT_KEYS, BED_NUTRIENTS, getPpm, type BedNutrientKey } from '../resources/index.js';
+import { BED_NUTRIENT_KEYS, getPpm, STOCKS, type BedNutrientKey } from '../resources/index.js';
 import { PLANT_SPECIES_DATA, growthFormOf, plantTraits, type PlantSpecies } from '../plants/species.js';
 import type { PlantLight } from '../plants/canopy.js';
 import { sizeOf } from '../plants/canopy.js';
@@ -252,7 +252,7 @@ export function openFlora(state: SimulationState, carbon: CarbonHour): FloraHour
   const uptakeEffects = [
     ...uptakeBy('plants', plantUptake, sumForms([plantUptake, fromBed])),
     ...uptakeBy('algae', algaeUptake, algaeUptake),
-    ...BED_NUTRIENT_KEYS.flatMap((stock) => moved(stock, -fromBed[BED_NUTRIENTS[stock]], { cause: 'root-uptake' })),
+    ...BED_NUTRIENT_KEYS.flatMap((stock) => moved(stock, -fromBed[STOCKS[stock].nutrient.of], { cause: 'root-uptake' })),
   ];
 
   const budgets = flora.map(({ budget, condition, p, pace, room, stress, traits }, i) => {

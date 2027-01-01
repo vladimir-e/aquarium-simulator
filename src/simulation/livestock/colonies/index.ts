@@ -11,14 +11,14 @@
 import { produce } from 'immer';
 import type { Colony, Resources, SimulationState } from '../../state.js';
 import type { ToxinVector } from '../toxins.js';
-import { organicPool, type Effect } from '../../core/effects.js';
+import type { Effect } from '../../core/effects.js';
 import { createLog } from '../../core/logging.js';
 import { addOrganics, NO_ORGANICS, portion, scaleOrganics, type Organics } from '../../core/organics.js';
 import { hourlyDraws } from '../../core/kinetics.js';
 import { sum } from '../../core/sum.js';
 import { bloomParams } from '../../flora/params.js';
 import { exposedDebris } from '../../equipment/filter.js';
-import { mapTankPools, mapPools } from '../../resources/index.js';
+import { mapPools, stockHeld } from '../../resources/index.js';
 import { animalBenefits, animalStressors, ANIMAL_REPAIR, type AnimalExposure } from '../../systems/animal-health.js';
 import { filling, type Pace } from '../../systems/digestion.js';
 import { hunterOf, openShare, type Carcass } from '../../systems/predation.js';
@@ -137,7 +137,7 @@ export function openColonies(
   const { temperature, water } = tank.resources;
   const habitat = colonyHabitat(tank);
   const pools: Record<ColonyFood, Organics> = {
-    ...mapTankPools((pool) => organicPool(tank, pool)),
+    ...mapPools((pool) => stockHeld(tank, pool)),
     debris: exposedDebris(tank.equipment.filter),
     film: filmOrganics(tank),
   };

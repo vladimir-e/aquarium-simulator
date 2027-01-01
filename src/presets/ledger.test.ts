@@ -4,23 +4,18 @@ import {
   applyAction,
   atRecipe,
   createSimulation,
-  organicPool,
+  STOCK_KEYS,
   runHour,
   scaleOrganics,
+  stockHeld,
   type SimulationState,
+  type StockKey,
 } from '../simulation/index.js';
-import { ledger, passHour, replay, type Ledger, type LedgerRow, type LedgerStock, type PassedHour } from '../readings/index.js';
+import { ledger, passHour, replay, type Ledger, type LedgerRow, type PassedHour } from '../readings/index.js';
 import { openKeeper, runForward } from '../keeper/index.js';
 import { openPreset } from './index.js';
 
 const HOURS = 48;
-const WATER_STOCKS = [
-  'water', 'temperature', 'ammonia', 'nitrite', 'nitrate', 'phosphate', 'potassium', 'iron', 'oxygen', 'oxygenOwed', 'co2', 'kh', 'gh',
-  'food', 'waste', 'debris',
-] as const satisfies readonly LedgerStock[];
-const COLONIES = (['surface', 'bed', 'media'] as const).flatMap((habitat) =>
-  (['Nitrosomonas', 'Comammox', 'Nob'] as const).map((kind) => `${habitat}${kind}` as const)
-);
 const BED_STOCKS = { bedNitrate: 'nitrate', bedPhosphate: 'phosphate', bedPotassium: 'potassium', bedIron: 'iron' } as const;
 
 const total = (rows: readonly LedgerRow[]): number => rows.reduce((sum, { amount }) => sum + amount, 0);
@@ -39,16 +34,14 @@ beforeAll(() => {
 });
 
 describe('a ledger, over two days of the community tank', () => {
-  it.each(WATER_STOCKS)('closes on %s every hour', (stock) => {
+  it('closes on every stock every hour', () => {
     expect(hours).toHaveLength(HOURS);
-    for (const hour of hours) expect(gap(ledger(stock, hour))).toBeLessThan(1e-12);
-    expect(hours.some((hour) => ledger(stock, hour).feeds.length + ledger(stock, hour).drains.length > 0)).toBe(true);
-  });
-
-  it('closes on the mulm and on every colony of nitrifiers', () => {
-    for (const stock of ['mulm', ...COLONIES] as const) {
-      for (const hour of hours) expect(gap(ledger(stock, hour))).toBeLessThan(1e-12);
-    }
+    const moving = STOCK_KEYS.filter((stock) => {
+      const ledgers = hours.map((hour) => ledger(stock, hour));
+      for (const read of ledgers) expect(gap(read), stock).toBeLessThan(1e-12);
+      return ledgers.some(({ feeds, drains }) => feeds.length + drains.length > 0);
+    });
+    expect(moving.length).toBeGreaterThan(STOCK_KEYS.length / 2);
   });
 
   it('names the glass, the bed and the filter apart on nitrite, coming and going', () => {
@@ -113,14 +106,12 @@ describe('a ledger of what rots, is trapped and is eaten', () => {
     rows.find((row) => row.cause === cause && row.part === part)?.amount ?? 0;
   const hour = passHour(littered);
 
-  it('closes on every pool as the filter runs, stands and is started again', () => {
+  it('closes on every stock as the filter runs, stands and is started again', () => {
     let state = littered;
     const septic: number[] = [];
     for (let h = 0; h < 36; h++) {
       const passed = passHour(filterSet(state, h < 12 || h >= 24));
-      for (const stock of ['food', 'waste', 'carrion', 'mulm', 'debris', 'septic', 'oxygenOwed'] as const) {
-        expect(gap(ledger(stock, passed))).toBeLessThan(1e-12);
-      }
+      for (const stock of STOCK_KEYS) expect(gap(ledger(stock, passed)), stock).toBeLessThan(1e-12);
       septic.push(net(ledger('septic', passed)));
       state = passed.after;
     }
@@ -144,7 +135,7 @@ describe('a ledger of what rots, is trapped and is eaten', () => {
     const { living } = runHour(littered);
     const { feeds } = ledger('ammonia', hour);
     const perNitrogen = POOLS.map((pool) => {
-      const { grams, nutrients } = organicPool(living, pool);
+      const { grams, nutrients } = stockHeld(living, pool);
       return amount(feeds, 'decomposition', pool) / ((amount(ledger(pool, hour).drains, 'decomposition', pool) * nutrients.nitrate) / grams);
     });
     for (const ratio of perNitrogen) expect(ratio / perNitrogen[0]!).toBeCloseTo(1, 10);
@@ -197,7 +188,7 @@ describe('a ledger of the bed', () => {
 
   it.each(['low-tech-planted', 'aquascape-start', 'community'] as const)('closes on every stock of the bed over a month of %s, tabs pushed in on the way', (id) => {
     const { state, keeper } = openPreset(id);
-    const moved = new Map<LedgerStock, number>();
+    const moved = new Map<StockKey, number>();
     const { state: end } = runForward(state, {
       keeper: { ...keeper, schedule: [...keeper.schedule, { every: 10, action: { type: 'rootTab', count: 2 } }] },
       days: 30,

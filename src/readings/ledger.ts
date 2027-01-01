@@ -1,18 +1,13 @@
 import {
-  ResourceRegistry,
-  isOrganicPool,
-  organicPool,
+  STOCKS,
   raiseAlerts,
   runHour,
   stockHeld,
   type Caused,
   type Effect,
-  type ResourceKey,
+  type StockKey,
   type SimulationState,
 } from '../simulation/index.js';
-
-/** Everything a ledger can be drawn up for: what the water holds, the nitrifiers, the organic pools, and the bed's nutrients and its reserve. */
-export type LedgerStock = Exclude<ResourceKey, 'surface' | 'flow' | 'light'>;
 
 /** An hour a tank went through, and what moved in it. */
 export interface PassedHour {
@@ -31,7 +26,7 @@ export type LedgerRow = Caused & {
 
 /** One stock's hour: `feeds` less `drains`, with what is `unaccounted`, is `after` less `before`. */
 export interface Ledger {
-  stock: LedgerStock;
+  stock: StockKey;
   unit: string;
   before: number;
   after: number;
@@ -42,13 +37,13 @@ export interface Ledger {
   unaccounted: number;
 }
 
-const unitOf = (stock: LedgerStock): string => (isOrganicPool(stock) ? 'g' : ResourceRegistry[stock].unit);
-
-const held = (state: SimulationState, stock: LedgerStock): number =>
-  isOrganicPool(stock) ? organicPool(state, stock).grams : stockHeld(state, stock);
+const held = (state: SimulationState, stock: StockKey): number => {
+  const amount = stockHeld(state, stock);
+  return typeof amount === 'number' ? amount : amount.grams;
+};
 
 /** What fed one stock over an hour and what drained it, by cause. */
-export function ledger(stock: LedgerStock, { before, opened, transfers, after }: PassedHour): Ledger {
+export function ledger(stock: StockKey, { before, opened, transfers, after }: PassedHour): Ledger {
   const rows = new Map<string, LedgerRow>();
   const enter = (amount: number, { cause, part }: Caused): void => {
     if (amount === 0) return;
@@ -75,7 +70,7 @@ export function ledger(stock: LedgerStock, { before, opened, transfers, after }:
       .sort((a, b) => b.amount - a.amount);
   return {
     stock,
-    unit: unitOf(stock),
+    unit: STOCKS[stock].unit,
     before: start,
     after: end,
     feeds: side(1),

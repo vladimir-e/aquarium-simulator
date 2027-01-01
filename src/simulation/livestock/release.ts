@@ -4,7 +4,7 @@ import type { Caused, LoneCause, PartOf } from '../core/causes.js';
 import type { Effect } from '../core/effects.js';
 import { WASTE_NUTRIENTS } from '../core/nutrients.js';
 import type { Organics } from '../core/organics.js';
-import { getPpm, type OrganicResourceKey } from '../resources/index.js';
+import { getPpm, type OrganicStock } from '../resources/index.js';
 import { FISH_COMPOSITION } from '../systems/fish-body.js';
 import { burn, excrete, type Release } from '../systems/metabolism.js';
 import { mintAmmonia } from '../systems/ammonia.js';
@@ -32,5 +32,5 @@ export const burnEffects = (grams: number, water: number, cause: LoneCause, anim
 export const excretionEffects = (excess: Organics, water: number, cause: LoneCause, animal: Animal): Effect[] =>
   releaseEffects(excrete(excess), water, cause, animal);
 
-export const poolEffect = (resource: OrganicResourceKey, organics: Organics, by: Caused): Effect[] =>
+export const poolEffect = (resource: OrganicStock, organics: Organics, by: Caused): Effect[] =>
   organics.grams !== 0 ? [{ tier: 'active', resource, delta: organics, ...by }] : [];

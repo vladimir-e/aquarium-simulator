@@ -8,7 +8,7 @@ import type { SimulationState } from '../state.js';
 import { applyEffects, type Effect } from '../core/effects.js';
 import { createLog } from '../core/logging.js';
 import type { NutrientVector } from '../core/nutrients.js';
-import { BED_NUTRIENT_KEYS, BED_NUTRIENTS } from '../resources/index.js';
+import { BED_NUTRIENT_KEYS, STOCKS } from '../resources/index.js';
 import { done, refused } from './result.js';
 import type { ActionResult, RootTabAction } from './types.js';
 
@@ -51,7 +51,7 @@ export function rootTab(state: SimulationState, action: RootTabAction): ActionRe
   });
 
   const effects = BED_NUTRIENT_KEYS.map(
-    (stock): Effect => ({ tier: 'active', resource: stock, delta: count * ROOT_TAB[BED_NUTRIENTS[stock]], cause: 'keeper' })
+    (stock): Effect => ({ tier: 'active', resource: stock, delta: count * ROOT_TAB[STOCKS[stock].nutrient.of], cause: 'keeper' })
   );
   return done(applyEffects(newState, effects), `Pushed ${tabs}`);
 }

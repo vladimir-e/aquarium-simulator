@@ -11,7 +11,7 @@ import { floraNutrients, floraOrganics, type FloraFluxes } from '../systems/flor
 import { totalBurned } from '../systems/reserve.js';
 import { shedShare, FLORA_MAX_SHEDDING_RATE } from '../systems/flora.js';
 import { deltaOf } from '../tests/effects.js';
-import { BED_NUTRIENT_KEYS, BED_NUTRIENTS, getPpm } from '../resources/index.js';
+import { BED_NUTRIENT_KEYS, STOCKS, getPpm } from '../resources/index.js';
 import type { Plant, SimulationState } from '../state.js';
 import {
   ALGAE,
@@ -159,7 +159,7 @@ describe('processFlora — uptake', () => {
     const fromWater = mapNutrients((n) => -total(result.effects, n, 'uptake'));
     const nitrogenFromAmmonia = nutrientsIn({ ammonia: -total(result.effects, 'ammonia', 'uptake'), nitrate: 0, phosphate: 0, potassium: 0, iron: 0 }).nitrate;
     for (const stock of BED_NUTRIENT_KEYS) {
-      const n = BED_NUTRIENTS[stock];
+      const n = STOCKS[stock].nutrient.of;
       const bed = -total(result.effects, stock, 'root-uptake');
       const water = fromWater[n] + (n === 'nitrate' ? nitrogenFromAmmonia : 0);
       const shed = result.effects.reduce((sum, e) => (e.resource === 'waste' ? sum + e.delta.nutrients[n] : sum), 0);

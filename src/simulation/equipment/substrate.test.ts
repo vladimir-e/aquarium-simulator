@@ -22,9 +22,9 @@ import {
 } from './substrate.js';
 import { createSimulation, type Resources, type SimulationState } from '../state.js';
 import { getKhMass } from '../resources/helpers.js';
-import { BED_NUTRIENT_KEYS, BED_NUTRIENTS, type ResourceKey } from '../resources/index.js';
+import { BED_NUTRIENT_KEYS, stockHeld, STOCKS, type StockKey } from '../resources/index.js';
 import type { Cause } from '../core/causes.js';
-import { applyEffects, stockHeld } from '../core/effects.js';
+import { applyEffects } from '../core/effects.js';
 import { mapNutrients, NUTRIENTS, ZERO_NUTRIENTS } from '../core/nutrients.js';
 import { sum } from '../core/sum.js';
 import { deltaOf } from '../tests/effects.js';
@@ -65,7 +65,7 @@ describe('getSubstrateOrganicReserve', () => {
 
 describe('replaceSubstrate', () => {
   const spent: Substrate = {
-    type: 'aqua_soil',
+    ...freshSubstrate('aqua_soil', 100),
     organicReserve: atRecipe(0.4),
     khReserve: 10,
     nutrients: { nitrate: 50, phosphate: 5, potassium: 20, iron: 1 },
@@ -129,11 +129,11 @@ describe('substrateUpdate', () => {
     });
     const effects = substrateUpdate(state);
     const leaked = calculateBedLeak(state.equipment.substrate.nutrients);
-    const moved = (resource: ResourceKey, cause: Cause): number =>
+    const moved = (resource: StockKey, cause: Cause): number =>
       sum(effects.flatMap((effect) => (effect.resource === resource && effect.cause === cause ? [deltaOf(effect)] : [])));
 
     for (const stock of BED_NUTRIENT_KEYS) {
-      const n = BED_NUTRIENTS[stock];
+      const n = STOCKS[stock].nutrient.of;
       expect(moved(n, 'substrate-leak')).toBe(leaked[n]);
       for (const cause of ['substrate-leak', 'substrate-binding'] as const) expect(moved(stock, cause) + moved(n, cause)).toBe(0);
     }

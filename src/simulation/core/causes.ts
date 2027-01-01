@@ -1,4 +1,4 @@
-import { HABITATS, ORGANIC_POOLS, SUSPENDED_POOLS } from '../resources/types.js';
+import { HABITATS, ORGANIC_POOLS, SUSPENDED_POOLS } from '../resources/index.js';
 
 const ALONE = [null] as const;
 const ANIMALS = ['fish', 'colonies'] as const;

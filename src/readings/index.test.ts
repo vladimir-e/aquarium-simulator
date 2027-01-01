@@ -42,6 +42,7 @@ describe('a reading', () => {
       equipment: {
         ...equipment,
         substrate: {
+          ...equipment.substrate,
           type: 'gravel',
           organicReserve: grams(4),
           khReserve: 100,

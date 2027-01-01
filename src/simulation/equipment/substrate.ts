@@ -10,8 +10,8 @@ import { mapNutrients, ZERO_NUTRIENTS, type Nutrient, type NutrientVector } from
 import { MG_PER_G, N_TO_NO3_MASS_RATIO } from '../core/chemistry.js';
 import { hourlyDraw, monodFactor } from '../core/kinetics.js';
 import { getKhMass, getMassFromPpm } from '../resources/helpers.js';
-import { BED_NUTRIENT_KEYS, BED_NUTRIENTS, type BedKey } from '../resources/types.js';
-import { NO_ORGANICS, portion, type Organics } from '../core/organics.js';
+import { BED_NUTRIENT_KEYS, emptyOf, STOCKS, type BedNutrientKey, type KeptIn } from '../resources/index.js';
+import { portion, type Organics } from '../core/organics.js';
 
 /** Fraction of what the water holds that a bed with every site free takes up per hour: hardness on aqua soil, phosphate on any. */
 // The water's own way through a bed sets the pace, whatever it trades.
@@ -48,22 +48,16 @@ export const BED_LEAK_RATE = 0.0002;
 
 export type SubstrateType = 'none' | 'sand' | 'gravel' | 'aqua_soil';
 
-export interface Substrate {
+export interface Substrate extends KeptIn<'bed'> {
   /** Substrate type affects surface area and plant rooting */
   type: SubstrateType;
-  /** The bed's mulm — filled by settling food and waste, drained by its rot */
-  organicReserve: Organics;
-  /** Hardness the bed can still take up, mg of CaCO3 — spent as it loads, regained as it gives some back */
-  khReserve: number;
-  /** mg of each nutrient the bed holds — filled by root tabs, drained by roots and the leak, but for its phosphate, which the bed's sites trade with the water, and its iron, which rusts out of the water and dissolves back without oxygen */
-  nutrients: NutrientVector;
+  nutrients: KeptIn<'bedNutrients'>;
 }
 
 export const DEFAULT_SUBSTRATE: Substrate = {
   type: 'none',
-  organicReserve: NO_ORGANICS,
-  khReserve: 0,
-  nutrients: ZERO_NUTRIENTS,
+  ...emptyOf('bed'),
+  nutrients: emptyOf('bedNutrients'),
 };
 
 /** Substrate bacteria surface per liter of tank (cm²/L) */
@@ -163,6 +157,7 @@ export function getSubstrateNutrients(type: SubstrateType, tankCapacity: number)
 /** A bed of this type straight out of the bag. */
 export function freshSubstrate(type: SubstrateType, tankCapacity: number): Substrate {
   return {
+    ...DEFAULT_SUBSTRATE,
     type,
     organicReserve: getSubstrateOrganicReserve(type, tankCapacity),
     khReserve: getSubstrateKhReserve(type, tankCapacity),
@@ -302,11 +297,11 @@ export function substrateUpdate({ resources, equipment: { substrate }, tank }: S
     : {};
   const leaked = calculateBedLeak(substrate.nutrients);
 
-  const moved = (resource: 'kh' | 'gh' | Nutrient | BedKey, delta: number, cause: LoneCause): Effect[] =>
+  const moved = (resource: 'kh' | 'gh' | Nutrient | BedNutrientKey | 'khReserve', delta: number, cause: LoneCause): Effect[] =>
     delta !== 0 ? [{ tier: 'immediate', resource, delta, cause }] : [];
   return [
     ...BED_NUTRIENT_KEYS.flatMap((stock) => {
-      const n = BED_NUTRIENTS[stock];
+      const n = STOCKS[stock].nutrient.of;
       const taken = bound[n] ?? 0;
       return [
         ...moved(n, leaked[n], 'substrate-leak'),

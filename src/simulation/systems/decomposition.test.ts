@@ -2,12 +2,12 @@ import { describe, it, expect } from 'vitest';
 import { produce } from 'immer';
 import { createSimulation, type Resources, type SimulationState } from '../state.js';
 import { WASTE_NUTRIENTS } from '../core/nutrients.js';
-import { ORGANIC_POOLS, type OrganicPool } from '../resources/types.js';
+import { ORGANIC_POOLS, stockHeld, type OrganicPool } from '../resources/index.js';
 import { C_TO_CO2_MASS_RATIO, C_TO_O2_MASS_RATIO, MW_N, MW_NH3, MW_NO3 } from '../core/chemistry.js';
 import { addOrganics, NO_ORGANICS, portion, scaleOrganics, type Organics } from '../core/organics.js';
 import { sum } from '../core/sum.js';
 import type { Cause } from '../core/causes.js';
-import { applyEffects, organicPool, type Effect } from '../core/effects.js';
+import { applyEffects, type Effect } from '../core/effects.js';
 import { deltaOf } from '../tests/effects.js';
 import { LEAN, ofFood, organicsCloseTo } from '../tests/organics.js';
 import {
@@ -357,7 +357,7 @@ describe('decomposition', () => {
   });
   const effects = decomposition(tank, tank.resources.oxygen, tank.resources.oxygen);
   const after = applyEffects(tank, effects);
-  const pools = (state: SimulationState): Organics => addOrganics(state.equipment.filter.septic, ...ORGANIC_POOLS.map((pool) => organicPool(state, pool)));
+  const pools = (state: SimulationState): Organics => addOrganics(state.equipment.filter.septic, ...ORGANIC_POOLS.map((pool) => stockHeld(state, pool)));
   const total = (resource: Effect['resource']): number =>
     sum(effects.filter((effect) => effect.resource === resource).map((effect) => effect.delta as number));
 

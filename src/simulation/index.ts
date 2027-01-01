@@ -87,7 +87,7 @@ export type { Toxin, ToxinVector } from './livestock/toxins.js';
 export { TOXINS } from './livestock/toxins.js';
 
 // Resources
-export type { Nitrifier, ResourceDefinition, ResourceKey } from './resources/index.js';
+export type { Held, Nitrifier, OrganicPool, OrganicStock, ScalarStock, StockKey, StockRecord } from './resources/index.js';
 export {
   AMMONIA_OXIDISERS,
   getPpm,
@@ -100,19 +100,11 @@ export {
   getKhMass,
   getDgh,
   getGhMass,
-  ResourceRegistry,
-  isOrganicPool,
-  TemperatureResource,
-  WaterResource,
-  SurfaceResource,
-  FlowResource,
-  LightResource,
-  FoodResource,
-  KhResource,
-  GhResource,
-  PhosphateResource,
-  PotassiumResource,
-  IronResource,
+  STOCKS,
+  STOCK_KEYS,
+  ORGANIC_POOLS,
+  isOrganicStock,
+  stockHeld,
 } from './resources/index.js';
 
 // Schedule
@@ -130,7 +122,7 @@ export { calciteSaturation, carbonatePh, getPh, inorganicCarbon, usableCarbon } 
 
 export { CAUSES, type Cause, type Caused, type LoneCause, type PartOf } from './core/causes.js';
 export type { Effect, EffectTier } from './core/effects.js';
-export { applyEffects, organicPool, stockHeld } from './core/effects.js';
+export { applyEffects } from './core/effects.js';
 export {
   NO_ORGANICS,
   addOrganics,

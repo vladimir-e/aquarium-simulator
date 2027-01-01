@@ -9,7 +9,7 @@ import { calculateFloorArea, calculateTankHeight, calculateTankGlassSurface } fr
 import { boundCarbon } from '../core/carbonate.js';
 import { sum } from '../core/sum.js';
 import { getDkh } from '../resources/helpers.js';
-import { COLONY_KEYS, type Habitat } from '../resources/types.js';
+import { COLONY_KEYS, type Habitat } from '../resources/index.js';
 import { addOrganics, NO_ORGANICS, scaleOrganics } from '../core/organics.js';
 import {
   heaterUpdate,
@@ -207,9 +207,7 @@ export function processEquipment(state: SimulationState): {
 
   effects.push(...substrateUpdate(updatedState));
 
-  const hardscapeResult = hardscapeUpdate(updatedState);
-  effects.push(...hardscapeResult.effects);
-  updatedState = hardscapeResult.state;
+  effects.push(...hardscapeUpdate(updatedState));
   effects.push(...bicarbonateFreed(updatedState, effects));
 
   // Process heater

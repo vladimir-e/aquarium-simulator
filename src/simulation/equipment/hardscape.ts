@@ -7,13 +7,12 @@
  * they are.
  */
 
-import { produce } from 'immer';
 import type { Effect } from '../core/effects.js';
 import type { Resources, SimulationState } from '../state.js';
 import { carbonAt, carbonateKh, saturationOf, totalCarbon } from '../core/carbonate.js';
 import { CACO3_PER_DEGREE, MW_CACO3, MW_CO2 } from '../core/chemistry.js';
 import { risingRoot } from '../core/kinetics.js';
-import { getDkh, getPpm } from '../resources/helpers.js';
+import { getDkh, getPpm, stockHeld } from '../resources/index.js';
 
 /** mg of CaCO3 one calcite rock dissolves per hour at pH 7 in water holding none, and grows by at Ω 4 were it clean. */
 // Bare calcite at pH 7 dissolves some 0.045 mg/cm² an hour far from saturation
@@ -212,13 +211,9 @@ export function scapeHour({ co2, kh, gh, water }: ScapeWater, items: readonly Ha
   return { dissolved, acid, leached };
 }
 
-export interface HardscapeUpdateResult {
-  state: SimulationState;
-  effects: Effect[];
-}
-
-export function hardscapeUpdate(state: SimulationState): HardscapeUpdateResult {
+export function hardscapeUpdate(state: SimulationState): Effect[] {
   const { dissolved, acid, leached } = scapeHour(state.resources, state.equipment.hardscape.items);
+  const tannins = stockHeld(state, 'tannins');
 
   const effects: Effect[] = [];
   if (dissolved !== 0) {
@@ -234,16 +229,10 @@ export function hardscapeUpdate(state: SimulationState): HardscapeUpdateResult {
     );
   }
   if (acid > 0) {
-    effects.push({ tier: 'immediate', resource: 'kh', delta: -acid, cause: 'driftwood-acid' });
+    effects.push(
+      { tier: 'immediate', resource: 'kh', delta: -acid, cause: 'driftwood-acid' },
+      { tier: 'immediate', resource: 'tannins', delta: tannins * (1 - leached) - tannins, cause: 'driftwood-acid' }
+    );
   }
-
-  return {
-    state:
-      acid > 0
-        ? produce(state, (draft) => {
-            for (const item of draft.equipment.hardscape.items) item.tannins *= 1 - leached;
-          })
-        : state,
-    effects,
-  };
+  return effects;
 }

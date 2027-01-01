@@ -4,7 +4,7 @@
 
 import { celsius, createLog, liters, measured, type LogEntry } from './core/logging.js';
 import { createRng, type RngState } from './core/rng.js';
-import { NO_ORGANICS, type Organics } from './core/organics.js';
+import type { Organics } from './core/organics.js';
 import { calculateCo2Saturation, calculateO2Saturation } from './core/gases.js';
 import type { DailySchedule } from './core/schedule.js';
 import { POWERED_DEVICES, type Powered } from './equipment/power.js';
@@ -28,7 +28,7 @@ import { DEFAULT_AUTO_FEEDER } from './equipment/auto-feeder.js';
 import { writePassiveResources } from './equipment/index.js';
 import type { AlgaeKind } from './algae/traits.js';
 import { emptyBlooms, mapKinds } from './algae/blooms.js';
-import { getGhMass, getKhMass } from './resources/helpers.js';
+import { emptyOf, getGhMass, getKhMass, type KeptIn } from './resources/index.js';
 import type { PlantSpecies } from './plants/species.js';
 import type { FishSpecies, FishSex } from './livestock/species.js';
 import type { ColonySpecies } from './livestock/colonies/species.js';
@@ -149,14 +149,8 @@ export interface Tank {
   hardscapeSlots: number;
 }
 
-export interface Resources {
-  // Physical resources
-  /** Current water volume in liters (max = tank.capacity) */
-  water: number;
-  /** Water temperature in °C */
-  temperature: number;
-
-  // Passive resources (calculated each tick from equipment)
+/** The stocks kept with the water, and the readings the equipment sets afresh each hour, which no transfer moves. */
+export interface Resources extends KeptIn<'water'> {
   /** Colonisable area of the open surfaces (cm²): the glass, the floor or the bed's top, and the hardscape; the bed's grains and the filter media stand apart */
   surface: number;
   /** Total water flow from all equipment (L/h) */
@@ -165,72 +159,11 @@ export interface Resources {
   light: number;
   /**
    * PAR at the substrate for each hour of the day, slot `tick % 24` rewritten
-   * as each hour settles: the last 24 hours the tank was lit by. Not a
-   * `ResourceKey` — no effect moves it.
+   * as each hour settles: the last 24 hours the tank was lit by.
    */
   lightByHour: number[];
   /** Air bubbled through the water, L/h: the air pump's, and what lifts an air-driven filter */
   airFlow: number;
-
-  // Biological resources
-  /** Food standing in the water, at the recipe it was fed at */
-  food: Organics;
-  /** Organic waste standing in the water */
-  waste: Organics;
-  /** The bodies of the dead, whole until they rot, are eaten or are taken out */
-  carrion: Organics;
-  /** mg of oxygen owed by what airless rot has left dissolved in the water, taken as that oxidises */
-  oxygenOwed: number;
-
-  // Chemical resources (nitrogen cycle) - stored as mass (mg)
-  // Concentration (ppm) derived as mass/water for display and threshold checks
-  /** Ammonia mass in mg (toxic when ppm > 0.1, derive ppm = mass/water) */
-  ammonia: number;
-  /** Nitrite mass in mg (toxic when ppm > 1.0, derive ppm = mass/water) */
-  nitrite: number;
-  /** Nitrate mass in mg (accumulates, derive ppm = mass/water, <20 ppm safe) */
-  nitrate: number;
-
-  // Plant nutrients - stored as mass (mg)
-  // Concentration (ppm) derived as mass/water for display
-  /** Phosphate mass in mg (optimal 0.5-2 ppm for plants) */
-  phosphate: number;
-  /** Potassium mass in mg (optimal 5-20 ppm for plants) */
-  potassium: number;
-  /** Iron mass in mg (optimal 0.1-0.5 ppm, represents micronutrients) */
-  iron: number;
-
-  // Chemical resources (dissolved gases) - stored as concentration (mg/L)
-  /** Dissolved oxygen in mg/L (healthy > 6, critical < 4) */
-  oxygen: number;
-  /** Dissolved CO2 in mg/L (~1.2 under a lived-in room's air alone) */
-  co2: number;
-
-  // Water chemistry - alkalinity stored as mass (mg)
-  /** Alkalinity as mg of CaCO3 (derive dKH with `getDkh`), negative where free acid outweighs it; pH is read off it and CO2 */
-  kh: number;
-  /** Calcium and magnesium as mg of CaCO3 (derive dGH with `getDgh`) */
-  gh: number;
-
-  // Bacteria populations (nitrogen cycle)
-  /** Nitrosomonas on the glass and hardscape, 10⁶ cells: ammonia to nitrite */
-  surfaceNitrosomonas: number;
-  /** Comammox Nitrospira on the glass and hardscape, 10⁶ cells: ammonia to nitrate */
-  surfaceComammox: number;
-  /** Nitrite-oxidizing bacteria on the glass and hardscape, 10⁶ cells */
-  surfaceNob: number;
-  /** Nitrosomonas in the bed, 10⁶ cells */
-  bedNitrosomonas: number;
-  /** Comammox Nitrospira in the bed, 10⁶ cells */
-  bedComammox: number;
-  /** Nitrite-oxidizing bacteria in the bed, 10⁶ cells */
-  bedNob: number;
-  /** Nitrosomonas on the filter media, 10⁶ cells */
-  mediaNitrosomonas: number;
-  /** Comammox Nitrospira on the filter media, 10⁶ cells */
-  mediaComammox: number;
-  /** Nitrite-oxidizing bacteria on the filter media, 10⁶ cells */
-  mediaNob: number;
 }
 
 export interface Environment {
@@ -623,44 +556,21 @@ export function createSimulation(config: SimulationConfig, rngSeed?: number): Si
     tick: 0,
     tank,
     resources: {
-      // Physical
-      water: tankCapacity, // Start at full capacity
+      ...emptyOf('water'),
+      water: tankCapacity,
       temperature: startingTemperature,
-      // Passive (settled once the tank is built)
-      surface: 0,
-      flow: 0,
-      light: 0,
-      lightByHour: [],
-      airFlow: 0,
-      // Biological
-      food: NO_ORGANICS,
-      waste: NO_ORGANICS,
-      carrion: NO_ORGANICS,
-      oxygenOwed: 0,
-      // Chemical (nitrogen cycle)
-      ammonia: 0,
-      nitrite: 0,
-      nitrate: 0,
-      // Plant nutrients
-      phosphate: 0,
-      potassium: 0,
-      iron: 0,
-      // Dissolved gases (concentration in mg/L), in balance with the air
+      // In balance with the air
       oxygen: calculateO2Saturation(startingTemperature),
       co2: calculateCo2Saturation(startingTemperature, roomCo2),
       // The tank is filled from the tap
       kh: getKhMass(effectiveTapKh, tankCapacity),
       gh: getGhMass(effectiveTapGh, tankCapacity),
-      // Bacteria (nitrogen cycle)
-      surfaceNitrosomonas: 0,
-      surfaceComammox: 0,
-      surfaceNob: 0,
-      bedNitrosomonas: 0,
-      bedComammox: 0,
-      bedNob: 0,
-      mediaNitrosomonas: 0,
-      mediaComammox: 0,
-      mediaNob: 0,
+      // Settled once the tank is built
+      surface: 0,
+      flow: 0,
+      light: 0,
+      lightByHour: [],
+      airFlow: 0,
     },
     environment: {
       roomTemperature: effectiveRoomTemp,

@@ -92,7 +92,7 @@ import {
   type Guild,
   type Habitat,
   type Nitrifier,
-  type ScalarResourceKey,
+  type ScalarStock,
 } from '../resources/index.js';
 import { CM3_PER_LITER, filmVelocity } from '../core/film.js';
 import { calculateFloorArea } from '../core/geometry.js';
@@ -857,7 +857,7 @@ export function nitrification(
 ): Effect[] {
   const { resources } = state;
   const effects: Effect[] = [];
-  const push = (by: Caused, resource: ScalarResourceKey, delta: number): void => {
+  const push = (by: Caused, resource: ScalarStock, delta: number): void => {
     if (delta !== 0) effects.push({ tier: 'passive', resource, delta, ...by });
   };
 

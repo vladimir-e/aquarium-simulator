@@ -28,15 +28,6 @@ export type NutrientForm = (typeof NUTRIENT_FORMS)[number];
 
 export type FormVector = Record<NutrientForm, number>;
 
-/** The nutrient each form feeds: ammonia's nitrogen counts toward nitrate's need. */
-export const NUTRIENT_OF: Readonly<Record<NutrientForm, Nutrient>> = {
-  ammonia: 'nitrate',
-  nitrate: 'nitrate',
-  phosphate: 'phosphate',
-  potassium: 'potassium',
-  iron: 'iron',
-};
-
 /** The forms each nutrient is taken in, preferred first: nitrogen as ammonia, then as nitrate. */
 export const FORMS_OF: Readonly<Record<Nutrient, readonly NutrientForm[]>> = {
   nitrate: ['ammonia', 'nitrate'],

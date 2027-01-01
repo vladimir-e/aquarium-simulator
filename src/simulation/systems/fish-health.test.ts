@@ -26,7 +26,7 @@ import {
 } from '../alerts/index.js';
 import { withPh, type ResourceOverrides } from '../tests/resources.js';
 import { ofFood, organicsCloseTo } from '../tests/organics.js';
-import { getGhMass } from '../resources/helpers.js';
+import { emptyOf, getGhMass } from '../resources/index.js';
 import {
   CO2_EDGE,
   FREE_AMMONIA_EDGE,
@@ -72,6 +72,7 @@ const totalStress = (v: VitalityResult): number =>
 
 function makeResources(overrides: ResourceOverrides = {}): Resources {
   return withPh({
+    ...emptyOf('water'),
     water: 100,
     temperature: 25,
     surface: 1000,
@@ -80,28 +81,9 @@ function makeResources(overrides: ResourceOverrides = {}): Resources {
     lightByHour: new Array(24).fill(0),
     airFlow: 60,
     food: ofFood(1),
-    waste: NO_ORGANICS,
-    carrion: NO_ORGANICS,
-    oxygenOwed: 0,
-    ammonia: 0,
-    nitrite: 0,
-    nitrate: 0,
-    phosphate: 0,
-    potassium: 0,
-    iron: 0,
     oxygen: 8.0,
     co2: 4.0,
-    kh: 0,
     gh: getGhMass(6, 100),
-    surfaceNitrosomonas: 0,
-    surfaceComammox: 0,
-    surfaceNob: 0,
-    bedNitrosomonas: 0,
-    bedComammox: 0,
-    bedNob: 0,
-    mediaNitrosomonas: 0,
-    mediaComammox: 0,
-    mediaNob: 0,
   }, { ph: 7.0, ...overrides });
 }
 

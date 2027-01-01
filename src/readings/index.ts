@@ -2,6 +2,8 @@ import {
   ALGAE,
   COLONY_SPECIES,
   COLONY_SPECIES_DATA,
+  ORGANIC_POOLS,
+  STOCKS,
   bloomCoverage,
   colonyMass,
   countFry,
@@ -20,12 +22,16 @@ import {
   guildPopulation,
   kindPopulation,
   sizeOf,
+  stockHeld,
   wellFed,
   type AlgaeKind,
   type Colony,
   type ColonySpecies,
+  type NutrientForm,
+  type OrganicStock,
   type Resources,
   type SimulationState,
+  type StockKey,
 } from '../simulation/index.js';
 
 export {
@@ -52,7 +58,6 @@ export {
   type BeforeHour,
   type Ledger,
   type LedgerRow,
-  type LedgerStock,
   type PassedHour,
   type ReplayOptions,
 } from './ledger.js';
@@ -72,6 +77,16 @@ const inWater =
   (read: (resources: Resources) => number) =>
   ({ resources }: SimulationState): number | null =>
     resources.water > 0 ? read(resources) : null;
+
+const titled = (stock: StockKey): Pick<Reading, 'name' | 'unit'> => ({ name: STOCKS[stock].name, unit: STOCKS[stock].unit });
+
+const grams = (state: SimulationState, pool: OrganicStock): number => stockHeld(state, pool).grams;
+
+/** What a pool of organic matter weighs. */
+const weight = (pool: OrganicStock): Reading & { read: (state: SimulationState) => number } => ({ ...titled(pool), read: (s) => grams(s, pool) });
+
+/** A mass dissolved in the water, as its concentration. */
+const ppm = (stock: 'nitrite' | NutrientForm): Reading => ({ name: STOCKS[stock].name, unit: 'ppm', read: inWater((r) => getPpm(r[stock], r.water)) });
 
 type ColonyReadingId = `${ColonySpecies}_mass` | `${ColonySpecies}_condition`;
 
@@ -104,10 +119,10 @@ const bloom = (kind: AlgaeKind): { name: string; unit: string; read: (state: Sim
 
 /** Everything read off a tank over time, by id. */
 export const READINGS = {
-  temp: { name: 'temp', unit: '°C', read: (s: SimulationState): number => s.resources.temperature },
+  temp: { ...titled('temperature'), read: (s: SimulationState): number => s.resources.temperature },
   nh3: { name: 'NH₃ free', unit: 'ppm', read: inWater(freeAmmoniaPpm) },
-  tan: { name: 'NH₃+NH₄ total', unit: 'ppm', read: inWater((r) => getPpm(r.ammonia, r.water)) },
-  no2: { name: 'NO₂', unit: 'ppm', read: inWater((r) => getPpm(r.nitrite, r.water)) },
+  tan: ppm('ammonia'),
+  no2: ppm('nitrite'),
   /** Every ammonia oxidiser together, the two kinds after it. */
   aob: { name: 'AOB', unit: 'units', read: (s: SimulationState): number => guildPopulation(s.resources, 'aob') },
   nitrosomonas: { name: 'Nitrosomonas', unit: 'units', read: (s: SimulationState): number => kindPopulation(s.resources, 'nitrosomonas') },
@@ -115,29 +130,24 @@ export const READINGS = {
   media_aob: { name: 'AOB on media', unit: 'units', read: (s: SimulationState): number => guildIn(s.resources, 'aob', 'media') },
   nob: { name: 'NOB', unit: 'units', read: (s: SimulationState): number => guildPopulation(s.resources, 'nob') },
   media_nob: { name: 'NOB on media', unit: 'units', read: (s: SimulationState): number => guildIn(s.resources, 'nob', 'media') },
-  no3: { name: 'NO₃', unit: 'ppm', read: inWater((r) => getPpm(r.nitrate, r.water)) },
-  po4: { name: 'PO₄', unit: 'ppm', read: inWater((r) => getPpm(r.phosphate, r.water)) },
-  k: { name: 'K', unit: 'ppm', read: inWater((r) => getPpm(r.potassium, r.water)) },
-  fe: { name: 'Fe', unit: 'ppm', read: inWater((r) => getPpm(r.iron, r.water)) },
-  o2: { name: 'O₂', unit: 'mg/L', read: inWater((r) => r.oxygen) },
-  co2: { name: 'CO₂', unit: 'mg/L', read: inWater((r) => r.co2) },
+  no3: ppm('nitrate'),
+  po4: ppm('phosphate'),
+  k: ppm('potassium'),
+  fe: ppm('iron'),
+  o2: { ...titled('oxygen'), read: inWater((r) => r.oxygen) },
+  co2: { ...titled('co2'), read: inWater((r) => r.co2) },
   ph: { name: 'pH', unit: '', read: inWater(getPh) },
   /** Below 0 where free acid has outrun the buffer. */
-  kh: { name: 'KH', unit: 'dKH', read: inWater((r) => getDkh(r.kh, r.water)) },
-  gh: { name: 'GH', unit: 'dGH', read: inWater((r) => getDgh(r.gh, r.water)) },
+  kh: { name: STOCKS.kh.name, unit: 'dKH', read: inWater((r) => getDkh(r.kh, r.water)) },
+  gh: { name: STOCKS.gh.name, unit: 'dGH', read: inWater((r) => getDgh(r.gh, r.water)) },
   level: { name: 'water level', unit: '%', read: (s: SimulationState): number => (100 * s.resources.water) / s.tank.capacity },
   light: { name: 'PAR at bed', unit: 'PAR', read: (s: SimulationState): number => s.resources.light },
-  food: { name: 'food', unit: 'g', read: (s: SimulationState): number => s.resources.food.grams },
-  waste: { name: 'waste', unit: 'g', read: (s: SimulationState): number => s.resources.waste.grams },
-  bodies: { name: 'bodies', unit: 'g', read: (s: SimulationState): number => s.resources.carrion.grams },
-  mulm: {
-    name: 'mulm',
-    unit: 'g',
-    read: ({ equipment: { substrate } }: SimulationState): number | null =>
-      substrate.type === 'none' ? null : substrate.organicReserve.grams,
-  },
+  food: weight('food'),
+  waste: weight('waste'),
+  bodies: weight('carrion'),
+  mulm: { ...titled('mulm'), read: (s: SimulationState): number | null => (s.equipment.substrate.type === 'none' ? null : grams(s, 'mulm')) },
   /** What the filter's media have trapped. */
-  debris: { name: 'filter debris', unit: 'g', read: (s: SimulationState): number => s.equipment.filter.debris.grams },
+  debris: weight('debris'),
   /**
    * Everything lying about the tank with rotting ahead of it, wherever it has
    * come to rest: food never eaten, the waste still in the water, the bed's
@@ -147,11 +157,8 @@ export const READINGS = {
   rotting: {
     name: 'rotting',
     unit: 'g',
-    read: ({ resources, equipment }: SimulationState): number =>
-      resources.food.grams +
-      resources.waste.grams +
-      (equipment.substrate.type === 'none' ? 0 : equipment.substrate.organicReserve.grams) +
-      equipment.filter.debris.grams,
+    read: (s: SimulationState): number =>
+      ORGANIC_POOLS.filter((pool) => pool !== 'carrion').reduce((sum, pool) => sum + grams(s, pool), 0),
   },
   filter_flow: { name: 'filter flow', unit: 'L/h', read: ({ equipment, tank }: SimulationState): number => filterFlow(equipment.filter, tank.capacity) },
   plants: { name: 'plants', unit: '#', read: (s: SimulationState): number => s.plants.length },

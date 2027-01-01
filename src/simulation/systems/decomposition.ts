@@ -8,12 +8,12 @@
  * stopped filter keeps it all.
  */
 
-import { organicPool, type Effect } from '../core/effects.js';
+import type { Effect } from '../core/effects.js';
 import type { Resources, SimulationState } from '../state.js';
 import type { Filter } from '../equipment/filter.js';
 import type { Substrate } from '../equipment/substrate.js';
 import { WASTE_NUTRIENTS } from '../core/nutrients.js';
-import { mapPools, ORGANIC_POOLS, SUSPENDED_POOLS, type OrganicPool, type SuspendedPool } from '../resources/types.js';
+import { mapPools, ORGANIC_POOLS, stockHeld, SUSPENDED_POOLS, type OrganicPool, type SuspendedPool } from '../resources/index.js';
 import { arrheniusFactor, hourlyDraw, hourlyDraws, monodFactor } from '../core/kinetics.js';
 import { C_TO_CO2_MASS_RATIO, C_TO_O2_MASS_RATIO, MG_PER_G } from '../core/chemistry.js';
 import { addOrganics, scaleOrganics, sumOrganics, type Organics } from '../core/organics.js';
@@ -179,7 +179,7 @@ export function decomposePools(
   const { temperature } = tank.resources;
   return mapPools((pool) => {
     const reached = pool === 'debris' ? inFilter : oxygen;
-    return decompose(organicPool(tank, pool), poolShares(pool, { temperature, oxygen: reached }, tank));
+    return decompose(stockHeld(tank, pool), poolShares(pool, { temperature, oxygen: reached }, tank));
   });
 }
 

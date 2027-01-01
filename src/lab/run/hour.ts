@@ -1,5 +1,5 @@
-import type { Cause, Caused, SimulationState } from '../../index.js';
-import { ledger, type Ledger, type LedgerRow, type LedgerStock, type PassedHour } from '../../readings/index.js';
+import type { Cause, Caused, SimulationState, StockKey } from '../../index.js';
+import { ledger, type Ledger, type LedgerRow, type PassedHour } from '../../readings/index.js';
 
 /** Every stock with a ledger but the bacteria, which grow by the day. */
 export const STOCKS = [
@@ -20,7 +20,7 @@ export const STOCKS = [
   'carrion',
   'mulm',
   'debris',
-] as const satisfies readonly LedgerStock[];
+] as const satisfies readonly StockKey[];
 
 export type Stock = (typeof STOCKS)[number];
 
