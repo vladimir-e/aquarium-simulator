@@ -24,19 +24,18 @@ export interface GasHour {
   kept: number;
 }
 
-/** CO₂'s hour under the air, in water of an alkalinity: `source` is what it already has coming, mg/L over the hour. */
-export interface CarbonHour {
+/** CO₂'s hour under the air, in water of an alkalinity. */
+export interface Co2Hour {
   rate: number;
   level: number;
   saturation: number;
   dkh: number;
-  source: number;
 }
 
 /** Each gas's hour under the air, on the water it opens on. */
 export interface GasHours {
   oxygen: GasHour;
-  co2: Omit<CarbonHour, 'source'>;
+  co2: Co2Hour;
 }
 
 /** An hour opened. */

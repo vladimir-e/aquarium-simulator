@@ -16,7 +16,7 @@ import type { PlantLight } from '../tank/conditions.js';
 import { BED_NUTRIENT_KEYS, getPpm, STOCKS } from '../tank/resources/index.js';
 import { floraRepair } from './flora.js';
 import { takeUp, type FloraBudgetHour, type FloraParams } from './flora-budget.js';
-import type { CarbonHour } from '../tank/system.js';
+import type { CarbonHour } from '../water/gas-exchange.js';
 import { drawNutrients, ghDrawn, nutrientsIn, uptakeAlkalinity, type PerPool, type TankPools } from './nutrients.js';
 import { carbonGases, offerCarbon, photosynthateOf } from './photosynthesis.js';
 import { repairAsked } from '../organism/reserve.js';

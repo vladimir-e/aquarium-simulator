@@ -38,11 +38,11 @@ export function nitrousAcidFraction(ph: number, temperatureC: number): number {
 
 /** Unionized NH₃ in the water right now, ppm — the share of total ammonia that poisons. */
 export function freeAmmoniaPpm(
-  resources: CarbonateWater & { ammonia: number; temperature: number }
+  water: CarbonateWater & { ammonia: number; temperature: number }
 ): number {
   return (
-    getPpm(resources.ammonia, resources.water) *
-    unionizedAmmoniaFraction(getPh(resources), resources.temperature)
+    getPpm(water.ammonia, water.water) *
+    unionizedAmmoniaFraction(getPh(water), water.temperature)
   );
 }
 

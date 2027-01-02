@@ -11,6 +11,7 @@ Format: - **Feature name** (#PR) - One short sentence (under ~150 chars)
 
 ## Unreleased
 
+- **The engine's inner order** (#107) - the engine's folders stand in an order, each importing only the ones under it, held by ESLint.
 - **Stocks and faults** (#106) - a stock never clips in silence: a transfer past its bound is a fault, told once in the log and shown in the lab; breaking.
 - **Open, balance, close** (#105) - an hour opens, balances and closes; conditions are read off a tank, not stored in it; comammox get their own cause; breaking.
 - **The engine's front door** (#104) - the entry exports only what a host needs; effects lose their tier and `replay` is gone; breaking.

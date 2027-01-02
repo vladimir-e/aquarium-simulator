@@ -1,4 +1,4 @@
-/** What has died in a tank since its first day, counted and told as it dies. */
+/** What organisms are harmed by and die of, and the tank's count of its dead. */
 
 import type { SimulationState } from './state.js';
 import type { Toxin } from './toxins.js';

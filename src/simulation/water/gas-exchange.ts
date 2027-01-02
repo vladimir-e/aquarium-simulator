@@ -23,7 +23,7 @@ import { hourlyDraw, meanOfExp, risingRoot } from '../base/kinetics.js';
 import { boundCarbon, getPh } from '../base/carbonate.js';
 import { getDkh } from '../base/concentration.js';
 import { sum } from '../base/sum.js';
-import type { CarbonHour, GasHour, GasHours } from '../tank/system.js';
+import type { Co2Hour, GasHour, GasHours } from '../tank/system.js';
 
 /** The film under the open surface. */
 export const SURFACE_FILM: Film = {
@@ -90,6 +90,11 @@ export function gasSaturation(temperature: number, roomCo2: number): Record<Gas,
   return { oxygen: calculateO2Saturation(temperature), co2: calculateCo2Saturation(temperature, roomCo2) };
 }
 
+/** CO₂'s hour with what it already has coming: `source`, mg/L of carbon over the hour. */
+export interface CarbonHour extends Co2Hour {
+  source: number;
+}
+
 /** The level the hour ends at on a steady `source`, mg/L over the hour, net of what draws on it. */
 export const hourEnd = ({ untouched, kept }: GasHour, source: number): number => untouched + kept * source;
 
@@ -105,7 +110,7 @@ export const gasHour = (rate: number, level: number, saturation: number): GasHou
  * air took of that — on the share of the gain that shows as CO₂, mean over the
  * hour. It rises with `end`.
  */
-function sourceTo({ rate, level, saturation, dkh }: CarbonHour, end: number): number {
+function sourceTo({ rate, level, saturation, dkh }: Co2Hour, end: number): number {
   const risen = end - level;
   const gained = risen + boundCarbon(end, dkh) - boundCarbon(level, dkh);
   const free = gained === 0 ? 0 : risen / gained;

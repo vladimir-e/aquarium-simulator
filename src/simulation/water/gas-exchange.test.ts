@@ -11,6 +11,7 @@ import { CO2_MASS_RATE } from '../equipment/co2-generator.js';
 import { tick } from '../hour/tick.js';
 import {
   carbonLeft,
+  type CarbonHour,
   CO2_VELOCITY_RATIO,
   exchangeRates,
   gasHour,
@@ -20,7 +21,7 @@ import {
   surfaceExchange,
   SURFACE_FILM,
 } from './gas-exchange.js';
-import type { CarbonHour, GasHour } from '../tank/system.js';
+import type { GasHour } from '../tank/system.js';
 import { tankConditions } from '../hour/conditions.js';
 import type { Conditions } from '../tank/conditions.js';
 import { movedBy } from '../tests/effects.js';

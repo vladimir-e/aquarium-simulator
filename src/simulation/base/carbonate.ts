@@ -63,8 +63,8 @@ export function carbonatePh(co2: number, dkh: number): number {
 }
 
 /** The tank's pH, derived from the CO₂ and alkalinity it holds right now. */
-export function getPh(resources: CarbonateWater): number {
-  return carbonatePh(resources.co2, getDkh(resources.kh, resources.water));
+export function getPh({ co2, kh, water }: CarbonateWater): number {
+  return carbonatePh(co2, getDkh(kh, water));
 }
 
 /** The same relation read the other way: the dKH that holds `ph` at this CO₂, negative where that takes free acid. */

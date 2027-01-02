@@ -8,8 +8,8 @@ import type { WaterChangeAmount } from './water-change.js';
 /** Target size for trimming, % of a full unit, from `MIN_PLANTABLE_SIZE` to 100. */
 export type TrimTargetSize = number;
 
-/** Every act: those that move a stock, and the rest. */
-export type ActionType =
+/** The name of every act: those that move a stock, and the rest. */
+type ActName =
   | MovingAct
   | 'trimPlants'
   | 'addPlant'
@@ -24,7 +24,7 @@ export type ActionType =
   | 'setLogLimit';
 
 export interface BaseAction {
-  type: ActionType;
+  type: ActName;
 }
 
 export interface TopOffAction extends BaseAction {
@@ -226,6 +226,11 @@ export type Action =
   | ResetHardscapeAction
   | LayBedAction
   | SetLogLimitAction;
+
+/** Names an action stands behind; one with none does not compile. */
+type Backed<Name extends Action['type']> = Name;
+
+export type ActionType = Backed<ActName>;
 
 /** What came of an action: the tank changed, it stood as asked already, or it would not take it. */
 export type ActionOutcome = 'done' | 'idle' | 'refused';
