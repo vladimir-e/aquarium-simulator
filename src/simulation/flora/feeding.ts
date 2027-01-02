@@ -4,7 +4,7 @@
  * its budget on, and what all of them took.
  */
 
-import type { AlgaeState, Plant, Resources } from '../state.js';
+import type { AlgaeState, FloraState, Plant, Resources } from '../state.js';
 import { answersTo } from '../core/answers.js';
 import type { PartOf } from '../core/causes.js';
 import { moved, type Effect } from '../core/effects.js';
@@ -15,7 +15,7 @@ import type { AlgaeKind } from '../tank/species.js';
 import type { PlantLight } from '../plants/canopy.js';
 import { BED_NUTRIENT_KEYS, getPpm, STOCKS } from '../resources/index.js';
 import { floraRepair } from '../systems/flora.js';
-import { takeUp, type FloraBudgetHour, type FloraParams, type FloraState } from '../systems/flora-budget.js';
+import { takeUp, type FloraBudgetHour, type FloraParams } from '../systems/flora-budget.js';
 import type { CarbonHour } from '../systems/gas-exchange.js';
 import { drawNutrients, ghDrawn, nutrientsIn, uptakeAlkalinity, type PerPool, type TankPools } from '../systems/nutrients.js';
 import { carbonGases, offerCarbon, photosynthateOf } from '../systems/photosynthesis.js';

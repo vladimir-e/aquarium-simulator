@@ -5,9 +5,9 @@
  * family, an offshoot joins its parent's.
  */
 
-import type { Plant } from '../state.js';
+import type { FloraState, Plant } from '../state.js';
 import { draw, drawId, type RngState } from '../core/rng.js';
-import { stocked, type FloraState } from '../systems/flora-budget.js';
+import { stocked } from '../systems/flora-budget.js';
 import { plantParams } from '../flora/params.js';
 import { tissueMass } from './canopy.js';
 import { growthFormOf } from './species.js';

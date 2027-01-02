@@ -4,7 +4,7 @@
  * its life stage.
  */
 
-import type { Fish } from '../state.js';
+import type { DebState, Fish } from '../state.js';
 import type { FishLifeStage } from '../livestock/species.js';
 import type { FishSpecies } from '../tank/species.js';
 import { debParams } from '../livestock/species.js';
@@ -17,7 +17,7 @@ import {
   RESERVE_TO_P_MASS_RATIO,
 } from '../core/chemistry.js';
 import type { Organics } from '../core/organics.js';
-import { hatchling, mature, organics, size, structuralLength, wetMass, type DebParams, type DebState } from './deb.js';
+import { hatchling, mature, organics, size, structuralLength, wetMass, type DebParams } from './deb.js';
 
 type Body = Pick<Fish, 'species' | 'budget'>;
 

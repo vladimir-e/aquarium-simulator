@@ -14,9 +14,9 @@ import {
   type DebFluxes,
   type DebHour,
   type DebParams,
-  type DebState,
   type DebStep,
 } from './deb.js';
+import type { DebState } from '../state.js';
 import {
   maxReserveDensity,
   NO_STRESS,

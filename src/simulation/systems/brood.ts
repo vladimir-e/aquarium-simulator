@@ -7,11 +7,11 @@
  * what the buffers hold and burns nothing.
  */
 
-import type { Clutch, Fish } from '../state.js';
+import type { Clutch, DebState, Fish } from '../state.js';
 import { FISH_SPECIES_DATA } from '../livestock/species.js';
 import type { FishSpecies } from '../tank/species.js';
 import { sum } from '../core/sum.js';
-import { drawBroodBuffer, eggsReady, type DebState } from './deb.js';
+import { drawBroodBuffer, eggsReady } from './deb.js';
 import { fishParams } from './fish-body.js';
 
 type Parent = Pick<Fish, 'id' | 'species' | 'sex' | 'budget'>;

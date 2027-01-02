@@ -1,6 +1,6 @@
 import { produce } from 'immer';
 import { createSimulation } from '../create-simulation.js';
-import type { Plant, Resources, SimulationState } from '../state.js';
+import type { FloraState, Plant, Resources, SimulationState } from '../state.js';
 import { NUTRIENT_HALF_SATURATION } from '../systems/nutrients.js';
 import { NUTRIENTS } from '../core/nutrients.js';
 import { close, open, respond, type FloraProcessingResult, type FloraResponse } from '../flora/index.js';
@@ -18,7 +18,6 @@ import {
   takeUp,
   type FloraFluxes,
   type FloraParams,
-  type FloraState,
 } from '../systems/flora-budget.js';
 import type { GasHours } from '../systems/gas-exchange.js';
 import { bloomAt } from './blooms.js';

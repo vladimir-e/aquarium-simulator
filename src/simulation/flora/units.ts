@@ -8,7 +8,17 @@ import type { TankLight } from '../conditions.js';
 import type { AlgaeState, Plant, Resources, SimulationState } from '../state.js';
 import type { ThermalPace } from '../core/kinetics.js';
 import { mapNutrients } from '../core/nutrients.js';
-import { ALGAE, ALGAE_KINDS, allelopathy, bloomFeeder, bloomFixer, bloomTissue, coverageOf, habitatSize, sporeFixer } from '../algae/index.js';
+import {
+  ALGAE,
+  ALGAE_KINDS,
+  allelopathy,
+  bloomFeeder,
+  bloomFixer,
+  bloomTissue,
+  coverageOf,
+  habitatSize,
+  sporeFixer,
+} from '../algae/index.js';
 import type { AlgaeKind, PlantSpecies } from '../tank/species.js';
 import { sizeOf, type PlantLight } from '../plants/canopy.js';
 import { plantTraits } from '../plants/species.js';

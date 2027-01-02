@@ -8,10 +8,10 @@
  */
 
 import type { Conditions } from '../../conditions.js';
-import type { Colony, SimulationState } from '../../state.js';
+import type { Colony, DebState, SimulationState } from '../../state.js';
 import { ANIMAL_REPAIR } from '../../systems/animal-health.js';
 import { NO_ORGANICS, portion, scaleOrganics, type Organics } from '../../core/organics.js';
-import { hatchling, organics, type DebFluxes, type DebState } from '../../systems/deb.js';
+import { hatchling, organics, type DebFluxes } from '../../systems/deb.js';
 import { roomPast, type OpenPace, type Pace } from '../../systems/digestion.js';
 import { FISH_COMPOSITION } from '../../systems/fish-body.js';
 import { growthTaper } from '../../systems/flora.js';

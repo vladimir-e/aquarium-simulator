@@ -1,7 +1,7 @@
 import { beforeAll, describe, it, expect, vi } from 'vitest';
 import { produce } from 'immer';
 import { createSimulation } from '../create-simulation.js';
-import type { Colony, Fish, SimulationState } from '../state.js';
+import type { Colony, Fish, FloraState, SimulationState } from '../state.js';
 import * as engine from '../tick.js';
 import { openHour, type Hour } from '../tick.js';
 import { gasHours, gasSaturation, netSource, surfaceExchange } from '../systems/gas-exchange.js';
@@ -37,7 +37,7 @@ import {
 } from '../core/chemistry.js';
 import { ALGAE_KINDS, bloomCoverage } from '../algae/index.js';
 import { bloomParams, plantParams } from '../flora/params.js';
-import { floraNutrients, remains, type FloraState } from '../systems/flora-budget.js';
+import { floraNutrients, remains } from '../systems/flora-budget.js';
 import { offshootStructure } from '../plants/create-plant.js';
 import { sizeOf } from '../plants/canopy.js';
 import { FISH_COMPOSITION, fishOrganics, frySize } from '../systems/fish-body.js';

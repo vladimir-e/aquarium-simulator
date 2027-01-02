@@ -1,6 +1,7 @@
 /** The shape of a tank: plain data, every stock, device and organism in it. */
 
 import type { LogEntry } from './core/logging.js';
+import type { NutrientVector } from './core/nutrients.js';
 import type { RngState } from './core/rng.js';
 import type { Deaths, Mortal } from './core/deaths.js';
 import type { Organics } from './core/organics.js';
@@ -18,9 +19,19 @@ import type { AutoFeeder } from './equipment/auto-feeder.js';
 import type { ToxinVector } from './livestock/toxins.js';
 import type { AlgaeKind, ColonySpecies, FishSex, FishSpecies, PlantSpecies } from './tank/species.js';
 import type { KeptIn } from './resources/index.js';
-import type { DebState } from './systems/deb.js';
 import type { ReserveState } from './systems/reserve.js';
-import type { FloraState } from './systems/flora-budget.js';
+
+/** A fish's energy budget. */
+export interface DebState extends ReserveState {
+  /** cm³ */
+  structure: number;
+  maturity: number;
+  broodBuffer: number;
+  /** 1/h² */
+  wearLoad: number;
+  /** 1/h */
+  hazard: number;
+}
 
 /**
  * Individual fish in the tank. Its body is its energy budget: mass, size and
@@ -68,6 +79,16 @@ export interface Colony {
   condition: number;
   /** ppm of each toxin its animals carry. */
   load: ToxinVector;
+}
+
+/** A plant's or a bloom's energy budget. */
+export interface FloraState extends ReserveState {
+  /** g */
+  structure: number;
+  /** g of the next offshoot's tissue, built at [E_G] as the 1 − κ share flows in */
+  offshootBuffer: number;
+  /** mg held above what the structure itself carries */
+  stores: NutrientVector;
 }
 
 /**

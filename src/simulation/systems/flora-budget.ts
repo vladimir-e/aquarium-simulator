@@ -19,8 +19,8 @@ import {
   type ReserveHour,
   type ReserveParams,
   type ReserveSlice,
-  type ReserveState,
 } from './reserve.js';
+import type { FloraState } from '../state.js';
 
 export interface FloraParams extends ReserveParams {
   /** g/h per g of structure */
@@ -37,15 +37,6 @@ export interface FloraParams extends ReserveParams {
   qMax: NutrientVector;
   /** 1/h */
   storeFillRate: NutrientVector;
-}
-
-export interface FloraState extends ReserveState {
-  /** g */
-  structure: number;
-  /** g of the next offshoot's tissue, built at [E_G] as the 1 − κ share flows in */
-  offshootBuffer: number;
-  /** mg held above what the structure itself carries */
-  stores: NutrientVector;
 }
 
 /**

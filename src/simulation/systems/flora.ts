@@ -12,8 +12,8 @@ import {
   scaleFlora,
   shed,
   type FloraParams,
-  type FloraState,
 } from './flora-budget.js';
+import type { FloraState } from '../state.js';
 import type { RepairTerms } from './reserve.js';
 
 /**

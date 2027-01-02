@@ -18,9 +18,9 @@ import {
   takeUp,
   type FloraBudgetHour,
   type FloraParams,
-  type FloraState,
   type FloraStep,
 } from './flora-budget.js';
+import type { FloraState } from '../state.js';
 import {
   hourSlices,
   K_SLICE,

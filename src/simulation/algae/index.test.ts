@@ -19,7 +19,7 @@ import { mapNutrients, NUTRIENTS } from '../core/nutrients.js';
 import { dailyLightIntegral } from '../equipment/light.js';
 import { dailyLightEdge } from '../systems/flora.js';
 import { formHalfSaturations, poolDraws, NUTRIENT_DEMAND } from '../systems/nutrients.js';
-import { floraNutrients, stocked, type FloraState } from '../systems/flora-budget.js';
+import { floraNutrients, stocked } from '../systems/flora-budget.js';
 import { photosynthateOf, type CarbonFixer } from '../systems/photosynthesis.js';
 import { bloomParams } from '../flora/params.js';
 import { PLANT_SPECIES_DATA, plantTraits } from '../plants/species.js';
@@ -27,7 +27,7 @@ import type { PlantSpecies } from '../tank/species.js';
 import { getPlantPower } from '../systems/plant-power.js';
 import { plantRecord } from '../tests/plant.js';
 import { ZERO_FORMS } from '../tests/pools.js';
-import type { Plant } from '../state.js';
+import type { FloraState, Plant } from '../state.js';
 
 describe.each(ALGAE_KINDS)('%s', (kind) => {
   const traits = ALGAE[kind];

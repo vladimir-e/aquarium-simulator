@@ -6,8 +6,8 @@ import {
   maxStructuralLength,
   stepDeb,
   type DebParams,
-  type DebState,
 } from '../systems/deb.js';
+import type { DebState } from '../state.js';
 import { maxReserveDensity } from '../systems/reserve.js';
 
 export function feastFromHatching(p: DebParams, hours: number, tau = 1): DebState[] {

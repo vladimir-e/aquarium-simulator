@@ -11,8 +11,8 @@ import {
   structureOrganics,
   type DebStress,
   type ReserveParams,
-  type ReserveState,
 } from './reserve.js';
+import type { DebState } from '../state.js';
 
 export interface DebParams extends ReserveParams {
   /** g/h·cm² */
@@ -42,17 +42,6 @@ export interface DebParams extends ReserveParams {
   /** cm */
   Lb: number;
   delM: number;
-}
-
-export interface DebState extends ReserveState {
-  /** cm³ */
-  structure: number;
-  maturity: number;
-  broodBuffer: number;
-  /** 1/h² */
-  wearLoad: number;
-  /** 1/h */
-  hazard: number;
 }
 
 export const structuralLength = (state: DebState): number => Math.cbrt(state.structure);

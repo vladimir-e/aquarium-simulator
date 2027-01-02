@@ -7,7 +7,7 @@
  */
 
 import type { Conditions } from '../conditions.js';
-import type { Fish, SimulationState } from '../state.js';
+import type { DebState, Fish, SimulationState } from '../state.js';
 import type { ToxinVector } from '../livestock/toxins.js';
 import { WASTE_NUTRIENTS, type MineralVector } from '../core/nutrients.js';
 import { C_TO_CO2_MASS_RATIO, C_TO_O2_MASS_RATIO, MG_PER_G, O2_PER_RESERVE_BURNED } from '../core/chemistry.js';
@@ -17,7 +17,7 @@ import { sum } from '../core/sum.js';
 import { FISH_SPECIES_DATA, speciesPace } from '../livestock/species.js';
 import type { FishSex } from '../tank/species.js';
 import { fishHardiness, toxinEFolds } from '../livestock/tolerance.js';
-import { drawBroodBuffer, stepDeb, type DebFluxes, type DebHour, type DebParams, type DebState } from './deb.js';
+import { drawBroodBuffer, stepDeb, type DebFluxes, type DebHour, type DebParams } from './deb.js';
 import { NO_STRESS, oxygenPace, totalBurned, type DebStress } from './reserve.js';
 import { FISH_COMPOSITION, fishParams } from './fish-body.js';
 import { digest, energyYield, reserveYield, type OpenPace, type Pace } from './digestion.js';

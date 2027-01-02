@@ -33,7 +33,17 @@ import { gutCapacity } from '../../systems/digestion.js';
 import { fishOrganics } from '../../systems/fish-body.js';
 import { colonyGutCapacity, colonyPace, liveColonyHour, openColonyHour } from './hour.js';
 import { closeColonies, openColonies, respondColonies } from './index.js';
-import { ageingRate, animalLength, colonyClearance, COLONY_SPECIES, COLONY_SPECIES_DATA, colonyParams, colonyThermalPace, huntedColony, type ColonyFood } from './species.js';
+import {
+  ageingRate,
+  animalLength,
+  colonyClearance,
+  COLONY_SPECIES,
+  COLONY_SPECIES_DATA,
+  colonyParams,
+  colonyThermalPace,
+  huntedColony,
+  type ColonyFood,
+} from './species.js';
 import type { ColonySpecies } from '../../tank/species.js';
 import { tankConditions } from '../../conditions.js';
 

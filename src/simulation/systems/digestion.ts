@@ -8,13 +8,13 @@
  * counted by energy, in grams of fish, so it takes more of a leaner food.
  */
 
-import type { Fish } from '../state.js';
+import type { DebState, Fish } from '../state.js';
 import { HOURS_PER_DAY } from '../core/clock.js';
 import { hourlyDraw } from '../core/kinetics.js';
 import { buildable, portion, scaleOrganics, type Organics } from '../core/organics.js';
 import { sum } from '../core/sum.js';
 import { speciesPace } from '../livestock/species.js';
-import { assimilationCeiling, type DebHour, type DebParams, type DebState } from './deb.js';
+import { assimilationCeiling, type DebHour, type DebParams } from './deb.js';
 import { FISH_COMPOSITION, fishParams, worthInFish } from './fish-body.js';
 
 /** First-order rate, per hour, a gut digests at 20 °C; the species' supply pace scales it. */

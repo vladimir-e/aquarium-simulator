@@ -133,9 +133,11 @@ export type {
   Clutch,
   Co2Generator,
   Colony,
+  DebState,
   Environment,
   Equipment,
   Fish,
+  FloraState,
   Heater,
   Lid,
   LidType,
@@ -158,8 +160,6 @@ export type { DailySchedule } from './core/schedule.js';
 export type { Death, DeathCause, Deaths, Harm, Mortal } from './core/deaths.js';
 export type { RngState } from './core/rng.js';
 export type { Organics } from './core/organics.js';
-export type { DebState } from './systems/deb.js';
-export type { FloraState } from './systems/flora-budget.js';
 
 // Types: acts
 export type {

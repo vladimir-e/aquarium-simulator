@@ -4,7 +4,7 @@
  * crowding its habitat leaves is the room its growth has.
  */
 
-import type { AlgaeState, Blooms, Plant, SimulationState } from '../state.js';
+import type { AlgaeState, Blooms, FloraState, Plant, SimulationState } from '../state.js';
 import { STOCKS } from '../resources/index.js';
 import { mapForms, mapNutrients, NUTRIENTS, type FormVector, type NutrientVector } from '../core/nutrients.js';
 import { calculateTankHeight } from '../core/geometry.js';
@@ -12,7 +12,7 @@ import { lightSaturationFactor, type ThermalPace } from '../core/kinetics.js';
 import { formHalfSaturations, NUTRIENT_DEMAND, type Feeder } from '../systems/nutrients.js';
 import { carbonCapacity, carbonGases, type CarbonFixer } from '../systems/photosynthesis.js';
 import { saturationIrradiance } from '../systems/flora.js';
-import { floraNutrients, scaleFlora, type FloraParams, type FloraState } from '../systems/flora-budget.js';
+import { floraNutrients, scaleFlora, type FloraParams } from '../systems/flora-budget.js';
 import { getPlantPower } from '../systems/plant-power.js';
 import { floorShade } from '../plants/canopy.js';
 import {
