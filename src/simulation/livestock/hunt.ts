@@ -1,18 +1,18 @@
 /**
- * What the fish hunt in an hour, on the one law of `systems/predation.ts`:
+ * What the fish hunt in an hour, on the one law of `predation.ts`:
  * the tank's fish as hunters, what each clears of a prey, and who eats the
  * catch. Each prey keeps only how it dies of it: the fish and the grown of a
  * colony here at the hour's pace, a colony's young as it opens, and the eggs
  * once the hour is over.
  */
 
-import { answersTo } from '../core/answers.js';
-import { addOrganics, portion, scaleOrganics, type Organics } from '../core/organics.js';
-import { sum } from '../core/sum.js';
-import type { Fish } from '../state.js';
-import { gutRoom, shareOut, type Pace } from '../systems/digestion.js';
-import { fishLength, fishSize } from '../systems/fish-body.js';
-import { clearances, hunterOf, huntedRate, openFish, preyVulnerability, type Hunter } from '../systems/predation.js';
+import { answersTo } from '../base/answers.js';
+import { addOrganics, portion, scaleOrganics, type Organics } from '../base/organics.js';
+import { sum } from '../base/sum.js';
+import type { Fish } from '../tank/state.js';
+import { gutRoom, shareOut, type Pace } from './digestion.js';
+import { fishLength, fishSize } from './fish-body.js';
+import { clearances, hunterOf, huntedRate, openFish, preyVulnerability, type Hunter } from './predation.js';
 
 /** One fish of the tank as a hunter. */
 export interface FishHunter extends Hunter {

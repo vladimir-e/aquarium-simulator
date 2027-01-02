@@ -1,14 +1,14 @@
 /** Opening a tank up: the bed relaid or stirred, the filter and its media changed, the scape moved, and what goes out with each. */
 
 import { produce } from 'immer';
-import { book, moveBy, moveTo, type Amounts, type MovingAct } from '../core/acts.js';
-import { landNext, unmoved, type Landed } from '../core/effects.js';
-import { calculateFloorArea } from '../core/geometry.js';
-import { NO_ORGANICS, scaleOrganics } from '../core/organics.js';
-import { sum } from '../core/sum.js';
-import { clearPlace } from '../algae/index.js';
-import { COLONY_KEYS, STOCK_KEYS, stockHeld, STOCKS, type Habitat } from '../resources/index.js';
-import type { SimulationState } from '../state.js';
+import { book, moveBy, moveTo, type Amounts, type MovingAct } from '../tank/acts.js';
+import { landNext, unmoved, type Landed } from '../tank/effects.js';
+import { calculateFloorArea } from '../base/geometry.js';
+import { NO_ORGANICS, scaleOrganics } from '../base/organics.js';
+import { sum } from '../base/sum.js';
+import { clearPlace } from '../flora/algae/index.js';
+import { COLONY_KEYS, STOCK_KEYS, stockHeld, STOCKS, type Habitat } from '../tank/resources/index.js';
+import type { SimulationState } from '../tank/state.js';
 import type { FilterType, HardscapeItem, Substrate, SubstrateType } from '../tank/fittings.js';
 import { calculateHardscapeTotalSurface, checkHardscapeCapacity, createHardscapeItem, getHardscapeSurface } from '../equipment/hardscape.js';
 import { calculateSurface } from '../equipment/surface.js';

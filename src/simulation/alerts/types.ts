@@ -3,8 +3,8 @@
  * Alerts check for warning conditions after effects are applied.
  */
 
-import type { LogEntry } from '../core/logging.js';
-import type { AlertState, SimulationState } from '../state.js';
+import type { LogEntry } from '../tank/logging.js';
+import type { AlertState, SimulationState } from '../tank/state.js';
 
 /**
  * Result of an alert check.

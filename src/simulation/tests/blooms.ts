@@ -1,7 +1,7 @@
-import type { AlgaeState, SimulationState } from '../state.js';
+import type { AlgaeState, SimulationState } from '../tank/state.js';
 import { bloomParams } from '../flora/params.js';
-import { stocked } from '../systems/flora-budget.js';
-import { ALGAE, ALGAE_KINDS, bloomTissue, habitatSize, type HabitatTank } from '../algae/index.js';
+import { stocked } from '../flora/flora-budget.js';
+import { ALGAE, ALGAE_KINDS, bloomTissue, habitatSize, type HabitatTank } from '../flora/algae/index.js';
 import type { AlgaeKind } from '../tank/species.js';
 
 /** Grams of structure a kind of bloom holds. */

@@ -1,7 +1,7 @@
 /** What a tank is fitted with, and what it keeps of each: the devices, the bed and the scape. */
 
-import type { DailySchedule } from '../core/schedule.js';
-import type { KeptIn } from '../resources/index.js';
+import type { DailySchedule } from '../base/schedule.js';
+import type { KeptIn } from './resources/index.js';
 
 /** What every device that runs on power keeps of it. */
 export interface Powered {

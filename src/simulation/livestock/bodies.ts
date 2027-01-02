@@ -1,6 +1,6 @@
 /**
  * What an hour does by whole eggs and whole fish, once it has run (see
- * `tick.ts`): the clutches lose their dead, those developed hatch, and the
+ * `hour/tick.ts`): the clutches lose their dead, those developed hatch, and the
  * females whose buffers ready a bout spawn. It mutates `state.fish` and
  * `state.clutches` directly because it *adds* organisms, which the effect
  * system can't express. All of it moves organic matter and burns none, so no
@@ -9,24 +9,24 @@
 
 import { produce } from 'immer';
 import type { Conditions } from '../tank/conditions.js';
-import type { SimulationState, Clutch, Fish } from '../state.js';
-import type { LoneCause } from '../core/causes.js';
-import { movedOrganics, type Effect } from '../core/effects.js';
-import { FISH_SPECIES_DATA } from '../livestock/species.js';
-import { animalOxygenPace, fishPaceIn } from '../systems/metabolism.js';
-import type { ToxinVector } from './toxins.js';
-import { createLog, type LogEntry } from '../core/logging.js';
-import { addOrganics, portion } from '../core/organics.js';
-import { drawId } from '../core/rng.js';
-import { sum } from '../core/sum.js';
-import { animalWater } from '../systems/animal-health.js';
-import { brood, paysTowardBrood, readyToBrood } from '../systems/brood.js';
-import { gutRoom, shareOut } from '../systems/digestion.js';
-import { eggLength, eggOrganics, FISH_COMPOSITION } from '../systems/fish-body.js';
-import { clearance } from '../systems/predation.js';
+import type { SimulationState, Clutch, Fish } from '../tank/state.js';
+import type { LoneCause } from '../tank/causes.js';
+import { movedOrganics, type Effect } from '../tank/effects.js';
+import { FISH_SPECIES_DATA } from './species.js';
+import { animalOxygenPace, fishPaceIn } from './metabolism.js';
+import type { ToxinVector } from '../tank/toxins.js';
+import { createLog, type LogEntry } from '../tank/logging.js';
+import { addOrganics, portion } from '../base/organics.js';
+import { drawId } from '../base/rng.js';
+import { sum } from '../base/sum.js';
+import { animalWater } from './animal-health.js';
+import { brood, paysTowardBrood, readyToBrood } from './brood.js';
+import { gutRoom, shareOut } from './digestion.js';
+import { eggLength, eggOrganics, FISH_COMPOSITION } from './fish-body.js';
+import { clearance } from './predation.js';
 import { fishHardiness, speciesHardiness } from './tolerance.js';
-import { eggHarmRate, eggPredationRate, embryoShortfallRate, thinClutch } from '../systems/clutch.js';
-import { waterToxins } from '../systems/toxicokinetics.js';
+import { eggHarmRate, eggPredationRate, embryoShortfallRate, thinClutch } from './clutch.js';
+import { waterToxins } from './toxicokinetics.js';
 import { hatchFish } from './create-fish.js';
 import { bitesOf, fishHunter } from './hunt.js';
 

@@ -1,16 +1,16 @@
 import { produce } from 'immer';
 import { createSimulation } from '../create-simulation.js';
-import type { FloraState, Plant, Resources, SimulationState } from '../state.js';
-import { NUTRIENT_HALF_SATURATION } from '../systems/nutrients.js';
-import { NUTRIENTS } from '../core/nutrients.js';
+import type { FloraState, Plant, Resources, SimulationState } from '../tank/state.js';
+import { NUTRIENT_HALF_SATURATION } from '../flora/nutrients.js';
+import { NUTRIENTS } from '../base/nutrients.js';
 import { close, open, respond, type FloraProcessingResult, type FloraResponse } from '../flora/index.js';
-import { HOURS_PER_DAY } from '../core/clock.js';
-import { calculateTankHeight } from '../core/geometry.js';
+import { HOURS_PER_DAY } from '../base/clock.js';
+import { calculateTankHeight } from '../base/geometry.js';
 import { calculateParAtDepth } from '../equipment/light.js';
-import { ALGAE_KINDS } from '../algae/index.js';
+import { ALGAE_KINDS } from '../flora/algae/index.js';
 import type { AlgaeKind } from '../tank/species.js';
-import { waterExtinction } from '../algae/light-loss.js';
-import { CARE_SHEET_PHOTOPERIOD } from '../systems/flora.js';
+import { waterExtinction } from '../flora/algae/light-loss.js';
+import { CARE_SHEET_PHOTOPERIOD } from '../flora/flora.js';
 import {
   buyOffshoot,
   stepFlora,
@@ -18,8 +18,8 @@ import {
   takeUp,
   type FloraFluxes,
   type FloraParams,
-} from '../systems/flora-budget.js';
-import type { GasHours } from '../system.js';
+} from '../flora/flora-budget.js';
+import type { GasHours } from '../tank/system.js';
 import { bloomAt } from './blooms.js';
 import { openedOn } from './open.js';
 

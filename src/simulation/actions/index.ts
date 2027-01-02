@@ -1,7 +1,7 @@
 import { produce } from 'immer';
-import type { SimulationState } from '../state.js';
-import { scheduledLightHistory } from '../conditions.js';
-import { closeLog } from '../core/tank-log.js';
+import type { SimulationState } from '../tank/state.js';
+import { scheduledLightHistory } from '../hour/conditions.js';
+import { closeLog } from '../tank/tank-log.js';
 import type { Action, ActionResult, Handled } from './types.js';
 import { topOff } from './top-off.js';
 import { feed } from './feed.js';

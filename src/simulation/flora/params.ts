@@ -4,15 +4,15 @@
  * units do, and Droop quotas off `PLANT_QUOTAS` or a bloom kind's traits.
  */
 
-import type { Plant } from '../state.js';
-import { mapNutrients, type NutrientVector } from '../core/nutrients.js';
-import { CO2_TO_CH2O_MASS_RATIO, MG_PER_G, N_TO_NO3_MASS_RATIO, P_TO_PO4_MASS_RATIO } from '../core/chemistry.js';
-import { HOURS_PER_DAY } from '../core/clock.js';
-import { TISSUE_PER_RATE_UNIT } from '../systems/flora.js';
-import type { FloraParams } from '../systems/flora-budget.js';
-import { plantTraits } from '../plants/species.js';
+import type { Plant } from '../tank/state.js';
+import { mapNutrients, type NutrientVector } from '../base/nutrients.js';
+import { CO2_TO_CH2O_MASS_RATIO, MG_PER_G, N_TO_NO3_MASS_RATIO, P_TO_PO4_MASS_RATIO } from '../base/chemistry.js';
+import { HOURS_PER_DAY } from '../base/clock.js';
+import { TISSUE_PER_RATE_UNIT } from './flora.js';
+import type { FloraParams } from './flora-budget.js';
+import { plantTraits } from './plants/species.js';
 import type { AlgaeKind, PlantSpecies } from '../tank/species.js';
-import { ALGAE, type AlgaeTraits } from '../algae/traits.js';
+import { ALGAE, type AlgaeTraits } from './algae/traits.js';
 
 /** Photosynthesis rate per rate unit of leaf at growth rate 1, per hour. */
 // Quoted at 20 °C from 25 °C readings, 1.42× higher on the Arrhenius rise.

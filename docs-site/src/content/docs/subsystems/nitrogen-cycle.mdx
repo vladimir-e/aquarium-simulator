@@ -19,7 +19,7 @@ to keep earning.
 | Mechanic | Status | Why |
 |---|---|---|
 | Two kinds of ammonia oxidiser | <Badge text="settled" variant="success" /> | *Nitrosomonas* and comammox *Nitrospira*, two entries of one model on [their own measured traits](#two-kinds-of-ammonia-oxidiser). Which holds a filter is competition for the same ammonia, never a clock. Ammonia-oxidising archaea, the third kind filters carry, are not modelled. |
-| Three-stage chain | <Badge text="settled" variant="success" /> | Compound mass converts through the molecular weights in `src/simulation/core/`; no constant restates one. |
+| Three-stage chain | <Badge text="settled" variant="success" /> | Compound mass converts through the molecular weights in `src/simulation/base/`; no constant restates one. |
 | Ammonia source | <Badge text="settled" variant="success" /> | Every organic pool rots — food, waste and the bodies of the dead in the water, the bed's mulm and the filter's debris where they lie — releasing what its composition holds. |
 | Processing capacity | <Badge text="settled" variant="success" /> | Population × per-cell throughput × supply × air, with no volume term — the same colony clears the same mass in a nano and a 300 L. |
 | Substrate limitation | <Badge text="settled" variant="success" /> | Monod on free NH₃ for AOB and on nitrite for NOB, so a cycled tank holds a trace in alkaline water and more as the pH falls, and a pulse stands until the colony works it down. *Nitrosomonas* run on our own fit to points read off a replotted growth figure; oxidation in the same lineage half-saturates anywhere from 0.5 to 4.4 µM, and at the top of that they would never start a tank. |
@@ -63,7 +63,7 @@ to keep earning.
 
 Nitrogen is conserved atom for atom across the chain. Compound mass is not — it
 grows with molecular weight, and every conversion reads its ratio from the
-shared chemistry in `src/simulation/core/` so the whole engine agrees on the
+shared chemistry in `src/simulation/base/` so the whole engine agrees on the
 arithmetic.
 
 | Conversion | Factor | Derivation |
@@ -466,6 +466,6 @@ is a [preset](/reference/presets/), whose colony grew.
 
 ## Source
 
-`src/simulation/systems/` — with their constants, molecular weights and
-rate shapes in `core/`, the mass ↔ ppm conversion in `resources/`, the bed in
+`src/simulation/microbes/` — with their constants; the molecular weights, the
+rate shapes and the mass ↔ ppm conversion are in `base/`, the bed in
 `equipment/`, and the cross-system accounting in `tests/`.

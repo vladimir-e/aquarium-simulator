@@ -8,7 +8,7 @@ import {
   BUBBLE_RATE_OPTIONS,
 } from './co2-generator.js';
 import { createSimulation } from '../create-simulation.js';
-import type { SimulationState } from '../state.js';
+import type { SimulationState } from '../tank/state.js';
 import type { Co2Generator } from '../tank/fittings.js';
 
 function tank(

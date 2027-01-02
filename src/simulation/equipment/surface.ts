@@ -1,7 +1,7 @@
 /** What of a tank can be lived on. */
 
-import type { SimulationState } from '../state.js';
-import { calculateTankGlassSurface } from '../core/geometry.js';
+import type { SimulationState } from '../tank/state.js';
+import { calculateTankGlassSurface } from '../base/geometry.js';
 import { getFilterSurface } from './filter.js';
 import { calculateHardscapeTotalSurface } from './hardscape.js';
 import { getSubstrateSurface } from './substrate.js';

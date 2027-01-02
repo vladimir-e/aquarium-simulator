@@ -2,10 +2,10 @@
  * Auto feeder — drops a set ration into the tank once a day, at its hour.
  */
 
-import { getHourOfDay } from '../core/clock.js';
-import type { Effect } from '../core/effects.js';
-import type { SimulationState } from '../state.js';
-import { atRecipe } from '../core/organics.js';
+import { getHourOfDay } from '../base/clock.js';
+import type { Effect } from '../tank/effects.js';
+import type { SimulationState } from '../tank/state.js';
+import { atRecipe } from '../base/organics.js';
 import { isPowered } from './power.js';
 import type { AutoFeeder } from '../tank/fittings.js';
 

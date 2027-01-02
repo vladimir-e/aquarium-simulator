@@ -1,7 +1,7 @@
 import { produce } from 'immer';
-import { andThen, unmoved, type Acted } from '../core/effects.js';
-import { createLog } from '../core/logging.js';
-import type { SimulationState } from '../state.js';
+import { andThen, unmoved, type Acted } from '../tank/effects.js';
+import { createLog } from '../tank/logging.js';
+import type { SimulationState } from '../tank/state.js';
 import type { Powered, PoweredDevice } from '../tank/fittings.js';
 
 /** What the log calls each. */

@@ -3,9 +3,9 @@
  * Provides illumination based on a daily schedule.
  */
 
-import { isScheduleActive } from '../core/schedule.js';
-import { HOURS_PER_DAY } from '../core/clock.js';
-import { calculateTankHeight } from '../core/geometry.js';
+import { isScheduleActive } from '../base/schedule.js';
+import { HOURS_PER_DAY } from '../base/clock.js';
+import { calculateTankHeight } from '../base/geometry.js';
 import { isPowered } from './power.js';
 import type { Light } from '../tank/fittings.js';
 

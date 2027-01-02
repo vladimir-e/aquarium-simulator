@@ -1,6 +1,6 @@
-import type { DebParams } from '../systems/deb.js';
-import { arrheniusFactor } from '../core/kinetics.js';
-import { HOURS_PER_DAY } from '../core/clock.js';
+import type { DebParams } from './deb.js';
+import { arrheniusFactor } from '../base/kinetics.js';
+import { HOURS_PER_DAY } from '../base/clock.js';
 
 /** The primary parameters an Add-my-Pet Parameters page lists, at T_ref 20 °C. */
 interface Primaries {

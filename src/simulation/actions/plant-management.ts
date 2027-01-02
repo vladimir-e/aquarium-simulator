@@ -3,13 +3,13 @@
  */
 
 import { produce } from 'immer';
-import type { Plant, SimulationState } from '../state.js';
-import { calculateFloorArea } from '../core/geometry.js';
+import type { Plant, SimulationState } from '../tank/state.js';
+import { calculateFloorArea } from '../base/geometry.js';
 import type { PlantSpecies } from '../tank/species.js';
-import { PLANT_SPECIES_DATA, growthFormOf } from '../plants/species.js';
-import { claimedFloor, floorShare, unitOf } from '../plants/canopy.js';
-import { unmoved } from '../core/effects.js';
-import { createPlant, DEFAULT_PLANT_SIZE, isPlantableSize, MIN_PLANTABLE_SIZE } from '../plants/create-plant.js';
+import { PLANT_SPECIES_DATA, growthFormOf } from '../flora/plants/species.js';
+import { claimedFloor, floorShare, unitOf } from '../flora/plants/canopy.js';
+import { unmoved } from '../tank/effects.js';
+import { createPlant, DEFAULT_PLANT_SIZE, isPlantableSize, MIN_PLANTABLE_SIZE } from '../flora/plants/create-plant.js';
 import { disturbBed } from './refit.js';
 import { done, refused, userLine } from './result.js';
 import type { AddPlantAction, Handled, RemovePlantAction } from './types.js';

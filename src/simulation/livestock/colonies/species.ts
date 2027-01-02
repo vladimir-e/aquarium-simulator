@@ -5,12 +5,12 @@
  * many of its young live, the surface it fills and what it eats.
  */
 
-import { growthRate, hatchling, maxStructuralLength, size, type DebParams } from '../../systems/deb.js';
-import { clearance, huntedRate, type Hunter } from '../../systems/predation.js';
-import { HOURS_PER_DAY } from '../../core/clock.js';
-import { sum } from '../../core/sum.js';
-import { thermalPace, type ThermalPace } from '../../core/kinetics.js';
-import type { OrganicPool } from '../../resources/index.js';
+import { growthRate, hatchling, maxStructuralLength, size, type DebParams } from '../deb.js';
+import { clearance, huntedRate, type Hunter } from '../predation.js';
+import { HOURS_PER_DAY } from '../../base/clock.js';
+import { sum } from '../../base/sum.js';
+import { thermalPace, type ThermalPace } from '../../base/kinetics.js';
+import type { OrganicPool } from '../../tank/resources/index.js';
 import type { ColonySpecies } from '../../tank/species.js';
 import { LIFESPAN_HAZARD } from '../amp.js';
 import { bandMiddle, fromLethal, LETHAL_PAST_BAND, readAnimal, type AnimalReading, type AnimalTraits } from '../species.js';

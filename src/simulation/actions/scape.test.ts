@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { applyAction } from './index.js';
 import type { Action } from './types.js';
 import { createSimulation } from '../create-simulation.js';
-import type { SimulationState } from '../state.js';
+import type { SimulationState } from '../tank/state.js';
 import { rescape, resetHardscape } from './refit.js';
 
 const tank = createSimulation({ tankCapacity: 4, substrate: { type: 'gravel' }, hardscape: { items: [{ id: 'rock', type: 'neutral_rock' }] } }, 1);

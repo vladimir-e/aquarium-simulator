@@ -6,8 +6,8 @@
  * Each filter type has a maximum tank capacity it can realistically handle.
  */
 
-import { scaleOrganics, type Organics } from '../core/organics.js';
-import { emptyOf } from '../resources/index.js';
+import { scaleOrganics, type Organics } from '../base/organics.js';
+import { emptyOf } from '../tank/resources/index.js';
 import { isPowered } from './power.js';
 import type { Filter, FilterType } from '../tank/fittings.js';
 

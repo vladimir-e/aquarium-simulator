@@ -1,6 +1,6 @@
-import type { SimulationState } from '../state.js';
-import { unmoved, type Acted, type Landed } from '../core/effects.js';
-import { createLog, type Alteration, type LogEntry, type LogText } from '../core/logging.js';
+import type { SimulationState } from '../tank/state.js';
+import { unmoved, type Acted, type Landed } from '../tank/effects.js';
+import { createLog, type Alteration, type LogEntry, type LogText } from '../tank/logging.js';
 import type { Handled } from './types.js';
 
 /** An act as the log tells it, under the keeper who did it. */

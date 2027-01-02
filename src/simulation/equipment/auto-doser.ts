@@ -2,10 +2,10 @@
  * Auto doser — meters a set dose of fertiliser into the water once a day, at its hour.
  */
 
-import { getHourOfDay } from '../core/clock.js';
-import type { Effect } from '../core/effects.js';
-import { calculateDoseNutrients, NUTRIENTS } from '../core/nutrients.js';
-import type { SimulationState } from '../state.js';
+import { getHourOfDay } from '../base/clock.js';
+import type { Effect } from '../tank/effects.js';
+import { calculateDoseNutrients, NUTRIENTS } from '../base/nutrients.js';
+import type { SimulationState } from '../tank/state.js';
 import { isPowered } from './power.js';
 import type { AutoDoser } from '../tank/fittings.js';
 

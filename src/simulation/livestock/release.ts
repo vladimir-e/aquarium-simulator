@@ -1,13 +1,13 @@
 /** What an animal's hour does to the water, as effects. */
 
-import type { LoneCause, PartOf } from '../core/causes.js';
-import { moved, type Effect } from '../core/effects.js';
-import { WASTE_NUTRIENTS } from '../core/nutrients.js';
-import type { Organics } from '../core/organics.js';
-import { getPpm } from '../resources/index.js';
-import { FISH_COMPOSITION } from '../systems/fish-body.js';
-import { burn, excrete, type Release } from '../systems/metabolism.js';
-import { mintAmmonia } from '../systems/ammonia.js';
+import type { LoneCause, PartOf } from '../tank/causes.js';
+import { moved, type Effect } from '../tank/effects.js';
+import { WASTE_NUTRIENTS } from '../base/nutrients.js';
+import type { Organics } from '../base/organics.js';
+import { getPpm } from '../tank/resources/index.js';
+import { FISH_COMPOSITION } from './fish-body.js';
+import { burn, excrete, type Release } from './metabolism.js';
+import { mintAmmonia } from '../microbes/ammonia.js';
 
 /** Whose gills. */
 type Animal = PartOf<'gill-excretion'>;

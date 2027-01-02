@@ -1,4 +1,4 @@
-import type { CarbonHour } from '../system.js';
+import type { CarbonHour } from '../tank/system.js';
 
 /** An hour on `level` mg/L of CO₂ with no air over it, in water so acid that it holds no bicarbonate: the CO₂ is all its carbon. */
 export const freeCarbon = (level: number, more: Partial<CarbonHour> = {}): CarbonHour => ({

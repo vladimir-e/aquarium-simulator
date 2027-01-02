@@ -2,9 +2,9 @@ import { describe, it, expect } from 'vitest';
 import { produce } from 'immer';
 import { applyAction } from './index.js';
 import { createSimulation } from '../create-simulation.js';
-import type { SimulationState } from '../state.js';
+import type { SimulationState } from '../tank/state.js';
 import { checkAlerts } from '../alerts/index.js';
-import { NO_ORGANICS } from '../core/organics.js';
+import { NO_ORGANICS } from '../base/organics.js';
 import { ofFood } from '../tests/organics.js';
 
 const holding = (grams: number): SimulationState =>

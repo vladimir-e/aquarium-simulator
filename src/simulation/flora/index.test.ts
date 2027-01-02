@@ -2,16 +2,16 @@ import { describe, it, expect } from 'vitest';
 import { produce } from 'immer';
 import type { FloraResponse } from './index.js';
 import { bloomParams, plantParams } from './params.js';
-import { floorCover, sizeOf } from '../plants/canopy.js';
-import { offshootStructure } from '../plants/create-plant.js';
-import { nutrientsIn, uptakeAlkalinity } from '../systems/nutrients.js';
-import { carbonGases } from '../systems/photosynthesis.js';
-import { floraNutrients, type FloraFluxes } from '../systems/flora-budget.js';
-import { totalBurned } from '../systems/reserve.js';
-import { shedShare, FLORA_MAX_SHEDDING_RATE } from '../systems/flora.js';
+import { floorCover, sizeOf } from './plants/canopy.js';
+import { offshootStructure } from './plants/create-plant.js';
+import { nutrientsIn, uptakeAlkalinity } from './nutrients.js';
+import { carbonGases } from './photosynthesis.js';
+import { floraNutrients, type FloraFluxes } from './flora-budget.js';
+import { totalBurned } from '../organism/reserve.js';
+import { shedShare, FLORA_MAX_SHEDDING_RATE } from './flora.js';
 import { deltaOf } from '../tests/effects.js';
-import { BED_NUTRIENT_KEYS, STOCKS, getPpm } from '../resources/index.js';
-import type { Plant, SimulationState } from '../state.js';
+import { BED_NUTRIENT_KEYS, STOCKS, getPpm } from '../tank/resources/index.js';
+import type { Plant, SimulationState } from '../tank/state.js';
 import {
   ALGAE,
   ALGAE_KINDS,
@@ -22,21 +22,21 @@ import {
   lightLoss,
   placeGains,
   habitatSize,
-} from '../algae/index.js';
+} from './algae/index.js';
 import type { AlgaeKind, PlantSpecies } from '../tank/species.js';
-import { createRng } from '../core/rng.js';
-import { mapForms, mapNutrients, NUTRIENTS, type NutrientForm, type NutrientVector } from '../core/nutrients.js';
-import { PLANT_SPECIES_DATA, growthFormOf } from '../plants/species.js';
+import { createRng } from '../base/rng.js';
+import { mapForms, mapNutrients, NUTRIENTS, type NutrientForm, type NutrientVector } from '../base/nutrients.js';
+import { PLANT_SPECIES_DATA, growthFormOf } from './plants/species.js';
 import { getSubstrateNutrients } from '../equipment/substrate.js';
 import { plantRecord, withBudget, withStores } from '../tests/plant.js';
 import { freeCarbon } from '../tests/carbon.js';
 import { nonFinitePaths } from '../../leaves.js';
 import { floraHour, floraTank, hoursUntil, litDay, runFlora, floraOrganics, type PassHour } from '../tests/flora.js';
-import { HOURS_PER_DAY } from '../core/clock.js';
-import type { Cause, PartOf } from '../core/causes.js';
-import type { Effect } from '../core/effects.js';
-import { C_TO_CO2_MASS_RATIO, CH2O_TO_C_MASS_RATIO, MG_PER_G } from '../core/chemistry.js';
-import { tankConditions } from '../conditions.js';
+import { HOURS_PER_DAY } from '../base/clock.js';
+import type { Cause, PartOf } from '../tank/causes.js';
+import type { Effect } from '../tank/effects.js';
+import { C_TO_CO2_MASS_RATIO, CH2O_TO_C_MASS_RATIO, MG_PER_G } from '../base/chemistry.js';
+import { tankConditions } from '../hour/conditions.js';
 
 const LITRES = 100;
 

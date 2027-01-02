@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { feed } from './feed.js';
 import { createSimulation } from '../create-simulation.js';
-import { grams, logText } from '../core/logging.js';
-import { atRecipe } from '../core/organics.js';
-import { tick } from '../tick.js';
+import { grams, logText } from '../tank/logging.js';
+import { atRecipe } from '../base/organics.js';
+import { tick } from '../hour/tick.js';
 import { organicsCloseTo } from '../tests/organics.js';
 
 describe('feed action', () => {

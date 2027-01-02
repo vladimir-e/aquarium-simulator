@@ -3,10 +3,10 @@
  * and the rest leaks slowly into the water.
  */
 
-import type { SimulationState } from '../state.js';
-import { moveBy } from '../core/acts.js';
-import type { NutrientVector } from '../core/nutrients.js';
-import { BED_NUTRIENT_KEYS, STOCKS } from '../resources/index.js';
+import type { SimulationState } from '../tank/state.js';
+import { moveBy } from '../tank/acts.js';
+import type { NutrientVector } from '../base/nutrients.js';
+import { BED_NUTRIENT_KEYS, STOCKS } from '../tank/resources/index.js';
 import { done, refused, userLine } from './result.js';
 import type { Handled, RootTabAction } from './types.js';
 

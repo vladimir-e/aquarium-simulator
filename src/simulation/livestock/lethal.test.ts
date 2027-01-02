@@ -7,10 +7,10 @@ import {
 import { FISH_SPECIES_DATA } from './species.js';
 import type { FishSpecies } from '../tank/species.js';
 import { COLONY_SPECIES_DATA } from './colonies/species.js';
-import { ZERO_TOXINS, type Toxin } from './toxins.js';
+import { ZERO_TOXINS, type Toxin } from '../tank/toxins.js';
 import { createSimulation } from '../create-simulation.js';
-import { animalWater, waterStressors } from '../systems/animal-health.js';
-import { computeVitality } from '../systems/vitality.js';
+import { animalWater, waterStressors } from './animal-health.js';
+import { computeVitality } from '../organism/vitality.js';
 
 const { resources } = createSimulation({ tankCapacity: 100 });
 

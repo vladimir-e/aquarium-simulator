@@ -1,10 +1,10 @@
 /** The builder of a new tank: fitted out, filled from the tap and empty. */
 
-import { celsius, createLog, liters, measured } from './core/logging.js';
-import { DEFAULT_LOG_LIMIT } from './core/tank-log.js';
-import { createRng } from './core/rng.js';
-import { noDeaths } from './core/deaths.js';
-import { calculateCo2Saturation, calculateO2Saturation } from './core/gases.js';
+import { celsius, createLog, liters, measured } from './tank/logging.js';
+import { DEFAULT_LOG_LIMIT } from './tank/tank-log.js';
+import { createRng } from './base/rng.js';
+import { noDeaths } from './tank/deaths.js';
+import { calculateCo2Saturation, calculateO2Saturation } from './base/gases.js';
 import { DEFAULT_FILTER } from './equipment/filter.js';
 import { DEFAULT_POWERHEAD } from './equipment/powerhead.js';
 import { DEFAULT_SUBSTRATE, freshSubstrate } from './equipment/substrate.js';
@@ -15,10 +15,10 @@ import { DEFAULT_AIR_PUMP } from './equipment/air-pump.js';
 import { DEFAULT_AUTO_DOSER } from './equipment/auto-doser.js';
 import { DEFAULT_AUTO_FEEDER } from './equipment/auto-feeder.js';
 import { DEVICES, isKeptByEngine, ROOM, TAP, WATER_TEMPERATURE, type Dial, type Dials } from './actions/dials.js';
-import { scheduledLightHistory } from './conditions.js';
-import { emptyBlooms, mapKinds } from './algae/blooms.js';
-import { emptyOf, getGhMass, getKhMass } from './resources/index.js';
-import type { AlertState, Environment, SimulationState, Tank } from './state.js';
+import { scheduledLightHistory } from './hour/conditions.js';
+import { emptyBlooms, mapKinds } from './flora/algae/blooms.js';
+import { emptyOf, getGhMass, getKhMass } from './tank/resources/index.js';
+import type { AlertState, Environment, SimulationState, Tank } from './tank/state.js';
 
 /** The settings each device starts on, those left out at its defaults. */
 type Fittings = { [D in DeviceId]?: Partial<DeviceSettings[D]> };

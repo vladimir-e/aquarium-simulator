@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { sizeOf } from '../plants/canopy.js';
+import { sizeOf } from '../flora/plants/canopy.js';
 import { canTrimPlants, trimPlants } from './trim-plants.js';
 import { createSimulation } from '../create-simulation.js';
-import type { SimulationState, Plant } from '../state.js';
-import { MIN_PLANTABLE_SIZE } from '../plants/create-plant.js';
+import type { SimulationState, Plant } from '../tank/state.js';
+import { MIN_PLANTABLE_SIZE } from '../flora/plants/create-plant.js';
 import { produce } from 'immer';
 import { plantRecord } from '../tests/plant.js';
 

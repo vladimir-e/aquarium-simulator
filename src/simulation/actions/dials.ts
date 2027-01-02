@@ -3,19 +3,19 @@
  * is fitted and an old one turned by the same dials.
  */
 
-import type { RoomSettings, TapSettings } from '../state.js';
+import type { RoomSettings, TapSettings } from '../tank/state.js';
 import type { DeviceId, DeviceSettings, KeptByEngine, LidType } from '../tank/fittings.js';
-import { celsius, type LogQuantity } from '../core/logging.js';
-import { isValidSchedule, type DailySchedule } from '../core/schedule.js';
+import { celsius, type LogQuantity } from '../tank/logging.js';
+import { isValidSchedule, type DailySchedule } from '../base/schedule.js';
 import { BUBBLE_RATE_OPTIONS } from '../equipment/co2-generator.js';
 import { DOSE_AMOUNT_OPTIONS } from '../equipment/auto-doser.js';
 import { FILTER_TYPES } from '../equipment/filter.js';
 import { MAX_FEED_G, MIN_FEED_G } from '../equipment/auto-feeder.js';
 import { MAX_LIGHT_PAR } from '../equipment/light.js';
 import { POWERHEAD_FLOW_RATES } from '../equipment/powerhead.js';
-import { emptyOf, STOCKS, type KeptIn } from '../resources/index.js';
-import { LID_TRANSMISSION } from '../systems/evaporation.js';
-import { ROOM_DAILY_SWING } from '../systems/temperature-drift.js';
+import { emptyOf, STOCKS, type KeptIn } from '../tank/resources/index.js';
+import { LID_TRANSMISSION } from '../water/evaporation.js';
+import { ROOM_DAILY_SWING } from '../water/temperature-drift.js';
 
 const KEPT_BY_ENGINE: ReadonlySet<string> = new Set<KeptByEngine>(['outUntil', ...(Object.keys(emptyOf('filter')) as (keyof KeptIn<'filter'>)[])]);
 

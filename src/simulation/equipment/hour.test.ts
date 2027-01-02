@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { produce } from 'immer';
 import { processEquipment } from './hour.js';
-import { FERTILIZER_FORMULA } from '../core/nutrients.js';
+import { FERTILIZER_FORMULA } from '../base/nutrients.js';
 import { createSimulation } from '../create-simulation.js';
 
 describe('processEquipment', () => {

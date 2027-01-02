@@ -1,6 +1,6 @@
-import type { Effect } from '../core/effects.js';
-import { close, open, respond } from '../systems/microbes.js';
-import type { SimulationState } from '../state.js';
+import type { Effect } from '../tank/effects.js';
+import { close, open, respond } from '../microbes/index.js';
+import type { SimulationState } from '../tank/state.js';
 import { openedOn } from './open.js';
 
 /** Every effect of the microbes' hour in a tank standing as it is, breathing on `oxygen` mg/L. */

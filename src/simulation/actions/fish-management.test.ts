@@ -12,9 +12,9 @@ import {
   totalFishMass,
 } from './fish-management.js';
 import { MAX_STOCKED_SIZE, shopSize } from '../livestock/create-fish.js';
-import { fishMass, fishSize } from '../systems/fish-body.js';
+import { fishMass, fishSize } from '../livestock/fish-body.js';
 import { createSimulation } from '../create-simulation.js';
-import type { SimulationState, Fish } from '../state.js';
+import type { SimulationState, Fish } from '../tank/state.js';
 import type { FishSpecies } from '../tank/species.js';
 import { produce } from 'immer';
 import { fishRecord } from '../tests/fish.js';

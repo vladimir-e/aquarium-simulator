@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { applyAction } from '../actions/index.js';
 import { createSimulation } from '../create-simulation.js';
-import { FERTILIZER_FORMULA, NUTRIENTS } from '../core/nutrients.js';
-import type { SimulationState } from '../state.js';
-import { runHour } from '../tick.js';
+import { FERTILIZER_FORMULA, NUTRIENTS } from '../base/nutrients.js';
+import type { SimulationState } from '../tank/state.js';
+import { runHour } from '../hour/tick.js';
 import { autoDoserUpdate } from './auto-doser.js';
 import type { AutoDoser } from '../tank/fittings.js';
 

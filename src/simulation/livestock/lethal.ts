@@ -22,10 +22,10 @@
  * indefinite limit falls just above the edge, by Gibson's "slightly above 32".
  */
 
-import { HOURS_PER_DAY } from '../core/clock.js';
-import { risingRoot } from '../core/kinetics.js';
-import { toleranceFactor } from '../systems/vitality.js';
-import type { ToxinVector } from './toxins.js';
+import { HOURS_PER_DAY } from '../base/clock.js';
+import { risingRoot } from '../base/kinetics.js';
+import { toleranceFactor } from '../organism/vitality.js';
+import type { ToxinVector } from '../tank/toxins.js';
 
 /** Damage, %/h, per °C the water stands colder than the animal's own edge. */
 // Each species' lethal temperatures set where its edges stand (`species.ts`);

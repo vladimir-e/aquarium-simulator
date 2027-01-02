@@ -24,10 +24,10 @@ import {
   structuralLength,
   wetMass,
   type DebParams,
-} from '../systems/deb.js';
-import { maxReserveDensity } from '../systems/reserve.js';
-import { arrheniusFactor } from '../core/kinetics.js';
-import { HOURS_PER_DAY } from '../core/clock.js';
+} from './deb.js';
+import { maxReserveDensity } from '../organism/reserve.js';
+import { arrheniusFactor } from '../base/kinetics.js';
+import { HOURS_PER_DAY } from '../base/clock.js';
 import { expectRelative, feastFromHatching, grown, medianDeathHour, pubertyHour } from '../tests/deb.js';
 import { ampFullGrownLifespanDays, ampPubertyDays, incubate, GENERALISED_ANIMAL } from '../tests/amp.js';
 

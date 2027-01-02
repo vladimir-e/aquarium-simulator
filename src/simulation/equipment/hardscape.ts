@@ -5,11 +5,11 @@
  * that spends KH until its tannins run out or the water is as acid as they are.
  */
 
-import type { Effect } from '../core/effects.js';
-import type { SimulationState } from '../state.js';
-import { calciteHour, CO2_PER_CALCITE, type CalciteHour } from '../core/calcite.js';
-import type { CalciteWater } from '../core/carbonate.js';
-import { getPpm } from '../resources/index.js';
+import type { Effect } from '../tank/effects.js';
+import type { SimulationState } from '../tank/state.js';
+import { calciteHour, CO2_PER_CALCITE, type CalciteHour } from '../base/calcite.js';
+import type { CalciteWater } from '../base/carbonate.js';
+import { getPpm } from '../tank/resources/index.js';
 import type { Hardscape, HardscapeItem, HardscapeType } from '../tank/fittings.js';
 
 /** Fraction of a driftwood piece's remaining tannins leached per hour where they dissociate fully. */

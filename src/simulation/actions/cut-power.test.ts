@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { produce } from 'immer';
 import { POWERED_DEVICES, isPowered } from '../equipment/power.js';
 import type { PoweredDevice } from '../tank/fittings.js';
-import { tankConditions } from '../conditions.js';
+import { tankConditions } from '../hour/conditions.js';
 import { swapFilter } from './refit.js';
-import { floorLight } from '../plants/canopy.js';
+import { floorLight } from '../flora/plants/canopy.js';
 import { createSimulation } from '../create-simulation.js';
-import type { SimulationState } from '../state.js';
-import type { Opened } from '../system.js';
-import { openHour, tick } from '../tick.js';
+import type { SimulationState } from '../tank/state.js';
+import type { Opened } from '../tank/system.js';
+import { openHour, tick } from '../hour/tick.js';
 import { applyAction } from './index.js';
 import type { ActionResult } from './types.js';
 

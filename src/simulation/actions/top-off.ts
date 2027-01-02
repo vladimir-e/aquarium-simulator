@@ -1,7 +1,7 @@
-import type { SimulationState } from '../state.js';
-import { moveTo } from '../core/acts.js';
-import { liters, measured } from '../core/logging.js';
-import { addTapWater } from '../core/blending.js';
+import type { SimulationState } from '../tank/state.js';
+import { moveTo } from '../tank/acts.js';
+import { liters, measured } from '../tank/logging.js';
+import { addTapWater } from '../tank/blending.js';
 import { done, idle, userLine } from './result.js';
 import type { Handled } from './types.js';
 

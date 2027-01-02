@@ -6,8 +6,8 @@
  */
 
 import type { AlertResult } from './types.js';
-import type { AlertState, SimulationState } from '../state.js';
-import { createLog } from '../core/logging.js';
+import type { AlertState, SimulationState } from '../tank/state.js';
+import { createLog } from '../tank/logging.js';
 
 export function latch(
   state: SimulationState,

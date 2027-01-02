@@ -1,5 +1,5 @@
 import { readEntry, withEgg, type AmpEntry, type AmpParameters } from '../livestock/amp.js';
-import { arrheniusFactor } from '../core/kinetics.js';
+import { arrheniusFactor } from '../base/kinetics.js';
 
 /**
  * Kooijman's typical values (Dynamic Energy Budget Theory 2010, Table 8.1 at z = 1); δ_M 0.2 arbitrary; chemistry at

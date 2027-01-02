@@ -4,8 +4,8 @@
  * the tank.
  */
 
-import type { SimulationState } from '../state.js';
-import type { MovingAct } from '../core/acts.js';
+import type { SimulationState } from '../tank/state.js';
+import type { MovingAct } from '../tank/acts.js';
 import { openMedia } from './refit.js';
 import { done, refused, userLine } from './result.js';
 import type { FilterCleanAction, Handled, MediaSwapAction, RinseWater } from './types.js';

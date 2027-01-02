@@ -2,8 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { canRootTab, MAX_ROOT_TABS, rootTab, ROOT_TAB } from './root-tab.js';
 import { applyAction } from './index.js';
 import { createSimulation } from '../create-simulation.js';
-import type { SimulationState } from '../state.js';
-import { NUTRIENTS } from '../core/nutrients.js';
+import type { SimulationState } from '../tank/state.js';
+import { NUTRIENTS } from '../base/nutrients.js';
 import type { SubstrateType } from '../tank/fittings.js';
 
 const tank = (type: SubstrateType): SimulationState =>

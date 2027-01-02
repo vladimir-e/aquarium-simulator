@@ -1,12 +1,12 @@
-import type { Fish, SimulationState } from '../state.js';
+import type { Fish, SimulationState } from '../tank/state.js';
 import { stockedBody } from '../livestock/create-fish.js';
 import { debParams } from '../livestock/species.js';
-import { ZERO_TOXINS, type ToxinVector } from '../livestock/toxins.js';
-import { liveFishHour, openFishHour, type FishHour } from '../systems/metabolism.js';
-import type { Pace } from '../systems/digestion.js';
-import { NO_STRESS } from '../systems/reserve.js';
-import { waterToxins } from '../systems/toxicokinetics.js';
-import { NO_ORGANICS } from '../core/organics.js';
+import { ZERO_TOXINS, type ToxinVector } from '../tank/toxins.js';
+import { liveFishHour, openFishHour, type FishHour } from '../livestock/metabolism.js';
+import type { Pace } from '../livestock/digestion.js';
+import { NO_STRESS } from '../organism/reserve.js';
+import { waterToxins } from '../livestock/toxicokinetics.js';
+import { NO_ORGANICS } from '../base/organics.js';
 
 /**
  * A fish record as a test names it: a neon male from the shop at 80 % of grown length, fasting at full health and never

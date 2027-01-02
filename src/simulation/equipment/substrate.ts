@@ -3,14 +3,14 @@
  * store of nutrients a root feeder draws on.
  */
 
-import { moved, type Effect } from '../core/effects.js';
-import type { Resources, SimulationState } from '../state.js';
-import { mapNutrients, ZERO_NUTRIENTS, type NutrientVector } from '../core/nutrients.js';
-import { MG_PER_G, N_TO_NO3_MASS_RATIO } from '../core/chemistry.js';
-import { hourlyDraw, monodFactor } from '../core/kinetics.js';
-import { getKhMass, getMassFromPpm } from '../resources/helpers.js';
-import { BED_NUTRIENT_KEYS, emptyOf, STOCKS } from '../resources/index.js';
-import { portion, type Organics } from '../core/organics.js';
+import { moved, type Effect } from '../tank/effects.js';
+import type { Resources, SimulationState } from '../tank/state.js';
+import { mapNutrients, ZERO_NUTRIENTS, type NutrientVector } from '../base/nutrients.js';
+import { MG_PER_G, N_TO_NO3_MASS_RATIO } from '../base/chemistry.js';
+import { hourlyDraw, monodFactor } from '../base/kinetics.js';
+import { getKhMass, getMassFromPpm } from '../base/concentration.js';
+import { BED_NUTRIENT_KEYS, emptyOf, STOCKS } from '../tank/resources/index.js';
+import { portion, type Organics } from '../base/organics.js';
 import type { Substrate, SubstrateType } from '../tank/fittings.js';
 
 /** Fraction of what the water holds that a bed with every site free takes up per hour: hardness on aqua soil, phosphate on any. */

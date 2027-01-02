@@ -7,9 +7,9 @@
  * whichever comes first, so it leads them all.
  */
 
-import type { Colony, Fish } from '../state.js';
-import { mapToxins, type ToxinVector } from './toxins.js';
-import { eFoldsPast, toleranceFactor } from '../systems/vitality.js';
+import type { Colony, Fish } from '../tank/state.js';
+import { mapToxins, type ToxinVector } from '../tank/toxins.js';
+import { eFoldsPast, toleranceFactor } from '../organism/vitality.js';
 import { COLONY_SPECIES_DATA } from './colonies/species.js';
 import { FISH_SPECIES_DATA, type AnimalTraits } from './species.js';
 import type { FishSpecies } from '../tank/species.js';

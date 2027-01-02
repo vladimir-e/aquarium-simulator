@@ -11,15 +11,15 @@ import {
   stockFish,
   SHOP_AGE_DAYS,
 } from './create-fish.js';
-import { createRng, draw } from '../core/rng.js';
-import { HOURS_PER_DAY } from '../core/clock.js';
+import { createRng, draw } from '../base/rng.js';
+import { HOURS_PER_DAY } from '../base/clock.js';
 import { debParams, FISH_SPECIES_DATA, lifespan, midRangeTemperature } from './species.js';
 import type { FishSpecies } from '../tank/species.js';
-import { hatchling, mature, size } from '../systems/deb.js';
-import { wellFed } from '../systems/reserve.js';
-import { frySize } from '../systems/fish-body.js';
-import { ZERO_TOXINS } from './toxins.js';
-import { NO_ORGANICS } from '../core/organics.js';
+import { hatchling, mature, size } from './deb.js';
+import { wellFed } from '../organism/reserve.js';
+import { frySize } from './fish-body.js';
+import { ZERO_TOXINS } from '../tank/toxins.js';
+import { NO_ORGANICS } from '../base/organics.js';
 
 const SPECIES = Object.keys(FISH_SPECIES_DATA) as FishSpecies[];
 const stock = (o: Partial<Parameters<typeof stockFish>[0]> = {}): ReturnType<typeof stockFish> =>

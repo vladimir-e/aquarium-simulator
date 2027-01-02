@@ -1,6 +1,6 @@
-import type { MovingAct } from '../core/acts.js';
-import type { Acted } from '../core/effects.js';
-import type { RoomSettings, SimulationState, TapSettings } from '../state.js';
+import type { MovingAct } from '../tank/acts.js';
+import type { Acted } from '../tank/effects.js';
+import type { RoomSettings, SimulationState, TapSettings } from '../tank/state.js';
 import type { DeviceId, DeviceSettings, HardscapeItemSpec, PoweredDevice, SubstrateType } from '../tank/fittings.js';
 import type { ColonySpecies, FishSex, FishSpecies, PlantSpecies } from '../tank/species.js';
 import type { WaterChangeAmount } from './water-change.js';

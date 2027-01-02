@@ -8,15 +8,15 @@
  */
 
 import type { Conditions } from '../../tank/conditions.js';
-import type { Colony, DebState, SimulationState } from '../../state.js';
-import { ANIMAL_REPAIR } from '../../systems/animal-health.js';
-import { NO_ORGANICS, portion, scaleOrganics, type Organics } from '../../core/organics.js';
-import { hatchling, organics, type DebFluxes } from '../../systems/deb.js';
-import { roomPast, type OpenPace, type Pace } from '../../systems/digestion.js';
-import { FISH_COMPOSITION } from '../../systems/fish-body.js';
-import { growthTaper } from '../../systems/flora.js';
-import { animalOxygenPace, liveBudget, loadStress, openBudget, type OpenBudget } from '../../systems/metabolism.js';
-import { repairAsked, structureOrganics, totalBurned } from '../../systems/reserve.js';
+import type { Colony, DebState, SimulationState } from '../../tank/state.js';
+import { ANIMAL_REPAIR } from '../animal-health.js';
+import { NO_ORGANICS, portion, scaleOrganics, type Organics } from '../../base/organics.js';
+import { hatchling, organics, type DebFluxes } from '../deb.js';
+import { roomPast, type OpenPace, type Pace } from '../digestion.js';
+import { FISH_COMPOSITION } from '../fish-body.js';
+import { growthTaper } from '../../flora/flora.js';
+import { animalOxygenPace, liveBudget, loadStress, openBudget, type OpenBudget } from '../metabolism.js';
+import { repairAsked, structureOrganics, totalBurned } from '../../organism/reserve.js';
 import { headCount, meanAnimal } from './body.js';
 import { COLONY_SPECIES_DATA, colonyParams, colonyThermalPace, type Hunted } from './species.js';
 

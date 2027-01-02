@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { produce } from 'immer';
 import { atoUpdate, WATER_LEVEL_THRESHOLD } from './ato.js';
 import { createSimulation } from '../create-simulation.js';
-import { getKhMass } from '../resources/helpers.js';
+import { getKhMass } from '../base/concentration.js';
 
 describe('atoUpdate', () => {
   it('returns no effects when disabled', () => {

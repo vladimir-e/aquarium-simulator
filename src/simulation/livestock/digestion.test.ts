@@ -1,0 +1,138 @@
+import { describe, it, expect } from 'vitest';
+import {
+  appetite,
+  digest,
+  dayOfFood,
+  energyYield,
+  filling,
+  gutCapacity,
+  gutRoom,
+  reserveYield,
+  DIGESTION_RATE,
+} from './digestion.js';
+import { NUTRIENTS } from '../base/nutrients.js';
+import { hourlyDraw } from '../base/kinetics.js';
+import { HOURS_PER_DAY } from '../base/clock.js';
+import { assimilationCeiling, maxStructuralLength, stepDeb } from './deb.js';
+import { maxReserveDensity, NO_STRESS } from '../organism/reserve.js';
+import { debParams, FISH_SPECIES_DATA, midRangeTemperature, speciesPace } from './species.js';
+import type { FishSpecies } from '../tank/species.js';
+import { FISH_COMPOSITION } from './fish-body.js';
+import { fishRecord, REFERENCE } from '../tests/fish.js';
+import { LEAN, meal, ofFood, organicsCloseTo } from '../tests/organics.js';
+import { FOOD_RECIPE, NO_ORGANICS, portion, scaleOrganics } from '../base/organics.js';
+import type { Fish } from '../tank/state.js';
+
+const guppy = (size: number, gut = 0): Fish => fishRecord({ species: 'guppy', size, gut: portion(FISH_COMPOSITION, gut) });
+
+describe('appetite', () => {
+  it('is the assimilation ceiling in food: {p_Am}·L² over κ_X', () => {
+    const fish = guppy(50);
+    const p = debParams('guppy');
+    expect(appetite(fish, REFERENCE)).toBeCloseTo(assimilationCeiling(fish.budget, p, REFERENCE) / p.kappaX, 15);
+  });
+
+  it('rises with its surface, so a fry eats more for its weight than its parents', () => {
+    const [fry, adult] = [guppy(20), guppy(80)];
+    const surfaces = (adult.budget.structure / fry.budget.structure) ** (2 / 3);
+    expect(appetite(adult, REFERENCE) / appetite(fry, REFERENCE)).toBeCloseTo(surfaces, 12);
+    expect(appetite(fry, REFERENCE) / fry.budget.structure).toBeGreaterThan(appetite(adult, REFERENCE) / adult.budget.structure);
+  });
+
+  it('runs at its supply pace times ω and falls with assimilation stress', () => {
+    const fish = guppy(50);
+    const base = appetite(fish, REFERENCE);
+    expect(appetite(fish, { ...REFERENCE, supply: 1.5, omega: 0.5 })).toBeCloseTo(0.75 * base, 15);
+    expect(appetite(fish, { ...REFERENCE, stress: { ...NO_STRESS, assimilation: 0.4 } })).toBeCloseTo(0.4 * base, 15);
+  });
+});
+
+describe('reserveYield', () => {
+  const p = debParams('guppy');
+
+  it('builds at κ_X on a meal as rich as the body, so a fish eating fish is never short', () => {
+    expect(reserveYield(FISH_COMPOSITION, p)).toBe(p.kappaX);
+    expect(reserveYield(portion(FISH_COMPOSITION, 0.003), p)).toBe(p.kappaX);
+  });
+
+  it('builds κ_X of a meal’s energy, read off its carbon, where no nutrient runs out', () => {
+    for (const richness of [0.5, 0.9, 1.1]) {
+      expect(reserveYield(meal(2, 'carbon', richness), p)).toBeCloseTo(p.kappaX * richness, 12);
+    }
+  });
+
+  it('builds what its scarcest nutrient allows of all but the κ_P passed, whichever, whatever the meal weighs', () => {
+    for (const e of NUTRIENTS) {
+      const lean = meal(1.5, e, 0.5);
+      expect(reserveYield(lean, p)).toBeCloseTo((1 - p.kappaP) * 0.5, 12);
+      expect(reserveYield(scaleOrganics(lean, 0.002), p)).toBeCloseTo(
+        reserveYield(lean, p),
+        12
+      );
+    }
+  });
+
+  it('builds nothing of nothing', () => {
+    expect(reserveYield(NO_ORGANICS, p)).toBe(0);
+  });
+
+  it.each(Object.keys(FISH_SPECIES_DATA) as FishSpecies[])('builds a %s all its energy allows on the default flake', (species) => {
+    const params = debParams(species);
+    const flake = FOOD_RECIPE;
+    expect(reserveYield(flake, params)).toBe(energyYield(flake, params));
+  });
+});
+
+describe('a day of food', () => {
+  const flake = FOOD_RECIPE;
+
+  it.each(Object.keys(FISH_SPECIES_DATA) as FishSpecies[])('holds a grown %s as it is, and grows a young one', (species) => {
+    const p = debParams(species);
+    const full = (share: number): Fish => {
+      const structure = (share * maxStructuralLength(p)) ** 3;
+      const body = fishRecord({ species });
+      return { ...body, budget: { ...body.budget, structure, reserve: maxReserveDensity(p) * structure } };
+    };
+    const after = (fish: Fish): number => {
+      const { tau } = speciesPace(species, midRangeTemperature(species));
+      const fromGut = dayOfFood(fish, midRangeTemperature(species), flake) / HOURS_PER_DAY;
+      const pace = { ...REFERENCE, tau, supply: tau };
+      const hour = { fromGut, reserveYield: reserveYield(flake, p), energyYield: energyYield(flake, p), ...pace };
+      return stepDeb(fish.budget, p, hour).state.structure / fish.budget.structure;
+    };
+    expect(after(full(1))).toBeCloseTo(1, 9);
+    expect(after(full(0.5))).toBeGreaterThan(1);
+  });
+
+  it('is more of a leaner food', () => {
+    const lean = { ...FOOD_RECIPE, carbon: 0.9 * FOOD_RECIPE.carbon };
+    expect(dayOfFood(guppy(50), 25, lean)).toBeGreaterThan(dayOfFood(guppy(50), 25, flake));
+  });
+});
+
+describe('the gut', () => {
+  it('holds a day of its appetite, and wants the room left in it', () => {
+    const fish = guppy(50);
+    expect(gutCapacity(fish, REFERENCE)).toBeCloseTo(HOURS_PER_DAY * appetite(fish, REFERENCE), 15);
+    const half = { ...fish, gut: portion(FISH_COMPOSITION, gutCapacity(fish, REFERENCE) / 2) };
+    expect(gutRoom(half, REFERENCE)).toBeCloseTo(gutCapacity(fish, REFERENCE) / 2, 15);
+    expect(gutRoom({ ...fish, gut: ofFood(2 * gutCapacity(fish, REFERENCE)) }, REFERENCE)).toBe(0);
+  });
+
+  it('takes more of a leaner food to fill the same room', () => {
+    const room = gutRoom(guppy(50), REFERENCE);
+    const [flake, lean] = [ofFood(1), LEAN].map((food) => portion(food, filling(room, food)));
+    expect(lean.grams).toBeGreaterThan(flake.grams);
+    for (const gut of [flake, lean]) expect(gutRoom({ ...guppy(50), gut }, REFERENCE)).toBeCloseTo(0, 15);
+    expect(filling(room, NO_ORGANICS)).toBe(0);
+  });
+
+  it('digests first order at τ: the same share of whatever it holds, every part of it', () => {
+    expect(digest(ofFood(1), 1).grams).toBeCloseTo(hourlyDraw(DIGESTION_RATE), 12);
+    expect(digest(ofFood(2), 1.5).grams).toBeCloseTo(2 * hourlyDraw(1.5 * DIGESTION_RATE), 12);
+    expect(digest(ofFood(1), 0)).toEqual(NO_ORGANICS);
+    expect(digest(ofFood(1), 1e6).grams).toBeLessThanOrEqual(1);
+    const mixed = portion(LEAN, 2);
+    expect(digest(mixed, 1)).toEqual(organicsCloseTo(scaleOrganics(mixed, hourlyDraw(DIGESTION_RATE)), 15));
+  });
+});

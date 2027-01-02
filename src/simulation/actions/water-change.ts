@@ -12,13 +12,13 @@
  */
 
 import { produce } from 'immer';
-import { DISSOLVED_STOCKS, type KeptIn } from '../resources/index.js';
-import type { SimulationState } from '../state.js';
-import { clearPlace } from '../algae/index.js';
-import { moveTo } from '../core/acts.js';
-import { liters, logText, measured, type LogText } from '../core/logging.js';
-import { addTapWater } from '../core/blending.js';
-import { isNoFlow, scaleOrganics } from '../core/organics.js';
+import { DISSOLVED_STOCKS, type KeptIn } from '../tank/resources/index.js';
+import type { SimulationState } from '../tank/state.js';
+import { clearPlace } from '../flora/algae/index.js';
+import { moveTo } from '../tank/acts.js';
+import { liters, logText, measured, type LogText } from '../tank/logging.js';
+import { addTapWater } from '../tank/blending.js';
+import { isNoFlow, scaleOrganics } from '../base/organics.js';
 import { done, refused, userLine } from './result.js';
 import type { Handled, WaterChangeAction } from './types.js';
 

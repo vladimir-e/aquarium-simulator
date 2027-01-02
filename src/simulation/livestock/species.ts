@@ -1,6 +1,6 @@
-import type { DebParams } from '../systems/deb.js';
+import type { DebParams } from './deb.js';
 import type { FishSex, FishSpecies } from '../tank/species.js';
-import type { Toxin, ToxinVector } from './toxins.js';
+import type { Toxin, ToxinVector } from '../tank/toxins.js';
 import {
   coldEdge,
   heatEdge,
@@ -10,8 +10,8 @@ import {
   HEAT_STRESS_SEVERITY,
   type ThermalFigure,
 } from './lethal.js';
-import { HOURS_PER_DAY } from '../core/clock.js';
-import { bandThermal, thermalPace, type ThermalPace, type ThermalParams } from '../core/kinetics.js';
+import { HOURS_PER_DAY } from '../base/clock.js';
+import { bandThermal, thermalPace, type ThermalPace, type ThermalParams } from '../base/kinetics.js';
 import {
   fromAmP,
   impliedFigures,

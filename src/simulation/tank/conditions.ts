@@ -8,7 +8,7 @@
  * and the share of ammonia that stands free at it, follow the CO₂.
  */
 
-import type { Gas } from '../core/gases.js';
+import type { Gas } from '../base/gases.js';
 import type { AlgaeKind } from './species.js';
 
 /** The light at the floor, under no leaf. */

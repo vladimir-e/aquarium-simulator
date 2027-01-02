@@ -4,7 +4,7 @@
  */
 
 import type { Alert, AlertResult } from './types.js';
-import type { SimulationState } from '../state.js';
+import type { SimulationState } from '../tank/state.js';
 import { OXYGEN_EDGE } from '../livestock/tolerance.js';
 import { floored, latch } from './latch.js';
 

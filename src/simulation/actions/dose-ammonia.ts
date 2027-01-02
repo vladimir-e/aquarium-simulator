@@ -4,9 +4,9 @@
  * no KH.
  */
 
-import type { SimulationState } from '../state.js';
-import { moveBy } from '../core/acts.js';
-import { getMassFromPpm } from '../resources/index.js';
+import type { SimulationState } from '../tank/state.js';
+import { moveBy } from '../tank/acts.js';
+import { getMassFromPpm } from '../tank/resources/index.js';
 import { done, refused, userLine } from './result.js';
 import type { DoseAmmoniaAction, Handled } from './types.js';
 
