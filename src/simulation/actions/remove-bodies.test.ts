@@ -18,6 +18,11 @@ describe('removeBodies', () => {
     expect(state.logs).toHaveLength(before.logs.length + 1);
   });
 
+  it('takes out what a body of no weight still holds', () => {
+    const ghost = produce(holding(0), (draft) => void (draft.resources.carrion.carbon = 0.01));
+    expect(applyAction(ghost, { type: 'removeBodies' }).state.resources.carrion).toEqual(NO_ORGANICS);
+  });
+
   it('leaves a tank with none in it as it was', () => {
     const clear = holding(0);
     expect(applyAction(clear, { type: 'removeBodies' }).state).toBe(clear);

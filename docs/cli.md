@@ -131,9 +131,10 @@ npx tsx src/cli/sim.ts action setTap tapKh=6 tapGh=8
 
 npx tsx src/cli/sim.ts action layBed aqua_soil                   # none leaves bare glass
 npx tsx src/cli/sim.ts action placeHardscape driftwood my-wood   # its type, and an id to lift it by
-npx tsx src/cli/sim.ts action setLogLimit 1000                   # lines the tank keeps of its log; all keeps every one
 npx tsx src/cli/sim.ts action liftHardscape my-wood              # an id it does not have names those it has
 npx tsx src/cli/sim.ts action resetHardscape                     # every piece lifted and set back fresh
+
+npx tsx src/cli/sim.ts action setLogLimit 1000   # lines the tank keeps of its log; all keeps every one
 
 npx tsx src/cli/sim.ts smoke   # end-to-end wiring check
 ```

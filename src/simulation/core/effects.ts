@@ -83,7 +83,7 @@ function byStock(effects: readonly Effect[]): Map<StockKey, Held[]> {
 /**
  * What does not land of each move of a stock that they took this far `past` a
  * bound: one share of every move toward it, so none is served first, and all of
- * every move where they asked for no finite level.
+ * every move where together they left no finite level.
  */
 function shortfall(past: Held | null, deltas: readonly Held[]): (delta: Held) => Held {
   if (past === null) return (delta) => delta;
@@ -91,12 +91,18 @@ function shortfall(past: Held | null, deltas: readonly Held[]): (delta: Held) =>
   return (delta) => eachAmount((move, over, lost) => (move * over > 0 ? move * lost : 0), delta, past, share);
 }
 
+const weightOf = (held: Held): number => (typeof held === 'number' ? held : held.grams);
+
+/** The bound a fault went past, null where it asked for no finite amount. */
+export const boundOf = ({ past }: Fault): 'max' | 'min' | null => (!isAmount(past) ? null : weightOf(past) > 0 ? 'max' : 'min');
+
 /** A fault as the log tells it. */
-export function faultText({ resource, past, cause, part }: Fault): string {
+export function faultText(fault: Fault): string {
+  const { resource, past, cause, part } = fault;
   const { name, unit } = STOCKS[resource];
-  const amount = typeof past === 'number' ? past : past.grams;
+  const amount = weightOf(past);
   const by = part === undefined ? cause : `${cause} (${part})`;
-  if (!isAmount(past)) return `No finite amount of ${name} asked for by ${by}`;
+  if (boundOf(fault) === null) return `No finite amount of ${name} asked for by ${by}`;
   if (amount === 0) return `The content of ${name} fell short for ${by}`;
   const much = `${Number(Math.abs(amount).toPrecision(3))} ${unit}`;
   if (resource === 'temperature') return `The water taken ${much} past its ${amount > 0 ? 'warmest' : 'coldest'} by ${by}`;
@@ -109,10 +115,16 @@ export function faultText({ resource, past, cause, part }: Fault): string {
  * stock ends at. What would take a stock past a bound does not land: the
  * transfers are what did, the faults what did not. `levels` are what the
  * effects bring stocks to, where that is what was asked and they are only the
- * way there.
+ * way there. One of no finite amount is a fault whole, and the rest land as if
+ * it had not been asked.
  */
 export function applyEffects(state: SimulationState, effects: readonly Effect[], levels: { [K in StockKey]?: Held<K> } = {}): Landed {
   if (effects.length === 0) return unmoved(state);
+  if (!effects.every(({ delta }) => isAmount(delta))) {
+    const landed = applyEffects(state, effects.filter(({ delta }) => isAmount(delta)), levels);
+    const amountless = effects.filter(({ delta }) => !isAmount(delta)).map(({ delta, ...asked }) => ({ ...asked, past: delta }) as Fault);
+    return { ...landed, faults: [...amountless, ...landed.faults] };
+  }
 
   const overrun = new Map<StockKey, (delta: Held) => Held>();
   const after = produce(state, (draft) => {

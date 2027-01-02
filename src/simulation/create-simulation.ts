@@ -203,5 +203,6 @@ export function createSimulation(config: SimulationConfig, rngSeed?: number): Si
     logs: [initialLog],
     logLimit: DEFAULT_LOG_LIMIT,
     alertState: quietAlerts(),
+    standingFaults: [],
   };
 }

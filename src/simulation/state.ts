@@ -4,6 +4,7 @@ import type { LogEntry } from './core/logging.js';
 import type { RngState } from './core/rng.js';
 import type { Deaths, Mortal } from './core/deaths.js';
 import type { Organics } from './core/organics.js';
+import type { StandingFault } from './core/tank-log.js';
 import type { DailySchedule } from './core/schedule.js';
 import type { Powered } from './equipment/power.js';
 import type { Filter } from './equipment/filter.js';
@@ -232,7 +233,7 @@ export interface AlertState extends Record<AlgaeKind, boolean> {
  * `SimulationState`, or what a number stored in it means, changes: a state saved
  * under another is refused, not migrated.
  */
-export const STATE_VERSION = 47;
+export const STATE_VERSION = 48;
 
 export interface SimulationState {
   /** Current simulation tick (1 tick = 1 hour) */
@@ -270,4 +271,6 @@ export interface SimulationState {
   logLimit: number | null;
   /** Tracks active alert conditions for threshold-crossing detection */
   alertState: AlertState;
+  /** The faults that came this hour or the last, each told on the log as it joined them */
+  standingFaults: StandingFault[];
 }

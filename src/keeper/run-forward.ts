@@ -3,7 +3,7 @@ import { HOURS_PER_DAY, andThen, unmoved, type ActionResult, type DeviceSet, typ
 import { doChore } from './chores.js';
 import { emptyHistory, sampleInto, type History, type Mark } from './history.js';
 import { KEEPER_HOUR, isDue, type Chore, type Keeper } from './schedule.js';
-import { tally } from './tallies.js';
+import { addTallies, tally } from './tallies.js';
 
 /** Mid-afternoon, lights on — when a keeper reaches for the test kit, before the day's chores. */
 export const SAMPLE_HOUR = 14;
@@ -91,7 +91,6 @@ export function runForward(start: SimulationState, options: RunOptions): Run {
   const asked = new Set(options.sampleAt);
   const history = emptyHistory();
   const faults: DatedFault[] = [];
-  const written: LogEntry[] = [];
   let chores: TendedHour['chores'] = [];
   const tend = openKeeper(keeper, (mark, { outcome, transfers }) => {
     if (outcome === 'refused') {
@@ -106,12 +105,11 @@ export function runForward(start: SimulationState, options: RunOptions): Run {
   while (state.tick < end) {
     chores = [];
     const hour = passHour(state, tend);
+    history.tallies = addTallies(history.tallies, tally(state, hour.after, hour.logs));
     state = hour.after;
     faults.push(...hour.faults.map((fault) => ({ ...fault, tick: state.tick })));
-    written.push(...hour.logs);
     observe?.({ ...hour, chores });
     if (state.tick % sampleEvery === SAMPLE_HOUR % sampleEvery || asked.has(state.tick)) sampleInto(history, state);
   }
-  history.tallies = tally(start, state, written);
   return { state, history, faults };
 }

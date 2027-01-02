@@ -110,7 +110,7 @@ describe('applyEffects', () => {
       expect(faults.map(({ past: lost }) => Math.abs((lost as Organics).carbon))).toEqual([0]);
     });
 
-    it.each([NaN, Infinity, -Infinity])('leaves a stock asked for %s as it was, and every move of it is lost whole', (amount) => {
+    it.each([NaN, Infinity, -Infinity])('lands every other move of a stock asked for %s, and loses that one whole', (amount) => {
       const tank = produce(initialState, (draft) => {
         draft.resources.nitrate = 4;
         draft.resources.waste = ofFood(2);
@@ -120,16 +120,25 @@ describe('applyEffects', () => {
         { resource: 'nitrate', delta: amount, cause: 'auto-doser' },
         { resource: 'nitrate', delta: -3, cause: 'uptake', part: 'plants' },
         { resource: 'waste', delta: spoiled, cause: 'plant-shedding' },
-        { resource: 'iron', delta: 1, cause: 'auto-doser' },
+        { resource: 'waste', delta: ofFood(-1), cause: 'airless-rot' },
       ]);
-      expect(state.resources).toEqual({ ...tank.resources, iron: tank.resources.iron + 1 });
-      expect(transfers).toEqual([{ resource: 'iron', delta: 1, cause: 'auto-doser' }]);
+      expect(state.resources).toEqual({ ...tank.resources, nitrate: 1, waste: organicsCloseTo(ofFood(1)) });
+      expect(transfers).toEqual([
+        { resource: 'nitrate', delta: -3, cause: 'uptake', part: 'plants' },
+        { resource: 'waste', delta: ofFood(-1), cause: 'airless-rot' },
+      ]);
       expect(faults).toEqual([
         { resource: 'nitrate', past: amount, cause: 'auto-doser' },
-        { resource: 'nitrate', past: -3, cause: 'uptake', part: 'plants' },
         { resource: 'waste', past: spoiled, cause: 'plant-shedding' },
       ]);
       expect(faultText(faults[0]!)).toBe('No finite amount of NO₃ asked for by auto-doser');
+    });
+
+    it('leaves a stock as it was where finite moves run together past any finite level', () => {
+      const doubled: Effect[] = Array.from({ length: 2 }, () => ({ resource: 'nitrate', delta: 1e308, cause: 'auto-doser' }));
+      const { state, transfers, faults } = applyEffects(initialState, doubled);
+      expect(state.resources).toEqual(initialState.resources);
+      expect([transfers, faults.length]).toEqual([[], 2]);
     });
 
     it('moves a stock handed in past its bound no further out, and lets it back in', () => {

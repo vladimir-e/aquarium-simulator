@@ -44,6 +44,7 @@ it was handed, so the state a tick began with is still readable when it ends.
 | `deaths` | How many have died in the tank's life and the tick of the last, for fish, colonies, plants and blooms. The log keeps only its latest lines; these stand |
 | `logs` · `logLimit` | The latest lines of the event stream, and how many of them it keeps |
 | `alertState` | One latched flag per warning condition |
+| `standingFaults` | The [faults](/concepts/the-tick/#a-fault) that came this hour or the last, each with the tick it first came at |
 
 Organic matter — food, waste and `carrion` in `resources`, a fish's or a colony's `gut`, the bed's mulm
 in its `organicReserve`, the filter's `debris` and `septic` — is an `Organics`: grams of dry mass, the grams of

@@ -4,9 +4,9 @@ import { applyAction } from '../actions/index.js';
 import { createSimulation } from '../create-simulation.js';
 import { runHour, type Hour } from '../tick.js';
 import type { SimulationState } from '../state.js';
-import { faultText } from './effects.js';
+import { faultText, type Fault } from './effects.js';
 import type { LogEntry } from './logging.js';
-import { DEFAULT_LOG_LIMIT } from './tank-log.js';
+import { closeLog, DEFAULT_LOG_LIMIT } from './tank-log.js';
 
 const tank = createSimulation({ tankCapacity: 50 }, 1);
 const limited = (limit: number | null, state = tank): SimulationState => applyAction(state, { type: 'setLogLimit', limit }).state;
@@ -94,6 +94,29 @@ describe('a fault on the log', () => {
       { tick: boiling.tick + 1, hours: 3, last: boiling.tick + 3 },
       { tick: boiling.tick + 5, hours: 2, last: boiling.tick + 6 },
     ]);
+  });
+
+  it('is handed back the same whatever the tank keeps, and however often its log is cleared', () => {
+    const lines = (from: SimulationState, clear = false): LogEntry[][] => {
+      let state = from;
+      return Array.from({ length: 12 }, () => {
+        const { logs, end } = runHour(state);
+        state = clear ? { ...end, logs: [] } : end;
+        return [...logs];
+      });
+    };
+    const whole = lines({ ...boiling, logLimit: null });
+    expect(whole.flat()).toHaveLength(1);
+    for (const logLimit of [0, 5]) expect(lines({ ...boiling, logLimit })).toEqual(whole);
+    expect(lines(boiling, true)).toEqual(whole);
+  });
+
+  it('is another line once it goes past the other bound', () => {
+    const asked = (past: number): Fault[] => [{ resource: 'temperature', past, cause: 'heater' }];
+    const over = closeLog(tank, tank, asked(2)).state;
+    const { state, logs } = closeLog(over, { ...over, tick: over.tick + 1 }, [...asked(1), ...asked(-1)]);
+    expect(logs).toMatchObject([{ bound: 'min', hours: 1 }]);
+    expect(errors(state)).toMatchObject([{ bound: 'max', hours: 2 }, { bound: 'min', hours: 1 }]);
   });
 
   it('is told once of an act that is done over in the same hour', () => {

@@ -1,7 +1,7 @@
 import { beforeAll, describe, it, expect, vi } from 'vitest';
 import { produce } from 'immer';
 import { createSimulation } from '../create-simulation.js';
-import type { Fish, SimulationState } from '../state.js';
+import type { Colony, Fish, SimulationState } from '../state.js';
 import * as engine from '../tick.js';
 import { openHour, type Hour } from '../tick.js';
 import { gasHours, gasSaturation, netSource, surfaceExchange } from '../systems/gas-exchange.js';
@@ -67,6 +67,8 @@ import { nonFinitePaths } from '../../leaves.js';
 import { totalFishMass } from '../actions/fish-management.js';
 import { fishRecord, holdingEggs } from './fish.js';
 import { colonyOrganics, headCount, stockColony } from '../livestock/colonies/body.js';
+import type { ColonyHour } from '../livestock/colonies/index.js';
+import type { ColonySpecies } from '../livestock/colonies/species.js';
 import { airless, underAir } from './air.js';
 import { deltaOf } from './effects.js';
 import { floraOrganics } from './flora.js';
@@ -782,9 +784,17 @@ describe('what a keeper takes out and puts in', () => {
 });
 
 describe('the film the colonies eat alive', () => {
-  const crowds = {
-    'many nerites': [stockColony('nerite', 400)],
-    'every grazer at once': [stockColony('nerite', 400), stockColony('cherry_shrimp', 2000), stockColony('pest_snail', 2000)],
+  const doomed = (species: ColonySpecies, heads: number): Colony => ({ ...stockColony(species, heads), condition: 0.001, load: { ammonia: 1, nitrite: 20, nitrate: 0, co2: 0 } });
+  const crowds: Record<string, { colonies: Colony[]; condition?: number; dies?: 'colonies' | 'blooms' }> = {
+    'many nerites': { colonies: [stockColony('nerite', 400)] },
+    'every grazer at once': { colonies: [stockColony('nerite', 400), stockColony('cherry_shrimp', 2000), stockColony('pest_snail', 2000)] },
+    'a colony in its last hour beside one that lives': { colonies: [doomed('nerite', 400), stockColony('cherry_shrimp', 2000)], dies: 'colonies' },
+    'nerites over a bloom that dies back as they graze it': { colonies: [stockColony('nerite', 400)], condition: 0.001, dies: 'blooms' },
+  };
+  /** What an hour fed and left a colony less what it is after it: its bodies, all of it where it died. */
+  const bodiesOf = ({ colony, eaten, next }: ColonyHour): Organics => {
+    const fed = colonyOrganics({ ...colony, gut: sumOrganics(colony.gut, ...Object.values(eaten)) });
+    return next === null ? fed : sumOrganics(fed, scaleOrganics(colonyOrganics(next), -1));
   };
   const filmIn = ({ algae }: SimulationState): Organics => remains(algae.film.budget, bloomParams('film'));
   const amounts = ({ grams, carbon, nutrients }: Organics): number[] => [grams, carbon, ...Object.values(nutrients)];
@@ -793,10 +803,11 @@ describe('the film the colonies eat alive', () => {
     got.forEach((amount, i) => expect(Math.abs(amount - expected[i]!)).toBeLessThanOrEqual(1e-12 * sizes[i]!));
   };
 
-  it.each(Object.entries(crowds))('is never more than there is, and leaves the bloom for their guts whole, under %s on a thin one', (_, colonies) => {
+  it.each(Object.entries(crowds))('is never more than there is, and leaves the bloom for their guts whole, under %s on a thin one', (_, { colonies, condition = 100, dies }) => {
     for (const thin of [5, 0.1, 1e-6]) {
       let state = produce(createSimulation({ tankCapacity: 40, light: { enabled: true, par: 5, schedule: { startHour: 8, duration: 6 } } }, 1), (draft) => {
-        draft.algae.film = bloomAt(draft, 'film', thin);
+        draft.algae.film = bloomAt(draft, 'film', thin, condition);
+        if (condition < 100) draft.algae.film.budget.reserve = 0;
         draft.colonies = colonies;
       });
       for (let hour = 0; hour < 14 * 24; hour++) {
@@ -804,7 +815,11 @@ describe('the film the colonies eat alive', () => {
         const [stood, left] = [filmIn(flora.state), filmIn(end)];
         const eaten = sumOrganics(NO_ORGANICS, ...livestock.colonies.map((colony) => colony.eaten.film));
 
-        if (hour === 0) expect(eaten.grams).toBeGreaterThan(0);
+        if (hour === 0) {
+          if (dies === 'blooms') expect([flora.state.algae.film.condition, state.algae.film.condition]).toEqual([100, condition]);
+          else expect(eaten.grams).toBeGreaterThan(0);
+          expect(end.deaths.colonies.count).toBe(dies === 'colonies' ? 1 : 0);
+        }
         amounts(eaten).forEach((amount, i) => expect(amount).toBeLessThanOrEqual(amounts(stood)[i]!));
         const { stores, ...tissue } = end.algae.film.budget;
         for (const held of Object.values({ ...tissue, ...stores })) expect(held).toBeGreaterThanOrEqual(0);
@@ -815,6 +830,9 @@ describe('the film the colonies eat alive', () => {
           const fed = sumOrganics(colony.gut, ...Object.values(meals));
           expectSame(next.gut, scaleOrganics(fed, next.budget.structure / colony.budget.structure), fed);
         }
+        const bodies = livestock.effects.filter(({ cause }) => cause === 'colony-death').map(({ delta }) => delta as Organics);
+        const all = livestock.colonies.map(({ found }) => colonyOrganics(found));
+        expectSame(sumOrganics(NO_ORGANICS, ...bodies), sumOrganics(NO_ORGANICS, ...livestock.colonies.map(bodiesOf)), sumOrganics(NO_ORGANICS, ...all));
         state = end;
       }
       expect(nonFinitePaths(state)).toEqual([]);

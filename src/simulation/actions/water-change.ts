@@ -18,7 +18,7 @@ import { clearPlace } from '../algae/index.js';
 import { moveTo } from '../core/acts.js';
 import { createLog, liters, logText, measured, type LogText } from '../core/logging.js';
 import { addTapWater } from '../core/blending.js';
-import { scaleOrganics } from '../core/organics.js';
+import { isNoFlow, scaleOrganics } from '../core/organics.js';
 import { done, refused } from './result.js';
 import type { Handled, WaterChangeAction } from './types.js';
 
@@ -70,7 +70,7 @@ export function waterChange(
   const remainingWater = currentWater - waterRemoved;
   const waterAdded = capacity - remainingWater; // Fill to 100%
   const percent = `${Math.round(amount * 100)}%`;
-  const vacuumed = vacuum > 0 && state.equipment.substrate.organicReserve.grams > 0;
+  const vacuumed = vacuum > 0 && !isNoFlow(state.equipment.substrate.organicReserve);
   const mulm = vacuumed ? `, vacuumed ${Math.round(vacuum * 100)}% of the bed's mulm` : '';
   const brought = tapKh === undefined ? '' : `, with water of ${tapKh} dKH`;
   const line = (lead: string): LogText =>

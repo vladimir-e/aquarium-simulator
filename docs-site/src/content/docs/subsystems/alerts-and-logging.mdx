@@ -85,9 +85,10 @@ emitted per hour, and nothing is written unless something happened.
 
 Severity has three values. Every alert line and every death is a `warning`, and
 every [fault](/concepts/the-tick/#a-fault) an `error`, filed under the cause of the
-transfer that fell short; everything else is `info`. A fault that comes back hour
-after hour stays the one line, with the `hours` it has come in and the tick of the
-`last`, so it pushes no other line out.
+transfer that fell short; everything else is `info`. A fault is latched as an alert
+is, in `state.standingFaults`: one that comes back hour after hour is told once, by
+its stock, what asked and the bound it went past, and its line is kept up to date
+with the `hours` it has come in and the tick of the `last`.
 
 ### The entry
 
@@ -102,7 +103,7 @@ after hour stays the one line, with the `hours` it has come in and the tick of t
 | `device` · `changes` · `pieces` · `from`, `to` | Present where something was set or built, or a device's power went or came back, by its event |
 | `diedOf` | Present on a death: what it was of |
 | `tapKh` | Present on a water change: the KH of the water it was filled with, dKH |
-| `resource` · `cause` · `part` · `hours` · `last` | Present on a fault: the stock, what asked, and for how long it has |
+| `resource` · `cause` · `part` · `bound` · `hours` · `last` | Present on a fault: the stock, what asked, the bound it went past — `max`, `min`, or null where it asked for no finite amount — and for how long it has |
 | `count` | Present where one entry accounts for many organisms |
 
 A figure the reader has a unit for — a water change's volumes, the tank and room
@@ -157,8 +158,8 @@ changes no figure.
 ### How much of it a tank keeps
 
 A tank keeps its latest lines, `DEFAULT_LOG_LIMIT` of them until the keeper says
-otherwise: a month or more of an ordinary tank, two weeks of one dosed and trimmed
-daily. The `setLogLimit` [action](/subsystems/actions/) moves the limit. A lower one
+otherwise: three weeks or more of an ordinary tank, eleven days of one dosed and
+trimmed daily. The `setLogLimit` [action](/subsystems/actions/) moves the limit. A lower one
 cuts the log at once, a higher one keeps more from then on, and `null` keeps every
 line, in a state that then grows for as long as the tank runs.
 
@@ -199,7 +200,7 @@ five water-quality lines are the fish tolerance edges, defined with
 | [Algae](/subsystems/algae/) | — | Receives an `algae-died` entry per die-back of a bloom that showed, naming the kind and stating the coverage it took |
 | [Livestock](/subsystems/livestock/) | — | Receives death entries and one per brood laid, hatch or birth |
 | [Actions](/subsystems/actions/) | — | Receives one entry per applied action |
-| [State & persistence](/subsystems/state-and-persistence/) | — | `alertState`, `logs` and `logLimit`, all on the tree and saved with it |
+| [State & persistence](/subsystems/state-and-persistence/) | — | `alertState`, `standingFaults`, `logs` and `logLimit`, all on the tree and saved with it |
 
 ## Source
 

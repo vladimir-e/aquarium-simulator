@@ -66,7 +66,7 @@ ESLint holds them all to it, dynamic imports barred; the CLI's tests may also us
 
 Matter sits in one of two boxes. A **stock** is one amount that only transfers move: the water's chemistry, the organic pools, the bacteria. An **organism** is a budget its own hour steps: a plant, a bloom, a fish, a colony of snails or shrimp. Being alive is not the line; having a budget is. Matter moves between them three ways:
 - Stock to organism, as a root's uptake or a meal, and organism to stock, as droppings or a body: each booked as a transfer on the stock.
-- Organism to organism, one eating another: budget to gut, with no stock between them and so no transfer. What was eaten is on the hour (`livestock`). The fish's hunt and the film a colony eats are this move.
+- Organism to organism, by eating and by making young, with no stock between them and so no transfer. A meal goes from budget to gut: the fish's hunt, the eggs they eat and the film a colony eats. Young are bought from the parent's budget: a brood, a hatch, an offshoot. Of these, only what a colony ate is told on the hour (`livestock.colonies`).
 
 Every organism runs one vitality model. Condition is the buffer between dying and thriving, normal at 100: damage rates lower it, and the benefits its surroundings give and the repair its reserve pays for raise it on the share of it that is missing, so nothing dies or heals instantly, nothing mends an organism that is whole, and every damage rate has a condition it settles at. Every organism's reserve buys what it makes — a fish's growth and broods, a plant's growth and offshoots, a bloom's growth — and pays its repair. Any organism dies at 0; a plant, a bloom or a colony below 100 sheds tissue. An organism is sick while its damage outruns its healing.
 
