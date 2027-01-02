@@ -7,6 +7,7 @@ import { stoppedIn, titleOf } from '../hands/record.js';
 import type { Done, LabTank, Reach } from '../terms.js';
 import { recordedDay, without } from '../run/day.js';
 import { handedDays, joinDays, noDays } from '../run/days.js';
+import { seenBy } from '../run/faults.js';
 import { handedOn } from '../run/hour.js';
 import { KEPT_SAMPLES } from '../run/sampling.js';
 
@@ -21,14 +22,14 @@ export function nameOf(tank: LabTank): string {
 
 const recorded = (earlier: History, later: History): History => lastSamples(joinHistory(earlier, later), KEPT_SAMPLES);
 
-function report(faults: readonly Fault[]): void {
+/** Tells faults on the console, as the engine words them and whole. */
+export function report(faults: readonly Fault[]): void {
   // eslint-disable-next-line no-console
-  for (const fault of faults) console.error(faultText(fault));
+  for (const fault of faults) console.error(faultText(fault), fault);
 }
 
-/** The tank after a run of it, any fault of the engine's on the way told on the console. */
+/** The tank after a run of it. */
 export function carried(tank: LabTank, { state, history, hour, days, hours, faults }: LivedOn): LabTank {
-  report(faults);
   return {
     ...tank,
     state,
@@ -36,6 +37,7 @@ export function carried(tank: LabTank, { state, history, hour, days, hours, faul
     hour,
     days: joinDays(tank.days, days),
     day: recordedDay(tank.day, hours),
+    faults: seenBy(state.tick, tank.faults, faults),
   };
 }
 
@@ -58,10 +60,9 @@ const broughtAlong = (tank: LabTank, tick: number): Done[] => stoppedIn(tank).fi
 export function handled(tank: LabTank, reach: Reach): LabTank {
   const { state: before, history } = tank;
   const { state, transfers, faults, logs } = laidOn(before, reach);
-  report(faults);
   if (state === before) return tank;
   const entry: Done = { tick: state.tick, ...reach, title: titleOf(reach, tank) };
-  if (HANDS[reach.hand].leavesBehind) return { ...tank, state, keeper: fromDayOne(tank.keeper), history: historyOf(state), hour: null, day: [], days: noDays(), done: [...broughtAlong(tank, state.tick), entry] };
+  if (HANDS[reach.hand].leavesBehind) return { ...tank, state, keeper: fromDayOne(tank.keeper), history: historyOf(state), hour: null, day: [], days: noDays(), faults: [], done: [...broughtAlong(tank, state.tick), entry] };
   const now = historyOf(state, { before, logs });
   return {
     ...tank,
@@ -70,12 +71,13 @@ export function handled(tank: LabTank, reach: Reach): LabTank {
     hour: tank.hour && handedOn(tank.hour, state, transfers),
     day: without(tank.day, remade(before, state)),
     days: handedDays(tank.days, state.tick, transfers, reach.hand),
+    faults: seenBy(state.tick, tank.faults, faults, { byHand: true }),
     done: [...tank.done, entry],
   };
 }
 
 /** Bump when the shape of a saved tank changes. What the engine keeps in one has its own version beside it. */
-export const SAVE_VERSION = 15;
+export const SAVE_VERSION = 16;
 
 export interface SavedTank {
   save: number;

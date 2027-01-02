@@ -2,6 +2,7 @@ import type { ActionType, DeviceId, SimulationState } from '../index.js';
 import type { Chore, History, Keeper } from '../keeper/index.js';
 import type { JudgedHour } from './run/day.js';
 import type { Days } from './run/days.js';
+import type { SeenFault } from './run/faults.js';
 import type { LastHour } from './run/hour.js';
 
 export type { DeviceId };
@@ -35,6 +36,8 @@ export interface LabTank {
   day: JudgedHour[];
   /** What fed and drained each of its stocks over its last days. */
   days: Days;
+  /** What the simulation could not book of its last day, a hand's doings among it. */
+  faults: SeenFault[];
   /** Everything done to it by hand, oldest first. */
   done: Done[];
 }

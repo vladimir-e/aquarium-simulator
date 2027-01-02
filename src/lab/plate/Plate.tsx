@@ -9,6 +9,7 @@ import { fittedTo } from '../hands/fitted.js';
 import { findingOf, type Finding as Found } from '../lenses/finding.js';
 import { lensOf, type LensId } from '../lenses/lenses.js';
 import { useHeld, useStill } from '../page/held.js';
+import { FaultLine, FaultPanel } from '../page/Fault.js';
 import { Index } from '../page/Index.js';
 import { Page } from '../page/Page.js';
 import { headOf, isSpecies, placeOf, placeOfLeader, type Place } from '../page/places.js';
@@ -158,7 +159,7 @@ export function Plate({ id, asked }: { id: PresetId; asked: Place | null }): Rea
   const glassOf = { onVessel: (gauge: GaugeId): void => goIn(placeOf(gauge, tank.state)), onLeader: (leader: PlacedLeader): void => goIn(placeOfLeader(leader)) };
 
   return (
-    <main ref={main} tabIndex={-1} className="plate" data-in={isIn || undefined} data-left={(place !== null && band !== null) || undefined} data-night={dark || undefined} data-band={band?.shows}>
+    <main ref={main} tabIndex={-1} className="plate" data-in={isIn || undefined} data-left={(place !== null && band !== null) || undefined} data-night={dark || undefined} data-band={band?.shows} data-fault={tank.faults.length > 0 || undefined}>
       <div className="backdrop day" />
       <div className="backdrop night" />
       <div className="camera" onClick={isIn ? ({ target }): void => void ((target as HTMLElement).closest('[role=button]') ?? goOut()) : undefined}>
@@ -181,7 +182,8 @@ export function Plate({ id, asked }: { id: PresetId; asked: Place | null }): Rea
         </p>
       )}
       <div className="finding">
-        {!failed && !change && <Finding finding={seen.finding} into={lensOf(seen.finding.lens ?? seen.lens).name} onGo={() => goIn(placeOfFinding(seen.finding))} />}
+        <FaultPanel tank={tank} onGo={goAt} />
+        {!failed && !change && <Finding finding={seen.finding} into={lensOf(seen.finding.lens ?? seen.lens).name} isBrief={tank.faults.length > 0} onGo={() => goIn(placeOfFinding(seen.finding))} />}
         {failed && !change && (
           <div role="alert">
             <h1>Time stopped here</h1>
@@ -213,6 +215,7 @@ export function Plate({ id, asked }: { id: PresetId; asked: Place | null }): Rea
         </div>
       )}
       {(isIn || isLaidOut) && <Index tank={read} lens={lens} at={at} onGo={goIn} />}
+      {isIn && <FaultLine tank={tank} at={at} onGo={goAt} />}
       {isLaidOut && (
         <Page ref={page} tank={read} isAway={isAway} isOpen={isIn && !isMoving} isRunning={isRunning} opensAt={at} opensAtHead={isAtHead} onReach={onReach} onGo={goAt} onAct={onAct} />
       )}

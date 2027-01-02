@@ -10,6 +10,7 @@ import type { Tried } from '../tank/useTable.js';
 import type { LabTank, Reach } from '../terms.js';
 import { Advised } from './Advised.js';
 import { balanceOf, thisDay } from './balance.js';
+import { FaultsAt } from './Fault.js';
 import { BalanceFigure, BalanceTold, PlainFigure, figureHeight, sayNone } from './Figure.js';
 import { Reaches, reachesOf } from './Limits.js';
 import { Moved } from './Moved.js';
@@ -159,6 +160,7 @@ export const Section = memo(
           </div>
           {isHere && <Standing reading={reading} tank={tank} />}
         </header>
+        <FaultsAt reading={reading} tank={tank} />
         {isHere ? <OnePart {...props} /> : <p className="absent">{absent(reading)}</p>}
         {isHere && <Links reading={reading} tank={tank} onGo={doing.go} />}
       </article>

@@ -10,9 +10,10 @@ import { createLab, showsNight, type Lab } from './lab.js';
 import type { RunTank } from './runner.js';
 import { SAMPLE_EVERY } from '../run/sampling.js';
 import type { SavedTanks, Saves } from './saves.js';
+import type { LabTank } from '../terms.js';
 import '../testing.js';
 import { freshTank } from '../grow/fresh.js';
-import { fromSave, toSave } from './tank.js';
+import { fromSave, handled, toSave } from './tank.js';
 
 const ID = 'starter-kit';
 
@@ -152,4 +153,41 @@ it('a save opens as the tank it was, and one from another version does not', () 
   expect(fromSave({ ...saved, save: saved.save + 1 })).toBeNull();
   expect(fromSave({ ...saved, engine: saved.engine - 1 })).toBeNull();
   expect(fromSave(undefined)).toBeNull();
+});
+
+describe('a fault of the simulation', () => {
+  const fresh = (): LabTank => freshTank(ID);
+  const withHeater = (targetTemperature: number): LabTank => {
+    const { state } = fresh();
+    return { ...fresh(), state: { ...state, equipment: { ...state.equipment, heater: { enabled: true, targetTemperature, wattage: 1e5 } } } };
+  };
+  const scalding = (): LabTank => ({ ...fresh(), state: { ...fresh().state, environment: { ...fresh().state.environment, tapWaterTemperature: 95 } } });
+  const CHANGE = { hand: 'waterChange', settings: { share: 0.6, vacuum: 0 } } as const;
+
+  it('stays on the tank while it goes on, is told on the console each hour, and is gone a day after it stops', async () => {
+    const told = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { lab: store } = lab(run, { [ID]: withHeater(80) });
+    await store.getState().step(ID);
+    await store.getState().step(ID);
+    expect(store.getState().tanks[ID]!.faults).toMatchObject([{ stock: 'temperature', bound: 'max', told: { cause: 'heater' }, since: opened + 1, last: opened + 2 }]);
+    expect(told.mock.calls).toMatchObject([1, 2].map(() => [expect.stringContaining('heater'), { resource: 'temperature', cause: 'heater' }]));
+
+    store.getState().act(ID, { hand: 'heater', settings: { enabled: true, targetTemperature: 25, wattage: 100 } });
+    await store.getState().step(ID);
+    expect(store.getState().tanks[ID]!.faults).toMatchObject([{ last: opened + 2 }]);
+    await store.getState().forward(ID, 1);
+    expect(store.getState().tanks[ID]!.faults).toEqual([]);
+    told.mockRestore();
+  });
+
+  it('of an act is the hand’s, and is told on the console once it is done and not while it is tried', () => {
+    const told = vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(handled(scalding(), CHANGE).faults).toMatchObject([{ stock: 'temperature', told: { cause: 'hand' }, last: opened }]);
+    expect(told).not.toHaveBeenCalled();
+    const { lab: store } = lab(run, { [ID]: scalding() });
+    store.getState().act(ID, CHANGE);
+    expect(store.getState().tanks[ID]!.faults).toHaveLength(1);
+    expect(told).toHaveBeenCalledTimes(1);
+    told.mockRestore();
+  });
 });

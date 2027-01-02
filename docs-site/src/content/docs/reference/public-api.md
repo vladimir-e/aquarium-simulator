@@ -81,7 +81,7 @@ out by is not.
 |---|---|---|
 | Create a tank | `createSimulation`, `SimulationConfig`, `STATE_VERSION` | A new, empty tank from a capacity and whatever devices you name; `createSimulation(config, rngSeed)` names its draw stream. Everything else falls back to a default, and a non-finite or impossible input, or a setting a device does not have, throws. `STATE_VERSION` moves whenever a saved state would no longer read true |
 | Advance time | `tick`, `runHour`, `Hour`, `HOURS_PER_DAY`, `getHourOfDay` | One tick is one hour. `runHour` returns the hour opened up, every transfer that landed, every fault and every line it logged among it, its `end` the state `tick` returns |
-| Tell a fault | `Fault`, `faultText` | The part of a transfer its stock had no room for, or did not hold: [what a fault is](/concepts/the-tick/#a-fault), and the line the log tells it by |
+| Tell a fault | `Fault`, `faultText`, `boundOf` | The part of a transfer its stock had no room for, or did not hold: [what a fault is](/concepts/the-tick/#a-fault), the line the log tells it by, and the bound it went past, null where it asked for no finite amount |
 
 ### Acts, and the checks made before them
 

@@ -1,7 +1,7 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { SAMPLE_HOUR, type Chore } from '../../keeper/index.js';
 import type { PresetId } from '../../presets/index.js';
-import { HANDS } from '../hands/index.js';
+import { HANDS, laidOn } from '../hands/index.js';
 import { lifeOf } from '../hands/keeping.js';
 import type { GaugeId } from '../bands/gauges.js';
 import type { LensId } from '../lenses/lenses.js';
@@ -10,7 +10,7 @@ import type { Foresee, RunTank } from './runner.js';
 import type { SavedTanks, Saves, Stored } from './saves.js';
 import { DAY } from '../figures.js';
 import { freshTank } from '../grow/fresh.js';
-import { carried, handled } from './tank.js';
+import { carried, handled, report } from './tank.js';
 
 /** Hours of the tank's to a second of the reader's. */
 export const SPEEDS = [1, 6, 24] as const;
@@ -98,6 +98,7 @@ export function createLab(run: RunTank, foresee: Foresee, saves: Saves, { tanks,
           const result = await run(lifeOf(tank), Math.min(until, tank.state.tick + hours));
           if (isOver()) return;
           if (tankOf(id) !== tank) continue;
+          report(result.faults);
           keep(id, carried(tank, result));
           await wait(every - (performance.now() - started));
         }
@@ -157,6 +158,7 @@ export function createLab(run: RunTank, foresee: Foresee, saves: Saves, { tanks,
         const tank = tankOf(id);
         const after = handled(tank, reach);
         if (after === tank) return false;
+        report(laidOn(tank.state, reach).faults);
         set({ running: null, band: null });
         if (HANDS[reach.hand].leavesBehind) void begin(id, after);
         else keep(id, after);

@@ -5,13 +5,15 @@ import { OUT_IS, edgesOf, isOut, severityOf } from '../bands/bands.js';
 import { GAUGES, readAll, say, sayWithUnit, type GaugeId } from '../bands/gauges.js';
 import { uncapital } from '../figures.js';
 import type { Control } from '../hands/hand.js';
-import { HANDS } from '../hands/index.js';
+import { HANDS, laidOn } from '../hands/index.js';
 import { isFitting, titleOf } from '../hands/record.js';
 import { outcome, verdict, type Stand } from '../hands/verdict.js';
+import { seenBy } from '../run/faults.js';
 import { useLab } from '../tank/context.js';
 import { handled } from '../tank/tank.js';
 import { askFor, useRuns } from '../tank/useRuns.js';
 import type { LabTank, Reach } from '../terms.js';
+import { FaultAhead } from '../page/Fault.js';
 import { Controls } from './Controls.js';
 import { TwoDays } from './TwoDays.js';
 
@@ -84,6 +86,7 @@ export function ActBand({ tank, after, reach, heldFor, onAct }: { tank: LabTank;
     () => (taken && !hand.leavesBehind ? verdict(now, then, left && done && !isCatchingUp ? { left, done } : null) : null),
     [taken, hand, now, then, left, done, isCatchingUp]
   );
+  const [overrun] = useMemo(() => seenBy(tank.state.tick, [], laidOn(tank.state, reach).faults, { byHand: true }), [tank, after, reach]);
   const gauge = picked ?? hand.follow(reach.settings, state);
   const moves = heldFor && !hand.moves.includes(heldFor) ? [heldFor, ...hand.moves.slice(0, -1)] : hand.moves;
   const all = hand.controls(reach.settings, state);
@@ -106,15 +109,19 @@ export function ActBand({ tank, after, reach, heldFor, onAct }: { tank: LabTank;
           <h2>{(isWide && hand.heading?.(reach.settings, state, isNew)) || title}</h2>
           {titled.length > 0 && <Controls controls={titled} onSet={set} />}
         </header>
-        <p>
-          {ruling && (
-            <b className={ruling.harm ? 'harm' : undefined} role={ruling.harm ? 'alert' : undefined}>
-              {ruling.text}
-            </b>
-          )}
-          {taken && hand.leavesBehind && <b className="harm">{hand.leavesBehind}</b>}
-          {(!ruling || controls.length < MANY_CONTROLS) && <span>{note}</span>}
-        </p>
+        {overrun ? (
+          <FaultAhead fault={overrun} state={after.state} />
+        ) : (
+          <p>
+            {ruling && (
+              <b className={ruling.harm ? 'harm' : undefined} role={ruling.harm ? 'alert' : undefined}>
+                {ruling.text}
+              </b>
+            )}
+            {taken && hand.leavesBehind && <b className="harm">{hand.leavesBehind}</b>}
+            {(!ruling || controls.length < MANY_CONTROLS) && <span>{note}</span>}
+          </p>
+        )}
         {controls.length > 0 && <Controls controls={controls} onSet={set} />}
         <div className="act-buttons">
           <button className="do" disabled={!taken} onClick={onAct}>

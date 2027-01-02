@@ -1,0 +1,46 @@
+import { boundOf, type Fault, type StockKey } from '../../index.js';
+import { DAY } from '../figures.js';
+import { HAND, type Told } from './hour.js';
+
+/** What the simulation could not book on a tank: one for all of a kind, over the last hours on end that it came in. */
+export interface SeenFault {
+  told: Told;
+  stock: StockKey;
+  /** The bound it was asked past; null where it was asked for no finite amount. */
+  bound: 'max' | 'min' | null;
+  /** How much found no place at its latest, in the stock's own unit and never under 0. Nought for matter short of its content and not of its weight, and where there is no amount to tell. */
+  past: number;
+  /** The ticks it came at from first to last, every one between them among them. */
+  since: number;
+  last: number;
+}
+
+const weightOf = ({ past }: Fault): number => Math.abs(typeof past === 'number' ? past : past.grams);
+
+const kindOf = (fault: Fault, byHand: boolean): Pick<SeenFault, 'told' | 'stock' | 'bound'> => {
+  const { resource: stock, cause, part } = fault;
+  const told = (cause === 'keeper' ? { cause: byHand ? HAND : cause } : { cause, ...(part && { part }) }) as Told;
+  return { told, stock, bound: boundOf(fault) };
+};
+
+const isSame = (a: Pick<SeenFault, 'told' | 'stock' | 'bound'>, b: SeenFault): boolean =>
+  a.stock === b.stock && a.bound === b.bound && a.told.cause === b.told.cause && a.told.part === b.told.part;
+
+/**
+ * The faults a tank stands with at `now`, those of its record and the newer ones
+ * in the order they came, each at its tick or else now. One goes once a whole
+ * day has passed without it: much in a tank is done once a day, and comes back.
+ */
+export function seenBy(now: number, record: readonly SeenFault[], faults: readonly (Fault & { tick?: number })[], { byHand = false } = {}): SeenFault[] {
+  const seen = record.map((each) => ({ ...each }));
+  for (const fault of faults) {
+    const { tick = now } = fault;
+    const kind = kindOf(fault, byHand);
+    const past = kind.bound === null ? 0 : weightOf(fault);
+    const known = seen.find((each) => isSame(kind, each));
+    if (!known) seen.push({ ...kind, past, since: tick, last: tick });
+    else if (known.last === tick) known.past += past;
+    else Object.assign(known, { past, last: tick, ...(known.last !== tick - 1 && { since: tick }) });
+  }
+  return seen.filter(({ last }) => last > now - DAY);
+}
