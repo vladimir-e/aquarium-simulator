@@ -142,7 +142,7 @@ describe('applyHeaterStateChange', () => {
   it('updates isOn state when different', () => {
     const state = createSimulation({
       tankCapacity: 100,
-      heater: { enabled: true, isOn: false, targetTemperature: 25, wattage: 100 },
+      heater: { enabled: true, targetTemperature: 25, wattage: 100 },
     });
 
     const newState = applyHeaterStateChange(state, true);
@@ -154,10 +154,10 @@ describe('applyHeaterStateChange', () => {
   it('returns same state when isOn unchanged', () => {
     const state = createSimulation({
       tankCapacity: 100,
-      heater: { enabled: true, isOn: true, targetTemperature: 25, wattage: 100 },
+      heater: { enabled: true, targetTemperature: 25, wattage: 100 },
     });
 
-    const newState = applyHeaterStateChange(state, true);
+    const newState = applyHeaterStateChange(state, false);
 
     expect(newState).toBe(state);
   });
@@ -165,7 +165,7 @@ describe('applyHeaterStateChange', () => {
   it('does not mutate original state', () => {
     const state = createSimulation({
       tankCapacity: 100,
-      heater: { enabled: true, isOn: false, targetTemperature: 25, wattage: 100 },
+      heater: { enabled: true, targetTemperature: 25, wattage: 100 },
     });
 
     applyHeaterStateChange(state, true);

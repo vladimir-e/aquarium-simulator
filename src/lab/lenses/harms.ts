@@ -10,6 +10,7 @@ import {
   unitParams,
   usableCarbon,
   type CarbonFixer,
+  type Harm,
   type NutrientVector,
   type Plant,
   type SimulationState,
@@ -23,7 +24,7 @@ import { memberOf, type Lived } from './condition.js';
 import { lightOn } from './limits.js';
 
 /** Where a harm comes from and where it is done. */
-export interface Harm {
+export interface HarmPlace {
   /** The reading it is read under, for a plant what it runs shortest of; none for one nothing in the tank sets. */
   reading: ReadingId | null | ((state: SimulationState, plant: Plant) => ReadingId);
   /** The part of an animal it takes, and of a plant; left out where the engine never charges it to one, and for age, that is no fault of any part. */
@@ -57,7 +58,7 @@ function lacks(_: SimulationState, { budget, species }: Plant): ReadingId {
 }
 
 /** Every harm the engine charges, by its name for it. */
-export const HARM_AT: Record<string, Harm> = {
+export const HARM_AT: Record<Harm, HarmPlace> = {
   ammonia: { reading: 'nh3', organ: 'gills' },
   nitrite: { reading: 'no2', organ: 'gills' },
   nitrate: { reading: 'no3', organ: 'gills', leaf: 'leaves' },
@@ -76,9 +77,9 @@ export const HARM_AT: Record<string, Harm> = {
 };
 
 /** The reading a harm to one of a species is put right by: its own, or for a plant's hunger and its lack of food whatever it runs shortest of. */
-export function readingBehind(harm: string, species: Species, tank: Lived): ReadingId | null {
+export function readingBehind(harm: Harm, species: Species, tank: Lived): ReadingId | null {
   const id = memberOf(tank, species);
-  const reading = harm === 'starvation' && !isAnimal(species) ? hungersFor : (HARM_AT[harm]?.reading ?? null);
+  const reading = harm === 'starvation' && !isAnimal(species) ? hungersFor : HARM_AT[harm].reading;
   return typeof reading === 'function' ? reading(tank.state, tank.state.plants.find((plant) => plant.id === id)!) : reading;
 }
 

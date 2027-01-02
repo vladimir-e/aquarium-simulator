@@ -1,4 +1,4 @@
-import { COLONY_SPECIES_DATA, FISH_SPECIES_DATA, isColonySpecies, type Fish } from '../../index.js';
+import { COLONY_SPECIES_DATA, FISH_SPECIES_DATA, isColonySpecies, type Fish, type Harm } from '../../index.js';
 import type { ReadingId } from '../../readings/index.js';
 import { isOut } from '../bands/bands.js';
 import type { Part } from '../draw/anatomy.js';
@@ -10,7 +10,7 @@ import { isEdged, limitsOf, nearerSide, type Limit } from '../lenses/limits.js';
 import { HARMS, sayPoints } from '../lenses/tolls.js';
 import type { LabTank } from '../terms.js';
 import { EATS, eatenBy } from './about.js';
-import { STAINS, takenUp, worstHarm, type Body, type Held } from './holds.js';
+import { STAINS, stainingHarm, takenUp, type Body, type Held } from './holds.js';
 
 /** What a leader says of a part of a cleared organism, and where that is read. */
 export interface Told {
@@ -26,10 +26,10 @@ export type Slot = 'aside' | 'gills' | 'brood' | 'reserve' | 'gut';
 export type OnAnimal = Partial<Record<Slot, Told & { part: Part }>>;
 
 /** What a harm took from the one a species is read on, by the day. */
-export function sayCost(harm: string, species: Species, tank: LabTank): string {
+export function sayCost(harm: Harm, species: Species, tank: LabTank): string {
   const toll = tollOn(tank, species, memberOf(tank, species)!);
   const points = toll?.costs.find(({ by }) => by === harm)?.points ?? 0;
-  return `${capital(HARMS[harm]!)} costs ${sayPoints(points)} ${toll && toll.hours < DAY ? `in ${toll.hours} h` : 'a day'}`;
+  return `${capital(HARMS[harm])} costs ${sayPoints(points)} ${toll && toll.hours < DAY ? `in ${toll.hours} h` : 'a day'}`;
 }
 
 const withUnit = ({ says, unit }: Limit, value: number): string => `${says(value)}${unit && ` ${unit}`}`;
@@ -64,8 +64,8 @@ function broodOf({ species }: Fish, row: Held): Pick<Told, 'title' | 'line'> {
 
 /** What there is to point at in an animal, by where it is written. */
 export function leadersOn(species: AnimalSpecies, tank: LabTank, body: Body): OnAnimal {
-  const harm = worstHarm(tank, species);
-  const organ = HARM_AT[harm ?? '']?.organ;
+  const harm = stainingHarm(tank, species);
+  const organ = harm && HARM_AT[harm].organ;
   const limits = limitsOf(tank, species);
   const fish = tank.state.fish.find(({ id }) => id === memberOf(tank, species));
   const [gut, reserve, brood] = (['gut', 'reserve', 'brood'] as const).map((mark) => rowOf(body, mark));

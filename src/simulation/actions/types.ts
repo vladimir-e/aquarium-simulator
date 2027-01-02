@@ -1,9 +1,9 @@
 import type { Acted, Landed } from '../core/effects.js';
-import type { Environment, Equipment, SimulationState } from '../state.js';
+import type { DeviceId, DeviceSettings, RoomSettings, TapSettings } from '../dials.js';
+import type { SimulationState } from '../state.js';
 import type { HardscapeItemSpec } from '../equipment/hardscape.js';
 import type { PoweredDevice } from '../equipment/power.js';
 import type { SubstrateType } from '../equipment/substrate.js';
-import type { KeptIn } from '../resources/index.js';
 import type { PlantSpecies } from '../plants/species.js';
 import type { FishSex, FishSpecies } from '../livestock/species.js';
 import type { ColonySpecies } from '../livestock/colonies/species.js';
@@ -166,15 +166,6 @@ export interface RemoveColonyAction extends BaseAction {
   share?: number;
 }
 
-/** Everything fitted to a tank that has settings of its own. The bed and the hardscape are built instead. */
-export type DeviceId = Exclude<keyof Equipment, 'substrate' | 'hardscape'>;
-
-/** What the engine keeps on a device as it runs. */
-type KeptByEngine = 'isOn' | 'dosedToday' | 'outUntil' | keyof KeptIn<'filter'>;
-
-/** What a keeper can set on each device. */
-export type DeviceSettings = { [D in DeviceId]: Omit<Equipment[D], KeptByEngine> };
-
 /** Settings left out stay as they are, on a device, the room and the tap alike. */
 export type SetDeviceAction = {
   [D in DeviceId]: BaseAction & { type: 'setDevice'; device: D; settings: Partial<DeviceSettings[D]> };
@@ -188,14 +179,10 @@ export interface CutPowerAction extends BaseAction {
   hours: number;
 }
 
-export type RoomSettings = Pick<Environment, 'roomTemperature' | 'roomCo2' | 'roomHumidity'>;
-
 export interface SetRoomAction extends BaseAction {
   type: 'setRoom';
   settings: Partial<RoomSettings>;
 }
-
-export type TapSettings = Pick<Environment, 'tapWaterTemperature' | 'tapKh' | 'tapGh'>;
 
 export interface SetTapAction extends BaseAction {
   type: 'setTap';

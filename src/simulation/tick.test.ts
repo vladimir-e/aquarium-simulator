@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { produce } from 'immer';
 import { tick, openHour, runHour } from './tick.js';
-import { createSimulation, ENVIRONMENT_BOUNDS, type SimulationConfig } from './create-simulation.js';
+import { createSimulation, type SimulationConfig } from './create-simulation.js';
+import { ENVIRONMENT_BOUNDS } from './dials.js';
 import type { SimulationState } from './state.js';
 import { applyAction } from './actions/index.js';
 import { colonised, stock, times } from './tests/stocking.js';
@@ -44,18 +45,18 @@ describe('tick', () => {
   });
 
   it('switches the heater on below target and off at it', () => {
-    const heater = (initialTemperature: number, isOn: boolean): boolean =>
+    const heater = (initialTemperature: number): boolean =>
       tick(
         createSimulation({
           tankCapacity: 100,
           initialTemperature,
           roomTemperature: initialTemperature + ROOM_DAILY_SWING,
-          heater: { enabled: true, isOn, targetTemperature: 25, wattage: 100 },
+          heater: { enabled: true, targetTemperature: 25, wattage: 100 },
         })
       ).equipment.heater.isOn;
 
-    expect(heater(22, false)).toBe(true);
-    expect(heater(25, true)).toBe(false);
+    expect(heater(22)).toBe(true);
+    expect(heater(25)).toBe(false);
   });
 
   it('warms a tank with the heater on against one without', () => {

@@ -18,7 +18,7 @@ function pick(ids: string[], shelf: readonly Recipe[]): readonly Recipe[] {
 }
 
 /** The chores of a life its tank would not take, for which the recipe is wrong, and what it asked of a stock past its bound, for which the engine is. */
-const wrongIn = ({ refusals, faults }: Grown): string[] => [
+export const wrongIn = ({ refusals, faults }: Pick<Grown, 'refusals' | 'faults'>): string[] => [
   ...new Set(refusals.map(({ tick, type, message }) => `day ${dayOf(tick)}, ${type} refused: ${message}`)),
   ...faultLines(faults, (tick) => `day ${dayOf(tick)}`),
 ];

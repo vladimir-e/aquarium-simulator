@@ -98,10 +98,10 @@ export function computeVitality<Harm extends string>({ stressors, benefits, cond
   };
 }
 
-/** The harm that did the most of the hour's damage, null where nothing did any. */
-export function worstHarm<Harm extends string>({ breakdown: { stressors } }: VitalityResult<Harm>): Harm | null {
+/** What an organism that died in the hour died of: the harm that did the most of its damage, the first of them where two did as much, or its condition alone where nothing did any. */
+export function worstHarm<Harm extends string>({ breakdown: { stressors } }: VitalityResult<Harm>): Harm | 'condition' {
   const worst = Math.max(...stressors.map(({ amount }) => amount));
-  return worst > 0 ? stressors.find(({ amount }) => amount === worst)!.key : null;
+  return worst > 0 ? stressors.find(({ amount }) => amount === worst)!.key : 'condition';
 }
 
 /**

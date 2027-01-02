@@ -15,13 +15,13 @@ import { sum } from '../core/sum.js';
 import { ALGAE, sunkShare } from '../algae/index.js';
 import { getPpm } from '../resources/index.js';
 import { stepFlora } from '../systems/flora-budget.js';
-import { floraWater } from '../systems/flora-vitality.js';
+import { floraWater, type PlantHarm } from '../systems/flora-vitality.js';
 import { netSource } from '../systems/gas-exchange.js';
 import { tankPools } from '../systems/nutrients.js';
 import { carbonGases } from '../systems/photosynthesis.js';
 import { oxygenPace, totalBurned } from '../systems/reserve.js';
 import type { DeathCause } from '../core/deaths.js';
-import type { VitalityResult } from '../systems/vitality.js';
+import { worstHarm, type VitalityResult } from '../systems/vitality.js';
 import { openBloom, openPlant, serveAll, sporingEffects, uptakeEffects, type OpenBloom, type OpenPlant } from './feeding.js';
 import { judgeBloom, judgePlant, lossEffects, replant, resow, type Lived } from './turnover.js';
 import { bloomUnits, plantUnits } from './units.js';
@@ -65,7 +65,7 @@ export interface FloraResponse {
 export interface PlantHour {
   /** As the hour found it. */
   found: Plant;
-  vitality: VitalityResult;
+  vitality: VitalityResult<PlantHarm>;
   /** Null where it lives. */
   diedOf: DeathCause | null;
 }
@@ -143,6 +143,6 @@ export function close(tank: SimulationState, { resources }: OpenFlora, response:
       resow(draft, blooms);
     }),
     effects: lossEffects(plants, blooms, tank.equipment.substrate.type === 'none'),
-    plants: plants.map(({ found, vitality, diedOf }) => ({ found, vitality, diedOf })),
+    plants: plants.map(({ found, vitality, loss }) => ({ found, vitality, diedOf: loss.survivor === null ? worstHarm(vitality) : null })),
   };
 }

@@ -3,6 +3,7 @@ import {
   headCount,
   runHour,
   type ColonyFood,
+  type Harm,
   type Organics,
   type SimulationState,
   type VitalityResult,
@@ -16,7 +17,7 @@ import { DAY } from '../figures.js';
 export interface Fare {
   condition: number;
   /** What it lost, by the engine's names for what took it. */
-  costs: Record<string, number>;
+  costs: Partial<Record<Harm, number>>;
   /** What it was given back, by the engine's names for what gave it, and by its own reserve as `REPAIR`. */
   gains: Record<string, number>;
   /** What its surroundings would have given one with everything missing. */
@@ -56,7 +57,7 @@ export interface JudgedHour {
   fares: Partial<Record<Species, Record<string, JudgedFare>>>;
 }
 
-const totalOf = (points: Record<string, number>): number => Object.values(points).reduce((sum, each) => sum + each, 0);
+const totalOf = (points: Partial<Record<string, number>>): number => Object.values<number | undefined>(points).reduce<number>((sum, each = 0) => sum + each, 0);
 export const lostIn = ({ costs }: Pick<Fare, 'costs'>): number => totalOf(costs);
 export const gainedIn = ({ gains }: Pick<Fare, 'gains'>): number => totalOf(gains);
 
@@ -105,7 +106,7 @@ export const without = (record: readonly JudgedHour[], species: readonly Species
 const felt = (factors: readonly { key: string; amount: number }[]): Record<string, number> =>
   Object.fromEntries(factors.filter(({ amount }) => amount > 0).map(({ key, amount }) => [key, amount]));
 
-const fareOf = ({ newCondition, breakdown: { stressors, benefits, earned, healed } }: VitalityResult): Fare => ({
+const fareOf = ({ newCondition, breakdown: { stressors, benefits, earned, healed } }: VitalityResult<Harm>): Fare => ({
   condition: newCondition,
   costs: felt(stressors),
   gains: felt([...earned, { key: REPAIR, amount: healed }]),
@@ -119,7 +120,7 @@ export function faredFrom(state: SimulationState, keeper: Keeper): FaredHour {
   const opened = openKeeper(keeper)(state).state;
   const { livestock, flora } = runHour(opened);
   const fares: FaredHour['fares'] = {};
-  const fared = (species: Species, id: string, result: VitalityResult, own: Pick<Fare, 'grew' | 'ate' | 'preyed'> = {}): void => {
+  const fared = (species: Species, id: string, result: VitalityResult<Harm>, own: Pick<Fare, 'grew' | 'ate' | 'preyed'> = {}): void => {
     (fares[species] ??= {})[id] = { ...fareOf(result), ...own };
   };
   for (const { found: { species, id, budget }, hour, food, carrion, vitality, hunted } of livestock.fish) {

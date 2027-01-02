@@ -58,7 +58,7 @@ export function judgeFish(fish: FishResponse & Stalked, tank: AnimalTank): Judge
   };
   const isWorn = after.survival < after.survivalDraw;
   const caught = isWorn && hunted > 0 ? hunted / (hunted + found.budget.hazard) : 0;
-  const ofHarm = vitality.newCondition <= 0 ? (worstHarm(vitality) ?? 'condition') : null;
+  const ofHarm = vitality.newCondition <= 0 ? worstHarm(vitality) : null;
   const ofWear = caught > 0.5 ? 'eaten' : 'age';
   return { ...fish, vitality, after, caught, diedOf: isWorn ? ofWear : ofHarm };
 }

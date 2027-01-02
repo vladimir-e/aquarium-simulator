@@ -15,12 +15,15 @@ export interface Deaths {
   last: number | null;
 }
 
+/** What costs an organism condition. */
+export type Harm = FishHarm | PlantHarm;
+
 /**
- * What something died of: caught by the fish that hunt it, the harm that did
- * most of its last hour's damage, or its condition alone, run down in hours
- * before, where that hour did it none.
+ * What something died of: caught by the fish that hunt it, its age, the harm
+ * that did most of its last hour's damage, or, for a colony alone, its poor
+ * condition, where the last of it was shed in an hour that did it no harm.
  */
-export type DeathCause = 'eaten' | 'condition' | FishHarm | PlantHarm;
+export type DeathCause = 'eaten' | 'condition' | Harm;
 
 /** A death as the log carries it. */
 export interface Death {

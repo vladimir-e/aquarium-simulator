@@ -160,7 +160,7 @@ export function close(afterFlora: SimulationState, ready: OpenLivestock, respons
     state: produce(crowded.state, (draft) => {
       draft.fish = fed;
       draft.clutches = clutchesWithMothers(response.clutches, draft.fish);
-      for (const { found, diedOf } of dead) if (diedOf !== null) recordDeath(draft, 'fish', `${FISH_SPECIES_DATA[found.species].name} died`, diedOf);
+      for (const { found, diedOf } of fish) if (diedOf !== null) recordDeath(draft, 'fish', `${FISH_SPECIES_DATA[found.species].name} died`, diedOf);
     }),
     effects: [
       ...movedOrganics('waste', sumOrganics(...fish.map(({ hour }) => hour.feces)), { cause: 'fish-metabolism' }),

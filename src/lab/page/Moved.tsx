@@ -1,4 +1,5 @@
 import type { ReactElement, ReactNode } from 'react';
+import type { Harm } from '../../index.js';
 import { sayPoints } from '../lenses/tolls.js';
 import type { Entry } from './balance.js';
 import type { Place } from './places.js';
@@ -7,7 +8,7 @@ import type { Place } from './places.js';
 const WIDEST = 58;
 
 /** What helped a condition against what hurt it over a day, each leading to the reading behind it where it has one. */
-export function Moved({ heading, entries, leadsTo, onGo, children }: { heading: string; entries: Entry[]; leadsTo?: (harm: string) => Place | null; onGo?: (place: Place) => void; children?: ReactNode }): ReactElement {
+export function Moved({ heading, entries, leadsTo, onGo, children }: { heading: string; entries: Entry[]; leadsTo?: (harm: Harm) => Place | null; onGo?: (place: Place) => void; children?: ReactNode }): ReactElement {
   const most = Math.max(1, ...entries.map(({ amount }) => Math.abs(amount)));
   return (
     <div className="moved">

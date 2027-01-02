@@ -154,7 +154,7 @@ export type { AutoFeeder } from './equipment/auto-feeder.js';
 export type { Substrate, SubstrateType } from './equipment/substrate.js';
 export type { Hardscape, HardscapeItem, HardscapeItemSpec, HardscapeType } from './equipment/hardscape.js';
 export type { DailySchedule } from './core/schedule.js';
-export type { Death, DeathCause, Deaths, Mortal } from './core/deaths.js';
+export type { Death, DeathCause, Deaths, Harm, Mortal } from './core/deaths.js';
 export type { RngState } from './core/rng.js';
 export type { Organics } from './core/organics.js';
 export type { DebState } from './systems/deb.js';
@@ -170,9 +170,7 @@ export type {
   AddFishAction,
   AddPlantAction,
   CutPowerAction,
-  DeviceId,
   DeviceSet,
-  DeviceSettings,
   DoseAction,
   DoseAmmoniaAction,
   FeedAction,
@@ -199,6 +197,7 @@ export type {
   TrimPlantsAction,
   WaterChangeAction,
 } from './actions/types.js';
+export type { DeviceId, DeviceSettings } from './dials.js';
 export type { PlantFootprintResult } from './actions/plant-management.js';
 export type { FishCapacityResult } from './actions/fish-management.js';
 

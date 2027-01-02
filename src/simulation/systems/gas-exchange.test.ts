@@ -227,10 +227,8 @@ describe('a tank under the air', () => {
     light: { enabled: false },
   };
   const injected = (bubbleRate: number, extra: Partial<SimulationConfig> = {}): number => {
-    const state = createSimulation({
-      ...BRISK,
-      co2Generator: { enabled: true, bubbleRate, schedule: { startHour: 0, duration: 24 } },
-      ...extra,
+    const state = produce(createSimulation({ ...BRISK, ...extra }), (draft) => {
+      Object.assign(draft.equipment.co2Generator, { enabled: true, bubbleRate, schedule: { startHour: 0, duration: 24 } });
     });
     return run(state, 72).resources.co2;
   };

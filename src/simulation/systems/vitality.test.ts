@@ -23,12 +23,13 @@ function input(partial: Partial<VitalityInput> & Pick<VitalityInput, 'condition'
   return { stressors: [], benefits: [], healed: 0, ...partial };
 }
 
-it('names the harm that did the most of an hour’s damage, and none where there was none', () => {
-  const worst = (...amounts: number[]): string | null =>
+it('names the harm that did the most of an hour’s damage, the first of two alike, and its condition where there was none', () => {
+  const worst = (...amounts: number[]): string =>
     worstHarm(computeVitality(input({ stressors: amounts.map((amount, i) => stressor(`harm-${i}`, amount)), condition: 50 })));
   expect(worst(0.1, 0.4, 0.3)).toBe('harm-1');
-  expect(worst(0, 0)).toBeNull();
-  expect(worst()).toBeNull();
+  expect(worst(0.1, 0.4, 0.4)).toBe('harm-1');
+  expect(worst(0, 0)).toBe('condition');
+  expect(worst()).toBe('condition');
 });
 
 describe('computeVitality', () => {

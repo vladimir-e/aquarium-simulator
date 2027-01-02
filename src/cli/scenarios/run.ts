@@ -132,8 +132,8 @@ export function runScenario(setup: Setup, options: ScenarioOptions): ScenarioRes
   const cellsOf = (reading: TableReading<TableId>): Cell[] => {
     const { id, digits } = reading;
     const shown = (value: number): number => reading.shown?.(value, opened.tank.capacity) ?? value;
-    const start = readings[reading.diedOf ?? id][0]!;
-    const before = reading.diedOf === undefined ? 0 : readings[id][0]!;
+    const start = readings[reading.countedFrom ?? id][0]!;
+    const before = reading.countedFrom === undefined ? 0 : readings[id][0]!;
     return marks.map((day, i) => {
       const recorded = readings[id][columns[i]!] ?? (reading.extinct && start !== null ? 0 : null);
       const value = recorded === null ? null : round(shown(recorded - before), digits);

@@ -1,4 +1,4 @@
-import type { Fish, SimulationState } from '../../index.js';
+import type { Fish, Harm, SimulationState } from '../../index.js';
 import type { Species } from '../draw/catalogue.js';
 import { edgesOf, severityOf, type Severity } from '../bands/bands.js';
 import { reserveIn } from '../bands/gauges.js';
@@ -27,9 +27,9 @@ const onesOf = ({ fish, colonies, plants }: SimulationState, species: Species): 
 
 export const conditionsOf = (state: SimulationState, species: Species): number[] => onesOf(state, species).map(({ condition }) => condition);
 
-export interface Cost {
-  /** The engine's name for what took it. */
-  by: string;
+/** Points, and the engine's name for what took them. */
+export interface Cost<By extends string = Harm> {
+  by: By;
   points: number;
 }
 
@@ -40,7 +40,7 @@ export interface Toll {
   /** Largest first. */
   costs: Cost[];
   /** What gave it back, largest first, by the names a fare has them under. */
-  gains: Cost[];
+  gains: Cost<string>[];
   earned: number;
   /** What its surroundings would have given one with everything missing. */
   offered: number;
@@ -99,17 +99,17 @@ function weighed(tank: Lived, species: Species, id: string): Toll | null {
   const lived = lastDayOf(tank, species, id);
   const [first] = lived;
   if (!first) return null;
-  const summed = (side: 'costs' | 'gains'): Cost[] => {
-    const all = new Map<string, number>();
-    for (const hour of lived) for (const [by, points] of Object.entries(hour[side])) all.set(by, (all.get(by) ?? 0) + points);
+  const summed = <By extends string>(side: (fare: Fare) => Partial<Record<By, number>>): Cost<By>[] => {
+    const all = new Map<By, number>();
+    for (const hour of lived) for (const [by, points] of Object.entries(side(hour)) as [By, number][]) all.set(by, (all.get(by) ?? 0) + points);
     return [...all].map(([by, points]) => ({ by, points })).sort((a, b) => b.points - a.points);
   };
   const hours = state.tick - first.tick + 1;
   const net = lived.reduce((sum, hour) => sum + gainedIn(hour) - lostIn(hour), 0);
   return {
     hours,
-    costs: summed('costs'),
-    gains: summed('gains'),
+    costs: summed(({ costs }) => costs),
+    gains: summed(({ gains }) => gains),
     earned: lived.reduce((sum, hour) => sum + gainedIn(hour), 0),
     offered: lived.reduce((sum, { offered = 0 }) => sum + offered, 0),
     net,

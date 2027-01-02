@@ -116,6 +116,13 @@ describe('a fish’s hour', () => {
     expect(health([fishRecord({ health: 0.01 })], { oxygen: 0 }).diedOf).toEqual(['oxygen']);
   });
 
+  it('tells a death by wear where its health ran out the same hour', () => {
+    const worn = fishRecord({ health: 0.01, survival: 0.5, survivalDraw: 0.5, budget: { ...fishRecord().budget, reserve: 0, hazard: 1e-3 } });
+    const result = health([worn]);
+    expect(result.vitalities[0].newCondition).toBe(0);
+    expect(result.diedOf).toEqual(['age']);
+  });
+
   it('processes each fish independently', () => {
     const result = health(
       [fishRecord({ id: 'healthy', health: 100 }), fishRecord({ id: 'sick', health: 1 })],

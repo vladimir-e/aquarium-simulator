@@ -12,7 +12,7 @@ import { useLab } from '../tank/context.js';
 import { showsNight } from '../tank/lab.js';
 import type { LabTank } from '../terms.js';
 import { Drawn, seen } from './Drawn.js';
-import { worstHarm, type Body } from './holds.js';
+import { stainingHarm, type Body } from './holds.js';
 import { sayCost, type Told } from './parts.js';
 import type { Place } from './places.js';
 import { Leaders, WIDE, type Placed } from './Specimen.js';
@@ -147,8 +147,8 @@ function namedOn(species: PlantSpecies, tank: LabTank, { rows }: Body, levels: P
   const { height, spread } = PLANTS[species];
   const spot = (across: number, up: number): Point => [LARGE.across + across * spread * inch, LARGE.ground - up * height * inch];
   const value = (mark: string): string => rows.find((row) => row.mark === mark)!.value;
-  const harm = worstHarm(tank, species);
-  const leaf = HARM_AT[harm ?? '']?.leaf;
+  const harm = stainingHarm(tank, species);
+  const leaf = harm && HARM_AT[harm].leaf;
   const isStarving = leaf === 'base';
   const told = (key: string, at: Point, box: Point, says: Pick<Told, 'title' | 'line'> & Partial<Told>): Placed => ({ key, spot: at, box, isWrong: false, to: null, ...says });
   return [

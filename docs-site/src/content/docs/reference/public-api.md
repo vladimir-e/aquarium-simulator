@@ -138,7 +138,7 @@ out by is not.
 | Species | `FishSpecies`, `FishSpeciesData`, `FishSex`, `FishLifeStage`, `BreedingMode`, `PlantSpecies`, `PlantSpeciesData`, `GrowthForm`, `GrowthFormData`, `ColonySpecies`, `ColonySpeciesData`, `ColonyFood`, `AlgaeKind`, `Nitrifier` |
 | Stocks, causes and toxins | `StockKey`, `OrganicStock`, `OrganicPool`, `Nutrient`, `NutrientForm`, `NutrientVector`, `Toxin`, `ToxinVector`, `Effect`, `Cause`, `Caused`, `LoneCause`, `PartOf` |
 | Acts, each member of `Action` | `TopOffAction`, `FeedAction`, `ScrubAlgaeAction`, `WaterChangeAction`, `TrimPlantsAction`, `AddPlantAction`, `RemovePlantAction`, `DoseAction`, `DoseAmmoniaAction`, `RootTabAction`, `FilterCleanAction`, `MediaSwapAction`, `AddFishAction`, `RemoveFishAction`, `RemoveBodiesAction`, `SellFryAction`, `AddColonyAction`, `RemoveColonyAction`, `SetDeviceAction`, `CutPowerAction`, `SetRoomAction`, `SetTapAction`, `PlaceHardscapeAction`, `LiftHardscapeAction`, `ResetHardscapeAction`, `LayBedAction` |
-| What an hour reads back | `VitalityResult`, `PlantLight`, `CarbonFixer` |
+| What an hour reads back | `VitalityResult`, `Harm`, `PlantLight`, `CarbonFixer` |
 
 In the state, nitrogen compounds and nutrients are mass in mg, KH and GH mg of
 CaCO₃, and dissolved gases mg/L. Every draw comes off `rng`: serialize it with the

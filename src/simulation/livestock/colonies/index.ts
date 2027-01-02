@@ -65,7 +65,7 @@ export interface ColonyHour extends ColonyBudgetHour {
   caught: number;
   /** The colony the hour leaves, null where it died. */
   next: Colony | null;
-  /** Null where it lives: of its condition run out, or of what took most of its last. */
+  /** What took the last of it, whatever thinned it before; null where it lives. */
   diedOf: DeathCause | null;
 }
 
@@ -249,8 +249,8 @@ function closeColony(
   const lost = wholeLoss(headCount(fed), due, rng);
   const taken = due > 0 ? (lost * caught) / due : 0;
   const kept = condition > 0 && headCount(fed) > 0 ? 1 - lost : 0;
-  const harm = worstHarm(vitality) ?? 'condition';
-  const ofLoss = caught > Math.max(shed, aged) ? 'eaten' : aged > shed ? 'age' : harm;
+  const ofHarm = worstHarm(vitality);
+  const ofLoss = caught > Math.max(shed, aged) ? 'eaten' : aged > shed ? 'age' : ofHarm;
   const held = colonyOrganics(fed);
   const catchOf = (stage: keyof Hunted, bodies: Organics): Kill => ({
     bodies,
@@ -264,7 +264,7 @@ function closeColony(
       eaten,
       caught,
       next: kept > 0 ? { ...scaleColony(fed, kept), condition } : null,
-      diedOf: kept > 0 ? null : condition > 0 ? ofLoss : harm,
+      diedOf: kept > 0 ? null : lost < 1 ? ofHarm : ofLoss,
     },
     remains: portion(held, (1 - kept - taken) * held.grams),
     catches: [catchOf('young', hour.taken), catchOf('grown', portion(held, taken * held.grams))],

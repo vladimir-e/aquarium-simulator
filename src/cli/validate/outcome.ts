@@ -63,7 +63,7 @@ function openChecks({ opened, days, cells }: TankRun, open: OpenReadings): Check
     const question = open[reading.id];
     if (question === undefined) return [];
     const { asks, answered, excused } = question;
-    const start = READINGS[reading.diedOf ?? reading.id].read(opened);
+    const start = READINGS[reading.countedFrom ?? reading.id].read(opened);
     const read = cells[reading.id].map(({ value }) => (value === null ? NaN : (banded(reading, value, start) ?? NaN)));
     const share = shareOf(reading);
     const told = (range: Range): string => (share === undefined ? rangeText(range) : `${rangeText(range)} ${share}`);

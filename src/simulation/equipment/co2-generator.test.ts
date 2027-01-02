@@ -115,7 +115,7 @@ describe('applyCo2GeneratorStateChange', () => {
   });
 
   it('returns the same state when nothing changes', () => {
-    const state = tank({ isOn: true });
-    expect(applyCo2GeneratorStateChange(state, true)).toBe(state);
+    const state = tank();
+    expect(applyCo2GeneratorStateChange(state, false)).toBe(state);
   });
 });

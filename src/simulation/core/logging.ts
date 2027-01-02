@@ -24,7 +24,7 @@ export type Happening =
   | 'fry-sold' // the sell-fry action removed every fry at once
   | 'fed'; // a feeding by hand, the food put in its first quantity
 
-/** Every event, those of a `Death`, an `Alteration` and a `FaultTold` among them: their entries carry what it died of, what was altered and what fell short as data. */
+/** Every event; a `Death`, an `Alteration` or a `FaultTold` carries its details as data. */
 export type LogEvent = Happening | Death['event'] | Alteration['event'] | FaultTold['event'];
 
 /** A figure a log line states, kept in engine units so each reader renders it in its own. */

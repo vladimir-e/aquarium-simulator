@@ -116,9 +116,15 @@ Eleven typed events tell what happened in the tank: `eggs-laid`, `eggs-hatched`,
 `fed`, whose first is the food put in by hand.
 Four of them carry a count — a laying, a hatch, a live birth and a fry sale —
 because the number is the point. Deaths, offshoots and a bloom's or a colony's dying out are one entry per
-organism, so they need none; each names what it was of in `diedOf` — `eaten`, the
-harm that did most of the last hour's damage, age among them, or `condition`
-where that hour did none. A bloom's states the coverage it took too, so a reader
+organism, so they need none; each names what it was of in `diedOf`:
+
+| Died | `diedOf` |
+|---|---|
+| A fish whose survival ran out | `eaten` or `age`, whichever wore it more in its last hour; this comes first where its health ran out too |
+| A fish whose health, or a plant or bloom whose condition, reached 0 | The harm that did most of the last hour's damage, `age` a fish's own among them |
+| A colony | What took the last of it: `eaten` or `age` where the catch or old age took the most that hour, and else the harm that did most of the hour's damage, or `condition` where it shed in an hour that did none |
+
+A bloom's states the coverage it took too, so a reader
 can weigh a crash against a thin bloom fading. Only a bloom there was any of to
 see logs one: spores starving in a dark tank die back as dust, unlogged.
 

@@ -223,6 +223,17 @@ describe('a colony in the tank', () => {
     expect(dead.end.resources.carrion.grams).toBeGreaterThan(0.99 * colonyOrganics(dead.livestock.colonies[0].colony).grams);
   });
 
+  it('is told as its condition where the last of it is shed in an hour that does it no harm', () => {
+    const last = tank([{ ...stockColony('pest_snail', 1), condition: 1 }]);
+    const ready = openColonies(last, tankConditions(last), [], ZERO_TOXINS);
+    const hours = respondColonies(ready, 1).colonies.map((colony) => ({ ...colony, food: NO_ORGANICS, carrion: NO_ORGANICS }));
+    const surroundings = animalTank(last.resources, last, { flow: 0 });
+    const ends = Array.from({ length: 1000 }, (_, seed) => closeColonies({ ...last, rng: createRng(seed) }, hours, surroundings).hours[0]);
+    const died = ends.filter(({ next }) => next === null);
+    expect(died.length).toBeGreaterThan(0);
+    expect(new Set(died.map(({ diedOf }) => diedOf))).toEqual(new Set(['condition']));
+  });
+
   it('is charged for the oxygen its hour breathes, not the hour’s opening', () => {
     const start = tank([stockColony('pest_snail', 2e5)], (draft) => void (draft.equipment.light.enabled = false));
     const { oxygen, afterUptake, livestock: hour } = runHour(start);
@@ -442,12 +453,16 @@ describe('fish hunting a colony', () => {
     expect(full.end.resources.waste.grams).toBeGreaterThan(hungry.end.resources.waste.grams);
   });
 
-  it('is told as eaten where the fish take the last of it', () => {
-    const last = tank([stockColony('cherry_shrimp', 1)]);
+  it.each([
+    ['', 100],
+    [', its condition run out the same hour', 1e-6],
+  ])('is told as eaten where the fish take the last of it%s', (_, condition) => {
+    const last = tank([{ ...stockColony('cherry_shrimp', 1), condition }], (draft) => void (draft.resources.oxygen = condition === 100 ? draft.resources.oxygen : 0));
     const opened = openColonies(last, tankConditions(last), [], ZERO_TOXINS);
     const pressed = { ...opened, colonies: opened.colonies.map((colony) => ({ ...colony, hunted: { grown: 50, young: 0 } })) };
     const fasting = respondColonies(pressed, 1).colonies.map((colony) => ({ ...colony, food: NO_ORGANICS, carrion: NO_ORGANICS }));
     const { state, hours } = closeColonies(last, fasting, animalTank(last.resources, last, { flow: 0 }));
+    expect(hours[0].vitality.newCondition > 0).toBe(condition === 100);
     expect(hours[0]).toMatchObject({ next: null, diedOf: 'eaten' });
     expect(state.logs.at(-1)).toMatchObject({ event: 'colony-died', diedOf: 'eaten' });
   });

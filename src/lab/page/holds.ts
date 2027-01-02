@@ -20,6 +20,7 @@ import {
   worthInFish,
   type Colony,
   type Fish,
+  type Harm,
   type NutrientVector,
   type Plant,
   type SimulationState,
@@ -31,7 +32,7 @@ import type { PlantLevels } from '../draw/foliage.js';
 import { seedOf } from '../draw/random.js';
 import { DAY, total } from '../figures.js';
 import { mealsOf, memberOf, reserveOf, tollOn, type Lived } from '../lenses/condition.js';
-import { HARM_AT } from '../lenses/harms.js';
+import { HARM_AT, type HarmPlace } from '../lenses/harms.js';
 import { lightOn, limitsOf, type Limit } from '../lenses/limits.js';
 import { once } from '../once.js';
 import { sayGrams, sayLength } from './about.js';
@@ -58,8 +59,8 @@ const clamped = (share: number): number => Math.max(0, Math.min(1, share));
 /** Points a harm has to have taken in the last day to stain. */
 export const STAINS = 0.05;
 
-/** The harm that took most from it in its last day, its age aside; none where nothing took a figure's worth. */
-export function worstHarm(tank: Lived, species: Species): string | null {
+/** The harm it is stained by: what took most from it in its last day, its age aside; none where nothing took a figure's worth. */
+export function stainingHarm(tank: Lived, species: Species): Harm | null {
   const id = memberOf(tank, species);
   const costs = (id && tollOn(tank, species, id)?.costs) || [];
   return costs.find(({ by, points }) => by !== 'age' && points >= STAINS)?.by ?? null;
@@ -164,9 +165,10 @@ function ofPlant(state: SimulationState, plant: Plant, stain: PlantLevels['stain
 export const bodyOf = once((tank: Lived, species: Species): Body | null => {
   const { state } = tank;
   const id = memberOf(tank, species);
-  const { organ = null, leaf = null } = HARM_AT[worstHarm(tank, species) ?? ''] ?? {};
+  const harm = stainingHarm(tank, species);
+  const { organ, leaf }: Partial<HarmPlace> = harm ? HARM_AT[harm] : {};
   const [fish, colony, plant] = [state.fish.find((one) => one.id === id), state.colonies.find((one) => one.species === species), state.plants.find((one) => one.id === id)];
-  if (colony) return ofColony(tank, colony, limitsOf(tank, species), organ);
-  if (fish) return ofFish(tank, fish, limitsOf(tank, species), organ);
-  return plant ? ofPlant(state, plant, leaf) : null;
+  if (colony) return ofColony(tank, colony, limitsOf(tank, species), organ ?? null);
+  if (fish) return ofFish(tank, fish, limitsOf(tank, species), organ ?? null);
+  return plant ? ofPlant(state, plant, leaf ?? null) : null;
 });

@@ -1,4 +1,4 @@
-import { isColonySpecies } from '../../index.js';
+import { isColonySpecies, type Harm } from '../../index.js';
 import type { GaugeId } from '../bands/gauges.js';
 import type { Side } from '../bands/bands.js';
 import { drawingOf, isAnimal, type Species } from '../draw/catalogue.js';
@@ -7,7 +7,7 @@ import { REPAIR } from '../run/day.js';
 import { tollOn, tollsOf, type Cost, type Lived, type Toll } from './condition.js';
 
 /** What harms an organism, by the engine's name for it, as the subject of what it takes. */
-export const HARMS: Record<string, string> = {
+export const HARMS: Record<Harm, string> = {
   ph: 'pH',
   gh: 'hardness',
   shell: 'soft water on their shells',
@@ -35,7 +35,7 @@ export const HELPS: Record<string, string> = {
 };
 
 /** The harm a figure out of its band does. */
-const BY: Partial<Record<GaugeId, string>> = {
+const BY: Partial<Record<GaugeId, Harm>> = {
   freeAmmonia: 'ammonia',
   ammonia: 'ammonia',
   nitrite: 'nitrite',
@@ -59,7 +59,7 @@ export const notableCost = ({ costs }: Toll): Cost | null => costs.find(({ point
 const gravest = ([first, second]: readonly Cost[]): Cost[] => [...(first ? [first] : []), ...(second && second.points >= WORTH_TELLING ? [second] : [])];
 
 /** What took most from one, by name. */
-export const sayHarms = ({ costs }: Toll): string => listed(gravest(costs).map(({ by }) => HARMS[by]!));
+export const sayHarms = ({ costs }: Toll): string => listed(gravest(costs).map(({ by }) => HARMS[by]));
 
 const inTheLast = (hours: number): string => `in the last ${hours >= DAY ? 'day' : hours === 1 ? 'hour' : `${hours} hours`}`;
 
@@ -73,7 +73,7 @@ const SHOWS = 0.1;
 function sayLost(subject: string, costs: readonly Cost[], toll: Toll, from: string, who: string): string {
   const { hours, earned, net } = toll;
   const [first, second] = gravest(costs) as [Cost, Cost?];
-  const took = `${subject} took ${sayPoints(first.points)} condition${second ? ` and ${HARMS[second.by]!} ${sayPoints(second.points)}` : ''} from ${from} ${inTheLast(hours)}`;
+  const took = `${subject} took ${sayPoints(first.points)} condition${second ? ` and ${HARMS[second.by]} ${sayPoints(second.points)}` : ''} from ${from} ${inTheLast(hours)}`;
   if (Math.abs(net) < EVEN) return `${took}, and ${who} made it back.`;
   const all = costs.reduce((sum, { points }) => sum + points, 0);
   const told = first.points + (second?.points ?? 0);
@@ -88,7 +88,7 @@ const isFelt = ({ points }: Cost): boolean => written(points) > 0;
 /** What its last day cost one and gave it back. */
 export function sayToll(toll: Toll, from: string, who: 'it' | 'they'): string | null {
   const [first] = toll.costs;
-  return first && isFelt(first) ? sayLost(capital(HARMS[first.by]!), toll.costs, toll, from, who) : null;
+  return first && isFelt(first) ? sayLost(capital(HARMS[first.by]), toll.costs, toll, from, who) : null;
 }
 
 /** A species as whoever something is taken from, and what it is called after. */
