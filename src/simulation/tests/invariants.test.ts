@@ -465,7 +465,7 @@ describe('nitrogen mass', () => {
       const before = state;
       state = tick(state);
       const logs = state.logs.slice(before.logs.length);
-      eaten += logs.filter((log) => log.event === 'fish-died' && log.message.includes('(eaten)')).length;
+      eaten += logs.filter((log) => log.event === 'fish-died' && log.diedOf === 'eaten').length;
       born += logs.filter((log) => log.event === 'fry-born').length;
       laid += logs.filter((log) => log.event === 'eggs-laid').length;
     }
@@ -540,7 +540,7 @@ describe('a lone female fasting to her death', () => {
     expect(fasted.fish).toHaveLength(1);
     expect(fasted.fish[0].budget.structure).toBeLessThan(start.fish[0].budget.structure);
     expect(end.fish).toHaveLength(0);
-    expect(end.logs.filter((log) => log.event === 'fish-died').map((log) => log.message)).toEqual(['Neon Tetra (old age) died']);
+    expect(end.logs.flatMap((log) => (log.event === 'fish-died' ? [log.diedOf] : []))).toEqual(['age']);
   });
 
   it('conserves nitrogen and every mineral through all of it', () => {

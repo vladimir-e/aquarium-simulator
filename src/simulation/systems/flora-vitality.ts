@@ -104,8 +104,14 @@ export interface FloraExposure extends Pick<FloraWater, 'ph' | 'carbon'> {
   co2HalfSaturation: number;
 }
 
+/** What a plant and a bloom are both harmed by. */
+export type FloraHarm = 'starvation' | 'ph' | 'nutrients';
+
+/** What a plant is harmed by. */
+export type PlantHarm = FloraHarm | 'light' | 'gh' | 'nitrate';
+
 /** The harms both have, unhardened. */
-export function floraStressors(exposure: FloraExposure): VitalityFactor[] {
+export function floraStressors(exposure: FloraExposure): VitalityFactor<FloraHarm>[] {
   const { traits, ph, droop, fullDroop, starvation } = exposure;
   return [
     { key: 'starvation', label: 'Starvation', amount: FLORA_STARVATION_SEVERITY * starvation },
@@ -151,12 +157,12 @@ export interface FloraHour extends FloraWater {
 }
 
 /** The condition of one of the flora over its hour, its reserve paying for the repair: `found` as the hour found it, `ownHarms` what only its kind is charged, hardened. */
-function computeFloraVitality(
+function computeFloraVitality<OwnHarm extends string = never>(
   { budget, condition }: Pick<Plant | AlgaeState, 'budget' | 'condition'>,
   { params, fluxes, ph, carbon }: FloraHour,
   traits: FloraTraits & Pick<AlgaeTraits, 'hardiness' | 'co2HalfSaturation'>,
-  ownHarms: readonly VitalityFactor[] = []
-): VitalityResult {
+  ownHarms: readonly VitalityFactor<OwnHarm>[] = []
+): VitalityResult<FloraHarm | OwnHarm> {
   const exposure: FloraExposure = {
     traits,
     ph,
@@ -167,7 +173,7 @@ function computeFloraVitality(
     fullDroop: fullDroopFactor(params),
     starvation: starvation({ fluxes }),
   };
-  return computeVitality({
+  return computeVitality<FloraHarm | OwnHarm>({
     stressors: [...hardened(floraStressors(exposure), traits.hardiness), ...ownHarms],
     benefits: floraBenefits(exposure),
     condition,
@@ -181,7 +187,7 @@ export function plantNitrateEdge(species: PlantSpecies): number {
 }
 
 /** The harms only a plant has: hardiness scales the burn at its crown top and GH, and moves nitrate's edge. */
-function plantHarms(species: PlantSpecies, { crownPar }: Pick<PlantLight, 'crownPar'>, { gh, nitrate, water }: Resources): VitalityFactor[] {
+function plantHarms(species: PlantSpecies, { crownPar }: Pick<PlantLight, 'crownPar'>, { gh, nitrate, water }: Resources): VitalityFactor<Exclude<PlantHarm, FloraHarm>>[] {
   const { tolerableLight, tolerableGH, hardiness } = PLANT_SPECIES_DATA[species];
   return [
     ...hardened(
@@ -200,7 +206,7 @@ function plantHarms(species: PlantSpecies, { crownPar }: Pick<PlantLight, 'crown
 }
 
 /** A plant's condition over the hour its budget ran, in the `light` at its height. */
-export function computePlantVitality(plant: Plant, hour: FloraHour, light: Pick<PlantLight, 'crownPar'>): VitalityResult {
+export function computePlantVitality(plant: Plant, hour: FloraHour, light: Pick<PlantLight, 'crownPar'>): VitalityResult<PlantHarm> {
   const { species } = plant;
   const traits = {
     ...plantTraits(species),
@@ -211,5 +217,5 @@ export function computePlantVitality(plant: Plant, hour: FloraHour, light: Pick<
 }
 
 /** A bloom's condition over the hour its budget ran. */
-export const computeBloomVitality = (bloom: AlgaeState, hour: FloraHour, traits: AlgaeTraits): VitalityResult =>
+export const computeBloomVitality = (bloom: AlgaeState, hour: FloraHour, traits: AlgaeTraits): VitalityResult<FloraHarm> =>
   computeFloraVitality(bloom, hour, traits);

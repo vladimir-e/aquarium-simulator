@@ -1,6 +1,9 @@
-/** What has died in a tank since its first day, counted as it dies. */
+/** What has died in a tank since its first day, counted and told as it dies. */
 
 import type { SimulationState } from '../state.js';
+import type { FishHarm } from '../systems/fish-health.js';
+import type { PlantHarm } from '../systems/flora-vitality.js';
+import { createLog, measured, type LogText } from './logging.js';
 
 /** What dies as one: a fish, a colony whole, a plant unit, and a bloom there was any of to see. */
 export const MORTALS = ['fish', 'colonies', 'plants', 'blooms'] as const;
@@ -12,9 +15,46 @@ export interface Deaths {
   last: number | null;
 }
 
+/**
+ * What something died of: caught by the fish that hunt it, the harm that did
+ * most of its last hour's damage, or its condition alone, run down in hours
+ * before, where that hour did it none.
+ */
+export type DeathCause = 'eaten' | 'condition' | FishHarm | PlantHarm;
+
+/** A death as the log carries it. */
+export interface Death {
+  event: 'fish-died' | 'colony-died' | 'plant-died' | 'algae-died';
+  diedOf: DeathCause;
+}
+
+const EVENTS: Record<Mortal, Death['event']> = { fish: 'fish-died', colonies: 'colony-died', plants: 'plant-died', blooms: 'algae-died' };
+
+const TOLD_AS: Record<DeathCause, string> = {
+  eaten: 'eaten',
+  age: 'old age',
+  starvation: 'starved',
+  condition: 'poor condition',
+  temperature: 'temperature',
+  oxygen: 'low oxygen',
+  ammonia: 'ammonia',
+  nitrite: 'nitrite',
+  nitrate: 'nitrate',
+  co2: 'CO₂',
+  ph: 'pH',
+  gh: 'hardness',
+  shell: 'worn shell',
+  waterLevel: 'low water',
+  flow: 'strong flow',
+  nutrients: 'nutrient deficiency',
+  light: 'too much light',
+};
+
 export const noDeaths = (): Record<Mortal, Deaths> =>
   Object.fromEntries(MORTALS.map((mortal) => [mortal, { count: 0, last: null }])) as Record<Mortal, Deaths>;
 
-export function countDeath(draft: Pick<SimulationState, 'deaths' | 'tick'>, mortal: Mortal): void {
+/** One death counted, and on the log: `line` says who died, and the cause is told after it. */
+export function recordDeath(draft: Pick<SimulationState, 'deaths' | 'tick' | 'logs'>, mortal: Mortal, line: string | LogText, diedOf: DeathCause): void {
   draft.deaths[mortal] = { count: draft.deaths[mortal].count + 1, last: draft.tick };
+  draft.logs.push(createLog(draft.tick, 'simulation', 'warning', measured`${line} (${TOLD_AS[diedOf]})`, { event: EVENTS[mortal], diedOf }));
 }

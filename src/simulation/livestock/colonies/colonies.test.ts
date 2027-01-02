@@ -212,7 +212,8 @@ describe('a colony in the tank', () => {
 
     const dead = runHour(at(0.001));
     expect(dead.end.colonies).toHaveLength(0);
-    expect(dead.livestock.colonies[0].next).toBeNull();
+    expect(dead.livestock.colonies[0]).toMatchObject({ next: null, diedOf: 'ph' });
+    expect(thinned.livestock.colonies[0].diedOf).toBeNull();
     expect(dead.end.resources.carrion.grams).toBeGreaterThan(0.99 * colonyOrganics(dead.livestock.colonies[0].colony).grams);
   });
 
@@ -347,6 +348,7 @@ describe('animals dying whole', () => {
       hours++;
     }
     expect(state.colonies).toHaveLength(0);
+    expect(state.logs.at(-1)).toMatchObject({ event: 'colony-died', diedOf: 'age' });
   }, 60_000);
 });
 
@@ -432,6 +434,16 @@ describe('fish hunting a colony', () => {
     const full = at(1);
     expect(full.end.fish[0].gut.grams).toBeLessThan(1);
     expect(full.end.resources.waste.grams).toBeGreaterThan(hungry.end.resources.waste.grams);
+  });
+
+  it('is told as eaten where the fish take the last of it', () => {
+    const last = tank([stockColony('cherry_shrimp', 1)]);
+    const opened = openColonies(last, tankConditions(last), [], ZERO_TOXINS);
+    const pressed = { ...opened, colonies: opened.colonies.map((colony) => ({ ...colony, hunted: { grown: 50, young: 0 } })) };
+    const fasting = respondColonies(pressed, 1).colonies.map((colony) => ({ ...colony, food: NO_ORGANICS, carrion: NO_ORGANICS }));
+    const { state, hours } = closeColonies(last, pressed, fasting, animalTank(last.resources, last, { flow: 0 }));
+    expect(hours[0]).toMatchObject({ next: null, diedOf: 'eaten' });
+    expect(state.logs.at(-1)).toMatchObject({ event: 'colony-died', diedOf: 'eaten' });
   });
 
   it('feeds a small fish the young it takes, where the mean animal is too long for its mouth', () => {

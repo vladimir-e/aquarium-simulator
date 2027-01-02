@@ -74,8 +74,9 @@ volumeScale = (referenceVolume / water) ^ volumeExponent
 drift       = −sign(ΔT) × min(|ΔT|, coolingCoefficient × |ΔT| × volumeScale)   // ΔT = water − ambient
 ```
 
-`ambient` is held within the 0–50 °C water can be. Light heats the surface in proportion to its flux and the surface sheds heat in
-proportion to its area, so the warming a fixture holds depends on PAR alone.
+`ambient` is held within the 0–50 °C water can be. Light heats the surface in
+proportion to its flux and the surface sheds heat in proportion to its area, so
+the warming a fixture holds depends on PAR alone.
 A heater holds its tank at target through all of it; an unheated tank follows
 the room, damped and late, by as much as its volume lets it:
 

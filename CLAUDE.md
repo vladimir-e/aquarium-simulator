@@ -51,6 +51,8 @@ ESLint holds them all to it, dynamic imports barred; the CLI's tests may also us
 - To add a stock: its record, the rate that moves it, a bumped `STATE_VERSION`, and `npm run presets`. To show it: an entry in the readings, and in the lab's `TOLD_STOCKS`; the typecheck then names each table that wants its words.
 - A pool that rots also needs: its `ROT_RATE`, its place in the colonies' diets, and its line in `COMES_BY` (`src/simulation/livestock/colonies/index.ts`), whether a colony grazes it there or is served it with the fish.
 
+**A death is recorded once** — `recordDeath` in `src/simulation/core/deaths.ts` counts it and logs it with what it was of, a `DeathCause`, as `diedOf`. Its words are made there and nowhere else, and nothing reads them back: match on `diedOf`. A new harm joins its organism's list of harms, and the typecheck asks for its word.
+
 **A condition is read, never stored** — what follows from the slow stocks and the equipment (the light at every height, the flow, the air, the surface, the gases at saturation) is a field of `Conditions`, and `tankConditions` in `src/simulation/conditions.ts` reads them all off a tank as the hour opens. They stand for the whole hour and are handed down it; only the filter's own flow through its media is read again mid-hour (`rotIn`). A host with only a state calls the same function. What turns on a stock that turns over within the hour, as pH does on CO₂, is not one.
 
 **One word per idea** (the split is deliberate — don't unify it):

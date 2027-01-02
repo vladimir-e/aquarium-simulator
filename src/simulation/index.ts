@@ -154,7 +154,7 @@ export type { AutoFeeder } from './equipment/auto-feeder.js';
 export type { Substrate, SubstrateType } from './equipment/substrate.js';
 export type { Hardscape, HardscapeItem, HardscapeItemSpec, HardscapeType } from './equipment/hardscape.js';
 export type { DailySchedule } from './core/schedule.js';
-export type { Deaths, Mortal } from './core/deaths.js';
+export type { Death, DeathCause, Deaths, Mortal } from './core/deaths.js';
 export type { RngState } from './core/rng.js';
 export type { Organics } from './core/organics.js';
 export type { DebState } from './systems/deb.js';

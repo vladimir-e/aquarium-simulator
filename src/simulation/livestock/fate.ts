@@ -7,16 +7,16 @@
  */
 
 import type { Clutch, Fish } from '../state.js';
+import type { DeathCause } from '../core/deaths.js';
 import { addOrganics, portion, type Organics } from '../core/organics.js';
 import type { AnimalTank } from '../systems/animal-health.js';
 import { clutchOrganics } from '../systems/clutch.js';
 import { FISH_COMPOSITION, fishLength, fishOrganics } from '../systems/fish-body.js';
-import { computeFishVitality } from '../systems/fish-health.js';
+import { computeFishVitality, type FishHarm } from '../systems/fish-health.js';
 import type { FishHour } from '../systems/metabolism.js';
 import { clearance } from '../systems/predation.js';
-import type { VitalityResult } from '../systems/vitality.js';
+import { worstHarm, type VitalityResult } from '../systems/vitality.js';
 import { bitesOf, survivingBites, type FishHunter, type Kill, type Stalked } from './hunt.js';
-import { FISH_SPECIES_DATA } from './species.js';
 
 /** What a fish ate in the hour. */
 export interface FishMeal {
@@ -33,15 +33,20 @@ export interface FishResponse extends FishMeal {
 
 /** A fish's hour lived out. */
 export interface JudgedFish extends FishResponse, Stalked {
-  vitality: VitalityResult;
+  vitality: VitalityResult<FishHarm>;
   /** The fish the hour leaves, alive or dead. */
   after: Fish;
-  /** Its survival fell below the draw it was born with. */
-  isWorn: boolean;
-  isDead: boolean;
+  /** Share of it its hunters caught: that of the wear they did, where wear is what killed it. */
+  caught: number;
+  /** Null where it lives. */
+  diedOf: DeathCause | null;
 }
 
-/** One hour of a fish's health and survival: it dies when its health reaches 0 or its survival falls below its draw. */
+/**
+ * One hour of a fish's health and survival: it dies when its health reaches 0,
+ * or of its hunters or its age, whichever wore it more, when its survival falls
+ * below the draw it was born with.
+ */
 export function judgeFish(fish: FishResponse & Stalked, tank: AnimalTank): JudgedFish {
   const { found, hour, food, carrion, hunted } = fish;
   const vitality = computeFishVitality(found, hour, tank);
@@ -52,31 +57,10 @@ export function judgeFish(fish: FishResponse & Stalked, tank: AnimalTank): Judge
     survival: found.survival * Math.exp(-found.budget.hazard) * Math.exp(-hunted),
   };
   const isWorn = after.survival < after.survivalDraw;
-  return { ...fish, vitality, after, isWorn, isDead: vitality.newCondition <= 0 || isWorn };
-}
-
-/** Share of a dead fish its hunters caught: that of the wear they did, where wear is what killed it. */
-const caughtShare = ({ found, isWorn, hunted }: JudgedFish): number =>
-  isWorn && hunted > 0 ? hunted / (hunted + found.budget.hazard) : 0;
-
-/** Share of a fish's damage this hour that one stressor did. */
-function damageShare({ breakdown: { damageRate, stressors } }: VitalityResult, key: string): number {
-  const amount = stressors.find((factor) => factor.key === key)?.amount ?? 0;
-  return damageRate > 0 ? amount / damageRate : 0;
-}
-
-/** A dead fish as the log names it, with what did most to kill it. */
-export function sayDead(dead: JudgedFish): string {
-  const { found, vitality, isWorn } = dead;
-  const cause =
-    caughtShare(dead) > 0.5
-      ? ' (eaten)'
-      : isWorn || damageShare(vitality, 'age') > 0.5
-        ? ' (old age)'
-        : damageShare(vitality, 'starvation') > 0.5
-          ? ' (starved)'
-          : '';
-  return `${FISH_SPECIES_DATA[found.species].name}${cause}`;
+  const caught = isWorn && hunted > 0 ? hunted / (hunted + found.budget.hazard) : 0;
+  const ofHarm = vitality.newCondition <= 0 ? (worstHarm(vitality) ?? 'condition') : null;
+  const ofWear = caught > 0.5 ? 'eaten' : 'age';
+  return { ...fish, vitality, after, caught, diedOf: isWorn ? ofWear : ofHarm };
 }
 
 /** Grams of brood each mother carries, by her id. */
@@ -103,7 +87,7 @@ export function remainsOf(
   const whole = addOrganics(portion(FISH_COMPOSITION, fishOrganics(dead.after) + brood), dead.after.gut);
   const length = fishLength(dead.found);
   const { bites, share } = survivingBites(bitesOf(hunters, (hunter) => clearance(length, hunter)), dead.cleared, living);
-  const eaten = caughtShare(dead) * share;
+  const eaten = dead.caught * share;
   return {
     kill: { bodies: portion(whole, eaten * whole.grams), bites },
     rest: portion(whole, (1 - eaten) * whole.grams),

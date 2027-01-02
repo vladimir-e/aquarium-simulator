@@ -27,9 +27,9 @@ export const HEALTHY_CONDITION = 60;
  * in — `VitalityInput.stressors` or `VitalityInput.benefits` — not by a
  * tag on the factor itself.
  */
-export interface VitalityFactor {
+export interface VitalityFactor<K extends string = string> {
   /** Stable identifier (used as React key, log channel, etc.). */
-  key: string;
+  key: K;
   /** Human-readable label. Plant cards / fish cards render this. */
   label: string;
   /** Magnitude in %/h. Always non-negative; direction comes from the array. */
@@ -37,12 +37,12 @@ export interface VitalityFactor {
 }
 
 /** Inputs to a vitality computation. */
-export interface VitalityInput {
+export interface VitalityInput<Harm extends string = string> {
   /**
    * Stressor factors (units: %/h), charged as given: the caller has
    * already folded in severity and hardiness (see {@link hardened}).
    */
-  stressors: VitalityFactor[];
+  stressors: VitalityFactor<Harm>[];
   /** Benefit factors (units: %/h at a whole deficit — what each earns is its share of the one open). */
   benefits: VitalityFactor[];
   /** Current condition (0–100). */
@@ -52,8 +52,8 @@ export interface VitalityInput {
 }
 
 /** Per-factor breakdown plus aggregated rates, for UI / debug. */
-export interface VitalityBreakdown {
-  stressors: VitalityFactor[];
+export interface VitalityBreakdown<Harm extends string = string> {
+  stressors: VitalityFactor<Harm>[];
   /** What each benefit gives at a whole deficit. */
   benefits: VitalityFactor[];
   /** What each of them earned this tick, on the deficit there was to mend. */
@@ -69,10 +69,10 @@ export interface VitalityBreakdown {
 }
 
 /** Result of a vitality tick. */
-export interface VitalityResult {
+export interface VitalityResult<Harm extends string = string> {
   /** Updated condition (0–100). */
   newCondition: number;
-  breakdown: VitalityBreakdown;
+  breakdown: VitalityBreakdown<Harm>;
 }
 
 /**
@@ -80,13 +80,13 @@ export interface VitalityResult {
  * The default way an organism's builder hardens what it charges; a channel
  * whose hardiness moves its tolerance instead is charged as built.
  */
-export function hardened(factors: VitalityFactor[], hardiness: number): VitalityFactor[] {
+export function hardened<K extends string>(factors: VitalityFactor<K>[], hardiness: number): VitalityFactor<K>[] {
   const factor = 1 - Math.max(0, Math.min(1, hardiness));
   return factors.map((f) => ({ ...f, amount: f.amount * factor }));
 }
 
 /** One tick of vitality: `condition + Σ benefits × deficit − Σ stressors + healed`, held within [0, 100]. */
-export function computeVitality({ stressors, benefits, condition, healed }: VitalityInput): VitalityResult {
+export function computeVitality<Harm extends string>({ stressors, benefits, condition, healed }: VitalityInput<Harm>): VitalityResult<Harm> {
   const deficit = Math.max(0, Math.min(1, (100 - condition) / 100));
   const earned = benefits.map((factor) => ({ ...factor, amount: factor.amount * deficit }));
   const damageRate = sum(stressors.map((factor) => factor.amount));
@@ -96,6 +96,12 @@ export function computeVitality({ stressors, benefits, condition, healed }: Vita
     newCondition: Math.max(0, Math.min(100, condition + net + healed)),
     breakdown: { stressors, benefits, earned, damageRate, benefitRate, net, healed },
   };
+}
+
+/** The harm that did the most of the hour's damage, null where nothing did any. */
+export function worstHarm<Harm extends string>({ breakdown: { stressors } }: VitalityResult<Harm>): Harm | null {
+  const worst = Math.max(...stressors.map(({ amount }) => amount));
+  return worst > 0 ? stressors.find(({ amount }) => amount === worst)!.key : null;
 }
 
 /**

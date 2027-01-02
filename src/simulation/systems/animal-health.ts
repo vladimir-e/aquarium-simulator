@@ -35,7 +35,7 @@ import type { Resources, SimulationState, Tank } from '../state.js';
 import { calciteSaturation, getPh } from '../core/carbonate.js';
 import type { AnimalTraits } from '../livestock/species.js';
 import { getDgh } from '../resources/index.js';
-import { TOXIN_LABEL, TOXINS, type ToxinVector } from '../livestock/toxins.js';
+import { TOXIN_LABEL, TOXINS, type Toxin, type ToxinVector } from '../livestock/toxins.js';
 import { OXYGEN_COMFORT, OXYGEN_EDGE, OXYGEN_LOG_OFFSET, oxygenEdge, toxinEFolds } from '../livestock/tolerance.js';
 import { toleranceFactor, COLD_STRESS_SEVERITY, HEAT_STRESS_SEVERITY, TOXIN_STRESS_SEVERITY } from '../livestock/lethal.js';
 import type { DebFluxes, DebParams, DebState } from './deb.js';
@@ -129,6 +129,12 @@ export const PLANT_BENEFIT_SATURATION_POINT = 3.0;
 // two days of upkeep.
 export const ANIMAL_REPAIR: RepairTerms = { healingRate: 0.005, healingCost: 0.5 };
 
+/** What the water does an animal harm by. */
+export type WaterHarm = 'ph' | 'gh' | 'shell' | 'oxygen' | Toxin;
+
+/** What every animal is harmed by. */
+export type AnimalHarm = WaterHarm | 'temperature' | 'starvation' | 'waterLevel' | 'flow';
+
 /** One animal's hour, as the channels every animal shares read it. */
 interface AnimalExposure {
   traits: Omit<AnimalTraits, 'budget' | 'name'>;
@@ -205,11 +211,11 @@ export function waterStressors(
   hardiness: number,
   toxins: ToxinVector,
   { resources, ph, calcite }: AnimalWater
-): VitalityFactor[] {
+): VitalityFactor<WaterHarm>[] {
   const phStress = ANIMAL_PH_STRESS_SEVERITY * outsideBand(ph, phRange);
   const dgh = getDgh(resources.gh, resources.water);
   const ghStress = ANIMAL_GH_STRESS_SEVERITY * outsideBand(dgh, ghRange) * (dgh < ghRange[0] ? softWaterSensitivity : 1);
-  const shell =
+  const shell: VitalityFactor<'shell'>[] =
     shellEdge === undefined
       ? []
       : [
@@ -242,7 +248,7 @@ export function waterStressors(
  * Inactive stressors are emitted with `amount: 0` so the breakdown shape
  * stays stable for whatever looks one up by name.
  */
-function animalStressors({ traits, hardiness, load, starvation }: AnimalExposure, tank: AnimalTank): VitalityFactor[] {
+function animalStressors({ traits, hardiness, load, starvation }: AnimalExposure, tank: AnimalTank): VitalityFactor<AnimalHarm>[] {
   const { resources, flow, capacity } = tank;
   const { water, temperature } = resources;
   // Water level stress (below the threshold of capacity)
@@ -323,12 +329,12 @@ interface AnimalHour {
 }
 
 /** The condition of an animal over its hour, its reserve paying for the repair: `ownHarms` what only its kind is charged, hardened. */
-export function computeAnimalVitality(
+export function computeAnimalVitality<OwnHarm extends string = never>(
   { traits, hardiness, budget, params, condition }: FoundAnimal,
   { fluxes, load }: AnimalHour,
   tank: AnimalTank,
-  ownHarms: readonly VitalityFactor[] = []
-): VitalityResult {
+  ownHarms: readonly VitalityFactor<OwnHarm>[] = []
+): VitalityResult<AnimalHarm | OwnHarm> {
   const exposure: AnimalExposure = {
     traits,
     hardiness,
@@ -336,7 +342,7 @@ export function computeAnimalVitality(
     starvation: starvation({ fluxes }),
     wellFed: wellFed(budget, params),
   };
-  return computeVitality({
+  return computeVitality<AnimalHarm | OwnHarm>({
     stressors: [...animalStressors(exposure, tank), ...ownHarms],
     benefits: animalBenefits(exposure, tank),
     condition,

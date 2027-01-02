@@ -254,7 +254,7 @@ describe('the flora’s hour — plants', () => {
     const result = floraHour(state);
     const [remains] = result.effects.flatMap((e) => (e.resource === 'waste' && e.cause === 'plant-death' ? [e.delta] : []));
     expect(result.state.plants).toHaveLength(0);
-    expect(result.state.logs.at(-1)!.event).toBe('plant-died');
+    expect(result.state.logs.at(-1)).toMatchObject({ event: 'plant-died', diedOf: 'nitrate' });
     expect(remains.nutrients.phosphate).toBeGreaterThan(
       doomed.budget.structure * plantParams('amazon_sword').qMin.phosphate
     );
@@ -414,7 +414,7 @@ describe.each(ALGAE_KINDS)('the flora’s hour — %s', (kind) => {
     });
     const result = floraHour(state);
     expect(total(result.effects, 'waste', 'algae-death')).toBeGreaterThan(0);
-    expect(result.state.logs.some((log) => log.event === 'algae-died' && log.message.startsWith(traits.name))).toBe(true);
+    expect(result.state.logs.at(-1)).toMatchObject({ event: 'algae-died', diedOf: 'starvation', message: expect.stringContaining(traits.name), quantities: [{ kind: 'coverage' }] });
     expect(result.state.algae[kind].condition).toBe(100);
   });
 

@@ -98,6 +98,7 @@ transfer that fell short; everything else is `info`.
 | `quantities` | Present where a line states a volume, a temperature, a weight or a bloom's coverage, kept in litres, °C, grams and its 0–100 mass |
 | `event` | Present only on the moments a caller reacts to: every lifecycle one, a water change, a feeding, whatever a keeper sets or builds, and a device's power going and coming back |
 | `device` · `changes` · `pieces` · `from`, `to` | Present where something was set or built, or a device's power went or came back, by its event |
+| `diedOf` | Present on a death: what it was of |
 | `tapKh` | Present on a water change: the KH of the water it was filled with, dKH |
 | `count` | Present where one entry accounts for many organisms |
 
@@ -112,10 +113,11 @@ Eleven typed events tell what happened in the tank: `eggs-laid`, `eggs-hatched`,
 `fed`, whose first is the food put in by hand.
 Four of them carry a count — a laying, a hatch, a live birth and a fry sale —
 because the number is the point. Deaths, offshoots and a bloom's or a colony's dying out are one entry per
-organism, so they need none; a bloom's states the coverage it took instead, so
-a reader can weigh a crash against a thin bloom fading. Only a bloom there was
-any of to see logs one: spores starving in a dark tank die back as dust,
-unlogged.
+organism, so they need none; each names what it was of in `diedOf` — `eaten`, the
+harm that did most of the last hour's damage, age among them, or `condition`
+where that hour did none. A bloom's states the coverage it took too, so a reader
+can weigh a crash against a thin bloom fading. Only a bloom there was any of to
+see logs one: spores starving in a dark tank die back as dust, unlogged.
 
 Nine more tell what was set or built, and when a device lost its power and got it back,
 and carry it as data:

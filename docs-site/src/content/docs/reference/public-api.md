@@ -127,13 +127,13 @@ out by is not.
 
 | Capability | Exports | What it gives you |
 |---|---|---|
-| Read it | `logText`, `LogEntry`, `LogEvent`, `LogSeverity`, `LogQuantity`, `LogText`, `QuantityFormat`, `DeviceSet`, `PowerChange` | The event stream a tick appends to. A line's volumes, temperatures and weights stay quantities, and `logText(entry, format)` reads it in the host's units, metric by default. An entry that tells of a setting carries it as data |
+| Read it | `logText`, `LogEntry`, `LogEvent`, `LogSeverity`, `LogQuantity`, `LogText`, `QuantityFormat`, `DeviceSet`, `PowerChange` | The event stream a tick appends to. A line's volumes, temperatures and weights stay quantities, and `logText(entry, format)` reads it in the host's units, metric by default. An entry that tells of a setting carries it as data, and one that tells of a death what it was of |
 
 ### Types
 
 | Of | Exports |
 |---|---|
-| The state | `SimulationState`, `Tank`, `Resources`, `Environment`, `Plant`, `Fish`, `Colony`, `Clutch`, `AlgaeState`, `Blooms`, `AlertState`, `Deaths`, `Mortal`, `RngState`, `Organics`, `DebState`, `FloraState` |
+| The state | `SimulationState`, `Tank`, `Resources`, `Environment`, `Plant`, `Fish`, `Colony`, `Clutch`, `AlgaeState`, `Blooms`, `AlertState`, `Death`, `DeathCause`, `Deaths`, `Mortal`, `RngState`, `Organics`, `DebState`, `FloraState` |
 | Its equipment | `Equipment`, `Heater`, `Lid`, `LidType`, `AutoTopOff`, `Filter`, `FilterType`, `FilterSpec`, `Powerhead`, `PowerheadFlowRate`, `Light`, `LightPar`, `Co2Generator`, `BubbleRate`, `AirPump`, `AutoDoser`, `DoseAmount`, `AutoFeeder`, `Substrate`, `SubstrateType`, `Hardscape`, `HardscapeItem`, `HardscapeItemSpec`, `HardscapeType`, `DailySchedule`, `Powered`, `PoweredDevice` |
 | Species | `FishSpecies`, `FishSpeciesData`, `FishSex`, `FishLifeStage`, `BreedingMode`, `PlantSpecies`, `PlantSpeciesData`, `GrowthForm`, `GrowthFormData`, `ColonySpecies`, `ColonySpeciesData`, `ColonyFood`, `AlgaeKind`, `Nitrifier` |
 | Stocks, causes and toxins | `StockKey`, `OrganicStock`, `OrganicPool`, `Nutrient`, `NutrientForm`, `NutrientVector`, `Toxin`, `ToxinVector`, `Effect`, `Cause`, `Caused`, `LoneCause`, `PartOf` |

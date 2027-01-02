@@ -14,8 +14,7 @@ import type { Colony, SimulationState } from '../../state.js';
 import type { ToxinVector } from '../toxins.js';
 import { movedOrganics, type Effect } from '../../core/effects.js';
 import { answersTo } from '../../core/answers.js';
-import { countDeath } from '../../core/deaths.js';
-import { createLog } from '../../core/logging.js';
+import { recordDeath, type DeathCause } from '../../core/deaths.js';
 import { addOrganics, portion, scaleOrganics, type Organics } from '../../core/organics.js';
 import { hourlyDraws } from '../../core/kinetics.js';
 import type { RngState } from '../../core/rng.js';
@@ -23,14 +22,14 @@ import { sum } from '../../core/sum.js';
 import { bloomParams } from '../../flora/params.js';
 import { exposedDebris } from '../../equipment/filter.js';
 import { mapPools, stockHeld } from '../../resources/index.js';
-import { computeAnimalVitality, type AnimalTank } from '../../systems/animal-health.js';
+import { computeAnimalVitality, type AnimalHarm, type AnimalTank } from '../../systems/animal-health.js';
 import { filling } from '../../systems/digestion.js';
 import { openShare } from '../../systems/predation.js';
 import { shedShare } from '../../systems/flora.js';
 import { remains, scaleFlora } from '../../systems/flora-budget.js';
 import { forageShares, serve, type Ask } from '../../systems/foraging.js';
 import { stepLoads } from '../../systems/toxicokinetics.js';
-import type { VitalityResult } from '../../systems/vitality.js';
+import { worstHarm, type VitalityResult } from '../../systems/vitality.js';
 import type { FishHunter, Kill } from '../hunt.js';
 import { burnEffects, excretionEffects } from '../release.js';
 import {
@@ -59,13 +58,15 @@ export const COLONY_MAX_SHEDDING_RATE = 0.02;
 export interface ColonyHour extends ColonyBudgetHour {
   /** As the hour found it. */
   found: Colony;
-  vitality: VitalityResult;
+  vitality: VitalityResult<AnimalHarm>;
   /** What it ate of each food. */
   eaten: Record<ColonyFood, Organics>;
   /** Share of it the fish take, on average. */
   caught: number;
   /** The colony the hour leaves, null where it died. */
   next: Colony | null;
+  /** Null where it lives: of its condition run out, or of what took most of its last. */
+  diedOf: DeathCause | null;
 }
 
 export interface ColoniesResult {
@@ -96,7 +97,7 @@ const filmOrganics = ({ algae }: Pick<SimulationState, 'algae'>): Organics =>
   remains(algae.film.budget, bloomParams('film'));
 
 /** A colony's condition over the hour its budget ran, as the hour found it: its mean animal's. */
-function computeColonyVitality(found: Colony, { fluxes, colony: { load } }: ColonyBudgetHour, tank: AnimalTank): VitalityResult {
+function computeColonyVitality(found: Colony, { fluxes, colony: { load } }: ColonyBudgetHour, tank: AnimalTank): VitalityResult<AnimalHarm> {
   const { species, condition } = found;
   const traits = COLONY_SPECIES_DATA[species];
   return computeAnimalVitality(
@@ -242,6 +243,8 @@ function closeColony(
   const lost = wholeLoss(headCount(fed), due, rng);
   const taken = due > 0 ? (lost * caught) / due : 0;
   const kept = condition > 0 && headCount(fed) > 0 ? 1 - lost : 0;
+  const harm = worstHarm(vitality) ?? 'condition';
+  const ofLoss = caught > Math.max(shed, aged) ? 'eaten' : aged > shed ? 'age' : harm;
   const held = colonyOrganics(fed);
   const catchOf = (stage: keyof Hunted, bodies: Organics): Kill => ({
     bodies,
@@ -255,6 +258,7 @@ function closeColony(
       eaten,
       caught,
       next: kept > 0 ? { ...scaleColony(fed, kept), condition } : null,
+      diedOf: kept > 0 ? null : condition > 0 ? ofLoss : harm,
     },
     remains: portion(held, (1 - kept - taken) * held.grams),
     catches: [catchOf('young', hour.taken), catchOf('grown', portion(held, taken * held.grams))],
@@ -280,11 +284,8 @@ export function closeColonies(
       draft.rng = rng;
       draft.algae.film.budget = scaleFlora(afterFlora.algae.film.budget, 1 - sum(colonies.map(filmShare)));
       draft.colonies = hours.flatMap(({ next }) => next ?? []);
-      for (const { next, found } of hours) {
-        if (next !== null) continue;
-        const { name } = COLONY_SPECIES_DATA[found.species];
-        countDeath(draft, 'colonies');
-        draft.logs.push(createLog(draft.tick, 'simulation', 'warning', `${name} colony died out`, 'colony-died'));
+      for (const { diedOf, found } of hours) {
+        if (diedOf !== null) recordDeath(draft, 'colonies', `${COLONY_SPECIES_DATA[found.species].name} colony died out`, diedOf);
       }
     }),
     effects: [

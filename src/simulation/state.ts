@@ -236,7 +236,7 @@ export interface AlertState extends Record<AlgaeKind, boolean> {
  * `SimulationState`, or what a number stored in it means, changes: a state saved
  * under another is refused, not migrated.
  */
-export const STATE_VERSION = 44;
+export const STATE_VERSION = 45;
 
 export interface SimulationState {
   /** Current simulation tick (1 tick = 1 hour) */
