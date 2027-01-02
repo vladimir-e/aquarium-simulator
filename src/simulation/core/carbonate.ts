@@ -12,10 +12,21 @@
  * and carbonate is read off the two and never stored.
  */
 
-import type { Resources } from '../state.js';
 import { CACO3_PER_DEGREE, CACO3_PER_EQUIVALENT, MG_PER_G, MW_CACO3, MW_CO2 } from './chemistry.js';
 import { risingRoot } from './kinetics.js';
 import { getDkh, getPpm } from '../resources/helpers.js';
+
+/** The water a pH is read off: its free CO₂ in mg/L, its KH in mg of CaCO3, and its litres. */
+export interface CarbonateWater {
+  co2: number;
+  kh: number;
+  water: number;
+}
+
+/** The water calcite meets, its GH in mg of CaCO3 too. */
+export interface CalciteWater extends CarbonateWater {
+  gh: number;
+}
 
 /** The dKH a proton load of pH 7, 10⁻⁴ milliequivalents a litre, spends. */
 const NEUTRAL_PROTONS_DKH = (1e-4 * CACO3_PER_EQUIVALENT) / CACO3_PER_DEGREE;
@@ -52,7 +63,7 @@ export function carbonatePh(co2: number, dkh: number): number {
 }
 
 /** The tank's pH, derived from the CO₂ and alkalinity it holds right now. */
-export function getPh(resources: Pick<Resources, 'co2' | 'kh' | 'water'>): number {
+export function getPh(resources: CarbonateWater): number {
   return carbonatePh(resources.co2, getDkh(resources.kh, resources.water));
 }
 
@@ -146,6 +157,6 @@ export function saturationOf(carbonate: number, hardness: number, alkalinity: nu
 }
 
 /** The water's calcite saturation Ω: calcite, a rock's or a shell's, dissolves below 1 and grows above it. */
-export function calciteSaturation({ co2, kh, gh, water }: Pick<Resources, 'co2' | 'kh' | 'gh' | 'water'>): number {
+export function calciteSaturation({ co2, kh, gh, water }: CalciteWater): number {
   return saturationOf(inorganicCarbon(co2, getDkh(kh, water)).carbonate, getPpm(gh, water), getPpm(kh, water));
 }

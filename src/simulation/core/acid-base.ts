@@ -1,8 +1,7 @@
 /** How the water's pH splits what is dissolved in it: ammonia from ammonium, nitrous acid from nitrite. */
 
-import type { Resources } from '../state.js';
 import { getPpm } from '../resources/helpers.js';
-import { getPh } from './carbonate.js';
+import { getPh, type CarbonateWater } from './carbonate.js';
 import { MW_HNO2, MW_NO2 } from './chemistry.js';
 import { KELVIN } from './kinetics.js';
 
@@ -39,7 +38,7 @@ export function nitrousAcidFraction(ph: number, temperatureC: number): number {
 
 /** Unionized NH₃ in the water right now, ppm — the share of total ammonia that poisons. */
 export function freeAmmoniaPpm(
-  resources: Pick<Resources, 'ammonia' | 'water' | 'temperature' | 'co2' | 'kh'>
+  resources: CarbonateWater & { ammonia: number; temperature: number }
 ): number {
   return (
     getPpm(resources.ammonia, resources.water) *
@@ -49,7 +48,7 @@ export function freeAmmoniaPpm(
 
 /** The part of the nitrite standing as nitrous acid, ppm of HNO₂. */
 export function nitrousAcidPpm(
-  { nitrite, water, temperature, ph }: Pick<Resources, 'nitrite' | 'water' | 'temperature'> & { ph: number }
+  { nitrite, water, temperature, ph }: { nitrite: number; water: number; temperature: number; ph: number }
 ): number {
   return getPpm(nitrite, water) * (MW_HNO2 / MW_NO2) * nitrousAcidFraction(ph, temperature);
 }

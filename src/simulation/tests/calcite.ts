@@ -1,5 +1,5 @@
-import type { CalciteHour, CalciteWater } from '../core/calcite.js';
-import { freeCo2, totalCarbon } from '../core/carbonate.js';
+import type { CalciteHour } from '../core/calcite.js';
+import { freeCo2, totalCarbon, type CalciteWater } from '../core/carbonate.js';
 import { MW_CACO3, MW_CO2 } from '../core/chemistry.js';
 import { getDkh, getGhMass, getKhMass, getPpm } from '../resources/index.js';
 

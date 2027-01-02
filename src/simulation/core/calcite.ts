@@ -4,9 +4,8 @@
  * scale, rock in the tank or not.
  */
 
-import type { Resources } from '../state.js';
 import { getDkh, getPpm } from '../resources/helpers.js';
-import { carbonAt, carbonateKh, saturationOf, totalCarbon } from './carbonate.js';
+import { carbonAt, carbonateKh, saturationOf, totalCarbon, type CalciteWater } from './carbonate.js';
 import { CACO3_PER_DEGREE, MW_CACO3, MW_CO2 } from './chemistry.js';
 import { risingRoot } from './kinetics.js';
 
@@ -31,8 +30,6 @@ export const CALCITE_PRECIPITATION_RATE = 0.003;
 // hand under that, for the few mg/L and the ppm of phosphate a tank holds, rock and
 // scale alike.
 export const CALCITE_GROWTH_SHARE = 0.03;
-
-export type CalciteWater = Pick<Resources, 'co2' | 'kh' | 'gh' | 'water'>;
 
 export interface CalciteHour {
   /** mg of CaCO3 dissolved, net of what precipitates: each lands twice, as GH from the calcium and KH from the carbonate. */

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { after, left, WATER, waterOf } from '../tests/calcite.js';
-import { calciteDissolved, calciteHour, type CalciteHour, type CalciteWater } from './calcite.js';
-import { calciteSaturation, getPh } from './carbonate.js';
+import { calciteDissolved, calciteHour, type CalciteHour } from './calcite.js';
+import { calciteSaturation, getPh, type CalciteWater } from './carbonate.js';
 
 /** The hour over this many rocks, with no acid beside them. */
 const over = (rocks: number) => (water: CalciteWater): CalciteHour => calciteHour(water, rocks, () => 0);
