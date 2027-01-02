@@ -30,7 +30,7 @@ describe('autoFeederUpdate', () => {
 
   it('puts its ration in the water through the equipment pass', () => {
     const state = tankAt(tankAt(0).equipment.autoFeeder.startHour);
-    const food = processEquipment(state).effects.filter((e) => e.resource === 'food');
+    const food = processEquipment(state).filter((e) => e.resource === 'food');
     expect(food.reduce((sum, e) => sum + deltaOf(e), 0)).toBeCloseTo(0.3, 12);
   });
 });

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, type MouseEvent, type Reac
 import type { SimulationState } from '../../index.js';
 import type { Species } from '../draw/catalogue.js';
 import type { DeviceId } from '../terms.js';
+import type { LastHour } from '../run/hour.js';
 import { useStageScale } from '../theme/Stage.js';
 import type { Shot } from './camera.js';
 import type { Footing } from './layers.js';
@@ -13,6 +14,8 @@ interface TankViewProps {
   state: SimulationState;
   /** Left out, only the devices running are drawn. */
   fitted?: readonly DeviceId[];
+  /** The last it went through, null where none is on record. */
+  hour: LastHour | null;
   shot: Shot;
   width: number;
   height: number;
@@ -31,12 +34,12 @@ const pixelRatio = (scale: number): number => Math.min(SHARPEST, Math.max(1, Mat
 const holdsStill = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** One living tank: the engine's state in, the picture out. It stops and unloads while it is off the screen. */
-export function TankView({ state, fitted, shot, width, height, footing, dark = false, over, onPick, label }: TankViewProps): ReactElement {
+export function TankView({ state, fitted, hour, shot, width, height, footing, dark = false, over, onPick, label }: TankViewProps): ReactElement {
   const canvas = useRef<HTMLCanvasElement>(null);
   const renderer = useRef<TankRenderer | null>(null);
   const painted = useRef(over);
   const scale = useStageScale();
-  const scene = useMemo(() => layScene(state, fitted), [state, fitted]);
+  const scene = useMemo(() => layScene(state, fitted, hour), [state, fitted, hour]);
   const view = useMemo(() => ({ width, height, shot, footing, ratio: pixelRatio(scale) }), [width, height, shot, footing, scale]);
 
   useLayoutEffect(() => {

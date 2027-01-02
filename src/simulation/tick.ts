@@ -70,7 +70,7 @@ export function openHour(state: SimulationState): Opened {
   const clocked = produce(advanced, (draft) => void (draft.lightByHour[getHourOfDay(draft)] = lamp.par));
   const afterRoom = book({ ...unmoved(clocked), held: [] }, [...temperatureDrift(clocked), ...evaporation(clocked)]);
   const afterTopOff = book(afterRoom, atoUpdate(afterRoom.state));
-  const tank = moveOn(afterTopOff, processEquipment(afterTopOff.state));
+  const tank = land(afterTopOff, processEquipment(afterTopOff.state));
   const conditions = conditionsUnder(lamp, tank.state);
   return { tank, conditions, air: gasHours(tank.state, conditions) };
 }

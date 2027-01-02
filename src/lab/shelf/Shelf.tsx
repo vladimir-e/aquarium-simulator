@@ -103,7 +103,7 @@ function ShelfTank({ id, spot }: { id: PresetId; spot: Spot }): ReactElement {
   return (
     <li className="shelf-tank" style={{ left: spot.left, top: spot.top, width: spot.width }}>
       <Link href={`/tank/${id}`} aria-label={`Open ${name}`} style={{ height: spot.picture.height + 46 }}>
-        <TankView state={state} fitted={fitted} shot={shot} {...spot.picture} footing="shelf" label={name} />
+        <TankView state={state} fitted={fitted} hour={tank?.hour ?? null} shot={shot} {...spot.picture} footing="shelf" label={name} />
         <span className="shelf-label" style={{ top: spot.picture.height - LABEL_ABOVE }}>
           <b>{name}</b>
           <span className="label">

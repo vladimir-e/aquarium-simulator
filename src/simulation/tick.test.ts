@@ -44,16 +44,16 @@ describe('tick', () => {
     expect(state.resources.water).toBeLessThan(100);
   });
 
-  it('switches the heater on below target and off at it', () => {
+  it('runs the heater below target and rests it at it, as the hour tells', () => {
     const heater = (initialTemperature: number): boolean =>
-      tick(
+      runHour(
         createSimulation({
           tankCapacity: 100,
           initialTemperature,
           roomTemperature: initialTemperature + ROOM_DAILY_SWING,
           heater: { enabled: true, targetTemperature: 25, wattage: 100 },
         })
-      ).equipment.heater.isOn;
+      ).transfers.some(({ cause }) => cause === 'heater');
 
     expect(heater(22)).toBe(true);
     expect(heater(25)).toBe(false);

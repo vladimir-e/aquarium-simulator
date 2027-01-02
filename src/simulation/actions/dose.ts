@@ -6,18 +6,9 @@ import { produce } from 'immer';
 import type { SimulationState } from '../state.js';
 import { moveBy } from '../core/acts.js';
 import { createLog } from '../core/logging.js';
-import type { NutrientVector } from '../core/nutrients.js';
+import { calculateDoseNutrients } from '../core/nutrients.js';
 import { done, refused } from './result.js';
 import type { DoseAction, Handled } from './types.js';
-
-/** Nutrients provided per 1 ml of all-in-one fertilizer, mg. */
-// 5ml in 40L: NO3 6.25ppm, PO4 0.625ppm, K 5ppm, Fe 0.125ppm
-export const FERTILIZER_FORMULA: NutrientVector = {
-  nitrate: 50.0,
-  phosphate: 5.0,
-  potassium: 40.0,
-  iron: 1.0,
-};
 
 /**
  * Minimum dose amount (ml)
@@ -28,21 +19,6 @@ const MIN_DOSE_ML = 0.1;
  * Maximum dose amount (ml) - prevents accidents
  */
 export const MAX_DOSE_ML = 50;
-
-/**
- * Calculate nutrients added for a given dose amount.
- *
- * @param amountMl - Dose amount in milliliters
- * @returns Object with nutrient amounts in mg
- */
-export function calculateDoseNutrients(amountMl: number): NutrientVector {
-  return {
-    nitrate: amountMl * FERTILIZER_FORMULA.nitrate,
-    phosphate: amountMl * FERTILIZER_FORMULA.phosphate,
-    potassium: amountMl * FERTILIZER_FORMULA.potassium,
-    iron: amountMl * FERTILIZER_FORMULA.iron,
-  };
-}
 
 /**
  * Check if dosing is available (needs plants in tank).

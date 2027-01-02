@@ -12,7 +12,6 @@
  */
 
 import { getHourOfDay } from '../core/clock.js';
-import { produce } from 'immer';
 import type { Effect } from '../core/effects.js';
 import type { SimulationState } from '../state.js';
 import { isScheduleActive } from '../core/schedule.js';
@@ -62,56 +61,9 @@ export function calculateCo2Injection(bubbleRate: number, waterVolume: number): 
 // Equipment Update
 // ============================================================================
 
-export interface Co2GeneratorUpdateResult {
-  effects: Effect[];
-  isOn: boolean;
-}
-
-/**
- * Process CO2 generator: if powered and schedule is active, inject CO2.
- * Returns effects and whether the generator is currently on.
- */
-export function co2GeneratorUpdate(state: SimulationState): Co2GeneratorUpdateResult {
+/** CO₂ into the water the tank is holding, each hour of its schedule. */
+export function co2GeneratorUpdate(state: SimulationState): Effect[] {
   const { co2Generator } = state.equipment;
-  const hourOfDay = getHourOfDay(state);
-
-  if (!isPowered(co2Generator)) {
-    return { effects: [], isOn: false };
-  }
-
-  const isActive = isScheduleActive(hourOfDay, co2Generator.schedule);
-
-  if (!isActive) {
-    return { effects: [], isOn: false };
-  }
-
-  // Calculate CO2 to inject this tick (mass-based, depends on water volume)
-  const co2Injection = calculateCo2Injection(co2Generator.bubbleRate, state.resources.water);
-
-  const effects: Effect[] = [
-    {
-      resource: 'co2',
-      delta: co2Injection,
-      cause: 'co2-generator',
-    },
-  ];
-
-  return { effects, isOn: true };
-}
-
-/**
- * Apply CO2 generator isOn state change.
- * Returns new state with updated isOn flag.
- */
-export function applyCo2GeneratorStateChange(
-  state: SimulationState,
-  isOn: boolean
-): SimulationState {
-  if (state.equipment.co2Generator.isOn === isOn) {
-    return state;
-  }
-
-  return produce(state, (draft) => {
-    draft.equipment.co2Generator.isOn = isOn;
-  });
+  if (!isPowered(co2Generator) || !isScheduleActive(getHourOfDay(state), co2Generator.schedule)) return [];
+  return [{ resource: 'co2', delta: calculateCo2Injection(co2Generator.bubbleRate, state.resources.water), cause: 'co2-generator' }];
 }

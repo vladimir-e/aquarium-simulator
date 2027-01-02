@@ -156,8 +156,6 @@ export interface Environment {
 }
 
 export interface Heater extends Powered {
-  /** Currently heating (system-controlled each tick) */
-  isOn: boolean;
   /** Target temperature in °C */
   targetTemperature: number;
   /** Heater power in watts (affects heating rate) */
@@ -176,8 +174,6 @@ export type AutoTopOff = Powered;
 export interface Co2Generator extends Powered {
   /** Bubble rate in bubbles per second (0.5-5.0) */
   bubbleRate: number;
-  /** Currently injecting CO2 (based on schedule when powered) */
-  isOn: boolean;
   /** CO2 injection schedule (start hour + duration) */
   schedule: DailySchedule;
 }
@@ -236,7 +232,7 @@ export interface AlertState extends Record<AlgaeKind, boolean> {
  * `SimulationState`, or what a number stored in it means, changes: a state saved
  * under another is refused, not migrated.
  */
-export const STATE_VERSION = 46;
+export const STATE_VERSION = 47;
 
 export interface SimulationState {
   /** Current simulation tick (1 tick = 1 hour) */

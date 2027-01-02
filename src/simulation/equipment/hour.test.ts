@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { produce } from 'immer';
 import { processEquipment } from './hour.js';
-import { FERTILIZER_FORMULA } from '../actions/dose.js';
+import { FERTILIZER_FORMULA } from '../core/nutrients.js';
 import { createSimulation } from '../create-simulation.js';
 
 describe('processEquipment', () => {
@@ -12,7 +12,7 @@ describe('processEquipment', () => {
       draft.equipment.autoDoser.doseAmountMl = 2;
     });
 
-    const nitrate = processEquipment(state).effects.find(
+    const nitrate = processEquipment(state).find(
       (effect) => effect.cause === 'auto-doser' && effect.resource === 'nitrate'
     );
     expect(nitrate?.delta).toBe(2 * FERTILIZER_FORMULA.nitrate);

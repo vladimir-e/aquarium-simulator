@@ -2,10 +2,9 @@ import { describe, it, expect } from 'vitest';
 import {
   calculateHeatingRate,
   heaterUpdate,
-  applyHeaterStateChange,
 } from './heater.js';
 import { createSimulation } from '../create-simulation.js';
-import { REFERENCE_VOLUME, VOLUME_EXPONENT } from '../systems/temperature-drift.js';
+import { REFERENCE_VOLUME, VOLUME_EXPONENT } from '../core/heat.js';
 
 describe('calculateHeatingRate', () => {
   it('follows expected formula at reference volume', () => {
@@ -50,9 +49,8 @@ describe('heaterUpdate', () => {
       heater: { enabled: true, targetTemperature: 25, wattage: 100 },
     });
 
-    const { effects, isOn } = heaterUpdate(state);
+    const effects = heaterUpdate(state);
 
-    expect(isOn).toBe(true);
     expect(effects).toHaveLength(1);
     expect(effects[0].resource).toBe('temperature');
     expect(effects[0].delta).toBeGreaterThan(0);
@@ -67,9 +65,8 @@ describe('heaterUpdate', () => {
       heater: { enabled: true, targetTemperature: 25, wattage: 100 },
     });
 
-    const { effects, isOn } = heaterUpdate(state);
+    const effects = heaterUpdate(state);
 
-    expect(isOn).toBe(false);
     expect(effects).toHaveLength(0);
   });
 
@@ -81,9 +78,8 @@ describe('heaterUpdate', () => {
       heater: { enabled: false, targetTemperature: 25, wattage: 100 },
     });
 
-    const { effects, isOn } = heaterUpdate(state);
+    const effects = heaterUpdate(state);
 
-    expect(isOn).toBe(false);
     expect(effects).toHaveLength(0);
   });
 
@@ -95,7 +91,7 @@ describe('heaterUpdate', () => {
       heater: { enabled: true, targetTemperature: 25, wattage: 1000 },
     });
 
-    const { effects } = heaterUpdate(state);
+    const effects = heaterUpdate(state);
 
     expect(effects[0].delta).toBeCloseTo(0.1, 4);
   });
@@ -113,9 +109,8 @@ describe('heaterUpdate', () => {
         resources: { ...state.resources, water: 0 },
       };
 
-      const { effects, isOn } = heaterUpdate(emptyState);
+      const effects = heaterUpdate(emptyState);
 
-      expect(isOn).toBe(true);
       expect(effects).toHaveLength(1);
       expect(effects[0].delta).toBe(0);
     });
@@ -128,48 +123,11 @@ describe('heaterUpdate', () => {
         heater: { enabled: true, targetTemperature: 30, wattage: 100000 },
       });
 
-      const { effects, isOn } = heaterUpdate(state);
+      const effects = heaterUpdate(state);
 
-      expect(isOn).toBe(true);
       expect(effects).toHaveLength(1);
       expect(effects[0].delta).toBe(8);
       expect(Number.isFinite(effects[0].delta)).toBe(true);
     });
-  });
-});
-
-describe('applyHeaterStateChange', () => {
-  it('updates isOn state when different', () => {
-    const state = createSimulation({
-      tankCapacity: 100,
-      heater: { enabled: true, targetTemperature: 25, wattage: 100 },
-    });
-
-    const newState = applyHeaterStateChange(state, true);
-
-    expect(newState.equipment.heater.isOn).toBe(true);
-    expect(newState).not.toBe(state);
-  });
-
-  it('returns same state when isOn unchanged', () => {
-    const state = createSimulation({
-      tankCapacity: 100,
-      heater: { enabled: true, targetTemperature: 25, wattage: 100 },
-    });
-
-    const newState = applyHeaterStateChange(state, false);
-
-    expect(newState).toBe(state);
-  });
-
-  it('does not mutate original state', () => {
-    const state = createSimulation({
-      tankCapacity: 100,
-      heater: { enabled: true, targetTemperature: 25, wattage: 100 },
-    });
-
-    applyHeaterStateChange(state, true);
-
-    expect(state.equipment.heater.isOn).toBe(false);
   });
 });

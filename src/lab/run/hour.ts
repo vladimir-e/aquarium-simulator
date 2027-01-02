@@ -87,6 +87,10 @@ export const hourOf = (passed: PassedHour): LastHour => ({
   }),
 });
 
+/** Whether a cause moved anything in the hour; nothing did in a tank no hour has passed over. */
+export const movedBy = (hour: LastHour | null, cause: ToldCause): boolean =>
+  hour !== null && Object.values(hour.ledgers).some(({ feeds, drains }) => [...feeds, ...drains].some((row) => row.cause === cause));
+
 /** The hour with what a hand then did to the tank it left, so that it ends on the tank as it stands. */
 export const handedOn = (hour: LastHour, after: SimulationState, transfers: readonly Effect[]): LastHour => ({
   ...hour,

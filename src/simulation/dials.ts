@@ -21,7 +21,7 @@ import { ROOM_DAILY_SWING } from './systems/temperature-drift.js';
 export type DeviceId = Exclude<keyof Equipment, 'substrate' | 'hardscape'>;
 
 /** What the engine keeps on a device as it runs. */
-type KeptByEngine = 'isOn' | 'dosedToday' | 'outUntil' | keyof KeptIn<'filter'>;
+type KeptByEngine = 'outUntil' | keyof KeptIn<'filter'>;
 
 /** What a keeper can set on each device. */
 export type DeviceSettings = { [D in DeviceId]: Omit<Equipment[D], KeptByEngine> };

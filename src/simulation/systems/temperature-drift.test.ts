@@ -3,12 +3,11 @@ import {
   ambientTemperature,
   calculateTemperatureDrift,
   temperatureDrift,
-  REFERENCE_VOLUME,
   COOLING_COEFFICIENT,
-  VOLUME_EXPONENT,
   ROOM_DAILY_SWING,
   LIGHT_WARMING_PER_PAR,
 } from './temperature-drift.js';
+import { REFERENCE_VOLUME, VOLUME_EXPONENT } from '../core/heat.js';
 import { createSimulation } from '../create-simulation.js';
 
 describe('calculateTemperatureDrift', () => {

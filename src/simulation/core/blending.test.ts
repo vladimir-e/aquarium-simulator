@@ -53,7 +53,7 @@ describe('tap water', () => {
 
   it('is in the tank before the injector meters into it, so the hour adds exactly the injected mass', () => {
     const injecting = produce(low, (draft) => {
-      draft.equipment.co2Generator = { enabled: true, bubbleRate: 2, isOn: false, schedule: { startHour: 0, duration: 24 } };
+      draft.equipment.co2Generator = { enabled: true, bubbleRate: 2, schedule: { startHour: 0, duration: 24 } };
     });
     const { state, held } = openHour(injecting).tank;
     expect(state.resources.water).toBe(100);

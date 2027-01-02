@@ -12,7 +12,7 @@ import {
 import { PRESETS, openPreset } from '../../presets/index.js';
 import { HARDSCAPE } from '../draw/catalogue.js';
 import { reached } from '../hands/index.js';
-import { fishOf, tankOf } from '../testing.js';
+import { fishOf, hourFrom, tankOf } from '../testing.js';
 import { boxOf, inches } from './box.js';
 import { drift } from './motion.js';
 import { lampLit, layScene } from './scene.js';
@@ -128,6 +128,20 @@ describe('layScene', () => {
     const state = tankOf({ heater: { enabled: false } });
     expect(layScene(state).kit.devices.heater).toBeNull();
     expect(layScene(state, ['heater']).kit.devices.heater).toEqual({ running: false });
+  });
+
+  it.each([
+    ['heats', { heater: { enabled: true, targetTemperature: 30 } }, 'heater', true],
+    ['rests at its temperature', { heater: { enabled: true, targetTemperature: 10 } }, 'heater', false],
+    ['injects', { co2Generator: { enabled: true, schedule: { startHour: 0, duration: 24 } } }, 'co2Generator', true],
+    ['is out of its hours', { co2Generator: { enabled: true, schedule: { startHour: 2, duration: 1 } } }, 'co2Generator', false],
+  ] as const)('has a device at work where the last hour tells that it %s', (_, kit, device, running) => {
+    const state = tankOf(kit);
+    const hour = hourFrom(state, { schedule: [] });
+    expect(layScene(state, [], hour).kit.devices[device]).toEqual({ running });
+    expect(layScene(state).kit.devices[device]).toEqual({ running: false });
+    const off = applyAction(state, { type: 'setDevice', device, settings: { enabled: false } }).state;
+    expect(layScene(off, [device], hour).kit.devices[device]).toEqual({ running: false });
   });
 });
 

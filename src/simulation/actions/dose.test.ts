@@ -1,15 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { calculateDoseNutrients, canDose, dose, FERTILIZER_FORMULA, MAX_DOSE_ML } from './dose.js';
+import { canDose, dose, MAX_DOSE_ML } from './dose.js';
 import { createSimulation } from '../create-simulation.js';
-import { NUTRIENTS } from '../core/nutrients.js';
+import { FERTILIZER_FORMULA, NUTRIENTS } from '../core/nutrients.js';
 import { plantRecord } from '../tests/plant.js';
-
-describe('calculateDoseNutrients', () => {
-  it('is the dose times the formula', () => {
-    const result = calculateDoseNutrients(2.5);
-    for (const nutrient of NUTRIENTS) expect(result[nutrient]).toBe(2.5 * FERTILIZER_FORMULA[nutrient]);
-  });
-});
 
 describe('canDose', () => {
   it('needs a plant in the tank', () => {

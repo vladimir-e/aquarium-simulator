@@ -59,7 +59,6 @@ const DEFAULT_ENVIRONMENT: Environment = {
 
 export const DEFAULT_HEATER: Heater = {
   enabled: true,
-  isOn: false,
   targetTemperature: 25,
   wattage: 100,
 };
@@ -75,7 +74,6 @@ const DEFAULT_ATO: AutoTopOff = {
 const DEFAULT_CO2_GENERATOR: Co2Generator = {
   enabled: false,
   bubbleRate: 1.0, // 1 bps default
-  isOn: false,
   schedule: {
     startHour: 7, // 7am (1 hour before lights default)
     duration: 10, // 10 hours (7am-5pm, ends 1 hour before lights off)

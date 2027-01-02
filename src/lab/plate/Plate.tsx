@@ -126,7 +126,7 @@ export function Plate({ id, asked }: { id: PresetId; asked: Place | null }): Rea
     return (): void => window.removeEventListener('keydown', leave);
   }, [band, isIn, show, goOut]);
 
-  const { state } = change ? tank : after;
+  const { state, hour } = change ? tank : after;
   const shot = useMemo(() => plateShot(state.tank.capacity), [state.tank.capacity]);
   const fitted = useMemo(() => fittedTo(id, tank), [id, tank]);
   const dark = nightShows && isPowered(state.equipment.light) && !lampLit({ ...state, tick: tank.state.tick });
@@ -134,10 +134,10 @@ export function Plate({ id, asked }: { id: PresetId; asked: Place | null }): Rea
   const measure = useMeasure();
   const ringed = isIn && at !== null && isSpecies(at) ? at : null;
   const picture = useMemo(
-    () => (reach || ringed ? null : pictureOf({ lens: lensOf(lens), tank, scene: layScene(tank.state, fitted), shot, room: isIn ? CORNER_ROOM : ROOM, measure })),
+    () => (reach || ringed ? null : pictureOf({ lens: lensOf(lens), tank, scene: layScene(tank.state, fitted, tank.hour), shot, room: isIn ? CORNER_ROOM : ROOM, measure })),
     [reach, ringed, lens, tank, fitted, shot, isIn, measure]
   );
-  const over = useMemo(() => (ringed ? ringer(ringed, layScene(tank.state, fitted), CORNER_SCALE) : picture && painter(picture)), [ringed, tank, fitted, picture]);
+  const over = useMemo(() => (ringed ? ringer(ringed, layScene(tank.state, fitted, tank.hour), CORNER_SCALE) : picture && painter(picture)), [ringed, tank, fitted, picture]);
   const glasses = { large: useHeld<Picture | null>(isIn ? null : picture, !isIn), corner: useHeld<Picture | null>(isIn ? picture : null, isIn) };
 
   const seen = useHeld({ tank, lens, finding }, !isIn);
@@ -162,7 +162,7 @@ export function Plate({ id, asked }: { id: PresetId; asked: Place | null }): Rea
       <div className="backdrop day" />
       <div className="backdrop night" />
       <div className="camera" onClick={isIn ? ({ target }): void => void ((target as HTMLElement).closest('[role=button]') ?? goOut()) : undefined}>
-        <TankView state={state} fitted={fitted} shot={shot} {...PICTURE} footing="bench" dark={dark} {...(over && { over })} {...(!isIn && !band && ready && { onPick: goAt })} label={NAMES[id]} />
+        <TankView state={state} fitted={fitted} hour={hour} shot={shot} {...PICTURE} footing="bench" dark={dark} {...(over && { over })} {...(!isIn && !band && ready && { onPick: goAt })} label={NAMES[id]} />
         <div className="large">{glasses.large && <LensGlass picture={glasses.large} name={lensOf(seen.lens).name} {...glassOf} />}</div>
         <div className="corner">{glasses.corner && <LensGlass picture={glasses.corner} name={lensOf(lens).name} isBare scale={CORNER_ROOM.scale} {...glassOf} />}</div>
       </div>

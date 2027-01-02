@@ -60,6 +60,25 @@ tank stores them. Only the light is kept, in the day's history each plant's ligh
 is read against — see
 [Light](/subsystems/light/).
 
+### What a device does in an hour
+
+An active device is asked once as the hour opens, and answers with transfers off
+the tank it finds and nothing else. The bed and the hardscape answer the same way.
+
+| Device | Moves | Cause | When |
+|---|---|---|---|
+| ATO | `water`, and all the tap brings with it | `ato` | Under its threshold, ahead of the rest |
+| Heater | `temperature` | `heater` | Under its target |
+| CO₂ generator | `co2` | `co2-generator` | Each hour of its schedule |
+| Auto doser | `nitrate`, `phosphate`, `potassium`, `iron` | `auto-doser` | At its hour of the day |
+| Auto feeder | `food` | `auto-feeder` | At its hour of the day |
+
+Nothing on the tank says that a heater is heating: the
+[hour's transfers](/concepts/the-tick/#what-an-hour-hands-back) do. One caused by
+`heater` means it heated in that hour, and one by `co2-generator` that CO₂ bubbled.
+A host that shows either keeps the last hour's transfers, or the
+[ledger](/reference/public-api/#reading-a-tank) made of them.
+
 ### Filters
 
 Flow is `capacity × targetTurnover`, capped at the class ceiling, through clean
@@ -141,8 +160,7 @@ The rates live on [Water & gases](/subsystems/water-and-gases/).
 Below setpoint the heater delivers `wattage / water` °C per hour, scaled by the
 same volume term temperature drift uses — which is what makes an underpowered
 heater plateau below its target instead of asymptoting to it. At or above
-setpoint it emits nothing. It reads drift's own volume constants, so the two scale
-together.
+setpoint it emits nothing.
 
 ### Lid and ATO
 
@@ -170,9 +188,10 @@ and never past it. In an injected tank that strips the CO₂ the injector pays f
 
 The CO₂ generator meters `CO2_MASS_RATE` per bubble-per-second into the
 standing water, on its own schedule — a ~0.1 mL bubble of CO₂ at 1.8 mg/mL.
-There is no ceiling past which more stops counting. The doser fires once at its hour and adds one dose of the
-four-nutrient formula, then latches until midnight.
-The feeder drops its ration into `food` at its hour, every day it is on.
+There is no ceiling past which more stops counting. The doser adds one dose of the
+four-nutrient formula at its hour and the feeder drops its ration into `food` at its
+own, every day they are on. Both go by the clock alone: one that is out through its
+hour misses that day, and one moved to a later hour on a day it has run runs again.
 All three land in the settle pass, so plants meet the day's carbon and
 fertiliser, and fish the day's food, in the same tick it was metered.
 
@@ -210,7 +229,6 @@ belongs to [Plants](/subsystems/plants/#uptake).
 | `debris` | Food and waste trapped by the flow | Rot, at `ROT_RATE.debris`; snails and shrimp; a rinse, a media swap, a filter swap | g, with its content |
 | `septic` | What rots of the debris without air | The flow, next to all of it an hour; opening the filter | g, with its content |
 | `tannins` | A new driftwood piece: `1,700` mg; none for other pieces | `TANNIN_LEACH_RATE` of what remains per tick at the share the pH lets dissociate, out of `kh`; kept by the piece, every one giving up the same share | mg CaCO₃ |
-| `dosedToday` | Firing the dose | The midnight reset | flag |
 | `outUntil` | A [power cut](/subsystems/actions/#cutting-a-devices-power), on any device but the lid | The end of its last hour, at that tick, or a cut of 0 hours | tick |
 
 Everything else on this page is either read from nothing each hour or

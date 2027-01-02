@@ -23,6 +23,7 @@ import {
 } from '../../index.js';
 import { ANIMALS, HARDSCAPE, PLANTS, type AnimalSpecies, type Stand, type SwimLevel } from '../draw/catalogue.js';
 import { numberOf, random, seedOf, spread } from '../draw/random.js';
+import { movedBy, type LastHour, type ToldCause } from '../run/hour.js';
 import type { DeviceId } from '../terms.js';
 import { boxOf, engineDepth, inches, type Box } from './box.js';
 
@@ -67,7 +68,7 @@ export interface Kit {
   filter: { type: FilterType; running: boolean } | null;
   lamp: boolean;
   lid: boolean;
-  /** Each as it works this hour, a heater resting at its temperature not running; null for one the tank does not have. */
+  /** Each as it stands: with power, and for the two that rest between hours of work, at it in the last one; null for one the tank does not have. */
   devices: Record<Fitted, { running: boolean } | null>;
 }
 
@@ -266,12 +267,15 @@ function layAnimals(state: SimulationState, ground: Pick<Scene, 'box' | 'bed' | 
   });
 }
 
-function fitKit({ equipment }: SimulationState, fitted: readonly DeviceId[]): Kit {
+/** The devices that rest with their power on, by the cause an hour tells their work under. */
+const WORKS_AS: Partial<Record<Fitted, ToldCause>> = { heater: 'heater', co2Generator: 'co2-generator' };
+
+function fitKit({ equipment }: SimulationState, fitted: readonly DeviceId[], hour: LastHour | null): Kit {
   const { filter, light, lid } = equipment;
   const has = (device: Fitted | 'filter'): boolean => equipment[device].enabled || fitted.includes(device);
   const fit = (device: Fitted): Kit['devices'][Fitted] => {
-    const own = equipment[device];
-    return has(device) ? { running: isPowered(own) && (!('isOn' in own) || own.isOn) } : null;
+    const work = WORKS_AS[device];
+    return has(device) ? { running: isPowered(equipment[device]) && (work === undefined || movedBy(hour, work)) } : null;
   };
   return {
     filter: has('filter') ? { type: filter.type, running: isPowered(filter) } : null,
@@ -300,9 +304,10 @@ const THICK_MULM = 0.05;
 /**
  * The engine keeps no positions, so the scene works them out from what the tank
  * holds: one state lays out one way, every time. `fitted` names the devices the
- * tank has, those switched off among them.
+ * tank has, those switched off among them, and `hour` is the last it went
+ * through, which tells a heater that heats from one that rests.
  */
-export function layScene(state: SimulationState, fitted: readonly DeviceId[] = []): Scene {
+export function layScene(state: SimulationState, fitted: readonly DeviceId[] = [], hour: LastHour | null = null): Scene {
   const { tank, equipment } = state;
   const box = boxOf(tank.capacity);
   const waterline = waterlineOf(state);
@@ -316,6 +321,6 @@ export function layScene(state: SimulationState, fitted: readonly DeviceId[] = [
     plants: layPlants(state.plants, tank.capacity, waterline, { ...ground, hardscape }),
     animals: layAnimals(state, ground),
     blooms: Object.fromEntries(ALGAE_KINDS.map((kind) => [kind, bloomCoverage(state, kind)])) as Record<AlgaeKind, number>,
-    kit: fitKit(state, fitted),
+    kit: fitKit(state, fitted, hour),
   };
 }

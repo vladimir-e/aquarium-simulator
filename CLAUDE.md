@@ -55,6 +55,8 @@ ESLint holds them all to it, dynamic imports barred; the CLI's tests may also us
 
 **A condition is read, never stored** — what follows from the slow stocks and the equipment (the light at every height, the flow, the air, the surface, the gases at saturation) is a field of `Conditions`, and `tankConditions` in `src/simulation/conditions.ts` reads them all off a tank as the hour opens. They stand for the whole hour and are handed down it; only the filter's own flow through its media is read again mid-hour (`rotIn`). A host with only a state calls the same function. What turns on a stock that turns over within the hour, as pH does on CO₂, is not one.
 
+**A device answers the hour in transfers** — `processEquipment` in `src/simulation/equipment/hour.ts` asks each for its own off the opened tank, and a device keeps nothing of the hour on the state. That a heater heats or CO₂ bubbles is read off the last hour's transfers, by their cause: in the lab, `movedBy` in `src/lab/run/hour.ts`.
+
 **One word per idea** (the split is deliberate — don't unify it):
 - `offshoot` in identifiers; "plantlet" only as the reader's word in labels and prose
 - `allelopathy` in code; "exudates" in prose

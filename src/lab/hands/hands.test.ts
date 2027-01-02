@@ -76,7 +76,7 @@ describe('what a hand can do', () => {
     expect([...inSight].sort()).toEqual([...VERBS].sort());
   });
 
-  const ENGINES_OWN = ['isOn', 'debris', 'septic', 'dosedToday'];
+  const ENGINES_OWN = ['debris', 'septic'];
 
   it.each(DEVICE_IDS)('sets everything there is to set on the %s', (device) => {
     const before = TANK.state.equipment[device] as object;
@@ -210,7 +210,7 @@ describe('a hand laid on a tank', () => {
     const { state, history, keeper, done } = lab.getState().tanks[ID]!;
     expect(sayWithUnit('water', GAUGES.water.read(state))).toBe('75.0 gal');
     expect([state.fish, state.plants, state.colonies]).toEqual([[], [], []]);
-    expect(state.equipment.heater).toEqual({ ...TANK.state.equipment.heater, isOn: false });
+    expect(state.equipment.heater).toEqual(TANK.state.equipment.heater);
     expect(state.equipment.hardscape.items).toHaveLength(TANK.state.equipment.hardscape.items.length);
     expect(history.ticks).toEqual([0]);
     expect(done).toHaveLength(1);

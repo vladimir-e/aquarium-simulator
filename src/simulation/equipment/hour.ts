@@ -5,10 +5,10 @@ import { boundCarbon } from '../core/carbonate.js';
 import { sum } from '../core/sum.js';
 import { getDkh } from '../resources/helpers.js';
 import type { SimulationState } from '../state.js';
-import { heaterUpdate, applyHeaterStateChange } from './heater.js';
+import { heaterUpdate } from './heater.js';
 import { substrateUpdate } from './substrate.js';
 import { hardscapeUpdate } from './hardscape.js';
-import { co2GeneratorUpdate, applyCo2GeneratorStateChange } from './co2-generator.js';
+import { co2GeneratorUpdate } from './co2-generator.js';
 import { autoDoserUpdate } from './auto-doser.js';
 import { autoFeederUpdate } from './auto-feeder.js';
 
@@ -25,38 +25,19 @@ function bicarbonateFreed({ resources: { co2, kh, water } }: SimulationState, ef
 }
 
 /**
- * Collects effects from all equipment but the top-off, which is in the water
- * before anything meters into it, and applies equipment state changes.
- * Returns the updated state and collected effects.
+ * Every transfer the devices, the bed and the scape ask for in the hour, off
+ * the tank as it opened. None reads another's, and none keeps anything of the
+ * hour: what one did is told by the transfers it caused. The top-off is asked
+ * before them, for it is in the water before anything meters into it.
  */
-export function processEquipment(state: SimulationState): {
-  state: SimulationState;
-  effects: Effect[];
-} {
-  const effects: Effect[] = [];
-  let updatedState = state;
-
-  effects.push(...substrateUpdate(updatedState));
-
-  effects.push(...hardscapeUpdate(updatedState));
-  effects.push(...bicarbonateFreed(updatedState, effects));
-
-  // Process heater
-  const heaterResult = heaterUpdate(updatedState);
-  effects.push(...heaterResult.effects);
-  updatedState = applyHeaterStateChange(updatedState, heaterResult.isOn);
-
-  // Process CO2 generator
-  const co2Result = co2GeneratorUpdate(updatedState);
-  effects.push(...co2Result.effects);
-  updatedState = applyCo2GeneratorStateChange(updatedState, co2Result.isOn);
-
-  // Process auto doser
-  const autoDoserResult = autoDoserUpdate(updatedState);
-  effects.push(...autoDoserResult.effects);
-  updatedState = autoDoserResult.state;
-
-  effects.push(...autoFeederUpdate(updatedState));
-
-  return { state: updatedState, effects };
+export function processEquipment(state: SimulationState): Effect[] {
+  const ground = [...substrateUpdate(state), ...hardscapeUpdate(state)];
+  return [
+    ...ground,
+    ...bicarbonateFreed(state, ground),
+    ...heaterUpdate(state),
+    ...co2GeneratorUpdate(state),
+    ...autoDoserUpdate(state),
+    ...autoFeederUpdate(state),
+  ];
 }
