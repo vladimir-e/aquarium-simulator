@@ -73,7 +73,7 @@ export { ROOT_TAB } from './actions/root-tab.js';
 // Units and conversions
 export { LITERS_PER_GALLON, toCelsius, toFahrenheit } from './base/units.js';
 export { MG_PER_G, MW_N, MW_NH3, MW_NO2, MW_NO3 } from './base/chemistry.js';
-export { getDgh, getDkh, getGhMass, getKhMass, getMassFromPpm, getPpm, kitDkh } from './tank/resources/index.js';
+export { getDgh, getDkh, getGhMass, getKhMass, getMassFromPpm, getPpm, kitDkh } from './base/concentration.js';
 
 // Figures off a tank: the water
 export { guildIn, guildPopulation, kindPopulation, stockHeld } from './tank/resources/index.js';

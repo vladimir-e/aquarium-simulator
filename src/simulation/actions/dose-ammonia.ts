@@ -6,7 +6,7 @@
 
 import type { SimulationState } from '../tank/state.js';
 import { moveBy } from '../tank/acts.js';
-import { getMassFromPpm } from '../tank/resources/index.js';
+import { getMassFromPpm } from '../base/concentration.js';
 import { done, refused, userLine } from './result.js';
 import type { DoseAmmoniaAction, Handled } from './types.js';
 

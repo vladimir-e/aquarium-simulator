@@ -3,7 +3,8 @@ import type { Effect } from '../effects.js';
 import { createSimulation } from '../../create-simulation.js';
 import { movedBy } from '../../tests/effects.js';
 import { ofFood } from '../../tests/organics.js';
-import { getKhMass, isOrganicStock, STOCK_KEYS, stockHeld, STOCKS } from './index.js';
+import { getKhMass } from '../../base/concentration.js';
+import { isOrganicStock, STOCK_KEYS, stockHeld, STOCKS } from './index.js';
 
 describe('a stock', () => {
   const tank = createSimulation({ tankCapacity: 50, substrate: { type: 'gravel' }, hardscape: { items: [{ id: 'wood', type: 'driftwood' }] } });

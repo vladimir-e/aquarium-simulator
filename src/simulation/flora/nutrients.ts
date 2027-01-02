@@ -33,7 +33,8 @@ import {
 } from '../base/chemistry.js';
 import { monodFactor, monodUptake } from '../base/kinetics.js';
 import { sum } from '../base/sum.js';
-import { getMassFromPpm, getPpm, STOCKS } from '../tank/resources/index.js';
+import { getMassFromPpm, getPpm } from '../base/concentration.js';
+import { STOCKS } from '../tank/resources/index.js';
 
 /**
  * ppm at which a full-demand plant takes each form at half its need for the

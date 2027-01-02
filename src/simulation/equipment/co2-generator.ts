@@ -16,7 +16,7 @@ import { moved, type Effect } from '../tank/effects.js';
 import type { SimulationState } from '../tank/state.js';
 import { isScheduleActive } from '../base/schedule.js';
 import { isPowered } from './power.js';
-import { getPpm } from '../tank/resources/index.js';
+import { getPpm } from '../base/concentration.js';
 
 /**
  * mg of CO2 one bubble carries: a bubble-counter bubble is ~0.1 mL, and CO2

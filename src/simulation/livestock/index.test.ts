@@ -10,7 +10,7 @@ import type { Fish } from '../tank/state.js';
 import { animalOxygenPace, burn, excrete, fishPace, fishPaceIn } from './metabolism.js';
 import type { Cause } from '../tank/causes.js';
 import { portion, sumOrganics } from '../base/organics.js';
-import { getPpm } from '../tank/resources/index.js';
+import { getPpm } from '../base/concentration.js';
 import { FISH_COMPOSITION } from './fish-body.js';
 import { ofFood } from '../tests/organics.js';
 import { carrying, fishRecord, saturated } from '../tests/fish.js';

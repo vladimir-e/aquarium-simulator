@@ -3,7 +3,7 @@ import { createSimulation } from '../create-simulation.js';
 import type { Clutch, Resources } from '../tank/state.js';
 import { createRng } from '../base/rng.js';
 import { hourlyDraw } from '../base/kinetics.js';
-import { getMassFromPpm } from '../tank/resources/index.js';
+import { getMassFromPpm } from '../base/concentration.js';
 import { debParams, FISH_SPECIES_DATA, incubation, midRangeTemperature, speciesPace } from './species.js';
 import type { FishSpecies } from '../tank/species.js';
 import {

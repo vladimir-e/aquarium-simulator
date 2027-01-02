@@ -47,10 +47,10 @@ import {
 import { moved, type Effect } from '../tank/effects.js';
 import { levelInside, monodUptakes, stockLeft } from '../base/kinetics.js';
 import { sum } from '../base/sum.js';
+import { getPpm } from '../base/concentration.js';
 import {
   AMMONIA_OXIDISERS,
   COLONY_KEYS,
-  getPpm,
   guildIn,
   HABITATS,
   KINDS,

@@ -10,7 +10,8 @@ import { floraNutrients, type FloraFluxes } from './flora-budget.js';
 import { totalBurned } from '../organism/reserve.js';
 import { shedShare, FLORA_MAX_SHEDDING_RATE } from './flora.js';
 import { deltaOf } from '../tests/effects.js';
-import { BED_NUTRIENT_KEYS, STOCKS, getPpm } from '../tank/resources/index.js';
+import { getPpm } from '../base/concentration.js';
+import { BED_NUTRIENT_KEYS, STOCKS } from '../tank/resources/index.js';
 import type { Plant, SimulationState } from '../tank/state.js';
 import {
   ALGAE,

@@ -5,7 +5,7 @@ import { structuralLength } from './deb.js';
 import { TOXINS, mapToxins, type Toxin, type ToxinVector } from '../tank/toxins.js';
 import { createSimulation } from '../create-simulation.js';
 import type { Fish } from '../tank/state.js';
-import { getMassFromPpm, getPpm } from '../tank/resources/index.js';
+import { getMassFromPpm, getPpm } from '../base/concentration.js';
 import { speciesPace } from './species.js';
 import { fishRecord } from '../tests/fish.js';
 

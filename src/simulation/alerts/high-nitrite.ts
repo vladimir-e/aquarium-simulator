@@ -5,7 +5,7 @@
 
 import type { Alert, AlertResult } from './types.js';
 import type { SimulationState } from '../tank/state.js';
-import { getPpm } from '../tank/resources/index.js';
+import { getPpm } from '../base/concentration.js';
 import { alertLines } from '../livestock/tolerance.js';
 import { ceiled, latch } from './latch.js';
 

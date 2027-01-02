@@ -35,7 +35,7 @@ import type { DebState, Resources, SimulationState, Tank } from '../tank/state.j
 import { calciteSaturation, getPh } from '../base/carbonate.js';
 import type { AnimalHarm, WaterHarm } from '../tank/deaths.js';
 import type { AnimalTraits } from './species.js';
-import { getDgh } from '../tank/resources/index.js';
+import { getDgh } from '../base/concentration.js';
 import { TOXIN_LABEL, TOXINS, type ToxinVector } from '../tank/toxins.js';
 import { OXYGEN_COMFORT, OXYGEN_EDGE, OXYGEN_LOG_OFFSET, oxygenEdge, toxinEFolds } from './tolerance.js';
 import { COLD_STRESS_SEVERITY, HEAT_STRESS_SEVERITY, TOXIN_STRESS_SEVERITY } from './lethal.js';

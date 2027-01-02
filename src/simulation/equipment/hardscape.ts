@@ -9,7 +9,7 @@ import type { Effect } from '../tank/effects.js';
 import type { SimulationState } from '../tank/state.js';
 import { calciteHour, CO2_PER_CALCITE, type CalciteHour } from '../base/calcite.js';
 import type { CalciteWater } from '../base/carbonate.js';
-import { getPpm } from '../tank/resources/index.js';
+import { getPpm } from '../base/concentration.js';
 import type { Hardscape, HardscapeItem, HardscapeType } from '../tank/fittings.js';
 
 /** Fraction of a driftwood piece's remaining tannins leached per hour where they dissociate fully. */

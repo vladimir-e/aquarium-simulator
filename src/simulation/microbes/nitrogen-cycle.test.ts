@@ -20,11 +20,9 @@ import { sum } from '../base/sum.js';
 import { createSimulation } from '../create-simulation.js';
 import type { SubstrateType } from '../tank/fittings.js';
 import { calculateSurface } from '../equipment/surface.js';
+import { getKhMass, getMassFromPpm, getPpm } from '../base/concentration.js';
 import {
   COLONY_KEYS,
-  getKhMass,
-  getMassFromPpm,
-  getPpm,
   GUILDS,
   guildPopulation,
   HABITATS,

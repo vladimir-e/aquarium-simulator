@@ -77,7 +77,13 @@ const cliBoundary = (...readable) =>
     }
   );
 
-const BUILT_ON_ENGINE = { regex: '/(readings|keeper|presets|cli|lab)(/|$)', message: 'The engine imports nothing built on it.' };
+const engineBoundary = (...patterns) =>
+  boundary(
+    { regex: '/(readings|keeper|presets|cli|lab)(/|$)', message: 'The engine imports nothing built on it.' },
+    { regex: '^aquarium-simulator(/|$)', message: 'The engine imports nothing by the name it is published under.' },
+    ...patterns
+  );
+
 const TEST_HELPERS = { regex: '(^|/)tests(/|$)', message: "Only tests import the engine's test helpers." };
 
 /** The engine's folders, each built on the ones before it; the files at its root are built on them all. */
@@ -141,21 +147,25 @@ export default [
   },
   {
     files: ['src/simulation/**/*.ts'],
-    rules: boundary(BUILT_ON_ENGINE),
+    rules: engineBoundary(),
+  },
+  {
+    files: ['src/simulation/**/*.ts'],
+    ignores: ['**/*.test.ts', 'src/simulation/tests/**'],
+    linterOptions: { noInlineConfig: true },
   },
   {
     files: ['src/simulation/*.ts'],
     ignores: ['**/*.test.ts'],
-    rules: boundary(BUILT_ON_ENGINE, TEST_HELPERS),
+    rules: engineBoundary(TEST_HELPERS),
   },
   ...ENGINE_FOLDERS.map((folder, i) => ({
     files: [`src/simulation/${folder}/**/*.ts`],
     ignores: ['**/*.test.ts'],
-    rules: boundary(
-      BUILT_ON_ENGINE,
+    rules: engineBoundary(
       TEST_HELPERS,
       {
-        regex: '(^|/)\\.\\.(/|/(index|create-simulation)(\\.js)?)?$|/simulation(/|/(index|create-simulation)(\\.js)?)?$',
+        regex: '(^|/)(\\.\\.|simulation)(/\\.?)*(/(index|create-simulation)(\\.js)?)?$',
         message: "The engine's folders import nothing of its root, nor an index above them.",
       },
       ...(i < ENGINE_FOLDERS.length - 1

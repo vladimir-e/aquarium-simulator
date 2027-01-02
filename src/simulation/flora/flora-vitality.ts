@@ -16,7 +16,7 @@ import { monodFactor } from '../base/kinetics.js';
 import type { PlantLight } from '../tank/conditions.js';
 import { getCo2HalfSaturation, PLANT_SPECIES_DATA, plantTraits } from './plants/species.js';
 import type { PlantSpecies } from '../tank/species.js';
-import { getDgh, getDkh, getPpm } from '../tank/resources/index.js';
+import { getDgh, getDkh, getPpm } from '../base/concentration.js';
 import { FLORA_REPAIR, type FloraTraits } from './flora.js';
 import { droopFactor, fullDroopFactor, type FloraFluxes, type FloraParams } from './flora-budget.js';
 import { pointsHealed, starvation, wellFed } from '../organism/reserve.js';

@@ -4,7 +4,7 @@ import type { LoneCause, PartOf } from '../tank/causes.js';
 import { moved, type Effect } from '../tank/effects.js';
 import { WASTE_NUTRIENTS } from '../base/nutrients.js';
 import type { Organics } from '../base/organics.js';
-import { getPpm } from '../tank/resources/index.js';
+import { getPpm } from '../base/concentration.js';
 import { FISH_COMPOSITION } from './fish-body.js';
 import { burn, excrete, type Release } from './metabolism.js';
 import { mintAmmonia } from '../microbes/ammonia.js';

@@ -27,7 +27,8 @@ import {
 } from '../alerts/index.js';
 import { withPh, type ResourceOverrides } from '../tests/resources.js';
 import { ofFood } from '../tests/organics.js';
-import { emptyOf, getGhMass } from '../tank/resources/index.js';
+import { getGhMass } from '../base/concentration.js';
+import { emptyOf } from '../tank/resources/index.js';
 import {
   CO2_EDGE,
   FREE_AMMONIA_EDGE,

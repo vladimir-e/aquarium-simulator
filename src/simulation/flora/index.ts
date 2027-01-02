@@ -14,7 +14,7 @@ import { moved, type Effect } from '../tank/effects.js';
 import type { LogEntry } from '../tank/logging.js';
 import { sum } from '../base/sum.js';
 import { ALGAE, sunkShare } from './algae/index.js';
-import { getPpm } from '../tank/resources/index.js';
+import { getPpm } from '../base/concentration.js';
 import { stepFlora } from './flora-budget.js';
 import { floraWater } from './flora-vitality.js';
 import { netSource } from '../water/gas-exchange.js';

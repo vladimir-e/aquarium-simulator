@@ -10,7 +10,7 @@
 
 import type { Fish, Resources } from '../tank/state.js';
 import { mapToxins, type ToxinVector } from '../tank/toxins.js';
-import { getPpm } from '../tank/resources/index.js';
+import { getPpm } from '../base/concentration.js';
 import { freeAmmoniaPpm } from '../base/acid-base.js';
 import { structuralLength } from './deb.js';
 

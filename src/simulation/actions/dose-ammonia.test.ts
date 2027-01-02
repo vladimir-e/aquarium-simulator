@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { nonFinitePaths } from '../../leaves.js';
 import { doseAmmonia } from './dose-ammonia.js';
 import { createSimulation } from '../create-simulation.js';
-import { getPpm } from '../tank/resources/index.js';
+import { getPpm } from '../base/concentration.js';
 
 describe('doseAmmonia', () => {
   const state = createSimulation({ tankCapacity: 100 });

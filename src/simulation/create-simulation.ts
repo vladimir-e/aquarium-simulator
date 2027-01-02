@@ -17,7 +17,8 @@ import { DEFAULT_AUTO_FEEDER } from './equipment/auto-feeder.js';
 import { DEVICES, isKeptByEngine, ROOM, TAP, WATER_TEMPERATURE, type Dial, type Dials } from './actions/dials.js';
 import { scheduledLightHistory } from './hour/conditions.js';
 import { emptyBlooms, mapKinds } from './flora/algae/blooms.js';
-import { emptyOf, getGhMass, getKhMass } from './tank/resources/index.js';
+import { getGhMass, getKhMass } from './base/concentration.js';
+import { emptyOf } from './tank/resources/index.js';
 import type { AlertState, Environment, SimulationState, Tank } from './tank/state.js';
 
 /** The settings each device starts on, those left out at its defaults. */
