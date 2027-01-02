@@ -8,7 +8,7 @@ import { calculateFloorArea } from '../core/geometry.js';
 import type { PlantSpecies } from '../plants/species.js';
 import { PLANT_SPECIES_DATA, growthFormOf } from '../plants/species.js';
 import { claimedFloor, floorShare, unitOf } from '../plants/canopy.js';
-import { unmoved } from '../core/acts.js';
+import { unmoved } from '../core/effects.js';
 import { createLog } from '../core/logging.js';
 import { createPlant, DEFAULT_PLANT_SIZE, isPlantableSize, MIN_PLANTABLE_SIZE } from '../plants/create-plant.js';
 import { disturbBed } from '../equipment/refit.js';

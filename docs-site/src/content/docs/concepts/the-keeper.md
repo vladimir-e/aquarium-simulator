@@ -161,8 +161,8 @@ has it, which is how a change made by hand between ticks is read; histories that
 overlap by more throw, since what was done in both would count twice. `lastSamples`
 keeps the end of a history. A run hands no raw states back: `observe` is called
 with each hour as it passes: the tank before and after it, every transfer that
-moved, the keeper's among them, and the chores done ahead of it, each with its own
-transfers. A chore refused or with nothing to do is not one of them.
+landed, the keeper's among them, every [fault](/concepts/the-tick/#a-fault), and the chores done ahead of it, each with its own
+transfers. A chore refused or with nothing to do is not one of them. The run hands all its faults back too, each with its tick.
 
 ## Source
 

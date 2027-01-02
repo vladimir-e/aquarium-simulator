@@ -15,6 +15,10 @@ import { bloomAt } from './tests/blooms.js';
 import { tankConditions, type Conditions } from './conditions.js';
 import { getFilterFlow } from './equipment/filter.js';
 import { calculateSurface } from './equipment/surface.js';
+import { faultText } from './core/effects.js';
+import { sum } from './core/sum.js';
+import { STOCKS } from './resources/index.js';
+import { nonFinitePaths } from '../leaves.js';
 
 describe('tick', () => {
   const still = (): SimulationState =>
@@ -128,6 +132,33 @@ describe('tick', () => {
     expect(next.logs.some((log) => log.source === 'evaporation' && log.severity === 'warning')).toBe(
       true
     );
+  });
+});
+
+describe('an hour that takes a stock past its bound', () => {
+  const { max } = STOCKS.temperature.bounds;
+  const boiling = produce(createSimulation({ tankCapacity: 50, initialTemperature: max - 0.2, roomTemperature: max - 0.2 }, 1), (draft) => {
+    draft.equipment.heater = { ...draft.equipment.heater, targetTemperature: 90, wattage: 5000 };
+  });
+
+  it('hands back the fault with its cause, its ledger the tank’s, and says so on the log', () => {
+    const { faults, transfers, end } = runHour(boiling);
+    expect(faults).toEqual([{ resource: 'temperature', cause: 'heater', delta: expect.any(Number) }]);
+    expect(faults[0]!.delta).toBeGreaterThan(10);
+
+    const moved = sum(transfers.flatMap((transfer) => (transfer.resource === 'temperature' ? [transfer.delta] : [])));
+    expect(end.resources.temperature).toBe(max);
+    expect(boiling.resources.temperature + moved).toBeCloseTo(max, 9);
+    expect(tick(boiling).logs.filter(({ severity }) => severity === 'error')).toEqual([
+      expect.objectContaining({ tick: boiling.tick + 1, source: 'heater', message: faultText(faults[0]!) }),
+    ]);
+  });
+
+  it('leaves a tank that runs on', () => {
+    let state = boiling;
+    for (let hour = 0; hour < 48; hour++) state = tick(state);
+    expect(state.tick).toBe(boiling.tick + 48);
+    expect(nonFinitePaths(state)).toEqual([]);
   });
 });
 

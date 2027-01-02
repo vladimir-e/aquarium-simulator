@@ -6,17 +6,14 @@
  */
 
 import type { Conditions } from './conditions.js';
-import type { Effect } from './core/effects.js';
+import type { Acted, Effect } from './core/effects.js';
 import type { SimulationState } from './state.js';
 import type { GasHours } from './systems/gas-exchange.js';
 
 /** A tank on its way through the hour, with the hour's books. */
-export interface Booked {
-  state: SimulationState;
+export interface Booked extends Acted {
   /** What moves a gas, waiting for the air to answer all of it together. */
   held: Effect[];
-  /** Every effect applied so far, in the order it was. */
-  transfers: Effect[];
 }
 
 /** An hour opened. */

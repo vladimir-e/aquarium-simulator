@@ -149,6 +149,11 @@ describe('the presets command', () => {
     expect(readSaved('bare')!.state.tick).toBe(0);
   });
 
+  it('faults a recipe whose life takes a stock past its bound, saving or checking', () => {
+    const scorched: Recipe = { ...bare!, age: 1, life: [], tank: { ...bare!.tank, roomTemperature: 50, initialTemperature: 50 } };
+    for (const checking of [false, true]) expect(growOne(scorched, checking).faults).toContainEqual(expect.stringMatching(/^day 1: No room for .* of temp from temperature-drift/));
+  });
+
   it('refuses a flag or a recipe it does not know', () => {
     expect(() => presetsCommand(['--grow'])).toThrow(/--check/);
     expect(() => presetsCommand(['atlantis'])).toThrow(/Unknown recipe/);

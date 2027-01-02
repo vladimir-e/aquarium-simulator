@@ -1,5 +1,5 @@
 import { createSimulation, type SimulationConfig, type SimulationState } from '../simulation/index.js';
-import { runForward, type Keeper, type Mark, type Schedule } from '../keeper/index.js';
+import { runForward, type DatedFault, type Keeper, type Mark, type Schedule } from '../keeper/index.js';
 
 /**
  * How a tank came to be, as plain data: what it was bought as, everything done
@@ -24,6 +24,8 @@ export interface Grown {
   state: SimulationState;
   /** The chores of its life the tank would not take. */
   refusals: Mark[];
+  /** What its life asked of a stock past its bound: none, in a sound engine. */
+  faults: DatedFault[];
 }
 
 /** The recipe's tank, brand new and empty. */
@@ -32,9 +34,9 @@ export const emptyTank = ({ tank, rngSeed }: Recipe): SimulationState =>
 
 /** The tank a recipe grows into, lived hour by hour from an empty one. It is handed over on a clean log. */
 export function growPreset(recipe: Recipe): Grown {
-  const { state, history } = runForward(emptyTank(recipe), {
+  const { state, history, faults } = runForward(emptyTank(recipe), {
     keeper: { schedule: recipe.life },
     days: recipe.age,
   });
-  return { state: { ...state, logs: [] }, refusals: history.refusals };
+  return { state: { ...state, logs: [] }, refusals: history.refusals, faults };
 }

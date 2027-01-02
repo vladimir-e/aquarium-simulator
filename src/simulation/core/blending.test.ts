@@ -8,10 +8,10 @@ import { openHour } from '../tick.js';
 import { CO2_MASS_RATE } from '../equipment/co2-generator.js';
 import { getDkh } from '../resources/helpers.js';
 import { netSource } from '../systems/gas-exchange.js';
-import { applyEffects } from './effects.js';
 import { blend } from './blending.js';
 import { totalCarbon } from './carbonate.js';
 import { calculateCo2Saturation, calculateO2Saturation } from './gases.js';
+import { movedBy } from '../tests/effects.js';
 
 describe('blend', () => {
   it('is the volume-weighted mean, holding exactly what both waters brought', () => {
@@ -40,7 +40,7 @@ describe('tap water', () => {
 
   it.each([
     ['a top-off', 0, applyAction(low, { type: 'topOff' }).state],
-    ['the ATO', 0, applyEffects(low, atoUpdate(low))],
+    ['the ATO', 0, movedBy(low, atoUpdate(low))],
     ['a water change', 0.25, applyAction(low, { type: 'waterChange', amount: 0.25 }).state],
   ])('brings exactly the heat, oxygen and carbon of its own litres in %s', (_name, removed, filled) => {
     const { resources } = filled;

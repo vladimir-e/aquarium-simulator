@@ -63,14 +63,17 @@ export function portion(pool: Organics, grams: number): Organics {
   return scaleOrganics(pool, pool.grams > 0 ? grams / pool.grams : 0);
 }
 
-/** Flows netted exactly, a negative one's every element with it. */
-export function sumOrganics(...flows: readonly Organics[]): Organics {
+/** One worked out of several, the weight and each element on its own. */
+export function eachElement(work: (...amounts: number[]) => number, ...of: readonly Organics[]): Organics {
   return {
-    grams: sum(flows.map((flow) => flow.grams)),
-    carbon: sum(flows.map((flow) => flow.carbon)),
-    nutrients: mapNutrients((n) => sum(flows.map((flow) => flow.nutrients[n]))),
+    grams: work(...of.map(({ grams }) => grams)),
+    carbon: work(...of.map(({ carbon }) => carbon)),
+    nutrients: mapNutrients((n) => work(...of.map(({ nutrients }) => nutrients[n]))),
   };
 }
+
+/** Flows netted exactly, a negative one's every element with it. */
+export const sumOrganics = (...flows: readonly Organics[]): Organics => eachElement((...amounts) => sum(amounts), ...flows);
 
 export const ELEMENTS = ['carbon', ...NUTRIENTS] as const;
 

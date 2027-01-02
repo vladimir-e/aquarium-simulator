@@ -9,6 +9,7 @@ import { DEFAULT_FILTER, type Filter } from './equipment/filter.js';
 import { DEFAULT_POWERHEAD, type Powerhead } from './equipment/powerhead.js';
 import { DEFAULT_SUBSTRATE, freshSubstrate, type Substrate } from './equipment/substrate.js';
 import { calculateHardscapeSlots, createHardscapeItem, DEFAULT_HARDSCAPE, type Hardscape, type HardscapeItemSpec } from './equipment/hardscape.js';
+import { HEATER_TARGETS } from './equipment/heater.js';
 import { DEFAULT_LIGHT, MAX_LIGHT_PAR, type Light } from './equipment/light.js';
 import { DEFAULT_AIR_PUMP, type AirPump } from './equipment/air-pump.js';
 import { DEFAULT_AUTO_DOSER, type AutoDoser } from './equipment/auto-doser.js';
@@ -153,7 +154,7 @@ function refuseOutside(path: string, value: number | undefined, [min, max]: read
  *
  * Throws on a number the tank could not survive: anything non-finite anywhere
  * in the config, a capacity that isn't positive, a fixture rated past
- * {@link MAX_LIGHT_PAR}, water no tank can hold, or a room or a tap outside
+ * {@link MAX_LIGHT_PAR}, water no tank can hold or a heater set to it, or a room or a tap outside
  * {@link ENVIRONMENT_BOUNDS}.
  */
 export function createSimulation(config: SimulationConfig, rngSeed?: number): SimulationState {
@@ -162,6 +163,7 @@ export function createSimulation(config: SimulationConfig, rngSeed?: number): Si
     throw new Error(`createSimulation: tankCapacity must be positive, got ${config.tankCapacity}`);
   }
   refuseOutside('light.par', config.light?.par, [0, MAX_LIGHT_PAR]);
+  refuseOutside('heater.targetTemperature', config.heater?.targetTemperature, HEATER_TARGETS);
   refuseOutside('initialTemperature', config.initialTemperature, [COLDEST, HOTTEST]);
   for (const setting of Object.keys(ENVIRONMENT_BOUNDS) as (keyof Environment)[]) refuseOutside(setting, config[setting], ENVIRONMENT_BOUNDS[setting]);
 

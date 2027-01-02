@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { produce } from 'immer';
 import { createSimulation } from '../create-simulation.js';
-import type { Effect } from '../core/effects.js';
+import { unmoved, type Effect } from '../core/effects.js';
 import { sum } from '../core/sum.js';
 import * as flora from '../flora/index.js';
 import * as livestock from '../livestock/index.js';
@@ -107,7 +107,7 @@ describe('a system', () => {
     const clogged = produce(lively(), (draft) => void (draft.equipment.filter.debris = portion(LEAN, 200)));
     const grazed = produce(clogged, (draft) => void (draft.equipment.filter.debris = portion(LEAN, 20)));
     const trapped = (opening: SimulationState, afterBreath: SimulationState): number => {
-      const { effects } = microbes.respond(microbes.open({ ...openedOn(clogged), tank: { state: opening, held: [], transfers: [] } }), { oxygen: 8, afterBreath });
+      const { effects } = microbes.respond(microbes.open({ ...openedOn(clogged), tank: { ...unmoved(opening), held: [] } }), { oxygen: 8, afterBreath });
       return sum(effects.filter(({ resource, cause }) => resource === 'debris' && cause === 'filter').map((effect) => deltaOf(effect)));
     };
     expect(trapped(clogged, grazed)).toBeGreaterThan(trapped(clogged, clogged));
@@ -119,7 +119,7 @@ describe('a close', () => {
   it('moves no gas: whatever does is in the balance and the air’s answer', () => {
     const hour = runHour(lively());
     const levels = { oxygen: hour.oxygen, afterBreath: hour.afterBreath };
-    const ready = microbes.open({ ...openedOn(hour.opened), tank: { state: hour.afterUptake, held: [], transfers: [] } });
+    const ready = microbes.open({ ...openedOn(hour.opened), tank: { ...unmoved(hour.afterUptake), held: [] } });
     const ofMicrobes = microbes.close(hour.afterBreath, ready, microbes.respond(ready, levels));
     for (const { effects } of [hour.flora, hour.livestock, ofMicrobes]) expect(effects.length).toBeGreaterThan(0);
     for (const { effects } of [hour.flora, hour.livestock, ofMicrobes, hour.bodies]) expect(effects.filter(isGasEffect)).toEqual([]);

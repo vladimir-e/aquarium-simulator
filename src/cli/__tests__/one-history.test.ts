@@ -10,7 +10,7 @@ const DAYS = 7;
 describe('a preset carried forward a day at a time and in the scenarios', () => {
   it('records in the one what the other prints', () => {
     const { state, keeper } = openPreset('community');
-    let run: Run = { state, history: historyOf(state) };
+    let run: Pick<Run, 'state' | 'history'> = { state, history: historyOf(state) };
     for (let day = 1; day <= DAYS; day++) {
       const next = runForward(run.state, { keeper, untilTick: state.tick + day * 24, sampleEvery: 1 });
       run = { state: next.state, history: joinHistory(run.history, next.history) };

@@ -1,4 +1,4 @@
-import { applyAction, BLOOM_COVERAGE_LINE, COLONY_KEYS, HOURS_PER_DAY, NITRIFIER_TRAITS, type FishSpecies, type HardscapeType, type SimulationState } from '../../simulation/index.js';
+import { applyAction, BLOOM_COVERAGE_LINE, COLONY_KEYS, HOURS_PER_DAY, NITRIFIER_TRAITS, STOCKS, type FishSpecies, type HardscapeType, type SimulationState } from '../../simulation/index.js';
 import type { Schedule } from '../../keeper/index.js';
 import {
   COMMUNITY,
@@ -119,7 +119,7 @@ const heaterOff = (hours?: number): Setup => withDay(coldRoom, { on: FAILS, acti
 
 const warmRoom = heatedTank('warm-room', 22, 200);
 /** Its thermostat's contacts have welded shut: it heats whatever the water stands at. */
-const stuckOn = (tank: SimulationState): SimulationState => applyAction(tank, { type: 'setDevice', device: 'heater', settings: { targetTemperature: 100 } }).state;
+const stuckOn = (tank: SimulationState): SimulationState => applyAction(tank, { type: 'setDevice', device: 'heater', settings: { targetTemperature: STOCKS.temperature.bounds.max } }).state;
 
 const jungle = uncut(setup('long-days-planted', 'a planted floor nobody cuts', LONG_DAYS_PLANTED));
 const cooked = setup('hot', 'a planted community in a 90 °F room', HOT);

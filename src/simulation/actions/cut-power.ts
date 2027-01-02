@@ -1,5 +1,5 @@
 import { produce } from 'immer';
-import { unmoved } from '../core/acts.js';
+import { unmoved } from '../core/effects.js';
 import { createLog } from '../core/logging.js';
 import { POWERED_NAMES, restorePower, saysRestored } from '../equipment/power.js';
 import type { SimulationState } from '../state.js';

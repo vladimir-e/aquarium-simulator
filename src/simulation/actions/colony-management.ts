@@ -2,7 +2,7 @@
 
 import { produce } from 'immer';
 import type { Colony, SimulationState } from '../state.js';
-import { unmoved } from '../core/acts.js';
+import { unmoved } from '../core/effects.js';
 import { createLog } from '../core/logging.js';
 import { COLONY_SPECIES_DATA } from '../livestock/colonies/species.js';
 import { colonyMass, headCount, joinColonies, scaleColony, stockColony } from '../livestock/colonies/body.js';

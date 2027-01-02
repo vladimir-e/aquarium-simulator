@@ -5,7 +5,7 @@
 
 import { produce } from 'immer';
 import type { SimulationState } from '../state.js';
-import type { Acted } from '../core/acts.js';
+import type { Acted } from '../core/effects.js';
 import { createLog } from '../core/logging.js';
 import { checkHardscapeCapacity, createHardscapeItem, HARDSCAPE_SURFACE } from '../equipment/hardscape.js';
 import { liftHardscape, placeHardscape, rescape, resetHardscape } from '../equipment/refit.js';
@@ -15,8 +15,8 @@ import type { ActionResult, Alteration, LayBedAction, LiftHardscapeAction, Place
 
 const spoken = (type: string): string => type.replaceAll('_', ' ');
 
-const logged = ({ state, transfers }: Acted, message: string, altered: Alteration): ActionResult =>
-  done({ state: produce(state, (draft) => void draft.logs.push(createLog(draft.tick, 'user', 'info', message, altered))), transfers }, message);
+const logged = (acted: Acted, message: string, altered: Alteration): ActionResult =>
+  done({ ...acted, state: produce(acted.state, (draft) => void draft.logs.push(createLog(draft.tick, 'user', 'info', message, altered))) }, message);
 
 export function placePiece(state: SimulationState, { item }: PlaceHardscapeAction): ActionResult {
   const { items } = state.equipment.hardscape;

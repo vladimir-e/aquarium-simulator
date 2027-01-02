@@ -54,7 +54,7 @@ export interface LostOutcome {
 export type Outcome = TankOutcome | StoryOutcome | LostOutcome;
 
 /** What a run is graded on. */
-type TankRun = Pick<ScenarioResult, 'setup' | 'opened' | 'ended' | 'refusals' | 'days' | 'cells'>;
+type TankRun = Pick<ScenarioResult, 'setup' | 'opened' | 'ended' | 'refusals' | 'faults' | 'days' | 'cells'>;
 
 const rangeText = ([lo, hi]: Range): string => (hi === Infinity ? `${lo} or more` : lo === 0 ? `${hi} or less` : `${lo} to ${hi}`);
 

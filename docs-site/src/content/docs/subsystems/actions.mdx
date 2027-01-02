@@ -60,7 +60,8 @@ diverge the moment their keepers act differently.
 
 Every act moves a stock the way an hour does, by transfers, and hands them back: they
 add up to exactly what it changed. Each names the cause `keeper` and the act as its part, so a host that
-keeps the books enters them beside the hour's.
+keeps the books enters them beside the hour's. What would take a stock past its bounds
+comes back as a [fault](/concepts/the-tick/#a-fault), as an hour's does.
 
 | What moves | How it is booked |
 |---|---|
@@ -146,7 +147,7 @@ what moved: "Set the heater: target 25.0°C → 27.0°C, wattage 100 W → 200 W
 | Setting | Takes |
 |---|---|
 | Power, on every device but the lid | on or off |
-| Heater | a target of 0–100 °C; a wattage of 0 or more |
+| Heater | a target of 0–50 °C; a wattage of 0 or more |
 | Light | 0–`MAX_LIGHT_PAR` PAR |
 | Filter · lid · powerhead | one of its types, or of its flow rates |
 | CO₂ generator | `0.5`–`5` bubbles a second |
@@ -155,7 +156,7 @@ what moved: "Set the heater: target 25.0°C → 27.0°C, wattage 100 W → 200 W
 | Room | 0–50 °C; CO₂ up to 1,000,000 ppm; humidity of 0–100 % |
 | Tap | 0–50 °C; KH and GH of 0 or more |
 
-The room and the tap are no warmer or colder than the water can be held at, by the
+The heater's target, the room and the tap are no warmer or colder than the water can be held at, by the
 [stock's](/concepts/rates-into-stocks/#a-stock-is-declared-once) own bounds. Every setting named is checked, one that stands already among them, and one that is
 refused takes the rest of its action with it. A setting left out is not checked, so a
 device built outside these can still be switched off by its power alone. A filter that

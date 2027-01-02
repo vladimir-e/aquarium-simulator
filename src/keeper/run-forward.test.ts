@@ -51,6 +51,21 @@ it('hands over each hour with what its keeper moved, chore by chore', () => {
   expect(visits).toEqual([['feed', 'waterChange', 'dose'], ['feed'], ['feed', 'waterChange', 'dose']]);
 });
 
+it('tells every fault of the run, by the hour it came in', () => {
+  const sound = tank({ heater: { wattage: 5000 } });
+  const broken = { ...sound, equipment: { ...sound.equipment, heater: { ...sound.equipment.heater, targetTemperature: 90 } } };
+  const passed: number[] = [];
+  const { faults } = runForward(broken, {
+    keeper: { schedule: [] },
+    days: 1,
+    observe: ({ faults: each, after }) => passed.push(...each.map(() => after.tick)),
+  });
+  expect(faults.length).toBeGreaterThan(0);
+  expect(faults.map(({ tick: at }) => at)).toEqual(passed);
+  expect(faults[0]).toMatchObject({ resource: 'temperature', cause: 'heater' });
+  expect(run(sound, [], { days: 1 }).faults).toEqual([]);
+});
+
 describe('a schedule', () => {
   const doses = (schedule: Schedule, days: number): number[] =>
     run(tank(), schedule, { days })

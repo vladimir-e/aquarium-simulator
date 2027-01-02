@@ -125,7 +125,7 @@ describe('a setting', () => {
   const lasts = (name: string) => (duration: number): Action => device(name, { schedule: { startHour: 8, duration } });
   const ends = (steps: readonly number[]): [number, number, number] => [Math.min(...steps), Math.max(...steps), 0.01];
   it.each<[string, (value: number) => Action, readonly [low: number, high: number, over: number]]>([
-    ['the heater’s target', (targetTemperature): Action => device('heater', { targetTemperature }), [0, 100, 0.01]],
+    ['the heater’s target', (targetTemperature): Action => device('heater', { targetTemperature }), water],
     ['the heater’s wattage', (wattage): Action => device('heater', { wattage }), [0, Number.MAX_VALUE, 0.01]],
     ['the lamp’s output', (par): Action => device('light', { par }), [0, MAX_LIGHT_PAR, 0.01]],
     ['the lamp’s start', runs('light'), hours],

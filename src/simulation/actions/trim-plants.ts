@@ -6,7 +6,7 @@
 import { produce } from 'immer';
 import type { Plant, SimulationState } from '../state.js';
 import { PLANT_SPECIES_DATA } from '../plants/species.js';
-import { unmoved } from '../core/acts.js';
+import { unmoved } from '../core/effects.js';
 import { createLog } from '../core/logging.js';
 import { isPlantableSize, MIN_PLANTABLE_SIZE } from '../plants/create-plant.js';
 import { sizeOf } from '../plants/canopy.js';

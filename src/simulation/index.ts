@@ -12,7 +12,7 @@ export { HOURS_PER_DAY, getHourOfDay } from './core/clock.js';
 
 // Acts, and the checks made before them
 export { applyAction } from './actions/index.js';
-export { andThen, unmoved, type Acted } from './core/acts.js';
+export { andThen, faultText, unmoved, type Acted } from './core/effects.js';
 export { canDose, MAX_DOSE_ML } from './actions/dose.js';
 export { canRootTab, MAX_ROOT_TABS } from './actions/root-tab.js';
 export { canAddPlant, checkPlantFootprint } from './actions/plant-management.js';
@@ -210,7 +210,7 @@ export type { Nutrient, NutrientForm, NutrientVector } from './core/nutrients.js
 export type { Toxin, ToxinVector } from './livestock/toxins.js';
 export type { Nitrifier, OrganicPool, OrganicStock, StockKey } from './resources/index.js';
 export type { Cause, Caused, LoneCause, PartOf } from './core/causes.js';
-export type { Effect } from './core/effects.js';
+export type { Effect, Fault } from './core/effects.js';
 
 // Types: what an hour reads back
 export type { Conditions, TankLight } from './conditions.js';

@@ -46,7 +46,7 @@ export function calculateEvaporation({ tank, resources, environment, equipment }
   const deficit = Math.max(0, saturationVapourPressure(temperature) - room);
   const surface = calculateWaterSurface(tank.capacity) / CM2_PER_M2;
   const open = (AIR_TRANSFER * surface * vapourDensity(deficit, temperature)) / G_PER_L;
-  return Math.min(Math.max(0, water), LID_TRANSMISSION[equipment.lid.type] * open);
+  return Math.min(water, LID_TRANSMISSION[equipment.lid.type] * open);
 }
 
 /** The same as a percentage of the standing water a day. */

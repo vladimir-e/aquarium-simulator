@@ -11,8 +11,12 @@
 import { produce } from 'immer';
 import type { Effect } from '../core/effects.js';
 import type { SimulationState } from '../state.js';
+import { STOCKS } from '../resources/index.js';
 import { isPowered } from './power.js';
 import { REFERENCE_VOLUME, VOLUME_EXPONENT } from '../systems/temperature-drift.js';
+
+/** °C a thermostat can be set to: what the tank's water can be held at. */
+export const HEATER_TARGETS: readonly [min: number, max: number] = [STOCKS.temperature.bounds.min, STOCKS.temperature.bounds.max];
 
 /**
  * Calculates the heating rate for one tick (1 hour).

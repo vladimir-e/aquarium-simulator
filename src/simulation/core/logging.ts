@@ -5,7 +5,8 @@
 
 import type { Alteration } from '../actions/types.js';
 
-export type LogSeverity = 'info' | 'warning';
+/** An error is the engine's own: a transfer that took its stock past a bound. */
+export type LogSeverity = 'info' | 'warning' | 'error';
 
 /**
  * Machine-readable discriminator for log entries that game consumers

@@ -8,8 +8,9 @@ import { C_TO_CO2_MASS_RATIO, C_TO_O2_MASS_RATIO, MW_N, MW_NH3, MW_NO3 } from '.
 import { addOrganics, NO_ORGANICS, portion, scaleOrganics, type Organics } from '../core/organics.js';
 import { sum } from '../core/sum.js';
 import type { Cause } from '../core/causes.js';
-import { applyEffects, type Effect } from '../core/effects.js';
-import { deltaOf } from '../tests/effects.js';
+import type { Effect } from '../core/effects.js';
+import { deltaOf, movedBy } from '../tests/effects.js';
+import { isGasEffect } from './gas-exchange.js';
 import { LEAN, ofFood, organicsCloseTo } from '../tests/organics.js';
 import {
   decompose,
@@ -208,7 +209,7 @@ describe('the filter’s debris', () => {
       draft.equipment.filter.debris = portion(LEAN, grams);
     });
   const hourOf = (state: SimulationState): SimulationState =>
-    applyEffects(state, microbesHour(state));
+    movedBy(state, microbesHour(state));
 
   it('sits in a little less oxygen than the water while it runs, less the more there is, and in none once it stops', () => {
     const inside = (state: SimulationState): number => nitrifyTank(state, tankConditions(state), 8).inside.media;
@@ -281,7 +282,7 @@ describe('the filter’s debris', () => {
     for (let hour = 0; hour < 24 * 60; hour++) {
       const effects = decomposition(rotIn(openRot(paying, tankConditions(paying)), paying), paying, 8, 8);
       drawn -= sum(effects.filter(({ resource }) => resource === 'oxygen').map((effect) => effect.delta as number)) * paying.resources.water;
-      paying = applyEffects(paying, effects);
+      paying = movedBy(paying, effects);
     }
     expect(paying.resources.oxygenOwed).toBeLessThan(1e-6 * debt);
     expect(drawn / debt).toBeCloseTo(1, 6);
@@ -314,7 +315,7 @@ describe('the filter’s debris', () => {
         const inFilter = nitrifyTank(state, conditions, oxygen).inside.media;
         accrued += sum(Object.values(decomposePools(rotIn(openRot(state, conditions), state), state, oxygen, inFilter)).map(({ owed }) => owed));
         paid += owedPaid(state.resources.oxygenOwed, rotPace(state.resources.temperature), oxygen);
-        state = applyEffects(state, microbesHour(state, oxygen));
+        state = movedBy(state, microbesHour(state, oxygen).filter((effect) => !isGasEffect(effect)));
       }
     };
     const act = (action: Action): void => {
@@ -367,7 +368,7 @@ describe('decomposition', () => {
     draft.equipment.filter.debris = portion(LEAN, 4);
   });
   const effects = decomposition(rotIn(openRot(tank, STILL), tank), tank, tank.resources.oxygen, tank.resources.oxygen);
-  const after = applyEffects(tank, effects);
+  const after = movedBy(tank, effects);
   const pools = (state: SimulationState): Organics => addOrganics(state.equipment.filter.septic, ...ORGANIC_POOLS.map((pool) => stockHeld(state, pool)));
   const total = (resource: Effect['resource']): number =>
     sum(effects.filter((effect) => effect.resource === resource).map((effect) => effect.delta as number));

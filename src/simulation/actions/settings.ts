@@ -8,13 +8,14 @@
 import { produce } from 'immer';
 import { ENVIRONMENT_BOUNDS } from '../create-simulation.js';
 import type { LidType, SimulationState } from '../state.js';
-import { unmoved, type Acted } from '../core/acts.js';
+import { unmoved, type Acted } from '../core/effects.js';
 import { celsius, createLog, logText, measured, type LogQuantity, type LogText } from '../core/logging.js';
 import { isValidSchedule, type DailySchedule } from '../core/schedule.js';
 import { BUBBLE_RATE_OPTIONS } from '../equipment/co2-generator.js';
 import { DOSE_AMOUNT_OPTIONS } from '../equipment/auto-doser.js';
 import { FILTER_TYPES } from '../equipment/filter.js';
 import { MAX_FEED_G, MIN_FEED_G } from '../equipment/auto-feeder.js';
+import { HEATER_TARGETS } from '../equipment/heater.js';
 import { MAX_LIGHT_PAR } from '../equipment/light.js';
 import { POWERHEAD_FLOW_RATES } from '../equipment/powerhead.js';
 import { swapFilter } from '../equipment/refit.js';
@@ -90,8 +91,7 @@ const schedule: Dial<DailySchedule> = {
 const ends = (steps: readonly number[]): readonly [number, number] => [Math.min(...steps), Math.max(...steps)];
 
 const DEVICES: { [D in DeviceId]: Dials<DeviceSettings[D]> } = {
-  // The target is a setpoint, not water: one past what water can be held at is a heater stuck on.
-  heater: { enabled: power, targetTemperature: within('target', '°C', [0, 100], celsius), wattage: within('wattage', 'W', [0, Infinity]) },
+  heater: { enabled: power, targetTemperature: within('target', '°C', HEATER_TARGETS, celsius), wattage: within('wattage', 'W', [0, Infinity]) },
   lid: { type: oneOf('type', Object.keys(LID_TRANSMISSION) as LidType[]) },
   ato: { enabled: power },
   filter: { enabled: power, type: oneOf('type', FILTER_TYPES) },
@@ -149,11 +149,11 @@ function turn(state: SimulationState, name: string, dials: object, was: object, 
 }
 
 /** The tank with what moved written into `place`, and on its log the line that says so. */
-function written({ state, transfers }: Acted, { changes, text }: Turn, altered: Alteration, place: (draft: SimulationState) => object): ActionResult {
+function written(acted: Acted, { changes, text }: Turn, altered: Alteration, place: (draft: SimulationState) => object): ActionResult {
   return done(
     {
-      transfers,
-      state: produce(state, (draft) => {
+      ...acted,
+      state: produce(acted.state, (draft) => {
         Object.assign(place(draft), Object.fromEntries(changes.map(({ setting, to }) => [setting, to])));
         draft.logs.push(createLog(draft.tick, 'user', 'info', text, altered));
       }),

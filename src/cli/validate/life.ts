@@ -2,7 +2,7 @@ import { alertLines, fishHardiness, oxygenEdge, type ColonySpecies, type FishSpe
 import { dayOf, type History } from '../../keeper/index.js';
 import type { ReadingId } from '../../readings/index.js';
 import { nonFinitePaths } from '../../leaves.js';
-import { keepTank, refusalsOf, tickOf, type Kept } from '../scenarios/run.js';
+import { faultsTold, keepTank, refusalsOf, tickOf, type Kept } from '../scenarios/run.js';
 import type { Setup } from '../scenarios/setups.js';
 
 /** A figure and the day of the run it was read on. */
@@ -51,10 +51,10 @@ export interface Lived {
   faults: string[];
 }
 
-/** What no run may leave, whatever its tank came to: a chore its keeper asked for and the tank would not take, or a figure off the number line. */
-export function faultsIn(name: string, kept: Pick<Kept, 'opened' | 'ended' | 'refusals'>): string[] {
+/** What no run may leave, whatever its tank came to: a chore its keeper asked for and the tank would not take, a stock taken past its bound, or a figure off the number line. */
+export function faultsIn(name: string, kept: Pick<Kept, 'opened' | 'ended' | 'refusals' | 'faults'>): string[] {
   const broken = nonFinitePaths(kept.ended);
-  return [...refusalsOf(name, kept), ...(broken.length === 0 ? [] : [`${name}: no finite number at ${broken.slice(0, 3).join(', ')}`])];
+  return [...refusalsOf(name, kept), ...faultsTold(name, kept), ...(broken.length === 0 ? [] : [`${name}: no finite number at ${broken.slice(0, 3).join(', ')}`])];
 }
 
 /** The fish of a tank at 14:00 of each day, by the tick. */

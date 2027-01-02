@@ -1,4 +1,4 @@
-import type { Acted } from '../core/acts.js';
+import type { Acted } from '../core/effects.js';
 import type { Environment, Equipment, SimulationState } from '../state.js';
 import type { HardscapeItemSpec } from '../equipment/hardscape.js';
 import type { PoweredDevice } from '../equipment/power.js';

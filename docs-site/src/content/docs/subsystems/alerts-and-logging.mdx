@@ -83,8 +83,9 @@ emitted per hour, and nothing is written unless something happened.
 | `scrub` | The scrub action, filed under its own channel |
 | `evaporation` · `nitrogen-cycle` · `gas-exchange` · `algae` | The alert lines, each under the system whose reading tripped |
 
-Severity has two values. Every alert line and every death is a `warning`;
-everything else is `info`.
+Severity has three values. Every alert line and every death is a `warning`, and
+every [fault](/concepts/the-tick/#a-fault) an `error`, filed under the cause of the
+transfer that fell short; everything else is `info`.
 
 ### The entry
 
@@ -92,7 +93,7 @@ everything else is `info`.
 |---|---|
 | `tick` | The hour it happened, which is what makes the log reconstructable |
 | `source` | The system that emitted it |
-| `severity` | `info` or `warning` |
+| `severity` | `info`, `warning` or `error` |
 | `message` | Free text, for humans only; `{0}`, `{1}`… stand for its quantities |
 | `quantities` | Present where a line states a volume, a temperature, a weight or a bloom's coverage, kept in litres, °C, grams and its 0–100 mass |
 | `event` | Present only on the moments a caller reacts to: every lifecycle one, a water change, a feeding, whatever a keeper sets or builds, and a device's power going and coming back |

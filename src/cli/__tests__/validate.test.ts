@@ -112,6 +112,7 @@ describe('a tank’s run graded', () => {
     opened,
     ended: opened,
     refusals: [],
+    faults: [],
     days,
     cells: Object.fromEntries(
       TABLE.map(({ id }) => [id, (cells[id] ?? days.map(() => [null, null])).map(([value, grade]): Cell => ({ value, grade } as Cell))])
@@ -160,10 +161,15 @@ describe('a tank’s run graded', () => {
     expect(faults({ plants_died: [[0, 'G'], [3, 'R']] }, died)).toEqual([expect.stringMatching(/0.4 or more of the starting plants left after deaths \(d15 1.00, d30 0.25\)/)]);
   });
 
-  it('fails on a chore the tank refused and a figure off the number line', () => {
+  it('fails on a chore the tank refused, a stock taken past its bound and a figure off the number line', () => {
     const ended = { ...opened, resources: { ...opened.resources, oxygen: NaN } };
+    const overheated = [30, 31].map((hour) => ({ resource: 'temperature' as const, delta: 40, cause: 'heater' as const, tick: opened.tick + hour }));
     const refusals = [{ tick: opened.tick, type: 'dose' as const, message: 'too much' }];
-    expect(faultsIn('nano', { opened, ended, refusals })).toEqual(['nano, day 1: dose refused: too much', expect.stringMatching(/no finite number at .*oxygen/)]);
+    expect(faultsIn('nano', { opened, ended, refusals, faults: overheated })).toEqual([
+      'nano, day 1: dose refused: too much',
+      'nano, day 2: No room for 40 °C of temp from heater, the first of 2 times',
+      expect.stringMatching(/no finite number at .*oxygen/),
+    ]);
   });
 });
 

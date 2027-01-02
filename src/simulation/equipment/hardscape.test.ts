@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { deltaOf } from '../tests/effects.js';
+import { deltaOf, movedBy } from '../tests/effects.js';
 import { produce } from 'immer';
 import {
   calciteDissolved,
@@ -19,7 +19,6 @@ import {
 } from './hardscape.js';
 import { calciteSaturation, freeCo2, getPh, totalCarbon } from '../core/carbonate.js';
 import { MW_CACO3, MW_CO2 } from '../core/chemistry.js';
-import { applyEffects } from '../core/effects.js';
 import { LITERS_PER_GALLON } from '../core/units.js';
 import { getDkh, getGhMass, getKhMass, getPpm, stockHeld } from '../resources/index.js';
 import type { SimulationState } from '../state.js';
@@ -293,7 +292,7 @@ describe('hardscapeUpdate', () => {
     const state = produce(tank(['driftwood', 'neutral_rock', 'driftwood']), (draft) => {
       draft.equipment.hardscape.items[0]!.tannins /= 3;
     });
-    const next = applyEffects(state, hardscapeUpdate(state));
+    const next = movedBy(state, hardscapeUpdate(state));
     expect(stockHeld(state, 'tannins') - stockHeld(next, 'tannins')).toBeCloseTo(-khDelta(state), 10);
 
     const [worn, rock, fresh] = next.equipment.hardscape.items.map(({ tannins }) => tannins);

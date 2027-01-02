@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { produce } from 'immer';
 import { createSimulation, type SimulationConfig } from '../create-simulation.js';
 import type { SimulationState } from '../state.js';
-import { applyEffects } from '../core/effects.js';
 import { boundCarbon, CO2_PER_DEGREE, getPh } from '../core/carbonate.js';
 import { filmVelocity } from '../core/film.js';
 import { co2Enhancement, co2PerLitreOfAir } from '../core/gases.js';
@@ -26,6 +25,7 @@ import {
   type GasHour,
 } from './gas-exchange.js';
 import { tankConditions, type Conditions } from '../conditions.js';
+import { movedBy } from '../tests/effects.js';
 
 const tank = (changes: Partial<SimulationState['resources']> = {}, config: Partial<SimulationConfig> = {}): SimulationState =>
   produce(createSimulation({ tankCapacity: 100, filter: { enabled: false }, ...config }), (draft) => {
@@ -133,7 +133,7 @@ describe('an hour under the air', () => {
 
 describe('surfaceExchange', () => {
   const crossed = (state: SimulationState, source: Record<Gas, number>, moving: Partial<Moving> = {}): SimulationState =>
-    applyEffects(state, surfaceExchange(state.resources, gasHours(state, { ...tankConditions(state), ...moving }), source));
+    movedBy(state, surfaceExchange(state.resources, gasHours(state, { ...tankConditions(state), ...moving }), source));
 
   it('moves nothing at saturation, and nothing in a dry tank', () => {
     const still = { oxygen: 0, co2: 0 };
@@ -160,7 +160,7 @@ describe('surfaceExchange', () => {
     const none = { oxygen: 0, co2: 0 };
     const open = gasHours(state, tankConditions(state));
     const sealed = { oxygen: { untouched: state.resources.oxygen, kept: 1 }, co2: { ...open.co2, rate: 0 } };
-    const after = applyEffects(spent, surfaceExchange(spent.resources, sealed, none)).resources;
+    const after = movedBy(spent, surfaceExchange(spent.resources, sealed, none)).resources;
     expect(after.co2 - co2).toBeGreaterThan(0.9 * CO2_PER_DEGREE);
     expect(after.co2 + boundCarbon(after.co2, getDkh(after.kh, water))).toBeCloseTo(co2 + boundCarbon(co2, getDkh(kh, water)), 9);
   });

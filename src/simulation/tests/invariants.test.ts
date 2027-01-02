@@ -2,12 +2,14 @@ import { beforeAll, describe, it, expect, vi } from 'vitest';
 import { produce } from 'immer';
 import { createSimulation } from '../create-simulation.js';
 import type { Fish, SimulationState } from '../state.js';
-import { runHour, openHour, tick } from '../tick.js';
+import * as engine from '../tick.js';
+import { openHour, type Hour } from '../tick.js';
 import { gasHours, gasSaturation, netSource, surfaceExchange } from '../systems/gas-exchange.js';
 import { CO2_MASS_RATE } from '../equipment/co2-generator.js';
 import { loseFlora } from '../systems/flora.js';
 import { disturbBed, rescape, swapFilter } from '../equipment/refit.js';
-import { applyAction, type Action, type ActionResult, type ActionType } from '../actions/index.js';
+import * as actions from '../actions/index.js';
+import type { Action, ActionResult, ActionType } from '../actions/index.js';
 import { CAUSES, type Cause } from '../core/causes.js';
 import type { Effect } from '../core/effects.js';
 import { createHardscapeItem } from '../equipment/hardscape.js';
@@ -73,6 +75,22 @@ vi.mock('../systems/gas-exchange.js', async (original) => {
   const actual = await original<typeof GasExchange>();
   return { ...actual, gasHours: (tank: SimulationState, conditions: Conditions): GasExchange.GasHours => underAir(tank, actual.gasHours(tank, conditions)) };
 });
+
+/** An hour that took no stock past its bounds. */
+function runHour(state: SimulationState): Hour {
+  const hour = engine.runHour(state);
+  expect(hour.faults).toEqual([]);
+  return hour;
+}
+
+/** An act that took none past them either. */
+function applyAction(state: SimulationState, action: Action): ActionResult {
+  const result = actions.applyAction(state, action);
+  expect(result.faults).toEqual([]);
+  return result;
+}
+
+const tick = (state: SimulationState): SimulationState => engine.raiseAlerts(runHour(state).end);
 
 function run(state: SimulationState, hours: number): SimulationState {
   let running = state;
@@ -1538,7 +1556,8 @@ describe('everything a keeper does', () => {
     layBed: ({ equipment }) => ({ bed: equipment.substrate.type === 'gravel' ? 'aqua_soil' : 'gravel' }),
   };
   const TYPES = Object.keys(ACTS) as ActionType[];
-  const act = (state: SimulationState, type: ActionType): ActionResult => applyAction(state, { type, ...ACTS[type](state) } as Action);
+  const asked = (state: SimulationState, type: ActionType): Action => ({ type, ...ACTS[type](state) }) as Action;
+  const act = (state: SimulationState, type: ActionType): ActionResult => applyAction(state, asked(state, type));
 
   const ELEMENTS_HELD = ['carbon', ...NUTRIENTS] as const;
   type Content = Record<(typeof ELEMENTS_HELD)[number], number>;
@@ -1612,13 +1631,16 @@ describe('everything a keeper does', () => {
     balances(before, result);
   });
 
-  it.each(['waterChange', 'topOff'] as const)('%s throws on a tap no keeper could set, where it would leave water no tank can hold', (type) => {
+  it.each(['waterChange', 'topOff'] as const)('%s on a tap no keeper could set stops at the hottest water there is, its books the tank’s', (type) => {
     const { max } = STOCKS.temperature.bounds;
     const scalding = produce(full(), (draft) => {
       draft.resources.temperature = max - 1;
       draft.environment.tapWaterTemperature = 2 * max;
     });
-    expect(() => act(scalding, type)).toThrow(RangeError);
+    const result = actions.applyAction(scalding, asked(scalding, type));
+    expect(result.faults).toEqual([expect.objectContaining({ resource: 'temperature', cause: 'keeper', part: type })]);
+    expect(result.state.resources.temperature).toBe(max);
+    balances(scalding, result);
   });
 
   it.each(TYPES)('%s changes what the tank holds of each element by what crosses its glass', (type) => {

@@ -6,7 +6,7 @@ import { produce } from 'immer';
 import { conditionsUnder, lampLight, type Conditions } from './conditions.js';
 import type { SimulationState } from './state.js';
 import type { Booked, Opened, System } from './system.js';
-import { applyEffects, type Effect } from './core/effects.js';
+import { andThen, applyEffects, unmoved, type Effect, type Fault } from './core/effects.js';
 import { consistentHour } from './core/kinetics.js';
 import { getHourOfDay } from './core/clock.js';
 import { temperatureDrift } from './systems/temperature-drift.js';
@@ -25,12 +25,8 @@ import type { LivestockProcessingResult, LivestockResponse, OpenLivestock } from
 import { processBodies, type BodiesProcessingResult } from './livestock/bodies.js';
 import { checkAlerts } from './alerts/index.js';
 
-/** `effects` applied to the tank and written in its books: the one place the hour does either. */
-const book = (tank: Booked, effects: readonly Effect[]): Booked => ({
-  ...tank,
-  state: applyEffects(tank.state, effects),
-  transfers: [...tank.transfers, ...effects],
-});
+/** `effects` applied to the tank and what landed of them written in its books: the one place the hour does either. */
+const book = (tank: Booked, effects: readonly Effect[]): Booked => ({ ...tank, ...andThen(tank, (state) => applyEffects(state, effects)) });
 
 /** `effects` booked, but for what moves a gas, which is held. */
 function land(tank: Booked, effects: readonly Effect[]): Booked {
@@ -70,7 +66,7 @@ export function openHour(state: SimulationState): Opened {
   const advanced = { ...state, tick: state.tick + 1 };
   const lamp = lampLight(advanced);
   const clocked = produce(advanced, (draft) => void (draft.lightByHour[getHourOfDay(draft)] = lamp.par));
-  const afterRoom = book({ state: clocked, held: [], transfers: [] }, [...temperatureDrift(clocked), ...evaporation(clocked)]);
+  const afterRoom = book({ ...unmoved(clocked), held: [] }, [...temperatureDrift(clocked), ...evaporation(clocked)]);
   const afterTopOff = book(afterRoom, atoUpdate(afterRoom.state));
   const tank = moveOn(afterTopOff, processEquipment(afterTopOff.state));
   const conditions = conditionsUnder(lamp, tank.state);
@@ -154,8 +150,10 @@ export interface Hour {
   /** mg/L the equipment, the living and the microbes put in each gas, net of what they took out: all the air answers. */
   source: Record<Gas, number>;
   bodies: BodiesProcessingResult;
-  /** Every effect the hour applied, in the order it did, each with its cause. */
-  transfers: Effect[];
+  /** Every move of a stock that landed, in the order it did, each with its cause. */
+  transfers: readonly Effect[];
+  /** What the hour asked of a stock past its bound, which did not land. Each is an error on the log of `end`, and the tank runs on. */
+  faults: readonly Fault[];
   /** The tank the hour leaves, each device its outage ends for running again in the next. */
   end: SimulationState;
 }
@@ -168,7 +166,7 @@ export interface Hour {
 function closeHour(
   { conditions, air }: Opened,
   { ready, afterBreath, ...response }: Balance
-): Pick<Hour, 'flora' | 'livestock' | 'source' | 'bodies' | 'transfers' | 'end'> {
+): Pick<Hour, 'flora' | 'livestock' | 'source' | 'bodies' | 'transfers' | 'faults' | 'end'> {
   const afterWork = land(afterBreath, response.microbes.effects);
   const afterMicrobes = moveOn(afterWork, groups.microbes.close(afterWork.state, ready.microbes, response.microbes));
   const grown = groups.flora.close(afterMicrobes.state, ready.flora, response.flora);
@@ -178,8 +176,8 @@ function closeHour(
   const source = netSource(afterLivestock.held);
   const afterAir = release(afterLivestock, surfaceExchange(afterLivestock.state.resources, air, source));
   const bodies = processBodies(afterAir.state, conditions);
-  const { state, transfers } = book({ ...afterAir, state: bodies.state }, bodies.effects);
-  return { flora: grown, livestock: lived, source, bodies, transfers, end: endOutages(state) };
+  const { state, transfers, faults } = book({ ...afterAir, state: bodies.state }, bodies.effects);
+  return { flora: grown, livestock: lived, source, bodies, transfers, faults, end: endOutages(state) };
 }
 
 /** One hour, run without its alerts: opened, balanced and closed. */

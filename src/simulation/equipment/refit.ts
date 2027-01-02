@@ -1,7 +1,8 @@
 /** Opening a tank up: the bed relaid or stirred, the filter and its media changed, the scape moved, and what goes out with each. */
 
 import { produce } from 'immer';
-import { andThen, book, moveBy, moveTo, unmoved, type Acted, type Amounts, type MovingAct } from '../core/acts.js';
+import { book, moveBy, moveTo, type Amounts, type MovingAct } from '../core/acts.js';
+import { andThen, unmoved, type Acted } from '../core/effects.js';
 import { calculateFloorArea } from '../core/geometry.js';
 import { NO_ORGANICS, scaleOrganics } from '../core/organics.js';
 import { sum } from '../core/sum.js';
@@ -65,11 +66,11 @@ export function openMedia(state: SimulationState, act: MovingAct, taken: { biofi
  */
 export function swapFilter(state: SimulationState, type: FilterType): Acted {
   if (state.equipment.filter.type === type) return unmoved(state);
-  const { state: opened, transfers } = openMedia(state, 'setDevice', { biofilm: 1, debris: 1 });
-  const fitted = produce(opened, (draft) => {
+  const opened = openMedia(state, 'setDevice', { biofilm: 1, debris: 1 });
+  const fitted = produce(opened.state, (draft) => {
     draft.equipment.filter.type = type;
   });
-  return { state: fitted, transfers };
+  return { ...opened, state: fitted };
 }
 
 /**
@@ -98,7 +99,7 @@ export function placeHardscape(state: SimulationState, item: HardscapeItem): Act
   const placed = produce(state, (draft) => {
     draft.equipment.hardscape.items.push(item);
   });
-  return { state: placed, transfers: book('placeHardscape', 'tannins', tanninsIn([item])) };
+  return { ...unmoved(placed), transfers: book('placeHardscape', 'tannins', tanninsIn([item])) };
 }
 
 /**
@@ -122,7 +123,7 @@ export function liftHardscape(state: SimulationState, ids: readonly string[], ac
       (i) => !ids.includes(i.id)
     );
   });
-  const out = { state: bared, transfers: book(act, 'tannins', -tanninsIn(lifted)) };
+  const out = { ...unmoved(bared), transfers: book(act, 'tannins', -tanninsIn(lifted)) };
   const scraped = andThen(out, () => moveTo(act, bared, thinned(state, 'surface', kept)));
   const { hardscapeSlots } = state.tank;
   return hardscapeSlots > 0 ? andThen(scraped, (left) => disturbBed(left, act, lifted.length / hardscapeSlots)) : scraped;
@@ -137,9 +138,11 @@ export function resetHardscape(state: SimulationState): Acted {
   if (items.length === 0) return unmoved(state);
   const fresh = items.map((i) => createHardscapeItem(i.id, i.type));
   return andThen(liftHardscape(state, items.map((i) => i.id), 'resetHardscape'), (lifted) => ({
-    state: produce(lifted, (draft) => {
-      draft.equipment.hardscape.items = fresh;
-    }),
+    ...unmoved(
+      produce(lifted, (draft) => {
+        draft.equipment.hardscape.items = fresh;
+      })
+    ),
     transfers: book('resetHardscape', 'tannins', tanninsIn(fresh)),
   }));
 }

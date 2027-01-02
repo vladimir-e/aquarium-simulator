@@ -4,9 +4,9 @@ import { calculateEvaporation, evaporation, LID_TRANSMISSION } from './evaporati
 import { createSimulation, type SimulationConfig } from '../create-simulation.js';
 import type { LidType, SimulationState } from '../state.js';
 import { totalCarbon } from '../core/carbonate.js';
-import { applyEffects } from '../core/effects.js';
 import { calculateWaterSurface } from '../core/geometry.js';
 import { getDgh, getDkh, getKhMass } from '../resources/helpers.js';
+import { movedBy } from '../tests/effects.js';
 
 const LIDS: LidType[] = ['none', 'mesh', 'full', 'sealed'];
 
@@ -54,7 +54,7 @@ describe('evaporation', () => {
   it('takes pure water: every solute and the oxygen stay, and concentrate', () => {
     const before = tank();
     const { resources: b } = before;
-    const { resources: a } = applyEffects(before, evaporation(before));
+    const { resources: a } = movedBy(before, evaporation(before));
     const shrink = b.water / a.water;
 
     expect(shrink).toBeGreaterThan(1);
@@ -74,7 +74,7 @@ describe('evaporation', () => {
       Object.assign(resources, { co2, kh: getKhMass(dkh, resources.water) });
     });
     const carbon = ({ resources: r }: SimulationState): number => totalCarbon(r.co2, getDkh(r.kh, r.water)) * r.water;
-    const after = applyEffects(before, evaporation(before));
+    const after = movedBy(before, evaporation(before));
 
     expect(after.resources.water).toBeLessThan(before.resources.water);
     expect(carbon(after) / carbon(before)).toBeCloseTo(1, 10);
@@ -84,7 +84,7 @@ describe('evaporation', () => {
     const holding = (water: number): SimulationState => produce(tank(), (draft) => void (draft.resources.water = water));
     expect(evaporation(holding(0))).toHaveLength(0);
     expect(evaporation(tank({ lid: { type: 'sealed' } }))).toHaveLength(0);
-    const { resources } = applyEffects(holding(1e-6), evaporation(holding(1e-6)));
+    const { resources } = movedBy(holding(1e-6), evaporation(holding(1e-6)));
     expect(resources.water).toBe(0);
     expect(Number.isFinite(resources.oxygen + resources.co2)).toBe(true);
   });

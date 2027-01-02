@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { produce } from 'immer';
-import { STOCKS } from '../resources/index.js';
+import { stockHeld, STOCKS } from '../resources/index.js';
 import { createSimulation } from '../create-simulation.js';
 import { LEAN } from '../tests/organics.js';
 import { moveBy, moveTo } from './acts.js';
@@ -21,13 +21,25 @@ describe('what an act moves', () => {
     expect(moveTo('feed', tank, { waste: atRecipe(2), nitrate: 0 }).transfers).toEqual([]);
   });
 
-  it('throws past a bound of its stock, and is trimmed where rounding alone put it there', () => {
+  it('stops at a bound of its stock and hands back the rest, and is trimmed where rounding alone put it there', () => {
     const { max } = STOCKS.temperature.bounds;
-    expect(() => moveTo('topOff', tank, { temperature: max + 1 })).toThrow(RangeError);
-    expect(() => moveTo('topOff', tank, { water: 51 })).toThrow(RangeError);
-    expect(() => moveBy('dose', tank, { nitrate: -1 })).toThrow(RangeError);
-    expect(() => moveBy('feed', tank, { waste: atRecipe(-3) })).toThrow(RangeError);
-    expect(moveTo('topOff', tank, { temperature: max * (1 + 1e-15) }).state.resources.temperature).toBe(max);
-    expect(moveBy('feed', tank, { waste: atRecipe(-2 * (1 + 1e-15)) }).state.resources.waste).toEqual(NO_ORGANICS);
+    const past = [
+      moveTo('topOff', tank, { temperature: max + 1 }),
+      moveTo('topOff', tank, { water: 51 }),
+      moveBy('dose', tank, { nitrate: -1 }),
+      moveBy('feed', tank, { waste: atRecipe(-3) }),
+    ];
+    expect(past.map(({ faults }) => faults.map(({ resource, cause, part, delta }) => [resource, cause, part, typeof delta === 'number' ? delta : delta.grams]))).toEqual([
+      [['temperature', 'keeper', 'topOff', 1]],
+      [['water', 'keeper', 'topOff', 1]],
+      [['nitrate', 'keeper', 'dose', -1]],
+      [['waste', 'keeper', 'feed', -1]],
+    ]);
+    expect(past.map(({ state }, i) => stockHeld(state, (['temperature', 'water', 'nitrate', 'waste'] as const)[i]!))).toEqual([max, 50, 0, NO_ORGANICS]);
+
+    const trimmed = moveTo('topOff', tank, { temperature: max * (1 + 1e-15) });
+    expect([trimmed.state.resources.temperature, trimmed.faults]).toEqual([max, []]);
+    const emptied = moveBy('feed', tank, { waste: atRecipe(-2 * (1 + 1e-15)) });
+    expect([emptied.state.resources.waste, emptied.faults]).toEqual([NO_ORGANICS, []]);
   });
 });

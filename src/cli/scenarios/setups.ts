@@ -49,16 +49,20 @@ export const stockingOf = ({ life }: Recipe): Recipe['life'] => life.filter(({ a
 /** The tank new, with everything its life ever puts in it there at once. */
 const stockedAtOnce = (recipe: Recipe): Grown =>
   stockingOf(recipe).reduce<Grown>(
-    ({ state, refusals }, { action }) => {
-      const { state: next, message, outcome } = doChore(state, action);
-      return { state: next, refusals: outcome === 'refused' ? [...refusals, { tick: 0, type: action.type, message }] : refusals };
+    ({ state, refusals, faults }, { action }) => {
+      const done = doChore(state, action);
+      return {
+        state: done.state,
+        refusals: done.outcome === 'refused' ? [...refusals, { tick: 0, type: action.type, message: done.message }] : refusals,
+        faults: [...faults, ...done.faults.map((fault) => ({ ...fault, tick: 1 }))],
+      };
     },
-    { state: emptyTank(recipe), refusals: [] }
+    { state: emptyTank(recipe), refusals: [], faults: [] }
   );
 
 export function openTank({ recipe, uncycled, befalls = (tank): SimulationState => tank }: Setup): Grown {
-  const { state, refusals } = uncycled ? stockedAtOnce(recipe) : openGrown(recipe);
-  return { state: befalls(state), refusals };
+  const { state, ...grown } = uncycled ? stockedAtOnce(recipe) : openGrown(recipe);
+  return { ...grown, state: befalls(state) };
 }
 
 const shifted = (schedule: Schedule, days: number): Schedule =>

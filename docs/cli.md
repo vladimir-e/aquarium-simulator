@@ -4,7 +4,7 @@
 
 ## Presets
 
-`npm run presets` grows every recipe — the presets, and the scenarios' own tanks — from an empty tank to its age and saves it, in about half a minute. Each is stamped with its recipe and the state version, and `src/presets/grown.stamp` holds one hash of the sources they were all grown under; a tank that grows as it was saved is left as it is. `npm run presets:check` grows them all again and fails if one no longer matches; two builds of Node may differ in a float's last bits, so it lets a part in a billion go. Either fails on a life that asks for a chore its tank refuses. Both take recipe ids: `npm run presets -- community hot`.
+`npm run presets` grows every recipe — the presets, and the scenarios' own tanks — from an empty tank to its age and saves it, in about half a minute. Each is stamped with its recipe and the state version, and `src/presets/grown.stamp` holds one hash of the sources they were all grown under; a tank that grows as it was saved is left as it is. `npm run presets:check` grows them all again and fails if one no longer matches; two builds of Node may differ in a float's last bits, so it lets a part in a billion go. Either fails on a life that asks for a chore its tank refuses, or that takes a stock past its bound. Both take recipe ids: `npm run presets -- community hot`.
 
 Run it after any edit to the engine, the readings, the keeper or the presets, and commit what it saves: the unit tests fail until it is run. Name no recipe then, as only a run of them all writes the sources' hash. A merge conflict in that file or in a saved tank is resolved by running it again.
 
@@ -16,7 +16,7 @@ Run it after any edit to the engine, the readings, the keeper or the presets, an
 - **Scenario tanks** — the tanks grown for the table below that are no preset, the same way at days 15, 30 and 90, on the bands the table holds them to.
 - **Stories** — a tank, a keeper, and what must happen to it, each check printed true or false with what was seen. False fails.
 
-A reading or a single check of a story can be marked open, with the question it leaves and how far it is excused. It is listed at the end and fails nothing while it stays inside that; past it, or once it holds, it fails, and a marker on a check that holds is to be removed. The rest of its case is held as ever. A chore the tank refuses, a figure that isn't finite, or a case that throws or runs past three minutes fails by name, and the others still report.
+A reading or a single check of a story can be marked open, with the question it leaves and how far it is excused. It is listed at the end and fails nothing while it stays inside that; past it, or once it holds, it fails, and a marker on a check that holds is to be removed. The rest of its case is held as ever. A chore the tank refuses, a stock taken past its bound, a figure that isn't finite, or a case that throws or runs past ten minutes fails by name, and the others still report.
 
 ```bash
 npm run validate                                   # every case
