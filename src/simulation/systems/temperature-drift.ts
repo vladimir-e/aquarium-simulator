@@ -41,9 +41,7 @@ export function ambientTemperature(state: SimulationState): number {
   return Math.max(min, Math.min(max, room + LIGHT_WARMING_PER_PAR * getLightOutput(state.equipment.light, hour)));
 }
 
-/**
- * Calculates the temperature drift toward room temperature for one tick (1 hour).
- */
+/** °C the water moves toward the room in an hour, and no further than it. */
 export function calculateTemperatureDrift(waterTemp: number, roomTemp: number, waterVolume: number): number {
   const deltaT = waterTemp - roomTemp;
 
@@ -53,7 +51,6 @@ export function calculateTemperatureDrift(waterTemp: number, roomTemp: number, w
 
   const coolingRate = COOLING_COEFFICIENT * Math.abs(deltaT) * volumeScale(waterVolume);
 
-  // Drift toward room temp, but don't overshoot
   const drift = -Math.sign(deltaT) * Math.min(Math.abs(deltaT), coolingRate);
 
   return drift;

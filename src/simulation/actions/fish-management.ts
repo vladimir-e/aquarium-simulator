@@ -158,7 +158,6 @@ export function removeFish(
 ): Handled {
   const { fishId } = action;
 
-  // Find the fish
   const fishIndex = state.fish.findIndex((f) => f.id === fishId);
   if (fishIndex === -1) {
     return refused(state, 'Fish not found');

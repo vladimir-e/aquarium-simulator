@@ -11,7 +11,6 @@ export function topOff(state: SimulationState): Handled {
   const { capacity } = state.tank;
   const waterLevel = state.resources.water;
 
-  // Already at capacity, no action needed
   if (waterLevel >= capacity) {
     return idle(state, `Water already at capacity (${capacity}L)`);
   }

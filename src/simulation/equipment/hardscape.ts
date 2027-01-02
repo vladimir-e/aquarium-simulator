@@ -1,8 +1,8 @@
 /**
  * Hardscape equipment: surface for the biofilm, and what each piece does to
  * the water's hardness. A calcite rock dissolves as far as the water has room
- * for calcite, and grows past that. Driftwood leaches tannic acid, a weak one, that spends KH
- * until its tannins run out or the water is as acid as they are.
+ * for calcite, and grows past that. Driftwood leaches tannic acid, a weak one,
+ * that spends KH until its tannins run out or the water is as acid as they are.
  */
 
 import type { Effect } from '../core/effects.js';
@@ -31,7 +31,6 @@ export interface HardscapeItem {
 }
 
 export interface Hardscape {
-  /** Array of hardscape items in the tank */
   items: HardscapeItem[];
 }
 
@@ -69,16 +68,11 @@ export function createHardscapeItem(id: string, type: HardscapeType): HardscapeI
   return { id, type, tannins: HARDSCAPE_TANNINS[type] };
 }
 
-/**
- * Get bacteria surface area for a hardscape type (cm²).
- */
 export function getHardscapeSurface(type: HardscapeType): number {
   return HARDSCAPE_SURFACE[type];
 }
 
-/**
- * Calculate total bacteria surface from all hardscape items.
- */
+/** cm² */
 export function calculateHardscapeTotalSurface(items: HardscapeItem[]): number {
   return items.reduce((total, item) => {
     return total + getHardscapeSurface(item.type);

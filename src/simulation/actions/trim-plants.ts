@@ -1,8 +1,3 @@
-/**
- * Trim plants action - reduces plant size, either a single plant (when `plantId` is set)
- * or every plant above `targetSize` in bulk — of one family when `familyId` is set.
- */
-
 import { produce } from 'immer';
 import type { Plant, SimulationState } from '../state.js';
 import { PLANT_SPECIES_DATA } from '../plants/species.js';
@@ -29,13 +24,9 @@ export function canTrimPlants(state: SimulationState, scope: TrimScope): boolean
 }
 
 /**
- * Trim plants action.
- *
- * If `action.plantId` is set, trims only that plant down to `targetSize` (no-op if
- * the plant is missing or already at/below target). Otherwise, reduces every plant
- * above `targetSize` to the target — every plant of `action.familyId` when that is
- * set. Trimmed material exits the system, its reserve and stores with it — the
- * waste pool is untouched. A target under `MIN_PLANTABLE_SIZE` is refused.
+ * Cuts one plant down to `targetSize`, or every plant over it, of one family
+ * where `familyId` names it. What is cut leaves the tank, its reserve and stores
+ * with it, and none of it is waste.
  */
 export function trimPlants(state: SimulationState, action: TrimPlantsAction): Handled {
   const { targetSize, plantId, familyId } = action;
@@ -102,7 +93,6 @@ function trimSingle(
 
   const newState = produce(state, (draft) => {
     const target = draft.plants.find((p) => p.id === plantId);
-    // Guarded above; the find on the draft cannot realistically miss, but be defensive.
     if (!target) return;
     trimTo(target, targetSize);
     draft.logs.push(

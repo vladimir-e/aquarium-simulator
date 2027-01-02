@@ -56,9 +56,6 @@ export function applyAction(state: SimulationState, action: Action): ActionResul
 }
 
 function dispatch(state: SimulationState, action: Action): Handled {
-  // Note: When adding new action types:
-  // 1. Add the type to ActionType in types.ts
-  // 2. Add a case here - TypeScript will error if missing
   switch (action.type) {
     case 'topOff':
       return topOff(state);

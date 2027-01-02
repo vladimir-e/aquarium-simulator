@@ -68,8 +68,8 @@ export const GROWTH_FORMS: Record<GrowthForm, GrowthFormData> = {
 };
 
 /**
- * Nutrient demand tier. Scales both a plant's uptake and its half-saturation,
- * per nutrient.
+ * How rich the water has to be for a plant to feed at its full pace: scales its
+ * half-saturation, per nutrient. What its tissue needs is the same in every tier.
  */
 export type NutrientDemand = 'low' | 'medium' | 'high';
 
@@ -92,7 +92,6 @@ export interface PlantSpeciesData {
   bicarbonateAffinity: number;
   /** Relative growth rate: the pace its leaf fixes carbon at, and through `UPKEEP_EXPONENT` what it owes. */
   growthRate: number;
-  /** Nutrient demand tier */
   nutrientDemand: NutrientDemand;
   /** How one unit of the species is built — see {@link GROWTH_FORMS}. */
   growthForm: GrowthForm;

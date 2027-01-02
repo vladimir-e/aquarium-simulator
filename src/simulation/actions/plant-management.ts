@@ -59,7 +59,6 @@ export function canAddPlant(state: SimulationState, species: PlantSpecies): bool
 export function addPlant(state: SimulationState, action: AddPlantAction): Handled {
   const { species, initialSize = DEFAULT_PLANT_SIZE } = action;
 
-  // Validate species
   if (!Object.hasOwn(PLANT_SPECIES_DATA, species)) {
     return refused(state, `Unknown plant species: ${species}`);
   }
@@ -101,7 +100,6 @@ export function removePlant(
 ): Handled {
   const { plantId } = action;
 
-  // Find the plant
   const plantIndex = state.plants.findIndex((p) => p.id === plantId);
   if (plantIndex === -1) {
     return refused(state, 'Plant not found');

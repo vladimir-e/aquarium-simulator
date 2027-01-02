@@ -15,7 +15,9 @@ import { autoFeederUpdate } from './auto-feeder.js';
 /**
  * The CO₂ the bicarbonate gives up to the acid of the bed and the wood, less
  * what it takes to dissolve the rock: the KH these moved is protons', so the
- * carbon it stood for stays in the water.
+ * carbon it stood for stays in the water. It answers for the `effects` handed
+ * to it and no others, so whatever moves KH here has to be among them; what
+ * moves it later in the hour is answered by `surfaceExchange`.
  */
 function bicarbonateFreed({ resources: { co2, kh, water } }: SimulationState, effects: readonly Effect[]): Effect[] {
   const moved = sum(effects.flatMap((effect) => (effect.resource === 'kh' ? [effect.delta] : [])));

@@ -1,7 +1,4 @@
-/**
- * Logging utilities for the simulation.
- * Provides types and helpers for creating log entries.
- */
+/** What a line of the log holds, and how it is written and read. */
 
 import type { Alteration } from '../actions/types.js';
 import type { Death } from './deaths.js';
@@ -35,11 +32,9 @@ export type LogQuantity =
   | { kind: 'coverage'; percent: number };
 
 interface LogLine {
-  /** Simulation tick when event occurred */
   tick: number;
-  /** System/component emitting event (e.g., 'user', 'heater', 'evaporation') */
+  /** What wrote it: 'user', 'simulation', the system an alert reads, or a fault's cause. */
   source: string;
-  /** Severity level */
   severity: LogSeverity;
   /** Human-readable description; `{0}`, `{1}`… stand for its `quantities` — read it through `logText`. */
   message: string;
@@ -104,9 +99,6 @@ export function logText(
   return message.replace(/\{(\d+)\}/g, (_, index: string) => format(quantities[Number(index)]));
 }
 
-/**
- * Creates a log entry with the current tick from state.
- */
 export function createLog(
   tick: number,
   source: string,

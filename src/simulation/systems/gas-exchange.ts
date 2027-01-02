@@ -176,8 +176,8 @@ export const netSource = (effects: readonly Effect[]): Record<Gas, number> => {
  * What crosses the surface over the hour the gases opened on, `hours`, whose
  * other processes move `source` of each, and the CO₂ the water's own
  * bicarbonate gives up or takes back over it. Whatever has moved the KH since
- * the hour opened moved protons and no carbon, so acid turns bicarbonate into
- * CO₂.
+ * those gases were read, the equipment landed, moved protons and no carbon, so
+ * acid turns bicarbonate into CO₂.
  */
 export function surfaceExchange(
   { water, oxygen, co2, kh }: Pick<Resources, 'water' | 'oxygen' | 'co2' | 'kh'>,

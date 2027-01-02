@@ -54,9 +54,9 @@ export const NUTRIENT_HALF_SATURATION: FormVector = {
 };
 
 /**
- * Share of a full-demand plant's need, per nutrient, for each species tier:
- * it scales the half-saturation of every form that nutrient comes in, so a
- * lean species makes do on thinner water.
+ * Each tier's half-saturation as a share of a full-demand plant's, per
+ * nutrient, in every form that nutrient comes in: a lean species feeds as well
+ * on thinner water.
  */
 export const NUTRIENT_DEMAND: Record<NutrientDemand, NutrientVector> = {
   low: { nitrate: 0.3, phosphate: 0.3, potassium: 0.05, iron: 0.05 },
@@ -78,7 +78,7 @@ export const GH_HALF_SATURATION = 1;
 /** mg of each form that carries a mg of its nutrient as the recipe counts it: ammonia holds nitrate's nitrogen at their weights' ratio. */
 const FORM_MASS: Readonly<FormVector> = mapForms((f) => STOCKS[f].nutrient.per);
 
-/** Share of a full-demand plant's need this species has, per nutrient. */
+/** Its tier's `NUTRIENT_DEMAND`. */
 export function speciesDemand(species: PlantSpecies): NutrientVector {
   return NUTRIENT_DEMAND[PLANT_SPECIES_DATA[species].nutrientDemand];
 }

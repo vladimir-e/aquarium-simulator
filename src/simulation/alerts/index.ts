@@ -1,7 +1,4 @@
-/**
- * Alerts registry.
- * Central place to register all alerts that are checked after effects are applied.
- */
+/** Every alert, checked on the tank an hour leaves. */
 
 import type { Alert } from './types.js';
 import type { LogEntry } from '../core/logging.js';
@@ -31,7 +28,6 @@ export { lowOxygenAlert } from './low-oxygen.js';
 export { highCo2Alert } from './high-co2.js';
 export { deadBodyAlert, BODY_LINE } from './dead-body.js';
 
-/** All alerts checked after effects are applied */
 export const alerts: Alert[] = [
   waterLevelAlert,
   ...bloomAlerts,
@@ -43,26 +39,16 @@ export const alerts: Alert[] = [
   deadBodyAlert,
 ];
 
-/**
- * Result of checking all alerts.
- */
 export interface CheckAlertsResult {
-  /** Log entries to add */
   logs: LogEntry[];
-  /** Updated alert state */
   alertState: AlertState;
 }
 
-/**
- * Check all alerts and return logs and updated alert state.
- */
 export function checkAlerts(state: SimulationState): CheckAlertsResult {
   const results = alerts.map((alert) => alert.check(state));
 
-  // Collect all logs
   const logs = results.map((r) => r.log).filter((log): log is LogEntry => log !== null);
 
-  // Merge all alertState updates
   const alertState: AlertState = {
     ...state.alertState,
     ...results.reduce((acc, r) => ({ ...acc, ...r.alertState }), {}),
