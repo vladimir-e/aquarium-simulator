@@ -1,8 +1,7 @@
 /** What has died in a tank since its first day, counted and told as it dies. */
 
 import type { SimulationState } from '../state.js';
-import type { FishHarm } from '../systems/fish-health.js';
-import type { PlantHarm } from '../systems/flora-vitality.js';
+import type { Toxin } from '../livestock/toxins.js';
 import { createLog, measured, type LogEntry, type LogText } from './logging.js';
 
 /** What dies as one: a fish, a colony whole, a plant unit, and a bloom there was any of to see. */
@@ -14,6 +13,21 @@ export interface Deaths {
   /** The tick of the latest; null while there has been none. */
   last: number | null;
 }
+
+/** What the water does an animal harm by. */
+export type WaterHarm = 'ph' | 'gh' | 'shell' | 'oxygen' | Toxin;
+
+/** What every animal is harmed by. */
+export type AnimalHarm = WaterHarm | 'temperature' | 'starvation' | 'waterLevel' | 'flow';
+
+/** What a fish is harmed by. */
+export type FishHarm = AnimalHarm | 'age';
+
+/** What a plant and a bloom are both harmed by. */
+export type FloraHarm = 'starvation' | 'ph' | 'nutrients';
+
+/** What a plant is harmed by. */
+export type PlantHarm = FloraHarm | 'light' | 'gh' | 'nitrate';
 
 /** What costs an organism condition. */
 export type Harm = FishHarm | PlantHarm;

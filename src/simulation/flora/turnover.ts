@@ -5,7 +5,7 @@
  */
 
 import type { Plant, SimulationState } from '../state.js';
-import { recordDeath } from '../core/deaths.js';
+import { recordDeath, type FloraHarm, type PlantHarm } from '../core/deaths.js';
 import type { LoneCause } from '../core/causes.js';
 import { movedOrganics, type Effect } from '../core/effects.js';
 import { coverage, createLog, measured, type LogEntry } from '../core/logging.js';
@@ -15,7 +15,7 @@ import { createOffshoot, offshootStructure } from '../plants/create-plant.js';
 import { growthFormOf, PLANT_SPECIES_DATA } from '../plants/species.js';
 import { loseFlora, type FloraLoss } from '../systems/flora.js';
 import { buyOffshoot, type FloraStep } from '../systems/flora-budget.js';
-import { computeBloomVitality, computePlantVitality, type FloraHarm, type FloraWater, type PlantHarm } from '../systems/flora-vitality.js';
+import { computeBloomVitality, computePlantVitality, type FloraWater } from '../systems/flora-vitality.js';
 import { worstHarm, type VitalityResult } from '../systems/vitality.js';
 import type { OpenBloom, OpenPlant } from './feeding.js';
 

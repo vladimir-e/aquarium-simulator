@@ -11,6 +11,7 @@
 import type { AlgaeState, Plant, Resources } from '../state.js';
 import type { AlgaeTraits } from '../algae/traits.js';
 import { getPh, inorganicCarbon, usableCarbon, type InorganicCarbon } from '../core/carbonate.js';
+import type { FloraHarm, PlantHarm } from '../core/deaths.js';
 import { monodFactor } from '../core/kinetics.js';
 import type { PlantLight } from '../plants/canopy.js';
 import { getCo2HalfSaturation, PLANT_SPECIES_DATA, plantTraits } from '../plants/species.js';
@@ -104,12 +105,6 @@ export interface FloraExposure extends Pick<FloraWater, 'ph' | 'carbon'> {
   /** Free CO₂ (mg/L) it fixes at half rate on. */
   co2HalfSaturation: number;
 }
-
-/** What a plant and a bloom are both harmed by. */
-export type FloraHarm = 'starvation' | 'ph' | 'nutrients';
-
-/** What a plant is harmed by. */
-export type PlantHarm = FloraHarm | 'light' | 'gh' | 'nitrate';
 
 /** The harms both have, unhardened. */
 export function floraStressors(exposure: FloraExposure): VitalityFactor<FloraHarm>[] {

@@ -7,12 +7,12 @@
  */
 
 import type { Clutch, Fish } from '../state.js';
-import type { DeathCause } from '../core/deaths.js';
+import type { DeathCause, FishHarm } from '../core/deaths.js';
 import { addOrganics, portion, type Organics } from '../core/organics.js';
 import type { AnimalTank } from '../systems/animal-health.js';
 import { clutchOrganics } from '../systems/clutch.js';
 import { FISH_COMPOSITION, fishLength, fishOrganics } from '../systems/fish-body.js';
-import { computeFishVitality, type FishHarm } from '../systems/fish-health.js';
+import { computeFishVitality } from '../systems/fish-health.js';
 import type { FishHour } from '../systems/metabolism.js';
 import { clearance } from '../systems/predation.js';
 import { worstHarm, type VitalityResult } from '../systems/vitality.js';

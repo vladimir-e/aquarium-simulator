@@ -13,7 +13,8 @@
 import type { Fish } from '../state.js';
 import { FISH_SPECIES_DATA } from '../livestock/species.js';
 import { fishHardiness } from '../livestock/tolerance.js';
-import { computeAnimalVitality, type AnimalHarm, type AnimalTank } from './animal-health.js';
+import { computeAnimalVitality, type AnimalTank } from './animal-health.js';
+import type { FishHarm } from '../core/deaths.js';
 import { fishParams } from './fish-body.js';
 import type { FishHour } from './metabolism.js';
 import type { VitalityResult } from './vitality.js';
@@ -21,9 +22,6 @@ import type { VitalityResult } from './vitality.js';
 /** Damage, %/h, per unit of DEB hazard (per hour): what age does to health. */
 // Hazard at the species lifespan runs 2–9 × 10⁻⁵ /h, so 0.1–0.5 %/h there.
 export const HAZARD_SEVERITY = 5000;
-
-/** What a fish is harmed by. */
-export type FishHarm = AnimalHarm | 'age';
 
 /** A fish's health over the hour its budget ran, without applying it: `fish` as the hour found it, in the water it breathed. */
 export function computeFishVitality(fish: Fish, { fluxes, fish: { load } }: FishHour, tank: AnimalTank): VitalityResult<FishHarm> {

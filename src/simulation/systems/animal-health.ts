@@ -33,9 +33,10 @@
 import type { Conditions } from '../conditions.js';
 import type { DebState, Resources, SimulationState, Tank } from '../state.js';
 import { calciteSaturation, getPh } from '../core/carbonate.js';
+import type { AnimalHarm, WaterHarm } from '../core/deaths.js';
 import type { AnimalTraits } from '../livestock/species.js';
 import { getDgh } from '../resources/index.js';
-import { TOXIN_LABEL, TOXINS, type Toxin, type ToxinVector } from '../livestock/toxins.js';
+import { TOXIN_LABEL, TOXINS, type ToxinVector } from '../livestock/toxins.js';
 import { OXYGEN_COMFORT, OXYGEN_EDGE, OXYGEN_LOG_OFFSET, oxygenEdge, toxinEFolds } from '../livestock/tolerance.js';
 import { COLD_STRESS_SEVERITY, HEAT_STRESS_SEVERITY, TOXIN_STRESS_SEVERITY } from '../livestock/lethal.js';
 import type { DebFluxes, DebParams } from './deb.js';
@@ -129,12 +130,6 @@ export const PLANT_BENEFIT_SATURATION_POINT = 3.0;
 // mends it at about 1.2 %/h of what is open. A full 100-point repair costs it
 // two days of upkeep.
 export const ANIMAL_REPAIR: RepairTerms = { healingRate: 0.005, healingCost: 0.5 };
-
-/** What the water does an animal harm by. */
-export type WaterHarm = 'ph' | 'gh' | 'shell' | 'oxygen' | Toxin;
-
-/** What every animal is harmed by. */
-export type AnimalHarm = WaterHarm | 'temperature' | 'starvation' | 'waterLevel' | 'flow';
 
 /** One animal's hour, as the channels every animal shares read it. */
 interface AnimalExposure {
