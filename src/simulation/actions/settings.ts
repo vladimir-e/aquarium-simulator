@@ -7,13 +7,13 @@
 
 import { produce } from 'immer';
 import { DEVICES, power, ROOM, TAP, type Dial } from './dials.js';
-import type { SimulationState } from '../state.js';
-import { unmoved, type Landed } from '../core/effects.js';
-import { logText, measured, type LogText } from '../core/logging.js';
+import type { SimulationState } from '../tank/state.js';
+import { unmoved, type Landed } from '../tank/effects.js';
+import { logText, measured, type Alteration, type DeviceSet, type LogText } from '../tank/logging.js';
 import { swapFilter } from './refit.js';
 import { POWERED_NAMES } from '../equipment/power.js';
 import { done, idle, refused, userLine } from './result.js';
-import type { Alteration, DeviceSet, Handled, SetDeviceAction, SetRoomAction, SetTapAction } from './types.js';
+import type { Handled, SetDeviceAction, SetRoomAction, SetTapAction } from './types.js';
 
 const NAMES: Record<keyof typeof DEVICES, string> = { ...POWERED_NAMES, lid: 'lid' };
 

@@ -4,8 +4,8 @@
  */
 
 import type { Alert, AlertResult } from './types.js';
-import type { SimulationState } from '../state.js';
-import { WATER_LEVEL_STRESS_THRESHOLD } from '../systems/animal-health.js';
+import type { SimulationState } from '../tank/state.js';
+import { WATER_LEVEL_STRESS_THRESHOLD } from '../livestock/animal-health.js';
 import { floored, latch } from './latch.js';
 
 export const waterLevelAlert: Alert = {

@@ -1,8 +1,8 @@
-import type { Plant } from '../state.js';
-import { mapNutrients, type NutrientVector } from '../core/nutrients.js';
+import type { FloraState, Plant } from '../tank/state.js';
+import { mapNutrients, type NutrientVector } from '../base/nutrients.js';
 import { plantParams } from '../flora/params.js';
-import { stocked, storeFill, type FloraState } from '../systems/flora-budget.js';
-import { tissueMass } from '../plants/canopy.js';
+import { stocked, storeFill } from '../flora/flora-budget.js';
+import { tissueMass } from '../flora/plants/canopy.js';
 
 type PlantFields = Pick<Plant, 'id' | 'species'> & { size: number } & Partial<Omit<Plant, 'id' | 'species'>>;
 

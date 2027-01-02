@@ -8,21 +8,21 @@
  */
 
 import { produce } from 'immer';
-import type { Plant, Resources, SimulationState } from '../state.js';
-import type { Levels, Opened } from '../system.js';
-import { moved, type Effect } from '../core/effects.js';
-import type { LogEntry } from '../core/logging.js';
-import { sum } from '../core/sum.js';
-import { ALGAE, sunkShare } from '../algae/index.js';
-import { getPpm } from '../resources/index.js';
-import { stepFlora } from '../systems/flora-budget.js';
-import { floraWater, type PlantHarm } from '../systems/flora-vitality.js';
-import { netSource } from '../systems/gas-exchange.js';
-import { tankPools } from '../systems/nutrients.js';
-import { carbonGases } from '../systems/photosynthesis.js';
-import { oxygenPace, totalBurned } from '../systems/reserve.js';
-import type { DeathCause } from '../core/deaths.js';
-import type { VitalityResult } from '../systems/vitality.js';
+import type { Plant, Resources, SimulationState } from '../tank/state.js';
+import type { Levels, Opened } from '../tank/system.js';
+import { moved, type Effect } from '../tank/effects.js';
+import type { LogEntry } from '../tank/logging.js';
+import { sum } from '../base/sum.js';
+import { ALGAE, sunkShare } from './algae/index.js';
+import { getPpm } from '../base/concentration.js';
+import { stepFlora } from './flora-budget.js';
+import { floraWater } from './flora-vitality.js';
+import { netSource } from '../water/gas-exchange.js';
+import { tankPools } from './nutrients.js';
+import { carbonGases } from './photosynthesis.js';
+import { oxygenPace, totalBurned } from '../organism/reserve.js';
+import type { DeathCause, PlantHarm } from '../tank/deaths.js';
+import type { VitalityResult } from '../organism/vitality.js';
 import { openBloom, openPlant, serveAll, sporingEffects, uptakeEffects, type OpenBloom, type OpenPlant } from './feeding.js';
 import { judgeBloom, judgePlant, lossEffects, replant, resow, type Lived } from './turnover.js';
 import { bloomUnits, plantUnits } from './units.js';

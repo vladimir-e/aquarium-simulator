@@ -3,16 +3,16 @@ import { produce } from 'immer';
 import { applyAction } from './index.js';
 import type { Action } from './types.js';
 import { createSimulation } from '../create-simulation.js';
-import type { DeviceId } from './dials.js';
-import type { SimulationState } from '../state.js';
-import { STOCKS } from '../resources/index.js';
-import { logText, type LogEntry } from '../core/logging.js';
+import type { DeviceId } from '../tank/fittings.js';
+import type { SimulationState } from '../tank/state.js';
+import { STOCKS } from '../tank/resources/index.js';
+import { logText, type LogEntry } from '../tank/logging.js';
 import { BUBBLE_RATE_OPTIONS } from '../equipment/co2-generator.js';
 import { DOSE_AMOUNT_OPTIONS } from '../equipment/auto-doser.js';
 import { MAX_FEED_G, MIN_FEED_G } from '../equipment/auto-feeder.js';
 import { MAX_LIGHT_PAR } from '../equipment/light.js';
-import { tankConditions } from '../conditions.js';
-import { ROOM_DAILY_SWING } from '../systems/temperature-drift.js';
+import { tankConditions } from '../hour/conditions.js';
+import { ROOM_DAILY_SWING } from '../water/temperature-drift.js';
 
 const tank = createSimulation(
   {

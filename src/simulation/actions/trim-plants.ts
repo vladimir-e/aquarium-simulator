@@ -1,10 +1,10 @@
 import { produce } from 'immer';
-import type { Plant, SimulationState } from '../state.js';
-import { PLANT_SPECIES_DATA } from '../plants/species.js';
-import { unmoved } from '../core/effects.js';
-import { isPlantableSize, MIN_PLANTABLE_SIZE } from '../plants/create-plant.js';
-import { sizeOf } from '../plants/canopy.js';
-import { scaleFlora } from '../systems/flora-budget.js';
+import type { Plant, SimulationState } from '../tank/state.js';
+import { PLANT_SPECIES_DATA } from '../flora/plants/species.js';
+import { unmoved } from '../tank/effects.js';
+import { isPlantableSize, MIN_PLANTABLE_SIZE } from '../flora/plants/create-plant.js';
+import { sizeOf } from '../flora/plants/canopy.js';
+import { scaleFlora } from '../flora/flora-budget.js';
 import { done, idle, refused, userLine } from './result.js';
 import type { Handled, TrimPlantsAction } from './types.js';
 

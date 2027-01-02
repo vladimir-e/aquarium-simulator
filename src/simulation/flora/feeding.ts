@@ -4,21 +4,23 @@
  * its budget on, and what all of them took.
  */
 
-import type { AlgaeState, Plant, Resources } from '../state.js';
-import { answersTo } from '../core/answers.js';
-import type { PartOf } from '../core/causes.js';
-import { moved, type Effect } from '../core/effects.js';
-import { mapForms, NUTRIENT_FORMS, type FormVector, type NutrientVector } from '../core/nutrients.js';
-import { sum } from '../core/sum.js';
-import { sporesBuilt, sporesUptake, type AlgaeKind } from '../algae/index.js';
-import type { PlantLight } from '../plants/canopy.js';
-import { BED_NUTRIENT_KEYS, getPpm, STOCKS } from '../resources/index.js';
-import { floraRepair } from '../systems/flora.js';
-import { takeUp, type FloraBudgetHour, type FloraParams, type FloraState } from '../systems/flora-budget.js';
-import type { CarbonHour } from '../systems/gas-exchange.js';
-import { drawNutrients, ghDrawn, nutrientsIn, uptakeAlkalinity, type PerPool, type TankPools } from '../systems/nutrients.js';
-import { carbonGases, offerCarbon, photosynthateOf } from '../systems/photosynthesis.js';
-import { repairAsked } from '../systems/reserve.js';
+import type { AlgaeState, FloraState, Plant, Resources } from '../tank/state.js';
+import { answersTo } from '../base/answers.js';
+import type { PartOf } from '../tank/causes.js';
+import { moved, type Effect } from '../tank/effects.js';
+import { mapForms, NUTRIENT_FORMS, type FormVector, type NutrientVector } from '../base/nutrients.js';
+import { sum } from '../base/sum.js';
+import { sporesBuilt, sporesUptake } from './algae/index.js';
+import type { AlgaeKind } from '../tank/species.js';
+import type { PlantLight } from '../tank/conditions.js';
+import { getPpm } from '../base/concentration.js';
+import { BED_NUTRIENT_KEYS, STOCKS } from '../tank/resources/index.js';
+import { floraRepair } from './flora.js';
+import { takeUp, type FloraBudgetHour, type FloraParams } from './flora-budget.js';
+import type { CarbonHour } from '../water/gas-exchange.js';
+import { drawNutrients, ghDrawn, nutrientsIn, uptakeAlkalinity, type PerPool, type TankPools } from './nutrients.js';
+import { carbonGases, offerCarbon, photosynthateOf } from './photosynthesis.js';
+import { repairAsked } from '../organism/reserve.js';
 import type { Asking, BloomUnit, PlantUnit } from './units.js';
 
 /** mg of each form from the water, and from the bed. */

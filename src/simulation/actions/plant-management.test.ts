@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { floorShare, sizeOf, unitOf } from '../plants/canopy.js';
+import { floorShare, sizeOf, unitOf } from '../flora/plants/canopy.js';
 import {
   addPlant,
   removePlant,
@@ -7,16 +7,17 @@ import {
   checkPlantFootprint,
 } from './plant-management.js';
 import { createSimulation } from '../create-simulation.js';
-import type { Plant, SimulationState } from '../state.js';
-import { calculateFloorArea } from '../core/geometry.js';
-import { GROWTH_FORMS, PLANT_SPECIES_DATA, type PlantSpecies } from '../plants/species.js';
-import type { SubstrateType } from '../equipment/substrate.js';
+import type { Plant, SimulationState } from '../tank/state.js';
+import { calculateFloorArea } from '../base/geometry.js';
+import { GROWTH_FORMS, PLANT_SPECIES_DATA } from '../flora/plants/species.js';
+import type { PlantSpecies } from '../tank/species.js';
+import type { SubstrateType } from '../tank/fittings.js';
 import type { Handled } from './types.js';
-import { DEFAULT_PLANT_SIZE, MIN_PLANTABLE_SIZE } from '../plants/create-plant.js';
+import { DEFAULT_PLANT_SIZE, MIN_PLANTABLE_SIZE } from '../flora/plants/create-plant.js';
 import { produce } from 'immer';
 import { plantRecord } from '../tests/plant.js';
 import { LEAN, organicsCloseTo } from '../tests/organics.js';
-import { addOrganics, portion, scaleOrganics } from '../core/organics.js';
+import { addOrganics, portion, scaleOrganics } from '../base/organics.js';
 
 const SMALL = 19;
 const FERN_FOOTPRINT = GROWTH_FORMS.attached.footprintCm2;

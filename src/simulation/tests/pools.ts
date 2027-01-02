@@ -1,6 +1,6 @@
-import type { Resources } from '../state.js';
-import { mapForms, type FormVector, type NutrientForm } from '../core/nutrients.js';
-import type { TankPools } from '../systems/nutrients.js';
+import type { Resources } from '../tank/state.js';
+import { mapForms, type FormVector, type NutrientForm } from '../base/nutrients.js';
+import type { TankPools } from '../flora/nutrients.js';
 
 export const ZERO_FORMS: Readonly<FormVector> = Object.freeze(mapForms(() => 0));
 

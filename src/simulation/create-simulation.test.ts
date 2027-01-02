@@ -1,13 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import { applyAction, type Action } from './actions/index.js';
-import type { DeviceSettings } from './actions/dials.js';
-import { logText } from './core/logging.js';
-import { FOOD_RECIPE } from './core/organics.js';
+import type { DeviceSettings } from './tank/fittings.js';
+import { logText } from './tank/logging.js';
+import { FOOD_RECIPE } from './base/organics.js';
 import { createSimulation, DEFAULT_HEATER } from './create-simulation.js';
-import { calculateTankHeight } from './core/geometry.js';
-import { WATER_ATTENUATION_PER_CM } from './algae/light-loss.js';
+import { calculateTankHeight } from './base/geometry.js';
+import { WATER_ATTENUATION_PER_CM } from './flora/algae/light-loss.js';
 import { DEFAULT_FILTER } from './equipment/filter.js';
-import { tankConditions } from './conditions.js';
+import { tankConditions } from './hour/conditions.js';
 import {
   calculateParAtDepth,
   dailyLightIntegral,
@@ -16,9 +16,9 @@ import {
 } from './equipment/light.js';
 import { DEFAULT_POWERHEAD } from './equipment/powerhead.js';
 import { DEFAULT_SUBSTRATE } from './equipment/substrate.js';
-import { STOCKS } from './resources/index.js';
-import { ROOM_DAILY_SWING } from './systems/temperature-drift.js';
-import { tick } from './tick.js';
+import { STOCKS } from './tank/resources/index.js';
+import { ROOM_DAILY_SWING } from './water/temperature-drift.js';
+import { tick } from './hour/tick.js';
 
 describe('createSimulation', () => {
   it('opens a full tank at tick 0, at the temperatures it is given', () => {

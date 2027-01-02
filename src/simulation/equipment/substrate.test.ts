@@ -17,18 +17,17 @@ import {
   SUBSTRATE_SURFACE_PER_LITER,
   BED_LEAK_RATE,
   AQUA_SOIL_HALF_LOAD_HARDNESS,
-  type Substrate,
-  type SubstrateType,
 } from './substrate.js';
+import type { Substrate, SubstrateType } from '../tank/fittings.js';
 import { createSimulation } from '../create-simulation.js';
-import type { Resources, SimulationState } from '../state.js';
-import { getKhMass } from '../resources/helpers.js';
-import { BED_NUTRIENT_KEYS, stockHeld, STOCKS, type StockKey } from '../resources/index.js';
-import type { Cause } from '../core/causes.js';
-import { mapNutrients, NUTRIENTS, ZERO_NUTRIENTS } from '../core/nutrients.js';
-import { sum } from '../core/sum.js';
+import type { Resources, SimulationState } from '../tank/state.js';
+import { getKhMass } from '../base/concentration.js';
+import { BED_NUTRIENT_KEYS, stockHeld, STOCKS, type StockKey } from '../tank/resources/index.js';
+import type { Cause } from '../tank/causes.js';
+import { mapNutrients, NUTRIENTS, ZERO_NUTRIENTS } from '../base/nutrients.js';
+import { sum } from '../base/sum.js';
 import { deltaOf, movedBy } from '../tests/effects.js';
-import { atRecipe, NO_ORGANICS, portion, scaleOrganics } from '../core/organics.js';
+import { atRecipe, NO_ORGANICS, portion, scaleOrganics } from '../base/organics.js';
 import { LEAN, organicsCloseTo } from '../tests/organics.js';
 
 const SUBSTRATES: SubstrateType[] = ['none', 'sand', 'gravel', 'aqua_soil'];

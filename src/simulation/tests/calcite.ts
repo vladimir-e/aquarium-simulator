@@ -1,7 +1,7 @@
-import type { CalciteHour, CalciteWater } from '../core/calcite.js';
-import { freeCo2, totalCarbon } from '../core/carbonate.js';
-import { MW_CACO3, MW_CO2 } from '../core/chemistry.js';
-import { getDkh, getGhMass, getKhMass, getPpm } from '../resources/index.js';
+import type { CalciteHour } from '../base/calcite.js';
+import { freeCo2, totalCarbon, type CalciteWater } from '../base/carbonate.js';
+import { MW_CACO3, MW_CO2 } from '../base/chemistry.js';
+import { getDkh, getGhMass, getKhMass, getPpm } from '../base/concentration.js';
 
 /** L of the water these tests work in. */
 export const WATER = 100;

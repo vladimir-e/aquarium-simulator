@@ -1,10 +1,10 @@
 /** What every device, the bed and the scape do in an hour. */
 
-import { moved, type Effect } from '../core/effects.js';
-import { boundCarbon } from '../core/carbonate.js';
-import { sum } from '../core/sum.js';
-import { getDkh } from '../resources/helpers.js';
-import type { SimulationState } from '../state.js';
+import { moved, type Effect } from '../tank/effects.js';
+import { boundCarbon } from '../base/carbonate.js';
+import { sum } from '../base/sum.js';
+import { getDkh } from '../base/concentration.js';
+import type { SimulationState } from '../tank/state.js';
 import { heaterUpdate } from './heater.js';
 import { substrateUpdate } from './substrate.js';
 import { hardscapeUpdate } from './hardscape.js';

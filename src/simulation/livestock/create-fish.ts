@@ -11,17 +11,17 @@
  * upbringing's, whatever tank buys it.
  */
 
-import type { Fish } from '../state.js';
-import { HOURS_PER_DAY } from '../core/clock.js';
-import { draw, drawId, type RngState } from '../core/rng.js';
-import { NO_ORGANICS } from '../core/organics.js';
-import type { FishSex, FishSpecies } from './species.js';
+import type { DebState, Fish } from '../tank/state.js';
+import { HOURS_PER_DAY } from '../base/clock.js';
+import { draw, drawId, type RngState } from '../base/rng.js';
+import { NO_ORGANICS } from '../base/organics.js';
+import type { FishSex, FishSpecies } from '../tank/species.js';
 import { debParams, FISH_SPECIES_DATA, midRangeTemperature, speciesPace } from './species.js';
-import { hatchling, size, stepDeb, type DebState } from '../systems/deb.js';
-import { appetite } from '../systems/digestion.js';
-import { NO_STRESS } from '../systems/reserve.js';
-import { frySize } from '../systems/fish-body.js';
-import { ZERO_TOXINS, type ToxinVector } from './toxins.js';
+import { hatchling, size, stepDeb } from './deb.js';
+import { appetite } from './digestion.js';
+import { NO_STRESS } from '../organism/reserve.js';
+import { frySize } from './fish-body.js';
+import { ZERO_TOXINS, type ToxinVector } from '../tank/toxins.js';
 
 /** Days from hatching the shop sells a fish at. */
 // Farms begin to harvest livebearers at four to six months and egg-layers at

@@ -2,9 +2,9 @@
  * Dose action - adds fertilizer nutrients to the tank.
  */
 
-import type { SimulationState } from '../state.js';
-import { moveBy } from '../core/acts.js';
-import { calculateDoseNutrients } from '../core/nutrients.js';
+import type { SimulationState } from '../tank/state.js';
+import { moveBy } from '../tank/acts.js';
+import { calculateDoseNutrients } from '../base/nutrients.js';
 import { done, refused, userLine } from './result.js';
 import type { DoseAction, Handled } from './types.js';
 

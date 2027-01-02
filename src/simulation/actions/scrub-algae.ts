@@ -9,7 +9,7 @@
  */
 
 import { produce } from 'immer';
-import type { SimulationState } from '../state.js';
+import type { SimulationState } from '../tank/state.js';
 import {
   ALGAE,
   ALGAE_KINDS,
@@ -19,13 +19,13 @@ import {
   namePlaces,
   placeShare,
   placesKept,
-  type AlgaeKind,
-} from '../algae/index.js';
+} from '../flora/algae/index.js';
+import type { AlgaeKind } from '../tank/species.js';
 import { bloomParams } from '../flora/params.js';
-import { remains, scaleFlora } from '../systems/flora-budget.js';
-import { moveBy } from '../core/acts.js';
-import { createLog } from '../core/logging.js';
-import { addOrganics } from '../core/organics.js';
+import { remains, scaleFlora } from '../flora/flora-budget.js';
+import { moveBy } from '../tank/acts.js';
+import { createLog } from '../tank/logging.js';
+import { addOrganics } from '../base/organics.js';
 import { done, idle } from './result.js';
 import type { Handled } from './types.js';
 

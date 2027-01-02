@@ -17,11 +17,11 @@ import {
   PLANT_LIGHT_LINE,
   type Alert,
 } from './index.js';
-import { animalTank } from '../systems/animal-health.js';
-import { computeFishVitality } from '../systems/fish-health.js';
+import { animalTank } from '../livestock/animal-health.js';
+import { computeFishVitality } from '../livestock/fish-health.js';
 import { stockColony } from '../livestock/colonies/body.js';
 import { fishRecord, liveHour, REFERENCE } from '../tests/fish.js';
-import { plantLightTaken } from '../plants/canopy.js';
+import { plantLightTaken } from '../flora/plants/canopy.js';
 import { plantRecord } from '../tests/plant.js';
 import {
   CO2_EDGE,
@@ -32,11 +32,12 @@ import {
   alertLines,
 } from '../livestock/tolerance.js';
 import { createSimulation } from '../create-simulation.js';
-import type { AlertState, SimulationState } from '../state.js';
-import { getPh } from '../core/carbonate.js';
-import { unionizedAmmoniaFraction } from '../core/acid-base.js';
-import { ALGAE_KINDS, bloomCoverage, type AlgaeKind } from '../algae/index.js';
-import { WATER_LEVEL_STRESS_THRESHOLD } from '../systems/animal-health.js';
+import type { AlertState, SimulationState } from '../tank/state.js';
+import { getPh } from '../base/carbonate.js';
+import { unionizedAmmoniaFraction } from '../base/acid-base.js';
+import { ALGAE_KINDS, bloomCoverage } from '../flora/algae/index.js';
+import type { AlgaeKind } from '../tank/species.js';
+import { WATER_LEVEL_STRESS_THRESHOLD } from '../livestock/animal-health.js';
 
 const CAPACITY = 100;
 const LEVEL_LINE = WATER_LEVEL_STRESS_THRESHOLD;

@@ -1,16 +1,17 @@
 import { describe, it, expect } from 'vitest';
 import { bloomAt } from '../tests/blooms.js';
-import { addOrganics, NO_ORGANICS, portion, scaleOrganics } from '../core/organics.js';
+import { addOrganics, NO_ORGANICS, portion, scaleOrganics } from '../base/organics.js';
 import { LEAN, organicsCloseTo } from '../tests/organics.js';
 import { produce } from 'immer';
-import { tankConditions, type Conditions } from '../conditions.js';
+import { tankConditions } from '../hour/conditions.js';
+import type { Conditions } from '../tank/conditions.js';
 import { calculateSurface } from '../equipment/surface.js';
 import { swapFilter, disturbBed, liftHardscape, placeHardscape, rescape, resetHardscape } from './refit.js';
 import { createSimulation } from '../create-simulation.js';
-import type { SimulationState } from '../state.js';
-import { calculateFloorArea } from '../core/geometry.js';
+import type { SimulationState } from '../tank/state.js';
+import { calculateFloorArea } from '../base/geometry.js';
 import { createHardscapeItem } from '../equipment/hardscape.js';
-import { ALGAE, ALGAE_KINDS, placeShare } from '../algae/index.js';
+import { ALGAE, ALGAE_KINDS, placeShare } from '../flora/algae/index.js';
 import { bloomsTissue, kindTissue } from '../tests/blooms.js';
 
 describe('rescape', () => {

@@ -7,9 +7,9 @@
  * Calibration: 1.3 W/L achieves ~5.5°C rise above room temp at equilibrium.
  */
 
-import { moved, type Effect } from '../core/effects.js';
-import { volumeScale } from '../core/heat.js';
-import type { SimulationState } from '../state.js';
+import { moved, type Effect } from '../tank/effects.js';
+import { volumeScale } from '../base/heat.js';
+import type { SimulationState } from '../tank/state.js';
 import { isPowered } from './power.js';
 
 /** Common heater wattage options for UI selection */

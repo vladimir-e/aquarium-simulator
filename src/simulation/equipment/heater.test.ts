@@ -4,7 +4,7 @@ import {
   heaterUpdate,
 } from './heater.js';
 import { createSimulation } from '../create-simulation.js';
-import { volumeScale } from '../core/heat.js';
+import { volumeScale } from '../base/heat.js';
 
 describe('calculateHeatingRate', () => {
   it('warms in proportion to its watts per litre, at the pace of a volume of that size', () => {

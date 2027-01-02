@@ -9,24 +9,25 @@ import {
   CO2_PER_RATE_UNIT,
   RESERVE_CAPACITY,
 } from './params.js';
-import { NUTRIENTS } from '../core/nutrients.js';
-import { CO2_TO_CH2O_MASS_RATIO } from '../core/chemistry.js';
-import { maxReserveDensity, structureOrganics } from '../systems/reserve.js';
-import { offerCarbon, photosynthateOf, plantFixer } from '../systems/photosynthesis.js';
-import { HOURS_PER_DAY } from '../core/clock.js';
-import { lightSaturationFactor, monodFactor } from '../core/kinetics.js';
+import { NUTRIENTS } from '../base/nutrients.js';
+import { CO2_TO_CH2O_MASS_RATIO } from '../base/chemistry.js';
+import { maxReserveDensity, structureOrganics } from '../organism/reserve.js';
+import { offerCarbon, photosynthateOf, plantFixer } from './photosynthesis.js';
+import { HOURS_PER_DAY } from '../base/clock.js';
+import { lightSaturationFactor, monodFactor } from '../base/kinetics.js';
 import {
   CARE_SHEET_PHOTOPERIOD,
   saturationIrradiance,
   TISSUE_PER_RATE_UNIT,
-} from '../systems/flora.js';
-import { floraStressors, floraWater } from '../systems/flora-vitality.js';
-import { rateUnits, tissueMass } from '../plants/canopy.js';
-import { getCo2HalfSaturation, PLANT_SPECIES_DATA, plantTraits, type PlantSpecies } from '../plants/species.js';
-import { ALGAE, ALGAE_KINDS, bloomTissue } from '../algae/index.js';
+} from './flora.js';
+import { floraStressors, floraWater } from './flora-vitality.js';
+import { rateUnits, tissueMass } from './plants/canopy.js';
+import { getCo2HalfSaturation, PLANT_SPECIES_DATA, plantTraits } from './plants/species.js';
+import type { PlantSpecies } from '../tank/species.js';
+import { ALGAE, ALGAE_KINDS, bloomTissue } from './algae/index.js';
 import { plantRecord } from '../tests/plant.js';
 import { freeCarbon } from '../tests/carbon.js';
-import { droopFactor, fullDroopFactor, stocked, type FloraParams } from '../systems/flora-budget.js';
+import { droopFactor, fullDroopFactor, stocked, type FloraParams } from './flora-budget.js';
 import { createSimulation } from '../create-simulation.js';
 
 const SPECIES = Object.keys(PLANT_SPECIES_DATA) as PlantSpecies[];

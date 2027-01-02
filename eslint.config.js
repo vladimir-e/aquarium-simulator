@@ -77,6 +77,18 @@ const cliBoundary = (...readable) =>
     }
   );
 
+const engineBoundary = (...patterns) =>
+  boundary(
+    { regex: '/(readings|keeper|presets|cli|lab)(/|$)', message: 'The engine imports nothing built on it.' },
+    { regex: '^aquarium-simulator(/|$)', message: 'The engine imports nothing by the name it is published under.' },
+    ...patterns
+  );
+
+const TEST_HELPERS = { regex: '(^|/)tests(/|$)', message: "Only tests import the engine's test helpers." };
+
+/** The engine's folders, each built on the ones before it; the files at its root are built on them all. */
+const ENGINE_FOLDERS = ['base', 'organism', 'tank', 'equipment', 'water', 'microbes', 'flora', 'livestock', 'alerts', 'hour', 'actions'];
+
 /** The files at the lab's root its folders are built on; the rest there are built on the folders. */
 const LAB_ROOT = ['figures', 'once', 'terms'];
 
@@ -135,11 +147,35 @@ export default [
   },
   {
     files: ['src/simulation/**/*.ts'],
-    rules: boundary({ regex: '/(readings|keeper|presets|cli|lab)(/|$)', message: 'The engine imports nothing built on it.' }),
+    rules: engineBoundary(),
   },
   {
     files: ['src/simulation/**/*.ts'],
-    ignores: ['**/*.test.ts', 'src/simulation/core/tank-log.ts'],
+    ignores: ['**/*.test.ts', 'src/simulation/tests/**'],
+    linterOptions: { noInlineConfig: true },
+  },
+  {
+    files: ['src/simulation/*.ts'],
+    ignores: ['**/*.test.ts'],
+    rules: engineBoundary(TEST_HELPERS),
+  },
+  ...ENGINE_FOLDERS.map((folder, i) => ({
+    files: [`src/simulation/${folder}/**/*.ts`],
+    ignores: ['**/*.test.ts'],
+    rules: engineBoundary(
+      TEST_HELPERS,
+      {
+        regex: '(^|/)(\\.\\.|simulation)(/\\.?)*(/(index|create-simulation)(\\.js)?)?$',
+        message: "The engine's folders import nothing of its root, nor an index above them.",
+      },
+      ...(i < ENGINE_FOLDERS.length - 1
+        ? [{ regex: `(^|/)(${ENGINE_FOLDERS.slice(i + 1).join('|')})(/|$)`, message: `src/simulation/${folder} imports only the folders under it: ${ENGINE_FOLDERS.join(', ')}, lowest first.` }]
+        : [])
+    ),
+  })),
+  {
+    files: ['src/simulation/**/*.ts'],
+    ignores: ['**/*.test.ts', 'src/simulation/tank/tank-log.ts'],
     rules: { 'no-restricted-syntax': ['error', ...NOTHING_AT_RUN_TIME, ...WRITING_THE_LOG] },
   },
   {

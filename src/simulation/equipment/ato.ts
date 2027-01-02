@@ -3,10 +3,10 @@
  * drops past a threshold.
  */
 
-import { moved, type Effect } from '../core/effects.js';
-import type { SimulationState } from '../state.js';
+import { moved, type Effect } from '../tank/effects.js';
+import type { SimulationState } from '../tank/state.js';
 import { isPowered } from './power.js';
-import { addTapWater, BLENDED } from '../core/blending.js';
+import { addTapWater, BLENDED } from '../tank/blending.js';
 
 /**
  * Water level threshold as fraction of capacity.

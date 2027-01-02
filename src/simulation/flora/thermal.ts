@@ -1,4 +1,4 @@
-import { bandThermal, type ThermalParams } from '../core/kinetics.js';
+import { bandThermal, type ThermalParams } from '../base/kinetics.js';
 
 /** T_A of every flora, in kelvin: a doubling from 20 to 30 °C. */
 const FLORA_ARRHENIUS_TEMP = 6160;

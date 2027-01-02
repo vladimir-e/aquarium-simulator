@@ -81,6 +81,6 @@ Two things are never excused:
 
 ## Source
 
-`src/simulation/` — the three steps and the conditions at its root, the balance's
-arithmetic under `core/`, and the groups that share the hour under `flora/`,
-`livestock/` and `systems/`.
+`src/simulation/hour/` — the three steps and how the conditions are read; the
+balance's arithmetic is in `src/simulation/base/`, and the groups that share the
+hour are in `microbes/`, `flora/` and `livestock/` beside them.

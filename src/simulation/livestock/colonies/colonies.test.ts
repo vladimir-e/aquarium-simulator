@@ -1,36 +1,37 @@
 import { describe, it, expect } from 'vitest';
 import { produce } from 'immer';
 import { createSimulation } from '../../create-simulation.js';
-import type { Colony, Fish, SimulationState } from '../../state.js';
-import { ZERO_TOXINS } from '../toxins.js';
-import type { Cause } from '../../core/causes.js';
-import type { Effect } from '../../core/effects.js';
-import { addOrganics, NO_ORGANICS, portion, type Organics } from '../../core/organics.js';
-import { calciteSaturation } from '../../core/carbonate.js';
-import { getGhMass, getKhMass } from '../../resources/helpers.js';
-import { hourlyDraw } from '../../core/kinetics.js';
-import { createRng } from '../../core/rng.js';
-import { sum } from '../../core/sum.js';
-import { runHour, tick } from '../../tick.js';
-import { bloomCoverage } from '../../algae/index.js';
+import type { Colony, Fish, SimulationState } from '../../tank/state.js';
+import { ZERO_TOXINS } from '../../tank/toxins.js';
+import type { Cause } from '../../tank/causes.js';
+import type { Effect } from '../../tank/effects.js';
+import { addOrganics, NO_ORGANICS, portion, type Organics } from '../../base/organics.js';
+import { calciteSaturation } from '../../base/carbonate.js';
+import { getGhMass, getKhMass } from '../../base/concentration.js';
+import { hourlyDraw } from '../../base/kinetics.js';
+import { createRng } from '../../base/rng.js';
+import { sum } from '../../base/sum.js';
+import { runHour, tick } from '../../hour/tick.js';
+import { bloomCoverage } from '../../flora/algae/index.js';
 import { bloomAt } from '../../tests/blooms.js';
 import { nonFinitePaths } from '../../../leaves.js';
 import { LEAN, ofFood } from '../../tests/organics.js';
 import { fishRecord, REFERENCE } from '../../tests/fish.js';
 import { colonised } from '../../tests/stocking.js';
 import { livestockHour } from '../../tests/livestock.js';
-import { growthRate, hatchling, size, stepDeb } from '../../systems/deb.js';
-import { structureOrganics } from '../../systems/reserve.js';
-import { clearance, hunterOf, type Hunter } from '../../systems/predation.js';
-import { animalTank, animalWater, waterStressors } from '../../systems/animal-health.js';
+import { growthRate, hatchling, size, stepDeb } from '../deb.js';
+import { structureOrganics } from '../../organism/reserve.js';
+import { clearance, hunterOf, type Hunter } from '../predation.js';
+import { animalTank, animalWater, waterStressors } from '../animal-health.js';
 import { applyAction } from '../../actions/index.js';
-import { filterFlow, type FilterType } from '../../equipment/filter.js';
+import { filterFlow } from '../../equipment/filter.js';
+import type { FilterType } from '../../tank/fittings.js';
 import { colonyHabitat, colonyMass, colonyOrganics, habitatFill, headCount, joinColonies, meanAnimal, stockColony, wholeLoss } from './body.js';
 import { FISH_SPECIES_DATA, readAnimal } from '../species.js';
 import { fishHunter } from '../hunt.js';
 import { toxinEdges } from '../tolerance.js';
-import { gutCapacity } from '../../systems/digestion.js';
-import { fishOrganics } from '../../systems/fish-body.js';
+import { gutCapacity } from '../digestion.js';
+import { fishOrganics } from '../fish-body.js';
 import { colonyGutCapacity, colonyPace, liveColonyHour, openColonyHour } from './hour.js';
 import { closeColonies, openColonies, respondColonies } from './index.js';
 import {
@@ -43,9 +44,9 @@ import {
   colonyThermalPace,
   huntedColony,
   type ColonyFood,
-  type ColonySpecies,
 } from './species.js';
-import { tankConditions } from '../../conditions.js';
+import type { ColonySpecies } from '../../tank/species.js';
+import { tankConditions } from '../../hour/conditions.js';
 
 const OPEN = { fill: 0, hunted: { grown: 0, young: 0 } };
 

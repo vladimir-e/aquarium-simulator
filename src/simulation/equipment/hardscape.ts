@@ -5,10 +5,12 @@
  * that spends KH until its tannins run out or the water is as acid as they are.
  */
 
-import type { Effect } from '../core/effects.js';
-import type { SimulationState } from '../state.js';
-import { calciteHour, CO2_PER_CALCITE, type CalciteHour, type CalciteWater } from '../core/calcite.js';
-import { getPpm } from '../resources/index.js';
+import type { Effect } from '../tank/effects.js';
+import type { SimulationState } from '../tank/state.js';
+import { calciteHour, CO2_PER_CALCITE, type CalciteHour } from '../base/calcite.js';
+import type { CalciteWater } from '../base/carbonate.js';
+import { getPpm } from '../base/concentration.js';
+import type { Hardscape, HardscapeItem, HardscapeType } from '../tank/fittings.js';
 
 /** Fraction of a driftwood piece's remaining tannins leached per hour where they dissociate fully. */
 // No measurement of a whole piece's pace was found; set by hand, half in three
@@ -18,21 +20,6 @@ export const TANNIN_LEACH_RATE = 0.0003;
 
 /** pKa of a driftwood's tannins: the pH at which half their acid holds on to its protons. */
 export const TANNIN_PKA = 4.5;
-
-export type HardscapeType = 'neutral_rock' | 'calcite_rock' | 'driftwood' | 'plastic_decoration';
-
-export interface HardscapeItem {
-  /** Unique ID for this item (for add/remove operations) */
-  id: string;
-  /** Type determines surface area and what the piece does to KH */
-  type: HardscapeType;
-  /** KH the piece's tannic acid can still neutralise, mg of CaCO3 — leaches out and never refills */
-  tannins: number;
-}
-
-export interface Hardscape {
-  items: HardscapeItem[];
-}
 
 export const DEFAULT_HARDSCAPE: Hardscape = {
   items: [],
@@ -59,9 +46,6 @@ export const HARDSCAPE_TANNINS: Record<HardscapeType, number> = {
   driftwood: 1700,
   plastic_decoration: 0,
 };
-
-/** A piece as a keeper names it: what it is, not what is left in it. */
-export type HardscapeItemSpec = Pick<HardscapeItem, 'id' | 'type'>;
 
 /** A piece of this type straight out of the shop. */
 export function createHardscapeItem(id: string, type: HardscapeType): HardscapeItem {

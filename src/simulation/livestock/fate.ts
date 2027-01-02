@@ -6,16 +6,16 @@
  * (`hunt.ts`): two rates on one stock.
  */
 
-import type { Clutch, Fish } from '../state.js';
-import type { DeathCause } from '../core/deaths.js';
-import { addOrganics, portion, type Organics } from '../core/organics.js';
-import type { AnimalTank } from '../systems/animal-health.js';
-import { clutchOrganics } from '../systems/clutch.js';
-import { FISH_COMPOSITION, fishLength, fishOrganics } from '../systems/fish-body.js';
-import { computeFishVitality, type FishHarm } from '../systems/fish-health.js';
-import type { FishHour } from '../systems/metabolism.js';
-import { clearance } from '../systems/predation.js';
-import { worstHarm, type VitalityResult } from '../systems/vitality.js';
+import type { Clutch, Fish } from '../tank/state.js';
+import type { DeathCause, FishHarm } from '../tank/deaths.js';
+import { addOrganics, portion, type Organics } from '../base/organics.js';
+import type { AnimalTank } from './animal-health.js';
+import { clutchOrganics } from './clutch.js';
+import { FISH_COMPOSITION, fishLength, fishOrganics } from './fish-body.js';
+import { computeFishVitality } from './fish-health.js';
+import type { FishHour } from './metabolism.js';
+import { clearance } from './predation.js';
+import { worstHarm, type VitalityResult } from '../organism/vitality.js';
 import { bitesOf, survivingBites, type FishHunter, type Kill, type Stalked } from './hunt.js';
 
 /** What a fish ate in the hour. */

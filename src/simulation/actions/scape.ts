@@ -2,13 +2,14 @@
  * What a keeper builds the tank out of: its bed, and the rock and wood on it.
  */
 
-import type { SimulationState } from '../state.js';
-import type { Landed } from '../core/effects.js';
+import type { SimulationState } from '../tank/state.js';
+import type { Landed } from '../tank/effects.js';
 import { checkHardscapeCapacity, createHardscapeItem, HARDSCAPE_SURFACE } from '../equipment/hardscape.js';
 import { liftHardscape, placeHardscape, rescape, resetHardscape } from './refit.js';
 import { SUBSTRATE_SURFACE_PER_LITER } from '../equipment/substrate.js';
 import { done, idle, refused, userLine } from './result.js';
-import type { Alteration, Handled, LayBedAction, LiftHardscapeAction, PlaceHardscapeAction } from './types.js';
+import type { Handled, LayBedAction, LiftHardscapeAction, PlaceHardscapeAction } from './types.js';
+import type { Alteration } from '../tank/logging.js';
 
 const spoken = (type: string): string => type.replaceAll('_', ' ');
 

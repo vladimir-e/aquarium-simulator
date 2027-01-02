@@ -4,19 +4,19 @@
  * that land.
  */
 
-import type { Plant, SimulationState } from '../state.js';
-import { recordDeath } from '../core/deaths.js';
-import type { LoneCause } from '../core/causes.js';
-import { movedOrganics, type Effect } from '../core/effects.js';
-import { coverage, createLog, measured, type LogEntry } from '../core/logging.js';
-import { addOrganics } from '../core/organics.js';
-import { ALGAE, bloomShows, coverageOf, landSpores } from '../algae/index.js';
-import { createOffshoot, offshootStructure } from '../plants/create-plant.js';
-import { growthFormOf, PLANT_SPECIES_DATA } from '../plants/species.js';
-import { loseFlora, type FloraLoss } from '../systems/flora.js';
-import { buyOffshoot, type FloraStep } from '../systems/flora-budget.js';
-import { computeBloomVitality, computePlantVitality, type FloraHarm, type FloraWater, type PlantHarm } from '../systems/flora-vitality.js';
-import { worstHarm, type VitalityResult } from '../systems/vitality.js';
+import type { Plant, SimulationState } from '../tank/state.js';
+import { recordDeath, type FloraHarm, type PlantHarm } from '../tank/deaths.js';
+import type { LoneCause } from '../tank/causes.js';
+import { movedOrganics, type Effect } from '../tank/effects.js';
+import { coverage, createLog, measured, type LogEntry } from '../tank/logging.js';
+import { addOrganics } from '../base/organics.js';
+import { ALGAE, bloomShows, coverageOf, landSpores } from './algae/index.js';
+import { createOffshoot, offshootStructure } from './plants/create-plant.js';
+import { growthFormOf, PLANT_SPECIES_DATA } from './plants/species.js';
+import { loseFlora, type FloraLoss } from './flora.js';
+import { buyOffshoot, type FloraStep } from './flora-budget.js';
+import { computeBloomVitality, computePlantVitality, type FloraWater } from './flora-vitality.js';
+import { worstHarm, type VitalityResult } from '../organism/vitality.js';
 import type { OpenBloom, OpenPlant } from './feeding.js';
 
 /** One of them with its budget's hour run. */

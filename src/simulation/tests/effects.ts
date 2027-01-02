@@ -1,6 +1,6 @@
 import { expect } from 'vitest';
-import { applyEffects, type Effect } from '../core/effects.js';
-import type { SimulationState } from '../state.js';
+import { applyEffects, type Effect } from '../tank/effects.js';
+import type { SimulationState } from '../tank/state.js';
 
 /** The change an effect makes, an organic pool's in grams. */
 export function deltaOf(effect: Effect): number {

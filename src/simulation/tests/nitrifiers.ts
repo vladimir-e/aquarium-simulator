@@ -1,11 +1,11 @@
-import type { Conditions } from '../conditions.js';
-import { REFERENCE_TEMPERATURE } from '../core/kinetics.js';
+import type { Conditions } from '../tank/conditions.js';
+import { REFERENCE_TEMPERATURE } from '../base/kinetics.js';
 import { filterFlow } from '../equipment/filter.js';
-import type { Colonies, Habitat } from '../resources/index.js';
-import type { SimulationState } from '../state.js';
-import { colonyQuarters, type Quarters } from '../systems/nitrifier-quarters.js';
-import { BACTERIA_PER_CM2 } from '../systems/nitrifiers.js';
-import { nitrifyAt, onFilterFlow, openNitrifiers, type Nitrified, type NitrifierWater } from '../systems/nitrogen-cycle.js';
+import type { Colonies, Habitat } from '../tank/resources/index.js';
+import type { SimulationState } from '../tank/state.js';
+import { colonyQuarters, type Quarters } from '../microbes/nitrifier-quarters.js';
+import { BACTERIA_PER_CM2 } from '../microbes/nitrifiers.js';
+import { nitrifyAt, onFilterFlow, openNitrifiers, type Nitrified, type NitrifierWater } from '../microbes/nitrogen-cycle.js';
 
 /** Oxygen no kind runs short of, mg/L. */
 export const AMPLE_O2 = 8;

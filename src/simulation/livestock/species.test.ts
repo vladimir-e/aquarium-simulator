@@ -9,12 +9,12 @@ import {
   maturityAge,
   midRangeTemperature,
   speciesPace,
-  type FishSpecies,
   type SpeciesBudget,
 } from './species.js';
+import type { FishSpecies } from '../tank/species.js';
 import { entryFitsItsData, type LifeHistory } from './amp.js';
-import { hatchling, maxStructuralLength, stepDeb, wetMass } from '../systems/deb.js';
-import { HOURS_PER_DAY } from '../core/clock.js';
+import { hatchling, maxStructuralLength, stepDeb, wetMass } from './deb.js';
+import { HOURS_PER_DAY } from '../base/clock.js';
 import {
   expectRelative,
   feastFromHatching,

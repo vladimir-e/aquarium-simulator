@@ -5,16 +5,17 @@
  * the kernel can run.
  */
 
-import type { Conditions } from '../../conditions.js';
-import type { Colony, SimulationState } from '../../state.js';
-import { addOrganics, NO_ORGANICS, portion, scaleOrganics, type Organics } from '../../core/organics.js';
-import { drawWhole, type RngState } from '../../core/rng.js';
-import { ZERO_TOXINS, mapToxins } from '../toxins.js';
-import { leafSurface } from '../../plants/canopy.js';
-import { maxStructuralLength, organics, wetMass, type DebState } from '../../systems/deb.js';
-import { FISH_COMPOSITION } from '../../systems/fish-body.js';
-import { maxReserveDensity } from '../../systems/reserve.js';
-import { COLONY_SPECIES_DATA, colonyParams, type ColonySpecies } from './species.js';
+import type { Conditions } from '../../tank/conditions.js';
+import type { Colony, DebState, SimulationState } from '../../tank/state.js';
+import { addOrganics, NO_ORGANICS, portion, scaleOrganics, type Organics } from '../../base/organics.js';
+import { drawWhole, type RngState } from '../../base/rng.js';
+import { ZERO_TOXINS, mapToxins } from '../../tank/toxins.js';
+import { leafSurface } from '../../flora/plants/canopy.js';
+import { maxStructuralLength, organics, wetMass } from '../deb.js';
+import { FISH_COMPOSITION } from '../fish-body.js';
+import { maxReserveDensity } from '../../organism/reserve.js';
+import { COLONY_SPECIES_DATA, colonyParams } from './species.js';
+import type { ColonySpecies } from '../../tank/species.js';
 
 type Body = Pick<Colony, 'species' | 'budget'>;
 

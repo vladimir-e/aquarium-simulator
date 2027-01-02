@@ -3,10 +3,10 @@
  */
 
 import { produce } from 'immer';
-import type { SimulationState, Fish } from '../state.js';
-import type { FishSpecies } from '../livestock/species.js';
-import { FISH_SEXES, FISH_SPECIES_DATA } from '../livestock/species.js';
-import { unmoved } from '../core/effects.js';
+import type { SimulationState, Fish } from '../tank/state.js';
+import { FISH_SEXES, type FishSpecies } from '../tank/species.js';
+import { FISH_SPECIES_DATA } from '../livestock/species.js';
+import { unmoved } from '../tank/effects.js';
 import {
   isStockableSize,
   shopSize,
@@ -15,9 +15,9 @@ import {
   unstockableSizeMessage,
 } from '../livestock/create-fish.js';
 import { colonyMass } from '../livestock/colonies/body.js';
-import { countFry, fishLifeStage, fishMass } from '../systems/fish-body.js';
-import { sum } from '../core/sum.js';
-import { clutchesWithMothers } from '../systems/clutch.js';
+import { countFry, fishLifeStage, fishMass } from '../livestock/fish-body.js';
+import { sum } from '../base/sum.js';
+import { clutchesWithMothers } from '../livestock/clutch.js';
 import { done, idle, refused, userLine } from './result.js';
 import type { AddFishAction, Handled, RemoveFishAction } from './types.js';
 

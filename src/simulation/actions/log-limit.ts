@@ -1,8 +1,8 @@
 /** How much of its log a tank keeps. */
 
 import { produce } from 'immer';
-import { unmoved } from '../core/effects.js';
-import type { SimulationState } from '../state.js';
+import { unmoved } from '../tank/effects.js';
+import type { SimulationState } from '../tank/state.js';
 import { done, idle, refused, userLine } from './result.js';
 import type { Handled, SetLogLimitAction } from './types.js';
 

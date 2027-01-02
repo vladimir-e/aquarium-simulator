@@ -5,9 +5,10 @@
  */
 
 import type { Alert, AlertResult } from './types.js';
-import type { SimulationState } from '../state.js';
-import { ALGAE, ALGAE_KINDS, bloomCoverage, REMOVED_BY, type AlgaeKind, type BloomRemoval } from '../algae/index.js';
-import { plantLightTaken } from '../plants/canopy.js';
+import type { SimulationState } from '../tank/state.js';
+import { ALGAE, ALGAE_KINDS, bloomCoverage, REMOVED_BY, type BloomRemoval } from '../flora/algae/index.js';
+import type { AlgaeKind } from '../tank/species.js';
+import { plantLightTaken } from '../flora/plants/canopy.js';
 import { ceiled, latch } from './latch.js';
 
 /** Share of the plants' light, %, a kind alerts past. */

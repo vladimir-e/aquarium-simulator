@@ -1,7 +1,7 @@
 import { expect } from 'vitest';
-import { mapNutrients } from '../core/nutrients.js';
-import { atRecipe, elements, type OrganicElement, type Organics } from '../core/organics.js';
-import { FISH_COMPOSITION } from '../systems/fish-body.js';
+import { mapNutrients } from '../base/nutrients.js';
+import { atRecipe, elements, type OrganicElement, type Organics } from '../base/organics.js';
+import { FISH_COMPOSITION } from '../livestock/fish-body.js';
 
 /** A composition far from food's: lean in carbon and nitrogen, rich in potassium. */
 export const LEAN: Organics = { grams: 1, carbon: 0.3, nutrients: { nitrate: 40, phosphate: 3, potassium: 20, iron: 0.05 } };

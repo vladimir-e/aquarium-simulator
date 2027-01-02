@@ -1,26 +1,26 @@
 import { beforeAll, describe, it, expect, vi } from 'vitest';
 import { produce } from 'immer';
 import { createSimulation } from '../create-simulation.js';
-import type { Colony, Fish, SimulationState } from '../state.js';
-import * as engine from '../tick.js';
-import { openHour, type Hour } from '../tick.js';
-import { gasHours, gasSaturation, netSource, surfaceExchange } from '../systems/gas-exchange.js';
+import type { Colony, Fish, FloraState, SimulationState } from '../tank/state.js';
+import * as engine from '../hour/tick.js';
+import { openHour, type Hour } from '../hour/tick.js';
+import { gasHours, gasSaturation, netSource, surfaceExchange } from '../water/gas-exchange.js';
 import { CO2_MASS_RATE } from '../equipment/co2-generator.js';
-import { loseFlora } from '../systems/flora.js';
+import { loseFlora } from '../flora/flora.js';
 import { disturbBed, rescape, swapFilter } from '../actions/refit.js';
 import * as actions from '../actions/index.js';
 import type { Action, ActionResult, ActionType } from '../actions/index.js';
-import { CAUSES, type Cause } from '../core/causes.js';
-import type { Effect, Landed } from '../core/effects.js';
+import { CAUSES, type Cause } from '../tank/causes.js';
+import type { Effect, Landed } from '../tank/effects.js';
 import { createHardscapeItem } from '../equipment/hardscape.js';
-import { ANOXIC_DEATH_RATE, NITRIFIER_THERMAL } from '../systems/nitrifiers.js';
+import { ANOXIC_DEATH_RATE, NITRIFIER_THERMAL } from '../microbes/nitrifiers.js';
 import { ROOT_TAB } from '../actions/root-tab.js';
-import { NUTRIENT_HALF_SATURATION } from '../systems/nutrients.js';
-import { mapNutrients, NUTRIENTS, WASTE_NUTRIENTS, type Nutrient, type NutrientVector, type WasteNutrient } from '../core/nutrients.js';
-import { BED_NUTRIENT_KEYS, GUILDS, guildPopulation, isOrganicStock, STOCK_KEYS, stockHeld, STOCKS, type StockKey, type StockRecord } from '../resources/index.js';
-import { getDkh } from '../resources/helpers.js';
-import { totalCarbon, getPh } from '../core/carbonate.js';
-import { arrheniusFactor } from '../core/kinetics.js';
+import { NUTRIENT_HALF_SATURATION } from '../flora/nutrients.js';
+import { mapNutrients, NUTRIENTS, WASTE_NUTRIENTS, type Nutrient, type NutrientVector, type WasteNutrient } from '../base/nutrients.js';
+import { BED_NUTRIENT_KEYS, GUILDS, guildPopulation, isOrganicStock, STOCK_KEYS, stockHeld, STOCKS, type StockKey, type StockRecord } from '../tank/resources/index.js';
+import { getDkh } from '../base/concentration.js';
+import { totalCarbon, getPh } from '../base/carbonate.js';
+import { arrheniusFactor } from '../base/kinetics.js';
 import {
   CACO3_PER_EQUIVALENT,
   CH2O_TO_C_MASS_RATIO,
@@ -34,16 +34,16 @@ import {
   MW_NO2,
   MW_NO3,
   RESERVE_TO_N_MASS_RATIO,
-} from '../core/chemistry.js';
-import { ALGAE_KINDS, bloomCoverage } from '../algae/index.js';
+} from '../base/chemistry.js';
+import { ALGAE_KINDS, bloomCoverage } from '../flora/algae/index.js';
 import { bloomParams, plantParams } from '../flora/params.js';
-import { floraNutrients, remains, type FloraState } from '../systems/flora-budget.js';
-import { offshootStructure } from '../plants/create-plant.js';
-import { sizeOf } from '../plants/canopy.js';
-import { FISH_COMPOSITION, fishOrganics, frySize } from '../systems/fish-body.js';
+import { floraNutrients, remains } from '../flora/flora-budget.js';
+import { offshootStructure } from '../flora/plants/create-plant.js';
+import { sizeOf } from '../flora/plants/canopy.js';
+import { FISH_COMPOSITION, fishOrganics, frySize } from '../livestock/fish-body.js';
 import { stockedBody } from '../livestock/create-fish.js';
-import { spawnsAt } from '../systems/brood.js';
-import { clutchOrganics } from '../systems/clutch.js';
+import { spawnsAt } from '../livestock/brood.js';
+import { clutchOrganics } from '../livestock/clutch.js';
 import {
   addOrganics,
   atRecipe,
@@ -56,8 +56,8 @@ import {
   FOOD_RECIPE,
   FOOD_CARBON_FRACTION,
   type Organics,
-} from '../core/organics.js';
-import { sum } from '../core/sum.js';
+} from '../base/organics.js';
+import { sum } from '../base/sum.js';
 import { LEAN, ofFood } from './organics.js';
 import { freshSubstrate, BED_LEAK_RATE } from '../equipment/substrate.js';
 import { plantRecord } from './plant.js';
@@ -68,16 +68,17 @@ import { totalFishMass } from '../actions/fish-management.js';
 import { fishRecord, holdingEggs } from './fish.js';
 import { colonyOrganics, headCount, stockColony } from '../livestock/colonies/body.js';
 import type { ColonyHour } from '../livestock/colonies/index.js';
-import type { ColonySpecies } from '../livestock/colonies/species.js';
+import type { ColonySpecies } from '../tank/species.js';
 import { airless, underAir } from './air.js';
 import { deltaOf } from './effects.js';
 import { floraOrganics } from './flora.js';
-import type * as GasExchange from '../systems/gas-exchange.js';
-import type { Conditions } from '../conditions.js';
+import type * as GasExchange from '../water/gas-exchange.js';
+import type { Conditions } from '../tank/conditions.js';
+import type { GasHours } from '../tank/system.js';
 
-vi.mock('../systems/gas-exchange.js', async (original) => {
+vi.mock('../water/gas-exchange.js', async (original) => {
   const actual = await original<typeof GasExchange>();
-  return { ...actual, gasHours: (tank: SimulationState, conditions: Conditions): GasExchange.GasHours => underAir(tank, actual.gasHours(tank, conditions)) };
+  return { ...actual, gasHours: (tank: SimulationState, conditions: Conditions): GasHours => underAir(tank, actual.gasHours(tank, conditions)) };
 });
 
 /** An hour that took no stock past its bounds. */

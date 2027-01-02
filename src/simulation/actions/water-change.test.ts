@@ -1,15 +1,15 @@
 import { describe, it, expect } from 'vitest';
 import { nonFinitePaths } from '../../leaves.js';
-import { bloomCoverage } from '../algae/index.js';
+import { bloomCoverage } from '../flora/algae/index.js';
 import { bloomAt } from '../tests/blooms.js';
 import { produce } from 'immer';
 import { waterChange } from './water-change.js';
-import { logText } from '../core/logging.js';
+import { logText } from '../tank/logging.js';
 import { createSimulation } from '../create-simulation.js';
-import type { SimulationState } from '../state.js';
-import { getDgh, getDkh, getGhMass, getKhMass } from '../resources/helpers.js';
+import type { SimulationState } from '../tank/state.js';
+import { getDgh, getDkh, getGhMass, getKhMass } from '../base/concentration.js';
 import type { Handled, WaterChangeAction } from './types.js';
-import { NO_ORGANICS, portion, scaleOrganics } from '../core/organics.js';
+import { NO_ORGANICS, portion, scaleOrganics } from '../base/organics.js';
 import { LEAN, organicsCloseTo } from '../tests/organics.js';
 
 const DISSOLVED = ['ammonia', 'nitrite', 'nitrate', 'phosphate', 'potassium', 'iron', 'oxygenOwed'] as const;

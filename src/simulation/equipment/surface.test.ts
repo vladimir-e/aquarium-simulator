@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { createSimulation, type SimulationConfig } from '../create-simulation.js';
-import type { SimulationState } from '../state.js';
+import type { SimulationState } from '../tank/state.js';
 import { FILTER_SURFACE } from './filter.js';
 import { calculateHardscapeTotalSurface, createHardscapeItem } from './hardscape.js';
 import { getSubstrateSurface } from './substrate.js';

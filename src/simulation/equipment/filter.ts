@@ -6,16 +6,10 @@
  * Each filter type has a maximum tank capacity it can realistically handle.
  */
 
-import { scaleOrganics, type Organics } from '../core/organics.js';
-import { emptyOf, type KeptIn } from '../resources/index.js';
-import { isPowered, type Powered } from './power.js';
-
-export type FilterType = 'sponge' | 'hob' | 'canister' | 'sump';
-
-export interface Filter extends Powered, KeptIn<'filter'> {
-  /** Filter type determines flow and surface area */
-  type: FilterType;
-}
+import { scaleOrganics, type Organics } from '../base/organics.js';
+import { emptyOf } from '../tank/resources/index.js';
+import { isPowered } from './power.js';
+import type { Filter, FilterType } from '../tank/fittings.js';
 
 export const DEFAULT_FILTER: Filter = {
   enabled: true,

@@ -7,11 +7,11 @@ import {
   toxinEdges,
   toxinEFolds,
 } from './tolerance.js';
-import { toleranceFactor } from '../systems/vitality.js';
+import { toleranceFactor } from '../organism/vitality.js';
 import { stockColony } from './colonies/body.js';
 import { COLONY_SPECIES_DATA } from './colonies/species.js';
 import { fishRecord } from '../tests/fish.js';
-import { mapToxins, TOXINS, ZERO_TOXINS } from './toxins.js';
+import { mapToxins, TOXINS, ZERO_TOXINS } from '../tank/toxins.js';
 
 describe('alertLines', () => {
   const table = alertLines({ fish: [], colonies: [] });

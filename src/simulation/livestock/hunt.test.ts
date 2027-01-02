@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { addOrganics, portion } from '../core/organics.js';
-import { gutCapacity } from '../systems/digestion.js';
+import { addOrganics, portion } from '../base/organics.js';
+import { gutCapacity } from './digestion.js';
 import { fishRecord, REFERENCE } from '../tests/fish.js';
 import { LEAN, ofFood, organicsCloseTo } from '../tests/organics.js';
 import { devour, survivorsCatch } from './hunt.js';

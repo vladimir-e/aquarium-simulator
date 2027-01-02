@@ -13,13 +13,12 @@ import {
   HARDSCAPE_SURFACE,
   TANNIN_LEACH_RATE,
   TANNIN_PKA,
-  type HardscapeItem,
-  type HardscapeType,
 } from './hardscape.js';
-import { calciteSaturation, getPh } from '../core/carbonate.js';
-import { LITERS_PER_GALLON } from '../core/units.js';
-import { stockHeld } from '../resources/index.js';
-import type { SimulationState } from '../state.js';
+import type { HardscapeItem, HardscapeType } from '../tank/fittings.js';
+import { calciteSaturation, getPh } from '../base/carbonate.js';
+import { LITERS_PER_GALLON } from '../base/units.js';
+import { stockHeld } from '../tank/resources/index.js';
+import type { SimulationState } from '../tank/state.js';
 import { createSimulation } from '../create-simulation.js';
 import { calculateSurface } from './surface.js';
 

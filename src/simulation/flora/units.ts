@@ -4,10 +4,10 @@
  * draw on the pools, and every kind's spores with theirs.
  */
 
-import type { TankLight } from '../conditions.js';
-import type { AlgaeState, Plant, Resources, SimulationState } from '../state.js';
-import type { ThermalPace } from '../core/kinetics.js';
-import { mapNutrients } from '../core/nutrients.js';
+import type { PlantLight, TankLight } from '../tank/conditions.js';
+import type { AlgaeState, Plant, Resources, SimulationState } from '../tank/state.js';
+import type { ThermalPace } from '../base/kinetics.js';
+import { mapNutrients } from '../base/nutrients.js';
 import {
   ALGAE,
   ALGAE_KINDS,
@@ -18,14 +18,14 @@ import {
   coverageOf,
   habitatSize,
   sporeFixer,
-  type AlgaeKind,
-} from '../algae/index.js';
-import { sizeOf, type PlantLight } from '../plants/canopy.js';
-import { plantTraits, type PlantSpecies } from '../plants/species.js';
-import { floraPace, growthTaper, type FloraTraits } from '../systems/flora.js';
-import { storeRequest, type FloraParams } from '../systems/flora-budget.js';
-import { plantFeeder, poolDraws, type NutrientRequest, type TankPools } from '../systems/nutrients.js';
-import { plantFixer, type CarbonFixer } from '../systems/photosynthesis.js';
+} from './algae/index.js';
+import type { AlgaeKind, PlantSpecies } from '../tank/species.js';
+import { sizeOf } from './plants/canopy.js';
+import { plantTraits } from './plants/species.js';
+import { floraPace, growthTaper, type FloraTraits } from './flora.js';
+import { storeRequest, type FloraParams } from './flora-budget.js';
+import { plantFeeder, poolDraws, type NutrientRequest, type TankPools } from './nutrients.js';
+import { plantFixer, type CarbonFixer } from './photosynthesis.js';
 import { bloomParams, unitParams } from './params.js';
 
 /** What one of the pass asks of the carbon and of the pools. */

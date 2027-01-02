@@ -103,5 +103,5 @@ a schedule, day after day, is [the keeper's](/concepts/the-keeper/) job.
 
 ## Source
 
-`src/simulation/` — the tick at its root, and the causes and transfers under
-`core/`.
+`src/simulation/hour/` for the tick, and `src/simulation/tank/` for the causes
+and transfers.

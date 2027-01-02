@@ -64,6 +64,26 @@ console.log(state.resources.ammonia); // mg
 Only `tankCapacity` is required. Every other parameter — heater, lid, substrate,
 lighting — falls back to a default.
 
+### Its inner order
+
+The folders of `src/simulation/` stand in order, lowest first, and each is built
+only on the ones above it in this table. The public door and the builder of a
+new tank stand at the root, on all of them.
+
+| Folder | Holds |
+|---|---|
+| `base/` | Maths, units, chemistry, geometry, the clock and the draw stream; it knows of no tank |
+| `organism/` | The one condition and the one reserve every living thing runs on |
+| `tank/` | What a tank is and how anything in it moves: its shape, stocks, causes, transfers, deaths, log, conditions and the contract of an hour |
+| `equipment/` | The devices, the bed and the scape: what each asks of the water in an hour |
+| `water/` | What the room does to the water: drift, evaporation, gas exchange |
+| `microbes/` | Rot and the nitrifiers |
+| `flora/` | Plants and blooms whole: species, canopy, formulas and the pass that runs them |
+| `livestock/` | Fish, snails and shrimp whole: species, budget, health, feeding, hunting, eggs |
+| `alerts/` | The alarms |
+| `hour/` | The order of an hour, and how its conditions are read |
+| `actions/` | Everything a keeper can do, the dials each setting takes, and what a refit costs |
+
 ## How to read these docs
 
 | Section | Answers |

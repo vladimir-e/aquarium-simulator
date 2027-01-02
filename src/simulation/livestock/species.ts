@@ -1,5 +1,6 @@
-import type { DebParams } from '../systems/deb.js';
-import type { Toxin, ToxinVector } from './toxins.js';
+import type { DebParams } from './deb.js';
+import type { FishSex, FishSpecies } from '../tank/species.js';
+import type { Toxin, ToxinVector } from '../tank/toxins.js';
 import {
   coldEdge,
   heatEdge,
@@ -9,8 +10,8 @@ import {
   HEAT_STRESS_SEVERITY,
   type ThermalFigure,
 } from './lethal.js';
-import { HOURS_PER_DAY } from '../core/clock.js';
-import { bandThermal, thermalPace, type ThermalPace, type ThermalParams } from '../core/kinetics.js';
+import { HOURS_PER_DAY } from '../base/clock.js';
+import { bandThermal, thermalPace, type ThermalPace, type ThermalParams } from '../base/kinetics.js';
 import {
   fromAmP,
   impliedFigures,
@@ -28,22 +29,6 @@ import { Corydoras_aeneus } from './amp/entries/Corydoras_aeneus.js';
 import { Danio_rerio } from './amp/entries/Danio_rerio.js';
 import { Poecilia_reticulata } from './amp/entries/Poecilia_reticulata.js';
 import { Pterophyllum_scalare } from './amp/entries/Pterophyllum_scalare.js';
-
-/**
- * Fish species types.
- */
-export type FishSpecies =
-  | 'neon_tetra'
-  | 'betta'
-  | 'guppy'
-  | 'angelfish'
-  | 'corydoras';
-
-/**
- * Fish sex for reproduction.
- */
-export const FISH_SEXES = ['male', 'female'] as const;
-export type FishSex = (typeof FISH_SEXES)[number];
 
 /** How far a fish has grown, as the keeper words it: fry while small, juvenile until puberty, adult from it. */
 export type FishLifeStage = 'fry' | 'juvenile' | 'adult';

@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { ofFood } from '../tests/organics.js';
-import { NO_ORGANICS } from '../core/organics.js';
-import { DEFAULT_FILTER, filterFlow, getFilterFlow, isFilterAirDriven, FILTER_SPECS, type FilterType } from './filter.js';
+import { NO_ORGANICS } from '../base/organics.js';
+import { DEFAULT_FILTER, filterFlow, getFilterFlow, isFilterAirDriven, FILTER_SPECS } from './filter.js';
+import type { FilterType } from '../tank/fittings.js';
 
 const TYPES = Object.keys(FILTER_SPECS) as FilterType[];
 

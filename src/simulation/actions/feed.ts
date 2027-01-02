@@ -2,11 +2,11 @@
  * Feed action - adds food to the tank.
  */
 
-import type { SimulationState } from '../state.js';
-import { moveBy } from '../core/acts.js';
-import { grams, measured } from '../core/logging.js';
-import { STOCKS } from '../resources/index.js';
-import { atRecipe } from '../core/organics.js';
+import type { SimulationState } from '../tank/state.js';
+import { moveBy } from '../tank/acts.js';
+import { grams, measured } from '../tank/logging.js';
+import { STOCKS } from '../tank/resources/index.js';
+import { atRecipe } from '../base/organics.js';
 import { done, refused, userLine } from './result.js';
 import type { FeedAction, Handled } from './types.js';
 

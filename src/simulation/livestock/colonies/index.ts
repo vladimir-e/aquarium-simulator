@@ -9,28 +9,28 @@
  */
 
 import { produce } from 'immer';
-import type { Conditions } from '../../conditions.js';
-import type { Colony, SimulationState } from '../../state.js';
-import type { ToxinVector } from '../toxins.js';
-import { movedOrganics, type Effect } from '../../core/effects.js';
-import { answersTo } from '../../core/answers.js';
-import { recordDeath, type DeathCause } from '../../core/deaths.js';
-import type { LogEntry } from '../../core/logging.js';
-import { addOrganics, portion, scaleOrganics, type Organics } from '../../core/organics.js';
-import { hourlyDraws } from '../../core/kinetics.js';
-import type { RngState } from '../../core/rng.js';
-import { sum } from '../../core/sum.js';
+import type { Conditions } from '../../tank/conditions.js';
+import type { Colony, SimulationState } from '../../tank/state.js';
+import type { ToxinVector } from '../../tank/toxins.js';
+import { movedOrganics, type Effect } from '../../tank/effects.js';
+import { answersTo } from '../../base/answers.js';
+import { recordDeath, type AnimalHarm, type DeathCause } from '../../tank/deaths.js';
+import type { LogEntry } from '../../tank/logging.js';
+import { addOrganics, portion, scaleOrganics, type Organics } from '../../base/organics.js';
+import { hourlyDraws } from '../../base/kinetics.js';
+import type { RngState } from '../../base/rng.js';
+import { sum } from '../../base/sum.js';
 import { bloomParams } from '../../flora/params.js';
 import { exposedDebris } from '../../equipment/filter.js';
-import { mapPools, stockHeld } from '../../resources/index.js';
-import { computeAnimalVitality, type AnimalHarm, type AnimalTank } from '../../systems/animal-health.js';
-import { filling } from '../../systems/digestion.js';
-import { openShare } from '../../systems/predation.js';
-import { shedShare } from '../../systems/flora.js';
-import { remains, scaleFlora } from '../../systems/flora-budget.js';
-import { forageShares, serve, type Ask } from '../../systems/foraging.js';
-import { stepLoads } from '../../systems/toxicokinetics.js';
-import { worstHarm, type VitalityResult } from '../../systems/vitality.js';
+import { mapPools, stockHeld } from '../../tank/resources/index.js';
+import { computeAnimalVitality, type AnimalTank } from '../animal-health.js';
+import { filling } from '../digestion.js';
+import { openShare } from '../predation.js';
+import { shedShare } from '../../flora/flora.js';
+import { remains, scaleFlora } from '../../flora/flora-budget.js';
+import { forageShares, serve, type Ask } from '../foraging.js';
+import { stepLoads } from '../toxicokinetics.js';
+import { worstHarm, type VitalityResult } from '../../organism/vitality.js';
 import type { FishHunter, Kill } from '../hunt.js';
 import { burnEffects, excretionEffects } from '../release.js';
 import {

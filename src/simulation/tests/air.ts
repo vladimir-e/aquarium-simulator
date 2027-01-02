@@ -1,5 +1,5 @@
-import type { SimulationState } from '../state.js';
-import type { GasHours } from '../systems/gas-exchange.js';
+import type { SimulationState } from '../tank/state.js';
+import type { GasHours } from '../tank/system.js';
 
 let isShutOut = false;
 

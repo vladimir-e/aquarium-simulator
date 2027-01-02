@@ -1,7 +1,7 @@
 import { produce } from 'immer';
-import { unmoved } from '../core/effects.js';
+import { unmoved } from '../tank/effects.js';
 import { POWERED_NAMES, restorePower, saysRestored } from '../equipment/power.js';
-import type { SimulationState } from '../state.js';
+import type { SimulationState } from '../tank/state.js';
 import { done, idle, refused, userLine } from './result.js';
 import type { CutPowerAction, Handled } from './types.js';
 

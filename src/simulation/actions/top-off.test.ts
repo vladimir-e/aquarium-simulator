@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { topOff } from './top-off';
-import { logText } from '../core/logging';
+import { logText } from '../tank/logging';
 import { createSimulation } from '../create-simulation.js';
 import { produce } from 'immer';
-import { getDkh } from '../resources/helpers';
+import { getDkh } from '../base/concentration';
 
 describe('topOff action', () => {
   it('replaces evaporated water with tap water, so KH creeps above the tap', () => {

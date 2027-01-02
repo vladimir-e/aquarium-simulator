@@ -1,10 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { deltaOf } from '../tests/effects.js';
-import { autoFeederUpdate, type AutoFeeder } from './auto-feeder.js';
+import { autoFeederUpdate } from './auto-feeder.js';
+import type { AutoFeeder } from '../tank/fittings.js';
 import { processEquipment } from './hour.js';
 import { createSimulation } from '../create-simulation.js';
-import type { SimulationState } from '../state.js';
-import { atRecipe } from '../core/organics.js';
+import type { SimulationState } from '../tank/state.js';
+import { atRecipe } from '../base/organics.js';
 
 function tankAt(tick: number, feeder: Partial<AutoFeeder> = {}): SimulationState {
   return { ...createSimulation({ tankCapacity: 40, autoFeeder: { enabled: true, amount: 0.3, ...feeder } }), tick };

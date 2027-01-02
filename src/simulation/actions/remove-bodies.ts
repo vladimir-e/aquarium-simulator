@@ -3,9 +3,9 @@
  * all it has not yet given up to the water.
  */
 
-import type { SimulationState } from '../state.js';
-import { moveTo } from '../core/acts.js';
-import { NO_ORGANICS, isNoFlow } from '../core/organics.js';
+import type { SimulationState } from '../tank/state.js';
+import { moveTo } from '../tank/acts.js';
+import { NO_ORGANICS, isNoFlow } from '../base/organics.js';
 import { done, idle, userLine } from './result.js';
 import type { Handled } from './types.js';
 

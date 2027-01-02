@@ -1,8 +1,8 @@
 /** Every alert, checked on the tank an hour leaves. */
 
 import type { Alert } from './types.js';
-import type { LogEntry } from '../core/logging.js';
-import type { AlertState, SimulationState } from '../state.js';
+import type { LogEntry } from '../tank/logging.js';
+import type { AlertState, SimulationState } from '../tank/state.js';
 import { waterLevelAlert } from './water-level.js';
 import { bloomAlerts } from './bloom.js';
 import { highAmmoniaAlert } from './high-ammonia.js';

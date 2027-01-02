@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { canDose, dose, MAX_DOSE_ML } from './dose.js';
 import { createSimulation } from '../create-simulation.js';
-import { FERTILIZER_FORMULA, NUTRIENTS } from '../core/nutrients.js';
+import { FERTILIZER_FORMULA, NUTRIENTS } from '../base/nutrients.js';
 import { plantRecord } from '../tests/plant.js';
 
 describe('canDose', () => {
