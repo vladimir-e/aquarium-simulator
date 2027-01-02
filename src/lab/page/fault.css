@@ -85,10 +85,11 @@
 
 .fault[data-as='panel'] {
   width: 264px;
+  order: -1;
   margin: 14px 0 14px -8px;
 }
 
-.finding > .fault + section h1 {
+.finding > section:has(~ .fault) h1 {
   font-size: 23px;
 }
 
@@ -129,7 +130,12 @@
 }
 
 .plate .fault[data-as='ahead'] h3 {
+  margin: 0;
   font-size: 15px;
+}
+
+.plate .fault[data-as='ahead'] p {
+  margin: 2px 0 0;
 }
 
 .fault[data-as='ahead'] {

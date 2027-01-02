@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
+import { applyAction, STOCKS, unmoved } from '../../simulation/index.js';
 import { TABLE } from '../scenarios/readings.js';
 import { toJson } from '../scenarios/report.js';
-import { keepTank, refusalsOf, runScenario, sampleDays } from '../scenarios/run.js';
+import { faultsTold, keepTank, refusalsOf, runScenario, sampleDays } from '../scenarios/run.js';
 import { findSetup, keeperOf, openTank, type Setup } from '../scenarios/setups.js';
 
 describe('sampleDays', () => {
@@ -62,6 +63,17 @@ describe('keepTank', () => {
   });
 });
 
+describe('what befalls a tank as it is opened', () => {
+  it('is told where it took a stock past its bound, on the first day of the run', () => {
+    const { temperature } = STOCKS;
+    const scalded: Setup = {
+      ...findSetup('nano'),
+      befalls: (tank) => applyAction({ ...tank, resources: { ...tank.resources, temperature: temperature.bounds.max }, environment: { ...tank.environment, tapWaterTemperature: 2 * temperature.bounds.max } }, { type: 'waterChange', amount: 0.5 }),
+    };
+    expect(faultsTold('nano', { opened: openTank(scalded).state, faults: openTank(scalded).faults })).toEqual([expect.stringMatching(/^nano, day 1: The water taken .* past its warmest by keeper \(waterChange\)$/)]);
+  });
+});
+
 describe('runScenario', () => {
   const result = runScenario(findSetup('nano'), { days: 2, traceDay: 1 });
 
@@ -72,7 +84,7 @@ describe('runScenario', () => {
 
   it('reads the days it is asked for and no other, a colony gone by then as none', () => {
     const shrimp = findSetup('shrimp-tank');
-    const poisoned: Setup = { ...shrimp, befalls: (tank) => ({ ...tank, colonies: tank.colonies.map((colony) => ({ ...colony, condition: 1e-9 })), resources: { ...tank.resources, oxygen: 0, gh: 0, ammonia: 1e6 } }) };
+    const poisoned: Setup = { ...shrimp, befalls: (tank) => unmoved({ ...tank, colonies: tank.colonies.map((colony) => ({ ...colony, condition: 1e-9 })), resources: { ...tank.resources, oxygen: 0, gh: 0, ammonia: 1e6 } }) };
     const { days, cells } = runScenario(poisoned, { checkIns: [2, 3] });
     expect(days).toEqual([2, 3]);
     expect(cells.cherry_shrimp_mass).toEqual([{ value: 0, grade: 'R' }, { value: 0, grade: 'R' }]);
@@ -81,7 +93,7 @@ describe('runScenario', () => {
 
   it('counts the dead from the tank’s opening, whatever had died in it before', () => {
     const nano = findSetup('nano');
-    const bereaved: Setup = { ...nano, befalls: (tank) => ({ ...tank, deaths: { ...tank.deaths, plants: { count: 3, last: tank.tick } } }) };
+    const bereaved: Setup = { ...nano, befalls: (tank) => unmoved({ ...tank, deaths: { ...tank.deaths, plants: { count: 3, last: tank.tick } } }) };
     const { cells } = runScenario(bereaved, { checkIns: [2] });
     expect(cells.plants_died).toEqual([{ value: 0, grade: 'G' }]);
   });

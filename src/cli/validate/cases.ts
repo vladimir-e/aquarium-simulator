@@ -31,6 +31,6 @@ export function runCase(id: string, cases = CASES): Outcome {
   try {
     return cases.get(id)!();
   } catch (error) {
-    return { kind: 'lost', id, faults: [`${id}: threw ${String(error)}`] };
+    return { kind: 'lost', id, wrong: [`${id}: threw ${String(error)}`] };
   }
 }

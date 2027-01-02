@@ -5,7 +5,7 @@ import { sumOrganics, type Organics } from './organics.js';
 import { createSimulation } from '../create-simulation.js';
 import type { SimulationState } from '../state.js';
 import { getDkh, getGhMass, getKhMass } from '../resources/helpers.js';
-import { BED_NUTRIENT_KEYS, stockHeld } from '../resources/index.js';
+import { BED_NUTRIENT_KEYS, stockHeld, STOCKS } from '../resources/index.js';
 import { ofFood, organicsCloseTo } from '../tests/organics.js';
 
 describe('applyEffects', () => {
@@ -60,9 +60,10 @@ describe('applyEffects', () => {
   });
 
   describe('a transfer past a bound of its stock', () => {
+    const { min: coldest, max: warmest } = STOCKS.temperature.bounds;
     const past: [string, Effect, (state: SimulationState) => number, number, number][] = [
-      ['over the warmest', { resource: 'temperature', delta: 100, cause: 'heater' }, ({ resources }): number => resources.temperature, 50, 75],
-      ['under the coldest', { resource: 'temperature', delta: -100, cause: 'temperature-drift' }, ({ resources }): number => resources.temperature, 0, -75],
+      ['over the warmest', { resource: 'temperature', delta: 100, cause: 'heater' }, ({ resources }): number => resources.temperature, warmest, 25 + 100 - warmest],
+      ['under the coldest', { resource: 'temperature', delta: -100, cause: 'temperature-drift' }, ({ resources }): number => resources.temperature, coldest, 25 - 100 - coldest],
       ['over the brim', { resource: 'water', delta: 50, cause: 'ato' }, ({ resources }): number => resources.water, 100, 50],
       ['out of a dry tank', { resource: 'water', delta: -200, cause: 'evaporation' }, ({ resources }): number => resources.water, 0, -100],
       ['out of no iron', { resource: 'iron', delta: -3, cause: 'spores' }, ({ resources }): number => resources.iron, 0, -3],

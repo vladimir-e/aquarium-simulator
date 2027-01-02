@@ -48,11 +48,11 @@ export interface Life {
 
 export interface Lived {
   life: Life;
-  faults: string[];
+  wrong: string[];
 }
 
 /** What no run may leave, whatever its tank came to: a chore its keeper asked for and the tank would not take, a stock taken past its bound, or a figure off the number line. */
-export function faultsIn(name: string, kept: Pick<Kept, 'opened' | 'ended' | 'refusals' | 'faults'>): string[] {
+export function wrongInRun(name: string, kept: Pick<Kept, 'opened' | 'ended' | 'refusals' | 'faults'>): string[] {
   const broken = nonFinitePaths(kept.ended);
   return [...refusalsOf(name, kept), ...faultsTold(name, kept), ...(broken.length === 0 ? [] : [`${name}: no finite number at ${broken.slice(0, 3).join(', ')}`])];
 }
@@ -105,5 +105,5 @@ export function live(setup: Setup, days: number, sampleEvery: number): Lived {
       if (tick === tickOf(opened, dayOf(tick - opened.tick))) shoals.set(tick, fish);
     },
   }));
-  return { life: lifeOf(kept.opened, linesOf(kept.opened), kept.history, shoals), faults: faultsIn(setup.name, kept) };
+  return { life: lifeOf(kept.opened, linesOf(kept.opened), kept.history, shoals), wrong: wrongInRun(setup.name, kept) };
 }

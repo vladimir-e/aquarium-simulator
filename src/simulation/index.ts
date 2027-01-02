@@ -14,6 +14,7 @@ export { HOURS_PER_DAY, getHourOfDay } from './core/clock.js';
 export { applyAction } from './actions/index.js';
 export { DEVICES, ROOM, TAP, type Dial } from './actions/dials.js';
 export { andThen, faultText, unmoved, type Acted } from './core/effects.js';
+export { isSameFault } from './core/tank-log.js';
 export { canDose, MAX_DOSE_ML } from './actions/dose.js';
 export { canRootTab, MAX_ROOT_TABS } from './actions/root-tab.js';
 export { canAddPlant, checkPlantFootprint } from './actions/plant-management.js';

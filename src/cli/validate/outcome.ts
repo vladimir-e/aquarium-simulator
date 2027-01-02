@@ -1,8 +1,8 @@
 import { READINGS, type Range } from '../../readings/index.js';
 import { TABLE, banded, labelOf, shareOf, within, type Grade, type TableId } from '../scenarios/readings.js';
 import type { ScenarioResult } from '../scenarios/run.js';
-import { faultOf, type Check } from './check.js';
-import { faultsIn } from './life.js';
+import { wrongWithCheck, type Check } from './check.js';
+import { wrongInRun } from './life.js';
 import type { Story } from './telling.js';
 
 /** A reading known to run off its band, in the terms the band is in: a share of its start where that is. */
@@ -34,20 +34,20 @@ export interface TankOutcome {
   findings: Finding[];
   /** The readings left open. */
   checks: Check[];
-  faults: string[];
+  wrong: string[];
 }
 
 export interface StoryOutcome extends Pick<Story, 'id' | 'tells'> {
   kind: 'story';
   checks: Check[];
-  faults: string[];
+  wrong: string[];
 }
 
 /** A case that threw, or ran out of time. */
 export interface LostOutcome {
   kind: 'lost';
   id: string;
-  faults: string[];
+  wrong: string[];
 }
 
 /** What came of a case, as plain data. */
@@ -95,21 +95,21 @@ export function tankOutcome(kind: TankOutcome['kind'], run: TankRun, open: OpenR
     counts: days.map((_, i) => ({ G: count(i, 'G'), A: count(i, 'A'), R: count(i, 'R') })),
     findings,
     checks: openChecks(run, open),
-    faults: faultsIn(setup.name, run),
+    wrong: wrongInRun(setup.name, run),
   };
 }
 
 export const checksOf = (outcome: Outcome): readonly Check[] => (outcome.kind === 'lost' ? [] : outcome.checks);
 
 /** What a case that should have held did not: any one fails the run. */
-export function faultsOf(outcome: Outcome): string[] {
+export function wrongInCase(outcome: Outcome): string[] {
   const reds = outcome.kind === 'preset' || outcome.kind === 'scenario' ? outcome.findings.filter(({ grade, open }) => grade === 'R' && !open) : [];
   return [
     ...reds.map(({ reading, shown, day }) => `${outcome.id}: ${reading} red at ${shown} on day ${day}`),
     ...checksOf(outcome).flatMap((check) => {
-      const fault = faultOf(check);
-      return fault === undefined ? [] : [`${outcome.id}: ${fault}`];
+      const wrong = wrongWithCheck(check);
+      return wrong === undefined ? [] : [`${outcome.id}: ${wrong}`];
     }),
-    ...outcome.faults,
+    ...outcome.wrong,
   ];
 }

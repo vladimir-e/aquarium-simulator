@@ -5,12 +5,13 @@ import { OUT_IS, edgesOf, isOut, severityOf } from '../bands/bands.js';
 import { GAUGES, readAll, say, sayWithUnit, type GaugeId } from '../bands/gauges.js';
 import { uncapital } from '../figures.js';
 import type { Control } from '../hands/hand.js';
-import { HANDS, laidOn } from '../hands/index.js';
+import { HANDS } from '../hands/index.js';
 import { isFitting, titleOf } from '../hands/record.js';
 import { outcome, verdict, type Stand } from '../hands/verdict.js';
+import { gravestFirst } from '../lenses/faults.js';
 import { seenBy } from '../run/faults.js';
 import { useLab } from '../tank/context.js';
-import { handled } from '../tank/tank.js';
+import { handled, type Laid } from '../tank/tank.js';
 import { askFor, useRuns } from '../tank/useRuns.js';
 import type { LabTank, Reach } from '../terms.js';
 import { FaultAhead } from '../page/Fault.js';
@@ -18,6 +19,10 @@ import { Controls } from './Controls.js';
 import { TwoDays } from './TwoDays.js';
 
 const MANY_CONTROLS = 3;
+
+/** Pixels the two days are drawn in, and what is left them over the notice of a fault. */
+const CURVE = 178;
+const CURVE_OVER_FAULT = 120;
 
 interface Ahead {
   /** The two days with nothing done; none where the act starts a new tank, which has nothing to be held against. */
@@ -71,7 +76,7 @@ function curveOf(reach: Reach, tank: LabTank): string {
 const standOf = ({ state }: LabTank): Stand => ({ reads: readAll(state), edges: edgesOf(state) });
 
 /** `heldFor` is the figure the act was opened for, where it was for one. */
-export function ActBand({ tank, after, reach, heldFor, onAct }: { tank: LabTank; after: LabTank; reach: Reach; heldFor?: GaugeId | undefined; onAct: () => void }): ReactElement {
+export function ActBand({ tank, laid: { after, faults }, reach, heldFor, onAct }: { tank: LabTank; laid: Laid; reach: Reach; heldFor?: GaugeId | undefined; onAct: () => void }): ReactElement {
   const { show, reach: hold } = useLab((lab) => lab);
   const { state } = tank;
   const hand = HANDS[reach.hand];
@@ -86,7 +91,7 @@ export function ActBand({ tank, after, reach, heldFor, onAct }: { tank: LabTank;
     () => (taken && !hand.leavesBehind ? verdict(now, then, left && done && !isCatchingUp ? { left, done } : null) : null),
     [taken, hand, now, then, left, done, isCatchingUp]
   );
-  const [overrun] = useMemo(() => seenBy(tank.state.tick, [], laidOn(tank.state, reach).faults, { byHand: true }), [tank, after, reach]);
+  const [overrun] = useMemo(() => gravestFirst(seenBy(tank.state.tick, [], faults, { byHand: true })), [tank, faults]);
   const gauge = picked ?? hand.follow(reach.settings, state);
   const moves = heldFor && !hand.moves.includes(heldFor) ? [heldFor, ...hand.moves.slice(0, -1)] : hand.moves;
   const all = hand.controls(reach.settings, state);
@@ -109,19 +114,15 @@ export function ActBand({ tank, after, reach, heldFor, onAct }: { tank: LabTank;
           <h2>{(isWide && hand.heading?.(reach.settings, state, isNew)) || title}</h2>
           {titled.length > 0 && <Controls controls={titled} onSet={set} />}
         </header>
-        {overrun ? (
-          <FaultAhead fault={overrun} state={after.state} />
-        ) : (
-          <p>
-            {ruling && (
-              <b className={ruling.harm ? 'harm' : undefined} role={ruling.harm ? 'alert' : undefined}>
-                {ruling.text}
-              </b>
-            )}
-            {taken && hand.leavesBehind && <b className="harm">{hand.leavesBehind}</b>}
-            {(!ruling || controls.length < MANY_CONTROLS) && <span>{note}</span>}
-          </p>
-        )}
+        <p>
+          {ruling && (
+            <b className={ruling.harm ? 'harm' : undefined} role={ruling.harm ? 'alert' : undefined}>
+              {ruling.text}
+            </b>
+          )}
+          {taken && hand.leavesBehind && <b className="harm">{hand.leavesBehind}</b>}
+          {(!ruling || controls.length < MANY_CONTROLS) && <span>{note}</span>}
+        </p>
         {controls.length > 0 && <Controls controls={controls} onSet={set} />}
         <div className="act-buttons">
           <button className="do" disabled={!taken} onClick={onAct}>
@@ -176,7 +177,8 @@ export function ActBand({ tank, after, reach, heldFor, onAct }: { tank: LabTank;
       <div className="two-days">
         <h3>{GAUGES[gauge].name} over the next two days</h3>
         <p>{inTwoDays()}</p>
-        <TwoDays gauge={gauge} left={left?.[gauge] ?? null} done={done?.[gauge] ?? null} doing={curveOf(reach, tank)} edges={then.edges} fromHour={fromHour} width={isWide ? 346 : 426} />
+        <TwoDays gauge={gauge} left={left?.[gauge] ?? null} done={done?.[gauge] ?? null} doing={curveOf(reach, tank)} edges={then.edges} fromHour={fromHour} width={isWide ? 346 : 426} height={overrun ? CURVE_OVER_FAULT : CURVE} />
+        {overrun && <FaultAhead fault={overrun} state={after.state} />}
       </div>
     </section>
   );

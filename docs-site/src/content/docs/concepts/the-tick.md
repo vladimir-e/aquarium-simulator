@@ -67,7 +67,8 @@ booked at what landed, so a ledger still closes on the tank, and the part that h
 nowhere to go comes back as the fault, with its stock and its cause. Where several
 transfers took the stock there together, each falls short by the same share. That
 holds stock by stock: where matter moves between two and one side falls short, the
-other still lands in full, so mass across them does not close in that hour. A
+other still lands in full, so mass across them does not close in that hour. Nor is
+an organism's budget cut back: a root whose uptake falls short keeps all of it. A
 transfer that asks for no finite amount is a fault whole, before anything meets it,
 and the others of its stock land as if it had not been asked.
 

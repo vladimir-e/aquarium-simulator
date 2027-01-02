@@ -39,6 +39,8 @@ export interface Dial<T> {
   name: string;
   takes: (value: T) => boolean;
   needs: string;
+  /** The least and the most it takes, where it is a figure held between two. */
+  ends?: readonly [number, number];
   reads: (value: T) => string | LogQuantity;
   /** The value as the tank keeps it, where more may come with it. */
   keeps?: (value: T) => T;
@@ -56,6 +58,7 @@ const within = (
   name,
   takes: (value) => Number.isFinite(value) && value >= low && value <= high,
   needs: high === Infinity ? `${low} ${unit} or more` : `${low} to ${high} ${unit}`,
+  ends: [low, high],
   reads,
 });
 

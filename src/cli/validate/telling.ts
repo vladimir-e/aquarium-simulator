@@ -9,7 +9,7 @@ import { live, type Life, type Moment } from './life.js';
 
 export interface Told {
   checks: Check[];
-  faults: string[];
+  wrong: string[];
 }
 
 export interface Story {
@@ -50,9 +50,9 @@ export function story<Tank extends string>({ days, sampleEvery = 1, seeds = 1, t
       const told = Array.from({ length: seeds }, (_, past): Told => {
         const lived = (Object.entries(tanks) as [Tank, Setup][]).map(([tank, kept]) => [tank, live(onSeed(kept, past), days, sampleEvery)] as const);
         const lives = Object.fromEntries(lived.map(([tank, { life }]) => [tank, life])) as Record<Tank, Life>;
-        return { checks: check(lives), faults: lived.flatMap(([, { faults }]) => faults) };
+        return { checks: check(lives), wrong: lived.flatMap(([, { wrong }]) => wrong) };
       });
-      return { checks: told[0]!.checks.map((_, i) => onEverySeed(told.map(({ checks }) => checks[i]!))), faults: told.flatMap(({ faults }) => faults) };
+      return { checks: told[0]!.checks.map((_, i) => onEverySeed(told.map(({ checks }) => checks[i]!))), wrong: told.flatMap(({ wrong }) => wrong) };
     },
   };
 }

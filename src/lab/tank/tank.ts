@@ -56,15 +56,25 @@ const remade = (before: SimulationState, after: SimulationState): ColonySpecies[
 /** What stands switched off comes along to a new tank so, and is still the tank's to start again. */
 const broughtAlong = (tank: LabTank, tick: number): Done[] => stoppedIn(tank).filter((device) => !lacksPower(tank.state, device)).map((device) => ({ tick, hand: device, settings: {}, title: switchOff(DEVICES[device].name) }));
 
-/** The tank after a hand has been laid on it, with that on its record: the same tank where it did not take it. */
-export function handled(tank: LabTank, reach: Reach): LabTank {
+/** A hand laid on a tank. */
+export interface Laid {
+  /** The tank after, with the act on its record: the same tank where it did not take it. */
+  after: LabTank;
+  /** What the act asked of a stock past its bound. */
+  faults: readonly Fault[];
+}
+
+export function layHand(tank: LabTank, reach: Reach): Laid {
   const { state: before, history } = tank;
   const { state, transfers, faults, logs } = laidOn(before, reach);
-  if (state === before) return tank;
+  if (state === before) return { after: tank, faults };
   const entry: Done = { tick: state.tick, ...reach, title: titleOf(reach, tank) };
-  if (HANDS[reach.hand].leavesBehind) return { ...tank, state, keeper: fromDayOne(tank.keeper), history: historyOf(state), hour: null, day: [], days: noDays(), faults: [], done: [...broughtAlong(tank, state.tick), entry] };
+  if (HANDS[reach.hand].leavesBehind) {
+    const begun = { ...tank, state, keeper: fromDayOne(tank.keeper), history: historyOf(state), hour: null, day: [], days: noDays(), faults: [], done: [...broughtAlong(tank, state.tick), entry] };
+    return { after: begun, faults };
+  }
   const now = historyOf(state, { before, logs });
-  return {
+  const after = {
     ...tank,
     state,
     history: recorded(history, now),
@@ -74,7 +84,11 @@ export function handled(tank: LabTank, reach: Reach): LabTank {
     faults: seenBy(state.tick, dismissed(state.tick, tank.faults), faults, { byHand: true }),
     done: [...tank.done, entry],
   };
+  return { after, faults };
 }
+
+/** The tank a hand leaves. */
+export const handled = (tank: LabTank, reach: Reach): LabTank => layHand(tank, reach).after;
 
 /** Bump when the shape of a saved tank changes. What the engine keeps in one has its own version beside it. */
 export const SAVE_VERSION = 16;

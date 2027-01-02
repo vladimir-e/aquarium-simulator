@@ -23,7 +23,7 @@ import { useLab } from '../tank/context.js';
 import { clockTime } from '../figures.js';
 import { showsNight } from '../tank/lab.js';
 import { freshTank } from '../grow/fresh.js';
-import { handled } from '../tank/tank.js';
+import { layHand, type Laid } from '../tank/tank.js';
 import type { LabTank, Reach } from '../terms.js';
 import { ActBand } from './ActBand.js';
 import { Bar } from './Bar.js';
@@ -100,7 +100,8 @@ export function Plate({ id, asked }: { id: PresetId; asked: Place | null }): Rea
   const { lens, finding } = useFollowed(tank);
   const ready = !opening;
   const reach = band?.shows === 'act' ? band.reach : null;
-  const after = useMemo(() => (reach ? handled(tank, reach) : tank), [tank, reach]);
+  const laid = useMemo((): Laid => (reach ? layHand(tank, reach) : { after: tank, faults: [] }), [tank, reach]);
+  const { after } = laid;
   const change = reach?.hand === 'waterChange' ? (reach.settings as WaterChange) : null;
   const line = useMemo((): WaterChange | null => {
     if (change) return change;
@@ -183,7 +184,6 @@ export function Plate({ id, asked }: { id: PresetId; asked: Place | null }): Rea
         </p>
       )}
       <div className="finding">
-        <FaultPanel {...faultsLead} />
         {!failed && !change && <Finding finding={seen.finding} into={lensOf(seen.finding.lens ?? seen.lens).name} isBrief={tank.faults.length > 0} onGo={() => goIn(placeOfFinding(seen.finding))} />}
         {failed && !change && (
           <div role="alert">
@@ -201,8 +201,9 @@ export function Plate({ id, asked }: { id: PresetId; asked: Place | null }): Rea
             </p>
           </>
         )}
+        <FaultPanel {...faultsLead} />
       </div>
-      {reach && <ActBand key={reach.hand} tank={tank} after={after} reach={reach} heldFor={band?.shows === 'act' ? band.gauge : undefined} onAct={() => act(id, reach)} />}
+      {reach && <ActBand key={reach.hand} tank={tank} laid={laid} reach={reach} heldFor={band?.shows === 'act' ? band.gauge : undefined} onAct={() => act(id, reach)} />}
       {band?.shows === 'verbs' && <VerbsBand id={id} tank={tank} />}
       {band?.shows === 'devices' && <DevicesBand id={id} tank={tank} />}
       {band?.shows === 'keeper' && <KeeperBand id={id} tank={tank} />}

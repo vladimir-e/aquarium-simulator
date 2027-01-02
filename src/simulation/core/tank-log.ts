@@ -1,7 +1,6 @@
 /** The log a tank keeps of itself: how much of it, and the one place an hour's lines or an act's are added to it. */
 
 import { produce } from 'immer';
-import type { StockKey } from '../resources/index.js';
 import type { SimulationState } from '../state.js';
 import type { Caused } from './causes.js';
 import { faultText, type Fault } from './effects.js';
@@ -13,8 +12,7 @@ import { createLog, type LogEntry } from './logging.js';
 // At 110 to 180 bytes a line it weighs no more than the rest of a stocked tank.
 export const DEFAULT_LOG_LIMIT = 200;
 
-/** What a fault is told apart by: the stock, what asked, and the bound it went past. */
-type FaultKind = Caused & { resource: StockKey; bound: Fault['bound'] };
+type FaultKind = Caused & Pick<Fault, 'resource' | 'bound'>;
 
 /** A fault latched for as long as it comes back every hour, so that it is told once. */
 export type StandingFault = FaultKind & {
@@ -32,7 +30,10 @@ export type FaultTold = FaultKind & {
   last: number;
 };
 
-const isSame = (a: FaultKind, b: FaultKind): boolean =>
+/** What a fault is told apart by: the stock, what asked, and the bound it went past. A host may ask under causes of its own. */
+type ToldApart<C extends string> = Pick<Fault, 'resource' | 'bound'> & { cause: C; part?: string | undefined };
+
+export const isSameFault = <C extends string>(a: ToldApart<C>, b: ToldApart<C>): boolean =>
   a.resource === b.resource && a.cause === b.cause && a.part === b.part && a.bound === b.bound;
 
 const kindOf = (fault: Fault): FaultKind => {
@@ -58,7 +59,7 @@ export function closeLog(before: SimulationState, after: SimulationState, faults
   const fresh: LogEntry[] = [];
   for (const fault of faults) {
     const kind = kindOf(fault);
-    const known = standing.find((each) => isSame(each, kind));
+    const known = standing.find((each) => isSameFault(each, kind));
     if (known) known.last = tick;
     else {
       const latched = { ...kind, since: tick, last: tick };
@@ -68,7 +69,7 @@ export function closeLog(before: SimulationState, after: SimulationState, faults
   }
 
   const stood = before.logs.map((entry) => {
-    const latched = entry.event === 'fault' && standing.find((each) => each.since === entry.tick && isSame(each, entry));
+    const latched = entry.event === 'fault' && standing.find((each) => each.since === entry.tick && isSameFault(each, entry));
     return latched ? { ...entry, ...toldOf(latched) } : entry;
   });
   const logs = [...written, ...fresh];

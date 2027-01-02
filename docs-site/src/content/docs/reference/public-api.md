@@ -81,7 +81,7 @@ out by is not.
 |---|---|---|
 | Create a tank | `createSimulation`, `SimulationConfig`, `STATE_VERSION` | A new, empty tank from a capacity and whatever devices you name; `createSimulation(config, rngSeed)` names its draw stream. Everything else falls back to a default, and a non-finite or impossible input, or a setting a device does not have, throws. `STATE_VERSION` moves whenever a saved state would no longer read true |
 | Advance time | `tick`, `runHour`, `Hour`, `HOURS_PER_DAY`, `getHourOfDay` | One tick is one hour. `runHour` returns the hour opened up, every transfer that landed, every fault and every line it logged among it, its `end` the state `tick` returns |
-| Tell a fault | `Fault`, `faultText` | The part of a transfer its stock had no room for, or did not hold: [what a fault is](/concepts/the-tick/#a-fault), with the `bound` it went past, null where no finite amount was asked for, and the line the log tells it by |
+| Tell a fault | `Fault`, `faultText`, `isSameFault` | The part of a transfer its stock had no room for, or did not hold: [what a fault is](/concepts/the-tick/#a-fault), with the `bound` it went past, null where no finite amount was asked for, the line the log tells it by, and whether two are the same one come again: of one stock, past one bound, by one cause |
 
 ### Acts, and the checks made before them
 
@@ -90,7 +90,7 @@ out by is not.
 | Act on the tank | `applyAction`, `Action`, `ActionType`, `ActionResult`, `ActionOutcome`, `RinseWater`, `DeviceId`, `DeviceSettings` | [Everything a keeper does](/subsystems/actions/), through one call and no other. The result's `outcome` says whether the tank changed, stood so already or refused, its `transfers` are every move of a stock the act made, its `faults` what of them did not land, and its `logs` the lines it wrote |
 | Chain acts | `Acted`, `unmoved`, `andThen` | A tank with the transfers that led to it, their faults and the lines written: `unmoved` starts one, and `andThen` books what is done next after them |
 | Ask before acting | `canDose`, `canRootTab`, `canAddPlant`, `canAddFish`, `canTrimPlants`, `onTheGlass`, `checkPlantFootprint`, `PlantFootprintResult`, `checkFishCapacity`, `FishCapacityResult` | Whether the tank can be dosed, tabbed, planted, stocked or trimmed, and what a scrub would take off the glass, so a control greys rather than fails. The two checks answer with the refusal's own words |
-| Offer what an act takes | `isRinseWater`, `MAX_DOSE_ML`, `MAX_ROOT_TABS`, `MIN_PLANTABLE_SIZE`, `isPlantableSize`, `shopSize`, `MAX_STOCKED_SIZE`, `isStockableSize`, `unstockableSizeMessage`, `calculateHardscapeSlots`, `isValidSchedule`, `DEVICES`, `ROOM`, `TAP`, `Dial` | The values an action legitimately takes. Each setting of a device, the room and the tap is a `Dial`: what it takes, and that in words |
+| Offer what an act takes | `isRinseWater`, `MAX_DOSE_ML`, `MAX_ROOT_TABS`, `MIN_PLANTABLE_SIZE`, `isPlantableSize`, `shopSize`, `MAX_STOCKED_SIZE`, `isStockableSize`, `unstockableSizeMessage`, `calculateHardscapeSlots`, `isValidSchedule`, `DEVICES`, `ROOM`, `TAP`, `Dial` | The values an action legitimately takes. Each setting of a device, the room and the tap is a `Dial`: what it takes, and that in words, with its two `ends` where it is a range |
 
 ### Catalogs
 

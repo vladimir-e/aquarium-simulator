@@ -4,12 +4,15 @@ import {
   FISH_SPECIES_DATA,
   HARDSCAPE_SURFACE,
   HOURS_PER_DAY,
+  isPlantableSize,
   isStockableSize,
   LITERS_PER_GALLON,
+  MIN_PLANTABLE_SIZE,
   PLANT_SPECIES_DATA,
   ROOM,
   TAP,
   toCelsius,
+  toFahrenheit,
   unstockableSizeMessage,
   type Dial,
   type FishSpecies,
@@ -65,6 +68,12 @@ function stockable(species: FishSpecies, raw: string): number {
   return size;
 }
 
+function plantable(raw: string): number {
+  const size = Number(raw);
+  if (!isPlantableSize(size)) throw new Error(`--plant size must be ${MIN_PLANTABLE_SIZE} to 100 %, got "${raw}".`);
+  return size;
+}
+
 function count(raw: string | undefined, what: string): number {
   const value = positive(raw ?? '1', what);
   if (!Number.isInteger(value)) throw new Error(`${what} must be a whole number, got "${raw}".`);
@@ -78,10 +87,16 @@ function share(raw: string | undefined, what: string): number {
   return percent / 100;
 }
 
-function dialled(raw: string | undefined, what: string, { takes, needs }: Dial<number>): number {
+function dialled(raw: string | undefined, what: string, { takes, needs }: Pick<Dial<number>, 'takes' | 'needs'>): number {
   const value = raw === undefined || raw.trim() === '' ? NaN : Number(raw);
   if (!takes(value)) throw new Error(`${what} must be ${needs}, got "${raw ?? ''}".`);
   return value;
+}
+
+/** A temperature given in °F for a dial of °C. */
+function degrees(raw: string | undefined, what: string, { takes, needs, ends }: Dial<number>): number {
+  const range = ends?.map((end) => Number(toFahrenheit(end).toFixed(2))).join(' to ');
+  return toCelsius(dialled(raw, what, { takes: (value) => takes(toCelsius(value)), needs: range ? `${range} °F` : needs }));
 }
 
 function oneOf<T extends string>(raw: string, known: Record<T, unknown>, what: string): T {
@@ -124,14 +139,14 @@ function tweakApply(flag: string, value: string | undefined): Tweak['apply'] {
     case 'plant': {
       const [name = '', n, size] = (value ?? '').split(':');
       const species = oneOf(name, PLANT_SPECIES_DATA, 'plant species');
-      const planted = plant(1, species, count(n, 'plant count'), size === undefined ? PLANTING_SIZE : positive(size, 'plant size'));
+      const planted = plant(1, species, count(n, '--plant count'), size === undefined ? PLANTING_SIZE : plantable(size));
       return onRecipe((recipe) => ({ ...recipe, life: [...planted, ...recipe.life] }));
     }
     case 'fish': {
       if (value === 'off') return onRecipe((recipe) => ({ ...recipe, life: without(recipe, 'addFish') }));
       const [name = '', n, size] = (value ?? '').split(':');
       const species = oneOf(name, FISH_SPECIES_DATA, 'fish species');
-      const heads = count(n, 'fish count');
+      const heads = count(n, '--fish count');
       const bought = { sex: 'female' as const, ...(size === undefined ? {} : { size: stockable(species, size) }) };
       return onRecipe((recipe) => ({ ...recipe, life: [...recipe.life, ...fish(lastStocked(recipe), species, heads, bought)] }));
     }
@@ -140,7 +155,7 @@ function tweakApply(flag: string, value: string | undefined): Tweak['apply'] {
       const [name = '', n, ...extra] = (value ?? '').split(':');
       if (extra.length > 0) throw new Error(`--colony takes <species>:<count>, got "${value}".`);
       const species = oneOf(name, COLONY_SPECIES_DATA, 'colony species');
-      const heads = count(n, 'colony count');
+      const heads = count(n, '--colony count');
       return onRecipe((recipe) => ({
         ...recipe,
         life: [...without(recipe, 'addColony', species), colony(lastStocked(recipe), species, heads)],
@@ -149,7 +164,7 @@ function tweakApply(flag: string, value: string | undefined): Tweak['apply'] {
     case 'rock': {
       const [name = '', n] = (value ?? '').split(':');
       const type = oneOf(name, HARDSCAPE_SURFACE, 'hardscape type');
-      const pieces = count(n, 'rock count');
+      const pieces = count(n, '--rock count');
       return onKit(({ hardscape }) => {
         const items = hardscape?.items ?? [];
         const added = Array.from({ length: pieces }, (_, i) => ({ id: `${type}-${items.length + i}`, type }));
@@ -166,8 +181,8 @@ function tweakApply(flag: string, value: string | undefined): Tweak['apply'] {
     }
     case 'light': {
       const [scale, photoperiod, ...extra] = (value ?? '').split(':');
-      const factor = positive(scale, 'light factor');
-      const hours = photoperiod === undefined ? undefined : positive(photoperiod, 'light hours');
+      const factor = positive(scale, '--light factor');
+      const hours = photoperiod === undefined ? undefined : positive(photoperiod, '--light hours');
       if (extra.length > 0 || (hours ?? 0) > 24) throw new Error(`--light takes <factor>[:<hours>], up to 24, got "${value}".`);
       return onRecipe((recipe, name) => {
         const { light, co2Generator } = emptyTank(recipe).equipment;
@@ -175,12 +190,15 @@ function tweakApply(flag: string, value: string | undefined): Tweak['apply'] {
           warn(`--light has no light to scale on ${name}.`);
           return recipe;
         }
+        const par = light.par * factor;
+        const { takes, needs } = DEVICES.light.par;
+        if (!takes(par)) throw new Error(`--light must leave ${name} at ${needs}, got ${par} of "${value}".`);
         const burns = hours ?? light.schedule.duration;
         return {
           ...recipe,
           tank: {
             ...recipe.tank,
-            light: lit(light.par * factor, burns),
+            light: lit(par, burns),
             ...(co2Generator.enabled && { co2Generator: injected(co2Generator.bubbleRate, burns) }),
           },
         };
@@ -200,14 +218,14 @@ function tweakApply(flag: string, value: string | undefined): Tweak['apply'] {
       return onKit(() => ({ airPump: { enabled: true } }));
     }
     case 'gal': {
-      const tankCapacity = positive(value, 'gal') * LITERS_PER_GALLON;
+      const tankCapacity = positive(value, '--gal') * LITERS_PER_GALLON;
       return onKit(({ tankCapacity: before, heater }) => ({
         tankCapacity,
         ...(heater?.wattage !== undefined && { heater: { ...heater, wattage: (heater.wattage * tankCapacity) / before } }),
       }));
     }
     case 'room': {
-      const roomTemperature = toCelsius(positive(value, 'room °F'));
+      const roomTemperature = degrees(value, '--room', ROOM.roomTemperature);
       return onKit(() => ({ roomTemperature }));
     }
     case 'room-co2': {
@@ -220,7 +238,7 @@ function tweakApply(flag: string, value: string | undefined): Tweak['apply'] {
     }
     case 'heater': {
       if (value === 'off') return onKit(() => ({ heater: { enabled: false } }));
-      const targetTemperature = toCelsius(positive(value, 'heater °F'));
+      const targetTemperature = degrees(value, '--heater', DEVICES.heater.targetTemperature);
       return onKit(({ heater, tankCapacity }) => ({
         heater: { enabled: true, targetTemperature, wattage: heater?.wattage ?? tankCapacity * HEATER_WATTS_PER_LITER },
       }));
@@ -229,42 +247,42 @@ function tweakApply(flag: string, value: string | undefined): Tweak['apply'] {
       return (setup) => ({ ...setup, uncycled: true });
     case 'rescape': {
       if (value === undefined) throw new Error('--rescape takes the day to rescape on, e.g. --rescape=30.');
-      return onDay(count(value, 'rescape day'), { type: 'rescape' });
+      return onDay(count(value, '--rescape day'), { type: 'rescape' });
     }
     case 'heater-off': {
       if (value === undefined) throw new Error('--heater-off takes the day the heater fails, e.g. --heater-off=30.');
-      return onDay(count(value, 'heater-off day'), { type: 'setDevice', device: 'heater', settings: { enabled: false } });
+      return onDay(count(value, '--heater-off day'), { type: 'setDevice', device: 'heater', settings: { enabled: false } });
     }
     case 'filter-off': {
       const [day, hours, ...extra] = (value ?? '').split(':');
       if (hours === undefined || extra.length > 0) throw new Error('--filter-off takes <day>:<hours>, e.g. --filter-off=30:12.');
-      return onDay(count(day, 'filter-off day'), {
+      return onDay(count(day, '--filter-off day'), {
         type: 'cutPower',
         device: 'filter',
-        hours: count(hours, 'filter-off hours'),
+        hours: count(hours, '--filter-off hours'),
       });
     }
     case 'blackout': {
       const [day, days, ...extra] = (value ?? '').split(':');
       if (days === undefined || extra.length > 0) throw new Error('--blackout takes <day>:<days>, e.g. --blackout=30:5.');
-      return onDay(count(day, 'blackout day'), {
+      return onDay(count(day, '--blackout day'), {
         type: 'cutPower',
         device: 'light',
-        hours: count(days, 'blackout days') * HOURS_PER_DAY,
+        hours: count(days, '--blackout days') * HOURS_PER_DAY,
       });
     }
     case 'rescue': {
       const [day, amount, tapKh, ...extra] = (value ?? '').split(':');
-      const changed = share(amount, 'rescue');
+      const changed = share(amount, '--rescue');
       if (tapKh === undefined || changed <= 0 || extra.length > 0) throw new Error('--rescue takes <day>:<share>:<dKH>, e.g. --rescue=300:50%:5.');
-      return onDay(count(day, 'rescue day'), {
+      return onDay(count(day, '--rescue day'), {
         type: 'waterChange',
         amount: changed,
-        tapKh: dialled(tapKh, 'rescue water', TAP.tapKh),
+        tapKh: dialled(tapKh, '--rescue water', TAP.tapKh),
       });
     }
     case 'vac': {
-      const vacuum = value === 'off' ? 0 : share(value, 'vac');
+      const vacuum = value === 'off' ? 0 : share(value, '--vac');
       return onSchedule((schedule) => withVacuum(schedule, vacuum));
     }
     default: {

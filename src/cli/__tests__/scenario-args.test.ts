@@ -145,8 +145,25 @@ describe('scenario arguments', () => {
     ['room-humidity', '170'],
     ['tap-kh', '-1'],
     ['tap-gh', 'soft'],
+    ['room', '130'],
+    ['room', '34'],
+    ['room', undefined],
+    ['heater', '130'],
+    ['heater', '20'],
+    ['heater', undefined],
   ])('refuses --%s=%s, which its dial does not take, in the flag’s name', (flag, value) => {
     expect(() => parseTweak(flag, value)).toThrow(new RegExp(`^--${flag} must be .*, got "${value ?? ''}"`));
+  });
+
+  it('tells the range of a temperature in °F, and takes both its ends', () => {
+    for (const [flag, ...ends] of [['room', '34.25', '119.75'], ['heater', '32', '122']] as const) {
+      expect(() => parseTweak(flag, '1000')).toThrow(`--${flag} must be ${ends.join(' to ')} °F`);
+      for (const end of ends) expect(() => emptyTank(tweaked(findSetup('nano'), `--${flag}=${end}`).recipe)).not.toThrow();
+    }
+  });
+
+  it('refuses a light past what a fixture can put out, in the flag’s name', () => {
+    expect(() => tweaked(findSetup('nano'), '--light=1000')).toThrow(/^--light must leave nano at 0 to \d+ PAR/);
   });
 
   it('refuses inherited object keys as species', () => {
@@ -154,13 +171,13 @@ describe('scenario arguments', () => {
     expect(() => parseTweak('plant', '__proto__')).toThrow(/Unknown plant species/);
   });
 
-  it('plants a group at the size it names, and refuses one that is not a positive number', () => {
+  it('plants a group at the size it names, and refuses one no plant goes in at', () => {
     expect(put(tweaked(findSetup('nano'), '--plant=java_fern:1:100'), 'addPlant')).toContainEqual({
       type: 'addPlant',
       species: 'java_fern',
       initialSize: 100,
     });
-    expect(() => parseTweak('plant', 'java_fern:1:big')).toThrow(/positive number/);
+    for (const size of ['big', '', '0.5', '120']) expect(() => parseTweak('plant', `java_fern:1:${size}`)).toThrow(/^--plant size must be 1 to 100 %/);
   });
 
   it('stocks fish at the size it names beside the last of its own, and refuses one no fish is stocked at', () => {

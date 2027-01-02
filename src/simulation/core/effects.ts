@@ -95,7 +95,7 @@ function shortfall(past: Held | null, deltas: readonly Held[]): (delta: Held) =>
 
 const weightOf = (held: Held): number => (typeof held === 'number' ? held : held.grams);
 
-const faultOf = ({ delta: _, ...asked }: Effect, past: Held, isBounded: boolean): Fault =>
+const asFault = ({ delta: _, ...asked }: Effect, past: Held, isBounded: boolean): Fault =>
   ({ ...asked, past, bound: !isBounded ? null : weightOf(past) > 0 ? 'max' : 'min' }) as Fault;
 
 /** A fault as the log tells it. */
@@ -125,7 +125,7 @@ export function applyEffects(state: SimulationState, effects: readonly Effect[],
   const amountless = new Set(effects.filter(({ delta }) => !isAmount(delta)));
   if (amountless.size > 0) {
     const landed = applyEffects(state, effects.filter((effect) => !amountless.has(effect)), levels);
-    return { ...landed, faults: [...[...amountless].map((effect) => faultOf(effect, effect.delta, false)), ...landed.faults] };
+    return { ...landed, faults: [...[...amountless].map((effect) => asFault(effect, effect.delta, false)), ...landed.faults] };
   }
 
   const overrun = new Map<StockKey, { lostOf: (delta: Held) => Held; isBounded: boolean }>();
@@ -142,7 +142,7 @@ export function applyEffects(state: SimulationState, effects: readonly Effect[],
     if (over === undefined) return { landed: effect, fault: null };
     const past = over.lostOf(effect.delta);
     const landed = eachAmount((ask, lost) => (Object.is(ask, lost) ? 0 : ask - lost), effect.delta, past);
-    return { landed: { ...effect, delta: landed } as Effect, fault: isNothing(past) ? null : faultOf(effect, past, over.isBounded) };
+    return { landed: { ...effect, delta: landed } as Effect, fault: isNothing(past) ? null : asFault(effect, past, over.isBounded) };
   });
   const faults = split.flatMap(({ fault }) => fault ?? []);
   return {

@@ -1,4 +1,4 @@
-import { HOURS_PER_DAY, faultText, toFahrenheit, type SimulationState } from '../../simulation/index.js';
+import { HOURS_PER_DAY, faultText, isSameFault, toFahrenheit, type SimulationState } from '../../simulation/index.js';
 import { SAMPLE_HOUR, dayOf, historyOf, joinHistory, runForward, type DatedFault, type History, type Mark, type RunLength, type RunOptions } from '../../keeper/index.js';
 import { round } from '../units.js';
 import { TABLE, gradeReading, tableBands, type Grade, type TableBands, type TableId, type TableReading } from './readings.js';
@@ -77,22 +77,22 @@ export function keepTank(
 }
 
 /** The first of each kind, and how many there were. */
-function firstOfEach<T>(all: readonly T[], kind: (each: T) => string): { first: T; times: number }[] {
-  const kinds = new Map<string, { first: T; times: number }>();
+function firstOfEach<T>(all: readonly T[], isSame: (a: T, b: T) => boolean): { first: T; times: number }[] {
+  const kinds: { first: T; times: number }[] = [];
   for (const each of all) {
-    const same = kinds.get(kind(each));
+    const same = kinds.find(({ first }) => isSame(first, each));
     if (same) same.times++;
-    else kinds.set(kind(each), { first: each, times: 1 });
+    else kinds.push({ first: each, times: 1 });
   }
-  return [...kinds.values()];
+  return kinds;
 }
 
 /** The day a tick fell on, on the run's days or the life's where the tank was still being grown. */
 const dayIn = (opened: SimulationState, tick: number): string => (tick < opened.tick ? `day ${dayOf(tick)} of its life` : `day ${dayOf(tick - opened.tick)}`);
 
-/** A line a stock and what took it past its bound, by when it first did. */
+/** A line a fault, by when it first came. */
 export const faultLines = (faults: readonly DatedFault[], when: (tick: number) => string): string[] =>
-  firstOfEach(faults, ({ resource, cause, part }) => `${resource}/${cause}/${part}`).map(
+  firstOfEach(faults, isSameFault).map(
     ({ first, times }) => `${when(first.tick - 1)}: ${faultText(first)}${times > 1 ? `, the first of ${times} times` : ''}`
   );
 
@@ -101,7 +101,7 @@ export const faultsTold = (label: string, { opened, faults }: Pick<Kept, 'opened
 
 /** A line a chore the tank refused, by the first day it did. */
 export function refusalsOf(label: string, { opened, refusals }: Pick<Kept, 'opened' | 'refusals'>): string[] {
-  return firstOfEach(refusals, ({ type }) => type).map(({ first: { tick, type, message } }) => `${label}, ${dayIn(opened, tick)}: ${type} refused: ${message}`);
+  return firstOfEach(refusals, (a, b) => a.type === b.type).map(({ first: { tick, type, message } }) => `${label}, ${dayIn(opened, tick)}: ${type} refused: ${message}`);
 }
 
 /** The tick a run's day is read at, or any other hour of it. */

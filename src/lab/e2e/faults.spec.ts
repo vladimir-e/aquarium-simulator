@@ -76,17 +76,18 @@ test('a fault stands on the plate and over the page for as long as it comes, lea
   await expect(fault).toHaveCount(0);
 });
 
-test('an act says what of it the simulation cannot do before it is done, and that it did not add up after', async ({ page }) => {
+test('an act says what of it the simulation cannot do, beside what it does to the tank, before it is done, and that it did not add up after', async ({ page }) => {
   await openSetTo(page, { tap: 95 });
   await page.getByRole('button', { name: /more$/ }).click();
   await page.getByRole('button', { name: /^Change water/ }).click();
   await page.getByRole('slider', { name: 'Waterline' }).press('End');
   const band = page.locator('.act-band');
-  await expect(band.getByRole('alert')).toContainText('The simulation cannot do all of this');
-  await expect(band.getByRole('alert')).toContainText('This warms the water');
+  const notice = band.getByRole('alert').filter({ hasText: 'The simulation cannot do all of this' });
+  await expect(notice).toContainText('This warms the water');
+  await expect(band.getByRole('alert').filter({ hasText: 'dangerous' })).toBeVisible();
   const change = page.getByRole('button', { name: 'Change the water', exact: true });
-  const [foot, bottom] = [await change.boundingBox(), await band.boundingBox()];
-  expect(foot!.y + foot!.height).toBeLessThan(bottom!.y + bottom!.height);
+  const bottom = async (part: Locator): Promise<number> => part.boundingBox().then((box) => box!.y + box!.height);
+  for (const part of [change, notice]) expect(await bottom(part)).toBeLessThan(await bottom(band));
   await change.click();
   await expect(faultOn(page)).toContainText(/Your hands warmed the water .* past 122\s°F/);
 });

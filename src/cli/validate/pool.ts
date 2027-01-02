@@ -52,7 +52,7 @@ export async function runCases(
         running = undefined;
       };
       const lose = (why: string): void => {
-        if (running !== undefined) settle({ kind: 'lost', id: running, faults: [`${running}: ${why}`] });
+        if (running !== undefined) settle({ kind: 'lost', id: running, wrong: [`${running}: ${why}`] });
       };
 
       worker.on('message', (outcome: Outcome) => {

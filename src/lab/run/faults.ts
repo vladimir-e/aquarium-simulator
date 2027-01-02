@@ -1,4 +1,4 @@
-import type { Fault, StockKey } from '../../index.js';
+import { isSameFault, type Fault, type StockKey } from '../../index.js';
 import { DAY } from '../figures.js';
 import { HAND, type Told } from './hour.js';
 
@@ -25,8 +25,12 @@ const kindOf = (fault: Fault, byHand: boolean): Pick<SeenFault, 'told' | 'stock'
   return { told, stock, bound };
 };
 
-const isSame = (a: Pick<SeenFault, 'told' | 'stock' | 'bound'>, b: SeenFault): boolean =>
-  a.stock === b.stock && a.bound === b.bound && a.told.cause === b.told.cause && a.told.part === b.told.part;
+type Kind = Pick<SeenFault, 'told' | 'stock' | 'bound'>;
+
+const isSame = (...kinds: [Kind, Kind]): boolean => {
+  const [a, b] = kinds.map(({ told: { cause, part }, stock: resource, bound }) => ({ cause, part, resource, bound }));
+  return isSameFault(a!, b!);
+};
 
 /**
  * The faults a tank stands with at `now`, those of its record and the newer ones

@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { performance } from 'node:perf_hooks';
 import { invokedDirectly } from '../entry.js';
 import { CASE_IDS } from './cases.js';
-import { faultsOf, type Outcome } from './outcome.js';
+import { wrongInCase, type Outcome } from './outcome.js';
 import { runCases } from './pool.js';
 import { renderReport } from './report.js';
 
@@ -33,7 +33,7 @@ export async function validateCommand(
   const { ids, json } = parseValidateArgs(argv);
   const started = performance.now();
   const outcomes = await run(ids);
-  const failed = outcomes.flatMap(faultsOf);
+  const failed = outcomes.flatMap(wrongInCase);
 
   const data = JSON.stringify({ failed, outcomes }, null, 2);
   if (typeof json === 'string') writeFileSync(json, `${data}\n`, 'utf8');

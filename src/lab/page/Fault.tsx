@@ -25,12 +25,13 @@ interface Led {
 /** The way to where a fault is read, and how many more places have one. */
 function Way({ fault, tank: { faults, state }, onGo, onDismiss }: Led & { fault: SeenFault }): ReactElement {
   const more = new Set(faults.map(metAt)).size - 1;
+  const over = faults.filter((each) => isOver(each, state.tick)).length;
   return (
     <div className="way">
       <button onClick={() => onGo(metAt(fault))}>See {inSentence(gaugeOf(metAt(fault)))}</button>
-      {isOver(fault, state.tick) && (
+      {over > 0 && (
         <button className="dismiss" onClick={onDismiss}>
-          Dismiss
+          {over > 1 ? 'Dismiss all' : 'Dismiss'}
         </button>
       )}
       {more > 0 && <span className="label">and {more} more</span>}

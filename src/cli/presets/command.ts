@@ -33,13 +33,13 @@ function staleness(recipe: Recipe, grown: Grown, src?: string): string[] {
 }
 
 /** Grows a recipe, to save it or to hold it against the one saved, and answers what was done and what is wrong. */
-export function growOne(recipe: Recipe, checking: boolean, src?: string): { done: string; faults: string[] } {
+export function growOne(recipe: Recipe, checking: boolean, src?: string): { done: string; wrong: string[] } {
   const grown = growPreset(recipe);
   const wrong = wrongIn(grown);
-  if (checking) return { done: 'as saved', faults: [...staleness(recipe, grown, src), ...wrong] };
+  if (checking) return { done: 'as saved', wrong: [...staleness(recipe, grown, src), ...wrong] };
   return wrong.length > 0
-    ? { done: 'not saved', faults: wrong }
-    : { done: `${(save(recipe, grown.state, src) / 1024).toFixed(0)} KB`, faults: [] };
+    ? { done: 'not saved', wrong }
+    : { done: `${(save(recipe, grown.state, src) / 1024).toFixed(0)} KB`, wrong: [] };
 }
 
 export function presetsCommand(argv: string[], src?: string, shelf = CACHED_RECIPES): void {
@@ -56,9 +56,9 @@ export function presetsCommand(argv: string[], src?: string, shelf = CACHED_RECI
   let failed = 0;
   for (const recipe of recipes) {
     const from = performance.now();
-    const { done, faults } = growOne(recipe, checking, src);
-    const told = faults.length > 0 ? faults.join('\n  ') : done;
-    if (faults.length > 0) failed++;
+    const { done, wrong } = growOne(recipe, checking, src);
+    const told = wrong.length > 0 ? wrong.join('\n  ') : done;
+    if (wrong.length > 0) failed++;
     out(`${recipe.id.padEnd(18)}${`${recipe.age} d`.padStart(6)}${((performance.now() - from) / 1000).toFixed(1).padStart(7)} s  ${told}`);
   }
   out(`${recipes.length} tanks in ${((performance.now() - started) / 1000).toFixed(1)} s`);
