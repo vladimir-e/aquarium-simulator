@@ -1,4 +1,3 @@
-import type { ActionType } from '../actions/types.js';
 import { HABITATS, ORGANIC_POOLS, SUSPENDED_POOLS } from '../resources/index.js';
 
 const ALONE = [null] as const;
@@ -22,7 +21,7 @@ const MOVING_ACTS = [
   'liftHardscape',
   'resetHardscape',
   'layBed',
-] as const satisfies readonly ActionType[];
+] as const;
 
 /** Everything that moves matter, each with the parts it is told by: who or where, of those that share it. Null is a transfer that names none. */
 export const CAUSES = {

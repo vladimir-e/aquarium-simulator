@@ -1,3 +1,4 @@
+import type { MovingAct } from '../core/acts.js';
 import type { Acted } from '../core/effects.js';
 import type { DeviceId, DeviceSettings, RoomSettings, TapSettings } from './dials.js';
 import type { SimulationState } from '../state.js';
@@ -12,33 +13,19 @@ import type { WaterChangeAmount } from './water-change.js';
 /** Target size for trimming, % of a full unit, from `MIN_PLANTABLE_SIZE` to 100. */
 export type TrimTargetSize = number;
 
+/** Every act: those that move a stock, and the rest. */
 export type ActionType =
-  | 'topOff'
-  | 'feed'
-  | 'scrubAlgae'
-  | 'waterChange'
+  | MovingAct
   | 'trimPlants'
   | 'addPlant'
-  | 'removePlant'
-  | 'dose'
-  | 'doseAmmonia'
-  | 'rootTab'
-  | 'filterClean'
-  | 'mediaSwap'
   | 'addFish'
   | 'removeFish'
-  | 'removeBodies'
   | 'sellFry'
   | 'addColony'
   | 'removeColony'
-  | 'setDevice'
   | 'cutPower'
   | 'setRoom'
   | 'setTap'
-  | 'placeHardscape'
-  | 'liftHardscape'
-  | 'resetHardscape'
-  | 'layBed'
   | 'setLogLimit';
 
 export interface BaseAction {

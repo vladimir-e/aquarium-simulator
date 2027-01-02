@@ -3,7 +3,7 @@ import type { SimulationState } from '../state.js';
 import { HOURS_PER_DAY } from '../core/clock.js';
 import { calculateFloorArea, calculateTankGlassSurface, calculateTankHeight } from '../core/geometry.js';
 import { hourlyDraw, meanOfExp } from '../core/kinetics.js';
-import type { ActionType } from '../actions/types.js';
+import type { MovingAct } from '../core/acts.js';
 import { calculateHardscapeTotalSurface } from '../equipment/hardscape.js';
 import type { FloorLight } from '../plants/canopy.js';
 import { lyingShare } from '../systems/decomposition.js';
@@ -41,7 +41,7 @@ const HABITATS: Record<AlgaeHabitat, (tank: HabitatTank) => Partial<Record<Habit
   },
 };
 
-export type BloomRemoval = Extract<ActionType, 'waterChange' | 'scrubAlgae'>;
+export type BloomRemoval = Extract<MovingAct, 'waterChange' | 'scrubAlgae'>;
 
 /** The keeper's action that takes a bloom out of its habitat. */
 export const REMOVED_BY: Readonly<Record<AlgaeHabitat, BloomRemoval>> = {
