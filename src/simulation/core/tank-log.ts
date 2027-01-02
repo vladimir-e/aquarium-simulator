@@ -4,7 +4,7 @@ import { produce } from 'immer';
 import type { StockKey } from '../resources/index.js';
 import type { SimulationState } from '../state.js';
 import type { Caused } from './causes.js';
-import { boundOf, faultText, type Fault } from './effects.js';
+import { faultText, type Fault } from './effects.js';
 import { createLog, type LogEntry } from './logging.js';
 
 /** Lines a new tank keeps. */
@@ -13,8 +13,8 @@ import { createLog, type LogEntry } from './logging.js';
 // At 110 to 180 bytes a line it weighs no more than the rest of a stocked tank.
 export const DEFAULT_LOG_LIMIT = 200;
 
-/** What a fault is told apart by: the stock, what asked, and the bound it went past, null where it asked for no finite amount. */
-type FaultKind = Caused & { resource: StockKey; bound: ReturnType<typeof boundOf> };
+/** What a fault is told apart by: the stock, what asked, and the bound it went past. */
+type FaultKind = Caused & { resource: StockKey; bound: Fault['bound'] };
 
 /** A fault latched for as long as it comes back every hour, so that it is told once. */
 export type StandingFault = FaultKind & {
@@ -36,8 +36,8 @@ const isSame = (a: FaultKind, b: FaultKind): boolean =>
   a.resource === b.resource && a.cause === b.cause && a.part === b.part && a.bound === b.bound;
 
 const kindOf = (fault: Fault): FaultKind => {
-  const { resource, cause, part } = fault;
-  return { resource, cause, ...(part && { part }), bound: boundOf(fault) } as FaultKind;
+  const { resource, cause, part, bound } = fault;
+  return { resource, cause, ...(part && { part }), bound } as FaultKind;
 };
 
 const toldOf = ({ since, last, ...kind }: StandingFault): FaultTold => ({ event: 'fault', ...kind, hours: last - since + 1, last });
@@ -46,14 +46,15 @@ const toldOf = ({ since, last, ...kind }: StandingFault): FaultTold => ({ event:
  * The tank an hour or an act left, closed on its log: the lines it wrote since
  * `before` handed back, and as many of the latest kept as the tank's limit says.
  * A fault that came the hour before too writes none: the line it has is brought
- * up to date, if the log still holds it.
+ * up to date, if the log still holds it. Nothing to write is the tank as it was.
  */
 export function closeLog(before: SimulationState, after: SimulationState, faults: readonly Fault[]): { state: SimulationState; logs: readonly LogEntry[] } {
   const written = after.logs.slice(before.logs.length);
-  if (written.length === 0 && faults.length === 0 && before.standingFaults.length === 0) return { state: after, logs: written };
-
   const { tick, logLimit } = after;
-  const standing = before.standingFaults.filter(({ last }) => last >= tick - 1).map((fault) => ({ ...fault }));
+  const stands = ({ last }: StandingFault): boolean => last >= tick - 1;
+  if (written.length === 0 && faults.length === 0 && before.standingFaults.every(stands)) return { state: after, logs: written };
+
+  const standing = before.standingFaults.filter(stands).map((fault) => ({ ...fault }));
   const fresh: LogEntry[] = [];
   for (const fault of faults) {
     const kind = kindOf(fault);

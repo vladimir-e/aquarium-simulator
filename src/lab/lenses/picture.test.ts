@@ -7,7 +7,7 @@ import { boxOf } from '../scene/box.js';
 import { layScene } from '../scene/scene.js';
 import { freshTank } from '../grow/fresh.js';
 import type { LabTank } from '../terms.js';
-import { BUSY, fishOf, tankOf } from '../testing.js';
+import { BUSY, fishOf, labTankOf, livedDay, tankOf } from '../testing.js';
 import { sayAmount } from './amounts.js';
 import { flowsOf } from './flows.js';
 import { LENS_IDS, lensOf, type LensId } from './lenses.js';
@@ -85,6 +85,19 @@ it('lays a lens out over a tank as small as the room it is given', () => {
       for (const { path } of ribbons) for (const [x, y] of path.flat()) expect([x > -20 && x < 392, y > -20 && y < 306]).toEqual([true, true]);
       vessels.forEach((a, i) => vessels.slice(i + 1).forEach((b) => expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(a.radius + b.radius)));
     }
+  }
+});
+
+it('hangs the names of a tank where every kind is failing inside the picture, and leaves out only what it has no room for', () => {
+  const { state } = freshTank('community');
+  const ailing = labTankOf({ ...state, fish: state.fish.map((fish) => ({ ...fish, health: 20 })) });
+  const failing = { ...ailing, day: livedDay(ailing.state, () => ({ costs: { temperature: 1.5, ph: 1.4 } })) };
+  const { x, width } = ROOM.edges;
+  for (const perLetter of [4.7, 6.5, 9]) {
+    const { leaders } = pictureOf({ lens: lensOf('life'), tank: failing, scene: layScene(failing.state), shot: plateShot(failing.state.tank.capacity), room: ROOM, measure: (text) => text.length * perLetter });
+    for (const { box } of leaders) expect([box.x >= x, box.x + box.width <= x + width]).toEqual([true, true]);
+    leaders.forEach((one, i) => leaders.slice(i + 1).forEach((other) => expect(meet(one.box, other.box)).toBe(false)));
+    if (perLetter < 5) expect(leaders).toHaveLength(4);
   }
 });
 

@@ -73,7 +73,7 @@ describe('applyEffects', () => {
       const landed = (effect.delta as number) - left;
       expect(read(state)).toBe(bound);
       expect(transfers).toEqual(landed === 0 ? [] : [{ ...effect, delta: landed }]);
-      expect(faults).toEqual([{ resource: effect.resource, cause: effect.cause, past: left }]);
+      expect(faults).toEqual([{ resource: effect.resource, cause: effect.cause, past: left, bound: left > 0 ? 'max' : 'min' }]);
     });
 
     it('is shared by all that took the stock there, in their proportion, whatever their order', () => {
@@ -128,17 +128,19 @@ describe('applyEffects', () => {
         { resource: 'waste', delta: ofFood(-1), cause: 'airless-rot' },
       ]);
       expect(faults).toEqual([
-        { resource: 'nitrate', past: amount, cause: 'auto-doser' },
-        { resource: 'waste', past: spoiled, cause: 'plant-shedding' },
+        { resource: 'nitrate', past: amount, bound: null, cause: 'auto-doser' },
+        { resource: 'waste', past: spoiled, bound: null, cause: 'plant-shedding' },
       ]);
       expect(faultText(faults[0]!)).toBe('No finite amount of NO₃ asked for by auto-doser');
     });
 
     it('leaves a stock as it was where finite moves run together past any finite level', () => {
       const doubled: Effect[] = Array.from({ length: 2 }, () => ({ resource: 'nitrate', delta: 1e308, cause: 'auto-doser' }));
-      const { state, transfers, faults } = applyEffects(initialState, doubled);
+      const { state, transfers, faults } = applyEffects(initialState, [...doubled, { resource: 'nitrate', delta: -3, cause: 'uptake', part: 'plants' }]);
       expect(state.resources).toEqual(initialState.resources);
-      expect([transfers, faults.length]).toEqual([[], 2]);
+      expect(transfers).toEqual([]);
+      expect(faults.map(({ past, bound }) => [past, bound])).toEqual([[1e308, null], [1e308, null], [-3, null]]);
+      expect(faultText(faults[2]!)).toBe('No finite amount of NO₃ asked for by uptake (plants)');
     });
 
     it('moves a stock handed in past its bound no further out, and lets it back in', () => {

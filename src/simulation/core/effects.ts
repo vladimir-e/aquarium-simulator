@@ -28,6 +28,8 @@ interface FaultOn<R extends StockKey, P> {
   resource: R;
   /** What had nowhere to go, or under 0 what was not there to take. */
   past: P;
+  /** The bound it went past; null where it, or all that was asked of the stock together, came to no finite amount. */
+  bound: 'max' | 'min' | null;
 }
 
 /** The part of a transfer that took its stock past a bound, and did not land: the whole of one that asked for no finite amount. */
@@ -93,16 +95,16 @@ function shortfall(past: Held | null, deltas: readonly Held[]): (delta: Held) =>
 
 const weightOf = (held: Held): number => (typeof held === 'number' ? held : held.grams);
 
-/** The bound a fault went past, null where it asked for no finite amount. */
-export const boundOf = ({ past }: Fault): 'max' | 'min' | null => (!isAmount(past) ? null : weightOf(past) > 0 ? 'max' : 'min');
+const faultOf = ({ delta: _, ...asked }: Effect, past: Held, isBounded: boolean): Fault =>
+  ({ ...asked, past, bound: !isBounded ? null : weightOf(past) > 0 ? 'max' : 'min' }) as Fault;
 
 /** A fault as the log tells it. */
 export function faultText(fault: Fault): string {
-  const { resource, past, cause, part } = fault;
+  const { resource, past, bound, cause, part } = fault;
   const { name, unit } = STOCKS[resource];
   const amount = weightOf(past);
   const by = part === undefined ? cause : `${cause} (${part})`;
-  if (boundOf(fault) === null) return `No finite amount of ${name} asked for by ${by}`;
+  if (bound === null) return `No finite amount of ${name} asked for by ${by}`;
   if (amount === 0) return `The content of ${name} fell short for ${by}`;
   const much = `${Number(Math.abs(amount).toPrecision(3))} ${unit}`;
   if (resource === 'temperature') return `The water taken ${much} past its ${amount > 0 ? 'warmest' : 'coldest'} by ${by}`;
@@ -120,28 +122,27 @@ export function faultText(fault: Fault): string {
  */
 export function applyEffects(state: SimulationState, effects: readonly Effect[], levels: { [K in StockKey]?: Held<K> } = {}): Landed {
   if (effects.length === 0) return unmoved(state);
-  if (!effects.every(({ delta }) => isAmount(delta))) {
-    const landed = applyEffects(state, effects.filter(({ delta }) => isAmount(delta)), levels);
-    const amountless = effects.filter(({ delta }) => !isAmount(delta)).map(({ delta, ...asked }) => ({ ...asked, past: delta }) as Fault);
-    return { ...landed, faults: [...amountless, ...landed.faults] };
+  const amountless = new Set(effects.filter(({ delta }) => !isAmount(delta)));
+  if (amountless.size > 0) {
+    const landed = applyEffects(state, effects.filter((effect) => !amountless.has(effect)), levels);
+    return { ...landed, faults: [...[...amountless].map((effect) => faultOf(effect, effect.delta, false)), ...landed.faults] };
   }
 
-  const overrun = new Map<StockKey, (delta: Held) => Held>();
+  const overrun = new Map<StockKey, { lostOf: (delta: Held) => Held; isBounded: boolean }>();
   const after = produce(state, (draft) => {
     for (const [stock, deltas] of byStock(effects)) {
       const past = moveStock(draft, stock, deltas, levels[stock]);
-      if (past === null || !isNothing(past)) overrun.set(stock, shortfall(past, deltas));
+      if (past === null || !isNothing(past)) overrun.set(stock, { lostOf: shortfall(past, deltas), isBounded: past !== null });
     }
   });
   if (overrun.size === 0) return { state: after, transfers: effects, faults: [] };
 
   const split = effects.map((effect) => {
-    const short = overrun.get(effect.resource);
-    if (short === undefined) return { landed: effect, fault: null };
-    const { delta, ...asked } = effect;
-    const past = short(delta);
-    const landed = eachAmount((ask, lost) => (Object.is(ask, lost) ? 0 : ask - lost), delta, past);
-    return { landed: { ...effect, delta: landed } as Effect, fault: isNothing(past) ? null : ({ ...asked, past } as Fault) };
+    const over = overrun.get(effect.resource);
+    if (over === undefined) return { landed: effect, fault: null };
+    const past = over.lostOf(effect.delta);
+    const landed = eachAmount((ask, lost) => (Object.is(ask, lost) ? 0 : ask - lost), effect.delta, past);
+    return { landed: { ...effect, delta: landed } as Effect, fault: isNothing(past) ? null : faultOf(effect, past, over.isBounded) };
   });
   const faults = split.flatMap(({ fault }) => fault ?? []);
   return {

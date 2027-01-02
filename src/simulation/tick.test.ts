@@ -143,7 +143,7 @@ describe('an hour that takes a stock past its bound', () => {
 
   it('hands back the fault with its cause, its ledger the tank’s, and tells it among its lines', () => {
     const { faults, transfers, logs, end } = runHour(boiling);
-    expect(faults).toEqual([{ resource: 'temperature', cause: 'heater', past: expect.any(Number) }]);
+    expect(faults).toEqual([{ resource: 'temperature', cause: 'heater', past: expect.any(Number), bound: 'max' }]);
     expect(faults[0]!.past).toBeGreaterThan(10);
 
     const moved = sum(transfers.flatMap((transfer) => (transfer.resource === 'temperature' ? [transfer.delta] : [])));
@@ -159,6 +159,16 @@ describe('an hour that takes a stock past its bound', () => {
     const { faults, end } = runHour(broken);
     expect(faults.map(({ resource, cause }) => [resource, cause])).toContainEqual(['temperature', 'heater']);
     expect(nonFinitePaths(end.resources)).toEqual([]);
+  });
+
+  it('loses a gas of no finite amount alone, before anything breathes it', () => {
+    const gassed = produce(createSimulation({ tankCapacity: 50, co2Generator: { enabled: true } }, 1), (draft) => {
+      Object.assign(draft.equipment.co2Generator, { bubbleRate: NaN, schedule: { startHour: 0, duration: 24 } });
+    });
+    const { faults, end } = runHour(gassed);
+    expect(faults).toEqual([{ resource: 'co2', cause: 'co2-generator', past: NaN, bound: null }]);
+    expect(end.standingFaults).toMatchObject([{ resource: 'co2', cause: 'co2-generator', bound: null }]);
+    expect(nonFinitePaths(end)).toEqual(['equipment.co2Generator.bubbleRate']);
   });
 
   it('leaves a tank that runs on', () => {

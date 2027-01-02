@@ -68,20 +68,24 @@ describe('session roundtrip', () => {
         { type: 'addColony', species: 'nerite', count: 1 },
         { type: 'addPlant', species: 'java_fern' }
       ),
-      (draft) => void draft.clutches.push({ id: 'clutch', species: 'guppy', eggs: 1, development: 0 })
+      (draft) => {
+        draft.clutches.push({ id: 'clutch', species: 'guppy', eggs: 1, development: 0 });
+        draft.standingFaults.push({ resource: 'food', cause: 'feeding', part: 'fish', bound: 'min', since: 0, last: 0 });
+      }
     );
     const paths = (value: unknown, at: string): string[] => {
-      if (Array.isArray(value)) return value.flatMap((entry) => paths(entry, `${at}[]`));
+      if (Array.isArray(value)) return value.length === 0 ? [`${at}[empty]`] : value.flatMap((entry) => paths(entry, `${at}[]`));
       if (value === null || typeof value !== 'object') return [at];
       return Object.entries(value).flatMap(([key, held]) => paths(held, `${at}.${key}`));
     };
     const shapeOf = (value: unknown): string =>
       createHash('sha256').update([...new Set(paths(value, ''))].sort().join('\n')).digest('hex').slice(0, 12);
     const { state: tank, ...around } = createSession(state);
+    expect(paths(tank, '').filter((path) => path.endsWith('[empty]'))).toEqual([]);
 
     // A new shape here takes a bump of its version with it, and then both are recorded.
-    expect({ version: STATE_VERSION, shape: shapeOf(tank) }).toEqual({ version: 48, shape: '7c4453a4cbd4' });
-    expect({ version: SESSION_VERSION, shape: shapeOf(around) }).toEqual({ version: 7, shape: '196a9cce6436' });
+    expect({ version: STATE_VERSION, shape: shapeOf(tank) }).toEqual({ version: 48, shape: '2b5afedbe83b' });
+    expect({ version: SESSION_VERSION, shape: shapeOf(around) }).toEqual({ version: 7, shape: 'b8f72645f25a' });
   });
 
   it('refuses to load a missing session', () => {

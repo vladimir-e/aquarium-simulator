@@ -68,8 +68,8 @@ nowhere to go comes back as the fault, with its stock and its cause. Where sever
 transfers took the stock there together, each falls short by the same share. That
 holds stock by stock: where matter moves between two and one side falls short, the
 other still lands in full, so mass across them does not close in that hour. A
-transfer that asks for no finite amount is a fault whole, and the others of its
-stock land as if it had not been asked.
+transfer that asks for no finite amount is a fault whole, before anything meets it,
+and the others of its stock land as if it had not been asked.
 
 Nothing throws, and the tank runs on. Whoever keeps it decides what a fault is worth:
 

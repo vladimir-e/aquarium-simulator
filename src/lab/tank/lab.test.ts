@@ -180,6 +180,28 @@ describe('a fault of the simulation', () => {
     told.mockRestore();
   });
 
+  it('met on the way ahead is told when the tank gets there, until it is dismissed or a hand is laid on the tank', async () => {
+    const told = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const keeper = { schedule: [{ on: Math.floor(opened / 24) + 2, action: { type: 'waterChange' as const, amount: 0.6 } }] };
+    const ranAhead = async (): Promise<StoreApi<Lab>> => {
+      const { lab: store } = lab(run, { [ID]: { ...scalding(), keeper } });
+      await store.getState().forward(ID, 30);
+      const { faults, state } = store.getState().tanks[ID]!;
+      expect(faults).toMatchObject([{ stock: 'temperature', told: { cause: 'keeper' }, ahead: 1 }]);
+      expect(state.tick - faults[0]!.last).toBeGreaterThan(24);
+      await store.getState().step(ID);
+      expect(store.getState().tanks[ID]!.faults).toEqual(faults);
+      return store;
+    };
+    const dismissing = await ranAhead();
+    dismissing.getState().dismiss(ID);
+    expect(dismissing.getState().tanks[ID]!.faults).toEqual([]);
+    const acting = await ranAhead();
+    expect(acting.getState().act(ID, { hand: 'heater', settings: { enabled: true, targetTemperature: 20, wattage: 100 } })).toBe(true);
+    expect(acting.getState().tanks[ID]!.faults).toEqual([]);
+    told.mockRestore();
+  });
+
   it('of an act is the hand’s, and is told on the console once it is done and not while it is tried', () => {
     const told = vi.spyOn(console, 'error').mockImplementation(() => {});
     expect(handled(scalding(), CHANGE).faults).toMatchObject([{ stock: 'temperature', told: { cause: 'hand' }, last: opened }]);

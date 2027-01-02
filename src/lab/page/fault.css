@@ -34,7 +34,8 @@
 .fault .way {
   display: flex;
   flex: none;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 4px 10px;
   align-items: center;
   margin-top: 10px;
 }
@@ -62,6 +63,16 @@
 
 .fault .way button:is(:hover, :active) {
   background: var(--row-rule);
+}
+
+.fault .way button.dismiss {
+  padding: 0 8px;
+  color: #fff;
+  background: none;
+}
+
+.fault .way button.dismiss:is(:hover, :active) {
+  background: #2b3d49;
 }
 
 .fault button:focus-visible {
@@ -96,7 +107,7 @@
 }
 
 .fault[data-as='line'] .way {
-  flex-direction: row-reverse;
+  flex-flow: row-reverse nowrap;
   margin: 0;
 }
 

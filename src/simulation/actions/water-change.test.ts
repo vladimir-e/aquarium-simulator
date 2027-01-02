@@ -38,7 +38,7 @@ describe('waterChange', () => {
     const before = tank();
     const { state, faults } = waterChange(before, { type: 'waterChange', amount: 0.5, tapKh: 1e308 });
     expect(state.resources.kh).toBe(before.resources.kh);
-    expect(faults).toContainEqual({ resource: 'kh', past: Infinity, cause: 'keeper', part: 'waterChange' });
+    expect(faults).toContainEqual({ resource: 'kh', past: Infinity, bound: null, cause: 'keeper', part: 'waterChange' });
     expect(nonFinitePaths(state.resources)).toEqual([]);
   });
 

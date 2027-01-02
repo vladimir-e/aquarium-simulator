@@ -91,12 +91,15 @@ export function sayFault(fault: SeenFault, { tick, tank }: SimulationState, when
   return bound === 'max' ? `${does('puts', 'put')} in ${much} that the tank has no room for.` : `${does('takes', 'took')} ${much} that ${isDone ? 'was' : 'is'} not there.`;
 }
 
-/** Since when it has come, and for how many hours, or that it has stopped. */
-export function saySince({ told, since, last }: SeenFault, { tick }: SimulationState): string {
+/** Since when it has come, and for how many hours, or that it has stopped; and in how many the tank was run ahead through, where that is not the same. */
+export function saySince({ told, since, last, ahead }: SeenFault, { tick }: SimulationState): string {
   if (told.cause === HAND) return `That was at ${sayWhen(last)}.`;
   const hours = last - since + 1;
+  const whileAhead = `While the tank ran ahead it came in ${ahead} ${ahead === 1 ? 'hour' : 'hours'}`;
+  if (last < tick && ahead > 0) return `${whileAhead}, and it has not come since.`;
   if (last < tick) return hours === 1 ? 'It has not come since.' : `It had come every hour since ${sayWhen(since)}, for ${hours} hours, and has not since.`;
-  return hours === 1 ? `It first came at ${sayWhen(since)}.` : `It has come every hour since ${sayWhen(since)}, for ${hours} hours now.`;
+  const now = hours === 1 ? `It first came at ${sayWhen(since)}.` : `It has come every hour since ${sayWhen(since)}, for ${hours} hours now.`;
+  return ahead > hours ? `${now} ${whileAhead} in all.` : now;
 }
 
 /** The latest first. Of those what a hand did comes before the rest, and then what has gone on longest. */

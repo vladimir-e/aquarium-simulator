@@ -112,15 +112,23 @@ describe('a fault on the log', () => {
   });
 
   it('is another line once it goes past the other bound', () => {
-    const asked = (past: number): Fault[] => [{ resource: 'temperature', past, cause: 'heater' }];
+    const asked = (past: number): Fault[] => [{ resource: 'temperature', past, bound: past > 0 ? 'max' : 'min', cause: 'heater' }];
     const over = closeLog(tank, tank, asked(2)).state;
     const { state, logs } = closeLog(over, { ...over, tick: over.tick + 1 }, [...asked(1), ...asked(-1)]);
     expect(logs).toMatchObject([{ bound: 'min', hours: 1 }]);
     expect(errors(state)).toMatchObject([{ bound: 'max', hours: 2 }, { bound: 'min', hours: 1 }]);
   });
 
-  it('is told once of an act that is done over in the same hour', () => {
-    const spoil = (state: SimulationState): SimulationState => applyAction(state, { type: 'doseAmmonia', ppm: 1e308 }).state;
+  const spoil = (state: SimulationState): SimulationState => applyAction(state, { type: 'doseAmmonia', ppm: 1e308 }).state;
+
+  it('is told once of an act that is done over in the same hour, or in the next', () => {
     expect(errors(spoil(spoil(tank)))).toMatchObject([{ source: 'keeper', resource: 'ammonia', part: 'doseAmmonia', hours: 1, last: tank.tick }]);
+    expect(errors(spoil(runHour(spoil(tank)).end))).toMatchObject([{ tick: tank.tick, hours: 2, last: tank.tick + 1 }]);
+  });
+
+  it('leaves the tank the same object under an act that does nothing', () => {
+    const faulty = spoil(tank);
+    expect(faulty.standingFaults).toHaveLength(1);
+    for (const ppm of [0, NaN]) expect(applyAction(faulty, { type: 'doseAmmonia', ppm }).state).toBe(faulty);
   });
 });

@@ -78,7 +78,6 @@ export const GH_HALF_SATURATION = 1;
 /** mg of each form that carries a mg of its nutrient as the recipe counts it: ammonia holds nitrate's nitrogen at their weights' ratio. */
 const FORM_MASS: Readonly<FormVector> = mapForms((f) => STOCKS[f].nutrient.per);
 
-/** Its tier's `NUTRIENT_DEMAND`. */
 export function speciesDemand(species: PlantSpecies): NutrientVector {
   return NUTRIENT_DEMAND[PLANT_SPECIES_DATA[species].nutrientDemand];
 }

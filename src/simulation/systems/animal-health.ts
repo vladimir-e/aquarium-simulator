@@ -47,8 +47,8 @@ import {
   eFoldsPast,
   eFoldsUnder,
   hardened,
-  toleranceFactor,
   outsideBand,
+  toleranceFactor,
   type VitalityFactor,
   type VitalityResult,
 } from './vitality.js';

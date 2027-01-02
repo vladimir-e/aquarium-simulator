@@ -23,9 +23,9 @@ import {
   computeVitality,
   eFoldsPast,
   hardened,
-  toleranceFactor,
   outsideBand,
   shortfall,
+  toleranceFactor,
   type VitalityFactor,
   type VitalityResult,
 } from './vitality.js';

@@ -15,7 +15,7 @@ import { temperatureDrift } from './systems/temperature-drift.js';
 import { evaporation } from './systems/evaporation.js';
 import * as microbes from './systems/microbes.js';
 import type { MicrobeLevels, MicrobesProcessingResult, MicrobesResponse, OpenMicrobes } from './systems/microbes.js';
-import { gasHours, hourEnd, isGasEffect, netSource, surfaceExchange, type Gas } from './systems/gas-exchange.js';
+import { awaitsAir, gasHours, hourEnd, netSource, surfaceExchange, type Gas } from './systems/gas-exchange.js';
 import { atoUpdate } from './equipment/ato.js';
 import { endOutages } from './equipment/power.js';
 import { processEquipment } from './equipment/hour.js';
@@ -29,10 +29,10 @@ import { checkAlerts } from './alerts/index.js';
 /** `effects` applied to the tank and what landed of them written in its books: the one place the hour does either. */
 const book = (tank: Booked, effects: readonly Effect[]): Booked => ({ ...tank, ...landNext(tank, (state) => applyEffects(state, effects)) });
 
-/** `effects` booked, but for what moves a gas, which is held. */
+/** `effects` booked, but for what the air is to answer, which is held. */
 function land(tank: Booked, effects: readonly Effect[]): Booked {
-  const landed = book(tank, effects.filter((effect) => !isGasEffect(effect)));
-  return { ...landed, held: [...tank.held, ...effects.filter(isGasEffect)] };
+  const landed = book(tank, effects.filter((effect) => !awaitsAir(effect)));
+  return { ...landed, held: [...tank.held, ...effects.filter(awaitsAir)] };
 }
 
 /** The tank once a system has moved its own `state` on and left `effects`. */

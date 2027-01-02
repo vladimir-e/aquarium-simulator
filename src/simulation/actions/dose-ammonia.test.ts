@@ -17,7 +17,7 @@ describe('doseAmmonia', () => {
     const { state: after, transfers, faults } = doseAmmonia(state, { type: 'doseAmmonia', ppm: 1e308 });
     expect(after.resources).toEqual(state.resources);
     expect(transfers).toEqual([]);
-    expect(faults).toEqual([{ resource: 'ammonia', past: Infinity, cause: 'keeper', part: 'doseAmmonia' }]);
+    expect(faults).toEqual([{ resource: 'ammonia', past: Infinity, bound: null, cause: 'keeper', part: 'doseAmmonia' }]);
     expect(nonFinitePaths(after)).toEqual([]);
   });
 

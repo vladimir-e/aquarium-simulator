@@ -73,6 +73,7 @@ export function calciteDissolved(rocks: number, water: number, ph: number, satur
  * hour ends on. Both are read at the water the hour ends on, so neither runs past
  * where it would come to rest. The carbon stays in the water: calcite brings a
  * carbonate for the two equivalents of KH it moves, and acid brings none.
+ * `acidAt` may not fall as the pH rises, or the two could meet more than once.
  *
  * So each pH the hour could end at takes one amount of calcite to get there.
  * The more calcite the water has taken the higher its saturation, its calcium

@@ -7,7 +7,7 @@ import { stoppedIn, titleOf } from '../hands/record.js';
 import type { Done, LabTank, Reach } from '../terms.js';
 import { recordedDay, without } from '../run/day.js';
 import { handedDays, joinDays, noDays } from '../run/days.js';
-import { seenBy } from '../run/faults.js';
+import { dismissed, seenBy } from '../run/faults.js';
 import { handedOn } from '../run/hour.js';
 import { KEPT_SAMPLES } from '../run/sampling.js';
 
@@ -28,8 +28,8 @@ export function report(faults: readonly Fault[]): void {
   for (const fault of faults) console.error(faultText(fault), fault);
 }
 
-/** The tank after a run of it. */
-export function carried(tank: LabTank, { state, history, hour, days, hours, faults }: LivedOn): LabTank {
+/** The tank after a run of it, or after some of the way it is run ahead. */
+export function carried(tank: LabTank, { state, history, hour, days, hours, faults }: LivedOn, { isAhead = false } = {}): LabTank {
   return {
     ...tank,
     state,
@@ -37,7 +37,7 @@ export function carried(tank: LabTank, { state, history, hour, days, hours, faul
     hour,
     days: joinDays(tank.days, days),
     day: recordedDay(tank.day, hours),
-    faults: seenBy(state.tick, tank.faults, faults),
+    faults: seenBy(state.tick, tank.faults, faults, { isAhead }),
   };
 }
 
@@ -71,7 +71,7 @@ export function handled(tank: LabTank, reach: Reach): LabTank {
     hour: tank.hour && handedOn(tank.hour, state, transfers),
     day: without(tank.day, remade(before, state)),
     days: handedDays(tank.days, state.tick, transfers, reach.hand),
-    faults: seenBy(state.tick, tank.faults, faults, { byHand: true }),
+    faults: seenBy(state.tick, dismissed(state.tick, tank.faults), faults, { byHand: true }),
     done: [...tank.done, entry],
   };
 }

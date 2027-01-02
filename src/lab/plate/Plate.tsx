@@ -81,7 +81,7 @@ function useFollowed(tank: LabTank): { lens: LensId; finding: Found } {
 
 /** The large tank with its systems under it; and gone in at the place `asked` for, the same tank in the corner with the page beside it. An act is done on the large one, whichever it was asked for from. */
 export function Plate({ id, asked }: { id: PresetId; asked: Place | null }): ReactElement {
-  const { pause, show, act, reach: hold } = useLab((lab) => lab);
+  const { pause, show, act, dismiss, reach: hold } = useLab((lab) => lab);
   const kept = useLab((lab) => lab.tanks[id]);
   const band = useLab((lab) => lab.band);
   const opening = useLab(({ running }) => running?.kind === 'open');
@@ -156,6 +156,7 @@ export function Plate({ id, asked }: { id: PresetId; asked: Place | null }): Rea
   const read = useDeferredValue(useStill(useHeld(tank, isIn), isMoving));
   const goAt = useCallback((there: Place): void => goIn(there), [goIn]);
   const onAct = useCallback((asked: Reach, from: Place): void => hold(asked, isSpecies(from) ? conditionGauge(tank.state, from) : gaugeOf(from)), [hold, tank.state]);
+  const faultsLead = { tank, onGo: goAt, onDismiss: (): void => dismiss(id) };
   const glassOf = { onVessel: (gauge: GaugeId): void => goIn(placeOf(gauge, tank.state)), onLeader: (leader: PlacedLeader): void => goIn(placeOfLeader(leader)) };
 
   return (
@@ -182,7 +183,7 @@ export function Plate({ id, asked }: { id: PresetId; asked: Place | null }): Rea
         </p>
       )}
       <div className="finding">
-        <FaultPanel tank={tank} onGo={goAt} />
+        <FaultPanel {...faultsLead} />
         {!failed && !change && <Finding finding={seen.finding} into={lensOf(seen.finding.lens ?? seen.lens).name} isBrief={tank.faults.length > 0} onGo={() => goIn(placeOfFinding(seen.finding))} />}
         {failed && !change && (
           <div role="alert">
@@ -215,7 +216,7 @@ export function Plate({ id, asked }: { id: PresetId; asked: Place | null }): Rea
         </div>
       )}
       {(isIn || isLaidOut) && <Index tank={read} lens={lens} at={at} onGo={goIn} />}
-      {isIn && <FaultLine tank={tank} at={at} onGo={goAt} />}
+      {isIn && <FaultLine {...faultsLead} at={at} />}
       {isLaidOut && (
         <Page ref={page} tank={read} isAway={isAway} isOpen={isIn && !isMoving} isRunning={isRunning} opensAt={at} opensAtHead={isAtHead} onReach={onReach} onGo={goAt} onAct={onAct} />
       )}

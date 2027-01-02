@@ -10,6 +10,7 @@ import type { Foresee, RunTank } from './runner.js';
 import type { SavedTanks, Saves, Stored } from './saves.js';
 import { DAY } from '../figures.js';
 import { freshTank } from '../grow/fresh.js';
+import { dismissed } from '../run/faults.js';
 import { carried, handled, report } from './tank.js';
 
 /** Hours of the tank's to a second of the reader's. */
@@ -57,6 +58,8 @@ export interface Lab {
   show: (band: Exclude<Band, { shows: 'act' }>) => void;
   /** Lays a hand on a tank. Whether the tank took it. */
   act: (id: PresetId, reach: Reach) => boolean;
+  /** Clears what is told of the days a tank was run ahead. */
+  dismiss: (id: PresetId) => void;
   takeOver: (id: PresetId, chore: Chore['type'], mine: boolean) => void;
   startOver: (id: PresetId) => void;
 }
@@ -99,7 +102,7 @@ export function createLab(run: RunTank, foresee: Foresee, saves: Saves, { tanks,
           if (isOver()) return;
           if (tankOf(id) !== tank) continue;
           report(result.faults);
-          keep(id, carried(tank, result));
+          keep(id, carried(tank, result, { isAhead: kind === 'forward' }));
           await wait(every - (performance.now() - started));
         }
       } catch (error) {
@@ -163,6 +166,10 @@ export function createLab(run: RunTank, foresee: Foresee, saves: Saves, { tanks,
         if (HANDS[reach.hand].leavesBehind) void begin(id, after);
         else keep(id, after);
         return true;
+      },
+      dismiss: (id): void => {
+        const tank = tankOf(id);
+        keep(id, { ...tank, faults: dismissed(tank.state.tick, tank.faults) });
       },
       takeOver: (id, chore, mine): void => {
         const tank = tankOf(id);

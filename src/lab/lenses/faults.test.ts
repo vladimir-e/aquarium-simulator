@@ -7,7 +7,7 @@ import { gravestFirst, metAt, nextFault, sayFault, saySince } from './faults.js'
 
 const TANK = { ...tankOf({}), tick: 41 * 24 + 14 };
 const NOW = TANK.tick;
-const fault = (own: Partial<SeenFault> = {}): SeenFault => ({ told: { cause: 'heater' }, stock: 'temperature', bound: 'max', past: 5, since: NOW, last: NOW, ...own });
+const fault = (own: Partial<SeenFault> = {}): SeenFault => ({ told: { cause: 'heater' }, stock: 'temperature', bound: 'max', past: 5, since: NOW, last: NOW, ahead: 0, ...own });
 const plain = (text: string): string => text.replaceAll('\u00a0', ' ');
 const said = (own: Partial<SeenFault>, when?: 'ahead'): string => plain(sayFault(fault(own), TANK, when));
 
@@ -35,6 +35,13 @@ describe('a fault in words', () => {
     expect(said({ since: NOW - 4, last: NOW - 1 })).toMatch(/^At 1 pm on day 42 the heater warmed/);
     expect(saySince(fault({ since: NOW - 4, last: NOW - 1 }), TANK)).toBe('It had come every hour since 10 am on day 42, for 4 hours, and has not since.');
     expect(saySince(fault({ since: NOW - 1, last: NOW - 1 }), TANK)).toBe('It has not come since.');
+  });
+
+  it('says in how many hours it came while the tank ran ahead, where its last stretch does not', () => {
+    expect(saySince(fault({ last: NOW - 50, since: NOW - 50, ahead: 4 }), TANK)).toBe('While the tank ran ahead it came in 4 hours, and it has not come since.');
+    expect(saySince(fault({ last: NOW - 50, since: NOW - 50, ahead: 1 }), TANK)).toBe('While the tank ran ahead it came in 1 hour, and it has not come since.');
+    expect(saySince(fault({ ahead: 7 }), TANK)).toBe('It first came at 2 pm on day 42. While the tank ran ahead it came in 7 hours in all.');
+    expect(saySince(fault({ since: NOW - 4, ahead: 5 }), TANK)).toBe('It has come every hour since 10 am on day 42, for 5 hours now.');
   });
 
   it('names every stock, never tells one as nothing, and leads to where it is read', () => {

@@ -10,7 +10,7 @@ import { sum } from '../core/sum.js';
 import type { Cause } from '../core/causes.js';
 import type { Effect } from '../core/effects.js';
 import { deltaOf, movedBy } from '../tests/effects.js';
-import { isGasEffect } from './gas-exchange.js';
+import { awaitsAir } from './gas-exchange.js';
 import { LEAN, ofFood, organicsCloseTo } from '../tests/organics.js';
 import {
   decompose,
@@ -317,7 +317,7 @@ describe('the filter’s debris', () => {
         const inFilter = nitrifyTank(state, conditions, oxygen).inside.media;
         accrued += sum(Object.values(decomposePools(rotIn(openRot(state, conditions), state), state, oxygen, inFilter)).map(({ owed }) => owed));
         paid += owedPaid(state.resources.oxygenOwed, rotPace(state.resources.temperature), oxygen);
-        state = movedBy(state, microbesHour(state, oxygen).filter((effect) => !isGasEffect(effect)));
+        state = movedBy(state, microbesHour(state, oxygen).filter((effect) => !awaitsAir(effect)));
       }
     };
     const act = (action: Action): void => {

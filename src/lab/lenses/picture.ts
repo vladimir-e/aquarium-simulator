@@ -115,7 +115,7 @@ export interface Room {
   edges: Box;
   /** What something else has of it already. */
   taken: readonly Box[];
-  /** Where the row of leaders under the tank starts and ends. */
+  /** Where the row of leaders under the tank starts and ends, where they fit between: a longer one takes what it needs up to the edges. */
   row: readonly [from: number, to: number];
   /** Its glasses and the room about them, to those of the large tank. */
   scale: number;
@@ -350,10 +350,26 @@ function pickOnes(leaders: Leader[], { scene, at }: Ground, inch: number, taken:
   );
 }
 
-/** Leaders in a row under the tank, in the order of what they name, none over another. */
-function inRow(leaders: { leader: Leader; at: Point; width: number }[], [left, right]: Room['row'], y: number): Map<Leader, Box> {
-  const GAP = 10;
+/** Pixels between two leaders side by side. */
+const GAP = 10;
+
+interface Hung {
+  leader: Leader;
+  at: Point;
+  width: number;
+}
+
+const lengthOf = (row: readonly Hung[]): number => row.reduce((sum, { width }) => sum + width + GAP, -GAP);
+
+/** As many of the leaders, the first first, as there is room for in a row between two edges. */
+const fitting = <H extends Hung>(leaders: readonly H[], [from, to]: Room['row']): H[] => leaders.filter((_, i) => lengthOf(leaders.slice(0, i + 1)) <= to - from);
+
+/** Leaders in a row under the tank, in the order of what they name, none over another: between `near` and `far` where they fit, and out toward the edges, to the right first, where they do not. */
+function inRow(leaders: readonly Hung[], [near, far]: Room['row'], [first, last]: Room['row'], y: number): Map<Leader, Box> {
   const row = [...leaders].sort((a, b) => a.at[0] - b.at[0]);
+  const length = lengthOf(row);
+  const right = Math.min(last, Math.max(far, near + length));
+  const left = Math.max(first, Math.min(near, right - length));
   const xs: number[] = [];
   let from = left;
   row.forEach(({ at, width }, i) => {
@@ -452,16 +468,17 @@ export function pictureOf({ lens, tank, scene, shot, room, measure }: Subject): 
     const width = Math.max(measure(leader.title, 'title'), measure(leader.line, 'line')) + 18;
     return [{ leader, at: point, animal: scene.animals.some(({ id }) => id === one?.id) ? one!.id : null, width, atFilter: 'place' in names && names.place === 'filter' }];
   });
-  const row = inRow(named.filter(({ atFilter }) => !atFilter), room.row, floor);
-  const leaders = named.map(({ leader, at: point, animal, width, atFilter }): PlacedLeader => {
+  const byFilter = ({ at: [x, y], width }: Hung): Box =>
+    x > edge
+      ? { x: Math.min(walls.x + walls.width - width, x - px(98)), y: Math.min(foot, at([scene.box.width / 2, 0, 0])[1] - px(4)), width, height: LEADER_HEIGHT }
+      : { x: Math.min(walls.x + walls.width - width, edge + px(26)), y: Math.min(floor - px(60), y + px(20)), width, height: LEADER_HEIGHT };
+  const boxes = new Map(named.filter(({ atFilter }) => atFilter).map((each) => [each.leader, byFilter(each)]));
+  const ends = [walls.x, Math.min(walls.x + walls.width, ...[...boxes.values()].map(({ x }) => x - GAP))] as const;
+  for (const [leader, box] of inRow(fitting(named.filter(({ atFilter }) => !atFilter), ends), room.row, ends, floor)) boxes.set(leader, box);
+  const leaders = named.flatMap(({ leader, at: point, animal }): PlacedLeader[] => {
     const { id, title, line, isWrong, species } = leader;
-    const isBeside = point[0] > edge;
-    const box = !atFilter
-      ? row.get(leader)!
-      : isBeside
-        ? { x: Math.min(walls.x + walls.width - width, point[0] - px(98)), y: Math.min(foot, at([scene.box.width / 2, 0, 0])[1] - px(4)), width, height: LEADER_HEIGHT }
-        : { x: Math.min(walls.x + walls.width - width, edge + px(26)), y: Math.min(floor - px(60), point[1] + px(20)), width, height: LEADER_HEIGHT };
-    return { id, title, line, isWrong, at: point, animal, ...(species && { species }), box };
+    const box = boxes.get(leader);
+    return box ? [{ id, title, line, isWrong, at: point, animal, ...(species && { species }), box }] : [];
   });
   taken.push(...leaders.map(({ box }) => box));
 

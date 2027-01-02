@@ -11,7 +11,7 @@ import type { SimulationState } from '../state.js';
 import { NUTRIENTS } from '../core/nutrients.js';
 import { portion, scaleOrganics } from '../core/organics.js';
 import { stockColony } from '../livestock/colonies/body.js';
-import { isGasEffect } from '../systems/gas-exchange.js';
+import { awaitsAir } from '../systems/gas-exchange.js';
 import { runHour } from '../tick.js';
 import { bloomAt } from './blooms.js';
 import { deltaOf } from './effects.js';
@@ -122,6 +122,6 @@ describe('a close', () => {
     const ready = microbes.open({ ...openedOn(hour.opened), tank: { ...unmoved(hour.afterUptake), held: [] } });
     const ofMicrobes = microbes.close(hour.afterBreath, ready, microbes.respond(ready, levels));
     for (const { effects } of [hour.flora, hour.livestock, ofMicrobes]) expect(effects.length).toBeGreaterThan(0);
-    for (const { effects } of [hour.flora, hour.livestock, ofMicrobes, hour.bodies]) expect(effects.filter(isGasEffect)).toEqual([]);
+    for (const { effects } of [hour.flora, hour.livestock, ofMicrobes, hour.bodies]) expect(effects.filter(awaitsAir)).toEqual([]);
   });
 });

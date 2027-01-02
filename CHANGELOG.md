@@ -11,6 +11,7 @@ Format: - **Feature name** (#PR) - One short sentence (under ~150 chars)
 
 ## Unreleased
 
+- **Stocks and faults** (#106) - a stock never clips in silence: a transfer past its bound is a fault, told once in the log and shown in the lab; breaking.
 - **Open, balance, close** (#105) - an hour opens, balances and closes; conditions are read off a tank, not stored in it; comammox get their own cause; breaking.
 - **The engine's front door** (#104) - the entry exports only what a host needs; effects lose their tier and `replay` is gone; breaking.
 - **The books hold everything** (#103) - stocks and causes are declared once, acts move by transfers, deaths are counted; the lab shows losses; breaking.

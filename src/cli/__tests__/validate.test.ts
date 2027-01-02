@@ -163,7 +163,7 @@ describe('a tank’s run graded', () => {
 
   it('fails on a chore the tank refused, a stock taken past its bound and a figure off the number line', () => {
     const ended = { ...opened, resources: { ...opened.resources, oxygen: NaN } };
-    const overheated = [30, 31].map((hour) => ({ resource: 'temperature' as const, past: 40, cause: 'heater' as const, tick: opened.tick + hour }));
+    const overheated = [30, 31].map((hour) => ({ resource: 'temperature' as const, past: 40, bound: 'max' as const, cause: 'heater' as const, tick: opened.tick + hour }));
     const refusals = [{ tick: opened.tick, type: 'dose' as const, message: 'too much' }];
     expect(faultsIn('nano', { opened, ended, refusals, faults: overheated })).toEqual([
       'nano, day 1: dose refused: too much',

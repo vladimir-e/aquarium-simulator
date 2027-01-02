@@ -152,7 +152,7 @@ describe('the presets command', () => {
   });
 
   it('faults a life that took a stock past its bound', () => {
-    const robbed: DatedFault = { tick: 9, resource: 'food', cause: 'auto-feeder', past: ofFood(-1) };
+    const robbed: DatedFault = { tick: 9, resource: 'food', cause: 'auto-feeder', past: ofFood(-1), bound: 'min' };
     expect(wrongIn({ refusals: [], faults: [robbed] })).toEqual([expect.stringMatching(/^day 1: No 1 g of food there for auto-feeder to take/)]);
   });
 

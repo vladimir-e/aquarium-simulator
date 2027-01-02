@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { SAMPLE_HOUR } from '../../keeper/index.js';
 import { openPreset } from '../../presets/index.js';
 import { DAY, hourName } from '../figures.js';
-import { open } from './tanks.js';
+import { dayFrom, open } from './tanks.js';
 
 const ID = 'community';
 
@@ -89,6 +89,23 @@ test('an act says what of it the simulation cannot do before it is done, and tha
   expect(foot!.y + foot!.height).toBeLessThan(bottom!.y + bottom!.height);
   await change.click();
   await expect(faultOn(page)).toContainText(/Your hands warmed the water .* past 122\s°F/);
+});
+
+test('a fault met and gone while the tank ran ahead is told when it gets there, until it is dismissed', async ({ page }) => {
+  await openSetTo(page, { tap: 200 });
+  await page.getByRole('button', { name: 'Forward 30 days' }).click();
+  await expect(page.getByText(dayFrom(ID, 30))).toBeVisible({ timeout: 30_000 });
+  const fault = faultOn(page);
+  await expect(fault).toContainText(/on day \d+ the keeper warmed the water .* past 122\s°F/);
+  await expect(fault).toContainText(/While the tank ran ahead it came in \d+ hours?, and it has not come since/);
+  await step(page, 2);
+  await expect(fault).toContainText('While the tank ran ahead');
+  await fault.getByRole('button', { name: 'See temperature' }).click();
+  await expect(page.locator('[data-place="temp"]')).toContainText('While the tank ran ahead');
+  await expect(fault).toHaveCount(1);
+  await fault.getByRole('button', { name: 'Dismiss' }).click();
+  await expect(fault).toHaveCount(0);
+  await expect(page.locator('[data-place="temp"]')).not.toContainText('While the tank ran ahead');
 });
 
 test('a tank that adds up says nothing of it', async ({ page }) => {

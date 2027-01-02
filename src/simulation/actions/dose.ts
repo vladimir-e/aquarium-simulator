@@ -10,10 +10,7 @@ import { calculateDoseNutrients } from '../core/nutrients.js';
 import { done, refused } from './result.js';
 import type { DoseAction, Handled } from './types.js';
 
-/** ml */
 const MIN_DOSE_ML = 0.1;
-
-/** ml */
 export const MAX_DOSE_ML = 50;
 
 export function canDose(state: SimulationState): boolean {

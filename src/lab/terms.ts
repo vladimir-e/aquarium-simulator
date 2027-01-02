@@ -36,7 +36,7 @@ export interface LabTank {
   day: JudgedHour[];
   /** What fed and drained each of its stocks over its last days. */
   days: Days;
-  /** What the simulation could not book of its last day, a hand's doings among it. */
+  /** What the simulation could not book of its last day, a hand's doings among it, and of the days it was run ahead. */
   faults: SeenFault[];
   /** Everything done to it by hand, oldest first. */
   done: Done[];
