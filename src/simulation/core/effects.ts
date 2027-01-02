@@ -2,7 +2,7 @@
 
 import { produce } from 'immer';
 import type { SimulationState } from '../state.js';
-import { eachAmount, moveStock } from '../resources/held.js';
+import { eachAmount, isAmount, moveStock } from '../resources/held.js';
 import { STOCKS, type Held, type OrganicStock, type ScalarStock, type StockKey } from '../resources/index.js';
 import type { Caused } from './causes.js';
 import { createLog } from './logging.js';
@@ -23,8 +23,15 @@ type OrganicEffect = EffectOn<OrganicStock, Organics> & Caused;
 /** A move of matter into or out of a stock, by what caused it. */
 export type Effect = ScalarEffect | OrganicEffect;
 
-/** The part of a transfer that took its stock past a bound: its `delta` is what had nowhere to go, or under 0 what was not there to take. */
-export type Fault = Effect;
+interface FaultOn<R extends StockKey, P> {
+  /** The stock it was asked of */
+  resource: R;
+  /** What had nowhere to go, or under 0 what was not there to take. */
+  past: P;
+}
+
+/** The part of a transfer that took its stock past a bound, and did not land: the whole of one that asked for no finite amount. */
+export type Fault = (FaultOn<ScalarStock, number> | FaultOn<OrganicStock, Organics>) & Caused;
 
 /** A tank after something done to it, and every move of a stock it was done by. */
 export interface Acted {
@@ -61,17 +68,26 @@ function byStock(effects: readonly Effect[]): Map<StockKey, Held[]> {
   return deltas;
 }
 
-/** The share of every move toward the bound a stock went `past` that did not land: one for them all, so none is served first. */
-const shareLost = (past: Held, deltas: readonly Held[]): Held =>
-  eachAmount((over, ...moves) => (over === 0 ? 0 : over / sum(moves.filter((move) => move * over > 0))), past, ...deltas);
+/**
+ * What does not land of each move of a stock that they took this far `past` a
+ * bound: one share of every move toward it, so none is served first, and all of
+ * every move where they asked for no finite level.
+ */
+function shortfall(past: Held | null, deltas: readonly Held[]): (delta: Held) => Held {
+  if (past === null) return (delta) => delta;
+  const share = eachAmount((over, ...moves) => (over === 0 ? 0 : over / sum(moves.filter((move) => move * over > 0))), past, ...deltas);
+  return (delta) => eachAmount((move, over, lost) => (move * over > 0 ? move * lost : 0), delta, past, share);
+}
 
 /** A fault as the log tells it. */
-export function faultText({ resource, delta, cause, part }: Fault): string {
+export function faultText({ resource, past, cause, part }: Fault): string {
   const { name, unit } = STOCKS[resource];
-  const amount = typeof delta === 'number' ? delta : delta.grams;
+  const amount = typeof past === 'number' ? past : past.grams;
   const by = part === undefined ? cause : `${cause} (${part})`;
+  if (!isAmount(past)) return `No finite amount of ${name} asked for by ${by}`;
   if (amount === 0) return `The content of ${name} fell short for ${by}`;
   const much = `${Number(Math.abs(amount).toPrecision(3))} ${unit}`;
+  if (resource === 'temperature') return `The water taken ${much} past its ${amount > 0 ? 'warmest' : 'coldest'} by ${by}`;
   return amount > 0 ? `No room for ${much} of ${name} from ${by}` : `No ${much} of ${name} there for ${by} to take`;
 }
 
@@ -86,25 +102,26 @@ export function faultText({ resource, delta, cause, part }: Fault): string {
 export function applyEffects(state: SimulationState, effects: readonly Effect[], levels: { [K in StockKey]?: Held<K> } = {}): Acted {
   if (effects.length === 0) return unmoved(state);
 
-  const overrun = new Map<StockKey, { past: Held; share: Held }>();
-  const moved = produce(state, (draft) => {
+  const overrun = new Map<StockKey, (delta: Held) => Held>();
+  const after = produce(state, (draft) => {
     for (const [stock, deltas] of byStock(effects)) {
       const past = moveStock(draft, stock, deltas, levels[stock]);
-      if (!isNothing(past)) overrun.set(stock, { past, share: shareLost(past, deltas) });
+      if (past === null || !isNothing(past)) overrun.set(stock, shortfall(past, deltas));
     }
   });
-  if (overrun.size === 0) return { state: moved, transfers: effects, faults: [] };
+  if (overrun.size === 0) return { state: after, transfers: effects, faults: [] };
 
   const split = effects.map((effect) => {
-    const over = overrun.get(effect.resource);
-    if (over === undefined) return { landed: effect, lost: null };
-    const lost = eachAmount((delta, past, share) => (delta * past > 0 ? delta * share : 0), effect.delta, over.past, over.share);
-    const landed = eachAmount((delta, short) => delta - short, effect.delta, lost);
-    return { landed: { ...effect, delta: landed } as Effect, lost: { ...effect, delta: lost } as Fault };
+    const short = overrun.get(effect.resource);
+    if (short === undefined) return { landed: effect, fault: null };
+    const { delta, ...asked } = effect;
+    const past = short(delta);
+    const landed = eachAmount((ask, lost) => (Object.is(ask, lost) ? 0 : ask - lost), delta, past);
+    return { landed: { ...effect, delta: landed } as Effect, fault: isNothing(past) ? null : ({ ...asked, past } as Fault) };
   });
-  const faults = split.flatMap(({ lost }) => (lost === null || isNothing(lost.delta) ? [] : [lost]));
+  const faults = split.flatMap(({ fault }) => fault ?? []);
   return {
-    state: produce(moved, (draft) => void draft.logs.push(...faults.map((fault) => createLog(draft.tick, fault.cause, 'error', faultText(fault))))),
+    state: produce(after, (draft) => void draft.logs.push(...faults.map((fault) => createLog(draft.tick, fault.cause, 'error', faultText(fault))))),
     transfers: split.map(({ landed }) => landed).filter(({ delta }) => !isNothing(delta)),
     faults,
   };

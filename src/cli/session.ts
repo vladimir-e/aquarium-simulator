@@ -9,7 +9,7 @@
 import { mkdirSync, readFileSync, writeFileSync, existsSync, renameSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { clutchesWithMothers, STATE_VERSION, type SimulationState } from '../simulation/index.js';
-import { historyOf, joinHistory, lastSamples, runForward, type History } from '../keeper/index.js';
+import { historyOf, joinHistory, lastSamples, runForward, type DatedFault, type History } from '../keeper/index.js';
 
 export const DEFAULT_SESSION_PATH = resolve(process.cwd(), '.simstate/current.json');
 
@@ -80,12 +80,12 @@ export function changeSession(session: Session, state: SimulationState): Session
   return { ...session, state, history: extend(session.history, historyOf(state, session.state)) };
 }
 
-/** The session so many hours on, under no keeper. */
-export function carrySession(session: Session, hours: number): Session {
-  const { state, history } = runForward(session.state, {
+/** The session so many hours on, under no keeper, and every fault on the way. */
+export function carrySession(session: Session, hours: number): { session: Session; faults: DatedFault[] } {
+  const { state, history, faults } = runForward(session.state, {
     keeper: { schedule: [] },
     untilTick: session.state.tick + hours,
     sampleEvery: 1,
   });
-  return { ...session, state, history: extend(session.history, history) };
+  return { session: { ...session, state, history: extend(session.history, history) }, faults };
 }

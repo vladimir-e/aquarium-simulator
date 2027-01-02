@@ -48,6 +48,10 @@ export function stockHeld<K extends StockKey>(tank: Holding, stock: K): Held<K> 
 export const eachAmount = (work: (...amounts: number[]) => number, ...of: readonly Held[]): Held =>
   typeof of[0] === 'number' ? work(...(of as number[])) : eachElement(work, ...(of as Organics[]));
 
+/** Whether it is a finite amount, every element of organic matter with it. */
+export const isAmount = (held: Held): boolean =>
+  typeof held === 'number' ? Number.isFinite(held) : [held.grams, ...Object.values(elements(held))].every(Number.isFinite);
+
 /** The share of what met in a stock that rounding may put it past a bound by. */
 const ROUNDING = 1e-9;
 
@@ -61,14 +65,17 @@ const settled = (level: Held, rounding: Held): Held => {
 /**
  * Moves a stock in a draft by `deltas` netted, to `level` where that is known
  * outright, stopping it at its bounds, and answers how far past them it was
- * asked to go: nothing where rounding alone would have taken it there. The one
- * place a stock is held, for `applyEffects` alone, which has the move on the books.
+ * asked to go: nothing where rounding alone would have taken it there. Asked to
+ * a level that is no finite amount, it stays where it was, and the answer is
+ * null. The one place a stock is held, for `applyEffects` alone, which has the
+ * move on the books.
  */
-export function moveStock(draft: Holding & Pick<SimulationState, 'tank'>, stock: StockKey, deltas: readonly Held[], level?: Held): Held {
+export function moveStock(draft: Holding & Pick<SimulationState, 'tank'>, stock: StockKey, deltas: readonly Held[], level?: Held): Held | null {
   const { at, field = stock, bounds }: StockRecord = STOCKS[stock];
   const max = bounds.max === 'capacity' ? draft.tank.capacity : bounds.max;
   const was = stockHeld(draft, stock);
   const asked = level ?? eachAmount((...amounts) => sum(amounts), was, ...deltas);
+  if (!isAmount(asked)) return null;
   const rounding = eachAmount((...amounts) => ROUNDING * sum(amounts.map(Math.abs)), was, ...deltas);
   // One handed in past a bound is moved no further out, and is not pulled back.
   const held = eachAmount((ask, from) => Math.max(Math.min(bounds.min, from), Math.min(Math.max(max, from), ask)), asked, was);

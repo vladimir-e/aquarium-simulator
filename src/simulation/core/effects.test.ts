@@ -73,7 +73,7 @@ describe('applyEffects', () => {
       const landed = (effect.delta as number) - left;
       expect(read(state)).toBe(bound);
       expect(transfers).toEqual(landed === 0 ? [] : [{ ...effect, delta: landed }]);
-      expect(faults).toEqual([{ ...effect, delta: left }]);
+      expect(faults).toEqual([{ resource: effect.resource, cause: effect.cause, past: left }]);
       expect(state.logs.slice(initialState.logs.length)).toEqual([
         expect.objectContaining({ tick: initialState.tick, source: effect.cause, severity: 'error', message: faultText(faults[0]!) }),
       ]);
@@ -90,10 +90,11 @@ describe('applyEffects', () => {
       ];
       for (const batch of [effects, [...effects].reverse()]) {
         const { state, transfers, faults } = applyEffects(tank, batch);
-        const of = (moves: readonly Effect[], part: string): unknown => moves.find((move) => move.part === part)?.delta;
+        const landed = (part: string): unknown => transfers.find((move) => move.part === part)?.delta;
+        const lost = (part: string): unknown => faults.find((fault) => fault.part === part)?.past;
         expect(state.resources.nitrate).toBe(0);
-        expect([of(transfers, 'plants'), of(transfers, 'algae')]).toEqual([-4.5, -1.5]);
-        expect([of(faults, 'plants'), of(faults, 'algae')]).toEqual([-4.5, -1.5]);
+        expect([landed('plants'), landed('algae')]).toEqual([-4.5, -1.5]);
+        expect([lost('plants'), lost('algae')]).toEqual([-4.5, -1.5]);
         expect(faults).toHaveLength(2);
       }
     });
@@ -108,8 +109,30 @@ describe('applyEffects', () => {
       expect(waste).toEqual(organicsCloseTo(sumOrganics(ofFood(2), ...transfers.map(({ delta }) => delta as Organics))));
       expect(waste.grams).toBe(0);
       expect(waste.carbon).toBeCloseTo(ofFood(1).carbon, 12);
-      expect(faults.map(({ delta }) => (delta as Organics).grams)).toEqual([-1]);
-      expect(faults.map(({ delta }) => Math.abs((delta as Organics).carbon))).toEqual([0]);
+      expect(faults.map(({ past: lost }) => (lost as Organics).grams)).toEqual([-1]);
+      expect(faults.map(({ past: lost }) => Math.abs((lost as Organics).carbon))).toEqual([0]);
+    });
+
+    it.each([NaN, Infinity, -Infinity])('leaves a stock asked for %s as it was, and every move of it is lost whole', (amount) => {
+      const tank = produce(initialState, (draft) => {
+        draft.resources.nitrate = 4;
+        draft.resources.waste = ofFood(2);
+      });
+      const spoiled = { ...ofFood(1), carbon: amount };
+      const { state, transfers, faults } = applyEffects(tank, [
+        { resource: 'nitrate', delta: amount, cause: 'auto-doser' },
+        { resource: 'nitrate', delta: -3, cause: 'uptake', part: 'plants' },
+        { resource: 'waste', delta: spoiled, cause: 'plant-shedding' },
+        { resource: 'iron', delta: 1, cause: 'auto-doser' },
+      ]);
+      expect(state.resources).toEqual({ ...tank.resources, iron: tank.resources.iron + 1 });
+      expect(transfers).toEqual([{ resource: 'iron', delta: 1, cause: 'auto-doser' }]);
+      expect(faults).toEqual([
+        { resource: 'nitrate', past: amount, cause: 'auto-doser' },
+        { resource: 'nitrate', past: -3, cause: 'uptake', part: 'plants' },
+        { resource: 'waste', past: spoiled, cause: 'plant-shedding' },
+      ]);
+      expect(faultText(faults[0]!)).toBe('No finite amount of NO₃ asked for by auto-doser');
     });
 
     it('moves a stock handed in past its bound no further out, and lets it back in', () => {

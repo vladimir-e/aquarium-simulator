@@ -65,7 +65,11 @@ A transfer that would take a stock past its bounds is a fault: the engine's own
 mistake, and no run should have one. The stock stops at its bound, the transfer is
 booked at what landed, so a ledger still closes on the tank, and the part that had
 nowhere to go comes back as the fault, with its stock and its cause. Where several
-transfers took the stock there together, each falls short by the same share.
+transfers took the stock there together, each falls short by the same share. That
+holds stock by stock: where matter moves between two and one side falls short, the
+other still lands in full, so mass across them does not close in that hour. A
+transfer that asks for no finite amount leaves its stock as it was, and is a fault
+whole.
 
 Nothing throws, and the tank runs on. Whoever keeps it decides what a fault is worth:
 

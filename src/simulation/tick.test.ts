@@ -143,8 +143,8 @@ describe('an hour that takes a stock past its bound', () => {
 
   it('hands back the fault with its cause, its ledger the tank’s, and says so on the log', () => {
     const { faults, transfers, end } = runHour(boiling);
-    expect(faults).toEqual([{ resource: 'temperature', cause: 'heater', delta: expect.any(Number) }]);
-    expect(faults[0]!.delta).toBeGreaterThan(10);
+    expect(faults).toEqual([{ resource: 'temperature', cause: 'heater', past: expect.any(Number) }]);
+    expect(faults[0]!.past).toBeGreaterThan(10);
 
     const moved = sum(transfers.flatMap((transfer) => (transfer.resource === 'temperature' ? [transfer.delta] : [])));
     expect(end.resources.temperature).toBe(max);
@@ -152,6 +152,13 @@ describe('an hour that takes a stock past its bound', () => {
     expect(tick(boiling).logs.filter(({ severity }) => severity === 'error')).toEqual([
       expect.objectContaining({ tick: boiling.tick + 1, source: 'heater', message: faultText(faults[0]!) }),
     ]);
+  });
+
+  it.each([NaN, Infinity])('leaves the water as warm as it was under a heater of %s W', (wattage) => {
+    const broken = produce(boiling, (draft) => void (Object.assign(draft.equipment.heater, { targetTemperature: Infinity, wattage })));
+    const { faults, end } = runHour(broken);
+    expect(faults.map(({ resource, cause }) => [resource, cause])).toContainEqual(['temperature', 'heater']);
+    expect(nonFinitePaths(end.resources)).toEqual([]);
   });
 
   it('leaves a tank that runs on', () => {

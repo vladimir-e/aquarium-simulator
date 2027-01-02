@@ -54,7 +54,7 @@ const stockedAtOnce = (recipe: Recipe): Grown =>
       return {
         state: done.state,
         refusals: done.outcome === 'refused' ? [...refusals, { tick: 0, type: action.type, message: done.message }] : refusals,
-        faults: [...faults, ...done.faults.map((fault) => ({ ...fault, tick: 1 }))],
+        faults: [...faults, ...done.faults.map((fault) => ({ ...fault, tick: state.tick + 1 }))],
       };
     },
     { state: emptyTank(recipe), refusals: [], faults: [] }

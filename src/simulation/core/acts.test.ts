@@ -29,7 +29,7 @@ describe('what an act moves', () => {
       moveBy('dose', tank, { nitrate: -1 }),
       moveBy('feed', tank, { waste: atRecipe(-3) }),
     ];
-    expect(past.map(({ faults }) => faults.map(({ resource, cause, part, delta }) => [resource, cause, part, typeof delta === 'number' ? delta : delta.grams]))).toEqual([
+    expect(past.map(({ faults }) => faults.map(({ resource, cause, part, past: over }) => [resource, cause, part, typeof over === 'number' ? over : over.grams]))).toEqual([
       [['temperature', 'keeper', 'topOff', 1]],
       [['water', 'keeper', 'topOff', 1]],
       [['nitrate', 'keeper', 'dose', -1]],

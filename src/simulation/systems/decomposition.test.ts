@@ -42,6 +42,7 @@ import { FILTER_TYPES, filterFlow } from '../equipment/filter.js';
 import { colonised } from '../tests/stocking.js';
 import { REFERENCE_TEMPERATURE } from '../core/kinetics.js';
 import { tankConditions } from '../conditions.js';
+import { runHour } from '../tick.js';
 const REF = REFERENCE_TEMPERATURE;
 
 /** Water nothing stirs. */
@@ -433,6 +434,28 @@ describe('decomposition', () => {
     expect(grams('food')).toBeLessThan(0);
     expect(grams('waste')).toBeLessThan(0);
     expect(grams('mulm')).toBeCloseTo(-grams('food') - grams('waste'), 12);
+  });
+
+  it('rots matter of no weight away by what it holds, every mg of its oxygen paid', () => {
+    const weightless = { ...NO_ORGANICS, carbon: 1 };
+    let state = graveled((draft) => {
+      draft.resources.food = NO_ORGANICS;
+      draft.resources.waste = weightless;
+      draft.equipment.filter.debris = weightless;
+    });
+    const carbon = (): number => sum([...ORGANIC_POOLS.map((pool) => stockHeld(state, pool)), state.equipment.filter.septic].map((held) => held.carbon));
+    const before = carbon();
+    let burned = 0;
+    for (let hour = 0; hour < 200 * 24; hour++) {
+      const { end, transfers, faults } = runHour(state);
+      expect(faults).toEqual([]);
+      burned += sum(transfers.filter(({ resource, cause }) => resource === 'co2' && cause === 'decomposition').map(deltaOf)) * end.resources.water;
+      state = end;
+    }
+    expect(before).toBeGreaterThanOrEqual(2);
+    expect(carbon()).toBeLessThan(1e-3 * before);
+    expect(state.resources.oxygenOwed).toBeLessThan(1e-3);
+    expect(burned / C_TO_CO2_MASS_RATIO / 1000 / before).toBeCloseTo(1, 2);
   });
 
   it('moves nothing in a tank with no organics', () => {

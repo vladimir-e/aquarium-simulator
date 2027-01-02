@@ -93,7 +93,7 @@ describe('a session’s history', () => {
   const opened = createSession(createSimulation({ tankCapacity: 40 }));
 
   it('has the tank as it was opened, every hour since, and what was done to it by hand', () => {
-    const run = carrySession(opened, 3);
+    const { session: run } = carrySession(opened, 3);
     expect(run.history.ticks).toEqual([0, 1, 2, 3]);
 
     const fed = changeSession(run, stock(run.state, { type: 'feed', amount: 0.5 }));
@@ -103,7 +103,7 @@ describe('a session’s history', () => {
   });
 
   it('drops the oldest hours beyond the cap', () => {
-    const { ticks } = carrySession(opened, HISTORY_CAP + 50).history;
+    const { ticks } = carrySession(opened, HISTORY_CAP + 50).session.history;
     expect([ticks[0], ticks.at(-1), ticks.length]).toEqual([51, HISTORY_CAP + 50, HISTORY_CAP]);
   });
 });

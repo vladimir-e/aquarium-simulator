@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { nonFinitePaths } from '../../leaves.js';
 import { bloomCoverage } from '../algae/index.js';
 import { bloomAt } from '../tests/blooms.js';
 import { produce } from 'immer';
@@ -33,6 +34,14 @@ const change = (state: SimulationState, amount: number): ActionResult =>
   waterChange(state, { type: 'waterChange', amount } as WaterChangeAction);
 
 describe('waterChange', () => {
+  it('leaves the KH as it was under water harder than any number, and hands all of it back', () => {
+    const before = tank();
+    const { state, faults } = waterChange(before, { type: 'waterChange', amount: 0.5, tapKh: 1e308 });
+    expect(state.resources.kh).toBe(before.resources.kh);
+    expect(faults).toContainEqual({ resource: 'kh', past: Infinity, cause: 'keeper', part: 'waterChange' });
+    expect(nonFinitePaths(state.resources)).toEqual([]);
+  });
+
   it.each([0.1, 0.25, 0.4, 0.9, 1])('removes %d of every dissolved mass', (amount) => {
     const before = tank();
     const after = change(before, amount).state;

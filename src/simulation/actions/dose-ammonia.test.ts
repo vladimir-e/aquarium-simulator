@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { nonFinitePaths } from '../../leaves.js';
 import { doseAmmonia } from './dose-ammonia.js';
 import { createSimulation } from '../create-simulation.js';
 import { getPpm } from '../resources/index.js';
@@ -10,6 +11,14 @@ describe('doseAmmonia', () => {
     const { resources } = doseAmmonia(state, { type: 'doseAmmonia', ppm: 2 }).state;
     expect(getPpm(resources.ammonia, resources.water)).toBeCloseTo(2, 12);
     expect({ ...resources, ammonia: state.resources.ammonia }).toEqual(state.resources);
+  });
+
+  it('puts in none of a dose past any number, and hands all of it back', () => {
+    const { state: after, transfers, faults } = doseAmmonia(state, { type: 'doseAmmonia', ppm: 1e308 });
+    expect(after.resources).toEqual(state.resources);
+    expect(transfers).toEqual([]);
+    expect(faults).toEqual([{ resource: 'ammonia', past: Infinity, cause: 'keeper', part: 'doseAmmonia' }]);
+    expect(nonFinitePaths(after)).toEqual([]);
   });
 
   it('refuses a dose that is none, and a tank with no water', () => {

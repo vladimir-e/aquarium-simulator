@@ -11,7 +11,7 @@ import { disturbBed, rescape, swapFilter } from '../equipment/refit.js';
 import * as actions from '../actions/index.js';
 import type { Action, ActionResult, ActionType } from '../actions/index.js';
 import { CAUSES, type Cause } from '../core/causes.js';
-import type { Effect } from '../core/effects.js';
+import type { Acted, Effect } from '../core/effects.js';
 import { createHardscapeItem } from '../equipment/hardscape.js';
 import { ANOXIC_DEATH_RATE, NITRIFIER_THERMAL } from '../systems/nitrifiers.js';
 import { ROOT_TAB } from '../actions/root-tab.js';
@@ -83,12 +83,13 @@ function runHour(state: SimulationState): Hour {
   return hour;
 }
 
-/** An act that took none past them either. */
-function applyAction(state: SimulationState, action: Action): ActionResult {
-  const result = actions.applyAction(state, action);
-  expect(result.faults).toEqual([]);
-  return result;
+/** What an act did, none of it past a bound either. */
+function sound<A extends Acted>(acted: A): A {
+  expect(acted.faults).toEqual([]);
+  return acted;
 }
+
+const applyAction = (state: SimulationState, action: Action): ActionResult => sound(actions.applyAction(state, action));
 
 const tick = (state: SimulationState): SimulationState => engine.raiseAlerts(runHour(state).end);
 
@@ -757,7 +758,7 @@ describe('what a keeper takes out and puts in', () => {
 
   it('is all the old bed holds on a swap, against what the new one arrives with', () => {
     const before = loaded();
-    const after = rescape(before, 'aqua_soil').state;
+    const after = sound(rescape(before, 'aqua_soil')).state;
     const bag = inBed({ ...before, equipment: { ...before.equipment, substrate: freshSubstrate('aqua_soil', before.tank.capacity) } });
     const out = mapNutrients((n) => inBed(before)[n] - bag[n]);
     const carbon = before.equipment.substrate.organicReserve.carbon - after.equipment.substrate.organicReserve.carbon;
@@ -770,7 +771,7 @@ describe('what a keeper takes out and puts in', () => {
     const before = loaded();
     const { debris, septic } = before.equipment.filter;
     const held = addOrganics(debris, septic);
-    const after = swapFilter(before, 'canister').state;
+    const after = sound(swapFilter(before, 'canister')).state;
 
     expect(septic.grams).toBeGreaterThan(0);
     expect(after.equipment.filter.debris.grams + after.equipment.filter.septic.grams).toBe(0);
@@ -1066,7 +1067,7 @@ describe('carbon mass', () => {
       ),
       48
     );
-    const stirred = disturbBed(settled, 'removePlant', 0.4).state;
+    const stirred = sound(disturbBed(settled, 'removePlant', 0.4)).state;
 
     expect(stirred.resources.waste.carbon).toBeGreaterThan(settled.resources.waste.carbon);
     expect(carbonIn(stirred) / carbonIn(settled)).toBeCloseTo(1, 12);

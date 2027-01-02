@@ -1,4 +1,4 @@
-import { COLONY_SPECIES, STATE_VERSION, type ColonySpecies, type SimulationState } from '../../index.js';
+import { COLONY_SPECIES, STATE_VERSION, faultText, type ColonySpecies, type Fault, type SimulationState } from '../../index.js';
 import { historyOf, joinHistory, lastSamples, type History, type Keeper } from '../../keeper/index.js';
 import type { LivedOn } from '../hands/keeping.js';
 import { DEVICES, lacksPower, switchOff } from '../hands/devices.js';
@@ -24,14 +24,23 @@ export function nameOf(tank: LabTank): string {
 
 const recorded = (earlier: History, later: History): History => lastSamples(joinHistory(earlier, later), KEPT_SAMPLES);
 
-export const carried = (tank: LabTank, { state, history, hour, days, hours }: LivedOn): LabTank => ({
-  ...tank,
-  state: { ...state, logs: state.logs.slice(-KEPT_LOGS) },
-  history: recorded(tank.history, history),
-  hour,
-  days: joinDays(tank.days, days),
-  day: recordedDay(tank.day, hours),
-});
+function report(faults: readonly Fault[]): void {
+  // eslint-disable-next-line no-console
+  for (const fault of faults) console.error(faultText(fault));
+}
+
+/** The tank after a run of it, any fault of the engine's on the way told on the console. */
+export function carried(tank: LabTank, { state, history, hour, days, hours, faults }: LivedOn): LabTank {
+  report(faults);
+  return {
+    ...tank,
+    state: { ...state, logs: state.logs.slice(-KEPT_LOGS) },
+    history: recorded(tank.history, history),
+    hour,
+    days: joinDays(tank.days, days),
+    day: recordedDay(tank.day, hours),
+  };
+}
 
 /** The routine with each chore due when its own period is up, counted from a tank's first day. */
 const fromDayOne = ({ schedule, ...keeper }: Keeper): Keeper => ({
@@ -51,7 +60,8 @@ const broughtAlong = (tank: LabTank, tick: number): Done[] => stoppedIn(tank).fi
 /** The tank after a hand has been laid on it, with that on its record: the same tank where it did not take it. */
 export function handled(tank: LabTank, reach: Reach): LabTank {
   const { state: before, history } = tank;
-  const { state, transfers } = laidOn(before, reach);
+  const { state, transfers, faults } = laidOn(before, reach);
+  report(faults);
   if (state === before) return tank;
   const entry: Done = { tick: state.tick, ...reach, title: titleOf(reach, tank) };
   if (HANDS[reach.hand].leavesBehind) return { ...tank, state, keeper: fromDayOne(tank.keeper), history: historyOf(state), hour: null, day: [], days: noDays(), done: [...broughtAlong(tank, state.tick), entry] };
