@@ -12,21 +12,11 @@ import { shedShare, FLORA_MAX_SHEDDING_RATE } from '../systems/flora.js';
 import { deltaOf } from '../tests/effects.js';
 import { BED_NUTRIENT_KEYS, STOCKS, getPpm } from '../resources/index.js';
 import type { Plant, SimulationState } from '../state.js';
-import {
-  ALGAE,
-  ALGAE_KINDS,
-  allelopathy,
-  bloomCoverage,
-  bloomTissue,
-  habitatMean,
-  lightLoss,
-  placeGains,
-  habitatSize,
-  type AlgaeKind,
-} from '../algae/index.js';
+import { ALGAE, ALGAE_KINDS, allelopathy, bloomCoverage, bloomTissue, habitatMean, lightLoss, placeGains, habitatSize } from '../algae/index.js';
+import type { AlgaeKind, PlantSpecies } from '../tank/species.js';
 import { createRng } from '../core/rng.js';
 import { mapForms, mapNutrients, NUTRIENTS, type NutrientForm, type NutrientVector } from '../core/nutrients.js';
-import { PLANT_SPECIES_DATA, growthFormOf, type PlantSpecies } from '../plants/species.js';
+import { PLANT_SPECIES_DATA, growthFormOf } from '../plants/species.js';
 import { getSubstrateNutrients } from '../equipment/substrate.js';
 import { plantRecord, withBudget, withStores } from '../tests/plant.js';
 import { freeCarbon } from '../tests/carbon.js';

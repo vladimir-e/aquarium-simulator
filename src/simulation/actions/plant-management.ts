@@ -5,7 +5,7 @@
 import { produce } from 'immer';
 import type { Plant, SimulationState } from '../state.js';
 import { calculateFloorArea } from '../core/geometry.js';
-import type { PlantSpecies } from '../plants/species.js';
+import type { PlantSpecies } from '../tank/species.js';
 import { PLANT_SPECIES_DATA, growthFormOf } from '../plants/species.js';
 import { claimedFloor, floorShare, unitOf } from '../plants/canopy.js';
 import { unmoved } from '../core/effects.js';

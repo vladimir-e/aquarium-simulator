@@ -11,7 +11,8 @@ import {
   frySize,
 } from './fish-body.js';
 import { hatchling, maxStructuralLength, organics, size, wetMass } from './deb.js';
-import { debParams, FISH_SPECIES_DATA, type FishSpecies } from '../livestock/species.js';
+import { debParams, FISH_SPECIES_DATA } from '../livestock/species.js';
+import type { FishSpecies } from '../tank/species.js';
 import { fishRecord } from '../tests/fish.js';
 import { MW_NO3, MW_PO4, MW_RESERVE, RESERVE_TO_C_MASS_RATIO } from '../core/chemistry.js';
 

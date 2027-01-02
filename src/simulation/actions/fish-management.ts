@@ -4,8 +4,8 @@
 
 import { produce } from 'immer';
 import type { SimulationState, Fish } from '../state.js';
-import type { FishSpecies } from '../livestock/species.js';
-import { FISH_SEXES, FISH_SPECIES_DATA } from '../livestock/species.js';
+import { FISH_SEXES, type FishSpecies } from '../tank/species.js';
+import { FISH_SPECIES_DATA } from '../livestock/species.js';
 import { unmoved } from '../core/effects.js';
 import {
   isStockableSize,

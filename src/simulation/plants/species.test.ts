@@ -1,5 +1,6 @@
 import { beforeAll, describe, it, expect } from 'vitest';
-import { PLANT_SPECIES_DATA, growthFormOf, type GrowthForm, type PlantSpecies } from './species.js';
+import { PLANT_SPECIES_DATA, growthFormOf, type GrowthForm } from './species.js';
+import type { PlantSpecies } from '../tank/species.js';
 import { sizeOf, tissueMass } from './canopy.js';
 import { MIN_PLANTABLE_SIZE, offshootStructure } from './create-plant.js';
 import { plantParams } from '../flora/params.js';

@@ -10,7 +10,8 @@ import { draw, drawId, type RngState } from '../core/rng.js';
 import { stocked, type FloraState } from '../systems/flora-budget.js';
 import { plantParams } from '../flora/params.js';
 import { tissueMass } from './canopy.js';
-import { growthFormOf, type PlantSpecies } from './species.js';
+import { growthFormOf } from './species.js';
+import type { PlantSpecies } from '../tank/species.js';
 
 /** Size a plant goes in at when the caller doesn't say — a young specimen. */
 export const DEFAULT_PLANT_SIZE = 50;

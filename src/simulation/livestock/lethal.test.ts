@@ -4,7 +4,8 @@ import {
   heatEdge,
   LETHAL_DAMAGE,
 } from './lethal.js';
-import { FISH_SPECIES_DATA, type FishSpecies } from './species.js';
+import { FISH_SPECIES_DATA } from './species.js';
+import type { FishSpecies } from '../tank/species.js';
 import { COLONY_SPECIES_DATA } from './colonies/species.js';
 import { ZERO_TOXINS, type Toxin } from './toxins.js';
 import { createSimulation } from '../create-simulation.js';

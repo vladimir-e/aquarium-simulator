@@ -7,7 +7,8 @@ import { close, open, respond, type FloraProcessingResult, type FloraResponse } 
 import { HOURS_PER_DAY } from '../core/clock.js';
 import { calculateTankHeight } from '../core/geometry.js';
 import { calculateParAtDepth } from '../equipment/light.js';
-import { ALGAE_KINDS, type AlgaeKind } from '../algae/index.js';
+import { ALGAE_KINDS } from '../algae/index.js';
+import type { AlgaeKind } from '../tank/species.js';
 import { waterExtinction } from '../algae/light-loss.js';
 import { CARE_SHEET_PHOTOPERIOD } from '../systems/flora.js';
 import {

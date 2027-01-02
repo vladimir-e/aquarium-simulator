@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { brood, offspringFathered, paysTowardBrood, readyToBrood, spawnsAt, type Brood } from './brood.js';
 import { eggsReady, organics } from './deb.js';
-import { debParams, FISH_SPECIES_DATA, type FishSpecies } from '../livestock/species.js';
+import { debParams, FISH_SPECIES_DATA } from '../livestock/species.js';
+import type { FishSpecies } from '../tank/species.js';
 import type { Fish } from '../state.js';
 import { sum } from '../core/sum.js';
 import { fishRecord, holdingEggs } from '../tests/fish.js';

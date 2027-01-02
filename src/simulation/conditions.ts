@@ -11,7 +11,8 @@
 import type { SimulationState } from './state.js';
 import { getHourOfDay } from './core/clock.js';
 import { calculateTankHeight } from './core/geometry.js';
-import { ALGAE, bloomLight, habitatMean, lightLoss, mapKinds, placeGains, type AlgaeKind, type BloomLight, type LightLoss } from './algae/index.js';
+import { ALGAE, bloomLight, habitatMean, lightLoss, mapKinds, placeGains, type BloomLight, type LightLoss } from './algae/index.js';
+import type { AlgaeKind } from './tank/species.js';
 import { getAirPumpFlow, getAirPumpOutput } from './equipment/air-pump.js';
 import { filterFlow, isFilterAirDriven } from './equipment/filter.js';
 import { dailyLightIntegral, getLightOutput, lampOutput, parAtFloor, scheduledLightByHour } from './equipment/light.js';

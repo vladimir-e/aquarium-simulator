@@ -13,7 +13,8 @@ import {
 } from './animal-health.js';
 import { TOXINS, ZERO_TOXINS } from '../livestock/toxins.js';
 import { hourlyDraw } from '../core/kinetics.js';
-import { debParams, FISH_SPECIES_DATA, type FishSpecies } from '../livestock/species.js';
+import { debParams, FISH_SPECIES_DATA } from '../livestock/species.js';
+import type { FishSpecies } from '../tank/species.js';
 import { createSimulation } from '../create-simulation.js';
 import type { Fish, Plant, Resources, SimulationState } from '../state.js';
 import {

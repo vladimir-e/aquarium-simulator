@@ -10,8 +10,9 @@ import { CO2_TO_CH2O_MASS_RATIO, MG_PER_G, N_TO_NO3_MASS_RATIO, P_TO_PO4_MASS_RA
 import { HOURS_PER_DAY } from '../core/clock.js';
 import { TISSUE_PER_RATE_UNIT } from '../systems/flora.js';
 import type { FloraParams } from '../systems/flora-budget.js';
-import { plantTraits, type PlantSpecies } from '../plants/species.js';
-import { ALGAE, type AlgaeKind, type AlgaeTraits } from '../algae/traits.js';
+import { plantTraits } from '../plants/species.js';
+import type { AlgaeKind, PlantSpecies } from '../tank/species.js';
+import { ALGAE, type AlgaeTraits } from '../algae/traits.js';
 
 /** Photosynthesis rate per rate unit of leaf at growth rate 1, per hour. */
 // Quoted at 20 °C from 25 °C readings, 1.42× higher on the Arrhenius rise.

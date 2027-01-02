@@ -1,5 +1,6 @@
 import { floraThermal } from '../flora/thermal.js';
 import type { FloraTraits } from '../systems/flora.js';
+import type { PlantSpecies } from '../tank/species.js';
 
 /** Dissolved CO2 (mg/L) at which a species of each need photosynthesises at half rate. */
 // Submerged plants that take only free CO2 half-saturate at roughly 2–9
@@ -12,17 +13,6 @@ import type { FloraTraits } from '../systems/flora.js';
 // on a room's air alone covers from two thirds of its floor down to a quarter
 // in ten months.
 const CO2_HALF_SATURATION: Record<Co2Requirement, number> = { low: 1.5, medium: 3, high: 5 };
-
-/**
- * Plant species types.
- * Each species has different light/CO2 requirements and growth rates.
- */
-export type PlantSpecies =
-  | 'java_fern'
-  | 'anubias'
-  | 'amazon_sword'
-  | 'dwarf_hairgrass'
-  | 'monte_carlo';
 
 /**
  * How a species builds one unit — a carpet patch, a rosette specimen, a rhizome

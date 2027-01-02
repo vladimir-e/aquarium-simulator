@@ -3,7 +3,8 @@
  */
 
 import type { AlgaeState, Blooms } from '../state.js';
-import { ALGAE_KINDS, type AlgaeKind } from './traits.js';
+import { ALGAE_KINDS } from './traits.js';
+import type { AlgaeKind } from '../tank/species.js';
 import { ZERO_NUTRIENTS } from '../core/nutrients.js';
 
 const emptyBloom = (): AlgaeState => ({

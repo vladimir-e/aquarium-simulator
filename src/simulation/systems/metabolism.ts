@@ -14,7 +14,8 @@ import { C_TO_CO2_MASS_RATIO, C_TO_O2_MASS_RATIO, MG_PER_G, O2_PER_RESERVE_BURNE
 import { hourlyDraw } from '../core/kinetics.js';
 import { addOrganics, portion, scaleOrganics, sumOrganics, type Organics } from '../core/organics.js';
 import { sum } from '../core/sum.js';
-import { FISH_SPECIES_DATA, speciesPace, type FishSex } from '../livestock/species.js';
+import { FISH_SPECIES_DATA, speciesPace } from '../livestock/species.js';
+import type { FishSex } from '../tank/species.js';
 import { fishHardiness, toxinEFolds } from '../livestock/tolerance.js';
 import { drawBroodBuffer, stepDeb, type DebFluxes, type DebHour, type DebParams, type DebState } from './deb.js';
 import { NO_STRESS, oxygenPace, totalBurned, type DebStress } from './reserve.js';

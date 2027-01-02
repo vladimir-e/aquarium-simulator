@@ -1,17 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import {
-  debParams,
-  FISH_SPECIES_DATA,
-  grownLength,
-  grownMass,
-  incubation,
-  lifespan,
-  maturityAge,
-  midRangeTemperature,
-  speciesPace,
-  type FishSpecies,
-  type SpeciesBudget,
-} from './species.js';
+import { debParams, FISH_SPECIES_DATA, grownLength, grownMass, incubation, lifespan, maturityAge, midRangeTemperature, speciesPace, type SpeciesBudget } from './species.js';
+import type { FishSpecies } from '../tank/species.js';
 import { entryFitsItsData, type LifeHistory } from './amp.js';
 import { hatchling, maxStructuralLength, stepDeb, wetMass } from '../systems/deb.js';
 import { HOURS_PER_DAY } from '../core/clock.js';

@@ -6,7 +6,8 @@
 
 import type { Alert, AlertResult } from './types.js';
 import type { SimulationState } from '../state.js';
-import { ALGAE, ALGAE_KINDS, bloomCoverage, REMOVED_BY, type AlgaeKind, type BloomRemoval } from '../algae/index.js';
+import { ALGAE, ALGAE_KINDS, bloomCoverage, REMOVED_BY, type BloomRemoval } from '../algae/index.js';
+import type { AlgaeKind } from '../tank/species.js';
 import { plantLightTaken } from '../plants/canopy.js';
 import { ceiled, latch } from './latch.js';
 

@@ -14,7 +14,8 @@ import { plantParams } from '../flora/params.js';
 import { storeFill } from '../systems/flora-budget.js';
 import { wellFed } from '../systems/reserve.js';
 import { sizeOf, tissueMass } from './canopy.js';
-import { growthFormOf, PLANT_SPECIES_DATA, type PlantSpecies } from './species.js';
+import { growthFormOf, PLANT_SPECIES_DATA } from './species.js';
+import type { PlantSpecies } from '../tank/species.js';
 import { withBudget } from '../tests/plant.js';
 
 describe('createPlant', () => {

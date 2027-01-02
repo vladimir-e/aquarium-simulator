@@ -15,7 +15,7 @@
  */
 
 import type { Resources, SimulationState } from '../state.js';
-import type { PlantSpecies } from '../plants/species.js';
+import type { PlantSpecies } from '../tank/species.js';
 import { PLANT_SPECIES_DATA, growthFormOf, type NutrientDemand } from '../plants/species.js';
 import {
   FORMS_OF,

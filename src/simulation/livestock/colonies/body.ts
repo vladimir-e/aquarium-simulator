@@ -14,7 +14,8 @@ import { leafSurface } from '../../plants/canopy.js';
 import { maxStructuralLength, organics, wetMass, type DebState } from '../../systems/deb.js';
 import { FISH_COMPOSITION } from '../../systems/fish-body.js';
 import { maxReserveDensity } from '../../systems/reserve.js';
-import { COLONY_SPECIES_DATA, colonyParams, type ColonySpecies } from './species.js';
+import { COLONY_SPECIES_DATA, colonyParams } from './species.js';
+import type { ColonySpecies } from '../../tank/species.js';
 
 type Body = Pick<Colony, 'species' | 'budget'>;
 

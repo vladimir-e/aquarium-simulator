@@ -35,7 +35,8 @@ import { createSimulation } from '../create-simulation.js';
 import type { AlertState, SimulationState } from '../state.js';
 import { getPh } from '../core/carbonate.js';
 import { unionizedAmmoniaFraction } from '../core/acid-base.js';
-import { ALGAE_KINDS, bloomCoverage, type AlgaeKind } from '../algae/index.js';
+import { ALGAE_KINDS, bloomCoverage } from '../algae/index.js';
+import type { AlgaeKind } from '../tank/species.js';
 import { WATER_LEVEL_STRESS_THRESHOLD } from '../systems/animal-health.js';
 
 const CAPACITY = 100;

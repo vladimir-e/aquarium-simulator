@@ -27,9 +27,9 @@ import type { Plant, SimulationState } from '../state.js';
 import { calculateFloorArea, calculateTankHeight } from '../core/geometry.js';
 import { sum } from '../core/sum.js';
 import { lampOutput, parAtFloor } from '../equipment/light.js';
-import { growthFormOf, plantTraits, type PlantSpecies } from './species.js';
+import { growthFormOf, plantTraits } from './species.js';
+import type { AlgaeKind, PlantSpecies } from '../tank/species.js';
 import { dailyLightEdge, TISSUE_PER_RATE_UNIT } from '../systems/flora.js';
-import type { AlgaeKind } from '../algae/traits.js';
 import { mapKinds } from '../algae/blooms.js';
 import {
   bloomPass,

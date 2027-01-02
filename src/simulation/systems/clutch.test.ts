@@ -4,7 +4,8 @@ import type { Clutch, Resources } from '../state.js';
 import { createRng } from '../core/rng.js';
 import { hourlyDraw } from '../core/kinetics.js';
 import { getMassFromPpm } from '../resources/index.js';
-import { debParams, FISH_SPECIES_DATA, incubation, midRangeTemperature, speciesPace, type FishSpecies } from '../livestock/species.js';
+import { debParams, FISH_SPECIES_DATA, incubation, midRangeTemperature, speciesPace } from '../livestock/species.js';
+import type { FishSpecies } from '../tank/species.js';
 import {
   clutchOrganics,
   developClutch,

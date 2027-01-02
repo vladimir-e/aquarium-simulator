@@ -9,7 +9,8 @@
 
 import type { SimulationState } from '../state.js';
 import { CM3_PER_LITER } from '../core/film.js';
-import { ALGAE, ALGAE_KINDS, type AlgaeHabitat, type AlgaeKind } from './traits.js';
+import { ALGAE, ALGAE_KINDS, type AlgaeHabitat } from './traits.js';
+import type { AlgaeKind } from '../tank/species.js';
 import { mapKinds } from './blooms.js';
 import { bloomCoverage } from './habitat.js';
 

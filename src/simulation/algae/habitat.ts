@@ -8,7 +8,8 @@ import { calculateHardscapeTotalSurface } from '../equipment/hardscape.js';
 import type { FloorLight } from '../plants/canopy.js';
 import { lyingShare } from '../systems/decomposition.js';
 import { dailyLightEdge } from '../systems/flora.js';
-import { ALGAE, type AlgaeHabitat, type AlgaeKind, type AlgaeTraits } from './traits.js';
+import { ALGAE, type AlgaeHabitat, type AlgaeTraits } from './traits.js';
+import type { AlgaeKind } from '../tank/species.js';
 
 /** What a habitat is read off: the tank's geometry and its hardscape. */
 export type HabitatTank = Pick<SimulationState, 'tank' | 'equipment'>;

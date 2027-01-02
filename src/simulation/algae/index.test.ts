@@ -22,7 +22,8 @@ import { formHalfSaturations, poolDraws, NUTRIENT_DEMAND } from '../systems/nutr
 import { floraNutrients, stocked, type FloraState } from '../systems/flora-budget.js';
 import { photosynthateOf, type CarbonFixer } from '../systems/photosynthesis.js';
 import { bloomParams } from '../flora/params.js';
-import { PLANT_SPECIES_DATA, plantTraits, type PlantSpecies } from '../plants/species.js';
+import { PLANT_SPECIES_DATA, plantTraits } from '../plants/species.js';
+import type { PlantSpecies } from '../tank/species.js';
 import { getPlantPower } from '../systems/plant-power.js';
 import { plantRecord } from '../tests/plant.js';
 import { ZERO_FORMS } from '../tests/pools.js';

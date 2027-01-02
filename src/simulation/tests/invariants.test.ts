@@ -68,7 +68,7 @@ import { totalFishMass } from '../actions/fish-management.js';
 import { fishRecord, holdingEggs } from './fish.js';
 import { colonyOrganics, headCount, stockColony } from '../livestock/colonies/body.js';
 import type { ColonyHour } from '../livestock/colonies/index.js';
-import type { ColonySpecies } from '../livestock/colonies/species.js';
+import type { ColonySpecies } from '../tank/species.js';
 import { airless, underAir } from './air.js';
 import { deltaOf } from './effects.js';
 import { floraOrganics } from './flora.js';

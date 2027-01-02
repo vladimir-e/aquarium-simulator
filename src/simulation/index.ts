@@ -203,10 +203,10 @@ export type { PlantFootprintResult } from './actions/plant-management.js';
 export type { FishCapacityResult } from './actions/fish-management.js';
 
 // Types: species, stocks and causes
-export type { BreedingMode, FishLifeStage, FishSex, FishSpecies, FishSpeciesData } from './livestock/species.js';
-export type { ColonyFood, ColonySpecies, ColonySpeciesData } from './livestock/colonies/species.js';
-export type { GrowthForm, GrowthFormData, PlantSpecies, PlantSpeciesData } from './plants/species.js';
-export type { AlgaeKind } from './algae/traits.js';
+export type { AlgaeKind, ColonySpecies, FishSex, FishSpecies, PlantSpecies } from './tank/species.js';
+export type { BreedingMode, FishLifeStage, FishSpeciesData } from './livestock/species.js';
+export type { ColonyFood, ColonySpeciesData } from './livestock/colonies/species.js';
+export type { GrowthForm, GrowthFormData, PlantSpeciesData } from './plants/species.js';
 export type { Nutrient, NutrientForm, NutrientVector } from './core/nutrients.js';
 export type { Toxin, ToxinVector } from './livestock/toxins.js';
 export type { Nitrifier, OrganicPool, OrganicStock, StockKey } from './resources/index.js';

@@ -13,7 +13,8 @@ import {
 } from './create-fish.js';
 import { createRng, draw } from '../core/rng.js';
 import { HOURS_PER_DAY } from '../core/clock.js';
-import { debParams, FISH_SPECIES_DATA, lifespan, midRangeTemperature, type FishSpecies } from './species.js';
+import { debParams, FISH_SPECIES_DATA, lifespan, midRangeTemperature } from './species.js';
+import type { FishSpecies } from '../tank/species.js';
 import { hatchling, mature, size } from '../systems/deb.js';
 import { wellFed } from '../systems/reserve.js';
 import { frySize } from '../systems/fish-body.js';

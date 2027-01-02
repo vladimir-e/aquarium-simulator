@@ -5,7 +5,8 @@
  */
 
 import type { Fish } from '../state.js';
-import type { FishLifeStage, FishSpecies } from '../livestock/species.js';
+import type { FishLifeStage } from '../livestock/species.js';
+import type { FishSpecies } from '../tank/species.js';
 import { debParams } from '../livestock/species.js';
 import {
   MG_PER_G,

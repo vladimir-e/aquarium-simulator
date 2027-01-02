@@ -22,7 +22,8 @@ import {
 } from '../systems/flora.js';
 import { floraStressors, floraWater } from '../systems/flora-vitality.js';
 import { rateUnits, tissueMass } from '../plants/canopy.js';
-import { getCo2HalfSaturation, PLANT_SPECIES_DATA, plantTraits, type PlantSpecies } from '../plants/species.js';
+import { getCo2HalfSaturation, PLANT_SPECIES_DATA, plantTraits } from '../plants/species.js';
+import type { PlantSpecies } from '../tank/species.js';
 import { ALGAE, ALGAE_KINDS, bloomTissue } from '../algae/index.js';
 import { plantRecord } from '../tests/plant.js';
 import { freeCarbon } from '../tests/carbon.js';

@@ -11,7 +11,7 @@ import { carbonLeft, type CarbonHour } from './gas-exchange.js';
 import { boundCarbon, carbonatePh, inorganicCarbon } from '../core/carbonate.js';
 import { freeCarbon } from '../tests/carbon.js';
 import type { Plant } from '../state.js';
-import type { PlantSpecies } from '../plants/species.js';
+import type { PlantSpecies } from '../tank/species.js';
 import { CO2_TO_CH2O_MASS_RATIO, MW_CO2, MW_O2 } from '../core/chemistry.js';
 import { lightSaturationFactor, monodFactor, monodUptake } from '../core/kinetics.js';
 import { plantTraits, getCo2HalfSaturation } from '../plants/species.js';

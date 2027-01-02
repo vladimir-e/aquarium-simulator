@@ -24,7 +24,8 @@ import {
   type HabitatTank,
 } from './habitat.js';
 import type { LightLoss } from './light-loss.js';
-import { ALGAE, type AlgaeKind, type AlgaeTraits } from './traits.js';
+import { ALGAE, type AlgaeTraits } from './traits.js';
+import type { AlgaeKind } from '../tank/species.js';
 import { EMPTY_BLOOM, mapKinds } from './blooms.js';
 
 /** Litres per rate unit of thriving plant: the allelochemicals a healthy planting leaks halve a bloom's assimilation at a dose of its inverse. */
@@ -179,7 +180,7 @@ export function clearPlace(
 
 export { ALGAE, ALGAE_KINDS } from './traits.js';
 export { EMPTY_BLOOM, emptyBlooms, mapKinds } from './blooms.js';
-export type { AlgaeHabitat, AlgaeKind, AlgaeTraits } from './traits.js';
+export type { AlgaeHabitat, AlgaeTraits } from './traits.js';
 export {
   BLOOM_VISIBLE_LINE,
   bloomLight,

@@ -15,7 +15,7 @@ import type { Fish } from '../state.js';
 import { HOURS_PER_DAY } from '../core/clock.js';
 import { draw, drawId, type RngState } from '../core/rng.js';
 import { NO_ORGANICS } from '../core/organics.js';
-import type { FishSex, FishSpecies } from './species.js';
+import type { FishSex, FishSpecies } from '../tank/species.js';
 import { debParams, FISH_SPECIES_DATA, midRangeTemperature, speciesPace } from './species.js';
 import { hatchling, size, stepDeb, type DebState } from '../systems/deb.js';
 import { appetite } from '../systems/digestion.js';

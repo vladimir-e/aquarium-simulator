@@ -17,7 +17,8 @@ import {
   type CanopyLight,
   type Unit,
 } from './canopy.js';
-import { GROWTH_FORMS, growthFormOf, PLANT_SPECIES_DATA, type PlantSpecies } from './species.js';
+import { GROWTH_FORMS, growthFormOf, PLANT_SPECIES_DATA } from './species.js';
+import type { PlantSpecies } from '../tank/species.js';
 import { createSimulation } from '../create-simulation.js';
 import type { Plant, SimulationState } from '../state.js';
 import { calculateFloorArea, calculateTankHeight } from '../core/geometry.js';

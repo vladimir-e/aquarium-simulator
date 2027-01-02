@@ -10,17 +10,8 @@
 
 import { produce } from 'immer';
 import type { SimulationState } from '../state.js';
-import {
-  ALGAE,
-  ALGAE_KINDS,
-  bloomCoverage,
-  clearPlace,
-  coverageAt,
-  namePlaces,
-  placeShare,
-  placesKept,
-  type AlgaeKind,
-} from '../algae/index.js';
+import { ALGAE, ALGAE_KINDS, bloomCoverage, clearPlace, coverageAt, namePlaces, placeShare, placesKept } from '../algae/index.js';
+import type { AlgaeKind } from '../tank/species.js';
 import { bloomParams } from '../flora/params.js';
 import { remains, scaleFlora } from '../systems/flora-budget.js';
 import { moveBy } from '../core/acts.js';

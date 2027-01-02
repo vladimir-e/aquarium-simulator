@@ -5,9 +5,7 @@ import type { SimulationState } from '../state.js';
 import type { HardscapeItemSpec } from '../equipment/hardscape.js';
 import type { PoweredDevice } from '../equipment/power.js';
 import type { SubstrateType } from '../equipment/substrate.js';
-import type { PlantSpecies } from '../plants/species.js';
-import type { FishSex, FishSpecies } from '../livestock/species.js';
-import type { ColonySpecies } from '../livestock/colonies/species.js';
+import type { ColonySpecies, FishSex, FishSpecies, PlantSpecies } from '../tank/species.js';
 import type { WaterChangeAmount } from './water-change.js';
 
 /** Target size for trimming, % of a full unit, from `MIN_PLANTABLE_SIZE` to 100. */

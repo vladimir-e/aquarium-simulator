@@ -4,7 +4,7 @@
  */
 
 import type { Clutch, Fish } from '../state.js';
-import type { FishSpecies } from '../livestock/species.js';
+import type { FishSpecies } from '../tank/species.js';
 import { FISH_SPECIES_DATA, incubation, speciesPace } from '../livestock/species.js';
 import type { ToxinVector } from '../livestock/toxins.js';
 import { hourlyDraw } from '../core/kinetics.js';

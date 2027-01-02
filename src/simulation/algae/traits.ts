@@ -2,6 +2,7 @@ import type { NutrientVector } from '../core/nutrients.js';
 import { floraThermal } from '../flora/thermal.js';
 import type { NutrientDemand } from '../plants/species.js';
 import type { FloraTraits } from '../systems/flora.js';
+import type { AlgaeKind } from '../tank/species.js';
 
 /** Where a kind of bloom lives: suspended in the water column, or coating the tank's lit surfaces. */
 export type AlgaeHabitat = 'column' | 'surfaces';
@@ -39,8 +40,6 @@ export interface AlgaeTraits extends FloraTraits {
   /** Days an empty store takes to fill at saturating concentration, at its opening rate and 20 °C. */
   storeFillDays: number;
 }
-
-export type AlgaeKind = 'greenWater' | 'film';
 
 const bloom = (traits: Omit<AlgaeTraits, 'thermal'>): AlgaeTraits => ({
   ...traits,

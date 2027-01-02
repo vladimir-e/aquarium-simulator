@@ -8,7 +8,8 @@
  */
 
 import type { Clutch, Fish } from '../state.js';
-import { FISH_SPECIES_DATA, type FishSpecies } from '../livestock/species.js';
+import { FISH_SPECIES_DATA } from '../livestock/species.js';
+import type { FishSpecies } from '../tank/species.js';
 import { sum } from '../core/sum.js';
 import { drawBroodBuffer, eggsReady, type DebState } from './deb.js';
 import { fishParams } from './fish-body.js';
