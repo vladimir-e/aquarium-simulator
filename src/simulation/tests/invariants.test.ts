@@ -37,7 +37,7 @@ import {
 } from '../core/chemistry.js';
 import { ALGAE_KINDS, bloomCoverage } from '../algae/index.js';
 import { bloomParams, plantParams } from '../flora/params.js';
-import { floraNutrients, type FloraState } from '../systems/flora-budget.js';
+import { floraNutrients, remains, type FloraState } from '../systems/flora-budget.js';
 import { offshootStructure } from '../plants/create-plant.js';
 import { sizeOf } from '../plants/canopy.js';
 import { FISH_COMPOSITION, fishOrganics, frySize } from '../systems/fish-body.js';
@@ -49,6 +49,8 @@ import {
   atRecipe,
   portion,
   scaleOrganics,
+  sumOrganics,
+  NO_ORGANICS,
   FOOD_MINERAL_CONTENT,
   FOOD_NITROGEN_FRACTION,
   FOOD_RECIPE,
@@ -776,6 +778,47 @@ describe('what a keeper takes out and puts in', () => {
     expect(septic.grams).toBeGreaterThan(0);
     expect(after.equipment.filter.debris.grams + after.equipment.filter.septic.grams).toBe(0);
     expectTaken(before, after, held.nutrients, nitrogenOfNitrate(held.nutrients.nitrate), held.carbon);
+  });
+});
+
+describe('the film the colonies eat alive', () => {
+  const crowds = {
+    'many nerites': [stockColony('nerite', 400)],
+    'every grazer at once': [stockColony('nerite', 400), stockColony('cherry_shrimp', 2000), stockColony('pest_snail', 2000)],
+  };
+  const filmIn = ({ algae }: SimulationState): Organics => remains(algae.film.budget, bloomParams('film'));
+  const amounts = ({ grams, carbon, nutrients }: Organics): number[] => [grams, carbon, ...Object.values(nutrients)];
+  const expectSame = (is: Organics, should: Organics, scale: Organics): void => {
+    const [got, expected, sizes] = [amounts(is), amounts(should), amounts(scale)];
+    got.forEach((amount, i) => expect(Math.abs(amount - expected[i]!)).toBeLessThanOrEqual(1e-12 * sizes[i]!));
+  };
+
+  it.each(Object.entries(crowds))('is never more than there is, and leaves the bloom for their guts whole, under %s on a thin one', (_, colonies) => {
+    for (const thin of [5, 0.1, 1e-6]) {
+      let state = produce(createSimulation({ tankCapacity: 40, light: { enabled: true, par: 5, schedule: { startHour: 8, duration: 6 } } }, 1), (draft) => {
+        draft.algae.film = bloomAt(draft, 'film', thin);
+        draft.colonies = colonies;
+      });
+      for (let hour = 0; hour < 14 * 24; hour++) {
+        const { flora, livestock, end } = runHour(state);
+        const [stood, left] = [filmIn(flora.state), filmIn(end)];
+        const eaten = sumOrganics(NO_ORGANICS, ...livestock.colonies.map((colony) => colony.eaten.film));
+
+        if (hour === 0) expect(eaten.grams).toBeGreaterThan(0);
+        amounts(eaten).forEach((amount, i) => expect(amount).toBeLessThanOrEqual(amounts(stood)[i]!));
+        const { stores, ...tissue } = end.algae.film.budget;
+        for (const held of Object.values({ ...tissue, ...stores })) expect(held).toBeGreaterThanOrEqual(0);
+        expectSame(left, sumOrganics(stood, scaleOrganics(eaten, -1)), stood);
+
+        for (const { colony, eaten: meals, next } of livestock.colonies) {
+          if (next === null) continue;
+          const fed = sumOrganics(colony.gut, ...Object.values(meals));
+          expectSame(next.gut, scaleOrganics(fed, next.budget.structure / colony.budget.structure), fed);
+        }
+        state = end;
+      }
+      expect(nonFinitePaths(state)).toEqual([]);
+    }
   });
 });
 
