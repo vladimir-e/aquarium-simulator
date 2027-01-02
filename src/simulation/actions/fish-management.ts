@@ -7,7 +7,6 @@ import type { SimulationState, Fish } from '../state.js';
 import type { FishSpecies } from '../livestock/species.js';
 import { FISH_SEXES, FISH_SPECIES_DATA } from '../livestock/species.js';
 import { unmoved } from '../core/effects.js';
-import { createLog } from '../core/logging.js';
 import {
   isStockableSize,
   shopSize,
@@ -19,7 +18,7 @@ import { colonyMass } from '../livestock/colonies/body.js';
 import { countFry, fishLifeStage, fishMass } from '../systems/fish-body.js';
 import { sum } from '../core/sum.js';
 import { clutchesWithMothers } from '../systems/clutch.js';
-import { done, idle, refused } from './result.js';
+import { done, idle, refused, userLine } from './result.js';
 import type { AddFishAction, Handled, RemoveFishAction } from './types.js';
 
 /**
@@ -132,21 +131,16 @@ export function addFish(state: SimulationState, action: AddFishAction): Handled 
   const size = action.size ?? shopSize(species);
   const speciesData = FISH_SPECIES_DATA[species];
 
+  const rng = { ...state.rng };
+  const fish = stockFish({ species, size, sex, rng });
   const newState = produce(state, (draft) => {
-    const fish = stockFish({ species, size, sex, rng: draft.rng });
+    draft.rng = rng;
     draft.fish.push(fish);
-
-    draft.logs.push(
-      createLog(
-        draft.tick,
-        'user',
-        'info',
-        `Added ${speciesData.name} (${Number(fishMass(fish).toFixed(2))}g, ${fish.sex})`
-      )
-    );
   });
 
-  return done(unmoved(newState), `Added ${speciesData.name}`);
+  return done(unmoved(newState), `Added ${speciesData.name}`, [
+    userLine(state, `Added ${speciesData.name} (${Number(fishMass(fish).toFixed(2))}g, ${fish.sex})`),
+  ]);
 }
 
 /**
@@ -169,18 +163,10 @@ export function removeFish(
   const newState = produce(state, (draft) => {
     draft.fish.splice(fishIndex, 1);
     draft.clutches = clutchesWithMothers(draft.clutches, draft.fish);
-
-    draft.logs.push(
-      createLog(
-        draft.tick,
-        'user',
-        'info',
-        `Removed ${speciesData.name}`
-      )
-    );
   });
 
-  return done(unmoved(newState), `Removed ${speciesData.name}`);
+  const message = `Removed ${speciesData.name}`;
+  return done(unmoved(newState), message, [userLine(state, message)]);
 }
 
 /**
@@ -200,18 +186,8 @@ export function sellFry(state: SimulationState): Handled {
   const newState = produce(state, (draft) => {
     draft.fish = draft.fish.filter((f) => fishLifeStage(f) !== 'fry');
     draft.clutches = clutchesWithMothers(draft.clutches, draft.fish);
-
-    draft.logs.push(
-      createLog(
-        draft.tick,
-        'user',
-        'info',
-        `Sold ${fryCount} fry`,
-        'fry-sold',
-        fryCount
-      )
-    );
   });
 
-  return done(unmoved(newState), `Sold ${fryCount} fry`);
+  const message = `Sold ${fryCount} fry`;
+  return done(unmoved(newState), message, [userLine(state, message, 'fry-sold', fryCount)]);
 }

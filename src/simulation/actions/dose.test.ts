@@ -57,7 +57,7 @@ describe('dose', () => {
   it('logs and reports the dose', () => {
     const state = createSimulation({ tankCapacity: 40 });
     const result = dose(state, { type: 'dose', amountMl: 2.5 });
-    const log = result.state.logs.find((l) => l.source === 'user' && l.message.includes('Dosed'));
+    const log = result.logs.find((l) => l.source === 'user' && l.message.includes('Dosed'));
 
     expect(log!.severity).toBe('info');
     for (const token of ['2.5ml', 'NO3', 'PO4', 'K', 'Fe']) expect(log!.message).toContain(token);

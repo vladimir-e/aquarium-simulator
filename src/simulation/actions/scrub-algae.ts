@@ -47,19 +47,13 @@ export function scrubAlgae(state: SimulationState): Handled {
   );
   const newState = produce(state, (draft) => {
     draft.algae = clearPlace(state, 'walls');
-    for (const kind of scraped) {
-      const traits = ALGAE[kind];
-      draft.logs.push(
-        createLog(
-          draft.tick,
-          'scrub',
-          'info',
-          `Scrubbed the glass: removed ${glass[kind].toFixed(1)} ${traits.name.toLowerCase()}, ${bloomCoverage(draft, kind).toFixed(1)} left on ${namePlaces(placesKept(traits.habitat, 'walls', state))}`
-        )
-      );
-    }
+  });
+  const logs = scraped.map((kind) => {
+    const { name, habitat } = ALGAE[kind];
+    const left = `${bloomCoverage(newState, kind).toFixed(1)} left on ${namePlaces(placesKept(habitat, 'walls', state))}`;
+    return createLog(state.tick, 'scrub', 'info', `Scrubbed the glass: removed ${glass[kind].toFixed(1)} ${name.toLowerCase()}, ${left}`);
   });
 
   const removed = scraped.map((kind) => `${glass[kind].toFixed(1)} ${ALGAE[kind].name.toLowerCase()}`);
-  return done(moveBy('scrubAlgae', newState, { waste: addOrganics(...scrubbed) }), `Scrubbed the glass: removed ${removed.join(', ')}`);
+  return done(moveBy('scrubAlgae', newState, { waste: addOrganics(...scrubbed) }), `Scrubbed the glass: removed ${removed.join(', ')}`, logs);
 }

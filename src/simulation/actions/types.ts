@@ -1,4 +1,4 @@
-import type { Acted, Landed } from '../core/effects.js';
+import type { Acted } from '../core/effects.js';
 import type { DeviceId, DeviceSettings, RoomSettings, TapSettings } from './dials.js';
 import type { SimulationState } from '../state.js';
 import type { HardscapeItemSpec } from '../equipment/hardscape.js';
@@ -271,8 +271,8 @@ export type Action =
 /** What came of an action: the tank changed, it stood as asked already, or it would not take it. */
 export type ActionOutcome = 'done' | 'idle' | 'refused';
 
-/** An act as its own module leaves it, what it wrote still to be told from the log it was written on. */
-export interface Handled extends Landed {
+/** An act as its own module leaves it, its lines still to be put on the tank's log. */
+export interface Handled extends Acted {
   outcome: ActionOutcome;
   /** The tank after it; the very state handed in unless the outcome is `done` */
   state: SimulationState;
@@ -281,6 +281,7 @@ export interface Handled extends Landed {
 }
 
 /**
- * Result of applying an action to simulation state.
+ * Result of applying an action to simulation state: its lines on the tank's log,
+ * and any fault's after them.
  */
-export type ActionResult = Handled & Acted;
+export type ActionResult = Handled;

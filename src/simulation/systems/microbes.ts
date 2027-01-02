@@ -8,6 +8,7 @@ import type { Conditions } from '../conditions.js';
 import { getPh } from '../core/carbonate.js';
 import type { Effect } from '../core/effects.js';
 import { consistentHour } from '../core/kinetics.js';
+import type { LogEntry } from '../core/logging.js';
 import type { SimulationState } from '../state.js';
 import type { Levels, Opened } from '../system.js';
 import { debrisBreath, decomposition, openRot, rotIn, type MicrobeTank, type OpenRot, type Rot } from './decomposition.js';
@@ -84,6 +85,8 @@ export interface MicrobesProcessingResult {
   state: SimulationState;
   /** What the nitrifiers' colonies gained and lost. */
   effects: Effect[];
+  /** Nothing they do is told. */
+  logs: LogEntry[];
 }
 
 export const open = ({ tank: { state }, conditions }: Opened): OpenMicrobes => openMicrobes(state, conditions);
@@ -105,4 +108,5 @@ export const close = (
 ): MicrobesProcessingResult => ({
   state,
   effects: turnover(onFilterFlow(nitrifiers, filterFlow), nitrified),
+  logs: [],
 });

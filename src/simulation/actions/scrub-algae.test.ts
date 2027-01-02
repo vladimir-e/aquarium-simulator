@@ -79,16 +79,16 @@ describe('scrubAlgae', () => {
   it('reports and logs what it removed and what is left', () => {
     const state = withAlgae(80);
     const result = scrubAlgae(state);
-    const log = result.state.logs.at(-1)!;
+    const log = result.logs.at(-1)!;
 
     expect(result.message).toContain(onTheGlass(state).film.toFixed(1));
-    expect(result.state.logs).toHaveLength(state.logs.length + 1);
+    expect(result.logs).toHaveLength(1);
     expect(log).toMatchObject({ source: 'scrub', severity: 'info' });
     expect(log.message).toContain(bloomCoverage(result.state, 'film').toFixed(1));
   });
 
   it('names where what is left lies: the places of the habitat off the glass', () => {
-    const logged = (state: SimulationState): string => scrubAlgae(state).state.logs.at(-1)!.message;
+    const logged = (state: SimulationState): string => scrubAlgae(state).logs.at(-1)!.message;
     const bare = withAlgae(80);
     const rocked = placeHardscape(bare, createHardscapeItem('rock', 'neutral_rock')).state;
 

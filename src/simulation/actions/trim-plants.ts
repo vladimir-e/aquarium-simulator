@@ -2,11 +2,10 @@ import { produce } from 'immer';
 import type { Plant, SimulationState } from '../state.js';
 import { PLANT_SPECIES_DATA } from '../plants/species.js';
 import { unmoved } from '../core/effects.js';
-import { createLog } from '../core/logging.js';
 import { isPlantableSize, MIN_PLANTABLE_SIZE } from '../plants/create-plant.js';
 import { sizeOf } from '../plants/canopy.js';
 import { scaleFlora } from '../systems/flora-budget.js';
-import { done, idle, refused } from './result.js';
+import { done, idle, refused, userLine } from './result.js';
 import type { Handled, TrimPlantsAction } from './types.js';
 
 type TrimScope = Omit<TrimPlantsAction, 'type'>;
@@ -61,17 +60,10 @@ function trimBulk(state: SimulationState, targetSize: number, familyId?: string)
     for (const plant of draft.plants) {
       if (trims(plant)) trimTo(plant, targetSize);
     }
-    draft.logs.push(
-      createLog(
-        draft.tick,
-        'user',
-        'info',
-        `Trimmed ${plantsToTrim.length} plant(s) to ${targetSize}% (${totalTrimmed.toFixed(0)}% total removed)`
-      )
-    );
   });
 
-  return done(unmoved(newState), `Trimmed ${plantsToTrim.length} plant(s) to ${targetSize}%`);
+  const message = `Trimmed ${plantsToTrim.length} plant(s) to ${targetSize}%`;
+  return done(unmoved(newState), message, [userLine(state, `${message} (${totalTrimmed.toFixed(0)}% total removed)`)]);
 }
 
 function trimSingle(
@@ -95,15 +87,8 @@ function trimSingle(
     const target = draft.plants.find((p) => p.id === plantId);
     if (!target) return;
     trimTo(target, targetSize);
-    draft.logs.push(
-      createLog(
-        draft.tick,
-        'user',
-        'info',
-        `Trimmed ${speciesName} to ${targetSize}% (${removed.toFixed(0)}% removed)`
-      )
-    );
   });
 
-  return done(unmoved(newState), `Trimmed ${speciesName} to ${targetSize}% (${removed.toFixed(0)}% removed)`);
+  const message = `Trimmed ${speciesName} to ${targetSize}% (${removed.toFixed(0)}% removed)`;
+  return done(unmoved(newState), message, [userLine(state, message)]);
 }

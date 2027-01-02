@@ -2,9 +2,8 @@
 
 import { produce } from 'immer';
 import { unmoved } from '../core/effects.js';
-import { createLog } from '../core/logging.js';
 import type { SimulationState } from '../state.js';
-import { done, idle, refused } from './result.js';
+import { done, idle, refused, userLine } from './result.js';
 import type { Handled, SetLogLimitAction } from './types.js';
 
 const spoken = (limit: number | null): string => (limit === null ? 'every line' : `its last ${limit} lines`);
@@ -16,10 +15,8 @@ export function setLogLimit(state: SimulationState, { limit }: SetLogLimitAction
   if (limit === logLimit) return idle(state, `The log keeps ${spoken(limit)} already`);
   const message = `Set the log to keep ${spoken(limit)}`;
   return done(
-    unmoved(produce(state, (draft) => {
-      draft.logLimit = limit;
-      draft.logs.push(createLog(draft.tick, 'user', 'info', message, { event: 'log-limit-set', from: logLimit, to: limit }));
-    })),
-    message
+    unmoved(produce(state, (draft) => void (draft.logLimit = limit))),
+    message,
+    [userLine(state, message, { event: 'log-limit-set', from: logLimit, to: limit })]
   );
 }

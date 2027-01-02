@@ -9,10 +9,9 @@ import type { PlantSpecies } from '../plants/species.js';
 import { PLANT_SPECIES_DATA, growthFormOf } from '../plants/species.js';
 import { claimedFloor, floorShare, unitOf } from '../plants/canopy.js';
 import { unmoved } from '../core/effects.js';
-import { createLog } from '../core/logging.js';
 import { createPlant, DEFAULT_PLANT_SIZE, isPlantableSize, MIN_PLANTABLE_SIZE } from '../plants/create-plant.js';
 import { disturbBed } from './refit.js';
-import { done, refused } from './result.js';
+import { done, refused, userLine } from './result.js';
 import type { AddPlantAction, Handled, RemovePlantAction } from './types.js';
 
 export interface PlantFootprintResult {
@@ -76,18 +75,9 @@ export function addPlant(state: SimulationState, action: AddPlantAction): Handle
 
   const newState = produce(state, (draft) => {
     draft.plants.push(createPlant({ species, size: initialSize, rng: draft.rng }));
-
-    draft.logs.push(
-      createLog(
-        draft.tick,
-        'user',
-        'info',
-        `Added ${plantData.name} (${initialSize}% size)`
-      )
-    );
   });
 
-  return done(unmoved(newState), `Added ${plantData.name}`);
+  return done(unmoved(newState), `Added ${plantData.name}`, [userLine(state, `Added ${plantData.name} (${initialSize}% size)`)]);
 }
 
 /**
@@ -110,18 +100,10 @@ export function removePlant(
 
   const newState = produce(state, (draft) => {
     draft.plants.splice(plantIndex, 1);
-
-    draft.logs.push(
-      createLog(
-        draft.tick,
-        'user',
-        'info',
-        `Removed ${plantData.name}`
-      )
-    );
   });
 
   const isRooted = plantData.growthForm !== 'attached';
   const pulled = isRooted ? disturbBed(newState, 'removePlant', floorShare(unitOf(plant), state.tank.capacity)) : unmoved(newState);
-  return done(pulled, `Removed ${plantData.name}`);
+  const message = `Removed ${plantData.name}`;
+  return done(pulled, message, [userLine(state, message)]);
 }

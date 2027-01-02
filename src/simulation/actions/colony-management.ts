@@ -3,11 +3,10 @@
 import { produce } from 'immer';
 import type { Colony, SimulationState } from '../state.js';
 import { unmoved } from '../core/effects.js';
-import { createLog } from '../core/logging.js';
 import { COLONY_SPECIES_DATA } from '../livestock/colonies/species.js';
 import { colonyMass, headCount, joinColonies, scaleColony, stockColony } from '../livestock/colonies/body.js';
 import { getMaxFishMass, livestockMass } from './fish-management.js';
-import { done, refused } from './result.js';
+import { done, refused, userLine } from './result.js';
 import type { AddColonyAction, Handled, RemoveColonyAction } from './types.js';
 
 export function addColony(state: SimulationState, { species, count }: AddColonyAction): Handled {
@@ -26,9 +25,9 @@ export function addColony(state: SimulationState, { species, count }: AddColonyA
       const at = draft.colonies.findIndex((colony) => colony.species === species);
       if (at === -1) draft.colonies.push(added);
       else draft.colonies[at] = joinColonies(state.colonies[at], added);
-      draft.logs.push(createLog(draft.tick, 'user', 'info', message));
     })),
-    message
+    message,
+    [userLine(state, message)]
   );
 }
 
@@ -42,8 +41,8 @@ export function removeColony(state: SimulationState, { species, share = 1 }: Rem
   return done(
     unmoved(produce(state, (draft) => {
       draft.colonies = state.colonies.flatMap(left);
-      draft.logs.push(createLog(draft.tick, 'user', 'info', message));
     })),
-    message
+    message,
+    [userLine(state, message)]
   );
 }

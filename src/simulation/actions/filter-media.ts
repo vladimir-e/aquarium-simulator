@@ -4,12 +4,10 @@
  * the tank.
  */
 
-import { produce } from 'immer';
 import type { SimulationState } from '../state.js';
 import type { MovingAct } from '../core/acts.js';
-import { createLog } from '../core/logging.js';
 import { openMedia } from './refit.js';
-import { done, refused } from './result.js';
+import { done, refused, userLine } from './result.js';
 import type { FilterCleanAction, Handled, MediaSwapAction, RinseWater } from './types.js';
 
 /**
@@ -25,8 +23,7 @@ export const isRinseWater = (name: string | undefined): name is RinseWater =>
   name === 'tank' || name === 'tap';
 
 function handleMedia(state: SimulationState, act: MovingAct, taken: Parameters<typeof openMedia>[2], message: string): Handled {
-  const logged = produce(state, (draft) => void draft.logs.push(createLog(draft.tick, 'user', 'info', message)));
-  return done(openMedia(logged, act, taken), message);
+  return done(openMedia(state, act, taken), message, [userLine(state, message)]);
 }
 
 export function filterClean(state: SimulationState, { water }: FilterCleanAction): Handled {

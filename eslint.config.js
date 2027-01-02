@@ -27,6 +27,13 @@ const WRITING_A_TANK = [
   "ImportDeclaration[source.value='immer']",
 ].map((selector) => ({ selector, message: ONE_DOOR }));
 
+/** How a step would write the tank's log itself. */
+const WRITING_THE_LOG = [
+  "AssignmentExpression > MemberExpression.left[property.name='logs']",
+  "AssignmentExpression > MemberExpression.left > MemberExpression.object[property.name='logs']",
+  "CallExpression > MemberExpression.callee[property.name=/^(push|pop|shift|unshift|splice|sort|reverse)$/] > MemberExpression.object[property.name='logs']",
+].map((selector) => ({ selector, message: 'Hand lines back as `logs`: `closeLog` alone puts them on the tank.' }));
+
 /** What a module may not import, a directory by its bare name included. Nothing is imported at run time, where these patterns cannot see it. */
 const boundary = (...patterns) => ({
   'no-restricted-imports': ['error', { patterns }],
@@ -116,6 +123,11 @@ export default [
   {
     files: ['src/simulation/**/*.ts'],
     rules: boundary({ regex: '/(readings|keeper|presets|cli|lab)(/|$)', message: 'The engine imports nothing built on it.' }),
+  },
+  {
+    files: ['src/simulation/**/*.ts'],
+    ignores: ['**/*.test.ts', 'src/simulation/core/tank-log.ts'],
+    rules: { 'no-restricted-syntax': ['error', ...NOTHING_AT_RUN_TIME, ...WRITING_THE_LOG] },
   },
   {
     files: ['src/readings/**/*.ts'],

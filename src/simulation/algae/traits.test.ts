@@ -30,8 +30,8 @@ describe.each(ALGAE_KINDS)('%s on its energy budget', (kind) => {
   /** A bloom that dies back starts afresh at 100 on its spores, which one in the dark never climbs to. */
   const dieBacks = ({ hours }: ReturnType<typeof runFlora>): number =>
     hours.filter(({ state, response: { blooms } }) => state.algae[kind].condition === 100 && blooms.find((bloom) => bloom.kind === kind)!.found.condition < 100).length;
-  const logged = ({ state }: ReturnType<typeof runFlora>): number =>
-    state.logs.filter((log) => log.event === 'algae-died').length;
+  const logged = ({ hours }: ReturnType<typeof runFlora>): number =>
+    hours.flatMap(({ logs }) => logs).filter((log) => log.event === 'algae-died').length;
 
   it('logs a die-back that still shows', () => {
     const shown = floraTank({ algae: { [kind]: 60 } });

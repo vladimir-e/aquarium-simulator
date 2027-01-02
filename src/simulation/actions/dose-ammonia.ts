@@ -4,12 +4,10 @@
  * no KH.
  */
 
-import { produce } from 'immer';
 import type { SimulationState } from '../state.js';
 import { moveBy } from '../core/acts.js';
-import { createLog } from '../core/logging.js';
 import { getMassFromPpm } from '../resources/index.js';
-import { done, refused } from './result.js';
+import { done, refused, userLine } from './result.js';
 import type { DoseAmmoniaAction, Handled } from './types.js';
 
 export function doseAmmonia(state: SimulationState, { ppm }: DoseAmmoniaAction): Handled {
@@ -20,6 +18,5 @@ export function doseAmmonia(state: SimulationState, { ppm }: DoseAmmoniaAction):
     return refused(state, 'No water to dose');
   }
   const message = `Dosed ammonia: +${Number(ppm.toFixed(2))} ppm`;
-  const logged = produce(state, (draft) => void draft.logs.push(createLog(draft.tick, 'user', 'info', message)));
-  return done(moveBy('doseAmmonia', logged, { ammonia: getMassFromPpm(ppm, state.resources.water) }), message);
+  return done(moveBy('doseAmmonia', state, { ammonia: getMassFromPpm(ppm, state.resources.water) }), message, [userLine(state, message)]);
 }

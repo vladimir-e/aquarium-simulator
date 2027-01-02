@@ -2,13 +2,12 @@
  * Feed action - adds food to the tank.
  */
 
-import { produce } from 'immer';
 import type { SimulationState } from '../state.js';
 import { moveBy } from '../core/acts.js';
-import { createLog, grams, measured } from '../core/logging.js';
+import { grams, measured } from '../core/logging.js';
 import { STOCKS } from '../resources/index.js';
 import { atRecipe } from '../core/organics.js';
-import { done, refused } from './result.js';
+import { done, refused, userLine } from './result.js';
 import type { FeedAction, Handled } from './types.js';
 
 export function feed(state: SimulationState, action: FeedAction): Handled {
@@ -22,9 +21,7 @@ export function feed(state: SimulationState, action: FeedAction): Handled {
     return refused(state, 'Cannot feed 0 or negative amount');
   }
 
-  const logged = produce(state, (draft) => {
-    draft.logs.push(createLog(draft.tick, 'user', 'info', measured`Fed ${grams(amount)} of food`, 'fed'));
-  });
-
-  return done(moveBy('feed', logged, { food: atRecipe(amount) }), `Added ${STOCKS.food.format(amount)} of food`);
+  return done(moveBy('feed', state, { food: atRecipe(amount) }), `Added ${STOCKS.food.format(amount)} of food`, [
+    userLine(state, measured`Fed ${grams(amount)} of food`, 'fed'),
+  ]);
 }

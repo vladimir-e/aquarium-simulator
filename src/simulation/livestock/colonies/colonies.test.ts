@@ -461,10 +461,10 @@ describe('fish hunting a colony', () => {
     const opened = openColonies(last, tankConditions(last), [], ZERO_TOXINS);
     const pressed = { ...opened, colonies: opened.colonies.map((colony) => ({ ...colony, hunted: { grown: 50, young: 0 } })) };
     const fasting = respondColonies(pressed, 1).colonies.map((colony) => ({ ...colony, food: NO_ORGANICS, carrion: NO_ORGANICS }));
-    const { state, hours } = closeColonies(last, fasting, animalTank(last.resources, last, { flow: 0 }));
+    const { logs, hours } = closeColonies(last, fasting, animalTank(last.resources, last, { flow: 0 }));
     expect(hours[0].vitality.newCondition > 0).toBe(condition === 100);
     expect(hours[0]).toMatchObject({ next: null, diedOf: 'eaten' });
-    expect(state.logs.at(-1)).toMatchObject({ event: 'colony-died', diedOf: 'eaten' });
+    expect(logs).toMatchObject([{ event: 'colony-died', diedOf: 'eaten' }]);
   });
 
   it('feeds a small fish the young it takes, where the mean animal is too long for its mouth', () => {

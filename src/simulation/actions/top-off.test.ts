@@ -53,7 +53,7 @@ describe('topOff action', () => {
 
     const result = topOff(state);
 
-    const logEntry = result.state.logs[result.state.logs.length - 1];
+    const logEntry = result.logs[result.logs.length - 1];
     expect(logEntry.tick).toBe(42);
     expect(logEntry.source).toBe('user');
     expect(logEntry.severity).toBe('info');

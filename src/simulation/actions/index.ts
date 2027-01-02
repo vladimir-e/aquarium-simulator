@@ -49,10 +49,9 @@ export * from './log-limit.js';
  * the log.
  */
 export function applyAction(state: SimulationState, action: Action): ActionResult {
-  const result = dispatch(state, action);
-  const closed = closeLog(state, result.state, result.faults);
-  if (closed.state === state || state.tick > 0) return { ...result, ...closed };
-  return { ...result, ...closed, state: produce(closed.state, (draft) => void (draft.lightByHour = scheduledLightHistory(closed.state))) };
+  const result = closeLog(dispatch(state, action));
+  if (result.state === state || state.tick > 0) return result;
+  return { ...result, state: produce(result.state, (draft) => void (draft.lightByHour = scheduledLightHistory(result.state))) };
 }
 
 function dispatch(state: SimulationState, action: Action): Handled {

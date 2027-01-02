@@ -118,7 +118,7 @@ describe('addFish', () => {
     const state = makeState();
     const result = addFish(state, { type: 'addFish', species: 'corydoras' });
 
-    const addLogs = result.state.logs.filter((l) => l.message.includes('Added Corydoras'));
+    const addLogs = result.logs.filter((l) => l.message.includes('Added Corydoras'));
     expect(addLogs.length).toBeGreaterThan(0);
   });
 
@@ -166,7 +166,7 @@ describe('removeFish', () => {
     const state = makeStateWithFish();
     const result = removeFish(state, { type: 'removeFish', fishId: 'fish_existing' });
 
-    const removeLogs = result.state.logs.filter((l) => l.message.includes('Removed'));
+    const removeLogs = result.logs.filter((l) => l.message.includes('Removed'));
     expect(removeLogs.length).toBeGreaterThan(0);
   });
 });
@@ -282,7 +282,7 @@ describe('sellFry', () => {
     const state = makeStateWithMixedStages();
     const result = sellFry(state);
 
-    const soldLog = result.state.logs.find((l) => l.event === 'fry-sold');
+    const soldLog = result.logs.find((l) => l.event === 'fry-sold');
     expect(soldLog).toBeDefined();
     expect(soldLog?.source).toBe('user');
     expect(soldLog?.message).toBe('Sold 2 fry');
@@ -294,7 +294,7 @@ describe('sellFry', () => {
 
     expect(result.state.fish).toHaveLength(1);
     expect(result.message).toBe('No fry to sell');
-    expect(result.state.logs.some((l) => l.event === 'fry-sold')).toBe(false);
+    expect(result.logs.some((l) => l.event === 'fry-sold')).toBe(false);
   });
 
   it('does not mutate the input state', () => {

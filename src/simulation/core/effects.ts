@@ -44,9 +44,9 @@ export interface Landed {
   faults: readonly Fault[];
 }
 
-/** A tank after something done to it, with every move of a stock it was done by and the lines it wrote. */
+/** A tank after something done to it, with every move of a stock it was done by and the lines it has for the log. */
 export interface Acted extends Landed {
-  /** What was added to the log, oldest first, however little of it the tank keeps. */
+  /** What it has to say, oldest first, however little of it the tank keeps. `closeLog` puts it on `state.logs`. */
   logs: readonly LogEntry[];
 }
 

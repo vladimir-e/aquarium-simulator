@@ -16,10 +16,10 @@ import { DISSOLVED_STOCKS, type KeptIn } from '../resources/index.js';
 import type { SimulationState } from '../state.js';
 import { clearPlace } from '../algae/index.js';
 import { moveTo } from '../core/acts.js';
-import { createLog, liters, logText, measured, type LogText } from '../core/logging.js';
+import { liters, logText, measured, type LogText } from '../core/logging.js';
 import { addTapWater } from '../core/blending.js';
 import { isNoFlow, scaleOrganics } from '../core/organics.js';
-import { done, refused } from './result.js';
+import { done, refused, userLine } from './result.js';
 import type { Handled, WaterChangeAction } from './types.js';
 
 /** Share of the tank's water replaced, in (0, 1]. */
@@ -67,10 +67,11 @@ export function waterChange(
   const filled = { ...left, ...addTapWater({ ...state.resources, ...left, water: remainingWater }, source, waterAdded), water: capacity };
   const levels = { ...filled, ...(vacuumed && { mulm: scaleOrganics(state.equipment.substrate.organicReserve, 1 - vacuum) }) };
 
-  const logged = produce(state, (draft) => {
+  const drained = produce(state, (draft) => {
     draft.algae = clearPlace(state, 'column', amount);
-    draft.logs.push(createLog(draft.tick, 'user', 'info', line(`Water change: ${percent}`), { event: 'water-changed', tapKh: source.tapKh }));
   });
 
-  return done(moveTo('waterChange', logged, levels), logText(line(`Changed ${percent} water`)));
+  return done(moveTo('waterChange', drained, levels), logText(line(`Changed ${percent} water`)), [
+    userLine(state, line(`Water change: ${percent}`), { event: 'water-changed', tapKh: source.tapKh }),
+  ]);
 }

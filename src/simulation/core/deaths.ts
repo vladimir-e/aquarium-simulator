@@ -3,7 +3,7 @@
 import type { SimulationState } from '../state.js';
 import type { FishHarm } from '../systems/fish-health.js';
 import type { PlantHarm } from '../systems/flora-vitality.js';
-import { createLog, measured, type LogText } from './logging.js';
+import { createLog, measured, type LogEntry, type LogText } from './logging.js';
 
 /** What dies as one: a fish, a colony whole, a plant unit, and a bloom there was any of to see. */
 export const MORTALS = ['fish', 'colonies', 'plants', 'blooms'] as const;
@@ -56,8 +56,8 @@ const TOLD_AS: Record<DeathCause, string> = {
 export const noDeaths = (): Record<Mortal, Deaths> =>
   Object.fromEntries(MORTALS.map((mortal) => [mortal, { count: 0, last: null }])) as Record<Mortal, Deaths>;
 
-/** One death counted, and on the log: `line` says who died, and the cause is told after it. */
-export function recordDeath(draft: Pick<SimulationState, 'deaths' | 'tick' | 'logs'>, mortal: Mortal, line: string | LogText, diedOf: DeathCause): void {
+/** One death counted, and the line for the log that tells it: `line` says who died, and the cause is told after it. */
+export function recordDeath(draft: Pick<SimulationState, 'deaths' | 'tick'>, mortal: Mortal, line: string | LogText, diedOf: DeathCause): LogEntry {
   draft.deaths[mortal] = { count: draft.deaths[mortal].count + 1, last: draft.tick };
-  draft.logs.push(createLog(draft.tick, 'simulation', 'warning', measured`${line} (${TOLD_AS[diedOf]})`, { event: EVENTS[mortal], diedOf }));
+  return createLog(draft.tick, 'simulation', 'warning', measured`${line} (${TOLD_AS[diedOf]})`, { event: EVENTS[mortal], diedOf });
 }

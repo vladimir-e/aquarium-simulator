@@ -6,12 +6,13 @@
  */
 
 import type { Conditions } from './conditions.js';
-import type { Effect, Landed } from './core/effects.js';
+import type { Acted, Effect } from './core/effects.js';
+import type { LogEntry } from './core/logging.js';
 import type { SimulationState } from './state.js';
 import type { GasHours } from './systems/gas-exchange.js';
 
-/** A tank on its way through the hour, with the hour's books. */
-export interface Booked extends Landed {
+/** A tank on its way through the hour, with the hour's books and its lines for the log. */
+export interface Booked extends Acted {
   /** What moves a gas, waiting for the air to answer all of it together. */
   held: Effect[];
 }
@@ -36,13 +37,13 @@ export interface Levels {
 export interface System<
   Ready,
   Response extends { effects: Effect[] },
-  Closed extends { state: SimulationState; effects: Effect[] },
+  Closed extends { state: SimulationState; effects: Effect[]; logs: LogEntry[] },
   L extends Levels = Levels,
 > {
   /** All of its hour that does not turn on the fast levels. */
   open: (opened: Opened) => Ready;
   /** What it would do at these levels, and the transfers that is. It moves nothing, so the balance runs it as often as it needs. */
   respond: (ready: Ready, levels: L) => Response;
-  /** Its organisms' own state moved on in the tank the accepted response has landed in, and what that leaves, no gas among it. */
+  /** Its organisms' own state moved on in the tank the accepted response has landed in, what that leaves, no gas among it, and its lines for the log. */
   close: (tank: SimulationState, ready: Ready, response: Response) => Closed;
 }

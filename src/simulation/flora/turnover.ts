@@ -8,7 +8,7 @@ import type { Plant, SimulationState } from '../state.js';
 import { recordDeath } from '../core/deaths.js';
 import type { LoneCause } from '../core/causes.js';
 import { movedOrganics, type Effect } from '../core/effects.js';
-import { coverage, createLog, measured } from '../core/logging.js';
+import { coverage, createLog, measured, type LogEntry } from '../core/logging.js';
 import { addOrganics } from '../core/organics.js';
 import { ALGAE, bloomShows, coverageOf, landSpores } from '../algae/index.js';
 import { createOffshoot, offshootStructure } from '../plants/create-plant.js';
@@ -62,30 +62,34 @@ export function lossEffects(plants: readonly JudgedPlant[], blooms: readonly Jud
   ];
 }
 
-/** The dead go and the survivors age a tick, their offshoots after them all; an offshoot's id and vigour come off the tank's stream. */
-export function replant(draft: SimulationState, plants: readonly JudgedPlant[]): void {
+/** The dead go and the survivors age a tick, their offshoots after them all; an offshoot's id and vigour come off the tank's stream. The lines that tell it. */
+export function replant(draft: SimulationState, plants: readonly JudgedPlant[]): LogEntry[] {
+  const logs: LogEntry[] = [];
   const survivors: Plant[] = [];
   const born: Plant[] = [];
   for (const { found, vitality, loss, diedOf, bought } of plants) {
     const { name } = PLANT_SPECIES_DATA[found.species];
-    if (diedOf !== null) recordDeath(draft, 'plants', `${name} died`, diedOf);
+    if (diedOf !== null) logs.push(recordDeath(draft, 'plants', `${name} died`, diedOf));
     if (loss.survivor === null) continue;
     const parent: Plant = { ...found, budget: bought?.parent ?? loss.survivor, condition: vitality.newCondition, age: found.age + 1 };
     survivors.push(parent);
     if (bought) {
       born.push(createOffshoot(parent, bought.offshoot, draft.rng));
-      draft.logs.push(createLog(draft.tick, 'simulation', 'info', `${name} ${growthFormOf(found.species).offshootVerb}`, 'plant-propagated'));
+      logs.push(createLog(draft.tick, 'simulation', 'info', `${name} ${growthFormOf(found.species).offshootVerb}`, 'plant-propagated'));
     }
   }
   draft.plants = [...survivors, ...born];
+  return logs;
 }
 
-/** Each kind's spores land on what the hour left of it, a die-back logged where it still showed. */
-export function resow(draft: SimulationState, blooms: readonly JudgedBloom[]): void {
+/** Each kind's spores land on what the hour left of it, a die-back told where it still showed. */
+export function resow(draft: SimulationState, blooms: readonly JudgedBloom[]): LogEntry[] {
+  const logs: LogEntry[] = [];
   for (const { kind, habitat, step, spores, vitality, diedOf, loss: { survivor } } of blooms) {
     const traits = ALGAE[kind];
     const stood = coverageOf(step.state.structure, habitat, traits);
-    if (diedOf !== null && bloomShows(stood)) recordDeath(draft, 'blooms', measured`${traits.name} died back from ${coverage(stood)} coverage`, diedOf);
+    if (diedOf !== null && bloomShows(stood)) logs.push(recordDeath(draft, 'blooms', measured`${traits.name} died back from ${coverage(stood)} coverage`, diedOf));
     draft.algae[kind] = landSpores(survivor === null ? null : { budget: survivor, condition: vitality.newCondition }, spores);
   }
+  return logs;
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { produce } from 'immer';
 import { createSimulation } from '../create-simulation.js';
 import { unmoved, type Effect } from '../core/effects.js';
+import type { LogEntry } from '../core/logging.js';
 import { sum } from '../core/sum.js';
 import * as flora from '../flora/index.js';
 import * as livestock from '../livestock/index.js';
@@ -61,7 +62,7 @@ const ALL_LEVELS = [0, 0.5, 8];
 const copyOf = <T>(value: T): T => globalThis.structuredClone(value);
 
 /** The system taken through an hour on this tank, each step against a copy of all it was handed: its responses at every level, asked for forwards and then back. */
-function runThrough<Ready, Response extends { effects: Effect[] }, Closed extends { state: SimulationState; effects: Effect[] }, L extends Levels>(
+function runThrough<Ready, Response extends { effects: Effect[] }, Closed extends { state: SimulationState; effects: Effect[]; logs: LogEntry[] }, L extends Levels>(
   { open, respond, close }: System<Ready, Response, Closed, L>,
   state: SimulationState,
   levels: readonly L[]

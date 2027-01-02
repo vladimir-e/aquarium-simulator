@@ -14,6 +14,7 @@ import { answersTo } from '../core/answers.js';
 import { recordDeath } from '../core/deaths.js';
 import { movedOrganics, type Effect } from '../core/effects.js';
 import { monodFactor } from '../core/kinetics.js';
+import type { LogEntry } from '../core/logging.js';
 import { addOrganics, NO_ORGANICS, scaleOrganics, sumOrganics } from '../core/organics.js';
 import { sum } from '../core/sum.js';
 import { ANIMAL_REPAIR, animalTank } from '../systems/animal-health.js';
@@ -43,6 +44,8 @@ export interface LivestockProcessingResult {
   state: SimulationState;
   /** What the hour left: waste, and bodies. */
   effects: Effect[];
+  /** The dead, as the log tells them: the colonies, then the fish. */
+  logs: LogEntry[];
   /** In `state.fish` order, the dead included. */
   fish: FishLived[];
   /** In `state.colonies` order, the dead included. */
@@ -156,11 +159,12 @@ export function close(afterFlora: SimulationState, ready: OpenLivestock, respons
     [...bodies, ...catches].map(({ kill }) => kill)
   );
 
+  const logs = [...crowded.logs];
   return {
     state: produce(crowded.state, (draft) => {
       draft.fish = fed;
       draft.clutches = clutchesWithMothers(response.clutches, draft.fish);
-      for (const { found, diedOf } of fish) if (diedOf !== null) recordDeath(draft, 'fish', `${FISH_SPECIES_DATA[found.species].name} died`, diedOf);
+      for (const { found, diedOf } of fish) if (diedOf !== null) logs.push(recordDeath(draft, 'fish', `${FISH_SPECIES_DATA[found.species].name} died`, diedOf));
     }),
     effects: [
       ...movedOrganics('waste', sumOrganics(...fish.map(({ hour }) => hour.feces)), { cause: 'fish-metabolism' }),
@@ -170,6 +174,7 @@ export function close(afterFlora: SimulationState, ready: OpenLivestock, respons
         cause: 'colony-death',
       }),
     ],
+    logs,
     fish: fish.map(({ found, hour, food, carrion, vitality, hunted, diedOf }) => ({ found, hour, food, carrion, vitality, hunted, diedOf })),
     colonies: crowded.hours,
   };

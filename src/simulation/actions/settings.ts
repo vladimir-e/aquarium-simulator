@@ -9,10 +9,10 @@ import { produce } from 'immer';
 import { DEVICES, power, ROOM, TAP, type Dial } from './dials.js';
 import type { SimulationState } from '../state.js';
 import { unmoved, type Landed } from '../core/effects.js';
-import { createLog, logText, measured, type LogText } from '../core/logging.js';
+import { logText, measured, type LogText } from '../core/logging.js';
 import { swapFilter } from './refit.js';
 import { POWERED_NAMES } from '../equipment/power.js';
-import { done, idle, refused } from './result.js';
+import { done, idle, refused, userLine } from './result.js';
 import type { Alteration, DeviceSet, Handled, SetDeviceAction, SetRoomAction, SetTapAction } from './types.js';
 
 const NAMES: Record<keyof typeof DEVICES, string> = { ...POWERED_NAMES, lid: 'lid' };
@@ -48,17 +48,15 @@ function turn(state: SimulationState, name: string, dials: object, was: object, 
   return { changes, text: told ? measured`${lead}: ${told}` : { message: lead } };
 }
 
-/** The tank with what moved written into `place`, and on its log the line that says so. */
+/** The tank with what moved written into `place`, and the line that says so. */
 function written(acted: Landed, { changes, text }: Turn, altered: Alteration, place: (draft: SimulationState) => object): Handled {
   return done(
     {
       ...acted,
-      state: produce(acted.state, (draft) => {
-        Object.assign(place(draft), Object.fromEntries(changes.map(({ setting, to }) => [setting, to])));
-        draft.logs.push(createLog(draft.tick, 'user', 'info', text, altered));
-      }),
+      state: produce(acted.state, (draft) => void Object.assign(place(draft), Object.fromEntries(changes.map(({ setting, to }) => [setting, to])))),
     },
-    logText(text)
+    logText(text),
+    [userLine(acted.state, text, altered)]
   );
 }
 

@@ -15,6 +15,7 @@ import type { ToxinVector } from '../toxins.js';
 import { movedOrganics, type Effect } from '../../core/effects.js';
 import { answersTo } from '../../core/answers.js';
 import { recordDeath, type DeathCause } from '../../core/deaths.js';
+import type { LogEntry } from '../../core/logging.js';
 import { addOrganics, portion, scaleOrganics, type Organics } from '../../core/organics.js';
 import { hourlyDraws } from '../../core/kinetics.js';
 import type { RngState } from '../../core/rng.js';
@@ -73,6 +74,8 @@ export interface ColoniesResult {
   state: SimulationState;
   /** What the hour left of them: waste, and bodies. */
   effects: Effect[];
+  /** Those that died out, as the log tells them. */
+  logs: LogEntry[];
   /** In `state.colonies` order, the dead included. */
   hours: ColonyHour[];
   /** What the fish caught of each colony, its young and its grown apart. */
@@ -277,25 +280,27 @@ export function closeColonies(
   colonies: readonly FedColony[],
   surroundings: AnimalTank
 ): ColoniesResult {
-  if (colonies.length === 0) return { state: afterFlora, effects: [], hours: [], catches: [] };
+  if (colonies.length === 0) return { state: afterFlora, effects: [], logs: [], hours: [], catches: [] };
   // The film grew over the hour the colonies asked in, so each takes its share of what stands now.
   const standing = filmOrganics(afterFlora);
   const rng = { ...afterFlora.rng };
   const closed = colonies.map((colony) => closeColony(colony, scaleOrganics(standing, colony.filmShare), surroundings, rng));
   const hours = closed.map(({ hour }) => hour);
+  const logs: LogEntry[] = [];
   return {
     state: produce(afterFlora, (draft) => {
       draft.rng = rng;
       draft.algae.film.budget = scaleFlora(afterFlora.algae.film.budget, 1 - sum(colonies.map(({ filmShare }) => filmShare)));
       draft.colonies = hours.flatMap(({ next }) => next ?? []);
       for (const { diedOf, found } of hours) {
-        if (diedOf !== null) recordDeath(draft, 'colonies', `${COLONY_SPECIES_DATA[found.species].name} colony died out`, diedOf);
+        if (diedOf !== null) logs.push(recordDeath(draft, 'colonies', `${COLONY_SPECIES_DATA[found.species].name} colony died out`, diedOf));
       }
     }),
     effects: [
       ...hours.flatMap(({ feces, lost }) => movedOrganics('waste', addOrganics(feces, lost), { cause: 'colony-metabolism' })),
       ...movedOrganics('carrion', addOrganics(...closed.map(({ remains }) => remains)), { cause: 'colony-death' }),
     ],
+    logs,
     hours,
     catches: closed.flatMap(({ catches }) => catches),
   };

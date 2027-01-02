@@ -159,7 +159,8 @@ changes no figure.
 
 A tank keeps its latest lines, `DEFAULT_LOG_LIMIT` of them until the keeper says
 otherwise: three weeks or more of an ordinary tank, eleven days of one dosed and
-trimmed daily. The `setLogLimit` [action](/subsystems/actions/) moves the limit. A lower one
+trimmed daily. They come to some 20 to 40 KB, most of the save of a lightly
+stocked tank. The `setLogLimit` [action](/subsystems/actions/) moves the limit. A lower one
 cuts the log at once, a higher one keeps more from then on, and `null` keeps every
 line, in a state that then grows for as long as the tank runs.
 

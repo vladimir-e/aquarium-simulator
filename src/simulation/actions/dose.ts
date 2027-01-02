@@ -2,12 +2,10 @@
  * Dose action - adds fertilizer nutrients to the tank.
  */
 
-import { produce } from 'immer';
 import type { SimulationState } from '../state.js';
 import { moveBy } from '../core/acts.js';
-import { createLog } from '../core/logging.js';
 import { calculateDoseNutrients } from '../core/nutrients.js';
-import { done, refused } from './result.js';
+import { done, refused, userLine } from './result.js';
 import type { DoseAction, Handled } from './types.js';
 
 const MIN_DOSE_ML = 0.1;
@@ -38,16 +36,7 @@ export function dose(state: SimulationState, action: DoseAction): Handled {
 
   const nutrients = calculateDoseNutrients(amountMl);
 
-  const logged = produce(state, (draft) => {
-    draft.logs.push(
-      createLog(
-        draft.tick,
-        'user',
-        'info',
-        `Dosed ${amountMl.toFixed(1)}ml fertilizer (+${nutrients.nitrate.toFixed(1)}mg NO3, +${nutrients.phosphate.toFixed(2)}mg PO4, +${nutrients.potassium.toFixed(1)}mg K, +${nutrients.iron.toFixed(2)}mg Fe)`
-      )
-    );
-  });
-
-  return done(moveBy('dose', logged, nutrients), `Dosed ${amountMl.toFixed(1)}ml fertilizer`);
+  const message = `Dosed ${amountMl.toFixed(1)}ml fertilizer`;
+  const gave = `+${nutrients.nitrate.toFixed(1)}mg NO3, +${nutrients.phosphate.toFixed(2)}mg PO4, +${nutrients.potassium.toFixed(1)}mg K, +${nutrients.iron.toFixed(2)}mg Fe`;
+  return done(moveBy('dose', state, nutrients), message, [userLine(state, `${message} (${gave})`)]);
 }

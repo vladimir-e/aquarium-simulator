@@ -2,20 +2,18 @@
  * What a keeper builds the tank out of: its bed, and the rock and wood on it.
  */
 
-import { produce } from 'immer';
 import type { SimulationState } from '../state.js';
 import type { Landed } from '../core/effects.js';
-import { createLog } from '../core/logging.js';
 import { checkHardscapeCapacity, createHardscapeItem, HARDSCAPE_SURFACE } from '../equipment/hardscape.js';
 import { liftHardscape, placeHardscape, rescape, resetHardscape } from './refit.js';
 import { SUBSTRATE_SURFACE_PER_LITER } from '../equipment/substrate.js';
-import { done, idle, refused } from './result.js';
+import { done, idle, refused, userLine } from './result.js';
 import type { Alteration, Handled, LayBedAction, LiftHardscapeAction, PlaceHardscapeAction } from './types.js';
 
 const spoken = (type: string): string => type.replaceAll('_', ' ');
 
 const logged = (acted: Landed, message: string, altered: Alteration): Handled =>
-  done({ ...acted, state: produce(acted.state, (draft) => void draft.logs.push(createLog(draft.tick, 'user', 'info', message, altered))) }, message);
+  done(acted, message, [userLine(acted.state, message, altered)]);
 
 export function placePiece(state: SimulationState, { item }: PlaceHardscapeAction): Handled {
   const { items } = state.equipment.hardscape;

@@ -4,7 +4,7 @@ import { applyAction } from '../actions/index.js';
 import { createSimulation } from '../create-simulation.js';
 import { runHour, type Hour } from '../tick.js';
 import type { SimulationState } from '../state.js';
-import { faultText, type Fault } from './effects.js';
+import { faultText, unmoved, type Fault } from './effects.js';
 import type { LogEntry } from './logging.js';
 import { closeLog, DEFAULT_LOG_LIMIT } from './tank-log.js';
 
@@ -54,6 +54,22 @@ describe('a tank’s log', () => {
     expect(logs).toMatchObject([{ source: 'evaporation', severity: 'warning' }]);
     expect(end.logs).toEqual([]);
     expect(runHour(end).logs).toEqual([]);
+  });
+
+  it('takes an hour’s lines as the hour runs: the dead, the outages that are up, the alerts and then the faults', () => {
+    const planted = applyAction(tank, { type: 'addPlant', species: 'java_fern' }).state;
+    const troubled = produce(planted, (draft) => {
+      draft.plants[0]!.condition = 1e-9;
+      draft.plants[0]!.budget.reserve = 0;
+      draft.equipment.filter.outUntil = draft.tick + 1;
+      draft.resources.water = 5;
+      draft.resources.temperature = 49.9;
+      Object.assign(draft.equipment.heater, { targetTemperature: 90, wattage: 5000 });
+    });
+    const { logs, end, flora } = runHour(troubled);
+    expect(logs).toMatchObject([{ event: 'plant-died' }, { event: 'power-restored' }, { source: 'evaporation' }, { event: 'fault' }]);
+    expect(end.logs).toEqual([...troubled.logs, ...logs]);
+    expect(flora.state.logs).toBe(troubled.logs);
   });
 });
 
@@ -113,8 +129,8 @@ describe('a fault on the log', () => {
 
   it('is another line once it goes past the other bound', () => {
     const asked = (past: number): Fault[] => [{ resource: 'temperature', past, bound: past > 0 ? 'max' : 'min', cause: 'heater' }];
-    const over = closeLog(tank, tank, asked(2)).state;
-    const { state, logs } = closeLog(over, { ...over, tick: over.tick + 1 }, [...asked(1), ...asked(-1)]);
+    const over = closeLog({ ...unmoved(tank), faults: asked(2) }).state;
+    const { state, logs } = closeLog({ ...unmoved({ ...over, tick: over.tick + 1 }), faults: [...asked(1), ...asked(-1)] });
     expect(logs).toMatchObject([{ bound: 'min', hours: 1 }]);
     expect(errors(state)).toMatchObject([{ bound: 'max', hours: 2 }, { bound: 'min', hours: 1 }]);
   });
