@@ -4,7 +4,7 @@
  * inside for both.
  */
 
-import type { Conditions } from '../conditions.js';
+import type { Conditions } from '../tank/conditions.js';
 import { getPh } from '../core/carbonate.js';
 import type { Effect } from '../core/effects.js';
 import { consistentHour } from '../core/kinetics.js';

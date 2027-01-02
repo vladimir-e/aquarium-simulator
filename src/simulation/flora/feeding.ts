@@ -12,11 +12,11 @@ import { mapForms, NUTRIENT_FORMS, type FormVector, type NutrientVector } from '
 import { sum } from '../core/sum.js';
 import { sporesBuilt, sporesUptake } from '../algae/index.js';
 import type { AlgaeKind } from '../tank/species.js';
-import type { PlantLight } from '../plants/canopy.js';
+import type { PlantLight } from '../tank/conditions.js';
 import { BED_NUTRIENT_KEYS, getPpm, STOCKS } from '../resources/index.js';
 import { floraRepair } from '../systems/flora.js';
 import { takeUp, type FloraBudgetHour, type FloraParams } from '../systems/flora-budget.js';
-import type { CarbonHour } from '../systems/gas-exchange.js';
+import type { CarbonHour } from '../system.js';
 import { drawNutrients, ghDrawn, nutrientsIn, uptakeAlkalinity, type PerPool, type TankPools } from '../systems/nutrients.js';
 import { carbonGases, offerCarbon, photosynthateOf } from '../systems/photosynthesis.js';
 import { repairAsked } from '../systems/reserve.js';

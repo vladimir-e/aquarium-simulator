@@ -14,9 +14,9 @@ import {
   sizeOf,
   tissueMass,
   LEAF_ATTENUATION_PER_LAI,
-  type CanopyLight,
   type Unit,
 } from './canopy.js';
+import type { CanopyLight } from '../tank/conditions.js';
 import { GROWTH_FORMS, growthFormOf, PLANT_SPECIES_DATA } from './species.js';
 import type { PlantSpecies } from '../tank/species.js';
 import { createSimulation } from '../create-simulation.js';

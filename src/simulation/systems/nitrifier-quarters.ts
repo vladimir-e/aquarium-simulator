@@ -3,7 +3,7 @@
  * room each gives them, and the water it brings them.
  */
 
-import type { Conditions } from '../conditions.js';
+import type { Conditions } from '../tank/conditions.js';
 import type { SimulationState } from '../state.js';
 import { CM3_PER_LITER, filmVelocity } from '../core/film.js';
 import { calculateFloorArea } from '../core/geometry.js';

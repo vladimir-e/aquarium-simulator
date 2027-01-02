@@ -19,7 +19,7 @@ import {
   type FloraFluxes,
   type FloraParams,
 } from '../systems/flora-budget.js';
-import type { GasHours } from '../systems/gas-exchange.js';
+import type { GasHours } from '../system.js';
 import { bloomAt } from './blooms.js';
 import { openedOn } from './open.js';
 

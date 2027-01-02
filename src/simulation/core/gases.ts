@@ -2,6 +2,9 @@ import { MG_PER_G, MW_CO2, MW_H2O, MW_O2 } from './chemistry.js';
 import { KELVIN } from './kinetics.js';
 import { SOLUTE_DIFFUSIVITY } from './film.js';
 
+export const GASES = ['oxygen', 'co2'] as const;
+export type Gas = (typeof GASES)[number];
+
 /** CO₂'s Henry constant at 25 °C, mol/L per atmosphere, and the van 't Hoff temperature it falls with warmth on, K (Sander 2015). */
 const CO2_HENRY = 0.034;
 const CO2_HENRY_TEMPERATURE = 2400;

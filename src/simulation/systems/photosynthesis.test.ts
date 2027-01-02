@@ -7,7 +7,8 @@ import {
   type CarbonFixer,
 } from './photosynthesis.js';
 import { BASE_PHOTOSYNTHESIS_RATE, CO2_PER_RATE_UNIT, unitParams } from '../flora/params.js';
-import { carbonLeft, type CarbonHour } from './gas-exchange.js';
+import { carbonLeft } from './gas-exchange.js';
+import type { CarbonHour } from '../system.js';
 import { boundCarbon, carbonatePh, inorganicCarbon } from '../core/carbonate.js';
 import { freeCarbon } from '../tests/carbon.js';
 import type { Plant } from '../state.js';

@@ -17,7 +17,8 @@ import { sum } from '../core/sum.js';
 import { getCo2HalfSaturation, plantTraits } from '../plants/species.js';
 import { saturationIrradiance } from './flora.js';
 import type { FloraParams } from './flora-budget.js';
-import { carbonLeft, type CarbonHour } from './gas-exchange.js';
+import { carbonLeft } from './gas-exchange.js';
+import type { CarbonHour } from '../system.js';
 
 /** One draw on the water's carbon over the hour: the mg of CO₂ it takes in water rich in it, the free CO₂ (mg/L) it takes half that on, and its affinity for bicarbonate. */
 export interface CarbonFixer {

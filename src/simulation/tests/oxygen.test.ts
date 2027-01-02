@@ -20,10 +20,11 @@ import { plantRecord } from './plant.js';
 import { LEAN, ofFood } from './organics.js';
 import { airless, underAir } from './air.js';
 import type * as GasExchange from '../systems/gas-exchange.js';
-import type { Conditions } from '../conditions.js';
+import type { Conditions } from '../tank/conditions.js';
+import type { GasHours } from '../system.js';
 vi.mock('../systems/gas-exchange.js', async (original) => {
   const actual = await original<typeof GasExchange>();
-  return { ...actual, gasHours: (tank: SimulationState, conditions: Conditions): GasExchange.GasHours => underAir(tank, actual.gasHours(tank, conditions)) };
+  return { ...actual, gasHours: (tank: SimulationState, conditions: Conditions): GasHours => underAir(tank, actual.gasHours(tank, conditions)) };
 });
 
 /** A dark, crowded, unfiltered tank with food rotting in it: fish, plants, blooms, rot and both guilds all breathing. */

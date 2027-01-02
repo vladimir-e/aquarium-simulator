@@ -36,8 +36,8 @@ import {
   lightLoss,
   waterExtinction,
   WATER_ATTENUATION_PER_CM,
-  type LightLoss,
 } from '../algae/light-loss.js';
+import type { CanopyLight, FloorLight, LightLoss, LightPath, PlantLight } from '../tank/conditions.js';
 
 /** Beer–Lambert extinction per unit of leaf area index, what a canopy takes from the light below it: broad-leaved canopies run 0.6–0.8 (Monsi & Saeki). */
 export const LEAF_ATTENUATION_PER_LAI = 0.7;
@@ -100,26 +100,6 @@ export function sizeOf(plant: Planted): number {
 
 export function unitOf(plant: Planted): Unit {
   return { species: plant.species, size: sizeOf(plant) };
-}
-
-/**
- * The share of the lamp's light each taker lets through to a plant's mean leaf;
- * their product is the leaf's share of the lamp.
- */
-export interface LightPath {
-  water: number;
-  /** Past 1 where its own crown, sparser than a full unit's, shades its leaf less than the care sheet assumes. */
-  canopy: number;
-  blooms: Record<AlgaeKind, number>;
-}
-
-/** Light at a plant's height over the PAR at the substrate. */
-export interface CanopyLight {
-  /** At its mean leaf: what it fixes carbon on. */
-  leaf: number;
-  /** At the top of its crown: what burns it. */
-  top: number;
-  path: LightPath;
 }
 
 /** Share of the floor a unit stands on. */
@@ -191,29 +171,6 @@ export function canopyLight(planted: readonly Planted[], capacity: number, loss:
       path: { ...overLeaf(plant, depth, loss), canopy: Math.exp(selfShadeRelief - aboveLeaf) },
     };
   });
-}
-
-/** The light at the floor, under no leaf. */
-export interface FloorLight {
-  /** PAR, µmol/m²/s: 0 with the lamp off. */
-  par: number;
-  /** The last 24 hours of it, mol/m²/d. */
-  dailyLight: number;
-}
-
-/** The light one plant stands in, at its own height. */
-export interface PlantLight extends CanopyLight {
-  /** PAR at its mean leaf, µmol/m²/s. */
-  par: number;
-  /** PAR at the top of its crown, what the light-high stressor reads. */
-  crownPar: number;
-  /** The day's light at its mean leaf, mol/m²/d. */
-  dailyLight: number;
-  /** That day's light over the day its species is rated to live on. */
-  needShare: number;
-  /** The day's light at the substrate that leaves its leaf on the species edge. */
-  substrateEdge: number;
-  heightCm: number;
 }
 
 /** A plant's light at its place in the canopy, on this light at the floor. */

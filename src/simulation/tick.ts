@@ -3,7 +3,8 @@
  */
 
 import { produce } from 'immer';
-import { conditionsUnder, lampLight, type Conditions } from './conditions.js';
+import { conditionsUnder, lampLight } from './conditions.js';
+import type { Conditions } from './tank/conditions.js';
 import type { SimulationState } from './state.js';
 import type { Booked, Opened, System } from './system.js';
 import { andThen, applyEffects, landNext, unmoved, type Acted, type Effect, type Fault } from './core/effects.js';
@@ -15,7 +16,8 @@ import { temperatureDrift } from './systems/temperature-drift.js';
 import { evaporation } from './systems/evaporation.js';
 import * as microbes from './systems/microbes.js';
 import type { MicrobeLevels, MicrobesProcessingResult, MicrobesResponse, OpenMicrobes } from './systems/microbes.js';
-import { awaitsAir, gasHours, hourEnd, netSource, surfaceExchange, type Gas } from './systems/gas-exchange.js';
+import { awaitsAir, gasHours, hourEnd, netSource, surfaceExchange } from './systems/gas-exchange.js';
+import type { Gas } from './core/gases.js';
 import { atoUpdate } from './equipment/ato.js';
 import { endOutages } from './equipment/power.js';
 import { processEquipment } from './equipment/hour.js';

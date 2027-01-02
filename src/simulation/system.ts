@@ -5,16 +5,38 @@
  * accepted.
  */
 
-import type { Conditions } from './conditions.js';
+import type { Conditions } from './tank/conditions.js';
 import type { Acted, Effect } from './core/effects.js';
 import type { LogEntry } from './core/logging.js';
 import type { SimulationState } from './state.js';
-import type { GasHours } from './systems/gas-exchange.js';
 
 /** A tank on its way through the hour, with the hour's books and its lines for the log. */
 export interface Booked extends Acted {
   /** What moves a gas, waiting for the air to answer all of it together. */
   held: Effect[];
+}
+
+/** One gas's hour under the air, mg/L. */
+export interface GasHour {
+  /** Where the hour ends with nothing more touching the gas. */
+  untouched: number;
+  /** Share of what a steady source puts in over the hour that is still there at its end. */
+  kept: number;
+}
+
+/** CO₂'s hour under the air, in water of an alkalinity: `source` is what it already has coming, mg/L over the hour. */
+export interface CarbonHour {
+  rate: number;
+  level: number;
+  saturation: number;
+  dkh: number;
+  source: number;
+}
+
+/** Each gas's hour under the air, on the water it opens on. */
+export interface GasHours {
+  oxygen: GasHour;
+  co2: Omit<CarbonHour, 'source'>;
 }
 
 /** An hour opened. */

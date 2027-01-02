@@ -5,7 +5,7 @@
  * the kernel can run.
  */
 
-import type { Conditions } from '../../conditions.js';
+import type { Conditions } from '../../tank/conditions.js';
 import type { Colony, DebState, SimulationState } from '../../state.js';
 import { addOrganics, NO_ORGANICS, portion, scaleOrganics, type Organics } from '../../core/organics.js';
 import { drawWhole, type RngState } from '../../core/rng.js';

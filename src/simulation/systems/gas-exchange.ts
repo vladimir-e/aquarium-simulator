@@ -14,15 +14,16 @@
 
 import { moved, type Effect } from '../core/effects.js';
 import { isAmount } from '../resources/held.js';
-import type { Conditions } from '../conditions.js';
+import type { Conditions } from '../tank/conditions.js';
 import type { Resources, SimulationState } from '../state.js';
 import { CM3_PER_LITER, filmVelocity, type Film } from '../core/film.js';
-import { calculateCo2Saturation, calculateO2Saturation, co2Enhancement, co2PerLitreOfAir, o2PerLitreOfAir } from '../core/gases.js';
+import { calculateCo2Saturation, calculateO2Saturation, co2Enhancement, co2PerLitreOfAir, o2PerLitreOfAir, type Gas } from '../core/gases.js';
 import { calculateWaterSurface } from '../core/geometry.js';
 import { hourlyDraw, meanOfExp, risingRoot } from '../core/kinetics.js';
 import { boundCarbon, getPh } from '../core/carbonate.js';
 import { getDkh } from '../resources/helpers.js';
 import { sum } from '../core/sum.js';
+import type { CarbonHour, GasHour, GasHours } from '../system.js';
 
 /** The film under the open surface. */
 export const SURFACE_FILM: Film = {
@@ -46,10 +47,6 @@ export const SURFACE_FILM: Film = {
 // the top. Set by hand between the 0.3 of coarse bubbles in aeration works and
 // the 1.6 Downing & Truesdale reckon for a tank's stone at bubbles 2 mm across.
 export const BUBBLE_TRANSFER = 0.6;
-
-export const GASES = ['oxygen', 'co2'] as const;
-
-export type Gas = (typeof GASES)[number];
 
 /** CO₂'s transfer velocity over oxygen's: surface renewal goes by the root of diffusivity, 1.92 against 2.10×10⁻⁵ cm²/s at 25 °C. */
 export const CO2_VELOCITY_RATIO = Math.sqrt(1.92 / 2.1);
@@ -93,14 +90,6 @@ export function gasSaturation(temperature: number, roomCo2: number): Record<Gas,
   return { oxygen: calculateO2Saturation(temperature), co2: calculateCo2Saturation(temperature, roomCo2) };
 }
 
-/** One gas's hour under the air, mg/L. */
-export interface GasHour {
-  /** Where the hour ends with nothing more touching the gas. */
-  untouched: number;
-  /** Share of what a steady source puts in over the hour that is still there at its end. */
-  kept: number;
-}
-
 /** The level the hour ends at on a steady `source`, mg/L over the hour, net of what draws on it. */
 export const hourEnd = ({ untouched, kept }: GasHour, source: number): number => untouched + kept * source;
 
@@ -109,15 +98,6 @@ export const gasHour = (rate: number, level: number, saturation: number): GasHou
   untouched: level * Math.exp(-rate) + saturation * hourlyDraw(rate),
   kept: meanOfExp(-rate),
 });
-
-/** CO₂'s hour under the air, in water of an alkalinity: `source` is what it already has coming, mg/L over the hour. */
-export interface CarbonHour {
-  rate: number;
-  level: number;
-  saturation: number;
-  dkh: number;
-  source: number;
-}
 
 /**
  * The steady source, mg/L of carbon over the hour, that ends it at `end`: what
@@ -136,12 +116,6 @@ function sourceTo({ rate, level, saturation, dkh }: CarbonHour, end: number): nu
 export function carbonLeft(hour: CarbonHour, draw: (level: number) => number = () => 0): number {
   const most = hour.level + hour.saturation + Math.max(0, hour.source);
   return risingRoot((level) => sourceTo(hour, level) + draw(level) - hour.source, 0, most);
-}
-
-/** Each gas's hour under the air, on the water it opens on. */
-export interface GasHours {
-  oxygen: GasHour;
-  co2: Omit<CarbonHour, 'source'>;
 }
 
 /** The hour a tank's gases start on. */

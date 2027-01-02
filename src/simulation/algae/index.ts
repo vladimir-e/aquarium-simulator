@@ -19,11 +19,10 @@ import {
   bloomCoverage,
   columnGain,
   placeShare,
-  type BloomLight,
   type HabitatPlace,
   type HabitatTank,
 } from './habitat.js';
-import type { LightLoss } from './light-loss.js';
+import type { BloomLight, LightLoss } from '../tank/conditions.js';
 import { ALGAE, type AlgaeTraits } from './traits.js';
 import type { AlgaeKind } from '../tank/species.js';
 import { EMPTY_BLOOM, mapKinds } from './blooms.js';
@@ -198,6 +197,6 @@ export {
   REMOVED_BY,
   sunkShare,
 } from './habitat.js';
-export type { BloomLight, BloomRemoval, HabitatPlace, HabitatTank } from './habitat.js';
+export type { BloomRemoval, HabitatPlace, HabitatTank } from './habitat.js';
 export { bloomPass, lightLoss } from './light-loss.js';
-export type { BloomTank, LightLoss } from './light-loss.js';
+export type { BloomTank } from './light-loss.js';

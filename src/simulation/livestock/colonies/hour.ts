@@ -7,7 +7,7 @@
  * never hatch, are waste.
  */
 
-import type { Conditions } from '../../conditions.js';
+import type { Conditions } from '../../tank/conditions.js';
 import type { Colony, DebState, SimulationState } from '../../state.js';
 import { ANIMAL_REPAIR } from '../../systems/animal-health.js';
 import { NO_ORGANICS, portion, scaleOrganics, type Organics } from '../../core/organics.js';

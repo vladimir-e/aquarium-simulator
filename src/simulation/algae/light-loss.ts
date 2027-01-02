@@ -10,9 +10,9 @@
 import type { SimulationState } from '../state.js';
 import { CM3_PER_LITER } from '../core/film.js';
 import { ALGAE, ALGAE_KINDS, type AlgaeHabitat } from './traits.js';
-import type { AlgaeKind } from '../tank/species.js';
 import { mapKinds } from './blooms.js';
 import { bloomCoverage } from './habitat.js';
+import type { BloomLightLoss, LightLoss } from '../tank/conditions.js';
 
 /** Beer–Lambert attenuation of the water column, per cm of depth: clear freshwater in the 400–700 nm band loses roughly 1 %/cm. */
 export const WATER_ATTENUATION_PER_CM = 0.010;
@@ -27,27 +27,11 @@ export const ALGAE_ABSORPTION = 1700;
 /** What the blooms' light loss is read off: their tissue and the habitats it spreads over. */
 export type BloomTank = Pick<SimulationState, 'tank' | 'equipment' | 'algae'>;
 
-export interface BloomLightLoss {
-  /** What it adds to the water's extinction, per cm. */
-  extinction: number;
-  /** The share of a lit surface's light its coat takes, 0–1. */
-  coat: number;
-}
-
 /** What a habitat's bloom takes at this fill, 0–1, `absorbed` the light-blocking cm² a full unit of the habitat holds. */
 const LOSS: Record<AlgaeHabitat, (fill: number, absorbed: number) => BloomLightLoss> = {
   column: (fill, absorbed) => ({ extinction: (fill * absorbed) / CM3_PER_LITER, coat: 0 }),
   surfaces: (fill, absorbed) => ({ extinction: 0, coat: fill * -Math.expm1(-absorbed) }),
 };
-
-/** What the tank's water and its blooms take from the light, as they stand. */
-export interface LightLoss {
-  /** The water's extinction, per cm: its own, and what the blooms suspended in it add. */
-  extinction: number;
-  /** The share of a leaf's light the blooms coating it let through. */
-  leafPass: number;
-  blooms: Record<AlgaeKind, BloomLightLoss>;
-}
 
 export function lightLoss(tank: BloomTank): LightLoss {
   const loss = mapKinds((kind) => {

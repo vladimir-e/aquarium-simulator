@@ -9,7 +9,7 @@
  */
 
 import { movedOrganics, type Effect } from '../core/effects.js';
-import type { Conditions } from '../conditions.js';
+import type { Conditions } from '../tank/conditions.js';
 import type { SimulationState } from '../state.js';
 import { WASTE_NUTRIENTS } from '../core/nutrients.js';
 import { mapPools, ORGANIC_POOLS, stockHeld, SUSPENDED_POOLS, type OrganicPool, type SuspendedPool } from '../resources/index.js';

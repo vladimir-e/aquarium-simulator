@@ -8,7 +8,7 @@
  */
 
 import { produce } from 'immer';
-import type { Conditions } from '../conditions.js';
+import type { Conditions } from '../tank/conditions.js';
 import type { SimulationState, Clutch, Fish } from '../state.js';
 import type { LoneCause } from '../core/causes.js';
 import { movedOrganics, type Effect } from '../core/effects.js';

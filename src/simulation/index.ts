@@ -225,7 +225,6 @@ export type { Cause, Caused, LoneCause, PartOf } from './core/causes.js';
 export type { Effect, Fault } from './core/effects.js';
 
 // Types: what an hour reads back
-export type { Conditions, TankLight } from './conditions.js';
+export type { Conditions, PlantLight, TankLight } from './tank/conditions.js';
 export type { VitalityResult } from './systems/vitality.js';
-export type { PlantLight } from './plants/canopy.js';
 export type { CarbonFixer } from './systems/photosynthesis.js';

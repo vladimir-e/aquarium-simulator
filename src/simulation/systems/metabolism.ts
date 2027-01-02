@@ -6,7 +6,7 @@
  * the breath (`excrete`, `burn`).
  */
 
-import type { Conditions } from '../conditions.js';
+import type { Conditions } from '../tank/conditions.js';
 import type { DebState, Fish, SimulationState } from '../state.js';
 import type { ToxinVector } from '../livestock/toxins.js';
 import { WASTE_NUTRIENTS, type MineralVector } from '../core/nutrients.js';

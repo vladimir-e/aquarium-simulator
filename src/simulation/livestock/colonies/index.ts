@@ -9,7 +9,7 @@
  */
 
 import { produce } from 'immer';
-import type { Conditions } from '../../conditions.js';
+import type { Conditions } from '../../tank/conditions.js';
 import type { Colony, SimulationState } from '../../state.js';
 import type { ToxinVector } from '../toxins.js';
 import { movedOrganics, type Effect } from '../../core/effects.js';

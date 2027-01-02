@@ -4,7 +4,7 @@ import { createSimulation, type SimulationConfig } from '../create-simulation.js
 import type { SimulationState } from '../state.js';
 import { boundCarbon, CO2_PER_DEGREE, getPh } from '../core/carbonate.js';
 import { filmVelocity } from '../core/film.js';
-import { co2Enhancement, co2PerLitreOfAir } from '../core/gases.js';
+import { co2Enhancement, co2PerLitreOfAir, GASES, type Gas } from '../core/gases.js';
 import { getDkh, getKhMass } from '../resources/helpers.js';
 import { freeCarbon } from '../tests/carbon.js';
 import { CO2_MASS_RATE } from '../equipment/co2-generator.js';
@@ -15,16 +15,14 @@ import {
   exchangeRates,
   gasHour,
   gasHours,
-  GASES,
   gasSaturation,
   hourEnd,
   surfaceExchange,
   SURFACE_FILM,
-  type CarbonHour,
-  type Gas,
-  type GasHour,
 } from './gas-exchange.js';
-import { tankConditions, type Conditions } from '../conditions.js';
+import type { CarbonHour, GasHour } from '../system.js';
+import { tankConditions } from '../conditions.js';
+import type { Conditions } from '../tank/conditions.js';
 import { movedBy } from '../tests/effects.js';
 
 const tank = (changes: Partial<SimulationState['resources']> = {}, config: Partial<SimulationConfig> = {}): SimulationState =>

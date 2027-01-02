@@ -1,4 +1,4 @@
-import type { Conditions } from '../conditions.js';
+import type { Conditions } from '../tank/conditions.js';
 import { REFERENCE_TEMPERATURE } from '../core/kinetics.js';
 import { filterFlow } from '../equipment/filter.js';
 import type { Colonies, Habitat } from '../resources/index.js';

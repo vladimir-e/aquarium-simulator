@@ -7,7 +7,7 @@
  */
 
 import { produce } from 'immer';
-import type { Conditions } from '../conditions.js';
+import type { Conditions } from '../tank/conditions.js';
 import type { Clutch, Fish, Resources, SimulationState } from '../state.js';
 import type { Levels, Opened } from '../system.js';
 import { answersTo } from '../core/answers.js';

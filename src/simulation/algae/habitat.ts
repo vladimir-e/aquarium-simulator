@@ -1,11 +1,10 @@
-import type { Conditions } from '../conditions.js';
+import type { BloomLight, Conditions, FloorLight } from '../tank/conditions.js';
 import type { SimulationState } from '../state.js';
 import { HOURS_PER_DAY } from '../core/clock.js';
 import { calculateFloorArea, calculateTankGlassSurface, calculateTankHeight } from '../core/geometry.js';
 import { hourlyDraw, meanOfExp } from '../core/kinetics.js';
 import type { MovingAct } from '../core/acts.js';
 import { calculateHardscapeTotalSurface } from '../equipment/hardscape.js';
-import type { FloorLight } from '../plants/canopy.js';
 import { lyingShare } from '../systems/decomposition.js';
 import { dailyLightEdge } from '../systems/flora.js';
 import { ALGAE, type AlgaeHabitat, type AlgaeTraits } from './traits.js';
@@ -131,16 +130,6 @@ export function placeShare(habitat: AlgaeHabitat, place: HabitatPlace, tank: Hab
 export function habitatMean(habitat: AlgaeHabitat, tank: HabitatTank, value: Readonly<Record<HabitatPlace, number>>): number {
   const size = habitatSize(habitat, tank);
   return size > 0 ? pieces(habitat, tank).reduce((sum, [place, piece]) => sum + piece * value[place], 0) / size : 0;
-}
-
-/** The light a bloom lives in: the mean over its habitat. */
-export interface BloomLight {
-  /** µmol/m²/s. */
-  par: number;
-  /** mol/m²/d. */
-  dailyLight: number;
-  /** That day's light over the day its kind is rated to live on. */
-  needShare: number;
 }
 
 export function bloomLight(

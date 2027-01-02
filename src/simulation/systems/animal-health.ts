@@ -30,7 +30,7 @@
  * - Plant presence (saturating at `PLANT_BENEFIT_SATURATION_POINT`)
  */
 
-import type { Conditions } from '../conditions.js';
+import type { Conditions } from '../tank/conditions.js';
 import type { DebState, Resources, SimulationState, Tank } from '../state.js';
 import { calciteSaturation, getPh } from '../core/carbonate.js';
 import type { AnimalHarm, WaterHarm } from '../core/deaths.js';

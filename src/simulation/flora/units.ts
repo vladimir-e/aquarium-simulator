@@ -4,7 +4,7 @@
  * draw on the pools, and every kind's spores with theirs.
  */
 
-import type { TankLight } from '../conditions.js';
+import type { PlantLight, TankLight } from '../tank/conditions.js';
 import type { AlgaeState, Plant, Resources, SimulationState } from '../state.js';
 import type { ThermalPace } from '../core/kinetics.js';
 import { mapNutrients } from '../core/nutrients.js';
@@ -20,7 +20,7 @@ import {
   sporeFixer,
 } from '../algae/index.js';
 import type { AlgaeKind, PlantSpecies } from '../tank/species.js';
-import { sizeOf, type PlantLight } from '../plants/canopy.js';
+import { sizeOf } from '../plants/canopy.js';
 import { plantTraits } from '../plants/species.js';
 import { floraPace, growthTaper, type FloraTraits } from '../systems/flora.js';
 import { storeRequest, type FloraParams } from '../systems/flora-budget.js';

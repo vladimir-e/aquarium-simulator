@@ -13,7 +13,7 @@ import type { AlgaeTraits } from '../algae/traits.js';
 import { getPh, inorganicCarbon, usableCarbon, type InorganicCarbon } from '../core/carbonate.js';
 import type { FloraHarm, PlantHarm } from '../core/deaths.js';
 import { monodFactor } from '../core/kinetics.js';
-import type { PlantLight } from '../plants/canopy.js';
+import type { PlantLight } from '../tank/conditions.js';
 import { getCo2HalfSaturation, PLANT_SPECIES_DATA, plantTraits } from '../plants/species.js';
 import type { PlantSpecies } from '../tank/species.js';
 import { getDgh, getDkh, getPpm } from '../resources/index.js';
