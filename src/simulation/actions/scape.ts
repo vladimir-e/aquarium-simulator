@@ -8,7 +8,8 @@ import { checkHardscapeCapacity, createHardscapeItem, HARDSCAPE_SURFACE } from '
 import { liftHardscape, placeHardscape, rescape, resetHardscape } from './refit.js';
 import { SUBSTRATE_SURFACE_PER_LITER } from '../equipment/substrate.js';
 import { done, idle, refused, userLine } from './result.js';
-import type { Alteration, Handled, LayBedAction, LiftHardscapeAction, PlaceHardscapeAction } from './types.js';
+import type { Handled, LayBedAction, LiftHardscapeAction, PlaceHardscapeAction } from './types.js';
+import type { Alteration } from '../core/logging.js';
 
 const spoken = (type: string): string => type.replaceAll('_', ' ');
 

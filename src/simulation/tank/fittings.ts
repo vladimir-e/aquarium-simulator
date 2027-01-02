@@ -120,3 +120,12 @@ export interface Equipment {
 export type PoweredDevice = {
   [K in keyof Equipment]: Equipment[K] extends Powered ? K : never;
 }[keyof Equipment];
+
+/** Everything fitted to a tank that has settings of its own. The bed and the hardscape are built instead. */
+export type DeviceId = Exclude<keyof Equipment, 'substrate' | 'hardscape'>;
+
+/** What the engine keeps on a device as it runs, and no keeper sets. */
+export type KeptByEngine = 'outUntil' | keyof KeptIn<'filter'>;
+
+/** What a keeper can set on each device. */
+export type DeviceSettings = { [D in DeviceId]: Omit<Equipment[D], KeptByEngine> };

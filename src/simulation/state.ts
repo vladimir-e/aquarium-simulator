@@ -160,6 +160,9 @@ export interface Environment {
   tapGh: number;
 }
 
+export type RoomSettings = Pick<Environment, 'roomTemperature' | 'roomCo2' | 'roomHumidity'>;
+export type TapSettings = Pick<Environment, 'tapWaterTemperature' | 'tapKh' | 'tapGh'>;
+
 /**
  * The alerts standing, latched so that each fires once on crossing its line.
  * Each kind of bloom has its own, set while its `bloomLevel` is past 1.

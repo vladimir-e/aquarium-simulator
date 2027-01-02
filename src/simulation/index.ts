@@ -122,7 +122,7 @@ export { colonyParams } from './livestock/colonies/species.js';
 
 // The log, read in the host's units
 export { logText } from './core/logging.js';
-export type { LogEntry, LogEvent, LogQuantity, LogSeverity, LogText, QuantityFormat } from './core/logging.js';
+export type { DeviceSet, LogEntry, LogEvent, LogQuantity, LogSeverity, LogText, PowerChange, QuantityFormat } from './core/logging.js';
 
 // Types: the state
 export type {
@@ -146,6 +146,8 @@ export type {
   AutoFeeder,
   AutoTopOff,
   Co2Generator,
+  DeviceId,
+  DeviceSettings,
   Equipment,
   Filter,
   FilterType,
@@ -183,7 +185,6 @@ export type {
   AddFishAction,
   AddPlantAction,
   CutPowerAction,
-  DeviceSet,
   DoseAction,
   DoseAmmoniaAction,
   FeedAction,
@@ -192,7 +193,6 @@ export type {
   LiftHardscapeAction,
   MediaSwapAction,
   PlaceHardscapeAction,
-  PowerChange,
   RemoveBodiesAction,
   RemoveColonyAction,
   RemoveFishAction,
@@ -210,7 +210,6 @@ export type {
   TrimPlantsAction,
   WaterChangeAction,
 } from './actions/types.js';
-export type { DeviceId, DeviceSettings } from './actions/dials.js';
 export type { PlantFootprintResult } from './actions/plant-management.js';
 export type { FishCapacityResult } from './actions/fish-management.js';
 

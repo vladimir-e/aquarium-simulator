@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { applyAction, type Action } from './actions/index.js';
-import type { DeviceSettings } from './actions/dials.js';
+import type { DeviceSettings } from './tank/fittings.js';
 import { logText } from './core/logging.js';
 import { FOOD_RECIPE } from './core/organics.js';
 import { createSimulation, DEFAULT_HEATER } from './create-simulation.js';

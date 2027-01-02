@@ -1,8 +1,7 @@
 import type { MovingAct } from '../core/acts.js';
 import type { Acted } from '../core/effects.js';
-import type { DeviceId, DeviceSettings, RoomSettings, TapSettings } from './dials.js';
-import type { SimulationState } from '../state.js';
-import type { HardscapeItemSpec, PoweredDevice, SubstrateType } from '../tank/fittings.js';
+import type { RoomSettings, SimulationState, TapSettings } from '../state.js';
+import type { DeviceId, DeviceSettings, HardscapeItemSpec, PoweredDevice, SubstrateType } from '../tank/fittings.js';
 import type { ColonySpecies, FishSex, FishSpecies, PlantSpecies } from '../tank/species.js';
 import type { WaterChangeAmount } from './water-change.js';
 
@@ -171,29 +170,6 @@ export interface SetTapAction extends BaseAction {
   type: 'setTap';
   settings: Partial<TapSettings>;
 }
-
-/** What a setting went from and to. */
-type Turned<S> = { [K in keyof S]-?: { setting: K; from: S[K]; to: S[K] } }[keyof S];
-
-/** A device set by a keeper, as its log entry tells it: a switch is its `enabled` going over. */
-export type DeviceSet = {
-  [D in DeviceId]: { event: 'device-set'; device: D; changes: Turned<DeviceSettings[D]>[] };
-}[DeviceId];
-
-/** A device's power cut until a tick, or back, as the log entry tells it. */
-export type PowerChange = { event: 'power-cut'; device: PoweredDevice; until: number } | { event: 'power-restored'; device: PoweredDevice };
-
-/** What a keeper set, built or poured in, and the power they cut, as its log entry tells it: the event and what goes with it. */
-export type Alteration =
-  | DeviceSet
-  | PowerChange
-  | { event: 'room-set'; changes: Turned<RoomSettings>[] }
-  | { event: 'tap-set'; changes: Turned<TapSettings>[] }
-  | { event: 'hardscape-placed' | 'hardscape-lifted' | 'hardscape-reset'; pieces: HardscapeItemSpec[] }
-  | { event: 'bed-laid'; from: SubstrateType; to: SubstrateType }
-  | { event: 'log-limit-set'; from: number | null; to: number | null }
-  /** At the KH of the water brought, dKH. The volume taken out is the line's first quantity. */
-  | { event: 'water-changed'; tapKh: number };
 
 export interface PlaceHardscapeAction extends BaseAction {
   type: 'placeHardscape';

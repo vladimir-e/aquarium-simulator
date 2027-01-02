@@ -1,6 +1,7 @@
 /** What a line of the log holds, and how it is written and read. */
 
-import type { Alteration } from '../actions/types.js';
+import type { RoomSettings, TapSettings } from '../state.js';
+import type { DeviceId, DeviceSettings, HardscapeItemSpec, PoweredDevice, SubstrateType } from '../tank/fittings.js';
 import type { Death } from './deaths.js';
 import type { FaultTold } from './tank-log.js';
 
@@ -20,6 +21,29 @@ export type Happening =
   | 'plant-propagated' // its offshoot buffer bought a new unit — a runner, plantlet or rhizome branch
   | 'fry-sold' // the sell-fry action removed every fry at once
   | 'fed'; // a feeding by hand, the food put in its first quantity
+
+/** What a setting went from and to. */
+type Turned<S> = { [K in keyof S]-?: { setting: K; from: S[K]; to: S[K] } }[keyof S];
+
+/** A device set by a keeper, as its log entry tells it: a switch is its `enabled` going over. */
+export type DeviceSet = {
+  [D in DeviceId]: { event: 'device-set'; device: D; changes: Turned<DeviceSettings[D]>[] };
+}[DeviceId];
+
+/** A device's power cut until a tick, or back, as the log entry tells it. */
+export type PowerChange = { event: 'power-cut'; device: PoweredDevice; until: number } | { event: 'power-restored'; device: PoweredDevice };
+
+/** What a keeper set, built or poured in, and the power they cut, as its log entry tells it: the event and what goes with it. */
+export type Alteration =
+  | DeviceSet
+  | PowerChange
+  | { event: 'room-set'; changes: Turned<RoomSettings>[] }
+  | { event: 'tap-set'; changes: Turned<TapSettings>[] }
+  | { event: 'hardscape-placed' | 'hardscape-lifted' | 'hardscape-reset'; pieces: HardscapeItemSpec[] }
+  | { event: 'bed-laid'; from: SubstrateType; to: SubstrateType }
+  | { event: 'log-limit-set'; from: number | null; to: number | null }
+  /** At the KH of the water brought, dKH. The volume taken out is the line's first quantity. */
+  | { event: 'water-changed'; tapKh: number };
 
 /** Every event; a `Death`, an `Alteration` or a `FaultTold` carries its details as data. */
 export type LogEvent = Happening | Death['event'] | Alteration['event'] | FaultTold['event'];
