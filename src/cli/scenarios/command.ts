@@ -4,7 +4,7 @@ import { renderDiff, type Snapshot } from './diff.js';
 import { flagOf } from './schedule-flags.js';
 import { TABLE, dayBands, labelOf, shareOf, tableBands, type DayBand, type TableReading } from './readings.js';
 import { renderHourly, renderTable, toJson } from './report.js';
-import { refusalsOf, runScenario } from './run.js';
+import { faultsTold, refusalsOf, runScenario } from './run.js';
 import { SETUPS, findSetup, type Setup } from './setups.js';
 import { applyTweaks, parseTweak, TWEAK_FLAGS, warn, type Tweak } from './tweaks.js';
 
@@ -108,7 +108,7 @@ export function scenariosCommand(argv: string[]): void {
   }));
   const seconds = (performance.now() - started) / 1000;
 
-  for (const { label, result } of results) refusalsOf(label, result).forEach((text) => warn(text));
+  for (const { label, result } of results) [...refusalsOf(label, result), ...faultsTold(label, result)].forEach((text) => warn(text));
 
   if (args.json === true) {
     out(toJson(results));

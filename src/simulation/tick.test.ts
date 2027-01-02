@@ -7,7 +7,7 @@ import { applyAction } from './actions/index.js';
 import { colonised, stock, times } from './tests/stocking.js';
 import { POWERHEAD_FLOW_LPH } from './equipment/powerhead.js';
 import type { HardscapeType } from './equipment/hardscape.js';
-import { dailyLightIntegral } from './equipment/light.js';
+import { dailyLightIntegral, MAX_LIGHT_PAR } from './equipment/light.js';
 import { holdingEggs } from './tests/fish.js';
 import { spawnsAt } from './systems/brood.js';
 import { ROOM_DAILY_SWING } from './systems/temperature-drift.js';
@@ -15,6 +15,10 @@ import { bloomAt } from './tests/blooms.js';
 import { tankConditions, type Conditions } from './conditions.js';
 import { getFilterFlow } from './equipment/filter.js';
 import { calculateSurface } from './equipment/surface.js';
+import { faultText } from './core/effects.js';
+import { sum } from './core/sum.js';
+import { STOCKS } from './resources/index.js';
+import { nonFinitePaths } from '../leaves.js';
 
 describe('tick', () => {
   const still = (): SimulationState =>
@@ -39,19 +43,19 @@ describe('tick', () => {
     expect(state.resources.water).toBeLessThan(100);
   });
 
-  it('switches the heater on below target and off at it', () => {
-    const heater = (initialTemperature: number, isOn: boolean): boolean =>
-      tick(
+  it('runs the heater below target and rests it at it, as the hour tells', () => {
+    const heater = (initialTemperature: number): boolean =>
+      runHour(
         createSimulation({
           tankCapacity: 100,
           initialTemperature,
           roomTemperature: initialTemperature + ROOM_DAILY_SWING,
-          heater: { enabled: true, isOn, targetTemperature: 25, wattage: 100 },
+          heater: { enabled: true, targetTemperature: 25, wattage: 100 },
         })
-      ).equipment.heater.isOn;
+      ).transfers.some(({ cause }) => cause === 'heater');
 
-    expect(heater(22, false)).toBe(true);
-    expect(heater(25, true)).toBe(false);
+    expect(heater(22)).toBe(true);
+    expect(heater(25)).toBe(false);
   });
 
   it('warms a tank with the heater on against one without', () => {
@@ -128,6 +132,67 @@ describe('tick', () => {
     expect(next.logs.some((log) => log.source === 'evaporation' && log.severity === 'warning')).toBe(
       true
     );
+  });
+});
+
+describe('an hour that takes a stock past its bound', () => {
+  const { max } = STOCKS.temperature.bounds;
+  const boiling = produce(createSimulation({ tankCapacity: 50, initialTemperature: max - 0.2 }, 1), (draft) => {
+    draft.equipment.heater = { ...draft.equipment.heater, targetTemperature: 90, wattage: 5000 };
+  });
+
+  it('hands back the fault with its cause, its ledger the tank’s, and tells it among its lines', () => {
+    const { faults, transfers, logs, end } = runHour(boiling);
+    expect(faults).toEqual([{ resource: 'temperature', cause: 'heater', past: expect.any(Number), bound: 'max' }]);
+    expect(faults[0]!.past).toBeGreaterThan(10);
+
+    const moved = sum(transfers.flatMap((transfer) => (transfer.resource === 'temperature' ? [transfer.delta] : [])));
+    expect(end.resources.temperature).toBe(max);
+    expect(boiling.resources.temperature + moved).toBeCloseTo(max, 9);
+    expect(logs.filter(({ severity }) => severity === 'error')).toEqual([
+      expect.objectContaining({ tick: boiling.tick + 1, source: 'heater', message: faultText(faults[0]!) }),
+    ]);
+  });
+
+  it.each([NaN, Infinity])('leaves the water as warm as it was under a heater of %s W', (wattage) => {
+    const broken = produce(boiling, (draft) => void (Object.assign(draft.equipment.heater, { targetTemperature: Infinity, wattage })));
+    const { faults, end } = runHour(broken);
+    expect(faults.map(({ resource, cause }) => [resource, cause])).toContainEqual(['temperature', 'heater']);
+    expect(nonFinitePaths(end.resources)).toEqual([]);
+  });
+
+  it('loses a gas of no finite amount alone, before anything breathes it', () => {
+    const gassed = produce(createSimulation({ tankCapacity: 50, co2Generator: { enabled: true } }, 1), (draft) => {
+      Object.assign(draft.equipment.co2Generator, { bubbleRate: NaN, schedule: { startHour: 0, duration: 24 } });
+    });
+    const { faults, end } = runHour(gassed);
+    expect(faults).toEqual([{ resource: 'co2', cause: 'co2-generator', past: NaN, bound: null }]);
+    expect(end.standingFaults).toMatchObject([{ resource: 'co2', cause: 'co2-generator', bound: null }]);
+    expect(nonFinitePaths(end)).toEqual(['equipment.co2Generator.bubbleRate']);
+  });
+
+  it('leaves a tank that runs on', () => {
+    let state = boiling;
+    for (let hour = 0; hour < 48; hour++) state = tick(state);
+    expect(state.tick).toBe(boiling.tick + 48);
+    expect(nonFinitePaths(state)).toEqual([]);
+  });
+});
+
+describe('a room at either edge of what it can be', () => {
+  const { min, max } = STOCKS.temperature.bounds;
+  const [coldest, hottest] = [min + ROOM_DAILY_SWING, max - ROOM_DAILY_SWING];
+  it.each([
+    ['coldest', coldest, min],
+    ['hottest', hottest, max],
+  ])('keeps the water inside its bounds with no fault, at its %s', (_, roomTemperature, initialTemperature) => {
+    const light = { enabled: true, par: MAX_LIGHT_PAR, schedule: { startHour: 8, duration: 12 } };
+    let state = createSimulation({ tankCapacity: 20, initialTemperature, roomTemperature, light }, 1);
+    for (let hour = 0; hour < 7 * 24; hour++) {
+      const { faults, end } = runHour(state);
+      expect(faults).toEqual([]);
+      state = end;
+    }
   });
 });
 

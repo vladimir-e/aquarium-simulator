@@ -11,10 +11,10 @@ import type { Conditions } from '../conditions.js';
 import type { Clutch, Fish, Resources, SimulationState } from '../state.js';
 import type { Levels, Opened } from '../system.js';
 import { answersTo } from '../core/answers.js';
-import { countDeath } from '../core/deaths.js';
+import { recordDeath } from '../core/deaths.js';
 import { movedOrganics, type Effect } from '../core/effects.js';
 import { monodFactor } from '../core/kinetics.js';
-import { createLog } from '../core/logging.js';
+import type { LogEntry } from '../core/logging.js';
 import { addOrganics, NO_ORGANICS, scaleOrganics, sumOrganics } from '../core/organics.js';
 import { sum } from '../core/sum.js';
 import { ANIMAL_REPAIR, animalTank } from '../systems/animal-health.js';
@@ -27,10 +27,10 @@ import { coverSurface } from '../systems/predation.js';
 import { repairAsked } from '../systems/reserve.js';
 import { loadFish, waterToxins } from '../systems/toxicokinetics.js';
 import { closeColonies, openColonies, respondColonies, type ColonyHour, type FedColony, type OpenColonies } from './colonies/index.js';
-import { broodsCarried, judgeFish, remainsOf, sayDead, type FishMeal, type FishResponse, type JudgedFish } from './fate.js';
+import { broodsCarried, judgeFish, remainsOf, type FishMeal, type FishResponse, type JudgedFish } from './fate.js';
 import { devour, fishHunter, stalk, survivorsCatch } from './hunt.js';
 import { burnEffects, excretionEffects } from './release.js';
-import { speciesPace } from './species.js';
+import { FISH_SPECIES_DATA, speciesPace } from './species.js';
 
 /** Grams of dead bodies a litre of water at which fish picking at them would half-fill the room in their guts in an hour. */
 // Fitted by hand to what keepers find: a dead neon in a community tank is
@@ -38,12 +38,14 @@ import { speciesPace } from './species.js';
 export const CARRION_HALF_SATURATION = 0.002;
 
 /** A fish's hour, for whatever reads what it did. */
-export type FishLived = Pick<JudgedFish, 'found' | 'hour' | 'food' | 'carrion' | 'vitality' | 'hunted'>;
+export type FishLived = Pick<JudgedFish, 'found' | 'hour' | 'food' | 'carrion' | 'vitality' | 'hunted' | 'diedOf'>;
 
 export interface LivestockProcessingResult {
   state: SimulationState;
   /** What the hour left: waste, and bodies. */
   effects: Effect[];
+  /** The dead, as the log tells them: the colonies, then the fish. */
+  logs: LogEntry[];
   /** In `state.fish` order, the dead included. */
   fish: FishLived[];
   /** In `state.colonies` order, the dead included. */
@@ -145,8 +147,8 @@ export function close(afterFlora: SimulationState, ready: OpenLivestock, respons
 
   const hunters = response.fish.map(({ found, hour }) => fishHunter(found, hour.pace));
   const fish = stalk(response.fish, hunters, coverSurface(afterFlora), ready.resources.water).map((one) => judgeFish(one, surroundings));
-  const [alive, dead] = [fish.filter(({ isDead }) => !isDead), fish.filter(({ isDead }) => isDead)];
-  const crowded = closeColonies(afterFlora, ready.colonies, response.colonies, surroundings);
+  const [alive, dead] = [fish.filter(({ diedOf }) => diedOf === null), fish.filter(({ diedOf }) => diedOf !== null)];
+  const crowded = closeColonies(afterFlora, response.colonies, surroundings);
 
   const living = new Set(alive.map(({ found }) => found.id));
   const broods = broodsCarried(response.clutches);
@@ -157,14 +159,12 @@ export function close(afterFlora: SimulationState, ready: OpenLivestock, respons
     [...bodies, ...catches].map(({ kill }) => kill)
   );
 
+  const logs = [...crowded.logs];
   return {
     state: produce(crowded.state, (draft) => {
       draft.fish = fed;
       draft.clutches = clutchesWithMothers(response.clutches, draft.fish);
-      for (const one of dead) {
-        countDeath(draft, 'fish');
-        draft.logs.push(createLog(draft.tick, 'simulation', 'warning', `${sayDead(one)} died`, 'fish-died'));
-      }
+      for (const { found, diedOf } of fish) if (diedOf !== null) logs.push(recordDeath(draft, 'fish', `${FISH_SPECIES_DATA[found.species].name} died`, diedOf));
     }),
     effects: [
       ...movedOrganics('waste', sumOrganics(...fish.map(({ hour }) => hour.feces)), { cause: 'fish-metabolism' }),
@@ -174,7 +174,8 @@ export function close(afterFlora: SimulationState, ready: OpenLivestock, respons
         cause: 'colony-death',
       }),
     ],
-    fish: fish.map(({ found, hour, food, carrion, vitality, hunted }) => ({ found, hour, food, carrion, vitality, hunted })),
+    logs,
+    fish: fish.map(({ found, hour, food, carrion, vitality, hunted, diedOf }) => ({ found, hour, food, carrion, vitality, hunted, diedOf })),
     colonies: crowded.hours,
   };
 }

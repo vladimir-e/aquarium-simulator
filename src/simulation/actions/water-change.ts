@@ -16,35 +16,23 @@ import { DISSOLVED_STOCKS, type KeptIn } from '../resources/index.js';
 import type { SimulationState } from '../state.js';
 import { clearPlace } from '../algae/index.js';
 import { moveTo } from '../core/acts.js';
-import { createLog, liters, logText, measured, type LogText } from '../core/logging.js';
+import { liters, logText, measured, type LogText } from '../core/logging.js';
 import { addTapWater } from '../core/blending.js';
-import { scaleOrganics } from '../core/organics.js';
-import { done, refused } from './result.js';
-import type { ActionResult, WaterChangeAction } from './types.js';
+import { isNoFlow, scaleOrganics } from '../core/organics.js';
+import { done, refused, userLine } from './result.js';
+import type { Handled, WaterChangeAction } from './types.js';
 
-/**
- * Water change amount — fraction of tank water to replace, in (0, 1].
- * Runtime bounds are enforced in `waterChange` below.
- */
+/** Share of the tank's water replaced, in (0, 1]. */
 export type WaterChangeAmount = number;
 
 type Dissolved = (typeof DISSOLVED_STOCKS)[number];
 
-/**
- * Perform a water change: remove old water (with dissolved compounds)
- * and replace with fresh tap water at tap temperature.
- *
- * Physics:
- * - Removed water carries proportional nitrogen compound mass
- * - Temperature blends via heat capacity: (oldTemp * remaining + tapTemp * added) / total
- */
 export function waterChange(
   state: SimulationState,
   action: WaterChangeAction
-): ActionResult {
+): Handled {
   const { amount, vacuum = 0, tapKh } = action;
 
-  // Validate amount
   if (!Number.isFinite(amount) || amount <= 0 || amount > 1) {
     return refused(state, 'Invalid water change amount');
   }
@@ -58,19 +46,15 @@ export function waterChange(
   const currentWater = state.resources.water;
   const capacity = state.tank.capacity;
 
-  // Nothing to change if tank is empty
   if (currentWater <= 0) {
     return refused(state, 'No water to change');
   }
 
-  // Calculate water dynamics:
-  // 1. Remove X% of current water
-  // 2. Fill back to 100% capacity
   const waterRemoved = currentWater * amount;
   const remainingWater = currentWater - waterRemoved;
-  const waterAdded = capacity - remainingWater; // Fill to 100%
+  const waterAdded = capacity - remainingWater;
   const percent = `${Math.round(amount * 100)}%`;
-  const vacuumed = vacuum > 0 && state.equipment.substrate.organicReserve.grams > 0;
+  const vacuumed = vacuum > 0 && !isNoFlow(state.equipment.substrate.organicReserve);
   const mulm = vacuumed ? `, vacuumed ${Math.round(vacuum * 100)}% of the bed's mulm` : '';
   const brought = tapKh === undefined ? '' : `, with water of ${tapKh} dKH`;
   const line = (lead: string): LogText =>
@@ -83,10 +67,11 @@ export function waterChange(
   const filled = { ...left, ...addTapWater({ ...state.resources, ...left, water: remainingWater }, source, waterAdded), water: capacity };
   const levels = { ...filled, ...(vacuumed && { mulm: scaleOrganics(state.equipment.substrate.organicReserve, 1 - vacuum) }) };
 
-  const logged = produce(state, (draft) => {
+  const drained = produce(state, (draft) => {
     draft.algae = clearPlace(state, 'column', amount);
-    draft.logs.push(createLog(draft.tick, 'user', 'info', line(`Water change: ${percent}`), { event: 'water-changed', tapKh: source.tapKh }));
   });
 
-  return done(moveTo('waterChange', logged, levels), logText(line(`Changed ${percent} water`)));
+  return done(moveTo('waterChange', drained, levels), logText(line(`Changed ${percent} water`)), [
+    userLine(state, line(`Water change: ${percent}`), { event: 'water-changed', tapKh: source.tapKh }),
+  ]);
 }

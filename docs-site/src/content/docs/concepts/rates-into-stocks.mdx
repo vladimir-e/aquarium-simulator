@@ -30,7 +30,7 @@ Each stock has one record, and everything that deals in stocks is built from it.
 | The record says | What follows from it |
 |---|---|
 | Its name and unit | How a ledger and the readings tell it |
-| Its bounds | What a transfer cannot take it past |
+| Its bounds | What a transfer cannot take it past, and what a room, a tap or a heater can be set to |
 | Where the tank keeps it — with the water, in the bed, in the filter, in the wood | Where a transfer lands, and the shape of the saved state |
 | Whether it is organic, and whether that hangs in the water, lies where it is or has rotted | Whether it moves with its carbon and nutrients, rots, settles and is strained out |
 | The nutrient it carries, if any | What counts toward that nutrient's mass, and what a feeder takes up |
@@ -38,7 +38,13 @@ Each stock has one record, and everything that deals in stocks is built from it.
 
 What follows from the stocks and the equipment — surface, flow, air and light — is
 a [condition](/concepts/the-hour/#what-a-tank-holds-in-an-hour) and no stock: no transfer moves it, and it has no ledger. What is inside an organism,
-its tissue, its reserve and its gut, is the organism's own.
+its tissue, its reserve and its gut, is the organism's own. The line is not being
+alive but having a budget: bacteria are a stock, one amount that transfers move, and
+a bloom is an organism. A transfer books what passes between a stock and an organism,
+either way. Organisms also pass matter to each other with no stock between, and so
+with no transfer: by eating — the fish's hunt, the eggs they eat, the film a colony
+grazes — and by making young, a brood or an offshoot bought from its parent's budget.
+What a colony ate is reported with its hour.
 
 ## Stocks hold the conserved quantity
 
@@ -61,8 +67,9 @@ mass by standing water before handing the effect over.
 
 The resource layer does hold each stock inside declared physical bounds, on what
 a step's transfers net to, so the order they arrive in never decides what a stock
-holds. That is a floor under the arithmetic, not a mechanism — a mechanic that
-relies on it to stay sane is a defect the bound is hiding.
+holds. That is a floor under the arithmetic, not a mechanism, and it is never
+silent: what it turns back is a [fault](/concepts/the-tick/#a-fault), and validation
+fails on one. Nothing else holds a stock by hand.
 
 ## Monod is the default answer
 
@@ -93,8 +100,9 @@ have been written to do.
 ## Switches, and what only looks like one
 
 None in the organism layer: everything an organism earns, suffers and grows on
-is a rate, and what one organism does to another goes through a stock or the
-light between them — a bloom shades a plant by the light it takes, not a charge.
+is a rate. One organism reaches another in three ways: by what it takes from or
+leaves in a stock, by the light it takes, and by eating it. A bloom harms a plant
+by shading it, never by a charge.
 Two things look like switches and are not. A band edge where a rate *starts
 from zero* is a rate — nothing jumps, the slope merely stops being zero. And
 death at condition 0 is a real discontinuity, because an organism past it is

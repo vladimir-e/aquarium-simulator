@@ -100,6 +100,14 @@ export function bloomCoverage(tank: HabitatTank & Pick<SimulationState, 'algae'>
   return coverageOf(tank.algae[kind].budget.structure, habitatSize(traits.habitat, tank), traits);
 }
 
+/** Coverage a bloom shows from: under it there is none to see. */
+export const BLOOM_VISIBLE_LINE = 0.5;
+
+/** Whether there is any bloom to see. */
+export function bloomShows(coverage: number): boolean {
+  return coverage >= BLOOM_VISIBLE_LINE;
+}
+
 const CM_PER_M = 100;
 
 /** Share of a bloom that sinks out of a mixed column over an hour, first order: its cells' speed over the depth they fall through, on the share of them the current leaves lying. */

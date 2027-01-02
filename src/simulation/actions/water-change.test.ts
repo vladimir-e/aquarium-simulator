@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { nonFinitePaths } from '../../leaves.js';
 import { bloomCoverage } from '../algae/index.js';
 import { bloomAt } from '../tests/blooms.js';
 import { produce } from 'immer';
@@ -7,7 +8,7 @@ import { logText } from '../core/logging.js';
 import { createSimulation } from '../create-simulation.js';
 import type { SimulationState } from '../state.js';
 import { getDgh, getDkh, getGhMass, getKhMass } from '../resources/helpers.js';
-import type { ActionResult, WaterChangeAction } from './types.js';
+import type { Handled, WaterChangeAction } from './types.js';
 import { NO_ORGANICS, portion, scaleOrganics } from '../core/organics.js';
 import { LEAN, organicsCloseTo } from '../tests/organics.js';
 
@@ -29,10 +30,18 @@ function tank({
   );
 }
 
-const change = (state: SimulationState, amount: number): ActionResult =>
+const change = (state: SimulationState, amount: number): Handled =>
   waterChange(state, { type: 'waterChange', amount } as WaterChangeAction);
 
 describe('waterChange', () => {
+  it('leaves the KH as it was under water harder than any number, and hands all of it back', () => {
+    const before = tank();
+    const { state, faults } = waterChange(before, { type: 'waterChange', amount: 0.5, tapKh: 1e308 });
+    expect(state.resources.kh).toBe(before.resources.kh);
+    expect(faults).toContainEqual({ resource: 'kh', past: Infinity, bound: null, cause: 'keeper', part: 'waterChange' });
+    expect(nonFinitePaths(state.resources)).toEqual([]);
+  });
+
   it.each([0.1, 0.25, 0.4, 0.9, 1])('removes %d of every dissolved mass', (amount) => {
     const before = tank();
     const after = change(before, amount).state;
@@ -99,14 +108,14 @@ describe('waterChange', () => {
 
   it('logs the KH of the water it was filled with: the tap’s, or its own', () => {
     const before = tank();
-    const filledAt = (tapKh?: number): unknown => waterChange(before, { type: 'waterChange', amount: 0.25, tapKh }).state.logs.at(-1);
+    const filledAt = (tapKh?: number): unknown => waterChange(before, { type: 'waterChange', amount: 0.25, tapKh }).logs.at(-1);
     expect(filledAt()).toMatchObject({ event: 'water-changed', tapKh: before.environment.tapKh });
     expect(filledAt(17)).toMatchObject({ event: 'water-changed', tapKh: 17 });
   });
 
   it('logs and reports the share and both volumes', () => {
     const result = change(tank({ water: 90 }), 0.25);
-    const log = result.state.logs.find((l) => l.source === 'user' && l.message.includes('Water change'));
+    const log = result.logs.find((l) => l.source === 'user' && l.message.includes('Water change'));
 
     for (const text of [logText(log!), result.message]) {
       expect(text).toContain('25%');

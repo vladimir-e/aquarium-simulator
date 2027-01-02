@@ -19,6 +19,7 @@ import {
   toxinEdges,
   worthInFish,
   type FishSpecies,
+  type Harm,
   type Organics,
   type PlantSpecies,
   type SimulationState,
@@ -37,7 +38,7 @@ import { hungerOf, memberOf, tollOn } from '../lenses/condition.js';
 import { HARM_AT, LEAF_PLACES, ORGANS } from '../lenses/harms.js';
 import { isEdged, lightOn, limitsOf, type Limit } from '../lenses/limits.js';
 import { speciesHeld } from '../lenses/species.js';
-import { HARMS, HELPS } from '../lenses/tolls.js';
+import { HELPS } from '../lenses/tolls.js';
 import { REPAIR } from '../run/day.js';
 import { carried } from '../tank/tank.js';
 import type { LabTank } from '../terms.js';
@@ -71,11 +72,12 @@ const meal = (grams: number): Organics => ({ grams, carbon: (grams * FOOD_RECIPE
 
 const missing = (names: readonly string[], line: (name: string) => string): void => expect(names, names.map(line).join('\n')).toEqual([]);
 
-const channels = (): { animals: VitalityResult[]; plants: VitalityResult[] } => {
+const channels = (): Record<'animals' | 'plants', VitalityResult<Harm>[]> => {
   const { livestock, flora } = runHour(ARK.state);
   return { animals: [...livestock.fish.map(({ vitality }) => vitality), ...livestock.colonies.map(({ vitality }) => vitality)], plants: flora.plants.map(({ vitality }) => vitality) };
 };
-const keysOf = (results: readonly VitalityResult[], side: 'stressors' | 'benefits'): string[] => [...new Set(results.flatMap(({ breakdown }) => breakdown[side].map(({ key }) => key)))];
+const harmsOf = (results: readonly VitalityResult<Harm>[]): Harm[] => [...new Set(results.flatMap(({ breakdown }) => breakdown.stressors.map(({ key }) => key)))];
+const helpsOf = (results: readonly VitalityResult[]): string[] => [...new Set(results.flatMap(({ breakdown }) => breakdown.benefits.map(({ key }) => key)))];
 
 describe('a section for every species', () => {
   it('is on the page of every tank that has one, and Life opens on it', () => {
@@ -106,20 +108,16 @@ describe('a section for every species', () => {
 });
 
 describe('every channel the engine moves a condition by', () => {
-  it('that harms has its words, and its place on the body it is charged to', () => {
+  it('that harms has its place on the body it is charged to', () => {
     const { animals, plants } = channels();
-    const [onAnimals, onPlants] = [keysOf(animals, 'stressors'), keysOf(plants, 'stressors')];
+    const [onAnimals, onPlants] = [harmsOf(animals), harmsOf(plants)];
     expect(onAnimals).toEqual(expect.arrayContaining([...Object.keys(toxinEdges(0)), 'shell', 'age']));
     missing(
-      [...new Set([...onAnimals, ...onPlants])].filter((harm) => !HARMS[harm]),
-      (harm) => `The harm '${harm}' has no words: add \`${harm}: '…'\` to HARMS in src/lab/lenses/tolls.ts.`
+      onAnimals.filter((harm) => harm !== 'age' && !HARM_AT[harm].organ),
+      (harm) => `The harm '${harm}' has no place on an animal: give its entry in HARM_AT, src/lab/lenses/harms.ts, an \`organ\`.`
     );
     missing(
-      onAnimals.filter((harm) => harm !== 'age' && !HARM_AT[harm]?.organ),
-      (harm) => `The harm '${harm}' has no place on an animal: add \`${harm}: { reading, organ }\` to HARM_AT in src/lab/lenses/harms.ts.`
-    );
-    missing(
-      onPlants.filter((harm) => !HARM_AT[harm]?.leaf),
+      onPlants.filter((harm) => !HARM_AT[harm].leaf),
       (harm) => `The harm '${harm}' has no place on a plant: give its entry in HARM_AT, src/lab/lenses/harms.ts, a \`leaf\`.`
     );
   });
@@ -127,7 +125,7 @@ describe('every channel the engine moves a condition by', () => {
   it('that helps has its words', () => {
     const { animals, plants } = channels();
     missing(
-      [...keysOf(animals, 'benefits'), ...keysOf(plants, 'benefits'), REPAIR].filter((help) => !HELPS[help]),
+      [...helpsOf(animals), ...helpsOf(plants), REPAIR].filter((help) => !HELPS[help]),
       (help) => `The benefit '${help}' has no words: add \`${help}: '…'\` to HELPS in src/lab/lenses/tolls.ts.`
     );
   });
@@ -138,8 +136,7 @@ describe('every channel the engine moves a condition by', () => {
       for (const { species } of speciesHeld(tank)) {
         const toll = tollOn(tank, species, memberOf(tank, species)!);
         if (!toll) continue;
-        const pairs = (side: 'gains' | 'costs'): [string, number][] => toll[side].map(({ by, points }) => [by, points]);
-        const sum = movedPoints(pairs('gains'), pairs('costs')).reduce((all, { amount }) => all + amount, 0);
+        const sum = movedPoints(toll.gains, toll.costs).reduce((all, { amount }) => all + amount, 0);
         expect(Math.abs(sum - toll.net)).toBeLessThan(0.05);
         told++;
       }
@@ -327,7 +324,7 @@ describe('what a species can stand', () => {
   it('counts a harm the engine charges and no edge is drawn for as one of a reserve or of age', () => {
     const { animals, plants } = channels();
     const drawn = new Set(speciesHeld(ARK).flatMap(({ species }) => limitsOf(ARK, species).filter(isEdged).map(({ harm }) => harm)));
-    expect([...new Set([...keysOf(animals, 'stressors'), ...keysOf(plants, 'stressors')])].filter((harm) => !drawn.has(harm)).sort()).toEqual(['age', 'nutrients', 'starvation']);
+    expect(harmsOf([...animals, ...plants]).filter((harm) => !drawn.has(harm)).sort()).toEqual(['age', 'nutrients', 'starvation']);
   });
 
   const READING_LEADS = stretchesOf(ARK).flatMap(({ places }) => places);

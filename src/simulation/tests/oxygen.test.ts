@@ -78,9 +78,9 @@ describe('the oxygen an hour breathes', () => {
         draft.fish[0].health = 0.001;
         draft.fish[0].budget.reserve = 0;
       });
-      const { oxygen, end } = runHour(tank);
+      const { oxygen, end, logs } = runHour(tank);
       expect(end.resources.oxygen / oxygen).toBeCloseTo(1, 4);
-      const events = end.logs.slice(tank.logs.length).map((log) => log.event);
+      const events = logs.map((log) => log.event);
       for (const event of ['eggs-laid', 'eggs-hatched', 'fish-died']) expect(events).toContain(event);
     }
   });
@@ -171,8 +171,8 @@ describe('the oxygen an hour breathes', () => {
     const tank = produce(crowded(0.5), (draft) => {
       draft.fish.push(fishRecord({ id: 'old', survivalDraw: 1 }));
     });
-    const { end } = runHour(tank);
-    const events = end.logs.slice(tank.logs.length).map((log) => log.event);
+    const { end, logs } = runHour(tank);
+    const events = logs.map((log) => log.event);
     expect(events.filter((event) => event === 'eggs-hatched')).toHaveLength(1);
     expect(events.filter((event) => event === 'fish-died')).toHaveLength(tank.fish.filter((f) => !end.fish.some(({ id }) => id === f.id)).length);
     expect(new Set(end.fish.map((f) => f.id)).size).toBe(end.fish.length);

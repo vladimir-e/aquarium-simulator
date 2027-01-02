@@ -29,7 +29,7 @@ describe('rootTab', () => {
     }
     expect(result.state.resources).toEqual(state.resources);
     expect(result.message).toBe('Pushed 3 root tabs');
-    expect(result.state.logs.at(-1)).toMatchObject({ source: 'user', severity: 'info' });
+    expect(result.logs.at(-1)).toMatchObject({ source: 'user', severity: 'info' });
   });
 
   it('pushes a tab through applyAction', () => {

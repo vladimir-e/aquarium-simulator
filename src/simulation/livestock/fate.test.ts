@@ -3,6 +3,7 @@ import { produce } from 'immer';
 import { createSimulation } from '../create-simulation.js';
 import { addOrganics, NO_ORGANICS, portion, scaleOrganics, type Organics } from '../core/organics.js';
 import { emptyOf, getGhMass } from '../resources/index.js';
+import type { DeathCause } from '../core/deaths.js';
 import type { Clutch, Fish } from '../state.js';
 import { clutchOrganics } from '../systems/clutch.js';
 import { gutCapacity } from '../systems/digestion.js';
@@ -29,7 +30,7 @@ const brood = (motherId: string, eggs: number): Clutch => ({ id: `of-${motherId}
 
 interface Outcome {
   survivingFish: Fish[];
-  deadFishNames: string[];
+  diedOf: DeathCause[];
   /** What lies of the dead. */
   remains: Organics;
   vitalities: VitalityResult[];
@@ -57,7 +58,7 @@ function health(fish: Fish[], water: ResourceOverrides = {}, clutches: Clutch[] 
   });
   return {
     survivingFish: state.fish,
-    deadFishNames: state.logs.filter(({ event }) => event === 'fish-died').map(({ message }) => message.replace(/ died$/, '')),
+    diedOf: lived.flatMap(({ diedOf }) => diedOf ?? []),
     remains: addOrganics(...effects.flatMap((effect) => (effect.resource === 'carrion' ? [effect.delta] : []))),
     vitalities: lived.map(({ vitality }) => vitality),
     hunted: lived.map(({ hunted }) => hunted),
@@ -83,7 +84,7 @@ describe('a fish’s hour', () => {
     const [light, heavy, full] = [small, big, fed].map((fish) => health([fish], { oxygen: 0 }));
 
     expect(light.survivingFish).toHaveLength(0);
-    expect(light.deadFishNames).toHaveLength(1);
+    expect(light.diedOf).toHaveLength(1);
     expect(light.remains).toEqual(organicsCloseTo(leftOf(small), 12));
     expect(heavy.remains).toEqual(organicsCloseTo(leftOf(big), 12));
     expect(full.remains).toEqual(organicsCloseTo(leftOf(fed), 12));
@@ -95,7 +96,7 @@ describe('a fish’s hour', () => {
     const result = health([fish]);
     expect(result.survivingFish).toHaveLength(0);
     expect(result.vitalities[0].newCondition).toBeGreaterThan(0);
-    expect(result.deadFishNames).toEqual(['Neon Tetra (old age)']);
+    expect(result.diedOf).toEqual(['age']);
     expect(health([{ ...fish, survivalDraw: 0.4 }]).survivingFish).toHaveLength(1);
   });
 
@@ -104,14 +105,22 @@ describe('a fish’s hour', () => {
     expect(health([old]).survivingFish[0].survival).toBeCloseTo(0.8 * Math.exp(-1e-3), 15);
   });
 
-  it('labels a death mostly of age damage as old age too', () => {
+  it('tells a death mostly of age damage as of age too', () => {
     const frail = fishRecord({ health: 0.01, budget: { ...fishRecord().budget, hazard: 1e-3 } });
-    expect(health([frail]).deadFishNames).toEqual(['Neon Tetra (old age)']);
+    expect(health([frail]).diedOf).toEqual(['age']);
   });
 
-  it('labels a death mostly of starvation as starved', () => {
+  it('tells a death by the harm that did the most of it', () => {
     const starving = fishRecord({ health: 0.01, budget: { ...fishRecord().budget, reserve: 0 } });
-    expect(health([starving]).deadFishNames).toEqual(['Neon Tetra (starved)']);
+    expect(health([starving]).diedOf).toEqual(['starvation']);
+    expect(health([fishRecord({ health: 0.01 })], { oxygen: 0 }).diedOf).toEqual(['oxygen']);
+  });
+
+  it('tells a death by wear where its health ran out the same hour', () => {
+    const worn = fishRecord({ health: 0.01, survival: 0.5, survivalDraw: 0.5, budget: { ...fishRecord().budget, reserve: 0, hazard: 1e-3 } });
+    const result = health([worn]);
+    expect(result.vitalities[0].newCondition).toBe(0);
+    expect(result.diedOf).toEqual(['age']);
   });
 
   it('processes each fish independently', () => {
@@ -163,7 +172,7 @@ describe('a hunted fish', () => {
     const result = health([prey, big, bigger, tiny]);
     const caught = result.hunted[0] / (result.hunted[0] + prey.budget.hazard);
 
-    expect(result.deadFishNames).toEqual(['Neon Tetra (eaten)']);
+    expect(result.diedOf).toEqual(['eaten']);
     expect(addOrganics(gained(result, big), gained(result, bigger))).toEqual(
       organicsCloseTo(scaleOrganics(leftOf(prey), caught), 12)
     );
@@ -202,7 +211,7 @@ describe('a hunted fish', () => {
   it('is left to rot whole when what kills it is not its hunters', () => {
     const starved = { ...fry, health: 0.001, budget: { ...fry.budget, reserve: 0 } };
     const result = health([starved, guppy('hunter', 80)]);
-    expect(result.deadFishNames).toEqual(['Neon Tetra (starved)']);
+    expect(result.diedOf).toEqual(['starvation']);
     expect(result.remains).toEqual(organicsCloseTo(leftOf(starved), 12));
   });
 });

@@ -1,4 +1,5 @@
 import { produce } from 'immer';
+import { andThen, unmoved, type Acted } from '../core/effects.js';
 import { createLog } from '../core/logging.js';
 import type { Equipment, SimulationState } from '../state.js';
 
@@ -37,16 +38,15 @@ export const isPowered = ({ enabled, outUntil }: Powered): boolean => enabled &&
 export const saysRestored = ({ equipment }: SimulationState, device: PoweredDevice): string =>
   `The ${POWERED_NAMES[device]} has power again${equipment[device].enabled ? '' : ', and is switched off'}`;
 
-/** Gives a device its power back, and logs it. */
-export function restorePower(draft: SimulationState, device: PoweredDevice, source: string): void {
-  delete draft.equipment[device].outUntil;
-  draft.logs.push(createLog(draft.tick, source, 'info', saysRestored(draft, device), { event: 'power-restored', device }));
-}
+/** The tank with a device's power back, told under `source`. */
+export const restorePower = (state: SimulationState, device: PoweredDevice, source: string): Acted => ({
+  ...unmoved(produce(state, (draft) => void delete draft.equipment[device].outUntil)),
+  logs: [createLog(state.tick, source, 'info', saysRestored(state, device), { event: 'power-restored', device })],
+});
 
 /** The tank with every outage ended whose hours are up, as an hour leaves it: whoever comes to it next finds the device running. */
-export const endOutages = (state: SimulationState): SimulationState =>
-  produce(state, (draft) => {
-    for (const device of POWERED_DEVICES) {
-      if ((draft.equipment[device].outUntil ?? Infinity) <= draft.tick) restorePower(draft, device, 'power');
-    }
-  });
+export const endOutages = (state: SimulationState): Acted =>
+  POWERED_DEVICES.filter((device) => (state.equipment[device].outUntil ?? Infinity) <= state.tick).reduce(
+    (tank, device) => andThen(tank, (left) => restorePower(left, device, 'power')),
+    unmoved(state)
+  );

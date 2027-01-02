@@ -2,10 +2,12 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
+import type { DatedFault } from '../../keeper/index.js';
 import { PRESETS } from '../../presets/index.js';
 import type { Recipe } from '../../presets/authoring.js';
+import { ofFood } from '../../simulation/tests/organics.js';
 import { CACHED_RECIPES, SOURCES_STAMP, openGrown, readSaved, save, sourcesStand, stampOf, stampSources } from '../presets/cache.js';
-import { growOne, presetsCommand } from '../presets/command.js';
+import { growOne, presetsCommand, wrongIn } from '../presets/command.js';
 import { drift } from '../presets/drift.js';
 
 const [bare] = PRESETS;
@@ -110,7 +112,7 @@ describe('on a shelf of its own', () => {
     expect(existsSync(join(src, SOURCES_STAMP))).toBe(false);
   });
 
-  it('a check faults a stale stamp and leaves it where it is', () => {
+  it('a check fails a stale stamp and leaves it where it is', () => {
     save(bare!, readSaved('bare')!.state, src);
     write(SOURCES_STAMP, 'stale\n');
     expect(() => presetsCommand(['--check'], src, [bare!])).toThrow(/other sources/);
@@ -143,10 +145,15 @@ describe('drift', () => {
 });
 
 describe('the presets command', () => {
-  it('faults a recipe whose life asks for what its tank refuses, saving or checking', () => {
+  it('fails a recipe whose life asks for what its tank refuses, saving or checking', () => {
     const refusing = { ...bare!, age: 1, life: [{ on: 1, action: { type: 'dose', amountMl: 1000 } } as const] };
-    for (const checking of [false, true]) expect(growOne(refusing, checking).faults).toContainEqual(expect.stringMatching(/^day 1, dose refused/));
+    for (const checking of [false, true]) expect(growOne(refusing, checking).wrong).toContainEqual(expect.stringMatching(/^day 1, dose refused/));
     expect(readSaved('bare')!.state.tick).toBe(0);
+  });
+
+  it('fails a life that took a stock past its bound', () => {
+    const robbed: DatedFault = { tick: 9, resource: 'food', cause: 'auto-feeder', past: ofFood(-1), bound: 'min' };
+    expect(wrongIn({ refusals: [], faults: [robbed] })).toEqual([expect.stringMatching(/^day 1: No 1 g of food there for auto-feeder to take/)]);
   });
 
   it('refuses a flag or a recipe it does not know', () => {

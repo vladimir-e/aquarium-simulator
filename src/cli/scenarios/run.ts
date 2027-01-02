@@ -1,5 +1,5 @@
-import { HOURS_PER_DAY, toFahrenheit, type SimulationState } from '../../simulation/index.js';
-import { SAMPLE_HOUR, dayOf, historyOf, joinHistory, runForward, type History, type Mark, type RunLength, type RunOptions } from '../../keeper/index.js';
+import { HOURS_PER_DAY, faultText, isSameFault, toFahrenheit, type SimulationState } from '../../simulation/index.js';
+import { SAMPLE_HOUR, dayOf, historyOf, joinHistory, runForward, type DatedFault, type History, type Mark, type RunLength, type RunOptions } from '../../keeper/index.js';
 import { round } from '../units.js';
 import { TABLE, gradeReading, tableBands, type Grade, type TableBands, type TableId, type TableReading } from './readings.js';
 import { isWatched } from './schedule-flags.js';
@@ -35,6 +35,8 @@ export interface Kept {
   history: History;
   /** Every chore refused, in the tank's making and in the run. */
   refusals: Mark[];
+  /** What either asked of a stock past its bound. */
+  faults: DatedFault[];
 }
 
 export interface ScenarioResult extends Omit<Kept, 'history'> {
@@ -63,18 +65,43 @@ export function keepTank(
   setup: Setup,
   options: (opened: SimulationState) => RunLength & Pick<RunOptions, 'observe' | 'sampleEvery' | 'sampleAt'>
 ): Kept {
-  const { state: opened, refusals } = openTank(setup);
-  const { state: ended, history } = runForward(opened, { ...options(opened), keeper: keeperOf(setup, opened) });
-  return { opened, ended, history: joinHistory(historyOf(opened), history), refusals: [...refusals, ...history.refusals] };
+  const { state: opened, refusals, faults } = openTank(setup);
+  const run = runForward(opened, { ...options(opened), keeper: keeperOf(setup, opened) });
+  return {
+    opened,
+    ended: run.state,
+    history: joinHistory(historyOf(opened), run.history),
+    refusals: [...refusals, ...run.history.refusals],
+    faults: [...faults, ...run.faults],
+  };
 }
 
-/** A line a chore the tank refused, by the first day it did, on the run's days or the life's where it was still being grown. */
+/** The first of each kind, and how many there were. */
+function firstOfEach<T>(all: readonly T[], isSame: (a: T, b: T) => boolean): { first: T; times: number }[] {
+  const kinds: { first: T; times: number }[] = [];
+  for (const each of all) {
+    const same = kinds.find(({ first }) => isSame(first, each));
+    if (same) same.times++;
+    else kinds.push({ first: each, times: 1 });
+  }
+  return kinds;
+}
+
+/** The day a tick fell on, on the run's days or the life's where the tank was still being grown. */
+const dayIn = (opened: SimulationState, tick: number): string => (tick < opened.tick ? `day ${dayOf(tick)} of its life` : `day ${dayOf(tick - opened.tick)}`);
+
+/** A line a fault, by when it first came. */
+export const faultLines = (faults: readonly DatedFault[], when: (tick: number) => string): string[] =>
+  firstOfEach(faults, isSameFault).map(
+    ({ first, times }) => `${when(first.tick - 1)}: ${faultText(first)}${times > 1 ? `, the first of ${times} times` : ''}`
+  );
+
+export const faultsTold = (label: string, { opened, faults }: Pick<Kept, 'opened' | 'faults'>): string[] =>
+  faultLines(faults, (tick) => `${label}, ${dayIn(opened, tick)}`);
+
+/** A line a chore the tank refused, by the first day it did. */
 export function refusalsOf(label: string, { opened, refusals }: Pick<Kept, 'opened' | 'refusals'>): string[] {
-  const first = refusals.filter(({ type }, i) => refusals.findIndex((other) => other.type === type) === i);
-  return first.map(({ tick, type, message }) => {
-    const when = tick < opened.tick ? `day ${dayOf(tick)} of its life` : `day ${dayOf(tick - opened.tick)}`;
-    return `${label}, ${when}: ${type} refused: ${message}`;
-  });
+  return firstOfEach(refusals, (a, b) => a.type === b.type).map(({ first: { tick, type, message } }) => `${label}, ${dayIn(opened, tick)}: ${type} refused: ${message}`);
 }
 
 /** The tick a run's day is read at, or any other hour of it. */
@@ -87,7 +114,7 @@ export function runScenario(setup: Setup, options: ScenarioOptions): ScenarioRes
     traceDay === undefined ? [] : Array.from({ length: HOURS_PER_DAY }, (_, hour) => tickOf(opened, traceDay, hour));
 
   const bands = new Map<number, TableBands>();
-  const { opened, ended, history, refusals } = keepTank(setup, (tank) => {
+  const { opened, ended, history, refusals, faults } = keepTank(setup, (tank) => {
     const readTicks = marks.map((day) => tickOf(tank, day));
     const traceTicks = traceTicksOf(tank);
     return {
@@ -105,8 +132,8 @@ export function runScenario(setup: Setup, options: ScenarioOptions): ScenarioRes
   const cellsOf = (reading: TableReading<TableId>): Cell[] => {
     const { id, digits } = reading;
     const shown = (value: number): number => reading.shown?.(value, opened.tank.capacity) ?? value;
-    const start = readings[reading.diedOf ?? id][0]!;
-    const before = reading.diedOf === undefined ? 0 : readings[id][0]!;
+    const start = readings[reading.countedFrom ?? id][0]!;
+    const before = reading.countedFrom === undefined ? 0 : readings[id][0]!;
     return marks.map((day, i) => {
       const recorded = readings[id][columns[i]!] ?? (reading.extinct && start !== null ? 0 : null);
       const value = recorded === null ? null : round(shown(recorded - before), digits);
@@ -144,5 +171,6 @@ export function runScenario(setup: Setup, options: ScenarioOptions): ScenarioRes
       };
     }),
     refusals,
+    faults,
   };
 }

@@ -4,7 +4,6 @@ import { produce } from 'immer';
 import {
   calculateCo2Injection,
   co2GeneratorUpdate,
-  applyCo2GeneratorStateChange,
   CO2_MASS_RATE,
   BUBBLE_RATE_OPTIONS,
 } from './co2-generator.js';
@@ -54,9 +53,8 @@ describe('calculateCo2Injection', () => {
 
 describe('co2GeneratorUpdate', () => {
   it('injects its rate into the water as one active effect while scheduled', () => {
-    const { effects, isOn } = co2GeneratorUpdate(tank({ bubbleRate: 2 }));
+    const effects = co2GeneratorUpdate(tank({ bubbleRate: 2 }));
 
-    expect(isOn).toBe(true);
     expect(effects).toEqual([
       expect.objectContaining({
         resource: 'co2',
@@ -72,14 +70,14 @@ describe('co2GeneratorUpdate', () => {
       draft.resources.water = 50;
     });
 
-    expect(deltaOf(co2GeneratorUpdate(evaporated).effects[0])).toBe(
-      deltaOf(co2GeneratorUpdate(state).effects[0]) * 2
+    expect(deltaOf(co2GeneratorUpdate(evaporated)[0])).toBe(
+      deltaOf(co2GeneratorUpdate(state)[0]) * 2
     );
   });
 
   it('runs from the start hour up to, not including, the end hour', () => {
     const at = (tick: number): boolean =>
-      co2GeneratorUpdate(tank({ schedule: { startHour: 7, duration: 12 } }, { tick })).isOn;
+      co2GeneratorUpdate(tank({ schedule: { startHour: 7, duration: 12 } }, { tick })).length > 0;
 
     expect(at(6)).toBe(false);
     expect(at(7)).toBe(true);
@@ -90,7 +88,7 @@ describe('co2GeneratorUpdate', () => {
 
   it('wraps a schedule across midnight', () => {
     const at = (tick: number): boolean =>
-      co2GeneratorUpdate(tank({ schedule: { startHour: 22, duration: 6 } }, { tick })).isOn;
+      co2GeneratorUpdate(tank({ schedule: { startHour: 22, duration: 6 } }, { tick })).length > 0;
 
     expect(at(23)).toBe(true);
     expect(at(2)).toBe(true);
@@ -98,24 +96,8 @@ describe('co2GeneratorUpdate', () => {
   });
 
   it('does nothing when disabled', () => {
-    const { effects, isOn } = co2GeneratorUpdate(tank({ enabled: false }));
+    const effects = co2GeneratorUpdate(tank({ enabled: false }));
 
-    expect(isOn).toBe(false);
     expect(effects).toHaveLength(0);
-  });
-});
-
-describe('applyCo2GeneratorStateChange', () => {
-  it('flips isOn without touching the rest or the original', () => {
-    const state = tank({ isOn: false, bubbleRate: 2.5 });
-    const next = applyCo2GeneratorStateChange(state, true);
-
-    expect(next.equipment.co2Generator).toEqual({ ...state.equipment.co2Generator, isOn: true });
-    expect(state.equipment.co2Generator.isOn).toBe(false);
-  });
-
-  it('returns the same state when nothing changes', () => {
-    const state = tank({ isOn: true });
-    expect(applyCo2GeneratorStateChange(state, true)).toBe(state);
   });
 });

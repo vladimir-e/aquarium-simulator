@@ -24,7 +24,7 @@ import { monodFactor } from '../core/kinetics.js';
 import { createSimulation } from '../create-simulation.js';
 import { parHoursToDli } from '../equipment/light.js';
 import { bloomParams, plantParams } from '../flora/params.js';
-import { toleranceFactor } from '../livestock/lethal.js';
+import { toleranceFactor } from './vitality.js';
 import { lightAtHeight, unitOf, type CanopyLight, type FloorLight } from '../plants/canopy.js';
 import { PLANT_SPECIES_DATA, getCo2HalfSaturation, plantTraits, type PlantSpecies } from '../plants/species.js';
 import { emptyOf, getGhMass, getKhMass, getMassFromPpm } from '../resources/index.js';

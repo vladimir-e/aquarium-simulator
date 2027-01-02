@@ -5,7 +5,10 @@ import {
   eFoldsPast,
   eFoldsUnder,
   hardened,
+  HARDY_TOLERANCE,
+  toleranceFactor,
   shortfall,
+  worstHarm,
   type VitalityFactor,
   type VitalityInput,
 } from './vitality.js';
@@ -21,6 +24,15 @@ function benefit(key: string, amount: number, label = key): VitalityFactor {
 function input(partial: Partial<VitalityInput> & Pick<VitalityInput, 'condition'>): VitalityInput {
   return { stressors: [], benefits: [], healed: 0, ...partial };
 }
+
+it('names the harm that did the most of an hour’s damage, the first of two alike, and its condition where there was none', () => {
+  const worst = (...amounts: number[]): string =>
+    worstHarm(computeVitality(input({ stressors: amounts.map((amount, i) => stressor(`harm-${i}`, amount)), condition: 50 })));
+  expect(worst(0.1, 0.4, 0.3)).toBe('harm-1');
+  expect(worst(0.1, 0.4, 0.4)).toBe('harm-1');
+  expect(worst(0, 0)).toBe('condition');
+  expect(worst()).toBe('condition');
+});
 
 describe('computeVitality', () => {
   it('subtracts stressors as charged and adds the repair healed, the benefits earning their share of the deficit', () => {
@@ -85,6 +97,14 @@ describe('computeVitality', () => {
     expect(result.breakdown.benefits.map((f) => f.key)).toEqual(['c']);
     expect(result.breakdown.damageRate).toBe(1);
     expect(result.breakdown.benefitRate).toBeCloseTo(0.6, 12);
+  });
+});
+
+describe('toleranceFactor', () => {
+  it('runs from the edge itself at hardiness 0 to the hardy span at 1', () => {
+    expect(toleranceFactor(0)).toBe(1);
+    expect(toleranceFactor(1)).toBe(HARDY_TOLERANCE);
+    expect(toleranceFactor(0.8)).toBeGreaterThan(toleranceFactor(0.5));
   });
 });
 

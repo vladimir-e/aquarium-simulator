@@ -1,18 +1,12 @@
-/**
- * Trim plants action - reduces plant size, either a single plant (when `plantId` is set)
- * or every plant above `targetSize` in bulk — of one family when `familyId` is set.
- */
-
 import { produce } from 'immer';
 import type { Plant, SimulationState } from '../state.js';
 import { PLANT_SPECIES_DATA } from '../plants/species.js';
-import { unmoved } from '../core/acts.js';
-import { createLog } from '../core/logging.js';
+import { unmoved } from '../core/effects.js';
 import { isPlantableSize, MIN_PLANTABLE_SIZE } from '../plants/create-plant.js';
 import { sizeOf } from '../plants/canopy.js';
 import { scaleFlora } from '../systems/flora-budget.js';
-import { done, idle, refused } from './result.js';
-import type { ActionResult, TrimPlantsAction } from './types.js';
+import { done, idle, refused, userLine } from './result.js';
+import type { Handled, TrimPlantsAction } from './types.js';
 
 type TrimScope = Omit<TrimPlantsAction, 'type'>;
 
@@ -29,15 +23,11 @@ export function canTrimPlants(state: SimulationState, scope: TrimScope): boolean
 }
 
 /**
- * Trim plants action.
- *
- * If `action.plantId` is set, trims only that plant down to `targetSize` (no-op if
- * the plant is missing or already at/below target). Otherwise, reduces every plant
- * above `targetSize` to the target — every plant of `action.familyId` when that is
- * set. Trimmed material exits the system, its reserve and stores with it — the
- * waste pool is untouched. A target under `MIN_PLANTABLE_SIZE` is refused.
+ * Cuts one plant down to `targetSize`, or every plant over it, of one family
+ * where `familyId` names it. What is cut leaves the tank, its reserve and stores
+ * with it, and none of it is waste.
  */
-export function trimPlants(state: SimulationState, action: TrimPlantsAction): ActionResult {
+export function trimPlants(state: SimulationState, action: TrimPlantsAction): Handled {
   const { targetSize, plantId, familyId } = action;
 
   if (!isPlantableSize(targetSize)) {
@@ -54,7 +44,7 @@ function trimTo(plant: Plant, targetSize: number): void {
   plant.budget = scaleFlora(plant.budget, targetSize / sizeOf(plant));
 }
 
-function trimBulk(state: SimulationState, targetSize: number, familyId?: string): ActionResult {
+function trimBulk(state: SimulationState, targetSize: number, familyId?: string): Handled {
   const trims = cuts({ targetSize, familyId });
   const plantsToTrim = state.plants.filter(trims);
   if (plantsToTrim.length === 0) {
@@ -70,24 +60,17 @@ function trimBulk(state: SimulationState, targetSize: number, familyId?: string)
     for (const plant of draft.plants) {
       if (trims(plant)) trimTo(plant, targetSize);
     }
-    draft.logs.push(
-      createLog(
-        draft.tick,
-        'user',
-        'info',
-        `Trimmed ${plantsToTrim.length} plant(s) to ${targetSize}% (${totalTrimmed.toFixed(0)}% total removed)`
-      )
-    );
   });
 
-  return done(unmoved(newState), `Trimmed ${plantsToTrim.length} plant(s) to ${targetSize}%`);
+  const message = `Trimmed ${plantsToTrim.length} plant(s) to ${targetSize}%`;
+  return done(unmoved(newState), message, [userLine(state, `${message} (${totalTrimmed.toFixed(0)}% total removed)`)]);
 }
 
 function trimSingle(
   state: SimulationState,
   targetSize: number,
   plantId: string
-): ActionResult {
+): Handled {
   const plant = state.plants.find((p) => p.id === plantId);
   if (!plant) {
     return refused(state, `Plant not found`);
@@ -102,18 +85,10 @@ function trimSingle(
 
   const newState = produce(state, (draft) => {
     const target = draft.plants.find((p) => p.id === plantId);
-    // Guarded above; the find on the draft cannot realistically miss, but be defensive.
     if (!target) return;
     trimTo(target, targetSize);
-    draft.logs.push(
-      createLog(
-        draft.tick,
-        'user',
-        'info',
-        `Trimmed ${speciesName} to ${targetSize}% (${removed.toFixed(0)}% removed)`
-      )
-    );
   });
 
-  return done(unmoved(newState), `Trimmed ${speciesName} to ${targetSize}% (${removed.toFixed(0)}% removed)`);
+  const message = `Trimmed ${speciesName} to ${targetSize}% (${removed.toFixed(0)}% removed)`;
+  return done(unmoved(newState), message, [userLine(state, message)]);
 }

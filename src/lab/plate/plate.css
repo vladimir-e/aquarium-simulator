@@ -154,6 +154,8 @@
   position: absolute;
   left: 28px;
   top: 74px;
+  display: flex;
+  flex-direction: column;
   width: 252px;
 }
 

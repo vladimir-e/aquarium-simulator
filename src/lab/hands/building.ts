@@ -48,17 +48,13 @@ function freeId(items: readonly { id: string }[]): string {
 /** This tank's fittings on a new one. The engine makes tanks empty, so nothing that lives or is dissolved comes along. */
 function refit({ equipment, environment, resources, rng }: SimulationState, gallons: number): SimulationState {
   const tankCapacity = gallons * LITERS_PER_GALLON;
-  const { filter, substrate, hardscape, autoDoser, heater, co2Generator, ...rest } = equipment;
+  const { substrate, hardscape, ...devices } = equipment;
   return createSimulation(
     {
-      ...rest,
+      ...devices,
       ...environment,
       tankCapacity,
       initialTemperature: resources.temperature,
-      heater: { ...heater, isOn: false },
-      co2Generator: { ...co2Generator, isOn: false },
-      autoDoser: { ...autoDoser, dosedToday: false },
-      filter: { enabled: filter.enabled, type: filter.type },
       substrate: { type: substrate.type },
       hardscape: { items: hardscape.items.slice(0, calculateHardscapeSlots(tankCapacity)) },
     },

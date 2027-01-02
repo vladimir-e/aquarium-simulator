@@ -42,7 +42,7 @@ describe('feed action', () => {
     const state = createSimulation({ tankCapacity: 100 });
     const result = feed(state, { type: 'feed', amount: 0.5 });
 
-    const feedLog = result.state.logs.find(
+    const feedLog = result.logs.find(
       (log) => log.source === 'user' && log.message.includes('Fed')
     );
     expect(feedLog).toBeDefined();

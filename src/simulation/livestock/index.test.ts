@@ -115,7 +115,7 @@ describe('the livestock’s hour', () => {
     const result = livestockHour(state);
 
     expect(result.state.fish).toHaveLength(0);
-    expect(result.state.logs.filter((l) => l.event === 'fish-died')).toHaveLength(1);
+    expect(result.logs.filter((l) => l.event === 'fish-died')).toHaveLength(1);
     expect(effectOf(result, 'carrion', 'fish-death')).toBeGreaterThan(0);
   });
 });

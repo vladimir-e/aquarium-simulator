@@ -7,12 +7,14 @@
 export { createSimulation, type SimulationConfig } from './create-simulation.js';
 export { STATE_VERSION } from './state.js';
 export { floorPar, tankConditions } from './conditions.js';
-export { raiseAlerts, runHour, tick, type Hour } from './tick.js';
+export { runHour, tick, type Hour } from './tick.js';
 export { HOURS_PER_DAY, getHourOfDay } from './core/clock.js';
 
 // Acts, and the checks made before them
 export { applyAction } from './actions/index.js';
-export { andThen, unmoved, type Acted } from './core/acts.js';
+export { DEVICES, ROOM, TAP, type Dial } from './actions/dials.js';
+export { andThen, faultText, unmoved, type Acted } from './core/effects.js';
+export { isSameFault } from './core/tank-log.js';
 export { canDose, MAX_DOSE_ML } from './actions/dose.js';
 export { canRootTab, MAX_ROOT_TABS } from './actions/root-tab.js';
 export { canAddPlant, checkPlantFootprint } from './actions/plant-management.js';
@@ -77,7 +79,7 @@ export { getDgh, getDkh, getGhMass, getKhMass, getMassFromPpm, getPpm, kitDkh } 
 export { guildIn, guildPopulation, kindPopulation, stockHeld } from './resources/index.js';
 export { calciteSaturation, getPh, inorganicCarbon, usableCarbon } from './core/carbonate.js';
 export { freeAmmoniaPpm, unionizedAmmoniaFraction } from './core/acid-base.js';
-export { nitrifyAtRest, nitrifyTank } from './systems/nitrogen-cycle.js';
+export { nitrifyAtRest, nitrifyTank } from './systems/microbes.js';
 export { SECOND_STEP } from './systems/nitrifier-pace.js';
 export { lostShare, poolShares } from './systems/decomposition.js';
 export { calculateEvaporationRatePerDay } from './systems/evaporation.js';
@@ -101,8 +103,7 @@ export { droopLimits, fillAtDroop, scaleFlora, storeFill, storeGap } from './sys
 export { mapNutrients } from './core/nutrients.js';
 export { formShares, nutrientsIn, plantFeeder, poolDraws, tankPools } from './systems/nutrients.js';
 export { plantFixer } from './systems/photosynthesis.js';
-export { bloomCoverage } from './algae/habitat.js';
-export { bloomShows } from './alerts/bloom.js';
+export { bloomCoverage, bloomShows } from './algae/habitat.js';
 
 // Figures off a tank: fish and colonies
 export { countFry, fishLength, fishLifeStage, fishMass, fishParams, fishSize, frySize, worthInFish } from './systems/fish-body.js';
@@ -112,7 +113,7 @@ export { wellFed } from './systems/reserve.js';
 export { dayOfFood, gutCapacity } from './systems/digestion.js';
 export { fishPaceIn } from './systems/metabolism.js';
 export { fishHardiness, oxygenEdge, toxinEdges } from './livestock/tolerance.js';
-export { toleranceFactor } from './livestock/lethal.js';
+export { toleranceFactor } from './systems/vitality.js';
 export { preyVulnerability } from './systems/predation.js';
 export { clutchesWithMothers } from './systems/clutch.js';
 export { colonyHabitat, colonyMass, habitatFill, headCount } from './livestock/colonies/body.js';
@@ -154,7 +155,7 @@ export type { AutoFeeder } from './equipment/auto-feeder.js';
 export type { Substrate, SubstrateType } from './equipment/substrate.js';
 export type { Hardscape, HardscapeItem, HardscapeItemSpec, HardscapeType } from './equipment/hardscape.js';
 export type { DailySchedule } from './core/schedule.js';
-export type { Deaths, Mortal } from './core/deaths.js';
+export type { Death, DeathCause, Deaths, Harm, Mortal } from './core/deaths.js';
 export type { RngState } from './core/rng.js';
 export type { Organics } from './core/organics.js';
 export type { DebState } from './systems/deb.js';
@@ -170,9 +171,7 @@ export type {
   AddFishAction,
   AddPlantAction,
   CutPowerAction,
-  DeviceId,
   DeviceSet,
-  DeviceSettings,
   DoseAction,
   DoseAmmoniaAction,
   FeedAction,
@@ -192,12 +191,14 @@ export type {
   ScrubAlgaeAction,
   SellFryAction,
   SetDeviceAction,
+  SetLogLimitAction,
   SetRoomAction,
   SetTapAction,
   TopOffAction,
   TrimPlantsAction,
   WaterChangeAction,
 } from './actions/types.js';
+export type { DeviceId, DeviceSettings } from './actions/dials.js';
 export type { PlantFootprintResult } from './actions/plant-management.js';
 export type { FishCapacityResult } from './actions/fish-management.js';
 
@@ -210,7 +211,7 @@ export type { Nutrient, NutrientForm, NutrientVector } from './core/nutrients.js
 export type { Toxin, ToxinVector } from './livestock/toxins.js';
 export type { Nitrifier, OrganicPool, OrganicStock, StockKey } from './resources/index.js';
 export type { Cause, Caused, LoneCause, PartOf } from './core/causes.js';
-export type { Effect } from './core/effects.js';
+export type { Effect, Fault } from './core/effects.js';
 
 // Types: what an hour reads back
 export type { Conditions, TankLight } from './conditions.js';

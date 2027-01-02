@@ -9,6 +9,7 @@ import { fittedTo } from '../hands/fitted.js';
 import { findingOf, type Finding as Found } from '../lenses/finding.js';
 import { lensOf, type LensId } from '../lenses/lenses.js';
 import { useHeld, useStill } from '../page/held.js';
+import { FaultLine, FaultPanel } from '../page/Fault.js';
 import { Index } from '../page/Index.js';
 import { Page } from '../page/Page.js';
 import { headOf, isSpecies, placeOf, placeOfLeader, type Place } from '../page/places.js';
@@ -22,7 +23,7 @@ import { useLab } from '../tank/context.js';
 import { clockTime } from '../figures.js';
 import { showsNight } from '../tank/lab.js';
 import { freshTank } from '../grow/fresh.js';
-import { handled } from '../tank/tank.js';
+import { layHand, type Laid } from '../tank/tank.js';
 import type { LabTank, Reach } from '../terms.js';
 import { ActBand } from './ActBand.js';
 import { Bar } from './Bar.js';
@@ -80,7 +81,7 @@ function useFollowed(tank: LabTank): { lens: LensId; finding: Found } {
 
 /** The large tank with its systems under it; and gone in at the place `asked` for, the same tank in the corner with the page beside it. An act is done on the large one, whichever it was asked for from. */
 export function Plate({ id, asked }: { id: PresetId; asked: Place | null }): ReactElement {
-  const { pause, show, act, reach: hold } = useLab((lab) => lab);
+  const { pause, show, act, dismiss, reach: hold } = useLab((lab) => lab);
   const kept = useLab((lab) => lab.tanks[id]);
   const band = useLab((lab) => lab.band);
   const opening = useLab(({ running }) => running?.kind === 'open');
@@ -99,7 +100,8 @@ export function Plate({ id, asked }: { id: PresetId; asked: Place | null }): Rea
   const { lens, finding } = useFollowed(tank);
   const ready = !opening;
   const reach = band?.shows === 'act' ? band.reach : null;
-  const after = useMemo(() => (reach ? handled(tank, reach) : tank), [tank, reach]);
+  const laid = useMemo((): Laid => (reach ? layHand(tank, reach) : { after: tank, faults: [] }), [tank, reach]);
+  const { after } = laid;
   const change = reach?.hand === 'waterChange' ? (reach.settings as WaterChange) : null;
   const line = useMemo((): WaterChange | null => {
     if (change) return change;
@@ -126,7 +128,7 @@ export function Plate({ id, asked }: { id: PresetId; asked: Place | null }): Rea
     return (): void => window.removeEventListener('keydown', leave);
   }, [band, isIn, show, goOut]);
 
-  const { state } = change ? tank : after;
+  const { state, hour } = change ? tank : after;
   const shot = useMemo(() => plateShot(state.tank.capacity), [state.tank.capacity]);
   const fitted = useMemo(() => fittedTo(id, tank), [id, tank]);
   const dark = nightShows && isPowered(state.equipment.light) && !lampLit({ ...state, tick: tank.state.tick });
@@ -134,10 +136,10 @@ export function Plate({ id, asked }: { id: PresetId; asked: Place | null }): Rea
   const measure = useMeasure();
   const ringed = isIn && at !== null && isSpecies(at) ? at : null;
   const picture = useMemo(
-    () => (reach || ringed ? null : pictureOf({ lens: lensOf(lens), tank, scene: layScene(tank.state, fitted), shot, room: isIn ? CORNER_ROOM : ROOM, measure })),
+    () => (reach || ringed ? null : pictureOf({ lens: lensOf(lens), tank, scene: layScene(tank.state, fitted, tank.hour), shot, room: isIn ? CORNER_ROOM : ROOM, measure })),
     [reach, ringed, lens, tank, fitted, shot, isIn, measure]
   );
-  const over = useMemo(() => (ringed ? ringer(ringed, layScene(tank.state, fitted), CORNER_SCALE) : picture && painter(picture)), [ringed, tank, fitted, picture]);
+  const over = useMemo(() => (ringed ? ringer(ringed, layScene(tank.state, fitted, tank.hour), CORNER_SCALE) : picture && painter(picture)), [ringed, tank, fitted, picture]);
   const glasses = { large: useHeld<Picture | null>(isIn ? null : picture, !isIn), corner: useHeld<Picture | null>(isIn ? picture : null, isIn) };
 
   const seen = useHeld({ tank, lens, finding }, !isIn);
@@ -155,14 +157,15 @@ export function Plate({ id, asked }: { id: PresetId; asked: Place | null }): Rea
   const read = useDeferredValue(useStill(useHeld(tank, isIn), isMoving));
   const goAt = useCallback((there: Place): void => goIn(there), [goIn]);
   const onAct = useCallback((asked: Reach, from: Place): void => hold(asked, isSpecies(from) ? conditionGauge(tank.state, from) : gaugeOf(from)), [hold, tank.state]);
+  const faultsLead = { tank, onGo: goAt, onDismiss: (): void => dismiss(id) };
   const glassOf = { onVessel: (gauge: GaugeId): void => goIn(placeOf(gauge, tank.state)), onLeader: (leader: PlacedLeader): void => goIn(placeOfLeader(leader)) };
 
   return (
-    <main ref={main} tabIndex={-1} className="plate" data-in={isIn || undefined} data-left={(place !== null && band !== null) || undefined} data-night={dark || undefined} data-band={band?.shows}>
+    <main ref={main} tabIndex={-1} className="plate" data-in={isIn || undefined} data-left={(place !== null && band !== null) || undefined} data-night={dark || undefined} data-band={band?.shows} data-fault={tank.faults.length > 0 || undefined}>
       <div className="backdrop day" />
       <div className="backdrop night" />
       <div className="camera" onClick={isIn ? ({ target }): void => void ((target as HTMLElement).closest('[role=button]') ?? goOut()) : undefined}>
-        <TankView state={state} fitted={fitted} shot={shot} {...PICTURE} footing="bench" dark={dark} {...(over && { over })} {...(!isIn && !band && ready && { onPick: goAt })} label={NAMES[id]} />
+        <TankView state={state} fitted={fitted} hour={hour} shot={shot} {...PICTURE} footing="bench" dark={dark} {...(over && { over })} {...(!isIn && !band && ready && { onPick: goAt })} label={NAMES[id]} />
         <div className="large">{glasses.large && <LensGlass picture={glasses.large} name={lensOf(seen.lens).name} {...glassOf} />}</div>
         <div className="corner">{glasses.corner && <LensGlass picture={glasses.corner} name={lensOf(lens).name} isBare scale={CORNER_ROOM.scale} {...glassOf} />}</div>
       </div>
@@ -181,7 +184,7 @@ export function Plate({ id, asked }: { id: PresetId; asked: Place | null }): Rea
         </p>
       )}
       <div className="finding">
-        {!failed && !change && <Finding finding={seen.finding} into={lensOf(seen.finding.lens ?? seen.lens).name} onGo={() => goIn(placeOfFinding(seen.finding))} />}
+        {!failed && !change && <Finding finding={seen.finding} into={lensOf(seen.finding.lens ?? seen.lens).name} isBrief={tank.faults.length > 0} onGo={() => goIn(placeOfFinding(seen.finding))} />}
         {failed && !change && (
           <div role="alert">
             <h1>Time stopped here</h1>
@@ -198,8 +201,9 @@ export function Plate({ id, asked }: { id: PresetId; asked: Place | null }): Rea
             </p>
           </>
         )}
+        <FaultPanel {...faultsLead} />
       </div>
-      {reach && <ActBand key={reach.hand} tank={tank} after={after} reach={reach} heldFor={band?.shows === 'act' ? band.gauge : undefined} onAct={() => act(id, reach)} />}
+      {reach && <ActBand key={reach.hand} tank={tank} laid={laid} reach={reach} heldFor={band?.shows === 'act' ? band.gauge : undefined} onAct={() => act(id, reach)} />}
       {band?.shows === 'verbs' && <VerbsBand id={id} tank={tank} />}
       {band?.shows === 'devices' && <DevicesBand id={id} tank={tank} />}
       {band?.shows === 'keeper' && <KeeperBand id={id} tank={tank} />}
@@ -213,6 +217,7 @@ export function Plate({ id, asked }: { id: PresetId; asked: Place | null }): Rea
         </div>
       )}
       {(isIn || isLaidOut) && <Index tank={read} lens={lens} at={at} onGo={goIn} />}
+      {isIn && <FaultLine {...faultsLead} at={at} />}
       {isLaidOut && (
         <Page ref={page} tank={read} isAway={isAway} isOpen={isIn && !isMoving} isRunning={isRunning} opensAt={at} opensAtHead={isAtHead} onReach={onReach} onGo={goAt} onAct={onAct} />
       )}

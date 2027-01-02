@@ -90,5 +90,5 @@ export function save(recipe: Recipe, state: SimulationState, src = SRC): number 
 /** A recipe's tank off its saved file, or grown now where the recipe or the engine is not the one it was saved for. */
 export function openGrown(recipe: Recipe, src = SRC): Grown {
   const saved = sourcesStand(src) ? readSaved(recipe.id, src) : undefined;
-  return saved?.stamp === stampOf(recipe) ? { state: saved.state, refusals: [] } : growPreset(recipe);
+  return saved?.stamp === stampOf(recipe) ? { state: saved.state, refusals: [], faults: [] } : growPreset(recipe);
 }

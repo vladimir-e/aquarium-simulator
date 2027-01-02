@@ -77,7 +77,7 @@ describe('openPreset', () => {
   it('the day after the community tank opens is an ordinary one, its water next changed a week after the last', () => {
     const { state, keeper } = openPreset('community');
     const changed = (days: number): boolean =>
-      run(state, keeper, days).logs.some(({ message }) => message.includes('ater change'));
+      runForward(state, { keeper, days }).history.chores.some(({ type }) => type === 'waterChange');
     expect([changed(1), changed(6), changed(7)]).toEqual([false, false, true]);
   });
 

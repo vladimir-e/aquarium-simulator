@@ -1,9 +1,9 @@
 import { passHour, type BeforeHour, type PassedHour } from '../readings/index.js';
-import { HOURS_PER_DAY, andThen, unmoved, type ActionResult, type DeviceSet, type LogEntry, type PowerChange, type SimulationState } from '../simulation/index.js';
+import { HOURS_PER_DAY, andThen, unmoved, type ActionResult, type DeviceSet, type Fault, type LogEntry, type PowerChange, type SimulationState } from '../simulation/index.js';
 import { doChore } from './chores.js';
 import { emptyHistory, sampleInto, type History, type Mark } from './history.js';
 import { KEEPER_HOUR, isDue, type Chore, type Keeper } from './schedule.js';
-import { tally } from './tallies.js';
+import { addTallies, tally } from './tallies.js';
 
 /** Mid-afternoon, lights on — when a keeper reaches for the test kit, before the day's chores. */
 export const SAMPLE_HOUR = 14;
@@ -17,7 +17,7 @@ export type RunLength = { days: number; untilTick?: never } | { untilTick: numbe
 
 export type RunOptions = RunLength & {
   keeper: Keeper;
-  /** Called with every hour of the run as it passes: the tank before and after it, what moved, and the chores done ahead of it. */
+  /** Called with every hour of the run as it passes: the tank before and after it, what moved, the lines written, and the chores done ahead of it. */
   observe?: (hour: TendedHour) => void;
   /** Hours between the samples the history takes, whole and 1 or more; once a day when left out. `SAMPLE_HOUR` is always among them where the day divides evenly. */
   sampleEvery?: number;
@@ -25,14 +25,19 @@ export type RunOptions = RunLength & {
   sampleAt?: Iterable<number>;
 };
 
+/** What a chore or the hour it was done before asked of a stock past its bound, and the tick that hour ended on. */
+export type DatedFault = Fault & { tick: number };
+
 export interface Run {
   state: SimulationState;
   history: History;
+  /** Every fault of the run, none in a sound one. */
+  faults: DatedFault[];
 }
 
-/** What an act did to a device, off the line it logged. */
-function deviceChange(entry: LogEntry | undefined): DeviceSet | PowerChange | undefined {
-  switch (entry?.event) {
+/** What a line of the log says was done to a device. */
+function deviceChange(entry: LogEntry): DeviceSet | PowerChange | undefined {
+  switch (entry.event) {
     case 'device-set':
       return { event: entry.event, device: entry.device, changes: entry.changes } as DeviceSet;
     case 'power-cut':
@@ -64,7 +69,7 @@ export function openKeeper(
       if (!isDue(entry, state.tick, hour)) continue;
       const { action } = entry;
       const result = doChore(state, action);
-      const set = deviceChange(result.state.logs.slice(state.logs.length).at(-1));
+      const set = result.logs.map(deviceChange).find((change) => change !== undefined);
       const mark: Mark = { tick: state.tick, type: action.type, message: result.message, ...(set && { set }) };
       if (result.outcome !== 'idle') onChore(mark, result);
       tended = andThen(tended, () => result);
@@ -85,6 +90,7 @@ export function runForward(start: SimulationState, options: RunOptions): Run {
   const end = options.days === undefined ? options.untilTick : start.tick + options.days * HOURS_PER_DAY;
   const asked = new Set(options.sampleAt);
   const history = emptyHistory();
+  const faults: DatedFault[] = [];
   let chores: TendedHour['chores'] = [];
   const tend = openKeeper(keeper, (mark, { outcome, transfers }) => {
     if (outcome === 'refused') {
@@ -99,10 +105,11 @@ export function runForward(start: SimulationState, options: RunOptions): Run {
   while (state.tick < end) {
     chores = [];
     const hour = passHour(state, tend);
+    history.tallies = addTallies(history.tallies, tally(state, hour.after, hour.logs));
     state = hour.after;
+    faults.push(...hour.faults.map((fault) => ({ ...fault, tick: state.tick })));
     observe?.({ ...hour, chores });
     if (state.tick % sampleEvery === SAMPLE_HOUR % sampleEvery || asked.has(state.tick)) sampleInto(history, state);
   }
-  history.tallies = tally(start, state);
-  return { state, history };
+  return { state, history, faults };
 }

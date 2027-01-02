@@ -1,9 +1,9 @@
-import type { Acted } from '../core/acts.js';
-import type { Environment, Equipment, SimulationState } from '../state.js';
+import type { Acted } from '../core/effects.js';
+import type { DeviceId, DeviceSettings, RoomSettings, TapSettings } from './dials.js';
+import type { SimulationState } from '../state.js';
 import type { HardscapeItemSpec } from '../equipment/hardscape.js';
 import type { PoweredDevice } from '../equipment/power.js';
 import type { SubstrateType } from '../equipment/substrate.js';
-import type { KeptIn } from '../resources/index.js';
 import type { PlantSpecies } from '../plants/species.js';
 import type { FishSex, FishSpecies } from '../livestock/species.js';
 import type { ColonySpecies } from '../livestock/colonies/species.js';
@@ -38,7 +38,8 @@ export type ActionType =
   | 'placeHardscape'
   | 'liftHardscape'
   | 'resetHardscape'
-  | 'layBed';
+  | 'layBed'
+  | 'setLogLimit';
 
 export interface BaseAction {
   type: ActionType;
@@ -165,15 +166,6 @@ export interface RemoveColonyAction extends BaseAction {
   share?: number;
 }
 
-/** Everything fitted to a tank that has settings of its own. The bed and the hardscape are built instead. */
-export type DeviceId = Exclude<keyof Equipment, 'substrate' | 'hardscape'>;
-
-/** What the engine keeps on a device as it runs. */
-type KeptByEngine = 'isOn' | 'dosedToday' | 'outUntil' | keyof KeptIn<'filter'>;
-
-/** What a keeper can set on each device. */
-export type DeviceSettings = { [D in DeviceId]: Omit<Equipment[D], KeptByEngine> };
-
 /** Settings left out stay as they are, on a device, the room and the tap alike. */
 export type SetDeviceAction = {
   [D in DeviceId]: BaseAction & { type: 'setDevice'; device: D; settings: Partial<DeviceSettings[D]> };
@@ -187,14 +179,10 @@ export interface CutPowerAction extends BaseAction {
   hours: number;
 }
 
-export type RoomSettings = Pick<Environment, 'roomTemperature' | 'roomCo2' | 'roomHumidity'>;
-
 export interface SetRoomAction extends BaseAction {
   type: 'setRoom';
   settings: Partial<RoomSettings>;
 }
-
-export type TapSettings = Pick<Environment, 'tapWaterTemperature' | 'tapKh' | 'tapGh'>;
 
 export interface SetTapAction extends BaseAction {
   type: 'setTap';
@@ -220,6 +208,7 @@ export type Alteration =
   | { event: 'tap-set'; changes: Turned<TapSettings>[] }
   | { event: 'hardscape-placed' | 'hardscape-lifted' | 'hardscape-reset'; pieces: HardscapeItemSpec[] }
   | { event: 'bed-laid'; from: SubstrateType; to: SubstrateType }
+  | { event: 'log-limit-set'; from: number | null; to: number | null }
   /** At the KH of the water brought, dKH. The volume taken out is the line's first quantity. */
   | { event: 'water-changed'; tapKh: number };
 
@@ -242,6 +231,12 @@ export interface LayBedAction extends BaseAction {
   type: 'layBed';
   /** The bed laid in place of the one there; `none` leaves bare glass */
   bed: SubstrateType;
+}
+
+export interface SetLogLimitAction extends BaseAction {
+  type: 'setLogLimit';
+  /** Lines the tank keeps of its log, a whole number; `null` keeps every one */
+  limit: number | null;
 }
 
 export type Action =
@@ -270,18 +265,23 @@ export type Action =
   | PlaceHardscapeAction
   | LiftHardscapeAction
   | ResetHardscapeAction
-  | LayBedAction;
+  | LayBedAction
+  | SetLogLimitAction;
 
 /** What came of an action: the tank changed, it stood as asked already, or it would not take it. */
 export type ActionOutcome = 'done' | 'idle' | 'refused';
 
-/**
- * Result of applying an action to simulation state.
- */
-export interface ActionResult extends Acted {
+/** An act as its own module leaves it, its lines still to be put on the tank's log. */
+export interface Handled extends Acted {
   outcome: ActionOutcome;
   /** The tank after it; the very state handed in unless the outcome is `done` */
   state: SimulationState;
   /** Human-readable message describing what happened */
   message: string;
 }
+
+/**
+ * Result of applying an action to simulation state: its lines on the tank's log,
+ * and any fault's after them.
+ */
+export type ActionResult = Handled;

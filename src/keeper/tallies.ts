@@ -20,10 +20,10 @@ const isAlert = ({ severity, event }: LogEntry): boolean => severity === 'warnin
 
 const died = ({ deaths }: SimulationState): number => Object.values(deaths).reduce((sum, { count }) => sum + count, 0);
 
-/** A run from the tank it started on to the one it left: its deaths off the state, the rest off the lines it logged on the way. */
-export function tally(start: SimulationState, end: SimulationState): Tallies {
+/** A run from the tank it started on to the one it left: its deaths off the state, the rest off the lines written on the way. */
+export function tally(start: SimulationState, end: SimulationState, logs: readonly LogEntry[]): Tallies {
   const tallies: Tallies = { ...NO_TALLIES, hours: end.tick - start.tick, deaths: died(end) - died(start) };
-  for (const log of end.logs.slice(start.logs.length)) {
+  for (const log of logs) {
     const { event, count = 1 } = log;
     if (event === 'fry-born' || event === 'eggs-hatched' || event === 'plant-propagated') tallies.births += count;
     else if (event === 'water-changed') {

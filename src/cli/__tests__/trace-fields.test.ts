@@ -4,7 +4,7 @@ import { READING_IDS } from '../../readings/index.js';
 import { renderTrace, TRACE_FIELDS } from '../format.js';
 import { carrySession, createSession } from '../session.js';
 
-const { history } = carrySession(createSession(createSimulation({ tankCapacity: 40 })), 48);
+const { history } = carrySession(createSession(createSimulation({ tankCapacity: 40 })), 48).session;
 
 describe('a trace', () => {
   it('offers the tick and every reading the history records', () => {

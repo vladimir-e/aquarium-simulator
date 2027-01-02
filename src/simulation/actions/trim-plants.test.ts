@@ -45,9 +45,9 @@ describe('trimPlants — every plant', () => {
   it('logs the count, the target and the total removed', () => {
     const state = tankWith(100, 80);
     const result = trimPlants(state, { type: 'trimPlants', targetSize: 50 });
-    const log = result.state.logs.at(-1)!;
+    const log = result.logs.at(-1)!;
 
-    expect(result.state.logs).toHaveLength(state.logs.length + 1);
+    expect(result.logs).toHaveLength(1);
     expect(log).toMatchObject({ source: 'user', severity: 'info' });
     expect(log.message).toContain('2 plant(s)');
     expect(log.message).toContain('50%');
@@ -59,7 +59,7 @@ describe('trimPlants — every plant', () => {
       const result = trimPlants(state, { type: 'trimPlants', targetSize: 50 });
 
       expect(sizes(result.state)).toEqual(sizes(state));
-      expect(result.state.logs).toHaveLength(state.logs.length);
+      expect(result.logs).toEqual([]);
       expect(result.message).toContain('No plants above');
     }
   });
@@ -87,7 +87,7 @@ describe('trimPlants — one plant', () => {
 
     expect(sizes(result.state)).toEqual([60, 88, 97]);
     expect(result.message).toBe('Trimmed Java Fern to 60% (32% removed)');
-    expect(result.state.logs.at(-1)).toMatchObject({ source: 'user', message: result.message });
+    expect(result.logs.at(-1)).toMatchObject({ source: 'user', message: result.message });
   });
 
   it.each([60, 80])('leaves a plant already at or below a target of %d', (targetSize) => {

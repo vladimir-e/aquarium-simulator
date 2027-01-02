@@ -11,15 +11,11 @@ import { moved, type Effect } from '../core/effects.js';
 import type { SimulationState } from '../state.js';
 import { getLightOutput } from '../equipment/light.js';
 import { getHourOfDay, HOURS_PER_DAY } from '../core/clock.js';
+import { volumeScale } from '../core/heat.js';
+import { STOCKS } from '../resources/index.js';
 
 /** °C/hr per °C of differential, at the reference volume. */
 export const COOLING_COEFFICIENT = 0.132;
-
-/** Litres `COOLING_COEFFICIENT` is quoted at. */
-export const REFERENCE_VOLUME = 100;
-
-/** Power the cooling scales with volume at, off the surface-area-to-volume ratio. */
-export const VOLUME_EXPONENT = 1 / 3;
 
 /** How far the room runs above its mean in the late afternoon, and below it before dawn, °C. */
 // A heated house drifts 3–5 °F between its warm afternoon and cold small
@@ -35,18 +31,17 @@ export const LIGHT_WARMING_PER_PAR = 0.01;
 
 const WARMEST_HOUR = 17;
 
-/** The temperature the water is drifting toward this hour. */
+/** The temperature the water is drifting toward this hour, none that water cannot be held at. */
 export function ambientTemperature(state: SimulationState): number {
+  const { min, max } = STOCKS.temperature.bounds;
   const hour = getHourOfDay(state);
   const room =
     state.environment.roomTemperature +
     ROOM_DAILY_SWING * Math.cos((2 * Math.PI * (hour - WARMEST_HOUR)) / HOURS_PER_DAY);
-  return room + LIGHT_WARMING_PER_PAR * getLightOutput(state.equipment.light, hour);
+  return Math.max(min, Math.min(max, room + LIGHT_WARMING_PER_PAR * getLightOutput(state.equipment.light, hour)));
 }
 
-/**
- * Calculates the temperature drift toward room temperature for one tick (1 hour).
- */
+/** °C the water moves toward the room in an hour, and no further than it. */
 export function calculateTemperatureDrift(waterTemp: number, roomTemp: number, waterVolume: number): number {
   const deltaT = waterTemp - roomTemp;
 
@@ -54,10 +49,8 @@ export function calculateTemperatureDrift(waterTemp: number, roomTemp: number, w
     return 0;
   }
 
-  const volumeScale = Math.pow(REFERENCE_VOLUME / waterVolume, VOLUME_EXPONENT);
-  const coolingRate = COOLING_COEFFICIENT * Math.abs(deltaT) * volumeScale;
+  const coolingRate = COOLING_COEFFICIENT * Math.abs(deltaT) * volumeScale(waterVolume);
 
-  // Drift toward room temp, but don't overshoot
   const drift = -Math.sign(deltaT) * Math.min(Math.abs(deltaT), coolingRate);
 
   return drift;

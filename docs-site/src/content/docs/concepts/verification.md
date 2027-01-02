@@ -95,6 +95,9 @@ the story's run over again.
 A story's keeper feeds [a pinch](/concepts/the-keeper/#a-pinch), and one who
 overfeeds, so many of them.
 
+Whatever the case, a [fault](/concepts/the-tick/#a-fault) anywhere in a run, in the
+tank's making or after, fails it.
+
 ## Trying things: the scenario table
 
 `npm run scenarios` is the same machinery for looking closer: the same tanks — a

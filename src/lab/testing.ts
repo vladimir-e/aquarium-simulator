@@ -90,6 +90,7 @@ export const labTankOf = (state: SimulationState, own: Partial<LabTank> = {}): L
   hour: null,
   day: [],
   days: noDays(),
+  faults: [],
   done: [],
   ...own,
 });

@@ -11,15 +11,17 @@ import { produce } from 'immer';
 import type { Plant, Resources, SimulationState } from '../state.js';
 import type { Levels, Opened } from '../system.js';
 import { moved, type Effect } from '../core/effects.js';
+import type { LogEntry } from '../core/logging.js';
 import { sum } from '../core/sum.js';
 import { ALGAE, sunkShare } from '../algae/index.js';
 import { getPpm } from '../resources/index.js';
 import { stepFlora } from '../systems/flora-budget.js';
-import { floraWater } from '../systems/flora-vitality.js';
+import { floraWater, type PlantHarm } from '../systems/flora-vitality.js';
 import { netSource } from '../systems/gas-exchange.js';
 import { tankPools } from '../systems/nutrients.js';
 import { carbonGases } from '../systems/photosynthesis.js';
 import { oxygenPace, totalBurned } from '../systems/reserve.js';
+import type { DeathCause } from '../core/deaths.js';
 import type { VitalityResult } from '../systems/vitality.js';
 import { openBloom, openPlant, serveAll, sporingEffects, uptakeEffects, type OpenBloom, type OpenPlant } from './feeding.js';
 import { judgeBloom, judgePlant, lossEffects, replant, resow, type Lived } from './turnover.js';
@@ -64,13 +66,17 @@ export interface FloraResponse {
 export interface PlantHour {
   /** As the hour found it. */
   found: Plant;
-  vitality: VitalityResult;
+  vitality: VitalityResult<PlantHarm>;
+  /** Null where it lives. */
+  diedOf: DeathCause | null;
 }
 
 export interface FloraProcessingResult {
   state: SimulationState;
   /** What the hour left: tissue shed and the dead, as waste, and what sank. */
   effects: Effect[];
+  /** The dead, the offshoots and the die-backs, as the log tells them. */
+  logs: LogEntry[];
   /** In `state.plants` order, the dead included. */
   plants: PlantHour[];
 }
@@ -134,12 +140,11 @@ export function close(tank: SimulationState, { resources }: OpenFlora, response:
   const water = floraWater(resources);
   const plants = response.plants.map((unit) => judgePlant(unit, water));
   const blooms = response.blooms.map((unit) => judgeBloom(unit, water));
+  const logs: LogEntry[] = [];
   return {
-    state: produce(tank, (draft) => {
-      replant(draft, plants);
-      resow(draft, blooms);
-    }),
+    state: produce(tank, (draft) => void logs.push(...replant(draft, plants), ...resow(draft, blooms))),
     effects: lossEffects(plants, blooms, tank.equipment.substrate.type === 'none'),
-    plants: plants.map(({ found, vitality }) => ({ found, vitality })),
+    logs,
+    plants: plants.map(({ found, vitality, diedOf }) => ({ found, vitality, diedOf })),
   };
 }

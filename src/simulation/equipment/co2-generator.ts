@@ -2,7 +2,7 @@
  * CO2 Generator equipment - injects CO2 into the tank for planted aquariums.
  *
  * CO2 injection:
- * - Configurable bubble rate (0.5-5.0 bps)
+ * - Configurable bubble rate
  * - Schedule-based operation (like lights)
  * - Meters a mass into the water the tank is holding, so an evaporated tank
  *   reads a higher concentration off the same bubble rate
@@ -12,16 +12,11 @@
  */
 
 import { getHourOfDay } from '../core/clock.js';
-import { produce } from 'immer';
-import type { Effect } from '../core/effects.js';
+import { moved, type Effect } from '../core/effects.js';
 import type { SimulationState } from '../state.js';
 import { isScheduleActive } from '../core/schedule.js';
 import { isPowered } from './power.js';
 import { getPpm } from '../resources/index.js';
-
-// ============================================================================
-// Constants
-// ============================================================================
 
 /**
  * mg of CO2 one bubble carries: a bubble-counter bubble is ~0.1 mL, and CO2
@@ -33,85 +28,19 @@ const CO2_PER_BUBBLE = 0.18;
 /** mg of CO2 per hour that one bubble per second delivers. */
 export const CO2_MASS_RATE = CO2_PER_BUBBLE * 3600;
 
-/**
- * Available bubble rate options (bubbles per second).
- * Range: 0.5 to 5.0 with 0.5 step.
- */
+/** Bubbles per second. */
 export const BUBBLE_RATE_OPTIONS = [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0] as const;
 
 export type BubbleRate = (typeof BUBBLE_RATE_OPTIONS)[number];
 
-// ============================================================================
-// Helper Functions
-// ============================================================================
-
-/**
- * Calculate CO2 injection amount per tick (hour).
- * Uses mass-based calculation: larger tanks get less concentration change
- * from the same bubble rate.
- *
- * @param bubbleRate - Bubbles per second
- * @param waterVolume - Water actually in the tank, litres
- * @returns CO2 added in mg/L per hour
- */
+/** mg/L of CO₂ an hour of these bubbles a second puts into this many litres. */
 export function calculateCo2Injection(bubbleRate: number, waterVolume: number): number {
   return getPpm(bubbleRate * CO2_MASS_RATE, waterVolume);
 }
 
-// ============================================================================
-// Equipment Update
-// ============================================================================
-
-export interface Co2GeneratorUpdateResult {
-  effects: Effect[];
-  isOn: boolean;
-}
-
-/**
- * Process CO2 generator: if powered and schedule is active, inject CO2.
- * Returns effects and whether the generator is currently on.
- */
-export function co2GeneratorUpdate(state: SimulationState): Co2GeneratorUpdateResult {
+/** CO₂ into the water the tank is holding, each hour of its schedule. */
+export function co2GeneratorUpdate(state: SimulationState): Effect[] {
   const { co2Generator } = state.equipment;
-  const hourOfDay = getHourOfDay(state);
-
-  if (!isPowered(co2Generator)) {
-    return { effects: [], isOn: false };
-  }
-
-  const isActive = isScheduleActive(hourOfDay, co2Generator.schedule);
-
-  if (!isActive) {
-    return { effects: [], isOn: false };
-  }
-
-  // Calculate CO2 to inject this tick (mass-based, depends on water volume)
-  const co2Injection = calculateCo2Injection(co2Generator.bubbleRate, state.resources.water);
-
-  const effects: Effect[] = [
-    {
-      resource: 'co2',
-      delta: co2Injection,
-      cause: 'co2-generator',
-    },
-  ];
-
-  return { effects, isOn: true };
-}
-
-/**
- * Apply CO2 generator isOn state change.
- * Returns new state with updated isOn flag.
- */
-export function applyCo2GeneratorStateChange(
-  state: SimulationState,
-  isOn: boolean
-): SimulationState {
-  if (state.equipment.co2Generator.isOn === isOn) {
-    return state;
-  }
-
-  return produce(state, (draft) => {
-    draft.equipment.co2Generator.isOn = isOn;
-  });
+  if (!isPowered(co2Generator) || !isScheduleActive(getHourOfDay(state), co2Generator.schedule)) return [];
+  return moved('co2', calculateCo2Injection(co2Generator.bubbleRate, state.resources.water), { cause: 'co2-generator' });
 }

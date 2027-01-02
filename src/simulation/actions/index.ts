@@ -1,7 +1,8 @@
 import { produce } from 'immer';
 import type { SimulationState } from '../state.js';
 import { scheduledLightHistory } from '../conditions.js';
-import type { Action, ActionResult } from './types.js';
+import { closeLog } from '../core/tank-log.js';
+import type { Action, ActionResult, Handled } from './types.js';
 import { topOff } from './top-off.js';
 import { feed } from './feed.js';
 import { scrubAlgae } from './scrub-algae.js';
@@ -17,6 +18,7 @@ import { removeBodies } from './remove-bodies.js';
 import { addColony, removeColony } from './colony-management.js';
 import { setDevice, setRoom, setTap } from './settings.js';
 import { cutPower } from './cut-power.js';
+import { setLogLimit } from './log-limit.js';
 import { layBed, liftPiece, placePiece, resetPieces } from './scape.js';
 
 export * from './types.js';
@@ -36,24 +38,23 @@ export * from './colony-management.js';
 export * from './settings.js';
 export * from './cut-power.js';
 export * from './scape.js';
+export * from './log-limit.js';
 
 /**
  * Apply a user action to the simulation state.
  * Actions are applied immediately (do not wait for tick). A tank at hour zero
  * has lived no day yet, so its light history is the schedule the action leaves
  * it on; past it, the history is the hours the tick recorded.
- * Returns new state and result message.
+ * Returns new state and result message, with what it moved and what it wrote on
+ * the log.
  */
 export function applyAction(state: SimulationState, action: Action): ActionResult {
-  const result = dispatch(state, action);
+  const result = closeLog(dispatch(state, action));
   if (result.state === state || state.tick > 0) return result;
   return { ...result, state: produce(result.state, (draft) => void (draft.lightByHour = scheduledLightHistory(result.state))) };
 }
 
-function dispatch(state: SimulationState, action: Action): ActionResult {
-  // Note: When adding new action types:
-  // 1. Add the type to ActionType in types.ts
-  // 2. Add a case here - TypeScript will error if missing
+function dispatch(state: SimulationState, action: Action): Handled {
   switch (action.type) {
     case 'topOff':
       return topOff(state);
@@ -107,5 +108,7 @@ function dispatch(state: SimulationState, action: Action): ActionResult {
       return resetPieces(state);
     case 'layBed':
       return layBed(state, action);
+    case 'setLogLimit':
+      return setLogLimit(state, action);
   }
 }

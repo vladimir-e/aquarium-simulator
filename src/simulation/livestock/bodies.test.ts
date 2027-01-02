@@ -49,7 +49,7 @@ const developed = (state: SimulationState): SimulationState =>
     draft.clutches = draft.clutches.map((clutch) => developClutch(clutch, temperature, omega).clutch);
   });
 const born = (before: Fish[], after: Fish[]): Fish[] => after.slice(before.length);
-const events = (s: SimulationState, e: string): LogEntry[] => s.logs.filter((l) => l.event === e);
+const events = ({ logs }: { logs: LogEntry[] }, e: string): LogEntry[] => logs.filter((l) => l.event === e);
 const egg = eggOrganics;
 const wasteOf = ({ effects }: ReturnType<typeof processBodies>): Organics =>
   addOrganics(...effects.flatMap((e) => (e.resource === 'waste' ? [e.delta] : [])));
@@ -110,7 +110,7 @@ describe('processBodies', () => {
     const hatched = at.state.fish.length;
     expect(hatched).toBeGreaterThan(0);
     expect(hatched + wasteOf(at).grams / egg('neon_tetra', 1)).toBeCloseTo(12, 10);
-    expect(events(at.state, 'eggs-hatched')[0].count).toBe(hatched);
+    expect(events(at, 'eggs-hatched')[0].count).toBe(hatched);
   });
 
   it('a livebearer gives birth to its carried clutch', () => {
@@ -120,7 +120,7 @@ describe('processBodies', () => {
     const fry = born([mother], out.state.fish).length;
     expect(fry).toBeGreaterThan(0);
     expect(fry + wasteOf(out).grams / egg('guppy', 1)).toBeCloseTo(8, 10);
-    expect(events(out.state, 'fry-born')[0].count).toBe(fry);
+    expect(events(out, 'fry-born')[0].count).toBe(fry);
   });
 
   it('hatches one-egg broods as often as their eggs are due to survive, one seed always the same way', () => {
@@ -177,7 +177,7 @@ describe('processBodies', () => {
     const carrying: Clutch = { id: 'c', species: 'guppy', eggs: 5, development: 0.1, motherId: 'she' };
     const out = breed(withTank([she, fathering(mkFish({ sex: 'male' }), 20)], [carrying]));
     expect(out.state.clutches.map((c) => c.id)).toEqual(['c']);
-    expect(events(out.state, 'eggs-laid')).toHaveLength(0);
+    expect(events(out, 'eggs-laid')).toHaveLength(0);
   });
 
   it('a carried brood dies with its mother, every egg left lying with her when nothing eats her', () => {
@@ -377,6 +377,6 @@ describe('typed log events', () => {
     });
     const out = livestockHour(state);
     expect(out.state.fish).toHaveLength(0);
-    expect(events(out.state, 'fish-died')).toHaveLength(1);
+    expect(events(out, 'fish-died')).toHaveLength(1);
   });
 });

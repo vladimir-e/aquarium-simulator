@@ -25,10 +25,9 @@ import type { Resources, SimulationState } from '../state.js';
 import { getKhMass } from '../resources/helpers.js';
 import { BED_NUTRIENT_KEYS, stockHeld, STOCKS, type StockKey } from '../resources/index.js';
 import type { Cause } from '../core/causes.js';
-import { applyEffects } from '../core/effects.js';
 import { mapNutrients, NUTRIENTS, ZERO_NUTRIENTS } from '../core/nutrients.js';
 import { sum } from '../core/sum.js';
-import { deltaOf } from '../tests/effects.js';
+import { deltaOf, movedBy } from '../tests/effects.js';
 import { atRecipe, NO_ORGANICS, portion, scaleOrganics } from '../core/organics.js';
 import { LEAN, organicsCloseTo } from '../tests/organics.js';
 
@@ -182,7 +181,7 @@ describe('calculateBedLeak', () => {
         draft.equipment.substrate.nutrients.iron = 100;
         draft.resources.oxygen = oxygen;
       });
-      return 100 - stockHeld(applyEffects(state, substrateUpdate(state)), 'bedIron');
+      return 100 - stockHeld(movedBy(state, substrateUpdate(state)), 'bedIron');
     };
     expect(rusted(1e9)).toBeCloseTo(0, 6);
     expect(rusted(0)).toBeCloseTo(-calculateIronRusted({ iron: 0, oxygen: 0 }, 100), 12);
@@ -276,7 +275,7 @@ describe('substrateUpdate on alkalinity', () => {
       draft.equipment.substrate.hardness = share * hardnessSites('aqua_soil', 100);
     });
     let state = start;
-    for (let hour = 0; hour < 24 * 20; hour++) state = applyEffects(state, substrateUpdate(state));
+    for (let hour = 0; hour < 24 * 20; hour++) state = movedBy(state, substrateUpdate(state));
 
     const held = (tank: SimulationState): number => tank.equipment.substrate.hardness;
     expect(Math.sign(held(state) - held(start))).toBe(share > 0 ? -1 : 1);
@@ -286,7 +285,7 @@ describe('substrateUpdate on alkalinity', () => {
   it('settles soft water above zero, every mg it took still in the bed', () => {
     const start = createSimulation({ tankCapacity: 100, tapKh: 4, tapGh: 3, substrate: { type: 'aqua_soil' } });
     let state = start;
-    for (let hour = 0; hour < 24 * 60; hour++) state = applyEffects(state, substrateUpdate(state));
+    for (let hour = 0; hour < 24 * 60; hour++) state = movedBy(state, substrateUpdate(state));
 
     const took = state.equipment.substrate.hardness;
     expect(took).toBeGreaterThan(0);

@@ -1,5 +1,5 @@
-import { HOURS_PER_DAY, type SimulationState } from '../../simulation/index.js';
-import { doChore, type Keeper, type Schedule } from '../../keeper/index.js';
+import { HOURS_PER_DAY, unmoved, type Acted, type Fault, type SimulationState } from '../../simulation/index.js';
+import { doChore, type DatedFault, type Keeper, type Schedule } from '../../keeper/index.js';
 import {
   COMMUNITY,
   HIGH_TECH,
@@ -37,7 +37,7 @@ export interface Setup {
   /** Opened on day 1 of its life instead of its age, everything ever put in it there at once. */
   uncycled?: boolean;
   /** What befalls the tank as it is opened, that no keeper does. */
-  befalls?: (opened: SimulationState) => SimulationState;
+  befalls?: (opened: SimulationState) => Acted;
   bands?: BandOverrides;
 }
 
@@ -46,19 +46,27 @@ const STOCKING = new Set(['addPlant', 'addFish', 'addColony']);
 /** The entries of a life that put something living in the tank. */
 export const stockingOf = ({ life }: Recipe): Recipe['life'] => life.filter(({ action }) => STOCKING.has(action.type));
 
+/** What was asked past a bound of a tank standing at this tick, as of the hour it goes into. */
+const datedIn = ({ tick }: SimulationState, faults: readonly Fault[]): DatedFault[] => faults.map((fault) => ({ ...fault, tick: tick + 1 }));
+
 /** The tank new, with everything its life ever puts in it there at once. */
 const stockedAtOnce = (recipe: Recipe): Grown =>
   stockingOf(recipe).reduce<Grown>(
-    ({ state, refusals }, { action }) => {
-      const { state: next, message, outcome } = doChore(state, action);
-      return { state: next, refusals: outcome === 'refused' ? [...refusals, { tick: 0, type: action.type, message }] : refusals };
+    ({ state, refusals, faults }, { action }) => {
+      const done = doChore(state, action);
+      return {
+        state: done.state,
+        refusals: done.outcome === 'refused' ? [...refusals, { tick: 0, type: action.type, message: done.message }] : refusals,
+        faults: [...faults, ...datedIn(state, done.faults)],
+      };
     },
-    { state: emptyTank(recipe), refusals: [] }
+    { state: emptyTank(recipe), refusals: [], faults: [] }
   );
 
-export function openTank({ recipe, uncycled, befalls = (tank): SimulationState => tank }: Setup): Grown {
-  const { state, refusals } = uncycled ? stockedAtOnce(recipe) : openGrown(recipe);
-  return { state: befalls(state), refusals };
+export function openTank({ recipe, uncycled, befalls = unmoved }: Setup): Grown {
+  const grown = uncycled ? stockedAtOnce(recipe) : openGrown(recipe);
+  const { state, faults } = befalls(grown.state);
+  return { ...grown, state, faults: [...grown.faults, ...datedIn(grown.state, faults)] };
 }
 
 const shifted = (schedule: Schedule, days: number): Schedule =>

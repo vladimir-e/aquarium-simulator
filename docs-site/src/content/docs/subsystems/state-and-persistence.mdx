@@ -41,9 +41,10 @@ it was handed, so the state a tick began with is still readable when it ends.
 | `colonies` | One entry per species of snail or shrimp present: its pooled `budget` — structure and reserve — `gut`, condition and toxin loads, its head count read off the structure ([Colonies](/subsystems/colonies/)) |
 | `algae` | One bloom per kind, keyed by kind — `greenWater`, `film` — each its condition and its `budget`, its coverage read off the tissue against its habitat: a population, not an array of individuals |
 | `rng` | The seed and the stream position every draw comes off |
-| `deaths` | How many have died in the tank's life and the tick of the last, for fish, colonies, plants and blooms. The log may be cut; these stand |
-| `logs` | The event stream |
+| `deaths` | How many have died in the tank's life and the tick of the last, for fish, colonies, plants and blooms. The log keeps only its latest lines; these stand |
+| `logs` · `logLimit` | The latest lines of the event stream, and how many of them it keeps |
 | `alertState` | One latched flag per warning condition |
+| `standingFaults` | The [faults](/concepts/the-tick/#a-fault) that came this hour or the last, each with the tick it first came at |
 
 Organic matter — food, waste and `carrion` in `resources`, a fish's or a colony's `gut`, the bed's mulm
 in its `organicReserve`, the filter's `debris` and `septic` — is an `Organics`: grams of dry mass, the grams of
@@ -126,7 +127,7 @@ purpose.
 | [Water & gases](/subsystems/water-and-gases/) | `tapKh`, `tapGh` and the room's CO₂ | The hardness a new tank is filled at, and its gases in balance with the air |
 | [Environment](/subsystems/environment/) | — | The room and the tap, as the tank was built in them |
 | [Actions](/subsystems/actions/) | — | Supplies the draw stream for ids, and takes back the advanced position |
-| [Alerts & logging](/subsystems/alerts-and-logging/) | — | `alertState` and `logs` are on the tree, and cross a save with it |
+| [Alerts & logging](/subsystems/alerts-and-logging/) | — | `alertState`, `standingFaults`, `logs` and `logLimit` are on the tree, and cross a save with it |
 
 ## Source
 

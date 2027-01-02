@@ -7,25 +7,45 @@ const NOTHING_AT_RUN_TIME = [
   { selector: 'TSImportType', message: 'Import the type at the top of the file, where the module boundaries are checked.' },
 ];
 
-const SETTINGS = '/^(equipment|environment)$/';
+const SETTINGS = '/^(equipment|environment|logLimit)$/';
 const ONE_DOOR = 'A tank changes through `tick` and `applyAction` alone.';
 
-/** `tank.equipment`, and `tank['equipment']`. */
-const SETTING = `:matches([computed=false][property.name=${SETTINGS}], [property.value=${SETTINGS}])`;
+/** `tank.logs`, and `tank['logs']`, for the members `names` matches. */
+const member = (names) => `:matches([computed=false][property.name=${names}], [property.value=${names}])`;
+
+/** The same as a key of an object. */
+const key = (names) => `:matches([key.name=${names}], [key.value=${names}])`;
+
+const ASSIGN = "CallExpression[callee.object.name='Object'][callee.property.name='assign']";
 
 /** That member, or one reached through it, where `place` takes it. */
-const within = (place) => [`${place}${SETTING}`, `${place} MemberExpression${SETTING}`];
+const within = (place, names) => [`${place}${member(names)}`, `${place} MemberExpression${member(names)}`];
 
-/** How a host would write a tank's devices, room or tap itself: a copy of the state with others in it, a copy of its own, a write in place, or immer. */
+/** Those members written in place. */
+const writing = (names) => [
+  ...within('AssignmentExpression > MemberExpression.left', names),
+  ...within('UpdateExpression > MemberExpression.argument', names),
+  ...within("UnaryExpression[operator='delete'] > MemberExpression.argument", names),
+  ...within(`${ASSIGN} > MemberExpression.arguments:first-child`, names),
+];
+
+/** How a host would write a tank's devices, room, tap or log limit itself: a copy of the state with others in it, a copy of its own, a write in place, or immer. */
 const WRITING_A_TANK = [
-  `ObjectExpression:has(> SpreadElement) > Property:matches([key.name=${SETTINGS}], [key.value=${SETTINGS}])`,
-  `SpreadElement > MemberExpression${SETTING}`,
-  ...within('AssignmentExpression > MemberExpression.left'),
-  ...within('UpdateExpression > MemberExpression.argument'),
-  ...within("UnaryExpression[operator='delete'] > MemberExpression.argument"),
-  ...within("CallExpression[callee.object.name='Object'][callee.property.name='assign'] > MemberExpression.arguments:first-child"),
+  `ObjectExpression:has(> SpreadElement) > Property${key(SETTINGS)}`,
+  `SpreadElement > MemberExpression${member(SETTINGS)}`,
+  ...writing(SETTINGS),
   "ImportDeclaration[source.value='immer']",
 ].map((selector) => ({ selector, message: ONE_DOOR }));
+
+const LOGS = '/^logs$/';
+
+/** How a step would write the tank's log itself: in place, or in a copy of a `state` or a `draft`. What it hands back carries `logs` too, so another copy may. */
+const WRITING_THE_LOG = [
+  ...writing(LOGS),
+  ...within('CallExpression > MemberExpression.callee[property.name=/^(push|pop|shift|unshift|splice|sort|reverse|fill|copyWithin)$/] > MemberExpression.object', LOGS),
+  `${ASSIGN} > ObjectExpression > Property${key(LOGS)}`,
+  `ObjectExpression:has(> SpreadElement[argument.name=/^(state|draft)$/]) > Property${key(LOGS)}`,
+].map((selector) => ({ selector, message: 'Hand lines back as `logs`: `closeLog` alone puts them on the tank.' }));
 
 /** What a module may not import, a directory by its bare name included. Nothing is imported at run time, where these patterns cannot see it. */
 const boundary = (...patterns) => ({
@@ -116,6 +136,11 @@ export default [
   {
     files: ['src/simulation/**/*.ts'],
     rules: boundary({ regex: '/(readings|keeper|presets|cli|lab)(/|$)', message: 'The engine imports nothing built on it.' }),
+  },
+  {
+    files: ['src/simulation/**/*.ts'],
+    ignores: ['**/*.test.ts', 'src/simulation/core/tank-log.ts'],
+    rules: { 'no-restricted-syntax': ['error', ...NOTHING_AT_RUN_TIME, ...WRITING_THE_LOG] },
   },
   {
     files: ['src/readings/**/*.ts'],

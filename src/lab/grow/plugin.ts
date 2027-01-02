@@ -84,8 +84,7 @@ export function grownTanks(): Plugin {
       }
       const tanks = await growing;
       if (id !== RESOLVED) {
-        const { history, hour, day, days } = tanks[id.slice(`\0${RECORD}`.length)]!;
-        return `export default ${parsed({ history, hour, day, days })};`;
+        return `export default ${parsed({ ...tanks[id.slice(`\0${RECORD}`.length)], state: undefined })};`;
       }
       const states = Object.fromEntries(Object.entries(tanks).map(([each, { state }]) => [each, state]));
       const records = Object.keys(tanks).map((each) => `${JSON.stringify(each)}:()=>import(${JSON.stringify(RECORD + each)})`);

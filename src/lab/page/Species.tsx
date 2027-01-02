@@ -4,7 +4,7 @@ import { isOut } from '../bands/bands.js';
 import { drawingOf, isAnimal, type Species } from '../draw/catalogue.js';
 import { DAY, capital } from '../figures.js';
 import { conditionsOf, hungerOf, judgeOf, memberOf, tollOn, type Course } from '../lenses/condition.js';
-import { HARM_AT, LEAF_PLACES, ORGANS, readingBehind } from '../lenses/harms.js';
+import { HARM_AT, LEAF_PLACES, ORGANS, readingBehind, type HarmPlace } from '../lenses/harms.js';
 import { limitsOf } from '../lenses/limits.js';
 import { speciesHeld, type Counted } from '../lenses/species.js';
 import { HARMS, sayPoints } from '../lenses/tolls.js';
@@ -13,7 +13,7 @@ import type { LabTank } from '../terms.js';
 import { aboutSpecies } from './about.js';
 import { Advised } from './Advised.js';
 import { movedPoints, nameOfHarm } from './balance.js';
-import { STAINS, bodyOf, worstHarm, type Body, type Held } from './holds.js';
+import { STAINS, bodyOf, stainingHarm, type Body, type Held } from './holds.js';
 import { Stands } from './Limits.js';
 import { Moved } from './Moved.js';
 import { leadersOn } from './parts.js';
@@ -31,7 +31,7 @@ function verdictOn({ severity, species }: Counted, tank: LabTank): string {
   if (isOut(hunger) && hunger === severity) return HUNGER[hunger];
   if (severity === 'alert') return 'In danger';
   if (severity === 'watch') return course === 'falling' ? 'Falling' : 'Low';
-  return course === 'steady' && worstHarm(tank, species) !== null ? 'Holding steady' : course ? SAFELY[course] : 'Doing well';
+  return course === 'steady' && stainingHarm(tank, species) !== null ? 'Holding steady' : course ? SAFELY[course] : 'Doing well';
 }
 
 /** Which of them its condition is. */
@@ -55,8 +55,7 @@ const GOES: Record<Course, string> = { falling: 'and falling', settling: 'and se
 function Day({ species, tank, onGo }: { species: Species; tank: LabTank; onGo: (place: Place) => void }): ReactElement {
   const toll = tollOn(tank, species, memberOf(tank, species)!);
   if (!toll) return <Moved heading="What moves its condition, a day" entries={[]}><p className="label">No hour has passed over it here yet.</p></Moved>;
-  const pairs = (side: 'gains' | 'costs'): (readonly [string, number])[] => toll[side].map(({ by, points }) => [by, points] as const);
-  const entries = movedPoints(pairs('gains'), pairs('costs'), (harm) => nameOfHarm(harm, [species], tank));
+  const entries = movedPoints(toll.gains, toll.costs, (harm) => nameOfHarm(harm, [species], tank));
   const missing = 100 - (judgeOf(tank, species)?.condition ?? 100);
   const net = sayPoints(Math.abs(toll.net));
   const usedUp = toll.gains.reduce((sum, { by, points }) => (by === REPAIR ? sum : sum + points), 0);
@@ -90,8 +89,8 @@ function Holds({ rows }: { rows: Held[] }): ReactElement {
 function caption(species: Species, tank: LabTank): string {
   const id = memberOf(tank, species);
   const sex = tank.state.fish.find((one) => one.id === id)?.sex;
-  const harm = worstHarm(tank, species);
-  const { organ, leaf } = HARM_AT[harm ?? ''] ?? {};
+  const harm = stainingHarm(tank, species);
+  const { organ, leaf }: Partial<HarmPlace> = harm ? HARM_AT[harm] : {};
   const place = isAnimal(species) ? organ && ORGANS[organ] : leaf && LEAF_PLACES[leaf];
   const drawn = sex ? `A ${sex}, cleared` : 'Cleared';
   if (harm && place) return `${drawn}. The stain is ${HARMS[harm]}, at ${place}.`;

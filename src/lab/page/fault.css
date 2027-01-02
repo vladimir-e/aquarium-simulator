@@ -1,0 +1,144 @@
+/* A fault is the instrument's and not the tank's, so it takes neither dye. */
+.fault {
+  --torn: 10px;
+  position: relative;
+  padding: 12px 14px 14px calc(var(--torn) + 14px);
+  border-radius: var(--round);
+  background:
+    repeating-linear-gradient(135deg, #fff 0 2px, var(--ink) 2px 6px) 0 0 / var(--torn) 100% no-repeat,
+    var(--ink);
+  color: #fff;
+}
+
+.plate .fault :is(h2, h3) {
+  font: 660 16px/1.15 var(--sans);
+  letter-spacing: -0.01em;
+  color: #fff;
+  text-wrap: balance;
+}
+
+.plate .fault p {
+  max-width: none;
+  margin-top: 6px;
+  font-size: 14.5px;
+  line-height: 1.36;
+  color: #c3d0d7;
+  text-wrap: pretty;
+}
+
+.fault b {
+  font-weight: 600;
+  color: #fff;
+}
+
+.fault .way {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: center;
+  margin-top: 10px;
+}
+
+.fault .label {
+  color: #c3d0d7;
+}
+
+.fault .way button {
+  position: relative;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 18px;
+  font: 600 14.5px/36px var(--sans);
+  white-space: nowrap;
+  color: var(--ink);
+  background: #fff;
+}
+
+.fault .way button::after {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
+}
+
+.fault .way button:is(:hover, :active) {
+  background: var(--row-rule);
+}
+
+.fault .way button.dismiss {
+  padding: 0 8px;
+  color: #fff;
+  background: none;
+}
+
+.fault .way button.dismiss:is(:hover, :active) {
+  background: #2b3d49;
+}
+
+.fault button:focus-visible {
+  outline-color: #fff;
+}
+
+.plate[data-night] .fault:not([data-as='note'], [data-as='ahead']) {
+  box-shadow: 0 0 0 1px #4a5d6c;
+}
+
+.fault[data-as='panel'] {
+  width: 264px;
+  order: -1;
+  margin: 14px 0 14px -8px;
+}
+
+.finding > section:has(~ .fault) h1 {
+  font-size: 23px;
+}
+
+.fault[data-as='line'] {
+  position: absolute;
+  left: 372px;
+  top: 52px;
+  width: 808px;
+  height: 76px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 0 20px 0 28px;
+  border-radius: 0;
+}
+
+.fault[data-as='line'] .way {
+  flex-flow: row-reverse nowrap;
+  margin: 0;
+}
+
+.plate .fault[data-as='line'] p {
+  margin-top: 2px;
+}
+
+.plate[data-fault] .page {
+  top: 128px;
+  height: 692px;
+}
+
+.fault[data-as='note'] {
+  margin-top: 14px;
+}
+
+.plate .fault[data-as='note'] p:first-child {
+  margin-top: 0;
+}
+
+.plate .fault[data-as='ahead'] h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.plate .fault[data-as='ahead'] p {
+  margin: 2px 0 0;
+}
+
+.fault[data-as='ahead'] {
+  margin-top: 6px;
+  padding-block: 8px 9px;
+}

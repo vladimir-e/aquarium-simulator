@@ -3,12 +3,11 @@ import {
   ambientTemperature,
   calculateTemperatureDrift,
   temperatureDrift,
-  REFERENCE_VOLUME,
   COOLING_COEFFICIENT,
-  VOLUME_EXPONENT,
   ROOM_DAILY_SWING,
   LIGHT_WARMING_PER_PAR,
 } from './temperature-drift.js';
+import { volumeScale } from '../core/heat.js';
 import { createSimulation } from '../create-simulation.js';
 
 describe('calculateTemperatureDrift', () => {
@@ -50,27 +49,8 @@ describe('calculateTemperatureDrift', () => {
     expect(Math.abs(drift)).toBeLessThanOrEqual(0.001);
   });
 
-  it('calculates correct drift at reference volume', () => {
-    const waterTemp = 28;
-    const roomTemp = 22;
-    const deltaT = waterTemp - roomTemp;
-
-    const drift = calculateTemperatureDrift(waterTemp, roomTemp, REFERENCE_VOLUME);
-
-    const expectedRate = COOLING_COEFFICIENT * deltaT;
-    expect(drift).toBeCloseTo(-expectedRate, 6);
-  });
-
-  it('volume scaling follows expected formula', () => {
-    const waterTemp = 28;
-    const roomTemp = 22;
-    const volume = 50;
-
-    const drift = calculateTemperatureDrift(waterTemp, roomTemp, volume);
-
-    const volumeScale = Math.pow(REFERENCE_VOLUME / volume, VOLUME_EXPONENT);
-    const expectedRate = COOLING_COEFFICIENT * 6 * volumeScale;
-    expect(drift).toBeCloseTo(-expectedRate, 6);
+  it('cools in proportion to the gap, at the pace of a volume of that size', () => {
+    for (const volume of [50, 400]) expect(calculateTemperatureDrift(28, 22, volume)).toBeCloseTo(-COOLING_COEFFICIENT * 6 * volumeScale(volume), 12);
   });
 });
 

@@ -74,8 +74,9 @@ volumeScale = (referenceVolume / water) ^ volumeExponent
 drift       = −sign(ΔT) × min(|ΔT|, coolingCoefficient × |ΔT| × volumeScale)   // ΔT = water − ambient
 ```
 
-Light heats the surface in proportion to its flux and the surface sheds heat in
-proportion to its area, so the warming a fixture holds depends on PAR alone.
+`ambient` stays within the 0–50 °C the water can be held at. Light heats the surface in
+proportion to its flux and the surface sheds heat in proportion to its area, so
+the warming a fixture holds depends on PAR alone.
 A heater holds its tank at target through all of it; an unheated tank follows
 the room, damped and late, by as much as its volume lets it:
 
@@ -121,7 +122,7 @@ the atmosphere exactly as freely as an open one.
 
 | Stock | Fills it | Drains it | Unit |
 |---|---|---|---|
-| `water` | ATO, top-off, water change — each clamped at capacity | Evaporation, and the removal half of a water change | L |
+| `water` | ATO, top-off, water change — none past capacity | Evaporation, and the removal half of a water change | L |
 | `temperature` | Heater; blending on an ATO refill, a top-off or a water change | Drift toward the room — which is also its fill when the room is warmer | °C |
 
 Evaporation removes water alone. Every dissolved mass stays exactly where it

@@ -19,8 +19,8 @@ and a month of cycling are all read off the same integer.
 `tick` answers with the next state alone. `runHour` runs the same hour and
 returns it opened up: the tank each step left, the conditions it ran in, the
 oxygen level it settled at, what it did to each plant, fish and colony, the tank
-at its end, before the alerts, and every transfer it applied, in the order they
-landed.
+at its end, every transfer that landed, in the order they did, every
+[fault](#a-fault), and every line it wrote on [the log](/subsystems/alerts-and-logging/#how-much-of-it-a-tank-keeps).
 
 | Landed | Transfers |
 |---|---|
@@ -58,6 +58,28 @@ books what it moves as the hour does.
 Transfers are not kept in a history. A state holds its own draws, so the hours
 after a stored one are replayed from it, given the same acts,
 and come out as they were with their transfers.
+
+## A fault
+
+A transfer that would take a stock past its bounds is a fault: the engine's own
+mistake, and no run should have one. The stock stops at its bound, the transfer is
+booked at what landed, so a ledger still closes on the tank, and the part that had
+nowhere to go comes back as the fault, with its stock and its cause. Where several
+transfers took the stock there together, each falls short by the same share. That
+holds stock by stock: where matter moves between two and one side falls short, the
+other still lands in full, so mass across them does not close in that hour. Nor is
+an organism's budget cut back: a root whose uptake falls short keeps all of it. A
+transfer that asks for no finite amount is a fault whole, before anything meets it,
+and the others of its stock land as if it had not been asked.
+
+Nothing throws, and the tank runs on. Whoever keeps it decides what a fault is worth:
+
+| A host that calls | Finds it in |
+|---|---|
+| `runHour` | The hour's `faults` |
+| `applyAction` | The result's `faults`: an act is held as an hour is |
+| `tick` | The tank's log, as the only kind of entry that is an `error`: one line for as long as it comes back every hour |
+| `runForward` | The run's `faults`, each with its tick, and each hour's as `observe` is handed it |
 
 ## The state is replaced, never edited
 

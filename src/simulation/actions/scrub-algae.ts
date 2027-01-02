@@ -27,14 +27,14 @@ import { moveBy } from '../core/acts.js';
 import { createLog } from '../core/logging.js';
 import { addOrganics } from '../core/organics.js';
 import { done, idle } from './result.js';
-import type { ActionResult } from './types.js';
+import type { Handled } from './types.js';
 
 /** Each kind's coverage times the walls' share of its habitat — what a scrub takes off. */
 export function onTheGlass(state: SimulationState): Record<AlgaeKind, number> {
   return coverageAt(state, 'walls');
 }
 
-export function scrubAlgae(state: SimulationState): ActionResult {
+export function scrubAlgae(state: SimulationState): Handled {
   const glass = onTheGlass(state);
   const scraped = ALGAE_KINDS.filter((kind) => glass[kind] > 0);
   if (scraped.length === 0) return idle(state, 'Nothing on the glass to scrub');
@@ -47,19 +47,13 @@ export function scrubAlgae(state: SimulationState): ActionResult {
   );
   const newState = produce(state, (draft) => {
     draft.algae = clearPlace(state, 'walls');
-    for (const kind of scraped) {
-      const traits = ALGAE[kind];
-      draft.logs.push(
-        createLog(
-          draft.tick,
-          'scrub',
-          'info',
-          `Scrubbed the glass: removed ${glass[kind].toFixed(1)} ${traits.name.toLowerCase()}, ${bloomCoverage(draft, kind).toFixed(1)} left on ${namePlaces(placesKept(traits.habitat, 'walls', state))}`
-        )
-      );
-    }
+  });
+  const logs = scraped.map((kind) => {
+    const { name, habitat } = ALGAE[kind];
+    const left = `${bloomCoverage(newState, kind).toFixed(1)} left on ${namePlaces(placesKept(habitat, 'walls', state))}`;
+    return createLog(state.tick, 'scrub', 'info', `Scrubbed the glass: removed ${glass[kind].toFixed(1)} ${name.toLowerCase()}, ${left}`);
   });
 
   const removed = scraped.map((kind) => `${glass[kind].toFixed(1)} ${ALGAE[kind].name.toLowerCase()}`);
-  return done(moveBy('scrubAlgae', newState, { waste: addOrganics(...scrubbed) }), `Scrubbed the glass: removed ${removed.join(', ')}`);
+  return done(moveBy('scrubAlgae', newState, { waste: addOrganics(...scrubbed) }), `Scrubbed the glass: removed ${removed.join(', ')}`, logs);
 }

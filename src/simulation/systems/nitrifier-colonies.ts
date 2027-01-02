@@ -24,7 +24,7 @@ import type { Nitrified, Nitrifiers } from './nitrogen-cycle.js';
  * start per litre a stock tank gets.
  */
 export function calculateSeeding(water: number): number {
-  return Math.max(0, water) * SEEDING_RATE;
+  return water * SEEDING_RATE;
 }
 
 /** What a colony lives and dies at per cell per tick. */

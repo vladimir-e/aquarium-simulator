@@ -15,7 +15,7 @@ import { movedOrganics, type Effect } from '../core/effects.js';
 import { FISH_SPECIES_DATA } from '../livestock/species.js';
 import { animalOxygenPace, fishPaceIn } from '../systems/metabolism.js';
 import type { ToxinVector } from './toxins.js';
-import { createLog } from '../core/logging.js';
+import { createLog, type LogEntry } from '../core/logging.js';
 import { addOrganics, portion } from '../core/organics.js';
 import { drawId } from '../core/rng.js';
 import { sum } from '../core/sum.js';
@@ -34,27 +34,33 @@ export interface BodiesProcessingResult {
   state: SimulationState;
   /** The dead eggs and the milt the hour left, as waste. */
   effects: Effect[];
+  /** Every hatch, birth and brood, as the log tells them. */
+  logs: LogEntry[];
 }
 
 /** The clutches and broods of the tank an hour leaves, on the water it leaves them in. */
 export function processBodies(state: SimulationState, conditions: Pick<Conditions, 'saturation'>): BodiesProcessingResult {
-  if (state.fish.length === 0 && state.clutches.length === 0) return { state, effects: [] };
+  if (state.fish.length === 0 && state.clutches.length === 0) return { state, effects: [], logs: [] };
 
   let deadEggs = 0;
   let milt = 0;
+  const logs: LogEntry[] = [];
   const newState = produce(state, (draft) => {
-    deadEggs = tendClutches(draft, conditions);
-    milt = layBroods(draft);
+    const tended = tendClutches(draft, conditions);
+    const laid = layBroods(draft);
+    deadEggs = tended.waste;
+    milt = laid.milt;
+    logs.push(...tended.logs, ...laid.logs);
   });
 
   const waste = (grams: number, cause: LoneCause): Effect[] =>
     movedOrganics('waste', portion(FISH_COMPOSITION, grams), { cause });
-  return { state: newState, effects: [...waste(deadEggs, 'dead-eggs'), ...waste(milt, 'fish-milt')] };
+  return { state: newState, effects: [...waste(deadEggs, 'dead-eggs'), ...waste(milt, 'fish-milt')], logs };
 }
 
-/** The hour's losses from every clutch, those developed hatching: the grams of egg left as waste. */
-function tendClutches(draft: SimulationState, conditions: Pick<Conditions, 'saturation'>): number {
-  if (draft.clutches.length === 0) return 0;
+/** The hour's losses from every clutch, those developed hatching: the grams of egg left as waste, and a line for each hatch. */
+function tendClutches(draft: SimulationState, conditions: Pick<Conditions, 'saturation'>): { waste: number; logs: LogEntry[] } {
+  if (draft.clutches.length === 0) return { waste: 0, logs: [] };
 
   const { resources } = draft;
   const { temperature, water } = resources;
@@ -104,26 +110,24 @@ function tendClutches(draft: SimulationState, conditions: Pick<Conditions, 'satu
   });
 
   draft.clutches = developing;
-  for (const [clutch, toxins] of developed) hatch(draft, clutch, toxins);
-  return waste + sum(overflow);
+  return { waste: waste + sum(overflow), logs: developed.map(([clutch, toxins]) => hatch(draft, clutch, toxins)) };
 }
 
-/** Each egg becomes a hatchling carrying the `toxins` its clutch read. */
-function hatch(draft: SimulationState, clutch: Clutch, toxins: ToxinVector): void {
+/** Each egg becomes a hatchling carrying the `toxins` its clutch read. The line that tells it. */
+function hatch(draft: SimulationState, clutch: Clutch, toxins: ToxinVector): LogEntry {
   const { species, eggs: count } = clutch;
   const { name } = FISH_SPECIES_DATA[species];
   for (let i = 0; i < count; i++) draft.fish.push(hatchFish({ species, rng: draft.rng, load: toxins }));
-  draft.logs.push(
-    clutch.motherId === undefined
-      ? createLog(draft.tick, 'simulation', 'info', `${count} ${name} eggs hatched`, 'eggs-hatched', count)
-      : createLog(draft.tick, 'simulation', 'info', `${name} gave birth to ${count} fry`, 'fry-born', count)
-  );
+  return clutch.motherId === undefined
+    ? createLog(draft.tick, 'simulation', 'info', `${count} ${name} eggs hatched`, 'eggs-hatched', count)
+    : createLog(draft.tick, 'simulation', 'info', `${name} gave birth to ${count} fry`, 'fry-born', count);
 }
 
-/** The ready females of each species spawn together, fathered by the males of their species. The grams of milt shed. */
-function layBroods(draft: SimulationState): number {
+/** The ready females of each species spawn together, fathered by the males of their species. The grams of milt shed, and a line for each brood. */
+function layBroods(draft: SimulationState): { milt: number; logs: LogEntry[] } {
   const ready = draft.fish.filter((f) => readyToBrood(f, draft.clutches));
   let milt = 0;
+  const logs: LogEntry[] = [];
 
   for (const species of new Set(ready.map((f) => f.species))) {
     const females = ready.filter((f) => f.species === species);
@@ -134,15 +138,15 @@ function layBroods(draft: SimulationState): number {
 
     for (const { parent, budget, offspring } of result.females) {
       parent.budget = budget;
-      if (offspring > 0) layClutch(draft, parent, fathers, offspring);
+      if (offspring > 0) logs.push(layClutch(draft, parent, fathers, offspring));
     }
     for (const { parent, budget } of result.males) parent.budget = budget;
     milt += result.milt;
   }
-  return milt;
+  return { milt, logs };
 }
 
-function layClutch(draft: SimulationState, mother: Fish, fathers: readonly Fish[], eggs: number): void {
+function layClutch(draft: SimulationState, mother: Fish, fathers: readonly Fish[], eggs: number): LogEntry {
   const { species } = mother;
   const { name, breeding } = FISH_SPECIES_DATA[species];
   const laid: Clutch = { id: drawId(draft.rng, 'clutch'), species, eggs, development: 0 };
@@ -151,14 +155,6 @@ function layClutch(draft: SimulationState, mother: Fish, fathers: readonly Fish[
   const clutch: Clutch =
     breeding.mode === 'livebearer' ? { ...laid, motherId: mother.id } : guardIds.length > 0 ? { ...laid, guardIds } : laid;
   draft.clutches.push(clutch);
-  draft.logs.push(
-    createLog(
-      draft.tick,
-      'simulation',
-      'info',
-      clutch.motherId === undefined ? `${name} laid a clutch of ${eggs} eggs` : `${name} is carrying ${eggs} fry`,
-      'eggs-laid',
-      eggs
-    )
-  );
+  const line = clutch.motherId === undefined ? `${name} laid a clutch of ${eggs} eggs` : `${name} is carrying ${eggs} fry`;
+  return createLog(draft.tick, 'simulation', 'info', line, 'eggs-laid', eggs);
 }

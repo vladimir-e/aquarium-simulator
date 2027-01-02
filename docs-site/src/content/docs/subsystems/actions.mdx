@@ -34,12 +34,12 @@ returns the state it was handed, with the message explaining why.
 ### The shape of a verb
 
 ```
-applyAction(state, action) → { state, outcome, message, transfers }
+applyAction(state, action) → { state, outcome, message, transfers, faults, logs }
 ```
 
 | `outcome` | What happened |
 |---|---|
-| `done` | The tank changed, and its log says how |
+| `done` | The tank changed, and the `logs` it wrote say how |
 | `idle` | The tank stands as asked already: clean glass to scrub, a full tank to top off, a heater set so, a family with no plants left to trim |
 | `refused` | The tank would not take it: a value out of range, an id that names nothing, no room |
 
@@ -60,7 +60,8 @@ diverge the moment their keepers act differently.
 
 Every act moves a stock the way an hour does, by transfers, and hands them back: they
 add up to exactly what it changed. Each names the cause `keeper` and the act as its part, so a host that
-keeps the books enters them beside the hour's.
+keeps the books enters them beside the hour's. What would take a stock past its bounds
+comes back as a [fault](/concepts/the-tick/#a-fault), as an hour's does.
 
 | What moves | How it is booked |
 |---|---|
@@ -97,6 +98,7 @@ keeps the books enters them beside the hour's.
 | Place hardscape | a piece's id and type | a fresh, sterile piece on the bed | unknown type, an id in use, or no slot left |
 | Lift hardscape · reset it | a piece's id · — | the piece out with the film and biofilm on it, and its patch of bed stirred · the same for every piece, each set back fresh | not found · none there |
 | Lay a bed | a substrate type, or none | the bed swapped: all the old one held goes out, its mulm with it, with the colonies in it and on its top and the floor's share of the film, and what the new bag holds comes in | unknown type, or that bed there already |
+| Set the log's limit | a whole number of lines, or null for every one | how many of its latest lines the tank [keeps](/subsystems/alerts-and-logging/#how-much-of-it-a-tank-keeps), a lower limit cutting them at once | not whole or under 0, or the limit it has |
 
 Trimmed tissue leaves the system outright, its reserve and stores with it —
 the keeper carried it out of the room. Scrubbed film, stores and all, rots in
@@ -146,19 +148,19 @@ what moved: "Set the heater: target 25.0°C → 27.0°C, wattage 100 W → 200 W
 | Setting | Takes |
 |---|---|
 | Power, on every device but the lid | on or off |
-| Heater | a target of 0–100 °C; a wattage of 0 or more |
+| Heater | a target of 0–50 °C; a wattage of 0 or more |
 | Light | 0–`MAX_LIGHT_PAR` PAR |
 | Filter · lid · powerhead | one of its types, or of its flow rates |
 | CO₂ generator | `0.5`–`5` bubbles a second |
 | Light's and CO₂'s schedule | a whole start hour, 0–23, and above 0 and up to 24 hours |
 | Auto doser · auto feeder | `0.5`–`10` ml · `0.05`–`2` g; a whole hour, 0–23 |
-| Room | 0–50 °C; CO₂ up to 1,000,000 ppm; humidity of 0–100 % |
+| Room | 1.25–48.75 °C, its daily swing inside what water can be held at; CO₂ up to 1,000,000 ppm; humidity of 0–100 % |
 | Tap | 0–50 °C; KH and GH of 0 or more |
 
-The room and the tap are no warmer or colder than the water can be held at, by the
+The heater's target, the room and the tap are no warmer or colder than the water can be held at, by the
 [stock's](/concepts/rates-into-stocks/#a-stock-is-declared-once) own bounds. Every setting named is checked, one that stands already among them, and one that is
-refused takes the rest of its action with it. A setting left out is not checked, so a
-device built outside these can still be switched off by its power alone. A filter that
+refused takes the rest of its action with it. A new tank is fitted by the same
+table, and refused on the same values. A filter that
 is off leaves the media's colonies idle and dying back. The day's light catches up
 with a new lamp as [Light](/subsystems/light/#the-days-light) describes.
 
@@ -207,6 +209,5 @@ the ceiling and simply lock further stocking out.
 
 ## Source
 
-`src/simulation/actions/` — the union, the dispatcher and their modules.
-What a swap of the bed, the filter or the hardscape takes with it lives in
-`src/simulation/equipment/`.
+`src/simulation/actions/` — the union, the dispatcher and their modules, with
+what a swap of the bed, the filter or the hardscape takes with it.

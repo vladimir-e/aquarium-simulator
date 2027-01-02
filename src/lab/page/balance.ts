@@ -1,4 +1,4 @@
-import { isColonySpecies } from '../../index.js';
+import { isColonySpecies, type Harm } from '../../index.js';
 import type { Chore } from '../../keeper/index.js';
 import { ROTTING, type ReadingId } from '../../readings/index.js';
 import { DAY, capital, total, uncapital } from '../figures.js';
@@ -6,10 +6,11 @@ import { HANDS } from '../hands/index.js';
 import { AMOUNTS, sayFigure } from '../lenses/amounts.js';
 import { sayRow } from '../lenses/causes.js';
 import { limitsOf, isEdged, sayPast } from '../lenses/limits.js';
-import type { Lived } from '../lenses/condition.js';
+import type { Cost, Lived } from '../lenses/condition.js';
 import { speciesHeld } from '../lenses/species.js';
 import { once } from '../once.js';
 import { HELPS, HARMS } from '../lenses/tolls.js';
+import type { Fare } from '../run/day.js';
 import { columnsOf, stepBegan, type Causes, type DeedName, type Entered, type Tallied } from '../run/days.js';
 import { HAND, TOLD_STOCKS, causeOf, toldOf, type Stock } from '../run/hour.js';
 import type { HandId, LabTank } from '../terms.js';
@@ -80,6 +81,7 @@ const DEEDS: Partial<Record<HandId, string>> & Record<Exclude<ActId, HandId>, st
   cutPower: 'Power cut',
   setRoom: 'Room change',
   setTap: 'Tap change',
+  setLogLimit: 'Log limit',
 };
 
 const isAct = (name: Entered): name is DeedName => name.startsWith(`${HAND}/`) || name.startsWith('keeper/');
@@ -242,7 +244,7 @@ export function balanceOf(reading: ReadingId, tank: LabTank): Balance | null {
 export interface Entry {
   name: string;
   /** The engine's name for what harmed, where it is a harm. */
-  harm?: string;
+  harm?: Harm;
   /** Over 0 where it helped. */
   amount: number;
 }
@@ -263,17 +265,17 @@ export const isConditionOf = (reading: ReadingId): ((species: Species) => boolea
 const LEAST = 0.05;
 
 /** What a harm is called to some species: by the edge it is past where they share one. */
-export function nameOfHarm(harm: string, kinds: readonly Species[], tank: Lived): string {
+export function nameOfHarm(harm: Harm, kinds: readonly Species[], tank: Lived): string {
   const said = new Set(kinds.flatMap((species) => limitsOf(tank, species).filter((limit) => limit.harm === harm && isEdged(limit)).map(sayPast)));
   const [only] = said;
-  return said.size === 1 ? only! : harm in HELPS ? `${HARMS[harm]!}, out of range` : HARMS[harm]!;
+  return said.size === 1 ? only! : harm in HELPS ? `${HARMS[harm]}, out of range` : HARMS[harm];
 }
 
 /** What helped a condition and what hurt it, the most telling first on each side. */
-export function movedPoints(gains: Iterable<readonly [by: string, points: number]>, costs: Iterable<readonly [by: string, points: number]>, nameOf = (harm: string): string => HARMS[harm] ?? harm): Entry[] {
+export function movedPoints(gains: readonly Cost<string>[], costs: readonly Cost[], nameOf = (harm: Harm): string => HARMS[harm]): Entry[] {
   const [helps, hurts] = [
-    [...gains].map(([by, points]): Entry => ({ name: capital(HELPS[by] ?? by), amount: points })),
-    [...costs].map(([by, points]): Entry => ({ name: capital(nameOf(by)), harm: by, amount: -points })),
+    gains.map(({ by, points }): Entry => ({ name: capital(HELPS[by] ?? by), amount: points })),
+    costs.map(({ by, points }): Entry => ({ name: capital(nameOf(by)), harm: by, amount: -points })),
   ].map((side) => side.sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount)));
   const all = [...helps!, ...hurts!];
   const told = all.filter(({ amount }) => Math.abs(amount) >= LEAST);
@@ -286,17 +288,16 @@ export function thisDay(reading: ReadingId, tank: LabTank): Entry[] | null {
   const { day, state } = tank;
   const isOne = CONDITION[reading];
   if (!isOne) return null;
-  const [gains, costs] = [new Map<string, number>(), new Map<string, number>()];
-  for (const { fares } of day.filter(({ tick }) => tick > state.tick - DAY)) {
-    const lived = Object.entries(fares).flatMap(([species, all]) => (isOne(species as Species) ? Object.values(all) : []));
-    const share = (into: Map<string, number>, of: Record<string, number>): void => {
-      for (const [by, points] of Object.entries(of)) into.set(by, (into.get(by) ?? 0) + points / lived.length);
-    };
-    for (const fare of lived) {
-      share(gains, fare.gains);
-      share(costs, fare.costs);
+  const hours = day
+    .filter(({ tick }) => tick > state.tick - DAY)
+    .map(({ fares }) => Object.entries(fares).flatMap(([species, all]) => (isOne(species as Species) ? Object.values(all) : [])));
+  const shared = <By extends string>(side: (fare: Fare) => Partial<Record<By, number>>): Cost<By>[] => {
+    const all = new Map<By, number>();
+    for (const lived of hours) {
+      for (const fare of lived) for (const [by, points] of Object.entries(side(fare)) as [By, number][]) all.set(by, (all.get(by) ?? 0) + points / lived.length);
     }
-  }
-  const paid = (harm: string): Species[] => speciesHeld(tank).flatMap(({ species }) => (isOne(species) && day.some(({ fares }) => Object.values(fares[species] ?? {}).some(({ costs: own }) => (own[harm] ?? 0) > 0)) ? [species] : []));
-  return movedPoints(gains, costs, (harm) => nameOfHarm(harm, paid(harm), tank));
+    return [...all].map(([by, points]) => ({ by, points }));
+  };
+  const paid = (harm: Harm): Species[] => speciesHeld(tank).flatMap(({ species }) => (isOne(species) && day.some(({ fares }) => Object.values(fares[species] ?? {}).some(({ costs: own }) => (own[harm] ?? 0) > 0)) ? [species] : []));
+  return movedPoints(shared(({ gains }) => gains), shared(({ costs }) => costs), (harm) => nameOfHarm(harm, paid(harm), tank));
 }

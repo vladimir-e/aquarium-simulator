@@ -20,7 +20,7 @@ export interface TableReading<Id extends ReadingId = ReadingId> {
    * died since the tank was opened, and its share is of that stock's starting
    * count, left once they are taken from it.
    */
-  diedOf?: ReadingId;
+  countedFrom?: ReadingId;
   /** Left out of the table where the run never has it. */
   sparse?: boolean;
   /** Reads 0 where the tank started with some and has none left. */
@@ -54,7 +54,7 @@ const DEFINITIONS = [
   {
     id: 'plants_died',
     digits: 0,
-    diedOf: 'plants',
+    countedFrom: 'plants',
     share: { green: [0.9, ANY], amber: [0.5, ANY], why: 'a maintained tank loses the odd stem, not half its plants' },
   },
   {
@@ -129,16 +129,16 @@ export function tableBands(household: Household): TableBands {
 }
 
 /** What a reading's band is a share of, where it is one. */
-export function shareOf({ share, diedOf }: Pick<TableReading, 'share' | 'diedOf'>): string | undefined {
+export function shareOf({ share, countedFrom }: Pick<TableReading, 'share' | 'countedFrom'>): string | undefined {
   if (share === undefined) return undefined;
-  return diedOf === undefined ? 'of the start' : `of the starting ${READINGS[diedOf].name} left after deaths`;
+  return countedFrom === undefined ? 'of the start' : `of the starting ${READINGS[countedFrom].name} left after deaths`;
 }
 
 /** A value in the terms its band is in. */
-export function banded(reading: Pick<TableReading, 'share' | 'diedOf'>, value: number, start: number | null): number | null {
+export function banded(reading: Pick<TableReading, 'share' | 'countedFrom'>, value: number, start: number | null): number | null {
   if (shareOf(reading) === undefined) return value;
   if (start === null || start <= 0) return null;
-  return reading.diedOf === undefined ? value / start : 1 - value / start;
+  return reading.countedFrom === undefined ? value / start : 1 - value / start;
 }
 
 interface GradeContext {

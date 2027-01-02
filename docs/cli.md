@@ -4,7 +4,7 @@
 
 ## Presets
 
-`npm run presets` grows every recipe — the presets, and the scenarios' own tanks — from an empty tank to its age and saves it, in about half a minute. Each is stamped with its recipe and the state version, and `src/presets/grown.stamp` holds one hash of the sources they were all grown under; a tank that grows as it was saved is left as it is. `npm run presets:check` grows them all again and fails if one no longer matches; two builds of Node may differ in a float's last bits, so it lets a part in a billion go. Either fails on a life that asks for a chore its tank refuses. Both take recipe ids: `npm run presets -- community hot`.
+`npm run presets` grows every recipe — the presets, and the scenarios' own tanks — from an empty tank to its age and saves it, in about half a minute. Each is stamped with its recipe and the state version, and `src/presets/grown.stamp` holds one hash of the sources they were all grown under; a tank that grows as it was saved is left as it is. `npm run presets:check` grows them all again and fails if one no longer matches; two builds of Node may differ in a float's last bits, so it lets a part in a billion go. Either fails on a life that asks for a chore its tank refuses, or that takes a stock past its bound. Both take recipe ids: `npm run presets -- community hot`.
 
 Run it after any edit to the engine, the readings, the keeper or the presets, and commit what it saves: the unit tests fail until it is run. Name no recipe then, as only a run of them all writes the sources' hash. A merge conflict in that file or in a saved tank is resolved by running it again.
 
@@ -16,7 +16,7 @@ Run it after any edit to the engine, the readings, the keeper or the presets, an
 - **Scenario tanks** — the tanks grown for the table below that are no preset, the same way at days 15, 30 and 90, on the bands the table holds them to.
 - **Stories** — a tank, a keeper, and what must happen to it, each check printed true or false with what was seen. False fails.
 
-A reading or a single check of a story can be marked open, with the question it leaves and how far it is excused. It is listed at the end and fails nothing while it stays inside that; past it, or once it holds, it fails, and a marker on a check that holds is to be removed. The rest of its case is held as ever. A chore the tank refuses, a figure that isn't finite, or a case that throws or runs past three minutes fails by name, and the others still report.
+A reading or a single check of a story can be marked open, with the question it leaves and how far it is excused. It is listed at the end and fails nothing while it stays inside that; past it, or once it holds, it fails, and a marker on a check that holds is to be removed. The rest of its case is held as ever. A chore the tank refuses, a stock taken past its bound, a figure that isn't finite, or a case that throws or runs past ten minutes fails by name, and the others still report.
 
 ```bash
 npm run validate                                   # every case
@@ -82,7 +82,7 @@ A saved tank whose recipe or engine has moved on is grown again the same way, ev
 | `--tap-kh=8` | Tap water carbonate hardness, dKH |
 | `--tap-gh=10` | Tap water general hardness, dGH |
 | `--light=1.5`, `--light=1.5:12` | Scale fixture PAR, and set the hours a day it burns |
-| `--co2=4`, `--co2=off` | CO₂ bubbles per second, on an hour before the lights, or none |
+| `--co2=4`, `--co2=off` | CO₂ bubbles per second, from 0.5 to 5, on an hour before the lights, or none |
 | `--air-pump` | Run an air stone all day |
 | `--gal=40` | Change tank volume, the heater's watts with it |
 | `--room=60` | Room temperature, °F |
@@ -97,7 +97,7 @@ Periods are `<n>d` or `<n>w`; without one, feeding and top-off are daily, root t
 
 ## Interactive session
 
-The session lives in `.simstate/current.json`; every command acts on it until a new one is created. A command that makes no sense, or asks for what the tank refuses, says why on stderr and exits 1; one that finds nothing to do exits 0.
+The session lives in `.simstate/current.json`; every command acts on it until a new one is created. A command that makes no sense, or asks for what the tank refuses, says why on stderr and exits 1; one that finds nothing to do exits 0. A [fault](https://docs.fishroom.app/concepts/the-tick/#a-fault) of the engine's is told on stderr and the command carries on.
 
 ```bash
 npx tsx src/cli/sim.ts new --preset=community --name=my-run    # the preset as it was grown
@@ -133,6 +133,8 @@ npx tsx src/cli/sim.ts action layBed aqua_soil                   # none leaves b
 npx tsx src/cli/sim.ts action placeHardscape driftwood my-wood   # its type, and an id to lift it by
 npx tsx src/cli/sim.ts action liftHardscape my-wood              # an id it does not have names those it has
 npx tsx src/cli/sim.ts action resetHardscape                     # every piece lifted and set back fresh
+
+npx tsx src/cli/sim.ts action setLogLimit 1000   # lines the tank keeps of its log; all keeps every one
 
 npx tsx src/cli/sim.ts smoke   # end-to-end wiring check
 ```

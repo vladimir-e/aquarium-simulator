@@ -1,11 +1,11 @@
-/**
- * Logging utilities for the simulation.
- * Provides types and helpers for creating log entries.
- */
+/** What a line of the log holds, and how it is written and read. */
 
 import type { Alteration } from '../actions/types.js';
+import type { Death } from './deaths.js';
+import type { FaultTold } from './tank-log.js';
 
-export type LogSeverity = 'info' | 'warning';
+/** An error is the engine's own: a transfer that took its stock past a bound. */
+export type LogSeverity = 'info' | 'warning' | 'error';
 
 /**
  * Machine-readable discriminator for log entries that game consumers
@@ -17,16 +17,12 @@ export type Happening =
   | 'fry-born' // a livebearer gave birth to the brood she carried — fry added
   | 'eggs-laid' // a brood — a clutch was laid or conceived
   | 'eggs-hatched' // a laid clutch finished developing — fry added
-  | 'fish-died' // a fish died (any cause)
-  | 'colony-died' // a colony's condition reached 0 — every animal in it dead
-  | 'plant-died' // a plant died from poor conditions
   | 'plant-propagated' // its offshoot buffer bought a new unit — a runner, plantlet or rhizome branch
-  | 'algae-died' // a bloom there was any of to see died back at condition 0, stating the coverage it took
   | 'fry-sold' // the sell-fry action removed every fry at once
   | 'fed'; // a feeding by hand, the food put in its first quantity
 
-/** Every event, those of an `Alteration` among them: their entries carry what was altered as data. */
-export type LogEvent = Happening | Alteration['event'];
+/** Every event; a `Death`, an `Alteration` or a `FaultTold` carries its details as data. */
+export type LogEvent = Happening | Death['event'] | Alteration['event'] | FaultTold['event'];
 
 /** A figure a log line states, kept in engine units so each reader renders it in its own. */
 export type LogQuantity =
@@ -36,11 +32,9 @@ export type LogQuantity =
   | { kind: 'coverage'; percent: number };
 
 interface LogLine {
-  /** Simulation tick when event occurred */
   tick: number;
-  /** System/component emitting event (e.g., 'user', 'heater', 'evaporation') */
+  /** What wrote it: 'user', 'simulation', the system an alert reads, or a fault's cause. */
   source: string;
-  /** Severity level */
   severity: LogSeverity;
   /** Human-readable description; `{0}`, `{1}`… stand for its `quantities` — read it through `logText`. */
   message: string;
@@ -51,7 +45,7 @@ interface LogLine {
 }
 
 /** A line of the log, its `event` the typed discriminator for consumers that detect events programmatically. */
-export type LogEntry = LogLine & ({ event?: Happening } | Alteration);
+export type LogEntry = LogLine & ({ event?: Happening } | Death | Alteration | FaultTold);
 
 export type LogText = Pick<LogLine, 'message' | 'quantities'>;
 
@@ -105,15 +99,12 @@ export function logText(
   return message.replace(/\{(\d+)\}/g, (_, index: string) => format(quantities[Number(index)]));
 }
 
-/**
- * Creates a log entry with the current tick from state.
- */
 export function createLog(
   tick: number,
   source: string,
   severity: LogSeverity,
   text: string | LogText,
-  event?: Happening | Alteration,
+  event?: Happening | Death | Alteration | FaultTold,
   count?: number
 ): LogEntry {
   return {

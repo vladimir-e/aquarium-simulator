@@ -5,6 +5,7 @@ import type { PassedHour } from '../../readings/index.js';
 import { DAY } from '../figures.js';
 import { faredFrom, recordedDay, watchLastHours, type FaredHour, type JudgedHour } from '../run/day.js';
 import { noDays, roundedDays, tallyInto, type Days } from '../run/days.js';
+import { seenBy, type SeenFault } from '../run/faults.js';
 import { hourOf, type LastHour } from '../run/hour.js';
 import { MOVED_DAYS, RECORDED_DAYS, SAMPLE_EVERY } from '../run/sampling.js';
 
@@ -15,6 +16,7 @@ export interface GrownTank {
   hour: LastHour;
   day: JudgedHour[];
   days: Days;
+  faults: SeenFault[];
 }
 
 /** Digits a recorded figure is kept to. More than any screen shows, and a third of the bytes. */
@@ -63,6 +65,7 @@ export function grow(id: PresetId): GrownTank {
     history: rounded(lastSamples(joinHistory(life.history, day.history), (RECORDED_DAYS * DAY) / SAMPLE_EVERY + 1)),
     hour: hourOf(last!),
     days: roundedDays(days),
+    faults: seenBy(day.state.tick, [], [...life.faults, ...day.faults]),
     day: roundedDay(recordedDay([], fares)),
   };
 }

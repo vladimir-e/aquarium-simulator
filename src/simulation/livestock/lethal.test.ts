@@ -1,10 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
   coldEdge,
-  HARDY_TOLERANCE,
   heatEdge,
   LETHAL_DAMAGE,
-  toleranceFactor,
 } from './lethal.js';
 import { FISH_SPECIES_DATA, type FishSpecies } from './species.js';
 import { COLONY_SPECIES_DATA } from './colonies/species.js';
@@ -36,14 +34,6 @@ const lasts = (charge: (hour: number) => number): number => {
   }
   return hour;
 };
-
-describe('toleranceFactor', () => {
-  it('runs from the edge itself at hardiness 0 to the hardy span at 1', () => {
-    expect(toleranceFactor(0)).toBe(1);
-    expect(toleranceFactor(1)).toBe(HARDY_TOLERANCE);
-    expect(toleranceFactor(0.8)).toBeGreaterThan(toleranceFactor(0.5));
-  });
-});
 
 describe('an LC50 and the edge it rates', () => {
   it.each([

@@ -4,12 +4,12 @@ import { addOrganics, NO_ORGANICS, portion, scaleOrganics } from '../core/organi
 import { LEAN, organicsCloseTo } from '../tests/organics.js';
 import { produce } from 'immer';
 import { tankConditions, type Conditions } from '../conditions.js';
-import { calculateSurface } from './surface.js';
+import { calculateSurface } from '../equipment/surface.js';
 import { swapFilter, disturbBed, liftHardscape, placeHardscape, rescape, resetHardscape } from './refit.js';
 import { createSimulation } from '../create-simulation.js';
 import type { SimulationState } from '../state.js';
 import { calculateFloorArea } from '../core/geometry.js';
-import { createHardscapeItem } from './hardscape.js';
+import { createHardscapeItem } from '../equipment/hardscape.js';
 import { ALGAE, ALGAE_KINDS, placeShare } from '../algae/index.js';
 import { bloomsTissue, kindTissue } from '../tests/blooms.js';
 

@@ -15,7 +15,7 @@ import { WASTE_NUTRIENTS } from '../core/nutrients.js';
 import { mapPools, ORGANIC_POOLS, stockHeld, SUSPENDED_POOLS, type OrganicPool, type SuspendedPool } from '../resources/index.js';
 import { arrheniusFactor, hourlyDraw, hourlyDraws, monodFactor } from '../core/kinetics.js';
 import { C_TO_CO2_MASS_RATIO, C_TO_O2_MASS_RATIO, MG_PER_G } from '../core/chemistry.js';
-import { addOrganics, scaleOrganics, sumOrganics, type Organics } from '../core/organics.js';
+import { isNoFlow, scaleOrganics, sumOrganics, type Organics } from '../core/organics.js';
 import { filterFlow, mediaVolume, type FilterType } from '../equipment/filter.js';
 import { getPpm } from '../resources/helpers.js';
 import { ammoniaIn, mintAmmonia } from './ammonia.js';
@@ -223,11 +223,11 @@ export interface FilterFlush {
 
 /** The flush of a filter holding this `septic`, over an hour that does this to its debris and carries out `share` of what rots airless. */
 export function filterFlush(septic: Organics, share: number, { met, shares }: Pick<PoolHour, 'met' | 'shares'>): FilterFlush {
-  const airless = addOrganics(septic, scaleOrganics(met, shares.anaerobic));
+  const airless = sumOrganics(septic, scaleOrganics(met, shares.anaerobic));
   const washed = scaleOrganics(airless, share);
   return {
-    flushed: addOrganics(scaleOrganics(met, shares.aerobic), washed),
-    held: addOrganics(airless, scaleOrganics(washed, -1)),
+    flushed: sumOrganics(scaleOrganics(met, shares.aerobic), washed),
+    held: sumOrganics(airless, scaleOrganics(washed, -1)),
     owed: oxygenFor(washed),
   };
 }
@@ -252,7 +252,7 @@ function poolEffects(pool: OrganicPool, { rotted, settled, trapped, oxygen }: Po
   ];
   if (!isSuspended(pool)) return effects;
   const move = (organics: Organics, resource: 'mulm' | 'debris', cause: 'settling' | 'filter'): void => {
-    if (organics.grams <= 0) return;
+    if (isNoFlow(organics)) return;
     effects.push(
       { resource: pool, delta: scaleOrganics(organics, -1), cause, part: pool },
       { resource, delta: organics, cause, part: pool }
@@ -269,12 +269,12 @@ export function decomposition(rot: Rot, tank: MicrobeTank, oxygen: number, inFil
   const hours = decomposePools(rot, tank, oxygen, inFilter);
   const { septic } = tank.equipment.filter;
   const { flushed, held, owed: washedOut } = filterFlush(septic, rot.flushed, hours.debris);
-  const effects = ORGANIC_POOLS.flatMap((pool) => (hours[pool].met.grams > 0 ? poolEffects(pool, hours[pool], water) : []));
+  const effects = ORGANIC_POOLS.flatMap((pool) => (isNoFlow(hours[pool].met) ? [] : poolEffects(pool, hours[pool], water)));
   const kept = sumOrganics(held, scaleOrganics(septic, -1));
   effects.push(...movedOrganics('septic', kept, { cause: 'filter', part: 'debris' }));
   for (const pool of ORGANIC_POOLS) {
     const [released, owed] = pool === 'debris' ? [flushed, washedOut] : [hours[pool].rotted, hours[pool].owed];
-    if (released.grams > 0) effects.push(...mineralise(pool, released, water));
+    if (!isNoFlow(released)) effects.push(...mineralise(pool, released, water));
     if (owed > 0) effects.push({ resource: 'oxygenOwed', delta: owed, cause: 'airless-rot', part: pool });
   }
 

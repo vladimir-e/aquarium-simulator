@@ -13,6 +13,7 @@
  */
 
 import { moved, type Effect } from '../core/effects.js';
+import { isAmount } from '../resources/held.js';
 import type { Conditions } from '../conditions.js';
 import type { Resources, SimulationState } from '../state.js';
 import { CM3_PER_LITER, filmVelocity, type Film } from '../core/film.js';
@@ -162,12 +163,13 @@ export function gasHours(
 
 type GasEffect = Extract<Effect, { delta: number }> & { resource: Gas };
 
-export const isGasEffect = (effect: Effect): effect is GasEffect =>
-  effect.resource === 'oxygen' || effect.resource === 'co2';
+/** Whether the air is to answer it: it moves a gas, by a finite amount. */
+export const awaitsAir = (effect: Effect): effect is GasEffect =>
+  (effect.resource === 'oxygen' || effect.resource === 'co2') && isAmount(effect.delta);
 
 /** mg/L these effects put in each gas, net. */
 export const netSource = (effects: readonly Effect[]): Record<Gas, number> => {
-  const crossing = effects.filter(isGasEffect);
+  const crossing = effects.filter(awaitsAir);
   const net = (gas: Gas): number => sum(crossing.flatMap((effect) => (effect.resource === gas ? [effect.delta] : [])));
   return { oxygen: net('oxygen'), co2: net('co2') };
 };
@@ -176,8 +178,8 @@ export const netSource = (effects: readonly Effect[]): Record<Gas, number> => {
  * What crosses the surface over the hour the gases opened on, `hours`, whose
  * other processes move `source` of each, and the CO₂ the water's own
  * bicarbonate gives up or takes back over it. Whatever has moved the KH since
- * the hour opened moved protons and no carbon, so acid turns bicarbonate into
- * CO₂.
+ * those gases were read, once the equipment had landed, moved protons and no carbon, so
+ * acid turns bicarbonate into CO₂.
  */
 export function surfaceExchange(
   { water, oxygen, co2, kh }: Pick<Resources, 'water' | 'oxygen' | 'co2' | 'kh'>,

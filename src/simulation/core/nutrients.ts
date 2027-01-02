@@ -1,4 +1,4 @@
-/** What a feeder lives on besides light and carbon: the nutrients, and the forms it takes them up in. */
+/** What a feeder lives on besides light and carbon: the nutrients, the forms it takes them up in, and the fertilizer a keeper or a doser adds them by. */
 
 export const NUTRIENTS = ['nitrate', 'phosphate', 'potassium', 'iron'] as const;
 
@@ -20,6 +20,18 @@ export const leastNutrient = (value: (n: Nutrient) => number): number =>
   Math.min(value('nitrate'), value('phosphate'), value('potassium'), value('iron'));
 
 export const ZERO_NUTRIENTS: Readonly<NutrientVector> = Object.freeze(mapNutrients(() => 0));
+
+/** Nutrients in 1 ml of all-in-one fertilizer, mg. */
+// 5ml in 40L: NO3 6.25ppm, PO4 0.625ppm, K 5ppm, Fe 0.125ppm
+export const FERTILIZER_FORMULA: Readonly<NutrientVector> = {
+  nitrate: 50.0,
+  phosphate: 5.0,
+  potassium: 40.0,
+  iron: 1.0,
+};
+
+/** mg of each nutrient in this many ml of fertilizer. */
+export const calculateDoseNutrients = (amountMl: number): NutrientVector => mapNutrients((n) => amountMl * FERTILIZER_FORMULA[n]);
 
 /** What a feeder takes up: every nutrient, and ammonia as the other form of nitrogen. */
 export const NUTRIENT_FORMS = ['ammonia', ...NUTRIENTS] as const;

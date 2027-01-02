@@ -20,7 +20,6 @@ describe('calculateSeeding', () => {
 
   it('seeds nothing into a drained tank', () => {
     expect(calculateSeeding(0)).toBe(0);
-    expect(calculateSeeding(-5)).toBe(0);
   });
 
   it('trickles in far below the ceiling a colony grows into', () => {

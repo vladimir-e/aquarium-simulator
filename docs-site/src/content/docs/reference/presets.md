@@ -57,7 +57,7 @@ const later = runForward(state, { keeper, days: 30 });
 Opening one reads a tank grown ahead of time and simulates nothing. It opens at
 midnight on the day after its last, its clock at its age and its log empty.
 `growPreset` grows a recipe on the spot, your own among them, and answers with
-the chores of its life the tank refused.
+the chores of its life the tank refused and any fault it ran into.
 
 ## Keeping them grown
 
@@ -72,7 +72,8 @@ when either no longer matches. Any edit to the engine breaks the hash, a changed
 constant among them, and growing every preset again mends it; a tank that grows
 the same keeps its file. The check proves the saved states too: it grows
 each tank and compares.
-Both commands fail on a life that asks for a chore its tank refuses.
+Both commands fail on a life that asks for a chore its tank refuses, or that runs
+into a [fault](/concepts/the-tick/#a-fault).
 
 The [scenario tanks](/concepts/verification/#trying-things-the-scenario-table) are
 recipes too, grown and saved the same way.

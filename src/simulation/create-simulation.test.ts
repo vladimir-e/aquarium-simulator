@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
+import { applyAction, type Action } from './actions/index.js';
+import type { DeviceSettings } from './actions/dials.js';
 import { logText } from './core/logging.js';
+import { FOOD_RECIPE } from './core/organics.js';
 import { createSimulation, DEFAULT_HEATER } from './create-simulation.js';
 import { calculateTankHeight } from './core/geometry.js';
 import { WATER_ATTENUATION_PER_CM } from './algae/light-loss.js';
@@ -14,6 +17,7 @@ import {
 import { DEFAULT_POWERHEAD } from './equipment/powerhead.js';
 import { DEFAULT_SUBSTRATE } from './equipment/substrate.js';
 import { STOCKS } from './resources/index.js';
+import { ROOM_DAILY_SWING } from './systems/temperature-drift.js';
 import { tick } from './tick.js';
 
 describe('createSimulation', () => {
@@ -140,20 +144,52 @@ describe('createSimulation - numbers a tank could not survive', () => {
 
   it('refuses a fixture brighter than the sun, and takes every catalog one', () => {
     expect(() => createSimulation({ tankCapacity: 40, light: { par: 1e6 } })).toThrow(
-      /light.par must be within/
+      /light.par must be 0 to 2000 PAR/
     );
     expect(() => createSimulation({ tankCapacity: 40, light: { par: -1 } })).toThrow(
-      /light.par must be within/
+      /light.par must be 0 to 2000 PAR/
     );
     expect(createSimulation({ tankCapacity: 40, light: { par: MAX_LIGHT_PAR } })).toBeDefined();
   });
 
+  it.each([
+    ['heater', { wattage: -1 }],
+    ['heater', { targetTemperature: 51 }],
+    ['lid', { type: 'glass' }],
+    ['filter', { type: 'fluidised' }],
+    ['powerhead', { flowRateGPH: 500 }],
+    ['light', { schedule: { startHour: 8.5, duration: 10 } }],
+    ['co2Generator', { bubbleRate: 50 }],
+    ['airPump', { enabled: 'yes' }],
+    ['autoDoser', { doseAmountMl: -2 }],
+    ['autoFeeder', { amount: -1 }],
+    ['autoFeeder', { startHour: 24 }],
+  ])('refuses the %s what the act of setting it refuses: %o', (device, settings) => {
+    const [setting] = Object.keys(settings);
+    expect(() => createSimulation({ tankCapacity: 40, [device]: settings })).toThrow(new RegExp(`${device}\\.${setting} must be .*, got`));
+    expect(applyAction(createSimulation({ tankCapacity: 40 }), { type: 'setDevice', device, settings } as Action).outcome).toBe('refused');
+  });
+
+  it('leaves behind what the engine kept on a device of another tank: its outage, and the debris in its filter', () => {
+    const { equipment: { heater, filter } } = createSimulation({ tankCapacity: 40 });
+    const run = { heater: { ...heater, outUntil: 12 }, filter: { ...filter, debris: FOOD_RECIPE, septic: FOOD_RECIPE } };
+    expect(createSimulation({ tankCapacity: 40, ...run }).equipment).toMatchObject({ heater, filter });
+    expect(createSimulation({ tankCapacity: 40, ...run }).equipment.heater).not.toHaveProperty('outUntil');
+  });
+
+  it('refuses a setting the device does not have, as the act does', () => {
+    const settings = { target: 28 } as Partial<DeviceSettings['heater']>;
+    expect(() => createSimulation({ tankCapacity: 40, heater: settings })).toThrow(/heater has no target to set/);
+    expect(applyAction(createSimulation({ tankCapacity: 40 }), { type: 'setDevice', device: 'heater', settings }).outcome).toBe('refused');
+  });
+
   it('refuses a room or a tap the acts refuse, and water no tank can hold', () => {
     const { min, max } = STOCKS.temperature.bounds;
-    for (const setting of ['initialTemperature', 'roomTemperature', 'tapWaterTemperature'] as const) {
-      for (const past of [min - 1, max + 1]) expect(() => createSimulation({ tankCapacity: 40, [setting]: past })).toThrow(new RegExp(`${setting} must be within`));
-      for (const edge of [min, max]) expect(createSimulation({ tankCapacity: 40, [setting]: edge })).toBeDefined();
+    const room = [min + ROOM_DAILY_SWING, max - ROOM_DAILY_SWING];
+    for (const [setting, [low, high]] of Object.entries({ initialTemperature: [min, max], roomTemperature: room, tapWaterTemperature: [min, max] }) as [string, [number, number]][]) {
+      for (const past of [low - 0.1, high + 0.1]) expect(() => createSimulation({ tankCapacity: 40, [setting]: past })).toThrow(new RegExp(`${setting} must be`));
+      for (const edge of [low, high]) expect(createSimulation({ tankCapacity: 40, [setting]: edge })).toBeDefined();
     }
-    for (const setting of ['roomCo2', 'roomHumidity', 'tapKh', 'tapGh'] as const) expect(() => createSimulation({ tankCapacity: 40, [setting]: -1 })).toThrow(new RegExp(`${setting} must be within`));
+    for (const setting of ['roomCo2', 'roomHumidity', 'tapKh', 'tapGh'] as const) expect(() => createSimulation({ tankCapacity: 40, [setting]: -1 })).toThrow(new RegExp(`${setting} must be`));
   });
 });

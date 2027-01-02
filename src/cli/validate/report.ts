@@ -1,5 +1,5 @@
 import { CHECK_INS } from './cases.js';
-import { checksOf, faultsOf, type Finding, type Outcome, type StoryOutcome, type TankOutcome } from './outcome.js';
+import { checksOf, wrongInCase, type Finding, type Outcome, type StoryOutcome, type TankOutcome } from './outcome.js';
 
 const isStory = (outcome: Outcome): outcome is StoryOutcome => outcome.kind === 'story';
 
@@ -54,6 +54,6 @@ export function renderReport(outcomes: readonly Outcome[]): string {
     ...tanks('Scenario tanks', 'scenario'),
     ...(stories.length > 0 ? [renderStories(stories)] : []),
     ...section('Open', openLines(outcomes)),
-    ...section('Failed', outcomes.flatMap(faultsOf).map((fault) => `  ${fault}`)),
+    ...section('Failed', outcomes.flatMap(wrongInCase).map((wrong) => `  ${wrong}`)),
   ].join('\n\n');
 }

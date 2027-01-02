@@ -3,14 +3,12 @@
  * and the rest leaks slowly into the water.
  */
 
-import { produce } from 'immer';
 import type { SimulationState } from '../state.js';
 import { moveBy } from '../core/acts.js';
-import { createLog } from '../core/logging.js';
 import type { NutrientVector } from '../core/nutrients.js';
 import { BED_NUTRIENT_KEYS, STOCKS } from '../resources/index.js';
-import { done, refused } from './result.js';
-import type { ActionResult, RootTabAction } from './types.js';
+import { done, refused, userLine } from './result.js';
+import type { Handled, RootTabAction } from './types.js';
 
 /** mg of each nutrient one root tab pushes into the bed. */
 // A gel cap of controlled-release pellets: about 90 mg N, 20 mg P, 200 mg K
@@ -32,7 +30,7 @@ export function canRootTab(state: SimulationState): boolean {
 }
 
 /** Push `count` tabs into the bed, each carrying a `ROOT_TAB` of nutrients. */
-export function rootTab(state: SimulationState, action: RootTabAction): ActionResult {
+export function rootTab(state: SimulationState, action: RootTabAction): Handled {
   const { count } = action;
 
   if (!Number.isInteger(count) || count < 1) {
@@ -46,10 +44,6 @@ export function rootTab(state: SimulationState, action: RootTabAction): ActionRe
   }
 
   const tabs = `${count} root tab${count === 1 ? '' : 's'}`;
-  const logged = produce(state, (draft) => {
-    draft.logs.push(createLog(draft.tick, 'user', 'info', `Pushed ${tabs} into the bed`));
-  });
-
   const pushed = Object.fromEntries(BED_NUTRIENT_KEYS.map((stock) => [stock, count * ROOT_TAB[STOCKS[stock].nutrient.of]]));
-  return done(moveBy('rootTab', logged, pushed), `Pushed ${tabs}`);
+  return done(moveBy('rootTab', state, pushed), `Pushed ${tabs}`, [userLine(state, `Pushed ${tabs} into the bed`)]);
 }

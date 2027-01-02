@@ -54,7 +54,7 @@ export function live({ state, keeper }: Life, options: Pick<RunOptions, 'observe
   let lived = toNextVisit(state);
   while (lived.state.tick < options.untilTick) {
     const next = toNextVisit(lived.state);
-    lived = { state: next.state, history: joinHistory(lived.history, next.history) };
+    lived = { state: next.state, history: joinHistory(lived.history, next.history), faults: [...lived.faults, ...next.faults] };
   }
   return lived;
 }

@@ -14,6 +14,7 @@ import {
   toleranceFactor,
   toxinEdges,
   WATER_LEVEL_STRESS_THRESHOLD,
+  type Harm,
   type Plant,
   type PlantLight,
   type PlantSpecies,
@@ -39,7 +40,7 @@ export interface Ends {
 export interface Limit {
   /** The reading it is read under, and what the engine calls the harm past it. */
   reading: ReadingId;
-  harm: string;
+  harm: Harm;
   name: string;
   /** What passing it is called, under and over, where its name with the edge will not do. */
   past?: readonly [under: string, over: string];
@@ -77,7 +78,7 @@ interface Stood {
 const roundly = (value: number): string => (value >= 1000 ? Math.round(value / 10) * 10 : Math.round(value)).toLocaleString('en-US');
 
 /** A limit on one of the lab's own figures, all in the engine's units. */
-function onGauge(gauge: GaugeId, reading: ReadingId, harm: string, state: SimulationState, { harmed, kept, carried, scale, past }: Stood): Limit[] {
+function onGauge(gauge: GaugeId, reading: ReadingId, harm: Harm, state: SimulationState, { harmed, kept, carried, scale, past }: Stood): Limit[] {
   const stands = GAUGES[gauge].read(state);
   if (stands === null) return [];
   const own = ({ low, high }: Ends): Ends => ({ ...(low !== undefined && { low: converted(gauge, low) }), ...(high !== undefined && { high: converted(gauge, high) }) });
@@ -117,12 +118,12 @@ function ofAnimal(species: AnimalSpecies, state: SimulationState, hardiness: num
     ...onGauge('gh', 'gh', 'gh', state, { harmed: ends(ghRange), scale: round(ghRange) }),
     ...(shellEdge === undefined || water <= 0
       ? []
-      : [{ reading: 'kh' as const, harm: 'shell', name: 'Lime for its shell', past: ['Lime under', 'Lime over'] as const, unit: '', harmed: { low: shellEdge }, stands: calciteSaturation(state.resources), ...plainly(2), scale: [0, shellEdge * 4] as const }]),
+      : [{ reading: 'kh' as const, harm: 'shell' as const, name: 'Lime for its shell', past: ['Lime under', 'Lime over'] as const, unit: '', harmed: { low: shellEdge }, stands: calciteSaturation(state.resources), ...plainly(2), scale: [0, shellEdge * 4] as const }]),
     ...onGauge('oxygen', 'o2', 'oxygen', state, { kept: { low: OXYGEN_EDGE }, harmed: { low: OXYGEN_EDGE / toleranceFactor(hardiness) }, scale: [0, OXYGEN_EDGE * 2.5] }),
     ...(Object.keys(TOXIN) as Toxin[]).flatMap((toxin) => onGauge(...TOXIN[toxin], toxin, state, { ...(toxin === 'ammonia' && { past: ['Ammonia under', 'Ammonia past'] as const }), harmed: { high: edges[toxin] }, carried: load[toxin] })),
     ...(water <= 0
       ? []
-      : [{ reading: 'filter_flow' as const, harm: 'flow', name: 'Current', unit: 'gal/h', harmed: { high: strongest }, stands: inGallons(surroundingsOf(state).flow), ...plainly(0), scale: [0, strongest * 1.35] as const }]),
+      : [{ reading: 'filter_flow' as const, harm: 'flow' as const, name: 'Current', unit: 'gal/h', harmed: { high: strongest }, stands: inGallons(surroundingsOf(state).flow), ...plainly(0), scale: [0, strongest * 1.35] as const }]),
     ...onGauge('level', 'level', 'waterLevel', state, { harmed: { low: WATER_LEVEL_STRESS_THRESHOLD }, scale: [0, 100] }),
   ];
 }

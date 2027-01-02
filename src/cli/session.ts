@@ -8,8 +8,8 @@
 
 import { mkdirSync, readFileSync, writeFileSync, existsSync, renameSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { clutchesWithMothers, STATE_VERSION, type SimulationState } from '../simulation/index.js';
-import { historyOf, joinHistory, lastSamples, runForward, type History } from '../keeper/index.js';
+import { clutchesWithMothers, STATE_VERSION, type Acted, type SimulationState } from '../simulation/index.js';
+import { historyOf, joinHistory, lastSamples, runForward, type DatedFault, type History } from '../keeper/index.js';
 
 export const DEFAULT_SESSION_PATH = resolve(process.cwd(), '.simstate/current.json');
 
@@ -75,17 +75,17 @@ export const HISTORY_CAP = 720;
 
 const extend = (history: History, later: History): History => lastSamples(joinHistory(history, later), HISTORY_CAP);
 
-/** The session with its tank changed by hand to `state`, its last hour read again so the trace has the change. */
-export function changeSession(session: Session, state: SimulationState): Session {
-  return { ...session, state, history: extend(session.history, historyOf(state, session.state)) };
+/** The session with its tank acted on by hand, its last hour read again so the trace has the change. */
+export function changeSession(session: Session, { state, logs }: Acted): Session {
+  return { ...session, state, history: extend(session.history, historyOf(state, { before: session.state, logs })) };
 }
 
-/** The session so many hours on, under no keeper. */
-export function carrySession(session: Session, hours: number): Session {
-  const { state, history } = runForward(session.state, {
+/** The session so many hours on, under no keeper, and every fault on the way. */
+export function carrySession(session: Session, hours: number): { session: Session; faults: DatedFault[] } {
+  const { state, history, faults } = runForward(session.state, {
     keeper: { schedule: [] },
     untilTick: session.state.tick + hours,
     sampleEvery: 1,
   });
-  return { ...session, state, history: extend(session.history, history) };
+  return { session: { ...session, state, history: extend(session.history, history) }, faults };
 }

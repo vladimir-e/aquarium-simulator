@@ -7,7 +7,7 @@ import {
   toxinEdges,
   toxinEFolds,
 } from './tolerance.js';
-import { toleranceFactor } from './lethal.js';
+import { toleranceFactor } from '../systems/vitality.js';
 import { stockColony } from './colonies/body.js';
 import { COLONY_SPECIES_DATA } from './colonies/species.js';
 import { fishRecord } from '../tests/fish.js';

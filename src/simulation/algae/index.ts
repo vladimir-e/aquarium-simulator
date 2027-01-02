@@ -181,8 +181,10 @@ export { ALGAE, ALGAE_KINDS } from './traits.js';
 export { EMPTY_BLOOM, emptyBlooms, mapKinds } from './blooms.js';
 export type { AlgaeHabitat, AlgaeKind, AlgaeTraits } from './traits.js';
 export {
+  BLOOM_VISIBLE_LINE,
   bloomLight,
   bloomCoverage,
+  bloomShows,
   bloomTissue,
   columnGain,
   habitatMean,

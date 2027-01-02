@@ -8,12 +8,13 @@
 
 import {
   applyAction,
+  faultText,
   isRinseWater,
   COLONY_SPECIES,
   isColonySpecies,
   LITERS_PER_GALLON,
   type Action,
-  type ActionOutcome,
+  type ActionResult,
   type ColonySpecies,
   type SimulationState,
 } from '../simulation/index.js';
@@ -32,6 +33,7 @@ import { invokedDirectly } from './entry.js';
 import { parseDuration } from './duration.js';
 import { renderObserve, renderTrace } from './format.js';
 import { runSmoke } from './smoke.js';
+import { faultLines } from './scenarios/run.js';
 import { SCENARIO_FLAGS, scenariosCommand } from './scenarios/command.js';
 
 function parseFlags(args: string[]): { flags: Record<string, string>; rest: string[] } {
@@ -62,9 +64,13 @@ export function startingTank(
   return emptyTank({ ...preset, tank: { ...preset.tank, tankCapacity: capacity ?? preset.tank.tankCapacity } });
 }
 
-function applyAndRecord(session: Session, action: Action): { session: Session; message: string; outcome: ActionOutcome } {
-  const { state, message, outcome } = applyAction(session.state, action);
-  return { session: changeSession(session, state), message, outcome };
+/** The engine's own mistakes, told beside what was asked for and never in place of it. */
+const tellFaults = (lines: readonly string[]): void => lines.forEach((line) => void process.stderr.write(`Fault: ${line}\n`));
+
+function applyAndRecord(session: Session, action: Action): Pick<ActionResult, 'message' | 'outcome'> & { session: Session } {
+  const result = applyAction(session.state, action);
+  tellFaults(result.faults.map(faultText));
+  return { session: changeSession(session, result), message: result.message, outcome: result.outcome };
 }
 
 /** One action done to the saved tank. A refusal throws, so a script driving it stops there. */
@@ -207,6 +213,10 @@ export function buildAction(type: string, args: string[]): Action {
       const [id] = parseWords(type, ['id'], args);
       return { type, id };
     }
+    case 'setLogLimit': {
+      const [limit] = parseWords(type, ['lines|all'], args);
+      return { type, limit: limit === 'all' ? null : Number(limit) };
+    }
     case 'resetHardscape':
       parseWords(type, [], args);
       return { type };
@@ -279,7 +289,7 @@ function printHelp(): void {
       '                             cutPower filter 12,',
       '                             setRoom roomTemperature=18, setTap tapKh=6,',
       '                             layBed aqua_soil, placeHardscape driftwood my-wood,',
-      '                             liftHardscape my-wood, resetHardscape)',
+      '                             liftHardscape my-wood, resetHardscape, setLogLimit 1000|all)',
       '  smoke',
       '  scenarios [<setup>...] [--days=<n>] [--json[=<file>]] [--diff=<file>] [--trace=<day>] [--bands]',
       '      [--plant=<species>:<n>[:<size>]] [--fish=<species>:<n>|off] [--colony=<species>:<n>] [--light=<factor>]',
@@ -390,8 +400,9 @@ function cmdTick(duration: string | undefined): void {
   if (!duration) throw new Error('tick requires a duration (e.g. 5d, 48h, 1).');
   const count = parseDuration(duration);
   const session = loadSession();
-  const next = carrySession(session, count);
+  const { session: next, faults } = carrySession(session, count);
   saveSession(next);
+  tellFaults(faultLines(faults, (tick) => `tick ${tick}`));
   process.stdout.write(
     `Advanced ${count} tick${count === 1 ? '' : 's'}. Now at tick ${next.state.tick}.\n`
   );

@@ -11,7 +11,7 @@ import type { Plant, SimulationState } from '../state.js';
 import { calculateFloorArea } from '../core/geometry.js';
 import { GROWTH_FORMS, PLANT_SPECIES_DATA, type PlantSpecies } from '../plants/species.js';
 import type { SubstrateType } from '../equipment/substrate.js';
-import type { ActionResult } from './types.js';
+import type { Handled } from './types.js';
 import { DEFAULT_PLANT_SIZE, MIN_PLANTABLE_SIZE } from '../plants/create-plant.js';
 import { produce } from 'immer';
 import { plantRecord } from '../tests/plant.js';
@@ -43,7 +43,7 @@ const add = (
   state: SimulationState,
   species: PlantSpecies,
   initialSize?: number
-): ActionResult =>
+): Handled =>
   addPlant(state, { type: 'addPlant', species, initialSize });
 
 describe('canAddPlant / checkPlantFootprint', () => {
@@ -85,14 +85,14 @@ describe('addPlant', () => {
     state = add(state, 'java_fern').state;
     const result = add(state, 'java_fern');
     const [first, second] = result.state.plants;
-    const log = result.state.logs.at(-1)!;
+    const log = result.logs.at(-1)!;
 
     expect(result.state.plants).toHaveLength(2);
     expect(second.species).toBe('java_fern');
     expect(sizeOf(second)).toBeCloseTo(DEFAULT_PLANT_SIZE, 9);
     expect(second.id).not.toBe(first.id);
     expect(result.message).toBe('Added Java Fern');
-    expect(result.state.logs).toHaveLength(state.logs.length + 1);
+    expect(result.logs).toHaveLength(1);
     expect(log).toMatchObject({ source: 'user', severity: 'info' });
     expect(log.message).toContain('Java Fern');
     expect(log.message).toContain(`${DEFAULT_PLANT_SIZE}%`);
@@ -101,7 +101,7 @@ describe('addPlant', () => {
   it.each([MIN_PLANTABLE_SIZE, 10, 100])('takes an initial size of %d%%', (initialSize) => {
     const result = add(onSubstrate('none'), 'java_fern', initialSize);
     expect(sizeOf(result.state.plants[0])).toBeCloseTo(initialSize, 9);
-    expect(result.state.logs.at(-1)!.message).toContain(`${initialSize}%`);
+    expect(result.logs.at(-1)!.message).toContain(`${initialSize}%`);
   });
 
   it.each([-10, 0, MIN_PLANTABLE_SIZE - 0.1, 100.5, 250, NaN])('refuses an initial size of %d', (initialSize) => {
@@ -130,8 +130,8 @@ describe('removePlant', () => {
 
     expect(result.state.plants).toEqual([anubias]);
     expect(result.message).toBe('Removed Java Fern');
-    expect(result.state.logs).toHaveLength(state.logs.length + 1);
-    expect(result.state.logs.at(-1)!.message).toContain('Java Fern');
+    expect(result.logs).toHaveLength(1);
+    expect(result.logs.at(-1)!.message).toContain('Java Fern');
     expect(state.plants).toHaveLength(2);
   });
 

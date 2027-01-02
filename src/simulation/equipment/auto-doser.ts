@@ -1,156 +1,34 @@
 /**
- * Auto Doser equipment - automatically doses fertilizer on a schedule.
- *
- * Auto dosing:
- * - Configurable dose amount (0.5-10.0 ml)
- * - Doses once per day at its start hour
- * - Uses the same fertilizer formula as manual dosing
- *
- * Provides consistent daily nutrient replenishment for planted tanks.
+ * Auto doser — meters a set dose of fertiliser into the water once a day, at its hour.
  */
 
 import { getHourOfDay } from '../core/clock.js';
-import { produce } from 'immer';
 import type { Effect } from '../core/effects.js';
+import { calculateDoseNutrients, NUTRIENTS } from '../core/nutrients.js';
 import type { SimulationState } from '../state.js';
-import { calculateDoseNutrients } from '../actions/dose.js';
 import { isPowered, type Powered } from './power.js';
-
-// ============================================================================
-// Types
-// ============================================================================
 
 export interface AutoDoser extends Powered {
   /** Dose amount in milliliters */
   doseAmountMl: number;
   /** Hour of the day it doses at, 0–23. */
   startHour: number;
-  /** Whether the doser has already dosed today (resets at midnight) */
-  dosedToday: boolean;
 }
 
-// ============================================================================
-// Constants
-// ============================================================================
-
-/**
- * Default auto doser configuration.
- */
 export const DEFAULT_AUTO_DOSER: AutoDoser = {
   enabled: false,
-  doseAmountMl: 2.0, // 2ml default dose
+  doseAmountMl: 2.0,
   startHour: 8,
-  dosedToday: false,
 };
 
-/**
- * Available dose amount options (ml).
- */
+/** Available dose amount options (ml). */
 export const DOSE_AMOUNT_OPTIONS = [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 7.5, 10.0] as const;
 
 export type DoseAmount = (typeof DOSE_AMOUNT_OPTIONS)[number];
 
-// ============================================================================
-// Helper Functions
-// ============================================================================
-
-/**
- * Check if it's time to dose: at its start hour, and only once per day.
- *
- * @param hourOfDay - Current hour (0-23)
- * @param startHour - Hour the doser doses at
- * @param dosedToday - Whether already dosed today
- * @returns Whether should dose now
- */
-export function shouldDose(hourOfDay: number, startHour: number, dosedToday: boolean): boolean {
-  return hourOfDay === startHour && !dosedToday;
-}
-
-/**
- * Check if it's time to reset the dosedToday flag (at midnight).
- *
- * @param hourOfDay - Current hour (0-23)
- * @returns Whether to reset dosedToday
- */
-export function shouldResetDosedToday(hourOfDay: number): boolean {
-  return hourOfDay === 0;
-}
-
-// ============================================================================
-// Equipment Update
-// ============================================================================
-
-export interface AutoDoserUpdateResult {
-  /** Updated state with dosedToday flag and possibly added nutrients */
-  state: SimulationState;
-  /** Effects from dosing (nutrient additions) */
-  effects: Effect[];
-  /** Whether dosing occurred this tick */
-  dosed: boolean;
-}
-
-/**
- * Process auto doser: if powered and at scheduled time, add nutrients.
- * Returns updated state, effects, and whether dosing occurred.
- *
- * @param state - Current simulation state
- */
-export function autoDoserUpdate(state: SimulationState): AutoDoserUpdateResult {
+export function autoDoserUpdate(state: SimulationState): Effect[] {
   const { autoDoser } = state.equipment;
-  const hourOfDay = getHourOfDay(state);
-  const effects: Effect[] = [];
-
-  // Start with potentially resetting dosedToday at midnight
-  let newState = state;
-  if (shouldResetDosedToday(hourOfDay) && autoDoser.dosedToday) {
-    newState = produce(state, (draft) => {
-      draft.equipment.autoDoser.dosedToday = false;
-    });
-  }
-
-  // Check if should dose
-  if (!isPowered(autoDoser)) {
-    return { state: newState, effects, dosed: false };
-  }
-
-  const currentDosedToday = newState.equipment.autoDoser.dosedToday;
-
-  if (!shouldDose(hourOfDay, autoDoser.startHour, currentDosedToday)) {
-    return { state: newState, effects, dosed: false };
-  }
-
-  // Calculate nutrients to add
-  const nutrients = calculateDoseNutrients(autoDoser.doseAmountMl);
-
-  // Create effects for nutrient additions
-  effects.push({
-    resource: 'nitrate',
-    delta: nutrients.nitrate,
-    cause: 'auto-doser',
-  });
-
-  effects.push({
-    resource: 'phosphate',
-    delta: nutrients.phosphate,
-    cause: 'auto-doser',
-  });
-
-  effects.push({
-    resource: 'potassium',
-    delta: nutrients.potassium,
-    cause: 'auto-doser',
-  });
-
-  effects.push({
-    resource: 'iron',
-    delta: nutrients.iron,
-    cause: 'auto-doser',
-  });
-
-  // Update state to mark as dosed today
-  newState = produce(newState, (draft) => {
-    draft.equipment.autoDoser.dosedToday = true;
-  });
-
-  return { state: newState, effects, dosed: true };
+  if (!isPowered(autoDoser) || getHourOfDay(state) !== autoDoser.startHour) return [];
+  const dose = calculateDoseNutrients(autoDoser.doseAmountMl);
+  return NUTRIENTS.map((nutrient) => ({ resource: nutrient, delta: dose[nutrient], cause: 'auto-doser' }));
 }

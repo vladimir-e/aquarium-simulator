@@ -6,8 +6,7 @@ import { produce } from 'immer';
 import type { SimulationState, Fish } from '../state.js';
 import type { FishSpecies } from '../livestock/species.js';
 import { FISH_SEXES, FISH_SPECIES_DATA } from '../livestock/species.js';
-import { unmoved } from '../core/acts.js';
-import { createLog } from '../core/logging.js';
+import { unmoved } from '../core/effects.js';
 import {
   isStockableSize,
   shopSize,
@@ -19,8 +18,8 @@ import { colonyMass } from '../livestock/colonies/body.js';
 import { countFry, fishLifeStage, fishMass } from '../systems/fish-body.js';
 import { sum } from '../core/sum.js';
 import { clutchesWithMothers } from '../systems/clutch.js';
-import { done, idle, refused } from './result.js';
-import type { ActionResult, AddFishAction, RemoveFishAction } from './types.js';
+import { done, idle, refused, userLine } from './result.js';
+import type { AddFishAction, Handled, RemoveFishAction } from './types.js';
 
 /**
  * Fish are near-neutrally buoyant — the swim bladder trims body density
@@ -118,7 +117,7 @@ export function canAddFish(state: SimulationState, species: FishSpecies, size?: 
  * named. The individual variation — sex unless one is named, hardiness offset,
  * health jitter, survival threshold — is sampled by the same factory hatching uses for fry.
  */
-export function addFish(state: SimulationState, action: AddFishAction): ActionResult {
+export function addFish(state: SimulationState, action: AddFishAction): Handled {
   const { species, sex } = action;
 
   if (sex !== undefined && !FISH_SEXES.includes(sex)) {
@@ -133,20 +132,13 @@ export function addFish(state: SimulationState, action: AddFishAction): ActionRe
   const speciesData = FISH_SPECIES_DATA[species];
 
   const newState = produce(state, (draft) => {
-    const fish = stockFish({ species, size, sex, rng: draft.rng });
-    draft.fish.push(fish);
-
-    draft.logs.push(
-      createLog(
-        draft.tick,
-        'user',
-        'info',
-        `Added ${speciesData.name} (${Number(fishMass(fish).toFixed(2))}g, ${fish.sex})`
-      )
-    );
+    draft.fish.push(stockFish({ species, size, sex, rng: draft.rng }));
   });
+  const fish = newState.fish.at(-1)!;
 
-  return done(unmoved(newState), `Added ${speciesData.name}`);
+  return done(unmoved(newState), `Added ${speciesData.name}`, [
+    userLine(state, `Added ${speciesData.name} (${Number(fishMass(fish).toFixed(2))}g, ${fish.sex})`),
+  ]);
 }
 
 /**
@@ -155,10 +147,9 @@ export function addFish(state: SimulationState, action: AddFishAction): ActionRe
 export function removeFish(
   state: SimulationState,
   action: RemoveFishAction
-): ActionResult {
+): Handled {
   const { fishId } = action;
 
-  // Find the fish
   const fishIndex = state.fish.findIndex((f) => f.id === fishId);
   if (fishIndex === -1) {
     return refused(state, 'Fish not found');
@@ -170,18 +161,10 @@ export function removeFish(
   const newState = produce(state, (draft) => {
     draft.fish.splice(fishIndex, 1);
     draft.clutches = clutchesWithMothers(draft.clutches, draft.fish);
-
-    draft.logs.push(
-      createLog(
-        draft.tick,
-        'user',
-        'info',
-        `Removed ${speciesData.name}`
-      )
-    );
   });
 
-  return done(unmoved(newState), `Removed ${speciesData.name}`);
+  const message = `Removed ${speciesData.name}`;
+  return done(unmoved(newState), message, [userLine(state, message)]);
 }
 
 /**
@@ -191,7 +174,7 @@ export function removeFish(
  * here; it removes the fry and logs a `fry-sold` event for game-side
  * consumers to price. Juveniles and adults are untouched.
  */
-export function sellFry(state: SimulationState): ActionResult {
+export function sellFry(state: SimulationState): Handled {
   const fryCount = countFry(state.fish);
 
   if (fryCount === 0) {
@@ -201,18 +184,8 @@ export function sellFry(state: SimulationState): ActionResult {
   const newState = produce(state, (draft) => {
     draft.fish = draft.fish.filter((f) => fishLifeStage(f) !== 'fry');
     draft.clutches = clutchesWithMothers(draft.clutches, draft.fish);
-
-    draft.logs.push(
-      createLog(
-        draft.tick,
-        'user',
-        'info',
-        `Sold ${fryCount} fry`,
-        'fry-sold',
-        fryCount
-      )
-    );
   });
 
-  return done(unmoved(newState), `Sold ${fryCount} fry`);
+  const message = `Sold ${fryCount} fry`;
+  return done(unmoved(newState), message, [userLine(state, message, 'fry-sold', fryCount)]);
 }
