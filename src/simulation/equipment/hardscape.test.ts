@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
+import { after, left, waterOf } from '../tests/calcite.js';
 import { deltaOf, movedBy } from '../tests/effects.js';
 import { produce } from 'immer';
 import {
-  calciteDissolved,
   calculateHardscapeSlots,
   calculateHardscapeTotalSurface,
   scapeHour,
@@ -15,12 +15,10 @@ import {
   TANNIN_PKA,
   type HardscapeItem,
   type HardscapeType,
-  type ScapeHour,
 } from './hardscape.js';
-import { calciteSaturation, freeCo2, getPh, totalCarbon } from '../core/carbonate.js';
-import { MW_CACO3, MW_CO2 } from '../core/chemistry.js';
+import { calciteSaturation, getPh } from '../core/carbonate.js';
 import { LITERS_PER_GALLON } from '../core/units.js';
-import { getDkh, getGhMass, getKhMass, getPpm, stockHeld } from '../resources/index.js';
+import { stockHeld } from '../resources/index.js';
 import type { SimulationState } from '../state.js';
 import { createSimulation } from '../create-simulation.js';
 import { calculateSurface } from './surface.js';
@@ -104,99 +102,8 @@ describe('createHardscapeItem', () => {
   });
 });
 
-const WATER = 100;
-const soft = (dkh: number, dgh = Math.max(0, dkh), co2 = 4): Parameters<typeof scapeHour>[0] => ({
-  co2,
-  kh: getKhMass(dkh, WATER),
-  gh: getGhMass(dgh, WATER),
-  water: WATER,
-});
 const pieces = (type: HardscapeType, count = 1): HardscapeItem[] =>
   Array.from({ length: count }, (_, i) => createHardscapeItem(`${type}-${i}`, type));
-type Water = ReturnType<typeof soft>;
-/** The water the hour leaves, its carbon all still in it. */
-const after = (water: Water, { dissolved, acid }: ScapeHour): Water => {
-  const kh = water.kh + dissolved - acid;
-  const carbon = totalCarbon(water.co2, getDkh(water.kh, WATER)) + getPpm((dissolved * MW_CO2) / MW_CACO3, WATER);
-  return { ...water, kh, gh: water.gh + dissolved, co2: freeCo2(carbon, getDkh(kh, WATER)) };
-};
-/** Months under air that holds the CO₂ where it stands. */
-function left(water: Water, items: HardscapeItem[], hours: number): Water {
-  let now = water;
-  for (let hour = 0; hour < hours; hour++) now = { ...after(now, scapeHour(now, items)), co2: water.co2 };
-  return now;
-}
-
-describe('calcite', () => {
-  const rock = pieces('calcite_rock');
-
-  it('dissolves faster the more acid the water', () => {
-    const [mild, sour] = [5, 20].map((co2) => scapeHour(soft(4, 4, co2), rock).dissolved);
-    expect(sour).toBeGreaterThan(mild!);
-    expect(scapeHour(soft(0), rock).dissolved).toBeGreaterThan(sour!);
-  });
-
-  it('never lifts water past saturation, in an hour or in months, however acid or however many the rocks', () => {
-    for (const start of [soft(4), soft(0), soft(-2, 3), soft(-2, 0, 30)]) {
-      for (const count of [1, 20]) {
-        const scape = pieces('calcite_rock', count);
-        for (const hours of [1, 24 * 90]) {
-          expect(calciteSaturation(left(start, scape, hours))).toBeLessThanOrEqual(1 + 1e-9);
-        }
-      }
-    }
-  });
-
-  it('comes to rest saturated, at more hardness where CO₂ holds the water acid', () => {
-    const [air, injected] = [4, 30].map((co2) => left(soft(1, 1, co2), rock, 24 * 365));
-    expect(calciteSaturation(air!)).toBeCloseTo(1, 3);
-    expect(calciteSaturation(injected!)).toBeCloseTo(1, 3);
-    expect(injected!.kh).toBeGreaterThan(air!.kh);
-  });
-
-  it('dissolves under saturation, rests at it and grows past it, faster the further past, with no jump between', () => {
-    const at = (saturation: number, rocks = 1): number => calciteDissolved(rocks, WATER, 8, saturation);
-    expect(at(0.5)).toBeGreaterThan(0);
-    expect(at(1)).toBeCloseTo(0, 15);
-    expect(at(1 + 1e-9)).toBeCloseTo(at(1 - 1e-9), 6);
-    expect(at(2)).toBeLessThan(0);
-    expect(at(4)).toBeLessThan(at(2));
-    expect(at(11, 0) / at(6, 0)).toBeCloseTo(4, 10);
-    expect(at(0.5, 0)).toBeCloseTo(0, 15);
-  });
-
-  it('dissolves at much one rate in any water a fish lives in, and faster in acid', () => {
-    const at = (ph: number): number => calciteDissolved(1, WATER, ph, 0);
-    expect(at(6) / at(9)).toBeLessThan(1.5);
-    expect(at(4) / at(7)).toBeGreaterThan(10);
-  });
-
-  it('grows no slower as pH rises over the same KH and GH', () => {
-    const grown = [1.2, 0.3, 0.05, 0.005].map((co2) => {
-      const water = soft(8, 10, co2);
-      return -calciteDissolved(1, 0, getPh(water), calciteSaturation(water));
-    });
-    expect(grown[0]).toBeGreaterThan(0);
-    grown.slice(1).forEach((rate, i) => expect(rate).toBeGreaterThanOrEqual(grown[i]!));
-  });
-
-  it('comes out of water past saturation with no rock in it, the faster the higher its pH, never past Ω = 1 in an hour', () => {
-    const [air, stripped, bare] = [1.2, 0.1, 0.001].map((co2) => soft(12, 14, co2)) as [Water, Water, Water];
-    const rates = [air, stripped, bare].map((water) => -scapeHour(water, []).dissolved);
-    expect(rates[0]).toBeGreaterThan(0);
-    expect(rates[1]).toBeGreaterThan(rates[0]!);
-    expect(rates[2]).toBeGreaterThan(rates[1]!);
-
-    const end = after(bare, scapeHour(bare, pieces('calcite_rock', 1e5)));
-    expect(calciteSaturation(end)).toBeGreaterThanOrEqual(1);
-    expect(calciteSaturation(end)).toBeLessThan(2);
-    expect(getPh(end)).toBeLessThan(getPh(bare));
-  });
-
-  it('leaves water short of saturation alone where there is no rock', () => {
-    expect(scapeHour(soft(4, 4, 20), []).dissolved).toBeCloseTo(0, 15);
-  });
-});
 
 describe('tannic acid', () => {
   const wood = pieces('driftwood', 2);
@@ -209,19 +116,19 @@ describe('tannic acid', () => {
 
   it('leaches in proportion to the tannins left', () => {
     const spent = wood.map((item) => ({ ...item, tannins: item.tannins / 4 }));
-    expect(scapeHour(soft(4), spent).acid).toBeCloseTo(scapeHour(soft(4), wood).acid / 4, 3);
+    expect(scapeHour(waterOf(4), spent).acid).toBeCloseTo(scapeHour(waterOf(4), wood).acid / 4, 3);
   });
 
   it('acidifies unbuffered water as a weak acid does, by the square root of the acid added', () => {
-    const [ph, quadrupled] = [2, 8].map((count) => getPh(left(soft(0), pieces('driftwood', count), 24 * 120)));
+    const [ph, quadrupled] = [2, 8].map((count) => getPh(left(waterOf(0), (water) => scapeHour(water, pieces('driftwood', count)), 24 * 120)));
     expect(ph).toBeGreaterThan(TANNIN_PKA - 1);
     expect(ph! - quadrupled!).toBeGreaterThan(0.2);
     expect(ph! - quadrupled!).toBeLessThan(0.4);
   });
 
   it('cannot overshoot in an hour, however much wood', () => {
-    const { acid } = scapeHour(soft(0), pieces('driftwood', 1000));
-    expect(getPh(after(soft(0), { dissolved: 0, acid }))).toBeGreaterThan(3);
+    const { acid } = scapeHour(waterOf(0), pieces('driftwood', 1000));
+    expect(getPh(after(waterOf(0), { dissolved: 0, acid }))).toBeGreaterThan(3);
   });
 });
 
@@ -231,9 +138,9 @@ describe('rock and wood in the same water', () => {
   const tannins = wood.reduce((total, item) => total + item.tannins, 0);
 
   it.each([
-    ['soft', soft(1)],
-    ['hard', soft(8, 8, 30)],
-    ['acid', soft(-1, 3)],
+    ['soft', waterOf(1)],
+    ['hard', waterOf(8, 8, 30)],
+    ['acid', waterOf(-1, 3)],
   ])('ends the hour in %s water at the pH its acid was read at, the rock freeing more of it', (_, water) => {
     const hour = scapeHour(water, scape);
     const end = after(water, hour);

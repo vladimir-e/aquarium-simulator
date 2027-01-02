@@ -21,7 +21,6 @@ export {
   bloomAlert,
   bloomAlerts,
   bloomLevel,
-  bloomShows,
   BLOOM_COVERAGE_LINE,
   PLANT_LIGHT_LINE,
 } from './bloom.js';

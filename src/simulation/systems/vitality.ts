@@ -85,6 +85,14 @@ export function hardened<K extends string>(factors: VitalityFactor<K>[], hardine
   return factors.map((f) => ({ ...f, amount: f.amount * factor }));
 }
 
+/** How far past the edge an organism of hardiness 1 tolerates. */
+export const HARDY_TOLERANCE = 2;
+
+/** How far out an organism of this hardiness carries each edge: × for a toxin, ÷ for oxygen. */
+export function toleranceFactor(hardiness: number): number {
+  return HARDY_TOLERANCE ** hardiness;
+}
+
 /** One tick of vitality: `condition + Σ benefits × deficit − Σ stressors + healed`, held within [0, 100]. */
 export function computeVitality<Harm extends string>({ stressors, benefits, condition, healed }: VitalityInput<Harm>): VitalityResult<Harm> {
   const deficit = Math.max(0, Math.min(1, (100 - condition) / 100));

@@ -63,7 +63,8 @@ import {
   NITRIFIER_TRAITS,
   SURVIVAL_OXYGEN_HALF_SATURATION,
 } from './nitrifiers.js';
-import { nitrifyAtRest, nitrifyTank, oxidation, type Nitrified, type NitrifierWater } from './nitrogen-cycle.js';
+import { nitrifyAtRest, nitrifyTank } from './microbes.js';
+import { oxidation, type Nitrified, type NitrifierWater } from './nitrogen-cycle.js';
 
 interface HourOptions {
   oxygen?: number;

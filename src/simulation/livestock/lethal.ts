@@ -1,6 +1,5 @@
 /**
- * How far an organism's hardiness carries an edge, and how a published lethal
- * concentration or temperature reads into one.
+ * How a published lethal concentration or temperature reads into an edge.
  *
  * Under a steady damage D %/h, against the b %/h of its deficit a clean, fed
  * tank earns back, condition runs 100 − (D/b)(1 − e^−bt). The toxin severities
@@ -25,6 +24,7 @@
 
 import { HOURS_PER_DAY } from '../core/clock.js';
 import { risingRoot } from '../core/kinetics.js';
+import { toleranceFactor } from '../systems/vitality.js';
 import type { ToxinVector } from './toxins.js';
 
 /** Damage, %/h, per °C the water stands colder than the animal's own edge. */
@@ -79,14 +79,6 @@ const RATED_INCOME = 0.01;
 
 /** Damage, %/h, that takes a whole condition to 0 over those hours against that income. */
 export const LETHAL_DAMAGE = (100 * RATED_INCOME) / (1 - Math.exp(-RATED_INCOME * LETHAL_HOURS));
-
-/** How far past the edge an organism of hardiness 1 tolerates. */
-export const HARDY_TOLERANCE = 2;
-
-/** How far out an organism of this hardiness carries each edge: × for a toxin, ÷ for oxygen. */
-export function toleranceFactor(hardiness: number): number {
-  return HARDY_TOLERANCE ** hardiness;
-}
 
 /** The edge, ppm before hardiness, that puts a species' 96-hour LC50 where the severity rates one. */
 export function toxinEdgeFromLC50(lc50: number, hardiness: number, severity: number): number {

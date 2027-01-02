@@ -5,6 +5,8 @@ import {
   eFoldsPast,
   eFoldsUnder,
   hardened,
+  HARDY_TOLERANCE,
+  toleranceFactor,
   shortfall,
   worstHarm,
   type VitalityFactor,
@@ -95,6 +97,14 @@ describe('computeVitality', () => {
     expect(result.breakdown.benefits.map((f) => f.key)).toEqual(['c']);
     expect(result.breakdown.damageRate).toBe(1);
     expect(result.breakdown.benefitRate).toBeCloseTo(0.6, 12);
+  });
+});
+
+describe('toleranceFactor', () => {
+  it('runs from the edge itself at hardiness 0 to the hardy span at 1', () => {
+    expect(toleranceFactor(0)).toBe(1);
+    expect(toleranceFactor(1)).toBe(HARDY_TOLERANCE);
+    expect(toleranceFactor(0.8)).toBeGreaterThan(toleranceFactor(0.5));
   });
 });
 

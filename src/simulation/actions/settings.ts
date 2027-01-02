@@ -10,7 +10,7 @@ import { DEVICES, power, ROOM, TAP, type Dial } from '../dials.js';
 import type { SimulationState } from '../state.js';
 import { unmoved, type Landed } from '../core/effects.js';
 import { createLog, logText, measured, type LogText } from '../core/logging.js';
-import { swapFilter } from '../equipment/refit.js';
+import { swapFilter } from './refit.js';
 import { POWERED_NAMES } from '../equipment/power.js';
 import { done, idle, refused } from './result.js';
 import type { Alteration, DeviceSet, Handled, SetDeviceAction, SetRoomAction, SetTapAction } from './types.js';

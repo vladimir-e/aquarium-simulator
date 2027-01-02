@@ -12,7 +12,6 @@ import type { AlgaeState, Plant, Resources } from '../state.js';
 import type { AlgaeTraits } from '../algae/traits.js';
 import { getPh, inorganicCarbon, usableCarbon, type InorganicCarbon } from '../core/carbonate.js';
 import { monodFactor } from '../core/kinetics.js';
-import { toleranceFactor } from '../livestock/lethal.js';
 import type { PlantLight } from '../plants/canopy.js';
 import { getCo2HalfSaturation, PLANT_SPECIES_DATA, plantTraits, type PlantSpecies } from '../plants/species.js';
 import { getDgh, getDkh, getPpm } from '../resources/index.js';
@@ -24,6 +23,7 @@ import {
   computeVitality,
   eFoldsPast,
   hardened,
+  toleranceFactor,
   outsideBand,
   shortfall,
   type VitalityFactor,

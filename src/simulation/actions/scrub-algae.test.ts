@@ -7,7 +7,7 @@ import { calculateFloorArea, calculateTankGlassSurface } from '../core/geometry.
 import { bloomCoverage, habitatSize, placeShare } from '../algae/index.js';
 import { bloomAt, bloomsTissue } from '../tests/blooms.js';
 import { createHardscapeItem } from '../equipment/hardscape.js';
-import { placeHardscape } from '../equipment/refit.js';
+import { placeHardscape } from './refit.js';
 import { NUTRIENTS } from '../core/nutrients.js';
 import { bloomParams } from '../flora/params.js';
 

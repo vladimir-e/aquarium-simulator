@@ -77,7 +77,7 @@ export { getDgh, getDkh, getGhMass, getKhMass, getMassFromPpm, getPpm, kitDkh } 
 export { guildIn, guildPopulation, kindPopulation, stockHeld } from './resources/index.js';
 export { calciteSaturation, getPh, inorganicCarbon, usableCarbon } from './core/carbonate.js';
 export { freeAmmoniaPpm, unionizedAmmoniaFraction } from './core/acid-base.js';
-export { nitrifyAtRest, nitrifyTank } from './systems/nitrogen-cycle.js';
+export { nitrifyAtRest, nitrifyTank } from './systems/microbes.js';
 export { SECOND_STEP } from './systems/nitrifier-pace.js';
 export { lostShare, poolShares } from './systems/decomposition.js';
 export { calculateEvaporationRatePerDay } from './systems/evaporation.js';
@@ -101,8 +101,7 @@ export { droopLimits, fillAtDroop, scaleFlora, storeFill, storeGap } from './sys
 export { mapNutrients } from './core/nutrients.js';
 export { formShares, nutrientsIn, plantFeeder, poolDraws, tankPools } from './systems/nutrients.js';
 export { plantFixer } from './systems/photosynthesis.js';
-export { bloomCoverage } from './algae/habitat.js';
-export { bloomShows } from './alerts/bloom.js';
+export { bloomCoverage, bloomShows } from './algae/habitat.js';
 
 // Figures off a tank: fish and colonies
 export { countFry, fishLength, fishLifeStage, fishMass, fishParams, fishSize, frySize, worthInFish } from './systems/fish-body.js';
@@ -112,7 +111,7 @@ export { wellFed } from './systems/reserve.js';
 export { dayOfFood, gutCapacity } from './systems/digestion.js';
 export { fishPaceIn } from './systems/metabolism.js';
 export { fishHardiness, oxygenEdge, toxinEdges } from './livestock/tolerance.js';
-export { toleranceFactor } from './livestock/lethal.js';
+export { toleranceFactor } from './systems/vitality.js';
 export { preyVulnerability } from './systems/predation.js';
 export { clutchesWithMothers } from './systems/clutch.js';
 export { colonyHabitat, colonyMass, habitatFill, headCount } from './livestock/colonies/body.js';

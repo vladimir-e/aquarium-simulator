@@ -1,6 +1,5 @@
 /**
  * What a keeper builds the tank out of: its bed, and the rock and wood on it.
- * What each move costs the life on them is the equipment's.
  */
 
 import { produce } from 'immer';
@@ -8,7 +7,7 @@ import type { SimulationState } from '../state.js';
 import type { Landed } from '../core/effects.js';
 import { createLog } from '../core/logging.js';
 import { checkHardscapeCapacity, createHardscapeItem, HARDSCAPE_SURFACE } from '../equipment/hardscape.js';
-import { liftHardscape, placeHardscape, rescape, resetHardscape } from '../equipment/refit.js';
+import { liftHardscape, placeHardscape, rescape, resetHardscape } from './refit.js';
 import { SUBSTRATE_SURFACE_PER_LITER } from '../equipment/substrate.js';
 import { done, idle, refused } from './result.js';
 import type { Alteration, Handled, LayBedAction, LiftHardscapeAction, PlaceHardscapeAction } from './types.js';

@@ -7,7 +7,7 @@ import { openHour, type Hour } from '../tick.js';
 import { gasHours, gasSaturation, netSource, surfaceExchange } from '../systems/gas-exchange.js';
 import { CO2_MASS_RATE } from '../equipment/co2-generator.js';
 import { loseFlora } from '../systems/flora.js';
-import { disturbBed, rescape, swapFilter } from '../equipment/refit.js';
+import { disturbBed, rescape, swapFilter } from '../actions/refit.js';
 import * as actions from '../actions/index.js';
 import type { Action, ActionResult, ActionType } from '../actions/index.js';
 import { CAUSES, type Cause } from '../core/causes.js';

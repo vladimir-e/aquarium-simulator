@@ -34,7 +34,8 @@ import {
   openRot,
   rotIn,
 } from './decomposition.js';
-import { nitrifyTank, oxidation } from './nitrogen-cycle.js';
+import { nitrifyTank } from './microbes.js';
+import { oxidation } from './nitrogen-cycle.js';
 import { nitrify, quartersIn } from '../tests/nitrifiers.js';
 import { microbesHour } from '../tests/microbes.js';
 import { applyAction, type Action } from '../actions/index.js';

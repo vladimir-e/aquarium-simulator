@@ -11,7 +11,7 @@ import { WATER_ATTENUATION_PER_CM } from './light-loss.js';
 import { settlingRate, SETTLING_HALF_TURNOVER } from '../systems/decomposition.js';
 import { floorShade } from '../plants/canopy.js';
 import { createHardscapeItem, HARDSCAPE_SURFACE } from '../equipment/hardscape.js';
-import { liftHardscape, placeHardscape } from '../equipment/refit.js';
+import { liftHardscape, placeHardscape } from '../actions/refit.js';
 import { plantRecord } from '../tests/plant.js';
 import { bloomAt, kindTissue } from '../tests/blooms.js';
 

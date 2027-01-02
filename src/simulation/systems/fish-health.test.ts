@@ -37,7 +37,8 @@ import {
   OXYGEN_LOG_OFFSET,
   speciesHardiness,
 } from '../livestock/tolerance.js';
-import { HARDY_TOLERANCE, toleranceFactor, TOXIN_STRESS_SEVERITY } from '../livestock/lethal.js';
+import { TOXIN_STRESS_SEVERITY } from '../livestock/lethal.js';
+import { HARDY_TOLERANCE, toleranceFactor } from './vitality.js';
 import { freeAmmoniaPpm } from '../core/acid-base.js';
 import { waterToxins } from './toxicokinetics.js';
 import { plantRecord } from '../tests/plant.js';

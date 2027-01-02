@@ -37,7 +37,7 @@ import type { AnimalTraits } from '../livestock/species.js';
 import { getDgh } from '../resources/index.js';
 import { TOXIN_LABEL, TOXINS, type Toxin, type ToxinVector } from '../livestock/toxins.js';
 import { OXYGEN_COMFORT, OXYGEN_EDGE, OXYGEN_LOG_OFFSET, oxygenEdge, toxinEFolds } from '../livestock/tolerance.js';
-import { toleranceFactor, COLD_STRESS_SEVERITY, HEAT_STRESS_SEVERITY, TOXIN_STRESS_SEVERITY } from '../livestock/lethal.js';
+import { COLD_STRESS_SEVERITY, HEAT_STRESS_SEVERITY, TOXIN_STRESS_SEVERITY } from '../livestock/lethal.js';
 import type { DebFluxes, DebParams, DebState } from './deb.js';
 import { getPlantPower } from './plant-power.js';
 import { pointsHealed, starvation, wellFed, type RepairTerms } from './reserve.js';
@@ -47,6 +47,7 @@ import {
   eFoldsPast,
   eFoldsUnder,
   hardened,
+  toleranceFactor,
   outsideBand,
   type VitalityFactor,
   type VitalityResult,

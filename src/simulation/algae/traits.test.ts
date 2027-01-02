@@ -3,7 +3,7 @@ import { produce } from 'immer';
 import { ALGAE_KINDS, bloomCoverage } from './index.js';
 import { bloomParams } from '../flora/params.js';
 import { applyAction } from '../actions/index.js';
-import { BLOOM_VISIBLE_LINE } from '../alerts/bloom.js';
+import { BLOOM_VISIBLE_LINE } from './habitat.js';
 import { HOURS_PER_DAY } from '../core/clock.js';
 import { stocked } from '../systems/flora-budget.js';
 import type { Plant, SimulationState } from '../state.js';

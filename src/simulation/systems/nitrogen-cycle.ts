@@ -34,10 +34,7 @@
  * flow, whose oxygen they share with the debris rotting among them.
  */
 
-import type { Conditions } from '../conditions.js';
-import type { SimulationState } from '../state.js';
 import { nitrousAcidPpm, unionizedAmmoniaFraction } from '../core/acid-base.js';
-import { getPh } from '../core/carbonate.js';
 import {
   alkalinityMoved,
   MW_NH3,
@@ -48,7 +45,7 @@ import {
   PROTONS_PER_N,
 } from '../core/chemistry.js';
 import { moved, type Effect } from '../core/effects.js';
-import { consistentHour, levelInside, monodUptakes, stockLeft } from '../core/kinetics.js';
+import { levelInside, monodUptakes, stockLeft } from '../core/kinetics.js';
 import { sum } from '../core/sum.js';
 import {
   AMMONIA_OXIDISERS,
@@ -65,7 +62,6 @@ import {
   type Habitat,
   type Nitrifier,
 } from '../resources/index.js';
-import { debrisBreath, openRot, rotIn, type MicrobeTank, type OpenRot, type Rot } from './decomposition.js';
 import {
   besideAcid,
   besideAmmonia,
@@ -76,7 +72,7 @@ import {
   totalAmmoniaHalfSaturation,
   type Inhibitors,
 } from './nitrifier-pace.js';
-import { accessibleShare, colonyQuarters, type OpenQuarters, type Quarters } from './nitrifier-quarters.js';
+import { accessibleShare, type OpenQuarters, type Quarters } from './nitrifier-quarters.js';
 import { BACTERIA_DEATH_RATE, BACTERIA_OXYGEN_DEMAND, BACTERIA_PROCESSING_RATE, NITRIFIER_TRAITS } from './nitrifiers.js';
 
 /**
@@ -423,57 +419,6 @@ export const onFilterFlow = (opened: OpenNitrifiers, flow: number): Nitrifiers =
   ...opened,
   quarters: { ...opened.quarters, media: { ...opened.quarters.media, flow } },
 });
-
-/** The nitrifiers in this tank, sharing the media's oxygen with the rot there. */
-export const nitrifyIn = (opened: OpenNitrifiers, rot: Rot, { resources, equipment }: MicrobeTank, oxygen: number): Nitrified =>
-  nitrifyAt(
-    onFilterFlow(opened, rot.filterFlow),
-    { ammonia: resources.ammonia, nitrite: resources.nitrite, ph: getPh(resources) },
-    oxygen,
-    debrisBreath(rot, equipment.filter.debris)
-  );
-
-/** The nitrifiers, and the rot they share the media's oxygen with, ready for the hour. */
-export interface OpenMicrobes {
-  nitrifiers: OpenNitrifiers;
-  rot: OpenRot;
-}
-
-export const openMicrobes = (state: SimulationState, conditions: Pick<Conditions, 'surface' | 'flow'>): OpenMicrobes => ({
-  nitrifiers: openNitrifiers(state.resources, state.resources, colonyQuarters(state, conditions)),
-  rot: openRot(state, conditions),
-});
-
-/** The nitrifiers' hour on a whole tank as it stands. */
-export function nitrifyTank(state: SimulationState, conditions: Pick<Conditions, 'surface' | 'flow'>, oxygen: number): Nitrified {
-  const { nitrifiers, rot } = openMicrobes(state, conditions);
-  return nitrifyIn(nitrifiers, rotIn(rot, state), state, oxygen);
-}
-
-/**
- * The hour of the tank's nitrifiers once its ammonia has come to rest: `load` mg
- * of it arriving each hour, and standing at the level where they take just that.
- * They have to be able to, or it never does.
- */
-export function nitrifyAtRest(
-  state: SimulationState,
-  conditions: Pick<Conditions, 'surface' | 'flow'>,
-  load: number,
-  oxygen: number
-): Nitrified {
-  const { resources, equipment } = state;
-  const ready = openMicrobes(state, conditions);
-  const rot = rotIn(ready.rot, state);
-  return consistentHour(
-    0,
-    (standing) => ({
-      standing,
-      ...nitrifyIn(ready.nitrifiers, rot, { resources: { ...resources, ammonia: standing + load }, equipment }, oxygen),
-    }),
-    ({ standing, ammoniaConsumed }) => standing + load - ammoniaConsumed,
-    () => load
-  );
-}
 
 /** What an hour's oxidising takes from `water` litres and leaves in them. */
 export const oxidation = ({ taken }: Pick<Nitrified, 'taken'>, water: number): Effect[] =>

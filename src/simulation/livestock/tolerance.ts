@@ -11,7 +11,7 @@ import type { Colony, Fish } from '../state.js';
 import { mapToxins, type ToxinVector } from './toxins.js';
 import { eFoldsPast } from '../systems/vitality.js';
 import { COLONY_SPECIES_DATA } from './colonies/species.js';
-import { toleranceFactor } from './lethal.js';
+import { toleranceFactor } from '../systems/vitality.js';
 import { FISH_SPECIES_DATA, type AnimalTraits, type FishSpecies } from './species.js';
 
 /** Free (unionized) NH₃, ppm. */
