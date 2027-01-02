@@ -23,7 +23,7 @@ import {
 } from '../../index.js';
 import { ANIMALS, HARDSCAPE, PLANTS, type AnimalSpecies, type Stand, type SwimLevel } from '../draw/catalogue.js';
 import { numberOf, random, seedOf, spread } from '../draw/random.js';
-import { movedBy, type LastHour, type ToldCause } from '../run/hour.js';
+import { didWork, type LastHour, type ToldCause } from '../run/hour.js';
 import type { DeviceId } from '../terms.js';
 import { boxOf, engineDepth, inches, type Box } from './box.js';
 
@@ -275,7 +275,7 @@ function fitKit({ equipment }: SimulationState, fitted: readonly DeviceId[], hou
   const has = (device: Fitted | 'filter'): boolean => equipment[device].enabled || fitted.includes(device);
   const fit = (device: Fitted): Kit['devices'][Fitted] => {
     const work = WORKS_AS[device];
-    return has(device) ? { running: isPowered(equipment[device]) && (work === undefined || movedBy(hour, work)) } : null;
+    return has(device) ? { running: isPowered(equipment[device]) && (work === undefined || didWork(hour, work)) } : null;
   };
   return {
     filter: has('filter') ? { type: filter.type, running: isPowered(filter) } : null,

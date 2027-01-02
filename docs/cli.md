@@ -82,7 +82,7 @@ A saved tank whose recipe or engine has moved on is grown again the same way, ev
 | `--tap-kh=8` | Tap water carbonate hardness, dKH |
 | `--tap-gh=10` | Tap water general hardness, dGH |
 | `--light=1.5`, `--light=1.5:12` | Scale fixture PAR, and set the hours a day it burns |
-| `--co2=4`, `--co2=off` | CO₂ bubbles per second, on an hour before the lights, or none |
+| `--co2=4`, `--co2=off` | CO₂ bubbles per second, from 0.5 to 5, on an hour before the lights, or none |
 | `--air-pump` | Run an air stone all day |
 | `--gal=40` | Change tank volume, the heater's watts with it |
 | `--room=60` | Room temperature, °F |

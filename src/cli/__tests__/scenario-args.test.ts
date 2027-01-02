@@ -137,6 +137,18 @@ describe('scenario arguments', () => {
     expect(() => parseScenarioArgs(['--days=0'])).toThrow(/whole days/);
   });
 
+  it.each([
+    ['co2', '8'],
+    ['co2', '0.2'],
+    ['co2', undefined],
+    ['room-co2', '-1'],
+    ['room-humidity', '170'],
+    ['tap-kh', '-1'],
+    ['tap-gh', 'soft'],
+  ])('refuses --%s=%s, which its dial does not take, in the flag’s name', (flag, value) => {
+    expect(() => parseTweak(flag, value)).toThrow(new RegExp(`^--${flag} must be .*, got "${value ?? ''}"`));
+  });
+
   it('refuses inherited object keys as species', () => {
     expect(() => parseTweak('fish', 'toString')).toThrow(/Unknown fish species/);
     expect(() => parseTweak('plant', '__proto__')).toThrow(/Unknown plant species/);

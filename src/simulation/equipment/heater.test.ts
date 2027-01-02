@@ -4,25 +4,12 @@ import {
   heaterUpdate,
 } from './heater.js';
 import { createSimulation } from '../create-simulation.js';
-import { REFERENCE_VOLUME, VOLUME_EXPONENT } from '../core/heat.js';
+import { volumeScale } from '../core/heat.js';
 
 describe('calculateHeatingRate', () => {
-  it('follows expected formula at reference volume', () => {
-    const wattage = 100;
-    const rate = calculateHeatingRate(wattage, REFERENCE_VOLUME);
-
-    const expected = wattage / REFERENCE_VOLUME;
-    expect(rate).toBeCloseTo(expected, 6);
-  });
-
-  it('volume scaling follows expected formula', () => {
-    const wattage = 100;
-    const volume = 50;
-    const rate = calculateHeatingRate(wattage, volume);
-
-    const volumeScale = Math.pow(REFERENCE_VOLUME / volume, VOLUME_EXPONENT);
-    const expected = (wattage / volume) * volumeScale;
-    expect(rate).toBeCloseTo(expected, 6);
+  it('warms in proportion to its watts per litre, at the pace of a volume of that size', () => {
+    const scaled = (wattage: number, volume: number): number => calculateHeatingRate(wattage, volume) / ((wattage / volume) * volumeScale(volume));
+    for (const [wattage, volume] of [[100, 50], [300, 50], [100, 400]] as const) expect(scaled(wattage, volume)).toBeCloseTo(1, 12);
   });
 
   describe('edge cases', () => {
@@ -97,7 +84,7 @@ describe('heaterUpdate', () => {
   });
 
   describe('edge cases', () => {
-    it('handles zero water level gracefully', () => {
+    it('moves nothing with no water to heat', () => {
       const state = createSimulation({
         tankCapacity: 100,
         initialTemperature: 22,
@@ -109,10 +96,7 @@ describe('heaterUpdate', () => {
         resources: { ...state.resources, water: 0 },
       };
 
-      const effects = heaterUpdate(emptyState);
-
-      expect(effects).toHaveLength(1);
-      expect(effects[0].delta).toBe(0);
+      expect(heaterUpdate(emptyState)).toEqual([]);
     });
 
     it('handles very large wattage without numerical overflow', () => {

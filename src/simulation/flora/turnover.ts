@@ -25,24 +25,28 @@ export type Lived<Unit extends OpenPlant | OpenBloom> = Unit & { step: FloraStep
 interface Judged<Harm extends PlantHarm> {
   vitality: VitalityResult<Harm>;
   loss: FloraLoss;
+  /** The harm that killed it, null while it lives. */
+  diedOf: Harm | 'condition' | null;
 }
 
 type JudgedPlant = Lived<OpenPlant> & Judged<PlantHarm> & { bought: ReturnType<typeof buyOffshoot> };
 type JudgedBloom = Lived<OpenBloom> & Judged<FloraHarm>;
+
+const judged = <Harm extends PlantHarm>(vitality: VitalityResult<Harm>, loss: FloraLoss): Judged<Harm> => ({ vitality, loss, diedOf: loss.survivor === null ? worstHarm(vitality) : null });
 
 /** A plant's condition over the hour, what it loses to it, and the unit a buffer that holds one cuts loose. */
 export function judgePlant(unit: Lived<OpenPlant>, water: FloraWater): JudgedPlant {
   const { found, light, p, step } = unit;
   const vitality = computePlantVitality(found, { params: p, fluxes: step.fluxes, ...water }, light);
   const loss = loseFlora(step.state, p, vitality.newCondition);
-  return { ...unit, vitality, loss, bought: loss.survivor && buyOffshoot(loss.survivor, p, offshootStructure(found.species)) };
+  return { ...unit, ...judged(vitality, loss), bought: loss.survivor && buyOffshoot(loss.survivor, p, offshootStructure(found.species)) };
 }
 
 /** A bloom's condition over the hour, and what it loses to it and to the bottom. */
 export function judgeBloom(unit: Lived<OpenBloom>, water: FloraWater): JudgedBloom {
   const { kind, found, p, step, sinking } = unit;
   const vitality = computeBloomVitality(found, { params: p, fluxes: step.fluxes, ...water }, ALGAE[kind]);
-  return { ...unit, vitality, loss: loseFlora(step.state, p, vitality.newCondition, sinking) };
+  return { ...unit, ...judged(vitality, loseFlora(step.state, p, vitality.newCondition, sinking)) };
 }
 
 /** What they shed and the dead, as waste, and what sank: into the bed's mulm or, over a `bare` floor, the waste. */
@@ -62,12 +66,10 @@ export function lossEffects(plants: readonly JudgedPlant[], blooms: readonly Jud
 export function replant(draft: SimulationState, plants: readonly JudgedPlant[]): void {
   const survivors: Plant[] = [];
   const born: Plant[] = [];
-  for (const { found, vitality, loss, bought } of plants) {
+  for (const { found, vitality, loss, diedOf, bought } of plants) {
     const { name } = PLANT_SPECIES_DATA[found.species];
-    if (loss.survivor === null) {
-      recordDeath(draft, 'plants', `${name} died`, worstHarm(vitality));
-      continue;
-    }
+    if (diedOf !== null) recordDeath(draft, 'plants', `${name} died`, diedOf);
+    if (loss.survivor === null) continue;
     const parent: Plant = { ...found, budget: bought?.parent ?? loss.survivor, condition: vitality.newCondition, age: found.age + 1 };
     survivors.push(parent);
     if (bought) {
@@ -80,10 +82,10 @@ export function replant(draft: SimulationState, plants: readonly JudgedPlant[]):
 
 /** Each kind's spores land on what the hour left of it, a die-back logged where it still showed. */
 export function resow(draft: SimulationState, blooms: readonly JudgedBloom[]): void {
-  for (const { kind, habitat, step, spores, vitality, loss: { survivor } } of blooms) {
+  for (const { kind, habitat, step, spores, vitality, diedOf, loss: { survivor } } of blooms) {
     const traits = ALGAE[kind];
     const stood = coverageOf(step.state.structure, habitat, traits);
-    if (survivor === null && bloomShows(stood)) recordDeath(draft, 'blooms', measured`${traits.name} died back from ${coverage(stood)} coverage`, worstHarm(vitality));
+    if (diedOf !== null && bloomShows(stood)) recordDeath(draft, 'blooms', measured`${traits.name} died back from ${coverage(stood)} coverage`, diedOf);
     draft.algae[kind] = landSpores(survivor === null ? null : { budget: survivor, condition: vitality.newCondition }, spores);
   }
 }

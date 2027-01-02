@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest';
 import { produce } from 'immer';
 import { tick, openHour, runHour } from './tick.js';
 import { createSimulation, type SimulationConfig } from './create-simulation.js';
-import { ENVIRONMENT_BOUNDS } from './dials.js';
 import type { SimulationState } from './state.js';
 import { applyAction } from './actions/index.js';
 import { colonised, stock, times } from './tests/stocking.js';
@@ -171,8 +170,8 @@ describe('an hour that takes a stock past its bound', () => {
 });
 
 describe('a room at either edge of what it can be', () => {
-  const [coldest, hottest] = ENVIRONMENT_BOUNDS.roomTemperature;
   const { min, max } = STOCKS.temperature.bounds;
+  const [coldest, hottest] = [min + ROOM_DAILY_SWING, max - ROOM_DAILY_SWING];
   it.each([
     ['coldest', coldest, min],
     ['hottest', hottest, max],

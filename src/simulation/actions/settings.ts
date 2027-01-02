@@ -6,7 +6,7 @@
  */
 
 import { produce } from 'immer';
-import { DEVICES, power, ROOM, TAP, type Dial } from '../dials.js';
+import { DEVICES, power, ROOM, TAP, type Dial } from './dials.js';
 import type { SimulationState } from '../state.js';
 import { unmoved, type Landed } from '../core/effects.js';
 import { createLog, logText, measured, type LogText } from '../core/logging.js';

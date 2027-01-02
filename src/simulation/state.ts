@@ -168,7 +168,7 @@ export interface Lid {
 export type AutoTopOff = Powered;
 
 export interface Co2Generator extends Powered {
-  /** Bubble rate in bubbles per second (0.5-5.0) */
+  /** Bubble rate in bubbles per second */
   bubbleRate: number;
   /** CO2 injection schedule (start hour + duration) */
   schedule: DailySchedule;

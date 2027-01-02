@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { applyAction, type Action } from './actions/index.js';
+import type { DeviceSettings } from './actions/dials.js';
 import { logText } from './core/logging.js';
+import { FOOD_RECIPE } from './core/organics.js';
 import { createSimulation, DEFAULT_HEATER } from './create-simulation.js';
 import { calculateTankHeight } from './core/geometry.js';
 import { WATER_ATTENUATION_PER_CM } from './algae/light-loss.js';
@@ -168,10 +170,17 @@ describe('createSimulation - numbers a tank could not survive', () => {
     expect(applyAction(createSimulation({ tankCapacity: 40 }), { type: 'setDevice', device, settings } as Action).outcome).toBe('refused');
   });
 
-  it('opens with every device in power, whatever outage one was copied out of', () => {
-    const { equipment } = createSimulation({ tankCapacity: 40 });
-    const out = { ...equipment.heater, outUntil: 12 };
-    expect(createSimulation({ tankCapacity: 40, heater: out }).equipment.heater).toEqual(equipment.heater);
+  it('leaves behind what the engine kept on a device of another tank: its outage, and the debris in its filter', () => {
+    const { equipment: { heater, filter } } = createSimulation({ tankCapacity: 40 });
+    const run = { heater: { ...heater, outUntil: 12 }, filter: { ...filter, debris: FOOD_RECIPE, septic: FOOD_RECIPE } };
+    expect(createSimulation({ tankCapacity: 40, ...run }).equipment).toMatchObject({ heater, filter });
+    expect(createSimulation({ tankCapacity: 40, ...run }).equipment.heater).not.toHaveProperty('outUntil');
+  });
+
+  it('refuses a setting the device does not have, as the act does', () => {
+    const settings = { target: 28 } as Partial<DeviceSettings['heater']>;
+    expect(() => createSimulation({ tankCapacity: 40, heater: settings })).toThrow(/heater has no target to set/);
+    expect(applyAction(createSimulation({ tankCapacity: 40 }), { type: 'setDevice', device: 'heater', settings }).outcome).toBe('refused');
   });
 
   it('refuses a room or a tap the acts refuse, and water no tank can hold', () => {

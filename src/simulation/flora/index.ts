@@ -21,7 +21,7 @@ import { tankPools } from '../systems/nutrients.js';
 import { carbonGases } from '../systems/photosynthesis.js';
 import { oxygenPace, totalBurned } from '../systems/reserve.js';
 import type { DeathCause } from '../core/deaths.js';
-import { worstHarm, type VitalityResult } from '../systems/vitality.js';
+import type { VitalityResult } from '../systems/vitality.js';
 import { openBloom, openPlant, serveAll, sporingEffects, uptakeEffects, type OpenBloom, type OpenPlant } from './feeding.js';
 import { judgeBloom, judgePlant, lossEffects, replant, resow, type Lived } from './turnover.js';
 import { bloomUnits, plantUnits } from './units.js';
@@ -143,6 +143,6 @@ export function close(tank: SimulationState, { resources }: OpenFlora, response:
       resow(draft, blooms);
     }),
     effects: lossEffects(plants, blooms, tank.equipment.substrate.type === 'none'),
-    plants: plants.map(({ found, vitality, loss }) => ({ found, vitality, diedOf: loss.survivor === null ? worstHarm(vitality) : null })),
+    plants: plants.map(({ found, vitality, diedOf }) => ({ found, vitality, diedOf })),
   };
 }

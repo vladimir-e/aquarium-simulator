@@ -1,5 +1,5 @@
 import type { Acted, Landed } from '../core/effects.js';
-import type { DeviceId, DeviceSettings, RoomSettings, TapSettings } from '../dials.js';
+import type { DeviceId, DeviceSettings, RoomSettings, TapSettings } from './dials.js';
 import type { SimulationState } from '../state.js';
 import type { HardscapeItemSpec } from '../equipment/hardscape.js';
 import type { PoweredDevice } from '../equipment/power.js';

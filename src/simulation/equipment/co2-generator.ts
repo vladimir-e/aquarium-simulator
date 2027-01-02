@@ -2,7 +2,7 @@
  * CO2 Generator equipment - injects CO2 into the tank for planted aquariums.
  *
  * CO2 injection:
- * - Configurable bubble rate (0.5-5.0 bps)
+ * - Configurable bubble rate
  * - Schedule-based operation (like lights)
  * - Meters a mass into the water the tank is holding, so an evaporated tank
  *   reads a higher concentration off the same bubble rate
@@ -12,7 +12,7 @@
  */
 
 import { getHourOfDay } from '../core/clock.js';
-import type { Effect } from '../core/effects.js';
+import { moved, type Effect } from '../core/effects.js';
 import type { SimulationState } from '../state.js';
 import { isScheduleActive } from '../core/schedule.js';
 import { isPowered } from './power.js';
@@ -42,5 +42,5 @@ export function calculateCo2Injection(bubbleRate: number, waterVolume: number): 
 export function co2GeneratorUpdate(state: SimulationState): Effect[] {
   const { co2Generator } = state.equipment;
   if (!isPowered(co2Generator) || !isScheduleActive(getHourOfDay(state), co2Generator.schedule)) return [];
-  return [{ resource: 'co2', delta: calculateCo2Injection(co2Generator.bubbleRate, state.resources.water), cause: 'co2-generator' }];
+  return moved('co2', calculateCo2Injection(co2Generator.bubbleRate, state.resources.water), { cause: 'co2-generator' });
 }

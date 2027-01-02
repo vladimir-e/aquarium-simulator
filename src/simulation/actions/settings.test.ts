@@ -3,7 +3,7 @@ import { produce } from 'immer';
 import { applyAction } from './index.js';
 import type { Action } from './types.js';
 import { createSimulation } from '../create-simulation.js';
-import type { DeviceId } from '../dials.js';
+import type { DeviceId } from './dials.js';
 import type { SimulationState } from '../state.js';
 import { STOCKS } from '../resources/index.js';
 import { logText, type LogEntry } from '../core/logging.js';

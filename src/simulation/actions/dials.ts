@@ -3,25 +3,28 @@
  * is fitted and an old one turned by the same dials.
  */
 
-import type { Environment, Equipment, LidType } from './state.js';
-import { celsius, type LogQuantity } from './core/logging.js';
-import { isValidSchedule, type DailySchedule } from './core/schedule.js';
-import { BUBBLE_RATE_OPTIONS } from './equipment/co2-generator.js';
-import { DOSE_AMOUNT_OPTIONS } from './equipment/auto-doser.js';
-import { FILTER_TYPES } from './equipment/filter.js';
-import { MAX_FEED_G, MIN_FEED_G } from './equipment/auto-feeder.js';
-import { HEATER_TARGETS } from './equipment/heater.js';
-import { MAX_LIGHT_PAR } from './equipment/light.js';
-import { POWERHEAD_FLOW_RATES } from './equipment/powerhead.js';
-import { STOCKS, type KeptIn } from './resources/index.js';
-import { LID_TRANSMISSION } from './systems/evaporation.js';
-import { ROOM_DAILY_SWING } from './systems/temperature-drift.js';
+import type { Environment, Equipment, LidType } from '../state.js';
+import { celsius, type LogQuantity } from '../core/logging.js';
+import { isValidSchedule, type DailySchedule } from '../core/schedule.js';
+import { BUBBLE_RATE_OPTIONS } from '../equipment/co2-generator.js';
+import { DOSE_AMOUNT_OPTIONS } from '../equipment/auto-doser.js';
+import { FILTER_TYPES } from '../equipment/filter.js';
+import { MAX_FEED_G, MIN_FEED_G } from '../equipment/auto-feeder.js';
+import { MAX_LIGHT_PAR } from '../equipment/light.js';
+import { POWERHEAD_FLOW_RATES } from '../equipment/powerhead.js';
+import { emptyOf, STOCKS, type KeptIn } from '../resources/index.js';
+import { LID_TRANSMISSION } from '../systems/evaporation.js';
+import { ROOM_DAILY_SWING } from '../systems/temperature-drift.js';
 
 /** Everything fitted to a tank that has settings of its own. The bed and the hardscape are built instead. */
 export type DeviceId = Exclude<keyof Equipment, 'substrate' | 'hardscape'>;
 
-/** What the engine keeps on a device as it runs. */
+/** What the engine keeps on a device as it runs, and no keeper sets. */
 type KeptByEngine = 'outUntil' | keyof KeptIn<'filter'>;
+
+const KEPT_BY_ENGINE: ReadonlySet<string> = new Set<KeptByEngine>(['outUntil', ...(Object.keys(emptyOf('filter')) as (keyof KeptIn<'filter'>)[])]);
+
+export const isKeptByEngine = (key: string): boolean => KEPT_BY_ENGINE.has(key);
 
 /** What a keeper can set on each device. */
 export type DeviceSettings = { [D in DeviceId]: Omit<Equipment[D], KeptByEngine> };
@@ -30,16 +33,6 @@ export type RoomSettings = Pick<Environment, 'roomTemperature' | 'roomCo2' | 'ro
 export type TapSettings = Pick<Environment, 'tapWaterTemperature' | 'tapKh' | 'tapGh'>;
 
 const { min: COLDEST, max: HOTTEST } = STOCKS.temperature.bounds;
-
-/** What a room and a tap can be: no warmer and no colder than water can be held at, a room at any hour of its day. */
-export const ENVIRONMENT_BOUNDS: Record<keyof Environment, readonly [min: number, max: number]> = {
-  roomTemperature: [COLDEST + ROOM_DAILY_SWING, HOTTEST - ROOM_DAILY_SWING],
-  roomCo2: [0, 1e6],
-  roomHumidity: [0, 100],
-  tapWaterTemperature: [COLDEST, HOTTEST],
-  tapKh: [0, Infinity],
-  tapGh: [0, Infinity],
-};
 
 /** One thing that can be set: what the log calls it, what it takes, and how its values read. */
 export interface Dial<T> {
@@ -102,7 +95,7 @@ const ends = (steps: readonly number[]): readonly [number, number] => [Math.min(
 
 /** What each device takes. */
 export const DEVICES: { [D in DeviceId]: Dials<DeviceSettings[D]> } = {
-  heater: { enabled: power, targetTemperature: within('target', '°C', HEATER_TARGETS, celsius), wattage: within('wattage', 'W', [0, Infinity]) },
+  heater: { enabled: power, targetTemperature: within('target', '°C', [COLDEST, HOTTEST], celsius), wattage: within('wattage', 'W', [0, Infinity]) },
   lid: { type: oneOf('type', Object.keys(LID_TRANSMISSION) as LidType[]) },
   ato: { enabled: power },
   filter: { enabled: power, type: oneOf('type', FILTER_TYPES) },
@@ -114,14 +107,15 @@ export const DEVICES: { [D in DeviceId]: Dials<DeviceSettings[D]> } = {
   autoFeeder: { enabled: power, amount: within('ration', 'g', [MIN_FEED_G, MAX_FEED_G]), startHour: hour },
 };
 
+/** A room is no warmer and no colder than water can be held at, at any hour of its day. */
 export const ROOM: Dials<RoomSettings> = {
-  roomTemperature: within('temperature', '°C', ENVIRONMENT_BOUNDS.roomTemperature, celsius),
-  roomCo2: within('CO2', 'ppm', ENVIRONMENT_BOUNDS.roomCo2),
-  roomHumidity: within('humidity', '%', ENVIRONMENT_BOUNDS.roomHumidity),
+  roomTemperature: within('temperature', '°C', [COLDEST + ROOM_DAILY_SWING, HOTTEST - ROOM_DAILY_SWING], celsius),
+  roomCo2: within('CO2', 'ppm', [0, 1e6]),
+  roomHumidity: within('humidity', '%', [0, 100]),
 };
 
 export const TAP: Dials<TapSettings> = {
-  tapWaterTemperature: within('temperature', '°C', ENVIRONMENT_BOUNDS.tapWaterTemperature, celsius),
-  tapKh: within('KH', 'dKH', ENVIRONMENT_BOUNDS.tapKh),
-  tapGh: within('GH', 'dGH', ENVIRONMENT_BOUNDS.tapGh),
+  tapWaterTemperature: within('temperature', '°C', [COLDEST, HOTTEST], celsius),
+  tapKh: within('KH', 'dKH', [0, Infinity]),
+  tapGh: within('GH', 'dGH', [0, Infinity]),
 };

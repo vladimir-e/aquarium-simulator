@@ -1,6 +1,6 @@
 /** What every device, the bed and the scape do in an hour. */
 
-import type { Effect } from '../core/effects.js';
+import { moved, type Effect } from '../core/effects.js';
 import { boundCarbon } from '../core/carbonate.js';
 import { sum } from '../core/sum.js';
 import { getDkh } from '../resources/helpers.js';
@@ -20,10 +20,10 @@ import { autoFeederUpdate } from './auto-feeder.js';
  * moves it later in the hour is answered by `surfaceExchange`.
  */
 function bicarbonateFreed({ resources: { co2, kh, water } }: SimulationState, effects: readonly Effect[]): Effect[] {
-  const moved = sum(effects.flatMap((effect) => (effect.resource === 'kh' ? [effect.delta] : [])));
-  if (moved === 0) return [];
-  const delta = boundCarbon(co2, getDkh(kh, water)) - boundCarbon(co2, getDkh(kh + moved, water));
-  return [{ resource: 'co2', delta, cause: 'bicarbonate' }];
+  const neutralised = sum(effects.flatMap((effect) => (effect.resource === 'kh' ? [effect.delta] : [])));
+  if (neutralised === 0) return [];
+  const delta = boundCarbon(co2, getDkh(kh, water)) - boundCarbon(co2, getDkh(kh + neutralised, water));
+  return moved('co2', delta, { cause: 'bicarbonate' });
 }
 
 /**

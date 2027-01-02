@@ -1,13 +1,17 @@
 import {
   COLONY_SPECIES_DATA,
+  DEVICES,
   FISH_SPECIES_DATA,
   HARDSCAPE_SURFACE,
   HOURS_PER_DAY,
   isStockableSize,
   LITERS_PER_GALLON,
   PLANT_SPECIES_DATA,
+  ROOM,
+  TAP,
   toCelsius,
   unstockableSizeMessage,
+  type Dial,
   type FishSpecies,
 } from '../../simulation/index.js';
 import type { Chore, Schedule } from '../../keeper/index.js';
@@ -74,11 +78,9 @@ function share(raw: string | undefined, what: string): number {
   return percent / 100;
 }
 
-function hardness(raw: string | undefined, what: string, unit: string): number {
-  const value = Number(raw);
-  if (raw === undefined || raw.trim() === '' || !Number.isFinite(value) || value < 0) {
-    throw new Error(`${what} must be a ${unit} of 0 or more, got "${raw ?? ''}".`);
-  }
+function dialled(raw: string | undefined, what: string, { takes, needs }: Dial<number>): number {
+  const value = raw === undefined || raw.trim() === '' ? NaN : Number(raw);
+  if (!takes(value)) throw new Error(`${what} must be ${needs}, got "${raw ?? ''}".`);
   return value;
 }
 
@@ -155,11 +157,11 @@ function tweakApply(flag: string, value: string | undefined): Tweak['apply'] {
       });
     }
     case 'tap-kh': {
-      const tapKh = hardness(value, 'tap-kh', 'dKH');
+      const tapKh = dialled(value, '--tap-kh', TAP.tapKh);
       return onKit(() => ({ tapKh }));
     }
     case 'tap-gh': {
-      const tapGh = hardness(value, 'tap-gh', 'dGH');
+      const tapGh = dialled(value, '--tap-gh', TAP.tapGh);
       return onKit(() => ({ tapGh }));
     }
     case 'light': {
@@ -185,7 +187,7 @@ function tweakApply(flag: string, value: string | undefined): Tweak['apply'] {
       });
     }
     case 'co2': {
-      const rate = value === 'off' ? null : positive(value, 'co2 bubbles a second');
+      const rate = value === 'off' ? null : dialled(value, '--co2', DEVICES.co2Generator.bubbleRate);
       return onRecipe((recipe, name) => {
         const { light } = emptyTank(recipe).equipment;
         if (rate !== null && !light.enabled) warn(`--co2 runs on the light's hours, and ${name} has no light.`);
@@ -209,12 +211,11 @@ function tweakApply(flag: string, value: string | undefined): Tweak['apply'] {
       return onKit(() => ({ roomTemperature }));
     }
     case 'room-co2': {
-      const roomCo2 = positive(value, 'room CO₂ ppm');
+      const roomCo2 = dialled(value, '--room-co2', ROOM.roomCo2);
       return onKit(() => ({ roomCo2 }));
     }
     case 'room-humidity': {
-      const roomHumidity = positive(value, 'room humidity %');
-      if (roomHumidity > 100) throw new Error(`room humidity is a percentage, got "${value}".`);
+      const roomHumidity = dialled(value, '--room-humidity', ROOM.roomHumidity);
       return onKit(() => ({ roomHumidity }));
     }
     case 'heater': {
@@ -259,7 +260,7 @@ function tweakApply(flag: string, value: string | undefined): Tweak['apply'] {
       return onDay(count(day, 'rescue day'), {
         type: 'waterChange',
         amount: changed,
-        tapKh: hardness(tapKh, 'rescue water', 'dKH'),
+        tapKh: dialled(tapKh, 'rescue water', TAP.tapKh),
       });
     }
     case 'vac': {

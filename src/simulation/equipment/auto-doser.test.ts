@@ -49,4 +49,20 @@ describe('the devices that run once a day', () => {
     const cut = (state: SimulationState, device: 'autoDoser' | 'autoFeeder'): SimulationState => applyAction(state, { type: 'cutPower', device, hours: 12 }).state;
     expect(ran(cut(cut(tank, 'autoDoser'), 'autoFeeder'))).toEqual({ 'auto-doser': [32, 56], 'auto-feeder': [32, 56] });
   });
+
+  /** The tank with its doser set so once its hour `hour` has passed. */
+  const setAfter = (hour: number, from: SimulationState, settings: Partial<AutoDoser>): SimulationState => {
+    let state = from;
+    while (state.tick < hour) state = runHour(state).end;
+    return applyAction(state, { type: 'setDevice', device: 'autoDoser', settings }).state;
+  };
+
+  it('run again the same day when moved to a later hour of it', () => {
+    expect(ran(setAfter(9, tank, { startHour: 15 }))['auto-doser']).toEqual([15, 39, 63]);
+  });
+
+  it('wait for the next day when switched on during their own hour', () => {
+    const off = createSimulation({ tankCapacity: 40, ...daily, autoDoser: { enabled: false, startHour: 8 } }, 1);
+    expect(ran(setAfter(8, off, { enabled: true }))['auto-doser']).toEqual([32, 56, 80]);
+  });
 });

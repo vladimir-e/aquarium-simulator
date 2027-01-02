@@ -13,7 +13,7 @@ import { DEFAULT_LIGHT } from './equipment/light.js';
 import { DEFAULT_AIR_PUMP } from './equipment/air-pump.js';
 import { DEFAULT_AUTO_DOSER } from './equipment/auto-doser.js';
 import { DEFAULT_AUTO_FEEDER } from './equipment/auto-feeder.js';
-import { DEVICES, ROOM, TAP, WATER_TEMPERATURE, type DeviceId, type DeviceSettings, type Dial, type Dials } from './dials.js';
+import { DEVICES, isKeptByEngine, ROOM, TAP, WATER_TEMPERATURE, type DeviceId, type DeviceSettings, type Dial, type Dials } from './actions/dials.js';
 import { scheduledLightHistory } from './conditions.js';
 import { emptyBlooms, mapKinds } from './algae/blooms.js';
 import { emptyOf, getGhMass, getKhMass } from './resources/index.js';
@@ -118,7 +118,7 @@ function refuseUntaken<T>(path: string, { takes, needs }: Dial<T>, value: T): vo
   if (!takes(value)) throw new Error(`createSimulation: ${path} must be ${needs}, got ${typeof value === 'object' ? JSON.stringify(value) : String(value)}`);
 }
 
-/** What is `given` of these settings over the `standing` ones, each as its dial takes and keeps it; whatever no dial sets is left out. */
+/** What is `given` of these settings over the `standing` ones, each as its dial takes and keeps it. */
 function dialled<S extends object>(dials: Dials<S>, standing: S, given: Partial<S>, path = ''): S {
   const set = (Object.keys(dials) as (keyof S & string)[]).flatMap((setting) => {
     const value = given[setting];
@@ -130,6 +130,13 @@ function dialled<S extends object>(dials: Dials<S>, standing: S, given: Partial<
   return { ...standing, ...Object.fromEntries(set) };
 }
 
+function refuseUnknown(device: DeviceId, given: object): void {
+  for (const [key, value] of Object.entries(given)) {
+    if (value === undefined || Object.hasOwn(DEVICES[device], key) || isKeptByEngine(key)) continue;
+    throw new Error(`createSimulation: ${device} has no ${key} to set`);
+  }
+}
+
 /**
  * Creates a new tank: fitted out, filled from the tap and empty. Whatever lives
  * in it arrives by action. `rngSeed` opens the tank's draw stream — name one
@@ -138,7 +145,12 @@ function dialled<S extends object>(dials: Dials<S>, standing: S, given: Partial<
  *
  * Throws on a number the tank could not survive: anything non-finite anywhere
  * in the config, a capacity that isn't positive, water no tank can hold, or a
- * device, a room or a tap set to what the acts would refuse.
+ * device, a room or a tap set to what the acts would refuse, a setting the
+ * device does not have among them.
+ *
+ * A device may come off another tank as it stood. What the engine kept on it
+ * there stays behind: an outage ends by that tank's clock, and the debris in a
+ * filter is that tank's matter.
  */
 export function createSimulation(config: SimulationConfig, rngSeed?: number): SimulationState {
   refuseNonFinite(config, 'config');
@@ -148,8 +160,11 @@ export function createSimulation(config: SimulationConfig, rngSeed?: number): Si
   }
   refuseUntaken('initialTemperature', WATER_TEMPERATURE, initialTemperature);
   const environment = dialled({ ...ROOM, ...TAP }, DEFAULT_ENVIRONMENT, config);
-  const fitted = <D extends DeviceId>(device: D, standing: Equipment[D]): Equipment[D] =>
-    dialled<DeviceSettings[D]>(DEVICES[device], standing, config[device] ?? {}, `${device}.`) as Equipment[D];
+  const fitted = <D extends DeviceId>(device: D, standing: Equipment[D]): Equipment[D] => {
+    const given = config[device] ?? {};
+    refuseUnknown(device, given);
+    return dialled<DeviceSettings[D]>(DEVICES[device], standing, given, `${device}.`) as Equipment[D];
+  };
 
   const tank: Tank = { capacity: tankCapacity, hardscapeSlots: calculateHardscapeSlots(tankCapacity) };
   const equipment: Equipment = {

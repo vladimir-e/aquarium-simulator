@@ -12,6 +12,7 @@ export { HOURS_PER_DAY, getHourOfDay } from './core/clock.js';
 
 // Acts, and the checks made before them
 export { applyAction } from './actions/index.js';
+export { DEVICES, ROOM, TAP, type Dial } from './actions/dials.js';
 export { andThen, faultText, unmoved, type Acted } from './core/effects.js';
 export { canDose, MAX_DOSE_ML } from './actions/dose.js';
 export { canRootTab, MAX_ROOT_TABS } from './actions/root-tab.js';
@@ -196,7 +197,7 @@ export type {
   TrimPlantsAction,
   WaterChangeAction,
 } from './actions/types.js';
-export type { DeviceId, DeviceSettings } from './dials.js';
+export type { DeviceId, DeviceSettings } from './actions/dials.js';
 export type { PlantFootprintResult } from './actions/plant-management.js';
 export type { FishCapacityResult } from './actions/fish-management.js';
 
