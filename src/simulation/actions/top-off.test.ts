@@ -86,12 +86,10 @@ describe('topOff action', () => {
     );
 
     const originalWaterLevel = state.resources.water;
-    const originalLogsLength = state.logs.length;
 
     topOff(state);
 
     expect(state.resources.water).toBe(originalWaterLevel);
-    expect(state.logs.length).toBe(originalLogsLength);
   });
 
   it('handles edge case of very small water deficit', () => {

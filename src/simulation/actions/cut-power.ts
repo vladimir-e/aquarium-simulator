@@ -17,8 +17,7 @@ export function cutPower(state: SimulationState, { device, hours }: CutPowerActi
   const { enabled, outUntil } = state.equipment[device];
   if (hours === 0) {
     if (outUntil === undefined) return idle(state, `The ${name}'s power is not cut`);
-    const restored = restorePower(state, device, 'user');
-    return done(restored, saysRestored(state, device), restored.logs);
+    return done(restorePower(state, device, 'user'), saysRestored(state, device));
   }
   if (!enabled) return refused(state, `The ${name} is switched off already`);
   const until = state.tick + hours;

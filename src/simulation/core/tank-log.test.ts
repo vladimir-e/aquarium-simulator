@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { produce } from 'immer';
 import { applyAction } from '../actions/index.js';
 import { createSimulation } from '../create-simulation.js';
+import { stockColony } from '../livestock/colonies/body.js';
 import { runHour, type Hour } from '../tick.js';
 import type { SimulationState } from '../state.js';
+import { fishRecord, holdingEggs } from '../tests/fish.js';
+import { floraTank } from '../tests/flora.js';
 import { faultText, unmoved, type Fault } from './effects.js';
 import type { LogEntry } from './logging.js';
 import { closeLog, DEFAULT_LOG_LIMIT } from './tank-log.js';
@@ -56,18 +59,40 @@ describe('a tank’s log', () => {
     expect(runHour(end).logs).toEqual([]);
   });
 
-  it('takes an hour’s lines as the hour runs: the dead, the outages that are up, the alerts and then the faults', () => {
-    const planted = applyAction(tank, { type: 'addPlant', species: 'java_fern' }).state;
+  it('takes an hour’s lines as the hour runs: the dead, the hatched, the laid, the outages that are up, the alerts and then the faults', () => {
+    const dying = (organism: { condition: number; budget: { reserve: number } }): void => {
+      organism.condition = 1e-9;
+      organism.budget.reserve = 0;
+    };
+    const planted = applyAction(floraTank({ algae: { film: 20 } }), { type: 'addPlant', species: 'java_fern' }).state;
     const troubled = produce(planted, (draft) => {
-      draft.plants[0]!.condition = 1e-9;
-      draft.plants[0]!.budget.reserve = 0;
+      draft.plants.forEach(dying);
+      dying(draft.algae.film);
+      draft.colonies = [{ ...stockColony('cherry_shrimp', 1), condition: 1e-9 }];
+      draft.fish = [
+        fishRecord({ id: 'dying', health: 1e-9 }),
+        holdingEggs(fishRecord({ id: 'mother', sex: 'female' }), 500),
+        holdingEggs(fishRecord({ id: 'father' }), 500),
+      ];
+      draft.clutches = [{ id: 'due', species: 'neon_tetra', eggs: 500, development: 1 }];
       draft.equipment.filter.outUntil = draft.tick + 1;
       draft.resources.water = 5;
       draft.resources.temperature = 49.9;
-      Object.assign(draft.equipment.heater, { targetTemperature: 90, wattage: 5000 });
+      Object.assign(draft.equipment.heater, { enabled: true, targetTemperature: 90, wattage: 5000 });
     });
     const { logs, end, flora } = runHour(troubled);
-    expect(logs).toMatchObject([{ event: 'plant-died' }, { event: 'power-restored' }, { source: 'evaporation' }, { event: 'fault' }]);
+    const events = logs.map(({ event }) => event ?? 'alert');
+    expect(events.filter((event, i) => event !== events[i - 1])).toEqual([
+      'plant-died',
+      'algae-died',
+      'colony-died',
+      'fish-died',
+      'eggs-hatched',
+      'eggs-laid',
+      'power-restored',
+      'alert',
+      'fault',
+    ]);
     expect(end.logs).toEqual([...troubled.logs, ...logs]);
     expect(flora.state.logs).toBe(troubled.logs);
   });

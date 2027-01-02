@@ -131,12 +131,10 @@ export function addFish(state: SimulationState, action: AddFishAction): Handled 
   const size = action.size ?? shopSize(species);
   const speciesData = FISH_SPECIES_DATA[species];
 
-  const rng = { ...state.rng };
-  const fish = stockFish({ species, size, sex, rng });
   const newState = produce(state, (draft) => {
-    draft.rng = rng;
-    draft.fish.push(fish);
+    draft.fish.push(stockFish({ species, size, sex, rng: draft.rng }));
   });
+  const fish = newState.fish.at(-1)!;
 
   return done(unmoved(newState), `Added ${speciesData.name}`, [
     userLine(state, `Added ${speciesData.name} (${Number(fishMass(fish).toFixed(2))}g, ${fish.sex})`),
