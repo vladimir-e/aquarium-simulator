@@ -11,6 +11,7 @@ import { DOSE_AMOUNT_OPTIONS } from '../equipment/auto-doser.js';
 import { MAX_FEED_G, MIN_FEED_G } from '../equipment/auto-feeder.js';
 import { MAX_LIGHT_PAR } from '../equipment/light.js';
 import { tankConditions } from '../conditions.js';
+import { ROOM_DAILY_SWING } from '../systems/temperature-drift.js';
 
 const tank = createSimulation(
   {
@@ -137,7 +138,7 @@ describe('a setting', () => {
     ['the doser’s hour', (startHour): Action => device('autoDoser', { startHour }), hours],
     ['the feeder’s ration', (amount): Action => device('autoFeeder', { amount }), [MIN_FEED_G, MAX_FEED_G, 0.01]],
     ['the feeder’s hour', (startHour): Action => device('autoFeeder', { startHour }), hours],
-    ['the room’s temperature', (roomTemperature): Action => ({ type: 'setRoom', settings: { roomTemperature } }), water],
+    ['the room’s temperature', (roomTemperature): Action => ({ type: 'setRoom', settings: { roomTemperature } }), [water[0] + ROOM_DAILY_SWING, water[1] - ROOM_DAILY_SWING, 0.01]],
     ['the room’s CO2', (roomCo2): Action => ({ type: 'setRoom', settings: { roomCo2 } }), [0, 1e6, 0.01]],
     ['the room’s humidity', (roomHumidity): Action => ({ type: 'setRoom', settings: { roomHumidity } }), [0, 100, 0.01]],
     ['the tap’s temperature', (tapWaterTemperature): Action => ({ type: 'setTap', settings: { tapWaterTemperature } }), water],

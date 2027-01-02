@@ -11,6 +11,7 @@ import { moved, type Effect } from '../core/effects.js';
 import type { SimulationState } from '../state.js';
 import { getLightOutput } from '../equipment/light.js';
 import { getHourOfDay, HOURS_PER_DAY } from '../core/clock.js';
+import { STOCKS } from '../resources/index.js';
 
 /** °C/hr per °C of differential, at the reference volume. */
 export const COOLING_COEFFICIENT = 0.132;
@@ -35,13 +36,14 @@ export const LIGHT_WARMING_PER_PAR = 0.01;
 
 const WARMEST_HOUR = 17;
 
-/** The temperature the water is drifting toward this hour. */
+/** The temperature the water is drifting toward this hour, none that water cannot be held at. */
 export function ambientTemperature(state: SimulationState): number {
+  const { min, max } = STOCKS.temperature.bounds;
   const hour = getHourOfDay(state);
   const room =
     state.environment.roomTemperature +
     ROOM_DAILY_SWING * Math.cos((2 * Math.PI * (hour - WARMEST_HOUR)) / HOURS_PER_DAY);
-  return room + LIGHT_WARMING_PER_PAR * getLightOutput(state.equipment.light, hour);
+  return Math.max(min, Math.min(max, room + LIGHT_WARMING_PER_PAR * getLightOutput(state.equipment.light, hour)));
 }
 
 /**

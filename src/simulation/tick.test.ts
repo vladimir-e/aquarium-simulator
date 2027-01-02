@@ -1,13 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import { produce } from 'immer';
 import { tick, openHour, runHour } from './tick.js';
-import { createSimulation, type SimulationConfig } from './create-simulation.js';
+import { createSimulation, ENVIRONMENT_BOUNDS, type SimulationConfig } from './create-simulation.js';
 import type { SimulationState } from './state.js';
 import { applyAction } from './actions/index.js';
 import { colonised, stock, times } from './tests/stocking.js';
 import { POWERHEAD_FLOW_LPH } from './equipment/powerhead.js';
 import type { HardscapeType } from './equipment/hardscape.js';
-import { dailyLightIntegral } from './equipment/light.js';
+import { dailyLightIntegral, MAX_LIGHT_PAR } from './equipment/light.js';
 import { holdingEggs } from './tests/fish.js';
 import { spawnsAt } from './systems/brood.js';
 import { ROOM_DAILY_SWING } from './systems/temperature-drift.js';
@@ -137,7 +137,7 @@ describe('tick', () => {
 
 describe('an hour that takes a stock past its bound', () => {
   const { max } = STOCKS.temperature.bounds;
-  const boiling = produce(createSimulation({ tankCapacity: 50, initialTemperature: max - 0.2, roomTemperature: max - 0.2 }, 1), (draft) => {
+  const boiling = produce(createSimulation({ tankCapacity: 50, initialTemperature: max - 0.2 }, 1), (draft) => {
     draft.equipment.heater = { ...draft.equipment.heater, targetTemperature: 90, wattage: 5000 };
   });
 
@@ -159,6 +159,23 @@ describe('an hour that takes a stock past its bound', () => {
     for (let hour = 0; hour < 48; hour++) state = tick(state);
     expect(state.tick).toBe(boiling.tick + 48);
     expect(nonFinitePaths(state)).toEqual([]);
+  });
+});
+
+describe('a room at either edge of what it can be', () => {
+  const [coldest, hottest] = ENVIRONMENT_BOUNDS.roomTemperature;
+  const { min, max } = STOCKS.temperature.bounds;
+  it.each([
+    ['coldest', coldest, min],
+    ['hottest', hottest, max],
+  ])('keeps the water inside its bounds with no fault, at its %s', (_, roomTemperature, initialTemperature) => {
+    const light = { enabled: true, par: MAX_LIGHT_PAR, schedule: { startHour: 8, duration: 12 } };
+    let state = createSimulation({ tankCapacity: 20, initialTemperature, roomTemperature, light }, 1);
+    for (let hour = 0; hour < 7 * 24; hour++) {
+      const { faults, end } = runHour(state);
+      expect(faults).toEqual([]);
+      state = end;
+    }
   });
 });
 

@@ -14,6 +14,7 @@ import {
 import { DEFAULT_POWERHEAD } from './equipment/powerhead.js';
 import { DEFAULT_SUBSTRATE } from './equipment/substrate.js';
 import { STOCKS } from './resources/index.js';
+import { ROOM_DAILY_SWING } from './systems/temperature-drift.js';
 import { tick } from './tick.js';
 
 describe('createSimulation', () => {
@@ -150,9 +151,10 @@ describe('createSimulation - numbers a tank could not survive', () => {
 
   it('refuses a room or a tap the acts refuse, and water no tank can hold', () => {
     const { min, max } = STOCKS.temperature.bounds;
-    for (const setting of ['initialTemperature', 'roomTemperature', 'tapWaterTemperature'] as const) {
-      for (const past of [min - 1, max + 1]) expect(() => createSimulation({ tankCapacity: 40, [setting]: past })).toThrow(new RegExp(`${setting} must be within`));
-      for (const edge of [min, max]) expect(createSimulation({ tankCapacity: 40, [setting]: edge })).toBeDefined();
+    const room = [min + ROOM_DAILY_SWING, max - ROOM_DAILY_SWING];
+    for (const [setting, [low, high]] of Object.entries({ initialTemperature: [min, max], roomTemperature: room, tapWaterTemperature: [min, max] }) as [string, [number, number]][]) {
+      for (const past of [low - 0.1, high + 0.1]) expect(() => createSimulation({ tankCapacity: 40, [setting]: past })).toThrow(new RegExp(`${setting} must be within`));
+      for (const edge of [low, high]) expect(createSimulation({ tankCapacity: 40, [setting]: edge })).toBeDefined();
     }
     for (const setting of ['roomCo2', 'roomHumidity', 'tapKh', 'tapGh'] as const) expect(() => createSimulation({ tankCapacity: 40, [setting]: -1 })).toThrow(new RegExp(`${setting} must be within`));
   });

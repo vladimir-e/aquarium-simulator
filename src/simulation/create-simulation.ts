@@ -15,15 +15,16 @@ import { DEFAULT_AIR_PUMP, type AirPump } from './equipment/air-pump.js';
 import { DEFAULT_AUTO_DOSER, type AutoDoser } from './equipment/auto-doser.js';
 import { DEFAULT_AUTO_FEEDER, type AutoFeeder } from './equipment/auto-feeder.js';
 import { scheduledLightHistory } from './conditions.js';
+import { ROOM_DAILY_SWING } from './systems/temperature-drift.js';
 import { emptyBlooms, mapKinds } from './algae/blooms.js';
 import { emptyOf, getGhMass, getKhMass, STOCKS } from './resources/index.js';
 import type { AlertState, AutoTopOff, Co2Generator, Environment, Equipment, Heater, Lid, SimulationState, Tank } from './state.js';
 
 const { min: COLDEST, max: HOTTEST } = STOCKS.temperature.bounds;
 
-/** What a room and a tap can be: no warmer and no colder than water can be held at. */
+/** What a room and a tap can be: no warmer and no colder than water can be held at, a room at any hour of its day. */
 export const ENVIRONMENT_BOUNDS: Record<keyof Environment, readonly [min: number, max: number]> = {
-  roomTemperature: [COLDEST, HOTTEST],
+  roomTemperature: [COLDEST + ROOM_DAILY_SWING, HOTTEST - ROOM_DAILY_SWING],
   roomCo2: [0, 1e6],
   roomHumidity: [0, 100],
   tapWaterTemperature: [COLDEST, HOTTEST],
