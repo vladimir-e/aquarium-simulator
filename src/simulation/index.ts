@@ -128,34 +128,46 @@ export type { LogEntry, LogEvent, LogQuantity, LogSeverity, LogText, QuantityFor
 export type {
   AlertState,
   AlgaeState,
-  AutoTopOff,
   Blooms,
   Clutch,
-  Co2Generator,
   Colony,
   DebState,
   Environment,
-  Equipment,
   Fish,
   FloraState,
-  Heater,
-  Lid,
-  LidType,
   Plant,
   Resources,
   SimulationState,
   Tank,
 } from './state.js';
-export type { Powered, PoweredDevice } from './equipment/power.js';
-export type { Filter, FilterSpec, FilterType } from './equipment/filter.js';
-export type { Powerhead, PowerheadFlowRate } from './equipment/powerhead.js';
-export type { Light, LightPar } from './equipment/light.js';
+export type {
+  AirPump,
+  AutoDoser,
+  AutoFeeder,
+  AutoTopOff,
+  Co2Generator,
+  Equipment,
+  Filter,
+  FilterType,
+  Hardscape,
+  HardscapeItem,
+  HardscapeItemSpec,
+  HardscapeType,
+  Heater,
+  Lid,
+  LidType,
+  Light,
+  Powered,
+  PoweredDevice,
+  Powerhead,
+  PowerheadFlowRate,
+  Substrate,
+  SubstrateType,
+} from './tank/fittings.js';
+export type { FilterSpec } from './equipment/filter.js';
+export type { LightPar } from './equipment/light.js';
 export type { BubbleRate } from './equipment/co2-generator.js';
-export type { AirPump } from './equipment/air-pump.js';
-export type { AutoDoser, DoseAmount } from './equipment/auto-doser.js';
-export type { AutoFeeder } from './equipment/auto-feeder.js';
-export type { Substrate, SubstrateType } from './equipment/substrate.js';
-export type { Hardscape, HardscapeItem, HardscapeItemSpec, HardscapeType } from './equipment/hardscape.js';
+export type { DoseAmount } from './equipment/auto-doser.js';
 export type { DailySchedule } from './core/schedule.js';
 export type { Death, DeathCause, Deaths, Harm, Mortal } from './core/deaths.js';
 export type { RngState } from './core/rng.js';

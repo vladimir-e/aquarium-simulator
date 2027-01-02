@@ -1,20 +1,8 @@
 import { produce } from 'immer';
 import { andThen, unmoved, type Acted } from '../core/effects.js';
 import { createLog } from '../core/logging.js';
-import type { Equipment, SimulationState } from '../state.js';
-
-/** What every device that runs on power keeps of it. */
-export interface Powered {
-  /** Whether its keeper has it switched on */
-  enabled: boolean;
-  /** The tick its power comes back at, there only while it is cut: gone from the tank that tick opens on */
-  outUntil?: number;
-}
-
-/** Every device whose power can be cut. */
-export type PoweredDevice = {
-  [K in keyof Equipment]: Equipment[K] extends Powered ? K : never;
-}[keyof Equipment];
+import type { SimulationState } from '../state.js';
+import type { Powered, PoweredDevice } from '../tank/fittings.js';
 
 /** What the log calls each. */
 export const POWERED_NAMES: Record<PoweredDevice, string> = {

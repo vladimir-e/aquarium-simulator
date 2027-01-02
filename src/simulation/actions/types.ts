@@ -2,9 +2,7 @@ import type { MovingAct } from '../core/acts.js';
 import type { Acted } from '../core/effects.js';
 import type { DeviceId, DeviceSettings, RoomSettings, TapSettings } from './dials.js';
 import type { SimulationState } from '../state.js';
-import type { HardscapeItemSpec } from '../equipment/hardscape.js';
-import type { PoweredDevice } from '../equipment/power.js';
-import type { SubstrateType } from '../equipment/substrate.js';
+import type { HardscapeItemSpec, PoweredDevice, SubstrateType } from '../tank/fittings.js';
 import type { ColonySpecies, FishSex, FishSpecies, PlantSpecies } from '../tank/species.js';
 import type { WaterChangeAmount } from './water-change.js';
 

@@ -4,8 +4,8 @@ import {
   calculateParAtDepth,
   DEFAULT_LIGHT,
   LIGHT_PAR_OPTIONS,
-  type Light,
 } from './light.js';
+import type { Light } from '../tank/fittings.js';
 import { WATER_ATTENUATION_PER_CM } from '../algae/light-loss.js';
 import { calculateTankHeight } from '../core/geometry.js';
 

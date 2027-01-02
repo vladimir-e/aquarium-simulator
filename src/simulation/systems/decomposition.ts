@@ -16,7 +16,8 @@ import { mapPools, ORGANIC_POOLS, stockHeld, SUSPENDED_POOLS, type OrganicPool, 
 import { arrheniusFactor, hourlyDraw, hourlyDraws, monodFactor } from '../core/kinetics.js';
 import { C_TO_CO2_MASS_RATIO, C_TO_O2_MASS_RATIO, MG_PER_G } from '../core/chemistry.js';
 import { isNoFlow, scaleOrganics, sumOrganics, type Organics } from '../core/organics.js';
-import { filterFlow, mediaVolume, type FilterType } from '../equipment/filter.js';
+import { filterFlow, mediaVolume } from '../equipment/filter.js';
+import type { FilterType } from '../tank/fittings.js';
 import { getPpm } from '../resources/helpers.js';
 import { ammoniaIn, mintAmmonia } from './ammonia.js';
 

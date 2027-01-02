@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { produce } from 'immer';
-import { POWERED_DEVICES, isPowered, type PoweredDevice } from '../equipment/power.js';
+import { POWERED_DEVICES, isPowered } from '../equipment/power.js';
+import type { PoweredDevice } from '../tank/fittings.js';
 import { tankConditions } from '../conditions.js';
 import { swapFilter } from './refit.js';
 import { floorLight } from '../plants/canopy.js';

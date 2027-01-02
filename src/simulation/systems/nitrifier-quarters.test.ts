@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { tankConditions } from '../conditions.js';
 import { createSimulation } from '../create-simulation.js';
-import type { SubstrateType } from '../equipment/substrate.js';
+import type { SubstrateType } from '../tank/fittings.js';
 import { quartersOf } from '../tests/nitrifiers.js';
 import { calculateMaxBacteria, colonyQuarters, shear, type OpenQuarters } from './nitrifier-quarters.js';
 import { BACTERIA_PER_CM2 } from './nitrifiers.js';

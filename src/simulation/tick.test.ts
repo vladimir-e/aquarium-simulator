@@ -6,7 +6,7 @@ import type { SimulationState } from './state.js';
 import { applyAction } from './actions/index.js';
 import { colonised, stock, times } from './tests/stocking.js';
 import { POWERHEAD_FLOW_LPH } from './equipment/powerhead.js';
-import type { HardscapeType } from './equipment/hardscape.js';
+import type { HardscapeType } from './tank/fittings.js';
 import { dailyLightIntegral, MAX_LIGHT_PAR } from './equipment/light.js';
 import { holdingEggs } from './tests/fish.js';
 import { spawnsAt } from './systems/brood.js';

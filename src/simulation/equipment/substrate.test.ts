@@ -17,9 +17,8 @@ import {
   SUBSTRATE_SURFACE_PER_LITER,
   BED_LEAK_RATE,
   AQUA_SOIL_HALF_LOAD_HARDNESS,
-  type Substrate,
-  type SubstrateType,
 } from './substrate.js';
+import type { Substrate, SubstrateType } from '../tank/fittings.js';
 import { createSimulation } from '../create-simulation.js';
 import type { Resources, SimulationState } from '../state.js';
 import { getKhMass } from '../resources/helpers.js';

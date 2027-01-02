@@ -3,7 +3,8 @@
  * is fitted and an old one turned by the same dials.
  */
 
-import type { Environment, Equipment, LidType } from '../state.js';
+import type { Environment } from '../state.js';
+import type { Equipment, LidType } from '../tank/fittings.js';
 import { celsius, type LogQuantity } from '../core/logging.js';
 import { isValidSchedule, type DailySchedule } from '../core/schedule.js';
 import { BUBBLE_RATE_OPTIONS } from '../equipment/co2-generator.js';

@@ -6,14 +6,8 @@ import { getHourOfDay } from '../core/clock.js';
 import type { Effect } from '../core/effects.js';
 import { calculateDoseNutrients, NUTRIENTS } from '../core/nutrients.js';
 import type { SimulationState } from '../state.js';
-import { isPowered, type Powered } from './power.js';
-
-export interface AutoDoser extends Powered {
-  /** Dose amount in milliliters */
-  doseAmountMl: number;
-  /** Hour of the day it doses at, 0–23. */
-  startHour: number;
-}
+import { isPowered } from './power.js';
+import type { AutoDoser } from '../tank/fittings.js';
 
 export const DEFAULT_AUTO_DOSER: AutoDoser = {
   enabled: false,

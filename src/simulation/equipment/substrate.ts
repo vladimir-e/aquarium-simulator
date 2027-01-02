@@ -9,8 +9,9 @@ import { mapNutrients, ZERO_NUTRIENTS, type NutrientVector } from '../core/nutri
 import { MG_PER_G, N_TO_NO3_MASS_RATIO } from '../core/chemistry.js';
 import { hourlyDraw, monodFactor } from '../core/kinetics.js';
 import { getKhMass, getMassFromPpm } from '../resources/helpers.js';
-import { BED_NUTRIENT_KEYS, emptyOf, STOCKS, type KeptIn } from '../resources/index.js';
+import { BED_NUTRIENT_KEYS, emptyOf, STOCKS } from '../resources/index.js';
 import { portion, type Organics } from '../core/organics.js';
+import type { Substrate, SubstrateType } from '../tank/fittings.js';
 
 /** Fraction of what the water holds that a bed with every site free takes up per hour: hardness on aqua soil, phosphate on any. */
 // The water's own way through a bed sets the pace, whatever it trades.
@@ -44,14 +45,6 @@ export const IRON_OXYGEN_HALF_SATURATION = 0.2;
 // A half-life of about five months: soil and tabs give their store up
 // slowly, and a keeper re-tabs every month or two.
 export const BED_LEAK_RATE = 0.0002;
-
-export type SubstrateType = 'none' | 'sand' | 'gravel' | 'aqua_soil';
-
-export interface Substrate extends KeptIn<'bed'> {
-  /** Substrate type affects surface area and plant rooting */
-  type: SubstrateType;
-  nutrients: KeptIn<'bedNutrients'>;
-}
 
 export const DEFAULT_SUBSTRATE: Substrate = {
   type: 'none',

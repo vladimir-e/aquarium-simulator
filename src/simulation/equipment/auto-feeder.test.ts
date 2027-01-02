@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { deltaOf } from '../tests/effects.js';
-import { autoFeederUpdate, type AutoFeeder } from './auto-feeder.js';
+import { autoFeederUpdate } from './auto-feeder.js';
+import type { AutoFeeder } from '../tank/fittings.js';
 import { processEquipment } from './hour.js';
 import { createSimulation } from '../create-simulation.js';
 import type { SimulationState } from '../state.js';

@@ -11,7 +11,7 @@ import type { Plant, SimulationState } from '../state.js';
 import { calculateFloorArea } from '../core/geometry.js';
 import { GROWTH_FORMS, PLANT_SPECIES_DATA } from '../plants/species.js';
 import type { PlantSpecies } from '../tank/species.js';
-import type { SubstrateType } from '../equipment/substrate.js';
+import type { SubstrateType } from '../tank/fittings.js';
 import type { Handled } from './types.js';
 import { DEFAULT_PLANT_SIZE, MIN_PLANTABLE_SIZE } from '../plants/create-plant.js';
 import { produce } from 'immer';

@@ -9,10 +9,10 @@ import { sum } from '../core/sum.js';
 import { clearPlace } from '../algae/index.js';
 import { COLONY_KEYS, STOCK_KEYS, stockHeld, STOCKS, type Habitat } from '../resources/index.js';
 import type { SimulationState } from '../state.js';
-import type { FilterType } from '../equipment/filter.js';
-import { calculateHardscapeTotalSurface, checkHardscapeCapacity, createHardscapeItem, getHardscapeSurface, type HardscapeItem } from '../equipment/hardscape.js';
+import type { FilterType, HardscapeItem, Substrate, SubstrateType } from '../tank/fittings.js';
+import { calculateHardscapeTotalSurface, checkHardscapeCapacity, createHardscapeItem, getHardscapeSurface } from '../equipment/hardscape.js';
 import { calculateSurface } from '../equipment/surface.js';
-import { DEFAULT_SUBSTRATE, replaceSubstrate, type Substrate, type SubstrateType } from '../equipment/substrate.js';
+import { DEFAULT_SUBSTRATE, replaceSubstrate } from '../equipment/substrate.js';
 
 /** This share of every colony in a habitat. */
 const thinned = ({ resources }: SimulationState, habitat: Habitat, kept: number): Amounts =>

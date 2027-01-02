@@ -4,7 +4,7 @@ import { applyAction } from './index.js';
 import { createSimulation } from '../create-simulation.js';
 import type { SimulationState } from '../state.js';
 import { NUTRIENTS } from '../core/nutrients.js';
-import type { SubstrateType } from '../equipment/substrate.js';
+import type { SubstrateType } from '../tank/fittings.js';
 
 const tank = (type: SubstrateType): SimulationState =>
   createSimulation({ tankCapacity: 40, substrate: { type } });

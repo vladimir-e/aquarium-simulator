@@ -18,7 +18,7 @@ import { monodFactor, REFERENCE_TEMPERATURE } from '../core/kinetics.js';
 import { FOOD_RECIPE, portion } from '../core/organics.js';
 import { sum } from '../core/sum.js';
 import { createSimulation } from '../create-simulation.js';
-import type { SubstrateType } from '../equipment/substrate.js';
+import type { SubstrateType } from '../tank/fittings.js';
 import { calculateSurface } from '../equipment/surface.js';
 import {
   COLONY_KEYS,

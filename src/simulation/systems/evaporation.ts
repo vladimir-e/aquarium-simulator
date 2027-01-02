@@ -9,7 +9,8 @@
  */
 
 import type { Effect } from '../core/effects.js';
-import type { SimulationState, LidType } from '../state.js';
+import type { SimulationState } from '../state.js';
+import type { LidType } from '../tank/fittings.js';
 import { freeCo2, totalCarbon } from '../core/carbonate.js';
 import { HOURS_PER_DAY } from '../core/clock.js';
 import { saturationVapourPressure, vapourDensity } from '../core/gases.js';

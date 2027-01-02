@@ -3,23 +3,13 @@
  * Provides illumination based on a daily schedule.
  */
 
-import type { DailySchedule } from '../core/schedule.js';
 import { isScheduleActive } from '../core/schedule.js';
 import { HOURS_PER_DAY } from '../core/clock.js';
 import { calculateTankHeight } from '../core/geometry.js';
-import { isPowered, type Powered } from './power.js';
+import { isPowered } from './power.js';
+import type { Light } from '../tank/fittings.js';
 
 export type LightPar = 25 | 50 | 90 | 150;
-
-export interface Light extends Powered {
-  /**
-   * Rated PAR at the water surface directly beneath the fixture
-   * (µmol/m²/s, 400–700 nm) — the figure manufacturers publish.
-   */
-  par: number;
-  /** Photoperiod schedule (start hour + duration) */
-  schedule: DailySchedule;
-}
 
 export const DEFAULT_LIGHT: Light = {
   enabled: true,

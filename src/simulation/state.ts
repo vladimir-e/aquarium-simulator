@@ -6,16 +6,7 @@ import type { RngState } from './core/rng.js';
 import type { Deaths, Mortal } from './core/deaths.js';
 import type { Organics } from './core/organics.js';
 import type { StandingFault } from './core/tank-log.js';
-import type { DailySchedule } from './core/schedule.js';
-import type { Powered } from './equipment/power.js';
-import type { Filter } from './equipment/filter.js';
-import type { Powerhead } from './equipment/powerhead.js';
-import type { Substrate } from './equipment/substrate.js';
-import type { Hardscape } from './equipment/hardscape.js';
-import type { Light } from './equipment/light.js';
-import type { AirPump } from './equipment/air-pump.js';
-import type { AutoDoser } from './equipment/auto-doser.js';
-import type { AutoFeeder } from './equipment/auto-feeder.js';
+import type { Equipment } from './tank/fittings.js';
 import type { ToxinVector } from './livestock/toxins.js';
 import type { AlgaeKind, ColonySpecies, FishSex, FishSpecies, PlantSpecies } from './tank/species.js';
 import type { KeptIn } from './resources/index.js';
@@ -167,45 +158,6 @@ export interface Environment {
   tapKh: number;
   /** Tap water general hardness in dGH, arriving wherever tap KH does */
   tapGh: number;
-}
-
-export interface Heater extends Powered {
-  /** Target temperature in °C */
-  targetTemperature: number;
-  /** Heater power in watts (affects heating rate) */
-  wattage: number;
-}
-
-export type LidType = 'none' | 'mesh' | 'full' | 'sealed';
-
-export interface Lid {
-  /** How much of the water's vapour it lets past */
-  type: LidType;
-}
-
-export type AutoTopOff = Powered;
-
-export interface Co2Generator extends Powered {
-  /** Bubble rate in bubbles per second */
-  bubbleRate: number;
-  /** CO2 injection schedule (start hour + duration) */
-  schedule: DailySchedule;
-}
-
-/** All of it is always fitted: what runs on power is switched by its `enabled`. */
-export interface Equipment {
-  heater: Heater;
-  lid: Lid;
-  ato: AutoTopOff;
-  filter: Filter;
-  powerhead: Powerhead;
-  substrate: Substrate;
-  hardscape: Hardscape;
-  light: Light;
-  co2Generator: Co2Generator;
-  airPump: AirPump;
-  autoDoser: AutoDoser;
-  autoFeeder: AutoFeeder;
 }
 
 /**

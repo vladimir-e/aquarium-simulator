@@ -9,9 +9,7 @@
  * typical aquarium air pump capabilities.
  */
 
-import type { Powered } from './power.js';
-
-export type AirPump = Powered;
+import type { AirPump } from '../tank/fittings.js';
 
 export const DEFAULT_AIR_PUMP: AirPump = {
   enabled: false,
