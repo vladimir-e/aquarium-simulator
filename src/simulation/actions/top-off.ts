@@ -4,10 +4,10 @@ import { moveTo } from '../core/acts.js';
 import { createLog, liters, measured } from '../core/logging.js';
 import { addTapWater } from '../core/blending.js';
 import { done, idle } from './result.js';
-import type { ActionResult } from './types.js';
+import type { Handled } from './types.js';
 
 /** Top Off: refill the tank to capacity from the tap. */
-export function topOff(state: SimulationState): ActionResult {
+export function topOff(state: SimulationState): Handled {
   const { capacity } = state.tank;
   const waterLevel = state.resources.water;
 

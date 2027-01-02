@@ -10,7 +10,7 @@ import { mkdtempSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { applyAction, faultText, scaleFlora, sizeOf, type Action, type Fault, type SimulationState } from '../simulation/index.js';
+import { andThen, applyAction, faultText, scaleFlora, sizeOf, unmoved, type Acted, type Action, type Fault, type SimulationState } from '../simulation/index.js';
 import { openPreset } from '../presets/index.js';
 import { carrySession, changeSession, createSession, loadSession, saveSession, sessionPath } from './session.js';
 import { renderObserve, renderTrace } from './format.js';
@@ -26,7 +26,7 @@ function sound<T extends { faults: readonly Fault[] }>(done: T): T {
   return done;
 }
 
-const act = (state: SimulationState, action: Action): SimulationState => sound(applyAction(state, action)).state;
+const act = (state: SimulationState, action: Action): Acted => sound(applyAction(state, action));
 
 /**
  * Build a fresh session at a given path and exercise every CLI capability.
@@ -54,33 +54,33 @@ export function runSmokeScenario(options: { path?: string; cleanup?: boolean } =
 
   step('add plant', () => {
     const session = loadSession({ path });
-    const state = act(session.state, { type: 'addPlant', species: 'amazon_sword', initialSize: 50 });
-    saveSession(changeSession(session, state), { path });
-    if (state.plants.length !== session.state.plants.length + 1) throw new Error('plant not added');
+    const acted = act(session.state, { type: 'addPlant', species: 'amazon_sword', initialSize: 50 });
+    saveSession(changeSession(session, acted), { path });
+    if (acted.state.plants.length !== session.state.plants.length + 1) throw new Error('plant not added');
   });
 
   step('add fish (neon tetra)', () => {
     const session = loadSession({ path });
-    let state: SimulationState = session.state;
-    for (let i = 0; i < 3; i++) state = act(state, { type: 'addFish', species: 'neon_tetra' });
-    saveSession(changeSession(session, state), { path });
-    if (state.fish.length !== 3) throw new Error('fish not added');
+    let acted = unmoved(session.state);
+    for (let i = 0; i < 3; i++) acted = andThen(acted, (state) => act(state, { type: 'addFish', species: 'neon_tetra' }));
+    saveSession(changeSession(session, acted), { path });
+    if (acted.state.fish.length !== 3) throw new Error('fish not added');
   });
 
   step('remove a fish', () => {
     const session = loadSession({ path });
     const target = session.state.fish[0];
     if (!target) throw new Error('no fish to remove');
-    const state = act(session.state, { type: 'removeFish', fishId: target.id });
-    saveSession(changeSession(session, state), { path });
-    if (state.fish.length !== 2) throw new Error('remove fish no-op');
+    const acted = act(session.state, { type: 'removeFish', fishId: target.id });
+    saveSession(changeSession(session, acted), { path });
+    if (acted.state.fish.length !== 2) throw new Error('remove fish no-op');
   });
 
   step('feed action', () => {
     const session = loadSession({ path });
-    const state = act(session.state, { type: 'feed', amount: 0.5 });
-    saveSession(changeSession(session, state), { path });
-    if (state.resources.food.grams <= 0) throw new Error('feed had no effect');
+    const acted = act(session.state, { type: 'feed', amount: 0.5 });
+    saveSession(changeSession(session, acted), { path });
+    if (acted.state.resources.food.grams <= 0) throw new Error('feed had no effect');
   });
 
   step('tick 48h', () => {
@@ -93,23 +93,23 @@ export function runSmokeScenario(options: { path?: string; cleanup?: boolean } =
 
   step('dose action', () => {
     const session = loadSession({ path });
-    const state = act(session.state, { type: 'dose', amountMl: 1 });
-    saveSession(changeSession(session, state), { path });
+    const acted = act(session.state, { type: 'dose', amountMl: 1 });
+    saveSession(changeSession(session, acted), { path });
   });
 
   step('waterChange action', () => {
     const session = loadSession({ path });
-    const state = act(session.state, { type: 'waterChange', amount: 0.25 });
-    saveSession(changeSession(session, state), { path });
-    if (state.resources.water !== session.state.tank.capacity) {
+    const acted = act(session.state, { type: 'waterChange', amount: 0.25 });
+    saveSession(changeSession(session, acted), { path });
+    if (acted.state.resources.water !== session.state.tank.capacity) {
       throw new Error('water not refilled to capacity after change');
     }
   });
 
   step('topOff action', () => {
     const session = loadSession({ path });
-    const state = act(session.state, { type: 'topOff' });
-    saveSession(changeSession(session, state), { path });
+    const acted = act(session.state, { type: 'topOff' });
+    saveSession(changeSession(session, acted), { path });
   });
 
   step('trimPlants action', () => {
@@ -119,8 +119,8 @@ export function runSmokeScenario(options: { path?: string; cleanup?: boolean } =
       ...session.state,
       plants: session.state.plants.map((p) => ({ ...p, budget: scaleFlora(p.budget, 95 / sizeOf(p)) })),
     };
-    const state = act(inflated, { type: 'trimPlants', targetSize: 85 });
-    saveSession(changeSession(session, state), { path });
+    const acted = act(inflated, { type: 'trimPlants', targetSize: 85 });
+    saveSession(changeSession(session, acted), { path });
   });
 
   step('scrubAlgae action', () => {

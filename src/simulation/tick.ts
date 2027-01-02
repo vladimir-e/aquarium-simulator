@@ -6,8 +6,10 @@ import { produce } from 'immer';
 import { conditionsUnder, lampLight, type Conditions } from './conditions.js';
 import type { SimulationState } from './state.js';
 import type { Booked, Opened, System } from './system.js';
-import { andThen, applyEffects, unmoved, type Effect, type Fault } from './core/effects.js';
+import { applyEffects, landNext, unmoved, type Effect, type Fault } from './core/effects.js';
 import { consistentHour } from './core/kinetics.js';
+import type { LogEntry } from './core/logging.js';
+import { closeLog } from './core/tank-log.js';
 import { getHourOfDay } from './core/clock.js';
 import { temperatureDrift } from './systems/temperature-drift.js';
 import { evaporation } from './systems/evaporation.js';
@@ -26,7 +28,7 @@ import { processBodies, type BodiesProcessingResult } from './livestock/bodies.j
 import { checkAlerts } from './alerts/index.js';
 
 /** `effects` applied to the tank and what landed of them written in its books: the one place the hour does either. */
-const book = (tank: Booked, effects: readonly Effect[]): Booked => ({ ...tank, ...andThen(tank, (state) => applyEffects(state, effects)) });
+const book = (tank: Booked, effects: readonly Effect[]): Booked => ({ ...tank, ...landNext(tank, (state) => applyEffects(state, effects)) });
 
 /** `effects` booked, but for what moves a gas, which is held. */
 function land(tank: Booked, effects: readonly Effect[]): Booked {
@@ -152,21 +154,34 @@ export interface Hour {
   bodies: BodiesProcessingResult;
   /** Every move of a stock that landed, in the order it did, each with its cause. */
   transfers: readonly Effect[];
-  /** What the hour asked of a stock past its bound, which did not land. Each is an error on the log of `end`, and the tank runs on. */
+  /** What the hour asked of a stock past its bound, which did not land. The tank runs on. */
   faults: readonly Fault[];
-  /** The tank the hour leaves, each device its outage ends for running again in the next. */
+  /** Every line the hour added to the log, oldest first, however little of it `end` keeps. A fault that came the hour before too adds none. */
+  logs: readonly LogEntry[];
+  /** The tank the hour leaves: each device its outage ends for running again in the next, its alerts checked, and its log cut to its limit. */
   end: SimulationState;
+}
+
+/** The tank an hour left with its alerts checked: each crossing latched and logged. */
+function raiseAlerts(state: SimulationState): SimulationState {
+  const { alertState, logs } = checkAlerts(state);
+  return produce(state, (draft) => {
+    draft.alertState = alertState;
+    if (logs.length > 0) draft.logs.push(...logs);
+  });
 }
 
 /**
  * The balanced hour landed: the microbes' work, then each group closed in turn,
  * the living leaving their waste and their dead for the next hour's rot, then
- * the gases with the air's exchange over them, then the eggs and broods.
+ * the gases with the air's exchange over them, then the eggs and broods; and
+ * once all of it stands, the alerts, and the log since `before`.
  */
 function closeHour(
+  before: SimulationState,
   { conditions, air }: Opened,
   { ready, afterBreath, ...response }: Balance
-): Pick<Hour, 'flora' | 'livestock' | 'source' | 'bodies' | 'transfers' | 'faults' | 'end'> {
+): Pick<Hour, 'flora' | 'livestock' | 'source' | 'bodies' | 'transfers' | 'faults' | 'logs' | 'end'> {
   const afterWork = land(afterBreath, response.microbes.effects);
   const afterMicrobes = moveOn(afterWork, groups.microbes.close(afterWork.state, ready.microbes, response.microbes));
   const grown = groups.flora.close(afterMicrobes.state, ready.flora, response.flora);
@@ -177,10 +192,11 @@ function closeHour(
   const afterAir = release(afterLivestock, surfaceExchange(afterLivestock.state.resources, air, source));
   const bodies = processBodies(afterAir.state, conditions);
   const { state, transfers, faults } = book({ ...afterAir, state: bodies.state }, bodies.effects);
-  return { flora: grown, livestock: lived, source, bodies, transfers, faults, end: endOutages(state) };
+  const { state: end, logs } = closeLog(before, raiseAlerts(endOutages(state)), faults);
+  return { flora: grown, livestock: lived, source, bodies, transfers, faults, logs, end };
 }
 
-/** One hour, run without its alerts: opened, balanced and closed. */
+/** One hour: opened, balanced and closed. */
 export function runHour(state: SimulationState): Hour {
   const opened = openHour(state);
   const balance = balanceHour(opened);
@@ -190,25 +206,16 @@ export function runHour(state: SimulationState): Hour {
     afterUptake: balance.afterUptake.state,
     oxygen: balance.oxygen,
     afterBreath: balance.afterBreath.state,
-    ...closeHour(opened, balance),
+    ...closeHour(state, opened, balance),
   };
 }
 
-/** The tank an hour left with its alerts checked: each crossing latched and logged. */
-export function raiseAlerts(state: SimulationState): SimulationState {
-  const { alertState, logs } = checkAlerts(state);
-  return produce(state, (draft) => {
-    draft.alertState = alertState;
-    if (logs.length > 0) draft.logs.push(...logs);
-  });
-}
-
 /**
- * Advances the simulation by one tick (1 hour): runs it, then checks alerts and
- * adds any triggered logs. Returns a new state object (immutable).
+ * Advances the simulation by one tick (1 hour). Returns a new state object
+ * (immutable).
  *
  * @param state - Current simulation state
  */
 export function tick(state: SimulationState): SimulationState {
-  return raiseAlerts(runHour(state).end);
+  return runHour(state).end;
 }

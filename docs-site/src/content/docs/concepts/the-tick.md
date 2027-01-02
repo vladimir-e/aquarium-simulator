@@ -19,8 +19,8 @@ and a month of cycling are all read off the same integer.
 `tick` answers with the next state alone. `runHour` runs the same hour and
 returns it opened up: the tank each step left, the conditions it ran in, the
 oxygen level it settled at, what it did to each plant, fish and colony, the tank
-at its end, before the alerts, every transfer that landed, in the order they did,
-and every [fault](#a-fault).
+at its end, every transfer that landed, in the order they did, every
+[fault](#a-fault), and every line it wrote on [the log](/subsystems/alerts-and-logging/#how-much-of-it-a-tank-keeps).
 
 | Landed | Transfers |
 |---|---|
@@ -77,7 +77,7 @@ Nothing throws, and the tank runs on. Whoever keeps it decides what a fault is w
 |---|---|
 | `runHour` | The hour's `faults` |
 | `applyAction` | The result's `faults`: an act is held as an hour is |
-| `tick` | The tank's log, as the only kind of entry that is an `error` |
+| `tick` | The tank's log, as the only kind of entry that is an `error`: one line for as long as it comes back every hour |
 | `runForward` | The run's `faults`, each with its tick, and each hour's as `observe` is handed it |
 
 ## The state is replaced, never edited

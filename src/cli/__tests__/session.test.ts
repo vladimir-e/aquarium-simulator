@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { produce } from 'immer';
-import { createSimulation, STATE_VERSION } from '../../simulation/index.js';
+import { applyAction, createSimulation, STATE_VERSION } from '../../simulation/index.js';
 import { stock } from '../../simulation/tests/stocking.js';
 import { openPreset } from '../../presets/index.js';
 import { createHash } from 'node:crypto';
@@ -80,7 +80,7 @@ describe('session roundtrip', () => {
     const { state: tank, ...around } = createSession(state);
 
     // A new shape here takes a bump of its version with it, and then both are recorded.
-    expect({ version: STATE_VERSION, shape: shapeOf(tank) }).toEqual({ version: 45, shape: '3c8b6caf8e15' });
+    expect({ version: STATE_VERSION, shape: shapeOf(tank) }).toEqual({ version: 46, shape: '9e7eb74dc43c' });
     expect({ version: SESSION_VERSION, shape: shapeOf(around) }).toEqual({ version: 7, shape: '196a9cce6436' });
   });
 
@@ -96,7 +96,7 @@ describe('a session’s history', () => {
     const { session: run } = carrySession(opened, 3);
     expect(run.history.ticks).toEqual([0, 1, 2, 3]);
 
-    const fed = changeSession(run, stock(run.state, { type: 'feed', amount: 0.5 }));
+    const fed = changeSession(run, applyAction(run.state, { type: 'feed', amount: 0.5 }));
     expect(fed.history.ticks).toEqual(run.history.ticks);
     expect(fed.history.readings.food.at(-1)).toBeCloseTo(run.history.readings.food.at(-1)! + 0.5, 10);
     expect(fed.history.tallies.foodFedG).toBe(0.5);

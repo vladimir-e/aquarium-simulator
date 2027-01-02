@@ -1,6 +1,6 @@
 ---
 title: Alerts & logging
-description: Two observability channels — a latched flag per warning condition, and an append-only event stream that is the tank's whole memory of itself.
+description: Two observability channels — a latched flag per warning condition, and an event stream, the latest of which the tank keeps as its memory of itself.
 ---
 
 import { Badge } from '@astrojs/starlight/components';
@@ -25,7 +25,7 @@ afterwards.
 | Bloom thresholds | <Badge text="settled" variant="success" /> | A bloom harms nothing; it takes light. Each kind alerts on its level ([The alerts](#the-alerts)), so the keeper is told which kind to answer and with which verb, and a bare tank alerts on coverage by the same rule. |
 | Behaviour on a drained tank | <Badge text="scaffolding" variant="caution" /> | Concentrations read 0 when there is no water and the water-level check requires `water > 0`, so the alert layer goes silent exactly when the tank is empty. Fish loads follow the same zeroes, so a drained tank clears them as clean water would and charges no flow — its water-level stressor carries it. |
 | Clearing | <Badge text="missing" variant="danger" /> | A condition resolving writes nothing. The log records that a tank got into trouble and never that it got out. |
-| Retention | <Badge text="missing" variant="danger" /> | The array is appended to and never trimmed, so a long-running tank grows its log without bound. |
+| Retention | <Badge text="settled" variant="success" /> | The tank keeps its latest lines up to a limit the keeper sets, so a save stops growing with its age; every line is handed back as it is written. |
 
 ## How it works
 
@@ -34,7 +34,7 @@ afterwards.
 | Channel | Lives in | Shape | Survives a save |
 |---|---|---|---|
 | Alert flags | `state.alertState` | one boolean per condition | yes |
-| Log | `state.logs` | an append-only array of entries | yes |
+| Log | `state.logs` | an array of entries, the latest `state.logLimit` of them | yes |
 
 The flags are what make an alert stateful. The check compares the reading
 against its threshold, compares that against the flag, and emits a line only on
@@ -85,7 +85,9 @@ emitted per hour, and nothing is written unless something happened.
 
 Severity has three values. Every alert line and every death is a `warning`, and
 every [fault](/concepts/the-tick/#a-fault) an `error`, filed under the cause of the
-transfer that fell short; everything else is `info`.
+transfer that fell short; everything else is `info`. A fault that comes back hour
+after hour stays the one line, with the `hours` it has come in and the tick of the
+`last`, so it pushes no other line out.
 
 ### The entry
 
@@ -100,6 +102,7 @@ transfer that fell short; everything else is `info`.
 | `device` · `changes` · `pieces` · `from`, `to` | Present where something was set or built, or a device's power went or came back, by its event |
 | `diedOf` | Present on a death: what it was of |
 | `tapKh` | Present on a water change: the KH of the water it was filled with, dKH |
+| `resource` · `cause` · `part` · `hours` · `last` | Present on a fault: the stock, what asked, and for how long it has |
 | `count` | Present where one entry accounts for many organisms |
 
 A figure the reader has a unit for — a water change's volumes, the tank and room
@@ -119,7 +122,7 @@ where that hour did none. A bloom's states the coverage it took too, so a reader
 can weigh a crash against a thin bloom fading. Only a bloom there was any of to
 see logs one: spores starving in a dark tank die back as dust, unlogged.
 
-Nine more tell what was set or built, and when a device lost its power and got it back,
+Ten more tell what was set or built, and when a device lost its power and got it back,
 and carry it as data:
 
 | Event | With it |
@@ -130,6 +133,9 @@ and carry it as data:
 | `room-set` · `tap-set` | The `changes` |
 | `hardscape-placed` · `hardscape-lifted` · `hardscape-reset` | The `pieces`, each its id and type |
 | `bed-laid` | The bed it went `from` and `to` |
+| `log-limit-set` | The lines the log kept, `from` and `to`, null for every one |
+
+And one, `fault`, tells of the engine's own mistake.
 
 The discriminator is the contract. A caller that parses the free text is
 reading a field that exists to be rewritten.
@@ -137,14 +143,24 @@ reading a field that exists to be rewritten.
 ### The log as the tank's history
 
 Every line carries the tick it happened at, so the array is a reconstructable
-timeline of everything the tank did. The rest of the state is a snapshot of one
+timeline of what the tank last did. The rest of the state is a snapshot of one
 hour, carrying no more past than the last day's light and the count of what has
 died. Nothing in the engine or the readings is read off the log, so cutting it
 changes no figure.
 
-The array is never trimmed, so it grows for as long as the tank runs. It is part
-of the state, so a host that saves a tank keeps its history with it, or cuts it
-to the lines it has room for.
+### How much of it a tank keeps
+
+A tank keeps its latest lines, `DEFAULT_LOG_LIMIT` of them until the keeper says
+otherwise: a month or more of an ordinary tank, two weeks of one dosed and trimmed
+daily. The `setLogLimit` [action](/subsystems/actions/) moves the limit. A lower one
+cuts the log at once, a higher one keeps more from then on, and `null` keeps every
+line, in a state that then grows for as long as the tank runs.
+
+Whatever the tank keeps, `runHour` and `applyAction` hand back as `logs` every line
+they wrote, and a keeper's run hands them to `observe` with each hour. A host that
+wants the whole story, or counts events over a run, gathers those; the tank's own
+log is only the end of it. A fault that goes on is handed back as a line once, and
+among `faults` every hour.
 
 ## Key constants
 
@@ -159,6 +175,7 @@ five water-quality lines are the fish tolerance edges, defined with
 | `NITRATE_EDGE` | Nitrate at which the alert fires | `80` ppm |
 | `OXYGEN_EDGE` | Dissolved oxygen below which the alert fires | `4` mg/L |
 | `CO2_EDGE` | Dissolved CO₂ at which the alert fires | `30` mg/L |
+| `DEFAULT_LOG_LIMIT` | Lines a new tank keeps of its log | `200` |
 | `PLANT_LIGHT_LINE` | Share of the plants' light a bloom alerts past | `25` % |
 | `BLOOM_COVERAGE_LINE` | Coverage a bloom alerts past | `30` |
 
@@ -176,9 +193,9 @@ five water-quality lines are the fish tolerance edges, defined with
 | [Algae](/subsystems/algae/) | — | Receives an `algae-died` entry per die-back of a bloom that showed, naming the kind and stating the coverage it took |
 | [Livestock](/subsystems/livestock/) | — | Receives death entries and one per brood laid, hatch or birth |
 | [Actions](/subsystems/actions/) | — | Receives one entry per applied action |
-| [State & persistence](/subsystems/state-and-persistence/) | — | `alertState` and `logs`, both on the tree and saved with it |
+| [State & persistence](/subsystems/state-and-persistence/) | — | `alertState`, `logs` and `logLimit`, all on the tree and saved with it |
 
 ## Source
 
 `src/simulation/alerts/` — the registry and one module per condition;
-`src/simulation/core/` — the entry shape and the typed event union.
+`src/simulation/core/` — the entry shape, the typed event union and the limit.

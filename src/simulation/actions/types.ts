@@ -1,4 +1,4 @@
-import type { Acted } from '../core/effects.js';
+import type { Acted, Landed } from '../core/effects.js';
 import type { Environment, Equipment, SimulationState } from '../state.js';
 import type { HardscapeItemSpec } from '../equipment/hardscape.js';
 import type { PoweredDevice } from '../equipment/power.js';
@@ -38,7 +38,8 @@ export type ActionType =
   | 'placeHardscape'
   | 'liftHardscape'
   | 'resetHardscape'
-  | 'layBed';
+  | 'layBed'
+  | 'setLogLimit';
 
 export interface BaseAction {
   type: ActionType;
@@ -220,6 +221,7 @@ export type Alteration =
   | { event: 'tap-set'; changes: Turned<TapSettings>[] }
   | { event: 'hardscape-placed' | 'hardscape-lifted' | 'hardscape-reset'; pieces: HardscapeItemSpec[] }
   | { event: 'bed-laid'; from: SubstrateType; to: SubstrateType }
+  | { event: 'log-limit-set'; from: number | null; to: number | null }
   /** At the KH of the water brought, dKH. The volume taken out is the line's first quantity. */
   | { event: 'water-changed'; tapKh: number };
 
@@ -242,6 +244,12 @@ export interface LayBedAction extends BaseAction {
   type: 'layBed';
   /** The bed laid in place of the one there; `none` leaves bare glass */
   bed: SubstrateType;
+}
+
+export interface SetLogLimitAction extends BaseAction {
+  type: 'setLogLimit';
+  /** Lines the tank keeps of its log, a whole number; `null` keeps every one */
+  limit: number | null;
 }
 
 export type Action =
@@ -270,18 +278,22 @@ export type Action =
   | PlaceHardscapeAction
   | LiftHardscapeAction
   | ResetHardscapeAction
-  | LayBedAction;
+  | LayBedAction
+  | SetLogLimitAction;
 
 /** What came of an action: the tank changed, it stood as asked already, or it would not take it. */
 export type ActionOutcome = 'done' | 'idle' | 'refused';
 
-/**
- * Result of applying an action to simulation state.
- */
-export interface ActionResult extends Acted {
+/** An act as its own module leaves it, what it wrote still to be told from the log it was written on. */
+export interface Handled extends Landed {
   outcome: ActionOutcome;
   /** The tank after it; the very state handed in unless the outcome is `done` */
   state: SimulationState;
   /** Human-readable message describing what happened */
   message: string;
 }
+
+/**
+ * Result of applying an action to simulation state.
+ */
+export type ActionResult = Handled & Acted;

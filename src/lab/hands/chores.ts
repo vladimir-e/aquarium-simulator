@@ -49,6 +49,8 @@ export function choreSays(chore: Chore, state: SimulationState): string {
     case 'setRoom':
     case 'setTap':
       return KEEPERS_OWN[chore.type].title;
+    case 'setLogLimit':
+      return 'Set how much of its log the tank keeps';
     case 'setDevice':
       return setsDevice(chore.device, 'enabled' in chore.settings && chore.settings.enabled === false);
     case 'cutPower':

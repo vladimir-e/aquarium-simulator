@@ -236,7 +236,7 @@ export interface AlertState extends Record<AlgaeKind, boolean> {
  * `SimulationState`, or what a number stored in it means, changes: a state saved
  * under another is refused, not migrated.
  */
-export const STATE_VERSION = 45;
+export const STATE_VERSION = 46;
 
 export interface SimulationState {
   /** Current simulation tick (1 tick = 1 hour) */
@@ -268,8 +268,10 @@ export interface SimulationState {
   rng: RngState;
   /** What has died here since its first day */
   deaths: Record<Mortal, Deaths>;
-  /** In-memory log storage */
+  /** The latest lines of its log, oldest first */
   logs: LogEntry[];
+  /** How many lines `logs` holds at most; null for every one */
+  logLimit: number | null;
   /** Tracks active alert conditions for threshold-crossing detection */
   alertState: AlertState;
 }

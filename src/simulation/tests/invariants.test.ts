@@ -11,7 +11,7 @@ import { disturbBed, rescape, swapFilter } from '../equipment/refit.js';
 import * as actions from '../actions/index.js';
 import type { Action, ActionResult, ActionType } from '../actions/index.js';
 import { CAUSES, type Cause } from '../core/causes.js';
-import type { Acted, Effect } from '../core/effects.js';
+import type { Effect, Landed } from '../core/effects.js';
 import { createHardscapeItem } from '../equipment/hardscape.js';
 import { ANOXIC_DEATH_RATE, NITRIFIER_THERMAL } from '../systems/nitrifiers.js';
 import { ROOT_TAB } from '../actions/root-tab.js';
@@ -84,14 +84,14 @@ function runHour(state: SimulationState): Hour {
 }
 
 /** What an act did, none of it past a bound either. */
-function sound<A extends Acted>(acted: A): A {
+function sound<A extends Landed>(acted: A): A {
   expect(acted.faults).toEqual([]);
   return acted;
 }
 
 const applyAction = (state: SimulationState, action: Action): ActionResult => sound(actions.applyAction(state, action));
 
-const tick = (state: SimulationState): SimulationState => engine.raiseAlerts(runHour(state).end);
+const tick = (state: SimulationState): SimulationState => runHour(state).end;
 
 function run(state: SimulationState, hours: number): SimulationState {
   let running = state;
@@ -464,8 +464,8 @@ describe('nitrogen mass', () => {
         fed += 0.02;
       }
       const before = state;
-      state = tick(state);
-      const logs = state.logs.slice(before.logs.length);
+      const { end, logs } = runHour(before);
+      state = end;
       eaten += logs.filter((log) => log.event === 'fish-died' && log.diedOf === 'eaten').length;
       born += logs.filter((log) => log.event === 'fry-born').length;
       laid += logs.filter((log) => log.event === 'eggs-laid').length;
@@ -1555,6 +1555,7 @@ describe('everything a keeper does', () => {
     liftHardscape: ({ equipment }) => ({ id: equipment.hardscape.items[0]?.id ?? 'none' }),
     resetHardscape: () => ({}),
     layBed: ({ equipment }) => ({ bed: equipment.substrate.type === 'gravel' ? 'aqua_soil' : 'gravel' }),
+    setLogLimit: ({ logLimit }) => ({ limit: logLimit === null ? 500 : null }),
   };
   const TYPES = Object.keys(ACTS) as ActionType[];
   const asked = (state: SimulationState, type: ActionType): Action => ({ type, ...ACTS[type](state) }) as Action;

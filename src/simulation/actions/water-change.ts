@@ -20,7 +20,7 @@ import { createLog, liters, logText, measured, type LogText } from '../core/logg
 import { addTapWater } from '../core/blending.js';
 import { scaleOrganics } from '../core/organics.js';
 import { done, refused } from './result.js';
-import type { ActionResult, WaterChangeAction } from './types.js';
+import type { Handled, WaterChangeAction } from './types.js';
 
 /**
  * Water change amount — fraction of tank water to replace, in (0, 1].
@@ -41,7 +41,7 @@ type Dissolved = (typeof DISSOLVED_STOCKS)[number];
 export function waterChange(
   state: SimulationState,
   action: WaterChangeAction
-): ActionResult {
+): Handled {
   const { amount, vacuum = 0, tapKh } = action;
 
   // Validate amount

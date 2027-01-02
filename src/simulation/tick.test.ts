@@ -141,15 +141,15 @@ describe('an hour that takes a stock past its bound', () => {
     draft.equipment.heater = { ...draft.equipment.heater, targetTemperature: 90, wattage: 5000 };
   });
 
-  it('hands back the fault with its cause, its ledger the tank’s, and says so on the log', () => {
-    const { faults, transfers, end } = runHour(boiling);
+  it('hands back the fault with its cause, its ledger the tank’s, and tells it among its lines', () => {
+    const { faults, transfers, logs, end } = runHour(boiling);
     expect(faults).toEqual([{ resource: 'temperature', cause: 'heater', past: expect.any(Number) }]);
     expect(faults[0]!.past).toBeGreaterThan(10);
 
     const moved = sum(transfers.flatMap((transfer) => (transfer.resource === 'temperature' ? [transfer.delta] : [])));
     expect(end.resources.temperature).toBe(max);
     expect(boiling.resources.temperature + moved).toBeCloseTo(max, 9);
-    expect(tick(boiling).logs.filter(({ severity }) => severity === 'error')).toEqual([
+    expect(logs.filter(({ severity }) => severity === 'error')).toEqual([
       expect.objectContaining({ tick: boiling.tick + 1, source: 'heater', message: faultText(faults[0]!) }),
     ]);
   });

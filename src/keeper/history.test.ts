@@ -84,8 +84,8 @@ describe('joining histories', () => {
 
   it('reads a tick both sampled as the later has it, and adds up what was done', () => {
     const before = hourly(neons, [], 3);
-    const { state } = applyAction(before.state, { type: 'waterChange', amount: 0.5 });
-    const changed = joinHistory(before.history, historyOf(state, before.state));
+    const { state, logs } = applyAction(before.state, { type: 'waterChange', amount: 0.5 });
+    const changed = joinHistory(before.history, historyOf(state, { before: before.state, logs }));
 
     expect(changed.ticks).toEqual([1, 2, 3]);
     expect(changed.readings.tan).toEqual([...before.history.readings.tan.slice(0, 2), READINGS.tan.read(state)]);
@@ -131,7 +131,7 @@ describe('the last samples of a history', () => {
 
 describe('tallies', () => {
   const line = (message: string): Pick<LogEntry, 'tick' | 'source' | 'severity' | 'message'> => ({ tick: 1, source: 'simulation', severity: 'info', message });
-  const tallied = (...logs: LogEntry[]): Tallies => historyOf({ ...empty, logs: [...empty.logs, ...logs] }, empty).tallies;
+  const tallied = (...logs: LogEntry[]): Tallies => historyOf(empty, { before: empty, logs }).tallies;
 
   it('counts each organism an entry accounts for, one where it names no count', () => {
     expect(

@@ -5,7 +5,7 @@ import type { SimulationState } from '../state.js';
 import { eachAmount, isAmount, moveStock } from '../resources/held.js';
 import { STOCKS, type Held, type OrganicStock, type ScalarStock, type StockKey } from '../resources/index.js';
 import type { Caused } from './causes.js';
-import { createLog } from './logging.js';
+import type { LogEntry } from './logging.js';
 import { isNoFlow, type Organics } from './organics.js';
 import { sum } from './sum.js';
 
@@ -33,8 +33,8 @@ interface FaultOn<R extends StockKey, P> {
 /** The part of a transfer that took its stock past a bound, and did not land: the whole of one that asked for no finite amount. */
 export type Fault = (FaultOn<ScalarStock, number> | FaultOn<OrganicStock, Organics>) & Caused;
 
-/** A tank after something done to it, and every move of a stock it was done by. */
-export interface Acted {
+/** A tank some transfers have been asked of. */
+export interface Landed {
   state: SimulationState;
   /** What landed. */
   transfers: readonly Effect[];
@@ -42,12 +42,24 @@ export interface Acted {
   faults: readonly Fault[];
 }
 
-export const unmoved = (state: SimulationState): Acted => ({ state, transfers: [], faults: [] });
+/** A tank after something done to it, with every move of a stock it was done by and the lines it wrote. */
+export interface Acted extends Landed {
+  /** What was added to the log, oldest first, however little of it the tank keeps. */
+  logs: readonly LogEntry[];
+}
 
-/** What is done next to the tank an act left, booked after it. */
-export function andThen({ state, transfers, faults }: Acted, act: (state: SimulationState) => Acted): Acted {
-  const next = act(state);
+export const unmoved = (state: SimulationState): Acted => ({ state, transfers: [], faults: [], logs: [] });
+
+/** What moves next in the tank a move left, booked after it. */
+export function landNext({ state, transfers, faults }: Landed, move: (state: SimulationState) => Landed): Landed {
+  const next = move(state);
   return { state: next.state, transfers: [...transfers, ...next.transfers], faults: [...faults, ...next.faults] };
+}
+
+/** What is done next to the tank an act left, booked and told after it. */
+export function andThen(done: Acted, act: (state: SimulationState) => Acted): Acted {
+  const next = act(done.state);
+  return { ...landNext(done, () => next), logs: [...done.logs, ...next.logs] };
 }
 
 /** A scalar stock moved by this much, where that is anything. */
@@ -95,11 +107,11 @@ export function faultText({ resource, past, cause, part }: Fault): string {
  * Applies a batch of effects, each stock's deltas netted across the batch
  * before its bounds hold it, so no effect's place in the batch decides what the
  * stock ends at. What would take a stock past a bound does not land: the
- * transfers are what did, the faults what did not, and each fault is an error
- * on the tank's log. `levels` are what the effects bring stocks to, where that
- * is what was asked and they are only the way there.
+ * transfers are what did, the faults what did not. `levels` are what the
+ * effects bring stocks to, where that is what was asked and they are only the
+ * way there.
  */
-export function applyEffects(state: SimulationState, effects: readonly Effect[], levels: { [K in StockKey]?: Held<K> } = {}): Acted {
+export function applyEffects(state: SimulationState, effects: readonly Effect[], levels: { [K in StockKey]?: Held<K> } = {}): Landed {
   if (effects.length === 0) return unmoved(state);
 
   const overrun = new Map<StockKey, (delta: Held) => Held>();
@@ -121,7 +133,7 @@ export function applyEffects(state: SimulationState, effects: readonly Effect[],
   });
   const faults = split.flatMap(({ fault }) => fault ?? []);
   return {
-    state: produce(after, (draft) => void draft.logs.push(...faults.map((fault) => createLog(draft.tick, fault.cause, 'error', faultText(fault))))),
+    state: after,
     transfers: split.map(({ landed }) => landed).filter(({ delta }) => !isNothing(delta)),
     faults,
   };

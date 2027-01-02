@@ -34,12 +34,12 @@ returns the state it was handed, with the message explaining why.
 ### The shape of a verb
 
 ```
-applyAction(state, action) → { state, outcome, message, transfers }
+applyAction(state, action) → { state, outcome, message, transfers, faults, logs }
 ```
 
 | `outcome` | What happened |
 |---|---|
-| `done` | The tank changed, and its log says how |
+| `done` | The tank changed, and the `logs` it wrote say how |
 | `idle` | The tank stands as asked already: clean glass to scrub, a full tank to top off, a heater set so, a family with no plants left to trim |
 | `refused` | The tank would not take it: a value out of range, an id that names nothing, no room |
 
@@ -98,6 +98,7 @@ comes back as a [fault](/concepts/the-tick/#a-fault), as an hour's does.
 | Place hardscape | a piece's id and type | a fresh, sterile piece on the bed | unknown type, an id in use, or no slot left |
 | Lift hardscape · reset it | a piece's id · — | the piece out with the film and biofilm on it, and its patch of bed stirred · the same for every piece, each set back fresh | not found · none there |
 | Lay a bed | a substrate type, or none | the bed swapped: all the old one held goes out, its mulm with it, with the colonies in it and on its top and the floor's share of the film, and what the new bag holds comes in | unknown type, or that bed there already |
+| Set the log's limit | a whole number of lines, or null for every one | how many of its latest lines the tank [keeps](/subsystems/alerts-and-logging/#how-much-of-it-a-tank-keeps), a lower limit cutting them at once | not whole or under 0, or the limit it has |
 
 Trimmed tissue leaves the system outright, its reserve and stores with it —
 the keeper carried it out of the room. Scrubbed film, stores and all, rots in

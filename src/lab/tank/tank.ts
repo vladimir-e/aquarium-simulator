@@ -10,9 +10,6 @@ import { handedDays, joinDays, noDays } from '../run/days.js';
 import { handedOn } from '../run/hour.js';
 import { KEPT_SAMPLES } from '../run/sampling.js';
 
-/** Entries of the engine's log a tank is carried with. Nothing is read off them but what an act or a run has just added, and all of them cross to the worker and back with every beat. */
-export const KEPT_LOGS = 100;
-
 const names = new WeakMap<LabTank, string>();
 let named = 0;
 /** Tells a tank as it stands from every other, and from itself at any other time. */
@@ -34,7 +31,7 @@ export function carried(tank: LabTank, { state, history, hour, days, hours, faul
   report(faults);
   return {
     ...tank,
-    state: { ...state, logs: state.logs.slice(-KEPT_LOGS) },
+    state,
     history: recorded(tank.history, history),
     hour,
     days: joinDays(tank.days, days),
@@ -60,12 +57,12 @@ const broughtAlong = (tank: LabTank, tick: number): Done[] => stoppedIn(tank).fi
 /** The tank after a hand has been laid on it, with that on its record: the same tank where it did not take it. */
 export function handled(tank: LabTank, reach: Reach): LabTank {
   const { state: before, history } = tank;
-  const { state, transfers, faults } = laidOn(before, reach);
+  const { state, transfers, faults, logs } = laidOn(before, reach);
   report(faults);
   if (state === before) return tank;
   const entry: Done = { tick: state.tick, ...reach, title: titleOf(reach, tank) };
   if (HANDS[reach.hand].leavesBehind) return { ...tank, state, keeper: fromDayOne(tank.keeper), history: historyOf(state), hour: null, day: [], days: noDays(), done: [...broughtAlong(tank, state.tick), entry] };
-  const now = historyOf(state, before);
+  const now = historyOf(state, { before, logs });
   return {
     ...tank,
     state,

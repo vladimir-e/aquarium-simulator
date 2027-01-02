@@ -17,7 +17,7 @@ export type RunLength = { days: number; untilTick?: never } | { untilTick: numbe
 
 export type RunOptions = RunLength & {
   keeper: Keeper;
-  /** Called with every hour of the run as it passes: the tank before and after it, what moved, and the chores done ahead of it. */
+  /** Called with every hour of the run as it passes: the tank before and after it, what moved, the lines written, and the chores done ahead of it. */
   observe?: (hour: TendedHour) => void;
   /** Hours between the samples the history takes, whole and 1 or more; once a day when left out. `SAMPLE_HOUR` is always among them where the day divides evenly. */
   sampleEvery?: number;
@@ -35,9 +35,9 @@ export interface Run {
   faults: DatedFault[];
 }
 
-/** What an act did to a device, off the line it logged. */
-function deviceChange(entry: LogEntry | undefined): DeviceSet | PowerChange | undefined {
-  switch (entry?.event) {
+/** What a line of the log says was done to a device. */
+function deviceChange(entry: LogEntry): DeviceSet | PowerChange | undefined {
+  switch (entry.event) {
     case 'device-set':
       return { event: entry.event, device: entry.device, changes: entry.changes } as DeviceSet;
     case 'power-cut':
@@ -69,7 +69,7 @@ export function openKeeper(
       if (!isDue(entry, state.tick, hour)) continue;
       const { action } = entry;
       const result = doChore(state, action);
-      const set = deviceChange(result.state.logs.slice(state.logs.length).at(-1));
+      const set = result.logs.map(deviceChange).find((change) => change !== undefined);
       const mark: Mark = { tick: state.tick, type: action.type, message: result.message, ...(set && { set }) };
       if (result.outcome !== 'idle') onChore(mark, result);
       tended = andThen(tended, () => result);
@@ -91,6 +91,7 @@ export function runForward(start: SimulationState, options: RunOptions): Run {
   const asked = new Set(options.sampleAt);
   const history = emptyHistory();
   const faults: DatedFault[] = [];
+  const written: LogEntry[] = [];
   let chores: TendedHour['chores'] = [];
   const tend = openKeeper(keeper, (mark, { outcome, transfers }) => {
     if (outcome === 'refused') {
@@ -107,9 +108,10 @@ export function runForward(start: SimulationState, options: RunOptions): Run {
     const hour = passHour(state, tend);
     state = hour.after;
     faults.push(...hour.faults.map((fault) => ({ ...fault, tick: state.tick })));
+    written.push(...hour.logs);
     observe?.({ ...hour, chores });
     if (state.tick % sampleEvery === SAMPLE_HOUR % sampleEvery || asked.has(state.tick)) sampleInto(history, state);
   }
-  history.tallies = tally(start, state);
+  history.tallies = tally(start, state, written);
   return { state, history, faults };
 }

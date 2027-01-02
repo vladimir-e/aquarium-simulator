@@ -27,14 +27,14 @@ import { moveBy } from '../core/acts.js';
 import { createLog } from '../core/logging.js';
 import { addOrganics } from '../core/organics.js';
 import { done, idle } from './result.js';
-import type { ActionResult } from './types.js';
+import type { Handled } from './types.js';
 
 /** Each kind's coverage times the walls' share of its habitat — what a scrub takes off. */
 export function onTheGlass(state: SimulationState): Record<AlgaeKind, number> {
   return coverageAt(state, 'walls');
 }
 
-export function scrubAlgae(state: SimulationState): ActionResult {
+export function scrubAlgae(state: SimulationState): Handled {
   const glass = onTheGlass(state);
   const scraped = ALGAE_KINDS.filter((kind) => glass[kind] > 0);
   if (scraped.length === 0) return idle(state, 'Nothing on the glass to scrub');

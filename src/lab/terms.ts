@@ -7,7 +7,7 @@ import type { LastHour } from './run/hour.js';
 export type { DeviceId };
 export type BuildId = 'placeHardscape' | 'liftHardscape' | 'bed' | 'size';
 /** The verbs with a hand of the same name. The rest are a device's, a build's, or only a keeper's. */
-export type CareId = Exclude<ActionType, 'setDevice' | 'cutPower' | 'setRoom' | 'setTap' | 'placeHardscape' | 'liftHardscape' | 'resetHardscape' | 'layBed'>;
+export type CareId = Exclude<ActionType, 'setDevice' | 'cutPower' | 'setRoom' | 'setTap' | 'placeHardscape' | 'liftHardscape' | 'resetHardscape' | 'layBed' | 'setLogLimit'>;
 export type VerbId = CareId | BuildId;
 export type HandId = VerbId | DeviceId;
 

@@ -8,7 +8,7 @@ import { logText } from '../core/logging.js';
 import { createSimulation } from '../create-simulation.js';
 import type { SimulationState } from '../state.js';
 import { getDgh, getDkh, getGhMass, getKhMass } from '../resources/helpers.js';
-import type { ActionResult, WaterChangeAction } from './types.js';
+import type { Handled, WaterChangeAction } from './types.js';
 import { NO_ORGANICS, portion, scaleOrganics } from '../core/organics.js';
 import { LEAN, organicsCloseTo } from '../tests/organics.js';
 
@@ -30,7 +30,7 @@ function tank({
   );
 }
 
-const change = (state: SimulationState, amount: number): ActionResult =>
+const change = (state: SimulationState, amount: number): Handled =>
   waterChange(state, { type: 'waterChange', amount } as WaterChangeAction);
 
 describe('waterChange', () => {

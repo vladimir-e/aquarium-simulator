@@ -1,6 +1,5 @@
 import {
   STOCKS,
-  raiseAlerts,
   runHour,
   stockHeld,
   unmoved,
@@ -8,6 +7,7 @@ import {
   type Caused,
   type Effect,
   type Fault,
+  type LogEntry,
   type StockKey,
   type SimulationState,
 } from '../simulation/index.js';
@@ -21,6 +21,8 @@ export interface PassedHour {
   transfers: readonly Effect[];
   /** What of them had a stock past its bound, and did not land. */
   faults: readonly Fault[];
+  /** What all of it wrote on the log, in the same order. */
+  logs: readonly LogEntry[];
   after: SimulationState;
 }
 
@@ -49,7 +51,7 @@ const held = (state: SimulationState, stock: StockKey): number => {
 };
 
 /** What fed one stock over an hour and what drained it, by cause. */
-export function ledger(stock: StockKey, { before, transfers, after }: Omit<PassedHour, 'opened' | 'faults'>): Ledger {
+export function ledger(stock: StockKey, { before, transfers, after }: Omit<PassedHour, 'opened' | 'faults' | 'logs'>): Ledger {
   const rows = new Map<string, LedgerRow>();
   const enter = (amount: number, { cause, part }: Caused): void => {
     if (amount === 0) return;
@@ -90,12 +92,13 @@ export type BeforeHour = (state: SimulationState) => Acted;
 /** One tick of a tank, `beforeHour` done to it first, with what moved. */
 export function passHour(before: SimulationState, beforeHour: BeforeHour = unmoved): PassedHour {
   const done = beforeHour(before);
-  const { transfers, faults, end } = runHour(done.state);
+  const { transfers, faults, logs, end } = runHour(done.state);
   return {
     before,
     opened: done.state,
     transfers: [...done.transfers, ...transfers],
     faults: [...done.faults, ...faults],
-    after: raiseAlerts(end),
+    logs: [...done.logs, ...logs],
+    after: end,
   };
 }

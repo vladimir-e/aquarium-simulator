@@ -11,7 +11,7 @@ import type { Plant, SimulationState } from '../state.js';
 import { calculateFloorArea } from '../core/geometry.js';
 import { GROWTH_FORMS, PLANT_SPECIES_DATA, type PlantSpecies } from '../plants/species.js';
 import type { SubstrateType } from '../equipment/substrate.js';
-import type { ActionResult } from './types.js';
+import type { Handled } from './types.js';
 import { DEFAULT_PLANT_SIZE, MIN_PLANTABLE_SIZE } from '../plants/create-plant.js';
 import { produce } from 'immer';
 import { plantRecord } from '../tests/plant.js';
@@ -43,7 +43,7 @@ const add = (
   state: SimulationState,
   species: PlantSpecies,
   initialSize?: number
-): ActionResult =>
+): Handled =>
   addPlant(state, { type: 'addPlant', species, initialSize });
 
 describe('canAddPlant / checkPlantFootprint', () => {

@@ -8,7 +8,7 @@ import { moveBy } from '../core/acts.js';
 import { createLog } from '../core/logging.js';
 import type { NutrientVector } from '../core/nutrients.js';
 import { done, refused } from './result.js';
-import type { ActionResult, DoseAction } from './types.js';
+import type { DoseAction, Handled } from './types.js';
 
 /** Nutrients provided per 1 ml of all-in-one fertilizer, mg. */
 // 5ml in 40L: NO3 6.25ppm, PO4 0.625ppm, K 5ppm, Fe 0.125ppm
@@ -62,7 +62,7 @@ export function canDose(state: SimulationState): boolean {
  * @param action - Dose action with amount in ml
  * @returns Action result with updated state and message
  */
-export function dose(state: SimulationState, action: DoseAction): ActionResult {
+export function dose(state: SimulationState, action: DoseAction): Handled {
   const { amountMl } = action;
 
   if (!Number.isFinite(amountMl)) {

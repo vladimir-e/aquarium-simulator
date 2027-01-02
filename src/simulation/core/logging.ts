@@ -5,6 +5,7 @@
 
 import type { Alteration } from '../actions/types.js';
 import type { Death } from './deaths.js';
+import type { FaultTold } from './tank-log.js';
 
 /** An error is the engine's own: a transfer that took its stock past a bound. */
 export type LogSeverity = 'info' | 'warning' | 'error';
@@ -23,8 +24,8 @@ export type Happening =
   | 'fry-sold' // the sell-fry action removed every fry at once
   | 'fed'; // a feeding by hand, the food put in its first quantity
 
-/** Every event, those of a `Death` and of an `Alteration` among them: their entries carry what it died of and what was altered as data. */
-export type LogEvent = Happening | Death['event'] | Alteration['event'];
+/** Every event, those of a `Death`, an `Alteration` and a `FaultTold` among them: their entries carry what it died of, what was altered and what fell short as data. */
+export type LogEvent = Happening | Death['event'] | Alteration['event'] | FaultTold['event'];
 
 /** A figure a log line states, kept in engine units so each reader renders it in its own. */
 export type LogQuantity =
@@ -49,7 +50,7 @@ interface LogLine {
 }
 
 /** A line of the log, its `event` the typed discriminator for consumers that detect events programmatically. */
-export type LogEntry = LogLine & ({ event?: Happening } | Death | Alteration);
+export type LogEntry = LogLine & ({ event?: Happening } | Death | Alteration | FaultTold);
 
 export type LogText = Pick<LogLine, 'message' | 'quantities'>;
 
@@ -111,7 +112,7 @@ export function createLog(
   source: string,
   severity: LogSeverity,
   text: string | LogText,
-  event?: Happening | Death | Alteration,
+  event?: Happening | Death | Alteration | FaultTold,
   count?: number
 ): LogEntry {
   return {

@@ -2,7 +2,7 @@
 
 import { produce } from 'immer';
 import { book, moveBy, moveTo, type Amounts, type MovingAct } from '../core/acts.js';
-import { andThen, unmoved, type Acted } from '../core/effects.js';
+import { landNext, unmoved, type Landed } from '../core/effects.js';
 import { calculateFloorArea } from '../core/geometry.js';
 import { NO_ORGANICS, scaleOrganics } from '../core/organics.js';
 import { sum } from '../core/sum.js';
@@ -39,7 +39,7 @@ const heldInBed = (state: SimulationState, substrate: Substrate): Amounts =>
  *
  * Returns the same state when the bed is already of that type.
  */
-export function rescape(state: SimulationState, type: SubstrateType): Acted {
+export function rescape(state: SimulationState, type: SubstrateType): Landed {
   const bed = state.equipment.substrate;
   const laid = replaceSubstrate(bed, type, state.tank.capacity);
   if (laid === bed) return unmoved(state);
@@ -49,11 +49,11 @@ export function rescape(state: SimulationState, type: SubstrateType): Acted {
     draft.algae = clearPlace(state, 'floor');
   });
   const cleared = moveTo('layBed', swapped, { ...scrapedBed(state, 1), ...heldInBed(state, DEFAULT_SUBSTRATE) });
-  return andThen(cleared, (bare) => moveTo('layBed', bare, heldInBed(state, laid)));
+  return landNext(cleared, (bare) => moveTo('layBed', bare, heldInBed(state, laid)));
 }
 
 /** Take a share of the media's biofilm and one of the debris in them, 0–1 each. Whoever opens a filter pours its water out, and what has rotted in it with that. */
-export function openMedia(state: SimulationState, act: MovingAct, taken: { biofilm: number; debris: number }): Acted {
+export function openMedia(state: SimulationState, act: MovingAct, taken: { biofilm: number; debris: number }): Landed {
   const { debris } = state.equipment.filter;
   return moveTo(act, state, { ...thinned(state, 'media', 1 - taken.biofilm), debris: scaleOrganics(debris, 1 - taken.debris), septic: NO_ORGANICS });
 }
@@ -64,7 +64,7 @@ export function openMedia(state: SimulationState, act: MovingAct, taken: { biofi
  *
  * Returns the same state when the filter is already of that type.
  */
-export function swapFilter(state: SimulationState, type: FilterType): Acted {
+export function swapFilter(state: SimulationState, type: FilterType): Landed {
   if (state.equipment.filter.type === type) return unmoved(state);
   const opened = openMedia(state, 'setDevice', { biofilm: 1, debris: 1 });
   const fitted = produce(opened.state, (draft) => {
@@ -77,11 +77,11 @@ export function swapFilter(state: SimulationState, type: FilterType): Acted {
  * Stir up a share of the bed, 0–1: the organics that share still holds come
  * loose into the water as waste, and the biofilm on it is scraped off.
  */
-export function disturbBed(state: SimulationState, act: MovingAct, share: number): Acted {
+export function disturbBed(state: SimulationState, act: MovingAct, share: number): Landed {
   const stirred = Math.max(0, Math.min(1, share));
   const released = scaleOrganics(state.equipment.substrate.organicReserve, stirred);
   const scraped = moveTo(act, state, scrapedBed(state, stirred));
-  return andThen(scraped, (bed) => moveBy(act, bed, { mulm: scaleOrganics(released, -1), waste: released }));
+  return landNext(scraped, (bed) => moveBy(act, bed, { mulm: scaleOrganics(released, -1), waste: released }));
 }
 
 /** A piece carries its own tannins in and out of the tank, so they move with it, and are only put on the books here. */
@@ -92,7 +92,7 @@ const tanninsIn = (items: readonly HardscapeItem[]): number => sum(items.map(({ 
  * surfaces spreads its tissue over more of them, and a tank with no slot left
  * refuses it.
  */
-export function placeHardscape(state: SimulationState, item: HardscapeItem): Acted {
+export function placeHardscape(state: SimulationState, item: HardscapeItem): Landed {
   if (!checkHardscapeCapacity(state.equipment.hardscape.items, state.tank.hardscapeSlots).ok) {
     return unmoved(state);
   }
@@ -108,7 +108,7 @@ export function placeHardscape(state: SimulationState, item: HardscapeItem): Act
  *
  * Returns the same state when no piece has any of those ids.
  */
-export function liftHardscape(state: SimulationState, ids: readonly string[], act: 'liftHardscape' | 'resetHardscape' = 'liftHardscape'): Acted {
+export function liftHardscape(state: SimulationState, ids: readonly string[], act: 'liftHardscape' | 'resetHardscape' = 'liftHardscape'): Landed {
   const lifted = state.equipment.hardscape.items.filter((i) => ids.includes(i.id));
   if (lifted.length === 0) return unmoved(state);
 
@@ -124,20 +124,20 @@ export function liftHardscape(state: SimulationState, ids: readonly string[], ac
     );
   });
   const out = { ...unmoved(bared), transfers: book(act, 'tannins', -tanninsIn(lifted)) };
-  const scraped = andThen(out, () => moveTo(act, bared, thinned(state, 'surface', kept)));
+  const scraped = landNext(out, () => moveTo(act, bared, thinned(state, 'surface', kept)));
   const { hardscapeSlots } = state.tank;
-  return hardscapeSlots > 0 ? andThen(scraped, (left) => disturbBed(left, act, lifted.length / hardscapeSlots)) : scraped;
+  return hardscapeSlots > 0 ? landNext(scraped, (left) => disturbBed(left, act, lifted.length / hardscapeSlots)) : scraped;
 }
 
 /**
  * Lift every piece at once and set each back fresh and sterile. A swap, so no
  * slot is asked for: a tank carrying more pieces than slots keeps them all.
  */
-export function resetHardscape(state: SimulationState): Acted {
+export function resetHardscape(state: SimulationState): Landed {
   const { items } = state.equipment.hardscape;
   if (items.length === 0) return unmoved(state);
   const fresh = items.map((i) => createHardscapeItem(i.id, i.type));
-  return andThen(liftHardscape(state, items.map((i) => i.id), 'resetHardscape'), (lifted) => ({
+  return landNext(liftHardscape(state, items.map((i) => i.id), 'resetHardscape'), (lifted) => ({
     ...unmoved(
       produce(lifted, (draft) => {
         draft.equipment.hardscape.items = fresh;

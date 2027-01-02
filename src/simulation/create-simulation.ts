@@ -1,6 +1,7 @@
 /** The builder of a new tank: fitted out, filled from the tap and empty. */
 
 import { celsius, createLog, liters, measured } from './core/logging.js';
+import { DEFAULT_LOG_LIMIT } from './core/tank-log.js';
 import { createRng } from './core/rng.js';
 import { noDeaths } from './core/deaths.js';
 import { calculateCo2Saturation, calculateO2Saturation } from './core/gases.js';
@@ -315,6 +316,7 @@ export function createSimulation(config: SimulationConfig, rngSeed?: number): Si
     rng: createRng(rngSeed),
     deaths: noDeaths(),
     logs: [initialLog],
+    logLimit: DEFAULT_LOG_LIMIT,
     alertState: quietAlerts(),
   };
 }

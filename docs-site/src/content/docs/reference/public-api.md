@@ -48,14 +48,14 @@ for (let hour = 0; hour < 24; hour++) {
 | Judge it for who lives there | `edgesFor`, `Edge`, `Edges`, `Side` | Where each reading leaves its band and where it turns dangerous in this tank, on either side: the range its animals share and whose each end is, nothing for harm nobody there would take, and the waterline alone in an empty tank |
 | Tell a real lack from a trace | `SICK_LOSS_PER_DAY`, `DEPLETED_PPM`, `EMPTY_TABS` | The condition lost a day that counts as sick, the ppm under which water holds none of a nutrient, and the root tabs' worth under which a bed is empty |
 | Read a planting's stores | `plantingStores`, `PlantingStores`, `PoolStores` | For the water and the bed apart, the lowest-running store of each nutrient among the plants that feed there, and whether they go short of it |
-| Account for an hour | `ledger`, `Ledger`, `LedgerRow`, `passHour`, `PassedHour`, `BeforeHour` | Any stock's hour as `feeds` and `drains` by cause and part, in the stock's unit, with anything left `unaccounted`; and a tick that keeps its transfers and faults, those of whatever is done to the tank first ahead of them |
+| Account for an hour | `ledger`, `Ledger`, `LedgerRow`, `passHour`, `PassedHour`, `BeforeHour` | Any stock's hour as `feeds` and `drains` by cause and part, in the stock's unit, with anything left `unaccounted`; and a tick that keeps its transfers, its faults and the lines it logged, those of whatever is done to the tank first ahead of them |
 
 ## Carrying a tank forward
 
 | Capability | Exports of `aquarium-simulator/keeper` | What it gives you |
 |---|---|---|
 | Describe a keeper | `Keeper`, `Schedule`, `ScheduleEntry`, `Chore` | A schedule of recurring and one-off chores as plain data, and the hour they are done at |
-| Run it | `runForward`, `RunOptions`, `RunLength`, `Run`, `DatedFault`, `TendedHour` | The tank some days on, the history of the way there and every fault on it, by its tick; `observe` is handed each hour as a `TendedHour`: a `PassedHour`, ready for a ledger, with what each chore ahead of it moved |
+| Run it | `runForward`, `RunOptions`, `RunLength`, `Run`, `DatedFault`, `TendedHour` | The tank some days on, the history of the way there and every fault on it, by its tick; `observe` is handed each hour as a `TendedHour`: a `PassedHour`, ready for a ledger, with the lines it logged and what each chore ahead of it moved |
 | Read a run back | `History`, `Mark`, `Tallies`, `historyOf`, `joinHistory`, `lastSamples` | Every reading over time as columns of plain numbers, the chores done and refused on the timeline, and what the run added up to; histories opened, joined and cut |
 | Weigh out food | `dayRation`, `RATIONS_PER_PINCH`, `foodIn` | What a tank's fish eat in a day, how many of those a keeper's pinch is, and the grams any feed chore puts in for them |
 | Tend a tank hour by hour | `openKeeper` | What a keeper does to a tank before each hour, with what it moved, each chore told with its `ActionResult`, for a host that runs the hours itself, or runs them again off a stored state |
@@ -80,15 +80,15 @@ out by is not.
 | Capability | Exports | What it gives you |
 |---|---|---|
 | Create a tank | `createSimulation`, `SimulationConfig`, `STATE_VERSION` | A new, empty tank from a capacity and whatever devices you name; `createSimulation(config, rngSeed)` names its draw stream. Everything else falls back to a default, and a non-finite or impossible input throws. `STATE_VERSION` moves whenever a saved state would no longer read true |
-| Advance time | `tick`, `runHour`, `Hour`, `raiseAlerts`, `HOURS_PER_DAY`, `getHourOfDay` | One tick is one hour. `runHour` returns the hour opened up, every transfer that landed and every fault among it, and `raiseAlerts` on its `end` makes that the tick's state |
+| Advance time | `tick`, `runHour`, `Hour`, `HOURS_PER_DAY`, `getHourOfDay` | One tick is one hour. `runHour` returns the hour opened up, every transfer that landed, every fault and every line it logged among it, its `end` the state `tick` returns |
 | Tell a fault | `Fault`, `faultText` | The part of a transfer its stock had no room for, or did not hold: [what a fault is](/concepts/the-tick/#a-fault), and the line the log tells it by |
 
 ### Acts, and the checks made before them
 
 | Capability | Exports | What it gives you |
 |---|---|---|
-| Act on the tank | `applyAction`, `Action`, `ActionType`, `ActionResult`, `ActionOutcome`, `RinseWater`, `DeviceId`, `DeviceSettings` | [Everything a keeper does](/subsystems/actions/), through one call and no other. The result's `outcome` says whether the tank changed, stood so already or refused, its `transfers` are every move of a stock the act made, and its `faults` what of them did not land |
-| Chain acts | `Acted`, `unmoved`, `andThen` | A tank with the transfers that led to it and their faults: `unmoved` starts one, and `andThen` books what is done next after them |
+| Act on the tank | `applyAction`, `Action`, `ActionType`, `ActionResult`, `ActionOutcome`, `RinseWater`, `DeviceId`, `DeviceSettings` | [Everything a keeper does](/subsystems/actions/), through one call and no other. The result's `outcome` says whether the tank changed, stood so already or refused, its `transfers` are every move of a stock the act made, its `faults` what of them did not land, and its `logs` the lines it wrote |
+| Chain acts | `Acted`, `unmoved`, `andThen` | A tank with the transfers that led to it, their faults and the lines written: `unmoved` starts one, and `andThen` books what is done next after them |
 | Ask before acting | `canDose`, `canRootTab`, `canAddPlant`, `canAddFish`, `canTrimPlants`, `onTheGlass`, `checkPlantFootprint`, `PlantFootprintResult`, `checkFishCapacity`, `FishCapacityResult` | Whether the tank can be dosed, tabbed, planted, stocked or trimmed, and what a scrub would take off the glass, so a control greys rather than fails. The two checks answer with the refusal's own words |
 | Offer what an act takes | `isRinseWater`, `MAX_DOSE_ML`, `MAX_ROOT_TABS`, `MIN_PLANTABLE_SIZE`, `isPlantableSize`, `shopSize`, `MAX_STOCKED_SIZE`, `isStockableSize`, `unstockableSizeMessage`, `calculateHardscapeSlots`, `isValidSchedule` | The values an action legitimately takes |
 
@@ -127,7 +127,7 @@ out by is not.
 
 | Capability | Exports | What it gives you |
 |---|---|---|
-| Read it | `logText`, `LogEntry`, `LogEvent`, `LogSeverity`, `LogQuantity`, `LogText`, `QuantityFormat`, `DeviceSet`, `PowerChange` | The event stream a tick appends to. A line's volumes, temperatures and weights stay quantities, and `logText(entry, format)` reads it in the host's units, metric by default. An entry that tells of a setting carries it as data, and one that tells of a death what it was of |
+| Read it | `logText`, `LogEntry`, `LogEvent`, `LogSeverity`, `LogQuantity`, `LogText`, `QuantityFormat`, `DeviceSet`, `PowerChange` | The event stream a tick and an act write, of which the state keeps [the latest lines](/subsystems/alerts-and-logging/#how-much-of-it-a-tank-keeps). A line's volumes, temperatures and weights stay quantities, and `logText(entry, format)` reads it in the host's units, metric by default. An entry that tells of a setting carries it as data, and one that tells of a death what it was of |
 
 ### Types
 

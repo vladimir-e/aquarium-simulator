@@ -10,9 +10,9 @@ import { moveBy } from '../core/acts.js';
 import { createLog } from '../core/logging.js';
 import { getMassFromPpm } from '../resources/index.js';
 import { done, refused } from './result.js';
-import type { ActionResult, DoseAmmoniaAction } from './types.js';
+import type { DoseAmmoniaAction, Handled } from './types.js';
 
-export function doseAmmonia(state: SimulationState, { ppm }: DoseAmmoniaAction): ActionResult {
+export function doseAmmonia(state: SimulationState, { ppm }: DoseAmmoniaAction): Handled {
   if (!Number.isFinite(ppm) || ppm <= 0) {
     return refused(state, 'An ammonia dose must be a positive ppm');
   }

@@ -12,7 +12,7 @@ import { isPlantableSize, MIN_PLANTABLE_SIZE } from '../plants/create-plant.js';
 import { sizeOf } from '../plants/canopy.js';
 import { scaleFlora } from '../systems/flora-budget.js';
 import { done, idle, refused } from './result.js';
-import type { ActionResult, TrimPlantsAction } from './types.js';
+import type { Handled, TrimPlantsAction } from './types.js';
 
 type TrimScope = Omit<TrimPlantsAction, 'type'>;
 
@@ -37,7 +37,7 @@ export function canTrimPlants(state: SimulationState, scope: TrimScope): boolean
  * set. Trimmed material exits the system, its reserve and stores with it — the
  * waste pool is untouched. A target under `MIN_PLANTABLE_SIZE` is refused.
  */
-export function trimPlants(state: SimulationState, action: TrimPlantsAction): ActionResult {
+export function trimPlants(state: SimulationState, action: TrimPlantsAction): Handled {
   const { targetSize, plantId, familyId } = action;
 
   if (!isPlantableSize(targetSize)) {
@@ -54,7 +54,7 @@ function trimTo(plant: Plant, targetSize: number): void {
   plant.budget = scaleFlora(plant.budget, targetSize / sizeOf(plant));
 }
 
-function trimBulk(state: SimulationState, targetSize: number, familyId?: string): ActionResult {
+function trimBulk(state: SimulationState, targetSize: number, familyId?: string): Handled {
   const trims = cuts({ targetSize, familyId });
   const plantsToTrim = state.plants.filter(trims);
   if (plantsToTrim.length === 0) {
@@ -87,7 +87,7 @@ function trimSingle(
   state: SimulationState,
   targetSize: number,
   plantId: string
-): ActionResult {
+): Handled {
   const plant = state.plants.find((p) => p.id === plantId);
   if (!plant) {
     return refused(state, `Plant not found`);

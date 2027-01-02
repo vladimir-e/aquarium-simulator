@@ -20,7 +20,7 @@ import { countFry, fishLifeStage, fishMass } from '../systems/fish-body.js';
 import { sum } from '../core/sum.js';
 import { clutchesWithMothers } from '../systems/clutch.js';
 import { done, idle, refused } from './result.js';
-import type { ActionResult, AddFishAction, RemoveFishAction } from './types.js';
+import type { AddFishAction, Handled, RemoveFishAction } from './types.js';
 
 /**
  * Fish are near-neutrally buoyant — the swim bladder trims body density
@@ -118,7 +118,7 @@ export function canAddFish(state: SimulationState, species: FishSpecies, size?: 
  * named. The individual variation — sex unless one is named, hardiness offset,
  * health jitter, survival threshold — is sampled by the same factory hatching uses for fry.
  */
-export function addFish(state: SimulationState, action: AddFishAction): ActionResult {
+export function addFish(state: SimulationState, action: AddFishAction): Handled {
   const { species, sex } = action;
 
   if (sex !== undefined && !FISH_SEXES.includes(sex)) {
@@ -155,7 +155,7 @@ export function addFish(state: SimulationState, action: AddFishAction): ActionRe
 export function removeFish(
   state: SimulationState,
   action: RemoveFishAction
-): ActionResult {
+): Handled {
   const { fishId } = action;
 
   // Find the fish
@@ -191,7 +191,7 @@ export function removeFish(
  * here; it removes the fry and logs a `fry-sold` event for game-side
  * consumers to price. Juveniles and adults are untouched.
  */
-export function sellFry(state: SimulationState): ActionResult {
+export function sellFry(state: SimulationState): Handled {
   const fryCount = countFry(state.fish);
 
   if (fryCount === 0) {

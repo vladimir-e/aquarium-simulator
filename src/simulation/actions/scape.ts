@@ -5,20 +5,20 @@
 
 import { produce } from 'immer';
 import type { SimulationState } from '../state.js';
-import type { Acted } from '../core/effects.js';
+import type { Landed } from '../core/effects.js';
 import { createLog } from '../core/logging.js';
 import { checkHardscapeCapacity, createHardscapeItem, HARDSCAPE_SURFACE } from '../equipment/hardscape.js';
 import { liftHardscape, placeHardscape, rescape, resetHardscape } from '../equipment/refit.js';
 import { SUBSTRATE_SURFACE_PER_LITER } from '../equipment/substrate.js';
 import { done, idle, refused } from './result.js';
-import type { ActionResult, Alteration, LayBedAction, LiftHardscapeAction, PlaceHardscapeAction } from './types.js';
+import type { Alteration, Handled, LayBedAction, LiftHardscapeAction, PlaceHardscapeAction } from './types.js';
 
 const spoken = (type: string): string => type.replaceAll('_', ' ');
 
-const logged = (acted: Acted, message: string, altered: Alteration): ActionResult =>
+const logged = (acted: Landed, message: string, altered: Alteration): Handled =>
   done({ ...acted, state: produce(acted.state, (draft) => void draft.logs.push(createLog(draft.tick, 'user', 'info', message, altered))) }, message);
 
-export function placePiece(state: SimulationState, { item }: PlaceHardscapeAction): ActionResult {
+export function placePiece(state: SimulationState, { item }: PlaceHardscapeAction): Handled {
   const { items } = state.equipment.hardscape;
   if (!item || !Object.hasOwn(HARDSCAPE_SURFACE, item.type)) return refused(state, `Hardscape is one of ${Object.keys(HARDSCAPE_SURFACE).join(', ')}`);
   const { id, type } = item;
@@ -28,20 +28,20 @@ export function placePiece(state: SimulationState, { item }: PlaceHardscapeActio
   return logged(placeHardscape(state, createHardscapeItem(id, type)), `Placed hardscape: ${spoken(type)}`, { event: 'hardscape-placed', pieces: [{ id, type }] });
 }
 
-export function liftPiece(state: SimulationState, { id }: LiftHardscapeAction): ActionResult {
+export function liftPiece(state: SimulationState, { id }: LiftHardscapeAction): Handled {
   const { items } = state.equipment.hardscape;
   const piece = items.find((item) => item.id === id);
   if (!piece) return refused(state, `No piece called ${id}: the tank has ${items.map((item) => item.id).join(', ') || 'none'}`);
   return logged(liftHardscape(state, [id]), `Lifted hardscape out: ${spoken(piece.type)}`, { event: 'hardscape-lifted', pieces: [{ id, type: piece.type }] });
 }
 
-export function resetPieces(state: SimulationState): ActionResult {
+export function resetPieces(state: SimulationState): Handled {
   const pieces = state.equipment.hardscape.items.map(({ id, type }) => ({ id, type }));
   if (pieces.length === 0) return idle(state, 'No hardscape to reset');
   return logged(resetHardscape(state), `Lifted ${pieces.length} piece(s) of hardscape and set them back fresh`, { event: 'hardscape-reset', pieces });
 }
 
-export function layBed(state: SimulationState, { bed }: LayBedAction): ActionResult {
+export function layBed(state: SimulationState, { bed }: LayBedAction): Handled {
   const was = state.equipment.substrate.type;
   if (!Object.hasOwn(SUBSTRATE_SURFACE_PER_LITER, bed)) return refused(state, `A bed is one of ${Object.keys(SUBSTRATE_SURFACE_PER_LITER).join(', ')}`);
   if (bed === was) return idle(state, `The bed is ${spoken(bed)} already`);

@@ -68,9 +68,9 @@ export function startingTank(
 const tellFaults = (lines: readonly string[]): void => lines.forEach((line) => void process.stderr.write(`Fault: ${line}\n`));
 
 function applyAndRecord(session: Session, action: Action): Pick<ActionResult, 'message' | 'outcome'> & { session: Session } {
-  const { state, message, outcome, faults } = applyAction(session.state, action);
-  tellFaults(faults.map(faultText));
-  return { session: changeSession(session, state), message, outcome };
+  const result = applyAction(session.state, action);
+  tellFaults(result.faults.map(faultText));
+  return { session: changeSession(session, result), message: result.message, outcome: result.outcome };
 }
 
 /** One action done to the saved tank. A refusal throws, so a script driving it stops there. */
@@ -213,6 +213,10 @@ export function buildAction(type: string, args: string[]): Action {
       const [id] = parseWords(type, ['id'], args);
       return { type, id };
     }
+    case 'setLogLimit': {
+      const [limit] = parseWords(type, ['lines|all'], args);
+      return { type, limit: limit === 'all' ? null : Number(limit) };
+    }
     case 'resetHardscape':
       parseWords(type, [], args);
       return { type };
@@ -285,7 +289,7 @@ function printHelp(): void {
       '                             cutPower filter 12,',
       '                             setRoom roomTemperature=18, setTap tapKh=6,',
       '                             layBed aqua_soil, placeHardscape driftwood my-wood,',
-      '                             liftHardscape my-wood, resetHardscape)',
+      '                             liftHardscape my-wood, resetHardscape, setLogLimit 1000|all)',
       '  smoke',
       '  scenarios [<setup>...] [--days=<n>] [--json[=<file>]] [--diff=<file>] [--trace=<day>] [--bands]',
       '      [--plant=<species>:<n>[:<size>]] [--fish=<species>:<n>|off] [--colony=<species>:<n>] [--light=<factor>]',

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { StoreApi } from 'zustand';
+import { applyAction } from '../../index.js';
 import { SAMPLE_HOUR, runForward } from '../../keeper/index.js';
 import { READINGS } from '../../readings/index.js';
 import { PRESETS, openPreset } from '../../presets/index.js';
@@ -11,7 +12,7 @@ import { SAMPLE_EVERY } from '../run/sampling.js';
 import type { SavedTanks, Saves } from './saves.js';
 import '../testing.js';
 import { freshTank } from '../grow/fresh.js';
-import { KEPT_LOGS, carried, fromSave, toSave } from './tank.js';
+import { fromSave, toSave } from './tank.js';
 
 const ID = 'starter-kit';
 
@@ -49,7 +50,7 @@ describe('the lab', () => {
     await store.getState().step(ID);
     await store.getState().forward(ID, 7);
     const straight = runForward(state, { keeper, untilTick: state.tick + 1 + 7 * 24 });
-    expect(store.getState().tanks[ID]!.state).toEqual({ ...straight.state, logs: straight.state.logs.slice(-KEPT_LOGS) });
+    expect(store.getState().tanks[ID]!.state).toEqual(straight.state);
     expect(store.getState().running).toBeNull();
   });
 
@@ -135,17 +136,13 @@ describe('the lab', () => {
   });
 });
 
-it('a tank carries the end of its log and no more, and still counts what each run adds to it', async () => {
-  const tank = freshTank(ID);
-  const entry = { tick: 0, source: 'user' as const, severity: 'info' as const, message: 'an old one' };
-  const long = { ...tank, state: { ...tank.state, logs: Array.from({ length: KEPT_LOGS * 3 }, () => entry) } };
-  const [from, to] = await Promise.all([tank, long].map(({ state, keeper }) => run({ state, keeper }, state.tick + 7 * 24)));
-  const after = carried(long, to!);
-  expect(after.state.logs).toEqual(to!.state.logs.slice(-KEPT_LOGS));
-  expect(to!.history.tallies).toEqual(from!.history.tallies);
-  const next = await run(after, after.state.tick + 7 * 24);
-  const straight = await run({ state: to!.state, keeper: tank.keeper }, after.state.tick + 7 * 24);
-  expect(next.history).toEqual(straight.history);
+it('a tank that keeps next to none of its log still counts what each run adds to it', async () => {
+  const { state, keeper } = freshTank(ID);
+  const brief = applyAction(state, { type: 'setLogLimit', limit: 1 }).state;
+  const [whole, cut] = await Promise.all([state, brief].map((from) => run({ state: from, keeper }, state.tick + 7 * 24)));
+  expect(whole!.state.logs.length).toBeGreaterThan(1);
+  expect(cut!.state.logs).toEqual(whole!.state.logs.slice(-1));
+  expect(cut!.history).toEqual(whole!.history);
 });
 
 it('a save opens as the tank it was, and one from another version does not', () => {

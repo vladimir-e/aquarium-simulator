@@ -10,7 +10,7 @@ import { createLog } from '../core/logging.js';
 import type { NutrientVector } from '../core/nutrients.js';
 import { BED_NUTRIENT_KEYS, STOCKS } from '../resources/index.js';
 import { done, refused } from './result.js';
-import type { ActionResult, RootTabAction } from './types.js';
+import type { Handled, RootTabAction } from './types.js';
 
 /** mg of each nutrient one root tab pushes into the bed. */
 // A gel cap of controlled-release pellets: about 90 mg N, 20 mg P, 200 mg K
@@ -32,7 +32,7 @@ export function canRootTab(state: SimulationState): boolean {
 }
 
 /** Push `count` tabs into the bed, each carrying a `ROOT_TAB` of nutrients. */
-export function rootTab(state: SimulationState, action: RootTabAction): ActionResult {
+export function rootTab(state: SimulationState, action: RootTabAction): Handled {
   const { count } = action;
 
   if (!Number.isInteger(count) || count < 1) {

@@ -13,7 +13,7 @@ import { createLog } from '../core/logging.js';
 import { createPlant, DEFAULT_PLANT_SIZE, isPlantableSize, MIN_PLANTABLE_SIZE } from '../plants/create-plant.js';
 import { disturbBed } from '../equipment/refit.js';
 import { done, refused } from './result.js';
-import type { ActionResult, AddPlantAction, RemovePlantAction } from './types.js';
+import type { AddPlantAction, Handled, RemovePlantAction } from './types.js';
 
 export interface PlantFootprintResult {
   ok: boolean;
@@ -56,7 +56,7 @@ export function canAddPlant(state: SimulationState, species: PlantSpecies): bool
 /**
  * Add a plant to the tank, at a size between `MIN_PLANTABLE_SIZE` and a full unit.
  */
-export function addPlant(state: SimulationState, action: AddPlantAction): ActionResult {
+export function addPlant(state: SimulationState, action: AddPlantAction): Handled {
   const { species, initialSize = DEFAULT_PLANT_SIZE } = action;
 
   // Validate species
@@ -98,7 +98,7 @@ export function addPlant(state: SimulationState, action: AddPlantAction): Action
 export function removePlant(
   state: SimulationState,
   action: RemovePlantAction
-): ActionResult {
+): Handled {
   const { plantId } = action;
 
   // Find the plant

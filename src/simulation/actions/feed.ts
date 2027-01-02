@@ -9,9 +9,9 @@ import { createLog, grams, measured } from '../core/logging.js';
 import { STOCKS } from '../resources/index.js';
 import { atRecipe } from '../core/organics.js';
 import { done, refused } from './result.js';
-import type { ActionResult, FeedAction } from './types.js';
+import type { FeedAction, Handled } from './types.js';
 
-export function feed(state: SimulationState, action: FeedAction): ActionResult {
+export function feed(state: SimulationState, action: FeedAction): Handled {
   const { amount } = action;
 
   if (!Number.isFinite(amount)) {

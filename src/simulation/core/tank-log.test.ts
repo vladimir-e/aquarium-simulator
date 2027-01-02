@@ -1,0 +1,103 @@
+import { describe, expect, it } from 'vitest';
+import { produce } from 'immer';
+import { applyAction } from '../actions/index.js';
+import { createSimulation } from '../create-simulation.js';
+import { runHour, type Hour } from '../tick.js';
+import type { SimulationState } from '../state.js';
+import { faultText } from './effects.js';
+import type { LogEntry } from './logging.js';
+import { DEFAULT_LOG_LIMIT } from './tank-log.js';
+
+const tank = createSimulation({ tankCapacity: 50 }, 1);
+const limited = (limit: number | null, state = tank): SimulationState => applyAction(state, { type: 'setLogLimit', limit }).state;
+const fed = (state: SimulationState, times: number): SimulationState =>
+  Array.from({ length: times }, (_, i) => 0.001 * (i + 1)).reduce((now, amount) => applyAction(now, { type: 'feed', amount }).state, state);
+
+describe('a tank’s log', () => {
+  it('keeps its latest lines up to the limit, a new tank’s among them', () => {
+    expect(tank.logLimit).toBe(DEFAULT_LOG_LIMIT);
+    const all = fed(limited(null), DEFAULT_LOG_LIMIT + 20).logs;
+    expect(all).toHaveLength(DEFAULT_LOG_LIMIT + 22);
+    expect(fed(tank, DEFAULT_LOG_LIMIT + 20).logs).toEqual(all.slice(-DEFAULT_LOG_LIMIT));
+  });
+
+  it('is cut at once by a lower limit, and keeps more from then on under a higher', () => {
+    const full = fed(tank, 30);
+    const { state: cut, logs } = applyAction(full, { type: 'setLogLimit', limit: 5 });
+    expect(logs).toMatchObject([{ source: 'user', event: 'log-limit-set', from: DEFAULT_LOG_LIMIT, to: 5 }]);
+    expect(cut.logs).toEqual([...full.logs.slice(-4), ...logs]);
+    expect(fed(cut, 10).logs).toHaveLength(5);
+
+    const raised = limited(8, cut);
+    expect(raised.logs).toHaveLength(6);
+    expect(fed(raised, 10).logs).toHaveLength(8);
+    expect(limited(0, full).logs).toEqual([]);
+  });
+
+  it('refuses a limit that is no number of lines, and is left alone by the one it has', () => {
+    for (const limit of [-1, 1.5, NaN, Infinity, '5' as unknown as number, undefined as unknown as number]) {
+      expect(applyAction(tank, { type: 'setLogLimit', limit })).toMatchObject({ outcome: 'refused', logs: [] });
+    }
+    const same = applyAction(tank, { type: 'setLogLimit', limit: DEFAULT_LOG_LIMIT });
+    expect(same).toMatchObject({ outcome: 'idle', logs: [] });
+    expect(same.state).toBe(tank);
+  });
+
+  it('hands back every line an act or an hour writes, whatever the tank keeps', () => {
+    const silent = limited(0);
+    const act = applyAction(silent, { type: 'feed', amount: 1 });
+    expect(act.logs).toMatchObject([{ event: 'fed' }]);
+    expect(act.state.logs).toEqual([]);
+
+    const low = produce(silent, (draft) => void (draft.resources.water = 5));
+    const { logs, end } = runHour(low);
+    expect(logs).toMatchObject([{ source: 'evaporation', severity: 'warning' }]);
+    expect(end.logs).toEqual([]);
+    expect(runHour(end).logs).toEqual([]);
+  });
+});
+
+describe('a fault on the log', () => {
+  const boiling = produce(createSimulation({ tankCapacity: 50, initialTemperature: 49.9 }, 1), (draft) => {
+    Object.assign(draft.equipment.heater, { targetTemperature: 90, wattage: 5000 });
+  });
+  function hours(from: SimulationState, count: number): Hour[] {
+    const run = [runHour(from)];
+    while (run.length < count) run.push(runHour(run.at(-1)!.end));
+    return run;
+  }
+  const errors = ({ logs }: { logs: readonly LogEntry[] }): LogEntry[] => logs.filter(({ severity }) => severity === 'error');
+
+  it('is one line for as long as it comes back every hour, every hour handing it back', () => {
+    const run = hours(boiling, 12);
+    expect(run.every(({ faults }) => faults.length === 1)).toBe(true);
+    expect(run.map((hour) => errors(hour).length)).toEqual([1, ...Array<number>(11).fill(0)]);
+    expect(errors(run.at(-1)!.end)).toEqual([
+      expect.objectContaining({
+        tick: boiling.tick + 1,
+        source: 'heater',
+        message: faultText(run[0]!.faults[0]!),
+        event: 'fault',
+        resource: 'temperature',
+        cause: 'heater',
+        hours: 12,
+        last: boiling.tick + 12,
+      }),
+    ]);
+  });
+
+  it('is another line once an hour has passed without it', () => {
+    const { end } = hours(boiling, 3).at(-1)!;
+    const rested = runHour(produce(end, (draft) => void (draft.equipment.heater.enabled = false))).end;
+    const again = hours(produce(rested, (draft) => void Object.assign(draft.equipment.heater, { enabled: true })), 2).at(-1)!.end;
+    expect(errors(again)).toMatchObject([
+      { tick: boiling.tick + 1, hours: 3, last: boiling.tick + 3 },
+      { tick: boiling.tick + 5, hours: 2, last: boiling.tick + 6 },
+    ]);
+  });
+
+  it('is told once of an act that is done over in the same hour', () => {
+    const spoil = (state: SimulationState): SimulationState => applyAction(state, { type: 'doseAmmonia', ppm: 1e308 }).state;
+    expect(errors(spoil(spoil(tank)))).toMatchObject([{ source: 'keeper', resource: 'ammonia', part: 'doseAmmonia', hours: 1, last: tank.tick }]);
+  });
+});

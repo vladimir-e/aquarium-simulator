@@ -93,6 +93,7 @@ describe('applyAction', () => {
       liftHardscape: { done: [{ id: 'rock' }], idle: [], refused: [{ id: 'gone' }] },
       resetHardscape: { done: [{}], idle: [{}], refused: [] },
       layBed: { done: [{ bed: 'sand' }], idle: [{ bed: 'none' }], refused: [{ bed: wrong('mud') }] },
+      setLogLimit: { done: [{ limit: 10 }, { limit: null }], idle: [{ limit: bare.logLimit }], refused: [{ limit: -1 }, { limit: 1.5 }, { limit: Infinity }] },
     };
 
     it.each(Object.entries(acts))('%s hands back the very tank unless it was done', (type, cases) => {
@@ -103,6 +104,7 @@ describe('applyAction', () => {
           expect(result.outcome, JSON.stringify(asked)).toBe(outcome);
           expect(result.state === state).toBe(outcome !== 'done');
           expect(result.message).not.toBe('');
+          expect(result.logs.length > 0).toBe(outcome === 'done');
         }
       }
     });

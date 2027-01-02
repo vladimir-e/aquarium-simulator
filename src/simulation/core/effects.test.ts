@@ -74,9 +74,6 @@ describe('applyEffects', () => {
       expect(read(state)).toBe(bound);
       expect(transfers).toEqual(landed === 0 ? [] : [{ ...effect, delta: landed }]);
       expect(faults).toEqual([{ resource: effect.resource, cause: effect.cause, past: left }]);
-      expect(state.logs.slice(initialState.logs.length)).toEqual([
-        expect.objectContaining({ tick: initialState.tick, source: effect.cause, severity: 'error', message: faultText(faults[0]!) }),
-      ]);
     });
 
     it('is shared by all that took the stock there, in their proportion, whatever their order', () => {
@@ -151,7 +148,6 @@ describe('applyEffects', () => {
       });
       const { state, faults } = applyEffects(tank, [{ resource: 'nitrate', delta: -2 * (1 + 1e-15), cause: 'spores' }]);
       expect([state.resources.nitrate, faults]).toEqual([0, []]);
-      expect(state.logs).toBe(tank.logs);
     });
   });
 

@@ -8,7 +8,7 @@
 import { produce } from 'immer';
 import { ENVIRONMENT_BOUNDS } from '../create-simulation.js';
 import type { LidType, SimulationState } from '../state.js';
-import { unmoved, type Acted } from '../core/effects.js';
+import { unmoved, type Landed } from '../core/effects.js';
 import { celsius, createLog, logText, measured, type LogQuantity, type LogText } from '../core/logging.js';
 import { isValidSchedule, type DailySchedule } from '../core/schedule.js';
 import { BUBBLE_RATE_OPTIONS } from '../equipment/co2-generator.js';
@@ -23,11 +23,11 @@ import { POWERED_NAMES } from '../equipment/power.js';
 import { LID_TRANSMISSION } from '../systems/evaporation.js';
 import { done, idle, refused } from './result.js';
 import type {
-  ActionResult,
   Alteration,
   DeviceId,
   DeviceSet,
   DeviceSettings,
+  Handled,
   RoomSettings,
   SetDeviceAction,
   SetRoomAction,
@@ -124,7 +124,7 @@ interface Turn {
 }
 
 /** What asking for these settings comes to, or the tank as it was and why. */
-function turn(state: SimulationState, name: string, dials: object, was: object, to: unknown): Turn | ActionResult {
+function turn(state: SimulationState, name: string, dials: object, was: object, to: unknown): Turn | Handled {
   if (typeof to !== 'object' || to === null) return refused(state, `Name the settings of the ${name} to change`);
   const [known, before] = [dials as Record<string, Dial<unknown>>, was as Record<string, unknown>];
   const changes: Turn['changes'] = [];
@@ -149,7 +149,7 @@ function turn(state: SimulationState, name: string, dials: object, was: object, 
 }
 
 /** The tank with what moved written into `place`, and on its log the line that says so. */
-function written(acted: Acted, { changes, text }: Turn, altered: Alteration, place: (draft: SimulationState) => object): ActionResult {
+function written(acted: Landed, { changes, text }: Turn, altered: Alteration, place: (draft: SimulationState) => object): Handled {
   return done(
     {
       ...acted,
@@ -163,7 +163,7 @@ function written(acted: Acted, { changes, text }: Turn, altered: Alteration, pla
 }
 
 /** A filter of another type is another filter, which comes with fresh media. */
-export function setDevice(state: SimulationState, { device, settings }: SetDeviceAction): ActionResult {
+export function setDevice(state: SimulationState, { device, settings }: SetDeviceAction): Handled {
   if (!Object.hasOwn(DEVICES, device)) return refused(state, `No such device: one of ${Object.keys(DEVICES).join(', ')}`);
   const turned = turn(state, NAMES[device], DEVICES[device], state.equipment[device], settings);
   if ('outcome' in turned) return turned;
@@ -172,13 +172,13 @@ export function setDevice(state: SimulationState, { device, settings }: SetDevic
   return written(fitted, turned, altered, ({ equipment }) => equipment[device]);
 }
 
-function setAround(state: SimulationState, event: 'room-set' | 'tap-set', turned: Turn | ActionResult): ActionResult {
+function setAround(state: SimulationState, event: 'room-set' | 'tap-set', turned: Turn | Handled): Handled {
   if ('outcome' in turned) return turned;
   return written(unmoved(state), turned, { event, changes: turned.changes } as Alteration, ({ environment }) => environment);
 }
 
-export const setRoom = (state: SimulationState, { settings }: SetRoomAction): ActionResult =>
+export const setRoom = (state: SimulationState, { settings }: SetRoomAction): Handled =>
   setAround(state, 'room-set', turn(state, 'room', ROOM, state.environment, settings));
 
-export const setTap = (state: SimulationState, { settings }: SetTapAction): ActionResult =>
+export const setTap = (state: SimulationState, { settings }: SetTapAction): Handled =>
   setAround(state, 'tap-set', turn(state, 'tap', TAP, state.environment, settings));

@@ -7,7 +7,7 @@
 export { createSimulation, type SimulationConfig } from './create-simulation.js';
 export { STATE_VERSION } from './state.js';
 export { floorPar, tankConditions } from './conditions.js';
-export { raiseAlerts, runHour, tick, type Hour } from './tick.js';
+export { runHour, tick, type Hour } from './tick.js';
 export { HOURS_PER_DAY, getHourOfDay } from './core/clock.js';
 
 // Acts, and the checks made before them
@@ -192,6 +192,7 @@ export type {
   ScrubAlgaeAction,
   SellFryAction,
   SetDeviceAction,
+  SetLogLimitAction,
   SetRoomAction,
   SetTapAction,
   TopOffAction,

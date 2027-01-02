@@ -80,6 +80,7 @@ const DEEDS: Partial<Record<HandId, string>> & Record<Exclude<ActId, HandId>, st
   cutPower: 'Power cut',
   setRoom: 'Room change',
   setTap: 'Tap change',
+  setLogLimit: 'Log limit',
 };
 
 const isAct = (name: Entered): name is DeedName => name.startsWith(`${HAND}/`) || name.startsWith('keeper/');

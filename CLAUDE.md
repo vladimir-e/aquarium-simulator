@@ -42,7 +42,7 @@ ESLint holds them all to it, dynamic imports barred; the CLI's tests may also us
 
 **A constant lives beside the system that uses it** — a plain exported `const` in that system's file, with its unit, its meaning and what it was read off; one several systems read lives with the system whose behaviour it is. Tuning is editing it: nothing overrides a constant at run time, and no object of them is handed down the hour.
 
-**Every change to a tank is an action** — a host moves a tank through `tick` and `applyAction` and nothing else, so the log tells its whole story; ESLint holds them off writing equipment, room and tap themselves.
+**Every change to a tank is an action** — a host moves a tank through `tick` and `applyAction` and nothing else, so the lines they hand back tell its whole story; ESLint holds them off writing equipment, room, tap and log limit themselves. The state keeps only the latest of those lines, up to its `logLimit`, so whatever counts events over a run reads the `logs` each hour and act hand back, never `state.logs`, and nothing in the engine decides by it.
 
 **Every transfer names its cause from one list** — `CAUSES` in `src/simulation/core/causes.ts`, each with the parts it is told by; anything that matches on a cause is typed against it, never a bare string. What an act moves is booked too, as `keeper` with the act for its part: `moveBy` and `moveTo` in `src/simulation/core/acts.ts` go through `applyEffects` as the hour does, and `applyAction` hands back what landed. Nothing in `actions/` writes a stock itself, and a new act that moves one joins the keeper's parts.
 
