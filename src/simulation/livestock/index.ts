@@ -145,7 +145,7 @@ export function close(afterFlora: SimulationState, ready: OpenLivestock, respons
   const hunters = response.fish.map(({ found, hour }) => fishHunter(found, hour.pace));
   const fish = stalk(response.fish, hunters, coverSurface(afterFlora), ready.resources.water).map((one) => judgeFish(one, surroundings));
   const [alive, dead] = [fish.filter(({ diedOf }) => diedOf === null), fish.filter(({ diedOf }) => diedOf !== null)];
-  const crowded = closeColonies(afterFlora, ready.colonies, response.colonies, surroundings);
+  const crowded = closeColonies(afterFlora, response.colonies, surroundings);
 
   const living = new Set(alive.map(({ found }) => found.id));
   const broods = broodsCarried(response.clutches);

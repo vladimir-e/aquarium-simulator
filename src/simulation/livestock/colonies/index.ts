@@ -79,15 +79,15 @@ export interface ColoniesResult {
   catches: Kill[];
 }
 
-/** How colonies come by each food: grazed here, by them alone, or shared with the fish and served to both in one call. */
+/** How colonies come by each food: a stock grazed here, by them alone; one shared with the fish and served to both in one call; or the film, alive and so no stock, bitten off the bloom itself. */
 const COMES_BY = {
   food: 'shared',
   carrion: 'shared',
   waste: 'grazed',
   mulm: 'grazed',
   debris: 'grazed',
-  film: 'grazed',
-} as const satisfies Record<ColonyFood, 'shared' | 'grazed'>;
+  film: 'alive',
+} as const satisfies Record<ColonyFood, 'shared' | 'grazed' | 'alive'>;
 type Grazed = { [F in ColonyFood]: (typeof COMES_BY)[F] extends 'grazed' ? F : never }[ColonyFood];
 const GRAZED = (Object.keys(COMES_BY) as ColonyFood[]).filter((food): food is Grazed => COMES_BY[food] === 'grazed');
 
@@ -133,8 +133,10 @@ interface ColonyResponse extends Omit<OpenColony, 'hour' | 'shares'> {
   hour: ColonyBudgetHour;
   /** What it asks of each food. */
   asks: Record<ColonyFood, Ask>;
-  /** What it grazes of the foods it shares with no fish. */
+  /** What it grazes of the stocks it shares with no fish. */
   grazed: Record<Grazed, Organics>;
+  /** Share of the living film it eats. */
+  filmShare: number;
 }
 
 /** A colony's hour with its share of what the fish eat from too. */
@@ -198,15 +200,19 @@ export function respondColonies(
     const ask = (food: ColonyFood): Ask => ({ room: filling(hour.room, foods[food]), share: shares[food] });
     return { ...colony, hour, asks: { ...mapPools(ask), film: ask('film') } };
   });
-  const served = Object.fromEntries(
-    GRAZED.map((food) => [food, answersTo(asking.map(({ asks }) => asks[food]), (asks) => serve(asks, foods[food]))])
-  ) as Record<Grazed, (ask: Ask) => Organics>;
-  const colonies = asking.map((colony) => ({ ...colony, grazed: graze((food) => served[food](colony.asks[food])) }));
+  const serving = (food: ColonyFood): ((ask: Ask) => Organics) => answersTo(asking.map(({ asks }) => asks[food]), (asks) => serve(asks, foods[food]));
+  const served = Object.fromEntries(GRAZED.map((food) => [food, serving(food)])) as Record<Grazed, (ask: Ask) => Organics>;
+  const bitten = serving('film');
+  const colonies = asking.map((colony) => ({
+    ...colony,
+    grazed: graze((food) => served[food](colony.asks[food])),
+    filmShare: foods.film.grams > 0 ? bitten(colony.asks.film).grams / foods.film.grams : 0,
+  }));
   return {
     colonies,
     effects: [
       ...GRAZED.flatMap((food) =>
-        food === 'film' ? [] : movedOrganics(food, scaleOrganics(addOrganics(...colonies.map(({ grazed }) => grazed[food])), -1), { cause: 'grazing' })
+        movedOrganics(food, scaleOrganics(addOrganics(...colonies.map(({ grazed }) => grazed[food])), -1), { cause: 'grazing' })
       ),
       ...colonies.flatMap(({ hour: { excreted, burned } }) => [
         ...excretionEffects(excreted, water, 'colony-digestion', 'colonies'),
@@ -223,7 +229,7 @@ interface ClosedColony {
   catches: Kill[];
 }
 
-/** One colony closed: fed, its condition moved, and thinned by whole animals, `film` its share of the film. */
+/** One colony closed: fed, its condition moved, and thinned by whole animals, `film` what it ate of the film. */
 function closeColony(
   { found, hour, cleared, hunted, grazed, food, carrion }: FedColony,
   film: Organics,
@@ -268,21 +274,19 @@ function closeColony(
 /** The colonies' hour lived out in the tank the microbes' work has landed in and the flora have closed on, and in the `surroundings` they breathed in. */
 export function closeColonies(
   afterFlora: SimulationState,
-  { foods }: OpenColonies,
   colonies: readonly FedColony[],
   surroundings: AnimalTank
 ): ColoniesResult {
   if (colonies.length === 0) return { state: afterFlora, effects: [], hours: [], catches: [] };
   // The film grew over the hour the colonies asked in, so each takes its share of what stands now.
   const standing = filmOrganics(afterFlora);
-  const filmShare = ({ grazed }: ColonyResponse): number => (foods.film.grams > 0 ? grazed.film.grams / foods.film.grams : 0);
   const rng = { ...afterFlora.rng };
-  const closed = colonies.map((colony) => closeColony(colony, scaleOrganics(standing, filmShare(colony)), surroundings, rng));
+  const closed = colonies.map((colony) => closeColony(colony, scaleOrganics(standing, colony.filmShare), surroundings, rng));
   const hours = closed.map(({ hour }) => hour);
   return {
     state: produce(afterFlora, (draft) => {
       draft.rng = rng;
-      draft.algae.film.budget = scaleFlora(afterFlora.algae.film.budget, 1 - sum(colonies.map(filmShare)));
+      draft.algae.film.budget = scaleFlora(afterFlora.algae.film.budget, 1 - sum(colonies.map(({ filmShare }) => filmShare)));
       draft.colonies = hours.flatMap(({ next }) => next ?? []);
       for (const { diedOf, found } of hours) {
         if (diedOf !== null) recordDeath(draft, 'colonies', `${COLONY_SPECIES_DATA[found.species].name} colony died out`, diedOf);

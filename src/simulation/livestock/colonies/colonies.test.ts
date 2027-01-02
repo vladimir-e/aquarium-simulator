@@ -5,7 +5,7 @@ import type { Colony, Fish, SimulationState } from '../../state.js';
 import { ZERO_TOXINS } from '../toxins.js';
 import type { Cause } from '../../core/causes.js';
 import type { Effect } from '../../core/effects.js';
-import { addOrganics, NO_ORGANICS, portion } from '../../core/organics.js';
+import { addOrganics, NO_ORGANICS, portion, type Organics } from '../../core/organics.js';
 import { calciteSaturation } from '../../core/carbonate.js';
 import { getGhMass, getKhMass } from '../../resources/helpers.js';
 import { hourlyDraw } from '../../core/kinetics.js';
@@ -42,6 +42,7 @@ import {
   colonyParams,
   colonyThermalPace,
   huntedColony,
+  type ColonyFood,
   type ColonySpecies,
 } from './species.js';
 import { tankConditions } from '../../conditions.js';
@@ -144,8 +145,13 @@ describe('a colony in the tank', () => {
       draft.equipment.substrate.organicReserve = portion(LEAN, 5);
       draft.equipment.filter.debris = portion(LEAN, 5);
     });
-    const [{ eaten }] = runHour(start).livestock.colonies;
+    const { livestock, transfers } = runHour(start);
+    const [{ eaten }] = livestock.colonies;
     for (const food of Object.values(eaten)) expect(food.grams).toBeGreaterThan(0);
+
+    const grazed = transfers.filter(({ cause }) => cause === 'grazing');
+    expect(grazed.map(({ resource }) => resource).sort()).toEqual(['debris', 'mulm', 'waste']);
+    for (const { resource, delta } of grazed) expect((delta as Organics).grams).toBeCloseTo(-eaten[resource as ColonyFood].grams, 12);
   });
 
   it('picks the filter’s debris off a sponge most, off an open filter some, and never out of a canister', () => {
@@ -441,7 +447,7 @@ describe('fish hunting a colony', () => {
     const opened = openColonies(last, tankConditions(last), [], ZERO_TOXINS);
     const pressed = { ...opened, colonies: opened.colonies.map((colony) => ({ ...colony, hunted: { grown: 50, young: 0 } })) };
     const fasting = respondColonies(pressed, 1).colonies.map((colony) => ({ ...colony, food: NO_ORGANICS, carrion: NO_ORGANICS }));
-    const { state, hours } = closeColonies(last, pressed, fasting, animalTank(last.resources, last, { flow: 0 }));
+    const { state, hours } = closeColonies(last, fasting, animalTank(last.resources, last, { flow: 0 }));
     expect(hours[0]).toMatchObject({ next: null, diedOf: 'eaten' });
     expect(state.logs.at(-1)).toMatchObject({ event: 'colony-died', diedOf: 'eaten' });
   });
@@ -466,7 +472,7 @@ describe('fish hunting a colony', () => {
     const opened = openColonies(hunted, tankConditions(hunted), hunted.fish.map((fish) => fishHunter(fish, REFERENCE)), ZERO_TOXINS);
     const fasting = respondColonies(opened, 1).colonies.map((colony) => ({ ...colony, food: NO_ORGANICS, carrion: NO_ORGANICS }));
     const bare = tank([]);
-    const { catches } = closeColonies(bare, opened, fasting, animalTank(bare.resources, bare, { flow: 0 }));
+    const { catches } = closeColonies(bare, fasting, animalTank(bare.resources, bare, { flow: 0 }));
     const [young, grown] = catches.map(({ bites }) => Object.fromEntries(bites.map(({ hunter, litres }) => [hunter, litres])));
     expect(young.angel).toBeGreaterThan(0);
     expect(young.neon).toBeGreaterThan(0);
